@@ -12,7 +12,12 @@ import (
 
 // Run only inside the isolated admitted repair statement, after scalar/provider
 // remint and before index transport. Published target/TEMP roots are never touched.
-func (stage *Engine) repairRemappedHashPartitions(ctx context.Context, evaluation *exec.Context, auth AuthorizationView, snapshot *index.Snapshot) (map[ids.ObjectAddress]bool, error) {
+func (stage *Engine) repairRemappedHashPartitions(
+	ctx context.Context,
+	evaluation *exec.Context,
+	auth AuthorizationView,
+	snapshot *index.Snapshot,
+) (map[ids.ObjectAddress]bool, error) {
 	repair, err := partition.RepairRemappedHash(ctx, evaluation, auth.View, auth, stage.Storage.Relations, snapshot)
 	if err != nil {
 		return nil, err

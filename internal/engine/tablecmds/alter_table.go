@@ -23,7 +23,16 @@ import (
 // The caller holds core.Engine.mu. Every return releases it before callbacks/scanning.
 // admittedAdds optionally collects successful ADD indexes in the caller's action
 // list. Callers must ignore the output on error; nil disables admission tracking.
-func AlterTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTable, count int, physicalWork *[]AlterTablePhysical, admittedAdds *[]int) (outcome core.Result, failure error) {
+func AlterTableAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	s *parser.AlterTable,
+	count int,
+	physicalWork *[]AlterTablePhysical,
+	admittedAdds *[]int,
+) (outcome core.Result, failure error) {
 	scope.RoutineAuth = auth
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
@@ -214,7 +223,16 @@ func AlterTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session
 			return core.Result{}, nil
 		}
 	}
-	if scope.Inheritance.Alter == nil && !table.ClusterActionsOnly(s.Actions) && !table.ReplicaIdentityOnly(s.Actions) && !access.RowSecurityActions(s.Actions) && !table.TriggerModesOnly(s.Actions) && !table.RuleModesOnly(s.Actions) && !table.RelationOptionsOnly(s.Actions) && (catalog.InheritanceParticipant(auth.Catalog, old) || table.HasRelationshipActions(s.Actions) || catalog.HierarchyRelation(old) && table.PartitionConstraintActions(old, s.Actions)) {
+	if scope.Inheritance.Alter == nil &&
+		!table.ClusterActionsOnly(s.Actions) &&
+		!table.ReplicaIdentityOnly(s.Actions) &&
+		!access.RowSecurityActions(s.Actions) &&
+		!table.TriggerModesOnly(s.Actions) &&
+		!table.RuleModesOnly(s.Actions) &&
+		!table.RelationOptionsOnly(s.Actions) &&
+		(catalog.InheritanceParticipant(auth.Catalog, old) ||
+			table.HasRelationshipActions(s.Actions) ||
+			catalog.HierarchyRelation(old) && table.PartitionConstraintActions(old, s.Actions)) {
 		return alterInheritanceAndUnlock(e, scope, op, auth, s, count, destination, prepared, preparation.AccessMethod, admittedAdds)
 	}
 	if scope.Inheritance.Alter == nil || !scope.Inheritance.Alter.Descendant {
@@ -331,7 +349,12 @@ func AlterTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session
 		return core.Result{}, nil
 	}
 	layouts := r.stage.IndexesOrZero().Layouts
-	phase, err := r.e.PublishAlterMetadata(r.scope, r.stage, map[ids.ObjectAddress]bool{r.ref.Address: true}, map[ids.ObjectAddress]bool{r.ref.Address: r.validityOnly})
+	phase, err := r.e.PublishAlterMetadata(
+		r.scope,
+		r.stage,
+		map[ids.ObjectAddress]bool{r.ref.Address: true},
+		map[ids.ObjectAddress]bool{r.ref.Address: r.validityOnly},
+	)
 	if err != nil {
 		return core.Result{}, err
 	}

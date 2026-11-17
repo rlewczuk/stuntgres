@@ -35,7 +35,10 @@ func (r *catalogRuntime) VisitAttributeStatistics(ctx context.Context, source *c
 	return stats.VisitAttributes(ctx, r.auth, &r.engine.Storage, source, visit)
 }
 
-func (r *catalogRuntime) VisitExtendedStatistics(ctx context.Context, visit func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error) error {
+func (r *catalogRuntime) VisitExtendedStatistics(
+	ctx context.Context,
+	visit func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error,
+) error {
 	return stats.VisitExtended(ctx, r.auth, &r.engine.Storage, visit)
 }
 
@@ -44,7 +47,12 @@ func (r *catalogRuntime) VisitExtendedStatisticsView(ctx context.Context, source
 }
 
 // BindStatisticsExpression binds with the index expression binder over parent.
-func (h DDLHost) BindStatisticsExpression(a ddl.Authority, parent *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) (catalog.StatisticsExpression, error) {
+func (h DDLHost) BindStatisticsExpression(
+	a ddl.Authority,
+	parent *catalog.Relation,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+) (catalog.StatisticsExpression, error) {
 	auth := DDLAuthorityOf(a)
 	return stats.BindExpression(h.Op, h.E.IndexExpressionBinder(h.Op, input, auth, parent), &auth, parent, raw)
 }

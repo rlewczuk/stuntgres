@@ -32,7 +32,14 @@ func (s *StatementScope) installRuleScratch(c commandState) {
 	s.commandState = c
 }
 
-func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, candidate Description) (Result, error) {
+func (e *Engine) executeRuleProgramAndUnlock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	b analyze.Binding,
+	auth AuthorizationView,
+	parameters []sqltype.Value,
+	candidate Description,
+) (Result, error) {
 	scope.stmtStats.statementStatsPlanStart()
 	program := view.RuleProgram{Count: -1, Returning: -1}
 	count, err := view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, stmt, b, nil, &program)
@@ -123,7 +130,14 @@ func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.
 		}
 		physical := view.PhysicalBinding(command.Binding)
 		commandAuth := ruleAuthorizationOf(command.Auth)
-		action := newCommandState(StatementMutation{Statement: command.Syntax}, physical.Ref, physical.Relation, physical.Storage, view.ViewWriteOf(command.Binding.ViewWrite), command.Binding.QuerySources)
+		action := newCommandState(
+			StatementMutation{Statement: command.Syntax},
+			physical.Ref,
+			physical.Relation,
+			physical.Storage,
+			view.ViewWriteOf(command.Binding.ViewWrite),
+			command.Binding.QuerySources,
+		)
 		action.ruleAction = RuleActionScope{Auth: &commandAuth}
 		scope.installRuleScratch(action)
 		// Preparation saves this command's scratch for execution. Only the
@@ -131,7 +145,19 @@ func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.
 		if i == captureOwner {
 			scope.Command.Capture = original.Command.Capture
 		}
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Parameters: parameters, Host: HostOf(scope), Catalog: commandAuth.Catalog, Input: scope.Input, Output: scope.Output, FoldCaptures: captures, PlanStaticOperators: true, SpecializeRuleParameters: true}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{
+				Context:                  scope.Op.Context(),
+				Parameters:               parameters,
+				Host:                     HostOf(scope),
+				Catalog:                  commandAuth.Catalog,
+				Input:                    scope.Input,
+				Output:                   scope.Output,
+				FoldCaptures:             captures,
+				PlanStaticOperators:      true,
+				SpecializeRuleParameters: true,
+			},
+		}
 		e.Mu.Lock()
 		if _, err := e.PrepareCTECommandsAndUnlock(scope, command.Syntax, command.Binding, commandAuth, parameters, evaluation, nil, nil, &prepared[i]); err != nil {
 			return Result{}, err

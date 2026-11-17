@@ -20,7 +20,15 @@ import (
 // insert_username, moddatetime or lo_manage provider, or the builtin
 // suppress_redundant_updates_trigger and tsvector_update_trigger bodies. Row
 // slots are borrowed for this call only.
-func Invoke[A tsearch.Authority[A]](h Host[A], d *catalog.Procedure, relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next, old []sqltype.Value, targets []int32) (result dml.BeforeResult, err error) {
+func Invoke[A tsearch.Authority[A]](
+	h Host[A],
+	d *catalog.Procedure,
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	next, old []sqltype.Value,
+	targets []int32,
+) (result dml.BeforeResult, err error) {
 	result = dml.BeforeResult{Row: next, Proceed: true}
 	if extension.TcnProviderOf(d) == extension.StockTcn {
 		err = notifyTriggerChange(h, relation, p, event, next, old)
@@ -89,7 +97,15 @@ func builtinTriggerProtocol(suppress bool, p stored.TriggerParts, event stored.T
 	return nil
 }
 
-func updateTriggerVector[A tsearch.Authority[A]](h Host[A], byColumn bool, relation *catalog.Relation, args []string, event stored.TriggerEvent, next []sqltype.Value, targets []int32) error {
+func updateTriggerVector[A tsearch.Authority[A]](
+	h Host[A],
+	byColumn bool,
+	relation *catalog.Relation,
+	args []string,
+	event stored.TriggerEvent,
+	next []sqltype.Value,
+	targets []int32,
+) error {
 	ctx := h.Context()
 	h.LockEngine()
 	auth, err := h.NamespaceAuthorizationLocked()

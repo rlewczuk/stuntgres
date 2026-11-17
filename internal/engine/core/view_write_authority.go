@@ -58,7 +58,11 @@ func (s *StatementScope) acquireViewWriteTarget(w *view.Write) error {
 		}
 	}
 	if w.Instead {
-		if w.BaseRelation.RelationKind != catalog.ViewRelation || current.RelationKind != catalog.ViewRelation || current.View != w.BaseRelation.View || current.RowType != w.BaseRelation.RowType || current.Address() != w.Ref.Address {
+		if w.BaseRelation.RelationKind != catalog.ViewRelation ||
+			current.RelationKind != catalog.ViewRelation ||
+			current.View != w.BaseRelation.View ||
+			current.RowType != w.BaseRelation.RowType ||
+			current.Address() != w.Ref.Address {
 			return ids.ErrCatalogReplaced
 		}
 		if w.TriggerEvent != stored.TriggerInsert && w.TriggerEvent != stored.TriggerUpdate && w.TriggerEvent != stored.TriggerDelete {

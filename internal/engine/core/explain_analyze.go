@@ -33,7 +33,14 @@ type explainExecution struct {
 // captureExplainCommandLocked borrows the real prepared execution graph, after
 // canonical binding and preflight and before any executor startup. Presentation
 // is frozen now; rendering after execution only reads scalar measurements.
-func captureExplainCommandLocked(scope *StatementScope, statement parser.Statement, execution *preparedCommandExecution, observation *exec.Observation, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (*explain.Tree, error) {
+func captureExplainCommandLocked(
+	scope *StatementScope,
+	statement parser.Statement,
+	execution *preparedCommandExecution,
+	observation *exec.Observation,
+	cteOwner *exec.CTEInvocation,
+	cteDefinition *plan.CTEDefinition,
+) (*explain.Tree, error) {
 	owner := scope.explain
 	if owner == nil {
 		return nil, nil
@@ -57,7 +64,15 @@ func captureExplainCommandLocked(scope *StatementScope, statement parser.Stateme
 
 // Both explicit ANALYZE and the automatic hook borrow this actual accepted
 // execution, including current expressions and provider-selection identity.
-func captureExecutedPlanLocked(scope *StatementScope, statement parser.Statement, execution *preparedCommandExecution, observation *exec.Observation, options explain.Options, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (*explain.Renderer, *explain.Tree, error) {
+func captureExecutedPlanLocked(
+	scope *StatementScope,
+	statement parser.Statement,
+	execution *preparedCommandExecution,
+	observation *exec.Observation,
+	options explain.Options,
+	cteOwner *exec.CTEInvocation,
+	cteDefinition *plan.CTEDefinition,
+) (*explain.Renderer, *explain.Tree, error) {
 	binding := execution.binding
 	binding.Expressions = execution.expressions
 	if err := reserveExecutedCTEs(observation, scope.cteInvocation, binding); err != nil {
@@ -106,7 +121,13 @@ func captureExecutedPlanLocked(scope *StatementScope, statement parser.Statement
 // Only actual accepted invocation owners reserve mutation measurements. Lazy
 // CTEs may be displayed before demand enters them, so their exact owner's
 // record is reserved now and populated at the existing child handoff.
-func reserveExecutedDML(observation *exec.Observation, owner *exec.CTEInvocation, definition *plan.CTEDefinition, statement parser.Statement, binding analyze.Binding) *exec.DMLObservation {
+func reserveExecutedDML(
+	observation *exec.Observation,
+	owner *exec.CTEInvocation,
+	definition *plan.CTEDefinition,
+	statement parser.Statement,
+	binding analyze.Binding,
+) *exec.DMLObservation {
 	switch statement.(type) {
 	case *parser.Insert:
 		if binding.Query == nil {
@@ -166,7 +187,13 @@ func reserveExecutedCTEs(observation *exec.Observation, owners *exec.CTEInvocati
 	return nil
 }
 
-func (e *Engine) executeExplainAnalyze(scope *StatementScope, statement *parser.Explain, count int, importFrame FrameImporter, options explain.Options) (Result, error) {
+func (e *Engine) executeExplainAnalyze(
+	scope *StatementScope,
+	statement *parser.Explain,
+	count int,
+	importFrame FrameImporter,
+	options explain.Options,
+) (Result, error) {
 	owner := &explainExecution{options: options}
 	owner.statement, owner.expected = statement.Statement, scope.Expected
 	owner.wrapper = statement

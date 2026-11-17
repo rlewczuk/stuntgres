@@ -26,7 +26,15 @@ import (
 // A nonnil installedStage identifies the owner of the supplied map containers
 // after repair; later container writes must use that store's locked methods.
 // When no repair is needed, it returns nil and leaves the containers detached.
-func (e *Engine) repairRemappedGenerationsRelock(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, mapping map[ids.ObjectAddress]ids.ObjectAddress, op *session.Operation, indexes *index.Snapshot) (installedStage *Engine, result error) {
+func (e *Engine) repairRemappedGenerationsRelock(
+	ctx context.Context,
+	next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	sequences map[ids.ObjectAddress]*storage.SequenceGenerator,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	op *session.Operation,
+	indexes *index.Snapshot,
+) (installedStage *Engine, result error) {
 	rangeValidation := len(mapping) != 0 && stored.HasAliasRangeTypes(next)
 	needed := rangeValidation || indexes.NeedsOwnerRepair() || partition.HasHashPartition(next)
 	for source, target := range mapping {
@@ -81,7 +89,10 @@ func (e *Engine) repairRemappedGenerationsRelock(ctx context.Context, next *cata
 		}
 		for address, shape := range shapes {
 			store := e.Storage.Relations[address]
-			if store != shape.Original || store.Generation != shape.Generation || store.Ends != shape.ObservedEnds || !storage.SameVersionRoot(store.Versions, shape.Root) {
+			if store != shape.Original ||
+				store.Generation != shape.Generation ||
+				store.Ends != shape.ObservedEnds ||
+				!storage.SameVersionRoot(store.Versions, shape.Root) {
 				result = ids.ErrCatalogReplaced
 				return
 			}
@@ -123,7 +134,12 @@ func (e *Engine) repairRemappedGenerationsRelock(ctx context.Context, next *cata
 	}
 	var procedure catalog.ProcedureRemapper
 	if err == nil {
-		_, procedure, err = stage.remapPreparedCatalog(sourceCatalog.WithState(candidate), sourceRoles, stage.RoleStore.PublishedRead(&stage.Catalog.Owner, stage.Catalog.Current()), nil)
+		_, procedure, err = stage.remapPreparedCatalog(
+			sourceCatalog.WithState(candidate),
+			sourceRoles,
+			stage.RoleStore.PublishedRead(&stage.Catalog.Owner, stage.Catalog.Current()),
+			nil,
+		)
 	}
 	if err == nil {
 		if origin == nil {
@@ -200,7 +216,10 @@ func (e *Engine) repairRemappedGenerationsRelock(ctx context.Context, next *cata
 	// Keep source ctx for admission above; every runtime consumer below borrows
 	// exactly this statement's current effective child, including its cause.
 	ctx = scope.ActivateRuntime(scope.Op.Context())
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: stage.Catalog.Read(candidate)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: stage.Catalog.Read(candidate)},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	if err == nil && rangeValidation {
 		err = stored.ValidateRemappedRanges(ctx, candidate, relations)
 	}

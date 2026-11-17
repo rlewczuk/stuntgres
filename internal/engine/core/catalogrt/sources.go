@@ -25,11 +25,18 @@ func InitializeSources(store *catalog.Store, roles authorization.Read, bootstrap
 		if spec.BootstrapOwner {
 			d.Owner = bootstrap
 		}
-		d.Security.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege}}}
+		d.Security.ACL = authorization.ACLValue{
+			Explicit: true,
+			Entries:  []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege}},
+		}
 		if spec.NoPublic {
 			d.Security.ACL = authorization.ACLValue{}
 		}
-		if spec.OID == pgcatalog.ConfigOID || spec.OID == pgcatalog.FileSettingsOID || spec.OID == pgcatalog.IdentFileMappingsOID || spec.OID == pgcatalog.ReplicationOriginStatusOID || spec.OID == pgcatalog.HBAFileRulesOID {
+		if spec.OID == pgcatalog.ConfigOID ||
+			spec.OID == pgcatalog.FileSettingsOID ||
+			spec.OID == pgcatalog.IdentFileMappingsOID ||
+			spec.OID == pgcatalog.ReplicationOriginStatusOID ||
+			spec.OID == pgcatalog.HBAFileRulesOID {
 			d.Security.ACL = authorization.MaterializeRelationACL(d.Security.ACL, d.Owner)
 			if err := authorization.ValidateACL(roles, d.Security.ACL, authorization.TableGrantPrivileges); err != nil {
 				return err
@@ -45,21 +52,41 @@ func InitializeSources(store *catalog.Store, roles authorization.Read, bootstrap
 				if attribute == 14 {
 					continue
 				}
-				acl := authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege}}}
+				acl := authorization.ACLValue{
+					Explicit: true,
+					Entries:  []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege}},
+				}
 				if err := authorization.ValidateACL(roles, acl, authorization.SelectPrivilege); err != nil {
 					return err
 				}
 				d.Security.ColumnACL[attribute] = acl
 			}
 		}
-		if spec.OID == pgcatalog.ProgressAnalyzeOID || spec.OID == pgcatalog.SeclabelsOID || spec.OID == pgcatalog.ShseclabelOID || spec.OID == pgcatalog.SubscriptionRelOID || spec.OID == pgcatalog.PublicationOID || spec.OID == pgcatalog.PublicationNamespaceOID || spec.OID == pgcatalog.PublicationRelationOID || spec.OID == pgcatalog.PublicationTablesOID || spec.OID == pgcatalog.ReplicationSlotsOID || spec.OID == pgcatalog.StatsOID || spec.OID == pgcatalog.StatsExtOID || spec.OID == pgcatalog.StatsExtExprsOID {
+		if spec.OID == pgcatalog.ProgressAnalyzeOID ||
+			spec.OID == pgcatalog.SeclabelsOID ||
+			spec.OID == pgcatalog.ShseclabelOID ||
+			spec.OID == pgcatalog.SubscriptionRelOID ||
+			spec.OID == pgcatalog.PublicationOID ||
+			spec.OID == pgcatalog.PublicationNamespaceOID ||
+			spec.OID == pgcatalog.PublicationRelationOID ||
+			spec.OID == pgcatalog.PublicationTablesOID ||
+			spec.OID == pgcatalog.ReplicationSlotsOID ||
+			spec.OID == pgcatalog.StatsOID ||
+			spec.OID == pgcatalog.StatsExtOID ||
+			spec.OID == pgcatalog.StatsExtExprsOID {
 			d.Security.ACL = authorization.MaterializeRelationACL(authorization.ACLValue{}, d.Owner)
-			d.Security.ACL.Entries = append(d.Security.ACL.Entries, authorization.ACLEntry{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege})
+			d.Security.ACL.Entries = append(
+				d.Security.ACL.Entries,
+				authorization.ACLEntry{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.SelectPrivilege},
+			)
 			if err := authorization.ValidateACL(roles, d.Security.ACL, authorization.TableGrantPrivileges); err != nil {
 				return err
 			}
 		}
-		if spec.OID == pgcatalog.ShmemAllocationsOID || spec.OID == pgcatalog.ShmemAllocationsNUMAOID || spec.OID == pgcatalog.AIOSOID || spec.OID == pgcatalog.BackendMemoryContextsOID {
+		if spec.OID == pgcatalog.ShmemAllocationsOID ||
+			spec.OID == pgcatalog.ShmemAllocationsNUMAOID ||
+			spec.OID == pgcatalog.AIOSOID ||
+			spec.OID == pgcatalog.BackendMemoryContextsOID {
 			stats := roles.LookupRef("pg_read_all_stats")
 			d.Security.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{
 				{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Role: d.Owner}, Privileges: authorization.TableGrantPrivileges},
@@ -74,7 +101,12 @@ func InitializeSources(store *catalog.Store, roles authorization.Read, bootstrap
 			typ, ok := types[column.Type]
 			if !ok {
 				if typ, ok = store.Current().LookupType(column.Type); !ok {
-					if spec.Namespace == ids.PGCatalogNamespaceOID && (spec.OID == ids.ForeignWrapperClassID || spec.OID == ids.ForeignServerClassID || spec.OID == ids.ForeignMappingClassID || spec.OID == ids.ForeignTableClassID || spec.OID == pgcatalog.UserMappingsOID) {
+					if spec.Namespace == ids.PGCatalogNamespaceOID &&
+						(spec.OID == ids.ForeignWrapperClassID ||
+							spec.OID == ids.ForeignServerClassID ||
+							spec.OID == ids.ForeignMappingClassID ||
+							spec.OID == ids.ForeignTableClassID ||
+							spec.OID == pgcatalog.UserMappingsOID) {
 						return fmt.Errorf(spec.MissingType, column.Type)
 					}
 					return fmt.Errorf("%s", spec.MissingType)

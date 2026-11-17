@@ -63,7 +63,20 @@ func (h *functionHost) EventTriggerDDLCommands() ([][]sqltype.Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, []sqltype.Value{class, object, sub, sqltype.String(text, command.Tag), sqltype.String(text, kind), schema, identity, sqltype.Boolean(boolean, command.InExtension), value})
+		rows = append(
+			rows,
+			[]sqltype.Value{
+				class,
+				object,
+				sub,
+				sqltype.String(text, command.Tag),
+				sqltype.String(text, kind),
+				schema,
+				identity,
+				sqltype.Boolean(boolean, command.InExtension),
+				value,
+			},
+		)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

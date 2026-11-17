@@ -105,8 +105,19 @@ type Host[A Authority] interface {
 	UnlockHeapStatisticsCohort(owners []*session.TransactionOwner)
 	// HeapStatisticsFactsLocked and HeapStatisticsPrivateWritesLocked capture
 	// the cohort's and prepared transactions' versions of store.
-	HeapStatisticsFactsLocked(owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) []storage.HeapTupleFact
-	HeapStatisticsPrivateWritesLocked(owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion) []storage.RowVersion
+	HeapStatisticsFactsLocked(
+		owners []*session.TransactionOwner,
+		store *storage.Relation,
+		address ids.ObjectAddress,
+		writes []storage.RowVersion,
+		deletes *visibility.PrivateDeletes,
+	) []storage.HeapTupleFact
+	HeapStatisticsPrivateWritesLocked(
+		owners []*session.TransactionOwner,
+		store *storage.Relation,
+		address ids.ObjectAddress,
+		writes []storage.RowVersion,
+	) []storage.RowVersion
 	// PgvisibilityHorizonLocked shares the same cohort/Engine capture window.
 	PgvisibilityHorizonLocked(owners []*session.TransactionOwner) storage.VisibilityHorizon
 	PgvisibilityCheckHorizonLocked() storage.VisibilityCheckHorizon

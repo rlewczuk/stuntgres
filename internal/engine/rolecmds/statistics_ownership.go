@@ -45,7 +45,14 @@ func executeStatisticsOwnership(e *core.Engine, scope *core.StatementScope, s *p
 	// admits their real definition dependencies and principal/namespace fences.
 	e.Mu.Lock()
 	auth, err = e.AuthorizationLocked(scope.Op)
-	if err == nil && (auth.Catalog.Domain() != base.Domain() || auth.Catalog.Epoch() != base.Epoch() || auth.Catalog.NameAddress(catalog.DescriptorNameKey(original)) != address || auth.Catalog.Get(address) == nil || auth.Catalog.Get(address).Namespace() != original.Namespace() || namespace == nil || auth.Catalog.NameAddress(catalog.DescriptorNameKey(namespace)) != namespace.Address()) {
+	if err == nil &&
+		(auth.Catalog.Domain() != base.Domain() ||
+			auth.Catalog.Epoch() != base.Epoch() ||
+			auth.Catalog.NameAddress(catalog.DescriptorNameKey(original)) != address ||
+			auth.Catalog.Get(address) == nil ||
+			auth.Catalog.Get(address).Namespace() != original.Namespace() ||
+			namespace == nil ||
+			auth.Catalog.NameAddress(catalog.DescriptorNameKey(namespace)) != namespace.Address()) {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil {

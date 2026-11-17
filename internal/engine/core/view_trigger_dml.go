@@ -12,7 +12,12 @@ import (
 
 // executeViewTriggerAndUnlock consumes Engine.Mu. The target is a SELECT recipe,
 // not a heap: only SQL reached from the admitted chain can stage physical rows.
-func (e *Engine) executeViewTriggerAndUnlock(s *StatementScope, stmt parser.Statement, execution *preparedCommandExecution, parameters []sqltype.Value) (Result, error) {
+func (e *Engine) executeViewTriggerAndUnlock(
+	s *StatementScope,
+	stmt parser.Statement,
+	execution *preparedCommandExecution,
+	parameters []sqltype.Value,
+) (Result, error) {
 	b := view.PhysicalBinding(execution.binding)
 	// Command source preparation admits logical OLD and FROM/USING together,
 	// before the existing RLS fence pins their complete physical ref union.

@@ -154,7 +154,12 @@ func (r *restoreRun) startCaptures(archiveHighWater uint64) {
 	r.physical.indexes = make(map[ids.ObjectAddress]*catalog.Relation)
 	r.history.placeholderOrigins = make(map[table.RestoredGenerationKey]table.RestoredGenerationRecipe)
 	r.history.refs = make(map[ids.ObjectAddress]ids.ObjectRef)
-	r.history.authority = &table.RestoredHistoryAuthority{Facts: make(map[ids.OID]table.RestoredHistoricalFact), Archives: make(map[uint64]uint64), Sources: make(map[table.RetiredSourceIdentity]table.RetiredSourceDescription), NextArchive: archiveHighWater}
+	r.history.authority = &table.RestoredHistoryAuthority{
+		Facts:       make(map[ids.OID]table.RestoredHistoricalFact),
+		Archives:    make(map[uint64]uint64),
+		Sources:     make(map[table.RetiredSourceIdentity]table.RetiredSourceDescription),
+		NextArchive: archiveHighWater,
+	}
 }
 
 // restoreHost is the root's side of one Restore. Only Start and Publish touch

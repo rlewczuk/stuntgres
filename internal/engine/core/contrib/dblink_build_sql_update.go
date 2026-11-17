@@ -62,7 +62,16 @@ func DblinkBuildSQLUpdate[A Authority](h Host[A], n plan.InstalledDblinkBuildSQL
 }
 
 // out owns the pre-source relation spelling; columns and values use post-source output.
-func dblinkUpdateSQL(ctx context.Context, out *strings.Builder, target *catalog.Relation, keys sqltype.Value, count int, remote sqltype.Value, row []sqltype.Value, output sqltype.OutputEnvironment) (string, error) {
+func dblinkUpdateSQL(
+	ctx context.Context,
+	out *strings.Builder,
+	target *catalog.Relation,
+	keys sqltype.Value,
+	count int,
+	remote sqltype.Value,
+	row []sqltype.Value,
+	output sqltype.OutputEnvironment,
+) (string, error) {
 	identifier := catalog.DependencyIdentifier
 	if output.QuoteAllIdentifiers {
 		identifier = catalog.QuoteIdentifier

@@ -32,7 +32,10 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 	if err := base.CheckCreateIn(auth, destination); err != nil {
 		return err
 	}
-	if err := auth.View.Check(auth, access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
+	if err := auth.View.Check(
+		auth,
+		access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"},
+	); err != nil {
 		return err
 	}
 	if err := base.CheckCreateIn(auth, destination); err != nil {
@@ -98,7 +101,13 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 			if err != nil {
 				return err
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf("extension %q does not support SET SCHEMA", old.Name()), Detail: fmt.Sprintf("%s is not in the extension's schema %q", description, auth.Catalog.MustNamespace(old.TargetNamespace).Name())}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             fmt.Sprintf("extension %q does not support SET SCHEMA", old.Name()),
+				Detail:              fmt.Sprintf("%s is not in the extension's schema %q", description, auth.Catalog.MustNamespace(old.TargetNamespace).Name()),
+			}
 		}
 		moved[a] = true
 	}
@@ -114,7 +123,12 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 	return base.RecordDependencyPath(auth)
 }
 
-func stageExtensionRelationNamespace(h *extensionHost, old *catalog.Relation, destination ids.ObjectAddress, moved map[ids.ObjectAddress]bool) (ids.ObjectAddress, error) {
+func stageExtensionRelationNamespace(
+	h *extensionHost,
+	old *catalog.Relation,
+	destination ids.ObjectAddress,
+	moved map[ids.ObjectAddress]bool,
+) (ids.ObjectAddress, error) {
 	previous := old.Namespace()
 	if previous == destination {
 		return previous, nil
@@ -138,8 +152,12 @@ func stageExtensionRelationNamespace(h *extensionHost, old *catalog.Relation, de
 		if next[i].RowType != 0 {
 			row := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(next[i].RowType)})
 			array := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(row.Array)})
-			if a := h.Stage.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: array.Name()}); a != (ids.ObjectAddress{}) && a != array.Address() {
-				return ids.ObjectAddress{}, extensionAlterError("42710", fmt.Sprintf("type %q already exists in schema %q", array.Name(), view.MustNamespace(destination).Name()))
+			if a := h.Stage.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: array.Name()}); a != (ids.ObjectAddress{}) &&
+				a != array.Address() {
+				return ids.ObjectAddress{}, extensionAlterError(
+					"42710",
+					fmt.Sprintf("type %q already exists in schema %q", array.Name(), view.MustNamespace(destination).Name()),
+				)
 			}
 			moved[row.Address()] = true
 			moved[array.Address()] = true

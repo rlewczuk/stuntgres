@@ -51,7 +51,13 @@ type Host interface {
 	CurrentAccessLocked() (access.View, error)
 	// AuthorizeViewSourceLocked authorizes a stored view source for invoker and
 	// returns its authority running as current.
-	AuthorizeViewSourceLocked(ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, current authorization.PrincipalRef) (Authority, error)
+	AuthorizeViewSourceLocked(
+		ref ids.ObjectRef,
+		definition *stored.View,
+		invoker authorization.PrincipalRef,
+		mark plan.RowMark,
+		current authorization.PrincipalRef,
+	) (Authority, error)
 	UnlockEngine()
 	LockEngine()
 	ReleaseReplacementRead()

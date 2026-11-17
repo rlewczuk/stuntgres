@@ -7,7 +7,12 @@ import (
 )
 
 // notificationEffects binds the existing sole publisher's transaction effects.
-func notificationEffects(op *session.Operation, ref ids.TxRef, phase *session.TwoPhasePublish, scope *StatementScope) ([]session.NotificationAction, []session.Notification, error) {
+func notificationEffects(
+	op *session.Operation,
+	ref ids.TxRef,
+	phase *session.TwoPhasePublish,
+	scope *StatementScope,
+) ([]session.NotificationAction, []session.Notification, error) {
 	var statement *session.NotificationStatement
 	if scope != nil {
 		statement = &session.NotificationStatement{Op: scope.Op, Owner: scope.Owner, Actions: scope.notificationActions, Events: scope.notificationEvents}

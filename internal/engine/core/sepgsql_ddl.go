@@ -19,7 +19,18 @@ func (s *CatalogStage) sepgsqlView() (access.View, error) {
 		return auth, nil
 	}
 	scope := s.statement
-	if s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || scope == nil || scope.Op == nil || scope.Finished || scope.Engine() != s.Owner || s.AuthSession != scope.Op.Session || ActiveScopeOfLease(scope.Op.Lease) != scope || auth.CatalogOwner != s.Base.CatalogOwner() || auth.Catalog.Domain() != s.Base.Domain() || auth.Catalog.Epoch() != s.Base.Epoch() {
+	if s.Owner == nil ||
+		s.Lifecycle != CatalogOpen ||
+		s.Invalid != nil ||
+		scope == nil ||
+		scope.Op == nil ||
+		scope.Finished ||
+		scope.Engine() != s.Owner ||
+		s.AuthSession != scope.Op.Session ||
+		ActiveScopeOfLease(scope.Op.Lease) != scope ||
+		auth.CatalogOwner != s.Base.CatalogOwner() ||
+		auth.Catalog.Domain() != s.Base.Domain() ||
+		auth.Catalog.Epoch() != s.Base.Epoch() {
 		return access.View{}, fmt.Errorf("stuntgres: invalid semantic catalog stage authority")
 	}
 	if err := scope.Op.Context().Err(); err != nil {
@@ -193,7 +204,10 @@ func (s *CatalogStage) sepgsqlCreate(d catalog.Descriptor) error {
 	if _, err := auth.SepgsqlDecision(context, class, auditName, mask, true); err != nil {
 		return err
 	}
-	s.RecordSecurityLabel(catalog.SecurityLabelKey{Object: d.Address(), Provider: "selinux"}, &catalog.SecurityLabelRecord{Label: context, PolicyID: policy.ID(), PolicyVersion: policy.Version()})
+	s.RecordSecurityLabel(
+		catalog.SecurityLabelKey{Object: d.Address(), Provider: "selinux"},
+		&catalog.SecurityLabelRecord{Label: context, PolicyID: policy.ID(), PolicyVersion: policy.Version()},
+	)
 	if relation, ok := d.(*catalog.Relation); ok && (relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.PartitionedRelation) {
 		for sub := range catalog.SepgsqlAttributes(relation) {
 			if err := s.sepgsqlCreateColumn(auth, relation, sub, context); err != nil {
@@ -211,7 +225,10 @@ func (s *CatalogStage) sepgsqlCreateColumn(auth access.View, relation *catalog.R
 	}
 	address := relation.Address()
 	address.SubID = sub
-	s.RecordSecurityLabel(catalog.SecurityLabelKey{Object: address, Provider: "selinux"}, &catalog.SecurityLabelRecord{Label: context, PolicyID: policy.ID(), PolicyVersion: policy.Version()})
+	s.RecordSecurityLabel(
+		catalog.SecurityLabelKey{Object: address, Provider: "selinux"},
+		&catalog.SecurityLabelRecord{Label: context, PolicyID: policy.ID(), PolicyVersion: policy.Version()},
+	)
 	return nil
 }
 func (s *CatalogStage) sepgsqlReplace(previous, next catalog.Descriptor) error {
@@ -324,7 +341,10 @@ func (p *DropProvider) sepgsqlDropConsent(d catalog.Descriptor, internal bool) e
 	if err = check(d.Address(), sepgsql.Drop); err != nil {
 		return err
 	}
-	if relation, ok := d.(*catalog.Relation); ok && (relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.PartitionedRelation || relation.RelationKind == catalog.CatalogRelation && !relation.CatalogView) {
+	if relation, ok := d.(*catalog.Relation); ok &&
+		(relation.RelationKind == catalog.TableRelation ||
+			relation.RelationKind == catalog.PartitionedRelation ||
+			relation.RelationKind == catalog.CatalogRelation && !relation.CatalogView) {
 		for sub := range catalog.SepgsqlAttributes(relation) {
 			address := relation.Address()
 			address.SubID = sub

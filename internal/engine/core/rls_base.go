@@ -41,7 +41,10 @@ func (e *Engine) configureRowSecurityRelock(scope *StatementScope, b analyze.Bin
 	}
 	reads := b.Returning != nil || len(b.UsedColumns) != 0 || b.SystemAttributeRead || b.WholeRowRead
 	if b.ViewWrite != nil {
-		reads = reads || len(view.ViewWriteOf(b.ViewWrite).Logical.UsedColumns) != 0 || view.ViewWriteOf(b.ViewWrite).Logical.SystemAttributeRead || view.ViewWriteOf(b.ViewWrite).Logical.WholeRowRead
+		reads = reads ||
+			len(view.ViewWriteOf(b.ViewWrite).Logical.UsedColumns) != 0 ||
+			view.ViewWriteOf(b.ViewWrite).Logical.SystemAttributeRead ||
+			view.ViewWriteOf(b.ViewWrite).Logical.WholeRowRead
 	}
 	if command != catalog.PolicyInsert {
 		scope.RLS.Old, err = e.captureRowSecurityRelock(scope, b.Relation, principal, command, false, reads)

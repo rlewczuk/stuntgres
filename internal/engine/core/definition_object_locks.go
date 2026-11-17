@@ -9,7 +9,20 @@ import (
 )
 
 func DefinitionObjectClass(class ids.OID) bool {
-	return class == ids.TransformClassID || class == ids.ReplicationOriginClassID || class == ids.PublicationClassID || class == ids.LanguageClassID || class == ids.SubscriptionClassID || class == ids.StatisticExtClassID || class == ids.EventTriggerClassID || class == ids.CollationClassID || class == ids.ConversionClassID || class == ids.CastClassID || class == ids.ProcedureClassID || class == ids.TSDictionaryClassID || class == ids.TSConfigurationClassID || class == ids.TSParserClassID
+	return class == ids.TransformClassID ||
+		class == ids.ReplicationOriginClassID ||
+		class == ids.PublicationClassID ||
+		class == ids.LanguageClassID ||
+		class == ids.SubscriptionClassID ||
+		class == ids.StatisticExtClassID ||
+		class == ids.EventTriggerClassID ||
+		class == ids.CollationClassID ||
+		class == ids.ConversionClassID ||
+		class == ids.CastClassID ||
+		class == ids.ProcedureClassID ||
+		class == ids.TSDictionaryClassID ||
+		class == ids.TSConfigurationClassID ||
+		class == ids.TSParserClassID
 }
 
 // Declaration consumers retain only actual dependencies, never runtime lookup

@@ -306,7 +306,13 @@ func afterRestoreAttributeDefinition(r *restoreRun, _ *session.Operation, stmt p
 }
 
 func finishRestoreAttributeRetirements(r *restoreRun, _ context.Context, _ *session.Operation) error {
-	if len(r.attributes.pairs.Drops)+len(r.attributes.pairs.Adds)+len(r.attributes.pairs.Constraints)+len(r.attributes.pairs.Creates)+len(r.attributes.pairs.Detaches)+len(r.attributes.pairs.Teardowns)+len(r.attributes.pairs.ForeignOptions) != 0 {
+	if len(r.attributes.pairs.Drops)+len(r.attributes.pairs.Adds)+len(r.attributes.pairs.Constraints)+len(r.attributes.pairs.Creates)+len(
+		r.attributes.pairs.Detaches,
+	)+len(
+		r.attributes.pairs.Teardowns,
+	)+len(
+		r.attributes.pairs.ForeignOptions,
+	) != 0 {
 		return sqlstate.New("0A000", "restore has unconsumed generated attribute constructors")
 	}
 	return nil

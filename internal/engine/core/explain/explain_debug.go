@@ -34,7 +34,14 @@ func (r *Renderer) captureDebug(tree *Tree, root plan.Node) error {
 			if err != nil {
 				return err
 			}
-			keys[i] = map[string]any{"Target Identity": key.TargetIdentity, "Output Ordinal": key.OutputOrdinal, "Slot": key.Slot, "Cache": key.Cache, "Output": key.Output, "Expression": text}
+			keys[i] = map[string]any{
+				"Target Identity": key.TargetIdentity,
+				"Output Ordinal":  key.OutputOrdinal,
+				"Slot":            key.Slot,
+				"Cache":           key.Cache,
+				"Output":          key.Output,
+				"Expression":      text,
+			}
 		}
 		d["Sort Targets"] = keys
 	case *plan.DerivedNode:

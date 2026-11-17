@@ -111,7 +111,12 @@ func afterRestoreHostAbsences(r *restoreRun, op *session.Operation, statement pa
 		language, _ := read.Get(read.NameAddress(ids.NameKey{ClassID: ids.LanguageClassID, Name: absence.Language})).(*catalog.Language)
 		namespace := read.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: absence.SQLName.Schema})
 		typ, ok := read.Type(read.NameAddress(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: absence.SQLName.Name}))
-		if runtime == nil || language == nil || language.Host != runtime || !ok || catalog.HostLogicalType(typ.SQLType) != absence.Type || (catalog.LanguageProvider{}).Validate(read, language) != nil {
+		if runtime == nil ||
+			language == nil ||
+			language.Host != runtime ||
+			!ok ||
+			catalog.HostLogicalType(typ.SQLType) != absence.Type ||
+			(catalog.LanguageProvider{}).Validate(read, language) != nil {
 			err = fmt.Errorf("stuntgres: unresolved host pair absence identity")
 			break
 		}

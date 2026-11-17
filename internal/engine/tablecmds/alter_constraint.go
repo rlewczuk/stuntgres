@@ -13,13 +13,29 @@ import (
 // prepareAddedChecks cooks ADD CHECK under Engine.mu. Definition cooking is
 // independent of stage ownership. Admission retains this exact result; the
 // sole physical pipeline installs it and scans rows once.
-func prepareAddedChecks(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, parent *catalog.Relation, raw []*parser.CheckConstraint) (table.PreparedAddedChecks, error) {
+func prepareAddedChecks(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	parent *catalog.Relation,
+	raw []*parser.CheckConstraint,
+) (table.PreparedAddedChecks, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return table.PrepareAddedChecks(NewAlterHost(e, op, nil, scope), inheritancePlan(scope), auth, parent, raw)
 }
 
-func stageAddedChecks(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, parent *catalog.Relation, raw []*parser.CheckConstraint, scans *[]catalog.CheckConstraint) (*catalog.Relation, error) {
+func stageAddedChecks(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	parent *catalog.Relation,
+	raw []*parser.CheckConstraint,
+	scans *[]catalog.CheckConstraint,
+) (*catalog.Relation, error) {
 	var prepared table.PreparedAddedChecks
 	var err error
 	if definition := inheritancePreparedNode(scope); definition != nil && !definition.PhaseZeroOnly {
@@ -48,7 +64,14 @@ func stageAddedChecks(e *core.Engine, scope *core.StatementScope, op *session.Op
 	return &next, nil
 }
 
-func stageAddedUnique(e *core.Engine, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, parent *catalog.Relation, raw *parser.UniqueConstraint) (*catalog.Relation, error) {
+func stageAddedUnique(
+	e *core.Engine,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	parent *catalog.Relation,
+	raw *parser.UniqueConstraint,
+) (*catalog.Relation, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	h := NewTableHost(e, op, stage)
@@ -59,7 +82,16 @@ func stageAddedUnique(e *core.Engine, op *session.Operation, auth core.Authoriza
 	return next, nil
 }
 
-func stageAddedForeignKey(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, parent *catalog.Relation, raw *parser.ForeignKeyConstraint, target, supporting ids.ObjectAddress, name string) (*catalog.Relation, error) {
+func stageAddedForeignKey(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	parent *catalog.Relation,
+	raw *parser.ForeignKeyConstraint,
+	target, supporting ids.ObjectAddress,
+	name string,
+) (*catalog.Relation, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return table.StageAddedForeignKey(NewTableHost(e, scope.Op, stage), auth, parent, raw, target, supporting, name)

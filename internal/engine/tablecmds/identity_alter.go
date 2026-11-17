@@ -14,7 +14,14 @@ import (
 
 // identityCandidate applies ADD, SET or DROP identity. SET acquires the
 // identity sequence between the table decisions; ADD stages under Engine.mu.
-func identityCandidate(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, old *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, error) {
+func identityCandidate(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	old *catalog.Relation,
+	action parser.AlterTableAction,
+) (*catalog.Relation, error) {
 	switch action.Action {
 	case parser.DropIdentity:
 		return table.DropIdentity(core.StageDropProvider(scope.Op.Context(), stage, scope, nil, nil), old, action)
@@ -48,7 +55,15 @@ func identityCandidate(e *core.Engine, scope *core.StatementScope, auth core.Aut
 
 // Both identity SET and TYPE AS use the sequence owner's migration/state rules.
 // Caller holds Engine.mu after the exact linked sequence's operation lock grant.
-func stageIdentitySequenceOptionsLocked(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage, table *catalog.Relation, attribute int32, address ids.ObjectAddress, raw []parser.SequenceOption) error {
+func stageIdentitySequenceOptionsLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	stage *core.CatalogStage,
+	table *catalog.Relation,
+	attribute int32,
+	address ids.ObjectAddress,
+	raw []parser.SequenceOption,
+) error {
 	if err := e.RefreshIdentitySequenceLocked(scope, stage, table, attribute, address); err != nil {
 		return err
 	}
@@ -97,7 +112,15 @@ func stageIdentitySequenceOptionsLocked(e *core.Engine, scope *core.StatementSco
 	return nil
 }
 
-func alterIdentityTypeSequence(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage, table *catalog.Relation, attribute int32, address ids.ObjectAddress, usage sqltype.Usage) error {
+func alterIdentityTypeSequence(
+	e *core.Engine,
+	scope *core.StatementScope,
+	stage *core.CatalogStage,
+	table *catalog.Relation,
+	attribute int32,
+	address ids.ObjectAddress,
+	usage sqltype.Usage,
+) error {
 	ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), address)
 	if err := scope.AcquireSequence(ref, lock.ShareRowExclusive, false); err != nil {
 		return err

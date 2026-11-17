@@ -11,7 +11,12 @@ import (
 
 // admitInheritanceDropClosure reconciles actual captures without a stage. The
 // incumbent execution wrapper alone installs its returned catalog as stage base.
-func admitInheritanceDropClosure(scope *StatementScope, view catalog.Read, roots []ids.ObjectAddress, removals iter.Seq2[ids.ObjectAddress, catalog.Descriptor]) (catalog.Read, error) {
+func admitInheritanceDropClosure(
+	scope *StatementScope,
+	view catalog.Read,
+	roots []ids.ObjectAddress,
+	removals iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+) (catalog.Read, error) {
 	if scope == nil {
 		return view, nil
 	}

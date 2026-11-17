@@ -20,7 +20,13 @@ import (
 // executor. Unlike index recipes, statistics admit stable and volatile
 // providers; CREATE checks coercions but must not evaluate the expression's
 // runtime value.
-func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAuthority, parent *catalog.Relation, raw parser.Expr) (catalog.StatisticsExpression, error) {
+func BindExpression(
+	op *session.Operation,
+	binder *analyze.Binder,
+	auth RecipeAuthority,
+	parent *catalog.Relation,
+	raw parser.Expr,
+) (catalog.StatisticsExpression, error) {
 	binder.Consumer.IndexConsumer = false
 	binder.Consumer.StatisticsConsumer = true
 	definition, err := binder.Bind(raw, analyze.ExpressionPolicy{Context: analyze.ProjectionContext})
@@ -53,7 +59,10 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 		address.SubID = attr
 		inputs = append(inputs, view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address))
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: binder.Input, Catalog: view.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: op.Context(), Input: binder.Input, Catalog: view.Catalog},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	evaluation.RoutineAuthority, evaluation.RoutineChecks = auth, binder.Dependencies
 	evaluation.RoutineRecipe = true
 	execution, _, err := exec.PreflightCoercionsWithPolicy(&evaluation, definition, true)
@@ -66,7 +75,15 @@ func BindExpression(op *session.Operation, binder *analyze.Binder, auth RecipeAu
 	}
 	var dependencies []ids.ObjectRef
 	view = auth.Access()
-	if _, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: parent, Dependencies: &dependencies}).SQL(op.Context(), view.Catalog, definition); err != nil {
+	if _, err = (stored.ScalarRenderer{
+		ACLOutput:    regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+		Owner:        parent,
+		Dependencies: &dependencies,
+	}).SQL(
+		op.Context(),
+		view.Catalog,
+		definition,
+	); err != nil {
 		return catalog.StatisticsExpression{}, err
 	}
 	return catalog.NewStatisticsExpression(definition, execution, parent.Attributes, inputs, dependencies, definition.ResultUsage()), nil

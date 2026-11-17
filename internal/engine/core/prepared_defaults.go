@@ -12,7 +12,11 @@ import (
 // This boundary sees only the exact consumed column default, never a command
 // graph. Bind transfers the prepared scalar closure; Execute selects it after
 // ordinary current binding and before default preflight.
-func (s *StatementScope) selectAcceptedDefault(evaluation *exec.Context, origin analyze.DefaultOrigin, node expr.Expr) (analyze.DefaultOrigin, expr.Expr, error) {
+func (s *StatementScope) selectAcceptedDefault(
+	evaluation *exec.Context,
+	origin analyze.DefaultOrigin,
+	node expr.Expr,
+) (analyze.DefaultOrigin, expr.Expr, error) {
 	portal := s.protocolOrZero().execute
 	if portal == nil || portal.defaults == nil || origin.Definition.Expression == nil {
 		return origin, node, nil
@@ -31,7 +35,10 @@ func (s *StatementScope) selectAcceptedDefault(evaluation *exec.Context, origin 
 		return origin, nil, err
 	}
 	original, ref, attribute, definition := artifact.Source()
-	if origin.Consumer == nil || origin.Consumer.Address() != ref.Address || evaluation.Catalog.Get(ref.Address) != origin.Consumer || origin.Definition.OID != definition.OID {
+	if origin.Consumer == nil ||
+		origin.Consumer.Address() != ref.Address ||
+		evaluation.Catalog.Get(ref.Address) != origin.Consumer ||
+		origin.Definition.OID != definition.OID {
 		return origin, nil, ids.ErrCatalogReplaced
 	}
 	origin.Consumer, origin.Definition = original, definition
@@ -42,7 +49,12 @@ func (s *StatementScope) selectAcceptedDefault(evaluation *exec.Context, origin 
 
 var _ analyze.AcceptedDefaultHost = (*statementHost)(nil)
 
-func (h *statementHost) PrepareAcceptedDefault(c *exec.Context, consumer *catalog.Relation, fold exec.FoldOrigin, policy exec.DefaultPreparationPolicy) (expr.Expr, *exec.AcceptedDefault, bool, error) {
+func (h *statementHost) PrepareAcceptedDefault(
+	c *exec.Context,
+	consumer *catalog.Relation,
+	fold exec.FoldOrigin,
+	policy exec.DefaultPreparationPolicy,
+) (expr.Expr, *exec.AcceptedDefault, bool, error) {
 	s := h.scope()
 	origin := analyze.DefaultOrigin{Consumer: consumer, Definition: consumer.ColumnMeta.Defaults[fold.Attribute], Fold: fold, Occurrence: c.DefaultOccurrence}
 	origin, node, err := s.selectAcceptedDefault(c, origin, origin.Definition.Expression)

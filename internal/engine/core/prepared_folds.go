@@ -67,7 +67,13 @@ func FoldDependenciesValid(read catalog.Read, env PreparedEnvironment, dependenc
 	return true
 }
 
-func BeginFoldPublish(description *Description, statement parser.Statement, env PreparedEnvironment, read catalog.Read, binding *PreparedBinding) (*FoldPublish, error) {
+func BeginFoldPublish(
+	description *Description,
+	statement parser.Statement,
+	env PreparedEnvironment,
+	read catalog.Read,
+	binding *PreparedBinding,
+) (*FoldPublish, error) {
 	if description == nil || binding == nil && description.Parameters.Count != 0 {
 		return nil, nil
 	}
@@ -84,7 +90,8 @@ func BeginFoldPublish(description *Description, statement parser.Statement, env 
 		if !owner.Live() {
 			return nil, ids.ErrCatalogReplaced
 		}
-		roleChanged := owner.RoleSensitive && (owner.Environment.RoleStamp != env.RoleStamp || owner.Environment.Principal != env.Principal || owner.Environment.RowSecurity != env.RowSecurity)
+		roleChanged := owner.RoleSensitive &&
+			(owner.Environment.RoleStamp != env.RoleStamp || owner.Environment.Principal != env.Principal || owner.Environment.RowSecurity != env.RowSecurity)
 		dependenciesValid := FoldDependenciesValid(read, env, owner.Current().Dependencies)
 		if roleChanged || owner.Analysis != nil && (owner.Environment.Discard != env.Discard || !owner.Analysis.FoldsValid(read, env) || !dependenciesValid) {
 			all := roleChanged || owner.Environment.Discard != env.Discard || !owner.Analysis.FoldEnvironmentValid(env) || !dependenciesValid
@@ -133,7 +140,9 @@ func (p *FoldPublish) Accept(ctx context.Context, read catalog.Read, current Pre
 			return ids.ErrCatalogReplaced
 		}
 	}
-	if analysis != nil && analysis.FoldRoleSensitive && (p.Environment.RoleStamp != current.RoleStamp || p.Environment.Principal != current.Principal || p.Environment.RowSecurity != current.RowSecurity) {
+	if analysis != nil &&
+		analysis.FoldRoleSensitive &&
+		(p.Environment.RoleStamp != current.RoleStamp || p.Environment.Principal != current.Principal || p.Environment.RowSecurity != current.RowSecurity) {
 		return ids.ErrCatalogReplaced
 	}
 	if nativeEpoch != current.Epoch {
@@ -166,7 +175,12 @@ func (d *Description) Retire() {
 	}
 }
 
-func (e *Engine) prepareFoldAttemptLocked(s *StatementScope, statement parser.Statement, auth AuthorizationView, description *Description) (*FoldPublish, error) {
+func (e *Engine) prepareFoldAttemptLocked(
+	s *StatementScope,
+	statement parser.Statement,
+	auth AuthorizationView,
+	description *Description,
+) (*FoldPublish, error) {
 	if description == nil {
 		return nil, nil
 	}

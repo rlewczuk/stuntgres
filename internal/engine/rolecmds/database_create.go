@@ -101,7 +101,14 @@ func ExecuteCreateDatabase(e *core.Engine, scope *core.StatementScope, statement
 
 // createDatabaseTarget constructs storage privately. Only the final no-failure
 // installation below can expose a name, descriptor, target or allocator advance.
-func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.StatementScope, name string, options schemadef.CreateDatabaseOptions, admitted databaseCreateAdmission) (core.Result, error) {
+func createDatabaseTarget(
+	e *core.Engine,
+	ctx context.Context,
+	scope *core.StatementScope,
+	name string,
+	options schemadef.CreateDatabaseOptions,
+	admitted databaseCreateAdmission,
+) (core.Result, error) {
 	owner, source := admitted.owner, admitted.source
 	if source == nil {
 		e.Cluster.TemplateSeed.Once.Do(func() {
@@ -172,11 +179,26 @@ func createDatabaseTarget(e *core.Engine, ctx context.Context, scope *core.State
 	return result, err
 }
 
-func publishDatabaseTargetLocked(e *core.Engine, ctx context.Context, name string, target *core.Engine, owner authorization.PrincipalRef, source *core.Engine, auth core.AuthorizationView) (core.Result, error) {
+func publishDatabaseTargetLocked(
+	e *core.Engine,
+	ctx context.Context,
+	name string,
+	target *core.Engine,
+	owner authorization.PrincipalRef,
+	source *core.Engine,
+	auth core.AuthorizationView,
+) (core.Result, error) {
 	if e.Cluster.Targets[name] != nil {
 		return core.Result{}, sqlstate.New("42P04", fmt.Sprintf(`database "%s" already exists`, name))
 	}
-	if target == nil || target.Mu != e.Mu || target.RoleStore != e.RoleStore || target.Cluster != nil || target.DatabaseName != name || target.Catalog.Domain == e.Catalog.Domain || target.Catalog.Principals != &e.RoleStore.Domain || target.Catalog.ACLAuthority != &e.RoleStore.ACLAuthority {
+	if target == nil ||
+		target.Mu != e.Mu ||
+		target.RoleStore != e.RoleStore ||
+		target.Cluster != nil ||
+		target.DatabaseName != name ||
+		target.Catalog.Domain == e.Catalog.Domain ||
+		target.Catalog.Principals != &e.RoleStore.Domain ||
+		target.Catalog.ACLAuthority != &e.RoleStore.ACLAuthority {
 		return core.Result{}, fmt.Errorf("stuntgres: foreign or already registered database target")
 	}
 	if _, err := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).Descriptor(owner); err != nil {
@@ -188,7 +210,18 @@ func publishDatabaseTargetLocked(e *core.Engine, ctx context.Context, name strin
 	}
 	address := ids.ObjectAddress{ClassID: ids.DatabaseClassID, ObjectID: oid}
 	policy := target.Catalog.State.MustDatabase(target.Catalog.DatabaseAddress())
-	database := &catalog.Database{ObjectAddress: address, ObjectRevision: 1, ObjectName: name, Owner: owner, FrozenXID: target.DatabaseFrozenXID, IsTemplate: policy.IsTemplate, AllowConnections: policy.AllowConnections, ConnectionLimit: policy.ConnectionLimit, DefaultTablespace: policy.DefaultTablespace, CollationVersion: policy.CollationVersion}
+	database := &catalog.Database{
+		ObjectAddress:     address,
+		ObjectRevision:    1,
+		ObjectName:        name,
+		Owner:             owner,
+		FrozenXID:         target.DatabaseFrozenXID,
+		IsTemplate:        policy.IsTemplate,
+		AllowConnections:  policy.AllowConnections,
+		ConnectionLimit:   policy.ConnectionLimit,
+		DefaultTablespace: policy.DefaultTablespace,
+		CollationVersion:  policy.CollationVersion,
+	}
 	var label *catalog.SecurityLabelRecord
 	if simulation := e.Sepgsql; simulation != nil {
 		template := source.Catalog.State.MustDatabase(source.Catalog.DatabaseAddress())

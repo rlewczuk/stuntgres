@@ -20,7 +20,17 @@ func captureSavepoint(t *session.TransactionOwner, name string) session.Savepoin
 	t.Session.Mu.Lock()
 	identity := t.Session.Authorization.State
 	t.Session.Mu.Unlock()
-	return t.CaptureSavepoint(session.SavepointMark{Name: name, Settings: t.Session.Settings.Savepoint(), Locks: e.Locks.Checkpoint(t.Ticket), Cursors: PayloadOf(t.Session).Cursors.ordinal, LargeObjects: ownerExtensionOrZero(t).largeObjects.ordinal, Exclusion: index.ExclusionMarkSlotOf(ownerExtensionOrZero(t).constraintModes, projection), Identity: identity})
+	return t.CaptureSavepoint(
+		session.SavepointMark{
+			Name:         name,
+			Settings:     t.Session.Settings.Savepoint(),
+			Locks:        e.Locks.Checkpoint(t.Ticket),
+			Cursors:      PayloadOf(t.Session).Cursors.ordinal,
+			LargeObjects: ownerExtensionOrZero(t).largeObjects.ordinal,
+			Exclusion:    index.ExclusionMarkSlotOf(ownerExtensionOrZero(t).constraintModes, projection),
+			Identity:     identity,
+		},
+	)
 }
 
 // restoreSavepoint rolls the owner back to mark outside ROLLBACK TO: failed

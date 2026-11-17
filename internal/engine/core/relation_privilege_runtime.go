@@ -16,7 +16,14 @@ import (
 
 // RelationPrivilege borrows coherent private catalog/role authority under Mu.
 // No descriptor, principal or decision escapes the call.
-func (h *functionHost) RelationPrivilege(ctx expr.Context, kind functions.AccessKind, actor *functions.AccessRole, relation functions.AccessRelation, column functions.AccessColumn, privilege string) (bool, bool, error) {
+func (h *functionHost) RelationPrivilege(
+	ctx expr.Context,
+	kind functions.AccessKind,
+	actor *functions.AccessRole,
+	relation functions.AccessRelation,
+	column functions.AccessColumn,
+	privilege string,
+) (bool, bool, error) {
 	c := evaluation(ctx)
 	scope := h.scope()
 	e := scope.Engine()

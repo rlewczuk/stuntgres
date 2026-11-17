@@ -82,8 +82,20 @@ func xmlMappingType(ctx context.Context, read catalog.Read, d *sqltype.Descripto
 	}
 	return n, nil
 }
-func xmlMappingSchema(ctx context.Context, read catalog.Read, columns []catalog.Column, options xml.RowMappingOptions, relation *catalog.Relation, binaryHex bool) (xml.MappingSchema, error) {
-	schema := xml.MappingSchema{Options: options, BinaryHex: binaryHex, Database: read.MustDatabase(catalog.CurrentDatabaseAddress).Name(), Columns: make([]xml.MappingSchemaColumn, len(columns))}
+func xmlMappingSchema(
+	ctx context.Context,
+	read catalog.Read,
+	columns []catalog.Column,
+	options xml.RowMappingOptions,
+	relation *catalog.Relation,
+	binaryHex bool,
+) (xml.MappingSchema, error) {
+	schema := xml.MappingSchema{
+		Options:   options,
+		BinaryHex: binaryHex,
+		Database:  read.MustDatabase(catalog.CurrentDatabaseAddress).Name(),
+		Columns:   make([]xml.MappingSchemaColumn, len(columns)),
+	}
 	if relation != nil {
 		namespace, ok := read.Namespace(relation.Namespace())
 		if !ok {

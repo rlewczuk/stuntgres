@@ -13,7 +13,15 @@ import (
 // Remove retains the original reference/name observations and locks the engine;
 // neither retirement nor dependency traversal publishes the private candidate.
 // Each action classifies its own dependencies before any later backing removal.
-func stageDroppedConstraintIndexes(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, old, next *catalog.Relation, actions []parser.AlterTableAction, changes *session.Journal) (*catalog.Relation, *core.CatalogStage, error) {
+func stageDroppedConstraintIndexes(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	old, next *catalog.Relation,
+	actions []parser.AlterTableAction,
+	changes *session.Journal,
+) (*catalog.Relation, *core.CatalogStage, error) {
 	if !table.HasDroppedConstraintIndexes(old, actions) {
 		return next, stage, nil
 	}
@@ -24,7 +32,13 @@ func stageDroppedConstraintIndexes(e *core.Engine, scope *core.StatementScope, a
 	return next, stage, err
 }
 
-func prepareConstraintIndexDrop(scope *core.StatementScope, auth core.AuthorizationView, old, next *catalog.Relation, actions []parser.AlterTableAction, prior *table.DropPreparation) (*table.DropPreparation, error) {
+func prepareConstraintIndexDrop(
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	old, next *catalog.Relation,
+	actions []parser.AlterTableAction,
+	prior *table.DropPreparation,
+) (*table.DropPreparation, error) {
 	if !table.HasDroppedConstraintIndexes(old, actions) {
 		return nil, nil
 	}

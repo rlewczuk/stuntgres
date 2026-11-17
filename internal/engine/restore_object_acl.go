@@ -78,7 +78,14 @@ func restoreObjectACL(e *core.Engine, op *session.Operation, raw *parser.Update)
 	}
 	old := auth.Catalog.Get(address)
 	if old == nil && repair.Class == ids.ParameterClassID {
-		old, err = role.GrantParameterDescriptorLocked(e.Settings, auth.Catalog, repair.Identity, &e.RoleStore.Domain, e.Catalog.AllocateOIDLocked, e.Catalog.RevisionLocked)
+		old, err = role.GrantParameterDescriptorLocked(
+			e.Settings,
+			auth.Catalog,
+			repair.Identity,
+			&e.RoleStore.Domain,
+			e.Catalog.AllocateOIDLocked,
+			e.Catalog.RevisionLocked,
+		)
 		if err != nil {
 			e.Mu.Unlock()
 			return err

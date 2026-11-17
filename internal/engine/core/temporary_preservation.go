@@ -21,7 +21,16 @@ import (
 
 // Preserve session-owned temporary namespaces and generations during persistent
 // replacement. Imported identity collisions are remapped, never temp identities.
-func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, restoreOp *session.Operation, indexes *index.Snapshot, principal catalog.ProcedureRemapper, oids *catalog.OIDReservation) error {
+func (e *Engine) preserveTemporaryRelock(
+	ctx context.Context,
+	next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	sequences map[ids.ObjectAddress]*storage.SequenceGenerator,
+	restoreOp *session.Operation,
+	indexes *index.Snapshot,
+	principal catalog.ProcedureRemapper,
+	oids *catalog.OIDReservation,
+) error {
 	e.Catalog.RetainDatabasesLocked(next)
 	if principal == nil {
 		tablespaces, err := takeReplacementTablespaces(next)
@@ -78,11 +87,23 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 			return err
 		}
 	}
-	mapping, err := catalogreplace.ReplacementCollisionMapping(ctx, next, temporary, fixed, constraints, func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) })
+	mapping, err := catalogreplace.ReplacementCollisionMapping(
+		ctx,
+		next,
+		temporary,
+		fixed,
+		constraints,
+		func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) },
+	)
 	if err != nil {
 		return err
 	}
-	mapping, err = catalogreplace.ProvenanceCollisionMapping(next, temporary, mapping, func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) })
+	mapping, err = catalogreplace.ProvenanceCollisionMapping(
+		next,
+		temporary,
+		mapping,
+		func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) },
+	)
 	if err != nil {
 		return err
 	}
@@ -269,7 +290,10 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 	for address, descriptor := range next.Descriptors() {
 		previous[address] = descriptor
 	}
-	if err := catalogreplace.RemapViewRuleOIDs(e.Catalog.Read(next), func() (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, 0) }); err != nil {
+	if err := catalogreplace.RemapViewRuleOIDs(
+		e.Catalog.Read(next),
+		func() (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, 0) },
+	); err != nil {
 		return err
 	}
 	if err := table.RemapInheritanceConstraintOrigins(next, previous); err != nil {

@@ -37,7 +37,15 @@ func FunctionStatsOrdinary(uses []int) FunctionStatsDemand {
 // uncorrelated nullable LEFT JOIN side. Unsupported shapes retain ordinary
 // demand. No expression evaluation other than imported BOOL/literal proof is
 // permitted here, and no retained plan or authority is modified.
-func (q *KeepQuery) FunctionStats(ctx context.Context, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, leaves []exec.Leaf, i int, mark plan.RowMark, locks *exec.LockContext) (FunctionStatsDemand, error) {
+func (q *KeepQuery) FunctionStats(
+	ctx context.Context,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	leaves []exec.Leaf,
+	i int,
+	mark plan.RowMark,
+	locks *exec.LockContext,
+) (FunctionStatsDemand, error) {
 	d := FunctionStatsOrdinary(leaves[i].Uses)
 	if err := ctx.Err(); err != nil {
 		return d, err
@@ -49,7 +57,10 @@ func (q *KeepQuery) FunctionStats(ctx context.Context, input sqltype.InputEnviro
 	if !ok || project.Frame != 1 || project.CTEOwner || project.RuleInvocation {
 		return d, nil
 	}
-	evaluation := exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: project.Frame}, EvalStatement: exec.EvalStatement{Context: ctx, Parameters: q.Parameters, Input: input, Output: output}}
+	evaluation := exec.Context{
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: project.Frame},
+		EvalStatement: exec.EvalStatement{Context: ctx, Parameters: q.Parameters, Input: input, Output: output},
+	}
 	var rejected bool
 	var target uint8
 	collect := func(bound expr.Expr) {
@@ -122,11 +133,26 @@ func (q *KeepQuery) FunctionStats(ctx context.Context, input sqltype.InputEnviro
 			}
 			for _, bound := range project.Expressions {
 				column, ok := bound.(plan.ColumnExpr)
-				if !ok || column.Origin != (ids.ObjectRef{}) || column.Scope != 1 || column.Frame != n.ScanFrame || column.Virtual != nil || column.MergeSource || column.QueryOccurrence != 0 || column.RowWidth != 0 || column.Slot < 0 || column.Slot >= len(inner.Expressions) || column.Slot >= len(n.Schema()) {
+				if !ok ||
+					column.Origin != (ids.ObjectRef{}) ||
+					column.Scope != 1 ||
+					column.Frame != n.ScanFrame ||
+					column.Virtual != nil ||
+					column.MergeSource ||
+					column.QueryOccurrence != 0 ||
+					column.RowWidth != 0 ||
+					column.Slot < 0 ||
+					column.Slot >= len(inner.Expressions) ||
+					column.Slot >= len(n.Schema()) {
 					return d, nil
 				}
 				identity, ok := inner.Expressions[column.Slot].(plan.ColumnExpr)
-				if !ok || !functionStatsColumn(identity, leaves[i], inner.Frame) || identity.Slot < 0 || identity.Slot > 2 || column.Usage != n.Schema()[column.Slot].Usage || identity.Usage != column.Usage {
+				if !ok ||
+					!functionStatsColumn(identity, leaves[i], inner.Frame) ||
+					identity.Slot < 0 ||
+					identity.Slot > 2 ||
+					column.Usage != n.Schema()[column.Slot].Usage ||
+					identity.Usage != column.Usage {
 					return d, nil
 				}
 			}
@@ -134,7 +160,17 @@ func (q *KeepQuery) FunctionStats(ctx context.Context, input sqltype.InputEnviro
 		case *plan.JoinNode:
 			right, ok := n.Right.(*plan.SourceNode)
 			literal, physical := n.Predicate.(plan.LiteralExpr)
-			if !ok || !physical || n.Kind != parser.JoinLeft || n.Frame != project.Frame || n.CorrelatedRight || len(n.Correlations) != 0 || len(n.Merges) != 0 || right.Occurrence != i || right.Ref != leaves[i].Ref || right.Sample != nil || len(leaves[i].Uses) != 0 {
+			if !ok ||
+				!physical ||
+				n.Kind != parser.JoinLeft ||
+				n.Frame != project.Frame ||
+				n.CorrelatedRight ||
+				len(n.Correlations) != 0 ||
+				len(n.Merges) != 0 ||
+				right.Occurrence != i ||
+				right.Ref != leaves[i].Ref ||
+				right.Sample != nil ||
+				len(leaves[i].Uses) != 0 {
 				return d, nil
 			}
 			if literal.Value.Type() != nil && literal.Value.Type().ID() == sqltype.Bool && literal.Usage.Type == literal.Value.Type() {
@@ -177,5 +213,14 @@ func functionStatsColumn(column plan.ColumnExpr, leaf exec.Leaf, frame uint32) b
 	origin := column.Origin
 	attribute := origin.Address.SubID
 	origin.Address.SubID = 0
-	return origin == leaf.Ref && column.Scope == 1 && column.Frame == frame && column.QueryOccurrence == 0 && column.Virtual == nil && !column.MergeSource && column.RowWidth == 0 && column.Slot >= 0 && column.Slot < len(leaf.Relation.Attributes) && attribute == leaf.Relation.Attributes[column.Slot]
+	return origin == leaf.Ref &&
+		column.Scope == 1 &&
+		column.Frame == frame &&
+		column.QueryOccurrence == 0 &&
+		column.Virtual == nil &&
+		!column.MergeSource &&
+		column.RowWidth == 0 &&
+		column.Slot >= 0 &&
+		column.Slot < len(leaf.Relation.Attributes) &&
+		attribute == leaf.Relation.Attributes[column.Slot]
 }

@@ -22,7 +22,13 @@ func (h *statementHost) AcquireQueryRow(leaf exec.Leaf, row storage.RowVersion, 
 	if err := s.Active(); err != nil {
 		return false, err
 	}
-	if s.LockTicket == nil || s.LockTicket.Ref() != s.TxRef || session.TxOwnerOf(s.TxRef) != s.Owner || s.TxRef.Session() != s.Op.Session.SessionToken || row.Row == 0 || row.Version == 0 || leaf.Storage == nil {
+	if s.LockTicket == nil ||
+		s.LockTicket.Ref() != s.TxRef ||
+		session.TxOwnerOf(s.TxRef) != s.Owner ||
+		s.TxRef.Session() != s.Op.Session.SessionToken ||
+		row.Row == 0 ||
+		row.Version == 0 ||
+		leaf.Storage == nil {
 		return false, fmt.Errorf("stuntgres: invalid query row acquisition authority")
 	}
 	e := s.Engine()
@@ -32,7 +38,13 @@ func (h *statementHost) AcquireQueryRow(leaf exec.Leaf, row storage.RowVersion, 
 	if err != nil {
 		return false, err
 	}
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, NoWait: mark.Wait != parser.RowLockBlock, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := lock.Policy{
+		TimeoutSlot:       &s.Op.LockWait,
+		NoWait:            mark.Wait != parser.RowLockBlock,
+		Timeout:           s.Op.LockTimeout,
+		StatementDeadline: s.Op.StatementDeadline,
+		Source:            s.Op.SourceContext,
+	}
 	err = s.acquireTuple(leaf.Ref, row, leaf.Storage, mark.Mode, policy)
 	if errors.Is(err, lock.ErrUnavailable) {
 		if mark.Wait == parser.RowLockSkip {

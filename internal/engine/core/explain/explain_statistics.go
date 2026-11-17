@@ -95,7 +95,12 @@ func (r *Renderer) sourceStatistics(tree *Tree, source *plan.SourceNode, relatio
 
 // filterEstimateRelock captures only immutable column metadata. Comparisons are
 // detached from Engine.Mu just like collection; no expression is executed.
-func (r *Renderer) filterEstimateRelock(context plan.Node, predicate expr.Expr, estimate plan.ExplainEstimate, inputRows float64) (plan.ExplainEstimate, error) {
+func (r *Renderer) filterEstimateRelock(
+	context plan.Node,
+	predicate expr.Expr,
+	estimate plan.ExplainEstimate,
+	inputRows float64,
+) (plan.ExplainEstimate, error) {
 	var inputs []plan.ColumnStatisticInput
 	imported := false
 	plan.WalkExpression(predicate, func(expression expr.Expr) {

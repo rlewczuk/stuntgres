@@ -37,7 +37,11 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, frame uint32) (plan.Scan
 		return full, nil
 	}
 	relation, ok := r.auth.Catalog.Relation(leaf.Ref.Address)
-	if !ok || relation.RelationKind != catalog.TableRelation || relation.Partition != nil || catalog.InheritanceHasChildren(r.auth.Catalog, relation.Address()) || store == nil {
+	if !ok ||
+		relation.RelationKind != catalog.TableRelation ||
+		relation.Partition != nil ||
+		catalog.InheritanceHasChildren(r.auth.Catalog, relation.Address()) ||
+		store == nil {
 		return full, nil
 	}
 	principal := r.auth.State.CurrentUser
@@ -69,7 +73,15 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, frame uint32) (plan.Scan
 				bloom = append(bloom, exec.CapturedBloomIndex{Address: address, Name: idx.Name(), Definition: idx.SQLIndex, Root: carrier})
 			}
 		}
-		if !ok || idx.SQLIndex == nil || idx.SQLIndex.Method != catalog.HashMethod || idx.SQLIndex.Parent != leaf.Ref.Address || !idx.SQLIndex.Ready || !idx.SQLIndex.Valid || !idx.SQLIndex.Live || carrier == nil || carrier.Hash == nil {
+		if !ok ||
+			idx.SQLIndex == nil ||
+			idx.SQLIndex.Method != catalog.HashMethod ||
+			idx.SQLIndex.Parent != leaf.Ref.Address ||
+			!idx.SQLIndex.Ready ||
+			!idx.SQLIndex.Valid ||
+			!idx.SQLIndex.Live ||
+			carrier == nil ||
+			carrier.Hash == nil {
 			continue
 		}
 		root := carrier.Hash

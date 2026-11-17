@@ -18,7 +18,13 @@ func (h *statementHost) PgvisibilityHorizonLocked(owners []*session.TransactionO
 		known[s.TxRef] = s.snap.frontier
 	}
 	for _, owner := range owners {
-		if owner != s.Owner && owner.Isolation.Stable() && owner.SnapshotSet && owner.CurrentSnapshot != nil && (owner.State == session.TxActive || owner.State == session.TxImplicit) && owner.Ref.Domain() == s.TxRef.Domain() && owner.Ref.Epoch() == s.TxRef.Epoch() {
+		if owner != s.Owner &&
+			owner.Isolation.Stable() &&
+			owner.SnapshotSet &&
+			owner.CurrentSnapshot != nil &&
+			(owner.State == session.TxActive || owner.State == session.TxImplicit) &&
+			owner.Ref.Domain() == s.TxRef.Domain() &&
+			owner.Ref.Epoch() == s.TxRef.Epoch() {
 			known[owner.Ref] = owner.Frontier
 		}
 	}

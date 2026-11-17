@@ -77,7 +77,11 @@ func afterRestoreGenerationPlaceholders(r *restoreRun, _ *session.Operation, stm
 // owner directive with the ALTER OWNER that follows it.
 func afterRestoreInheritedOwner(r *restoreRun, op *session.Operation, stmt parser.Statement, outcome control.Outcome) error {
 	creation, ok := stmt.(*parser.CreateTable)
-	if !ok || creation.PartitionBy != nil || creation.PartitionOf != nil || outcome.Created == (ids.ObjectRef{}) || r.cur.ownerForCreate == (authorization.PrincipalRef{}) {
+	if !ok ||
+		creation.PartitionBy != nil ||
+		creation.PartitionOf != nil ||
+		outcome.Created == (ids.ObjectRef{}) ||
+		r.cur.ownerForCreate == (authorization.PrincipalRef{}) {
 		return nil
 	}
 	var err error
@@ -89,7 +93,10 @@ func afterRestoreInheritedOwner(r *restoreRun, op *session.Operation, stmt parse
 // TABLE that adds constraints or changes NN inheritability.
 func afterRestoreHistoricalFacts(r *restoreRun, _ *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	if alteration, altered := stmt.(*parser.AlterTable); altered && slices.ContainsFunc(alteration.Actions, func(a parser.AlterTableAction) bool {
-		return a.Action == parser.AddCheck || a.Action == parser.AddNotNull || a.Action == parser.SetNotNull || parser.IsAlterConstraint(a.Action) && a.InheritabilitySet
+		return a.Action == parser.AddCheck ||
+			a.Action == parser.AddNotNull ||
+			a.Action == parser.SetNotNull ||
+			parser.IsAlterConstraint(a.Action) && a.InheritabilitySet
 	}) {
 		table.CaptureHistoricalFacts(r.stage.CatalogRead(), r.history.refs, r.history.authority.Facts)
 	}

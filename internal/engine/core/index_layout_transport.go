@@ -11,7 +11,14 @@ import (
 
 // A layout projection preserves surviving cells and exact row/version order.
 // Both baseline entries and private row outputs therefore travel without SQL.
-func TransportIndexLayouts(evaluation *exec.Context, stage *CatalogStage, changes *session.Journal, parent *catalog.Relation, sourceStore, targetStore *storage.Relation, sourceWrites, writes []storage.RowVersion) ([]storage.RowVersion, bool, error) {
+func TransportIndexLayouts(
+	evaluation *exec.Context,
+	stage *CatalogStage,
+	changes *session.Journal,
+	parent *catalog.Relation,
+	sourceStore, targetStore *storage.Relation,
+	sourceWrites, writes []storage.RowVersion,
+) ([]storage.RowVersion, bool, error) {
 	if len(stage.IndexesOrZero().Layouts) == 0 {
 		return writes, false, nil
 	}
@@ -24,7 +31,13 @@ func TransportIndexLayouts(evaluation *exec.Context, stage *CatalogStage, change
 
 // captureIndexLayouts takes Engine.mu to check the stage's epoch and capture
 // the lineages of parent with their committed or private source roots.
-func captureIndexLayouts(evaluation *exec.Context, stage *CatalogStage, changes *session.Journal, parent *catalog.Relation, sourceStore, targetStore *storage.Relation) ([]index.LayoutCapture, error) {
+func captureIndexLayouts(
+	evaluation *exec.Context,
+	stage *CatalogStage,
+	changes *session.Journal,
+	parent *catalog.Relation,
+	sourceStore, targetStore *storage.Relation,
+) ([]index.LayoutCapture, error) {
 	e := stage.Owner
 	e.Mu.Lock()
 	defer e.Mu.Unlock()

@@ -12,11 +12,28 @@ import (
 
 // stagedDictionaryInitLocked accepts only this statement's complete, sealed,
 // genuinely new unaccent installation. No caller-selected read is authority.
-func (s *StatementScope) stagedDictionaryInitLocked(stage *CatalogStage, d *catalog.TSDictionary, t *catalog.TSTemplate, p *catalog.Procedure) (AuthorizationView, catalog.Read, error) {
+func (s *StatementScope) stagedDictionaryInitLocked(
+	stage *CatalogStage,
+	d *catalog.TSDictionary,
+	t *catalog.TSTemplate,
+	p *catalog.Procedure,
+) (AuthorizationView, catalog.Read, error) {
 	invalid := func() (AuthorizationView, catalog.Read, error) {
 		return AuthorizationView{}, catalog.Read{}, fmt.Errorf("stuntgres: invalid staged dictionary initialization owner")
 	}
-	if s == nil || s.Op == nil || s.Finished || stage == nil || stage.Owner != s.Engine() || stage.Lifecycle != CatalogOpen || stage.Invalid != nil || stage.statement != s || stage.AuthSession != s.Op.Session || ActiveScopeOfLease(s.Op.Lease) != s || d == nil || t == nil || p == nil {
+	if s == nil ||
+		s.Op == nil ||
+		s.Finished ||
+		stage == nil ||
+		stage.Owner != s.Engine() ||
+		stage.Lifecycle != CatalogOpen ||
+		stage.Invalid != nil ||
+		stage.statement != s ||
+		stage.AuthSession != s.Op.Session ||
+		ActiveScopeOfLease(s.Op.Lease) != s ||
+		d == nil ||
+		t == nil ||
+		p == nil {
 		return invalid()
 	}
 	auth, err := s.RoutineAuthorizationLocked()
@@ -30,11 +47,23 @@ func (s *StatementScope) stagedDictionaryInitLocked(stage *CatalogStage, d *cata
 		return AuthorizationView{}, catalog.Read{}, ids.ErrCatalogReplaced
 	}
 	view := s.Engine().StageRead(stage)
-	if view.Get(d.Address()) != d || view.Get(t.Address()) != t || view.Get(p.Address()) != p || d.Template != t.Address() || t.Init != p.Address() || stage.Base.Get(d.Address()) != nil || stage.Base.Get(t.Address()) != nil || stage.Base.Get(p.Address()) != nil {
+	if view.Get(d.Address()) != d ||
+		view.Get(t.Address()) != t ||
+		view.Get(p.Address()) != p ||
+		d.Template != t.Address() ||
+		t.Init != p.Address() ||
+		stage.Base.Get(d.Address()) != nil ||
+		stage.Base.Get(t.Address()) != nil ||
+		stage.Base.Get(p.Address()) != nil {
 		return invalid()
 	}
 	origin := catalog.DescriptorOrigin(d)
-	if origin == nil || origin.Installation == nil || origin.Installation.Provider != "unaccent" || origin.Installation.Implementation != extension.StockUnaccent || !catalog.SameInstallation(t, origin.Installation) || !catalog.SameInstallation(p, origin.Installation) {
+	if origin == nil ||
+		origin.Installation == nil ||
+		origin.Installation.Provider != "unaccent" ||
+		origin.Installation.Implementation != extension.StockUnaccent ||
+		!catalog.SameInstallation(t, origin.Installation) ||
+		!catalog.SameInstallation(p, origin.Installation) {
 		return invalid()
 	}
 	installed, ok := view.Extension(origin.Installation.Cohort)
@@ -53,7 +82,12 @@ func (s *StatementScope) stagedDictionaryInitLocked(stage *CatalogStage, d *cata
 	return auth, view, nil
 }
 
-func (s *StatementScope) EnterStagedDictionaryInit(stage *CatalogStage, d *catalog.TSDictionary, t *catalog.TSTemplate, p *catalog.Procedure) (sqltype.RoutineBodyToken, error) {
+func (s *StatementScope) EnterStagedDictionaryInit(
+	stage *CatalogStage,
+	d *catalog.TSDictionary,
+	t *catalog.TSTemplate,
+	p *catalog.Procedure,
+) (sqltype.RoutineBodyToken, error) {
 	e := s.Engine()
 	mark := s.MarkSepgsqlObservations()
 	e.Mu.Lock()
@@ -127,7 +161,10 @@ func (s *StatementScope) InitializeStagedDictionary(stage *CatalogStage, d *cata
 	if err != nil {
 		return err
 	}
-	if stage.Base.State() != base || current.RoleRecord != roles || stage.SecurityLabelChangeCount() != labelChanges || (DDLHost{E: e, Op: s.Op, CatalogStage: stage}).DictionaryFiles() != files {
+	if stage.Base.State() != base ||
+		current.RoleRecord != roles ||
+		stage.SecurityLabelChangeCount() != labelChanges ||
+		(DDLHost{E: e, Op: s.Op, CatalogStage: stage}).DictionaryFiles() != files {
 		return ids.ErrCatalogReplaced
 	}
 	// StageRead materializes a fresh persistent label root for the same own

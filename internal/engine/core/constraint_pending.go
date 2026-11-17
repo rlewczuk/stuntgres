@@ -35,7 +35,10 @@ func (s *StatementScope) ConstraintPendingPreflight(view catalog.Read, address i
 }
 
 func relationActiveQueryError(view catalog.Read, address ids.ObjectAddress, command string) error {
-	return sqlstate.New("55006", fmt.Sprintf(`cannot %s "%s" because it is being used by active queries in this session`, command, view.MustRelation(address).Name()))
+	return sqlstate.New(
+		"55006",
+		fmt.Sprintf(`cannot %s "%s" because it is being used by active queries in this session`, command, view.MustRelation(address).Name()),
+	)
 }
 
 // CheckPendingRelationDrops follows the stage's actual retirement closure, not

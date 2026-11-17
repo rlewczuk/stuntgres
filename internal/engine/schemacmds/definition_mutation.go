@@ -17,7 +17,11 @@ func acquireCollationCatalog(s *core.StatementScope, base catalog.Read) error {
 	if base.Domain() != s.Engine().Catalog.Domain || base.Epoch() != s.TxRef.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
-	key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, Name: "pg_collation"}
+	key := ids.NameKey{
+		ClassID:   ids.RelationClassID,
+		Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+		Name:      "pg_collation",
+	}
 	relation, ok := base.Relation(base.NameAddress(key))
 	if !ok || relation.RelationKind != catalog.CatalogRelation {
 		return fmt.Errorf("stuntgres: missing collation catalog lock authority")
@@ -56,8 +60,17 @@ func definitionMutationOf(stmt parser.Statement) definitionMutation {
 			return definitionAltered
 		}
 		return definitionReplaced
-	case *parser.AlterLanguage, *parser.AlterParser, *parser.AlterTemplate, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema,
-		*parser.AlterCollation, *parser.AlterConversion, *parser.AlterDictionary, *parser.AlterConfiguration, *parser.AlterEventTrigger:
+	case *parser.AlterLanguage,
+		*parser.AlterParser,
+		*parser.AlterTemplate,
+		*parser.AlterStatisticsTarget,
+		*parser.AlterStatisticsRename,
+		*parser.AlterStatisticsSchema,
+		*parser.AlterCollation,
+		*parser.AlterConversion,
+		*parser.AlterDictionary,
+		*parser.AlterConfiguration,
+		*parser.AlterEventTrigger:
 		return definitionAltered
 	case *parser.CreateLanguage, *parser.DropLanguage, *parser.CreateTransform, *parser.DropTransform, *parser.DropStatistics, *parser.DropParser,
 		*parser.DropTemplate, *parser.DropConfiguration, *parser.DropDictionary, *parser.DropCollation, *parser.DropConversion, *parser.DropCast,
@@ -70,7 +83,13 @@ func definitionMutationOf(stmt parser.Statement) definitionMutation {
 // Capture stages are effect-free catalog candidates. Hold their original object
 // identities before dependency discovery, then construct at most one final stage
 // from current authority. This is admission recapture, not a command retry.
-func admitDefinitionMutation(s *core.StatementScope, stage *core.CatalogStage, stmt parser.Statement, input sqltype.InputEnvironment, noticeMark int) (*core.CatalogStage, error) {
+func admitDefinitionMutation(
+	s *core.StatementScope,
+	stage *core.CatalogStage,
+	stmt parser.Statement,
+	input sqltype.InputEnvironment,
+	noticeMark int,
+) (*core.CatalogStage, error) {
 	if stage == nil || stage.Owner != s.Engine() || stage.Base.Domain() != s.Engine().Catalog.Domain || stage.Base.Epoch() != s.TxRef.Epoch() {
 		return stage, ids.ErrCatalogReplaced
 	}
@@ -121,7 +140,8 @@ func admitDefinitionMutation(s *core.StatementScope, stage *core.CatalogStage, s
 	for _, address := range addresses {
 		ref := s.Engine().Catalog.Domain.Ref(stage.Base.Epoch(), address)
 		mode := lock.AccessExclusive
-		if _, configuration := stmt.(*parser.AlterConfiguration); configuration && (address.ClassID == ids.TSDictionaryClassID || address.ClassID == ids.TSParserClassID) {
+		if _, configuration := stmt.(*parser.AlterConfiguration); configuration &&
+			(address.ClassID == ids.TSDictionaryClassID || address.ClassID == ids.TSParserClassID) {
 			mode = lock.AccessShare
 		}
 		if err := s.AcquireCatalogResource(lock.Resource{ObjectRef: ref}, mode); err != nil {

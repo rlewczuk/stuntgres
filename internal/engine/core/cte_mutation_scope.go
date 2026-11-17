@@ -108,7 +108,10 @@ func (s *StatementScope) acquireCTEMutations(statement parser.Statement, execute
 		if mutation.LockedRef.Domain() == nil {
 			continue
 		}
-		s.QueryLockAdmission.MutationTargets = append(s.QueryLockAdmission.MutationTargets, analyze.MutationTarget{Statement: mutation.Statement, Ref: mutation.LockedRef})
+		s.QueryLockAdmission.MutationTargets = append(
+			s.QueryLockAdmission.MutationTargets,
+			analyze.MutationTarget{Statement: mutation.Statement, Ref: mutation.LockedRef},
+		)
 	}
 	if _, err := s.AcquireViewSources(false); err != nil {
 		return err

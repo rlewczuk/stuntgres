@@ -65,12 +65,20 @@ func validateConnectbyReturn(r functions.ConnectbyRequest) error {
 }
 func validateConnectbySource(result *sqltype.Descriptor, schema []catalog.Column) error {
 	if len(schema) < 2 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid connectby source data query", Detail: "The query must return at least two columns."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid connectby source data query",
+			Detail:              "The query must return at least two columns.",
+		}
 	}
 	for i, label := range []string{"key", "parent key"} {
 		source, target := schema[i].Usage, result.CompositeMember(i).Usage
 		if source.Type.ID() != target.Type.ID() || target.Typmod >= 0 && source.Typmod != target.Typmod {
-			return connectbyReturnError("Source " + label + " type " + exec.ResultUsageName(source, nil) + " does not match return " + label + " type " + exec.ResultUsageName(target, nil) + ".")
+			return connectbyReturnError(
+				"Source " + label + " type " + exec.ResultUsageName(source, nil) + " does not match return " + label + " type " + exec.ResultUsageName(target, nil) + ".",
+			)
 		}
 	}
 	return nil

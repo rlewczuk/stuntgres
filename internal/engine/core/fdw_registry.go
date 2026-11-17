@@ -18,7 +18,13 @@ func RegistrationError(message string) error { return errors.New("stuntgres: " +
 // InstallForeignDefinitions runs only before an Engine becomes reachable from
 // its Driver. It never invokes application code. Later catalog publication uses
 // immutable procedure tokens, not a mutable name-to-callback fallback.
-func (e *Engine) InstallForeignDefinitions(bindings *catalog.ExternalSQLBindings, wrappers []fdw.WrapperDefinition, validators []fdw.ValidatorDefinition, importer exec.ForeignValueImporter, exporter exec.ForeignValueExporter) error {
+func (e *Engine) InstallForeignDefinitions(
+	bindings *catalog.ExternalSQLBindings,
+	wrappers []fdw.WrapperDefinition,
+	validators []fdw.ValidatorDefinition,
+	importer exec.ForeignValueImporter,
+	exporter exec.ForeignValueExporter,
+) error {
 	e.Foreign.Install(wrappers, validators, importer, exporter, bindings)
 	owner := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")
 	procedures := catalog.ProcedureIndexEdit{Index: e.Catalog.State.ProcedureNames()}
@@ -43,7 +49,20 @@ func (e *Engine) InstallForeignDefinitions(bindings *catalog.ExternalSQLBindings
 		if err != nil {
 			return err
 		}
-		d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: namespace, ObjectRevision: 1, ObjectName: name.Name, Signature: signature, Owner: owner, RoutineKind: catalog.FunctionRoutine, Result: result, Strict: true, Volatility: expr.Volatile, Display: catalog.RoutineDisplay{Language: catalog.GoRoutineLanguage}, Foreign: p}
+		d := &catalog.Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectNamespace: namespace,
+			ObjectRevision:  1,
+			ObjectName:      name.Name,
+			Signature:       signature,
+			Owner:           owner,
+			RoutineKind:     catalog.FunctionRoutine,
+			Result:          result,
+			Strict:          true,
+			Volatility:      expr.Volatile,
+			Display:         catalog.RoutineDisplay{Language: catalog.GoRoutineLanguage},
+			Foreign:         p,
+		}
 		e.Catalog.State.SetDescriptor(d.Address(), d)
 		e.Catalog.State.BindName(key, d.Address())
 		procedures.Replace(nil, d)

@@ -37,7 +37,13 @@ func beforeRestorePhysicalConstructor(r *restoreRun, op *session.Operation, stmt
 		return false, nil
 	}
 	var err error
-	r.cur.physicalConstructor, err = tablecmds.PreparePhysicalNotNullConstructor(r.stage, op, alteration, table.PhysicalNotNullFollowing(r.statements, r.cur.index), r.history.refs)
+	r.cur.physicalConstructor, err = tablecmds.PreparePhysicalNotNullConstructor(
+		r.stage,
+		op,
+		alteration,
+		table.PhysicalNotNullFollowing(r.statements, r.cur.index),
+		r.history.refs,
+	)
 	if err != nil || r.cur.physicalConstructor != nil {
 		return false, err
 	}
@@ -48,7 +54,11 @@ func beforeRestorePhysicalConstructor(r *restoreRun, op *session.Operation, stmt
 // beforeRestoreDeferredPhysicalOwner keeps a deferred physical primary key
 // across one owner directive and drops it at any other statement.
 func beforeRestoreDeferredPhysicalOwner(r *restoreRun, _ *session.Operation, stmt parser.Statement) (bool, error) {
-	if directive, ok := stmt.(*parser.SessionAuthorization); ok && directive.OwnerDirective && !directive.Default && r.physical.deferred != nil && !r.physical.deferred.OwnerDirective {
+	if directive, ok := stmt.(*parser.SessionAuthorization); ok &&
+		directive.OwnerDirective &&
+		!directive.Default &&
+		r.physical.deferred != nil &&
+		!r.physical.deferred.OwnerDirective {
 		r.physical.deferred.OwnerDirective = true
 	} else {
 		r.physical.deferred = nil
@@ -73,7 +83,10 @@ func beforeRestorePhysicalSelfForeignKey(r *restoreRun, op *session.Operation, s
 	if r.physical.foreignKeyProvider == nil {
 		return false, nil
 	}
-	if directive, ok := stmt.(*parser.SessionAuthorization); ok && directive.OwnerDirective && !directive.Default && !r.physical.foreignKeyProvider.OwnerDirective {
+	if directive, ok := stmt.(*parser.SessionAuthorization); ok &&
+		directive.OwnerDirective &&
+		!directive.Default &&
+		!r.physical.foreignKeyProvider.OwnerDirective {
 		r.physical.foreignKeyProvider.OwnerDirective = true
 		return false, nil
 	}
@@ -116,7 +129,10 @@ func afterRestorePhysicalConstructor(r *restoreRun, op *session.Operation, _ par
 // following physical self-referencing foreign key may use.
 func afterRestorePhysicalForeignKeyProvider(r *restoreRun, op *session.Operation, stmt parser.Statement, _ control.Outcome) error {
 	alteration, ok := stmt.(*parser.AlterTable)
-	if !ok || len(alteration.Actions) != 1 || r.physical.paired != nil || (alteration.Actions[0].Action != parser.AddUnique && alteration.Actions[0].Action != parser.AddUsingIndex) {
+	if !ok ||
+		len(alteration.Actions) != 1 ||
+		r.physical.paired != nil ||
+		(alteration.Actions[0].Action != parser.AddUnique && alteration.Actions[0].Action != parser.AddUsingIndex) {
 		return nil
 	}
 	var err error

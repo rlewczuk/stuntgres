@@ -51,11 +51,24 @@ func (e *Engine) StartRestoreSession(ctx context.Context, principal authorizatio
 
 // Private maintenance sessions have genuine resources and leases, but a separate
 // pointer identity domain that cannot collide with the driver's public IDs.
-func (e *Engine) startSession(ctx context.Context, start session.SessionStart, authenticated authorization.PrincipalRef, admission *DatabaseAdmission, private bool) (*session.Session, error) {
+func (e *Engine) startSession(
+	ctx context.Context,
+	start session.SessionStart,
+	authenticated authorization.PrincipalRef,
+	admission *DatabaseAdmission,
+	private bool,
+) (*session.Session, error) {
 	return e.startSessionCleanup(ctx, start, authenticated, admission, private, nil)
 }
 
-func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionStart, authenticated authorization.PrincipalRef, admission *DatabaseAdmission, private bool, cleanup *session.Session) (*session.Session, error) {
+func (e *Engine) startSessionCleanup(
+	ctx context.Context,
+	start session.SessionStart,
+	authenticated authorization.PrincipalRef,
+	admission *DatabaseAdmission,
+	private bool,
+	cleanup *session.Session,
+) (*session.Session, error) {
 	// Until the Session takes ownership, every early return releases the claimed
 	// reservation. Afterwards only terminal Unregister may release it.
 	owned := admission != nil
@@ -94,7 +107,17 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 		return nil, role.LoginError(roleDescriptor.Name)
 	}
 	// One allocation holds the session, its root payload and the owner extension.
-	allocation := &sessionAllocation{session: session.Session{Host: (*sessionHost)(e), SessionToken: e.Catalog.Domain.Session(start.ID), CountedAuthenticated: authenticated, State: session.Initializing, Completed: make(chan struct{}), Leases: 1, Removed: make(map[session.ResourceHandle]bool)}}
+	allocation := &sessionAllocation{
+		session: session.Session{
+			Host:                 (*sessionHost)(e),
+			SessionToken:         e.Catalog.Domain.Session(start.ID),
+			CountedAuthenticated: authenticated,
+			State:                session.Initializing,
+			Completed:            make(chan struct{}),
+			Leases:               1,
+			Removed:              make(map[session.ResourceHandle]bool),
+		},
+	}
 	s, payload := &allocation.session, &allocation.payload
 	payload.allocation = allocation
 	s.Payload = payload
@@ -157,7 +180,11 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 			s.Advisory.Ticket = nil
 		}
 	}
-	auth := &session.AuthorizationState{Session: s, State: authorization.RoleState{Authenticated: authenticated, SessionUser: authenticated, CurrentUser: authenticated}, Revision: 1}
+	auth := &session.AuthorizationState{
+		Session:  s,
+		State:    authorization.RoleState{Authenticated: authenticated, SessionUser: authenticated, CurrentUser: authenticated},
+		Revision: 1,
+	}
 	_, authErr = op.Attach(session.Authorization, auth)
 	if authErr == nil {
 		s.Authorization = auth
@@ -300,7 +327,11 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 		if e.sess.byToken[s.SessionToken] != nil {
 			err = errors.New("stuntgres: duplicate session identity")
 		}
-		if err == nil && !private && !roleDescriptor.Superuser && roleDescriptor.ConnectionLimit >= 0 && e.roleSessionCountLocked(authenticated) > int(roleDescriptor.ConnectionLimit) {
+		if err == nil &&
+			!private &&
+			!roleDescriptor.Superuser &&
+			roleDescriptor.ConnectionLimit >= 0 &&
+			e.roleSessionCountLocked(authenticated) > int(roleDescriptor.ConnectionLimit) {
 			err = role.ConnectionLimitError(roleDescriptor.Name)
 		}
 		if err == nil {

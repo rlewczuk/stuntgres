@@ -71,7 +71,10 @@ func (h *statementHost) ParseNestedSQL(ctx context.Context, text string) (catalo
 	settings.Mu.Lock()
 	standard := settings.Value("standard_conforming_strings") == "on"
 	settings.Mu.Unlock()
-	statements, err := parser.ParseWithOptions(text, parser.Options{Context: ctx, StandardConformingStrings: standard, Notice: s.Op.ParseNotice, ClosedRoutineFormals: true})
+	statements, err := parser.ParseWithOptions(
+		text,
+		parser.Options{Context: ctx, StandardConformingStrings: standard, Notice: s.Op.ParseNotice, ClosedRoutineFormals: true},
+	)
 	return read, statements, err
 }
 

@@ -66,7 +66,10 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		parameters[i], inputs[i] = value, usage
 	}
 	diagnostic = proc.PLDiagnosticQuery{Text: command, Callback: proc.PLSQLCallback}
-	statements, err := parser.ParseWithOptions(command, parser.Options{StandardConformingStrings: !s.Op.NonstandardStrings, Context: h.Context(), Notice: s.Op.ParseNotice})
+	statements, err := parser.ParseWithOptions(
+		command,
+		parser.Options{StandardConformingStrings: !s.Op.NonstandardStrings, Context: h.Context(), Notice: s.Op.ParseNotice},
+	)
 	if err != nil {
 		return failure(err)
 	}
@@ -134,7 +137,14 @@ func (h *plHost) Dynamic(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	return nil
 }
 
-func (h *plHost) dynamicCommand(run *proc.PLRun, statement parser.Statement, command string, inputs []sqltype.Usage, parameters []sqltype.Value, capture, set bool) (out plDynamicResult, err error) {
+func (h *plHost) dynamicCommand(
+	run *proc.PLRun,
+	statement parser.Statement,
+	command string,
+	inputs []sqltype.Usage,
+	parameters []sqltype.Value,
+	capture, set bool,
+) (out plDynamicResult, err error) {
 	s := h.s
 	if _, ok := statement.(*parser.TransactionControl); ok {
 		return out, sqlstate.New("0A000", "EXECUTE of transaction commands is not implemented")
@@ -194,10 +204,15 @@ func (h *plHost) dynamicCommand(run *proc.PLRun, statement parser.Statement, com
 		return out, e
 	}
 	s.Expected = &description
-	result, err = s.Engine().executeStatement(s, statement, description.Parameters.Count, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		copy(dst, parameters)
-		return nil
-	})
+	result, err = s.Engine().executeStatement(
+		s,
+		statement,
+		description.Parameters.Count,
+		func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			copy(dst, parameters)
+			return nil
+		},
+	)
 	if err != nil {
 		return out, err
 	}
@@ -293,7 +308,13 @@ func (h *plHost) checkDynamicSetShape(d *proc.Definition, columns []catalog.Colu
 		width = shape.CompositeLen()
 	}
 	mismatch := func(detail string) error {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: "structure of query does not match function result type", Detail: detail}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42804",
+			Message:             "structure of query does not match function result type",
+			Detail:              detail,
+		}
 	}
 	if len(columns) != width {
 		return mismatch(fmt.Sprintf("Number of returned columns (%d) does not match expected column count (%d).", len(columns), width))
@@ -305,7 +326,15 @@ func (h *plHost) checkDynamicSetShape(d *proc.Definition, columns []catalog.Colu
 			usage, name = member.Usage, member.Name
 		}
 		if column.Usage.Type.ID() != usage.Type.ID() || usage.Typmod >= 0 && column.Usage.Typmod != usage.Typmod {
-			return mismatch(fmt.Sprintf("Returned type %s does not match expected type %s in column %q (position %d).", exec.ResultUsageName(column.Usage, h.TypeName), exec.ResultUsageName(usage, h.TypeName), name, i+1))
+			return mismatch(
+				fmt.Sprintf(
+					"Returned type %s does not match expected type %s in column %q (position %d).",
+					exec.ResultUsageName(column.Usage, h.TypeName),
+					exec.ResultUsageName(usage, h.TypeName),
+					name,
+					i+1,
+				),
+			)
 		}
 	}
 	return nil

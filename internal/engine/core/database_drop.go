@@ -141,7 +141,15 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 		if !statement.IfExists {
 			return Result{}, sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, statement.Name))
 		}
-		scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`database "%s" does not exist, skipping`, statement.Name)})
+		scope.Op.EmitNotice(
+			session.LevelNotice,
+			sqlstate.Error{
+				Severity:            "NOTICE",
+				SeverityUnlocalized: "NOTICE",
+				Code:                "00000",
+				Message:             fmt.Sprintf(`database "%s" does not exist, skipping`, statement.Name),
+			},
+		)
 		scope.CompleteUtility()
 		return Result{CommandTag: "DROP DATABASE"}, nil
 	}

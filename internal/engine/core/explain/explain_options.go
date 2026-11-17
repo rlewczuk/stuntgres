@@ -159,7 +159,8 @@ func ValidateOptions(statement *parser.Explain, overexplainLoaded bool) (Options
 			if name == "serialize" {
 				lower = strings.ToLower(value)
 			}
-			valid := name == "format" && (lower == "text" || lower == "json" || lower == "xml" || lower == "yaml") || name == "serialize" && (lower == "none" || lower == "text" || lower == "binary")
+			valid := name == "format" && (lower == "text" || lower == "json" || lower == "xml" || lower == "yaml") ||
+				name == "serialize" && (lower == "none" || lower == "text" || lower == "binary")
 			if !valid {
 				return options, Error("22023", fmt.Sprintf("unrecognized value for EXPLAIN option %q: %q", name, value), option.Pos)
 			}

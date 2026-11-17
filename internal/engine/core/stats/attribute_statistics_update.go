@@ -10,7 +10,13 @@ import (
 )
 
 // Released REL_18_6 validation order is observable through ordered notices.
-func updateAttributeStatistics[A Authority](h Host[A], read catalog.Read, name string, a attributeStatsArguments, next *storage.ColumnStatistics) (bool, error) {
+func updateAttributeStatistics[A Authority](
+	h Host[A],
+	read catalog.Read,
+	name string,
+	a attributeStatsArguments,
+	next *storage.ColumnStatistics,
+) (bool, error) {
 	result := true
 	op := h.Operation()
 	warn := func(code, message, detail string) {
@@ -81,7 +87,11 @@ func updateAttributeStatistics[A Authority](h Host[A], read catalog.Read, name s
 			return false, err
 		}
 		if !available {
-			warn("22023", fmt.Sprintf(`could not determine less-than operator for column "%s"`, name), "Cannot set STATISTIC_KIND_HISTOGRAM or STATISTIC_KIND_CORRELATION.")
+			warn(
+				"22023",
+				fmt.Sprintf(`could not determine less-than operator for column "%s"`, name),
+				"Cannot set STATISTIC_KIND_HISTOGRAM or STATISTIC_KIND_CORRELATION.",
+			)
 			doHist, doCorr = false, false
 		}
 	}

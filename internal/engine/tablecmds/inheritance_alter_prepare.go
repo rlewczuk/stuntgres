@@ -16,7 +16,15 @@ func inheritancePreparedNode(scope *core.StatementScope) *table.InheritancePrepa
 	return scope.Inheritance.Alter.Prepared[scope.LockedRef.Address]
 }
 
-func consumeInheritancePreparedAction(scope *core.StatementScope, stage *core.CatalogStage, prepared *table.InheritancePreparedNode, idx int, old *catalog.Relation, ref ids.ObjectRef, changes *session.Journal) (*catalog.Relation, table.AddedColumn, bool, error) {
+func consumeInheritancePreparedAction(
+	scope *core.StatementScope,
+	stage *core.CatalogStage,
+	prepared *table.InheritancePreparedNode,
+	idx int,
+	old *catalog.Relation,
+	ref ids.ObjectRef,
+	changes *session.Journal,
+) (*catalog.Relation, table.AddedColumn, bool, error) {
 	if prepared == nil {
 		return nil, table.AddedColumn{}, false, nil
 	}

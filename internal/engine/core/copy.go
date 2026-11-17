@@ -203,7 +203,9 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 	if err != nil {
 		return 0, err
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Input: s.Input, Output: s.Output, Host: HostOf(s), Catalog: auth.Catalog}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Input: s.Input, Output: s.Output, Host: HostOf(s), Catalog: auth.Catalog},
+	}
 	if b.Predicate != nil {
 		b.Predicate, _, err = exec.PreflightCoercionsWithPolicy(&evaluation, b.Predicate, true)
 		if err == nil {
@@ -264,7 +266,16 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 			err = auth.Check(access.Requirement{Object: b.Ref, Privileges: authorization.SelectPrivilege})
 		}
 		if err == nil && (len(b.UsedColumns) != 0 || b.SystemAttributeRead || b.WholeRowRead) {
-			err = auth.Check(access.Requirement{Object: b.Ref, Privileges: authorization.SelectPrivilege, Columns: b.UsedColumns, SystemColumns: b.SystemColumns, ColumnDemand: true, WholeRow: b.WholeRowRead})
+			err = auth.Check(
+				access.Requirement{
+					Object:        b.Ref,
+					Privileges:    authorization.SelectPrivilege,
+					Columns:       b.UsedColumns,
+					SystemColumns: b.SystemColumns,
+					ColumnDemand:  true,
+					WholeRow:      b.WholeRowRead,
+				},
+			)
 		}
 	}
 	if err == nil {
@@ -468,7 +479,16 @@ func (e *Engine) bindCopyLocked(s *StatementScope, syntax *parser.Copy) (b analy
 		err = auth.Check(access.Requirement{Object: b.Ref, Privileges: authorization.SelectPrivilege})
 	}
 	if err == nil && (len(b.UsedColumns) != 0 || b.SystemAttributeRead || b.WholeRowRead) {
-		err = auth.Check(access.Requirement{Object: b.Ref, Privileges: authorization.SelectPrivilege, Columns: b.UsedColumns, SystemColumns: b.SystemColumns, ColumnDemand: true, WholeRow: b.WholeRowRead})
+		err = auth.Check(
+			access.Requirement{
+				Object:        b.Ref,
+				Privileges:    authorization.SelectPrivilege,
+				Columns:       b.UsedColumns,
+				SystemColumns: b.SystemColumns,
+				ColumnDemand:  true,
+				WholeRow:      b.WholeRowRead,
+			},
+		)
 	}
 	if err == nil && predicateVisibilitySnapshot {
 		// Capture only after target and predicate-column authorization. Retained

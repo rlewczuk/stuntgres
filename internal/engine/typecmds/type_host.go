@@ -86,7 +86,13 @@ func (h TypeHost) BindDomainConstraints(a ddl.Authority, d *catalog.Type, raw []
 	return h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, core.DDLAuthorityOf(a), h.CatalogStage, d, raw, input)
 }
 
-func (h TypeHost) NewCompositeRelation(namespace ids.ObjectAddress, name string, owner authorization.PrincipalRef, columns []catalog.Column, index map[string]int) (*catalog.Relation, error) {
+func (h TypeHost) NewCompositeRelation(
+	namespace ids.ObjectAddress,
+	name string,
+	owner authorization.PrincipalRef,
+	columns []catalog.Column,
+	index map[string]int,
+) (*catalog.Relation, error) {
 	relation, err := table.NewRelation(h, namespace, name, owner, columns, index)
 	if err != nil {
 		return nil, err

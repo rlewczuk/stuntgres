@@ -25,7 +25,13 @@ func (s *StatementScope) acquireExplicitLocks(stmt *parser.LockTable) error {
 	}
 	e := s.Engine()
 	mode := table.ExplicitLockMode(stmt.Mode)
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, NoWait: stmt.Nowait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := lock.Policy{
+		TimeoutSlot:       &s.Op.LockWait,
+		NoWait:            stmt.Nowait,
+		Timeout:           s.Op.LockTimeout,
+		StatementDeadline: s.Op.StatementDeadline,
+		Source:            s.Op.SourceContext,
+	}
 	for _, target := range stmt.Targets {
 		e.Mu.Lock()
 		auth, err := e.StatementAuthorizationLocked(s.Op, stmt)
@@ -50,7 +56,16 @@ func (s *StatementScope) acquireExplicitLocks(stmt *parser.LockTable) error {
 
 // Bound view sources never repeat namespace lookup. Each grant retains the
 // original identity and rechecks the principal against grant-time metadata.
-func (s *StatementScope) acquireExplicitRelation(stmt *parser.LockTable, ref ids.ObjectRef, name string, mode lock.Mode, policy lock.Policy, actor, invoker authorization.PrincipalRef, ancestors []ids.ObjectRef, only bool) error {
+func (s *StatementScope) acquireExplicitRelation(
+	stmt *parser.LockTable,
+	ref ids.ObjectRef,
+	name string,
+	mode lock.Mode,
+	policy lock.Policy,
+	actor, invoker authorization.PrincipalRef,
+	ancestors []ids.ObjectRef,
+	only bool,
+) error {
 	for _, ancestor := range ancestors {
 		if ancestor == ref {
 			return nil

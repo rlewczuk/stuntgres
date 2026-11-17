@@ -48,7 +48,12 @@ func (p *DropProvider) TombstoneIdentity(address ids.ObjectAddress) {
 
 // The caller holds Engine.mu after the exact sequence's AX grant. This captures
 // existing immutable definitions only: no generator, scalar or stage is touched.
-func (e *Engine) captureIdentityDropDefinitionLocked(provider *DropProvider, relation *catalog.Relation, attribute int32, ref ids.ObjectRef) (identityDropCapture, error) {
+func (e *Engine) captureIdentityDropDefinitionLocked(
+	provider *DropProvider,
+	relation *catalog.Relation,
+	attribute int32,
+	ref ids.ObjectRef,
+) (identityDropCapture, error) {
 	var capture identityDropCapture
 	fresh, err := e.AuthorizationLocked(provider.Scope.Op)
 	if err != nil {

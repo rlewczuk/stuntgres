@@ -17,7 +17,11 @@ func (e *Engine) capturePartialMaskLocked(scope *StatementScope, leaf exec.Leaf,
 		return nil
 	}
 	data := view.Data()
-	if data == nil || data.Catalog.State() != e.Catalog.State || data.Catalog.CatalogOwner() != &e.Catalog.Owner || leaf.Ref.Domain() != e.Catalog.Domain || leaf.Ref.Epoch != e.Catalog.State.Epoch() {
+	if data == nil ||
+		data.Catalog.State() != e.Catalog.State ||
+		data.Catalog.CatalogOwner() != &e.Catalog.Owner ||
+		leaf.Ref.Domain() != e.Catalog.Domain ||
+		leaf.Ref.Epoch != e.Catalog.State.Epoch() {
 		return nil
 	}
 	parent := leaf.Ref.Address
@@ -25,7 +29,11 @@ func (e *Engine) capturePartialMaskLocked(scope *StatementScope, leaf exec.Leaf,
 		return nil
 	}
 	store := e.Storage.Relations[parent]
-	if store == nil || data.GenerationAt(parent) != store || leaf.Storage != store || len(data.Committed[parent]) != len(store.Versions) || data.Ends[parent] != store.Ends {
+	if store == nil ||
+		data.GenerationAt(parent) != store ||
+		leaf.Storage != store ||
+		len(data.Committed[parent]) != len(store.Versions) ||
+		data.Ends[parent] != store.Ends {
 		return nil
 	}
 	prefix := data.Committed[parent]

@@ -69,7 +69,12 @@ func (s *StatementScope) acquireMaterializedRefresh(stmt *parser.RefreshMaterial
 	if err == nil {
 		err = view.MaterializedRefreshAccess(auth.View, auth, ref)
 	}
-	if err == nil && !stmt.NoData && !s.MaterializedOrZero().ExportRoots && s.snap.exportCapture == nil && !s.Owner.Isolation.Stable() && refreshExportRootDemand(auth.Catalog, current) {
+	if err == nil &&
+		!stmt.NoData &&
+		!s.MaterializedOrZero().ExportRoots &&
+		s.snap.exportCapture == nil &&
+		!s.Owner.Isolation.Stable() &&
+		refreshExportRootDemand(auth.Catalog, current) {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil && stmt.Concurrent.Character != 0 {

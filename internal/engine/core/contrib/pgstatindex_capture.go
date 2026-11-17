@@ -104,7 +104,8 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 	if err == nil {
 		root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), target.Address())
 		if h.PendingCatalog() != nil {
-			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[target.Address()]; ok && (!candidate.MatchesIndex(target, store) || candidate.Root != root) {
+			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[target.Address()]; ok &&
+				(!candidate.MatchesIndex(target, store) || candidate.Root != root) {
 				err = ids.ErrCatalogReplaced
 			}
 		}
@@ -125,7 +126,10 @@ func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsEx
 		return
 	}
 	h.LockEngine()
-	valid := h.CatalogEpochLocked() == ref.Epoch && h.PrivateCatalogLocked(h.PendingCatalog()).Get(target.Address()) == target && h.PrivateCatalogLocked(h.PendingCatalog()).Get(parent.Address()) == parent && h.PrivateStorageLocked(parent.Address()) == store
+	valid := h.CatalogEpochLocked() == ref.Epoch &&
+		h.PrivateCatalogLocked(h.PendingCatalog()).Get(target.Address()) == target &&
+		h.PrivateCatalogLocked(h.PendingCatalog()).Get(parent.Address()) == parent &&
+		h.PrivateStorageLocked(parent.Address()) == store
 	h.UnlockEngine()
 	if !valid {
 		err = ids.ErrCatalogReplaced
@@ -181,7 +185,10 @@ func pgstattupleStatsTargetCheckable(v catalog.Read, target *catalog.Relation, t
 }
 func pgstattupleStatsAuthority[A Authority](auth A, n plan.InstalledPgstattupleStatsExpr) error {
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Domain() != view.Catalog.CatalogOwner().Domain ||
+		n.Ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)

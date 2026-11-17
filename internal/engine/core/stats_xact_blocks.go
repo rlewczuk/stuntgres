@@ -27,7 +27,10 @@ func (h *functionHost) StatsXactBlocksValue(kind functions.StatsXactBlocksKind, 
 	}
 	// Numeric lookup deliberately does not resolve/open the relation, check its
 	// SELECT privilege, construct a Reader cut, sample a clock or publish work.
-	key := statistics.Key{Object: e.Catalog.Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(oid)}), Category: statistics.Relation}
+	key := statistics.Key{
+		Object:   e.Catalog.Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(oid)}),
+		Category: statistics.Relation,
+	}
 	fetched, hit := payload.statsWriter.PendingBlocks(&e.Statistics, key)
 	if kind == functions.XactBlocksHit {
 		return sqltype.Integer(result, hit)

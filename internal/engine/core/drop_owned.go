@@ -24,7 +24,11 @@ type dropPhaseCapture struct {
 	plans    []*DropDependencyPlan
 }
 
-func (p *DropProvider) prepareDropDependencies(roots []ids.ObjectAddress, mode parser.DropMode, subject, column ids.ObjectAddress) (*DropDependencyPlan, error) {
+func (p *DropProvider) prepareDropDependencies(
+	roots []ids.ObjectAddress,
+	mode parser.DropMode,
+	subject, column ids.ObjectAddress,
+) (*DropDependencyPlan, error) {
 	capture := dropPhaseCapture{}
 	plan, err := p.captureDropDependencyPhase(roots, mode, subject, column, true, &capture)
 	if err != nil {
@@ -73,7 +77,13 @@ func (p *DropProvider) prepareDropDependencies(roots []ids.ObjectAddress, mode p
 	return plan, nil
 }
 
-func (p *DropProvider) captureDropDependencyPhase(roots []ids.ObjectAddress, mode parser.DropMode, subject, column ids.ObjectAddress, top bool, capture *dropPhaseCapture) (*DropDependencyPlan, error) {
+func (p *DropProvider) captureDropDependencyPhase(
+	roots []ids.ObjectAddress,
+	mode parser.DropMode,
+	subject, column ids.ObjectAddress,
+	top bool,
+	capture *dropPhaseCapture,
+) (*DropDependencyPlan, error) {
 	plan, err := p.prepareExpressionDependencies(roots, mode, subject, column, capture.edges)
 	if err != nil {
 		return nil, err
@@ -138,7 +148,12 @@ func (p *DropProvider) dropPhaseRemovalInputs(plan *DropDependencyPlan) iter.Seq
 	}
 }
 
-func (p *DropProvider) captureOwnedDropPhase(primary *DropDependencyPlan, roots []ids.ObjectAddress, mode parser.DropMode, capture *dropPhaseCapture) ([]ownedDropPhase, error) {
+func (p *DropProvider) captureOwnedDropPhase(
+	primary *DropDependencyPlan,
+	roots []ids.ObjectAddress,
+	mode parser.DropMode,
+	capture *dropPhaseCapture,
+) ([]ownedDropPhase, error) {
 	targets := table.OwnedSequenceTargets(p.Base, roots, p.dropPhaseRemovalInputs(primary))
 	var result []ownedDropPhase
 	for reference, relation := range table.SelectOwnedSequences(p, targets) {

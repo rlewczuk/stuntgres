@@ -80,7 +80,9 @@ func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *Statement
 			return ChangeSet{}, err
 		}
 	}
-	if op != nil && op.Session.Transactions.RetainsTransaction() && (scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.invocation.depth == 0) {
+	if op != nil &&
+		op.Session.Transactions.RetainsTransaction() &&
+		(scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.invocation.depth == 0) {
 		return e.stageMessageCatalog(op, p, token)
 	}
 	if scope.UsesCatalogOverlay() {
@@ -132,7 +134,12 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 		next := s.ApplyTo(current)
 		published := s.storagePublish()
 		relations := published.CandidateRelations(currentStorage, &s.Candidate)
-		if err := catalogDependencyPreflight(e.Catalog.Read(current), e.Catalog.Read(next), s.Sequence.IdentityDependencyList(), s.Sequence.IdentityOriginalMap()); err != nil {
+		if err := catalogDependencyPreflight(
+			e.Catalog.Read(current),
+			e.Catalog.Read(next),
+			s.Sequence.IdentityDependencyList(),
+			s.Sequence.IdentityOriginalMap(),
+		); err != nil {
 			return ChangeSet{}, err
 		}
 		build := index.PublishBuildStores(indexStores, published, &s.Candidate, current, relations, indexPredecessors, stageIndexes.Candidates)
@@ -151,7 +158,20 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 			// Direct publication has no statement reservation to hand off.
 			evaluation.Context = util.ActivateExecutionPause(p.ctx)
 		}
-		indexRoots, indexErr := e.prepareIndexCatalog(&evaluation, current, next, build.Build, build.Sources, build.Rebuild, stageIndexes.Rebuilds, stageIndexes.Output, disclosure, runtimeOwners, stageIndexes.Candidates, stageIndexes.Progress)
+		indexRoots, indexErr := e.prepareIndexCatalog(
+			&evaluation,
+			current,
+			next,
+			build.Build,
+			build.Sources,
+			build.Rebuild,
+			stageIndexes.Rebuilds,
+			stageIndexes.Output,
+			disclosure,
+			runtimeOwners,
+			stageIndexes.Candidates,
+			stageIndexes.Progress,
+		)
 		if indexErr != nil {
 			return ChangeSet{}, indexErr
 		}
@@ -224,7 +244,9 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 		if fence := s.domainAlter.ValidationFence(); err == nil && fence != nil && !fence.Current(e.Catalog.Current(), e.Storage.Relations) {
 			err = catalog.Conflict{}
 		}
-		if err == nil && s.DatabasePredecessor != nil && !catalog.DatabaseAuthorityCompatible(e.Catalog.State.Get(e.Catalog.DatabaseAddress()), s.DatabasePredecessor) {
+		if err == nil &&
+			s.DatabasePredecessor != nil &&
+			!catalog.DatabaseAuthorityCompatible(e.Catalog.State.Get(e.Catalog.DatabaseAddress()), s.DatabasePredecessor) {
 			err = ids.ErrCatalogReplaced
 		}
 		if err == nil {
@@ -267,8 +289,22 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 			if op == nil || s.AuthSession != op.Session {
 				s.AuthSession.Mu.Lock()
 			}
-			auth := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: e.Catalog.Current(), RoleRecord: e.RoleStore.Published, Catalog: e.Catalog.Current(), Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()), State: s.AuthSession.Authorization.State})
-			err = auth.Check(access.Requirement{Object: e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), s.MaterializedOrZero().Replacement.Original.Address()), Privileges: authorization.MaintainPrivilege})
+			auth := e.AuthorityView(
+				access.View{
+					CatalogOwner:  &e.Catalog.Owner,
+					PairedCatalog: e.Catalog.Current(),
+					RoleRecord:    e.RoleStore.Published,
+					Catalog:       e.Catalog.Current(),
+					Roles:         e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()),
+					State:         s.AuthSession.Authorization.State,
+				},
+			)
+			err = auth.Check(
+				access.Requirement{
+					Object:     e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), s.MaterializedOrZero().Replacement.Original.Address()),
+					Privileges: authorization.MaintainPrivilege,
+				},
+			)
 			if op == nil || s.AuthSession != op.Session {
 				s.AuthSession.Mu.Unlock()
 			}
@@ -364,7 +400,16 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 			if op != nil {
 				locked = op.Session
 			}
-			if cleanup := e.installCatalogLocked(catalogInstall{next: next, relations: relations, metadata: relationMetadata, database: databasePublication, postgres: postgresFDWStageChanged(e.Catalog.Read(current), e.Catalog.Read(next), s), locked: locked}); cleanup != nil {
+			if cleanup := e.installCatalogLocked(
+				catalogInstall{
+					next:      next,
+					relations: relations,
+					metadata:  relationMetadata,
+					database:  databasePublication,
+					postgres:  postgresFDWStageChanged(e.Catalog.Read(current), e.Catalog.Read(next), s),
+					locked:    locked,
+				},
+			); cleanup != nil {
 				postgresCleanup = cleanup
 			}
 			if scope != nil {
@@ -437,7 +482,12 @@ type catalogPublishInputs struct {
 // capturePublishInputsLocked rechecks every fence of a validated stage against
 // the current catalog and storage and captures the roots the unlocked build
 // starts from. It leaves the committed roots unchanged.
-func (e *Engine) capturePublishInputsLocked(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (catalogPublishInputs, error) {
+func (e *Engine) capturePublishInputsLocked(
+	op *session.Operation,
+	scope *StatementScope,
+	p *ValidatedCatalogPublish,
+	token PublishToken,
+) (catalogPublishInputs, error) {
 	s := p.stage
 	if s.Lifecycle != catalogValidated {
 		return catalogPublishInputs{}, fmt.Errorf("stuntgres: invalid catalog publication")
@@ -532,7 +582,14 @@ func (e *Engine) capturePublishInputsLocked(op *session.Operation, scope *Statem
 		}
 		disclosure = auth
 	}
-	return catalogPublishInputs{current: current, currentStorage: currentStorage, stageIndexes: stageIndexes, indexStores: indexStores, indexPredecessors: indexPredecessors, disclosure: disclosure}, nil
+	return catalogPublishInputs{
+		current:           current,
+		currentStorage:    currentStorage,
+		stageIndexes:      stageIndexes,
+		indexStores:       indexStores,
+		indexPredecessors: indexPredecessors,
+		disclosure:        disclosure,
+	}, nil
 }
 
 // extensionMaterializedViewsCurrent rechecks every removed extension at the

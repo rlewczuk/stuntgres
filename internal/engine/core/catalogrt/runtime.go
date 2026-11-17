@@ -163,11 +163,32 @@ func (r Runtime) ValidateCapture(view catalog.Read, roles authorization.Read, re
 	a := r.View
 	// These readers require a backing engine with the captured owner, including
 	// legitimate transaction-private catalog roots.
-	if (oid == pgcatalog.PublicationRelationOID || oid == pgcatalog.PublicationTablesOID || oid == pgcatalog.ReplicationOriginOID || oid == pgcatalog.ReplicationOriginStatusOID || oid == pgcatalog.PublicationOID || oid == pgcatalog.PublicationNamespaceOID || oid == pgcatalog.StatisticExtDataOID || oid == pgcatalog.StatsOID || oid == pgcatalog.StatsExtOID || oid == pgcatalog.StatsExtExprsOID || oid == pgcatalog.SubscriptionOID || oid == pgcatalog.SubscriptionRelOID) && (r.catalogOwner() == nil || a.CatalogOwner != r.catalogOwner()) {
+	if (oid == pgcatalog.PublicationRelationOID ||
+		oid == pgcatalog.PublicationTablesOID ||
+		oid == pgcatalog.ReplicationOriginOID ||
+		oid == pgcatalog.ReplicationOriginStatusOID ||
+		oid == pgcatalog.PublicationOID ||
+		oid == pgcatalog.PublicationNamespaceOID ||
+		oid == pgcatalog.StatisticExtDataOID ||
+		oid == pgcatalog.StatsOID ||
+		oid == pgcatalog.StatsExtOID ||
+		oid == pgcatalog.StatsExtExprsOID ||
+		oid == pgcatalog.SubscriptionOID ||
+		oid == pgcatalog.SubscriptionRelOID) &&
+		(r.catalogOwner() == nil || a.CatalogOwner != r.catalogOwner()) {
 		return fmt.Errorf("stuntgres: invalid %s capture", sharedCaptureNames[oid])
 	}
 	if name, ok := sharedCaptureNames[oid]; ok {
-		if view.CatalogOwner() == nil || view.State() == nil || roles != a.Roles || a.CatalogOwner != view.CatalogOwner() || a.Catalog != view || a.RoleRecord == nil || source == nil || source.Address() != ref.Address || source.Address().ObjectID != oid || view.Get(ref.Address) != source {
+		if view.CatalogOwner() == nil ||
+			view.State() == nil ||
+			roles != a.Roles ||
+			a.CatalogOwner != view.CatalogOwner() ||
+			a.Catalog != view ||
+			a.RoleRecord == nil ||
+			source == nil ||
+			source.Address() != ref.Address ||
+			source.Address().ObjectID != oid ||
+			view.Get(ref.Address) != source {
 			return fmt.Errorf("stuntgres: invalid %s capture", name)
 		}
 		if _, err := a.Object(ref); err != nil {
@@ -177,7 +198,19 @@ func (r Runtime) ValidateCapture(view catalog.Read, roles authorization.Read, re
 	}
 	switch oid {
 	case 12002:
-		if view.CatalogOwner() == nil || view.State() == nil || roles != a.Roles || a.CatalogOwner != view.CatalogOwner() || a.Catalog.State() != view.State() || a.Catalog.CatalogOwner() != view.CatalogOwner() || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address.SubID != 0 || source == nil || source.Address() != ref.Address || source.Address().ObjectID != oid || view.Get(ref.Address) != source {
+		if view.CatalogOwner() == nil ||
+			view.State() == nil ||
+			roles != a.Roles ||
+			a.CatalogOwner != view.CatalogOwner() ||
+			a.Catalog.State() != view.State() ||
+			a.Catalog.CatalogOwner() != view.CatalogOwner() ||
+			ref.Domain() != view.CatalogOwner().Domain ||
+			ref.Epoch != view.Epoch() ||
+			ref.Address.SubID != 0 ||
+			source == nil ||
+			source.Address() != ref.Address ||
+			source.Address().ObjectID != oid ||
+			view.Get(ref.Address) != source {
 			return fmt.Errorf("stuntgres: invalid pg_indexes capture")
 		}
 		return nil
@@ -274,7 +307,9 @@ func (r Runtime) IndexSimpleAttribute(parent ids.ObjectAddress, key catalog.Inde
 	if key.Derived == nil {
 		return key.Attribute, true
 	}
-	if column, ok := key.Derived.Definition.(plan.ColumnExpr); ok && column.Origin.Address.ClassID == parent.ClassID && column.Origin.Address.ObjectID == parent.ObjectID {
+	if column, ok := key.Derived.Definition.(plan.ColumnExpr); ok &&
+		column.Origin.Address.ClassID == parent.ClassID &&
+		column.Origin.Address.ObjectID == parent.ObjectID {
 		return column.Origin.Address.SubID, true
 	}
 	return 0, false
@@ -294,7 +329,12 @@ func (r Runtime) ViewDefinition(ctx context.Context, view catalog.Read, relation
 func (r Runtime) IndexDefinition(ctx context.Context, view catalog.Read, relation *catalog.Relation) (string, error) {
 	return index.DefinitionSQL(ctx, view, relation, index.Presentation{})
 }
-func (r Runtime) IndexMetadata(ctx context.Context, view catalog.Read, relation *catalog.Relation, types [6]*sqltype.Descriptor) (pgcatalog.IndexMetadataFact, error) {
+func (r Runtime) IndexMetadata(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	types [6]*sqltype.Descriptor,
+) (pgcatalog.IndexMetadataFact, error) {
 	var values pgcatalog.IndexMetadataFact
 	if err := ctx.Err(); err != nil {
 		return values, err
@@ -372,28 +412,82 @@ func (r Runtime) VisitRuleDefinitions(ctx context.Context, view catalog.Read, re
 		case "DELETE":
 			event = "4"
 		}
-		if err := visit(catalog.RuleFact{OID: rule.OID, Name: rule.Name, Event: event, Instead: rule.Instead(), Mode: rule.Mode(), References: rule.References()}, definition); err != nil {
+		if err := visit(
+			catalog.RuleFact{OID: rule.OID, Name: rule.Name, Event: event, Instead: rule.Instead(), Mode: rule.Mode(), References: rule.References()},
+			definition,
+		); err != nil {
 			return err
 		}
 	}
 	return ctx.Err()
 }
 
-func (r Runtime) VisitRewriteCatalog(ctx context.Context, view catalog.Read, relation *catalog.Relation, typ *sqltype.Descriptor, visit func(pgcatalog.RewriteCatalogFact) error) error {
+func (r Runtime) VisitRewriteCatalog(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	typ *sqltype.Descriptor,
+	visit func(pgcatalog.RewriteCatalogFact) error,
+) error {
 	return stored.VisitRewriteCatalog(ctx, view, relation, typ, func(f stored.RewriteCatalogDefinition) error {
 		return visit(pgcatalog.RewriteCatalogFact{OID: f.OID, Name: f.Name, Event: f.Event, Mode: f.Mode, Instead: f.Instead, Qual: f.Qual, Action: f.Action})
 	})
 }
 
-func (r Runtime) VisitTriggerDefinitions(ctx context.Context, view catalog.Read, relation *catalog.Relation, disclose bool, visit func(pgcatalog.TriggerFact) error) error {
+func (r Runtime) VisitTriggerDefinitions(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	disclose bool,
+	visit func(pgcatalog.TriggerFact) error,
+) error {
 	return stored.VisitTriggerDefinitions(ctx, view, relation, r.Presentation, disclose, func(f stored.TriggerPresentation) error {
-		return visit(pgcatalog.TriggerFact{OID: f.OID, Name: f.Name, Insert: f.Insert, Update: f.Update, Delete: f.Delete, Timing: f.Timing, Orientation: f.Orientation, OldTable: f.OldTable, NewTable: f.NewTable, HasOldTable: f.OldTable != "", HasNewTable: f.NewTable != "", Condition: f.Condition, HasCondition: f.HasCondition, Statement: f.Statement})
+		return visit(
+			pgcatalog.TriggerFact{
+				OID:          f.OID,
+				Name:         f.Name,
+				Insert:       f.Insert,
+				Update:       f.Update,
+				Delete:       f.Delete,
+				Timing:       f.Timing,
+				Orientation:  f.Orientation,
+				OldTable:     f.OldTable,
+				NewTable:     f.NewTable,
+				HasOldTable:  f.OldTable != "",
+				HasNewTable:  f.NewTable != "",
+				Condition:    f.Condition,
+				HasCondition: f.HasCondition,
+				Statement:    f.Statement,
+			},
+		)
 	})
 }
 
-func (r Runtime) VisitTriggerCatalog(ctx context.Context, view catalog.Read, relation *catalog.Relation, typ *sqltype.Descriptor, visit func(pgcatalog.TriggerCatalogFact) error) error {
+func (r Runtime) VisitTriggerCatalog(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	typ *sqltype.Descriptor,
+	visit func(pgcatalog.TriggerCatalogFact) error,
+) error {
 	return stored.VisitTriggerCatalog(ctx, view, relation, typ, func(f stored.TriggerCatalogDefinition) error {
-		return visit(pgcatalog.TriggerCatalogFact{OID: f.OID, Relation: f.Relation, Function: f.Function, Parent: f.Parent, Name: f.Name, Constraint: f.Constraint, OldTable: f.OldTable, NewTable: f.NewTable, Mode: f.Mode, Type: f.Type, Attributes: f.Attributes, Arguments: f.Arguments, Qual: f.Qual})
+		return visit(
+			pgcatalog.TriggerCatalogFact{
+				OID:        f.OID,
+				Relation:   f.Relation,
+				Function:   f.Function,
+				Parent:     f.Parent,
+				Name:       f.Name,
+				Constraint: f.Constraint,
+				OldTable:   f.OldTable,
+				NewTable:   f.NewTable,
+				Mode:       f.Mode,
+				Type:       f.Type,
+				Attributes: f.Attributes,
+				Arguments:  f.Arguments,
+				Qual:       f.Qual,
+			},
+		)
 	})
 }
 func (r Runtime) IndexKey(parent *catalog.Relation, key catalog.IndexKey) (int32, expr.Expr, error) {
@@ -430,7 +524,13 @@ func VisitSequenceOverlay(base *catalog.State, own *session.Journal, check func(
 	}
 	return nil
 }
-func (r Runtime) PolicyTree(ctx context.Context, view catalog.Read, relation *catalog.Relation, typ *sqltype.Descriptor, payload catalog.PolicyPayload) (sqltype.Value, error) {
+func (r Runtime) PolicyTree(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	typ *sqltype.Descriptor,
+	payload catalog.PolicyPayload,
+) (sqltype.Value, error) {
 	return stored.PolicyTree(ctx, view, relation, typ, payload)
 }
 func (r Runtime) PolicyDisplay(ctx context.Context, view catalog.Read, relation *catalog.Relation, payload catalog.PolicyPayload) (string, error) {
@@ -454,7 +554,11 @@ func (r Runtime) PolicyDisplay(ctx context.Context, view catalog.Read, relation 
 	presentation.Pretty = false
 	return stored.PolicyDisplay(ctx, view, relation, carrier, presentation)
 }
-func (r Runtime) ForeignKeyComparisons(view catalog.Read, child, parent, index *catalog.Relation, key catalog.ForeignKeyConstraint) ([]pgcatalog.ForeignKeyComparison, error) {
+func (r Runtime) ForeignKeyComparisons(
+	view catalog.Read,
+	child, parent, index *catalog.Relation,
+	key catalog.ForeignKeyConstraint,
+) ([]pgcatalog.ForeignKeyComparison, error) {
 	bound, err := table.BindForeignKeyComparison(view, child, parent, index, key)
 	if err != nil {
 		return nil, err

@@ -85,7 +85,14 @@ func ExecuteObjectGrant(e *core.Engine, scope *core.StatementScope, statement *p
 	return result, err
 }
 
-func stageObjectGrantRelock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, statement *parser.ObjectGrant, request role.GrantRequest, publishedRoles *access.RoleRecord) (core.Result, error) {
+func stageObjectGrantRelock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	statement *parser.ObjectGrant,
+	request role.GrantRequest,
+	publishedRoles *access.RoleRecord,
+) (core.Result, error) {
 	plan, warnings, err := role.ObjectGrantPlan(scope.Op.Context(), auth.View, statement, request, e.Catalog.RevisionLocked)
 	for _, warning := range warnings {
 		scope.Op.EmitNotice(session.LevelWarning, warning)

@@ -9,6 +9,13 @@ import (
 
 // stagePartitionIndexChildren serves the partitioned UNIQUE replay executor.
 // The caller holds Engine.mu.
-func stagePartitionIndexChildren(e *core.Engine, op *session.Operation, stage *core.CatalogStage, auth core.AuthorizationView, table, idx *catalog.Relation, allowIncompleteVirtual bool) error {
+func stagePartitionIndexChildren(
+	e *core.Engine,
+	op *session.Operation,
+	stage *core.CatalogStage,
+	auth core.AuthorizationView,
+	table, idx *catalog.Relation,
+	allowIncompleteVirtual bool,
+) error {
 	return index.StagePartitionIndexChildren(NewTableHost(e, op, stage), auth, table, idx, allowIncompleteVirtual)
 }

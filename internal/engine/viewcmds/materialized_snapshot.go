@@ -25,7 +25,12 @@ import (
 // All rows and descriptors belong exclusively to Restore's isolated engine.
 // No public INSERT execution, authority relaxation or definition evaluation is
 // involved. The destination engine still receives one fenced replacement only.
-func ImportMaterializedSnapshots(e *core.Engine, ctx context.Context, op *session.Operation, records []view.MaterializedSnapshot) (map[ids.ObjectAddress][]index.RowIdentity, error) {
+func ImportMaterializedSnapshots(
+	e *core.Engine,
+	ctx context.Context,
+	op *session.Operation,
+	records []view.MaterializedSnapshot,
+) (map[ids.ObjectAddress][]index.RowIdentity, error) {
 	if len(records) == 0 {
 		return nil, nil
 	}
@@ -135,7 +140,16 @@ func ImportMaterializedSnapshots(e *core.Engine, ctx context.Context, op *sessio
 // Captured cells use the same exact INSERT binder transport as ordinary private
 // table replay. A real statement scope also retains normal CHECK providers for
 // all other non-NULL conversions; no constraint suppression is introduced here.
-func ImportMaterializedSnapshotRow(e *core.Engine, ctx context.Context, op *session.Operation, auth core.AuthorizationView, d *catalog.Relation, s *parser.Insert, input sqltype.InputEnvironment, replay *typedef.DomainReplayRecord) (rows [][]sqltype.Value, err error) {
+func ImportMaterializedSnapshotRow(
+	e *core.Engine,
+	ctx context.Context,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	d *catalog.Relation,
+	s *parser.Insert,
+	input sqltype.InputEnvironment,
+	replay *typedef.DomainReplayRecord,
+) (rows [][]sqltype.Value, err error) {
 	scope, err := e.StartStatement(op)
 	if err != nil {
 		return nil, err
@@ -173,7 +187,17 @@ func ImportMaterializedSnapshotRow(e *core.Engine, ctx context.Context, op *sess
 		return nil, err
 	}
 	scope.RoutineDependencies = b.Dependencies
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.ActivateRuntime(ctx), Host: core.HostOf(scope), Input: environment, Output: scope.Output, Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: b.Dependencies}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context: scope.ActivateRuntime(ctx),
+			Host:    core.HostOf(scope),
+			Input:   environment,
+			Output:  scope.Output,
+			Catalog: auth.Catalog,
+		},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: b.Dependencies},
+	}
 	evaluation.Input.DomainChecks = &evaluation
 	return view.EvaluateMaterializedSnapshotRows(&evaluation, &b, d, s)
 }

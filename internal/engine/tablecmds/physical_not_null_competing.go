@@ -10,7 +10,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func PreparePhysicalCompetingUnique(e *core.Engine, op *session.Operation, raw *parser.AlterTable, provider *table.RestoredPhysicalForeignKeyProvider, created map[ids.ObjectAddress]ids.ObjectRef) (*table.PhysicalNotNullConstructor, error) {
+func PreparePhysicalCompetingUnique(
+	e *core.Engine,
+	op *session.Operation,
+	raw *parser.AlterTable,
+	provider *table.RestoredPhysicalForeignKeyProvider,
+	created map[ids.ObjectAddress]ids.ObjectRef,
+) (*table.PhysicalNotNullConstructor, error) {
 	if handled, err := table.CompetingUniqueShape(op, raw, provider); !handled || err != nil {
 		return nil, err
 	}

@@ -65,7 +65,17 @@ func (e *Engine) CaptureControlSepgsql(ctx context.Context, s *session.Session, 
 		e.Mu.Unlock()
 		return nil, err
 	}
-	authority := &ControlSepgsqlAuthority{catalogOwner: &e.Catalog.Owner, policy: e.Sepgsql, subject: auth.Sepgsql.Subject, generation: auth.Sepgsql.Generation, debug: auth.Sepgsql.Debug, threshold: op.NoticeThreshold, notice: notice, predecessor: e.Catalog.State, roles: e.RoleStore.Published}
+	authority := &ControlSepgsqlAuthority{
+		catalogOwner: &e.Catalog.Owner,
+		policy:       e.Sepgsql,
+		subject:      auth.Sepgsql.Subject,
+		generation:   auth.Sepgsql.Generation,
+		debug:        auth.Sepgsql.Debug,
+		threshold:    op.NoticeThreshold,
+		notice:       notice,
+		predecessor:  e.Catalog.State,
+		roles:        e.RoleStore.Published,
+	}
 	e.Mu.Unlock()
 	return authority, nil
 }
@@ -91,7 +101,13 @@ func (e *Engine) ValidateControlSepgsql(a *ControlSepgsqlAuthority) error {
 		}
 		return nil
 	}
-	if a == nil || a.catalogOwner != &e.Catalog.Owner || a.policy != e.Sepgsql || !a.policy.Valid(a.subject) || a.generation == 0 || a.predecessor == nil || a.roles == nil {
+	if a == nil ||
+		a.catalogOwner != &e.Catalog.Owner ||
+		a.policy != e.Sepgsql ||
+		!a.policy.Valid(a.subject) ||
+		a.generation == 0 ||
+		a.predecessor == nil ||
+		a.roles == nil {
 		return fmt.Errorf("stuntgres: missing or foreign control sepgsql authority")
 	}
 	return nil
@@ -225,7 +241,12 @@ func (e *Engine) checkControlSepgsqlLocked(ctx context.Context, next *catalog.St
 			if old != nil {
 				previous = old.Label
 			}
-			if err := check(previous, catalog.SepgsqlClass(oldObject, target.SubID), catalog.SepgsqlObjectKey(oldView, oldObject, target.SubID), sepgsql.Setattr|sepgsql.RelabelFrom); err != nil {
+			if err := check(
+				previous,
+				catalog.SepgsqlClass(oldObject, target.SubID),
+				catalog.SepgsqlObjectKey(oldView, oldObject, target.SubID),
+				sepgsql.Setattr|sepgsql.RelabelFrom,
+			); err != nil {
 				return err
 			}
 		}
@@ -237,7 +258,12 @@ func (e *Engine) checkControlSepgsqlLocked(ctx context.Context, next *catalog.St
 			if replacement != nil {
 				context = replacement.Label
 			}
-			if err := check(context, catalog.SepgsqlClass(newObject, target.SubID), catalog.SepgsqlObjectKey(newView, newObject, target.SubID), sepgsql.RelabelTo); err != nil {
+			if err := check(
+				context,
+				catalog.SepgsqlClass(newObject, target.SubID),
+				catalog.SepgsqlObjectKey(newView, newObject, target.SubID),
+				sepgsql.RelabelTo,
+			); err != nil {
 				return err
 			}
 		}
@@ -247,7 +273,13 @@ func (e *Engine) checkControlSepgsqlLocked(ctx context.Context, next *catalog.St
 
 // ReplaceCatalogWithControl is the public-control route. Sessionless engine
 // callers retain their explicit trusted internal replacement boundary.
-func (e *Engine) ReplaceCatalogWithControl(ctx context.Context, source *Engine, replacement catalog.Read, restoreOp *session.Operation, authority *ControlSepgsqlAuthority) (ChangeSet, error) {
+func (e *Engine) ReplaceCatalogWithControl(
+	ctx context.Context,
+	source *Engine,
+	replacement catalog.Read,
+	restoreOp *session.Operation,
+	authority *ControlSepgsqlAuthority,
+) (ChangeSet, error) {
 	if err := e.ValidateControlSepgsql(authority); err != nil {
 		return ChangeSet{}, err
 	}

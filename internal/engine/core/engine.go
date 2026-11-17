@@ -133,7 +133,10 @@ type Result struct {
 func NewEngine(providers []catalog.Provider, definitions []settings.Definition, database string, startup Startup) (*Engine, error) {
 	trackCommitTimestamp := startup.TrackCommitTimestamp
 	// Builtin descriptors use revision 1; allocations start beyond that frontier.
-	cluster := &DatabaseCluster{Resets: statsResetTimes{StartedAt: time.Now().UnixMicro() - activityEpochUnixMicros}, StatementStatistics: statistics.NewStatements(5000, time.Now())}
+	cluster := &DatabaseCluster{
+		Resets:              statsResetTimes{StartedAt: time.Now().UnixMicro() - activityEpochUnixMicros},
+		StatementStatistics: statistics.NewStatements(5000, time.Now()),
+	}
 	if err := cluster.logical.configure(startup); err != nil {
 		return nil, err
 	}
@@ -141,7 +144,12 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	cluster.Resets.BGWriterResetAt = cluster.Resets.ArchiverResetAt
 	cluster.Resets.CheckpointerResetAt = cluster.Resets.ArchiverResetAt
 	cluster.Resets.WALResetAt = cluster.Resets.ArchiverResetAt
-	e := &Engine{Mu: &cluster.Mu, RoleStore: &cluster.Roles, Cluster: cluster, Catalog: catalog.NewStore(catalog.Owner{Providers: map[ids.OID]catalog.Provider{}}, 16384, 2)}
+	e := &Engine{
+		Mu:        &cluster.Mu,
+		RoleStore: &cluster.Roles,
+		Cluster:   cluster,
+		Catalog:   catalog.NewStore(catalog.Owner{Providers: map[ids.OID]catalog.Provider{}}, 16384, 2),
+	}
 	e.Analysis = BindingHost{Engine: e}
 	e.Authority = AuthorityInputs{Domain: e.Catalog.Domain, Settings: &e.Settings, Storage: &e.Storage}
 	e.Mu.Lock()
@@ -159,7 +167,10 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	e.Storage.ReplaceSequencesLocked(make(map[ids.ObjectAddress]*storage.SequenceGenerator))
 	e.Mu.Unlock()
 	e.RoleStore.Initialize()
-	e.Settings = settings.NewStartupRegistry(definitions, settings.Startup{TrackCommitTimestamps: e.Visibility.TracksCommitTimestamps(), LogicalWAL: startup.LogicalWAL})
+	e.Settings = settings.NewStartupRegistry(
+		definitions,
+		settings.Startup{TrackCommitTimestamps: e.Visibility.TracksCommitTimestamps(), LogicalWAL: startup.LogicalWAL},
+	)
 	walSize, err := e.Settings.Lookup("wal_segment_size")
 	if err != nil {
 		return nil, err
@@ -203,7 +214,12 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 			return nil, err
 		}
 	}
-	for _, p := range []catalog.Provider{extension.CatalogProvider{ids.ExtensionClassID}, stored.ProcedureProvider{}, extension.CatalogProvider{ids.TSTemplateClassID}, extension.CatalogProvider{ids.TSDictionaryClassID}} {
+	for _, p := range []catalog.Provider{
+		extension.CatalogProvider{ids.ExtensionClassID},
+		stored.ProcedureProvider{},
+		extension.CatalogProvider{ids.TSTemplateClassID},
+		extension.CatalogProvider{ids.TSDictionaryClassID},
+	} {
 		if err := e.RegisterCatalogProvider(p); err != nil {
 			return nil, err
 		}
@@ -284,7 +300,13 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	routine.SeedWALPositionACLs(procedures, bootstrap)
 	routine.SeedBackupControlACLs(procedures, bootstrap)
 	routine.SeedBackendMemoryACL(procedures, bootstrap, principals.LookupRef("pg_read_all_stats"))
-	catalog.InstallBuiltinProcedures(e.Catalog.State, typedef.BuiltinConversionProcedures(bootstrap), procedures, routine.NativeAccessMethodProcedures(bootstrap), routine.RestrictedStatsProcedures(bootstrap, principals.LookupRef("pg_read_all_stats")))
+	catalog.InstallBuiltinProcedures(
+		e.Catalog.State,
+		typedef.BuiltinConversionProcedures(bootstrap),
+		procedures,
+		routine.NativeAccessMethodProcedures(bootstrap),
+		routine.RestrictedStatsProcedures(bootstrap, principals.LookupRef("pg_read_all_stats")),
+	)
 	catalog.InstallBuiltinDictionaries(e.Catalog.State, bootstrap, tsdict.DefaultSimpleDictionary)
 	catalog.InstallBuiltinTSParsers(e.Catalog.State)
 	catalog.InstallBuiltinTSConfigurations(e.Catalog.State, bootstrap)
@@ -451,7 +473,11 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	if err := e.installBuiltinDomainChecks(); err != nil {
 		return nil, err
 	}
-	if err := catalogrt.InitializeSources(&e.Catalog, e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}), e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)); err != nil {
+	if err := catalogrt.InitializeSources(
+		&e.Catalog,
+		e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}),
+		e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID),
+	); err != nil {
 		return nil, err
 	}
 	if err := e.initializeBackendMemoryRowType(); err != nil {
@@ -575,7 +601,12 @@ func (e *Engine) describeOperation(scope *StatementScope, stmt parser.Statement)
 // The same description-only binding and rewrite admission serves Prepare and
 // EXPLAIN. Its capture marks an EXPLAIN activation: the graph is borrowed only
 // here, and its description has no child fold-publication rights.
-func (e *Engine) describeBoundOperationRelock(scope *StatementScope, stmt parser.Statement, auth AuthorizationView, capture *explain.Bound) (Description, error) {
+func (e *Engine) describeBoundOperationRelock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	auth AuthorizationView,
+	capture *explain.Bound,
+) (Description, error) {
 	op := scope.Op
 	b, err := e.describeScoped(scope, stmt, auth, nil)
 	if err != nil {
@@ -673,21 +704,60 @@ func (e *Engine) describeBoundOperationRelock(scope *StatementScope, stmt parser
 	} else {
 		folds = NewPreparedFolds()
 	}
-	return Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.CatalogOwner(), CatalogEpoch: auth.Catalog.Epoch(), Temporals: b.Prepared.Temporals, Types: b.Prepared.Types, Sequences: cell, Regtypes: regtypes, Analysis: prepared, Folds: folds, PlanOwner: op.Session.SessionToken, PlanGeneration: op.Session.DiscardPlansGeneration}, nil
+	return Description{
+		Parameters:     b.Parameters,
+		Results:        results,
+		CatalogOwner:   auth.Catalog.CatalogOwner(),
+		CatalogEpoch:   auth.Catalog.Epoch(),
+		Temporals:      b.Prepared.Temporals,
+		Types:          b.Prepared.Types,
+		Sequences:      cell,
+		Regtypes:       regtypes,
+		Analysis:       prepared,
+		Folds:          folds,
+		PlanOwner:      op.Session.SessionToken,
+		PlanGeneration: op.Session.DiscardPlansGeneration,
+	}, nil
 }
 
 // requiredRef is the exact acquired DML/utility target; query source occurrences
 // have their own admission manifest. Binding validates namespace authority and
 // cannot retarget an acquired identity. CREATE supplies the zero reference.
-func Describe(ctx context.Context, host analyze.Host, stmt parser.Statement, auth AuthorizationView, requiredRef ids.ObjectRef, input sqltype.InputEnvironment, expected *Description, admission *analyze.LockAdmission, initial ...[]sqltype.Usage) (analyze.Binding, error) {
+func Describe(
+	ctx context.Context,
+	host analyze.Host,
+	stmt parser.Statement,
+	auth AuthorizationView,
+	requiredRef ids.ObjectRef,
+	input sqltype.InputEnvironment,
+	expected *Description,
+	admission *analyze.LockAdmission,
+	initial ...[]sqltype.Usage,
+) (analyze.Binding, error) {
 	return DescribeWithRule(ctx, host, stmt, auth, requiredRef, input, expected, admission, nil, initial...)
 }
 
-func DescribeWithRule(ctx context.Context, host analyze.Host, stmt parser.Statement, auth AuthorizationView, requiredRef ids.ObjectRef, input sqltype.InputEnvironment, expected *Description, admission *analyze.LockAdmission, rule *analyze.RuleNamespace, initial ...[]sqltype.Usage) (analyze.Binding, error) {
+func DescribeWithRule(
+	ctx context.Context,
+	host analyze.Host,
+	stmt parser.Statement,
+	auth AuthorizationView,
+	requiredRef ids.ObjectRef,
+	input sqltype.InputEnvironment,
+	expected *Description,
+	admission *analyze.LockAdmission,
+	rule *analyze.RuleNamespace,
+	initial ...[]sqltype.Usage,
+) (analyze.Binding, error) {
 	return analyze.Describe(ctx, host, stmt, AuthorityOf(auth), requiredRef, input, expectedOf(expected), admission, rule, false, initial...)
 }
 
-func (e *Engine) describeScoped(scope *StatementScope, stmt parser.Statement, auth AuthorizationView, expected *Description) (binding analyze.Binding, err error) {
+func (e *Engine) describeScoped(
+	scope *StatementScope,
+	stmt parser.Statement,
+	auth AuthorizationView,
+	expected *Description,
+) (binding analyze.Binding, err error) {
 	defer func() {
 		if err == nil {
 			err = scope.routineReadOnlyEligibility(stmt, auth.Catalog, binding.QuerySources, binding.Query)
@@ -700,7 +770,17 @@ func (e *Engine) describeScoped(scope *StatementScope, stmt parser.Statement, au
 		return *scope.sqlRoutine.binding, nil
 	}
 	if scope.sqlRoutine.lexical != nil {
-		return analyze.DescribePL(scope.executionContext(), e.AnalysisHost(scope.Op), stmt, AuthorityOf(auth), scope.LockedRef, scope.Input, &scope.QueryLockAdmission, scope.sqlRoutine.lexical, scope.sqlRoutine.assignment)
+		return analyze.DescribePL(
+			scope.executionContext(),
+			e.AnalysisHost(scope.Op),
+			stmt,
+			AuthorityOf(auth),
+			scope.LockedRef,
+			scope.Input,
+			&scope.QueryLockAdmission,
+			scope.sqlRoutine.lexical,
+			scope.sqlRoutine.assignment,
+		)
 	}
 	if scope.sqlRoutine.definition != nil {
 		return analyze.DescribeRoutine(scope.executionContext(), e.AnalysisHost(scope.Op), analyze.DescribeRoutineInput{
@@ -717,7 +797,19 @@ func (e *Engine) describeScoped(scope *StatementScope, stmt parser.Statement, au
 	}
 	// Dynamic USING owns a closed positional frame, including when empty.
 	// Static PL queries returned above; ordinary public parameters infer freely.
-	return analyze.Describe(scope.executionContext(), e.AnalysisHost(scope.Op), stmt, AuthorityOf(auth), scope.LockedRef, scope.Input, expectedOf(expected), &scope.QueryLockAdmission, nil, scope.sqlRoutine.cursor != nil || scope.sqlRoutine.closedParameters, scope.initialParameters)
+	return analyze.Describe(
+		scope.executionContext(),
+		e.AnalysisHost(scope.Op),
+		stmt,
+		AuthorityOf(auth),
+		scope.LockedRef,
+		scope.Input,
+		expectedOf(expected),
+		&scope.QueryLockAdmission,
+		nil,
+		scope.sqlRoutine.cursor != nil || scope.sqlRoutine.closedParameters,
+		scope.initialParameters,
+	)
 }
 
 // Resolution helpers run under e.mu, using the supplied coherent view.

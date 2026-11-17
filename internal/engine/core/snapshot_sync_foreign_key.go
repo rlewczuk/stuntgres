@@ -184,7 +184,9 @@ func foreignKeyActionExportRootDemand(read catalog.Read, parent *catalog.Relatio
 							}
 						}
 					}
-					if retainedWriteExportRootDemand(read, nil, child, childEvent) || triggerExportRootDemand(read, child, childEvent, targets) || walk(child, childEvent, targets, nil) {
+					if retainedWriteExportRootDemand(read, nil, child, childEvent) ||
+						triggerExportRootDemand(read, child, childEvent, targets) ||
+						walk(child, childEvent, targets, nil) {
 						return true
 					}
 				}

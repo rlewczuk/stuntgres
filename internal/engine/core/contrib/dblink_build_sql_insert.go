@@ -62,7 +62,16 @@ func DblinkBuildSQLInsert[A Authority](h Host[A], n plan.InstalledDblinkBuildSQL
 }
 
 // out already owns the pre-source INSERT/relation prefix; never copy its builder.
-func dblinkInsertSQL(ctx context.Context, out *strings.Builder, target *catalog.Relation, keys sqltype.Value, count int, remote sqltype.Value, row []sqltype.Value, output sqltype.OutputEnvironment) (string, error) {
+func dblinkInsertSQL(
+	ctx context.Context,
+	out *strings.Builder,
+	target *catalog.Relation,
+	keys sqltype.Value,
+	count int,
+	remote sqltype.Value,
+	row []sqltype.Value,
+	output sqltype.OutputEnvironment,
+) (string, error) {
 	identifier := catalog.DependencyIdentifier
 	if output.QuoteAllIdentifiers {
 		identifier = catalog.QuoteIdentifier

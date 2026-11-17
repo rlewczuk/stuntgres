@@ -103,7 +103,12 @@ func ImportTriggerCloneLinks(e *core.Engine, ctx context.Context, op *session.Op
 		r := capture.Record
 		child, ok := cloneReplayRelation(auth.Catalog, r.ChildSchema, r.ChildTable)
 		parent, parentOK := cloneReplayRelation(auth.Catalog, r.ParentSchema, r.ParentTable)
-		if !ok || !parentOK || auth.Ref(child.Address()) != capture.Child || child.Owner != capture.Owner || child.Membership == nil || child.Membership.Parent != parent.Address() {
+		if !ok ||
+			!parentOK ||
+			auth.Ref(child.Address()) != capture.Child ||
+			child.Owner != capture.Owner ||
+			child.Membership == nil ||
+			child.Membership.Parent != parent.Address() {
 			err = fmt.Errorf("stuntgres: invalid retained trigger clone membership")
 			break
 		}

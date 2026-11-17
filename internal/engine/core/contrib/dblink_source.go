@@ -76,7 +76,16 @@ func dblinkRelationSQL(out *strings.Builder, target *catalog.Relation, schema st
 	out.WriteString(identifier(target.Name()))
 }
 
-func dblinkSourceSQL(ctx context.Context, target *catalog.Relation, schema string, qualified bool, keys sqltype.Value, count int, source sqltype.Value, output sqltype.OutputEnvironment) (string, error) {
+func dblinkSourceSQL(
+	ctx context.Context,
+	target *catalog.Relation,
+	schema string,
+	qualified bool,
+	keys sqltype.Value,
+	count int,
+	source sqltype.Value,
+	output sqltype.OutputEnvironment,
+) (string, error) {
 	identifier := catalog.DependencyIdentifier
 	if output.QuoteAllIdentifiers {
 		identifier = catalog.QuoteIdentifier

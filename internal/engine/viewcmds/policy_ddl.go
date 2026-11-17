@@ -25,7 +25,13 @@ func ExecutePolicy(e *core.Engine, scope *core.StatementScope, stmt parser.State
 
 // planPolicyLocked is the lock window of ExecutePolicy.
 // Engine.Mu is held on entry and on every return.
-func planPolicyLocked(e *core.Engine, scope *core.StatementScope, stmt parser.Statement, count int, op *session.Operation) (core.AuthorizationView, view.RelationChange, error) {
+func planPolicyLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	stmt parser.Statement,
+	count int,
+	op *session.Operation,
+) (core.AuthorizationView, view.RelationChange, error) {
 	if count != 0 {
 		return core.AuthorizationView{}, view.RelationChange{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

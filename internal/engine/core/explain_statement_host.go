@@ -43,7 +43,13 @@ func (h *statementHost) CurrentAccessLocked() (access.View, error) {
 	return current.View, err
 }
 
-func (h *statementHost) AuthorizeViewSourceLocked(ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, current authorization.PrincipalRef) (explain.Authority, error) {
+func (h *statementHost) AuthorizeViewSourceLocked(
+	ref ids.ObjectRef,
+	definition *stored.View,
+	invoker authorization.PrincipalRef,
+	mark plan.RowMark,
+	current authorization.PrincipalRef,
+) (explain.Authority, error) {
 	s := h.scope()
 	auth, err := s.Engine().authorizeViewSourceLocked(s, ref, definition, invoker, mark)
 	if err != nil {

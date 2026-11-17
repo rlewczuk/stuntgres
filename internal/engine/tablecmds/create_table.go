@@ -18,7 +18,14 @@ import (
 )
 
 // Called under Engine.mu. Every return releases it, like the existing DDL path.
-func CreateTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.CreateTable, count int) (core.Result, error) {
+func CreateTableAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	s *parser.CreateTable,
+	count int,
+) (core.Result, error) {
 	if count != 0 {
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
@@ -175,7 +182,17 @@ func CreateTableAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessio
 
 // SchemaTableLocked stages CREATE TABLE s without a PARTITION clause; see
 // table.StageCreateTable. Called under Engine.mu.
-func SchemaTableLocked(e *core.Engine, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, s *parser.CreateTable, ns ids.ObjectAddress, owner authorization.PrincipalRef, input sqltype.InputEnvironment, foreignTargets []ids.ObjectRef) error {
+func SchemaTableLocked(
+	e *core.Engine,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	s *parser.CreateTable,
+	ns ids.ObjectAddress,
+	owner authorization.PrincipalRef,
+	input sqltype.InputEnvironment,
+	foreignTargets []ids.ObjectRef,
+) error {
 	if op != nil && op.Restricted != nil {
 		if namespace, ok := stage.Get(ns).(*catalog.Namespace); ok && namespace.Temporary != (ids.SessionToken{}) {
 			return sqlstate.New("42501", "cannot create temporary table within security-restricted operation")

@@ -37,7 +37,11 @@ func (e *Engine) SerializableReadLocked(s *StatementScope, ref ids.ObjectRef) er
 }
 
 func (e *Engine) SerializableWriteLocked(s *StatementScope, ref ids.ObjectRef, events []visibility.SerializableWrite) error {
-	if ref.Domain() != e.Catalog.Domain || ref.Address.SubID != 0 || s.TxRef.Domain() != e.Catalog.Domain || session.TxOwnerOf(s.TxRef) != s.Owner || s.TxRef != s.Owner.Ref {
+	if ref.Domain() != e.Catalog.Domain ||
+		ref.Address.SubID != 0 ||
+		s.TxRef.Domain() != e.Catalog.Domain ||
+		session.TxOwnerOf(s.TxRef) != s.Owner ||
+		s.TxRef != s.Owner.Ref {
 		return errors.New("stuntgres: invalid SSI write authority")
 	}
 	if ref.Epoch != e.Catalog.State.Epoch() || ref.Epoch != s.TxRef.Epoch() {

@@ -22,7 +22,19 @@ func admitScalarStatsGetters(auth AuthorizationView, oid ids.OID, uses []int) er
 	case pgcatalog.StatBGWriterOID:
 		procedures = []ids.OID{procPgStatGetBgwriterBufWrittenClean, procPgStatGetBgwriterMaxwrittenClean, procPgStatGetBufAlloc, procPgStatGetBgwriterStatResetTime}
 	case pgcatalog.StatCheckpointerOID:
-		procedures = []ids.OID{procPgStatGetCheckpointerNumTimed, procPgStatGetCheckpointerNumRequested, procPgStatGetCheckpointerNumPerformed, procPgStatGetCheckpointerRestartpointsTimed, procPgStatGetCheckpointerRestartpointsRequested, procPgStatGetCheckpointerRestartpointsPerformed, procPgStatGetCheckpointerWriteTime, procPgStatGetCheckpointerSyncTime, procPgStatGetCheckpointerBuffersWritten, procPgStatGetCheckpointerSlruWritten, procPgStatGetCheckpointerStatResetTime}
+		procedures = []ids.OID{
+			procPgStatGetCheckpointerNumTimed,
+			procPgStatGetCheckpointerNumRequested,
+			procPgStatGetCheckpointerNumPerformed,
+			procPgStatGetCheckpointerRestartpointsTimed,
+			procPgStatGetCheckpointerRestartpointsRequested,
+			procPgStatGetCheckpointerRestartpointsPerformed,
+			procPgStatGetCheckpointerWriteTime,
+			procPgStatGetCheckpointerSyncTime,
+			procPgStatGetCheckpointerBuffersWritten,
+			procPgStatGetCheckpointerSlruWritten,
+			procPgStatGetCheckpointerStatResetTime,
+		}
 	case pgcatalog.StatXactUserFunctionsOID:
 		// VOLATILE target expressions survive ordinary projection pruning.
 		procedures, uses = []ids.OID{procPgStatGetXactFunctionCalls, procPgStatGetXactFunctionTotalTime, procPgStatGetXactFunctionSelfTime}, nil
@@ -31,7 +43,9 @@ func admitScalarStatsGetters(auth AuthorizationView, oid ids.OID, uses []int) er
 	}
 	if uses == nil {
 		for _, procedure := range procedures {
-			if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege}); err != nil {
+			if err := auth.Check(
+				access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege},
+			); err != nil {
 				return err
 			}
 		}
@@ -41,7 +55,12 @@ func admitScalarStatsGetters(auth AuthorizationView, oid ids.OID, uses []int) er
 		if column < 0 || column >= len(procedures) {
 			return fmt.Errorf("stuntgres: invalid scalar statistics column demand")
 		}
-		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedures[column]}), Privileges: authorization.ExecutePrivilege}); err != nil {
+		if err := auth.Check(
+			access.Requirement{
+				Object:     auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedures[column]}),
+				Privileges: authorization.ExecutePrivilege,
+			},
+		); err != nil {
 			return err
 		}
 	}
@@ -53,7 +72,9 @@ func admitFunctionStatsGetters(auth AuthorizationView, mask uint8) error {
 		if mask&(1<<i) == 0 {
 			continue
 		}
-		if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}), Privileges: authorization.ExecutePrivilege}); err != nil {
+		if err := auth.Check(
+			access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}), Privileges: authorization.ExecutePrivilege},
+		); err != nil {
 			return err
 		}
 	}
@@ -62,7 +83,15 @@ func admitFunctionStatsGetters(auth AuthorizationView, mask uint8) error {
 
 // Consumes Engine.mu. These cases select capture policy, never producers: all
 // eligible OIDs use the same immutable registry and common row wrapper.
-func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.ObjectRef, source *catalog.Relation, keep pgcatalog.Keep, outputUses []int, suppressScalarStatsRead bool, functionStats *catalogrt.FunctionStatsDemand) (*exec.Source, error) {
+func (e *Engine) openCatalogSourceAndUnlock(
+	scope *StatementScope,
+	ref ids.ObjectRef,
+	source *catalog.Relation,
+	keep pgcatalog.Keep,
+	outputUses []int,
+	suppressScalarStatsRead bool,
+	functionStats *catalogrt.FunctionStatsDemand,
+) (*exec.Source, error) {
 	oid := source.Address().ObjectID
 	if oid == pgcatalog.StatActivityOID || oid == pgcatalog.StatSSLOID {
 		return e.captureActivityViewsAndUnlock(scope, ref, source, keep)
@@ -112,13 +141,54 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 		finish, err = c.captureClassLocked()
 	case pgcatalog.StatGSSAPIOID:
 		finish, err = c.captureStatGSSAPILocked()
-	case pgcatalog.ShmemAllocationsOID, pgcatalog.ShmemAllocationsNUMAOID, pgcatalog.AIOSOID, pgcatalog.BackendMemoryContextsOID, pgcatalog.ConfigOID, pgcatalog.FileSettingsOID, pgcatalog.IdentFileMappingsOID, pgcatalog.HBAFileRulesOID:
+	case pgcatalog.ShmemAllocationsOID,
+		pgcatalog.ShmemAllocationsNUMAOID,
+		pgcatalog.AIOSOID,
+		pgcatalog.BackendMemoryContextsOID,
+		pgcatalog.ConfigOID,
+		pgcatalog.FileSettingsOID,
+		pgcatalog.IdentFileMappingsOID,
+		pgcatalog.HBAFileRulesOID:
 		finish, err = c.captureShmemAllocationsLocked()
 	case pgcatalog.ProgressAnalyzeOID:
 		fallthrough
-	case pgcatalog.StatReplicationSlotsOID, pgcatalog.PublicationRelationOID, pgcatalog.PublicationTablesOID, pgcatalog.ReplicationOriginOID, pgcatalog.PublicationOID, pgcatalog.PublicationNamespaceOID, pgcatalog.SubscriptionOID, pgcatalog.SubscriptionRelOID, pgcatalog.StatisticExtDataOID, pgcatalog.StatsOID, pgcatalog.StatsExtOID, pgcatalog.StatsExtExprsOID, pgcatalog.ProgressVacuumOID, pgcatalog.ProgressCopyOID, pgcatalog.ProgressCreateIndexOID, pgcatalog.ProgressClusterOID, pgcatalog.StatAllTablesOID, pgcatalog.StatSysTablesOID, pgcatalog.StatUserTablesOID, pgcatalog.StatioAllSequencesOID, pgcatalog.StatioSysSequencesOID, pgcatalog.StatioUserSequencesOID, pgcatalog.StatAllIndexesOID, pgcatalog.StatSysIndexesOID, pgcatalog.StatUserIndexesOID, pgcatalog.StatioAllIndexesOID, pgcatalog.StatioUserIndexesOID, pgcatalog.StatioAllTablesOID, pgcatalog.StatioSysTablesOID, pgcatalog.StatioUserTablesOID:
+	case pgcatalog.StatReplicationSlotsOID,
+		pgcatalog.PublicationRelationOID,
+		pgcatalog.PublicationTablesOID,
+		pgcatalog.ReplicationOriginOID,
+		pgcatalog.PublicationOID,
+		pgcatalog.PublicationNamespaceOID,
+		pgcatalog.SubscriptionOID,
+		pgcatalog.SubscriptionRelOID,
+		pgcatalog.StatisticExtDataOID,
+		pgcatalog.StatsOID,
+		pgcatalog.StatsExtOID,
+		pgcatalog.StatsExtExprsOID,
+		pgcatalog.ProgressVacuumOID,
+		pgcatalog.ProgressCopyOID,
+		pgcatalog.ProgressCreateIndexOID,
+		pgcatalog.ProgressClusterOID,
+		pgcatalog.StatAllTablesOID,
+		pgcatalog.StatSysTablesOID,
+		pgcatalog.StatUserTablesOID,
+		pgcatalog.StatioAllSequencesOID,
+		pgcatalog.StatioSysSequencesOID,
+		pgcatalog.StatioUserSequencesOID,
+		pgcatalog.StatAllIndexesOID,
+		pgcatalog.StatSysIndexesOID,
+		pgcatalog.StatUserIndexesOID,
+		pgcatalog.StatioAllIndexesOID,
+		pgcatalog.StatioUserIndexesOID,
+		pgcatalog.StatioAllTablesOID,
+		pgcatalog.StatioSysTablesOID,
+		pgcatalog.StatioUserTablesOID:
 		fallthrough
-	case pgcatalog.StatDatabaseOID, pgcatalog.StatXactAllTablesOID, pgcatalog.StatXactSysTablesOID, pgcatalog.StatXactUserTablesOID, pgcatalog.StatXactUserFunctionsOID, pgcatalog.StatUserFunctionsOID:
+	case pgcatalog.StatDatabaseOID,
+		pgcatalog.StatXactAllTablesOID,
+		pgcatalog.StatXactSysTablesOID,
+		pgcatalog.StatXactUserTablesOID,
+		pgcatalog.StatXactUserFunctionsOID,
+		pgcatalog.StatUserFunctionsOID:
 		finish, err = c.captureStatDatabaseLocked()
 	case pgcatalog.StatIOOID:
 		finish, err = c.captureStatIOLocked()
@@ -144,10 +214,63 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 		finish, err = c.captureInfoTriggersLocked()
 	case pgcatalog.InfoTransformsOID:
 		finish, err = c.captureInfoTransformsLocked()
-	case pgcatalog.InfoForeignDataWrapperOptionsOID, pgcatalog.InfoForeignDataWrappersOID, pgcatalog.InfoForeignServerOptionsOID, pgcatalog.InfoForeignServersOID, pgcatalog.InfoForeignTableOptionsOID, pgcatalog.InfoForeignTablesOID:
+	case pgcatalog.InfoForeignDataWrapperOptionsOID,
+		pgcatalog.InfoForeignDataWrappersOID,
+		pgcatalog.InfoForeignServerOptionsOID,
+		pgcatalog.InfoForeignServersOID,
+		pgcatalog.InfoForeignTableOptionsOID,
+		pgcatalog.InfoForeignTablesOID:
 		finish, err = c.captureInfoForeignObjectsLocked()
-	case pgcatalog.InfoColumnUdtUsageOID, pgcatalog.InfoColumnPrivilegesOID, pgcatalog.InfoAttributesOID, pgcatalog.InfoApplicableRolesOID, pgcatalog.InfoElementTypesOID, pgcatalog.InfoUdtPrivilegesOID, pgcatalog.InfoViewColumnUsageOID, pgcatalog.InfoViewRoutineUsageOID,
-		pgcatalog.InfoInformationSchemaCatalogNameOID, pgcatalog.TablePrivilegesOID, pgcatalog.DataTypePrivilegesOID, pgcatalog.InfoUserMappingsOID, pgcatalog.InfoUserMappingOptionsOID, pgcatalog.KeyColumnUsageOID, pgcatalog.InfoRoutineSequenceUsageOID, pgcatalog.InfoRoutineRoutineUsageOID, pgcatalog.InfoCheckConstraintRoutineUsageOID, pgcatalog.InfoCheckConstraintsOID, pgcatalog.InfoCharacterSetsOID, pgcatalog.InfoCollationsOID, pgcatalog.InfoSchemataOID, pgcatalog.InfoColumnOptionsOID, pgcatalog.InfoTableConstraintsOID, pgcatalog.ConstraintColumnUsageOID, pgcatalog.ConstraintTableUsageOID, pgcatalog.InfoEnabledRolesOID, pgcatalog.InfoViewTableUsageOID, pgcatalog.InfoColumnColumnUsageOID, pgcatalog.InfoColumnDomainUsageOID, pgcatalog.InfoDomainUdtUsageOID, pgcatalog.InfoDomainConstraintsOID, pgcatalog.InfoSequencesOID, pgcatalog.InfoRoleColumnGrantsOID, pgcatalog.InfoColumnsOID, pgcatalog.InfoDomainsOID, pgcatalog.InfoUserDefinedTypesOID, pgcatalog.InfoViewsOID, pgcatalog.InfoTablesOID, pgcatalog.InfoRoleTableGrantsOID, pgcatalog.InfoRoutinesOID, pgcatalog.InfoParametersOID, pgcatalog.InfoRoleRoutineGrantsOID, pgcatalog.InfoRoleUdtGrantsOID, pgcatalog.InfoSQLFeaturesOID, pgcatalog.InfoRoleUsageGrantsOID, pgcatalog.InfoSQLSizingOID, pgcatalog.InfoSQLImplementationInfoOID, pgcatalog.InfoSQLPartsOID, pgcatalog.InfoRoutinePrivilegesOID, pgcatalog.InfoUsagePrivilegesOID:
+	case pgcatalog.InfoColumnUdtUsageOID,
+		pgcatalog.InfoColumnPrivilegesOID,
+		pgcatalog.InfoAttributesOID,
+		pgcatalog.InfoApplicableRolesOID,
+		pgcatalog.InfoElementTypesOID,
+		pgcatalog.InfoUdtPrivilegesOID,
+		pgcatalog.InfoViewColumnUsageOID,
+		pgcatalog.InfoViewRoutineUsageOID,
+		pgcatalog.InfoInformationSchemaCatalogNameOID,
+		pgcatalog.TablePrivilegesOID,
+		pgcatalog.DataTypePrivilegesOID,
+		pgcatalog.InfoUserMappingsOID,
+		pgcatalog.InfoUserMappingOptionsOID,
+		pgcatalog.KeyColumnUsageOID,
+		pgcatalog.InfoRoutineSequenceUsageOID,
+		pgcatalog.InfoRoutineRoutineUsageOID,
+		pgcatalog.InfoCheckConstraintRoutineUsageOID,
+		pgcatalog.InfoCheckConstraintsOID,
+		pgcatalog.InfoCharacterSetsOID,
+		pgcatalog.InfoCollationsOID,
+		pgcatalog.InfoSchemataOID,
+		pgcatalog.InfoColumnOptionsOID,
+		pgcatalog.InfoTableConstraintsOID,
+		pgcatalog.ConstraintColumnUsageOID,
+		pgcatalog.ConstraintTableUsageOID,
+		pgcatalog.InfoEnabledRolesOID,
+		pgcatalog.InfoViewTableUsageOID,
+		pgcatalog.InfoColumnColumnUsageOID,
+		pgcatalog.InfoColumnDomainUsageOID,
+		pgcatalog.InfoDomainUdtUsageOID,
+		pgcatalog.InfoDomainConstraintsOID,
+		pgcatalog.InfoSequencesOID,
+		pgcatalog.InfoRoleColumnGrantsOID,
+		pgcatalog.InfoColumnsOID,
+		pgcatalog.InfoDomainsOID,
+		pgcatalog.InfoUserDefinedTypesOID,
+		pgcatalog.InfoViewsOID,
+		pgcatalog.InfoTablesOID,
+		pgcatalog.InfoRoleTableGrantsOID,
+		pgcatalog.InfoRoutinesOID,
+		pgcatalog.InfoParametersOID,
+		pgcatalog.InfoRoleRoutineGrantsOID,
+		pgcatalog.InfoRoleUdtGrantsOID,
+		pgcatalog.InfoSQLFeaturesOID,
+		pgcatalog.InfoRoleUsageGrantsOID,
+		pgcatalog.InfoSQLSizingOID,
+		pgcatalog.InfoSQLImplementationInfoOID,
+		pgcatalog.InfoSQLPartsOID,
+		pgcatalog.InfoRoutinePrivilegesOID,
+		pgcatalog.InfoUsagePrivilegesOID:
 		finish, err = c.captureInformationSchemaLocked()
 	case ids.ForeignWrapperClassID, ids.ForeignServerClassID, ids.ForeignMappingClassID, ids.ForeignTableClassID, pgcatalog.UserMappingsOID:
 		finish, err = c.captureForeignObjectsLocked()
@@ -202,7 +325,13 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 // root reads the leaves. While it runs, a pg_settings, pg_attribute, pg_class,
 // pg_proc or information_schema routines/parameters leaf filtered by one of its
 // key columns builds only the rows the filter can accept.
-func (e *Engine) captureSelectSourcesRelock(scope *StatementScope, root plan.Node, leaves []exec.Leaf, parameters []sqltype.Value, singleton bool) (*exec.Source, error) {
+func (e *Engine) captureSelectSourcesRelock(
+	scope *StatementScope,
+	root plan.Node,
+	leaves []exec.Leaf,
+	parameters []sqltype.Value,
+	singleton bool,
+) (*exec.Source, error) {
 	previous := scope.catalogKeep
 	scope.catalogKeep = &catalogrt.KeepQuery{Root: root, Leaves: leaves, Parameters: parameters}
 	defer func() { scope.catalogKeep = previous }()

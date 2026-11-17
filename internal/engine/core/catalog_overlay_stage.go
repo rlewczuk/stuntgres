@@ -114,7 +114,11 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 			checkedBase = e.Catalog.Current().CaptureDescriptorVersion()
 		}
 	}
-	if err == nil && stage.AuthSession != nil && (stage.AuthSession != scope.Op.Session || scope.Op.Session.Authorization.Revision != stage.AuthRevision || e.OperationRolesLocked(scope.Op).Revision != stage.RoleRevision) {
+	if err == nil &&
+		stage.AuthSession != nil &&
+		(stage.AuthSession != scope.Op.Session ||
+			scope.Op.Session.Authorization.Revision != stage.AuthRevision ||
+			e.OperationRolesLocked(scope.Op).Revision != stage.RoleRevision) {
 		err = fmt.Errorf("stuntgres: authorization changed before publication")
 	}
 	if err == nil {
@@ -188,13 +192,30 @@ func (e *Engine) stageCatalogChangesLocked(stage *CatalogStage, changes *session
 		if shape.Rewritten {
 			relation := changes.Storage[address].Relation
 			if relation != nil && relation.RelationKind == catalog.TableRelation {
-				e.resetImportedRelationStatisticsLocked(changes, relation, storage.ImportedRelationStatistics{Mask: storage.RelationStatisticsAll, Tuples: -1}, shape.Replacement)
+				e.resetImportedRelationStatisticsLocked(
+					changes,
+					relation,
+					storage.ImportedRelationStatistics{Mask: storage.RelationStatisticsAll, Tuples: -1},
+					shape.Replacement,
+				)
 			}
 		}
 	}
 	if r := stage.MaterializedOrZero().Replacement; r != nil {
 		a := r.Original.Address()
-		changes.RecordMaterializedRefresh(session.MaterializedRefresh{Address: a, Predecessor: r.Predecessor, Storage: r.Storage, Ends: r.Ends, Generation: r.Generation, Descriptor: r.Descriptor, Concurrent: r.Concurrent, Committed: r.Predecessor == e.Storage.Relations[a], Frontier: e.Visibility.CommitSeq()})
+		changes.RecordMaterializedRefresh(
+			session.MaterializedRefresh{
+				Address:     a,
+				Predecessor: r.Predecessor,
+				Storage:     r.Storage,
+				Ends:        r.Ends,
+				Generation:  r.Generation,
+				Descriptor:  r.Descriptor,
+				Concurrent:  r.Concurrent,
+				Committed:   r.Predecessor == e.Storage.Relations[a],
+				Frontier:    e.Visibility.CommitSeq(),
+			},
+		)
 		if !r.Concurrent {
 			replacement := storage.ImportedRelationStatistics{Mask: storage.RelationStatisticsAll, Tuples: -1}
 			if r.Storage.Maintenance.Scanned {

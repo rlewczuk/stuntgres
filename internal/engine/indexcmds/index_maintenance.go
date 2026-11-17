@@ -49,7 +49,15 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 		}
 		scope.CompleteUtility()
 		if reindex {
-			scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`table "%s" has no indexes to reindex`, g.Descriptors[g.Targets[0].Address].Name())})
+			scope.Op.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`table "%s" has no indexes to reindex`, g.Descriptors[g.Targets[0].Address].Name()),
+				},
+			)
 		}
 		for _, notice := range g.Notices {
 			scope.Op.EmitNotice(session.LevelNotice, notice)

@@ -15,11 +15,30 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e *Engine) BindDomainDefault(ctx context.Context, op *session.Operation, auth AuthorizationView, stage *CatalogStage, d *catalog.Type, raw parser.Expr, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) error {
+func (e *Engine) BindDomainDefault(
+	ctx context.Context,
+	op *session.Operation,
+	auth AuthorizationView,
+	stage *CatalogStage,
+	d *catalog.Type,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) error {
 	return e.BindDomainDefaultUsage(ctx, op, auth, stage, d, raw, d.SQLType.DomainBase(), input, output)
 }
 
-func (e *Engine) BindDomainDefaultUsage(ctx context.Context, op *session.Operation, auth AuthorizationView, stage *CatalogStage, d *catalog.Type, raw parser.Expr, base sqltype.Usage, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) error {
+func (e *Engine) BindDomainDefaultUsage(
+	ctx context.Context,
+	op *session.Operation,
+	auth AuthorizationView,
+	stage *CatalogStage,
+	d *catalog.Type,
+	raw parser.Expr,
+	base sqltype.Usage,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) error {
 	var reader catalog.DefinitionReader
 	if op != nil {
 		reader = op.Definition
@@ -46,7 +65,17 @@ func (e *Engine) BindDomainDefaultUsage(ctx context.Context, op *session.Operati
 		}
 		d.DomainDefaultOwn = true
 		definition := catalog.ColumnDefault{Expression: node}
-		if _, err = (stored.ScalarRenderer{Definition: b.DefinitionReader(), ACLOutput: regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: auth.Roles}, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot, CatalogAliasReferences: &definition.CatalogAliasReferences}).SQL(ctx, auth.Catalog, node); err != nil {
+		if _, err = (stored.ScalarRenderer{
+			Definition:             b.DefinitionReader(),
+			ACLOutput:              regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: auth.Roles},
+			Dependencies:           &definition.Dependencies,
+			CommentSnapshot:        &definition.CatalogSnapshot,
+			CatalogAliasReferences: &definition.CatalogAliasReferences,
+		}).SQL(
+			ctx,
+			auth.Catalog,
+			node,
+		); err != nil {
 			return err
 		}
 		var path []ids.ObjectAddress
@@ -56,7 +85,11 @@ func (e *Engine) BindDomainDefaultUsage(ctx context.Context, op *session.Operati
 				return err
 			}
 		}
-		text, err := (stored.Deparser{Catalog: auth.Catalog, Path: path, Output: output, NonstandardStrings: op != nil && op.NonstandardStrings}).SQL(ctx, node, stored.DeparseParent{})
+		text, err := (stored.Deparser{Catalog: auth.Catalog, Path: path, Output: output, NonstandardStrings: op != nil && op.NonstandardStrings}).SQL(
+			ctx,
+			node,
+			stored.DeparseParent{},
+		)
 		if err != nil {
 			return err
 		}

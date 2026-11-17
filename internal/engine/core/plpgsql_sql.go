@@ -136,12 +136,17 @@ func (h *plHost) Command(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	count := description.Parameters.Count
 	s.invocation.live = &live
 	liveActive = true
-	result, e = s.Engine().executeStatement(s, statement, count, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		for i := range dst {
-			dst[i] = f.Parameter(i)
-		}
-		return nil
-	})
+	result, e = s.Engine().executeStatement(
+		s,
+		statement,
+		count,
+		func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			for i := range dst {
+				dst[i] = f.Parameter(i)
+			}
+			return nil
+		},
+	)
 	if e != nil {
 		return failure(e)
 	}

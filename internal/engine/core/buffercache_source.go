@@ -133,7 +133,14 @@ func logicalBufferIdentity(view catalog.Read, relation *catalog.Relation) (logic
 	if node == 0 {
 		return logicalBufferIncarnation{}, false
 	}
-	key := logicalBufferIncarnation{domain: view.CatalogOwner().Domain, epoch: view.Epoch(), relation: relation.Address(), node: node, space: catalog.DefaultTablespaceOID, database: view.CatalogOwner().DatabaseAddress().ObjectID}
+	key := logicalBufferIncarnation{
+		domain:   view.CatalogOwner().Domain,
+		epoch:    view.Epoch(),
+		relation: relation.Address(),
+		node:     node,
+		space:    catalog.DefaultTablespaceOID,
+		database: view.CatalogOwner().DatabaseAddress().ObjectID,
+	}
 	if catalog.SharedRelation(relation) {
 		key.space, key.database = catalog.GlobalTablespaceOID, 0
 	}

@@ -34,7 +34,13 @@ func decodeRelationStats(op *session.Operation, values []sqltype.Value, variadic
 		}
 	}
 	if count%2 != 0 {
-		return args, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "variadic arguments must be name/value pairs", Hint: "Provide an even number of variadic arguments that can be divided into pairs."}
+		return args, false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "XX000",
+			Message:             "variadic arguments must be name/value pairs",
+			Hint:                "Provide an even number of variadic arguments that can be divided into pairs.",
+		}
 	}
 	at := func(i int) sqltype.Value {
 		if variadic {
@@ -87,7 +93,10 @@ func decodeRelationStats(op *session.Operation, values []sqltype.Value, variadic
 			case sqltype.Int4:
 				expected = "integer"
 			}
-			relationStatsWarning(op, sqlstate.Error{Code: "01000", Message: fmt.Sprintf(`argument "%s" has type %s, expected type %s`, name, value.Type().DiagnosticName(), expected)})
+			relationStatsWarning(
+				op,
+				sqlstate.Error{Code: "01000", Message: fmt.Sprintf(`argument "%s" has type %s, expected type %s`, name, value.Type().DiagnosticName(), expected)},
+			)
 			result = false
 			continue
 		}

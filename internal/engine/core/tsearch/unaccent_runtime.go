@@ -13,7 +13,13 @@ import (
 // Unaccent invokes the exact selected dictionary, or resolves the default in
 // the installed function's current schema. It returns the first recognized
 // lexeme, or the original token when the callback returns none.
-func Unaccent[A Authority[A]](h Host[A], procedure ids.ObjectRef, dictionary sqltype.Value, input string, result *sqltype.Descriptor) (out sqltype.Value, err error) {
+func Unaccent[A Authority[A]](
+	h Host[A],
+	procedure ids.ObjectRef,
+	dictionary sqltype.Value,
+	input string,
+	result *sqltype.Descriptor,
+) (out sqltype.Value, err error) {
 	mark := h.MarkDictionaryInitialization()
 	defer func() {
 		if err != nil {

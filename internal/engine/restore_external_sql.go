@@ -50,7 +50,9 @@ func finishRestoreExternalRequirements(r *restoreRun, ctx context.Context, _ *se
 			continue
 		}
 		p := r.stage.Catalog.State.MustProcedure(wrapper.Handler)
-		if p.Foreign != nil && p.Foreign.ExternalProvider != nil && !r.prerequisites.externalRequirements[externalRequirementKey{kind: "handler", handler: p.Foreign.Name}] {
+		if p.Foreign != nil &&
+			p.Foreign.ExternalProvider != nil &&
+			!r.prerequisites.externalRequirements[externalRequirementKey{kind: "handler", handler: p.Foreign.Name}] {
 			return errors.New("stuntgres: missing external SQL prerequisite")
 		}
 	}

@@ -148,7 +148,11 @@ func (h *statementHost) DeleteForeignKeyAction(ref ids.ObjectRef, old storage.Ro
 
 // RI's generated writable SPI command takes its own READ COMMITTED pair.
 // STABLE callees borrow this pair, not the suspended parent DML snapshot.
-func (h *statementHost) BeginForeignKeyActionSnapshot(job *dml.ForeignKeyJob, event dml.ForeignKeyActionTransition, action parser.ForeignKeyAction) (func(), error) {
+func (h *statementHost) BeginForeignKeyActionSnapshot(
+	job *dml.ForeignKeyJob,
+	event dml.ForeignKeyActionTransition,
+	action parser.ForeignKeyAction,
+) (func(), error) {
 	s := h.scope()
 	if s.Owner.Isolation.Stable() {
 		return nil, nil
@@ -186,7 +190,10 @@ func (h *statementHost) BeginForeignKeyActionSnapshot(job *dml.ForeignKeyJob, ev
 			}
 		}
 	}
-	s.snap.exportRootDemand = s.snap.exportRootDemand || retainedWriteExportRootDemand(read, nil, job.Child, childEvent) || triggerExportRootDemand(read, job.Child, childEvent, attributes) || foreignKeyActionExportRootDemand(read, job.Child, childEvent, attributes, nil)
+	s.snap.exportRootDemand = s.snap.exportRootDemand ||
+		retainedWriteExportRootDemand(read, nil, job.Child, childEvent) ||
+		triggerExportRootDemand(read, job.Child, childEvent, attributes) ||
+		foreignKeyActionExportRootDemand(read, job.Child, childEvent, attributes, nil)
 	e.Mu.Unlock()
 	restore := func() {
 		if s.View != nil && s.View != parentView {
@@ -209,7 +216,14 @@ func (h *statementHost) BeginForeignKeyActionSnapshot(job *dml.ForeignKeyJob, ev
 // checks, and for SET DEFAULT binds the child's defaults with the root binder
 // and retains their consumed original calls as the child-owner phase. It works
 // on a copy of a, as the plan always has.
-func (h *statementHost) PlanForeignKeyActionInput(ctx context.Context, a dml.Authority, job *dml.ForeignKeyJob, plan *dml.ForeignKeyActionPlan, event dml.ForeignKeyActionTransition, action parser.ForeignKeyAction) error {
+func (h *statementHost) PlanForeignKeyActionInput(
+	ctx context.Context,
+	a dml.Authority,
+	job *dml.ForeignKeyJob,
+	plan *dml.ForeignKeyActionPlan,
+	event dml.ForeignKeyActionTransition,
+	action parser.ForeignKeyAction,
+) error {
 	s := h.scope()
 	e := s.Engine()
 	auth := *foreignKeyAuthorizationOf(a)
@@ -227,7 +241,11 @@ func (h *statementHost) PlanForeignKeyActionInput(ctx context.Context, a dml.Aut
 		return nil
 	}
 	program := new(exec.RoutineProgram)
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: plan.Input, Output: s.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineProgram: program}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: plan.Input, Output: s.Output},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineProgram: program},
+	}
 	b := analyze.Binding{Relation: job.Child}
 	analyze.BindInsertDefaults(&e.Catalog.Owner, &b, auth.Catalog, parser.OverrideNone)
 	plan.Defaults = make([]expr.Expr, len(plan.Targets))
@@ -240,7 +258,12 @@ func (h *statementHost) PlanForeignKeyActionInput(ctx context.Context, a dml.Aut
 	}
 	// Retained defaults can themselves cast to a checked domain even when
 	// the action destination is an ordinary base type.
-	binder := analyze.Binder{Host: e.AnalysisHost(s.Op), Ctx: util.DeactivateExecutionPause(workadmission.Suspend(ctx)), Input: plan.Input, Query: analyze.QueryScopeState{Auth: &auth}}
+	binder := analyze.Binder{
+		Host:  e.AnalysisHost(s.Op),
+		Ctx:   util.DeactivateExecutionPause(workadmission.Suspend(ctx)),
+		Input: plan.Input,
+		Query: analyze.QueryScopeState{Auth: &auth},
+	}
 	e.Mu.Lock()
 	err := binder.CaptureRetainedWriteInput(plan.Defaults, nil, nil)
 	if err == nil && retainedWriteExportRootDemand(auth.Catalog, plan.Defaults, job.Child, stored.TriggerUpdate) {
@@ -274,7 +297,10 @@ func (h *statementHost) PlanForeignKeyActionInput(ctx context.Context, a dml.Aut
 	// its original manifest and actual owner actor, not the cooked value as
 	// evidence of authority. Existing wait/publication fences readmit it.
 	if len(program.Calls) != 0 {
-		s.receipts.routinePrograms = append(s.receipts.routinePrograms, commandRoutineProgram{consumer: job.Child, ri: true, admission: program, riQuery: dml.ForeignKeyActionQuery(job, event, action, auth.Catalog)})
+		s.receipts.routinePrograms = append(
+			s.receipts.routinePrograms,
+			commandRoutineProgram{consumer: job.Child, ri: true, admission: program, riQuery: dml.ForeignKeyActionQuery(job, event, action, auth.Catalog)},
+		)
 	}
 	return nil
 }

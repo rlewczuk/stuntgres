@@ -90,7 +90,13 @@ func (h *statementHost) PrepareReplacement(ref ids.ObjectRef, old []storage.RowV
 
 // StageReplacement is the replacement window. The physical row events it
 // queues are flushed after unlocking on success and dropped on failure.
-func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVersion, batch index.WriteBatch, modes []lock.MultiMode, lane dml.ReplaceLane) (result dml.ReplacementStageResult, err error) {
+func (h *statementHost) StageReplacement(
+	ref ids.ObjectRef,
+	old []storage.RowVersion,
+	batch index.WriteBatch,
+	modes []lock.MultiMode,
+	lane dml.ReplaceLane,
+) (result dml.ReplacementStageResult, err error) {
 	s := h.scope()
 	result.RecheckIndex = -1
 	w := &s.Stage
@@ -220,7 +226,16 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 		if predecessor.Born != 0 || predecessor.ForcedFrozen {
 			base = predecessor.Version
 		}
-		versions[i] = storage.RowVersion{Row: predecessor.Row, Version: e.Storage.AllocateVersionLocked(), Base: base, Values: row, KeyChangedAt: predecessor.KeyChangedAt, PendingKeyChange: predecessor.PendingKeyChange, IndexAdmission: admission, PrivateHistory: storage.RetainHeapPredecessor(predecessor)}
+		versions[i] = storage.RowVersion{
+			Row:              predecessor.Row,
+			Version:          e.Storage.AllocateVersionLocked(),
+			Base:             base,
+			Values:           row,
+			KeyChangedAt:     predecessor.KeyChangedAt,
+			PendingKeyChange: predecessor.PendingKeyChange,
+			IndexAdmission:   admission,
+			PrivateHistory:   storage.RetainHeapPredecessor(predecessor),
+		}
 	}
 	for i := range versions {
 		versions[i].InsertFullXID = e.Visibility.FullXIDLocked(s.TxRef)
@@ -233,7 +248,15 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 	if e.Visibility.RelevantSerializableLocked(s.TxRef) != nil {
 		for i, row := range versions {
 			predecessor := old[i]
-			event := [1]visibility.SerializableWrite{{Row: row.Row, Version: row.Version, Base: predecessor.Version, BaseBorn: predecessor.Born, Creator: e.Visibility.SerializableCreatorLocked(predecessor.Version)}}
+			event := [1]visibility.SerializableWrite{
+				{
+					Row:      row.Row,
+					Version:  row.Version,
+					Base:     predecessor.Version,
+					BaseBorn: predecessor.Born,
+					Creator:  e.Visibility.SerializableCreatorLocked(predecessor.Version),
+				},
+			}
 			if err := e.SerializableWriteLocked(s, ref, event[:]); err != nil {
 				return result, err
 			}
@@ -263,7 +286,10 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 			if mode == 0 {
 				mode = modes[i]
 			}
-			s.multiEvents = append(s.multiEvents, lock.MultiEvent{Tuple: lock.MultiTuple{Resource: s.admittedTuple(ref, old[i]), Version: old[i].Version}, Mode: mode, Successor: next.Version})
+			s.multiEvents = append(
+				s.multiEvents,
+				lock.MultiEvent{Tuple: lock.MultiTuple{Resource: s.admittedTuple(ref, old[i]), Version: old[i].Version}, Mode: mode, Successor: next.Version},
+			)
 			if relevant {
 				s.recordForeignKeyEffect(ref, next.PrivateHistory.Version, next)
 			}

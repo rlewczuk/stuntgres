@@ -41,7 +41,12 @@ func (s *StatementScope) AcquireDefinitionProviders(stage *CatalogStage) error {
 				// The provider existed when the definition was analyzed and was
 				// dropped while this statement waited for it (PostgreSQL 18.6).
 				err = sqlstate.New("42704", "referenced relation was concurrently dropped")
-			} else if !ok || !existed || ref.Domain() != e.Catalog.Domain || ref.Epoch != auth.Catalog.Epoch() || provider.RelationKind != original.RelationKind || retained[ref.Address] != nil && provider != retained[ref.Address] {
+			} else if !ok ||
+				!existed ||
+				ref.Domain() != e.Catalog.Domain ||
+				ref.Epoch != auth.Catalog.Epoch() ||
+				provider.RelationKind != original.RelationKind ||
+				retained[ref.Address] != nil && provider != retained[ref.Address] {
 				err = fmt.Errorf("stuntgres: definition provider disappeared before publication")
 			}
 		}
@@ -109,7 +114,13 @@ func (s *StatementScope) AcquireRoutineDefinitionProviders(stage *CatalogStage) 
 			}
 		case *catalog.Procedure:
 			old, _ := stage.Base.Procedure(address)
-			if old == nil || old.Host != d.Host || old.HostConversion != d.HostConversion || old.SQL != d.SQL || old.SQLBody != d.SQLBody || old.SQLDefaults != d.SQLDefaults || old.Aggregate != d.Aggregate {
+			if old == nil ||
+				old.Host != d.Host ||
+				old.HostConversion != d.HostConversion ||
+				old.SQL != d.SQL ||
+				old.SQLBody != d.SQLBody ||
+				old.SQLDefaults != d.SQLDefaults ||
+				old.Aggregate != d.Aggregate {
 				if !catalog.VisitProcedureDefinitionDependencies(view, view, d, add) {
 					return ids.ErrCatalogReplaced
 				}

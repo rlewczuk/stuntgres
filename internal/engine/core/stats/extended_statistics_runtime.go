@@ -13,7 +13,12 @@ import (
 // calls it under the same capture lock as other runtime catalog facts, with
 // the engine's store. The producer retains only immutable typed values, never
 // this runtime adapter.
-func VisitExtended[A CatalogAuthority](ctx context.Context, auth A, store *storage.Store, visit func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error) error {
+func VisitExtended[A CatalogAuthority](
+	ctx context.Context,
+	auth A,
+	store *storage.Store,
+	visit func(ids.OID, bool, sqltype.Value, sqltype.Value, sqltype.Value, sqltype.Value) error,
+) error {
 	read := auth.Access().Catalog
 	for _, raw := range read.Descriptors() {
 		relation, ok := raw.(*catalog.Relation)

@@ -21,7 +21,15 @@ type PendingPartitionDefinition struct {
 	view  *visibility.View
 }
 
-func SchemaPartitionTableLocked(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, syntax *parser.CreateTable, namespace ids.ObjectAddress, kind ...catalog.RelationKind) (*PendingPartitionDefinition, error) {
+func SchemaPartitionTableLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	syntax *parser.CreateTable,
+	namespace ids.ObjectAddress,
+	kind ...catalog.RelationKind,
+) (*PendingPartitionDefinition, error) {
 	op := scope.Op
 	if err := partition.RejectForeignKeys(syntax); err != nil {
 		return nil, err
@@ -47,7 +55,17 @@ func SchemaPartitionTableLocked(e *core.Engine, scope *core.StatementScope, auth
 			return nil, err
 		}
 	}
-	definition, err := partition.StageCreate(NewTableHost(e, op, stage), auth, syntax, namespace, parent, auth.State.CurrentUser, scope.Input, foreignKeysOrZero(scope).KeyTargets, kind...)
+	definition, err := partition.StageCreate(
+		NewTableHost(e, op, stage),
+		auth,
+		syntax,
+		namespace,
+		parent,
+		auth.State.CurrentUser,
+		scope.Input,
+		foreignKeysOrZero(scope).KeyTargets,
+		kind...,
+	)
 	if err != nil {
 		return nil, err
 	}

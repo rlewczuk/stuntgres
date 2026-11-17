@@ -61,7 +61,11 @@ func dblinkOpenError(err error) error {
 // Called after exec's installed admission, argument evaluation and strictness.
 // The shared environment below installs the current body's owner/configuration;
 // native expression body initialization alone does not install that environment.
-func (s *StatementScope) dblinkConnection(n plan.InstalledDblinkConnectionExpr, values [2]sqltype.Value, caller authorization.PrincipalRef) (result sqltype.Value, err error) {
+func (s *StatementScope) dblinkConnection(
+	n plan.InstalledDblinkConnectionExpr,
+	values [2]sqltype.Value,
+	caller authorization.PrincipalRef,
+) (result sqltype.Value, err error) {
 	e := s.Engine()
 	s.ReleaseReplacementRead()
 	// Installed admission, not an inherited host callback bearer, owns this path.
@@ -161,7 +165,15 @@ func (s *StatementScope) dblinkConnection(n plan.InstalledDblinkConnectionExpr, 
 	}
 	if named {
 		if clipped := remote.DblinkName(name); clipped != name {
-			s.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42622", Message: fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", name, clipped)})
+			s.Op.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "42622",
+					Message:             fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", name, clipped),
+				},
+			)
 		}
 	}
 	if owner == nil {
@@ -224,7 +236,11 @@ func (s *StatementScope) dblinkConnection(n plan.InstalledDblinkConnectionExpr, 
 // Resolution observes effective-body mapping before server USAGE. An alias
 // obtains authority only from its authentic captured handler binding; it never
 // falls back to the direct binding when that authority is absent.
-func (s *StatementScope) dblinkRequestLocked(auth AuthorizationView, conninfo string) (*catalog.ExternalSQLProviderDefinition, catalog.ExternalSQLConnectRequest, error) {
+func (s *StatementScope) dblinkRequestLocked(auth AuthorizationView, conninfo string) (
+	*catalog.ExternalSQLProviderDefinition,
+	catalog.ExternalSQLConnectRequest,
+	error,
+) {
 	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
 	if err != nil {
 		return nil, catalog.ExternalSQLConnectRequest{}, err

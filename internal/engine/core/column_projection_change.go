@@ -70,7 +70,10 @@ func (scope *StatementScope) StageColumnShape(stage *CatalogStage, changes *sess
 	stage.Owner.Mu.Lock()
 	snapshot, snapshotExists := scope.Owner.Roots[old.Address()]
 	stage.Owner.Mu.Unlock()
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.executionContext(), Host: HostOf(scope), Input: scope.Input, Output: scope.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: scope.executionContext(), Host: HostOf(scope), Input: scope.Input, Output: scope.Output},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	writes, deletes, projected, err := stagePrivateColumnShapeMetadata(&evaluation, stagePrivateColumnShapeMetadataInput{
 		Stage:            stage,
 		Changes:          changes,
@@ -133,7 +136,10 @@ type stagePrivateColumnShapeMetadataInput struct {
 
 // The prepared path consumes the same physical projector after the immutable
 // descriptor/index/lineage effects have been applied to this sole stage.
-func stagePrivateColumnShapeMetadata(evaluation *exec.Context, in stagePrivateColumnShapeMetadataInput) ([]storage.RowVersion, *visibility.PrivateDeletes, bool, error) {
+func stagePrivateColumnShapeMetadata(
+	evaluation *exec.Context,
+	in stagePrivateColumnShapeMetadataInput,
+) ([]storage.RowVersion, *visibility.PrivateDeletes, bool, error) {
 	writes := in.Writes
 	deletes := in.Deletes
 	ctx := evaluation.Context
@@ -152,7 +158,16 @@ func stagePrivateColumnShapeMetadata(evaluation *exec.Context, in stagePrivateCo
 			e.Mu.Unlock()
 			return nil, nil, false, fmt.Errorf("stuntgres: relation storage descriptor is missing")
 		}
-		shape = session.StorageChange{Original: original, Root: original.Versions, Ends: original.Ends, ObservedVisibility: original.Visibility, ObservedAuxiliary: original.Auxiliary, Generation: original.Generation, Replacement: store, Relation: storageOwner}
+		shape = session.StorageChange{
+			Original:           original,
+			Root:               original.Versions,
+			Ends:               original.Ends,
+			ObservedVisibility: original.Visibility,
+			ObservedAuxiliary:  original.Auxiliary,
+			Generation:         original.Generation,
+			Replacement:        store,
+			Relation:           storageOwner,
+		}
 	}
 	e.Mu.Unlock()
 	sourceWrites := writes

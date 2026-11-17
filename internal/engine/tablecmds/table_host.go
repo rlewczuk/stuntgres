@@ -82,7 +82,13 @@ func (h TableHost) DescribeCreateTable(a ddl.Authority, s *parser.CreateTable, i
 	return core.Describe(h.Op.Context(), h.E.AnalysisHost(h.Op), s, core.DDLAuthorityOf(a), ids.ObjectRef{}, input, nil, nil)
 }
 
-func (h TableHost) BindColumnDefaults(a ddl.Authority, columns []catalog.Column, declarations []analyze.ColumnDeclaration, input sqltype.InputEnvironment, temporary ids.SessionToken) (map[int32]catalog.ColumnDefault, error) {
+func (h TableHost) BindColumnDefaults(
+	a ddl.Authority,
+	columns []catalog.Column,
+	declarations []analyze.ColumnDeclaration,
+	input sqltype.InputEnvironment,
+	temporary ids.SessionToken,
+) (map[int32]catalog.ColumnDefault, error) {
 	v := core.DDLAuthorityOf(a)
 	binder := core.NewExpressionBinder(h.Op.Context(), h.E, input, h.Op, nil)
 	binder.Query.Auth = &v
@@ -90,7 +96,12 @@ func (h TableHost) BindColumnDefaults(a ddl.Authority, columns []catalog.Column,
 	return bindCreateDefaults(binder, columns, declarations)
 }
 
-func (h TableHost) BindGenerations(a ddl.Authority, relation *catalog.Relation, declarations []analyze.ColumnDeclaration, input sqltype.InputEnvironment) error {
+func (h TableHost) BindGenerations(
+	a ddl.Authority,
+	relation *catalog.Relation,
+	declarations []analyze.ColumnDeclaration,
+	input sqltype.InputEnvironment,
+) error {
 	return bindCreateGenerations(h.DDLHost, core.DDLAuthorityOf(a), relation, declarations, input)
 }
 

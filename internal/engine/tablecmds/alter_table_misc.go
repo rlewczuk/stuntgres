@@ -139,7 +139,10 @@ func (r *alterTableRun) miscColumnStatistics(action parser.AlterTableAction) err
 		return err
 	}
 	if action.Action == parser.SetColumnStatistics && action.StatisticsTarget > 10000 {
-		r.op.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "lowering statistics target to 10000"})
+		r.op.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "lowering statistics target to 10000"},
+		)
 	}
 	address := r.next.Address()
 	address.SubID = r.next.Attributes[r.next.Index[action.Column.Text]]

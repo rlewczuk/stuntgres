@@ -18,7 +18,13 @@ func (e *Engine) stageDomainIndexGenerationsLocked(stage *CatalogStage, next *ca
 
 // stageIndexGenerationsLocked transports genuine predecessor roots and produced
 // outputs. Enum metadata transitions share this mechanism, not domain receipts.
-func (e *Engine) stageIndexGenerationsLocked(ctx context.Context, stage *CatalogStage, next *catalog.State, stores map[ids.ObjectAddress]*storage.Relation, domainAlter bool) error {
+func (e *Engine) stageIndexGenerationsLocked(
+	ctx context.Context,
+	stage *CatalogStage,
+	next *catalog.State,
+	stores map[ids.ObjectAddress]*storage.Relation,
+	domainAlter bool,
+) error {
 	private := stageJournalLocked(stage)
 	var privateIndexes index.Journal
 	if private != nil {
@@ -87,7 +93,14 @@ func (e *Engine) stageIndexGenerationsLocked(ctx context.Context, stage *Catalog
 	for address, root := range roots {
 		idx := next.MustRelation(address)
 		store := stores[idx.SQLIndex.Parent]
-		stage.Indexes().Candidates[address] = index.RootCandidate{Index: idx, Root: root, Storage: store.IndexIdentity(), Generation: store.Generation, Ends: store.Ends, Length: len(store.Versions)}
+		stage.Indexes().Candidates[address] = index.RootCandidate{
+			Index:      idx,
+			Root:       root,
+			Storage:    store.IndexIdentity(),
+			Generation: store.Generation,
+			Ends:       store.Ends,
+			Length:     len(store.Versions),
+		}
 		if domainAlter {
 			stage.DomainAlterState().IndexRoots[address] = snapshot.Sources[address].Root
 		}

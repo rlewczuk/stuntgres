@@ -43,7 +43,13 @@ type AlterTablePhysical struct {
 	validityOnly                                         bool
 }
 
-func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.AlterMetadataPhase, work *AlterTablePhysical, layouts map[ids.ObjectAddress]index.LayoutLineage) (result core.Result, err error) {
+func finishAlterPhysical(
+	e *core.Engine,
+	scope *core.StatementScope,
+	phase core.AlterMetadataPhase,
+	work *AlterTablePhysical,
+	layouts map[ids.ObjectAddress]index.LayoutLineage,
+) (result core.Result, err error) {
 	originalMutation := scope.StatementMutation
 	scope.StatementMutation = work.mutation
 	scope.LockedDescriptor = phase.Catalog.MustRelation(work.ref.Address)
@@ -117,8 +123,27 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 	projectedWrites, projectedDeletes := scope.ColumnProjectionRoots(ref.Address)
 	projectedWrites = storage.EffectiveHeapRows(projectedWrites, headers)
 	rowExpressions := len(versions) != 0 || len(projectedWrites) != 0 || headers != nil && len(headers.Additional) != 0
-	expressionWork := rowExpressions && (len(transformations) != 0 || len(storedReplacements) != 0 || len(additions) != 0 || len(typeChecks) != 0 || len(addedChecks) != 0 || len(validatedChecks) != 0)
-	if err := prepareAlterExpressionSnapshot(scope, e.StageRead(stage), next, additions, transformations, storedReplacements, addedIndexes, rowExpressions, expressionWork, typeChecks, addedChecks, validatedChecks); err != nil {
+	expressionWork := rowExpressions &&
+		(len(transformations) != 0 ||
+			len(storedReplacements) != 0 ||
+			len(additions) != 0 ||
+			len(typeChecks) != 0 ||
+			len(addedChecks) != 0 ||
+			len(validatedChecks) != 0)
+	if err := prepareAlterExpressionSnapshot(
+		scope,
+		e.StageRead(stage),
+		next,
+		additions,
+		transformations,
+		storedReplacements,
+		addedIndexes,
+		rowExpressions,
+		expressionWork,
+		typeChecks,
+		addedChecks,
+		validatedChecks,
+	); err != nil {
 		return core.Result{}, err
 	}
 	if work.validityOnly {
@@ -132,7 +157,15 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 					return core.Result{}, err
 				}
 			}
-			if err := table.ValidateAddedConstraintRows(AlterRowEvaluation(scope, op, catalog.Read{}), scanValidator, versions, ends, frontier, projectedWrites, projectedDeletes); err != nil {
+			if err := table.ValidateAddedConstraintRows(
+				AlterRowEvaluation(scope, op, catalog.Read{}),
+				scanValidator,
+				versions,
+				ends,
+				frontier,
+				projectedWrites,
+				projectedDeletes,
+			); err != nil {
 				return core.Result{}, err
 			}
 		}
@@ -163,19 +196,22 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 			return core.Result{}, err
 		}
 		writes, deletes := scope.ColumnProjectionRoots(storageOwner.Address())
-		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(AlterRowEvaluation(scope, op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
-			Old:         storageOwner,
-			Next:        next,
-			Store:       store,
-			Frontier:    frontier,
-			Writes:      writes,
-			Deletes:     deletes,
-			Transforms:  transformations,
-			Additions:   additions,
-			Generations: storedReplacements,
-			Validator:   validator,
-			Capture:     scope.LogicalRewriteCapture(stage),
-		})
+		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(
+			AlterRowEvaluation(scope, op, scope.RoutineAuth.Catalog),
+			table.RewriteTypeRowsInput{
+				Old:         storageOwner,
+				Next:        next,
+				Store:       store,
+				Frontier:    frontier,
+				Writes:      writes,
+				Deletes:     deletes,
+				Transforms:  transformations,
+				Additions:   additions,
+				Generations: storedReplacements,
+				Validator:   validator,
+				Capture:     scope.LogicalRewriteCapture(stage),
+			},
+		)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -226,11 +262,36 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 	if err != nil {
 		return core.Result{}, err
 	}
-	indexEvaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.ActivateRuntime(op.Context()), Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: e.StageRead(stage)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	indexEvaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context: scope.ActivateRuntime(op.Context()),
+			Host:    core.HostOf(scope),
+			Input:   scope.Input,
+			Output:  scope.Output,
+			Catalog: e.StageRead(stage),
+		},
+		EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	withIndexOwner := func(work func(*exec.Context) error) error {
 		return scope.WithMaintenanceOwner(next, work)
 	}
-	indexBuilds, err := index.ValidateAlterIndexBuilds(&indexEvaluation, disclosure.View, core.DisclosureEnv(&disclosure), e.StageRead(stage), next, replacement, projectedWrites, projectedDeletes, schema, scope.Output, transformations, storedReplacements, addedIndexes, rewrite, withIndexOwner)
+	indexBuilds, err := index.ValidateAlterIndexBuilds(
+		&indexEvaluation,
+		disclosure.View,
+		core.DisclosureEnv(&disclosure),
+		e.StageRead(stage),
+		next,
+		replacement,
+		projectedWrites,
+		projectedDeletes,
+		schema,
+		scope.Output,
+		transformations,
+		storedReplacements,
+		addedIndexes,
+		rewrite,
+		withIndexOwner,
+	)
 	if err != nil {
 		return core.Result{}, index.DefaultClassDiagnostic(core.DDLHost{E: e, Op: op, CatalogStage: stage}, disclosure, err)
 	}
@@ -239,7 +300,19 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 	if err != nil {
 		return core.Result{}, err
 	}
-	if scanValidator, scan := table.PlanAlterScan(old, next, schema, rewrite, physicalRows, typeChecks, addedChecks, validatedChecks, validatedAttributes, replacements, validator.NotNull); scan {
+	if scanValidator, scan := table.PlanAlterScan(
+		old,
+		next,
+		schema,
+		rewrite,
+		physicalRows,
+		typeChecks,
+		addedChecks,
+		validatedChecks,
+		validatedAttributes,
+		replacements,
+		validator.NotNull,
+	); scan {
 		// Shape and codec transport can replace the physical vector. Select
 		// history only now, from the final captured headers, including repairs.
 		if replacement.Headers != nil {
@@ -251,7 +324,15 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 				return core.Result{}, err
 			}
 		}
-		if err := table.ValidateAddedConstraintRows(AlterRowEvaluation(scope, scope.Op, catalog.Read{}), scanValidator, versions, ends, frontier, projectedWrites, projectedDeletes); err != nil {
+		if err := table.ValidateAddedConstraintRows(
+			AlterRowEvaluation(scope, scope.Op, catalog.Read{}),
+			scanValidator,
+			versions,
+			ends,
+			frontier,
+			projectedWrites,
+			projectedDeletes,
+		); err != nil {
 			return core.Result{}, err
 		}
 	}
@@ -270,7 +351,21 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 	}
 	if record {
 		stage.RowShapes = map[ids.ObjectAddress]storage.RowShape{
-			ref.Address: {Original: store, Root: store.Versions, Replacement: replacement, ObservedLength: len(store.Versions), ObservedEnds: store.Ends, ObservedVisibility: observedVisibility, ObservedAuxiliary: observedAuxiliary, PreservesVisibility: preservesVisibility, Generation: store.Generation, OwnProjected: true, Rewritten: rewrite, Frontier: frontier, Fills: shape.Fills},
+			ref.Address: {
+				Original:            store,
+				Root:                store.Versions,
+				Replacement:         replacement,
+				ObservedLength:      len(store.Versions),
+				ObservedEnds:        store.Ends,
+				ObservedVisibility:  observedVisibility,
+				ObservedAuxiliary:   observedAuxiliary,
+				PreservesVisibility: preservesVisibility,
+				Generation:          store.Generation,
+				OwnProjected:        true,
+				Rewritten:           rewrite,
+				Frontier:            frontier,
+				Fills:               shape.Fills,
+			},
 		}
 		stage.AlterRowSources = map[ids.ObjectAddress]*catalog.Relation{ref.Address: storageOwner}
 	}

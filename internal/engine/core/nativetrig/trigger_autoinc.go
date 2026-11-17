@@ -15,7 +15,13 @@ import (
 // autoincTrigger reads the tuple entering this invocation for every pair. Output
 // is cloned only on the first replacement; duplicate targets still allocate for
 // each original NULL/zero occurrence, with the final replacement winning.
-func autoincTrigger[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, original []sqltype.Value) ([]sqltype.Value, error) {
+func autoincTrigger[A tsearch.Authority[A]](
+	h Host[A],
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	original []sqltype.Value,
+) ([]sqltype.Value, error) {
 	if p.Level != stored.TriggerRow {
 		return original, sqlstate.New("XX000", "must be fired for row")
 	}

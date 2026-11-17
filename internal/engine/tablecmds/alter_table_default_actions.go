@@ -56,7 +56,14 @@ func dropColumnDefaultCandidate(scope *core.StatementScope, next *catalog.Relati
 
 // setColumnDefaultCandidate cooks action's expression against next and replaces
 // the default there. The caller holds core.Engine.mu.
-func setColumnDefaultCandidate(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, next *catalog.Relation, action parser.AlterTableAction) (*catalog.Relation, error) {
+func setColumnDefaultCandidate(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	next *catalog.Relation,
+	action parser.AlterTableAction,
+) (*catalog.Relation, error) {
 	slot, err := columnDefaultSlot(next, action)
 	if err != nil {
 		return nil, err

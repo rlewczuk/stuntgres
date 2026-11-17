@@ -194,7 +194,12 @@ func (e *Engine) CatalogPreflightLocked(c *session.Journal) error {
 	}
 	for a, shape := range c.Storage {
 		store := e.Storage.Relations[a]
-		if store != shape.Original || store != nil && (store.Generation != shape.Generation || len(store.Versions) != len(shape.Root) || store.Ends != shape.Ends || !storage.SameVersionRoot(store.Versions, shape.Root)) {
+		if store != shape.Original ||
+			store != nil &&
+				(store.Generation != shape.Generation ||
+					len(store.Versions) != len(shape.Root) ||
+					store.Ends != shape.Ends ||
+					!storage.SameVersionRoot(store.Versions, shape.Root)) {
 			return catalog.Conflict{}
 		}
 	}
@@ -219,7 +224,12 @@ func (e *Engine) CatalogPreflightLocked(c *session.Journal) error {
 // observation unchanged; neither installs a physical VM over its predecessor.
 func (e *Engine) catalogVisibilityPreflightLocked(c *session.Journal) error {
 	for address, shape := range c.Storage {
-		if !shape.PreservesVisibility || shape.Rewritten || shape.Original == nil || shape.Replacement == nil || shape.Replacement == shape.Original || shape.Replacement.Generation != shape.Generation {
+		if !shape.PreservesVisibility ||
+			shape.Rewritten ||
+			shape.Original == nil ||
+			shape.Replacement == nil ||
+			shape.Replacement == shape.Original ||
+			shape.Replacement.Generation != shape.Generation {
 			continue
 		}
 		current := e.Storage.Relations[address]
@@ -253,7 +263,11 @@ func (e *Engine) catalogJournalPredecessorsCurrentLocked(c *session.Journal) err
 // while replacements belong to candidate metadata.
 // Existing expression/ownership observations also fence retained-message
 // admission before removals are overlaid; new type/definition edges require absence.
-func catalogDependencyPreflight(current, candidate catalog.Read, observations []session.DependencyObservation, originals map[ids.ObjectAddress]catalog.Descriptor) error {
+func catalogDependencyPreflight(
+	current, candidate catalog.Read,
+	observations []session.DependencyObservation,
+	originals map[ids.ObjectAddress]catalog.Descriptor,
+) error {
 	for _, observation := range observations {
 		if current.State() == observation.Base {
 			continue
@@ -363,7 +377,12 @@ func catalogDependencyPreflight(current, candidate catalog.Read, observations []
 						}
 					}
 				case *catalog.Relation:
-					if view.ViewDepends(owner, target) || view.MaterializedExtensionDepends(owner, target) || table.CheckDepends(owner, target) || table.DefaultDepends(owner, target) || table.GenerationDepends(owner, target) || index.ExpressionDepends(owner, target) {
+					if view.ViewDepends(owner, target) ||
+						view.MaterializedExtensionDepends(owner, target) ||
+						table.CheckDepends(owner, target) ||
+						table.DefaultDepends(owner, target) ||
+						table.GenerationDepends(owner, target) ||
+						index.ExpressionDepends(owner, target) {
 						return catalog.Conflict{}
 					}
 					for _, rule := range stored.RulesOf(owner) {

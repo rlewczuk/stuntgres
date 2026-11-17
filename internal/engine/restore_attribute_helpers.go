@@ -15,7 +15,28 @@ func (r *restoreRun) inertAttributeHelperLocked(auth core.AuthorizationView, tar
 	if err != nil {
 		return nil, err
 	}
-	if !control.AttributeHelperName(d.Name()) || d.RelationKind != catalog.TableRelation || d.Owner != r.stage.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID) || len(d.Columns) != 0 || d.ColumnMeta.HighWater == 0 || int(d.ColumnMeta.HighWater) != len(d.ColumnMeta.Dropped) || d.OfType != (ids.ObjectAddress{}) || d.Membership != nil || d.Partition != nil || d.Foreign != nil || d.SQLIndex != nil || d.Sequence != nil || d.View != nil || d.Rules != nil && d.Rules.Len() != 0 || d.Triggers != nil && d.Triggers.Len() != 0 || d.Security.ACL.Explicit || len(d.Security.ColumnACL) != 0 || len(d.Security.Policies) != 0 || d.Security.RLSEnabled || d.Security.RLSForced || d.History.HasIndexes || len(d.StorageOptions.Base)+len(d.StorageOptions.Toast) != 0 {
+	if !control.AttributeHelperName(d.Name()) ||
+		d.RelationKind != catalog.TableRelation ||
+		d.Owner != r.stage.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID) ||
+		len(d.Columns) != 0 ||
+		d.ColumnMeta.HighWater == 0 ||
+		int(d.ColumnMeta.HighWater) != len(d.ColumnMeta.Dropped) ||
+		d.OfType != (ids.ObjectAddress{}) ||
+		d.Membership != nil ||
+		d.Partition != nil ||
+		d.Foreign != nil ||
+		d.SQLIndex != nil ||
+		d.Sequence != nil ||
+		d.View != nil ||
+		d.Rules != nil && d.Rules.Len() != 0 ||
+		d.Triggers != nil && d.Triggers.Len() != 0 ||
+		d.Security.ACL.Explicit ||
+		len(d.Security.ColumnACL) != 0 ||
+		len(d.Security.Policies) != 0 ||
+		d.Security.RLSEnabled ||
+		d.Security.RLSForced ||
+		d.History.HasIndexes ||
+		len(d.StorageOptions.Base)+len(d.StorageOptions.Toast) != 0 {
 		return nil, attributeRestoreBoundary()
 	}
 	if d.Inheritance != nil && len(d.Inheritance.Parents) != 0 {

@@ -74,7 +74,14 @@ type commandState struct {
 // newCommandState is the command scratch of a freshly bound command: the
 // mutation m retargeted at the bound physical relation, with no insert state,
 // lock context, rule action or fold captures.
-func newCommandState(m StatementMutation, ref ids.ObjectRef, descriptor catalog.Descriptor, relation *storage.Relation, write *view.Write, sources []exec.Leaf) commandState {
+func newCommandState(
+	m StatementMutation,
+	ref ids.ObjectRef,
+	descriptor catalog.Descriptor,
+	relation *storage.Relation,
+	write *view.Write,
+	sources []exec.Leaf,
+) commandState {
 	m.LockedRef, m.LockedDescriptor, m.LockedStorage = ref, descriptor, relation
 	m.ViewWrite = write
 	m.UniqueBinding, m.InsertConflict, m.InsertReturning, m.PartitionInsert = nil, nil, nil, nil

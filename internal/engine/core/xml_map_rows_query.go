@@ -25,7 +25,10 @@ func (s *StatementScope) xmlMappingQuery(text string, schema bool, consume func(
 	settings.Mu.Lock()
 	standard := settings.Value("standard_conforming_strings") == "on"
 	settings.Mu.Unlock()
-	statements, err := parser.ParseWithOptions(text, parser.Options{Context: s.Op.Context(), StandardConformingStrings: standard, Notice: s.Op.ParseNotice, ClosedRoutineFormals: true})
+	statements, err := parser.ParseWithOptions(
+		text,
+		parser.Options{Context: s.Op.Context(), StandardConformingStrings: standard, Notice: s.Op.ParseNotice, ClosedRoutineFormals: true},
+	)
 	if err != nil {
 		return exec.RewriteSQLDiagnostic(err, text)
 	}
@@ -47,7 +50,13 @@ func (s *StatementScope) xmlMappingQuery(text string, schema bool, consume func(
 	}
 	return nil
 }
-func (s *StatementScope) xmlMappingStatement(statement parser.Statement, read catalog.Read, text string, schema, last bool, consume func(exec.RowCursor) error) (err error) {
+func (s *StatementScope) xmlMappingStatement(
+	statement parser.Statement,
+	read catalog.Read,
+	text string,
+	schema, last bool,
+	consume func(exec.RowCursor) error,
+) (err error) {
 	tuple := nestedTupleStatement(statement)
 	// SPI prepares query-bearing utilities, but plain utilities remain raw
 	// CMD_UTILITY plans: neither generic binding nor utility execution belongs
@@ -92,12 +101,17 @@ func (s *StatementScope) xmlMappingStatement(statement parser.Statement, read ca
 	if tag != "" {
 		return exec.SPIStatementDiagnostic(sqlstate.New("0A000", tag+" is not allowed in a non-volatile function"), text)
 	}
-	execution, err := s.Engine().executeStatement(s, statement, 0, func(_ context.Context, info analyze.ParameterInfo, _ []sqltype.Value, _ sqltype.InputEnvironment) error {
-		if info.Count != 0 {
-			return fmt.Errorf("stuntgres: XML mapping SQL parameter frame is not empty")
-		}
-		return nil
-	})
+	execution, err := s.Engine().executeStatement(
+		s,
+		statement,
+		0,
+		func(_ context.Context, info analyze.ParameterInfo, _ []sqltype.Value, _ sqltype.InputEnvironment) error {
+			if info.Count != 0 {
+				return fmt.Errorf("stuntgres: XML mapping SQL parameter frame is not empty")
+			}
+			return nil
+		},
+	)
 	if err != nil {
 		return exec.SPIStatementDiagnostic(err, text)
 	}

@@ -14,7 +14,12 @@ import (
 
 // invokeHostRoutine borrows the ordinary frame/environment/statement. It owns no
 // transaction, connection, mutable callback registry or alternate authority.
-func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Frame, result sqltype.Usage, admission AuthorizationView) (value sqltype.Value, err error) {
+func (s *StatementScope) invokeHostRoutine(
+	d *catalog.Procedure,
+	frame *proc.Frame,
+	result sqltype.Usage,
+	admission AuthorizationView,
+) (value sqltype.Value, err error) {
 	ctx := s.executionContext()
 	var inline [4]hostroutine.SQLValue
 	inputs := inline[:min(len(frame.Parameters), len(inline))]
@@ -85,10 +90,17 @@ func (s *StatementScope) invokeHostRoutine(d *catalog.Procedure, frame *proc.Fra
 		if failure = invoker.Roles.ValidatePrincipal(invoker.State.CurrentUser); failure != nil {
 			return failure
 		}
-		if failure = invoker.Check(access.Requirement{Object: e.Catalog.Domain.Ref(current.Catalog.Epoch(), d.Address()), Privileges: authorization.ExecutePrivilege}); failure != nil {
+		if failure = invoker.Check(
+			access.Requirement{Object: e.Catalog.Domain.Ref(current.Catalog.Epoch(), d.Address()), Privileges: authorization.ExecutePrivilege},
+		); failure != nil {
 			return failure
 		}
-		if current.Catalog.State() != before.Catalog.State() || current.Catalog.Domain() != before.Catalog.Domain() || current.Catalog.Epoch() != before.Catalog.Epoch() || current.Revision != before.Revision || current.RoleRecord != before.RoleRecord || current.State != before.State {
+		if current.Catalog.State() != before.Catalog.State() ||
+			current.Catalog.Domain() != before.Catalog.Domain() ||
+			current.Catalog.Epoch() != before.Catalog.Epoch() ||
+			current.Revision != before.Revision ||
+			current.RoleRecord != before.RoleRecord ||
+			current.State != before.State {
 			return ids.ErrCatalogReplaced
 		}
 		return nil

@@ -109,7 +109,16 @@ func (r *analyzeRun) collect(inherited bool, visits []*analyzeSegment, sampled *
 		columns[i].Key.Inherited = inherited
 		columns[i].SamplePopulation = sampled
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: r.s.ActivateRuntime(r.s.Op.Context()), Host: core.HostOf(r.s), Input: r.s.Input, Output: r.s.Output, Catalog: r.auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context: r.s.ActivateRuntime(r.s.Op.Context()),
+			Host:    core.HostOf(r.s),
+			Input:   r.s.Input,
+			Output:  r.s.Output,
+			Catalog: r.auth.Catalog,
+		},
+		EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	evaluation.RoutineAuthority = &r.auth
 	evaluation.Input.DomainChecks = &evaluation
 	var allocation analyzeAllocation

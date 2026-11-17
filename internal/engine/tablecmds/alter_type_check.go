@@ -9,7 +9,15 @@ import (
 )
 
 // RebindAlterTypeChecks rebinds the affected CHECKs under Engine.mu.
-func RebindAlterTypeChecks(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, ref ids.ObjectRef, next *catalog.Relation, queue []table.AlterTypeCheck) (*catalog.Relation, []catalog.CheckConstraint, error) {
+func RebindAlterTypeChecks(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	ref ids.ObjectRef,
+	next *catalog.Relation,
+	queue []table.AlterTypeCheck,
+) (*catalog.Relation, []catalog.CheckConstraint, error) {
 	if len(queue) == 0 {
 		return next, nil, nil
 	}

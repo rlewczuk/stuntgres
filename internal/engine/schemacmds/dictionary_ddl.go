@@ -40,7 +40,13 @@ func StageDictionaryDetached(e *core.Engine, op *session.Operation, stmt parser.
 // prepared dictionary operation with fresh authority. Engine.Mu must be held.
 // It discards a failed or superseded candidate; success transfers its ownership
 // to the caller for ordinary admission and publication.
-func CompleteDictionaryLocked(e *core.Engine, op *session.Operation, stmt parser.Statement, stage *core.CatalogStage, preparation *extension.DictionaryPreparation) (*core.CatalogStage, error) {
+func CompleteDictionaryLocked(
+	e *core.Engine,
+	op *session.Operation,
+	stmt parser.Statement,
+	stage *core.CatalogStage,
+	preparation *extension.DictionaryPreparation,
+) (*core.CatalogStage, error) {
 	current, err := schemaAuthorizationLocked(e, op)
 	if err == nil && (current.Catalog.Domain() != stage.Base.Domain() || current.Catalog.Epoch() != stage.Base.Epoch()) {
 		err = ids.ErrCatalogReplaced

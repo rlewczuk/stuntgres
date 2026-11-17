@@ -11,7 +11,13 @@ import (
 // prewalk. An active client initializer borrows only its actual catalog-stage
 // statement and suspends Mu while coercions or constant calls execute. The
 // caller enters and leaves with Mu held, including callback panic unwinding.
-func (h DDLHost) PreflightIndexDefinitionRelock(auth AuthorizationView, parent *catalog.Relation, evaluation *exec.Context, definition expr.Expr, simplify bool) (expr.Expr, error) {
+func (h DDLHost) PreflightIndexDefinitionRelock(
+	auth AuthorizationView,
+	parent *catalog.Relation,
+	evaluation *exec.Context,
+	definition expr.Expr,
+	simplify bool,
+) (expr.Expr, error) {
 	preflight := func() (expr.Expr, error) {
 		node, _, err := exec.PreflightCoercionsWithPolicy(evaluation, definition, true)
 		if err == nil && simplify {

@@ -33,7 +33,14 @@ func adoptEnumGenerationsLocked(e *core.Engine, scope *core.StatementScope, chan
 		}
 		shape, exists := changes.Storage[a]
 		if !exists {
-			shape = session.StorageChange{Original: rebound.Original, Root: rebound.Original.Versions, Ends: rebound.ObservedEnds, ObservedVisibility: rebound.ObservedVisibility, ObservedAuxiliary: rebound.ObservedAuxiliary, Generation: rebound.Generation}
+			shape = session.StorageChange{
+				Original:           rebound.Original,
+				Root:               rebound.Original.Versions,
+				Ends:               rebound.ObservedEnds,
+				ObservedVisibility: rebound.ObservedVisibility,
+				ObservedAuxiliary:  rebound.ObservedAuxiliary,
+				Generation:         rebound.Generation,
+			}
 		}
 		if shape.Replacement != rebound.Replacement {
 			shape.Truncated = false

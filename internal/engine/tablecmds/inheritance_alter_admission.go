@@ -17,7 +17,13 @@ type Engine core.Engine
 // Acquiring an ancestor grant freezes edges below that ancestor. Reconcile
 // after every wait, including the first-child marker's exact publication copy.
 // No stage, statement view, row evaluation or publication exists in this phase.
-func (r *Engine) admitInheritanceAlter(scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, preparatory bool) error {
+func (r *Engine) admitInheritanceAlter(
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	raw *parser.AlterTable,
+	preparatory bool,
+) error {
 	e := (*core.Engine)(r)
 	state := scope.Inheritance.Alter
 	if !preparatory && len(state.Targets) == 1 {
@@ -97,7 +103,13 @@ func (r *Engine) admitInheritanceAlter(scope *core.StatementScope, op *session.O
 					if state.Partition {
 						return err
 					}
-					state.Prepared[actual.Address()] = &table.InheritancePreparedNode{Old: actual, Actions: incoming, Graph: table.AlterGraph(actual), Reader: state.Definition, SelectionError: err}
+					state.Prepared[actual.Address()] = &table.InheritancePreparedNode{
+						Old:            actual,
+						Actions:        incoming,
+						Graph:          table.AlterGraph(actual),
+						Reader:         state.Definition,
+						SelectionError: err,
+					}
 					// As with a failed cooked step, do not authorize or cook
 					// later descendants. Parent runtime preflight still precedes
 					// this diagnostic when the sole-stage traversal resumes.
@@ -115,7 +127,14 @@ func (r *Engine) admitInheritanceAlter(scope *core.StatementScope, op *session.O
 			}
 			scope.LockedRef, scope.LockedDescriptor = ref, actual
 			state.Selected[actual.Address()] = true
-			prepared, err := table.PrepareInheritanceNode(inheritancePrepareHost{e: e, scope: scope, op: op, auth: currentAuth}, op, currentAuth.Catalog, &state.InheritanceAlterPlan, actual, planned)
+			prepared, err := table.PrepareInheritanceNode(
+				inheritancePrepareHost{e: e, scope: scope, op: op, auth: currentAuth},
+				op,
+				currentAuth.Catalog,
+				&state.InheritanceAlterPlan,
+				actual,
+				planned,
+			)
 			if err != nil {
 				return err
 			}

@@ -54,7 +54,23 @@ func (h *functionHost) EventTriggerDroppedObjects() ([][]sqltype.Value, error) {
 		if record.HasName {
 			name = sqltype.String(text, record.Name)
 		}
-		rows = append(rows, []sqltype.Value{class, object, sub, sqltype.Boolean(boolean, record.Original), sqltype.Boolean(boolean, record.Normal), sqltype.Boolean(boolean, record.Temporary), sqltype.String(text, record.Kind), schema, name, sqltype.String(text, record.Identity), names, args})
+		rows = append(
+			rows,
+			[]sqltype.Value{
+				class,
+				object,
+				sub,
+				sqltype.Boolean(boolean, record.Original),
+				sqltype.Boolean(boolean, record.Normal),
+				sqltype.Boolean(boolean, record.Temporary),
+				sqltype.String(text, record.Kind),
+				schema,
+				name,
+				sqltype.String(text, record.Identity),
+				names,
+				args,
+			},
+		)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

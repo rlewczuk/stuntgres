@@ -21,7 +21,16 @@ import (
 func StatisticsSnapshotCodec(ctx context.Context, e *Engine, read catalog.Read) storage.StatisticsSnapshotCodec {
 	roles := e.RoleStore.PublishedRead(&e.Catalog.Owner, read)
 	principal := e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID)
-	auth := e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: read, Catalog: read, Roles: roles, RoleRecord: e.RoleStore.Published, State: authorization.RoleState{CurrentUser: principal, Authenticated: principal}})
+	auth := e.AuthorityView(
+		access.View{
+			CatalogOwner:  &e.Catalog.Owner,
+			PairedCatalog: read,
+			Catalog:       read,
+			Roles:         roles,
+			RoleRecord:    e.RoleStore.Published,
+			State:         authorization.RoleState{CurrentUser: principal, Authenticated: principal},
+		},
+	)
 	acl := regobj.ACLItemOutput{CatalogOwner: &e.Catalog.Owner, Roles: roles, Lossless: true}
 	ctx = regobj.ACLItemOutputContext(regobj.Float4DumpContext(ctx), acl)
 	host := &statisticsSnapshotHost{engine: e, auth: auth, literal: exec.NewControlLiteralAuthority(auth.View)}
@@ -84,7 +93,11 @@ func (h *statisticsSnapshotBindingHost) ResolveAnnotationTypeInput(raw parser.Ty
 	return resolveAnnotationTypeAuthority(raw, h.auth, unknownNull, domainBase, jsonReturning, operation)
 }
 
-func (h *statisticsSnapshotBindingHost) LookupNamespaces(auth analyze.Authority, name parser.ObjectName, kind analyze.LookupKind) (analyze.NamespaceSelection, error) {
+func (h *statisticsSnapshotBindingHost) LookupNamespaces(
+	auth analyze.Authority,
+	name parser.ObjectName,
+	kind analyze.LookupKind,
+) (analyze.NamespaceSelection, error) {
 	return LookupNamespacesSnapshot(h.view(auth), name, kind)
 }
 

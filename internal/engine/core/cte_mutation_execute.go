@@ -38,7 +38,16 @@ type preparedCTEProgram struct {
 // This dispatch never binds, imports parameters, creates a scope or publishes.
 // The existing executors own their command semantics; one Finish owns the stage.
 // Engine.mu is held on entry and released on every return.
-func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
+func (e *Engine) executeCTECommandsAndUnlock(
+	scope *StatementScope,
+	statement parser.Statement,
+	b analyze.Binding,
+	auth AuthorizationView,
+	parameters []sqltype.Value,
+	evaluation exec.Context,
+	creationStage *CatalogStage,
+	creationDescriptor *catalog.Relation,
+) (result Result, failure error) {
 	scope.stmtStats.statementStatsPlanStart()
 	bind := scope.protocolOrZero().bind
 	planningBind := bind != nil && !session.ProtocolPlainSelect(statement)
@@ -72,12 +81,32 @@ func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement pa
 
 // Prepare the complete auxiliary/primary tree without executing any command.
 // Enter held; all outcomes release Engine.mu.
-func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *preparedCTEProgram) (Result, error) {
+func (e *Engine) PrepareCTECommandsAndUnlock(
+	scope *StatementScope,
+	statement parser.Statement,
+	b analyze.Binding,
+	auth AuthorizationView,
+	parameters []sqltype.Value,
+	evaluation exec.Context,
+	creationStage *CatalogStage,
+	creationDescriptor *catalog.Relation,
+	prepared *preparedCTEProgram,
+) (Result, error) {
 	if scope.ruleAction.Auth == nil {
 		scope.RoutineAuth = auth
 	}
 	if len(b.CTEs) == 0 {
-		if _, err := e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared.main); err != nil {
+		if _, err := e.executeBoundCommandAndUnlock(
+			scope,
+			statement,
+			b,
+			auth,
+			parameters,
+			evaluation,
+			creationStage,
+			creationDescriptor,
+			&prepared.main,
+		); err != nil {
 			return Result{}, err
 		}
 		prepared.binding, prepared.auth = b, auth
@@ -150,7 +179,13 @@ func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement pa
 			return Result{}, fmt.Errorf("stuntgres: missing admitted CTE target")
 		}
 		scope.activateMutation(index)
-		command := cteCommandExecution{definition: definition, statement: syntax, ruleOwner: rewrite != nil, mutation: index, execution: preparedCommandExecution{primaryTag: primaryTag}}
+		command := cteCommandExecution{
+			definition: definition,
+			statement:  syntax,
+			ruleOwner:  rewrite != nil,
+			mutation:   index,
+			execution:  preparedCommandExecution{primaryTag: primaryTag},
+		}
 		if _, err := e.executeBoundCommandAndUnlock(scope, syntax, commandBinding, commandAuth, parameters, evaluation, nil, nil, &command.execution); err != nil {
 			return Result{}, err
 		}
@@ -171,7 +206,14 @@ func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement pa
 }
 
 // Enter held; execute only already prepared commands with the original stage.
-func (e *Engine) ExecutePreparedCTECommandsLocked(scope *StatementScope, statement parser.Statement, prepared *preparedCTEProgram, parameters []sqltype.Value, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
+func (e *Engine) ExecutePreparedCTECommandsLocked(
+	scope *StatementScope,
+	statement parser.Statement,
+	prepared *preparedCTEProgram,
+	parameters []sqltype.Value,
+	creationStage *CatalogStage,
+	creationDescriptor *catalog.Relation,
+) (result Result, failure error) {
 	b, auth, commands := prepared.binding, prepared.auth, prepared.commands
 	previousAutoStatement := scope.autoExp.statement
 	scope.autoExp.statement = statement
@@ -294,7 +336,18 @@ targets:
 			if findOwner(definition.Owner) != nil {
 				continue
 			}
-			current := &exec.CTEInvocation{Frame: definition.Owner, Parent: owner, State: exec.State{Source: source, SourceMode: exec.SourceReusable, Parameters: parameters, Input: scope.Input, Output: scope.Output, Locking: source.Locks != nil}}
+			current := &exec.CTEInvocation{
+				Frame:  definition.Owner,
+				Parent: owner,
+				State: exec.State{
+					Source:     source,
+					SourceMode: exec.SourceReusable,
+					Parameters: parameters,
+					Input:      scope.Input,
+					Output:     scope.Output,
+					Locking:    source.Locks != nil,
+				},
+			}
 			current.State.RoutineInitialization = prepared.main.evaluation.RoutineInitialization
 			current.State.CapturePlannerAdmission()
 			current.State.Ctes = current
@@ -356,7 +409,16 @@ targets:
 			if commandOwner.Producers == nil {
 				commandOwner.Producers = make(map[*plan.CTEDefinition]*exec.CTEProducer)
 			}
-			producer := &exec.CTEProducer{MutationPending: true, Source: &exec.Source{FlatWidth: len(command.definition.OutputSchema()), Kind: exec.SourceMaterialized, Authority: source.Authority, Host: source.Host, Locks: source.Locks}}
+			producer := &exec.CTEProducer{
+				MutationPending: true,
+				Source: &exec.Source{
+					FlatWidth: len(command.definition.OutputSchema()),
+					Kind:      exec.SourceMaterialized,
+					Authority: source.Authority,
+					Host:      source.Host,
+					Locks:     source.Locks,
+				},
+			}
 			commandOwner.Producers[command.definition] = producer
 			commandOwner.Order = append(commandOwner.Order, producer)
 			producer.StartMutation = func() error {

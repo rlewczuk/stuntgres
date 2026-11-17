@@ -57,7 +57,15 @@ func (e *Engine) executeInsertAndUnlock(scope *StatementScope, execution *prepar
 				e.Mu.Unlock()
 				return Result{}, sourceErr
 			}
-			state := &exec.State{Source: inputs, SourceMode: exec.SourceReusable, Parameters: canonical, Input: scope.Input, Output: scope.Output, Locking: inputs.Locks != nil, Ctes: scope.cteInvocation}
+			state := &exec.State{
+				Source:     inputs,
+				SourceMode: exec.SourceReusable,
+				Parameters: canonical,
+				Input:      scope.Input,
+				Output:     scope.Output,
+				Locking:    inputs.Locks != nil,
+				Ctes:       scope.cteInvocation,
+			}
 			state.CapturePlannerAdmission()
 			defer state.ReleaseMemberships()
 			evaluation.Query = state

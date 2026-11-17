@@ -11,7 +11,18 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func alterInheritanceAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, count int, tablespace ids.ObjectRef, types []table.AlterTypePreparation, method table.AccessMethodPreparation, admittedAdds *[]int) (result core.Result, err error) {
+func alterInheritanceAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	raw *parser.AlterTable,
+	count int,
+	tablespace ids.ObjectRef,
+	types []table.AlterTypePreparation,
+	method table.AccessMethodPreparation,
+	admittedAdds *[]int,
+) (result core.Result, err error) {
 	root := scope.LockedDescriptor.(*catalog.Relation)
 	plan, preparatory, err := table.PlanInheritanceAlter(auth.Catalog, root, raw)
 	if err != nil {
@@ -184,7 +195,11 @@ func alterInheritanceAndUnlock(e *core.Engine, scope *core.StatementScope, op *s
 
 // inheritedAlterActions reads the members as staged, or as the definition
 // preparation sees them before the stage begins.
-func inheritedAlterActions(e *core.Engine, state *core.InheritanceAlterState, old *catalog.Relation) ([]parser.AlterTableAction, *catalog.TableInheritance, error) {
+func inheritedAlterActions(
+	e *core.Engine,
+	state *core.InheritanceAlterState,
+	old *catalog.Relation,
+) ([]parser.AlterTableAction, *catalog.TableInheritance, error) {
 	view := state.Definition.Base
 	if state.Stage != nil {
 		view = e.StageRead(state.Stage)

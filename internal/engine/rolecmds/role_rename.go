@@ -73,7 +73,10 @@ func ExecuteRoleRename(e *core.Engine, scope *core.StatementScope, stmt *parser.
 		return core.Result{}, err
 	}
 	if cleared {
-		op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: "MD5 password cleared because of role rename"})
+		op.EmitNotice(
+			session.LevelNotice,
+			sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: "MD5 password cleared because of role rename"},
+		)
 	}
 	return core.Result{}, nil
 }

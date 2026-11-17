@@ -15,15 +15,36 @@ import (
 
 func originNameError(name string) error {
 	if strings.EqualFold(name, "any") || strings.EqualFold(name, "none") || strings.HasPrefix(name, "pg_") {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42939", Message: fmt.Sprintf(`replication origin name "%s" is reserved`, name), Detail: `Origin names "any", "none", and names starting with "pg_" are reserved.`}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42939",
+			Message:             fmt.Sprintf(`replication origin name "%s" is reserved`, name),
+			Detail:              `Origin names "any", "none", and names starting with "pg_" are reserved.`,
+		}
 	}
 	if len(name) > 512 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "54000", Message: "replication origin name is too long", Detail: "Replication origin names must be no longer than 512 bytes."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "54000",
+			Message:             "replication origin name is too long",
+			Detail:              "Replication origin names must be no longer than 512 bytes.",
+		}
 	}
 	return nil
 }
 func originDuplicate(name string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_replication_origin_roname_index"`, Detail: fmt.Sprintf("Key (roname)=(%s) already exists.", name), Schema: "pg_catalog", Table: "pg_replication_origin", Constraint: "pg_replication_origin_roname_index"}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "23505",
+		Message:             `duplicate key value violates unique constraint "pg_replication_origin_roname_index"`,
+		Detail:              fmt.Sprintf("Key (roname)=(%s) already exists.", name),
+		Schema:              "pg_catalog",
+		Table:               "pg_replication_origin",
+		Constraint:          "pg_replication_origin_roname_index",
+	}
 }
 func (h DDLHost) ClearReplicationOrigin(id ids.OID) error {
 	if err := h.E.waitOriginReleaseLocked(h.Op, id); err != nil {
@@ -68,7 +89,9 @@ func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, v
 		return sqltype.Value{}, err
 	}
 	capacity := 0
-	if kind == functions.ReplicationOriginAdvance || kind == functions.ReplicationOriginProgress || kind >= functions.ReplicationOriginSessionSetup && kind != functions.ReplicationOriginSessionIsSetup {
+	if kind == functions.ReplicationOriginAdvance ||
+		kind == functions.ReplicationOriginProgress ||
+		kind >= functions.ReplicationOriginSessionSetup && kind != functions.ReplicationOriginSessionIsSetup {
 		text, _ := s.Op.Setting("max_active_replication_origins")
 		var err error
 		capacity, err = strconv.Atoi(text)
@@ -143,7 +166,11 @@ func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, v
 		if err := e.AssignTransactionXIDLocked(s.TxRef); err != nil {
 			return sqltype.Value{}, err
 		}
-		d = &catalog.ReplicationOrigin{ObjectAddress: ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id}, ObjectRevision: revision, ObjectName: name}
+		d = &catalog.ReplicationOrigin{
+			ObjectAddress:  ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id},
+			ObjectRevision: revision,
+			ObjectName:     name,
+		}
 		changes := s.Catalog
 		if changes == nil {
 			changes = s.PendingCatalog().Clone()
@@ -205,7 +232,10 @@ func (h *functionHost) ReplicationOrigin(kind functions.ReplicationOriginKind, v
 			return sqltype.Value{}, err
 		}
 		if flush {
-			return sqltype.Value{}, sqlstate.New("0A000", "pg_replication_origin_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
+			return sqltype.Value{}, sqlstate.New(
+				"0A000",
+				"pg_replication_origin_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode",
+			)
 		}
 		position := e.Cluster.origins.progress[id]
 		if position == 0 {

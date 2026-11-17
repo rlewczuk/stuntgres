@@ -29,7 +29,13 @@ func (h *statementHost) BeforeRow(request dml.BeforeRow) (dml.BeforeResult, erro
 	timing, timingName := stored.TriggerBefore, "BEFORE"
 	if request.Instead {
 		w := s.ViewWrite
-		if w == nil || !w.Instead || w.TriggerEvent != stored.TriggerEvent(request.Event) || w.Ref != request.Relation || s.LockedRef != w.Ref || s.LockedDescriptor != w.BaseRelation || s.LockedStorage != nil {
+		if w == nil ||
+			!w.Instead ||
+			w.TriggerEvent != stored.TriggerEvent(request.Event) ||
+			w.Ref != request.Relation ||
+			s.LockedRef != w.Ref ||
+			s.LockedDescriptor != w.BaseRelation ||
+			s.LockedStorage != nil {
 			return result, fmt.Errorf("stuntgres: trigger invocation requires the admitted logical view target")
 		}
 		if !e.Locks.Holds(s.LockTicket, lock.Resource{ObjectRef: request.Relation}, lock.RowExclusive) {
@@ -65,7 +71,9 @@ func (h *statementHost) invokeImmediateRow(request dml.BeforeRow, timing stored.
 			return result, fmt.Errorf("stuntgres: stale trigger target")
 		}
 		captured = dml.BeforeCapture{Relation: relation, Catalog: auth.Catalog, Definitions: stored.TriggersOf(relation)}
-		if !request.Instead && (relation.RelationKind == catalog.ViewRelation || relation.RelationKind == catalog.TableRelation && e.PrivateStorageLocked(s.PendingCatalog(), request.Relation.Address) == nil) {
+		if !request.Instead &&
+			(relation.RelationKind == catalog.ViewRelation ||
+				relation.RelationKind == catalog.TableRelation && e.PrivateStorageLocked(s.PendingCatalog(), request.Relation.Address) == nil) {
 			e.Mu.Unlock()
 			return result, fmt.Errorf("stuntgres: BEFORE invocation requires a physical relation")
 		}
@@ -117,7 +125,10 @@ func (h *statementHost) invokeImmediateRow(request dml.BeforeRow, timing stored.
 			return result, err
 		}
 		if p.When != nil {
-			old := exec.Context{EvalFrame: exec.EvalFrame{Scope: analyze.RulePseudoScope, Frame: 1, Row: request.Old}, EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: h, Catalog: read, Input: s.Input, Output: s.Output}}
+			old := exec.Context{
+				EvalFrame:     exec.EvalFrame{Scope: analyze.RulePseudoScope, Frame: 1, Row: request.Old},
+				EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: h, Catalog: read, Input: s.Input, Output: s.Output},
+			}
 			old.RoutineAuthority = &current
 			old.RoutineRecipe = true
 			old.RoutineChecks = p.Binding.Dependencies

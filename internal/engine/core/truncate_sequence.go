@@ -41,7 +41,10 @@ func (s *StatementScope) acquireTruncateSequences(stmt *parser.Truncate) error {
 		e.Mu.Lock()
 		auth, err = e.StatementAuthorizationLocked(s.Op, stmt)
 		if err == nil {
-			if auth.Catalog.Get(observed.Ref.Address) != observed.Relation || e.SequenceGeneratorLocked(s, observed.Ref.Address) != observed.Generator || observed.Generator == nil || e.Storage.Sequences[observed.Ref.Address] != observed.Committed {
+			if auth.Catalog.Get(observed.Ref.Address) != observed.Relation ||
+				e.SequenceGeneratorLocked(s, observed.Ref.Address) != observed.Generator ||
+				observed.Generator == nil ||
+				e.Storage.Sequences[observed.Ref.Address] != observed.Committed {
 				err = ids.ErrCatalogReplaced
 			} else {
 				err = auth.Check(access.Requirement{Object: observed.Ref, OwnerOnly: true})

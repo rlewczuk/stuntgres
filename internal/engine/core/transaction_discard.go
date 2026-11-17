@@ -10,7 +10,12 @@ import (
 // A batch owns actual immutable headers and shared payloads, never an address-
 // derived tuple or a new installed relation. Keeping it private avoids changing
 // the generation fenced by a surviving catalog journal.
-func (e *Engine) captureDiscardedRowsLocked(ref ids.TxRef, journal *session.Journal, address ids.ObjectAddress, rows, keep []storage.RowVersion) session.HeapDiscard {
+func (e *Engine) captureDiscardedRowsLocked(
+	ref ids.TxRef,
+	journal *session.Journal,
+	address ids.ObjectAddress,
+	rows, keep []storage.RowVersion,
+) session.HeapDiscard {
 	if len(rows) == 0 || storage.SameVersionRoot(rows, keep) || ref.Domain() != e.Catalog.Domain || ref.Epoch() != e.Catalog.State.Epoch() {
 		return session.HeapDiscard{}
 	}
@@ -58,7 +63,12 @@ func heapDiscardDifference(batches, keep []session.HeapDiscard) []session.HeapDi
 // journal, or materializes it in the still-installed same heap after the owner
 // loses all fences. A destructive replacement retires the old slots; neither
 // name nor address coincidence authorizes moving them to its successor.
-func (e *Engine) settleHeapDiscardsLocked(ref ids.TxRef, batches []session.HeapDiscard, keepJournal *session.Journal, keepWrites map[ids.ObjectAddress][]storage.RowVersion) *session.Journal {
+func (e *Engine) settleHeapDiscardsLocked(
+	ref ids.TxRef,
+	batches []session.HeapDiscard,
+	keepJournal *session.Journal,
+	keepWrites map[ids.ObjectAddress][]storage.RowVersion,
+) *session.Journal {
 	if len(batches) == 0 || ref.Domain() != e.Catalog.Domain || ref.Epoch() != e.Catalog.State.Epoch() {
 		return keepJournal
 	}
@@ -103,7 +113,13 @@ func (e *Engine) settleHeapDiscardsLocked(ref ids.TxRef, batches []session.HeapD
 	return result
 }
 
-func (e *Engine) discardWritesLocked(ref ids.TxRef, journal *session.Journal, rows, keep map[ids.ObjectAddress][]storage.RowVersion, keepJournal *session.Journal, batches []session.HeapDiscard) *session.Journal {
+func (e *Engine) discardWritesLocked(
+	ref ids.TxRef,
+	journal *session.Journal,
+	rows, keep map[ids.ObjectAddress][]storage.RowVersion,
+	keepJournal *session.Journal,
+	batches []session.HeapDiscard,
+) *session.Journal {
 	result := e.settleHeapDiscardsLocked(ref, batches, keepJournal, keep)
 	if journal != nil {
 		result = e.settleHeapDiscardsLocked(ref, journal.DiscardedHeaps, result, keep)
@@ -121,7 +137,11 @@ func (e *Engine) discardWritesLocked(ref ids.TxRef, journal *session.Journal, ro
 // deferProjectedDiscardsLocked runs after merge validation, before ownership
 // transfer. Projected roots may retire existing owner rows without carrying
 // them as successors' PrivateHistory. The new journal owns those exact headers.
-func (e *Engine) deferProjectedDiscardsLocked(t *session.TransactionOwner, next *session.Journal, writes map[ids.ObjectAddress][]storage.RowVersion) *session.Journal {
+func (e *Engine) deferProjectedDiscardsLocked(
+	t *session.TransactionOwner,
+	next *session.Journal,
+	writes map[ids.ObjectAddress][]storage.RowVersion,
+) *session.Journal {
 	result := next
 	cloned := false
 	for address, rows := range t.Writes {

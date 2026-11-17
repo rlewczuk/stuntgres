@@ -15,7 +15,14 @@ import (
 // by Engine.Mu; provider mutexes remain leaves and peer writers are never used.
 func (h *functionHost) StatsResetShared(kind functions.StatsResetSharedKind, argument sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
-	if s == nil || s.Op == nil || s.Op.Session == nil || result == nil || result.ID() != sqltype.Void || kind.Name() == "" || argument.Type() == nil || argument.Type().ID() != kind.ArgumentType() {
+	if s == nil ||
+		s.Op == nil ||
+		s.Op.Session == nil ||
+		result == nil ||
+		result.ID() != sqltype.Void ||
+		kind.Name() == "" ||
+		argument.Type() == nil ||
+		argument.Type().ID() != kind.ArgumentType() {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid shared statistics reset authority")
 	}
 	if err := h.host().Context().Err(); err != nil {
@@ -39,7 +46,13 @@ func (h *functionHost) StatsResetShared(kind functions.StatsResetSharedKind, arg
 			var valid bool
 			target, valid = statistics.SharedTarget(name)
 			if !valid {
-				return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`unrecognized reset target: "%s"`, name), Hint: `Target must be "archiver", "bgwriter", "checkpointer", "io", "recovery_prefetch", "slru", or "wal".`}
+				return sqltype.Value{}, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22023",
+					Message:             fmt.Sprintf(`unrecognized reset target: "%s"`, name),
+					Hint:                `Target must be "archiver", "bgwriter", "checkpointer", "io", "recovery_prefetch", "slru", or "wal".`,
+				}
 			}
 		}
 	}

@@ -13,7 +13,14 @@ const logicalMetricModel = "Logical Tuple Accesses: demanded base-source tuples 
 
 // LogOutput consumes the same typed trees as SQL EXPLAIN, without publishing
 // SQL result rows or invoking execution. JSON logs have an object envelope.
-func LogOutput(options Options, renderers []*Renderer, query, parameters string, elapsed time.Duration, observation *exec.Observation, buffers, wal, triggers bool) (string, error) {
+func LogOutput(
+	options Options,
+	renderers []*Renderer,
+	query, parameters string,
+	elapsed time.Duration,
+	observation *exec.Observation,
+	buffers, wal, triggers bool,
+) (string, error) {
 	if err := ResolveCommands(renderers); err != nil {
 		return "", err
 	}

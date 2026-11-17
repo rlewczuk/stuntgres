@@ -26,7 +26,14 @@ func lockPartitionAttachChild(s *core.StatementScope) func(catalog.Read, ids.Obj
 // Fences cover the complete candidate stores even when proof elides a scan.
 // Scanned DEFAULT stores have their own predecessors. Normal query snapshots
 // are untouched; the dedicated view uses the same owner/command and own rows.
-func partitionAttachCapture(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage, view catalog.Read, candidate *catalog.Relation, jobs []partition.AttachScan) error {
+func partitionAttachCapture(
+	e *core.Engine,
+	scope *core.StatementScope,
+	stage *core.CatalogStage,
+	view catalog.Read,
+	candidate *catalog.Relation,
+	jobs []partition.AttachScan,
+) error {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {

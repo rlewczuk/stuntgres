@@ -7,7 +7,13 @@ import (
 )
 
 // Caller holds Engine.mu after the exact linked sequence's operation lock grant.
-func (e *Engine) RefreshIdentitySequenceLocked(scope *StatementScope, stage *CatalogStage, table *catalog.Relation, attribute int32, address ids.ObjectAddress) error {
+func (e *Engine) RefreshIdentitySequenceLocked(
+	scope *StatementScope,
+	stage *CatalogStage,
+	table *catalog.Relation,
+	attribute int32,
+	address ids.ObjectAddress,
+) error {
 	fresh, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return err

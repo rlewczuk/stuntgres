@@ -89,7 +89,11 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 		}
 		for i := 0; i < path.Count(); i++ {
 			ns := path.At(i)
-			address := catalog.DefinitionLookupAt(auth.Catalog, op.Definition, ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: name.Parts[len(name.Parts)-1].Text})
+			address := catalog.DefinitionLookupAt(
+				auth.Catalog,
+				op.Definition,
+				ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: name.Parts[len(name.Parts)-1].Text},
+			)
 			descriptor, _ := catalog.DefinitionRelationAt(auth.Catalog, op.Definition, address)
 			if descriptor == nil {
 				continue
@@ -112,7 +116,12 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 		if !usage.Valid() || !usage.Type.Concrete() {
 			return sqltype.Usage{}, false, sqlstate.New("0A000", "unsupported PL variable type")
 		}
-		err = auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(usage.Type.ID())}), Privileges: authorization.UsagePrivilege})
+		err = auth.Check(
+			access.Requirement{
+				Object:     auth.Ref(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(usage.Type.ID())}),
+				Privileges: authorization.UsagePrivilege,
+			},
+		)
 		if err == nil {
 			dependency(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(usage.Type.ID())})
 			dependency(ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(usage.Collation.ID)})

@@ -72,7 +72,16 @@ func analyzeRelation(e *core.Engine, s *core.StatementScope, target analyzeTarge
 	if err != nil {
 		return err
 	}
-	r := &analyzeRun{e: e, s: s, target: target, auth: auth, relation: relation, closure: closure, started: time.Now(), extendedDelta: make(map[storage.ExtendedStatisticsKey]*storage.ExtendedStatistics)}
+	r := &analyzeRun{
+		e:             e,
+		s:             s,
+		target:        target,
+		auth:          auth,
+		relation:      relation,
+		closure:       closure,
+		started:       time.Now(),
+		extendedDelta: make(map[storage.ExtendedStatisticsKey]*storage.ExtendedStatistics),
+	}
 	defer r.close()
 	var foreign *analyzeForeignSource
 	if relation.Foreign != nil {
@@ -210,7 +219,10 @@ func (r *analyzeRun) notice() {
 	if ns, ok := r.auth.Catalog.Namespace(r.relation.Namespace()); ok {
 		qualified = ns.Name() + "." + qualified
 	}
-	r.s.Op.EmitNotice(session.LevelInfo, sqlstate.Error{Severity: "INFO", SeverityUnlocalized: "INFO", Code: "00000", Message: fmt.Sprintf(`analyzing "%s"`, qualified)})
+	r.s.Op.EmitNotice(
+		session.LevelInfo,
+		sqlstate.Error{Severity: "INFO", SeverityUnlocalized: "INFO", Code: "00000", Message: fmt.Sprintf(`analyzing "%s"`, qualified)},
+	)
 }
 
 // Called only in short metadata windows; all callbacks and waits are detached.

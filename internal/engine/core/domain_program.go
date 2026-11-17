@@ -10,7 +10,12 @@ type domainPhaseList []domainCheckPhase
 
 func (domainPhaseList) DomainCheckPhasesSlot() {}
 
-func (phases domainPhaseList) RoutineInitialization(number ids.CommandIdentity, actor authorization.PrincipalRef, ri bool, ordinal int) (exec.RoutineInitialization, bool) {
+func (phases domainPhaseList) RoutineInitialization(
+	number ids.CommandIdentity,
+	actor authorization.PrincipalRef,
+	ri bool,
+	ordinal int,
+) (exec.RoutineInitialization, bool) {
 	for _, phase := range phases {
 		if phase.Number == number && phase.Actor == actor && phase.Ri == ri && ordinal >= 0 && ordinal < len(phase.Initializations) {
 			return phase.Initializations[ordinal], true

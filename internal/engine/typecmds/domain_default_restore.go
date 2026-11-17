@@ -52,20 +52,40 @@ func DomainReplayEnv(e *core.Engine, c *exec.Context, op *session.Operation, aut
 		}
 		return node.Eval(&local)
 	}
-	return &typedef.DomainReplayEnv{Context: c.Context, Catalog: auth.Catalog, Input: c.Input, Output: c.Output, Scalar: scalar, ValidateType: (stored.TypeProvider{}).Validate}
+	return &typedef.DomainReplayEnv{
+		Context:      c.Context,
+		Catalog:      auth.Catalog,
+		Input:        c.Input,
+		Output:       c.Output,
+		Scalar:       scalar,
+		ValidateType: (stored.TypeProvider{}).Validate,
+	}
 }
 
 // CaptureDomainReplay checks that a private Restore INSERT into relation
 // matches its native domain replay record and reconstructs the captured
 // cells for the statement to consume.
-func CaptureDomainReplay(e *core.Engine, scope *core.StatementScope, s *parser.Insert, record typedef.DomainReplayRecord, auth core.AuthorizationView, relation *catalog.Relation) (*core.DomainReplayCapture, error) {
+func CaptureDomainReplay(
+	e *core.Engine,
+	scope *core.StatementScope,
+	s *parser.Insert,
+	record typedef.DomainReplayRecord,
+	auth core.AuthorizationView,
+	relation *catalog.Relation,
+) (*core.DomainReplayCapture, error) {
 	e.Mu.Lock()
 	valid := core.PartitionConstraintReplayImport(e, scope.Op, auth)
 	e.Mu.Unlock()
 	if !valid {
 		return nil, fmt.Errorf("stuntgres: invalid native domain replay authority")
 	}
-	if relation == nil || len(s.Rows) != 1 || len(s.Name.Parts) != 2 || s.Name.Parts[0].Text != record.Schema || s.Name.Parts[1].Text != record.Table || record.Schema != auth.Catalog.Get(relation.Namespace()).Name() || record.Table != relation.Name() {
+	if relation == nil ||
+		len(s.Rows) != 1 ||
+		len(s.Name.Parts) != 2 ||
+		s.Name.Parts[0].Text != record.Schema ||
+		s.Name.Parts[1].Text != record.Table ||
+		record.Schema != auth.Catalog.Get(relation.Namespace()).Name() ||
+		record.Table != relation.Name() {
 		return nil, fmt.Errorf("stuntgres: invalid native domain replay target")
 	}
 	actual, exists := auth.Catalog.Relation(relation.Address())
@@ -91,7 +111,11 @@ func CaptureDomainReplay(e *core.Engine, scope *core.StatementScope, s *parser.I
 			return nil, err
 		}
 	}
-	c := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Host: core.HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth}}
+	c := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Host: core.HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth},
+	}
 	c.Input.ExactSnapshot = true
 	c.Input.DomainChecks = &c
 	scope.RoutineAuth = auth

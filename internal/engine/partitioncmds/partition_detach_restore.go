@@ -16,7 +16,9 @@ import (
 // ordinary detach. The successful-execution hook completes its revision fence.
 // A prefix alone never authorizes DROP, and target data is never waived.
 func CapturePartitionReplayTeardown(e *core.Engine, op *session.Operation, s *parser.AlterTableDetachPartition) (partition.ReplayTeardown, error) {
-	if len(s.Name.Parts) != 2 || len(s.Partition.Parts) != 2 || !strings.HasPrefix(s.Name.Parts[1].Text, partition.ReplayStem) && !strings.HasPrefix(s.Partition.Parts[1].Text, partition.ReplayStem) {
+	if len(s.Name.Parts) != 2 ||
+		len(s.Partition.Parts) != 2 ||
+		!strings.HasPrefix(s.Name.Parts[1].Text, partition.ReplayStem) && !strings.HasPrefix(s.Partition.Parts[1].Text, partition.ReplayStem) {
 		return partition.ReplayTeardown{}, nil
 	}
 	e.Mu.Lock()
@@ -47,7 +49,10 @@ func CapturePartitionReplayTeardown(e *core.Engine, op *session.Operation, s *pa
 	if promotionReplayGap(auth.Catalog, p, c) {
 		kind = partition.ReplayPromotionGap
 	}
-	if !strings.HasPrefix(c.Name(), partition.ReplayStem) || p.Partition == nil || kind == partition.ReplayDetachedGap && (len(p.Partition.Children) != 1 || !wholeReplayMember(p, c)) || c.Partition != nil {
+	if !strings.HasPrefix(c.Name(), partition.ReplayStem) ||
+		p.Partition == nil ||
+		kind == partition.ReplayDetachedGap && (len(p.Partition.Children) != 1 || !wholeReplayMember(p, c)) ||
+		c.Partition != nil {
 		return partition.ReplayTeardown{}, nil
 	}
 	store := e.Storage.Relations[child.Address]
@@ -59,7 +64,12 @@ func CapturePartitionReplayTeardown(e *core.Engine, op *session.Operation, s *pa
 
 // ValidatePartitionReplayTeardown consumes only a completed current capture.
 // Successful admission still executes ordinary dependency-aware DROP TABLE.
-func ValidatePartitionReplayTeardown(e *core.Engine, op *session.Operation, name parser.ObjectName, records map[ids.ObjectAddress]partition.ReplayTeardown) error {
+func ValidatePartitionReplayTeardown(
+	e *core.Engine,
+	op *session.Operation,
+	name parser.ObjectName,
+	records map[ids.ObjectAddress]partition.ReplayTeardown,
+) error {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	auth, err := e.AuthorizationLocked(op)
@@ -76,7 +86,13 @@ func ValidatePartitionReplayTeardown(e *core.Engine, op *session.Operation, name
 	}
 	target, ok := auth.Catalog.Relation(ref.Address)
 	peer, live := auth.Catalog.Relation(record.Peer.Address)
-	if !ok || !live || e.Catalog.Domain.Ref(auth.Catalog.Epoch(), peer.Address()) != record.Peer || target.Owner != record.Owner || peer.Owner != record.PeerOwner || target.Revision() != record.TargetRevision || peer.Revision() != record.PeerRevision {
+	if !ok ||
+		!live ||
+		e.Catalog.Domain.Ref(auth.Catalog.Epoch(), peer.Address()) != record.Peer ||
+		target.Owner != record.Owner ||
+		peer.Owner != record.PeerOwner ||
+		target.Revision() != record.TargetRevision ||
+		peer.Revision() != record.PeerRevision {
 		return replayTeardownError()
 	}
 	valid := false
@@ -93,7 +109,13 @@ func ValidatePartitionReplayTeardown(e *core.Engine, op *session.Operation, name
 			}
 		}
 	case partition.ReplayPromotionGap:
-		valid = target.Membership == nil && target.Partition == nil && peer.Partition != nil && len(peer.Partition.Children) != 0 && emptyReplayLeaf(e, target) && replayIndexesMatch(e, auth.Catalog, &record) && promotionReplayParent(auth.Catalog, peer, ids.ObjectAddress{})
+		valid = target.Membership == nil &&
+			target.Partition == nil &&
+			peer.Partition != nil &&
+			len(peer.Partition.Children) != 0 &&
+			emptyReplayLeaf(e, target) &&
+			replayIndexesMatch(e, auth.Catalog, &record) &&
+			promotionReplayParent(auth.Catalog, peer, ids.ObjectAddress{})
 	case partition.ReplaySeedParent:
 		valid = validateSeedParentLocked(e, auth.Catalog, target, peer, &record)
 	case partition.ReplayInvalidChild:

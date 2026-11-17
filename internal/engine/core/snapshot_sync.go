@@ -48,7 +48,13 @@ func (h *functionHost) ExportSnapshot() (string, error) {
 		return "", sqlstate.New("25001", "cannot export a snapshot from a subtransaction")
 	}
 	if s.snap.exportCapture == nil && t.Isolation.Stable() && t.CurrentSnapshot != nil {
-		s.snap.exportCapture = &exportedSnapshot{roots: t.Roots, catalog: t.SequenceCatalog, frontier: t.Frontier, snapshot: t.CurrentSnapshot, xmin: e.Visibility.Entries[t.Ref].Xmin}
+		s.snap.exportCapture = &exportedSnapshot{
+			roots:    t.Roots,
+			catalog:  t.SequenceCatalog,
+			frontier: t.Frontier,
+			snapshot: t.CurrentSnapshot,
+			xmin:     e.Visibility.Entries[t.Ref].Xmin,
+		}
 	}
 	if s.snap.exportCapture == nil {
 		return "", fmt.Errorf("stuntgres: snapshot export lacks admitted committed roots")
@@ -145,7 +151,13 @@ func (s *StatementScope) importSnapshot(token string) error {
 		return sqlstate.New("0A000", "cannot import a snapshot from a different database")
 	}
 	if record.aborted {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "could not import the requested snapshot", Detail: fmt.Sprintf("The source process with PID %d is not running anymore.", record.pid)}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "55000",
+			Message:             "could not import the requested snapshot",
+			Detail:              fmt.Sprintf("The source process with PID %d is not running anymore.", record.pid),
+		}
 	}
 	if t.Isolation == session.Serializable && t.ReadOnly && t.Deferrable {
 		return sqlstate.New("0A000", "a snapshot-importing transaction must not be READ ONLY DEFERRABLE")

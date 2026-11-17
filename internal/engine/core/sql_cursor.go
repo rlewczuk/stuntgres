@@ -234,7 +234,14 @@ func (s *StatementScope) installSQLCursor(declaration *parser.DeclareCursor, roo
 
 // installCursor transfers captured producer ownership without completing the
 // containing command. SQL DECLARE and PL OPEN have separate policy wrappers.
-func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, requestedName *string, root plan.Node, source *exec.Source, parameters []sqltype.Value, scroll bool) (*sqlCursor, string, error) {
+func (s *StatementScope) installCursor(
+	declaration *parser.DeclareCursor,
+	requestedName *string,
+	root plan.Node,
+	source *exec.Source,
+	parameters []sqltype.Value,
+	scroll bool,
+) (*sqlCursor, string, error) {
 	keep := false
 	defer func() {
 		source.FlushDatabaseStatistics()
@@ -260,7 +267,20 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	if err != nil {
 		return nil, "", err
 	}
-	c := &sqlCursor{tx: s.TxRef, epoch: s.TxRef.Epoch(), hold: declaration.Hold, PreparedResource: PreparedResource{Root: project}, schema: project.Schema(), Source: source, authority: s.authority, leaves: s.QuerySources, locks: s.QueryLockContext, deparse: s.Inquiry.deparseCapture, routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth}
+	c := &sqlCursor{
+		tx:                  s.TxRef,
+		epoch:               s.TxRef.Epoch(),
+		hold:                declaration.Hold,
+		PreparedResource:    PreparedResource{Root: project},
+		schema:              project.Schema(),
+		Source:              source,
+		authority:           s.authority,
+		leaves:              s.QuerySources,
+		locks:               s.QueryLockContext,
+		deparse:             s.Inquiry.deparseCapture,
+		routineDependencies: s.RoutineDependencies,
+		routineAuth:         s.RoutineAuth,
+	}
 	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
 	c.snap.exportCapture = s.snap.exportCapture
 	c.plReadOnly = plLoopReadOnly(declaration.Query, root)
@@ -268,7 +288,16 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	c.scroll = scroll
 	source.ScanFraction = max(s.Op.CursorTupleFraction, 1e-10)
 	exec.AdmitScan(root, source)
-	c.state = exec.State{Methods: s.PlannerMethods, Source: source, SourceMode: exec.SourceReusable, Parameters: parameters, Input: s.Input, Output: s.Output, Locking: source.Locks.RowMarked(), HashFilter: exec.HashQueryFilter(root)}
+	c.state = exec.State{
+		Methods:    s.PlannerMethods,
+		Source:     source,
+		SourceMode: exec.SourceReusable,
+		Parameters: parameters,
+		Input:      s.Input,
+		Output:     s.Output,
+		Locking:    source.Locks.RowMarked(),
+		HashFilter: exec.HashQueryFilter(root),
+	}
 	c.state.CapturePlannerAdmission()
 	c.state.CaptureAsyncAdmission()
 	c.state.Input.LockedDomainInput, c.state.Input.DomainChecks = nil, nil

@@ -17,7 +17,13 @@ import (
 // is reached only from the paired CREATE's existing stage host, with
 // Engine.mu held. The capture is operation-local and expires when that
 // statement returns; a SQL comment alone grants no engine authority.
-func (h TypeHost) BindRestoredDomainDefault(a ddl.Authority, d *catalog.Type, raw parser.Expr, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) (bool, error) {
+func (h TypeHost) BindRestoredDomainDefault(
+	a ddl.Authority,
+	d *catalog.Type,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) (bool, error) {
 	if h.Op == nil {
 		return false, nil
 	}
@@ -40,7 +46,13 @@ func (h TypeHost) BindRestoredDomainDefault(a ddl.Authority, d *catalog.Type, ra
 		return true, err
 	}
 	namespace, ok := auth.Catalog.Namespace(d.Namespace())
-	if !ok || namespace.Temporary != (ids.SessionToken{}) || namespace.Name() != r.Schema || d.Name() != r.Domain || len(capture.Statement.Name.Parts) != 2 || capture.Statement.Name.Parts[0].Text != r.Schema || capture.Statement.Name.Parts[1].Text != r.Domain {
+	if !ok ||
+		namespace.Temporary != (ids.SessionToken{}) ||
+		namespace.Name() != r.Schema ||
+		d.Name() != r.Domain ||
+		len(capture.Statement.Name.Parts) != 2 ||
+		capture.Statement.Name.Parts[0].Text != r.Schema ||
+		capture.Statement.Name.Parts[1].Text != r.Domain {
 		return fail()
 	}
 	d.DomainDefault, d.DomainDefaultOwn, d.DomainDefaultText = nil, false, ""

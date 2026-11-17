@@ -56,7 +56,13 @@ func (c *CaptureCache) slot(oid ids.OID) *catalogCaptureSlot {
 // with Keep too: the shared rows include every row Keep would keep, and the
 // filter still rejects the rest. A miss with Keep builds only the kept rows
 // and is not stored. Caller holds Engine.Mu.
-func (c *CaptureCache) CaptureLocked(in pgcatalog.Input, produce pgcatalog.Producer, roles *access.RoleRecord, published *catalog.State, publishedRoles *access.RoleRecord) (*exec.Source, error) {
+func (c *CaptureCache) CaptureLocked(
+	in pgcatalog.Input,
+	produce pgcatalog.Producer,
+	roles *access.RoleRecord,
+	published *catalog.State,
+	publishedRoles *access.RoleRecord,
+) (*exec.Source, error) {
 	slot := c.slot(in.Source.Address().ObjectID)
 	state := in.Catalog.State()
 	if slot == nil || state == nil || state != published || roles == nil || roles != publishedRoles {

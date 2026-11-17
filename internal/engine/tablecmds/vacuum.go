@@ -27,7 +27,13 @@ func vacuumNotice(s *core.StatementScope, w table.VacuumWarning) {
 }
 func vacuumAcquire(s *core.StatementScope, ref ids.ObjectRef, mode lock.Mode, skip bool) error {
 	e := s.Engine()
-	policy := lock.Policy{NoWait: skip, TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}
+	policy := lock.Policy{
+		NoWait:            skip,
+		TimeoutSlot:       &s.Op.LockWait,
+		Timeout:           s.Op.LockTimeout,
+		StatementDeadline: s.Op.StatementDeadline,
+		Source:            s.Op.SourceContext,
+	}
 	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, policy)
 	if request != nil {
 		err = request.Wait()
@@ -207,7 +213,12 @@ func ExecuteVacuum(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, c
 					}
 					return err
 				}
-				return analyzeRelation(e, s, analyzeTarget{ref: target.Ref, columns: target.Columns, named: target.Name != "", name: target.Name}, table.AnalyzeOptions{Verbose: options.Verbose, SkipLocked: options.SkipLocked, Buffer: options.Buffer})
+				return analyzeRelation(
+					e,
+					s,
+					analyzeTarget{ref: target.Ref, columns: target.Columns, named: target.Name != "", name: target.Name},
+					table.AnalyzeOptions{Verbose: options.Verbose, SkipLocked: options.SkipLocked, Buffer: options.Buffer},
+				)
 			}()
 			if err != nil {
 				return core.Result{}, err

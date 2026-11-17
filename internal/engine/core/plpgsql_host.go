@@ -78,7 +78,14 @@ func (h *plHost) ResultUsageName(usage sqltype.Usage) string {
 func (h *plHost) Evaluate(f *proc.PLFrame, q *parser.Select, at proc.PLOrigin) (sqltype.Value, sqltype.Usage, error) {
 	previous := h.setOrigin(at)
 	defer func() { h.live.origin = previous }()
-	value, usage, _, err := h.s.evaluatePLExpression(f, q, h.read, nil, parser.PLExpression{Start: at.Start, End: at.End}, h.s.plNoticeOrigin(f, at.Position, at.Action))
+	value, usage, _, err := h.s.evaluatePLExpression(
+		f,
+		q,
+		h.read,
+		nil,
+		parser.PLExpression{Start: at.Start, End: at.End},
+		h.s.plNoticeOrigin(f, at.Position, at.Action),
+	)
 	return value, usage, err
 }
 

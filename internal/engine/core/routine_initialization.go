@@ -162,7 +162,10 @@ type nativeBodyInitializationSource struct {
 	phase exec.RoutineInitializationPhase
 }
 
-func (h *statementHost) NativeBodyRoutineInitialization(call exec.RoutineInitializationCall, phase exec.RoutineInitializationPhase) (exec.RoutineInitialization, error) {
+func (h *statementHost) NativeBodyRoutineInitialization(
+	call exec.RoutineInitializationCall,
+	phase exec.RoutineInitializationPhase,
+) (exec.RoutineInitialization, error) {
 	if phase != exec.NativeBodyInitialization && phase != exec.ExpandedNativeDeclarationInitialization {
 		return exec.RoutineInitialization{}, fmt.Errorf("stuntgres: invalid native body initialization phase")
 	}
@@ -185,7 +188,11 @@ func (h *statementHost) NativeBodyRoutineInitialization(call exec.RoutineInitial
 	return owner, nil
 }
 
-func (h *statementHost) InitializeRoutineCall(owner exec.RoutineInitialization, site exec.RoutineInitializationSite, actor authorization.PrincipalRef) (failure error) {
+func (h *statementHost) InitializeRoutineCall(
+	owner exec.RoutineInitialization,
+	site exec.RoutineInitializationSite,
+	actor authorization.PrincipalRef,
+) (failure error) {
 	s := h.scope()
 	if err := s.Active(); err != nil {
 		return err
@@ -259,7 +266,10 @@ func (h *statementHost) InitializeRoutineCall(owner exec.RoutineInitialization, 
 	return nil
 }
 
-func (h *statementHost) ValidateRoutineInitialization(owner exec.RoutineInitialization, site exec.RoutineInitializationSite) (authorization.PrincipalRef, error) {
+func (h *statementHost) ValidateRoutineInitialization(
+	owner exec.RoutineInitialization,
+	site exec.RoutineInitializationSite,
+) (authorization.PrincipalRef, error) {
 	s := h.scope()
 	if err := s.Active(); err != nil {
 		return authorization.PrincipalRef{}, err
@@ -334,7 +344,10 @@ func (h *statementHost) ValidateRoutineInitializationOwner(owner exec.RoutineIni
 	} else if e.Sepgsql == nil || auth.Sepgsql.Policy != e.Sepgsql {
 		return ids.ErrCatalogReplaced
 	}
-	if read.CatalogOwner() != auth.Catalog.CatalogOwner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || read.State() == nil {
+	if read.CatalogOwner() != auth.Catalog.CatalogOwner() ||
+		read.Domain() != auth.Catalog.Domain() ||
+		read.Epoch() != auth.Catalog.Epoch() ||
+		read.State() == nil {
 		return ids.ErrCatalogReplaced
 	}
 	return s.Op.Context().Err()
@@ -356,7 +369,12 @@ func (h *statementHost) SealRoutineInitialization(owner exec.RoutineInitializati
 		return exec.ClosedRoutineInitialization{}, err
 	}
 	// Import completion is serial SQL work, never a sealed worker MAC proof.
-	if e.Import.initializationOrigin != nil || read.CatalogOwner() != auth.Catalog.CatalogOwner() || read.Domain() != auth.Catalog.Domain() || read.Epoch() != auth.Catalog.Epoch() || e.Sepgsql == nil || e.Sepgsql.AnyTrustedTransitions() {
+	if e.Import.initializationOrigin != nil ||
+		read.CatalogOwner() != auth.Catalog.CatalogOwner() ||
+		read.Domain() != auth.Catalog.Domain() ||
+		read.Epoch() != auth.Catalog.Epoch() ||
+		e.Sepgsql == nil ||
+		e.Sepgsql.AnyTrustedTransitions() {
 		return exec.ClosedRoutineInitialization{}, ids.ErrCatalogReplaced
 	}
 	receipts := make([]exec.RoutineInitializationReceipt, 0, len(s.receipts.routineInitializations))
@@ -384,7 +402,11 @@ func validateDirectRoutineSource(auth AuthorizationView, site exec.DirectRoutine
 			return err
 		}
 		source := site.Source
-		if source.Domain() != auth.Catalog.Domain() || source.Epoch != auth.Catalog.Epoch() || source.Address.ClassID != ids.AccessMethodClassID || source.Address.ObjectID == 0 || source.Address.SubID != 0 {
+		if source.Domain() != auth.Catalog.Domain() ||
+			source.Epoch != auth.Catalog.Epoch() ||
+			source.Address.ClassID != ids.AccessMethodClassID ||
+			source.Address.ObjectID == 0 ||
+			source.Address.SubID != 0 {
 			return ids.ErrCatalogReplaced
 		}
 		method, ok := auth.Catalog.AccessMethod(source.Address.ObjectID)

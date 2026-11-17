@@ -46,7 +46,13 @@ type policySourcePreparation struct {
 	sources *querySourcePreparation
 }
 
-func (e *Engine) prepareQuerySourcesRelock(s *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark) (*querySourcePreparation, error) {
+func (e *Engine) prepareQuerySourcesRelock(
+	s *StatementScope,
+	leaves []exec.Leaf,
+	singleton bool,
+	invoker authorization.PrincipalRef,
+	inherited plan.RowMark,
+) (*querySourcePreparation, error) {
 	if err := s.executionContext().Err(); err != nil {
 		return nil, err
 	}
@@ -117,7 +123,9 @@ func (e *Engine) prepareQuerySourcesRelock(s *StatementScope, leaves []exec.Leaf
 				}
 			}
 		}
-		if oid := leaf.Relation.Address().ObjectID; oid == pgcatalog.ReplicationOriginStatusOID || oid == pgcatalog.ReplicationSlotsOID || oid == pgcatalog.StatSubscriptionStatsOID {
+		if oid := leaf.Relation.Address().ObjectID; oid == pgcatalog.ReplicationOriginStatusOID ||
+			oid == pgcatalog.ReplicationSlotsOID ||
+			oid == pgcatalog.StatSubscriptionStatsOID {
 			// Function-scan initialization requires current EXECUTE even when
 			// LIMIT 0 never requests a row. A proven false WHERE can instead
 			// eliminate the input itself, before function initialization.
@@ -132,7 +140,9 @@ func (e *Engine) prepareQuerySourcesRelock(s *StatementScope, leaves []exec.Leaf
 				} else if oid == pgcatalog.StatSubscriptionStatsOID {
 					procedure = 6231
 				}
-				if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege}); err != nil {
+				if err := auth.Check(
+					access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege},
+				); err != nil {
 					return nil, err
 				}
 			}
@@ -182,7 +192,9 @@ func (p *querySourcePreparation) volatile() bool {
 		if leaf.AnalysisOnly {
 			continue
 		}
-		if leaf.Relation.RelationKind == catalog.ForeignRelation || occurrence.program != nil && occurrence.program.Volatile || occurrence.view != nil && occurrence.view.sources.volatile() {
+		if leaf.Relation.RelationKind == catalog.ForeignRelation ||
+			occurrence.program != nil && occurrence.program.Volatile ||
+			occurrence.view != nil && occurrence.view.sources.volatile() {
 			return true
 		}
 	}
@@ -204,7 +216,14 @@ func (e *Engine) prepareCommandSourcesRelock(s *StatementScope, bRef ids.ObjectR
 	auth.State.CurrentUser = command.auth.State.CurrentUser
 	auth.Recapture(s.inheritanceRead(e.PrivateCatalogLocked(s.PendingCatalog())))
 	if binding.Relation != nil && binding.Relation.RelationKind.Stored() {
-		s.rlsDataRefs, err = e.QueryTableRefsLocked(auth, auth.State.CurrentUser, nil, append(s.rlsDataRefs, s.Command.TargetRefs(bRef)...), s.Op.Session.SessionToken, plan.RowMark{})
+		s.rlsDataRefs, err = e.QueryTableRefsLocked(
+			auth,
+			auth.State.CurrentUser,
+			nil,
+			append(s.rlsDataRefs, s.Command.TargetRefs(bRef)...),
+			s.Op.Session.SessionToken,
+			plan.RowMark{},
+		)
 		if err != nil {
 			return err
 		}

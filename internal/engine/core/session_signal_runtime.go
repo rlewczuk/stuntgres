@@ -11,7 +11,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *functionHost) SessionSignalValue(ctx expr.Context, kind functions.SessionSignalKind, pid, timeout int64, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) SessionSignalValue(
+	ctx expr.Context,
+	kind functions.SessionSignalKind,
+	pid, timeout int64,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	c := evaluation(ctx)
 	s := h.scope()
 	if s == nil || s.Op == nil || s.Op.Session == nil || result == nil || result.ID() != sqltype.Bool || kind.Name() == "" {

@@ -13,7 +13,14 @@ import (
 
 // sourcePruningRelock captures metadata only. The same bounded proof as execution
 // runs unlocked; neither an execution source nor row populations are opened.
-func (r *Renderer) sourcePruningRelock(tree *Tree, source *plan.SourceNode, relation *catalog.Relation, read catalog.Read, physicals []*catalog.Relation, inherited bool) error {
+func (r *Renderer) sourcePruningRelock(
+	tree *Tree,
+	source *plan.SourceNode,
+	relation *catalog.Relation,
+	read catalog.Read,
+	physicals []*catalog.Relation,
+	inherited bool,
+) error {
 	filter := r.scanFilter
 	if !inherited && relation.Membership == nil && len(relation.Constraints.Check) == 0 && len(relation.Constraints.NotNull) == 0 {
 		return nil

@@ -13,7 +13,13 @@ import (
 
 // insertTriggerUsername borrows the producer's NEW row for this invocation only.
 // Literal column arguments are resolved against the current admitted relation.
-func insertTriggerUsername[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next []sqltype.Value) error {
+func insertTriggerUsername[A tsearch.Authority[A]](
+	h Host[A],
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	next []sqltype.Value,
+) error {
 	if p.Level != stored.TriggerRow {
 		return sqlstate.New("XX000", "insert_username: must be fired for row")
 	}

@@ -92,7 +92,11 @@ func (h *statementHost) RoutineInvocationAuthority() (access.View, error) {
 	if s.Op == nil {
 		// A pure owner can retain genuine engine-built ordinary admission
 		// without a borrowed operation. It cannot refresh a simulated subject.
-		if s.RoutineAuth.live() && s.RoutineAuth.CatalogOwner != nil && s.RoutineAuth.Catalog.CatalogOwner() == s.RoutineAuth.CatalogOwner && s.RoutineAuth.CatalogOwner.Sepgsql == nil && !s.Finished {
+		if s.RoutineAuth.live() &&
+			s.RoutineAuth.CatalogOwner != nil &&
+			s.RoutineAuth.Catalog.CatalogOwner() == s.RoutineAuth.CatalogOwner &&
+			s.RoutineAuth.CatalogOwner.Sepgsql == nil &&
+			!s.Finished {
 			return s.RoutineAuth.View, nil
 		}
 		return access.View{}, fmt.Errorf("stuntgres: missing routine invocation operation")
@@ -126,7 +130,12 @@ func (h *statementHost) CTEInvocation() *exec.CTEInvocation { return h.cteInvoca
 func (h *statementHost) QueryLocks() *exec.LockContext { return h.QueryLockContext }
 
 func (h *statementHost) ReleaseReplacementRead() { h.scope().ReleaseReplacementRead() }
-func (h *statementHost) EnlistForeign(ctx context.Context, source *exec.ForeignQuerySource, request *catalog.ForeignRequest, writing bool) (catalog.ForeignTransaction, error) {
+func (h *statementHost) EnlistForeign(
+	ctx context.Context,
+	source *exec.ForeignQuerySource,
+	request *catalog.ForeignRequest,
+	writing bool,
+) (catalog.ForeignTransaction, error) {
 	return h.scope().enlistForeign(ctx, source, request, writing)
 }
 

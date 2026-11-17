@@ -64,7 +64,12 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 	if node.Occurrence < 0 && node.Ref.Address == r.policyTarget {
 		request.Identity = r.modifyIdentity
 	}
-	source := &exec.ForeignQuerySource{Wrapper: handler.Wrapper, Handler: handler, Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}), Request: request}
+	source := &exec.ForeignQuerySource{
+		Wrapper:   handler.Wrapper,
+		Handler:   handler,
+		Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
+		Request:   request,
+	}
 	captured := r.auth.Catalog.State()
 	r.host.UnlockEngine()
 	r.host.ReleaseReplacementRead()
@@ -85,7 +90,16 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 			path, planned := execution.Path, execution.Plan
 			path.Attributes = slices.Clone(path.Attributes)
 			planned.Attributes = slices.Clone(planned.Attributes)
-			properties, err = provider.ExplainForeignScan(r.host.Context(), catalog.ForeignExplainScanRequest{ForeignRequest: exec.CopyForeignRequest(request), Size: execution.Size, Path: path, Plan: planned, Options: r.foreignOptions()})
+			properties, err = provider.ExplainForeignScan(
+				r.host.Context(),
+				catalog.ForeignExplainScanRequest{
+					ForeignRequest: exec.CopyForeignRequest(request),
+					Size:           execution.Size,
+					Path:           path,
+					Plan:           planned,
+					Options:        r.foreignOptions(),
+				},
+			)
 			err = exec.ForeignCallbackError(err)
 		}
 	}
@@ -102,9 +116,27 @@ func (r *Renderer) foreignScanRelock(tree *Tree, node *plan.SourceNode, relation
 		return 0, err
 	}
 	if r.options.Costs {
-		tree.details = append(tree.details, fmt.Sprintf("Provider estimates: startup cost=%.2f total cost=%.2f rows=%.0f width=%.0f", execution.Path.StartupCost, execution.Path.TotalCost, execution.Size.Rows, execution.Size.Width))
+		tree.details = append(
+			tree.details,
+			fmt.Sprintf(
+				"Provider estimates: startup cost=%.2f total cost=%.2f rows=%.0f width=%.0f",
+				execution.Path.StartupCost,
+				execution.Path.TotalCost,
+				execution.Size.Rows,
+				execution.Size.Width,
+			),
+		)
 		if r.options.Structured() {
-			r.property(tree, "Provider Estimates", map[string]float64{"Startup Cost": execution.Path.StartupCost, "Total Cost": execution.Path.TotalCost, "Plan Rows": execution.Size.Rows, "Plan Width": execution.Size.Width})
+			r.property(
+				tree,
+				"Provider Estimates",
+				map[string]float64{
+					"Startup Cost": execution.Path.StartupCost,
+					"Total Cost":   execution.Path.TotalCost,
+					"Plan Rows":    execution.Size.Rows,
+					"Plan Width":   execution.Size.Width,
+				},
+			)
 		}
 	}
 	return execution.Size.Rows, nil
@@ -133,7 +165,12 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 		return err
 	}
 	request.Parameters = r.parameters
-	source := &exec.ForeignQuerySource{Wrapper: handler.Wrapper, Handler: handler, Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}), Request: request}
+	source := &exec.ForeignQuerySource{
+		Wrapper:   handler.Wrapper,
+		Handler:   handler,
+		Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
+		Request:   request,
+	}
 	captured := r.auth.Catalog.State()
 	r.host.UnlockEngine()
 	r.host.ReleaseReplacementRead()
@@ -145,7 +182,10 @@ func (r *Renderer) foreignModifyRelock(tree *Tree, relation *catalog.Relation, o
 	var properties []catalog.ForeignExplainProperty
 	if err == nil {
 		if provider, ok := source.Wrapper.(catalog.ForeignExplainModifyProvider); ok {
-			properties, err = provider.ExplainForeignModify(r.host.Context(), catalog.ForeignExplainModifyRequest{ForeignModifyRequest: modification.CallbackRequest(), Options: r.foreignOptions()})
+			properties, err = provider.ExplainForeignModify(
+				r.host.Context(),
+				catalog.ForeignExplainModifyRequest{ForeignModifyRequest: modification.CallbackRequest(), Options: r.foreignOptions()},
+			)
 			err = exec.ForeignCallbackError(err)
 		}
 	}

@@ -97,7 +97,10 @@ func (s *StatementScope) executeCharacteristics(stmt *parser.TransactionCharacte
 		return Result{}, err
 	}
 	if !t.InBlock() && s.invocation.depth == 0 {
-		s.Op.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET TRANSACTION can only be used in transaction blocks"})
+		s.Op.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET TRANSACTION can only be used in transaction blocks"},
+		)
 	}
 	if stmt.Snapshot != nil {
 		err := s.importSnapshot(*stmt.Snapshot)
@@ -247,7 +250,13 @@ func (e *Engine) captureStatementSnapshotLocked(s *StatementScope) error {
 		s.snap.current, s.snap.frontier = t.CurrentSnapshot, t.Frontier
 		e.advertiseActivitySnapshotLocked(t.Ref, s.snap.current)
 		if s.snap.exportRootDemand {
-			s.snap.exportCapture = &exportedSnapshot{roots: t.Roots, catalog: t.SequenceCatalog, frontier: t.Frontier, snapshot: t.CurrentSnapshot, xmin: e.Visibility.Entries[t.Ref].Xmin}
+			s.snap.exportCapture = &exportedSnapshot{
+				roots:    t.Roots,
+				catalog:  t.SequenceCatalog,
+				frontier: t.Frontier,
+				snapshot: t.CurrentSnapshot,
+				xmin:     e.Visibility.Entries[t.Ref].Xmin,
+			}
 		}
 		return nil
 	}
@@ -262,7 +271,13 @@ func (e *Engine) captureStatementSnapshotLocked(s *StatementScope) error {
 		if err != nil {
 			return err
 		}
-		s.snap.exportCapture = &exportedSnapshot{roots: session.CommittedRoots(e.Catalog.State, &e.Storage), catalog: e.Catalog.State, frontier: s.snap.frontier, snapshot: snapshot, xmin: xmin}
+		s.snap.exportCapture = &exportedSnapshot{
+			roots:    session.CommittedRoots(e.Catalog.State, &e.Storage),
+			catalog:  e.Catalog.State,
+			frontier: s.snap.frontier,
+			snapshot: snapshot,
+			xmin:     xmin,
+		}
 	}
 	s.retainSnapshotTargetRootsLocked(e)
 	// RC retains the command pair and admitted target roots, not transaction-wide
@@ -343,7 +358,11 @@ func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 			return sqlstate.New("25001", "ALTER TABLE ... DETACH CONCURRENTLY cannot run inside a transaction block")
 		}
 	}
-	if !session.StatementTraits(stmt).ExplicitUtility || session.StatementTraits(stmt).TransactionalSchemaUtility || transactionalIndexMaintenance(stmt) || transactionalRoleUtility(stmt) || s.partitionIndexTransaction(stmt) {
+	if !session.StatementTraits(stmt).ExplicitUtility ||
+		session.StatementTraits(stmt).TransactionalSchemaUtility ||
+		transactionalIndexMaintenance(stmt) ||
+		transactionalRoleUtility(stmt) ||
+		s.partitionIndexTransaction(stmt) {
 		return nil
 	}
 	if index, ok := stmt.(*parser.CreateIndex); ok && index.Concurrent.Character == 0 {
@@ -369,7 +388,14 @@ func transactionalIndexMaintenance(stmt parser.Statement) bool {
 
 func transactionalRoleUtility(stmt parser.Statement) bool {
 	switch stmt.(type) {
-	case *parser.CreateRole, *parser.AlterRole, *parser.RenameRole, *parser.AlterRoleSettings, *parser.AlterDatabaseSettings, *parser.DropRole, *parser.RoleMembership, *parser.SessionAuthorization:
+	case *parser.CreateRole,
+		*parser.AlterRole,
+		*parser.RenameRole,
+		*parser.AlterRoleSettings,
+		*parser.AlterDatabaseSettings,
+		*parser.DropRole,
+		*parser.RoleMembership,
+		*parser.SessionAuthorization:
 		return true
 	}
 	return false

@@ -19,7 +19,15 @@ func (s *StatementScope) acquireRow(candidate visibility.DeleteCandidate) error 
 	if err := s.Active(); err != nil {
 		return err
 	}
-	if s.LockTicket == nil || s.LockTicket.Ref() != s.TxRef || session.TxOwnerOf(s.TxRef) != s.Owner || s.TxRef.Session() != s.Op.Session.SessionToken || candidate.Storage == nil || candidate.Storage != s.mutationStorage(candidate.Ref) || candidate.Row == 0 || candidate.Version == 0 || candidate.Ordinal < 0 {
+	if s.LockTicket == nil ||
+		s.LockTicket.Ref() != s.TxRef ||
+		session.TxOwnerOf(s.TxRef) != s.Owner ||
+		s.TxRef.Session() != s.Op.Session.SessionToken ||
+		candidate.Storage == nil ||
+		candidate.Storage != s.mutationStorage(candidate.Ref) ||
+		candidate.Row == 0 ||
+		candidate.Version == 0 ||
+		candidate.Ordinal < 0 {
 		return errors.New("stuntgres: invalid row acquisition authority")
 	}
 	return s.acquireUpdateRowMode(candidate.Ref, storage.RowVersion{Row: candidate.Row, Version: candidate.Version}, lock.ForUpdate)
@@ -61,7 +69,10 @@ func (w *WriteStage) Delete(candidate visibility.DeleteCandidate, expected stora
 	if candidate.Ref.Domain() != e.Catalog.Domain || candidate.Ref.Address.SubID != 0 || candidate.Row == 0 || candidate.Version == 0 {
 		return false, errors.New("stuntgres: invalid deletion identity")
 	}
-	if candidate.Ref.Epoch != e.Catalog.State.Epoch() || candidate.Ref.Epoch != s.TxRef.Epoch() || candidate.Storage == nil || candidate.Storage != e.PrivateStorageLocked(s.PendingCatalog(), candidate.Ref.Address) {
+	if candidate.Ref.Epoch != e.Catalog.State.Epoch() ||
+		candidate.Ref.Epoch != s.TxRef.Epoch() ||
+		candidate.Storage == nil ||
+		candidate.Storage != e.PrivateStorageLocked(s.PendingCatalog(), candidate.Ref.Address) {
 		return false, ids.ErrCatalogReplaced
 	}
 	if s.View == nil {
@@ -75,7 +86,10 @@ func (w *WriteStage) Delete(candidate visibility.DeleteCandidate, expected stora
 	if candidate.Own {
 		captured = data.Own[candidate.Ref.Address]
 	}
-	capturedHere := candidate.Ordinal >= 0 && candidate.Ordinal < len(captured) && captured[candidate.Ordinal].Row == candidate.Row && captured[candidate.Ordinal].Version == candidate.Version
+	capturedHere := candidate.Ordinal >= 0 &&
+		candidate.Ordinal < len(captured) &&
+		captured[candidate.Ordinal].Row == candidate.Row &&
+		captured[candidate.Ordinal].Version == candidate.Version
 	if !capturedHere && data.Headers[candidate.Ref.Address] != nil {
 		_, _, inPrefix := storage.RowByVersion(captured, candidate.Row, candidate.Version, -1)
 		if !inPrefix {
@@ -133,7 +147,16 @@ func (w *WriteStage) Delete(candidate visibility.DeleteCandidate, expected stora
 // SSI evidence and exclusion projection after validating their own authority.
 func (w *WriteStage) stageDeletionLocked(e *Engine, candidate visibility.DeleteCandidate, original storage.RowVersion) error {
 	s := w.scope
-	event := [1]visibility.SerializableWrite{{Row: candidate.Row, Version: candidate.Version, Base: original.Version, BaseBorn: original.Born, Creator: e.Visibility.SerializableCreatorLocked(original.Version), Deletion: true}}
+	event := [1]visibility.SerializableWrite{
+		{
+			Row:      candidate.Row,
+			Version:  candidate.Version,
+			Base:     original.Version,
+			BaseBorn: original.Born,
+			Creator:  e.Visibility.SerializableCreatorLocked(original.Version),
+			Deletion: true,
+		},
+	}
 	if err := e.SerializableWriteLocked(s, candidate.Ref, event[:]); err != nil {
 		return err
 	}
@@ -162,7 +185,10 @@ func (w *WriteStage) stageDeletionLocked(e *Engine, candidate visibility.DeleteC
 	}
 	s.captureLogicalRow(candidate.Ref, original, storage.RowVersion{})
 	s.projectExclusionDeletionLocked(e, candidate)
-	s.multiEvents = append(s.multiEvents, lock.MultiEvent{Tuple: lock.MultiTuple{Resource: s.admittedTuple(candidate.Ref, original), Version: original.Version}, Mode: lock.MultiUpdateAction})
+	s.multiEvents = append(
+		s.multiEvents,
+		lock.MultiEvent{Tuple: lock.MultiTuple{Resource: s.admittedTuple(candidate.Ref, original), Version: original.Version}, Mode: lock.MultiUpdateAction},
+	)
 	e.initializeTemporaryBuffersLocked(s, candidate.Ref)
 	s.recordStatsTuple(candidate.Ref, 0, 0, 1, statsWriteStart.counts)
 	s.finishDatabaseWrite(statsWriteStart)
@@ -185,7 +211,10 @@ func executeDelete(s *StatementScope, b analyze.Binding, view *visibility.View, 
 	e.captureReadSourcesLocked(s, source)
 	e.Mu.Unlock()
 	defer source.Close()
-	outcome, err := dml.ExecuteDelete(s.WriteHost(), dml.DeleteInput{Context: s.ActivateRuntime(s.executionContext()), Binding: b, Source: source, Inputs: inputs, Parameters: parameters})
+	outcome, err := dml.ExecuteDelete(
+		s.WriteHost(),
+		dml.DeleteInput{Context: s.ActivateRuntime(s.executionContext()), Binding: b, Source: source, Inputs: inputs, Parameters: parameters},
+	)
 	if err != nil {
 		return Result{}, err
 	}

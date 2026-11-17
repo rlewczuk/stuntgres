@@ -37,7 +37,12 @@ func executeConcurrentIndex(e *core.Engine, scope *core.StatementScope, syntax *
 	return core.Result{}, nil
 }
 
-func concurrentIndexAuthorityLocked(e *core.Engine, scope *core.StatementScope, syntax *parser.CreateIndex, address ids.ObjectAddress) (*catalog.Relation, *catalog.Relation, core.AuthorizationView, error) {
+func concurrentIndexAuthorityLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	syntax *parser.CreateIndex,
+	address ids.ObjectAddress,
+) (*catalog.Relation, *catalog.Relation, core.AuthorizationView, error) {
 	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
 		return nil, nil, core.AuthorizationView{}, err
 	}
@@ -109,7 +114,16 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 		stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), address)
 		namespace := auth.Catalog.Get(parent.Namespace()).Name()
 		e.Mu.Unlock()
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.ActivateRuntime(scope.Op.Context()), Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{
+				Context: scope.ActivateRuntime(scope.Op.Context()),
+				Host:    core.HostOf(scope),
+				Input:   scope.Input,
+				Output:  scope.Output,
+				Catalog: auth.Catalog,
+			},
+			EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
+		}
 		evaluation.RoutineAuthority = &auth
 		method, err := exec.InitializeIndexMethod(&evaluation, next.SQLIndex.MethodIdentity())
 		if err != nil {
@@ -118,13 +132,26 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 		}
 		root, err := index.BuildRelationIndexRoot(&evaluation, parent, &next, method, &snapshot, stage.Indexes().Progress.Capture(address))
 		if err == nil {
-			err = index.ValidateUniqueRoot(scope.Op.Context(), parent, &next, root, namespace, scope.Output, &auth.View, core.DisclosureEnv(&auth), first, evaluation.FunctionInput())
+			err = index.ValidateUniqueRoot(
+				scope.Op.Context(),
+				parent,
+				&next,
+				root,
+				namespace,
+				scope.Output,
+				&auth.View,
+				core.DisclosureEnv(&auth),
+				first,
+				evaluation.FunctionInput(),
+			)
 		}
 		if err != nil {
 			e.DiscardCatalogStage(stage)
 			return 0, err
 		}
-		stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{address: {Root: root, Index: &next, Storage: store, Generation: snapshot.Generation, Ends: snapshot.Ends, Length: len(snapshot.Versions)}}
+		stage.Indexes().Candidates = map[ids.ObjectAddress]index.RootCandidate{
+			address: {Root: root, Index: &next, Storage: store, Generation: snapshot.Generation, Ends: snapshot.Ends, Length: len(snapshot.Versions)},
+		}
 		err = stage.Replace(&next)
 		if err == nil {
 			err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())

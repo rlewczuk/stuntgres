@@ -26,8 +26,19 @@ func (s *StatementScope) acquireUpdateRowMode(ref ids.ObjectRef, row storage.Row
 }
 
 // executeUpdate runs the dml UPDATE executor over the scope's host.
-func executeUpdate(ctx context.Context, s *StatementScope, b analyze.Binding, source, from *exec.Source, parameters []sqltype.Value, schema string, occurrence exec.DefaultOccurrence) (Result, error) {
-	outcome, err := dml.ExecuteUpdate(s.WriteHost(), dml.UpdateInput{Context: ctx, Binding: b, Source: source, From: from, Parameters: parameters, Schema: schema, DefaultOccurrence: occurrence})
+func executeUpdate(
+	ctx context.Context,
+	s *StatementScope,
+	b analyze.Binding,
+	source, from *exec.Source,
+	parameters []sqltype.Value,
+	schema string,
+	occurrence exec.DefaultOccurrence,
+) (Result, error) {
+	outcome, err := dml.ExecuteUpdate(
+		s.WriteHost(),
+		dml.UpdateInput{Context: ctx, Binding: b, Source: source, From: from, Parameters: parameters, Schema: schema, DefaultOccurrence: occurrence},
+	)
 	if err != nil {
 		return Result{}, err
 	}
@@ -55,7 +66,11 @@ func (e *Engine) rowDiagnosticDetail(s *StatementScope, b *analyze.Binding, row 
 		auth, err = s.writeAuthorizationLocked(e)
 		if err == nil && !suppressEmpty && s.ForeignKeyActionAuth != nil {
 			admission := s.foreignKeyActionsOrZero().Admissions[b.Ref.Address]
-			riOwner = s.foreignKeyActionsOrZero().Settling && admission != nil && admission.Writable && auth.State.CurrentUser == admission.Relation.Owner && b.Relation.Owner == admission.Relation.Owner
+			riOwner = s.foreignKeyActionsOrZero().Settling &&
+				admission != nil &&
+				admission.Writable &&
+				auth.State.CurrentUser == admission.Relation.Owner &&
+				b.Relation.Owner == admission.Relation.Owner
 		}
 	}
 	e.Mu.Unlock()

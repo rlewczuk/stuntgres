@@ -71,7 +71,11 @@ func statisticExpressionRow(read catalog.Read, rowType *sqltype.Descriptor, fact
 			values[i] = mcv.Value
 			numbers[i], _ = sqltype.Float(numberType, float64(mcv.Count)/float64(fact.Rows))
 		}
-		numberArray, err := sqltype.OwnedArrayValue(rowType.CompositeMember(21).Usage.Type, []sqltype.ArrayDimension{{Lower: 1, Length: int32(len(numbers))}}, numbers)
+		numberArray, err := sqltype.OwnedArrayValue(
+			rowType.CompositeMember(21).Usage.Type,
+			[]sqltype.ArrayDimension{{Lower: 1, Length: int32(len(numbers))}},
+			numbers,
+		)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -89,7 +93,16 @@ func statisticExpressionRow(read catalog.Read, rowType *sqltype.Descriptor, fact
 	return sqltype.OwnedStatisticRowValue(rowType, fields)
 }
 
-func statisticExpressionSlot(read catalog.Read, rowType *sqltype.Descriptor, fields []sqltype.Value, usage sqltype.Usage, slot int, kind int64, strategy int16, values []sqltype.Value) error {
+func statisticExpressionSlot(
+	read catalog.Read,
+	rowType *sqltype.Descriptor,
+	fields []sqltype.Value,
+	usage sqltype.Usage,
+	slot int,
+	kind int64,
+	strategy int16,
+	values []sqltype.Value,
+) error {
 	for _, value := range values {
 		if value.IsNull() || !value.ValidResult(usage) {
 			return fmt.Errorf("stuntgres: foreign statistic slot value")

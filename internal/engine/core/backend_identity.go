@@ -22,7 +22,13 @@ func (h *functionHost) backendIdentityInput() (pgcatalog.Input, error) {
 		return pgcatalog.Input{}, err
 	}
 	_, activities := e.captureActivitiesLocked(s, false)
-	return pgcatalog.Input{Context: h.host().Context(), Catalog: auth.Catalog, Roles: auth.Roles, ActivityObserver: auth.State.CurrentUser, Activities: activities}, nil
+	return pgcatalog.Input{
+		Context:          h.host().Context(),
+		Catalog:          auth.Catalog,
+		Roles:            auth.Roles,
+		ActivityObserver: auth.State.CurrentUser,
+		Activities:       activities,
+	}, nil
 }
 func (h *functionHost) BackendIdentityIDs(result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	in, err := h.backendIdentityInput()

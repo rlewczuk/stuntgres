@@ -8,7 +8,13 @@ import (
 // Headline captures the execution-live configuration once, normalizes detached
 // through the shared rich walk, and fences all consulted metadata/receipts before
 // publishing owned TEXT. Parser capability precedes parsing and option demand.
-func Headline[A Authority[A]](h Host[A], ctx context.Context, explicit bool, configuration, document, query, options sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func Headline[A Authority[A]](
+	h Host[A],
+	ctx context.Context,
+	explicit bool,
+	configuration, document, query, options sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

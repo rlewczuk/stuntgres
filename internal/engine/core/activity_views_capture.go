@@ -19,7 +19,17 @@ func (e *Engine) captureActivityViewsAndUnlock(scope *StatementScope, ref ids.Ob
 	}
 	activity := source.Address().ObjectID == pgcatalog.StatActivityOID
 	live, activities := e.captureActivitiesLocked(scope, activity)
-	in := pgcatalog.Input{Context: scope.Op.Context(), CatalogOwner: &e.Catalog.Owner, Ref: ref, Source: source, Keep: keep, Catalog: auth.Catalog, Roles: auth.Roles, ActivityObserver: auth.State.CurrentUser, Activities: activities}
+	in := pgcatalog.Input{
+		Context:          scope.Op.Context(),
+		CatalogOwner:     &e.Catalog.Owner,
+		Ref:              ref,
+		Source:           source,
+		Keep:             keep,
+		Catalog:          auth.Catalog,
+		Roles:            auth.Roles,
+		ActivityObserver: auth.State.CurrentUser,
+		Activities:       activities,
+	}
 	e.Mu.Unlock()
 	if activity {
 		e.overlayActivityWaits(live, activities)
@@ -50,7 +60,10 @@ func (e *Engine) overlayActivityWaits(live, activities map[ids.SessionToken]stat
 // Capturing SSL or GSSAPI first must not leave a partial cut for pg_stat_activity.
 // liveWaits requests a fresh live cut for activity's wait overlay even when the
 // transaction cut already exists; SSL and GSSAPI do not allocate that unused cut.
-func (e *Engine) captureActivitiesLocked(scope *StatementScope, liveWaits bool) (map[ids.SessionToken]statistics.Activity, map[ids.SessionToken]statistics.Activity) {
+func (e *Engine) captureActivitiesLocked(scope *StatementScope, liveWaits bool) (
+	map[ids.SessionToken]statistics.Activity,
+	map[ids.SessionToken]statistics.Activity,
+) {
 	reader := statsReader(scope.Op.Session, scope.Op.EffectiveSettings())
 	provider := e.activityProvider()
 	if reader.ActivityCaptured() && !liveWaits {

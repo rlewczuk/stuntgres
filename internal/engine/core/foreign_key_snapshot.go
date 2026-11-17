@@ -25,11 +25,22 @@ func (h *statementHost) CheckForeignKeySnapshot(ref ids.ObjectRef, job dml.Forei
 		e.Mu.Unlock()
 		return nil
 	}
-	if ref.Domain() != e.Catalog.Domain || ref.Epoch != e.Catalog.State.Epoch() || retained.Storage != e.PrivateStorageLocked(s.PendingCatalog(), ref.Address) || !index.SameRelationRowShape(retained.Relation, job.Parent) || !index.SameIndexKeySemantics(capture.Definition, job.Index) {
+	if ref.Domain() != e.Catalog.Domain ||
+		ref.Epoch != e.Catalog.State.Epoch() ||
+		retained.Storage != e.PrivateStorageLocked(s.PendingCatalog(), ref.Address) ||
+		!index.SameRelationRowShape(retained.Relation, job.Parent) ||
+		!index.SameIndexKeySemantics(capture.Definition, job.Index) {
 		e.Mu.Unlock()
 		return ids.ErrCatalogReplaced
 	}
-	rows := table.ForeignKeyRows{Storage: retained.Storage, Committed: retained.Versions, Headers: retained.Storage.Headers, Ends: retained.Ends, Frontier: s.Owner.Frontier, Root: capture.Root}
+	rows := table.ForeignKeyRows{
+		Storage:   retained.Storage,
+		Committed: retained.Versions,
+		Headers:   retained.Storage.Headers,
+		Ends:      retained.Ends,
+		Frontier:  s.Owner.Frontier,
+		Root:      capture.Root,
+	}
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
 	namespace, ok := view.Namespace(job.Parent.Namespace())
 	e.Mu.Unlock()
@@ -44,5 +55,11 @@ func (h *statementHost) CheckForeignKeySnapshot(ref ids.ObjectRef, job dml.Forei
 	if err != nil || matching.Row == 0 {
 		return err
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40001", Message: "could not serialize access due to concurrent update", Context: `SQL statement "` + dml.ForeignKeyCheckQuery(job, namespace.Name()) + `"`}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "40001",
+		Message:             "could not serialize access due to concurrent update",
+		Context:             `SQL statement "` + dml.ForeignKeyCheckQuery(job, namespace.Name()) + `"`,
+	}
 }

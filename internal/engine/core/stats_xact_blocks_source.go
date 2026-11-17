@@ -90,7 +90,13 @@ func (r *sourceRead) admissionLocked() (*StatementScope, catalog.Read, *catalog.
 		return nil, catalog.Read{}, nil, nil
 	}
 	s := host.scope()
-	if s.Op == nil || s.Op.Session == nil || s.Engine() != e || s.Op.Session.SessionToken != r.owner || EngineOf(s.Op.Session) != e || s.Active() != nil || s.Op.EffectiveSettings() == nil {
+	if s.Op == nil ||
+		s.Op.Session == nil ||
+		s.Engine() != e ||
+		s.Op.Session.SessionToken != r.owner ||
+		EngineOf(s.Op.Session) != e ||
+		s.Active() != nil ||
+		s.Op.EffectiveSettings() == nil {
 		return nil, catalog.Read{}, nil, nil
 	}
 	current := e.Catalog.Current()
@@ -237,7 +243,11 @@ func (r *sourceRead) MergeWorker(worker exec.SourceReadLease) {
 	s.stmtStats.recordStatementCounters(w.counters)
 	if w.requests != 0 && r.generation == e.Statistics.Generation() {
 		if payload := PayloadOf(s.Op.Session); payload != nil {
-			payload.statsWriter.Add(&e.Statistics, statistics.Key{Object: r.ref, Category: statistics.Relation}, statistics.Fact{BlocksFetched: w.requests, BlocksHit: w.requests})
+			payload.statsWriter.Add(
+				&e.Statistics,
+				statistics.Key{Object: r.ref, Category: statistics.Relation},
+				statistics.Fact{BlocksFetched: w.requests, BlocksHit: w.requests},
+			)
 		}
 	}
 }

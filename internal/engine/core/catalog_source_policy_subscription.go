@@ -20,7 +20,12 @@ func (c *catalogCapture) captureStatSubscriptionLocked() (captureFinish, error) 
 	}
 	// SELECT uses the common column manifest. The backing routine has
 	// independent current EXECUTE authority, including held statements.
-	if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscription}), Privileges: authorization.ExecutePrivilege}); err != nil {
+	if err := auth.Check(
+		access.Requirement{
+			Object:     auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscription}),
+			Privileges: authorization.ExecutePrivilege,
+		},
+	); err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
@@ -37,7 +42,12 @@ func (c *catalogCapture) captureStatSubscriptionStatsLocked() (captureFinish, er
 	if err != nil {
 		return 0, err
 	}
-	if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscriptionStats}), Privileges: authorization.ExecutePrivilege}); err != nil {
+	if err := auth.Check(
+		access.Requirement{
+			Object:     auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procPgStatGetSubscriptionStats}),
+			Privileges: authorization.ExecutePrivilege,
+		},
+	); err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles

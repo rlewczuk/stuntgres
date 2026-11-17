@@ -193,7 +193,15 @@ func (e *Engine) admitDataStatementLocked(scope *StatementScope, op *session.Ope
 // bindDataStatementRelock binds the statement, accepts its prepared analysis
 // and imports its parameters. It releases Engine.Mu while it waits for a
 // view-write target and while parameters are imported.
-func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Operation, ctx context.Context, stmt parser.Statement, count int, importFrame FrameImporter, auth AuthorizationView) (boundDataStatement, error) {
+func (e *Engine) bindDataStatementRelock(
+	scope *StatementScope,
+	op *session.Operation,
+	ctx context.Context,
+	stmt parser.Statement,
+	count int,
+	importFrame FrameImporter,
+	auth AuthorizationView,
+) (boundDataStatement, error) {
 	expected := scope.Expected
 	var candidate Description
 	foldDescription := scope.Expected
@@ -212,7 +220,8 @@ func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Oper
 	installedScalarAuthorityRebind := false
 	portal := scope.protocolOrZero().execute
 	acceptedPortal := portal != nil && expected == &portal.Entry.Description && portal.Folds != nil
-	replan := !acceptedPortal && (scope.prepared.invalid || expected != nil && expected.PlanOwner == op.Session.SessionToken && expected.PlanGeneration != op.Session.DiscardPlansGeneration)
+	replan := !acceptedPortal &&
+		(scope.prepared.invalid || expected != nil && expected.PlanOwner == op.Session.SessionToken && expected.PlanGeneration != op.Session.DiscardPlansGeneration)
 	if expected != nil && expected.Analysis != nil {
 		path, er := e.sequenceEnvironmentLocked(auth)
 		if er != nil {
@@ -383,7 +392,10 @@ func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Oper
 		if scope.explainWrapper(stmt) {
 			results = e.explainSchemaLocked(scope.explain.options.Format)
 		}
-		if err := CheckStatementSignature(*scope.Expected, Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.CatalogOwner(), CatalogEpoch: auth.Catalog.Epoch()}); err != nil {
+		if err := CheckStatementSignature(
+			*scope.Expected,
+			Description{Parameters: b.Parameters, Results: results, CatalogOwner: auth.Catalog.CatalogOwner(), CatalogEpoch: auth.Catalog.Epoch()},
+		); err != nil {
 			return boundDataStatement{}, err
 		}
 		if err = sequence.PinReplacement(auth.Catalog.Epoch(), auth.Session.SessionToken, scope.Expected.Sequences, callerSequences); err != nil {
@@ -411,7 +423,12 @@ func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Oper
 			}
 			var refreshed *Description
 			if replan {
-				next := Description{Temporals: b.Prepared.Temporals, Types: b.Prepared.Types, Analysis: scope.Expected.Analysis, PlanGeneration: op.Session.DiscardPlansGeneration}
+				next := Description{
+					Temporals:      b.Prepared.Temporals,
+					Types:          b.Prepared.Types,
+					Analysis:       scope.Expected.Analysis,
+					PlanGeneration: op.Session.DiscardPlansGeneration,
+				}
 				if preparable {
 					next.Analysis = prepared
 				}
@@ -439,7 +456,9 @@ func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Oper
 		return boundDataStatement{}, fmt.Errorf("stuntgres: got %d arguments, want %d", count, b.Parameters.Count)
 	}
 	canonical := make([]sqltype.Value, count)
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output},
+	}
 	scope.Domains.InputCatalog = auth.Catalog
 	scope.RoutineAuth = auth
 	scope.RoutineDependencies = b.Dependencies
@@ -514,10 +533,19 @@ func (e *Engine) bindDataStatementRelock(scope *StatementScope, op *session.Oper
 
 // The caller owns Engine.mu. Every return releases it. Rule programs reuse this
 // executor without importing parameters again or opening another statement.
-func (e *Engine) executeBoundAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value, candidate Description) (Result, error) {
+func (e *Engine) executeBoundAndUnlock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	b analyze.Binding,
+	auth AuthorizationView,
+	canonical []sqltype.Value,
+	candidate Description,
+) (Result, error) {
 	op := scope.Op
 	ctx := scope.executionContext()
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Parameters: canonical, Host: HostOf(scope), Catalog: auth.Catalog, Input: scope.Input, Output: scope.Output},
+	}
 	if scope.sqlRoutine.binding != nil {
 		evaluation.PlanStaticOperators, evaluation.SpecializeRuleParameters = true, true
 		// This binding is the validated frozen SQL-standard action, not newly

@@ -38,7 +38,14 @@ func (s *StatementScope) AcquireViewSources(retainProviders bool) (providers []e
 		e.Mu.Unlock()
 		return nil, nil
 	}
-	closure, err := view.SourceWalk{Catalog: catalogView, Domain: e.Catalog.Domain, Epoch: e.Catalog.State.Epoch(), Locked: s.LockedRef, Leaves: s.QuerySources, Refresh: s.MaterializedOrZero().Refresh}.Closure()
+	closure, err := view.SourceWalk{
+		Catalog: catalogView,
+		Domain:  e.Catalog.Domain,
+		Epoch:   e.Catalog.State.Epoch(),
+		Locked:  s.LockedRef,
+		Leaves:  s.QuerySources,
+		Refresh: s.MaterializedOrZero().Refresh,
+	}.Closure()
 	if s.MaterializedOrZero().Refresh {
 		s.materialized().Sources = append(s.MaterializedOrZero().Sources, closure.Sources...)
 	}
@@ -77,7 +84,12 @@ func (s *StatementScope) AcquireViewSources(retainProviders bool) (providers []e
 	catalogView = e.PrivateCatalogLocked(s.PendingCatalog())
 	if s.MaterializedOrZero().Refresh {
 		for _, observed := range s.MaterializedOrZero().Sources {
-			if !view.MaterializedSourceCurrent(s.MaterializedOrZero().SourceView, observed, catalogView.State(), e.PrivateStorageLocked(s.PendingCatalog(), observed.Address())) {
+			if !view.MaterializedSourceCurrent(
+				s.MaterializedOrZero().SourceView,
+				observed,
+				catalogView.State(),
+				e.PrivateStorageLocked(s.PendingCatalog(), observed.Address()),
+			) {
 				return providers, ids.ErrCatalogReplaced
 			}
 		}
@@ -142,7 +154,12 @@ func (s *StatementScope) acquireBoundViewRelationModes(refs []ids.ObjectRef, mod
 		e.Mu.Lock()
 		current, exists := e.PrivateCatalogLocked(s.PendingCatalog()).Find(ref.Address)
 		valid := ref.Domain() == e.Catalog.Domain && ref.Epoch == e.Catalog.State.Epoch() && exists
-		if valid && d != nil && DefinitionStamp(current, PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences}) != DefinitionStamp(d, PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences}) {
+		if valid &&
+			d != nil &&
+			DefinitionStamp(
+				current,
+				PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences},
+			) != DefinitionStamp(d, PreparedEnvironment{Sequences: &PayloadOf(s.Op.Session).Sequences}) {
 			s.prepared.changedDuringAdmission = true
 		}
 		e.Mu.Unlock()

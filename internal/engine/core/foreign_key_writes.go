@@ -27,7 +27,17 @@ func (s *StatementScope) CaptureForeignKeyRows(ref ids.ObjectRef, idx ids.Object
 	if storage == nil {
 		return table.ForeignKeyRows{}, ids.ErrCatalogReplaced
 	}
-	r := table.ForeignKeyRows{Storage: storage, Committed: storage.Versions, Headers: storage.Headers, Ends: storage.Ends, Own: s.OwnWrites[ref.Address], Staged: s.Stage.Rows[ref.Address], PriorDeletes: s.OwnDeletes[ref.Address], CurrentDeletes: s.Stage.Deletes[ref.Address], Frontier: e.Visibility.CommitSeq()}
+	r := table.ForeignKeyRows{
+		Storage:        storage,
+		Committed:      storage.Versions,
+		Headers:        storage.Headers,
+		Ends:           storage.Ends,
+		Own:            s.OwnWrites[ref.Address],
+		Staged:         s.Stage.Rows[ref.Address],
+		PriorDeletes:   s.OwnDeletes[ref.Address],
+		CurrentDeletes: s.Stage.Deletes[ref.Address],
+		Frontier:       e.Visibility.CommitSeq(),
+	}
 	r.Index = idx
 	if idx != (ids.ObjectAddress{}) {
 		r.Root = index.EffectiveRoot(e.Storage.IndexRoots, changes, idx)
@@ -46,7 +56,13 @@ func (s *StatementScope) CaptureForeignKeyRows(ref ids.ObjectRef, idx ids.Object
 func (s *StatementScope) ForeignKeyGrant(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode, stored *storage.Relation) error {
 	e := s.Engine()
 	if row.Row != 0 || row.Version != 0 {
-		if err := s.acquireTuple(ref, row, stored, mode, lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext}); err != nil {
+		if err := s.acquireTuple(
+			ref,
+			row,
+			stored,
+			mode,
+			lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext},
+		); err != nil {
 			return err
 		}
 		e.Mu.Lock()
@@ -113,7 +129,9 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 		destination = ns.Address
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	if raw.IfNotExists && destination != (ids.ObjectAddress{}) && auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: destination, Name: name}) != (ids.ObjectAddress{}) {
+	if raw.IfNotExists &&
+		destination != (ids.ObjectAddress{}) &&
+		auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: destination, Name: name}) != (ids.ObjectAddress{}) {
 		e.Mu.Unlock()
 		return nil
 	}

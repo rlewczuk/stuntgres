@@ -12,7 +12,15 @@ import (
 // serial ADD COLUMN into the statement's sole stage, in ADD order. Descendants
 // copy the default their immediate parent staged instead of creating a second
 // sequence, so the hierarchy shares one generator.
-func stageAddedSerials(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, old, next *catalog.Relation, additions []table.AddedColumn) error {
+func stageAddedSerials(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	old, next *catalog.Relation,
+	additions []table.AddedColumn,
+) error {
 	stage = authorizedStage(e, stage, auth, op.Session)
 	descendant := scope.Inheritance.Alter != nil && scope.Inheritance.Alter.Descendant
 	for i := range additions {
@@ -37,7 +45,16 @@ func stageAddedSerials(e *core.Engine, scope *core.StatementScope, op *session.O
 		bindAuth := auth
 		bindAuth.Catalog = e.StageRead(stage)
 		bindAuth.Recapture(bindAuth.Catalog)
-		if err := table.BindAddedDefault(NewAlterHost(e, op, stage, scope), bindAuth, old, next, next.Columns[slot], added.Attribute, declarations[slot].DefaultExpr, added); err != nil {
+		if err := table.BindAddedDefault(
+			NewAlterHost(e, op, stage, scope),
+			bindAuth,
+			old,
+			next,
+			next.Columns[slot],
+			added.Attribute,
+			declarations[slot].DefaultExpr,
+			added,
+		); err != nil {
 			return err
 		}
 	}
@@ -65,7 +82,12 @@ func copyInheritedSerialDefault(e *core.Engine, stage *core.CatalogStage, old, n
 		if !ok {
 			continue
 		}
-		persisted := catalog.ColumnDefault{Expression: inherited.Expression, Dependencies: inherited.Dependencies, CatalogSnapshot: inherited.CatalogSnapshot, CatalogAliasReferences: inherited.CatalogAliasReferences}
+		persisted := catalog.ColumnDefault{
+			Expression:             inherited.Expression,
+			Dependencies:           inherited.Dependencies,
+			CatalogSnapshot:        inherited.CatalogSnapshot,
+			CatalogAliasReferences: inherited.CatalogAliasReferences,
+		}
 		if next.ColumnMeta.Defaults == nil {
 			next.ColumnMeta.Defaults = make(map[int32]catalog.ColumnDefault)
 		}

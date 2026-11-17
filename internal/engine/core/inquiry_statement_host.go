@@ -93,7 +93,10 @@ func (s *StatementScope) deparseInputs() table.DeparseInputs {
 	if auth.Session != nil {
 		in.Database = auth.Session.DatabaseName
 	}
-	runtime := catalogrt.Runtime{View: auth.View, Presentation: stored.Presentation{Deparse: true, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings}}
+	runtime := catalogrt.Runtime{
+		View:         auth.View,
+		Presentation: stored.Presentation{Deparse: true, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings},
+	}
 	in.BuiltinViewDefinition = func(ctx context.Context, read catalog.Read, relation *catalog.Relation, pretty bool, wrap *int64) (string, error) {
 		if relation.RelationKind != catalog.CatalogRelation || pgcatalog.SummaryViewDefinition(relation.Address().ObjectID) == "" {
 			return "", nil
@@ -213,7 +216,12 @@ func captureAllocationLocked(e *Engine, scope *StatementScope, view catalog.Read
 // resolves existence before CONNECT/CREATE or inherited statistics privileges
 // under the invoker's routine authorization, then selects the registered
 // target runtimes rather than treating the attached store as the cluster.
-func (h *statementHost) AggregateAllocationsLocked(ctx context.Context, kind functions.SizeKind, arg sqltype.Value, view catalog.Read) ([]storage.Allocation, bool, error) {
+func (h *statementHost) AggregateAllocationsLocked(
+	ctx context.Context,
+	kind functions.SizeKind,
+	arg sqltype.Value,
+	view catalog.Read,
+) ([]storage.Allocation, bool, error) {
 	s, e := h.scope(), h.scope().Engine()
 	class, label, privilege := ids.DatabaseClassID, "database", authorization.ConnectPrivilege
 	if kind == functions.TablespaceSize {
@@ -301,7 +309,8 @@ func (h *statementHost) AggregateAllocationsLocked(ctx context.Context, kind fun
 			if catalog.SharedRelation(relation) {
 				placement = catalog.GlobalTablespaceOID
 			}
-			if kind == functions.DatabaseSize && placement == catalog.GlobalTablespaceOID || kind == functions.TablespaceSize && placement != descriptor.Address().ObjectID {
+			if kind == functions.DatabaseSize && placement == catalog.GlobalTablespaceOID ||
+				kind == functions.TablespaceSize && placement != descriptor.Address().ObjectID {
 				continue
 			}
 			a := captureAllocationLocked(target, scope, targetView, relation)

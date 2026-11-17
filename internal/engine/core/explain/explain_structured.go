@@ -127,7 +127,14 @@ type Summaries struct{ Planning, Execution *time.Duration }
 
 // Structured documents enter the ordinary descriptor codec and publication path.
 // Output publishes the presentation as QUERY PLAN rows of schema.
-func Output(ctx context.Context, schema []catalog.Column, options Options, renderers []*Renderer, lines []string, summaries Summaries) ([][]sqltype.Value, error) {
+func Output(
+	ctx context.Context,
+	schema []catalog.Column,
+	options Options,
+	renderers []*Renderer,
+	lines []string,
+	summaries Summaries,
+) ([][]sqltype.Value, error) {
 	if options.Structured() {
 		document := make([]map[string]any, 0)
 		for _, renderer := range renderers {

@@ -14,7 +14,15 @@ import (
 // DebugTextSearch receives the exact selected occurrence and borrowed evaluator.
 // Neither the text-search host nor its materialized result remembers a callee or
 // subject. The outer kernel has already evaluated arguments and entered it.
-func (h *functionHost) DebugTextSearch(ctx context.Context, c expr.Context, info expr.Info, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (rows []sqltype.Value, err error) {
+func (h *functionHost) DebugTextSearch(
+	ctx context.Context,
+	c expr.Context,
+	info expr.Info,
+	explicit bool,
+	value sqltype.Value,
+	text string,
+	result *sqltype.Descriptor,
+) (rows []sqltype.Value, err error) {
 	evaluator := evaluation(c)
 	if err = ctx.Err(); err != nil {
 		return nil, err
@@ -89,7 +97,11 @@ func (h *functionHost) DebugTextSearch(ctx context.Context, c expr.Context, info
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing original debug document type")
 	}
-	token, err := local.FunctionEnterRoutine(inner, recipe, expr.RoutineBodyInputs{Count: 2, First: value.Type(), Second: textType, Occurrence: innerInfo.Occurrence, Source: innerInfo.Source})
+	token, err := local.FunctionEnterRoutine(
+		inner,
+		recipe,
+		expr.RoutineBodyInputs{Count: 2, First: value.Type(), Second: textType, Occurrence: innerInfo.Occurrence, Source: innerInfo.Source},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +117,13 @@ func initializeDebugBody(c *exec.Context, info expr.Info, outer *catalog.Procedu
 	}
 	return admitInquiryBody(c, info)
 }
-func debugBodyDeclaration(c *exec.Context, auth exec.RoutineAccess, dependencies []catalog.ExpressionDependency, outer *catalog.Procedure, oid ids.OID) (*catalog.Procedure, error) {
+func debugBodyDeclaration(
+	c *exec.Context,
+	auth exec.RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	outer *catalog.Procedure,
+	oid ids.OID,
+) (*catalog.Procedure, error) {
 	for _, edge := range outer.Body {
 		if edge.Routine != nil && edge.Routine.Address().ObjectID == oid {
 			return exec.BodyRoutineDescriptor(c, auth, dependencies, edge)

@@ -30,7 +30,14 @@ func (e *Engine) ReplaceCatalogInOperation(ctx context.Context, source *Engine, 
 	return e.replaceCatalogContents(ctx, source, replacement, restoreOp, false, nil)
 }
 
-func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, replacement catalog.Read, restoreOp *session.Operation, template bool, controlAuthority *ControlSepgsqlAuthority) (change ChangeSet, resultErr error) {
+func (e *Engine) replaceCatalogContents(
+	ctx context.Context,
+	source *Engine,
+	replacement catalog.Read,
+	restoreOp *session.Operation,
+	template bool,
+	controlAuthority *ControlSepgsqlAuthority,
+) (change ChangeSet, resultErr error) {
 	var installed ids.CatalogEpoch
 	var dblinkCleanup []remote.DblinkCleanup
 	var postgresCleanup []remote.PostgresCleanup
@@ -154,7 +161,14 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 			if err != nil {
 				return err
 			}
-			selected, err := exec.SelectQuerySource(ctx, &exec.Source{Committed: source[a].Versions, Headers: source[a].Headers, Repaired: source[a].RepairedVersions()}, frontier, source[a].Ends, nil, heap)
+			selected, err := exec.SelectQuerySource(
+				ctx,
+				&exec.Source{Committed: source[a].Versions, Headers: source[a].Headers, Repaired: source[a].RepairedVersions()},
+				frontier,
+				source[a].Ends,
+				nil,
+				heap,
+			)
 			if err != nil {
 				return err
 			}
@@ -228,7 +242,11 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 		if err != nil {
 			return ChangeSet{}, err
 		}
-		if e.originProgressPredecessorLocked() != originPredecessor || !e.Catalog.State.StandaloneOriginsUnchanged(parameterPredecessor) || !e.Catalog.State.ParametersUnchanged(parameterPredecessor) || e.Catalog.NextOID() != oids.Base || !e.sharedOIDReservationCurrentLocked(oids) {
+		if e.originProgressPredecessorLocked() != originPredecessor ||
+			!e.Catalog.State.StandaloneOriginsUnchanged(parameterPredecessor) ||
+			!e.Catalog.State.ParametersUnchanged(parameterPredecessor) ||
+			e.Catalog.NextOID() != oids.Base ||
+			!e.sharedOIDReservationCurrentLocked(oids) {
 			return ChangeSet{}, ids.ErrCatalogReplaced
 		}
 		if err := e.validateReplacementReplicationOriginsLocked(next); err != nil {
@@ -278,10 +296,20 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	sourceRoles := source.RoleStore.PublishedRead(&source.Catalog.Owner, replacement)
 	sourceForeign := source.Foreign
 	originProgress := source.captureReplacementOriginProgressLocked(replacement)
-	extendedStatistics, captureErr := storage.CaptureExtendedStatisticsSnapshots(ctx, physical, source.Storage.RelationMetadata, StatisticsSnapshotCodec(ctx, source, physical))
+	extendedStatistics, captureErr := storage.CaptureExtendedStatisticsSnapshots(
+		ctx,
+		physical,
+		source.Storage.RelationMetadata,
+		StatisticsSnapshotCodec(ctx, source, physical),
+	)
 	var attributeStatistics []storage.AttributeStatisticsSnapshot
 	if captureErr == nil {
-		attributeStatistics, captureErr = storage.CaptureAttributeStatisticsSnapshots(ctx, physical, source.Storage.RelationMetadata, StatisticsSnapshotCodec(ctx, source, physical))
+		attributeStatistics, captureErr = storage.CaptureAttributeStatisticsSnapshots(
+			ctx,
+			physical,
+			source.Storage.RelationMetadata,
+			StatisticsSnapshotCodec(ctx, source, physical),
+		)
 	}
 	var relationStatistics []storage.RelationStatisticsSnapshot
 	if captureErr == nil {
@@ -388,7 +416,13 @@ type installForeignCatalogLockedInput struct {
 // Storage vectors and sequence generator scalars are private copies; payload
 // values remain immutable. All prepared containers publish at the same boundary.
 func (e *Engine) installForeignCatalogLocked(ctx context.Context, in installForeignCatalogLockedInput) error {
-	if in.Prepared.Catalog != in.Next || in.Prepared.BaseCatalog != e.Catalog.State || in.Prepared.BaseRow != e.Storage.RowFrontier() || in.Prepared.BaseVersion != e.Storage.VersionFrontier() || in.Prepared.Frontier != e.Visibility.CommitSeq() || e.Catalog.NextOID() != in.Oids.Base || !e.sharedOIDReservationCurrentLocked(in.Oids) {
+	if in.Prepared.Catalog != in.Next ||
+		in.Prepared.BaseCatalog != e.Catalog.State ||
+		in.Prepared.BaseRow != e.Storage.RowFrontier() ||
+		in.Prepared.BaseVersion != e.Storage.VersionFrontier() ||
+		in.Prepared.Frontier != e.Visibility.CommitSeq() ||
+		e.Catalog.NextOID() != in.Oids.Base ||
+		!e.sharedOIDReservationCurrentLocked(in.Oids) {
 		return ids.ErrCatalogReplaced
 	}
 	if err := e.validateReplacementReplicationOriginsLocked(in.Next); err != nil {
@@ -433,7 +467,10 @@ func (e *Engine) installForeignCatalogLocked(ctx context.Context, in installFore
 		return err
 	}
 	metadata = storage.MergeRelationStatisticsMetadata(metadata, relationMetadata)
-	if e.originProgressPredecessorLocked() != in.OriginPredecessor || in.Prepared.BaseCatalog != e.Catalog.State || e.Catalog.NextOID() != in.Oids.Base || !e.sharedOIDReservationCurrentLocked(in.Oids) {
+	if e.originProgressPredecessorLocked() != in.OriginPredecessor ||
+		in.Prepared.BaseCatalog != e.Catalog.State ||
+		e.Catalog.NextOID() != in.Oids.Base ||
+		!e.sharedOIDReservationCurrentLocked(in.Oids) {
 		return ids.ErrCatalogReplaced
 	}
 	// External preparation may have released Engine.Mu.

@@ -110,7 +110,17 @@ func NewRenderer(host Host, auth Authority, options Options) (*Renderer, error) 
 	if err != nil {
 		return nil, err
 	}
-	return &Renderer{host: host, auth: authorityOf(auth), options: options, path: path, frame: 1, frames: make(map[uint32]plan.Node), occurrences: make(map[int]*plan.SourceNode), ctes: make(map[*plan.CTEDefinition]*Tree), viewActive: make(map[ids.ObjectAddress]bool)}, nil
+	return &Renderer{
+		host:        host,
+		auth:        authorityOf(auth),
+		options:     options,
+		path:        path,
+		frame:       1,
+		frames:      make(map[uint32]plan.Node),
+		occurrences: make(map[int]*plan.SourceNode),
+		ctes:        make(map[*plan.CTEDefinition]*Tree),
+		viewActive:  make(map[ids.ObjectAddress]bool),
+	}, nil
 }
 
 func (r *Renderer) objectName(namespace ids.ObjectAddress, name string) string {
@@ -144,12 +154,33 @@ func (r *Renderer) register(root plan.Node) {
 func (r *Renderer) subplan(query *plan.Query) string {
 	foreign := explainForeignContext{outer: true} // Scalar/initplan creates a fresh State with Outer.
 	for _, subplan := range r.subplans {
-		if subplan.query == query && subplan.image == r.image && subplan.policyTarget == r.policyTarget && subplan.foreign == foreign && subplan.rowMarked == r.rowMarked && subplan.inheritedMark == r.inheritedMark {
+		if subplan.query == query &&
+			subplan.image == r.image &&
+			subplan.policyTarget == r.policyTarget &&
+			subplan.foreign == foreign &&
+			subplan.rowMarked == r.rowMarked &&
+			subplan.inheritedMark == r.inheritedMark {
 			return subplan.label
 		}
 	}
 	label := fmt.Sprintf("SubPlan %d", len(r.subplans)+1)
-	r.subplans = append(r.subplans, explainSubplan{query: query, label: label, frames: maps.Clone(r.frames), occurrences: maps.Clone(r.occurrences), auth: r.auth, leaves: r.leaves, image: r.image, policyTarget: r.policyTarget, foreign: foreign, rowMarked: r.rowMarked, inheritedMark: r.inheritedMark, foreignOwners: maps.Clone(r.foreignOwners)})
+	r.subplans = append(
+		r.subplans,
+		explainSubplan{
+			query:         query,
+			label:         label,
+			frames:        maps.Clone(r.frames),
+			occurrences:   maps.Clone(r.occurrences),
+			auth:          r.auth,
+			leaves:        r.leaves,
+			image:         r.image,
+			policyTarget:  r.policyTarget,
+			foreign:       foreign,
+			rowMarked:     r.rowMarked,
+			inheritedMark: r.inheritedMark,
+			foreignOwners: maps.Clone(r.foreignOwners),
+		},
+	)
 	return label
 }
 
@@ -529,7 +560,10 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			if n.Search.Syntax.Breadth {
 				direction = "BREADTH FIRST"
 			}
-			tree.details = append(tree.details, "SEARCH: "+direction+" BY "+explainIdentifiers(n.Search.Syntax.Keys)+" SET "+catalog.Identifier(n.Search.Syntax.Sequence.Text))
+			tree.details = append(
+				tree.details,
+				"SEARCH: "+direction+" BY "+explainIdentifiers(n.Search.Syntax.Keys)+" SET "+catalog.Identifier(n.Search.Syntax.Sequence.Text),
+			)
 			if r.options.Structured() {
 				keys := make([]string, len(n.Search.Syntax.Keys))
 				for i, key := range n.Search.Syntax.Keys {
@@ -550,13 +584,24 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			if err != nil {
 				return nil, err
 			}
-			tree.details = append(tree.details, "CYCLE: "+explainIdentifiers(n.Cycle.Syntax.Keys)+" SET "+catalog.Identifier(n.Cycle.Syntax.Mark.Text)+" TO "+mark+" DEFAULT "+fallback+" USING "+catalog.Identifier(n.Cycle.Syntax.Path.Text))
+			tree.details = append(
+				tree.details,
+				"CYCLE: "+explainIdentifiers(n.Cycle.Syntax.Keys)+" SET "+catalog.Identifier(
+					n.Cycle.Syntax.Mark.Text,
+				)+" TO "+mark+" DEFAULT "+fallback+" USING "+catalog.Identifier(
+					n.Cycle.Syntax.Path.Text,
+				),
+			)
 			if r.options.Structured() {
 				keys := make([]string, len(n.Cycle.Syntax.Keys))
 				for i, key := range n.Cycle.Syntax.Keys {
 					keys[i] = key.Text
 				}
-				r.property(tree, "Cycle", map[string]any{"Keys": keys, "Mark": n.Cycle.Syntax.Mark.Text, "Value": mark, "Default": fallback, "Path": n.Cycle.Syntax.Path.Text})
+				r.property(
+					tree,
+					"Cycle",
+					map[string]any{"Keys": keys, "Mark": n.Cycle.Syntax.Mark.Text, "Value": mark, "Default": fallback, "Path": n.Cycle.Syntax.Path.Text},
+				)
 			}
 		}
 	case *plan.LimitNode:
@@ -579,7 +624,12 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			if mark.Mode == 0 {
 				continue
 			}
-			mode := map[lock.Mode]string{lock.ForUpdate: "FOR UPDATE", lock.ForNoKeyUpdate: "FOR NO KEY UPDATE", lock.ForShare: "FOR SHARE", lock.ForKeyShare: "FOR KEY SHARE"}[mark.Mode]
+			mode := map[lock.Mode]string{
+				lock.ForUpdate:      "FOR UPDATE",
+				lock.ForNoKeyUpdate: "FOR NO KEY UPDATE",
+				lock.ForShare:       "FOR SHARE",
+				lock.ForKeyShare:    "FOR KEY SHARE",
+			}[mark.Mode]
 			wait := "WAIT"
 			if mark.Wait == parser.RowLockNowait {
 				wait = "NOWAIT"

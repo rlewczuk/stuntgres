@@ -13,7 +13,15 @@ import (
 
 // Metadata-only graph evolution shares the same one-stage atomic publication
 // contract as shape ALTER, without running a physical row rewrite.
-func renameInheritanceColumnAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, root *catalog.Relation, column, destination string, only bool) (core.Result, error) {
+func renameInheritanceColumnAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	root *catalog.Relation,
+	column, destination string,
+	only bool,
+) (core.Result, error) {
 	candidate, err := table.RenameInheritanceColumnPrecheck(auth.Catalog, root, column, destination, only)
 	if err != nil {
 		e.Mu.Unlock()
@@ -63,7 +71,15 @@ func renameInheritanceColumnAndUnlock(e *core.Engine, scope *core.StatementScope
 	return core.Result{}, err
 }
 
-func renameInheritanceConstraintAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableRenameConstraint, root *catalog.Relation, kind byte) (core.Result, error) {
+func renameInheritanceConstraintAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	raw *parser.AlterTableRenameConstraint,
+	root *catalog.Relation,
+	kind byte,
+) (core.Result, error) {
 	name := raw.Constraint.Text
 	recurse, err := table.RenameInheritanceConstraintPrecheck(auth.Catalog, root, name, kind, raw.Only)
 	if err != nil {
@@ -102,7 +118,11 @@ func renameInheritanceConstraintAndUnlock(e *core.Engine, scope *core.StatementS
 // The caller holds Engine.mu. Success retains it so the caller can create its
 // sole stage from the returned authentic authorization/catalog without a gap;
 // Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks. AX waits always run outside Engine.mu.
-func acquireInheritanceDefinitionsRelock(scope *core.StatementScope, root *catalog.Relation, recurse bool) ([]*catalog.Relation, core.AuthorizationView, error) {
+func acquireInheritanceDefinitionsRelock(
+	scope *core.StatementScope,
+	root *catalog.Relation,
+	recurse bool,
+) ([]*catalog.Relation, core.AuthorizationView, error) {
 	e := scope.Engine()
 	epoch := scope.LockedRef.Epoch
 	captured := map[ids.ObjectAddress]*catalog.Relation{root.Address(): root}

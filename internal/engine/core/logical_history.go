@@ -69,7 +69,9 @@ func (e *Engine) appendLogicalCommitLocked(commit logicalCommitIdentity, changes
 // descriptor on the entry for its later COMMIT or ROLLBACK PREPARED. A genuine
 // journal anchor still needs both boundaries when rollback removed every effect.
 func (e *Engine) appendLogicalPrepareLocked(entry *session.TwoPhaseTransaction, prepare logicalCommitIdentity) {
-	if !e.logicalCaptureLocked() || prepare.xid == 0 || len(entry.LogicalChanges) == 0 && !journalChangesCatalog(entry.Catalog) && e.logicalHistory.Active(prepare.xid) == nil {
+	if !e.logicalCaptureLocked() ||
+		prepare.xid == 0 ||
+		len(entry.LogicalChanges) == 0 && !journalChangesCatalog(entry.Catalog) && e.logicalHistory.Active(prepare.xid) == nil {
 		return
 	}
 	txn := e.logicalTransactionLocked(prepare.xid, entry.LogicalChanges)

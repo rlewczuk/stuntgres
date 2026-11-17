@@ -65,7 +65,14 @@ func (e *Engine) heapStatisticsCohortCurrent(owners []*session.TransactionOwner,
 	return true
 }
 
-func (e *Engine) heapStatisticsFactsLocked(s *StatementScope, owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) []storage.HeapTupleFact {
+func (e *Engine) heapStatisticsFactsLocked(
+	s *StatementScope,
+	owners []*session.TransactionOwner,
+	store *storage.Relation,
+	address ids.ObjectAddress,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+) []storage.HeapTupleFact {
 	facts := make([]storage.HeapTupleFact, 0, len(store.Versions))
 	positions := make(map[ids.VersionID]int, len(store.Versions))
 	add := func(row storage.RowVersion, inserter ids.TxRef, end ids.CommitSeq, ender ids.TxRef) {
@@ -183,7 +190,13 @@ func (e *Engine) heapStatisticsFactsLocked(s *StatementScope, owners []*session.
 	return facts
 }
 
-func (e *Engine) heapStatisticsPrivateWritesLocked(s *StatementScope, owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion) []storage.RowVersion {
+func (e *Engine) heapStatisticsPrivateWritesLocked(
+	s *StatementScope,
+	owners []*session.TransactionOwner,
+	store *storage.Relation,
+	address ids.ObjectAddress,
+	writes []storage.RowVersion,
+) []storage.RowVersion {
 	var rows []storage.RowVersion
 	seen := make(map[ids.TxRef]bool, len(owners))
 	capture := func(ref ids.TxRef, journal *session.Journal, source []storage.RowVersion) {

@@ -14,7 +14,14 @@ import (
 )
 
 // Entered with Engine.Mu and the parent SUE admission; consumes Engine.Mu.
-func detachConcurrentAndUnlock(e *core.Engine, s *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableDetachPartition, parent *catalog.Relation) (core.Result, error) {
+func detachConcurrentAndUnlock(
+	e *core.Engine,
+	s *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	raw *parser.AlterTableDetachPartition,
+	parent *catalog.Relation,
+) (core.Result, error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if parent.Partition == nil {
 		err := partition.DetachKindError(auth.Catalog, parent, false)
@@ -116,7 +123,13 @@ func detachConcurrentAndUnlock(e *core.Engine, s *core.StatementScope, op *sessi
 	return core.Result{}, nil
 }
 
-func detachPhaseAuthorityLocked(e *core.Engine, s *core.StatementScope, raw *parser.AlterTableDetachPartition, childRef ids.ObjectRef, reopen bool) (core.AuthorizationView, *catalog.Relation, *catalog.Relation, error) {
+func detachPhaseAuthorityLocked(
+	e *core.Engine,
+	s *core.StatementScope,
+	raw *parser.AlterTableDetachPartition,
+	childRef ids.ObjectRef,
+	reopen bool,
+) (core.AuthorizationView, *catalog.Relation, *catalog.Relation, error) {
 	auth, err := e.StatementAuthorizationLocked(s.Op, raw)
 	if err != nil {
 		return auth, nil, nil, err
@@ -148,7 +161,13 @@ func detachPhaseAuthorityLocked(e *core.Engine, s *core.StatementScope, raw *par
 	return auth, parent, child, err
 }
 
-func publishDetachPhase(e *core.Engine, s *core.StatementScope, raw *parser.AlterTableDetachPartition, childRef ids.ObjectRef, pending, transactional bool) error {
+func publishDetachPhase(
+	e *core.Engine,
+	s *core.StatementScope,
+	raw *parser.AlterTableDetachPartition,
+	childRef ids.ObjectRef,
+	pending, transactional bool,
+) error {
 	e.Mu.Lock()
 	auth, parent, child, stage, err := stageDetachPhaseLocked(e, s, raw, childRef, pending, transactional)
 	e.Mu.Unlock()
@@ -187,7 +206,14 @@ func publishDetachPhase(e *core.Engine, s *core.StatementScope, raw *parser.Alte
 
 // stageDetachPhaseLocked is the lock window of publishDetachPhase.
 // Engine.Mu is held on entry and on every return.
-func stageDetachPhaseLocked(e *core.Engine, s *core.StatementScope, raw *parser.AlterTableDetachPartition, childRef ids.ObjectRef, pending bool, transactional bool) (core.AuthorizationView, *catalog.Relation, *catalog.Relation, *core.CatalogStage, error) {
+func stageDetachPhaseLocked(
+	e *core.Engine,
+	s *core.StatementScope,
+	raw *parser.AlterTableDetachPartition,
+	childRef ids.ObjectRef,
+	pending bool,
+	transactional bool,
+) (core.AuthorizationView, *catalog.Relation, *catalog.Relation, *core.CatalogStage, error) {
 	auth, parent, child, err := detachPhaseAuthorityLocked(e, s, raw, childRef, !pending && !transactional)
 	if err == nil {
 		if pending {

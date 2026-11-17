@@ -148,7 +148,10 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 		return out, sqlstate.New("08P01", fmt.Sprintf("bind message has %d parameter formats but %d parameters", len(formats), count))
 	}
 	if int(count) != entry.Description.Parameters.Count {
-		return out, sqlstate.New("08P01", fmt.Sprintf("bind message supplies %d parameters, but prepared statement \"%s\" requires %d", count, statement, entry.Description.Parameters.Count))
+		return out, sqlstate.New(
+			"08P01",
+			fmt.Sprintf("bind message supplies %d parameters, but prepared statement \"%s\" requires %d", count, statement, entry.Description.Parameters.Count),
+		)
 	}
 	if err = s.Gate(entry.Body); err != nil {
 		return out, err
@@ -204,7 +207,18 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 		if xmlInput, ok := env.XMLInput.(session.XMLInput); ok {
 			env.XMLInput = xmlInput.WithPortal(name)
 		}
-		if e := session.ImportProtocolParameters(s.Op.Context(), s.Output, input, formats, formal.Count, formal.Types, frame, env, &p.context, session.ProtocolBindInput); e != nil {
+		if e := session.ImportProtocolParameters(
+			s.Op.Context(),
+			s.Output,
+			input,
+			formats,
+			formal.Count,
+			formal.Types,
+			frame,
+			env,
+			&p.context,
+			session.ProtocolBindInput,
+		); e != nil {
 			var diagnostic *sqlstate.Error
 			if errors.As(e, &diagnostic) {
 				copy := *diagnostic
@@ -315,7 +329,13 @@ func (s *StatementScope) DescribeProtocolPortal(name string) (ProtocolPortalDesc
 	if session.ProtocolHasRows(p.Entry.Body, p.columns) && s.Op.Session.TransactionState() == session.TxAborted {
 		return ProtocolPortalDescription{}, session.AbortedError()
 	}
-	return ProtocolPortalDescription{Columns: p.columns, Formats: p.formats, Context: p.context, Empty: p.Entry.Body == nil, HasRows: session.ProtocolHasRows(p.Entry.Body, p.columns)}, nil
+	return ProtocolPortalDescription{
+		Columns: p.columns,
+		Formats: p.formats,
+		Context: p.context,
+		Empty:   p.Entry.Body == nil,
+		HasRows: session.ProtocolHasRows(p.Entry.Body, p.columns),
+	}, nil
 }
 func (s *StatementScope) CloseProtocolPortal(name string) error {
 	r := PayloadOf(s.Op.Session).PreparedSQL
@@ -364,11 +384,32 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 		return Result{}, err
 	}
 	s.stmtStats.statementStatsPlanAccepted()
-	c := &sqlCursor{tx: s.TxRef, epoch: s.TxRef.Epoch(), PreparedResource: PreparedResource{Root: project, Closer: bind}, schema: project.Schema(), Source: source, authority: s.authority, leaves: s.QuerySources, locks: s.QueryLockContext, deparse: s.Inquiry.deparseCapture, routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth}
+	c := &sqlCursor{
+		tx:                  s.TxRef,
+		epoch:               s.TxRef.Epoch(),
+		PreparedResource:    PreparedResource{Root: project, Closer: bind},
+		schema:              project.Schema(),
+		Source:              source,
+		authority:           s.authority,
+		leaves:              s.QuerySources,
+		locks:               s.QueryLockContext,
+		deparse:             s.Inquiry.deparseCapture,
+		routineDependencies: s.RoutineDependencies,
+		routineAuth:         s.RoutineAuth,
+	}
 	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
 	c.snap.exportCapture = s.snap.exportCapture
 	exec.AdmitScan(root, source)
-	c.state = exec.State{Methods: s.PlannerMethods, Source: source, SourceMode: exec.SourceReusable, Parameters: values, Input: s.Input, Output: s.Output, Locking: source.Locks != nil && source.Locks.RowMarked(), HashFilter: exec.HashQueryFilter(root)}
+	c.state = exec.State{
+		Methods:    s.PlannerMethods,
+		Source:     source,
+		SourceMode: exec.SourceReusable,
+		Parameters: values,
+		Input:      s.Input,
+		Output:     s.Output,
+		Locking:    source.Locks != nil && source.Locks.RowMarked(),
+		HashFilter: exec.HashQueryFilter(root),
+	}
 	c.state.CapturePlannerAdmission()
 	c.state.Input.LockedDomainInput, c.state.Input.DomainChecks = nil, nil
 	c.state.Input.XMLInput = cursorXMLInput{authority: c.authority}
@@ -398,7 +439,14 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 	return Result{}, nil
 }
 
-func (s *StatementScope) ExecuteProtocolPortal(name string, maxRows uint32, sink func([]session.ProtocolField) error, source io.Reader, destination io.Writer, hooks CopyProtocolHooks) (out ProtocolExecution, err error) {
+func (s *StatementScope) ExecuteProtocolPortal(
+	name string,
+	maxRows uint32,
+	sink func([]session.ProtocolField) error,
+	source io.Reader,
+	destination io.Writer,
+	hooks CopyProtocolHooks,
+) (out ProtocolExecution, err error) {
 	p := protocolPortalOf(PayloadOf(s.Op.Session).PreparedSQL.Binding(name))
 	if p == nil || p.Retired {
 		return out, missingProtocolPortal(name)
@@ -406,7 +454,16 @@ func (s *StatementScope) ExecuteProtocolPortal(name string, maxRows uint32, sink
 	return s.executeProtocolPortal(p, name, maxRows, sink, source, destination, hooks, true)
 }
 
-func (s *StatementScope) executeProtocolPortal(p *protocolPortal, name string, maxRows uint32, sink func([]session.ProtocolField) error, source io.Reader, destination io.Writer, hooks CopyProtocolHooks, extended bool) (out ProtocolExecution, err error) {
+func (s *StatementScope) executeProtocolPortal(
+	p *protocolPortal,
+	name string,
+	maxRows uint32,
+	sink func([]session.ProtocolField) error,
+	source io.Reader,
+	destination io.Writer,
+	hooks CopyProtocolHooks,
+	extended bool,
+) (out ProtocolExecution, err error) {
 	if extended {
 		s.Op.OriginalSQL, s.Op.SQLAvailable = p.Entry.Source, true
 	}
@@ -623,10 +680,15 @@ func (s *StatementScope) startProtocolPortal(p *protocolPortal, source io.Reader
 	s.invocation.portal = p
 	defer func() { s.invocation.portal = previousPortal }()
 	stream := protocolCopyExecution{source: source, destination: destination, hooks: hooks}
-	result, err := s.execute(p.Entry.Body, len(p.values), func(_ context.Context, _ analyze.ParameterInfo, frame []sqltype.Value, _ sqltype.InputEnvironment) error {
-		copy(frame, p.values)
-		return nil
-	}, &stream)
+	result, err := s.execute(
+		p.Entry.Body,
+		len(p.values),
+		func(_ context.Context, _ analyze.ParameterInfo, frame []sqltype.Value, _ sqltype.InputEnvironment) error {
+			copy(frame, p.values)
+			return nil
+		},
+		&stream,
+	)
 	if err != nil {
 		return false, Result{}, err
 	}

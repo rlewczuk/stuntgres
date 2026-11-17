@@ -13,7 +13,14 @@ import (
 )
 
 // AlterTableOfAndUnlock runs ALTER TABLE ... OF and NOT OF.
-func AlterTableOfAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableOf, count int) (core.Result, error) {
+func AlterTableOfAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	s *parser.AlterTableOf,
+	count int,
+) (core.Result, error) {
 	next, stage, err := stageAlterTableOfLocked(e, scope, op, auth, s, count)
 	e.Mu.Unlock()
 	if err != nil {
@@ -50,7 +57,14 @@ func AlterTableOfAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 
 // stageAlterTableOfLocked is the lock window of AlterTableOfAndUnlock.
 // Engine.Mu is held on entry and on every return.
-func stageAlterTableOfLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableOf, count int) (*catalog.Relation, *core.CatalogStage, error) {
+func stageAlterTableOfLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	s *parser.AlterTableOf,
+	count int,
+) (*catalog.Relation, *core.CatalogStage, error) {
 	if count != 0 {
 		return nil, nil, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

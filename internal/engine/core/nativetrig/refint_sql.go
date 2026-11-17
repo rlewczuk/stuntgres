@@ -22,7 +22,10 @@ func prepareRefint[A tsearch.Authority[A]](h Host[A], text string, inputs []sqlt
 	op.EffectiveSettings().Mu.Lock()
 	standard := op.EffectiveSettings().Value("standard_conforming_strings") == "on"
 	op.EffectiveSettings().Mu.Unlock()
-	statements, err := parser.ParseWithOptions(text, parser.Options{Context: h.Context(), StandardConformingStrings: standard, Notice: op.ParseNotice, ClosedRoutineFormals: true, FormalCount: len(inputs)})
+	statements, err := parser.ParseWithOptions(
+		text,
+		parser.Options{Context: h.Context(), StandardConformingStrings: standard, Notice: op.ParseNotice, ClosedRoutineFormals: true, FormalCount: len(inputs)},
+	)
 	if err != nil {
 		return query, err
 	}

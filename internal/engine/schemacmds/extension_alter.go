@@ -56,7 +56,10 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 	if s.Action == parser.AlterExtensionActionSchema {
 		return h.Stage, stageExtensionSchemaLocked(h, old, s.Schema)
 	}
-	if err := auth.View.Check(auth, access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
+	if err := auth.View.Check(
+		auth,
+		access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), old.Address()), OwnerOnly: true, OwnerNoun: "extension"},
+	); err != nil {
 		return h.Stage, err
 	}
 	host := newRoutineHost(e, scope.Op, h.Stage)
@@ -68,7 +71,10 @@ func stageExtensionAlterLocked(e *core.Engine, scope *core.StatementScope, s *pa
 		return h.Stage, err
 	}
 	if s.Action == parser.AlterExtensionActionAdd && root.Address() == old.TargetNamespace {
-		return h.Stage, extensionAlterError("55000", fmt.Sprintf("cannot add schema %q to extension %q because the schema contains the extension", root.Name(), old.Name()))
+		return h.Stage, extensionAlterError(
+			"55000",
+			fmt.Sprintf("cannot add schema %q to extension %q because the schema contains the extension", root.Name(), old.Name()),
+		)
 	}
 	closure, err := catalog.ExtensionMemberClosure(auth.Catalog, root)
 	if err != nil {
@@ -163,7 +169,10 @@ func extensionMemberAuthority(host RoutineHost, auth core.AuthorizationView, d c
 	}
 	if cast, ok := d.(*catalog.Cast); ok {
 		for _, id := range [2]ids.OID{ids.OID(cast.Source), ids.OID(cast.Target)} {
-			if err := auth.View.Check(auth, access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: id}), OwnerOnly: true}); err == nil {
+			if err := auth.View.Check(
+				auth,
+				access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: id}), OwnerOnly: true},
+			); err == nil {
 				return nil
 			} else if diagnostic, ok := err.(*sqlstate.Error); !ok || diagnostic.Code != "42501" {
 				return err
@@ -171,7 +180,10 @@ func extensionMemberAuthority(host RoutineHost, auth core.AuthorizationView, d c
 		}
 		return extensionAlterError("42501", "must be owner of either source or target type")
 	}
-	err = auth.View.Check(auth, access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), d.Address()), OwnerOnly: true, OwnerNoun: string(target.Kind)})
+	err = auth.View.Check(
+		auth,
+		access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), d.Address()), OwnerOnly: true, OwnerNoun: string(target.Kind)},
+	)
 	if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
 		if _, routine := d.(*catalog.Procedure); routine {
 			return extensionAlterError("42501", "must be owner of function "+catalog.ObjectNameText(target.Routine.Name))

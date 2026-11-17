@@ -91,7 +91,12 @@ func (c *catalogCapture) captureStatDatabaseLocked() (captureFinish, error) {
 	c.runtime.Auth = auth
 	c.runtime.Settings = c.scope.Op.EffectiveSettings()
 	if c.oid == pgcatalog.StatsExtOID || c.oid == pgcatalog.StatsExtExprsOID {
-		c.runtime.Presentation = stored.Presentation{Deparse: true, Path: c.scope.Inquiry.DeparsePath, Output: c.scope.Output, NonstandardStrings: c.scope.Op.NonstandardStrings}
+		c.runtime.Presentation = stored.Presentation{
+			Deparse:            true,
+			Path:               c.scope.Inquiry.DeparsePath,
+			Output:             c.scope.Output,
+			NonstandardStrings: c.scope.Op.NonstandardStrings,
+		}
 		c.runtime.Temporary = CatalogSourceTemporaryOwner(auth)
 	}
 	return captureFallThrough, nil

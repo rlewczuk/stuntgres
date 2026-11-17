@@ -19,7 +19,15 @@ import (
 
 // transformIndexExpression performs only method-independent parse analysis.
 // Caller holds Engine.Mu and retains the result within this CREATE operation.
-func transformIndexExpression(e *core.Engine, op *session.Operation, input sqltype.InputEnvironment, auth core.AuthorizationView, parent *catalog.Relation, raw parser.Expr, literals []plan.LiteralExpr) (index.ExpressionTransform, error) {
+func transformIndexExpression(
+	e *core.Engine,
+	op *session.Operation,
+	input sqltype.InputEnvironment,
+	auth core.AuthorizationView,
+	parent *catalog.Relation,
+	raw parser.Expr,
+	literals []plan.LiteralExpr,
+) (index.ExpressionTransform, error) {
 	binder := e.IndexExpressionBinder(op, input, auth, parent)
 	binder.Stored.CheckLiterals = literals
 	definition, err := binder.Bind(raw, analyze.ExpressionPolicy{Context: analyze.ProjectionContext})
@@ -31,13 +39,22 @@ func transformIndexExpression(e *core.Engine, op *session.Operation, input sqlty
 
 // completeIndexExpression admits the physical expression after destination and
 // method selection. Ordering belongs to the caller's selected class/collation.
-func completeIndexExpression(h TableHost, auth core.AuthorizationView, parent *catalog.Relation, raw parser.Expr, transformed index.ExpressionTransform) (*catalog.DerivedIndexKey, string, error) {
+func completeIndexExpression(
+	h TableHost,
+	auth core.AuthorizationView,
+	parent *catalog.Relation,
+	raw parser.Expr,
+	transformed index.ExpressionTransform,
+) (*catalog.DerivedIndexKey, string, error) {
 	definition := transformed.Definition
 	op := h.Op
 	if err := index.RejectVirtualUses(parent, transformed.Uses); err != nil {
 		return nil, "", err
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: transformed.Input, Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: op.Context(), Input: transformed.Input, Catalog: auth.Catalog},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	evaluation.RoutineAuthority, evaluation.RoutineChecks = &auth, transformed.Dependencies
 	execution, err := h.PreflightIndexDefinitionRelock(auth, parent, &evaluation, definition, true)
 	if err != nil {
@@ -47,7 +64,15 @@ func completeIndexExpression(h TableHost, auth core.AuthorizationView, parent *c
 		return nil, "", sqlstate.New("42P17", "functions in index expression must be marked IMMUTABLE")
 	}
 	key := &catalog.DerivedIndexKey{Definition: definition, Execution: execution, Attributes: parent.Attributes}
-	if _, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: auth.CatalogOwner, Roles: auth.Roles}, Owner: parent, Dependencies: &key.Dependencies}).SQL(op.Context(), auth.Catalog, definition); err != nil {
+	if _, err = (stored.ScalarRenderer{
+		ACLOutput:    regobj.ACLItemOutput{CatalogOwner: auth.CatalogOwner, Roles: auth.Roles},
+		Owner:        parent,
+		Dependencies: &key.Dependencies,
+	}).SQL(
+		op.Context(),
+		auth.Catalog,
+		definition,
+	); err != nil {
 		return nil, "", err
 	}
 	label := "expr"

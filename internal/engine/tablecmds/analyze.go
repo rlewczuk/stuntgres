@@ -37,7 +37,9 @@ func analyzeTargets(e *core.Engine, s *core.StatementScope, raw *parser.Analyze)
 	var targets []analyzeTarget
 	if len(raw.Targets) == 0 {
 		for _, descriptor := range auth.Catalog.Descriptors() {
-			if relation, ok := descriptor.(*catalog.Relation); ok && (table.VacuumHeap(relation) || relation.Partition != nil) && !table.VacuumForeignTemp(auth.Catalog, s.Op.Session.SessionToken, relation) {
+			if relation, ok := descriptor.(*catalog.Relation); ok &&
+				(table.VacuumHeap(relation) || relation.Partition != nil) &&
+				!table.VacuumForeignTemp(auth.Catalog, s.Op.Session.SessionToken, relation) {
 				allowed, err := table.VacuumAllowed(s.Op.Context(), auth.View, auth, relation)
 				if err != nil {
 					return nil, err
@@ -56,7 +58,10 @@ func analyzeTargets(e *core.Engine, s *core.StatementScope, raw *parser.Analyze)
 		if err != nil {
 			return nil, err
 		}
-		targets = append(targets, analyzeTarget{ref: ref, columns: target.Columns, named: true, name: target.Name.Parts[len(target.Name.Parts)-1].Text, group: occurrence + 1})
+		targets = append(
+			targets,
+			analyzeTarget{ref: ref, columns: target.Columns, named: true, name: target.Name.Parts[len(target.Name.Parts)-1].Text, group: occurrence + 1},
+		)
 		if target.Only {
 			continue
 		}

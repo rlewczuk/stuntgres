@@ -199,7 +199,14 @@ func (e *Engine) StatementAuthorizationLocked(op *session.Operation, stmt parser
 			return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore comment target")
 		}
 		switch comment.Kind {
-		case parser.CommentTable, parser.CommentView, parser.CommentForeignTable, parser.CommentColumn, parser.CommentSchema, parser.CommentSequence, parser.CommentExtension, parser.CommentTextSearchDictionary:
+		case parser.CommentTable,
+			parser.CommentView,
+			parser.CommentForeignTable,
+			parser.CommentColumn,
+			parser.CommentSchema,
+			parser.CommentSequence,
+			parser.CommentExtension,
+			parser.CommentTextSearchDictionary:
 		default:
 			return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore comment target")
 		}
@@ -273,7 +280,16 @@ func (e *Engine) operationAuthority(op *session.Operation, v access.View) Author
 	auth := e.AuthorityView(v)
 	if e.Sepgsql != nil && s.Sepgsql != nil && e.Import.Targets == nil {
 		subject, generation, frame, depth := s.Sepgsql.PhaseSnapshot()
-		auth.Sepgsql = access.SepgsqlAuthority{Policy: e.Sepgsql, Subject: subject, Generation: generation, Frame: frame, Depth: depth, Predecessor: e.Catalog.State, Debug: op.SepgsqlDebug, Audit: op}
+		auth.Sepgsql = access.SepgsqlAuthority{
+			Policy:      e.Sepgsql,
+			Subject:     subject,
+			Generation:  generation,
+			Frame:       frame,
+			Depth:       depth,
+			Predecessor: e.Catalog.State,
+			Debug:       op.SepgsqlDebug,
+			Audit:       op,
+		}
 	}
 	auth.Definition, auth.settings, auth.Session = op.Definition, op.EffectiveSettings(), s
 	auth.materializedPopulation = OperationReplayOrZero(op).MaterializedPopulation
@@ -329,7 +345,20 @@ func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, 
 		}
 		identity.CurrentUser = owner
 	}
-	authorization := e.operationAuthority(op, access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.OperationRolesLocked(op), Catalog: view, Roles: r, DatabasePredecessor: e.Catalog.State.Get(e.Catalog.Owner.DatabaseAddress()), State: identity, SessionRoleState: a.State, Revision: a.Revision})
+	authorization := e.operationAuthority(
+		op,
+		access.View{
+			CatalogOwner:        &e.Catalog.Owner,
+			PairedCatalog:       view,
+			RoleRecord:          e.OperationRolesLocked(op),
+			Catalog:             view,
+			Roles:               r,
+			DatabasePredecessor: e.Catalog.State.Get(e.Catalog.Owner.DatabaseAddress()),
+			State:               identity,
+			SessionRoleState:    a.State,
+			Revision:            a.Revision,
+		},
+	)
 	authorization.Statement = ActiveScopeOfLease(op.Lease)
 	if authorization.Sepgsql.Policy != nil && authorization.Statement != nil {
 		authorization.Sepgsql.Observer = authorization.Statement

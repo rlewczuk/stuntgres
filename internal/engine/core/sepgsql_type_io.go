@@ -13,7 +13,11 @@ import (
 // against its captured read, then the same generation/current helper against the
 // actual operation. A numeric type/procedure OID is never a codec capability.
 func validateTypeIOCallback(view catalog.Read, callback catalog.TypeIOCallback) error {
-	if callback.Type == nil || callback.Helper == nil || callback.Read.CatalogOwner() != view.CatalogOwner() || callback.Read.Domain() != view.Domain() || callback.Read.Epoch() != view.Epoch() {
+	if callback.Type == nil ||
+		callback.Helper == nil ||
+		callback.Read.CatalogOwner() != view.CatalogOwner() ||
+		callback.Read.Domain() != view.Domain() ||
+		callback.Read.Epoch() != view.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	original, err := catalog.CaptureTypeIO(callback.Read, callback.Type.SQLType, callback.Direction)

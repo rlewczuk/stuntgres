@@ -13,7 +13,15 @@ import (
 
 // Sequence AS uses admitted target usages, including the prefix retained when
 // transformation completion fails. It never visits an unadmitted later TYPE.
-func stageAlterIdentityTypes(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, original *catalog.Relation, actions []parser.AlterTableAction, prepared []table.AlterTypePreparation) (*core.CatalogStage, error) {
+func stageAlterIdentityTypes(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	original *catalog.Relation,
+	actions []parser.AlterTableAction,
+	prepared []table.AlterTypePreparation,
+) (*core.CatalogStage, error) {
 	var stage *core.CatalogStage
 	index := 0
 	for _, action := range actions {
@@ -54,7 +62,13 @@ type AlterTypeCandidateInput struct {
 
 // AlterTypeCandidate runs the TYPE candidate under Engine.mu; stage, when
 // begun, supplies the staged dependent views.
-func AlterTypeCandidate(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, in AlterTypeCandidateInput) (*catalog.Relation, index.ColumnTransformation, error) {
+func AlterTypeCandidate(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	in AlterTypeCandidateInput,
+) (*catalog.Relation, index.ColumnTransformation, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return table.AlterTypeCandidate(NewAlterHost(e, op, in.Stage, scope), auth, in.Original, in.Next, in.Ref, in.AlterTableAction, in.Prepared)
@@ -63,5 +77,14 @@ func AlterTypeCandidate(e *core.Engine, scope *core.StatementScope, op *session.
 // AlterRowEvaluation is the statement's evaluation template for ALTER row
 // fills, rewrites and scans; read is the catalog local lowering admits against.
 func AlterRowEvaluation(scope *core.StatementScope, op *session.Operation, read catalog.Read) exec.Context {
-	return exec.Context{EvalStatement: exec.EvalStatement{Context: scope.ActivateRuntime(op.Context()), Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: read}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	return exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context: scope.ActivateRuntime(op.Context()),
+			Host:    core.HostOf(scope),
+			Input:   scope.Input,
+			Output:  scope.Output,
+			Catalog: read,
+		},
+		EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 }

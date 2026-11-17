@@ -139,12 +139,24 @@ func (h *statementHost) AcquireRelationContribution(ref ids.ObjectRef, mode lock
 	return nil
 }
 
-func (h *statementHost) PgrowlocksReadmitLocked(auth AuthorizationView, name parser.ObjectName, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation) error {
+func (h *statementHost) PgrowlocksReadmitLocked(
+	auth AuthorizationView,
+	name parser.ObjectName,
+	ref ids.ObjectRef,
+	descriptor *catalog.Relation,
+	stored *storage.Relation,
+) error {
 	s := h.scope()
 	return s.pgrowlocksReadmitLocked(s.Engine(), auth, name, ref, descriptor, stored)
 }
 
-func (h *statementHost) VerifyHeapamReadmitLocked(auth AuthorizationView, ref ids.ObjectRef, descriptor *catalog.Relation, stored *storage.Relation, sequence *storage.SequenceGenerator) error {
+func (h *statementHost) VerifyHeapamReadmitLocked(
+	auth AuthorizationView,
+	ref ids.ObjectRef,
+	descriptor *catalog.Relation,
+	stored *storage.Relation,
+	sequence *storage.SequenceGenerator,
+) error {
 	s := h.scope()
 	return s.verifyHeapamReadmitLocked(s.Engine(), auth, ref, descriptor, stored, sequence)
 }
@@ -178,12 +190,23 @@ func (h *statementHost) UnlockHeapStatisticsCohort(owners []*session.Transaction
 	}
 }
 
-func (h *statementHost) HeapStatisticsFactsLocked(owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) []storage.HeapTupleFact {
+func (h *statementHost) HeapStatisticsFactsLocked(
+	owners []*session.TransactionOwner,
+	store *storage.Relation,
+	address ids.ObjectAddress,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+) []storage.HeapTupleFact {
 	s := h.scope()
 	return s.Engine().heapStatisticsFactsLocked(s, owners, store, address, writes, deletes)
 }
 
-func (h *statementHost) HeapStatisticsPrivateWritesLocked(owners []*session.TransactionOwner, store *storage.Relation, address ids.ObjectAddress, writes []storage.RowVersion) []storage.RowVersion {
+func (h *statementHost) HeapStatisticsPrivateWritesLocked(
+	owners []*session.TransactionOwner,
+	store *storage.Relation,
+	address ids.ObjectAddress,
+	writes []storage.RowVersion,
+) []storage.RowVersion {
 	s := h.scope()
 	return s.Engine().heapStatisticsPrivateWritesLocked(s, owners, store, address, writes)
 }

@@ -28,7 +28,12 @@ func PageinspectHeap[A Authority](h Host[A], n plan.InstalledPageinspectExpr, oi
 	return columns, err
 }
 
-func capturePageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr, oid uint32, heap *[]sqltype.HeapStoredColumn) ([]sqltype.BrinStoredColumn, error) {
+func capturePageinspect[A Authority](
+	h Host[A],
+	n plan.InstalledPageinspectExpr,
+	oid uint32,
+	heap *[]sqltype.HeapStoredColumn,
+) ([]sqltype.BrinStoredColumn, error) {
 	if err := h.Active(); err != nil {
 		return nil, err
 	}

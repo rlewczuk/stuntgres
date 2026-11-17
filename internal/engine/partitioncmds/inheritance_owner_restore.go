@@ -17,7 +17,12 @@ import (
 // A genuine named owner directive followed immediately by the bootstrap context
 // carries the captured role identity. Only an immediately following matching
 // OWNER can use the pair; absence of a transfer grants no private authority.
-func CaptureInheritedOwner(e *core.Engine, op *session.Operation, created ids.ObjectRef, owner authorization.PrincipalRef) (table.RestoredInheritedOwner, error) {
+func CaptureInheritedOwner(
+	e *core.Engine,
+	op *session.Operation,
+	created ids.ObjectRef,
+	owner authorization.PrincipalRef,
+) (table.RestoredInheritedOwner, error) {
 	if err := op.Context().Err(); err != nil {
 		return table.RestoredInheritedOwner{}, err
 	}

@@ -110,7 +110,15 @@ func (c *logicalBufferCache) snapshot() (int64, map[int64]logicalBufferRow) {
 	}
 	rows := make(map[int64]logicalBufferRow, len(c.bySlot))
 	for slot, entry := range c.bySlot {
-		rows[slot] = logicalBufferRow{node: entry.key.node, space: entry.key.space, database: entry.key.database, fork: entry.key.fork, block: entry.key.block, usage: entry.usage, pins: int64(len(entry.owners))}
+		rows[slot] = logicalBufferRow{
+			node:     entry.key.node,
+			space:    entry.key.space,
+			database: entry.key.database,
+			fork:     entry.key.fork,
+			block:    entry.key.block,
+			usage:    entry.usage,
+			pins:     int64(len(entry.owners)),
+		}
 	}
 	return c.capacity, rows
 }

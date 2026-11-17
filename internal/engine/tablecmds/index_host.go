@@ -44,15 +44,31 @@ func (h TableHost) ValidityTarget() index.ValidityTarget {
 	return core.StageDropProvider(context.Background(), h.CatalogStage, nil, nil, nil)
 }
 
-func (h TableHost) TransformIndexExpression(a ddl.Authority, parent *catalog.Relation, raw parser.Expr, literals []plan.LiteralExpr, input sqltype.InputEnvironment) (index.ExpressionTransform, error) {
+func (h TableHost) TransformIndexExpression(
+	a ddl.Authority,
+	parent *catalog.Relation,
+	raw parser.Expr,
+	literals []plan.LiteralExpr,
+	input sqltype.InputEnvironment,
+) (index.ExpressionTransform, error) {
 	return transformIndexExpression(h.E, h.Op, input, core.DDLAuthorityOf(a), parent, raw, literals)
 }
 
-func (h TableHost) CompleteIndexExpression(a ddl.Authority, parent *catalog.Relation, raw parser.Expr, transformed index.ExpressionTransform) (*catalog.DerivedIndexKey, string, error) {
+func (h TableHost) CompleteIndexExpression(
+	a ddl.Authority,
+	parent *catalog.Relation,
+	raw parser.Expr,
+	transformed index.ExpressionTransform,
+) (*catalog.DerivedIndexKey, string, error) {
 	return completeIndexExpression(h, core.DDLAuthorityOf(a), parent, raw, transformed)
 }
 
-func (h TableHost) TransformIndexPredicate(a ddl.Authority, parent *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) (index.ExpressionTransform, error) {
+func (h TableHost) TransformIndexPredicate(
+	a ddl.Authority,
+	parent *catalog.Relation,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+) (index.ExpressionTransform, error) {
 	return transformIndexPredicate(h.E, h.Op, input, core.DDLAuthorityOf(a), parent, raw)
 }
 

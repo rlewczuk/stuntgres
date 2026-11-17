@@ -21,7 +21,10 @@ import (
 
 func pgsurgeryAuthority[A Authority](auth A, n plan.InstalledPgsurgeryExpr) error {
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Domain() != view.Catalog.CatalogOwner().Domain ||
+		n.Ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
@@ -142,7 +145,8 @@ func Pgsurgery[A Authority](h Host[A], n plan.InstalledPgsurgeryExpr, oid uint32
 		if err == nil {
 			err = pgsurgeryAuthority(auth, n)
 		}
-		if err == nil && (auth.Access().Catalog.Epoch() != epoch || auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(target.Address()) != store) {
+		if err == nil &&
+			(auth.Access().Catalog.Epoch() != epoch || auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(target.Address()) != store) {
 			err = ids.ErrCatalogReplaced
 		}
 		if err == nil {

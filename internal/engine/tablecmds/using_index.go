@@ -11,7 +11,14 @@ import (
 // prepareUsingIndexMetadata prepares the primary key's NOT NULL constraints
 // (table code), then the attachment under Engine.mu; the caller holds
 // nothing.
-func prepareUsingIndexMetadata(e *core.Engine, op *session.Operation, view catalog.Read, reader catalog.DefinitionReader, parent *catalog.Relation, captured index.UsingIndexAttachment) (*index.UsingIndexPreparation, error) {
+func prepareUsingIndexMetadata(
+	e *core.Engine,
+	op *session.Operation,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	parent *catalog.Relation,
+	captured index.UsingIndexAttachment,
+) (*index.UsingIndexPreparation, error) {
 	effective := parent
 	if !captured.NotNullPrepared {
 		candidate, err := table.UsingIndexNotNullCandidate(op, view, reader, parent, captured)
@@ -28,7 +35,13 @@ func prepareUsingIndexMetadata(e *core.Engine, op *session.Operation, view catal
 // Runtime effects follow action order, but remain immutable statement candidates.
 // Row nullability is validated by the existing final effective-row ALTER scan.
 // The caller holds nothing.
-func stageUsingIndex(e *core.Engine, op *session.Operation, stage *core.CatalogStage, parent *catalog.Relation, captured index.UsingIndexAttachment) (*catalog.Relation, error) {
+func stageUsingIndex(
+	e *core.Engine,
+	op *session.Operation,
+	stage *core.CatalogStage,
+	parent *catalog.Relation,
+	captured index.UsingIndexAttachment,
+) (*catalog.Relation, error) {
 	prepared, err := prepareUsingIndexMetadata(e, op, e.StageRead(stage), core.StageDefinitions(stage), parent, captured)
 	if err != nil {
 		return nil, err

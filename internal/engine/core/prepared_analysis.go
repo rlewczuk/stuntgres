@@ -60,7 +60,14 @@ type Analysis struct {
 }
 
 func (a *Analysis) EnvironmentValid(env PreparedEnvironment) bool {
-	return a != nil && !a.NeedsReanalysis && a.Domain == env.Domain && a.Epoch == env.Epoch && a.Session == env.Session && a.Private == env.Private && a.Namespace == env.Namespace && sequence.SameEnvironment(a.Path, env.Path)
+	return a != nil &&
+		!a.NeedsReanalysis &&
+		a.Domain == env.Domain &&
+		a.Epoch == env.Epoch &&
+		a.Session == env.Session &&
+		a.Private == env.Private &&
+		a.Namespace == env.Namespace &&
+		sequence.SameEnvironment(a.Path, env.Path)
 }
 func (a *Analysis) Valid(read catalog.Read, env PreparedEnvironment) bool {
 	return a.DefinitionsValid(read, env, false)
@@ -109,7 +116,18 @@ func (analysis *Analysis) DefinitionsValid(read catalog.Read, env PreparedEnviro
 				}
 				continue
 			}
-			if installedScalarAuthorityRebind && !current.SQLType.IsHstore() && !current.SQLType.IsLquery() && (!current.SQLType.IsLtree() && !current.SQLType.IsLtxtquery()) && !current.SQLType.IsEan13() && !current.SQLType.IsIsbn() && !current.SQLType.IsIsbn13() && !current.SQLType.IsIsmn() && !current.SQLType.IsIsmn13() && !current.SQLType.IsIssn() && !current.SQLType.IsIssn13() && !current.SQLType.IsUpc() {
+			if installedScalarAuthorityRebind &&
+				!current.SQLType.IsHstore() &&
+				!current.SQLType.IsLquery() &&
+				(!current.SQLType.IsLtree() && !current.SQLType.IsLtxtquery()) &&
+				!current.SQLType.IsEan13() &&
+				!current.SQLType.IsIsbn() &&
+				!current.SQLType.IsIsbn13() &&
+				!current.SQLType.IsIsmn() &&
+				!current.SQLType.IsIsmn13() &&
+				!current.SQLType.IsIssn() &&
+				!current.SQLType.IsIssn13() &&
+				!current.SQLType.IsUpc() {
 				return false
 			}
 			old := analysis.Types[dep.Ref.Address]

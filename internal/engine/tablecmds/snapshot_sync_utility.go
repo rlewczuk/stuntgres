@@ -13,7 +13,17 @@ import (
 // The historical row frontier is not an expression snapshot. Collect possible
 // cooked execution before the genuine first runtime preflight/Eval, preserving
 // the sole-stage parent's evaluation versus later-child binding/error order.
-func prepareAlterExpressionSnapshot(scope *core.StatementScope, read catalog.Read, next *catalog.Relation, additions []table.AddedColumn, transformations []index.ColumnTransformation, generations []int32, addedIndexes []ids.ObjectAddress, rowWork, execute bool, checks ...[]catalog.CheckConstraint) error {
+func prepareAlterExpressionSnapshot(
+	scope *core.StatementScope,
+	read catalog.Read,
+	next *catalog.Relation,
+	additions []table.AddedColumn,
+	transformations []index.ColumnTransformation,
+	generations []int32,
+	addedIndexes []ids.ObjectAddress,
+	rowWork, execute bool,
+	checks ...[]catalog.CheckConstraint,
+) error {
 	e := scope.Engine()
 	e.Mu.Lock()
 	for _, added := range additions {

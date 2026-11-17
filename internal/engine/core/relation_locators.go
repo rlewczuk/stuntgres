@@ -11,7 +11,11 @@ import (
 // indexes. Metadata-only projections may replace a Go store without replacing
 // its physical incarnation; rewritten supplies the admitted publication intent.
 // Caller holds Engine.mu; every allocation precedes publication mutations.
-func (e *Engine) prepareReplacementLocatorsLocked(next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, rewritten func(ids.ObjectAddress) bool) (*catalog.State, error) {
+func (e *Engine) prepareReplacementLocatorsLocked(
+	next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	rewritten func(ids.ObjectAddress) bool,
+) (*catalog.State, error) {
 	if next == nil {
 		return nil, nil
 	}

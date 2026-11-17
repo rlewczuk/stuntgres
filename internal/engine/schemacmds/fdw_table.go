@@ -13,7 +13,13 @@ import (
 // executor. Both phases belong to one statement journal, so a kind/validator
 // failure cannot publish the ordinary prefix. Called with Engine.Mu held;
 // every path releases it through AlterTableAndUnlock before foreign callbacks.
-func AlterTableColumnOptionsAndUnlock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, s *parser.AlterTable, count int) (core.Result, error) {
+func AlterTableColumnOptionsAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	s *parser.AlterTable,
+	count int,
+) (core.Result, error) {
 	if count != 0 {
 		return tablecmds.AlterTableAndUnlock(e, scope, scope.Op, auth, s, count, nil, nil)
 	}

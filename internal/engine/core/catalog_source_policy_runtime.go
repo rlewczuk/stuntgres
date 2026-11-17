@@ -34,7 +34,9 @@ func (c *catalogCapture) captureShmemAllocationsLocked() (captureFinish, error) 
 	// The common query manifest has already admitted view SELECT. Its
 	// backing routine has independent current EXECUTE authority; no
 	// provider or simulated row is evaluated before this check.
-	if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege}); err != nil {
+	if err := auth.Check(
+		access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege},
+	); err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles

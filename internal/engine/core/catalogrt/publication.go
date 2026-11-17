@@ -13,8 +13,20 @@ import (
 // VisitPublicationTables bridges domain resolution to the low catalog producer.
 // The caller holds Engine.Mu and supplies its exact captured authorization root;
 // the callback only serializes borrowed immutable facts, never external I/O.
-func (r Runtime) VisitPublicationTables(ctx context.Context, view catalog.Read, p *catalog.Publication, visit func(pgcatalog.PublicationTableFact) error) error {
-	if ctx == nil || r.catalogOwner() == nil || r.View.CatalogOwner != r.catalogOwner() || view.CatalogOwner() != r.View.CatalogOwner || view != r.View.Catalog || p == nil || view.Get(p.Address()) != p || visit == nil {
+func (r Runtime) VisitPublicationTables(
+	ctx context.Context,
+	view catalog.Read,
+	p *catalog.Publication,
+	visit func(pgcatalog.PublicationTableFact) error,
+) error {
+	if ctx == nil ||
+		r.catalogOwner() == nil ||
+		r.View.CatalogOwner != r.catalogOwner() ||
+		view.CatalogOwner() != r.View.CatalogOwner ||
+		view != r.View.Catalog ||
+		p == nil ||
+		view.Get(p.Address()) != p ||
+		visit == nil {
 		return fmt.Errorf("stuntgres: invalid publication membership capture")
 	}
 	if err := ctx.Err(); err != nil {
@@ -41,7 +53,12 @@ func (r Runtime) VisitPublicationTables(ctx context.Context, view catalog.Read, 
 
 // PublicationTableMetadata projects the selected relation's direct mapping.
 // DML-effective ancestry coverage must not suppress its inquiry metadata.
-func PublicationTableMetadata(ctx context.Context, view catalog.Read, p *catalog.Publication, relation *catalog.Relation) (pgcatalog.PublicationTableFact, error) {
+func PublicationTableMetadata(
+	ctx context.Context,
+	view catalog.Read,
+	p *catalog.Publication,
+	relation *catalog.Relation,
+) (pgcatalog.PublicationTableFact, error) {
 	fact := pgcatalog.PublicationTableFact{Relation: relation}
 	if err := ctx.Err(); err != nil {
 		return fact, err

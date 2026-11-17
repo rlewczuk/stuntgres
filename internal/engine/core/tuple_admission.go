@@ -166,7 +166,10 @@ func (s *StatementScope) tupleStageAndLock(ref ids.ObjectRef, rows []storage.Row
 // computed for another physical tuple is never accepted against its successor.
 // Stable crosschecks and movement failures retain their canonical SQL errors.
 func (s *StatementScope) checkTupleProposalLocked(ref ids.ObjectRef, expected storage.RowVersion, hint int) error {
-	latest, err := dml.LatestUpdateRow(s.latestRowSourceLocked(s.Engine(), ref.Address), dml.RowRequest{Ref: ref, Row: expected.Row, Physical: expected.Version, Own: expected.Born == 0 && !expected.ForcedFrozen, Hint: hint})
+	latest, err := dml.LatestUpdateRow(
+		s.latestRowSourceLocked(s.Engine(), ref.Address),
+		dml.RowRequest{Ref: ref, Row: expected.Row, Physical: expected.Version, Own: expected.Born == 0 && !expected.ForcedFrozen, Hint: hint},
+	)
 	if err != nil {
 		return err
 	}

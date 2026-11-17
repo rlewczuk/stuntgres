@@ -131,7 +131,12 @@ func columnStatsSummary(source *catalog.Relation, fact *storage.ColumnStatistics
 			}
 		}
 		if item.kind == 2 && len(fact.Histogram) != 0 {
-			value, err := sqltype.StatisticArrayValue(source.Columns[base+5].Usage.Type, fact.Usage, []sqltype.ArrayDimension{{Lower: 1, Length: int32(len(fact.Histogram))}}, fact.Histogram)
+			value, err := sqltype.StatisticArrayValue(
+				source.Columns[base+5].Usage.Type,
+				fact.Usage,
+				[]sqltype.ArrayDimension{{Lower: 1, Length: int32(len(fact.Histogram))}},
+				fact.Histogram,
+			)
 			if err != nil {
 				return err
 			}

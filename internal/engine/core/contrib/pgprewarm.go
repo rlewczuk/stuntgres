@@ -18,7 +18,10 @@ import (
 
 func pgPrewarmAuthority[A Authority](auth A, n plan.InstalledPgPrewarmExpr) error {
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Domain() != view.Catalog.CatalogOwner().Domain ||
+		n.Ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
@@ -91,7 +94,10 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 	if err == nil {
 		err = pgPrewarmAuthority(auth, n)
 	}
-	if err == nil && (h.CatalogEpochLocked() != epoch || auth.Access().Catalog.Get(target.Address()) != target || parent != nil && auth.Access().Catalog.Get(parent.Address()) != parent) {
+	if err == nil &&
+		(h.CatalogEpochLocked() != epoch ||
+			auth.Access().Catalog.Get(target.Address()) != target ||
+			parent != nil && auth.Access().Catalog.Get(parent.Address()) != parent) {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil {
@@ -250,9 +256,17 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 		if err == nil {
 			err = pgPrewarmAuthority(auth, n)
 		}
-		valid := err == nil && h.CatalogEpochLocked() == epoch && auth.Access().Catalog.Get(target.Address()) == target && h.PrivateStorageLocked(address) == store && (parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
+		valid := err == nil &&
+			h.CatalogEpochLocked() == epoch &&
+			auth.Access().Catalog.Get(target.Address()) == target &&
+			h.PrivateStorageLocked(address) == store &&
+			(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
 		if valid && store != nil {
-			valid = store.Generation == generation && storage.SameVersionRoot(store.Versions, roots) && store.Ends == ends && store.Headers == headers && store.Auxiliary == auxiliary
+			valid = store.Generation == generation &&
+				storage.SameVersionRoot(store.Versions, roots) &&
+				store.Ends == ends &&
+				store.Headers == headers &&
+				store.Auxiliary == auxiliary
 		}
 		if valid && generator != nil {
 			valid = h.SequenceGeneratorLocked(target.Address()) == generator

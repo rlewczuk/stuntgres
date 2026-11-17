@@ -29,7 +29,9 @@ func (h *extensionHost) ScriptView(owner authorization.PrincipalRef, namespace i
 	}
 	// The manifest is owned by this call. Qualify only its destination; body
 	// lookup uses the same ordinary namespace authority as all other bindings.
-	declaration.Name = parser.ObjectName{Parts: []parser.Identifier{{Text: auth.Catalog.MustNamespace(namespace).Name()}, declaration.Name.Parts[len(declaration.Name.Parts)-1]}}
+	declaration.Name = parser.ObjectName{
+		Parts: []parser.Identifier{{Text: auth.Catalog.MustNamespace(namespace).Name()}, declaration.Name.Parts[len(declaration.Name.Parts)-1]},
+	}
 	old, err := view.CreateTarget(auth.View, auth, declaration, ns, ids.ObjectRef{})
 	if err != nil {
 		return nil, err
@@ -53,6 +55,8 @@ func (h *extensionHost) ScriptView(owner authorization.PrincipalRef, namespace i
 			return nil, err
 		}
 	}
-	address := h.Stage.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: declaration.Name.Parts[len(declaration.Name.Parts)-1].Text})
+	address := h.Stage.LookupName(
+		ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: declaration.Name.Parts[len(declaration.Name.Parts)-1].Text},
+	)
 	return e.StageRead(h.Stage).MustRelation(address), nil
 }

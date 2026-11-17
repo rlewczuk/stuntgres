@@ -175,7 +175,13 @@ func ExecuteRule(e *core.Engine, scope *core.StatementScope, stmt parser.Stateme
 		if len(qualification.TableQueries) != 0 {
 			admissions = append(admissions, qualification)
 		}
-		retain(exec.Leaf{Ref: event.LockedRef, Relation: event.LockedDescriptor.(*catalog.Relation), Storage: e.PrivateStorageLocked(scope.PendingCatalog(), event.LockedRef.Address)})
+		retain(
+			exec.Leaf{
+				Ref:      event.LockedRef,
+				Relation: event.LockedDescriptor.(*catalog.Relation),
+				Storage:  e.PrivateStorageLocked(scope.PendingCatalog(), event.LockedRef.Address),
+			},
+		)
 		if err := holdBinding(condition); err != nil {
 			return fail(err)
 		}
@@ -189,7 +195,15 @@ func ExecuteRule(e *core.Engine, scope *core.StatementScope, stmt parser.Stateme
 				}
 				targets = append(targets, scope.MutationTarget)
 				e.Mu.Lock()
-				scope.QuerySources = append(scope.QuerySources, exec.Leaf{Ref: scope.LockedRef, Relation: scope.LockedDescriptor.(*catalog.Relation), Only: table.SourceOnly(command), Storage: e.PrivateStorageLocked(scope.PendingCatalog(), scope.LockedRef.Address)})
+				scope.QuerySources = append(
+					scope.QuerySources,
+					exec.Leaf{
+						Ref:      scope.LockedRef,
+						Relation: scope.LockedDescriptor.(*catalog.Relation),
+						Only:     table.SourceOnly(command),
+						Storage:  e.PrivateStorageLocked(scope.PendingCatalog(), scope.LockedRef.Address),
+					},
+				)
 				e.Mu.Unlock()
 				return nil
 			})

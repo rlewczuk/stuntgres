@@ -24,7 +24,12 @@ func (f materializedSourceFence) CurrentLocked(e *Engine, _ *session.Journal) er
 }
 
 func (e *Engine) materializedSourceFenceCurrent(f materializedSourceFence) bool {
-	if f.ref.Domain() != e.Catalog.Domain || f.ref.Epoch != e.Catalog.State.Epoch() || f.relation == nil || f.storage == nil || f.ref.Address != f.relation.Address() || f.relation.RelationKind != catalog.MaterializedViewRelation {
+	if f.ref.Domain() != e.Catalog.Domain ||
+		f.ref.Epoch != e.Catalog.State.Epoch() ||
+		f.relation == nil ||
+		f.storage == nil ||
+		f.ref.Address != f.relation.Address() ||
+		f.relation.RelationKind != catalog.MaterializedViewRelation {
 		return false
 	}
 	current, _ := e.Catalog.State.Relation(f.ref.Address)

@@ -112,7 +112,13 @@ type analyzeForeignSample struct {
 	slots  []int
 }
 
-func (f *analyzeForeignSource) acquire(e *core.Engine, s *core.StatementScope, auth core.AuthorizationView, target int, verbose bool) (*analyzeForeignSample, error) {
+func (f *analyzeForeignSource) acquire(
+	e *core.Engine,
+	s *core.StatementScope,
+	auth core.AuthorizationView,
+	target int,
+	verbose bool,
+) (*analyzeForeignSample, error) {
 	e.Mu.Lock()
 	current, importer, exporter, request, err := f.captureSourceLocked(e, s, auth)
 	e.Mu.Unlock()
@@ -121,7 +127,10 @@ func (f *analyzeForeignSource) acquire(e *core.Engine, s *core.StatementScope, a
 	}
 	s.ReleaseReplacementRead()
 	if verbose {
-		s.Op.EmitNotice(session.LevelInfo, sqlstate.Error{Severity: "INFO", SeverityUnlocalized: "INFO", Code: "00000", Message: fmt.Sprintf(`analyzing "%s"`, f.qualified)})
+		s.Op.EmitNotice(
+			session.LevelInfo,
+			sqlstate.Error{Severity: "INFO", SeverityUnlocalized: "INFO", Code: "00000", Message: fmt.Sprintf(`analyzing "%s"`, f.qualified)},
+		)
 	}
 	sample, err := f.info.AcquireSampleRows(s.Op.Context(), exec.CopyForeignRequest(request), target)
 	if err != nil {
@@ -130,7 +139,10 @@ func (f *analyzeForeignSource) acquire(e *core.Engine, s *core.StatementScope, a
 	if err := s.Op.Context().Err(); err != nil {
 		return nil, err
 	}
-	if len(sample.Rows) > target || !validForeignEstimate(sample.TotalRows) || !validForeignEstimate(sample.TotalDeadRows) || !validForeignEstimate(sample.TotalPages) {
+	if len(sample.Rows) > target ||
+		!validForeignEstimate(sample.TotalRows) ||
+		!validForeignEstimate(sample.TotalDeadRows) ||
+		!validForeignEstimate(sample.TotalPages) {
 		return nil, fmt.Errorf("stuntgres: invalid foreign ANALYZE sample")
 	}
 	e.Mu.Lock()
@@ -146,12 +158,22 @@ func (f *analyzeForeignSource) acquire(e *core.Engine, s *core.StatementScope, a
 	for i, attribute := range request.RequiredAttributes {
 		slots[i] = f.relation.IndexForAttribute(attribute)
 	}
-	return &analyzeForeignSample{ForeignSample: sample, source: &exec.ForeignQuerySource{Wrapper: f.wrapper, Request: request, Columns: f.relation.Columns, ImportValue: importer, ExportValue: exporter}, slots: slots}, nil
+	return &analyzeForeignSample{
+		ForeignSample: sample,
+		source:        &exec.ForeignQuerySource{Wrapper: f.wrapper, Request: request, Columns: f.relation.Columns, ImportValue: importer, ExportValue: exporter},
+		slots:         slots,
+	}, nil
 }
 
 // captureSourceLocked is the lock window of acquire.
 // Engine.Mu is held on entry and on every return.
-func (f *analyzeForeignSource) captureSourceLocked(e *core.Engine, s *core.StatementScope, auth core.AuthorizationView) (core.AuthorizationView, exec.ForeignValueImporter, exec.ForeignValueExporter, catalog.ForeignRequest, error) {
+func (f *analyzeForeignSource) captureSourceLocked(e *core.Engine, s *core.StatementScope, auth core.AuthorizationView) (
+	core.AuthorizationView,
+	exec.ForeignValueImporter,
+	exec.ForeignValueExporter,
+	catalog.ForeignRequest,
+	error,
+) {
 	current, err := e.AuthorizationLocked(s.Op)
 	if err == nil && (current.Catalog.State() != auth.Catalog.State() || current.Roles != auth.Roles) {
 		err = ids.ErrCatalogReplaced
@@ -210,7 +232,13 @@ func (r *analyzeRun) collectForeign(f *analyzeForeignSource, options table.Analy
 	if sample.TotalRows == 0 {
 		columns = nil
 	}
-	pass := &analyzeForeignPass{evaluation: exec.Context{EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.Op.Context()), Host: core.HostOf(s), Catalog: auth.Catalog, Input: s.Input, Output: s.Output}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &r.auth}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}}
+	pass := &analyzeForeignPass{
+		evaluation: exec.Context{
+			EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.Op.Context()), Host: core.HostOf(s), Catalog: auth.Catalog, Input: s.Input, Output: s.Output},
+			EvalAdmission: exec.EvalAdmission{RoutineAuthority: &r.auth},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		},
+	}
 	// Domain input belongs to this detached pass's captured live authority,
 	// not the statement's uninitialized generic utility-domain evaluator.
 	pass.evaluation.Input.DomainChecks = &pass.evaluation
@@ -252,7 +280,12 @@ func (r *analyzeRun) collectForeign(f *analyzeForeignSource, options table.Analy
 		}
 	}
 	pass.statistics = stats
-	pass.foreign = &storage.ForeignAnalyzeStatistics{SampleRows: count, TotalRows: sample.TotalRows, TotalDeadRows: sample.TotalDeadRows, TotalPages: sample.TotalPages}
+	pass.foreign = &storage.ForeignAnalyzeStatistics{
+		SampleRows:    count,
+		TotalRows:     sample.TotalRows,
+		TotalDeadRows: sample.TotalDeadRows,
+		TotalPages:    sample.TotalPages,
+	}
 	return pass, nil
 }
 

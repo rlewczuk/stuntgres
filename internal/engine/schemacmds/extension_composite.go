@@ -11,7 +11,13 @@ import (
 
 // Composite uses the same allocator and reciprocal row-type construction as
 // CREATE TYPE, without SQL reentry while the extension stage mutex is held.
-func (h *extensionHost) Composite(ns ids.ObjectAddress, name string, owner authorization.PrincipalRef, columns []catalog.Column, membership ids.ObjectAddress) (*catalog.Type, *catalog.Type, error) {
+func (h *extensionHost) Composite(
+	ns ids.ObjectAddress,
+	name string,
+	owner authorization.PrincipalRef,
+	columns []catalog.Column,
+	membership ids.ObjectAddress,
+) (*catalog.Type, *catalog.Type, error) {
 	available, err := h.DisplaceAssociatedArray(ns, name)
 	if err != nil {
 		return nil, nil, err

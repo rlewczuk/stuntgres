@@ -40,7 +40,15 @@ type sqlRoutineAnalysis struct {
 }
 
 // InvokeSQLRoutine runs a SQL-language routine body inside the statement.
-func (h *statementHost) InvokeSQLRoutine(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, accepted *exec.AcceptedDefaultInvocation, initialized exec.RoutineInitializationCall) (sqltype.Value, error) {
+func (h *statementHost) InvokeSQLRoutine(
+	d *catalog.Procedure,
+	frame *proc.Frame,
+	resultUsage sqltype.Usage,
+	inputCollation sqltype.CollationRef,
+	assignmentPlanning, constantPlanning bool,
+	accepted *exec.AcceptedDefaultInvocation,
+	initialized exec.RoutineInitializationCall,
+) (sqltype.Value, error) {
 	admission, err := h.initializedSQLRoutineAdmission(d, initialized)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -59,7 +67,14 @@ func (h *statementHost) InvokeSQLRoutine(d *catalog.Procedure, frame *proc.Frame
 	})
 }
 
-func (h *statementHost) InvokeSQLRoutineSet(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, collation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, initialized exec.RoutineInitializationCall) ([]sqltype.Value, error) {
+func (h *statementHost) InvokeSQLRoutineSet(
+	d *catalog.Procedure,
+	frame *proc.Frame,
+	resultUsage sqltype.Usage,
+	collation sqltype.CollationRef,
+	assignmentPlanning, constantPlanning bool,
+	initialized exec.RoutineInitializationCall,
+) ([]sqltype.Value, error) {
 	var values []sqltype.Value
 	admission, err := h.initializedSQLRoutineAdmission(d, initialized)
 	if err != nil {
@@ -99,7 +114,14 @@ func (h *statementHost) initializedSQLRoutineAdmission(d *catalog.Procedure, cal
 // InvokeAggregateRoutine supplies only the aggregate owner's support EXECUTE.
 // SQL/PL/host bodies still run in the invoking scope, with its ordinary caller
 // identity and relation rights.
-func (h *statementHost) InvokeAggregateRoutine(ctx context.Context, d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, owner *catalog.Procedure, collation sqltype.CollationRef) (sqltype.Value, error) {
+func (h *statementHost) InvokeAggregateRoutine(
+	ctx context.Context,
+	d *catalog.Procedure,
+	frame *proc.Frame,
+	resultUsage sqltype.Usage,
+	owner *catalog.Procedure,
+	collation sqltype.CollationRef,
+) (sqltype.Value, error) {
 	s := h.scope()
 	if ctx.Value(aggregateInvocationKey{}) != s {
 		s.run.gateOnce.Do(func() { s.run.gate = make(chan struct{}, 1) })
@@ -131,7 +153,15 @@ const (
 
 // invokeSQLRoutine borrows the admitted operation/transaction. It never acquires
 // a driver connection, starts a root command, calls Finish or ends the operation.
-func (parent *StatementScope) invokeSQLRoutine(d *catalog.Procedure, frame *proc.Frame, resultUsage sqltype.Usage, supportOwner *catalog.Procedure, inputCollation sqltype.CollationRef, assignmentPlanning, constantPlanning bool, values *[]sqltype.Value) (value sqltype.Value, err error) {
+func (parent *StatementScope) invokeSQLRoutine(
+	d *catalog.Procedure,
+	frame *proc.Frame,
+	resultUsage sqltype.Usage,
+	supportOwner *catalog.Procedure,
+	inputCollation sqltype.CollationRef,
+	assignmentPlanning, constantPlanning bool,
+	values *[]sqltype.Value,
+) (value sqltype.Value, err error) {
 	return parent.executeSQLRoutine(executeSQLRoutineInput{
 		Procedure:          d,
 		Frame:              frame,
@@ -203,7 +233,13 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 				auth.State.CurrentUser = current.Owner
 			}
 			if in.Admission == explicitSQLRoutineAdmission {
-				err = auth.Check(access.Requirement{Object: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), d.Address()), Privileges: authorization.ExecutePrivilege, RoutineACLOnly: in.SupportOwner != nil})
+				err = auth.Check(
+					access.Requirement{
+						Object:         e.Catalog.Domain.Ref(auth.Catalog.Epoch(), d.Address()),
+						Privileges:     authorization.ExecutePrivilege,
+						RoutineACLOnly: in.SupportOwner != nil,
+					},
+				)
 			}
 		}
 	}
@@ -224,7 +260,13 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 		return value, exec.SQLRoutineStatementContext(err, d.Name(), 1)
 	}
 	if d.RoutineDefinition().Invocation != proc.OrdinaryInvocation {
-		return value, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "trigger functions can only be called as triggers", Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", d.Name())}
+		return value, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             "trigger functions can only be called as triggers",
+			Context:             fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", d.Name()),
+		}
 	}
 	if d.Strict {
 		for _, argument := range in.Frame.Parameters {
@@ -237,7 +279,11 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 		}
 	}
 	previousAtomic := parent.invocation.atomic
-	parent.invocation.atomic = previousAtomic || d.RoutineKind != catalog.ProcedureRoutine || d.SecurityDefiner || d.Configuration != nil || parent.plSubtransactionActive()
+	parent.invocation.atomic = previousAtomic ||
+		d.RoutineKind != catalog.ProcedureRoutine ||
+		d.SecurityDefiner ||
+		d.Configuration != nil ||
+		parent.plSubtransactionActive()
 	defer func() { parent.invocation.atomic = previousAtomic }()
 	leaveEnvironment, err := parent.enterRoutineEnvironment(environment)
 	if err != nil {
@@ -288,7 +334,10 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 		// Parse once for this invocation-analysis owner. Reusing immutable syntax
 		// preserves the pointer-keyed source/target occurrence manifest; command
 		// analysis still happens only as each command is reached.
-		statements, err = parser.ParseWithOptions(d.SQL.Source, parser.Options{StandardConformingStrings: true, ClosedRoutineFormals: true, FormalCount: len(d.SQL.Inputs)})
+		statements, err = parser.ParseWithOptions(
+			d.SQL.Source,
+			parser.Options{StandardConformingStrings: true, ClosedRoutineFormals: true, FormalCount: len(d.SQL.Inputs)},
+		)
 		if err != nil {
 			return value, sqlRoutineInitializationError(err, d, nil, 0)
 		}
@@ -301,8 +350,19 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 		return value, exec.SQLRoutineStatementContext(failure, d.Name(), 1)
 	}
 	signature := proc.InvocationSignature{Inputs: in.Frame.Inputs, Result: in.ResultUsage}
-	if retained.definition != d.SQL || retained.name != d.Name() || retained.inputCollation != inputCollation || !retained.signature.Equal(signature) || len(retained.descriptions) != len(statements) {
-		retained = sqlRoutineAnalysis{definition: d.SQL, name: d.Name(), statements: statements, descriptions: make([]Description, len(statements)), inputCollation: inputCollation, signature: signature}
+	if retained.definition != d.SQL ||
+		retained.name != d.Name() ||
+		retained.inputCollation != inputCollation ||
+		!retained.signature.Equal(signature) ||
+		len(retained.descriptions) != len(statements) {
+		retained = sqlRoutineAnalysis{
+			definition:     d.SQL,
+			name:           d.Name(),
+			statements:     statements,
+			descriptions:   make([]Description, len(statements)),
+			inputCollation: inputCollation,
+			signature:      signature,
+		}
 		retained.activation, err = d.SQL.Specialize(signature)
 		if err != nil {
 			return value, exec.SQLRoutineStatementContext(err, d.Name(), 1)
@@ -316,7 +376,22 @@ func (parent *StatementScope) executeSQLRoutine(in executeSQLRoutineInput) (valu
 		live.statement = i + 1
 		terminal := i == len(statements)-1 && !d.SQL.Void()
 		binding := initializing
-		value, err = parent.executeSQLRoutineCommand(d, retained.activation, program, in.Frame, statement, i, terminal, read, &retained.descriptions[i], in.ResultUsage, inputCollation, in.AssignmentPlanning, in.Values, &binding)
+		value, err = parent.executeSQLRoutineCommand(
+			d,
+			retained.activation,
+			program,
+			in.Frame,
+			statement,
+			i,
+			terminal,
+			read,
+			&retained.descriptions[i],
+			in.ResultUsage,
+			inputCollation,
+			in.AssignmentPlanning,
+			in.Values,
+			&binding,
+		)
 		if err != nil {
 			// Classify a genuine user cancel while the reached SQL frame still
 			// owns its context. Aggregate support also retains its statement
@@ -362,7 +437,13 @@ func sqlRoutineInitializationError(err error, d *catalog.Procedure, statements [
 	if ordinal != 0 {
 		phase = "statement " + strconv.Itoa(ordinal)
 	}
-	if d.RoutineKind == catalog.FunctionRoutine && !d.SecurityDefiner && d.Configuration == nil && !d.SQL.ReturnsSet && d.SQL.Result.Type.ID() != 2249 && !d.SQL.Result.Type.BaseType().IsComposite() && (ordinal == 0 || len(statements) == 1) {
+	if d.RoutineKind == catalog.FunctionRoutine &&
+		!d.SecurityDefiner &&
+		d.Configuration == nil &&
+		!d.SQL.ReturnsSet &&
+		d.SQL.Result.Type.ID() != 2249 &&
+		!d.SQL.Result.Type.BaseType().IsComposite() &&
+		(ordinal == 0 || len(statements) == 1) {
 		phase = "during inlining"
 		var terminalFailure *sqlRoutineTerminalError
 		if ordinal != 0 && errors.As(err, &terminalFailure) && !terminalFailure.simple {
@@ -377,7 +458,22 @@ func sqlRoutineInitializationError(err error, d *catalog.Procedure, statements [
 	return sqlstate.WithDiagnostic(err, &next)
 }
 
-func (s *StatementScope) executeSQLRoutineCommand(d *catalog.Procedure, activation *proc.Definition, program *stored.RoutineProgram, frame *proc.Frame, statement parser.Statement, index int, terminal bool, read catalog.Read, retained *Description, resultUsage sqltype.Usage, inputCollation sqltype.CollationRef, assignmentPlanning bool, values *[]sqltype.Value, initializing *bool) (value sqltype.Value, err error) {
+func (s *StatementScope) executeSQLRoutineCommand(
+	d *catalog.Procedure,
+	activation *proc.Definition,
+	program *stored.RoutineProgram,
+	frame *proc.Frame,
+	statement parser.Statement,
+	index int,
+	terminal bool,
+	read catalog.Read,
+	retained *Description,
+	resultUsage sqltype.Usage,
+	inputCollation sqltype.CollationRef,
+	assignmentPlanning bool,
+	values *[]sqltype.Value,
+	initializing *bool,
+) (value sqltype.Value, err error) {
 	if err := s.parallelExecutionEligibility(statement); err != nil {
 		return value, err
 	}
@@ -452,10 +548,15 @@ func (s *StatementScope) executeSQLRoutineCommand(d *catalog.Procedure, activati
 		count = s.Expected.Parameters.Count
 	}
 	*initializing = false
-	result, err := e.executeStatement(s, statement, count, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		copy(dst, frame.Parameters)
-		return nil
-	})
+	result, err := e.executeStatement(
+		s,
+		statement,
+		count,
+		func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			copy(dst, frame.Parameters)
+			return nil
+		},
+	)
 	if err != nil {
 		return value, err
 	}
@@ -578,7 +679,16 @@ func (s *StatementScope) admitSQLRoutineCommand(d *catalog.Procedure, program *s
 	b = commands.Commands[0].Binding
 	if len(commands.Commands) == 1 {
 		physical := view.PhysicalBinding(b)
-		s.installRuleScratch(newCommandState(StatementMutation{Statement: action.Syntax()}, physical.Ref, physical.Relation, physical.Storage, view.ViewWriteOf(b.ViewWrite), b.QuerySources))
+		s.installRuleScratch(
+			newCommandState(
+				StatementMutation{Statement: action.Syntax()},
+				physical.Ref,
+				physical.Relation,
+				physical.Storage,
+				view.ViewWriteOf(b.ViewWrite),
+				b.QuerySources,
+			),
+		)
 	}
 	s.sqlRoutine.binding = &b
 	e.Mu.Unlock()
@@ -587,7 +697,13 @@ func (s *StatementScope) admitSQLRoutineCommand(d *catalog.Procedure, program *s
 
 // Query demand is selected before opening producers. Sort/aggregate semantics
 // remain query-owned; only unnecessary later projected output is not requested.
-func finalizeSQLRoutineQuery(ctx context.Context, root plan.Node, source *exec.Source, parameters []sqltype.Value, scalar bool) (rows exec.RowResult, count int, err error) {
+func finalizeSQLRoutineQuery(
+	ctx context.Context,
+	root plan.Node,
+	source *exec.Source,
+	parameters []sqltype.Value,
+	scalar bool,
+) (rows exec.RowResult, count int, err error) {
 	defer source.Close()
 	defer func() {
 		finishErr := exec.FinishForeignSources(ctx, source)
@@ -603,7 +719,13 @@ func finalizeSQLRoutineQuery(ctx context.Context, root plan.Node, source *exec.S
 		return nil, 0, fmt.Errorf("invalid scalar SQL routine projection")
 	}
 	exec.AdmitScan(root, source)
-	state := exec.State{Source: source, SourceMode: exec.SourceReusable, Parameters: parameters, Locking: source.Locks != nil, HashFilter: exec.HashQueryFilter(root)}
+	state := exec.State{
+		Source:     source,
+		SourceMode: exec.SourceReusable,
+		Parameters: parameters,
+		Locking:    source.Locks != nil,
+		HashFilter: exec.HashQueryFilter(root),
+	}
 	state.CapturePlannerAdmission()
 	defer state.ReleaseMemberships()
 	if scope := ScopeOf(source.LiveHost()); scope != nil {

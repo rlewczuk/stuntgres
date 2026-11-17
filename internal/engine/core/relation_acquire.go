@@ -442,7 +442,9 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		_, viewDefinition := authorityStmt.(*parser.CreateView)
 		if !copyTarget && (mode == lock.AccessShare || mode == lock.RowShare || mode == lock.RowExclusive) && (!execute || s.Expected == nil || viewDefinition) {
 			var diagnostic *sqlstate.Error
-			if errors.As(err, &diagnostic) && (diagnostic.Code == "55P03" || diagnostic.Code == "40P01" || diagnostic.Code == "25P04" || diagnostic.Code == "57P01") && name.Parts[0].Pos.Character > 0 {
+			if errors.As(err, &diagnostic) &&
+				(diagnostic.Code == "55P03" || diagnostic.Code == "40P01" || diagnostic.Code == "25P04" || diagnostic.Code == "57P01") &&
+				name.Parts[0].Pos.Character > 0 {
 				copy := *diagnostic
 				copy.Position = strconv.Itoa(name.Parts[0].Pos.Character)
 				return &copy
@@ -536,7 +538,10 @@ func (s *StatementScope) acquireRelationTarget(stmt, authorityStmt parser.Statem
 		s.prepared.changedDuringAdmission = true
 	}
 	if source {
-		s.QuerySources = append(s.QuerySources, exec.Leaf{Ref: ref, Relation: descriptor, Only: table.SourceOnly(stmt), Storage: e.PrivateStorageLocked(s.PendingCatalog(), ref.Address)})
+		s.QuerySources = append(
+			s.QuerySources,
+			exec.Leaf{Ref: ref, Relation: descriptor, Only: table.SourceOnly(stmt), Storage: e.PrivateStorageLocked(s.PendingCatalog(), ref.Address)},
+		)
 	} else {
 		s.LockedRef = ref
 		s.LockedDescriptor = descriptor
@@ -684,7 +689,11 @@ func (s *StatementScope) validateActiveMutationLocked(e *Engine) error {
 	} else if s.LockedStorage != nil {
 		relation, ok := current.(*catalog.Relation)
 		captured, capturedOK := s.LockedDescriptor.(*catalog.Relation)
-		if !ok || !capturedOK || s.LockedRef.Address.SubID != 0 || e.PrivateStorageLocked(s.PendingCatalog(), s.LockedRef.Address) != s.LockedStorage || !index.SameRelationRowShape(captured, relation) {
+		if !ok ||
+			!capturedOK ||
+			s.LockedRef.Address.SubID != 0 ||
+			e.PrivateStorageLocked(s.PendingCatalog(), s.LockedRef.Address) != s.LockedStorage ||
+			!index.SameRelationRowShape(captured, relation) {
 			return ids.ErrCatalogReplaced
 		}
 	} else if current != s.LockedDescriptor {

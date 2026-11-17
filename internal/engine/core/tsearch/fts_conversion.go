@@ -18,7 +18,15 @@ import (
 // when omitted. Engine.Mu precedes the effective settings mutex. Parser,
 // dictionary and notice callbacks run detached; runtime demand follows the
 // actual ordered chain, never every mapping or a category prewarm.
-func Convert[A Authority[A]](h Host[A], ctx context.Context, kind fts.ConversionKind, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (out sqltype.Value, err error) {
+func Convert[A Authority[A]](
+	h Host[A],
+	ctx context.Context,
+	kind fts.ConversionKind,
+	explicit bool,
+	value sqltype.Value,
+	text string,
+	result *sqltype.Descriptor,
+) (out sqltype.Value, err error) {
 	mark := h.MarkDictionaryInitialization()
 	defer func() {
 		if err != nil {
@@ -141,7 +149,16 @@ func (c Capture[A]) WalkDocument(ctx context.Context, h Host[A], input string) (
 func (c Capture[A]) walk(ctx context.Context, h Host[A], input string, position *int, emit func(fts.LexicalPosition), document *fts.HeadlineBuilder) error {
 	parser, config, capture := c.parser, c.config, c.acquisition
 	noticeLong := func() {
-		h.Operation().EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "54000", Message: "word is too long to be indexed", Detail: "Words longer than 2047 characters are ignored."})
+		h.Operation().EmitNotice(
+			session.LevelNotice,
+			sqlstate.Error{
+				Severity:            "NOTICE",
+				SeverityUnlocalized: "NOTICE",
+				Code:                "54000",
+				Message:             "word is too long to be indexed",
+				Detail:              "Words longer than 2047 characters are ignored.",
+			},
+		)
 	}
 	tokens, err := parser.Parse(ctx, input)
 	if err != nil {

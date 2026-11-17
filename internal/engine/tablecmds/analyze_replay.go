@@ -37,7 +37,13 @@ func (segment *analyzeSegment) eachNative(ctx context.Context, yield func([]sqlt
 	return ctx.Err()
 }
 
-func (r *analyzeRun) buildExtended(evaluation *exec.Context, input *capturedExtendedInput, inherited bool, visits []*analyzeSegment, sampled *float64) (*storage.ExtendedStatistics, error) {
+func (r *analyzeRun) buildExtended(
+	evaluation *exec.Context,
+	input *capturedExtendedInput,
+	inherited bool,
+	visits []*analyzeSegment,
+	sampled *float64,
+) (*storage.ExtendedStatistics, error) {
 	captured := input.ExtendedInput
 	captured.Key.Inherited = inherited
 	captured.SamplePopulation = sampled

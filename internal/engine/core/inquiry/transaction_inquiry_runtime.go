@@ -77,7 +77,13 @@ func TransactionMembers(h SessionHost, xid uint32, result *sqltype.Descriptor) (
 	return rows, nil
 }
 func commitTimestampDisabled() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "could not get commit timestamp data", Hint: `Make sure the configuration parameter "track_commit_timestamp" is set.`}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "55000",
+		Message:             "could not get commit timestamp data",
+		Hint:                `Make sure the configuration parameter "track_commit_timestamp" is set.`,
+	}
 }
 
 func CommitTimestamp(h SessionHost, xid uint32) (int64, uint32, bool, error) {

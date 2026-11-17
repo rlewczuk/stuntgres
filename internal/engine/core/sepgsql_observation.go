@@ -37,10 +37,17 @@ func (s *StatementScope) ObserveSepgsql(observation access.SepgsqlObservation) e
 	return nil
 }
 func (s *StatementScope) MarkSepgsqlObservations() access.SepgsqlObservationMark {
-	return access.SepgsqlObservationMark{Observations: len(s.receipts.sepgsqlObservations), Initializations: s.receipts.routineInitializationCompletion, Retirements: s.receipts.retirementCompletion}
+	return access.SepgsqlObservationMark{
+		Observations:    len(s.receipts.sepgsqlObservations),
+		Initializations: s.receipts.routineInitializationCompletion,
+		Retirements:     s.receipts.retirementCompletion,
+	}
 }
 func (s *StatementScope) RestoreSepgsqlObservations(mark access.SepgsqlObservationMark) {
-	if mark.Observations < 0 || mark.Observations > len(s.receipts.sepgsqlObservations) || mark.Initializations > s.receipts.routineInitializationCompletion || mark.Retirements > s.receipts.retirementCompletion {
+	if mark.Observations < 0 ||
+		mark.Observations > len(s.receipts.sepgsqlObservations) ||
+		mark.Initializations > s.receipts.routineInitializationCompletion ||
+		mark.Retirements > s.receipts.retirementCompletion {
 		panic("stuntgres: foreign simulated MAC observation mark")
 	}
 	clear(s.receipts.sepgsqlObservations[mark.Observations:])
@@ -86,7 +93,10 @@ func (s *StatementScope) validateSepgsqlObservations(current *catalog.State) err
 		return err
 	}
 	for _, observation := range s.receipts.sepgsqlObservations {
-		if observation.Policy != s.Engine().Sepgsql || observation.Reference != s.Engine().Catalog.Domain.Ref(current.Epoch(), observation.Reference.Address) || current.Get(observation.Reference.Address) != observation.ExpectedObject || current.SecurityLabel(observation.Key) != observation.ExpectedLabel {
+		if observation.Policy != s.Engine().Sepgsql ||
+			observation.Reference != s.Engine().Catalog.Domain.Ref(current.Epoch(), observation.Reference.Address) ||
+			current.Get(observation.Reference.Address) != observation.ExpectedObject ||
+			current.SecurityLabel(observation.Key) != observation.ExpectedLabel {
 			return catalog.Conflict{}
 		}
 	}

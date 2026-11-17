@@ -114,7 +114,13 @@ func (h DDLHost) SearchNamespaces(a ddl.Authority, name parser.ObjectName, class
 		kind = analyze.TypeLookup
 	case ids.ConversionClassID, ids.StatisticExtClassID:
 		kind = analyze.ConversionLookup
-	case ids.OperatorClassID, ids.OperatorFamilyClassID, ids.OperatorClassCatalogID, ids.TSTemplateClassID, ids.TSDictionaryClassID, ids.TSConfigurationClassID, 3601:
+	case ids.OperatorClassID,
+		ids.OperatorFamilyClassID,
+		ids.OperatorClassCatalogID,
+		ids.TSTemplateClassID,
+		ids.TSDictionaryClassID,
+		ids.TSConfigurationClassID,
+		3601:
 		kind = analyze.OperatorLookup
 	case ids.ProcedureClassID:
 		kind = analyze.FunctionLookup

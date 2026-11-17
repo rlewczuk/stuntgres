@@ -18,7 +18,13 @@ func (r Runtime) ColumnExpression(ctx context.Context, capture catalog.Read, rel
 	if capture != r.View.Catalog || relation == nil || capture.Get(relation.Address()) != relation {
 		return "", ids.ErrCatalogReplaced
 	}
-	renderer := stored.Deparser{Catalog: capture, Relation: relation, Path: r.Presentation.Path, Output: r.Presentation.Output, NonstandardStrings: r.Presentation.NonstandardStrings}
+	renderer := stored.Deparser{
+		Catalog:            capture,
+		Relation:           relation,
+		Path:               r.Presentation.Path,
+		Output:             r.Presentation.Output,
+		NonstandardStrings: r.Presentation.NonstandardStrings,
+	}
 	return renderer.SQL(ctx, expression, stored.DeparseParent{})
 }
 

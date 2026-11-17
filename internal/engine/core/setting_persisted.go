@@ -71,14 +71,25 @@ func (e *Engine) ValidatePersistedSetting(op *session.Operation, name string, in
 				return "", "", err
 			}
 			if target, exists := auth.Roles.Lookup(candidate); !exists {
-				op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42704", Message: fmt.Sprintf(`role "%s" does not exist`, candidate)})
+				op.EmitNotice(
+					session.LevelNotice,
+					sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42704", Message: fmt.Sprintf(`role "%s" does not exist`, candidate)},
+				)
 			} else {
 				allowed, err := auth.Roles.CanSetRole(auth.State.SessionUser, target.Ref)
 				if err != nil {
 					return "", "", err
 				}
 				if !allowed {
-					op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42501", Message: fmt.Sprintf(`permission will be denied to set role "%s"`, candidate)})
+					op.EmitNotice(
+						session.LevelNotice,
+						sqlstate.Error{
+							Severity:            "NOTICE",
+							SeverityUnlocalized: "NOTICE",
+							Code:                "42501",
+							Message:             fmt.Sprintf(`permission will be denied to set role "%s"`, candidate),
+						},
+					)
 				}
 			}
 		}

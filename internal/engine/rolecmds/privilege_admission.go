@@ -195,8 +195,13 @@ func admitDefaultPrivileges(s *core.StatementScope, claims []defaultPrivilegeCla
 		}
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505",
 			Message: `duplicate key value violates unique constraint "pg_default_acl_role_nsp_obj_index"`,
-			Detail:  fmt.Sprintf("Key (defaclrole, defaclnamespace, defaclobjtype)=(%d, %d, %s) already exists.", key.Creator.ID(), key.Schema.ObjectID, defaultPrivilegeClassTag(key)),
-			Schema:  "pg_catalog", Table: "pg_default_acl", Constraint: "pg_default_acl_role_nsp_obj_index"}
+			Detail: fmt.Sprintf(
+				"Key (defaclrole, defaclnamespace, defaclobjtype)=(%d, %d, %s) already exists.",
+				key.Creator.ID(),
+				key.Schema.ObjectID,
+				defaultPrivilegeClassTag(key),
+			),
+			Schema: "pg_catalog", Table: "pg_default_acl", Constraint: "pg_default_acl_role_nsp_obj_index"}
 	}
 	return nil
 }

@@ -62,11 +62,22 @@ func (h *functionHost) PublicationTables(names sqltype.Value, result *sqltype.De
 	return inquiry.PublicationTables(h.host(), names, result)
 }
 
-func (h *functionHost) CommentInquiry(ctx expr.Context, kind functions.CommentInquiryKind, values [2]sqltype.Value, provenance expr.Info, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) CommentInquiry(
+	ctx expr.Context,
+	kind functions.CommentInquiryKind,
+	values [2]sqltype.Value,
+	provenance expr.Info,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	return inquiry.CommentInquiry(h.host(), evaluation(ctx), kind, values, provenance, result)
 }
 
-func (h *functionHost) DeparseInquiry(ctx expr.Context, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) DeparseInquiry(
+	ctx expr.Context,
+	signature functions.DeparseSignature,
+	values [3]sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	return inquiry.DeparseInquiry(h.host(), evaluation(ctx), signature, values, result)
 }
 

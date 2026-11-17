@@ -35,7 +35,13 @@ func decodeAttributeStats(op *session.Operation, values []sqltype.Value, variadi
 		}
 	}
 	if count%2 != 0 {
-		return args, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "variadic arguments must be name/value pairs", Hint: "Provide an even number of variadic arguments that can be divided into pairs."}
+		return args, false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "XX000",
+			Message:             "variadic arguments must be name/value pairs",
+			Hint:                "Provide an even number of variadic arguments that can be divided into pairs.",
+		}
 	}
 	at := func(i int) sqltype.Value {
 		if variadic {
@@ -88,7 +94,10 @@ func decodeAttributeStats(op *session.Operation, values []sqltype.Value, variadi
 			case sqltype.Int4:
 				expected = "integer"
 			}
-			attributeStatsWarning(op, sqlstate.Error{Code: "01000", Message: fmt.Sprintf(`argument "%s" has type %s, expected type %s`, name, value.Type().DiagnosticName(), expected)})
+			attributeStatsWarning(
+				op,
+				sqlstate.Error{Code: "01000", Message: fmt.Sprintf(`argument "%s" has type %s, expected type %s`, name, value.Type().DiagnosticName(), expected)},
+			)
 			result = false
 			continue
 		}

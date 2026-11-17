@@ -29,7 +29,11 @@ func engineDomain(auth AuthorizationView) *ids.Domain {
 }
 
 func temporaryNamespace(auth AuthorizationView) ids.ObjectAddress {
-	if auth.Session == nil || auth.Catalog.State() == nil || auth.Session.SessionToken == (ids.SessionToken{}) || auth.Session.SessionToken.Domain() != engineDomain(auth) || session.PrivateSessionOf(auth.Session.SessionToken) != nil {
+	if auth.Session == nil ||
+		auth.Catalog.State() == nil ||
+		auth.Session.SessionToken == (ids.SessionToken{}) ||
+		auth.Session.SessionToken.Domain() != engineDomain(auth) ||
+		session.PrivateSessionOf(auth.Session.SessionToken) != nil {
 		return ids.ObjectAddress{}
 	}
 	table := func(a ids.ObjectAddress) bool {
@@ -62,11 +66,22 @@ func temporaryNamespaceInCatalog(read catalog.Read, token ids.SessionToken) ids.
 	return ids.ObjectAddress{}
 }
 
-func (e *Engine) RelationCreationNamespaceLocked(auth AuthorizationView, name parser.ObjectName, persistence string, c *session.Journal) (ids.ObjectRef, error) {
+func (e *Engine) RelationCreationNamespaceLocked(
+	auth AuthorizationView,
+	name parser.ObjectName,
+	persistence string,
+	c *session.Journal,
+) (ids.ObjectRef, error) {
 	return e.creationNamespaceStagedLocked(auth, name, persistence == "temporary", c, false)
 }
 
-func (e *Engine) creationNamespaceStagedLocked(auth AuthorizationView, name parser.ObjectName, temp bool, c *session.Journal, system bool) (ids.ObjectRef, error) {
+func (e *Engine) creationNamespaceStagedLocked(
+	auth AuthorizationView,
+	name parser.ObjectName,
+	temp bool,
+	c *session.Journal,
+	system bool,
+) (ids.ObjectRef, error) {
 	if len(name.Parts) == 2 && name.Parts[0].Text != "pg_temp" {
 		return e.creationNamespaceWithSystem(auth, name, system)
 	}
@@ -118,8 +133,21 @@ func (e *Engine) temporaryNamespaceStagedLocked(auth AuthorizationView, c *sessi
 		return ids.ObjectRef{}, err
 	}
 	owner := e.RoleStore.Domain.Principal(10)
-	ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: oid}, ObjectName: fmt.Sprintf("pg_temp_%d", auth.Session.SessionToken.ID()), ObjectRevision: rev, Owner: owner, Temporary: auth.Session.SessionToken}
-	toast := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: toastOID}, ObjectName: fmt.Sprintf("pg_toast_temp_%d", auth.Session.SessionToken.ID()), ObjectRevision: toastRevision, Owner: owner, Temporary: auth.Session.SessionToken, TemporaryToast: true}
+	ns := &catalog.Namespace{
+		ObjectAddress:  ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: oid},
+		ObjectName:     fmt.Sprintf("pg_temp_%d", auth.Session.SessionToken.ID()),
+		ObjectRevision: rev,
+		Owner:          owner,
+		Temporary:      auth.Session.SessionToken,
+	}
+	toast := &catalog.Namespace{
+		ObjectAddress:  ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: toastOID},
+		ObjectName:     fmt.Sprintf("pg_toast_temp_%d", auth.Session.SessionToken.ID()),
+		ObjectRevision: toastRevision,
+		Owner:          owner,
+		Temporary:      auth.Session.SessionToken,
+		TemporaryToast: true,
+	}
 	// NamespaceCreate invokes postcreate even for TEMP namespaces. Use the
 	// actual precreation private view and ordinary semantic hooks, before
 	// handing the pair and its labels to the prospective statement journal.
@@ -263,7 +291,17 @@ func (e *Engine) temporaryCleanupStale(stage *CatalogStage, indexes *temporarySe
 	}
 	for address, shape := range stage.RowShapes {
 		store := e.Storage.Relations[address]
-		if store != shape.Original || store == nil || store.Generation != shape.Generation || store.Ends != shape.ObservedEnds || (shape.PreservesVisibility && !shape.Rewritten && shape.Replacement != nil && shape.Replacement != shape.Original && shape.Replacement.Generation == shape.Generation && (store.Visibility != shape.ObservedVisibility || store.Auxiliary != shape.ObservedAuxiliary)) || !storage.SameVersionRoot(store.Versions, shape.Root) {
+		if store != shape.Original ||
+			store == nil ||
+			store.Generation != shape.Generation ||
+			store.Ends != shape.ObservedEnds ||
+			(shape.PreservesVisibility &&
+				!shape.Rewritten &&
+				shape.Replacement != nil &&
+				shape.Replacement != shape.Original &&
+				shape.Replacement.Generation == shape.Generation &&
+				(store.Visibility != shape.ObservedVisibility || store.Auxiliary != shape.ObservedAuxiliary)) ||
+			!storage.SameVersionRoot(store.Versions, shape.Root) {
 			return true
 		}
 	}
@@ -285,7 +323,12 @@ func (e *Engine) temporaryCleanupStale(stage *CatalogStage, indexes *temporarySe
 // The whole-root fence includes replacement predecessors and newly introduced
 // dependents. Row-only commits need not change that root: copy their current
 // storage/generator/index maps at this final publication, not at preparation.
-func (e *Engine) installTemporarySessionStageLocked(s *session.Session, stage *CatalogStage, namespaces []ids.ObjectAddress, indexes *temporarySessionIndexes) (bool, error) {
+func (e *Engine) installTemporarySessionStageLocked(
+	s *session.Session,
+	stage *CatalogStage,
+	namespaces []ids.ObjectAddress,
+	indexes *temporarySessionIndexes,
+) (bool, error) {
 	if e.Catalog.State != stage.Base.State() {
 		return false, nil
 	}
@@ -297,7 +340,16 @@ func (e *Engine) installTemporarySessionStageLocked(s *session.Session, stage *C
 	}
 	for address, shape := range stage.RowShapes {
 		store := e.Storage.Relations[address]
-		if store != shape.Original || store.Generation != shape.Generation || store.Ends != shape.ObservedEnds || (shape.PreservesVisibility && !shape.Rewritten && shape.Replacement != nil && shape.Replacement != shape.Original && shape.Replacement.Generation == shape.Generation && (store.Visibility != shape.ObservedVisibility || store.Auxiliary != shape.ObservedAuxiliary)) || !storage.SameVersionRoot(store.Versions, shape.Root) {
+		if store != shape.Original ||
+			store.Generation != shape.Generation ||
+			store.Ends != shape.ObservedEnds ||
+			(shape.PreservesVisibility &&
+				!shape.Rewritten &&
+				shape.Replacement != nil &&
+				shape.Replacement != shape.Original &&
+				shape.Replacement.Generation == shape.Generation &&
+				(store.Visibility != shape.ObservedVisibility || store.Auxiliary != shape.ObservedAuxiliary)) ||
+			!storage.SameVersionRoot(store.Versions, shape.Root) {
 			return false, nil
 		}
 	}

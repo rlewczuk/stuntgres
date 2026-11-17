@@ -144,7 +144,18 @@ func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
 	if err := foreignSavepoint(t, s.Op.Context(), 0, mark.Serial); err != nil {
 		return nil, &proc.PLExceptionCleanupError{Primary: err, Cleanup: errors.New("exception mark acquisition failed")}
 	}
-	c := &plExceptionCheckpoint{scope: s, owner: t, serial: mark.Serial, rows: exceptionRows(s.Stage.Rows), deletes: exceptionDeletes(s.Stage.Deletes), replacing: s.Stage.Replacing, ownWrites: exceptionRows(s.OwnWrites), ownDeletes: exceptionDeletes(s.OwnDeletes), completed: s.Completed, sessionCompleted: s.sessionCompleted}
+	c := &plExceptionCheckpoint{
+		scope:            s,
+		owner:            t,
+		serial:           mark.Serial,
+		rows:             exceptionRows(s.Stage.Rows),
+		deletes:          exceptionDeletes(s.Stage.Deletes),
+		replacing:        s.Stage.Replacing,
+		ownWrites:        exceptionRows(s.OwnWrites),
+		ownDeletes:       exceptionDeletes(s.OwnDeletes),
+		completed:        s.Completed,
+		sessionCompleted: s.sessionCompleted,
+	}
 	if slot := s.foreignTablesSlot; slot != nil {
 		c.foreignModifications = len(slot.modifications)
 	}
@@ -214,7 +225,14 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 		if keepJournal == nil {
 			keepJournal = mark.Catalog
 		}
-		c.pending.Catalog = e.discardWritesLocked(s.TxRef, s.PendingCatalog(), s.Stage.Rows, c.rows, keepJournal, heapDiscardDifference(s.Stage.DiscardedHeaps, c.discardedHeaps))
+		c.pending.Catalog = e.discardWritesLocked(
+			s.TxRef,
+			s.PendingCatalog(),
+			s.Stage.Rows,
+			c.rows,
+			keepJournal,
+			heapDiscardDifference(s.Stage.DiscardedHeaps, c.discardedHeaps),
+		)
 		e.Mu.Unlock()
 		restoreSavepoint(t, mark, t.Session.Settings.PrepareSavepointRestore(mark.Settings))
 		retireStatsObjects(s.Engine(), t.Session, s.TxRef.Epoch(), false, s.Catalog, c.pending.Catalog, t.Catalog)

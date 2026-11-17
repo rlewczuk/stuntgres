@@ -74,7 +74,12 @@ func (h *statementHost) TouchForeignScan(ctx context.Context, source *exec.Forei
 
 // Owner admission serializes this slice; mutexes protect only state capture and
 // fences, never application I/O. No registry or context outlives this owner.
-func (s *StatementScope) enlistForeign(ctx context.Context, source *exec.ForeignQuerySource, request *catalog.ForeignRequest, writing bool) (catalog.ForeignTransaction, error) {
+func (s *StatementScope) enlistForeign(
+	ctx context.Context,
+	source *exec.ForeignQuerySource,
+	request *catalog.ForeignRequest,
+	writing bool,
+) (catalog.ForeignTransaction, error) {
 	s.ReleaseReplacementRead()
 	if err := s.externalSQLCapability(source.Handler, request); err != nil {
 		return nil, err

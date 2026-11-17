@@ -19,7 +19,10 @@ func ExecuteRole(e *core.Engine, op *session.Operation, stmt parser.Statement, c
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	if selection, ok := stmt.(*parser.RoleSelection); ok && selection.Local && implicit {
-		op.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET LOCAL can only be used in transaction blocks"})
+		op.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET LOCAL can only be used in transaction blocks"},
+		)
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()

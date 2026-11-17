@@ -28,7 +28,11 @@ import (
 
 // CatalogDependencyPreflight calls catalogDependencyPreflight with authenticated
 // committed and candidate catalog authority.
-func CatalogDependencyPreflight(current, candidate catalog.Read, observations []session.DependencyObservation, originals map[ids.ObjectAddress]catalog.Descriptor) error {
+func CatalogDependencyPreflight(
+	current, candidate catalog.Read,
+	observations []session.DependencyObservation,
+	originals map[ids.ObjectAddress]catalog.Descriptor,
+) error {
 	return catalogDependencyPreflight(current, candidate, observations, originals)
 }
 
@@ -146,7 +150,13 @@ func StageValidateIndexMaintenance(x *CatalogStage, current *catalog.State) erro
 }
 
 // EnginePrepareQueryTableLocked calls x.prepareQueryTableLocked.
-func EnginePrepareQueryTableLocked(x *Engine, scope *StatementScope, auth AuthorizationView, s *parser.CreateQueryTable, b analyze.Binding) (*CatalogStage, *catalog.Relation, bool, error) {
+func EnginePrepareQueryTableLocked(
+	x *Engine,
+	scope *StatementScope,
+	auth AuthorizationView,
+	s *parser.CreateQueryTable,
+	b analyze.Binding,
+) (*CatalogStage, *catalog.Relation, bool, error) {
 	return x.prepareQueryTableLocked(scope, auth, s, b)
 }
 
@@ -184,7 +194,15 @@ func ScopeExecuteSavepoint(x *StatementScope, control *parser.SavepointControl, 
 }
 
 // EngineOpenRelationSourceAndUnlock calls x.openRelationSourceAndUnlock.
-func EngineOpenRelationSourceAndUnlock(x *Engine, scope *StatementScope, ref ids.ObjectRef, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int) (*exec.Source, error) {
+func EngineOpenRelationSourceAndUnlock(
+	x *Engine,
+	scope *StatementScope,
+	ref ids.ObjectRef,
+	invoker authorization.PrincipalRef,
+	mark plan.RowMark,
+	locks *exec.LockContext,
+	outputUses []int,
+) (*exec.Source, error) {
 	return x.openRelationSourceAndUnlock(scope, openRelationSourceAndUnlockInput{
 		Ref:                     ref,
 		Invoker:                 invoker,

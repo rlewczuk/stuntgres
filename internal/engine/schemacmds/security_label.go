@@ -96,7 +96,27 @@ func ExecuteSecurityLabel(e *core.Engine, op *session.Operation, stmt *parser.Se
 func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.AuthorizationView, s *parser.SecurityLabel) (ids.ObjectAddress, error) {
 	generic := false
 	switch s.Kind {
-	case parser.SecurityLabelKindAggregate, parser.SecurityLabelKindColumn, parser.SecurityLabelKindDatabase, parser.SecurityLabelKindDomain, parser.SecurityLabelKindEventTrigger, parser.SecurityLabelKindForeignTable, parser.SecurityLabelKindFunction, parser.SecurityLabelKindLanguage, parser.SecurityLabelKindLargeObject, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindProcedure, parser.SecurityLabelKindPublication, parser.SecurityLabelKindRole, parser.SecurityLabelKindRoutine, parser.SecurityLabelKindSchema, parser.SecurityLabelKindSequence, parser.SecurityLabelKindSubscription, parser.SecurityLabelKindTable, parser.SecurityLabelKindTablespace, parser.SecurityLabelKindType, parser.SecurityLabelKindView:
+	case parser.SecurityLabelKindAggregate,
+		parser.SecurityLabelKindColumn,
+		parser.SecurityLabelKindDatabase,
+		parser.SecurityLabelKindDomain,
+		parser.SecurityLabelKindEventTrigger,
+		parser.SecurityLabelKindForeignTable,
+		parser.SecurityLabelKindFunction,
+		parser.SecurityLabelKindLanguage,
+		parser.SecurityLabelKindLargeObject,
+		parser.SecurityLabelKindMaterializedView,
+		parser.SecurityLabelKindProcedure,
+		parser.SecurityLabelKindPublication,
+		parser.SecurityLabelKindRole,
+		parser.SecurityLabelKindRoutine,
+		parser.SecurityLabelKindSchema,
+		parser.SecurityLabelKindSequence,
+		parser.SecurityLabelKindSubscription,
+		parser.SecurityLabelKindTable,
+		parser.SecurityLabelKindTablespace,
+		parser.SecurityLabelKindType,
+		parser.SecurityLabelKindView:
 		generic = true
 	}
 	if !generic {
@@ -105,7 +125,12 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 	host := core.DDLHost{E: e, Op: op}
 	var target ids.ObjectAddress
 	switch s.Kind {
-	case parser.SecurityLabelKindTable, parser.SecurityLabelKindSequence, parser.SecurityLabelKindView, parser.SecurityLabelKindMaterializedView, parser.SecurityLabelKindForeignTable, parser.SecurityLabelKindColumn:
+	case parser.SecurityLabelKindTable,
+		parser.SecurityLabelKindSequence,
+		parser.SecurityLabelKindView,
+		parser.SecurityLabelKindMaterializedView,
+		parser.SecurityLabelKindForeignTable,
+		parser.SecurityLabelKindColumn:
 		name := s.Name
 		if s.Kind == parser.SecurityLabelKindColumn {
 			name.Parts = name.Parts[:len(name.Parts)-1]
@@ -127,7 +152,9 @@ func resolveSecurityLabel(e *core.Engine, op *session.Operation, auth core.Autho
 		case parser.SecurityLabelKindForeignTable:
 			expected = catalog.ForeignRelation
 		}
-		if expected != 0 && relation.RelationKind != expected && !(expected == catalog.ViewRelation && relation.RelationKind == catalog.CatalogRelation && relation.CatalogView) {
+		if expected != 0 &&
+			relation.RelationKind != expected &&
+			!(expected == catalog.ViewRelation && relation.RelationKind == catalog.CatalogRelation && relation.CatalogView) {
 			return target, utilityError("42809", fmt.Sprintf(`"%s" is not a %s`, relation.Name(), s.Kind))
 		}
 		if s.Kind == parser.SecurityLabelKindColumn {

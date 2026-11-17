@@ -27,7 +27,12 @@ type sepgsqlRetirementReceipt struct {
 }
 
 func (p *DropProvider) sepgsqlRetirementOwner() *StatementScope {
-	if p == nil || p.Stage == nil || p.Stage.Drop.cleanupOrigin != dropCleanupSQL || p.Stage.Drop.terminalCleanup || p.Owner.Sepgsql == nil || p.Stage.sepgsqlAuth.Sepgsql.Policy == nil {
+	if p == nil ||
+		p.Stage == nil ||
+		p.Stage.Drop.cleanupOrigin != dropCleanupSQL ||
+		p.Stage.Drop.terminalCleanup ||
+		p.Owner.Sepgsql == nil ||
+		p.Stage.sepgsqlAuth.Sepgsql.Policy == nil {
 		return nil
 	}
 	return p.Stage.statement
@@ -45,7 +50,13 @@ func (p *DropProvider) consumeSepgsqlRetirement(address ids.ObjectAddress) (bool
 	if !ok {
 		return false, nil
 	}
-	if scope.Finished || scope.Engine() != p.Owner || receipt.stage != p.Stage || p.Stage.statement != scope || receipt.policy != p.Owner.Sepgsql || receipt.reference != p.Owner.Catalog.Domain.Ref(p.Stage.Base.Epoch(), address) || receipt.reference.Epoch != scope.TxRef.Epoch() {
+	if scope.Finished ||
+		scope.Engine() != p.Owner ||
+		receipt.stage != p.Stage ||
+		p.Stage.statement != scope ||
+		receipt.policy != p.Owner.Sepgsql ||
+		receipt.reference != p.Owner.Catalog.Domain.Ref(p.Stage.Base.Epoch(), address) ||
+		receipt.reference.Epoch != scope.TxRef.Epoch() {
 		return false, ids.ErrCatalogReplaced
 	}
 	if err := scope.Op.Context().Err(); err != nil {
@@ -102,7 +113,11 @@ func sepgsqlRetirementTarget(source catalog.Descriptor, address ids.ObjectAddres
 func (p *DropProvider) PrepareSepgsqlRetirements(targets []ids.ObjectAddress, edges []table.DomainDependency) error {
 	return p.prepareSepgsqlRetirements(targets, edges, nil)
 }
-func (p *DropProvider) prepareSepgsqlRetirements(targets []ids.ObjectAddress, edges []table.DomainDependency, sources map[ids.ObjectAddress]catalog.Descriptor) (failure error) {
+func (p *DropProvider) prepareSepgsqlRetirements(
+	targets []ids.ObjectAddress,
+	edges []table.DomainDependency,
+	sources map[ids.ObjectAddress]catalog.Descriptor,
+) (failure error) {
 	scope := p.sepgsqlRetirementOwner()
 	if scope == nil {
 		if p.Stage != nil && p.Stage.Drop.cleanupOrigin == dropCleanupSQL && !p.Stage.Drop.terminalCleanup && p.Stage.sepgsqlAuth.Sepgsql.Policy != nil {
@@ -239,7 +254,18 @@ func (p *DropProvider) prepareSepgsqlRetirements(targets []ids.ObjectAddress, ed
 		}
 		parent := n.address
 		parent.SubID = 0
-		scope.receipts.sepgsqlRetirements[n.address] = sepgsqlRetirementReceipt{reference: p.Owner.Catalog.Domain.Ref(p.Stage.Base.Epoch(), n.address), stage: p.Stage, predecessor: p.Stage.Base.Get(parent), source: n.source, policy: p.Owner.Sepgsql, subject: subject, generation: generation, frame: frame, depth: depth, completion: completion}
+		scope.receipts.sepgsqlRetirements[n.address] = sepgsqlRetirementReceipt{
+			reference:   p.Owner.Catalog.Domain.Ref(p.Stage.Base.Epoch(), n.address),
+			stage:       p.Stage,
+			predecessor: p.Stage.Base.Get(parent),
+			source:      n.source,
+			policy:      p.Owner.Sepgsql,
+			subject:     subject,
+			generation:  generation,
+			frame:       frame,
+			depth:       depth,
+			completion:  completion,
+		}
 		n.visited = 2
 		return nil
 	}

@@ -13,7 +13,14 @@ import (
 // The ordinary default provider is metadata-only. Cook each physical default
 // against its own column Usage, but publish the complete hierarchy only once.
 // The caller holds core.Engine.mu; every return releases it.
-func alterInheritanceDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTableDefault, root *catalog.Relation) (core.Result, error) {
+func alterInheritanceDefaultAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	raw *parser.AlterTableDefault,
+	root *catalog.Relation,
+) (core.Result, error) {
 	targets, auth, err := acquireInheritanceDefinitionsRelock(scope, root, !raw.Only)
 	if err != nil {
 		e.Mu.Unlock()

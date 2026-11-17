@@ -74,7 +74,25 @@ func (r *catalogRuntime) IndexBlockStatistics(address ids.ObjectAddress) pgcatal
 }
 func (r *catalogRuntime) TableStatistics(address ids.ObjectAddress) pgcatalog.MaintenanceFact {
 	f := r.relationStatistics(address)
-	return pgcatalog.MaintenanceFact{SeqScans: f.SeqScans, SeqTuples: f.SeqTuples, LastSeqScan: f.LastSeqScan, TableIndexFetches: f.TableIndexFetches, Inserts: f.Inserts, Updates: f.Updates, Deletes: f.Deletes, Live: f.Live, Dead: f.Dead, Modifications: f.Modifications, InsertsSince: f.InsertsSince, VacuumCount: f.VacuumCount, LastVacuum: f.LastVacuum, AnalyzeCount: f.AnalyzeCount, LastAnalyze: f.LastAnalyze, VacuumTime: f.VacuumTime, AnalyzeTime: f.AnalyzeTime}
+	return pgcatalog.MaintenanceFact{
+		SeqScans:          f.SeqScans,
+		SeqTuples:         f.SeqTuples,
+		LastSeqScan:       f.LastSeqScan,
+		TableIndexFetches: f.TableIndexFetches,
+		Inserts:           f.Inserts,
+		Updates:           f.Updates,
+		Deletes:           f.Deletes,
+		Live:              f.Live,
+		Dead:              f.Dead,
+		Modifications:     f.Modifications,
+		InsertsSince:      f.InsertsSince,
+		VacuumCount:       f.VacuumCount,
+		LastVacuum:        f.LastVacuum,
+		AnalyzeCount:      f.AnalyzeCount,
+		LastAnalyze:       f.LastAnalyze,
+		VacuumTime:        f.VacuumTime,
+		AnalyzeTime:       f.AnalyzeTime,
+	}
 }
 
 func (r *catalogRuntime) SequenceIOStatistics(address ids.ObjectAddress) int64 {
@@ -108,7 +126,19 @@ func (s *StatementScope) recordStatsTuple(ref ids.ObjectRef, inserts, updates, d
 		return
 	}
 	key := statistics.Key{Object: ref, Category: statistics.Relation}
-	s.Stage.Stats.Record(key, statistics.Fact{Inserts: inserts, Updates: updates, Deletes: deletes, Live: inserts - deletes, Dead: updates + deletes, Modifications: inserts + updates + deletes, InsertsSince: inserts}, len(s.Owner.Savepoints))
+	s.Stage.Stats.Record(
+		key,
+		statistics.Fact{
+			Inserts:       inserts,
+			Updates:       updates,
+			Deletes:       deletes,
+			Live:          inserts - deletes,
+			Dead:          updates + deletes,
+			Modifications: inserts + updates + deletes,
+			InsertsSince:  inserts,
+		},
+		len(s.Owner.Savepoints),
+	)
 }
 func statsIdle(s *session.Session, force bool) {
 	p := PayloadOf(s)

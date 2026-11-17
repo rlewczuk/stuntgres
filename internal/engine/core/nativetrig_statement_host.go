@@ -100,7 +100,12 @@ func (h *statementHost) PrepareTriggerSQL(statement parser.Statement, inputs []s
 // ordinary typed binder and executor and the outer journal, as one nested
 // routine command: inner AFTER/constraint work completes before it returns.
 // The count is the command's row count, or whether it returned a row.
-func (h *statementHost) ExecuteTriggerSQL(statement parser.Statement, inputs []sqltype.Usage, read catalog.Read, parameters []sqltype.Value) (count int64, err error) {
+func (h *statementHost) ExecuteTriggerSQL(
+	statement parser.Statement,
+	inputs []sqltype.Usage,
+	read catalog.Read,
+	parameters []sqltype.Value,
+) (count int64, err error) {
 	s := h.scope()
 	restore := s.ActivateSQLRoutine(inputs, read)
 	defer func() { err = restore(err) }()
@@ -118,13 +123,18 @@ func (h *statementHost) ExecuteTriggerSQL(statement parser.Statement, inputs []s
 		return 0, err
 	}
 	s.Expected = &description
-	result, err := s.Engine().executeStatement(s, statement, len(parameters), func(_ context.Context, info analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		if info.Count != len(parameters) || len(dst) != len(parameters) {
-			return fmt.Errorf("stuntgres: invalid refint parameter frame")
-		}
-		copy(dst, parameters)
-		return nil
-	})
+	result, err := s.Engine().executeStatement(
+		s,
+		statement,
+		len(parameters),
+		func(_ context.Context, info analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			if info.Count != len(parameters) || len(dst) != len(parameters) {
+				return fmt.Errorf("stuntgres: invalid refint parameter frame")
+			}
+			copy(dst, parameters)
+			return nil
+		},
+	)
 	defer func() {
 		if result.Rows != nil {
 			if closeErr := result.Rows.Close(); err == nil {

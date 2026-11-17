@@ -111,7 +111,9 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 	for i := range args {
 		args[i] = parser.ParameterExpr{Number: i + 1}
 	}
-	node, err := binder.BindFunctionProvider(parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: ns.Name()}, {Text: d.Name()}}}, Args: args})
+	node, err := binder.BindFunctionProvider(
+		parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: ns.Name()}, {Text: d.Name()}}}, Args: args},
+	)
 	if err == nil {
 		selected := expr.InfoOf(node).RoutineReference
 		if selected == nil || selected.RoutineOID() != oid {
@@ -125,7 +127,16 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 	s.RoutineAuth, s.RoutineDependencies = auth, binder.Dependencies
 	s.Input = binder.Input
 	s.Domains.InputCatalog = auth.Catalog
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: s.Op.Context(), Parameters: make([]sqltype.Value, len(usages)), Input: s.Input, Output: s.Output, Host: HostOf(s), Catalog: auth.Catalog}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context:    s.Op.Context(),
+			Parameters: make([]sqltype.Value, len(usages)),
+			Input:      s.Input,
+			Output:     s.Output,
+			Host:       HostOf(s),
+			Catalog:    auth.Catalog,
+		},
+	}
 	evaluation.Input.DomainChecks = &evaluation
 	e.Mu.Unlock()
 	evaluation.Context = s.ActivateRuntime(s.executionContext())
@@ -138,13 +149,27 @@ func (s *StatementScope) CallProtocolFunction(input session.ProtocolInput) (sess
 		return session.ProtocolField{}, err
 	}
 	if int(count) != formal.Count {
-		return session.ProtocolField{}, sqlstate.New("08P01", fmt.Sprintf("function call message contains %d arguments but function requires %d", count, formal.Count))
+		return session.ProtocolField{}, sqlstate.New(
+			"08P01",
+			fmt.Sprintf("function call message contains %d arguments but function requires %d", count, formal.Count),
+		)
 	}
 	if len(formats) > 1 && len(formats) != int(count) {
 		return session.ProtocolField{}, sqlstate.New("08P01", fmt.Sprintf("function call message contains %d argument formats but %d arguments", len(formats), count))
 	}
 	var log session.ProtocolContext
-	if err = session.ImportProtocolParameters(evaluation.Context, s.Output, input, formats, formal.Count, formal.Types, evaluation.Parameters, evaluation.FunctionInput(), &log, session.ProtocolFunctionInput); err != nil {
+	if err = session.ImportProtocolParameters(
+		evaluation.Context,
+		s.Output,
+		input,
+		formats,
+		formal.Count,
+		formal.Types,
+		evaluation.Parameters,
+		evaluation.FunctionInput(),
+		&log,
+		session.ProtocolFunctionInput,
+	); err != nil {
 		var diagnostic *sqlstate.Error
 		if errors.As(err, &diagnostic) && diagnostic.Code == "22P03" {
 			copy := *diagnostic

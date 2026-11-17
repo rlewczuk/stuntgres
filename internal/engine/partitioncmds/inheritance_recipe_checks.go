@@ -13,7 +13,12 @@ import (
 
 // PairRestoredGeneration admits a private Restore SET EXPRESSION only when it
 // pairs a captured generation placeholder.
-func PairRestoredGeneration(e *core.Engine, op *session.Operation, raw *parser.AlterTable, origins map[table.RestoredGenerationKey]table.RestoredGenerationRecipe) error {
+func PairRestoredGeneration(
+	e *core.Engine,
+	op *session.Operation,
+	raw *parser.AlterTable,
+	origins map[table.RestoredGenerationKey]table.RestoredGenerationRecipe,
+) error {
 	if err := op.Context().Err(); err != nil {
 		return err
 	}
@@ -116,7 +121,11 @@ func RestoreCheck(e *core.Engine, op *session.Operation, raw *parser.AlterTable,
 				return err
 			}
 			namespace, exists := auth.Catalog.Namespace(member.Namespace())
-			if member.RelationKind != catalog.TableRelation || member.Partition != nil || member.Membership != nil || !exists || namespace.Temporary != (ids.SessionToken{}) {
+			if member.RelationKind != catalog.TableRelation ||
+				member.Partition != nil ||
+				member.Membership != nil ||
+				!exists ||
+				namespace.Temporary != (ids.SessionToken{}) {
 				return sqlstate.New("0A000", table.RestoreInheritedCheckBoundary)
 			}
 			if err := core.RelationProvider.Validate(auth.Catalog, member); err != nil {
@@ -145,7 +154,12 @@ func RestoreCheck(e *core.Engine, op *session.Operation, raw *parser.AlterTable,
 
 // CloseRestoredRecipesForData drops the generation recipes connected to the
 // target of a private Restore INSERT, whose data is about to load.
-func CloseRestoredRecipesForData(e *core.Engine, op *session.Operation, raw *parser.Insert, repairs []table.RestoredGenerationRecipe) ([]table.RestoredGenerationRecipe, error) {
+func CloseRestoredRecipesForData(
+	e *core.Engine,
+	op *session.Operation,
+	raw *parser.Insert,
+	repairs []table.RestoredGenerationRecipe,
+) ([]table.RestoredGenerationRecipe, error) {
 	auth, err := core.OperationAuthorization(op)
 	if err != nil {
 		return nil, err

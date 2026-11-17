@@ -14,7 +14,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (h *functionHost) MapXMLRows(ctx expr.Context, op functions.XMLMappingOperation, args [5]sqltype.Value, result *sqltype.Descriptor, output sqltype.OutputEnvironment) (sqltype.Value, error) {
+func (h *functionHost) MapXMLRows(
+	ctx expr.Context,
+	op functions.XMLMappingOperation,
+	args [5]sqltype.Value,
+	result *sqltype.Descriptor,
+	output sqltype.OutputEnvironment,
+) (sqltype.Value, error) {
 	c := evaluation(ctx)
 	s := h.scope()
 	operationContext := s.Op.Context()
@@ -130,7 +136,15 @@ func (h *functionHost) MapXMLRows(ctx expr.Context, op functions.XMLMappingOpera
 	return value, nil
 }
 
-func consumeXMLMapping(s *StatementScope, rows exec.RowCursor, options xml.RowMappingOptions, schema *xml.MappingSchemaResult, result *sqltype.Descriptor, output sqltype.OutputEnvironment, sql string) (sqltype.Value, error) {
+func consumeXMLMapping(
+	s *StatementScope,
+	rows exec.RowCursor,
+	options xml.RowMappingOptions,
+	schema *xml.MappingSchemaResult,
+	result *sqltype.Descriptor,
+	output sqltype.OutputEnvironment,
+	sql string,
+) (sqltype.Value, error) {
 	ctx := s.Op.Context()
 	columns := rows.Schema()
 	names := make([]string, len(columns))
@@ -149,7 +163,13 @@ func consumeXMLMapping(s *StatementScope, rows exec.RowCursor, options xml.RowMa
 
 // The caller owns the producer lifetime. The synchronous append callback and
 // borrowed rows/environment never survive this invocation.
-func consumeXMLMappingRows(s *StatementScope, rows exec.RowCursor, output sqltype.OutputEnvironment, sql string, appendRow func(context.Context, []sqltype.Value, sqltype.OutputEnvironment) error) error {
+func consumeXMLMappingRows(
+	s *StatementScope,
+	rows exec.RowCursor,
+	output sqltype.OutputEnvironment,
+	sql string,
+	appendRow func(context.Context, []sqltype.Value, sqltype.OutputEnvironment) error,
+) error {
 	ctx := s.Op.Context()
 	row := make([]sqltype.Value, len(rows.Schema()))
 	defer clear(row)

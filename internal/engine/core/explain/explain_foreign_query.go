@@ -28,7 +28,14 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 	}
 	occurrences := make(map[int]exec.ForeignPlanningOccurrence)
 	in, out := r.host.Environments()
-	input := exec.ForeignPlanningInput{Frame: r.frame, Input: in, Output: out, Parameters: r.typedParameters, ExportValue: r.exportValue, Occurrence: func(i int) exec.ForeignPlanningOccurrence { return occurrences[i] }}
+	input := exec.ForeignPlanningInput{
+		Frame:       r.frame,
+		Input:       in,
+		Output:      out,
+		Parameters:  r.typedParameters,
+		ExportValue: r.exportValue,
+		Occurrence:  func(i int) exec.ForeignPlanningOccurrence { return occurrences[i] },
+	}
 	input.HandlerOwner = r.host
 	var capture func(plan.Node) error
 	capture = func(node plan.Node) error {
@@ -70,7 +77,17 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 			if err != nil {
 				return err
 			}
-			occurrences[source.Occurrence] = exec.ForeignPlanningOccurrence{Source: &exec.ForeignQuerySource{Wrapper: handler.Wrapper, Handler: handler, Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}), Request: request, Columns: source.Schema()}, Owner: r, Eligible: true}
+			occurrences[source.Occurrence] = exec.ForeignPlanningOccurrence{
+				Source: &exec.ForeignQuerySource{
+					Wrapper:   handler.Wrapper,
+					Handler:   handler,
+					Selection: exec.SelectForeignHandler(r.auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)}),
+					Request:   request,
+					Columns:   source.Schema(),
+				},
+				Owner:    r,
+				Eligible: true,
+			}
 			return nil
 		}
 		if _, derived := node.(*plan.DerivedNode); derived {
@@ -94,7 +111,14 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 		if provider, supported := selected.Source.Wrapper.(catalog.ForeignExplainScanProvider); supported {
 			path := selected.Path
 			path.Plan.Slots = slices.Clone(path.Plan.Slots)
-			properties, err = provider.ExplainForeignScan(r.host.Context(), catalog.ForeignExplainScanRequest{ForeignRequest: exec.CopyForeignRequest(selected.Source.Request), Query: &catalog.ForeignExplainQueryPlan{Request: exec.CopyForeignQueryRequest(selected.Request), Path: path}, Options: r.foreignOptions()})
+			properties, err = provider.ExplainForeignScan(
+				r.host.Context(),
+				catalog.ForeignExplainScanRequest{
+					ForeignRequest: exec.CopyForeignRequest(selected.Source.Request),
+					Query:          &catalog.ForeignExplainQueryPlan{Request: exec.CopyForeignQueryRequest(selected.Request), Path: path},
+					Options:        r.foreignOptions(),
+				},
+			)
 			err = exec.ForeignCallbackError(err)
 		}
 	}
@@ -113,9 +137,16 @@ func (r *Renderer) foreignQueryRelock(root plan.Node) (*Tree, bool, error) {
 	tree.details = append(tree.details, "Foreign operation: "+selected.Request.Stage.Kind)
 	r.property(tree, "Foreign Operation", selected.Request.Stage.Kind)
 	for _, source := range selected.Request.Sources {
-		tree.details = append(tree.details, fmt.Sprintf("Foreign source %d: %s.%s", source.Occurrence+1, catalog.Identifier(source.Request.Schema), catalog.Identifier(source.Request.Table)))
+		tree.details = append(
+			tree.details,
+			fmt.Sprintf("Foreign source %d: %s.%s", source.Occurrence+1, catalog.Identifier(source.Request.Schema), catalog.Identifier(source.Request.Table)),
+		)
 		if r.options.Structured() {
-			r.repeated(tree, "Foreign Sources", map[string]any{"Occurrence": source.Occurrence + 1, "Schema": source.Request.Schema, "Relation Name": source.Request.Table})
+			r.repeated(
+				tree,
+				"Foreign Sources",
+				map[string]any{"Occurrence": source.Occurrence + 1, "Schema": source.Request.Schema, "Relation Name": source.Request.Table},
+			)
 		}
 	}
 	if err := r.foreignProperties(tree, properties); err != nil {

@@ -26,7 +26,12 @@ import (
 
 // Source analysis and parameter import precede this destination-only phase.
 // Engine.mu is held. A skipped destination never enters executor admission.
-func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth AuthorizationView, s *parser.CreateQueryTable, b analyze.Binding) (*CatalogStage, *catalog.Relation, bool, error) {
+func (e *Engine) prepareQueryTableLocked(
+	scope *StatementScope,
+	auth AuthorizationView,
+	s *parser.CreateQueryTable,
+	b analyze.Binding,
+) (*CatalogStage, *catalog.Relation, bool, error) {
 	op := scope.Op
 	persistence := string(s.Persistence)
 	if persistence == "" {
@@ -89,7 +94,13 @@ func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth Authorizati
 		return nil, nil, false, err
 	}
 	if !available {
-		return nil, nil, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`type "%s" already exists`, name), Hint: "A relation has an associated type of the same name, so you must use a name that doesn't conflict with any existing type."}
+		return nil, nil, false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42710",
+			Message:             fmt.Sprintf(`type "%s" already exists`, name),
+			Hint:                "A relation has an associated type of the same name, so you must use a name that doesn't conflict with any existing type.",
+		}
 	}
 	columns, names, bases, err := table.QueryTableColumns(auth.View, auth, s, b)
 	if err != nil {
@@ -181,7 +192,14 @@ func (e *Engine) StageQueryTableRows(ctx context.Context, stage *CatalogStage, d
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if stage == nil || d == nil || stage.Owner != e || stage.Invalid != nil || stage.Lifecycle != CatalogOpen || stage.Get(d.Address()) != d || stage.Base.Get(d.Address()) != nil || stage.initialTables != nil {
+	if stage == nil ||
+		d == nil ||
+		stage.Owner != e ||
+		stage.Invalid != nil ||
+		stage.Lifecycle != CatalogOpen ||
+		stage.Get(d.Address()) != d ||
+		stage.Base.Get(d.Address()) != nil ||
+		stage.initialTables != nil {
 		return errors.New("stuntgres: invalid initial table stage")
 	}
 	if stage.Base.Epoch() != e.Catalog.State.Epoch() {
@@ -258,7 +276,15 @@ func (e *Engine) publishQueryTable(scope *StatementScope, stage *CatalogStage) e
 
 // The common SELECT pipeline has already planned and admitted this producer.
 // Engine.mu is held on entry; every outcome releases it. The caller owns discard.
-func (e *Engine) executeQueryTableAndUnlock(scope *StatementScope, s *parser.CreateQueryTable, b analyze.Binding, root plan.Node, parameters []sqltype.Value, stage *CatalogStage, d *catalog.Relation) (Result, error) {
+func (e *Engine) executeQueryTableAndUnlock(
+	scope *StatementScope,
+	s *parser.CreateQueryTable,
+	b analyze.Binding,
+	root plan.Node,
+	parameters []sqltype.Value,
+	stage *CatalogStage,
+	d *catalog.Relation,
+) (Result, error) {
 	ctx := scope.Op.Context()
 	source, err := e.CaptureQuerySourcesRelock(scope, b.QuerySources, s.Query.From == nil && s.Query.Values == nil)
 	e.Mu.Unlock()

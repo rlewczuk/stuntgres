@@ -11,7 +11,13 @@ import (
 
 // The role hook is separate from ordinary GUCs. Resolution uses the coherent
 // pre-callback role capture; final publication still fences live eligibility.
-func initialRole(op *session.Operation, authenticated authorization.PrincipalRef, provider settings.SessionDefaultProvider, roles authorization.Read, persisted session.CapturedDefault) (authorization.PrincipalRef, string, error) {
+func initialRole(
+	op *session.Operation,
+	authenticated authorization.PrincipalRef,
+	provider settings.SessionDefaultProvider,
+	roles authorization.Read,
+	persisted session.CapturedDefault,
+) (authorization.PrincipalRef, string, error) {
 	name, supplied := persisted.Input, false
 	if provider != nil {
 		input, present, err := provider.SessionDefault(op.Context(), settings.Definition{Name: "role", BootDefault: "none", Type: settings.String})

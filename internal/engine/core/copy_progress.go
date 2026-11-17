@@ -23,7 +23,13 @@ type copyProgress struct {
 
 func (s *StatementScope) beginCopyProgress(relation ids.OID, from bool) *copyProgress {
 	e := s.Engine()
-	p := &copyProgress{session: s.Op.Session.Token().ID(), database: e.Catalog.DatabaseAddress().ObjectID, relation: relation, owner: s.Op.Session.CountedAuthenticated, command: "COPY TO"}
+	p := &copyProgress{
+		session:  s.Op.Session.Token().ID(),
+		database: e.Catalog.DatabaseAddress().ObjectID,
+		relation: relation,
+		owner:    s.Op.Session.CountedAuthenticated,
+		command:  "COPY TO",
+	}
 	if from {
 		p.command = "COPY FROM"
 	}
@@ -67,7 +73,17 @@ func (r *catalogRuntime) VisitCopyProgress(ctx context.Context, visit func(pgcat
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		f := pgcatalog.CopyProgressFact{PID: int64(p.session), Database: p.database, Relation: p.relation, Command: p.command, BytesProcessed: p.bytes.Load(), TuplesProcessed: p.tuples.Processed.Load(), TuplesExcluded: p.tuples.Excluded.Load(), TuplesSkipped: p.tuples.Skipped.Load(), Visible: viewer.Visible(p.owner)}
+		f := pgcatalog.CopyProgressFact{
+			PID:             int64(p.session),
+			Database:        p.database,
+			Relation:        p.relation,
+			Command:         p.command,
+			BytesProcessed:  p.bytes.Load(),
+			TuplesProcessed: p.tuples.Processed.Load(),
+			TuplesExcluded:  p.tuples.Excluded.Load(),
+			TuplesSkipped:   p.tuples.Skipped.Load(),
+			Visible:         viewer.Visible(p.owner),
+		}
 		database, ok := r.engine.Catalog.State.Database(ids.ObjectAddress{ClassID: ids.DatabaseClassID, ObjectID: p.database})
 		if ok {
 			f.DatabaseExists = true

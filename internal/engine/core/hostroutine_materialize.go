@@ -133,7 +133,11 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 				}
 				var existing *catalog.Procedure
 				for _, descriptor := range read.Descriptors() {
-					if p, ok := descriptor.(*catalog.Procedure); ok && p.HostConversion != nil && p.HostConversion.Token == token && p.HostConversion.Type == typ && p.HostConversion.From == direction.from {
+					if p, ok := descriptor.(*catalog.Procedure); ok &&
+						p.HostConversion != nil &&
+						p.HostConversion.Token == token &&
+						p.HostConversion.Type == typ &&
+						p.HostConversion.From == direction.from {
 						existing = p
 						break
 					}
@@ -171,7 +175,21 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 					if direction.from {
 						result = 2281
 					}
-					existing = &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectRevision: revision, ObjectNamespace: ns, ObjectName: direction.name.Name, Signature: "2281", RoutineKind: catalog.FunctionRoutine, Result: result, Owner: owner, Volatility: expr.Volatile, Parallel: 'u', Cost: 100, Display: catalog.RoutineDisplay{Language: catalog.GoRoutineLanguage, Source: definition.ID}, HostConversion: &catalog.HostConversion{Token: token, Type: typ, Handler: handler, From: direction.from}}
+					existing = &catalog.Procedure{
+						ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+						ObjectRevision:  revision,
+						ObjectNamespace: ns,
+						ObjectName:      direction.name.Name,
+						Signature:       "2281",
+						RoutineKind:     catalog.FunctionRoutine,
+						Result:          result,
+						Owner:           owner,
+						Volatility:      expr.Volatile,
+						Parallel:        'u',
+						Cost:            100,
+						Display:         catalog.RoutineDisplay{Language: catalog.GoRoutineLanguage, Source: definition.ID},
+						HostConversion:  &catalog.HostConversion{Token: token, Type: typ, Handler: handler, From: direction.from},
+					}
 					if err = stage.Create(existing); err != nil {
 						return err
 					}
@@ -209,7 +227,16 @@ func (e *Engine) materializeHostConversions(stage *CatalogStage, createDirection
 				if err != nil {
 					return err
 				}
-				pair := &catalog.Transform{ObjectAddress: ids.ObjectAddress{ClassID: ids.TransformClassID, ObjectID: oid}, ObjectRevision: revision, Type: ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.ID())}, SQLType: typ, Language: language.Address(), From: from, To: to, Runtime: runtime}
+				pair := &catalog.Transform{
+					ObjectAddress:  ids.ObjectAddress{ClassID: ids.TransformClassID, ObjectID: oid},
+					ObjectRevision: revision,
+					Type:           ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.ID())},
+					SQLType:        typ,
+					Language:       language.Address(),
+					From:           from,
+					To:             to,
+					Runtime:        runtime,
+				}
 				if err = stage.Create(pair); err != nil {
 					return err
 				}

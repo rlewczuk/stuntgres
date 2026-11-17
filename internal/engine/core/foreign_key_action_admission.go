@@ -117,7 +117,14 @@ func (s *StatementScope) admitForeignKeyAction(ref ids.ObjectRef, job *dml.Forei
 		previous.Writable = previous.Writable || writable
 		return nil
 	}
-	s.foreignKeyActions().Admissions[ref.Address] = &dml.ForeignKeyActionAdmission{Ref: ref, Storage: storage, Relation: current, Tx: s.TxRef, Jobs: []dml.ForeignKeyJob{*job}, Writable: writable}
+	s.foreignKeyActions().Admissions[ref.Address] = &dml.ForeignKeyActionAdmission{
+		Ref:      ref,
+		Storage:  storage,
+		Relation: current,
+		Tx:       s.TxRef,
+		Jobs:     []dml.ForeignKeyJob{*job},
+		Writable: writable,
+	}
 	return nil
 }
 
@@ -135,7 +142,9 @@ func (s *StatementScope) foreignKeyActionRow(ref ids.ObjectRef, candidate storag
 	if err != nil {
 		return storage.RowVersion{}, false, err
 	}
-	latest, err := s.WriteHost().LatestRow(dml.RowRequest{Kind: dml.RowUpdate, Ref: ref, Row: candidate.Row, Physical: candidate.Version, Storage: stored, Hint: -1, GrantMode: mode})
+	latest, err := s.WriteHost().LatestRow(
+		dml.RowRequest{Kind: dml.RowUpdate, Ref: ref, Row: candidate.Row, Physical: candidate.Version, Storage: stored, Hint: -1, GrantMode: mode},
+	)
 	if err != nil {
 		return storage.RowVersion{}, false, err
 	}
@@ -186,7 +195,14 @@ func (w *WriteStage) deleteForeignKeyAction(ref ids.ObjectRef, old storage.RowVe
 	if err := s.checkTupleProposalLocked(ref, old, -1); err != nil {
 		return err
 	}
-	candidate := visibility.DeleteCandidate{Ref: ref, Storage: childStorage, Row: old.Row, Version: old.Version, Own: old.Born == 0 && !old.ForcedFrozen, RepairStamp: old.RepairStamp}
+	candidate := visibility.DeleteCandidate{
+		Ref:         ref,
+		Storage:     childStorage,
+		Row:         old.Row,
+		Version:     old.Version,
+		Own:         old.Born == 0 && !old.ForcedFrozen,
+		RepairStamp: old.RepairStamp,
+	}
 	if candidate.Own {
 		candidate.Base = old.Base
 		candidate.BaseRepairStamp = old.BaseHeaderStamp()
@@ -227,7 +243,9 @@ func (s *StatementScope) foreignKeyEffectRelevant(ref ids.ObjectRef, view catalo
 	}
 	*cached = foreignKeyEffectAdmission{ref: ref, catalog: view.State()}
 	if relation, ok := view.Relation(ref.Address); ok {
-		if slices.ContainsFunc(relation.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return !f.NotEnforced }) || len(relation.Constraints.Exclusion) != 0 || slices.ContainsFunc(relation.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable }) {
+		if slices.ContainsFunc(relation.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return !f.NotEnforced }) ||
+			len(relation.Constraints.Exclusion) != 0 ||
+			slices.ContainsFunc(relation.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable }) {
 			cached.relevant = true
 			return true
 		}
@@ -262,7 +280,17 @@ func (s *StatementScope) recordForeignKeyEffect(ref ids.ObjectRef, old, next sto
 			owner = admission.Relation.Owner
 		}
 	}
-	s.foreignKeyActions().Transitions = append(s.foreignKeyActionsOrZero().Transitions, dml.ForeignKeyActionTransition{Relation: ref.Address, Old: old, Next: next, Owner: owner, Command: s.triggers.effectCommand, Suppressed: s.foreignKeyTriggerSuppression(ref)})
+	s.foreignKeyActions().Transitions = append(
+		s.foreignKeyActionsOrZero().Transitions,
+		dml.ForeignKeyActionTransition{
+			Relation:   ref.Address,
+			Old:        old,
+			Next:       next,
+			Owner:      owner,
+			Command:    s.triggers.effectCommand,
+			Suppressed: s.foreignKeyTriggerSuppression(ref),
+		},
+	)
 }
 
 // foreignKeyActions returns the statement's foreignKeyActions slot, allocating it on first use.

@@ -74,7 +74,11 @@ func (q *plQueryRows) open(f *proc.PLFrame, in proc.PLInstruction) (err error) {
 	q.opening = query
 	defer func() { q.opening = nil }()
 	planningError := func(cause error) error {
-		diagnostic := proc.PLDiagnosticQuery{Text: parser.PLExpressionSource(f.Program.Source, raw.Start, raw.End), Offset: raw.Start.Character - 1, Callback: proc.PLSQLCallback}
+		diagnostic := proc.PLDiagnosticQuery{
+			Text:     parser.PLExpressionSource(f.Program.Source, raw.Start, raw.End),
+			Offset:   raw.Start.Character - 1,
+			Callback: proc.PLSQLCallback,
+		}
 		return s.plRuntimeQueryError(cause, q.host.read, q.host.d, q.position, proc.PLQueryLoopAction, diagnostic)
 	}
 	s.sqlRoutine.plPlanning = true
@@ -93,12 +97,17 @@ func (q *plQueryRows) open(f *proc.PLFrame, in proc.PLInstruction) (err error) {
 	if err != nil {
 		return q.Close(err)
 	}
-	result, executionErr := s.Engine().executeStatement(s, query, f.Program.FormalCount, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		for i := range dst {
-			dst[i] = f.Parameter(i)
-		}
-		return nil
-	})
+	result, executionErr := s.Engine().executeStatement(
+		s,
+		query,
+		f.Program.FormalCount,
+		func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			for i := range dst {
+				dst[i] = f.Parameter(i)
+			}
+			return nil
+		},
+	)
 	// DML and modifying WITH have completed eagerly. Settle their command before
 	// any body SQL can observe the effects or create its own command identity.
 	err = finishCommand(executionErr)

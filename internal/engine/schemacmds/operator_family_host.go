@@ -10,7 +10,11 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func (h RoutineHost) SelectFamilyFunction(a ddl.Authority, name parser.ObjectName, signature *catalog.ProcedureSignature) (catalog.RoutineIdentity, int, error) {
+func (h RoutineHost) SelectFamilyFunction(
+	a ddl.Authority,
+	name parser.ObjectName,
+	signature *catalog.ProcedureSignature,
+) (catalog.RoutineIdentity, int, error) {
 	// Support-function identity lookup is an object-address utility, not an
 	// expression. Preserve the AST while using its namespace without a location.
 	if len(name.Parts) == 2 {

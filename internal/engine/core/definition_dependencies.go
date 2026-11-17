@@ -79,7 +79,11 @@ func visitDefinitionProviders(view catalog.Read, d catalog.Descriptor, visit fun
 		if err := methodProvider(d.Method); err != nil {
 			return err
 		}
-		for _, a := range [...]ids.ObjectAddress{{ClassID: ids.OperatorFamilyClassID, ObjectID: d.Family}, {ClassID: ids.TypeClassID, ObjectID: d.InputType}, {ClassID: ids.TypeClassID, ObjectID: d.StorageType}} {
+		for _, a := range [...]ids.ObjectAddress{
+			{ClassID: ids.OperatorFamilyClassID, ObjectID: d.Family},
+			{ClassID: ids.TypeClassID, ObjectID: d.InputType},
+			{ClassID: ids.TypeClassID, ObjectID: d.StorageType},
+		} {
 			if a.ObjectID != 0 {
 				if err := visit(a); err != nil {
 					return err
@@ -136,7 +140,13 @@ func visitDefinitionProviders(view catalog.Read, d catalog.Descriptor, visit fun
 	if err := methodProvider(method); err != nil {
 		return err
 	}
-	for _, a := range [...]ids.ObjectAddress{{ClassID: ids.OperatorFamilyClassID, ObjectID: family}, {ClassID: ids.TypeClassID, ObjectID: left}, {ClassID: ids.TypeClassID, ObjectID: right}, {ClassID: ids.OperatorFamilyClassID, ObjectID: sort}, owner} {
+	for _, a := range [...]ids.ObjectAddress{
+		{ClassID: ids.OperatorFamilyClassID, ObjectID: family},
+		{ClassID: ids.TypeClassID, ObjectID: left},
+		{ClassID: ids.TypeClassID, ObjectID: right},
+		{ClassID: ids.OperatorFamilyClassID, ObjectID: sort},
+		owner,
+	} {
 		if a.ObjectID != 0 {
 			if err := visit(a); err != nil {
 				return err

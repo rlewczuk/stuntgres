@@ -18,7 +18,15 @@ import (
 
 // applySetting stages callbacks without publication locks, then installs the
 // parsed value in one Engine.mu -> Settings.Mu -> Session.Mu window.
-func (e *Engine) applySetting(ctx context.Context, op *session.Operation, owner *session.SettingsStore, d settings.Definition, input *string, action session.SettingAction, resultName string) (settingValue string, err error) {
+func (e *Engine) applySetting(
+	ctx context.Context,
+	op *session.Operation,
+	owner *session.SettingsStore,
+	d settings.Definition,
+	input *string,
+	action session.SettingAction,
+	resultName string,
+) (settingValue string, err error) {
 	// Registered before lock defers: recapture runs after publication unlocks.
 	defer func() {
 		if err == nil {

@@ -105,7 +105,12 @@ func logicalRelationOf(view catalog.Read, d *catalog.Relation) *logical.Relation
 }
 
 func logicalRelationSnapshot(view catalog.Read, d *catalog.Relation) *logical.Relation {
-	r := &logical.Relation{OID: uint32(d.Address().ObjectID), Name: d.ObjectName, ReplicaIdentity: byte(d.EffectiveReplicaIdentity()), Columns: make([]logical.Column, len(d.Columns))}
+	r := &logical.Relation{
+		OID:             uint32(d.Address().ObjectID),
+		Name:            d.ObjectName,
+		ReplicaIdentity: byte(d.EffectiveReplicaIdentity()),
+		Columns:         make([]logical.Column, len(d.Columns)),
+	}
 	if ns, ok := view.Namespace(d.Namespace()); ok {
 		r.Schema = ns.Name()
 	}

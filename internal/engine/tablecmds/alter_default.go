@@ -17,12 +17,21 @@ import (
 // The owner-authorized AX grant protects identity; publication changes only the
 // immutable descriptor and never evaluates a default or rewrites row storage.
 // Every return releases core.Engine.mu.
-func AlterDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableDefault, count int) (outcome core.Result, failure error) {
+func AlterDefaultAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	s *parser.AlterTableDefault,
+	count int,
+) (outcome core.Result, failure error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
 	}
-	if s.Action != parser.SetDefault && s.Action != parser.DropDefault || s.Action == parser.SetDefault && s.Expression == nil || s.Action == parser.DropDefault && s.Expression != nil {
+	if s.Action != parser.SetDefault && s.Action != parser.DropDefault ||
+		s.Action == parser.SetDefault && s.Expression == nil ||
+		s.Action == parser.DropDefault && s.Expression != nil {
 		return fail(fmt.Errorf("stuntgres: invalid default alteration"))
 	}
 	ref, err := e.ResolveReference(auth, s.Name)
@@ -120,6 +129,14 @@ func AlterDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 }
 
 // cookAlterDefaultLocked cooks SET DEFAULT; the caller holds core.Engine.mu.
-func cookAlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, old *catalog.Relation, slot int, expression parser.Expr) (catalog.ColumnDefault, error) {
+func cookAlterDefaultLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	old *catalog.Relation,
+	slot int,
+	expression parser.Expr,
+) (catalog.ColumnDefault, error) {
 	return table.CookAlterDefault(NewAlterHost(e, op, nil, scope), auth, old, slot, expression)
 }

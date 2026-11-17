@@ -62,7 +62,16 @@ func (s *CatalogStage) SelectedDropRoots() iter.Seq[ids.ObjectRef] {
 // after the actual controller has initialized its complete captured source
 // cohort. Overlapping roots retain normal owned-removal lineage/idempotence.
 func (s *CatalogStage) ApplySelectedDropRoots(plan *DropDependencyPlan) error {
-	if s == nil || s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil || s.Drop.selectedApplied || plan == nil || plan.stage != s || plan.provider.Stage != s || plan.consumed || plan.selected != len(s.Drop.selectedRoots) {
+	if s == nil ||
+		s.Owner == nil ||
+		s.Lifecycle != CatalogOpen ||
+		s.Invalid != nil ||
+		s.Drop.selectedApplied ||
+		plan == nil ||
+		plan.stage != s ||
+		plan.provider.Stage != s ||
+		plan.consumed ||
+		plan.selected != len(s.Drop.selectedRoots) {
 		return fmt.Errorf("stuntgres: invalid DROP root replay")
 	}
 	s.Owner.Mu.Lock()

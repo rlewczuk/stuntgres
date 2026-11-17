@@ -66,6 +66,9 @@ func ExecuteDatabaseGrant(e *core.Engine, scope *core.StatementScope, s *parser.
 		return core.Result{}, nil
 	}
 	scope.Catalog = changes
-	scope.CatalogAuthority = v.CatalogAuthorityLocked(ids.ObjectRef{Address: v.CatalogOwner.DatabaseAddress()}, e.Catalog.State.Get(v.CatalogOwner.DatabaseAddress()))
+	scope.CatalogAuthority = v.CatalogAuthorityLocked(
+		ids.ObjectRef{Address: v.CatalogOwner.DatabaseAddress()},
+		e.Catalog.State.Get(v.CatalogOwner.DatabaseAddress()),
+	)
 	return core.Result{}, nil
 }

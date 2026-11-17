@@ -51,7 +51,10 @@ func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *p
 		}
 		return fail(err)
 	}
-	if err := catalog.ValidateTablespaceName(stmt.NewName.Text, auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: stmt.NewName.Text}) != (ids.ObjectAddress{})); err != nil {
+	if err := catalog.ValidateTablespaceName(
+		stmt.NewName.Text,
+		auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: stmt.NewName.Text}) != (ids.ObjectAddress{}),
+	); err != nil {
 		return fail(err)
 	}
 	old := auth.Catalog.Get(ref.Address).(*catalog.Tablespace)
@@ -93,7 +96,15 @@ func ExecuteDropTablespace(e *core.Engine, scope *core.StatementScope, stmt *par
 			}
 			e.Mu.Unlock()
 			scope.CompleteUtility()
-			scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`tablespace "%s" does not exist, skipping`, stmt.Name.Text)})
+			scope.Op.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`tablespace "%s" does not exist, skipping`, stmt.Name.Text),
+				},
+			)
 			return core.Result{}, scope.Op.Context().Err()
 		}
 		return fail(err)

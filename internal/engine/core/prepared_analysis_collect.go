@@ -23,7 +23,19 @@ type AnalysisInput struct {
 }
 
 func CollectAnalysis(read catalog.Read, env PreparedEnvironment, input AnalysisInput) (*Analysis, error) {
-	cell := &Analysis{Domain: env.Domain, Epoch: env.Epoch, Session: env.Session, Private: env.Private, Path: env.Path, Namespace: env.Namespace, Target: input.Target, Targets: input.Targets, Sources: input.Sources, Casts: input.Binding.Prepared.Casts, NeedsReanalysis: input.NeedsReanalysis}
+	cell := &Analysis{
+		Domain:          env.Domain,
+		Epoch:           env.Epoch,
+		Session:         env.Session,
+		Private:         env.Private,
+		Path:            env.Path,
+		Namespace:       env.Namespace,
+		Target:          input.Target,
+		Targets:         input.Targets,
+		Sources:         input.Sources,
+		Casts:           input.Binding.Prepared.Casts,
+		NeedsReanalysis: input.NeedsReanalysis,
+	}
 	type dependencyKey struct {
 		ref     ids.ObjectRef
 		purpose catalog.DependencyPurpose
@@ -112,7 +124,10 @@ func CollectAnalysis(read catalog.Read, env PreparedEnvironment, input AnalysisI
 				return err
 			}
 			method, _ := read.AccessMethod(relation.TableMethod)
-			for _, a := range [...]ids.ObjectAddress{{ClassID: ids.AccessMethodClassID, ObjectID: relation.TableMethod}, {ClassID: ids.ProcedureClassID, ObjectID: method.Handler}} {
+			for _, a := range [...]ids.ObjectAddress{
+				{ClassID: ids.AccessMethodClassID, ObjectID: relation.TableMethod},
+				{ClassID: ids.ProcedureClassID, ObjectID: method.Handler},
+			} {
 				if err := visitPurpose(env.Domain.Ref(read.Epoch(), a), purpose); err != nil {
 					return err
 				}

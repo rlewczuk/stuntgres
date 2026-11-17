@@ -233,7 +233,22 @@ func (e *Engine) replicationSlotsLocked() []pgcatalog.ReplicationSlot {
 	slots := slices.SortedFunc(maps.Values(e.Cluster.logical.slots), func(a, b *logicalSlot) int { return int(a.serial) - int(b.serial) })
 	rows := make([]pgcatalog.ReplicationSlot, len(slots))
 	for i, slot := range slots {
-		rows[i] = pgcatalog.ReplicationSlot{Name: slot.name, Plugin: slot.plugin, Database: slot.target.DatabaseName, DatabaseOID: slot.target.Catalog.DatabaseAddress().ObjectID, Temporary: slot.temporary, ActivePID: slot.activePID(), CatalogXmin: slot.catalogXmin, Restart: slot.restart, Confirmed: slot.confirmed, TwoPhase: slot.twoPhase, TwoPhaseAt: slot.twoPhaseAt, InactiveSince: slot.inactiveSince, Failover: slot.failover, StatsReset: slot.statsReset}
+		rows[i] = pgcatalog.ReplicationSlot{
+			Name:          slot.name,
+			Plugin:        slot.plugin,
+			Database:      slot.target.DatabaseName,
+			DatabaseOID:   slot.target.Catalog.DatabaseAddress().ObjectID,
+			Temporary:     slot.temporary,
+			ActivePID:     slot.activePID(),
+			CatalogXmin:   slot.catalogXmin,
+			Restart:       slot.restart,
+			Confirmed:     slot.confirmed,
+			TwoPhase:      slot.twoPhase,
+			TwoPhaseAt:    slot.twoPhaseAt,
+			InactiveSince: slot.inactiveSince,
+			Failover:      slot.failover,
+			StatsReset:    slot.statsReset,
+		}
 	}
 	return rows
 }

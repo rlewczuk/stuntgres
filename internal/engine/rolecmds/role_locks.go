@@ -49,7 +49,16 @@ func acquireRoleAttributeLocks(s *core.StatementScope, stmt parser.Statement, ta
 		_, exists := v.Roles.Lookup(create.Name.Text)
 		e.Mu.Unlock()
 		if exists {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_authid_rolname_index"`, Detail: "Key (rolname)=(" + create.Name.Text + ") already exists.", Schema: "pg_catalog", Table: "pg_authid", Constraint: "pg_authid_rolname_index"}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "23505",
+				Message:             `duplicate key value violates unique constraint "pg_authid_rolname_index"`,
+				Detail:              "Key (rolname)=(" + create.Name.Text + ") already exists.",
+				Schema:              "pg_catalog",
+				Table:               "pg_authid",
+				Constraint:          "pg_authid_rolname_index",
+			}
 		}
 		return nil
 	}

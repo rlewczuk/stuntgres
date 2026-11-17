@@ -32,7 +32,13 @@ func (r Runtime) RoutineDefault(ctx context.Context, capture catalog.Read, d *ca
 	if err != nil {
 		return "", err
 	}
-	renderer := stored.Deparser{Catalog: capture, Path: r.Presentation.Path, Output: r.Presentation.Output, NonstandardStrings: r.Presentation.NonstandardStrings, RoutineDeclaration: true}
+	renderer := stored.Deparser{
+		Catalog:            capture,
+		Path:               r.Presentation.Path,
+		Output:             r.Presentation.Output,
+		NonstandardStrings: r.Presentation.NonstandardStrings,
+		RoutineDeclaration: true,
+	}
 	return renderer.SQL(ctx, node, stored.DeparseParent{})
 }
 
@@ -149,7 +155,14 @@ func (r Runtime) RoutineArguments(ctx context.Context, capture catalog.Read, d *
 	if err != nil {
 		return "", err
 	}
-	renderer := stored.Deparser{Catalog: capture, Path: r.Presentation.Path, Output: r.Presentation.Output, NonstandardStrings: r.Presentation.NonstandardStrings, TemporaryOwner: r.Presentation.TemporaryOwner, RoutineDeclaration: true}
+	renderer := stored.Deparser{
+		Catalog:            capture,
+		Path:               r.Presentation.Path,
+		Output:             r.Presentation.Output,
+		NonstandardStrings: r.Presentation.NonstandardStrings,
+		TemporaryOwner:     r.Presentation.TemporaryOwner,
+		RoutineDeclaration: true,
+	}
 	var out strings.Builder
 	written := 0
 	var aggregate *catalog.AggregateDefinition

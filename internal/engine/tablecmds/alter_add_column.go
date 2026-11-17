@@ -13,7 +13,15 @@ import (
 
 // The ADD COLUMN candidate runs under Engine.mu; DEFAULT recipes keep the
 // statement's authority for row fills.
-func AddColumnCandidate(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, old *catalog.Relation, action parser.AlterTableAction, captured *sqltype.Usage) (*catalog.Relation, table.AddedColumn, error) {
+func AddColumnCandidate(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	old *catalog.Relation,
+	action parser.AlterTableAction,
+	captured *sqltype.Usage,
+) (*catalog.Relation, table.AddedColumn, error) {
 	scope.RoutineAuth = auth
 	e.Mu.Lock()
 	defer e.Mu.Unlock()

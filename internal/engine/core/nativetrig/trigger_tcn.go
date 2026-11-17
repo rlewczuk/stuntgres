@@ -23,7 +23,13 @@ func tcnQuote(b *strings.Builder, text string, quote byte) {
 	b.WriteByte(quote)
 }
 
-func notifyTriggerChange[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next, old []sqltype.Value) error {
+func notifyTriggerChange[A tsearch.Authority[A]](
+	h Host[A],
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	next, old []sqltype.Value,
+) error {
 	protocol := func(message string) error { return sqlstate.New("39P01", "triggered_change_notification: "+message) }
 	if p.Timing != stored.TriggerAfter {
 		return protocol("must be called after the change")

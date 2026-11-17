@@ -33,7 +33,16 @@ func (scope *StatementScope) StageExpressionDependents(stage *CatalogStage, root
 // Commit supplies its actual private-root projector without inventing a scope.
 // A nonzero subject attributes only the RESTRICT message to one SQL DROP;
 // retirement roots, dependency discovery, locks and mutations stay unchanged.
-func StageExpressionDependencies(ctx context.Context, stage *CatalogStage, roots []ids.ObjectAddress, mode parser.DropMode, scope *StatementScope, changes *session.Journal, project func(*catalog.Relation, *catalog.Relation) error, subject ids.ObjectAddress) error {
+func StageExpressionDependencies(
+	ctx context.Context,
+	stage *CatalogStage,
+	roots []ids.ObjectAddress,
+	mode parser.DropMode,
+	scope *StatementScope,
+	changes *session.Journal,
+	project func(*catalog.Relation, *catalog.Relation) error,
+	subject ids.ObjectAddress,
+) error {
 	return StageDropProvider(ctx, stage, scope, changes, project).ExpressionDependencies(roots, mode, subject)
 }
 
@@ -99,7 +108,11 @@ type DropDependencyPlan struct {
 	ownedConsumed             bool
 }
 
-func (provider *DropProvider) PrepareExpressionDependencies(roots []ids.ObjectAddress, mode parser.DropMode, subject ids.ObjectAddress) (*DropDependencyPlan, error) {
+func (provider *DropProvider) PrepareExpressionDependencies(
+	roots []ids.ObjectAddress,
+	mode parser.DropMode,
+	subject ids.ObjectAddress,
+) (*DropDependencyPlan, error) {
 	return provider.prepareDropDependencies(roots, mode, subject, ids.ObjectAddress{})
 }
 
@@ -115,7 +128,12 @@ func (provider *DropProvider) expressionDependencies(roots []ids.ObjectAddress, 
 	}
 	return provider.ApplyExpressionDependencies(plan)
 }
-func (provider *DropProvider) prepareExpressionDependencies(roots []ids.ObjectAddress, mode parser.DropMode, subject, column ids.ObjectAddress, capturedEdges map[ids.ObjectAddress]bool) (*DropDependencyPlan, error) {
+func (provider *DropProvider) prepareExpressionDependencies(
+	roots []ids.ObjectAddress,
+	mode parser.DropMode,
+	subject, column ids.ObjectAddress,
+	capturedEdges map[ids.ObjectAddress]bool,
+) (*DropDependencyPlan, error) {
 	scope := provider.Scope
 	originalRootCount := len(roots)
 	roots, selected := provider.selectedDropRootUnion(roots)
@@ -123,7 +141,17 @@ func (provider *DropProvider) prepareExpressionDependencies(roots []ids.ObjectAd
 		originalRootCount = len(roots)
 	}
 	if len(roots) == 0 {
-		return &DropDependencyPlan{provider: provider, stage: provider.Stage, prepared: provider.Prepared, scope: scope, changes: provider.Changes, epoch: provider.Base.Epoch(), selected: selected, mode: mode, column: column}, nil
+		return &DropDependencyPlan{
+			provider: provider,
+			stage:    provider.Stage,
+			prepared: provider.Prepared,
+			scope:    scope,
+			changes:  provider.Changes,
+			epoch:    provider.Base.Epoch(),
+			selected: selected,
+			mode:     mode,
+			column:   column,
+		}, nil
 	}
 	// Previously staged whole removals are retirement roots too. Discover their
 	// complete dependent closure before classifying any surviving-owner mutation.
@@ -228,11 +256,33 @@ func (provider *DropProvider) prepareExpressionDependencies(roots []ids.ObjectAd
 			}
 		}
 	}
-	return &DropDependencyPlan{provider: provider, stage: provider.Stage, prepared: provider.Prepared, scope: scope, changes: provider.Changes, epoch: provider.Base.Epoch(), selected: selected, roots: roots, edges: edges, effectEdges: effectEdges, plan: plan, effectPlan: effectPlan, mode: mode, column: column}, nil
+	return &DropDependencyPlan{
+		provider:    provider,
+		stage:       provider.Stage,
+		prepared:    provider.Prepared,
+		scope:       scope,
+		changes:     provider.Changes,
+		epoch:       provider.Base.Epoch(),
+		selected:    selected,
+		roots:       roots,
+		edges:       edges,
+		effectEdges: effectEdges,
+		plan:        plan,
+		effectPlan:  effectPlan,
+		mode:        mode,
+		column:      column,
+	}, nil
 }
 
 func (provider *DropProvider) ApplyExpressionDependencies(captured *DropDependencyPlan) error {
-	if captured == nil || captured.provider != provider || captured.stage != provider.Stage || captured.prepared != provider.Prepared || captured.scope != provider.Scope || captured.changes != provider.Changes || captured.epoch != provider.Base.Epoch() || captured.consumed {
+	if captured == nil ||
+		captured.provider != provider ||
+		captured.stage != provider.Stage ||
+		captured.prepared != provider.Prepared ||
+		captured.scope != provider.Scope ||
+		captured.changes != provider.Changes ||
+		captured.epoch != provider.Base.Epoch() ||
+		captured.consumed {
 		return ids.ErrCatalogReplaced
 	}
 	if err := provider.Ctx.Err(); err != nil {

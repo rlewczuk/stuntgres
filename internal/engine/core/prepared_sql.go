@@ -122,7 +122,12 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 			if err != nil {
 				if d, ok := err.(*sqlstate.Error); ok && d.Code == "42804" && node != nil {
 					copy := *d
-					copy.Message = fmt.Sprintf("parameter $%d of type %s cannot be coerced to the expected type %s", i+1, binder.DiagnosticTypeName(node.ResultUsage().Type), binder.DiagnosticTypeName(formal.Types[i].Type))
+					copy.Message = fmt.Sprintf(
+						"parameter $%d of type %s cannot be coerced to the expected type %s",
+						i+1,
+						binder.DiagnosticTypeName(node.ResultUsage().Type),
+						binder.DiagnosticTypeName(formal.Types[i].Type),
+					)
 					copy.Hint = "You will need to rewrite or cast the expression."
 					copy.Position = strconv.Itoa(parser.ExpressionStart(argument).Character)
 					return &copy
@@ -180,7 +185,10 @@ func (s *StatementScope) sqlExecuteImporter(raw *parser.ExecuteSQL, utilityInput
 		// parameter-only binding. Borrow the original actual manifest without
 		// replacing the statement's main-query authority or dependencies.
 		var actualProgram exec.RoutineProgram
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: input, Output: s.Output}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: binder.Dependencies, RoutineProgram: &actualProgram}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: input, Output: s.Output},
+			EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: binder.Dependencies, RoutineProgram: &actualProgram},
+		}
 		for _, node := range nodes {
 			if sqltype.ContainsDomainConstraints(node.ResultUsage().Type) {
 				evaluation.Input.DomainChecks = &evaluation

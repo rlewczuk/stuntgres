@@ -20,7 +20,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e *Engine) BindDomainConstraintDefinitions(ctx context.Context, op *session.Operation, auth AuthorizationView, stage *CatalogStage, d *catalog.Type, raw []parser.ColumnConstraint, input sqltype.InputEnvironment) error {
+func (e *Engine) BindDomainConstraintDefinitions(
+	ctx context.Context,
+	op *session.Operation,
+	auth AuthorizationView,
+	stage *CatalogStage,
+	d *catalog.Type,
+	raw []parser.ColumnConstraint,
+	input sqltype.InputEnvironment,
+) error {
 	// Only a generated CHECK name reads the namespace's constraint names, so
 	// explicitly named definitions skip that whole-catalog walk. Names claimed
 	// before the first generated name join the set when it is built.

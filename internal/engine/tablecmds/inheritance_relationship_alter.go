@@ -16,7 +16,11 @@ import (
 // Resolve semantics only when this misc action is reached. Initial absence is
 // still an observation: a newly visible same-name object is never its target.
 // Caller holds Engine.mu; neither lookup nor this comparison waits for grants.
-func currentInheritanceRelationshipLocked(s *core.StatementScope, e *core.Engine, capture *core.InheritanceRelationshipAdmission) (core.AuthorizationView, *catalog.Relation, error) {
+func currentInheritanceRelationshipLocked(
+	s *core.StatementScope,
+	e *core.Engine,
+	capture *core.InheritanceRelationshipAdmission,
+) (core.AuthorizationView, *catalog.Relation, error) {
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
 		return auth, nil, err
@@ -43,7 +47,13 @@ func currentInheritanceRelationshipLocked(s *core.StatementScope, e *core.Engine
 		return auth, nil, ids.ErrCatalogReplaced
 	}
 	actual, exists := auth.Catalog.Relation(capture.Ref.Address)
-	if lookupErr != nil || lexicalErr != nil || ref != capture.Ref || !exists || capture.Ref.Domain() != e.Catalog.Domain || capture.Ref.Epoch != auth.Catalog.Epoch() || !table.InheritanceMarkerPublish(capture.Relation, actual) {
+	if lookupErr != nil ||
+		lexicalErr != nil ||
+		ref != capture.Ref ||
+		!exists ||
+		capture.Ref.Domain() != e.Catalog.Domain ||
+		capture.Ref.Epoch != auth.Catalog.Epoch() ||
+		!table.InheritanceMarkerPublish(capture.Relation, actual) {
 		return auth, nil, ids.ErrCatalogReplaced
 	}
 	return auth, actual, nil
@@ -82,7 +92,13 @@ func admitInheritanceRelationship(s *core.StatementScope, capture *core.Inherita
 	return err
 }
 
-func inheritanceRelationshipCandidate(s *core.StatementScope, stage *core.CatalogStage, child *catalog.Relation, _ int, action parser.AlterTableAction) (*catalog.Relation, error) {
+func inheritanceRelationshipCandidate(
+	s *core.StatementScope,
+	stage *core.CatalogStage,
+	child *catalog.Relation,
+	_ int,
+	action parser.AlterTableAction,
+) (*catalog.Relation, error) {
 	if err := table.RelationshipChildKind(child, action.Action); err != nil {
 		return nil, err
 	}

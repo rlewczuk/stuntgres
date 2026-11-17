@@ -21,7 +21,14 @@ import (
 
 // Caller holds Engine.mu. Drop it for manager admission and restore it on every
 // return; the dependency lock belongs to the statement's transaction ticket.
-func ownedSequenceRelock(e *core.Engine, scope *core.StatementScope, auth *core.AuthorizationView, changes *session.Journal, d *catalog.Relation, raw parser.ObjectName) (ids.ObjectAddress, error) {
+func ownedSequenceRelock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth *core.AuthorizationView,
+	changes *session.Journal,
+	d *catalog.Relation,
+	raw parser.ObjectName,
+) (ids.ObjectAddress, error) {
 	table, column, none, err := sequence.ParseOwnedBy(raw)
 	if err != nil || none {
 		return ids.ObjectAddress{}, err
@@ -132,7 +139,17 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 			e.Mu.Unlock()
 			return core.Result{}, err
 		}
-		d := sequence.NewRelation(sequence.RelationSpec{Address: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}, Namespace: ns.Address, Name: name, Revision: rev, Owner: auth.State.CurrentUser, Columns: sequence.Columns(e.Catalog.Current()), Options: options})
+		d := sequence.NewRelation(
+			sequence.RelationSpec{
+				Address:   ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid},
+				Namespace: ns.Address,
+				Name:      name,
+				Revision:  rev,
+				Owner:     auth.State.CurrentUser,
+				Columns:   sequence.Columns(e.Catalog.Current()),
+				Options:   options,
+			},
+		)
 		d.Security.ACL = e.CreationACLChangesLocked(changes, auth.Catalog, d.Owner, d.Namespace(), authorization.DefaultSequences)
 		// OWNED BY may refresh auth after waiting for its table. Retain the
 		// authority that actually passed the earlier namespace CREATE check.
@@ -332,7 +349,10 @@ func ExecuteSequenceDDL(e *core.Engine, scope *core.StatementScope, stmt parser.
 				a.SubID = 0
 				return core.Result{}, sequence.LinkedError(&d, auth.Catalog.MustRelation(a), true)
 			}
-			destination := &parser.CreateSequence{Name: parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}}, Persistence: parser.PersistencePermanent}
+			destination := &parser.CreateSequence{
+				Name:        parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}},
+				Persistence: parser.PersistencePermanent,
+			}
 			ns, err := e.RelationCreationNamespaceLocked(auth, destination.Name, string(destination.Persistence), changes)
 			if err != nil {
 				return core.Result{}, err
@@ -415,7 +435,15 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 		ref, er := e.ResolveRelationReference(auth, name, false)
 		if er != nil {
 			if d, ok := er.(*sqlstate.Error); s.IfExists && ok && d.Code == "42P01" {
-				scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`sequence "%s" does not exist, skipping`, catalog.ObjectNameText(name))})
+				scope.Op.EmitNotice(
+					session.LevelNotice,
+					sqlstate.Error{
+						Severity:            "NOTICE",
+						SeverityUnlocalized: "NOTICE",
+						Code:                "00000",
+						Message:             fmt.Sprintf(`sequence "%s" does not exist, skipping`, catalog.ObjectNameText(name)),
+					},
+				)
 				continue
 			}
 			e.Mu.Unlock()
@@ -524,7 +552,13 @@ func dropSequences(e *core.Engine, scope *core.StatementScope, s *parser.DropSeq
 
 // stageSequenceDropLocked is the lock window of dropSequences.
 // Engine.Mu is held on entry and on every return.
-func stageSequenceDropLocked(e *core.Engine, scope *core.StatementScope, refs []ids.ObjectRef) (*session.Journal, []ids.ObjectAddress, *core.CatalogStage, core.AuthorizationView, error) {
+func stageSequenceDropLocked(e *core.Engine, scope *core.StatementScope, refs []ids.ObjectRef) (
+	*session.Journal,
+	[]ids.ObjectAddress,
+	*core.CatalogStage,
+	core.AuthorizationView,
+	error,
+) {
 	var auth core.AuthorizationView
 	var err error
 	auth, err = e.AuthorizationLocked(scope.Op)

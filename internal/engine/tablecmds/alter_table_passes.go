@@ -321,7 +321,16 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 		}
 	}
 	if err == nil && pass == 4 {
-		r.next, err = table.AlterNotNullPass(r.op, r.auth.Catalog, core.StageDefinitions(r.stage), inheritancePlan(r.scope), r.definition, r.next, r.additions, r.attachments)
+		r.next, err = table.AlterNotNullPass(
+			r.op,
+			r.auth.Catalog,
+			core.StageDefinitions(r.stage),
+			inheritancePlan(r.scope),
+			r.definition,
+			r.next,
+			r.additions,
+			r.attachments,
+		)
 		if err == nil {
 			for _, raw := range table.AddedUniqueSyntax(r.additions) {
 				r.stage = authorizedStage(r.e, r.stage, r.auth, r.op.Session)

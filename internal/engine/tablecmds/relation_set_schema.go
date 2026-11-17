@@ -16,7 +16,14 @@ import (
 
 // Engine.mu is held on entry and released on every return. Dependency waits
 // and provider callbacks run without it; one stage publishes the entire closure.
-func AlterSchemaAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, s *parser.AlterTableSetSchema, count int) (core.Result, error) {
+func AlterSchemaAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	s *parser.AlterTableSetSchema,
+	count int,
+) (core.Result, error) {
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
 	if count != 0 {
 		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
@@ -35,7 +42,10 @@ func AlterSchemaAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessio
 		return fail(err)
 	}
 	old := scope.LockedDescriptor.(*catalog.Relation)
-	if old.RelationKind != catalog.TableRelation && old.RelationKind != catalog.ViewRelation && old.RelationKind != catalog.MaterializedViewRelation && old.RelationKind != catalog.ForeignRelation {
+	if old.RelationKind != catalog.TableRelation &&
+		old.RelationKind != catalog.ViewRelation &&
+		old.RelationKind != catalog.MaterializedViewRelation &&
+		old.RelationKind != catalog.ForeignRelation {
 		return fail(sqlstate.New("0A000", "ALTER TABLE SET SCHEMA supports ordinary tables only"))
 	}
 	destination, err := e.CreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Schema, {Text: old.Name()}}})

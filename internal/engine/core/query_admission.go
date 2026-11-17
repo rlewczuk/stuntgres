@@ -32,7 +32,13 @@ func (s *StatementScope) AcquireQueryRelations(statement parser.Statement, autho
 	return s.acquireAdmittedQueryRelations(admission, tables, queries, authorityStmt, execute)
 }
 
-func (s *StatementScope) acquireAdmittedQueryRelations(admission analyze.LockAdmission, tables []*parser.TableReference, queries []*parser.Select, authorityStmt parser.Statement, execute bool) error {
+func (s *StatementScope) acquireAdmittedQueryRelations(
+	admission analyze.LockAdmission,
+	tables []*parser.TableReference,
+	queries []*parser.Select,
+	authorityStmt parser.Statement,
+	execute bool,
+) error {
 	s.QueryLockAdmission = admission
 	for i, table := range tables {
 		if admission.NamedRelations[table] {
@@ -125,7 +131,13 @@ func (e *Engine) CaptureQuerySourcesRelock(scope *StatementScope, leaves []exec.
 		}
 		for i, leaf := range leaves {
 			prior := prepared.leaves[i]
-			if prior.Ref != leaf.Ref || prior.Relation != leaf.Relation || prior.Storage != leaf.Storage || prior.Mark != leaf.Mark || prior.Only != leaf.Only || prior.Principal != leaf.Principal || prior.AnalysisOnly != leaf.AnalysisOnly {
+			if prior.Ref != leaf.Ref ||
+				prior.Relation != leaf.Relation ||
+				prior.Storage != leaf.Storage ||
+				prior.Mark != leaf.Mark ||
+				prior.Only != leaf.Only ||
+				prior.Principal != leaf.Principal ||
+				prior.AnalysisOnly != leaf.AnalysisOnly {
 				return nil, ids.ErrCatalogReplaced
 			}
 		}
@@ -199,7 +211,11 @@ func (e *Engine) CaptureCommentSnapshotLocked(scope *StatementScope) error {
 
 func (e *Engine) CaptureCheckCommentSnapshotLocked(scope *StatementScope, relation *catalog.Relation) error {
 	for _, column := range relation.Columns {
-		if column.Usage.Type.ContainsRegclass() || column.Usage.Type.ContainsOperatorAlias() || column.Usage.Type.ContainsACLItem() || column.Usage.Type.ContainsRegObject() || column.Usage.Type.ContainsRegTS() {
+		if column.Usage.Type.ContainsRegclass() ||
+			column.Usage.Type.ContainsOperatorAlias() ||
+			column.Usage.Type.ContainsACLItem() ||
+			column.Usage.Type.ContainsRegObject() ||
+			column.Usage.Type.ContainsRegTS() {
 			if err := e.CaptureCommentSnapshotLocked(scope); err != nil {
 				return err
 			}
@@ -240,7 +256,14 @@ func (e *Engine) CaptureCheckVisibilitySnapshotLocked(scope *StatementScope, rel
 	return nil
 }
 
-func (e *Engine) CaptureQuerySourcesForInvokerRelock(scope *StatementScope, leaves []exec.Leaf, singleton bool, invoker authorization.PrincipalRef, inherited plan.RowMark, locks *exec.LockContext) (result *exec.Source, err error) {
+func (e *Engine) CaptureQuerySourcesForInvokerRelock(
+	scope *StatementScope,
+	leaves []exec.Leaf,
+	singleton bool,
+	invoker authorization.PrincipalRef,
+	inherited plan.RowMark,
+	locks *exec.LockContext,
+) (result *exec.Source, err error) {
 	scope.rls.depth++
 	prepared, err := e.prepareQuerySourcesRelock(scope, leaves, singleton, invoker, inherited)
 	err = e.endRowSecurityAdmissionRelock(scope, err)
@@ -298,7 +321,8 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 	needsView := len(scope.rlsDataRefs) != 0
 	if !needsView {
 		for _, leaf := range leaves {
-			if leaf.Relation.RelationKind == catalog.PartitionedRelation || leaf.Relation.RelationKind == catalog.ForeignRelation && !leaf.Only && catalog.InheritanceHasChildren(scope.Inquiry.CommentCatalog, leaf.Ref.Address) {
+			if leaf.Relation.RelationKind == catalog.PartitionedRelation ||
+				leaf.Relation.RelationKind == catalog.ForeignRelation && !leaf.Only && catalog.InheritanceHasChildren(scope.Inquiry.CommentCatalog, leaf.Ref.Address) {
 				needsView = true
 				break
 			}
@@ -362,7 +386,13 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 						source = &exec.Source{Kind: exec.SourceInheritance, Ref: leaf.Ref, View: pin, Inheritance: []exec.InheritanceQuerySegment{}}
 					}
 				} else {
-					source, err = partition.CaptureQueryPrefix(partition.CaptureCatalog(scope.Inquiry.CommentCatalog, scope.PartitionRelations, scope.PendingDetachSnapshot()), catalogView, leaf.Ref, leaf.Relation, captureForeign)
+					source, err = partition.CaptureQueryPrefix(
+						partition.CaptureCatalog(scope.Inquiry.CommentCatalog, scope.PartitionRelations, scope.PendingDetachSnapshot()),
+						catalogView,
+						leaf.Ref,
+						leaf.Relation,
+						captureForeign,
+					)
 				}
 			case catalog.ForeignRelation:
 				if leaf.Only || !catalog.InheritanceHasChildren(scope.Inquiry.CommentCatalog, leaf.Ref.Address) {
@@ -372,10 +402,22 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					}
 					source, err = e.captureForeignSourceLocked(scope, leaf.Ref, leaf.Relation, invoker, uses, mark)
 				} else {
-					source, err = table.CaptureInheritanceQueryPrefix(scope.inheritanceRead(scope.Inquiry.CommentCatalog), catalogView, leaf, scope.Op.Session.SessionToken, captureForeign)
+					source, err = table.CaptureInheritanceQueryPrefix(
+						scope.inheritanceRead(scope.Inquiry.CommentCatalog),
+						catalogView,
+						leaf,
+						scope.Op.Session.SessionToken,
+						captureForeign,
+					)
 				}
 			case catalog.TableRelation:
-				source, err = table.CaptureInheritanceQueryPrefix(scope.inheritanceRead(scope.Inquiry.CommentCatalog), catalogView, leaf, scope.Op.Session.SessionToken, captureForeign)
+				source, err = table.CaptureInheritanceQueryPrefix(
+					scope.inheritanceRead(scope.Inquiry.CommentCatalog),
+					catalogView,
+					leaf,
+					scope.Op.Session.SessionToken,
+					captureForeign,
+				)
 				if err == nil && program == nil {
 					err = e.captureHashIndexesLocked(scope, leaf, source, mark)
 					if err != nil {
@@ -396,7 +438,16 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 				var inputs *exec.Source
 				inputs, err = e.captureStoredSourceRelock(scope, admitted, locks)
 				if err == nil {
-					source = &exec.Source{Ref: leaf.Ref, Authority: scope.authority, Locks: locks, NestedRoot: admitted.root, NestedInputs: inputs, Kind: exec.SourceMaterialized, FlatWidth: len(admitted.root.Schema()), Inherited: mark}
+					source = &exec.Source{
+						Ref:          leaf.Ref,
+						Authority:    scope.authority,
+						Locks:        locks,
+						NestedRoot:   admitted.root,
+						NestedInputs: inputs,
+						Kind:         exec.SourceMaterialized,
+						FlatWidth:    len(admitted.root.Schema()),
+						Inherited:    mark,
+					}
 					if locks != nil {
 						occurrences := exec.QueryTreeOccurrences(admitted.root, inputs, nil)
 						source.Lineage = &exec.QueryLockLineage{Root: admitted.root, Inputs: inputs, Stage: &exec.Source{Kind: exec.SourceMaterialized, Occurrences: occurrences}}
@@ -450,7 +501,12 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 			e.initializeTemporarySourceLocked(scope, source)
 		}
 		if program == nil && !denied && (leaf.Relation.RelationKind == catalog.TableRelation || leaf.Relation.RelationKind == catalog.PartitionedRelation) {
-			partition.CapturePruner(partition.CaptureCatalog(scope.inheritanceRead(scope.Inquiry.CommentCatalog), scope.PartitionRelations, scope.PendingDetachSnapshot()), leaf.Relation, source, scope.Op.ConstraintExclusion)
+			partition.CapturePruner(
+				partition.CaptureCatalog(scope.inheritanceRead(scope.Inquiry.CommentCatalog), scope.PartitionRelations, scope.PendingDetachSnapshot()),
+				leaf.Relation,
+				source,
+				scope.Op.ConstraintExclusion,
+			)
 		}
 		if !denied {
 			e.captureReadSourcesLocked(scope, source)
@@ -532,7 +588,14 @@ type inquirySnapshot struct {
 // captureHashIndexesLocked captures hash and bloom roots from one published
 // engine state under the same e.mu window as visibility-prefix capture.
 func (e *Engine) captureHashIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
-	in := index.HashCapture{Eligible: scope.implicit && scope.Catalog == nil, Live: e.Catalog.State, Relations: e.Storage.Relations, Roots: e.Storage.IndexRoots, Commit: e.Visibility.CommitSeq(), Factory: scope}
+	in := index.HashCapture{
+		Eligible:  scope.implicit && scope.Catalog == nil,
+		Live:      e.Catalog.State,
+		Relations: e.Storage.Relations,
+		Roots:     e.Storage.IndexRoots,
+		Commit:    e.Visibility.CommitSeq(),
+		Factory:   scope,
+	}
 	if err := index.CaptureHashIndexesLocked(in, leaf, source, mark); err != nil {
 		return err
 	}
@@ -563,7 +626,11 @@ func (e *Engine) captureSequenceSourceLocked(scope *StatementScope, ref ids.Obje
 	last, _ := sqltype.Integer(i, g.Last)
 	log, _ := sqltype.Integer(i, 0)
 	scope.recordSequencePageAccess(ref)
-	return &exec.Source{Kind: exec.SourceAnonymous, Ref: ref, Anonymous: [][]sqltype.Value{{last, log, sqltype.Boolean(relation.Columns[2].Usage.Type, g.Called)}}}, nil
+	return &exec.Source{
+		Kind:      exec.SourceAnonymous,
+		Ref:       ref,
+		Anonymous: [][]sqltype.Value{{last, log, sqltype.Boolean(relation.Columns[2].Usage.Type, g.Called)}},
+	}, nil
 }
 
 // captureSharedDependencyRootsLocked shares the inquiry's acquisition frontier.

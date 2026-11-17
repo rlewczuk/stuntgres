@@ -36,14 +36,55 @@ func EvolveStageIndexesLocked(stage *CatalogStage, typeParent ids.ObjectAddress,
 // Constructors poll cancellation while doing index work; the publication owner
 // performs the final veto. An empty/unchanged set must not add an Err callback
 // between the owner's established successful observation and installation.
-func (e *Engine) prepareIndexCatalog(evaluation *exec.Context, current, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, roots map[ids.ObjectAddress]*storage.IndexRoot, rebuildParents map[ids.ObjectAddress]bool, rebuildIndexes map[ids.ObjectAddress]*catalog.Relation, output sqltype.OutputEnvironment, auth *AuthorizationView, runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef, candidates map[ids.ObjectAddress]index.RootCandidate, progress index.ProgressBinding) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
-	return e.prepareIndexRoots(evaluation, current, next, relations, roots, rebuildParents, rebuildIndexes, nil, true, output, auth, runtimeOwners, candidates, progress)
+func (e *Engine) prepareIndexCatalog(
+	evaluation *exec.Context,
+	current, next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	roots map[ids.ObjectAddress]*storage.IndexRoot,
+	rebuildParents map[ids.ObjectAddress]bool,
+	rebuildIndexes map[ids.ObjectAddress]*catalog.Relation,
+	output sqltype.OutputEnvironment,
+	auth *AuthorizationView,
+	runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef,
+	candidates map[ids.ObjectAddress]index.RootCandidate,
+	progress index.ProgressBinding,
+) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
+	return e.prepareIndexRoots(
+		evaluation,
+		current,
+		next,
+		relations,
+		roots,
+		rebuildParents,
+		rebuildIndexes,
+		nil,
+		true,
+		output,
+		auth,
+		runtimeOwners,
+		candidates,
+		progress,
+	)
 }
 
 // prepareIndexRoots reads next, recaptures auth over it, and prepares the
 // index publication. A nil auth is trusted replacement: catalog identity but
 // no SQL principal.
-func (e *Engine) prepareIndexRoots(evaluation *exec.Context, current, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, roots map[ids.ObjectAddress]*storage.IndexRoot, rebuildParents map[ids.ObjectAddress]bool, rebuildIndexes map[ids.ObjectAddress]*catalog.Relation, publications []index.RowPublish, materialize bool, output sqltype.OutputEnvironment, auth *AuthorizationView, runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef, candidates map[ids.ObjectAddress]index.RootCandidate, progress index.ProgressBinding) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
+func (e *Engine) prepareIndexRoots(
+	evaluation *exec.Context,
+	current, next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	roots map[ids.ObjectAddress]*storage.IndexRoot,
+	rebuildParents map[ids.ObjectAddress]bool,
+	rebuildIndexes map[ids.ObjectAddress]*catalog.Relation,
+	publications []index.RowPublish,
+	materialize bool,
+	output sqltype.OutputEnvironment,
+	auth *AuthorizationView,
+	runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef,
+	candidates map[ids.ObjectAddress]index.RootCandidate,
+	progress index.ProgressBinding,
+) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
 	view := e.Catalog.Read(next)
 	disclosure := access.View{Catalog: view}
 	var env index.DisclosureEnv
@@ -55,7 +96,24 @@ func (e *Engine) prepareIndexRoots(evaluation *exec.Context, current, next *cata
 		recaptured.Recapture(recaptured.Catalog)
 		disclosure, env = recaptured.View, DisclosureEnv(recaptured)
 	}
-	roots, err := index.PrepareIndexPublish(evaluation, current, next, view, relations, roots, rebuildParents, rebuildIndexes, publications, materialize, output, disclosure, env, runtimeOwners, candidates, progress)
+	roots, err := index.PrepareIndexPublish(
+		evaluation,
+		current,
+		next,
+		view,
+		relations,
+		roots,
+		rebuildParents,
+		rebuildIndexes,
+		publications,
+		materialize,
+		output,
+		disclosure,
+		env,
+		runtimeOwners,
+		candidates,
+		progress,
+	)
 	if auth == nil || err == nil {
 		return roots, err
 	}
@@ -97,7 +155,12 @@ func (s *StatementScope) validatePrivateIndexExpressions(changes *session.Journa
 	}
 	for _, descriptor := range view.Descriptors() {
 		index, ok := descriptor.(*catalog.Relation)
-		if !ok || index.SQLIndex == nil || !index.SQLIndex.Ready || !index.SQLIndex.Live || !index.SQLIndex.HasRuntimeDomainConversion() || len(s.Stage.Rows[index.SQLIndex.Parent]) == 0 {
+		if !ok ||
+			index.SQLIndex == nil ||
+			!index.SQLIndex.Ready ||
+			!index.SQLIndex.Live ||
+			!index.SQLIndex.HasRuntimeDomainConversion() ||
+			len(s.Stage.Rows[index.SQLIndex.Parent]) == 0 {
 			continue
 		}
 		auth := programmeAuth
@@ -122,6 +185,9 @@ func (s *StatementScope) validatePrivateIndexExpressions(changes *session.Journa
 			return err
 		}
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: HostOf(s), Input: input, Output: s.Output, Catalog: view}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: HostOf(s), Input: input, Output: s.Output, Catalog: view},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	return index.ValidatePrivateExpressions(&evaluation, view, s.Stage.Rows, deletes)
 }

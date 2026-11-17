@@ -10,7 +10,11 @@ import (
 func (e *Engine) checkTransactionConstraints(s *StatementScope) error {
 	// A retained immutable journal already owned by the transaction is not a
 	// new segment. Keep it available to held observers without merging twice.
-	if len(s.constraintModes().Events) == 0 && len(s.Stage.Rows) == 0 && len(s.Stage.Deletes) == 0 && !s.ProjectedRoots && (s.Catalog == nil || s.Catalog == s.Owner.Catalog) {
+	if len(s.constraintModes().Events) == 0 &&
+		len(s.Stage.Rows) == 0 &&
+		len(s.Stage.Deletes) == 0 &&
+		!s.ProjectedRoots &&
+		(s.Catalog == nil || s.Catalog == s.Owner.Catalog) {
 		return nil
 	}
 	// A native Commit's borrowed scope has no parsed root command, but its

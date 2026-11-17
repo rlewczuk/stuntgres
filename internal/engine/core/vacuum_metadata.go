@@ -36,7 +36,20 @@ func (r *catalogRuntime) Maintenance(address ids.ObjectAddress) (pgcatalog.Maint
 	var fact pgcatalog.MaintenanceFact
 	if store != nil {
 		m := store.Maintenance
-		fact = pgcatalog.MaintenanceFact{FrozenXID: m.FrozenXID, Scanned: m.Scanned, Live: m.Live, Dead: m.Dead, Tuples: m.Tuples, Inserts: m.Inserts, Updates: m.Updates, Deletes: m.Deletes, Modifications: m.Modifications, InsertsSince: m.InsertsSince, VacuumCount: m.VacuumCount, LastVacuum: m.LastVacuum}
+		fact = pgcatalog.MaintenanceFact{
+			FrozenXID:     m.FrozenXID,
+			Scanned:       m.Scanned,
+			Live:          m.Live,
+			Dead:          m.Dead,
+			Tuples:        m.Tuples,
+			Inserts:       m.Inserts,
+			Updates:       m.Updates,
+			Deletes:       m.Deletes,
+			Modifications: m.Modifications,
+			InsertsSince:  m.InsertsSince,
+			VacuumCount:   m.VacuumCount,
+			LastVacuum:    m.LastVacuum,
+		}
 	}
 	metadata := session.ResolveRelationMetadata(r.auth.PendingCatalog(), r.engine.Storage.RelationMetadata, address)
 	if metadata != nil {

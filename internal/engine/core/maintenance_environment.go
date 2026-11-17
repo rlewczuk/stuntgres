@@ -59,7 +59,11 @@ func (s *StatementScope) WithMaintenanceOwner(parent *catalog.Relation, work fun
 	}
 	auth := s.RoutineAuth
 	CaptureEnumOperationSafety(op, &s.Input)
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: HostOf(s), Catalog: auth.Catalog, Input: s.Input, Output: s.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: HostOf(s), Catalog: auth.Catalog, Input: s.Input, Output: s.Output},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth},
+	}
 	evaluation.Input.DomainChecks = &evaluation
 	return work(&evaluation)
 }

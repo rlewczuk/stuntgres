@@ -13,7 +13,12 @@ import (
 )
 
 // ExecuteDefaultPrivileges runs ALTER DEFAULT PRIVILEGES.
-func ExecuteDefaultPrivileges(e *core.Engine, scope *core.StatementScope, statement *parser.AlterDefaultPrivileges, count int) (outcome core.Result, failure error) {
+func ExecuteDefaultPrivileges(
+	e *core.Engine,
+	scope *core.StatementScope,
+	statement *parser.AlterDefaultPrivileges,
+	count int,
+) (outcome core.Result, failure error) {
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -70,7 +75,13 @@ func ExecuteDefaultPrivileges(e *core.Engine, scope *core.StatementScope, statem
 	return result, err
 }
 
-func stageDefaultPrivilegesRelock(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, updates map[catalog.DefaultACLKey]*catalog.DefaultACLRecord, publishedRoles *access.RoleRecord) (core.Result, error) {
+func stageDefaultPrivilegesRelock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	updates map[catalog.DefaultACLKey]*catalog.DefaultACLRecord,
+	publishedRoles *access.RoleRecord,
+) (core.Result, error) {
 	// Reserve identities only after logical actions and ACL writer admissions.
 	// Existing private/default records keep their actual row identity.
 	for key, record := range updates {

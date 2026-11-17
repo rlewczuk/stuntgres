@@ -34,7 +34,11 @@ func (e *Engine) InspectIndex(ctx context.Context, schema, name string) (bool, b
 	idx, ok := catalogView.Relation(address)
 	if !ok || idx.SQLIndex == nil {
 		e.Mu.Unlock()
-		return false, false, false, false, false, fmt.Errorf("stuntgres: relation %s.%s is not an index", catalog.QuoteIdentifier(schema), catalog.QuoteIdentifier(name))
+		return false, false, false, false, false, fmt.Errorf(
+			"stuntgres: relation %s.%s is not an index",
+			catalog.QuoteIdentifier(schema),
+			catalog.QuoteIdentifier(name),
+		)
 	}
 	ready, valid, live := idx.SQLIndex.PublishState()
 	wait, admitted := e.IndexWaits.LookupLocked(address)

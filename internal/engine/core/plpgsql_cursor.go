@@ -15,7 +15,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (s *StatementScope) executePLCursor(d *catalog.Procedure, run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction, read catalog.Read) (value sqltype.Value, flow proc.PLFlow, err error) {
+func (s *StatementScope) executePLCursor(
+	d *catalog.Procedure,
+	run *proc.PLRun,
+	f *proc.PLFrame,
+	in proc.PLInstruction,
+	read catalog.Read,
+) (value sqltype.Value, flow proc.PLFlow, err error) {
 	noticeStart := len(s.Op.Notices)
 	raw := in.Syntax.Cursor
 	var failure proc.PLDiagnosticQuery
@@ -52,7 +58,14 @@ func (s *StatementScope) executePLCursor(d *catalog.Procedure, run *proc.PLRun, 
 	return value, flow, err
 }
 
-func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc.PLCursorInstruction, raw *parser.PLCursorStatement, read catalog.Read, failure *proc.PLDiagnosticQuery) (opened *sqlCursor, name string, err error) {
+func (s *StatementScope) openPLCursor(
+	run *proc.PLRun,
+	f *proc.PLFrame,
+	in *proc.PLCursorInstruction,
+	raw *parser.PLCursorStatement,
+	read catalog.Read,
+	failure *proc.PLDiagnosticQuery,
+) (opened *sqlCursor, name string, err error) {
 	v := f.Values[in.Slot]
 	generated := v.Type() == nil || v.IsNull()
 	if !generated {
@@ -93,7 +106,14 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 	var command string
 	dynamic := raw.Command != nil
 	if dynamic {
-		commandValue, _, _, e := s.evaluatePLExpression(f, &parser.Select{Targets: []parser.Expr{raw.Command}, Pos: raw.Command.SourcePosition()}, read, nil, parser.PLExpression{Start: raw.CommandStart, End: raw.CommandEnd}, plNoticeOrigin{})
+		commandValue, _, _, e := s.evaluatePLExpression(
+			f,
+			&parser.Select{Targets: []parser.Expr{raw.Command}, Pos: raw.Command.SourcePosition()},
+			read,
+			nil,
+			parser.PLExpression{Start: raw.CommandStart, End: raw.CommandEnd},
+			plNoticeOrigin{},
+		)
 		if e != nil {
 			*failure = proc.PLCursorExpressionDiagnostic(e, f.Program.Source, raw.CommandStart, raw.CommandEnd)
 			return nil, name, e
@@ -108,7 +128,14 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 		parameters = make([]sqltype.Value, len(raw.Using))
 		inputs = make([]sqltype.Usage, len(raw.Using))
 		for i, expression := range raw.Using {
-			value, usage, _, e := s.evaluatePLExpression(f, &parser.Select{Targets: []parser.Expr{expression.Expression}, Pos: expression.Expression.SourcePosition()}, read, nil, expression, plNoticeOrigin{})
+			value, usage, _, e := s.evaluatePLExpression(
+				f,
+				&parser.Select{Targets: []parser.Expr{expression.Expression}, Pos: expression.Expression.SourcePosition()},
+				read,
+				nil,
+				expression,
+				plNoticeOrigin{},
+			)
 			if e != nil {
 				*failure = proc.PLCursorExpressionDiagnostic(e, f.Program.Source, expression.Start, expression.End)
 				return nil, name, e
@@ -116,7 +143,10 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 			parameters[i] = value
 			inputs[i] = usage
 		}
-		statements, e := parser.ParseWithOptions(command, parser.Options{StandardConformingStrings: !s.Op.NonstandardStrings, Context: s.executionContext(), Notice: s.Op.ParseNotice})
+		statements, e := parser.ParseWithOptions(
+			command,
+			parser.Options{StandardConformingStrings: !s.Op.NonstandardStrings, Context: s.executionContext(), Notice: s.Op.ParseNotice},
+		)
 		if e != nil {
 			*failure = proc.PLDiagnosticQuery{Text: command, Callback: proc.PLSQLCallback}
 			return nil, name, e
@@ -169,16 +199,21 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 		}
 		return nil, name, err
 	}
-	_, err = s.Engine().executeStatement(s, query, len(parameters), func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		if dynamic {
-			copy(dst, parameters)
-		} else {
-			for i := range dst {
-				dst[i] = f.Parameter(i)
+	_, err = s.Engine().executeStatement(
+		s,
+		query,
+		len(parameters),
+		func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			if dynamic {
+				copy(dst, parameters)
+			} else {
+				for i := range dst {
+					dst[i] = f.Parameter(i)
+				}
 			}
-		}
-		return nil
-	})
+			return nil
+		},
+	)
 	if err != nil {
 		*failure = proc.PLDiagnosticQuery{Text: command, Callback: proc.PLSQLCallback}
 		if !dynamic {
@@ -200,7 +235,14 @@ func (s *StatementScope) openPLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 	return opened, name, nil
 }
 
-func (s *StatementScope) movePLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc.PLCursorInstruction, raw *parser.PLCursorStatement, read catalog.Read, failure *proc.PLDiagnosticQuery) (err error) {
+func (s *StatementScope) movePLCursor(
+	run *proc.PLRun,
+	f *proc.PLFrame,
+	in *proc.PLCursorInstruction,
+	raw *parser.PLCursorStatement,
+	read catalog.Read,
+	failure *proc.PLDiagnosticQuery,
+) (err error) {
 	name, err := f.CursorName(in.Slot)
 	if err != nil {
 		return err
@@ -209,9 +251,22 @@ func (s *StatementScope) movePLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 	if err != nil {
 		return err
 	}
-	motion := &parser.FetchCursor{Name: parser.Identifier{Text: name}, Direction: raw.Motion.Direction, Count: 1, All: raw.Motion.All, Move: raw.Action == parser.PLMoveCursor}
+	motion := &parser.FetchCursor{
+		Name:      parser.Identifier{Text: name},
+		Direction: raw.Motion.Direction,
+		Count:     1,
+		All:       raw.Motion.All,
+		Move:      raw.Action == parser.PLMoveCursor,
+	}
 	if raw.Motion.Count != nil {
-		value, _, _, e := s.evaluatePLExpression(f, &parser.Select{Targets: []parser.Expr{raw.Motion.Count}, Pos: raw.Motion.Count.SourcePosition()}, read, nil, parser.PLExpression{Start: raw.Motion.CountStart, End: raw.Motion.CountEnd}, plNoticeOrigin{})
+		value, _, _, e := s.evaluatePLExpression(
+			f,
+			&parser.Select{Targets: []parser.Expr{raw.Motion.Count}, Pos: raw.Motion.Count.SourcePosition()},
+			read,
+			nil,
+			parser.PLExpression{Start: raw.Motion.CountStart, End: raw.Motion.CountEnd},
+			plNoticeOrigin{},
+		)
 		if e != nil {
 			*failure = proc.PLCursorExpressionDiagnostic(e, f.Program.Source, raw.Motion.CountStart, raw.Motion.CountEnd)
 			return e
@@ -235,7 +290,14 @@ func (s *StatementScope) movePLCursor(run *proc.PLRun, f *proc.PLFrame, in *proc
 	return s.movePLCursorPortal(run, f, in.Targets, cursor, motion, read)
 }
 
-func (s *StatementScope) movePLCursorPortal(run *proc.PLRun, f *proc.PLFrame, targets []proc.PLTarget, cursor *sqlCursor, motion *parser.FetchCursor, read catalog.Read) (err error) {
+func (s *StatementScope) movePLCursorPortal(
+	run *proc.PLRun,
+	f *proc.PLFrame,
+	targets []proc.PLTarget,
+	cursor *sqlCursor,
+	motion *parser.FetchCursor,
+	read catalog.Read,
+) (err error) {
 	restore := s.ActivateSQLRoutine(nil, read)
 	var result Result
 	publishFetch, present := false, false
@@ -276,7 +338,14 @@ func (s *StatementScope) movePLCursorPortal(run *proc.PLRun, f *proc.PLFrame, ta
 	return nil
 }
 
-func (s *StatementScope) assignPLCursorTargets(run *proc.PLRun, f *proc.PLFrame, targets []proc.PLTarget, cursor *sqlCursor, fields []sqltype.Value, read catalog.Read) error {
+func (s *StatementScope) assignPLCursorTargets(
+	run *proc.PLRun,
+	f *proc.PLFrame,
+	targets []proc.PLTarget,
+	cursor *sqlCursor,
+	fields []sqltype.Value,
+	read catalog.Read,
+) error {
 	if len(targets) == 1 {
 		v := f.Program.Variables[targets[0].Slot]
 		if len(targets[0].Steps) == 0 && (v.Record || v.Usage.Type.BaseType().IsComposite()) {
@@ -317,7 +386,13 @@ func (s *StatementScope) assignPLCursorTargets(run *proc.PLRun, f *proc.PLFrame,
 	return nil
 }
 
-func (s *StatementScope) forPLCursor(d *catalog.Procedure, run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction, read catalog.Read) (value sqltype.Value, flow proc.PLFlow, err error) {
+func (s *StatementScope) forPLCursor(
+	d *catalog.Procedure,
+	run *proc.PLRun,
+	f *proc.PLFrame,
+	in proc.PLInstruction,
+	read catalog.Read,
+) (value sqltype.Value, flow proc.PLFlow, err error) {
 	original := f.Values[in.Cursor.Slot]
 	wasNull := original.Type() == nil || original.IsNull()
 	var failure proc.PLDiagnosticQuery
@@ -394,7 +469,12 @@ func (s *StatementScope) forPLCursor(d *catalog.Procedure, run *proc.PLRun, f *p
 	return value, proc.PLFlow{}, nil
 }
 
-func plCursorArgumentDiagnostic(program *proc.PLProgram, in *proc.PLCursorInstruction, raw *parser.PLCursorStatement, spans *[]statementStatsSpan) proc.PLDiagnosticQuery {
+func plCursorArgumentDiagnostic(
+	program *proc.PLProgram,
+	in *proc.PLCursorInstruction,
+	raw *parser.PLCursorStatement,
+	spans *[]statementStatsSpan,
+) proc.PLDiagnosticQuery {
 	named := false
 	for _, actual := range raw.Arguments {
 		named = named || actual.Name.Text != ""
@@ -436,7 +516,12 @@ func plCursorArgumentDiagnostic(program *proc.PLProgram, in *proc.PLCursorInstru
 // Ordinary admission binds every target before opening the first-row producer.
 // No second-row probe: bound cursor arguments use nonSTRICT INTO semantics,
 // unlike scalar RETURN/assignment expressions.
-func (s *StatementScope) evaluatePLArgumentRow(f *proc.PLFrame, in *proc.PLCursorInstruction, raw *parser.PLCursorStatement, read catalog.Read) (values []sqltype.Value, present bool, err error) {
+func (s *StatementScope) evaluatePLArgumentRow(
+	f *proc.PLFrame,
+	in *proc.PLCursorInstruction,
+	raw *parser.PLCursorStatement,
+	read catalog.Read,
+) (values []sqltype.Value, present bool, err error) {
 	restore := s.ActivateSQLRoutine(nil, read)
 	defer func() { err = restore(err) }()
 	s.sqlRoutine.lexical, s.sqlRoutine.plArgumentRow = f, true

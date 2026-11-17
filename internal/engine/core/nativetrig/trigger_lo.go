@@ -18,7 +18,14 @@ import (
 // manageLargeObjectReference borrows the row chain's current NEW and original
 // OLD. Unlink participates in the ordinary statement catalog journal; no row
 // copies, reference counting or separate rollback authority are introduced.
-func manageLargeObjectReference[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next, old []sqltype.Value, targets []int32) error {
+func manageLargeObjectReference[A tsearch.Authority[A]](
+	h Host[A],
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	next, old []sqltype.Value,
+	targets []int32,
+) error {
 	if p.Level != stored.TriggerRow {
 		return sqlstate.New("XX000", p.Name+": must be fired for row")
 	}

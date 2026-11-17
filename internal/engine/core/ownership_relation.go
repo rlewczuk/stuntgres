@@ -22,7 +22,11 @@ func OwnershipStage(e *Engine, auth AuthorizationView, op *session.Operation) *C
 
 func PublishOwnership(e *Engine, scope *StatementScope, stage *CatalogStage) (Result, error) {
 	defer e.DiscardCatalogStage(stage)
-	if stage.DescriptorCount() == 0 && stage.RemovalCount() == 0 && stage.DefaultACLCount() == 0 && stage.InitialPrivilegeCount() == 0 && stage.RoleCandidateRecord == nil {
+	if stage.DescriptorCount() == 0 &&
+		stage.RemovalCount() == 0 &&
+		stage.DefaultACLCount() == 0 &&
+		stage.InitialPrivilegeCount() == 0 &&
+		stage.RoleCandidateRecord == nil {
 		if err := e.validateOperation(scope.Op); err != nil {
 			return Result{}, err
 		}
@@ -39,7 +43,16 @@ func PublishOwnership(e *Engine, scope *StatementScope, stage *CatalogStage) (Re
 	return Result{}, err
 }
 
-func ExecuteRelationOwnership(e *Engine, scope *StatementScope, name parser.ObjectName, targetName string, identity bool, kind string, ifExists bool, count int) (Result, error) {
+func ExecuteRelationOwnership(
+	e *Engine,
+	scope *StatementScope,
+	name parser.ObjectName,
+	targetName string,
+	identity bool,
+	kind string,
+	ifExists bool,
+	count int,
+) (Result, error) {
 	if count != 0 {
 		return Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}

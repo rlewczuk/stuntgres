@@ -97,7 +97,9 @@ func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype
 		return nil, err
 	}
 	h.LockEngine()
-	valid := h.CatalogEpochLocked() == ref.Epoch && h.PrivateCatalogLocked(h.OwnerCatalog()).Get(ref.Address) == descriptor && h.JournalStorageLocked(h.OwnerCatalog(), ref.Address) == stored
+	valid := h.CatalogEpochLocked() == ref.Epoch &&
+		h.PrivateCatalogLocked(h.OwnerCatalog()).Get(ref.Address) == descriptor &&
+		h.JournalStorageLocked(h.OwnerCatalog(), ref.Address) == stored
 	if descriptor.RelationKind == catalog.SequenceRelation {
 		valid = valid && h.SequenceGeneratorLocked(ref.Address) == sequence
 	}

@@ -61,7 +61,14 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 			Count:            count,
 		})
 	case parser.AlterViewActionSchema:
-		return tablecmds.AlterSchemaAndUnlock(e, scope, scope.Op, auth, &parser.AlterTableSetSchema{Name: s.Name, Schema: s.Target, IfExists: s.IfExists, Pos: s.Pos}, count)
+		return tablecmds.AlterSchemaAndUnlock(
+			e,
+			scope,
+			scope.Op,
+			auth,
+			&parser.AlterTableSetSchema{Name: s.Name, Schema: s.Target, IfExists: s.IfExists, Pos: s.Pos},
+			count,
+		)
 	}
 	next, extension, err := view.AlterChange(core.DDLHost{E: e, Op: scope.Op}, auth.Catalog, old, s)
 	if err != nil {
@@ -120,7 +127,12 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 	epoch := auth.Catalog.Epoch()
 	e.Mu.Unlock()
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Address.ObjectID < refs[j].Address.ObjectID })
-	policy := lock.Policy{TimeoutSlot: &scope.Op.LockWait, Timeout: scope.Op.LockTimeout, StatementDeadline: scope.Op.StatementDeadline, Source: scope.Op.SourceContext}
+	policy := lock.Policy{
+		TimeoutSlot:       &scope.Op.LockWait,
+		Timeout:           scope.Op.LockTimeout,
+		StatementDeadline: scope.Op.StatementDeadline,
+		Source:            scope.Op.SourceContext,
+	}
 	for _, ref := range refs {
 		request, err := e.Locks.StartAcquire(scope.Op.Context(), scope.LockTicket, lock.Resource{ObjectRef: ref}, lock.AccessExclusive, policy)
 		if request != nil {

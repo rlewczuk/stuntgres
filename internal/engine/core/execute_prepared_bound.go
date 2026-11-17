@@ -17,14 +17,28 @@ import (
 	"time"
 )
 
-func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt parser.Statement, execution *preparedCommandExecution, canonical []sqltype.Value, creationStage *CatalogStage, creationDescriptor *catalog.Relation, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (result Result, failure error) {
+func (e *Engine) executePreparedCommandAndUnlock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	execution *preparedCommandExecution,
+	canonical []sqltype.Value,
+	creationStage *CatalogStage,
+	creationDescriptor *catalog.Relation,
+	cteOwner *exec.CTEInvocation,
+	cteDefinition *plan.CTEDefinition,
+) (result Result, failure error) {
 	if execution.authority != nil {
 		scope.authority = execution.authority
 		scope.authority.Host = HostOf(scope)
 	}
 	var auto *autoExplainFrame
 	var err error
-	plSimple := scope.sqlRoutine.lexical != nil && scope.sqlRoutine.cursor == nil && !scope.sqlRoutine.plArgumentRow && !scope.sqlRoutine.plExpressionFallback && execution.binding.Query != nil && plan.PLSimpleExpression(execution.binding.Query.Root)
+	plSimple := scope.sqlRoutine.lexical != nil &&
+		scope.sqlRoutine.cursor == nil &&
+		!scope.sqlRoutine.plArgumentRow &&
+		!scope.sqlRoutine.plExpressionFallback &&
+		execution.binding.Query != nil &&
+		plan.PLSimpleExpression(execution.binding.Query.Root)
 	if !plSimple {
 		auto, err = scope.beginAutoExplainLocked(stmt)
 		if err == nil {
@@ -148,7 +162,11 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 	// query callback; complex query expressions retain that callback. Record
 	// this actual boundary only on failure, without changing error identity.
 	plExpression := scope.sqlRoutine.lexical != nil && scope.sqlRoutine.cursor == nil
-	simplePL := plExpression && !scope.sqlRoutine.plArgumentRow && !scope.sqlRoutine.plExpressionFallback && execution.binding.Query != nil && plan.PLSimpleExpression(execution.binding.Query.Root)
+	simplePL := plExpression &&
+		!scope.sqlRoutine.plArgumentRow &&
+		!scope.sqlRoutine.plExpressionFallback &&
+		execution.binding.Query != nil &&
+		plan.PLSimpleExpression(execution.binding.Query.Root)
 	scope.sqlRoutine.plSimpleExpression = simplePL
 	defer func() {
 		if failure != nil && plExpression {
@@ -232,7 +250,14 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		}
 		collectAuth := auth
 		collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
-		refs, err := e.QueryTableRefsLocked(collectAuth, auth.State.CurrentUser, b.QuerySources, []ids.ObjectRef{b.Ref}, scope.Op.Session.SessionToken, plan.RowMark{})
+		refs, err := e.QueryTableRefsLocked(
+			collectAuth,
+			auth.State.CurrentUser,
+			b.QuerySources,
+			[]ids.ObjectRef{b.Ref},
+			scope.Op.Session.SessionToken,
+			plan.RowMark{},
+		)
 		if err != nil {
 			e.Mu.Unlock()
 			return Result{}, err
@@ -287,7 +312,14 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 || b.Relation.Partition != nil {
 			collectAuth := auth
 			collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
-			refs, collectErr := e.QueryTableRefsLocked(collectAuth, auth.State.CurrentUser, b.QuerySources, scope.Command.TargetRefs(b.Ref), scope.Op.Session.SessionToken, plan.RowMark{})
+			refs, collectErr := e.QueryTableRefsLocked(
+				collectAuth,
+				auth.State.CurrentUser,
+				b.QuerySources,
+				scope.Command.TargetRefs(b.Ref),
+				scope.Op.Session.SessionToken,
+				plan.RowMark{},
+			)
 			if collectErr != nil {
 				e.Mu.Unlock()
 				return Result{}, collectErr
@@ -329,7 +361,14 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 {
 			collectAuth := auth
 			collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
-			refs, err := e.QueryTableRefsLocked(collectAuth, auth.State.CurrentUser, b.QuerySources, scope.Command.TargetRefs(b.Ref), scope.Op.Session.SessionToken, plan.RowMark{})
+			refs, err := e.QueryTableRefsLocked(
+				collectAuth,
+				auth.State.CurrentUser,
+				b.QuerySources,
+				scope.Command.TargetRefs(b.Ref),
+				scope.Op.Session.SessionToken,
+				plan.RowMark{},
+			)
 			if err != nil {
 				e.Mu.Unlock()
 				return Result{}, err
@@ -412,7 +451,8 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 			return Result{Rows: rows}, err
 		}
 		if scope.sqlRoutine.scalar || scope.sqlRoutine.plArgumentRow {
-			scalar := !scope.sqlRoutine.plArgumentRow && (scope.sqlRoutine.result.Type == nil || scope.sqlRoutine.result.Type.ID() != 2249 && !scope.sqlRoutine.result.Type.BaseType().IsComposite())
+			scalar := !scope.sqlRoutine.plArgumentRow &&
+				(scope.sqlRoutine.result.Type == nil || scope.sqlRoutine.result.Type.ID() != 2249 && !scope.sqlRoutine.result.Type.BaseType().IsComposite())
 			rows, count, err := finalizeSQLRoutineQuery(ctx, queryRoot, source, canonical, scalar)
 			return Result{Count: int64(count), Rows: rows}, err
 		}

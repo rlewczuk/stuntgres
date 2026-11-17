@@ -71,7 +71,12 @@ func (e *Engine) DisplaceAssociatedArrayLocked(stage *CatalogStage, namespace id
 }
 
 func (e *Engine) StageRowTypeLocked(stage *CatalogStage, relation *catalog.Relation) error {
-	if !relation.RelationKind.Stored() && relation.RelationKind != catalog.PartitionedRelation && relation.RelationKind != catalog.ViewRelation && relation.RelationKind != catalog.CompositeRelation && relation.RelationKind != catalog.ForeignRelation || relation.RowType != 0 {
+	if !relation.RelationKind.Stored() &&
+		relation.RelationKind != catalog.PartitionedRelation &&
+		relation.RelationKind != catalog.ViewRelation &&
+		relation.RelationKind != catalog.CompositeRelation &&
+		relation.RelationKind != catalog.ForeignRelation ||
+		relation.RowType != 0 {
 		return nil
 	}
 	arrayID, err := e.Catalog.AllocateOIDLocked()
@@ -102,10 +107,31 @@ func (e *Engine) StageRowTypeLocked(stage *CatalogStage, relation *catalog.Relat
 	if relation.RelationKind == catalog.CompositeRelation {
 		acl, synthetic = stage.CreationTypeACL(relation.Owner, relation.Namespace())
 	}
-	if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: relation.Namespace(), ObjectRevision: relation.Revision(), Owner: relation.Owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID(), OwningRelation: relation.Address()}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             typ,
+			ObjectNamespace:     relation.Namespace(),
+			ObjectRevision:      relation.Revision(),
+			Owner:               relation.Owner,
+			ACL:                 acl,
+			ACLSyntheticDefault: synthetic,
+			Array:               array.ID(),
+			OwningRelation:      relation.Address(),
+		},
+	); err != nil {
 		return err
 	}
-	return stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: relation.Namespace(), ObjectRevision: relation.Revision(), Owner: relation.Owner, ACL: baseline, ACLSyntheticDefault: true, OwningRelation: relation.Address()})
+	return stage.Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     relation.Namespace(),
+			ObjectRevision:      relation.Revision(),
+			Owner:               relation.Owner,
+			ACL:                 baseline,
+			ACLSyntheticDefault: true,
+			OwningRelation:      relation.Address(),
+		},
+	)
 }
 
 func (stage *CatalogStage) synchronizeRowType(relation *catalog.Relation) error {

@@ -20,7 +20,15 @@ func (a *Analysis) capturedLtreeArray(read catalog.Read, source *sqltype.Descrip
 	array := a.Types[address]
 	scalarAddress := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(source.Element().ID())}
 	scalar := a.Types[scalarAddress]
-	if array == nil || scalar == nil || array.Address() != address || scalar.Address() != scalarAddress || array.SQLType != source || scalar.SQLType != source.Element() || scalar.Array != source.ID() || array.Owner != scalar.Owner || array.Namespace() != scalar.Namespace() {
+	if array == nil ||
+		scalar == nil ||
+		array.Address() != address ||
+		scalar.Address() != scalarAddress ||
+		array.SQLType != source ||
+		scalar.SQLType != source.Element() ||
+		scalar.Array != source.ID() ||
+		array.Owner != scalar.Owner ||
+		array.Namespace() != scalar.Namespace() {
 		return nil, nil, false
 	}
 	if scalar.Owner.ID() == 0 || scalar.Owner != read.CatalogOwner().Principals.Principal(scalar.Owner.ID()) {
@@ -33,7 +41,10 @@ func (a *Analysis) capturedLtreeArray(read catalog.Read, source *sqltype.Descrip
 	for _, typ := range []*catalog.Type{array, scalar} {
 		found := false
 		for _, dep := range a.Dependencies {
-			if dep.Ref.Address == typ.Address() && dep.Ref.Domain() == a.Domain && dep.Ref.Epoch == a.Epoch && dep.Revision == DefinitionStamp(typ, PreparedEnvironment{}) {
+			if dep.Ref.Address == typ.Address() &&
+				dep.Ref.Domain() == a.Domain &&
+				dep.Ref.Epoch == a.Epoch &&
+				dep.Revision == DefinitionStamp(typ, PreparedEnvironment{}) {
 				found = true
 				break
 			}
@@ -54,7 +65,11 @@ func (a *Analysis) currentLtreeArray(read catalog.Read, source *sqltype.Descript
 		return nil, nil, false
 	}
 	scalar, ok := read.Type(oldScalar.Address())
-	if !ok || scalar.SQLType.IsLtree() != oldScalar.SQLType.IsLtree() || scalar.SQLType.IsLquery() != oldScalar.SQLType.IsLquery() || array.SQLType.Element() != scalar.SQLType || scalar.Array != array.SQLType.ID() {
+	if !ok ||
+		scalar.SQLType.IsLtree() != oldScalar.SQLType.IsLtree() ||
+		scalar.SQLType.IsLquery() != oldScalar.SQLType.IsLquery() ||
+		array.SQLType.Element() != scalar.SQLType ||
+		scalar.Array != array.SQLType.ID() {
 		return nil, nil, false
 	}
 	for _, pair := range [][2]*catalog.Type{{oldArray, array}, {oldScalar, scalar}} {

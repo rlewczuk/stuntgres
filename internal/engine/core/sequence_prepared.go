@@ -16,7 +16,16 @@ func journalOf(c *session.Journal) sequence.JournalIdentity {
 }
 
 func (e *Engine) sequenceEnvironmentLocked(auth AuthorizationView) (sequence.Environment, error) {
-	key := sequence.PathKey{Role: auth.State.CurrentUser, Authorization: auth.Revision, Roles: auth.RoleRecord.Revision, Namespace: auth.Catalog.State().NamespaceGeneration(), Epoch: auth.Catalog.Epoch(), Temp: temporaryNamespace(auth), Prefix: auth.PathPrefix, Database: auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress())}
+	key := sequence.PathKey{
+		Role:          auth.State.CurrentUser,
+		Authorization: auth.Revision,
+		Roles:         auth.RoleRecord.Revision,
+		Namespace:     auth.Catalog.State().NamespaceGeneration(),
+		Epoch:         auth.Catalog.Epoch(),
+		Temp:          temporaryNamespace(auth),
+		Prefix:        auth.PathPrefix,
+		Database:      auth.Catalog.Get(auth.CatalogOwner.DatabaseAddress()),
+	}
 	key.Private = journalOf(auth.PendingCatalog())
 	if auth.settings != nil {
 		auth.settings.Mu.Lock()
@@ -35,7 +44,12 @@ func (e *Engine) sequenceEnvironmentLocked(auth AuthorizationView) (sequence.Env
 		return sequence.Environment{}, err
 	}
 	catalog := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}
-	result := sequence.Environment{Namespaces: path, PendingTemp: pending, ImplicitCatalog: !slices.Contains(path, catalog), ImplicitTemp: key.Temp != (ids.ObjectAddress{}) && !slices.Contains(path, key.Temp)}
+	result := sequence.Environment{
+		Namespaces:      path,
+		PendingTemp:     pending,
+		ImplicitCatalog: !slices.Contains(path, catalog),
+		ImplicitTemp:    key.Temp != (ids.ObjectAddress{}) && !slices.Contains(path, key.Temp),
+	}
 	if auth.Session != nil {
 		PayloadOf(auth.Session).Sequences.StorePathLocked(key, result)
 	}
@@ -50,7 +64,14 @@ func (e *Engine) SequenceObservationLocked(auth AuthorizationView) (sequence.Obs
 	if err != nil {
 		return sequence.Observation{}, err
 	}
-	return sequence.Observation{Domain: e.Catalog.Domain, Read: auth.Catalog, Session: auth.Session.SessionToken, Journal: journalOf(auth.PendingCatalog()), Path: path, Memory: &PayloadOf(auth.Session).Sequences}, nil
+	return sequence.Observation{
+		Domain:  e.Catalog.Domain,
+		Read:    auth.Catalog,
+		Session: auth.Session.SessionToken,
+		Journal: journalOf(auth.PendingCatalog()),
+		Path:    path,
+		Memory:  &PayloadOf(auth.Session).Sequences,
+	}, nil
 }
 func (e *Engine) sequenceAnalysisLocked(auth AuthorizationView, constants []sequence.Constant) (sequence.Analysis, error) {
 	if len(constants) == 0 {

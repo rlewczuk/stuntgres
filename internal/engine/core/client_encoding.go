@@ -51,5 +51,11 @@ func (e *Engine) prepareClientEncodingLocked(op *session.Operation, id int) (sql
 }
 func clientEncodingSettingError(id int) error {
 	name := sqltype.EncodingName(id)
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`invalid value for parameter "client_encoding": "%s"`, name), Detail: "Conversion between " + name + " and UTF8 is not supported."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "0A000",
+		Message:             fmt.Sprintf(`invalid value for parameter "client_encoding": "%s"`, name),
+		Detail:              "Conversion between " + name + " and UTF8 is not supported.",
+	}
 }

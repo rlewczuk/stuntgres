@@ -93,7 +93,12 @@ func (s *StatementScope) acquireTruncate(stmt *parser.Truncate) error {
 		if err == nil {
 			d, _ = auth.Catalog.Relation(ref.Address)
 			current := e.PrivateStorageLocked(s.PendingCatalog(), ref.Address)
-			if ref.Epoch != e.Catalog.State.Epoch() || s.TxRef.Epoch() != ref.Epoch || d == nil || before.Namespace() != d.Namespace() || !index.SameRelationRowShape(before, d) || store != current && !store.SameTruncateLineage(current) {
+			if ref.Epoch != e.Catalog.State.Epoch() ||
+				s.TxRef.Epoch() != ref.Epoch ||
+				d == nil ||
+				before.Namespace() != d.Namespace() ||
+				!index.SameRelationRowShape(before, d) ||
+				store != current && !store.SameTruncateLineage(current) {
 				err = ids.ErrCatalogReplaced
 			} else if name != nil {
 				err = e.truncateNameCurrent(auth, *name)
@@ -106,7 +111,10 @@ func (s *StatementScope) acquireTruncate(stmt *parser.Truncate) error {
 			}
 			if err == nil && cascade {
 				// Records are detached to the adapter later; this invokes no user callback.
-				s.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf("truncate cascades to table %q", d.Name())})
+				s.Op.EmitNotice(
+					session.LevelNotice,
+					sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf("truncate cascades to table %q", d.Name())},
+				)
 			}
 			if err == nil {
 				err = dml.CheckTruncate(auth.View, auth, ref, d, privilege, only, auth.RestrictedRelations())

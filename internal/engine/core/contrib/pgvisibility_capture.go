@@ -19,7 +19,10 @@ import (
 
 func pgvisibilityAuthority[A Authority](auth A, n plan.InstalledPgvisibilityExpr) error {
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Domain() != view.Catalog.CatalogOwner().Domain ||
+		n.Ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
@@ -73,7 +76,13 @@ func pgvisibilityTargetCheckable(v catalog.Read, target *catalog.Relation) error
 	if label == "" {
 		return nil
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf("relation %q is of wrong relation kind", target.Name()), Detail: "This operation is not supported for " + label + "."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             fmt.Sprintf("relation %q is of wrong relation kind", target.Name()),
+		Detail:              "This operation is not supported for " + label + ".",
+	}
 }
 
 func Pgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, error) {
@@ -267,9 +276,18 @@ func capturePgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExp
 	if err == nil {
 		err = pgvisibilityAuthority(auth, n)
 	}
-	valid := err == nil && h.CatalogEpochLocked() == epoch && auth.Access().Catalog.Get(target.Address()) == target && h.PrivateStorageLocked(target.Address()) == store
+	valid := err == nil &&
+		h.CatalogEpochLocked() == epoch &&
+		auth.Access().Catalog.Get(target.Address()) == target &&
+		h.PrivateStorageLocked(target.Address()) == store
 	if valid && store != nil {
-		valid = storage.SameVersionRoot(snapshot.Versions, store.Versions) && snapshot.Ends == store.Ends && snapshot.Retained == store.Retained && snapshot.Discarded == store.Discarded && snapshot.Headers == store.Headers && snapshot.Generation == store.Generation && snapshot.Maintenance.FrozenXID == store.Maintenance.FrozenXID
+		valid = storage.SameVersionRoot(snapshot.Versions, store.Versions) &&
+			snapshot.Ends == store.Ends &&
+			snapshot.Retained == store.Retained &&
+			snapshot.Discarded == store.Discarded &&
+			snapshot.Headers == store.Headers &&
+			snapshot.Generation == store.Generation &&
+			snapshot.Maintenance.FrozenXID == store.Maintenance.FrozenXID
 		if valid {
 			latest := h.HeapStatisticsFactsLocked(owners, store, target.Address(), writes, deletes)
 			latest = storage.PrepareVisibilityFacts(latest, store.Headers)

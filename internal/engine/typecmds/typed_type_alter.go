@@ -89,7 +89,11 @@ func ExecuteAlterComposite(e *core.Engine, scope *core.StatementScope, op *sessi
 	currentAuth, admissionErr := e.AuthorizationLocked(op)
 	if admissionErr == nil {
 		current := currentAuth.Catalog
-		if current.Epoch() != auth.Catalog.Epoch() || current.Get(source.Address()) != source || current.Get(typ.Address()) != typ || typ.OwningRelation != source.Address() || !table.TypedObservationValid(stage.Typed, current) {
+		if current.Epoch() != auth.Catalog.Epoch() ||
+			current.Get(source.Address()) != source ||
+			current.Get(typ.Address()) != typ ||
+			typ.OwningRelation != source.Address() ||
+			!table.TypedObservationValid(stage.Typed, current) {
 			admissionErr = catalog.Conflict{}
 		}
 	}

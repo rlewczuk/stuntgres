@@ -44,14 +44,23 @@ func ResolveRestoredForeignKeyTargets(e *core.Engine, pending *table.RestoredFor
 			namespace := path.At(at)
 			definition.Path[at] = namespace
 			if definition.Target == (ids.ObjectAddress{}) {
-				definition.Target = core.DDLAuthorityOf(pending.Auth).Catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: definition.Raw.Target.Parts[len(definition.Raw.Target.Parts)-1].Text})
+				definition.Target = core.DDLAuthorityOf(pending.Auth).Catalog.NameAddress(
+					ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: definition.Raw.Target.Parts[len(definition.Raw.Target.Parts)-1].Text},
+				)
 			}
 		}
 	}
 	return nil
 }
 
-func BindRestoredForeignKeys(e *core.Engine, ctx context.Context, op *session.Operation, pending []table.RestoredForeignKeys, modes []stored.ForeignKeyModeReplay, snapshotValid bool) error {
+func BindRestoredForeignKeys(
+	e *core.Engine,
+	ctx context.Context,
+	op *session.Operation,
+	pending []table.RestoredForeignKeys,
+	modes []stored.ForeignKeyModeReplay,
+	snapshotValid bool,
+) error {
 	if len(pending) == 0 && len(modes) == 0 {
 		return nil
 	}
@@ -111,7 +120,9 @@ func BindRestoredForeignKeys(e *core.Engine, ctx context.Context, op *session.Op
 	for _, declaration := range pending {
 		child := view.MustRelation(declaration.Child.Address)
 		for _, definition := range declaration.Definitions {
-			if definition.BoundSlot < 0 || definition.BoundSlot >= len(child.Constraints.ForeignKeys) || child.Constraints.ForeignKeys[definition.BoundSlot].OID != definition.BoundOID {
+			if definition.BoundSlot < 0 ||
+				definition.BoundSlot >= len(child.Constraints.ForeignKeys) ||
+				child.Constraints.ForeignKeys[definition.BoundSlot].OID != definition.BoundOID {
 				return ids.ErrCatalogReplaced
 			}
 			pendingIDs[definition.BoundOID] = true

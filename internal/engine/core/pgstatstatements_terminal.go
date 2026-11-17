@@ -123,7 +123,17 @@ func (f *statementStatsFrame) finish(success bool) {
 	if success && f.executed && !f.failed {
 		f.captureOwnerTerminal()
 		if f.terminalEnabled {
-			f.store.RecordExecution(f.token, statistics.StatementRecord{Key: f.terminalKey, Query: f.source, At: time.Now(), Milliseconds: float64(f.elapsed) / float64(time.Millisecond), Rows: f.rows, Counters: f.execCounters})
+			f.store.RecordExecution(
+				f.token,
+				statistics.StatementRecord{
+					Key:          f.terminalKey,
+					Query:        f.source,
+					At:           time.Now(),
+					Milliseconds: float64(f.elapsed) / float64(time.Millisecond),
+					Rows:         f.rows,
+					Counters:     f.execCounters,
+				},
+			)
 		}
 	}
 }

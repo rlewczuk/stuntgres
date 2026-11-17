@@ -37,7 +37,12 @@ func (h publicationHost) PublicationSchema(a ddl.Authority, m parser.Publication
 	}
 	return ns, nil
 }
-func (h publicationHost) BindPublicationFilter(a ddl.Authority, r *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) (catalog.PolicyPayload, []ids.ObjectAddress, error) {
+func (h publicationHost) BindPublicationFilter(
+	a ddl.Authority,
+	r *catalog.Relation,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+) (catalog.PolicyPayload, []ids.ObjectAddress, error) {
 	auth := core.DDLAuthorityOf(a)
 	p, err := core.BindRetainedPredicate(h.E, h.Op, auth, r, raw, input, "PUBLICATION WHERE", "WHERE")
 	if err != nil {

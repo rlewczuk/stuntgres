@@ -19,7 +19,11 @@ func (e *Engine) ReplaceDatabaseTemplate(ctx context.Context, source *Engine, re
 	if err := ctx.Err(); err != nil {
 		return ChangeSet{}, err
 	}
-	if source == nil || source == e || replacement.CatalogOwner() != &source.Catalog.Owner || replacement.State() == nil || e.Catalog.Domain == source.Catalog.Domain {
+	if source == nil ||
+		source == e ||
+		replacement.CatalogOwner() != &source.Catalog.Owner ||
+		replacement.State() == nil ||
+		e.Catalog.Domain == source.Catalog.Domain {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid database template source")
 	}
 	e.ReplacementMu.Lock()
@@ -47,7 +51,12 @@ func (e *Engine) ReplaceDatabaseTemplate(ctx context.Context, source *Engine, re
 // prepareDatabaseTemplateMetadataLocked operates only on the private imported
 // candidate. Opaque detached tokens preserve namespace/toast grouping without
 // granting a real destination session authority, even at an equal numeric ID.
-func (e *Engine) prepareDatabaseTemplateMetadataLocked(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator) error {
+func (e *Engine) prepareDatabaseTemplateMetadataLocked(
+	ctx context.Context,
+	next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	sequences map[ids.ObjectAddress]*storage.SequenceGenerator,
+) error {
 	var owners map[ids.SessionToken]ids.SessionToken
 	for address, descriptor := range next.Descriptors() {
 		namespace, ok := descriptor.(*catalog.Namespace)

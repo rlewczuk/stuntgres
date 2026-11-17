@@ -88,7 +88,14 @@ func (e *Engine) AdmitRuleCommandsRelock(scope *StatementScope, statement parser
 			}
 			collectAuth.State.CurrentUser = invoker
 			var err error
-			queryRefs, err = e.QueryTableRefsLocked(collectAuth, invoker, command.Binding.QuerySources[start:end], queryRefs, scope.Op.Session.SessionToken, plan.RowMark{})
+			queryRefs, err = e.QueryTableRefsLocked(
+				collectAuth,
+				invoker,
+				command.Binding.QuerySources[start:end],
+				queryRefs,
+				scope.Op.Session.SessionToken,
+				plan.RowMark{},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -105,7 +112,12 @@ func (e *Engine) AdmitRuleCommandsRelock(scope *StatementScope, statement parser
 		}
 	}
 	e.Mu.Unlock()
-	policy := lock.Policy{TimeoutSlot: &scope.Op.LockWait, Timeout: scope.Op.LockTimeout, StatementDeadline: scope.Op.StatementDeadline, Source: scope.Op.SourceContext}
+	policy := lock.Policy{
+		TimeoutSlot:       &scope.Op.LockWait,
+		Timeout:           scope.Op.LockTimeout,
+		StatementDeadline: scope.Op.StatementDeadline,
+		Source:            scope.Op.SourceContext,
+	}
 	for _, requested := range requests {
 		request, err := e.Locks.StartAcquire(scope.Op.Context(), scope.LockTicket, lock.Resource{ObjectRef: requested.ref}, requested.mode, policy)
 		if request != nil {

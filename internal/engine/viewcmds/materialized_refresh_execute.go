@@ -22,7 +22,13 @@ import (
 // CONCURRENTLY, WITH DATA or WITH NO DATA.
 //
 // Engine.mu is held on entry, and is consumed on every return.
-func RefreshMaterializedAndUnlock(e *core.Engine, scope *core.StatementScope, caller core.AuthorizationView, stmt *parser.RefreshMaterializedView, count int) (core.Result, error) {
+func RefreshMaterializedAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	caller core.AuthorizationView,
+	stmt *parser.RefreshMaterializedView,
+	count int,
+) (core.Result, error) {
 	if count != 0 {
 		e.Mu.Unlock()
 		return core.Result{}, fmt.Errorf("stuntgres: REFRESH MATERIALIZED VIEW takes no arguments")
@@ -84,7 +90,10 @@ func RefreshMaterializedAndUnlock(e *core.Engine, scope *core.StatementScope, ca
 	}
 	if concurrent {
 		var err error
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: caller.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: scope.Op.Context(), Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: caller.Catalog},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		}
 		evaluation.RoutineAuthority = &caller
 		if len(ownRows) != 0 || ownDeletes != nil {
 			previous = view.ConcurrentPrevious(previous, ownRows, ownDeletes, frontier)
@@ -93,7 +102,19 @@ func RefreshMaterializedAndUnlock(e *core.Engine, scope *core.StatementScope, ca
 				return core.Result{}, err
 			}
 		}
-		rows, err = view.MaterializedConcurrentRows(scope.Op.Context(), caller.Catalog, d, &previous, frontier, oldEntries, indices, rows, scope.Output, collect, &evaluation)
+		rows, err = view.MaterializedConcurrentRows(
+			scope.Op.Context(),
+			caller.Catalog,
+			d,
+			&previous,
+			frontier,
+			oldEntries,
+			indices,
+			rows,
+			scope.Output,
+			collect,
+			&evaluation,
+		)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -183,13 +204,34 @@ func materializedRefreshRowsAndUnlock(e *core.Engine, scope *core.StatementScope
 	return result.(*exec.FinalRows).TakeTableRows(ctx)
 }
 
-func stageMaterializedRows(e *core.Engine, ctx context.Context, s *core.CatalogStage, d *catalog.Relation, previous *storage.Relation, rows [][]sqltype.Value, populated bool, tx ids.TxRef) error {
+func stageMaterializedRows(
+	e *core.Engine,
+	ctx context.Context,
+	s *core.CatalogStage,
+	d *catalog.Relation,
+	previous *storage.Relation,
+	rows [][]sqltype.Value,
+	populated bool,
+	tx ids.TxRef,
+) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if s == nil || s.Owner != e || s.Lifecycle != core.CatalogOpen || s.Invalid != nil || s.MaterializedOrZero().Replacement != nil || d == nil || d.RelationKind != catalog.MaterializedViewRelation || d.View == nil || s.Base.Get(d.Address()) != d || e.StageCatalogBaseLocked(s).Get(d.Address()) != d || previous == nil || e.StageStorageLocked(s, d.Address()) != previous || !populated && len(rows) != 0 {
+	if s == nil ||
+		s.Owner != e ||
+		s.Lifecycle != core.CatalogOpen ||
+		s.Invalid != nil ||
+		s.MaterializedOrZero().Replacement != nil ||
+		d == nil ||
+		d.RelationKind != catalog.MaterializedViewRelation ||
+		d.View == nil ||
+		s.Base.Get(d.Address()) != d ||
+		e.StageCatalogBaseLocked(s).Get(d.Address()) != d ||
+		previous == nil ||
+		e.StageStorageLocked(s, d.Address()) != previous ||
+		!populated && len(rows) != 0 {
 		return fmt.Errorf("stuntgres: invalid materialized replacement stage")
 	}
 	if s.Base.Epoch() != e.Catalog.State.Epoch() {
@@ -219,7 +261,15 @@ func stageMaterializedRows(e *core.Engine, ctx context.Context, s *core.CatalogS
 	if err := s.ReplaceDescriptor(&next, false, false); err != nil {
 		return err
 	}
-	materializedStage(s).Replacement = &view.MaterializedReplacement{Original: d, Descriptor: &next, Predecessor: previous, Storage: &storage.Relation{Versions: versions, Generation: previous.Generation + 1}, Generation: previous.Generation, Length: len(previous.Versions), Ends: previous.Ends}
+	materializedStage(s).Replacement = &view.MaterializedReplacement{
+		Original:    d,
+		Descriptor:  &next,
+		Predecessor: previous,
+		Storage:     &storage.Relation{Versions: versions, Generation: previous.Generation + 1},
+		Generation:  previous.Generation,
+		Length:      len(previous.Versions),
+		Ends:        previous.Ends,
+	}
 	materializedStage(s).Replacement.IndexCount = view.MaterializedIndexCount(s.Base, d.Address())
 	if s.IndexesOrZero().Sets == nil {
 		s.Indexes().Sets = make(map[ids.ObjectAddress]int)

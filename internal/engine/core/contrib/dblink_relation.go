@@ -113,7 +113,13 @@ func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routin
 			detail = "This operation is not supported for composite types."
 		}
 		if detail != "" {
-			err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot open relation "%s"`, target.Name()), Detail: detail}
+			err = &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf(`cannot open relation "%s"`, target.Name()),
+				Detail:              detail,
+			}
 		}
 	}
 	if err == nil {

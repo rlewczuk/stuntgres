@@ -70,18 +70,36 @@ func (e *Engine) PreparedEnvironmentLocked(auth AuthorizationView, rowSecurity b
 	return e.preparedEnvironmentAtPathLocked(auth, path, rowSecurity), nil
 }
 func (e *Engine) preparedEnvironmentAtPathLocked(auth AuthorizationView, path sequence.Environment, rowSecurity bool) PreparedEnvironment {
-	return PreparedEnvironment{Domain: e.Catalog.Domain, Epoch: auth.Catalog.Epoch(), Session: auth.Session.SessionToken, Private: auth.PendingCatalog(), Path: path, Namespace: auth.Catalog.State().NamespaceGeneration(), Discard: auth.Session.DiscardPlansGeneration, RoleStamp: auth.Stamp(), Principal: auth.SessionRoleState.CurrentUser, RowSecurity: rowSecurity, Sequences: &PayloadOf(auth.Session).Sequences}
+	return PreparedEnvironment{
+		Domain:      e.Catalog.Domain,
+		Epoch:       auth.Catalog.Epoch(),
+		Session:     auth.Session.SessionToken,
+		Private:     auth.PendingCatalog(),
+		Path:        path,
+		Namespace:   auth.Catalog.State().NamespaceGeneration(),
+		Discard:     auth.Session.DiscardPlansGeneration,
+		RoleStamp:   auth.Stamp(),
+		Principal:   auth.SessionRoleState.CurrentUser,
+		RowSecurity: rowSecurity,
+		Sequences:   &PayloadOf(auth.Session).Sequences,
+	}
 }
 
 func (e *Engine) preparedInstalledScalarAuthorityRebindLocked(auth AuthorizationView, expected *Description, path sequence.Environment) bool {
-	return expected != nil && expected.PlanGeneration == auth.Session.DiscardPlansGeneration && expected.Analysis.DefinitionsValid(auth.Catalog, e.preparedEnvironmentAtPathLocked(auth, path, false), true)
+	return expected != nil &&
+		expected.PlanGeneration == auth.Session.DiscardPlansGeneration &&
+		expected.Analysis.DefinitionsValid(auth.Catalog, e.preparedEnvironmentAtPathLocked(auth, path, false), true)
 }
 
 // Caller holds Engine.mu. Only the exact prepared source cell can authorize a
 // statement-owned installed-scalar datum import into the genuine current member.
 // The returned slice belongs to this attempt; neither imports nor values publish
 // until the existing successful reanalysis publication path accepts them.
-func (e *Engine) preparedInstalledScalarLiteralTemporalsLocked(auth AuthorizationView, expected *Description, path sequence.Environment) []analyze.TemporalConstant {
+func (e *Engine) preparedInstalledScalarLiteralTemporalsLocked(
+	auth AuthorizationView,
+	expected *Description,
+	path sequence.Environment,
+) []analyze.TemporalConstant {
 	if expected == nil {
 		return nil
 	}
@@ -91,11 +109,24 @@ func (e *Engine) preparedInstalledScalarLiteralTemporalsLocked(auth Authorizatio
 	checked := false
 	for i, capture := range original {
 		source := capture.Value.Type()
-		if source == nil || !preparedLtreeArrayShape(source) && !source.IsHstore() && (!source.IsLquery() && !source.IsLtree() && !source.IsLtxtquery()) && !source.IsEan13() && !source.IsIsbn() && !source.IsIsbn13() && !source.IsIsmn() && !source.IsIsmn13() && !source.IsIssn() && !source.IsIssn13() && !source.IsUpc() {
+		if source == nil ||
+			!preparedLtreeArrayShape(source) &&
+				!source.IsHstore() &&
+				(!source.IsLquery() && !source.IsLtree() && !source.IsLtxtquery()) &&
+				!source.IsEan13() &&
+				!source.IsIsbn() &&
+				!source.IsIsbn13() &&
+				!source.IsIsmn() &&
+				!source.IsIsmn13() &&
+				!source.IsIssn() &&
+				!source.IsIssn13() &&
+				!source.IsUpc() {
 			continue
 		}
 		if !checked {
-			if expected.PlanGeneration != auth.Session.DiscardPlansGeneration || (!expected.Analysis.Valid(auth.Catalog, e.preparedEnvironmentAtPathLocked(auth, path, false)) && !e.preparedInstalledScalarAuthorityRebindLocked(auth, expected, path)) {
+			if expected.PlanGeneration != auth.Session.DiscardPlansGeneration ||
+				(!expected.Analysis.Valid(auth.Catalog, e.preparedEnvironmentAtPathLocked(auth, path, false)) &&
+					!e.preparedInstalledScalarAuthorityRebindLocked(auth, expected, path)) {
 				return original
 			}
 			checked = true
@@ -170,14 +201,23 @@ func (e *Engine) preparedInstalledScalarLiteralTemporalsLocked(auth Authorizatio
 // enter this path while their original type address still exists. Namespace/path
 // evolution and sticky cast invalidation may require fresh literal analysis;
 // they cannot authorize importing the retired datum or reusing its analysis.
-func (e *Engine) retirePreparedInstalledScalarLiteralTemporalsLocked(auth AuthorizationView, expected *Description, path sequence.Environment, captures []analyze.TemporalConstant) []analyze.TemporalConstant {
+func (e *Engine) retirePreparedInstalledScalarLiteralTemporalsLocked(
+	auth AuthorizationView,
+	expected *Description,
+	path sequence.Environment,
+	captures []analyze.TemporalConstant,
+) []analyze.TemporalConstant {
 	if expected == nil || expected.Analysis == nil || expected.PlanGeneration != auth.Session.DiscardPlansGeneration {
 		return captures
 	}
 	analysis := expected.Analysis
 	environment := e.preparedEnvironmentAtPathLocked(auth, path, false)
 	sameEnvironment := analysis.EnvironmentValid(environment)
-	selectedRetirement := analysis.Domain == environment.Domain && analysis.Epoch == environment.Epoch && analysis.Session == environment.Session && analysis.Private == environment.Private && (analysis.Namespace != environment.Namespace || !sequence.SameEnvironment(analysis.Path, environment.Path))
+	selectedRetirement := analysis.Domain == environment.Domain &&
+		analysis.Epoch == environment.Epoch &&
+		analysis.Session == environment.Session &&
+		analysis.Private == environment.Private &&
+		(analysis.Namespace != environment.Namespace || !sequence.SameEnvironment(analysis.Path, environment.Path))
 	if !sameEnvironment && !selectedRetirement {
 		return captures
 	}
@@ -188,7 +228,9 @@ func (e *Engine) retirePreparedInstalledScalarLiteralTemporalsLocked(auth Author
 		if sameEnvironment && preparedLtreeArrayShape(source) && source.ID() == capture.TypeID {
 			array, _, ok := expected.Analysis.capturedLtreeArray(auth.Catalog, source)
 			retired = ok && auth.Catalog.Get(array.Address()) == nil
-		} else if source != nil && (source.IsLquery() || source.IsLtree() || sameEnvironment && (source.IsHstore() || source.IsLtxtquery())) && source.ID() == capture.TypeID {
+		} else if source != nil &&
+			(source.IsLquery() || source.IsLtree() || sameEnvironment && (source.IsHstore() || source.IsLtxtquery())) &&
+			source.ID() == capture.TypeID {
 			address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(capture.TypeID)}
 			old := expected.Analysis.Types[address]
 			if old != nil && old.SQLType == source && old.Address() == address && auth.Catalog.Get(address) == nil {

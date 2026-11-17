@@ -206,7 +206,15 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 			jumble.UtilityLocations[i] = s.stmtStats.statementStatsLocation(jumble.UtilityLocations[i])
 		}
 	}
-	query, raw := parser.NormalizeStatementText(source, anchor, jumble.HighestParameter, jumble.Locations, jumble.Lists, jumble.UtilityLocations, parser.Options{StandardConformingStrings: !s.Op.NonstandardStrings, Context: s.Op.Context()})
+	query, raw := parser.NormalizeStatementText(
+		source,
+		anchor,
+		jumble.HighestParameter,
+		jumble.Locations,
+		jumble.Lists,
+		jumble.UtilityLocations,
+		parser.Options{StandardConformingStrings: !s.Op.NonstandardStrings, Context: s.Op.Context()},
+	)
 	now := time.Now()
 	key := frame.key
 	key.QueryID = jumble.QueryID()
@@ -267,7 +275,16 @@ func (s *statementStatsState) statementStatsPlanAccepted() {
 	}
 	f.planAccepted = true
 	if f.planning {
-		f.store.RecordPlan(f.token, statistics.StatementRecord{Key: f.key, Query: f.source, At: time.Now(), Milliseconds: float64(f.planElapsed) / float64(time.Millisecond), Counters: f.planCounters})
+		f.store.RecordPlan(
+			f.token,
+			statistics.StatementRecord{
+				Key:          f.key,
+				Query:        f.source,
+				At:           time.Now(),
+				Milliseconds: float64(f.planElapsed) / float64(time.Millisecond),
+				Counters:     f.planCounters,
+			},
+		)
 	}
 	f.planCounters = statistics.StatementCounters{}
 	f.execStart = time.Now()

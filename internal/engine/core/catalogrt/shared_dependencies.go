@@ -20,7 +20,12 @@ type SharedDependencyDatabase struct {
 
 // ClassifySharedDependencies lists the role dependencies of databases for
 // pg_shdepend; exactly one database is the current one, read through view.
-func ClassifySharedDependencies(ctx context.Context, view catalog.Read, roles authorization.Read, databases []SharedDependencyDatabase) ([]pgcatalog.SharedDependency, error) {
+func ClassifySharedDependencies(
+	ctx context.Context,
+	view catalog.Read,
+	roles authorization.Read,
+	databases []SharedDependencyDatabase,
+) ([]pgcatalog.SharedDependency, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -52,12 +57,24 @@ func ClassifySharedDependencies(ctx context.Context, view catalog.Read, roles au
 			}
 			seen[identity] = struct{}{}
 		}
-		rows = append(rows, pgcatalog.SharedDependency{Database: database, Address: dependency.Address, ReferenceClass: ids.RoleClassID, Reference: ids.OID(role.ID()), Kind: dependency.Kind})
+		rows = append(
+			rows,
+			pgcatalog.SharedDependency{
+				Database:       database,
+				Address:        dependency.Address,
+				ReferenceClass: ids.RoleClassID,
+				Reference:      ids.OID(role.ID()),
+				Kind:           dependency.Kind,
+			},
+		)
 		return true
 	}
 	current := 0
 	for _, database := range databases {
-		if database.Catalog.State() == nil || database.Database == 0 || database.Catalog.CatalogOwner() == nil || !roles.BelongsTo(database.Catalog.CatalogOwner().Principals) {
+		if database.Catalog.State() == nil ||
+			database.Database == 0 ||
+			database.Catalog.CatalogOwner() == nil ||
+			!roles.BelongsTo(database.Catalog.CatalogOwner().Principals) {
 			return nil, fmt.Errorf("stuntgres: invalid shared dependency database authority")
 		}
 		if database.Current {
@@ -114,7 +131,11 @@ func ClassifySharedDependencies(ctx context.Context, view catalog.Read, roles au
 		if edge.OID == 0 || !roles.GroupMember(edge.Role) || !roles.GroupMember(edge.Member) || !roles.GroupMember(edge.Grantor) {
 			return nil, fmt.Errorf("stuntgres: invalid stored membership identity")
 		}
-		if !appendEdge(0, access.RoleDependency{Address: ids.ObjectAddress{ClassID: pgcatalog.AuthMembersOID, ObjectID: ids.OID(edge.OID)}, Kind: 'a'}, edge.Grantor) {
+		if !appendEdge(
+			0,
+			access.RoleDependency{Address: ids.ObjectAddress{ClassID: pgcatalog.AuthMembersOID, ObjectID: ids.OID(edge.OID)}, Kind: 'a'},
+			edge.Grantor,
+		) {
 			return nil, failure
 		}
 	}

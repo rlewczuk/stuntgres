@@ -16,7 +16,15 @@ import (
 
 // BindRetainedPredicate binds and freezes a relation-local Boolean condition
 // through the ordinary binder. Engine.Mu is held; no row is evaluated.
-func BindRetainedPredicate(e *Engine, op *session.Operation, auth AuthorizationView, d *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment, construct, aggregateClause string) (*stored.Policy, error) {
+func BindRetainedPredicate(
+	e *Engine,
+	op *session.Operation,
+	auth AuthorizationView,
+	d *catalog.Relation,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+	construct, aggregateClause string,
+) (*stored.Policy, error) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -25,7 +33,11 @@ func BindRetainedPredicate(e *Engine, op *session.Operation, auth AuthorizationV
 	for i, c := range d.Columns {
 		columns[i] = analyze.QueryColumn{Descriptor: c, Slot: i, Leaf: 0, Physical: i}
 	}
-	ns := analyze.QueryNamespace{Columns: columns, Qualifiers: []analyze.QueryQualifier{{Name: d.Name(), Original: d.Name(), Schema: auth.Catalog.Get(d.Namespace()).Name(), Ref: ref, Columns: columns}}, Frame: d.Columns}
+	ns := analyze.QueryNamespace{
+		Columns:    columns,
+		Qualifiers: []analyze.QueryQualifier{{Name: d.Name(), Original: d.Name(), Schema: auth.Catalog.Get(d.Namespace()).Name(), Ref: ref, Columns: columns}},
+		Frame:      d.Columns,
+	}
 	b := NewExpressionBinder(op.Context(), e, input, op, nil)
 	b.Consumer.PolicyConsumer = construct == "POLICY"
 	b.Consumer.PublicationConsumer = construct == "PUBLICATION WHERE"
@@ -52,7 +64,13 @@ func BindRetainedPredicate(e *Engine, op *session.Operation, auth AuthorizationV
 	raw = b.NormalizeStoredExpression(raw)
 	source := &plan.SourceNode{QuerySchema: d.Columns, Ref: ref, Occurrence: 0}
 	root := &plan.ProjectNode{Child: source, Expressions: []expr.Expr{node}, Frame: 1, QuerySchema: []catalog.Column{{Usage: node.ResultUsage()}}}
-	capture := analyze.Binding{Query: &plan.Query{Root: root}, Dependencies: b.Dependencies, QuerySources: b.Query.Sources, Capture: b.Capture, Prepared: analyze.PreparedCaptures{SequenceConstants: b.Prepared.SequenceConstants, RegtypeConstants: b.Prepared.RegtypeConstants}}
+	capture := analyze.Binding{
+		Query:        &plan.Query{Root: root},
+		Dependencies: b.Dependencies,
+		QuerySources: b.Query.Sources,
+		Capture:      b.Capture,
+		Prepared:     analyze.PreparedCaptures{SequenceConstants: b.Prepared.SequenceConstants, RegtypeConstants: b.Prepared.RegtypeConstants},
+	}
 	frozen, err := stored.FreezeQueryPresentation(auth.Catalog, CatalogSourceTemporaryOwner(auth), nil, capture, false, false, 0, "", false)
 	if err != nil {
 		return nil, err
@@ -77,7 +95,10 @@ func BindRetainedPredicate(e *Engine, op *session.Operation, auth AuthorizationV
 			dependencies = make([]catalog.ExpressionDependency, len(original), len(original)+len(refs))
 			copy(dependencies, original)
 		}
-		dependencies = append(dependencies, catalog.ExpressionDependency{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), address), Revision: auth.Catalog.Get(whole).Revision()})
+		dependencies = append(
+			dependencies,
+			catalog.ExpressionDependency{Ref: e.Catalog.Domain.Ref(auth.Catalog.Epoch(), address), Revision: auth.Catalog.Get(whole).Revision()},
+		)
 		seen[address] = true
 	}
 	frozen = frozen.With(func(p *stored.ViewParts) { p.Frames[1] = root; p.ExpressionSyntax = raw; p.Dependencies = dependencies })

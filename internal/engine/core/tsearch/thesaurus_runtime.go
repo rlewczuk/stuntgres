@@ -46,7 +46,10 @@ func (m dictionaryMemo) current(view catalog.Read, d *catalog.TSDictionary, role
 	if m.template == nil || m.role != role || !slices.Equal(m.path, path) {
 		return false
 	}
-	if view.Get(m.normalizer.Address()) != m.normalizer || view.Get(m.normalizer.Template) != m.template || view.Get(m.template.Init) != m.init || view.Get(m.template.Lexize) != m.lexize {
+	if view.Get(m.normalizer.Address()) != m.normalizer ||
+		view.Get(m.normalizer.Template) != m.template ||
+		view.Get(m.template.Init) != m.init ||
+		view.Get(m.template.Lexize) != m.lexize {
 		return false
 	}
 	namespace, ok := view.Namespace(m.normalizer.Namespace())
@@ -56,7 +59,12 @@ func (m dictionaryMemo) current(view catalog.Read, d *catalog.TSDictionary, role
 // acquireDictionary runs resource parsing and callbacks outside Engine.Mu.
 // Only successful session initialization is retained; errors never install state
 // or permit a stale initialized runtime after executable inputs have changed.
-func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, capture *tsAcquisition[A], selected *catalog.TSDictionary) (result dictionaryBinding, err error) {
+func acquireDictionaryFor[A Authority[A]](
+	h Host[A],
+	address ids.ObjectAddress,
+	capture *tsAcquisition[A],
+	selected *catalog.TSDictionary,
+) (result dictionaryBinding, err error) {
 	if capture == nil {
 		return dictionaryBinding{}, fmt.Errorf("stuntgres: missing dictionary acquisition owner")
 	}
@@ -137,7 +145,18 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
-	key := dictionaryMemo{dictionary: d, normalizer: input.Normalizer, template: input.Template, thesTemplate: template, thesInit: view.Get(template.Init), thesLexize: view.Get(template.Lexize), role: auth.Access().State.CurrentUser, path: slices.Clone(path), domain: view.Domain(), epoch: view.Epoch()}
+	key := dictionaryMemo{
+		dictionary:   d,
+		normalizer:   input.Normalizer,
+		template:     input.Template,
+		thesTemplate: template,
+		thesInit:     view.Get(template.Init),
+		thesLexize:   view.Get(template.Lexize),
+		role:         auth.Access().State.CurrentUser,
+		path:         slices.Clone(path),
+		domain:       view.Domain(),
+		epoch:        view.Epoch(),
+	}
 	if input.Template != nil {
 		key.init, key.lexize = view.Get(input.Template.Init), view.Get(input.Template.Lexize)
 	}
@@ -150,7 +169,10 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	capturedAuth := auth.Recaptured(capture.catalog)
 	capturedInput, captureErr := extension.CaptureThesaurusInput(h.DictionaryHost(), capturedAuth, template, d.Options)
 	key.runtime = d.Runtime
-	valid := captureErr == nil && capturedInput != nil && capturedInput.Normalizer == input.Normalizer && (capturedInput.SourceError == nil) == (input.SourceError == nil)
+	valid := captureErr == nil &&
+		capturedInput != nil &&
+		capturedInput.Normalizer == input.Normalizer &&
+		(capturedInput.SourceError == nil) == (input.SourceError == nil)
 	if input.SourceError == nil && input.OptionError == nil {
 		valid = valid && key.current(capture.catalog, d, capturedAuth.Access().State.CurrentUser, path)
 	}
@@ -176,7 +198,10 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 				valid = valid && currentView.Get(input.Normalizer.Address()) == input.Normalizer
 			}
 			if input.Template != nil {
-				valid = valid && currentView.Get(input.Template.Address()) == input.Template && currentView.Get(input.Template.Init) == key.init && currentView.Get(input.Template.Lexize) == key.lexize
+				valid = valid &&
+					currentView.Get(input.Template.Address()) == input.Template &&
+					currentView.Get(input.Template.Init) == key.init &&
+					currentView.Get(input.Template.Lexize) == key.lexize
 			}
 			h.UnlockEngine()
 			if !valid {
@@ -194,7 +219,9 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 	currentView := h.PrivateCatalogLocked(changes)
 	currentAuth = currentAuth.Recaptured(currentView)
 	key.runtime = runtime
-	if !capture.currentLocked(currentView, currentAuth) || currentView.Get(address) != d || !key.current(currentView, d, currentAuth.Access().State.CurrentUser, path) {
+	if !capture.currentLocked(currentView, currentAuth) ||
+		currentView.Get(address) != d ||
+		!key.current(currentView, d, currentAuth.Access().State.CurrentUser, path) {
 		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}
@@ -220,7 +247,10 @@ func acquireDictionaryFor[A Authority[A]](h Host[A], address ids.ObjectAddress, 
 		h.UnlockEngine()
 		return dictionaryBinding{}, err
 	}
-	if current.Normalizer != input.Normalizer || !input.Current(currentView) || !key.current(currentView, d, currentAuth.Access().State.CurrentUser, currentPath) || currentView.Get(address) != d {
+	if current.Normalizer != input.Normalizer ||
+		!input.Current(currentView) ||
+		!key.current(currentView, d, currentAuth.Access().State.CurrentUser, currentPath) ||
+		currentView.Get(address) != d {
 		h.UnlockEngine()
 		return dictionaryBinding{}, ids.ErrCatalogReplaced
 	}

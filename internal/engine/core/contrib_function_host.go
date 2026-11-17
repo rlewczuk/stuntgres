@@ -102,7 +102,11 @@ func (h *contribHost) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqltype
 	return contrib.Pgstattuple(h.host(), n, input)
 }
 
-func (h *contribHost) DblinkConnection(n plan.InstalledDblinkConnectionExpr, values [2]sqltype.Value, caller authorization.PrincipalRef) (sqltype.Value, error) {
+func (h *contribHost) DblinkConnection(
+	n plan.InstalledDblinkConnectionExpr,
+	values [2]sqltype.Value,
+	caller authorization.PrincipalRef,
+) (sqltype.Value, error) {
 	return h.host().scope().dblinkConnection(n, values, caller)
 }
 

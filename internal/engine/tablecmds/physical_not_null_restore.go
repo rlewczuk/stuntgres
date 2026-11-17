@@ -11,7 +11,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func PreparePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, raw *parser.AlterTable, repairs []table.PhysicalNotNullRepair, created map[ids.ObjectAddress]ids.ObjectRef) (*table.PhysicalNotNullConstructor, error) {
+func PreparePhysicalNotNullConstructor(
+	e *core.Engine,
+	op *session.Operation,
+	raw *parser.AlterTable,
+	repairs []table.PhysicalNotNullRepair,
+	created map[ids.ObjectAddress]ids.ObjectRef,
+) (*table.PhysicalNotNullConstructor, error) {
 	if len(repairs) == 0 {
 		return nil, nil
 	}
@@ -35,7 +41,12 @@ func PreparePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, ra
 }
 
 // Capture actual normal constructor results, not a generated-name prediction.
-func CapturePhysicalNotNullConstructor(e *core.Engine, op *session.Operation, constructor *table.PhysicalNotNullConstructor, indexes map[ids.ObjectAddress]*catalog.Relation) (*table.RestoredPhysicalNotNull, error) {
+func CapturePhysicalNotNullConstructor(
+	e *core.Engine,
+	op *session.Operation,
+	constructor *table.PhysicalNotNullConstructor,
+	indexes map[ids.ObjectAddress]*catalog.Relation,
+) (*table.RestoredPhysicalNotNull, error) {
 	auth, err := core.OperationAuthorization(op)
 	if err != nil {
 		return nil, err

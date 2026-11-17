@@ -34,12 +34,23 @@ func (h *statementHost) replicationRole() error {
 		return err
 	}
 	if !actor.Superuser && !actor.Replication {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied to use replication slots", Detail: "Only roles with the REPLICATION attribute may use replication slots."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42501",
+			Message:             "permission denied to use replication slots",
+			Detail:              "Only roles with the REPLICATION attribute may use replication slots.",
+		}
 	}
 	return nil
 }
 
-func (h *functionHost) ReplicationSlot(kind functions.ReplicationSlotKind, arity uint8, values [5]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ReplicationSlot(
+	kind functions.ReplicationSlotKind,
+	arity uint8,
+	values [5]sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	if err := h.host().replicationRole(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -52,7 +63,10 @@ func (h *functionHost) ReplicationSlot(kind functions.ReplicationSlotKind, arity
 		if err := logical.ValidateSlotName(name); err != nil {
 			return sqltype.Value{}, err
 		}
-		return sqltype.Value{}, sqlstate.New("0A000", "pg_create_physical_replication_slot physical replication slots and WAL reservation are unsupported in embedded mode")
+		return sqltype.Value{}, sqlstate.New(
+			"0A000",
+			"pg_create_physical_replication_slot physical replication slots and WAL reservation are unsupported in embedded mode",
+		)
 	case functions.SlotCreateLogical:
 		return h.host().createLogicalSlot(name, values, result)
 	case functions.SlotCopyLogical:
@@ -194,7 +208,17 @@ func (h *statementHost) newLogicalSlot(req slotRequest) (uint64, error) {
 			capacity = n
 		}
 	}
-	slot := &logicalSlot{name: req.name, target: e, plugin: req.plugin, temporary: req.temporary, twoPhase: req.twoPhase, failover: req.failover, creating: true, holder: token, held: true}
+	slot := &logicalSlot{
+		name:      req.name,
+		target:    e,
+		plugin:    req.plugin,
+		temporary: req.temporary,
+		twoPhase:  req.twoPhase,
+		failover:  req.failover,
+		creating:  true,
+		holder:    token,
+		held:      true,
+	}
 	e.Mu.Lock()
 	if err := e.CheckDatabaseLiveLocked(); err != nil {
 		e.Mu.Unlock()
@@ -238,10 +262,22 @@ func (h *statementHost) newLogicalSlot(req slotRequest) (uint64, error) {
 	}
 	if src := req.source; src != nil {
 		if e.Cluster.logical.slots[src.name] != src {
-			return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: fmt.Sprintf(`could not copy replication slot "%s"`, src.name), Detail: "The source replication slot was modified incompatibly during the copy operation."}
+			return 0, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "XX000",
+				Message:             fmt.Sprintf(`could not copy replication slot "%s"`, src.name),
+				Detail:              "The source replication slot was modified incompatibly during the copy operation.",
+			}
 		}
 		if src.creating {
-			return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`cannot copy unfinished logical replication slot "%s"`, src.name), Hint: "Retry when the source replication slot's confirmed_flush_lsn is valid."}
+			return 0, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             fmt.Sprintf(`cannot copy unfinished logical replication slot "%s"`, src.name),
+				Hint:                "Retry when the source replication slot's confirmed_flush_lsn is valid.",
+			}
 		}
 		slot.restart, slot.confirmed, slot.catalogXmin = src.restart, src.confirmed, src.catalogXmin
 	} else {
@@ -267,7 +303,13 @@ func (h *statementHost) admitSlotLocked(slot *logicalSlot, capacity int) error {
 		return sqlstate.New("42710", fmt.Sprintf(`replication slot "%s" already exists`, slot.name))
 	}
 	if capacity >= 0 && len(c.slots) >= capacity {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "53400", Message: "all replication slots are in use", Hint: `Free one or increase "max_replication_slots".`}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "53400",
+			Message:             "all replication slots are in use",
+			Hint:                `Free one or increase "max_replication_slots".`,
+		}
 	}
 	if e.Visibility.Entries[s.TxRef].AssignedXID != 0 {
 		return sqlstate.New("25001", "cannot create logical replication slot in transaction that has performed writes")
@@ -281,7 +323,13 @@ func (h *statementHost) startPlugin(slot *logicalSlot, options []logical.Option,
 	s := h.scope()
 	list, _ := s.Op.Setting("output_plugin_libraries")
 	if !logical.PluginAllowed(list, slot.plugin) {
-		return nil, logical.Options{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`library "%s" may not be used as an output plugin`, slot.plugin), Hint: `If it is safe for all REPLICATION users to use this library as an output plugin, add it to "output_plugin_libraries" and reload the server configuration.`}
+		return nil, logical.Options{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42501",
+			Message:             fmt.Sprintf(`library "%s" may not be used as an output plugin`, slot.plugin),
+			Hint:                `If it is safe for all REPLICATION users to use this library as an output plugin, add it to "output_plugin_libraries" and reload the server configuration.`,
+		}
 	}
 	factory := s.Engine().Cluster.logical.plugins[slot.plugin]
 	if factory == nil {
@@ -348,7 +396,10 @@ func (h *statementHost) advanceSlot(name string, target sqltype.Value, result *s
 	}
 	defer e.releaseSlotLocked(slot)
 	if moveto < slot.confirmed {
-		return sqltype.Value{}, sqlstate.New("55000", fmt.Sprintf("cannot advance replication slot to %s, minimum is %s", logical.FormatLSN(moveto), logical.FormatLSN(slot.confirmed)))
+		return sqltype.Value{}, sqlstate.New(
+			"55000",
+			fmt.Sprintf("cannot advance replication slot to %s, minimum is %s", logical.FormatLSN(moveto), logical.FormatLSN(slot.confirmed)),
+		)
 	}
 	e.confirmSlotLocked(slot, moveto)
 	return slotResult(result, slot.name, slot.confirmed)

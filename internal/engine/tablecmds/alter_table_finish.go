@@ -52,14 +52,20 @@ func (r *alterTableRun) stageSerialsAndDefaults(actions []parser.AlterTableActio
 func (r *alterTableRun) finishCandidate(actions []parser.AlterTableAction) (done bool, err error) {
 	scope := r.scope
 	r.finish, err = table.FinishAlterCandidate(table.AlterFinishInput{
-		Old: r.old, Next: r.next, Actions: actions, Prepared: r.definition != nil,
-		Transformations: r.transformations, Replacements: r.replacements,
+		Old:             r.old,
+		Next:            r.next,
+		Actions:         actions,
+		Prepared:        r.definition != nil,
+		Transformations: r.transformations,
+		Replacements:    r.replacements,
 		FinishInheritance: func(o, n *catalog.Relation) (*catalog.Relation, error) {
 			return finishInheritanceAlterCandidate(scope, o, n)
 		},
-		RelationshipOnly: r.relationshipOnly, ForeignKeys: r.hasForeignKeys, ValidateConstraints: r.hasValidations || r.hasRuleModes || r.hasTriggerModes || r.hasColumnStorage || r.hasColumnStatistics || r.hasReplicaIdentity,
-		StageEmpty:  r.stage == nil || r.stage.DescriptorCount() == 0 && r.stage.RemovalCount() == 0 && len(r.stage.Sequence.StagedGenerators()) == 0,
-		Destination: r.destination,
+		RelationshipOnly:    r.relationshipOnly,
+		ForeignKeys:         r.hasForeignKeys,
+		ValidateConstraints: r.hasValidations || r.hasRuleModes || r.hasTriggerModes || r.hasColumnStorage || r.hasColumnStatistics || r.hasReplicaIdentity,
+		StageEmpty:          r.stage == nil || r.stage.DescriptorCount() == 0 && r.stage.RemovalCount() == 0 && len(r.stage.Sequence.StagedGenerators()) == 0,
+		Destination:         r.destination,
 	})
 	if err != nil {
 		return false, err
@@ -200,7 +206,8 @@ func (r *alterTableRun) settleCandidate(actions []parser.AlterTableAction) (done
 		r.scope.Catalog = r.previousCatalog
 		return true, nil
 	}
-	if (r.hasValidations || r.hasRuleModes || r.hasTriggerModes || r.hasColumnStorage || r.hasColumnStatistics || r.hasReplicaIdentity || r.materializedOptions) && r.next != r.old {
+	if (r.hasValidations || r.hasRuleModes || r.hasTriggerModes || r.hasColumnStorage || r.hasColumnStatistics || r.hasReplicaIdentity || r.materializedOptions) &&
+		r.next != r.old {
 		if err := r.stage.Replace(r.next); err != nil {
 			return false, err
 		}
@@ -278,7 +285,20 @@ func (r *alterTableRun) planPhysical() (AlterTablePhysical, error) {
 	for _, added := range r.additions {
 		defaultPreflight = defaultPreflight || added.Expression != nil
 	}
-	if err := prepareAlterExpressionSnapshot(r.scope, r.e.StageRead(r.stage), r.next, r.additions, r.transformations, r.storedReplacements, r.addedIndexes, rowExpressions, defaultPreflight, r.typeChecks, r.addedChecks, r.validatedChecks); err != nil {
+	if err := prepareAlterExpressionSnapshot(
+		r.scope,
+		r.e.StageRead(r.stage),
+		r.next,
+		r.additions,
+		r.transformations,
+		r.storedReplacements,
+		r.addedIndexes,
+		rowExpressions,
+		defaultPreflight,
+		r.typeChecks,
+		r.addedChecks,
+		r.validatedChecks,
+	); err != nil {
 		return AlterTablePhysical{}, err
 	}
 	var fills map[int32]sqltype.Value

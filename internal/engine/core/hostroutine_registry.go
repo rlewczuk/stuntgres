@@ -43,7 +43,20 @@ func (e *Engine) InstallHostDefinitions(definitions []*hostroutine.Runtime) erro
 		if err != nil {
 			return err
 		}
-		p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: namespace, ObjectRevision: 1, ObjectName: name.Name, Owner: owner, RoutineKind: catalog.FunctionRoutine, Result: 2280, Volatility: expr.Volatile, Parallel: 'u', Cost: 100, HostHandler: r, Display: catalog.RoutineDisplay{Language: catalog.GoRoutineLanguage, Source: r.Provider()}}
+		p := &catalog.Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectNamespace: namespace,
+			ObjectRevision:  1,
+			ObjectName:      name.Name,
+			Owner:           owner,
+			RoutineKind:     catalog.FunctionRoutine,
+			Result:          2280,
+			Volatility:      expr.Volatile,
+			Parallel:        'u',
+			Cost:            100,
+			HostHandler:     r,
+			Display:         catalog.RoutineDisplay{Language: catalog.GoRoutineLanguage, Source: r.Provider()},
+		}
 		e.Catalog.State.SetDescriptor(p.Address(), p)
 		e.Catalog.State.BindName(key, p.Address())
 		index.Replace(nil, p)
@@ -51,7 +64,17 @@ func (e *Engine) InstallHostDefinitions(definitions []*hostroutine.Runtime) erro
 		if err != nil {
 			return err
 		}
-		language := &catalog.Language{ObjectAddress: ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: oid}, ObjectRevision: 1, ObjectName: r.Name(), Owner: owner, Procedural: true, Trusted: r.Trusted(), Call: p.Address(), Host: r, HostRegistration: r}
+		language := &catalog.Language{
+			ObjectAddress:    ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: oid},
+			ObjectRevision:   1,
+			ObjectName:       r.Name(),
+			Owner:            owner,
+			Procedural:       true,
+			Trusted:          r.Trusted(),
+			Call:             p.Address(),
+			Host:             r,
+			HostRegistration: r,
+		}
 		e.Catalog.State.SetDescriptor(language.Address(), language)
 		e.Catalog.State.BindName(langKey, language.Address())
 		e.Catalog.HostRuntimes = append(e.Catalog.HostRuntimes, r)

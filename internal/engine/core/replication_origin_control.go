@@ -95,7 +95,17 @@ func (e *Engine) prepareReplacementOriginProgressLocked(next *catalog.State, imp
 	}
 	capacity := int64(definition.DefaultValue().Number)
 	if int64(len(values)) > capacity {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "53400", Message: fmt.Sprintf(`could not replace replication origin progress: replacement requires %d active replication state slots, but "max_active_replication_origins" is %d`, len(values), capacity), Hint: `Increase "max_active_replication_origins" and try again.`}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "53400",
+			Message: fmt.Sprintf(
+				`could not replace replication origin progress: replacement requires %d active replication state slots, but "max_active_replication_origins" is %d`,
+				len(values),
+				capacity,
+			),
+			Hint: `Increase "max_active_replication_origins" and try again.`,
+		}
 	}
 	return values, nil
 }

@@ -36,13 +36,30 @@ func (e *Engine) installBuiltinDomainChecks() error {
 	}
 	for _, seed := range checks {
 		d := e.Catalog.State.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: seed.ID})
-		if err := e.BindDomainConstraintDefinitions(context.Background(), nil, e.bootstrapAuthorization(d.Owner), nil, d, seed.Constraints, sqltype.InputEnvironment{}); err != nil {
+		if err := e.BindDomainConstraintDefinitions(
+			context.Background(),
+			nil,
+			e.bootstrapAuthorization(d.Owner),
+			nil,
+			d,
+			seed.Constraints,
+			sqltype.InputEnvironment{},
+		); err != nil {
 			return err
 		}
 	}
 	for _, seed := range typedef.BuiltinDomainDefaultSeeds() {
 		d := e.Catalog.State.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: seed.ID})
-		if err := e.BindDomainDefault(context.Background(), nil, e.bootstrapAuthorization(d.Owner), nil, d, seed.Expression, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}); err != nil {
+		if err := e.BindDomainDefault(
+			context.Background(),
+			nil,
+			e.bootstrapAuthorization(d.Owner),
+			nil,
+			d,
+			seed.Expression,
+			sqltype.InputEnvironment{},
+			sqltype.OutputEnvironment{},
+		); err != nil {
 			return err
 		}
 	}

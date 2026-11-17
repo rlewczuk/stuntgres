@@ -96,7 +96,11 @@ func (t *ForeignConstruction) Advance(attribute int32, options []catalog.Foreign
 		foreign := *t.foreign
 		next.Foreign = &foreign
 	} else {
-		if next.Foreign == nil || t.nextColumn >= len(t.columns) || attribute != t.columns[t.nextColumn] || len(options) == 0 || len(next.Foreign.Columns[attribute]) != 0 {
+		if next.Foreign == nil ||
+			t.nextColumn >= len(t.columns) ||
+			attribute != t.columns[t.nextColumn] ||
+			len(options) == 0 ||
+			len(next.Foreign.Columns[attribute]) != 0 {
 			e.Mu.Unlock()
 			return fmt.Errorf("stuntgres: invalid foreign column construction phase")
 		}

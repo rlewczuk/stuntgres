@@ -123,7 +123,14 @@ func (h *statementHost) ExposeAfterStatement(ref ids.ObjectRef, event stored.Tri
 	return h.scope().exposeAfterTransitions(afterStatementKey{ref, event})
 }
 
-func (h *statementHost) queueAfter(ref ids.ObjectRef, event stored.TriggerEvent, level stored.TriggerLevel, targets []int32, old, next []sqltype.Value, captureOnly bool) error {
+func (h *statementHost) queueAfter(
+	ref ids.ObjectRef,
+	event stored.TriggerEvent,
+	level stored.TriggerLevel,
+	targets []int32,
+	old, next []sqltype.Value,
+	captureOnly bool,
+) error {
 	s := h.scope()
 	if err := s.Active(); err != nil {
 		return err
@@ -159,7 +166,10 @@ func (h *statementHost) queueAfter(ref ids.ObjectRef, event stored.TriggerEvent,
 	registered := s.registeredTransition(afterStatementKey{ref, event}) != nil
 	for _, definition := range definitions {
 		p := definition.Parts()
-		if p.Timing == stored.TriggerAfter && (level == stored.TriggerStatement || p.Level == stored.TriggerRow || registered) && definition.Mode().Fires(auth.RuleReplica()) && definition.Fires(event, targets) {
+		if p.Timing == stored.TriggerAfter &&
+			(level == stored.TriggerStatement || p.Level == stored.TriggerRow || registered) &&
+			definition.Mode().Fires(auth.RuleReplica()) &&
+			definition.Fires(event, targets) {
 			wantOld = wantOld || p.OldTable != ""
 			wantNext = wantNext || p.NewTable != ""
 		}
@@ -192,7 +202,15 @@ func (h *statementHost) queueAfter(ref ids.ObjectRef, event stored.TriggerEvent,
 				if !targetsOwned {
 					ownedTargets, targetsOwned = slices.Clone(targets), true
 				}
-				queued := afterTriggerEvent{definition: definition, relation: relation, read: auth.Catalog, event: event, actor: s.ForeignKeyActionAuth, segment: segment, targets: ownedTargets}
+				queued := afterTriggerEvent{
+					definition: definition,
+					relation:   relation,
+					read:       auth.Catalog,
+					event:      event,
+					actor:      s.ForeignKeyActionAuth,
+					segment:    segment,
+					targets:    ownedTargets,
+				}
 				s.afterFrame().registerStatement(key, queued)
 			}
 		}
@@ -207,7 +225,10 @@ func (h *statementHost) queueAfter(ref ids.ObjectRef, event stored.TriggerEvent,
 	}
 	for _, definition := range definitions {
 		p := definition.Parts()
-		if p.Timing != stored.TriggerAfter || p.Level != level || level == stored.TriggerRow && !definition.Mode().Fires(auth.RuleReplica()) || !definition.Fires(event, targets) {
+		if p.Timing != stored.TriggerAfter ||
+			p.Level != level ||
+			level == stored.TriggerRow && !definition.Mode().Fires(auth.RuleReplica()) ||
+			!definition.Fires(event, targets) {
 			continue
 		}
 		if f == nil {
@@ -521,7 +542,9 @@ func (s *StatementScope) restoreAfter(state *afterTriggerState) {
 func (f *afterTriggerFrame) cancelStatements(key afterStatementKey, segment *transitionSegment) {
 	for i := range f.statements {
 		event := &f.statements[i]
-		if event.definition.Parts().Relation == key.relation && event.event == key.event && (event.segment == nil || !event.segment.frozen && (segment == nil || event.segment == segment)) {
+		if event.definition.Parts().Relation == key.relation &&
+			event.event == key.event &&
+			(event.segment == nil || !event.segment.frozen && (segment == nil || event.segment == segment)) {
 			event.qualified, event.skip = true, true
 		}
 	}

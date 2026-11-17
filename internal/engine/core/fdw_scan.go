@@ -15,7 +15,14 @@ import (
 
 // Capture only metadata while locked. Planning, source admission, conversion,
 // restart and teardown all run from internal demand after the mutex is released.
-func (e *Engine) captureForeignSourceLocked(scope *StatementScope, ref ids.ObjectRef, relation *catalog.Relation, invoker authorization.PrincipalRef, uses []int, mark plan.RowMark) (*exec.Source, error) {
+func (e *Engine) captureForeignSourceLocked(
+	scope *StatementScope,
+	ref ids.ObjectRef,
+	relation *catalog.Relation,
+	invoker authorization.PrincipalRef,
+	uses []int,
+	mark plan.RowMark,
+) (*exec.Source, error) {
 	if err := CheckRestoreEffect(scope.Op); err != nil {
 		return nil, err
 	}
@@ -31,7 +38,14 @@ func (e *Engine) captureForeignSourceLocked(scope *StatementScope, ref ids.Objec
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: foreign driver value codecs are not installed")
 	}
-	f := &exec.ForeignQuerySource{Wrapper: handler.Wrapper, Handler: handler, Request: request, Columns: slices.Clone(relation.Columns), ImportValue: importer, ExportValue: exporter}
+	f := &exec.ForeignQuerySource{
+		Wrapper:     handler.Wrapper,
+		Handler:     handler,
+		Request:     request,
+		Columns:     slices.Clone(relation.Columns),
+		ImportValue: importer,
+		ExportValue: exporter,
+	}
 	f.Selection = exec.SelectForeignHandler(auth.Catalog, ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(request.HandlerOID)})
 	scope.ownForeignSource(f)
 	return &exec.Source{Kind: exec.SourceAnonymous, Ref: ref, Anonymous: [][]sqltype.Value{}, Foreign: f}, nil

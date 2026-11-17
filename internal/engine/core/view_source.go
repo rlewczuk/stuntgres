@@ -81,7 +81,16 @@ func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, in openRelat
 		if err != nil {
 			return nil, err
 		}
-		bridge := &exec.Source{Ref: in.Ref, Authority: scope.authority, Locks: in.Locks, NestedRoot: root, NestedInputs: source, Kind: exec.SourceMaterialized, FlatWidth: len(root.Schema()), Inherited: in.Mark}
+		bridge := &exec.Source{
+			Ref:          in.Ref,
+			Authority:    scope.authority,
+			Locks:        in.Locks,
+			NestedRoot:   root,
+			NestedInputs: source,
+			Kind:         exec.SourceMaterialized,
+			FlatWidth:    len(root.Schema()),
+			Inherited:    in.Mark,
+		}
 		borrowQueryAuthority(bridge, scope)
 		if in.Locks != nil {
 			occurrences := exec.QueryTreeOccurrences(root, source, nil)
@@ -112,7 +121,13 @@ func (e *Engine) openRelationSourceAndUnlock(scope *StatementScope, in openRelat
 
 // Called before unlocked preflight and immediately before source capture. Each
 // leaf checks current ACLs; an ordinary outer owner never replaces the invoker.
-func (e *Engine) authorizeViewSourceLocked(scope *StatementScope, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark) (AuthorizationView, error) {
+func (e *Engine) authorizeViewSourceLocked(
+	scope *StatementScope,
+	ref ids.ObjectRef,
+	definition *stored.View,
+	invoker authorization.PrincipalRef,
+	mark plan.RowMark,
+) (AuthorizationView, error) {
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return AuthorizationView{}, err

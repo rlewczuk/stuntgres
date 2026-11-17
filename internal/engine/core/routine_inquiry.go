@@ -68,14 +68,28 @@ func admitInquiryBody(c *exec.Context, node expr.Info) (err error) {
 	}
 	ri := scope.ForeignKeyActionAuth != nil && scope.ForeignKeyActionAuth.State.CurrentUser == auth.State.CurrentUser
 	for _, programme := range scope.receipts.routinePrograms {
-		if programme.outer == outer && programme.consumer == local.RoutineConsumer &&
+		if programme.outer == outer &&
+			programme.consumer == local.RoutineConsumer &&
 			programme.initialization == local.RoutineInitialization &&
-			programme.ri == ri && programme.subject == auth.Sepgsql.Subject && programme.policy == auth.Sepgsql.Policy && programme.labels == auth.Catalog.State().SecurityLabelRoot() && len(programme.admission.Calls) != 0 &&
+			programme.ri == ri &&
+			programme.subject == auth.Sepgsql.Subject &&
+			programme.policy == auth.Sepgsql.Policy &&
+			programme.labels == auth.Catalog.State().SecurityLabelRoot() &&
+			len(programme.admission.Calls) != 0 &&
 			programme.admission.Calls[0].Actor == auth.State.CurrentUser {
 			return nil
 		}
 	}
-	programme := commandRoutineProgram{outer: outer, consumer: local.RoutineConsumer, ri: ri, admission: new(exec.RoutineProgram), subject: auth.Sepgsql.Subject, policy: auth.Sepgsql.Policy, labels: auth.Catalog.State().SecurityLabelRoot(), initialization: local.RoutineInitialization}
+	programme := commandRoutineProgram{
+		outer:          outer,
+		consumer:       local.RoutineConsumer,
+		ri:             ri,
+		admission:      new(exec.RoutineProgram),
+		subject:        auth.Sepgsql.Subject,
+		policy:         auth.Sepgsql.Policy,
+		labels:         auth.Catalog.State().SecurityLabelRoot(),
+		initialization: local.RoutineInitialization,
+	}
 	local.RoutineProgram = programme.admission
 	// The outer call has already passed executable-graph admission. Retain
 	// that actual first entry too, so later readmission preserves outer-before-

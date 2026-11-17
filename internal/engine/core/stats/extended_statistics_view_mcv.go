@@ -11,7 +11,13 @@ import (
 
 // Project the retained construction facts, not the binary pg_mcv_list datum.
 // Each dictionary value is rendered once under this capture's output settings.
-func extendedViewMCV(ctx context.Context, source *catalog.Relation, fact *storage.ExtendedStatistics, row []sqltype.Value, output sqltype.OutputEnvironment) error {
+func extendedViewMCV(
+	ctx context.Context,
+	source *catalog.Relation,
+	fact *storage.ExtendedStatistics,
+	row []sqltype.Value,
+	output sqltype.OutputEnvironment,
+) error {
 	data := fact.MCVData
 	if data == nil {
 		if fact.MCV.Type() != nil && !fact.MCV.IsNull() {

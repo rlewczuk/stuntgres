@@ -38,7 +38,23 @@ func (e *Engine) InstallSepgsqlSimulation(policy *sepgsql.Runtime, install bool)
 		if err != nil {
 			return err
 		}
-		p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, ObjectName: symbol, ObjectRevision: 1, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Volatile, Strict: strict, Parallel: 'u', Cost: 1, Language: ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: 13}, Sepgsql: capability, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/sepgsql", HasBinary: true}}
+		p := &catalog.Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+			ObjectName:      symbol,
+			ObjectRevision:  1,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Volatile,
+			Strict:          strict,
+			Parallel:        'u',
+			Cost:            1,
+			Language:        ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: 13},
+			Sepgsql:         capability,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/sepgsql", HasBinary: true},
+		}
 		if state.NameAddress(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
 			return fmt.Errorf("stuntgres: sepgsql bootstrap declaration collision")
 		}
@@ -72,7 +88,10 @@ func (e *Engine) InitializeSepgsqlSeedLabels() {
 		if next == nil {
 			next = catalog.CloneState(read.State())
 		}
-		next.SetSecurityLabel(catalog.SecurityLabelKey{Object: target, Provider: "selinux"}, &catalog.SecurityLabelRecord{Label: label, PolicyID: policy.ID(), PolicyVersion: policy.Version()})
+		next.SetSecurityLabel(
+			catalog.SecurityLabelKey{Object: target, Provider: "selinux"},
+			&catalog.SecurityLabelRecord{Label: label, PolicyID: policy.ID(), PolicyVersion: policy.Version()},
+		)
 	}
 	if next != nil {
 		e.Catalog.State = next
@@ -88,7 +107,10 @@ func sepgsqlTargets(view catalog.Read, includePeerDatabases, restore bool) []ids
 			continue
 		}
 		targets = append(targets, address)
-		if relation, ok := d.(*catalog.Relation); ok && (relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.PartitionedRelation || relation.RelationKind == catalog.CatalogRelation && !relation.CatalogView) {
+		if relation, ok := d.(*catalog.Relation); ok &&
+			(relation.RelationKind == catalog.TableRelation ||
+				relation.RelationKind == catalog.PartitionedRelation ||
+				relation.RelationKind == catalog.CatalogRelation && !relation.CatalogView) {
 			for sub := range catalog.SepgsqlAttributes(relation) {
 				column := address
 				column.SubID = sub
@@ -272,7 +294,15 @@ func (s *StatementScope) invokeSepgsql(d *catalog.Procedure, frame *proc.Frame, 
 				key := catalog.SepgsqlObjectKey(auth.Catalog, descriptor, target.SubID)
 				label, matched := policy.InitialLabel(profile, class, key)
 				if !matched {
-					op.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: fmt.Sprintf("SELinux: no initial label assigned for %s (type=%d), skipping", key, sepgsql.ClassNumber(class))})
+					op.EmitNotice(
+						session.LevelWarning,
+						sqlstate.Error{
+							Severity:            "WARNING",
+							SeverityUnlocalized: "WARNING",
+							Code:                "01000",
+							Message:             fmt.Sprintf("SELinux: no initial label assigned for %s (type=%d), skipping", key, sepgsql.ClassNumber(class)),
+						},
+					)
 					continue
 				}
 				if err = StageSepgsqlRelabel(auth, stage, target, label, false); err != nil {

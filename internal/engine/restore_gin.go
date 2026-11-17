@@ -77,7 +77,11 @@ func prepareRestoreGinRow(r *restoreRun, op *session.Operation, statement parser
 	if !replay.Run.StagingEffects || !replay.Ambient.InsertAuthority || replay.Statement.GinInsert != nil {
 		return fmt.Errorf("stuntgres: invalid native GIN row capture")
 	}
-	r.cur.ginInsert = core.RestoreInsertCapture{Statement: insertion, Target: r.stage.Catalog.Domain.Ref(r.stage.Catalog.State.Epoch(), target.Address()), Store: r.stage.Storage.Relations[target.Address()]}
+	r.cur.ginInsert = core.RestoreInsertCapture{
+		Statement: insertion,
+		Target:    r.stage.Catalog.Domain.Ref(r.stage.Catalog.State.Epoch(), target.Address()),
+		Store:     r.stage.Storage.Relations[target.Address()],
+	}
 	replay.Statement.GinInsert = &r.cur.ginInsert
 	if err := op.Context().Err(); err != nil {
 		replay.Statement.GinInsert = nil
@@ -104,7 +108,12 @@ func afterRestoreGinRow(r *restoreRun, op *session.Operation, statement parser.S
 	if err := op.Context().Err(); err != nil {
 		return err
 	}
-	if target == nil || capture.Statement != insertion || capture.Target.Domain() != r.stage.Catalog.Domain || capture.Target.Epoch != r.stage.Catalog.State.Epoch() || capture.Target.Address != target.Address() || r.stage.Storage.Relations[target.Address()] != capture.Store {
+	if target == nil ||
+		capture.Statement != insertion ||
+		capture.Target.Domain() != r.stage.Catalog.Domain ||
+		capture.Target.Epoch != r.stage.Catalog.State.Epoch() ||
+		capture.Target.Address != target.Address() ||
+		r.stage.Storage.Relations[target.Address()] != capture.Store {
 		return fmt.Errorf("stuntgres: missing native GIN inserted target")
 	}
 	row, version, accepted := capture.Identity()
@@ -145,7 +154,12 @@ func finishRestoreGin(r *restoreRun, ctx context.Context, op *session.Operation)
 	for _, record := range r.gin.indexes {
 		target := ginRestoreRelation(view, record.Schema, record.Name)
 		parent := ginRestoreRelation(view, record.ParentSchema, record.Parent)
-		if target == nil || parent == nil || target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || target.SQLIndex.Parent != parent.Address() || seen[target.Address()] {
+		if target == nil ||
+			parent == nil ||
+			target.SQLIndex == nil ||
+			target.SQLIndex.Method != catalog.GinMethod ||
+			target.SQLIndex.Parent != parent.Address() ||
+			seen[target.Address()] {
 			return fmt.Errorf("stuntgres: invalid native GIN index target")
 		}
 		seen[target.Address()] = true
@@ -236,7 +250,13 @@ func finishRestoreGin(r *restoreRun, ctx context.Context, op *session.Operation)
 // Materialized snapshot rows are installed after CREATE INDEX replay. Produce
 // every affected physical sibling root from the actual typed destination heap,
 // including the unique entries that concurrent refresh uses as match authority.
-func buildRestoreMaterializedIndex(r *restoreRun, ctx context.Context, op *session.Operation, parent, target *catalog.Relation, store *storage.Relation) (root *storage.IndexRoot, err error) {
+func buildRestoreMaterializedIndex(
+	r *restoreRun,
+	ctx context.Context,
+	op *session.Operation,
+	parent, target *catalog.Relation,
+	store *storage.Relation,
+) (root *storage.IndexRoot, err error) {
 	scope, err := r.stage.StartStatement(op)
 	if err != nil {
 		return nil, err
@@ -253,7 +273,16 @@ func buildRestoreMaterializedIndex(r *restoreRun, ctx context.Context, op *sessi
 	if err != nil {
 		return nil, err
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: scope.ActivateRuntime(ctx), Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: authority.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context: scope.ActivateRuntime(ctx),
+			Host:    core.HostOf(scope),
+			Input:   scope.Input,
+			Output:  scope.Output,
+			Catalog: authority.Catalog,
+		},
+		EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	evaluation.RoutineAuthority = &authority
 	method, err := exec.InitializeIndexMethod(&evaluation, target.SQLIndex.MethodIdentity())
 	if err != nil {

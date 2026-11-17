@@ -69,7 +69,13 @@ func (h AlterHost) BindGeneration(a ddl.Authority, relation *catalog.Relation, s
 	return bindGeneration(h.DDLHost, auth, relation, slot, raw, h.Scope.Input, &namespace)
 }
 
-func (h AlterHost) RebindCheck(a ddl.Authority, relation *catalog.Relation, ref ids.ObjectRef, raw parser.Expr, literals []plan.LiteralExpr) (expr.Expr, error) {
+func (h AlterHost) RebindCheck(
+	a ddl.Authority,
+	relation *catalog.Relation,
+	ref ids.ObjectRef,
+	raw parser.Expr,
+	literals []plan.LiteralExpr,
+) (expr.Expr, error) {
 	auth := core.DDLAuthorityOf(a)
 	namespace := analyze.RelationNamespace(auth.Catalog, relation, ref, 0)
 	binder := core.NewExpressionBinder(h.Op.Context(), h.E, h.Scope.Input, h.Op, nil)
@@ -80,7 +86,13 @@ func (h AlterHost) RebindCheck(a ddl.Authority, relation *catalog.Relation, ref 
 	return binder.BindBoolean(raw, analyze.ProjectionContext, "CHECK")
 }
 
-func (h AlterHost) BindAlterTypeUsing(a ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, using parser.Expr, usage sqltype.Usage) (expr.Expr, []catalog.ExpressionDependency, error) {
+func (h AlterHost) BindAlterTypeUsing(
+	a ddl.Authority,
+	original *catalog.Relation,
+	ref ids.ObjectRef,
+	using parser.Expr,
+	usage sqltype.Usage,
+) (expr.Expr, []catalog.ExpressionDependency, error) {
 	auth := core.DDLAuthorityOf(a)
 	binder := core.NewExpressionBinder(h.Scope.Op.Context(), h.E, h.Scope.Input, h.Scope.Op, nil)
 	binder.Target.Relation, binder.Target.Ref, binder.Params.NoParameters, binder.Query.Auth = original, ref, true, &auth

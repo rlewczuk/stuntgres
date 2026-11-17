@@ -16,7 +16,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func bindCreateGenerations(h core.DDLHost, auth core.AuthorizationView, d *catalog.Relation, declarations []analyze.ColumnDeclaration, input sqltype.InputEnvironment) error {
+func bindCreateGenerations(
+	h core.DDLHost,
+	auth core.AuthorizationView,
+	d *catalog.Relation,
+	declarations []analyze.ColumnDeclaration,
+	input sqltype.InputEnvironment,
+) error {
 	for slot, declaration := range declarations {
 		if declaration.Generation != nil {
 			if d.ColumnMeta.Generations == nil {
@@ -51,7 +57,15 @@ func generationNamespace(e *core.Engine, auth core.AuthorizationView, d *catalog
 }
 
 // CREATE and ALTER share binding, security, coercion and provider capture.
-func bindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Relation, slot int, expression parser.Expr, input sqltype.InputEnvironment, ns *analyze.QueryNamespace) (catalog.ColumnGeneration, error) {
+func bindGeneration(
+	h core.DDLHost,
+	auth core.AuthorizationView,
+	d *catalog.Relation,
+	slot int,
+	expression parser.Expr,
+	input sqltype.InputEnvironment,
+	ns *analyze.QueryNamespace,
+) (catalog.ColumnGeneration, error) {
 	e, op := h.E, h.Op
 	b := core.NewExpressionBinder(op.Context(), e, input, op, nil)
 	b.Target.GeneratedOwner = d
@@ -77,7 +91,11 @@ func bindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 			return catalog.ColumnGeneration{}, err
 		}
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Input: b.Input, Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: b.Dependencies}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: op.Context(), Input: b.Input, Catalog: auth.Catalog},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth, RoutineRecipe: true, RoutineChecks: b.Dependencies},
+	}
 	node, err = h.SimplifyGenerationDefinitionRelock(auth, &evaluation, node)
 	if err != nil {
 		return catalog.ColumnGeneration{}, err
@@ -93,7 +111,15 @@ func bindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 		}
 		coercionPlan, failure := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Assignment)
 		if failure != nil {
-			diagnostic := sqlstate.New("42804", fmt.Sprintf(`column "%s" is of type %s but default expression is of type %s`, column.Name, column.Usage.Type.DiagnosticName(), node.ResultUsage().Type.DiagnosticName()))
+			diagnostic := sqlstate.New(
+				"42804",
+				fmt.Sprintf(
+					`column "%s" is of type %s but default expression is of type %s`,
+					column.Name,
+					column.Usage.Type.DiagnosticName(),
+					node.ResultUsage().Type.DiagnosticName(),
+				),
+			)
 			diagnostic.Hint = "You will need to rewrite or cast the expression."
 			return catalog.ColumnGeneration{}, diagnostic
 		}
@@ -109,7 +135,10 @@ func bindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 			return catalog.ColumnGeneration{}, failure
 		}
 		analyzedInfo.Property = analyze.CoercionProperties(analyzedInput, analyzedPlan)
-		analyzed = analyze.RestoreDomainCastCollations(analyzedAnnotations, plan.CoercionExpr{Info: analyzedInfo, Child: analyzedInput, Plan: analyzedPlan, Mode: sqltype.Assignment})
+		analyzed = analyze.RestoreDomainCastCollations(
+			analyzedAnnotations,
+			plan.CoercionExpr{Info: analyzedInfo, Child: analyzedInput, Plan: analyzedPlan, Mode: sqltype.Assignment},
+		)
 	}
 	node, err = analyze.StorageDestination(node, column.Usage, parser.Position{})
 	if err != nil {
@@ -120,6 +149,16 @@ func bindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Rela
 		return catalog.ColumnGeneration{}, err
 	}
 	definition := catalog.ColumnGeneration{Kind: kind, Expression: analyzed, Planned: node}
-	_, err = (stored.ScalarRenderer{Definition: op.Definition, ACLOutput: regobj.ACLItemOutput{CatalogOwner: auth.CatalogOwner, Roles: auth.Roles}, Owner: d, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(op.Context(), auth.Catalog, analyzed)
+	_, err = (stored.ScalarRenderer{
+		Definition:      op.Definition,
+		ACLOutput:       regobj.ACLItemOutput{CatalogOwner: auth.CatalogOwner, Roles: auth.Roles},
+		Owner:           d,
+		Dependencies:    &definition.Dependencies,
+		CommentSnapshot: &definition.CatalogSnapshot,
+	}).SQL(
+		op.Context(),
+		auth.Catalog,
+		analyzed,
+	)
 	return definition, err
 }

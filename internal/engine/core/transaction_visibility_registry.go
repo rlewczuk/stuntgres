@@ -117,7 +117,14 @@ func (e *Engine) transactionAgeLocked(ref ids.TxRef, xid uint32) (int32, error) 
 
 // pinUniqueKey hashes the claimed values, then pins their interned lock
 // resource. Hashing and comparison run outside every metadata mutex.
-func (e *Engine) pinUniqueKey(ctx context.Context, ticket *lock.Ticket, ref ids.ObjectRef, ordering index.Ordering, grouping []sqltype.Grouping, values []sqltype.Value) (lock.Resource, func(), error) {
+func (e *Engine) pinUniqueKey(
+	ctx context.Context,
+	ticket *lock.Ticket,
+	ref ids.ObjectRef,
+	ordering index.Ordering,
+	grouping []sqltype.Grouping,
+	values []sqltype.Value,
+) (lock.Resource, func(), error) {
 	hash, err := index.UniqueKeyHash(ctx, ordering, grouping, values)
 	if err != nil {
 		return lock.Resource{}, nil, err

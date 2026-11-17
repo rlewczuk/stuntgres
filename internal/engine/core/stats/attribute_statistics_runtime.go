@@ -145,13 +145,27 @@ func ImportAttribute[A Authority](h Host[A], clear, variadic bool, values []sqlt
 			private = &storage.RelationMetadata{}
 		}
 	}
-	journal.RecordStatistics(ref.Address, h.EngineStorageLocked().Relations[ref.Address], original, now, map[storage.StatisticsKey]*storage.ColumnStatistics{key: replacement}, nil, private)
+	journal.RecordStatistics(
+		ref.Address,
+		h.EngineStorageLocked().Relations[ref.Address],
+		original,
+		now,
+		map[storage.StatisticsKey]*storage.ColumnStatistics{key: replacement},
+		nil,
+		private,
+	)
 	return result, nil
 }
 
 func attributeStatsAuthority[A Authority](h Host[A], auth A, r *catalog.Relation) error {
 	if !catalog.StatisticsRelationKind(r.RelationKind) && (r.RelationKind != catalog.CatalogRelation || r.CatalogView || r.VirtualView) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot modify statistics for relation "%s"`, r.Name()), Detail: "This operation is not supported for " + catalog.RelationDiagnosticKind(r) + "s."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot modify statistics for relation "%s"`, r.Name()),
+			Detail:              "This operation is not supported for " + catalog.RelationDiagnosticKind(r) + "s.",
+		}
 	}
 	if catalog.SharedRelation(r) {
 		return sqlstate.New("0A000", "cannot modify statistics for shared relation")

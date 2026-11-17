@@ -24,7 +24,13 @@ func (h *statementHost) ValidatePgStatStatementsReset(n plan.InstalledPgStatStat
 		return err
 	}
 	current, ok := auth.Catalog.Procedure(n.Ref.Address)
-	if !ok || n.Procedure == nil || n.Ref.Domain() != auth.Catalog.CatalogOwner().Domain || n.Ref.Epoch == 0 || n.Ref.Epoch > auth.Catalog.Epoch() || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {
+	if !ok ||
+		n.Procedure == nil ||
+		n.Ref.Domain() != auth.Catalog.CatalogOwner().Domain ||
+		n.Ref.Epoch == 0 ||
+		n.Ref.Epoch > auth.Catalog.Epoch() ||
+		n.RoutineReference != n.Procedure ||
+		!routine.SameRoutineDeclaration(current, n.Procedure) {
 		return fmt.Errorf("stuntgres: stale statement statistics reset declaration")
 	}
 	if err := extension.StockPgStatStatements.ValidateProcedure(auth.Catalog, current); err != nil {

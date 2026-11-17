@@ -54,7 +54,13 @@ func ExecuteCreateView(e *core.Engine, scope *core.StatementScope, createView *p
 
 // stageCreateViewLocked is the lock window of ExecuteCreateView.
 // Engine.Mu is held on entry and on every return.
-func stageCreateViewLocked(e *core.Engine, scope *core.StatementScope, createView *parser.CreateView, count int, op *session.Operation) (analyze.Binding, catalog.Read, *core.CatalogStage, error) {
+func stageCreateViewLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	createView *parser.CreateView,
+	count int,
+	op *session.Operation,
+) (analyze.Binding, catalog.Read, *core.CatalogStage, error) {
 	if err := scope.ValidateLockedRelation(e); err != nil {
 		return analyze.Binding{}, catalog.Read{}, nil, err
 	}
@@ -66,7 +72,9 @@ func stageCreateViewLocked(e *core.Engine, scope *core.StatementScope, createVie
 	if scope.ViewCreationOrZero().Changes != nil {
 		auth.Catalog = e.PrivateCatalogLocked(scope.ViewCreationOrZero().Changes)
 		auth.Recapture(auth.Catalog)
-		if table, ok := scope.ViewCreationOrZero().Changes.Descriptors[ns.Address].(*catalog.Namespace); ok && !table.TemporaryToast && table.Temporary == op.Session.SessionToken {
+		if table, ok := scope.ViewCreationOrZero().Changes.Descriptors[ns.Address].(*catalog.Namespace); ok &&
+			!table.TemporaryToast &&
+			table.Temporary == op.Session.SessionToken {
 			auth.StagedTemporary = table.Address()
 		}
 	}

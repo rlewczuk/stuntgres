@@ -59,14 +59,34 @@ func (e *Engine) AnalysisHost(op *session.Operation) *BindingHost {
 
 // MapBoundExpression rewrites node with leaf through the retag walker,
 // keeping every type and query node; it reads only its arguments.
-func (h *BindingHost) MapBoundExpression(view catalog.Read, reader catalog.DefinitionReader, node expr.Expr, substituteSources bool, leaf func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, error) {
-	next, _, err := stored.MapExpressionReader(view, reader, node, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, func(root plan.Node) (plan.Node, error) { return root, nil }, nil, substituteSources, leaf)
+func (h *BindingHost) MapBoundExpression(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	node expr.Expr,
+	substituteSources bool,
+	leaf func(expr.Expr) (expr.Expr, bool, error),
+) (expr.Expr, error) {
+	next, _, err := stored.MapExpressionReader(
+		view,
+		reader,
+		node,
+		func(t *sqltype.Descriptor) *sqltype.Descriptor { return t },
+		func(root plan.Node) (plan.Node, error) { return root, nil },
+		nil,
+		substituteSources,
+		leaf,
+	)
 	return next, err
 }
 
 // MapBoundQueryExpression rewrites node through the retag walker with
 // identity types, mapping subquery roots with queryMapper.
-func (h *BindingHost) MapBoundQueryExpression(view catalog.Read, node expr.Expr, queryMapper func(plan.Node) (plan.Node, error), leaf func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, bool, error) {
+func (h *BindingHost) MapBoundQueryExpression(
+	view catalog.Read,
+	node expr.Expr,
+	queryMapper func(plan.Node) (plan.Node, error),
+	leaf func(expr.Expr) (expr.Expr, bool, error),
+) (expr.Expr, bool, error) {
 	return stored.MapExpression(view, node, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, queryMapper, nil, leaf)
 }
 
@@ -190,7 +210,13 @@ func (h *BindingHost) CaptureRegTSInput(auth analyze.Authority, input *sqltype.I
 // under a fresh capture and returns the namespaces it qualified and the
 // providers it resolved. Capture errors come back as they are; resolution
 // errors carry the literal's position.
-func (h *BindingHost) ResolveOperatorText(ctx context.Context, auth analyze.Authority, pos parser.Position, regoper bool, text string) (uint32, []ids.ObjectAddress, []catalog.ExpressionDependency, error) {
+func (h *BindingHost) ResolveOperatorText(
+	ctx context.Context,
+	auth analyze.Authority,
+	pos parser.Position,
+	regoper bool,
+	text string,
+) (uint32, []ids.ObjectAddress, []catalog.ExpressionDependency, error) {
 	input, err := captureOperatorInput(h.view(auth), h.Op)
 	if err != nil {
 		return 0, nil, nil, err
@@ -248,7 +274,12 @@ func (h *BindingHost) StoredViewVolatile(auth analyze.Authority, root plan.Node)
 	return stored.ViewVolatile(auth.ReadCatalog(), root)
 }
 
-func (h *BindingHost) CaptureRetainedViewInput(auth analyze.Authority, relation *catalog.Relation, element, parserInput func() error, diagnostic func(*sqltype.Descriptor) error) error {
+func (h *BindingHost) CaptureRetainedViewInput(
+	auth analyze.Authority,
+	relation *catalog.Relation,
+	element, parserInput func() error,
+	diagnostic func(*sqltype.Descriptor) error,
+) error {
 	return stored.CaptureRetainedInput(auth.ReadCatalog(), stored.ViewOf(relation), element, parserInput, diagnostic)
 }
 
@@ -286,7 +317,15 @@ func (h *BindingHost) ReplayDomainCell(b *analyze.Binding, s *parser.Insert, row
 // DecodeDomainLiteral decodes a domain-constrained literal through the
 // statement scope's locked domain input. auth is the binder's stored
 // authority, or nil for the operation's current authority.
-func (h *BindingHost) DecodeDomainLiteral(ctx context.Context, auth analyze.Authority, read catalog.Read, typ *sqltype.Descriptor, text string, typmod int32, input sqltype.InputEnvironment) (sqltype.Value, error) {
+func (h *BindingHost) DecodeDomainLiteral(
+	ctx context.Context,
+	auth analyze.Authority,
+	read catalog.Read,
+	typ *sqltype.Descriptor,
+	text string,
+	typmod int32,
+	input sqltype.InputEnvironment,
+) (sqltype.Value, error) {
 	owner, ok := input.LockedDomainInput.(*StatementScope)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing locked domain literal input boundary")
@@ -309,7 +348,10 @@ func (h *BindingHost) DecodeDomainLiteral(ctx context.Context, auth analyze.Auth
 	} else if !owner.RoutineAuth.live() {
 		owner.RoutineAuth = authority
 	}
-	eval := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(owner), Catalog: read, Input: input, Output: owner.Output}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &authority}}
+	eval := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(owner), Catalog: read, Input: input, Output: owner.Output},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &authority},
+	}
 	input.DomainChecks = &eval
 	if owner.Engine().Sepgsql != nil {
 		input.TypeIO = &eval

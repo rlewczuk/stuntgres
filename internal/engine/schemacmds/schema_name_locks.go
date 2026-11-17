@@ -70,6 +70,9 @@ func skipConcurrentSchema(s *core.StatementScope, stage *core.CatalogStage, stmt
 	if !exists {
 		return false, failure
 	}
-	s.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42P06", Message: fmt.Sprintf(`schema "%s" already exists, skipping`, name)})
+	s.Op.EmitNotice(
+		session.LevelNotice,
+		sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42P06", Message: fmt.Sprintf(`schema "%s" already exists, skipping`, name)},
+	)
 	return true, nil
 }

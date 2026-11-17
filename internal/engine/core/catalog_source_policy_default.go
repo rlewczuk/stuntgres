@@ -52,7 +52,12 @@ func (c *catalogCapture) captureDefaultLocked() (captureFinish, error) {
 		c.runtime.Auth, c.in.Roles = auth, auth.Roles
 	}
 	if c.oid == pgcatalog.MatviewsOID || c.oid == pgcatalog.ViewsOID || c.oid == pgcatalog.RulesOID {
-		c.runtime.Presentation = stored.Presentation{Deparse: true, Path: c.scope.Inquiry.DeparsePath, Output: c.scope.Output, NonstandardStrings: c.scope.Op.NonstandardStrings}
+		c.runtime.Presentation = stored.Presentation{
+			Deparse:            true,
+			Path:               c.scope.Inquiry.DeparsePath,
+			Output:             c.scope.Output,
+			NonstandardStrings: c.scope.Op.NonstandardStrings,
+		}
 		c.runtime.Temporary = CatalogSourceTemporaryOwner(c.scope.Inquiry.deparseAuth)
 	}
 	return captureFallThrough, nil

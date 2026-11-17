@@ -197,7 +197,11 @@ func (h *extensionHost) CreationTypeACL(owner authorization.PrincipalRef, namesp
 // ScriptFunctions resolves helper names against the coherent staged search
 // path, under the actual script execution principal. In particular,
 // unqualified function lookup excludes the installer's own TEMP namespace.
-func (h *extensionHost) ScriptFunctions(owner authorization.PrincipalRef, ext *catalog.Extension, helpers []extension.ScriptFunction) ([]*catalog.Procedure, error) {
+func (h *extensionHost) ScriptFunctions(
+	owner authorization.PrincipalRef,
+	ext *catalog.Extension,
+	helpers []extension.ScriptFunction,
+) ([]*catalog.Procedure, error) {
 	e, auth := h.Engine, h.Auth
 	auth.Catalog = e.StageRead(h.Stage)
 	auth.Recapture(auth.Catalog)

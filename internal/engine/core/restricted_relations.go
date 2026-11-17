@@ -12,7 +12,9 @@ import (
 // AdmitRelation is metadata-only and uses the operation's settings, not the
 // current view owner's identity. Ordinary relations require no handler lookup.
 func (v AuthorizationView) AdmitRelation(relation *catalog.Relation) error {
-	if relation.RelationKind != catalog.ViewRelation && relation.RelationKind != catalog.ForeignRelation && !(relation.RelationKind == catalog.CatalogRelation && relation.CatalogView) {
+	if relation.RelationKind != catalog.ViewRelation &&
+		relation.RelationKind != catalog.ForeignRelation &&
+		!(relation.RelationKind == catalog.CatalogRelation && relation.CatalogView) {
 		return nil
 	}
 	return admitRelation(v.Catalog, relation, v.RestrictedRelations())

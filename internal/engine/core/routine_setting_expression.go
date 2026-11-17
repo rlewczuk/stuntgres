@@ -13,7 +13,10 @@ import (
 func (h *functionHost) InvokeSetting(name string, inputs []sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
 	s := h.scope()
 	op, e := s.Op, s.Engine()
-	if name != "current_setting" && name != "set_config" && name != "pg_settings_get_flags" || name == "current_setting" && (len(inputs) < 1 || len(inputs) > 2) || name == "set_config" && len(inputs) != 3 || name == "pg_settings_get_flags" && len(inputs) != 1 {
+	if name != "current_setting" && name != "set_config" && name != "pg_settings_get_flags" ||
+		name == "current_setting" && (len(inputs) < 1 || len(inputs) > 2) ||
+		name == "set_config" && len(inputs) != 3 ||
+		name == "pg_settings_get_flags" && len(inputs) != 1 {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid setting expression signature")
 	}
 	e.Mu.Lock()

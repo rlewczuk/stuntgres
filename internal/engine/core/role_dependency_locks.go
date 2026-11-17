@@ -12,7 +12,12 @@ import (
 	"stuntgres/internal/engine/session"
 )
 
-func roleDependencyReferences(base catalog.Read, descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor], defaults iter.Seq2[catalog.DefaultACLKey, *catalog.DefaultACLRecord], initials iter.Seq2[ids.ObjectAddress, *catalog.InitialPrivilegeRecord]) iter.Seq[authorization.PrincipalRef] {
+func roleDependencyReferences(
+	base catalog.Read,
+	descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+	defaults iter.Seq2[catalog.DefaultACLKey, *catalog.DefaultACLRecord],
+	initials iter.Seq2[ids.ObjectAddress, *catalog.InitialPrivilegeRecord],
+) iter.Seq[authorization.PrincipalRef] {
 	return func(yield func(authorization.PrincipalRef) bool) {
 		for address, descriptor := range descriptors {
 			if descriptor == nil || descriptor == base.Get(address) {

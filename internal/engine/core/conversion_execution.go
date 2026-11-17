@@ -41,7 +41,12 @@ func resolveConversionDefault(view catalog.Read, path []ids.ObjectAddress, sourc
 		var selected *catalog.Conversion
 		for _, descriptor := range view.Descriptors() {
 			d, ok := descriptor.(*catalog.Conversion)
-			if ok && d.DefaultConversion && d.Namespace() == namespace && d.Source == source && d.Destination == destination && (selected == nil || d.OID < selected.OID) {
+			if ok &&
+				d.DefaultConversion &&
+				d.Namespace() == namespace &&
+				d.Source == source &&
+				d.Destination == destination &&
+				(selected == nil || d.OID < selected.OID) {
 				selected = d
 			}
 		}

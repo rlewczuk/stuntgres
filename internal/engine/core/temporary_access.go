@@ -29,7 +29,9 @@ func (e *Engine) markTemporaryAccessLocked(scope *StatementScope, ref ids.Object
 	if !ok {
 		return
 	}
-	if ns, ok := catalog.Namespace(d.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && (mode == temporaryTargetAttempt || ns.Temporary == scope.Op.Session.SessionToken) {
+	if ns, ok := catalog.Namespace(d.Namespace()); ok &&
+		ns.Temporary != (ids.SessionToken{}) &&
+		(mode == temporaryTargetAttempt || ns.Temporary == scope.Op.Session.SessionToken) {
 		scope.Owner.AccessedTemporary = true
 	}
 }

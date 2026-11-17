@@ -90,7 +90,15 @@ func restoreAdmitForeignDDL(r *restoreRun, op *session.Operation, stmt parser.St
 			}
 		}
 	}
-	if s.Action == "alter" && s.Owner != nil && !s.IfExists && len(s.Support) == 0 && !s.VersionSet && len(s.Options) == 0 && len(s.TableActions) == 0 && s.Inner == nil && s.NewName.Text == "" {
+	if s.Action == "alter" &&
+		s.Owner != nil &&
+		!s.IfExists &&
+		len(s.Support) == 0 &&
+		!s.VersionSet &&
+		len(s.Options) == 0 &&
+		len(s.TableActions) == 0 &&
+		s.Inner == nil &&
+		s.NewName.Text == "" {
 		switch s.Kind {
 		case "wrapper", "server", "table":
 			return control.Admitted, nil
@@ -118,7 +126,18 @@ func restoreAdmitForeignDDL(r *restoreRun, op *session.Operation, stmt parser.St
 			return control.Admitted, nil
 		}
 	}
-	if s.Action == "alter" && s.Kind == "table" && s.Inner != nil && !s.IfExists && !s.IfNotExists && s.Owner == nil && len(s.Support) == 0 && !s.VersionSet && len(s.Options) == 0 && len(s.TableActions) == 0 && len(s.ColumnOptions) == 0 && s.NewName.Text == "" {
+	if s.Action == "alter" &&
+		s.Kind == "table" &&
+		s.Inner != nil &&
+		!s.IfExists &&
+		!s.IfNotExists &&
+		s.Owner == nil &&
+		len(s.Support) == 0 &&
+		!s.VersionSet &&
+		len(s.Options) == 0 &&
+		len(s.TableActions) == 0 &&
+		len(s.ColumnOptions) == 0 &&
+		s.NewName.Text == "" {
 		return control.AdmitRelationIdentity(r, op, s.Inner)
 	}
 	if s.Action == "alter" && s.Kind == "table" && len(s.TableActions) != 0 && s.TableActions[0].Column.Text != "" && len(s.TableActions[0].Options) != 0 {
@@ -222,7 +241,14 @@ func admitRestoreInstalledTypeOwner(r *restoreRun, op *session.Operation, s *par
 			continue
 		}
 		for _, member := range record.Members {
-			if member.Declaration != nil && *member.Declaration == origin.Declaration && member.Version == origin.Installation.Version && member.Kind == "type" && member.Schema == s.Name.Parts[0].Text && member.Name == typ.Name() && member.Signature == "" && member.Owner == s.Target.Name {
+			if member.Declaration != nil &&
+				*member.Declaration == origin.Declaration &&
+				member.Version == origin.Installation.Version &&
+				member.Kind == "type" &&
+				member.Schema == s.Name.Parts[0].Text &&
+				member.Name == typ.Name() &&
+				member.Signature == "" &&
+				member.Owner == s.Target.Name {
 				return nil
 			}
 		}
@@ -306,7 +332,11 @@ func admitRestoreDropTable(r *restoreRun, op *session.Operation, s *parser.DropT
 	if _, paired := r.attributes.pairs.Teardowns[s]; paired {
 		return r.admitAttributeHelperTeardown(op, s)
 	}
-	if s.IfExists || s.Mode != parser.DropRestrict || len(s.Names) != 1 || len(s.Names[0].Parts) != 2 || !strings.HasPrefix(s.Names[0].Parts[1].Text, partition.ReplayStem) {
+	if s.IfExists ||
+		s.Mode != parser.DropRestrict ||
+		len(s.Names) != 1 ||
+		len(s.Names[0].Parts) != 2 ||
+		!strings.HasPrefix(s.Names[0].Parts[1].Text, partition.ReplayStem) {
 		return sqlstate.New("0A000", "restore accepts only generated empty partition replay teardown")
 	}
 	return partitioncmds.ValidatePartitionReplayTeardown(r.stage, op, s.Names[0], r.partitions.teardowns)

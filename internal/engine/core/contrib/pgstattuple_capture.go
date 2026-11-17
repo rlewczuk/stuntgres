@@ -19,7 +19,10 @@ import (
 
 func pgstattupleAuthority[A Authority](auth A, n plan.InstalledPgstattupleExpr) error {
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Domain() != view.Catalog.CatalogOwner().Domain ||
+		n.Ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
@@ -78,7 +81,13 @@ func PgstattupleTargetCheckable(v catalog.Read, target *catalog.Relation, token 
 		if kind == functions.HeapStatisticsPages {
 			code, message = "42809", fmt.Sprintf("cannot get page count of relation %q", target.Name())
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Detail: "This operation is not supported for " + label + "."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                code,
+			Message:             message,
+			Detail:              "This operation is not supported for " + label + ".",
+		}
 	}
 	if kind != functions.HeapStatisticsPages {
 		if ns, ok := v.Namespace(target.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != token {
@@ -183,7 +192,10 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 	if err == nil {
 		err = pgstattupleAuthority(auth, n)
 	}
-	if err == nil && (auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(address) != store || parent != nil && auth.Access().Catalog.Get(parent.Address()) != parent) {
+	if err == nil &&
+		(auth.Access().Catalog.Get(target.Address()) != target ||
+			h.PrivateStorageLocked(address) != store ||
+			parent != nil && auth.Access().Catalog.Get(parent.Address()) != parent) {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil {
@@ -209,7 +221,15 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 			}
 			root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), target.Address())
 			physicalWrites := h.HeapStatisticsPrivateWritesLocked(owners, store, address, writes)
-			indexCapture = index.PgstattupleStatsCapture{Index: target, Parent: parent, Root: root, Store: *store, Writes: physicalWrites, Deletes: deletes, Frontier: h.CommitSequenceLocked()}
+			indexCapture = index.PgstattupleStatsCapture{
+				Index:    target,
+				Parent:   parent,
+				Root:     root,
+				Store:    *store,
+				Writes:   physicalWrites,
+				Deletes:  deletes,
+				Frontier: h.CommitSequenceLocked(),
+			}
 		default:
 			if store == nil {
 				err = ids.ErrCatalogReplaced
@@ -241,7 +261,11 @@ func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input 
 	if err == nil {
 		err = pgstattupleAuthority(auth, n)
 	}
-	valid := err == nil && h.CatalogEpochLocked() == epoch && auth.Access().Catalog.Get(target.Address()) == target && (parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent) && h.PrivateStorageLocked(address) == store
+	valid := err == nil &&
+		h.CatalogEpochLocked() == epoch &&
+		auth.Access().Catalog.Get(target.Address()) == target &&
+		(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent) &&
+		h.PrivateStorageLocked(address) == store
 	h.UnlockEngine()
 	if err != nil {
 		return storage.HeapStatistics{}, err

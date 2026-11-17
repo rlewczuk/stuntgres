@@ -50,7 +50,11 @@ func (enginePreparation) AcceptedDefaultRoutine(read catalog.Read, artifact *exe
 	return stored.AcceptedDefaultRoutine(read, artifact, call)
 }
 
-func (enginePreparation) MapAcceptedDefaultChildren(read catalog.Read, node expr.Expr, child func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, bool, error) {
+func (enginePreparation) MapAcceptedDefaultChildren(
+	read catalog.Read,
+	node expr.Expr,
+	child func(expr.Expr) (expr.Expr, bool, error),
+) (expr.Expr, bool, error) {
 	return stored.MapExpressionChildren(read, node, child)
 }
 

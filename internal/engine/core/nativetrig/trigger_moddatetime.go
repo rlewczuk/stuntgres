@@ -13,7 +13,13 @@ import (
 
 // updateModdatetime replaces only the borrowed NEW slot, as the released helper
 // replaces the physical attribute without applying the column's typmod again.
-func updateModdatetime[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next []sqltype.Value) error {
+func updateModdatetime[A tsearch.Authority[A]](
+	h Host[A],
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	next []sqltype.Value,
+) error {
 	if p.Level != stored.TriggerRow {
 		return sqlstate.New("XX000", "moddatetime: must be fired for row")
 	}

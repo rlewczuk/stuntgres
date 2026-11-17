@@ -65,7 +65,11 @@ func (s *StatementScope) stageTruncate() error {
 		ref := selected.Ref
 		d, ok := auth.Catalog.Relation(ref.Address)
 		store := e.PrivateStorageLocked(s.PendingCatalog(), ref.Address)
-		if !ok || auth.Ref(ref.Address) != ref || d.Namespace() != selected.Relation.Namespace() || !index.SameRelationRowShape(d, selected.Relation) || store != selected.Storage {
+		if !ok ||
+			auth.Ref(ref.Address) != ref ||
+			d.Namespace() != selected.Relation.Namespace() ||
+			!index.SameRelationRowShape(d, selected.Relation) ||
+			store != selected.Storage {
 			err = ids.ErrCatalogReplaced
 			break
 		}
@@ -95,7 +99,14 @@ func (s *StatementScope) stageTruncate() error {
 				err = ids.ErrCatalogReplaced
 				break
 			}
-			shape = session.StorageChange{Original: original, Root: original.Versions, Ends: original.Ends, ObservedVisibility: original.Visibility, ObservedAuxiliary: original.Auxiliary, Generation: original.Generation}
+			shape = session.StorageChange{
+				Original:           original,
+				Root:               original.Versions,
+				Ends:               original.Ends,
+				ObservedVisibility: original.Visibility,
+				ObservedAuxiliary:  original.Auxiliary,
+				Generation:         original.Generation,
+			}
 		}
 		// Do not bridge a preceding ordinary private storage rewrite. The marker
 		// means the entire transition from the first committed predecessor is pure.
@@ -150,7 +161,14 @@ func (s *StatementScope) stageTruncate() error {
 	for _, selected := range s.truncateOrZero().Relations {
 		address := selected.Ref.Address
 		if selected.Relation.RelationKind != catalog.PartitionedRelation && selected.Relation.RelationKind != catalog.ForeignRelation {
-			if err := index.TransportEmptyIndexStorage(s.Op.Context(), auth.Catalog, changes, stage.recordIndexCandidate, address, changes.Storage[address].Replacement); err != nil {
+			if err := index.TransportEmptyIndexStorage(
+				s.Op.Context(),
+				auth.Catalog,
+				changes,
+				stage.recordIndexCandidate,
+				address,
+				changes.Storage[address].Replacement,
+			); err != nil {
 				return err
 			}
 		}
@@ -212,7 +230,11 @@ func (s *StatementScope) beforeTruncate() error {
 	if err == nil {
 		for _, selected := range s.truncateOrZero().Relations {
 			d, ok := auth.Catalog.Relation(selected.Ref.Address)
-			if !ok || auth.Ref(selected.Ref.Address) != selected.Ref || d.Namespace() != selected.Relation.Namespace() || !index.SameRelationRowShape(d, selected.Relation) || e.PrivateStorageLocked(s.PendingCatalog(), selected.Ref.Address) != selected.Storage {
+			if !ok ||
+				auth.Ref(selected.Ref.Address) != selected.Ref ||
+				d.Namespace() != selected.Relation.Namespace() ||
+				!index.SameRelationRowShape(d, selected.Relation) ||
+				e.PrivateStorageLocked(s.PendingCatalog(), selected.Ref.Address) != selected.Storage {
 				err = ids.ErrCatalogReplaced
 				break
 			}

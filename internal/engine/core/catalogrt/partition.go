@@ -17,13 +17,26 @@ import (
 
 // PartitionMetadata reads only the immutable statement frontier, never the live
 // engine or execution expressions. Failure never publishes even a partial fact.
-func (r Runtime) PartitionMetadata(ctx context.Context, view catalog.Read, relation *catalog.Relation, types [4]*sqltype.Descriptor) (pgcatalog.PartitionMetadataFact, error) {
+func (r Runtime) PartitionMetadata(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	types [4]*sqltype.Descriptor,
+) (pgcatalog.PartitionMetadataFact, error) {
 	var zero pgcatalog.PartitionMetadataFact
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid partition metadata capture") }
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	if view.CatalogOwner() == nil || view.State() == nil || relation == nil || relation.Address().ClassID != ids.RelationClassID || relation.Address().ObjectID == 0 || relation.Address().SubID != 0 || view.Get(relation.Address()) != relation || relation.RelationKind != catalog.PartitionedRelation || relation.Partition == nil {
+	if view.CatalogOwner() == nil ||
+		view.State() == nil ||
+		relation == nil ||
+		relation.Address().ClassID != ids.RelationClassID ||
+		relation.Address().ObjectID == 0 ||
+		relation.Address().SubID != 0 ||
+		view.Get(relation.Address()) != relation ||
+		relation.RelationKind != catalog.PartitionedRelation ||
+		relation.Partition == nil {
 		return zero, invalid()
 	}
 	for i, id := range [4]sqltype.ID{sqltype.Int2Vector, sqltype.OidVector, sqltype.OidVector, sqltype.PgNodeTree} {
@@ -47,7 +60,11 @@ func (r Runtime) PartitionMetadata(ctx context.Context, view catalog.Read, relat
 		return zero, fmt.Errorf("stuntgres: invalid partition metadata capture: %v", validationErr)
 	}
 	definition := relation.Partition
-	fact := pgcatalog.PartitionMetadataFact{PartRelID: relation.Address().ObjectID, PartDefID: definition.DefaultChild.ObjectID, PartNatts: int16(len(definition.Keys))}
+	fact := pgcatalog.PartitionMetadataFact{
+		PartRelID: relation.Address().ObjectID,
+		PartDefID: definition.DefaultChild.ObjectID,
+		PartNatts: int16(len(definition.Keys)),
+	}
 	switch definition.Strategy {
 	case parser.PartitionRange:
 		fact.PartStrat = "r"

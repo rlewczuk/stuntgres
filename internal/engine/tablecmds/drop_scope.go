@@ -22,13 +22,26 @@ func holdsColumnDropGrant(scope *core.StatementScope, ref ids.ObjectRef) bool {
 
 // prepareColumnDrop records the actual ordinary provider effects without owning
 // a catalog stage, visibility view, expression evaluation or physical rewrite.
-func prepareColumnDrop(scope *core.StatementScope, auth core.AuthorizationView, old *catalog.Relation, ref ids.ObjectRef, action parser.AlterTableAction) (*table.DropPreparation, error) {
+func prepareColumnDrop(
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	old *catalog.Relation,
+	ref ids.ObjectRef,
+	action parser.AlterTableAction,
+) (*table.DropPreparation, error) {
 	return prepareColumnDropAfter(scope, auth, old, ref, action, nil)
 }
 
 // prior is the immediately preceding successful DROP preparation. Its ordered
 // real effects remain visible to dependency discovery, not just its root shape.
-func prepareColumnDropAfter(scope *core.StatementScope, auth core.AuthorizationView, old *catalog.Relation, ref ids.ObjectRef, action parser.AlterTableAction, prior *table.DropPreparation) (*table.DropPreparation, error) {
+func prepareColumnDropAfter(
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	old *catalog.Relation,
+	ref ids.ObjectRef,
+	action parser.AlterTableAction,
+	prior *table.DropPreparation,
+) (*table.DropPreparation, error) {
 	provider, err := prepareDropDefinitionProvider(scope, auth, old, ref, prior)
 	if err != nil {
 		return nil, err
@@ -40,7 +53,13 @@ func prepareColumnDropAfter(scope *core.StatementScope, auth core.AuthorizationV
 	return finishDropDefinition(scope, provider, next)
 }
 
-func prepareDropDefinitionProvider(scope *core.StatementScope, auth core.AuthorizationView, old *catalog.Relation, ref ids.ObjectRef, prior *table.DropPreparation) (*core.DropProvider, error) {
+func prepareDropDefinitionProvider(
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	old *catalog.Relation,
+	ref ids.ObjectRef,
+	prior *table.DropPreparation,
+) (*core.DropProvider, error) {
 	if err := scope.Active(); err != nil {
 		return nil, err
 	}
@@ -48,7 +67,17 @@ func prepareDropDefinitionProvider(scope *core.StatementScope, auth core.Authori
 	if err := scope.Op.Context().Err(); err != nil {
 		return nil, err
 	}
-	if scope.Finished || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != scope.Op.Session || auth.Catalog.CatalogOwner() != &e.Catalog.Owner || ref.Domain() != e.Catalog.Domain || ref.Epoch != auth.Catalog.Epoch() || ref.Epoch != scope.TxRef.Epoch() || old == nil || old.Address() != ref.Address || ref.Address.SubID != 0 || !holdsColumnDropGrant(scope, ref) {
+	if scope.Finished ||
+		auth.CatalogOwner != &e.Catalog.Owner ||
+		auth.Session != scope.Op.Session ||
+		auth.Catalog.CatalogOwner() != &e.Catalog.Owner ||
+		ref.Domain() != e.Catalog.Domain ||
+		ref.Epoch != auth.Catalog.Epoch() ||
+		ref.Epoch != scope.TxRef.Epoch() ||
+		old == nil ||
+		old.Address() != ref.Address ||
+		ref.Address.SubID != 0 ||
+		!holdsColumnDropGrant(scope, ref) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	if _, present := auth.Catalog.Relation(ref.Address); !present {
@@ -63,7 +92,16 @@ func prepareDropDefinitionProvider(scope *core.StatementScope, auth core.Authori
 	if err != nil {
 		return nil, err
 	}
-	prepared := &table.DropPreparation{Old: old, Ref: ref, Prior: prior, Statement: scope, TxRef: scope.TxRef, Base: auth.Catalog, Discovery: auth.Catalog, Input: dropDiscoveryInput(auth.Definition)}
+	prepared := &table.DropPreparation{
+		Old:       old,
+		Ref:       ref,
+		Prior:     prior,
+		Statement: scope,
+		TxRef:     scope.TxRef,
+		Base:      auth.Catalog,
+		Discovery: auth.Catalog,
+		Input:     dropDiscoveryInput(auth.Definition),
+	}
 	provider := &core.DropProvider{Base: auth.Catalog, Owner: e, SearchPath: path, Prepared: prepared, Ctx: scope.Op.Context(), Scope: scope}
 	provider.Observe(ref.Address)
 	return provider, nil
@@ -93,14 +131,29 @@ func validateColumnDropObservationsLocked(scope *core.StatementScope, prepared *
 
 // consumePreparedDrop applies the exact immutable provider effects to the sole
 // command stage. Neither dependency analysis nor metadata cooking runs again.
-func consumePreparedDrop(scope *core.StatementScope, stage *core.CatalogStage, prepared *table.DropPreparation, old *catalog.Relation, ref ids.ObjectRef, changes *session.Journal) (*catalog.Relation, error) {
+func consumePreparedDrop(
+	scope *core.StatementScope,
+	stage *core.CatalogStage,
+	prepared *table.DropPreparation,
+	old *catalog.Relation,
+	ref ids.ObjectRef,
+	changes *session.Journal,
+) (*catalog.Relation, error) {
 	if err := scope.Active(); err != nil {
 		return nil, err
 	}
 	if err := scope.Op.Context().Err(); err != nil {
 		return nil, err
 	}
-	if prepared == nil || prepared.Old != old || prepared.Ref != ref || prepared.Next() == nil || stage == nil || stage.Owner != scope.Engine() || stage.Lifecycle != core.CatalogOpen || stage.Invalid != nil || !holdsColumnDropGrant(scope, ref) {
+	if prepared == nil ||
+		prepared.Old != old ||
+		prepared.Ref != ref ||
+		prepared.Next() == nil ||
+		stage == nil ||
+		stage.Owner != scope.Engine() ||
+		stage.Lifecycle != core.CatalogOpen ||
+		stage.Invalid != nil ||
+		!holdsColumnDropGrant(scope, ref) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	if _, consumed := scopeDropsOrZero(scope).ConsumedColumns[prepared]; consumed {

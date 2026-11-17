@@ -32,7 +32,10 @@ func (h *statementHost) Sequence(request functions.SequenceRequest) (int64, erro
 		before.Catalog = e.PrivateCatalogLocked(scope.Catalog)
 		before.Recapture(before.Catalog)
 	}
-	if beforeErr == nil && ref.Epoch != before.Catalog.Epoch() && request.Temporary == scope.Op.Session.SessionToken && sequence.TemporaryEpochValid(before.Catalog, ref, request.Temporary) {
+	if beforeErr == nil &&
+		ref.Epoch != before.Catalog.Epoch() &&
+		request.Temporary == scope.Op.Session.SessionToken &&
+		sequence.TemporaryEpochValid(before.Catalog, ref, request.Temporary) {
 		ref.Epoch = before.Catalog.Epoch()
 	}
 	if beforeErr == nil && (ref.Domain() != e.Catalog.Domain || ref.Epoch != before.Catalog.Epoch()) {

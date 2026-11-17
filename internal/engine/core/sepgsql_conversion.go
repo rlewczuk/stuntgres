@@ -21,15 +21,27 @@ func (h *statementHost) EnterEncodingConversionCallback(callback catalog.Encodin
 	auth, err := s.RoutineAuthorizationLocked()
 	var helper *catalog.Procedure
 	if err == nil {
-		if callback.Helper == nil || callback.Conversion == nil || callback.Ref.Domain() != auth.Catalog.Domain() || callback.Ref.Epoch != auth.Catalog.Epoch() || callback.Ref.Address != callback.Helper.Address() {
+		if callback.Helper == nil ||
+			callback.Conversion == nil ||
+			callback.Ref.Domain() != auth.Catalog.Domain() ||
+			callback.Ref.Epoch != auth.Catalog.Epoch() ||
+			callback.Ref.Address != callback.Helper.Address() {
 			err = ids.ErrCatalogReplaced
 		} else {
 			current, ok := auth.Catalog.Conversion(callback.Conversion.Address())
-			if !ok || current != callback.Conversion || current.Handler != callback.Helper.Address() || current.Source != callback.Conversion.Source || current.Destination != callback.Conversion.Destination {
+			if !ok ||
+				current != callback.Conversion ||
+				current.Handler != callback.Helper.Address() ||
+				current.Source != callback.Conversion.Source ||
+				current.Destination != callback.Conversion.Destination {
 				err = ids.ErrCatalogReplaced
 			} else {
 				helper, ok = auth.Catalog.Procedure(current.Handler)
-				if !ok || helper != callback.Helper || helper.Conversion != callback.Helper.Conversion || helper.Signature != catalog.ConversionSignature || helper.Result != 23 {
+				if !ok ||
+					helper != callback.Helper ||
+					helper.Conversion != callback.Helper.Conversion ||
+					helper.Signature != catalog.ConversionSignature ||
+					helper.Result != 23 {
 					err = fmt.Errorf("stuntgres: stale encoding conversion callback")
 				}
 			}

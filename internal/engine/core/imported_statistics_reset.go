@@ -9,7 +9,12 @@ import (
 
 // Actual storage replacement stages call this before their candidate publishes.
 // Historical StorageChange flags cannot establish the order of later imports.
-func (e *Engine) resetImportedRelationStatisticsLocked(changes *session.Journal, relation *catalog.Relation, replacement storage.ImportedRelationStatistics, newStorage *storage.Relation) {
+func (e *Engine) resetImportedRelationStatisticsLocked(
+	changes *session.Journal,
+	relation *catalog.Relation,
+	replacement storage.ImportedRelationStatistics,
+	newStorage *storage.Relation,
+) {
 	address := relation.Address()
 	original, _ := e.Catalog.State.Relation(address)
 	metadata := session.ResolveRelationMetadata(changes, e.Storage.RelationMetadata, address)

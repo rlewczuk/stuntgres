@@ -139,7 +139,11 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 		}
 		if snapshot := s.MaterializedOrZero().SourceView; snapshot != nil {
 			if relation, ok := source.(*catalog.Relation); ok && relation.RelationKind == catalog.MaterializedViewRelation {
-				fence := materializedSourceFence{ref: e.Catalog.Domain.Ref(snapshot.Catalog.Epoch(), relation.Address()), relation: relation, storage: snapshot.GenerationAt(relation.Address())}
+				fence := materializedSourceFence{
+					ref:      e.Catalog.Domain.Ref(snapshot.Catalog.Epoch(), relation.Address()),
+					relation: relation,
+					storage:  snapshot.GenerationAt(relation.Address()),
+				}
 				if fence.storage != nil && e.materializedSourceFenceCurrent(fence) && c.Descriptors[relation.Address()] == nil {
 					c.AddFence(fence)
 					continue

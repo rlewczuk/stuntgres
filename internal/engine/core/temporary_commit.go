@@ -14,7 +14,14 @@ import (
 
 // Prepare descriptor-owned actions only at an outer successful commit. The
 // transaction/savepoint roots remain untouched until the ordinary final install.
-func (e *Engine) prepareTemporaryCommit(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, scope *StatementScope) (map[ids.ObjectAddress][]storage.RowVersion, map[ids.ObjectAddress]*visibility.PrivateDeletes, *session.Journal, error) {
+func (e *Engine) prepareTemporaryCommit(
+	op *session.Operation,
+	ref ids.TxRef,
+	writes map[ids.ObjectAddress][]storage.RowVersion,
+	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
+	c *session.Journal,
+	scope *StatementScope,
+) (map[ids.ObjectAddress][]storage.RowVersion, map[ids.ObjectAddress]*visibility.PrivateDeletes, *session.Journal, error) {
 	e.Mu.Lock()
 	if ref.Epoch() != e.Catalog.State.Epoch() {
 		e.Mu.Unlock()
@@ -53,7 +60,14 @@ func (e *Engine) prepareTemporaryCommit(op *session.Operation, ref ids.TxRef, wr
 		shape, exists := next.Storage[a]
 		if !exists {
 			store := e.Storage.Relations[a]
-			shape = session.StorageChange{Original: store, Root: store.Versions, Ends: store.Ends, ObservedVisibility: store.Visibility, ObservedAuxiliary: store.Auxiliary, Generation: store.Generation}
+			shape = session.StorageChange{
+				Original:           store,
+				Root:               store.Versions,
+				Ends:               store.Ends,
+				ObservedVisibility: store.Visibility,
+				ObservedAuxiliary:  store.Auxiliary,
+				Generation:         store.Generation,
+			}
 		}
 		shape.Replacement = &storage.Relation{}
 		shape.PreservesVisibility = false
@@ -79,7 +93,10 @@ func (e *Engine) prepareTemporaryCommit(op *session.Operation, ref ids.TxRef, wr
 		if scope != nil {
 			ctx = scope.executionContext()
 		}
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: input, Output: output, Catalog: base}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: input, Output: output, Catalog: base},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		}
 		project := func(old, replacement *catalog.Relation) error {
 			owner := op.Session.Transactions
 			snapshot, exists := owner.Roots[old.Address()]

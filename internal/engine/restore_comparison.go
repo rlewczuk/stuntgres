@@ -60,7 +60,9 @@ func validateComparisonBindingStatement(e *core.Engine, op *session.Operation, s
 	if err != nil {
 		return err
 	}
-	if err := auth.Check(access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), check.Namespace), Privileges: authorization.UsagePrivilege}); err != nil {
+	if err := auth.Check(
+		access.Requirement{Object: auth.CatalogOwner.Domain.Ref(auth.Catalog.Epoch(), check.Namespace), Privileges: authorization.UsagePrivilege},
+	); err != nil {
 		return err
 	}
 	return control.ValidateComparisonBinding(auth.Catalog, check.Before, stmt, check.Namespace, check.Position)

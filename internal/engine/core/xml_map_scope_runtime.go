@@ -13,7 +13,13 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func (h *statementHost) xmlScopeMapping(c *exec.Context, op functions.XMLMappingOperation, args [5]sqltype.Value, result *sqltype.Descriptor, output sqltype.OutputEnvironment) (value sqltype.Value, failure error) {
+func (h *statementHost) xmlScopeMapping(
+	c *exec.Context,
+	op functions.XMLMappingOperation,
+	args [5]sqltype.Value,
+	result *sqltype.Descriptor,
+	output sqltype.OutputEnvironment,
+) (value sqltype.Value, failure error) {
 	s := h.scope()
 	ctx := s.Op.Context()
 	start := 1
@@ -119,7 +125,14 @@ func (h *statementHost) xmlScopeMapping(c *exec.Context, op functions.XMLMapping
 		if err != nil {
 			return value, err
 		}
-		schema := xml.MappingScopeSchema{Kind: kind, Database: auth.Catalog.MustDatabase(catalog.CurrentDatabaseAddress).Name(), Members: members, Types: types, Options: options, BinaryHex: output.XMLBinaryHex}
+		schema := xml.MappingScopeSchema{
+			Kind:      kind,
+			Database:  auth.Catalog.MustDatabase(catalog.CurrentDatabaseAddress).Name(),
+			Members:   members,
+			Types:     types,
+			Options:   options,
+			BinaryHex: output.XMLBinaryHex,
+		}
 		if op.SchemaScope() {
 			schema.Namespace = name
 		}

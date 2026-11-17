@@ -42,7 +42,11 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 		return false, nil
 	}
 	work, warning, err := table.VacuumWork(s.Op.Context(), auth.View, auth, auth.Session.SessionToken, d, o.ProcessMain)
-	analyze := err == nil && warning == (table.VacuumWarning{}) && (table.VacuumHeap(d) || d.Partition != nil) && !table.VacuumForeignTemp(auth.Catalog, auth.Session.SessionToken, d) && (d.RelationKind != catalog.MaterializedViewRelation || d.Populated)
+	analyze := err == nil &&
+		warning == (table.VacuumWarning{}) &&
+		(table.VacuumHeap(d) || d.Partition != nil) &&
+		!table.VacuumForeignTemp(auth.Catalog, auth.Session.SessionToken, d) &&
+		(d.RelationKind != catalog.MaterializedViewRelation || d.Populated)
 	if err != nil || !work || d.RelationKind == catalog.MaterializedViewRelation && !d.Populated {
 		e.Mu.Unlock()
 		if warning != (table.VacuumWarning{}) {
@@ -96,12 +100,19 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 		}
 		access := s.WriteHost().CaptureRelationAccess(selected.Ref)
 		access.Record(1, 0, 0)
-		candidate, err := storage.RewriteHeapVacuum(ctx, storage.Relation{Versions: capture.Rows, Ends: capture.Ends, Retained: capture.Retained, Discarded: capture.Discarded, Headers: capture.Headers}, capture.Frontier, capture.Cutoff, capture.Retire, storage.VacuumProgress{
-			Fetched: func() { access.Record(0, 1, 0) },
-			Completed: func(scanned int, written int64) {
-				entry.RewriteProgress("seq scanning heap", int64(scanned), written, 0)
+		candidate, err := storage.RewriteHeapVacuum(
+			ctx,
+			storage.Relation{Versions: capture.Rows, Ends: capture.Ends, Retained: capture.Retained, Discarded: capture.Discarded, Headers: capture.Headers},
+			capture.Frontier,
+			capture.Cutoff,
+			capture.Retire,
+			storage.VacuumProgress{
+				Fetched: func() { access.Record(0, 1, 0) },
+				Completed: func(scanned int, written int64) {
+					entry.RewriteProgress("seq scanning heap", int64(scanned), written, 0)
+				},
 			},
-		})
+		)
 		if err != nil {
 			return false, err
 		}
@@ -153,7 +164,18 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 				if !ok {
 					return ids.ErrCatalogReplaced
 				}
-				if err := index.ValidateUniqueRoot(s.Op.Context(), capture.Relation, idx, root, namespace.Name(), evaluation.Output, &ownerAuth.View, core.DisclosureEnv(&ownerAuth), true, evaluation.FunctionInput()); err != nil {
+				if err := index.ValidateUniqueRoot(
+					s.Op.Context(),
+					capture.Relation,
+					idx,
+					root,
+					namespace.Name(),
+					evaluation.Output,
+					&ownerAuth.View,
+					core.DisclosureEnv(&ownerAuth),
+					true,
+					evaluation.FunctionInput(),
+				); err != nil {
 					return err
 				}
 				roots[address] = root
@@ -181,7 +203,13 @@ func vacuumFullRelation(e *core.Engine, s *core.StatementScope, selected table.V
 			e.Mu.Unlock()
 			return false, err
 		}
-		if !capture.SameLocked(current, &e.Storage, true) || e.Storage.RelationMetadata[d.Address()] != metadata || store.Maintenance != maintenance || store.RetainedOrigin != origin || store.TruncateBoundary != truncateBoundary || store.MaterializedLineage != materializedLineage || store.TruncateLineage != truncateLineage {
+		if !capture.SameLocked(current, &e.Storage, true) ||
+			e.Storage.RelationMetadata[d.Address()] != metadata ||
+			store.Maintenance != maintenance ||
+			store.RetainedOrigin != origin ||
+			store.TruncateBoundary != truncateBoundary ||
+			store.MaterializedLineage != materializedLineage ||
+			store.TruncateLineage != truncateLineage {
 			if err := current.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, true, s); err != nil {
 				e.Mu.Unlock()
 				return false, err

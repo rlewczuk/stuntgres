@@ -39,7 +39,17 @@ type preparedCommandExecution struct {
 
 // Enter with Engine.mu held; every outcome releases it. Binding, signature and
 // parameter import are statement-wide and have already completed exactly once.
-func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *preparedCommandExecution) (Result, error) {
+func (e *Engine) executeBoundCommandAndUnlock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	b analyze.Binding,
+	auth AuthorizationView,
+	canonical []sqltype.Value,
+	evaluation exec.Context,
+	creationStage *CatalogStage,
+	creationDescriptor *catalog.Relation,
+	prepared *preparedCommandExecution,
+) (Result, error) {
 	op := scope.Op
 	ctx := scope.executionContext()
 	var err error
@@ -54,7 +64,14 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 	_, calling := stmt.(*parser.Call)
 	var queryRoot plan.Node
 	_, deleting := stmt.(*parser.Delete)
-	if scope.protocolOrZero().bind != nil || scope.protocolOrZero().execute != nil || ((scope.protocolOrZero().command || scope.protocolOrZero().simple) && session.ProtocolPlainSelect(stmt)) || scope.sqlRoutine.nestedCursor || scope.sqlRoutine.lexical != nil || scope.sqlRoutine.cursor != nil || scope.sqlRoutine.assignment != nil || scope.sqlRoutine.assignmentPlanning {
+	if scope.protocolOrZero().bind != nil ||
+		scope.protocolOrZero().execute != nil ||
+		((scope.protocolOrZero().command || scope.protocolOrZero().simple) && session.ProtocolPlainSelect(stmt)) ||
+		scope.sqlRoutine.nestedCursor ||
+		scope.sqlRoutine.lexical != nil ||
+		scope.sqlRoutine.cursor != nil ||
+		scope.sqlRoutine.assignment != nil ||
+		scope.sqlRoutine.assignmentPlanning {
 		// Plan closed immutable recipes before executor startup, retaining
 		// imported-parameter, PL-local, row, domain and volatile demand barriers.
 		// The private folded graph is also the graph retained by live portals.
@@ -77,13 +94,24 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 		return Result{}, err
 	}
 	if e.Sepgsql != nil {
-		authority := &exec.Authority{Host: HostOf(scope), RoutineInitialization: evaluation.RoutineInitialization, RoutineCatalog: evaluation.Catalog, PreserveParameterDemand: evaluation.PreserveParameterDemand}
+		authority := &exec.Authority{
+			Host:                    HostOf(scope),
+			RoutineInitialization:   evaluation.RoutineInitialization,
+			RoutineCatalog:          evaluation.Catalog,
+			PreserveParameterDemand: evaluation.PreserveParameterDemand,
+		}
 		if scope.authority != nil {
 			authority.Expression = scope.authority.Expression
 		}
 		scope.authority = authority
 	}
-	if calling || inserting || b.Merge != nil || b.Update != nil || b.Query != nil || (deleting && (b.Delete.Using != nil || b.Predicate != nil || b.Returning != nil)) || len(b.Insert.Defaults) != 0 {
+	if calling ||
+		inserting ||
+		b.Merge != nil ||
+		b.Update != nil ||
+		b.Query != nil ||
+		(deleting && (b.Delete.Using != nil || b.Predicate != nil || b.Returning != nil)) ||
+		len(b.Insert.Defaults) != 0 {
 		// Planning-owned conversions precede executor ACLs, without retaining
 		// Engine.mu or acquiring a data view. Analysis/namespace checks remain
 		// earlier, and only this execution's imported frame is materialized.

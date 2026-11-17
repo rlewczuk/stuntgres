@@ -31,7 +31,14 @@ func DblinkBuildSQLDelete[A Authority](h Host[A], n plan.InstalledDblinkBuildSQL
 
 // DblinkDeleteSQL consumes detached immutable metadata and typed flat payloads.
 // It is deliberately independent of storage, source tuples and statement hosts.
-func DblinkDeleteSQL(ctx context.Context, target *catalog.Relation, schema string, qualified bool, keys, count, values sqltype.Value, output sqltype.OutputEnvironment) (string, error) {
+func DblinkDeleteSQL(
+	ctx context.Context,
+	target *catalog.Relation,
+	schema string,
+	qualified bool,
+	keys, count, values sqltype.Value,
+	output sqltype.OutputEnvironment,
+) (string, error) {
 	requested, err := count.Integer()
 	if err != nil {
 		return "", err

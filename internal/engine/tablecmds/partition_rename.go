@@ -14,7 +14,15 @@ import (
 // Entry holds Engine.Mu and the addressed target's owner-authorized AX grant.
 // All returns release Engine.Mu. The complete AX closure precedes descendant
 // authority/column checks; no candidate reaches the catalog until all succeed.
-func renamePartitionColumnAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, root *catalog.Relation, column, destination string, only bool) (core.Result, error) {
+func renamePartitionColumnAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	root *catalog.Relation,
+	column, destination string,
+	only bool,
+) (core.Result, error) {
 	snapshot := scope.PendingDetachSnapshot()
 	selectChildren := func(parent *catalog.Relation) []ids.ObjectAddress {
 		return partition.EffectiveChildren(auth.Catalog, parent, snapshot)
@@ -70,7 +78,13 @@ func renamePartitionColumnAndUnlock(e *core.Engine, scope *core.StatementScope, 
 // every captured descriptor after each wait without broadening the closure.
 // Success retains Mu for stage creation.
 // Engine.Mu is held on every return; it is released and retaken inside to wait for relation locks.
-func acquirePartitionRenameDefinitionsRelock(scope *core.StatementScope, auth core.AuthorizationView, root *catalog.Relation, recurse bool, selectChildren func(*catalog.Relation) []ids.ObjectAddress) ([]*catalog.Relation, core.AuthorizationView, error) {
+func acquirePartitionRenameDefinitionsRelock(
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	root *catalog.Relation,
+	recurse bool,
+	selectChildren func(*catalog.Relation) []ids.ObjectAddress,
+) ([]*catalog.Relation, core.AuthorizationView, error) {
 	e := scope.Engine()
 	targets := []*catalog.Relation{root}
 	if recurse {

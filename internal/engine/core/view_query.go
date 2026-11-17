@@ -12,7 +12,15 @@ import (
 
 // PrepareStoredQueryAndUnlock consumes Engine.mu on every return. Standalone view
 // and refresh callers use the same complete preparation/materialization split.
-func (e *Engine) PrepareStoredQueryAndUnlock(scope *StatementScope, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, locks *exec.LockContext, outputUses []int) (plan.Node, *exec.Source, error) {
+func (e *Engine) PrepareStoredQueryAndUnlock(
+	scope *StatementScope,
+	ref ids.ObjectRef,
+	definition *stored.View,
+	invoker authorization.PrincipalRef,
+	mark plan.RowMark,
+	locks *exec.LockContext,
+	outputUses []int,
+) (plan.Node, *exec.Source, error) {
 	scope.rls.depth++
 	prepared, err := e.prepareStoredSourceRelock(scope, ref, definition, invoker, mark, outputUses)
 	err = e.endRowSecurityAdmissionRelock(scope, err)
@@ -40,7 +48,14 @@ func (e *Engine) PrepareStoredQueryAndUnlock(scope *StatementScope, ref ids.Obje
 
 // Metadata only: provider preflight and the complete selected source closure
 // finish before any tuple prefix is pinned. Returns with Engine.mu held.
-func (e *Engine) prepareStoredSourceRelock(scope *StatementScope, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, outputUses []int) (*storedSourcePreparation, error) {
+func (e *Engine) prepareStoredSourceRelock(
+	scope *StatementScope,
+	ref ids.ObjectRef,
+	definition *stored.View,
+	invoker authorization.PrincipalRef,
+	mark plan.RowMark,
+	outputUses []int,
+) (*storedSourcePreparation, error) {
 	ctx := scope.Op.Context()
 	if scope.authority == nil {
 		scope.authority = &exec.Authority{Host: HostOf(scope)}
@@ -54,14 +69,22 @@ func (e *Engine) prepareStoredSourceRelock(scope *StatementScope, ref ids.Object
 	if !ok || stored.ViewOf(consumer) != definition {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if scope.MaterializedOrZero().Refresh && ref == scope.LockedRef && scope.snap.current != nil && scope.snap.exportCapture == nil && !scope.Owner.Isolation.Stable() && refreshExportRootDemand(catalog, consumer) {
+	if scope.MaterializedOrZero().Refresh &&
+		ref == scope.LockedRef &&
+		scope.snap.current != nil &&
+		scope.snap.exportCapture == nil &&
+		!scope.Owner.Isolation.Stable() &&
+		refreshExportRootDemand(catalog, consumer) {
 		// A source wait may have changed a selected routine closure. Never
 		// attach current roots retroactively to the utility's earlier cut.
 		return nil, ids.ErrCatalogReplaced
 	}
 	e.Mu.Unlock()
 	ctx = scope.ActivateRuntime(scope.executionContext())
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Catalog: catalog, Input: scope.Input, Output: scope.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Catalog: catalog, Input: scope.Input, Output: scope.Output},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	evaluation.FoldCaptures = scope.FoldCaptures
 	evaluation.FoldOrigin = exec.FoldOrigin{Owner: ref, Definition: definition.RuleOID(), Revision: definition.DefinitionRevision()}
 	evaluation.RoutineRecipe, evaluation.RoutineConsumer = true, consumer
@@ -91,7 +114,15 @@ func (e *Engine) prepareStoredSourceRelock(scope *StatementScope, ref ids.Object
 		if err != nil {
 			return nil, err
 		}
-		leaves[i] = exec.Leaf{Ref: use, Relation: relation, Only: leaf.Only, Principal: relationPrincipal, Storage: e.PrivateStorageLocked(scope.PendingCatalog(), leaf.Ref.Address), Mark: stored.ViewLeafRowMark(definition, i, mark), AnalysisOnly: leaf.AnalysisOnly}
+		leaves[i] = exec.Leaf{
+			Ref:          use,
+			Relation:     relation,
+			Only:         leaf.Only,
+			Principal:    relationPrincipal,
+			Storage:      e.PrivateStorageLocked(scope.PendingCatalog(), leaf.Ref.Address),
+			Mark:         stored.ViewLeafRowMark(definition, i, mark),
+			AnalysisOnly: leaf.AnalysisOnly,
+		}
 		leaves[i].SystemAttributeRead = leaf.SystemAttributeRead
 		leaves[i].WholeRowRead, leaves[i].SystemColumns = leaf.WholeRowRead, leaf.SystemColumns
 		leaves[i].Uses, err = analyze.QuerySourceReadUses(reads[i], relation.Attributes)

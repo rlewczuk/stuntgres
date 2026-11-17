@@ -81,7 +81,13 @@ func captureSizeLocked(h CatalogHost, ctx context.Context, kind functions.SizeKi
 		return nil, false, nil
 	}
 	if kind == functions.RelationSize && fork != "main" && fork != "fsm" && fork != "vm" && fork != "init" {
-		return nil, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid fork name", Hint: `Valid fork names are "main", "fsm", "vm", and "init".`}
+		return nil, false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid fork name",
+			Hint:                `Valid fork names are "main", "fsm", "vm", and "init".`,
+		}
 	}
 	var captures []storage.Allocation
 	if kind != functions.IndexesSize {

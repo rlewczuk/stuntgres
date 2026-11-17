@@ -34,7 +34,15 @@ type TypedRelationMutation struct {
 // composite or inheriting child: drops first, then column type changes with
 // their checks and indexes rebound, then additions; a changed descriptor gets
 // the next revision.
-func TypedMutation(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, old *catalog.Relation, actions []typedef.TypedColumnAction) (TypedRelationMutation, error) {
+func TypedMutation(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	old *catalog.Relation,
+	actions []typedef.TypedColumnAction,
+) (TypedRelationMutation, error) {
 	mutation := TypedRelationMutation{Old: old, Next: old}
 	ref := e.Catalog.Domain.Ref(stage.Base.Epoch(), old.Address())
 	raw := make([]parser.AlterTableAction, len(actions))
@@ -142,7 +150,13 @@ func TypedMutation(e *core.Engine, scope *core.StatementScope, op *session.Opera
 
 // Rebuild the checked metadata graph for every typed target before any heap
 // callback or copy. Root production remains in the fresh physical stage.
-func finishTypedMetadata(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stage *core.CatalogStage, mutation *TypedRelationMutation) error {
+func finishTypedMetadata(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	mutation *TypedRelationMutation,
+) error {
 	old, next := mutation.Old, mutation.Next
 	e.Mu.Lock()
 	h := tablecmds.NewTableHost(e, scope.Op, stage)
@@ -244,19 +258,22 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 	sourceWrites, projectedDeletes := scope.ColumnProjectionRoots(old.Address())
 	projectedWrites := sourceWrites
 	if rewrite {
-		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
-			Old:         old,
-			Next:        next,
-			Store:       store,
-			Frontier:    frontier,
-			Writes:      sourceWrites,
-			Deletes:     projectedDeletes,
-			Transforms:  mutation.Transforms,
-			Additions:   mutation.Additions,
-			Generations: nil,
-			Validator:   validator,
-			Capture:     scope.LogicalRewriteCapture(stage),
-		})
+		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(
+			tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog),
+			table.RewriteTypeRowsInput{
+				Old:         old,
+				Next:        next,
+				Store:       store,
+				Frontier:    frontier,
+				Writes:      sourceWrites,
+				Deletes:     projectedDeletes,
+				Transforms:  mutation.Transforms,
+				Additions:   mutation.Additions,
+				Generations: nil,
+				Validator:   validator,
+				Capture:     scope.LogicalRewriteCapture(stage),
+			},
+		)
 	} else if !slices.Equal(old.Attributes, next.Attributes) {
 		projection, projectionErr := session.NewColumnProjection(old, next, fills)
 		if projectionErr != nil {
@@ -302,18 +319,48 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 		}
 	}
 	if !rewrite && len(checks) != 0 {
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
-		if err := table.ValidateAddedConstraintRows(evaluation, validator, replacement.Versions, replacement.Ends, frontier, projectedWrites, projectedDeletes); err != nil {
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		}
+		if err := table.ValidateAddedConstraintRows(
+			evaluation,
+			validator,
+			replacement.Versions,
+			replacement.Ends,
+			frontier,
+			projectedWrites,
+			projectedDeletes,
+		); err != nil {
 			return err
 		}
 	}
 	h := tablecmds.NewTableHost(e, scope.Op, stage)
 	if rewrite || len(mutation.Transforms) != 0 {
-		indexEvaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: e.StageRead(stage)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		indexEvaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: e.StageRead(stage)},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		}
 		withIndexOwner := func(work func(*exec.Context) error) error {
 			return scope.WithMaintenanceOwner(next, work)
 		}
-		builds, err := index.ValidateAlterIndexBuilds(&indexEvaluation, auth.View, core.DisclosureEnv(&auth), e.StageRead(stage), next, replacement, projectedWrites, projectedDeletes, schema, scope.Output, mutation.Transforms, nil, nil, rewrite, withIndexOwner)
+		builds, err := index.ValidateAlterIndexBuilds(
+			&indexEvaluation,
+			auth.View,
+			core.DisclosureEnv(&auth),
+			e.StageRead(stage),
+			next,
+			replacement,
+			projectedWrites,
+			projectedDeletes,
+			schema,
+			scope.Output,
+			mutation.Transforms,
+			nil,
+			nil,
+			rewrite,
+			withIndexOwner,
+		)
 		if err != nil {
 			return index.DefaultClassDiagnostic(h, auth, err)
 		}
@@ -339,21 +386,45 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 			if err != nil {
 				return err
 			}
-			stage.Indexes().Candidates[build.Index.Address()] = index.RootCandidate{Index: build.Index, Root: root, Storage: replacement.IndexIdentity(), Generation: replacement.Generation, Ends: replacement.Ends, Length: len(replacement.Versions)}
+			stage.Indexes().Candidates[build.Index.Address()] = index.RootCandidate{
+				Index:      build.Index,
+				Root:       root,
+				Storage:    replacement.IndexIdentity(),
+				Generation: replacement.Generation,
+				Ends:       replacement.Ends,
+				Length:     len(replacement.Versions),
+			}
 		}
 	}
 	if replacement != store {
 		if stage.RowShapes == nil {
 			stage.RowShapes = make(map[ids.ObjectAddress]storage.RowShape)
 		}
-		stage.RowShapes[old.Address()] = storage.RowShape{Original: store, Root: store.Versions, Replacement: replacement, ObservedLength: len(store.Versions), ObservedEnds: store.Ends, ObservedVisibility: observedVisibility, ObservedAuxiliary: observedAuxiliary, PreservesVisibility: preservesVisibility, Generation: store.Generation, OwnProjected: true, Rewritten: rewrite, Frontier: frontier, Fills: fills}
+		stage.RowShapes[old.Address()] = storage.RowShape{
+			Original:            store,
+			Root:                store.Versions,
+			Replacement:         replacement,
+			ObservedLength:      len(store.Versions),
+			ObservedEnds:        store.Ends,
+			ObservedVisibility:  observedVisibility,
+			ObservedAuxiliary:   observedAuxiliary,
+			PreservesVisibility: preservesVisibility,
+			Generation:          store.Generation,
+			OwnProjected:        true,
+			Rewritten:           rewrite,
+			Frontier:            frontier,
+			Fills:               fills,
+		}
 		if stage.AlterRowSources == nil {
 			stage.AlterRowSources = make(map[ids.ObjectAddress]*catalog.Relation)
 		}
 		stage.AlterRowSources[old.Address()] = old
 	}
 	if !rewrite && len(stage.IndexesOrZero().Layouts) != 0 {
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: e.StageRead(stage)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Host: core.HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: e.StageRead(stage)},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		}
 		transported := scope.PendingCatalog().Clone()
 		projectedWrites, _, err = core.TransportIndexLayouts(&evaluation, stage, transported, next, store, replacement, sourceWrites, projectedWrites)
 		if err != nil {

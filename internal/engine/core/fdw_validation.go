@@ -38,7 +38,11 @@ func (s *StatementScope) ValidateForeignOptions(d *catalog.Procedure, kind catal
 
 // prepareForeignValidator retains the statement journal before borrowing its
 // current type descriptors and creating the invocation-owned argument frame.
-func (s *StatementScope) prepareForeignValidator(d *catalog.Procedure, kind catalog.ForeignObjectKind, options []catalog.ForeignOption) (*proc.Frame, sqltype.Usage, error) {
+func (s *StatementScope) prepareForeignValidator(
+	d *catalog.Procedure,
+	kind catalog.ForeignObjectKind,
+	options []catalog.ForeignOption,
+) (*proc.Frame, sqltype.Usage, error) {
 	if err := s.executionContext().Err(); err != nil {
 		return nil, sqltype.Usage{}, err
 	}
@@ -84,7 +88,12 @@ func (s *StatementScope) invokeFDWValidator(d *catalog.Procedure, frame *proc.Fr
 	return nil
 }
 
-func foreignValidatorFrame(read catalog.Read, d *catalog.Procedure, kind catalog.ForeignObjectKind, options []catalog.ForeignOption) (*proc.Frame, sqltype.Usage, error) {
+func foreignValidatorFrame(
+	read catalog.Read,
+	d *catalog.Procedure,
+	kind catalog.ForeignObjectKind,
+	options []catalog.ForeignOption,
+) (*proc.Frame, sqltype.Usage, error) {
 	if d.SQL == nil || len(d.SQL.Inputs) != 2 {
 		return nil, sqltype.Usage{}, fmt.Errorf("stuntgres: foreign validator has no SQL routine definition")
 	}

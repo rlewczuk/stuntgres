@@ -25,7 +25,10 @@ const (
 
 func pgFreespaceAuthority[A Authority](auth A, n plan.InstalledPgFreespaceExpr, purpose pgFreespacePurpose) error {
 	view := auth.Access()
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Domain() != view.Catalog.CatalogOwner().Domain || n.Ref.Epoch != view.Catalog.Epoch() {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Domain() != view.Catalog.CatalogOwner().Domain ||
+		n.Ref.Epoch != view.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	current, ok := view.Catalog.Procedure(n.Ref.Address)
@@ -59,7 +62,13 @@ func pgFreespaceTargetCheckable(v catalog.Read, target *catalog.Relation) error 
 	if err != nil || label == "" {
 		return err
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf("relation %q does not have storage", target.Name()), Detail: "This operation is not supported for " + label + "."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             fmt.Sprintf("relation %q does not have storage", target.Name()),
+		Detail:              "This operation is not supported for " + label + ".",
+	}
 }
 
 func pgFreespaceStorageKind(v catalog.Read, target *catalog.Relation) (string, error) {
@@ -103,7 +112,13 @@ func PgFreespaceExtent[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr, 
 	return capturePgFreespace(h, n, oid, 0, pgFreespaceWrapperExtent)
 }
 
-func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr, oid uint32, block int64, purpose pgFreespacePurpose) (storage.FreespaceLayout, bool, error) {
+func capturePgFreespace[A Authority](
+	h Host[A],
+	n plan.InstalledPgFreespaceExpr,
+	oid uint32,
+	block int64,
+	purpose pgFreespacePurpose,
+) (storage.FreespaceLayout, bool, error) {
 	if err := h.Active(); err != nil {
 		return storage.FreespaceLayout{}, false, err
 	}
@@ -167,7 +182,11 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 	if err == nil {
 		err = pgFreespaceAuthority(auth, n, purpose)
 	}
-	valid := err == nil && auth.Access().Catalog.Epoch() == epoch && auth.Access().Catalog.Get(target.Address()) == target && h.PrivateStorageLocked(address) == store && (parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
+	valid := err == nil &&
+		auth.Access().Catalog.Epoch() == epoch &&
+		auth.Access().Catalog.Get(target.Address()) == target &&
+		h.PrivateStorageLocked(address) == store &&
+		(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
 	if err == nil && !valid {
 		err = ids.ErrCatalogReplaced
 	}
@@ -266,7 +285,11 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 	if err == nil {
 		err = pgFreespaceAuthority(auth, n, purpose)
 	}
-	valid = err == nil && h.CatalogEpochLocked() == epoch && auth.Access().Catalog.Get(target.Address()) == target && h.PrivateStorageLocked(address) == store && (parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
+	valid = err == nil &&
+		h.CatalogEpochLocked() == epoch &&
+		auth.Access().Catalog.Get(target.Address()) == target &&
+		h.PrivateStorageLocked(address) == store &&
+		(parent == nil || auth.Access().Catalog.Get(parent.Address()) == parent)
 	if target.Sequence != nil {
 		valid = valid && h.SequenceGeneratorLocked(target.Address()) == generator
 	}

@@ -35,7 +35,13 @@ func analyzeExtendedDefinitions(read catalog.Read, relation *catalog.Relation) [
 	return definitions
 }
 
-func captureExtendedStatistics(s *core.StatementScope, read catalog.Read, relation *catalog.Relation, columns []storage.StatisticsColumn, definitions []*catalog.Statistics) ([]capturedExtendedInput, []sqlstate.Error, error) {
+func captureExtendedStatistics(
+	s *core.StatementScope,
+	read catalog.Read,
+	relation *catalog.Relation,
+	columns []storage.StatisticsColumn,
+	definitions []*catalog.Statistics,
+) ([]capturedExtendedInput, []sqlstate.Error, error) {
 	// PostgreSQL does not enter extended collection without an admitted
 	// selected scalar, including for expression-only definitions.
 	if len(columns) == 0 {
@@ -63,7 +69,14 @@ func captureExtendedStatistics(s *core.StatementScope, read catalog.Read, relati
 		if err := (catalog.StatisticsProvider{}).Validate(read, d); err != nil {
 			return nil, nil, err
 		}
-		input := capturedExtendedInput{ExtendedInput: storage.ExtendedInput{Key: storage.ExtendedStatisticsKey{Definition: read.Domain().Ref(read.Epoch(), d.Address())}, Definition: d, Type: typ, DependenciesType: dependencyType}}
+		input := capturedExtendedInput{
+			ExtendedInput: storage.ExtendedInput{
+				Key:              storage.ExtendedStatisticsKey{Definition: read.Domain().Ref(read.Epoch(), d.Address())},
+				Definition:       d,
+				Type:             typ,
+				DependenciesType: dependencyType,
+			},
+		}
 		input.MCVType = mcvType
 		input.MCVTarget = s.Op.StatisticsTarget
 		if d.TargetSet && d.Target > 0 {
@@ -83,7 +96,23 @@ func captureExtendedStatistics(s *core.StatementScope, read catalog.Read, relati
 		if !eligible {
 			ns, _ := read.Namespace(d.Namespace())
 			relns, _ := read.Namespace(relation.Namespace())
-			warnings = append(warnings, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "42P17", Message: fmt.Sprintf(`statistics object "%s.%s" could not be computed for relation "%s.%s"`, ns.Name(), d.Name(), relns.Name(), relation.Name()), Schema: relns.Name(), Table: relation.Name()})
+			warnings = append(
+				warnings,
+				sqlstate.Error{
+					Severity:            "WARNING",
+					SeverityUnlocalized: "WARNING",
+					Code:                "42P17",
+					Message: fmt.Sprintf(
+						`statistics object "%s.%s" could not be computed for relation "%s.%s"`,
+						ns.Name(),
+						d.Name(),
+						relns.Name(),
+						relation.Name(),
+					),
+					Schema: relns.Name(),
+					Table:  relation.Name(),
+				},
+			)
 			continue
 		}
 		// Missing required scalar keys warn before an object's own target0
@@ -128,7 +157,10 @@ func captureExtendedStatistics(s *core.StatementScope, read catalog.Read, relati
 				}
 			}
 			input.layouts[i], input.frames[i] = layout, frame
-			input.Columns = append(input.Columns, storage.StatisticsColumn{Key: storage.StatisticsKey{Attribute: -int32(i + 1)}, Usage: recipe.Usage(), Slot: d.Selection.Len() + i})
+			input.Columns = append(
+				input.Columns,
+				storage.StatisticsColumn{Key: storage.StatisticsKey{Attribute: -int32(i + 1)}, Usage: recipe.Usage(), Slot: d.Selection.Len() + i},
+			)
 		}
 		// Selected ANALYZE columns gate only simple statistics keys. Expressions
 		// evaluate against full captured rows; retain every actual input usage

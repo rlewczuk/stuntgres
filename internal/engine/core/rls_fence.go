@@ -38,7 +38,12 @@ func (e *Engine) endRowSecurityAdmissionRelock(s *StatementScope, err error) err
 
 // refreshPolicyAuthorityLocked checks the admitted immutable source identities
 // against current role/schema/table authority, never re-resolving SQL names.
-func (e *Engine) refreshPolicyAuthorityLocked(s *StatementScope, consumer *catalog.Relation, policy *stored.Policy, principal authorization.PrincipalRef) (AuthorizationView, error) {
+func (e *Engine) refreshPolicyAuthorityLocked(
+	s *StatementScope,
+	consumer *catalog.Relation,
+	policy *stored.Policy,
+	principal authorization.PrincipalRef,
+) (AuthorizationView, error) {
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
 		return auth, err

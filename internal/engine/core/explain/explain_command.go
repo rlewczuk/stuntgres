@@ -275,9 +275,15 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 	defer func() { r.policyTarget, r.policyCommand, r.targetOnly = policyTarget, policyCommand, targetOnly }()
 	reads, returning, principal := r.policyReads, r.policyReturning, r.policyPrincipal
 	defer func() { r.policyReads, r.policyReturning, r.policyPrincipal = reads, returning, principal }()
-	r.policyReads, r.policyReturning = binding.Returning != nil || len(binding.UsedColumns) != 0 || binding.SystemAttributeRead || binding.WholeRowRead, binding.Returning != nil
+	r.policyReads, r.policyReturning = binding.Returning != nil ||
+		len(binding.UsedColumns) != 0 ||
+		binding.SystemAttributeRead ||
+		binding.WholeRowRead, binding.Returning != nil
 	if binding.ViewWrite != nil {
-		r.policyReads = r.policyReads || len(view.ViewWriteOf(binding.ViewWrite).Logical.UsedColumns) != 0 || view.ViewWriteOf(binding.ViewWrite).Logical.SystemAttributeRead || view.ViewWriteOf(binding.ViewWrite).Logical.WholeRowRead
+		r.policyReads = r.policyReads ||
+			len(view.ViewWriteOf(binding.ViewWrite).Logical.UsedColumns) != 0 ||
+			view.ViewWriteOf(binding.ViewWrite).Logical.SystemAttributeRead ||
+			view.ViewWriteOf(binding.ViewWrite).Logical.WholeRowRead
 	}
 	r.policyPrincipal = access.RowSecurityPrincipal(r.auth.State.CurrentUser, view.RowSecurityLayers(r.auth.Catalog, binding))
 	r.policyTarget = binding.Ref.Address
@@ -402,7 +408,11 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 	var child *Tree
 	var err error
 	if binding.CurrentOf != "" {
-		child = &Tree{label: "Cursor Locator on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()), nodeType: "Cursor Locator", estimate: plan.ExplainEstimate{Rows: 1, Cost: 1}}
+		child = &Tree{
+			label:    "Cursor Locator on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()),
+			nodeType: "Cursor Locator",
+			estimate: plan.ExplainEstimate{Rows: 1, Cost: 1},
+		}
 		r.relationProperties(child, binding.Relation, target.RangeName)
 		if err = r.sourceDetails(child, target, binding.Relation); err != nil {
 			return nil, err
@@ -437,7 +447,12 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 		child.dml = r.DML.Role(exec.DMLMergeCandidates)
 		child.measureDML(target, r.DML.Role(exec.DMLMergeTarget))
 	}
-	tree := &Tree{label: label + " on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()), children: []*Tree{child}, estimate: plan.ExplainMutationEstimate(child.estimate, binding.Returning != nil), Actual: r.DML.CommandActual()}
+	tree := &Tree{
+		label:    label + " on " + r.objectName(binding.Relation.Namespace(), binding.Relation.Name()),
+		children: []*Tree{child},
+		estimate: plan.ExplainMutationEstimate(child.estimate, binding.Returning != nil),
+		Actual:   r.DML.CommandActual(),
+	}
 	tree.properties = modificationTree.properties
 	if r.options.Debug {
 		tree.commandDebug = map[string]any{"Relation OID": uint32(binding.Ref.Address.ObjectID), "Returning Target List": []string{}}
@@ -517,7 +532,12 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 		if conflict.Update != nil {
 			tree.details[len(tree.details)-1] = "On Conflict: DO UPDATE"
 			r.property(tree, "Conflict Action", "DO UPDATE")
-			conflictSource := explainCandidateJoin(target, &plan.SourceNode{QuerySchema: target.QuerySchema, Ref: binding.Ref, Occurrence: -1, RangeName: "excluded"}, nil, parser.JoinInner)
+			conflictSource := explainCandidateJoin(
+				target,
+				&plan.SourceNode{QuerySchema: target.QuerySchema, Ref: binding.Ref, Occurrence: -1, RangeName: "excluded"},
+				nil,
+				parser.JoinInner,
+			)
 			frames := r.frames
 			r.frames = maps.Clone(frames)
 			r.frames[1] = conflictSource
@@ -581,7 +601,12 @@ func (r *Renderer) binding(statement parser.Statement, binding analyze.Binding) 
 				match += " AND " + condition
 				r.property(armTree, "Condition", condition)
 			}
-			action := map[parser.MergeAction]string{parser.MergeInsertAction: "INSERT", parser.MergeUpdateAction: "UPDATE", parser.MergeDeleteAction: "DELETE", parser.MergeNothingAction: "DO NOTHING"}[arm.Action]
+			action := map[parser.MergeAction]string{
+				parser.MergeInsertAction:  "INSERT",
+				parser.MergeUpdateAction:  "UPDATE",
+				parser.MergeDeleteAction:  "DELETE",
+				parser.MergeNothingAction: "DO NOTHING",
+			}[arm.Action]
 			tree.details = append(tree.details, "When "+match+" THEN "+action)
 			r.property(armTree, "Action", action)
 			if arm.Input.Update != nil {
@@ -660,7 +685,16 @@ func explainCandidateJoin(target, source plan.Node, predicate expr.Expr, kind pa
 		return target
 	}
 	schema := append(append(plan.QuerySchema(nil), target.Schema()...), source.Schema()...)
-	return &plan.JoinNode{QuerySchema: schema, Kind: kind, Left: target, Right: source, Predicate: predicate, LeftWidth: len(target.Schema()), RightWidth: len(source.Schema()), Frame: 1}
+	return &plan.JoinNode{
+		QuerySchema: schema,
+		Kind:        kind,
+		Left:        target,
+		Right:       source,
+		Predicate:   predicate,
+		LeftWidth:   len(target.Schema()),
+		RightWidth:  len(source.Schema()),
+		Frame:       1,
+	}
 }
 
 func storedAttribute(relation *catalog.Relation, attribute int32) (string, error) {

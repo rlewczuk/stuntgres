@@ -212,7 +212,12 @@ func clusterRelation(e *core.Engine, s *core.StatementScope, raw *parser.Cluster
 	stage := e.BeginAuthorizedCatalogStage(auth, s.Op.Session)
 	stage.DomainBases = append(stage.DomainBases, parent, selected)
 	s.LockedRef, s.LockedDescriptor, s.LockedStorage = target.ref, parent, store
-	_, err = table.ClusterCandidate(core.DDLHost{E: e, Op: s.Op, CatalogStage: stage}, parent, parent, parser.AlterTableAction{Action: parser.ClusterOn, ClusterIndex: parser.Identifier{Text: selected.Name()}})
+	_, err = table.ClusterCandidate(
+		core.DDLHost{E: e, Op: s.Op, CatalogStage: stage},
+		parent,
+		parent,
+		parser.AlterTableAction{Action: parser.ClusterOn, ClusterIndex: parser.Identifier{Text: selected.Name()}},
+	)
 	progress := s.BeginClusterProgressLocked(parent.Address(), "CLUSTER")
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)

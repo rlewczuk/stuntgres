@@ -39,7 +39,13 @@ type DropProvider struct {
 	InternalRemoval bool
 }
 
-func StageDropProvider(ctx context.Context, stage *CatalogStage, scope *StatementScope, changes *session.Journal, project func(*catalog.Relation, *catalog.Relation) error) *DropProvider {
+func StageDropProvider(
+	ctx context.Context,
+	stage *CatalogStage,
+	scope *StatementScope,
+	changes *session.Journal,
+	project func(*catalog.Relation, *catalog.Relation) error,
+) *DropProvider {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -48,7 +54,16 @@ func StageDropProvider(ctx context.Context, stage *CatalogStage, scope *Statemen
 		// deliberately has no catalog stage to allocate or discard.
 		return &DropProvider{Ctx: ctx, Scope: scope, Changes: changes, project: project}
 	}
-	return &DropProvider{Base: stage.Base, Owner: stage.Owner, SearchPath: stage.Drop.DependencyPath, Stage: stage, Ctx: ctx, Scope: scope, Changes: changes, project: project}
+	return &DropProvider{
+		Base:       stage.Base,
+		Owner:      stage.Owner,
+		SearchPath: stage.Drop.DependencyPath,
+		Stage:      stage,
+		Ctx:        ctx,
+		Scope:      scope,
+		Changes:    changes,
+		project:    project,
+	}
 }
 
 func (p *DropProvider) Replacement(address ids.ObjectAddress) catalog.Descriptor {

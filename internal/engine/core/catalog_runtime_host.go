@@ -50,13 +50,43 @@ type catalogRuntime struct {
 
 // newCatalogRuntime builds the runtime a catalog producer reads.
 func newCatalogRuntime(f CatalogRuntimeFields) *catalogrt.Runtime {
-	c := &catalogRuntime{engine: f.Engine, auth: f.Auth, cursors: f.Cursors, preparedStatements: f.PreparedStatements, settings: f.Settings, registry: f.Registry, engineLocked: f.engineLocked}
-	c.rt = catalogrt.Runtime{Host: c, View: f.Auth.View, Input: f.Input, Database: f.Database, Temporary: f.Temporary, Presentation: f.Presentation, SequenceBase: f.SequenceBase, SequenceOwn: f.SequenceOwn}
+	c := &catalogRuntime{
+		engine:             f.Engine,
+		auth:               f.Auth,
+		cursors:            f.Cursors,
+		preparedStatements: f.PreparedStatements,
+		settings:           f.Settings,
+		registry:           f.Registry,
+		engineLocked:       f.engineLocked,
+	}
+	c.rt = catalogrt.Runtime{
+		Host:         c,
+		View:         f.Auth.View,
+		Input:        f.Input,
+		Database:     f.Database,
+		Temporary:    f.Temporary,
+		Presentation: f.Presentation,
+		SequenceBase: f.SequenceBase,
+		SequenceOwn:  f.SequenceOwn,
+	}
 	return &c.rt
 }
 
 func (r *catalogRuntime) fields() CatalogRuntimeFields {
-	return CatalogRuntimeFields{Engine: r.engine, Auth: r.auth, Cursors: r.cursors, PreparedStatements: r.preparedStatements, Settings: r.settings, Registry: r.registry, Input: r.rt.Input, Database: r.rt.Database, Temporary: r.rt.Temporary, Presentation: r.rt.Presentation, SequenceBase: r.rt.SequenceBase, SequenceOwn: r.rt.SequenceOwn}
+	return CatalogRuntimeFields{
+		Engine:             r.engine,
+		Auth:               r.auth,
+		Cursors:            r.cursors,
+		PreparedStatements: r.preparedStatements,
+		Settings:           r.settings,
+		Registry:           r.registry,
+		Input:              r.rt.Input,
+		Database:           r.rt.Database,
+		Temporary:          r.rt.Temporary,
+		Presentation:       r.rt.Presentation,
+		SequenceBase:       r.rt.SequenceBase,
+		SequenceOwn:        r.rt.SequenceOwn,
+	}
 }
 
 func (r *catalogRuntime) TemporaryNamespace() ids.ObjectAddress { return r.auth.TemporaryNamespace() }
@@ -165,7 +195,16 @@ func (r *catalogRuntime) SessionSettings(ctx context.Context) ([]pgcatalog.Setti
 		if _, present := s.Values[name]; present {
 			source = "session"
 		}
-		facts = append(facts, pgcatalog.SettingsFact{Definition: d, Value: value, Reset: s.DefaultTyped[name], Source: source, ResetCaptured: s.ProviderDefaults[name] || s.DefaultSources[name] != session.DefaultSourceDefault})
+		facts = append(
+			facts,
+			pgcatalog.SettingsFact{
+				Definition:    d,
+				Value:         value,
+				Reset:         s.DefaultTyped[name],
+				Source:        source,
+				ResetCaptured: s.ProviderDefaults[name] || s.DefaultSources[name] != session.DefaultSourceDefault,
+			},
+		)
 		return nil
 	})
 	s.Mu.Unlock()

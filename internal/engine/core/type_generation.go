@@ -40,11 +40,40 @@ func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
 	authorized := false
 	for address, descriptor := range next.Descriptors() {
 		typ, ok := descriptor.(*catalog.Type)
-		if !ok || !typ.SQLType.IsHstore() && !typ.SQLType.IsLquery() && !typ.SQLType.IsLtree() && !typ.SQLType.IsLtxtquery() && !typ.SQLType.IsCitext() && !typ.SQLType.IsEan13() && !typ.SQLType.IsIsbn() && !typ.SQLType.IsIsbn13() && !typ.SQLType.IsIsmn() && !typ.SQLType.IsIsmn13() && !typ.SQLType.IsIssn() && !typ.SQLType.IsIssn13() && !typ.SQLType.IsUpc() {
+		if !ok ||
+			!typ.SQLType.IsHstore() &&
+				!typ.SQLType.IsLquery() &&
+				!typ.SQLType.IsLtree() &&
+				!typ.SQLType.IsLtxtquery() &&
+				!typ.SQLType.IsCitext() &&
+				!typ.SQLType.IsEan13() &&
+				!typ.SQLType.IsIsbn() &&
+				!typ.SQLType.IsIsbn13() &&
+				!typ.SQLType.IsIsmn() &&
+				!typ.SQLType.IsIsmn13() &&
+				!typ.SQLType.IsIssn() &&
+				!typ.SQLType.IsIssn13() &&
+				!typ.SQLType.IsUpc() {
 			continue
 		}
 		old, exists := stage.Base.Type(address)
-		if !exists || !(old.SQLType.IsHstore() && typ.SQLType.IsHstore() || old.SQLType.IsLquery() && typ.SQLType.IsLquery() || old.SQLType.IsLtree() && typ.SQLType.IsLtree() || old.SQLType.IsLtxtquery() && typ.SQLType.IsLtxtquery() || old.SQLType.IsCitext() && typ.SQLType.IsCitext() || old.SQLType.IsEan13() && typ.SQLType.IsEan13() || old.SQLType.IsIsbn() && typ.SQLType.IsIsbn() || old.SQLType.IsIsbn13() && typ.SQLType.IsIsbn13() || old.SQLType.IsIsmn() && typ.SQLType.IsIsmn() || old.SQLType.IsIsmn13() && typ.SQLType.IsIsmn13() || old.SQLType.IsIssn() && typ.SQLType.IsIssn() || old.SQLType.IsIssn13() && typ.SQLType.IsIssn13() || old.SQLType.IsUpc() && typ.SQLType.IsUpc()) || old.SQLType == typ.SQLType || old.Extension != typ.Extension || old.Array != typ.Array {
+		if !exists ||
+			!(old.SQLType.IsHstore() && typ.SQLType.IsHstore() ||
+				old.SQLType.IsLquery() && typ.SQLType.IsLquery() ||
+				old.SQLType.IsLtree() && typ.SQLType.IsLtree() ||
+				old.SQLType.IsLtxtquery() && typ.SQLType.IsLtxtquery() ||
+				old.SQLType.IsCitext() && typ.SQLType.IsCitext() ||
+				old.SQLType.IsEan13() && typ.SQLType.IsEan13() ||
+				old.SQLType.IsIsbn() && typ.SQLType.IsIsbn() ||
+				old.SQLType.IsIsbn13() && typ.SQLType.IsIsbn13() ||
+				old.SQLType.IsIsmn() && typ.SQLType.IsIsmn() ||
+				old.SQLType.IsIsmn13() && typ.SQLType.IsIsmn13() ||
+				old.SQLType.IsIssn() && typ.SQLType.IsIssn() ||
+				old.SQLType.IsIssn13() && typ.SQLType.IsIssn13() ||
+				old.SQLType.IsUpc() && typ.SQLType.IsUpc()) ||
+			old.SQLType == typ.SQLType ||
+			old.Extension != typ.Extension ||
+			old.Array != typ.Array {
 			continue
 		}
 		if !authorized {
@@ -96,7 +125,8 @@ func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
 		if descriptor == previous {
 			continue
 		}
-		if relation, ok := descriptor.(*catalog.Relation); ok && (relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.MaterializedViewRelation) {
+		if relation, ok := descriptor.(*catalog.Relation); ok &&
+			(relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.MaterializedViewRelation) {
 			old, _ := previous.(*catalog.Relation)
 			columnsChanged := false
 			for i, column := range relation.Columns {
@@ -174,7 +204,17 @@ func (e *Engine) ReownStagedTypeGenerationsLocked(stage *CatalogStage) error {
 			continue
 		}
 		original := e.StageStorageLocked(stage, address)
-		stage.RowShapes[address] = storage.RowShape{Original: original, Root: original.Versions, Replacement: replacement, ObservedLength: len(original.Versions), ObservedEnds: original.Ends, ObservedVisibility: original.Visibility, ObservedAuxiliary: original.Auxiliary, PreservesVisibility: replacement != original, Generation: original.Generation}
+		stage.RowShapes[address] = storage.RowShape{
+			Original:            original,
+			Root:                original.Versions,
+			Replacement:         replacement,
+			ObservedLength:      len(original.Versions),
+			ObservedEnds:        original.Ends,
+			ObservedVisibility:  original.Visibility,
+			ObservedAuxiliary:   original.Auxiliary,
+			PreservesVisibility: replacement != original,
+			Generation:          original.Generation,
+		}
 	}
 	return nil
 }

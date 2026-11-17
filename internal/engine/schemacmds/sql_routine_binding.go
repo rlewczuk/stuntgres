@@ -29,7 +29,14 @@ func ExecuteSQLRoutineDDL(e *core.Engine, scope *core.StatementScope, s parser.S
 // CREATE and Restore inspect the complete body without opening any producer.
 // Standard analysis/freezing is unconditional; validateBody controls only the
 // validator's terminal-result checks. Runtime binds only the reached command.
-func BindSQLRoutineLocked(e *core.Engine, op *session.Operation, auth core.AuthorizationView, d *catalog.Procedure, input sqltype.InputEnvironment, validateBody bool) (last analyze.Binding, resultPlan proc.ResultPlan, err error) {
+func BindSQLRoutineLocked(
+	e *core.Engine,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	d *catalog.Procedure,
+	input sqltype.InputEnvironment,
+	validateBody bool,
+) (last analyze.Binding, resultPlan proc.ResultPlan, err error) {
 	if d.SQLBody != nil {
 		if err := d.SQLBody.ValidateDefinition(d); err != nil {
 			return last, resultPlan, err

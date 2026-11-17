@@ -66,7 +66,13 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 
 // planForeignImportLocked is the lock window of executeForeignImport.
 // Engine.Mu is held on entry and on every return.
-func planForeignImportLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (*core.CatalogStage, exec.ForeignHandlerSelection, fdw.ImportRequest, string, error) {
+func planForeignImportLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (
+	*core.CatalogStage,
+	exec.ForeignHandlerSelection,
+	fdw.ImportRequest,
+	string,
+	error,
+) {
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return nil, exec.ForeignHandlerSelection{}, fdw.ImportRequest{}, "", err

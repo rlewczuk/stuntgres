@@ -80,7 +80,11 @@ func ExecuteDropExtension(e *core.Engine, scope *core.StatementScope, s *parser.
 
 // stageDropExtensionLocked is the lock window of ExecuteDropExtension.
 // Engine.Mu is held on entry and on every return.
-func stageDropExtensionLocked(e *core.Engine, scope *core.StatementScope, s *parser.DropExtension) ([]ids.ObjectAddress, []ids.ObjectAddress, *core.CatalogStage, error) {
+func stageDropExtensionLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	s *parser.DropExtension,
+) ([]ids.ObjectAddress, []ids.ObjectAddress, *core.CatalogStage, error) {
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
 		return nil, nil, nil, err

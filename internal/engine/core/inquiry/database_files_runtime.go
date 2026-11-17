@@ -49,7 +49,10 @@ func DatabaseFilesInquiry(h CatalogHost, kind functions.DatabaseFilesKind, arg, 
 	switch pgcatalog.ClassKind(view, relation) {
 	case "r", "i", "S", "t", "m":
 		if kind == functions.RelationFilenode {
-			return sqltype.Value{}, sqlstate.New("0A000", "pg_relation_filenode is not supported: the embedded engine has no physical PostgreSQL relation filenode mapping")
+			return sqltype.Value{}, sqlstate.New(
+				"0A000",
+				"pg_relation_filenode is not supported: the embedded engine has no physical PostgreSQL relation filenode mapping",
+			)
 		}
 		return sqltype.Value{}, sqlstate.New("0A000", "pg_relation_filepath is not supported: the embedded engine has no physical PostgreSQL relation file paths")
 	default:

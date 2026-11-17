@@ -119,7 +119,16 @@ func (r *alterTableRun) captureLocked(actions []parser.AlterTableAction) error {
 			r.shape, exists = r.changes.Storage[r.ref.Address]
 		}
 		if !exists {
-			r.shape = session.StorageChange{Original: r.original, Root: r.original.Versions, Ends: r.original.Ends, ObservedVisibility: r.original.Visibility, ObservedAuxiliary: r.original.Auxiliary, Generation: r.original.Generation, Replacement: r.store, Relation: r.old}
+			r.shape = session.StorageChange{
+				Original:           r.original,
+				Root:               r.original.Versions,
+				Ends:               r.original.Ends,
+				ObservedVisibility: r.original.Visibility,
+				ObservedAuxiliary:  r.original.Auxiliary,
+				Generation:         r.original.Generation,
+				Replacement:        r.store,
+				Relation:           r.old,
+			}
 		}
 		if r.validityOnly {
 			r.changes.AddFence(session.NewStorageIdentityFence(r.ref.Address, r.original))

@@ -29,7 +29,14 @@ type AnalyzeProgress struct {
 // The caller holds Engine.Mu; no provider callback or target wait runs here.
 func (s *StatementScope) BeginAnalyzeProgressLocked(relation ids.ObjectAddress) *AnalyzeProgress {
 	e := s.Engine()
-	p := &AnalyzeProgress{scope: s, session: s.Op.Session.Token().ID(), database: e.Catalog.DatabaseAddress().ObjectID, relation: relation.ObjectID, owner: s.Op.Session.CountedAuthenticated, phase: "initializing"}
+	p := &AnalyzeProgress{
+		scope:    s,
+		session:  s.Op.Session.Token().ID(),
+		database: e.Catalog.DatabaseAddress().ObjectID,
+		relation: relation.ObjectID,
+		owner:    s.Op.Session.CountedAuthenticated,
+		phase:    "initializing",
+	}
 	if e.Cluster.progress.analyzing == nil {
 		e.Cluster.progress.analyzing = make(map[ids.SessionID]*AnalyzeProgress)
 	}
@@ -139,7 +146,20 @@ func (r *catalogRuntime) VisitAnalyzeProgress(ctx context.Context, visit func(pg
 		}
 		visible := viewer.Visible(p.owner)
 		p.mu.Lock()
-		f := pgcatalog.AnalyzeProgressFact{PID: int64(p.session), Database: p.database, Relation: p.relation, Phase: p.phase, SampleBlocksTotal: p.sampleTotal, SampleBlocksScanned: p.sampleDone, ExtendedStatsTotal: p.extendedTotal, ExtendedStatsComputed: p.extendedDone, ChildTablesTotal: p.childrenTotal, ChildTablesDone: p.childrenDone, CurrentChild: p.currentChild, Visible: visible}
+		f := pgcatalog.AnalyzeProgressFact{
+			PID:                   int64(p.session),
+			Database:              p.database,
+			Relation:              p.relation,
+			Phase:                 p.phase,
+			SampleBlocksTotal:     p.sampleTotal,
+			SampleBlocksScanned:   p.sampleDone,
+			ExtendedStatsTotal:    p.extendedTotal,
+			ExtendedStatsComputed: p.extendedDone,
+			ChildTablesTotal:      p.childrenTotal,
+			ChildTablesDone:       p.childrenDone,
+			CurrentChild:          p.currentChild,
+			Visible:               visible,
+		}
 		p.mu.Unlock()
 		if d, ok := r.engine.Catalog.State.Database(ids.ObjectAddress{ClassID: ids.DatabaseClassID, ObjectID: p.database}); ok {
 			f.DatabaseExists, f.DatabaseName = true, d.Name()

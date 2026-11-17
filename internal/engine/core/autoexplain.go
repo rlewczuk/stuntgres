@@ -95,8 +95,17 @@ func (s *StatementScope) beginAutoExplainLocked(statement parser.Statement) (*au
 	if minimum < 0 || !*s.autoExp.family || s.stmtStats.depth != 0 && !store.TypedValue("auto_explain.log_nested_statements").Boolean {
 		return nil, nil
 	}
-	f := &autoExplainFrame{minimum: time.Duration(minimum) * time.Millisecond, parameterLimit: int(store.TypedValue("auto_explain.log_parameter_max_length").Number)}
-	f.options = explain.Options{Costs: true, Analyze: store.TypedValue("auto_explain.log_analyze").Boolean, Verbose: store.TypedValue("auto_explain.log_verbose").Boolean, Timing: store.TypedValue("auto_explain.log_timing").Boolean, Format: store.TypedValue("auto_explain.log_format").Text}
+	f := &autoExplainFrame{
+		minimum:        time.Duration(minimum) * time.Millisecond,
+		parameterLimit: int(store.TypedValue("auto_explain.log_parameter_max_length").Number),
+	}
+	f.options = explain.Options{
+		Costs:   true,
+		Analyze: store.TypedValue("auto_explain.log_analyze").Boolean,
+		Verbose: store.TypedValue("auto_explain.log_verbose").Boolean,
+		Timing:  store.TypedValue("auto_explain.log_timing").Boolean,
+		Format:  store.TypedValue("auto_explain.log_format").Text,
+	}
 	f.options.Timing = f.options.Timing && f.options.Analyze
 	f.buffers = f.options.Analyze && store.TypedValue("auto_explain.log_buffers").Boolean
 	f.wal = f.options.Analyze && store.TypedValue("auto_explain.log_wal").Boolean

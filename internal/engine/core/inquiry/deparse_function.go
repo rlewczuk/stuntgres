@@ -10,7 +10,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func DeparseInquiry(h CatalogHost, c *exec.Context, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func DeparseInquiry(
+	h CatalogHost,
+	c *exec.Context,
+	signature functions.DeparseSignature,
+	values [3]sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	if read, _ := h.CommentSnapshot(); read.State() == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing deparse catalog snapshot")
 	}

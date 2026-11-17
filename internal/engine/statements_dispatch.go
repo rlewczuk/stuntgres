@@ -26,15 +26,62 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		return dispatched(viewcmds.ExecuteTrigger(e, scope, stmt, count))
 	case *parser.CreateFunction, *parser.CreateAggregate:
 		return dispatched(schemacmds.ExecuteSQLRoutineDDL(e, scope, stmt, count))
-	case *parser.Subscription, *parser.Publication,
-		*parser.CreateTemplate, *parser.AlterTemplate, *parser.DropTemplate, *parser.CreateEventTrigger, *parser.AlterEventTrigger, *parser.DropEventTrigger, *parser.CreateDictionary, *parser.AlterDictionary, *parser.DropDictionary,
-		*parser.CreateParser, *parser.AlterParser, *parser.DropParser,
-		*parser.CreateConfiguration, *parser.AlterConfiguration, *parser.DropConfiguration,
-		*parser.CreateStatistics, *parser.DropStatistics, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema,
-		*parser.CreateSchema, *parser.CreateLanguage, *parser.AlterLanguage, *parser.DropLanguage, *parser.AlterSchema, *parser.DropSchema, *parser.CreateComposite, *parser.AlterType, *parser.DropType, *parser.CreateDomain, *parser.DropDomain, *parser.CreateCollation, *parser.AlterCollation, *parser.DropCollation, *parser.CreateConversion, *parser.AlterConversion, *parser.DropConversion,
-		*parser.CreateAccessMethod, *parser.DropAccessMethod,
-		*parser.CreateTransform, *parser.DropTransform,
-		*parser.CreateCast, *parser.DropCast, *parser.CreateOperator, *parser.AlterOperator, *parser.DropOperator, *parser.DropRoutine, *parser.AlterRoutine, *parser.CreateOperatorFamily, *parser.AlterOperatorFamily, *parser.DropOperatorFamily, *parser.CreateOperatorClass, *parser.AlterOperatorClass, *parser.DropOperatorClass:
+	case *parser.Subscription,
+		*parser.Publication,
+		*parser.CreateTemplate,
+		*parser.AlterTemplate,
+		*parser.DropTemplate,
+		*parser.CreateEventTrigger,
+		*parser.AlterEventTrigger,
+		*parser.DropEventTrigger,
+		*parser.CreateDictionary,
+		*parser.AlterDictionary,
+		*parser.DropDictionary,
+		*parser.CreateParser,
+		*parser.AlterParser,
+		*parser.DropParser,
+		*parser.CreateConfiguration,
+		*parser.AlterConfiguration,
+		*parser.DropConfiguration,
+		*parser.CreateStatistics,
+		*parser.DropStatistics,
+		*parser.AlterStatisticsTarget,
+		*parser.AlterStatisticsRename,
+		*parser.AlterStatisticsSchema,
+		*parser.CreateSchema,
+		*parser.CreateLanguage,
+		*parser.AlterLanguage,
+		*parser.DropLanguage,
+		*parser.AlterSchema,
+		*parser.DropSchema,
+		*parser.CreateComposite,
+		*parser.AlterType,
+		*parser.DropType,
+		*parser.CreateDomain,
+		*parser.DropDomain,
+		*parser.CreateCollation,
+		*parser.AlterCollation,
+		*parser.DropCollation,
+		*parser.CreateConversion,
+		*parser.AlterConversion,
+		*parser.DropConversion,
+		*parser.CreateAccessMethod,
+		*parser.DropAccessMethod,
+		*parser.CreateTransform,
+		*parser.DropTransform,
+		*parser.CreateCast,
+		*parser.DropCast,
+		*parser.CreateOperator,
+		*parser.AlterOperator,
+		*parser.DropOperator,
+		*parser.DropRoutine,
+		*parser.AlterRoutine,
+		*parser.CreateOperatorFamily,
+		*parser.AlterOperatorFamily,
+		*parser.DropOperatorFamily,
+		*parser.CreateOperatorClass,
+		*parser.AlterOperatorClass,
+		*parser.DropOperatorClass:
 		result, err := schemacmds.ExecuteSchema(e, scope, op, stmt, count, scope.Input)
 		return completed(scope, result, err)
 	case *parser.ForeignDDL:
@@ -154,7 +201,13 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 	return core.Result{}, false, nil
 }
 
-func (familyStatements) ExecuteLocked(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, stmt parser.Statement, count int) (core.Result, bool, error) {
+func (familyStatements) ExecuteLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	stmt parser.Statement,
+	count int,
+) (core.Result, bool, error) {
 	op := scope.Op
 	switch s := stmt.(type) {
 	case *parser.AlterTable:

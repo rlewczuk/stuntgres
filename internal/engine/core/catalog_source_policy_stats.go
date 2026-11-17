@@ -49,7 +49,9 @@ func (c *catalogCapture) captureStatArchiverLocked() (captureFinish, error) {
 	} else if c.oid == pgcatalog.StatWALOID {
 		procedure = procPgStatGetWal
 	}
-	if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege}); err != nil {
+	if err := auth.Check(
+		access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege},
+	); err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
@@ -78,7 +80,9 @@ func (c *catalogCapture) captureReplicationOriginStatusLocked() (captureFinish, 
 		procedure = procPgGetReplicationSlots
 	}
 	// The common manifest admits view/column SELECT independently.
-	if err := auth.Check(access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege}); err != nil {
+	if err := auth.Check(
+		access.Requirement{Object: auth.Ref(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: procedure}), Privileges: authorization.ExecutePrivilege},
+	); err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles

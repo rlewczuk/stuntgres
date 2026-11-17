@@ -17,9 +17,24 @@ import (
 	"stuntgres/internal/util"
 )
 
-func (e *Engine) publishWrites(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, scope *StatementScope) error {
+func (e *Engine) publishWrites(
+	op *session.Operation,
+	ref ids.TxRef,
+	writes map[ids.ObjectAddress][]storage.RowVersion,
+	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
+	scope *StatementScope,
+) error {
 	owner := session.TxOwnerOf(ref)
-	if op == nil || op.Self != op || op.Session == nil || op.Session.Transactions == nil || owner == nil || ref.Domain() != DomainOf(e) || ref.Session() != op.Session.SessionToken || owner != op.Session.Transactions || ref.ID() == 0 || ref != owner.Ref {
+	if op == nil ||
+		op.Self != op ||
+		op.Session == nil ||
+		op.Session.Transactions == nil ||
+		owner == nil ||
+		ref.Domain() != DomainOf(e) ||
+		ref.Session() != op.Session.SessionToken ||
+		owner != op.Session.Transactions ||
+		ref.ID() == 0 ||
+		ref != owner.Ref {
 		return errors.New("stuntgres: foreign or stale publication transaction")
 	}
 	if owner.State != session.TxActive && owner.State != session.TxImplicit {
@@ -35,7 +50,15 @@ func (e *Engine) publishWrites(op *session.Operation, ref ids.TxRef, writes map[
 	return e.publishRows(op, ref, writes, deletes, changes, authority, scope)
 }
 
-func (e *Engine) publishRows(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, scope *StatementScope) error {
+func (e *Engine) publishRows(
+	op *session.Operation,
+	ref ids.TxRef,
+	writes map[ids.ObjectAddress][]storage.RowVersion,
+	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
+	c *session.Journal,
+	authority *session.CatalogAuthority,
+	scope *StatementScope,
+) error {
 	var err error
 	writes, deletes, c, err = e.prepareTemporaryCommit(op, ref, writes, deletes, c, scope)
 	if err != nil {
@@ -46,7 +69,12 @@ func (e *Engine) publishRows(op *session.Operation, ref ids.TxRef, writes map[id
 
 // A reserved empty container is not a write. PREPARE is the explicit exception:
 // even an otherwise empty prepared transaction needs a retained public identity.
-func publishNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, phase *session.TwoPhasePublish) bool {
+func publishNeedsXID(
+	writes map[ids.ObjectAddress][]storage.RowVersion,
+	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
+	c *session.Journal,
+	phase *session.TwoPhasePublish,
+) bool {
 	if phase != nil && phase.Preparing {
 		return true
 	}
@@ -73,7 +101,16 @@ func publishNeedsXID(writes map[ids.ObjectAddress][]storage.RowVersion, deletes 
 // progress, statistics). phase is nil for an ordinary commit, has Preparing
 // set for PREPARE TRANSACTION, and otherwise names the two-phase entry that
 // COMMIT PREPARED publishes. Engine.Mu is not held on entry or on return.
-func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes, c *session.Journal, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope) error {
+func (e *Engine) publishTransaction(
+	op *session.Operation,
+	ref ids.TxRef,
+	writes map[ids.ObjectAddress][]storage.RowVersion,
+	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
+	c *session.Journal,
+	authority *session.CatalogAuthority,
+	phase *session.TwoPhasePublish,
+	scope *StatementScope,
+) error {
 	materialize := phase == nil || !phase.Preparing
 	actions, events, err := notificationEffects(op, ref, phase, scope)
 	if err != nil {
@@ -251,7 +288,25 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 			if store == nil || !live || a.SubID != 0 {
 				return ids.ErrCatalogReplaced
 			}
-			prepared = append(prepared, index.RowPublish{Address: a, Store: store, Original: original, OriginalRelation: originalRelation, Relation: relation, Root: store.Versions, Writes: rows, Ends: store.Ends, Retained: store.Retained, Headers: store.Headers, FullXID: e.Visibility.FullXIDLocked(ref), Deletion: deletion, Generation: store.Generation, SingleSlot: -1})
+			prepared = append(
+				prepared,
+				index.RowPublish{
+					Address:          a,
+					Store:            store,
+					Original:         original,
+					OriginalRelation: originalRelation,
+					Relation:         relation,
+					Root:             store.Versions,
+					Writes:           rows,
+					Ends:             store.Ends,
+					Retained:         store.Retained,
+					Headers:          store.Headers,
+					FullXID:          e.Visibility.FullXIDLocked(ref),
+					Deletion:         deletion,
+					Generation:       store.Generation,
+					SingleSlot:       -1,
+				},
+			)
 			return nil
 		}
 		for a, rows := range writes {
@@ -407,7 +462,25 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 			} else {
 				ctx = util.ActivateExecutionPause(ctx)
 			}
-			indexRoots, indexErr = e.prepareIndexRoots(&exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: input, Output: output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}, current, indexCatalog, buildStores, indexPredecessors, rebuildIndexes, rebuildIntents, prepared, materialize, output, &disclosure, runtimeOwners, indexCandidates, index.ProgressBinding{})
+			indexRoots, indexErr = e.prepareIndexRoots(
+				&exec.Context{
+					EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: input, Output: output},
+					EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+				},
+				current,
+				indexCatalog,
+				buildStores,
+				indexPredecessors,
+				rebuildIndexes,
+				rebuildIntents,
+				prepared,
+				materialize,
+				output,
+				&disclosure,
+				runtimeOwners,
+				indexCandidates,
+				index.ProgressBinding{},
+			)
 			if indexErr != nil {
 				return indexErr
 			}
@@ -440,16 +513,29 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 		if err == nil && ref.Epoch() != e.Catalog.State.Epoch() {
 			err = ids.ErrCatalogReplaced
 		}
-		if err == nil && publishGinRevision(ref, phase) == ginRevision && c != nil && !index.RoutineSourcesMatch(index.JournalIndexesOrZero(c).Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
+		if err == nil &&
+			publishGinRevision(ref, phase) == ginRevision &&
+			c != nil &&
+			!index.RoutineSourcesMatch(index.JournalIndexesOrZero(c).Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
 			err = catalog.Conflict{}
 		}
 		if err == nil && e.Visibility.CommitSeq() == ids.CommitSeq(^uint64(0)) {
 			err = errors.New("stuntgres: commit sequence exhausted")
 		}
-		changed := publishGinRevision(ref, phase) != ginRevision || e.RoleStore.Published != currentRoles || !e.notificationPublishUnchangedLocked(notifications) || e.Catalog.State != current || c != nil && e.Visibility.CommitSeq() != frontier || !index.StoresUnchanged(e.Storage.Relations, indexStores, current, indexCatalog, indexRoots, indexPredecessors)
+		changed := publishGinRevision(ref, phase) != ginRevision ||
+			e.RoleStore.Published != currentRoles ||
+			!e.notificationPublishUnchangedLocked(notifications) ||
+			e.Catalog.State != current ||
+			c != nil && e.Visibility.CommitSeq() != frontier ||
+			!index.StoresUnchanged(e.Storage.Relations, indexStores, current, indexCatalog, indexRoots, indexPredecessors)
 		if err == nil {
 			for _, p := range prepared {
-				if e.Storage.Relations[p.Address] != p.Original || p.Store.Generation != p.Generation || p.Store.Ends != p.Ends || p.Store.Retained != p.Retained || p.Store.Headers != p.Headers || !storage.SameVersionRoot(p.Store.Versions, p.Root) {
+				if e.Storage.Relations[p.Address] != p.Original ||
+					p.Store.Generation != p.Generation ||
+					p.Store.Ends != p.Ends ||
+					p.Store.Retained != p.Retained ||
+					p.Store.Headers != p.Headers ||
+					!storage.SameVersionRoot(p.Store.Versions, p.Root) {
 					changed = true
 					break
 				}
@@ -668,7 +754,10 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 					p.Store.Maintenance.Modifications++
 					p.Store.Maintenance.Live--
 					p.Store.Maintenance.Dead++
-					p.NextEnds.Set(id, storage.RowEnd{Row: id, Version: candidate.Version, End: e.Visibility.CommitSeq() + 1, EndFullXID: candidate.EndFullXID, Moved: candidate.Moved})
+					p.NextEnds.Set(
+						id,
+						storage.RowEnd{Row: id, Version: candidate.Version, End: e.Visibility.CommitSeq() + 1, EndFullXID: candidate.EndFullXID, Moved: candidate.Moved},
+					)
 				}
 			}
 			p.Store.Ends = p.NextEnds
@@ -715,7 +804,16 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 				}
 			}
 			e.Storage.ReplaceSequencesLocked(nextSequences)
-			if cleanup := e.installCatalogLocked(catalogInstall{next: nextCatalog, relations: nextStorage, metadata: relationMetadata, database: databasePublication, postgres: postgresFDWJournalChanged(e.Catalog.Read(current), e.Catalog.Read(nextCatalog), c), locked: sess}); cleanup != nil {
+			if cleanup := e.installCatalogLocked(
+				catalogInstall{
+					next:      nextCatalog,
+					relations: nextStorage,
+					metadata:  relationMetadata,
+					database:  databasePublication,
+					postgres:  postgresFDWJournalChanged(e.Catalog.Read(current), e.Catalog.Read(nextCatalog), c),
+					locked:    sess,
+				},
+			); cleanup != nil {
 				postgresCleanup = cleanup
 			}
 			e.Catalog.InstallRevisionFrontierLocked(nextRevision)
@@ -751,7 +849,16 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 // private rows and no catalog journal: it publishes the queued
 // notifications, logical changes, origin progress, statistics and two-phase
 // state. Engine.Mu is not held on entry or on return.
-func (e *Engine) publishEmptyTransaction(op *session.Operation, ref ids.TxRef, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope, actions []session.NotificationAction, events []session.Notification, changes []logical.Change) error {
+func (e *Engine) publishEmptyTransaction(
+	op *session.Operation,
+	ref ids.TxRef,
+	authority *session.CatalogAuthority,
+	phase *session.TwoPhasePublish,
+	scope *StatementScope,
+	actions []session.NotificationAction,
+	events []session.Notification,
+	changes []logical.Change,
+) error {
 	remoteSettled := false
 	for {
 		notifications := e.prepareNotificationPublish(op.Session, actions, events)

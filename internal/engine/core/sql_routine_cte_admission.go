@@ -26,7 +26,9 @@ func (s *StatementScope) admitSQLRoutineCTETargetsRelock(program *view.RuleProgr
 	main := program.Commands[0]
 	physical := view.PhysicalBinding(main.Binding)
 	s.ActiveMutation = 0
-	s.installRuleScratch(newCommandState(s.mutations[0], physical.Ref, physical.Relation, physical.Storage, view.ViewWriteOf(main.Binding.ViewWrite), main.Binding.QuerySources))
+	s.installRuleScratch(
+		newCommandState(s.mutations[0], physical.Ref, physical.Relation, physical.Storage, view.ViewWriteOf(main.Binding.ViewWrite), main.Binding.QuerySources),
+	)
 	defer s.activateMutation(0)
 	e.Mu.Unlock()
 	for i, command := range program.Commands {

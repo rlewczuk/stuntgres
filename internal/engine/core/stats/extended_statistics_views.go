@@ -17,9 +17,18 @@ import (
 // VisitExtendedView enumerates current definitions, attaching only compatible
 // session-resolved populations. It runs under the catalog capture lock. Nothing
 // emitted retains authority, the journal, callbacks, or mutable table storage.
-func VisitExtendedView[A CatalogAuthority](ctx context.Context, auth A, store *storage.Store, source *catalog.Relation, presentation stored.Presentation, temporary ids.SessionToken, visit func([]sqltype.Value) error) error {
+func VisitExtendedView[A CatalogAuthority](
+	ctx context.Context,
+	auth A,
+	store *storage.Store,
+	source *catalog.Relation,
+	presentation stored.Presentation,
+	temporary ids.SessionToken,
+	visit func([]sqltype.Value) error,
+) error {
 	view := auth.Access()
-	if !pgcatalog.RegisteredSource(view.Catalog, source) || source.Address().ObjectID != pgcatalog.StatsExtOID && source.Address().ObjectID != pgcatalog.StatsExtExprsOID {
+	if !pgcatalog.RegisteredSource(view.Catalog, source) ||
+		source.Address().ObjectID != pgcatalog.StatsExtOID && source.Address().ObjectID != pgcatalog.StatsExtExprsOID {
 		return fmt.Errorf("stuntgres: invalid extended statistics view")
 	}
 	expressions := source.Address().ObjectID == pgcatalog.StatsExtExprsOID
@@ -83,7 +92,14 @@ func VisitExtendedView[A CatalogAuthority](ctx context.Context, auth A, store *s
 			return err
 		}
 		identity := [5]string{namespace.Name(), relation.Name(), statsNamespace.Name(), definition.Name(), owner.Name}
-		renderer := stored.Deparser{Catalog: view.Catalog, Relation: relation, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings, TemporaryOwner: temporary}
+		renderer := stored.Deparser{
+			Catalog:            view.Catalog,
+			Relation:           relation,
+			Path:               presentation.Path,
+			Output:             presentation.Output,
+			NonstandardStrings: presentation.NonstandardStrings,
+			TemporaryOwner:     temporary,
+		}
 		texts := make([]string, definition.Expressions.Len())
 		for i := range texts {
 			texts[i], err = renderer.SQL(ctx, definition.Expressions.At(i).Definition(), stored.DeparseParent{})
@@ -113,7 +129,17 @@ func VisitExtendedView[A CatalogAuthority](ctx context.Context, auth A, store *s
 	return ctx.Err()
 }
 
-func extendedViewRows(ctx context.Context, source, relation *catalog.Relation, definition *catalog.Statistics, identity [5]string, texts []string, inherited *bool, fact *storage.ExtendedStatistics, output sqltype.OutputEnvironment, visit func([]sqltype.Value) error) error {
+func extendedViewRows(
+	ctx context.Context,
+	source, relation *catalog.Relation,
+	definition *catalog.Statistics,
+	identity [5]string,
+	texts []string,
+	inherited *bool,
+	fact *storage.ExtendedStatistics,
+	output sqltype.OutputEnvironment,
+	visit func([]sqltype.Value) error,
+) error {
 	if source.Address().ObjectID == pgcatalog.StatsExtExprsOID {
 		for i, text := range texts {
 			if err := ctx.Err(); err != nil {

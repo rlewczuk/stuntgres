@@ -423,7 +423,10 @@ func (r *Renderer) aggregateCall(root plan.Node, call plan.AggregateCall) (strin
 	if call.Procedure == nil {
 		return "", fmt.Errorf("stuntgres: missing EXPLAIN aggregate declaration")
 	}
-	ordered := call.Operation.Hypothetical() || call.Operation == functions.AggregatePercentileCont || call.Operation == functions.AggregatePercentileDisc || call.Operation == functions.AggregateMode
+	ordered := call.Operation.Hypothetical() ||
+		call.Operation == functions.AggregatePercentileCont ||
+		call.Operation == functions.AggregatePercentileDisc ||
+		call.Operation == functions.AggregateMode
 	if call.Procedure.Aggregate != nil {
 		kind := call.Procedure.Aggregate.Definition.Kind
 		ordered = ordered || kind == "o" || kind == "h"

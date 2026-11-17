@@ -53,13 +53,31 @@ func amcheckTargetCheckable(view catalog.Read, d, parent *catalog.Relation, toke
 			return ids.ErrCatalogReplaced
 		}
 		method := am.Name()
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf("expected \"%s\" index as targets for verification", expectedName), Detail: fmt.Sprintf("Relation \"%s\" is a %s index.", d.Name(), method)}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             fmt.Sprintf("expected \"%s\" index as targets for verification", expectedName),
+			Detail:              fmt.Sprintf("Relation \"%s\" is a %s index.", d.Name(), method),
+		}
 	}
 	if ns, ok := view.Namespace(parent.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != token {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot access temporary tables of other sessions", Detail: fmt.Sprintf("Index \"%s\" is associated with temporary relation.", d.Name())}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             "cannot access temporary tables of other sessions",
+			Detail:              fmt.Sprintf("Index \"%s\" is associated with temporary relation.", d.Name()),
+		}
 	}
 	if !d.SQLIndex.Valid {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf("cannot check index \"%s\"", d.Name()), Detail: "Index is not valid."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             fmt.Sprintf("cannot check index \"%s\"", d.Name()),
+			Detail:              "Index is not valid.",
+		}
 	}
 	return nil
 }
@@ -134,12 +152,23 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 	if err == nil {
 		root := index.EffectiveRoot(h.EngineStorageLocked().IndexRoots, h.PendingCatalog(), target.Address())
 		if h.PendingCatalog() != nil {
-			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[target.Address()]; ok && (!candidate.MatchesIndex(target, stored) || candidate.Root != root) {
+			if candidate, ok := index.JournalIndexesOrZero(h.PendingCatalog()).Candidates[target.Address()]; ok &&
+				(!candidate.MatchesIndex(target, stored) || candidate.Root != root) {
 				err = ids.ErrCatalogReplaced
 			}
 		}
 		writes, deletes := h.ColumnProjectionRoots(parent.Address())
-		capture = index.AmcheckCapture{Index: target, Parent: parent, IndexRef: indexRef, ParentRef: heapRef, Root: root, Store: *stored, Frontier: h.CommitSequenceLocked(), Writes: writes, Deletes: deletes}
+		capture = index.AmcheckCapture{
+			Index:     target,
+			Parent:    parent,
+			IndexRef:  indexRef,
+			ParentRef: heapRef,
+			Root:      root,
+			Store:     *stored,
+			Frontier:  h.CommitSequenceLocked(),
+			Writes:    writes,
+			Deletes:   deletes,
+		}
 		capture.Store.IndexSource = stored.IndexIdentity()
 	}
 	h.UnlockOwnerEngine()
@@ -161,7 +190,10 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 		return err
 	}
 	h.LockEngine()
-	valid := h.CatalogEpochLocked() == indexRef.Epoch && h.PrivateCatalogLocked(h.PendingCatalog()).Get(target.Address()) == target && h.PrivateCatalogLocked(h.PendingCatalog()).Get(parent.Address()) == parent && h.PrivateStorageLocked(parent.Address()) == stored
+	valid := h.CatalogEpochLocked() == indexRef.Epoch &&
+		h.PrivateCatalogLocked(h.PendingCatalog()).Get(target.Address()) == target &&
+		h.PrivateCatalogLocked(h.PendingCatalog()).Get(parent.Address()) == parent &&
+		h.PrivateStorageLocked(parent.Address()) == stored
 	h.UnlockEngine()
 	if !valid {
 		return ids.ErrCatalogReplaced
@@ -170,7 +202,14 @@ func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, fl
 }
 
 // Engine.Mu held, with no manager calls or recipe execution in this window.
-func amcheckReadmitLocked[A Authority](h Host[A], n plan.InstalledAmcheckExpr, ref ids.ObjectRef, target, parent *catalog.Relation, store *storage.Relation, checkable bool) error {
+func amcheckReadmitLocked[A Authority](
+	h Host[A],
+	n plan.InstalledAmcheckExpr,
+	ref ids.ObjectRef,
+	target, parent *catalog.Relation,
+	store *storage.Relation,
+	checkable bool,
+) error {
 	auth, err := h.RoutineAuthorizationLocked()
 	if err != nil {
 		return err

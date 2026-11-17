@@ -18,7 +18,13 @@ import (
 // All three finite handler routes reach this entry, not a scalar
 // pseudo-interface. The caller owns routine admission, depth and root operation;
 // this entry publishes the routine's diagnostic identity around the walk.
-func (s *StatementScope) invokePLRoutine(d *catalog.Procedure, input *proc.Frame, read catalog.Read, collation sqltype.CollationRef, values *[]sqltype.Value) (sqltype.Value, error) {
+func (s *StatementScope) invokePLRoutine(
+	d *catalog.Procedure,
+	input *proc.Frame,
+	read catalog.Read,
+	collation sqltype.CollationRef,
+	values *[]sqltype.Value,
+) (sqltype.Value, error) {
 	restoreRelations := s.installNamedRelations(nil)
 	defer restoreRelations()
 	if d.SQL.PL == nil {
@@ -73,12 +79,17 @@ func (s *StatementScope) executePLExpressionQuery(f *proc.PLFrame, statement *pa
 			s.QueryLockAdmission.Queries[statement] = root
 		}
 	}
-	result, err := s.Engine().executeStatement(s, statement, f.Program.FormalCount, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		for i := range dst {
-			dst[i] = f.Parameter(i)
-		}
-		return nil
-	})
+	result, err := s.Engine().executeStatement(
+		s,
+		statement,
+		f.Program.FormalCount,
+		func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			for i := range dst {
+				dst[i] = f.Parameter(i)
+			}
+			return nil
+		},
+	)
 	if err != nil {
 		if s.sqlRoutine.plPlanning {
 			return Result{}, &proc.PLExpressionPlanningError{Err: err}
@@ -88,7 +99,14 @@ func (s *StatementScope) executePLExpressionQuery(f *proc.PLFrame, statement *pa
 	return result, nil
 }
 
-func (s *StatementScope) evaluatePLExpression(f *proc.PLFrame, statement *parser.Select, read catalog.Read, assignment *analyze.PLAssignment, span parser.PLExpression, origin plNoticeOrigin) (value sqltype.Value, usage sqltype.Usage, present bool, err error) {
+func (s *StatementScope) evaluatePLExpression(
+	f *proc.PLFrame,
+	statement *parser.Select,
+	read catalog.Read,
+	assignment *analyze.PLAssignment,
+	span parser.PLExpression,
+	origin plNoticeOrigin,
+) (value sqltype.Value, usage sqltype.Usage, present bool, err error) {
 	if live := s.invocation.live; live != nil && origin.action != "" {
 		previous := live.origin
 		live.origin = proc.PLOrigin{Position: origin.position, Action: origin.action}
@@ -215,7 +233,10 @@ func (s *StatementScope) convertPLTargetValue(value sqltype.Value, target sqltyp
 		return sqltype.Value{}, err
 	}
 	ctx := s.ActivateRuntime(s.executionContext())
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: binder.Input, Output: s.Output}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: binder.Input, Output: s.Output},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth},
+	}
 	evaluation.Input.DomainChecks = &evaluation
 	if selected {
 		return node.Eval(&evaluation)
@@ -249,7 +270,10 @@ func (s *StatementScope) finishPLComposite(candidate sqltype.Value, target *sqlt
 			return sqltype.Value{}, err
 		}
 		ctx := s.ActivateRuntime(s.executionContext())
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: binder.Input, Output: s.Output}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(s), Catalog: auth.Catalog, Input: binder.Input, Output: s.Output},
+			EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth},
+		}
 		evaluation.Input.DomainChecks = &evaluation
 		if err := target.CheckDomainInput(ctx, candidate, evaluation.Input); err != nil {
 			return sqltype.Value{}, &plan.AssignmentDomainError{Err: err}
@@ -270,10 +294,24 @@ func (s *StatementScope) plIdentity(read catalog.Read, d *catalog.Procedure) fun
 	return func() string { return s.plRoutineDiagnosticIdentity(read, d) }
 }
 
-func (s *StatementScope) plRuntimeError(err error, read catalog.Read, d *catalog.Procedure, start, end, origin parser.Position, action string, expression bool) error {
+func (s *StatementScope) plRuntimeError(
+	err error,
+	read catalog.Read,
+	d *catalog.Procedure,
+	start, end, origin parser.Position,
+	action string,
+	expression bool,
+) error {
 	return proc.PLRuntimeError(err, d.SQL, s.plIdentity(read, d), start, end, origin, action, expression)
 }
 
-func (s *StatementScope) plRuntimeQueryError(err error, read catalog.Read, d *catalog.Procedure, origin parser.Position, action string, query proc.PLDiagnosticQuery) error {
+func (s *StatementScope) plRuntimeQueryError(
+	err error,
+	read catalog.Read,
+	d *catalog.Procedure,
+	origin parser.Position,
+	action string,
+	query proc.PLDiagnosticQuery,
+) error {
 	return proc.PLRuntimeQueryError(err, d.SQL, s.plIdentity(read, d), origin, action, query)
 }

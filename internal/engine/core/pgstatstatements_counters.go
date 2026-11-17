@@ -77,7 +77,9 @@ func statementMutationCounters(read catalog.Read, relation *catalog.Relation, im
 	} else {
 		v.SharedDirtied = dirtied
 	}
-	if relation.RelationKind == catalog.TableRelation && relation.Address().ObjectID >= firstNormalObjectID && table.EffectivePersistence(read, relation) == "logged" {
+	if relation.RelationKind == catalog.TableRelation &&
+		relation.Address().ObjectID >= firstNormalObjectID &&
+		table.EffectivePersistence(read, relation) == "logged" {
 		v.WALRecords, v.WALBytes = 1, image
 	}
 	return v

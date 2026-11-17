@@ -83,7 +83,14 @@ func (e *Engine) admitRuleCTEsRelock(scope *StatementScope, statement parser.Sta
 		physical := view.PhysicalBinding(rewrite.Command.Binding)
 		scope.mutations[scope.ActiveMutation] = scope.StatementMutation
 		rewrite.Mutation = len(scope.mutations)
-		scope.mutations = append(scope.mutations, StatementMutation{Statement: rewrite.Command.Syntax, MutationTarget: MutationTarget{LockedRef: physical.Ref, LockedDescriptor: physical.Relation, LockedStorage: physical.Storage}, Command: dml.Command{ViewWrite: view.ViewWriteOf(rewrite.Command.Binding.ViewWrite)}})
+		scope.mutations = append(
+			scope.mutations,
+			StatementMutation{
+				Statement:      rewrite.Command.Syntax,
+				MutationTarget: MutationTarget{LockedRef: physical.Ref, LockedDescriptor: physical.Relation, LockedStorage: physical.Storage},
+				Command:        dml.Command{ViewWrite: view.ViewWriteOf(rewrite.Command.Binding.ViewWrite)},
+			},
+		)
 	}
 	return refs, nil
 }

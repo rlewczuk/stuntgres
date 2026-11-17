@@ -85,7 +85,12 @@ func (s *StatementScope) NoteUtilityRoutineDemandLocked(read catalog.Read, addre
 	}
 }
 
-func (s *StatementScope) NoteUtilityWriteDemandLocked(read catalog.Read, defaults []expr.Expr, generations map[int32]catalog.ColumnGeneration, checks []catalog.CheckConstraint) {
+func (s *StatementScope) NoteUtilityWriteDemandLocked(
+	read catalog.Read,
+	defaults []expr.Expr,
+	generations map[int32]catalog.ColumnGeneration,
+	checks []catalog.CheckConstraint,
+) {
 	if s.snap.exportRootDemand {
 		return
 	}

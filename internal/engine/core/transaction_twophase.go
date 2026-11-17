@@ -102,7 +102,16 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 				entry.GinRevision = t.GinRevision
 				entry.Roots, entry.Frontier = t.Roots, t.Frontier
 				t.Mu.Unlock()
-				err = e.publishTransaction(s.Op, ref, entry.Writes, entry.Deletes, entry.Catalog, s.CatalogAuthority, &session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t}, s)
+				err = e.publishTransaction(
+					s.Op,
+					ref,
+					entry.Writes,
+					entry.Deletes,
+					entry.Catalog,
+					s.CatalogAuthority,
+					&session.TwoPhasePublish{Entry: entry, Preparing: true, Origin: t},
+					s,
+				)
 			}
 			t.Mu.Lock()
 		}

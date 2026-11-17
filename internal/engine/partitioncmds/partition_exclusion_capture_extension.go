@@ -12,12 +12,23 @@ import (
 )
 
 func replaySeedAdd(raw *parser.AlterTable) bool {
-	return raw != nil && len(raw.Name.Parts) == 2 && len(raw.Actions) == 1 && raw.Actions[0].Action == parser.AddExclusion && raw.Actions[0].Exclusion != nil && strings.HasPrefix(raw.Name.Parts[1].Text, partition.ReplayStem) && strings.HasPrefix(raw.Actions[0].Exclusion.Name.Text, partition.ReplayStem)
+	return raw != nil &&
+		len(raw.Name.Parts) == 2 &&
+		len(raw.Actions) == 1 &&
+		raw.Actions[0].Action == parser.AddExclusion &&
+		raw.Actions[0].Exclusion != nil &&
+		strings.HasPrefix(raw.Name.Parts[1].Text, partition.ReplayStem) &&
+		strings.HasPrefix(raw.Actions[0].Exclusion.Name.Text, partition.ReplayStem)
 }
 
 // PreparePartitionReplayExtension fences accepted authority before the ordinary
 // ADD changes table revisions. Only its exact successful statement can extend it.
-func PreparePartitionReplayExtension(e *core.Engine, op *session.Operation, raw *parser.AlterTable, records map[ids.ObjectAddress]partition.ReplayTeardown) error {
+func PreparePartitionReplayExtension(
+	e *core.Engine,
+	op *session.Operation,
+	raw *parser.AlterTable,
+	records map[ids.ObjectAddress]partition.ReplayTeardown,
+) error {
 	if !replaySeedAdd(raw) || len(records) == 0 {
 		return nil
 	}
@@ -56,7 +67,18 @@ func acceptedInvalidCaptureLocked(e *core.Engine, view catalog.Read, record *par
 	target, ok := view.Relation(record.Target.Address)
 	peer, live := view.Relation(record.Peer.Address)
 	gap, present := view.Relation(record.Gap.Address)
-	if !ok || !live || !present || e.Catalog.Domain.Ref(view.Epoch(), target.Address()) != record.Target || e.Catalog.Domain.Ref(view.Epoch(), peer.Address()) != record.Peer || e.Catalog.Domain.Ref(view.Epoch(), gap.Address()) != record.Gap || target.Owner != record.Owner || peer.Owner != record.PeerOwner || gap.Owner != record.GapOwner || target.Revision() != record.TargetRevision || gap.Revision() != record.GapRevision || !replayIndexesMatch(e, view, record) {
+	if !ok ||
+		!live ||
+		!present ||
+		e.Catalog.Domain.Ref(view.Epoch(), target.Address()) != record.Target ||
+		e.Catalog.Domain.Ref(view.Epoch(), peer.Address()) != record.Peer ||
+		e.Catalog.Domain.Ref(view.Epoch(), gap.Address()) != record.Gap ||
+		target.Owner != record.Owner ||
+		peer.Owner != record.PeerOwner ||
+		gap.Owner != record.GapOwner ||
+		target.Revision() != record.TargetRevision ||
+		gap.Revision() != record.GapRevision ||
+		!replayIndexesMatch(e, view, record) {
 		return false
 	}
 	if peer.Revision() != record.PeerRevision {
@@ -67,7 +89,12 @@ func acceptedInvalidCaptureLocked(e *core.Engine, view catalog.Read, record *par
 			return false
 		}
 		parent, exists := view.Relation(peer.Membership.Parent)
-		if !exists || e.Catalog.Domain.Ref(view.Epoch(), parent.Address()) != seedParent || !strings.HasPrefix(parent.Name(), partition.ReplayStem) || !wholeReplayMember(parent, peer) || len(parent.Partition.Children) != 1 || parent.Partition.Children[0] != peer.Address() {
+		if !exists ||
+			e.Catalog.Domain.Ref(view.Epoch(), parent.Address()) != seedParent ||
+			!strings.HasPrefix(parent.Name(), partition.ReplayStem) ||
+			!wholeReplayMember(parent, peer) ||
+			len(parent.Partition.Children) != 1 ||
+			parent.Partition.Children[0] != peer.Address() {
 			return false
 		}
 		copy := *peer
@@ -79,7 +106,15 @@ func acceptedInvalidCaptureLocked(e *core.Engine, view catalog.Read, record *par
 	if record.Complete {
 		return validateInvalidChildLocked(e, view, target, peer, record)
 	}
-	if target.Partition == nil || len(target.Partition.Children) != 1 || target.Partition.Children[0] != gap.Address() || peer.Partition == nil || len(peer.Partition.Children) != 1 || peer.Partition.Children[0] != target.Address() || !wholeReplayMember(peer, target) || !wholeReplayMember(target, gap) || !emptyReplayLeaf(e, gap) {
+	if target.Partition == nil ||
+		len(target.Partition.Children) != 1 ||
+		target.Partition.Children[0] != gap.Address() ||
+		peer.Partition == nil ||
+		len(peer.Partition.Children) != 1 ||
+		peer.Partition.Children[0] != target.Address() ||
+		!wholeReplayMember(peer, target) ||
+		!wholeReplayMember(target, gap) ||
+		!emptyReplayLeaf(e, gap) {
 		return false
 	}
 	for _, b := range record.Backings {
@@ -88,7 +123,11 @@ func acceptedInvalidCaptureLocked(e *core.Engine, view catalog.Read, record *par
 			return false
 		}
 		idx := replayExclusionIndex(view, target, c)
-		if idx == nil || idx.SQLIndex.Valid || idx.Revision() != b.Revision || e.Catalog.Domain.Ref(view.Epoch(), idx.Address()) != b.Index || idx.SQLIndex.PartitionParent != b.ParentIndex.Address {
+		if idx == nil ||
+			idx.SQLIndex.Valid ||
+			idx.Revision() != b.Revision ||
+			e.Catalog.Domain.Ref(view.Epoch(), idx.Address()) != b.Index ||
+			idx.SQLIndex.PartitionParent != b.ParentIndex.Address {
 			return false
 		}
 		if b.Parent != 0 {

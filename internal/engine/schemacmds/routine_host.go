@@ -69,7 +69,11 @@ func (h RoutineHost) RoutineSignatureSpelling(a ddl.Authority, id ids.OID) (stri
 	return regobj.RoutineSpelling(h.AccessView(a).Catalog, path, id, true, false), nil
 }
 
-func (h RoutineHost) SelectAggregateSupport(a ddl.Authority, name parser.ObjectName, inputs []sqltype.Usage) (*catalog.Procedure, []sqltype.Usage, sqltype.Usage, error) {
+func (h RoutineHost) SelectAggregateSupport(
+	a ddl.Authority,
+	name parser.ObjectName,
+	inputs []sqltype.Usage,
+) (*catalog.Procedure, []sqltype.Usage, sqltype.Usage, error) {
 	v := core.DDLAuthorityOf(a)
 	// Catalog support lookup is not a parser call transformation. Preserve
 	// written names, but do not attribute namespace failures to call positions.
@@ -149,7 +153,12 @@ func (h RoutineHost) BindSQLRoutine(a ddl.Authority, d *catalog.Procedure, input
 		}
 		if capture := core.OperationReplayOrZero(h.Op).Statement.PLChecked; capture != nil {
 			s := capture.Statement
-			if s == nil || capture.Consumed || d.SQL.Position != s.BodyPos || d.SQL.Source != s.Body || d.Name() != s.Name.Parts[len(s.Name.Parts)-1].Text || language.Validator != (ids.ObjectAddress{}) {
+			if s == nil ||
+				capture.Consumed ||
+				d.SQL.Position != s.BodyPos ||
+				d.SQL.Source != s.Body ||
+				d.Name() != s.Name.Parts[len(s.Name.Parts)-1].Text ||
+				language.Validator != (ids.ObjectAddress{}) {
 				return fmt.Errorf("stuntgres: mismatched checked PL replay lease")
 			}
 			if _, err := auth.Roles.Descriptor(capture.Owner); err != nil {

@@ -13,7 +13,11 @@ import (
 // install lock against captured authorities. No callbacks, source lock or external
 // I/O run here. ReplaceCatalog already projected its immutable source into private
 // maps, so principal remapping does not need another catalog clone.
-func (e *Engine) remapPreparedCatalog(sourceCatalog catalog.Read, source, targetSnapshot authorization.Read, expected map[authorization.PrincipalRef]authorization.PrincipalRef) (*catalog.State, catalog.ProcedureRemapper, error) {
+func (e *Engine) remapPreparedCatalog(
+	sourceCatalog catalog.Read,
+	source, targetSnapshot authorization.Read,
+	expected map[authorization.PrincipalRef]authorization.PrincipalRef,
+) (*catalog.State, catalog.ProcedureRemapper, error) {
 	state := sourceCatalog.State()
 	e.Catalog.RetainDatabasesLocked(state)
 	// Foreign storage is reminted into the destination ownership universe.
@@ -167,7 +171,12 @@ func (e *Engine) RestoreStage() (*Engine, error) {
 	stage.Catalog.State.SetDescriptor(database.Address(), &retainedDatabase)
 	stage.Catalog.State.BindName(catalog.DescriptorNameKey(&retainedDatabase), database.Address())
 	if stage.Sepgsql != nil {
-		stage.Import.initializationOrigin = &restoreInitializationOrigin{engine: stage, domain: stage.Catalog.Domain, epoch: stage.Catalog.State.Epoch(), policy: stage.Sepgsql}
+		stage.Import.initializationOrigin = &restoreInitializationOrigin{
+			engine: stage,
+			domain: stage.Catalog.Domain,
+			epoch:  stage.Catalog.State.Epoch(),
+			policy: stage.Sepgsql,
+		}
 	}
 	// The candidate starts from canonical seed names. Dump replay establishes
 	// aliases explicitly before its exact canonical OWNER/ACL repair statements.

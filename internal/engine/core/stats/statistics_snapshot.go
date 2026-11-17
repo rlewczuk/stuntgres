@@ -62,7 +62,14 @@ func (c SnapshotCodec) Decode(usage sqltype.Usage, data json.RawMessage) (sqltyp
 	local.Input.ACLItem = regobj.ACLItemInput{Roles: auth.Access().Roles, Authority: c.read.CatalogOwner().ACLAuthority}
 	local.Input.DomainChecks = &local
 	local.Input = local.FunctionInput()
-	env := typedef.DomainReplayEnv{Context: c.ctx, Catalog: c.read, Input: local.Input, Output: local.Output, Scalar: c.scalar, ValidateType: (stored.TypeProvider{}).Validate}
+	env := typedef.DomainReplayEnv{
+		Context:      c.ctx,
+		Catalog:      c.read,
+		Input:        local.Input,
+		Output:       local.Output,
+		Scalar:       c.scalar,
+		ValidateType: (stored.TypeProvider{}).Validate,
+	}
 	env.StatisticsTree = sqltype.StatisticsRetainedTreeValue
 	if _, err := decoder.Token(); err != io.EOF {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid statistics value constructor")

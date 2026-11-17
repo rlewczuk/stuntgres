@@ -106,7 +106,13 @@ func (h *functionHost) RowSecurityActive(ctx expr.Context, relation functions.Ac
 	return access.RowSecurityApplies(auth.Roles, d, principal)
 }
 
-func (h *functionHost) ObjectPrivilege(ctx expr.Context, kind functions.AccessKind, actor *functions.AccessRole, object functions.AccessRole, privilege string) (bool, bool, error) {
+func (h *functionHost) ObjectPrivilege(
+	ctx expr.Context,
+	kind functions.AccessKind,
+	actor *functions.AccessRole,
+	object functions.AccessRole,
+	privilege string,
+) (bool, bool, error) {
 	c := evaluation(ctx)
 	scope := h.scope()
 	e := scope.Engine()

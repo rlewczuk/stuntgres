@@ -32,7 +32,10 @@ func (r *clusterRecipeRefresh) current(call plan.SQLRoutineExpr, dependencies []
 		return nil, err
 	}
 	view := r.evaluation.Catalog
-	if !slices.Contains(dependencies, call.Ref) || !stored.ReferenceEpochValid(view, r.parent, call.Ref) || call.Procedure.Owner.ID() == 0 || call.Procedure.Owner != view.CatalogOwner().Principals.Principal(call.Procedure.Owner.ID()) {
+	if !slices.Contains(dependencies, call.Ref) ||
+		!stored.ReferenceEpochValid(view, r.parent, call.Ref) ||
+		call.Procedure.Owner.ID() == 0 ||
+		call.Procedure.Owner != view.CatalogOwner().Principals.Principal(call.Procedure.Owner.ID()) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	current, cached := r.procedures[call.Ref.Address]
@@ -43,7 +46,11 @@ func (r *clusterRecipeRefresh) current(call plan.SQLRoutineExpr, dependencies []
 			return nil, catalog.Conflict{}
 		}
 	}
-	if current.Signature != call.Procedure.Signature || current.RoutineKind != call.Procedure.RoutineKind || current.Result != call.Procedure.Result || current.RoutineDefinition() == nil || !call.Signature.ValidFor(current.RoutineDefinition()) {
+	if current.Signature != call.Procedure.Signature ||
+		current.RoutineKind != call.Procedure.RoutineKind ||
+		current.Result != call.Procedure.Result ||
+		current.RoutineDefinition() == nil ||
+		!call.Signature.ValidFor(current.RoutineDefinition()) {
 		return nil, catalog.Conflict{}
 	}
 	if !cached {

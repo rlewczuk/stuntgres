@@ -24,7 +24,15 @@ type plTargetDatum struct {
 	expression expr.Expr
 }
 
-func (s *StatementScope) assignPLTarget(f *proc.PLFrame, checked proc.PLTarget, raw parser.Expr, query *parser.Select, read catalog.Read, span parser.PLExpression, origin plNoticeOrigin) (value sqltype.Value, err error) {
+func (s *StatementScope) assignPLTarget(
+	f *proc.PLFrame,
+	checked proc.PLTarget,
+	raw parser.Expr,
+	query *parser.Select,
+	read catalog.Read,
+	span parser.PLExpression,
+	origin plNoticeOrigin,
+) (value sqltype.Value, err error) {
 	noticeStart := len(s.Op.Notices)
 	restore := s.ActivateSQLRoutine(nil, read)
 	defer func() {
@@ -48,7 +56,13 @@ func (s *StatementScope) assignPLTarget(f *proc.PLFrame, checked proc.PLTarget, 
 
 // preparePLTargetValue never publishes activation values. Bounds execute before
 // the selected leaf conversion, and each ancestor is reconstructed exactly once.
-func (s *StatementScope) preparePLTargetValue(run *proc.PLRun, f *proc.PLFrame, checked proc.PLTarget, value, current sqltype.Value, read catalog.Read) (candidate sqltype.Value, err error) {
+func (s *StatementScope) preparePLTargetValue(
+	run *proc.PLRun,
+	f *proc.PLFrame,
+	checked proc.PLTarget,
+	value, current sqltype.Value,
+	read catalog.Read,
+) (candidate sqltype.Value, err error) {
 	if len(checked.Steps) == 0 {
 		return run.PrepareVariable(checked.Slot, value, proc.PLOrigin{})
 	}
@@ -69,7 +83,13 @@ func (s *StatementScope) preparePLTargetValue(run *proc.PLRun, f *proc.PLFrame, 
 	return candidate, err
 }
 
-func (s *StatementScope) preparePLTargetDatum(f *proc.PLFrame, checked proc.PLTarget, current sqltype.Value, raw parser.Expr, rhs *sqltype.Value) (*plTargetDatum, error) {
+func (s *StatementScope) preparePLTargetDatum(
+	f *proc.PLFrame,
+	checked proc.PLTarget,
+	current sqltype.Value,
+	raw parser.Expr,
+	rhs *sqltype.Value,
+) (*plTargetDatum, error) {
 	variable := f.Program.Variables[checked.Slot]
 	if current.Type() == nil {
 		d := sqlstate.New("55000", fmt.Sprintf("record %q is not assigned yet", variable.Name))
@@ -97,7 +117,10 @@ func (s *StatementScope) preparePLTargetDatum(f *proc.PLFrame, checked proc.PLTa
 		e.Mu.Unlock()
 		return nil, err
 	}
-	prepared := &plTargetDatum{current: current, assignment: analyze.PLAssignment{Usage: usage, Current: current, Steps: checked.Steps, Name: variable.Name, Pos: pos, Raw: raw}}
+	prepared := &plTargetDatum{
+		current:    current,
+		assignment: analyze.PLAssignment{Usage: usage, Current: current, Steps: checked.Steps, Name: variable.Name, Pos: pos, Raw: raw},
+	}
 	if checked.Steps[0].Field != nil {
 		// Leading RECFIELD is the semantic datum; publish only this ancestor.
 		prepared.prefix, err = binder.BindAssignmentTarget(catalog.Column{Name: variable.Name, Usage: usage}, checked.Steps[:1], pos)
@@ -125,7 +148,16 @@ func (s *StatementScope) preparePLTargetDatum(f *proc.PLFrame, checked proc.PLTa
 		return nil, &plan.PLAssignmentPlanningError{Err: err}
 	}
 	s.RoutineAuth = auth
-	prepared.evaluation = exec.Context{EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: HostOf(s), Catalog: auth.Catalog, Input: binder.Input, Output: s.Output}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth}}
+	prepared.evaluation = exec.Context{
+		EvalStatement: exec.EvalStatement{
+			Context: s.ActivateRuntime(s.executionContext()),
+			Host:    HostOf(s),
+			Catalog: auth.Catalog,
+			Input:   binder.Input,
+			Output:  s.Output,
+		},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: &auth},
+	}
 	prepared.evaluation.Input.DomainChecks = &prepared.evaluation
 	return prepared, nil
 }

@@ -14,7 +14,14 @@ import (
 
 // invokeRefint receives only an admitted native invocation. Its borrowed rows
 // and literal arguments never escape this call or enter a retained SQL plan.
-func invokeRefint[A tsearch.Authority[A]](h Host[A], d *catalog.Procedure, relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next, old []sqltype.Value) error {
+func invokeRefint[A tsearch.Authority[A]](
+	h Host[A],
+	d *catalog.Procedure,
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	next, old []sqltype.Value,
+) error {
 	previousAtomic := h.SetRoutineAtomic(true)
 	defer h.SetRoutineAtomic(previousAtomic)
 	read := refintCatalog(h)
@@ -90,7 +97,13 @@ func refintPrimary[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation
 		return err
 	}
 	if count == 0 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "09000", Message: "tuple references non-existent key", Detail: fmt.Sprintf("Trigger \"%s\" found tuple referencing non-existent key in \"%s\".", p.Name, remote)}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "09000",
+			Message:             "tuple references non-existent key",
+			Detail:              fmt.Sprintf("Trigger \"%s\" found tuple referencing non-existent key in \"%s\".", p.Name, remote),
+		}
 	}
 	return nil
 }
@@ -105,7 +118,13 @@ func refintLiteral(value string) string {
 	}
 	return prefix + "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }
-func refintForeign[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation, p stored.TriggerParts, event stored.TriggerEvent, next, old []sqltype.Value) error {
+func refintForeign[A tsearch.Authority[A]](
+	h Host[A],
+	relation *catalog.Relation,
+	p stored.TriggerParts,
+	event stored.TriggerEvent,
+	next, old []sqltype.Value,
+) error {
 	args := p.Arguments
 	total := len(args)
 	ctx := h.Context()
@@ -240,7 +259,15 @@ func refintForeign[A tsearch.Authority[A]](h Host[A], relation *catalog.Relation
 		} else if event == stored.TriggerUpdate {
 			verb = "are updated"
 		}
-		h.Operation().EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf("%s: %d tuple(s) of %s %s", p.Name, count, remotes[ref], verb)})
+		h.Operation().EmitNotice(
+			session.LevelNotice,
+			sqlstate.Error{
+				Severity:            "NOTICE",
+				SeverityUnlocalized: "NOTICE",
+				Code:                "00000",
+				Message:             fmt.Sprintf("%s: %d tuple(s) of %s %s", p.Name, count, remotes[ref], verb),
+			},
+		)
 	}
 	return nil
 }

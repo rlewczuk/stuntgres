@@ -95,7 +95,12 @@ func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementSco
 		return nil, err
 	}
 	changes := scope.PendingCatalog().Clone()
-	capture := session.JournalCapture{Journal: changes, Candidate: &stage.Candidate, Committed: e.Catalog.State, Current: e.PrivateCatalogLocked(scope.PendingCatalog()).State()}
+	capture := session.JournalCapture{
+		Journal:   changes,
+		Candidate: &stage.Candidate,
+		Committed: e.Catalog.State,
+		Current:   e.PrivateCatalogLocked(scope.PendingCatalog()).State(),
+	}
 	if err := capture.ObserveCandidate(); err != nil {
 		return nil, err
 	}
@@ -158,9 +163,26 @@ func prepareExtensionStageChangesLocked(e *core.Engine, scope *core.StatementSco
 		roleRevision = changes.RolesBase.Revision
 	}
 	for _, observed := range namespaces {
-		changes.AddFence(extensionAuthorityFence{observation: extension.AuthorityObservation{Roles: roleRevision, NamespaceAddress: observed.Address, Namespace: observed.Predecessor, Database: stage.DatabasePredecessor}})
+		changes.AddFence(
+			extensionAuthorityFence{
+				observation: extension.AuthorityObservation{
+					Roles:            roleRevision,
+					NamespaceAddress: observed.Address,
+					Namespace:        observed.Predecessor,
+					Database:         stage.DatabasePredecessor,
+				},
+			},
+		)
 	}
-	stage.FinishAuthority = &session.CatalogAuthority{Session: scope.Op.Session, Authorization: stage.AuthRevision, Roles: stage.RoleRevision, Ref: ids.ObjectRef{Address: e.Catalog.Owner.DatabaseAddress()}, Descriptor: stage.DatabasePredecessor, DatabaseAuthority: stage.DatabaseAuthority, DatabasePredecessor: stage.DatabasePredecessor}
+	stage.FinishAuthority = &session.CatalogAuthority{
+		Session:             scope.Op.Session,
+		Authorization:       stage.AuthRevision,
+		Roles:               stage.RoleRevision,
+		Ref:                 ids.ObjectRef{Address: e.Catalog.Owner.DatabaseAddress()},
+		Descriptor:          stage.DatabasePredecessor,
+		DatabaseAuthority:   stage.DatabaseAuthority,
+		DatabasePredecessor: stage.DatabasePredecessor,
+	}
 	return changes, nil
 }
 

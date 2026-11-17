@@ -82,7 +82,16 @@ func (e *Engine) endPreflight(op *session.Operation) error {
 	return PublishOperationLocked(e, op)
 }
 
-func (e *Engine) endAdmitted(op *session.Operation, t *session.TransactionOwner, ref ids.TxRef, commit bool, restart transactionRestart, sqlEnd bool, nextStart time.Time, scope *StatementScope) (EndResult, error) {
+func (e *Engine) endAdmitted(
+	op *session.Operation,
+	t *session.TransactionOwner,
+	ref ids.TxRef,
+	commit bool,
+	restart transactionRestart,
+	sqlEnd bool,
+	nextStart time.Time,
+	scope *StatementScope,
+) (EndResult, error) {
 	chain := restart != restartNone
 	// Registration can fail. A short replacement fence keeps the prospective
 	// ticket's epoch current through installation, without a lifetime fence.

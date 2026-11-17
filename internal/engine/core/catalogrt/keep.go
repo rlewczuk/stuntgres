@@ -27,7 +27,15 @@ type KeepQuery struct {
 // pgcatalog.KeyColumns use one, and only for the leaves of the SELECT being
 // captured: nested view and policy captures number their occurrences
 // separately. locks is the capture's lock context.
-func (q *KeepQuery) Keep(ctx context.Context, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, leaves []exec.Leaf, i int, mark plan.RowMark, locks *exec.LockContext) pgcatalog.Keep {
+func (q *KeepQuery) Keep(
+	ctx context.Context,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	leaves []exec.Leaf,
+	i int,
+	mark plan.RowMark,
+	locks *exec.LockContext,
+) pgcatalog.Keep {
 	leaf := leaves[i]
 	if q == nil || mark.Mode != 0 || !sameLeafTables(q.Leaves, leaves) {
 		return pgcatalog.Keep{}
@@ -57,7 +65,15 @@ func (q *KeepQuery) ScalarStatsReadSuppressed(leaves []exec.Leaf, i int, mark pl
 // RejectsInput proves that this SELECT cannot demand its single catalog input.
 // It mirrors the executor's direct WHERE proof before eager catalog capture;
 // unsupported topology keeps ordinary capture and all its demanded errors.
-func (q *KeepQuery) RejectsInput(ctx context.Context, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, leaves []exec.Leaf, i int, mark plan.RowMark, locks *exec.LockContext) (bool, error) {
+func (q *KeepQuery) RejectsInput(
+	ctx context.Context,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	leaves []exec.Leaf,
+	i int,
+	mark plan.RowMark,
+	locks *exec.LockContext,
+) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}

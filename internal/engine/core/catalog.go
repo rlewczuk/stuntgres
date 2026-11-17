@@ -259,7 +259,15 @@ func (s *CatalogStage) ReplaceDescriptor(d catalog.Descriptor, synchronize, pres
 }
 
 // AlterRelation couples a same-identity revision with an immutable storage root.
-func (s *CatalogStage) AlterRelation(ctx context.Context, ref ids.ObjectRef, d *catalog.Relation, original, replacement *storage.Relation, observedLength int, observedGeneration uint64, observedEnds *storage.DeletionRoot) error {
+func (s *CatalogStage) AlterRelation(
+	ctx context.Context,
+	ref ids.ObjectRef,
+	d *catalog.Relation,
+	original, replacement *storage.Relation,
+	observedLength int,
+	observedGeneration uint64,
+	observedEnds *storage.DeletionRoot,
+) error {
 	if s == nil || s.Owner == nil || s.Lifecycle != CatalogOpen || s.Invalid != nil {
 		return fmt.Errorf("stuntgres: invalid catalog stage")
 	}
@@ -274,11 +282,24 @@ func (s *CatalogStage) AlterRelation(ctx context.Context, ref ids.ObjectRef, d *
 	if s.Drop.terminalCleanup && ok && old.Revision() == ids.DefinitionRevision(^uint64(0)) {
 		validRevision = d != nil && d != old && d.Revision() == old.Revision()
 	}
-	if !ok || ref.Address.SubID != 0 || d == nil || d.Address() != old.Address() || d.Namespace() != old.Namespace() || d.Name() != old.Name() || !validRevision || original == nil || replacement == nil || e.StageStorageLocked(s, ref.Address) != original {
+	if !ok ||
+		ref.Address.SubID != 0 ||
+		d == nil ||
+		d.Address() != old.Address() ||
+		d.Namespace() != old.Namespace() ||
+		d.Name() != old.Name() ||
+		!validRevision ||
+		original == nil ||
+		replacement == nil ||
+		e.StageStorageLocked(s, ref.Address) != original {
 		e.Mu.Unlock()
 		return catalog.Conflict{}
 	}
-	if len(original.Versions) != observedLength || len(replacement.Versions) != observedLength || original.Generation != observedGeneration || original.Ends != observedEnds || replacement.Ends != observedEnds {
+	if len(original.Versions) != observedLength ||
+		len(replacement.Versions) != observedLength ||
+		original.Generation != observedGeneration ||
+		original.Ends != observedEnds ||
+		replacement.Ends != observedEnds {
 		e.Mu.Unlock()
 		return catalog.Conflict{}
 	}
@@ -310,7 +331,16 @@ func (s *CatalogStage) AlterRelation(ctx context.Context, ref ids.ObjectRef, d *
 	if s.RowShapes == nil {
 		s.RowShapes = make(map[ids.ObjectAddress]storage.RowShape)
 	}
-	s.RowShapes[ref.Address] = storage.RowShape{Original: original, Root: beforeRows, Replacement: replacement, ObservedLength: observedLength, ObservedEnds: observedEnds, ObservedVisibility: observedVisibility, ObservedAuxiliary: observedAuxiliary, Generation: observedGeneration}
+	s.RowShapes[ref.Address] = storage.RowShape{
+		Original:           original,
+		Root:               beforeRows,
+		Replacement:        replacement,
+		ObservedLength:     observedLength,
+		ObservedEnds:       observedEnds,
+		ObservedVisibility: observedVisibility,
+		ObservedAuxiliary:  observedAuxiliary,
+		Generation:         observedGeneration,
+	}
 	return nil
 }
 
@@ -396,7 +426,10 @@ func (provider *DropProvider) removeObjectLocked(ref ids.ObjectRef, namespace bo
 		provider.removedRowType(row.Address())
 		for _, id := range []sqltype.ID{r.RowType, row.Array} {
 			if id != 0 {
-				if err := provider.removeObjectLocked(provider.Owner.Catalog.Domain.Ref(provider.Base.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(id)}), false); err != nil {
+				if err := provider.removeObjectLocked(
+					provider.Owner.Catalog.Domain.Ref(provider.Base.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(id)}),
+					false,
+				); err != nil {
 					return err
 				}
 			}

@@ -85,7 +85,12 @@ func (h DDLHost) AllocateReplicationOrigin() (ids.OID, error) {
 	if h.E.Cluster.origins.reservations == nil {
 		h.E.Cluster.origins.reservations = make(map[ids.OID]replicationOriginReservation)
 	}
-	h.E.Cluster.origins.reservations[id] = replicationOriginReservation{Ref: ref, Address: ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id}, Stage: stage, SubscriptionDatabase: h.E.Catalog.DatabaseAddress()}
+	h.E.Cluster.origins.reservations[id] = replicationOriginReservation{
+		Ref:                  ref,
+		Address:              ids.ObjectAddress{ClassID: ids.ReplicationOriginClassID, ObjectID: id},
+		Stage:                stage,
+		SubscriptionDatabase: h.E.Catalog.DatabaseAddress(),
+	}
 	stage.replicationOrigins = append(stage.replicationOrigins, id)
 	return id, nil
 }
@@ -133,7 +138,9 @@ func (e *Engine) reconcileStatementReplicationOriginsLocked(t *session.Transacti
 		}
 		retained := journalOwnsReplicationOrigin(t.Catalog, id, reservation.Address) || journalOwnsReplicationOrigin(statement, id, reservation.Address)
 		for _, mark := range t.Savepoints {
-			retained = retained || journalOwnsReplicationOrigin(mark.Catalog, id, reservation.Address) || journalOwnsReplicationOrigin(mark.StatementCatalog, id, reservation.Address)
+			retained = retained ||
+				journalOwnsReplicationOrigin(mark.Catalog, id, reservation.Address) ||
+				journalOwnsReplicationOrigin(mark.StatementCatalog, id, reservation.Address)
 		}
 		if !retained {
 			delete(e.Cluster.origins.reservations, id)

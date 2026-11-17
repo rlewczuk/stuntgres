@@ -25,7 +25,12 @@ func captureVacuumLocked(e *core.Engine, s *core.StatementScope, target vacuumHe
 		return c, false, err
 	}
 	d, ok := auth.Catalog.Relation(target.ref.Address)
-	if !ok || target.ref.Epoch != auth.Catalog.Epoch() || d.Name() != target.relation.Name() || d.Namespace() != target.relation.Namespace() || !index.SameRelationRowShape(d, target.relation) || e.Storage.Relations[d.Address()] != target.store {
+	if !ok ||
+		target.ref.Epoch != auth.Catalog.Epoch() ||
+		d.Name() != target.relation.Name() ||
+		d.Namespace() != target.relation.Namespace() ||
+		!index.SameRelationRowShape(d, target.relation) ||
+		e.Storage.Relations[d.Address()] != target.store {
 		return c, false, ids.ErrCatalogReplaced
 	}
 	allowed, err := table.VacuumAllowed(s.Op.Context(), auth.View, auth, d)
@@ -39,7 +44,20 @@ func captureVacuumLocked(e *core.Engine, s *core.StatementScope, target vacuumHe
 	if err != nil {
 		return c, false, err
 	}
-	c = table.VacuumCapture{Rows: target.store.Versions, Ends: target.store.Ends, Retained: target.store.Retained, Discarded: target.store.Discarded, Headers: target.store.Headers, Visibility: target.store.Visibility, Generation: target.store.Generation, Frontier: e.Visibility.CommitSeq(), Cutoff: cutoff, Retire: e.Visibility.VacuumRetirementAllowedLocked(s.TxRef), Catalog: e.Catalog.State, Relation: d}
+	c = table.VacuumCapture{
+		Rows:       target.store.Versions,
+		Ends:       target.store.Ends,
+		Retained:   target.store.Retained,
+		Discarded:  target.store.Discarded,
+		Headers:    target.store.Headers,
+		Visibility: target.store.Visibility,
+		Generation: target.store.Generation,
+		Frontier:   e.Visibility.CommitSeq(),
+		Cutoff:     cutoff,
+		Retire:     e.Visibility.VacuumRetirementAllowedLocked(s.TxRef),
+		Catalog:    e.Catalog.State,
+		Relation:   d,
+	}
 	c.Auxiliary = target.store.Auxiliary
 	return c, true, nil
 }
@@ -90,7 +108,21 @@ func vacuumRelation(e *core.Engine, s *core.StatementScope, selected table.Vacuu
 	// Bind current storage/shape only now. Detached work still uses the same
 	// strict epoch, store, shape, root, index, rights and final-publication fences.
 	target := vacuumHeapTarget{selected.Ref, d, store}
-	first := table.VacuumCapture{Rows: store.Versions, Ends: store.Ends, Retained: store.Retained, Discarded: store.Discarded, Headers: store.Headers, Visibility: store.Visibility, KeepDead: o.SkipIndexCleanup, Generation: store.Generation, Frontier: e.Visibility.CommitSeq(), Cutoff: cutoff, Retire: e.Visibility.VacuumRetirementAllowedLocked(s.TxRef), Catalog: e.Catalog.State, Relation: d}
+	first := table.VacuumCapture{
+		Rows:       store.Versions,
+		Ends:       store.Ends,
+		Retained:   store.Retained,
+		Discarded:  store.Discarded,
+		Headers:    store.Headers,
+		Visibility: store.Visibility,
+		KeepDead:   o.SkipIndexCleanup,
+		Generation: store.Generation,
+		Frontier:   e.Visibility.CommitSeq(),
+		Cutoff:     cutoff,
+		Retire:     e.Visibility.VacuumRetirementAllowedLocked(s.TxRef),
+		Catalog:    e.Catalog.State,
+		Relation:   d,
+	}
 	first.Auxiliary = store.Auxiliary
 	if err := first.CaptureIndexesLocked(&e.Catalog.Owner, e.Storage.IndexRoots, true, s); err != nil {
 		e.Mu.Unlock()
@@ -103,7 +135,16 @@ func vacuumRelation(e *core.Engine, s *core.StatementScope, selected table.Vacuu
 	if e.Progress.VacuumByTx == nil {
 		e.Progress.VacuumByTx = make(map[ids.TxRef]core.VacuumProgress)
 	}
-	e.Progress.VacuumByTx[s.TxRef] = core.VacuumProgress{Fact: pgcatalog.VacuumProgressFact{PID: int64(s.Op.Session.SessionToken.ID()), Database: table.VacuumDatabaseOID(auth.Catalog), DatabaseName: s.Op.Session.DatabaseName, Relation: target.ref.Address.ObjectID, Phase: "initializing"}, Owner: auth.State.Authenticated}
+	e.Progress.VacuumByTx[s.TxRef] = core.VacuumProgress{
+		Fact: pgcatalog.VacuumProgressFact{
+			PID:          int64(s.Op.Session.SessionToken.ID()),
+			Database:     table.VacuumDatabaseOID(auth.Catalog),
+			DatabaseName: s.Op.Session.DatabaseName,
+			Relation:     target.ref.Address.ObjectID,
+			Phase:        "initializing",
+		},
+		Owner: auth.State.Authenticated,
+	}
 	e.Mu.Unlock()
 	ctx := s.ActivateRuntime(s.Op.Context())
 	defer endVacuumProgress(e, s.TxRef)

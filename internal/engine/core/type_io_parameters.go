@@ -31,7 +31,9 @@ func (s *StatementScope) borrowParameterInput(types []sqltype.Usage) (sqltype.In
 	if err != nil {
 		return sqltype.InputEnvironment{}, err
 	}
-	evaluation := &exec.Context{EvalStatement: exec.EvalStatement{Context: s.executionContext(), Host: HostOf(s), Catalog: auth.Catalog, Input: input, Output: s.Output}}
+	evaluation := &exec.Context{
+		EvalStatement: exec.EvalStatement{Context: s.executionContext(), Host: HostOf(s), Catalog: auth.Catalog, Input: input, Output: s.Output},
+	}
 	input.TypeIO, input.Conversion = evaluation, evaluation
 	return input, nil
 }

@@ -101,7 +101,11 @@ func (e *Engine) setupOriginSessionLocked(s *session.Session, read catalog.Read,
 }
 
 // Called after strict operands/live EXECUTE admission, before named-state dispatch.
-func (h *statementHost) replicationOriginSessionCall(kind functions.ReplicationOriginKind, values [2]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *statementHost) replicationOriginSessionCall(
+	kind functions.ReplicationOriginKind,
+	values [2]sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	s := h.scope()
 	e := s.Engine()
 	e.Mu.Lock()
@@ -144,7 +148,10 @@ func (h *statementHost) replicationOriginSessionCall(kind functions.ReplicationO
 			return sqltype.Value{}, err
 		}
 		if flush {
-			return sqltype.Value{}, sqlstate.New("0A000", "pg_replication_origin_session_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode")
+			return sqltype.Value{}, sqlstate.New(
+				"0A000",
+				"pg_replication_origin_session_progress with flush=true requires durable WAL flushing, which is unsupported in embedded mode",
+			)
 		}
 		if position := e.Cluster.origins.progress[c.id]; position != 0 {
 			return sqltype.PGLSNValue(result, position)
@@ -224,7 +231,13 @@ func (e *Engine) invalidateReplacedOriginSessionsLocked() {
 // Replacement shares this exact classification for ID exclusion, slot union,
 // collision preflight and physical-context retention, including active orphans.
 func (e *Engine) retainedPeerOriginSessionLocked(c *replicationOriginSession) bool {
-	if c == nil || c.id == 0 || e.Cluster.origins.owners[c.id] != c || c.token.Domain() != c.domain || !session.TokenAttached(c.token) || c.scope == (ids.ObjectAddress{}) || c.scope == e.Catalog.DatabaseAddress() {
+	if c == nil ||
+		c.id == 0 ||
+		e.Cluster.origins.owners[c.id] != c ||
+		c.token.Domain() != c.domain ||
+		!session.TokenAttached(c.token) ||
+		c.scope == (ids.ObjectAddress{}) ||
+		c.scope == e.Catalog.DatabaseAddress() {
 		return false
 	}
 	for store := range e.Cluster.Catalogs {

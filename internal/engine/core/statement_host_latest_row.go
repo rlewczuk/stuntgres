@@ -129,7 +129,19 @@ func (s *StatementScope) latestConflictUpdateRowLocked(e *Engine, r dml.RowReque
 	if !ok {
 		return dml.LatestRow{}, ids.ErrCatalogReplaced
 	}
-	latest, err := dml.LatestUpdateRow(dml.LatestRowSource{Store: store, OwnWrites: s.OwnWrites[ref.Address], StagedWrites: s.Stage.Rows[ref.Address], OwnDeletes: s.OwnDeletes[ref.Address], StagedDeletes: s.Stage.Deletes[ref.Address], CommitSeq: e.Visibility.CommitSeq(), Stable: s.Owner.Isolation.Stable(), Frontier: s.Owner.Frontier}, r)
+	latest, err := dml.LatestUpdateRow(
+		dml.LatestRowSource{
+			Store:         store,
+			OwnWrites:     s.OwnWrites[ref.Address],
+			StagedWrites:  s.Stage.Rows[ref.Address],
+			OwnDeletes:    s.OwnDeletes[ref.Address],
+			StagedDeletes: s.Stage.Deletes[ref.Address],
+			CommitSeq:     e.Visibility.CommitSeq(),
+			Stable:        s.Owner.Isolation.Stable(),
+			Frontier:      s.Owner.Frontier,
+		},
+		r,
+	)
 	if err != nil {
 		return dml.LatestRow{}, err
 	}

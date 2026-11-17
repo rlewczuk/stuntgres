@@ -82,10 +82,22 @@ func SQLRoutineFinalError(result sqltype.Usage, names ...func(sqltype.ID) string
 	if len(names) != 0 {
 		name = names[0]
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "return type mismatch in function declared to return " + proc.ResultDiagnosticName(result.Type, name), Detail: "Function's final statement must be SELECT or INSERT/UPDATE/DELETE/MERGE RETURNING."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42P13",
+		Message:             "return type mismatch in function declared to return " + proc.ResultDiagnosticName(result.Type, name),
+		Detail:              "Function's final statement must be SELECT or INSERT/UPDATE/DELETE/MERGE RETURNING.",
+	}
 }
 
-func ValidateSQLRoutineTerminal(statement parser.Statement, b analyze.Binding, result sqltype.Usage, auth AuthorizationView, definition *proc.Definition) (proc.ResultPlan, error) {
+func ValidateSQLRoutineTerminal(
+	statement parser.Statement,
+	b analyze.Binding,
+	result sqltype.Usage,
+	auth AuthorizationView,
+	definition *proc.Definition,
+) (proc.ResultPlan, error) {
 	// CREATE/Restore may supply the catalog's declaration-only RECORD.
 	// Only that admitted identity becomes a private executable result usage;
 	// shaped records and foreign same-OID descriptors retain their own checks.

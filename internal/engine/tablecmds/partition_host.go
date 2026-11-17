@@ -21,7 +21,12 @@ import (
 // and never waits.
 var _ partition.Host = TableHost{}
 
-func (h TableHost) BindKeyExpression(a ddl.Authority, d *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) (*catalog.DerivedIndexKey, []int, error) {
+func (h TableHost) BindKeyExpression(
+	a ddl.Authority,
+	d *catalog.Relation,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+) (*catalog.DerivedIndexKey, []int, error) {
 	auth := core.DDLAuthorityOf(a)
 	ref := h.E.Catalog.Domain.Ref(auth.Catalog.Epoch(), d.Address())
 	namespace := analyze.RelationNamespace(auth.Catalog, d, ref, 0)
@@ -33,7 +38,10 @@ func (h TableHost) BindKeyExpression(a ddl.Authority, d *catalog.Relation, raw p
 	if err != nil {
 		return nil, nil, err
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: h.Op.Context(), Input: binder.Input, Catalog: auth.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: h.Op.Context(), Input: binder.Input, Catalog: auth.Catalog},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	planned, _, err := exec.PreflightCoercionsWithPolicy(&evaluation, node, true)
 	if err != nil {
 		return nil, nil, err
@@ -84,7 +92,11 @@ func (b PartitionBoundBinder) BindBound(datum parser.PartitionDatum, key catalog
 		}
 		coercionPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Assignment)
 		if err != nil {
-			return nil, expr.ErrorAt("42804", fmt.Sprintf(`specified value cannot be cast to type %s for column "%s"`, key.Usage.Type.DiagnosticName(), key.Label), datum.Pos)
+			return nil, expr.ErrorAt(
+				"42804",
+				fmt.Sprintf(`specified value cannot be cast to type %s for column "%s"`, key.Usage.Type.DiagnosticName(), key.Label),
+				datum.Pos,
+			)
 		}
 		info.Property = analyze.CoercionProperties(input, coercionPlan)
 		node = analyze.RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Assignment})

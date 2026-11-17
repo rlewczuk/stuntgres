@@ -82,7 +82,14 @@ func captureTextSearchInput[A Authority[A]](h Host[A], ctx context.Context, expl
 }
 
 // Debug is ts_debug's rows for text.
-func Debug[A Authority[A]](h Host[A], ctx context.Context, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (rows []sqltype.Value, err error) {
+func Debug[A Authority[A]](
+	h Host[A],
+	ctx context.Context,
+	explicit bool,
+	value sqltype.Value,
+	text string,
+	result *sqltype.Descriptor,
+) (rows []sqltype.Value, err error) {
 	// Provider failures arise inside the actual SQL-standard debug statement,
 	// after caller argument evaluation. Preserve its frame without mutating errors.
 	defer func() { err = exec.SQLRoutineStatementContext(err, "ts_debug", 1) }()
@@ -162,7 +169,17 @@ func Debug[A Authority[A]](h Host[A], ctx context.Context, explicit bool, value 
 			recognized = recognized || lexical.Recognized
 		}
 		descriptor := types[token.ID-1]
-		row, err := sqltype.OwnedCompositeValue(result, []sqltype.Value{sqltype.String(result.CompositeMember(0).Usage.Type, descriptor.Alias), sqltype.String(result.CompositeMember(1).Usage.Type, descriptor.Description), sqltype.String(result.CompositeMember(2).Usage.Type, token.Text), array, dictionary, lexemes})
+		row, err := sqltype.OwnedCompositeValue(
+			result,
+			[]sqltype.Value{
+				sqltype.String(result.CompositeMember(0).Usage.Type, descriptor.Alias),
+				sqltype.String(result.CompositeMember(1).Usage.Type, descriptor.Description),
+				sqltype.String(result.CompositeMember(2).Usage.Type, token.Text),
+				array,
+				dictionary,
+				lexemes,
+			},
+		)
 		if err != nil {
 			return nil, err
 		}

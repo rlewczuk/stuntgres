@@ -59,9 +59,18 @@ func ImportPendingDetaches(e *core.Engine, ctx context.Context, op *session.Oper
 		}
 		parent, pok := pendingReplayRelation(auth.Catalog, r.ParentSchema, r.ParentTable)
 		child, cok := pendingReplayRelation(auth.Catalog, r.ChildSchema, r.ChildTable)
-		if !pok || !cok || parent.Partition == nil || (child.RelationKind != catalog.TableRelation && child.RelationKind != catalog.PartitionedRelation) ||
-			child.Membership == nil || child.Membership.DetachPending || child.Membership.DefaultBound || parent.Partition.DefaultChild != (ids.ObjectAddress{}) ||
-			child.Membership.Parent != parent.Address() || parents[parent.Address()] || children[child.Address()] || partition.PendingChild(auth.Catalog, parent) != nil {
+		if !pok ||
+			!cok ||
+			parent.Partition == nil ||
+			(child.RelationKind != catalog.TableRelation && child.RelationKind != catalog.PartitionedRelation) ||
+			child.Membership == nil ||
+			child.Membership.DetachPending ||
+			child.Membership.DefaultBound ||
+			parent.Partition.DefaultChild != (ids.ObjectAddress{}) ||
+			child.Membership.Parent != parent.Address() ||
+			parents[parent.Address()] ||
+			children[child.Address()] ||
+			partition.PendingChild(auth.Catalog, parent) != nil {
 			err = invalid()
 			break
 		}

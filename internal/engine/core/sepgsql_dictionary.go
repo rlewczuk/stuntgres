@@ -50,11 +50,23 @@ func (h *statementHost) EnterDictionaryCallback(binding catalog.DictionaryCallba
 }
 func validateDictionaryCallback(view catalog.Read, binding catalog.DictionaryCallback) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid original dictionary callback binding") }
-	if view.CatalogOwner() == nil || binding.Read.CatalogOwner() != view.CatalogOwner() || binding.Read.Domain() != view.Domain() || binding.Read.Epoch() != view.Epoch() || binding.Dictionary == nil || binding.Template == nil || binding.Helper == nil {
+	if view.CatalogOwner() == nil ||
+		binding.Read.CatalogOwner() != view.CatalogOwner() ||
+		binding.Read.Domain() != view.Domain() ||
+		binding.Read.Epoch() != view.Epoch() ||
+		binding.Dictionary == nil ||
+		binding.Template == nil ||
+		binding.Helper == nil {
 		return invalid()
 	}
 	d, t, p := binding.Dictionary, binding.Template, binding.Helper
-	if binding.Read.Get(d.Address()) != d || binding.Read.Get(t.Address()) != t || binding.Read.Get(p.Address()) != p || view.Get(d.Address()) != d || view.Get(t.Address()) != t || view.Get(p.Address()) != p || d.Template != t.Address() {
+	if binding.Read.Get(d.Address()) != d ||
+		binding.Read.Get(t.Address()) != t ||
+		binding.Read.Get(p.Address()) != p ||
+		view.Get(d.Address()) != d ||
+		view.Get(t.Address()) != t ||
+		view.Get(p.Address()) != p ||
+		d.Template != t.Address() {
 		return ids.ErrCatalogReplaced
 	}
 	expected := t.Init

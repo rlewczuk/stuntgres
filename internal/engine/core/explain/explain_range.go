@@ -59,7 +59,14 @@ type rangeWrite struct {
 }
 
 func (c *rangeCapture) environment(a access.View, leaves []exec.Leaf, invoker authorization.PrincipalRef, inherited *rangeEnvironment) *rangeEnvironment {
-	env := &rangeEnvironment{auth: a, invoker: invoker, leaves: leaves, queries: make(map[rangeQueryKey]*rangeScope), frames: make(map[rangeCoordinate]*rangeScope), demand: rangeDemandContext{executableRead: true}}
+	env := &rangeEnvironment{
+		auth:    a,
+		invoker: invoker,
+		leaves:  leaves,
+		queries: make(map[rangeQueryKey]*rangeScope),
+		frames:  make(map[rangeCoordinate]*rangeScope),
+		demand:  rangeDemandContext{executableRead: true},
+	}
 	if inherited == nil {
 		env.producers = make(map[*plan.CTEDefinition]*rangeScope)
 		env.declarations = make(map[*plan.CTEDefinition]rangeDeclaration)
@@ -72,7 +79,12 @@ func (c *rangeCapture) environment(a access.View, leaves []exec.Leaf, invoker au
 func (c *rangeCapture) scope(kind string, parent *rangeScope, owner map[string]any) *rangeScope {
 	scopes := c.document["Scopes"].([]any)
 	id := len(scopes) + 1
-	s := &rangeScope{id: id, value: map[string]any{"Scope ID": id, "Kind": kind, "Entries": []any{}}, nodes: make(map[plan.Node]map[string]any), sources: make(map[int]map[string]any)}
+	s := &rangeScope{
+		id:      id,
+		value:   map[string]any{"Scope ID": id, "Kind": kind, "Entries": []any{}},
+		nodes:   make(map[plan.Node]map[string]any),
+		sources: make(map[int]map[string]any),
+	}
 	if parent != nil {
 		s.value["Parent Scope ID"] = parent.id
 	}
@@ -109,7 +121,10 @@ func (c *rangeCapture) relation(e map[string]any, a access.View, ref ids.ObjectR
 	if !ok {
 		return ids.ErrCatalogReplaced
 	}
-	e["Relation OID"], e["Schema"], e["Relation Name"], e["Relation Kind"] = uint32(ref.Address.ObjectID), namespace.Name(), relation.Name(), pgcatalog.ClassKind(a.Catalog, relation)
+	e["Relation OID"], e["Schema"], e["Relation Name"], e["Relation Kind"] = uint32(ref.Address.ObjectID), namespace.Name(), relation.Name(), pgcatalog.ClassKind(
+		a.Catalog,
+		relation,
+	)
 	e["Role"], e["Required Permissions"] = role, []any{}
 	return nil
 }
@@ -218,7 +233,11 @@ func (c *rangeCapture) binding(s *rangeScope, a access.View, statement parser.St
 		if err := c.relation(e, a, logical.Ref, "target"); err != nil {
 			return err
 		}
-		if err := analyze.BindingRequirements(logical, statement, func(req analyze.Requirement) error { return c.permission(e, a, a.State.CurrentUser, req) }); err != nil {
+		if err := analyze.BindingRequirements(
+			logical,
+			statement,
+			func(req analyze.Requirement) error { return c.permission(e, a, a.State.CurrentUser, req) },
+		); err != nil {
 			return err
 		}
 		if binding.ViewWrite != nil {
@@ -272,7 +291,14 @@ func (c *rangeCapture) binding(s *rangeScope, a access.View, statement parser.St
 	return nil
 }
 
-func (c *rangeCapture) view(s *rangeScope, e map[string]any, env *rangeEnvironment, relation *catalog.Relation, mark plan.RowMark, demand rangeDemandContext) error {
+func (c *rangeCapture) view(
+	s *rangeScope,
+	e map[string]any,
+	env *rangeEnvironment,
+	relation *catalog.Relation,
+	mark plan.RowMark,
+	demand rangeDemandContext,
+) error {
 	if c.viewPath[relation.Address()] {
 		return fmt.Errorf("stuntgres: recursive stored EXPLAIN source")
 	}
@@ -303,7 +329,14 @@ func (c *rangeCapture) view(s *rangeScope, e map[string]any, env *rangeEnvironme
 	return c.queryNodes(child, next, definition.Query().Root)
 }
 
-func (c *rangeCapture) writeLayer(parent *rangeScope, owner map[string]any, env *rangeEnvironment, b analyze.Binding, statement parser.Statement, index int) error {
+func (c *rangeCapture) writeLayer(
+	parent *rangeScope,
+	owner map[string]any,
+	env *rangeEnvironment,
+	b analyze.Binding,
+	statement parser.Statement,
+	index int,
+) error {
 	w := view.ViewWriteOf(b.ViewWrite)
 	if index >= len(w.Layers) {
 		return nil

@@ -31,7 +31,13 @@ type routineInquiry struct {
 	runtime catalogrt.Runtime
 }
 
-func deparseRoutine(h CatalogHost, c *exec.Context, signature functions.DeparseSignature, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func deparseRoutine(
+	h CatalogHost,
+	c *exec.Context,
+	signature functions.DeparseSignature,
+	value sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	id, err := value.OID()
 	if err != nil {
 		return sqltype.Value{}, err
@@ -45,8 +51,26 @@ func deparseRoutine(h CatalogHost, c *exec.Context, signature functions.DeparseS
 		return sqltype.Value{}, sqlstate.New("42809", fmt.Sprintf("\"%s\" is an aggregate function", d.Name()))
 	}
 	in := h.DeparseInputs()
-	r := routineInquiry{Deparser: stored.Deparser{Catalog: view, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner, RoutineDeclaration: true}}
-	r.runtime = catalogrt.Runtime{View: h.DeparseView(), Presentation: stored.Presentation{Deparse: true, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner}}
+	r := routineInquiry{
+		Deparser: stored.Deparser{
+			Catalog:            view,
+			Path:               in.Path,
+			Output:             in.Output,
+			NonstandardStrings: in.NonstandardStrings,
+			TemporaryOwner:     in.TemporaryOwner,
+			RoutineDeclaration: true,
+		},
+	}
+	r.runtime = catalogrt.Runtime{
+		View: h.DeparseView(),
+		Presentation: stored.Presentation{
+			Deparse:            true,
+			Path:               in.Path,
+			Output:             in.Output,
+			NonstandardStrings: in.NonstandardStrings,
+			TemporaryOwner:     in.TemporaryOwner,
+		},
+	}
 	var text string
 	switch signature {
 	case functions.DeparseFunctionArguments, functions.DeparseFunctionIdentityArguments:

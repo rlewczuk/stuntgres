@@ -15,7 +15,14 @@ import (
 
 // Consume Engine.mu like the canonical ALTER executor. The existing binder,
 // recursive virtual-index producer, validator and Finish overlay own all effects.
-func executePartitionUniqueReplayAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, raw *parser.AlterTable, table *catalog.Relation) (core.Result, error) {
+func executePartitionUniqueReplayAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	raw *parser.AlterTable,
+	table *catalog.Relation,
+) (core.Result, error) {
 	ref := e.Catalog.Domain.Ref(auth.Catalog.Epoch(), table.Address())
 	origin := core.OperationReplayOrZero(op).Execution.PartitionUnique
 	e.Mu.Unlock()
@@ -58,7 +65,14 @@ func executePartitionUniqueReplayAndUnlock(e *core.Engine, scope *core.Statement
 
 // stagePartitionUniqueReplayLocked is the lock window of executePartitionUniqueReplayAndUnlock.
 // Engine.Mu is held on entry and on every return.
-func stagePartitionUniqueReplayLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, raw *parser.AlterTable, table *catalog.Relation, origin *partition.UniqueReplay) (*core.CatalogStage, core.AuthorizationView, error) {
+func stagePartitionUniqueReplayLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	raw *parser.AlterTable,
+	table *catalog.Relation,
+	origin *partition.UniqueReplay,
+) (*core.CatalogStage, core.AuthorizationView, error) {
 	var auth core.AuthorizationView
 	auth, err := e.StatementAuthorizationLocked(op, raw)
 	if err == nil && !core.PartitionUniqueReplayAllowed(op, auth, raw, table) {

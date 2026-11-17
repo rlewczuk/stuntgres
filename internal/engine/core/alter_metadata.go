@@ -21,7 +21,11 @@ type AlterMetadataPhase struct {
 	sources map[ids.ObjectAddress]session.StorageReadFence
 }
 
-func (e *Engine) PublishAlterMetadata(scope *StatementScope, stage *CatalogStage, parents, validityOnly map[ids.ObjectAddress]bool) (AlterMetadataPhase, error) {
+func (e *Engine) PublishAlterMetadata(
+	scope *StatementScope,
+	stage *CatalogStage,
+	parents, validityOnly map[ids.ObjectAddress]bool,
+) (AlterMetadataPhase, error) {
 	stage.deferredAlterRows = parents
 	if err := scope.AcquireDefinitionProviders(stage); err != nil {
 		return AlterMetadataPhase{}, err
@@ -141,7 +145,13 @@ func AlterPhysicalProofLocked(phase AlterMetadataPhase, current catalog.Read, pa
 	return nil
 }
 
-func (e *Engine) BeginAlterPhysical(scope *StatementScope, phase AlterMetadataPhase, parent ids.ObjectAddress, source *storage.Relation, rewriteReason int32) (AuthorizationView, *CatalogStage, error) {
+func (e *Engine) BeginAlterPhysical(
+	scope *StatementScope,
+	phase AlterMetadataPhase,
+	parent ids.ObjectAddress,
+	source *storage.Relation,
+	rewriteReason int32,
+) (AuthorizationView, *CatalogStage, error) {
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err == nil {
@@ -233,7 +243,11 @@ func (e *Engine) AdvanceAlterGrantsLocked(scope *StatementScope, targets map[ids
 // The selector either leaves an existing admission alone or supplies its proven
 // successor. Callers prove every transition first; this transfer cannot fail.
 // Engine.Mu and the publication owner's locks protect both passes.
-func (e *Engine) visitRelationGrantsLocked(scope *StatementScope, changes *session.Journal, selectNext func(ids.ObjectRef, catalog.Descriptor, *storage.Relation) *catalog.Relation) {
+func (e *Engine) visitRelationGrantsLocked(
+	scope *StatementScope,
+	changes *session.Journal,
+	selectNext func(ids.ObjectRef, catalog.Descriptor, *storage.Relation) *catalog.Relation,
+) {
 	advance := func(m *StatementMutation) {
 		if next := selectNext(m.LockedRef, m.LockedDescriptor, m.LockedStorage); next != nil {
 			m.LockedDescriptor = next
@@ -276,7 +290,12 @@ func (e *Engine) validateCatalogStageGrantsLocked(scope *StatementScope, stage *
 		if !replaced {
 			return nil
 		}
-		if ref.Domain() != e.Catalog.Domain || ref.Domain() != stage.Base.Domain() || ref.Epoch != stage.Base.Epoch() || ref.Epoch != source.Epoch() || ref.Epoch != installed.Epoch() || ref.Epoch != e.Catalog.State.Epoch() {
+		if ref.Domain() != e.Catalog.Domain ||
+			ref.Domain() != stage.Base.Domain() ||
+			ref.Epoch != stage.Base.Epoch() ||
+			ref.Epoch != source.Epoch() ||
+			ref.Epoch != installed.Epoch() ||
+			ref.Epoch != e.Catalog.State.Epoch() {
 			err = ids.ErrCatalogReplaced
 			return nil
 		}

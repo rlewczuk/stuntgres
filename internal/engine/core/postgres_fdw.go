@@ -77,7 +77,13 @@ func postgresBoolean(options []catalog.ForeignOption, name string, fallback bool
 	return fallback
 }
 func postgresPasswordError(post bool) error {
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2F003", Message: "password or GSSAPI delegated credentials required", Detail: "Non-superusers must delegate GSSAPI credentials, provide a password, or enable SCRAM pass-through in user mapping."}
+	d := &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "2F003",
+		Message:             "password or GSSAPI delegated credentials required",
+		Detail:              "Non-superusers must delegate GSSAPI credentials, provide a password, or enable SCRAM pass-through in user mapping.",
+	}
 	if post {
 		d.Detail = "Non-superuser cannot connect if the server does not request a password or use GSSAPI with delegated credentials."
 		d.Hint = "Target server's authentication method must be changed or password_required=false set in the user mapping attributes."
@@ -125,7 +131,10 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 		return ids.ErrCatalogReplaced
 	}
 	mapping, ok := auth.Catalog.Foreign(ids.ObjectAddress{ClassID: ids.ForeignMappingClassID, ObjectID: ids.OID(request.MappingOID)})
-	if !ok || mapping.Server != server.Address() || !slices.Equal(server.Options, request.ServerOptions) || !slices.Equal(mapping.Options, request.MappingOptions) {
+	if !ok ||
+		mapping.Server != server.Address() ||
+		!slices.Equal(server.Options, request.ServerOptions) ||
+		!slices.Equal(mapping.Options, request.MappingOptions) {
 		return ids.ErrCatalogReplaced
 	}
 	role, ok := auth.Roles.Lookup(request.Role)
@@ -149,7 +158,18 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 	if !ok {
 		return fmt.Errorf("stuntgres: missing builtin bytea descriptor")
 	}
-	c := &postgresFDWCapability{scope: s, holder: owner, server: server, mapping: mapping, handler: procedure, role: role.Ref, superuser: role.Superuser, passwordRequired: postgresBoolean(mapping.Options, "password_required", true), passwordPresent: postgresOption(mapping.Options, "password", "") != "", bytea: bytea}
+	c := &postgresFDWCapability{
+		scope:            s,
+		holder:           owner,
+		server:           server,
+		mapping:          mapping,
+		handler:          procedure,
+		role:             role.Ref,
+		superuser:        role.Superuser,
+		passwordRequired: postgresBoolean(mapping.Options, "password_required", true),
+		passwordPresent:  postgresOption(mapping.Options, "password", "") != "",
+		bytea:            bytea,
+	}
 	relation, ok := auth.Catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(request.TableOID)})
 	if !ok || relation.Foreign == nil || relation.Foreign.Server != server.Address() {
 		return ids.ErrCatalogReplaced
@@ -162,7 +182,18 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 		}
 		c.localColumns[i] = postgresFDWColumnType{attribute: attribute, base: relation.Columns[slot].Usage.BaseUsage().Type.ID()}
 	}
-	c.identity = remote.PostgresIdentity{Key: remote.PostgresKey{Database: auth.Catalog.CatalogOwner(), Epoch: auth.Catalog.Epoch(), Provider: provider, Mapping: mapping.Address().ObjectID}, Server: server.Address().ObjectID, ServerRevision: server.Revision(), MappingRevision: mapping.Revision(), Keep: postgresBoolean(server.Options, "keep_connections", true)}
+	c.identity = remote.PostgresIdentity{
+		Key: remote.PostgresKey{
+			Database: auth.Catalog.CatalogOwner(),
+			Epoch:    auth.Catalog.Epoch(),
+			Provider: provider,
+			Mapping:  mapping.Address().ObjectID,
+		},
+		Server:          server.Address().ObjectID,
+		ServerRevision:  server.Revision(),
+		MappingRevision: mapping.Revision(),
+		Keep:            postgresBoolean(server.Options, "keep_connections", true),
+	}
 	if err := c.security(nil); err != nil {
 		return err
 	}
@@ -171,8 +202,20 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 			return err
 		}
 	}
-	c.request = catalog.ExternalSQLConnectRequest{Role: request.Role, RoleOID: request.RoleOID, ServerOID: request.ServerOID, MappingOID: request.MappingOID, MappingPresent: true, ServerOptions: fdw.PostgresTransportOptions(server.Options), MappingOptions: fdw.PostgresTransportOptions(mapping.Options)}
-	c.request.MappingOptions = append(c.request.MappingOptions, catalog.ForeignOption{Name: "client_encoding", Value: "UTF8"}, catalog.ForeignOption{Name: "fallback_application_name", Value: "postgres_fdw"})
+	c.request = catalog.ExternalSQLConnectRequest{
+		Role:           request.Role,
+		RoleOID:        request.RoleOID,
+		ServerOID:      request.ServerOID,
+		MappingOID:     request.MappingOID,
+		MappingPresent: true,
+		ServerOptions:  fdw.PostgresTransportOptions(server.Options),
+		MappingOptions: fdw.PostgresTransportOptions(mapping.Options),
+	}
+	c.request.MappingOptions = append(
+		c.request.MappingOptions,
+		catalog.ForeignOption{Name: "client_encoding", Value: "UTF8"},
+		catalog.ForeignOption{Name: "fallback_application_name", Value: "postgres_fdw"},
+	)
 	request.ExternalSQL = c
 	return nil
 }
@@ -272,7 +315,11 @@ func (c *postgresFDWCapability) connectError(err error) error {
 	var marker *catalog.ExternalSQLConnectError
 	var response *sqlstate.Error
 	detail := ""
-	endpoint := fmt.Sprintf("connection to server at %q, port %s failed: ", postgresOption(c.server.Options, "host", ""), postgresOption(c.server.Options, "port", "5432"))
+	endpoint := fmt.Sprintf(
+		"connection to server at %q, port %s failed: ",
+		postgresOption(c.server.Options, "host", ""),
+		postgresOption(c.server.Options, "port", "5432"),
+	)
 	if errors.As(err, &response) && strings.HasPrefix(response.Code, "28") {
 		detail = endpoint + "FATAL:  " + response.Message
 	} else if errors.As(err, &marker) {
@@ -297,5 +344,14 @@ func (c *postgresFDWCapability) connectError(err error) error {
 	} else {
 		return err
 	}
-	return sqlstate.WithDiagnostic(err, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "08001", Message: fmt.Sprintf(`could not connect to server "%s"`, c.server.Name()), Detail: detail})
+	return sqlstate.WithDiagnostic(
+		err,
+		&sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "08001",
+			Message:             fmt.Sprintf(`could not connect to server "%s"`, c.server.Name()),
+			Detail:              detail,
+		},
+	)
 }

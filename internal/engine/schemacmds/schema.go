@@ -31,7 +31,14 @@ import (
 // operator family and class and routine DDL. It stages under Engine.Mu,
 // admits the definition mutation and retirement with it released, and
 // publishes one catalog stage.
-func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Operation, stmt parser.Statement, count int, input sqltype.InputEnvironment) (core.Result, error) {
+func ExecuteSchema(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	stmt parser.Statement,
+	count int,
+	input sqltype.InputEnvironment,
+) (core.Result, error) {
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
@@ -312,7 +319,11 @@ func ExecuteSchema(e *core.Engine, scope *core.StatementScope, op *session.Opera
 
 // Preparation owns the normal candidate, including any newly materialized TEMP
 // namespace. No collation OID or provider instance is allocated before admission.
-func prepareCollationCreateLocked(e *core.Engine, op *session.Operation, stmt *parser.CreateCollation) (*core.CatalogStage, typedef.CollationCreatePlan, error) {
+func prepareCollationCreateLocked(
+	e *core.Engine,
+	op *session.Operation,
+	stmt *parser.CreateCollation,
+) (*core.CatalogStage, typedef.CollationCreatePlan, error) {
 	auth, err := schemaAuthorizationLocked(e, op)
 	if err != nil {
 		return nil, typedef.CollationCreatePlan{}, err
@@ -322,7 +333,12 @@ func prepareCollationCreateLocked(e *core.Engine, op *session.Operation, stmt *p
 	return stage, plan, err
 }
 
-func completeCollationCreateLocked(e *core.Engine, op *session.Operation, prepared *core.CatalogStage, plan *typedef.CollationCreatePlan) (*core.CatalogStage, error) {
+func completeCollationCreateLocked(
+	e *core.Engine,
+	op *session.Operation,
+	prepared *core.CatalogStage,
+	plan *typedef.CollationCreatePlan,
+) (*core.CatalogStage, error) {
 	auth, err := schemaAuthorizationLocked(e, op)
 	if err != nil {
 		return prepared, err
@@ -380,7 +396,13 @@ func stageSchemaDropLocked(e *core.Engine, op *session.Operation, stmt *parser.D
 // stageSchemaLocked stages one schema-element statement in a new catalog
 // stage, entering and returning under Engine.Mu. Routine setting normalization
 // may suspend this same command stack without locks before exact readmission.
-func stageSchemaLocked(e *core.Engine, op *session.Operation, stmt parser.Statement, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) (*core.CatalogStage, error) {
+func stageSchemaLocked(
+	e *core.Engine,
+	op *session.Operation,
+	stmt parser.Statement,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) (*core.CatalogStage, error) {
 	auth, err := schemaAuthorizationLocked(e, op)
 	if err != nil {
 		return nil, err

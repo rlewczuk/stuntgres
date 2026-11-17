@@ -50,7 +50,8 @@ func (s *StatementScope) checkConstraintEventPhase(all bool, selected map[ids.OI
 				accepted := false
 				for _, effect := range s.foreignKeyActionsOrZero().Transitions {
 					if effect.Command == s.triggers.effectCommand && effect.Relation == candidate.Parent.Address &&
-						(effect.Next.Row == candidate.Row && effect.Next.Version == candidate.Version || effect.Old.Row == candidate.Row && effect.Old.Version == candidate.Version) {
+						(effect.Next.Row == candidate.Row && effect.Next.Version == candidate.Version ||
+							effect.Old.Row == candidate.Row && effect.Old.Version == candidate.Version) {
 						accepted = true
 						break
 					}
@@ -101,7 +102,16 @@ func (s *StatementScope) checkConstraintEventPhase(all bool, selected map[ids.OI
 				if bound.Index.Address() != event.Index.Address {
 					continue
 				}
-				conflict, _, err := dml.ProbeExclusion(s.ActivateRuntime(s.executionContext()), s.WriteHost(), event.Parent, binding, bound, storage.RowVersion{Row: event.Row, Version: event.Version}, true, index.ProbeRuntime)
+				conflict, _, err := dml.ProbeExclusion(
+					s.ActivateRuntime(s.executionContext()),
+					s.WriteHost(),
+					event.Parent,
+					binding,
+					bound,
+					storage.RowVersion{Row: event.Row, Version: event.Version},
+					true,
+					index.ProbeRuntime,
+				)
 				if err != nil {
 					return err
 				}
@@ -164,7 +174,10 @@ func (s *StatementScope) executeSetConstraints(raw *parser.SetConstraints, count
 	}
 	retain := s.Owner.InBlock() || s.invocation.depth != 0
 	if !retain {
-		s.Op.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET CONSTRAINTS can only be used in transaction blocks"})
+		s.Op.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET CONSTRAINTS can only be used in transaction blocks"},
+		)
 	}
 	e := s.Engine()
 	auth, err := OperationAuthorization(s.Op)

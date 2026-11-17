@@ -35,7 +35,21 @@ func (e *Engine) initializeInitialPrivileges() error {
 			capture(address, d.ACL)
 		case *catalog.Procedure:
 			// Restricted builtin declarations encode the released REVOKE/GRANTs.
-			if routine.RestrictedStatsResetRoutine(address.ObjectID) || routine.GenericFileRoutine(address.ObjectID) || routine.RestrictedReplicationOriginRoutine(address.ObjectID) || routine.RestrictedRecoveryControlRoutine(address.ObjectID) || routine.RestrictedServerSignalRoutine(address.ObjectID) || routine.RestrictedWALPositionRoutine(address.ObjectID) || routine.RestrictedBackupControlRoutine(address.ObjectID) || address.ObjectID == 2282 || address.ObjectID == 5052 || address.ObjectID == 4100 || address.ObjectID == 6399 || address.ObjectID == 3400 || address.ObjectID == 3329 || address.ObjectID == 6250 || address.ObjectID == 3401 {
+			if routine.RestrictedStatsResetRoutine(address.ObjectID) ||
+				routine.GenericFileRoutine(address.ObjectID) ||
+				routine.RestrictedReplicationOriginRoutine(address.ObjectID) ||
+				routine.RestrictedRecoveryControlRoutine(address.ObjectID) ||
+				routine.RestrictedServerSignalRoutine(address.ObjectID) ||
+				routine.RestrictedWALPositionRoutine(address.ObjectID) ||
+				routine.RestrictedBackupControlRoutine(address.ObjectID) ||
+				address.ObjectID == 2282 ||
+				address.ObjectID == 5052 ||
+				address.ObjectID == 4100 ||
+				address.ObjectID == 6399 ||
+				address.ObjectID == 3400 ||
+				address.ObjectID == 3329 ||
+				address.ObjectID == 6250 ||
+				address.ObjectID == 3401 {
 				capture(address, d.ACL)
 			}
 		case *catalog.Relation:
@@ -47,13 +61,30 @@ func (e *Engine) initializeInitialPrivileges() error {
 			}}
 			public := authorization.SelectPrivilege
 			switch d.Name() {
-			case "pg_authid", "pg_shadow", "pg_statistic_ext_data", "pg_largeobject", "pg_subscription", "pg_replication_origin_status", "pg_user_mapping", "pg_config", "pg_file_settings", "pg_ident_file_mappings", "pg_hba_file_rules":
+			case "pg_authid",
+				"pg_shadow",
+				"pg_statistic_ext_data",
+				"pg_largeobject",
+				"pg_subscription",
+				"pg_replication_origin_status",
+				"pg_user_mapping",
+				"pg_config",
+				"pg_file_settings",
+				"pg_ident_file_mappings",
+				"pg_hba_file_rules":
 				public = 0
 			case "pg_settings":
 				public |= authorization.UpdatePrivilege
 			case "pg_shmem_allocations", "pg_shmem_allocations_numa", "pg_aios", "pg_backend_memory_contexts":
 				public = 0
-				acl.Entries = append(acl.Entries, authorization.ACLEntry{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Role: roles.LookupRef("pg_read_all_stats")}, Privileges: authorization.SelectPrivilege})
+				acl.Entries = append(
+					acl.Entries,
+					authorization.ACLEntry{
+						Grantor:    d.Owner,
+						Grantee:    authorization.ACLGrantee{Role: roles.LookupRef("pg_read_all_stats")},
+						Privileges: authorization.SelectPrivilege,
+					},
+				)
 			}
 			if public != 0 {
 				acl.Entries = append(acl.Entries, authorization.ACLEntry{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: public})

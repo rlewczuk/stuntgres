@@ -19,7 +19,13 @@ import (
 // Called with Engine.mu held and returns with it held. Only immutable metadata
 // selection runs under the mutex. Lock waits, provider admission and source
 // selection run outside it. The statement owns every partially built program.
-func (e *Engine) captureRowSecurityRelock(s *StatementScope, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed, selectRead bool) (result *exec.RLSProgram, err error) {
+func (e *Engine) captureRowSecurityRelock(
+	s *StatementScope,
+	d *catalog.Relation,
+	principal authorization.PrincipalRef,
+	command catalog.PolicyCommand,
+	proposed, selectRead bool,
+) (result *exec.RLSProgram, err error) {
 	s.rls.depth++
 	defer func() {
 		err = e.endRowSecurityAdmissionRelock(s, err)
@@ -49,7 +55,16 @@ func (e *Engine) captureRowSecurityRelock(s *StatementScope, d *catalog.Relation
 	if err != nil {
 		return nil, err
 	}
-	admission := &rowSecurityProgram{RLSProgram: exec.RLSProgram{Table: d.Name()}, relation: d, principal: principal, command: command, proposed: proposed, selectRead: selectRead, selection: selection, roles: auth.Roles}
+	admission := &rowSecurityProgram{
+		RLSProgram: exec.RLSProgram{Table: d.Name()},
+		relation:   d,
+		principal:  principal,
+		command:    command,
+		proposed:   proposed,
+		selectRead: selectRead,
+		selection:  selection,
+		roles:      auth.Roles,
+	}
 	s.rls.programs = append(s.rls.programs, admission)
 	if selection.Count == 0 {
 		admission.complete = true
@@ -92,7 +107,14 @@ func (e *Engine) captureRowSecurityRelock(s *StatementScope, d *catalog.Relation
 	return p, nil
 }
 
-func (e *Engine) importPolicyClauseRelock(s *StatementScope, consumer *catalog.Relation, auth AuthorizationView, clause access.RLSClause, out *exec.RLSRuntimeClause, admission *rowSecurityProgram) error {
+func (e *Engine) importPolicyClauseRelock(
+	s *StatementScope,
+	consumer *catalog.Relation,
+	auth AuthorizationView,
+	clause access.RLSClause,
+	out *exec.RLSRuntimeClause,
+	admission *rowSecurityProgram,
+) error {
 	if err := s.Op.Context().Err(); err != nil {
 		return err
 	}
@@ -153,7 +175,10 @@ func (e *Engine) importPolicyClauseRelock(s *StatementScope, consumer *catalog.R
 		binding.QuerySources[i].Relation = auth.Catalog.MustRelation(leaf.Ref.Address)
 	}
 	current := auth.Catalog
-	evaluation := exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalStatement: exec.EvalStatement{Context: s.Op.Context(), Host: HostOf(s), Catalog: current, Input: s.Input, Output: s.Output, PlanStaticOperators: true}}
+	evaluation := exec.Context{
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		EvalStatement: exec.EvalStatement{Context: s.Op.Context(), Host: HostOf(s), Catalog: current, Input: s.Input, Output: s.Output, PlanStaticOperators: true},
+	}
 	evaluation.RoutineRecipe = true
 	evaluation.RoutineConsumer = consumer
 	evaluation.RoutineChecks = definition.Dependencies()

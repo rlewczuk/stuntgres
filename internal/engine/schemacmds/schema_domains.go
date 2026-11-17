@@ -16,11 +16,26 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func domainRestrictError(stage *core.CatalogStage, targets []ids.ObjectAddress, edges []table.DomainDependency, originalRootCount int, subject ids.ObjectAddress) error {
+func domainRestrictError(
+	stage *core.CatalogStage,
+	targets []ids.ObjectAddress,
+	edges []table.DomainDependency,
+	originalRootCount int,
+	subject ids.ObjectAddress,
+) error {
 	return view.RestrictError(core.StageDropProvider(context.Background(), stage, nil, nil, nil), targets, edges, originalRootCount, subject)
 }
 
-func stageSchemaDomainsLocked(e *core.Engine, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, schemas []*catalog.Namespace, relations []*catalog.Relation, domains []catalog.Descriptor, cascade bool) error {
+func stageSchemaDomainsLocked(
+	e *core.Engine,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	stage *core.CatalogStage,
+	schemas []*catalog.Namespace,
+	relations []*catalog.Relation,
+	domains []catalog.Descriptor,
+	cascade bool,
+) error {
 	var contained []catalog.Descriptor
 	for _, r := range relations {
 		contained = append(contained, r)
@@ -87,7 +102,14 @@ func stageSchemaDomainsLocked(e *core.Engine, op *session.Operation, auth core.A
 		if len(schemas) == 1 {
 			message = "cannot drop schema " + catalog.DependencyIdentifier(schemas[0].Name()) + " because other objects depend on it"
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: message, Detail: strings.Join(details, "\n"), Hint: "Use DROP ... CASCADE to drop the dependent objects too."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "2BP01",
+			Message:             message,
+			Detail:              strings.Join(details, "\n"),
+			Hint:                "Use DROP ... CASCADE to drop the dependent objects too.",
+		}
 	}
 	for _, d := range schemas {
 		stage.MarkDrop(d.Address(), catalog.DropProvenance{Original: true})

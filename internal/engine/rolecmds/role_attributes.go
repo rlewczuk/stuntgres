@@ -13,7 +13,13 @@ import (
 
 // validateRoleAttributesLocked is repeated after preparation: held statements,
 // catalog changes and effective identity changes never cache authority.
-func validateRoleAttributesLocked(e *core.Engine, op *session.Operation, stmt parser.Statement) (core.AuthorizationView, authorization.RoleDescriptor, authorization.RoleDescriptor, parser.RoleOptions, error) {
+func validateRoleAttributesLocked(e *core.Engine, op *session.Operation, stmt parser.Statement) (
+	core.AuthorizationView,
+	authorization.RoleDescriptor,
+	authorization.RoleDescriptor,
+	parser.RoleOptions,
+	error,
+) {
 	v, err := e.AuthorizationLocked(op)
 	if err != nil {
 		return v, authorization.RoleDescriptor{}, authorization.RoleDescriptor{}, parser.RoleOptions{}, err

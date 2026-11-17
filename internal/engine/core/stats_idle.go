@@ -82,7 +82,12 @@ func statsFlushExpiredLocked(s *session.Session, generation uint64, token ids.Se
 // Due work survives active/retained/transaction blocks until their next true idle.
 func statsReadyLocked(s *session.Session, now time.Time) {
 	p := PayloadOf(s)
-	if p == nil || !p.statsFlush.requested || s.State != session.Live || s.Timeouts.SQLLeases != 0 || s.Transactions == nil || !s.Transactions.Admission.TryLock() {
+	if p == nil ||
+		!p.statsFlush.requested ||
+		s.State != session.Live ||
+		s.Timeouts.SQLLeases != 0 ||
+		s.Transactions == nil ||
+		!s.Transactions.Admission.TryLock() {
 		return
 	}
 	defer s.Transactions.Admission.Unlock()

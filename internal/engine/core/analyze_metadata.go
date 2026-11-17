@@ -53,7 +53,10 @@ func (e *Engine) prepareRelationMetadataLocked(next *catalog.State, journal *ses
 			if previous != nil {
 				entry = *previous
 			}
-			entry.Statistics = storage.CompatibleStatistics(storage.MergeExtendedStatistics(storage.MergeStatistics(entry.Statistics, change.Columns), change.Extended), relation)
+			entry.Statistics = storage.CompatibleStatistics(
+				storage.MergeExtendedStatistics(storage.MergeStatistics(entry.Statistics, change.Columns), change.Extended),
+				relation,
+			)
 			entry.Statistics = storage.CompatibleExtendedStatistics(entry.Statistics, relation, e.Catalog.Read(next))
 			entry.Imported = storage.WithoutImportedRelationStatistics(entry.Imported, change.ImportedReset)
 			entry.Imported = storage.MergeImportedRelationStatistics(entry.Imported, change.ImportedWrites(&entry))
@@ -66,7 +69,11 @@ func (e *Engine) prepareRelationMetadataLocked(next *catalog.State, journal *ses
 // prepareRetainedRelationMetadataLocked uses the replacement's existing TEMP
 // retention authority, not imported addresses or heap-pointer coincidence.
 // Persistent and reminted identities deliberately receive no planner facts.
-func (e *Engine) prepareRetainedRelationMetadataLocked(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation) (map[ids.ObjectAddress]*storage.RelationMetadata, error) {
+func (e *Engine) prepareRetainedRelationMetadataLocked(
+	ctx context.Context,
+	next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+) (map[ids.ObjectAddress]*storage.RelationMetadata, error) {
 	if len(e.Storage.RelationMetadata) == 0 {
 		return nil, nil
 	}
@@ -104,11 +111,23 @@ func (e *Engine) prepareRetainedRelationMetadataLocked(ctx context.Context, next
 			for key, fact := range previous.Statistics.Extended {
 				oldDefinition, ok := e.Catalog.Current().Statistics(key.Definition.Address)
 				definition, exists := next.Statistics(key.Definition.Address)
-				if !ok || !exists || definition.Namespace() != oldDefinition.Namespace() || definition.Revision() != oldDefinition.Revision() || temporary[definition.Namespace()] == nil || definition.Selection != fact.Selection {
+				if !ok ||
+					!exists ||
+					definition.Namespace() != oldDefinition.Namespace() ||
+					definition.Revision() != oldDefinition.Revision() ||
+					temporary[definition.Namespace()] == nil ||
+					definition.Selection != fact.Selection {
 					continue
 				}
 				key.Definition = e.Catalog.Domain.Ref(next.Epoch(), definition.Address())
-				value, err := storage.ReownRetainedExtendedStatistics(ctx, fact, definition, e.Catalog.Read(next), StatisticsSnapshotCodec(ctx, e, e.Catalog.Current()), StatisticsSnapshotCodec(ctx, e, e.Catalog.Read(next)))
+				value, err := storage.ReownRetainedExtendedStatistics(
+					ctx,
+					fact,
+					definition,
+					e.Catalog.Read(next),
+					StatisticsSnapshotCodec(ctx, e, e.Catalog.Current()),
+					StatisticsSnapshotCodec(ctx, e, e.Catalog.Read(next)),
+				)
 				if err != nil {
 					return nil, err
 				}

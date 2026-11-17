@@ -66,7 +66,12 @@ func databaseAdmissionError(code, message string) error {
 	return &sqlstate.Error{Severity: "FATAL", SeverityUnlocalized: "FATAL", Code: code, Message: message}
 }
 
-func (e *Engine) AdmitDatabase(ctx context.Context, principal authorization.PrincipalRef, id ids.SessionID, selector DatabaseSelector) (*DatabaseAdmission, error) {
+func (e *Engine) AdmitDatabase(
+	ctx context.Context,
+	principal authorization.PrincipalRef,
+	id ids.SessionID,
+	selector DatabaseSelector,
+) (*DatabaseAdmission, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -170,7 +175,14 @@ func (e *Engine) databaseAdmissionLockError(target *Engine, selector DatabaseSel
 	return err
 }
 
-func (e *Engine) admitDatabase(ctx context.Context, principal authorization.PrincipalRef, selector DatabaseSelector, expected *Engine, token ids.SessionToken, ticket *lock.Ticket) (*DatabaseAdmission, <-chan struct{}, error) {
+func (e *Engine) admitDatabase(
+	ctx context.Context,
+	principal authorization.PrincipalRef,
+	selector DatabaseSelector,
+	expected *Engine,
+	token ids.SessionToken,
+	ticket *lock.Ticket,
+) (*DatabaseAdmission, <-chan struct{}, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
@@ -226,7 +238,17 @@ func (e *Engine) admitDatabase(ctx context.Context, principal authorization.Prin
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	a := &DatabaseAdmission{cluster: cluster, target: target, database: database.Address(), name: database.Name(), principal: principal, roles: roles, record: target.RoleStore.Published, token: token, ticket: ticket}
+	a := &DatabaseAdmission{
+		cluster:   cluster,
+		target:    target,
+		database:  database.Address(),
+		name:      database.Name(),
+		principal: principal,
+		roles:     roles,
+		record:    target.RoleStore.Published,
+		token:     token,
+		ticket:    ticket,
+	}
 	a.self = a
 	if cluster.Admission.entries == nil {
 		cluster.Admission.entries = make(map[*Engine]int)
@@ -247,7 +269,13 @@ func (e *Engine) admitDatabase(ctx context.Context, principal authorization.Prin
 }
 
 func (a *DatabaseAdmission) claim(e *Engine, id ids.SessionID) error {
-	if a == nil || a.self != a || a.cluster == nil || a.target != e || e.Cluster != a.cluster || e.Catalog.DatabaseAddress() != a.database || a.token != e.Catalog.Domain.Session(id) {
+	if a == nil ||
+		a.self != a ||
+		a.cluster == nil ||
+		a.target != e ||
+		e.Cluster != a.cluster ||
+		e.Catalog.DatabaseAddress() != a.database ||
+		a.token != e.Catalog.Domain.Session(id) {
 		return errors.New("stuntgres: invalid database admission")
 	}
 	a.cluster.Admission.Mu.Lock()

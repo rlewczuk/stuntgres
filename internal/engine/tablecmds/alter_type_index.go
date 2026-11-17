@@ -9,12 +9,24 @@ import (
 
 // CaptureAlterTypeIndexes renders the affected index definitions on the
 // statement's deparse path and output.
-func CaptureAlterTypeIndexes(scope *core.StatementScope, view catalog.Read, original, survivor *catalog.Relation, actions []parser.AlterTableAction) ([]table.AlterTypeIndex, error) {
+func CaptureAlterTypeIndexes(
+	scope *core.StatementScope,
+	view catalog.Read,
+	original, survivor *catalog.Relation,
+	actions []parser.AlterTableAction,
+) ([]table.AlterTypeIndex, error) {
 	return table.CaptureAlterTypeIndexes(scope.Op.Context(), view, scope.Inquiry.DeparsePath, scope.Output, original, survivor, actions)
 }
 
 // RebindAlterTypeIndexes rebinds the queued indexes under Engine.mu.
-func RebindAlterTypeIndexes(e *core.Engine, scope *core.StatementScope, auth core.AuthorizationView, parent *catalog.Relation, stage *core.CatalogStage, queue []table.AlterTypeIndex) error {
+func RebindAlterTypeIndexes(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	parent *catalog.Relation,
+	stage *core.CatalogStage,
+	queue []table.AlterTypeIndex,
+) error {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return table.RebindAlterTypeIndexes(NewAlterHost(e, scope.Op, stage, scope), auth, parent, queue)

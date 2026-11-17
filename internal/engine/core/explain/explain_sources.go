@@ -115,7 +115,12 @@ func (r *Renderer) sourceDetails(tree *Tree, source *plan.SourceNode, relation *
 
 // Import the selected immutable policy recipes without runtime preflight or
 // materialization. AND/OR reproduce the existing RLS selection's actual groups.
-func (r *Renderer) rowSecurity(relation *catalog.Relation, command catalog.PolicyCommand, proposed, reads bool, principal authorization.PrincipalRef) (expr.Expr, error) {
+func (r *Renderer) rowSecurity(
+	relation *catalog.Relation,
+	command catalog.PolicyCommand,
+	proposed, reads bool,
+	principal authorization.PrincipalRef,
+) (expr.Expr, error) {
 	if !relation.Security.RLSEnabled {
 		return nil, nil
 	}

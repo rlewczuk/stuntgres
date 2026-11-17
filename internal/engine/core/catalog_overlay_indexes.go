@@ -86,7 +86,10 @@ func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *Cata
 		if err := util.ExecutionCheckpoint(ctx, "index.overlay.build"); err != nil {
 			return err
 		}
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: view}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: scope.Input, Output: scope.Output, Catalog: view},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		}
 		evaluation.RoutineAuthority = &indexAuth
 		if idx.SQLIndex.HasRuntimeDomainConversion() {
 			var err error
@@ -132,7 +135,18 @@ func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *Cata
 			}
 		}
 		schema := view.Get(parent.Namespace()).Name()
-		if err := index.ValidateUniqueRoot(scope.Op.Context(), parent, idx, full, schema, scope.Output, &indexAuth.View, DisclosureEnv(&indexAuth), building, evaluation.FunctionInput()); err != nil {
+		if err := index.ValidateUniqueRoot(
+			scope.Op.Context(),
+			parent,
+			idx,
+			full,
+			schema,
+			scope.Output,
+			&indexAuth.View,
+			DisclosureEnv(&indexAuth),
+			building,
+			evaluation.FunctionInput(),
+		); err != nil {
 			return err
 		}
 		build := &index.AlterIndexBuild{Index: idx, Root: full, Store: visible}

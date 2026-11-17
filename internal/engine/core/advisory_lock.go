@@ -11,7 +11,14 @@ import (
 
 func (s *StatementScope) acquireAdvisory(ctx context.Context, ref lock.Resource, mode lock.Mode, lifetime functions.AdvisoryLifetime, try bool) (bool, error) {
 	e := s.Engine()
-	policy := lock.Policy{TimeoutSlot: &s.Op.LockWait, NoWait: try, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext, Provenance: s.TxRef}
+	policy := lock.Policy{
+		TimeoutSlot:       &s.Op.LockWait,
+		NoWait:            try,
+		Timeout:           s.Op.LockTimeout,
+		StatementDeadline: s.Op.StatementDeadline,
+		Source:            s.Op.SourceContext,
+		Provenance:        s.TxRef,
+	}
 	ticket := s.Op.Session.Advisory.Ticket
 	if lifetime == functions.AdvisoryTransaction {
 		ticket = s.LockTicket

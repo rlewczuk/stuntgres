@@ -97,12 +97,17 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 	}
 	s.invocation.live = &live
 	liveActive = true
-	result, e = s.Engine().executeStatement(s, checked.Query, f.Program.FormalCount, func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
-		for i := range dst {
-			dst[i] = f.Parameter(i)
-		}
-		return nil
-	})
+	result, e = s.Engine().executeStatement(
+		s,
+		checked.Query,
+		f.Program.FormalCount,
+		func(_ context.Context, _ analyze.ParameterInfo, dst []sqltype.Value, _ sqltype.InputEnvironment) error {
+			for i := range dst {
+				dst[i] = f.Parameter(i)
+			}
+			return nil
+		},
+	)
 	if e != nil {
 		var excess *dml.CaptureCardinality
 		if errors.As(e, &excess) {
@@ -128,7 +133,14 @@ func (h *plHost) Capture(run *proc.PLRun, f *proc.PLFrame, in proc.PLInstruction
 		return failure(e)
 	}
 	if result.Rows == nil {
-		return s.plRuntimeQueryError(sqlstate.New("42601", "INTO used with a command that cannot return data"), h.read, h.d, in.Syntax.Pos, plIntoAction, proc.PLDiagnosticQuery{})
+		return s.plRuntimeQueryError(
+			sqlstate.New("42601", "INTO used with a command that cannot return data"),
+			h.read,
+			h.d,
+			in.Syntax.Pos,
+			plIntoAction,
+			proc.PLDiagnosticQuery{},
+		)
 	}
 	schema := result.Rows.Schema()
 	fields, present, more, e := demandPLCapture(h.Context(), result.Rows, plColumns(schema), checked.Strict || mutation)

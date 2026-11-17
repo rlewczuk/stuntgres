@@ -19,7 +19,14 @@ import (
 // their existing finalized rows and emit metadata when those rows are fetched.
 // It consumes/closes all result rows before returning; the caller owns Finish,
 // notices and CommandComplete, never a post-Finish presentation owner.
-func (s *StatementScope) ExecuteProtocolSimple(stmt parser.Statement, describe func([]catalog.Column) error, row func([]session.ProtocolField) error, source io.Reader, destination io.Writer, hooks CopyProtocolHooks) (result Result, err error) {
+func (s *StatementScope) ExecuteProtocolSimple(
+	stmt parser.Statement,
+	describe func([]catalog.Column) error,
+	row func([]session.ProtocolField) error,
+	source io.Reader,
+	destination io.Writer,
+	hooks CopyProtocolHooks,
+) (result Result, err error) {
 	s.protocol().simple = true
 	s.protocol().simpleStreaming = true
 	previousNotices := s.protocol().notices

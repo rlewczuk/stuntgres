@@ -63,11 +63,24 @@ func (v AuthorizationView) Recaptured(view catalog.Read) AuthorizationView {
 // search keeps no state of its own, so each method enters the runtime with
 // the statement host.
 
-func (h *functionHost) ConvertTextSearch(ctx context.Context, kind fts.ConversionKind, explicit bool, value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ConvertTextSearch(
+	ctx context.Context,
+	kind fts.ConversionKind,
+	explicit bool,
+	value sqltype.Value,
+	text string,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	return tsearch.Convert(h.host(), ctx, kind, explicit, value, text, result)
 }
 
-func (h *functionHost) ConvertJSONTextSearch(ctx context.Context, explicit bool, config, document, filter sqltype.Value, filtered bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) ConvertJSONTextSearch(
+	ctx context.Context,
+	explicit bool,
+	config, document, filter sqltype.Value,
+	filtered bool,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	return tsearch.ConvertJSON(h.host(), ctx, explicit, config, document, filter, filtered, result)
 }
 
@@ -75,7 +88,12 @@ func (h *functionHost) CurrentTextSearchConfig(ctx context.Context, result *sqlt
 	return tsearch.CurrentConfig(h.host(), ctx, result)
 }
 
-func (h *functionHost) HeadlineTextSearch(ctx context.Context, explicit bool, config, document, query, options sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) HeadlineTextSearch(
+	ctx context.Context,
+	explicit bool,
+	config, document, query, options sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	return tsearch.Headline(h.host(), ctx, explicit, config, document, query, options, result)
 }
 

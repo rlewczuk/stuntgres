@@ -11,7 +11,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *functionHost) Advisory(ctx expr.Context, action functions.AdvisoryAction, mode functions.AdvisoryMode, lifetime functions.AdvisoryLifetime, first, second int64, pair bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (h *functionHost) Advisory(
+	ctx expr.Context,
+	action functions.AdvisoryAction,
+	mode functions.AdvisoryMode,
+	lifetime functions.AdvisoryLifetime,
+	first, second int64,
+	pair bool,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	c := evaluation(ctx)
 	s := h.scope()
 	if s.Op == nil || s.Op.Session == nil || s.Op.Session.Advisory.Ticket == nil {

@@ -36,19 +36,28 @@ func (s *StatementScope) positionedMutationRow(b analyze.Binding) (dml.MutationR
 				continue
 			}
 			if occurrence != -1 {
-				return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" has multiple FOR UPDATE/SHARE references to table \"%s\"", b.CurrentOf, b.Relation.Name()))
+				return dml.MutationRowIdentity{}, sqlstate.New(
+					"24000",
+					fmt.Sprintf("cursor \"%s\" has multiple FOR UPDATE/SHARE references to table \"%s\"", b.CurrentOf, b.Relation.Name()),
+				)
 			}
 			occurrence = i
 		}
 	}
 	if marked {
 		if occurrence == -1 {
-			return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" does not have a FOR UPDATE/SHARE reference to table \"%s\"", b.CurrentOf, b.Relation.Name()))
+			return dml.MutationRowIdentity{}, sqlstate.New(
+				"24000",
+				fmt.Sprintf("cursor \"%s\" does not have a FOR UPDATE/SHARE reference to table \"%s\"", b.CurrentOf, b.Relation.Name()),
+			)
 		}
 	} else {
 		scan := exec.CursorSimpleScan(c.Root, c.Source)
 		if scan == nil || scan.Ref != b.Ref {
-			return dml.MutationRowIdentity{}, sqlstate.New("24000", fmt.Sprintf("cursor \"%s\" is not a simply updatable scan of table \"%s\"", b.CurrentOf, b.Relation.Name()))
+			return dml.MutationRowIdentity{}, sqlstate.New(
+				"24000",
+				fmt.Sprintf("cursor \"%s\" is not a simply updatable scan of table \"%s\"", b.CurrentOf, b.Relation.Name()),
+			)
 		}
 		occurrence = scan.Occurrence
 	}

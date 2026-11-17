@@ -110,7 +110,13 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 		return ProtocolStatement{}, err
 	}
 	s.Completed, s.sessionCompleted = true, true
-	return ProtocolStatement{Description: description, ParameterOIDs: session.ProtocolParameterOIDs(description.Parameters.Count, description.Parameters.Types), Context: session.ProtocolContext{Source: source}, Empty: body == nil, HasRows: session.ProtocolHasRows(body, description.Results)}, nil
+	return ProtocolStatement{
+		Description:   description,
+		ParameterOIDs: session.ProtocolParameterOIDs(description.Parameters.Count, description.Parameters.Types),
+		Context:       session.ProtocolContext{Source: source},
+		Empty:         body == nil,
+		HasRows:       session.ProtocolHasRows(body, description.Results),
+	}, nil
 }
 
 func (s *StatementScope) publishProtocolStatement(name string, entry *PreparedDefinition) error {
@@ -162,7 +168,13 @@ func (s *StatementScope) DescribeProtocolStatement(name string) (ProtocolStateme
 	if entry.Body != nil {
 		oids = session.ProtocolParameterOIDs(description.Parameters.Count, description.Parameters.Types)
 	}
-	return ProtocolStatement{Description: description, ParameterOIDs: oids, Context: session.ProtocolContext{Source: entry.Source}, Empty: entry.Body == nil, HasRows: session.ProtocolHasRows(entry.Body, description.Results)}, nil
+	return ProtocolStatement{
+		Description:   description,
+		ParameterOIDs: oids,
+		Context:       session.ProtocolContext{Source: entry.Source},
+		Empty:         entry.Body == nil,
+		HasRows:       session.ProtocolHasRows(entry.Body, description.Results),
+	}, nil
 }
 
 // COPY and EXECUTE retain their own unused wire formals as untransformed

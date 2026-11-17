@@ -10,7 +10,14 @@ import (
 
 // One last specialization is retained per session and declaration. A nested
 // invocation owns its private descriptor even when it replaces that cache entry.
-func (s *StatementScope) invokePLRoutineSpecialized(d *catalog.Procedure, input *proc.Frame, read catalog.Read, collation sqltype.CollationRef, result sqltype.Usage, values *[]sqltype.Value) (sqltype.Value, error) {
+func (s *StatementScope) invokePLRoutineSpecialized(
+	d *catalog.Procedure,
+	input *proc.Frame,
+	read catalog.Read,
+	collation sqltype.CollationRef,
+	result sqltype.Usage,
+	values *[]sqltype.Value,
+) (sqltype.Value, error) {
 	needs := d.SQL.Polymorphic() || d.SQL.Result.Type.ID() == 2249
 	for _, usage := range d.SQL.Inputs {
 		needs = needs || usage.Type.ID() == 2249
@@ -41,7 +48,11 @@ func (s *StatementScope) invokePLRoutineSpecialized(d *catalog.Procedure, input 
 	payload := PayloadOf(s.Op.Session)
 	retained := payload.sqlRoutines[d.Address()]
 	current := retained.plSpecialized
-	if retained.definition != d.SQL || current == nil || !retained.signature.Equal(signature) || retained.inputCollation != collation || retained.name != d.Name() {
+	if retained.definition != d.SQL ||
+		current == nil ||
+		!retained.signature.Equal(signature) ||
+		retained.inputCollation != collation ||
+		retained.name != d.Name() {
 		definition, err := d.SQL.Specialize(signature)
 		if err != nil {
 			e.Mu.Unlock()

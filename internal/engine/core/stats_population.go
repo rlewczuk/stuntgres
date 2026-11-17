@@ -14,7 +14,15 @@ func (s *StatementScope) RecordStatsPopulation(ref ids.ObjectRef, inserts, delet
 		return
 	}
 	key := statistics.Key{Object: ref, Category: statistics.Relation}
-	event := statistics.Fact{Inserts: inserts, Deletes: deletes, Live: inserts - deletes, Dead: deletes, Modifications: inserts + deletes, InsertsSince: inserts, Truncated: replacement}
+	event := statistics.Fact{
+		Inserts:       inserts,
+		Deletes:       deletes,
+		Live:          inserts - deletes,
+		Dead:          deletes,
+		Modifications: inserts + deletes,
+		InsertsSince:  inserts,
+		Truncated:     replacement,
+	}
 	s.statsPopulation.Record(key, event, len(s.Owner.Savepoints))
 }
 func (s *StatementScope) absorbStatsPopulation() {

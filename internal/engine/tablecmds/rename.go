@@ -28,7 +28,13 @@ type RenameRelationAndUnlockInput struct {
 
 // Engine.mu and the owner-authorized AX grant are held on entry. Every
 // return releases Engine.mu; relabeling never copies or scans row storage.
-func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, in RenameRelationAndUnlockInput) (outcome core.Result, failure error) {
+func RenameRelationAndUnlock(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	auth core.AuthorizationView,
+	in RenameRelationAndUnlockInput,
+) (outcome core.Result, failure error) {
 	column := in.Column
 	columnRename := in.ColumnRename
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }

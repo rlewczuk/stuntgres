@@ -50,7 +50,8 @@ func PgvisibilityTruncate[A Authority](h Host[A], n plan.InstalledPgvisibilityEx
 	if err == nil {
 		err = pgvisibilityAuthority(auth, n)
 	}
-	if err == nil && (h.CatalogEpochLocked() != epoch || auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(target.Address()) != store) {
+	if err == nil &&
+		(h.CatalogEpochLocked() != epoch || auth.Access().Catalog.Get(target.Address()) != target || h.PrivateStorageLocked(target.Address()) != store) {
 		err = ids.ErrCatalogReplaced
 	}
 	if err == nil {

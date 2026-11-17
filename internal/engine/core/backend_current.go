@@ -94,7 +94,11 @@ func (h *functionHost) backendFact(pid int64) (statistics.BackendFact, string, b
 	}
 	reader := statsReader(s.Op.Session, s.Op.EffectiveSettings())
 	captureDatabaseStats(e, reader)
-	fact, present := reader.ReadBackend(&owner.Statistics, statistics.BackendIdentity{Token: token, Incarnation: current.Incarnation}, time.Now().UTC().Truncate(time.Microsecond))
+	fact, present := reader.ReadBackend(
+		&owner.Statistics,
+		statistics.BackendIdentity{Token: token, Incarnation: current.Incarnation},
+		time.Now().UTC().Truncate(time.Microsecond),
+	)
 	return fact, a.BackendType, present, nil
 }
 func (h *functionHost) BackendIO(pid int64, shape *sqltype.Descriptor) ([]sqltype.Value, error) {

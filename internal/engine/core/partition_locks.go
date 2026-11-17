@@ -25,7 +25,23 @@ func partitionReplayAllowed(op *session.Operation, auth AuthorizationView) func(
 }
 
 func PartitionDefaultReplayAllowed(e *Engine, op *session.Operation, auth AuthorizationView, statement *parser.AlterTableDefault) bool {
-	if e == nil || op == nil || op.Self != op || !OperationReplayOrZero(op).Execution.DefaultReplay || op.Session == nil || EngineOf(op.Session) != e || e.Import.Targets == nil || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.CatalogOwner() == nil || auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() || statement == nil || statement.Action != parser.SetDefault || statement.Expression == nil {
+	if e == nil ||
+		op == nil ||
+		op.Self != op ||
+		!OperationReplayOrZero(op).Execution.DefaultReplay ||
+		op.Session == nil ||
+		EngineOf(op.Session) != e ||
+		e.Import.Targets == nil ||
+		auth.CatalogOwner != &e.Catalog.Owner ||
+		auth.Session != op.Session ||
+		auth.RoleRecord != e.RoleStore.Published ||
+		auth.Catalog.CatalogOwner() == nil ||
+		auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain ||
+		auth.Catalog.State() != e.Catalog.State ||
+		auth.Catalog.Epoch() != e.Catalog.State.Epoch() ||
+		statement == nil ||
+		statement.Action != parser.SetDefault ||
+		statement.Expression == nil {
 		return false
 	}
 	if err := e.validateOperation(op); err != nil {
@@ -42,7 +58,18 @@ func (e *Engine) PartitionParentAuthorization(op *session.Operation, auth Author
 	if syntax == nil || syntax.PartitionOf == nil || op == nil || !OperationReplayOrZero(op).Ambient.TableDestination {
 		return auth, nil
 	}
-	if e == nil || op.Self != op || op.Session == nil || EngineOf(op.Session) != e || e.Import.Targets == nil || auth.CatalogOwner != &e.Catalog.Owner || auth.Session != op.Session || auth.RoleRecord != e.RoleStore.Published || auth.Catalog.CatalogOwner() == nil || auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain || auth.Catalog.State() != e.Catalog.State || auth.Catalog.Epoch() != e.Catalog.State.Epoch() {
+	if e == nil ||
+		op.Self != op ||
+		op.Session == nil ||
+		EngineOf(op.Session) != e ||
+		e.Import.Targets == nil ||
+		auth.CatalogOwner != &e.Catalog.Owner ||
+		auth.Session != op.Session ||
+		auth.RoleRecord != e.RoleStore.Published ||
+		auth.Catalog.CatalogOwner() == nil ||
+		auth.Catalog.CatalogOwner().Domain != e.Catalog.Domain ||
+		auth.Catalog.State() != e.Catalog.State ||
+		auth.Catalog.Epoch() != e.Catalog.State.Epoch() {
 		return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore partition parent authority")
 	}
 	if err := e.validateOperation(op); err != nil {
@@ -59,7 +86,13 @@ func (e *Engine) PartitionParentAuthorization(op *session.Operation, auth Author
 
 func (s *StatementScope) AcquirePartitionLock(ref ids.ObjectRef, mode lock.Mode) error {
 	e := s.Engine()
-	request, err := e.Locks.StartAcquire(s.Op.Context(), s.LockTicket, lock.Resource{ObjectRef: ref}, mode, lock.Policy{Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext})
+	request, err := e.Locks.StartAcquire(
+		s.Op.Context(),
+		s.LockTicket,
+		lock.Resource{ObjectRef: ref},
+		mode,
+		lock.Policy{Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext},
+	)
 	if request != nil {
 		s.admissionWaited = true
 		if len(s.rls.active) != 0 {

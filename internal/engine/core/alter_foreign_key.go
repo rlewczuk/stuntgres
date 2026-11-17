@@ -189,7 +189,14 @@ func (s *StatementScope) acquireAlterForeignKeys(raw *parser.AlterTable) error {
 			originals[fk.Index] = provider
 			originals[childRef.Address] = child
 			originals[ref.Address] = parent
-			capture := table.AlterForeignKeyAdmission{Target: ref, Storage: e.PrivateStorageLocked(s.PendingCatalog(), ref.Address), Index: fk.Index, Constraint: fk.OID, Parent: parent, Provider: provider}
+			capture := table.AlterForeignKeyAdmission{
+				Target:     ref,
+				Storage:    e.PrivateStorageLocked(s.PendingCatalog(), ref.Address),
+				Index:      fk.Index,
+				Constraint: fk.OID,
+				Parent:     parent,
+				Provider:   provider,
+			}
 			validations = append(validations, capture)
 			if !slices.Contains(refs, ref) {
 				refs = append(refs, ref)

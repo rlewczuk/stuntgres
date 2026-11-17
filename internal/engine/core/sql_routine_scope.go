@@ -119,7 +119,20 @@ func (s *StatementScope) ActivateSQLRoutine(inputs []sqltype.Usage, largeObjectR
 	if policy.readOnly {
 		opening = saved.largeObjectOpening
 	}
-	child := sqlRoutineScratch{lexicalState: lexicalState{PlannerMethods: saved.PlannerMethods, Input: saved.Input, Output: saved.Output, initialParameters: inputs, sqlRoutine: sqlRoutineDemand{scalar: true, policy: policy}, OwnWrites: ownWrites, OwnDeletes: ownDeletes, largeObjectRead: largeObjectRead, largeObjectOpening: opening, snap: snapshotState{exportRootDemand: saved.snap.exportRootDemand}}}
+	child := sqlRoutineScratch{
+		lexicalState: lexicalState{
+			PlannerMethods:     saved.PlannerMethods,
+			Input:              saved.Input,
+			Output:             saved.Output,
+			initialParameters:  inputs,
+			sqlRoutine:         sqlRoutineDemand{scalar: true, policy: policy},
+			OwnWrites:          ownWrites,
+			OwnDeletes:         ownDeletes,
+			largeObjectRead:    largeObjectRead,
+			largeObjectOpening: opening,
+			snap:               snapshotState{exportRootDemand: saved.snap.exportRootDemand},
+		},
+	}
 	if !policy.active || policy.readOnly || s.Owner.Isolation.Stable() {
 		child.snap.current, child.snap.frontier, child.snap.exportCapture = saved.snap.current, saved.snap.frontier, saved.snap.exportCapture
 		child.snap.target, child.snap.targets, child.snap.targetAdmission = saved.snap.target, saved.snap.targets, saved.snap.targetAdmission
@@ -242,14 +255,29 @@ func (s *StatementScope) rebaseRoutineScratch(c sqlRoutineScratch) sqlRoutineScr
 	input.LockedDomainInput, input.DomainChecks = s, s
 	demand := c.sqlRoutine
 	demand.policy.base, demand.policy.writes, demand.policy.deletes = nil, nil, nil
-	return sqlRoutineScratch{txRef: s.TxRef, lexicalState: lexicalState{Input: input, Output: output, stmtStats: statementStatsState{
-		frame:       c.stmtStats.frame,
-		parent:      c.stmtStats.parent,
-		depth:       c.stmtStats.depth,
-		utilityBody: c.stmtStats.utilityBody,
-		source:      c.stmtStats.source,
-		offset:      c.stmtStats.offset,
-		spans:       c.stmtStats.spans,
-		completions: c.stmtStats.completions,
-	}, autoExp: c.autoExp, snap: s.snap, initialParameters: c.initialParameters, sqlRoutine: demand, Expected: c.Expected, protocolSlot: c.protocolSlot, OwnWrites: s.Owner.Writes, OwnDeletes: s.Owner.Deletes}}
+	return sqlRoutineScratch{
+		txRef: s.TxRef,
+		lexicalState: lexicalState{
+			Input:  input,
+			Output: output,
+			stmtStats: statementStatsState{
+				frame:       c.stmtStats.frame,
+				parent:      c.stmtStats.parent,
+				depth:       c.stmtStats.depth,
+				utilityBody: c.stmtStats.utilityBody,
+				source:      c.stmtStats.source,
+				offset:      c.stmtStats.offset,
+				spans:       c.stmtStats.spans,
+				completions: c.stmtStats.completions,
+			},
+			autoExp:           c.autoExp,
+			snap:              s.snap,
+			initialParameters: c.initialParameters,
+			sqlRoutine:        demand,
+			Expected:          c.Expected,
+			protocolSlot:      c.protocolSlot,
+			OwnWrites:         s.Owner.Writes,
+			OwnDeletes:        s.Owner.Deletes,
+		},
+	}
 }

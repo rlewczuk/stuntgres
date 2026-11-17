@@ -19,7 +19,12 @@ type dictionaryBinding struct {
 	normalizer   *catalog.TSDictionary
 }
 
-func bindDictionary(view catalog.Read, d *catalog.TSDictionary, runtime catalog.DictionaryRuntime, normalizer *catalog.TSDictionary) (dictionaryBinding, error) {
+func bindDictionary(
+	view catalog.Read,
+	d *catalog.TSDictionary,
+	runtime catalog.DictionaryRuntime,
+	normalizer *catalog.TSDictionary,
+) (dictionaryBinding, error) {
 	binding := dictionaryBinding{read: view, dictionary: d, runtime: runtime, normalizer: normalizer}
 	template, ok := view.TSTemplate(d.Template)
 	if !ok || runtime == nil {

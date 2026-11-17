@@ -78,7 +78,12 @@ func (s *StatementScope) validateInheritanceRelationshipsLocked(e *Engine) error
 		}
 		current, ok := auth.Catalog.Relation(capture.Ref.Address)
 		lexical, err := e.AdmissionNameReference(auth, capture.Action.Parent)
-		if !ok || capture.Ref.Domain() != e.Catalog.Domain || capture.Ref.Epoch != auth.Catalog.Epoch() || !table.InheritanceMarkerPublish(capture.Relation, current) || err != nil || lexical != capture.Lexical {
+		if !ok ||
+			capture.Ref.Domain() != e.Catalog.Domain ||
+			capture.Ref.Epoch != auth.Catalog.Epoch() ||
+			!table.InheritanceMarkerPublish(capture.Relation, current) ||
+			err != nil ||
+			lexical != capture.Lexical {
 			return ids.ErrCatalogReplaced
 		}
 		if capture.Action.Action == parser.InheritTable {

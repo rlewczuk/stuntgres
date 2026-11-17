@@ -17,7 +17,13 @@ import (
 // Only the constructor's actual fresh ref, immediately after the captured owner
 // and bootstrap directives, can produce this pair. The Restore loop expires it
 // on every subsequent statement; it is not general ALTER OWNER eligibility.
-func CaptureRestoredTypeOwner(e *core.Engine, op *session.Operation, created ids.ObjectRef, owner authorization.PrincipalRef, kind string) (typedef.RestoredTypeOwner, error) {
+func CaptureRestoredTypeOwner(
+	e *core.Engine,
+	op *session.Operation,
+	created ids.ObjectRef,
+	owner authorization.PrincipalRef,
+	kind string,
+) (typedef.RestoredTypeOwner, error) {
 	reject := func() (typedef.RestoredTypeOwner, error) {
 		return typedef.RestoredTypeOwner{}, sqlstate.New("0A000", typedef.RestoreTypeOwnerBoundary(kind))
 	}
@@ -33,7 +39,11 @@ func CaptureRestoredTypeOwner(e *core.Engine, op *session.Operation, created ids
 	}
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	if !core.PartitionConstraintReplayImport(e, op, auth) || created.Domain() != e.Catalog.Domain || created.Epoch != auth.Catalog.Epoch() || created.Address.ClassID != ids.TypeClassID || created.Address.SubID != 0 {
+	if !core.PartitionConstraintReplayImport(e, op, auth) ||
+		created.Domain() != e.Catalog.Domain ||
+		created.Epoch != auth.Catalog.Epoch() ||
+		created.Address.ClassID != ids.TypeClassID ||
+		created.Address.SubID != 0 {
 		return reject()
 	}
 	if _, captured := e.Import.Targets[owner]; !captured {

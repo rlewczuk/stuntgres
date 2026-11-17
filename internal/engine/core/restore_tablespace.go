@@ -91,7 +91,12 @@ func captureTablespaceRepairs(source *Engine, view catalog.Read, op *session.Ope
 	return input, nil
 }
 
-func (e *Engine) applyTablespaceRepairsLocked(next *catalog.State, input tablespaceRepairInput, source, target authorization.Read, expected map[authorization.PrincipalRef]authorization.PrincipalRef) error {
+func (e *Engine) applyTablespaceRepairsLocked(
+	next *catalog.State,
+	input tablespaceRepairInput,
+	source, target authorization.Read,
+	expected map[authorization.PrincipalRef]authorization.PrincipalRef,
+) error {
 	if input.values == [2]*catalog.Tablespace{} {
 		return nil
 	}

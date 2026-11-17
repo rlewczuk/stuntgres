@@ -13,7 +13,15 @@ import (
 	"stuntgres/internal/xml"
 )
 
-func (h *statementHost) xmlCursorMapping(op functions.XMLMappingOperation, name string, count int64, options xml.RowMappingOptions, result *sqltype.Descriptor, output sqltype.OutputEnvironment, read catalog.Read) (value sqltype.Value, err error) {
+func (h *statementHost) xmlCursorMapping(
+	op functions.XMLMappingOperation,
+	name string,
+	count int64,
+	options xml.RowMappingOptions,
+	result *sqltype.Descriptor,
+	output sqltype.OutputEnvironment,
+	read catalog.Read,
+) (value sqltype.Value, err error) {
 	s := h.scope()
 	ctx := s.Op.Context()
 	schemaOnly := op == functions.XMLCursorSchema

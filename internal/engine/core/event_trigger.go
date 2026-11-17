@@ -322,7 +322,10 @@ func (s *StatementScope) NoteUtilityEventDemandLocked(tag string, start, drop, r
 	} // Original event admission owns diagnostics.
 	replica := auth.RuleReplica()
 	for _, trigger := range auth.Catalog.EventTriggers() {
-		if trigger.Event != "ddl_command_end" && !(start && trigger.Event == "ddl_command_start") && !(drop && trigger.Event == "sql_drop") && !(rewrite && trigger.Event == "table_rewrite") {
+		if trigger.Event != "ddl_command_end" &&
+			!(start && trigger.Event == "ddl_command_start") &&
+			!(drop && trigger.Event == "sql_drop") &&
+			!(rewrite && trigger.Event == "table_rewrite") {
 			continue
 		}
 		if !trigger.Matches(trigger.Event, tag, replica) {
