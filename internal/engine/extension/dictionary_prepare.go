@@ -28,7 +28,7 @@ type DictionaryPreparation struct {
 	Files     *tsdict.DictionaryFiles
 }
 
-func dictionaryCreateInputs(h DictionaryHost, auth ddl.Authority, s *parser.CreateDictionary) (*catalog.TSTemplate, []catalog.DictionaryOption, error) {
+func dictionaryCreateInputs(h ddl.Host, auth ddl.Authority, s *parser.CreateDictionary) (*catalog.TSTemplate, []catalog.DictionaryOption, error) {
 	var template *catalog.TSTemplate
 	options := make([]catalog.DictionaryOption, 0, len(s.Options))
 	for _, o := range s.Options {

@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -245,7 +246,7 @@ func triggerEvents(p *stored.TriggerParts, old *catalog.Relation, events []parse
 
 // triggerFunction selects the zero-argument trigger function name and
 // returns its address; a procedure or a non-trigger function is rejected.
-func triggerFunction(h Host, auth ddl.Authority, catalogAccess access.View, name parser.ObjectName) (ids.ObjectAddress, error) {
+func triggerFunction(h routine.FunctionSelector, auth ddl.Authority, catalogAccess access.View, name parser.ObjectName) (ids.ObjectAddress, error) {
 	identity, n, err := h.SelectFunction(auth, name, "")
 	if err != nil {
 		return ids.ObjectAddress{}, err
@@ -338,7 +339,7 @@ func triggerWhenError(condition expr.Expr, p stored.TriggerParts, old *catalog.R
 
 // triggerListChange is old with its trigger list replaced by list and a new
 // revision.
-func triggerListChange(h Host, ref ids.ObjectRef, old *catalog.Relation, list []stored.Trigger, sources []catalog.Descriptor) (RelationChange, error) {
+func triggerListChange(h ddl.Allocator, ref ids.ObjectRef, old *catalog.Relation, list []stored.Trigger, sources []catalog.Descriptor) (RelationChange, error) {
 	next := *old
 	next.Triggers = stored.TriggersPayload(list)
 	var err error

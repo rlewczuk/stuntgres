@@ -62,7 +62,7 @@ func StageCreateSchema(h SchemaHost, auth ddl.Authority, s *parser.CreateSchema,
 
 // ResolveSchemaCreation is the effect-free owner/database authority shared by
 // initial creation and conditional-name readmission after a real lock wait.
-func ResolveSchemaCreation(h ddl.Host, auth ddl.Authority, s *parser.CreateSchema) (authorization.PrincipalRef, string, error) {
+func ResolveSchemaCreation(h ddl.AuthorityAccess, auth ddl.Authority, s *parser.CreateSchema) (authorization.PrincipalRef, string, error) {
 	view := h.AccessView(auth)
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {

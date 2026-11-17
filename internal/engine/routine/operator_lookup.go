@@ -15,7 +15,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func checkOperatorArgumentUsage(h DDLHost, auth ddl.Authority, id ids.OID) error {
+func checkOperatorArgumentUsage(h ddl.AuthorityAccess, auth ddl.Authority, id ids.OID) error {
 	if id == 0 {
 		return nil
 	}
@@ -61,7 +61,7 @@ func findUtilityOperator(h DDLHost, auth ddl.Authority, s parser.OperatorSignatu
 	return nil, sqlstate.New("42883", "operator does not exist: "+OperatorInputName(view, left, right, s.Name))
 }
 
-func operatorRoutine(h DDLHost, auth ddl.Authority, name parser.ObjectName, inputs []ids.OID) (*catalog.Procedure, error) {
+func operatorRoutine(h ddl.Host, auth ddl.Authority, name parser.ObjectName, inputs []ids.OID) (*catalog.Procedure, error) {
 	view := h.AccessView(auth).Catalog
 	ids := make([]string, len(inputs))
 	types := make([]string, len(inputs))

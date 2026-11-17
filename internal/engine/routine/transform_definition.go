@@ -31,7 +31,7 @@ func transformType(h DDLHost, a ddl.Authority, raw parser.TypeName) (*catalog.Ty
 
 // Ownership is checked on the original transform type. Only the diagnostic
 // for a denied true array names its installed element, like aclcheck_error_type.
-func checkTransformTypeOwner(h DDLHost, a ddl.Authority, typ *catalog.Type) error {
+func checkTransformTypeOwner(h ddl.AuthorityAccess, a ddl.Authority, typ *catalog.Type) error {
 	err := ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, typ.Address()), OwnerOnly: true})
 	diagnostic, ok := err.(*sqlstate.Error)
 	if !ok || diagnostic.Code != "42501" || !typ.SQLType.IsArray() || typ.SQLType.IsCatalogVector() || typ.SQLType.IsDomain() {
@@ -127,7 +127,7 @@ func transformCallback(h DDLHost, a ddl.Authority, target *parser.GrantRoutineTa
 
 // Keep transform diagnostic interpolation local; ordinary language DDL retains
 // its own wording. Only proven name absence is conditional or reformatted.
-func transformLanguageTarget(h DDLHost, a ddl.Authority, name string, missingOK bool) (*catalog.Language, error) {
+func transformLanguageTarget(h ddl.AuthorityAccess, a ddl.Authority, name string, missingOK bool) (*catalog.Language, error) {
 	language, err := languageTarget(h, a, name)
 	if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42704" &&
 		h.AccessView(a).Catalog.NameAddress(ids.NameKey{ClassID: ids.LanguageClassID, Name: name}) == (ids.ObjectAddress{}) {

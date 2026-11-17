@@ -43,7 +43,7 @@ func configurationLookup(h ConfigurationHost, auth ddl.Authority, name parser.Ob
 	}
 	return nil, configurationError("42704", fmt.Sprintf(`text search %s "%s" does not exist`, what, catalog.ObjectNameText(name)))
 }
-func configurationOwner(h ConfigurationHost, auth ddl.Authority, d *catalog.TSConfiguration, name parser.ObjectName) error {
+func configurationOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.TSConfiguration, name parser.ObjectName) error {
 	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		if e, ok := err.(*sqlstate.Error); ok && e.Code == "42501" {
 			return configurationError("42501", "must be owner of text search configuration "+catalog.ObjectNameText(name))

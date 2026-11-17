@@ -10,7 +10,7 @@ import (
 
 // The ordinary dependency closure owns discovery/order/RESTRICT diagnostics.
 // This pass consumes only FK definition edges, never the referencing table/data.
-func ForeignKeyDependents(provider DropDependencyReader, edges []DomainDependency) error {
+func ForeignKeyDependents(provider DropPass, edges []DomainDependency) error {
 	for _, edge := range edges {
 		if edge.Address.ClassID != 2606 || edge.Relation == nil {
 			continue

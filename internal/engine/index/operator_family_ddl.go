@@ -41,7 +41,7 @@ func familyMethodName(view catalog.Read, method ids.OID) string {
 	}
 	return ""
 }
-func familySuperuser(h FamilyDDLHost, auth ddl.Authority, verb string) error {
+func familySuperuser(h ddl.AuthorityAccess, auth ddl.Authority, verb string) error {
 	v := h.AccessView(auth)
 	actor, err := v.Roles.Descriptor(v.State.CurrentUser)
 	if err != nil {
@@ -52,7 +52,7 @@ func familySuperuser(h FamilyDDLHost, auth ddl.Authority, verb string) error {
 	}
 	return nil
 }
-func findFamily(h FamilyDDLHost, auth ddl.Authority, name parser.ObjectName, method ids.OID) (*catalog.OperatorFamily, error) {
+func findFamily(h ddl.Host, auth ddl.Authority, name parser.ObjectName, method ids.OID) (*catalog.OperatorFamily, error) {
 	// Object-address utility lookup has no expression location. Keep the
 	// shared namespace authority, without changing positions for other callers.
 	if len(name.Parts) == 2 {
@@ -73,13 +73,13 @@ func findFamily(h FamilyDDLHost, auth ddl.Authority, name parser.ObjectName, met
 	}
 	return nil, familyError("42704", fmt.Sprintf(`operator family "%s" does not exist for access method "%s"`, catalog.ObjectNameText(name), familyMethodName(v, method)))
 }
-func familyOwner(h FamilyDDLHost, auth ddl.Authority, d *catalog.OperatorFamily) error {
+func familyOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.OperatorFamily) error {
 	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		return familyError("42501", fmt.Sprintf(`must be owner of operator family %s`, d.Name()))
 	}
 	return nil
 }
-func StageCreateOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.CreateOperatorFamily) error {
+func StageCreateOperatorFamily(h ddl.Host, auth ddl.Authority, s *parser.CreateOperatorFamily) error {
 	ns, auth, err := h.CreationNamespace(auth, s.Name)
 	if err != nil {
 		return err
@@ -176,7 +176,7 @@ func StageAlterOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.Alt
 	}
 	return refreshGinPresentationKeys(h, before, d.Address())
 }
-func StageDropOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.DropOperatorFamily) error {
+func StageDropOperatorFamily(h ddl.Host, auth ddl.Authority, s *parser.DropOperatorFamily) error {
 	method, err := familyMethod(h.StageRead(), s.Method.Text)
 	if err != nil {
 		return err

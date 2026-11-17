@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
@@ -113,7 +114,7 @@ func ginPresentationClass(before, after catalog.Read, captured sqltype.IndexClas
 
 // An admitted class/family ALTER updates current live key captures in the same
 // private catalog stage. This cannot refresh an arbitrary detached old value.
-func refreshGinPresentationKeys(h FamilyDDLHost, before catalog.Read, changed ids.ObjectAddress) error {
+func refreshGinPresentationKeys(h ddl.Host, before catalog.Read, changed ids.ObjectAddress) error {
 	var method ids.OID
 	switch descriptor := before.Get(changed).(type) {
 	case *catalog.OperatorClass:

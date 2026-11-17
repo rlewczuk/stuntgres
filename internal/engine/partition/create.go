@@ -160,7 +160,7 @@ func StageCreate(h Host, auth ddl.Authority, s *parser.CreateTable, namespace id
 // cooked definitions carry admitted catalog identities. Re-parsing their
 // qualified names would add schema/cast/function privileges PostgreSQL does
 // not demand and could resolve a different provider by name.
-func stageChild(h Host, auth ddl.Authority, parent *catalog.Relation, syntax *parser.CreateTable, namespace ids.ObjectAddress, owner authorization.PrincipalRef, input sqltype.InputEnvironment, kind catalog.RelationKind) (*catalog.Relation, error) {
+func stageChild(h table.Host, auth ddl.Authority, parent *catalog.Relation, syntax *parser.CreateTable, namespace ids.ObjectAddress, owner authorization.PrincipalRef, input sqltype.InputEnvironment, kind catalog.RelationKind) (*catalog.Relation, error) {
 	name := syntax.Name.Parts[len(syntax.Name.Parts)-1].Text
 	available, err := h.DisplaceAssociatedArray(namespace, name)
 	if err != nil {

@@ -38,7 +38,7 @@ func LookupClass(h KeyHost, auth ddl.Authority, raw parser.ObjectName, methodOID
 // DefaultClassDiagnostic presents a propagated exact ambiguity through the
 // supplied executing authority. Successful lookup and unrelated errors do not
 // capture another path or allocate a diagnostic.
-func DefaultClassDiagnostic(h KeyHost, auth ddl.Authority, err error) error {
+func DefaultClassDiagnostic(h ddl.AuthorityAccess, auth ddl.Authority, err error) error {
 	if err == nil {
 		return nil
 	}

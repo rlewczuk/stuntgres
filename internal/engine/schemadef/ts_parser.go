@@ -20,7 +20,7 @@ type ParserHost interface {
 	ParserSchemaNamespace(ddl.Authority, parser.ObjectName) (ids.ObjectRef, error)
 }
 
-func parserSuperuser(h ConfigurationHost, auth ddl.Authority, action string, object catalog.Descriptor) error {
+func parserSuperuser(h ddl.Host, auth ddl.Authority, action string, object catalog.Descriptor) error {
 	view := h.AccessView(auth)
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {

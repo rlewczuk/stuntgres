@@ -46,6 +46,7 @@ Adding a feature host extends only the capability it genuinely needs.
   that package. `ddl.Host` is the shared base and may always be embedded.
 - Lower packages see no concrete core type: a catalog stage is a `ddl.Stage` (or a
   narrower stage interface), an authority is a `ddl.Authority`.
+- A function takes the narrowest interface that has the methods it needs: a capability or `ddl.Host` before a family Host. `seamcensus -mode narrow` lists the parameters that could be narrower.
 
 ## What stays in the engine
 

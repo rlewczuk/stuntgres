@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 
 	"stuntgres/internal/sqlstate"
@@ -14,7 +15,7 @@ import (
 // handlerProcedure resolves the HANDLER or VALIDATOR function of a wrapper.
 // Both require their exact input signature and EXECUTE privilege; only handlers
 // require fdw_handler results. Nil denotes NO HANDLER or NO VALIDATOR.
-func handlerProcedure(h Host, auth ddl.Authority, name *parser.ObjectName, signature catalog.ProcedureSignature) (*catalog.Procedure, error) {
+func handlerProcedure(h ddl.Host, auth ddl.Authority, name *parser.ObjectName, signature catalog.ProcedureSignature) (*catalog.Procedure, error) {
 	if name == nil {
 		return nil, nil
 	}
@@ -40,7 +41,7 @@ func handlerProcedure(h Host, auth ddl.Authority, name *parser.ObjectName, signa
 
 // stageValidatorJob builds the job against the stage base and
 // records its validator procedure among the stage's observed dependencies.
-func stageValidatorJob(h Host, wrapper *catalog.ForeignObject, kind catalog.ForeignObjectKind, options []catalog.ForeignOption) (Validation, error) {
+func stageValidatorJob(h table.Host, wrapper *catalog.ForeignObject, kind catalog.ForeignObjectKind, options []catalog.ForeignOption) (Validation, error) {
 	job, validator, err := ValidatorJob(h.StageBase(), wrapper, kind, options)
 	if validator != nil {
 		h.AddDomainBase(validator)

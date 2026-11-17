@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/parser"
@@ -230,7 +231,7 @@ func checkOperatorLinkReplacement(d, peer *catalog.Operator, negator bool) error
 
 // operatorOptionsSyntax checks CREATE/ALTER OPERATOR options before any lookup.
 // An unknown CREATE option is a warning, as in PostgreSQL.
-func operatorOptionsSyntax(h DDLHost, options []parser.OperatorOption, alter bool) error {
+func operatorOptionsSyntax(h ddl.Notices, options []parser.OperatorOption, alter bool) error {
 	for _, raw := range options {
 		o := raw
 		if alter {

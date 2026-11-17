@@ -21,7 +21,7 @@ type DictionaryHost interface {
 	DictionaryFiles() *tsdict.DictionaryFiles
 }
 
-func dictionaryLookup(h DictionaryHost, auth ddl.Authority, name parser.ObjectName, class ids.OID) (catalog.Descriptor, error) {
+func dictionaryLookup(h ddl.Host, auth ddl.Authority, name parser.ObjectName, class ids.OID) (catalog.Descriptor, error) {
 	path, err := h.SearchNamespaces(auth, name, class)
 	if err != nil {
 		return nil, err
@@ -55,7 +55,7 @@ func dictionaryOption(o parser.DictionaryOption) catalog.DictionaryOption {
 	}
 	return catalog.DictionaryOption{Name: o.Name.Text, Value: value, Supplied: o.Supplied, Numeric: o.Numeric}
 }
-func dictionaryOwner(h DictionaryHost, auth ddl.Authority, d *catalog.TSDictionary, name parser.ObjectName) error {
+func dictionaryOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.TSDictionary, name parser.ObjectName) error {
 	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		if e, ok := err.(*sqlstate.Error); ok && e.Code == "42501" {
 			return dictionaryError("42501", "must be owner of text search dictionary "+catalog.ObjectNameText(name))
@@ -68,7 +68,7 @@ func dictionaryOwner(h DictionaryHost, auth ddl.Authority, d *catalog.TSDictiona
 // Options and DROP report the supplied qualified name. Generic identity ALTERs
 // report the catalog-local name. SET SCHEMA checks its destination's CREATE
 // privilege before checking source ownership.
-func dictionaryAlterAuthority(h DictionaryHost, auth ddl.Authority, d *catalog.TSDictionary, s *parser.AlterDictionary) error {
+func dictionaryAlterAuthority(h ddl.Host, auth ddl.Authority, d *catalog.TSDictionary, s *parser.AlterDictionary) error {
 	if s.Action == parser.AlterDictionaryActionSchema {
 		destination, err := h.ExistingCreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.Target, {Text: d.Name()}}})
 		if err != nil {
@@ -194,7 +194,7 @@ func StageAlterDictionary(h DictionaryHost, auth ddl.Authority, s *parser.AlterD
 	}
 	return ddl.ReplaceCommand(h.Stage(), "ALTER TEXT SEARCH DICTIONARY", &next)
 }
-func StageDropDictionary(h DictionaryHost, auth ddl.Authority, s *parser.DropDictionary) error {
+func StageDropDictionary(h ddl.Host, auth ddl.Authority, s *parser.DropDictionary) error {
 	seen := make(map[ids.ObjectAddress]bool, len(s.Names))
 	for _, name := range s.Names {
 		raw, err := dictionaryLookup(h, auth, name, ids.TSDictionaryClassID)

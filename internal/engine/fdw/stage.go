@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -97,7 +98,7 @@ func StageDDL(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.In
 
 // stageDefinition stages CREATE or ALTER of target. successor is the
 // resolved new owner of ALTER ... OWNER TO.
-func stageDefinition(h Host, auth ddl.Authority, s *parser.ForeignDDL, target stageTarget, successor authorization.PrincipalRef) ([]Validation, []ids.ObjectAddress, error) {
+func stageDefinition(h table.Host, auth ddl.Authority, s *parser.ForeignDDL, target stageTarget, successor authorization.PrincipalRef) ([]Validation, []ids.ObjectAddress, error) {
 	view := h.AccessView(auth)
 	class, name, role, server, wrapper := target.class, target.name, target.role, target.server, target.wrapper
 	old, _ := Find(view.Catalog, class, name)

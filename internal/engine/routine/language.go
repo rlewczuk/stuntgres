@@ -14,7 +14,7 @@ import (
 )
 
 // Admission resolves actual identity once; spelling is never execution authority.
-func admitFunctionLanguage(h ddl.Host, auth ddl.Authority, s *parser.CreateFunction) (*catalog.Language, catalog.LanguageExecution, error) {
+func admitFunctionLanguage(h ddl.AuthorityAccess, auth ddl.Authority, s *parser.CreateFunction) (*catalog.Language, catalog.LanguageExecution, error) {
 	view := h.AccessView(auth)
 	d, err := AdmitLanguage(view, auth, s.Language.Text)
 	if err != nil {
@@ -191,7 +191,7 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 	return h.RecordDependencyPath(auth)
 }
 
-func languageOwner(h DDLHost, auth ddl.Authority, d *catalog.Language) error {
+func languageOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.Language) error {
 	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
 		if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
 			return sqlstate.New("42501", "must be owner of language "+d.Name())
@@ -201,7 +201,7 @@ func languageOwner(h DDLHost, auth ddl.Authority, d *catalog.Language) error {
 	return nil
 }
 
-func languageTarget(h DDLHost, auth ddl.Authority, name string) (*catalog.Language, error) {
+func languageTarget(h ddl.AuthorityAccess, auth ddl.Authority, name string) (*catalog.Language, error) {
 	v := h.AccessView(auth).Catalog
 	d, _ := v.Get(v.NameAddress(ids.NameKey{ClassID: ids.LanguageClassID, Name: name})).(*catalog.Language)
 	if d == nil {
@@ -213,7 +213,7 @@ func languageTarget(h DDLHost, auth ddl.Authority, name string) (*catalog.Langua
 	return d, nil
 }
 
-func StageAlterLanguage(h DDLHost, auth ddl.Authority, s *parser.AlterLanguage) error {
+func StageAlterLanguage(h ddl.Host, auth ddl.Authority, s *parser.AlterLanguage) error {
 	d, err := languageTarget(h, auth, s.Name.Text)
 	if err != nil {
 		return err
@@ -253,7 +253,7 @@ func StageAlterLanguage(h DDLHost, auth ddl.Authority, s *parser.AlterLanguage) 
 	return h.RecordDependencyPath(auth)
 }
 
-func StageDropLanguage(h DDLHost, auth ddl.Authority, s *parser.DropLanguage) error {
+func StageDropLanguage(h ddl.Host, auth ddl.Authority, s *parser.DropLanguage) error {
 	seen := make(map[ids.ObjectAddress]bool, len(s.Names))
 	for _, name := range s.Names {
 		d, err := languageTarget(h, auth, name.Text)

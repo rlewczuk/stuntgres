@@ -64,7 +64,7 @@ func PruneCompositeFieldChecks(provider DropDependencyReader, edges []DomainDepe
 
 // RemoveDomainCheck replaces domain d, as the drop already changed it, with a
 // copy without its CHECK constraint oid and a new revision.
-func RemoveDomainCheck(provider DropDependencyReader, d *catalog.Type, oid ids.OID) error {
+func RemoveDomainCheck(provider DropPass, d *catalog.Type, oid ids.OID) error {
 	if replacement, ok := provider.Replacement(d.Address()).(*catalog.Type); ok {
 		d = replacement
 	}

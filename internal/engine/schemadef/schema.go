@@ -34,7 +34,7 @@ func lookupSchema(read catalog.Read, name string) (*catalog.Namespace, error) {
 }
 
 // checkSchemaOwner requires auth to own the schema d.
-func checkSchemaOwner(h ddl.Host, auth ddl.Authority, d *catalog.Namespace) error {
+func checkSchemaOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.Namespace) error {
 	return ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true})
 }
 

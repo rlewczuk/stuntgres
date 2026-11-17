@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func stageOperatorDescriptor(h DDLHost, d *catalog.Operator) error {
+func stageOperatorDescriptor(h ddl.StageAccess, d *catalog.Operator) error {
 	stage := h.Stage()
 	if _, exists := h.StageBase().Find(d.Address()); exists {
 		return stage.Replace(d)
@@ -28,7 +28,7 @@ func stageOperatorDescriptor(h DDLHost, d *catalog.Operator) error {
 
 // resolveOperatorLink captures an exact peer once, including shell/owner checks.
 // Only CREATE may create a shell here; ALTER resolution never changes the stage.
-func resolveOperatorLink(h DDLHost, auth ddl.Authority, d *catalog.Operator, name parser.ObjectName, negator, allowShell bool) (*catalog.Operator, error) {
+func resolveOperatorLink(h ddl.Host, auth ddl.Authority, d *catalog.Operator, name parser.ObjectName, negator, allowShell bool) (*catalog.Operator, error) {
 	if len(name.Parts) == 0 {
 		return nil, nil
 	}
@@ -105,7 +105,7 @@ func resolveOperatorLink(h DDLHost, auth ddl.Authority, d *catalog.Operator, nam
 
 // Stage by captured identity, reading the latest private peer so two link kinds
 // targeting the same operator retain each other's reciprocal updates.
-func stageResolvedOperatorLink(h DDLHost, d, peer *catalog.Operator, negator bool) error {
+func stageResolvedOperatorLink(h ddl.Host, d, peer *catalog.Operator, negator bool) error {
 	if peer == nil {
 		return nil
 	}

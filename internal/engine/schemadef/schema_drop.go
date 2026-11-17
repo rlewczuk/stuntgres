@@ -29,7 +29,7 @@ type SchemaDropManifest struct {
 
 // CaptureSchemaDrop resolves targets and initial ownership without staging or
 // emitting notices. The caller retains the entire ordered manifest across waits.
-func CaptureSchemaDrop(h ddl.Host, auth ddl.Authority, s *parser.DropSchema) (SchemaDropManifest, error) {
+func CaptureSchemaDrop(h ddl.AuthorityAccess, auth ddl.Authority, s *parser.DropSchema) (SchemaDropManifest, error) {
 	view := h.AccessView(auth)
 	manifest := SchemaDropManifest{Domain: view.Catalog.Domain(), Epoch: view.Catalog.Epoch(), Targets: make([]SchemaDropTarget, 0, len(s.Names))}
 	for _, name := range s.Names {

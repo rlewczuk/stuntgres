@@ -13,7 +13,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func familyTypes(h FamilyDDLHost, auth ddl.Authority, raw []parser.TypeName) ([]ids.OID, error) {
+func familyTypes(h routine.RegtypeResolver, auth ddl.Authority, raw []parser.TypeName) ([]ids.OID, error) {
 	idsOut := make([]ids.OID, len(raw))
 	for i, t := range raw {
 		id, err := h.ResolveRegtype(auth, t)
@@ -140,7 +140,7 @@ func familyOperatorInput(h FamilyDDLHost, auth ddl.Authority, item parser.Operat
 	}
 	return nil, familyError("42883", "operator does not exist: "+routine.OperatorInputName(v, args[0], args[1], item.Name))
 }
-func familyAssociation(h FamilyDDLHost, auth ddl.Authority, raw []parser.TypeName) (ids.OID, ids.OID, error) {
+func familyAssociation(h routine.RegtypeResolver, auth ddl.Authority, raw []parser.TypeName) (ids.OID, ids.OID, error) {
 	if len(raw) == 0 {
 		return 0, 0, nil
 	}

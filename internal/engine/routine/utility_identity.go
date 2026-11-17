@@ -100,7 +100,7 @@ func utilityRoutineArguments(h DDLHost, auth ddl.Authority, target parser.GrantR
 	return catalog.ProcedureSignature(signature.String()), canonical.String(), written.String(), nil
 }
 
-func utilityRoutineSignatureDiagnostic(h DDLHost, auth ddl.Authority, signature catalog.ProcedureSignature) (string, error) {
+func utilityRoutineSignatureDiagnostic(h ddl.AuthorityAccess, auth ddl.Authority, signature catalog.ProcedureSignature) (string, error) {
 	if signature == "" {
 		return "", nil
 	}

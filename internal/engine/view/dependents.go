@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/engine/table"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
@@ -96,7 +97,7 @@ func DependentViews(r DropReader, targets []ids.ObjectAddress) []DependencyEdge 
 
 // DropPolicyDependents removes, under CASCADE, the policies of other
 // relations in r that depend on targets.
-func DropPolicyDependents(r DropReader, targets []ids.ObjectAddress, mode parser.DropMode) error {
+func DropPolicyDependents(r table.DropPass, targets []ids.ObjectAddress, mode parser.DropMode) error {
 	if mode == parser.DropRestrict {
 		return nil
 	}
@@ -131,7 +132,7 @@ func DropPolicyDependents(r DropReader, targets []ids.ObjectAddress, mode parser
 
 // DropRuleDependents removes, under CASCADE, the rules of other relations in
 // r that depend on targets.
-func DropRuleDependents(r DropReader, targets []ids.ObjectAddress, mode parser.DropMode) error {
+func DropRuleDependents(r table.DropPass, targets []ids.ObjectAddress, mode parser.DropMode) error {
 	if mode == parser.DropRestrict {
 		return nil
 	}

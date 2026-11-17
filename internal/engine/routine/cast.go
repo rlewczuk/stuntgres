@@ -28,14 +28,14 @@ func castEndpoints(h DDLHost, a ddl.Authority, s, t parser.TypeName) (*catalog.T
 	v := h.AccessView(a).Catalog
 	return v.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: x}), v.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: y}), nil
 }
-func castOwner(h DDLHost, a ddl.Authority, s, t *catalog.Type) error {
+func castOwner(h ddl.AuthorityAccess, a ddl.Authority, s, t *catalog.Type) error {
 	if ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, s.Address()), OwnerOnly: true}) == nil || ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, t.Address()), OwnerOnly: true}) == nil {
 		return nil
 	}
 	return castTypeError(h, a, s, t, "42501", "must be owner of type %s or type %s")
 }
 
-func castTypeError(h DDLHost, a ddl.Authority, s, t *catalog.Type, code, format string) error {
+func castTypeError(h ddl.AuthorityAccess, a ddl.Authority, s, t *catalog.Type, code, format string) error {
 	path, err := a.ReferencePath()
 	if err != nil {
 		return err

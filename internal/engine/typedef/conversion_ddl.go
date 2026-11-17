@@ -13,7 +13,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func findUtilityConversion(h StageHost, auth ddl.Authority, name parser.ObjectName) (*catalog.Conversion, error) {
+func findUtilityConversion(h ddl.Host, auth ddl.Authority, name parser.ObjectName) (*catalog.Conversion, error) {
 	path, err := h.SearchNamespaces(auth, name, ids.ConversionClassID)
 	if err != nil {
 		return nil, err
@@ -29,7 +29,7 @@ func findUtilityConversion(h StageHost, auth ddl.Authority, name parser.ObjectNa
 	return nil, sqlstate.New("42704", fmt.Sprintf(`conversion "%s" does not exist`, catalog.ObjectNameText(name)))
 }
 
-func StageCreateConversionLocked(h StageHost, auth ddl.Authority, s *parser.CreateConversion) error {
+func StageCreateConversionLocked(h ddl.Host, auth ddl.Authority, s *parser.CreateConversion) error {
 	namespace, auth, err := h.CreationNamespace(auth, s.Name)
 	if err != nil {
 		return err
@@ -169,7 +169,7 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 	return ddl.ReplaceCommand(h.Stage(), "ALTER CONVERSION", &next)
 }
 
-func StageDropConversionLocked(h StageHost, auth ddl.Authority, s *parser.DropConversion) error {
+func StageDropConversionLocked(h ddl.Host, auth ddl.Authority, s *parser.DropConversion) error {
 	seen := make(map[ids.ObjectAddress]bool, len(s.Names))
 	for _, name := range s.Names {
 		d, err := findUtilityConversion(h, auth, name)

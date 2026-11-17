@@ -7,11 +7,12 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
 
-func templateSuperuser(h DictionaryHost, auth ddl.Authority, message string) error {
+func templateSuperuser(h ddl.AuthorityAccess, auth ddl.Authority, message string) error {
 	view := h.AccessView(auth)
 	actor, err := view.Roles.Descriptor(view.State.CurrentUser)
 	if err != nil {
@@ -23,7 +24,7 @@ func templateSuperuser(h DictionaryHost, auth ddl.Authority, message string) err
 	return nil
 }
 
-func templateLookup(h DictionaryHost, auth ddl.Authority, name parser.ObjectName) (catalog.Descriptor, error) {
+func templateLookup(h ddl.Host, auth ddl.Authority, name parser.ObjectName) (catalog.Descriptor, error) {
 	var parts [3]parser.Identifier
 	copy(parts[:], name.Parts)
 	for i := range name.Parts {
@@ -34,7 +35,7 @@ func templateLookup(h DictionaryHost, auth ddl.Authority, name parser.ObjectName
 
 // Callback lookup is a utility identity lookup, not an expression call: no
 // coercions, defaults, variadic expansion, EXECUTE check or expression position.
-func templateCallback(h DictionaryHost, auth ddl.Authority, o parser.DictionaryOption) (*catalog.Procedure, error) {
+func templateCallback(h ddl.Host, auth ddl.Authority, o parser.DictionaryOption) (*catalog.Procedure, error) {
 	if !o.Supplied {
 		return nil, dictionaryError("42601", o.Name.Text+" requires a parameter")
 	}
@@ -67,7 +68,7 @@ func templateCallback(h DictionaryHost, auth ddl.Authority, o parser.DictionaryO
 	return p, nil
 }
 
-func StageCreateTemplate(h DictionaryHost, auth ddl.Authority, s *parser.CreateTemplate) error {
+func StageCreateTemplate(h schemadef.ConfigurationHost, auth ddl.Authority, s *parser.CreateTemplate) error {
 	if err := templateSuperuser(h, auth, "must be superuser to create text search templates"); err != nil {
 		return err
 	}
@@ -112,7 +113,7 @@ func StageCreateTemplate(h DictionaryHost, auth ddl.Authority, s *parser.CreateT
 	return ddl.CreateCommand(h.Stage(), "CREATE TEXT SEARCH TEMPLATE", d)
 }
 
-func StageAlterTemplate(h DictionaryHost, auth ddl.Authority, s *parser.AlterTemplate) error {
+func StageAlterTemplate(h schemadef.ConfigurationHost, auth ddl.Authority, s *parser.AlterTemplate) error {
 	raw, err := templateLookup(h, auth, s.Name)
 	if err != nil {
 		return err
@@ -162,7 +163,7 @@ func StageAlterTemplate(h DictionaryHost, auth ddl.Authority, s *parser.AlterTem
 	return ddl.ReplaceCommand(h.Stage(), "ALTER TEXT SEARCH TEMPLATE", &next)
 }
 
-func StageDropTemplate(h DictionaryHost, auth ddl.Authority, s *parser.DropTemplate) error {
+func StageDropTemplate(h ddl.Host, auth ddl.Authority, s *parser.DropTemplate) error {
 	seen := make(map[ids.ObjectAddress]bool, len(s.Names))
 	for _, name := range s.Names {
 		raw, err := templateLookup(h, auth, name)

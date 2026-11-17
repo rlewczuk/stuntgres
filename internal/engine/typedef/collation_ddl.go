@@ -17,7 +17,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func collationVersionWarning(h StageHost, d *catalog.Collation, view catalog.Read, actual *string) error {
+func collationVersionWarning(h ddl.Notices, d *catalog.Collation, view catalog.Read, actual *string) error {
 	if d.Version == nil {
 		return nil
 	}
@@ -205,7 +205,7 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 	return nil
 }
 
-func collationCreateDuplicate(h StageHost, name string, encoding int32, skip bool) error {
+func collationCreateDuplicate(h ddl.Notices, name string, encoding int32, skip bool) error {
 	message := fmt.Sprintf(`collation "%s" already exists`, name)
 	if encoding != -1 {
 		message = fmt.Sprintf(`collation "%s" for encoding "UTF8" already exists`, name)

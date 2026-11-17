@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
@@ -11,7 +12,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func stageRangeConstructors(h StageHost, namespace ids.ObjectAddress, r, m *sqltype.Descriptor) error {
+func stageRangeConstructors(h ddl.Host, namespace ids.ObjectAddress, r, m *sqltype.Descriptor) error {
 	bootstrap, ok := h.StageRead().Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Bool)})
 	if !ok {
 		return fmt.Errorf("missing generated constructor bootstrap owner")

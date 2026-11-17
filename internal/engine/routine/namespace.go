@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func checkRoutineOwner(h DDLHost, auth ddl.Authority, d *catalog.Procedure) error {
+func checkRoutineOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.Procedure) error {
 	err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true})
 	if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42501" {
 		kind := "function"
@@ -23,7 +23,7 @@ func checkRoutineOwner(h DDLHost, auth ddl.Authority, d *catalog.Procedure) erro
 
 // StageRoutineNamespace is the lower utility mover shared by ALTER ROUTINE and
 // ALTER EXTENSION. It retains declaration/provider identity and effective ACL.
-func StageRoutineNamespace(h DDLHost, auth ddl.Authority, d *catalog.Procedure, destination ids.ObjectAddress) (ids.ObjectAddress, error) {
+func StageRoutineNamespace(h ddl.Host, auth ddl.Authority, d *catalog.Procedure, destination ids.ObjectAddress) (ids.ObjectAddress, error) {
 	previous := d.Namespace()
 	if previous == destination {
 		return previous, nil

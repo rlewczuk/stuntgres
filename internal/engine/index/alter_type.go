@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/ddl"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -360,7 +361,7 @@ func RebuildAlterUniques(h Host, parent *catalog.Relation, transformations []Col
 }
 
 // stageRef is the reference to address in the stage's base catalog.
-func stageRef(h Host, address ids.ObjectAddress) ids.ObjectRef {
+func stageRef(h ddl.StageAccess, address ids.ObjectAddress) ids.ObjectRef {
 	base := h.StageBase()
 	return base.CatalogOwner().Domain.Ref(base.Epoch(), address)
 }

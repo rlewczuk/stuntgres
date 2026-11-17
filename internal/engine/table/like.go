@@ -160,7 +160,7 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 
 // StageLikeChecks copies the CHECK constraints of LIKE ... INCLUDING
 // CONSTRAINTS sources into destination.
-func StageLikeChecks(h Host, auth ddl.Authority, destination *catalog.Relation, inputs []analyze.LikeInput) error {
+func StageLikeChecks(h ddl.Host, auth ddl.Authority, destination *catalog.Relation, inputs []analyze.LikeInput) error {
 	view := h.AccessView(auth)
 	names := make(map[string]bool)
 	ordinal := 0

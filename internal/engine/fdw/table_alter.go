@@ -47,7 +47,7 @@ func AlterTarget(h Host, auth ddl.Authority, s *parser.ForeignDDL, locked ids.Ob
 // AlterBases records the server and wrapper of old among the stage's
 // observed dependencies and returns the wrapper; ids.ErrCatalogReplaced when
 // either is gone.
-func AlterBases(h Host, auth ddl.Authority, old *catalog.Relation) (*catalog.ForeignObject, error) {
+func AlterBases(h table.Host, auth ddl.Authority, old *catalog.Relation) (*catalog.ForeignObject, error) {
 	view := h.AccessView(auth)
 	server, ok := view.Catalog.Foreign(old.Foreign.Server)
 	if !ok {
@@ -83,7 +83,7 @@ func AlterColumn(next *catalog.Relation, column string) (int, error) {
 
 // AlterOptions applies the OPTIONS of action, to the table or to its column,
 // to next and returns the validator job of the result.
-func AlterOptions(h Host, next *catalog.Relation, wrapper *catalog.ForeignObject, action parser.ForeignTableAction) (Validation, error) {
+func AlterOptions(h table.Host, next *catalog.Relation, wrapper *catalog.ForeignObject, action parser.ForeignTableAction) (Validation, error) {
 	kind := catalog.ForeignTable
 	options := next.Foreign.Options
 	var attribute int32
