@@ -130,7 +130,7 @@ func NewAlterRowValidator(relation *catalog.Relation, schema string) AlterRowVal
 	return v
 }
 
-func NeedsNotNullScan(original, next *catalog.Relation) bool {
+func needsNotNullScan(original, next *catalog.Relation) bool {
 	for _, n := range next.Constraints.NotNull {
 		if n.NotValid {
 			continue

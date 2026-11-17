@@ -24,7 +24,7 @@ func PolicyOwnerNoun(stmt parser.Statement) string {
 	}
 }
 
-func PolicyClauses(command catalog.PolicyCommand, using, check parser.Expr, creating bool) error {
+func policyClauses(command catalog.PolicyCommand, using, check parser.Expr, creating bool) error {
 	if command == catalog.PolicyInsert && using != nil {
 		return sqlstate.New("42601", "only WITH CHECK expression allowed for INSERT")
 	}
@@ -62,7 +62,7 @@ func PolicyPreflight(op *session.Operation, view access.View, stmt parser.Statem
 	var roles []parser.GrantGrantee
 	switch s := stmt.(type) {
 	case *parser.CreatePolicy:
-		if err := PolicyClauses(catalog.PolicyCommand(s.Command), s.Using, s.Check, true); err != nil {
+		if err := policyClauses(catalog.PolicyCommand(s.Command), s.Using, s.Check, true); err != nil {
 			return err
 		}
 		roles = s.Roles
@@ -85,15 +85,15 @@ func PolicyPreflight(op *session.Operation, view access.View, stmt parser.Statem
 	return err
 }
 
-func PolicyIndex(d *catalog.Relation, name string) int {
+func policyIndex(d *catalog.Relation, name string) int {
 	return slices.IndexFunc(d.Security.Policies, func(p catalog.PolicyDefinition) bool { return p.Name == name })
 }
 
-func PolicyMissing(name string, d *catalog.Relation) error {
+func policyMissing(name string, d *catalog.Relation) error {
 	return sqlstate.New("42704", fmt.Sprintf(`policy "%s" for table "%s" does not exist`, name, d.Name()))
 }
 
-func PolicyDuplicate(name string, d *catalog.Relation) error {
+func policyDuplicate(name string, d *catalog.Relation) error {
 	return sqlstate.New("42710", fmt.Sprintf(`policy "%s" for table "%s" already exists`, name, d.Name()))
 }
 

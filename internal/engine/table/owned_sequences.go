@@ -49,8 +49,8 @@ func SelectOwnedSequences(provider DropDependencyReader, targets []ids.ObjectAdd
 	}
 }
 
-// OwnedSequences prepares and removes each actual selected sequence.
-func OwnedSequences(provider DropDependencyReader, targets []ids.ObjectAddress, prepare func(ids.ObjectRef) error) error {
+// ownedSequences prepares and removes each actual selected sequence.
+func ownedSequences(provider DropDependencyReader, targets []ids.ObjectAddress, prepare func(ids.ObjectRef) error) error {
 	for ref, relation := range SelectOwnedSequences(provider, targets) {
 		if err := prepare(ref); err != nil {
 			return err
@@ -65,11 +65,11 @@ func OwnedSequences(provider DropDependencyReader, targets []ids.ObjectAddress, 
 	return nil
 }
 
-// RemoveColumnSequences consumes already-preflighted and admitted column
+// removeColumnSequences consumes already-preflighted and admitted column
 // ownership effects. It deliberately does not rediscover dependencies or grant
 // resources after column effects have begun.
-func RemoveColumnSequences(provider DropDependencyReader, targets []ids.ObjectAddress) error {
-	return OwnedSequences(provider, targets, func(ids.ObjectRef) error { return nil })
+func removeColumnSequences(provider DropDependencyReader, targets []ids.ObjectAddress) error {
+	return ownedSequences(provider, targets, func(ids.ObjectRef) error { return nil })
 }
 
 // OwnedSequenceTargets extends only with this phase's authentic removed

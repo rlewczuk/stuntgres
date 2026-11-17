@@ -49,11 +49,11 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	if childTemp != parentTemp {
 		return ids.ErrCatalogReplaced
 	}
-	local, err := ForeignKeyAttributes(child, raw.Columns)
+	local, err := foreignKeyAttributes(child, raw.Columns)
 	if err != nil {
 		return err
 	}
-	deleteAttributes, err := ForeignKeyAttributes(child, raw.DeleteColumns)
+	deleteAttributes, err := foreignKeyAttributes(child, raw.DeleteColumns)
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 			return sqlstate.New("42704", fmt.Sprintf(`there is no primary key for referenced table "%s"`, parent.Name()))
 		}
 	} else {
-		referenced, err = ForeignKeyAttributes(parent, raw.Referenced)
+		referenced, err = foreignKeyAttributes(parent, raw.Referenced)
 		if err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	}
 	var index *catalog.Relation
 	if supporting == (ids.ObjectAddress{}) {
-		index, err = ForeignKeyIndex(view, parent, referenced)
+		index, err = foreignKeyIndex(view, parent, referenced)
 	} else {
 		var ok bool
 		index, ok = view.Relation(supporting)
@@ -119,7 +119,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 			return ids.ErrCatalogReplaced
 		}
 		var eligible bool
-		eligible, err = ForeignKeyIndexEligible(parent, index, referenced)
+		eligible, err = foreignKeyIndexEligible(parent, index, referenced)
 		if err == nil && !eligible {
 			return ids.ErrCatalogReplaced
 		}
@@ -127,7 +127,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	if err != nil {
 		return err
 	}
-	if err := ForeignKeyReferencesAllowed(h.AccessView(auth), auth, parent, referenced); err != nil {
+	if err := foreignKeyReferencesAllowed(h.AccessView(auth), auth, parent, referenced); err != nil {
 		return err
 	}
 	name := raw.Name.Text
@@ -145,7 +145,7 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	if err != nil {
 		return err
 	}
-	if err := AssignForeignKeyTriggerOIDs(h, &f); err != nil {
+	if err := assignForeignKeyTriggerOIDs(h, &f); err != nil {
 		return err
 	}
 	child.Constraints.ForeignKeys = append(child.Constraints.ForeignKeys, f)
@@ -153,9 +153,9 @@ func StageForeignKey(h Host, auth ddl.Authority, child *catalog.Relation, raw pa
 	return nil
 }
 
-// AssignForeignKeyTriggerOIDs allocates persistent logical implementation
+// assignForeignKeyTriggerOIDs allocates persistent logical implementation
 // identities with the constraint, never during catalog projection or DROP.
-func AssignForeignKeyTriggerOIDs(a ddl.Allocator, f *catalog.ForeignKeyConstraint) error {
+func assignForeignKeyTriggerOIDs(a ddl.Allocator, f *catalog.ForeignKeyConstraint) error {
 	if f.NotEnforced {
 		return nil
 	}
@@ -173,10 +173,10 @@ func AssignForeignKeyTriggerOIDs(a ddl.Allocator, f *catalog.ForeignKeyConstrain
 	return nil
 }
 
-// StageCreateForeignKeys stages the FOREIGN KEYs of CREATE TABLE s;
+// stageCreateForeignKeys stages the FOREIGN KEYs of CREATE TABLE s;
 // targets, when given, are the parents analysis resolved, one per
 // declaration (zero for a self-reference).
-func StageCreateForeignKeys(h Host, auth ddl.Authority, child *catalog.Relation, s *parser.CreateTable, targets []ids.ObjectRef) error {
+func stageCreateForeignKeys(h Host, auth ddl.Authority, child *catalog.Relation, s *parser.CreateTable, targets []ids.ObjectRef) error {
 	declarations := ForeignKeyDeclarations(s)
 	if len(targets) != 0 && len(targets) != len(declarations) {
 		return fmt.Errorf("stuntgres: invalid foreign-key creation authority")

@@ -46,29 +46,29 @@ func TestForeignKeyDeferrableTargetEligibility(t *testing.T) {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 300}
 	deferred := &catalog.Relation{ObjectAddress: address, SQLIndex: &catalog.IndexDefinition{Parent: parent.Address(), Unique: true, Ready: true, Valid: true, Live: true, Keys: []catalog.IndexKey{{Attribute: 1}}}}
 	parent.Constraints.Unique = []catalog.UniqueConstraint{{OID: 400, Index: address, Deferrable: true}}
-	eligible, err := ForeignKeyIndexEligible(&parent, deferred, []int32{1})
+	eligible, err := foreignKeyIndexEligible(&parent, deferred, []int32{1})
 	diagnostic, ok := err.(*sqlstate.Error)
 	if eligible || !ok || diagnostic.Code != "55000" || diagnostic.Message != `cannot use a deferrable unique constraint for referenced table "p"` {
 		t.Fatal(eligible, err)
 	}
 	// An unrelated key must not turn a missing matching key into a timing error.
-	if eligible, err := ForeignKeyIndexEligible(&parent, deferred, []int32{2}); eligible || err != nil {
+	if eligible, err := foreignKeyIndexEligible(&parent, deferred, []int32{2}); eligible || err != nil {
 		t.Fatal("unrelated key timing affected lookup", eligible, err)
 	}
 	standalone := *deferred
 	standalone.ObjectAddress.ObjectID++
-	if eligible, err := ForeignKeyIndexEligible(&parent, &standalone, []int32{1}); !eligible || err != nil {
+	if eligible, err := foreignKeyIndexEligible(&parent, &standalone, []int32{1}); !eligible || err != nil {
 		t.Fatal("standalone unique index rejected", eligible, err)
 	}
 	state := catalog.CloneState(f.view.State())
 	state.SetDescriptor(parent.Address(), &parent)
 	state.SetDescriptor(deferred.Address(), deferred)
 	view := f.view.WithState(state)
-	if _, err := ForeignKeyIndex(view, &parent, []int32{1}); err == nil {
+	if _, err := foreignKeyIndex(view, &parent, []int32{1}); err == nil {
 		t.Fatal("deferrable-only matching key accepted")
 	}
 	state.SetDescriptor(standalone.Address(), &standalone)
-	got, err := ForeignKeyIndex(view, &parent, []int32{1})
+	got, err := foreignKeyIndex(view, &parent, []int32{1})
 	if err != nil || got != &standalone {
 		t.Fatal("eligible alternative did not win over deferrable key", got, err)
 	}

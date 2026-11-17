@@ -38,7 +38,7 @@ func CaptureLayouts(in LayoutCaptureInput) ([]LayoutCapture, error) {
 		if lineage.TargetParent.Address() != parent.Address() {
 			continue
 		}
-		if lineage.Target.SQLIndex.Parent != parent.Address() || !LayoutInputsUnchanged(lineage.Source, lineage.SourceParent, lineage.TargetParent) || !LayoutInputsUnchanged(lineage.Target, lineage.TargetParent, parent) {
+		if lineage.Target.SQLIndex.Parent != parent.Address() || !layoutInputsUnchanged(lineage.Source, lineage.SourceParent, lineage.TargetParent) || !layoutInputsUnchanged(lineage.Target, lineage.TargetParent, parent) {
 			return nil, ids.ErrCatalogReplaced
 		}
 		target, ok := in.Target.Relation(address)

@@ -29,7 +29,7 @@ func CheckRowSecurityBinding(rowSecurity bool, v access.View, b analyze.Binding)
 		if principal == (authorization.PrincipalRef{}) {
 			principal = v.State.CurrentUser
 		}
-		if err := CheckRowSecuritySource(v, leaf.Relation, principal, v.State.CurrentUser); err != nil {
+		if err := checkRowSecuritySource(v, leaf.Relation, principal, v.State.CurrentUser); err != nil {
 			return err
 		}
 	}

@@ -45,7 +45,7 @@ func PrepareAlterTableActions(h AlterHost, auth ddl.Authority, original *catalog
 				return fail(persistenceKindError(original, label, "partitioned indexes"))
 			}
 		}
-		if err := AlterTableActionAdmission(original, action); err != nil {
+		if err := alterTableActionAdmission(original, action); err != nil {
 			return fail(err)
 		}
 		switch action.Action {
@@ -62,12 +62,12 @@ func PrepareAlterTableActions(h AlterHost, auth ddl.Authority, original *catalog
 				return fail(err)
 			}
 		case parser.AlterColumnType:
-			admitted, err := AdmitAlterType(h, auth, original, ref, action, nil)
+			admitted, err := admitAlterType(h, auth, original, ref, action, nil)
 			if err != nil {
 				return fail(err)
 			}
 			prepared.Types = append(prepared.Types, admitted)
-			captured, err := CompleteAlterType(h, auth, original, action, admitted)
+			captured, err := completeAlterType(h, auth, original, action, admitted)
 			if err != nil {
 				// Sequence AS precedes this error, but not admission failures.
 				// Retain only the admitted prefix; later actions are unvisited.
@@ -262,7 +262,7 @@ func AlterTableActionKind(original *catalog.Relation, action parser.AlterTableAc
 	return analyze.TableKindError(original, label)
 }
 
-func AlterTableActionAdmission(original *catalog.Relation, action parser.AlterTableAction) error {
+func alterTableActionAdmission(original *catalog.Relation, action parser.AlterTableAction) error {
 	if !TriggerModeAction(action.Action) {
 		return AlterTableActionKind(original, action.Action)
 	}

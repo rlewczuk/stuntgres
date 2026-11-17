@@ -23,7 +23,7 @@ func bloomOption(name string) bool {
 	return err == nil && n >= 1 && n <= 32 && name == "col"+strconv.Itoa(n)
 }
 
-func BloomOptions(index *catalog.Relation) storage.BloomOptions {
+func bloomOptions(index *catalog.Relation) storage.BloomOptions {
 	options := storage.BloomOptions{Words: 5}
 	for i := range options.Bits {
 		options.Bits[i] = 2
@@ -41,7 +41,7 @@ func BloomOptions(index *catalog.Relation) storage.BloomOptions {
 	return options
 }
 
-func BindBloomIndex(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) ([]storage.BloomBinding, error) {
+func bindBloomIndex(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) ([]storage.BloomBinding, error) {
 	if d.Method != catalog.BloomMethod || len(d.Keys) < 1 || len(d.Keys) > 32 || len(d.Include) != 0 || d.Unique || d.IsExclusion() {
 		return nil, fmt.Errorf("stuntgres: invalid bloom definition")
 	}
@@ -81,7 +81,7 @@ type bloomRootInput struct {
 // bloomRoot signs produced typed memberships. Existing immutable versions can
 // share their signatures; destination controls pass no predecessor and rehash.
 func bloomRoot(ctx context.Context, in bloomRootInput) (*storage.IndexRoot, error) {
-	bindings, err := BindBloomIndex(in.View, in.Parent, in.Index.SQLIndex)
+	bindings, err := bindBloomIndex(in.View, in.Parent, in.Index.SQLIndex)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func bloomRoot(ctx context.Context, in bloomRootInput) (*storage.IndexRoot, erro
 }
 
 func bloomRootBound(ctx context.Context, index *catalog.Relation, entries []storage.IndexEntry, store *storage.Relation, generation uint64, prefix int, ends *storage.DeletionRoot, old *storage.IndexRoot, bindings []storage.BloomBinding) (*storage.IndexRoot, error) {
-	options := BloomOptions(index)
+	options := bloomOptions(index)
 	root := &storage.BloomRoot{
 		Bindings: bindings, Options: options, Entries: make([]storage.BloomEntry, len(entries)),
 		Storage: store.IndexIdentity(), Generation: generation, Prefix: prefix, Ends: ends,
@@ -162,7 +162,7 @@ func bloomRootBound(ctx context.Context, index *catalog.Relation, entries []stor
 
 func BuildBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, store *storage.Relation, materialize bool, capture *BuildCapture) (*storage.IndexRoot, error) {
 	// Eager binding rejects invalid providers even for no non-NULL values.
-	bindings, err := BindBloomIndex(evaluation.Catalog, parent, index.SQLIndex)
+	bindings, err := bindBloomIndex(evaluation.Catalog, parent, index.SQLIndex)
 	if err != nil {
 		return nil, err
 	}

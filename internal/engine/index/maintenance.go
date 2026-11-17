@@ -48,13 +48,13 @@ func StageMaintenance(h Host, g *MaintenanceGrant, stmt parser.Statement) error 
 	}
 	if s, ok := stmt.(*parser.AlterIndex); ok && (s.Action == parser.AlterIndexActionSet || s.Action == parser.AlterIndexActionReset) {
 		original := g.Descriptors[g.Targets[0].Address]
-		options, err := TransformIndexOptions(original.StorageOptions, s, original.SQLIndex.Method)
+		options, err := transformIndexOptions(original.StorageOptions, s, original.SQLIndex.Method)
 		if err != nil {
 			return err
 		}
 		next := *original
 		next.StorageOptions = options
-		if original.SQLIndex.Method == catalog.BloomMethod && BloomOptions(original) != BloomOptions(&next) {
+		if original.SQLIndex.Method == catalog.BloomMethod && bloomOptions(original) != bloomOptions(&next) {
 			st.Rebuilds = map[ids.ObjectAddress]*catalog.Relation{original.Address(): original}
 		}
 		if next.Revision() == ids.DefinitionRevision(^uint64(0)) {

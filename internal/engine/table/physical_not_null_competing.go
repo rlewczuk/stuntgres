@@ -56,7 +56,7 @@ func PhysicalCompetingIndexSource(view catalog.Read, index *catalog.Relation) (*
 	if primary == nil || primary.Index == index.Address() {
 		return nil, false, nil
 	}
-	eligible, err := ForeignKeyIndexEligible(parent, index, primary.Attributes)
+	eligible, err := foreignKeyIndexEligible(parent, index, primary.Attributes)
 	if err != nil || !eligible {
 		return nil, false, err
 	}

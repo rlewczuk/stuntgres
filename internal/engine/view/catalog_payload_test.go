@@ -61,7 +61,7 @@ func TestCatalogPayloadAccessors(t *testing.T) {
 		t.Fatal("policy payload identity")
 	}
 	for target, want := range map[ids.ObjectAddress]bool{source: true, column: true, other: false} {
-		if policy.Using.DependsOn(target) != want || PolicyDepends(policy, target) != want {
+		if policy.Using.DependsOn(target) != want || policyDepends(policy, target) != want {
 			t.Fatal("policy dependency", target, want)
 		}
 	}

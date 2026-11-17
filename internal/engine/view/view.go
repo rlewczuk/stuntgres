@@ -17,7 +17,7 @@ import (
 // Output names are downstream definition checks, not SELECT/alias analysis.
 // Existing replacements check their descriptor before options; fresh CREATE
 // checks options first. The caller has already resolved the real destination.
-func CheckViewOutputNames(columns []catalog.Column, old *catalog.Relation) error {
+func checkViewOutputNames(columns []catalog.Column, old *catalog.Relation) error {
 	if len(columns) < 2 {
 		return nil
 	}
@@ -48,7 +48,7 @@ func RequestedViewPersistence(catalog catalog.Read, view *parser.CreateView, sou
 	return "logged"
 }
 
-func CheckViewPrefix(catalog catalog.Read, old, next []catalog.Column) error {
+func checkViewPrefix(catalog catalog.Read, old, next []catalog.Column) error {
 	if len(next) < len(old) {
 		return sqlstate.New("42P16", "cannot drop columns from view")
 	}

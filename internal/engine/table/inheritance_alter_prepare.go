@@ -14,7 +14,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func PrepareInheritanceRowType(reader *InheritanceDefinitionReader, relation *catalog.Relation) ([]catalog.Descriptor, error) {
+func prepareInheritanceRowType(reader *InheritanceDefinitionReader, relation *catalog.Relation) ([]catalog.Descriptor, error) {
 	if relation.RowType == 0 {
 		return nil, nil
 	}
@@ -39,7 +39,7 @@ func PrepareInheritanceRowType(reader *InheritanceDefinitionReader, relation *ca
 	return effects, err
 }
 
-func DetachPreparedInheritanceDefinition(next *catalog.Relation) *catalog.Relation {
+func detachPreparedInheritanceDefinition(next *catalog.Relation) *catalog.Relation {
 	copy := *next
 	copy.ColumnMeta.Generations = maps.Clone(next.ColumnMeta.Generations)
 	copy.Constraints.NotNull = slices.Clone(next.Constraints.NotNull)
@@ -173,7 +173,7 @@ phases:
 			if err == nil {
 				step.Next = next
 				reader.AppendDescriptor(next)
-				step.Types, err = PrepareInheritanceRowType(&reader, next)
+				step.Types, err = prepareInheritanceRowType(&reader, next)
 			}
 			if err != nil {
 				step.Err = err

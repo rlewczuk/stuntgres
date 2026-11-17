@@ -120,7 +120,7 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 		}
 	}
 	if !exists {
-		return key, DefaultClassError(typeName, fact.Name())
+		return key, defaultClassError(typeName, fact.Name())
 	}
 	var supportErr error
 	c, supportErr = routine.BindClassSupport(h.AccessView(auth).Catalog, c)
@@ -129,27 +129,27 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 	}
 	key.Class = c
 	if method == catalog.GinMethod {
-		if err := ValidateUnorderedKeyDirection(raw, fact.Name()); err != nil {
+		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
 		_, err := sqltype.BindGinTokens(KeyCollation(u, key), c)
 		return key, err
 	}
 	if method == catalog.GistMethod || method == catalog.SpgistMethod {
-		if err := ValidateUnorderedKeyDirection(raw, fact.Name()); err != nil {
+		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
 		return key, nil
 	}
 	if method == catalog.BrinMethod {
-		if err := ValidateUnorderedKeyDirection(raw, fact.Name()); err != nil {
+		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
 		_, err := sqltype.BindBrinComparison(KeyCollation(u, key), c)
 		return key, err
 	}
 	if method == catalog.HashMethod || method == catalog.BloomMethod {
-		if err := ValidateUnorderedKeyDirection(raw, fact.Name()); err != nil {
+		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
 		_, err := sqltype.BindIndexHash(KeyCollation(u, key), c)
@@ -188,7 +188,7 @@ func validateSystemKey(h KeyHost, auth ddl.Authority, raw parser.IndexKey, metho
 		}
 		if !exists {
 			fact, _ := h.AccessView(auth).Catalog.AccessMethod(methodOID)
-			return DefaultClassError(name, fact.Name())
+			return defaultClassError(name, fact.Name())
 		}
 	}
 	return nil
@@ -266,14 +266,14 @@ func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 			if catalog.IsSystemColumn(raw.Column.Text) {
 				system = true
 				if included {
-					if err := ValidateIndexInclude(raw); err != nil {
+					if err := validateIndexInclude(raw); err != nil {
 						return fail(err)
 					}
 				} else if err := validateSystemKey(h, auth, raw, d.MethodOID); err != nil {
 					return fail(err)
 				}
 				if !included && (d.Method == catalog.HashMethod || d.Method == catalog.BrinMethod || d.Method == catalog.GistMethod || d.Method == catalog.SpgistMethod || d.Method == catalog.BloomMethod || d.Method == catalog.GinMethod) {
-					if err := ValidateUnorderedKeyDirection(raw, method.Name()); err != nil {
+					if err := validateUnorderedKeyDirection(raw, method.Name()); err != nil {
 						return fail(err)
 					}
 				}
@@ -288,7 +288,7 @@ func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 			}
 			columns[i] = parent.Columns[slot]
 			if included {
-				if err := ValidateIndexInclude(raw); err != nil {
+				if err := validateIndexInclude(raw); err != nil {
 					return fail(err)
 				}
 				d.Include[i-len(s.Keys)] = parent.Attributes[slot]
@@ -307,7 +307,7 @@ func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 			if _, exists := lookup[label]; !exists {
 				break
 			}
-			label = ColumnLabel(baseLabel, suffix)
+			label = columnLabel(baseLabel, suffix)
 		}
 		columns[i].Name = label
 		lookup[label] = i

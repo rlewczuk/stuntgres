@@ -22,7 +22,7 @@ func bindIndexProvider(view catalog.Read, parent *catalog.Relation, d *catalog.I
 		_, err := BindHashIndex(view, parent, d)
 		return err
 	case catalog.BloomMethod:
-		_, err := BindBloomIndex(view, parent, d)
+		_, err := bindBloomIndex(view, parent, d)
 		return err
 	case catalog.GinMethod:
 		_, err := BindGinIndex(view, parent, d)
@@ -59,7 +59,7 @@ func BindHashIndex(view catalog.Read, parent *catalog.Relation, d *catalog.Index
 			return b, err
 		}
 		if !exists {
-			return b, DefaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, d.MethodIdentity()))
+			return b, defaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, d.MethodIdentity()))
 		}
 	}
 	if class.MethodOID() != uint32(d.MethodIdentity()) {

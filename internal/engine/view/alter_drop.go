@@ -127,9 +127,9 @@ func DropTargets(h Host, auth ddl.Authority, s *parser.DropView) ([]ids.ObjectRe
 		ref, err := h.ResolveRelation(auth, name)
 		if err != nil {
 			if !s.IfExists || !table.RenameMissing(err) {
-				return nil, nil, ViewDropMissing(err, name, label)
+				return nil, nil, viewDropMissing(err, name, label)
 			}
-			diagnostic := ViewDropMissing(err, name, label).(*sqlstate.Error)
+			diagnostic := viewDropMissing(err, name, label).(*sqlstate.Error)
 			notices = append(notices, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: diagnostic.Message + ", skipping"})
 			continue
 		}
@@ -148,7 +148,7 @@ func DropTargets(h Host, auth ddl.Authority, s *parser.DropView) ([]ids.ObjectRe
 			}
 			return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`"%s" is not a %s`, d.Name(), label), Hint: hint}
 		}
-		if err := ViewDropOwner(catalogAccess, auth, ref, d); err != nil {
+		if err := viewDropOwner(catalogAccess, auth, ref, d); err != nil {
 			return nil, nil, err
 		}
 		if !seen[ref.Address] {
@@ -167,7 +167,7 @@ func RecheckDropTargets(v access.View, env access.Environment, refs []ids.Object
 		if !ok || ref.Domain() != v.CatalogOwner.Domain {
 			return ids.ErrCatalogReplaced
 		}
-		if err := ViewDropOwner(v, env, ref, d); err != nil {
+		if err := viewDropOwner(v, env, ref, d); err != nil {
 			return err
 		}
 	}

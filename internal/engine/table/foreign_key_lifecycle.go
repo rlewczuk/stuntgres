@@ -84,7 +84,7 @@ func RebuildAlterForeignKeys(h ddl.Host, parent *catalog.Relation, transformatio
 			if !ok {
 				return nil, ids.ErrCatalogReplaced
 			}
-			index, err := ForeignKeyIndex(view, target, c.Referenced)
+			index, err := foreignKeyIndex(view, target, c.Referenced)
 			if err != nil {
 				return nil, err
 			}
@@ -97,7 +97,7 @@ func RebuildAlterForeignKeys(h ddl.Host, parent *catalog.Relation, transformatio
 				return nil, err
 			}
 			c.TriggerOIDs = [4]ids.OID{}
-			if err := AssignForeignKeyTriggerOIDs(h, c); err != nil {
+			if err := assignForeignKeyTriggerOIDs(h, c); err != nil {
 				return nil, err
 			}
 		}

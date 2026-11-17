@@ -11,7 +11,7 @@ import (
 // definitionDelta is one prepared provider result the reader overlays (a
 // prepared column drop or identity drop). It reports only real effects; the
 // reader owns fallback to its base and resolution observations.
-type DefinitionDelta interface {
+type definitionDelta interface {
 	DefinitionDelta(ids.ObjectAddress) (descriptor catalog.Descriptor, present, handled bool)
 	LayoutDelta(ids.ObjectAddress) (index.LayoutLineage, bool)
 }
@@ -21,7 +21,7 @@ type DefinitionDelta interface {
 type inheritanceDefinitionEffect struct {
 	previous   *inheritanceDefinitionEffect
 	descriptor catalog.Descriptor
-	delta      DefinitionDelta
+	delta      definitionDelta
 }
 type InheritanceDefinitionObservations struct {
 	descriptors map[ids.ObjectAddress]catalog.Descriptor
@@ -120,7 +120,7 @@ func (r InheritanceDefinitionReader) IndexLayout(address ids.ObjectAddress) (ind
 func (r *InheritanceDefinitionReader) AppendDescriptor(descriptor catalog.Descriptor) {
 	r.effects = &inheritanceDefinitionEffect{previous: r.effects, descriptor: descriptor}
 }
-func (r *InheritanceDefinitionReader) AppendDelta(delta DefinitionDelta) {
+func (r *InheritanceDefinitionReader) AppendDelta(delta definitionDelta) {
 	r.effects = &inheritanceDefinitionEffect{previous: r.effects, delta: delta}
 }
 func (r InheritanceDefinitionReader) Validate(view catalog.Read) error {

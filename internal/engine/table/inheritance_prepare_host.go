@@ -11,7 +11,7 @@ import (
 // overlays and the relation the drop leaves. The engine builds them; the
 // stage consumers recover the engine's own type.
 type PreparedDrop interface {
-	DefinitionDelta
+	definitionDelta
 	Next() *catalog.Relation
 }
 

@@ -11,11 +11,11 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-const RestoreAttributeRankBoundary = "restore accepts only canonical pg_attribute rank repairs"
+const restoreAttributeRankBoundary = "restore accepts only canonical pg_attribute rank repairs"
 
 func RestoreAttributeRankSyntax(raw *parser.Update) (parser.ObjectName, string, int16, error) {
 	reject := func() (parser.ObjectName, string, int16, error) {
-		return parser.ObjectName{}, "", 0, sqlstate.New("0A000", RestoreAttributeRankBoundary)
+		return parser.ObjectName{}, "", 0, sqlstate.New("0A000", restoreAttributeRankBoundary)
 	}
 	if len(raw.Name.Parts) != 2 || raw.Name.Parts[0].Text != "pg_catalog" || raw.Name.Parts[1].Text != "pg_attribute" || raw.Only || raw.Star || raw.WithRecursive || len(raw.With) != 0 || raw.Alias.Text != "" || raw.From != nil || raw.CurrentOf != nil || raw.Returning != nil || len(raw.Assignments) != 1 {
 		return reject()
@@ -80,14 +80,14 @@ func restoreAttributeRankEquality(raw parser.Expr, column string) (parser.Expr, 
 func AttributeRankCandidate(view catalog.Read, ref ids.ObjectRef, column string, rank int16) (*catalog.Relation, error) {
 	old, ok := view.Relation(ref.Address)
 	if !ok || old.RelationKind != catalog.TableRelation {
-		return nil, sqlstate.New("0A000", RestoreAttributeRankBoundary)
+		return nil, sqlstate.New("0A000", restoreAttributeRankBoundary)
 	}
 	slot, exists := old.Index[column]
 	if !exists {
 		return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, old.Name()))
 	}
 	if rank != 0 && !old.Columns[slot].Usage.Type.IsArray() {
-		return nil, sqlstate.New("0A000", RestoreAttributeRankBoundary)
+		return nil, sqlstate.New("0A000", restoreAttributeRankBoundary)
 	}
 	if old.Columns[slot].DeclaredDimensions == rank {
 		return nil, nil

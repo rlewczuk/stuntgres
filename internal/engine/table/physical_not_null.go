@@ -131,7 +131,7 @@ func TransitionPhysicalNotNull(old, next *catalog.Relation) {
 // Callers own the detached NN slice and inheritance graph. Physical TYPE cleanup
 // and its strict import counterpart retire the same actual definition without
 // deciding the independent physical attribute flag here.
-func RemoveDetachedNotNullMetadata(next *catalog.Relation, fact catalog.NotNullConstraint) {
+func removeDetachedNotNullMetadata(next *catalog.Relation, fact catalog.NotNullConstraint) {
 	next.Constraints.NotNull = slices.DeleteFunc(next.Constraints.NotNull, func(candidate catalog.NotNullConstraint) bool { return candidate.OID == fact.OID })
 	if next.Inheritance != nil {
 		delete(next.Inheritance.NotNull, fact.Attribute)

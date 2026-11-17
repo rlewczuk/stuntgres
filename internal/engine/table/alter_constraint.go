@@ -29,7 +29,7 @@ func VerifyAlterPrimaryPrerequisites(parent *catalog.Relation, actions []parser.
 		}
 		for _, column := range action.Unique.Columns {
 			if slot, exists := parent.Index[column.Text]; exists {
-				if err := VerifyNotNullPKCompatible(parent, parent.Attributes[slot:slot+1]); err != nil {
+				if err := verifyNotNullPKCompatible(parent, parent.Attributes[slot:slot+1]); err != nil {
 					return err
 				}
 			}
@@ -38,7 +38,7 @@ func VerifyAlterPrimaryPrerequisites(parent *catalog.Relation, actions []parser.
 	return nil
 }
 
-func VerifyNotNullPKCompatible(parent *catalog.Relation, attributes []int32) error {
+func verifyNotNullPKCompatible(parent *catalog.Relation, attributes []int32) error {
 	for _, n := range parent.Constraints.NotNull {
 		if (!n.NotValid && !n.NoInherit) || !slices.Contains(attributes, n.Attribute) {
 			continue
@@ -164,7 +164,7 @@ func StageAddedUnique(h index.Host, auth ddl.Authority, op *session.Operation, p
 		return nil, AlterCookingError(err)
 	}
 	if raw.Primary {
-		if err := VerifyNotNullPKCompatible(parent, definition.Attributes); err != nil {
+		if err := verifyNotNullPKCompatible(parent, definition.Attributes); err != nil {
 			return nil, err
 		}
 		for _, attribute := range definition.Attributes {

@@ -82,7 +82,7 @@ type DropStage interface {
 // ValidityTarget is the drop provider the partitioned-index validity pass
 // reads and updates.
 type ValidityTarget interface {
-	CoverageReader
+	coverageReader
 	// DescriptorCount bounds the passes over the hierarchy.
 	DescriptorCount() int
 	// ReplacePartitionDescriptor stages a revised partitioned-index

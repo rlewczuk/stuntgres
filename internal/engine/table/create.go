@@ -103,7 +103,7 @@ func AssignDefinitionOIDs(a ddl.Allocator, d *catalog.Relation) error {
 			}
 			d.Constraints.ForeignKeys[i].OID = id
 		}
-		if err := AssignForeignKeyTriggerOIDs(a, &d.Constraints.ForeignKeys[i]); err != nil {
+		if err := assignForeignKeyTriggerOIDs(a, &d.Constraints.ForeignKeys[i]); err != nil {
 			return err
 		}
 	}
@@ -233,7 +233,7 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 	if err := BindChecks(h, auth, d, CreateCheckSyntax(s), input, false, nil); err != nil {
 		return err
 	}
-	if err := StageLikeChecks(h, auth, d, b.Create.Likes); err != nil {
+	if err := stageLikeChecks(h, auth, d, b.Create.Likes); err != nil {
 		return err
 	}
 	if err := stored.RefreshGenerationChecks(d, view.Catalog); err != nil {
@@ -284,7 +284,7 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 	if err := index.StageCreateExclusions(h, auth, input, d, s); err != nil {
 		return err
 	}
-	if err := StageLikeIndexes(h, auth, d, b.Create.Likes); err != nil {
+	if err := stageLikeIndexes(h, auth, d, b.Create.Likes); err != nil {
 		return err
 	}
 	tag := "CREATE TABLE"
@@ -292,7 +292,7 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 		tag = "CREATE FOREIGN TABLE"
 	}
 	ddl.RecordCommand(h.Stage(), tag, d.Address())
-	if err := StageCreateForeignKeys(h, auth, d, s, foreignTargets); err != nil {
+	if err := stageCreateForeignKeys(h, auth, d, s, foreignTargets); err != nil {
 		return err
 	}
 	// PostgreSQL applies column FDW options after ordinary creation work,

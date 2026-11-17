@@ -68,7 +68,7 @@ func ReleaseInheritedTypeConstraints(view catalog.Read, state *InheritanceAlterP
 			continue
 		}
 		detach()
-		RemoveDetachedNotNullMetadata(next, fact)
+		removeDetachedNotNullMetadata(next, fact)
 		ref := view.Domain().Ref(view.Epoch(), old.Address())
 		usage := old.Columns[old.IndexForAttribute(fact.Attribute)].Usage
 		cause := &catalog.PhysicalNotNullCause{Kind: catalog.PhysicalNotNullInheritedTypeCleanup, Ref: ref, Origin: ref, Attribute: fact.Attribute, RemovedNN: fact.OID, Usage: usage, Source: source}

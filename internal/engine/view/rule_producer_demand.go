@@ -112,7 +112,7 @@ func ruleProducerOutputUses(original analyze.Binding, event string, rule stored.
 // rule-program static preparation. Slots are interpreted in their retained
 // lexical input frame, including the offset contributed by preceding join arms.
 // Analysis-only expressions are not executable demand.
-func RuleQueryProducerDemand(root plan.Node, external func(func(expr.Expr)), targetPrefix int) (plan.Node, error) {
+func ruleQueryProducerDemand(root plan.Node, external func(func(expr.Expr)), targetPrefix int) (plan.Node, error) {
 	type producer struct {
 		frame   uint32
 		offset  int
@@ -330,7 +330,7 @@ func RuleMutationProducerDemand(b analyze.Binding) (analyze.Binding, error) {
 	if root == nil {
 		return b, nil
 	}
-	mapped, err := RuleQueryProducerDemand(root, func(visit func(expr.Expr)) {
+	mapped, err := ruleQueryProducerDemand(root, func(visit func(expr.Expr)) {
 		targets := b.ArrayTargets
 		if b.Update != nil {
 			for _, expression := range b.Update.Assignments {

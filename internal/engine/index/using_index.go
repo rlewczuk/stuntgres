@@ -87,7 +87,7 @@ func UsingIndexEligibility(view catalog.Read, parent, index *catalog.Relation, r
 	return slices.Clone(attributes[:len(definition.Keys)]), nil
 }
 
-func UsingIndexCatalogDuplicate(parent *catalog.Relation, name string) error {
+func usingIndexCatalogDuplicate(parent *catalog.Relation, name string) error {
 	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_constraint_conrelid_contypid_conname_index"`, Detail: fmt.Sprintf("Key (conrelid, contypid, conname)=(%d, 0, %s) already exists.", parent.Address().ObjectID, name), Schema: "pg_catalog", Table: "pg_constraint", Constraint: "pg_constraint_conrelid_contypid_conname_index"}
 }
 
@@ -151,7 +151,7 @@ func CaptureUsingIndexes(h Host, parent *catalog.Relation, actions []parser.Alte
 			continue
 		}
 		raw := action.UsingIndex
-		attachment, err := CaptureUsingIndexDefinition(h.StageBase(), h.DefinitionReader(), parent, raw)
+		attachment, err := captureUsingIndexDefinition(h.StageBase(), h.DefinitionReader(), parent, raw)
 		if err != nil {
 			return nil, err
 		}

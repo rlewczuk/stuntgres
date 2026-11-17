@@ -27,7 +27,7 @@ func (r *WriteCandidate) MaterializeInsertion(bound *InsertionBinding, evaluatio
 		}
 		return nil
 	}
-	output, err := MaterializeIndexOutput(evaluation, &bound.preparation, bound.Parent, bound.Index, &bound.Ordering, &bound.Hash, r.Values)
+	output, err := materializeIndexOutput(evaluation, &bound.preparation, bound.Parent, bound.Index, &bound.Ordering, &bound.Hash, r.Values)
 	if err != nil {
 		return err
 	}

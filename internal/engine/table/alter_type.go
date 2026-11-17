@@ -26,7 +26,7 @@ type AlterTypePreparation struct {
 }
 
 // Phase-one lookup uses the statement-original descriptor, before ADD/DROP passes.
-func AlterTypeColumn(original *catalog.Relation, name string) (int, error) {
+func alterTypeColumn(original *catalog.Relation, name string) (int, error) {
 	slot, ok := original.Index[name]
 	if !ok {
 		return 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, name, original.Name()))
@@ -48,20 +48,20 @@ func alterTypeUsing(h AlterHost, auth ddl.Authority, original *catalog.Relation,
 // holds Engine.mu; neither row evaluation nor candidate mutation belongs here.
 // suppliedUsage is used only by typed propagation of an already resolved type.
 func PrepareAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, suppliedUsage *sqltype.Usage) (AlterTypePreparation, error) {
-	prepared, err := AdmitAlterType(h, auth, original, ref, a, suppliedUsage)
+	prepared, err := admitAlterType(h, auth, original, ref, a, suppliedUsage)
 	if err != nil {
 		return AlterTypePreparation{}, err
 	}
-	return CompleteAlterType(h, auth, original, a, prepared)
+	return completeAlterType(h, auth, original, a, prepared)
 }
 
 // Admission resolves the target and binds USING once, before sequence AS.
 // Its raw expression is replaced by the completed storage transformation.
-func AdmitAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, suppliedUsage *sqltype.Usage) (AlterTypePreparation, error) {
+func admitAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, suppliedUsage *sqltype.Usage) (AlterTypePreparation, error) {
 	fail := func(err error) (AlterTypePreparation, error) {
 		return AlterTypePreparation{}, err
 	}
-	source, err := AlterTypeColumn(original, a.Column.Text)
+	source, err := alterTypeColumn(original, a.Column.Text)
 	if err != nil {
 		return fail(err)
 	}
@@ -114,7 +114,7 @@ func AdmitAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation,
 }
 
 // Engine.mu remains held. No expression is evaluated during completion.
-func CompleteAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, a parser.AlterTableAction, prepared AlterTypePreparation) (AlterTypePreparation, error) {
+func completeAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, a parser.AlterTableAction, prepared AlterTypePreparation) (AlterTypePreparation, error) {
 	fail := func(err error) (AlterTypePreparation, error) {
 		return AlterTypePreparation{}, err
 	}
@@ -164,7 +164,7 @@ func CompleteAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relati
 	oldUsage := original.Columns[source].Usage
 	prepared.Transformation.Expression = node
 	prepared.Transformation.Rewrite = a.Using != nil || oldUsage.Type != usage.Type || oldUsage.Typmod != usage.Typmod
-	prepared.Transformation.EventRewrite = ColumnTypeEventRewrite(node, original, source, h.Input().Zone)
+	prepared.Transformation.EventRewrite = columnTypeEventRewrite(node, original, source, h.Input().Zone)
 	return prepared, nil
 }
 
@@ -174,7 +174,7 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 	fail := func(err error) (*catalog.Relation, index.ColumnTransformation, error) {
 		return nil, index.ColumnTransformation{}, err
 	}
-	slot, err := AlterTypeColumn(next, a.Column.Text)
+	slot, err := alterTypeColumn(next, a.Column.Text)
 	if err != nil {
 		return fail(err)
 	}

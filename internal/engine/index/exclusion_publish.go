@@ -12,7 +12,7 @@ func ValidateExclusionPair(ctx context.Context, parent, index *catalog.Relation,
 	if previous.Row == current.Row || UniqueHasNull(previous.Keys) || UniqueHasNull(current.Keys) {
 		return nil
 	}
-	match, err := ExclusionKeysMatch(ctx, index.SQLIndex, previous.Keys, current.Keys, input)
+	match, err := exclusionKeysMatch(ctx, index.SQLIndex, previous.Keys, current.Keys, input)
 	if err != nil || !match {
 		return err
 	}

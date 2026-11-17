@@ -55,12 +55,12 @@ func BeginRule(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Obj
 	}
 	catalogAccess := h.AccessView(auth)
 	old := catalogAccess.Catalog.MustRelation(ref.Address)
-	index := RuleIndex(old, name)
+	index := ruleIndex(old, name)
 	if s, ok := stmt.(*parser.DropRule); ok && index < 0 && !(old.View != nil && name == "_RETURN") {
 		if s.IfExists {
 			return &RulePlan{skip: fmt.Sprintf(`rule "%s" for relation "%s" does not exist, skipping`, name, old.Name())}, nil
 		}
-		return nil, RuleMissing(name, old)
+		return nil, ruleMissing(name, old)
 	}
 	if err := catalogAccess.Check(auth, access.Requirement{Object: ref, OwnerOnly: true, OwnerNoun: PolicyOwnerNoun(stmt)}); err != nil {
 		return nil, err
@@ -85,7 +85,7 @@ func BeginRule(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Obj
 				return nil, sqlstate.New("42P17", "non-view rule must not be named \"_RETURN\"")
 			}
 			if index >= 0 && !s.Replace {
-				return nil, RuleDuplicate(name, old)
+				return nil, ruleDuplicate(name, old)
 			}
 			p.parts = stored.RuleParts{Name: name, Event: strings.ToUpper(s.Event), Instead: s.Instead, Mode: catalog.RuleOrigin}
 		}
@@ -94,10 +94,10 @@ func BeginRule(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Obj
 			return nil, sqlstate.New("42P17", "renaming an ON SELECT rule is not allowed")
 		}
 		if index < 0 {
-			return nil, RuleMissing(name, old)
+			return nil, ruleMissing(name, old)
 		}
-		if RuleIndex(old, s.Rename.Text) >= 0 || old.View != nil && s.Rename.Text == "_RETURN" {
-			return nil, RuleDuplicate(s.Rename.Text, old)
+		if ruleIndex(old, s.Rename.Text) >= 0 || old.View != nil && s.Rename.Text == "_RETURN" {
+			return nil, ruleDuplicate(s.Rename.Text, old)
 		}
 		stored.RulesOf(&p.next)[index].Name = s.Rename.Text
 	case *parser.DropRule:

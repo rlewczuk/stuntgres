@@ -67,13 +67,13 @@ func (p *RulePlan) BindAction(h Host, auth ddl.Authority, ordinal int, input sql
 	if err != nil {
 		return b, err
 	}
-	if p.parts.Condition != nil && RuleSetAction(b, action) {
+	if p.parts.Condition != nil && ruleSetAction(b, action) {
 		return b, sqlstate.New("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
 	}
 	if err := ValidateRuleActionCTEs(action, b); err != nil {
 		return b, err
 	}
-	b = RetainRuleCTEPresentation(catalogView, b)
+	b = retainRuleCTEPresentation(catalogView, b)
 	b.Rule.Template = true
 	if b.Parameters.Count != 0 {
 		return b, sqlstate.New("42P02", "there is no parameter $1")

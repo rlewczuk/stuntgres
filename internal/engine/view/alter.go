@@ -36,7 +36,7 @@ func AlterViewAuthority(view access.View, env access.Environment, ref ids.Object
 	return view.Check(env, access.Requirement{Object: ref, OwnerOnly: true})
 }
 
-func ViewDropOwner(view access.View, env access.Environment, ref ids.ObjectRef, d *catalog.Relation) error {
+func viewDropOwner(view access.View, env access.Environment, ref ids.ObjectRef, d *catalog.Relation) error {
 	ownerErr := view.Check(env, access.Requirement{Object: ref, OwnerOnly: true})
 	if ownerErr == nil {
 		return nil
@@ -52,7 +52,7 @@ func ViewDropOwner(view access.View, env access.Environment, ref ids.ObjectRef, 
 	return ownerErr
 }
 
-func ViewDropMissing(err error, name parser.ObjectName, label string) error {
+func viewDropMissing(err error, name parser.ObjectName, label string) error {
 	diagnostic, ok := err.(*sqlstate.Error)
 	if !ok || diagnostic.Code != "42P01" {
 		return err

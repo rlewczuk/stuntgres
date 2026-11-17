@@ -86,7 +86,7 @@ func (t *DumpRelation) EmitInheritedDefaults(ctx context.Context, catalogView ca
 	return nil
 }
 
-func InheritedDefaultReplay(raw *parser.AlterTableDefault, relation *catalog.Relation) bool {
+func inheritedDefaultReplay(raw *parser.AlterTableDefault, relation *catalog.Relation) bool {
 	if !raw.Only || len(raw.Name.Parts) != 2 || relation.Inheritance == nil {
 		return false
 	}

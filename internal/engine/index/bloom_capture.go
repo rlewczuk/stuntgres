@@ -21,7 +21,7 @@ func BloomRootCompatible(view catalog.Read, parent, index *catalog.Relation, car
 		return false
 	}
 	definition, root := index.SQLIndex, carrier.Bloom
-	if definition.Method != catalog.BloomMethod || !definition.Ready || !definition.Valid || !definition.Live || definition.Predicate != nil || root.Options != BloomOptions(index) || len(root.Bindings) != len(definition.Keys) || len(root.Entries) != len(carrier.Entries) {
+	if definition.Method != catalog.BloomMethod || !definition.Ready || !definition.Valid || !definition.Live || definition.Predicate != nil || root.Options != bloomOptions(index) || len(root.Bindings) != len(definition.Keys) || len(root.Entries) != len(carrier.Entries) {
 		return false
 	}
 	for i, key := range definition.Keys {

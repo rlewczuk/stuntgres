@@ -211,7 +211,7 @@ func PolicyDependentLabelsFrom(catalogView catalog.Read, targets []ids.ObjectAdd
 		}
 		for _, p := range d.Security.Policies {
 			for _, target := range targets {
-				if PolicyDepends(p, target) {
+				if policyDepends(p, target) {
 					dependents = append(dependents, Dependent{OID: p.OID, target: target, Label: "policy " + catalog.DependencyIdentifier(p.Name) + " on table " + stored.DependencyRelationName(catalogView, d, path)})
 					break
 				}

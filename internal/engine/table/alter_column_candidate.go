@@ -54,7 +54,7 @@ func OrdinaryColumnDrop(provider DropDependencyReader, old *catalog.Relation, re
 	if err := provider.Replace(next); err != nil {
 		return nil, err
 	}
-	if err := RemoveColumnSequences(provider, []ids.ObjectAddress{target}); err != nil {
+	if err := removeColumnSequences(provider, []ids.ObjectAddress{target}); err != nil {
 		return nil, err
 	}
 	return provider.Descriptor(ref.Address).(*catalog.Relation), nil

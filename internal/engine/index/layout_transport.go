@@ -22,7 +22,7 @@ type LayoutLineage struct {
 	Previous                   *LayoutLineage
 }
 
-func LayoutInputsUnchanged(index, oldParent, parent *catalog.Relation) bool {
+func layoutInputsUnchanged(index, oldParent, parent *catalog.Relation) bool {
 	if index == nil || oldParent == nil || parent == nil || oldParent.Address() != parent.Address() {
 		return false
 	}
@@ -102,7 +102,7 @@ func TransportCapturedIndexLayouts(evaluation *exec.Context, changes *session.Jo
 			continue
 		}
 		if root.Brin != nil {
-			if !LayoutInputsUnchanged(lineage.Source, lineage.SourceParent, lineage.TargetParent) || root.Brin.Prefix != len(sourceStore.Versions) {
+			if !layoutInputsUnchanged(lineage.Source, lineage.SourceParent, lineage.TargetParent) || root.Brin.Prefix != len(sourceStore.Versions) {
 				return nil, false, ids.ErrCatalogReplaced
 			}
 			bindings, err := BindBrinIndex(evaluation.Catalog, lineage.TargetParent, lineage.Target.SQLIndex)
@@ -377,7 +377,7 @@ func emptyIndexRoot(ctx context.Context, view catalog.Read, parent, index *catal
 		if err != nil {
 			return nil, err
 		}
-		width, _ := BrinOptions(index)
+		width, _ := brinOptions(index)
 		return &storage.IndexRoot{Construction: newConstruction(index.SQLIndex), Brin: &storage.BrinRoot{EffectivePagesPerRange: width, Bindings: bindings, Storage: store.IndexIdentity(), Generation: store.Generation, Ends: store.Ends}}, nil
 	case catalog.BloomMethod:
 		return bloomRoot(ctx, bloomRootInput{

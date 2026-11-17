@@ -79,7 +79,7 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 					name := ownedSequenceName(destination.Name(), destination.Columns[in.TargetSlot(slot)].Name, func(n string) bool {
 						return n == destination.Name() || len(read.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: destination.Namespace(), Name: n})) != 0
 					})
-					if err := StageIdentitySequence(h, auth, destination, in.TargetSlot(slot), name, identity.Mode, options, nil); err != nil {
+					if err := stageIdentitySequence(h, auth, destination, in.TargetSlot(slot), name, identity.Mode, options, nil); err != nil {
 						return err
 					}
 				}
@@ -90,7 +90,7 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 					// tree, including frozen literals and external identities, is reusable.
 					node := old.Expression
 					temporary := view.Catalog.MustNamespace(destination.Namespace()).Temporary
-					if err := ValidateCookedDefaultTemporary(node, temporary); err != nil {
+					if err := validateCookedDefaultTemporary(node, temporary); err != nil {
 						return err
 					}
 					definition := catalog.ColumnDefault{Expression: node}
@@ -158,9 +158,9 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 	return nil
 }
 
-// StageLikeChecks copies the CHECK constraints of LIKE ... INCLUDING
+// stageLikeChecks copies the CHECK constraints of LIKE ... INCLUDING
 // CONSTRAINTS sources into destination.
-func StageLikeChecks(h ddl.Host, auth ddl.Authority, destination *catalog.Relation, inputs []analyze.LikeInput) error {
+func stageLikeChecks(h ddl.Host, auth ddl.Authority, destination *catalog.Relation, inputs []analyze.LikeInput) error {
 	view := h.AccessView(auth)
 	names := make(map[string]bool)
 	ordinal := 0

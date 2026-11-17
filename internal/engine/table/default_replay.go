@@ -105,7 +105,7 @@ func retainedCastDefault(definition catalog.ColumnDefault) bool {
 // Selected cast defaults can also split incompatible epochs on ordinary or foreign tables.
 func ValidateRestoredDefault(view catalog.Read, ref ids.ObjectRef, s *parser.AlterTableDefault) error {
 	d := view.MustRelation(ref.Address)
-	if InheritedDefaultReplay(s, d) {
+	if inheritedDefaultReplay(s, d) {
 		return nil
 	}
 	slot, ok := d.Index[s.Column.Text]

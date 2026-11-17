@@ -123,7 +123,7 @@ func RestoreAlterConstraints(raw *parser.AlterTable) error {
 			}
 		case parser.AlterConstraintInherit:
 			if !raw.Only || raw.IfExists || raw.Star || raw.Materialized || len(raw.Actions) != 1 || len(raw.Name.Parts) != 2 || action.Constraint.Text == "" || !action.InheritabilitySet || !action.NoInherit || action.EnforcementSet || action.DeferrabilitySet || action.InitiallySet {
-				return sqlstate.New("0A000", RestoreConstraintModeBoundary)
+				return sqlstate.New("0A000", restoreConstraintModeBoundary)
 			}
 		case parser.AddNotNull:
 			if !action.NotValid {

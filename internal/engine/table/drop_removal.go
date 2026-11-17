@@ -129,9 +129,9 @@ func ClosureTargetClass(class ids.OID) bool {
 	return ids.IsForeignCatalogClass(class)
 }
 
-// RetiredProviderClass reports whether a drop target of class is removed
+// retiredProviderClass reports whether a drop target of class is removed
 // after the surviving column candidates finished binding against it: the
 // closure target classes, collations and conversions.
-func RetiredProviderClass(class ids.OID) bool {
+func retiredProviderClass(class ids.OID) bool {
 	return ClosureTargetClass(class) || class == ids.CollationClassID || class == ids.ConversionClassID
 }

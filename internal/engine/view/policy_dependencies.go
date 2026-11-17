@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func PolicyDepends(p catalog.PolicyDefinition, target ids.ObjectAddress) bool {
+func policyDepends(p catalog.PolicyDefinition, target ids.ObjectAddress) bool {
 	for _, condition := range []catalog.PolicyPayload{p.Using, p.Check} {
 		if condition != nil && condition.DependsOn(target) {
 			return true
@@ -35,7 +35,7 @@ func PolicyTypeChangeError(view catalog.Read, target ids.ObjectAddress) error {
 	})
 	for _, owner := range owners {
 		for _, p := range owner.Security.Policies {
-			if !PolicyDepends(p, target) {
+			if !policyDepends(p, target) {
 				continue
 			}
 			provider := view.MustRelation(ids.ObjectAddress{ClassID: target.ClassID, ObjectID: target.ObjectID})

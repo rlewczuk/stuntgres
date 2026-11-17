@@ -31,7 +31,7 @@ func PlanAlterScan(old, next *catalog.Relation, schema string, rewrite, physical
 			}
 		}
 	}
-	if !physicalRows || len(scanChecks) == 0 && len(validatedNotNull) == 0 && (rewrite || !NeedsNotNullScan(old, next) && !virtualNotNullScan) {
+	if !physicalRows || len(scanChecks) == 0 && len(validatedNotNull) == 0 && (rewrite || !needsNotNullScan(old, next) && !virtualNotNullScan) {
 		return AlterRowValidator{}, false
 	}
 	validator := NewAlterRowValidator(next, schema)

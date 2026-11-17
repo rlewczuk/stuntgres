@@ -120,7 +120,7 @@ func MergeGinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation
 			return nil, fmt.Errorf("stuntgres: GIN binding changed")
 		}
 	}
-	program, err := BindIndexKeys(evaluation.Catalog, parent, index.SQLIndex)
+	program, err := bindIndexKeys(evaluation.Catalog, parent, index.SQLIndex)
 	if err != nil {
 		return nil, err
 	}

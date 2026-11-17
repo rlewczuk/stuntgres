@@ -7,9 +7,9 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// TriggerPartitionDropError describes the exact owning parent trigger. Partition
+// triggerPartitionDropError describes the exact owning parent trigger. Partition
 // dependencies require an owner in the retirement closure even under CASCADE.
-func TriggerPartitionDropError(read catalog.Read, relation *catalog.Relation, trigger stored.Trigger, path []ids.ObjectAddress) error {
+func triggerPartitionDropError(read catalog.Read, relation *catalog.Relation, trigger stored.Trigger, path []ids.ObjectAddress) error {
 	parent, definition := stored.TriggerParent(read, trigger.Parts().Parent)
 	if parent == nil {
 		return ids.ErrCatalogReplaced

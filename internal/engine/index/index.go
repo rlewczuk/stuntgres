@@ -32,7 +32,7 @@ type Ordering struct {
 	GroupingCompatible uint32
 }
 
-func ColumnLabel(name string, suffix int) string {
+func columnLabel(name string, suffix int) string {
 	tail := strconv.Itoa(suffix)
 	length := min(len(name), 63-len(tail))
 	for length > 0 && length < len(name) && !utf8.RuneStart(name[length]) {
@@ -76,7 +76,7 @@ func BindIndexOrdering(view catalog.Read, parent *catalog.Relation, definition *
 					return o, err
 				}
 				if !exists {
-					return o, DefaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, definition.MethodIdentity()))
+					return o, defaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, definition.MethodIdentity()))
 				}
 			}
 			if class.MethodOID() != uint32(definition.MethodIdentity()) {
@@ -114,7 +114,7 @@ func BindIndexOrdering(view catalog.Read, parent *catalog.Relation, definition *
 				return o, err
 			}
 			if !exists {
-				return o, DefaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, definition.MethodIdentity()))
+				return o, defaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, definition.MethodIdentity()))
 			}
 		}
 		if class.MethodOID() != uint32(definition.MethodIdentity()) {
@@ -367,7 +367,7 @@ func BuildIndexEntries(evaluation *exec.Context, parent *catalog.Relation, d *ca
 		return nil, fmt.Errorf("stuntgres: BRIN requires descriptor-aware summary construction")
 	}
 	ctx := evaluation.Context
-	o, err := BindIndexKeys(evaluation.Catalog, parent, d)
+	o, err := bindIndexKeys(evaluation.Catalog, parent, d)
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +447,7 @@ func MergeIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, o
 		return nil, fmt.Errorf("stuntgres: GIN requires inverted publication")
 	}
 	validate := (d.Unique || d.IsExclusion()) && (d.Constraint != nil || d.Valid || reconstruct)
-	o, err := BindIndexKeys(evaluation.Catalog, parent, d)
+	o, err := bindIndexKeys(evaluation.Catalog, parent, d)
 	if err != nil {
 		return nil, err
 	}

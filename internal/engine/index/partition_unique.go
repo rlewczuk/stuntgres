@@ -540,7 +540,7 @@ func StagePartitionIndexChildren(h Host, auth ddl.Authority, table, idx *catalog
 		}
 	}
 	view := h.StageRead()
-	valid := PartitionIndexCoverageComplete(view, idx)
+	valid := partitionIndexCoverageComplete(view, idx)
 	if idx.SQLIndex.Valid != valid {
 		next, definition := *idx, *idx.SQLIndex
 		definition.Valid = valid

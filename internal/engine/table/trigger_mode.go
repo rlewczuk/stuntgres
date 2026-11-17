@@ -23,7 +23,7 @@ func TriggerModesOnly(actions []parser.AlterTableAction) bool {
 	})
 }
 
-func TriggerActionMode(action parser.AlterTableActionKind) catalog.TriggerMode {
+func triggerActionMode(action parser.AlterTableActionKind) catalog.TriggerMode {
 	switch action {
 	case parser.EnableTrigger:
 		return catalog.TriggerOrigin
@@ -43,7 +43,7 @@ func TriggerModeCandidate(ctx context.Context, read catalog.Read, target *catalo
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	mode := TriggerActionMode(action.Action)
+	mode := triggerActionMode(action.Action)
 	if !mode.Valid() {
 		return nil, fmt.Errorf("stuntgres: invalid trigger mode action")
 	}

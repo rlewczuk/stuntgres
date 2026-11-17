@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func PhysicalImportedIndexMatches(source *catalog.Relation, constructor *PhysicalNotNullConstructor, current *catalog.Relation, primary *catalog.UniqueConstraint) bool {
+func physicalImportedIndexMatches(source *catalog.Relation, constructor *PhysicalNotNullConstructor, current *catalog.Relation, primary *catalog.UniqueConstraint) bool {
 	if source == nil || source.Address() != primary.Index || source.Name() != constructor.IndexName || source.Namespace() != current.Namespace() || source.SQLIndex == nil || source.SQLIndex.Parent != current.Address() || source.SQLIndex.Constraint != nil || len(source.SQLIndex.Keys) != len(primary.Attributes) || len(source.Columns) < len(primary.Attributes) {
 		return false
 	}
@@ -25,7 +25,7 @@ func PhysicalImportedIndexMatches(source *catalog.Relation, constructor *Physica
 	return true
 }
 
-func ValidateDeferredPhysicalPrimary(constructor *PhysicalNotNullConstructor, current *catalog.Relation) error {
+func validateDeferredPhysicalPrimary(constructor *PhysicalNotNullConstructor, current *catalog.Relation) error {
 	reject := func() error { return sqlstate.New("0A000", RestorePhysicalNotNullBoundary) }
 	definition := constructor.Deferred
 	var primary *catalog.UniqueConstraint

@@ -87,10 +87,10 @@ func CheckCreate(catalogView catalog.Read, s *parser.CreateView, b analyze.Bindi
 	}
 	schema := b.Query.Root.Schema()
 	if old != nil {
-		if err := CheckViewOutputNames(schema, old); err != nil {
+		if err := checkViewOutputNames(schema, old); err != nil {
 			return CreateOptions{}, err
 		}
-		if err := CheckViewPrefix(catalogView, old.Columns, schema); err != nil {
+		if err := checkViewPrefix(catalogView, old.Columns, schema); err != nil {
 			return CreateOptions{}, err
 		}
 	}
@@ -116,7 +116,7 @@ func CheckCreate(catalogView catalog.Read, s *parser.CreateView, b analyze.Bindi
 		return CreateOptions{}, err
 	}
 	if old == nil {
-		if err := CheckViewOutputNames(schema, nil); err != nil {
+		if err := checkViewOutputNames(schema, nil); err != nil {
 			return CreateOptions{}, err
 		}
 	}

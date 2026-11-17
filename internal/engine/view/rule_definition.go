@@ -11,15 +11,15 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func RuleIndex(d *catalog.Relation, name string) int {
+func ruleIndex(d *catalog.Relation, name string) int {
 	return slices.IndexFunc(stored.RulesOf(d), func(r stored.Rule) bool { return r.Name == name })
 }
 
-func RuleMissing(name string, d *catalog.Relation) error {
+func ruleMissing(name string, d *catalog.Relation) error {
 	return sqlstate.New("42704", fmt.Sprintf(`rule "%s" for relation "%s" does not exist`, name, d.Name()))
 }
 
-func RuleDuplicate(name string, d *catalog.Relation) error {
+func ruleDuplicate(name string, d *catalog.Relation) error {
 	return sqlstate.New("42710", fmt.Sprintf(`rule "%s" for relation "%s" already exists`, name, d.Name()))
 }
 

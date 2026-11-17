@@ -30,7 +30,7 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 	}
 	methodCheck := s
 	methodCheck.Predicate = nil // Constraint-local HASH predicate admission only.
-	method, err := ResolveIndexMethod(h.StageRead(), &methodCheck)
+	method, err := resolveIndexMethod(h.StageRead(), &methodCheck)
 	if err != nil {
 		return err
 	}
@@ -91,13 +91,13 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 	}
 	var options catalog.RelationOptions
 	if len(s.Options) != 0 {
-		if err := ValidateIndexReloptions(s.Options, definition.Method, false); err != nil {
+		if err := validateIndexReloptions(s.Options, definition.Method, false); err != nil {
 			return err
 		}
 		if definition.Method != catalog.GistMethod && definition.Method != catalog.SpgistMethod {
-			return Capability("index storage parameters are unsupported", s.WithPos)
+			return capability("index storage parameters are unsupported", s.WithPos)
 		}
-		options, err = TransformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: parser.AlterIndexActionSet, Options: s.Options}, definition.Method)
+		options, err = transformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: parser.AlterIndexActionSet, Options: s.Options}, definition.Method)
 		if err != nil {
 			return err
 		}

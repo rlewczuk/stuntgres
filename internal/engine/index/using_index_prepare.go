@@ -14,7 +14,7 @@ import (
 
 // Eligibility is captured once from the actual ordered provider input. TYPE
 // reminting remains the existing stage owner's separate metadata effect.
-func CaptureUsingIndexDefinition(view catalog.Read, reader catalog.DefinitionReader, parent *catalog.Relation, raw *parser.UsingIndexConstraint) (UsingIndexAttachment, error) {
+func captureUsingIndexDefinition(view catalog.Read, reader catalog.DefinitionReader, parent *catalog.Relation, raw *parser.UsingIndexConstraint) (UsingIndexAttachment, error) {
 	address := reader.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: raw.Index.Text})
 	descriptor, _ := reader.Descriptor(address)
 	if descriptor == nil {
@@ -35,7 +35,7 @@ func CaptureUsingIndexDefinitions(view catalog.Read, reader catalog.DefinitionRe
 	var captured []UsingIndexAttachment
 	for _, action := range actions {
 		if action.Action == parser.AddUsingIndex {
-			attachment, err := CaptureUsingIndexDefinition(view, reader, parent, action.UsingIndex)
+			attachment, err := captureUsingIndexDefinition(view, reader, parent, action.UsingIndex)
 			if err != nil {
 				return nil, err
 			}
@@ -106,7 +106,7 @@ func PrepareUsingIndex(a ddl.Allocator, reader catalog.DefinitionReader, parent,
 		}
 	}
 	if idx.SQLIndex.Constraint != nil || catalog.RelationConstraintNameExists(parent, name) {
-		prepared.Err = UsingIndexCatalogDuplicate(parent, name)
+		prepared.Err = usingIndexCatalogDuplicate(parent, name)
 		return prepared, nil
 	}
 	oid, err := a.AllocateOID()

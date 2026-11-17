@@ -24,7 +24,7 @@ type PhysicalNotNullConstructor struct {
 	Competing bool
 }
 
-type RestoredPhysicalNotNullFact struct {
+type restoredPhysicalNotNullFact struct {
 	Attribute int32
 	OID       ids.OID
 	Usage     sqltype.Usage
@@ -64,7 +64,7 @@ type RestoredPhysicalNotNull struct {
 	Ref        ids.ObjectRef
 	Current    *catalog.Relation
 	Repairs    []PhysicalNotNullRepair
-	Facts      []RestoredPhysicalNotNullFact
+	Facts      []restoredPhysicalNotNullFact
 	Primary    *catalog.PhysicalPrimarySupport
 	// Position is the next repair to apply.
 	Position int
@@ -94,7 +94,7 @@ func (pair *RestoredPhysicalNotNull) Holds(roles *access.RoleRecord, view catalo
 
 // Pairs reports whether repair, issued by op, is the next pending repair.
 func (pair *RestoredPhysicalNotNull) Pairs(op *session.Operation, repair PhysicalNotNullRepair) bool {
-	return pair != nil && pair.Op == op && pair.Position < len(pair.Repairs) && SamePhysicalRepair(repair, pair.Repairs[pair.Position])
+	return pair != nil && pair.Op == op && pair.Position < len(pair.Repairs) && samePhysicalRepair(repair, pair.Repairs[pair.Position])
 }
 
 // Advance records next, the published result of the pending repair.
@@ -181,9 +181,9 @@ func CapturePhysicalNotNullConstructor(op *session.Operation, roles *access.Role
 		return reject()
 	}
 	if constructor.Deferred != nil {
-		return nil, ValidateDeferredPhysicalPrimary(constructor, current)
+		return nil, validateDeferredPhysicalPrimary(constructor, current)
 	}
-	pair := &RestoredPhysicalNotNull{Op: op, RoleRecord: roles, Ref: constructor.Ref, Current: current, Repairs: constructor.Repairs, Facts: make([]RestoredPhysicalNotNullFact, len(constructor.Repairs))}
+	pair := &RestoredPhysicalNotNull{Op: op, RoleRecord: roles, Ref: constructor.Ref, Current: current, Repairs: constructor.Repairs, Facts: make([]restoredPhysicalNotNullFact, len(constructor.Repairs))}
 	for i, repair := range constructor.Repairs {
 		slot, exists := current.Index[repair.Column]
 		beforeSlot, beforeExists := constructor.Before.Index[repair.Column]
@@ -203,7 +203,7 @@ func CapturePhysicalNotNullConstructor(op *session.Operation, roles *access.Role
 				return reject()
 			}
 		}
-		pair.Facts[i] = RestoredPhysicalNotNullFact{Attribute: attribute, OID: current.Constraints.NotNull[idx].OID, Usage: current.Columns[slot].Usage}
+		pair.Facts[i] = restoredPhysicalNotNullFact{Attribute: attribute, OID: current.Constraints.NotNull[idx].OID, Usage: current.Columns[slot].Usage}
 		primary := catalog.PhysicalPrimaryForAttribute(current, attribute)
 		if repair.Primary == "" {
 			if slices.ContainsFunc(current.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Primary }) {
@@ -223,7 +223,7 @@ func CapturePhysicalNotNullConstructor(op *session.Operation, roles *access.Role
 				if !index.PhysicalPrimarySupportValid(view, current, primary, pair.Primary) {
 					return reject()
 				}
-				if constructor.IndexName != "" && !PhysicalImportedIndexMatches(indexes[primary.Index], constructor, current, primary) {
+				if constructor.IndexName != "" && !physicalImportedIndexMatches(indexes[primary.Index], constructor, current, primary) {
 					return reject()
 				}
 			} else if primary.OID != pair.Primary.Constraint || primary.Index != pair.Primary.Index {
@@ -277,7 +277,7 @@ func PhysicalNotNullCleanup(view catalog.Read, pair *RestoredPhysicalNotNull, re
 	if old.Inheritance != nil {
 		next.Inheritance = catalog.CloneInheritance(old.Inheritance)
 	}
-	RemoveDetachedNotNullMetadata(&next, old.Constraints.NotNull[idx])
+	removeDetachedNotNullMetadata(&next, old.Constraints.NotNull[idx])
 	cause := &catalog.PhysicalNotNullCause{Kind: catalog.PhysicalNotNullImportFlag, Ref: ref, Origin: ref, Attribute: fact.Attribute, RemovedNN: fact.OID, Usage: fact.Usage}
 	if pair.Primary != nil {
 		cause.Kind = catalog.PhysicalNotNullImportCleanup

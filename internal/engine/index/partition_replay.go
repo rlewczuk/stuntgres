@@ -115,7 +115,7 @@ func PartitionDumpIndexBacking(view catalog.Read, index, table ids.ObjectAddress
 
 func PartitionIndexPreservedInvalid(view catalog.Read, index *catalog.Relation) bool {
 	table, ok := view.Relation(index.SQLIndex.Parent)
-	return ok && table.Partition != nil && !index.SQLIndex.Valid && PartitionIndexCoverageComplete(view, index)
+	return ok && table.Partition != nil && !index.SQLIndex.Valid && partitionIndexCoverageComplete(view, index)
 }
 
 func PartitionReplayNameCompare(view catalog.Read, a, b *catalog.Relation) int {

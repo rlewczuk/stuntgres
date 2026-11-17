@@ -28,7 +28,7 @@ func RebuildBrinVacuumRoot(ctx context.Context, index *catalog.Relation, old *st
 	if len(c.Positions) != len(rows) || source.EffectivePagesPerRange < 1 {
 		return nil, fmt.Errorf("stuntgres: invalid BRIN vacuum positions")
 	}
-	width, _ := BrinOptions(index)
+	width, _ := brinOptions(index)
 	next.EffectivePagesPerRange = width
 	next.Ranges = make([]storage.BrinRange, (len(c.Versions)+width-1)/width)
 	for i := range next.Ranges {

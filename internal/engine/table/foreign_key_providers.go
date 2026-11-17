@@ -9,9 +9,9 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// InstalledForeignKey reports whether the relation at address in base
+// installedForeignKey reports whether the relation at address in base
 // already has a key equal to f, so a staged copy of it needs no provider.
-func InstalledForeignKey(base catalog.Read, address ids.ObjectAddress, f catalog.ForeignKeyConstraint) bool {
+func installedForeignKey(base catalog.Read, address ids.ObjectAddress, f catalog.ForeignKeyConstraint) bool {
 	parent, ok := base.Relation(address)
 	if !ok {
 		return false
@@ -47,10 +47,10 @@ func AlterForeignKeyIndex(view catalog.Read, target ids.ObjectAddress, raw parse
 			}
 		}
 	} else {
-		attributes, _ = ForeignKeyAttributes(parent, raw.Referenced)
+		attributes, _ = foreignKeyAttributes(parent, raw.Referenced)
 	}
 	if len(attributes) != 0 {
-		if index, err := ForeignKeyIndex(view, parent, attributes); err == nil {
+		if index, err := foreignKeyIndex(view, parent, attributes); err == nil {
 			return index.Address()
 		}
 	}
@@ -130,7 +130,7 @@ func CheckForeignKeyDefinitionProviders(view access.View, env access.Environment
 			if !ok {
 				return ids.ErrCatalogReplaced
 			}
-			eligible, err := ForeignKeyIndexEligible(parent, index, f.Referenced)
+			eligible, err := foreignKeyIndexEligible(parent, index, f.Referenced)
 			if err != nil {
 				return err
 			}
@@ -140,7 +140,7 @@ func CheckForeignKeyDefinitionProviders(view access.View, env access.Environment
 			if _, err := BindForeignKeyComparison(view.Catalog, child, parent, index, f); err != nil {
 				return err
 			}
-			if err := ForeignKeyReferencesAllowed(view, env, parent, f.Referenced); err != nil {
+			if err := foreignKeyReferencesAllowed(view, env, parent, f.Referenced); err != nil {
 				return err
 			}
 		}
@@ -151,7 +151,7 @@ func CheckForeignKeyDefinitionProviders(view access.View, env access.Environment
 // definitionProvider reports whether f of the staged relation at address
 // is a new key on an existing parent other than the relation itself.
 func definitionProvider(base catalog.Read, address ids.ObjectAddress, f catalog.ForeignKeyConstraint) bool {
-	if InstalledForeignKey(base, address, f) {
+	if installedForeignKey(base, address, f) {
 		return false
 	}
 	if f.Target == address {

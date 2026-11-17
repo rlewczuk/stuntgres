@@ -90,7 +90,7 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 	if child.Inheritance.HasParent(parent.Address()) {
 		return nil, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" would be inherited from more than once`, parent.Name()))
 	}
-	if parent.Address() == child.Address() || InheritedForeignKeyDescendant(view, parent, child.Address()) {
+	if parent.Address() == child.Address() || inheritedForeignKeyDescendant(view, parent, child.Address()) {
 		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P07", Message: "circular inheritance not allowed", Detail: fmt.Sprintf(`"%s" is already a child of "%s".`, parent.Name(), child.Name())}
 	}
 	mapper := analyze.LikeInput{Source: parent, TargetSlots: make([]int, len(parent.Columns))}

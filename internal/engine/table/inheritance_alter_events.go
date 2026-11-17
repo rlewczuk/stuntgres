@@ -87,7 +87,7 @@ func InheritanceParentActions(state *InheritanceAlterPlan, old *catalog.Relation
 	return actions
 }
 
-func InheritanceRemovedOrigin(state *InheritanceAlterPlan, origin catalog.InheritanceOrigin, kind parser.AlterTableActionKind) bool {
+func inheritanceRemovedOrigin(state *InheritanceAlterPlan, origin catalog.InheritanceOrigin, kind parser.AlterTableActionKind) bool {
 	for _, event := range state.Events[origin.Parent] {
 		if event.Action.Action != kind {
 			continue
@@ -105,7 +105,7 @@ func InheritanceRemovedOrigin(state *InheritanceAlterPlan, origin catalog.Inheri
 	return false
 }
 
-func InheritancePreparatoryLocks(root *catalog.Relation, actions []parser.AlterTableAction, only bool) bool {
+func inheritancePreparatoryLocks(root *catalog.Relation, actions []parser.AlterTableAction, only bool) bool {
 	for _, a := range actions {
 		if a.InheritabilitySet {
 			return true

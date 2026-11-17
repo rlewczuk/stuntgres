@@ -234,6 +234,6 @@ func RestorePhysicalNotNullSyntax(raw *parser.Delete) (PhysicalNotNullRepair, bo
 	return repair, ok && valid && slices.Contains(repair.Keys, repair.Column)
 }
 
-func SamePhysicalRepair(a, b PhysicalNotNullRepair) bool {
+func samePhysicalRepair(a, b PhysicalNotNullRepair) bool {
 	return a.RelationText == b.RelationText && a.Column == b.Column && a.Primary == b.Primary && slices.Equal(a.Keys, b.Keys)
 }

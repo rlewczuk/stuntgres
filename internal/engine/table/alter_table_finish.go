@@ -131,7 +131,7 @@ func FinishAlterCandidate(in AlterFinishInput) (AlterFinish, error) {
 	}
 	next := in.Next
 	if in.Prepared && next != in.Old {
-		next = DetachPreparedInheritanceDefinition(next)
+		next = detachPreparedInheritanceDefinition(next)
 	}
 	finish := AlterFinish{StoredReplacements: StoredReplacements(next, in.Replacements)}
 	finish.ChangedValues = len(in.Transformations) != 0 || len(finish.StoredReplacements) != 0

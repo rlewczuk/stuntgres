@@ -72,7 +72,7 @@ func StageCreateIdentities(h Host, auth ddl.Authority, relation *catalog.Relatio
 					return sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 				}
 			}
-			if err := StageIdentitySequence(h, auth, relation, slot, name, definition.Mode, options, restart); err != nil {
+			if err := stageIdentitySequence(h, auth, relation, slot, name, definition.Mode, options, restart); err != nil {
 				return err
 			}
 		}
@@ -80,9 +80,9 @@ func StageCreateIdentities(h Host, auth ddl.Authority, relation *catalog.Relatio
 	return nil
 }
 
-// StageIdentitySequence stages an identity sequence with already resolved
+// stageIdentitySequence stages an identity sequence with already resolved
 // persistence: its OID, revision, creation ACL and initial generator.
-func StageIdentitySequence(h Host, auth ddl.Authority, relation *catalog.Relation, slot int, name string, mode parser.IdentityMode, options catalog.SequenceOptions, restart *int64) error {
+func stageIdentitySequence(h Host, auth ddl.Authority, relation *catalog.Relation, slot int, name string, mode parser.IdentityMode, options catalog.SequenceOptions, restart *int64) error {
 	if err := h.CheckCreationTablespace(auth, options.Persistence, false); err != nil {
 		return err
 	}

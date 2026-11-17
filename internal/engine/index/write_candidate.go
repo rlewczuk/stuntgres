@@ -213,13 +213,13 @@ func (r *WriteCandidate) MatchesUnique(bound *UniqueBoundKey, evaluation *exec.C
 	return cmp == 0, err
 }
 
-func MaterializeIndexOutput(evaluation *exec.Context, preparation *ExecutionPreparation, parent, index *catalog.Relation, ordering *Ordering, hash *storage.HashBinding, values []sqltype.Value) (storage.IndexOutput, error) {
+func materializeIndexOutput(evaluation *exec.Context, preparation *ExecutionPreparation, parent, index *catalog.Relation, ordering *Ordering, hash *storage.HashBinding, values []sqltype.Value) (storage.IndexOutput, error) {
 	if index.SQLIndex.Method != catalog.HashMethod {
 		hash = nil
 	}
 	member, err := preparation.PredicateMatches(evaluation, parent, index.SQLIndex, values, ordering, hash)
 	output := storage.IndexOutput{Index: index, Member: member}
-	output.GinPending = member && GinFastUpdate(index)
+	output.GinPending = member && ginFastUpdate(index)
 	if err != nil || !member {
 		return output, err
 	}
@@ -240,8 +240,8 @@ func MaterializeIndexOutput(evaluation *exec.Context, preparation *ExecutionPrep
 	return output, err
 }
 
-// GinFastUpdate is consulted at SQL output production, never at COMMIT.
-func GinFastUpdate(index *catalog.Relation) bool {
+// ginFastUpdate is consulted at SQL output production, never at COMMIT.
+func ginFastUpdate(index *catalog.Relation) bool {
 	if index == nil || index.SQLIndex == nil || index.SQLIndex.Method != catalog.GinMethod {
 		return false
 	}

@@ -191,7 +191,7 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 					return err
 				}
 				if !ok {
-					return DefaultClassError(column.Usage.Type.DiagnosticName(), familyMethodName(h.StageBase(), definition.MethodIdentity()))
+					return defaultClassError(column.Usage.Type.DiagnosticName(), familyMethodName(h.StageBase(), definition.MethodIdentity()))
 				}
 				definition.Keys[j] = catalog.IndexKey{Attribute: a, Class: class}
 				column.Nullable, column.NullabilityKnown = true, true

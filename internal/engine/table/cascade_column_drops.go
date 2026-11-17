@@ -65,7 +65,7 @@ func CascadeColumnDrops(r DropDependencyReader, relations []*catalog.Relation, e
 			columns[i] = old.Address()
 			columns[i].SubID = attribute
 		}
-		if err := RemoveColumnSequences(r, columns); err != nil {
+		if err := removeColumnSequences(r, columns); err != nil {
 			return err
 		}
 	}
@@ -81,7 +81,7 @@ func CascadeColumnDrops(r DropDependencyReader, relations []*catalog.Relation, e
 		}
 	}
 	for _, target := range targets {
-		if RetiredProviderClass(target.ClassID) {
+		if retiredProviderClass(target.ClassID) {
 			if err = r.Remove(r.BaseRef(target)); err != nil {
 				break
 			}

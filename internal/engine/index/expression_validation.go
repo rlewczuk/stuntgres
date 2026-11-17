@@ -50,7 +50,7 @@ func ValidatePrivateExpressions(evaluation *exec.Context, view catalog.Read, sta
 			if idx.SQLIndex.Method == catalog.HashMethod {
 				hash, err = BindHashIndex(view, parent, idx.SQLIndex)
 			} else {
-				ordering, err = BindIndexKeys(view, parent, idx.SQLIndex)
+				ordering, err = bindIndexKeys(view, parent, idx.SQLIndex)
 			}
 			if err != nil {
 				return err
@@ -70,7 +70,7 @@ func ValidatePrivateExpressions(evaluation *exec.Context, view catalog.Read, sta
 				continue
 			}
 			if pending {
-				output, err := MaterializeIndexOutput(evaluation, &preparation, parent, idx, &ordering, &hash, row.Values)
+				output, err := materializeIndexOutput(evaluation, &preparation, parent, idx, &ordering, &hash, row.Values)
 				if err != nil {
 					return err
 				}

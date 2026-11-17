@@ -33,7 +33,7 @@ func BindBrinIndex(view catalog.Read, parent *catalog.Relation, d *catalog.Index
 				return nil, err
 			}
 			if !exists {
-				return nil, DefaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, d.MethodIdentity()))
+				return nil, defaultClassError(usage.Type.DiagnosticName(), familyMethodName(view, d.MethodIdentity()))
 			}
 		}
 		if class.MethodOID() != uint32(d.MethodIdentity()) || key.Desc || key.NullsFirst {
@@ -78,7 +78,7 @@ func brinKeyProgram(bindings []storage.BrinBinding, d *catalog.IndexDefinition) 
 	return o
 }
 
-func BrinOptions(index *catalog.Relation) (width int, autosummarize bool) {
+func brinOptions(index *catalog.Relation) (width int, autosummarize bool) {
 	width = 128
 	for _, o := range index.StorageOptions.Base {
 		switch o.Name {
@@ -111,7 +111,7 @@ func BuildBrinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relatio
 	if store == nil {
 		return nil, fmt.Errorf("stuntgres: missing BRIN storage")
 	}
-	width, _ := BrinOptions(index)
+	width, _ := brinOptions(index)
 	if width < 1 || width > 131072 {
 		return nil, fmt.Errorf("stuntgres: invalid BRIN build width")
 	}

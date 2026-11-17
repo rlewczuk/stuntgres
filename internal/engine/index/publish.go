@@ -282,7 +282,7 @@ func ApplyIndexEvolution(provider EvolutionTarget, address ids.ObjectAddress, in
 			return err
 		}
 	}
-	if next != nil && next.SQLIndex.Ready && next.SQLIndex.Live && len(dependentTypes) == 0 && LayoutInputsUnchanged(index, oldParent, parent) {
+	if next != nil && next.SQLIndex.Ready && next.SQLIndex.Live && len(dependentTypes) == 0 && layoutInputsUnchanged(index, oldParent, parent) {
 		source, ok := provider.EvolutionBase().Relation(address)
 		if chained {
 			source, ok = index, true
@@ -653,7 +653,7 @@ func PrepareIndexPublish(evaluation *exec.Context, current, next *catalog.State,
 				// key construction. Replacement also accepts reduced validated
 				// parent/index catalogues for ordinary nonintegrity roots.
 				namespace := next.MustNamespace(parent.Namespace())
-				ordering, err := BindIndexKeys(view, parent, index.SQLIndex)
+				ordering, err := bindIndexKeys(view, parent, index.SQLIndex)
 				if err != nil {
 					return nil, err
 				}

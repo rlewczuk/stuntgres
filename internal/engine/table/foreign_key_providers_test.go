@@ -64,11 +64,11 @@ func TestForeignKeyTimingProviderIdentity(t *testing.T) {
 	for _, flags := range [][2]bool{{true, false}, {true, true}, {false, true}} {
 		changed := original
 		changed.Deferrable, changed.InitiallyDeferred = flags[0], flags[1]
-		if InstalledForeignKey(f.view, f.c.Address(), changed) {
+		if installedForeignKey(f.view, f.c.Address(), changed) {
 			t.Fatal("changed timing reused installed provider", changed)
 		}
 	}
-	if !InstalledForeignKey(f.view, f.c.Address(), original) || f.c.Constraints.ForeignKeys[0].Deferrable || f.c.Constraints.ForeignKeys[0].InitiallyDeferred {
+	if !installedForeignKey(f.view, f.c.Address(), original) || f.c.Constraints.ForeignKeys[0].Deferrable || f.c.Constraints.ForeignKeys[0].InitiallyDeferred {
 		t.Fatal("source definition changed")
 	}
 }
@@ -101,12 +101,12 @@ func TestForeignKeyDefinitionProviders(t *testing.T) {
 	c := *f.c
 	c.Constraints.ForeignKeys = append(slices.Clone(f.c.Constraints.ForeignKeys), foreignKeyRelation(f.namespace, 101, "c2", f.q.Address()).Constraints.ForeignKeys...)
 	staged := map[ids.ObjectAddress]catalog.Descriptor{n.Address(): n, m.Address(): m, c.Address(): &c}
-	if !InstalledForeignKey(f.view, c.Address(), c.Constraints.ForeignKeys[0]) || InstalledForeignKey(f.view, c.Address(), c.Constraints.ForeignKeys[1]) {
+	if !installedForeignKey(f.view, c.Address(), c.Constraints.ForeignKeys[0]) || installedForeignKey(f.view, c.Address(), c.Constraints.ForeignKeys[1]) {
 		t.Fatal("installed key detection")
 	}
 	changed := c.Constraints.ForeignKeys[0]
 	changed.NotValid = true
-	if InstalledForeignKey(f.view, c.Address(), changed) || InstalledForeignKey(f.view, n.Address(), n.Constraints.ForeignKeys[0]) {
+	if installedForeignKey(f.view, c.Address(), changed) || installedForeignKey(f.view, n.Address(), n.Constraints.ForeignKeys[0]) {
 		t.Fatal("changed or new key treated as installed")
 	}
 	if got, want := ForeignKeyDefinitionProviders(f.view, f.domain, maps.All(staged)), f.refs(f.p, f.q); !slices.Equal(got, want) {

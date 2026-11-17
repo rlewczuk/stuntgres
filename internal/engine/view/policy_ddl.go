@@ -59,12 +59,12 @@ func PlanPolicy(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Ob
 		return RelationChange{}, ids.ErrCatalogReplaced
 	}
 	old := catalogAccess.Catalog.MustRelation(ref.Address)
-	index := PolicyIndex(old, name)
+	index := policyIndex(old, name)
 	if drop && index < 0 {
 		if stmt.(*parser.DropPolicy).IfExists {
 			return RelationChange{Skip: fmt.Sprintf(`policy "%s" for relation "%s" does not exist, skipping`, name, old.Name())}, nil
 		}
-		return RelationChange{}, PolicyMissing(name, old)
+		return RelationChange{}, policyMissing(name, old)
 	}
 	if err = catalogAccess.Check(auth, access.Requirement{Object: ref, OwnerOnly: true, OwnerNoun: PolicyOwnerNoun(stmt)}); err != nil {
 		return RelationChange{}, err
@@ -89,7 +89,7 @@ func PlanPolicy(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Ob
 	next.Security.Policies = slices.Clone(old.Security.Policies)
 	if create {
 		if index >= 0 {
-			return RelationChange{}, PolicyDuplicate(name, old)
+			return RelationChange{}, policyDuplicate(name, old)
 		}
 		oid, err := h.AllocateOID()
 		if err != nil {
@@ -102,13 +102,13 @@ func PlanPolicy(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Ob
 		})
 	} else if alter {
 		s := stmt.(*parser.AlterPolicy)
-		if s.Rename != nil && PolicyIndex(old, s.Rename.Text) >= 0 {
-			return RelationChange{}, PolicyDuplicate(s.Rename.Text, old)
+		if s.Rename != nil && policyIndex(old, s.Rename.Text) >= 0 {
+			return RelationChange{}, policyDuplicate(s.Rename.Text, old)
 		}
 		if index < 0 {
-			return RelationChange{}, PolicyMissing(name, old)
+			return RelationChange{}, policyMissing(name, old)
 		}
-		if err = PolicyClauses(old.Security.Policies[index].Command, rawUsing, rawCheck, false); err != nil {
+		if err = policyClauses(old.Security.Policies[index].Command, rawUsing, rawCheck, false); err != nil {
 			return RelationChange{}, err
 		}
 		p := &next.Security.Policies[index]

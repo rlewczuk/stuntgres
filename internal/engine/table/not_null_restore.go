@@ -5,7 +5,7 @@ import (
 	"stuntgres/internal/parser"
 )
 
-const RestoreConstraintModeBoundary = "restore accepts only unconditional qualified single NO INHERIT constraint alterations"
+const restoreConstraintModeBoundary = "restore accepts only unconditional qualified single NO INHERIT constraint alterations"
 
 // Valid noninheritable facts must be altered before descendants are declared.
 // Invalid facts are constructed after data and altered by EmitInvalidConstraints.

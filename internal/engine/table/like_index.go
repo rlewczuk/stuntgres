@@ -14,10 +14,10 @@ import (
 	"stuntgres/internal/engine/stored"
 )
 
-// StageLikeIndexes copies the live indexes of LIKE ... INCLUDING INDEXES
+// stageLikeIndexes copies the live indexes of LIKE ... INCLUDING INDEXES
 // sources into destination. Clone live definitions, not source roots or validity flags. Invalid concurrent
 // source indexes are rebuilt as ordinary ready/valid/live destination indexes.
-func StageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation, inputs []analyze.LikeInput) error {
+func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation, inputs []analyze.LikeInput) error {
 	view := h.AccessView(auth)
 	for i := range inputs {
 		in := &inputs[i]

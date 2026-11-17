@@ -71,7 +71,7 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 			return CreatePlan{}, err
 		}
 	}
-	method, err := ResolveIndexMethod(h.AccessView(auth).Catalog, s)
+	method, err := resolveIndexMethod(h.AccessView(auth).Catalog, s)
 	if err != nil {
 		return CreatePlan{}, err
 	}
@@ -86,7 +86,7 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 		return CreatePlan{}, sqlstate.New("0A000", "partial concurrent indexes are unsupported")
 	}
 	if len(s.Options) != 0 {
-		if err := ValidateIndexReloptions(s.Options, physical, false); err != nil {
+		if err := validateIndexReloptions(s.Options, physical, false); err != nil {
 			return CreatePlan{}, err
 		}
 	}
@@ -156,9 +156,9 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 	var storageOptions catalog.RelationOptions
 	if len(s.Options) != 0 {
 		if physical != catalog.BrinMethod && physical != catalog.GistMethod && physical != catalog.SpgistMethod && physical != catalog.BloomMethod && physical != catalog.GinMethod {
-			return CreatePlan{}, Capability("index storage parameters are unsupported", s.WithPos)
+			return CreatePlan{}, capability("index storage parameters are unsupported", s.WithPos)
 		}
-		storageOptions, err = TransformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: parser.AlterIndexActionSet, Options: s.Options}, physical)
+		storageOptions, err = transformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: parser.AlterIndexActionSet, Options: s.Options}, physical)
 		if err != nil {
 			return CreatePlan{}, err
 		}

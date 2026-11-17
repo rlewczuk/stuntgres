@@ -10,8 +10,8 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// CoverageReader is what partitioned-index coverage reads.
-type CoverageReader interface {
+// coverageReader is what partitioned-index coverage reads.
+type coverageReader interface {
 	LiveDescriptor(ids.ObjectAddress) catalog.Descriptor
 	Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor]
 	Removed(ids.ObjectAddress) bool
@@ -31,13 +31,13 @@ func (c catalogCoverage) Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Desc
 
 func (catalogCoverage) Removed(ids.ObjectAddress) bool { return false }
 
-func PartitionIndexCoverageComplete(view catalog.Read, index *catalog.Relation) bool {
-	return CoverageComplete(catalogCoverage{view}, index)
+func partitionIndexCoverageComplete(view catalog.Read, index *catalog.Relation) bool {
+	return coverageComplete(catalogCoverage{view}, index)
 }
 
-// CoverageComplete reports whether every partition of the index's parent
+// coverageComplete reports whether every partition of the index's parent
 // has a valid attached child index.
-func CoverageComplete(r CoverageReader, index *catalog.Relation) bool {
+func coverageComplete(r coverageReader, index *catalog.Relation) bool {
 	table, ok := r.LiveDescriptor(index.SQLIndex.Parent).(*catalog.Relation)
 	if !ok || table.Partition == nil {
 		return index.SQLIndex.Valid
@@ -116,7 +116,7 @@ func PartitionIndexAttachCheck(ctx context.Context, view catalog.Read, parent, c
 
 func ValidatePartitionIndex(view catalog.Read, index, table *catalog.Relation) error {
 	d := index.SQLIndex
-	if table.Partition != nil && d.Valid && !PartitionIndexCoverageComplete(view, index) {
+	if table.Partition != nil && d.Valid && !partitionIndexCoverageComplete(view, index) {
 		return fmt.Errorf("stuntgres: inconsistent virtual index validity")
 	}
 	if err := PartitionUniqueCoverage(view, table, d); err != nil {
@@ -216,8 +216,8 @@ func PartitionIndexValidity(t ValidityTarget, promote ids.ObjectAddress) error {
 			if !ok || table.Partition == nil {
 				continue
 			}
-			valid := CoverageComplete(t, idx)
-			if valid && !idx.SQLIndex.Valid && !PartitionIndexPromotionPath(t, promote, idx.Address()) {
+			valid := coverageComplete(t, idx)
+			if valid && !idx.SQLIndex.Valid && !partitionIndexPromotionPath(t, promote, idx.Address()) {
 				continue
 			}
 			if idx.SQLIndex.Valid == valid {
@@ -242,9 +242,9 @@ func PartitionIndexValidity(t ValidityTarget, promote ids.ObjectAddress) error {
 	return fmt.Errorf("stuntgres: cyclic partition index hierarchy")
 }
 
-// PartitionIndexPromotionPath reports whether target is start or one of its
+// partitionIndexPromotionPath reports whether target is start or one of its
 // partitioned-index ancestors.
-func PartitionIndexPromotionPath(t ValidityTarget, start, target ids.ObjectAddress) bool {
+func partitionIndexPromotionPath(t ValidityTarget, start, target ids.ObjectAddress) bool {
 	for remaining := t.DescriptorCount(); start != (ids.ObjectAddress{}) && remaining > 0; remaining-- {
 		if start == target {
 			return true

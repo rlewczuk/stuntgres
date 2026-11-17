@@ -12,7 +12,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func Capability(message string, pos parser.Position) error {
+func capability(message string, pos parser.Position) error {
 	d := sqlstate.New("0A000", message)
 	if pos.Character > 0 {
 		d.Position = strconv.Itoa(pos.Character)
@@ -20,9 +20,9 @@ func Capability(message string, pos parser.Position) error {
 	return d
 }
 
-// ValidateIndexOptions preserves transform-before-AM validation and RESET's
+// validateIndexOptions preserves transform-before-AM validation and RESET's
 // permissive unknown/repeated-name contract.
-func ValidateIndexOptions(s *parser.AlterIndex, method catalog.IndexMethod) error {
+func validateIndexOptions(s *parser.AlterIndex, method catalog.IndexMethod) error {
 	for _, o := range s.Options {
 		if s.Action == parser.AlterIndexActionReset && o.HasValue {
 			return sqlstate.New("42601", "RESET must not include values for parameters")
@@ -40,13 +40,13 @@ func ValidateIndexOptions(s *parser.AlterIndex, method catalog.IndexMethod) erro
 	if s.Action == parser.AlterIndexActionReset {
 		return nil
 	}
-	return ValidateIndexReloptions(s.Options, method, true)
+	return validateIndexReloptions(s.Options, method, true)
 }
 
-// TransformIndexOptions returns owned immutable slices; untouched keys retain
+// transformIndexOptions returns owned immutable slices; untouched keys retain
 // their order and SET appends the supplied lexical values in request order.
-func TransformIndexOptions(old catalog.RelationOptions, s *parser.AlterIndex, method catalog.IndexMethod) (catalog.RelationOptions, error) {
-	if err := ValidateIndexOptions(s, method); err != nil {
+func transformIndexOptions(old catalog.RelationOptions, s *parser.AlterIndex, method catalog.IndexMethod) (catalog.RelationOptions, error) {
+	if err := validateIndexOptions(s, method); err != nil {
 		return catalog.RelationOptions{}, err
 	}
 	next := catalog.RelationOptions{Toast: old.Toast}
@@ -98,7 +98,7 @@ func TransformIndexOptions(old catalog.RelationOptions, s *parser.AlterIndex, me
 
 // CREATE rejects namespaces; ALTER retains PostgreSQL's toast-ignore policy.
 // This validates the complete list, without accepting physical options as no-ops.
-func ValidateIndexReloptions(options []parser.IndexOption, method catalog.IndexMethod, alter bool) error {
+func validateIndexReloptions(options []parser.IndexOption, method catalog.IndexMethod, alter bool) error {
 	seen := make(map[string]bool, len(options))
 	for _, o := range options {
 		if alter && o.Namespace == "toast" {
@@ -200,21 +200,21 @@ func ValidateReindexOptions(s *parser.Reindex) error {
 // at its established target phase, separately from malformed-control precedence.
 func ReindexControlError(s *parser.Reindex) error {
 	if s.Kind.Text != "index" && s.Kind.Text != "table" {
-		return Capability("REINDEX target is unsupported", s.Kind.Pos)
+		return capability("REINDEX target is unsupported", s.Kind.Pos)
 	}
 	for _, o := range s.Options {
 		switch o.Name.Text {
 		case "tablespace":
-			return Capability("index tablespaces are unsupported", o.Name.Pos)
+			return capability("index tablespaces are unsupported", o.Name.Pos)
 		case "concurrently":
 			if enabled, _ := reindexBoolean(o.Value); enabled {
-				return Capability("concurrent index operations are unsupported", o.Name.Pos)
+				return capability("concurrent index operations are unsupported", o.Name.Pos)
 			}
 		}
-		return Capability("REINDEX options are unsupported", o.Name.Pos)
+		return capability("REINDEX options are unsupported", o.Name.Pos)
 	}
 	if s.Concurrent.Character > 0 {
-		return Capability("concurrent index operations are unsupported", s.Concurrent)
+		return capability("concurrent index operations are unsupported", s.Concurrent)
 	}
 	return nil
 }

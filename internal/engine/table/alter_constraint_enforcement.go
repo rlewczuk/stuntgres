@@ -33,7 +33,7 @@ func EnforceConstraintCandidate(a ddl.Allocator, old *catalog.Relation, name str
 		f.TriggerModes = [4]catalog.TriggerMode{}
 		return &next, nil, nil
 	}
-	if err := AssignForeignKeyTriggerOIDs(a, f); err != nil {
+	if err := assignForeignKeyTriggerOIDs(a, f); err != nil {
 		return old, nil, err
 	}
 	return &next, f, nil

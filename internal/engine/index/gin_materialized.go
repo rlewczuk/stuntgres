@@ -121,7 +121,7 @@ func TransportConcurrentGin(ctx context.Context, target *catalog.Relation, previ
 		retained[key] = group
 	}
 	pending := make(map[ids.VersionID]bool, len(built.Entries))
-	fast := GinFastUpdate(target)
+	fast := ginFastUpdate(target)
 	for _, entry := range built.Entries {
 		if err := ctx.Err(); err != nil {
 			return nil, err

@@ -155,7 +155,7 @@ func (plan *InheritanceAlterPlan) NotNullMode(column string) NotNullRecursion {
 	state := plan
 	if state != nil && state.Descendant {
 		if state.Validating[column] {
-			return NotNullValidation
+			return notNullValidation
 		}
 		return NotNullInherited
 	}

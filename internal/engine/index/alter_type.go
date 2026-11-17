@@ -328,7 +328,7 @@ func RebuildAlterUniques(h Host, parent *catalog.Relation, transformations []Col
 				return nil, err
 			}
 			if !ok {
-				return nil, DefaultClassError(clone.Columns[j].Usage.Type.DiagnosticName(), familyMethodName(h.StageBase(), definition.MethodIdentity()))
+				return nil, defaultClassError(clone.Columns[j].Usage.Type.DiagnosticName(), familyMethodName(h.StageBase(), definition.MethodIdentity()))
 			}
 			definition.Keys[j].Class = class
 			clone.Columns[j].OriginTable = uint32(id)

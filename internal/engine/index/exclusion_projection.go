@@ -123,7 +123,7 @@ func ConstraintProjectionRequired(parent *catalog.Relation) bool {
 	return len(parent.Constraints.Exclusion) != 0 || slices.ContainsFunc(parent.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable })
 }
 
-func BindExclusionOrdering(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) (Ordering, error) {
+func bindExclusionOrdering(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) (Ordering, error) {
 	if d.Method == catalog.GistMethod || d.Method == catalog.SpgistMethod {
 		return bindLogicalKeys(view, parent, d)
 	}
@@ -141,7 +141,7 @@ func BindExclusionOrdering(view catalog.Read, parent *catalog.Relation, d *catal
 	return o, nil
 }
 
-func ExclusionKeysMatch(ctx context.Context, d *catalog.IndexDefinition, left, right []sqltype.Value, input sqltype.InputEnvironment) (bool, error) {
+func exclusionKeysMatch(ctx context.Context, d *catalog.IndexDefinition, left, right []sqltype.Value, input sqltype.InputEnvironment) (bool, error) {
 	for i, operator := range d.Exclusion {
 		match, err := operator.MatchesWithEnvironment(ctx, left[i], right[i], input)
 		if err != nil || !match {

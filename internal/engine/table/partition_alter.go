@@ -73,7 +73,7 @@ func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.A
 	if !PartitionConstraintActions(root, raw.Actions) {
 		return InheritanceAlterPlan{}, false, sqlstate.New("0A000", "altering partition hierarchies is unsupported")
 	}
-	if err := PartitionConstraintDirectGuard(root, raw.Actions); err != nil {
+	if err := partitionConstraintDirectGuard(root, raw.Actions); err != nil {
 		return InheritanceAlterPlan{}, false, err
 	}
 	targets := InheritanceAlterOrder(view, root)
@@ -98,10 +98,10 @@ func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.A
 			}
 		}
 	}
-	return InheritanceAlterPlan{Root: root, Targets: targets, Partition: true, Only: raw.Only, Actions: raw.Actions, Selected: map[ids.ObjectAddress]bool{}, Events: map[ids.ObjectAddress][]InheritanceAlterEvent{}}, InheritancePreparatoryLocks(root, raw.Actions, raw.Only), nil
+	return InheritanceAlterPlan{Root: root, Targets: targets, Partition: true, Only: raw.Only, Actions: raw.Actions, Selected: map[ids.ObjectAddress]bool{}, Events: map[ids.ObjectAddress][]InheritanceAlterEvent{}}, inheritancePreparatoryLocks(root, raw.Actions, raw.Only), nil
 }
 
-func PartitionConstraintDirectGuard(root *catalog.Relation, actions []parser.AlterTableAction) error {
+func partitionConstraintDirectGuard(root *catalog.Relation, actions []parser.AlterTableAction) error {
 	for _, a := range actions {
 		if a.Action == parser.DropConstraint {
 			for _, c := range root.Constraints.Check {

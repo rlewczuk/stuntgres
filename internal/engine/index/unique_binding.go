@@ -183,7 +183,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 		bound.Index = idx
 		bound.Parent = parent
 		if idx.SQLIndex.IsExclusion() {
-			bound.Ordering, err = BindExclusionOrdering(view, parent, idx.SQLIndex)
+			bound.Ordering, err = bindExclusionOrdering(view, parent, idx.SQLIndex)
 		} else {
 			bound.Ordering, err = BindIndexOrdering(view, parent, idx.SQLIndex)
 		}
@@ -225,7 +225,7 @@ func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view c
 			if idx.SQLIndex.Method == catalog.HashMethod {
 				bound.Hash, err = BindHashIndex(view, parent, idx.SQLIndex)
 			} else {
-				bound.Ordering, err = BindIndexKeys(view, parent, idx.SQLIndex)
+				bound.Ordering, err = bindIndexKeys(view, parent, idx.SQLIndex)
 			}
 			if err != nil {
 				return nil, err

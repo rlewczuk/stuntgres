@@ -13,11 +13,11 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// DependencyClosure returns the views that depend on targets, directly or
+// dependencyClosure returns the views that depend on targets, directly or
 // through other views, each with the target it was reached from, depth
 // first. views are the live views in OID order; a whole-relation target is
 // never its own dependent.
-func DependencyClosure(views []*catalog.Relation, targets []ids.ObjectAddress) []DependencyEdge {
+func dependencyClosure(views []*catalog.Relation, targets []ids.ObjectAddress) []DependencyEdge {
 	seen := make(map[ids.ObjectAddress]bool, len(targets))
 	for _, target := range targets {
 		if target.SubID == 0 {
@@ -41,8 +41,8 @@ func DependencyClosure(views []*catalog.Relation, targets []ids.ObjectAddress) [
 	return edges
 }
 
-// KeepRules returns the rules that depend on none of targets, in order.
-func KeepRules(base catalog.Read, rules []stored.Rule, targets []ids.ObjectAddress) []stored.Rule {
+// keepRules returns the rules that depend on none of targets, in order.
+func keepRules(base catalog.Read, rules []stored.Rule, targets []ids.ObjectAddress) []stored.Rule {
 	var kept []stored.Rule
 	for _, r := range rules {
 		drop := false
@@ -59,13 +59,13 @@ func KeepRules(base catalog.Read, rules []stored.Rule, targets []ids.ObjectAddre
 	return kept
 }
 
-// KeepPolicies returns the policies that depend on none of targets, in order.
-func KeepPolicies(policies []catalog.PolicyDefinition, targets []ids.ObjectAddress) []catalog.PolicyDefinition {
+// keepPolicies returns the policies that depend on none of targets, in order.
+func keepPolicies(policies []catalog.PolicyDefinition, targets []ids.ObjectAddress) []catalog.PolicyDefinition {
 	var kept []catalog.PolicyDefinition
 	for _, p := range policies {
 		drop := false
 		for _, target := range targets {
-			if PolicyDepends(p, target) {
+			if policyDepends(p, target) {
 				drop = true
 				break
 			}
@@ -92,7 +92,7 @@ func DependentViews(r DropReader, targets []ids.ObjectAddress) []DependencyEdge 
 		}
 	}
 	sort.Slice(views, func(i, j int) bool { return views[i].Address().ObjectID < views[j].Address().ObjectID })
-	return DependencyClosure(views, targets)
+	return dependencyClosure(views, targets)
 }
 
 // DropPolicyDependents removes, under CASCADE, the policies of other
@@ -112,7 +112,7 @@ func DropPolicyDependents(r table.DropPass, targets []ids.ObjectAddress, mode pa
 		if !ok || len(d.Security.Policies) == 0 {
 			continue
 		}
-		kept := KeepPolicies(d.Security.Policies, targets)
+		kept := keepPolicies(d.Security.Policies, targets)
 		if len(kept) == len(d.Security.Policies) {
 			continue
 		}
@@ -147,7 +147,7 @@ func DropRuleDependents(r table.DropPass, targets []ids.ObjectAddress, mode pars
 		if !ok || len(stored.RulesOf(d)) == 0 && !d.HasTriggers() {
 			continue
 		}
-		kept := KeepRules(r.BaseRead(), stored.RulesOf(d), targets)
+		kept := keepRules(r.BaseRead(), stored.RulesOf(d), targets)
 		keptTriggers := stored.KeepTriggers(stored.TriggersOf(d), targets)
 		if len(kept) == len(stored.RulesOf(d)) && len(keptTriggers) == len(stored.TriggersOf(d)) {
 			continue

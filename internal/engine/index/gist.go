@@ -61,7 +61,7 @@ func bindLogicalKeys(view catalog.Read, parent *catalog.Relation, d *catalog.Ind
 	return o, nil
 }
 
-func BindIndexKeys(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) (Ordering, error) {
+func bindIndexKeys(view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition) (Ordering, error) {
 	if d.Method == catalog.BrinMethod {
 		bindings, err := BindBrinIndex(view, parent, d)
 		if err != nil {

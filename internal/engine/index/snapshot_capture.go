@@ -58,7 +58,7 @@ func CaptureSnapshot(ctx context.Context, c SnapshotCapture) (*Snapshot, error) 
 		}
 		actual, exists := c.Authority.Relation(address)
 		actualParent, parentExists := c.Authority.Relation(parent.Address())
-		if !exists || !parentExists || !SameIndexKeySemantics(actual, idx) || !LayoutInputsUnchanged(idx, actualParent, parent) {
+		if !exists || !parentExists || !SameIndexKeySemantics(actual, idx) || !layoutInputsUnchanged(idx, actualParent, parent) {
 			return nil, ids.ErrCatalogReplaced
 		}
 		if parent.Partition != nil {
@@ -76,7 +76,7 @@ func CaptureSnapshot(ctx context.Context, c SnapshotCapture) (*Snapshot, error) 
 		}
 		if root.Bloom != nil {
 			b := root.Bloom
-			if b.Storage != store.IndexIdentity() || b.Generation != store.Generation || b.Ends != store.Ends || b.Prefix != len(store.Versions) || b.Options != BloomOptions(idx) || len(b.Bindings) != len(idx.SQLIndex.Keys) || len(b.Entries) != len(root.Entries) {
+			if b.Storage != store.IndexIdentity() || b.Generation != store.Generation || b.Ends != store.Ends || b.Prefix != len(store.Versions) || b.Options != bloomOptions(idx) || len(b.Bindings) != len(idx.SQLIndex.Keys) || len(b.Entries) != len(root.Entries) {
 				return nil, ids.ErrCatalogReplaced
 			}
 		}

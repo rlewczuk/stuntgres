@@ -73,7 +73,7 @@ func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Rea
 			var origins []catalog.InheritanceOrigin
 			removed := false
 			for _, origin := range provenance.Origins {
-				if InheritanceRemovedOrigin(state, origin, parser.DropColumn) {
+				if inheritanceRemovedOrigin(state, origin, parser.DropColumn) {
 					removed = true
 				} else {
 					origins = append(origins, origin)
@@ -138,7 +138,7 @@ func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Rea
 				matched = true
 				provenance := graph.NotNull[c.Attribute]
 				provenance.Origins = slices.DeleteFunc(slices.Clone(provenance.Origins), func(origin catalog.InheritanceOrigin) bool {
-					return InheritanceRemovedOrigin(state, origin, parser.DropNotNull)
+					return inheritanceRemovedOrigin(state, origin, parser.DropNotNull)
 				})
 				if state.Only && provenance.Count() == 0 {
 					provenance.Local = true
@@ -155,7 +155,7 @@ func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Rea
 				if c.Name == a.Constraint.Text {
 					provenance := graph.Checks[c.Name]
 					provenance.Origins = slices.DeleteFunc(slices.Clone(provenance.Origins), func(origin catalog.InheritanceOrigin) bool {
-						return InheritanceRemovedOrigin(state, origin, parser.DropConstraint)
+						return inheritanceRemovedOrigin(state, origin, parser.DropConstraint)
 					})
 					if state.Only && provenance.Count() == 0 {
 						provenance.Local = true
@@ -176,7 +176,7 @@ func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Rea
 		case parser.AddUnique:
 			if !state.Only && a.Unique.Primary {
 				for _, column := range a.Unique.Columns {
-					if c := InheritedNotNull(view, graph.Parents, column.Text); c != nil {
+					if c := inheritedNotNull(view, graph.Parents, column.Text); c != nil {
 						actions = append(actions, parser.AlterTableAction{Action: parser.AddNotNull, Column: column, Constraint: parser.Identifier{Text: c.Name}, NotValid: c.NotValid})
 					}
 				}

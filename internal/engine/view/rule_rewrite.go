@@ -370,7 +370,7 @@ func normalizeRuleInsert(b analyze.Binding) analyze.Binding {
 	return b
 }
 
-func RuleSetAction(b analyze.Binding, syntax parser.Statement) bool {
+func ruleSetAction(b analyze.Binding, syntax parser.Statement) bool {
 	if _, selecting := syntax.(*parser.Select); !selecting || b.Query == nil {
 		return false
 	}
@@ -380,7 +380,7 @@ func RuleSetAction(b analyze.Binding, syntax parser.Statement) bool {
 
 func ComposeRuleAction(auth RuleAuthority, original analyze.Binding, event string, r stored.Rule, action stored.RuleAction) (analyze.Binding, error) {
 	qualified := original.Predicate != nil || original.Update != nil && original.Update.Predicate != nil
-	if (qualified || r.Condition() != nil) && RuleSetAction(action.Binding(), action.Syntax()) {
+	if (qualified || r.Condition() != nil) && ruleSetAction(action.Binding(), action.Syntax()) {
 		return analyze.Binding{}, sqlstate.New("0A000", "conditional UNION/INTERSECT/EXCEPT statements are not implemented")
 	}
 	catalog := auth.Access().Catalog

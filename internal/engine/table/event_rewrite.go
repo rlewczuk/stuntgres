@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ColumnTypeEventRewrite follows ATColumnChangeRequiresRewrite on the actual
+// columnTypeEventRewrite follows ATColumnChangeRequiresRewrite on the actual
 // checked conversion tree. Identity/relabel and simplified widening typmods are
 // peeled; another attribute, virtual expression or real function rewrites.
-func ColumnTypeEventRewrite(node expr.Expr, original *catalog.Relation, slot int, zone *sqltype.Zone) bool {
+func columnTypeEventRewrite(node expr.Expr, original *catalog.Relation, slot int, zone *sqltype.Zone) bool {
 	for {
 		switch n := node.(type) {
 		case plan.ColumnExpr:

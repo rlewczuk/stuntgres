@@ -134,7 +134,7 @@ func (g *MaintenanceGrant) NeedsAttach(stmt parser.Statement) (*parser.AlterInde
 func (g *MaintenanceGrant) AddAttach(ctx context.Context, current catalog.Read, ref ids.ObjectRef) error {
 	child := current.MustRelation(ref.Address)
 	if child.SQLIndex == nil {
-		diagnostic := WrongKind(child, false).(*sqlstate.Error)
+		diagnostic := wrongKind(child, false).(*sqlstate.Error)
 		diagnostic.Code = "42P17"
 		return diagnostic
 	}
@@ -157,16 +157,16 @@ func (g *MaintenanceGrant) FinishPlan(view access.View, stmt parser.Statement) e
 	switch v := stmt.(type) {
 	case *parser.DropIndex:
 		if v.Concurrent.Character > 0 {
-			return Capability("concurrent index operations are unsupported", v.Concurrent)
+			return capability("concurrent index operations are unsupported", v.Concurrent)
 		}
 	case *parser.AlterIndex:
 		switch v.Action {
 		case parser.AlterIndexActionSet, parser.AlterIndexActionReset:
-			return ValidateIndexOptions(v, g.Descriptors[g.Targets[0].Address].SQLIndex.Method)
+			return validateIndexOptions(v, g.Descriptors[g.Targets[0].Address].SQLIndex.Method)
 		case parser.AlterIndexActionTablespace:
-			return Capability("index tablespaces are unsupported", v.ActionPos)
+			return capability("index tablespaces are unsupported", v.ActionPos)
 		case parser.AlterIndexActionStatistics:
-			return Capability("index statistics are unsupported", v.ActionPos)
+			return capability("index statistics are unsupported", v.ActionPos)
 		}
 	case *parser.Reindex:
 		return ReindexControlError(v)

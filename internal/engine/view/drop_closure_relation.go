@@ -149,7 +149,7 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 		}
 	}
 	for _, policy := range d.Security.Policies {
-		if PolicyDepends(policy, target) {
+		if policyDepends(policy, target) {
 			*direct = append(*direct, table.DomainDependency{Address: ids.ObjectAddress{ClassID: ids.PolicyClassID, ObjectID: policy.OID}, Target: target, Root: root, OID: policy.OID, Label: "policy " + catalog.DependencyIdentifier(policy.Name) + " on table " + name, Relation: d})
 			(*direct)[len(*direct)-1].Normal = true
 		}

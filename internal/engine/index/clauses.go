@@ -28,7 +28,7 @@ func ReconstructIndexKey(view catalog.Read, key catalog.IndexKey, oldUsage, newU
 			return key, err
 		}
 		if !found {
-			return key, DefaultClassError(newUsage.Type.DiagnosticName(), familyMethodName(view, methodOID))
+			return key, defaultClassError(newUsage.Type.DiagnosticName(), familyMethodName(view, methodOID))
 		}
 		key.Class, key.ExplicitClass = class, false
 	}
@@ -50,13 +50,13 @@ func SemanticError(err error) error {
 	return err
 }
 
-func DefaultClassError(name, method string) error {
+func defaultClassError(name, method string) error {
 	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704",
 		Message: fmt.Sprintf(`data type %s has no default operator class for access method "%s"`, name, method),
 		Hint:    "You must specify an operator class for the index or define a default operator class for the data type."}
 }
 
-func ValidateIndexInclude(raw parser.IndexKey) error {
+func validateIndexInclude(raw parser.IndexKey) error {
 	switch {
 	case raw.Collation != nil:
 		return sqlstate.New("42P17", "including column does not support a collation")
@@ -70,7 +70,7 @@ func ValidateIndexInclude(raw parser.IndexKey) error {
 	return nil
 }
 
-func ValidateUnorderedKeyDirection(key parser.IndexKey, methodName string) error {
+func validateUnorderedKeyDirection(key parser.IndexKey, methodName string) error {
 	if key.DirectionExplicit {
 		return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support ASC/DESC options`, methodName))
 	}
@@ -82,7 +82,7 @@ func ValidateUnorderedKeyDirection(key parser.IndexKey, methodName string) error
 
 // Resolve once from the captured catalog, retaining SQL identity separately
 // from physical validation. No unknown method defaults to B-tree.
-func ResolveIndexMethod(view catalog.Read, s *parser.CreateIndex) (*catalog.AccessMethod, error) {
+func resolveIndexMethod(view catalog.Read, s *parser.CreateIndex) (*catalog.AccessMethod, error) {
 	method, exists := view.LookupAccessMethod(s.Method)
 	if !exists {
 		return nil, unresolvedIndexMethod(s)

@@ -73,8 +73,8 @@ func StripRestoreForeignKeys(raw *parser.CreateTable) {
 	raw.Elements = elements
 }
 
-// ValidateForeignKeyDataInput carries the arguments of ValidateForeignKeyData.
-type ValidateForeignKeyDataInput struct {
+// validateForeignKeyDataInput carries the arguments of ValidateForeignKeyData.
+type validateForeignKeyDataInput struct {
 	View                 access.View
 	Env                  access.Environment
 	Child                *catalog.Relation
@@ -87,11 +87,11 @@ type ValidateForeignKeyDataInput struct {
 	Output               sqltype.OutputEnvironment
 }
 
-// ValidateForeignKeyData checks every row of children against f: each
+// validateForeignKeyData checks every row of children against f: each
 // complete key must find a parent through f's index in parents, and a FULL
 // key must be all or nothing NULL. The first violation is reported with the
 // diagnostic view and env allow.
-func ValidateForeignKeyData(ctx context.Context, in ValidateForeignKeyDataInput) error {
+func validateForeignKeyData(ctx context.Context, in validateForeignKeyDataInput) error {
 	view := in.View
 	env := in.Env
 	child := in.Child

@@ -232,7 +232,7 @@ func ReleaseRetiredTypeConstraints(view catalog.Read, old *catalog.Relation, act
 				next.Columns = slices.Clone(old.Columns)
 				copiedNN = true
 			}
-			RemoveDetachedNotNullMetadata(next, fact)
+			removeDetachedNotNullMetadata(next, fact)
 			if proof, retained := PhysicalNotNullFromType(view, old, next, fact); retained {
 				if !copiedPhysical {
 					next.Constraints.PhysicalNotNull = maps.Clone(old.Constraints.PhysicalNotNull)

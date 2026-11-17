@@ -72,7 +72,7 @@ func StageInheritance(h Host, auth ddl.Authority, d *catalog.Relation, b analyze
 				}
 				copied := old
 				copied.OID = 0
-				if err := ValidateCookedDefaultTemporary(copied.Expression, view.Catalog.MustNamespace(d.Namespace()).Temporary); err != nil {
+				if err := validateCookedDefaultTemporary(copied.Expression, view.Catalog.MustNamespace(d.Namespace()).Temporary); err != nil {
 					return err
 				}
 				if d.ColumnMeta.Defaults == nil {

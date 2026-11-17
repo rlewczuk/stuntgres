@@ -11,7 +11,7 @@ import (
 // A compact private build's produced outputs are mapped to baseline slots before
 // summarizing. No SQL recipe is replayed and no source range ordinal is reused.
 func (b *AlterIndexBuild) brinBaselineRoot(evaluation *exec.Context, index *catalog.Relation, baseline *storage.Relation, positions map[RowIdentity]int) (*storage.IndexRoot, error) {
-	width, _ := BrinOptions(index)
+	width, _ := brinOptions(index)
 	root := &storage.BrinRoot{EffectivePagesPerRange: width, Bindings: b.Root.Brin.Bindings, Storage: baseline.IndexIdentity(), Generation: baseline.Generation, Prefix: len(baseline.Versions), Ends: baseline.Ends, Ranges: make([]storage.BrinRange, (len(baseline.Versions)+width-1)/width)}
 	for i := range root.Ranges {
 		root.Ranges[i] = storage.BrinRange{Summarized: true, Keys: make([]storage.BrinSummary, len(root.Bindings))}

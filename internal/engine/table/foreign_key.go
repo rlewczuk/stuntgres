@@ -40,7 +40,7 @@ func ForeignKeyDeclarations(s *parser.CreateTable) []parser.ForeignKeyConstraint
 	return declarations
 }
 
-func ForeignKeyAttributes(d *catalog.Relation, columns []parser.Identifier) ([]int32, error) {
+func foreignKeyAttributes(d *catalog.Relation, columns []parser.Identifier) ([]int32, error) {
 	attributes := make([]int32, len(columns))
 	for i, column := range columns {
 		slot, ok := d.Index[column.Text]
@@ -52,7 +52,7 @@ func ForeignKeyAttributes(d *catalog.Relation, columns []parser.Identifier) ([]i
 	return attributes, nil
 }
 
-func ForeignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []int32) (*catalog.Relation, error) {
+func foreignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []int32) (*catalog.Relation, error) {
 	var found *catalog.Relation
 	var deferred error
 	for _, descriptor := range view.Descriptors() {
@@ -60,7 +60,7 @@ func ForeignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []i
 		if !ok || index.SQLIndex == nil {
 			continue
 		}
-		eligible, err := ForeignKeyIndexEligible(parent, index, attributes)
+		eligible, err := foreignKeyIndexEligible(parent, index, attributes)
 		if err != nil {
 			if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "55000" {
 				deferred = err
@@ -81,7 +81,7 @@ func ForeignKeyIndex(view catalog.Read, parent *catalog.Relation, attributes []i
 	return found, nil
 }
 
-func ForeignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32) (bool, error) {
+func foreignKeyIndexEligible(parent, idx *catalog.Relation, attributes []int32) (bool, error) {
 	d := idx.SQLIndex
 	if d == nil || d.Parent != parent.Address() || !d.Unique || !d.Ready || !d.Valid || !d.Live || d.Predicate != nil || len(d.Keys) != len(attributes) {
 		return false, nil
@@ -148,7 +148,7 @@ func BindForeignKeyComparison(view catalog.Read, child, parent, idx *catalog.Rel
 	return comparisons, nil
 }
 
-func ForeignKeyReferencesAllowed(view access.View, env access.Environment, parent *catalog.Relation, attributes []int32) error {
+func foreignKeyReferencesAllowed(view access.View, env access.Environment, parent *catalog.Relation, attributes []int32) error {
 	ref := view.Ref(parent.Address())
 	rights, err := view.Effective(env, ref, false)
 	if err != nil {
@@ -213,7 +213,7 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 		if !ok {
 			return fmt.Errorf("stuntgres: missing foreign-key index")
 		}
-		eligible, err := ForeignKeyIndexEligible(parent, index, f.Referenced)
+		eligible, err := foreignKeyIndexEligible(parent, index, f.Referenced)
 		if err != nil {
 			return err
 		}

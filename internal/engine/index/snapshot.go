@@ -193,7 +193,7 @@ func (snapshot *Snapshot) TransportRows(ctx context.Context, view catalog.Read, 
 			}
 			roots[address] = &storage.IndexRoot{Construction: transportConstruction(source.Root, source.Index, index), Hash: hash}
 		} else {
-			ordering, err := BindIndexKeys(view, parent, index.SQLIndex)
+			ordering, err := bindIndexKeys(view, parent, index.SQLIndex)
 			if err != nil {
 				return nil, err
 			}

@@ -27,7 +27,7 @@ func MergeBrinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relatio
 	var root *storage.BrinRoot
 	var copied map[int]bool
 	var writes map[int]storage.RowVersion
-	_, auto := BrinOptions(index)
+	_, auto := brinOptions(index)
 	if materialize {
 		next := *old.Brin
 		next.Bindings = bindings

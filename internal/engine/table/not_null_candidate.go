@@ -17,7 +17,7 @@ type NotNullRecursion uint8
 const (
 	NotNullDirect NotNullRecursion = iota
 	NotNullInherited
-	NotNullValidation
+	notNullValidation
 )
 
 // selectNotNullConstraint is the pure fact lookup shared by candidate cooking

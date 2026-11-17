@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ForeignKeyRowsCapture captures the rows of the relation ref names, with
+// foreignKeyRowsCapture captures the rows of the relation ref names, with
 // the root of index idx when idx is not zero. The engine's capture takes
 // Engine.mu, so callers hold nothing.
-type ForeignKeyRowsCapture func(ref ids.ObjectRef, idx ids.ObjectAddress) (ForeignKeyRows, error)
+type foreignKeyRowsCapture func(ref ids.ObjectRef, idx ids.ObjectAddress) (ForeignKeyRows, error)
 
 // ForeignKeyScan is what an initial foreign-key scan reads: the
 // authority (View, whose Catalog is the candidate the keys live in, and
@@ -23,7 +23,7 @@ type ForeignKeyScan struct {
 	View    access.View
 	Env     access.Environment
 	Domain  *ids.Domain
-	Capture ForeignKeyRowsCapture
+	Capture foreignKeyRowsCapture
 	Input   sqltype.InputEnvironment
 	Output  sqltype.OutputEnvironment
 }
@@ -151,7 +151,7 @@ func (v ForeignKeyScan) validate(ctx context.Context, child *catalog.Relation, f
 	if err != nil {
 		return err
 	}
-	return ValidateForeignKeyData(ctx, ValidateForeignKeyDataInput{
+	return validateForeignKeyData(ctx, validateForeignKeyDataInput{
 		View:                 v.View,
 		Env:                  v.Env,
 		Child:                child,

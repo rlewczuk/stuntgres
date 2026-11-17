@@ -161,7 +161,7 @@ func InheritanceRecursiveAction(root *catalog.Relation, a parser.AlterTableActio
 	return false
 }
 
-func InheritanceOnlyActions(root *catalog.Relation, children bool, actions []parser.AlterTableAction) ([]parser.AlterTableAction, error) {
+func inheritanceOnlyActions(root *catalog.Relation, children bool, actions []parser.AlterTableAction) ([]parser.AlterTableAction, error) {
 	if !children {
 		return actions, nil
 	}
@@ -196,7 +196,7 @@ func InheritanceOnlyActions(root *catalog.Relation, children bool, actions []par
 	return next, nil
 }
 
-func InheritedNotNull(view catalog.Read, parents []catalog.InheritanceParent, name string) *catalog.NotNullConstraint {
+func inheritedNotNull(view catalog.Read, parents []catalog.InheritanceParent, name string) *catalog.NotNullConstraint {
 	for _, edge := range parents {
 		parent := view.MustRelation(edge.Relation)
 		if slot, exists := parent.Index[name]; exists {
@@ -235,12 +235,12 @@ func PlanInheritanceAlter(view catalog.Read, root *catalog.Relation, raw *parser
 			}
 		}
 		var err error
-		actions, err = InheritanceOnlyActions(root, len(children) != 0, actions)
+		actions, err = inheritanceOnlyActions(root, len(children) != 0, actions)
 		if err != nil {
 			return InheritanceAlterPlan{}, false, err
 		}
 	}
-	preparatory := InheritancePreparatoryLocks(root, actions, raw.Only)
+	preparatory := inheritancePreparatoryLocks(root, actions, raw.Only)
 	recurse := preparatory || slices.ContainsFunc(actions, func(a parser.AlterTableAction) bool {
 		return InheritanceRecursiveAction(root, a, raw.Only) || a.Action == parser.DropColumn || a.Action == parser.DropNotNull || a.Action == parser.DropConstraint
 	})

@@ -123,7 +123,7 @@ func DropClosure(r DropReader, targets []ids.ObjectAddress) ([]table.DomainDepen
 		for _, trigger := range stored.TriggersOf(relation) {
 			parent := trigger.Parts().Parent
 			if parent.ObjectID != 0 && dc.seen[ids.ObjectAddress{ClassID: 2620, ObjectID: trigger.OID()}] && !dc.seen[parent] {
-				return nil, TriggerPartitionDropError(dc.base, relation, trigger, dc.path)
+				return nil, triggerPartitionDropError(dc.base, relation, trigger, dc.path)
 			}
 		}
 	}

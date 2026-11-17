@@ -38,7 +38,7 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 		switch s := stmt.(type) {
 		case *parser.DropIndex:
 			if d.RelationKind != catalog.IndexRelation {
-				return WrongKind(d, true)
+				return wrongKind(d, true)
 			}
 			if err := RelationDropOwner(view, env, ref, d); err != nil {
 				return err
@@ -51,7 +51,7 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 			}
 		case *parser.AlterIndex:
 			if s.Action != parser.AlterIndexActionRename && d.RelationKind != catalog.IndexRelation {
-				return WrongKind(d, false)
+				return wrongKind(d, false)
 			}
 			if err := view.Check(env, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 				return err
@@ -65,7 +65,7 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 			parent := d
 			if s.Kind.Text == "index" {
 				if d.RelationKind != catalog.IndexRelation {
-					return WrongKind(d, false)
+					return wrongKind(d, false)
 				}
 				parent = view.Catalog.MustRelation(d.SQLIndex.Parent)
 			} else if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation {
@@ -108,7 +108,7 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 	return nil
 }
 
-func WrongKind(d *catalog.Relation, drop bool) error {
+func wrongKind(d *catalog.Relation, drop bool) error {
 	diagnostic := sqlstate.New("42809", fmt.Sprintf(`"%s" is not an index`, d.Name()))
 	if drop {
 		switch d.RelationKind {

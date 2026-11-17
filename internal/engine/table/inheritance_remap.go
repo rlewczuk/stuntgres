@@ -59,7 +59,7 @@ func RemapInheritance(graph *catalog.TableInheritance, address func(ids.ObjectAd
 func RemapInheritanceConstraintOrigins(next *catalog.State, previous map[ids.ObjectAddress]catalog.Descriptor) error {
 	for address, descriptor := range next.Descriptors() {
 		table, ok := descriptor.(*catalog.Relation)
-		if !ok || table.Inheritance == nil && !HasPartitionConstraintOrigins(table) {
+		if !ok || table.Inheritance == nil && !hasPartitionConstraintOrigins(table) {
 			continue
 		}
 		if namespace, ok := next.Namespace(table.Namespace()); ok && namespace.Temporary != (ids.SessionToken{}) {
@@ -108,7 +108,7 @@ func RemapInheritanceConstraintOrigins(next *catalog.State, previous map[ids.Obj
 	return nil
 }
 
-func HasPartitionConstraintOrigins(d *catalog.Relation) bool {
+func hasPartitionConstraintOrigins(d *catalog.Relation) bool {
 	for _, c := range d.Constraints.Check {
 		if c.PartitionOrigin != nil {
 			return true
