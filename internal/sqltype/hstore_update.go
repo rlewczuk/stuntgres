@@ -133,7 +133,10 @@ func (v Value) HstoreDeleteHstore(ctx context.Context, source *Descriptor, right
 			}
 			j++
 		}
-		remove := j < len(right.hstore.pairs) && right.hstore.pairs[j].key == pair.key && right.hstore.pairs[j].null == pair.null && (pair.null || right.hstore.pairs[j].value == pair.value)
+		remove := j < len(right.hstore.pairs) &&
+			right.hstore.pairs[j].key == pair.key &&
+			right.hstore.pairs[j].null == pair.null &&
+			(pair.null || right.hstore.pairs[j].value == pair.value)
 		if remove && out == nil {
 			out = make([]hstorePair, i, len(v.hstore.pairs)-1)
 			copy(out, v.hstore.pairs[:i])

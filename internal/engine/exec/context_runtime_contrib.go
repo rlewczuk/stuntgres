@@ -30,7 +30,13 @@ func (c *Context) OpenExtensionPaths(n plan.ExtensionPathsExpr) ([]sqltype.Value
 		return nil, err
 	}
 	if detail := catalog.ExtensionNameDetail(name, false); detail != "" {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid extension name: "%s"`, name), Detail: detail}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             fmt.Sprintf(`invalid extension name: "%s"`, name),
+			Detail:              detail,
+		}
 	}
 	host := c.LiveHost()
 	if host == nil {

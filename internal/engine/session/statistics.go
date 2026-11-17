@@ -26,7 +26,14 @@ type StatisticsChange struct {
 	ImportedStorage *storage.Relation
 }
 
-func (j *Journal) RecordStatistics(address ids.ObjectAddress, original *storage.Relation, originalRelation, relation *catalog.Relation, columns map[storage.StatisticsKey]*storage.ColumnStatistics, extended map[storage.ExtendedStatisticsKey]*storage.ExtendedStatistics, privateMetadata *storage.RelationMetadata) {
+func (j *Journal) RecordStatistics(
+	address ids.ObjectAddress,
+	original *storage.Relation,
+	originalRelation, relation *catalog.Relation,
+	columns map[storage.StatisticsKey]*storage.ColumnStatistics,
+	extended map[storage.ExtendedStatisticsKey]*storage.ExtendedStatistics,
+	privateMetadata *storage.RelationMetadata,
+) {
 	previous, exists := j.Statistics[address]
 	if exists {
 		original = previous.Original
@@ -56,11 +63,28 @@ func (j *Journal) RecordStatistics(address ids.ObjectAddress, original *storage.
 	if j.Statistics == nil {
 		j.Statistics = make(map[ids.ObjectAddress]StatisticsChange)
 	}
-	j.Statistics[address] = StatisticsChange{Original: original, OriginalRelation: originalRelation, Relation: relation, Columns: merged, Extended: mergedExtended, PrivateMetadata: privateMetadata, Imported: previous.Imported, ImportedReset: previous.ImportedReset, ImportedStorage: previous.ImportedStorage, ImportedAnalyzeCount: previous.ImportedAnalyzeCount}
+	j.Statistics[address] = StatisticsChange{
+		Original:             original,
+		OriginalRelation:     originalRelation,
+		Relation:             relation,
+		Columns:              merged,
+		Extended:             mergedExtended,
+		PrivateMetadata:      privateMetadata,
+		Imported:             previous.Imported,
+		ImportedReset:        previous.ImportedReset,
+		ImportedStorage:      previous.ImportedStorage,
+		ImportedAnalyzeCount: previous.ImportedAnalyzeCount,
+	}
 }
 
 // ResolveStatistics overlays private facts on the same canonical producer.
-func ResolveStatistics(j *Journal, address ids.ObjectAddress, metadata *storage.RelationMetadata, relation *catalog.Relation, read catalog.Read) *storage.RelationStatistics {
+func ResolveStatistics(
+	j *Journal,
+	address ids.ObjectAddress,
+	metadata *storage.RelationMetadata,
+	relation *catalog.Relation,
+	read catalog.Read,
+) *storage.RelationStatistics {
 	var facts *storage.RelationStatistics
 	if metadata != nil {
 		facts = metadata.Statistics
@@ -111,7 +135,13 @@ func ResolveRelationMetadata(j *Journal, canonical map[ids.ObjectAddress]*storag
 
 // RecordRelationStatistics composes with attribute/extended deltas without
 // changing any immutable state retained by savepoints.
-func (j *Journal) RecordRelationStatistics(address ids.ObjectAddress, original *storage.Relation, originalRelation, relation *catalog.Relation, delta storage.ImportedRelationStatistics, baseline, private *storage.RelationMetadata) {
+func (j *Journal) RecordRelationStatistics(
+	address ids.ObjectAddress,
+	original *storage.Relation,
+	originalRelation, relation *catalog.Relation,
+	delta storage.ImportedRelationStatistics,
+	baseline, private *storage.RelationMetadata,
+) {
 	j.RecordStatistics(address, original, originalRelation, relation, nil, nil, private)
 	change := j.Statistics[address]
 	change.Imported = change.ImportedWrites(baseline)
@@ -152,7 +182,14 @@ func (j *Journal) ForgetRelationStatistics(address ids.ObjectAddress, mask uint8
 
 // ResetRelationStatistics records an actual reset in operation order. Earlier
 // writes are discarded only for reset fields; later writes may replace defaults.
-func (j *Journal) ResetRelationStatistics(address ids.ObjectAddress, original *storage.Relation, originalRelation, relation *catalog.Relation, mask uint8, replacement storage.ImportedRelationStatistics, baseline, private *storage.RelationMetadata) {
+func (j *Journal) ResetRelationStatistics(
+	address ids.ObjectAddress,
+	original *storage.Relation,
+	originalRelation, relation *catalog.Relation,
+	mask uint8,
+	replacement storage.ImportedRelationStatistics,
+	baseline, private *storage.RelationMetadata,
+) {
 	j.RecordStatistics(address, original, originalRelation, relation, nil, nil, private)
 	change := j.Statistics[address]
 	change.Imported = change.ImportedWrites(baseline)

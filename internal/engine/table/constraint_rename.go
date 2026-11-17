@@ -104,7 +104,13 @@ func RenameLocalConstraint(parent *catalog.Relation, old, destination string, ki
 // accepts view and index targets here, then performs constraint lookup.
 func RenameConstraintKind(parent *catalog.Relation, name string) (byte, ids.ObjectAddress, ids.ObjectAddress, error) {
 	if parent.RelationKind == catalog.SequenceRelation {
-		return 0, ids.ObjectAddress{}, ids.ObjectAddress{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot rename columns of relation "%s"`, parent.Name()), Detail: "This operation is not supported for sequences."}
+		return 0, ids.ObjectAddress{}, ids.ObjectAddress{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot rename columns of relation "%s"`, parent.Name()),
+			Detail:              "This operation is not supported for sequences.",
+		}
 	}
 	var backing ids.ObjectAddress
 	kind := byte(0)
@@ -161,7 +167,14 @@ func RenameConstraintKind(parent *catalog.Relation, name string) (byte, ids.Obje
 
 // StageRenameConstraint stages RENAME CONSTRAINT of a local constraint of
 // parent, or of the index backing a UNIQUE or EXCLUDE constraint.
-func StageRenameConstraint(stage index.DescriptorStage, view catalog.Read, parent *catalog.Relation, raw *parser.AlterTableRenameConstraint, kind byte, backing ids.ObjectAddress) error {
+func StageRenameConstraint(
+	stage index.DescriptorStage,
+	view catalog.Read,
+	parent *catalog.Relation,
+	raw *parser.AlterTableRenameConstraint,
+	kind byte,
+	backing ids.ObjectAddress,
+) error {
 	if backing != (ids.ObjectAddress{}) {
 		idx, ok := view.Relation(backing)
 		if !ok {

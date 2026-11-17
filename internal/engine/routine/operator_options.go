@@ -94,7 +94,13 @@ func OperatorInputName(v catalog.Read, left, right ids.OID, name parser.ObjectNa
 
 // Both join signatures are legal, but neither wins over the other when both
 // exist. Inputs are lookup identities, not callable provider declarations.
-func operatorEstimatorVariant(name parser.ObjectName, five catalog.RoutineIdentity, fiveCount int, four catalog.RoutineIdentity, fourCount int) (catalog.RoutineIdentity, int, error) {
+func operatorEstimatorVariant(
+	name parser.ObjectName,
+	five catalog.RoutineIdentity,
+	fiveCount int,
+	four catalog.RoutineIdentity,
+	fourCount int,
+) (catalog.RoutineIdentity, int, error) {
 	if fiveCount != 0 && fourCount != 0 {
 		return catalog.RoutineIdentity{}, 0, sqlstate.New("42725", "join estimator function "+catalog.ObjectNameText(name)+" has multiple matches")
 	}

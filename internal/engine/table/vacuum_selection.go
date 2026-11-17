@@ -145,7 +145,10 @@ func VacuumAllowed(ctx context.Context, view access.View, env access.Environment
 // VacuumHeap reports whether d has a physical heap VACUUM processes: an
 // unpartitioned, non-foreign table or materialized view.
 func VacuumHeap(d *catalog.Relation) bool {
-	return d.Partition == nil && !d.VirtualView && d.Foreign == nil && (d.RelationKind == catalog.TableRelation || d.RelationKind == catalog.MaterializedViewRelation)
+	return d.Partition == nil &&
+		!d.VirtualView &&
+		d.Foreign == nil &&
+		(d.RelationKind == catalog.TableRelation || d.RelationKind == catalog.MaterializedViewRelation)
 }
 
 // VacuumForeignTemp reports whether d lives in another session's TEMP
@@ -160,7 +163,14 @@ func VacuumForeignTemp(view catalog.Read, session ids.SessionToken, d *catalog.R
 // vacuum and one without a heap return a warning; another session's TEMP
 // relation, a partitioned parent and disabled main processing skip silently.
 // None of them needs heap storage, progress or a main-work fact.
-func VacuumWork(ctx context.Context, view access.View, env access.Environment, session ids.SessionToken, d *catalog.Relation, processMain bool) (bool, VacuumWarning, error) {
+func VacuumWork(
+	ctx context.Context,
+	view access.View,
+	env access.Environment,
+	session ids.SessionToken,
+	d *catalog.Relation,
+	processMain bool,
+) (bool, VacuumWarning, error) {
 	allowed, err := VacuumAllowed(ctx, view, env, d)
 	if err != nil {
 		return false, VacuumWarning{}, err

@@ -11,8 +11,21 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func physicalImportedIndexMatches(source *catalog.Relation, constructor *PhysicalNotNullConstructor, current *catalog.Relation, primary *catalog.UniqueConstraint) bool {
-	if source == nil || source.Address() != primary.Index || source.Name() != constructor.IndexName || source.Namespace() != current.Namespace() || source.SQLIndex == nil || source.SQLIndex.Parent != current.Address() || source.SQLIndex.Constraint != nil || len(source.SQLIndex.Keys) != len(primary.Attributes) || len(source.Columns) < len(primary.Attributes) {
+func physicalImportedIndexMatches(
+	source *catalog.Relation,
+	constructor *PhysicalNotNullConstructor,
+	current *catalog.Relation,
+	primary *catalog.UniqueConstraint,
+) bool {
+	if source == nil ||
+		source.Address() != primary.Index ||
+		source.Name() != constructor.IndexName ||
+		source.Namespace() != current.Namespace() ||
+		source.SQLIndex == nil ||
+		source.SQLIndex.Parent != current.Address() ||
+		source.SQLIndex.Constraint != nil ||
+		len(source.SQLIndex.Keys) != len(primary.Attributes) ||
+		len(source.Columns) < len(primary.Attributes) {
 		return false
 	}
 	for i, attribute := range primary.Attributes {
@@ -40,7 +53,10 @@ func validateDeferredPhysicalPrimary(constructor *PhysicalNotNullConstructor, cu
 	}
 	for i, attribute := range primary.Attributes {
 		slot, before := current.IndexForAttribute(attribute), constructor.Before.IndexForAttribute(attribute)
-		if slot < 0 || before < 0 || current.Columns[slot].Name != definition.Columns[i].Text || current.Columns[slot].Usage != constructor.Before.Columns[before].Usage {
+		if slot < 0 ||
+			before < 0 ||
+			current.Columns[slot].Name != definition.Columns[i].Text ||
+			current.Columns[slot].Usage != constructor.Before.Columns[before].Usage {
 			return reject()
 		}
 	}
@@ -66,7 +82,12 @@ func validateDeferredPhysicalPrimary(constructor *PhysicalNotNullConstructor, cu
 // name, eligibility rebinding or index metadata is synthesized here; the
 // ordinary provider already completed it. created maps the tables Restore
 // created; domain is the catalog's.
-func CapturePhysicalImportIndex(before, after catalog.Read, domain *ids.Domain, raw *parser.CreateIndex, created map[ids.ObjectAddress]ids.ObjectRef) *catalog.Relation {
+func CapturePhysicalImportIndex(
+	before, after catalog.Read,
+	domain *ids.Domain,
+	raw *parser.CreateIndex,
+	created map[ids.ObjectAddress]ids.ObjectRef,
+) *catalog.Relation {
 	if raw.Name.Text == "" || raw.IfNotExists || raw.Concurrent.Character != 0 || len(raw.Table.Parts) != 2 {
 		return nil
 	}
@@ -99,7 +120,17 @@ func DeferredPhysicalPrimaryShape(op *session.Operation, raw *parser.AlterTable,
 		return false, nil
 	}
 	definition := raw.Actions[0].Unique
-	if !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || definition == nil || !definition.Primary || definition.NullsNotDistinct || definition.Name.Text == "" || len(definition.Columns) == 0 || pair.Position != len(pair.Repairs) || pair.Primary != nil || pair.Op != op {
+	if !raw.Only ||
+		raw.IfExists ||
+		len(raw.Name.Parts) != 2 ||
+		definition == nil ||
+		!definition.Primary ||
+		definition.NullsNotDistinct ||
+		definition.Name.Text == "" ||
+		len(definition.Columns) == 0 ||
+		pair.Position != len(pair.Repairs) ||
+		pair.Primary != nil ||
+		pair.Op != op {
 		return false, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	return true, nil
@@ -110,13 +141,23 @@ func DeferredPhysicalPrimaryShape(op *session.Operation, raw *parser.AlterTable,
 // followed immediately by the captured, unrelated ordinary primary
 // declaration; it cannot certify one of its own flag-only attributes as a
 // primary key (or as an INCLUDE payload key).
-func PrepareDeferredPhysicalPrimary(view catalog.Read, ref ids.ObjectRef, raw *parser.AlterTable, pair *RestoredPhysicalNotNull) (*PhysicalNotNullConstructor, error) {
+func PrepareDeferredPhysicalPrimary(
+	view catalog.Read,
+	ref ids.ObjectRef,
+	raw *parser.AlterTable,
+	pair *RestoredPhysicalNotNull,
+) (*PhysicalNotNullConstructor, error) {
 	reject := func() (*PhysicalNotNullConstructor, error) {
 		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	definition := raw.Actions[0].Unique
 	old := pair.Current
-	if ref != pair.Ref || old.RelationKind != catalog.TableRelation || old.Partition != nil || old.Membership != nil || catalog.InheritanceHasChildren(view, old.Address()) || slices.ContainsFunc(old.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Primary }) {
+	if ref != pair.Ref ||
+		old.RelationKind != catalog.TableRelation ||
+		old.Partition != nil ||
+		old.Membership != nil ||
+		catalog.InheritanceHasChildren(view, old.Address()) ||
+		slices.ContainsFunc(old.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Primary }) {
 		return reject()
 	}
 	for _, column := range definition.Columns {

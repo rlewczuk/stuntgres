@@ -168,7 +168,23 @@ func (p *parser) expandGeneral(e *entity) {
 		}
 		return
 	}
-	child := parser{ctx: p.ctx, s: e.value, line: 1, column: 1, requested: p.requested, effective: Content, replaceEntities: p.replaceEntities, priorError: p.illFormed || p.priorError, entityDepth: p.entityDepth + 2, source: entitySource, entityName: e.name, dtdState: p.dtdState, namespaceBindings: p.namespaceBindings, namespaceHashes: p.namespaceHashes, namespaceURIs: p.namespaceURIs}
+	child := parser{
+		ctx:               p.ctx,
+		s:                 e.value,
+		line:              1,
+		column:            1,
+		requested:         p.requested,
+		effective:         Content,
+		replaceEntities:   p.replaceEntities,
+		priorError:        p.illFormed || p.priorError,
+		entityDepth:       p.entityDepth + 2,
+		source:            entitySource,
+		entityName:        e.name,
+		dtdState:          p.dtdState,
+		namespaceBindings: p.namespaceBindings,
+		namespaceHashes:   p.namespaceHashes,
+		namespaceURIs:     p.namespaceURIs,
+	}
 	child.policy = p.policy
 	child.ignoreBlanks = p.ignoreBlanks
 	child.spaceState = -1
@@ -311,7 +327,13 @@ func (p *parser) decodeAttributeEntity(e *entity, depth int) (string, bool) {
 	if !p.addEntityCount(e.owner) {
 		return "", false
 	}
-	value, size, _, ok := p.decodeEntityString(e.value, substituteGeneral, depth+1, p.attributeCapture && p.attributeNormalization == nil, p.attributeNormalization)
+	value, size, _, ok := p.decodeEntityString(
+		e.value,
+		substituteGeneral,
+		depth+1,
+		p.attributeCapture && p.attributeNormalization == nil,
+		p.attributeNormalization,
+	)
 	if !ok {
 		return "", false
 	}

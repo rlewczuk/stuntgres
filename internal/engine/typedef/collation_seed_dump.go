@@ -64,7 +64,10 @@ func CollationSeedDumpStatements(ctx context.Context, view catalog.Read, roles a
 	var statements []string
 	for _, change := range changes {
 		if change.temporary != "" {
-			statements = append(statements, "ALTER COLLATION "+initialSchema+"."+catalog.QuoteIdentifier(change.fixed)+" RENAME TO "+catalog.QuoteIdentifier(change.temporary)+";\n")
+			statements = append(
+				statements,
+				"ALTER COLLATION "+initialSchema+"."+catalog.QuoteIdentifier(change.fixed)+" RENAME TO "+catalog.QuoteIdentifier(change.temporary)+";\n",
+			)
 		}
 	}
 	for _, change := range changes {

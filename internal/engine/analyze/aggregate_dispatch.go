@@ -12,7 +12,11 @@ import (
 // claims. The shared aggregate placement gates have already run.
 // It returns the bound node, not yet owned, and the SQL/JSON RETURNING usage
 // that the caller applies after ownership (zero when absent).
-func (b *Binder) BindRegisteredAggregate(raw parser.AggregateExpr, name parser.ObjectName, definition functions.AggregateDefinition) (expr.Expr, sqltype.Usage, error) {
+func (b *Binder) BindRegisteredAggregate(
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	definition functions.AggregateDefinition,
+) (expr.Expr, sqltype.Usage, error) {
 	if definition.BindReturning != nil {
 		return definition.BindReturning(b, raw, name)
 	}

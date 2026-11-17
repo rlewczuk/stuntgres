@@ -52,7 +52,13 @@ type Host interface {
 	// BindColumnDefaults binds the DEFAULT expressions of declarations, keyed
 	// by attribute; temporary is the session token of a temporary table's
 	// namespace, zero otherwise.
-	BindColumnDefaults(auth ddl.Authority, columns []catalog.Column, declarations []analyze.ColumnDeclaration, input sqltype.InputEnvironment, temporary ids.SessionToken) (map[int32]catalog.ColumnDefault, error)
+	BindColumnDefaults(
+		auth ddl.Authority,
+		columns []catalog.Column,
+		declarations []analyze.ColumnDeclaration,
+		input sqltype.InputEnvironment,
+		temporary ids.SessionToken,
+	) (map[int32]catalog.ColumnDefault, error)
 	// BindGenerations binds the generation expressions of declarations into
 	// relation, sharing one column namespace.
 	BindGenerations(auth ddl.Authority, relation *catalog.Relation, declarations []analyze.ColumnDeclaration, input sqltype.InputEnvironment) error
@@ -102,7 +108,13 @@ type AlterHost interface {
 	// RebindCheck binds a CHECK expression of relation again.
 	RebindCheck(auth ddl.Authority, relation *catalog.Relation, ref ids.ObjectRef, raw parser.Expr, literals []plan.LiteralExpr) (expr.Expr, error)
 	// BindAlterTypeUsing binds the USING expression of ALTER COLUMN TYPE.
-	BindAlterTypeUsing(auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, using parser.Expr, usage sqltype.Usage) (expr.Expr, []catalog.ExpressionDependency, error)
+	BindAlterTypeUsing(
+		auth ddl.Authority,
+		original *catalog.Relation,
+		ref ids.ObjectRef,
+		using parser.Expr,
+		usage sqltype.Usage,
+	) (expr.Expr, []catalog.ExpressionDependency, error)
 	// TypeChangeDependents rejects ALTER COLUMN TYPE on column, at target,
 	// when a policy, rule or view depends on it.
 	TypeChangeDependents(auth ddl.Authority, target ids.ObjectAddress, column string) error

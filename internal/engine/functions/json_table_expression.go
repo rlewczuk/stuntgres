@@ -28,7 +28,11 @@ func newJSONTable(info expr.Info, raw *parser.JSONTable, args []expr.Expr, level
 			return 0, fmt.Errorf("invalid JSON_TABLE path child")
 		}
 		for _, field := range level.Columns {
-			if field.Slot < 0 || field.Slot >= info.Usage.Type.CompositeLen() || field.Child < 0 || field.Child >= len(args) || info.Usage.Type.CompositeMember(field.Slot).Usage != args[field.Child].ResultUsage() {
+			if field.Slot < 0 ||
+				field.Slot >= info.Usage.Type.CompositeLen() ||
+				field.Child < 0 ||
+				field.Child >= len(args) ||
+				info.Usage.Type.CompositeMember(field.Slot).Usage != args[field.Child].ResultUsage() {
 				return 0, fmt.Errorf("foreign JSON_TABLE column descriptor")
 			}
 		}

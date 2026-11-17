@@ -25,12 +25,24 @@ func remapAddress(address ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectR
 	return ref(ids.ObjectRef{Address: address}).Address
 }
 
-func RemapViewQuery(view catalog.Read, node plan.Node, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collations ...typedef.CollationRemapper) (plan.Node, error) {
+func RemapViewQuery(
+	view catalog.Read,
+	node plan.Node,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collations ...typedef.CollationRemapper,
+) (plan.Node, error) {
 	typ = analyze.RecordTypeMapper(typ, collations...)
 	return remapViewQueryMapped(view, node, ref, typ, collations...)
 }
 
-func remapViewQueryMapped(view catalog.Read, node plan.Node, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collations ...typedef.CollationRemapper) (plan.Node, error) {
+func remapViewQueryMapped(
+	view catalog.Read,
+	node plan.Node,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collations ...typedef.CollationRemapper,
+) (plan.Node, error) {
 	var collation typedef.CollationRemapper
 	if len(collations) != 0 {
 		collation = collations[0]
@@ -208,7 +220,9 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		copy.Scalars = expressions(n.Scalars)
 		if n.Template != nil {
 			template := *n.Template
-			template.Expressions, template.Origins, template.Scalars = expressions(n.Template.Expressions), expressions(n.Template.Origins), expressions(n.Template.Scalars)
+			template.Expressions, template.Origins, template.Scalars = expressions(
+				n.Template.Expressions,
+			), expressions(n.Template.Origins), expressions(n.Template.Scalars)
 			copy.Template = &template
 		}
 		copy.Calls = append([]expr.Expr(nil), n.Calls...)
@@ -224,9 +238,22 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		for i, row := range n.Rows {
 			rows[i] = expressions(row)
 		}
-		next = &plan.ValuesNode{QuerySchema: schema, Rows: rows, ViewOrdinal: n.ViewOrdinal, IdentityOrderDemand: append([]bool(nil), n.IdentityOrderDemand...), PresenceSlot: n.PresenceSlot}
+		next = &plan.ValuesNode{
+			QuerySchema:         schema,
+			Rows:                rows,
+			ViewOrdinal:         n.ViewOrdinal,
+			IdentityOrderDemand: append([]bool(nil), n.IdentityOrderDemand...),
+			PresenceSlot:        n.PresenceSlot,
+		}
 	case *plan.LimitNode:
-		copy := &plan.LimitNode{QuerySchema: schema, Child: child(n.Child), Offset: expression(n.Offset), Count: expression(n.Count), WithTies: n.WithTies, PresenceOnly: n.PresenceOnly}
+		copy := &plan.LimitNode{
+			QuerySchema:  schema,
+			Child:        child(n.Child),
+			Offset:       expression(n.Offset),
+			Count:        expression(n.Count),
+			WithTies:     n.WithTies,
+			PresenceOnly: n.PresenceOnly,
+		}
 		if err == nil {
 			copy.FinishTies(copy.Child)
 		}
@@ -252,7 +279,26 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		copy.QuerySchema = schema
 		next = &copy
 	case *plan.JoinNode:
-		next = &plan.JoinNode{QuerySchema: schema, RangeName: n.RangeName, ColumnAliases: n.ColumnAliases, Kind: n.Kind, Comma: n.Comma, Left: child(n.Left), Right: child(n.Right), Predicate: expression(n.Predicate), LeftWidth: n.LeftWidth, RightWidth: n.RightWidth, Merges: expressions(n.Merges), ViewOrdinal: n.ViewOrdinal, CorrelatedRight: n.CorrelatedRight, Frame: n.Frame, CorrelationPrefix: n.CorrelationPrefix, CorrelationIdentityPrefix: n.CorrelationIdentityPrefix, Correlations: n.Correlations, PresenceSlot: n.PresenceSlot}
+		next = &plan.JoinNode{
+			QuerySchema:               schema,
+			RangeName:                 n.RangeName,
+			ColumnAliases:             n.ColumnAliases,
+			Kind:                      n.Kind,
+			Comma:                     n.Comma,
+			Left:                      child(n.Left),
+			Right:                     child(n.Right),
+			Predicate:                 expression(n.Predicate),
+			LeftWidth:                 n.LeftWidth,
+			RightWidth:                n.RightWidth,
+			Merges:                    expressions(n.Merges),
+			ViewOrdinal:               n.ViewOrdinal,
+			CorrelatedRight:           n.CorrelatedRight,
+			Frame:                     n.Frame,
+			CorrelationPrefix:         n.CorrelationPrefix,
+			CorrelationIdentityPrefix: n.CorrelationIdentityPrefix,
+			Correlations:              n.Correlations,
+			PresenceSlot:              n.PresenceSlot,
+		}
 	case *plan.SingletonNode:
 		next = &plan.SingletonNode{QuerySchema: schema}
 	case *plan.WorktableScanNode:
@@ -273,7 +319,19 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		}
 		next = &copy
 	case *plan.ProjectNode:
-		next = &plan.ProjectNode{QuerySchema: schema, Child: child(n.Child), Expressions: expressions(n.Expressions), AnalysisExpressions: expressions(n.AnalysisExpressions), FrozenValues: n.FrozenValues, Frame: n.Frame, Syntax: n.Syntax, CTEOwner: n.CTEOwner, HasTargetSet: n.HasTargetSet, RangeName: n.RangeName, ColumnAliases: n.ColumnAliases}
+		next = &plan.ProjectNode{
+			QuerySchema:         schema,
+			Child:               child(n.Child),
+			Expressions:         expressions(n.Expressions),
+			AnalysisExpressions: expressions(n.AnalysisExpressions),
+			FrozenValues:        n.FrozenValues,
+			Frame:               n.Frame,
+			Syntax:              n.Syntax,
+			CTEOwner:            n.CTEOwner,
+			HasTargetSet:        n.HasTargetSet,
+			RangeName:           n.RangeName,
+			ColumnAliases:       n.ColumnAliases,
+		}
 	case *plan.SetNode, *plan.RecursiveUnionNode:
 		set := QuerySetNode(node)
 		copy := *set
@@ -411,7 +469,14 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 			if selected, ok := copy.Calls[i].Provider.(*exec.TransitionAggregate); ok && err == nil {
 				if i >= len(copy.SpecIndices) || copy.SpecIndices[i] < 0 || copy.SpecIndices[i] >= len(copy.Specs) {
 					err = fmt.Errorf("stuntgres: invalid owned window specification")
-				} else if selected.Moving != analyze.MovingAggregateSelected(selected.Aggregate.Aggregate.Definition, copy.Specs[copy.SpecIndices[i]].Frame, copy.Calls[i].Arguments) || len(selected.Inputs) != len(copy.Calls[i].Arguments)+1 || !routine.SameRoutineDeclaration(selected.Aggregate, copy.Calls[i].Procedure) || selected.Result != copy.Calls[i].Expression.ResultUsage() {
+				} else if selected.Moving != analyze.MovingAggregateSelected(
+					selected.Aggregate.Aggregate.Definition,
+					copy.Specs[copy.SpecIndices[i]].Frame,
+					copy.Calls[i].Arguments,
+				) ||
+					len(selected.Inputs) != len(copy.Calls[i].Arguments)+1 ||
+					!routine.SameRoutineDeclaration(selected.Aggregate, copy.Calls[i].Procedure) ||
+					selected.Result != copy.Calls[i].Expression.ResultUsage() {
 					err = fmt.Errorf("stuntgres: mismatched owned window implementation")
 				} else {
 					for j, argument := range copy.Calls[i].Arguments {

@@ -103,7 +103,15 @@ func coerceJSONOperands(b Binder, operands [2]Argument, targets [2]sqltype.Usage
 }
 
 // jsonOperatorNode builds the Binary node and attaches the operator identity.
-func jsonOperatorNode(b Binder, raw parser.OperatorExpr, name string, result sqltype.Usage, args []expr.Expr, properties expr.Properties, left, right sqltype.ID) (expr.Expr, error) {
+func jsonOperatorNode(
+	b Binder,
+	raw parser.OperatorExpr,
+	name string,
+	result sqltype.Usage,
+	args []expr.Expr,
+	properties expr.Properties,
+	left, right sqltype.ID,
+) (expr.Expr, error) {
 	info := b.Info(result, raw.Pos, properties)
 	node, err := NewBinary(info, name, args, parser.OrdinaryFunctionSyntax)
 	if err != nil {

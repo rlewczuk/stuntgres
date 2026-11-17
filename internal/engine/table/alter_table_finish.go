@@ -38,7 +38,16 @@ func RelationOptionsOnlyCandidate(old *catalog.Relation, actions []parser.AlterT
 // needs, which it marks prepared. A recursing statement's prepared node
 // (prepared, unless PhaseZeroOnly) supplies the results instead. plan may be
 // nil. It takes no lock.
-func AlterNotNullPass(op *session.Operation, view catalog.Read, reader catalog.DefinitionReader, plan *InheritanceAlterPlan, prepared *InheritancePreparedNode, next *catalog.Relation, additions []AddedColumn, attachments []index.UsingIndexAttachment) (*catalog.Relation, error) {
+func AlterNotNullPass(
+	op *session.Operation,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	plan *InheritanceAlterPlan,
+	prepared *InheritancePreparedNode,
+	next *catalog.Relation,
+	additions []AddedColumn,
+	attachments []index.UsingIndexAttachment,
+) (*catalog.Relation, error) {
 	cooked := prepared != nil && !prepared.PhaseZeroOnly
 	inlineIndex := 0
 	for _, added := range additions {
@@ -58,7 +67,17 @@ func AlterNotNullPass(op *session.Operation, view catalog.Read, reader catalog.D
 			}
 			next = inline.Next
 		} else {
-			next, err = NotNullCandidate(op, view, next, parser.AlterTableAction{Action: parser.AddNotNull, Column: parser.Identifier{Text: added.Column.Name}, Constraint: parser.Identifier{Text: added.Declaration.ColumnName}}, NotNullDirect)
+			next, err = NotNullCandidate(
+				op,
+				view,
+				next,
+				parser.AlterTableAction{
+					Action:     parser.AddNotNull,
+					Column:     parser.Identifier{Text: added.Column.Name},
+					Constraint: parser.Identifier{Text: added.Declaration.ColumnName},
+				},
+				NotNullDirect,
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -168,7 +187,12 @@ func BumpAlterRevision(old, next *catalog.Relation) error {
 // AlterRewrites reports whether ALTER TABLE rewrites the heap and whether it
 // rewrites row values: changed values, per-row added defaults or non-null
 // added-column fills.
-func AlterRewrites(transformations []index.ColumnTransformation, stored []int32, changedValues, perRowAdd bool, fills map[int32]sqltype.Value) (rewrite, rowRewrite bool) {
+func AlterRewrites(
+	transformations []index.ColumnTransformation,
+	stored []int32,
+	changedValues, perRowAdd bool,
+	fills map[int32]sqltype.Value,
+) (rewrite, rowRewrite bool) {
 	rewrite = len(stored) != 0 || perRowAdd
 	for _, transformation := range transformations {
 		rewrite = rewrite || transformation.Rewrite
@@ -185,7 +209,14 @@ func AlterRewrites(transformations []index.ColumnTransformation, stored []int32,
 // which requests index reconstruction at publication, and whether the
 // statement changed metadata only. Attachment metadata needs no
 // reconstruction, so an earlier private shape is kept without restamping it.
-func AlterStorageShape(shape session.StorageChange, replacement *storage.Relation, old, next *catalog.Relation, changedValues bool, additions int, physicalRows, attachments bool) (_ session.StorageChange, record, metadataOnly bool) {
+func AlterStorageShape(
+	shape session.StorageChange,
+	replacement *storage.Relation,
+	old, next *catalog.Relation,
+	changedValues bool,
+	additions int,
+	physicalRows, attachments bool,
+) (_ session.StorageChange, record, metadataOnly bool) {
 	if shape.Replacement != replacement {
 		shape.Truncated = false
 	}

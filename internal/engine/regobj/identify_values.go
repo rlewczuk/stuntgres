@@ -11,7 +11,15 @@ import (
 // IdentifyValues answers pg_identify_object, pg_identify_object_as_address
 // and pg_describe_object for (classid, objid, objsubid) over the statement's
 // comment catalog, roles and deparse path.
-func IdentifyValues(view catalog.Read, roles authorization.Read, path []ids.ObjectAddress, values [3]sqltype.Value, result *sqltype.Descriptor, operation functions.ObjectAddressOperation, temporary ids.SessionToken) (sqltype.Value, error) {
+func IdentifyValues(
+	view catalog.Read,
+	roles authorization.Read,
+	path []ids.ObjectAddress,
+	values [3]sqltype.Value,
+	result *sqltype.Descriptor,
+	operation functions.ObjectAddressOperation,
+	temporary ids.SessionToken,
+) (sqltype.Value, error) {
 	class, err := values[0].OID()
 	if err != nil {
 		return sqltype.Value{}, err

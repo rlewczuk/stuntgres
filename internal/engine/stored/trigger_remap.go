@@ -12,11 +12,28 @@ import (
 
 // RemapTriggers maps each identity and type exactly once into the destination
 // catalog, leaving every source descriptor, recipe and frame untouched.
-func RemapTriggers(read catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, procedure catalog.ProcedureRemapper) (*catalog.Relation, error) {
+func RemapTriggers(
+	read catalog.Read,
+	d *catalog.Relation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+) (*catalog.Relation, error) {
 	return remapTriggers(read, d, mapping, ref, typ, collation, procedure, nil)
 }
 
-func remapTriggers(read catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, procedure catalog.ProcedureRemapper, refresh dependencyRefresh) (*catalog.Relation, error) {
+func remapTriggers(
+	read catalog.Read,
+	d *catalog.Relation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+	refresh dependencyRefresh,
+) (*catalog.Relation, error) {
 	if !d.HasTriggers() {
 		return d, nil
 	}

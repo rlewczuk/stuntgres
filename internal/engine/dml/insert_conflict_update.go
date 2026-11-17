@@ -250,7 +250,16 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 
 // conflictRowRequest is the RowConflictUpdate request of a unique conflict.
 func conflictRowRequest(ref ids.ObjectRef, c uniqueConflict, mode lock.Mode) RowRequest {
-	return RowRequest{Kind: RowConflictUpdate, Ref: ref, Row: c.Row.Row, Physical: c.Row.Version, Own: !c.Committed, Hint: c.Position, Parent: c.Parent, GrantMode: mode}
+	return RowRequest{
+		Kind:      RowConflictUpdate,
+		Ref:       ref,
+		Row:       c.Row.Row,
+		Physical:  c.Row.Version,
+		Own:       !c.Committed,
+		Hint:      c.Position,
+		Parent:    c.Parent,
+		GrantMode: mode,
+	}
 }
 
 // PreflightConflictUpdate preflights the ON CONFLICT DO UPDATE action of the

@@ -2008,21 +2008,152 @@ func singletonArgument(expr Expr) bool {
 		if len(e.Name.Parts) < 1 || len(e.Name.Parts) > 2 {
 			return false
 		}
-		if !e.ResolutionOnly && !e.CompositeCandidate && !SnapshotFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !TransactionIdentityFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ACLValueFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ObjectAddressFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !CommitTimestampFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ArrayTransformFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !arrayRandomFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !NamespaceInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !blockingInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !accessInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !rangeInspectFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !uuidExtractFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !NetworkFormatFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) {
+		if !e.ResolutionOnly &&
+			!e.CompositeCandidate &&
+			!SnapshotFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!TransactionIdentityFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!ACLValueFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!ObjectAddressFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!CommitTimestampFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!ArrayTransformFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!arrayRandomFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!NamespaceInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!blockingInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!accessInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!rangeInspectFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!uuidExtractFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) &&
+			!NetworkFormatFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) {
 			switch e.Name.Parts[len(e.Name.Parts)-1].Text {
-			case "pg_get_userbyid", "pg_get_catalog_foreign_keys", "pg_mcv_list_items", "pg_tablespace_location", "pg_tablespace_databases", "pg_partition_tree", "pg_partition_ancestors", "pg_partition_root":
-			case "bit_length", "octet_length", "length", "char_length", "character_length", "strpos", "btrim", "ltrim", "rtrim", "overlay", "position", "substring", "substr", "lower", "upper", "casefold", "initcap", "replace", "translate", "starts_with", "lpad", "rpad", "repeat", "reverse", "format":
+			case "pg_get_userbyid",
+				"pg_get_catalog_foreign_keys",
+				"pg_mcv_list_items",
+				"pg_tablespace_location",
+				"pg_tablespace_databases",
+				"pg_partition_tree",
+				"pg_partition_ancestors",
+				"pg_partition_root":
+			case "bit_length",
+				"octet_length",
+				"length",
+				"char_length",
+				"character_length",
+				"strpos",
+				"btrim",
+				"ltrim",
+				"rtrim",
+				"overlay",
+				"position",
+				"substring",
+				"substr",
+				"lower",
+				"upper",
+				"casefold",
+				"initcap",
+				"replace",
+				"translate",
+				"starts_with",
+				"lpad",
+				"rpad",
+				"repeat",
+				"reverse",
+				"format":
 			case "lgamma", "ln", "log", "log10", "pow", "power", "sqrt", "width_bucket":
 			case "sinh", "cosh", "tanh", "asinh", "acosh", "atanh":
-			case "cbrt", "degrees", "radians", "pi", "erf", "erfc", "gamma", "pg_table_is_visible", "pg_type_is_visible", "pg_collation_is_visible", "pg_conversion_is_visible", "pg_ts_config_is_visible", "pg_ts_dict_is_visible", "pg_ts_parser_is_visible", "pg_ts_template_is_visible", "pg_statistics_obj_is_visible", "col_description", "obj_description", "shobj_description", "num_nulls", "num_nonnulls", "current_schemas", "random", "random_normal", "setseed", "min_scale", "round", "scale", "trim_scale", "trunc", "sign", "mod", "abs", "ceil", "ceiling", "div", "exp", "factorial", "floor", "gcd", "lcm", "acos", "acosd", "asin", "asind", "atan", "atand", "atan2", "atan2d", "cos", "cosd", "cot", "cotd", "sin", "sind", "tan", "tand":
+			case "cbrt",
+				"degrees",
+				"radians",
+				"pi",
+				"erf",
+				"erfc",
+				"gamma",
+				"pg_table_is_visible",
+				"pg_type_is_visible",
+				"pg_collation_is_visible",
+				"pg_conversion_is_visible",
+				"pg_ts_config_is_visible",
+				"pg_ts_dict_is_visible",
+				"pg_ts_parser_is_visible",
+				"pg_ts_template_is_visible",
+				"pg_statistics_obj_is_visible",
+				"col_description",
+				"obj_description",
+				"shobj_description",
+				"num_nulls",
+				"num_nonnulls",
+				"current_schemas",
+				"random",
+				"random_normal",
+				"setseed",
+				"min_scale",
+				"round",
+				"scale",
+				"trim_scale",
+				"trunc",
+				"sign",
+				"mod",
+				"abs",
+				"ceil",
+				"ceiling",
+				"div",
+				"exp",
+				"factorial",
+				"floor",
+				"gcd",
+				"lcm",
+				"acos",
+				"acosd",
+				"asin",
+				"asind",
+				"atan",
+				"atand",
+				"atan2",
+				"atan2d",
+				"cos",
+				"cosd",
+				"cot",
+				"cotd",
+				"sin",
+				"sind",
+				"tan",
+				"tand":
 			case "pg_collation_actual_version":
 			case "pg_indexam_has_property", "pg_index_has_property", "pg_index_column_has_property":
 			case "gen_random_uuid", "uuidv4", "uuidv7":
 			case "macaddr8_set7bit":
-			case "json_object", "jsonb_object", "jsonb_set", "jsonb_set_lax", "jsonb_insert", "jsonb_path_query_array", "jsonb_path_exists", "jsonb_path_match", "jsonb_path_query_first", "jsonb_path_query":
-			case "json_typeof", "jsonb_typeof", "json_array_length", "jsonb_array_length", "json_object_keys", "jsonb_object_keys", "json_each", "json_each_text", "json_array_elements", "json_array_elements_text", "jsonb_array_elements", "jsonb_array_elements_text", "json_strip_nulls", "jsonb_strip_nulls":
+			case "json_object",
+				"jsonb_object",
+				"jsonb_set",
+				"jsonb_set_lax",
+				"jsonb_insert",
+				"jsonb_path_query_array",
+				"jsonb_path_exists",
+				"jsonb_path_match",
+				"jsonb_path_query_first",
+				"jsonb_path_query":
+			case "json_typeof",
+				"jsonb_typeof",
+				"json_array_length",
+				"jsonb_array_length",
+				"json_object_keys",
+				"jsonb_object_keys",
+				"json_each",
+				"json_each_text",
+				"json_array_elements",
+				"json_array_elements_text",
+				"jsonb_array_elements",
+				"jsonb_array_elements_text",
+				"json_strip_nulls",
+				"jsonb_strip_nulls":
 			case "generate_series", "generate_subscripts", "unnest":
-			case "regexp_count", "regexp_instr", "regexp_substr", "regexp_like", "regexp_match", "regexp_matches", "regexp_replace", "regexp_split_to_array", "regexp_split_to_table":
+			case "regexp_count",
+				"regexp_instr",
+				"regexp_substr",
+				"regexp_like",
+				"regexp_match",
+				"regexp_matches",
+				"regexp_replace",
+				"regexp_split_to_array",
+				"regexp_split_to_table":
 			case "isempty", "lower_inc", "upper_inc", "lower_inf", "upper_inf", "range_merge":
 			default:
 				name := e.Name.Parts[len(e.Name.Parts)-1].Text
@@ -2032,7 +2163,27 @@ func singletonArgument(expr Expr) bool {
 				if strings.EqualFold(name, "int_array_enum") || strings.EqualFold(name, "pgrowlocks") {
 					break
 				}
-				if !strings.EqualFold(name, "unnest") && !strings.EqualFold(name, "generate_series") && !strings.EqualFold(name, "generate_subscripts") && !JSONFunctionName(name) && !JSONBSetFunctionName(name) && !strings.EqualFold(name, "jsonb_path_query_array") && !JSONBPathQueryFunctionName(name) && !enumFunctionName(name) && !mathConstantFunction(name) && !gcdLcmFunction(name) && !trigFunction(name) && !AdvisoryFunctionName(name) && !binaryConversionFunction(name) && !binaryHashFunction(name) && !binaryAccessFunction(name) && !datetimeFunctionName(name) && !stringEncodingFunction(name) && !strings.EqualFold(name, "format") && !strings.EqualFold(name, "json_object") && !strings.EqualFold(name, "jsonb_object") && !strings.HasPrefix(strings.ToLower(name), "pg_get_") {
+				if !strings.EqualFold(name, "unnest") &&
+					!strings.EqualFold(name, "generate_series") &&
+					!strings.EqualFold(name, "generate_subscripts") &&
+					!JSONFunctionName(name) &&
+					!JSONBSetFunctionName(name) &&
+					!strings.EqualFold(name, "jsonb_path_query_array") &&
+					!JSONBPathQueryFunctionName(name) &&
+					!enumFunctionName(name) &&
+					!mathConstantFunction(name) &&
+					!gcdLcmFunction(name) &&
+					!trigFunction(name) &&
+					!AdvisoryFunctionName(name) &&
+					!binaryConversionFunction(name) &&
+					!binaryHashFunction(name) &&
+					!binaryAccessFunction(name) &&
+					!datetimeFunctionName(name) &&
+					!stringEncodingFunction(name) &&
+					!strings.EqualFold(name, "format") &&
+					!strings.EqualFold(name, "json_object") &&
+					!strings.EqualFold(name, "jsonb_object") &&
+					!strings.HasPrefix(strings.ToLower(name), "pg_get_") {
 					return false
 				}
 			}

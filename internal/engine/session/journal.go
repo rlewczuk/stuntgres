@@ -129,7 +129,15 @@ func NewJournal() *Journal {
 	n := &struct {
 		Journal
 		cache sync.Mutex
-	}{Journal: Journal{Originals: map[ids.ObjectAddress]catalog.Descriptor{}, Descriptors: map[ids.ObjectAddress]catalog.Descriptor{}, Names: map[ids.NameKey]ids.ObjectAddress{}, Generators: map[ids.ObjectAddress]*storage.SequenceGenerator{}, Storage: map[ids.ObjectAddress]StorageChange{}}}
+	}{
+		Journal: Journal{
+			Originals:   map[ids.ObjectAddress]catalog.Descriptor{},
+			Descriptors: map[ids.ObjectAddress]catalog.Descriptor{},
+			Names:       map[ids.NameKey]ids.ObjectAddress{},
+			Generators:  map[ids.ObjectAddress]*storage.SequenceGenerator{},
+			Storage:     map[ids.ObjectAddress]StorageChange{},
+		},
+	}
 	n.Journal.cacheMu = &n.cache
 	return &n.Journal
 }

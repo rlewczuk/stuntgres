@@ -10,7 +10,13 @@ import (
 
 // Transplanted queries retain lexical identity, including expression-owned
 // subqueries and CTE producers. This shares the existing copy-on-change walkers.
-func rewriteRuleFrames(view catalog.Read, root plan.Node, expr expr.Expr, frame func(uint32) uint32, retainedCTEs ...[]*plan.CTEDefinition) (plan.Node, expr.Expr, error) {
+func rewriteRuleFrames(
+	view catalog.Read,
+	root plan.Node,
+	expr expr.Expr,
+	frame func(uint32) uint32,
+	retainedCTEs ...[]*plan.CTEDefinition,
+) (plan.Node, expr.Expr, error) {
 	var retained []*plan.CTEDefinition
 	if len(retainedCTEs) != 0 {
 		retained = retainedCTEs[0]

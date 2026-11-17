@@ -22,9 +22,25 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 	}
 	p := node.Properties()
 	group := c.FoldCaptures
-	persistent := group != nil && !sepgsqlPlanningSensitive(c, node) && p.Volatility == expr.Immutable && !p.RowDependent && !p.ParameterDependent && !p.StageDependent && !p.DomainDependent && !p.RuntimeDomainConversion && ConditionalConstantInputs(node)
+	persistent := group != nil &&
+		!sepgsqlPlanningSensitive(c, node) &&
+		p.Volatility == expr.Immutable &&
+		!p.RowDependent &&
+		!p.ParameterDependent &&
+		!p.StageDependent &&
+		!p.DomainDependent &&
+		!p.RuntimeDomainConversion &&
+		ConditionalConstantInputs(node)
 	info := expr.InfoOf(node)
-	key := FoldConstant{Offset: info.Pos.Offset, Occurrence: info.Occurrence, Source: info.Source, Origin: c.FoldOrigin, Frame: info.Source.Frame, Callable: info.RoutineReference, Result: info.Usage}
+	key := FoldConstant{
+		Offset:     info.Pos.Offset,
+		Occurrence: info.Occurrence,
+		Source:     info.Source,
+		Origin:     c.FoldOrigin,
+		Frame:      info.Source.Frame,
+		Callable:   info.RoutineReference,
+		Result:     info.Usage,
+	}
 	switch n := node.(type) {
 	case functions.StringVariadic:
 		if origin := FoldOriginOf(n); origin.Owner != (ids.ObjectRef{}) {
@@ -43,10 +59,19 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 		switch recipe := info.RoutineRecipeReference.(type) {
 		case *catalog.Relation:
 			if recipe.View != nil {
-				key.Origin = FoldOrigin{Owner: c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), recipe.Address()), Definition: recipe.View.RuleOID(), Revision: recipe.View.DefinitionRevision()}
+				key.Origin = FoldOrigin{
+					Owner:      c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), recipe.Address()),
+					Definition: recipe.View.RuleOID(),
+					Revision:   recipe.View.DefinitionRevision(),
+				}
 			}
 		case *catalog.RuleRoutineRecipe:
-			key.Origin = FoldOrigin{Owner: c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), recipe.Owner.Address()), Attribute: int32(-recipe.Action - 2), Definition: recipe.Rule, Revision: recipe.Presentation.DefinitionRevision()}
+			key.Origin = FoldOrigin{
+				Owner:      c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), recipe.Owner.Address()),
+				Attribute:  int32(-recipe.Action - 2),
+				Definition: recipe.Rule,
+				Revision:   recipe.Presentation.DefinitionRevision(),
+			}
 		}
 	}
 	if selected, err := routine.ExpressionRoutineDescriptor(node); err != nil {
@@ -57,11 +82,20 @@ func FoldPlanningExpression(c *Context, node expr.Expr) (sqltype.Value, error) {
 	index := -1
 	if persistent {
 		for i, saved := range group.Entries {
-			if saved.Offset != key.Offset || saved.Occurrence != key.Occurrence || saved.Source != key.Source || saved.Origin != key.Origin || saved.Frame != key.Frame || saved.Provider != key.Provider {
+			if saved.Offset != key.Offset ||
+				saved.Occurrence != key.Occurrence ||
+				saved.Source != key.Source ||
+				saved.Origin != key.Origin ||
+				saved.Frame != key.Frame ||
+				saved.Provider != key.Provider {
 				continue
 			}
 			index = i
-			if sameFoldCallable(saved.Callable, key.Callable) && saved.Operator == key.Operator && saved.Result == key.Result && saved.Coercion.Equal(key.Coercion) && sameFoldInputs(saved.Inputs, node) {
+			if sameFoldCallable(saved.Callable, key.Callable) &&
+				saved.Operator == key.Operator &&
+				saved.Result == key.Result &&
+				saved.Coercion.Equal(key.Coercion) &&
+				sameFoldInputs(saved.Inputs, node) {
 				return saved.Value, nil
 			}
 			break

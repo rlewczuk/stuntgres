@@ -56,7 +56,12 @@ func (p *parser) restoreFrame(f inputFrame) {
 }
 func (p *parser) dtdInit() {
 	if p.dtdState == nil {
-		p.dtdState = &dtdState{general: make(map[string]*entity), parameter: make(map[string]*entity), attributes: make(map[string][]attributeDefinition), elementTypes: make(map[string]string)}
+		p.dtdState = &dtdState{
+			general:      make(map[string]*entity),
+			parameter:    make(map[string]*entity),
+			attributes:   make(map[string][]attributeDefinition),
+			elementTypes: make(map[string]string),
+		}
 	}
 }
 
@@ -350,7 +355,28 @@ func (p *parser) dtdDeclaration(kind string) {
 		p.dtdState.notations[name] = true
 	}
 	if p.inputID == id && p.i > start && p.i <= len(source) && p.tree != nil && p.dtdState.currentAdmitted {
-		p.dtdState.doctype.declarations = checkedAppend(p, p.dtdState.doctype.declarations, dtdDeclaration{kind: kind, name: name, raw: source[start:p.i], value: value, originalValue: p.dtdState.originalEntityValue, publicID: publicID, systemID: systemID, notation: notation, parameter: parameter, external: external, unparsed: unparsed, attributes: p.dtdState.currentAttributes, model: p.dtdState.currentModel, elementType: p.dtdState.currentType, public: p.dtdState.currentPublic, systemPresent: p.dtdState.currentSystem})
+		p.dtdState.doctype.declarations = checkedAppend(
+			p,
+			p.dtdState.doctype.declarations,
+			dtdDeclaration{
+				kind:          kind,
+				name:          name,
+				raw:           source[start:p.i],
+				value:         value,
+				originalValue: p.dtdState.originalEntityValue,
+				publicID:      publicID,
+				systemID:      systemID,
+				notation:      notation,
+				parameter:     parameter,
+				external:      external,
+				unparsed:      unparsed,
+				attributes:    p.dtdState.currentAttributes,
+				model:         p.dtdState.currentModel,
+				elementType:   p.dtdState.currentType,
+				public:        p.dtdState.currentPublic,
+				systemPresent: p.dtdState.currentSystem,
+			},
+		)
 	}
 }
 func (p *parser) declarationEnd(kind string, id int) bool {
@@ -413,7 +439,13 @@ func (p *parser) dtdLiteral(public bool) (string, bool) {
 	for p.i < len(p.s) && p.byte() != quote && p.poll() {
 		if public {
 			r := rune(p.byte())
-			if !(r == ' ' || r == '\r' || r == '\n' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-'()+,./:=?;!*#@$_%", r)) {
+			if !(r == ' ' ||
+				r == '\r' ||
+				r == '\n' ||
+				r >= 'a' && r <= 'z' ||
+				r >= 'A' && r <= 'Z' ||
+				r >= '0' && r <= '9' ||
+				strings.ContainsRune("-'()+,./:=?;!*#@$_%", r)) {
 				break
 			}
 			p.advance(1)

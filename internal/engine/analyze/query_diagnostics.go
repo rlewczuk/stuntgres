@@ -159,7 +159,13 @@ func QueryColumnDiagnostic(entries []QueryQualifier, qualifier, name string, pos
 	case 1:
 		return "", fmt.Sprintf(`Perhaps you meant to reference the column "%s.%s".`, candidates[0].relation, candidates[0].column), nil
 	case 2:
-		return "", fmt.Sprintf(`Perhaps you meant to reference the column "%s.%s" or the column "%s.%s".`, candidates[0].relation, candidates[0].column, candidates[1].relation, candidates[1].column), nil
+		return "", fmt.Sprintf(
+			`Perhaps you meant to reference the column "%s.%s" or the column "%s.%s".`,
+			candidates[0].relation,
+			candidates[0].column,
+			candidates[1].relation,
+			candidates[1].column,
+		), nil
 	default:
 		return "", "", nil
 	}

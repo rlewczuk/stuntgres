@@ -122,7 +122,12 @@ func bindBackendState(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		usage = shape.Usage()
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(usage, raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Stable}, argument.Properties())), CatalogRoutineProvider, name, sqltype.Int4)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(usage, raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Stable}, argument.Properties())),
+		CatalogRoutineProvider,
+		name,
+		sqltype.Int4,
+	)
 	if err != nil {
 		return nil, err
 	}

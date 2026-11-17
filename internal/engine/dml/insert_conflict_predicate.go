@@ -152,7 +152,12 @@ func negateConflictPredicate(n plan.LogicalExpr) expr.Expr {
 			if child.Op == parser.LogicalAnd {
 				op = parser.LogicalOr
 			}
-			return plan.LogicalExpr{Info: n.Info, Op: op, Left: negateConflictPredicate(plan.LogicalExpr{Info: n.Info, Op: parser.LogicalNot, Left: child.Left}), Right: negateConflictPredicate(plan.LogicalExpr{Info: n.Info, Op: parser.LogicalNot, Left: child.Right})}
+			return plan.LogicalExpr{
+				Info:  n.Info,
+				Op:    op,
+				Left:  negateConflictPredicate(plan.LogicalExpr{Info: n.Info, Op: parser.LogicalNot, Left: child.Left}),
+				Right: negateConflictPredicate(plan.LogicalExpr{Info: n.Info, Op: parser.LogicalNot, Left: child.Right}),
+			}
 		}
 	case plan.NullTestExpr:
 		child.Not = !child.Not

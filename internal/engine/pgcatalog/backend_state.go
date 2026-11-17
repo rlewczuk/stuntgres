@@ -92,7 +92,10 @@ func BackendStateValue(in Input, kind functions.BackendStateKind, id int64, resu
 		return sqltype.Null(result), nil
 	}
 	if kind == functions.BackendStateSubxact {
-		return sqltype.OwnedCompositeValue(result, []sqltype.Value{sqltype.Null(result.CompositeMember(0).Usage.Type), sqltype.Null(result.CompositeMember(1).Usage.Type)})
+		return sqltype.OwnedCompositeValue(
+			result,
+			[]sqltype.Value{sqltype.Null(result.CompositeMember(0).Usage.Type), sqltype.Null(result.CompositeMember(1).Usage.Type)},
+		)
 	}
 	if result.ID() == sqltype.Text {
 		return sqltype.String(result, "<backend information not available>"), nil

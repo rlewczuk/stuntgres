@@ -132,13 +132,20 @@ func FinalizeRuleQuery(view catalog.Read, root plan.Node, alreadyFinalized ...ma
 				return nil, fmt.Errorf("stuntgres: invalid retained rule query cache")
 			}
 			recover := func(bound expr.Expr) (expr.Expr, bool, error) {
-				return stored.MapExpression(view, bound, func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }, query, nil, func(expr expr.Expr) (expr.Expr, bool, error) {
-					if cached, ok := expr.(plan.CachedOrderExpr); ok {
-						next, err := recipe(cached.Slot)
-						return next, true, err
-					}
-					return expr, false, nil
-				})
+				return stored.MapExpression(
+					view,
+					bound,
+					func(t *sqltype.Descriptor) *sqltype.Descriptor { return t },
+					query,
+					nil,
+					func(expr expr.Expr) (expr.Expr, bool, error) {
+						if cached, ok := expr.(plan.CachedOrderExpr); ok {
+							next, err := recipe(cached.Slot)
+							return next, true, err
+						}
+						return expr, false, nil
+					},
+				)
 			}
 			projection := slices.Clone(project.Expressions)
 			for i, expr := range projection {

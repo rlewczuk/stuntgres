@@ -21,23 +21,45 @@ import (
 // Replacement can retain TEMP sequence builtin generations. Rebind persisted
 // scalar trees to those types without evaluating them or changing captured
 // values, positions or expression properties.
-func RetagTypes(view catalog.Read, node expr.Expr, retainedType func(*sqltype.Descriptor) *sqltype.Descriptor, collations ...typedef.CollationRemapper) (expr.Expr, bool, error) {
+func RetagTypes(
+	view catalog.Read,
+	node expr.Expr,
+	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collations ...typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
 	retainedType = analyze.RecordTypeMapper(retainedType, collations...)
 	return RetagTypesWithQuery(view, node, retainedType, func(root plan.Node) (plan.Node, error) {
-		if (view.State() == nil || view.State().ACLItemImport() == nil) && (len(collations) == 0 || collations[0] == nil) && !analyze.QueryDescriptorsChanged(root, retainedType) && !analyze.QueryRoutineCarriersChanged(view, root) {
+		if (view.State() == nil || view.State().ACLItemImport() == nil) &&
+			(len(collations) == 0 || collations[0] == nil) &&
+			!analyze.QueryDescriptorsChanged(root, retainedType) &&
+			!analyze.QueryRoutineCarriersChanged(view, root) {
 			return root, nil
 		}
 		return remapViewQueryMapped(view, root, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, retainedType, collations...)
 	}, collations...)
 }
 
-func RetagTypesWithQuery(view catalog.Read, node expr.Expr, retainedType func(*sqltype.Descriptor) *sqltype.Descriptor, queryMapper func(plan.Node) (plan.Node, error), collations ...typedef.CollationRemapper) (expr.Expr, bool, error) {
+func RetagTypesWithQuery(
+	view catalog.Read,
+	node expr.Expr,
+	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
+	queryMapper func(plan.Node) (plan.Node, error),
+	collations ...typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
 	return MapExpression(view, node, retainedType, queryMapper, nil, nil, collations...)
 }
 
 // MapExpression shares the complete copy-on-change traversal with catalog
 // retagging. A leaf rewrite runs before children, without evaluating expressions.
-func MapExpression(view catalog.Read, node expr.Expr, retainedType func(*sqltype.Descriptor) *sqltype.Descriptor, queryMapper func(plan.Node) (plan.Node, error), recipe expr.RoutineRecipeReference, leaf func(expr.Expr) (expr.Expr, bool, error), collations ...typedef.CollationRemapper) (expr.Expr, bool, error) {
+func MapExpression(
+	view catalog.Read,
+	node expr.Expr,
+	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
+	queryMapper func(plan.Node) (plan.Node, error),
+	recipe expr.RoutineRecipeReference,
+	leaf func(expr.Expr) (expr.Expr, bool, error),
+	collations ...typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
 	return MapExpressionReader(view, nil, node, retainedType, queryMapper, recipe, false, leaf, collations...)
 }
 
@@ -51,14 +73,36 @@ func MapExpressionChildren(view catalog.Read, node expr.Expr, child func(expr.Ex
 
 // substituteSources is only for equivalent-child query-stage rewrites. Catalog
 // generation remapping keeps Rebuild/Retag and their provider validation.
-func MapExpressionReader(view catalog.Read, reader catalog.DefinitionReader, node expr.Expr, retainedType func(*sqltype.Descriptor) *sqltype.Descriptor, queryMapper func(plan.Node) (plan.Node, error), recipe expr.RoutineRecipeReference, substituteSources bool, leaf func(expr.Expr) (expr.Expr, bool, error), collations ...typedef.CollationRemapper) (expr.Expr, bool, error) {
+func MapExpressionReader(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	node expr.Expr,
+	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
+	queryMapper func(plan.Node) (plan.Node, error),
+	recipe expr.RoutineRecipeReference,
+	substituteSources bool,
+	leaf func(expr.Expr) (expr.Expr, bool, error),
+	collations ...typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
 	// This entry is a structural type rewrite, not catalog reprovenance.
 	// Replacement callers supply their actual original-source policy below.
 	retain := func(original *catalog.Procedure) (*catalog.Procedure, error) { return original, nil }
 	return mapExpressionWithProcedure(view, reader, node, retainedType, queryMapper, recipe, substituteSources, leaf, retain, nil, collations...)
 }
 
-func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionReader, node expr.Expr, retainedType func(*sqltype.Descriptor) *sqltype.Descriptor, queryMapper func(plan.Node) (plan.Node, error), recipe expr.RoutineRecipeReference, substituteSources bool, leaf func(expr.Expr) (expr.Expr, bool, error), procedure catalog.ProcedureRemapper, directChild func(expr.Expr) (expr.Expr, bool, error), collations ...typedef.CollationRemapper) (expr.Expr, bool, error) {
+func mapExpressionWithProcedure(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	node expr.Expr,
+	retainedType func(*sqltype.Descriptor) *sqltype.Descriptor,
+	queryMapper func(plan.Node) (plan.Node, error),
+	recipe expr.RoutineRecipeReference,
+	substituteSources bool,
+	leaf func(expr.Expr) (expr.Expr, bool, error),
+	procedure catalog.ProcedureRemapper,
+	directChild func(expr.Expr) (expr.Expr, bool, error),
+	collations ...typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
 	if node == nil {
 		return nil, false, nil
 	}
@@ -86,7 +130,12 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 		if err != nil {
 			return nil, false, err
 		}
-		if captured == nil || captured.Address().ObjectID != 3427 || captured.Builtin == nil || captured.Builtin.Identity.ID != 3427 || captured.Builtin.Identity.Namespace != ids.PGCatalogNamespaceOID || captured.Builtin.Providers&functions.EmbeddedRoutineProvider == 0 {
+		if captured == nil ||
+			captured.Address().ObjectID != 3427 ||
+			captured.Builtin == nil ||
+			captured.Builtin.Identity.ID != 3427 ||
+			captured.Builtin.Identity.Namespace != ids.PGCatalogNamespaceOID ||
+			captured.Builtin.Providers&functions.EmbeddedRoutineProvider == 0 {
 			return nil, false, fmt.Errorf("stuntgres: invalid MCV item routine declaration")
 		}
 		if view.State() != nil {
@@ -248,7 +297,10 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 			}
 			sameSignature := ok && current.Signature == captured.Signature
 			if captured.RangeConstructor != nil {
-				sameSignature = ok && current.RangeConstructor != nil && current.RangeConstructor.Form == captured.RangeConstructor.Form && current.RangeConstructor.Type == retainedType(captured.RangeConstructor.Type)
+				sameSignature = ok &&
+					current.RangeConstructor != nil &&
+					current.RangeConstructor.Form == captured.RangeConstructor.Form &&
+					current.RangeConstructor.Type == retainedType(captured.RangeConstructor.Type)
 			}
 			if ok && captured.SQL != nil {
 				var collation typedef.CollationRemapper
@@ -273,12 +325,29 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 				sameSignature = ok && sameMappedEarthSignature(earth, current, retainedType)
 			} else if installed, spatialCall := node.(plan.InstalledCubeSpatialExpr); spatialCall {
 				mapped := retainedType(installed.Args[0].ResultUsage().Type)
-				sameSignature = ok && extension.CubeProviderOf(current) == extension.StockCube && extension.CubeProviderOf(captured) == extension.StockCube && mapped != nil && mapped.IsCube() && current.Signature == extension.CubeBinarySignature(mapped.ID())
+				sameSignature = ok &&
+					extension.CubeProviderOf(current) == extension.StockCube &&
+					extension.CubeProviderOf(captured) == extension.StockCube &&
+					mapped != nil &&
+					mapped.IsCube() &&
+					current.Signature == extension.CubeBinarySignature(mapped.ID())
 			} else if installed, intervalCall := node.(plan.InstalledSegIntervalExpr); intervalCall {
 				mapped := retainedType(installed.Args[0].ResultUsage().Type)
-				sameSignature = ok && extension.SegProviderOf(current) == extension.StockSeg && extension.SegProviderOf(captured) == extension.StockSeg && mapped != nil && mapped.IsSeg() && current.Signature == extension.SegBinarySignature(mapped.ID())
+				sameSignature = ok &&
+					extension.SegProviderOf(current) == extension.StockSeg &&
+					extension.SegProviderOf(captured) == extension.StockSeg &&
+					mapped != nil &&
+					mapped.IsSeg() &&
+					current.Signature == extension.SegBinarySignature(mapped.ID())
 			}
-			if !ok || !sameSignature || current.RoutineKind != captured.RoutineKind || current.Builtin != captured.Builtin || current.Implementation != captured.Implementation || current.AccessMethod != captured.AccessMethod || current.Conversion != captured.Conversion || current.Foreign != captured.Foreign {
+			if !ok ||
+				!sameSignature ||
+				current.RoutineKind != captured.RoutineKind ||
+				current.Builtin != captured.Builtin ||
+				current.Implementation != captured.Implementation ||
+				current.AccessMethod != captured.AccessMethod ||
+				current.Conversion != captured.Conversion ||
+				current.Foreign != captured.Foreign {
 				return nil, false, fmt.Errorf("stuntgres: missing remapped routine declaration")
 			}
 			changed = changed || current != captured
@@ -320,7 +389,19 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 		if directChild != nil {
 			next, replaced, failure = directChild(old)
 		} else {
-			next, replaced, failure = mapExpressionWithProcedure(view, reader, old, retainedType, queryMapper, recipe, substituteSources, leaf, procedure, nil, collations...)
+			next, replaced, failure = mapExpressionWithProcedure(
+				view,
+				reader,
+				old,
+				retainedType,
+				queryMapper,
+				recipe,
+				substituteSources,
+				leaf,
+				procedure,
+				nil,
+				collations...,
+			)
 		}
 		changed = changed || replaced
 		if next != nil && (leaf != nil || directChild != nil || replaced) {
@@ -1407,19 +1488,47 @@ func mapExpressionWithProcedure(view catalog.Read, reader catalog.DefinitionRead
 					return nil, false, fmt.Errorf("stuntgres: missing remapped CASE equality declaration")
 				}
 				if old.TestUsage.Type.IsISN() || old.Condition.ResultUsage().Type.IsISN() {
-					if failure := remapIsnRoutine(view, reader, old.Routine, current, isnCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, op: "=", result: sqltype.Bool}, retainedType); failure != nil {
+					if failure := remapIsnRoutine(
+						view,
+						reader,
+						old.Routine,
+						current,
+						isnCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, op: "=", result: sqltype.Bool},
+						retainedType,
+					); failure != nil {
 						return nil, false, failure
 					}
 				} else if old.TestUsage.Type.IsLtree() || old.Condition.ResultUsage().Type.IsLtree() {
-					if failure := remapLtreeComparisonRoutine(view, reader, old.Routine, current, ltreeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "ltree_eq", result: sqltype.Bool}, retainedType); failure != nil {
+					if failure := remapLtreeComparisonRoutine(
+						view,
+						reader,
+						old.Routine,
+						current,
+						ltreeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "ltree_eq", result: sqltype.Bool},
+						retainedType,
+					); failure != nil {
 						return nil, false, failure
 					}
 				} else if old.TestUsage.Type.IsHstore() || old.Condition.ResultUsage().Type.IsHstore() {
-					if failure := remapHstoreComparisonRoutine(view, reader, old.Routine, current, hstoreComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "hstore_eq", result: sqltype.Bool}, retainedType); failure != nil {
+					if failure := remapHstoreComparisonRoutine(
+						view,
+						reader,
+						old.Routine,
+						current,
+						hstoreComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "hstore_eq", result: sqltype.Bool},
+						retainedType,
+					); failure != nil {
 						return nil, false, failure
 					}
 				} else if old.TestUsage.Type.IsCube() || old.Condition.ResultUsage().Type.IsCube() || old.RoutineRef != (ids.ObjectRef{}) {
-					if failure := remapCubeComparisonRoutine(view, reader, old.Routine, current, cubeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "cube_eq", result: sqltype.Bool}, retainedType); failure != nil {
+					if failure := remapCubeComparisonRoutine(
+						view,
+						reader,
+						old.Routine,
+						current,
+						cubeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "cube_eq", result: sqltype.Bool},
+						retainedType,
+					); failure != nil {
 						return nil, false, failure
 					}
 				}

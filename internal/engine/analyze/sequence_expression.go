@@ -55,7 +55,10 @@ func (b *Binder) bindRegclass(raw parser.Expr) (expr.Expr, ids.ObjectRef, error)
 		if represented {
 			stamp = b.Host.DefinitionStamp(auth, d)
 		}
-		b.Prepared.SequenceConstants = append(b.Prepared.SequenceConstants, sequence.Constant{Offset: literal.Value.Pos.Offset, Ref: ref, Temporary: temporary, Stamp: stamp, Represented: represented})
+		b.Prepared.SequenceConstants = append(
+			b.Prepared.SequenceConstants,
+			sequence.Constant{Offset: literal.Value.Pos.Offset, Ref: ref, Temporary: temporary, Stamp: stamp, Represented: represented},
+		)
 		text := strconv.FormatUint(uint64(ref.Address.ObjectID), 10)
 		info := b.Info(typ.Usage(), literal.Value.Pos, expr.Properties{})
 		if _, ok := b.authorityRelation(auth, ref.Address); ok {

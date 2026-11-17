@@ -58,7 +58,12 @@ func captureInfoUserDefinedTypes(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: invalid user_defined_types relation address")
 		}
 		typ, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(relation.RowType)})
-		if !ok || !typ.SQLType.IsComposite() || typ.OwningRelation != address || typ.Namespace() != relation.Namespace() || typ.Name() != relation.Name() || typ.Owner != relation.Owner {
+		if !ok ||
+			!typ.SQLType.IsComposite() ||
+			typ.OwningRelation != address ||
+			typ.Namespace() != relation.Namespace() ||
+			typ.Name() != relation.Name() ||
+			typ.Owner != relation.Owner {
 			return nil, fmt.Errorf("stuntgres: invalid user_defined_types reciprocal type")
 		}
 		if err := in.Runtime.ValidateType(in.Catalog, typ); err != nil {

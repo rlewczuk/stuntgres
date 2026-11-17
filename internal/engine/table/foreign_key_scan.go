@@ -57,7 +57,17 @@ func ResolveAlterForeignKeys(child *catalog.Relation, scheduled []AlterForeignKe
 			return nil, ids.ErrCatalogReplaced
 		}
 		key := child.Constraints.ForeignKeys[slot]
-		if key.NotValid != key.NotEnforced || key.NotEnforced && !selected.Disabled || key.Name != selected.Name || key.Target != selected.Target || key.Index != selected.Index || key.Full != selected.Full || key.UpdateAction != selected.UpdateAction || key.DeleteAction != selected.DeleteAction || !slices.Equal(key.Attributes, selected.Attributes) || !slices.Equal(key.Referenced, selected.Referenced) || !slices.Equal(key.DeleteAttributes, selected.DeleteAttributes) {
+		if key.NotValid != key.NotEnforced ||
+			key.NotEnforced && !selected.Disabled ||
+			key.Name != selected.Name ||
+			key.Target != selected.Target ||
+			key.Index != selected.Index ||
+			key.Full != selected.Full ||
+			key.UpdateAction != selected.UpdateAction ||
+			key.DeleteAction != selected.DeleteAction ||
+			!slices.Equal(key.Attributes, selected.Attributes) ||
+			!slices.Equal(key.Referenced, selected.Referenced) ||
+			!slices.Equal(key.DeleteAttributes, selected.DeleteAttributes) {
 			return nil, ids.ErrCatalogReplaced
 		}
 		if slices.ContainsFunc(checks, func(previous ForeignKeyCheck) bool {
@@ -115,7 +125,10 @@ func ScanForeignKeys(ctx context.Context, v ForeignKeyScan, checks []ForeignKeyC
 // replaced; NOT VALID keys are not scanned.
 func ScanRestoredForeignKeys(ctx context.Context, v ForeignKeyScan, child *catalog.Relation, definitions []RestoredForeignKey) error {
 	for _, definition := range definitions {
-		if definition.BoundSlot < 0 || definition.BoundSlot >= len(child.Constraints.ForeignKeys) || definition.BoundOID == 0 || child.Constraints.ForeignKeys[definition.BoundSlot].OID != definition.BoundOID {
+		if definition.BoundSlot < 0 ||
+			definition.BoundSlot >= len(child.Constraints.ForeignKeys) ||
+			definition.BoundOID == 0 ||
+			child.Constraints.ForeignKeys[definition.BoundSlot].OID != definition.BoundOID {
 			return ids.ErrCatalogReplaced
 		}
 		f := child.Constraints.ForeignKeys[definition.BoundSlot]

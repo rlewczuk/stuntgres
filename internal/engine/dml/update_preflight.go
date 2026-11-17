@@ -10,11 +10,20 @@ import (
 
 // Reuse the shared coercion traversal; only changed execution branches are
 // copied. In particular, imported-frame literals never replace analyzed nodes.
-func PreflightUpdate(c *exec.Context, original *analyze.UpdateBinding, sourceDemand ...func(*analyze.UpdateBinding) (plan.Node, error)) (*analyze.UpdateBinding, error) {
+func PreflightUpdate(
+	c *exec.Context,
+	original *analyze.UpdateBinding,
+	sourceDemand ...func(*analyze.UpdateBinding) (plan.Node, error),
+) (*analyze.UpdateBinding, error) {
 	return PreflightUpdateWithPlanning(c, original, true, sourceDemand...)
 }
 
-func PreflightUpdateWithPlanning(c *exec.Context, original *analyze.UpdateBinding, planConstants bool, sourceDemand ...func(*analyze.UpdateBinding) (plan.Node, error)) (*analyze.UpdateBinding, error) {
+func PreflightUpdateWithPlanning(
+	c *exec.Context,
+	original *analyze.UpdateBinding,
+	planConstants bool,
+	sourceDemand ...func(*analyze.UpdateBinding) (plan.Node, error),
+) (*analyze.UpdateBinding, error) {
 	result := original
 	var assignments []expr.Expr
 	var origins []analyze.DefaultOrigin
@@ -35,7 +44,12 @@ func PreflightUpdateWithPlanning(c *exec.Context, original *analyze.UpdateBindin
 			recipe := *c
 			recipe.DefaultOccurrence.Kind, recipe.DefaultOccurrence.Slot = 1, i
 			var selectedOrigin analyze.DefaultOrigin
-			folded, selectedOrigin, changed, err = analyze.PrepareDefault(&recipe, expression, original.DefaultOrigins[i], exec.DefaultPreparationPolicy{Update: true, PlanConstants: planConstants})
+			folded, selectedOrigin, changed, err = analyze.PrepareDefault(
+				&recipe,
+				expression,
+				original.DefaultOrigins[i],
+				exec.DefaultPreparationPolicy{Update: true, PlanConstants: planConstants},
+			)
 			selectedOrigin.Occurrence = recipe.DefaultOccurrence
 			if origins == nil {
 				origins = append([]analyze.DefaultOrigin(nil), original.DefaultOrigins...)

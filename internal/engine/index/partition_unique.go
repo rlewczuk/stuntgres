@@ -29,7 +29,13 @@ func PartitionUniqueCoverage(view catalog.Read, table *catalog.Relation, index *
 	}
 	for _, partitionKey := range table.Partition.Keys {
 		if partitionKey.Derived != nil {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "unsupported " + kind + " constraint with partition key definition", Detail: kind + " constraints cannot be used when partition keys include expressions."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             "unsupported " + kind + " constraint with partition key definition",
+				Detail:              kind + " constraints cannot be used when partition keys include expressions.",
+			}
 		}
 		found := false
 		for i, key := range index.Keys {
@@ -43,7 +49,10 @@ func PartitionUniqueCoverage(view catalog.Read, table *catalog.Relation, index *
 				}
 				operator := index.Exclusion[i]
 				if !operator.IsEquality() {
-					return sqlstate.New("0A000", fmt.Sprintf(`cannot match partition key to index on column "%s" using non-equal operator "%s"`, partitionKey.Label, operator.Name))
+					return sqlstate.New(
+						"0A000",
+						fmt.Sprintf(`cannot match partition key to index on column "%s" using non-equal operator "%s"`, partitionKey.Label, operator.Name),
+					)
 				}
 				inputs, err := operator.OperatorInputs()
 				equality, bindErr := routine.BindExclusionOperator(view, partitionKey.Usage, partitionKey.Class, "=")
@@ -74,13 +83,29 @@ func PartitionUniqueCoverage(view catalog.Read, table *catalog.Relation, index *
 			}
 			equality, exists := view.FamilyOperator(ids.OID(left.Family), ids.OID(left.Left), ids.OID(left.Right), 3, 's')
 			partitionEquality, partitionExists := view.FamilyOperator(ids.OID(right.Family), ids.OID(right.Left), ids.OID(right.Right), partitionStrategy, 's')
-			found = exists && partitionExists && usage.Collation == partitionKey.Usage.Collation && equality.Operator == partitionEquality.Operator && equality.Left == partitionEquality.Left && equality.Right == partitionEquality.Right
+			found = exists &&
+				partitionExists &&
+				usage.Collation == partitionKey.Usage.Collation &&
+				equality.Operator == partitionEquality.Operator &&
+				equality.Left == partitionEquality.Left &&
+				equality.Right == partitionEquality.Right
 			if found {
 				break
 			}
 		}
 		if !found {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "unique constraint on partitioned table must include all partitioning columns", Detail: fmt.Sprintf(`%s constraint on table "%s" lacks column "%s" which is part of the partition key.`, kind, table.Name(), partitionKey.Label)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             "unique constraint on partitioned table must include all partitioning columns",
+				Detail: fmt.Sprintf(
+					`%s constraint on table "%s" lacks column "%s" which is part of the partition key.`,
+					kind,
+					table.Name(),
+					partitionKey.Label,
+				),
+			}
 		}
 	}
 	return nil
@@ -88,7 +113,12 @@ func PartitionUniqueCoverage(view catalog.Read, table *catalog.Relation, index *
 
 // Mapping uses the same cooked-expression path as LIKE; inherited providers are
 // never resolved again by name. Sort presentation is not attachment identity.
-func MapPartitionIndex(ctx context.Context, view catalog.Read, source, child *catalog.Relation, old *catalog.IndexDefinition) (*catalog.IndexDefinition, error) {
+func MapPartitionIndex(
+	ctx context.Context,
+	view catalog.Read,
+	source, child *catalog.Relation,
+	old *catalog.IndexDefinition,
+) (*catalog.IndexDefinition, error) {
 	in := analyze.LikeInput{Source: source, TargetSlots: make([]int, len(source.Columns))}
 	for i, column := range source.Columns {
 		slot, ok := child.Index[column.Name]
@@ -158,7 +188,12 @@ func MapPartitionIndex(ctx context.Context, view catalog.Read, source, child *ca
 }
 
 func PartitionIndexEquivalent(ctx context.Context, view catalog.Read, table *catalog.Relation, a, b *catalog.IndexDefinition) (bool, error) {
-	if a.MethodIdentity() != b.MethodIdentity() || a.Method != b.Method || a.Unique != b.Unique || a.NullsNotDistinct != b.NullsNotDistinct || len(a.Keys) != len(b.Keys) || !slices.Equal(a.Include, b.Include) {
+	if a.MethodIdentity() != b.MethodIdentity() ||
+		a.Method != b.Method ||
+		a.Unique != b.Unique ||
+		a.NullsNotDistinct != b.NullsNotDistinct ||
+		len(a.Keys) != len(b.Keys) ||
+		!slices.Equal(a.Include, b.Include) {
 		return false, nil
 	}
 	if len(a.Exclusion) != len(b.Exclusion) {
@@ -307,7 +342,8 @@ func PartitionIndexDeclarationOrder(view catalog.Read, table *catalog.Relation) 
 		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != table.Address() {
 			continue
 		}
-		if backing := index.SQLIndex.Constraint; backing != nil && (backing.Kind == catalog.UniqueBackingKind && !UsingIndexDump(index) || backing.Kind == catalog.ExclusionBackingKind) {
+		if backing := index.SQLIndex.Constraint; backing != nil &&
+			(backing.Kind == catalog.UniqueBackingKind && !UsingIndexDump(index) || backing.Kind == catalog.ExclusionBackingKind) {
 			continue
 		}
 		indexes = append(indexes, index)
@@ -380,7 +416,10 @@ func StagePartitionIndexChild(h Host, auth ddl.Authority, table, parentIndex, ch
 		if !candidate.SQLIndex.Ready || !candidate.SQLIndex.Live || !candidate.SQLIndex.Valid && (child.Partition == nil || !allowIncompleteVirtual) {
 			continue
 		}
-		if parentIndex.SQLIndex.Constraint != nil && (candidate.SQLIndex.Constraint == nil || !allowIncompleteVirtual && candidate.SQLIndex.Constraint.Kind != parentIndex.SQLIndex.Constraint.Kind || !parentIndex.SQLIndex.IsExclusion() && candidate.SQLIndex.Constraint.Primary != parentIndex.SQLIndex.Constraint.Primary) {
+		if parentIndex.SQLIndex.Constraint != nil &&
+			(candidate.SQLIndex.Constraint == nil ||
+				!allowIncompleteVirtual && candidate.SQLIndex.Constraint.Kind != parentIndex.SQLIndex.Constraint.Kind ||
+				!parentIndex.SQLIndex.IsExclusion() && candidate.SQLIndex.Constraint.Primary != parentIndex.SQLIndex.Constraint.Primary) {
 			continue
 		}
 		if parentKey := UniqueDefinition(table, parentIndex); parentKey != nil {
@@ -471,7 +510,20 @@ func StagePartitionIndexChild(h Host, auth ddl.Authority, table, parentIndex, ch
 	if err != nil {
 		return nil, err
 	}
-	idx := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}, ObjectNamespace: child.Namespace(), ObjectName: name, ObjectRevision: revision, Owner: child.Owner, RelationKind: catalog.IndexRelation, SQLIndex: mapped, Columns: slices.Clone(parentIndex.Columns), Attributes: slices.Clone(parentIndex.Attributes), ColumnMeta: catalog.ColumnMetadata{HighWater: parentIndex.ColumnMeta.HighWater}, Index: make(map[string]int, len(parentIndex.Columns)), StorageOptions: parentIndex.StorageOptions}
+	idx := &catalog.Relation{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid},
+		ObjectNamespace: child.Namespace(),
+		ObjectName:      name,
+		ObjectRevision:  revision,
+		Owner:           child.Owner,
+		RelationKind:    catalog.IndexRelation,
+		SQLIndex:        mapped,
+		Columns:         slices.Clone(parentIndex.Columns),
+		Attributes:      slices.Clone(parentIndex.Attributes),
+		ColumnMeta:      catalog.ColumnMetadata{HighWater: parentIndex.ColumnMeta.HighWater},
+		Index:           make(map[string]int, len(parentIndex.Columns)),
+		StorageOptions:  parentIndex.StorageOptions,
+	}
 	if err := CopyColumnStorage(view, child, idx); err != nil {
 		return nil, err
 	}
@@ -495,11 +547,27 @@ func StagePartitionIndexChild(h Host, auth ddl.Authority, table, parentIndex, ch
 					break
 				}
 			}
-			c := catalog.ExclusionConstraint{OID: cid, Name: name, Index: idx.Address(), Parent: backing.OID, Operators: mapped.Exclusion, Deferrable: source.Deferrable, InitiallyDeferred: source.InitiallyDeferred}
+			c := catalog.ExclusionConstraint{
+				OID:               cid,
+				Name:              name,
+				Index:             idx.Address(),
+				Parent:            backing.OID,
+				Operators:         mapped.Exclusion,
+				Deferrable:        source.Deferrable,
+				InitiallyDeferred: source.InitiallyDeferred,
+			}
 			changed.Constraints.Exclusion = append(slices.Clone(child.Constraints.Exclusion), c)
 			mapped.Constraint = ExclusionBacking(&c)
 		} else {
-			c := catalog.UniqueConstraint{OID: cid, Name: name, Index: idx.Address(), Parent: backing.OID, Primary: backing.Primary, NullsNotDistinct: mapped.NullsNotDistinct, Attributes: make([]int32, len(mapped.Keys))}
+			c := catalog.UniqueConstraint{
+				OID:              cid,
+				Name:             name,
+				Index:            idx.Address(),
+				Parent:           backing.OID,
+				Primary:          backing.Primary,
+				NullsNotDistinct: mapped.NullsNotDistinct,
+				Attributes:       make([]int32, len(mapped.Keys)),
+			}
 			source := UniqueDefinition(table, parentIndex)
 			if source == nil {
 				return nil, fmt.Errorf("stuntgres: missing partition unique definition")

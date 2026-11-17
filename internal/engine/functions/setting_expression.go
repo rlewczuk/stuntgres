@@ -23,7 +23,9 @@ type Setting struct {
 
 func bindSetting(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	valid := name == "current_setting" && (len(raw.Args) == 1 || len(raw.Args) == 2) || name == "set_config" && len(raw.Args) == 3 || name == "pg_settings_get_flags" && len(raw.Args) == 1
+	valid := name == "current_setting" && (len(raw.Args) == 1 || len(raw.Args) == 2) ||
+		name == "set_config" && len(raw.Args) == 3 ||
+		name == "pg_settings_get_flags" && len(raw.Args) == 1
 	if !valid || raw.Variadic || len(raw.ArgNames) != 0 {
 		return nil, b.CallSignatureError(raw)
 	}
@@ -117,26 +119,36 @@ func (n Setting) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg}
 	}
-	return expr.Rendering{Tree: "Setting " + n.Name, Inputs: n.Args, Form: expr.FormCall, Name: n.Name, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{RelationOnly: true, Validate: func() error {
-		valid := n.Name == "current_setting" && (len(n.Args) == 1 || len(n.Args) == 2) || n.Name == "set_config" && len(n.Args) == 3 || n.Name == "pg_settings_get_flags" && len(n.Args) == 1
-		result := sqltype.Text
-		if n.Name == "pg_settings_get_flags" {
-			result = 1009
-		}
-		if !valid || n.Usage.Type == nil || n.Usage.Type.ID() != result {
-			return fmt.Errorf("stuntgres: invalid stored setting signature")
-		}
-		for i, arg := range n.Args {
-			id := sqltype.Text
-			if i == 2 || n.Name == "current_setting" && i == 1 {
-				id = sqltype.Bool
+	return expr.Rendering{
+		Tree:   "Setting " + n.Name,
+		Inputs: n.Args,
+		Form:   expr.FormCall,
+		Name:   n.Name,
+		Quote:  expr.QuoteIdentifier,
+		Args:   args,
+		Replay: expr.Replay{RelationOnly: true, Validate: func() error {
+			valid := n.Name == "current_setting" && (len(n.Args) == 1 || len(n.Args) == 2) ||
+				n.Name == "set_config" && len(n.Args) == 3 ||
+				n.Name == "pg_settings_get_flags" && len(n.Args) == 1
+			result := sqltype.Text
+			if n.Name == "pg_settings_get_flags" {
+				result = 1009
 			}
-			if arg == nil || arg.ResultUsage().Type == nil || arg.ResultUsage().Type.ID() != id {
-				return fmt.Errorf("stuntgres: invalid stored setting argument")
+			if !valid || n.Usage.Type == nil || n.Usage.Type.ID() != result {
+				return fmt.Errorf("stuntgres: invalid stored setting signature")
 			}
-		}
-		return nil
-	}}}, nil
+			for i, arg := range n.Args {
+				id := sqltype.Text
+				if i == 2 || n.Name == "current_setting" && i == 1 {
+					id = sqltype.Bool
+				}
+				if arg == nil || arg.ResultUsage().Type == nil || arg.ResultUsage().Type.ID() != id {
+					return fmt.Errorf("stuntgres: invalid stored setting argument")
+				}
+			}
+			return nil
+		}},
+	}, nil
 }
 func (n Setting) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

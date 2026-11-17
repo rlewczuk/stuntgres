@@ -78,7 +78,14 @@ func ProofTuple(tuple []catalog.PartitionDatum, at int, greater bool) *ProofGoal
 	return proofOr(&ProofGoal{key: at, Op: strict, value: datum.Value}, proofAnd(&ProofGoal{key: at, Op: "=", value: datum.Value}, rest))
 }
 
-func ConstraintProven(ctx context.Context, input sqltype.InputEnvironment, view catalog.Read, parent, relation *catalog.Relation, bound *catalog.PartitionMembership, exclude bool) (bool, error) {
+func ConstraintProven(
+	ctx context.Context,
+	input sqltype.InputEnvironment,
+	view catalog.Read,
+	parent, relation *catalog.Relation,
+	bound *catalog.PartitionMembership,
+	exclude bool,
+) (bool, error) {
 	// HASH qualifications retain parent identity and are never replacement CHECKs.
 	// Complement/default LIST implication is deliberately left to row validation.
 	if bound.Strategy == parser.PartitionHash || bound.Strategy == parser.PartitionList && (exclude || bound.DefaultBound) {
@@ -105,7 +112,13 @@ func ConstraintProven(ctx context.Context, input sqltype.InputEnvironment, view 
 			slot := in.TargetSlots[parent.IndexForAttribute(key.Attribute)]
 			ref := view.CatalogOwner().Domain.Ref(view.Epoch(), relation.Address())
 			ref.Address.SubID = relation.Attributes[slot]
-			node = plan.ColumnExpr{Info: expr.Info{Usage: relation.Columns[slot].Usage, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: slot}
+			node = plan.ColumnExpr{
+				Info:   expr.Info{Usage: relation.Columns[slot].Usage, Property: expr.Properties{RowDependent: true}},
+				Origin: ref,
+				Scope:  1,
+				Frame:  1,
+				Slot:   slot,
+			}
 		}
 		if node.ResultUsage().Collation.ID != key.Usage.Collation.ID {
 			node = plan.CollationExpr{Info: expr.Info{Usage: key.Usage, Property: node.Properties()}, Child: node}

@@ -10,7 +10,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func CaptureInheritanceQueryPrefix(catalogView catalog.Read, view *visibility.View, leaf exec.Leaf, token ids.SessionToken, capture ...func(exec.Leaf) (*exec.Source, error)) (*exec.Source, error) {
+func CaptureInheritanceQueryPrefix(
+	catalogView catalog.Read,
+	view *visibility.View,
+	leaf exec.Leaf,
+	token ids.SessionToken,
+	capture ...func(exec.Leaf) (*exec.Source, error),
+) (*exec.Source, error) {
 	if leaf.Only || !catalog.InheritanceHasChildren(catalogView, leaf.Ref.Address) {
 		if leaf.Relation.RelationKind == catalog.ForeignRelation && len(capture) != 0 {
 			return capture[0](leaf)

@@ -67,7 +67,10 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		}
 		for _, definition := range definitions {
 			if definition.Query != nil {
-				project.AnalysisExpressions = append(project.AnalysisExpressions, plan.SubqueryExpr{Info: b.Info(b.Type(sqltype.Bool).Usage(), definition.Position, expr.Properties{}), QueryPlan: definition.Query, CTEEdge: true})
+				project.AnalysisExpressions = append(
+					project.AnalysisExpressions,
+					plan.SubqueryExpr{Info: b.Info(b.Type(sqltype.Bool).Usage(), definition.Position, expr.Properties{}), QueryPlan: definition.Query, CTEEdge: true},
+				)
 			}
 		}
 	}()
@@ -85,7 +88,12 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		b.Query.rowDiagnosticMode = RowLockMode(string(s.Locking[0].Mode))
 	}
 	if disallowParent {
-		selected, _ := RowLockTargets(s.From, []parser.RowLockClause{{Mode: parser.RowLockClauseModeKeyShare}}, b.Query.lockAdmission.VirtualCTE, b.Query.lockAdmission.NamedRelations)
+		selected, _ := RowLockTargets(
+			s.From,
+			[]parser.RowLockClause{{Mode: parser.RowLockClauseModeKeyShare}},
+			b.Query.lockAdmission.VirtualCTE,
+			b.Query.lockAdmission.NamedRelations,
+		)
 		index := 0
 		_ = parser.VisitQuerySources(&parser.Select{From: s.From}, nil, func(table *parser.TableReference, _ *parser.Select) error {
 			if index < len(selected) && selected[index].Mode != 0 {
@@ -399,7 +407,12 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 					// Final output is newly computed, not the transition state.
 					result.Nullable, result.NullabilityKnown = false, false
 				}
-			case functions.AggregateJSON, functions.AggregateJSONStrict, functions.AggregateJSONArray, functions.AggregateJSONArrayAbsent, functions.AggregateJSONObject, functions.AggregateJSONObjectStrict:
+			case functions.AggregateJSON,
+				functions.AggregateJSONStrict,
+				functions.AggregateJSONArray,
+				functions.AggregateJSONArrayAbsent,
+				functions.AggregateJSONObject,
+				functions.AggregateJSONObjectStrict:
 				// JSON aggregate projections expose computed nullability,
 				// including empty/grouped/filter output, not a source-column claim.
 				result.Nullable, result.NullabilityKnown = false, false
@@ -524,7 +537,15 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 			schema[len(keys)+i] = catalog.Column{Usage: call.Provider.ResultUsage()}
 		}
 		schema[len(keys)+len(b.Grouping.Aggregates)] = catalog.Column{Usage: b.Type(sqltype.Int4).Usage()}
-		aggregate := &plan.AggregateNode{QuerySchema: schema, Child: root, Keys: runtimeKeys, Grouping: comparisons, Sets: sets, GroupingActive: b.Grouping.active, Calls: append([]plan.AggregateCall(nil), b.Grouping.Aggregates...)}
+		aggregate := &plan.AggregateNode{
+			QuerySchema:    schema,
+			Child:          root,
+			Keys:           runtimeKeys,
+			Grouping:       comparisons,
+			Sets:           sets,
+			GroupingActive: b.Grouping.active,
+			Calls:          append([]plan.AggregateCall(nil), b.Grouping.Aggregates...),
+		}
 		if dependency := b.Grouping.dependency; dependency != nil {
 			aggregate.Dependent = dependency.dependent
 			aggregate.Dependencies = dependency.proofs
@@ -618,7 +639,11 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 		if admission != nil {
 			indices = admission.Indices
 		} else {
-			_ = parser.VisitQuerySources(&parser.Select{From: s.From}, nil, func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil })
+			_ = parser.VisitQuerySources(
+				&parser.Select{From: s.From},
+				nil,
+				func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil },
+			)
 		}
 		marks := make([]plan.RowMark, len(b.Query.Sources))
 		for i, source := range b.Query.Sources {
@@ -686,7 +711,20 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 			analysis = append(analysis, spec.Frame.End.Offset)
 		}
 	}
-	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: results, Child: root, Expressions: projection, AnalysisExpressions: analysis, Frame: b.Query.FrameID(), Syntax: s, HasTargetSet: b.Clause.QueryHasTargetSet}, RegclassOutput: regclassOutput, VisibilitySnapshot: b.Consumer.VisibilitySnapshot, ExportRoots: b.Consumer.ExportRoots}, nil
+	return &plan.Query{
+		Root: &plan.ProjectNode{
+			QuerySchema:         results,
+			Child:               root,
+			Expressions:         projection,
+			AnalysisExpressions: analysis,
+			Frame:               b.Query.FrameID(),
+			Syntax:              s,
+			HasTargetSet:        b.Clause.QueryHasTargetSet,
+		},
+		RegclassOutput:     regclassOutput,
+		VisibilitySnapshot: b.Consumer.VisibilitySnapshot,
+		ExportRoots:        b.Consumer.ExportRoots,
+	}, nil
 }
 
 func (b *Binder) assignOutput(bound expr.Expr, target catalog.Column) (expr.Expr, error) {
@@ -715,7 +753,16 @@ func (b *Binder) assignOutput(bound expr.Expr, target catalog.Column) (expr.Expr
 	}
 	if selected, handled, selectionErr := b.declaredCoercion(input, info.Usage, sqltype.Assignment, input.SourcePosition(), nil); handled {
 		if selectionErr != nil {
-			d := expr.ErrorAt("42804", fmt.Sprintf(`column "%s" is of type %s but expression is of type %s`, target.Name, b.DiagnosticTypeName(target.Usage.Type), b.DiagnosticTypeName(bound.ResultUsage().Type)), bound.SourcePosition()).(*sqlstate.Error)
+			d := expr.ErrorAt(
+				"42804",
+				fmt.Sprintf(
+					`column "%s" is of type %s but expression is of type %s`,
+					target.Name,
+					b.DiagnosticTypeName(target.Usage.Type),
+					b.DiagnosticTypeName(bound.ResultUsage().Type),
+				),
+				bound.SourcePosition(),
+			).(*sqlstate.Error)
 			d.Hint = "You will need to rewrite or cast the expression."
 			return nil, d
 		}
@@ -723,7 +770,16 @@ func (b *Binder) assignOutput(bound expr.Expr, target catalog.Column) (expr.Expr
 	}
 	coercionPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Assignment)
 	if err != nil {
-		d := expr.ErrorAt("42804", fmt.Sprintf(`column "%s" is of type %s but expression is of type %s`, target.Name, b.DiagnosticTypeName(target.Usage.Type), b.DiagnosticTypeName(bound.ResultUsage().Type)), bound.SourcePosition())
+		d := expr.ErrorAt(
+			"42804",
+			fmt.Sprintf(
+				`column "%s" is of type %s but expression is of type %s`,
+				target.Name,
+				b.DiagnosticTypeName(target.Usage.Type),
+				b.DiagnosticTypeName(bound.ResultUsage().Type),
+			),
+			bound.SourcePosition(),
+		)
 		d.(*sqlstate.Error).Hint = "You will need to rewrite or cast the expression."
 		return nil, d
 	}

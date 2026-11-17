@@ -37,7 +37,11 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	if err != nil {
 		return Stage{}, err
 	}
-	right := Stage{Source: &Source{FlatWidth: n.RightWidth, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}, Columns: n.Right.Schema(), Selection: []int{}}
+	right := Stage{
+		Source:    &Source{FlatWidth: n.RightWidth, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host},
+		Columns:   n.Right.Schema(),
+		Selection: []int{},
+	}
 	if n.CorrelatedRight {
 		establishDeferredPresence(right.Source, n.Right)
 	} else {
@@ -76,7 +80,9 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		right.Close()
 		return Stage{}, fmt.Errorf("stuntgres: invalid correlated join layout")
 	}
-	if n.CorrelatedRight && (n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix) && (state.Invocation == nil || state.Invocation.Scope != 1 || state.Invocation.Frame != n.Frame || len(state.Invocation.Row) < n.CorrelationPrefix) {
+	if n.CorrelatedRight &&
+		(n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix) &&
+		(state.Invocation == nil || state.Invocation.Scope != 1 || state.Invocation.Frame != n.Frame || len(state.Invocation.Row) < n.CorrelationPrefix) {
 		left.Close()
 		right.Close()
 		return Stage{}, fmt.Errorf("stuntgres: missing inherited FROM invocation frame")

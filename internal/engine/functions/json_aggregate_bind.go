@@ -102,7 +102,13 @@ func bindJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name pa
 
 // resolveJSONArrayAggregateSignature is the type and FORMAT resolution that
 // ordinary and window calls share. It never registers group state.
-func resolveJSONArrayAggregateSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operand Argument, types []string) (expr.Expr, sqltype.Usage, sqltype.Usage, error) {
+func resolveJSONArrayAggregateSignature(
+	b Binder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	operand Argument,
+	types []string,
+) (expr.Expr, sqltype.Usage, sqltype.Usage, error) {
 	var arg expr.Expr
 	var returning sqltype.Usage
 	var err error

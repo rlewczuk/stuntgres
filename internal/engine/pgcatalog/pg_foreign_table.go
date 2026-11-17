@@ -28,10 +28,25 @@ func capturePGForeignTable(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, roles := in.Catalog, in.Source, in.Roles
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.ForeignTableClassID}
-	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || view.Get(address) != source {
+	if in.CatalogOwner == nil ||
+		view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Address != address ||
+		view.Get(address) != source {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_table authority")
 	}
-	if source.Name() != "pg_foreign_table" || source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) || source.RelationKind != catalog.CatalogRelation || source.VirtualView || source.CatalogView || len(source.Columns) != 3 || len(source.Attributes) != 3 || len(source.ColumnMeta.CatalogAttributes) != 3 {
+	if source.Name() != "pg_foreign_table" ||
+		source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
+		source.RelationKind != catalog.CatalogRelation ||
+		source.VirtualView ||
+		source.CatalogView ||
+		len(source.Columns) != 3 ||
+		len(source.Attributes) != 3 ||
+		len(source.ColumnMeta.CatalogAttributes) != 3 {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_table source")
 	}
 	for i, field := range pgForeignTableColumns {
@@ -48,7 +63,15 @@ func capturePGForeignTable(in Input) ([][]sqltype.Value, error) {
 		if fact.NotNull != !field.Nullable || fact.Dimensions != field.Dimensions || fact.Collation != usage.Collation.ID {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_table attribute facts")
 		}
-		if column.Name != field.Name || column.Usage != usage || column.Usage.Typmod != -1 || column.Nullable != field.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != field.Dimensions || column.OriginTable != uint32(address.ObjectID) || column.OriginAttribute != int16(i+1) || source.Attributes[i] != int32(i+1) {
+		if column.Name != field.Name ||
+			column.Usage != usage ||
+			column.Usage.Typmod != -1 ||
+			column.Nullable != field.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != field.Dimensions ||
+			column.OriginTable != uint32(address.ObjectID) ||
+			column.OriginAttribute != int16(i+1) ||
+			source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_table shape")
 		}
 	}
@@ -72,10 +95,18 @@ func capturePGForeignTable(in Input) ([][]sqltype.Value, error) {
 			continue
 		}
 		a := relation.Address()
-		if a.ClassID != ids.RelationClassID || a.ObjectID == 0 || a.SubID != 0 || relation.Revision() == 0 || view.Get(a) != relation || view.NameAddress(catalog.DescriptorNameKey(relation)) != a {
+		if a.ClassID != ids.RelationClassID ||
+			a.ObjectID == 0 ||
+			a.SubID != 0 ||
+			relation.Revision() == 0 ||
+			view.Get(a) != relation ||
+			view.NameAddress(catalog.DescriptorNameKey(relation)) != a {
 			return nil, fmt.Errorf("stuntgres: invalid foreign-table identity")
 		}
-		if _, ok := view.Namespace(relation.Namespace()); !ok || relation.Namespace().ClassID != ids.NamespaceClassID || relation.Namespace().ObjectID == 0 || relation.Namespace().SubID != 0 {
+		if _, ok := view.Namespace(relation.Namespace()); !ok ||
+			relation.Namespace().ClassID != ids.NamespaceClassID ||
+			relation.Namespace().ObjectID == 0 ||
+			relation.Namespace().SubID != 0 {
 			return nil, fmt.Errorf("stuntgres: invalid foreign-table namespace")
 		}
 		if _, err := roles.Descriptor(relation.Owner); err != nil {

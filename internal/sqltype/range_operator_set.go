@@ -7,7 +7,11 @@ import (
 )
 
 func rangeFromBounds(lower, upper rangeDatum) rangeDatum {
-	return rangeDatum{lower: lower.lower, upper: upper.upper, flags: lower.flags&(rangeLowerInclusive|rangeLowerUnbounded) | upper.flags&(rangeUpperInclusive|rangeUpperUnbounded)}
+	return rangeDatum{
+		lower: lower.lower,
+		upper: upper.upper,
+		flags: lower.flags&(rangeLowerInclusive|rangeLowerUnbounded) | upper.flags&(rangeUpperInclusive|rangeUpperUnbounded),
+	}
 }
 func (r *Descriptor) unionRanges(ctx context.Context, a, b rangeDatum, env InputEnvironment) (rangeDatum, error) {
 	lo, hi := a, a

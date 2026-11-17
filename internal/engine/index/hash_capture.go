@@ -43,7 +43,12 @@ func CaptureHashIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sourc
 	}
 	a := leaf.Ref.Address
 	store := data.GenerationAt(a)
-	if store == nil || store != in.Relations[a] || data.FrontierAt(a) != in.Commit || data.Deleted[a] != nil || len(source.Committed) != len(store.Versions) || data.Ends[a] != store.Ends {
+	if store == nil ||
+		store != in.Relations[a] ||
+		data.FrontierAt(a) != in.Commit ||
+		data.Deleted[a] != nil ||
+		len(source.Committed) != len(store.Versions) ||
+		data.Ends[a] != store.Ends {
 		return nil
 	}
 	for address, carrier := range in.Roots {
@@ -86,7 +91,10 @@ func CaptureHashIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sourc
 		} else if owner := data.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			return fmt.Errorf("stuntgres: missing captured index method factory")
 		}
-		source.HashIndexes = append(source.HashIndexes, exec.CapturedHashIndex{Address: address, Name: idx.Name(), Definition: idx.SQLIndex, Root: root, Usage: usage})
+		source.HashIndexes = append(
+			source.HashIndexes,
+			exec.CapturedHashIndex{Address: address, Name: idx.Name(), Definition: idx.SQLIndex, Root: root, Usage: usage},
+		)
 	}
 	slices.SortFunc(source.HashIndexes, func(a, b exec.CapturedHashIndex) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
 	return nil

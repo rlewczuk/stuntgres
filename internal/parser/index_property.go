@@ -36,7 +36,9 @@ func firstDefaultIndexProperty(raw Expr) (Position, bool) {
 	case FunctionExpr:
 		if len(e.Name.Parts) != 0 {
 			name := e.Name.Parts[len(e.Name.Parts)-1].Text
-			if strings.EqualFold(name, "pg_indexam_has_property") || strings.EqualFold(name, "pg_index_has_property") || strings.EqualFold(name, "pg_index_column_has_property") {
+			if strings.EqualFold(name, "pg_indexam_has_property") ||
+				strings.EqualFold(name, "pg_index_has_property") ||
+				strings.EqualFold(name, "pg_index_column_has_property") {
 				return e.Pos, true
 			}
 		}

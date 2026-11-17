@@ -32,7 +32,14 @@ func RecipeEvaluation(evaluation *exec.Context, dependencies []ids.ObjectRef, pa
 	return local
 }
 
-func PrepareIndexRecipe(evaluation *exec.Context, expression expr.Expr, dependencies []ids.ObjectRef, parent *catalog.Relation, admission *exec.RoutineProgram, executable bool) (expr.Expr, error) {
+func PrepareIndexRecipe(
+	evaluation *exec.Context,
+	expression expr.Expr,
+	dependencies []ids.ObjectRef,
+	parent *catalog.Relation,
+	admission *exec.RoutineProgram,
+	executable bool,
+) (expr.Expr, error) {
 	if err := exec.BeginRoutineInitialization(evaluation); err != nil {
 		return nil, err
 	}
@@ -55,7 +62,13 @@ func PrepareIndexRecipe(evaluation *exec.Context, expression expr.Expr, dependen
 
 // SQL constant planning is demanded by the first real tuple, before predicate
 // truth. Nonconstant key initialization still waits for a true predicate.
-func (p *ExecutionPreparation) prepareConstants(evaluation *exec.Context, parent *catalog.Relation, definition *catalog.IndexDefinition, ordering *Ordering, hash *storage.HashBinding) error {
+func (p *ExecutionPreparation) prepareConstants(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	definition *catalog.IndexDefinition,
+	ordering *Ordering,
+	hash *storage.HashBinding,
+) error {
 	if ordering != nil {
 		ordering.BorrowSupport(evaluation)
 	}
@@ -131,7 +144,13 @@ func (p *ExecutionPreparation) keyProgram(i int, ordering *Ordering, hash *stora
 	return p.Ordinary[i]
 }
 
-func (p *ExecutionPreparation) PrepareKeys(evaluation *exec.Context, parent *catalog.Relation, definition *catalog.IndexDefinition, ordering *Ordering, hash *storage.HashBinding) error {
+func (p *ExecutionPreparation) PrepareKeys(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	definition *catalog.IndexDefinition,
+	ordering *Ordering,
+	hash *storage.HashBinding,
+) error {
 	if ordering != nil {
 		ordering.BorrowSupport(evaluation)
 	}
@@ -162,7 +181,14 @@ func (p *ExecutionPreparation) PrepareOrdinaryKeys(evaluation *exec.Context, par
 // Shared build/maintenance/private-admission contract:
 // absent includes; only TRUE includes; errors and cancellation veto publication.
 // The caller owns the evaluation frame and row, with no per-row allocation.
-func (p *ExecutionPreparation) PredicateMatches(evaluation *exec.Context, parent *catalog.Relation, definition *catalog.IndexDefinition, row []sqltype.Value, ordering *Ordering, hash *storage.HashBinding) (bool, error) {
+func (p *ExecutionPreparation) PredicateMatches(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	definition *catalog.IndexDefinition,
+	row []sqltype.Value,
+	ordering *Ordering,
+	hash *storage.HashBinding,
+) (bool, error) {
 	if err := exec.EvaluationContext(evaluation); err != nil {
 		return false, err
 	}
@@ -210,7 +236,12 @@ func (p *ExecutionPreparation) PredicateMatches(evaluation *exec.Context, parent
 	return truth == plan.True, err
 }
 
-func (p *ExecutionPreparation) keyEvaluation(evaluation *exec.Context, parent *catalog.Relation, definition *catalog.IndexDefinition, ordinal int) exec.Context {
+func (p *ExecutionPreparation) keyEvaluation(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	definition *catalog.IndexDefinition,
+	ordinal int,
+) exec.Context {
 	local := RecipeEvaluation(evaluation, definition.Keys[ordinal].Derived.Dependencies, parent)
 	local.InitializationPhase = exec.IndexRecipeInitialization
 	if p.keyInitializations != nil {
@@ -221,7 +252,15 @@ func (p *ExecutionPreparation) keyEvaluation(evaluation *exec.Context, parent *c
 
 // ExtractKey borrows only this operation's prepared expression instance. The
 // immutable HashBinding and published storage roots retain no runtime proof.
-func (p *ExecutionPreparation) ExtractKey(slot int, expression expr.Expr, values []sqltype.Value, evaluation *exec.Context, parent *catalog.Relation, definition *catalog.IndexDefinition, ordinal int) (sqltype.Value, error) {
+func (p *ExecutionPreparation) ExtractKey(
+	slot int,
+	expression expr.Expr,
+	values []sqltype.Value,
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	definition *catalog.IndexDefinition,
+	ordinal int,
+) (sqltype.Value, error) {
 	if slot >= 0 {
 		return values[slot], nil
 	}

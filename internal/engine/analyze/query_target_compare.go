@@ -97,14 +97,33 @@ func (c *QueryTargetComparison) order(b *Binder, a, d []plan.SortKey) bool {
 	}
 	for i, k := range a {
 		o := d[i]
-		if k.Comparison != o.Comparison || k.OutputOrdinal != o.OutputOrdinal || k.TargetIdentity != o.TargetIdentity || k.Slot != o.Slot || k.Cache != o.Cache || k.Desc != o.Desc || k.NullsFirst != o.NullsFirst || k.Output != o.Output || k.PeerDemand != o.PeerDemand || !b.sameGroupExpressionIn(k.Expression, o.Expression, c) {
+		if k.Comparison != o.Comparison ||
+			k.OutputOrdinal != o.OutputOrdinal ||
+			k.TargetIdentity != o.TargetIdentity ||
+			k.Slot != o.Slot ||
+			k.Cache != o.Cache ||
+			k.Desc != o.Desc ||
+			k.NullsFirst != o.NullsFirst ||
+			k.Output != o.Output ||
+			k.PeerDemand != o.PeerDemand ||
+			!b.sameGroupExpressionIn(k.Expression, o.Expression, c) {
 			return false
 		}
 	}
 	return true
 }
 func (c *QueryTargetComparison) window(b *Binder, a, d plan.WindowSpec) bool {
-	return a.Definition == d.Definition && a.Explicit == d.Explicit && a.Frame.Unit == d.Frame.Unit && a.Frame.Exclusion == d.Frame.Exclusion && a.Frame.Start.Kind == d.Frame.Start.Kind && a.Frame.End.Kind == d.Frame.End.Kind && b.sameGroupExpressionIn(a.Frame.Start.Offset, d.Frame.Start.Offset, c) && b.sameGroupExpressionIn(a.Frame.End.Offset, d.Frame.End.Offset, c) && len(a.Grouping) == len(d.Grouping) && c.expressions(b, a.Partition, d.Partition) && c.order(b, a.Order, d.Order)
+	return a.Definition == d.Definition &&
+		a.Explicit == d.Explicit &&
+		a.Frame.Unit == d.Frame.Unit &&
+		a.Frame.Exclusion == d.Frame.Exclusion &&
+		a.Frame.Start.Kind == d.Frame.Start.Kind &&
+		a.Frame.End.Kind == d.Frame.End.Kind &&
+		b.sameGroupExpressionIn(a.Frame.Start.Offset, d.Frame.Start.Offset, c) &&
+		b.sameGroupExpressionIn(a.Frame.End.Offset, d.Frame.End.Offset, c) &&
+		len(a.Grouping) == len(d.Grouping) &&
+		c.expressions(b, a.Partition, d.Partition) &&
+		c.order(b, a.Order, d.Order)
 }
 
 // Match logical policies and typed semantic expressions, not presentation ASTs,
@@ -160,15 +179,26 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 		return true
 	case *plan.SetProjectNode:
 		o, ok := d.(*plan.SetProjectNode)
-		if !ok || n.BaseWidth != o.BaseWidth || n.MarkerWidth != o.MarkerWidth ||
-			len(n.Calls) != len(o.Calls) || !slices.Equal(n.CallSlots, o.CallSlots) || !slices.Equal(n.ScalarSlots, o.ScalarSlots) || !slices.Equal(n.Steps, o.Steps) || !c.expressions(b, n.Scalars, o.Scalars) {
+		if !ok ||
+			n.BaseWidth != o.BaseWidth ||
+			n.MarkerWidth != o.MarkerWidth ||
+			len(n.Calls) != len(o.Calls) ||
+			!slices.Equal(n.CallSlots, o.CallSlots) ||
+			!slices.Equal(n.ScalarSlots, o.ScalarSlots) ||
+			!slices.Equal(n.Steps, o.Steps) ||
+			!c.expressions(b, n.Scalars, o.Scalars) {
 			return false
 		}
 		if (n.Template == nil) != (o.Template == nil) {
 			return false
 		}
-		if n.Template != nil && (n.Template.Attempts != o.Template.Attempts || !slices.Equal(n.Template.Steps, o.Template.Steps) || !slices.Equal(n.Template.ScalarRequests, o.Template.ScalarRequests) || !c.expressions(b, n.Template.Expressions, o.Template.Expressions) ||
-			!c.expressions(b, n.Template.Origins, o.Template.Origins) || !c.expressions(b, n.Template.Scalars, o.Template.Scalars)) {
+		if n.Template != nil &&
+			(n.Template.Attempts != o.Template.Attempts ||
+				!slices.Equal(n.Template.Steps, o.Template.Steps) ||
+				!slices.Equal(n.Template.ScalarRequests, o.Template.ScalarRequests) ||
+				!c.expressions(b, n.Template.Expressions, o.Template.Expressions) ||
+				!c.expressions(b, n.Template.Origins, o.Template.Origins) ||
+				!c.expressions(b, n.Template.Scalars, o.Template.Scalars)) {
 			return false
 		}
 		for i, call := range n.Calls {
@@ -233,25 +263,52 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 		}
 	case *plan.LimitNode:
 		o, ok := d.(*plan.LimitNode)
-		if !ok || n.WithTies != o.WithTies || n.PresenceOnly != o.PresenceOnly || !same(n.Offset, o.Offset) || !same(n.Count, o.Count) || !c.order(b, n.PeerKeys, o.PeerKeys) {
+		if !ok ||
+			n.WithTies != o.WithTies ||
+			n.PresenceOnly != o.PresenceOnly ||
+			!same(n.Offset, o.Offset) ||
+			!same(n.Count, o.Count) ||
+			!c.order(b, n.PeerKeys, o.PeerKeys) {
 			return false
 		}
 	case *plan.JoinNode:
 		o, ok := d.(*plan.JoinNode)
-		if !ok || n.Kind != o.Kind || n.LeftWidth != o.LeftWidth || n.RightWidth != o.RightWidth || n.CorrelatedRight != o.CorrelatedRight || n.CorrelationPrefix != o.CorrelationPrefix || n.CorrelationIdentityPrefix != o.CorrelationIdentityPrefix || !c.correlations(n.Correlations, o.Correlations) || !same(n.Predicate, o.Predicate) || !c.expressions(b, n.Merges, o.Merges) {
+		if !ok ||
+			n.Kind != o.Kind ||
+			n.LeftWidth != o.LeftWidth ||
+			n.RightWidth != o.RightWidth ||
+			n.CorrelatedRight != o.CorrelatedRight ||
+			n.CorrelationPrefix != o.CorrelationPrefix ||
+			n.CorrelationIdentityPrefix != o.CorrelationIdentityPrefix ||
+			!c.correlations(n.Correlations, o.Correlations) ||
+			!same(n.Predicate, o.Predicate) ||
+			!c.expressions(b, n.Merges, o.Merges) {
 			return false
 		}
 	case *plan.DerivedNode:
 		o, ok := d.(*plan.DerivedNode)
-		if !ok || n.Lateral != o.Lateral || !c.correlations(n.Correlations, o.Correlations) || !slices.Equal(n.Demand, o.Demand) || (n.Query == nil) != (o.Query == nil) || !c.cte(b, n.CTE, o.CTE, n.Query, o.Query) {
+		if !ok ||
+			n.Lateral != o.Lateral ||
+			!c.correlations(n.Correlations, o.Correlations) ||
+			!slices.Equal(n.Demand, o.Demand) ||
+			(n.Query == nil) != (o.Query == nil) ||
+			!c.cte(b, n.CTE, o.CTE, n.Query, o.Query) {
 			return false
 		}
-		if n.Query != nil && (n.Query.RegclassOutput != o.Query.RegclassOutput || n.Query.VisibilitySnapshot != o.Query.VisibilitySnapshot || n.Query.ExportRoots != o.Query.ExportRoots) {
+		if n.Query != nil &&
+			(n.Query.RegclassOutput != o.Query.RegclassOutput ||
+				n.Query.VisibilitySnapshot != o.Query.VisibilitySnapshot ||
+				n.Query.ExportRoots != o.Query.ExportRoots) {
 			return false
 		}
 	case *plan.SetNode:
 		o, ok := d.(*plan.SetNode)
-		if !ok || n.Operation != o.Operation || n.All != o.All || len(n.Grouping) != len(o.Grouping) || !c.expressions(b, n.LeftExpressions, o.LeftExpressions) || !c.expressions(b, n.RightExpressions, o.RightExpressions) {
+		if !ok ||
+			n.Operation != o.Operation ||
+			n.All != o.All ||
+			len(n.Grouping) != len(o.Grouping) ||
+			!c.expressions(b, n.LeftExpressions, o.LeftExpressions) ||
+			!c.expressions(b, n.RightExpressions, o.RightExpressions) {
 			return false
 		}
 	case *plan.RowLockNode:
@@ -261,7 +318,15 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 		}
 	case *plan.AggregateNode:
 		o, ok := d.(*plan.AggregateNode)
-		if !ok || n.GroupingActive != o.GroupingActive || n.PresenceOnly != o.PresenceOnly || len(n.Grouping) != len(o.Grouping) || len(n.Sets) != len(o.Sets) || len(n.Calls) != len(o.Calls) || len(n.Dependencies) != len(o.Dependencies) || !c.expressions(b, n.Keys, o.Keys) || !c.expressions(b, n.Dependent, o.Dependent) {
+		if !ok ||
+			n.GroupingActive != o.GroupingActive ||
+			n.PresenceOnly != o.PresenceOnly ||
+			len(n.Grouping) != len(o.Grouping) ||
+			len(n.Sets) != len(o.Sets) ||
+			len(n.Calls) != len(o.Calls) ||
+			len(n.Dependencies) != len(o.Dependencies) ||
+			!c.expressions(b, n.Keys, o.Keys) ||
+			!c.expressions(b, n.Dependent, o.Dependent) {
 			return false
 		}
 		for i, set := range n.Sets {
@@ -271,13 +336,27 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 		}
 		for i, proof := range n.Dependencies {
 			other := o.Dependencies[i]
-			if proof.Parent != other.Parent || proof.Constraint != other.Constraint || !c.SameFrame(proof.Frame, other.Frame) || !c.PairOccurrence(proof.Occurrence, other.Occurrence) || !slices.Equal(proof.Attributes, other.Attributes) {
+			if proof.Parent != other.Parent ||
+				proof.Constraint != other.Constraint ||
+				!c.SameFrame(proof.Frame, other.Frame) ||
+				!c.PairOccurrence(proof.Occurrence, other.Occurrence) ||
+				!slices.Equal(proof.Attributes, other.Attributes) {
 				return false
 			}
 		}
 		for i, call := range n.Calls {
 			other := o.Calls[i]
-			if call.Routine != other.Routine || !plan.SameIntaggIdentity(call.Procedure, call.Ref, other.Procedure, other.Ref) || call.Operation != other.Operation || call.IncludeNulls != other.IncludeNulls || call.Provider.ResultUsage() != other.Provider.ResultUsage() || call.StageWidth != other.StageWidth || len(call.Distinct) != len(other.Distinct) || !c.expressions(b, call.Arguments, other.Arguments) || !c.expressions(b, call.Direct, other.Direct) || !same(call.Filter, other.Filter) || !c.order(b, call.Order, other.Order) {
+			if call.Routine != other.Routine ||
+				!plan.SameIntaggIdentity(call.Procedure, call.Ref, other.Procedure, other.Ref) ||
+				call.Operation != other.Operation ||
+				call.IncludeNulls != other.IncludeNulls ||
+				call.Provider.ResultUsage() != other.Provider.ResultUsage() ||
+				call.StageWidth != other.StageWidth ||
+				len(call.Distinct) != len(other.Distinct) ||
+				!c.expressions(b, call.Arguments, other.Arguments) ||
+				!c.expressions(b, call.Direct, other.Direct) ||
+				!same(call.Filter, other.Filter) ||
+				!c.order(b, call.Order, other.Order) {
 				return false
 			}
 		}
@@ -296,7 +375,14 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 			if !c.expressions(b, call.Arguments, other.Arguments) {
 				return false
 			}
-			if call.Routine != other.Routine || !plan.SameIntaggIdentity(call.Procedure, call.Routine, other.Procedure, other.Routine) || call.Operation != other.Operation || !same(call.Argument, other.Argument) || !same(call.Ordinal, other.Ordinal) || !same(call.DefaultValue, other.DefaultValue) || !same(call.Expression, other.Expression) || !c.window(b, call.Spec, other.Spec) {
+			if call.Routine != other.Routine ||
+				!plan.SameIntaggIdentity(call.Procedure, call.Routine, other.Procedure, other.Routine) ||
+				call.Operation != other.Operation ||
+				!same(call.Argument, other.Argument) ||
+				!same(call.Ordinal, other.Ordinal) ||
+				!same(call.DefaultValue, other.DefaultValue) ||
+				!same(call.Expression, other.Expression) ||
+				!c.window(b, call.Spec, other.Spec) {
 				return false
 			}
 		}
@@ -322,10 +408,21 @@ func (c *QueryTargetComparison) cte(b *Binder, a, d *plan.CTEDefinition, left, r
 	if a.Mutation != nil || d.Mutation != nil {
 		return a == d
 	}
-	if !c.SameFrame(a.Owner, d.Owner) || a.References != d.References || a.Hint != d.Hint || a.Volatile != d.Volatile || a.Recursive != d.Recursive || a.Name != d.Name || a.UserWidth != d.UserWidth || a.Search != d.Search || a.Cycle != d.Cycle || !slices.Equal(a.Schema, d.Schema) || (a.Query == nil) != (d.Query == nil) {
+	if !c.SameFrame(a.Owner, d.Owner) ||
+		a.References != d.References ||
+		a.Hint != d.Hint ||
+		a.Volatile != d.Volatile ||
+		a.Recursive != d.Recursive ||
+		a.Name != d.Name ||
+		a.UserWidth != d.UserWidth ||
+		a.Search != d.Search ||
+		a.Cycle != d.Cycle ||
+		!slices.Equal(a.Schema, d.Schema) ||
+		(a.Query == nil) != (d.Query == nil) {
 		return false
 	}
-	if a.Query != nil && (a.Query.RegclassOutput != d.Query.RegclassOutput || a.Query.VisibilitySnapshot != d.Query.VisibilitySnapshot || a.Query.ExportRoots != d.Query.ExportRoots) {
+	if a.Query != nil &&
+		(a.Query.RegclassOutput != d.Query.RegclassOutput || a.Query.VisibilitySnapshot != d.Query.VisibilitySnapshot || a.Query.ExportRoots != d.Query.ExportRoots) {
 		return false
 	}
 	c.ctes = append(c.ctes, [2]*plan.CTEDefinition{a, d})

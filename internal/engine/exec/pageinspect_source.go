@@ -39,7 +39,9 @@ func (c *Context) openPageinspectVPC(n plan.InstalledPageinspectExpr) (expr.Sour
 	if input.null && n.Procedure.Strict {
 		return expr.OwnedSource(n.Usage.Type, nil), nil
 	}
-	return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, State: &pageinspectSource{input: input, member: n.Member}, Advance: nextPageinspectSource}), nil
+	return expr.NewSourceCursor(
+		expr.SourceCursor{Type: n.Usage.Type, State: &pageinspectSource{input: input, member: n.Member}, Advance: nextPageinspectSource},
+	), nil
 }
 func (c *Context) AdvancePageinspect(n plan.InstalledPageinspectExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil || !pageinspectVPC(n.Member) {

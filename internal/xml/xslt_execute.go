@@ -66,7 +66,15 @@ func applyXSLT(ctx context.Context, program *xsltProgram, source *document, pair
 	if err != nil {
 		return nil, err
 	}
-	r := &xsltRuntime{program: program, frame: f, source: f.tree, user: make(map[string]xpathValue), globals: make(map[string]xpathValue), globalState: make(map[string]uint8), keysBuilding: make(map[string]bool)}
+	r := &xsltRuntime{
+		program:      program,
+		frame:        f,
+		source:       f.tree,
+		user:         make(map[string]xpathValue),
+		globals:      make(map[string]xpathValue),
+		globalState:  make(map[string]uint8),
+		keysBuilding: make(map[string]bool),
+	}
 	r.registrations = []*xsltDocumentInfo{{tree: f.tree, keys: make(map[string]map[string][]*xpathNode)}}
 	f.environment = &xsltEnvironment{runtime: r, current: f.node}
 	r.stripWhitespace()
@@ -127,7 +135,9 @@ func (r *xsltRuntime) stripWhitespace() {
 		strip, priority, order := false, -2.0, -1
 		for _, rule := range r.program.spaces {
 			name := rule.name
-			if (name.URI == "*" || name.URI == n.uri) && (name.Local == "*" || name.Local == n.local) && (rule.priority > priority || rule.priority == priority && rule.order > order) {
+			if (name.URI == "*" || name.URI == n.uri) &&
+				(name.Local == "*" || name.Local == n.local) &&
+				(rule.priority > priority || rule.priority == priority && rule.order > order) {
 				strip, priority, order = rule.strip, rule.priority, rule.order
 			}
 		}
@@ -438,7 +448,10 @@ func (r *xsltRuntime) run(stack []xsltTask) error {
 			r.appendResult(c.target, &xsltResultNode{Kind: xsltResultText, Value: value, DisableEscaping: xsltAttribute(i, "disable-output-escaping") == "yes"})
 		case "value-of":
 			value := r.evaluate(i, i.expressions["select"], c)
-			r.appendResult(c.target, &xsltResultNode{Kind: xsltResultText, Value: f.string(value), DisableEscaping: xsltAttribute(i, "disable-output-escaping") == "yes"})
+			r.appendResult(
+				c.target,
+				&xsltResultNode{Kind: xsltResultText, Value: f.string(value), DisableEscaping: xsltAttribute(i, "disable-output-escaping") == "yes"},
+			)
 		case "copy-of":
 			value := r.evaluate(i, i.expressions["select"], c)
 			switch value.kind {

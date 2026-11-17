@@ -135,7 +135,11 @@ func (n Identity) Validate() error {
 	if n.Kind == IdentitySystemUser {
 		typ = sqltype.Text
 	}
-	if n.Usage.Type == nil || n.Usage.Type.ID() != typ || n.Usage != n.Usage.Type.Usage() || n.Property != (expr.Properties{Volatility: expr.Stable}) || n.UnknownNull {
+	if n.Usage.Type == nil ||
+		n.Usage.Type.ID() != typ ||
+		n.Usage != n.Usage.Type.Usage() ||
+		n.Property != (expr.Properties{Volatility: expr.Stable}) ||
+		n.UnknownNull {
 		return fmt.Errorf("stuntgres: invalid deparse identity metadata")
 	}
 	return nil

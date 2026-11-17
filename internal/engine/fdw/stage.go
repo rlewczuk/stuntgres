@@ -98,7 +98,13 @@ func StageDDL(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.In
 
 // stageDefinition stages CREATE or ALTER of target. successor is the
 // resolved new owner of ALTER ... OWNER TO.
-func stageDefinition(h table.Host, auth ddl.Authority, s *parser.ForeignDDL, target stageTarget, successor authorization.PrincipalRef) ([]Validation, []ids.ObjectAddress, error) {
+func stageDefinition(
+	h table.Host,
+	auth ddl.Authority,
+	s *parser.ForeignDDL,
+	target stageTarget,
+	successor authorization.PrincipalRef,
+) ([]Validation, []ids.ObjectAddress, error) {
 	view := h.AccessView(auth)
 	class, name, role, server, wrapper := target.class, target.name, target.role, target.server, target.wrapper
 	old, _ := Find(view.Catalog, class, name)
@@ -154,7 +160,13 @@ func stageDefinition(h table.Host, auth ddl.Authority, s *parser.ForeignDDL, tar
 				seen, address, signature = &validatorSet, &next.Validator, catalog.ForeignValidatorSignature
 			}
 			if *seen {
-				return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "conflicting or redundant options", Position: strconv.Itoa(option.Pos.Character)}
+				return nil, nil, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42601",
+					Message:             "conflicting or redundant options",
+					Position:            strconv.Itoa(option.Pos.Character),
+				}
 			}
 			*seen = true
 			p, er := handlerProcedure(h, auth, option.Function, signature)
@@ -260,10 +272,26 @@ func stageDefinition(h table.Host, auth ddl.Authority, s *parser.ForeignDDL, tar
 	ddl.RecordCommand(h.Stage(), tag, next.Address())
 	if s.Action == "alter" && class == ids.ForeignWrapperClassID {
 		if handlerSet {
-			h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: "changing the foreign-data wrapper handler can change behavior of existing foreign tables"})
+			h.EmitNotice(
+				session.LevelWarning,
+				sqlstate.Error{
+					Severity:            "WARNING",
+					SeverityUnlocalized: "WARNING",
+					Code:                "01000",
+					Message:             "changing the foreign-data wrapper handler can change behavior of existing foreign tables",
+				},
+			)
 		}
 		if validatorSet && next.Validator != (ids.ObjectAddress{}) {
-			h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: "changing the foreign-data wrapper validator can cause the options for dependent objects to become invalid"})
+			h.EmitNotice(
+				session.LevelWarning,
+				sqlstate.Error{
+					Severity:            "WARNING",
+					SeverityUnlocalized: "WARNING",
+					Code:                "01000",
+					Message:             "changing the foreign-data wrapper validator can cause the options for dependent objects to become invalid",
+				},
+			)
 		}
 	}
 	return jobs, nil, nil

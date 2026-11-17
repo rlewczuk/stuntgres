@@ -65,7 +65,15 @@ func (e RegexpSet) EvalSet(c expr.Context) ([]sqltype.Value, error) {
 	valuesOut, err := e.Plan.EvaluateSet(c.FunctionContext(), values, c.FunctionRegexExecution())
 	return valuesOut, e.citextError(c, err)
 }
-func newRegexpCall(info expr.Info, name string, args []expr.Expr, writtenSlots [7]uint8, labels [7]string, collation sqltype.CollationRef, conflict bool) (RegexpCall, error) {
+func newRegexpCall(
+	info expr.Info,
+	name string,
+	args []expr.Expr,
+	writtenSlots [7]uint8,
+	labels [7]string,
+	collation sqltype.CollationRef,
+	conflict bool,
+) (RegexpCall, error) {
 	usages := make([]sqltype.Usage, len(args))
 	for i, arg := range args {
 		usages[i] = arg.ResultUsage()

@@ -238,7 +238,9 @@ func ChildSQL(ctx context.Context, catalogView catalog.Read, d *catalog.Relation
 	if d.Persistence == "unlogged" {
 		prefix = "CREATE UNLOGGED TABLE "
 	}
-	text.WriteString(prefix + qualified + " PARTITION OF " + catalog.QuoteIdentifier(catalogView.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(parent.Name()))
+	text.WriteString(
+		prefix + qualified + " PARTITION OF " + catalog.QuoteIdentifier(catalogView.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(parent.Name()),
+	)
 	var options strings.Builder
 	appendOption := func(option string) {
 		if options.Len() != 0 {

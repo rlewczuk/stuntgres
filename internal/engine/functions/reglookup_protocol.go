@@ -62,7 +62,14 @@ func (n RegLookup) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "RegLookup", Inputs: n.Children(), Form: expr.FormCall, Name: n.name(), Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{Validate: n.Validate}}, nil
+	return expr.Rendering{
+		Tree:   "RegLookup",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   n.name(),
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+		Replay: expr.Replay{Validate: n.Validate},
+	}, nil
 }
 
 func (n RegLookup) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {

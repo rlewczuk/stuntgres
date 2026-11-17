@@ -50,7 +50,12 @@ func findUtilityOperator(h DDLHost, auth ddl.Authority, s parser.OperatorSignatu
 		return nil, err
 	}
 	view := h.AccessView(auth).Catalog
-	key := catalog.Operator{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID}, Left: left, Right: right, ObjectName: s.Name.Parts[len(s.Name.Parts)-1].Text}
+	key := catalog.Operator{
+		ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID},
+		Left:          left,
+		Right:         right,
+		ObjectName:    s.Name.Parts[len(s.Name.Parts)-1].Text,
+	}
 	for _, namespace := range path {
 		key.ObjectNamespace = namespace
 		a := view.NameAddress(catalog.DescriptorNameKey(&key))

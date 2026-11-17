@@ -29,7 +29,13 @@ func (r FTSInput) EmptyQuery(ctx context.Context, text string) {
 	if (r.Op == nil && r.notice == nil) || ctx.Err() != nil {
 		return
 	}
-	n := sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: "text-search query doesn't contain lexemes: \"" + text + "\"", Context: r.portal}
+	n := sqlstate.Error{
+		Severity:            "NOTICE",
+		SeverityUnlocalized: "NOTICE",
+		Code:                "00000",
+		Message:             "text-search query doesn't contain lexemes: \"" + text + "\"",
+		Context:             r.portal,
+	}
 	if r.position > 0 {
 		n.Position = strconv.Itoa(r.position)
 	}

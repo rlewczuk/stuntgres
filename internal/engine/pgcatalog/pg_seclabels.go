@@ -19,7 +19,16 @@ func capturePGSeclabels(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source := in.Catalog, in.Source
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: SeclabelsOID}
-	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || !RegisteredSource(view, source) || view.Get(address) != source {
+	if in.CatalogOwner == nil ||
+		view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Address != address ||
+		!RegisteredSource(view, source) ||
+		view.Get(address) != source {
 		return nil, fmt.Errorf("stuntgres: foreign security labels view authority")
 	}
 	if len(source.Columns) != 8 || len(source.ColumnMeta.CatalogAttributes) != 8 {
@@ -46,7 +55,14 @@ func capturePGSeclabels(in Input) ([][]sqltype.Value, error) {
 			usage.Collation.ID = expected.Collation
 		}
 		fact := source.ColumnMeta.CatalogAttributes[i]
-		if !column.Nullable || !column.NullabilityKnown || column.Usage != usage || column.Usage.Typmod != -1 || column.DeclaredDimensions != 0 || fact.NotNull || fact.Dimensions != 0 || fact.Collation != usage.Collation.ID {
+		if !column.Nullable ||
+			!column.NullabilityKnown ||
+			column.Usage != usage ||
+			column.Usage.Typmod != -1 ||
+			column.DeclaredDimensions != 0 ||
+			fact.NotNull ||
+			fact.Dimensions != 0 ||
+			fact.Collation != usage.Collation.ID {
 			return nil, fmt.Errorf("stuntgres: invalid security labels view shape")
 		}
 	}
@@ -121,7 +137,9 @@ func securityLabelName(in Input, d catalog.Descriptor, sub int32) (kind, name st
 	if namespace.ObjectID != 0 {
 		visible := false
 		for _, schema := range in.TypeNamePath {
-			candidate := in.Catalog.NameAddress(ids.NameKey{ClassID: d.Address().ClassID, Namespace: schema, Name: d.Name(), Signature: catalog.DescriptorNameKey(d).Signature})
+			candidate := in.Catalog.NameAddress(
+				ids.NameKey{ClassID: d.Address().ClassID, Namespace: schema, Name: d.Name(), Signature: catalog.DescriptorNameKey(d).Signature},
+			)
 			if candidate.ObjectID != 0 {
 				visible = candidate == d.Address()
 				break

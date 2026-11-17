@@ -37,13 +37,18 @@ type ExtendedCollector struct {
 }
 
 func NewExtendedCollector(input ExtendedInput) (*ExtendedCollector, error) {
-	if input.Definition == nil || len(input.Columns) != input.Definition.Selection.DimensionLen() || input.Definition.Expressions.Len() != input.Definition.Selection.ExpressionLen() {
+	if input.Definition == nil ||
+		len(input.Columns) != input.Definition.Selection.DimensionLen() ||
+		input.Definition.Expressions.Len() != input.Definition.Selection.ExpressionLen() {
 		return nil, fmt.Errorf("invalid extended statistics layout")
 	}
 	c := &ExtendedCollector{input: input}
 	var err error
 	if strings.ContainsAny(input.Definition.Selection.Kinds(), "dfm") {
-		c.preparer, err = newNDistinctCollector(nDistinctInput{Key: input.Key, Definition: input.Definition, Columns: input.Columns, Type: input.Type}, strings.Contains(input.Definition.Selection.Kinds(), "d"))
+		c.preparer, err = newNDistinctCollector(
+			nDistinctInput{Key: input.Key, Definition: input.Definition, Columns: input.Columns, Type: input.Type},
+			strings.Contains(input.Definition.Selection.Kinds(), "d"),
+		)
 		if err != nil {
 			return nil, err
 		}

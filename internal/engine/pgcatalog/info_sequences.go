@@ -94,7 +94,20 @@ func captureInfoSequences(in Input) ([][]sqltype.Value, error) {
 		if options.Cycle {
 			cycle = "YES"
 		}
-		texts := [12]string{database, namespace.Name(), relation.Name(), name, "", "", "", strconv.FormatInt(options.Start, 10), strconv.FormatInt(options.Min, 10), strconv.FormatInt(options.Max, 10), strconv.FormatInt(options.Increment, 10), cycle}
+		texts := [12]string{
+			database,
+			namespace.Name(),
+			relation.Name(),
+			name,
+			"",
+			"",
+			"",
+			strconv.FormatInt(options.Start, 10),
+			strconv.FormatInt(options.Min, 10),
+			strconv.FormatInt(options.Max, 10),
+			strconv.FormatInt(options.Increment, 10),
+			cycle,
+		}
 		row := make([]sqltype.Value, 12)
 		for i, text := range texts {
 			typ := in.Source.Columns[i].Usage.Type

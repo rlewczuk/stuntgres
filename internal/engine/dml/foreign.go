@@ -58,7 +58,15 @@ func ExecuteForeign(h Host, in ForeignCommand) (outcome Outcome, err error) {
 	}
 	defer CompleteAfterStatement(h, b, event, &outcome, &err)
 	input, output := h.Environments()
-	state := &exec.State{Source: inputs, SourceMode: exec.SourceReusable, Parameters: parameters, Input: input, Output: output, Ctes: h.CTEInvocation(), Locking: inputs.Locks != nil}
+	state := &exec.State{
+		Source:     inputs,
+		SourceMode: exec.SourceReusable,
+		Parameters: parameters,
+		Input:      input,
+		Output:     output,
+		Ctes:       h.CTEInvocation(),
+		Locking:    inputs.Locks != nil,
+	}
 	state.Methods = h.AdmittedPlannerMethods()
 	state.CapturePlannerAdmission()
 	defer state.ReleaseMemberships()
@@ -415,7 +423,13 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 				if err != nil {
 					return Outcome{}, err
 				}
-				returned, present, err = m.Source.Wrapper.(catalog.ForeignUpdater).ExecForeignUpdate(ctx, m.CallbackRequest(), m.State, exec.CopyForeignCells(candidate.Identity), input)
+				returned, present, err = m.Source.Wrapper.(catalog.ForeignUpdater).ExecForeignUpdate(
+					ctx,
+					m.CallbackRequest(),
+					m.State,
+					exec.CopyForeignCells(candidate.Identity),
+					input,
+				)
 				if err != nil {
 					return Outcome{}, exec.ForeignCallbackError(err)
 				}
@@ -431,7 +445,13 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 				if exportErr != nil {
 					return Outcome{}, exportErr
 				}
-				returned, present, err = m.Source.Wrapper.(catalog.ForeignDeleter).ExecForeignDelete(ctx, m.CallbackRequest(), m.State, exec.CopyForeignCells(candidate.Identity), input)
+				returned, present, err = m.Source.Wrapper.(catalog.ForeignDeleter).ExecForeignDelete(
+					ctx,
+					m.CallbackRequest(),
+					m.State,
+					exec.CopyForeignCells(candidate.Identity),
+					input,
+				)
 			}
 			if err != nil {
 				return Outcome{}, exec.ForeignCallbackError(err)

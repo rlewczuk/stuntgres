@@ -42,7 +42,17 @@ func StageCreateSerials(h Host, auth ddl.Authority, relation *catalog.Relation, 
 		address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}
 		options.Owned = relation.Address()
 		options.Owned.SubID = relation.Attributes[slot]
-		d := sequence.NewRelation(sequence.RelationSpec{Address: address, Namespace: relation.Namespace(), Name: name, Revision: revision, Owner: relation.Owner, Columns: h.SequenceColumns(), Options: options})
+		d := sequence.NewRelation(
+			sequence.RelationSpec{
+				Address:   address,
+				Namespace: relation.Namespace(),
+				Name:      name,
+				Revision:  revision,
+				Owner:     relation.Owner,
+				Columns:   h.SequenceColumns(),
+				Options:   options,
+			},
+		)
 		d.Security.ACL = h.CreationACL(relation.Owner, relation.Namespace(), authorization.DefaultSequences)
 		if err := ddl.CreateCommand(h.Stage(), "CREATE SEQUENCE", d); err != nil {
 			return err

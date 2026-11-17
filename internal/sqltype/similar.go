@@ -63,7 +63,13 @@ type SimilarPlan struct {
 
 func BindSimilar(operator string, left, right, result Usage, collation CollationRef, conflict bool) (SimilarPlan, error) {
 	p := SimilarPlan{[2]Usage{left, right}, result, operator, collation, conflict}
-	if !left.Valid() || !right.Valid() || !result.Valid() || result.Type.ID() != Bool || (operator != "~" && operator != "!~") || right.Type.ID() != Text || (left.Type.ID() != Text && left.Type.ID() != Name && left.Type.ID() != BPChar) {
+	if !left.Valid() ||
+		!right.Valid() ||
+		!result.Valid() ||
+		result.Type.ID() != Bool ||
+		(operator != "~" && operator != "!~") ||
+		right.Type.ID() != Text ||
+		(left.Type.ID() != Text && left.Type.ID() != Name && left.Type.ID() != BPChar) {
 		return p, fmt.Errorf("invalid SIMILAR signature")
 	}
 	return p, nil
@@ -85,7 +91,13 @@ func (p SimilarPlan) Evaluate(ctx context.Context, a, b Value, state *PGRegexExe
 	}
 	if p.conflict {
 		state.Reset()
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for regular expression", Hint: "Use the COLLATE clause to set the collation explicitly."}
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P22",
+			Message:             "could not determine which collation to use for regular expression",
+			Hint:                "Use the COLLATE clause to set the collation explicitly.",
+		}
 	}
 	result, err := state.regexMatch(ctx, b.text, a.text, PGRegexOptions{}, p.collation, false)
 	if err != nil {
@@ -122,7 +134,13 @@ func (p SimilarEscapePlan) Evaluate(ctx context.Context, pattern, escape Value, 
 		_, width := utf8.DecodeRuneInString(escape.text)
 		if width != len(escape.text) {
 			state.Reset()
-			return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22025", Message: "invalid escape string", Hint: "Escape string must be empty or one character."}
+			return Value{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22025",
+				Message:             "invalid escape string",
+				Hint:                "Escape string must be empty or one character.",
+			}
 		}
 	}
 	translated, err := state.normalize(ctx, pattern.text, escape.text)

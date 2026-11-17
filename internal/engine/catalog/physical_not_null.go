@@ -64,7 +64,21 @@ func PhysicalNotNullStandaloneCause(cause *PhysicalNotNullCause) bool {
 			return false
 		}
 		for i, h := range cause.History {
-			if !h.Detached || h.Own != cause.RemovedNN || h.Check || h.Constraint == 0 || h.Lifetime == 0 || h.Parent.Domain() == nil || h.Parent.Epoch == 0 || h.Parent.Address.ClassID != ids.RelationClassID || h.Parent.Address.ObjectID == 0 || h.Parent.Address.SubID != 0 || h.Attribute <= 0 || h.Attribute > 1600 || h.Column == "" || h.Name == "" || h.Replayed != (h.Archive != 0) {
+			if !h.Detached ||
+				h.Own != cause.RemovedNN ||
+				h.Check ||
+				h.Constraint == 0 ||
+				h.Lifetime == 0 ||
+				h.Parent.Domain() == nil ||
+				h.Parent.Epoch == 0 ||
+				h.Parent.Address.ClassID != ids.RelationClassID ||
+				h.Parent.Address.ObjectID == 0 ||
+				h.Parent.Address.SubID != 0 ||
+				h.Attribute <= 0 ||
+				h.Attribute > 1600 ||
+				h.Column == "" ||
+				h.Name == "" ||
+				h.Replayed != (h.Archive != 0) {
 				return false
 			}
 			for _, previous := range cause.History[:i] {

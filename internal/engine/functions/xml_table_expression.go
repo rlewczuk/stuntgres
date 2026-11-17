@@ -28,7 +28,12 @@ func NewXMLTable(info expr.Info, raw *parser.XMLTable, args []expr.Expr, fields 
 	return e, e.ValidateStoredProvider()
 }
 func (e XMLTable) ValidateStoredProvider() error {
-	if e.Raw == nil || e.Usage.Type == nil || !e.Usage.Type.IsComposite() || len(e.Args) != len(e.Raw.Expressions()) || len(e.Fields) != e.Usage.Type.CompositeLen() || len(e.Fields) != len(e.Raw.Columns) {
+	if e.Raw == nil ||
+		e.Usage.Type == nil ||
+		!e.Usage.Type.IsComposite() ||
+		len(e.Args) != len(e.Raw.Expressions()) ||
+		len(e.Fields) != e.Usage.Type.CompositeLen() ||
+		len(e.Fields) != len(e.Raw.Columns) {
 		return fmt.Errorf("invalid XMLTABLE description")
 	}
 	for i, arg := range e.Args {
@@ -45,7 +50,11 @@ func (e XMLTable) ValidateStoredProvider() error {
 		return fmt.Errorf("invalid XMLTABLE document child")
 	}
 	for i, field := range e.Fields {
-		if field.Usage != e.Usage.Type.CompositeMember(i).Usage || field.Path < -1 || field.Path >= len(e.Args) || field.Default < -1 || field.Default >= len(e.Args) {
+		if field.Usage != e.Usage.Type.CompositeMember(i).Usage ||
+			field.Path < -1 ||
+			field.Path >= len(e.Args) ||
+			field.Default < -1 ||
+			field.Default >= len(e.Args) {
 			return fmt.Errorf("invalid XMLTABLE field")
 		}
 		if field.Path >= 0 && e.Args[field.Path].ResultUsage().Type.ID() != sqltype.Text {

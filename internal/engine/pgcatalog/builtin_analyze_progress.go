@@ -22,7 +22,14 @@ func analyzeProgressViewParts(pretty bool) []builtinViewPart {
 	text("    CASE ")
 	field("s", "param1")
 	text("\n")
-	for i, phase := range []string{"initializing", "acquiring sample rows", "acquiring inherited sample rows", "computing statistics", "computing extended statistics", "finalizing analyze"} {
+	for i, phase := range []string{
+		"initializing",
+		"acquiring sample rows",
+		"acquiring inherited sample rows",
+		"computing statistics",
+		"computing extended statistics",
+		"finalizing analyze",
+	} {
 		text("            WHEN " + strconv.Itoa(i) + " THEN '" + phase + "'::")
 		p = append(p, viewType("text"))
 		text("\n")

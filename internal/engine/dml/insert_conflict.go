@@ -144,7 +144,14 @@ func (c *InsertConflictState) Matches(parent *catalog.Relation, idx *catalog.Ind
 }
 
 func BindingForConflict(ref ids.ObjectRef, parent *catalog.Relation, action *InsertConflictState) analyze.Binding {
-	return analyze.Binding{Ref: ref, Relation: parent, Targets: action.Targets, Insert: analyze.InsertBinding{Conflict: action.InsertConflict}, QuerySources: action.Sources, Returning: action.Returning}
+	return analyze.Binding{
+		Ref:          ref,
+		Relation:     parent,
+		Targets:      action.Targets,
+		Insert:       analyze.InsertBinding{Conflict: action.InsertConflict},
+		QuerySources: action.Sources,
+		Returning:    action.Returning,
+	}
 }
 
 func (c *InsertConflictState) MarkAffected(row storage.RowVersion, slot int) {

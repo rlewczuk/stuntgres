@@ -30,10 +30,20 @@ type jsonpathNode struct {
 type jsonpathIndex struct{ from, to *jsonpathNode }
 
 func jsonpathDetail(code, detail string) error {
-	return sqlstate.SoftInputError(&sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: "invalid input syntax for type jsonpath", Detail: detail})
+	return sqlstate.SoftInputError(
+		&sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: "invalid input syntax for type jsonpath", Detail: detail},
+	)
 }
 func jsonpathUnicodeZero() error {
-	return sqlstate.SoftInputError(&sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P05", Message: "unsupported Unicode escape sequence", Detail: `\u0000 cannot be converted to text.`})
+	return sqlstate.SoftInputError(
+		&sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22P05",
+			Message:             "unsupported Unicode escape sequence",
+			Detail:              `\u0000 cannot be converted to text.`,
+		},
+	)
 }
 func (d *Descriptor) jsonpathInput(ctx context.Context, text string) (Value, error) {
 	p, err := parseJSONPath(ctx, text)

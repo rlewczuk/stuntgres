@@ -95,7 +95,12 @@ func CapturePgstattupleStats(ctx context.Context, c PgstattupleStatsCapture) (Pg
 		return fail()
 	}
 	if c.Index.SQLIndex.MethodIdentity() == catalog.GinMethod.OID() {
-		if c.Index.SQLIndex.Method != catalog.GinMethod || c.Root.Gin == nil || c.Root.Hash != nil || c.Root.Bloom != nil || len(c.Index.SQLIndex.Keys) == 0 || len(c.Root.Gin.Columns) != len(c.Index.SQLIndex.Keys) {
+		if c.Index.SQLIndex.Method != catalog.GinMethod ||
+			c.Root.Gin == nil ||
+			c.Root.Hash != nil ||
+			c.Root.Bloom != nil ||
+			len(c.Index.SQLIndex.Keys) == 0 ||
+			len(c.Root.Gin.Columns) != len(c.Index.SQLIndex.Keys) {
 			return fail()
 		}
 		for ordinal, key := range c.Index.SQLIndex.Keys {
@@ -306,5 +311,14 @@ func CompactHashLayout(ctx context.Context, live, dead int64) (PgstattupleStatsR
 		return stats, err
 	}
 	weight, capacity := 20*count, 8152*pages
-	return PgstattupleStatsResult{Version: 4, Buckets: 4, Overflow: pages - 4, Bitmap: 1, LiveItems: live, DeadItems: dead, Weight: weight, FreePercent: 100 * float64(capacity-weight) / float64(capacity)}, nil
+	return PgstattupleStatsResult{
+		Version:     4,
+		Buckets:     4,
+		Overflow:    pages - 4,
+		Bitmap:      1,
+		LiveItems:   live,
+		DeadItems:   dead,
+		Weight:      weight,
+		FreePercent: 100 * float64(capacity-weight) / float64(capacity),
+	}, nil
 }

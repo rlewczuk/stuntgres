@@ -107,7 +107,14 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 				if messageParser.err != nil {
 					return Result{}, nil, nil, messageParser.err
 				}
-				return Result{}, nil, nil, &EncodingError{Kind: InvalidEncodingName, Label: d.Encoding, SourceID: -1, DestinationID: 6, DestinationName: "UTF8", Message: message}
+				return Result{}, nil, nil, &EncodingError{
+					Kind:            InvalidEncodingName,
+					Label:           d.Encoding,
+					SourceID:        -1,
+					DestinationID:   6,
+					DestinationName: "UTF8",
+					Message:         message,
+				}
 			}
 		}
 		var errConvert error
@@ -116,7 +123,18 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 			return Result{}, nil, nil, errConvert
 		}
 	}
-	p := parser{ctx: ctx, s: input, requested: opts.Mode, effective: opts.Mode, line: 1, column: 1, replaceEntities: opts.Mode == Document, ignoreBlanks: policy.ignoreBlanks, policy: policy, spaceState: -1}
+	p := parser{
+		ctx:             ctx,
+		s:               input,
+		requested:       opts.Mode,
+		effective:       opts.Mode,
+		line:            1,
+		column:          1,
+		replaceEntities: opts.Mode == Document,
+		ignoreBlanks:    policy.ignoreBlanks,
+		policy:          policy,
+		spaceState:      -1,
+	}
 	if opts.InputKind == rawMemory {
 		if err := p.startRaw(); err != nil {
 			return Result{}, nil, nil, err
@@ -135,7 +153,13 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 		}
 		p.declaration = d
 		if detail != "" {
-			return Result{}, nil, p.events, &ParseError{Category: DeclarationError, RequestedMode: opts.Mode, EffectiveMode: opts.Mode, Declaration: d, DeclarationDetail: detail}
+			return Result{}, nil, p.events, &ParseError{
+				Category:          DeclarationError,
+				RequestedMode:     opts.Mode,
+				EffectiveMode:     opts.Mode,
+				Declaration:       d,
+				DeclarationDetail: detail,
+			}
 		}
 		p.base, p.i = d.End, d.End
 		p.fragmentInput = true
@@ -190,5 +214,13 @@ func parseConfigured(ctx context.Context, input string, opts Options, policy par
 	if opts.InputKind == rawMemory {
 		input = p.s
 	}
-	return Result{original: input, requested: opts.Mode, effective: p.effective, declaration: p.declaration, diagnostics: p.events, valid: true, rawInput: p.rawInfo}, p.tree, p.events, nil
+	return Result{
+		original:    input,
+		requested:   opts.Mode,
+		effective:   p.effective,
+		declaration: p.declaration,
+		diagnostics: p.events,
+		valid:       true,
+		rawInput:    p.rawInfo,
+	}, p.tree, p.events, nil
 }

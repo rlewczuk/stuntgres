@@ -27,7 +27,13 @@ type mergeReturningOutput struct {
 	Frame     []sqltype.Value
 }
 
-func (o *mergeReturningOutput) Project(b analyze.Binding, c *exec.Context, action parser.MergeAction, old, row, source []sqltype.Value, sourcePresent bool) error {
+func (o *mergeReturningOutput) Project(
+	b analyze.Binding,
+	c *exec.Context,
+	action parser.MergeAction,
+	old, row, source []sqltype.Value,
+	sourcePresent bool,
+) error {
 	if o == nil {
 		return nil
 	}

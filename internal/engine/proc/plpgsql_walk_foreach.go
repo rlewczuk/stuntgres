@@ -16,7 +16,16 @@ func (r *PLRun) foreach(in PLInstruction) (value sqltype.Value, flow PLFlow, err
 		return value, flow, PLRuntimeError(err, r.Definition, r.Host.Identity, raw.Source.Start, raw.Source.End, in.Syntax.Pos, plForeachAction, true)
 	}
 	failure := func(cause error) (sqltype.Value, PLFlow, error) {
-		return sqltype.Value{}, PLFlow{}, PLRuntimeError(cause, r.Definition, r.Host.Identity, raw.Source.Start, raw.Source.End, in.Syntax.Pos, plForeachAction, false)
+		return sqltype.Value{}, PLFlow{}, PLRuntimeError(
+			cause,
+			r.Definition,
+			r.Host.Identity,
+			raw.Source.Start,
+			raw.Source.End,
+			in.Syntax.Pos,
+			plForeachAction,
+			false,
+		)
 	}
 	if source.IsNull() {
 		return failure(plError("22004", "FOREACH expression must not be null"))

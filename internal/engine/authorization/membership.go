@@ -90,7 +90,14 @@ const (
 
 // Plan against original rows: matching and alternate ADMIN support must not
 // change merely because an earlier recipient already has a pending action.
-func planMembershipRevoke(ctx context.Context, edges []Membership, actions []membershipRevokeAction, role PrincipalRef, index int, adminOnly, cascade bool) error {
+func planMembershipRevoke(
+	ctx context.Context,
+	edges []Membership,
+	actions []membershipRevokeAction,
+	role PrincipalRef,
+	index int,
+	adminOnly, cascade bool,
+) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -129,7 +136,13 @@ func planMembershipRevoke(ctx context.Context, edges []Membership, actions []mem
 			continue
 		}
 		if !cascade {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "dependent privileges exist", Hint: "Use CASCADE to revoke them too."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "2BP01",
+				Message:             "dependent privileges exist",
+				Hint:                "Use CASCADE to revoke them too.",
+			}
 		}
 		if err := planMembershipRevoke(ctx, edges, actions, role, i, false, true); err != nil {
 			return err
@@ -138,7 +151,15 @@ func planMembershipRevoke(ctx context.Context, edges []Membership, actions []mem
 	return nil
 }
 
-func membershipGrantor(ctx context.Context, r Read, state RoleState, actor RoleDescriptor, target PrincipalRef, explicit *PrincipalRef, revoke bool) (PrincipalRef, error) {
+func membershipGrantor(
+	ctx context.Context,
+	r Read,
+	state RoleState,
+	actor RoleDescriptor,
+	target PrincipalRef,
+	explicit *PrincipalRef,
+	revoke bool,
+) (PrincipalRef, error) {
 	bootstrap := r.state.names["postgres"]
 	if explicit == nil {
 		if actor.Superuser {
@@ -175,7 +196,11 @@ func membershipGrantor(ctx context.Context, r Read, state RoleState, actor RoleD
 	}
 	if !revoke && grantor != bootstrap && !directRoleAdmin(r.state.edges, target, grantor) {
 		role, _ := r.Descriptor(target)
-		return PrincipalRef{}, roleDiagnostic("42501", fmt.Sprintf("permission denied to grant privileges as role \"%s\"", g.Name), fmt.Sprintf("The grantor must have the ADMIN option on role \"%s\".", role.Name))
+		return PrincipalRef{}, roleDiagnostic(
+			"42501",
+			fmt.Sprintf("permission denied to grant privileges as role \"%s\"", g.Name),
+			fmt.Sprintf("The grantor must have the ADMIN option on role \"%s\".", role.Name),
+		)
 	}
 	return grantor, nil
 }
@@ -219,7 +244,15 @@ func membershipAuthority(ctx context.Context, r Read, actor RoleDescriptor, targ
 
 // planMembership owns its edge slice. No partially checked candidate is ever
 // published, while PostgreSQL-compatible notices can precede a later error.
-func planMembership(ctx context.Context, r Read, state RoleState, s *parser.RoleMembership, owned bool, notices []sqlstate.Error, noticeEligible, warningEligible bool) ([]Membership, []sqlstate.Error, error) {
+func planMembership(
+	ctx context.Context,
+	r Read,
+	state RoleState,
+	s *parser.RoleMembership,
+	owned bool,
+	notices []sqlstate.Error,
+	noticeEligible, warningEligible bool,
+) ([]Membership, []sqlstate.Error, error) {
 	actor, err := r.Descriptor(state.CurrentUser)
 	if err != nil {
 		return nil, notices, err
@@ -361,7 +394,15 @@ func planMembership(ctx context.Context, r Read, state RoleState, s *parser.Role
 			if s.Revoke {
 				if found < 0 {
 					if warningEligible {
-						notices = append(notices, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: fmt.Sprintf("role \"%s\" has not been granted membership in role \"%s\" by role \"%s\"", memberName, roleName, grantorName)})
+						notices = append(
+							notices,
+							sqlstate.Error{
+								Severity:            "WARNING",
+								SeverityUnlocalized: "WARNING",
+								Code:                "01000",
+								Message:             fmt.Sprintf("role \"%s\" has not been granted membership in role \"%s\" by role \"%s\"", memberName, roleName, grantorName),
+							},
+						)
 					}
 					continue
 				}
@@ -393,7 +434,15 @@ func planMembership(ctx context.Context, r Read, state RoleState, s *parser.Role
 			if found >= 0 {
 				if edges[found] == edge {
 					if noticeEligible {
-						notices = append(notices, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf("role \"%s\" has already been granted membership in role \"%s\" by role \"%s\"", memberName, roleName, grantorName)})
+						notices = append(
+							notices,
+							sqlstate.Error{
+								Severity:            "NOTICE",
+								SeverityUnlocalized: "NOTICE",
+								Code:                "00000",
+								Message:             fmt.Sprintf("role \"%s\" has already been granted membership in role \"%s\" by role \"%s\"", memberName, roleName, grantorName),
+							},
+						)
 					}
 				}
 				edges[found] = edge
@@ -438,7 +487,14 @@ func planMembership(ctx context.Context, r Read, state RoleState, s *parser.Role
 	return edges, notices, nil
 }
 
-func MembershipCandidate(ctx context.Context, r Read, state RoleState, s *parser.RoleMembership, notices []sqlstate.Error, noticeEligible, warningEligible bool) (Root, bool, []sqlstate.Error, error) {
+func MembershipCandidate(
+	ctx context.Context,
+	r Read,
+	state RoleState,
+	s *parser.RoleMembership,
+	notices []sqlstate.Error,
+	noticeEligible, warningEligible bool,
+) (Root, bool, []sqlstate.Error, error) {
 	edges, notices, err := planMembership(ctx, r, state, s, false, notices, noticeEligible, warningEligible)
 	if err != nil {
 		return Root{}, false, notices, err

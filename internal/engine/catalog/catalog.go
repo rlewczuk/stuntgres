@@ -285,7 +285,14 @@ func (NamespaceProvider) Validate(v Read, d Descriptor) error {
 	a := d.Address()
 	key := DescriptorNameKey(d)
 	found := v.Lookup(key)
-	if d.Kind() != ids.NamespaceObject || a.ClassID != ids.NamespaceClassID || a.ObjectID == 0 || a.SubID != 0 || d.Revision() == 0 || d.Namespace() != (ids.ObjectAddress{}) || len(found) != 1 || found[0] != a {
+	if d.Kind() != ids.NamespaceObject ||
+		a.ClassID != ids.NamespaceClassID ||
+		a.ObjectID == 0 ||
+		a.SubID != 0 ||
+		d.Revision() == 0 ||
+		d.Namespace() != (ids.ObjectAddress{}) ||
+		len(found) != 1 ||
+		found[0] != a {
 		return fmt.Errorf("stuntgres: invalid namespace descriptor")
 	}
 	return nil

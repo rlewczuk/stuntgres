@@ -41,7 +41,18 @@ func completeCastRoutines(base []catalog.BuiltinRoutineDeclaration) []catalog.Bu
 			volatility = expr.Stable
 		}
 		byOID[id] = len(base)
-		base = append(base, catalog.BuiltinRoutineDeclaration{Identity: identity, Kind: catalog.FunctionRoutine, Result: result, Strict: true, Volatility: volatility, Parallel: 's', Providers: functions.CastRoutineProvider})
+		base = append(
+			base,
+			catalog.BuiltinRoutineDeclaration{
+				Identity:   identity,
+				Kind:       catalog.FunctionRoutine,
+				Result:     result,
+				Strict:     true,
+				Volatility: volatility,
+				Parallel:   's',
+				Providers:  functions.CastRoutineProvider,
+			},
+		)
 	}
 	for _, id := range []ids.OID{4280, 4283, 4295} {
 		identity, ok := catalog.BuiltinRoutineIdentityByOID(id)
@@ -52,7 +63,18 @@ func completeCastRoutines(base []catalog.BuiltinRoutineDeclaration) []catalog.Bu
 		if !ok {
 			panic("stuntgres: missing released multirange constructor result")
 		}
-		base = append(base, catalog.BuiltinRoutineDeclaration{Identity: identity, Kind: catalog.FunctionRoutine, Result: result, Strict: true, Volatility: expr.Immutable, Parallel: 's', Providers: functions.CastRoutineProvider})
+		base = append(
+			base,
+			catalog.BuiltinRoutineDeclaration{
+				Identity:   identity,
+				Kind:       catalog.FunctionRoutine,
+				Result:     result,
+				Strict:     true,
+				Volatility: expr.Immutable,
+				Parallel:   's',
+				Providers:  functions.CastRoutineProvider,
+			},
+		)
 	}
 	return base
 }

@@ -6,7 +6,11 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-func remapInstallation(i *catalog.Installation, mapping map[ids.ObjectAddress]ids.ObjectAddress, canonical func(catalog.Descriptor) catalog.Descriptor) *catalog.Installation {
+func remapInstallation(
+	i *catalog.Installation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	canonical func(catalog.Descriptor) catalog.Descriptor,
+) *catalog.Installation {
 	// Remapping must never turn an unsealed input into installation authority.
 	// Retain its invalid provenance so the normal candidate validation rejects it.
 	if i == nil || !i.Valid() {

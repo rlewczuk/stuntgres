@@ -39,7 +39,18 @@ func OverlapsInlineSafe(e functions.DatetimeOverlaps) bool {
 // boolean/CASE nodes cost zero; only function-backed work adds to the threshold.
 func OverlapsNodeCost(node expr.Expr) int {
 	switch n := node.(type) {
-	case plan.LiteralExpr, plan.ParameterExpr, plan.ColumnExpr, plan.GroupExpr, plan.AggregateExpr, plan.GroupingExpr, plan.CollationExpr, plan.LogicalExpr, plan.NullTestExpr, plan.TruthTestExpr, plan.ReturningColumnExpr, plan.ReturningWholeRowExpr:
+	case plan.LiteralExpr,
+		plan.ParameterExpr,
+		plan.ColumnExpr,
+		plan.GroupExpr,
+		plan.AggregateExpr,
+		plan.GroupingExpr,
+		plan.CollationExpr,
+		plan.LogicalExpr,
+		plan.NullTestExpr,
+		plan.TruthTestExpr,
+		plan.ReturningColumnExpr,
+		plan.ReturningWholeRowExpr:
 		return 0
 	case plan.CaseExpr:
 		if n.Test != nil {

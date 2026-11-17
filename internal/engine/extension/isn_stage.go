@@ -112,10 +112,31 @@ func (p *IsnProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 		if recipe.name == "upc" {
 			comment = "Universal Product Code (UPC)"
 		}
-		if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID(), Comment: comment}); err != nil {
+		if err := stage.Create(
+			&catalog.Type{
+				SQLType:             typ,
+				ObjectNamespace:     ext.TargetNamespace,
+				Extension:           ext.Address(),
+				ObjectRevision:      revision,
+				Owner:               owner,
+				ACL:                 acl,
+				ACLSyntheticDefault: synthetic,
+				Array:               array.ID(),
+				Comment:             comment,
+			},
+		); err != nil {
 			return err
 		}
-		if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+		if err := stage.Create(
+			&catalog.Type{
+				SQLType:             array,
+				ObjectNamespace:     ext.TargetNamespace,
+				ObjectRevision:      revision,
+				Owner:               owner,
+				ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+				ACLSyntheticDefault: true,
+			},
+		); err != nil {
 			return err
 		}
 		for i := range 2 {
@@ -127,7 +148,21 @@ func (p *IsnProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 			if i == 1 {
 				name, source, signature, result = recipe.output, recipe.output, IsnSignature(typ.ID()), 2275
 			}
-			proc := &catalog.Procedure{ObjectAddress: ext.Members[recipe.slot+1+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: source}, Implementation: p}
+			proc := &catalog.Procedure{
+				ObjectAddress:   ext.Members[recipe.slot+1+i],
+				ObjectNamespace: ext.TargetNamespace,
+				Extension:       ext.Address(),
+				ObjectRevision:  revision,
+				ObjectName:      name,
+				Signature:       signature,
+				RoutineKind:     catalog.FunctionRoutine,
+				Owner:           owner,
+				Result:          result,
+				Volatility:      expr.Immutable,
+				Strict:          true,
+				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: source},
+				Implementation:  p,
+			}
 			proc.Display.Binary, proc.Display.HasBinary = "$libdir/isn", true
 			if err := stage.Create(proc); err != nil {
 				return err

@@ -26,7 +26,14 @@ func captureInfoCollations(in Input) ([][]sqltype.Value, error) {
 	name, nameOK := in.Catalog.LookupType(sqltype.Name)
 	characterData, characterDataOK := in.Catalog.LookupType(13246)
 	varchar, varcharOK := in.Catalog.LookupType(sqltype.VarChar)
-	if !identifierOK || !nameOK || !identifier.IsDomain() || identifier.BaseType() != name || !characterDataOK || !varcharOK || !characterData.IsDomain() || characterData.BaseType() != varchar {
+	if !identifierOK ||
+		!nameOK ||
+		!identifier.IsDomain() ||
+		identifier.BaseType() != name ||
+		!characterDataOK ||
+		!varcharOK ||
+		!characterData.IsDomain() ||
+		characterData.BaseType() != varchar {
 		return nil, fmt.Errorf("stuntgres: invalid collations domains")
 	}
 	for i, column := range in.Source.Columns {

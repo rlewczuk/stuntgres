@@ -129,13 +129,21 @@ func collectIndexDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddres
 		if constraint.InitiallyDeferred {
 			timing += " INITIALLY DEFERRED"
 		}
-		sql += "ALTER TABLE " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(parent.Name()) + " ADD CONSTRAINT " + catalog.QuoteIdentifier(r.Name()) + " " + kind + " USING INDEX " + catalog.QuoteIdentifier(r.Name()) + timing + ";\n"
+		sql += "ALTER TABLE " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(parent.Name()) + " ADD CONSTRAINT " + catalog.QuoteIdentifier(
+			r.Name(),
+		) + " " + kind + " USING INDEX " + catalog.QuoteIdentifier(
+			r.Name(),
+		) + timing + ";\n"
 	}
 	event := dump.Event{OID: oid}
 	c.Graph[event] = []dump.Event{{OID: r.SQLIndex.Parent.ObjectID}}
 	for _, key := range r.SQLIndex.Keys {
 		if key.Class.OID() != 0 {
-			predecessor, err := Resolver{}.Predecessor(c.Catalog, ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(key.Class.OID())}, r.Address())
+			predecessor, err := Resolver{}.Predecessor(
+				c.Catalog,
+				ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(key.Class.OID())},
+				r.Address(),
+			)
 			if err != nil {
 				return err
 			}
@@ -197,7 +205,9 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 	sql := "CREATE VIEW " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(r.Name()) + columns +
 		options + " AS " + body + ";\n"
 	if r.RelationKind == catalog.MaterializedViewRelation {
-		sql = "CREATE MATERIALIZED VIEW " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(r.Name()) + columns + " AS " + body + " WITH NO DATA;\n"
+		sql = "CREATE MATERIALIZED VIEW " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(
+			r.Name(),
+		) + columns + " AS " + body + " WITH NO DATA;\n"
 		stored := c.source.Relations[a]
 		if stored == nil {
 			return fmt.Errorf("stuntgres: materialized view storage is missing")
@@ -206,7 +216,20 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 		if stored.Headers != nil {
 			versions, ends = storage.VisibleHeapVersions(stored, c.source.Frontier), nil
 		}
-		c.Materialized = append(c.Materialized, table.DumpRelation{Owner: place.owner, Schema: ns.Name(), Name: r.Name(), Columns: r.Columns, Attributes: r.Attributes, Versions: versions, Ends: ends, Frontier: c.source.Frontier, Descriptor: r})
+		c.Materialized = append(
+			c.Materialized,
+			table.DumpRelation{
+				Owner:      place.owner,
+				Schema:     ns.Name(),
+				Name:       r.Name(),
+				Columns:    r.Columns,
+				Attributes: r.Attributes,
+				Versions:   versions,
+				Ends:       ends,
+				Frontier:   c.source.Frontier,
+				Descriptor: r,
+			},
+		)
 	}
 	if r.RelationKind == catalog.ViewRelation && r.Comment != "" {
 		sql += "COMMENT ON VIEW " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(r.Name()) + " IS " + dump.CommentLiteral(r.Comment) + ";\n"
@@ -233,7 +256,11 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 		if err := addPredecessor(address); err != nil {
 			return err
 		}
-		sql += "ALTER MATERIALIZED VIEW " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(r.Name()) + " DEPENDS ON EXTENSION " + catalog.QuoteIdentifier(extension.Name()) + ";\n"
+		sql += "ALTER MATERIALIZED VIEW " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(
+			r.Name(),
+		) + " DEPENDS ON EXTENSION " + catalog.QuoteIdentifier(
+			extension.Name(),
+		) + ";\n"
 	}
 	for _, leaf := range stored.ViewOf(r).Sources() {
 		if err := addPredecessor(leaf.Ref.Address); err != nil {
@@ -325,7 +352,14 @@ func collectTableDump(_ context.Context, c *dumpCollection, a ids.ObjectAddress,
 	linked := make(map[ids.ObjectAddress]sequence.Dump, len(r.ColumnMeta.Identities))
 	for _, identity := range r.ColumnMeta.Identities {
 		relation := c.source.State.MustRelation(identity.Sequence)
-		linked[identity.Sequence] = sequence.Dump{Owner: place.owner, Schema: ns.Name(), Name: relation.Name(), Options: *relation.Sequence, State: *c.source.Sequences[identity.Sequence], Comment: relation.Comment}
+		linked[identity.Sequence] = sequence.Dump{
+			Owner:   place.owner,
+			Schema:  ns.Name(),
+			Name:    relation.Name(),
+			Options: *relation.Sequence,
+			State:   *c.source.Sequences[identity.Sequence],
+			Comment: relation.Comment,
+		}
 	}
 	var versions []storage.RowVersion
 	var ends *storage.DeletionRoot
@@ -335,7 +369,27 @@ func collectTableDump(_ context.Context, c *dumpCollection, a ids.ObjectAddress,
 			versions, ends = storage.VisibleHeapVersions(stored, c.source.Frontier), nil
 		}
 	}
-	c.Tables = append(c.Tables, table.DumpRelation{Owner: place.owner, Schema: ns.Name(), Name: r.Name(), Columns: r.Columns, Attributes: r.Attributes, Versions: versions, Ends: ends, Frontier: c.source.Frontier, Comment: r.Comment, ColumnComments: r.ColumnMeta.Comments, NotNullConstraints: r.Constraints.NotNull, Defaults: r.ColumnMeta.Defaults, DeferredDefinitions: edges.deferredDefinitions, Descriptor: r, Identities: r.ColumnMeta.Identities, IdentitySequences: linked})
+	c.Tables = append(
+		c.Tables,
+		table.DumpRelation{
+			Owner:               place.owner,
+			Schema:              ns.Name(),
+			Name:                r.Name(),
+			Columns:             r.Columns,
+			Attributes:          r.Attributes,
+			Versions:            versions,
+			Ends:                ends,
+			Frontier:            c.source.Frontier,
+			Comment:             r.Comment,
+			ColumnComments:      r.ColumnMeta.Comments,
+			NotNullConstraints:  r.Constraints.NotNull,
+			Defaults:            r.ColumnMeta.Defaults,
+			DeferredDefinitions: edges.deferredDefinitions,
+			Descriptor:          r,
+			Identities:          r.ColumnMeta.Identities,
+			IdentitySequences:   linked,
+		},
+	)
 	if selected := c.source.RecipePlan[r.Address()]; selected != nil {
 		c.Tables[len(c.Tables)-1].RecipePlaceholders = true
 		c.Tables[len(c.Tables)-1].RecipeComponent = selected.RecipeComponent
@@ -372,7 +426,9 @@ func (c *dumpCollection) tableDumpPredecessors(r *catalog.Relation, replay *tabl
 		return tableDumpEdges{}, err
 	}
 	for _, check := range r.Constraints.Check {
-		if check.NotValid && r.Foreign == nil || replay != nil && replay.DeferredChecks[check.Name] || c.source.RecipePlan[r.Address()] != nil && c.source.RecipePlan[r.Address()].DeferredChecks[check.Name] {
+		if check.NotValid && r.Foreign == nil ||
+			replay != nil && replay.DeferredChecks[check.Name] ||
+			c.source.RecipePlan[r.Address()] != nil && c.source.RecipePlan[r.Address()].DeferredChecks[check.Name] {
 			continue
 		}
 		add := func(address ids.ObjectAddress) error {

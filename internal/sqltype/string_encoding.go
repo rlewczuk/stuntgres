@@ -139,7 +139,13 @@ func stringToASCII(ctx context.Context, source string, encoding int) (string, er
 }
 
 func unicodeEscapeFailure() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "invalid Unicode escape", Hint: `Unicode escapes must be \XXXX, \+XXXXXX, \uXXXX, or \UXXXXXXXX.`}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42601",
+		Message:             "invalid Unicode escape",
+		Hint:                `Unicode escapes must be \XXXX, \+XXXXXX, \uXXXX, or \UXXXXXXXX.`,
+	}
 }
 
 func stringUnistr(ctx context.Context, source string) (string, error) {

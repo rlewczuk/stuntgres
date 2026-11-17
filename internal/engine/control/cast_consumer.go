@@ -45,13 +45,29 @@ func replayCasts(node expr.Expr, add func(catalog.Cast)) bool {
 		add(catalog.Cast{Source: n.Child.ResultUsage().Type.ID(), Target: n.Usage.Type.ID(), Method: n.Method, Context: castContext(n.Context, n.Mode)})
 	case plan.ArrayCastExpr:
 		if p := elementCastRoutine(n.Element); p != nil {
-			add(catalog.Cast{Source: n.Child.ResultUsage().Type.Element().BaseType().ID(), Target: n.Usage.Type.Element().BaseType().ID(), Method: "f", Context: castContext(n.Context, n.Mode), Function: p.Address()})
+			add(
+				catalog.Cast{
+					Source:   n.Child.ResultUsage().Type.Element().BaseType().ID(),
+					Target:   n.Usage.Type.Element().BaseType().ID(),
+					Method:   "f",
+					Context:  castContext(n.Context, n.Mode),
+					Function: p.Address(),
+				},
+			)
 		}
 	case plan.CaseExpr:
 		if n.Test != nil {
 			for _, arm := range n.Arms {
 				if p := elementCastRoutine(arm.Test); p != nil {
-					add(catalog.Cast{Source: n.Test.ResultUsage().Type.ID(), Target: arm.TestUsage.Type.ID(), Method: "f", Context: castContext(arm.TestContext, sqltype.Implicit), Function: p.Address()})
+					add(
+						catalog.Cast{
+							Source:   n.Test.ResultUsage().Type.ID(),
+							Target:   arm.TestUsage.Type.ID(),
+							Method:   "f",
+							Context:  castContext(arm.TestContext, sqltype.Implicit),
+							Function: p.Address(),
+						},
+					)
 				}
 			}
 		}

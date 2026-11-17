@@ -183,7 +183,14 @@ func AppendAcceptedInsert(h Host, ref ids.ObjectRef, candidate *index.WriteCandi
 // their immutable payload in the write stage, so callers must not retain a
 // duplicate producer prefix (it reports false); upsert projects at its action
 // seam.
-func AdmitInsertProducer(ctx context.Context, h Host, b analyze.Binding, candidate *index.WriteCandidate, prefix index.WriteBatch, c *exec.Context) (bool, error) {
+func AdmitInsertProducer(
+	ctx context.Context,
+	h Host,
+	b analyze.Binding,
+	candidate *index.WriteCandidate,
+	prefix index.WriteBatch,
+	c *exec.Context,
+) (bool, error) {
 	command := h.Command()
 	row := candidate.Values
 	if command.InsertReturning == nil {

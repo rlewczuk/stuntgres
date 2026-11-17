@@ -32,7 +32,12 @@ func (b *Binder) Cast(raw parser.CastExpr, outerPolicy ExpressionPolicy) (expr.E
 
 // The optional witness belongs only to selected argument analysis. The ordinary
 // cast path remains identical and no policy state escapes into sibling calls.
-func (b *Binder) cast(raw parser.CastExpr, outerPolicy ExpressionPolicy, witness **functions.TypeInquiryUnknownArgument, stringIO **sqltype.Descriptor) (expr.Expr, error) {
+func (b *Binder) cast(
+	raw parser.CastExpr,
+	outerPolicy ExpressionPolicy,
+	witness **functions.TypeInquiryUnknownArgument,
+	stringIO **sqltype.Descriptor,
+) (expr.Expr, error) {
 	rawNull, isNull := raw.Child.(parser.LiteralExpr)
 	unknownNull := raw.Syntax != parser.FunctionCast && isNull && rawNull.Value.Kind == parser.NullValue
 	var target sqltype.Usage
@@ -148,13 +153,22 @@ func (b *Binder) cast(raw parser.CastExpr, outerPolicy ExpressionPolicy, witness
 			return plan.LiteralExpr{Info: b.Info(target, raw.Pos, expr.Properties{}), Value: sqltype.Null(target.Type)}, nil
 		}
 	}
-	if literal, ok := raw.Child.(parser.LiteralExpr); ok && literal.Value.Kind == parser.StringValue && sqltype.IsPseudo(target.Type.ID()) && target.Type.ID() != sqltype.Void && target.Type.ID() != sqltype.Unknown && target.Type.ID() != 2275 && target.Type.ID() != 2249 {
+	if literal, ok := raw.Child.(parser.LiteralExpr); ok &&
+		literal.Value.Kind == parser.StringValue &&
+		sqltype.IsPseudo(target.Type.ID()) &&
+		target.Type.ID() != sqltype.Void &&
+		target.Type.ID() != sqltype.Unknown &&
+		target.Type.ID() != 2275 &&
+		target.Type.ID() != 2249 {
 		return nil, expr.ErrorAt("0A000", "cannot accept a value of type "+target.Type.Name(), literal.Value.Pos)
 	}
 	if b.Clause.JSONBRecordBase && raw.Syntax != parser.FunctionCast && target.Type.IsUserDefined() && target.Type.BaseType().IsComposite() {
 		b.Prepared.CaptureComposite(PreparedTypeKey{Offset: raw.TypeName.Pos.Offset, Kind: CompositeRecordArgument}, target, nil)
 	}
-	if (target.Type.IsUserDefined() || target.Type.IsDomain() || target.Type.IsArray() && (target.Type.Element().IsUserDefined() || target.Type.Element().IsDomain())) && raw.Syntax != parser.FunctionCast {
+	if (target.Type.IsUserDefined() ||
+		target.Type.IsDomain() ||
+		target.Type.IsArray() && (target.Type.Element().IsUserDefined() || target.Type.Element().IsDomain())) &&
+		raw.Syntax != parser.FunctionCast {
 		if b.Prepared.Types == nil {
 			b.Prepared.Types = make(map[PreparedTypeKey]TypeOccurrence)
 		}
@@ -187,7 +201,13 @@ func (b *Binder) cast(raw parser.CastExpr, outerPolicy ExpressionPolicy, witness
 					b.dependency(b.Host.CatalogOwner().Domain.Ref(b.BindingCatalog().Epoch(), address), descriptor.Revision())
 					info := b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, CoercionProperties(source.Node, transport))
 					*stringIO = target.Type
-					return plan.CoercionExpr{Info: info, Child: source.Node, Plan: transport, Mode: sqltype.Explicit, UnknownInputCast: &plan.UnknownInputCast{Source: source.Node.ResultUsage(), Target: target.Type, Syntax: raw}}, nil
+					return plan.CoercionExpr{
+						Info:             info,
+						Child:            source.Node,
+						Plan:             transport,
+						Mode:             sqltype.Explicit,
+						UnknownInputCast: &plan.UnknownInputCast{Source: source.Node.ResultUsage(), Target: target.Type, Syntax: raw},
+					}, nil
 				}
 			}
 			if _, parameter := raw.Child.(parser.ParameterExpr); parameter && b.Expected.Held {
@@ -204,7 +224,10 @@ func (b *Binder) cast(raw parser.CastExpr, outerPolicy ExpressionPolicy, witness
 		if node == nil {
 			node, err = b.Bind(raw.Child, outerPolicy)
 		}
-		if literal, ok := raw.Child.(parser.LiteralExpr); err == nil && witness != nil && ok && (literal.Value.Kind == parser.NullValue || literal.Value.Kind == parser.StringValue) {
+		if literal, ok := raw.Child.(parser.LiteralExpr); err == nil &&
+			witness != nil &&
+			ok &&
+			(literal.Value.Kind == parser.NullValue || literal.Value.Kind == parser.StringValue) {
 			address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(target.Type.ID())}
 			descriptor, ok := b.definitionDescriptor(address)
 			if !ok {

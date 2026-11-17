@@ -54,7 +54,10 @@ func BindRange(key Usage, source *Descriptor, lookup func(ID) *Descriptor, typeN
 	}
 	candidates := rangeCandidates(key.Type)
 	if len(candidates) == 0 {
-		return RangeSupport{}, Usage{}, sqlstate.New("0A000", "RANGE with offset PRECEDING/FOLLOWING is not supported for column type "+rangeInputDiagnosticName(class, lookup))
+		return RangeSupport{}, Usage{}, sqlstate.New(
+			"0A000",
+			"RANGE with offset PRECEDING/FOLLOWING is not supported for column type "+rangeInputDiagnosticName(class, lookup),
+		)
 	}
 	preferred := key.Type.BaseType().id
 	if source != nil {
@@ -81,9 +84,21 @@ func BindRange(key Usage, source *Descriptor, lookup func(ID) *Descriptor, typeN
 			sourceName = typeName(source)
 		}
 		if matches == 0 {
-			return RangeSupport{}, Usage{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "RANGE with offset PRECEDING/FOLLOWING is not supported for column type " + inputName + " and offset type " + sourceName, Hint: "Cast the offset value to an appropriate type."}
+			return RangeSupport{}, Usage{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             "RANGE with offset PRECEDING/FOLLOWING is not supported for column type " + inputName + " and offset type " + sourceName,
+				Hint:                "Cast the offset value to an appropriate type.",
+			}
 		}
-		return RangeSupport{}, Usage{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "RANGE with offset PRECEDING/FOLLOWING has multiple interpretations for column type " + inputName + " and offset type " + sourceName, Hint: "Cast the offset value to the exact intended type."}
+		return RangeSupport{}, Usage{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             "RANGE with offset PRECEDING/FOLLOWING has multiple interpretations for column type " + inputName + " and offset type " + sourceName,
+			Hint:                "Cast the offset value to the exact intended type.",
+		}
 	}
 	timestamp := key.Type.BaseType()
 	if timestamp.id == Date {
@@ -112,7 +127,14 @@ func (p RangeSupport) InRange(ctx context.Context, val, base, offset Value, sub,
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if p.key == nil || p.offset == nil || val.null || base.null || offset.null || val.typ.BaseType() != p.key || base.typ.BaseType() != p.key || offset.typ != p.offset {
+	if p.key == nil ||
+		p.offset == nil ||
+		val.null ||
+		base.null ||
+		offset.null ||
+		val.typ.BaseType() != p.key ||
+		base.typ.BaseType() != p.key ||
+		offset.typ != p.offset {
 		return false, fmt.Errorf("invalid RANGE support operands")
 	}
 	val.typ, base.typ = p.key, p.key

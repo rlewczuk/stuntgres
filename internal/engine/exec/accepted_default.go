@@ -186,7 +186,15 @@ type defaultActivation struct {
 }
 
 func (a *AcceptedDefault) activate(c *Context, root *acceptedDefaultRoot, initialize bool) (*defaultActivation, error) {
-	if !a.Valid() || root != a.root || root.self != root || c.AcceptedDefault != a || c.DefaultOccurrence != a.occurrence || c.RoutineConsumer != a.relation || c.FoldOrigin.Owner != a.ref || c.FoldOrigin.Attribute != a.attribute || c.FoldOrigin.Definition != a.definition.OID {
+	if !a.Valid() ||
+		root != a.root ||
+		root.self != root ||
+		c.AcceptedDefault != a ||
+		c.DefaultOccurrence != a.occurrence ||
+		c.RoutineConsumer != a.relation ||
+		c.FoldOrigin.Owner != a.ref ||
+		c.FoldOrigin.Attribute != a.attribute ||
+		c.FoldOrigin.Definition != a.definition.OID {
 		return nil, ids.ErrCatalogReplaced
 	}
 	if err := EvaluationContext(c); err != nil {
@@ -207,7 +215,10 @@ func (a *AcceptedDefault) activate(c *Context, root *acceptedDefaultRoot, initia
 		if host == nil {
 			return nil, ids.ErrCatalogReplaced
 		}
-		child, failure := host.DefaultRoutineInitialization(DefaultInitializationSource{Parent: c.RoutineInitialization, Artifact: a, Occurrence: c.DefaultOccurrence}, initialize)
+		child, failure := host.DefaultRoutineInitialization(
+			DefaultInitializationSource{Parent: c.RoutineInitialization, Artifact: a, Occurrence: c.DefaultOccurrence},
+			initialize,
+		)
 		if failure != nil {
 			return nil, failure
 		}
@@ -228,7 +239,10 @@ func (a *AcceptedDefault) validate(auth RoutineAccess, occurrence AcceptedDefaul
 	if err != nil {
 		return nil, err
 	}
-	if current == nil || current.Address() != source.Procedure.Address() || current.Address() != call.Procedure.Address() || !call.Signature.ValidFor(current.RoutineDefinition()) {
+	if current == nil ||
+		current.Address() != source.Procedure.Address() ||
+		current.Address() != call.Procedure.Address() ||
+		!call.Signature.ValidFor(current.RoutineDefinition()) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	if err := auth.Roles.ValidatePrincipal(source.Procedure.Owner); err != nil {
@@ -258,7 +272,11 @@ type AcceptedDefaultInvocation struct {
 
 // Validate independently returns live environment authority and the executable
 // selected by this exact sealed occurrence. It never changes prepared inputs.
-func (i *AcceptedDefaultInvocation) Validate(auth RoutineAccess, host Host, captured *catalog.Procedure) (environment, executable *catalog.Procedure, err error) {
+func (i *AcceptedDefaultInvocation) Validate(
+	auth RoutineAccess,
+	host Host,
+	captured *catalog.Procedure,
+) (environment, executable *catalog.Procedure, err error) {
 	if i == nil || i.self != i || i.activation == nil || !i.activation.active || i.activation.host != host || i.activation.context == nil {
 		return nil, nil, ids.ErrCatalogReplaced
 	}
@@ -285,7 +303,16 @@ func (i *AcceptedDefaultInvocation) Validate(auth RoutineAccess, host Host, capt
 
 func (c *Context) acceptedDefaultInvocation(node *acceptedDefaultCall) (*AcceptedDefaultInvocation, error) {
 	activation := c.defaultActivation
-	if node == nil || node.self != node || activation == nil || !activation.active || activation.host != c.sqlRoutineInvocationHost() || activation.artifact != node.artifact || c.AcceptedDefault != node.artifact || c.defaultCall != node || c.DefaultOccurrence != node.artifact.occurrence || c.RoutineConsumer != node.artifact.relation {
+	if node == nil ||
+		node.self != node ||
+		activation == nil ||
+		!activation.active ||
+		activation.host != c.sqlRoutineInvocationHost() ||
+		activation.artifact != node.artifact ||
+		c.AcceptedDefault != node.artifact ||
+		c.defaultCall != node ||
+		c.DefaultOccurrence != node.artifact.occurrence ||
+		c.RoutineConsumer != node.artifact.relation {
 		return nil, ids.ErrCatalogReplaced
 	}
 	auth, _, err := RoutineAdmissionAuthority(c)

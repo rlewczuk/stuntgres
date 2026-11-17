@@ -26,7 +26,23 @@ func collationVersionWarning(h ddl.Notices, d *catalog.Collation, view catalog.R
 	}
 	if *d.Version != *actual {
 		ns := view.Get(d.Namespace()).Name()
-		h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: fmt.Sprintf(`collation "%s" has version mismatch`, d.Name()), Detail: fmt.Sprintf("The collation in the database was created using version %s, but the operating system provides version %s.", *d.Version, *actual), Hint: "Rebuild all objects affected by this collation and run ALTER COLLATION " + catalog.DependencyIdentifier(ns) + "." + catalog.DependencyIdentifier(d.Name()) + " REFRESH VERSION, or build PostgreSQL with the right library version."})
+		h.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{
+				Severity:            "WARNING",
+				SeverityUnlocalized: "WARNING",
+				Code:                "01000",
+				Message:             fmt.Sprintf(`collation "%s" has version mismatch`, d.Name()),
+				Detail: fmt.Sprintf(
+					"The collation in the database was created using version %s, but the operating system provides version %s.",
+					*d.Version,
+					*actual,
+				),
+				Hint: "Rebuild all objects affected by this collation and run ALTER COLLATION " + catalog.DependencyIdentifier(ns) + "." + catalog.DependencyIdentifier(
+					d.Name(),
+				) + " REFRESH VERSION, or build PostgreSQL with the right library version.",
+			},
+		)
 	}
 	return nil
 }
@@ -93,7 +109,13 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 	}
 	if o := options["from"]; o != nil {
 		if len(s.Options) != 1 {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "conflicting or redundant options", Detail: "FROM cannot be specified together with any other options."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42601",
+				Message:             "conflicting or redundant options",
+				Detail:              "FROM cannot be specified together with any other options.",
+			}
 		}
 		if o.Numeric {
 			return sqlstate.New("42601", "argument of from must be a name")
@@ -158,7 +180,13 @@ func prepareCreateCollationLocked(h StageHost, auth ddl.Authority, s *parser.Cre
 		locale := textOption("locale")
 		d.Collate, d.CType, d.Rules, d.Version = textOption("lc_collate"), textOption("lc_ctype"), textOption("rules"), textOption("version")
 		if locale != nil && (d.Collate != nil || d.CType != nil) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "conflicting or redundant options", Detail: "LOCALE cannot be specified together with LC_COLLATE or LC_CTYPE."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42601",
+				Message:             "conflicting or redundant options",
+				Detail:              "LOCALE cannot be specified together with LC_COLLATE or LC_CTYPE.",
+			}
 		}
 		if d.Provider == "c" {
 			if locale != nil {
@@ -308,7 +336,13 @@ func StageAlterCollationLocked(h StageHost, auth ddl.Authority, s *parser.AlterC
 		return err
 	}
 	if d.Provider == "d" && s.Action == parser.AlterCollationActionRefresh {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "XX000", Message: "cannot refresh version of default collation", Hint: "Use ALTER DATABASE ... REFRESH COLLATION VERSION instead."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "XX000",
+			Message:             "cannot refresh version of default collation",
+			Hint:                "Use ALTER DATABASE ... REFRESH COLLATION VERSION instead.",
+		}
 	}
 	next := *d
 	switch s.Action {

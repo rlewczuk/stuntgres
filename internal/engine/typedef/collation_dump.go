@@ -35,7 +35,15 @@ func CollationDumpStatements(ctx context.Context, view catalog.Read, roles autho
 		// PostgreSQL has no ENCODING attribute. Immutable bootstrap copies
 		// preserve exceptional encodings without retaining user-source edges.
 		bootstrap := uint32(0)
-		if d.Provider == "c" && d.Encoding == -1 && d.Deterministic && d.Rules == nil && d.Version == nil && d.Locale == nil && d.Collate != nil && d.CType != nil && *d.Collate == *d.CType {
+		if d.Provider == "c" &&
+			d.Encoding == -1 &&
+			d.Deterministic &&
+			d.Rules == nil &&
+			d.Version == nil &&
+			d.Locale == nil &&
+			d.Collate != nil &&
+			d.CType != nil &&
+			*d.Collate == *d.CType {
 			switch *d.Collate {
 			case "C":
 				bootstrap = 950
@@ -43,7 +51,16 @@ func CollationDumpStatements(ctx context.Context, view catalog.Read, roles autho
 				bootstrap = 951
 			}
 		}
-		if d.Provider == "b" && d.Encoding == 6 && d.Deterministic && d.Rules == nil && d.Version != nil && *d.Version == "1" && d.Collate == nil && d.CType == nil && d.Locale != nil && *d.Locale == "C" {
+		if d.Provider == "b" &&
+			d.Encoding == 6 &&
+			d.Deterministic &&
+			d.Rules == nil &&
+			d.Version != nil &&
+			*d.Version == "1" &&
+			d.Collate == nil &&
+			d.CType == nil &&
+			d.Locale != nil &&
+			*d.Locale == "C" {
 			bootstrap = 962
 		}
 		if bootstrap != 0 {

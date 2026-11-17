@@ -107,7 +107,22 @@ func captureInfoTriggers(in Input) ([][]sqltype.Value, error) {
 				for i, c := range in.Source.Columns {
 					row[i] = sqltype.Null(c.Usage.Type)
 				}
-				texts := [14]string{in.Runtime.DatabaseName(), namespace.Name(), f.Name, [3]string{"INSERT", "DELETE", "UPDATE"}[event], in.Runtime.DatabaseName(), namespace.Name(), relation.Name(), "", f.Condition, f.Statement, f.Orientation, f.Timing, f.OldTable, f.NewTable}
+				texts := [14]string{
+					in.Runtime.DatabaseName(),
+					namespace.Name(),
+					f.Name,
+					[3]string{"INSERT", "DELETE", "UPDATE"}[event],
+					in.Runtime.DatabaseName(),
+					namespace.Name(),
+					relation.Name(),
+					"",
+					f.Condition,
+					f.Statement,
+					f.Orientation,
+					f.Timing,
+					f.OldTable,
+					f.NewTable,
+				}
 				for i, text := range texts {
 					if i == 7 || i == 8 && !f.HasCondition || i == 12 && !f.HasOldTable || i == 13 && !f.HasNewTable {
 						continue

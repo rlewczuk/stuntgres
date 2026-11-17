@@ -76,7 +76,10 @@ type RestoredHistoryAuthority struct {
 func ConstraintAttributeKeys(table *catalog.Relation, expression expr.Expr) []int32 {
 	var keys []int32
 	plan.WalkExpression(expression, func(node expr.Expr) {
-		if column, ok := node.(plan.ColumnExpr); ok && column.Origin.Address.ClassID == ids.RelationClassID && column.Origin.Address.ObjectID == table.Address().ObjectID && !slices.Contains(keys, column.Origin.Address.SubID) {
+		if column, ok := node.(plan.ColumnExpr); ok &&
+			column.Origin.Address.ClassID == ids.RelationClassID &&
+			column.Origin.Address.ObjectID == table.Address().ObjectID &&
+			!slices.Contains(keys, column.Origin.Address.SubID) {
 			keys = append(keys, column.Origin.Address.SubID)
 		}
 	})
@@ -103,7 +106,16 @@ func CaptureHistoricalRelation(view catalog.Read, ref ids.ObjectRef, facts map[i
 		if old, exists := facts[c.OID]; exists && old.Local == p.Local && old.Count == len(p.Origins) && old.NotValid == c.NotValid && old.NoInherit == c.NoInherit {
 			continue
 		}
-		facts[c.OID] = RestoredHistoricalFact{Ref: ref, OID: c.OID, Name: c.Name, Attributes: []int32{c.Attribute}, NotValid: c.NotValid, NoInherit: c.NoInherit, Local: p.Local, Count: len(p.Origins)}
+		facts[c.OID] = RestoredHistoricalFact{
+			Ref:        ref,
+			OID:        c.OID,
+			Name:       c.Name,
+			Attributes: []int32{c.Attribute},
+			NotValid:   c.NotValid,
+			NoInherit:  c.NoInherit,
+			Local:      p.Local,
+			Count:      len(p.Origins),
+		}
 	}
 	for _, c := range table.Constraints.Check {
 		p := catalog.InheritedConstraint{Local: true}
@@ -113,10 +125,27 @@ func CaptureHistoricalRelation(view catalog.Read, ref ids.ObjectRef, facts map[i
 		if len(p.Retired) != 0 {
 			continue
 		}
-		if old, exists := facts[c.OID]; exists && old.Local == p.Local && old.Count == len(p.Origins) && old.NotValid == c.NotValid && old.NotEnforced == c.NotEnforced && old.NoInherit == c.NoInherit {
+		if old, exists := facts[c.OID]; exists &&
+			old.Local == p.Local &&
+			old.Count == len(p.Origins) &&
+			old.NotValid == c.NotValid &&
+			old.NotEnforced == c.NotEnforced &&
+			old.NoInherit == c.NoInherit {
 			continue
 		}
-		facts[c.OID] = RestoredHistoricalFact{Ref: ref, OID: c.OID, Name: c.Name, Check: true, Attributes: ConstraintAttributeKeys(table, c.Expression), Expression: c.Expression, NotValid: c.NotValid, NotEnforced: c.NotEnforced, NoInherit: c.NoInherit, Local: p.Local, Count: len(p.Origins)}
+		facts[c.OID] = RestoredHistoricalFact{
+			Ref:         ref,
+			OID:         c.OID,
+			Name:        c.Name,
+			Check:       true,
+			Attributes:  ConstraintAttributeKeys(table, c.Expression),
+			Expression:  c.Expression,
+			NotValid:    c.NotValid,
+			NotEnforced: c.NotEnforced,
+			NoInherit:   c.NoInherit,
+			Local:       p.Local,
+			Count:       len(p.Origins),
+		}
 	}
 }
 
@@ -190,7 +219,12 @@ func (t *DumpRelation) EmitRetiredConstraints(view catalog.Read, checks bool, em
 			if slot < 0 {
 				return fmt.Errorf("stuntgres: missing historical constraint key")
 			}
-			keyQueries = append(keyQueries, "(SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = "+dump.CommentLiteral(qualified)+"::regclass AND attname = "+dump.CommentLiteral(t.Columns[slot].Name)+")")
+			keyQueries = append(
+				keyQueries,
+				"(SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = "+dump.CommentLiteral(qualified)+"::regclass AND attname = "+dump.CommentLiteral(
+					t.Columns[slot].Name,
+				)+")",
+			)
 		}
 		kind := "n"
 		if check {
@@ -211,11 +245,44 @@ func (t *DumpRelation) EmitRetiredConstraints(view catalog.Read, checks bool, em
 					parents = append(parents, parentName)
 				}
 			}
-			rows = append(rows, "("+source+", "+dump.CommentLiteral(history.Column)+", "+strconv.FormatInt(int64(history.Attribute), 10)+", "+dump.CommentLiteral(kind)+", "+dump.CommentLiteral(history.Name)+", "+dump.CommentLiteral(strconv.FormatUint(history.Archive, 10)+":"+strconv.FormatUint(history.Lifetime, 10))+", "+dump.CommentLiteral(strconv.FormatUint(uint64(history.Constraint), 10))+")")
+			rows = append(
+				rows,
+				"("+source+", "+dump.CommentLiteral(history.Column)+", "+strconv.FormatInt(int64(history.Attribute), 10)+", "+dump.CommentLiteral(
+					kind,
+				)+", "+dump.CommentLiteral(
+					history.Name,
+				)+", "+dump.CommentLiteral(
+					strconv.FormatUint(history.Archive, 10)+":"+strconv.FormatUint(history.Lifetime, 10),
+				)+", "+dump.CommentLiteral(
+					strconv.FormatUint(uint64(history.Constraint), 10),
+				)+")",
+			)
 		}
-		sql := "UPDATE pg_catalog.pg_constraint SET conislocal = " + strconv.FormatBool(p.Local) + ", coninhcount = " + strconv.Itoa(len(p.Origins)) + " + (SELECT count(DISTINCT (retired.column1, retired.column6, retired.column7)) FROM (VALUES " + strings.Join(rows, ", ") + ") AS retired) WHERE conrelid = " + dump.CommentLiteral(qualified) + "::regclass AND conname = " + dump.CommentLiteral(name) + " AND contype = " + dump.CommentLiteral(kind) + " AND conkey = ARRAY[" + strings.Join(keyQueries, ", ") + "] AND conislocal = " + strconv.FormatBool(beforeLocal) + " AND coninhcount = " + strconv.Itoa(len(p.Origins))
+		sql := "UPDATE pg_catalog.pg_constraint SET conislocal = " + strconv.FormatBool(p.Local) + ", coninhcount = " + strconv.Itoa(
+			len(p.Origins),
+		) + " + (SELECT count(DISTINCT (retired.column1, retired.column6, retired.column7)) FROM (VALUES " + strings.Join(
+			rows,
+			", ",
+		) + ") AS retired) WHERE conrelid = " + dump.CommentLiteral(
+			qualified,
+		) + "::regclass AND conname = " + dump.CommentLiteral(
+			name,
+		) + " AND contype = " + dump.CommentLiteral(
+			kind,
+		) + " AND conkey = ARRAY[" + strings.Join(
+			keyQueries,
+			", ",
+		) + "] AND conislocal = " + strconv.FormatBool(
+			beforeLocal,
+		) + " AND coninhcount = " + strconv.Itoa(
+			len(p.Origins),
+		)
 		for _, parent := range parents {
-			sql += " AND EXISTS (SELECT 1 FROM pg_catalog.pg_inherits WHERE inhrelid = " + dump.CommentLiteral(qualified) + "::regclass AND inhparent = " + dump.CommentLiteral(parent) + "::regclass)"
+			sql += " AND EXISTS (SELECT 1 FROM pg_catalog.pg_inherits WHERE inhrelid = " + dump.CommentLiteral(
+				qualified,
+			) + "::regclass AND inhparent = " + dump.CommentLiteral(
+				parent,
+			) + "::regclass)"
 		}
 		return emit(sql + ";\n")
 	}
@@ -312,7 +379,14 @@ func (authority *RestoredHistoryAuthority) CommitRetiredRepair(c RetiredRepairCo
 // apply to authority once that relation is published. The constraint must
 // match its captured fact exactly and carry no retired history yet; r
 // resolves each row's parent with auth, which must be one of ref's parents.
-func RetiredConstraintCandidate(r RestoreResolver, auth ddl.Authority, view catalog.Read, ref ids.ObjectRef, repair RetiredRepair, authority *RestoredHistoryAuthority) (*catalog.Relation, RetiredRepairCommit, error) {
+func RetiredConstraintCandidate(
+	r RestoreResolver,
+	auth ddl.Authority,
+	view catalog.Read,
+	ref ids.ObjectRef,
+	repair RetiredRepair,
+	authority *RestoredHistoryAuthority,
+) (*catalog.Relation, RetiredRepairCommit, error) {
 	reject := func() (*catalog.Relation, RetiredRepairCommit, error) {
 		return nil, RetiredRepairCommit{}, sqlstate.New("0A000", RestoreRetiredBoundary)
 	}
@@ -333,7 +407,17 @@ func RetiredConstraintCandidate(r RestoreResolver, auth ddl.Authority, view cata
 	if repair.Check {
 		for _, c := range old.Constraints.Check {
 			if c.Name == repair.Name {
-				fact = RestoredHistoricalFact{Ref: ref, OID: c.OID, Name: c.Name, Check: true, Attributes: ConstraintAttributeKeys(old, c.Expression), Expression: c.Expression, NotValid: c.NotValid, NotEnforced: c.NotEnforced, NoInherit: c.NoInherit}
+				fact = RestoredHistoricalFact{
+					Ref:         ref,
+					OID:         c.OID,
+					Name:        c.Name,
+					Check:       true,
+					Attributes:  ConstraintAttributeKeys(old, c.Expression),
+					Expression:  c.Expression,
+					NotValid:    c.NotValid,
+					NotEnforced: c.NotEnforced,
+					NoInherit:   c.NoInherit,
+				}
 				provenance = graph.Checks[c.Name]
 				break
 			}
@@ -348,7 +432,23 @@ func RetiredConstraintCandidate(r RestoreResolver, auth ddl.Authority, view cata
 		}
 	}
 	captured, exists := authority.Facts[fact.OID]
-	if !exists || captured.OID != fact.OID || fact.OID == 0 || captured.Ref != ref || captured.Name != fact.Name || captured.Check != fact.Check || captured.NotValid != fact.NotValid || captured.NotEnforced != fact.NotEnforced || captured.NoInherit != fact.NoInherit || !slices.Equal(captured.Attributes, fact.Attributes) || !analyze.SameGroupExpression(captured.Expression, fact.Expression) || captured.Local != repair.BeforeLocal || captured.Count != repair.Before || provenance.Local != repair.BeforeLocal || provenance.Count() != repair.Before || len(provenance.Retired) != 0 || len(fact.Attributes) != len(repair.Columns) {
+	if !exists ||
+		captured.OID != fact.OID ||
+		fact.OID == 0 ||
+		captured.Ref != ref ||
+		captured.Name != fact.Name ||
+		captured.Check != fact.Check ||
+		captured.NotValid != fact.NotValid ||
+		captured.NotEnforced != fact.NotEnforced ||
+		captured.NoInherit != fact.NoInherit ||
+		!slices.Equal(captured.Attributes, fact.Attributes) ||
+		!analyze.SameGroupExpression(captured.Expression, fact.Expression) ||
+		captured.Local != repair.BeforeLocal ||
+		captured.Count != repair.Before ||
+		provenance.Local != repair.BeforeLocal ||
+		provenance.Count() != repair.Before ||
+		len(provenance.Retired) != 0 ||
+		len(fact.Attributes) != len(repair.Columns) {
 		return reject()
 	}
 	for i, attribute := range fact.Attributes {
@@ -358,7 +458,12 @@ func RetiredConstraintCandidate(r RestoreResolver, auth ddl.Authority, view cata
 		}
 	}
 	var records []catalog.RetiredInheritanceOrigin
-	commit := RetiredRepairCommit{fact: fact.OID, archives: maps.Clone(authority.Archives), sources: maps.Clone(authority.Sources), nextArchive: authority.NextArchive}
+	commit := RetiredRepairCommit{
+		fact:        fact.OID,
+		archives:    maps.Clone(authority.Archives),
+		sources:     maps.Clone(authority.Sources),
+		nextArchive: authority.NextArchive,
+	}
 	for _, row := range repair.Rows {
 		var parent ids.ObjectRef
 		if row.Detached != 0 {
@@ -382,7 +487,19 @@ func RetiredConstraintCandidate(r RestoreResolver, auth ddl.Authority, view cata
 			archive = commit.nextArchive
 			commit.archives[row.Archive] = archive
 		}
-		record := catalog.RetiredInheritanceOrigin{Parent: parent, Attribute: row.Attribute, Column: row.Column, Name: row.Name, Constraint: row.Constraint, Lifetime: row.Lifetime, Archive: archive, Own: fact.OID, Check: fact.Check, Replayed: true, Detached: row.Detached != 0}
+		record := catalog.RetiredInheritanceOrigin{
+			Parent:     parent,
+			Attribute:  row.Attribute,
+			Column:     row.Column,
+			Name:       row.Name,
+			Constraint: row.Constraint,
+			Lifetime:   row.Lifetime,
+			Archive:    archive,
+			Own:        fact.OID,
+			Check:      fact.Check,
+			Replayed:   true,
+			Detached:   row.Detached != 0,
+		}
 		identity := RetiredSourceIdentity{Parent: parent, Archive: archive, Lifetime: row.Lifetime, Constraint: row.Constraint, Detached: record.Detached}
 		description := RetiredSourceDescription{Column: row.Column, Name: row.Name, Attribute: row.Attribute, Check: row.Check}
 		if previous, known := commit.sources[identity]; known && previous != description {
@@ -390,7 +507,10 @@ func RetiredConstraintCandidate(r RestoreResolver, auth ddl.Authority, view cata
 		}
 		commit.sources[identity] = description
 		for _, previous := range records {
-			if previous.Parent == record.Parent && previous.Archive == record.Archive && previous.Lifetime == record.Lifetime && previous.Constraint == record.Constraint {
+			if previous.Parent == record.Parent &&
+				previous.Archive == record.Archive &&
+				previous.Lifetime == record.Lifetime &&
+				previous.Constraint == record.Constraint {
 				return reject()
 			}
 		}

@@ -9,7 +9,12 @@ import (
 // SQLJSONQueryPieces uses the same written-order child vector as capture and
 // reconstruction. Identifier/type quoting is owned by the engine renderers.
 func SQLJSONQueryPieces(raw parser.SQLJSONQueryExpr) []expr.Piece {
-	pieces := []expr.Piece{expr.TextPiece(strings.ToUpper(string(raw.Kind)) + "("), expr.ArgPiece(0), expr.TextPiece(JSONFormatSQL(raw.Input) + ", "), expr.ArgPiece(1)}
+	pieces := []expr.Piece{
+		expr.TextPiece(strings.ToUpper(string(raw.Kind)) + "("),
+		expr.ArgPiece(0),
+		expr.TextPiece(JSONFormatSQL(raw.Input) + ", "),
+		expr.ArgPiece(1),
+	}
 	for i, binding := range raw.Passing {
 		separator := ", "
 		if i == 0 {

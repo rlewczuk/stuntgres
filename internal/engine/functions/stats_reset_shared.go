@@ -113,14 +113,24 @@ func bindStatsResetShared(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Void).Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Volatile}, argument.Properties())), CatalogRoutineProvider, name, kind.ArgumentType())
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Void).Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Volatile}, argument.Properties())),
+		CatalogRoutineProvider,
+		name,
+		kind.ArgumentType(),
+	)
 	if err != nil {
 		return nil, err
 	}
 	return StatsResetShared{Info: info, Kind: kind, Argument: argument}, nil
 }
 func (n StatsResetShared) Validate() error {
-	if n.Kind.Name() == "" || n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Void || n.Argument == nil || n.Argument.ResultUsage().Type == nil || n.Argument.ResultUsage().Type.ID() != n.Kind.ArgumentType() {
+	if n.Kind.Name() == "" ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != sqltype.Void ||
+		n.Argument == nil ||
+		n.Argument.ResultUsage().Type == nil ||
+		n.Argument.ResultUsage().Type.ID() != n.Kind.ArgumentType() {
 		return fmt.Errorf("stuntgres: invalid shared statistics reset signature")
 	}
 	return nil
@@ -190,7 +200,13 @@ func (n StatsResetShared) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "StatsResetShared", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: []expr.RenderArg{{Expr: n.Argument}}}, nil
+	return expr.Rendering{
+		Tree:   "StatsResetShared",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   n.Kind.Name(),
+		Args:   []expr.RenderArg{{Expr: n.Argument}},
+	}, nil
 }
 func (n StatsResetShared) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Count: 1, Indexed: true}, kind == expr.WrittenFunction, nil

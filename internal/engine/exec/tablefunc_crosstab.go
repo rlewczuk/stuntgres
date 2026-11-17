@@ -33,7 +33,13 @@ func crosstabReturnError(detail string) error {
 // unconstrained return typmod accepts a constrained source, never vice versa.
 func crosstabCompatibility(source []catalog.Column, result *sqltype.Descriptor, name func(sqltype.ID) string) error {
 	if len(source) != 3 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid crosstab source data query", Detail: "The query must return 3 columns: row_name, category, and value."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid crosstab source data query",
+			Detail:              "The query must return 3 columns: row_name, category, and value.",
+		}
 	}
 	if result == nil || !result.IsComposite() || result.CompositeLen() < 2 {
 		return crosstabReturnError("Return row must have at least two columns.")
@@ -46,9 +52,18 @@ func crosstabCompatibility(source []catalog.Column, result *sqltype.Descriptor, 
 		dst := result.CompositeMember(i).Usage
 		if src.Type.ID() != dst.Type.ID() || dst.Typmod >= 0 && src.Typmod != dst.Typmod {
 			if i == 0 {
-				return crosstabReturnError(fmt.Sprintf("Source row_name datatype %s does not match return row_name datatype %s.", crosstabTypeName(src, name), crosstabTypeName(dst, name)))
+				return crosstabReturnError(
+					fmt.Sprintf("Source row_name datatype %s does not match return row_name datatype %s.", crosstabTypeName(src, name), crosstabTypeName(dst, name)),
+				)
 			}
-			return crosstabReturnError(fmt.Sprintf("Source value datatype %s does not match return value datatype %s in column %d.", crosstabTypeName(src, name), crosstabTypeName(dst, name), i+1))
+			return crosstabReturnError(
+				fmt.Sprintf(
+					"Source value datatype %s does not match return value datatype %s in column %d.",
+					crosstabTypeName(src, name),
+					crosstabTypeName(dst, name),
+					i+1,
+				),
+			)
 		}
 	}
 	return nil
@@ -56,7 +71,15 @@ func crosstabCompatibility(source []catalog.Column, result *sqltype.Descriptor, 
 
 // ConsumeCrosstab closes the source before returning owned immutable tuples.
 // Complete source evaluation precedes compatibility, like SPI_execute's result.
-func ConsumeCrosstab(ctx context.Context, rows RowCursor, result *sqltype.Descriptor, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, sourceSQL string, name func(sqltype.ID) string) (values []sqltype.Value, err error) {
+func ConsumeCrosstab(
+	ctx context.Context,
+	rows RowCursor,
+	result *sqltype.Descriptor,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	sourceSQL string,
+	name func(sqltype.ID) string,
+) (values []sqltype.Value, err error) {
 	defer func() {
 		if closeErr := rows.Close(); err == nil {
 			err = closeErr
@@ -95,7 +118,13 @@ func ConsumeCrosstab(ctx context.Context, rows RowCursor, result *sqltype.Descri
 	return pivotCrosstab(ctx, source, result, input, output)
 }
 
-func pivotCrosstab(ctx context.Context, source []sqltype.Value, result *sqltype.Descriptor, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) ([]sqltype.Value, error) {
+func pivotCrosstab(
+	ctx context.Context,
+	source []sqltype.Value,
+	result *sqltype.Descriptor,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) ([]sqltype.Value, error) {
 	var rows []sqltype.Value
 	var fields []sqltype.Value
 	var key string

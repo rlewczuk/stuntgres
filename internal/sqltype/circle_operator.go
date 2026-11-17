@@ -84,7 +84,14 @@ type CirclePlan struct {
 }
 
 func BindCircle(op CircleOperator, result, left, right Usage) (CirclePlan, error) {
-	if op.Name() == "" || left.Type == nil || left.Type.id != Circle || left != left.Type.Usage() || op.Arity() == 2 && right != left || result.Type == nil || result.Type.id != op.ResultID() || result != result.Type.Usage() {
+	if op.Name() == "" ||
+		left.Type == nil ||
+		left.Type.id != Circle ||
+		left != left.Type.Usage() ||
+		op.Arity() == 2 && right != left ||
+		result.Type == nil ||
+		result.Type.id != op.ResultID() ||
+		result != result.Type.Usage() {
 		return CirclePlan{}, fmt.Errorf("invalid circle signature")
 	}
 	expected := left.Type.circleBoolean

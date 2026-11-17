@@ -64,7 +64,14 @@ func BindDatetimeOverlaps(b Binder, raw parser.FunctionExpr, visible bool) (expr
 		properties.DomainDependent = properties.DomainDependent || p.DomainDependent
 		properties.RuntimeDomainConversion = properties.RuntimeDomainConversion || p.RuntimeDomainConversion
 	}
-	plan, err := sqltype.BindDatetimeOverlaps(b.Type(signature[0]), b.Type(sqltype.Interval), b.Type(sqltype.Bool), b.Type(sqltype.Time), [2]bool{signature[1] == sqltype.Interval, signature[3] == sqltype.Interval}, local)
+	plan, err := sqltype.BindDatetimeOverlaps(
+		b.Type(signature[0]),
+		b.Type(sqltype.Interval),
+		b.Type(sqltype.Bool),
+		b.Type(sqltype.Time),
+		[2]bool{signature[1] == sqltype.Interval, signature[3] == sqltype.Interval},
+		local,
+	)
 	if err != nil {
 		return nil, err
 	}

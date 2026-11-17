@@ -9,7 +9,13 @@ import (
 
 // Imported facts have probability mass, never synthetic integer sample counts.
 // Wholly measured facts deliberately retain the exact-count path.
-func estimateImportedComparison(ctx context.Context, s *storage.ColumnStatistics, rows float64, value sqltype.Value, op sqltype.ComparisonOperator) (selectivityTruth, error) {
+func estimateImportedComparison(
+	ctx context.Context,
+	s *storage.ColumnStatistics,
+	rows float64,
+	value sqltype.Value,
+	op sqltype.ComparisonOperator,
+) (selectivityTruth, error) {
 	nonnull := selectivityUnit(1 - s.NullFraction())
 	var yes, mass float64
 	if op == sqltype.CompareEqual || op == sqltype.CompareNotEqual {

@@ -41,7 +41,13 @@ func SelectAlterConstraintValidation(d *catalog.Relation, name string) (AlterCon
 		}
 	}
 	if catalog.RelationConstraintNameExists(d, name) {
-		return AlterConstraintValidation{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot validate constraint "%s" of relation "%s"`, name, d.Name()), Detail: "This operation is not supported for this type of constraint."}
+		return AlterConstraintValidation{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot validate constraint "%s" of relation "%s"`, name, d.Name()),
+			Detail:              "This operation is not supported for this type of constraint.",
+		}
 	}
 	return AlterConstraintValidation{}, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, name, d.Name()))
 }

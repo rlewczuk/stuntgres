@@ -154,7 +154,10 @@ func (s *dumpScript) snowballSeedRetirements(ctx context.Context, defaults iter.
 		}
 		// Only fresh bootstrap edges to a missing dictionary are cleared.
 		// Existing declaration replay restores the survivor's captured bag.
-		statements = append(statements, "ALTER TEXT SEARCH CONFIGURATION "+qualified(configuration.SeedName())+" DROP MAPPING IF EXISTS FOR "+strings.Join(aliases, ", ")+";\n")
+		statements = append(
+			statements,
+			"ALTER TEXT SEARCH CONFIGURATION "+qualified(configuration.SeedName())+" DROP MAPPING IF EXISTS FOR "+strings.Join(aliases, ", ")+";\n",
+		)
 	}
 	for _, dictionary := range dictionaries {
 		statements = append(statements, "DROP TEXT SEARCH DICTIONARY "+qualified(dictionary.SeedName())+";\n")

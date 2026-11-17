@@ -32,11 +32,23 @@ type XsynDictionary struct {
 	entries                                          []xsynEntry
 }
 
-func CompileXsynDictionary(ctx context.Context, rulesPresent bool, basename string, matchorig, matchsynonyms, keeporig, keepsynonyms bool) (*XsynDictionary, error) {
+func CompileXsynDictionary(
+	ctx context.Context,
+	rulesPresent bool,
+	basename string,
+	matchorig, matchsynonyms, keeporig, keepsynonyms bool,
+) (*XsynDictionary, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	d := &XsynDictionary{rulesPresent: rulesPresent, resource: basename, matchorig: matchorig, matchsynonyms: matchsynonyms, keeporig: keeporig, keepsynonyms: keepsynonyms}
+	d := &XsynDictionary{
+		rulesPresent:  rulesPresent,
+		resource:      basename,
+		matchorig:     matchorig,
+		matchsynonyms: matchsynonyms,
+		keeporig:      keeporig,
+		keepsynonyms:  keepsynonyms,
+	}
 	if !rulesPresent {
 		return d, nil
 	}
@@ -129,7 +141,13 @@ func sortXsyn(ctx context.Context, entries []xsynEntry) error {
 }
 
 func (d *XsynDictionary) Configured(rulesPresent bool, basename string, matchorig, matchsynonyms, keeporig, keepsynonyms bool) bool {
-	return d != nil && d.rulesPresent == rulesPresent && d.resource == basename && d.matchorig == matchorig && d.matchsynonyms == matchsynonyms && d.keeporig == keeporig && d.keepsynonyms == keepsynonyms
+	return d != nil &&
+		d.rulesPresent == rulesPresent &&
+		d.resource == basename &&
+		d.matchorig == matchorig &&
+		d.matchsynonyms == matchsynonyms &&
+		d.keeporig == keeporig &&
+		d.keepsynonyms == keepsynonyms
 }
 
 func (*XsynDictionary) Filtering() bool { return false }

@@ -36,7 +36,11 @@ func DeclarationBodyRoutine(view catalog.Read, outer *catalog.Procedure, part pr
 	case proc.DeclarationOperator:
 		operator, ok := view.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: ids.OID(part.OID)})
 		original := routine.OperatorRoutine(part.Name, ids.OID(part.Arguments[0]), ids.OID(part.Arguments[1]))
-		if !ok || original == nil || operator.Left != ids.OID(part.Arguments[0]) || operator.Right != ids.OID(part.Arguments[1]) || operator.Function != original.Identity.ID {
+		if !ok ||
+			original == nil ||
+			operator.Left != ids.OID(part.Arguments[0]) ||
+			operator.Right != ids.OID(part.Arguments[1]) ||
+			operator.Function != original.Identity.ID {
 			return nil, ids.ErrCatalogReplaced
 		}
 		selected, ok = view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operator.Function})

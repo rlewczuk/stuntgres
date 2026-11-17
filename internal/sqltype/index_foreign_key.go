@@ -47,7 +47,12 @@ func (p IndexForeignKeyComparison) EqualityInputs() ([3][2]ID, error) {
 
 type IndexForeignKeySupport struct{ Cross, Child IndexSupport }
 
-func BindIndexForeignKey(parent, child Usage, class IndexClass, support IndexForeignKeySupport, lookup func(ID) (*Descriptor, bool)) (IndexForeignKeyComparison, error) {
+func BindIndexForeignKey(
+	parent, child Usage,
+	class IndexClass,
+	support IndexForeignKeySupport,
+	lookup func(ID) (*Descriptor, bool),
+) (IndexForeignKeyComparison, error) {
 	if _, err := BindIndexOrdering(parent, class); err != nil {
 		return IndexForeignKeyComparison{}, err
 	}

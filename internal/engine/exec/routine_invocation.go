@@ -28,7 +28,13 @@ func RoutineInvocationAuthority(c *Context) (RoutineAccess, []catalog.Expression
 	if err != nil {
 		return RoutineAccess{}, nil, err
 	}
-	if original.CatalogOwner == nil || current.CatalogOwner != original.CatalogOwner || original.Catalog.CatalogOwner() != original.CatalogOwner || current.Catalog.CatalogOwner() != current.CatalogOwner || original.Catalog.Domain() != current.Catalog.Domain() || original.Catalog.Epoch() != current.Catalog.Epoch() || original.Sepgsql.Policy != current.Sepgsql.Policy {
+	if original.CatalogOwner == nil ||
+		current.CatalogOwner != original.CatalogOwner ||
+		original.Catalog.CatalogOwner() != original.CatalogOwner ||
+		current.Catalog.CatalogOwner() != current.CatalogOwner ||
+		original.Catalog.Domain() != current.Catalog.Domain() ||
+		original.Catalog.Epoch() != current.Catalog.Epoch() ||
+		original.Sepgsql.Policy != current.Sepgsql.Policy {
 		return RoutineAccess{}, nil, ids.ErrCatalogReplaced
 	}
 	if c.RoutineAuthority != nil {

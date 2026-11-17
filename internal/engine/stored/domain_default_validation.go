@@ -41,7 +41,17 @@ func ValidateDomainDefault(view catalog.Read, d *catalog.Type) error {
 
 	var refs []ids.ObjectRef
 	snapshot, aliases := false, false
-	_, err := (ScalarRenderer{Validation: true, CapturedManifest: definition.Dependencies, Dependencies: &refs, CommentSnapshot: &snapshot, CatalogAliasReferences: &aliases}).SQL(context.Background(), view, definition.Expression)
+	_, err := (ScalarRenderer{
+		Validation:             true,
+		CapturedManifest:       definition.Dependencies,
+		Dependencies:           &refs,
+		CommentSnapshot:        &snapshot,
+		CatalogAliasReferences: &aliases,
+	}).SQL(
+		context.Background(),
+		view,
+		definition.Expression,
+	)
 	if err != nil {
 		return err
 	}

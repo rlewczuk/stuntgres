@@ -57,13 +57,29 @@ func StageCreateOperatorClass(h FamilyDDLHost, auth ddl.Authority, s *parser.Cre
 			if e != nil {
 				return e
 			}
-			family = &catalog.OperatorFamily{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: oid}, ObjectNamespace: ns.Address, ObjectRevision: revision, ObjectName: name, Method: method, Owner: v.State.CurrentUser}
+			family = &catalog.OperatorFamily{
+				ObjectAddress:   ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: oid},
+				ObjectNamespace: ns.Address,
+				ObjectRevision:  revision,
+				ObjectName:      name,
+				Method:          method,
+				Owner:           v.State.CurrentUser,
+			}
 			if err = ddl.CreateCommand(h.Stage(), "CREATE OPERATOR FAMILY", family); err != nil {
 				return err
 			}
 		}
 	}
-	class := &catalog.OperatorClass{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID}, ObjectNamespace: ns.Address, ObjectName: name, Method: method, Family: family.Address().ObjectID, InputType: input, Default: s.Default, Owner: v.State.CurrentUser}
+	class := &catalog.OperatorClass{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID},
+		ObjectNamespace: ns.Address,
+		ObjectName:      name,
+		Method:          method,
+		Family:          family.Address().ObjectID,
+		InputType:       input,
+		Default:         s.Default,
+		Owner:           v.State.CurrentUser,
+	}
 	beforeStore := func() error {
 		if h.Stage().LookupName(catalog.ClassNameKey(ns.Address, method, name)) != (ids.ObjectAddress{}) {
 			return familyError("42710", fmt.Sprintf(`operator class "%s" for access method "%s" already exists`, name, s.Method.Text))
@@ -77,7 +93,13 @@ func StageCreateOperatorClass(h FamilyDDLHost, auth ddl.Authority, s *parser.Cre
 						typeName = "pg_catalog." + typ.Name()
 					}
 				}
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`could not make operator class "%s" be default for type %s`, name, typeName), Detail: fmt.Sprintf(`Operator class "%s" already is the default.`, old.Name())}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42710",
+					Message:             fmt.Sprintf(`could not make operator class "%s" be default for type %s`, name, typeName),
+					Detail:              fmt.Sprintf(`Operator class "%s" already is the default.`, old.Name()),
+				}
 			}
 		}
 		class.ObjectAddress.ObjectID, err = h.AllocateOID()
@@ -90,7 +112,15 @@ func StageCreateOperatorClass(h FamilyDDLHost, auth ddl.Authority, s *parser.Cre
 		}
 		return ddl.CreateCommand(h.Stage(), "CREATE OPERATOR CLASS", class)
 	}
-	return stageOperatorMembers(h, auth, family, &parser.AlterOperatorFamily{Name: s.Name, Method: s.Method, Action: parser.AlterOperatorFamilyActionAdd, Items: s.Items}, physical, class, beforeStore)
+	return stageOperatorMembers(
+		h,
+		auth,
+		family,
+		&parser.AlterOperatorFamily{Name: s.Name, Method: s.Method, Action: parser.AlterOperatorFamilyActionAdd, Items: s.Items},
+		physical,
+		class,
+		beforeStore,
+	)
 }
 
 func classMemberCollision(d catalog.Descriptor) error {
@@ -103,5 +133,14 @@ func classMemberCollision(d catalog.Descriptor) error {
 		table, constraint = "pg_amop", "pg_amop_fam_strat_index"
 		detail = fmt.Sprintf("Key (amopfamily, amoplefttype, amoprighttype, amopstrategy)=(%d, %d, %d, %d) already exists.", m.Family, m.Left, m.Right, m.Number)
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: fmt.Sprintf(`duplicate key value violates unique constraint "%s"`, constraint), Detail: detail, Schema: "pg_catalog", Table: table, Constraint: constraint}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "23505",
+		Message:             fmt.Sprintf(`duplicate key value violates unique constraint "%s"`, constraint),
+		Detail:              detail,
+		Schema:              "pg_catalog",
+		Table:               table,
+		Constraint:          constraint,
+	}
 }

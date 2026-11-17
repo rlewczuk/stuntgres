@@ -31,7 +31,15 @@ type RowShape struct {
 // store, generation and row count. Only a genuine preserving codec copy also
 // fences its observed VM root and auxiliary facts. Ends fence publication.
 func (s RowShape) Matches(current *Relation) bool {
-	return current == s.Original && s.Original.Generation == s.Generation && len(s.Original.Versions) == s.ObservedLength && !(s.PreservesVisibility && !s.Rewritten && s.Replacement != nil && s.Replacement != s.Original && s.Replacement.Generation == s.Generation && (s.Original.Visibility != s.ObservedVisibility || s.Original.Auxiliary != s.ObservedAuxiliary))
+	return current == s.Original &&
+		s.Original.Generation == s.Generation &&
+		len(s.Original.Versions) == s.ObservedLength &&
+		!(s.PreservesVisibility &&
+			!s.Rewritten &&
+			s.Replacement != nil &&
+			s.Replacement != s.Original &&
+			s.Replacement.Generation == s.Generation &&
+			(s.Original.Visibility != s.ObservedVisibility || s.Original.Auxiliary != s.ObservedAuxiliary))
 }
 
 // MatchesWithEnds is Matches plus the observed deletion ends: the

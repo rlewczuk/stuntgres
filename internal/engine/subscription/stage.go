@@ -118,7 +118,20 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 		if h.StageRead().NameAddress(key) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42710", fmt.Sprintf(`subscription "%s" already exists`, s.Name.Text))
 		}
-		d := &catalog.Subscription{ObjectName: s.Name.Text, Database: v.CatalogOwner.DatabaseAddress(), Owner: v.State.CurrentUser, Connection: s.Connection, SlotName: s.Name.Text, HasSlot: true, Enabled: o.enabled, Streaming: 'p', TwoPhase: 'd', PasswordRequired: true, SynchronousCommit: "off", Origin: "any"}
+		d := &catalog.Subscription{
+			ObjectName:        s.Name.Text,
+			Database:          v.CatalogOwner.DatabaseAddress(),
+			Owner:             v.State.CurrentUser,
+			Connection:        s.Connection,
+			SlotName:          s.Name.Text,
+			HasSlot:           true,
+			Enabled:           o.enabled,
+			Streaming:         'p',
+			TwoPhase:          'd',
+			PasswordRequired:  true,
+			SynchronousCommit: "off",
+			Origin:            "any",
+		}
 		o.apply(d)
 		if err = validateConnection(s.Connection, d.PasswordRequired, actor.Superuser); err != nil {
 			return err
@@ -157,13 +170,30 @@ func Stage(h Host, auth ddl.Authority, s *parser.Subscription) error {
 			return err
 		}
 		h.InitializeSubscriptionStatistics(d)
-		h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "01000", Message: "subscription was created, but is not connected", Hint: "To initiate replication, you must manually create the replication slot, enable the subscription, and refresh the subscription."})
+		h.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{
+				Severity:            "WARNING",
+				SeverityUnlocalized: "WARNING",
+				Code:                "01000",
+				Message:             "subscription was created, but is not connected",
+				Hint:                "To initiate replication, you must manually create the replication slot, enable the subscription, and refresh the subscription.",
+			},
+		)
 		return nil
 	}
 	d, _ := h.StageRead().Get(h.StageRead().NameAddress(key)).(*catalog.Subscription)
 	if d == nil {
 		if s.Action == "drop" && s.IfExists {
-			h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`subscription "%s" does not exist, skipping`, s.Name.Text)})
+			h.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`subscription "%s" does not exist, skipping`, s.Name.Text),
+				},
+			)
 			return nil
 		}
 		return sqlstate.New("42704", fmt.Sprintf(`subscription "%s" does not exist`, s.Name.Text))

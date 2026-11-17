@@ -11,7 +11,13 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func (v *QueryRenderer) renderXMLTableSQL(ctx context.Context, view catalog.Read, raw *parser.XMLTable, ns analyze.ViewNamespace, name ruleRangeName) (viewRenderFrom, error) {
+func (v *QueryRenderer) renderXMLTableSQL(
+	ctx context.Context,
+	view catalog.Read,
+	raw *parser.XMLTable,
+	ns analyze.ViewNamespace,
+	name ruleRangeName,
+) (viewRenderFrom, error) {
 	root := viewFunctionFromAt(analyze.ViewFromRoot(v.query.Root), ns.Ordinal, true)
 	if root == nil || len(root.Calls) != 1 {
 		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing frozen XMLTABLE source")
@@ -103,7 +109,11 @@ func validateXMLTableLayout(raw *parser.XMLTable, table functions.XMLTable) erro
 	}
 	accepted := table.Raw
 	mismatch := func() error { return fmt.Errorf("stuntgres: mismatched frozen XMLTABLE source layout") }
-	if raw == nil || raw.Pos != accepted.Pos || raw.Lateral != accepted.Lateral || len(raw.Namespaces) != len(accepted.Namespaces) || len(raw.Columns) != len(accepted.Columns) {
+	if raw == nil ||
+		raw.Pos != accepted.Pos ||
+		raw.Lateral != accepted.Lateral ||
+		len(raw.Namespaces) != len(accepted.Namespaces) ||
+		len(raw.Columns) != len(accepted.Columns) {
 		return mismatch()
 	}
 	for i, ns := range raw.Namespaces {

@@ -14,7 +14,15 @@ type JSONStripNullsPlan struct{ result, target, arrays Usage }
 
 func BindJSONStripNulls(result, target, arrays Usage) (JSONStripNullsPlan, error) {
 	p := JSONStripNullsPlan{result: result, target: target, arrays: arrays}
-	if !result.Valid() || !target.Valid() || !arrays.Valid() || result.Typmod != -1 || target.Typmod != -1 || arrays.Typmod != -1 || (result.Type.ID() != JSON && result.Type.ID() != JSONB) || target.Type != result.Type || arrays.Type.ID() != Bool {
+	if !result.Valid() ||
+		!target.Valid() ||
+		!arrays.Valid() ||
+		result.Typmod != -1 ||
+		target.Typmod != -1 ||
+		arrays.Typmod != -1 ||
+		(result.Type.ID() != JSON && result.Type.ID() != JSONB) ||
+		target.Type != result.Type ||
+		arrays.Type.ID() != Bool {
 		return p, fmt.Errorf("invalid JSON stripping signature")
 	}
 	return p, nil

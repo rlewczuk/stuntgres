@@ -38,7 +38,14 @@ type RewriteCatalogDefinition struct {
 }
 
 // RewriteTrees validates owner identity and exact payload membership before capture.
-func RewriteTrees(ctx context.Context, read catalog.Read, owner *catalog.Relation, typ *sqltype.Descriptor, rule *Rule, definition *View) (sqltype.Value, sqltype.Value, error) {
+func RewriteTrees(
+	ctx context.Context,
+	read catalog.Read,
+	owner *catalog.Relation,
+	typ *sqltype.Descriptor,
+	rule *Rule,
+	definition *View,
+) (sqltype.Value, sqltype.Value, error) {
 	fail := func(message string) (sqltype.Value, sqltype.Value, error) {
 		return sqltype.Value{}, sqltype.Value{}, fmt.Errorf("stuntgres: %s", message)
 	}
@@ -94,7 +101,13 @@ func rewriteTrees(ctx context.Context, typ *sqltype.Descriptor, rule *Rule, defi
 	return qual, action, err
 }
 
-func VisitRewriteCatalog(ctx context.Context, read catalog.Read, owner *catalog.Relation, typ *sqltype.Descriptor, visit func(RewriteCatalogDefinition) error) error {
+func VisitRewriteCatalog(
+	ctx context.Context,
+	read catalog.Read,
+	owner *catalog.Relation,
+	typ *sqltype.Descriptor,
+	visit func(RewriteCatalogDefinition) error,
+) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -117,7 +130,9 @@ func VisitRewriteCatalog(ctx context.Context, read catalog.Read, owner *catalog.
 		if err != nil {
 			return err
 		}
-		if err := visit(RewriteCatalogDefinition{OID: definition.RuleOID(), Name: "_RETURN", Event: "1", Mode: catalog.RuleMode('O'), Instead: true, Qual: qual, Action: action}); err != nil {
+		if err := visit(
+			RewriteCatalogDefinition{OID: definition.RuleOID(), Name: "_RETURN", Event: "1", Mode: catalog.RuleMode('O'), Instead: true, Qual: qual, Action: action},
+		); err != nil {
 			return err
 		}
 	}
@@ -142,7 +157,9 @@ func VisitRewriteCatalog(ctx context.Context, read catalog.Read, owner *catalog.
 			case "INSERT":
 				event = "3"
 			}
-			if err := visit(RewriteCatalogDefinition{OID: rule.OID, Name: rule.Name, Event: event, Mode: rule.mode, Instead: rule.instead, Qual: qual, Action: action}); err != nil {
+			if err := visit(
+				RewriteCatalogDefinition{OID: rule.OID, Name: rule.Name, Event: event, Mode: rule.mode, Instead: rule.instead, Qual: qual, Action: action},
+			); err != nil {
 				return err
 			}
 		}
@@ -299,7 +316,16 @@ func appendRewriteBinding(ctx context.Context, out *strings.Builder, binding ana
 		}
 	}
 	if conflict := binding.Insert.Conflict; conflict != nil {
-		fmt.Fprintf(out, " {conflict constraint %d/%d/%d index %d/%d/%d", conflict.Constraint.ClassID, conflict.Constraint.ObjectID, conflict.Constraint.SubID, conflict.NamedIndex.ClassID, conflict.NamedIndex.ObjectID, conflict.NamedIndex.SubID)
+		fmt.Fprintf(
+			out,
+			" {conflict constraint %d/%d/%d index %d/%d/%d",
+			conflict.Constraint.ClassID,
+			conflict.Constraint.ObjectID,
+			conflict.Constraint.SubID,
+			conflict.NamedIndex.ClassID,
+			conflict.NamedIndex.ObjectID,
+			conflict.NamedIndex.SubID,
+		)
 		for _, key := range conflict.Keys {
 			fmt.Fprintf(out, " {key attribute %d collation %d class %d", key.Attribute, key.Collation, key.Class.OID())
 			if key.Expression != nil {
@@ -428,7 +454,16 @@ func RewriteQualDisplay(ctx context.Context, t RewriteQualCarrier, renderer Depa
 	r.Frame = root.Frame
 	r.CurrentNames = true
 	r.RewriteInquiry, r.RewriteRelation = true, renderer.Relation
-	r.Presentation = Presentation{Deparse: true, Rule: true, Policy: true, Pretty: renderer.Pretty, Path: renderer.Path, Output: renderer.Output, NonstandardStrings: renderer.NonstandardStrings, TemporaryOwner: renderer.TemporaryOwner}
+	r.Presentation = Presentation{
+		Deparse:            true,
+		Rule:               true,
+		Policy:             true,
+		Pretty:             renderer.Pretty,
+		Path:               renderer.Path,
+		Output:             renderer.Output,
+		NonstandardStrings: renderer.NonstandardStrings,
+		TemporaryOwner:     renderer.TemporaryOwner,
+	}
 	names := ruleRangeTable{used: make(map[string]int)}
 	if renderer.Relation != nil {
 		names.used[renderer.Relation.Name()] = 0

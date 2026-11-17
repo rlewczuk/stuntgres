@@ -36,7 +36,10 @@ func CaptureIndexRoutineCallback(view Read, support sqltype.IndexSupport, slot u
 		return IndexRoutineCallback{}, ids.ErrCatalogReplaced
 	}
 	member, ok := view.FamilySupport(class.Family, ids.OID(support.Left), ids.OID(support.Right), int16(slot))
-	if !ok || member.Address().ObjectID != ids.OID(support.Member) || member.Function != ids.OID(support.Routine) || member.Revision() != ids.DefinitionRevision(support.Revision) {
+	if !ok ||
+		member.Address().ObjectID != ids.OID(support.Member) ||
+		member.Function != ids.OID(support.Routine) ||
+		member.Revision() != ids.DefinitionRevision(support.Revision) {
 		return IndexRoutineCallback{}, ids.ErrCatalogReplaced
 	}
 	// Cross-type foreign-key comparisons select a real member of the captured
@@ -71,15 +74,30 @@ func CaptureIndexRoutineCallback(view Read, support sqltype.IndexSupport, slot u
 }
 
 func (c IndexRoutineCallback) Validate(view Read) error {
-	if c.Reference.Domain() != view.Domain() || c.Reference.Epoch != view.Epoch() || c.Source.Domain() != view.Domain() || c.Source.Epoch != view.Epoch() || c.Class == nil || c.Family == nil || c.Member == nil || c.Helper == nil ||
-		*c.Class != c.classStamp || *c.Family != c.familyStamp || *c.Member != c.memberStamp || orderingRoutineOf(c.Helper) != c.routineStamp {
+	if c.Reference.Domain() != view.Domain() ||
+		c.Reference.Epoch != view.Epoch() ||
+		c.Source.Domain() != view.Domain() ||
+		c.Source.Epoch != view.Epoch() ||
+		c.Class == nil ||
+		c.Family == nil ||
+		c.Member == nil ||
+		c.Helper == nil ||
+		*c.Class != c.classStamp ||
+		*c.Family != c.familyStamp ||
+		*c.Member != c.memberStamp ||
+		orderingRoutineOf(c.Helper) != c.routineStamp {
 		return ids.ErrCatalogReplaced
 	}
 	current, err := CaptureIndexRoutineCallback(view, c.Support, c.Slot)
 	if err != nil {
 		return err
 	}
-	if current.Reference != c.Reference || current.Source != c.Source || current.classStamp != c.classStamp || current.familyStamp != c.familyStamp || current.memberStamp != c.memberStamp || current.routineStamp != c.routineStamp {
+	if current.Reference != c.Reference ||
+		current.Source != c.Source ||
+		current.classStamp != c.classStamp ||
+		current.familyStamp != c.familyStamp ||
+		current.memberStamp != c.memberStamp ||
+		current.routineStamp != c.routineStamp {
 		return ids.ErrCatalogReplaced
 	}
 	return nil

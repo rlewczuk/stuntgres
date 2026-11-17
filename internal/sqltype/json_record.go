@@ -104,7 +104,13 @@ func (p JSONRecordPlan) Open(ctx context.Context, args []Value, env InputEnviron
 		return c, nil
 	}
 	if !conversion.Type.BaseType().IsComposite() {
-		return c, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "could not determine row type for result of " + p.name, Hint: "Provide a non-null record argument, or call the function in the FROM clause using a column definition list."}
+		return c, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             "could not determine row type for result of " + p.name,
+			Hint:                "Provide a non-null record argument, or call the function in the FROM clause using a column definition list.",
+		}
 	}
 	c.conversion = conversion
 	if p.ReturnsSet() {
@@ -483,7 +489,13 @@ func (d *jsonRecordDocument) arrayShape(ctx context.Context, root int, key strin
 	var leaves []int
 	leafDepth := -1
 	ragged := func() error {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02", Message: "malformed JSON array", Detail: "Multidimensional arrays must have sub-arrays with matching dimensions."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22P02",
+			Message:             "malformed JSON array",
+			Detail:              "Multidimensional arrays must have sub-arrays with matching dimensions.",
+		}
 	}
 	stack = append(stack, frame{child: d.nodes[root].first})
 	errorPath := func() string {

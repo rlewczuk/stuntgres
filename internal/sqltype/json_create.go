@@ -316,7 +316,9 @@ func (w *jsonCreateWriter) scalar(v Value) error {
 	case Int2, Int4, Int8:
 		if w.binary {
 			decimal := exactOperand(v)
-			w.tree.add(jsonbNode{kind: jsonbNumber, number: jsonbDecimal{digits: decimal.text, exponent: decimal.exponent, scale: decimal.scale, negative: decimal.negative}})
+			w.tree.add(
+				jsonbNode{kind: jsonbNumber, number: jsonbDecimal{digits: decimal.text, exponent: decimal.exponent, scale: decimal.scale, negative: decimal.negative}},
+			)
 			return w.ctx.Err()
 		}
 	case Numeric:
@@ -329,7 +331,11 @@ func (w *jsonCreateWriter) scalar(v Value) error {
 	if err != nil {
 		return err
 	}
-	number := d.id == Int2 || d.id == Int4 || d.id == Int8 || d.id == Numeric && v.special == numericFinite || (d.id == Float4 || d.id == Float8) && !math.IsNaN(v.floating) && !math.IsInf(v.floating, 0)
+	number := d.id == Int2 ||
+		d.id == Int4 ||
+		d.id == Int8 ||
+		d.id == Numeric && v.special == numericFinite ||
+		(d.id == Float4 || d.id == Float8) && !math.IsNaN(v.floating) && !math.IsInf(v.floating, 0)
 	if w.binary {
 		node := jsonbNode{kind: jsonbString, text: text}
 		if number {

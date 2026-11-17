@@ -92,7 +92,10 @@ func bindNamespaceInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 				}
 				return nil, failure
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -157,7 +160,10 @@ func (n NamespaceInquiry) Validate() error {
 	properties := expr.Properties{Volatility: expr.Stable}
 	if n.Kind == OtherTempNamespace {
 		result = sqltype.Bool
-		if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() || n.Arg.ResultUsage().Type.ID() != sqltype.Oid {
+		if n.Arg == nil ||
+			n.Arg.ResultUsage().Type == nil ||
+			n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() ||
+			n.Arg.ResultUsage().Type.ID() != sqltype.Oid {
 			return fmt.Errorf("stuntgres: invalid stored namespace inquiry argument")
 		}
 		properties = n.Arg.Properties()

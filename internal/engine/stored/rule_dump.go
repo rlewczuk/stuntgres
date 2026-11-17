@@ -30,7 +30,15 @@ func ruleRelationSQL(view catalog.Read, ref ids.ObjectRef) (string, error) {
 }
 
 func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, action ruleRendering, sourceRoots ...plan.Node) (string, error) {
-	r := Deparser{Catalog: view, Pretty: action.policy.Pretty, ShowImplicit: true, Path: action.policy.Path, Output: action.policy.Output, NonstandardStrings: action.policy.NonstandardStrings, RoutineDeclaration: action.policy.RoutineDeclaration}
+	r := Deparser{
+		Catalog:            view,
+		Pretty:             action.policy.Pretty,
+		ShowImplicit:       true,
+		Path:               action.policy.Path,
+		Output:             action.policy.Output,
+		NonstandardStrings: action.policy.NonstandardStrings,
+		RoutineDeclaration: action.policy.RoutineDeclaration,
+	}
 	r.ColumnSQL = func(column plan.ColumnExpr) (string, error) {
 		if column.Scope == 1 && column.Frame == 1 && len(sourceRoots) != 0 {
 			return ruleSourceColumnSQL(view, sourceRoots[0], column.Slot, action, func(root plan.Node, expr expr.Expr) (string, error) {
@@ -110,7 +118,10 @@ func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, 
 		return action.policy.identifier(d.Name()) + "." + name, nil
 	}
 	r.NodeSQL = func(expr expr.Expr) (string, bool, error) {
-		if parameter, ok := expr.(plan.ParameterExpr); ok && action.policy.RoutineDeclaration && parameter.Number > 0 && parameter.Number <= len(action.policy.RoutineInputNames) {
+		if parameter, ok := expr.(plan.ParameterExpr); ok &&
+			action.policy.RoutineDeclaration &&
+			parameter.Number > 0 &&
+			parameter.Number <= len(action.policy.RoutineInputNames) {
 			if name := action.policy.RoutineInputNames[parameter.Number-1]; name != "" {
 				return action.policy.identifier(name), true, nil
 			}
@@ -130,7 +141,20 @@ func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, 
 				}
 				return qualifier + "." + catalog.SystemAttributeName(system.SubID), true, nil
 			}
-			if _, err := action.presentation.systemAttributeSource(view, analyze.ViewColumn{SystemAttribute: system.SubID, SystemOld: system.Old, SystemAbsent: system.Absent, SystemMerge: system.Merge, SystemSide: system.Side, Owner: system.Owner, Scope: system.Scope, Frame: system.Frame, Occurrence: system.QueryOccurrence}); err != nil {
+			if _, err := action.presentation.systemAttributeSource(
+				view,
+				analyze.ViewColumn{
+					SystemAttribute: system.SubID,
+					SystemOld:       system.Old,
+					SystemAbsent:    system.Absent,
+					SystemMerge:     system.Merge,
+					SystemSide:      system.Side,
+					Owner:           system.Owner,
+					Scope:           system.Scope,
+					Frame:           system.Frame,
+					Occurrence:      system.QueryOccurrence,
+				},
+			); err != nil {
 				return "", true, err
 			}
 			qualifier := action.sourceQualifiers[system.QueryOccurrence-1]
@@ -177,7 +201,10 @@ func ruleExpressionSQL(ctx context.Context, view catalog.Read, bound expr.Expr, 
 		if err != nil {
 			return "", true, err
 		}
-		if subquery.Kind == parser.SubqueryExists || subquery.Kind == parser.SubqueryScalar || subquery.Kind == parser.SubqueryArray || subquery.Kind == parser.SubqueryRow && len(subquery.Comparisons) == 0 {
+		if subquery.Kind == parser.SubqueryExists ||
+			subquery.Kind == parser.SubqueryScalar ||
+			subquery.Kind == parser.SubqueryArray ||
+			subquery.Kind == parser.SubqueryRow && len(subquery.Comparisons) == 0 {
 			if action.policy.Rule {
 				return ruleSublinkSQL(subquery.Kind, "", "", text, subquery.Negate), true, nil
 			}

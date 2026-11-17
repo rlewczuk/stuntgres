@@ -44,7 +44,16 @@ func (r *PLRun) executePLIntegerFor(in PLInstruction) (value sqltype.Value, flow
 			return value, flow, err
 		}
 		if step <= 0 {
-			return value, flow, PLRuntimeError(plError("22023", "BY value of FOR loop must be greater than zero"), r.Definition, r.Host.Identity, raw.Step.Start, raw.Step.End, in.Syntax.Pos, plIntegerForAction, false)
+			return value, flow, PLRuntimeError(
+				plError("22023", "BY value of FOR loop must be greater than zero"),
+				r.Definition,
+				r.Host.Identity,
+				raw.Step.Start,
+				raw.Step.End,
+				in.Syntax.Pos,
+				plIntegerForAction,
+				false,
+			)
 		}
 	}
 	iterated := false

@@ -95,7 +95,15 @@ func generateRegex(source string) ([]byte, error) {
 	}
 	var out bytes.Buffer
 	fmt.Fprintln(&out, "// Code generated from pinned Unicode16 UCD by generate; DO NOT EDIT.\npackage unicode16")
-	names := [...]string{"regexLowercaseRanges", "regexUppercaseRanges", "regexAssignedGraphicRanges", "regexSeparatorRanges", "regexSpaceSeparatorRanges", "regexPunctuationRanges", "regexSymbolRanges"}
+	names := [...]string{
+		"regexLowercaseRanges",
+		"regexUppercaseRanges",
+		"regexAssignedGraphicRanges",
+		"regexSeparatorRanges",
+		"regexSpaceSeparatorRanges",
+		"regexPunctuationRanges",
+		"regexSymbolRanges",
+	}
 	for i, name := range names {
 		fmt.Fprintf(&out, "var %s = [...]caseRange{\n", name)
 		for _, r := range mergeCaseRanges(properties[i]) {

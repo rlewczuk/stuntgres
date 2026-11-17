@@ -50,7 +50,14 @@ func OperatorDumpDependencies(r dump.Resolver, view catalog.Read, operators []*c
 
 // OperatorDumpStatements renders each emitted operator's declaration into
 // declarations and returns the deferred link statements of defined operators.
-func OperatorDumpStatements(ctx context.Context, p dump.Presenter, view catalog.Read, roles authorization.Read, operators []*catalog.Operator, declarations map[ids.OID]dump.Statement) (map[ids.OID]string, error) {
+func OperatorDumpStatements(
+	ctx context.Context,
+	p dump.Presenter,
+	view catalog.Read,
+	roles authorization.Read,
+	operators []*catalog.Operator,
+	declarations map[ids.OID]dump.Statement,
+) (map[ids.OID]string, error) {
 	links := make(map[ids.OID]string)
 	for _, d := range operators {
 		if d.Function == 0 && OperatorShellGenerator(view, d) != nil {
@@ -136,7 +143,14 @@ func operatorDumpDeferredLink(view catalog.Read, source *catalog.Operator, kind 
 	return reciprocal == source.Address().ObjectID
 }
 
-func operatorDumpDefined(ctx context.Context, p dump.Presenter, view catalog.Read, roles authorization.Read, d *catalog.Operator, keepForwardLinks bool) (dump.Statement, error) {
+func operatorDumpDefined(
+	ctx context.Context,
+	p dump.Presenter,
+	view catalog.Read,
+	roles authorization.Read,
+	d *catalog.Operator,
+	keepForwardLinks bool,
+) (dump.Statement, error) {
 	options := make([]string, 0, 10)
 	for i, id := range [...]ids.OID{d.Left, d.Right} {
 		if id == 0 {
@@ -225,13 +239,22 @@ func OperatorShellGenerator(view catalog.Read, shell *catalog.Operator) *catalog
 	var selected *catalog.Operator
 	for _, descriptor := range view.Descriptors() {
 		d, ok := descriptor.(*catalog.Operator)
-		if ok && d.Function != 0 && (d.Commutator == shell.Address().ObjectID || d.Negator == shell.Address().ObjectID) && (selected == nil || d.Address().ObjectID < selected.Address().ObjectID) {
+		if ok &&
+			d.Function != 0 &&
+			(d.Commutator == shell.Address().ObjectID || d.Negator == shell.Address().ObjectID) &&
+			(selected == nil || d.Address().ObjectID < selected.Address().ObjectID) {
 			selected = d
 		}
 	}
 	return selected
 }
-func orphanOperatorShellDump(ctx context.Context, p dump.Presenter, view catalog.Read, roles authorization.Read, shell *catalog.Operator) (dump.Statement, error) {
+func orphanOperatorShellDump(
+	ctx context.Context,
+	p dump.Presenter,
+	view catalog.Read,
+	roles authorization.Read,
+	shell *catalog.Operator,
+) (dump.Statement, error) {
 	var implementation *catalog.Procedure
 	negator := false
 	for key, declaration := range OperatorRoutines() {
@@ -247,7 +270,10 @@ func orphanOperatorShellDump(ctx context.Context, p dump.Presenter, view catalog
 		}
 	}
 	if implementation == nil {
-		return dump.Statement{}, fmt.Errorf("stuntgres: cannot serialize orphan operator shell %s: no compatible real implementation provider", operatorSQLName(view, shell))
+		return dump.Statement{}, fmt.Errorf(
+			"stuntgres: cannot serialize orphan operator shell %s: no compatible real implementation provider",
+			operatorSQLName(view, shell),
+		)
 	}
 	name := "#~#"
 	alphabet := "~!@#^&|`?"
@@ -266,7 +292,13 @@ func orphanOperatorShellDump(ctx context.Context, p dump.Presenter, view catalog
 		if negator {
 			left, right = shell.Left, shell.Right
 		}
-		key := catalog.Operator{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID}, ObjectNamespace: shell.Namespace(), ObjectName: symbol, Left: left, Right: right}
+		key := catalog.Operator{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.OperatorClassID},
+			ObjectNamespace: shell.Namespace(),
+			ObjectName:      symbol,
+			Left:            left,
+			Right:           right,
+		}
 		if _, exists := view.LookupName(catalog.DescriptorNameKey(&key)); !exists {
 			name = symbol
 			break

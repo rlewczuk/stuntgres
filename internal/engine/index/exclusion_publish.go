@@ -8,7 +8,17 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func ValidateExclusionPair(ctx context.Context, parent, index *catalog.Relation, previous, current storage.IndexEntry, schema string, output sqltype.OutputEnvironment, view *access.View, env access.Environment, building bool, input sqltype.InputEnvironment) error {
+func ValidateExclusionPair(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	previous, current storage.IndexEntry,
+	schema string,
+	output sqltype.OutputEnvironment,
+	view *access.View,
+	env access.Environment,
+	building bool,
+	input sqltype.InputEnvironment,
+) error {
 	if previous.Row == current.Row || UniqueHasNull(previous.Keys) || UniqueHasNull(current.Keys) {
 		return nil
 	}
@@ -34,7 +44,17 @@ func ValidateExclusionPair(ctx context.Context, parent, index *catalog.Relation,
 	}
 	return ExclusionDiagnostic(ctx, parent, index, key, existing, schema, output, allowed, building, catalog)
 }
-func ValidateExclusionRoot(ctx context.Context, parent, index *catalog.Relation, root *storage.IndexRoot, schema string, output sqltype.OutputEnvironment, view *access.View, env access.Environment, building bool, input sqltype.InputEnvironment) error {
+func ValidateExclusionRoot(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	root *storage.IndexRoot,
+	schema string,
+	output sqltype.OutputEnvironment,
+	view *access.View,
+	env access.Environment,
+	building bool,
+	input sqltype.InputEnvironment,
+) error {
 	if root == nil {
 		return ctx.Err()
 	}
@@ -58,7 +78,17 @@ func ValidateExclusionRoot(ctx context.Context, parent, index *catalog.Relation,
 	return ctx.Err()
 }
 
-func validateExclusionEntries(ctx context.Context, parent, index *catalog.Relation, entries []storage.IndexEntry, schema string, output sqltype.OutputEnvironment, view *access.View, env access.Environment, building bool, input sqltype.InputEnvironment) error {
+func validateExclusionEntries(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	entries []storage.IndexEntry,
+	schema string,
+	output sqltype.OutputEnvironment,
+	view *access.View,
+	env access.Environment,
+	building bool,
+	input sqltype.InputEnvironment,
+) error {
 	for i, current := range entries {
 		start := 0
 		if index.SQLIndex.Method == catalog.BtreeMethod {

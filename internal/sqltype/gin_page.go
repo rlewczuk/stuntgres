@@ -71,7 +71,18 @@ func ReadGinPage(raw string, kind GinPageKind) (GinPage, error) {
 		if p.flags != 8 {
 			return GinPage{}, fail("input page is not a GIN metapage", fmt.Sprintf("Flags %04X, expected 0008", p.flags))
 		}
-		p.meta = [10]int64{int64(native32(raw[24:])), int64(native32(raw[28:])), int64(int32(native32(raw[32:]))), int64(native32(raw[36:])), int64(native64(raw[40:])), int64(native32(raw[48:])), int64(native32(raw[52:])), int64(native32(raw[56:])), int64(native64(raw[64:])), int64(int32(native32(raw[72:])))}
+		p.meta = [10]int64{
+			int64(native32(raw[24:])),
+			int64(native32(raw[28:])),
+			int64(int32(native32(raw[32:]))),
+			int64(native32(raw[36:])),
+			int64(native64(raw[40:])),
+			int64(native32(raw[48:])),
+			int64(native32(raw[52:])),
+			int64(native32(raw[56:])),
+			int64(native64(raw[64:])),
+			int64(int32(native32(raw[72:]))),
+		}
 	case GinLeafPage:
 		if p.flags != 0x83 {
 			return GinPage{}, fail("input page is not a compressed GIN data leaf page", fmt.Sprintf("Flags %04X, expected 0083", p.flags))

@@ -67,7 +67,22 @@ func (p *citextProvider) stageStrings(stage Stage, ext *catalog.Extension, owner
 		if err != nil {
 			return err
 		}
-		routine := &catalog.Procedure{ObjectAddress: ext.Members[CitextStringProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: m.Name, Signature: m.Signature(typ.ID()), RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: m.Result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}, Installed: m.Declaration(), Implementation: p}
+		routine := &catalog.Procedure{
+			ObjectAddress:   ext.Members[CitextStringProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      m.Name,
+			Signature:       m.Signature(typ.ID()),
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          m.Result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage},
+			Installed:       m.Declaration(),
+			Implementation:  p,
+		}
 		routine.DeclarationBody = citextStringDeclarationBodies[i]
 		if stage.LookupName(catalog.DescriptorNameKey(routine)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, m.Name))

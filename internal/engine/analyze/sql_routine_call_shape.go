@@ -31,7 +31,12 @@ func SQLCallableShape(view catalog.Read, reader catalog.DefinitionReader, d *cat
 		}
 	}
 	if outputs := d.OutputDeclaration(); raw.ProcedureCall && outputs != nil {
-		layout := &proc.Definition{Inputs: declared, InputFormals: make([]int, len(declared)), FormalInputs: make([]int, len(declared)+outputs.Len()), Formals: make([]proc.Formal, len(declared)+outputs.Len())}
+		layout := &proc.Definition{
+			Inputs:       declared,
+			InputFormals: make([]int, len(declared)),
+			FormalInputs: make([]int, len(declared)+outputs.Len()),
+			Formals:      make([]proc.Formal, len(declared)+outputs.Len()),
+		}
 		defaults := int(d.Installed.Defaults)
 		variadic := sqltype.ID(0)
 		if d.Builtin != nil {

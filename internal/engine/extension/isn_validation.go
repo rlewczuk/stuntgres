@@ -19,13 +19,41 @@ func validateIsnDeclarations(v catalog.Read, ext *catalog.Extension) error {
 		case *catalog.Procedure:
 			name, _, signature, result, display, err := isnRoutineDeclaration(v, ext.Members, slot)
 			volatility, parallel := IsnRoutineProperties(slot)
-			if err != nil || d.Name() != name || d.Signature != signature || d.Result != result || d.Display != display || d.Implementation != StockIsn || d.Installed != (catalog.InstalledRoutineDeclaration{Parallel: parallel}) || !d.Strict || d.Volatility != volatility || d.RoutineKind != catalog.FunctionRoutine || d.Language != (ids.ObjectAddress{}) || d.SQL != nil || d.Builtin != nil || d.Foreign != nil || d.SQLBody != nil || d.SQLDefaults != nil || d.Aggregate != nil || d.SecurityDefiner || d.Extension != ext.Address() {
+			if err != nil ||
+				d.Name() != name ||
+				d.Signature != signature ||
+				d.Result != result ||
+				d.Display != display ||
+				d.Implementation != StockIsn ||
+				d.Installed != (catalog.InstalledRoutineDeclaration{Parallel: parallel}) ||
+				!d.Strict ||
+				d.Volatility != volatility ||
+				d.RoutineKind != catalog.FunctionRoutine ||
+				d.Language != (ids.ObjectAddress{}) ||
+				d.SQL != nil ||
+				d.Builtin != nil ||
+				d.Foreign != nil ||
+				d.SQLBody != nil ||
+				d.SQLDefaults != nil ||
+				d.Aggregate != nil ||
+				d.SecurityDefiner ||
+				d.Extension != ext.Address() {
 				return InvalidProviderDescriptor()
 			}
 		case *catalog.Operator:
 			i, op := (slot-IsnOperatorStart)/6, (slot-IsnOperatorStart)%6
 			pair := isnPairs[i]
-			if d.Name() != cubeOperatorNames[op] || d.Left != ext.Members[isnRecipes[pair[0]].slot].ObjectID || d.Right != ext.Members[isnRecipes[pair[1]].slot].ObjectID || d.Result != 16 || d.Function != ext.Members[IsnComparisonStart+i*6+op].ObjectID || d.Commutator != ext.Members[IsnOperatorStart+isnPairIndex(pair[1], pair[0])*6+cubeCommutators[op]].ObjectID || d.Negator != ext.Members[IsnOperatorStart+i*6+cubeNegators[op]].ObjectID || d.Restriction != cubeRestrictions[op] || d.Join != cubeJoins[op] || d.Hash != (op == 0) || d.Merge != (op == 0) {
+			if d.Name() != cubeOperatorNames[op] ||
+				d.Left != ext.Members[isnRecipes[pair[0]].slot].ObjectID ||
+				d.Right != ext.Members[isnRecipes[pair[1]].slot].ObjectID ||
+				d.Result != 16 ||
+				d.Function != ext.Members[IsnComparisonStart+i*6+op].ObjectID ||
+				d.Commutator != ext.Members[IsnOperatorStart+isnPairIndex(pair[1], pair[0])*6+cubeCommutators[op]].ObjectID ||
+				d.Negator != ext.Members[IsnOperatorStart+i*6+cubeNegators[op]].ObjectID ||
+				d.Restriction != cubeRestrictions[op] ||
+				d.Join != cubeJoins[op] ||
+				d.Hash != (op == 0) ||
+				d.Merge != (op == 0) {
 				return InvalidProviderDescriptor()
 			}
 		case *catalog.OperatorFamily:
@@ -34,7 +62,12 @@ func validateIsnDeclarations(v catalog.Read, ext *catalog.Extension) error {
 			}
 		case *catalog.OperatorClass:
 			role := slot - IsnClassStart
-			if d.Name() != isnRecipes[role].name+"_ops" || d.Method != 403 || d.Family != ext.Members[IsnFamilySlot].ObjectID || d.InputType != ext.Members[isnRecipes[role].slot].ObjectID || !d.Default || d.StorageType != 0 {
+			if d.Name() != isnRecipes[role].name+"_ops" ||
+				d.Method != 403 ||
+				d.Family != ext.Members[IsnFamilySlot].ObjectID ||
+				d.InputType != ext.Members[isnRecipes[role].slot].ObjectID ||
+				!d.Default ||
+				d.StorageType != 0 {
 				return InvalidProviderDescriptor()
 			}
 			if err := validateIsnClassRows(v, d, ext.Members, role); err != nil {
@@ -46,7 +79,11 @@ func validateIsnDeclarations(v catalog.Read, ext *catalog.Extension) error {
 			if pair[0] == 0 {
 				context, method, function = "e", "f", ext.Members[IsnConversionStart+pair[1]-1]
 			}
-			if d.Source != sqltype.ID(ext.Members[isnRecipes[pair[0]].slot].ObjectID) || d.Target != sqltype.ID(ext.Members[isnRecipes[pair[1]].slot].ObjectID) || d.Context != context || d.Method != method || d.Function != function {
+			if d.Source != sqltype.ID(ext.Members[isnRecipes[pair[0]].slot].ObjectID) ||
+				d.Target != sqltype.ID(ext.Members[isnRecipes[pair[1]].slot].ObjectID) ||
+				d.Context != context ||
+				d.Method != method ||
+				d.Function != function {
 				return InvalidProviderDescriptor()
 			}
 		default:
@@ -59,7 +96,12 @@ func validateIsnDeclarations(v catalog.Read, ext *catalog.Extension) error {
 func validateIsnClassRows(v catalog.Read, class *catalog.OperatorClass, members []ids.ObjectAddress, role int) error {
 	for i, op := range cubeStrategies {
 		m, ok := v.FamilyOperator(class.Family, class.InputType, class.InputType, int16(i+1), 's')
-		if !ok || m.Operator != members[IsnOperatorStart+isnPairIndex(role, role)*6+op].ObjectID || m.Method != 403 || m.SortFamily != 0 || m.InternalOwner != class.Address() || m.Revision() == 0 {
+		if !ok ||
+			m.Operator != members[IsnOperatorStart+isnPairIndex(role, role)*6+op].ObjectID ||
+			m.Method != 403 ||
+			m.SortFamily != 0 ||
+			m.InternalOwner != class.Address() ||
+			m.Revision() == 0 {
 			return InvalidProviderDescriptor()
 		}
 		if err := (catalog.OperatorFamilyProvider{Class: ids.AccessMethodOperatorClassID}).Validate(v, m); err != nil {

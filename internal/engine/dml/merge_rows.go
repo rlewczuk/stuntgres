@@ -53,7 +53,10 @@ func stageMergeWindow(ctx context.Context, h Host, rows *MergeRows, ref ids.Obje
 			continue
 		}
 		end := start + 1
-		for end < len(rows.Actions) && rows.Actions[end].Action == action.Action && rows.Actions[end].UpdateMode == action.UpdateMode && rows.Actions[end].Payload == rows.Actions[end-1].Payload+1 {
+		for end < len(rows.Actions) &&
+			rows.Actions[end].Action == action.Action &&
+			rows.Actions[end].UpdateMode == action.UpdateMode &&
+			rows.Actions[end].Payload == rows.Actions[end-1].Payload+1 {
 			end++
 		}
 		first, last := action.Payload, rows.Actions[end-1].Payload+1
@@ -306,7 +309,21 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 	return result, nil
 }
 
-func appendMergeAction(h Host, b analyze.Binding, result *MergeRows, pending *index.WriteBatch, evaluation *exec.Context, schema string, unique bool, arm *analyze.MergeArm, old storage.RowVersion, deletion visibility.DeleteCandidate, projected []sqltype.Value, accepted map[ids.VersionID]bool, excluded *[]storage.RowVersion) error {
+func appendMergeAction(
+	h Host,
+	b analyze.Binding,
+	result *MergeRows,
+	pending *index.WriteBatch,
+	evaluation *exec.Context,
+	schema string,
+	unique bool,
+	arm *analyze.MergeArm,
+	old storage.RowVersion,
+	deletion visibility.DeleteCandidate,
+	projected []sqltype.Value,
+	accepted map[ids.VersionID]bool,
+	excluded *[]storage.RowVersion,
+) error {
 	if arm.Action == parser.MergeDeleteAction {
 		if HasRowTriggers(b.Relation, stored.TriggerDelete, stored.TriggerBefore) {
 			if err := h.PhysicalRowLock(b.Ref, old, lock.ForUpdate); err != nil {

@@ -45,7 +45,11 @@ func (p *FuzzystrmatchProvider) validateRecipe(v catalog.Read, ext *catalog.Exte
 	if !currentManifest(v, ext) {
 		return invalid()
 	}
-	if v.CatalogOwner() == nil || p != StockFuzzystrmatch || ext.Name() != "fuzzystrmatch" || (ext.Version != "1.1" && ext.Version != "1.2") || len(ext.Members) != count {
+	if v.CatalogOwner() == nil ||
+		p != StockFuzzystrmatch ||
+		ext.Name() != "fuzzystrmatch" ||
+		(ext.Version != "1.1" && ext.Version != "1.2") ||
+		len(ext.Members) != count {
 		return invalid()
 	}
 	for _, address := range ext.Members {

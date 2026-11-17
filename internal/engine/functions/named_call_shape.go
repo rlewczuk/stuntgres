@@ -68,7 +68,14 @@ func namedInputs(b callTypeContext, operands []Argument, declared []sqltype.Usag
 	return inputs, targets, knownCallEdges(b, operands, targets)
 }
 
-func fixedNamedInputs(b callTypeContext, raw parser.FunctionExpr, operands []Argument, declared []sqltype.Usage, labels []string, required int) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func fixedNamedInputs(
+	b callTypeContext,
+	raw parser.FunctionExpr,
+	operands []Argument,
+	declared []sqltype.Usage,
+	labels []string,
+	required int,
+) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	slots, ok := namedSlots(raw, labels, required)
 	if !ok {
 		return nil, nil, false

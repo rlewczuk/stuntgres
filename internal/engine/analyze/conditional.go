@@ -19,7 +19,14 @@ import (
 func CommonExpressionUsage(view catalog.Read, operands []ComparisonOperand, text sqltype.Usage, label string) (sqltype.Usage, error) {
 	return selectCommonUsage(view, len(operands), func(i int) ComparisonOperand { return operands[i] }, text, label, (*sqltype.Descriptor).DiagnosticName)
 }
-func selectCommonUsage(view catalog.Read, count int, operand func(int) ComparisonOperand, text sqltype.Usage, label string, typeName func(*sqltype.Descriptor) string) (sqltype.Usage, error) {
+func selectCommonUsage(
+	view catalog.Read,
+	count int,
+	operand func(int) ComparisonOperand,
+	text sqltype.Usage,
+	label string,
+	typeName func(*sqltype.Descriptor) string,
+) (sqltype.Usage, error) {
 	common, mismatch := sqltype.SelectCommonUsage(count, func(i int) sqltype.Usage {
 		o := operand(i)
 		if o.descriptor() == nil {
@@ -33,7 +40,11 @@ func selectCommonUsage(view catalog.Read, count int, operand func(int) Compariso
 	if mismatch.Left == nil || label == "" {
 		return common, nil
 	}
-	return sqltype.Usage{}, expr.ErrorAt("42804", fmt.Sprintf("%s types %s and %s cannot be matched", label, typeName(mismatch.Left), typeName(mismatch.Right)), commonOperandStart(operand(mismatch.Index)))
+	return sqltype.Usage{}, expr.ErrorAt(
+		"42804",
+		fmt.Sprintf("%s types %s and %s cannot be matched", label, typeName(mismatch.Left), typeName(mismatch.Right)),
+		commonOperandStart(operand(mismatch.Index)),
+	)
 }
 func (b *Binder) CoerceConditional(o ComparisonOperand, target sqltype.Usage, label string) (expr.Expr, error) {
 	if err := b.CaptureTypeDiagnosticInput(target.Type); err != nil {
@@ -64,7 +75,11 @@ func (b *Binder) CoerceConditional(o ComparisonOperand, target sqltype.Usage, la
 	}
 	coercionPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Implicit)
 	if err != nil {
-		return nil, expr.ErrorAt("42846", fmt.Sprintf("%s could not convert type %s to %s", label, b.DiagnosticTypeName(node.ResultUsage().Type), b.DiagnosticTypeName(target.Type)), commonOperandStart(o))
+		return nil, expr.ErrorAt(
+			"42846",
+			fmt.Sprintf("%s could not convert type %s to %s", label, b.DiagnosticTypeName(node.ResultUsage().Type), b.DiagnosticTypeName(target.Type)),
+			commonOperandStart(o),
+		)
 	}
 	info.Property = CoercionProperties(input, coercionPlan)
 	return RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Implicit}), nil
@@ -128,7 +143,14 @@ func (b *Binder) bindConditional(raw parser.ConditionalExpr) (expr.Expr, error) 
 		}
 		usage = args[0].ResultUsage()
 	} else {
-		usage, err = selectCommonUsage(b.BindingCatalog(), len(operands), func(i int) ComparisonOperand { return operands[i] }, b.Type(sqltype.Text).Usage(), raw.Kind.String(), b.DiagnosticTypeName)
+		usage, err = selectCommonUsage(
+			b.BindingCatalog(),
+			len(operands),
+			func(i int) ComparisonOperand { return operands[i] },
+			b.Type(sqltype.Text).Usage(),
+			raw.Kind.String(),
+			b.DiagnosticTypeName,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -205,7 +227,12 @@ func (b *Binder) bindCase(raw parser.CaseExpr) (expr.Expr, error) {
 				}
 				arms[i].TestUsage = arms[i].Test.ResultUsage()
 				arms[i].Source = b.Info(b.Type(sqltype.Bool).Usage(), arm.Pos, expr.Properties{})
-				if selected, selectionErr := catalog.SelectCoercion(b.BindingCatalog(), test.ResultUsage().BaseUsage(), arms[i].TestUsage.BaseUsage(), sqltype.Implicit); selectionErr != nil {
+				if selected, selectionErr := catalog.SelectCoercion(
+					b.BindingCatalog(),
+					test.ResultUsage().BaseUsage(),
+					arms[i].TestUsage.BaseUsage(),
+					sqltype.Implicit,
+				); selectionErr != nil {
 					return nil, selectionErr
 				} else if selected != nil {
 					arms[i].TestContext = selected.Context
@@ -228,7 +255,14 @@ func (b *Binder) bindCase(raw parser.CaseExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	usage, err := selectCommonUsage(b.BindingCatalog(), len(outputs), func(i int) ComparisonOperand { return outputs[i] }, b.Type(sqltype.Text).Usage(), "CASE", b.DiagnosticTypeName)
+	usage, err := selectCommonUsage(
+		b.BindingCatalog(),
+		len(outputs),
+		func(i int) ComparisonOperand { return outputs[i] },
+		b.Type(sqltype.Text).Usage(),
+		"CASE",
+		b.DiagnosticTypeName,
+	)
 	if err != nil {
 		return nil, err
 	}

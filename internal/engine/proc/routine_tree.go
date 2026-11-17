@@ -72,7 +72,15 @@ func EarthDeclarationCubeSchema(tree sqltype.StructuralTree, op sqltype.EarthOpe
 	if op == sqltype.EarthDistance || op == sqltype.EarthBox {
 		// RETURN belongs to the declaration recipe. Its readonly expression
 		// syntax is deliberately parsed as SELECT, not a user routine RETURN.
-		if !body.recipe.Return || query.GroupBy != nil || query.Having != nil || len(query.Windows) != 0 || query.Order != nil || query.Into != nil || len(query.Locking) != 0 || query.Bounds != nil || query.Distinct != nil {
+		if !body.recipe.Return ||
+			query.GroupBy != nil ||
+			query.Having != nil ||
+			len(query.Windows) != 0 ||
+			query.Order != nil ||
+			query.Into != nil ||
+			len(query.Locking) != 0 ||
+			query.Bounds != nil ||
+			query.Distinct != nil {
 			return invalid()
 		}
 		return earthQueryDeclarationCubeSchema(query.Targets[0], op)
@@ -189,7 +197,21 @@ func earthQueryDeclarationCubeSchema(value parser.Expr, op sqltype.EarthOperatio
 	invalid := func() (string, error) { return "", fmt.Errorf("stuntgres: invalid Earth query declaration placement") }
 	call := func(value parser.Expr, name string, arity, qualification int) (parser.FunctionExpr, bool) {
 		f, ok := value.(parser.FunctionExpr)
-		return f, ok && len(f.Name.Parts) == qualification && f.Name.Parts[qualification-1].Text == name && len(f.Args) == arity && !f.ProcedureCall && !f.Variadic && !f.Star && !f.Distinct && !f.All && len(f.Order) == 0 && f.Filter == nil && !f.Within && f.Window == nil && len(f.ArgNames) == 0 && len(f.ColumnDefinitions) == 0
+		return f, ok &&
+			len(f.Name.Parts) == qualification &&
+			f.Name.Parts[qualification-1].Text == name &&
+			len(f.Args) == arity &&
+			!f.ProcedureCall &&
+			!f.Variadic &&
+			!f.Star &&
+			!f.Distinct &&
+			!f.All &&
+			len(f.Order) == 0 &&
+			f.Filter == nil &&
+			!f.Within &&
+			f.Window == nil &&
+			len(f.ArgNames) == 0 &&
+			len(f.ColumnDefinitions) == 0
 	}
 	parameter := func(value parser.Expr, number int) bool {
 		p, ok := value.(parser.ParameterExpr)

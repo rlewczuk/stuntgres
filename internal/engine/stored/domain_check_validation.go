@@ -28,7 +28,12 @@ func ValidateDomainCheckDefinitions(view catalog.Read, domain *catalog.Type) err
 		return fmt.Errorf("stuntgres: inconsistent domain NOT NULL definition")
 	}
 	if nn := domain.DomainNotNull; nn != nil {
-		if !domain.SQLType.OwnDomainNotNull() || nn.OID == 0 || nn.Name == "" || len(nn.Name) > 63 || !utf8.ValidString(nn.Name) || strings.IndexByte(nn.Name, 0) >= 0 {
+		if !domain.SQLType.OwnDomainNotNull() ||
+			nn.OID == 0 ||
+			nn.Name == "" ||
+			len(nn.Name) > 63 ||
+			!utf8.ValidString(nn.Name) ||
+			strings.IndexByte(nn.Name, 0) >= 0 {
 			return fmt.Errorf("stuntgres: invalid domain NOT NULL definition")
 		}
 		for _, check := range domain.DomainChecks {
@@ -39,7 +44,16 @@ func ValidateDomainCheckDefinitions(view catalog.Read, domain *catalog.Type) err
 	}
 	previous := ""
 	for _, check := range domain.DomainChecks {
-		if check.OID == 0 || check.Name == "" || len(check.Name) > 63 || !utf8.ValidString(check.Name) || strings.IndexByte(check.Name, 0) >= 0 || previous != "" && previous >= check.Name || check.Ordinal < 0 || check.Expression == nil || check.Expression.ResultUsage().Type == nil || check.Expression.ResultUsage().Type.ID() != sqltype.Bool {
+		if check.OID == 0 ||
+			check.Name == "" ||
+			len(check.Name) > 63 ||
+			!utf8.ValidString(check.Name) ||
+			strings.IndexByte(check.Name, 0) >= 0 ||
+			previous != "" && previous >= check.Name ||
+			check.Ordinal < 0 ||
+			check.Expression == nil ||
+			check.Expression.ResultUsage().Type == nil ||
+			check.Expression.ResultUsage().Type.ID() != sqltype.Bool {
 			return fmt.Errorf("stuntgres: invalid domain CHECK definition")
 		}
 		previous = check.Name
@@ -77,7 +91,11 @@ func ValidateDomainCheckDefinitions(view catalog.Read, domain *catalog.Type) err
 // Selected installed operators are real CHECK dependencies. Their sealed
 // declaration and current reciprocal links/principals must both be authentic.
 func validateInstalledDomainCheckOperator(view catalog.Read, node expr.Expr, ref ids.ObjectRef) error {
-	if view.CatalogOwner() == nil || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address.ClassID != ids.OperatorClassID || ref.Address.SubID != 0 {
+	if view.CatalogOwner() == nil ||
+		ref.Domain() != view.CatalogOwner().Domain ||
+		ref.Epoch != view.Epoch() ||
+		ref.Address.ClassID != ids.OperatorClassID ||
+		ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid domain CHECK operator reference")
 	}
 	operator, ok := view.Operator(ref.Address)
@@ -104,7 +122,12 @@ func validateInstalledDomainCheckOperator(view catalog.Read, node expr.Expr, ref
 				return
 			}
 			installation, exists := catalog.OriginInstallation(captured)
-			if !exists || !catalog.SameInstallation(operator, installation) || operator.Left != ids.OID(capture.left.ID()) || operator.Right != ids.OID(capture.right.ID()) || operator.Result != 16 || operator.Function != captured.Address().ObjectID {
+			if !exists ||
+				!catalog.SameInstallation(operator, installation) ||
+				operator.Left != ids.OID(capture.left.ID()) ||
+				operator.Right != ids.OID(capture.right.ID()) ||
+				operator.Result != 16 ||
+				operator.Function != captured.Address().ObjectID {
 				failure = fmt.Errorf("stuntgres: invalid ISN CHECK operator")
 				return
 			}
@@ -125,12 +148,18 @@ func validateInstalledDomainCheckOperator(view catalog.Read, node expr.Expr, ref
 				return
 			}
 			installation, exists := catalog.OriginInstallation(captured)
-			if !exists || !catalog.SameInstallation(operator, installation) || operator.Left != ids.OID(capture.left.ID()) || operator.Right != ids.OID(capture.right.ID()) || operator.Result != ids.OID(sqltype.Bool) || operator.Function != captured.Address().ObjectID {
+			if !exists ||
+				!catalog.SameInstallation(operator, installation) ||
+				operator.Left != ids.OID(capture.left.ID()) ||
+				operator.Right != ids.OID(capture.right.ID()) ||
+				operator.Result != ids.OID(sqltype.Bool) ||
+				operator.Function != captured.Address().ObjectID {
 				failure = fmt.Errorf("stuntgres: invalid domain CHECK ltree operator declaration")
 				return
 			}
 			for i := range 6 {
-				if installation.Members[extension.LtreeComparisonProcedureStart+i] == captured.Address() && installation.Members[extension.LtreeComparisonOperatorStart+i] == operator.Address() {
+				if installation.Members[extension.LtreeComparisonProcedureStart+i] == captured.Address() &&
+					installation.Members[extension.LtreeComparisonOperatorStart+i] == operator.Address() {
 					found = true
 					return
 				}
@@ -148,12 +177,18 @@ func validateInstalledDomainCheckOperator(view catalog.Read, node expr.Expr, ref
 				return
 			}
 			installation, exists := catalog.OriginInstallation(captured)
-			if !exists || !catalog.SameInstallation(operator, installation) || operator.Left != ids.OID(capture.left.ID()) || operator.Right != ids.OID(capture.right.ID()) || operator.Result != ids.OID(sqltype.Bool) || operator.Function != captured.Address().ObjectID {
+			if !exists ||
+				!catalog.SameInstallation(operator, installation) ||
+				operator.Left != ids.OID(capture.left.ID()) ||
+				operator.Right != ids.OID(capture.right.ID()) ||
+				operator.Result != ids.OID(sqltype.Bool) ||
+				operator.Function != captured.Address().ObjectID {
 				failure = fmt.Errorf("stuntgres: invalid domain CHECK hstore operator declaration")
 				return
 			}
 			for i := range 6 {
-				if installation.Members[extension.HstoreComparisonProcedureStart+i] == captured.Address() && installation.Members[extension.HstoreComparisonOperatorStart+i] == operator.Address() {
+				if installation.Members[extension.HstoreComparisonProcedureStart+i] == captured.Address() &&
+					installation.Members[extension.HstoreComparisonOperatorStart+i] == operator.Address() {
 					found = true
 					return
 				}
@@ -171,12 +206,19 @@ func validateInstalledDomainCheckOperator(view catalog.Read, node expr.Expr, ref
 			return
 		}
 		installation, exists := catalog.OriginInstallation(captured)
-		if !exists || !catalog.SameInstallation(operator, installation) || operator.Left != ids.OID(capture.left.ID()) || operator.Right != ids.OID(capture.right.ID()) || operator.Result != ids.OID(sqltype.Bool) || operator.Function != captured.Address().ObjectID {
+		if !exists ||
+			!catalog.SameInstallation(operator, installation) ||
+			operator.Left != ids.OID(capture.left.ID()) ||
+			operator.Right != ids.OID(capture.right.ID()) ||
+			operator.Result != ids.OID(sqltype.Bool) ||
+			operator.Function != captured.Address().ObjectID {
 			failure = fmt.Errorf("stuntgres: invalid domain CHECK cube operator declaration")
 			return
 		}
 		for i := range 6 {
-			if len(installation.Members) == extension.CubeMemberCount && installation.Members[3+i] == captured.Address() && installation.Members[10+i] == operator.Address() {
+			if len(installation.Members) == extension.CubeMemberCount &&
+				installation.Members[3+i] == captured.Address() &&
+				installation.Members[10+i] == operator.Address() {
 				found = true
 				return
 			}

@@ -20,7 +20,12 @@ func identityExpression(b Binder, raw parser.FunctionExpr, kind transactionIdent
 		usage = b.Type(sqltype.Text).Usage()
 		properties.Volatility = expr.Volatile
 	case identityMembers:
-		shape, err := sqltype.RecordShape([]sqltype.CompositeMember{{Attribute: 1, Name: "xid", Usage: b.Type(sqltype.Xid).Usage()}, {Attribute: 2, Name: "mode", Usage: b.Type(sqltype.Text).Usage()}})
+		shape, err := sqltype.RecordShape(
+			[]sqltype.CompositeMember{
+				{Attribute: 1, Name: "xid", Usage: b.Type(sqltype.Xid).Usage()},
+				{Attribute: 2, Name: "mode", Usage: b.Type(sqltype.Text).Usage()},
+			},
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +99,11 @@ func bindTransactionIdentity(b Binder, raw parser.FunctionExpr) (expr.Expr, erro
 	if kind == identityStatus {
 		formal, _ = snapshotTypes(legacy)
 	}
-	valid := visible && name == (transactionIdentityExpression{kind: kind, legacy: legacy}).name() && !raw.ResolutionOnly && !raw.Variadic && len(raw.Args) == count
+	valid := visible &&
+		name == (transactionIdentityExpression{kind: kind, legacy: legacy}).name() &&
+		!raw.ResolutionOnly &&
+		!raw.Variadic &&
+		len(raw.Args) == count
 	if len(raw.ArgNames) != 0 {
 		valid = valid && kind == identityMembers && transactionMembersNamed(raw)
 	}
@@ -130,7 +139,11 @@ func transactionMembersNamed(raw parser.FunctionExpr) bool {
 }
 
 func namedTransactionIdentity(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
-	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_get_multixact_members" || raw.Variadic || len(args) != 1 || !transactionMembersNamed(raw) || !declaredTypes(declared, []sqltype.ID{sqltype.Xid}) {
+	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_get_multixact_members" ||
+		raw.Variadic ||
+		len(args) != 1 ||
+		!transactionMembersNamed(raw) ||
+		!declaredTypes(declared, []sqltype.ID{sqltype.Xid}) {
 		return nil, nil, false
 	}
 	return namedInputs(b, args, declared, []int{0})

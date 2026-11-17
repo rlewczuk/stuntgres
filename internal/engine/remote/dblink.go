@@ -43,7 +43,14 @@ type DblinkOpen struct {
 	connection       *connection
 }
 
-func (o *Holder) BeginDblink(ctx context.Context, op *session.Operation, provider *catalog.ExternalSQLProviderDefinition, request catalog.ExternalSQLConnectRequest, name string, named bool) (*DblinkOpen, error) {
+func (o *Holder) BeginDblink(
+	ctx context.Context,
+	op *session.Operation,
+	provider *catalog.ExternalSQLProviderDefinition,
+	request catalog.ExternalSQLConnectRequest,
+	name string,
+	named bool,
+) (*DblinkOpen, error) {
 	if err := session.ValidateOperation(o.session.Token().Domain(), op); err != nil {
 		return nil, err
 	}
@@ -73,7 +80,18 @@ func (o *Holder) BeginDblink(ctx context.Context, op *session.Operation, provide
 		}
 	}
 	child, cancel := context.WithCancel(ctx)
-	pending := &DblinkOpen{holder: o, op: op, provider: provider, request: request, ctx: child, cancel: cancel, done: make(chan struct{}), generation: o.dblinkGeneration, name: name, named: named}
+	pending := &DblinkOpen{
+		holder:     o,
+		op:         op,
+		provider:   provider,
+		request:    request,
+		ctx:        child,
+		cancel:     cancel,
+		done:       make(chan struct{}),
+		generation: o.dblinkGeneration,
+		name:       name,
+		named:      named,
+	}
 	if o.dblinkPending == nil {
 		o.dblinkPending = make(map[*DblinkOpen]struct{})
 	}

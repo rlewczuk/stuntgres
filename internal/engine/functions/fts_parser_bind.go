@@ -129,7 +129,10 @@ func bindFTSParser(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		order[i] = slots[i]
 		properties = expr.MergeProperties(properties, args[i].Properties())
 	}
-	members := []sqltype.CompositeMember{{Attribute: 1, Name: "tokid", Usage: b.Type(sqltype.Int4).Usage()}, {Attribute: 2, Name: "token", Usage: b.Type(sqltype.Text).Usage()}}
+	members := []sqltype.CompositeMember{
+		{Attribute: 1, Name: "tokid", Usage: b.Type(sqltype.Int4).Usage()},
+		{Attribute: 2, Name: "token", Usage: b.Type(sqltype.Text).Usage()},
+	}
 	if count == 1 {
 		members[1].Name = "alias"
 		members = append(members, sqltype.CompositeMember{Attribute: 3, Name: "description", Usage: b.Type(sqltype.Text).Usage()})

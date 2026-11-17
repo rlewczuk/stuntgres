@@ -133,7 +133,10 @@ func bindGenericFileRead(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if failure != nil {
 				return nil, failure
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -269,7 +272,10 @@ func (n GenericFileRead) Eval(ctx expr.Context) (sqltype.Value, error) {
 }
 
 func namedGenericFileRead(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
-	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_stat_file" || len(args) < 1 || len(args) > 2 || !declaredTypes(declared, []sqltype.ID{sqltype.Text, sqltype.Bool}[:len(args)]) {
+	if raw.Name.Parts[len(raw.Name.Parts)-1].Text != "pg_stat_file" ||
+		len(args) < 1 ||
+		len(args) > 2 ||
+		!declaredTypes(declared, []sqltype.ID{sqltype.Text, sqltype.Bool}[:len(args)]) {
 		return nil, nil, false
 	}
 	return fixedNamedInputs(b, raw, args, declared, []string{"filename", "missing_ok"}[:len(args)], len(args))

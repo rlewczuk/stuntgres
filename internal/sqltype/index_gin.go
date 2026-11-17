@@ -103,7 +103,12 @@ func BindGinTokens(u Usage, class IndexClass) (GinBinding, error) {
 	return p, nil
 }
 func (p GinBinding) Same(other GinBinding) bool {
-	return p.Usage == other.Usage && p.Class == other.Class && p.element == other.element && p.scalar == other.scalar && p.jsonb == other.jsonb && p.comparison.Equal(other.comparison)
+	return p.Usage == other.Usage &&
+		p.Class == other.Class &&
+		p.element == other.element &&
+		p.scalar == other.scalar &&
+		p.jsonb == other.jsonb &&
+		p.comparison.Equal(other.comparison)
 }
 
 func (p GinBinding) IsScalar() bool { return p.scalar }

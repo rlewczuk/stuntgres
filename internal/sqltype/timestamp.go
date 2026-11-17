@@ -92,7 +92,12 @@ func (d *Descriptor) validTypmod(p int32) bool {
 	if d.IsArray() {
 		return d.element.validTypmod(p)
 	}
-	return p == -1 || isBitString(d.id) && p >= 1 && p <= maximumBitLength || d.id == Interval && intervalTypmodValid(p) || (d.id == Timestamp || d.id == Time || d.id == Timestamptz || d.id == Timetz) && p >= 0 && p <= 6 || d.id == Numeric && numericTypmodValid(p) || (d.id == BPChar || d.id == VarChar) && p >= 5 && p <= maximumCharacterLength+4
+	return p == -1 ||
+		isBitString(d.id) && p >= 1 && p <= maximumBitLength ||
+		d.id == Interval && intervalTypmodValid(p) ||
+		(d.id == Timestamp || d.id == Time || d.id == Timestamptz || d.id == Timetz) && p >= 0 && p <= 6 ||
+		d.id == Numeric && numericTypmodValid(p) ||
+		(d.id == BPChar || d.id == VarChar) && p >= 5 && p <= maximumCharacterLength+4
 }
 func (u Usage) Valid() bool {
 	if u.QueryNullUsage() {
@@ -141,7 +146,27 @@ func (d *Descriptor) CheckModifierSupport() error {
 		return sqlstate.New("42601", `type modifier is not allowed for type "tid"`)
 	case PgSnapshot, TxidSnapshot:
 		return sqlstate.New("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
-	case Macaddr, Macaddr8, Int2, Int4, Int8, Xid, Cid, Xid8, Money, JSON, JSONB, JSONPath, Int4Range, Int8Range, NumRange, DateRange, TimestampRange, TimestamptzRange, Int4Multirange, Int8Multirange, NumMultirange:
+	case Macaddr,
+		Macaddr8,
+		Int2,
+		Int4,
+		Int8,
+		Xid,
+		Cid,
+		Xid8,
+		Money,
+		JSON,
+		JSONB,
+		JSONPath,
+		Int4Range,
+		Int8Range,
+		NumRange,
+		DateRange,
+		TimestampRange,
+		TimestamptzRange,
+		Int4Multirange,
+		Int8Multirange,
+		NumMultirange:
 		return sqlstate.New("42601", fmt.Sprintf(`type modifier is not allowed for type "%s"`, d.DiagnosticName()))
 	case Text:
 		return sqlstate.New("42601", `type modifier is not allowed for type "text"`)
@@ -351,7 +376,19 @@ func monthDays(y, m int) int {
 	return days[m-1]
 }
 func civilTimestamp(y, m, d, h, min, sec, usec int) (int64, error) {
-	if m < 1 || m > 12 || d < 1 || d > monthDays(y, m) || h < 0 || h > 24 || min < 0 || min > 59 || sec < 0 || sec > 60 || usec < 0 || usec > 1000000 || int64(h)*3600000000+int64(min)*60000000+int64(sec)*1000000+int64(usec) > microsPerDay {
+	if m < 1 ||
+		m > 12 ||
+		d < 1 ||
+		d > monthDays(y, m) ||
+		h < 0 ||
+		h > 24 ||
+		min < 0 ||
+		min > 59 ||
+		sec < 0 ||
+		sec > 60 ||
+		usec < 0 ||
+		usec > 1000000 ||
+		int64(h)*3600000000+int64(min)*60000000+int64(sec)*1000000+int64(usec) > microsPerDay {
 		return 0, fmt.Errorf("invalid civil fields")
 	}
 	if y < -4713 || y > 294276 {

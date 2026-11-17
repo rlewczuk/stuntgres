@@ -33,7 +33,17 @@ func (p *refintProvider) ValidateExtension(v catalog.Read, e *catalog.Extension)
 	return ValidateCurrentInstallation(v, e, p)
 }
 func (p *refintProvider) SupportsDMLTrigger(d *catalog.Procedure) bool {
-	return p == StockRefint && d != nil && d.Implementation == p && d.Origin.Valid(d.Address()) && d.Origin.Installation.Implementation == p && d.Origin.Declaration < len(refintSymbols) && d.SQL == nil && d.Builtin == nil && d.RoutineKind == catalog.FunctionRoutine && d.Result == 2279 && d.Signature == ""
+	return p == StockRefint &&
+		d != nil &&
+		d.Implementation == p &&
+		d.Origin.Valid(d.Address()) &&
+		d.Origin.Installation.Implementation == p &&
+		d.Origin.Declaration < len(refintSymbols) &&
+		d.SQL == nil &&
+		d.Builtin == nil &&
+		d.RoutineKind == catalog.FunctionRoutine &&
+		d.Result == 2279 &&
+		d.Signature == ""
 }
 func (p *refintProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
 	if p != StockRefint || !currentManifest(v, e) || e.Name() != "refint" || e.Version != "1.0" || len(e.Members) != 2 {
@@ -61,9 +71,32 @@ func (p *refintProvider) Stage(s Stage, e *catalog.Extension, owner authorizatio
 			return err
 		}
 		a := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		d := &catalog.Procedure{ObjectAddress: a, ObjectNamespace: e.TargetNamespace, Extension: e.Address(), ObjectRevision: revision, ObjectName: name, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2279, Volatility: expr.Volatile, Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'}, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/refint", HasBinary: true}, Implementation: p}
+		d := &catalog.Procedure{
+			ObjectAddress:   a,
+			ObjectNamespace: e.TargetNamespace,
+			Extension:       e.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          2279,
+			Volatility:      expr.Volatile,
+			Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/refint", HasBinary: true},
+			Implementation:  p,
+		}
 		if s.LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", name), Context: fmt.Sprintf("SQL statement \"CREATE FUNCTION %s()\nRETURNS trigger\nAS '$libdir/refint'\nLANGUAGE C\"\nextension script file \"refint--1.0.sql\", near line %d", name, 6+5*slot)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf("function %q already exists with same argument types", name),
+				Context: fmt.Sprintf(
+					"SQL statement \"CREATE FUNCTION %s()\nRETURNS trigger\nAS '$libdir/refint'\nLANGUAGE C\"\nextension script file \"refint--1.0.sql\", near line %d",
+					name,
+					6+5*slot,
+				),
+			}
 		}
 		if err := s.Create(d); err != nil {
 			return err
@@ -80,7 +113,8 @@ func refintProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		return id, false
 	}
 	id.name, id.result, id.volatility, id.strict = refintSymbols[in.slot], 2279, expr.Volatile, false
-	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/refint", HasBinary: true}) {
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/refint", HasBinary: true}) {
 		return id, false
 	}
 	return id, true

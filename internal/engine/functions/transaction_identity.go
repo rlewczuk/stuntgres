@@ -81,7 +81,12 @@ func (n transactionIdentityExpression) validate() error {
 		result = sqltype.Text
 	case identityMembers:
 		d := n.Usage.Type
-		if !d.IsComposite() || d.CompositeLen() != 2 || d.CompositeMember(0).Name != "xid" || d.CompositeMember(0).Usage.Type.ID() != sqltype.Xid || d.CompositeMember(1).Name != "mode" || d.CompositeMember(1).Usage.Type.ID() != sqltype.Text {
+		if !d.IsComposite() ||
+			d.CompositeLen() != 2 ||
+			d.CompositeMember(0).Name != "xid" ||
+			d.CompositeMember(0).Usage.Type.ID() != sqltype.Xid ||
+			d.CompositeMember(1).Name != "mode" ||
+			d.CompositeMember(1).Usage.Type.ID() != sqltype.Text {
 			return fmt.Errorf("stuntgres: invalid MultiXact OUT shape")
 		}
 		return nil

@@ -30,7 +30,13 @@ func (dc *dropClosure) setup() error {
 		if owner != (ids.ObjectAddress{}) && !slices.Contains(dc.targets, owner) && !dc.r.Removed(owner) {
 			object := stored.DependencyObject(dc.base, target, dc.path)
 			owning := stored.DependencyObject(dc.base, owner, dc.path)
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "cannot drop " + object + " because " + owning + " requires it", Hint: "You can drop " + owning + " instead."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "2BP01",
+				Message:             "cannot drop " + object + " because " + owning + " requires it",
+				Hint:                "You can drop " + owning + " instead.",
+			}
 		}
 	}
 	// While every domain-set member is newer than the seed, no seeded
@@ -50,7 +56,10 @@ func (dc *dropClosure) setup() error {
 			if !ok || dc.domains[a] {
 				continue
 			}
-			depends := t.SQLType.IsDomain() && (dc.domains[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(t.SQLType.DomainBase().Type.ID())}] || dc.domains[ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(t.SQLType.DomainBase().Collation.ID)}]) || t.SQLType.IsArray() && dc.domains[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(t.SQLType.Element().ID())}]
+			depends := t.SQLType.IsDomain() &&
+				(dc.domains[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(t.SQLType.DomainBase().Type.ID())}] ||
+					dc.domains[ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(t.SQLType.DomainBase().Collation.ID)}]) ||
+				t.SQLType.IsArray() && dc.domains[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(t.SQLType.Element().ID())}]
 			for _, dependency := range catalog.RangeDependencies(t) {
 				depends = depends || dc.domains[dependency]
 			}
@@ -73,11 +82,16 @@ func (dc *dropClosure) setup() error {
 	dc.droppedColumns = make(map[ids.ObjectAddress]bool)
 	for a, d := range dc.input() {
 		relation, ok := d.(*catalog.Relation)
-		if !ok || relation.RelationKind != catalog.TableRelation && relation.RelationKind != catalog.PartitionedRelation && relation.RelationKind != catalog.CompositeRelation && relation.RelationKind != catalog.ForeignRelation {
+		if !ok ||
+			relation.RelationKind != catalog.TableRelation &&
+				relation.RelationKind != catalog.PartitionedRelation &&
+				relation.RelationKind != catalog.CompositeRelation &&
+				relation.RelationKind != catalog.ForeignRelation {
 			continue
 		}
 		for i, c := range relation.Columns {
-			if dc.domains[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(c.Usage.Type.ID())}] || dc.domains[ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(c.Usage.Collation.ID)}] {
+			if dc.domains[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(c.Usage.Type.ID())}] ||
+				dc.domains[ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(c.Usage.Collation.ID)}] {
 				column := a
 				column.SubID = relation.Attributes[i]
 				dc.droppedColumns[column] = true

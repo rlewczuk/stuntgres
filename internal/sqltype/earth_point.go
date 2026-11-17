@@ -13,7 +13,13 @@ type EarthPointPlan struct {
 }
 
 func BindEarthPoint(result, left, right Usage) (EarthPointPlan, error) {
-	if left.Type == nil || left.Type.id != Point || left != left.Type.Usage() || right != left || result.Type == nil || result.Type.id != Float8 || result != result.Type.Usage() {
+	if left.Type == nil ||
+		left.Type.id != Point ||
+		left != left.Type.Usage() ||
+		right != left ||
+		result.Type == nil ||
+		result.Type.id != Float8 ||
+		result != result.Type.Usage() {
 		return EarthPointPlan{}, fmt.Errorf("invalid earth point signature")
 	}
 	if result.Type != left.Type.pointFloat {

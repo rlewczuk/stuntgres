@@ -55,7 +55,12 @@ func (b *Binder) bindWindowBound(raw parser.FrameBound, order []plan.SortKey, un
 		if err != nil {
 			return bound, err
 		}
-		node = plan.CoercionExpr{Info: b.Info(usage, node.SourcePosition(), CoercionProperties(node, coercionPlan)), Child: node, Plan: coercionPlan, Mode: sqltype.Implicit}
+		node = plan.CoercionExpr{
+			Info:  b.Info(usage, node.SourcePosition(), CoercionProperties(node, coercionPlan)),
+			Child: node,
+			Plan:  coercionPlan,
+			Mode:  sqltype.Implicit,
+		}
 	}
 	if ExpressionUsesFrame(node, b.Query.FrameID()) {
 		return bound, expr.ErrorAt("42P10", "argument of RANGE must not contain variables", FirstQueryBoundFrameVariable(node, b.Query.FrameID()))

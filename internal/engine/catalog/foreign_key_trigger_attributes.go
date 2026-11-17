@@ -29,7 +29,22 @@ func (fact ForeignKeyTriggerFact) Attributes(view Read, simpleAttribute func(ids
 	owner, ownerOK := view.Relation(fact.Owner)
 	parent, parentOK := view.Relation(constraint.Target)
 	index, indexOK := view.Relation(constraint.Index)
-	if !ownerOK || !parentOK || !indexOK || owner.RelationKind != TableRelation || parent.RelationKind != TableRelation || constraint.OID == 0 || len(constraint.Attributes) == 0 || len(constraint.Attributes) != len(constraint.Referenced) || index.SQLIndex == nil || index.SQLIndex.Parent != parent.Address() || !index.SQLIndex.Unique || !index.SQLIndex.Valid || !index.SQLIndex.Ready || !index.SQLIndex.Live || index.SQLIndex.Predicate != nil || len(index.SQLIndex.Keys) != len(constraint.Referenced) {
+	if !ownerOK ||
+		!parentOK ||
+		!indexOK ||
+		owner.RelationKind != TableRelation ||
+		parent.RelationKind != TableRelation ||
+		constraint.OID == 0 ||
+		len(constraint.Attributes) == 0 ||
+		len(constraint.Attributes) != len(constraint.Referenced) ||
+		index.SQLIndex == nil ||
+		index.SQLIndex.Parent != parent.Address() ||
+		!index.SQLIndex.Unique ||
+		!index.SQLIndex.Valid ||
+		!index.SQLIndex.Ready ||
+		!index.SQLIndex.Live ||
+		index.SQLIndex.Predicate != nil ||
+		len(index.SQLIndex.Keys) != len(constraint.Referenced) {
 		return result, fmt.Errorf("stuntgres: invalid foreign-key trigger provenance")
 	}
 	for i, attribute := range constraint.Attributes {

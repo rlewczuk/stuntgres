@@ -9,7 +9,15 @@ import (
 // StringNode builds a selected string call or the text || operator over coerced
 // arguments, attaching its builtin routine identity. The engine's operator
 // binder records catalog-identifier output and polymorphic body casts.
-func StringNode(b Binder, name string, result sqltype.Usage, pos parser.Position, args []expr.Expr, textual [4]bool, syntax parser.StringSyntax) (expr.Expr, error) {
+func StringNode(
+	b Binder,
+	name string,
+	result sqltype.Usage,
+	pos parser.Position,
+	args []expr.Expr,
+	textual [4]bool,
+	syntax parser.StringSyntax,
+) (expr.Expr, error) {
 	stable, stage := stringIntrinsic(name, textual)
 	p := expr.Properties{Volatility: expr.Immutable, StageDependent: stage}
 	if stable {

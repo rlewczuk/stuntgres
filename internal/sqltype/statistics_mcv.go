@@ -25,7 +25,14 @@ func StatisticsMCVBuild(ctx context.Context, descriptor *Descriptor, usages []Us
 		return Value{}, err
 	}
 	width := len(usages)
-	if descriptor == nil || descriptor.id != PgMCVList || descriptor.statisticsProducerOwner != descriptor || !descriptor.Concrete() || width < 1 || width > 8 || len(items) < 1 || len(items) > 10000 {
+	if descriptor == nil ||
+		descriptor.id != PgMCVList ||
+		descriptor.statisticsProducerOwner != descriptor ||
+		!descriptor.Concrete() ||
+		width < 1 ||
+		width > 8 ||
+		len(items) < 1 ||
+		len(items) > 10000 {
 		return invalid()
 	}
 	var sizes, aligned [8]int
@@ -90,7 +97,14 @@ func StatisticsMCVBuild(ctx context.Context, descriptor *Descriptor, usages []Us
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		if math.IsNaN(item.Frequency) || math.IsInf(item.Frequency, 0) || item.Frequency <= 0 || item.Frequency > 1 || math.IsNaN(item.BaseFrequency) || math.IsInf(item.BaseFrequency, 0) || item.BaseFrequency < 0 || item.BaseFrequency > 1 {
+		if math.IsNaN(item.Frequency) ||
+			math.IsInf(item.Frequency, 0) ||
+			item.Frequency <= 0 ||
+			item.Frequency > 1 ||
+			math.IsNaN(item.BaseFrequency) ||
+			math.IsInf(item.BaseFrequency, 0) ||
+			item.BaseFrequency < 0 ||
+			item.BaseFrequency > 1 {
 			return invalid()
 		}
 		for d := range 8 {
@@ -207,7 +221,14 @@ func StatisticsMCVBuild(ctx context.Context, descriptor *Descriptor, usages []Us
 // ordinary input codec, or authority to reconstruct expression trees.
 func StatisticsRetainedTreeValue(usage Usage, text string) (Value, error) {
 	d := usage.Type
-	if d == nil || d.id != PgNodeTree || d.statisticsProducerOwner != d || d.IsDomain() || !d.Concrete() || usage != d.Usage() || !utf8.ValidString(text) || strings.IndexByte(text, 0) >= 0 {
+	if d == nil ||
+		d.id != PgNodeTree ||
+		d.statisticsProducerOwner != d ||
+		d.IsDomain() ||
+		!d.Concrete() ||
+		usage != d.Usage() ||
+		!utf8.ValidString(text) ||
+		strings.IndexByte(text, 0) >= 0 {
 		return Value{}, fmt.Errorf("invalid retained statistics tree")
 	}
 	return Value{typ: d, text: text, treeKey: true}, nil

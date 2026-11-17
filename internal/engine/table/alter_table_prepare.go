@@ -26,7 +26,13 @@ type AlterTablePreparation struct {
 // Engine.mu is held by the caller.
 // On completion error only, the result retains the admitted TYPE prefix for
 // sequence AS; that error-path result must never reach a descriptor candidate.
-func PrepareAlterTableActions(h AlterHost, auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, actions []parser.AlterTableAction) (AlterTablePreparation, error) {
+func PrepareAlterTableActions(
+	h AlterHost,
+	auth ddl.Authority,
+	original *catalog.Relation,
+	ref ids.ObjectRef,
+	actions []parser.AlterTableAction,
+) (AlterTablePreparation, error) {
 	view := h.AccessView(auth)
 	prepared := AlterTablePreparation{Actions: actions}
 	fail := func(err error) (AlterTablePreparation, error) {
@@ -158,7 +164,10 @@ func AlterTableActionKind(original *catalog.Relation, action parser.AlterTableAc
 		}
 		label = "ALTER COLUMN"
 	case parser.SetStorage, parser.SetCompression:
-		if original.RelationKind == catalog.TableRelation || original.RelationKind == catalog.PartitionedRelation || original.RelationKind == catalog.MaterializedViewRelation || action == parser.SetStorage && original.RelationKind == catalog.ForeignRelation {
+		if original.RelationKind == catalog.TableRelation ||
+			original.RelationKind == catalog.PartitionedRelation ||
+			original.RelationKind == catalog.MaterializedViewRelation ||
+			action == parser.SetStorage && original.RelationKind == catalog.ForeignRelation {
 			return nil
 		}
 		label = "ALTER COLUMN ... SET STORAGE"

@@ -91,7 +91,16 @@ type datetimeMakePreparation struct {
 	Demand    TemporalDemand
 }
 
-func prepareDatetimeMake(name string, visible, variadic bool, args []Argument, argNames []parser.Identifier, labels *[7]string, types *[7]sqltype.ID, count int, result sqltype.ID) datetimeMakePreparation {
+func prepareDatetimeMake(
+	name string,
+	visible, variadic bool,
+	args []Argument,
+	argNames []parser.Identifier,
+	labels *[7]string,
+	types *[7]sqltype.ID,
+	count int,
+	result sqltype.ID,
+) datetimeMakePreparation {
 	if !visible || variadic || result == 0 || len(args) > count {
 		return datetimeMakePreparation{}
 	}

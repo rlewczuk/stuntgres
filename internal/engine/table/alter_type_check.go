@@ -25,7 +25,12 @@ type AlterTypeCheck struct {
 	Literals []plan.LiteralExpr
 }
 
-func CaptureAlterTypeChecks(op *session.Operation, view catalog.Read, original, survivor *catalog.Relation, actions []parser.AlterTableAction) ([]AlterTypeCheck, error) {
+func CaptureAlterTypeChecks(
+	op *session.Operation,
+	view catalog.Read,
+	original, survivor *catalog.Relation,
+	actions []parser.AlterTableAction,
+) ([]AlterTypeCheck, error) {
 	if len(survivor.Constraints.Check) == 0 || !slices.ContainsFunc(actions, func(a parser.AlterTableAction) bool { return a.Action == parser.AlterColumnType }) {
 		return nil, nil
 	}
@@ -43,7 +48,9 @@ func CaptureAlterTypeChecks(op *session.Operation, view catalog.Read, original, 
 		for _, check := range ordered {
 			affected := false
 			for _, dependency := range check.Dependencies {
-				if dependency.Ref.Address.ClassID == survivor.Address().ClassID && dependency.Ref.Address.ObjectID == survivor.Address().ObjectID && dependency.Ref.Address.SubID == attribute {
+				if dependency.Ref.Address.ClassID == survivor.Address().ClassID &&
+					dependency.Ref.Address.ObjectID == survivor.Address().ObjectID &&
+					dependency.Ref.Address.SubID == attribute {
 					affected = true
 					break
 				}
@@ -151,7 +158,13 @@ func needsNotNullScan(original, next *catalog.Relation) bool {
 
 // Reparse original syntax against the completed TYPE descriptor, rather than
 // retagging old operators or retaining inferred coercions from the old usage.
-func RebindAlterTypeChecks(h AlterHost, auth ddl.Authority, ref ids.ObjectRef, next *catalog.Relation, queue []AlterTypeCheck) (*catalog.Relation, []catalog.CheckConstraint, error) {
+func RebindAlterTypeChecks(
+	h AlterHost,
+	auth ddl.Authority,
+	ref ids.ObjectRef,
+	next *catalog.Relation,
+	queue []AlterTypeCheck,
+) (*catalog.Relation, []catalog.CheckConstraint, error) {
 	if len(queue) == 0 {
 		return next, nil, nil
 	}
@@ -163,7 +176,10 @@ func RebindAlterTypeChecks(h AlterHost, auth ddl.Authority, ref ids.ObjectRef, n
 		// Parse in CHECK context so selected calls remain functions, rather than
 		// the general scalar grammar's function-style casts. Only the extracted
 		// expression is bound; this wrapper never creates catalog metadata.
-		syntax, err := parser.ParseWithOptions("CREATE TABLE "+catalog.QuoteIdentifier(next.Name())+" (CHECK ("+pending.SQL+"))", parser.Options{Context: h.Context(), StandardConformingStrings: true})
+		syntax, err := parser.ParseWithOptions(
+			"CREATE TABLE "+catalog.QuoteIdentifier(next.Name())+" (CHECK ("+pending.SQL+"))",
+			parser.Options{Context: h.Context(), StandardConformingStrings: true},
+		)
 		if err != nil {
 			return nil, nil, AlterTypeCheckReparseError(err)
 		}
@@ -178,7 +194,18 @@ func RebindAlterTypeChecks(h AlterHost, auth ddl.Authority, ref ids.ObjectRef, n
 		definition.OID = 0 // Affected TYPE definitions get a new logical identity.
 		definition.Expression, definition.Dependencies, definition.CommentSnapshot, definition.VisibilitySnapshot = node, nil, false, false
 		var dependencies []ids.ObjectRef
-		if _, err := (stored.ScalarRenderer{Definition: h.OperationDefinition(), ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: &replacement, Dependencies: &dependencies, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+		if _, err := (stored.ScalarRenderer{
+			Definition:         h.OperationDefinition(),
+			ACLOutput:          regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+			Owner:              &replacement,
+			Dependencies:       &dependencies,
+			CommentSnapshot:    &definition.CommentSnapshot,
+			VisibilitySnapshot: &definition.VisibilitySnapshot,
+		}).SQL(
+			h.Context(),
+			view.Catalog,
+			node,
+		); err != nil {
 			return nil, nil, err
 		}
 		for _, dependency := range dependencies {

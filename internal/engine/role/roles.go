@@ -86,7 +86,11 @@ type DropRolesPlan struct {
 func CheckDropRoleActor(view access.View) error {
 	actor, exists := view.Roles.Find(view.State.CurrentUser)
 	if !exists || !actor.Superuser {
-		return Diagnostic("42501", "permission denied to drop role", "Only roles with the CREATEROLE attribute and the ADMIN option on the target roles may drop roles.")
+		return Diagnostic(
+			"42501",
+			"permission denied to drop role",
+			"Only roles with the CREATEROLE attribute and the ADMIN option on the target roles may drop roles.",
+		)
 	}
 	return nil
 }
@@ -155,7 +159,10 @@ func PlanDropRoles(h Host, auth ddl.Authority, s *parser.DropRole) (DropRolesPla
 			if edge.Grantor == ref {
 				member, _ := view.Roles.Descriptor(edge.Member)
 				granted, _ := view.Roles.Descriptor(edge.Role)
-				dependencies = append(dependencies, access.RoleDependency{Kind: 'a', Description: "privileges for membership of role " + member.Name + " in role " + granted.Name})
+				dependencies = append(
+					dependencies,
+					access.RoleDependency{Kind: 'a', Description: "privileges for membership of role " + member.Name + " in role " + granted.Name},
+				)
 			}
 		}
 		if len(dependencies) > 0 {
@@ -179,7 +186,11 @@ func PlanDropRoles(h Host, auth ddl.Authority, s *parser.DropRole) (DropRolesPla
 			for i, dep := range dependencies {
 				details[i] = h.DescribeRoleDependency(auth, dep)
 			}
-			return DropRolesPlan{}, Diagnostic("2BP01", fmt.Sprintf("role \"%s\" cannot be dropped because some objects depend on it", d.Name), strings.Join(details, "\n"))
+			return DropRolesPlan{}, Diagnostic(
+				"2BP01",
+				fmt.Sprintf("role \"%s\" cannot be dropped because some objects depend on it", d.Name),
+				strings.Join(details, "\n"),
+			)
 		}
 	}
 	if view.RoleRecord.Revision == ^uint64(0) {

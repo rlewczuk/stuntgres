@@ -82,12 +82,24 @@ func plDiagnosticTarget(e Expr) string {
 	return ""
 }
 func ValidPLDiagnostics(d *PLDiagnostics) bool {
-	if d == nil || d.Stacked != d.admittedStacked || d.Pos != d.admittedPos || d.End != d.admittedEnd || d.Delimiter != d.admittedEnd || d.Text != d.admittedText || len(d.Assignments) == 0 || len(d.Assignments) != len(d.admitted) {
+	if d == nil ||
+		d.Stacked != d.admittedStacked ||
+		d.Pos != d.admittedPos ||
+		d.End != d.admittedEnd ||
+		d.Delimiter != d.admittedEnd ||
+		d.Text != d.admittedText ||
+		len(d.Assignments) == 0 ||
+		len(d.Assignments) != len(d.admitted) {
 		return false
 	}
 	for n, a := range d.Assignments {
 		old := d.admitted[n]
-		if a.Target == nil || !a.Item.Allowed(d.Stacked) || old.item != a.Item || old.itemPos != a.ItemPos || old.at != a.Target.SourcePosition() || old.target != plDiagnosticTarget(a.Target) {
+		if a.Target == nil ||
+			!a.Item.Allowed(d.Stacked) ||
+			old.item != a.Item ||
+			old.itemPos != a.ItemPos ||
+			old.at != a.Target.SourcePosition() ||
+			old.target != plDiagnosticTarget(a.Target) {
 			return false
 		}
 	}

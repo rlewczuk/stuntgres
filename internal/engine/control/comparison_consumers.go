@@ -15,7 +15,13 @@ import (
 	"stuntgres/internal/engine/table"
 )
 
-func checkComparisonNamespace(ctx context.Context, view catalog.Read, roles authorization.Read, owner authorization.PrincipalRef, namespace ids.ObjectAddress) error {
+func checkComparisonNamespace(
+	ctx context.Context,
+	view catalog.Read,
+	roles authorization.Read,
+	owner authorization.PrincipalRef,
+	namespace ids.ObjectAddress,
+) error {
 	ns, ok := view.Namespace(namespace)
 	if !ok || ns.Temporary != (ids.SessionToken{}) {
 		return invalidComparisonContext()

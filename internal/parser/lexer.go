@@ -188,10 +188,25 @@ func truncateName(s string) string {
 func (l *lexer) identifierName(s string) string {
 	clipped := truncateName(s)
 	if clipped != s && l.typeInputNotice != nil {
-		l.typeInputNotice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42622", Message: fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", s, clipped), Context: fmt.Sprintf("invalid type name \"%s\"", l.input)})
+		l.typeInputNotice(
+			sqlstate.Error{
+				Severity:            "NOTICE",
+				SeverityUnlocalized: "NOTICE",
+				Code:                "42622",
+				Message:             fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", s, clipped),
+				Context:             fmt.Sprintf("invalid type name \"%s\"", l.input),
+			},
+		)
 	}
 	if clipped != s && l.options.Notice != nil {
-		l.options.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42622", Message: fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", s, clipped)})
+		l.options.Notice(
+			sqlstate.Error{
+				Severity:            "NOTICE",
+				SeverityUnlocalized: "NOTICE",
+				Code:                "42622",
+				Message:             fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", s, clipped),
+			},
+		)
 	}
 	return clipped
 }
@@ -929,7 +944,15 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			if l.plSQL != nil {
 				l.plSQL.Kind = PLPerformSQL
 			}
-		case token.code == SELECT || token.code == VALUES || token.code == TABLE || token.code == '(' || token.code == INSERT || token.code == UPDATE || token.code == DELETE || token.code == WITH || token.code == MERGE:
+		case token.code == SELECT ||
+			token.code == VALUES ||
+			token.code == TABLE ||
+			token.code == '(' ||
+			token.code == INSERT ||
+			token.code == UPDATE ||
+			token.code == DELETE ||
+			token.code == WITH ||
+			token.code == MERGE:
 			l.plBeginCapture(token)
 		case plSQLHead(token.code) || token.code == ROUTINE_SECURITY && !l.plHeadAssignment(token):
 			l.plBeginCommand(token)
@@ -1204,7 +1227,9 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if token.lexeme.keyword != nil && token.lexeme.text == "xmltable" && l.previousToken != int('.') {
 		token.code = XML_TABLE
 	}
-	if token.lexeme.keyword != nil && l.previousToken != int('.') && (token.lexeme.text == "json_exists" || token.lexeme.text == "json_query" || token.lexeme.text == "json_value") {
+	if token.lexeme.keyword != nil &&
+		l.previousToken != int('.') &&
+		(token.lexeme.text == "json_exists" || token.lexeme.text == "json_query" || token.lexeme.text == "json_value") {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1445,7 +1470,9 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			case "absent", "null":
 				next := l.nextRaw()
 				l.lookahead, l.hasLookahead = next, true
-				if next.code == ON && (len(l.jsonQueryDepths) == 0 || l.jsonQueryDepths[len(l.jsonQueryDepths)-1] != l.jsonParenDepth) && (len(l.jsonFunctionDepths) == 0 || l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] != l.jsonParenDepth) {
+				if next.code == ON &&
+					(len(l.jsonQueryDepths) == 0 || l.jsonQueryDepths[len(l.jsonQueryDepths)-1] != l.jsonParenDepth) &&
+					(len(l.jsonFunctionDepths) == 0 || l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] != l.jsonParenDepth) {
 					if token.lexeme.text == "absent" {
 						token.code = JSON_ABSENT
 					} else {
@@ -1455,7 +1482,11 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			}
 		}
 	}
-	if len(l.jsonFunctionDepths) > 0 && l.jsonParenDepth == l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] && token.lexeme.keyword != nil && l.previousToken != int('.') && l.previousToken != AS {
+	if len(l.jsonFunctionDepths) > 0 &&
+		l.jsonParenDepth == l.jsonFunctionDepths[len(l.jsonFunctionDepths)-1] &&
+		token.lexeme.keyword != nil &&
+		l.previousToken != int('.') &&
+		l.previousToken != AS {
 		switch token.lexeme.text {
 		case "columns":
 			if len(l.jsonTableDepths) > 0 && l.jsonTableDepths[len(l.jsonTableDepths)-1] == l.jsonParenDepth {
@@ -1488,14 +1519,19 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		case "with", "without":
 			next := l.nextRaw()
 			l.lookahead, l.hasLookahead = next, true
-			if next.lexeme.keyword != nil && (next.lexeme.text == "wrapper" || next.lexeme.text == "conditional" || next.lexeme.text == "unconditional" || next.code == ARRAY) {
+			if next.lexeme.keyword != nil &&
+				(next.lexeme.text == "wrapper" || next.lexeme.text == "conditional" || next.lexeme.text == "unconditional" || next.code == ARRAY) {
 				token.code = JSON_WITH
 				if token.lexeme.text == "without" {
 					token.code = JSON_WITHOUT
 				}
 			}
 		case "wrapper":
-			if l.previousToken == JSON_WITH || l.previousToken == JSON_WITHOUT || l.previousToken == ARRAY || l.previousToken == JSON_CONDITIONAL || l.previousToken == JSON_UNCONDITIONAL {
+			if l.previousToken == JSON_WITH ||
+				l.previousToken == JSON_WITHOUT ||
+				l.previousToken == ARRAY ||
+				l.previousToken == JSON_CONDITIONAL ||
+				l.previousToken == JSON_UNCONDITIONAL {
 				token.code = JSON_WRAPPER
 			}
 		case "conditional":
@@ -1543,14 +1579,22 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if token.code == SELECTED_FUNC && strings.EqualFold(token.lexeme.text, "json_object") {
 		token.code = CHECK_FUNC
 	}
-	if token.code == IDENT && (JSONFunctionName(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "generate_series") || strings.EqualFold(token.lexeme.text, "generate_subscripts") || strings.EqualFold(token.lexeme.text, "unnest")) {
+	if token.code == IDENT &&
+		(JSONFunctionName(token.lexeme.text) ||
+			strings.EqualFold(token.lexeme.text, "generate_series") ||
+			strings.EqualFold(token.lexeme.text, "generate_subscripts") ||
+			strings.EqualFold(token.lexeme.text, "unnest")) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
 			token.code = CHECK_FUNC
 		}
 	}
-	if token.code == IDENT && (ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || arrayRandomFunctionName(token.lexeme.text)) {
+	if token.code == IDENT &&
+		(ArrayTransformFunctionName(token.lexeme.text) ||
+			ArraySearchFunctionName(token.lexeme.text) ||
+			ArrayInspectFunctionName(token.lexeme.text) ||
+			arrayRandomFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
 	if token.code == IDENT && (enumFunctionName(token.lexeme.text) || jsonCreateFunction(token.lexeme.text)) {
@@ -1559,7 +1603,16 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if token.code == IDENT && (VersionInformationFunctionName(token.lexeme.text) || typeInquiryFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == IDENT && (SnapshotFunctionName(token.lexeme.text) || CatalogRelationFunctionName(token.lexeme.text) || TransactionIdentityFunctionName(token.lexeme.text) || ACLValueFunctionName(token.lexeme.text) || ObjectAddressFunctionName(token.lexeme.text) || rangeInspectFunctionName(token.lexeme.text) || uuidExtractFunctionName(token.lexeme.text) || NetworkFormatFunctionName(token.lexeme.text) || CommitTimestampFunctionName(token.lexeme.text)) {
+	if token.code == IDENT &&
+		(SnapshotFunctionName(token.lexeme.text) ||
+			CatalogRelationFunctionName(token.lexeme.text) ||
+			TransactionIdentityFunctionName(token.lexeme.text) ||
+			ACLValueFunctionName(token.lexeme.text) ||
+			ObjectAddressFunctionName(token.lexeme.text) ||
+			rangeInspectFunctionName(token.lexeme.text) ||
+			uuidExtractFunctionName(token.lexeme.text) ||
+			NetworkFormatFunctionName(token.lexeme.text) ||
+			CommitTimestampFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
 	if token.code == IDENT && ftsParserFunctionName(token.lexeme.text) {
@@ -1571,10 +1624,30 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if token.code == IDENT && (stringSplitFunction(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "parse_ident")) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == IDENT && (mathConstantFunction(token.lexeme.text) || gcdLcmFunction(token.lexeme.text) || trigFunction(token.lexeme.text) || AdvisoryFunctionName(token.lexeme.text) || sizeFunction(token.lexeme.text) || binaryConversionFunction(token.lexeme.text) || binaryHashFunction(token.lexeme.text) || binaryAccessFunction(token.lexeme.text) || stringNumericBaseFunction(token.lexeme.text) || stringReplacementFunction(token.lexeme.text) || stringPaddingFunction(token.lexeme.text) || stringEncodingFunction(token.lexeme.text) || indexPropertyCallName(token.lexeme.text) || datetimeFunctionName(token.lexeme.text) || stringVariadicFunction(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "format") || strings.EqualFold(token.lexeme.text, "jsonb_object") || strings.HasPrefix(strings.ToLower(token.lexeme.text), "pg_get_")) {
+	if token.code == IDENT &&
+		(mathConstantFunction(token.lexeme.text) ||
+			gcdLcmFunction(token.lexeme.text) ||
+			trigFunction(token.lexeme.text) ||
+			AdvisoryFunctionName(token.lexeme.text) ||
+			sizeFunction(token.lexeme.text) ||
+			binaryConversionFunction(token.lexeme.text) ||
+			binaryHashFunction(token.lexeme.text) ||
+			binaryAccessFunction(token.lexeme.text) ||
+			stringNumericBaseFunction(token.lexeme.text) ||
+			stringReplacementFunction(token.lexeme.text) ||
+			stringPaddingFunction(token.lexeme.text) ||
+			stringEncodingFunction(token.lexeme.text) ||
+			indexPropertyCallName(token.lexeme.text) ||
+			datetimeFunctionName(token.lexeme.text) ||
+			stringVariadicFunction(token.lexeme.text) ||
+			strings.EqualFold(token.lexeme.text, "format") ||
+			strings.EqualFold(token.lexeme.text, "jsonb_object") ||
+			strings.HasPrefix(strings.ToLower(token.lexeme.text), "pg_get_")) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == IDENT && (JSONBSetFunctionName(token.lexeme.text) || (strings.EqualFold(token.lexeme.text, "jsonb_path_query_array") || JSONBPathQueryFunctionName(token.lexeme.text))) {
+	if token.code == IDENT &&
+		(JSONBSetFunctionName(token.lexeme.text) ||
+			(strings.EqualFold(token.lexeme.text, "jsonb_path_query_array") || JSONBPathQueryFunctionName(token.lexeme.text))) {
 		token.code = SELECTED_FUNC
 	}
 	if token.code == IDENT && RegexpFunctionName(token.lexeme.text) {
@@ -1708,11 +1781,75 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		if token.code == IDENT {
 			token.code = SELECTED_FUNC
 		}
-	case "cbrt", "degrees", "radians", "pi", "erf", "erfc", "gamma", "pg_table_is_visible", "pg_type_is_visible", "pg_collation_is_visible", "pg_conversion_is_visible", "pg_ts_config_is_visible", "pg_ts_dict_is_visible", "pg_ts_parser_is_visible", "pg_ts_template_is_visible", "pg_statistics_obj_is_visible", "col_description", "obj_description", "shobj_description", "num_nulls", "num_nonnulls", "current_schemas", "random", "random_normal", "setseed", "min_scale", "round", "scale", "trim_scale", "trunc", "sign", "mod", "abs", "ceil", "ceiling", "div", "exp", "factorial", "floor", "gcd", "lcm", "acos", "acosd", "asin", "asind", "atan", "atand", "atan2", "atan2d", "cos", "cosd", "cot", "cotd", "sin", "sind", "tan", "tand":
+	case "cbrt",
+		"degrees",
+		"radians",
+		"pi",
+		"erf",
+		"erfc",
+		"gamma",
+		"pg_table_is_visible",
+		"pg_type_is_visible",
+		"pg_collation_is_visible",
+		"pg_conversion_is_visible",
+		"pg_ts_config_is_visible",
+		"pg_ts_dict_is_visible",
+		"pg_ts_parser_is_visible",
+		"pg_ts_template_is_visible",
+		"pg_statistics_obj_is_visible",
+		"col_description",
+		"obj_description",
+		"shobj_description",
+		"num_nulls",
+		"num_nonnulls",
+		"current_schemas",
+		"random",
+		"random_normal",
+		"setseed",
+		"min_scale",
+		"round",
+		"scale",
+		"trim_scale",
+		"trunc",
+		"sign",
+		"mod",
+		"abs",
+		"ceil",
+		"ceiling",
+		"div",
+		"exp",
+		"factorial",
+		"floor",
+		"gcd",
+		"lcm",
+		"acos",
+		"acosd",
+		"asin",
+		"asind",
+		"atan",
+		"atand",
+		"atan2",
+		"atan2d",
+		"cos",
+		"cosd",
+		"cot",
+		"cotd",
+		"sin",
+		"sind",
+		"tan",
+		"tand":
 		if token.code == IDENT {
 			token.code = SELECTED_FUNC
 		}
-	case "regexp_count", "regexp_instr", "regexp_substr", "regexp_like", "regexp_match", "regexp_matches", "regexp_replace", "regexp_split_to_array", "regexp_split_to_table":
+	case "regexp_count",
+		"regexp_instr",
+		"regexp_substr",
+		"regexp_like",
+		"regexp_match",
+		"regexp_matches",
+		"regexp_replace",
+		"regexp_split_to_array",
+		"regexp_split_to_table":
 		if token.code == IDENT {
 			token.code = SELECTED_FUNC
 		}
@@ -1750,7 +1887,8 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	}
 	// MAC helper calls (including trunc's existing numeric owner) use the
 	// ordinary scalar envelope for DEFAULTs and failure-only decorations.
-	if (token.code == IDENT || token.code == SELECTED_FUNC || token.code == CHECK_FUNC) && (strings.EqualFold(token.lexeme.text, "trunc") || strings.EqualFold(token.lexeme.text, "macaddr8_set7bit")) {
+	if (token.code == IDENT || token.code == SELECTED_FUNC || token.code == CHECK_FUNC) &&
+		(strings.EqualFold(token.lexeme.text, "trunc") || strings.EqualFold(token.lexeme.text, "macaddr8_set7bit")) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1760,7 +1898,12 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	// Installed Metaphone and Soundex scalars reuse the full scalar-call grammar,
 	// including positional-prefix VARIADIC rejection at signature resolution.
 	// Do not classify bare column/alias names or widen ordinary call grammar.
-	if token.code == IDENT && (strings.EqualFold(token.lexeme.text, "metaphone") || strings.EqualFold(token.lexeme.text, "dmetaphone") || strings.EqualFold(token.lexeme.text, "dmetaphone_alt") || strings.EqualFold(token.lexeme.text, "soundex") || strings.EqualFold(token.lexeme.text, "difference")) {
+	if token.code == IDENT &&
+		(strings.EqualFold(token.lexeme.text, "metaphone") ||
+			strings.EqualFold(token.lexeme.text, "dmetaphone") ||
+			strings.EqualFold(token.lexeme.text, "dmetaphone_alt") ||
+			strings.EqualFold(token.lexeme.text, "soundex") ||
+			strings.EqualFold(token.lexeme.text, "difference")) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1774,17 +1917,24 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = TX_TIME_FUNC
 		}
 	}
-	if token.code == IDENT && (NamespaceInquiryFunctionName(token.lexeme.text) || blockingInquiryFunctionName(token.lexeme.text) || accessInquiryFunctionName(token.lexeme.text)) {
+	if token.code == IDENT &&
+		(NamespaceInquiryFunctionName(token.lexeme.text) || blockingInquiryFunctionName(token.lexeme.text) || accessInquiryFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == SELECTED_FUNC && (NamespaceInquiryFunctionName(token.lexeme.text) || blockingInquiryFunctionName(token.lexeme.text) || accessInquiryFunctionName(token.lexeme.text)) {
+	if token.code == SELECTED_FUNC &&
+		(NamespaceInquiryFunctionName(token.lexeme.text) || blockingInquiryFunctionName(token.lexeme.text) || accessInquiryFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
 	}
-	if token.code == SELECTED_FUNC && (enumFunctionName(token.lexeme.text) || ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || arrayRandomFunctionName(token.lexeme.text)) {
+	if token.code == SELECTED_FUNC &&
+		(enumFunctionName(token.lexeme.text) ||
+			ArrayTransformFunctionName(token.lexeme.text) ||
+			ArraySearchFunctionName(token.lexeme.text) ||
+			ArrayInspectFunctionName(token.lexeme.text) ||
+			arrayRandomFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1798,7 +1948,21 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = CHECK_FUNC
 		}
 	}
-	if token.code == SELECTED_FUNC && (RegexpFunctionName(token.lexeme.text) || l.checkDepth > 0 || l.policyExpression || l.indexExpression || l.generationDepth > 0 || binaryScalarFunction(token.lexeme.text) || indexPropertyCallName(token.lexeme.text) || datetimeFunctionName(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "pg_get_serial_sequence") || strings.EqualFold(token.lexeme.text, "pg_get_viewdef") || token.lexeme.text == "current_schemas" || token.lexeme.text == "gen_random_uuid" || token.lexeme.text == "uuidv4" || token.lexeme.text == "uuidv7") {
+	if token.code == SELECTED_FUNC &&
+		(RegexpFunctionName(token.lexeme.text) ||
+			l.checkDepth > 0 ||
+			l.policyExpression ||
+			l.indexExpression ||
+			l.generationDepth > 0 ||
+			binaryScalarFunction(token.lexeme.text) ||
+			indexPropertyCallName(token.lexeme.text) ||
+			datetimeFunctionName(token.lexeme.text) ||
+			strings.EqualFold(token.lexeme.text, "pg_get_serial_sequence") ||
+			strings.EqualFold(token.lexeme.text, "pg_get_viewdef") ||
+			token.lexeme.text == "current_schemas" ||
+			token.lexeme.text == "gen_random_uuid" ||
+			token.lexeme.text == "uuidv4" ||
+			token.lexeme.text == "uuidv7") {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if l.err != nil {
@@ -1808,7 +1972,17 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = CHECK_FUNC
 		}
 	}
-	if (token.code == SELECTED_FUNC || token.code == STRING_FUNC || token.code == CHECK_FUNC) && (ftsParserFunctionName(token.lexeme.text) || SnapshotFunctionName(token.lexeme.text) || CatalogRelationFunctionName(token.lexeme.text) || TransactionIdentityFunctionName(token.lexeme.text) || ACLValueFunctionName(token.lexeme.text) || ObjectAddressFunctionName(token.lexeme.text) || rangeInspectFunctionName(token.lexeme.text) || uuidExtractFunctionName(token.lexeme.text) || NetworkFormatFunctionName(token.lexeme.text) || CommitTimestampFunctionName(token.lexeme.text)) {
+	if (token.code == SELECTED_FUNC || token.code == STRING_FUNC || token.code == CHECK_FUNC) &&
+		(ftsParserFunctionName(token.lexeme.text) ||
+			SnapshotFunctionName(token.lexeme.text) ||
+			CatalogRelationFunctionName(token.lexeme.text) ||
+			TransactionIdentityFunctionName(token.lexeme.text) ||
+			ACLValueFunctionName(token.lexeme.text) ||
+			ObjectAddressFunctionName(token.lexeme.text) ||
+			rangeInspectFunctionName(token.lexeme.text) ||
+			uuidExtractFunctionName(token.lexeme.text) ||
+			NetworkFormatFunctionName(token.lexeme.text) ||
+			CommitTimestampFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1820,7 +1994,8 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if token.code == CHECK_FUNC && strings.EqualFold(token.lexeme.text, "parse_ident") {
 		token.code = TX_TIME_FUNC
 	}
-	if (token.code == SELECTED_FUNC || token.code == CHECK_FUNC) && (VersionInformationFunctionName(token.lexeme.text) || typeInquiryFunctionName(token.lexeme.text)) {
+	if (token.code == SELECTED_FUNC || token.code == CHECK_FUNC) &&
+		(VersionInformationFunctionName(token.lexeme.text) || typeInquiryFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1829,14 +2004,39 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	}
 	// Administrative scalar calls reuse failure-only star/decorator syntax;
 	// their binders remain the signature and cardinality authority.
-	if (token.code == IDENT || token.code == SELECTED_FUNC || token.code == CHECK_FUNC) && (strings.EqualFold(token.lexeme.text, "pg_logical_emit_message") || strings.EqualFold(token.lexeme.text, "pg_sync_replication_slots") || strings.EqualFold(token.lexeme.text, "pg_get_wal_resource_managers") || strings.EqualFold(token.lexeme.text, "pg_is_wal_replay_paused") || strings.EqualFold(token.lexeme.text, "pg_get_wal_replay_pause_state") || strings.EqualFold(token.lexeme.text, "pg_promote") || strings.EqualFold(token.lexeme.text, "pg_wal_replay_pause") || strings.EqualFold(token.lexeme.text, "pg_wal_replay_resume")) {
+	if (token.code == IDENT || token.code == SELECTED_FUNC || token.code == CHECK_FUNC) &&
+		(strings.EqualFold(token.lexeme.text, "pg_logical_emit_message") ||
+			strings.EqualFold(token.lexeme.text, "pg_sync_replication_slots") ||
+			strings.EqualFold(token.lexeme.text, "pg_get_wal_resource_managers") ||
+			strings.EqualFold(token.lexeme.text, "pg_is_wal_replay_paused") ||
+			strings.EqualFold(token.lexeme.text, "pg_get_wal_replay_pause_state") ||
+			strings.EqualFold(token.lexeme.text, "pg_promote") ||
+			strings.EqualFold(token.lexeme.text, "pg_wal_replay_pause") ||
+			strings.EqualFold(token.lexeme.text, "pg_wal_replay_resume")) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
 	}
-	if token.code == CHECK_FUNC && (JSONFunctionName(token.lexeme.text) || (JSONBSetFunctionName(token.lexeme.text) || (strings.EqualFold(token.lexeme.text, "jsonb_path_query_array") || JSONBPathQueryFunctionName(token.lexeme.text))) || strings.EqualFold(token.lexeme.text, "generate_series") || strings.EqualFold(token.lexeme.text, "generate_subscripts") || strings.EqualFold(token.lexeme.text, "unnest") || transactionTimeFunctionName(token.lexeme.text) || enumFunctionName(token.lexeme.text) || ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || arrayRandomFunctionName(token.lexeme.text) || stringVariadicFunction(token.lexeme.text) || jsonCreateFunction(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "pg_sleep") || strings.EqualFold(token.lexeme.text, "pg_sleep_for") || strings.EqualFold(token.lexeme.text, "pg_sleep_until")) {
+	if token.code == CHECK_FUNC &&
+		(JSONFunctionName(token.lexeme.text) ||
+			(JSONBSetFunctionName(token.lexeme.text) ||
+				(strings.EqualFold(token.lexeme.text, "jsonb_path_query_array") || JSONBPathQueryFunctionName(token.lexeme.text))) ||
+			strings.EqualFold(token.lexeme.text, "generate_series") ||
+			strings.EqualFold(token.lexeme.text, "generate_subscripts") ||
+			strings.EqualFold(token.lexeme.text, "unnest") ||
+			transactionTimeFunctionName(token.lexeme.text) ||
+			enumFunctionName(token.lexeme.text) ||
+			ArrayTransformFunctionName(token.lexeme.text) ||
+			ArraySearchFunctionName(token.lexeme.text) ||
+			ArrayInspectFunctionName(token.lexeme.text) ||
+			arrayRandomFunctionName(token.lexeme.text) ||
+			stringVariadicFunction(token.lexeme.text) ||
+			jsonCreateFunction(token.lexeme.text) ||
+			strings.EqualFold(token.lexeme.text, "pg_sleep") ||
+			strings.EqualFold(token.lexeme.text, "pg_sleep_for") ||
+			strings.EqualFold(token.lexeme.text, "pg_sleep_until")) {
 		token.code = TX_TIME_FUNC
 	}
 	// Selected logarithm/root/bucket calls are scalar operands, including
@@ -1888,9 +2088,55 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if l.generationDepth > 0 && !extractFieldIdentifier {
 		forbiddenCall := false
 		switch token.lexeme.text {
-		case "json_object_agg_unique", "jsonb_object_agg_unique", "json_object_agg_unique_strict", "jsonb_object_agg_unique_strict",
-			"corr", "covar_pop", "covar_samp", "regr_avgx", "regr_avgy", "regr_count", "regr_intercept", "regr_r2",
-			"var_pop", "var_samp", "variance", "stddev_pop", "stddev_samp", "stddev", "regr_slope", "regr_sxx", "regr_sxy", "regr_syy", "sum", "avg", "count", "min", "max", "array_agg", "string_agg", "range_agg", "range_intersect_agg", "bit_and", "bit_or", "bit_xor", "json_agg", "jsonb_agg", "json_agg_strict", "jsonb_agg_strict", "json_object_agg", "jsonb_object_agg", "json_object_agg_strict", "jsonb_object_agg_strict", "json_arrayagg", "json_objectagg", "grouping", "row_number", "generate_series", "generate_subscripts", "unnest":
+		case "json_object_agg_unique",
+			"jsonb_object_agg_unique",
+			"json_object_agg_unique_strict",
+			"jsonb_object_agg_unique_strict",
+			"corr",
+			"covar_pop",
+			"covar_samp",
+			"regr_avgx",
+			"regr_avgy",
+			"regr_count",
+			"regr_intercept",
+			"regr_r2",
+			"var_pop",
+			"var_samp",
+			"variance",
+			"stddev_pop",
+			"stddev_samp",
+			"stddev",
+			"regr_slope",
+			"regr_sxx",
+			"regr_sxy",
+			"regr_syy",
+			"sum",
+			"avg",
+			"count",
+			"min",
+			"max",
+			"array_agg",
+			"string_agg",
+			"range_agg",
+			"range_intersect_agg",
+			"bit_and",
+			"bit_or",
+			"bit_xor",
+			"json_agg",
+			"jsonb_agg",
+			"json_agg_strict",
+			"jsonb_agg_strict",
+			"json_object_agg",
+			"jsonb_object_agg",
+			"json_object_agg_strict",
+			"jsonb_object_agg_strict",
+			"json_arrayagg",
+			"json_objectagg",
+			"grouping",
+			"row_number",
+			"generate_series",
+			"generate_subscripts",
+			"unnest":
 			next := l.nextRaw()
 			l.lookahead, l.hasLookahead = next, true
 			forbiddenCall = next.code == int('(')
@@ -1903,9 +2149,50 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			}
 			code, message := "", ""
 			switch token.lexeme.text {
-			case "json_object_agg_unique", "jsonb_object_agg_unique", "json_object_agg_unique_strict", "jsonb_object_agg_unique_strict",
-				"corr", "covar_pop", "covar_samp", "regr_avgx", "regr_avgy", "regr_count", "regr_intercept", "regr_r2",
-				"var_pop", "var_samp", "variance", "stddev_pop", "stddev_samp", "stddev", "regr_slope", "regr_sxx", "regr_sxy", "regr_syy", "sum", "avg", "count", "min", "max", "array_agg", "string_agg", "range_agg", "range_intersect_agg", "bit_and", "bit_or", "bit_xor", "json_agg", "jsonb_agg", "json_agg_strict", "jsonb_agg_strict", "json_object_agg", "jsonb_object_agg", "json_object_agg_strict", "jsonb_object_agg_strict", "json_arrayagg", "json_objectagg":
+			case "json_object_agg_unique",
+				"jsonb_object_agg_unique",
+				"json_object_agg_unique_strict",
+				"jsonb_object_agg_unique_strict",
+				"corr",
+				"covar_pop",
+				"covar_samp",
+				"regr_avgx",
+				"regr_avgy",
+				"regr_count",
+				"regr_intercept",
+				"regr_r2",
+				"var_pop",
+				"var_samp",
+				"variance",
+				"stddev_pop",
+				"stddev_samp",
+				"stddev",
+				"regr_slope",
+				"regr_sxx",
+				"regr_sxy",
+				"regr_syy",
+				"sum",
+				"avg",
+				"count",
+				"min",
+				"max",
+				"array_agg",
+				"string_agg",
+				"range_agg",
+				"range_intersect_agg",
+				"bit_and",
+				"bit_or",
+				"bit_xor",
+				"json_agg",
+				"jsonb_agg",
+				"json_agg_strict",
+				"jsonb_agg_strict",
+				"json_object_agg",
+				"jsonb_object_agg",
+				"json_object_agg_strict",
+				"jsonb_object_agg_strict",
+				"json_arrayagg",
+				"json_objectagg":
 				code, message = "42803", "aggregate functions are not allowed in column generation expressions"
 			case "grouping":
 				code, message = "42803", "grouping operations are not allowed in column generation expressions"
@@ -2135,7 +2422,9 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			l.multipleModifiers = false
 		}
 	}
-	l.temporalLead = token.code == TIMESTAMP || token.code == TIME || token.code == IDENT && columnType(token.lexeme).Quoted && (token.lexeme.text == "timestamp" || token.lexeme.text == "time")
+	l.temporalLead = token.code == TIMESTAMP ||
+		token.code == TIME ||
+		token.code == IDENT && columnType(token.lexeme).Quoted && (token.lexeme.text == "timestamp" || token.lexeme.text == "time")
 	l.plClosingLoop = token.code == PL_LOOP && l.previousToken == END
 	l.beforePreviousToken = l.previousToken
 	l.previousToken = token.code
@@ -2398,10 +2687,50 @@ func (l *lexer) floatNumericSyntax(start int) bool {
 // scalar-call production; unrelated projection functions retain their boundary.
 func binaryScalarFunction(name string) bool {
 	switch name {
-	case "left", "right", "bit_length", "octet_length", "length", "char_length", "character_length", "strpos", "btrim", "ltrim", "rtrim", "overlay", "position", "substring", "substr", "like_escape", "format", "json_object", "jsonb_object", "jsonb_set", "jsonb_set_lax", "jsonb_insert", "jsonb_path_query_array", "jsonb_path_exists", "jsonb_path_match", "jsonb_path_query_first", "jsonb_path_query":
+	case "left",
+		"right",
+		"bit_length",
+		"octet_length",
+		"length",
+		"char_length",
+		"character_length",
+		"strpos",
+		"btrim",
+		"ltrim",
+		"rtrim",
+		"overlay",
+		"position",
+		"substring",
+		"substr",
+		"like_escape",
+		"format",
+		"json_object",
+		"jsonb_object",
+		"jsonb_set",
+		"jsonb_set_lax",
+		"jsonb_insert",
+		"jsonb_path_query_array",
+		"jsonb_path_exists",
+		"jsonb_path_match",
+		"jsonb_path_query_first",
+		"jsonb_path_query":
 		return true
 	}
-	return AdvisoryFunctionName(name) || sizeFunction(name) || binaryConversionFunction(name) || binaryHashFunction(name) || binaryAccessFunction(name) || stringNumericBaseFunction(name) || stringReplacementFunction(name) || stringPaddingFunction(name) || stringEncodingFunction(name) || strings.EqualFold(name, "format") || stringVariadicFunction(name) || jsonCreateFunction(name) || JSONBSetFunctionName(name) || strings.EqualFold(name, "jsonb_path_query_array") || JSONBPathQueryFunctionName(name)
+	return AdvisoryFunctionName(name) ||
+		sizeFunction(name) ||
+		binaryConversionFunction(name) ||
+		binaryHashFunction(name) ||
+		binaryAccessFunction(name) ||
+		stringNumericBaseFunction(name) ||
+		stringReplacementFunction(name) ||
+		stringPaddingFunction(name) ||
+		stringEncodingFunction(name) ||
+		strings.EqualFold(name, "format") ||
+		stringVariadicFunction(name) ||
+		jsonCreateFunction(name) ||
+		JSONBSetFunctionName(name) ||
+		strings.EqualFold(name, "jsonb_path_query_array") ||
+		JSONBPathQueryFunctionName(name)
 }
 
 func JSONBSetFunctionName(name string) bool {
@@ -2422,7 +2751,33 @@ func JSONBPathQueryFunctionName(name string) bool {
 // JSONFunctionName admits only the selected ordinary JSON processing calls.
 // Case-insensitive syntax admission does not change quoted resolution spelling.
 func JSONFunctionName(name string) bool {
-	for _, selected := range [...]string{"json_typeof", "jsonb_typeof", "jsonb_pretty", "json_array_length", "jsonb_array_length", "json_object_keys", "jsonb_object_keys", "json_each", "json_each_text", "jsonb_each", "jsonb_each_text", "json_array_elements", "json_array_elements_text", "jsonb_array_elements", "jsonb_array_elements_text", "json_strip_nulls", "jsonb_strip_nulls", "json_extract_path", "json_extract_path_text", "jsonb_extract_path", "jsonb_extract_path_text", "json_populate_record", "json_populate_recordset", "json_to_record", "json_to_recordset"} {
+	for _, selected := range [...]string{
+		"json_typeof",
+		"jsonb_typeof",
+		"jsonb_pretty",
+		"json_array_length",
+		"jsonb_array_length",
+		"json_object_keys",
+		"jsonb_object_keys",
+		"json_each",
+		"json_each_text",
+		"jsonb_each",
+		"jsonb_each_text",
+		"json_array_elements",
+		"json_array_elements_text",
+		"jsonb_array_elements",
+		"jsonb_array_elements_text",
+		"json_strip_nulls",
+		"jsonb_strip_nulls",
+		"json_extract_path",
+		"json_extract_path_text",
+		"jsonb_extract_path",
+		"jsonb_extract_path_text",
+		"json_populate_record",
+		"json_populate_recordset",
+		"json_to_record",
+		"json_to_recordset",
+	} {
 		if strings.EqualFold(name, selected) {
 			return true
 		}
@@ -2460,7 +2815,30 @@ func gcdLcmFunction(name string) bool {
 }
 
 func trigFunction(name string) bool {
-	for _, builtin := range [...]string{"acos", "acosd", "asin", "asind", "atan", "atand", "atan2", "atan2d", "cos", "cosd", "cot", "cotd", "sin", "sind", "tan", "tand", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh"} {
+	for _, builtin := range [...]string{
+		"acos",
+		"acosd",
+		"asin",
+		"asind",
+		"atan",
+		"atand",
+		"atan2",
+		"atan2d",
+		"cos",
+		"cosd",
+		"cot",
+		"cotd",
+		"sin",
+		"sind",
+		"tan",
+		"tand",
+		"sinh",
+		"cosh",
+		"tanh",
+		"asinh",
+		"acosh",
+		"atanh",
+	} {
 		if strings.EqualFold(name, builtin) {
 			return true
 		}
@@ -2469,7 +2847,24 @@ func trigFunction(name string) bool {
 }
 
 func mathConstantFunction(name string) bool {
-	for _, builtin := range [...]string{"lgamma", "ln", "log", "log10", "pow", "power", "sqrt", "width_bucket", "cbrt", "degrees", "radians", "pi", "erf", "erfc", "gamma", "exp"} {
+	for _, builtin := range [...]string{
+		"lgamma",
+		"ln",
+		"log",
+		"log10",
+		"pow",
+		"power",
+		"sqrt",
+		"width_bucket",
+		"cbrt",
+		"degrees",
+		"radians",
+		"pi",
+		"erf",
+		"erfc",
+		"gamma",
+		"exp",
+	} {
 		if strings.EqualFold(name, builtin) {
 			return true
 		}
@@ -2488,7 +2883,19 @@ func mathLogPowerFunction(name string) bool {
 
 // Admission is case-insensitive without changing quoted AST spelling.
 func AdvisoryFunctionName(name string) bool {
-	for _, builtin := range [...]string{"pg_advisory_lock", "pg_advisory_lock_shared", "pg_advisory_unlock", "pg_advisory_unlock_shared", "pg_advisory_unlock_all", "pg_try_advisory_lock", "pg_try_advisory_lock_shared", "pg_advisory_xact_lock", "pg_advisory_xact_lock_shared", "pg_try_advisory_xact_lock", "pg_try_advisory_xact_lock_shared"} {
+	for _, builtin := range [...]string{
+		"pg_advisory_lock",
+		"pg_advisory_lock_shared",
+		"pg_advisory_unlock",
+		"pg_advisory_unlock_shared",
+		"pg_advisory_unlock_all",
+		"pg_try_advisory_lock",
+		"pg_try_advisory_lock_shared",
+		"pg_advisory_xact_lock",
+		"pg_advisory_xact_lock_shared",
+		"pg_try_advisory_xact_lock",
+		"pg_try_advisory_xact_lock_shared",
+	} {
 		if strings.EqualFold(name, builtin) {
 			return true
 		}
@@ -2587,7 +2994,10 @@ func ArrayTransformFunctionName(name string) bool {
 }
 
 func ArraySearchFunctionName(name string) bool {
-	return strings.EqualFold(name, "array_position") || strings.EqualFold(name, "array_positions") || strings.EqualFold(name, "array_remove") || strings.EqualFold(name, "array_replace")
+	return strings.EqualFold(name, "array_position") ||
+		strings.EqualFold(name, "array_positions") ||
+		strings.EqualFold(name, "array_remove") ||
+		strings.EqualFold(name, "array_replace")
 }
 
 func arrayRandomFunctionName(name string) bool {
@@ -2608,7 +3018,15 @@ func enumFunctionName(name string) bool {
 
 func RegexpFunctionName(name string) bool {
 	switch strings.ToLower(name) {
-	case "regexp_count", "regexp_instr", "regexp_substr", "regexp_like", "regexp_match", "regexp_matches", "regexp_replace", "regexp_split_to_array", "regexp_split_to_table":
+	case "regexp_count",
+		"regexp_instr",
+		"regexp_substr",
+		"regexp_like",
+		"regexp_match",
+		"regexp_matches",
+		"regexp_replace",
+		"regexp_split_to_array",
+		"regexp_split_to_table":
 		return true
 	}
 	return false

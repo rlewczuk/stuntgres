@@ -16,7 +16,11 @@ import (
 // that order, then returns stmt's modify operation and the invoker the
 // foreign source runs as. A view write takes it from its last layer: that
 // view's owner, or current for a security_invoker view; otherwise current.
-func ForeignCommandPrologue(stmt parser.Statement, b *analyze.Binding, current authorization.PrincipalRef) (catalog.ForeignModifyOperation, authorization.PrincipalRef, error) {
+func ForeignCommandPrologue(
+	stmt parser.Statement,
+	b *analyze.Binding,
+	current authorization.PrincipalRef,
+) (catalog.ForeignModifyOperation, authorization.PrincipalRef, error) {
 	if b.Insert.Conflict != nil {
 		return 0, authorization.PrincipalRef{}, sqlstate.New("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
 	}

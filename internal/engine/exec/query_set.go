@@ -376,8 +376,25 @@ func openSetArm(ctx context.Context, state *State, project *plan.ProjectNode, ex
 	return openSetArmScratch(ctx, state, project, expressions, schema, nil)
 }
 
-func openSetArmScratch(ctx context.Context, state *State, project *plan.ProjectNode, expressions []expr.Expr, schema []catalog.Column, scratch []sqltype.Value) (SetArm, error) {
-	innerState := &State{Source: state.Source, SourceMode: state.subquerySourceMode(), Parameters: state.Parameters, Input: state.Input, Output: state.Output, Locking: state.Locking, Outer: state.Outer, Ctes: state.Ctes, hashOwner: state.membershipOwner()}
+func openSetArmScratch(
+	ctx context.Context,
+	state *State,
+	project *plan.ProjectNode,
+	expressions []expr.Expr,
+	schema []catalog.Column,
+	scratch []sqltype.Value,
+) (SetArm, error) {
+	innerState := &State{
+		Source:     state.Source,
+		SourceMode: state.subquerySourceMode(),
+		Parameters: state.Parameters,
+		Input:      state.Input,
+		Output:     state.Output,
+		Locking:    state.Locking,
+		Outer:      state.Outer,
+		Ctes:       state.Ctes,
+		hashOwner:  state.membershipOwner(),
+	}
 	innerState.inheritAsyncAdmission(state)
 	innerState.foreignOwner = state.foreignOwner
 	inner, err := OpenQueryProjectStage(ctx, innerState, project)
@@ -527,7 +544,11 @@ func openUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Stage, er
 }
 
 func openSerialUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Stage, error) {
-	out := Stage{Source: &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}, Columns: n.Schema(), Selection: []int{}}
+	out := Stage{
+		Source:    &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host},
+		Columns:   n.Schema(),
+		Selection: []int{},
+	}
 	var child SetArm
 	opened, side := false, 0
 	out.Finish = func() error {

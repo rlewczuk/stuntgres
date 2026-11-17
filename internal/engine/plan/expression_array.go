@@ -310,7 +310,12 @@ func (n SubscriptExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 
 // Executor ordering is upper bounds in dimension order, then lower bounds.
 // Analysis and diagnostic positions still follow lexical occurrences.
-func evaluateArrayBounds(ctx expr.Context, subs []BoundArraySubscript, slice bool, bounds []sqltype.ArraySubscriptValue) ([]sqltype.ArraySubscriptValue, error) {
+func evaluateArrayBounds(
+	ctx expr.Context,
+	subs []BoundArraySubscript,
+	slice bool,
+	bounds []sqltype.ArraySubscriptValue,
+) ([]sqltype.ArraySubscriptValue, error) {
 	for i, s := range subs {
 		bounds[i] = sqltype.ArraySubscriptValue{}
 		if slice && !s.Slice {

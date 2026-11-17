@@ -242,7 +242,9 @@ func RestrictError(r DropReader, targets []ids.ObjectAddress, edges []table.Doma
 						target = named
 					}
 				}
-				if typ, ok := r.RetirementDescriptor(target).(*catalog.Type); ok && typ.OwningRelation == primary && (r.Removed(primary) || slices.Contains(targets, primary)) {
+				if typ, ok := r.RetirementDescriptor(target).(*catalog.Type); ok &&
+					typ.OwningRelation == primary &&
+					(r.Removed(primary) || slices.Contains(targets, primary)) {
 					// A named composite's backing relation is not its SQL DROP
 					// subject. Ordinary table rowtypes do report the table.
 					if owner, ok := r.RetirementDescriptor(primary).(*catalog.Relation); ok && owner.RelationKind != catalog.CompositeRelation {
@@ -271,7 +273,14 @@ func RestrictError(r DropReader, targets []ids.ObjectAddress, edges []table.Doma
 			details = append(details, edge.Label+" depends on "+object)
 		}
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: message, Detail: strings.Join(details, "\n"), Hint: "Use DROP ... CASCADE to drop the dependent objects too."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "2BP01",
+		Message:             message,
+		Detail:              strings.Join(details, "\n"),
+		Hint:                "Use DROP ... CASCADE to drop the dependent objects too.",
+	}
 }
 
 // PassiveTypeDependency reports whether relation, a view, depends on the

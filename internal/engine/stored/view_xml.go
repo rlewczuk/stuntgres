@@ -87,7 +87,11 @@ func (v *View) capturedXML(path analyze.ViewLiteralPath, raw parser.Expr) (xmlCa
 				}
 			}
 		case functions.XMLParse:
-			if r, ok := raw.(parser.XMLParseExpr); ok && reflect.DeepEqual(n.Syntax, r) && n.SourcePosition() == r.Pos && n.Document == r.Document && n.Whitespace == r.Whitespace {
+			if r, ok := raw.(parser.XMLParseExpr); ok &&
+				reflect.DeepEqual(n.Syntax, r) &&
+				n.SourcePosition() == r.Pos &&
+				n.Document == r.Document &&
+				n.Whitespace == r.Whitespace {
 				failure = n.ValidateStoredProvider()
 				if failure == nil {
 					accept(n.ResultUsage(), []expr.Expr{n.Child}, n.Pos, "", nil)
@@ -102,7 +106,11 @@ func (v *View) capturedXML(path analyze.ViewLiteralPath, raw parser.Expr) (xmlCa
 				failure = err
 				return
 			}
-			if r, ok := raw.(parser.XMLSerializeExpr); ok && reflect.DeepEqual(source.Syntax, r) && n.SourcePosition() == r.Pos && source.Document == r.Document && source.Indent == r.Indent {
+			if r, ok := raw.(parser.XMLSerializeExpr); ok &&
+				reflect.DeepEqual(source.Syntax, r) &&
+				n.SourcePosition() == r.Pos &&
+				source.Document == r.Document &&
+				source.Indent == r.Indent {
 				accept(target, []expr.Expr{source.Child}, source.Pos, "", nil)
 			}
 		}

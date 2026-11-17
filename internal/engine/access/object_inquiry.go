@@ -11,7 +11,13 @@ import (
 // ObjectPrivilege is the raw-OID SQL inquiry boundary, not admission. Missing
 // actors still receive PUBLIC rights; live superusers bypass object existence.
 // env supplies only the physical session's own temporary namespace.
-func (v View) ObjectPrivilege(ctx context.Context, env Environment, actor uint64, address ids.ObjectAddress, ordinary, options authorization.Privileges) (value, exists bool, err error) {
+func (v View) ObjectPrivilege(
+	ctx context.Context,
+	env Environment,
+	actor uint64,
+	address ids.ObjectAddress,
+	ordinary, options authorization.Privileges,
+) (value, exists bool, err error) {
 	principal := v.CatalogOwner.Principals.Principal(actor)
 	role, live := v.Roles.Find(principal)
 	if live && role.Superuser {

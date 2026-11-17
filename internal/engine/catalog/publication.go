@@ -89,17 +89,34 @@ func (PublicationProvider) ClassID() ids.OID          { return ids.PublicationCl
 func (PublicationRelationProvider) ClassID() ids.OID  { return ids.PublicationRelationClassID }
 func (PublicationNamespaceProvider) ClassID() ids.OID { return ids.PublicationNamespaceClassID }
 func publicationAuthority(v Read, d Descriptor, class ids.OID) bool {
-	return v.CatalogOwner() != nil && v.State() != nil && d != nil && d.Address().ClassID == class && d.Address().ObjectID != 0 && d.Address().SubID == 0 && d.Revision() != 0 && v.Get(d.Address()) == d
+	return v.CatalogOwner() != nil &&
+		v.State() != nil &&
+		d != nil &&
+		d.Address().ClassID == class &&
+		d.Address().ObjectID != 0 &&
+		d.Address().SubID == 0 &&
+		d.Revision() != 0 &&
+		v.Get(d.Address()) == d
 }
 func publicationInvalid() error {
 	return fmt.Errorf("stuntgres: invalid publication descriptor authority")
 }
 func (PublicationProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*Publication)
-	if !ok || d == nil || !publicationAuthority(v, d, ids.PublicationClassID) || d.Name() == "" || len(d.Name()) > 63 || !utf8.ValidString(d.Name()) || strings.IndexByte(d.Name(), 0) >= 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d == nil ||
+		!publicationAuthority(v, d, ids.PublicationClassID) ||
+		d.Name() == "" ||
+		len(d.Name()) > 63 ||
+		!utf8.ValidString(d.Name()) ||
+		strings.IndexByte(d.Name(), 0) >= 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return publicationInvalid()
 	}
-	if v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || v.CatalogOwner().Principals.Principal(d.Owner.ID()) != d.Owner || d.GeneratedColumns != 'n' && d.GeneratedColumns != 's' {
+	if v.CatalogOwner().Principals == nil ||
+		d.Owner.ID() == 0 ||
+		v.CatalogOwner().Principals.Principal(d.Owner.ID()) != d.Owner ||
+		d.GeneratedColumns != 'n' && d.GeneratedColumns != 's' {
 		return publicationInvalid()
 	}
 	return nil
@@ -111,11 +128,23 @@ func (PublicationRelationProvider) Validate(v Read, descriptor Descriptor) error
 	}
 	p, ok := v.Get(d.Publication).(*Publication)
 	r, exists := v.Relation(d.Relation)
-	if !ok || p == nil || !exists || d.Relation.SubID != 0 || p.AllTables || v.NameAddress(DescriptorNameKey(d)) != d.Address() || !d.ColumnsSpecified && len(d.Columns) != 0 || d.ColumnsSpecified && len(d.Columns) == 0 {
+	if !ok ||
+		p == nil ||
+		!exists ||
+		d.Relation.SubID != 0 ||
+		p.AllTables ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() ||
+		!d.ColumnsSpecified && len(d.Columns) != 0 ||
+		d.ColumnsSpecified && len(d.Columns) == 0 {
 		return publicationInvalid()
 	}
 	ns, namespaceExists := v.Namespace(r.Namespace())
-	if !namespaceExists || ns.Temporary != (ids.SessionToken{}) || ns.TemporaryToast || r.Persistence == "unlogged" || (r.RelationKind != TableRelation && r.RelationKind != PartitionedRelation) || r.Address().ObjectID < 16384 {
+	if !namespaceExists ||
+		ns.Temporary != (ids.SessionToken{}) ||
+		ns.TemporaryToast ||
+		r.Persistence == "unlogged" ||
+		(r.RelationKind != TableRelation && r.RelationKind != PartitionedRelation) ||
+		r.Address().ObjectID < 16384 {
 		return publicationInvalid()
 	}
 	if r.Partition != nil && !p.ViaRoot && (d.Filter != nil || d.ColumnsSpecified) {
@@ -162,7 +191,16 @@ func (PublicationNamespaceProvider) Validate(v Read, descriptor Descriptor) erro
 	}
 	p, ok := v.Get(d.Publication).(*Publication)
 	ns, exists := v.Namespace(d.Schema)
-	if !ok || p == nil || p.AllTables || !exists || d.Schema.SubID != 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() || ns.Temporary != (ids.SessionToken{}) || ns.TemporaryToast || ns.Address().ObjectID == ids.PGCatalogNamespaceOID || ns.Address().ObjectID == ids.PGToastNamespaceOID {
+	if !ok ||
+		p == nil ||
+		p.AllTables ||
+		!exists ||
+		d.Schema.SubID != 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() ||
+		ns.Temporary != (ids.SessionToken{}) ||
+		ns.TemporaryToast ||
+		ns.Address().ObjectID == ids.PGCatalogNamespaceOID ||
+		ns.Address().ObjectID == ids.PGToastNamespaceOID {
 		return publicationInvalid()
 	}
 	for _, mapping := range v.PublicationRelations() {

@@ -11,7 +11,13 @@ func castLiteral(raw parser.Expr, name string, array bool) (parser.Value, bool) 
 		return parser.Value{}, false
 	}
 	t := cast.TypeName
-	if t.Name != name || t.Schema == nil || t.Schema.Text != "pg_catalog" || len(t.Modifiers) != 0 || t.Setof || (array && len(t.ArrayBounds) != 1) || (!array && len(t.ArrayBounds) != 0) {
+	if t.Name != name ||
+		t.Schema == nil ||
+		t.Schema.Text != "pg_catalog" ||
+		len(t.Modifiers) != 0 ||
+		t.Setof ||
+		(array && len(t.ArrayBounds) != 1) ||
+		(!array && len(t.ArrayBounds) != 0) {
 		return parser.Value{}, false
 	}
 	literal, ok := cast.Child.(parser.LiteralExpr)
@@ -23,20 +29,53 @@ func oidLiteral(raw parser.Expr) (uint32, bool) {
 }
 
 func plainCall(call parser.FunctionExpr) bool {
-	return len(call.ArgNames) == 0 && !call.Variadic && call.Window == nil && !call.Star && !call.Distinct && !call.All && len(call.Order) == 0 && call.Filter == nil
+	return len(call.ArgNames) == 0 &&
+		!call.Variadic &&
+		call.Window == nil &&
+		!call.Star &&
+		!call.Distinct &&
+		!call.All &&
+		len(call.Order) == 0 &&
+		call.Filter == nil
 }
 
 // The parser marks these ordinary generic calls as composite candidates.
 // Require that raw generated representation, never a stored/bound recipe.
 func endpointCall(call parser.FunctionExpr) bool {
-	return plainCall(call) && !call.ProcedureCall && !call.ResolutionOnly && call.CompositeCandidate && !call.StoredSQLRoutine && !call.StoredProviderRoutine && call.StoredProviderSymbol == "" && call.Syntax == parser.OrdinaryFunctionSyntax && call.StringSyntax == parser.OrdinaryStringSyntax && !call.Within && len(call.ColumnDefinitions) == 0
+	return plainCall(call) &&
+		!call.ProcedureCall &&
+		!call.ResolutionOnly &&
+		call.CompositeCandidate &&
+		!call.StoredSQLRoutine &&
+		!call.StoredProviderRoutine &&
+		call.StoredProviderSymbol == "" &&
+		call.Syntax == parser.OrdinaryFunctionSyntax &&
+		call.StringSyntax == parser.OrdinaryStringSyntax &&
+		!call.Within &&
+		len(call.ColumnDefinitions) == 0
 }
 
 // RestoresBytes admits only fixed-OID literal create, bounded literal put, and
 // aligned nested open/truncate endpoints emitted by Dump. No runtime operands
 // or widened SELECT/call envelopes acquire replay authority.
 func RestoresBytes(s *parser.Select) bool {
-	if s == nil || len(s.With) != 0 || s.WithRecursive || s.From != nil || s.Values != nil || s.Where != nil || s.GroupBy != nil || s.Having != nil || len(s.Windows) != 0 || s.Order != nil || s.Into != nil || len(s.Locking) != 0 || s.Bounds != nil || s.Distinct != nil || s.Set != nil || s.Parenthesized || len(s.Targets) != 1 {
+	if s == nil ||
+		len(s.With) != 0 ||
+		s.WithRecursive ||
+		s.From != nil ||
+		s.Values != nil ||
+		s.Where != nil ||
+		s.GroupBy != nil ||
+		s.Having != nil ||
+		len(s.Windows) != 0 ||
+		s.Order != nil ||
+		s.Into != nil ||
+		len(s.Locking) != 0 ||
+		s.Bounds != nil ||
+		s.Distinct != nil ||
+		s.Set != nil ||
+		s.Parenthesized ||
+		len(s.Targets) != 1 {
 		return false
 	}
 	for _, label := range s.Labels {
@@ -78,12 +117,29 @@ func RestoresBytes(s *parser.Select) bool {
 		return false
 	}
 	decode, ok := call.Args[2].(parser.FunctionExpr)
-	if !ok || !qualified(decode.Name, "decode") || len(decode.Args) != 2 || len(decode.ArgNames) != 0 || decode.Variadic || decode.Window != nil || decode.Star || decode.Distinct || decode.All || len(decode.Order) != 0 || decode.Filter != nil {
+	if !ok ||
+		!qualified(decode.Name, "decode") ||
+		len(decode.Args) != 2 ||
+		len(decode.ArgNames) != 0 ||
+		decode.Variadic ||
+		decode.Window != nil ||
+		decode.Star ||
+		decode.Distinct ||
+		decode.All ||
+		len(decode.Order) != 0 ||
+		decode.Filter != nil {
 		return false
 	}
 	data, ok := decode.Args[0].(parser.LiteralExpr)
 	format, fok := decode.Args[1].(parser.LiteralExpr)
-	if !ok || !fok || data.Value.Kind != parser.StringValue || format.Value.Kind != parser.StringValue || format.Value.Text != "hex" || len(data.Value.Text) == 0 || len(data.Value.Text) > int(PageSize)*2 || len(data.Value.Text)%2 != 0 {
+	if !ok ||
+		!fok ||
+		data.Value.Kind != parser.StringValue ||
+		format.Value.Kind != parser.StringValue ||
+		format.Value.Text != "hex" ||
+		len(data.Value.Text) == 0 ||
+		len(data.Value.Text) > int(PageSize)*2 ||
+		len(data.Value.Text)%2 != 0 {
 		return false
 	}
 	for _, c := range data.Value.Text {
@@ -96,7 +152,17 @@ func RestoresBytes(s *parser.Select) bool {
 
 // ACLRepair recognizes exactly one generated typed raw ACL replacement.
 func ACLRepair(s *parser.Update) (oid uint32, text string, absent bool, ok bool) {
-	if s == nil || !qualified(s.Name, "pg_largeobject_metadata") || len(s.With) != 0 || s.WithRecursive || s.Only || s.Star || s.Alias.Text != "" || s.From != nil || s.CurrentOf != nil || s.Returning != nil || len(s.Assignments) != 1 {
+	if s == nil ||
+		!qualified(s.Name, "pg_largeobject_metadata") ||
+		len(s.With) != 0 ||
+		s.WithRecursive ||
+		s.Only ||
+		s.Star ||
+		s.Alias.Text != "" ||
+		s.From != nil ||
+		s.CurrentOf != nil ||
+		s.Returning != nil ||
+		len(s.Assignments) != 1 {
 		return
 	}
 	a := s.Assignments[0]

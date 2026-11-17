@@ -102,7 +102,13 @@ func ConvertQuery(ctx context.Context, kind ConversionKind, text string, normali
 			parsed = text != ""
 			q = &Query{root: -1}
 			if parsed {
-				q.root, err = expandOperand(ctx, &q.nodes, queryNode{word: text}, func(string) ([]LexicalPosition, error) { return positions, nil }, kind == PhraseConversion)
+				q.root, err = expandOperand(
+					ctx,
+					&q.nodes,
+					queryNode{word: text},
+					func(string) ([]LexicalPosition, error) { return positions, nil },
+					kind == PhraseConversion,
+				)
 			}
 		}
 	case WebConversion:

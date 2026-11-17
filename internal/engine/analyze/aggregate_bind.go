@@ -44,7 +44,9 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 	if checkDefinitionEquality {
 		leftUsage.Collation.Derivation = rightUsage.Collation.Derivation
 	}
-	if !sqltype.SameRecordUsage(leftUsage, rightUsage) || a.CollationIndeterminate() != other.CollationIndeterminate() || !checkDefinitionEquality && (a.ExplicitCollation().Character > 0) != (other.ExplicitCollation().Character > 0) {
+	if !sqltype.SameRecordUsage(leftUsage, rightUsage) ||
+		a.CollationIndeterminate() != other.CollationIndeterminate() ||
+		!checkDefinitionEquality && (a.ExplicitCollation().Character > 0) != (other.ExplicitCollation().Character > 0) {
 		return false
 	}
 	same := b.SameGroupExpression
@@ -70,7 +72,16 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		return left == nil && right == nil
 	case plan.SystemAttributeExpr:
 		o, ok := other.(plan.SystemAttributeExpr)
-		return ok && e.SubID == o.SubID && e.Owner == o.Owner && e.Scope == o.Scope && comparison.SameFrame(e.Frame, o.Frame) && comparison.SameOccurrence(e.Frame, o.Frame, e.QueryOccurrence-1, o.QueryOccurrence-1) && e.Old == o.Old && e.Absent == o.Absent && e.Merge == o.Merge && e.Side == o.Side
+		return ok &&
+			e.SubID == o.SubID &&
+			e.Owner == o.Owner &&
+			e.Scope == o.Scope &&
+			comparison.SameFrame(e.Frame, o.Frame) &&
+			comparison.SameOccurrence(e.Frame, o.Frame, e.QueryOccurrence-1, o.QueryOccurrence-1) &&
+			e.Old == o.Old &&
+			e.Absent == o.Absent &&
+			e.Merge == o.Merge &&
+			e.Side == o.Side
 	case plan.GroupingExpr:
 		o, ok := other.(plan.GroupingExpr)
 		if !ok || !comparison.SameFrame(e.Frame, o.Frame) || len(e.Args) != len(o.Args) {
@@ -103,7 +114,14 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		return ok && e.Index == o.Index && e.Group == o.Group
 	case plan.SubqueryExpr:
 		o, ok := other.(plan.SubqueryExpr)
-		if !ok || e.UpdateWidth != o.UpdateWidth || e.Kind != o.Kind || e.Operator != o.Operator || e.Negate != o.Negate || len(e.Membership) != len(o.Membership) || (comparison != nil && e.PresenceOnly != o.PresenceOnly) || len(e.Comparisons) != len(o.Comparisons) {
+		if !ok ||
+			e.UpdateWidth != o.UpdateWidth ||
+			e.Kind != o.Kind ||
+			e.Operator != o.Operator ||
+			e.Negate != o.Negate ||
+			len(e.Membership) != len(o.Membership) ||
+			(comparison != nil && e.PresenceOnly != o.PresenceOnly) ||
+			len(e.Comparisons) != len(o.Comparisons) {
 			return false
 		}
 		if (e.JSONArray == nil) != (o.JSONArray == nil) {
@@ -115,7 +133,10 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		if (e.Array == nil) != (o.Array == nil) {
 			return false
 		}
-		if e.Array != nil && (e.Array.Plan.Arrays() != o.Array.Plan.Arrays() || e.Array.Plan.ArgumentType() != o.Array.Plan.ArgumentType() || e.Array.Plan.ResultUsage() != o.Array.Plan.ResultUsage()) {
+		if e.Array != nil &&
+			(e.Array.Plan.Arrays() != o.Array.Plan.Arrays() ||
+				e.Array.Plan.ArgumentType() != o.Array.Plan.ArgumentType() ||
+				e.Array.Plan.ResultUsage() != o.Array.Plan.ResultUsage()) {
 			return false
 		}
 		if comparison == nil {
@@ -190,7 +211,17 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		return ok && e.Number == o.Number
 	case plan.RowExpr:
 		o, ok := other.(plan.RowExpr)
-		if !ok || len(e.Fields) != len(o.Fields) || (e.WholeNames == nil) != (o.WholeNames == nil) || e.WholeName != o.WholeName || e.WholeSource.Namespace != o.WholeSource.Namespace || e.WholeSource.Qualifier != o.WholeSource.Qualifier || !comparison.SameFrame(e.WholeSource.Frame, o.WholeSource.Frame) || e.PresenceSlot != o.PresenceSlot || !comparison.SameFrame(e.PresenceFrame, o.PresenceFrame) || e.ReturningWhole != o.ReturningWhole || e.ReturningNull != o.ReturningNull {
+		if !ok ||
+			len(e.Fields) != len(o.Fields) ||
+			(e.WholeNames == nil) != (o.WholeNames == nil) ||
+			e.WholeName != o.WholeName ||
+			e.WholeSource.Namespace != o.WholeSource.Namespace ||
+			e.WholeSource.Qualifier != o.WholeSource.Qualifier ||
+			!comparison.SameFrame(e.WholeSource.Frame, o.WholeSource.Frame) ||
+			e.PresenceSlot != o.PresenceSlot ||
+			!comparison.SameFrame(e.PresenceFrame, o.PresenceFrame) ||
+			e.ReturningWhole != o.ReturningWhole ||
+			e.ReturningNull != o.ReturningNull {
 			return false
 		}
 		if !slices.Equal(e.FieldProjection, o.FieldProjection) {
@@ -236,14 +267,24 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		return ok && same(e.Child, o.Child)
 	case plan.CoercionExpr:
 		o, ok := other.(plan.CoercionExpr)
-		return ok && e.Plan.Equal(o.Plan) && (checkDefinitionEquality || e.Mode == o.Mode) &&
+		return ok &&
+			e.Plan.Equal(o.Plan) &&
+			(checkDefinitionEquality || e.Mode == o.Mode) &&
 			e.XMLSerializeResult == o.XMLSerializeResult &&
 			(e.UnknownInputCast == nil) == (o.UnknownInputCast == nil) &&
 			// Authenticated transparent steps change no value or logical type.
-			(e.UnknownInputCast == nil || e.UnknownInputCast.Target == o.UnknownInputCast.Target && e.UnknownInputCast.Source == o.UnknownInputCast.Source) && same(e.Child, o.Child)
+			(e.UnknownInputCast == nil || e.UnknownInputCast.Target == o.UnknownInputCast.Target && e.UnknownInputCast.Source == o.UnknownInputCast.Source) &&
+			same(e.Child, o.Child)
 	case plan.BitwiseExpr:
 		o, ok := other.(plan.BitwiseExpr)
-		return ok && e.Provider == o.Provider && e.Bits == o.Bits && e.Network == o.Network && e.MAC == o.MAC && e.Operator == o.Operator && same(e.Left, o.Left) && same(e.Right, o.Right)
+		return ok &&
+			e.Provider == o.Provider &&
+			e.Bits == o.Bits &&
+			e.Network == o.Network &&
+			e.MAC == o.MAC &&
+			e.Operator == o.Operator &&
+			same(e.Left, o.Left) &&
+			same(e.Right, o.Right)
 	case plan.SelectedOperatorExpr:
 		o, ok := other.(plan.SelectedOperatorExpr)
 		return ok && e.Ref == o.Ref && same(e.Provider, o.Provider)
@@ -255,7 +296,14 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		return ok && e.Provider == o.Provider && e.Operator == o.Operator && e.Namespace == o.Namespace && same(e.Left, o.Left) && same(e.Right, o.Right)
 	case plan.ScalarArrayComparisonExpr:
 		o, ok := other.(plan.ScalarArrayComparisonExpr)
-		if !ok || !e.Predicate.Equal(o.Predicate) || e.Operator != o.Operator || e.Namespace != o.Namespace || e.All != o.All || !same(e.Left, o.Left) || !same(e.Array, o.Array) || len(e.Items) != len(o.Items) {
+		if !ok ||
+			!e.Predicate.Equal(o.Predicate) ||
+			e.Operator != o.Operator ||
+			e.Namespace != o.Namespace ||
+			e.All != o.All ||
+			!same(e.Left, o.Left) ||
+			!same(e.Array, o.Array) ||
+			len(e.Items) != len(o.Items) {
 			return false
 		}
 		for i, item := range e.Items {
@@ -286,7 +334,12 @@ func (b *Binder) sameGroupExpressionIn(a, other expr.Expr, comparison *QueryTarg
 		}
 		for i, arm := range e.Arms {
 			otherArm := o.Arms[i]
-			if !same(arm.Test, otherArm.Test) || arm.TestContext != otherArm.TestContext || !arm.Equality.Equal(otherArm.Equality) || arm.TestUsage != otherArm.TestUsage || !same(arm.Condition, otherArm.Condition) || !same(arm.Result, otherArm.Result) {
+			if !same(arm.Test, otherArm.Test) ||
+				arm.TestContext != otherArm.TestContext ||
+				!arm.Equality.Equal(otherArm.Equality) ||
+				arm.TestUsage != otherArm.TestUsage ||
+				!same(arm.Condition, otherArm.Condition) ||
+				!same(arm.Result, otherArm.Result) {
 				return false
 			}
 		}
@@ -491,7 +544,12 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 	case plan.FieldExpr:
 		// A named source's selected scalar member is already a direct Var;
 		// the constructor's other members are not executable field demand.
-		if row, ok := e.Base.(plan.RowExpr); ok && b.Grouping.dependency != nil && row.WholeNames != nil && row.PresenceSlot == 0 && e.Index >= 0 && e.Index < len(row.Fields) {
+		if row, ok := e.Base.(plan.RowExpr); ok &&
+			b.Grouping.dependency != nil &&
+			row.WholeNames != nil &&
+			row.PresenceSlot == 0 &&
+			e.Index >= 0 &&
+			e.Index < len(row.Fields) {
 			if column, ok := row.Fields[e.Index].(plan.ColumnExpr); ok {
 				column.Pos = e.Pos
 				return b.RewriteGroup(column, keys)
@@ -722,7 +780,13 @@ func AggregateOccurrence(bound expr.Expr) *plan.AggregateExpr {
 	switch e := bound.(type) {
 	case plan.AggregateExpr:
 		return &e
-	case plan.SubqueryExpr, plan.AssignmentValueExpr, plan.ViewQualificationExpr, plan.GroupingExpr, plan.ReturningColumnExpr, plan.ReturningWholeRowExpr, plan.EarthCheckExpr:
+	case plan.SubqueryExpr,
+		plan.AssignmentValueExpr,
+		plan.ViewQualificationExpr,
+		plan.GroupingExpr,
+		plan.ReturningColumnExpr,
+		plan.ReturningWholeRowExpr,
+		plan.EarthCheckExpr:
 		// These nodes have lexical children but were never searched here.
 		return nil
 	}

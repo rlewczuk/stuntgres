@@ -87,7 +87,12 @@ func (d *Descriptor) intervalModifiers(mods []int32) (Usage, *sqlstate.Error, er
 	}
 	var warning *sqlstate.Error
 	if len(mods) == 2 && p > 6 {
-		warning = &sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: fmt.Sprintf("INTERVAL(%d) precision reduced to maximum allowed, 6", p)}
+		warning = &sqlstate.Error{
+			Severity:            "WARNING",
+			SeverityUnlocalized: "WARNING",
+			Code:                "22023",
+			Message:             fmt.Sprintf("INTERVAL(%d) precision reduced to maximum allowed, 6", p),
+		}
 		p = 6
 	}
 	if r != IntervalFullRange || p != IntervalFullPrecision {
@@ -136,7 +141,8 @@ func intervalInfinity(v Value) int {
 
 // Reserved whole tuples represent infinities, never finite saturated results.
 func intervalReserved(months, days int32, micros int64) bool {
-	return months == math.MinInt32 && days == math.MinInt32 && micros == math.MinInt64 || months == math.MaxInt32 && days == math.MaxInt32 && micros == math.MaxInt64
+	return months == math.MinInt32 && days == math.MinInt32 && micros == math.MinInt64 ||
+		months == math.MaxInt32 && days == math.MaxInt32 && micros == math.MaxInt64
 }
 func adjustInterval(v Value, p int32) (Value, error) {
 	if p == -1 || intervalInfinity(v) != 0 {
@@ -275,7 +281,16 @@ func intervalOutput(v Value, style IntervalStyle) (string, error) {
 				}
 				return "+"
 			}
-			return fmt.Sprintf("%s%d-%d %s%d %s%s", sign(int64(v.months)), intervalMagnitude(y), intervalMagnitude(m), sign(d), intervalMagnitude(d), sign(t), intervalClock(t, false)), nil
+			return fmt.Sprintf(
+				"%s%d-%d %s%d %s%s",
+				sign(int64(v.months)),
+				intervalMagnitude(y),
+				intervalMagnitude(m),
+				sign(d),
+				intervalMagnitude(d),
+				sign(t),
+				intervalClock(t, false),
+			), nil
 		}
 		prefix := ""
 		if negative {

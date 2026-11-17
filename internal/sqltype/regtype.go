@@ -55,7 +55,14 @@ func (d *Descriptor) ContainsRegtype() bool {
 
 // ContainsCatalogIdentifier marks recursive catalog-dependent input/output.
 func (d *Descriptor) ContainsCatalogIdentifier() bool {
-	return d.ContainsRegclass() || d.ContainsRegtype() || d.ContainsRegproc() || d.ContainsRegrole() || d.ContainsOperatorAlias() || d.ContainsRegObject() || d.ContainsRegTS() || d.ContainsACLItem()
+	return d.ContainsRegclass() ||
+		d.ContainsRegtype() ||
+		d.ContainsRegproc() ||
+		d.ContainsRegrole() ||
+		d.ContainsOperatorAlias() ||
+		d.ContainsRegObject() ||
+		d.ContainsRegTS() ||
+		d.ContainsACLItem()
 }
 
 // ParameterInput associates provider notices with the actual portal input slot.

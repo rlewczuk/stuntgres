@@ -17,7 +17,13 @@ import (
 // inquiries for oid over the statement's visibility snapshot: its catalog,
 // the relation path and the TEMP-filtered path for all other object kinds.
 // pg_import_system_collations is answered by the caller.
-func VisibilityInquiry(view catalog.Read, relations, others []ids.ObjectAddress, kind functions.VisibilityInquiryKind, oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func VisibilityInquiry(
+	view catalog.Read,
+	relations, others []ids.ObjectAddress,
+	kind functions.VisibilityInquiryKind,
+	oid uint32,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	if kind == functions.FunctionVisibility {
 		identity, exists := RoutineIdentityByOID(view, ids.OID(oid))
 		if !exists {

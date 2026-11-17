@@ -121,9 +121,15 @@ func (c *Context) OpenPgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictio
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, State: &pgBuffercacheEvictionSource{value: value, null: null}, Advance: nextPgBuffercacheEviction}), nil
+	return expr.NewSourceCursor(
+		expr.SourceCursor{Type: n.Usage.Type, State: &pgBuffercacheEvictionSource{value: value, null: null}, Advance: nextPgBuffercacheEviction},
+	), nil
 }
-func (c *Context) AdvancePgBuffercacheEviction(n plan.InstalledPgBuffercacheEvictionExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (c *Context) AdvancePgBuffercacheEviction(
+	n plan.InstalledPgBuffercacheEvictionExpr,
+	ctx context.Context,
+	cursor *expr.SourceCursor,
+) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}

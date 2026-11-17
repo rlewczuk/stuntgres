@@ -24,7 +24,14 @@ type XMLConstruct struct {
 	syntax     parser.XMLConstructExpr
 }
 
-func NewXMLConstruct(ctx context.Context, info expr.Info, raw parser.XMLConstructExpr, name string, names []string, children []expr.Expr) (XMLConstruct, error) {
+func NewXMLConstruct(
+	ctx context.Context,
+	info expr.Info,
+	raw parser.XMLConstructExpr,
+	name string,
+	names []string,
+	children []expr.Expr,
+) (XMLConstruct, error) {
 	if len(raw.Children()) != len(children) || len(raw.Named) != len(names) {
 		return XMLConstruct{}, fmt.Errorf("mismatched XML syntax operands")
 	}
@@ -65,7 +72,16 @@ func NewXMLConstruct(ctx context.Context, info expr.Info, raw parser.XMLConstruc
 			raw.Named[i].Name = &name
 		}
 	}
-	e := XMLConstruct{Info: info, kind: raw.Kind, name: name, names: slices.Clone(names), children: slices.Clone(children), version: raw.Version != nil, standalone: raw.Standalone, syntax: raw}
+	e := XMLConstruct{
+		Info:       info,
+		kind:       raw.Kind,
+		name:       name,
+		names:      slices.Clone(names),
+		children:   slices.Clone(children),
+		version:    raw.Version != nil,
+		standalone: raw.Standalone,
+		syntax:     raw,
+	}
 	return e, e.ValidateStoredProvider()
 }
 func (e XMLConstruct) Kind() parser.XMLConstructKind { return e.kind }
@@ -247,7 +263,13 @@ func (e XMLConstruct) WrittenOperand(written int) (expr.Expr, error) {
 }
 func (e XMLConstruct) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(XMLConstruct)
-	if !ok || e.kind != o.kind || e.name != o.name || e.version != o.version || e.standalone != o.standalone || !slices.Equal(e.names, o.names) || len(e.children) != len(o.children) {
+	if !ok ||
+		e.kind != o.kind ||
+		e.name != o.name ||
+		e.version != o.version ||
+		e.standalone != o.standalone ||
+		!slices.Equal(e.names, o.names) ||
+		len(e.children) != len(o.children) {
 		return false
 	}
 	for i := range e.children {

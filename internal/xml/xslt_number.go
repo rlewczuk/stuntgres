@@ -24,7 +24,9 @@ func (r *xsltRuntime) numberInstruction(i *xsltInstruction, c xsltContext) strin
 			if len(count) > 0 {
 				return matches(count, n)
 			}
-			return n.kind == c.node.kind && (n.kind != xpathElement && n.kind != xpathAttribute || n.local == c.node.local && n.uri == c.node.uri) && (n.kind != xpathPI || n.name == c.node.name)
+			return n.kind == c.node.kind &&
+				(n.kind != xpathElement && n.kind != xpathAttribute || n.local == c.node.local && n.uri == c.node.uri) &&
+				(n.kind != xpathPI || n.name == c.node.name)
 		}
 		level := xsltAttribute(i, "level")
 		if level == "" {
@@ -95,7 +97,15 @@ func (r *xsltRuntime) numberInstruction(i *xsltInstruction, c xsltContext) strin
 	if _, set := i.avts["\x00format"]; !set {
 		format = "1"
 	}
-	result, err := formatXSLTNumber(f.p.ctx, values, format, r.avt(i, "grouping-separator", c), r.avt(i, "grouping-size", c), r.avt(i, "letter-value", c), r.avt(i, "lang", c))
+	result, err := formatXSLTNumber(
+		f.p.ctx,
+		values,
+		format,
+		r.avt(i, "grouping-separator", c),
+		r.avt(i, "grouping-size", c),
+		r.avt(i, "letter-value", c),
+		r.avt(i, "lang", c),
+	)
 	if err != nil {
 		f.p.err = err
 	}

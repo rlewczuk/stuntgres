@@ -43,7 +43,14 @@ func RoutineSpelling(view catalog.Read, path []ids.ObjectAddress, id ids.OID, si
 // Signatures come from the validated catalog identity inventory. Diagnostics use
 // canonical builtin names and diagnostic path authority; regprocedure output
 // retains its own type visibility rules.
-func WriteRoutineArguments(text *strings.Builder, view catalog.Read, reader catalog.DefinitionReader, path []ids.ObjectAddress, signature catalog.ProcedureSignature, diagnostic bool) {
+func WriteRoutineArguments(
+	text *strings.Builder,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	path []ids.ObjectAddress,
+	signature catalog.ProcedureSignature,
+	diagnostic bool,
+) {
 	first := true
 	if signature != "" {
 		for arg := range strings.SplitSeq(string(signature), ",") {

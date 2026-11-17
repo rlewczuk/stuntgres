@@ -117,7 +117,10 @@ func (r *Registry) ValidateExternalRequirement(required ExternalRequirement) err
 		return errors.New("stuntgres: missing or incompatible registered " + required.Kind + " external SQL provider binding")
 	}
 	for token := range r.ProcedureTokens() {
-		if token.Name == required.Handler && token.ExternalProvider != nil && token.ExternalProvider.Name == required.Provider && token.ExternalProvider.Version == required.Version {
+		if token.Name == required.Handler &&
+			token.ExternalProvider != nil &&
+			token.ExternalProvider.Name == required.Provider &&
+			token.ExternalProvider.Version == required.Version {
 			return nil
 		}
 	}

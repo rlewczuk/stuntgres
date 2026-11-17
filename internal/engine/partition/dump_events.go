@@ -59,12 +59,26 @@ func dumpLateIndexTables(view catalog.Read) map[ids.ObjectAddress]bool {
 // Extend the existing declaration graph in place. The same source-priority
 // scheduler owns declarations, names, physical data, constraint origins and
 // captured membership/index edges; there is no independent topology sorter.
-func DumpEvents(ctx context.Context, r dump.Resolver, view catalog.Read, graph dump.Graph, declarations []dump.Event, tables []table.DumpRelation, indexIndices map[ids.OID]int, replay *ConstraintReplay, deferDefaults bool) error {
+func DumpEvents(
+	ctx context.Context,
+	r dump.Resolver,
+	view catalog.Read,
+	graph dump.Graph,
+	declarations []dump.Event,
+	tables []table.DumpRelation,
+	indexIndices map[ids.OID]int,
+	replay *ConstraintReplay,
+	deferDefaults bool,
+) error {
 	lateTables := dumpLateIndexTables(view)
 	lateIndexes := make(map[ids.OID]bool)
 	for oid := range indexIndices {
 		idx := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
-		lateIndexes[oid] = idx.SQLIndex.Constraint == nil && lateTables[idx.SQLIndex.Parent] || preservedReplayBacking(view, idx) || index.PartitionPreservedReplayLocal(view, idx) || index.PartitionReplayVirtualUniqueRoot(view, idx) != nil || index.PartitionReplayDeferredExclusion(view, idx)
+		lateIndexes[oid] = idx.SQLIndex.Constraint == nil && lateTables[idx.SQLIndex.Parent] ||
+			preservedReplayBacking(view, idx) ||
+			index.PartitionPreservedReplayLocal(view, idx) ||
+			index.PartitionReplayVirtualUniqueRoot(view, idx) != nil ||
+			index.PartitionReplayDeferredExclusion(view, idx)
 		if root := index.PartitionReplayVirtualUniqueRoot(view, idx); root != nil && !index.PartitionReplayOnlyExclusion(view, root) {
 			virtualUniqueMembershipReady(r, view, graph, dump.Event{OID: oid}, view.MustRelation(idx.SQLIndex.Parent), idx)
 		}
@@ -146,13 +160,17 @@ func DumpEvents(ctx context.Context, r dump.Resolver, view catalog.Read, graph d
 				lateDeclarations[event.OID] = true
 			}
 		}
-		if descriptor, ok := view.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID}); ok && descriptor.Membership != nil && !DumpNeedsAttach(view, descriptor) {
+		if descriptor, ok := view.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID}); ok &&
+			descriptor.Membership != nil &&
+			!DumpNeedsAttach(view, descriptor) {
 			parent := view.MustRelation(descriptor.Membership.Parent)
 			if freshReplayDelaysMembership(view, parent) {
 				lateDeclarations[event.OID] = true
 			}
 			for _, idx := range index.PartitionIndexDeclarationOrder(view, parent) {
-				if root := index.PartitionReplayVirtualUniqueRoot(view, idx); root != nil && index.PartitionReplayOnlyExclusion(view, root) && index.PartitionDumpIndexBacking(view, idx.Address(), descriptor.Address()) != nil {
+				if root := index.PartitionReplayVirtualUniqueRoot(view, idx); root != nil &&
+					index.PartitionReplayOnlyExclusion(view, root) &&
+					index.PartitionDumpIndexBacking(view, idx.Address(), descriptor.Address()) != nil {
 					lateDeclarations[event.OID] = true
 				}
 			}
@@ -498,7 +516,11 @@ func DumpEvents(ctx context.Context, r dump.Resolver, view catalog.Read, graph d
 				if index.PartitionReplayOnlyExclusion(view, idx) && backing == nil {
 					before = false
 				}
-				if idx.SQLIndex.Parent == t.Descriptor.Address() && !preservedReplayBacking(view, idx) && !index.PartitionPreservedReplayLocal(view, idx) && index.PartitionReplayVirtualUniqueRoot(view, idx) == nil || idx.SQLIndex.Parent == parent.Address() && before {
+				if idx.SQLIndex.Parent == t.Descriptor.Address() &&
+					!preservedReplayBacking(view, idx) &&
+					!index.PartitionPreservedReplayLocal(view, idx) &&
+					index.PartitionReplayVirtualUniqueRoot(view, idx) == nil ||
+					idx.SQLIndex.Parent == parent.Address() && before {
 					graph.Add(event, dump.Event{OID: indexOID})
 				}
 			}

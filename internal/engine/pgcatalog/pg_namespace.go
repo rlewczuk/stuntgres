@@ -19,7 +19,14 @@ func capturePGNamespace(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.NamespaceClassID}) || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.NamespaceClassID}) ||
+		ref.Domain() != in.CatalogOwner.Domain ||
+		ref.Epoch != view.Epoch() ||
+		ref.Address != source.Address() ||
+		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign namespace source authority")
 	}
 	ids := [...]sqltype.ID{26, 19, 26, 1034}

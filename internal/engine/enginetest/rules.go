@@ -27,6 +27,16 @@ func RuleUnitInt(d *catalog.Relation, n int64) expr.Expr {
 
 func RuleUnitInsert(e *core.Engine, d *catalog.Relation, id, v int64) stored.RuleAction {
 	binding := analyze.Binding{Relation: d, Ref: RuleUnitRef(e, d), Targets: []int{0, 1}, Expressions: [][]expr.Expr{{RuleUnitInt(d, id), RuleUnitInt(d, v)}}}
-	presentation := stored.NewView(stored.ViewParts{Query: &plan.Query{Root: &plan.ProjectNode{QuerySchema: plan.QuerySchema(d.Columns), Child: &plan.SingletonNode{}, Expressions: binding.Expressions[0]}}})
-	return stored.NewRuleAction(stored.RuleActionParts{Syntax: &parser.Insert{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: d.Name()}}}}, Binding: binding, Presentation: presentation})
+	presentation := stored.NewView(
+		stored.ViewParts{
+			Query: &plan.Query{Root: &plan.ProjectNode{QuerySchema: plan.QuerySchema(d.Columns), Child: &plan.SingletonNode{}, Expressions: binding.Expressions[0]}},
+		},
+	)
+	return stored.NewRuleAction(
+		stored.RuleActionParts{
+			Syntax:       &parser.Insert{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: d.Name()}}}},
+			Binding:      binding,
+			Presentation: presentation,
+		},
+	)
 }

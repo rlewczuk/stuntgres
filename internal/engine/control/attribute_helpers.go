@@ -70,7 +70,13 @@ func (s *dumpScript) attributeModels(component []*catalog.Relation) ([]*catalog.
 		}
 		address := source.Address()
 		address.SubID = -1
-		helper := &catalog.Relation{ObjectAddress: address, ObjectNamespace: source.Namespace(), ObjectName: name, RelationKind: catalog.TableRelation, ColumnMeta: catalog.ColumnMetadata{HighWater: int32(len(orphaned)), Dropped: make(map[int32]catalog.AttributeMetadata)}}
+		helper := &catalog.Relation{
+			ObjectAddress:   address,
+			ObjectNamespace: source.Namespace(),
+			ObjectName:      name,
+			RelationKind:    catalog.TableRelation,
+			ColumnMeta:      catalog.ColumnMetadata{HighWater: int32(len(orphaned)), Dropped: make(map[int32]catalog.AttributeMetadata)},
+		}
 		helper.TableMethod = 2
 		for j, number := range orphaned {
 			n := int32(j + 1)
@@ -107,11 +113,24 @@ func (s *dumpScript) emitHelperOperation(ctx context.Context, w *dumpWriter, pla
 		return w.emit("CREATE TABLE " + qualified + " ();\n")
 	case 'n':
 		parent := plan.models[op.Helper]
-		return w.emit("ALTER TABLE " + qualified + " NO INHERIT " + catalog.QuoteIdentifier(s.OriginalCatalog.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(parent.Name()) + ";\n")
+		return w.emit(
+			"ALTER TABLE " + qualified + " NO INHERIT " + catalog.QuoteIdentifier(s.OriginalCatalog.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(
+				parent.Name(),
+			) + ";\n",
+		)
 	case 'x':
 		return w.emit("DROP TABLE " + qualified + ";\n")
 	case 'a':
-		return s.emitBound(w, castConsumer{Event: event}, "ALTER TABLE "+qualified+" ADD COLUMN "+catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{op.Relation, op.Number}])+" "+s.retiredAttributeType(model, op.Number)+";\n")
+		return s.emitBound(
+			w,
+			castConsumer{Event: event},
+			"ALTER TABLE "+qualified+" ADD COLUMN "+catalog.QuoteIdentifier(
+				s.attributes.history.names[attributeSlot{op.Relation, op.Number}],
+			)+" "+s.retiredAttributeType(
+				model,
+				op.Number,
+			)+";\n",
+		)
 	}
 	return fmt.Errorf("stuntgres: invalid attribute helper operation")
 }

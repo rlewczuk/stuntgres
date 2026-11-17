@@ -92,7 +92,9 @@ func bindGenericFileList(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		kind == GenericFileTmp && (arity == 0 || arity == 1) ||
 		kind != GenericFileDir && kind != GenericFileReplSlot && kind != GenericFileTmp && arity == 0)
 	if len(raw.ArgNames) != 0 {
-		valid = valid && arity == 1 && (kind == GenericFileReplSlot && raw.ArgNames[0].Text == "slot_name" || kind == GenericFileTmp && raw.ArgNames[0].Text == "tablespace")
+		valid = valid &&
+			arity == 1 &&
+			(kind == GenericFileReplSlot && raw.ArgNames[0].Text == "slot_name" || kind == GenericFileTmp && raw.ArgNames[0].Text == "tablespace")
 	}
 	if !visible || !valid || raw.Variadic || raw.ResolutionOnly {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
@@ -128,7 +130,10 @@ func bindGenericFileList(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if failure != nil {
 				return nil, failure
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -281,7 +286,11 @@ func namedGenericFileList(b callTypeContext, raw parser.FunctionExpr, args []Arg
 	if name == "pg_ls_tmpdir" {
 		label, typ = "tablespace", sqltype.Oid
 	}
-	if name != "pg_ls_replslotdir" && name != "pg_ls_tmpdir" || len(args) != 1 || len(raw.ArgNames) != 1 || raw.ArgNames[0].Text != label || !declaredTypes(declared, []sqltype.ID{typ}) {
+	if name != "pg_ls_replslotdir" && name != "pg_ls_tmpdir" ||
+		len(args) != 1 ||
+		len(raw.ArgNames) != 1 ||
+		raw.ArgNames[0].Text != label ||
+		!declaredTypes(declared, []sqltype.ID{typ}) {
 		return nil, nil, false
 	}
 	return namedInputs(b, args, declared, []int{0})

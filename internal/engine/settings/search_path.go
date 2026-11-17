@@ -12,7 +12,13 @@ import (
 // their stored spelling. Quoted empty identifiers denote the default tablespace.
 func ParseIdentifierList(parameter, input string) ([]string, error) {
 	invalid := func() ([]string, error) {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "%s": "%s"`, parameter, input), Detail: "List syntax is invalid."}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             fmt.Sprintf(`invalid value for parameter "%s": "%s"`, parameter, input),
+			Detail:              "List syntax is invalid.",
+		}
 	}
 	s := strings.Trim(input, " \t\r\n\f\v")
 	var path []string

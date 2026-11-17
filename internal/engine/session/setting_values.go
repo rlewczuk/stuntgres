@@ -101,33 +101,75 @@ func (s *SettingsStore) LookupDefinition(registry settings.Registry, name string
 	// after case-insensitive lookup of definitions and existing placeholders.
 	if create && !s.Placeholders[key] && strings.HasPrefix(name, "passwordcheck.") {
 		if _, active := registry.Definitions()[settings.PasswordCheckMinimum]; active {
-			return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: `"passwordcheck" is a reserved prefix.`}
+			return settings.Definition{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42602",
+				Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+				Detail:              `"passwordcheck" is a reserved prefix.`,
+			}
 		}
 	}
 	if create && strings.HasPrefix(name, "sepgsql.") {
 		if _, active := registry.Definitions()["sepgsql.permissive"]; active {
-			return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: `"sepgsql" is a reserved prefix.`}
+			return settings.Definition{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42602",
+				Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+				Detail:              `"sepgsql" is a reserved prefix.`,
+			}
 		}
 	}
 	if create && s.AutoExplainLoaded() && strings.HasPrefix(key, "auto_explain.") {
-		return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: `"auto_explain" is a reserved prefix.`}
+		return settings.Definition{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42602",
+			Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+			Detail:              `"auto_explain" is a reserved prefix.`,
+		}
 	}
 	if create && s.pgcryptoAuthority().loaded.Load() && strings.HasPrefix(key, "pgcrypto.") {
-		return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: `"pgcrypto" is a reserved prefix.`}
+		return settings.Definition{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42602",
+			Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+			Detail:              `"pgcrypto" is a reserved prefix.`,
+		}
 	}
 	if create && strings.HasPrefix(key, "pg_stat_statements.") {
-		return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: `"pg_stat_statements" is a reserved prefix.`}
+		return settings.Definition{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42602",
+			Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+			Detail:              `"pg_stat_statements" is a reserved prefix.`,
+		}
 	}
 	if !s.Placeholders[key] {
 		if !create || !strings.Contains(name, ".") {
 			return registry.Lookup(name)
 		}
 		if !settings.CustomName(name) {
-			return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: "Custom parameter names must be two or more simple identifiers separated by dots."}
+			return settings.Definition{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42602",
+				Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+				Detail:              "Custom parameter names must be two or more simple identifiers separated by dots.",
+			}
 		}
 	}
 	if create && s.pgTrgmAuthority().pgTrgm.loaded.Load() && strings.HasPrefix(key, "pg_trgm.") {
-		return settings.Definition{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s"`, name), Detail: `"pg_trgm" is a reserved prefix.`}
+		return settings.Definition{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42602",
+			Message:             fmt.Sprintf(`invalid configuration parameter name "%s"`, name),
+			Detail:              `"pg_trgm" is a reserved prefix.`,
+		}
 	}
 	return settings.Definition{Name: key, Type: settings.String}, nil
 }
@@ -174,7 +216,13 @@ func (s *SettingsStore) ParseValue(d settings.Definition, input string) (setting
 		s.Mu.Unlock()
 		style, detail := sqltype.ParseDateStyle(input, current.DateStyle, defaults.DateStyle)
 		if detail != "" {
-			err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "DateStyle": "%s"`, input), Detail: detail}
+			err = &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`invalid value for parameter "DateStyle": "%s"`, input),
+				Detail:              detail,
+			}
 		}
 		v.DateStyle, v.Text = style, style.String()
 	} else {
@@ -196,12 +244,23 @@ func (s *SettingsStore) ParseValue(d settings.Definition, input string) (setting
 func SetInput(op *Operation, s *parser.Set, implicit bool) (*string, error) {
 	var input *string
 	if s.Local && implicit {
-		op.EmitNotice(LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET LOCAL can only be used in transaction blocks"})
+		op.EmitNotice(
+			LevelWarning,
+			sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET LOCAL can only be used in transaction blocks"},
+		)
 	}
 	if atom := s.Interval; atom != nil {
 		precision := atom.Precision
 		if precision > 6 {
-			op.EmitNotice(LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "INTERVAL(" + strconv.FormatInt(int64(precision), 10) + ") precision reduced to maximum allowed, 6"})
+			op.EmitNotice(
+				LevelWarning,
+				sqlstate.Error{
+					Severity:            "WARNING",
+					SeverityUnlocalized: "WARNING",
+					Code:                "22023",
+					Message:             "INTERVAL(" + strconv.FormatInt(int64(precision), 10) + ") precision reduced to maximum allowed, 6",
+				},
+			)
 			precision = 6
 		}
 		interval, err := sqltype.DecodeZoneInterval(atom.Text, atom.Qualifier, precision)
@@ -214,7 +273,24 @@ func SetInput(op *Operation, s *parser.Set, implicit bool) (*string, error) {
 	if !s.Default && s.Interval == nil {
 		name := s.Name.Text
 		switch settings.FoldName(name) {
-		case "search_path", "datestyle", "temp_tablespaces", "createrole_self_grant", "restrict_nonsystem_relation_kind", "local_preload_libraries", "session_preload_libraries", "shared_preload_libraries", "listen_addresses", "unix_socket_directories", "oauth_validator_libraries", "wal_consistency_checking", "debug_io_direct", "log_connections", "log_destination", "output_plugin_libraries", "synchronous_standby_names", "synchronized_standby_slots":
+		case "search_path",
+			"datestyle",
+			"temp_tablespaces",
+			"createrole_self_grant",
+			"restrict_nonsystem_relation_kind",
+			"local_preload_libraries",
+			"session_preload_libraries",
+			"shared_preload_libraries",
+			"listen_addresses",
+			"unix_socket_directories",
+			"oauth_validator_libraries",
+			"wal_consistency_checking",
+			"debug_io_direct",
+			"log_connections",
+			"log_destination",
+			"output_plugin_libraries",
+			"synchronous_standby_names",
+			"synchronized_standby_slots":
 			value := strings.Join(s.Values, ", ")
 			input = &value
 		default:

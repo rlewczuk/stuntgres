@@ -33,7 +33,17 @@ func (n HstoreRows) Rereference(operands expr.ReferenceOperands, reference ids.O
 }
 
 func (e HstoreRows) Validate() error {
-	if e.Arg == nil || e.Formal == nil || !e.Formal.IsHstore() || e.Arg.ResultUsage().Type != e.Formal || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || e.Plan.ResultUsage() != e.Usage {
+	if e.Arg == nil ||
+		e.Formal == nil ||
+		!e.Formal.IsHstore() ||
+		e.Arg.ResultUsage().Type != e.Formal ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" ||
+		e.Plan.ResultUsage() != e.Usage {
 		return fmt.Errorf("stuntgres: invalid installed hstore rows call")
 	}
 	// Installed roles are append-only; kinds follow the three selected roles.
@@ -88,7 +98,9 @@ func (e HstoreRows) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 	// REL_18_6 performs first-call setup and its first row/DONE in the same
 	// actual function invocation. Open owns only caller argument evaluation.
 	state := &hstoreRowsSource{plan: e.Plan}
-	return expr.NewSourceCursor(expr.SourceCursor{Type: e.Usage.Type, Value: value, State: state, Advance: nextHstoreRowsSource, Release: closeHstoreRowsSource}), nil
+	return expr.NewSourceCursor(
+		expr.SourceCursor{Type: e.Usage.Type, Value: value, State: state, Advance: nextHstoreRowsSource, Release: closeHstoreRowsSource},
+	), nil
 }
 
 type hstoreRowsSource struct {
@@ -122,7 +134,11 @@ func (e HstoreRows) AdvanceSource(ctx context.Context, evaluation expr.Context, 
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing hstore value-per-call authority")
 	}
-	body, err := evaluation.FunctionEnterRoutine(e.RoutineReference, e.RoutineRecipeReference, expr.RoutineBodyInputs{Count: 1, First: e.Formal, Occurrence: e.Occurrence, Source: e.Source})
+	body, err := evaluation.FunctionEnterRoutine(
+		e.RoutineReference,
+		e.RoutineRecipeReference,
+		expr.RoutineBodyInputs{Count: 1, First: e.Formal, Occurrence: e.Occurrence, Source: e.Source},
+	)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err
@@ -141,11 +157,26 @@ func (e HstoreRows) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, 
 }
 func (e HstoreRows) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreRows)
-	return ok && e.Formal == o.Formal && e.Ref == o.Ref && e.Member == o.Member && e.Plan.Kind() == o.Plan.Kind() && e.RoutineReference == o.RoutineReference && same(e.Arg, o.Arg)
+	return ok &&
+		e.Formal == o.Formal &&
+		e.Ref == o.Ref &&
+		e.Member == o.Member &&
+		e.Plan.Kind() == o.Plan.Kind() &&
+		e.RoutineReference == o.RoutineReference &&
+		same(e.Arg, o.Arg)
 }
 func (e HstoreRows) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "HstoreRows " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}}, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "HstoreRows " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}},
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

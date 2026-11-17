@@ -102,7 +102,11 @@ func (e ConditionalExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	catalogNull := e.Kind == parser.Coalesce && e.Usage.CatalogNullUsage()
-	if e.Usage.Type == nil || !e.Usage.Type.Concrete() && !catalogNull || len(e.Args) == 0 || e.Kind > parser.Least || e.Kind == parser.NullIf && len(e.Args) != 2 {
+	if e.Usage.Type == nil ||
+		!e.Usage.Type.Concrete() && !catalogNull ||
+		len(e.Args) == 0 ||
+		e.Kind > parser.Least ||
+		e.Kind == parser.NullIf && len(e.Args) != 2 {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid conditional expression")
 	}
 	if err := e.ExtremaError(); err != nil {

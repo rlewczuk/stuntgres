@@ -233,7 +233,9 @@ func plCaseExpressionError(err error, branch plBranch, start parser.Position) er
 		Callback: PLExpressionCallbackKind,
 	}
 	if branch.OperatorPosition.Character > 0 {
-		query.Positions = []PLDiagnosticPosition{{Start: branch.OperatorPosition.Character, End: branch.OperatorPosition.Character + 1, Output: branch.DiagnosticOperator}}
+		query.Positions = []PLDiagnosticPosition{
+			{Start: branch.OperatorPosition.Character, End: branch.OperatorPosition.Character + 1, Output: branch.DiagnosticOperator},
+		}
 	}
 	return plFormatError(err, query, "")
 }

@@ -73,7 +73,13 @@ func ParseJSONTextSearchFlags(ctx context.Context, filter Value) (JSONTextSearch
 				return nil
 			}
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf("wrong flag in flag array: \"%s\"", keyword), Hint: hint}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             fmt.Sprintf("wrong flag in flag array: \"%s\"", keyword),
+			Hint:                hint,
+		}
 	}
 	if root.kind == jsonbArray {
 		for i := range root.items {

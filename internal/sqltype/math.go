@@ -66,7 +66,32 @@ func BindMath(name string, result Usage, args ...Usage) (MathPlan, error) {
 		valid = len(args) == 4 && (id == Numeric || id == Float8) && args[1] == args[0] && args[2] == args[0] && args[3].Type.id == Int4
 	case "sign", "ceil", "ceiling", "floor", "exp":
 		valid = len(args) == 1 && (id == Numeric || id == Float8)
-	case "cbrt", "degrees", "radians", "erf", "erfc", "gamma", "acos", "acosd", "asin", "asind", "atan", "atand", "cos", "cosd", "cot", "cotd", "sin", "sind", "tan", "tand", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh":
+	case "cbrt",
+		"degrees",
+		"radians",
+		"erf",
+		"erfc",
+		"gamma",
+		"acos",
+		"acosd",
+		"asin",
+		"asind",
+		"atan",
+		"atand",
+		"cos",
+		"cosd",
+		"cot",
+		"cotd",
+		"sin",
+		"sind",
+		"tan",
+		"tand",
+		"sinh",
+		"cosh",
+		"tanh",
+		"asinh",
+		"acosh",
+		"atanh":
 		valid = len(args) == 1 && id == Float8
 	case "atan2", "atan2d":
 		valid = len(args) == 2 && id == Float8 && args[1] == args[0]

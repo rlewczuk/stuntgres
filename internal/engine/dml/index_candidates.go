@@ -49,7 +49,13 @@ func validateIndexCandidates(h Host, ref ids.ObjectRef, batch *index.WriteBatch)
 // ExistingUniqueOutput is an existing row's membership and key on bound's
 // index: its recorded output, the statement's retained output, or one
 // computed now (and retained) or read from the index root.
-func ExistingUniqueOutput(h Host, bound *index.UniqueBoundKey, row storage.RowVersion, evaluation *exec.Context, purpose index.ProbePurpose) (bool, []sqltype.Value, error) {
+func ExistingUniqueOutput(
+	h Host,
+	bound *index.UniqueBoundKey,
+	row storage.RowVersion,
+	evaluation *exec.Context,
+	purpose index.ProbePurpose,
+) (bool, []sqltype.Value, error) {
 	idx := bound.Index
 	read := func(output storage.IndexOutput) (bool, []sqltype.Value, error) {
 		if !index.OutputMatches(output, idx) {
@@ -111,7 +117,14 @@ func ExistingUniqueOutput(h Host, bound *index.UniqueBoundKey, row storage.RowVe
 	return index.ExistingRootOutput(bound, root, row, evaluation, purpose)
 }
 
-func matchesExistingUnique(h Host, bound *index.UniqueBoundKey, row storage.RowVersion, evaluation *exec.Context, key []sqltype.Value, purpose index.ProbePurpose) (bool, error) {
+func matchesExistingUnique(
+	h Host,
+	bound *index.UniqueBoundKey,
+	row storage.RowVersion,
+	evaluation *exec.Context,
+	key []sqltype.Value,
+	purpose index.ProbePurpose,
+) (bool, error) {
 	if purpose == index.ProbeRuntime && !bound.Index.SQLIndex.HasRuntimeDomainConversion() && row.IndexOutputs == nil {
 		return bound.Matches(evaluation, row.Values, key)
 	}

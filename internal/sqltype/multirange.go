@@ -13,11 +13,22 @@ import (
 type multirangePayload struct{ members []rangeDatum }
 
 func (d *Descriptor) validMultirangeAuthority() bool {
-	return d != nil && d.IsMultirange() && d.multirangeRange.IsRange() && d.multirangeRange.Concrete() && d.multirangeRange.multirangeCompanion == d && d.multirangeRange.rangeSubtype.Concrete()
+	return d != nil &&
+		d.IsMultirange() &&
+		d.multirangeRange.IsRange() &&
+		d.multirangeRange.Concrete() &&
+		d.multirangeRange.multirangeCompanion == d &&
+		d.multirangeRange.rangeSubtype.Concrete()
 }
 
 func malformedMultirange(input, detail string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02", Message: `malformed multirange literal: "` + input + `"`, Detail: detail}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "22P02",
+		Message:             `malformed multirange literal: "` + input + `"`,
+		Detail:              detail,
+	}
 }
 
 func (d *Descriptor) multirangeInput(ctx context.Context, input string, env InputEnvironment) (Value, error) {

@@ -80,7 +80,12 @@ func plTransaction(kind TransactionControlKind, chain bool, pos Position) *PLTra
 }
 
 func ValidPLTransaction(t *PLTransaction, pos Position) bool {
-	return t != nil && (t.Kind == KindCommit || t.Kind == KindRollback) && t.Kind == t.admittedKind && t.Chain == t.admittedChain && t.Pos == pos && t.Pos == t.admittedPos
+	return t != nil &&
+		(t.Kind == KindCommit || t.Kind == KindRollback) &&
+		t.Kind == t.admittedKind &&
+		t.Chain == t.admittedChain &&
+		t.Pos == pos &&
+		t.Pos == t.admittedPos
 }
 
 // PLWhile owns a reevaluated scalar condition and the ordinary loop body.
@@ -291,7 +296,11 @@ func (l *lexer) plExpressionToken(token rawToken) rawToken {
 			code = ';'
 		case token.code == ';' && l.plBoundary == plSemicolonBoundary:
 			code = ';'
-		case (l.plBoundary == plLoopBoundary || l.plBoundary == plRangeUpperBoundary) && l.previousToken != '.' && (token.lexeme.keyword != nil || token.code == IDENT) && !quotedIdentifierLexeme(token.lexeme) && token.lexeme.text == "loop":
+		case (l.plBoundary == plLoopBoundary || l.plBoundary == plRangeUpperBoundary) &&
+			l.previousToken != '.' &&
+			(token.lexeme.keyword != nil || token.code == IDENT) &&
+			!quotedIdentifierLexeme(token.lexeme) &&
+			token.lexeme.text == "loop":
 			code = PL_LOOP
 		}
 		if code != 0 {

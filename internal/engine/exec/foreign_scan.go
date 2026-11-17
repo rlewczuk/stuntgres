@@ -352,7 +352,11 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 		ctx = catalog.ExternalSQLExecutionContext(ctx, request.ExternalSQL)
 		execution.snapshotRequest(request)
 		if execution.Scan == nil {
-			if provider, ok := f.Wrapper.(catalog.ForeignParallelScanProvider); ok && f.Query == nil && request.RowMark == nil && !execution.async.capable && state.foreignParallelMaximum >= 2 {
+			if provider, ok := f.Wrapper.(catalog.ForeignParallelScanProvider); ok &&
+				f.Query == nil &&
+				request.RowMark == nil &&
+				!execution.async.capable &&
+				state.foreignParallelMaximum >= 2 {
 				safe, err := provider.IsForeignScanParallelSafe(ctx, CopyForeignRequest(request), execution.Plan)
 				if err != nil {
 					return ForeignCallbackError(err)
@@ -379,7 +383,11 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 			var scan catalog.ForeignScan
 			var err error
 			if f.Query != nil {
-				scan, err = f.Wrapper.(catalog.ForeignQueryScanProvider).BeginForeignQueryScan(ctx, f.Query.executionRequest(request), catalog.ForeignQueryPlan{Slots: slices.Clone(f.Query.path.Plan.Slots), Private: f.Query.path.Plan.Private})
+				scan, err = f.Wrapper.(catalog.ForeignQueryScanProvider).BeginForeignQueryScan(
+					ctx,
+					f.Query.executionRequest(request),
+					catalog.ForeignQueryPlan{Slots: slices.Clone(f.Query.path.Plan.Slots), Private: f.Query.path.Plan.Private},
+				)
 			} else {
 				scan, err = f.Wrapper.BeginForeignScan(ctx, request, execution.Plan)
 			}

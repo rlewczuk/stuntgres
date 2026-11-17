@@ -304,7 +304,12 @@ func (r *Root) Retire(targets map[PrincipalRef]RoleDescriptor) Root {
 // Reprovenance creates Restore's private staging authority and fills its existing
 // incarnation mapping; it is not used when retaining ordinary read snapshots.
 func (r *Root) Reprovenance(domain *Domain, targets map[PrincipalRef]PrincipalRef) Root {
-	n := Root{domain: domain, roles: make(map[PrincipalRef]RoleDescriptor, len(r.roles)), names: make(map[string]PrincipalRef, len(r.names)), edges: make([]Membership, len(r.edges))}
+	n := Root{
+		domain: domain,
+		roles:  make(map[PrincipalRef]RoleDescriptor, len(r.roles)),
+		names:  make(map[string]PrincipalRef, len(r.names)),
+		edges:  make([]Membership, len(r.edges)),
+	}
 	for target, d := range r.roles {
 		ref := domain.Principal(target.id)
 		d.Ref = ref

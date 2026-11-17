@@ -82,7 +82,21 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 			if !ok || proc.BrinSupport != uint8(slot) || catalog.ValidateBrinSupport(proc) != nil {
 				return class, fmt.Errorf("stuntgres: invalid BRIN summary support")
 			}
-			class = class.WithSupport(slot, sqltype.IndexSupport{Class: uint32(fact.Address().ObjectID), Family: uint32(fact.Family), Member: uint32(member.Address().ObjectID), Routine: uint32(member.Function), Left: uint32(member.Left), Right: uint32(member.Right), Revision: uint64(member.Revision()), ClassRevision: uint64(fact.Revision()), FamilyRevision: uint64(family.Revision()), RoutineRevision: uint64(proc.Revision())})
+			class = class.WithSupport(
+				slot,
+				sqltype.IndexSupport{
+					Class:           uint32(fact.Address().ObjectID),
+					Family:          uint32(fact.Family),
+					Member:          uint32(member.Address().ObjectID),
+					Routine:         uint32(member.Function),
+					Left:            uint32(member.Left),
+					Right:           uint32(member.Right),
+					Revision:        uint64(member.Revision()),
+					ClassRevision:   uint64(fact.Revision()),
+					FamilyRevision:  uint64(family.Revision()),
+					RoutineRevision: uint64(proc.Revision()),
+				},
+			)
 		}
 		for strategy := int16(1); strategy <= 5; strategy++ {
 			if _, ok := view.FamilyOperator(fact.Family, fact.InputType, fact.InputType, strategy, 's'); !ok {
@@ -133,7 +147,11 @@ func BindIndexOrdering(view catalog.Read, usage sqltype.Usage, class sqltype.Ind
 
 // BindCapturedIndexOrdering retains the genuine source operation for stored
 // SortKey transport; the ordinary index execution path needs only the kernel.
-func BindCapturedIndexOrdering(view catalog.Read, usage sqltype.Usage, class sqltype.IndexClass) (sqltype.IndexComparison, *catalog.CapturedIndexOrdering, error) {
+func BindCapturedIndexOrdering(
+	view catalog.Read,
+	usage sqltype.Usage,
+	class sqltype.IndexClass,
+) (sqltype.IndexComparison, *catalog.CapturedIndexOrdering, error) {
 	class, err := BindClassSupport(view, class)
 	if err != nil {
 		return sqltype.IndexComparison{}, nil, err
@@ -173,13 +191,28 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 		}
 		fact, exists := view.OperatorFamily(installation.Members[extension.IsnFamilySlot])
 		class, classOK := view.OperatorClass(installation.Members[extension.IsnClassStart+role].ObjectID)
-		if !exists || !classOK || fact.Address().ObjectID != ids.OID(family) || class.InputType != ids.OID(left) || member.InternalOwner != class.Address() || !catalog.SameInstallation(class, installation) {
+		if !exists ||
+			!classOK ||
+			fact.Address().ObjectID != ids.OID(family) ||
+			class.InputType != ids.OID(left) ||
+			member.InternalOwner != class.Address() ||
+			!catalog.SameInstallation(class, installation) {
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid ISN support class")
 		}
 		if err := extension.ValidateIsnClassBindings(view, class); err != nil {
 			return sqltype.IndexSupport{}, err
 		}
-		return sqltype.IndexSupport{Provider: sqltype.IsnIndexSupport, Family: family, Member: uint32(member.Address().ObjectID), Routine: uint32(member.Function), Left: left, Right: right, Revision: uint64(member.Revision()), FamilyRevision: uint64(fact.Revision()), RoutineRevision: uint64(proc.Revision())}, nil
+		return sqltype.IndexSupport{
+			Provider:        sqltype.IsnIndexSupport,
+			Family:          family,
+			Member:          uint32(member.Address().ObjectID),
+			Routine:         uint32(member.Function),
+			Left:            left,
+			Right:           right,
+			Revision:        uint64(member.Revision()),
+			FamilyRevision:  uint64(fact.Revision()),
+			RoutineRevision: uint64(proc.Revision()),
+		}, nil
 	}
 	if ok && extension.LtreeProviderOf(proc) == extension.StockLtree {
 		if err := extension.StockLtree.ValidateProcedure(view, proc); err != nil {
@@ -204,7 +237,14 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 		if exists && !(fact.Method == 405 && slot == 2) {
 			owner = class.Address()
 		}
-		if !exists || !catalog.SameInstallation(class, installation) || installation.Members[fs] != fact.Address() || member.InternalOwner != owner || class.Family != ids.OID(family) || class.InputType != ids.OID(left) || class.Method != fact.Method || installation.Members[extension.LtreeComparisonProcedureStart+kind] != proc.Address() {
+		if !exists ||
+			!catalog.SameInstallation(class, installation) ||
+			installation.Members[fs] != fact.Address() ||
+			member.InternalOwner != owner ||
+			class.Family != ids.OID(family) ||
+			class.InputType != ids.OID(left) ||
+			class.Method != fact.Method ||
+			installation.Members[extension.LtreeComparisonProcedureStart+kind] != proc.Address() {
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid installed ltree support class")
 		}
 		if err := catalog.ValidateInstalledClassOrigin(view, fact); err != nil {
@@ -216,7 +256,17 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 		if err := (catalog.OperatorFamilyProvider{Class: ids.AccessMethodProcedureClassID}).Validate(view, member); err != nil {
 			return sqltype.IndexSupport{}, err
 		}
-		return sqltype.IndexSupport{Provider: sqltype.LtreeIndexSupport, Family: family, Member: uint32(member.Address().ObjectID), Routine: uint32(member.Function), Left: left, Right: right, Revision: uint64(member.Revision()), FamilyRevision: uint64(fact.Revision()), RoutineRevision: uint64(proc.Revision())}, nil
+		return sqltype.IndexSupport{
+			Provider:        sqltype.LtreeIndexSupport,
+			Family:          family,
+			Member:          uint32(member.Address().ObjectID),
+			Routine:         uint32(member.Function),
+			Left:            left,
+			Right:           right,
+			Revision:        uint64(member.Revision()),
+			FamilyRevision:  uint64(fact.Revision()),
+			RoutineRevision: uint64(proc.Revision()),
+		}, nil
 	}
 	if ok && extension.HstoreProviderOf(proc) == extension.StockHstore {
 		if err := extension.StockHstore.ValidateProcedure(view, proc); err != nil {
@@ -237,7 +287,13 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid hstore support slot")
 		}
 		class, exists := view.OperatorClass(installation.Members[cs].ObjectID)
-		if !exists || installation.Members[fs] != fact.Address() || member.InternalOwner != class.Address() || class.Family != ids.OID(family) || class.InputType != ids.OID(left) || class.Method != fact.Method || installation.Members[extension.HstoreComparisonProcedureStart+kind] != proc.Address() {
+		if !exists ||
+			installation.Members[fs] != fact.Address() ||
+			member.InternalOwner != class.Address() ||
+			class.Family != ids.OID(family) ||
+			class.InputType != ids.OID(left) ||
+			class.Method != fact.Method ||
+			installation.Members[extension.HstoreComparisonProcedureStart+kind] != proc.Address() {
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid installed hstore support class")
 		}
 		if err := catalog.ValidateInstalledClassOrigin(view, fact); err != nil {
@@ -246,7 +302,17 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 		if err := catalog.ValidateInstalledClassOrigin(view, class); err != nil {
 			return sqltype.IndexSupport{}, err
 		}
-		return sqltype.IndexSupport{Provider: sqltype.HstoreIndexSupport, Family: family, Member: uint32(member.Address().ObjectID), Routine: uint32(member.Function), Left: left, Right: right, Revision: uint64(member.Revision()), FamilyRevision: uint64(fact.Revision()), RoutineRevision: uint64(proc.Revision())}, nil
+		return sqltype.IndexSupport{
+			Provider:        sqltype.HstoreIndexSupport,
+			Family:          family,
+			Member:          uint32(member.Address().ObjectID),
+			Routine:         uint32(member.Function),
+			Left:            left,
+			Right:           right,
+			Revision:        uint64(member.Revision()),
+			FamilyRevision:  uint64(fact.Revision()),
+			RoutineRevision: uint64(proc.Revision()),
+		}, nil
 	}
 	var cube catalog.ExtensionImplementation
 	if ok && proc.Implementation != nil && view.CatalogOwner() != nil {
@@ -263,14 +329,38 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 		}
 		single := strconv.FormatUint(uint64(left), 10)
 		fact, exists := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: ids.OID(family)})
-		if !exists || fact.Method != 403 || !catalog.SameInstallation(fact, installation) || slot != 1 || left != right || symbol != "cube_cmp" || string(proc.Signature) != single+","+single || proc.Result != 23 || member.InternalOwner.ClassID != ids.OperatorClassCatalogID || member.InternalOwner.ObjectID == 0 || member.InternalOwner.SubID != 0 {
+		if !exists ||
+			fact.Method != 403 ||
+			!catalog.SameInstallation(fact, installation) ||
+			slot != 1 ||
+			left != right ||
+			symbol != "cube_cmp" ||
+			string(proc.Signature) != single+","+single ||
+			proc.Result != 23 ||
+			member.InternalOwner.ClassID != ids.OperatorClassCatalogID ||
+			member.InternalOwner.ObjectID == 0 ||
+			member.InternalOwner.SubID != 0 {
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid installed cube support selection")
 		}
 		class, exists := view.OperatorClass(member.InternalOwner.ObjectID)
-		if !exists || class.Family != fact.Address().ObjectID || class.InputType != ids.OID(left) || !catalog.SameInstallation(class, installation) || class.Method != 403 {
+		if !exists ||
+			class.Family != fact.Address().ObjectID ||
+			class.InputType != ids.OID(left) ||
+			!catalog.SameInstallation(class, installation) ||
+			class.Method != 403 {
 			return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid installed cube support class")
 		}
-		return sqltype.IndexSupport{Provider: sqltype.CubeIndexSupport, Family: family, Member: uint32(member.Address().ObjectID), Routine: uint32(member.Function), Left: left, Right: right, Revision: uint64(member.Revision()), FamilyRevision: uint64(fact.Revision()), RoutineRevision: uint64(proc.Revision())}, nil
+		return sqltype.IndexSupport{
+			Provider:        sqltype.CubeIndexSupport,
+			Family:          family,
+			Member:          uint32(member.Address().ObjectID),
+			Routine:         uint32(member.Function),
+			Left:            left,
+			Right:           right,
+			Revision:        uint64(member.Revision()),
+			FamilyRevision:  uint64(fact.Revision()),
+			RoutineRevision: uint64(proc.Revision()),
+		}, nil
 	}
 	if !ok || proc.Builtin == nil {
 		return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: index support has no native routine")
@@ -280,14 +370,27 @@ func selectNativeIndexSupport(view catalog.Read, family, left, right uint32, slo
 	if n.Kind == sqltype.IndexExtendedHashRoutine {
 		result = 20
 	}
-	if !ok || proc.Builtin.Identity.ID != member.Function || proc.Builtin.Identity.Namespace != ids.PGCatalogNamespaceOID || uint32(proc.Result) != result || string(proc.Signature) != n.Signature {
+	if !ok ||
+		proc.Builtin.Identity.ID != member.Function ||
+		proc.Builtin.Identity.Namespace != ids.PGCatalogNamespaceOID ||
+		uint32(proc.Result) != result ||
+		string(proc.Signature) != n.Signature {
 		return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: invalid native index support identity/signature")
 	}
 	familyDescriptor, exists := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: ids.OID(family)})
 	if !exists {
 		return sqltype.IndexSupport{}, fmt.Errorf("stuntgres: missing selected support family")
 	}
-	return sqltype.IndexSupport{Family: family, Member: uint32(member.Address().ObjectID), Routine: uint32(member.Function), Left: left, Right: right, Revision: uint64(member.Revision()), FamilyRevision: uint64(familyDescriptor.Revision()), RoutineRevision: uint64(proc.Revision())}, nil
+	return sqltype.IndexSupport{
+		Family:          family,
+		Member:          uint32(member.Address().ObjectID),
+		Routine:         uint32(member.Function),
+		Left:            left,
+		Right:           right,
+		Revision:        uint64(member.Revision()),
+		FamilyRevision:  uint64(familyDescriptor.Revision()),
+		RoutineRevision: uint64(proc.Revision()),
+	}, nil
 }
 
 func BindIndexForeignKey(view catalog.Read, parent, child sqltype.Usage, class sqltype.IndexClass) (sqltype.IndexForeignKeyComparison, error) {
@@ -369,14 +472,31 @@ func BindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 			}
 		}
 		if selected == nil {
-			return sqltype.ExclusionOperator{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: fmt.Sprintf("operator does not exist: %s %s %s", t.DiagnosticName(), name, t.DiagnosticName()), Hint: "No operator matches the given name and argument types. You might need to add explicit type casts."}
+			return sqltype.ExclusionOperator{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42883",
+				Message:             fmt.Sprintf("operator does not exist: %s %s %s", t.DiagnosticName(), name, t.DiagnosticName()),
+				Hint:                "No operator matches the given name and argument types. You might need to add explicit type casts.",
+			}
 		}
 		if selected.Commutator != selected.Address().ObjectID {
-			return sqltype.ExclusionOperator{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf("operator %s(%s,%s) is not commutative", name, t.DiagnosticName(), t.DiagnosticName()), Detail: "Only commutative operators can be used in exclusion constraints."}
+			return sqltype.ExclusionOperator{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf("operator %s(%s,%s) is not commutative", name, t.DiagnosticName(), t.DiagnosticName()),
+				Detail:              "Only commutative operators can be used in exclusion constraints.",
+			}
 		}
 		for _, descriptor := range view.Descriptors() {
 			row, ok := descriptor.(*catalog.OperatorFamilyOperator)
-			if !ok || row.Family != ids.OID(family) || row.Method != ids.OID(class.MethodOID()) || row.Left != ids.OID(input) || row.Right != ids.OID(input) || row.Purpose != 's' {
+			if !ok ||
+				row.Family != ids.OID(family) ||
+				row.Method != ids.OID(class.MethodOID()) ||
+				row.Left != ids.OID(input) ||
+				row.Right != ids.OID(input) ||
+				row.Purpose != 's' {
 				continue
 			}
 			if row.Operator != selected.Address().ObjectID || selected.Result != 16 {
@@ -428,7 +548,21 @@ func RangeTypeRebinder(next *catalog.State, mapping map[ids.ObjectAddress]ids.Ob
 			}
 			return oid
 		}
-		capture := sqltype.NewIndexClass(sqltype.IndexClassDefinition{OID: mapped(ids.OperatorClassCatalogID, class.OID()), Method: mapped(ids.AccessMethodClassID, class.MethodOID()), Family: mapped(ids.OperatorFamilyClassID, class.FamilyOID()), Input: mapped(ids.TypeClassID, class.InputOID()), Storage: mapped(ids.TypeClassID, class.StorageOID()), Name: class.Name, FamilyName: class.Family, Hash: class.IsHash(), GiST: class.IsGiST(), Brin: class.IsBrin(), SPGiST: class.IsSPGiST()})
+		capture := sqltype.NewIndexClass(
+			sqltype.IndexClassDefinition{
+				OID:        mapped(ids.OperatorClassCatalogID, class.OID()),
+				Method:     mapped(ids.AccessMethodClassID, class.MethodOID()),
+				Family:     mapped(ids.OperatorFamilyClassID, class.FamilyOID()),
+				Input:      mapped(ids.TypeClassID, class.InputOID()),
+				Storage:    mapped(ids.TypeClassID, class.StorageOID()),
+				Name:       class.Name,
+				FamilyName: class.Family,
+				Hash:       class.IsHash(),
+				GiST:       class.IsGiST(),
+				Brin:       class.IsBrin(),
+				SPGiST:     class.IsSPGiST(),
+			},
+		)
 		support := class.Support(1)
 		support.Class = mapped(ids.OperatorClassCatalogID, support.Class)
 		support.Family = mapped(ids.OperatorFamilyClassID, support.Family)

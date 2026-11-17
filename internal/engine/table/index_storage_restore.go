@@ -25,7 +25,19 @@ func RestoreIndexStorageSyntax(raw *parser.Update) (parser.ObjectName, int32, Re
 	reject := func() (parser.ObjectName, int32, RestoredIndexStorage, error) {
 		return parser.ObjectName{}, 0, RestoredIndexStorage{}, sqlstate.New("0A000", RestoreIndexStorageBoundary)
 	}
-	if len(raw.Name.Parts) != 2 || raw.Name.Parts[0].Text != "pg_catalog" || raw.Name.Parts[1].Text != "pg_attribute" || raw.Only || raw.Star || raw.WithRecursive || len(raw.With) != 0 || raw.Alias.Text != "" || raw.From != nil || raw.CurrentOf != nil || raw.Returning != nil || len(raw.Assignments) < 1 || len(raw.Assignments) > 3 {
+	if len(raw.Name.Parts) != 2 ||
+		raw.Name.Parts[0].Text != "pg_catalog" ||
+		raw.Name.Parts[1].Text != "pg_attribute" ||
+		raw.Only ||
+		raw.Star ||
+		raw.WithRecursive ||
+		len(raw.With) != 0 ||
+		raw.Alias.Text != "" ||
+		raw.From != nil ||
+		raw.CurrentOf != nil ||
+		raw.Returning != nil ||
+		len(raw.Assignments) < 1 ||
+		len(raw.Assignments) > 3 {
 		return reject()
 	}
 	value := RestoredIndexStorage{}

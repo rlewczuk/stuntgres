@@ -79,17 +79,44 @@ func validateTriggerParts(p TriggerParts) error {
 	if !p.Mode.Normalized().Valid() {
 		return fmt.Errorf("stuntgres: invalid trigger mode")
 	}
-	if p.OID == 0 || p.Name == "" || p.Relation.Address.ClassID != ids.RelationClassID || p.Relation.Address.ObjectID == 0 || p.Procedure.Address.ClassID != ids.ProcedureClassID || p.Procedure.Address.ObjectID == 0 || p.Events == 0 || p.Events&^(TriggerInsert|TriggerUpdate|TriggerDelete|TriggerTruncate) != 0 || (p.When == nil) != (p.Presentation == nil) || (p.When == nil) != (p.Binding == nil) {
+	if p.OID == 0 ||
+		p.Name == "" ||
+		p.Relation.Address.ClassID != ids.RelationClassID ||
+		p.Relation.Address.ObjectID == 0 ||
+		p.Procedure.Address.ClassID != ids.ProcedureClassID ||
+		p.Procedure.Address.ObjectID == 0 ||
+		p.Events == 0 ||
+		p.Events&^(TriggerInsert|TriggerUpdate|TriggerDelete|TriggerTruncate) != 0 ||
+		(p.When == nil) != (p.Presentation == nil) ||
+		(p.When == nil) != (p.Binding == nil) {
 		return fmt.Errorf("stuntgres: invalid trigger definition")
 	}
-	if (p.Timing != TriggerBefore && p.Timing != TriggerAfter && p.Timing != TriggerInstead) || (p.Level != TriggerRow && p.Level != TriggerStatement) || p.Events&TriggerTruncate != 0 && p.Level != TriggerStatement || p.Parent.ObjectID != 0 && p.Level != TriggerRow {
+	if (p.Timing != TriggerBefore && p.Timing != TriggerAfter && p.Timing != TriggerInstead) ||
+		(p.Level != TriggerRow && p.Level != TriggerStatement) ||
+		p.Events&TriggerTruncate != 0 && p.Level != TriggerStatement ||
+		p.Parent.ObjectID != 0 && p.Level != TriggerRow {
 		return fmt.Errorf("stuntgres: invalid trigger timing or level")
 	}
-	if p.Timing == TriggerInstead && (p.Level != TriggerRow || p.Events&TriggerTruncate != 0 || p.When != nil || p.Presentation != nil || p.Binding != nil || len(p.UpdateColumns) != 0 || p.Parent != (ids.ObjectAddress{}) || p.ParentRevision != 0) {
+	if p.Timing == TriggerInstead &&
+		(p.Level != TriggerRow ||
+			p.Events&TriggerTruncate != 0 ||
+			p.When != nil ||
+			p.Presentation != nil ||
+			p.Binding != nil ||
+			len(p.UpdateColumns) != 0 ||
+			p.Parent != (ids.ObjectAddress{}) ||
+			p.ParentRevision != 0) {
 		return fmt.Errorf("stuntgres: invalid INSTEAD OF trigger definition")
 	}
 	if p.OldTable != "" || p.NewTable != "" {
-		if p.Constraint.OID != 0 || p.Timing != TriggerAfter || p.Events != TriggerInsert && p.Events != TriggerUpdate && p.Events != TriggerDelete || len(p.UpdateColumns) != 0 || p.OldTable != "" && p.Events == TriggerInsert || p.NewTable != "" && p.Events == TriggerDelete || p.OldTable == p.NewTable || p.Level == TriggerRow && p.Parent.ObjectID != 0 {
+		if p.Constraint.OID != 0 ||
+			p.Timing != TriggerAfter ||
+			p.Events != TriggerInsert && p.Events != TriggerUpdate && p.Events != TriggerDelete ||
+			len(p.UpdateColumns) != 0 ||
+			p.OldTable != "" && p.Events == TriggerInsert ||
+			p.NewTable != "" && p.Events == TriggerDelete ||
+			p.OldTable == p.NewTable ||
+			p.Level == TriggerRow && p.Parent.ObjectID != 0 {
 			return fmt.Errorf("stuntgres: invalid trigger transition relations")
 		}
 	}
@@ -98,7 +125,13 @@ func validateTriggerParts(p TriggerParts) error {
 		if c != (catalog.TriggerConstraint{}) {
 			return fmt.Errorf("stuntgres: partial trigger constraint definition")
 		}
-	} else if c.OID == p.OID || c.Name == "" || p.Timing != TriggerAfter || p.Level != TriggerRow || p.Events&TriggerTruncate != 0 || c.InitiallyDeferred && !c.Deferrable || c.From != (ids.ObjectRef{}) && (c.From.Address.ClassID != ids.RelationClassID || c.From.Address.ObjectID == 0 || c.From.Address.SubID != 0) {
+	} else if c.OID == p.OID ||
+		c.Name == "" ||
+		p.Timing != TriggerAfter ||
+		p.Level != TriggerRow ||
+		p.Events&TriggerTruncate != 0 ||
+		c.InitiallyDeferred && !c.Deferrable ||
+		c.From != (ids.ObjectRef{}) && (c.From.Address.ClassID != ids.RelationClassID || c.From.Address.ObjectID == 0 || c.From.Address.SubID != 0) {
 		return fmt.Errorf("stuntgres: invalid trigger constraint definition")
 	}
 	if p.When != nil && (p.When.ResultUsage().Type == nil || p.When.ResultUsage().Type.ID() != sqltype.Bool) {
@@ -158,7 +191,23 @@ func (t Trigger) WithParentRevision(revision ids.DefinitionRevision) Trigger {
 
 func (t Trigger) SameExecutable(other Trigger) bool {
 	a, b := t.parts, other.parts
-	return a.OID == b.OID && a.Name == b.Name && a.Constraint == b.Constraint && a.Relation == b.Relation && a.Procedure == b.Procedure && a.Parent == b.Parent && a.Events == b.Events && a.Timing == b.Timing && a.Level == b.Level && a.OldTable == b.OldTable && a.NewTable == b.NewTable && a.Binding == b.Binding && a.Presentation == b.Presentation && slices.Equal(a.UpdateColumns, b.UpdateColumns) && slices.Equal(a.Arguments, b.Arguments) && slices.Equal(a.References, b.References) && slices.Equal(a.AutoExtensions, b.AutoExtensions)
+	return a.OID == b.OID &&
+		a.Name == b.Name &&
+		a.Constraint == b.Constraint &&
+		a.Relation == b.Relation &&
+		a.Procedure == b.Procedure &&
+		a.Parent == b.Parent &&
+		a.Events == b.Events &&
+		a.Timing == b.Timing &&
+		a.Level == b.Level &&
+		a.OldTable == b.OldTable &&
+		a.NewTable == b.NewTable &&
+		a.Binding == b.Binding &&
+		a.Presentation == b.Presentation &&
+		slices.Equal(a.UpdateColumns, b.UpdateColumns) &&
+		slices.Equal(a.Arguments, b.Arguments) &&
+		slices.Equal(a.References, b.References) &&
+		slices.Equal(a.AutoExtensions, b.AutoExtensions)
 }
 func (t Trigger) Fires(event TriggerEvent, targets []int32) bool {
 	if t.parts.Events&event == 0 {
@@ -185,14 +234,28 @@ func (t TriggerList) ConstraintName(i int) string { return t[i].parts.Constraint
 func (t TriggerList) Visit(visit func(catalog.TriggerFact) error) error {
 	for _, definition := range t {
 		p := definition.parts
-		if err := visit(catalog.TriggerFact{OID: p.OID, Name: p.Name, Constraint: p.Constraint, Procedure: p.Procedure.Address, Parent: p.Parent, References: p.References, AutoExtensions: p.AutoExtensions}); err != nil {
+		if err := visit(
+			catalog.TriggerFact{
+				OID:            p.OID,
+				Name:           p.Name,
+				Constraint:     p.Constraint,
+				Procedure:      p.Procedure.Address,
+				Parent:         p.Parent,
+				References:     p.References,
+				AutoExtensions: p.AutoExtensions,
+			},
+		); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 func (t TriggerList) Validate(read catalog.Read, owner *catalog.Relation) error {
-	if len(t) != 0 && owner.RelationKind != catalog.TableRelation && owner.RelationKind != catalog.PartitionedRelation && owner.RelationKind != catalog.ForeignRelation && owner.RelationKind != catalog.ViewRelation {
+	if len(t) != 0 &&
+		owner.RelationKind != catalog.TableRelation &&
+		owner.RelationKind != catalog.PartitionedRelation &&
+		owner.RelationKind != catalog.ForeignRelation &&
+		owner.RelationKind != catalog.ViewRelation {
 		return fmt.Errorf("stuntgres: trigger payload on invalid relation kind")
 	}
 	previous := ""
@@ -203,7 +266,9 @@ func (t TriggerList) Validate(read catalog.Read, owner *catalog.Relation) error 
 			return err
 		}
 		if p.OldTable != "" || p.NewTable != "" {
-			if owner.RelationKind != catalog.TableRelation && owner.RelationKind != catalog.PartitionedRelation || p.Level == TriggerRow && (owner.RelationKind == catalog.PartitionedRelation || owner.Membership != nil || owner.Inheritance != nil && len(owner.Inheritance.Parents) != 0) {
+			if owner.RelationKind != catalog.TableRelation && owner.RelationKind != catalog.PartitionedRelation ||
+				p.Level == TriggerRow &&
+					(owner.RelationKind == catalog.PartitionedRelation || owner.Membership != nil || owner.Inheritance != nil && len(owner.Inheritance.Parents) != 0) {
 				return fmt.Errorf("stuntgres: trigger transition relations on invalid relation kind")
 			}
 		}

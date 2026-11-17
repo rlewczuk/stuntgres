@@ -59,7 +59,12 @@ func pgrowlocksProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.signature, id.result, id.volatility = "pgrowlocks", "25", 2249, expr.Volatile
-	if in.p.Installed != pgrowlocksDeclaration() || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pgrowlocks", Binary: "$libdir/pgrowlocks", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+	if in.p.Installed != pgrowlocksDeclaration() ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pgrowlocks", Binary: "$libdir/pgrowlocks", HasBinary: true}) ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

@@ -181,7 +181,12 @@ func namedLogicalDecoding(b callTypeContext, raw parser.FunctionExpr, args []Arg
 }
 
 func (n LogicalDecoding) Validate() error {
-	if int(n.Kind) >= len(logicalDecodingNames) || len(n.Args) < 3 || len(n.Args) > 100 || len(n.Slots) != len(n.Args) || len(n.Labels) != 0 && len(n.Labels) != len(n.Args) || n.Variadic && len(n.Args) != 4 {
+	if int(n.Kind) >= len(logicalDecodingNames) ||
+		len(n.Args) < 3 ||
+		len(n.Args) > 100 ||
+		len(n.Slots) != len(n.Args) ||
+		len(n.Labels) != 0 && len(n.Labels) != len(n.Args) ||
+		n.Variadic && len(n.Args) != 4 {
 		return fmt.Errorf("stuntgres: invalid logical decoding expression")
 	}
 	var supplied [4]bool
@@ -199,7 +204,13 @@ func (n LogicalDecoding) Validate() error {
 			return fmt.Errorf("stuntgres: invalid logical decoding operand")
 		}
 	}
-	if !supplied[0] || !supplied[1] || !supplied[2] || n.EmptyOptions.Type() == nil || n.EmptyOptions.Type().ID() != 1009 || n.EmptyOptions.IsNull() || n.EmptyOptions.ArrayLen() != 0 {
+	if !supplied[0] ||
+		!supplied[1] ||
+		!supplied[2] ||
+		n.EmptyOptions.Type() == nil ||
+		n.EmptyOptions.Type().ID() != 1009 ||
+		n.EmptyOptions.IsNull() ||
+		n.EmptyOptions.ArrayLen() != 0 {
 		return fmt.Errorf("stuntgres: invalid logical decoding defaults")
 	}
 	d := n.Usage.Type

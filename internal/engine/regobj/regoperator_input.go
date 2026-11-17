@@ -153,7 +153,13 @@ func (r OperatorInput) ResolveRegoperator(ctx context.Context, text string) (uin
 		return 0, err
 	}
 	if count != 2 {
-		d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "54023", Message: "too many arguments", Hint: "Provide two argument types for operator."}
+		d := &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "54023",
+			Message:             "too many arguments",
+			Hint:                "Provide two argument types for operator.",
+		}
 		if count == 1 {
 			d.Code = "42P02"
 			d.Message = "missing argument"

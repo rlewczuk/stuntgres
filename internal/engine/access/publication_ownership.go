@@ -62,7 +62,13 @@ func PublicationOwnershipEligibility(v View, env Environment, d *catalog.Publica
 		}
 	}
 	if hint != "" {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to change owner of publication "%s"`, d.Name()), Hint: hint}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42501",
+			Message:             fmt.Sprintf(`permission denied to change owner of publication "%s"`, d.Name()),
+			Hint:                hint,
+		}
 	}
 	return nil
 }

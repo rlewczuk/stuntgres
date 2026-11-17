@@ -94,11 +94,18 @@ func objectGrantTargets(h Host, auth ddl.Authority, s *parser.ObjectGrant) ([]ca
 				continue
 			}
 			relation, ok := descriptor.(*catalog.Relation)
-			matches := ok && (s.Kind == parser.ObjectGrantKindDefault || s.Kind == parser.ObjectGrantKindSequence) && relation.Namespace() == addr && !relation.VirtualView
+			matches := ok &&
+				(s.Kind == parser.ObjectGrantKindDefault || s.Kind == parser.ObjectGrantKindSequence) &&
+				relation.Namespace() == addr &&
+				!relation.VirtualView
 			if matches && s.Kind == parser.ObjectGrantKindSequence {
 				matches = relation.RelationKind == catalog.SequenceRelation
 			} else if matches {
-				matches = relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.PartitionedRelation || relation.RelationKind == catalog.ViewRelation || relation.RelationKind == catalog.MaterializedViewRelation || relation.RelationKind == catalog.ForeignRelation
+				matches = relation.RelationKind == catalog.TableRelation ||
+					relation.RelationKind == catalog.PartitionedRelation ||
+					relation.RelationKind == catalog.ViewRelation ||
+					relation.RelationKind == catalog.MaterializedViewRelation ||
+					relation.RelationKind == catalog.ForeignRelation
 			}
 			if matches {
 				targets = append(targets, descriptor)

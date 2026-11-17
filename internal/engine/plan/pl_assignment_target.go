@@ -72,7 +72,12 @@ func (n PLAssignmentTargetExpr) Children() []expr.Expr {
 func (PLAssignmentTargetExpr) LooksLikeFunction() bool { return false }
 
 func (n PLAssignmentTargetExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	if n.Target == nil || len(children) < 2 || children[0] == nil || children[len(children)-1] == nil || children[0].ResultUsage() != n.Target.Container || children[len(children)-1].ResultUsage() != n.Target.Destination {
+	if n.Target == nil ||
+		len(children) < 2 ||
+		children[0] == nil ||
+		children[len(children)-1] == nil ||
+		children[0].ResultUsage() != n.Target.Container ||
+		children[len(children)-1].ResultUsage() != n.Target.Destination {
 		return nil, fmt.Errorf("invalid PL assignment target operands")
 	}
 	n.Info, n.Current, n.Child = info, children[0], children[len(children)-1]

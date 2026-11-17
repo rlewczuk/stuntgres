@@ -117,7 +117,19 @@ func (e HstoreComparisonExpr) ValidateStoredProvider() error {
 	if e.Kind == 7 {
 		count = 1
 	}
-	if !ok || p == nil || e.Kind >= 9 || len(e.Args) != count || !p.Strict || p.RoutineKind != catalog.FunctionRoutine || p.Volatility != expr.Immutable || p.Implementation == nil || p.Builtin != nil || p.SQL != nil || p.Foreign != nil || e.Ref.Address != p.Address() || p.Revision() == 0 {
+	if !ok ||
+		p == nil ||
+		e.Kind >= 9 ||
+		len(e.Args) != count ||
+		!p.Strict ||
+		p.RoutineKind != catalog.FunctionRoutine ||
+		p.Volatility != expr.Immutable ||
+		p.Implementation == nil ||
+		p.Builtin != nil ||
+		p.SQL != nil ||
+		p.Foreign != nil ||
+		e.Ref.Address != p.Address() ||
+		p.Revision() == 0 {
 		return invalid()
 	}
 	for _, a := range e.Args {
@@ -183,7 +195,15 @@ func (e HstoreComparisonExpr) Render() (expr.Rendering, error) {
 		pieces = append(pieces, expr.ArgPiece(i))
 	}
 	pieces = append(pieces, expr.TextPiece(")"))
-	return expr.Rendering{Tree: "HstoreComparison " + name, Inputs: e.Args, Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
+	return expr.Rendering{
+		Tree:   "HstoreComparison " + name,
+		Inputs: e.Args,
+		Form:   expr.FormCall,
+		Name:   name,
+		Quote:  expr.QuoteVerbatim,
+		Args:   args,
+		Replay: expr.Replay{Pieces: pieces},
+	}, nil
 }
 func (e HstoreComparisonExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

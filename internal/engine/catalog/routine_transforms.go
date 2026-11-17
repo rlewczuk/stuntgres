@@ -53,7 +53,13 @@ func ValidateRoutineTransforms(v Read, d *Procedure) error {
 	}
 	for i, entry := range d.Transforms.entries {
 		pair, ok := v.Get(entry.Pair).(*Transform)
-		if !ok || entry.Type == nil || pair.SQLType != entry.Type || pair.Language != d.Language || pair.Revision() != entry.Revision || ids.OID(entry.Type.ID()) != d.Display.TransformTypes.At(i) || (TransformProvider{}).Validate(v, pair) != nil {
+		if !ok ||
+			entry.Type == nil ||
+			pair.SQLType != entry.Type ||
+			pair.Language != d.Language ||
+			pair.Revision() != entry.Revision ||
+			ids.OID(entry.Type.ID()) != d.Display.TransformTypes.At(i) ||
+			(TransformProvider{}).Validate(v, pair) != nil {
 			return fmt.Errorf("stuntgres: invalid routine transform association")
 		}
 	}

@@ -26,14 +26,32 @@ type ForeignKeyJob struct {
 }
 
 func SameForeignKeyDefinition(a, b catalog.ForeignKeyConstraint) bool {
-	return a.Deferrable == b.Deferrable && a.InitiallyDeferred == b.InitiallyDeferred && a.NotEnforced == b.NotEnforced && a.OID == b.OID && a.TriggerOIDs == b.TriggerOIDs && a.Target == b.Target && a.Index == b.Index && a.Full == b.Full && a.UpdateAction == b.UpdateAction && a.DeleteAction == b.DeleteAction && slices.Equal(a.Attributes, b.Attributes) && slices.Equal(a.Referenced, b.Referenced) && slices.Equal(a.DeleteAttributes, b.DeleteAttributes)
+	return a.Deferrable == b.Deferrable &&
+		a.InitiallyDeferred == b.InitiallyDeferred &&
+		a.NotEnforced == b.NotEnforced &&
+		a.OID == b.OID &&
+		a.TriggerOIDs == b.TriggerOIDs &&
+		a.Target == b.Target &&
+		a.Index == b.Index &&
+		a.Full == b.Full &&
+		a.UpdateAction == b.UpdateAction &&
+		a.DeleteAction == b.DeleteAction &&
+		slices.Equal(a.Attributes, b.Attributes) &&
+		slices.Equal(a.Referenced, b.Referenced) &&
+		slices.Equal(a.DeleteAttributes, b.DeleteAttributes)
 }
 
 func RefreshForeignKeyActionJob(view catalog.Read, job *ForeignKeyJob) error {
 	child, cok := view.Relation(job.Child.Address())
 	parent, pok := view.Relation(job.Parent.Address())
 	idx, iok := view.Relation(job.Index.Address())
-	if !cok || !pok || !iok || idx.SQLIndex == nil || !index.SameRelationRowShape(child, job.Child) || !index.SameRelationRowShape(parent, job.Parent) || !index.SameIndexKeySemantics(idx, job.Index) {
+	if !cok ||
+		!pok ||
+		!iok ||
+		idx.SQLIndex == nil ||
+		!index.SameRelationRowShape(child, job.Child) ||
+		!index.SameRelationRowShape(parent, job.Parent) ||
+		!index.SameIndexKeySemantics(idx, job.Index) {
 		return ids.ErrCatalogReplaced
 	}
 	found := false

@@ -13,7 +13,14 @@ import (
 
 // stringNode builds a string node and records what only the analyzer owns:
 // catalog-identifier output of ||, and polymorphic body casts.
-func (b *Binder) StringNode(name string, result sqltype.Usage, pos parser.Position, args []expr.Expr, textual [4]bool, syntax parser.StringSyntax) (expr.Expr, error) {
+func (b *Binder) StringNode(
+	name string,
+	result sqltype.Usage,
+	pos parser.Position,
+	args []expr.Expr,
+	textual [4]bool,
+	syntax parser.StringSyntax,
+) (expr.Expr, error) {
 	node, err := functions.StringNode(b, name, result, pos, args, textual, syntax)
 	if err != nil {
 		return nil, err
@@ -119,7 +126,11 @@ func (b *Binder) BindStringConcat(raw parser.OperatorExpr) (expr.Expr, error) {
 			}
 			return t.DiagnosticName()
 		}
-		d := expr.ErrorAt("42725", fmt.Sprintf("operator is not unique: %s %s %s", typeName(types[0]), catalog.ObjectNameText(raw.Name), typeName(types[1])), raw.Pos).(*sqlstate.Error)
+		d := expr.ErrorAt(
+			"42725",
+			fmt.Sprintf("operator is not unique: %s %s %s", typeName(types[0]), catalog.ObjectNameText(raw.Name), typeName(types[1])),
+			raw.Pos,
+		).(*sqlstate.Error)
 		d.Hint = "Could not choose a best candidate operator. You might need to add explicit type casts."
 		return nil, d
 	}

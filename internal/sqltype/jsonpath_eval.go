@@ -77,7 +77,12 @@ type JSONPathEnvironment struct {
 
 // The executor owns neither its inputs nor a result collection. Consumer stop
 // and structural stop are distinct, and neither discards previously emitted items.
-func executeJSONPath(ctx context.Context, document, path, variables Value, env JSONPathEnvironment, emit func(jsonpathItem) (bool, error)) (jsonpathExecStatus, error) {
+func executeJSONPath(
+	ctx context.Context,
+	document, path, variables Value,
+	env JSONPathEnvironment,
+	emit func(jsonpathItem) (bool, error),
+) (jsonpathExecStatus, error) {
 	if document.jsonb == nil || path.jsonpath == nil || path.jsonpath.root == nil || variables.jsonb == nil {
 		return jsonpathExecStatus{}, fmt.Errorf("missing JSONPath executor payload")
 	}
@@ -85,9 +90,23 @@ func executeJSONPath(ctx context.Context, document, path, variables Value, env J
 		return jsonpathExecStatus{}, err
 	}
 	if variables.jsonb.root.kind != jsonbObject {
-		return jsonpathExecStatus{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `"vars" argument is not an object`, Detail: `Jsonpath parameters should be encoded as key-value pairs of "vars" object.`}
+		return jsonpathExecStatus{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             `"vars" argument is not an object`,
+			Detail:              `Jsonpath parameters should be encoded as key-value pairs of "vars" object.`,
+		}
 	}
-	e := jsonpathExecutor{ctx: ctx, root: &document.jsonb.root, vars: &variables.jsonb.root, strict: path.jsonpath.strict, input: env.Input, notice: env.Notice, timezone: env.Timezone}
+	e := jsonpathExecutor{
+		ctx:      ctx,
+		root:     &document.jsonb.root,
+		vars:     &variables.jsonb.root,
+		strict:   path.jsonpath.strict,
+		input:    env.Input,
+		notice:   env.Notice,
+		timezone: env.Timezone,
+	}
 	return e.execute(path, emit)
 }
 
@@ -232,7 +251,25 @@ func (e *jsonpathExecutor) walk(path *jsonpathNode, input jsonpathItem, scope js
 			continue
 		}
 		// Only the first level is automatically unwrapped by each relevant operation.
-		if !e.strict && w.unwrap && v.itemKind() == jsonbArray && (n.kind == "key" || n.kind == "anykey" || n.kind == "filter" || n.kind == "method" && (n.text == "boolean" || n.text == "string" || n.text == "keyvalue" || n.text == "integer" || n.text == "bigint" || n.text == "decimal" || n.text == "number" || n.text == "double" || n.text == "abs" || n.text == "floor" || n.text == "ceiling" || jsonpathDatetimeMethod(n.text))) {
+		if !e.strict &&
+			w.unwrap &&
+			v.itemKind() == jsonbArray &&
+			(n.kind == "key" ||
+				n.kind == "anykey" ||
+				n.kind == "filter" ||
+				n.kind == "method" &&
+					(n.text == "boolean" ||
+						n.text == "string" ||
+						n.text == "keyvalue" ||
+						n.text == "integer" ||
+						n.text == "bigint" ||
+						n.text == "decimal" ||
+						n.text == "number" ||
+						n.text == "double" ||
+						n.text == "abs" ||
+						n.text == "floor" ||
+						n.text == "ceiling" ||
+						jsonpathDatetimeMethod(n.text))) {
 			stack = append(stack, jsonpathWork{path: n, node: v, scope: s, children: true})
 			continue
 		}
@@ -266,7 +303,10 @@ func (e *jsonpathExecutor) walk(path *jsonpathNode, input jsonpathItem, scope js
 			}
 			push(n.next, item, s)
 		case "number":
-			x := &jsonbNode{kind: jsonbNumber, number: jsonbDecimal{digits: n.number.text, exponent: n.number.exponent, scale: n.number.scale, negative: n.number.negative}}
+			x := &jsonbNode{
+				kind:   jsonbNumber,
+				number: jsonbDecimal{digits: n.number.text, exponent: n.number.exponent, scale: n.number.scale, negative: n.number.negative},
+			}
 			push(n.next, jsonpathItem{jsonbNode: x}, s)
 		case "last":
 			// As in exactOperand, construct decimal digits directly from the integer;
@@ -276,7 +316,13 @@ func (e *jsonpathExecutor) walk(path *jsonpathNode, input jsonpathItem, scope js
 				value.text = value.text[1:]
 			}
 			value = normalizeNumeric(value)
-			push(n.next, jsonpathItem{jsonbNode: &jsonbNode{kind: jsonbNumber, number: jsonbDecimal{digits: value.text, exponent: value.exponent, scale: value.scale, negative: value.negative}}}, s)
+			push(
+				n.next,
+				jsonpathItem{
+					jsonbNode: &jsonbNode{kind: jsonbNumber, number: jsonbDecimal{digits: value.text, exponent: value.exponent, scale: value.scale, negative: value.negative}},
+				},
+				s,
+			)
 		case "string":
 			push(n.next, jsonpathItem{jsonbNode: &jsonbNode{kind: jsonbString, text: n.text}}, s)
 		case "true", "false":

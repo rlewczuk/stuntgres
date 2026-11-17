@@ -28,7 +28,13 @@ func viewFunctionFromAt(root plan.Node, ordinal int, selected bool) *plan.Functi
 	}
 	return viewFunctionFromAt(right, ordinal, selected)
 }
-func (v *QueryRenderer) renderFunctionTableSQL(ctx context.Context, catalog catalog.Read, raw *parser.FunctionTable, ns analyze.ViewNamespace, name ruleRangeName) (viewRenderFrom, error) {
+func (v *QueryRenderer) renderFunctionTableSQL(
+	ctx context.Context,
+	catalog catalog.Read,
+	raw *parser.FunctionTable,
+	ns analyze.ViewNamespace,
+	name ruleRangeName,
+) (viewRenderFrom, error) {
 	root := viewFunctionFromAt(analyze.ViewFromRoot(v.query.Root), ns.Ordinal, ns.Node == analyze.ViewRegexpNamespace)
 	if root == nil {
 		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing frozen string function source")

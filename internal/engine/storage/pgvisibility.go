@@ -76,7 +76,13 @@ func VisibilityTupleBits(f HeapTupleFact, horizon VisibilityHorizon, unknownLock
 		return VisibilityBits{}
 	}
 	row := f.Version
-	visible := row.Born != 0 && f.Inserter == (ids.TxRef{}) && f.Ender == (ids.TxRef{}) && f.End == 0 && (row.Frozen || row.ImportFrozen) && !horizon.Unknown && (!horizon.Protected || row.Born <= horizon.Frontier)
+	visible := row.Born != 0 &&
+		f.Inserter == (ids.TxRef{}) &&
+		f.Ender == (ids.TxRef{}) &&
+		f.End == 0 &&
+		(row.Frozen || row.ImportFrozen) &&
+		!horizon.Unknown &&
+		(!horizon.Protected || row.Born <= horizon.Frontier)
 	return VisibilityBits{AllVisible: visible, AllFrozen: visible && !unknownLocks && !f.LockMaintenance}
 }
 

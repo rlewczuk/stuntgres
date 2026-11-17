@@ -102,7 +102,13 @@ func BeginRule(h Host, auth ddl.Authority, stmt parser.Statement, locked ids.Obj
 		stored.RulesOf(&p.next)[index].Name = s.Rename.Text
 	case *parser.DropRule:
 		if old.View != nil && name == "_RETURN" {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: fmt.Sprintf("cannot drop rule _RETURN on view %s because view %s requires it", old.Name(), old.Name()), Hint: fmt.Sprintf("You can drop view %s instead.", old.Name())}
+			return nil, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "2BP01",
+				Message:             fmt.Sprintf("cannot drop rule _RETURN on view %s because view %s requires it", old.Name(), old.Name()),
+				Hint:                fmt.Sprintf("You can drop view %s instead.", old.Name()),
+			}
 		}
 		p.next.Rules = stored.RulesPayload(append(stored.RulesOf(&p.next)[:index], stored.RulesOf(&p.next)[index+1:]...))
 	}
@@ -172,7 +178,13 @@ func (p *RulePlan) Finish(h Host, auth ddl.Authority) (RelationChange, error) {
 // checkSelectRule preserves the structural checks before source admission.
 func checkSelectRule(s *parser.CreateRule, old *catalog.Relation, name string) error {
 	if old.RelationKind != catalog.ViewRelation {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`relation "%s" cannot have ON SELECT rules`, old.Name()), Detail: "This operation is not supported for tables."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`relation "%s" cannot have ON SELECT rules`, old.Name()),
+			Detail:              "This operation is not supported for tables.",
+		}
 	}
 	if !s.Instead || len(s.Actions) == 0 {
 		return sqlstate.New("0A000", "rules on SELECT must have action INSTEAD SELECT")

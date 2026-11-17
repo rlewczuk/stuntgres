@@ -14,7 +14,16 @@ func capturePGPartitionedTable(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || in.Runtime == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: PartitionedTableOID}) || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if in.CatalogOwner == nil ||
+		view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		in.Runtime == nil ||
+		source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: PartitionedTableOID}) ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Address != source.Address() ||
+		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: invalid partition source capture")
 	}
 	expected := [8]sqltype.ID{sqltype.Oid, sqltype.Char, sqltype.Int2, sqltype.Oid, sqltype.Int2Vector, sqltype.OidVector, sqltype.OidVector, sqltype.PgNodeTree}
@@ -49,7 +58,12 @@ func capturePGPartitionedTable(in Input) ([][]sqltype.Value, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		fact, err := in.Runtime.PartitionMetadata(ctx, view, relation, [4]*sqltype.Descriptor{source.Columns[4].Usage.Type, source.Columns[5].Usage.Type, source.Columns[6].Usage.Type, source.Columns[7].Usage.Type})
+		fact, err := in.Runtime.PartitionMetadata(
+			ctx,
+			view,
+			relation,
+			[4]*sqltype.Descriptor{source.Columns[4].Usage.Type, source.Columns[5].Usage.Type, source.Columns[6].Usage.Type, source.Columns[7].Usage.Type},
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -65,7 +79,19 @@ func capturePGPartitionedTable(in Input) ([][]sqltype.Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, []sqltype.Value{relid, sqltype.String(source.Columns[1].Usage.Type, fact.PartStrat), natts, defaultID, fact.PartAttrs, fact.PartClass, fact.PartCollation, fact.PartExprs})
+		rows = append(
+			rows,
+			[]sqltype.Value{
+				relid,
+				sqltype.String(source.Columns[1].Usage.Type, fact.PartStrat),
+				natts,
+				defaultID,
+				fact.PartAttrs,
+				fact.PartClass,
+				fact.PartCollation,
+				fact.PartExprs,
+			},
+		)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

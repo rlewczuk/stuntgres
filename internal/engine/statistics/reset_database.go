@@ -11,7 +11,11 @@ import (
 // identities are classified by that catalog, not by names or provider callbacks.
 // Epoch zero is reserved for database facts; object facts use the catalog epoch.
 func (p *Provider) ResetDatabase(database Key, epoch ids.CatalogEpoch, shared []ids.OID, at time.Time) {
-	if database.Category != Database || database.Object.Domain() == nil || database.Object.Address.ClassID != ids.DatabaseClassID || database.Object.Epoch != 0 || database.Object.Address.SubID != 0 {
+	if database.Category != Database ||
+		database.Object.Domain() == nil ||
+		database.Object.Address.ClassID != ids.DatabaseClassID ||
+		database.Object.Epoch != 0 ||
+		database.Object.Address.SubID != 0 {
 		return
 	}
 	p.mu.Lock()
@@ -21,7 +25,8 @@ func (p *Provider) ResetDatabase(database Key, epoch ids.CatalogEpoch, shared []
 			continue
 		}
 		address := key.Object.Address
-		selected := key.Category == Function && address.ClassID == ids.ProcedureClassID || key.Category == Relation && address.ClassID == ids.RelationClassID && !slices.Contains(shared, address.ObjectID)
+		selected := key.Category == Function && address.ClassID == ids.ProcedureClassID ||
+			key.Category == Relation && address.ClassID == ids.RelationClassID && !slices.Contains(shared, address.ObjectID)
 		if !selected {
 			continue
 		}
@@ -47,7 +52,12 @@ func (p *Provider) ResetObject(object ids.ObjectRef, category Category, database
 	if object.Domain() == nil || object.Address.ClassID != class || object.Address.SubID != 0 {
 		return
 	}
-	if database != nil && (database.Category != Database || database.Object.Domain() != object.Domain() || database.Object.Address.ClassID != ids.DatabaseClassID || database.Object.Epoch != 0 || database.Object.Address.SubID != 0) {
+	if database != nil &&
+		(database.Category != Database ||
+			database.Object.Domain() != object.Domain() ||
+			database.Object.Address.ClassID != ids.DatabaseClassID ||
+			database.Object.Epoch != 0 ||
+			database.Object.Address.SubID != 0) {
 		return
 	}
 	p.mu.Lock()

@@ -95,9 +95,21 @@ func (e Timezone) Render() (expr.Rendering, error) {
 	}
 	text, arg := expr.TextPiece, expr.ArgPiece
 	if e.Local {
-		return expr.Rendering{Tree: "AtLocal", Inputs: []expr.Expr{e.Value}, Form: expr.FormTemplate, Args: hiddenArgs(e.Value), Pieces: []expr.Piece{text("("), arg(0), text(" AT LOCAL)")}}, nil
+		return expr.Rendering{
+			Tree:   "AtLocal",
+			Inputs: []expr.Expr{e.Value},
+			Form:   expr.FormTemplate,
+			Args:   hiddenArgs(e.Value),
+			Pieces: []expr.Piece{text("("), arg(0), text(" AT LOCAL)")},
+		}, nil
 	}
-	return expr.Rendering{Tree: "AtTimeZone", Inputs: []expr.Expr{e.Value, e.Zone}, Form: expr.FormTemplate, Args: hiddenArgs(e.Value, e.Zone), Pieces: []expr.Piece{text("("), arg(0), text(" AT TIME ZONE "), arg(1), text(")")}}, nil
+	return expr.Rendering{
+		Tree:   "AtTimeZone",
+		Inputs: []expr.Expr{e.Value, e.Zone},
+		Form:   expr.FormTemplate,
+		Args:   hiddenArgs(e.Value, e.Zone),
+		Pieces: []expr.Piece{text("("), arg(0), text(" AT TIME ZONE "), arg(1), text(")")},
+	}, nil
 }
 
 // SameGroup implements expr.GroupIdentity.

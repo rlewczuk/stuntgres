@@ -47,7 +47,16 @@ func ValidateCheckProviders(view catalog.Read, d *catalog.Relation) error {
 				continue
 			}
 			provider, ok := view.Descriptor(address)
-			if !ok || !stored.ReferenceEpochValid(view, d, dep.Ref) || (provider.Kind() != ids.RelationObject && provider.Kind() != ids.TypeObject && provider.Kind() != ids.CollationObject && provider.Kind() != ids.ProcedureObject && provider.Kind() != ids.OperatorObject && provider.Kind() != ids.NamespaceObject && provider.Kind() != ids.TSDictionaryObject) || provider.Kind() == ids.NamespaceObject && dep.Ref.Address.SubID != 0 {
+			if !ok ||
+				!stored.ReferenceEpochValid(view, d, dep.Ref) ||
+				(provider.Kind() != ids.RelationObject &&
+					provider.Kind() != ids.TypeObject &&
+					provider.Kind() != ids.CollationObject &&
+					provider.Kind() != ids.ProcedureObject &&
+					provider.Kind() != ids.OperatorObject &&
+					provider.Kind() != ids.NamespaceObject &&
+					provider.Kind() != ids.TSDictionaryObject) ||
+				provider.Kind() == ids.NamespaceObject && dep.Ref.Address.SubID != 0 {
 				return fmt.Errorf("stuntgres: invalid check provider dependency")
 			}
 			if provider.Kind() == ids.CollationObject {
@@ -77,13 +86,33 @@ func ValidateChecks(view catalog.Read, d *catalog.Relation, names map[string]boo
 				return fmt.Errorf("stuntgres: duplicate check declaration ordinal")
 			}
 		}
-		if c.OID == 0 || c.Name == "" || len(c.Name) > 63 || !utf8.ValidString(c.Name) || strings.IndexByte(c.Name, 0) >= 0 || names[c.Name] || previous != "" && previous >= c.Name || c.Expression == nil || c.Expression.ResultUsage().Type == nil || c.Expression.ResultUsage().Type.ID() != sqltype.Bool {
+		if c.OID == 0 ||
+			c.Name == "" ||
+			len(c.Name) > 63 ||
+			!utf8.ValidString(c.Name) ||
+			strings.IndexByte(c.Name, 0) >= 0 ||
+			names[c.Name] ||
+			previous != "" && previous >= c.Name ||
+			c.Expression == nil ||
+			c.Expression.ResultUsage().Type == nil ||
+			c.Expression.ResultUsage().Type.ID() != sqltype.Bool {
 			return fmt.Errorf("stuntgres: invalid check constraint identity")
 		}
 		names[c.Name], previous = true, c.Name
 		var actual []ids.ObjectRef
 		var commentSnapshot, visibilitySnapshot bool
-		if _, err := (stored.ScalarRenderer{Validation: true, Owner: d, CapturedChecks: c.Dependencies, Dependencies: &actual, CommentSnapshot: &commentSnapshot, VisibilitySnapshot: &visibilitySnapshot}).SQL(context.Background(), view, c.Expression); err != nil {
+		if _, err := (stored.ScalarRenderer{
+			Validation:         true,
+			Owner:              d,
+			CapturedChecks:     c.Dependencies,
+			Dependencies:       &actual,
+			CommentSnapshot:    &commentSnapshot,
+			VisibilitySnapshot: &visibilitySnapshot,
+		}).SQL(
+			context.Background(),
+			view,
+			c.Expression,
+		); err != nil {
 			return err
 		}
 		if commentSnapshot != c.CommentSnapshot {
@@ -116,7 +145,16 @@ func ValidateChecks(view catalog.Read, d *catalog.Relation, names map[string]boo
 				}
 			} else {
 				target, ok := view.Descriptor(address)
-				if !ok || !stored.ReferenceEpochValid(view, d, dep.Ref) || (target.Kind() != ids.RelationObject && target.Kind() != ids.TypeObject && target.Kind() != ids.CollationObject && target.Kind() != ids.ProcedureObject && target.Kind() != ids.OperatorObject && target.Kind() != ids.NamespaceObject && target.Kind() != ids.TSDictionaryObject) || target.Kind() == ids.NamespaceObject && dep.Ref.Address.SubID != 0 {
+				if !ok ||
+					!stored.ReferenceEpochValid(view, d, dep.Ref) ||
+					(target.Kind() != ids.RelationObject &&
+						target.Kind() != ids.TypeObject &&
+						target.Kind() != ids.CollationObject &&
+						target.Kind() != ids.ProcedureObject &&
+						target.Kind() != ids.OperatorObject &&
+						target.Kind() != ids.NamespaceObject &&
+						target.Kind() != ids.TSDictionaryObject) ||
+					target.Kind() == ids.NamespaceObject && dep.Ref.Address.SubID != 0 {
 					return fmt.Errorf("stuntgres: invalid check provider dependency")
 				}
 				if target.Kind() == ids.CollationObject {

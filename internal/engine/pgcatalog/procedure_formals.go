@@ -12,7 +12,13 @@ import (
 // procedureFormalArrays projects declaration-owned formals, never expanded call
 // operands or a guessed structural result. All-IN declarations use SQL NULL.
 // Non-SQL inputs reuse the already materialized Signature vector.
-func procedureFormalArrays(ctx context.Context, d *catalog.Procedure, types, modes *sqltype.Descriptor, variadic ids.OID, inputTypes sqltype.Value) (sqltype.Value, sqltype.Value, error) {
+func procedureFormalArrays(
+	ctx context.Context,
+	d *catalog.Procedure,
+	types, modes *sqltype.Descriptor,
+	variadic ids.OID,
+	inputTypes sqltype.Value,
+) (sqltype.Value, sqltype.Value, error) {
 	allTypes, allModes := sqltype.Null(types), sqltype.Null(modes)
 	count := 0
 	if d.RoutineDefinition() != nil {

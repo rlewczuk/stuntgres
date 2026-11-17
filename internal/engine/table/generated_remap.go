@@ -22,7 +22,15 @@ import (
 // CHECK traversal before its rows are evaluated; it runs with no lock held
 // by this function and may take the engine lock. A nil capture skips it (no
 // statement scope).
-func RecomputeRemappedGenerations(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress, eval exec.Context, changed map[ids.ObjectAddress]map[int32]bool, capture func(*catalog.Relation) error) error {
+func RecomputeRemappedGenerations(
+	ctx context.Context,
+	next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	eval exec.Context,
+	changed map[ids.ObjectAddress]map[int32]bool,
+	capture func(*catalog.Relation) error,
+) error {
 	for source, target := range mapping {
 		if source == target {
 			continue

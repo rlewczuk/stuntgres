@@ -148,7 +148,10 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 		return false, nil
 	}
 	if leftArray != rightArray {
-		if leftArray == nil || rightArray == nil || !slices.Equal(leftArray.dimensions, rightArray.dimensions) || len(leftArray.elements) != len(rightArray.elements) {
+		if leftArray == nil ||
+			rightArray == nil ||
+			!slices.Equal(leftArray.dimensions, rightArray.dimensions) ||
+			len(leftArray.elements) != len(rightArray.elements) {
 			return false, nil
 		}
 		for i, value := range leftArray.elements {

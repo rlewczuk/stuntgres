@@ -20,7 +20,13 @@ type StringFieldCursor struct {
 }
 
 func newStringFieldCursor(ctx context.Context, source, delimiter string, characters bool) (StringFieldCursor, error) {
-	c := StringFieldCursor{source: source, delimiter: delimiter, characters: characters, exhausted: source == "", work: binarySearchWork{ctx: ctx, remaining: 4096}}
+	c := StringFieldCursor{
+		source:     source,
+		delimiter:  delimiter,
+		characters: characters,
+		exhausted:  source == "",
+		work:       binarySearchWork{ctx: ctx, remaining: 4096},
+	}
 	if err := ctx.Err(); err != nil {
 		return c, err
 	}

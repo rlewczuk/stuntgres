@@ -60,11 +60,22 @@ func capturePGReplicationSlots(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ReplicationSlotsOID}
-	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.CatalogOwner.Principals) {
+	if in.CatalogOwner == nil ||
+		in.Catalog.CatalogOwner() != in.CatalogOwner ||
+		!RegisteredSource(in.Catalog, in.Source) ||
+		in.Source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != in.Catalog.Epoch() ||
+		in.Ref.Address != address ||
+		!in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: invalid replication slot inventory source")
 	}
 	for i, column := range in.Source.Columns {
-		if column.Usage.Typmod != -1 || column.Usage.Collation.ID != slotInventoryColumns[i].Collation || column.DeclaredDimensions != 0 || !column.Nullable || !column.NullabilityKnown {
+		if column.Usage.Typmod != -1 ||
+			column.Usage.Collation.ID != slotInventoryColumns[i].Collation ||
+			column.DeclaredDimensions != 0 ||
+			!column.Nullable ||
+			!column.NullabilityKnown {
 			return nil, fmt.Errorf("stuntgres: invalid replication slot inventory attribute")
 		}
 	}
@@ -157,7 +168,29 @@ func slotInventoryViewParts(pretty bool) []builtinViewPart {
 	}
 	parts = append(parts, viewText(")\n     LEFT JOIN "), viewClass("pg_database"), viewText(" "), viewIdentifier("d"))
 	if pretty {
-		return append(parts, viewText(" ON "), viewIdentifier("l"), viewText("."), viewIdentifier("datoid"), viewText(" = "), viewIdentifier("d"), viewText("."), viewIdentifier("oid"), viewText(";"))
+		return append(
+			parts,
+			viewText(" ON "),
+			viewIdentifier("l"),
+			viewText("."),
+			viewIdentifier("datoid"),
+			viewText(" = "),
+			viewIdentifier("d"),
+			viewText("."),
+			viewIdentifier("oid"),
+			viewText(";"),
+		)
 	}
-	return append(parts, viewText(" ON (("), viewIdentifier("l"), viewText("."), viewIdentifier("datoid"), viewText(" = "), viewIdentifier("d"), viewText("."), viewIdentifier("oid"), viewText(")));"))
+	return append(
+		parts,
+		viewText(" ON (("),
+		viewIdentifier("l"),
+		viewText("."),
+		viewIdentifier("datoid"),
+		viewText(" = "),
+		viewIdentifier("d"),
+		viewText("."),
+		viewIdentifier("oid"),
+		viewText(")));"),
+	)
 }

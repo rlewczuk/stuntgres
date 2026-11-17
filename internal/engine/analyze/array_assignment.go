@@ -58,7 +58,14 @@ func (b *Binder) BindArrayTarget(column catalog.Column, raw []parser.ArraySubscr
 		}
 		return nil, err
 	}
-	return &plan.ArrayAssignmentTarget{Node: plan.SubscriptExpr{Subscripts: subs, Slice: slice}, Container: column.Usage, Destination: arrayTargetUsage(column.Usage, raw, nil), Reapply: coercionPlan, Name: column.Name, Pos: pos}, nil
+	return &plan.ArrayAssignmentTarget{
+		Node:        plan.SubscriptExpr{Subscripts: subs, Slice: slice},
+		Container:   column.Usage,
+		Destination: arrayTargetUsage(column.Usage, raw, nil),
+		Reapply:     coercionPlan,
+		Name:        column.Name,
+		Pos:         pos,
+	}, nil
 }
 
 func (b *Binder) arrayAssignmentDiagnostic(t *plan.ArrayAssignmentTarget, err error, source *sqltype.Descriptor) error {
@@ -131,14 +138,23 @@ func (b *Binder) BindAssignmentTarget(column catalog.Column, steps []parser.Targ
 
 // FieldSelect has no expression location in PostgreSQL. Keep that container
 // location separate from the assignment head used by coercion diagnostics.
-func (b *Binder) bindAssignmentTargetPath(column catalog.Column, steps []parser.TargetStep, pos, containerPos parser.Position, rootName string) (*plan.ArrayAssignmentTarget, error) {
+func (b *Binder) bindAssignmentTargetPath(
+	column catalog.Column,
+	steps []parser.TargetStep,
+	pos, containerPos parser.Position,
+	rootName string,
+) (*plan.ArrayAssignmentTarget, error) {
 	if field := steps[0].Field; field != nil {
 		shape := column.Usage.Type.BaseType()
 		if !shape.IsComposite() {
 			if b.PL != nil {
 				return nil, sqlstate.New("42703", fmt.Sprintf("record %q has no field %q", rootName, field.Text))
 			}
-			return nil, expr.ErrorAt("42804", fmt.Sprintf("cannot assign to field %q of column %q because its type %s is not a composite type", field.Text, column.Name, b.DiagnosticTypeName(shape)), pos)
+			return nil, expr.ErrorAt(
+				"42804",
+				fmt.Sprintf("cannot assign to field %q of column %q because its type %s is not a composite type", field.Text, column.Name, b.DiagnosticTypeName(shape)),
+				pos,
+			)
 		}
 		for i := range shape.CompositeLen() {
 			member := shape.CompositeMember(i)
@@ -149,7 +165,14 @@ func (b *Binder) bindAssignmentTargetPath(column catalog.Column, steps []parser.
 			if err != nil {
 				return nil, err
 			}
-			target := &plan.ArrayAssignmentTarget{Container: column.Usage, Destination: member.Usage, Reapply: reapply, Name: member.Name, Pos: pos, Attribute: member.Attribute}
+			target := &plan.ArrayAssignmentTarget{
+				Container:   column.Usage,
+				Destination: member.Usage,
+				Reapply:     reapply,
+				Name:        member.Name,
+				Pos:         pos,
+				Attribute:   member.Attribute,
+			}
 			if len(steps) > 1 {
 				target.Next, err = b.bindAssignmentTargetPath(catalog.Column{Name: member.Name, Usage: member.Usage}, steps[1:], pos, parser.Position{}, rootName)
 				if err != nil {
@@ -162,7 +185,11 @@ func (b *Binder) bindAssignmentTargetPath(column catalog.Column, steps []parser.
 		if b.PL != nil {
 			return nil, sqlstate.New("42703", fmt.Sprintf("record %q has no field %q", rootName, field.Text))
 		}
-		return nil, expr.ErrorAt("42703", fmt.Sprintf("cannot assign to field %q of column %q because there is no such column in data type %s", field.Text, column.Name, b.DiagnosticTypeName(shape)), pos)
+		return nil, expr.ErrorAt(
+			"42703",
+			fmt.Sprintf("cannot assign to field %q of column %q because there is no such column in data type %s", field.Text, column.Name, b.DiagnosticTypeName(shape)),
+			pos,
+		)
 	}
 	var storage [6]parser.ArraySubscript
 	count := 0

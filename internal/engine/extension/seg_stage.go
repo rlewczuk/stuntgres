@@ -54,10 +54,30 @@ func (p *SegProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 		return err
 	}
 	acl, synthetic := stage.CreationTypeACL(owner, ext.TargetNamespace)
-	if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             typ,
+			ObjectNamespace:     ext.TargetNamespace,
+			Extension:           ext.Address(),
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 acl,
+			ACLSyntheticDefault: synthetic,
+			Array:               array.ID(),
+		},
+	); err != nil {
 		return err
 	}
-	if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     ext.TargetNamespace,
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+			ACLSyntheticDefault: true,
+		},
+	); err != nil {
 		return err
 	}
 	for i := range 2 {
@@ -69,7 +89,21 @@ func (p *SegProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriza
 		if i == 1 {
 			name, signature, result = "seg_out", segSignature(typ.ID()), 2275
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[i+1], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [2]string{"seg_in", "seg_out"}[i]}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[i+1],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [2]string{"seg_in", "seg_out"}[i]},
+			Implementation:  p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/seg", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))

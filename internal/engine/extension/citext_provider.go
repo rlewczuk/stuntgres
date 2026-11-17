@@ -38,11 +38,24 @@ func (p *citextProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		return invalid()
 	}
 	base, ok := v.Type(ext.Members[0])
-	if !ok || base.SQLType == nil || base.Address() != ext.Members[0] || !base.SQLType.IsCitext() || base.Extension != ext.Address() || base.ObjectRevision == 0 || base.Array == 0 {
+	if !ok ||
+		base.SQLType == nil ||
+		base.Address() != ext.Members[0] ||
+		!base.SQLType.IsCitext() ||
+		base.Extension != ext.Address() ||
+		base.ObjectRevision == 0 ||
+		base.Array == 0 {
 		return invalid()
 	}
 	array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
-	if !ok || array.SQLType == nil || !array.SQLType.IsArray() || array.SQLType.Concrete() || array.SQLType.Element() != base.SQLType || array.Namespace() != base.Namespace() || array.Owner != base.Owner || array.Extension != (ids.ObjectAddress{}) {
+	if !ok ||
+		array.SQLType == nil ||
+		!array.SQLType.IsArray() ||
+		array.SQLType.Concrete() ||
+		array.SQLType.Element() != base.SQLType ||
+		array.Namespace() != base.Namespace() ||
+		array.Owner != base.Owner ||
+		array.Extension != (ids.ObjectAddress{}) {
 		return invalid()
 	}
 	if err := validateRegisteredType(v, array); err != nil {

@@ -20,7 +20,13 @@ type SchemaHost interface {
 	// StageSchemaTable stages one CREATE TABLE element of CREATE SCHEMA in
 	// namespace, owned by owner. It analyzes the element as owner with
 	// namespace first in the path, on its own copy of auth.
-	StageSchemaTable(auth ddl.Authority, namespace ids.ObjectAddress, owner authorization.PrincipalRef, table *parser.CreateTable, input sqltype.InputEnvironment) error
+	StageSchemaTable(
+		auth ddl.Authority,
+		namespace ids.ObjectAddress,
+		owner authorization.PrincipalRef,
+		table *parser.CreateTable,
+		input sqltype.InputEnvironment,
+	) error
 	// StageSchemaDependents stages the drop of schemas with their relations
 	// and other dependent objects through the engine's dependency closure.
 	StageSchemaDependents(auth ddl.Authority, schemas []*catalog.Namespace, relations []*catalog.Relation, others []catalog.Descriptor, cascade bool) error

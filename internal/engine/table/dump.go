@@ -90,7 +90,13 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 		}
 		ordinal++
 		if t.GinReplay {
-			record := index.GinDumpRow{Schema: t.Schema, Table: t.Name, Ordinal: ordinal, ReplaySchema: catalogView.Get(destination.Namespace()).Name(), ReplayTable: destination.Name()}
+			record := index.GinDumpRow{
+				Schema:       t.Schema,
+				Table:        t.Name,
+				Ordinal:      ordinal,
+				ReplaySchema: catalogView.Get(destination.Namespace()).Name(),
+				ReplayTable:  destination.Name(),
+			}
 			comment, err := index.EncodeGinRow(record)
 			if err != nil {
 				return err
@@ -177,7 +183,16 @@ func (t *DumpRelation) EmitRows(ctx context.Context, catalogView catalog.Read, e
 				node := typedef.DomainReplayNode{Kind: "seg", Seg: &payload}
 				replayCells = append(replayCells, typedef.DomainReplayCell{Column: t.Columns[i].Name, Value: &node})
 				literal, err = destination.SQLLiteral(ctx, v)
-			} else if destination.IsDomain() && (base == sqltype.Int4Range || base == sqltype.Int8Range || base == sqltype.NumRange || base == sqltype.DateRange || base == sqltype.TimestampRange || base == sqltype.TimestamptzRange || base == sqltype.Int4Multirange || base == sqltype.Int8Multirange || base == sqltype.NumMultirange) {
+			} else if destination.IsDomain() &&
+				(base == sqltype.Int4Range ||
+					base == sqltype.Int8Range ||
+					base == sqltype.NumRange ||
+					base == sqltype.DateRange ||
+					base == sqltype.TimestampRange ||
+					base == sqltype.TimestamptzRange ||
+					base == sqltype.Int4Multirange ||
+					base == sqltype.Int8Multirange ||
+					base == sqltype.NumMultirange) {
 				// The INSERT destination reconstructs the domain via ordinary
 				// contextual input without unsupported range/multirange casts;
 				// non-contextual stored expressions keep regobj.Literal.

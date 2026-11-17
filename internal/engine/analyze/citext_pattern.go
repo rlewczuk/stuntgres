@@ -57,7 +57,15 @@ func (b *Binder) bindSelectedCitextPattern(raw parser.FunctionExpr, selected sql
 		return nil, err
 	}
 	result := b.Type(sqltype.Bool)
-	comparison, err := sqltype.BindCitextPattern(kind, args[0].ResultUsage(), args[1].ResultUsage(), result.Usage(), b.Type(sqltype.Text).Usage(), input.Usage.Collation, input.CollationConflict)
+	comparison, err := sqltype.BindCitextPattern(
+		kind,
+		args[0].ResultUsage(),
+		args[1].ResultUsage(),
+		result.Usage(),
+		b.Type(sqltype.Text).Usage(),
+		input.Usage.Collation,
+		input.CollationConflict,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -65,5 +73,15 @@ func (b *Binder) bindSelectedCitextPattern(raw parser.FunctionExpr, selected sql
 	info.RoutineReference = p
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address())
 	b.dependency(ref, p.Revision())
-	return plan.CitextPatternExpr{Info: info, Ref: ref, Args: args, Pattern: comparison, Text: b.Type(sqltype.Text).Usage(), Kind: kind, Namespace: view.Get(p.Namespace()).Name(), Collation: input.Usage.Collation, Indeterminate: input.CollationConflict}, nil
+	return plan.CitextPatternExpr{
+		Info:          info,
+		Ref:           ref,
+		Args:          args,
+		Pattern:       comparison,
+		Text:          b.Type(sqltype.Text).Usage(),
+		Kind:          kind,
+		Namespace:     view.Get(p.Namespace()).Name(),
+		Collation:     input.Usage.Collation,
+		Indeterminate: input.CollationConflict,
+	}, nil
 }

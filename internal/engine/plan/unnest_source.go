@@ -49,7 +49,11 @@ func (e UnnestExpr) AdvanceSource(ctx context.Context, evaluation expr.Context, 
 	if evaluation == nil || e.RoutineReference != e.Procedure {
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing intagg value-per-call authority")
 	}
-	body, err := evaluation.FunctionEnterRoutine(e.RoutineReference, e.RoutineRecipeReference, expr.RoutineBodyInputs{Count: 1, First: cursor.Value.Type(), HasNull: cursor.Value.IsNull(), Occurrence: e.Occurrence, Source: e.Source})
+	body, err := evaluation.FunctionEnterRoutine(
+		e.RoutineReference,
+		e.RoutineRecipeReference,
+		expr.RoutineBodyInputs{Count: 1, First: cursor.Value.Type(), HasNull: cursor.Value.IsNull(), Occurrence: e.Occurrence, Source: e.Source},
+	)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err

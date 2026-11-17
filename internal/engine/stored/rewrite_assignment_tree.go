@@ -14,7 +14,14 @@ import (
 // Assignment paths are immutable analyzed destinations, separate from RHS roots.
 // Keep sparse target ordinals and chain/dimension order; no execution state or
 // presentation spelling participates in this projection.
-func appendRewriteAssignmentTargets(ctx context.Context, out *strings.Builder, owner string, relation *catalog.Relation, slots []int, targets []*plan.ArrayAssignmentTarget) error {
+func appendRewriteAssignmentTargets(
+	ctx context.Context,
+	out *strings.Builder,
+	owner string,
+	relation *catalog.Relation,
+	slots []int,
+	targets []*plan.ArrayAssignmentTarget,
+) error {
 	for ordinal, target := range targets {
 		if err := ctx.Err(); err != nil {
 			return err

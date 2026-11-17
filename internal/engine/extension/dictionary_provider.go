@@ -19,11 +19,21 @@ func dictionaryError(code, message string) error {
 }
 
 func SimpleTemplate(d *catalog.TSTemplate) bool {
-	return d != nil && d.Address() == (ids.ObjectAddress{ClassID: ids.TSTemplateClassID, ObjectID: 3727}) && d.Implementation == nil && d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3725}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3726})
+	return d != nil &&
+		d.Address() == (ids.ObjectAddress{ClassID: ids.TSTemplateClassID, ObjectID: 3727}) &&
+		d.Implementation == nil &&
+		d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3725}) &&
+		d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3726})
 }
 
 // CompileDictionary compiles immutable execution state before catalog publication.
-func CompileDictionary(ctx context.Context, view catalog.Read, template *catalog.TSTemplate, options []catalog.DictionaryOption, files *tsdict.DictionaryFiles) (catalog.DictionaryRuntime, error) {
+func CompileDictionary(
+	ctx context.Context,
+	view catalog.Read,
+	template *catalog.TSTemplate,
+	options []catalog.DictionaryOption,
+	files *tsdict.DictionaryFiles,
+) (catalog.DictionaryRuntime, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -268,7 +278,11 @@ func validateDictionary(v catalog.Read, d *catalog.TSDictionary) error {
 		}
 		if d.Implementation != nil || d.Origin != nil {
 			installation, installed := catalog.OriginInstallation(d)
-			if !installed || DictIntDictionaryProviderOf(d) != StockDictInt || d.Origin.Declaration != 3 || installation.Implementation != StockDictInt || !catalog.SameInstallation(template, installation) {
+			if !installed ||
+				DictIntDictionaryProviderOf(d) != StockDictInt ||
+				d.Origin.Declaration != 3 ||
+				installation.Implementation != StockDictInt ||
+				!catalog.SameInstallation(template, installation) {
 				return InvalidProviderDescriptor()
 			}
 		}
@@ -280,7 +294,11 @@ func validateDictionary(v catalog.Read, d *catalog.TSDictionary) error {
 		}
 		if d.Implementation != nil || d.Origin != nil {
 			installation, installed := catalog.OriginInstallation(d)
-			if !installed || DictXsynDictionaryProviderOf(d) != StockDictXsyn || d.Origin.Declaration != 3 || installation.Implementation != StockDictXsyn || !catalog.SameInstallation(template, installation) {
+			if !installed ||
+				DictXsynDictionaryProviderOf(d) != StockDictXsyn ||
+				d.Origin.Declaration != 3 ||
+				installation.Implementation != StockDictXsyn ||
+				!catalog.SameInstallation(template, installation) {
 				return InvalidProviderDescriptor()
 			}
 		}
@@ -292,7 +310,12 @@ func validateDictionary(v catalog.Read, d *catalog.TSDictionary) error {
 			return InvalidProviderDescriptor()
 		}
 		installation, installed := catalog.OriginInstallation(d)
-		if d.Implementation != nil && (!installed || UnaccentDictionaryProviderOf(d) != StockUnaccent || d.Origin.Declaration != 5 || installation.Implementation != StockUnaccent || !catalog.SameInstallation(template, installation)) {
+		if d.Implementation != nil &&
+			(!installed ||
+				UnaccentDictionaryProviderOf(d) != StockUnaccent ||
+				d.Origin.Declaration != 5 ||
+				installation.Implementation != StockUnaccent ||
+				!catalog.SameInstallation(template, installation)) {
 			return InvalidProviderDescriptor()
 		}
 	} else if capability == 5 {

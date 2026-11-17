@@ -97,7 +97,12 @@ func (m *ViewQueryRemapper) transitionExpression(old expr.Expr, source, destinat
 		return nil, fmt.Errorf("stuntgres: mismatched transition formal namespace")
 	}
 	for i := range source {
-		if source[i].Type == nil || !source[i].Type.Concrete() || !source[i].Valid() || destination[i].Type == nil || !destination[i].Type.Concrete() || !destination[i].Valid() {
+		if source[i].Type == nil ||
+			!source[i].Type.Concrete() ||
+			!source[i].Valid() ||
+			destination[i].Type == nil ||
+			!destination[i].Type.Concrete() ||
+			!destination[i].Valid() {
 			return nil, fmt.Errorf("stuntgres: invalid transition formal usage")
 		}
 	}
@@ -133,12 +138,25 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 	}
 	invalid := func() error { return fmt.Errorf("stuntgres: mismatched transition frame specialization") }
 	inputs, err := routine.AggregateSignature(read, p.Aggregate.Signature)
-	if err != nil || len(p.Inputs) == 0 || p.Inputs[0] != p.StateUsage || p.StateUsage.Type == nil || (!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == 2281 && p.StateUsage == p.StateUsage.Type.Usage())) || p.StateUsage.Type.ID() != sqltype.ID(stateID) || p.Result.Type == nil || !p.Result.Valid() || p.Result.Type.ID() != sqltype.ID(p.Aggregate.Result) {
+	if err != nil ||
+		len(p.Inputs) == 0 ||
+		p.Inputs[0] != p.StateUsage ||
+		p.StateUsage.Type == nil ||
+		(!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == 2281 && p.StateUsage == p.StateUsage.Type.Usage())) ||
+		p.StateUsage.Type.ID() != sqltype.ID(stateID) ||
+		p.Result.Type == nil ||
+		!p.Result.Valid() ||
+		p.Result.Type.ID() != sqltype.ID(p.Aggregate.Result) {
 		return invalid()
 	}
 	stateType, stateFound := read.LookupType(sqltype.ID(stateID))
 	resultType, resultFound := read.LookupType(sqltype.ID(p.Aggregate.Result))
-	if !stateFound || !resultFound || p.StateUsage.Type != stateType || p.Result.Type != resultType || p.Support == nil || p.Support.Address().ObjectID != p.Aggregate.Aggregate.Definition.Functions[supportSlot] {
+	if !stateFound ||
+		!resultFound ||
+		p.StateUsage.Type != stateType ||
+		p.Result.Type != resultType ||
+		p.Support == nil ||
+		p.Support.Address().ObjectID != p.Aggregate.Aggregate.Definition.Functions[supportSlot] {
 		return invalid()
 	}
 	currentSupport, found := read.Procedure(p.Support.Address())
@@ -202,7 +220,8 @@ func validateTransitionFrame(read catalog.Read, p *exec.TransitionAggregate) err
 		}
 	}
 	if p.Final != nil {
-		if p.Final.Address().ObjectID != p.Aggregate.Aggregate.Definition.Functions[finalSlot] || p.ContextSupport == nil && len(p.FinalConversions) != len(p.FinalFormals) {
+		if p.Final.Address().ObjectID != p.Aggregate.Aggregate.Definition.Functions[finalSlot] ||
+			p.ContextSupport == nil && len(p.FinalConversions) != len(p.FinalFormals) {
 			return invalid()
 		}
 		currentFinal, found := read.Procedure(p.Final.Address())
@@ -282,7 +301,9 @@ func ExpressionDescriptorsChanged(view catalog.Read, d *catalog.Relation, typ fu
 		for _, condition := range []*Policy{PolicyOf(policy.Using), PolicyOf(policy.Check)} {
 			if condition != nil {
 				expression(condition.expression)
-				changed = changed || analyze.QueryDescriptorsChanged(condition.presentation.query.Root, typ) || analyze.QueryRoutineDeclarationsChanged(view, condition.presentation.query.Root)
+				changed = changed ||
+					analyze.QueryDescriptorsChanged(condition.presentation.query.Root, typ) ||
+					analyze.QueryRoutineDeclarationsChanged(view, condition.presentation.query.Root)
 				for _, usage := range condition.presentation.castUsages {
 					changed = changed || usage.Type != typ(usage.Type)
 				}
@@ -450,7 +471,14 @@ func (m *ViewQueryRemapper) cycle(old *plan.CycleRecipe) (*plan.CycleRecipe, err
 		return nil, ids.ErrCatalogReplaced
 	}
 	usage := copy.Mark.ResultUsage()
-	copy.Inequality, err = sqltype.BindComparisonPredicate(sqltype.CompareNotEqual, usage.Type, usage.Type, boolean, usage.Collation, copy.Mark.CollationIndeterminate())
+	copy.Inequality, err = sqltype.BindComparisonPredicate(
+		sqltype.CompareNotEqual,
+		usage.Type,
+		usage.Type,
+		boolean,
+		usage.Collation,
+		copy.Mark.CollationIndeterminate(),
+	)
 	if err != nil {
 		return nil, err
 	}

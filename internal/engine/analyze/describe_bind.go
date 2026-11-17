@@ -18,7 +18,19 @@ import (
 // Describe binds one statement: the single entry point behind the root
 // wrappers describe, describeWithRule and describeScoped. closed marks SQL
 // routine bodies whose formals are fixed; initial seeds parameter types.
-func Describe(ctx context.Context, host Host, stmt parser.Statement, auth Authority, requiredRef ids.ObjectRef, input sqltype.InputEnvironment, expected Expected, admission *LockAdmission, rule *RuleNamespace, closed bool, initial ...[]sqltype.Usage) (Binding, error) {
+func Describe(
+	ctx context.Context,
+	host Host,
+	stmt parser.Statement,
+	auth Authority,
+	requiredRef ids.ObjectRef,
+	input sqltype.InputEnvironment,
+	expected Expected,
+	admission *LockAdmission,
+	rule *RuleNamespace,
+	closed bool,
+	initial ...[]sqltype.Usage,
+) (Binding, error) {
 	return describe(ctx, host, stmt, auth, requiredRef, input, expected, admission, rule, closed, nil, "", sqltype.CollationRef{}, nil, nil, initial...)
 }
 
@@ -37,10 +49,37 @@ type DescribeRoutineInput struct {
 
 // DescribeRoutine shares all ordinary binding with an explicit lexical frame.
 func DescribeRoutine(ctx context.Context, host Host, in DescribeRoutineInput) (Binding, error) {
-	return describe(ctx, host, in.Stmt, in.Auth, in.RequiredRef, in.Input, in.Expected, in.Admission, nil, true, in.Definition, in.Name, in.InputCollation, nil, nil, in.Definition.Inputs)
+	return describe(
+		ctx,
+		host,
+		in.Stmt,
+		in.Auth,
+		in.RequiredRef,
+		in.Input,
+		in.Expected,
+		in.Admission,
+		nil,
+		true,
+		in.Definition,
+		in.Name,
+		in.InputCollation,
+		nil,
+		nil,
+		in.Definition.Inputs,
+	)
 }
 
-func DescribePL(ctx context.Context, host Host, stmt parser.Statement, auth Authority, requiredRef ids.ObjectRef, input sqltype.InputEnvironment, admission *LockAdmission, frame *proc.PLFrame, target *PLAssignment) (Binding, error) {
+func DescribePL(
+	ctx context.Context,
+	host Host,
+	stmt parser.Statement,
+	auth Authority,
+	requiredRef ids.ObjectRef,
+	input sqltype.InputEnvironment,
+	admission *LockAdmission,
+	frame *proc.PLFrame,
+	target *PLAssignment,
+) (Binding, error) {
 	formals := make([]sqltype.Usage, frame.Program.FormalCount)
 	for i := range formals {
 		formals[i] = frame.Usage(i)
@@ -52,7 +91,24 @@ func DescribePL(ctx context.Context, host Host, stmt parser.Statement, auth Auth
 	return binding, err
 }
 
-func describe(ctx context.Context, host Host, stmt parser.Statement, auth Authority, requiredRef ids.ObjectRef, input sqltype.InputEnvironment, expected Expected, admission *LockAdmission, rule *RuleNamespace, closed bool, definition *proc.Definition, name string, inputCollation sqltype.CollationRef, lexical *proc.PLFrame, plTarget *PLAssignment, initial ...[]sqltype.Usage) (Binding, error) {
+func describe(
+	ctx context.Context,
+	host Host,
+	stmt parser.Statement,
+	auth Authority,
+	requiredRef ids.ObjectRef,
+	input sqltype.InputEnvironment,
+	expected Expected,
+	admission *LockAdmission,
+	rule *RuleNamespace,
+	closed bool,
+	definition *proc.Definition,
+	name string,
+	inputCollation sqltype.CollationRef,
+	lexical *proc.PLFrame,
+	plTarget *PLAssignment,
+	initial ...[]sqltype.Usage,
+) (Binding, error) {
 	b := Binding{}
 	binder := NewBinder(ctx, host, input, expected)
 	binder.PL = lexical

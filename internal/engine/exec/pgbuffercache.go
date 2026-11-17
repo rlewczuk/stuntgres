@@ -20,7 +20,10 @@ func (c *Context) OpenPgBuffercache(n plan.InstalledPgBuffercacheExpr) (expr.Sou
 		return expr.SourceCursor{}, err
 	}
 	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.RoutineReference != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
+	if n.Procedure == nil ||
+		n.RoutineReference != n.Procedure ||
+		n.Ref.Address != n.Procedure.Address() ||
+		!preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: invalid installed pg_buffercache reference")
 	}
 	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
@@ -107,7 +110,13 @@ func (c *Context) pgBuffercacheRows(n plan.InstalledPgBuffercacheExpr) (expr.Sou
 		}
 		expected := shape.CompositeMember(i).Usage.Type
 		if expected != actual {
-			return expr.SourceCursor{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: "function return row and query-specified return row do not match", Detail: fmt.Sprintf("Returned type %s at ordinal position %d, but query expects %s.", actual.DiagnosticName(), i+1, expected.DiagnosticName())}
+			return expr.SourceCursor{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42804",
+				Message:             "function return row and query-specified return row do not match",
+				Detail:              fmt.Sprintf("Returned type %s at ordinal position %d, but query expects %s.", actual.DiagnosticName(), i+1, expected.DiagnosticName()),
+			}
 		}
 	}
 	host := c.LiveHost()

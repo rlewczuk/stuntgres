@@ -27,7 +27,14 @@ func captureInfoSchemata(in Input) ([][]sqltype.Value, error) {
 	name, nameOK := in.Catalog.LookupType(sqltype.Name)
 	characterData, characterDataOK := in.Catalog.LookupType(13246)
 	varchar, varcharOK := in.Catalog.LookupType(sqltype.VarChar)
-	if !identifierOK || !nameOK || !identifier.IsDomain() || identifier.BaseType() != name || !characterDataOK || !varcharOK || !characterData.IsDomain() || characterData.BaseType() != varchar {
+	if !identifierOK ||
+		!nameOK ||
+		!identifier.IsDomain() ||
+		identifier.BaseType() != name ||
+		!characterDataOK ||
+		!varcharOK ||
+		!characterData.IsDomain() ||
+		characterData.BaseType() != varchar {
 		return nil, fmt.Errorf("stuntgres: invalid schemata domains")
 	}
 	for i, column := range in.Source.Columns {
@@ -90,7 +97,18 @@ func captureInfoSchemata(in Input) ([][]sqltype.Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, []sqltype.Value{catalogName, schemaName, ownerName, sqltype.Null(identifier), sqltype.Null(identifier), sqltype.Null(identifier), sqltype.Null(characterData)})
+		rows = append(
+			rows,
+			[]sqltype.Value{
+				catalogName,
+				schemaName,
+				ownerName,
+				sqltype.Null(identifier),
+				sqltype.Null(identifier),
+				sqltype.Null(identifier),
+				sqltype.Null(characterData),
+			},
+		)
 	}
 	if err := in.Context.Err(); err != nil {
 		return nil, err

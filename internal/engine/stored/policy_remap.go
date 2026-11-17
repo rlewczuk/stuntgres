@@ -9,12 +9,29 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func RemapPolicies(view catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, procedure catalog.ProcedureRemapper) (*catalog.Relation, error) {
+func RemapPolicies(
+	view catalog.Read,
+	d *catalog.Relation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+) (*catalog.Relation, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
 	return remapPolicies(view, d, mapping, ref, typ, collation, procedure, nil)
 }
 
-func remapPolicies(view catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, procedure catalog.ProcedureRemapper, refresh dependencyRefresh) (*catalog.Relation, error) {
+func remapPolicies(
+	view catalog.Read,
+	d *catalog.Relation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+	refresh dependencyRefresh,
+) (*catalog.Relation, error) {
 	if len(d.Security.Policies) == 0 {
 		return d, nil
 	}

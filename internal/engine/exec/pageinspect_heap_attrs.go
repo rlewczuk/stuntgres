@@ -68,7 +68,14 @@ func (c *Context) evalHeapTupleSplit(n plan.InstalledPageinspectExpr) (sqltype.V
 	return c.splitHeapLayout(n, layout, raw, detoast, columns, n.Usage.Type)
 }
 
-func (c *Context) splitHeapLayout(n plan.InstalledPageinspectExpr, layout sqltype.HeapTupleLayout, raw string, detoast bool, columns []sqltype.HeapStoredColumn, array *sqltype.Descriptor) (sqltype.Value, error) {
+func (c *Context) splitHeapLayout(
+	n plan.InstalledPageinspectExpr,
+	layout sqltype.HeapTupleLayout,
+	raw string,
+	detoast bool,
+	columns []sqltype.HeapStoredColumn,
+	array *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	value, err := layout.Split(c.Context, raw, detoast, columns, array)
 	var reference *sqltype.HeapToastReference
 	if errors.As(err, &reference) {
@@ -321,7 +328,12 @@ type heapAttrsNativeBody struct {
 	token               sqltype.RoutineBodyToken
 }
 
-func (b *heapAttrsNativeBody) call(n plan.InstalledPageinspectExpr, p *catalog.Procedure, info expr.Info, member string) (plan.InstalledPageinspectExpr, error) {
+func (b *heapAttrsNativeBody) call(
+	n plan.InstalledPageinspectExpr,
+	p *catalog.Procedure,
+	info expr.Info,
+	member string,
+) (plan.InstalledPageinspectExpr, error) {
 	auth, _, err := RoutineInvocationAuthority(&b.Context)
 	if err != nil {
 		return n, err

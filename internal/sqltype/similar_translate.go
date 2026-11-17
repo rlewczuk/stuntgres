@@ -20,7 +20,13 @@ func translateSimilarBudget(ctx context.Context, pattern, escape string, limit i
 	if escape != "" {
 		_, n := utf8.DecodeRuneInString(escape)
 		if n != len(escape) {
-			return "", &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22025", Message: "invalid escape string", Hint: "Escape string must be empty or one character."}
+			return "", &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22025",
+				Message:             "invalid escape string",
+				Hint:                "Escape string must be empty or one character.",
+			}
 		}
 	}
 	// Count first: the checked exact capacity precedes the only allocation.

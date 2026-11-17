@@ -29,7 +29,11 @@ func resolvePLControl(raw *parser.PLTransfer, pos parser.Position, scopes []*PLB
 		return block.Control, nil
 	}
 	if raw.Label.Text != "" {
-		return nil, parser.PLPositionError("42601", fmt.Sprintf(`there is no label "%s" attached to any block or loop enclosing this statement`, raw.Label.Text), raw.Label.Pos)
+		return nil, parser.PLPositionError(
+			"42601",
+			fmt.Sprintf(`there is no label "%s" attached to any block or loop enclosing this statement`, raw.Label.Text),
+			raw.Label.Pos,
+		)
 	}
 	message := "EXIT cannot be used outside a loop, unless it has a label"
 	if raw.Continue {

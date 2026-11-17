@@ -95,7 +95,13 @@ func EventTriggerOwnershipEligibility(view View, env Environment, d *catalog.Eve
 		return err
 	}
 	if !successor.Superuser {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to change owner of event trigger "%s"`, d.Name()), Hint: "The owner of an event trigger must be a superuser."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42501",
+			Message:             fmt.Sprintf(`permission denied to change owner of event trigger "%s"`, d.Name()),
+			Hint:                "The owner of an event trigger must be a superuser.",
+		}
 	}
 	return nil
 }
@@ -113,9 +119,15 @@ func OwnershipRoot(view catalog.Read, d catalog.Descriptor, operatorSeeded func(
 	case *catalog.ForeignObject:
 		return t.Address().ClassID != ids.ForeignMappingClassID || t.MappedRole != (authorization.PrincipalRef{})
 	case *catalog.Namespace:
-		return t.Temporary == (ids.SessionToken{}) && t.Address().ObjectID != ids.PGCatalogNamespaceOID && t.Address().ObjectID != ids.PGToastNamespaceOID && t.Address().ObjectID != 13229
+		return t.Temporary == (ids.SessionToken{}) &&
+			t.Address().ObjectID != ids.PGCatalogNamespaceOID &&
+			t.Address().ObjectID != ids.PGToastNamespaceOID &&
+			t.Address().ObjectID != 13229
 	case *catalog.Relation:
-		return t.RelationKind != catalog.CatalogRelation && t.RelationKind != catalog.IndexRelation && t.RelationKind != catalog.CompositeRelation && (t.Sequence == nil || t.Sequence.Owned == (ids.ObjectAddress{}))
+		return t.RelationKind != catalog.CatalogRelation &&
+			t.RelationKind != catalog.IndexRelation &&
+			t.RelationKind != catalog.CompositeRelation &&
+			(t.Sequence == nil || t.Sequence.Owned == (ids.ObjectAddress{}))
 	case *catalog.Type:
 		if !t.SQLType.IsUserDefined() || t.SQLType.IsArray() || t.SQLType.IsMultirange() {
 			return false

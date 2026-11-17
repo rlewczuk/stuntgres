@@ -18,7 +18,11 @@ import (
 // default ACL records it changes. A nil record restores the key's baseline.
 // The records carry no OID yet; keys whose record would not change are left
 // out.
-func DefaultPrivilegesPlan(ctx context.Context, view access.View, s *parser.AlterDefaultPrivileges) (map[catalog.DefaultACLKey]*catalog.DefaultACLRecord, error) {
+func DefaultPrivilegesPlan(
+	ctx context.Context,
+	view access.View,
+	s *parser.AlterDefaultPrivileges,
+) (map[catalog.DefaultACLKey]*catalog.DefaultACLRecord, error) {
 	var creators []parser.RoleSpec
 	var schemas []parser.Identifier
 	for _, option := range s.Options {
@@ -31,7 +35,13 @@ func DefaultPrivilegesPlan(ctx context.Context, view access.View, s *parser.Alte
 			schemas = option.Schemas
 		}
 		if duplicate {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "conflicting or redundant options", Position: strconv.Itoa(option.Pos.Offset + 1)}
+			return nil, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42601",
+				Message:             "conflicting or redundant options",
+				Position:            strconv.Itoa(option.Pos.Offset + 1),
+			}
 		}
 	}
 	grantees := make([]authorization.ACLGrantee, len(s.Grantees))

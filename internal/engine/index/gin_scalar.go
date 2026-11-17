@@ -11,7 +11,14 @@ import (
 // GinScalarCandidates selects exact/range dictionary postings from both genuine
 // portions. A sole nonempty result remains borrowed; two results are combined
 // by exact physical identity. Visibility and SQL recheck remain source-owned.
-func GinScalarCandidates(ctx context.Context, root *storage.GinRoot, ordinal int, query sqltype.Value, strategy int, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func GinScalarCandidates(
+	ctx context.Context,
+	root *storage.GinRoot,
+	ordinal int,
+	query sqltype.Value,
+	strategy int,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if root == nil || ordinal < 0 || ordinal >= len(root.Columns) || len(root.Pending) != 0 && len(root.Pending) != len(root.Columns) {
 		return nil, fmt.Errorf("stuntgres: invalid GIN scalar probe ordinal")
 	}
@@ -39,7 +46,13 @@ func GinScalarCandidates(ctx context.Context, root *storage.GinRoot, ordinal int
 	return combined, nil
 }
 
-func ginScalarCandidates(ctx context.Context, column storage.GinColumn, query sqltype.Value, strategy int, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func ginScalarCandidates(
+	ctx context.Context,
+	column storage.GinColumn,
+	query sqltype.Value,
+	strategy int,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if !column.Binding.IsScalar() || query.Type() != column.Binding.Usage.Type {
 		return nil, fmt.Errorf("stuntgres: foreign GIN scalar probe")
 	}

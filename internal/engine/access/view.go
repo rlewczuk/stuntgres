@@ -188,7 +188,11 @@ func ClassPrivileges(d catalog.Descriptor) authorization.Privileges {
 	if d.Kind() == ids.AccessMethodObject {
 		return 0
 	}
-	if d.Kind() == ids.TSParserObject || d.Kind() == ids.CastObject || d.Kind() == ids.OperatorObject || d.Kind() == ids.OperatorClassObject || d.Kind() == ids.OperatorFamilyObject {
+	if d.Kind() == ids.TSParserObject ||
+		d.Kind() == ids.CastObject ||
+		d.Kind() == ids.OperatorObject ||
+		d.Kind() == ids.OperatorClassObject ||
+		d.Kind() == ids.OperatorFamilyObject {
 		return 0
 	}
 	if d.Kind() == ids.ExtensionObject || d.Kind() == ids.TSDictionaryObject || d.Kind() == ids.TSTemplateObject || d.Kind() == ids.TSConfigurationObject {
@@ -210,7 +214,15 @@ func ClassPrivileges(d catalog.Descriptor) authorization.Privileges {
 // views that the view's catalog owner does not back, stale epochs, unpaired
 // role reads and descriptors whose owner is not a live principal.
 func (v View) Object(ref ids.ObjectRef) (catalog.Descriptor, error) {
-	if v.CatalogOwner == nil || v.Catalog.CatalogOwner() != v.CatalogOwner || v.Catalog.State() == nil || !v.Roles.BelongsTo(v.CatalogOwner.Principals) || v.Roles != RoleRead(v.CatalogOwner, v.CatalogOwner.Principals, v.Catalog, v.RoleRecord) || v.PairedCatalog != v.Catalog || v.Roles.DatabaseOwner() != v.Catalog.MustDatabase(v.CatalogOwner.DatabaseAddress()).Owner || ref.Domain() != v.CatalogOwner.Domain || ref.Epoch != v.Catalog.Epoch() {
+	if v.CatalogOwner == nil ||
+		v.Catalog.CatalogOwner() != v.CatalogOwner ||
+		v.Catalog.State() == nil ||
+		!v.Roles.BelongsTo(v.CatalogOwner.Principals) ||
+		v.Roles != RoleRead(v.CatalogOwner, v.CatalogOwner.Principals, v.Catalog, v.RoleRecord) ||
+		v.PairedCatalog != v.Catalog ||
+		v.Roles.DatabaseOwner() != v.Catalog.MustDatabase(v.CatalogOwner.DatabaseAddress()).Owner ||
+		ref.Domain() != v.CatalogOwner.Domain ||
+		ref.Epoch != v.Catalog.Epoch() {
 		return nil, fmt.Errorf("stuntgres: foreign or stale authorization object")
 	}
 	d, ok := v.Catalog.Descriptor(ids.ObjectAddress{ClassID: ref.Address.ClassID, ObjectID: ref.Address.ObjectID})
@@ -569,7 +581,15 @@ func ValidateACL(r authorization.Read, d catalog.Descriptor) error {
 			}
 			return r.ValidatePrincipal(t.MappedRole)
 		}
-	case *catalog.PublicationRelation, *catalog.PublicationNamespace, *catalog.AccessMethod, *catalog.Cast, *catalog.Transform, *catalog.TSTemplate, *catalog.TSParser, *catalog.OperatorFamilyOperator, *catalog.OperatorFamilySupport:
+	case *catalog.PublicationRelation,
+		*catalog.PublicationNamespace,
+		*catalog.AccessMethod,
+		*catalog.Cast,
+		*catalog.Transform,
+		*catalog.TSTemplate,
+		*catalog.TSParser,
+		*catalog.OperatorFamilyOperator,
+		*catalog.OperatorFamilySupport:
 		return nil
 	}
 	owner, acl, cols := DescriptorACL(d)

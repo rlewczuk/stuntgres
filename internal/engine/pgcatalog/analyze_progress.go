@@ -74,7 +74,14 @@ func captureAnalyzeProgress(in Input) ([][]sqltype.Value, error) {
 				return err
 			}
 			row[4] = sqltype.String(in.Source.Columns[4].Usage.Type, f.Phase)
-			for i, n := range [...]int64{f.SampleBlocksTotal, f.SampleBlocksScanned, f.ExtendedStatsTotal, f.ExtendedStatsComputed, f.ChildTablesTotal, f.ChildTablesDone} {
+			for i, n := range [...]int64{
+				f.SampleBlocksTotal,
+				f.SampleBlocksScanned,
+				f.ExtendedStatsTotal,
+				f.ExtendedStatsComputed,
+				f.ChildTablesTotal,
+				f.ChildTablesDone,
+			} {
 				row[i+5], err = sqltype.Integer(in.Source.Columns[i+5].Usage.Type, n)
 				if err != nil {
 					return err

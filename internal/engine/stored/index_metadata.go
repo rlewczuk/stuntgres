@@ -45,11 +45,18 @@ func (r ScalarRenderer) indexMetadataRoutine(view catalog.Read, call plan.SQLRou
 		return nil, err
 	}
 	captured := call.Procedure
-	if !slices.Contains(r.CapturedManifest, call.Ref) || !ReferenceEpochValid(view, r.retainedConsumer(), call.Ref) || captured.Owner.ID() == 0 || captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
+	if !slices.Contains(r.CapturedManifest, call.Ref) ||
+		!ReferenceEpochValid(view, r.retainedConsumer(), call.Ref) ||
+		captured.Owner.ID() == 0 ||
+		captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
 		return nil, fmt.Errorf("stuntgres: invalid index metadata routine lifetime")
 	}
 	current, exists := view.Procedure(call.Ref.Address)
-	if !exists || current.Signature != captured.Signature || current.RoutineKind != captured.RoutineKind || current.Result != captured.Result || !call.Signature.ValidFor(current.RoutineDefinition()) {
+	if !exists ||
+		current.Signature != captured.Signature ||
+		current.RoutineKind != captured.RoutineKind ||
+		current.Result != captured.Result ||
+		!call.Signature.ValidFor(current.RoutineDefinition()) {
 		return nil, fmt.Errorf("stuntgres: incompatible index metadata routine declaration")
 	}
 	if _, err := routine.ValidateStoredRoutineDescriptor(view, current); err != nil {

@@ -128,7 +128,13 @@ func PrepareRowPublish(p *RowPublish, domain *ids.Domain, ref ids.TxRef, materia
 		successor := row.Version
 		for prior := row.PrivateHistory; prior != nil; prior = prior.Next {
 			version := prior.Version
-			if version.Row != row.Row || version.Version == 0 || version.Version >= successor || prior.End != 0 || prior.EndFullXID != 0 || version.PrivateHistory != nil || len(version.Values) != len(p.Relation.Columns) {
+			if version.Row != row.Row ||
+				version.Version == 0 ||
+				version.Version >= successor ||
+				prior.End != 0 ||
+				prior.EndFullXID != 0 ||
+				version.PrivateHistory != nil ||
+				len(version.Values) != len(p.Relation.Columns) {
 				return errors.New("stuntgres: invalid retained heap predecessor")
 			}
 			successor = version.Version
@@ -154,7 +160,13 @@ func PrepareRowPublish(p *RowPublish, domain *ids.Domain, ref ids.TxRef, materia
 			}
 		}
 		for id, candidate := range p.Deletion.All() {
-			if candidate.Ref.Domain() != domain || candidate.Ref.Epoch != ref.Epoch() || candidate.Ref.Address != p.Address || id == 0 || id != candidate.Row || candidate.Version == 0 || candidate.Storage != p.Store {
+			if candidate.Ref.Domain() != domain ||
+				candidate.Ref.Epoch != ref.Epoch() ||
+				candidate.Ref.Address != p.Address ||
+				id == 0 ||
+				id != candidate.Row ||
+				candidate.Version == 0 ||
+				candidate.Storage != p.Store {
 				return ids.ErrCatalogReplaced
 			}
 			predecessors := p.Root

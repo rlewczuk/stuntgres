@@ -119,7 +119,15 @@ func AppendQueryTree(ctx context.Context, out *strings.Builder, root Node) error
 			if call.Expression == nil {
 				return fmt.Errorf("stuntgres: missing structural window occurrence")
 			}
-			fmt.Fprintf(out, " {window call %d frame %d slot %d occurrence %d operation %d", i, call.Expression.Frame, call.Expression.Slot, call.Expression.Call, call.Operation)
+			fmt.Fprintf(
+				out,
+				" {window call %d frame %d slot %d occurrence %d operation %d",
+				i,
+				call.Expression.Frame,
+				call.Expression.Slot,
+				call.Expression.Call,
+				call.Operation,
+			)
 			err = appendTreeProcedure(out, call.Routine, call.Procedure)
 			if err == nil {
 				err = appendTreeWindowSpec(ctx, out, call.Spec)
@@ -216,7 +224,15 @@ func AppendQueryTree(ctx context.Context, out *strings.Builder, root Node) error
 		if n == nil {
 			return fmt.Errorf("stuntgres: nil structural query node %T", root)
 		}
-		fmt.Fprintf(out, " occurrence %d frame %d kind %d correlation_prefix %d identity_prefix %t", n.ViewOrdinal, n.Frame, n.Kind, n.CorrelationPrefix, n.CorrelationIdentityPrefix)
+		fmt.Fprintf(
+			out,
+			" occurrence %d frame %d kind %d correlation_prefix %d identity_prefix %t",
+			n.ViewOrdinal,
+			n.Frame,
+			n.Kind,
+			n.CorrelationPrefix,
+			n.CorrelationIdentityPrefix,
+		)
 		appendTreeCorrelations(out, n.Correlations)
 	case *FunctionFromNode:
 		if n == nil {
@@ -380,7 +396,17 @@ func appendTreeSort(ctx context.Context, out *strings.Builder, keys []SortKey) e
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, " {key %d output %d target %d slot %d cache %d desc %t nulls_first %t", i, key.OutputOrdinal, key.TargetIdentity, key.Slot, key.Cache, key.Desc, key.NullsFirst)
+		fmt.Fprintf(
+			out,
+			" {key %d output %d target %d slot %d cache %d desc %t nulls_first %t",
+			i,
+			key.OutputOrdinal,
+			key.TargetIdentity,
+			key.Slot,
+			key.Cache,
+			key.Desc,
+			key.NullsFirst,
+		)
 		appendTreeComparison(out, key.Comparison)
 		if err := appendTreeProcedure(out, key.EqualityRoutine, key.EqualityProcedure); err != nil {
 			return err

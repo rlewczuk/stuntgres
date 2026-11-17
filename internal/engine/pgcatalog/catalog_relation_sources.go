@@ -17,7 +17,29 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	expected := [21]sqltype.ID{sqltype.Oid, sqltype.Oid, sqltype.Int2, sqltype.Int2, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Bool, sqltype.Int2Vector, sqltype.OidVector, sqltype.OidVector, sqltype.Int2Vector, sqltype.PgNodeTree, sqltype.PgNodeTree}
+	expected := [21]sqltype.ID{
+		sqltype.Oid,
+		sqltype.Oid,
+		sqltype.Int2,
+		sqltype.Int2,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Int2Vector,
+		sqltype.OidVector,
+		sqltype.OidVector,
+		sqltype.Int2Vector,
+		sqltype.PgNodeTree,
+		sqltype.PgNodeTree,
+	}
 	if len(source.Columns) != len(expected) {
 		return nil, fmt.Errorf("stuntgres: invalid index source shape")
 	}
@@ -58,7 +80,19 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		if relation.SQLIndex != nil {
-			facts, err := in.Runtime.IndexMetadata(ctx, view, relation, [6]*sqltype.Descriptor{source.Columns[15].Usage.Type, source.Columns[16].Usage.Type, source.Columns[17].Usage.Type, source.Columns[18].Usage.Type, source.Columns[19].Usage.Type, source.Columns[20].Usage.Type})
+			facts, err := in.Runtime.IndexMetadata(
+				ctx,
+				view,
+				relation,
+				[6]*sqltype.Descriptor{
+					source.Columns[15].Usage.Type,
+					source.Columns[16].Usage.Type,
+					source.Columns[17].Usage.Type,
+					source.Columns[18].Usage.Type,
+					source.Columns[19].Usage.Type,
+					source.Columns[20].Usage.Type,
+				},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -204,7 +238,19 @@ func capturePGRewrite(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		appendFact := func(rule RewriteCatalogFact) error {
-			rows = append(rows, []sqltype.Value{oid(0, uint32(rule.OID)), text(1, rule.Name), oid(2, uint32(relation.Address().ObjectID)), text(3, rule.Event), text(4, rule.Mode.String()), boolean(5, rule.Instead), rule.Qual, rule.Action})
+			rows = append(
+				rows,
+				[]sqltype.Value{
+					oid(0, uint32(rule.OID)),
+					text(1, rule.Name),
+					oid(2, uint32(relation.Address().ObjectID)),
+					text(3, rule.Event),
+					text(4, rule.Mode.String()),
+					boolean(5, rule.Instead),
+					rule.Qual,
+					rule.Action,
+				},
+			)
 			return ctx.Err()
 		}
 		if relation.View == nil && relation.ReturnRuleOID() != 0 {

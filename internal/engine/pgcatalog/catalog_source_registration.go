@@ -10,7 +10,13 @@ import (
 // identity, relkind and stable attributes must retain their registration facts.
 // Registration admits ACL planning, not writes or access to backing sources.
 func RegisteredSource(view catalog.Read, source *catalog.Relation) bool {
-	if source == nil || view.CatalogOwner() == nil || view.State() == nil || source.RelationKind != catalog.CatalogRelation || view.Get(source.Address()) != source || source.Revision() == 0 || view.NameAddress(catalog.DescriptorNameKey(source)) != source.Address() {
+	if source == nil ||
+		view.CatalogOwner() == nil ||
+		view.State() == nil ||
+		source.RelationKind != catalog.CatalogRelation ||
+		view.Get(source.Address()) != source ||
+		source.Revision() == 0 ||
+		view.NameAddress(catalog.DescriptorNameKey(source)) != source.Address() {
 		return false
 	}
 	for i := range Specs {
@@ -18,7 +24,13 @@ func RegisteredSource(view catalog.Read, source *catalog.Relation) bool {
 		if source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: spec.OID}) {
 			continue
 		}
-		if source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: spec.Namespace}) || source.Name() != spec.Name || source.VirtualView != spec.Virtual || source.CatalogView != (spec.Virtual || SummaryViewDefinition(spec.OID) != "") || len(source.Columns) != len(spec.Columns) || len(source.Attributes) != len(spec.Columns) || len(source.Index) != len(spec.Columns) {
+		if source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: spec.Namespace}) ||
+			source.Name() != spec.Name ||
+			source.VirtualView != spec.Virtual ||
+			source.CatalogView != (spec.Virtual || SummaryViewDefinition(spec.OID) != "") ||
+			len(source.Columns) != len(spec.Columns) ||
+			len(source.Attributes) != len(spec.Columns) ||
+			len(source.Index) != len(spec.Columns) {
 			return false
 		}
 		if source.CatalogReturnRule != builtinViews[spec.OID].returnRule {
@@ -29,7 +41,14 @@ func RegisteredSource(view catalog.Read, source *catalog.Relation) bool {
 			attribute := AttributeNumber(spec.OID, column.Name, int32(j+1))
 			index, indexed := source.Index[column.Name]
 			actual := source.Columns[j]
-			if !ok || actual.Usage.Type != typ || actual.Name != column.Name || source.Attributes[j] != attribute || actual.OriginTable != uint32(spec.OID) || actual.OriginAttribute != int16(attribute) || !indexed || index != j {
+			if !ok ||
+				actual.Usage.Type != typ ||
+				actual.Name != column.Name ||
+				source.Attributes[j] != attribute ||
+				actual.OriginTable != uint32(spec.OID) ||
+				actual.OriginAttribute != int16(attribute) ||
+				!indexed ||
+				index != j {
 				return false
 			}
 		}

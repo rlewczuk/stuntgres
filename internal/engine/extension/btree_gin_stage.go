@@ -48,7 +48,15 @@ func (p *btreeGinProvider) Stage(stage Stage, e *catalog.Extension, owner author
 		if err != nil {
 			return err
 		}
-		family := &catalog.OperatorFamily{ObjectAddress: e.Members[familySlot], ObjectNamespace: e.TargetNamespace, ObjectRevision: revision, ObjectName: spec.name, Extension: e.Address(), Owner: owner, Method: 2742}
+		family := &catalog.OperatorFamily{
+			ObjectAddress:   e.Members[familySlot],
+			ObjectNamespace: e.TargetNamespace,
+			ObjectRevision:  revision,
+			ObjectName:      spec.name,
+			Extension:       e.Address(),
+			Owner:           owner,
+			Method:          2742,
+		}
 		if err := stage.Create(family); err != nil {
 			return err
 		}
@@ -56,7 +64,18 @@ func (p *btreeGinProvider) Stage(stage Stage, e *catalog.Extension, owner author
 		if err != nil {
 			return err
 		}
-		class := &catalog.OperatorClass{ObjectAddress: e.Members[familySlot+1], ObjectNamespace: e.TargetNamespace, ObjectRevision: revision, ObjectName: spec.name, Extension: e.Address(), Owner: owner, Method: 2742, Family: family.Address().ObjectID, InputType: spec.input, Default: true}
+		class := &catalog.OperatorClass{
+			ObjectAddress:   e.Members[familySlot+1],
+			ObjectNamespace: e.TargetNamespace,
+			ObjectRevision:  revision,
+			ObjectName:      spec.name,
+			Extension:       e.Address(),
+			Owner:           owner,
+			Method:          2742,
+			Family:          family.Address().ObjectID,
+			InputType:       spec.input,
+			Default:         true,
+		}
 		if err := stage.Create(class); err != nil {
 			return err
 		}
@@ -70,7 +89,20 @@ func (p *btreeGinProvider) Stage(stage Stage, e *catalog.Extension, owner author
 			if err != nil {
 				return err
 			}
-			if err := stage.Create(&catalog.OperatorFamilyOperator{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID, ObjectID: oid}, ObjectRevision: revision, Family: class.Family, Left: spec.search, Right: spec.search, Operator: operator, Method: class.Method, InternalOwner: spec.memberOwner(class.Address(), number+1, false), Number: int16(number + 1), Purpose: 's'}); err != nil {
+			if err := stage.Create(
+				&catalog.OperatorFamilyOperator{
+					ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID, ObjectID: oid},
+					ObjectRevision: revision,
+					Family:         class.Family,
+					Left:           spec.search,
+					Right:          spec.search,
+					Operator:       operator,
+					Method:         class.Method,
+					InternalOwner:  spec.memberOwner(class.Address(), number+1, false),
+					Number:         int16(number + 1),
+					Purpose:        's',
+				},
+			); err != nil {
 				return err
 			}
 			oid, err = stage.AllocateOID()
@@ -81,7 +113,19 @@ func (p *btreeGinProvider) Stage(stage Stage, e *catalog.Extension, owner author
 			if err != nil {
 				return err
 			}
-			if err := stage.Create(&catalog.OperatorFamilySupport{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID, ObjectID: oid}, ObjectRevision: revision, Family: class.Family, Left: spec.input, Right: spec.input, Function: routines[number], InternalOwner: spec.memberOwner(class.Address(), number+1, true), Number: int16(number + 1), CatalogVisible: true}); err != nil {
+			if err := stage.Create(
+				&catalog.OperatorFamilySupport{
+					ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID, ObjectID: oid},
+					ObjectRevision: revision,
+					Family:         class.Family,
+					Left:           spec.input,
+					Right:          spec.input,
+					Function:       routines[number],
+					InternalOwner:  spec.memberOwner(class.Address(), number+1, true),
+					Number:         int16(number + 1),
+					CatalogVisible: true,
+				},
+			); err != nil {
 				return err
 			}
 		}

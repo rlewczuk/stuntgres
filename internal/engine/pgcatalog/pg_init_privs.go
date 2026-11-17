@@ -15,7 +15,15 @@ func capturePGInitPrivs(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	view, source, roles := in.Catalog, in.Source, in.Roles
-	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 3394}) || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if in.CatalogOwner == nil ||
+		view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 3394}) ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Address != source.Address() ||
+		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign initial privilege source authority")
 	}
 	types := [...]sqltype.ID{26, 26, 23, 18, 1034}

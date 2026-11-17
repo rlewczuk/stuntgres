@@ -60,7 +60,12 @@ func (p ForeignCatalogProvider) ClassID() ids.OID { return p.Class }
 
 func (p ForeignCatalogProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*ForeignObject)
-	if !ok || d.Address().ClassID != p.Class || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d.Address().ClassID != p.Class ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return fmt.Errorf("stuntgres: invalid SQL/MED descriptor")
 	}
 	if d.Origin != nil {

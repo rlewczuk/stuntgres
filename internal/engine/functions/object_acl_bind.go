@@ -78,7 +78,12 @@ func bindObjectACL(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := inquiryDecorationError(raw); err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.ACLItemArray).Usage(), raw.Pos, properties), CatalogRoutineProvider, "pg_get_acl", objectACLTypes[:]...)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.ACLItemArray).Usage(), raw.Pos, properties),
+		CatalogRoutineProvider,
+		"pg_get_acl",
+		objectACLTypes[:]...,
+	)
 	if err != nil {
 		return nil, err
 	}

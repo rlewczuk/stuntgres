@@ -15,11 +15,29 @@ import (
 func ValidateExclusions(view catalog.Read, parent *catalog.Relation, names map[string]bool) error {
 	for _, c := range parent.Constraints.Exclusion {
 		index, ok := view.Relation(c.Index)
-		if !ok || parent.RelationKind != catalog.TableRelation && parent.Partition == nil || c.OID == 0 || c.Name == "" || len(c.Name) > 63 || !utf8.ValidString(c.Name) || strings.IndexByte(c.Name, 0) >= 0 || names[c.Name] || index.SQLIndex == nil || !index.SQLIndex.IsExclusion() || index.Name() != c.Name || index.SQLIndex.Constraint.OID != c.OID || index.SQLIndex.Parent != parent.Address() || len(c.Operators) != len(index.SQLIndex.Keys) || c.InitiallyDeferred && !c.Deferrable {
+		if !ok ||
+			parent.RelationKind != catalog.TableRelation && parent.Partition == nil ||
+			c.OID == 0 ||
+			c.Name == "" ||
+			len(c.Name) > 63 ||
+			!utf8.ValidString(c.Name) ||
+			strings.IndexByte(c.Name, 0) >= 0 ||
+			names[c.Name] ||
+			index.SQLIndex == nil ||
+			!index.SQLIndex.IsExclusion() ||
+			index.Name() != c.Name ||
+			index.SQLIndex.Constraint.OID != c.OID ||
+			index.SQLIndex.Parent != parent.Address() ||
+			len(c.Operators) != len(index.SQLIndex.Keys) ||
+			c.InitiallyDeferred && !c.Deferrable {
 			return fmt.Errorf("stuntgres: invalid exclusion constraint identity")
 		}
 		d := index.SQLIndex
-		if d.Constraint.Name != c.Name || d.Constraint.Index != c.Index || len(d.Exclusion) != len(c.Operators) || len(c.Operators) == 0 || &d.Exclusion[0] != &c.Operators[0] {
+		if d.Constraint.Name != c.Name ||
+			d.Constraint.Index != c.Index ||
+			len(d.Exclusion) != len(c.Operators) ||
+			len(c.Operators) == 0 ||
+			&d.Exclusion[0] != &c.Operators[0] {
 			return fmt.Errorf("stuntgres: invalid exclusion operator ownership")
 		}
 		names[c.Name] = true
@@ -27,12 +45,29 @@ func ValidateExclusions(view catalog.Read, parent *catalog.Relation, names map[s
 	return nil
 }
 
-func ExclusionDiagnostic(ctx context.Context, parent, index *catalog.Relation, key, existing []sqltype.Value, schema string, output sqltype.OutputEnvironment, allowed, building bool, catalog catalog.Read) error {
+func ExclusionDiagnostic(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	key, existing []sqltype.Value,
+	schema string,
+	output sqltype.OutputEnvironment,
+	allowed, building bool,
+	catalog catalog.Read,
+) error {
 	message := fmt.Sprintf(`conflicting key value violates exclusion constraint "%s"`, index.Name())
 	if building {
 		message = fmt.Sprintf(`could not create exclusion constraint "%s"`, index.Name())
 	}
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23P01", Message: message, Schema: schema, Table: parent.Name(), Constraint: index.Name(), Detail: "Key conflicts with existing key."}
+	d := &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "23P01",
+		Message:             message,
+		Schema:              schema,
+		Table:               parent.Name(),
+		Constraint:          index.Name(),
+		Detail:              "Key conflicts with existing key.",
+	}
 	if building {
 		d.Detail = "Key conflicts exist."
 	}

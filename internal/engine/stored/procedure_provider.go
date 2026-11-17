@@ -130,7 +130,15 @@ func (ProcedureProvider) Validate(v catalog.Read, descriptor catalog.Descriptor)
 		return nil
 	case d.Builtin != nil:
 		declared := d.Builtin
-		if routine.BuiltinRoutine(d.Address().ObjectID) != declared || d.Signature != declared.Identity.Signature || d.RoutineKind != declared.Kind || d.Result != declared.Result || d.Strict != declared.Strict || d.Volatility != declared.Volatility || d.Conversion.Name() != "" || d.Dictionary != (ids.ObjectAddress{}) || d.Foreign != nil {
+		if routine.BuiltinRoutine(d.Address().ObjectID) != declared ||
+			d.Signature != declared.Identity.Signature ||
+			d.RoutineKind != declared.Kind ||
+			d.Result != declared.Result ||
+			d.Strict != declared.Strict ||
+			d.Volatility != declared.Volatility ||
+			d.Conversion.Name() != "" ||
+			d.Dictionary != (ids.ObjectAddress{}) ||
+			d.Foreign != nil {
 			return invalid()
 		}
 		return nil
@@ -138,7 +146,14 @@ func (ProcedureProvider) Validate(v catalog.Read, descriptor catalog.Descriptor)
 		return invalid()
 	case d.Conversion.Name() != "":
 		registered, ok := sqltype.RegisteredEncodingConversion(d.Conversion.Name())
-		if !ok || d.Conversion != registered || d.Signature != catalog.ConversionSignature || d.Result != 23 || d.Volatility != expr.Immutable || !d.Strict || d.Dictionary != (ids.ObjectAddress{}) || typedef.ConversionRoutineName(d.Address().ObjectID) != d.Conversion.Name() {
+		if !ok ||
+			d.Conversion != registered ||
+			d.Signature != catalog.ConversionSignature ||
+			d.Result != 23 ||
+			d.Volatility != expr.Immutable ||
+			!d.Strict ||
+			d.Dictionary != (ids.ObjectAddress{}) ||
+			typedef.ConversionRoutineName(d.Address().ObjectID) != d.Conversion.Name() {
 			return invalid()
 		}
 		return nil
@@ -168,7 +183,8 @@ func validateSQLProcedure(v catalog.Read, d *catalog.Procedure) error {
 		if execution != catalog.PLpgSQLLanguage || d.SQL.Standard || len(d.SQL.Statements) != 0 || (d.SQL.PL == nil) != (d.SQL.PLSyntax == nil) {
 			return invalid()
 		}
-		if d.SQL.PL != nil && (d.SQL.PL.Function != d.SQL.Name || d.SQL.PL.FormalCount != len(d.SQL.Formals) || d.SQL.PL.Procedure != (d.RoutineKind == catalog.ProcedureRoutine)) {
+		if d.SQL.PL != nil &&
+			(d.SQL.PL.Function != d.SQL.Name || d.SQL.PL.FormalCount != len(d.SQL.Formals) || d.SQL.PL.Procedure != (d.RoutineKind == catalog.ProcedureRoutine)) {
 			return invalid()
 		}
 		if d.SQL.PL != nil {
@@ -243,14 +259,21 @@ func validateSQLProcedure(v catalog.Read, d *catalog.Procedure) error {
 			return invalid()
 		}
 	}
-	if (d.SQL.Invocation == proc.DMLTriggerInvocation) != (result.ID() == 2279) || (d.SQL.Invocation == proc.EventTriggerInvocation) != (result.ID() == 3838) || d.SQL.Invocation != proc.OrdinaryInvocation && (d.SQL.Kind != proc.PLpgSQLBody || d.SQL.PL != nil && len(d.SQL.Formals) != 0 || d.RoutineKind != catalog.FunctionRoutine) {
+	if (d.SQL.Invocation == proc.DMLTriggerInvocation) != (result.ID() == 2279) ||
+		(d.SQL.Invocation == proc.EventTriggerInvocation) != (result.ID() == 3838) ||
+		d.SQL.Invocation != proc.OrdinaryInvocation &&
+			(d.SQL.Kind != proc.PLpgSQLBody || d.SQL.PL != nil && len(d.SQL.Formals) != 0 || d.RoutineKind != catalog.FunctionRoutine) {
 		return invalid()
 	}
 	layout := &proc.Definition{Procedure: d.SQL.Procedure}
 	if err := layout.SetFormals(d.SQL.Formals); err != nil {
 		return err
 	}
-	if !slices.Equal(layout.Inputs, d.SQL.Inputs) || !slices.Equal(layout.Names, d.SQL.Names) || !slices.Equal(layout.InputFormals, d.SQL.InputFormals) || !slices.Equal(layout.OutputFormals, d.SQL.OutputFormals) || !slices.Equal(layout.FormalInputs, d.SQL.FormalInputs) {
+	if !slices.Equal(layout.Inputs, d.SQL.Inputs) ||
+		!slices.Equal(layout.Names, d.SQL.Names) ||
+		!slices.Equal(layout.InputFormals, d.SQL.InputFormals) ||
+		!slices.Equal(layout.OutputFormals, d.SQL.OutputFormals) ||
+		!slices.Equal(layout.FormalInputs, d.SQL.FormalInputs) {
 		return invalid()
 	}
 	if !d.SQL.DerivedResult() && len(layout.OutputFormals) == 1 && d.SQL.Result != layout.Formals[layout.OutputFormals[0]].Usage {
@@ -348,7 +371,21 @@ func validateSQLProcedure(v catalog.Read, d *catalog.Procedure) error {
 	if d.RoutineKind == catalog.ProcedureRoutine && (d.Parallel != 'u' || d.Cost != 100) {
 		return invalid()
 	}
-	if d.Builtin != nil || d.Aggregate != nil || d.Foreign != nil || d.Conversion.Name() != "" || d.Dictionary != (ids.ObjectAddress{}) || len(d.Body) != 0 || d.RoutineKind != catalog.FunctionRoutine && d.RoutineKind != catalog.ProcedureRoutine || d.SQL.Procedure != (d.RoutineKind == catalog.ProcedureRoutine) || d.RoutineKind == catalog.ProcedureRoutine && (len(d.SQL.OutputFormals) == 0 && !d.SQL.Void() || d.Strict || d.Volatility != expr.Volatile) || d.Volatility != expr.Volatile && d.Volatility != expr.Stable && d.Volatility != expr.Immutable || d.Parallel != 's' && d.Parallel != 'r' && d.Parallel != 'u' || !(d.Cost > 0) || d.SQL.ReturnsSet && !(d.Rows > 0) || !d.SQL.ReturnsSet && d.Rows != 0 || ids.OID(d.SQL.Result.Type.ID()) != d.Result {
+	if d.Builtin != nil ||
+		d.Aggregate != nil ||
+		d.Foreign != nil ||
+		d.Conversion.Name() != "" ||
+		d.Dictionary != (ids.ObjectAddress{}) ||
+		len(d.Body) != 0 ||
+		d.RoutineKind != catalog.FunctionRoutine && d.RoutineKind != catalog.ProcedureRoutine ||
+		d.SQL.Procedure != (d.RoutineKind == catalog.ProcedureRoutine) ||
+		d.RoutineKind == catalog.ProcedureRoutine && (len(d.SQL.OutputFormals) == 0 && !d.SQL.Void() || d.Strict || d.Volatility != expr.Volatile) ||
+		d.Volatility != expr.Volatile && d.Volatility != expr.Stable && d.Volatility != expr.Immutable ||
+		d.Parallel != 's' && d.Parallel != 'r' && d.Parallel != 'u' ||
+		!(d.Cost > 0) ||
+		d.SQL.ReturnsSet && !(d.Rows > 0) ||
+		!d.SQL.ReturnsSet && d.Rows != 0 ||
+		ids.OID(d.SQL.Result.Type.ID()) != d.Result {
 		return invalid()
 	}
 	return nil

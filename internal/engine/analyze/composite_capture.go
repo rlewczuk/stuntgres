@@ -22,7 +22,13 @@ func (b *Binder) retainedComposite(key PreparedTypeKey, base sqltype.Usage) (Typ
 	if !ok {
 		return captured, false, nil
 	}
-	if (captured.Kind != key.Kind && !(key.Kind == CompositeSelection && captured.Kind == CompositeDotBuiltin)) || captured.Kind == CompositeSelection && len(captured.Attributes) != 1 || captured.Kind == CompositeDotBuiltin && (len(captured.Attributes) != 0 || captured.Function == 0) || base.Type == nil || captured.Base.Type == nil || base.Type.ID() != captured.Base.Type.ID() || captured.Kind != CompositeDotBuiltin && !base.Type.BaseType().IsComposite() {
+	if (captured.Kind != key.Kind && !(key.Kind == CompositeSelection && captured.Kind == CompositeDotBuiltin)) ||
+		captured.Kind == CompositeSelection && len(captured.Attributes) != 1 ||
+		captured.Kind == CompositeDotBuiltin && (len(captured.Attributes) != 0 || captured.Function == 0) ||
+		base.Type == nil ||
+		captured.Base.Type == nil ||
+		base.Type.ID() != captured.Base.Type.ID() ||
+		captured.Kind != CompositeDotBuiltin && !base.Type.BaseType().IsComposite() {
 		return TypeOccurrence{}, false, fmt.Errorf("stuntgres: incompatible retained composite occurrence")
 	}
 	return captured, true, nil

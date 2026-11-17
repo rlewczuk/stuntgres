@@ -19,7 +19,12 @@ func PhysicalNotNullFromType(view catalog.Read, old, candidate *catalog.Relation
 	primary := catalog.PhysicalPrimaryForAttribute(old, fact.Attribute)
 	slot := old.IndexForAttribute(fact.Attribute)
 	provenance := old.Inheritance.NotNull[fact.Attribute]
-	if slot < 0 || provenance.Local || len(provenance.Origins) != 0 || len(provenance.Retired) == 0 || old.Columns[slot].Nullable || !old.Columns[slot].NullabilityKnown {
+	if slot < 0 ||
+		provenance.Local ||
+		len(provenance.Origins) != 0 ||
+		len(provenance.Retired) == 0 ||
+		old.Columns[slot].Nullable ||
+		!old.Columns[slot].NullabilityKnown {
 		return catalog.PhysicalNotNullProof{}, false
 	}
 	for _, origin := range provenance.Retired {
@@ -28,7 +33,14 @@ func PhysicalNotNullFromType(view catalog.Read, old, candidate *catalog.Relation
 		}
 	}
 	ref := view.Domain().Ref(view.Epoch(), old.Address())
-	cause := &catalog.PhysicalNotNullCause{Kind: catalog.PhysicalNotNullTypeCleanup, Ref: ref, Origin: ref, Attribute: fact.Attribute, RemovedNN: fact.OID, Usage: old.Columns[slot].Usage}
+	cause := &catalog.PhysicalNotNullCause{
+		Kind:      catalog.PhysicalNotNullTypeCleanup,
+		Ref:       ref,
+		Origin:    ref,
+		Attribute: fact.Attribute,
+		RemovedNN: fact.OID,
+		Usage:     old.Columns[slot].Usage,
+	}
 	var support *catalog.PhysicalPrimarySupport
 	if primary != nil {
 		cause.Primary, cause.Index = primary.OID, primary.Index
@@ -64,7 +76,9 @@ func ValidatePhysicalNotNull(view catalog.Read, table *catalog.Relation, ordinar
 				if !catalog.PhysicalNotNullStandaloneCause(proof.Cause) {
 					return fmt.Errorf("stuntgres: missing physical not-null retirement")
 				}
-			} else if proof.Retired.Constraint == 0 || proof.Retired.Index.ObjectID == 0 || !slices.ContainsFunc(proof.Retired.Keys, func(key catalog.PhysicalPrimaryKeyUsage) bool { return key.Attribute == attribute }) {
+			} else if proof.Retired.Constraint == 0 ||
+				proof.Retired.Index.ObjectID == 0 ||
+				!slices.ContainsFunc(proof.Retired.Keys, func(key catalog.PhysicalPrimaryKeyUsage) bool { return key.Attribute == attribute }) {
 				return fmt.Errorf("stuntgres: invalid retired physical not-null support")
 			}
 			continue

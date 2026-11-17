@@ -26,17 +26,33 @@ type Host interface {
 
 	// DescribeRule binds stmt inside a rule namespace, without lock
 	// admission: the ON SELECT view query and each rule action.
-	DescribeRule(auth ddl.Authority, stmt parser.Statement, target ids.ObjectRef, input sqltype.InputEnvironment, ns *analyze.RuleNamespace) (analyze.Binding, error)
+	DescribeRule(
+		auth ddl.Authority,
+		stmt parser.Statement,
+		target ids.ObjectRef,
+		input sqltype.InputEnvironment,
+		ns *analyze.RuleNamespace,
+	) (analyze.Binding, error)
 	// BindRuleCondition binds a rule's WHERE condition. It returns the bound
 	// condition, the synthetic SELECT that presents it and that SELECT's
 	// capture binding, with frozen source attributes.
-	BindRuleCondition(auth ddl.Authority, ns *analyze.RuleNamespace, raw parser.Expr, input sqltype.InputEnvironment) (expr.Expr, *parser.Select, analyze.Binding, error)
+	BindRuleCondition(
+		auth ddl.Authority,
+		ns *analyze.RuleNamespace,
+		raw parser.Expr,
+		input sqltype.InputEnvironment,
+	) (expr.Expr, *parser.Select, analyze.Binding, error)
 	// BindPolicyExpression binds and freezes a USING or WITH CHECK expression
 	// of a policy on relation; nil for a nil expression.
 	BindPolicyExpression(auth ddl.Authority, relation *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) (*stored.Policy, error)
 	// BindTriggerWhen binds a trigger's WHEN condition in a trigger
 	// namespace, returning what BindRuleCondition returns.
-	BindTriggerWhen(auth ddl.Authority, ns *analyze.RuleNamespace, raw parser.Expr, input sqltype.InputEnvironment) (expr.Expr, *parser.Select, analyze.Binding, error)
+	BindTriggerWhen(
+		auth ddl.Authority,
+		ns *analyze.RuleNamespace,
+		raw parser.Expr,
+		input sqltype.InputEnvironment,
+	) (expr.Expr, *parser.Select, analyze.Binding, error)
 }
 
 // CreateHost is the constructor's actual staging authority. Installing ordinary

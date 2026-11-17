@@ -76,7 +76,11 @@ func (n currentSchemas) SameGroup(other expr.Expr, same func(expr.Expr, expr.Exp
 	return ok && same(n.Arg, o.Arg)
 }
 func (n currentSchemas) Render() (expr.Rendering, error) {
-	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != sqltype.Bool || n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.NameArray {
+	if n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.Bool ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != sqltype.NameArray {
 		return expr.Rendering{}, fmt.Errorf("stuntgres: invalid stored current_schemas signature")
 	}
 	return expr.Rendering{Tree: "CurrentSchemas", Inputs: n.Children(), Form: expr.FormCall, Name: "current_schemas", Args: []expr.RenderArg{{Expr: n.Arg}}}, nil

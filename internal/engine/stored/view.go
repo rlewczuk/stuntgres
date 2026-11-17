@@ -100,7 +100,13 @@ func ViewOptions(options []parser.ViewOption) (barrier, invoker bool, mode Check
 			case strings.EqualFold(option.Value, "cascaded"):
 				mode = CheckCascaded
 			default:
-				return false, false, CheckNone, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for enum option "check_option": %s`, option.Value), Detail: `Valid values are "local" and "cascaded".`}
+				return false, false, CheckNone, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22023",
+					Message:             fmt.Sprintf(`invalid value for enum option "check_option": %s`, option.Value),
+					Detail:              `Valid values are "local" and "cascaded".`,
+				}
 			}
 			continue
 		}

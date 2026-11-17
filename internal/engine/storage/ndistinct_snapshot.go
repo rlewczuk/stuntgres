@@ -45,7 +45,12 @@ type ExtendedStatisticsSnapshot struct {
 
 // CaptureExtendedStatisticsSnapshots transports checked retained construction
 // facts, never refreshed rows. Column-only records retain their original bytes.
-func CaptureExtendedStatisticsSnapshots(ctx context.Context, read catalog.Read, metadata map[ids.ObjectAddress]*RelationMetadata, codec StatisticsSnapshotCodec) ([]ExtendedStatisticsSnapshot, error) {
+func CaptureExtendedStatisticsSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	metadata map[ids.ObjectAddress]*RelationMetadata,
+	codec StatisticsSnapshotCodec,
+) ([]ExtendedStatisticsSnapshot, error) {
 	var records []ExtendedStatisticsSnapshot
 	for address, entry := range metadata {
 		relation, ok := read.Relation(address)
@@ -213,7 +218,12 @@ func (r ExtendedStatisticsSnapshot) Validate() error {
 
 // RestoreExtendedStatisticsSnapshots remints typed values under destination
 // recipes and usages. No source identity grants destination authority.
-func RestoreExtendedStatisticsSnapshots(ctx context.Context, read catalog.Read, records []ExtendedStatisticsSnapshot, codec StatisticsSnapshotCodec) (map[ids.ObjectAddress]*RelationMetadata, error) {
+func RestoreExtendedStatisticsSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	records []ExtendedStatisticsSnapshot,
+	codec StatisticsSnapshotCodec,
+) (map[ids.ObjectAddress]*RelationMetadata, error) {
 	var metadata map[ids.ObjectAddress]*RelationMetadata
 	seen := make(map[ExtendedStatisticsKey]bool, len(records))
 	for _, r := range records {
@@ -232,8 +242,13 @@ func RestoreExtendedStatisticsSnapshots(ctx context.Context, read catalog.Read, 
 			return invalid()
 		}
 		relation, ok := read.Relation(d.Relation.Address)
-		if !ok || relation.Name() != r.RelationName || read.MustNamespace(relation.Namespace()).Name() != r.RelationSchema ||
-			d.Selection.Kinds() != r.Kinds || d.Selection.Len() != len(r.Keys) || d.Expressions.Len() != len(r.Expressions) || relation.Partition != nil && !r.Inherited {
+		if !ok ||
+			relation.Name() != r.RelationName ||
+			read.MustNamespace(relation.Namespace()).Name() != r.RelationSchema ||
+			d.Selection.Kinds() != r.Kinds ||
+			d.Selection.Len() != len(r.Keys) ||
+			d.Expressions.Len() != len(r.Expressions) ||
+			relation.Partition != nil && !r.Inherited {
 			return invalid()
 		}
 		key := ExtendedStatisticsKey{Definition: read.Domain().Ref(read.Epoch(), d.Address()), Inherited: r.Inherited}

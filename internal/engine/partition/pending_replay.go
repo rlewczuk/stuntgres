@@ -40,7 +40,12 @@ func (r PendingDetachReplay) Comment() (string, error) {
 // Reserved-prefix corruption is an ordinary error, never ignored SQL authority.
 func DecodePendingDetach(comment string) (PendingDetachReplay, bool, error) {
 	var r PendingDetachReplay
-	raw, matched, versionOK, err := marker.Payload(strings.TrimPrefix(strings.TrimSpace(comment), "--"), "stuntgres-partition-detach-pending-", pendingReplayMarker, true)
+	raw, matched, versionOK, err := marker.Payload(
+		strings.TrimPrefix(strings.TrimSpace(comment), "--"),
+		"stuntgres-partition-detach-pending-",
+		pendingReplayMarker,
+		true,
+	)
 	if !matched {
 		return r, false, nil
 	}
@@ -127,7 +132,16 @@ func PendingDetachRecords(view catalog.Read) []PendingDetachReplay {
 		case parser.PartitionHash:
 			strategy = "h"
 		}
-		records = append(records, PendingDetachReplay{ParentSchema: view.Get(parent.Namespace()).Name(), ParentTable: parent.Name(), ChildSchema: view.Get(d.Namespace()).Name(), ChildTable: d.Name(), Strategy: strategy})
+		records = append(
+			records,
+			PendingDetachReplay{
+				ParentSchema: view.Get(parent.Namespace()).Name(),
+				ParentTable:  parent.Name(),
+				ChildSchema:  view.Get(d.Namespace()).Name(),
+				ChildTable:   d.Name(),
+				Strategy:     strategy,
+			},
+		)
 	}
 	slices.SortFunc(records, func(a, b PendingDetachReplay) int {
 		if n := strings.Compare(a.ParentSchema, b.ParentSchema); n != 0 {

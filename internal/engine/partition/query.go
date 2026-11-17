@@ -12,7 +12,13 @@ import (
 
 // Partition reads reuse the mapped physical-prefix source used by inheritance.
 // Row identities and versions always retain their original physical storage.
-func CaptureQueryPrefix(catalogView catalog.Read, view *visibility.View, ref ids.ObjectRef, parent *catalog.Relation, capture ...func(exec.Leaf) (*exec.Source, error)) (*exec.Source, error) {
+func CaptureQueryPrefix(
+	catalogView catalog.Read,
+	view *visibility.View,
+	ref ids.ObjectRef,
+	parent *catalog.Relation,
+	capture ...func(exec.Leaf) (*exec.Source, error),
+) (*exec.Source, error) {
 	// The visibility capture retains the statement's admitted topology, not a
 	// live descriptor that may have gained children while a leaf lock waited.
 	if captured, ok := catalogView.Relation(ref.Address); ok {

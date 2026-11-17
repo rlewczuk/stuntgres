@@ -53,8 +53,15 @@ func (call RegexpCall) validateCitext() error {
 	}
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid captured citext regexp") }
 	capture := call.Citext
-	if !call.Usage.Valid() || len(call.Args) < 2 || len(call.Args) > 4 || call.RoutineReference == nil ||
-		capture.Name == "" || capture.Namespace == "" || capture.Ref.Address.ClassID != ids.ProcedureClassID || capture.Ref.Address.ObjectID == 0 || capture.Ref.Address.SubID != 0 {
+	if !call.Usage.Valid() ||
+		len(call.Args) < 2 ||
+		len(call.Args) > 4 ||
+		call.RoutineReference == nil ||
+		capture.Name == "" ||
+		capture.Namespace == "" ||
+		capture.Ref.Address.ClassID != ids.ProcedureClassID ||
+		capture.Ref.Address.ObjectID == 0 ||
+		capture.Ref.Address.SubID != 0 {
 		return invalid()
 	}
 	if call.Plan.ArgCount() != len(call.Args) || call.Plan.ResultUsage() != call.Usage ||

@@ -104,7 +104,12 @@ func ltreePathSignatureWith(resolve func(string) (*sqltype.Descriptor, error), i
 func ltreePathSignature(v catalog.Read, installation *catalog.Installation, index int) (catalog.ProcedureSignature, ids.OID, error) {
 	return ltreePathSignatureWith(func(role string) (*sqltype.Descriptor, error) { return ltreeRoleType(v, installation, role) }, index)
 }
-func (p *ltreeProvider) stagePaths(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef, resolve func(string) (*sqltype.Descriptor, error)) error {
+func (p *ltreeProvider) stagePaths(
+	stage Stage,
+	ext *catalog.Extension,
+	owner authorization.PrincipalRef,
+	resolve func(string) (*sqltype.Descriptor, error),
+) error {
 	for i, recipe := range ltreePathRecipes {
 		signature, result, err := ltreePathSignatureWith(resolve, i)
 		if err != nil {
@@ -114,7 +119,21 @@ func (p *ltreeProvider) stagePaths(stage Stage, ext *catalog.Extension, owner au
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[LtreePathProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: recipe.name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.symbol, Binary: "$libdir/ltree", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[LtreePathProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      recipe.name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.symbol, Binary: "$libdir/ltree", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name))
 		}
@@ -141,7 +160,18 @@ func (p *ltreeProvider) stagePaths(stage Stage, ext *catalog.Extension, owner au
 		if err != nil {
 			return err
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[LtreePathOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "||", Owner: owner, Left: ids.OID(left.ID()), Right: ids.OID(right.ID()), Result: ids.OID(base.ID()), Function: ext.Members[LtreePathProcedureStart+index].ObjectID}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[LtreePathOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      "||",
+			Owner:           owner,
+			Left:            ids.OID(left.ID()),
+			Right:           ids.OID(right.ID()),
+			Result:          ids.OID(base.ID()),
+			Function:        ext.Members[LtreePathProcedureStart+index].ObjectID,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", "operator || already exists")
 		}
@@ -204,7 +234,19 @@ func validateLtreePathOperator(v catalog.Read, ext *catalog.Extension, ordinal i
 	if err := ValidateProviderHeader(v, op, ids.OperatorClassID); err != nil {
 		return err
 	}
-	if op.Extension != ext.Address() || op.Namespace() != ext.TargetNamespace || op.Name() != "||" || op.Left != ids.OID(left.ID()) || op.Right != ids.OID(right.ID()) || op.Result != result || op.Function != procedure.Address().ObjectID || op.Commutator != 0 || op.Negator != 0 || op.Restriction != 0 || op.Join != 0 || op.Hash || op.Merge {
+	if op.Extension != ext.Address() ||
+		op.Namespace() != ext.TargetNamespace ||
+		op.Name() != "||" ||
+		op.Left != ids.OID(left.ID()) ||
+		op.Right != ids.OID(right.ID()) ||
+		op.Result != result ||
+		op.Function != procedure.Address().ObjectID ||
+		op.Commutator != 0 ||
+		op.Negator != 0 ||
+		op.Restriction != 0 ||
+		op.Join != 0 ||
+		op.Hash ||
+		op.Merge {
 		return invalid()
 	}
 	return nil

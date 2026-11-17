@@ -18,7 +18,15 @@ import (
 // address. current is the published catalog the caller holds under
 // Engine.mu; exact immutable providers retained for temporary consumers are
 // kept as they are. It does nothing when mapping is empty.
-func RemapReplacementIdentities(current catalog.Read, next *catalog.State, temporary map[ids.ObjectAddress]catalog.Descriptor, mapping map[ids.ObjectAddress]ids.ObjectAddress, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator, remap *catalog.RoutineRemap) error {
+func RemapReplacementIdentities(
+	current catalog.Read,
+	next *catalog.State,
+	temporary map[ids.ObjectAddress]catalog.Descriptor,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	sequences map[ids.ObjectAddress]*storage.SequenceGenerator,
+	remap *catalog.RoutineRemap,
+) error {
 	if len(mapping) == 0 {
 		return nil
 	}
@@ -110,7 +118,12 @@ func RemapReplacementIdentities(current catalog.Read, next *catalog.State, tempo
 
 // remapReplacementDescriptor relocates the descriptor kinds this package owns.
 // The caller delegates extension/catalog-owned descriptors to extension.RemapDescriptor.
-func remapReplacementDescriptor(current catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, a, target ids.ObjectAddress, d catalog.Descriptor) (catalog.Descriptor, error) {
+func remapReplacementDescriptor(
+	current catalog.Read,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	a, target ids.ObjectAddress,
+	d catalog.Descriptor,
+) (catalog.Descriptor, error) {
 	switch r := d.(type) {
 	case *catalog.ReplicationOrigin:
 		n := *r
@@ -237,7 +250,11 @@ func remapReplacementDescriptor(current catalog.Read, mapping map[ids.ObjectAddr
 
 // remapStorageRoots re-keys the storage and sequence roots of remapped
 // relations and sequences.
-func remapStorageRoots(mapping map[ids.ObjectAddress]ids.ObjectAddress, relations map[ids.ObjectAddress]*storage.Relation, sequences map[ids.ObjectAddress]*storage.SequenceGenerator) {
+func remapStorageRoots(
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	sequences map[ids.ObjectAddress]*storage.SequenceGenerator,
+) {
 	// Copy into fresh maps before deleting old keys to avoid remap collisions.
 	oldStorage := make(map[ids.ObjectAddress]*storage.Relation, len(relations))
 	for a, s := range relations {

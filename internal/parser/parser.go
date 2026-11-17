@@ -478,7 +478,45 @@ func ordinaryCastFunction(callee lexeme) bool {
 		return true
 	case "json_object_agg_unique", "jsonb_object_agg_unique", "json_object_agg_unique_strict", "jsonb_object_agg_unique_strict":
 		return true
-	case "date", "timestamptz", "timetz", "oid", "xid", "cid", "xid8", "int4", "int8", "text", "bool", "count", "sum", "avg", "bool_and", "bool_or", "every", "any_value", "string_agg", "array_agg", "min", "max", "range_agg", "range_intersect_agg", "bit_and", "bit_or", "bit_xor", "json_agg", "jsonb_agg", "json_agg_strict", "jsonb_agg_strict", "json_object_agg", "jsonb_object_agg", "json_object_agg_strict", "jsonb_object_agg_strict", "row_number", "percentile_cont", "percentile_disc", "mode":
+	case "date",
+		"timestamptz",
+		"timetz",
+		"oid",
+		"xid",
+		"cid",
+		"xid8",
+		"int4",
+		"int8",
+		"text",
+		"bool",
+		"count",
+		"sum",
+		"avg",
+		"bool_and",
+		"bool_or",
+		"every",
+		"any_value",
+		"string_agg",
+		"array_agg",
+		"min",
+		"max",
+		"range_agg",
+		"range_intersect_agg",
+		"bit_and",
+		"bit_or",
+		"bit_xor",
+		"json_agg",
+		"jsonb_agg",
+		"json_agg_strict",
+		"jsonb_agg_strict",
+		"json_object_agg",
+		"jsonb_object_agg",
+		"json_object_agg_strict",
+		"jsonb_object_agg_strict",
+		"row_number",
+		"percentile_cont",
+		"percentile_disc",
+		"mode":
 		return true
 	case "integer", "bigint", "boolean", "int":
 		return callee.keyword == nil // Quoted alias diagnostics belong to binding.
@@ -517,7 +555,34 @@ func ordinaryAggregate(name string) bool {
 		"corr", "covar_pop", "covar_samp", "regr_avgx", "regr_avgy", "regr_count", "regr_intercept", "regr_r2":
 		return true
 	}
-	return name == "count" || name == "sum" || name == "avg" || name == "bool_and" || name == "bool_or" || name == "every" || name == "any_value" || name == "string_agg" || name == "array_agg" || name == "min" || name == "max" || name == "range_agg" || name == "range_intersect_agg" || name == "bit_and" || name == "bit_or" || name == "bit_xor" || name == "json_agg" || name == "jsonb_agg" || name == "json_agg_strict" || name == "jsonb_agg_strict" || name == "json_object_agg" || name == "jsonb_object_agg" || name == "json_object_agg_strict" || name == "jsonb_object_agg_strict" || name == "row_number" || name == "percentile_cont" || name == "percentile_disc" || name == "mode"
+	return name == "count" ||
+		name == "sum" ||
+		name == "avg" ||
+		name == "bool_and" ||
+		name == "bool_or" ||
+		name == "every" ||
+		name == "any_value" ||
+		name == "string_agg" ||
+		name == "array_agg" ||
+		name == "min" ||
+		name == "max" ||
+		name == "range_agg" ||
+		name == "range_intersect_agg" ||
+		name == "bit_and" ||
+		name == "bit_or" ||
+		name == "bit_xor" ||
+		name == "json_agg" ||
+		name == "jsonb_agg" ||
+		name == "json_agg_strict" ||
+		name == "jsonb_agg_strict" ||
+		name == "json_object_agg" ||
+		name == "jsonb_object_agg" ||
+		name == "json_object_agg_strict" ||
+		name == "jsonb_object_agg_strict" ||
+		name == "row_number" ||
+		name == "percentile_cont" ||
+		name == "percentile_disc" ||
+		name == "mode"
 }
 
 // CREATE's direct index-call syntax retains FunctionExpr. Conflict inference
@@ -533,7 +598,19 @@ func insertConflictKeys(keys []IndexKey) []IndexKey {
 		if !ordinaryAggregate(name) || len(call.Name.Parts) == 2 && call.Name.Parts[0].Text != "pg_catalog" {
 			continue
 		}
-		aggregate := AggregateExpr{Name: name, Args: call.Args, Star: call.Star, Order: call.Order, Distinct: call.Distinct, Variadic: call.Variadic, Within: call.Within, WithinPos: call.WithinPos, Filter: call.Filter, Window: call.Window, Pos: call.Pos}
+		aggregate := AggregateExpr{
+			Name:      name,
+			Args:      call.Args,
+			Star:      call.Star,
+			Order:     call.Order,
+			Distinct:  call.Distinct,
+			Variadic:  call.Variadic,
+			Within:    call.Within,
+			WithinPos: call.WithinPos,
+			Filter:    call.Filter,
+			Window:    call.Window,
+			Pos:       call.Pos,
+		}
 		if len(call.Name.Parts) == 2 {
 			aggregate.Schema = &call.Name.Parts[0]
 		}
@@ -563,7 +640,12 @@ func floatType(l sqlLexer, name, precision lexeme) (TypeName, bool) {
 	raw := columnType(name)
 	n, err := strconv.ParseUint(strings.ReplaceAll(precision.text, "_", ""), 0, 31)
 	// Decimal precision with leading zero is still decimal, not Go octal.
-	if !strings.HasPrefix(precision.text, "0x") && !strings.HasPrefix(precision.text, "0X") && !strings.HasPrefix(precision.text, "0o") && !strings.HasPrefix(precision.text, "0O") && !strings.HasPrefix(precision.text, "0b") && !strings.HasPrefix(precision.text, "0B") {
+	if !strings.HasPrefix(precision.text, "0x") &&
+		!strings.HasPrefix(precision.text, "0X") &&
+		!strings.HasPrefix(precision.text, "0o") &&
+		!strings.HasPrefix(precision.text, "0O") &&
+		!strings.HasPrefix(precision.text, "0b") &&
+		!strings.HasPrefix(precision.text, "0B") {
 		n, err = strconv.ParseUint(strings.ReplaceAll(precision.text, "_", ""), 10, 31)
 	}
 	if err != nil {
@@ -651,7 +733,17 @@ func typeModifierHead(l sqlLexer, tok, open lexeme, qualified bool) (TypeName, b
 	}
 	if l.(*lexer).typeInputMode || l.(*lexer).operatorDDL || l.(*lexer).securityLabelSyntax {
 		raw = inputColumnType(l, tok)
-		if qualified || raw.Quoted || tok.keyword == nil || l.(*lexer).securityLabelSyntax && (raw.Name == "bit" || raw.Name == "bit varying") || raw.Name != "float" && raw.Name != "char" && raw.Name != "character" && raw.Name != "varchar" && raw.Name != "character varying" && raw.Name != "bit" && raw.Name != "bit varying" {
+		if qualified ||
+			raw.Quoted ||
+			tok.keyword == nil ||
+			l.(*lexer).securityLabelSyntax && (raw.Name == "bit" || raw.Name == "bit varying") ||
+			raw.Name != "float" &&
+				raw.Name != "char" &&
+				raw.Name != "character" &&
+				raw.Name != "varchar" &&
+				raw.Name != "character varying" &&
+				raw.Name != "bit" &&
+				raw.Name != "bit varying" {
 			if l.(*lexer).securityLabelSyntax {
 				l.(*lexer).securityLabelModifiers = true
 				return raw, true
@@ -702,7 +794,28 @@ func typeModifierHead(l sqlLexer, tok, open lexeme, qualified bool) (TypeName, b
 		return raw, true
 	}
 	switch raw.Name {
-	case "smallint", "integer", "bigint", "int2", "int4", "int8", "boolean", "bool", "real", "float4", "float8", "double precision", "uuid", "oid", "regclass", "pg_node_tree", "void", "unknown", "_name", "char", "character", "character varying":
+	case "smallint",
+		"integer",
+		"bigint",
+		"int2",
+		"int4",
+		"int8",
+		"boolean",
+		"bool",
+		"real",
+		"float4",
+		"float8",
+		"double precision",
+		"uuid",
+		"oid",
+		"regclass",
+		"pg_node_tree",
+		"void",
+		"unknown",
+		"_name",
+		"char",
+		"character",
+		"character varying":
 		l.(*lexer).failAt("0A000", "type modifiers are unsupported", open.pos.Offset)
 		return TypeName{}, false
 	}

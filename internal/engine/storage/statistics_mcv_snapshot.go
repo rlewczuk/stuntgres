@@ -45,7 +45,12 @@ func (r *ExtendedMCVSnapshot) validate(width int) error {
 		retained[d] = make(map[uint32]uint64)
 	}
 	for _, item := range r.Items {
-		if len(item.Nulls) != width || len(item.Indexes) != width || len(item.MarginalCounts) != width || item.Count == 0 || item.Count > previous || item.Count > r.Rows-total {
+		if len(item.Nulls) != width ||
+			len(item.Indexes) != width ||
+			len(item.MarginalCounts) != width ||
+			item.Count == 0 ||
+			item.Count > previous ||
+			item.Count > r.Rows-total {
 			return invalidMCVSnapshot()
 		}
 		previous = item.Count
@@ -125,7 +130,12 @@ func captureMCVSnapshot(ctx context.Context, fact *ExtendedStatistics, codec Sta
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		r.Items[i] = ExtendedMCVSnapshotItem{Nulls: append([]bool{}, item.Nulls[:width]...), Indexes: append([]uint16{}, item.Indexes[:width]...), Count: item.Count, MarginalCounts: append([]uint64{}, item.MarginalCounts[:width]...)}
+		r.Items[i] = ExtendedMCVSnapshotItem{
+			Nulls:          append([]bool{}, item.Nulls[:width]...),
+			Indexes:        append([]uint16{}, item.Indexes[:width]...),
+			Count:          item.Count,
+			MarginalCounts: append([]uint64{}, item.MarginalCounts[:width]...),
+		}
 	}
 	return r, r.validate(width)
 }

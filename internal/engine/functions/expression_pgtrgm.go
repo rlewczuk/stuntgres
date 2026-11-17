@@ -93,7 +93,14 @@ func (n PgTrgm) Rereference(operands expr.ReferenceOperands, reference ids.Objec
 }
 
 func (e PgTrgm) Validate() error {
-	if int(e.Member) >= len(PgTrgmMembers) || e.Usage.Type == nil || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" {
+	if int(e.Member) >= len(PgTrgmMembers) ||
+		e.Usage.Type == nil ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" {
 		return fmt.Errorf("stuntgres: invalid installed pg_trgm call")
 	}
 	member := PgTrgmMembers[e.Member]
@@ -283,5 +290,14 @@ func (e PgTrgm) Render() (expr.Rendering, error) {
 	for i, arg := range e.Args {
 		args[i] = expr.RenderArg{Expr: arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}
 	}
-	return expr.Rendering{Tree: "PgTrgm " + e.Namespace + "." + e.Name, Inputs: e.Args, Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "PgTrgm " + e.Namespace + "." + e.Name,
+		Inputs:    e.Args,
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      args,
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

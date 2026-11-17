@@ -24,18 +24,32 @@ type nativeAggregateSource struct {
 	purpose    catalog.DependencyPurpose
 }
 
-func (c *Context) consumeNativeAggregateSource(reference expr.RoutineReference, recipe expr.RoutineRecipeReference, inputs *expr.RoutineBodyInputs) (nativeAggregateSource, error) {
+func (c *Context) consumeNativeAggregateSource(
+	reference expr.RoutineReference,
+	recipe expr.RoutineRecipeReference,
+	inputs *expr.RoutineBodyInputs,
+) (nativeAggregateSource, error) {
 	source := c.nativeAggregate
 	// Consume before validation too: a failed entry cannot leave reusable state.
 	c.nativeAggregate = nativeAggregateSource{}
 	read := c.Catalog
 	declaration, valid := reference.(*catalog.Procedure)
-	if source.self != c || source.owner != c.RoutineInitialization ||
-		source.read.CatalogOwner() != read.CatalogOwner() || source.read.Domain() != read.Domain() || source.read.Epoch() != read.Epoch() || source.read.State() != read.State() ||
-		source.aggregate == nil || source.support == nil || !valid || declaration == nil ||
+	if source.self != c ||
+		source.owner != c.RoutineInitialization ||
+		source.read.CatalogOwner() != read.CatalogOwner() ||
+		source.read.Domain() != read.Domain() ||
+		source.read.Epoch() != read.Epoch() ||
+		source.read.State() != read.State() ||
+		source.aggregate == nil ||
+		source.support == nil ||
+		!valid ||
+		declaration == nil ||
 		declaration != source.support && !routine.SameRoutineDeclaration(declaration, source.support) ||
-		source.reference != reference || source.recipe != recipe ||
-		source.occurrence != inputs.Occurrence || source.source != inputs.Source || source.purpose != catalog.AggregateSupportDependency ||
+		source.reference != reference ||
+		source.recipe != recipe ||
+		source.occurrence != inputs.Occurrence ||
+		source.source != inputs.Source ||
+		source.purpose != catalog.AggregateSupportDependency ||
 		inputs.AggregateOwner != nil && inputs.AggregateOwner != source.aggregate {
 		return nativeAggregateSource{}, fmt.Errorf("stuntgres: mismatched immediate native aggregate source")
 	}
@@ -86,7 +100,11 @@ type nativeRoutineEntry struct {
 // FunctionEnterRoutine consumes the original selected declaration and recipe at
 // the owning kernel's postargument body boundary. It never resolves names,
 // evaluates children, or retains borrowed argument storage.
-func (c *Context) FunctionEnterRoutine(reference expr.RoutineReference, recipe expr.RoutineRecipeReference, inputs expr.RoutineBodyInputs) (sqltype.RoutineBodyToken, error) {
+func (c *Context) FunctionEnterRoutine(
+	reference expr.RoutineReference,
+	recipe expr.RoutineRecipeReference,
+	inputs expr.RoutineBodyInputs,
+) (sqltype.RoutineBodyToken, error) {
 	var entry nativeRoutineEntry
 	selected, err := c.prepareNativeRoutineEntry(&entry, false, reference, recipe, inputs)
 	if err != nil {
@@ -97,7 +115,13 @@ func (c *Context) FunctionEnterRoutine(reference expr.RoutineReference, recipe e
 
 // Consume an actual aggregate source on its exact evaluator before any recipe
 // or configuration copy. Ordinary and aggregate lifetime purposes stay disjoint.
-func (c *Context) prepareNativeRoutineEntry(entry *nativeRoutineEntry, isolate bool, reference expr.RoutineReference, recipe expr.RoutineRecipeReference, inputs expr.RoutineBodyInputs) (*Context, error) {
+func (c *Context) prepareNativeRoutineEntry(
+	entry *nativeRoutineEntry,
+	isolate bool,
+	reference expr.RoutineReference,
+	recipe expr.RoutineRecipeReference,
+	inputs expr.RoutineBodyInputs,
+) (*Context, error) {
 	if c != nil && c.nativeAggregate.self != nil {
 		parent, err := c.consumeNativeAggregateSource(reference, recipe, &inputs)
 		if err != nil {
@@ -186,7 +210,13 @@ func (c *Context) enterNativeRoutine(entry *nativeRoutineEntry, retained *Contex
 	}
 	owner := entry.context
 	entry.context = nil
-	if c == nil || owner != c || entry.read.CatalogOwner() != c.Catalog.CatalogOwner() || entry.read.Domain() != c.Catalog.Domain() || entry.read.Epoch() != c.Catalog.Epoch() || entry.read.State() != c.Catalog.State() || entry.initialization != c.RoutineInitialization {
+	if c == nil ||
+		owner != c ||
+		entry.read.CatalogOwner() != c.Catalog.CatalogOwner() ||
+		entry.read.Domain() != c.Catalog.Domain() ||
+		entry.read.Epoch() != c.Catalog.Epoch() ||
+		entry.read.State() != c.Catalog.State() ||
+		entry.initialization != c.RoutineInitialization {
 		return sqltype.RoutineBodyToken{}, fmt.Errorf("stuntgres: foreign native routine entry continuation")
 	}
 	declaration, inputs := entry.declaration, entry.inputs
@@ -276,7 +306,13 @@ func bodyInitializationError(c *Context, outer *catalog.Procedure, failure error
 // the already-entered wrapper before its fused native kernels/conversions, not
 // under the argument caller. This models the retained body, not PG custom-plan
 // fold counts or universal custom/generic-plan diagnostic ordering.
-func initializeNativeBody(c *Context, outer *catalog.Procedure, inputs expr.RoutineBodyInputs, aggregateParent *nativeAggregateSource, retained *Context) error {
+func initializeNativeBody(
+	c *Context,
+	outer *catalog.Procedure,
+	inputs expr.RoutineBodyInputs,
+	aggregateParent *nativeAggregateSource,
+	retained *Context,
+) error {
 	if len(outer.Body) == 0 && outer.DeclarationBody == nil {
 		return nil
 	}
@@ -287,7 +323,13 @@ func initializeNativeBody(c *Context, outer *catalog.Procedure, inputs expr.Rout
 	if !auth.Live() {
 		return nil
 	} // Standalone pure inactive kernels have no SQL principal.
-	body, err := beginNativeBodyInitialization(c, outer, expr.Info{Occurrence: inputs.Occurrence, Source: inputs.Source}, NativeBodyInitialization, aggregateParent)
+	body, err := beginNativeBodyInitialization(
+		c,
+		outer,
+		expr.Info{Occurrence: inputs.Occurrence, Source: inputs.Source},
+		NativeBodyInitialization,
+		aggregateParent,
+	)
 	if err != nil {
 		return err
 	}

@@ -49,6 +49,15 @@ func (b *Binder) bindSelectedIntarraySet(raw parser.FunctionExpr, selected sqlCa
 	info.RoutineReference = procedure
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
-	node := functions.IntarraySet{Info: info, Args: args, Formals: formals, Operation: operation, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
+	node := functions.IntarraySet{
+		Info:      info,
+		Args:      args,
+		Formals:   formals,
+		Operation: operation,
+		Ref:       ref,
+		Member:    uint8(member),
+		Namespace: view.Get(procedure.Namespace()).Name(),
+		Name:      procedure.Name(),
+	}
 	return node, node.Validate()
 }

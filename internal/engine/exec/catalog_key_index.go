@@ -123,10 +123,23 @@ func catalogKeyCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 		return nil
 	}
 	source := child.Source
-	if source == nil || !source.CatalogKeys.covers(source.Anonymous) || child.Produce != nil || child.Selection != nil || child.Permutation != nil || child.scanRange {
+	if source == nil ||
+		!source.CatalogKeys.covers(source.Anonymous) ||
+		child.Produce != nil ||
+		child.Selection != nil ||
+		child.Permutation != nil ||
+		child.scanRange {
 		return nil
 	}
-	if source.Visible != nil || source.RLS != nil || source.RlsDenied || source.PartialMask != nil || source.Kind == SourceWindow || source.Kind == SourceMaterialized || source.Input != nil || source.Inheritance != nil || source.Kind == SourceSingleton {
+	if source.Visible != nil ||
+		source.RLS != nil ||
+		source.RlsDenied ||
+		source.PartialMask != nil ||
+		source.Kind == SourceWindow ||
+		source.Kind == SourceMaterialized ||
+		source.Input != nil ||
+		source.Inheritance != nil ||
+		source.Kind == SourceSingleton {
 		return nil
 	}
 	conjuncts, ok := catalogKeyConjuncts(nil, n.Predicate)
@@ -207,7 +220,15 @@ func catalogKeyEquality(evaluation *Context, source *Source, e expr.Expr) (plan.
 		column, ok = predicate.Right.(plan.ColumnExpr)
 		probe = predicate.Left
 	}
-	if !ok || column.Virtual != nil || column.MergeSource || column.Scope != evaluation.Scope || column.Frame != evaluation.Frame || column.Origin.Domain() != source.Ref.Domain() || column.Origin.Epoch != source.Ref.Epoch || column.Origin.Address.ClassID != source.Ref.Address.ClassID || column.Origin.Address.ObjectID != source.Ref.Address.ObjectID {
+	if !ok ||
+		column.Virtual != nil ||
+		column.MergeSource ||
+		column.Scope != evaluation.Scope ||
+		column.Frame != evaluation.Frame ||
+		column.Origin.Domain() != source.Ref.Domain() ||
+		column.Origin.Epoch != source.Ref.Epoch ||
+		column.Origin.Address.ClassID != source.Ref.Address.ClassID ||
+		column.Origin.Address.ObjectID != source.Ref.Address.ObjectID {
 		return plan.ColumnExpr{}, nil, false
 	}
 	usage := column.ResultUsage()

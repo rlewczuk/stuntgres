@@ -41,7 +41,14 @@ func (n BlockingInquiry) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: fmt.Sprintf("BlockingInquiry %d", n.Kind), Inputs: []expr.Expr{n.Arg}, Form: expr.FormCall, Name: n.Kind.Name(), Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: n.Arg}}}, nil
+	return expr.Rendering{
+		Tree:   fmt.Sprintf("BlockingInquiry %d", n.Kind),
+		Inputs: []expr.Expr{n.Arg},
+		Form:   expr.FormCall,
+		Name:   n.Kind.Name(),
+		Quote:  expr.QuoteIdentifier,
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+	}, nil
 }
 
 func (n BlockingInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {

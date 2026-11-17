@@ -56,16 +56,29 @@ func (b *Binder) bindQueryBound(raw parser.Expr, clause string, literalClause Vi
 	usage := b.Type(sqltype.Int8).Usage()
 	if selected, handled, selectionErr := b.declaredCoercion(bound, usage, sqltype.Assignment, bound.SourcePosition(), raw); handled {
 		if selectionErr != nil {
-			return nil, expr.ErrorAt("42804", fmt.Sprintf("argument of %s must be type bigint, not type %s", clause, bound.ResultUsage().Type.DiagnosticName()), bound.SourcePosition())
+			return nil, expr.ErrorAt(
+				"42804",
+				fmt.Sprintf("argument of %s must be type bigint, not type %s", clause, bound.ResultUsage().Type.DiagnosticName()),
+				bound.SourcePosition(),
+			)
 		}
 		bound = selected
 	}
 	if bound.ResultUsage() != usage {
 		coercionPlan, err := sqltype.PlanCoercion(bound.ResultUsage(), usage, sqltype.Assignment)
 		if err != nil {
-			return nil, expr.ErrorAt("42804", fmt.Sprintf("argument of %s must be type bigint, not type %s", clause, bound.ResultUsage().Type.DiagnosticName()), bound.SourcePosition())
+			return nil, expr.ErrorAt(
+				"42804",
+				fmt.Sprintf("argument of %s must be type bigint, not type %s", clause, bound.ResultUsage().Type.DiagnosticName()),
+				bound.SourcePosition(),
+			)
 		}
-		bound = plan.CoercionExpr{Info: b.Info(usage, bound.SourcePosition(), CoercionProperties(bound, coercionPlan)), Child: bound, Plan: coercionPlan, Mode: sqltype.Assignment}
+		bound = plan.CoercionExpr{
+			Info:  b.Info(usage, bound.SourcePosition(), CoercionProperties(bound, coercionPlan)),
+			Child: bound,
+			Plan:  coercionPlan,
+			Mode:  sqltype.Assignment,
+		}
 	}
 	if ExpressionUsesFrame(bound, b.Query.FrameID()) {
 		pos := FirstQueryBoundFrameVariable(bound, b.Query.FrameID())

@@ -88,7 +88,11 @@ func bindVerifyHeapam(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	members := make([]sqltype.CompositeMember, 4)
 	for i, name := range [...]string{"blkno", "offnum", "attnum", "msg"} {
-		members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: name, Usage: b.Type(([...]sqltype.ID{sqltype.Int8, sqltype.Int4, sqltype.Int4, sqltype.Text})[i]).Usage()}
+		members[i] = sqltype.CompositeMember{
+			Attribute: int32(i + 1),
+			Name:      name,
+			Usage:     b.Type(([...]sqltype.ID{sqltype.Int8, sqltype.Int4, sqltype.Int4, sqltype.Text})[i]).Usage(),
+		}
 	}
 	shape, err := sqltype.RecordShape(members)
 	if err != nil {

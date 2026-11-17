@@ -64,7 +64,14 @@ func newLineEquality(info expr.Info, args [2]expr.Expr) (lineEquality, error) {
 	if missingArgument(args[:]) {
 		return lineEquality{}, fmt.Errorf("stuntgres: missing LINE equality operand")
 	}
-	predicate, err := sqltype.BindComparisonPredicate(sqltype.CompareEqual, args[0].ResultUsage().Type, args[1].ResultUsage().Type, info.Usage.Type, sqltype.CollationRef{}, false)
+	predicate, err := sqltype.BindComparisonPredicate(
+		sqltype.CompareEqual,
+		args[0].ResultUsage().Type,
+		args[1].ResultUsage().Type,
+		info.Usage.Type,
+		sqltype.CollationRef{},
+		false,
+	)
 	return lineEquality{info, args, predicate}, err
 }
 func (e lineEquality) Eval(c expr.Context) (sqltype.Value, error) {

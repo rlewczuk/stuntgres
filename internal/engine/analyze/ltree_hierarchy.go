@@ -10,7 +10,11 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (b *Binder) bindSelectedLtreeHierarchy(raw parser.FunctionExpr, selected sqlCallableSelection, operation sqltype.LtreeHierarchyOperation) (expr.Expr, error) {
+func (b *Binder) bindSelectedLtreeHierarchy(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	operation sqltype.LtreeHierarchyOperation,
+) (expr.Expr, error) {
 	procedure := selected.Procedure
 	view := selected.auth.ReadCatalog()
 	if err := extension.StockLtree.ValidateProcedure(view, procedure); err != nil {
@@ -49,6 +53,15 @@ func (b *Binder) bindSelectedLtreeHierarchy(raw parser.FunctionExpr, selected sq
 	info.RoutineReference = procedure
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
-	node := functions.LtreeHierarchy{Info: info, Args: args, Formals: formals, Operation: operation, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
+	node := functions.LtreeHierarchy{
+		Info:      info,
+		Args:      args,
+		Formals:   formals,
+		Operation: operation,
+		Ref:       ref,
+		Member:    uint8(member),
+		Namespace: view.Get(procedure.Namespace()).Name(),
+		Name:      procedure.Name(),
+	}
 	return node, node.Validate()
 }

@@ -380,7 +380,13 @@ func (b *Binder) bindGrouping(raw parser.GroupingExpr) (expr.Expr, error) {
 		b.Grouping.active = true
 	}
 	usage := b.Type(sqltype.Int4).Usage()
-	return plan.GroupingExpr{Info: expr.Info{Usage: usage, Pos: raw.Pos, Property: expr.Properties{StageDependent: true}}, Args: args, Positions: positions, Frame: owner, Slot: -1}, nil
+	return plan.GroupingExpr{
+		Info:      expr.Info{Usage: usage, Pos: raw.Pos, Property: expr.Properties{StageDependent: true}},
+		Args:      args,
+		Positions: positions,
+		Frame:     owner,
+		Slot:      -1,
+	}, nil
 }
 
 func (b *Binder) RewriteGrouping(e plan.GroupingExpr, keys []expr.Expr) (expr.Expr, error) {

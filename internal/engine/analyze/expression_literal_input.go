@@ -230,7 +230,33 @@ func (b *Binder) InputConstant(text string, u sqltype.Usage, pos parser.Position
 		}
 		return node.(plan.LiteralExpr).Value, nil
 	}
-	if u.Type.BaseType().ID() == sqltype.XML || u.Type.BaseType().ID() == sqltype.Polygon || u.Type.BaseType().ID() == sqltype.Circle || sqltype.IsFTS(u.Type.BaseType().ID()) || u.Type.BaseType().IsHstore() || u.Type.BaseType().IsCube() || u.Type.BaseType().IsSeg() || u.Type.BaseType().IsQueryInt() || u.Type.BaseType().IsIntbigGkey() || u.Type.BaseType().IsLquery() || u.Type.BaseType().IsLtree() || u.Type.BaseType().IsCitext() || u.Type.BaseType().IsEan13() || u.Type.BaseType().IsIsbn() || u.Type.BaseType().IsIsbn13() || u.Type.BaseType().IsIsmn() || u.Type.BaseType().IsIsmn13() || u.Type.BaseType().IsIssn() || u.Type.BaseType().IsIssn13() || u.Type.BaseType().IsUpc() || u.Type.ContainsACLItem() || u.Type.ContainsRegrole() || u.Type.BaseType().IsEnum() || u.Type.BaseType().IsArray() || u.Type.BaseType().IsComposite() || u.Type.BaseType().IsRange() || u.Type.BaseType().IsMultirange() {
+	if u.Type.BaseType().ID() == sqltype.XML ||
+		u.Type.BaseType().ID() == sqltype.Polygon ||
+		u.Type.BaseType().ID() == sqltype.Circle ||
+		sqltype.IsFTS(u.Type.BaseType().ID()) ||
+		u.Type.BaseType().IsHstore() ||
+		u.Type.BaseType().IsCube() ||
+		u.Type.BaseType().IsSeg() ||
+		u.Type.BaseType().IsQueryInt() ||
+		u.Type.BaseType().IsIntbigGkey() ||
+		u.Type.BaseType().IsLquery() ||
+		u.Type.BaseType().IsLtree() ||
+		u.Type.BaseType().IsCitext() ||
+		u.Type.BaseType().IsEan13() ||
+		u.Type.BaseType().IsIsbn() ||
+		u.Type.BaseType().IsIsbn13() ||
+		u.Type.BaseType().IsIsmn() ||
+		u.Type.BaseType().IsIsmn13() ||
+		u.Type.BaseType().IsIssn() ||
+		u.Type.BaseType().IsIssn13() ||
+		u.Type.BaseType().IsUpc() ||
+		u.Type.ContainsACLItem() ||
+		u.Type.ContainsRegrole() ||
+		u.Type.BaseType().IsEnum() ||
+		u.Type.BaseType().IsArray() ||
+		u.Type.BaseType().IsComposite() ||
+		u.Type.BaseType().IsRange() ||
+		u.Type.BaseType().IsMultirange() {
 		if u.Type.BaseType().IsArray() && u.Type.ContainsRegtype() {
 			return b.regtypeArrayConstant(text, u, pos)
 		}
@@ -304,7 +330,12 @@ func (b *Binder) InputConstant(text string, u sqltype.Usage, pos parser.Position
 		}
 		return value, nil
 	}
-	if u.Type.ID() != sqltype.Interval && u.Type.ID() != sqltype.Timestamp && u.Type.ID() != sqltype.Time && u.Type.ID() != sqltype.Date && u.Type.ID() != sqltype.Timestamptz && u.Type.ID() != sqltype.Timetz {
+	if u.Type.ID() != sqltype.Interval &&
+		u.Type.ID() != sqltype.Timestamp &&
+		u.Type.ID() != sqltype.Time &&
+		u.Type.ID() != sqltype.Date &&
+		u.Type.ID() != sqltype.Timestamptz &&
+		u.Type.ID() != sqltype.Timetz {
 		return b.decodeLiteralInput(text, u.Type, -1, b.Input)
 	}
 	c, found, err := b.Captured(pos.Offset, u)
@@ -375,7 +406,14 @@ func (b *Binder) InputConstant(text string, u sqltype.Usage, pos parser.Position
 }
 
 func (b *Binder) captureElementInput() error {
-	if b.Input.Regclass != nil && b.Input.Regtype != nil && b.Input.Regrole != nil && b.Input.Operator != nil && b.Input.Regproc != nil && b.Input.Regcollation != nil && b.Input.Regnamespace != nil && b.Input.RegTS != nil {
+	if b.Input.Regclass != nil &&
+		b.Input.Regtype != nil &&
+		b.Input.Regrole != nil &&
+		b.Input.Operator != nil &&
+		b.Input.Regproc != nil &&
+		b.Input.Regcollation != nil &&
+		b.Input.Regnamespace != nil &&
+		b.Input.RegTS != nil {
 		return nil
 	}
 	auth, err := b.BindingAuthorization()

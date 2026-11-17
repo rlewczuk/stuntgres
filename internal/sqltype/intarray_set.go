@@ -25,7 +25,14 @@ const (
 )
 
 func (op IntarraySetOperation) Validate(left, right, result *Descriptor) error {
-	if op >= IntarraySetOperationCount || left == nil || right == nil || result == nil || left.ID() != 1007 || !left.Concrete() || !left.IsArray() || left.Element().ID() != Int4 {
+	if op >= IntarraySetOperationCount ||
+		left == nil ||
+		right == nil ||
+		result == nil ||
+		left.ID() != 1007 ||
+		!left.Concrete() ||
+		!left.IsArray() ||
+		left.Element().ID() != Int4 {
 		return fmt.Errorf("invalid intarray set signature")
 	}
 	scalar := op == IntarrayPushElem || op == IntarrayDeleteElem || op == IntarrayUnionElem

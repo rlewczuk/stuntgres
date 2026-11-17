@@ -13,7 +13,13 @@ import (
 // metadata, is that procedure, and ref addresses it and is valid in the domain
 // catalog. It returns the domain catalog and the current stored descriptor of
 // the procedure. invalid is the wrapper's diagnostic for a failed check.
-func storedInstalledRoutine(c *Context, procedure *catalog.Procedure, call expr.RoutineReference, ref ids.ObjectRef, invalid string) (catalog.Read, *catalog.Procedure, error) {
+func storedInstalledRoutine(
+	c *Context,
+	procedure *catalog.Procedure,
+	call expr.RoutineReference,
+	ref ids.ObjectRef,
+	invalid string,
+) (catalog.Read, *catalog.Procedure, error) {
 	view := preparation.DomainCatalog(c)
 	if procedure == nil || call != procedure || ref.Address != procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, ref) {
 		return catalog.Read{}, nil, errors.New(invalid)

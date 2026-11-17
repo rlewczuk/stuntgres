@@ -184,7 +184,15 @@ func StageCreateTransform(h DDLHost, a ddl.Authority, s *parser.CreateTransform)
 	if previous != nil && !s.Replace {
 		return sqlstate.New("42710", fmt.Sprintf("transform for type %s language \"%s\" already exists", name, language.Name()))
 	}
-	pair := &catalog.Transform{Type: typ.Address(), SQLType: typ.SQLType, Language: language.Address(), From: from, To: to, Runtime: language.Host, SQLDefined: true}
+	pair := &catalog.Transform{
+		Type:       typ.Address(),
+		SQLType:    typ.SQLType,
+		Language:   language.Address(),
+		From:       from,
+		To:         to,
+		Runtime:    language.Host,
+		SQLDefined: true,
+	}
 	if previous != nil {
 		pair.ObjectAddress = previous.Address()
 	} else {

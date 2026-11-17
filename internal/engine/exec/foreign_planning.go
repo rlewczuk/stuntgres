@@ -38,8 +38,21 @@ type ForeignQuerySelection struct {
 }
 
 func foreignPlanningInput(state *State) ForeignPlanningInput {
-	input := ForeignPlanningInput{Frame: state.Frame, Input: state.Input, Output: state.Output, Parameters: state.Parameters,
-		Excluded: state.Source == nil || state.Invocation != nil || state.Outer != nil || state.IdentityReads || state.Locking || state.inherited.Mode != 0 || state.ScanRange || state.aggregatePartials != nil || state.asyncFrontier != nil}
+	input := ForeignPlanningInput{
+		Frame:      state.Frame,
+		Input:      state.Input,
+		Output:     state.Output,
+		Parameters: state.Parameters,
+		Excluded: state.Source == nil ||
+			state.Invocation != nil ||
+			state.Outer != nil ||
+			state.IdentityReads ||
+			state.Locking ||
+			state.inherited.Mode != 0 ||
+			state.ScanRange ||
+			state.aggregatePartials != nil ||
+			state.asyncFrontier != nil,
+	}
 	if state.Source == nil {
 		return input
 	}
@@ -52,8 +65,18 @@ func foreignPlanningInput(state *State) ForeignPlanningInput {
 		if s == nil || s.Foreign == nil {
 			return ForeignPlanningOccurrence{}
 		}
-		return ForeignPlanningOccurrence{Source: s.Foreign, Owner: s.Foreign.lifetimeHolder,
-			Eligible: s.RLS == nil && !s.RlsDenied && s.Input == nil && s.NestedRoot == nil && s.Inheritance == nil && s.StoredRef.Address.ObjectID == 0 && s.Foreign.Request.Identity == nil && s.Foreign.lifetimeHolder != nil}
+		return ForeignPlanningOccurrence{
+			Source: s.Foreign,
+			Owner:  s.Foreign.lifetimeHolder,
+			Eligible: s.RLS == nil &&
+				!s.RlsDenied &&
+				s.Input == nil &&
+				s.NestedRoot == nil &&
+				s.Inheritance == nil &&
+				s.StoredRef.Address.ObjectID == 0 &&
+				s.Foreign.Request.Identity == nil &&
+				s.Foreign.lifetimeHolder != nil,
+		}
 	}
 	return input
 }

@@ -38,7 +38,13 @@ func (e ArraySearch) Eval(c expr.Context) (sqltype.Value, error) {
 
 // Reconstruct receives only descriptors and comparison facts already mapped by
 // the engine. The selected old plan and borrowed arguments remain untouched.
-func (e ArraySearch) Reconstruct(info expr.Info, args []expr.Expr, array, result, integer *sqltype.Descriptor, ref sqltype.CollationRef, conflict bool) (ArraySearch, error) {
+func (e ArraySearch) Reconstruct(
+	info expr.Info,
+	args []expr.Expr,
+	array, result, integer *sqltype.Descriptor,
+	ref sqltype.CollationRef,
+	conflict bool,
+) (ArraySearch, error) {
 	plan, err := sqltype.BindArraySearch(e.Plan.Name(), array, result, integer, ref, conflict)
 	if err != nil {
 		return e, err

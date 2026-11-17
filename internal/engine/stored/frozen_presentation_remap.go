@@ -12,12 +12,30 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func RemapView(view catalog.Read, original *View, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, procedure catalog.ProcedureRemapper) (*View, error) {
+func RemapView(
+	view catalog.Read,
+	original *View,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+) (*View, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
 	return remapView(view, original, mapping, ref, typ, collation, nil, procedure, nil)
 }
 
-func remapView(view catalog.Read, original *View, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, addressMapper func(ids.ObjectAddress) ids.ObjectAddress, procedure catalog.ProcedureRemapper, refresh dependencyRefresh) (*View, error) {
+func remapView(
+	view catalog.Read,
+	original *View,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	addressMapper func(ids.ObjectAddress) ids.ObjectAddress,
+	procedure catalog.ProcedureRemapper,
+	refresh dependencyRefresh,
+) (*View, error) {
 	return remapViewWithUnreadLayout(remapViewWithUnreadLayoutInput{
 		View:          view,
 		Original:      original,
@@ -162,7 +180,17 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 	if err := in.Refresh.apply(definition.dependencies); err != nil {
 		return nil, err
 	}
-	mapper := &ViewQueryRemapper{Catalog: in.View, Ref: in.Ref, Type: in.Typ, Collation: in.Collation, Procedure: originalProcedureMapper(in.View, in.Mapping, in.Procedure), routineFormals: len(in.Original.routineInputs), addressMapper: in.AddressMapper, refreshDependency: in.Refresh, unreadLayout: in.UnreadLayout}
+	mapper := &ViewQueryRemapper{
+		Catalog:           in.View,
+		Ref:               in.Ref,
+		Type:              in.Typ,
+		Collation:         in.Collation,
+		Procedure:         originalProcedureMapper(in.View, in.Mapping, in.Procedure),
+		routineFormals:    len(in.Original.routineInputs),
+		addressMapper:     in.AddressMapper,
+		refreshDependency: in.Refresh,
+		unreadLayout:      in.UnreadLayout,
+	}
 	var root plan.Node
 	var err error
 	if _, project := in.Original.query.Root.(*plan.ProjectNode); project {

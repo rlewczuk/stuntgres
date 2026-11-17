@@ -32,10 +32,25 @@ func capturePGForeignDataWrapper(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, roles := in.Catalog, in.Source, in.Roles
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.ForeignWrapperClassID}
-	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || view.Get(address) != source {
+	if in.CatalogOwner == nil ||
+		view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Address != address ||
+		view.Get(address) != source {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_data_wrapper authority")
 	}
-	if source.Name() != "pg_foreign_data_wrapper" || source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) || source.RelationKind != catalog.CatalogRelation || source.VirtualView || source.CatalogView || len(source.Columns) != 7 || len(source.Attributes) != 7 || len(source.ColumnMeta.CatalogAttributes) != 7 {
+	if source.Name() != "pg_foreign_data_wrapper" ||
+		source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
+		source.RelationKind != catalog.CatalogRelation ||
+		source.VirtualView ||
+		source.CatalogView ||
+		len(source.Columns) != 7 ||
+		len(source.Attributes) != 7 ||
+		len(source.ColumnMeta.CatalogAttributes) != 7 {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_data_wrapper source")
 	}
 	for i, field := range pgForeignDataWrapperColumns {
@@ -52,7 +67,15 @@ func capturePGForeignDataWrapper(in Input) ([][]sqltype.Value, error) {
 		if fact.NotNull != !field.Nullable || fact.Dimensions != field.Dimensions || fact.Collation != usage.Collation.ID {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_data_wrapper attribute facts")
 		}
-		if column.Name != field.Name || column.Usage != usage || column.Usage.Typmod != -1 || column.Nullable != field.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != field.Dimensions || column.OriginTable != uint32(address.ObjectID) || column.OriginAttribute != int16(i+1) || source.Attributes[i] != int32(i+1) {
+		if column.Name != field.Name ||
+			column.Usage != usage ||
+			column.Usage.Typmod != -1 ||
+			column.Nullable != field.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != field.Dimensions ||
+			column.OriginTable != uint32(address.ObjectID) ||
+			column.OriginAttribute != int16(i+1) ||
+			source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_data_wrapper shape")
 		}
 	}
@@ -79,7 +102,13 @@ func capturePGForeignDataWrapper(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		row := make([]sqltype.Value, 7)
-		for i, oid := range [5]uint32{uint32(wrapper.Address().ObjectID), 0, uint32(wrapper.Owner.ID()), uint32(wrapper.Handler.ObjectID), uint32(wrapper.Validator.ObjectID)} {
+		for i, oid := range [5]uint32{
+			uint32(wrapper.Address().ObjectID),
+			0,
+			uint32(wrapper.Owner.ID()),
+			uint32(wrapper.Handler.ObjectID),
+			uint32(wrapper.Validator.ObjectID),
+		} {
 			if i == 1 {
 				row[i] = sqltype.String(source.Columns[i].Usage.Type, wrapper.Name())
 				continue

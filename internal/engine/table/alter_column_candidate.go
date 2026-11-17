@@ -28,7 +28,14 @@ func OrdinaryColumnDrop(provider DropDependencyReader, old *catalog.Relation, re
 			return nil, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, a.Column.Text, old.Name()))
 		}
 		if provider.StatementBound() {
-			provider.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`column "%s" of relation "%s" does not exist, skipping`, a.Column.Text, old.Name())})
+			provider.Notice(
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`column "%s" of relation "%s" does not exist, skipping`, a.Column.Text, old.Name()),
+				},
+			)
 		}
 		return old, nil
 	}
@@ -63,7 +70,13 @@ func OrdinaryColumnDrop(provider DropDependencyReader, old *catalog.Relation, re
 // dropColumnsMetadata cooks one final stable-slot migration. All captured
 // generated attributes are removed before any surviving recipe is remapped.
 // Index descriptors must remain readable until their owner metadata is pruned.
-func dropColumnsMetadata(ctx context.Context, view catalog.Read, descriptor func(ids.ObjectAddress) catalog.Descriptor, old *catalog.Relation, attributes []int32) (*catalog.Relation, error) {
+func dropColumnsMetadata(
+	ctx context.Context,
+	view catalog.Read,
+	descriptor func(ids.ObjectAddress) catalog.Descriptor,
+	old *catalog.Relation,
+	attributes []int32,
+) (*catalog.Relation, error) {
 	dropped := func(attribute int32) bool { return slices.Contains(attributes, attribute) }
 	next := *old
 	next.ColumnMeta.Dropped = maps.Clone(old.ColumnMeta.Dropped)

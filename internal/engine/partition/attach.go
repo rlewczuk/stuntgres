@@ -32,7 +32,13 @@ func attachKindError(d *catalog.Relation) error {
 	case catalog.IndexRelation:
 		kind = "indexes"
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`ALTER action ATTACH PARTITION cannot be performed on relation "%s"`, d.Name()), Detail: "This operation is not supported for " + kind + "."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             fmt.Sprintf(`ALTER action ATTACH PARTITION cannot be performed on relation "%s"`, d.Name()),
+		Detail:              "This operation is not supported for " + kind + ".",
+	}
 }
 
 func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error {
@@ -41,7 +47,13 @@ func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error
 	}
 	for ancestor := parent; ancestor != nil; {
 		if ancestor.Address() == child.Address() {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P07", Message: "circular inheritance not allowed", Detail: fmt.Sprintf(`"%s" is already a child of "%s".`, parent.Name(), child.Name())}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P07",
+				Message:             "circular inheritance not allowed",
+				Detail:              fmt.Sprintf(`"%s" is already a child of "%s".`, parent.Name(), child.Name()),
+			}
 		}
 		if ancestor.Membership == nil {
 			break
@@ -67,7 +79,17 @@ func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error
 	}
 	for _, attribute := range child.Attributes {
 		if _, ok := child.ColumnMeta.Identities[attribute]; ok {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf(`table "%s" being attached contains an identity column "%s"`, child.Name(), child.Columns[child.IndexForAttribute(attribute)].Name), Detail: "The new partition may not contain an identity column."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "55000",
+				Message: fmt.Sprintf(
+					`table "%s" being attached contains an identity column "%s"`,
+					child.Name(),
+					child.Columns[child.IndexForAttribute(attribute)].Name,
+				),
+				Detail: "The new partition may not contain an identity column.",
+			}
 		}
 	}
 	// Existing FK execution boundaries precede publication.
@@ -88,7 +110,13 @@ func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error
 func AttachSchema(ctx context.Context, view catalog.Read, parent, child *catalog.Relation) (*catalog.Relation, error) {
 	for _, column := range child.Columns {
 		if _, ok := parent.Index[column.Name]; !ok {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: fmt.Sprintf(`table "%s" contains column "%s" not found in parent "%s"`, child.Name(), column.Name, parent.Name()), Detail: "The new partition may contain only the columns present in parent."}
+			return nil, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42804",
+				Message:             fmt.Sprintf(`table "%s" contains column "%s" not found in parent "%s"`, child.Name(), column.Name, parent.Name()),
+				Detail:              "The new partition may contain only the columns present in parent.",
+			}
 		}
 	}
 	in := analyze.LikeInput{Source: parent, TargetSlots: make([]int, len(parent.Columns))}
@@ -124,7 +152,10 @@ func AttachSchema(ctx context.Context, view catalog.Read, parent, child *catalog
 		attribute := child.Attributes[in.TargetSlots[parentSlot]]
 		at := slices.IndexFunc(child.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == attribute })
 		if at >= 0 && !required.NotValid && child.Constraints.NotNull[at].NotValid {
-			return nil, sqlstate.New("42P17", fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on child table "%s"`, child.Constraints.NotNull[at].Name, child.Name()))
+			return nil, sqlstate.New(
+				"42P17",
+				fmt.Sprintf(`constraint "%s" conflicts with NOT VALID constraint on child table "%s"`, child.Constraints.NotNull[at].Name, child.Name()),
+			)
 		}
 	}
 	for _, required := range parent.Constraints.Check {
@@ -166,7 +197,9 @@ func AttachSchema(ctx context.Context, view catalog.Read, parent, child *catalog
 		parentSlot := parent.Index[child.Columns[slot].Name]
 		for _, required := range parent.Constraints.NotNull {
 			if required.Attribute == parent.Attributes[parentSlot] {
-				constraint.PartitionOrigin = &catalog.InheritedConstraint{Origins: []catalog.InheritanceOrigin{{Parent: parent.Address(), Attribute: required.Attribute, Constraint: required.OID}}}
+				constraint.PartitionOrigin = &catalog.InheritedConstraint{
+					Origins: []catalog.InheritanceOrigin{{Parent: parent.Address(), Attribute: required.Attribute, Constraint: required.OID}},
+				}
 			}
 		}
 	}
@@ -206,7 +239,15 @@ type attachRowConstraint struct {
 // child's lock with nothing held and returns the catalog and descriptor read
 // after the grant. AttachFrontier itself holds nothing and waits only in
 // lockChild.
-func AttachFrontier(ctx context.Context, input sqltype.InputEnvironment, catalogView catalog.Read, parent, target *catalog.Relation, bound *catalog.PartitionMembership, exclude bool, lockChild func(catalog.Read, ids.ObjectAddress) (catalog.Read, *catalog.Relation, error)) ([]AttachScan, error) {
+func AttachFrontier(
+	ctx context.Context,
+	input sqltype.InputEnvironment,
+	catalogView catalog.Read,
+	parent, target *catalog.Relation,
+	bound *catalog.PartitionMembership,
+	exclude bool,
+	lockChild func(catalog.Read, ids.ObjectAddress) (catalog.Read, *catalog.Relation, error),
+) ([]AttachScan, error) {
 	var scans []AttachScan
 	var walk func(catalog.Read, *catalog.Relation) error
 	walk = func(view catalog.Read, d *catalog.Relation) error {
@@ -279,7 +320,15 @@ func CheckAttachTarget(parent *catalog.Relation, replay bool) error {
 // validation view, and rejects a row the new bound (or, for the default
 // partition's leaves, its exclusion) does not admit. evaluation evaluates
 // partition keys. It holds nothing and never waits.
-func ValidateAttachRows(ctx context.Context, evaluation *exec.Context, rows *visibility.View, view catalog.Read, parent *catalog.Relation, bound *catalog.PartitionMembership, jobs []AttachScan) error {
+func ValidateAttachRows(
+	ctx context.Context,
+	evaluation *exec.Context,
+	rows *visibility.View,
+	view catalog.Read,
+	parent *catalog.Relation,
+	bound *catalog.PartitionMembership,
+	jobs []AttachScan,
+) error {
 	for _, job := range jobs {
 		constraints := make([]attachRowConstraint, 0, 2)
 		add := func(p *catalog.Relation, m *catalog.PartitionMembership) error {
@@ -335,7 +384,14 @@ func ValidateAttachRows(ctx context.Context, evaluation *exec.Context, rows *vis
 				if job.Exclude {
 					message = fmt.Sprintf(`updated partition constraint for default partition "%s" would be violated by some row`, job.Leaf.Name())
 				}
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23514", Message: message, Schema: view.Get(job.Leaf.Namespace()).Name(), Table: job.Leaf.Name()}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "23514",
+					Message:             message,
+					Schema:              view.Get(job.Leaf.Namespace()).Name(),
+					Table:               job.Leaf.Name(),
+				}
 			}
 		}
 		source.Close()
@@ -370,7 +426,13 @@ func StageIndexChildren(h index.Host, auth ddl.Authority, parent *catalog.Relati
 		current := h.StageRead().MustRelation(child)
 		if current.RelationKind == catalog.ForeignRelation {
 			if idx.SQLIndex.Unique {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot create foreign partition of partitioned table "%s"`, parent.Name()), Detail: fmt.Sprintf(`Table "%s" contains indexes that are unique.`, parent.Name())}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42809",
+					Message:             fmt.Sprintf(`cannot create foreign partition of partitioned table "%s"`, parent.Name()),
+					Detail:              fmt.Sprintf(`Table "%s" contains indexes that are unique.`, parent.Name()),
+				}
 			}
 			continue
 		}

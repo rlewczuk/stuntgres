@@ -201,7 +201,8 @@ func selectStringFunction(name string, visible, variadic bool, args []Argument, 
 	replacement := name == "replace" || name == "translate" || name == "starts_with" || name == "overlay"
 	split := name == "split_part" || name == "string_to_array" || name == "string_to_table"
 	slice := name == "left" || name == "right" || name == "substring" || name == "substr"
-	valid := visible && (!variadic || slice || split || count || search || replacement || name == "lpad" || name == "rpad" || name == "repeat" || name == "reverse" || name == "md5")
+	valid := visible &&
+		(!variadic || slice || split || count || search || replacement || name == "lpad" || name == "rpad" || name == "repeat" || name == "reverse" || name == "md5")
 	switch {
 	case name == "left" || name == "right":
 		valid = valid && len(args) == 2
@@ -298,7 +299,9 @@ func SelectStringConcat(visible bool, types [2]*sqltype.Descriptor) (textual [2]
 	if visible && (bit(types[0]) && (types[1] == nil || bit(types[1])) || bit(types[1]) && types[0] == nil) {
 		return textual, sqltype.VarBit, Resolved
 	}
-	if visible && ((types[0] != nil && types[0].BaseType().ID() == sqltype.Bytea && (types[1] == nil || types[1].BaseType().ID() == sqltype.Bytea)) || (types[1] != nil && types[1].BaseType().ID() == sqltype.Bytea && types[0] == nil)) {
+	if visible &&
+		((types[0] != nil && types[0].BaseType().ID() == sqltype.Bytea && (types[1] == nil || types[1].BaseType().ID() == sqltype.Bytea)) ||
+			(types[1] != nil && types[1].BaseType().ID() == sqltype.Bytea && types[0] == nil)) {
 		return textual, sqltype.Bytea, Resolved
 	}
 	signatures := [3][2]bool{{true, true}, {true, false}, {false, true}}
@@ -552,7 +555,16 @@ func (e String) callRendering(tree string) (expr.Rendering, error) {
 	case "position":
 		quote = expr.QuoteIdentifier
 	}
-	return expr.Rendering{Tree: tree, Inputs: e.Args, Form: expr.FormCall, Name: name, Quote: quote, LabelQuote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Name: replay}}, nil
+	return expr.Rendering{
+		Tree:       tree,
+		Inputs:     e.Args,
+		Form:       expr.FormCall,
+		Name:       name,
+		Quote:      quote,
+		LabelQuote: expr.QuoteVerbatim,
+		Args:       args,
+		Replay:     expr.Replay{Name: replay},
+	}, nil
 }
 
 // SameGroup implements expr.GroupIdentity.

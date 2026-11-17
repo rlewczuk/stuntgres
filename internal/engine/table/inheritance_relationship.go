@@ -49,7 +49,11 @@ func RelationshipChildKind(child *catalog.Relation, action parser.AlterTableActi
 // LocalInheritance captures existing declarations; it does not cook or copy
 // any physical fact, recipe, default, generation, key or row.
 func LocalInheritance(child *catalog.Relation) *catalog.TableInheritance {
-	g := &catalog.TableInheritance{Columns: make(map[int32]catalog.InheritedColumn, len(child.Columns)), NotNull: make(map[int32]catalog.InheritedConstraint, len(child.Constraints.NotNull)), Checks: make(map[string]catalog.InheritedConstraint, len(child.Constraints.Check))}
+	g := &catalog.TableInheritance{
+		Columns: make(map[int32]catalog.InheritedColumn, len(child.Columns)),
+		NotNull: make(map[int32]catalog.InheritedConstraint, len(child.Constraints.NotNull)),
+		Checks:  make(map[string]catalog.InheritedConstraint, len(child.Constraints.Check)),
+	}
 	for _, a := range child.Attributes {
 		_, def := child.ColumnMeta.Defaults[a]
 		_, gen := child.ColumnMeta.Generations[a]
@@ -91,7 +95,13 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		return nil, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" would be inherited from more than once`, parent.Name()))
 	}
 	if parent.Address() == child.Address() || inheritedForeignKeyDescendant(view, parent, child.Address()) {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P07", Message: "circular inheritance not allowed", Detail: fmt.Sprintf(`"%s" is already a child of "%s".`, parent.Name(), child.Name())}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P07",
+			Message:             "circular inheritance not allowed",
+			Detail:              fmt.Sprintf(`"%s" is already a child of "%s".`, parent.Name(), child.Name()),
+		}
 	}
 	mapper := analyze.LikeInput{Source: parent, TargetSlots: make([]int, len(parent.Columns))}
 	for i, column := range parent.Columns {
@@ -106,7 +116,9 @@ func AttachInheritance(ctx context.Context, view catalog.Read, child, parent *ca
 		if column.Usage.Collation.ID != actual.Usage.Collation.ID {
 			return nil, sqlstate.New("42P21", fmt.Sprintf(`child table "%s" has different collation for column "%s"`, child.Name(), column.Name))
 		}
-		if !column.Nullable && actual.Nullable && slices.ContainsFunc(parent.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == parent.Attributes[i] && !c.NoInherit }) {
+		if !column.Nullable &&
+			actual.Nullable &&
+			slices.ContainsFunc(parent.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == parent.Attributes[i] && !c.NoInherit }) {
 			return nil, sqlstate.New("42804", fmt.Sprintf(`column "%s" in child table "%s" must be marked NOT NULL`, column.Name, child.Name()))
 		}
 		pg, parentGenerated := parent.ColumnMeta.Generations[parent.Attributes[i]]

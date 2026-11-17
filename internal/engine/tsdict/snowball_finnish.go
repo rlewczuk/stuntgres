@@ -106,7 +106,40 @@ func finnishPossessive(w []rune, r1 int) []rune {
 }
 
 func finnishCase(w []rune, r1 int) ([]rune, bool) {
-	i, suffix := finnishAmong(w, r1, "han", "hen", "hin", "hon", "hän", "hön", "den", "tten", "siin", "seen", "a", "ä", "tta", "ttä", "ta", "tä", "ssa", "ssä", "sta", "stä", "lla", "llä", "lta", "ltä", "lle", "na", "nä", "ksi", "ine", "n")
+	i, suffix := finnishAmong(
+		w,
+		r1,
+		"han",
+		"hen",
+		"hin",
+		"hon",
+		"hän",
+		"hön",
+		"den",
+		"tten",
+		"siin",
+		"seen",
+		"a",
+		"ä",
+		"tta",
+		"ttä",
+		"ta",
+		"tä",
+		"ssa",
+		"ssä",
+		"sta",
+		"stä",
+		"lla",
+		"llä",
+		"lta",
+		"ltä",
+		"lle",
+		"na",
+		"nä",
+		"ksi",
+		"ine",
+		"n",
+	)
 	// Only these four among predicates can fall back to n. They execute
 	// while the backward limit is R1; subsequent action predicates do not.
 	switch suffix {

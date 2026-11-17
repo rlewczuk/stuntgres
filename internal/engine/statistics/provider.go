@@ -439,7 +439,14 @@ func (w *Writer) BeginFunction(p *Provider, k Key) (FunctionUsage, bool) {
 	if !present {
 		w.pending[k] = Fact{} // Admission is visible before successful completion.
 	}
-	return FunctionUsage{key: k, generation: w.generation, total: f.TotalTime, chargedSelf: w.chargedSelf, logicalTotal: f.FunctionLogicalTotal, logicalSelf: w.logicalSelf}, true
+	return FunctionUsage{
+		key:          k,
+		generation:   w.generation,
+		total:        f.TotalTime,
+		chargedSelf:  w.chargedSelf,
+		logicalTotal: f.FunctionLogicalTotal,
+		logicalSelf:  w.logicalSelf,
+	}, true
 }
 
 // EndFunction records only a normally completed body. Replacing the pending

@@ -29,7 +29,8 @@ func castEndpoints(h DDLHost, a ddl.Authority, s, t parser.TypeName) (*catalog.T
 	return v.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: x}), v.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: y}), nil
 }
 func castOwner(h ddl.AuthorityAccess, a ddl.Authority, s, t *catalog.Type) error {
-	if ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, s.Address()), OwnerOnly: true}) == nil || ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, t.Address()), OwnerOnly: true}) == nil {
+	if ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, s.Address()), OwnerOnly: true}) == nil ||
+		ddl.Check(h, a, access.Requirement{Object: ddl.ObjectRef(h, a, t.Address()), OwnerOnly: true}) == nil {
 		return nil
 	}
 	return castTypeError(h, a, s, t, "42501", "must be owner of type %s or type %s")
@@ -78,7 +79,15 @@ func StageCreateCast(h DDLHost, a ddl.Authority, s *parser.CreateCast) error {
 		if !x.IsDomain() {
 			which = "target"
 		}
-		h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "42809", Message: "cast will be ignored because the " + which + " data type is a domain"})
+		h.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{
+				Severity:            "WARNING",
+				SeverityUnlocalized: "WARNING",
+				Code:                "42809",
+				Message:             "cast will be ignored because the " + which + " data type is a domain",
+			},
+		)
 	}
 	d := &catalog.Cast{Source: x.ID(), Target: y.ID(), Method: s.Method, Context: s.Context}
 	arity := 0
@@ -105,7 +114,13 @@ func StageCreateCast(h DDLHost, a ddl.Authority, s *parser.CreateCast) error {
 			return sqlstate.New("42883", "function "+display+"("+canonical+") does not exist")
 		}
 		if count > 1 {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42725", Message: fmt.Sprintf("function name \"%s\" is not unique", display), Hint: "Specify the argument list to select the function unambiguously."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42725",
+				Message:             fmt.Sprintf("function name \"%s\" is not unique", display),
+				Hint:                "Specify the argument list to select the function unambiguously.",
+			}
 		}
 		if p.RoutineKind == catalog.ProcedureRoutine {
 			return sqlstate.New("42809", display+"("+canonical+") is not a function")

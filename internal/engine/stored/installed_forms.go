@@ -68,7 +68,13 @@ func installedFormOf(node expr.Expr) *installedForm {
 }
 
 // installedSQL preserves each installed wrapper's original validation and rendering order.
-func (r *Deparser) installedSQL(ctx context.Context, node expr.Expr, form *installedForm, child func(expr.Expr) (string, error), identifier func(string) string) (string, error) {
+func (r *Deparser) installedSQL(
+	ctx context.Context,
+	node expr.Expr,
+	form *installedForm,
+	child func(expr.Expr) (string, error),
+	identifier func(string) string,
+) (string, error) {
 	function := func(name string, args []expr.Expr, implicit bool) (string, error) {
 		// Both name components already passed through the caller's Identifier.
 		// With quote-all enabled even empty or quote-containing names start
@@ -499,7 +505,13 @@ func (r *Deparser) installedSQL(ctx context.Context, node expr.Expr, form *insta
 
 // installedSQL renders an installed wrapper as replayable SQL and records
 // its ref only after its reference, validator and namespace checks succeed.
-func (r *ScalarRenderer) installedSQL(ctx context.Context, view catalog.Read, node expr.Expr, form *installedForm, child func(expr.Expr) (string, error)) (string, error) {
+func (r *ScalarRenderer) installedSQL(
+	ctx context.Context,
+	view catalog.Read,
+	node expr.Expr,
+	form *installedForm,
+	child func(expr.Expr) (string, error),
+) (string, error) {
 	switch n := node.(type) {
 	case plan.InstalledAmcheckExpr:
 		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) || !r.sameRoutineDescriptor(view, n.Ref.Address, n.Procedure) {

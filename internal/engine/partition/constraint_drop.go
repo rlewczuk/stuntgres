@@ -25,7 +25,13 @@ type ConstraintDrop struct {
 	consumed    bool
 }
 
-func PrepareConstraintDrop(op *session.Operation, stage index.DropStage, removals *catalog.Candidate, relation *catalog.Relation, action parser.AlterTableAction) (*ConstraintDrop, error) {
+func PrepareConstraintDrop(
+	op *session.Operation,
+	stage index.DropStage,
+	removals *catalog.Candidate,
+	relation *catalog.Relation,
+	action parser.AlterTableAction,
+) (*ConstraintDrop, error) {
 	view := stage.StageRead()
 	current := view.MustRelation(relation.Address())
 	plan := &ConstraintDrop{source: view}

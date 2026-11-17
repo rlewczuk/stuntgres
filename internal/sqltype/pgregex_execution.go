@@ -73,7 +73,13 @@ func (s *PGRegexExecution) resolveProgram(ctx context.Context, canonical string,
 	}
 	return s.program, nil
 }
-func (s *PGRegexExecution) regexMatch(ctx context.Context, canonical, source string, options PGRegexOptions, collation CollationRef, wantCaptures bool) (PGRegexMatch, error) {
+func (s *PGRegexExecution) regexMatch(
+	ctx context.Context,
+	canonical, source string,
+	options PGRegexOptions,
+	collation CollationRef,
+	wantCaptures bool,
+) (PGRegexMatch, error) {
 	program, err := s.resolveProgram(ctx, canonical, options, collation)
 	if err != nil {
 		return PGRegexMatch{}, err

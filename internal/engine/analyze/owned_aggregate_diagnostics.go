@@ -39,10 +39,21 @@ func (b *Binder) ownedAggregateDirectCountError(raw parser.AggregateExpr, d *cat
 	if d.Aggregate.Definition.DirectArgs == 1 {
 		noun = "argument"
 	}
-	diagnostic.Hint = fmt.Sprintf("There is an ordered-set aggregate %s, but it requires %d direct %s, not %d.", catalog.ObjectNameText(name), d.Aggregate.Definition.DirectArgs, noun, len(raw.Args))
+	diagnostic.Hint = fmt.Sprintf(
+		"There is an ordered-set aggregate %s, but it requires %d direct %s, not %d.",
+		catalog.ObjectNameText(name),
+		d.Aggregate.Definition.DirectArgs,
+		noun,
+		len(raw.Args),
+	)
 	if d.Aggregate.Variadic && d.Aggregate.Definition.Kind == "h" {
 		fixed := int(d.Aggregate.Definition.DirectArgs) - 1
-		diagnostic.Hint = fmt.Sprintf("To use the hypothetical-set aggregate %s, the number of hypothetical direct arguments (here %d) must match the number of ordering columns (here %d).", catalog.ObjectNameText(name), len(raw.Args)-fixed, len(raw.Order))
+		diagnostic.Hint = fmt.Sprintf(
+			"To use the hypothetical-set aggregate %s, the number of hypothetical direct arguments (here %d) must match the number of ordering columns (here %d).",
+			catalog.ObjectNameText(name),
+			len(raw.Args)-fixed,
+			len(raw.Order),
+		)
 	}
 	return diagnostic
 }

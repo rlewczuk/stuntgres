@@ -22,7 +22,10 @@ func capturePreparedSource(in Input) ([][]sqltype.Value, error) {
 		if fact.OwnerPresent {
 			owner = sqltype.String(source.Columns[3].Usage.Type, fact.Owner)
 		}
-		rows = append(rows, []sqltype.Value{xid, sqltype.String(source.Columns[1].Usage.Type, fact.GID), prepared, owner, sqltype.String(source.Columns[4].Usage.Type, fact.Database)})
+		rows = append(
+			rows,
+			[]sqltype.Value{xid, sqltype.String(source.Columns[1].Usage.Type, fact.GID), prepared, owner, sqltype.String(source.Columns[4].Usage.Type, fact.Database)},
+		)
 		return nil
 	})
 	if err != nil {

@@ -13,7 +13,11 @@ func InitialPrivilegesMatchBaseline(view catalog.Read) bool {
 	state := view.State()
 	for address, baseline := range state.InitialPrivilegeBaseline() {
 		current := state.InitialPrivilege(address)
-		if current == nil || baseline == nil || current.PrivType != baseline.PrivType || current.ACL.Explicit != baseline.ACL.Explicit || !slices.Equal(current.ACL.Entries, baseline.ACL.Entries) {
+		if current == nil ||
+			baseline == nil ||
+			current.PrivType != baseline.PrivType ||
+			current.ACL.Explicit != baseline.ACL.Explicit ||
+			!slices.Equal(current.ACL.Entries, baseline.ACL.Entries) {
 			return false
 		}
 		object := address

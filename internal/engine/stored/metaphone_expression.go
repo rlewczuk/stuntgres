@@ -15,7 +15,11 @@ func ValidateInstalledMetaphone(n plan.InstalledMetaphoneExpr, v catalog.Read) e
 		}
 	}
 	proc, symbol, err := currentInstalledProcedure(v, n.Ref, n.Procedure)
-	if err != nil || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch || symbol != n.Function || proc.Signature != catalog.ProcedureSignature(functions.MetaphoneSignature(n.Function, len(n.Args))) || proc.Result != 25 {
+	if err != nil ||
+		extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch ||
+		symbol != n.Function ||
+		proc.Signature != catalog.ProcedureSignature(functions.MetaphoneSignature(n.Function, len(n.Args))) ||
+		proc.Result != 25 {
 		return fmt.Errorf("stuntgres: invalid stored Metaphone identity")
 	}
 	if err := extension.StockFuzzystrmatch.ValidateProcedure(v, proc); err != nil {

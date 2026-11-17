@@ -20,7 +20,20 @@ func (p *moddatetimeProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		return err
 	}
 	address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-	proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "moddatetime", RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2279, Volatility: expr.Volatile, Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'}, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "moddatetime", Binary: "$libdir/moddatetime", HasBinary: true}, Implementation: p}
+	proc := &catalog.Procedure{
+		ObjectAddress:   address,
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  revision,
+		ObjectName:      "moddatetime",
+		RoutineKind:     catalog.FunctionRoutine,
+		Owner:           owner,
+		Result:          2279,
+		Volatility:      expr.Volatile,
+		Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "moddatetime", Binary: "$libdir/moddatetime", HasBinary: true},
+		Implementation:  p,
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
 	}

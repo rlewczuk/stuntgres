@@ -18,7 +18,16 @@ import (
 // CatalogAuthorization is the authorization view of the bootstrap principal
 // over view, as host catalog fixtures resolve. The caller holds e.Mu.
 func CatalogAuthorization(e *core.Engine, view catalog.Read) core.AuthorizationView {
-	return e.AuthorityView(access.View{CatalogOwner: &e.Catalog.Owner, PairedCatalog: view, RoleRecord: e.RoleStore.Published, Catalog: view, Roles: e.RoleStore.PublishedRead(&e.Catalog.Owner, view), State: authorization.RoleState{CurrentUser: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")}})
+	return e.AuthorityView(
+		access.View{
+			CatalogOwner:  &e.Catalog.Owner,
+			PairedCatalog: view,
+			RoleRecord:    e.RoleStore.Published,
+			Catalog:       view,
+			Roles:         e.RoleStore.PublishedRead(&e.Catalog.Owner, view),
+			State:         authorization.RoleState{CurrentUser: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres")},
+		},
+	)
 }
 
 // CatalogRef resolves the relation public.name in view as the bootstrap
@@ -40,7 +49,10 @@ func RoleTableRef(t testing.TB, e *core.Engine, name string) ids.ObjectRef {
 	t.Helper()
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	ref, err := e.ResolveReference(CatalogAuthorization(e, e.Catalog.Current()), Statement(t, "SELECT * FROM "+name).(*parser.Select).From.(*parser.TableReference).Name)
+	ref, err := e.ResolveReference(
+		CatalogAuthorization(e, e.Catalog.Current()),
+		Statement(t, "SELECT * FROM "+name).(*parser.Select).From.(*parser.TableReference).Name,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +100,9 @@ func ReindexRelationReplacement(t testing.TB, view catalog.Read, expected *catal
 	}
 	definition := *expected.SQLIndex
 	definition.Ready, definition.Valid, definition.Live = true, true, true
-	if current.SQLIndex.Constraint != definition.Constraint || current.SQLIndex.Predicate != definition.Predicate || !reflect.DeepEqual(current.SQLIndex, &definition) {
+	if current.SQLIndex.Constraint != definition.Constraint ||
+		current.SQLIndex.Predicate != definition.Predicate ||
+		!reflect.DeepEqual(current.SQLIndex, &definition) {
 		t.Fatal("REINDEX changed unrelated index definition authority", expected.Address())
 	}
 	if len(definition.Keys) != 0 && &current.SQLIndex.Keys[0] != &definition.Keys[0] ||

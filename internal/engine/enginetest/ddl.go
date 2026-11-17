@@ -22,7 +22,13 @@ import (
 
 func AccessMethodUnit(t testing.TB, e *core.Engine, name string, native catalog.NativeAccessMethod, handler ids.OID) *catalog.AccessMethod {
 	t.Helper()
-	return &catalog.AccessMethod{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: CatalogUnitOID(t, e)}, ObjectRevision: 1, ObjectName: name, Native: native, Handler: handler}
+	return &catalog.AccessMethod{
+		ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: CatalogUnitOID(t, e)},
+		ObjectRevision: 1,
+		ObjectName:     name,
+		Native:         native,
+		Handler:        handler,
+	}
 }
 
 func AccessMethodPublish(t testing.TB, e *core.Engine, definitions ...catalog.Descriptor) catalog.Read {
@@ -209,12 +215,22 @@ func SchemaRef(t testing.TB, e *core.Engine, name string) ids.ObjectRef {
 }
 
 func InheritanceUnitRelation(e *core.Engine, name string, id ids.OID, names ...string) *catalog.Relation {
-	d := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id}, Owner: e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"), ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, ObjectName: name, ObjectRevision: 1, Index: make(map[string]int)}
+	d := &catalog.Relation{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id},
+		Owner:           e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("postgres"),
+		ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID},
+		ObjectName:      name,
+		ObjectRevision:  1,
+		Index:           make(map[string]int),
+	}
 	d.TableMethod = 2
 	for i, name := range names {
 		d.Index[name] = i
 		d.Attributes = append(d.Attributes, int32(i+1))
-		d.Columns = append(d.Columns, catalog.Column{Name: name, Usage: Usage(e, sqltype.Int4), Nullable: true, NullabilityKnown: true, OriginTable: uint32(id), OriginAttribute: int16(i + 1)})
+		d.Columns = append(
+			d.Columns,
+			catalog.Column{Name: name, Usage: Usage(e, sqltype.Int4), Nullable: true, NullabilityKnown: true, OriginTable: uint32(id), OriginAttribute: int16(i + 1)},
+		)
 	}
 	d.ColumnMeta.HighWater = int32(len(names))
 	return d
@@ -222,7 +238,9 @@ func InheritanceUnitRelation(e *core.Engine, name string, id ids.OID, names ...s
 
 func PrimaryKeyUnitRelation(t testing.TB, e *core.Engine, name string) *catalog.Relation {
 	t.Helper()
-	address, ok := e.Catalog.State.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: name})
+	address, ok := e.Catalog.State.LookupName(
+		ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: name},
+	)
 	if !ok {
 		t.Fatal("missing relation", name)
 	}

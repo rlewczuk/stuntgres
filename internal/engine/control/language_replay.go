@@ -61,9 +61,15 @@ func (s *dumpScript) prepareLanguageReplay() error {
 		reserved[name] = true
 		s.providers.languageReplayNames[d.Address()] = name
 		if d.Origin == nil {
-			s.providers.statements = append(s.providers.statements, "ALTER LANGUAGE "+catalog.QuoteIdentifier(original)+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
+			s.providers.statements = append(
+				s.providers.statements,
+				"ALTER LANGUAGE "+catalog.QuoteIdentifier(original)+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n",
+			)
 		}
-		s.providers.languageStatements = append(s.providers.languageStatements, "ALTER LANGUAGE "+catalog.QuoteIdentifier(name)+" RENAME TO "+catalog.QuoteIdentifier(d.Name())+";\n")
+		s.providers.languageStatements = append(
+			s.providers.languageStatements,
+			"ALTER LANGUAGE "+catalog.QuoteIdentifier(name)+" RENAME TO "+catalog.QuoteIdentifier(d.Name())+";\n",
+		)
 	}
 	// Every released name has been freed before final names and aliases are
 	// installed. Handler names resolve in the destination installation domain.

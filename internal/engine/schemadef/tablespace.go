@@ -23,7 +23,13 @@ func CreateTablespace(ctx context.Context, view access.View, s *parser.CreateTab
 		return err
 	}
 	if !actor.Superuser {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied to create tablespace \"" + s.Name.Text + "\"", Hint: "Must be superuser to create a tablespace."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42501",
+			Message:             "permission denied to create tablespace \"" + s.Name.Text + "\"",
+			Hint:                "Must be superuser to create a tablespace.",
+		}
 	}
 	owner := parser.RoleSpec{Identity: "current"}
 	if s.Owner != nil {
@@ -35,7 +41,10 @@ func CreateTablespace(ctx context.Context, view access.View, s *parser.CreateTab
 	if _, err := catalog.ValidateTablespaceLocation(s.Location); err != nil {
 		return err
 	}
-	if err := catalog.ValidateTablespaceName(s.Name.Text, view.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: s.Name.Text}) != (ids.ObjectAddress{})); err != nil {
+	if err := catalog.ValidateTablespaceName(
+		s.Name.Text,
+		view.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: s.Name.Text}) != (ids.ObjectAddress{}),
+	); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -141,5 +150,11 @@ func AlterTablespaceKind(d *catalog.Relation) error {
 	case catalog.TableRelation, catalog.PartitionedRelation, catalog.IndexRelation, catalog.MaterializedViewRelation:
 		return nil
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`ALTER action SET TABLESPACE cannot be performed on relation "%s"`, d.Name()), Detail: fmt.Sprintf("This operation is not supported for %ss.", catalog.RelationDiagnosticKind(d))}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             fmt.Sprintf(`ALTER action SET TABLESPACE cannot be performed on relation "%s"`, d.Name()),
+		Detail:              fmt.Sprintf("This operation is not supported for %ss.", catalog.RelationDiagnosticKind(d)),
+	}
 }

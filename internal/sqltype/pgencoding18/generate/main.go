@@ -232,7 +232,10 @@ func main() {
 	}
 	cat, e := os.ReadFile(base + "data/src/include/catalog/pg_conversion.dat")
 	must(e)
-	records := regexp.MustCompile(`(?s)\{[^}]*conforencoding => '(PG_\w+)'[^}]*contoencoding => '(PG_\w+)'[^}]*conproc => '(\w+)'[^}]*\}`).FindAllStringSubmatch(string(cat), -1)
+	records := regexp.MustCompile(`(?s)\{[^}]*conforencoding => '(PG_\w+)'[^}]*contoencoding => '(PG_\w+)'[^}]*conproc => '(\w+)'[^}]*\}`).FindAllStringSubmatch(
+		string(cat),
+		-1,
+	)
 	if len(records) != 128 {
 		panic("expected exactly 128 pairs")
 	}
@@ -300,7 +303,14 @@ func main() {
 	}
 	fmt.Fprintln(&out, "}; return 0, 0, false }")
 	fmt.Fprintln(&out, "var unicodeTrees = [42][2]*radix{")
-	aliases := map[string]string{"EUC_JIS_2004": "euc_jis_2004", "SHIFT_JIS_2004": "shift_jis_2004", "ISO_8859_5": "iso8859_5", "ISO_8859_6": "iso8859_6", "ISO_8859_7": "iso8859_7", "ISO_8859_8": "iso8859_8"}
+	aliases := map[string]string{
+		"EUC_JIS_2004":   "euc_jis_2004",
+		"SHIFT_JIS_2004": "shift_jis_2004",
+		"ISO_8859_5":     "iso8859_5",
+		"ISO_8859_6":     "iso8859_6",
+		"ISO_8859_7":     "iso8859_7",
+		"ISO_8859_8":     "iso8859_8",
+	}
 	for i, iso := range []int{1, 2, 3, 4, 9, 10, 13, 14, 15, 16} {
 		aliases[names[8+i]] = fmt.Sprintf("iso8859_%d", iso)
 	}

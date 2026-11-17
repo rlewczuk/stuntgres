@@ -52,7 +52,9 @@ func ValidateStoredRoutineDescriptor(view catalog.Read, captured *catalog.Proced
 	if view.CatalogOwner() == nil {
 		return nil, fmt.Errorf("stuntgres: foreign or zero principal")
 	}
-	if _, ok := view.Database(view.CatalogOwner().DatabaseAddress()); !ok || captured.Owner.ID() == 0 || captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
+	if _, ok := view.Database(view.CatalogOwner().DatabaseAddress()); !ok ||
+		captured.Owner.ID() == 0 ||
+		captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
 		return nil, fmt.Errorf("stuntgres: foreign or zero principal")
 	}
 	return currentRoutineDeclaration(view, captured)
@@ -119,25 +121,48 @@ func currentRoutineDeclaration(view catalog.Read, captured *catalog.Procedure) (
 }
 
 func SameRoutineDeclaration(current, captured *catalog.Procedure) bool {
-	return current != nil && captured != nil &&
-		current.Address() == captured.Address() && current.Signature == captured.Signature &&
-		current.RoutineKind == captured.RoutineKind && current.Result == captured.Result &&
-		current.Strict == captured.Strict && current.Volatility == captured.Volatility &&
-		current.SecurityDefiner == captured.SecurityDefiner && current.Parallel == captured.Parallel &&
-		current.Cost == captured.Cost && current.Rows == captured.Rows && current.Configuration == captured.Configuration &&
-		current.Builtin == captured.Builtin && current.Implementation == captured.Implementation &&
+	return current != nil &&
+		captured != nil &&
+		current.Address() == captured.Address() &&
+		current.Signature == captured.Signature &&
+		current.RoutineKind == captured.RoutineKind &&
+		current.Result == captured.Result &&
+		current.Strict == captured.Strict &&
+		current.Volatility == captured.Volatility &&
+		current.SecurityDefiner == captured.SecurityDefiner &&
+		current.Parallel == captured.Parallel &&
+		current.Cost == captured.Cost &&
+		current.Rows == captured.Rows &&
+		current.Configuration == captured.Configuration &&
+		current.Builtin == captured.Builtin &&
+		current.Implementation == captured.Implementation &&
 		current.Installed == captured.Installed &&
-		current.Display == captured.Display && current.Transforms == captured.Transforms && current.Language == captured.Language && current.PLHandler == captured.PLHandler &&
+		current.Display == captured.Display &&
+		current.Transforms == captured.Transforms &&
+		current.Language == captured.Language &&
+		current.PLHandler == captured.PLHandler &&
 		current.DeclarationBody == captured.DeclarationBody &&
 		slices.Equal(current.DeclarationDependencies, captured.DeclarationDependencies) &&
 		current.Sepgsql == captured.Sepgsql &&
-		sameHostRoutine(current.Host, captured.Host) && current.HostHandler == captured.HostHandler && current.HostConversion == captured.HostConversion &&
-		current.Conversion == captured.Conversion && current.SQL == captured.SQL && current.SQLBody == captured.SQLBody &&
-		current.SQLDefaults == captured.SQLDefaults && current.RangeConstructor == captured.RangeConstructor && sameRoutineOrigin(current, captured) &&
-		current.LiteralDefaults == captured.LiteralDefaults && current.InputNames == captured.InputNames &&
-		current.AccessMethod == captured.AccessMethod && current.BrinSupport == captured.BrinSupport &&
-		current.GinSupport == captured.GinSupport && current.SnowballHelper == captured.SnowballHelper && current.Dictionary == captured.Dictionary &&
-		current.Foreign == captured.Foreign && sameRoutineBody(current.Body, captured.Body) && catalog.SameAggregateDefinition(current.Aggregate, captured.Aggregate)
+		sameHostRoutine(current.Host, captured.Host) &&
+		current.HostHandler == captured.HostHandler &&
+		current.HostConversion == captured.HostConversion &&
+		current.Conversion == captured.Conversion &&
+		current.SQL == captured.SQL &&
+		current.SQLBody == captured.SQLBody &&
+		current.SQLDefaults == captured.SQLDefaults &&
+		current.RangeConstructor == captured.RangeConstructor &&
+		sameRoutineOrigin(current, captured) &&
+		current.LiteralDefaults == captured.LiteralDefaults &&
+		current.InputNames == captured.InputNames &&
+		current.AccessMethod == captured.AccessMethod &&
+		current.BrinSupport == captured.BrinSupport &&
+		current.GinSupport == captured.GinSupport &&
+		current.SnowballHelper == captured.SnowballHelper &&
+		current.Dictionary == captured.Dictionary &&
+		current.Foreign == captured.Foreign &&
+		sameRoutineBody(current.Body, captured.Body) &&
+		catalog.SameAggregateDefinition(current.Aggregate, captured.Aggregate)
 }
 
 // Current extension membership is mutable, including during replay completion.
@@ -168,7 +193,13 @@ func sameRoutineBody(a, b []catalog.RoutineBodyEdge) bool {
 			}
 			continue
 		}
-		if left.Routine.Address() != right.Routine.Address() || left.Routine.Builtin != right.Routine.Builtin || left.Routine.Signature != right.Routine.Signature || left.Routine.RoutineKind != right.Routine.RoutineKind || left.Routine.Result != right.Routine.Result || left.Routine.Implementation != right.Routine.Implementation || left.Routine.SQL != right.Routine.SQL {
+		if left.Routine.Address() != right.Routine.Address() ||
+			left.Routine.Builtin != right.Routine.Builtin ||
+			left.Routine.Signature != right.Routine.Signature ||
+			left.Routine.RoutineKind != right.Routine.RoutineKind ||
+			left.Routine.Result != right.Routine.Result ||
+			left.Routine.Implementation != right.Routine.Implementation ||
+			left.Routine.SQL != right.Routine.SQL {
 			return false
 		}
 	}
@@ -261,5 +292,9 @@ func sameHostRoutine(a, b *catalog.HostRoutine) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.Program == b.Program && a.Layout == b.Layout && slices.Equal(a.Converters, b.Converters) && slices.Equal(a.Pairs, b.Pairs) && slices.Equal(a.Tokens, b.Tokens)
+	return a.Program == b.Program &&
+		a.Layout == b.Layout &&
+		slices.Equal(a.Converters, b.Converters) &&
+		slices.Equal(a.Pairs, b.Pairs) &&
+		slices.Equal(a.Tokens, b.Tokens)
 }

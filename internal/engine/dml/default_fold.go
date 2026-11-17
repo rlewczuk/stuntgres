@@ -13,7 +13,14 @@ import (
 // applied, it folds the coercions and then runs admit over the folded
 // expression and read. COPY FROM admits with the join-execution check, an FK
 // SET DEFAULT action with exec.AdmitExpression.
-func FoldDefault(evaluation *exec.Context, b *analyze.Binding, slot int, expression expr.Expr, read catalog.Read, admit func(*exec.Context, expr.Expr, catalog.Read) error) (expr.Expr, error) {
+func FoldDefault(
+	evaluation *exec.Context,
+	b *analyze.Binding,
+	slot int,
+	expression expr.Expr,
+	read catalog.Read,
+	admit func(*exec.Context, expr.Expr, catalog.Read) error,
+) (expr.Expr, error) {
 	local := *evaluation
 	analyze.ApplyDefaultOrigin(view.BindingDefaultOrigin(b, slot), &local)
 	folded, _, err := exec.PreflightCoercionsWithPolicy(&local, expression, true)

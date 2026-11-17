@@ -20,7 +20,14 @@ type InfoColumnTypeMetadata struct {
 }
 
 func InfoColumnTypeFacts(view catalog.Read, usage sqltype.Usage) (InfoColumnTypeMetadata, error) {
-	facts := InfoColumnTypeMetadata{CharacterMaximumLength: -1, CharacterOctetLength: -1, NumericPrecision: -1, NumericPrecisionRadix: -1, NumericScale: -1, DatetimePrecision: -1}
+	facts := InfoColumnTypeMetadata{
+		CharacterMaximumLength: -1,
+		CharacterOctetLength:   -1,
+		NumericPrecision:       -1,
+		NumericPrecisionRadix:  -1,
+		NumericScale:           -1,
+		DatetimePrecision:      -1,
+	}
 	if usage.Type == nil {
 		return facts, fmt.Errorf("stuntgres: missing columns type")
 	}

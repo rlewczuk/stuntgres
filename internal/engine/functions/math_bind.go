@@ -44,7 +44,10 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if err := CallDecorationError(raw); err != nil {
 				return nil, err
 			}
-			arg, err := b.CoerceArgument(Argument{Expression: args[0], Raw: raw.Args[0], Usage: args[0].ResultUsage()}, CoercionRequest{Intent: ConditionalArgument, Target: typ.Usage(), Label: name})
+			arg, err := b.CoerceArgument(
+				Argument{Expression: args[0], Raw: raw.Args[0], Usage: args[0].ResultUsage()},
+				CoercionRequest{Intent: ConditionalArgument, Target: typ.Usage(), Label: name},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -107,7 +110,10 @@ func bindMath(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 // numeric log/log10 report for a non-row-dependent argument; retag recomputes
 // it after rebuilding a call.
 func mathWrapperContext(name string, args []expr.Expr) string {
-	if (name == "log" || name == "log10") && len(args) == 1 && args[0].ResultUsage().Type.BaseType().ID() == sqltype.Numeric && !args[0].Properties().RowDependent {
+	if (name == "log" || name == "log10") &&
+		len(args) == 1 &&
+		args[0].ResultUsage().Type.BaseType().ID() == sqltype.Numeric &&
+		!args[0].Properties().RowDependent {
 		return "SQL function \"" + name + "\" statement 1"
 	}
 	return ""

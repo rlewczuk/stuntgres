@@ -56,7 +56,8 @@ func (b *Binder) proveGroupOccurrence(occurrence int) bool {
 	state.checked[occurrence] = true
 	leaf := &b.Query.Sources[occurrence]
 	relation := leaf.Relation
-	if relation == nil || (relation.RelationKind != catalog.TableRelation && relation.RelationKind != catalog.PartitionedRelation && relation.RelationKind != catalog.ForeignRelation) {
+	if relation == nil ||
+		(relation.RelationKind != catalog.TableRelation && relation.RelationKind != catalog.PartitionedRelation && relation.RelationKind != catalog.ForeignRelation) {
 		return false
 	}
 	for _, key := range relation.Constraints.Unique {
@@ -83,7 +84,16 @@ func (b *Binder) proveGroupOccurrence(occurrence int) bool {
 			continue
 		}
 		b.captureDependency(leaf.Ref, relation.Revision(), catalog.DefinitionDependency)
-		state.proofs = append(state.proofs, plan.GroupDependency{Parent: leaf.Ref, Constraint: ids.ObjectAddress{ClassID: 2606, ObjectID: key.OID}, Frame: b.Query.FrameID(), Occurrence: occurrence, Attributes: slices.Clone(key.Attributes)})
+		state.proofs = append(
+			state.proofs,
+			plan.GroupDependency{
+				Parent:     leaf.Ref,
+				Constraint: ids.ObjectAddress{ClassID: 2606, ObjectID: key.OID},
+				Frame:      b.Query.FrameID(),
+				Occurrence: occurrence,
+				Attributes: slices.Clone(key.Attributes),
+			},
+		)
 		return true
 	}
 	return false

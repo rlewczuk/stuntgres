@@ -15,7 +15,12 @@ import (
 // PlanDatabaseGrant decides GRANT or REVOKE on one named database. It returns
 // the new descriptor, or nil when nothing changes, and warnings even when an
 // error follows them. revision allocates the new descriptor revision.
-func PlanDatabaseGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, revision func() (ids.DefinitionRevision, error)) (*catalog.Database, []sqlstate.Error, error) {
+func PlanDatabaseGrant(
+	ctx context.Context,
+	view access.View,
+	s *parser.ObjectGrant,
+	revision func() (ids.DefinitionRevision, error),
+) (*catalog.Database, []sqlstate.Error, error) {
 	if s.Kind != parser.ObjectGrantKindDatabase || len(s.Relations) != 1 || len(s.Schemas) != 0 {
 		return nil, nil, sqlstate.New("0A000", "statement is not supported")
 	}
@@ -85,7 +90,19 @@ func PlanDatabaseGrant(ctx context.Context, view access.View, s *parser.ObjectGr
 	if available == 0 {
 		return nil, warnings, nil
 	}
-	acl, changed, err := authorization.ChangeObjectACL(ctx, view.Roles, baseline, db.Owner, source, grantees, available, s.GrantOption, s.Revoke, s.OptionOnly, s.Cascade)
+	acl, changed, err := authorization.ChangeObjectACL(
+		ctx,
+		view.Roles,
+		baseline,
+		db.Owner,
+		source,
+		grantees,
+		available,
+		s.GrantOption,
+		s.Revoke,
+		s.OptionOnly,
+		s.Cascade,
+	)
 	if err != nil || !changed && db.ACL.Explicit {
 		return nil, warnings, err
 	}

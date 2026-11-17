@@ -46,7 +46,11 @@ func (n InstalledPgBuffercacheAggregateExpr) OpenSource(ctx expr.Context) (expr.
 	}
 	return runtime.OpenPgBuffercacheAggregate(n)
 }
-func (n InstalledPgBuffercacheAggregateExpr) AdvanceSource(ctx context.Context, evaluation expr.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (n InstalledPgBuffercacheAggregateExpr) AdvanceSource(
+	ctx context.Context,
+	evaluation expr.Context,
+	cursor *expr.SourceCursor,
+) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
@@ -72,7 +76,13 @@ func (n InstalledPgBuffercacheAggregateExpr) Rebuild(info expr.Info, children []
 }
 func (n InstalledPgBuffercacheAggregateExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgBuffercacheAggregateExpr)
-	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Kind != o.Kind || n.Source != o.Source || n.Occurrence != o.Occurrence || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {
+	if !ok ||
+		n.Ref != o.Ref ||
+		n.Procedure != o.Procedure ||
+		n.Kind != o.Kind ||
+		n.Source != o.Source ||
+		n.Occurrence != o.Occurrence ||
+		!sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {
 		return false
 	}
 	return true

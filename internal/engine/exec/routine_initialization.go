@@ -27,7 +27,14 @@ type RoutineInitialization struct {
 }
 
 func NewRoutineInitialization(command ids.CommandIdentity, instance uint64) RoutineInitialization {
-	return RoutineInitialization{domain: command.Transaction.Domain(), session: command.Transaction.Session().ID(), transaction: command.Transaction.ID(), epoch: command.Transaction.Epoch(), command: command.Command, instance: instance}
+	return RoutineInitialization{
+		domain:      command.Transaction.Domain(),
+		session:     command.Transaction.Session().ID(),
+		transaction: command.Transaction.ID(),
+		epoch:       command.Transaction.Epoch(),
+		command:     command.Command,
+		instance:    instance,
+	}
 }
 func (owner RoutineInitialization) Active() bool {
 	// Command zero is the genuine first statement of an admitted transaction.
@@ -72,7 +79,10 @@ type RoutineInitializationSite struct {
 }
 
 func (site RoutineInitializationSite) Valid() bool {
-	if site.Routine == nil || site.Reference.Address != site.Routine.Address() || site.Reference.Address.ClassID != ids.ProcedureClassID || site.Reference.Address.SubID != 0 {
+	if site.Routine == nil ||
+		site.Reference.Address != site.Routine.Address() ||
+		site.Reference.Address.ClassID != ids.ProcedureClassID ||
+		site.Reference.Address.SubID != 0 {
 		return false
 	}
 	if site.ManifestOrdinal != 0 {
@@ -116,12 +126,28 @@ type RoutineInitializationReceipt struct {
 	Actor authorization.PrincipalRef
 }
 
-func SealClosedRoutineInitialization(owner RoutineInitialization, read catalog.Read, record *access.RoleRecord, receipts []RoutineInitializationReceipt, direct []DirectRoutineInitializationSite) (ClosedRoutineInitialization, error) {
-	if !owner.Active() || read.State() == nil || read.CatalogOwner() == nil || read.CatalogOwner().Sepgsql == nil || read.CatalogOwner().Sepgsql.AnyTrustedTransitions() {
+func SealClosedRoutineInitialization(
+	owner RoutineInitialization,
+	read catalog.Read,
+	record *access.RoleRecord,
+	receipts []RoutineInitializationReceipt,
+	direct []DirectRoutineInitializationSite,
+) (ClosedRoutineInitialization, error) {
+	if !owner.Active() ||
+		read.State() == nil ||
+		read.CatalogOwner() == nil ||
+		read.CatalogOwner().Sepgsql == nil ||
+		read.CatalogOwner().Sepgsql.AnyTrustedTransitions() {
 		return ClosedRoutineInitialization{}, fmt.Errorf("stuntgres: invalid closed routine initialization source")
 	}
 	roles := access.RoleRead(read.CatalogOwner(), read.CatalogOwner().Principals, read, record)
-	proof := ClosedRoutineInitialization{owner: owner, read: read, roles: roles, record: record, calls: make(map[RoutineInitializationSite]authorization.PrincipalRef, len(receipts))}
+	proof := ClosedRoutineInitialization{
+		owner:  owner,
+		read:   read,
+		roles:  roles,
+		record: record,
+		calls:  make(map[RoutineInitializationSite]authorization.PrincipalRef, len(receipts)),
+	}
 	for _, receipt := range receipts {
 		if !receipt.Site.Valid() {
 			return ClosedRoutineInitialization{}, fmt.Errorf("stuntgres: invalid closed routine initialization callsite")
@@ -149,7 +175,15 @@ func SealClosedRoutineInitialization(owner RoutineInitialization, read catalog.R
 // checkSource authenticates only the sealed owner and exact selected read.
 // Native aggregate kernels have aggregate membership, not scalar call receipts.
 func (proof ClosedRoutineInitialization) checkSource(owner RoutineInitialization, read catalog.Read) error {
-	if !owner.Active() || owner != proof.owner || read.CatalogOwner() != proof.read.CatalogOwner() || read.Domain() != proof.read.Domain() || read.Epoch() != proof.read.Epoch() || read.State() != proof.read.State() || read.CatalogOwner() == nil || read.CatalogOwner().Sepgsql == nil || read.CatalogOwner().Sepgsql.AnyTrustedTransitions() {
+	if !owner.Active() ||
+		owner != proof.owner ||
+		read.CatalogOwner() != proof.read.CatalogOwner() ||
+		read.Domain() != proof.read.Domain() ||
+		read.Epoch() != proof.read.Epoch() ||
+		read.State() != proof.read.State() ||
+		read.CatalogOwner() == nil ||
+		read.CatalogOwner().Sepgsql == nil ||
+		read.CatalogOwner().Sepgsql.AnyTrustedTransitions() {
 		return fmt.Errorf("stuntgres: missing sealed routine initialization source")
 	}
 	return nil
@@ -228,7 +262,15 @@ func BeginRoutineInitialization(c *Context) error {
 	return nil
 }
 
-func routineInitializationSite(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, declaration *catalog.Procedure, info expr.Info, ordinal uint32, purpose catalog.DependencyPurpose) (RoutineInitializationSite, error) {
+func routineInitializationSite(
+	c *Context,
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	declaration *catalog.Procedure,
+	info expr.Info,
+	ordinal uint32,
+	purpose catalog.DependencyPurpose,
+) (RoutineInitializationSite, error) {
 	ref, accepted, err := recipeRoutineLifetime(c, auth, dependencies, declaration, purpose)
 	if err != nil {
 		return RoutineInitializationSite{}, err
@@ -243,7 +285,20 @@ func routineInitializationSite(c *Context, auth RoutineAccess, dependencies []ca
 	if c.RoutineGraft {
 		recipe = c.RoutineGraftSource
 	}
-	site := RoutineInitializationSite{Reference: ref, Routine: declaration, Recipe: recipe, Consumer: c.RoutineConsumer, Body: c.RoutineBodyContext, Purpose: purpose, Phase: c.InitializationPhase, Occurrence: info.Occurrence, Source: info.Source, ManifestOrdinal: ordinal, FollowIdentity: c.RoutineChecks != nil || c.RoutineReferences != nil, defaultCall: c.defaultCall}
+	site := RoutineInitializationSite{
+		Reference:       ref,
+		Routine:         declaration,
+		Recipe:          recipe,
+		Consumer:        c.RoutineConsumer,
+		Body:            c.RoutineBodyContext,
+		Purpose:         purpose,
+		Phase:           c.InitializationPhase,
+		Occurrence:      info.Occurrence,
+		Source:          info.Source,
+		ManifestOrdinal: ordinal,
+		FollowIdentity:  c.RoutineChecks != nil || c.RoutineReferences != nil,
+		defaultCall:     c.defaultCall,
+	}
 	if !site.Valid() {
 		return RoutineInitializationSite{}, fmt.Errorf("stuntgres: missing genuine routine initialization occurrence")
 	}
@@ -252,7 +307,14 @@ func routineInitializationSite(c *Context, auth RoutineAccess, dependencies []ca
 
 // initializeRoutineExpression is used only by a real retained expression/body
 // initializer. Descriptor metadata checks and postargument entry never call it.
-func initializeRoutineExpression(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, declaration *catalog.Procedure, info expr.Info, ordinal uint32) error {
+func initializeRoutineExpression(
+	c *Context,
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	declaration *catalog.Procedure,
+	info expr.Info,
+	ordinal uint32,
+) error {
 	if err := BeginRoutineInitialization(c); err != nil {
 		return err
 	}
@@ -276,7 +338,12 @@ func initializeRoutineExpression(c *Context, auth RoutineAccess, dependencies []
 	return nil
 }
 
-func invocationRoutineInitializationSite(c *Context, declaration *catalog.Procedure, info expr.Info, purpose catalog.DependencyPurpose) RoutineInitializationSite {
+func invocationRoutineInitializationSite(
+	c *Context,
+	declaration *catalog.Procedure,
+	info expr.Info,
+	purpose catalog.DependencyPurpose,
+) RoutineInitializationSite {
 	var recipe expr.RoutineRecipeReference
 	if c.RoutineGraft {
 		recipe = c.RoutineGraftSource
@@ -284,7 +351,19 @@ func invocationRoutineInitializationSite(c *Context, declaration *catalog.Proced
 	if c.Catalog.CatalogOwner() == nil {
 		return RoutineInitializationSite{}
 	}
-	return RoutineInitializationSite{Reference: c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), declaration.Address()), Routine: declaration, Recipe: recipe, Consumer: c.RoutineConsumer, Body: c.RoutineBodyContext, Purpose: purpose, Phase: c.InitializationPhase, Occurrence: info.Occurrence, Source: info.Source, FollowIdentity: c.RoutineChecks != nil || c.RoutineReferences != nil, defaultCall: c.defaultCall}
+	return RoutineInitializationSite{
+		Reference:      c.Catalog.CatalogOwner().Domain.Ref(c.Catalog.Epoch(), declaration.Address()),
+		Routine:        declaration,
+		Recipe:         recipe,
+		Consumer:       c.RoutineConsumer,
+		Body:           c.RoutineBodyContext,
+		Purpose:        purpose,
+		Phase:          c.InitializationPhase,
+		Occurrence:     info.Occurrence,
+		Source:         info.Source,
+		FollowIdentity: c.RoutineChecks != nil || c.RoutineReferences != nil,
+		defaultCall:    c.defaultCall,
+	}
 }
 
 func validateRoutineExpressionInitialization(c *Context, declaration *catalog.Procedure, info expr.Info) error {
@@ -338,7 +417,13 @@ func BeginExpandedNativeDeclaration(c *Context, outer *catalog.Procedure, info e
 	return body, nil
 }
 
-func beginNativeBodyInitialization(c *Context, outer *catalog.Procedure, info expr.Info, phase RoutineInitializationPhase, aggregateParent *nativeAggregateSource) (Context, error) {
+func beginNativeBodyInitialization(
+	c *Context,
+	outer *catalog.Procedure,
+	info expr.Info,
+	phase RoutineInitializationPhase,
+	aggregateParent *nativeAggregateSource,
+) (Context, error) {
 	if c == nil || outer == nil {
 		return Context{}, fmt.Errorf("stuntgres: missing entered native SQL body")
 	}
@@ -363,11 +448,19 @@ func beginNativeBodyInitialization(c *Context, outer *catalog.Procedure, info ex
 	if auth.Live() {
 		purpose := catalog.DefinitionDependency
 		if aggregateParent != nil {
-			if phase != NativeBodyInitialization || aggregateParent.self != nil ||
-				aggregateParent.owner != c.RoutineInitialization || aggregateParent.support == nil || aggregateParent.reference != outer ||
+			if phase != NativeBodyInitialization ||
+				aggregateParent.self != nil ||
+				aggregateParent.owner != c.RoutineInitialization ||
+				aggregateParent.support == nil ||
+				aggregateParent.reference != outer ||
 				aggregateParent.support != outer && !routine.SameRoutineDeclaration(aggregateParent.support, outer) ||
-				aggregateParent.occurrence != info.Occurrence || aggregateParent.source != info.Source || aggregateParent.purpose != catalog.AggregateSupportDependency ||
-				aggregateParent.read.CatalogOwner() != c.Catalog.CatalogOwner() || aggregateParent.read.Domain() != c.Catalog.Domain() || aggregateParent.read.Epoch() != c.Catalog.Epoch() || aggregateParent.read.State() != c.Catalog.State() {
+				aggregateParent.occurrence != info.Occurrence ||
+				aggregateParent.source != info.Source ||
+				aggregateParent.purpose != catalog.AggregateSupportDependency ||
+				aggregateParent.read.CatalogOwner() != c.Catalog.CatalogOwner() ||
+				aggregateParent.read.Domain() != c.Catalog.Domain() ||
+				aggregateParent.read.Epoch() != c.Catalog.Epoch() ||
+				aggregateParent.read.State() != c.Catalog.State() {
 				return Context{}, fmt.Errorf("stuntgres: foreign native aggregate body parent")
 			}
 			purpose = catalog.AggregateSupportDependency
@@ -455,7 +548,13 @@ type DirectRoutineInitializationSite struct {
 }
 
 func (site DirectRoutineInitializationSite) Valid() bool {
-	return site.Routine != nil && site.Reference.Address == site.Routine.Address() && site.Reference.Address.ClassID == ids.ProcedureClassID && site.Reference.Address.SubID == 0 && site.Purpose >= directGroupingEqual && site.Purpose <= directForeign && (site.Source.Address.ObjectID != 0 || site.Occurrence != 0 && site.ExpressionSource.Frame != 0)
+	return site.Routine != nil &&
+		site.Reference.Address == site.Routine.Address() &&
+		site.Reference.Address.ClassID == ids.ProcedureClassID &&
+		site.Reference.Address.SubID == 0 &&
+		site.Purpose >= directGroupingEqual &&
+		site.Purpose <= directForeign &&
+		(site.Source.Address.ObjectID != 0 || site.Occurrence != 0 && site.ExpressionSource.Frame != 0)
 }
 
 type DirectRoutineInitializationCall struct {

@@ -13,7 +13,17 @@ func Domain(id ID, name, declaration string, base Usage, checks ...bool) (*Descr
 	}
 	ownChecks := len(checks) != 0 && checks[0]
 	ownNotNull := len(checks) > 1 && checks[1]
-	return &Descriptor{id: id, name: name, sql: declaration, database: base.Type.BaseType().database, base: base, ownDomainChecks: ownChecks, domainChecks: ownChecks || base.Type.HasDomainChecks(), ownDomainNotNull: ownNotNull, domainNotNull: ownNotNull || base.Type.DomainNotNull()}, nil
+	return &Descriptor{
+		id:               id,
+		name:             name,
+		sql:              declaration,
+		database:         base.Type.BaseType().database,
+		base:             base,
+		ownDomainChecks:  ownChecks,
+		domainChecks:     ownChecks || base.Type.HasDomainChecks(),
+		ownDomainNotNull: ownNotNull,
+		domainNotNull:    ownNotNull || base.Type.DomainNotNull(),
+	}, nil
 }
 
 // RebindDomain reowns a concrete domain's name and base without losing its

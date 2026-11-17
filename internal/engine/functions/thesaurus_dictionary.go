@@ -74,7 +74,10 @@ func CompileThesaurusDictionary(ctx context.Context, source *thesaurusRules, nor
 				}
 			}
 			for i, normalized := range words {
-				replacement = append(replacement, expr.PhraseLexeme{Text: normalized.Text, Prefix: normalized.Prefix, Variant: normalized.Variant, AddPosition: len(replacement) > 0 && i == 0})
+				replacement = append(
+					replacement,
+					expr.PhraseLexeme{Text: normalized.Text, Prefix: normalized.Prefix, Variant: normalized.Variant, AddPosition: len(replacement) > 0 && i == 0},
+				)
 			}
 		}
 		node.replacement = replacement

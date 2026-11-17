@@ -75,7 +75,10 @@ func (b *Binder) inComparisonOperand(raw parser.Expr) (inComparisonOperand, erro
 // RECORD cannot enter the scalar-array branch, and residual pairs use fields.
 func (b *Binder) inCommonOperand(operand inComparisonOperand) ComparisonOperand {
 	if operand.constructor && operand.scalar.Node == nil {
-		return ComparisonOperand{Node: plan.RowExpr{Info: b.Info(b.Type(2249).Usage(), operand.scalar.raw.SourcePosition(), expr.Properties{})}, raw: operand.scalar.raw}
+		return ComparisonOperand{
+			Node: plan.RowExpr{Info: b.Info(b.Type(2249).Usage(), operand.scalar.raw.SourcePosition(), expr.Properties{})},
+			raw:  operand.scalar.raw,
+		}
 	}
 	return operand.scalar
 }
@@ -121,11 +124,21 @@ func (b *Binder) BindRowPredicate(raw parser.OperatorExpr, operator sqltype.Comp
 	return b.bindRowPredicateOperands(raw, operator, lhs, rhs, le, re, mode)
 }
 
-func (b *Binder) bindRowPredicateOperands(raw parser.OperatorExpr, operator sqltype.ComparisonOperator, lhs, rhs []ComparisonOperand, le, re map[int]plan.CompositeExpansionBinding, mode string) (expr.Expr, error) {
+func (b *Binder) bindRowPredicateOperands(
+	raw parser.OperatorExpr,
+	operator sqltype.ComparisonOperator,
+	lhs, rhs []ComparisonOperand,
+	le, re map[int]plan.CompositeExpansionBinding,
+	mode string,
+) (expr.Expr, error) {
 	if len(lhs) != len(rhs) {
 		return nil, expr.ErrorAt("42601", "unequal number of entries in row expressions", raw.Pos)
 	}
-	e := plan.RowComparisonExpr{Info: b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, expr.Properties{}), Operator: mode, Expansions: [2]map[int]plan.CompositeExpansionBinding{le, re}}
+	e := plan.RowComparisonExpr{
+		Info:       b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, expr.Properties{}),
+		Operator:   mode,
+		Expansions: [2]map[int]plan.CompositeExpansionBinding{le, re},
+	}
 	if len(lhs) == 0 && !e.Distinct() {
 		return nil, expr.ErrorAt("0A000", "cannot compare rows of zero length", raw.Pos)
 	}

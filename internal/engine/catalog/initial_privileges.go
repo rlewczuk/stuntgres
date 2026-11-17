@@ -211,7 +211,12 @@ func InitialPrivilegeMask(view Read, address ids.ObjectAddress) (authorization.P
 		if d.RelationKind == SequenceRelation {
 			return authorization.DefaultMask(authorization.DefaultSequences), nil
 		}
-		if d.RelationKind == TableRelation || d.RelationKind == CatalogRelation || d.RelationKind == ViewRelation || d.RelationKind == MaterializedViewRelation || d.RelationKind == ForeignRelation || d.RelationKind == PartitionedRelation {
+		if d.RelationKind == TableRelation ||
+			d.RelationKind == CatalogRelation ||
+			d.RelationKind == ViewRelation ||
+			d.RelationKind == MaterializedViewRelation ||
+			d.RelationKind == ForeignRelation ||
+			d.RelationKind == PartitionedRelation {
 			return authorization.TableGrantPrivileges, nil
 		}
 	case *Namespace:

@@ -61,7 +61,13 @@ type Host interface {
 	// Captures.
 	CaptureElementInput(auth Authority, input *sqltype.InputEnvironment) error
 	CaptureRegTSInput(auth Authority, input *sqltype.InputEnvironment) error
-	ResolveOperatorText(ctx context.Context, auth Authority, pos parser.Position, regoper bool, text string) (uint32, []ids.ObjectAddress, []catalog.ExpressionDependency, error)
+	ResolveOperatorText(
+		ctx context.Context,
+		auth Authority,
+		pos parser.Position,
+		regoper bool,
+		text string,
+	) (uint32, []ids.ObjectAddress, []catalog.ExpressionDependency, error)
 	ResolveRegtypeText(ctx context.Context, auth Authority, pos parser.Position, text string) (uint32, []ids.ObjectAddress, error)
 	CaptureTypeDiagnosticInput(auth Authority, input *sqltype.InputEnvironment, typ *sqltype.Descriptor) error
 	CaptureTypeDiagnosticName(auth Authority) (func(sqltype.ID) string, error)
@@ -71,10 +77,21 @@ type Host interface {
 
 	// Expressions. The engine's copy-on-change retag walker, with identity
 	// type and query mappers; leaf runs before children.
-	MapBoundExpression(view catalog.Read, reader catalog.DefinitionReader, node expr.Expr, substituteSources bool, leaf func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, error)
+	MapBoundExpression(
+		view catalog.Read,
+		reader catalog.DefinitionReader,
+		node expr.Expr,
+		substituteSources bool,
+		leaf func(expr.Expr) (expr.Expr, bool, error),
+	) (expr.Expr, error)
 	// MapBoundQueryExpression is the same walker with identity types and
 	// queryMapper applied to subquery roots; it reports whether node changed.
-	MapBoundQueryExpression(view catalog.Read, node expr.Expr, queryMapper func(plan.Node) (plan.Node, error), leaf func(expr.Expr) (expr.Expr, bool, error)) (expr.Expr, bool, error)
+	MapBoundQueryExpression(
+		view catalog.Read,
+		node expr.Expr,
+		queryMapper func(plan.Node) (plan.Node, error),
+		leaf func(expr.Expr) (expr.Expr, bool, error),
+	) (expr.Expr, bool, error)
 
 	// Stored views. View definitions stay engine payloads: the binder asks
 	// whether a CTE body's stored sources are volatile, and has a stored
@@ -96,7 +113,15 @@ type Host interface {
 	ReplayDomainCell(b *Binding, s *parser.Insert, row, column int) (expr.Expr, bool, error)
 
 	// Upward.
-	DecodeDomainLiteral(ctx context.Context, auth Authority, read catalog.Read, typ *sqltype.Descriptor, text string, typmod int32, input sqltype.InputEnvironment) (sqltype.Value, error)
+	DecodeDomainLiteral(
+		ctx context.Context,
+		auth Authority,
+		read catalog.Read,
+		typ *sqltype.Descriptor,
+		text string,
+		typmod int32,
+		input sqltype.InputEnvironment,
+	) (sqltype.Value, error)
 	IndexExpressionBinder(input sqltype.InputEnvironment, auth Authority, parent *catalog.Relation) *Binder
 	BindViewWrite(b *Binding, auth Authority, stmt parser.Statement, consumed ...ids.ObjectRef) error
 }

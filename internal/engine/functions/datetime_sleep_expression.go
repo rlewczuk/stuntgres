@@ -60,7 +60,17 @@ func (x DatetimeSleep) Validate(intrinsicMatch, argPresent bool) bool {
 		return false
 	}
 	argUsage := x.Arg.ResultUsage()
-	return x.Usage.Type != nil && x.Usage.Valid() && x.Usage.Type.ID() == sqltype.Void && intrinsicMatch && argUsage.Type != nil && argUsage.Valid() && argUsage.Type.ID() == id && x.ClockUsage.Type != nil && x.ClockUsage.Valid() && x.ClockUsage.Type.ID() == sqltype.Timestamptz && (x.Kind != datetimeSleepInterval || x.Calendar.ResultType() == x.ClockUsage.Type)
+	return x.Usage.Type != nil &&
+		x.Usage.Valid() &&
+		x.Usage.Type.ID() == sqltype.Void &&
+		intrinsicMatch &&
+		argUsage.Type != nil &&
+		argUsage.Valid() &&
+		argUsage.Type.ID() == id &&
+		x.ClockUsage.Type != nil &&
+		x.ClockUsage.Valid() &&
+		x.ClockUsage.Type.ID() == sqltype.Timestamptz &&
+		(x.Kind != datetimeSleepInterval || x.Calendar.ResultType() == x.ClockUsage.Type)
 }
 func (x DatetimeSleep) Eval(c expr.Context) (sqltype.Value, error) {
 	ctx, err := evaluationContext(c)
@@ -78,7 +88,11 @@ func (x DatetimeSleep) Eval(c expr.Context) (sqltype.Value, error) {
 		return sqltype.Null(x.Usage.Type), nil
 	}
 	if x.RoutineReference != nil {
-		body, err := c.FunctionEnterRoutine(x.RoutineReference, x.RoutineRecipeReference, expr.RoutineBodyInputs{Count: 1, First: value.Type(), Occurrence: x.Occurrence, Source: x.Source})
+		body, err := c.FunctionEnterRoutine(
+			x.RoutineReference,
+			x.RoutineRecipeReference,
+			expr.RoutineBodyInputs{Count: 1, First: value.Type(), Occurrence: x.Occurrence, Source: x.Source},
+		)
 		if err != nil {
 			return sqltype.Value{}, err
 		}

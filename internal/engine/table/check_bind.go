@@ -24,7 +24,15 @@ import (
 // The host binds each expression. With altering, an authority that no longer
 // reads the live catalog fails with ids.ErrCatalogReplaced and binding errors
 // lose their position. Called with Engine.mu held.
-func BindChecks(h Host, auth ddl.Authority, d *catalog.Relation, raw []*parser.CheckConstraint, input sqltype.InputEnvironment, altering bool, inherited map[string]catalog.CheckConstraint) error {
+func BindChecks(
+	h Host,
+	auth ddl.Authority,
+	d *catalog.Relation,
+	raw []*parser.CheckConstraint,
+	input sqltype.InputEnvironment,
+	altering bool,
+	inherited map[string]catalog.CheckConstraint,
+) error {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -105,7 +113,15 @@ func BindChecks(h Host, auth ddl.Authority, d *catalog.Relation, raw []*parser.C
 				}
 			}
 			current[name] = true
-			h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`merging constraint "%s" with inherited definition`, name)})
+			h.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`merging constraint "%s" with inherited definition`, name),
+				},
+			)
 			continue
 		}
 		if installed[name] {
@@ -140,9 +156,27 @@ func BindChecks(h Host, auth ddl.Authority, d *catalog.Relation, raw []*parser.C
 			return diagnostic
 		}
 		current[name], used[name] = true, true
-		definition := catalog.CheckConstraint{Name: name, NoInherit: c.NoInherit, NotValid: c.NotValid || c.NotEnforced, NotEnforced: c.NotEnforced, Ordinal: ordinal, Expression: node}
+		definition := catalog.CheckConstraint{
+			Name:        name,
+			NoInherit:   c.NoInherit,
+			NotValid:    c.NotValid || c.NotEnforced,
+			NotEnforced: c.NotEnforced,
+			Ordinal:     ordinal,
+			Expression:  node,
+		}
 		var dependencies []ids.ObjectRef
-		if _, err := (stored.ScalarRenderer{Definition: h.OperationDefinition(), ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: d, Dependencies: &dependencies, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+		if _, err := (stored.ScalarRenderer{
+			Definition:         h.OperationDefinition(),
+			ACLOutput:          regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+			Owner:              d,
+			Dependencies:       &dependencies,
+			CommentSnapshot:    &definition.CommentSnapshot,
+			VisibilitySnapshot: &definition.VisibilitySnapshot,
+		}).SQL(
+			h.Context(),
+			view.Catalog,
+			node,
+		); err != nil {
 			return err
 		}
 		for _, ref := range dependencies {

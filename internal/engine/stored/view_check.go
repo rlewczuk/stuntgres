@@ -23,5 +23,11 @@ func ValidateViewCheckDeclaration(definition *View) error {
 			}
 		}
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "WITH CHECK OPTION is supported only on automatically updatable views", Hint: reason}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "0A000",
+		Message:             "WITH CHECK OPTION is supported only on automatically updatable views",
+		Hint:                reason,
+	}
 }

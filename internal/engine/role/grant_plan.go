@@ -68,7 +68,18 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 		unavailable = "FOREIGN DATA WRAPPER privileges are unsupported in embedded mode"
 	case parser.ObjectGrantKindForeignServer:
 		unavailable = "FOREIGN SERVER privileges are unsupported in embedded mode"
-	case parser.ObjectGrantKindDefault, parser.ObjectGrantKindLanguage, parser.ObjectGrantKindSequence, parser.ObjectGrantKindSchema, parser.ObjectGrantKindType, parser.ObjectGrantKindDomain, parser.ObjectGrantKindFunction, parser.ObjectGrantKindProcedure, parser.ObjectGrantKindRoutine, parser.ObjectGrantKindParameter, parser.ObjectGrantKindTablespace, parser.ObjectGrantKindLargeObject:
+	case parser.ObjectGrantKindDefault,
+		parser.ObjectGrantKindLanguage,
+		parser.ObjectGrantKindSequence,
+		parser.ObjectGrantKindSchema,
+		parser.ObjectGrantKindType,
+		parser.ObjectGrantKindDomain,
+		parser.ObjectGrantKindFunction,
+		parser.ObjectGrantKindProcedure,
+		parser.ObjectGrantKindRoutine,
+		parser.ObjectGrantKindParameter,
+		parser.ObjectGrantKindTablespace,
+		parser.ObjectGrantKindLargeObject:
 	default:
 		return GrantRequest{}, sqlstate.New("0A000", "statement is not supported")
 	}
@@ -83,7 +94,13 @@ func ObjectGrantRequest(h Host, auth ddl.Authority, s *parser.ObjectGrant) (Gran
 	if s.Kind == parser.ObjectGrantKindLanguage {
 		for _, target := range req.targets {
 			if language, ok := target.(*catalog.Language); ok && !language.Trusted {
-				return GrantRequest{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf("language %q is not trusted", language.Name()), Detail: "GRANT and REVOKE are not allowed on untrusted languages, because only superusers can use untrusted languages."}
+				return GrantRequest{}, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42809",
+					Message:             fmt.Sprintf("language %q is not trusted", language.Name()),
+					Detail:              "GRANT and REVOKE are not allowed on untrusted languages, because only superusers can use untrusted languages.",
+				}
 			}
 		}
 	}
@@ -147,7 +164,13 @@ type GrantPlan struct {
 // the plan stamps of changed sequences and definition revisions of domains.
 // The warnings are returned in
 // statement order, also with an error: the ones raised before it.
-func ObjectGrantPlan(ctx context.Context, view access.View, s *parser.ObjectGrant, req GrantRequest, revision func() (ids.DefinitionRevision, error)) (GrantPlan, []sqlstate.Error, error) {
+func ObjectGrantPlan(
+	ctx context.Context,
+	view access.View,
+	s *parser.ObjectGrant,
+	req GrantRequest,
+	revision func() (ids.DefinitionRevision, error),
+) (GrantPlan, []sqlstate.Error, error) {
 	var warnings []sqlstate.Error
 	warn := func(warning sqlstate.Error) { warnings = append(warnings, warning) }
 	plan := GrantPlan{Changed: make(map[ids.ObjectAddress]ObjectGrantChange)}
@@ -232,7 +255,15 @@ func ObjectGrantPlan(ctx context.Context, view access.View, s *parser.ObjectGran
 // relationGrantChange applies s to relation's table and column ACLs. prior is
 // the change an earlier target of the statement made to the same relation.
 // It returns false when neither ACL changes.
-func relationGrantChange(ctx context.Context, view access.View, s *parser.ObjectGrant, req GrantRequest, relation *catalog.Relation, prior ObjectGrantChange, warn func(sqlstate.Error)) (ObjectGrantChange, bool, error) {
+func relationGrantChange(
+	ctx context.Context,
+	view access.View,
+	s *parser.ObjectGrant,
+	req GrantRequest,
+	relation *catalog.Relation,
+	prior ObjectGrantChange,
+	warn func(sqlstate.Error),
+) (ObjectGrantChange, bool, error) {
 	if s.Kind == parser.ObjectGrantKindSequence && relation.RelationKind != catalog.SequenceRelation {
 		return ObjectGrantChange{}, false, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a sequence`, relation.Name()))
 	}
@@ -253,7 +284,14 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 		targetMask = classMask
 	} else if relation.RelationKind == catalog.SequenceRelation && s.Kind == parser.ObjectGrantKindDefault {
 		if targetMask & ^classMask != 0 {
-			warn(sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "0LP01", Message: fmt.Sprintf(`sequence "%s" only supports USAGE, SELECT, and UPDATE privileges`, relation.Name())})
+			warn(
+				sqlstate.Error{
+					Severity:            "WARNING",
+					SeverityUnlocalized: "WARNING",
+					Code:                "0LP01",
+					Message:             fmt.Sprintf(`sequence "%s" only supports USAGE, SELECT, and UPDATE privileges`, relation.Name()),
+				},
+			)
 		}
 		targetMask &= classMask
 	} else if targetMask & ^classMask != 0 {
@@ -268,12 +306,21 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 	var tableChanged bool
 	var err error
 	if targetMask != 0 {
-		source, available, sourceErr := authorization.ObjectGrantSource(ctx, relation.Owner, originalTable, authorization.ACLValue{}, req.principals, req.superuser, targetMask)
+		source, available, sourceErr := authorization.ObjectGrantSource(
+			ctx,
+			relation.Owner,
+			originalTable,
+			authorization.ACLValue{},
+			req.principals,
+			req.superuser,
+			targetMask,
+		)
 		if sourceErr != nil {
 			return ObjectGrantChange{}, false, sourceErr
 		}
 		if available == 0 {
-			hasRelationPrivileges := authorization.ACLRights(originalTable, relation.Owner, req.principals, classMask, false) != 0 || access.PredefinedPrivileges(relation, req.principals) != 0
+			hasRelationPrivileges := authorization.ACLRights(originalTable, relation.Owner, req.principals, classMask, false) != 0 ||
+				access.PredefinedPrivileges(relation, req.principals) != 0
 			if !hasRelationPrivileges {
 				return ObjectGrantChange{}, false, sqlstate.New("42501", "permission denied for "+noun+" "+relation.Name())
 			}
@@ -290,7 +337,19 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 					materialized = authorization.MaterializeRelationACL(originalTable, relation.Owner)
 				}
 			}
-			nextTable, tableChanged, err = authorization.ChangeObjectACL(ctx, view.Roles, materialized, relation.Owner, source, req.grantees, available, s.GrantOption, s.Revoke, s.OptionOnly, s.Cascade)
+			nextTable, tableChanged, err = authorization.ChangeObjectACL(
+				ctx,
+				view.Roles,
+				materialized,
+				relation.Owner,
+				source,
+				req.grantees,
+				available,
+				s.GrantOption,
+				s.Revoke,
+				s.OptionOnly,
+				s.Cascade,
+			)
 		}
 		if err != nil {
 			return ObjectGrantChange{}, false, err
@@ -321,7 +380,14 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 		mask := req.masks[i]
 		if len(item.Columns) != 0 && relation.RelationKind == catalog.SequenceRelation {
 			if mask & ^authorization.SelectPrivilege != 0 {
-				warn(sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "0LP01", Message: fmt.Sprintf(`sequence "%s" only supports SELECT column privileges`, relation.Name())})
+				warn(
+					sqlstate.Error{
+						Severity:            "WARNING",
+						SeverityUnlocalized: "WARNING",
+						Code:                "0LP01",
+						Message:             fmt.Sprintf(`sequence "%s" only supports SELECT column privileges`, relation.Name()),
+					},
+				)
 			}
 			mask &= authorization.SelectPrivilege
 		}
@@ -348,22 +414,54 @@ func relationGrantChange(ctx context.Context, view access.View, s *parser.Object
 		}
 		if available == 0 {
 			if !columnPrivilegesChecked {
-				hasColumnPrivileges = authorization.ACLRights(originalTable, relation.Owner, req.principals, authorization.ColumnGrantPrivileges, false)&authorization.ColumnGrantPrivileges != 0 ||
+				hasColumnPrivileges = authorization.ACLRights(
+					originalTable,
+					relation.Owner,
+					req.principals,
+					authorization.ColumnGrantPrivileges,
+					false,
+				)&authorization.ColumnGrantPrivileges != 0 ||
 					access.PredefinedPrivileges(relation, req.principals)&authorization.ColumnGrantPrivileges != 0
 				columnPrivilegesChecked = true
 			}
-			if !hasColumnPrivileges && authorization.ACLRights(old, authorization.PrincipalRef{}, req.principals, authorization.ColumnGrantPrivileges, false)&authorization.ColumnGrantPrivileges == 0 {
+			if !hasColumnPrivileges &&
+				authorization.ACLRights(
+					old,
+					authorization.PrincipalRef{},
+					req.principals,
+					authorization.ColumnGrantPrivileges,
+					false,
+				)&authorization.ColumnGrantPrivileges == 0 {
 				return ObjectGrantChange{}, false, sqlstate.New("42501", fmt.Sprintf(`permission denied for column "%s" of relation "%s"`, column.name, relation.Name()))
 			}
 		}
-		if warning, ok := authorization.GrantWarning(relation.Name(), column.name, column.mask, available, column.mask == authorization.ColumnGrantPrivileges, s.Revoke); ok {
+		if warning, ok := authorization.GrantWarning(
+			relation.Name(),
+			column.name,
+			column.mask,
+			available,
+			column.mask == authorization.ColumnGrantPrivileges,
+			s.Revoke,
+		); ok {
 			warn(warning)
 		}
 		// System attributes participate in release diagnostics, not native storage.
 		if column.sub <= 0 {
 			continue
 		}
-		next, didChange, err := authorization.ChangeObjectACL(ctx, view.Roles, old, relation.Owner, source, req.grantees, available, s.GrantOption, s.Revoke, s.OptionOnly, s.Cascade)
+		next, didChange, err := authorization.ChangeObjectACL(
+			ctx,
+			view.Roles,
+			old,
+			relation.Owner,
+			source,
+			req.grantees,
+			available,
+			s.GrantOption,
+			s.Revoke,
+			s.OptionOnly,
+			s.Cascade,
+		)
 		if err != nil {
 			return ObjectGrantChange{}, false, err
 		}

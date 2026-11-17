@@ -27,7 +27,9 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 	// existing serial owner before any aggregate/foreign/query fanout captures.
 	if source != nil {
 		if source.View != nil {
-			if owner := source.View.Catalog().CatalogOwner(); owner != nil && owner.Sepgsql != nil && (owner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
+			if owner := source.View.Catalog().CatalogOwner(); owner != nil &&
+				owner.Sepgsql != nil &&
+				(owner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
 				return Finalize(ctx, root, source, parameters)
 			}
 		} else if host := source.LiveHost(); host != nil {
@@ -35,14 +37,19 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 			if err != nil {
 				return nil, 0, err
 			}
-			if auth.CatalogOwner != nil && auth.CatalogOwner.Sepgsql != nil && (auth.CatalogOwner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
+			if auth.CatalogOwner != nil &&
+				auth.CatalogOwner.Sepgsql != nil &&
+				(auth.CatalogOwner.Sepgsql.AnyTrustedTransitions() || nativeBodyInitializationRequired(root)) {
 				return Finalize(ctx, root, source, parameters)
 			}
 		}
 	}
 	workers := QueryParallelWorkers(ceiling, source.Count())
 	methods := sourcePlannerMethods(source)
-	if aggregate, eligible := ParallelAggregatePlan(root, source); !methods.NoHashAgg && eligible && workers >= 2 && plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
+	if aggregate, eligible := ParallelAggregatePlan(root, source); !methods.NoHashAgg &&
+		eligible &&
+		workers >= 2 &&
+		plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
 		return FinalizeParallelAggregate(ctx, root, aggregate, source, parameters, workers)
 	}
 	if source != nil && source.Foreign != nil && source.Anonymous != nil && len(source.Anonymous) == 0 {
@@ -53,7 +60,10 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 		}
 	}
 	project, ordered, eligible := ParallelQueryPlan(root, source)
-	if !eligible || workers < 2 || ordered != nil && methods.NoGatherMerge || source.Foreign == nil && !plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
+	if !eligible ||
+		workers < 2 ||
+		ordered != nil && methods.NoGatherMerge ||
+		source.Foreign == nil && !plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
 		return Finalize(ctx, root, source, parameters)
 	}
 	return FinalizeParallelQuery(ctx, project, ordered, source, parameters, workers)
@@ -85,11 +95,36 @@ func ParallelQueryPlan(root plan.Node, source *Source) (*plan.ProjectNode, *plan
 // dispatch. A captured foreign source has no physical View and starts empty.
 func parallelQueryGraph(root plan.Node, source *Source) (*plan.ProjectNode, *plan.SortNode, bool) {
 	project, ok := root.(*plan.ProjectNode)
-	if !ok || source == nil || project.CTEOwner || project.HasTargetSet || project.FrozenValues || source.Sources != nil || source.StoredRef != (ids.ObjectRef{}) ||
-		source.Locks != nil || source.Lineage != nil || source.Inherited.Mode != 0 || source.HashIndexes != nil || source.BloomIndexes != nil || source.PartialMask != nil || source.Inheritance != nil ||
-		source.Kind == SourceSingleton || source.RlsDenied || source.RLS != nil || source.PGSequences != nil || source.Kind == SourceMaterialized || source.Input != nil ||
-		source.NestedRoot != nil || source.NestedInputs != nil || source.NestedStage != nil || source.Kind == SourceWindow || source.JoinLeft != nil || source.JoinRight != nil ||
-		source.Scratch != nil || source.Layout != nil || source.Versions != nil || source.invocationLineage != nil ||
+	if !ok ||
+		source == nil ||
+		project.CTEOwner ||
+		project.HasTargetSet ||
+		project.FrozenValues ||
+		source.Sources != nil ||
+		source.StoredRef != (ids.ObjectRef{}) ||
+		source.Locks != nil ||
+		source.Lineage != nil ||
+		source.Inherited.Mode != 0 ||
+		source.HashIndexes != nil ||
+		source.BloomIndexes != nil ||
+		source.PartialMask != nil ||
+		source.Inheritance != nil ||
+		source.Kind == SourceSingleton ||
+		source.RlsDenied ||
+		source.RLS != nil ||
+		source.PGSequences != nil ||
+		source.Kind == SourceMaterialized ||
+		source.Input != nil ||
+		source.NestedRoot != nil ||
+		source.NestedInputs != nil ||
+		source.NestedStage != nil ||
+		source.Kind == SourceWindow ||
+		source.JoinLeft != nil ||
+		source.JoinRight != nil ||
+		source.Scratch != nil ||
+		source.Layout != nil ||
+		source.Versions != nil ||
+		source.invocationLineage != nil ||
 		(source.Anonymous != nil && (source.Foreign == nil || len(source.Anonymous) != 0)) {
 		return nil, nil, false
 	}
@@ -161,7 +196,15 @@ func parallelQueryExpression(bound expr.Expr, frame uint32, width int, grouped b
 		if !parallelScalarType(e.ResultUsage().Type) || !parallelScalarType(e.Child.ResultUsage().Type) {
 			return false
 		}
-	case plan.SelectedOperatorExpr, plan.ArithmeticExpr, plan.ComparisonExpr, plan.LogicalExpr, plan.DistinctExpr, plan.NullTestExpr, plan.TruthTestExpr, plan.CaseExpr, plan.CollationExpr:
+	case plan.SelectedOperatorExpr,
+		plan.ArithmeticExpr,
+		plan.ComparisonExpr,
+		plan.LogicalExpr,
+		plan.DistinctExpr,
+		plan.NullTestExpr,
+		plan.TruthTestExpr,
+		plan.CaseExpr,
+		plan.CollationExpr:
 	default:
 		return false
 	}
@@ -197,7 +240,11 @@ func ParallelQuerySource(source *Source) (*Source, error) {
 	if owner := source.View.Catalog().CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 		host = nil
 		if source.Authority != nil {
-			authority = &Authority{PreserveParameterDemand: source.Authority.PreserveParameterDemand, RoutineInitialization: source.Authority.RoutineInitialization, RoutineCatalog: source.Authority.RoutineCatalog}
+			authority = &Authority{
+				PreserveParameterDemand: source.Authority.PreserveParameterDemand,
+				RoutineInitialization:   source.Authority.RoutineInitialization,
+				RoutineCatalog:          source.Authority.RoutineCatalog,
+			}
 		}
 	}
 	return &Source{View: pin, Ref: source.Ref, Committed: source.Committed, Own: source.Own, Visible: source.Visible,
@@ -256,7 +303,19 @@ func parallelProjectionSlots(project *plan.ProjectNode) ([]int, bool) {
 	return slots, true
 }
 
-func RunParallelQuery(ctx context.Context, project *plan.ProjectNode, source *Source, parameters []sqltype.Value, start, end int, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, direct bool, methods settings.PlannerMethods, capture *EvaluationCapture, readLease SourceReadLease) (run QueryParallelRun, err error) {
+func RunParallelQuery(
+	ctx context.Context,
+	project *plan.ProjectNode,
+	source *Source,
+	parameters []sqltype.Value,
+	start, end int,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	direct bool,
+	methods settings.PlannerMethods,
+	capture *EvaluationCapture,
+	readLease SourceReadLease,
+) (run QueryParallelRun, err error) {
 	worker, err := ParallelQuerySource(source)
 	if err != nil {
 		return run, err
@@ -265,7 +324,19 @@ func RunParallelQuery(ctx context.Context, project *plan.ProjectNode, source *So
 	worker.ReadLease = readLease
 	run.readLease = readLease
 	defer func() { run.statistics = worker.databaseStatistics }()
-	state := &State{Methods: methods, methodsCaptured: true, Source: worker, Parameters: parameters, Input: input, Output: output, ClosedEvaluation: capture, ExecutionContext: ctx, ScanRange: true, ScanStart: start, scanEnd: end}
+	state := &State{
+		Methods:          methods,
+		methodsCaptured:  true,
+		Source:           worker,
+		Parameters:       parameters,
+		Input:            input,
+		Output:           output,
+		ClosedEvaluation: capture,
+		ExecutionContext: ctx,
+		ScanRange:        true,
+		ScanStart:        start,
+		scanEnd:          end,
+	}
 	state.scanCounts = &run.scanCounts
 	defer state.ReleaseMemberships()
 	stage, err := OpenQueryProjectStage(ctx, state, project)
@@ -306,7 +377,14 @@ func RunParallelQuery(ctx context.Context, project *plan.ProjectNode, source *So
 	return run, ctx.Err()
 }
 
-func FinalizeParallelQuery(ctx context.Context, project *plan.ProjectNode, ordered *plan.SortNode, source *Source, parameters []sqltype.Value, workers int) (RowResult, int, error) {
+func FinalizeParallelQuery(
+	ctx context.Context,
+	project *plan.ProjectNode,
+	ordered *plan.SortNode,
+	source *Source,
+	parameters []sqltype.Value,
+	workers int,
+) (RowResult, int, error) {
 	keep := false
 	defer func() {
 		if !keep {
@@ -361,7 +439,20 @@ func FinalizeParallelQuery(ctx context.Context, project *plan.ProjectNode, order
 		go func(i int) {
 			defer joined.Done()
 			lease := runs[i].readLease
-			run, err := RunParallelQuery(workerCtx, project, source, parameters, i*n/workers, (i+1)*n/workers, captures[i].Input, captures[i].Output, direct, methods, captures[i], lease)
+			run, err := RunParallelQuery(
+				workerCtx,
+				project,
+				source,
+				parameters,
+				i*n/workers,
+				(i+1)*n/workers,
+				captures[i].Input,
+				captures[i].Output,
+				direct,
+				methods,
+				captures[i],
+				lease,
+			)
 			run.readLease = lease // Retain even if worker-source construction failed.
 			runs[i] = run         // Failed output still owns its actual fetched prefix.
 			if err != nil {
@@ -420,7 +511,17 @@ func FinalizeParallelQuery(ctx context.Context, project *plan.ProjectNode, order
 // Gather concatenates occurrences without an SQL order promise. Gather Merge
 // selects sorted run heads with the exact same fallible comparator as serial
 // sort. It never concatenates then globally sorts and never evaluates targets.
-func GatherQueryRuns(ctx context.Context, project *plan.ProjectNode, ordered *plan.SortNode, source *Source, runs []QueryParallelRun, slots []int, direct bool, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) (*FinalRows, error) {
+func GatherQueryRuns(
+	ctx context.Context,
+	project *plan.ProjectNode,
+	ordered *plan.SortNode,
+	source *Source,
+	runs []QueryParallelRun,
+	slots []int,
+	direct bool,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) (*FinalRows, error) {
 	count := 0
 	for i := range runs {
 		count += runs[i].count

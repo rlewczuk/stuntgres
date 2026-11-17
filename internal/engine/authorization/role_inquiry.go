@@ -55,7 +55,12 @@ func ParseRolePrivileges(text string) (RolePrivileges, error) {
 			mask |= RoleUsage
 		case rolePrivilegeEqual(token, "SET"):
 			mask |= RoleSet
-		case rolePrivilegeEqual(token, "MEMBER WITH ADMIN OPTION"), rolePrivilegeEqual(token, "USAGE WITH ADMIN OPTION"), rolePrivilegeEqual(token, "SET WITH ADMIN OPTION"), rolePrivilegeEqual(token, "MEMBER WITH GRANT OPTION"), rolePrivilegeEqual(token, "USAGE WITH GRANT OPTION"), rolePrivilegeEqual(token, "SET WITH GRANT OPTION"):
+		case rolePrivilegeEqual(token, "MEMBER WITH ADMIN OPTION"),
+			rolePrivilegeEqual(token, "USAGE WITH ADMIN OPTION"),
+			rolePrivilegeEqual(token, "SET WITH ADMIN OPTION"),
+			rolePrivilegeEqual(token, "MEMBER WITH GRANT OPTION"),
+			rolePrivilegeEqual(token, "USAGE WITH GRANT OPTION"),
+			rolePrivilegeEqual(token, "SET WITH GRANT OPTION"):
 			mask |= RoleAdmin
 		default:
 			return 0, sqlstate.New("22023", fmt.Sprintf(`unrecognized privilege type: "%s"`, token))

@@ -29,11 +29,39 @@ func releasedCatalogFacts() []CastMetadata {
 		{0, XML, Text, 0, 'a', 'b'}, {0, XML, VarChar, 0, 'a', 'b'}, {0, XML, BPChar, 0, 'a', 'b'},
 		{0, Text, XML, 2896, 'e', 'f'}, {0, VarChar, XML, 2896, 'e', 'f'}, {0, BPChar, XML, 2896, 'e', 'f'},
 	}
-	for _, pair := range [][2]ID{{Regproc, Regprocedure}, {Regprocedure, Regproc}, {Regoper, Regoperator}, {Regoperator, Regoper}, {Cidr, Inet}, {Bit, VarBit}, {VarBit, Bit}} {
+	for _, pair := range [][2]ID{
+		{Regproc, Regprocedure},
+		{Regprocedure, Regproc},
+		{Regoper, Regoperator},
+		{Regoperator, Regoper},
+		{Cidr, Inet},
+		{Bit, VarBit},
+		{VarBit, Bit},
+	} {
 		rows = append(rows, CastMetadata{0, pair[0], pair[1], 0, 'i', 'b'})
 	}
-	for _, alias := range []ID{Oid, Regclass, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary} {
-		rows = append(rows, CastMetadata{0, Int2, alias, 313, 'i', 'f'}, CastMetadata{0, Int4, alias, 0, 'i', 'b'}, CastMetadata{0, Int8, alias, 1287, 'i', 'f'}, CastMetadata{0, alias, Int4, 0, 'a', 'b'}, CastMetadata{0, alias, Int8, 1288, 'a', 'f'})
+	for _, alias := range []ID{
+		Oid,
+		Regclass,
+		Regtype,
+		Regproc,
+		Regprocedure,
+		Regrole,
+		Regoper,
+		Regoperator,
+		Regcollation,
+		Regnamespace,
+		Regconfig,
+		Regdictionary,
+	} {
+		rows = append(
+			rows,
+			CastMetadata{0, Int2, alias, 313, 'i', 'f'},
+			CastMetadata{0, Int4, alias, 0, 'i', 'b'},
+			CastMetadata{0, Int8, alias, 1287, 'i', 'f'},
+			CastMetadata{0, alias, Int4, 0, 'a', 'b'},
+			CastMetadata{0, alias, Int8, 1288, 'a', 'f'},
+		)
 		if alias != Oid {
 			rows = append(rows, CastMetadata{0, Oid, alias, 0, 'i', 'b'}, CastMetadata{0, alias, Oid, 0, 'i', 'b'})
 		}

@@ -47,12 +47,32 @@ func (p *XML2Provider) SupportsRoutineConfiguration(d *catalog.Procedure) bool {
 	}
 	origin := d.Origin.Installation
 	slot := d.Origin.Declaration
-	if origin.Implementation != p || origin.Name() != "xml2" || origin.Version != "1.2" || len(origin.Members) != len(functions.XML2Members) || slot >= len(xml2Bodies) || xml2Bodies[slot] == nil || d.DeclarationBody != xml2Bodies[slot] {
+	if origin.Implementation != p ||
+		origin.Name() != "xml2" ||
+		origin.Version != "1.2" ||
+		len(origin.Members) != len(functions.XML2Members) ||
+		slot >= len(xml2Bodies) ||
+		xml2Bodies[slot] == nil ||
+		d.DeclarationBody != xml2Bodies[slot] {
 		return false
 	}
 	member := functions.XML2Members[slot]
-	return member.Kernel >= 0 && d.RoutineKind == catalog.FunctionRoutine && d.Signature == catalog.ProcedureSignature(member.Signature) && d.Result == ids.OID(member.Result) && d.Strict && d.Volatility == member.Volatility && !d.SecurityDefiner && d.Configuration.Valid() &&
-		d.Installed == (catalog.InstalledRoutineDeclaration{Parallel: 's'}) && d.Display == xml2Display(slot) && d.SQL == nil && d.SQLBody == nil && d.Builtin == nil && d.Foreign == nil && d.Host == nil && d.HostHandler == nil
+	return member.Kernel >= 0 &&
+		d.RoutineKind == catalog.FunctionRoutine &&
+		d.Signature == catalog.ProcedureSignature(member.Signature) &&
+		d.Result == ids.OID(member.Result) &&
+		d.Strict &&
+		d.Volatility == member.Volatility &&
+		!d.SecurityDefiner &&
+		d.Configuration.Valid() &&
+		d.Installed == (catalog.InstalledRoutineDeclaration{Parallel: 's'}) &&
+		d.Display == xml2Display(slot) &&
+		d.SQL == nil &&
+		d.SQLBody == nil &&
+		d.Builtin == nil &&
+		d.Foreign == nil &&
+		d.Host == nil &&
+		d.HostHandler == nil
 }
 
 func (p *XML2Provider) VisitProcedureDependencies(_ catalog.Read, r *catalog.Procedure, yield func(ids.ObjectAddress) bool) bool {

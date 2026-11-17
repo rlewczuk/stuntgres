@@ -13,7 +13,13 @@ import (
 // returns the effective value, or a null of typ for a null name or an unknown
 // name when missingOK is true. Caller holds Settings.Mu; readRestricted is the
 // captured effective-user authority and is never bypassed by missingOK.
-func (s *SettingsStore) CurrentSettingLocked(ctx context.Context, registry settings.Registry, typ *sqltype.Descriptor, arg sqltype.Value, missingOK, readRestricted bool) (sqltype.Value, error) {
+func (s *SettingsStore) CurrentSettingLocked(
+	ctx context.Context,
+	registry settings.Registry,
+	typ *sqltype.Descriptor,
+	arg sqltype.Value,
+	missingOK, readRestricted bool,
+) (sqltype.Value, error) {
 	output := sqltype.Null(typ)
 	if !arg.IsNull() {
 		name, err := arg.Text()

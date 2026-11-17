@@ -11,7 +11,13 @@ import (
 // ReownRetainedColumnStatistics follows the destination's TEMP retention
 // decision. Catalog-result ANYARRAY is not a stored column dependency, so its
 // outer descriptor must be reminted even when the retained element is unchanged.
-func ReownRetainedColumnStatistics(ctx context.Context, fact *ColumnStatistics, usage sqltype.Usage, oldRead, read catalog.Read, source, destination StatisticsSnapshotCodec) (*ColumnStatistics, error) {
+func ReownRetainedColumnStatistics(
+	ctx context.Context,
+	fact *ColumnStatistics,
+	usage sqltype.Usage,
+	oldRead, read catalog.Read,
+	source, destination StatisticsSnapshotCodec,
+) (*ColumnStatistics, error) {
 	next := *fact
 	next.Usage = usage
 	changed := fact.Usage != usage

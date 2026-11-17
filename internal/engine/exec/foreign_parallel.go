@@ -50,7 +50,12 @@ func (p *foreignParallelExecution) error() error {
 	return p.failure
 }
 
-func (p *foreignParallelExecution) start(provider catalog.ForeignParallelScanProvider, request catalog.ForeignRequest, plan catalog.ForeignPlan, maximum int) error {
+func (p *foreignParallelExecution) start(
+	provider catalog.ForeignParallelScanProvider,
+	request catalog.ForeignRequest,
+	plan catalog.ForeignPlan,
+	maximum int,
+) error {
 	shared, err := provider.BeginForeignParallelScan(p.ctx, CopyForeignRequest(request), plan, maximum)
 	p.shared = shared // A nonnil result transfers ownership even alongside error.
 	if err != nil {

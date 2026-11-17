@@ -77,7 +77,10 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 			parts := r.Name.Parts
 			if len(parts) != 0 && catalog.IsSystemColumn(parts[len(parts)-1].Text) {
 				owner := b.Target.Relation
-				if owner != nil && (len(parts) == 1 || len(parts) == 2 && parts[0].Text == owner.Name() || len(parts) == 3 && parts[1].Text == owner.Name() && parts[0].Text == b.Query.Namespace.Qualifiers[0].Schema) {
+				if owner != nil &&
+					(len(parts) == 1 ||
+						len(parts) == 2 && parts[0].Text == owner.Name() ||
+						len(parts) == 3 && parts[1].Text == owner.Name() && parts[0].Text == b.Query.Namespace.Qualifiers[0].Schema) {
 					detail = "System columns are not allowed."
 				}
 			}
@@ -299,7 +302,9 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 				break
 			}
 			// A window function without OVER resolves its signature first.
-			if function, ok := functions.LookupWindowFunction(r.Name); ownedAggregate == nil && ok && (!functions.HypotheticalSetName(r.Name) || !r.Within && len(r.Args) == 0) {
+			if function, ok := functions.LookupWindowFunction(r.Name); ownedAggregate == nil &&
+				ok &&
+				(!functions.HypotheticalSetName(r.Name) || !r.Within && len(r.Args) == 0) {
 				if _, err := function.Signature(b, r, name); err != nil {
 					return nil, err
 				}
@@ -739,7 +744,11 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 	if b.Consumer.CopyWhere && expr.IsSetSource(node) {
 		return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in COPY FROM WHERE conditions", node.SourcePosition())
 	}
-	if b.Clause.FunctionProjection.matches(raw) && b.Clause.FunctionProjection.Operand == nil && node.ResultUsage().Type != nil && node.ResultUsage().Type.Concrete() && node.ResultUsage().Type.BaseType().IsComposite() {
+	if b.Clause.FunctionProjection.matches(raw) &&
+		b.Clause.FunctionProjection.Operand == nil &&
+		node.ResultUsage().Type != nil &&
+		node.ResultUsage().Type.Concrete() &&
+		node.ResultUsage().Type.BaseType().IsComposite() {
 		b.Clause.FunctionProjection.Operand = node
 	}
 	if policy.booleanConstruct != "" && node.ResultUsage().Type.ID() != sqltype.Bool {
@@ -784,7 +793,12 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 			if selectionErr != nil {
 				if diagnostic, ok := selectionErr.(*sqlstate.Error); ok && diagnostic.Code == "42804" && policy.Column != "" {
 					copy := *diagnostic
-					copy.Message = fmt.Sprintf("column \"%s\" is of type %s but expression is of type %s", policy.Column, b.DiagnosticTypeName(policy.Expected.Type), b.DiagnosticTypeName(node.ResultUsage().Type))
+					copy.Message = fmt.Sprintf(
+						"column \"%s\" is of type %s but expression is of type %s",
+						policy.Column,
+						b.DiagnosticTypeName(policy.Expected.Type),
+						b.DiagnosticTypeName(node.ResultUsage().Type),
+					)
 					copy.Hint = "You will need to rewrite or cast the expression."
 					copy.Position = strconv.Itoa(parser.ExpressionStart(raw).Character)
 					return node, &copy
@@ -798,7 +812,12 @@ func (b *Binder) Bind(raw parser.Expr, policy ExpressionPolicy) (boundResult exp
 			// Retain the resolved source for the assignment caller's diagnostic.
 			if d, ok := err.(*sqlstate.Error); ok && d.Code == "42804" && policy.Column != "" {
 				copy := *d
-				copy.Message = fmt.Sprintf("column \"%s\" is of type %s but expression is of type %s", policy.Column, b.DiagnosticTypeName(policy.Expected.Type), b.DiagnosticTypeName(node.ResultUsage().Type))
+				copy.Message = fmt.Sprintf(
+					"column \"%s\" is of type %s but expression is of type %s",
+					policy.Column,
+					b.DiagnosticTypeName(policy.Expected.Type),
+					b.DiagnosticTypeName(node.ResultUsage().Type),
+				)
 				copy.Hint = "You will need to rewrite or cast the expression."
 				copy.Position = strconv.Itoa(parser.ExpressionStart(raw).Character)
 				return node, &copy

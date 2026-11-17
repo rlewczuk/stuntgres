@@ -26,7 +26,22 @@ func (p *PgrowlocksProvider) Stage(stage Stage, ext *catalog.Extension, owner au
 		return err
 	}
 	address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-	proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "pgrowlocks", Signature: "25", RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2249, Volatility: expr.Volatile, Strict: true, Installed: pgrowlocksDeclaration(), Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pgrowlocks"}, Implementation: p}
+	proc := &catalog.Procedure{
+		ObjectAddress:   address,
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  revision,
+		ObjectName:      "pgrowlocks",
+		Signature:       "25",
+		RoutineKind:     catalog.FunctionRoutine,
+		Owner:           owner,
+		Result:          2249,
+		Volatility:      expr.Volatile,
+		Strict:          true,
+		Installed:       pgrowlocksDeclaration(),
+		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pgrowlocks"},
+		Implementation:  p,
+	}
 	proc.Display.Binary, proc.Display.HasBinary = "$libdir/pgrowlocks", true
 	if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))

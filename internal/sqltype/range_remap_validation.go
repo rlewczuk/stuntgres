@@ -17,7 +17,13 @@ func (d *Descriptor) RequiresRangeRemapValidation() bool {
 			return false
 		}
 		s := r.rangeSubtype
-		return s.ContainsRegclass() || s.ContainsRegtype() || s.ContainsRegObject() || s.ContainsRegproc() || s.ContainsOperatorAlias() || s.ContainsRegTS() || s.ContainsRegrole()
+		return s.ContainsRegclass() ||
+			s.ContainsRegtype() ||
+			s.ContainsRegObject() ||
+			s.ContainsRegproc() ||
+			s.ContainsOperatorAlias() ||
+			s.ContainsRegTS() ||
+			s.ContainsRegrole()
 	}
 	if d.IsArray() {
 		return d.Element().RequiresRangeRemapValidation()
@@ -56,7 +62,12 @@ func (v Value) ValidateMappedRanges(ctx context.Context) error {
 					return err
 				}
 				if member.flags&(rangeLowerUnbounded|rangeUpperUnbounded) == 0 {
-					return fmt.Errorf("stuntgres: imported alias range ordering is unsatisfiable for endpoint identities %s and %s: %w", member.lower.value.text, member.upper.value.text, err)
+					return fmt.Errorf(
+						"stuntgres: imported alias range ordering is unsatisfiable for endpoint identities %s and %s: %w",
+						member.lower.value.text,
+						member.upper.value.text,
+						err,
+					)
 				}
 				return err
 			}

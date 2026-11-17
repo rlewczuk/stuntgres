@@ -78,7 +78,17 @@ func RejectForeignKeys(s *parser.CreateTable) error {
 // storage, captures their data and finishes the definition once the CREATE
 // window closes. foreignTargets are the FOREIGN KEY parents analysis
 // resolved. It runs with Engine.mu held and never waits.
-func StageCreate(h Host, auth ddl.Authority, s *parser.CreateTable, namespace ids.ObjectAddress, parent *catalog.Relation, owner authorization.PrincipalRef, input sqltype.InputEnvironment, foreignTargets []ids.ObjectRef, childKind ...catalog.RelationKind) (*Definition, error) {
+func StageCreate(
+	h Host,
+	auth ddl.Authority,
+	s *parser.CreateTable,
+	namespace ids.ObjectAddress,
+	parent *catalog.Relation,
+	owner authorization.PrincipalRef,
+	input sqltype.InputEnvironment,
+	foreignTargets []ids.ObjectRef,
+	childKind ...catalog.RelationKind,
+) (*Definition, error) {
 	if parent != nil && parent.Partition == nil {
 		return nil, sqlstate.New("42P17", fmt.Sprintf(`"%s" is not partitioned`, parent.Name()))
 	}
@@ -160,7 +170,16 @@ func StageCreate(h Host, auth ddl.Authority, s *parser.CreateTable, namespace id
 // cooked definitions carry admitted catalog identities. Re-parsing their
 // qualified names would add schema/cast/function privileges PostgreSQL does
 // not demand and could resolve a different provider by name.
-func stageChild(h table.Host, auth ddl.Authority, parent *catalog.Relation, syntax *parser.CreateTable, namespace ids.ObjectAddress, owner authorization.PrincipalRef, input sqltype.InputEnvironment, kind catalog.RelationKind) (*catalog.Relation, error) {
+func stageChild(
+	h table.Host,
+	auth ddl.Authority,
+	parent *catalog.Relation,
+	syntax *parser.CreateTable,
+	namespace ids.ObjectAddress,
+	owner authorization.PrincipalRef,
+	input sqltype.InputEnvironment,
+	kind catalog.RelationKind,
+) (*catalog.Relation, error) {
 	name := syntax.Name.Parts[len(syntax.Name.Parts)-1].Text
 	available, err := h.DisplaceAssociatedArray(namespace, name)
 	if err != nil {
@@ -258,7 +277,12 @@ func stageChild(h table.Host, auth ddl.Authority, parent *catalog.Relation, synt
 		if localNotNull[d.Columns[slot].Name] {
 			continue // CREATE's local declaration owns the name, even when unnamed.
 		}
-		nullSyntax.Elements = append(nullSyntax.Elements, parser.TableElement{NotNull: &parser.NotNullConstraint{Column: parser.Identifier{Text: d.Columns[slot].Name}, Name: parser.Identifier{Text: constraint.Name}}})
+		nullSyntax.Elements = append(
+			nullSyntax.Elements,
+			parser.TableElement{
+				NotNull: &parser.NotNullConstraint{Column: parser.Identifier{Text: d.Columns[slot].Name}, Name: parser.Identifier{Text: constraint.Name}},
+			},
+		)
 	}
 	nullSyntax.Elements = append(nullSyntax.Elements, syntax.Elements...)
 	d.Constraints.NotNull, err = analyze.BindCreateNotNull(&nullSyntax, d.Columns, declarations, nil, uniques, d.Index)
@@ -273,7 +297,10 @@ func stageChild(h table.Host, auth ddl.Authority, parent *catalog.Relation, synt
 		slot := d.IndexForAttribute(constraint.Attribute)
 		for _, source := range parent.Constraints.NotNull {
 			if parent.IndexForAttribute(source.Attribute) == slot {
-				constraint.PartitionOrigin = &catalog.InheritedConstraint{Local: localNotNull[d.Columns[slot].Name], Origins: []catalog.InheritanceOrigin{{Parent: parent.Address(), Attribute: source.Attribute, Constraint: source.OID}}}
+				constraint.PartitionOrigin = &catalog.InheritedConstraint{
+					Local:   localNotNull[d.Columns[slot].Name],
+					Origins: []catalog.InheritanceOrigin{{Parent: parent.Address(), Attribute: source.Attribute, Constraint: source.OID}},
+				}
 				break
 			}
 		}
@@ -334,7 +361,17 @@ func stageChild(h table.Host, auth ddl.Authority, parent *catalog.Relation, synt
 				return nil, err
 			}
 			var refs []ids.ObjectRef
-			_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: d, Dependencies: &refs, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, definition.Expression)
+			_, err = (stored.ScalarRenderer{
+				ACLOutput:          regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+				Owner:              d,
+				Dependencies:       &refs,
+				CommentSnapshot:    &definition.CommentSnapshot,
+				VisibilitySnapshot: &definition.VisibilitySnapshot,
+			}).SQL(
+				h.Context(),
+				view.Catalog,
+				definition.Expression,
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -421,7 +458,15 @@ func bindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 			}
 			key.Derived = derived
 			view := h.AccessView(auth)
-			text, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: d, Dependencies: &key.Derived.Dependencies}).SQL(h.Context(), view.Catalog, derived.Definition)
+			text, err := (stored.ScalarRenderer{
+				ACLOutput:    regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+				Owner:        d,
+				Dependencies: &key.Derived.Dependencies,
+			}).SQL(
+				h.Context(),
+				view.Catalog,
+				derived.Definition,
+			)
 			if err != nil {
 				return nil, err
 			}

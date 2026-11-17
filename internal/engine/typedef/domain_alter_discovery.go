@@ -171,7 +171,10 @@ func (f *DomainValidationFence) Current(view catalog.Read, relations map[ids.Obj
 }
 
 func DomainHistoricalViolation(view catalog.Read, relation *catalog.Relation, column int, validation DomainValidation) error {
-	diagnostic := sqlstate.New("23514", fmt.Sprintf("column %q of table %q contains values that violate the new constraint", relation.Columns[column].Name, relation.Name()))
+	diagnostic := sqlstate.New(
+		"23514",
+		fmt.Sprintf("column %q of table %q contains values that violate the new constraint", relation.Columns[column].Name, relation.Name()),
+	)
 	if validation == DomainValidateNulls {
 		diagnostic.Code = "23502"
 		diagnostic.Message = fmt.Sprintf("column %q of table %q contains null values", relation.Columns[column].Name, relation.Name())

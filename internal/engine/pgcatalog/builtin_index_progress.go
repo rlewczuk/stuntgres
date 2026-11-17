@@ -44,7 +44,18 @@ func createIndexProgressViewParts(pretty bool) []builtinViewPart {
 	text(",\n        CASE ")
 	field("s", "param10")
 	text("\n")
-	phases := []string{"initializing", "waiting for writers before build", "", "waiting for writers before validation", "index validation: scanning index", "index validation: sorting tuples", "index validation: scanning table", "waiting for old snapshots", "waiting for readers before marking dead", "waiting for readers before dropping"}
+	phases := []string{
+		"initializing",
+		"waiting for writers before build",
+		"",
+		"waiting for writers before validation",
+		"index validation: scanning index",
+		"index validation: sorting tuples",
+		"index validation: scanning table",
+		"waiting for old snapshots",
+		"waiting for readers before marking dead",
+		"waiting for readers before dropping",
+	}
 	for i, label := range phases {
 		text("            WHEN " + strconv.Itoa(i) + " THEN ")
 		if i == 2 {

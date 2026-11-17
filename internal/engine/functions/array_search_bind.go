@@ -90,7 +90,14 @@ func ArraySearchNode(b Binder, name string, rawName parser.ObjectName, pos parse
 			return nil, err
 		}
 	}
-	plan, err := sqltype.BindArraySearch(name, args[0].ResultUsage().Type.BaseType(), result.Type, b.Type(sqltype.Int4), input.Usage.Collation, input.CollationConflict)
+	plan, err := sqltype.BindArraySearch(
+		name,
+		args[0].ResultUsage().Type.BaseType(),
+		result.Type,
+		b.Type(sqltype.Int4),
+		input.Usage.Collation,
+		input.CollationConflict,
+	)
 	if err != nil {
 		return nil, err
 	}

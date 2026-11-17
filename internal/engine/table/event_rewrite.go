@@ -37,7 +37,11 @@ func columnTypeEventRewrite(node expr.Expr, original *catalog.Relation, slot int
 			node = n.Child
 		case functions.CastRoutine:
 			function, ok := n.RoutineReference.(*catalog.Procedure)
-			if !ok || function.Builtin == nil || n.Count != 1 || function.Address().ObjectID != 2027 && function.Address().ObjectID != 2028 || n.Plan.HeapRewriteRequired(zone) {
+			if !ok ||
+				function.Builtin == nil ||
+				n.Count != 1 ||
+				function.Address().ObjectID != 2027 && function.Address().ObjectID != 2028 ||
+				n.Plan.HeapRewriteRequired(zone) {
 				return true
 			}
 			node = n.Args[0]

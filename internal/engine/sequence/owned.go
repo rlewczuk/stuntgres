@@ -16,7 +16,13 @@ func ParseOwnedBy(raw parser.ObjectName) (table parser.ObjectName, column string
 		return parser.ObjectName{}, "", true, nil
 	}
 	if len(raw.Parts) < 2 || len(raw.Parts) > 3 {
-		return parser.ObjectName{}, "", false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "invalid OWNED BY option", Hint: "Specify OWNED BY table.column or OWNED BY NONE."}
+		return parser.ObjectName{}, "", false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42601",
+			Message:             "invalid OWNED BY option",
+			Hint:                "Specify OWNED BY table.column or OWNED BY NONE.",
+		}
 	}
 	return parser.ObjectName{Parts: raw.Parts[:len(raw.Parts)-1]}, raw.Parts[len(raw.Parts)-1].Text, false, nil
 }

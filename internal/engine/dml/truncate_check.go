@@ -16,7 +16,14 @@ import (
 // CheckTruncate checks one TRUNCATE target: the system catalog guard, the
 // foreign wrapper's truncate support, the relation kind, the TRUNCATE
 // privilege when asked and ONLY on a partitioned table, in that order.
-func CheckTruncate(a access.View, env access.Environment, ref ids.ObjectRef, d *catalog.Relation, privilege, only bool, restricted settings.RestrictedRelationKinds) error {
+func CheckTruncate(
+	a access.View,
+	env access.Environment,
+	ref ids.ObjectRef,
+	d *catalog.Relation,
+	privilege, only bool,
+	restricted settings.RestrictedRelationKinds,
+) error {
 	if analyze.GuardedCatalogRelation(d) {
 		return GuardedCatalogMutationError(a, d, true)
 	}
@@ -38,7 +45,13 @@ func CheckTruncate(a access.View, env access.Environment, ref ids.ObjectRef, d *
 		}
 	}
 	if only && d.Partition != nil {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "cannot truncate only a partitioned table", Hint: "Do not specify the ONLY keyword, or use TRUNCATE ONLY on the partitions directly."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             "cannot truncate only a partitioned table",
+			Hint:                "Do not specify the ONLY keyword, or use TRUNCATE ONLY on the partitions directly.",
+		}
 	}
 	return nil
 }

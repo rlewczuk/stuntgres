@@ -73,7 +73,14 @@ func (n CommentInquiry) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg}
 	}
-	return expr.Rendering{Tree: fmt.Sprintf("CommentInquiry %d", n.Kind), Inputs: n.Args, Form: expr.FormCall, Name: n.name(), Args: args, Replay: expr.Replay{Validate: n.Validate, RelationOnly: true, CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   fmt.Sprintf("CommentInquiry %d", n.Kind),
+		Inputs: n.Args,
+		Form:   expr.FormCall,
+		Name:   n.name(),
+		Args:   args,
+		Replay: expr.Replay{Validate: n.Validate, RelationOnly: true, CatalogSnapshot: true},
+	}, nil
 }
 func (n CommentInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

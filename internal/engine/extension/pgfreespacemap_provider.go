@@ -45,7 +45,12 @@ var PgFreespaceMembers = [...]struct {
 }
 
 func (p *PgFreespaceProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgFreespace || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_freespacemap" || ext.Version != "1.3" || len(ext.Members) != 2 {
+	if p != StockPgFreespace ||
+		v.CatalogOwner() == nil ||
+		!currentManifest(v, ext) ||
+		ext.Name() != "pg_freespacemap" ||
+		ext.Version != "1.3" ||
+		len(ext.Members) != 2 {
 		return fmt.Errorf("stuntgres: invalid pg_freespacemap manifest")
 	}
 	for _, a := range ext.Members {
@@ -67,7 +72,13 @@ func (p *PgFreespaceProvider) ValidateProcedure(v catalog.Read, r *catalog.Proce
 }
 func ValidatePgFreespaceIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgFreespaceProviderOf(p) != StockPgFreespace {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		p == nil ||
+		current != p ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PgFreespaceProviderOf(p) != StockPgFreespace {
 		return fmt.Errorf("stuntgres: invalid stored pg_freespace identity")
 	}
 	return StockPgFreespace.ValidateProcedure(v, p)
@@ -88,19 +99,52 @@ func (p *PgFreespaceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 			return err
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		p := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "pg_freespace", Signature: m.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: m.Result, Volatility: expr.Volatile, Strict: slot == 0, Installed: m.Declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_freespace", Binary: "$libdir/pg_freespacemap", HasBinary: true}, Implementation: p}
+		p := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      "pg_freespace",
+			Signature:       m.Signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          m.Result,
+			Volatility:      expr.Volatile,
+			Strict:          slot == 0,
+			Installed:       m.Declaration,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_freespace", Binary: "$libdir/pg_freespacemap", HasBinary: true},
+			Implementation:  p,
+		}
 		if slot == 1 {
 			p.Display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
 			p.DeclarationBody = pgFreespaceBody
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", p.Name()), Context: m.InstallContext}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf("function %q already exists with same argument types", p.Name()),
+				Context:             m.InstallContext,
+			}
 		}
 		p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {
 			return err
 		}
-		p.ACL, _, err = authorization.ChangeObjectACL(context.Background(), roles, p.ACL, owner, owner, []authorization.ACLGrantee{{Role: scan}}, authorization.ExecutePrivilege, false, false, false, false)
+		p.ACL, _, err = authorization.ChangeObjectACL(
+			context.Background(),
+			roles,
+			p.ACL,
+			owner,
+			owner,
+			[]authorization.ACLGrantee{{Role: scan}},
+			authorization.ExecutePrivilege,
+			false,
+			false,
+			false,
+			false,
+		)
 		if err != nil {
 			return err
 		}
@@ -169,7 +213,14 @@ func PgFreespaceScalar(v catalog.Read, wrapper *catalog.Procedure) (*catalog.Pro
 	return p, nil
 }
 func (p *PgFreespaceProvider) VisitProcedureDependencies(_ catalog.Read, r *catalog.Procedure, yield func(ids.ObjectAddress) bool) bool {
-	if p != StockPgFreespace || r == nil || r.Implementation != p || !r.Origin.Valid(r.Address()) || r.Origin.Installation.Implementation != p || len(r.Origin.Installation.Members) != 2 || r.Origin.Declaration != 1 || r.DeclarationBody != pgFreespaceBody {
+	if p != StockPgFreespace ||
+		r == nil ||
+		r.Implementation != p ||
+		!r.Origin.Valid(r.Address()) ||
+		r.Origin.Installation.Implementation != p ||
+		len(r.Origin.Installation.Members) != 2 ||
+		r.Origin.Declaration != 1 ||
+		r.DeclarationBody != pgFreespaceBody {
 		return true
 	}
 	return yield(r.Origin.Installation.Members[0])
@@ -189,7 +240,15 @@ func pgFreespaceProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
 		body = pgFreespaceBody
 	}
-	if in.p.Installed != m.Declaration || in.p.Display != display || in.p.DeclarationBody != body || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+	if in.p.Installed != m.Declaration ||
+		in.p.Display != display ||
+		in.p.DeclarationBody != body ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

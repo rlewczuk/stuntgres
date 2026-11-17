@@ -14,7 +14,14 @@ import (
 // reports false (and releases the row's claims) when an arbiter conflicts,
 // and fails with the violation of any other index. It may wait; the caller
 // holds nothing.
-func admitInsertConflictRow(ctx context.Context, h Host, ref ids.ObjectRef, candidate *index.WriteCandidate, prefix index.WriteBatch, purpose index.ProbePurpose) (bool, error) {
+func admitInsertConflictRow(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	candidate *index.WriteCandidate,
+	prefix index.WriteBatch,
+	purpose index.ProbePurpose,
+) (bool, error) {
 	c := h.Command()
 	action := c.InsertConflict
 	journal := h.UniqueJournal()

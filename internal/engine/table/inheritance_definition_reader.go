@@ -152,7 +152,13 @@ func (state *InheritanceAlterPlan) DefinitionRelation(view catalog.Read, address
 	return relation
 }
 func InheritanceMarkerPublish(old, current *catalog.Relation) bool {
-	return old == current || current != nil && old != nil && !old.History.HasSubclasses && current.History.HasSubclasses && current.History.SubclassPredecessor == old && current.Revision() == current.History.SubclassPublish
+	return old == current ||
+		current != nil &&
+			old != nil &&
+			!old.History.HasSubclasses &&
+			current.History.HasSubclasses &&
+			current.History.SubclassPredecessor == old &&
+			current.Revision() == current.History.SubclassPublish
 }
 
 // DiscoveryReader reads like r but records no observations, so dependency

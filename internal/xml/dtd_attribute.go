@@ -95,7 +95,15 @@ func (p *parser) attributeListDeclaration() string {
 		if p.err != nil {
 			return element
 		}
-		definition := attributeDefinition{name: name, local: local, typ: typ, value: value, supplied: supplied, defaultKind: defaultKind, members: p.dtdState.currentMembers}
+		definition := attributeDefinition{
+			name:        name,
+			local:       local,
+			typ:         typ,
+			value:       value,
+			supplied:    supplied,
+			defaultKind: defaultKind,
+			members:     p.dtdState.currentMembers,
+		}
 		if !found {
 			p.dtdState.attributes[element] = checkedAppend(p, definitions, definition)
 		}
@@ -383,7 +391,13 @@ func (p *parser) namespaceValueSet(v *namespaceValue, value string) {
 		p.err = p.ctx.Err()
 	}
 }
-func (p *parser) applyDefaults(element, elementLocal string, attributes []ordinaryAttribute, namespaces *attributeNames, undo *[]namespaceUndo, ns *[]nodeAttribute) []ordinaryAttribute {
+func (p *parser) applyDefaults(
+	element, elementLocal string,
+	attributes []ordinaryAttribute,
+	namespaces *attributeNames,
+	undo *[]namespaceUndo,
+	ns *[]nodeAttribute,
+) []ordinaryAttribute {
 	if p.dtdState == nil {
 		return attributes
 	}

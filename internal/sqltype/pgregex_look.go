@@ -11,7 +11,15 @@ type pgRegexLookFrame struct {
 }
 
 func (p *PGRegexProgram) pushLook(w *pgRegexWork, source string, i pgRegexInst, pos int) error {
-	f := pgRegexLookFrame{base: len(p.lookScratch), scan: len(p.lookScratch), end: pos, pos: pos, continuation: i.x, negative: i.value == '!' || i.value == '!'+256, behind: i.value >= 256}
+	f := pgRegexLookFrame{
+		base:         len(p.lookScratch),
+		scan:         len(p.lookScratch),
+		end:          pos,
+		pos:          pos,
+		continuation: i.x,
+		negative:     i.value == '!' || i.value == '!'+256,
+		behind:       i.value >= 256,
+	}
 	if err := pgRegexPush(&p.budget, &p.lookFrames, f); err != nil {
 		return err
 	}

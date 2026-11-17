@@ -51,7 +51,13 @@ func verifyNotNullPKCompatible(parent *catalog.Relation, attributes []int32) err
 			modifier = "NO INHERIT"
 			d.Hint = "You might need to make the existing constraint inheritable using ALTER TABLE ... ALTER CONSTRAINT ... INHERIT."
 		}
-		d.Detail = fmt.Sprintf(`The constraint "%s" on column "%s" of table "%s", marked %s, is incompatible with a primary key.`, n.Name, column, parent.Name(), modifier)
+		d.Detail = fmt.Sprintf(
+			`The constraint "%s" on column "%s" of table "%s", marked %s, is incompatible with a primary key.`,
+			n.Name,
+			column,
+			parent.Name(),
+			modifier,
+		)
 		return d
 	}
 	return nil
@@ -61,7 +67,13 @@ func verifyNotNullPKCompatible(parent *catalog.Relation, attributes []int32) err
 // exact result; the sole physical pipeline installs it and scans rows once.
 // PrepareAddedChecks cooks the CHECKs of ADD CONSTRAINT on parent; plan is the
 // recursing ALTER's record, nil when not recursing.
-func PrepareAddedChecks(h AlterHost, plan *InheritanceAlterPlan, auth ddl.Authority, parent *catalog.Relation, raw []*parser.CheckConstraint) (PreparedAddedChecks, error) {
+func PrepareAddedChecks(
+	h AlterHost,
+	plan *InheritanceAlterPlan,
+	auth ddl.Authority,
+	parent *catalog.Relation,
+	raw []*parser.CheckConstraint,
+) (PreparedAddedChecks, error) {
 	prepared := PreparedAddedChecks{Old: parent, Next: parent, Raw: raw}
 	if len(raw) == 0 {
 		return prepared, nil
@@ -139,7 +151,10 @@ func PrepareAddedChecks(h AlterHost, plan *InheritanceAlterPlan, auth ddl.Author
 		next.Inheritance = graph
 	}
 	for _, c := range OrderedChecks(&next) {
-		mergedEnable := slices.ContainsFunc(parent.Constraints.Check, func(old catalog.CheckConstraint) bool { return old.OID == c.OID && old.NotEnforced && !c.NotEnforced })
+		mergedEnable := slices.ContainsFunc(
+			parent.Constraints.Check,
+			func(old catalog.CheckConstraint) bool { return old.OID == c.OID && old.NotEnforced && !c.NotEnforced },
+		)
 		if (c.Ordinal >= ordinal || mergedEnable) && !c.NotValid {
 			prepared.Scans = append(prepared.Scans, c)
 		}
@@ -151,7 +166,13 @@ func PrepareAddedChecks(h AlterHost, plan *InheritanceAlterPlan, auth ddl.Author
 
 // StageAddedUnique stages ADD UNIQUE or PRIMARY KEY on parent; a raw PRIMARY
 // KEY first adds the NOT NULLs it implies.
-func StageAddedUnique(h index.Host, auth ddl.Authority, op *session.Operation, parent *catalog.Relation, raw *parser.UniqueConstraint) (*catalog.Relation, error) {
+func StageAddedUnique(
+	h index.Host,
+	auth ddl.Authority,
+	op *session.Operation,
+	parent *catalog.Relation,
+	raw *parser.UniqueConstraint,
+) (*catalog.Relation, error) {
 	if raw.Primary {
 		for _, c := range parent.Constraints.Unique {
 			if c.Primary {
@@ -174,7 +195,13 @@ func StageAddedUnique(h index.Host, auth ddl.Authority, op *session.Operation, p
 				continue
 			}
 			column := parent.Columns[slices.Index(parent.Attributes, attribute)].Name
-			parent, err = NotNullCandidate(op, h.StageRead(), parent, parser.AlterTableAction{Action: parser.AddNotNull, Column: parser.Identifier{Text: column}}, NotNullDirect)
+			parent, err = NotNullCandidate(
+				op,
+				h.StageRead(),
+				parent,
+				parser.AlterTableAction{Action: parser.AddNotNull, Column: parser.Identifier{Text: column}},
+				NotNullDirect,
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -190,7 +217,14 @@ func StageAddedUnique(h index.Host, auth ddl.Authority, op *session.Operation, p
 
 // StageAddedForeignKey stages ADD FOREIGN KEY against its captured target,
 // supporting index and pre-wait name schedule. Keep parser syntax immutable.
-func StageAddedForeignKey(h Host, auth ddl.Authority, parent *catalog.Relation, raw *parser.ForeignKeyConstraint, target, supporting ids.ObjectAddress, name string) (*catalog.Relation, error) {
+func StageAddedForeignKey(
+	h Host,
+	auth ddl.Authority,
+	parent *catalog.Relation,
+	raw *parser.ForeignKeyConstraint,
+	target, supporting ids.ObjectAddress,
+	name string,
+) (*catalog.Relation, error) {
 	next := *parent
 	next.Constraints.ForeignKeys = slices.Clone(parent.Constraints.ForeignKeys)
 	if err := h.Stage().Replace(&next); err != nil {

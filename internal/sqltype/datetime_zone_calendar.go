@@ -9,7 +9,15 @@ import (
 // zone. The temporary fixed handle never escapes the synchronous arithmetic
 // operation; named and dynamic abbreviations reuse the existing owning rules.
 func CalendarArithmetic(ctx context.Context, p Arithmetic, stamp, interval Value, name string, input InputEnvironment) (Value, error) {
-	if p.left == nil || p.right == nil || p.left.id != Timestamptz || p.right.id != Interval || p.result == nil || p.result.id != Timestamptz || p.operator != ArithmeticAdd && p.operator != ArithmeticSubtract || stamp.typ != p.left || interval.typ != p.right {
+	if p.left == nil ||
+		p.right == nil ||
+		p.left.id != Timestamptz ||
+		p.right.id != Interval ||
+		p.result == nil ||
+		p.result.id != Timestamptz ||
+		p.operator != ArithmeticAdd && p.operator != ArithmeticSubtract ||
+		stamp.typ != p.left ||
+		interval.typ != p.right {
 		return Value{}, fmt.Errorf("invalid calendar arithmetic values")
 	}
 	if err := ctx.Err(); err != nil {

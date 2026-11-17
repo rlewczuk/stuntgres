@@ -12,7 +12,17 @@ func xactFunctionStatisticsViewParts(pretty bool) []builtinViewPart {
 		{"pg_stat_get_xact_function_total_time", "total_time"},
 		{"pg_stat_get_xact_function_self_time", "self_time"},
 	} {
-		parts = append(parts, viewText("    "), viewRoutine(field.routine, "26"), viewText("("), viewIdentifier("p"), viewText("."), viewIdentifier("oid"), viewText(") AS "), viewIdentifier(field.column))
+		parts = append(
+			parts,
+			viewText("    "),
+			viewRoutine(field.routine, "26"),
+			viewText("("),
+			viewIdentifier("p"),
+			viewText("."),
+			viewIdentifier("oid"),
+			viewText(") AS "),
+			viewIdentifier(field.column),
+		)
 		if i < 2 {
 			parts = append(parts, viewText(",\n"))
 		} else {
@@ -20,15 +30,76 @@ func xactFunctionStatisticsViewParts(pretty bool) []builtinViewPart {
 		}
 	}
 	if pretty {
-		return append(parts,
-			viewText("   FROM "), viewClass("pg_proc"), viewText(" "), viewIdentifier("p"), viewText("\n"),
-			viewText("     LEFT JOIN "), viewClass("pg_namespace"), viewText(" "), viewIdentifier("n"), viewText(" ON "), viewIdentifier("n"), viewText("."), viewIdentifier("oid"), viewText(" = "), viewIdentifier("p"), viewText("."), viewIdentifier("pronamespace"), viewText("\n"),
-			viewText("  WHERE "), viewIdentifier("p"), viewText("."), viewIdentifier("prolang"), viewText(" <> 12::"), viewType("oid"), viewText(" AND "), viewRoutine("pg_stat_get_xact_function_calls", "26"), viewText("("), viewIdentifier("p"), viewText("."), viewIdentifier("oid"), viewText(") IS NOT NULL;"),
+		return append(
+			parts,
+			viewText("   FROM "),
+			viewClass("pg_proc"),
+			viewText(" "),
+			viewIdentifier("p"),
+			viewText("\n"),
+			viewText("     LEFT JOIN "),
+			viewClass("pg_namespace"),
+			viewText(" "),
+			viewIdentifier("n"),
+			viewText(" ON "),
+			viewIdentifier("n"),
+			viewText("."),
+			viewIdentifier("oid"),
+			viewText(" = "),
+			viewIdentifier("p"),
+			viewText("."),
+			viewIdentifier("pronamespace"),
+			viewText("\n"),
+			viewText("  WHERE "),
+			viewIdentifier("p"),
+			viewText("."),
+			viewIdentifier("prolang"),
+			viewText(" <> 12::"),
+			viewType("oid"),
+			viewText(" AND "),
+			viewRoutine("pg_stat_get_xact_function_calls", "26"),
+			viewText("("),
+			viewIdentifier("p"),
+			viewText("."),
+			viewIdentifier("oid"),
+			viewText(") IS NOT NULL;"),
 		)
 	}
-	parts = append(parts,
-		viewText("   FROM ("), viewClass("pg_proc"), viewText(" "), viewIdentifier("p"), viewText("\n"),
-		viewText("     LEFT JOIN "), viewClass("pg_namespace"), viewText(" "), viewIdentifier("n"), viewText(" ON (("), viewIdentifier("n"), viewText("."), viewIdentifier("oid"), viewText(" = "), viewIdentifier("p"), viewText("."), viewIdentifier("pronamespace"), viewText(")))\n"),
+	parts = append(
+		parts,
+		viewText("   FROM ("),
+		viewClass("pg_proc"),
+		viewText(" "),
+		viewIdentifier("p"),
+		viewText("\n"),
+		viewText("     LEFT JOIN "),
+		viewClass("pg_namespace"),
+		viewText(" "),
+		viewIdentifier("n"),
+		viewText(" ON (("),
+		viewIdentifier("n"),
+		viewText("."),
+		viewIdentifier("oid"),
+		viewText(" = "),
+		viewIdentifier("p"),
+		viewText("."),
+		viewIdentifier("pronamespace"),
+		viewText(")))\n"),
 	)
-	return append(parts, viewText("  WHERE (("), viewIdentifier("p"), viewText("."), viewIdentifier("prolang"), viewText(" <> (12)::"), viewType("oid"), viewText(") AND ("), viewRoutine("pg_stat_get_xact_function_calls", "26"), viewText("("), viewIdentifier("p"), viewText("."), viewIdentifier("oid"), viewText(") IS NOT NULL));"))
+	return append(
+		parts,
+		viewText("  WHERE (("),
+		viewIdentifier("p"),
+		viewText("."),
+		viewIdentifier("prolang"),
+		viewText(" <> (12)::"),
+		viewType("oid"),
+		viewText(") AND ("),
+		viewRoutine("pg_stat_get_xact_function_calls", "26"),
+		viewText("("),
+		viewIdentifier("p"),
+		viewText("."),
+		viewIdentifier("oid"),
+		viewText(") IS NOT NULL));"),
+	)
 }

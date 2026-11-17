@@ -56,7 +56,13 @@ func routineCapturePurpose(aggregate *catalog.Procedure) catalog.DependencyPurpo
 
 // RecordActor records support EXECUTE under its owner without changing the
 // invocation/body role of the evaluation context.
-func (p *RoutineProgram) RecordActor(c *Context, dependencies []catalog.ExpressionDependency, routine *catalog.Procedure, actor authorization.PrincipalRef, aggregate *catalog.Procedure) error {
+func (p *RoutineProgram) RecordActor(
+	c *Context,
+	dependencies []catalog.ExpressionDependency,
+	routine *catalog.Procedure,
+	actor authorization.PrincipalRef,
+	aggregate *catalog.Procedure,
+) error {
 	followIdentity := c.RoutineChecks != nil || c.RoutineReferences != nil
 	var recipe expr.RoutineRecipeReference
 	if c.RoutineGraft {
@@ -110,11 +116,34 @@ func (p *RoutineProgram) RecordActor(c *Context, dependencies []catalog.Expressi
 		bounded = c.defaultCall
 	}
 	for _, call := range p.Calls {
-		if call.Reference == ref && call.Routine == routine && call.Recipe == recipe && call.Consumer == c.RoutineConsumer && call.Actor == actor && call.SupportAggregate == aggregate && call.followIdentity == followIdentity && call.defaultCall == bounded && call.body == c.RoutineBodyContext && call.nativeSource == nativeSource {
+		if call.Reference == ref &&
+			call.Routine == routine &&
+			call.Recipe == recipe &&
+			call.Consumer == c.RoutineConsumer &&
+			call.Actor == actor &&
+			call.SupportAggregate == aggregate &&
+			call.followIdentity == followIdentity &&
+			call.defaultCall == bounded &&
+			call.body == c.RoutineBodyContext &&
+			call.nativeSource == nativeSource {
 			return nil
 		}
 	}
-	p.Calls = append(p.Calls, RoutineCall{Routine: routine, Reference: ref, Consumer: c.RoutineConsumer, Recipe: recipe, body: c.RoutineBodyContext, Actor: actor, SupportAggregate: aggregate, followIdentity: followIdentity, defaultCall: bounded, nativeSource: nativeSource})
+	p.Calls = append(
+		p.Calls,
+		RoutineCall{
+			Routine:          routine,
+			Reference:        ref,
+			Consumer:         c.RoutineConsumer,
+			Recipe:           recipe,
+			body:             c.RoutineBodyContext,
+			Actor:            actor,
+			SupportAggregate: aggregate,
+			followIdentity:   followIdentity,
+			defaultCall:      bounded,
+			nativeSource:     nativeSource,
+		},
+	)
 	return nil
 }
 
@@ -220,7 +249,16 @@ func (p *RoutineProgram) Include(other *RoutineProgram) {
 	for _, call := range other.Calls {
 		found := false
 		for _, old := range p.Calls {
-			if old.Reference == call.Reference && old.Routine == call.Routine && old.Recipe == call.Recipe && old.Consumer == call.Consumer && old.Actor == call.Actor && old.SupportAggregate == call.SupportAggregate && old.followIdentity == call.followIdentity && old.defaultCall == call.defaultCall && old.body == call.body && old.nativeSource == call.nativeSource {
+			if old.Reference == call.Reference &&
+				old.Routine == call.Routine &&
+				old.Recipe == call.Recipe &&
+				old.Consumer == call.Consumer &&
+				old.Actor == call.Actor &&
+				old.SupportAggregate == call.SupportAggregate &&
+				old.followIdentity == call.followIdentity &&
+				old.defaultCall == call.defaultCall &&
+				old.body == call.body &&
+				old.nativeSource == call.nativeSource {
 				found = true
 				break
 			}

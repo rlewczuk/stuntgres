@@ -18,13 +18,35 @@ type PGTypeMetadata struct {
 // CompositePGTypeMetadata also describes real registered relation identities
 // whose lookup-only sqltype descriptor intentionally has no composite codec.
 func CompositePGTypeMetadata() PGTypeMetadata {
-	return PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{Length: -1, Alignment: "d", Storage: "x"}, Kind: "c", Category: "C", Input: 2290, Output: 2291, Receive: 2402, Send: 2403, Modifier: -1}
+	return PGTypeMetadata{
+		PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{Length: -1, Alignment: "d", Storage: "x"},
+		Kind:                     "c",
+		Category:                 "C",
+		Input:                    2290,
+		Output:                   2291,
+		Receive:                  2402,
+		Send:                     2403,
+		Modifier:                 -1,
+	}
 }
 
 // PGTypeArrayMetadata requires independently admitted canonical element facts.
 // It does not grant codecs or decide which element identities a catalog owns.
 func (d *Descriptor) PGTypeArrayMetadata(element PGTypeMetadata) PGTypeMetadata {
-	f := PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "b", Category: "A", Element: d.element.ID(), Subscript: 6179, Input: 750, Output: 751, Receive: 2400, Send: 2401, Analyze: 3816, Modifier: -1, Collation: element.Collation}
+	f := PGTypeMetadata{
+		PostgreSQLAttributeFacts: d.AttributeFacts(),
+		Kind:                     "b",
+		Category:                 "A",
+		Element:                  d.element.ID(),
+		Subscript:                6179,
+		Input:                    750,
+		Output:                   751,
+		Receive:                  2400,
+		Send:                     2401,
+		Analyze:                  3816,
+		Modifier:                 -1,
+		Collation:                element.Collation,
+	}
 	f.Alignment = "i"
 	if element.Alignment == "d" {
 		f.Alignment = "d"
@@ -93,7 +115,16 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 		return d.PGTypeDomainMetadata(f), true
 	}
 	if d.IsEnum() {
-		return PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "e", Category: "E", Input: 3506, Output: 3507, Receive: 3532, Send: 3533, Modifier: -1}, true
+		return PGTypeMetadata{
+			PostgreSQLAttributeFacts: d.AttributeFacts(),
+			Kind:                     "e",
+			Category:                 "E",
+			Input:                    3506,
+			Output:                   3507,
+			Receive:                  3532,
+			Send:                     3533,
+			Modifier:                 -1,
+		}, true
 	}
 	if d.IsComposite() {
 		f := CompositePGTypeMetadata()
@@ -105,14 +136,47 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 	if d.IsCitext() {
 		return PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "b", Category: "S", Collation: 100, Modifier: -1}, true
 	}
-	if d.IsHstore() || d.IsSeg() || d.IsQueryInt() || d.IsIntbigGkey() || (d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) || d.IsCube() || d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc() {
+	if d.IsHstore() ||
+		d.IsSeg() ||
+		d.IsQueryInt() ||
+		d.IsIntbigGkey() ||
+		(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
+		d.IsCube() ||
+		d.IsEan13() ||
+		d.IsIsbn() ||
+		d.IsIsbn13() ||
+		d.IsIsmn() ||
+		d.IsIsmn13() ||
+		d.IsIssn() ||
+		d.IsIssn13() ||
+		d.IsUpc() {
 		return PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "b", Category: "U", Modifier: -1}, true
 	}
 	if d.IsRange() {
-		return PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "r", Category: "R", Input: 3834, Output: 3835, Receive: 3836, Send: 3837, Analyze: 3916, Modifier: -1}, true
+		return PGTypeMetadata{
+			PostgreSQLAttributeFacts: d.AttributeFacts(),
+			Kind:                     "r",
+			Category:                 "R",
+			Input:                    3834,
+			Output:                   3835,
+			Receive:                  3836,
+			Send:                     3837,
+			Analyze:                  3916,
+			Modifier:                 -1,
+		}, true
 	}
 	if d.IsMultirange() {
-		return PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "m", Category: "R", Input: 4231, Output: 4232, Receive: 4233, Send: 4234, Analyze: 4242, Modifier: -1}, true
+		return PGTypeMetadata{
+			PostgreSQLAttributeFacts: d.AttributeFacts(),
+			Kind:                     "m",
+			Category:                 "R",
+			Input:                    4231,
+			Output:                   4232,
+			Receive:                  4233,
+			Send:                     4234,
+			Analyze:                  4242,
+			Modifier:                 -1,
+		}, true
 	}
 	if !d.IsBuiltin() {
 		return PGTypeMetadata{}, false

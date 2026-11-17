@@ -144,7 +144,10 @@ func BindIndexPropertyStructure(b Binder, raw parser.FunctionExpr, foldNull bool
 		}
 		if arg.ResultUsage() != target {
 			plan := plans[i]
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -289,7 +292,26 @@ func indexPropertyName(name string) string {
 			return ""
 		}
 	}
-	for _, property := range [...]string{"can_order", "can_unique", "can_multi_col", "can_exclude", "can_include", "clusterable", "index_scan", "bitmap_scan", "backward_scan", "asc", "desc", "nulls_first", "nulls_last", "orderable", "distance_orderable", "returnable", "search_array", "search_nulls"} {
+	for _, property := range [...]string{
+		"can_order",
+		"can_unique",
+		"can_multi_col",
+		"can_exclude",
+		"can_include",
+		"clusterable",
+		"index_scan",
+		"bitmap_scan",
+		"backward_scan",
+		"asc",
+		"desc",
+		"nulls_first",
+		"nulls_last",
+		"orderable",
+		"distance_orderable",
+		"returnable",
+		"search_array",
+		"search_nulls",
+	} {
 		if strings.EqualFold(name, property) {
 			return property
 		}

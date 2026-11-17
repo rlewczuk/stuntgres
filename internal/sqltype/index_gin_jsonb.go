@@ -261,7 +261,13 @@ func (p GinBinding) ExtractJSONBQuery(ctx context.Context, strategy int16, v Val
 // emits the query dictionary tokens. allNonNull is the GIN search-mode ALL
 // signal; strategy 15/16 stay conservative supersets because jsonpath
 // extraction is not implemented, and the scalar jsonpath matcher rechecks.
-func (p GinBinding) ExtractJSONBQueryWithEnvironment(ctx context.Context, strategy int16, v Value, emit func(GinToken) error, input InputEnvironment) (allNonNull bool, err error) {
+func (p GinBinding) ExtractJSONBQueryWithEnvironment(
+	ctx context.Context,
+	strategy int16,
+	v Value,
+	emit func(GinToken) error,
+	input InputEnvironment,
+) (allNonNull bool, err error) {
 	if p.jsonb == ginJSONBNone {
 		return false, fmt.Errorf("stuntgres: foreign GIN jsonb query")
 	}

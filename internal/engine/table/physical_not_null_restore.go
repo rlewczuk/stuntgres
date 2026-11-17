@@ -122,7 +122,13 @@ func PhysicalNotNullConstructorShape(raw *parser.AlterTable, repairs []PhysicalN
 	if action.Action == parser.AddUsingIndex {
 		return action.UsingIndex != nil && action.UsingIndex.Primary && action.UsingIndex.Name.Text == first.Primary && action.UsingIndex.Index.Text != ""
 	}
-	if !raw.Only || action.Action != parser.AddUnique || action.Unique == nil || !action.Unique.Primary || action.Unique.NullsNotDistinct || action.Unique.Name.Text != first.Primary || len(action.Unique.Columns) != len(first.Keys) {
+	if !raw.Only ||
+		action.Action != parser.AddUnique ||
+		action.Unique == nil ||
+		!action.Unique.Primary ||
+		action.Unique.NullsNotDistinct ||
+		action.Unique.Name.Text != first.Primary ||
+		len(action.Unique.Columns) != len(first.Keys) {
 		return false
 	}
 	for i, column := range action.Unique.Columns {
@@ -136,12 +142,24 @@ func PhysicalNotNullConstructorShape(raw *parser.AlterTable, repairs []PhysicalN
 // PreparePhysicalNotNullConstructor returns the constructor of raw on ref, a
 // childless ordinary table this Restore created, with no primary key and no
 // NOT NULL on any repaired column yet.
-func PreparePhysicalNotNullConstructor(view catalog.Read, ref ids.ObjectRef, raw *parser.AlterTable, repairs []PhysicalNotNullRepair, created map[ids.ObjectAddress]ids.ObjectRef) (*PhysicalNotNullConstructor, error) {
+func PreparePhysicalNotNullConstructor(
+	view catalog.Read,
+	ref ids.ObjectRef,
+	raw *parser.AlterTable,
+	repairs []PhysicalNotNullRepair,
+	created map[ids.ObjectAddress]ids.ObjectRef,
+) (*PhysicalNotNullConstructor, error) {
 	reject := func() (*PhysicalNotNullConstructor, error) {
 		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	old, ok := view.Relation(ref.Address)
-	if !ok || old.RelationKind != catalog.TableRelation || old.Partition != nil || old.Membership != nil || created[ref.Address] != ref || catalog.InheritanceHasChildren(view, old.Address()) || slices.ContainsFunc(old.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Primary }) {
+	if !ok ||
+		old.RelationKind != catalog.TableRelation ||
+		old.Partition != nil ||
+		old.Membership != nil ||
+		created[ref.Address] != ref ||
+		catalog.InheritanceHasChildren(view, old.Address()) ||
+		slices.ContainsFunc(old.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Primary }) {
 		return reject()
 	}
 	first := repairs[0]
@@ -172,22 +190,45 @@ func PreparePhysicalNotNullConstructor(view catalog.Read, ref ids.ObjectRef, raw
 // inheritable, purely local NOT NULL per repaired column and, for a primary
 // key constructor, its key support. indexes holds the indexes this Restore
 // created by name.
-func CapturePhysicalNotNullConstructor(op *session.Operation, roles *access.RoleRecord, view catalog.Read, constructor *PhysicalNotNullConstructor, indexes map[ids.ObjectAddress]*catalog.Relation) (*RestoredPhysicalNotNull, error) {
+func CapturePhysicalNotNullConstructor(
+	op *session.Operation,
+	roles *access.RoleRecord,
+	view catalog.Read,
+	constructor *PhysicalNotNullConstructor,
+	indexes map[ids.ObjectAddress]*catalog.Relation,
+) (*RestoredPhysicalNotNull, error) {
 	reject := func() (*RestoredPhysicalNotNull, error) {
 		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	current, ok := view.Relation(constructor.Ref.Address)
-	if !ok || current == constructor.Before || current.Owner != constructor.Before.Owner || current.RelationKind != catalog.TableRelation || current.Partition != nil || current.Membership != nil {
+	if !ok ||
+		current == constructor.Before ||
+		current.Owner != constructor.Before.Owner ||
+		current.RelationKind != catalog.TableRelation ||
+		current.Partition != nil ||
+		current.Membership != nil {
 		return reject()
 	}
 	if constructor.Deferred != nil {
 		return nil, validateDeferredPhysicalPrimary(constructor, current)
 	}
-	pair := &RestoredPhysicalNotNull{Op: op, RoleRecord: roles, Ref: constructor.Ref, Current: current, Repairs: constructor.Repairs, Facts: make([]restoredPhysicalNotNullFact, len(constructor.Repairs))}
+	pair := &RestoredPhysicalNotNull{
+		Op:         op,
+		RoleRecord: roles,
+		Ref:        constructor.Ref,
+		Current:    current,
+		Repairs:    constructor.Repairs,
+		Facts:      make([]restoredPhysicalNotNullFact, len(constructor.Repairs)),
+	}
 	for i, repair := range constructor.Repairs {
 		slot, exists := current.Index[repair.Column]
 		beforeSlot, beforeExists := constructor.Before.Index[repair.Column]
-		if !exists || !beforeExists || current.Attributes[slot] != constructor.Before.Attributes[beforeSlot] || current.Columns[slot].Usage != constructor.Before.Columns[beforeSlot].Usage || current.Columns[slot].Nullable || !current.Columns[slot].NullabilityKnown {
+		if !exists ||
+			!beforeExists ||
+			current.Attributes[slot] != constructor.Before.Attributes[beforeSlot] ||
+			current.Columns[slot].Usage != constructor.Before.Columns[beforeSlot].Usage ||
+			current.Columns[slot].Nullable ||
+			!current.Columns[slot].NullabilityKnown {
 			return reject()
 		}
 		attribute := current.Attributes[slot]
@@ -251,7 +292,12 @@ func PhysicalNotNullCleanup(view catalog.Read, pair *RestoredPhysicalNotNull, re
 	idx := slices.IndexFunc(old.Constraints.NotNull, func(c catalog.NotNullConstraint) bool {
 		return c.OID == fact.OID && c.Attribute == fact.Attribute && !c.NotValid && !c.NoInherit
 	})
-	if slot < 0 || old.Columns[slot].Name != repair.Column || old.Columns[slot].Usage != fact.Usage || old.Columns[slot].Nullable || !old.Columns[slot].NullabilityKnown || idx < 0 {
+	if slot < 0 ||
+		old.Columns[slot].Name != repair.Column ||
+		old.Columns[slot].Usage != fact.Usage ||
+		old.Columns[slot].Nullable ||
+		!old.Columns[slot].NullabilityKnown ||
+		idx < 0 {
 		return reject()
 	}
 	if graph := old.Inheritance; graph != nil {
@@ -278,7 +324,14 @@ func PhysicalNotNullCleanup(view catalog.Read, pair *RestoredPhysicalNotNull, re
 		next.Inheritance = catalog.CloneInheritance(old.Inheritance)
 	}
 	removeDetachedNotNullMetadata(&next, old.Constraints.NotNull[idx])
-	cause := &catalog.PhysicalNotNullCause{Kind: catalog.PhysicalNotNullImportFlag, Ref: ref, Origin: ref, Attribute: fact.Attribute, RemovedNN: fact.OID, Usage: fact.Usage}
+	cause := &catalog.PhysicalNotNullCause{
+		Kind:      catalog.PhysicalNotNullImportFlag,
+		Ref:       ref,
+		Origin:    ref,
+		Attribute: fact.Attribute,
+		RemovedNN: fact.OID,
+		Usage:     fact.Usage,
+	}
 	if pair.Primary != nil {
 		cause.Kind = catalog.PhysicalNotNullImportCleanup
 		cause.Primary = pair.Primary.Constraint

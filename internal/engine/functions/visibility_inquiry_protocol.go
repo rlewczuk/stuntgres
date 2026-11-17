@@ -46,7 +46,14 @@ func (n VisibilityInquiry) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: fmt.Sprintf("VisibilityInquiry %d", n.Kind), Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.name(), Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{RelationOnly: true, AlwaysVisibilitySnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   fmt.Sprintf("VisibilityInquiry %d", n.Kind),
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   n.Kind.name(),
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+		Replay: expr.Replay{RelationOnly: true, AlwaysVisibilitySnapshot: true},
+	}, nil
 }
 func (n VisibilityInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

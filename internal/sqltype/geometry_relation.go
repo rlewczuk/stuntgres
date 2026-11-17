@@ -294,7 +294,10 @@ func (p GeometryRelationPlan) Evaluate(ctx context.Context, values [2]Value) (Va
 			if !relationBoxOverlap(x, y) {
 				return Null(p.result), nil
 			}
-			return Value{typ: p.result, geometry: &geometryPayload{coordinates: [4]float64{relationMin(x[0], y[0]), relationMin(x[1], y[1]), relationMax(x[2], y[2]), relationMax(x[3], y[3])}}}, nil
+			return Value{
+				typ:      p.result,
+				geometry: &geometryPayload{coordinates: [4]float64{relationMin(x[0], y[0]), relationMin(x[1], y[1]), relationMax(x[2], y[2]), relationMax(x[3], y[3])}},
+			}, nil
 		}
 		point, valid, err := relationValueClosest(a, b, p.Name() == "#")
 		if err != nil {
@@ -382,7 +385,10 @@ func relationValueClosest(a, b Value, intersection bool) (relationPoint, bool, e
 }
 func relationValueDistance(ctx context.Context, a, b Value) (float64, bool, error) {
 	// Canonicalize only documented symmetric distance pairs, not signatures.
-	if b.typ.id == Point && a.typ.id != Point || b.typ.id == Lseg && a.typ.id == Box || b.typ.id == Lseg && a.typ.id == Line || b.typ.id == Polygon && a.typ.id == Circle {
+	if b.typ.id == Point && a.typ.id != Point ||
+		b.typ.id == Lseg && a.typ.id == Box ||
+		b.typ.id == Lseg && a.typ.id == Line ||
+		b.typ.id == Polygon && a.typ.id == Circle {
 		a, b = b, a
 	}
 	var d float64

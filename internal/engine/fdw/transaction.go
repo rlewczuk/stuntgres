@@ -56,7 +56,13 @@ func MarkName(id uint64) string { return fmt.Sprintf("stuntgres_sql_%d", id) }
 // open savepoints marks. A failure after Begin returned a transaction rolls it
 // back. The caller holds no lock and enlists the participant after
 // revalidating the owner.
-func BeginParticipant(ctx context.Context, provider catalog.ForeignTransactionProvider, key ParticipantKey, request catalog.ForeignRequest, marks []session.SavepointMark) (*Participant, error) {
+func BeginParticipant(
+	ctx context.Context,
+	provider catalog.ForeignTransactionProvider,
+	key ParticipantKey,
+	request catalog.ForeignRequest,
+	marks []session.SavepointMark,
+) (*Participant, error) {
 	capabilities, err := provider.ForeignTransactionCapabilities(ctx, exec.CopyForeignRequest(request))
 	if err != nil {
 		return nil, exec.ForeignCallbackError(err)

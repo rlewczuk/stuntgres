@@ -54,7 +54,10 @@ func noDescriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor] {
 // journal's cached private projection and its descriptor-edit history, and is
 // rejected when an edit changes or removes a namespace's TEMP authority. Every
 // other case conservatively falls back to the whole current inventory.
-func (g TruncateGraph) ReconcileDescriptors(current, base catalog.Read, journal *session.Journal) (iter.Seq2[ids.ObjectAddress, catalog.Descriptor], ReconcileMode) {
+func (g TruncateGraph) ReconcileDescriptors(current, base catalog.Read, journal *session.Journal) (
+	iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+	ReconcileMode,
+) {
 	effective := g.Checked
 	if effective == (catalog.DescriptorVersion{}) {
 		effective = g.Base

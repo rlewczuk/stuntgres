@@ -59,7 +59,11 @@ func bindPgstattuple(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, b.SignatureError(raw.Name, raw.Pos, installedArgumentNames(b, raw, operands))
 	}
 	if raw.Star {
-		return nil, expr.ErrorAt("42809", raw.Name.Parts[len(raw.Name.Parts)-1].Text+"(*) specified, but "+raw.Name.Parts[len(raw.Name.Parts)-1].Text+" is not an aggregate function", raw.Pos)
+		return nil, expr.ErrorAt(
+			"42809",
+			raw.Name.Parts[len(raw.Name.Parts)-1].Text+"(*) specified, but "+raw.Name.Parts[len(raw.Name.Parts)-1].Text+" is not an aggregate function",
+			raw.Pos,
+		)
 	}
 	target := b.Type(input).Usage()
 	if operands[0].Usage.Type != nil {
@@ -102,7 +106,13 @@ func (Pgstattuple) Eval(expr.Context) (sqltype.Value, error) {
 }
 func (n Pgstattuple) Children() []expr.Expr { return n.Args }
 func (n Pgstattuple) ValidateArguments(children []expr.Expr) error {
-	if n.Kind > HeapStatisticsPages || n.Input != sqltype.Text && n.Input != sqltype.Regclass || n.Kind == HeapStatisticsApprox && n.Input != sqltype.Regclass || len(children) != 1 || children[0] == nil || children[0].ResultUsage().Type == nil || children[0].ResultUsage().Type.BaseType().ID() != n.Input {
+	if n.Kind > HeapStatisticsPages ||
+		n.Input != sqltype.Text && n.Input != sqltype.Regclass ||
+		n.Kind == HeapStatisticsApprox && n.Input != sqltype.Regclass ||
+		len(children) != 1 ||
+		children[0] == nil ||
+		children[0].ResultUsage().Type == nil ||
+		children[0].ResultUsage().Type.BaseType().ID() != n.Input {
 		return fmt.Errorf("stuntgres: invalid pgstattuple argument")
 	}
 	return nil

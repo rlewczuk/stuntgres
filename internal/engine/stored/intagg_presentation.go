@@ -20,7 +20,13 @@ import (
 // Keep the original beside its hard manifest; only the validated current
 // declaration may enter intagg's exact-current provider association guard.
 func currentIntaggEnumerator(read catalog.Read, node plan.UnnestExpr) (*catalog.Procedure, error) {
-	if node.Procedure == nil || node.RoutineReference != node.Procedure || len(node.Args) != 1 || node.Args[0] == nil || node.Args[0].ResultUsage().Type == nil || node.ResultUsage().Type == nil || node.ResultUsage().Type.ID() != sqltype.ID(node.Procedure.Result) {
+	if node.Procedure == nil ||
+		node.RoutineReference != node.Procedure ||
+		len(node.Args) != 1 ||
+		node.Args[0] == nil ||
+		node.Args[0].ResultUsage().Type == nil ||
+		node.ResultUsage().Type == nil ||
+		node.ResultUsage().Type.ID() != sqltype.ID(node.Procedure.Result) {
 		return nil, fmt.Errorf("stuntgres: invalid stored intagg enumerator")
 	}
 	if _, err := node.Rebuild(node.Info, node.Args); err != nil {
@@ -39,7 +45,11 @@ func currentIntaggEnumerator(read catalog.Read, node plan.UnnestExpr) (*catalog.
 func (v *View) IntaggRecipeProcedure(catalog catalog.Read, path analyze.ViewLiteralPath, name string) (*catalog.Procedure, error) {
 	ref, exists := v.routineRefs[path]
 	consumer, _ := catalog.Relation(v.consumer)
-	if !exists || ref.Address.ClassID != ids.ProcedureClassID || ref.Address.SubID != 0 || !ViewReferenceValid(catalog, consumer, ref) || ref.Epoch != catalog.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
+	if !exists ||
+		ref.Address.ClassID != ids.ProcedureClassID ||
+		ref.Address.SubID != 0 ||
+		!ViewReferenceValid(catalog, consumer, ref) ||
+		ref.Epoch != catalog.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
 		return nil, fmt.Errorf("stuntgres: missing or stale frozen intagg reference")
 	}
 	proc, ok := catalog.Procedure(ref.Address)
@@ -62,7 +72,11 @@ func (v *View) IntaggRecipeProcedure(catalog catalog.Read, path analyze.ViewLite
 func (v *View) ProviderRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.Expr) (*catalog.Procedure, error) {
 	ref, exists := v.routineRefs[path]
 	consumer, _ := read.Relation(v.consumer)
-	if !exists || ref.Address.ClassID != ids.ProcedureClassID || ref.Address.SubID != 0 || !ViewReferenceValid(read, consumer, ref) || ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
+	if !exists ||
+		ref.Address.ClassID != ids.ProcedureClassID ||
+		ref.Address.SubID != 0 ||
+		!ViewReferenceValid(read, consumer, ref) ||
+		ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
 		return nil, fmt.Errorf("stuntgres: missing or stale frozen provider reference")
 	}
 	p, ok := read.Procedure(ref.Address)
@@ -88,12 +102,20 @@ func (v *View) ProviderRecipeProcedure(read catalog.Read, path analyze.ViewLiter
 	var shape parser.FunctionExpr
 	switch call := raw.(type) {
 	case parser.FunctionExpr:
-		if !call.StoredProviderRoutine || call.StoredSQLRoutine || call.StoredProviderSymbol != symbol || len(call.Name.Parts) == 0 || p.RoutineKind != catalog.FunctionRoutine {
+		if !call.StoredProviderRoutine ||
+			call.StoredSQLRoutine ||
+			call.StoredProviderSymbol != symbol ||
+			len(call.Name.Parts) == 0 ||
+			p.RoutineKind != catalog.FunctionRoutine {
 			return nil, fmt.Errorf("stuntgres: mismatched frozen provider syntax")
 		}
 		shape = call
 	case parser.AggregateExpr:
-		if !call.StoredProviderRoutine || call.StoredAggregate || call.StoredProviderSymbol != symbol || call.Window == nil && p.RoutineKind != catalog.AggregateRoutine || call.Window != nil && p.RoutineKind != catalog.WindowRoutine && p.RoutineKind != catalog.AggregateRoutine {
+		if !call.StoredProviderRoutine ||
+			call.StoredAggregate ||
+			call.StoredProviderSymbol != symbol ||
+			call.Window == nil && p.RoutineKind != catalog.AggregateRoutine ||
+			call.Window != nil && p.RoutineKind != catalog.WindowRoutine && p.RoutineKind != catalog.AggregateRoutine {
 			return nil, fmt.Errorf("stuntgres: mismatched frozen provider syntax")
 		}
 		shape = parser.FunctionExpr{Args: call.Args, Variadic: call.Variadic}

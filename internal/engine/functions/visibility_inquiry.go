@@ -234,7 +234,10 @@ func BindVisibilityInquiryStructure(b Binder, raw parser.FunctionExpr) (Visibili
 			}
 			return VisibilityInquiry{}, err
 		}
-		arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+		arg, err = b.CoerceArgument(
+			Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+			CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+		)
 		if err != nil {
 			return VisibilityInquiry{}, err
 		}

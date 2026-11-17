@@ -164,7 +164,14 @@ func bindMerge(out *Binding, binder *Binder, auth Authority, requiredRef ids.Obj
 		case parser.MergeInsertAction:
 			merge.HasInsert = true
 			arm.Syntax = raw.Values
-			insert := parser.Insert{Name: s.Name, Targets: raw.Targets, Rows: [][]parser.Expr{raw.Values}, DefaultValues: raw.DefaultValues, Override: raw.Override, Pos: raw.ActionPos}
+			insert := parser.Insert{
+				Name:          s.Name,
+				Targets:       raw.Targets,
+				Rows:          [][]parser.Expr{raw.Values},
+				DefaultValues: raw.DefaultValues,
+				Override:      raw.Override,
+				Pos:           raw.ActionPos,
+			}
 			binder.Target.mergeInput = true
 			err = bindInsertInput(&arm.Input, binder, auth, &insert)
 			binder.Target.mergeInput = false

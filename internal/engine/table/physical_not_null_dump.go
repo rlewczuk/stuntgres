@@ -12,7 +12,13 @@ func PhysicalPrimaryDeferred(table *catalog.Relation, primary *catalog.UniqueCon
 	return primary.Primary && len(table.Constraints.PhysicalNotNull) != 0
 }
 
-func EmitPhysicalPrimaryCleanup(view catalog.Read, table *catalog.Relation, primary *catalog.UniqueConstraint, emit func(string) error, setOwner func(string) error) error {
+func EmitPhysicalPrimaryCleanup(
+	view catalog.Read,
+	table *catalog.Relation,
+	primary *catalog.UniqueConstraint,
+	emit func(string) error,
+	setOwner func(string) error,
+) error {
 	hasPhysicalKey := false
 	for _, attribute := range primary.Attributes {
 		if _, present := table.Constraints.PhysicalNotNull[attribute]; present {

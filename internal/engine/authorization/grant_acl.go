@@ -35,7 +35,14 @@ func MaterializeDatabaseACL(acl ACLValue, owner PrincipalRef) ACLValue {
 
 // Choose one direct source, never a union of independently inherited sources.
 // Closure order is breadth-first, providing the nearest source on equal masks.
-func ObjectGrantSource(ctx context.Context, owner PrincipalRef, table, column ACLValue, principals []PrincipalRef, super bool, requested Privileges) (PrincipalRef, Privileges, error) {
+func ObjectGrantSource(
+	ctx context.Context,
+	owner PrincipalRef,
+	table, column ACLValue,
+	principals []PrincipalRef,
+	super bool,
+	requested Privileges,
+) (PrincipalRef, Privileges, error) {
 	source := principals[0]
 	if super || source == owner {
 		if err := ctx.Err(); err != nil {
@@ -151,7 +158,15 @@ func checkACLGrantCycle(ctx context.Context, roles Read, acl ACLValue, owner, so
 	return nil
 }
 
-func ChangeObjectACL(ctx context.Context, roles Read, old ACLValue, owner, source PrincipalRef, grantees []ACLGrantee, mask Privileges, option, revoke, optionOnly, cascade bool) (ACLValue, bool, error) {
+func ChangeObjectACL(
+	ctx context.Context,
+	roles Read,
+	old ACLValue,
+	owner, source PrincipalRef,
+	grantees []ACLGrantee,
+	mask Privileges,
+	option, revoke, optionOnly, cascade bool,
+) (ACLValue, bool, error) {
 	if mask == 0 {
 		return old, false, nil
 	}
@@ -227,7 +242,13 @@ func ChangeObjectACL(ctx context.Context, roles Read, old ACLValue, owner, sourc
 							return old, false, err
 						}
 						if dependent.Grantor == grantee.Role && dependent.Privileges&lost != 0 {
-							return old, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "dependent privileges exist", Hint: "Use CASCADE to revoke them too."}
+							return old, false, &sqlstate.Error{
+								Severity:            "ERROR",
+								SeverityUnlocalized: "ERROR",
+								Code:                "2BP01",
+								Message:             "dependent privileges exist",
+								Hint:                "Use CASCADE to revoke them too.",
+							}
 						}
 					}
 				}

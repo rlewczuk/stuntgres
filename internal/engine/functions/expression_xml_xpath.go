@@ -109,7 +109,10 @@ func (e XMLXPath) ValidateStoredProvider() error {
 	if len(e.Args) == 3 {
 		expected--
 	}
-	if e.RoutineReference.RoutineOID() != expected || e.Usage.Type.ID() != result || !xmlPredicateOperand(e.Args[0], sqltype.Text) || !xmlPredicateOperand(e.Args[1], sqltype.XML) {
+	if e.RoutineReference.RoutineOID() != expected ||
+		e.Usage.Type.ID() != result ||
+		!xmlPredicateOperand(e.Args[0], sqltype.Text) ||
+		!xmlPredicateOperand(e.Args[1], sqltype.XML) {
 		return fmt.Errorf("invalid XPath signature")
 	}
 	if len(e.Args) == 3 && !xmlPredicateOperand(e.Args[2], 1009) {
@@ -186,7 +189,12 @@ func bindXMLXPathCall(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	node := XMLXPath{Info: info, Args: children, Name: name, Wrapper: len(children) == 2 && !properties.RowDependent && !properties.StageDependent && !properties.DomainDependent}
+	node := XMLXPath{
+		Info:    info,
+		Args:    children,
+		Name:    name,
+		Wrapper: len(children) == 2 && !properties.RowDependent && !properties.StageDependent && !properties.DomainDependent,
+	}
 	node.result, node.routine = info.Usage.Type, info.RoutineReference
 	for i, child := range children {
 		node.formals[i] = child.ResultUsage().Type

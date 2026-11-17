@@ -49,7 +49,21 @@ func HstoreJSONDeclaration(member uint8) (symbol string, result sqltype.ID, loos
 
 func (e HstoreJSON) Validate() error {
 	_, result, loose, admitted := HstoreJSONDeclaration(e.Member)
-	if !admitted || e.Arg == nil || !e.Formal.IsHstore() || e.Arg.ResultUsage().Type != e.Formal || e.Usage.Type == nil || e.Usage.Type.ID() != result || !e.Usage.Type.Concrete() || e.Usage.Type.IsDomain() || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || e.Loose != loose {
+	if !admitted ||
+		e.Arg == nil ||
+		!e.Formal.IsHstore() ||
+		e.Arg.ResultUsage().Type != e.Formal ||
+		e.Usage.Type == nil ||
+		e.Usage.Type.ID() != result ||
+		!e.Usage.Type.Concrete() ||
+		e.Usage.Type.IsDomain() ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" ||
+		e.Loose != loose {
 		return fmt.Errorf("stuntgres: invalid installed hstore JSON call")
 	}
 	return nil
@@ -108,11 +122,27 @@ func (e HstoreJSON) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, 
 }
 func (e HstoreJSON) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreJSON)
-	return ok && e.Usage.Type == o.Usage.Type && e.Formal == o.Formal && e.Loose == o.Loose && e.Ref == o.Ref && e.Member == o.Member && e.RoutineReference == o.RoutineReference && same(e.Arg, o.Arg)
+	return ok &&
+		e.Usage.Type == o.Usage.Type &&
+		e.Formal == o.Formal &&
+		e.Loose == o.Loose &&
+		e.Ref == o.Ref &&
+		e.Member == o.Member &&
+		e.RoutineReference == o.RoutineReference &&
+		same(e.Arg, o.Arg)
 }
 func (e HstoreJSON) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "HstoreJSON " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}}, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "HstoreJSON " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}},
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

@@ -31,7 +31,13 @@ func UniqueRootStart(ctx context.Context, ordering *Ordering, entries []storage.
 
 // ExistingRootOutput reads row's output of bound's index from the index root
 // (committed or private) the caller captured.
-func ExistingRootOutput(bound *UniqueBoundKey, root *storage.IndexRoot, row storage.RowVersion, evaluation *exec.Context, purpose ProbePurpose) (bool, []sqltype.Value, error) {
+func ExistingRootOutput(
+	bound *UniqueBoundKey,
+	root *storage.IndexRoot,
+	row storage.RowVersion,
+	evaluation *exec.Context,
+	purpose ProbePurpose,
+) (bool, []sqltype.Value, error) {
 	idx := bound.Index
 	if root == nil {
 		return false, nil, fmt.Errorf("stuntgres: existing index root is missing")

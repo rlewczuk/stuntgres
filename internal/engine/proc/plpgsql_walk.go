@@ -84,7 +84,13 @@ func (r *PLRun) Trigger(rowType sqltype.ID) (sqltype.Value, error) {
 	}
 	identity := "PL/pgSQL function " + r.Host.Identity()
 	if flow.Kind != PLReturn {
-		return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2F005", Message: "control reached end of trigger procedure without RETURN", Context: identity}
+		return sqltype.Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "2F005",
+			Message:             "control reached end of trigger procedure without RETURN",
+			Context:             identity,
+		}
 	}
 	if level, err := r.Frame.Values[4].Text(); err == nil && level == "STATEMENT" {
 		return result, nil
@@ -128,7 +134,11 @@ func (r *PLRun) Block(block *PLBlock) (value sqltype.Value, flow PLFlow, err err
 		if initializer.Expression != nil {
 			origin = initializer.Start
 			f.Scopes[len(f.Scopes)-1] = initializer.Scope
-			value, _, err = r.Host.Evaluate(f, initializer.Query, PLOrigin{Position: initializer.Start, Action: plInitializerAction, Start: initializer.Start, End: initializer.End})
+			value, _, err = r.Host.Evaluate(
+				f,
+				initializer.Query,
+				PLOrigin{Position: initializer.Start, Action: plInitializerAction, Start: initializer.Start, End: initializer.End},
+			)
 			f.Scopes[len(f.Scopes)-1] = block
 		} else {
 			value = sqltype.Null(variable.Usage.Type.BaseType())
@@ -289,7 +299,9 @@ func (r *PLRun) assign(instruction PLInstruction) error {
 	var domain interface{ PLAssignmentDomain() }
 	query := PLDiagnosticQuery{}
 	triggerBinding := d.Invocation == DMLTriggerInvocation && plTriggerExpressionBinding(err) && plAssignmentExpressionCallback(err)
-	if !errors.As(err, &domain) && errors.As(err, &diagnostic) && ((!expressionError || d.Invocation == DMLTriggerInvocation) && strings.HasPrefix(diagnostic.Context, "SQL function ") || triggerBinding) {
+	if !errors.As(err, &domain) &&
+		errors.As(err, &diagnostic) &&
+		((!expressionError || d.Invocation == DMLTriggerInvocation) && strings.HasPrefix(diagnostic.Context, "SQL function ") || triggerBinding) {
 		callback := plAssignmentContext
 		if triggerBinding {
 			callback = plAssignmentBinding

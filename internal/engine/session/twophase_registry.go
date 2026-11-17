@@ -138,7 +138,13 @@ func (p *TwoPhaseTransaction) CheckActor(roles authorization.Read, current autho
 func (p *TwoPhaseTransaction) checkFinisher(roles authorization.Read, current authorization.PrincipalRef) error {
 	actor, exists := roles.Find(current)
 	if current != p.Owner && (!exists || !actor.Superuser) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied to finish prepared transaction", Hint: "Must be superuser or the user that prepared the transaction."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42501",
+			Message:             "permission denied to finish prepared transaction",
+			Hint:                "Must be superuser or the user that prepared the transaction.",
+		}
 	}
 	return nil
 }

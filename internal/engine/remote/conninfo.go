@@ -255,7 +255,11 @@ func parseConninfoURI(text string, values *Conninfo) error {
 // DblinkOption admits only released SERVER or USER MAPPING connection options.
 // Debug/client-encoding/OAuth and wrapper-only metadata cannot become conninfo.
 func DblinkOption(name string, mapping bool) bool {
-	if !knownConninfoOption(name) || name == "replication" || name == "client_encoding" || name == "fallback_application_name" || strings.HasPrefix(name, "oauth_") {
+	if !knownConninfoOption(name) ||
+		name == "replication" ||
+		name == "client_encoding" ||
+		name == "fallback_application_name" ||
+		strings.HasPrefix(name, "oauth_") {
 		return false
 	}
 	secure := name == "user" || name == "password" || name == "sslpassword"

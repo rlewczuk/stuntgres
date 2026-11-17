@@ -106,7 +106,15 @@ func (n snapshotExpression) Render() (expr.Rendering, error) {
 	for i, arg := range n.args {
 		args[i] = expr.RenderArg{Expr: arg}
 	}
-	return expr.Rendering{Tree: "Snapshot " + n.name(), Inputs: n.Children(), Form: expr.FormCall, Name: n.name(), Quote: expr.QuoteOnRequest, Args: args, Replay: expr.Replay{Validate: n.validate}}, nil
+	return expr.Rendering{
+		Tree:   "Snapshot " + n.name(),
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   n.name(),
+		Quote:  expr.QuoteOnRequest,
+		Args:   args,
+		Replay: expr.Replay{Validate: n.validate},
+	}, nil
 }
 func (n snapshotExpression) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

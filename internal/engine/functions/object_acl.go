@@ -70,7 +70,12 @@ func (n ObjectACL) Validate() error {
 	named := false
 	for i, arg := range n.Args {
 		slot := n.Slots[i]
-		if slot >= 3 || seen[slot] || arg == nil || arg.ResultUsage().Type == nil || arg.ResultUsage() != arg.ResultUsage().Type.Usage() || arg.ResultUsage().Type.ID() != objectACLTypes[slot] {
+		if slot >= 3 ||
+			seen[slot] ||
+			arg == nil ||
+			arg.ResultUsage().Type == nil ||
+			arg.ResultUsage() != arg.ResultUsage().Type.Usage() ||
+			arg.ResultUsage().Type.ID() != objectACLTypes[slot] {
 			return fmt.Errorf("stuntgres: invalid stored object ACL signature")
 		}
 		seen[slot] = true

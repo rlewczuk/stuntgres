@@ -38,7 +38,14 @@ func (n Deparse) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg}
 	}
-	return expr.Rendering{Tree: fmt.Sprintf("Deparse signature %d", n.Signature), Inputs: n.Args, Form: expr.FormCall, Name: n.Signature.Name(), Args: args, Replay: expr.Replay{CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   fmt.Sprintf("Deparse signature %d", n.Signature),
+		Inputs: n.Args,
+		Form:   expr.FormCall,
+		Name:   n.Signature.Name(),
+		Args:   args,
+		Replay: expr.Replay{CatalogSnapshot: true},
+	}, nil
 }
 func (n Deparse) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

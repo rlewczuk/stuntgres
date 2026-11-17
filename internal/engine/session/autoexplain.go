@@ -49,7 +49,11 @@ func (s *SettingsStore) reconcileAutoExplainLocked() {
 // -> effective settings -> Session locks. allow is an internal pure query over
 // one captured role/catalog root, never an application callback. Old marks are
 // replaced by owned promoted images; their retained originals stay untouched.
-func (s *SettingsStore) ActivateAutoExplainLocked(op *Operation, registry settings.Registry, allow func(string, authorization.PrincipalRef) (bool, error)) ([]*sqlstate.Error, error) {
+func (s *SettingsStore) ActivateAutoExplainLocked(
+	op *Operation,
+	registry settings.Registry,
+	allow func(string, authorization.PrincipalRef) (bool, error),
+) ([]*sqlstate.Error, error) {
 	if s.Ended {
 		return nil, errors.New("stuntgres: settings attachment ended")
 	}
@@ -149,7 +153,19 @@ func (m SettingsMark) promoteAutoExplain(emit autoExplainWarning) SettingsMark {
 	if m.autoExplainOwner == nil || m.autoExplainPromoted || !m.autoExplainOwner.autoExplainModule.loaded.Load() {
 		return m
 	}
-	candidate := prepareAutoExplain(&SettingsStore{Defaults: m.autoExplainDefaults, Values: m.Values, Typed: m.Typed, Actions: m.Actions, Placeholders: m.autoExplainPlaceholders, autoExplainSetters: m.autoExplainSetters, autoExplainModule: moduleState{owner: m.autoExplainOwner}, NestLevel: m.NestLevel}, emit)
+	candidate := prepareAutoExplain(
+		&SettingsStore{
+			Defaults:           m.autoExplainDefaults,
+			Values:             m.Values,
+			Typed:              m.Typed,
+			Actions:            m.Actions,
+			Placeholders:       m.autoExplainPlaceholders,
+			autoExplainSetters: m.autoExplainSetters,
+			autoExplainModule:  moduleState{owner: m.autoExplainOwner},
+			NestLevel:          m.NestLevel,
+		},
+		emit,
+	)
 	m.Values, m.Typed, m.Actions = candidate.Values, candidate.Typed, candidate.Actions
 	m.autoExplainSetters = nil
 	m.autoExplainPromoted = true

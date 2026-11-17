@@ -77,15 +77,35 @@ func cubeComparisonCaptureOf(node expr.Expr) (cubeComparisonCapture, bool) {
 
 // The reference is already mapped. The scoped callback supplies the mapped
 // ORIGINAL; current descriptors are used only to validate destination authority.
-func remapCubeComparisonRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, capture cubeComparisonCapture, typ func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapCubeComparisonRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	capture cubeComparisonCapture,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	owner := view.CatalogOwner()
-	if owner == nil || capture.ref.Domain() != owner.Domain || capture.ref.Epoch != view.Epoch() || capture.ref.Address.ClassID != ids.ProcedureClassID || capture.ref.Address.SubID != 0 {
+	if owner == nil ||
+		capture.ref.Domain() != owner.Domain ||
+		capture.ref.Epoch != view.Epoch() ||
+		capture.ref.Address.ClassID != ids.ProcedureClassID ||
+		capture.ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid captured cube comparison reference")
 	}
 	if !capture.left.IsCube() || capture.left != capture.right {
 		return fmt.Errorf("stuntgres: invalid captured cube comparison operands")
 	}
-	if captured == nil || original == nil || captured.Revision() == 0 || captured.Revision() != original.Revision() || captured.Implementation != extension.StockCube || captured.Signature != extension.CubeComparisonSignature(capture.left.ID()) || captured.Result != ids.OID(capture.result) || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Builtin != nil {
+	if captured == nil ||
+		original == nil ||
+		captured.Revision() == 0 ||
+		captured.Revision() != original.Revision() ||
+		captured.Implementation != extension.StockCube ||
+		captured.Signature != extension.CubeComparisonSignature(capture.left.ID()) ||
+		captured.Result != ids.OID(capture.result) ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Builtin != nil {
 		return fmt.Errorf("stuntgres: invalid captured cube comparison declaration")
 	}
 	capture.left, capture.right = typ(capture.left), typ(capture.right)
@@ -106,7 +126,14 @@ func currentCubeComparisonProcedure(view catalog.Read, original *catalog.Procedu
 	if err != nil {
 		return nil, err
 	}
-	if current.Implementation != extension.StockCube || symbol != capture.name || current.Signature != extension.CubeComparisonSignature(capture.left.ID()) || current.Result != ids.OID(capture.result) || current.RoutineKind != catalog.FunctionRoutine || !current.Strict || current.Volatility != expr.Immutable || current.Builtin != nil {
+	if current.Implementation != extension.StockCube ||
+		symbol != capture.name ||
+		current.Signature != extension.CubeComparisonSignature(capture.left.ID()) ||
+		current.Result != ids.OID(capture.result) ||
+		current.RoutineKind != catalog.FunctionRoutine ||
+		!current.Strict ||
+		current.Volatility != expr.Immutable ||
+		current.Builtin != nil {
 		return nil, fmt.Errorf("stuntgres: invalid mapped cube comparison declaration")
 	}
 	installation, exists := catalog.OriginInstallation(current)

@@ -31,7 +31,14 @@ type PositionedTriggerClone struct {
 }
 
 func (r TriggerCloneReplay) Validate() error {
-	if r.ParentSchema == "" || r.ParentTable == "" || r.ParentTrigger == "" || r.ChildSchema == "" || r.ChildTable == "" || r.ChildTrigger == "" || r.ChildTrigger != r.ParentTrigger || r.SQL == "" {
+	if r.ParentSchema == "" ||
+		r.ParentTable == "" ||
+		r.ParentTrigger == "" ||
+		r.ChildSchema == "" ||
+		r.ChildTable == "" ||
+		r.ChildTrigger == "" ||
+		r.ChildTrigger != r.ParentTrigger ||
+		r.SQL == "" {
 		return fmt.Errorf("stuntgres: invalid retained trigger clone record")
 	}
 	statements, err := parser.Parse(r.SQL)
@@ -39,7 +46,14 @@ func (r TriggerCloneReplay) Validate() error {
 		return fmt.Errorf("stuntgres: invalid retained trigger clone SQL")
 	}
 	s, ok := statements[0].(*parser.CreateTrigger)
-	if !ok || !s.Row || s.Replace || len(s.Transitions) != 0 || s.Name.Text != r.ChildTrigger || len(s.Table.Parts) != 2 || s.Table.Parts[0].Text != r.ChildSchema || s.Table.Parts[1].Text != r.ChildTable {
+	if !ok ||
+		!s.Row ||
+		s.Replace ||
+		len(s.Transitions) != 0 ||
+		s.Name.Text != r.ChildTrigger ||
+		len(s.Table.Parts) != 2 ||
+		s.Table.Parts[0].Text != r.ChildSchema ||
+		s.Table.Parts[1].Text != r.ChildTable {
 		return fmt.Errorf("stuntgres: mismatched retained trigger clone SQL")
 	}
 	return nil
@@ -125,7 +139,12 @@ func PairTriggerClones(script string, statements []parser.Statement, records []P
 				break
 			}
 		}
-		if paired == nil || entry.End < 0 || entry.End > len(script) || paired.Pos.Offset < entry.End || strings.TrimSpace(script[entry.End:paired.Pos.Offset]) != "" || !strings.HasPrefix(script[paired.Pos.Offset:], entry.Record.SQL) {
+		if paired == nil ||
+			entry.End < 0 ||
+			entry.End > len(script) ||
+			paired.Pos.Offset < entry.End ||
+			strings.TrimSpace(script[entry.End:paired.Pos.Offset]) != "" ||
+			!strings.HasPrefix(script[paired.Pos.Offset:], entry.Record.SQL) {
 			return nil, fmt.Errorf("stuntgres: unpaired retained trigger clone annotation")
 		}
 		if err := entry.Record.Validate(); err != nil {

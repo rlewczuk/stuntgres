@@ -88,7 +88,17 @@ func (TSConfigurationProvider) ClassID() ids.OID { return ids.TSConfigurationCla
 func (TSConfigurationProvider) Validate(v Read, raw Descriptor) error {
 	d, ok := raw.(*TSConfiguration)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid text search configuration descriptor authority") }
-	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.TSConfigurationClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d == nil ||
+		v.CatalogOwner() == nil ||
+		v.State() == nil ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.TSConfigurationClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		d.Name() == "" ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
 	if v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
@@ -127,7 +137,14 @@ func (TSConfigurationProvider) Validate(v Read, raw Descriptor) error {
 	return ValidateExtensionMembership(v, d)
 }
 func InstallBuiltinTSConfigurations(state *State, owner authorization.PrincipalRef) {
-	d := &TSConfiguration{ObjectAddress: ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748}, ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, Parser: ids.ObjectAddress{ClassID: 3601, ObjectID: 3722}, ObjectRevision: 1, ObjectName: "simple", Owner: owner}
+	d := &TSConfiguration{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.TSConfigurationClassID, ObjectID: 3748},
+		ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+		Parser:          ids.ObjectAddress{ClassID: 3601, ObjectID: 3722},
+		ObjectRevision:  1,
+		ObjectName:      "simple",
+		Owner:           owner,
+	}
 	for _, token := range []int32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22} {
 		d.Mappings = append(d.Mappings, TSMapping{TokenID: token, Dictionaries: []ids.ObjectAddress{{ClassID: ids.TSDictionaryClassID, ObjectID: 3765}}})
 	}

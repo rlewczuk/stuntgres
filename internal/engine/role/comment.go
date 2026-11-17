@@ -62,7 +62,16 @@ func CommentRoutineKind(k parser.CommentKind) string {
 // resolved), checks schema USAGE where applicable and ownership, and returns an
 // immutable replacement with a new revision. domain mints references; the
 // engine stages and publishes it.
-func PlanObjectComment(view access.View, env access.Environment, domain *ids.Domain, s *parser.Comment, resolved ids.ObjectRef, text string, revision func() (ids.DefinitionRevision, error), target *ids.ObjectAddress) (catalog.Descriptor, error) {
+func PlanObjectComment(
+	view access.View,
+	env access.Environment,
+	domain *ids.Domain,
+	s *parser.Comment,
+	resolved ids.ObjectRef,
+	text string,
+	revision func() (ids.DefinitionRevision, error),
+	target *ids.ObjectAddress,
+) (catalog.Descriptor, error) {
 	var ref ids.ObjectRef
 	var triggerOID ids.OID
 	switch s.Kind {

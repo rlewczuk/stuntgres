@@ -11,7 +11,11 @@ import (
 )
 
 func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Policy) error {
-	if expression.syntax == nil || expression.expression == nil || expression.expression.ResultUsage().Type == nil || expression.expression.ResultUsage().Type.ID() != sqltype.Bool || expression.presentation == nil {
+	if expression.syntax == nil ||
+		expression.expression == nil ||
+		expression.expression.ResultUsage().Type == nil ||
+		expression.expression.ResultUsage().Type.ID() != sqltype.Bool ||
+		expression.presentation == nil {
 		return fmt.Errorf("stuntgres: invalid policy condition")
 	}
 	var invalid bool

@@ -61,7 +61,13 @@ func (n InstalledPgStatStatementsResetExpr) OpenSource(ctx expr.Context) (expr.S
 }
 func (n InstalledPgStatStatementsResetExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgStatStatementsResetExpr)
-	return ok && n.Ref == o.Ref && n.Procedure == o.Procedure && n.Order == o.Order && n.WrittenCount == o.WrittenCount && n.Labels == o.Labels && n.ResultUsage() == o.ResultUsage()
+	return ok &&
+		n.Ref == o.Ref &&
+		n.Procedure == o.Procedure &&
+		n.Order == o.Order &&
+		n.WrittenCount == o.WrittenCount &&
+		n.Labels == o.Labels &&
+		n.ResultUsage() == o.ResultUsage()
 }
 func (n InstalledPgStatStatementsResetExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(InstalledPgStatStatementsResetExpr)

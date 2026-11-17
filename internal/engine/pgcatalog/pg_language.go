@@ -54,7 +54,13 @@ func capturePGLanguage(in Input) ([][]sqltype.Value, error) {
 		for _, field := range []struct {
 			index int
 			oid   ids.OID
-		}{{0, language.Address().ObjectID}, {2, ids.OID(language.Owner.ID())}, {5, language.Call.ObjectID}, {6, language.Inline.ObjectID}, {7, language.Validator.ObjectID}} {
+		}{
+			{0, language.Address().ObjectID},
+			{2, ids.OID(language.Owner.ID())},
+			{5, language.Call.ObjectID},
+			{6, language.Inline.ObjectID},
+			{7, language.Validator.ObjectID},
+		} {
 			value, err := sqltype.OIDValue(source.Columns[field.index].Usage.Type, uint32(field.oid))
 			if err != nil {
 				return nil, err

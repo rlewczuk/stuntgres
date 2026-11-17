@@ -108,7 +108,13 @@ type mergeCandidate struct {
 }
 
 func mergeCardinalityError() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "21000", Message: "MERGE command cannot affect row a second time", Hint: "Ensure that not more than one source row matches any one target row."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "21000",
+		Message:             "MERGE command cannot affect row a second time",
+		Hint:                "Ensure that not more than one source row matches any one target row.",
+	}
 }
 
 func mergeMatches(evaluation *exec.Context, on expr.Expr) (bool, error) {

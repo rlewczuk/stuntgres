@@ -73,7 +73,10 @@ func bindInstalledText(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			return failure()
 		}
 		if arg.ResultUsage().Type != formal {
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Usage: arg.ResultUsage()}, CoercionRequest{Intent: DirectFormalArgument, Target: formal.Usage(), Plan: coercion, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: DirectFormalArgument, Target: formal.Usage(), Plan: coercion, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}

@@ -62,10 +62,15 @@ func QueryDescriptorsChanged(node plan.Node, typ func(*sqltype.Descriptor) *sqlt
 			if typ(expr.ResultUsage().Type) != expr.ResultUsage().Type {
 				changed = true
 			}
-			if literal, ok := expr.(plan.LiteralExpr); ok && literal.UnknownInput != nil && literal.UnknownInput.CastType != nil && typ(literal.UnknownInput.CastType) != literal.UnknownInput.CastType {
+			if literal, ok := expr.(plan.LiteralExpr); ok &&
+				literal.UnknownInput != nil &&
+				literal.UnknownInput.CastType != nil &&
+				typ(literal.UnknownInput.CastType) != literal.UnknownInput.CastType {
 				changed = true
 			}
-			if coercion, ok := expr.(plan.CoercionExpr); ok && coercion.UnknownInputCast != nil && typ(coercion.UnknownInputCast.Target) != coercion.UnknownInputCast.Target {
+			if coercion, ok := expr.(plan.CoercionExpr); ok &&
+				coercion.UnknownInputCast != nil &&
+				typ(coercion.UnknownInputCast.Target) != coercion.UnknownInputCast.Target {
 				changed = true
 			}
 			if literal, ok := expr.(plan.LiteralExpr); ok && literal.UnknownInput != nil {
@@ -246,7 +251,10 @@ func QueryExecutionSourceReads(root plan.Node, ignoredProject *plan.ProjectNode)
 				}
 				slot := physicalSlot(e.Frame, e.Slot, enclosing)
 				for _, input := range frames[e.Frame] {
-					if slot < input.offset || slot >= input.offset+len(input.source.Schema()) || e.Origin.Address.ClassID != input.source.Ref.Address.ClassID || e.Origin.Address.ObjectID != input.source.Ref.Address.ObjectID {
+					if slot < input.offset ||
+						slot >= input.offset+len(input.source.Schema()) ||
+						e.Origin.Address.ClassID != input.source.Ref.Address.ClassID ||
+						e.Origin.Address.ObjectID != input.source.Ref.Address.ObjectID {
 						continue
 					}
 					items := reads[input.source.Occurrence]

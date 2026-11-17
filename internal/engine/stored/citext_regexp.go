@@ -50,7 +50,12 @@ func validateCapturedCitextRegexp(call functions.RegexpCall, captured *catalog.P
 	return nil
 }
 
-func validateCitextRegexpDeclaration(view catalog.Read, original *catalog.Procedure, call functions.RegexpCall, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateCitextRegexpDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.RegexpCall,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored citext regexp authority")
 	}
@@ -98,7 +103,13 @@ func validateCitextRegexpDeclaration(view catalog.Read, original *catalog.Proced
 
 // References have already moved. The callback's mapped ORIGINAL must agree
 // with the destination; a current same-name declaration is never a substitute.
-func remapCitextRegexpRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.RegexpCall, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapCitextRegexpRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.RegexpCall,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped citext regexp original")
 	}

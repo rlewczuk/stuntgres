@@ -194,11 +194,24 @@ func objectRoutineKind(view catalog.Read, id ids.OID) string {
 // IdentifyAddress renders against an immutable catalog and the executing
 // physical session token. A zero token grants no own-TEMP namespace alias;
 // it does not alter lookup, visibility or storage-access authority.
-func IdentifyAddress(view catalog.Read, roles authorization.Read, path []ids.ObjectAddress, a ids.ObjectAddress, temporary ids.SessionToken) (ObjectIdentity, error) {
+func IdentifyAddress(
+	view catalog.Read,
+	roles authorization.Read,
+	path []ids.ObjectAddress,
+	a ids.ObjectAddress,
+	temporary ids.SessionToken,
+) (ObjectIdentity, error) {
 	return identifyAddress(view, roles, path, a, nil, temporary)
 }
 
-func identifyAddress(view catalog.Read, roles authorization.Read, path []ids.ObjectAddress, a ids.ObjectAddress, dropped *catalog.DroppedObject, temporary ids.SessionToken) (ObjectIdentity, error) {
+func identifyAddress(
+	view catalog.Read,
+	roles authorization.Read,
+	path []ids.ObjectAddress,
+	a ids.ObjectAddress,
+	dropped *catalog.DroppedObject,
+	temporary ids.SessionToken,
+) (ObjectIdentity, error) {
 	kind, known := objectAddressClassKind(a.ClassID)
 	if !known {
 		return ObjectIdentity{}, sqlstate.New("XX000", fmt.Sprintf("unsupported object class: %d", a.ClassID))
@@ -414,7 +427,14 @@ func identifyAddress(view catalog.Read, roles authorization.Read, path []ids.Obj
 
 // Owned definitions retain their actual owning relation/type OIDs. They are not
 // descriptors and never get an invented namespace or simple-name field.
-func identifyOwnedAddress(view catalog.Read, path []ids.ObjectAddress, a ids.ObjectAddress, r ObjectIdentity, dropped *catalog.DroppedObject, temporary ids.SessionToken) ObjectIdentity {
+func identifyOwnedAddress(
+	view catalog.Read,
+	path []ids.ObjectAddress,
+	a ids.ObjectAddress,
+	r ObjectIdentity,
+	dropped *catalog.DroppedObject,
+	temporary ids.SessionToken,
+) ObjectIdentity {
 	for _, descriptor := range view.Descriptors() {
 		if domain, ok := descriptor.(*catalog.Type); ok && a.ClassID == 2606 {
 			if nn := domain.DomainNotNull; nn != nil && nn.OID == a.ObjectID {
@@ -475,7 +495,17 @@ func identifyOwnedAddress(view catalog.Read, path []ids.ObjectAddress, a ids.Obj
 	return r
 }
 
-func identifyOwnedRelationAddress(view catalog.Read, path []ids.ObjectAddress, a ids.ObjectAddress, r ObjectIdentity, dropped *catalog.DroppedObject, d *catalog.Relation, name string, sub int32, temporary ids.SessionToken) ObjectIdentity {
+func identifyOwnedRelationAddress(
+	view catalog.Read,
+	path []ids.ObjectAddress,
+	a ids.ObjectAddress,
+	r ObjectIdentity,
+	dropped *catalog.DroppedObject,
+	d *catalog.Relation,
+	name string,
+	sub int32,
+	temporary ids.SessionToken,
+) ObjectIdentity {
 	r.Found = true
 	actual, canonical := objectNamespace(view, d.Namespace(), temporary)
 	if dropped != nil {
@@ -687,7 +717,15 @@ func ObjectInputClass(kind string) (ids.OID, error) {
 		return 6106, nil
 	case "publication namespace":
 		return 6237, nil
-	case "role membership", "toast table", "composite type", "index column", "sequence column", "toast table column", "view column", "materialized view column", "composite type column":
+	case "role membership",
+		"toast table",
+		"composite type",
+		"index column",
+		"sequence column",
+		"toast table column",
+		"view column",
+		"materialized view column",
+		"composite type column":
 		return 0, sqlstate.New("22023", fmt.Sprintf("unsupported object type %q", kind))
 	}
 	return 0, sqlstate.New("22023", fmt.Sprintf("unrecognized object type %q", kind))

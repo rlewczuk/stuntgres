@@ -101,7 +101,10 @@ func bindServerSignal(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if failure != nil {
 				return nil, failure
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}

@@ -23,5 +23,10 @@ func NormalizeCatalogName(input string) (string, *sqlstate.Error, error) {
 		n--
 	}
 	value := input[:n]
-	return value, &sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42622", Message: fmt.Sprintf(`identifier "%s" will be truncated to "%s"`, input, value)}, nil
+	return value, &sqlstate.Error{
+		Severity:            "NOTICE",
+		SeverityUnlocalized: "NOTICE",
+		Code:                "42622",
+		Message:             fmt.Sprintf(`identifier "%s" will be truncated to "%s"`, input, value),
+	}, nil
 }

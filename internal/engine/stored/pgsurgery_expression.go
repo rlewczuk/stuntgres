@@ -25,7 +25,13 @@ func ValidateInstalledPgsurgery(n plan.InstalledPgsurgeryExpr, v catalog.Read) e
 	boundary.RoutineReference = proc
 	return extension.ValidatePgsurgeryCall(v, proc, boundary)
 }
-func pgsurgeryCallSQL(n plan.InstalledPgsurgeryExpr, proc *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pgsurgeryCallSQL(
+	n plan.InstalledPgsurgeryExpr,
+	proc *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	var out strings.Builder
 	out.WriteString(name)
 	out.WriteByte('(')

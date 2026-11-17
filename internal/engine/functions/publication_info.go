@@ -94,7 +94,10 @@ func bindPublicationInfo(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			}
 			return nil, failure
 		}
-		arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: coercion, Planned: true})
+		arg, err = b.CoerceArgument(
+			Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+			CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: coercion, Planned: true},
+		)
 		if err != nil {
 			return nil, err
 		}

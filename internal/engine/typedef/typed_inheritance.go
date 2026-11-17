@@ -16,7 +16,10 @@ func TypedShapeActions(old, next, table *catalog.Relation, forced map[int32]bool
 		name := table.Columns[i].Name
 		slot := next.IndexForAttribute(attribute)
 		if slot < 0 {
-			actions = append(actions, TypedColumnAction{Action: parser.AlterTableAction{Action: parser.DropColumn, Column: parser.Identifier{Text: name}, Mode: parser.DropCascade}})
+			actions = append(
+				actions,
+				TypedColumnAction{Action: parser.AlterTableAction{Action: parser.DropColumn, Column: parser.Identifier{Text: name}, Mode: parser.DropCascade}},
+			)
 			continue
 		}
 		if next.Columns[slot].Name != name {
@@ -24,7 +27,14 @@ func TypedShapeActions(old, next, table *catalog.Relation, forced map[int32]bool
 		}
 		if forced[attribute] || next.Columns[slot].Usage != table.Columns[i].Usage {
 			usage := next.Columns[slot].Usage
-			actions = append(actions, TypedColumnAction{Action: parser.AlterTableAction{Action: parser.AlterColumnType, Column: parser.Identifier{Text: name}}, Usage: &usage, DeclaredDimensions: next.Columns[slot].DeclaredDimensions})
+			actions = append(
+				actions,
+				TypedColumnAction{
+					Action:             parser.AlterTableAction{Action: parser.AlterColumnType, Column: parser.Identifier{Text: name}},
+					Usage:              &usage,
+					DeclaredDimensions: next.Columns[slot].DeclaredDimensions,
+				},
+			)
 		}
 	}
 	for i, attribute := range next.Attributes {
@@ -32,7 +42,14 @@ func TypedShapeActions(old, next, table *catalog.Relation, forced map[int32]bool
 			continue
 		}
 		usage := next.Columns[i].Usage
-		actions = append(actions, TypedColumnAction{Action: parser.AlterTableAction{Action: parser.AddColumn, Definition: &parser.Column{Name: next.Columns[i].Name}}, Usage: &usage, DeclaredDimensions: next.Columns[i].DeclaredDimensions})
+		actions = append(
+			actions,
+			TypedColumnAction{
+				Action:             parser.AlterTableAction{Action: parser.AddColumn, Definition: &parser.Column{Name: next.Columns[i].Name}},
+				Usage:              &usage,
+				DeclaredDimensions: next.Columns[i].DeclaredDimensions,
+			},
+		)
 	}
 	return actions, renames
 }

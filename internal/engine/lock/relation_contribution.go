@@ -51,8 +51,22 @@ func (h Hold) scopedModes() Mode {
 
 // StartAcquireRelation uses the ordinary queue and grant publication boundary,
 // but records scoped ownership independently of idempotent transaction grants.
-func (m *Manager) StartAcquireRelation(ctx context.Context, t *Ticket, resource Resource, mode Mode, policy Policy, contribution *RelationContribution) (*Request, error) {
-	if contribution == nil || resource.Kind != OrdinaryResource || resource.Address.ClassID != ids.RelationClassID || resource.Row != 0 || resource.key != nil || resource.Name != (ids.NameKey{}) || resource.completion != nil || mode != AccessShare && mode != Share && mode != RowExclusive && mode != AccessExclusive {
+func (m *Manager) StartAcquireRelation(
+	ctx context.Context,
+	t *Ticket,
+	resource Resource,
+	mode Mode,
+	policy Policy,
+	contribution *RelationContribution,
+) (*Request, error) {
+	if contribution == nil ||
+		resource.Kind != OrdinaryResource ||
+		resource.Address.ClassID != ids.RelationClassID ||
+		resource.Row != 0 ||
+		resource.key != nil ||
+		resource.Name != (ids.NameKey{}) ||
+		resource.completion != nil ||
+		mode != AccessShare && mode != Share && mode != RowExclusive && mode != AccessExclusive {
 		return nil, errors.New("stuntgres: invalid scoped relation request")
 	}
 	return m.startAcquire(ctx, t, resource, mode, policy, contribution)

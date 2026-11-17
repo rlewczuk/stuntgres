@@ -57,13 +57,18 @@ func InheritanceParentActions(state *InheritanceAlterPlan, old *catalog.Relation
 					}
 				}
 				reached := slices.ContainsFunc(origins, func(origin catalog.InheritanceOrigin) bool {
-					return origin.Parent == parent && ((a.Action == parser.DropColumn && origin.Attribute == event.Attribute) || (a.Action != parser.DropColumn && origin.Constraint == event.Constraint))
+					return origin.Parent == parent &&
+						((a.Action == parser.DropColumn && origin.Attribute == event.Attribute) || (a.Action != parser.DropColumn && origin.Constraint == event.Constraint))
 				})
 				if !reached {
 					continue
 				}
 			}
-			if state.Only && a.Action != parser.AlterConstraintInherit && a.Action != parser.DropColumn && a.Action != parser.DropConstraint && a.Action != parser.DropNotNull {
+			if state.Only &&
+				a.Action != parser.AlterConstraintInherit &&
+				a.Action != parser.DropColumn &&
+				a.Action != parser.DropConstraint &&
+				a.Action != parser.DropNotNull {
 				continue
 			}
 			if a.Action == parser.SetStorage || a.Action == parser.SetColumnStatistics || !slices.ContainsFunc(actions, func(previous parser.AlterTableAction) bool {
@@ -123,7 +128,16 @@ func inheritancePreparatoryLocks(root *catalog.Relation, actions []parser.AlterT
 		switch a.Action {
 		case parser.SetStorage, parser.SetColumnStatistics:
 			return true
-		case parser.AddCheck, parser.AddNotNull, parser.AddUnique, parser.AddForeignKey, parser.AddExclusion, parser.AlterColumnType, parser.SetExpression, parser.DropExpression, parser.SetColumnDefault, parser.DropColumnDefault:
+		case parser.AddCheck,
+			parser.AddNotNull,
+			parser.AddUnique,
+			parser.AddForeignKey,
+			parser.AddExclusion,
+			parser.AlterColumnType,
+			parser.SetExpression,
+			parser.DropExpression,
+			parser.SetColumnDefault,
+			parser.DropColumnDefault:
 			return true
 		case parser.ValidateConstraint:
 			if InheritanceRecursiveAction(root, a, only) {

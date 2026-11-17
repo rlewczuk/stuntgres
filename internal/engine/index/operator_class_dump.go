@@ -73,7 +73,14 @@ func operatorFamilyMemberDumpItem(p dump.Presenter, view catalog.Read, descripto
 	return "", fmt.Errorf("stuntgres: invalid family dump member")
 }
 
-func operatorClassDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Read, roles authorization.Read, class *catalog.OperatorClass, members []catalog.Descriptor) (dump.Statement, error) {
+func operatorClassDumpStatement(
+	ctx context.Context,
+	p dump.Presenter,
+	view catalog.Read,
+	roles authorization.Read,
+	class *catalog.OperatorClass,
+	members []catalog.Descriptor,
+) (dump.Statement, error) {
 	family, ok := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
 	if !ok {
 		return dump.Statement{}, fmt.Errorf("stuntgres: missing class dump family")

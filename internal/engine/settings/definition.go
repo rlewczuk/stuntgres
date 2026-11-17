@@ -174,13 +174,20 @@ func Validate(d Definition) (Definition, error) {
 	if d.BootDefaultNull || d.ReadRestricted || d.NativeStartup != nil || d.FixedDefault || d.Flags != 0 {
 		return d, registrationError("builtin-only setting metadata")
 	}
-	if !CustomName(d.Name) || d.Type > Enum || d.Access > Privileged || d.Unit > minutes || !utf8.ValidString(d.Description) || strings.IndexByte(d.Description, 0) >= 0 {
+	if !CustomName(d.Name) ||
+		d.Type > Enum ||
+		d.Access > Privileged ||
+		d.Unit > minutes ||
+		!utf8.ValidString(d.Description) ||
+		strings.IndexByte(d.Description, 0) >= 0 {
 		return d, registrationError("invalid setting definition")
 	}
 	if d.Unit != UnitNone && d.Type != Integer && d.Type != Floating {
 		return d, registrationError("units require a numeric setting")
 	}
-	if d.Type == Integer && d.IntegerMin > d.IntegerMax || d.Type == Floating && (math.IsNaN(d.FloatMin) || math.IsNaN(d.FloatMax) || math.IsInf(d.FloatMin, 0) || math.IsInf(d.FloatMax, 0) || d.FloatMin > d.FloatMax) {
+	if d.Type == Integer && d.IntegerMin > d.IntegerMax ||
+		d.Type == Floating &&
+			(math.IsNaN(d.FloatMin) || math.IsNaN(d.FloatMax) || math.IsInf(d.FloatMin, 0) || math.IsInf(d.FloatMax, 0) || d.FloatMin > d.FloatMax) {
 		return d, registrationError("invalid setting bounds")
 	}
 	if d.Type != Integer && (d.IntegerMin != 0 || d.IntegerMax != 0) || d.Type != Floating && (d.FloatMin != 0 || d.FloatMax != 0) {

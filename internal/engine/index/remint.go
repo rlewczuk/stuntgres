@@ -31,7 +31,13 @@ type RemintBase struct {
 // Imported storage is private to replacement. Exact retained TEMP storage keeps
 // its internal lifetime and row identities. Allocator frontiers advance only
 // after comparison, root construction and cancellation have all succeeded.
-func RemintStorage(ctx context.Context, view catalog.Read, base RemintBase, relations map[ids.ObjectAddress]*storage.Relation, snapshot *Snapshot) (map[ids.ObjectAddress]*storage.IndexRoot, uint64, uint64, error) {
+func RemintStorage(
+	ctx context.Context,
+	view catalog.Read,
+	base RemintBase,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	snapshot *Snapshot,
+) (map[ids.ObjectAddress]*storage.IndexRoot, uint64, uint64, error) {
 	next := view.State()
 	retained := catalog.NewState(0)
 	for address, descriptor := range next.Descriptors() {
@@ -185,7 +191,18 @@ func RemintStorage(ctx context.Context, view catalog.Read, base RemintBase, rela
 			}
 			schema = namespace.Name()
 		}
-		if err := ValidateUniqueRoot(ctx, parent, idx, root, schema, sqltype.OutputEnvironment{}, &validationView, nil, true, sqltype.InputEnvironment{}); err != nil {
+		if err := ValidateUniqueRoot(
+			ctx,
+			parent,
+			idx,
+			root,
+			schema,
+			sqltype.OutputEnvironment{},
+			&validationView,
+			nil,
+			true,
+			sqltype.InputEnvironment{},
+		); err != nil {
 			return nil, 0, 0, err
 		}
 	}

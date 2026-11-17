@@ -108,7 +108,12 @@ func bindWALName(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 
 func namedWALName(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	kind := walNameKind(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
-	if kind != walFileNameOffset && kind != walSplitFileName || raw.Variadic || len(args) != 1 || len(raw.ArgNames) != 1 || raw.ArgNames[0].Text != walNameLabel(kind) || !declaredTypes(declared, []sqltype.ID{kind.input()}) {
+	if kind != walFileNameOffset && kind != walSplitFileName ||
+		raw.Variadic ||
+		len(args) != 1 ||
+		len(raw.ArgNames) != 1 ||
+		raw.ArgNames[0].Text != walNameLabel(kind) ||
+		!declaredTypes(declared, []sqltype.ID{kind.input()}) {
 		return nil, nil, false
 	}
 	return namedInputs(b, args, declared, []int{0})

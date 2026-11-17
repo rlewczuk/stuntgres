@@ -289,7 +289,13 @@ func (v Value) HstoreArray(ctx context.Context, source, result *Descriptor, matr
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	if !source.IsHstore() || v.Type() != source || result == nil || result.ID() != 1009 || !result.Concrete() || !result.IsArray() || result.Element().ID() != Text {
+	if !source.IsHstore() ||
+		v.Type() != source ||
+		result == nil ||
+		result.ID() != 1009 ||
+		!result.Concrete() ||
+		!result.IsArray() ||
+		result.Element().ID() != Text {
 		return Value{}, fmt.Errorf("invalid hstore array conversion")
 	}
 	if v.null {

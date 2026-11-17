@@ -29,13 +29,32 @@ func validateCapturedIntarraySlice(call functions.IntarraySlice, captured *catal
 	}
 	symbol := extension.IntarraySliceProcedureSymbol(call.Operation)
 	signature := intarraySliceSignature(call.Formals[:call.Operation.Arity()])
-	if captured == nil || call.RoutineReference != captured || captured.Revision() == 0 || call.Ref.Address != captured.Address() || captured.Implementation != extension.StockIntarray || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Signature != signature || sqltype.ID(captured.Result) != call.Usage.Type.ID() || captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/_int", HasBinary: true}) || captured.Installed != (catalog.InstalledRoutineDeclaration{}) {
+	if captured == nil ||
+		call.RoutineReference != captured ||
+		captured.Revision() == 0 ||
+		call.Ref.Address != captured.Address() ||
+		captured.Implementation != extension.StockIntarray ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Signature != signature ||
+		sqltype.ID(captured.Result) != call.Usage.Type.ID() ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/_int", HasBinary: true}) ||
+		captured.Installed != (catalog.InstalledRoutineDeclaration{}) {
 		return fmt.Errorf("stuntgres: invalid captured intarray slice declaration")
 	}
 	return nil
 }
 
-func validateIntarraySliceDeclaration(view catalog.Read, original *catalog.Procedure, call functions.IntarraySlice, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateIntarraySliceDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.IntarraySlice,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored intarray slice authority")
 	}
@@ -57,7 +76,10 @@ func validateIntarraySliceDeclaration(view catalog.Read, original *catalog.Proce
 		return invalid()
 	}
 	installation, ok := catalog.OriginInstallation(current)
-	if !ok || int(call.Member) != extension.IntarraySliceProcedureStart+int(call.Operation) || current.Origin.Declaration != int(call.Member) || installation.Members[call.Member] != current.Address() {
+	if !ok ||
+		int(call.Member) != extension.IntarraySliceProcedureStart+int(call.Operation) ||
+		current.Origin.Declaration != int(call.Member) ||
+		installation.Members[call.Member] != current.Address() {
 		return invalid()
 	}
 	var formals [3]*sqltype.Descriptor
@@ -80,7 +102,13 @@ func validateIntarraySliceDeclaration(view catalog.Read, original *catalog.Proce
 	return current, nil
 }
 
-func remapIntarraySliceRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.IntarraySlice, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapIntarraySliceRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.IntarraySlice,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped intarray slice original")
 	}

@@ -30,7 +30,15 @@ type LargeObjectProvider struct{}
 func (LargeObjectProvider) ClassID() ids.OID { return ids.LargeObjectClassID }
 func (LargeObjectProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*LargeObject)
-	if !ok || d == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.LargeObjectClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d == nil ||
+		v.State() == nil ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.LargeObjectClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return fmt.Errorf("stuntgres: invalid large object descriptor authority")
 	}
 	if d.Name() != strconv.FormatUint(uint64(d.Address().ObjectID), 10) {

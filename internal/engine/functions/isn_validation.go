@@ -62,7 +62,9 @@ func (n IsnValidation) ValidateStoredProvider() error {
 		if formal.ID() != sqltype.Bool || n.Usage.Type != formal {
 			return fmt.Errorf("invalid ISN weak setter")
 		}
-	} else if !formal.IsISN() || n.Operation == sqltype.ISNMakeValid && n.Usage != n.Args[0].ResultUsage() || n.Operation == sqltype.ISNIsValid && n.Usage.Type.ID() != sqltype.Bool {
+	} else if !formal.IsISN() ||
+		n.Operation == sqltype.ISNMakeValid && n.Usage != n.Args[0].ResultUsage() ||
+		n.Operation == sqltype.ISNIsValid && n.Usage.Type.ID() != sqltype.Bool {
 		return fmt.Errorf("invalid ISN validation signature")
 	}
 	return nil
@@ -123,7 +125,9 @@ func (n IsnValidation) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	if err := checkChildren("ISN validation", children, n.Count); err != nil {
 		return nil, err
 	}
-	if info.Usage.Type == nil || info.Usage.Type.ID() != n.Result || len(children) == 1 && (children[0].ResultUsage().Type == nil || children[0].ResultUsage().Type.ID() != n.Formal) {
+	if info.Usage.Type == nil ||
+		info.Usage.Type.ID() != n.Result ||
+		len(children) == 1 && (children[0].ResultUsage().Type == nil || children[0].ResultUsage().Type.ID() != n.Formal) {
 		return nil, fmt.Errorf("ISN validation signature changed")
 	}
 	return NewIsnValidation(info, n.Operation, n.Name, n.Namespace, n.RoutineRef, children)

@@ -56,7 +56,16 @@ func (n InstalledConnectbyExpr) OpenSource(ctx expr.Context) (expr.SourceCursor,
 }
 func (n InstalledConnectbyExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledConnectbyExpr)
-	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Ordered != o.Ordered || n.Branch != o.Branch || n.Defined != o.Defined || n.Occurrence != o.Occurrence || n.Source != o.Source || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) || len(n.Args) != len(o.Args) {
+	if !ok ||
+		n.Ref != o.Ref ||
+		n.Procedure != o.Procedure ||
+		n.Ordered != o.Ordered ||
+		n.Branch != o.Branch ||
+		n.Defined != o.Defined ||
+		n.Occurrence != o.Occurrence ||
+		n.Source != o.Source ||
+		!sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) ||
+		len(n.Args) != len(o.Args) {
 		return false
 	}
 	for i, arg := range n.Args {
@@ -69,7 +78,13 @@ func (n InstalledConnectbyExpr) SameSourceOccurrence(other expr.Expr) bool {
 }
 func (n InstalledConnectbyExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(InstalledConnectbyExpr)
-	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Ordered != o.Ordered || n.Branch != o.Branch || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) || len(n.Args) != len(o.Args) {
+	if !ok ||
+		n.Ref != o.Ref ||
+		n.Procedure != o.Procedure ||
+		n.Ordered != o.Ordered ||
+		n.Branch != o.Branch ||
+		!sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) ||
+		len(n.Args) != len(o.Args) {
 		return false
 	}
 	for i, arg := range n.Args {

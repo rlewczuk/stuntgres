@@ -11,7 +11,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func domainDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Read, roles authorization.Read, d *catalog.Type, replayNames *DomainReplayNames, creation TypeDumpCreation) (dump.Statement, error) {
+func domainDumpStatement(
+	ctx context.Context,
+	p dump.Presenter,
+	view catalog.Read,
+	roles authorization.Read,
+	d *catalog.Type,
+	replayNames *DomainReplayNames,
+	creation TypeDumpCreation,
+) (dump.Statement, error) {
 	if err := ctx.Err(); err != nil {
 		return dump.Statement{}, err
 	}
@@ -105,7 +113,13 @@ func domainDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Rea
 
 // DomainCheckDumpStatement emits one retained CHECK at its replay window.
 // Valid checks run ordinary ALTER validation; NOT VALID stays NOT VALID.
-func DomainCheckDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Read, domain *catalog.Type, check catalog.DomainCheckConstraint) (string, error) {
+func DomainCheckDumpStatement(
+	ctx context.Context,
+	p dump.Presenter,
+	view catalog.Read,
+	domain *catalog.Type,
+	check catalog.DomainCheckConstraint,
+) (string, error) {
 	qualified, err := p.TypeDeclaration(view, nil, domain.SQLType.Usage())
 	if err != nil {
 		return "", err

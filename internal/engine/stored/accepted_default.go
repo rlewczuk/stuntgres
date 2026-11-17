@@ -70,7 +70,12 @@ func AcceptedDefaultSource(read catalog.Read, artifact *exec.AcceptedDefault) er
 	}
 	for i, dependency := range artifact.Dependencies() {
 		originalDependency := artifact.SourceDescriptor(dependency.Ref)
-		if dependency.Ref != definition.Dependencies[i] || dependency.Purpose != catalog.DefinitionDependency || !ReferenceEpochValid(read, original, dependency.Ref) || originalDependency == nil || originalDependency.Revision() != dependency.Revision || originalDependency.Address() != dependency.Ref.Address {
+		if dependency.Ref != definition.Dependencies[i] ||
+			dependency.Purpose != catalog.DefinitionDependency ||
+			!ReferenceEpochValid(read, original, dependency.Ref) ||
+			originalDependency == nil ||
+			originalDependency.Revision() != dependency.Revision ||
+			originalDependency.Address() != dependency.Ref.Address {
 			return ids.ErrCatalogReplaced
 		}
 		d := read.Get(dependency.Ref.Address)
@@ -140,7 +145,13 @@ func defaultCallAtPath(read catalog.Read, root expr.Expr, path []int) (plan.SQLR
 }
 
 func sameDefaultSourceCall(n, original plan.SQLRoutineExpr) bool {
-	return routine.SameRoutineDeclaration(n.Procedure, original.Procedure) && n.Ref == original.Ref && n.Source == original.Source && n.Occurrence == original.Occurrence && n.Usage == original.Usage && n.InputCollation == original.InputCollation && n.SameArguments(original)
+	return routine.SameRoutineDeclaration(n.Procedure, original.Procedure) &&
+		n.Ref == original.Ref &&
+		n.Source == original.Source &&
+		n.Occurrence == original.Occurrence &&
+		n.Usage == original.Usage &&
+		n.InputCollation == original.InputCollation &&
+		n.SameArguments(original)
 }
 
 // Dependency enumeration is over the authentic complete source. Invocation
@@ -167,7 +178,14 @@ func walkDefaultSource(read catalog.Read, root expr.Expr, path []int, visit func
 	return err
 }
 
-func pairedDefaultRoutine(read catalog.Read, original, current *catalog.Relation, attribute int32, oid ids.OID, call plan.SQLRoutineExpr, path []int) (*catalog.Procedure, error) {
+func pairedDefaultRoutine(
+	read catalog.Read,
+	original, current *catalog.Relation,
+	attribute int32,
+	oid ids.OID,
+	call plan.SQLRoutineExpr,
+	path []int,
+) (*catalog.Procedure, error) {
 	live, ok := read.Procedure(call.Ref.Address)
 	if !ok {
 		return nil, ids.ErrCatalogReplaced
@@ -175,11 +193,20 @@ func pairedDefaultRoutine(read catalog.Read, original, current *catalog.Relation
 	expected := live
 	for relation := current; relation != original; {
 		publication, ok := relation.ScalarPublish.(*ScalarRoutinePublish)
-		if !ok || publication == nil || publication.before == nil || publication.after == nil || publication.source.CatalogOwner() != read.CatalogOwner() || publication.source.Epoch() != read.Epoch() || publication.completed.Get(relation.Address()) != relation {
+		if !ok ||
+			publication == nil ||
+			publication.before == nil ||
+			publication.after == nil ||
+			publication.source.CatalogOwner() != read.CatalogOwner() ||
+			publication.source.Epoch() != read.Epoch() ||
+			publication.completed.Get(relation.Address()) != relation {
 			return nil, ids.ErrCatalogReplaced
 		}
 		previous, ok := publication.source.Relation(relation.Address())
-		if !ok || previous.Revision() >= relation.Revision() || publication.source.Get(publication.before.Address()) != publication.before || publication.completed.Get(publication.after.Address()) != publication.after {
+		if !ok ||
+			previous.Revision() >= relation.Revision() ||
+			publication.source.Get(publication.before.Address()) != publication.before ||
+			publication.completed.Get(publication.after.Address()) != publication.after {
 			return nil, ids.ErrCatalogReplaced
 		}
 		before, after := previous.ColumnMeta.Defaults[attribute], relation.ColumnMeta.Defaults[attribute]

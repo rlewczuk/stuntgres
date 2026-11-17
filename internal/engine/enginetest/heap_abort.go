@@ -45,7 +45,13 @@ func AssertHeapAbort(t testing.TB, store *storage.Relation, before HeapAbortSnap
 	if (publications == 0) != (len(created) == 0) {
 		t.Fatal("disposal count does not match created-version witness")
 	}
-	if store.Generation != generation || !storage.SameVersionRoot(store.Versions, before.before.Versions) || store.Ends != before.before.Ends || store.Headers != before.before.Headers || !reflect.DeepEqual(store.Versions, before.rows) || !reflect.DeepEqual(store.Ends, before.ends) || !reflect.DeepEqual(store.Headers, before.headers) {
+	if store.Generation != generation ||
+		!storage.SameVersionRoot(store.Versions, before.before.Versions) ||
+		store.Ends != before.before.Ends ||
+		store.Headers != before.before.Headers ||
+		!reflect.DeepEqual(store.Versions, before.rows) ||
+		!reflect.DeepEqual(store.Ends, before.ends) ||
+		!reflect.DeepEqual(store.Headers, before.headers) {
 		t.Fatal("abort changed committed rows/ends/headers or the exact disposal generation")
 	}
 	copy := *store

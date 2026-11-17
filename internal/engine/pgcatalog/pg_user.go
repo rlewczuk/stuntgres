@@ -78,9 +78,22 @@ func VirtualViewWriteError(d *catalog.Relation, operation string, targets []int)
 	}
 	for _, slot := range targets {
 		if d.Address().ObjectID == 12014 && d.Attributes[slot] == 7 {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf("cannot %s column \"passwd\" of view \"pg_user\"", verb), Detail: "View columns that are not columns of their base relation are not updatable."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             fmt.Sprintf("cannot %s column \"passwd\" of view \"pg_user\"", verb),
+				Detail:              "View columns that are not columns of their base relation are not updatable.",
+			}
 		}
 	}
 	upper := strings.ToUpper(operation)
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf("cannot %s view \"pg_shadow\"", verb), Detail: "Views that do not select from a single table or view are not automatically updatable.", Hint: "To enable " + action + " the view, provide an INSTEAD OF " + upper + " trigger or an unconditional ON " + upper + " DO INSTEAD rule."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "55000",
+		Message:             fmt.Sprintf("cannot %s view \"pg_shadow\"", verb),
+		Detail:              "Views that do not select from a single table or view are not automatically updatable.",
+		Hint:                "To enable " + action + " the view, provide an INSTEAD OF " + upper + " trigger or an unconditional ON " + upper + " DO INSTEAD rule.",
+	}
 }

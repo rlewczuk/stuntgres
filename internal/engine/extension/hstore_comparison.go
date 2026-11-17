@@ -70,7 +70,20 @@ func validateHstoreComparisons(v catalog.Read, ext *catalog.Extension, base *cat
 	}
 	for i, name := range hstoreComparisonOperators {
 		o, ok := v.Operator(ext.Members[HstoreComparisonOperatorStart+i])
-		if !ok || o.Name() != name || o.Namespace() != ext.TargetNamespace || o.Extension != ext.Address() || o.Left != ids.OID(base.SQLType.ID()) || o.Right != o.Left || o.Result != 16 || o.Function != ext.Members[HstoreComparisonProcedureStart+i].ObjectID || o.Commutator != ext.Members[HstoreComparisonOperatorStart+cubeCommutators[i]].ObjectID || o.Negator != ext.Members[HstoreComparisonOperatorStart+cubeNegators[i]].ObjectID || o.Restriction != cubeRestrictions[i] || o.Join != cubeJoins[i] || o.Hash != (i == 0) || o.Merge != (i == 0) {
+		if !ok ||
+			o.Name() != name ||
+			o.Namespace() != ext.TargetNamespace ||
+			o.Extension != ext.Address() ||
+			o.Left != ids.OID(base.SQLType.ID()) ||
+			o.Right != o.Left ||
+			o.Result != 16 ||
+			o.Function != ext.Members[HstoreComparisonProcedureStart+i].ObjectID ||
+			o.Commutator != ext.Members[HstoreComparisonOperatorStart+cubeCommutators[i]].ObjectID ||
+			o.Negator != ext.Members[HstoreComparisonOperatorStart+cubeNegators[i]].ObjectID ||
+			o.Restriction != cubeRestrictions[i] ||
+			o.Join != cubeJoins[i] ||
+			o.Hash != (i == 0) ||
+			o.Merge != (i == 0) {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, o, ids.OperatorClassID); err != nil {
@@ -90,7 +103,15 @@ func validateHstoreComparisons(v catalog.Read, ext *catalog.Extension, base *cat
 			return err
 		}
 		c, ok := v.OperatorClass(ext.Members[classSlot].ObjectID)
-		if !ok || c.Name() != name || c.Method != method || c.Family != f.Address().ObjectID || c.InputType != ids.OID(base.SQLType.ID()) || c.StorageType != 0 || !c.Default || c.Extension != ext.Address() || c.Namespace() != ext.TargetNamespace {
+		if !ok ||
+			c.Name() != name ||
+			c.Method != method ||
+			c.Family != f.Address().ObjectID ||
+			c.InputType != ids.OID(base.SQLType.ID()) ||
+			c.StorageType != 0 ||
+			!c.Default ||
+			c.Extension != ext.Address() ||
+			c.Namespace() != ext.TargetNamespace {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, c, ids.OperatorClassCatalogID); err != nil {
@@ -127,13 +148,22 @@ func validateHstoreClassBindings(v catalog.Read, class *catalog.OperatorClass, m
 			kind = 0
 		}
 		member, ok := v.FamilyOperator(class.Family, class.InputType, class.InputType, int16(index+1), 's')
-		if !ok || member.Operator != members[HstoreComparisonOperatorStart+kind].ObjectID || member.Method != method || member.SortFamily != 0 || member.InternalOwner != class.Address() || member.Revision() == 0 {
+		if !ok ||
+			member.Operator != members[HstoreComparisonOperatorStart+kind].ObjectID ||
+			member.Method != method ||
+			member.SortFamily != 0 ||
+			member.InternalOwner != class.Address() ||
+			member.Revision() == 0 {
 			return invalid()
 		}
 	}
 	for index := range supportCount {
 		member, ok := v.FamilySupport(class.Family, class.InputType, class.InputType, int16(index+1))
-		if !ok || member.Function != members[HstoreComparisonProcedureStart+supportKinds[index]].ObjectID || member.InternalOwner != class.Address() || !member.CatalogVisible || member.Revision() == 0 {
+		if !ok ||
+			member.Function != members[HstoreComparisonProcedureStart+supportKinds[index]].ObjectID ||
+			member.InternalOwner != class.Address() ||
+			!member.CatalogVisible ||
+			member.Revision() == 0 {
 			return invalid()
 		}
 	}

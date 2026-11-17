@@ -51,7 +51,13 @@ func bindStringAggregate(b AggregateBinder, raw parser.AggregateExpr, name parse
 	return b.FinishAggregate(raw, call, filter, info)
 }
 
-func resolveStringAggregateSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operands []Argument, types []string) (expr.Expr, expr.Expr, error) {
+func resolveStringAggregateSignature(
+	b Binder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	operands []Argument,
+	types []string,
+) (expr.Expr, expr.Expr, error) {
 	if len(raw.Args) > 100 {
 		return nil, nil, aggregateLimitError(raw.Pos)
 	}

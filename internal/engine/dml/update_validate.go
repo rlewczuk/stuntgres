@@ -54,7 +54,14 @@ func validateMutationConstraints(h Host, b analyze.Binding, schema string, row [
 
 // Physical generation/checks use the full physical proposal; diagnostic values
 // and SELECT rights are projected back to the named mutation target.
-func validateInheritedMutationRow(h Host, named analyze.Binding, physical exec.QueryPhysicalRow, schema string, row, proposal []sqltype.Value, eval *exec.Context) error {
+func validateInheritedMutationRow(
+	h Host,
+	named analyze.Binding,
+	physical exec.QueryPhysicalRow,
+	schema string,
+	row, proposal []sqltype.Value,
+	eval *exec.Context,
+) error {
 	generationEval := *eval
 	if err := table.EvaluateGenerations(eval.Context, physical.Leaf.Relation, row, &generationEval); err != nil {
 		return err
@@ -67,7 +74,14 @@ func validateInheritedMutationRow(h Host, named analyze.Binding, physical exec.Q
 	return validateInheritedMutationConstraints(h, named, physical, schema, row, proposal, &generationEval)
 }
 
-func validateInheritedMutationConstraints(h Host, named analyze.Binding, physical exec.QueryPhysicalRow, schema string, row, proposal []sqltype.Value, eval *exec.Context) error {
+func validateInheritedMutationConstraints(
+	h Host,
+	named analyze.Binding,
+	physical exec.QueryPhysicalRow,
+	schema string,
+	row, proposal []sqltype.Value,
+	eval *exec.Context,
+) error {
 	if physical.Leaf.Ref == named.Ref {
 		return validateMutationConstraints(h, named, schema, row, eval, true)
 	}

@@ -16,7 +16,13 @@ import (
 
 // The root binder is the sole authority for an inherited expression. Transfer
 // cooked row identities rather than resolving its source names under each child.
-func preparePartitionChecks(h ddl.Host, plan *InheritanceAlterPlan, auth ddl.Authority, child *catalog.Relation, raw []*parser.CheckConstraint) (PreparedAddedChecks, error) {
+func preparePartitionChecks(
+	h ddl.Host,
+	plan *InheritanceAlterPlan,
+	auth ddl.Authority,
+	child *catalog.Relation,
+	raw []*parser.CheckConstraint,
+) (PreparedAddedChecks, error) {
 	result := PreparedAddedChecks{Old: child, Raw: raw}
 	next := *child
 	next.Constraints.Check = slices.Clone(child.Constraints.Check)

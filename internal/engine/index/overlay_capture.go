@@ -29,7 +29,13 @@ type OverlayCapture struct {
 // owner is the transaction's journal before this statement. The caller holds
 // Engine.mu; this takes no lock and returns catalog.Conflict for a missing
 // parent or store, or a candidate that no longer matches.
-func SelectOverlayCapturesLocked(published *storage.Store, view catalog.Read, staged *catalog.Candidate, stage Stage, owner, c *session.Journal) ([]OverlayCapture, error) {
+func SelectOverlayCapturesLocked(
+	published *storage.Store,
+	view catalog.Read,
+	staged *catalog.Candidate,
+	stage Stage,
+	owner, c *session.Journal,
+) ([]OverlayCapture, error) {
 	var captures []OverlayCapture
 	for a, idx := range view.Relations() {
 		if idx.SQLIndex == nil {
@@ -56,10 +62,24 @@ func SelectOverlayCapturesLocked(published *storage.Store, view catalog.Read, st
 		}
 		// Unchanged key semantics permit root reuse only on the same storage
 		// incarnation; a replacement heap needs its own physical baseline.
-		if previous, ok := staged.Base.Relation(a); !storageChanged && ok && previous.SQLIndex != nil && previous.SQLIndex.Ready && stage.Rebuilds[a] == nil && existed && slices.Equal(old.Attributes, parent.Attributes) && SameIndexKeySemantics(previous, idx) {
+		if previous, ok := staged.Base.Relation(a); !storageChanged &&
+			ok &&
+			previous.SQLIndex != nil &&
+			previous.SQLIndex.Ready &&
+			stage.Rebuilds[a] == nil &&
+			existed &&
+			slices.Equal(old.Attributes, parent.Attributes) &&
+			SameIndexKeySemantics(previous, idx) {
 			continue
 		}
-		if previous, ok := staged.Base.Relation(a); !storageChanged && ok && previous.SQLIndex != nil && previous.SQLIndex.Ready && stage.Rebuilds[a] == nil && existed && slices.Equal(old.Attributes, parent.Attributes) && ginPresentationIndexSemantics(previous, idx) {
+		if previous, ok := staged.Base.Relation(a); !storageChanged &&
+			ok &&
+			previous.SQLIndex != nil &&
+			previous.SQLIndex.Ready &&
+			stage.Rebuilds[a] == nil &&
+			existed &&
+			slices.Equal(old.Attributes, parent.Attributes) &&
+			ginPresentationIndexSemantics(previous, idx) {
 			store := session.PrivateStorage(published, c, parent.Address())
 			root := EffectiveRoot(published.IndexRoots, owner, a)
 			if store == nil || root == nil {
@@ -76,11 +96,20 @@ func SelectOverlayCapturesLocked(published *storage.Store, view catalog.Read, st
 			}
 			snapshot := *store
 			snapshot.IndexSource = store.IndexIdentity()
-			captures = append(captures, OverlayCapture{Index: idx, Parent: parent, Store: snapshot, PresentationSource: previous, SourceParent: old, PresentationRoot: root})
+			captures = append(
+				captures,
+				OverlayCapture{Index: idx, Parent: parent, Store: snapshot, PresentationSource: previous, SourceParent: old, PresentationRoot: root},
+			)
 			c.AddFence(session.NewStorageReadFence(parent.Address(), published.Relations[parent.Address()]))
 			continue
 		}
-		if previous, ok := staged.Base.Relation(a); ok && previous.SQLIndex != nil && previous.SQLIndex.Ready && !previous.SQLIndex.Valid && !idx.SQLIndex.Valid && stage.Rebuilds[a] == nil && SameIndexKeySemantics(previous, idx) {
+		if previous, ok := staged.Base.Relation(a); ok &&
+			previous.SQLIndex != nil &&
+			previous.SQLIndex.Ready &&
+			!previous.SQLIndex.Valid &&
+			!idx.SQLIndex.Valid &&
+			stage.Rebuilds[a] == nil &&
+			SameIndexKeySemantics(previous, idx) {
 			if _, produced := stage.Candidates[a]; !produced {
 				// A generic parent heap replacement is not repair authority for
 				// an existing ready-invalid index or its retained phase root.

@@ -157,7 +157,13 @@ func (e statisticsIO) PreflightFold() expr.Preflight {
 }
 func (e statisticsIO) ValidateStoredProvider() error {
 	formal, result, datum, operation := statisticsIOSignature(e.Name)
-	if operation == "" || operation != e.Operation || e.Arg == nil || e.Arg.ResultUsage().Type.ID() != formal || e.Usage.Type.ID() != result || e.Datum == nil || e.Datum.ID() != datum {
+	if operation == "" ||
+		operation != e.Operation ||
+		e.Arg == nil ||
+		e.Arg.ResultUsage().Type.ID() != formal ||
+		e.Usage.Type.ID() != result ||
+		e.Datum == nil ||
+		e.Datum.ID() != datum {
 		return fmt.Errorf("stuntgres: invalid statistics I/O provider")
 	}
 	return nil

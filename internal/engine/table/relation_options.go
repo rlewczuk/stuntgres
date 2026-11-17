@@ -113,7 +113,13 @@ func validateRelationOption(o parser.IndexOption) (catalog.RelationOption, error
 		case "off", "false", "no", "0":
 			entry.Enum = "off"
 		default:
-			return entry, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for enum option "%s": %s`, name, text), Detail: `Valid values are "on", "off", and "auto".`}
+			return entry, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`invalid value for enum option "%s": %s`, name, text),
+				Detail:              `Valid values are "on", "off", and "auto".`,
+			}
 		}
 	default:
 		integer := d.kind == catalog.RelationOptionInteger
@@ -133,7 +139,13 @@ func validateRelationOption(o parser.IndexOption) (catalog.RelationOption, error
 			} else {
 				detail = fmt.Sprintf(`Valid values are between "%f" and "%f".`, d.min, d.max)
 			}
-			return entry, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`value %s out of bounds for option "%s"`, text, name), Detail: detail}
+			return entry, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`value %s out of bounds for option "%s"`, text, name),
+				Detail:              detail,
+			}
 		}
 		if integer {
 			entry.Integer = int64(n)
@@ -224,7 +236,13 @@ func RelationOptionsCandidate(old *catalog.Relation, action parser.AlterTableAct
 		return nil, err
 	}
 	if old.Partition != nil && len(base) > 0 {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "cannot specify storage parameters for a partitioned table", Hint: "Specify storage parameters for its leaf partitions instead."}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             "cannot specify storage parameters for a partitioned table",
+			Hint:                "Specify storage parameters for its leaf partitions instead.",
+		}
 	}
 	toast, err := transform(old.StorageOptions.Toast, "toast")
 	if err != nil {

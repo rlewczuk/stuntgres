@@ -73,7 +73,17 @@ func captureCreateIndexProgress(in Input) ([][]sqltype.Value, error) {
 			}
 			row[5] = sqltype.String(in.Source.Columns[5].Usage.Type, f.Command)
 			row[6] = sqltype.String(in.Source.Columns[6].Usage.Type, f.Phase)
-			for i, n := range [...]int64{f.LockersTotal, f.LockersDone, f.CurrentLockerPID, f.BlocksTotal, f.BlocksDone, f.TuplesTotal, f.TuplesDone, f.PartitionsTotal, f.PartitionsDone} {
+			for i, n := range [...]int64{
+				f.LockersTotal,
+				f.LockersDone,
+				f.CurrentLockerPID,
+				f.BlocksTotal,
+				f.BlocksDone,
+				f.TuplesTotal,
+				f.TuplesDone,
+				f.PartitionsTotal,
+				f.PartitionsDone,
+			} {
 				row[i+7], err = sqltype.Integer(in.Source.Columns[i+7].Usage.Type, n)
 				if err != nil {
 					return err

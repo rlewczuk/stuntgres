@@ -21,7 +21,8 @@ func (r ScalarRenderer) conditionalSQL(ctx context.Context, view catalog.Read, n
 		}
 		// Retain known text and bigint leaves on replay; bare strings are unknown
 		// and small bigint constants would otherwise turn into integer constants.
-		if literal, ok := child.(plan.LiteralExpr); ok && (literal.Value.Type().ID() == sqltype.Text || literal.Value.Type().ID() == sqltype.Int8 || literal.Value.IsNull()) {
+		if literal, ok := child.(plan.LiteralExpr); ok &&
+			(literal.Value.Type().ID() == sqltype.Text || literal.Value.Type().ID() == sqltype.Int8 || literal.Value.IsNull()) {
 			if sqltype.BaselineCastType(child.ResultUsage().Type.ID()) {
 				declaration, err := child.ResultUsage().Declaration()
 				if err != nil {

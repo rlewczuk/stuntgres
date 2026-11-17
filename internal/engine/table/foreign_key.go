@@ -140,7 +140,13 @@ func BindForeignKeyComparison(view catalog.Read, child, parent, idx *catalog.Rel
 		}
 		if err != nil {
 			d := sqlstate.New("42804", fmt.Sprintf(`foreign key constraint "%s" cannot be implemented`, f.Name))
-			d.Detail = fmt.Sprintf(`Key columns "%s" of the referencing table and "%s" of the referenced table are of incompatible types: %s and %s.`, child.Columns[c].Name, parent.Columns[p].Name, cu.Type.DiagnosticName(), pu.Type.DiagnosticName())
+			d.Detail = fmt.Sprintf(
+				`Key columns "%s" of the referencing table and "%s" of the referenced table are of incompatible types: %s and %s.`,
+				child.Columns[c].Name,
+				parent.Columns[p].Name,
+				cu.Type.DiagnosticName(),
+				pu.Type.DiagnosticName(),
+			)
 			return nil, d
 		}
 		comparisons[matchedAt] = bound
@@ -176,7 +182,15 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 		if f.InitiallyDeferred && !f.Deferrable {
 			return fmt.Errorf("stuntgres: invalid foreign-key timing")
 		}
-		if child.RelationKind != catalog.TableRelation || f.OID == 0 || f.Name == "" || len(f.Name) > 63 || !utf8.ValidString(f.Name) || strings.IndexByte(f.Name, 0) >= 0 || names[f.Name] || len(f.Attributes) == 0 || len(f.Attributes) != len(f.Referenced) {
+		if child.RelationKind != catalog.TableRelation ||
+			f.OID == 0 ||
+			f.Name == "" ||
+			len(f.Name) > 63 ||
+			!utf8.ValidString(f.Name) ||
+			strings.IndexByte(f.Name, 0) >= 0 ||
+			names[f.Name] ||
+			len(f.Attributes) == 0 ||
+			len(f.Attributes) != len(f.Referenced) {
 			return fmt.Errorf("stuntgres: invalid foreign-key definition")
 		}
 		if f.NotEnforced && !f.NotValid {
@@ -196,7 +210,9 @@ func ValidateForeignKeys(view catalog.Read, child *catalog.Relation, names map[s
 				return fmt.Errorf("stuntgres: invalid foreign-key trigger identity")
 			}
 		}
-		if f.UpdateAction > parser.ForeignKeySetDefault || f.DeleteAction > parser.ForeignKeySetDefault || len(f.DeleteAttributes) != 0 && f.DeleteAction != parser.ForeignKeySetNull && f.DeleteAction != parser.ForeignKeySetDefault {
+		if f.UpdateAction > parser.ForeignKeySetDefault ||
+			f.DeleteAction > parser.ForeignKeySetDefault ||
+			len(f.DeleteAttributes) != 0 && f.DeleteAction != parser.ForeignKeySetNull && f.DeleteAction != parser.ForeignKeySetDefault {
 			return fmt.Errorf("stuntgres: invalid foreign-key action")
 		}
 		for i, a := range f.DeleteAttributes {
@@ -277,7 +293,12 @@ func ForeignKeyDiagnostic(ctx context.Context, in ForeignKeyDiagnosticInput) err
 	}
 	violating, attributes, suffix := in.Child, in.ForeignKeyConstraint.Attributes, fmt.Sprintf(` is not present in table "%s".`, in.Parent.Name())
 	if in.ParentSide {
-		d.Message = fmt.Sprintf(`update or delete on table "%s" violates foreign key constraint "%s" on table "%s"`, in.Parent.Name(), in.ForeignKeyConstraint.Name, in.Child.Name())
+		d.Message = fmt.Sprintf(
+			`update or delete on table "%s" violates foreign key constraint "%s" on table "%s"`,
+			in.Parent.Name(),
+			in.ForeignKeyConstraint.Name,
+			in.Child.Name(),
+		)
 		violating, attributes, suffix = in.Parent, in.ForeignKeyConstraint.Referenced, fmt.Sprintf(` is still referenced from table "%s".`, in.Child.Name())
 	}
 	applies, err := access.RowSecurityApplies(in.View.Roles, violating, in.View.State.CurrentUser)

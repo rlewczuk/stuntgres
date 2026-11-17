@@ -14,7 +14,11 @@ import (
 type circleDatum struct{ x, y, radius float64 }
 
 func circleOutput(v circleDatum, env OutputEnvironment) string {
-	return "<(" + floatOutputWithEnvironment(v.x, Float8, env) + "," + floatOutputWithEnvironment(v.y, Float8, env) + ")," + floatOutputWithEnvironment(v.radius, Float8, env) + ">"
+	return "<(" + floatOutputWithEnvironment(v.x, Float8, env) + "," + floatOutputWithEnvironment(v.y, Float8, env) + ")," + floatOutputWithEnvironment(
+		v.radius,
+		Float8,
+		env,
+	) + ">"
 }
 
 type geometryScanner struct {
@@ -61,7 +65,8 @@ func (s *geometryScanner) number(syntax func(string) error) (float64, error) {
 		special = 2
 		if i < len(s.text) && s.text[i] == '(' {
 			end := i + 1
-			for end < len(s.text) && (s.text[end] >= 'a' && s.text[end] <= 'z' || s.text[end] >= 'A' && s.text[end] <= 'Z' || s.text[end] >= '0' && s.text[end] <= '9' || s.text[end] == '_') {
+			for end < len(s.text) &&
+				(s.text[end] >= 'a' && s.text[end] <= 'z' || s.text[end] >= 'A' && s.text[end] <= 'Z' || s.text[end] >= '0' && s.text[end] <= '9' || s.text[end] == '_') {
 				end++
 			}
 			if end < len(s.text) && s.text[end] == ')' {

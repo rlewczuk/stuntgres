@@ -166,7 +166,9 @@ func (p *DictionaryPreparation) Current(view catalog.Read) bool {
 			return false
 		}
 	}
-	return (p.Template == nil || view.Get(p.Template.Address()) == p.Template) && (p.Original == nil || view.Get(p.Original.Address()) == p.Original) && (p.Namespace == nil || view.Get(p.Namespace.Address()) == p.Namespace)
+	return (p.Template == nil || view.Get(p.Template.Address()) == p.Template) &&
+		(p.Original == nil || view.Get(p.Original.Address()) == p.Original) &&
+		(p.Namespace == nil || view.Get(p.Namespace.Address()) == p.Namespace)
 }
 
 type preparedDictionaryHost struct {
@@ -177,7 +179,12 @@ type preparedDictionaryHost struct {
 func (p *DictionaryPreparation) Host(h DictionaryHost) DictionaryHost {
 	return preparedDictionaryHost{h, p}
 }
-func initializeDictionary(h DictionaryHost, auth ddl.Authority, template *catalog.TSTemplate, options []catalog.DictionaryOption) (catalog.DictionaryRuntime, error) {
+func initializeDictionary(
+	h DictionaryHost,
+	auth ddl.Authority,
+	template *catalog.TSTemplate,
+	options []catalog.DictionaryOption,
+) (catalog.DictionaryRuntime, error) {
 	if prepared, ok := h.(preparedDictionaryHost); ok {
 		p := prepared.preparation
 		if p.Template != template || p.Runtime == nil || !slices.Equal(p.Options, options) {
@@ -194,7 +201,13 @@ func initializeDictionary(h DictionaryHost, auth ddl.Authority, template *catalo
 			if current.Normalizer != p.Thesaurus.Normalizer || !p.Thesaurus.Current(h.StageRead()) {
 				return nil, ids.ErrCatalogReplaced
 			}
-			for _, descriptor := range []catalog.Descriptor{p.Thesaurus.Normalizer, p.Thesaurus.Template, p.Catalog.Get(p.Thesaurus.Normalizer.Namespace()), p.Catalog.Get(p.Thesaurus.Template.Init), p.Catalog.Get(p.Thesaurus.Template.Lexize)} {
+			for _, descriptor := range []catalog.Descriptor{
+				p.Thesaurus.Normalizer,
+				p.Thesaurus.Template,
+				p.Catalog.Get(p.Thesaurus.Normalizer.Namespace()),
+				p.Catalog.Get(p.Thesaurus.Template.Init),
+				p.Catalog.Get(p.Thesaurus.Template.Lexize),
+			} {
 				if descriptor != nil {
 					h.AddDomainBase(descriptor)
 				}

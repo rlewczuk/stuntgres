@@ -160,7 +160,16 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 // collects every builtin provider, and usually none changed.
 func unchangedProviders(providers []providerReplay) bool {
 	for _, p := range providers {
-		if p.original != p.current || p.ownerChanged || p.options != "" || p.parallel != 0 || p.volatility != 0 || p.cost != 0 || p.rows > 0 || p.securityDefiner || p.securityChanged || p.configuration != nil {
+		if p.original != p.current ||
+			p.ownerChanged ||
+			p.options != "" ||
+			p.parallel != 0 ||
+			p.volatility != 0 ||
+			p.cost != 0 ||
+			p.rows > 0 ||
+			p.securityDefiner ||
+			p.securityChanged ||
+			p.configuration != nil {
 			return false
 		}
 	}
@@ -451,7 +460,10 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 }
 
 func emitDumpProviderReplay(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	if len(s.providers.statements) == 0 && len(s.installation.statements) == 0 && len(s.providers.languageStatements) == 0 && s.providers.hostAbsenceComment == "" {
+	if len(s.providers.statements) == 0 &&
+		len(s.installation.statements) == 0 &&
+		len(s.providers.languageStatements) == 0 &&
+		s.providers.hostAbsenceComment == "" {
 		return nil
 	}
 	if err := w.setOwner("postgres"); err != nil {

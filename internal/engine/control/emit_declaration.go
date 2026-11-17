@@ -75,7 +75,8 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 				return err
 			}
 		}
-		if r, ok := s.OriginalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}); ok && r.RelationKind == catalog.MaterializedViewRelation {
+		if r, ok := s.OriginalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}); ok &&
+			r.RelationKind == catalog.MaterializedViewRelation {
 			if err := emitRelationColumnStorage(s, w, r); err != nil {
 				return err
 			}
@@ -229,14 +230,18 @@ func emitDumpIndex(s *dumpScript, w *dumpWriter, oid ids.OID, idx ownedStatement
 // repairs, typed attachment, renames and comments.
 func emitDumpTable(ctx context.Context, s *dumpScript, w *dumpWriter, t table.DumpRelation) error {
 	t.Descriptor = s.Catalog.MustRelation(t.Descriptor.Address())
-	independentPhysical := t.Descriptor.RelationKind == catalog.TableRelation && (t.Descriptor.Membership == nil || partition.DumpNeedsAttach(s.Catalog, t.Descriptor))
+	independentPhysical := t.Descriptor.RelationKind == catalog.TableRelation &&
+		(t.Descriptor.Membership == nil || partition.DumpNeedsAttach(s.Catalog, t.Descriptor))
 	scopedMethod := independentPhysical && t.Descriptor.TableMethod != 2
 	if scopedMethod {
 		if err := emitCreateTableMethod(s, w, t.Descriptor); err != nil {
 			return err
 		}
 	}
-	privilegedCreation := t.Owner != "postgres" && t.Descriptor.RelationKind == catalog.TableRelation && t.Descriptor.Partition == nil && t.Descriptor.Membership == nil
+	privilegedCreation := t.Owner != "postgres" &&
+		t.Descriptor.RelationKind == catalog.TableRelation &&
+		t.Descriptor.Partition == nil &&
+		t.Descriptor.Membership == nil
 	if privilegedCreation {
 		// Pair the captured owner with this exact fresh table. Ownership does
 		// not imply retained schema CREATE; construct as the authenticated
@@ -254,7 +259,11 @@ func emitDumpTable(ctx context.Context, s *dumpScript, w *dumpWriter, t table.Du
 	qualified := catalog.QuoteIdentifier(t.Schema) + "." + catalog.QuoteIdentifier(t.Name)
 	// CREATE TABLE OF cannot declare identity/generation or preserve a
 	// post-creation array rank. Reconstruct ordinary columns, then attach.
-	attachAfterCreate := t.Descriptor.OfType != (ids.ObjectAddress{}) && (len(t.Descriptor.ColumnMeta.Dropped) != 0 || len(t.Identities) != 0 || len(t.Descriptor.ColumnMeta.Generations) != 0 || slices.ContainsFunc(t.Columns, func(column catalog.Column) bool { return column.DeclaredDimensions != 0 }))
+	attachAfterCreate := t.Descriptor.OfType != (ids.ObjectAddress{}) &&
+		(len(t.Descriptor.ColumnMeta.Dropped) != 0 ||
+			len(t.Identities) != 0 ||
+			len(t.Descriptor.ColumnMeta.Generations) != 0 ||
+			slices.ContainsFunc(t.Columns, func(column catalog.Column) bool { return column.DeclaredDimensions != 0 }))
 	var text string
 	var err error
 	schedule := s.attributes.schedules[t.Descriptor.Address()]
@@ -331,7 +340,9 @@ func emitTableCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, t ta
 	if attachAfterCreate {
 		source := s.Catalog.MustType(t.Descriptor.OfType)
 		namespace := s.Catalog.Get(source.ObjectNamespace).Name()
-		if err := w.emit("ALTER TABLE " + qualified + " OF " + catalog.QuoteIdentifier(namespace) + "." + catalog.QuoteIdentifier(source.Name()) + ";\n"); err != nil {
+		if err := w.emit(
+			"ALTER TABLE " + qualified + " OF " + catalog.QuoteIdentifier(namespace) + "." + catalog.QuoteIdentifier(source.Name()) + ";\n",
+		); err != nil {
 			return err
 		}
 	}
@@ -440,7 +451,12 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 	var line strings.Builder
 	if t.Descriptor.Membership == nil || partition.DumpNeedsAttach(s.Catalog, t.Descriptor) {
 		typed := t.Descriptor.OfType != (ids.ObjectAddress{}) && !attachAfterCreate
-		hasElements := !typed || len(t.Columns) != 0 || len(t.Descriptor.Constraints.Check) != 0 || len(t.Descriptor.Constraints.Unique) != 0 || len(t.Descriptor.Constraints.Exclusion) != 0 || len(t.Descriptor.Constraints.ForeignKeys) != 0
+		hasElements := !typed ||
+			len(t.Columns) != 0 ||
+			len(t.Descriptor.Constraints.Check) != 0 ||
+			len(t.Descriptor.Constraints.Unique) != 0 ||
+			len(t.Descriptor.Constraints.Exclusion) != 0 ||
+			len(t.Descriptor.Constraints.ForeignKeys) != 0
 		prefix := "CREATE TABLE "
 		if t.Descriptor.Foreign != nil {
 			prefix = "CREATE FOREIGN TABLE "
@@ -466,7 +482,8 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 				if name == "" {
 					continue
 				}
-				if _, inherited := s.attributes.history.origins[slot]; inherited && (t.Descriptor.Membership == nil || !partition.DumpNeedsAttach(s.Catalog, t.Descriptor)) {
+				if _, inherited := s.attributes.history.origins[slot]; inherited &&
+					(t.Descriptor.Membership == nil || !partition.DumpNeedsAttach(s.Catalog, t.Descriptor)) {
 					continue
 				}
 				if localElements > 0 {

@@ -85,5 +85,11 @@ func RowSecurityKind(d *catalog.Relation, action parser.AlterTableActionKind, ta
 	default:
 		return tableKind(d, rowSecurityActionLabel(action))
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, rowSecurityActionLabel(action), d.Name()), Detail: "This operation is not supported for " + kind + "."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, rowSecurityActionLabel(action), d.Name()),
+		Detail:              "This operation is not supported for " + kind + ".",
+	}
 }

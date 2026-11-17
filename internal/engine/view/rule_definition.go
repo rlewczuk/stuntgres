@@ -44,7 +44,13 @@ func RuleResultCheck(d *catalog.Relation, schema []catalog.Column, selectRule bo
 	for i, column := range schema {
 		want := d.Columns[i]
 		if selectRule && column.Name != want.Name {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P17", Message: fmt.Sprintf(`SELECT rule's target entry %d has different column name from column "%s"`, i+1, want.Name), Detail: fmt.Sprintf(`SELECT target entry is named "%s".`, column.Name)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P17",
+				Message:             fmt.Sprintf(`SELECT rule's target entry %d has different column name from column "%s"`, i+1, want.Name),
+				Detail:              fmt.Sprintf(`SELECT target entry is named "%s".`, column.Name),
+			}
 		}
 		if column.Usage.Type != want.Usage.Type {
 			prefix = "RETURNING list's"
@@ -55,7 +61,13 @@ func RuleResultCheck(d *catalog.Relation, schema []catalog.Column, selectRule bo
 			if selectRule {
 				detail = "SELECT target entry"
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P17", Message: fmt.Sprintf(`%s entry %d has different type from column "%s"`, prefix, i+1, want.Name), Detail: fmt.Sprintf("%s has type %s, but column has type %s.", detail, column.Usage.Type.DiagnosticName(), want.Usage.Type.DiagnosticName())}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P17",
+				Message:             fmt.Sprintf(`%s entry %d has different type from column "%s"`, prefix, i+1, want.Name),
+				Detail:              fmt.Sprintf("%s has type %s, but column has type %s.", detail, column.Usage.Type.DiagnosticName(), want.Usage.Type.DiagnosticName()),
+			}
 		}
 		if want.Usage.Typmod != -1 && column.Usage.Typmod != -1 && column.Usage.Typmod != want.Usage.Typmod {
 			prefix = "RETURNING list's"
@@ -72,7 +84,13 @@ func RuleResultCheck(d *catalog.Relation, schema []catalog.Column, selectRule bo
 			if err != nil {
 				return err
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P17", Message: fmt.Sprintf(`%s entry %d has different size from column "%s"`, prefix, i+1, want.Name), Detail: fmt.Sprintf("%s has type %s, but column has type %s.", detail, actual, expected)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P17",
+				Message:             fmt.Sprintf(`%s entry %d has different size from column "%s"`, prefix, i+1, want.Name),
+				Detail:              fmt.Sprintf("%s has type %s, but column has type %s.", detail, actual, expected),
+			}
 		}
 	}
 	return nil

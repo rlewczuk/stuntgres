@@ -32,7 +32,23 @@ func InputErrorAt(err error, pos parser.Position) error {
 		}
 		return sqlstate.InputDiagnostic(err, &copy)
 	}
-	if d.Code == "42704" || d.Code == "42622" || d.Code == "55P04" || d.Code == "0A000" || d.Code == "22P02" || d.Code == "22P05" || d.Code == "22000" || d.Code == "22001" || d.Code == "2201B" || d.Code == "2202E" || d.Code == "22003" || d.Code == "22007" || d.Code == "22008" || d.Code == "22009" || d.Code == "22015" || d.Code == "22023" || d.Code == "42601" {
+	if d.Code == "42704" ||
+		d.Code == "42622" ||
+		d.Code == "55P04" ||
+		d.Code == "0A000" ||
+		d.Code == "22P02" ||
+		d.Code == "22P05" ||
+		d.Code == "22000" ||
+		d.Code == "22001" ||
+		d.Code == "2201B" ||
+		d.Code == "2202E" ||
+		d.Code == "22003" ||
+		d.Code == "22007" ||
+		d.Code == "22008" ||
+		d.Code == "22009" ||
+		d.Code == "22015" ||
+		d.Code == "22023" ||
+		d.Code == "42601" {
 		copy := *d
 		if pos.Character > 0 {
 			copy.Position = strconv.Itoa(pos.Character)

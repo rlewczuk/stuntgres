@@ -84,7 +84,10 @@ func (r DomainDefaultSnapshot) Validate() error {
 		return fmt.Errorf("stuntgres: invalid domain default snapshot mask")
 	}
 	if r.Usage != nil {
-		if len(r.Usage.Type) != 2 || r.Usage.Type[0] == "" || r.Usage.Type[1] == "" || len(r.Usage.Collation) != 0 && (len(r.Usage.Collation) != 2 || r.Usage.Collation[0] == "" || r.Usage.Collation[1] == "") {
+		if len(r.Usage.Type) != 2 ||
+			r.Usage.Type[0] == "" ||
+			r.Usage.Type[1] == "" ||
+			len(r.Usage.Collation) != 0 && (len(r.Usage.Collation) != 2 || r.Usage.Collation[0] == "" || r.Usage.Collation[1] == "") {
 			return fmt.Errorf("stuntgres: invalid domain default snapshot identity")
 		}
 	}
@@ -144,7 +147,11 @@ func DecodeDomainDefault(comment string) (DomainDefaultSnapshot, bool, error) {
 	return r, true, nil
 }
 
-func PairDomainDefaults(script string, statements []parser.Statement, records []PositionedDomainDefault) (map[*parser.CreateDomain]DomainDefaultSnapshot, error) {
+func PairDomainDefaults(
+	script string,
+	statements []parser.Statement,
+	records []PositionedDomainDefault,
+) (map[*parser.CreateDomain]DomainDefaultSnapshot, error) {
 	if len(records) == 0 {
 		return nil, nil
 	}
@@ -161,7 +168,13 @@ func PairDomainDefaults(script string, statements []parser.Statement, records []
 			return nil, fmt.Errorf("stuntgres: unpaired domain default snapshot")
 		}
 		s := statements[at].(*parser.CreateDomain)
-		if entry.End < 0 || entry.End > len(script) || s.Pos.Offset < entry.End || strings.TrimSpace(script[entry.End:s.Pos.Offset]) != "" || len(s.Name.Parts) != 2 || s.Name.Parts[0].Text != entry.Record.Schema || s.Name.Parts[1].Text != entry.Record.Domain {
+		if entry.End < 0 ||
+			entry.End > len(script) ||
+			s.Pos.Offset < entry.End ||
+			strings.TrimSpace(script[entry.End:s.Pos.Offset]) != "" ||
+			len(s.Name.Parts) != 2 ||
+			s.Name.Parts[0].Text != entry.Record.Schema ||
+			s.Name.Parts[1].Text != entry.Record.Domain {
 			return nil, fmt.Errorf("stuntgres: mismatched domain default snapshot target")
 		}
 		if _, duplicate := pairs[s]; duplicate {

@@ -81,7 +81,13 @@ func InsertValueError(view catalog.Read, err error, column catalog.Column, raw p
 		} else {
 			source = LiteralTypeName(value)
 			if literal, ok := raw.(parser.TypedLiteralExpr); ok {
-				found := view.Lookup(ids.NameKey{ClassID: ids.TypeClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, Name: literal.TypeName.Name})
+				found := view.Lookup(
+					ids.NameKey{
+						ClassID:   ids.TypeClassID,
+						Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+						Name:      literal.TypeName.Name,
+					},
+				)
 				if len(found) == 1 {
 					if typ, ok := view.LookupType(sqltype.ID(found[0].ObjectID)); ok {
 						source = typ.DiagnosticName()
@@ -164,20 +170,42 @@ func TableKindError(d *catalog.Relation, operation string) error {
 	if operation == "REPLICA IDENTITY" && d.RelationKind == catalog.MaterializedViewRelation {
 		return nil
 	}
-	triggerMode := strings.HasPrefix(operation, "ENABLE TRIGGER") || strings.HasPrefix(operation, "DISABLE TRIGGER") || strings.HasPrefix(operation, "ENABLE REPLICA TRIGGER") || strings.HasPrefix(operation, "ENABLE ALWAYS TRIGGER")
+	triggerMode := strings.HasPrefix(operation, "ENABLE TRIGGER") ||
+		strings.HasPrefix(operation, "DISABLE TRIGGER") ||
+		strings.HasPrefix(operation, "ENABLE REPLICA TRIGGER") ||
+		strings.HasPrefix(operation, "ENABLE ALWAYS TRIGGER")
 	if triggerMode && d.RelationKind == catalog.ForeignRelation {
 		return nil
 	}
 	if d.RelationKind == catalog.CompositeRelation && !triggerMode && operation != "REPLICA IDENTITY" {
 		if columnPolicy {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, operation, d.Name()), Detail: "This operation is not supported for composite types."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, operation, d.Name()),
+				Detail:              "This operation is not supported for composite types.",
+			}
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()), Detail: "This operation is not supported for composite types."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()),
+			Detail:              "This operation is not supported for composite types.",
+		}
 	}
 	if d.RelationKind == catalog.MaterializedViewRelation && operation == "change" {
 		return sqlstate.New("42809", fmt.Sprintf(`cannot change materialized view "%s"`, d.Name()))
 	}
-	if columnPolicy || operation == "REPLICA IDENTITY" || operation == "ADD COLUMN" || operation == "ENABLE RULE" || operation == "DISABLE RULE" || operation == "ENABLE REPLICA RULE" || operation == "ENABLE ALWAYS RULE" || triggerMode {
+	if columnPolicy ||
+		operation == "REPLICA IDENTITY" ||
+		operation == "ADD COLUMN" ||
+		operation == "ENABLE RULE" ||
+		operation == "DISABLE RULE" ||
+		operation == "ENABLE REPLICA RULE" ||
+		operation == "ENABLE ALWAYS RULE" ||
+		triggerMode {
 		kind := ""
 		switch d.RelationKind {
 		case catalog.ViewRelation:
@@ -196,14 +224,32 @@ func TableKindError(d *catalog.Relation, operation string) error {
 			}
 		}
 		if kind != "" {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, operation, d.Name()), Detail: "This operation is not supported for " + kind + "."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf(`ALTER action %s cannot be performed on relation "%s"`, operation, d.Name()),
+				Detail:              "This operation is not supported for " + kind + ".",
+			}
 		}
 	}
 	if d.RelationKind == catalog.MaterializedViewRelation {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()), Detail: "This operation is not supported for materialized views."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()),
+			Detail:              "This operation is not supported for materialized views.",
+		}
 	}
 	if d.RelationKind == catalog.IndexRelation {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()), Detail: "This operation is not supported for indexes."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot %s relation "%s"`, operation, d.Name()),
+			Detail:              "This operation is not supported for indexes.",
+		}
 	}
 	if d.RelationKind == catalog.ViewRelation {
 		return sqlstate.New("0A000", "view mutation is unsupported")
@@ -240,10 +286,22 @@ func GuardedCatalogRelation(d *catalog.Relation) bool {
 	if d == nil || d.RelationKind != catalog.CatalogRelation || d.Address().ClassID != ids.RelationClassID {
 		return false
 	}
-	if d.Address().ObjectID == ids.ForeignWrapperClassID || d.Address().ObjectID == pgcatalog.StatisticExtOID || d.Address().ObjectID == pgcatalog.PartitionedTableOID {
+	if d.Address().ObjectID == ids.ForeignWrapperClassID ||
+		d.Address().ObjectID == pgcatalog.StatisticExtOID ||
+		d.Address().ObjectID == pgcatalog.PartitionedTableOID {
 		return true
 	}
-	return d.Address().ObjectID == 2610 || d.Address().ObjectID == pgcatalog.AggregateOID || d.Address().ObjectID == pgcatalog.AMOID || d.Address().ObjectID == 2602 || d.Address().ObjectID == 2603 || d.Address().ObjectID == 2753 || d.Address().ObjectID == pgcatalog.TypeOID || d.Address().ObjectID == pgcatalog.TSParserOID || d.Address().ObjectID == pgcatalog.TSConfigOID || d.Address().ObjectID == pgcatalog.TSConfigMapOID || d.Address().ObjectID == pgcatalog.TransformOID
+	return d.Address().ObjectID == 2610 ||
+		d.Address().ObjectID == pgcatalog.AggregateOID ||
+		d.Address().ObjectID == pgcatalog.AMOID ||
+		d.Address().ObjectID == 2602 ||
+		d.Address().ObjectID == 2603 ||
+		d.Address().ObjectID == 2753 ||
+		d.Address().ObjectID == pgcatalog.TypeOID ||
+		d.Address().ObjectID == pgcatalog.TSParserOID ||
+		d.Address().ObjectID == pgcatalog.TSConfigOID ||
+		d.Address().ObjectID == pgcatalog.TSConfigMapOID ||
+		d.Address().ObjectID == pgcatalog.TransformOID
 }
 
 // Reachability is independent of catalog binding and precedes relation admission.

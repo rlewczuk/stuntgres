@@ -144,7 +144,11 @@ func (p *RoutineProgram) ValidateAction(view catalog.Read, i int) error {
 	}
 	return validateRoutineCapture(action, p.actionDependencies[i], view)
 }
-func (p *RoutineProgram) Rebind(view catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, remap *catalog.RoutineRemap) (catalog.RoutineProgram, error) {
+func (p *RoutineProgram) Rebind(
+	view catalog.Read,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	remap *catalog.RoutineRemap,
+) (catalog.RoutineProgram, error) {
 	if err := p.validateDependencySet(); err != nil {
 		return nil, err
 	}

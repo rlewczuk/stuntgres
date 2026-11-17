@@ -14,7 +14,14 @@ func (c *dumpCollection) captureGin(ctx context.Context) error {
 		if !ok || target.SQLIndex == nil || target.SQLIndex.Method != catalog.GinMethod || temporaryDumpObject(c.source.State, target) {
 			continue
 		}
-		record, err := index.CaptureGinSplit(ctx, c.OriginalCatalog, target, c.source.IndexRoots[target.Address()], c.source.Relations[target.SQLIndex.Parent], c.source.Frontier)
+		record, err := index.CaptureGinSplit(
+			ctx,
+			c.OriginalCatalog,
+			target,
+			c.source.IndexRoots[target.Address()],
+			c.source.Relations[target.SQLIndex.Parent],
+			c.source.Frontier,
+		)
 		if err != nil {
 			return err
 		}

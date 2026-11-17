@@ -16,7 +16,11 @@ type DatetimeJustifyPlan struct {
 }
 
 func BindDatetimeJustify(name string, input, result *Descriptor) (DatetimeJustifyPlan, error) {
-	if (name != "justify_days" && name != "justify_hours" && name != "justify_interval") || input == nil || result == nil || input.ID() != Interval || result.ID() != Interval {
+	if (name != "justify_days" && name != "justify_hours" && name != "justify_interval") ||
+		input == nil ||
+		result == nil ||
+		input.ID() != Interval ||
+		result.ID() != Interval {
 		return DatetimeJustifyPlan{}, fmt.Errorf("invalid interval justification plan")
 	}
 	return DatetimeJustifyPlan{name, input, result}, nil

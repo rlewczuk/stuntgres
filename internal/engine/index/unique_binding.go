@@ -99,7 +99,11 @@ func SameRelationRowShape(a, b *catalog.Relation) bool {
 	}
 	for i, column := range a.Columns {
 		other := b.Columns[i]
-		if a.Attributes[i] != b.Attributes[i] || column.Name != other.Name || !analyze.SameStatementUsage(column.Usage, other.Usage) || column.Nullable != other.Nullable || column.NullabilityKnown != other.NullabilityKnown {
+		if a.Attributes[i] != b.Attributes[i] ||
+			column.Name != other.Name ||
+			!analyze.SameStatementUsage(column.Usage, other.Usage) ||
+			column.Nullable != other.Nullable ||
+			column.NullabilityKnown != other.NullabilityKnown {
 			return false
 		}
 	}
@@ -111,8 +115,14 @@ func SameRelationRowShape(a, b *catalog.Relation) bool {
 // consumed programs and the write authority.
 func BuildUniqueWriteBinding(ref ids.ObjectRef, parent *catalog.Relation, view catalog.Read) (*UniqueWriteBinding, error) {
 	var err error
-	b := &UniqueWriteBinding{Ref: ref, Parent: parent, Catalog: view.State(),
-		ConstraintEffectsRelevant: slices.ContainsFunc(parent.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return !f.NotEnforced }) || len(parent.Constraints.Exclusion) != 0 || slices.ContainsFunc(parent.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable })}
+	b := &UniqueWriteBinding{
+		Ref:     ref,
+		Parent:  parent,
+		Catalog: view.State(),
+		ConstraintEffectsRelevant: slices.ContainsFunc(parent.Constraints.ForeignKeys, func(f catalog.ForeignKeyConstraint) bool { return !f.NotEnforced }) ||
+			len(parent.Constraints.Exclusion) != 0 ||
+			slices.ContainsFunc(parent.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Deferrable }),
+	}
 	var indexes []*catalog.Relation
 	var checkedNonunique []*catalog.Relation
 	for _, idx := range view.Relations() {

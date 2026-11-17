@@ -49,7 +49,12 @@ func ProcessXSLT(ctx context.Context, source, stylesheet, params string) (xsltRe
 	}
 	var diagnostics []Diagnostic
 	read := func(input string, stage xsltStage) (*document, error) {
-		_, d, events, err := parseConfigured(ctx, input, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true})
+		_, d, events, err := parseConfigured(
+			ctx,
+			input,
+			Options{Mode: Document, InputKind: rawMemory},
+			parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, legacyDiagnostics: true, xsltReader: true},
+		)
 		for _, event := range events {
 			p := parser{ctx: ctx}
 			diagnostics = checkedAppend(&p, diagnostics, event)

@@ -45,5 +45,12 @@ func (n SQLRoutineExpr) Retag(info expr.Info, children []expr.Expr, changed bool
 	if err != nil {
 		return nil, false, err
 	}
-	return next, changed || next.InputCollation != n.InputCollation || next.Usage != n.Usage || next.CollationExplicit != n.CollationExplicit || next.CollationConflict != n.CollationConflict || next.CollationLeft != n.CollationLeft || next.CollationRight != n.CollationRight || next.CollationConflictPos != n.CollationConflictPos, nil
+	return next, changed ||
+		next.InputCollation != n.InputCollation ||
+		next.Usage != n.Usage ||
+		next.CollationExplicit != n.CollationExplicit ||
+		next.CollationConflict != n.CollationConflict ||
+		next.CollationLeft != n.CollationLeft ||
+		next.CollationRight != n.CollationRight ||
+		next.CollationConflictPos != n.CollationConflictPos, nil
 }

@@ -31,7 +31,21 @@ func (n HstoreArray) Rereference(operands expr.ReferenceOperands, reference ids.
 }
 
 func (e HstoreArray) Validate() error {
-	if e.Arg == nil || !e.Formal.IsHstore() || e.Arg.ResultUsage().Type != e.Formal || e.Usage.Type == nil || e.Usage.Type.ID() != 1009 || !e.Usage.Type.IsArray() || e.Usage.Type.Element().ID() != sqltype.Text || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || e.Member != 3 && e.Member != 4 || e.Matrix != (e.Member == 4) {
+	if e.Arg == nil ||
+		!e.Formal.IsHstore() ||
+		e.Arg.ResultUsage().Type != e.Formal ||
+		e.Usage.Type == nil ||
+		e.Usage.Type.ID() != 1009 ||
+		!e.Usage.Type.IsArray() ||
+		e.Usage.Type.Element().ID() != sqltype.Text ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" ||
+		e.Member != 3 && e.Member != 4 ||
+		e.Matrix != (e.Member == 4) {
 		return fmt.Errorf("stuntgres: invalid installed hstore array call")
 	}
 	return nil
@@ -64,7 +78,11 @@ func (e HstoreArray) Eval(c expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	if e.RoutineReference != nil {
-		body, err := c.FunctionEnterRoutine(e.RoutineReference, e.RoutineRecipeReference, expr.RoutineBodyInputs{HasNull: value.IsNull(), Count: 1, First: value.Type(), Occurrence: e.Occurrence, Source: e.Source})
+		body, err := c.FunctionEnterRoutine(
+			e.RoutineReference,
+			e.RoutineRecipeReference,
+			expr.RoutineBodyInputs{HasNull: value.IsNull(), Count: 1, First: value.Type(), Occurrence: e.Occurrence, Source: e.Source},
+		)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -85,11 +103,26 @@ func (e HstoreArray) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool,
 }
 func (e HstoreArray) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreArray)
-	return ok && e.Formal == o.Formal && e.Matrix == o.Matrix && e.Ref == o.Ref && e.Member == o.Member && e.RoutineReference == o.RoutineReference && same(e.Arg, o.Arg)
+	return ok &&
+		e.Formal == o.Formal &&
+		e.Matrix == o.Matrix &&
+		e.Ref == o.Ref &&
+		e.Member == o.Member &&
+		e.RoutineReference == o.RoutineReference &&
+		same(e.Arg, o.Arg)
 }
 func (e HstoreArray) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "HstoreArray " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}}, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "HstoreArray " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}},
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

@@ -16,7 +16,11 @@ func SameStatementUsage(a, b sqltype.Usage) bool {
 	}
 	// Parameter contracts retain exact occurrence shape, unlike public results.
 	if sqltype.OccurrenceRecordArray(a.Type) || sqltype.OccurrenceRecordArray(b.Type) {
-		return sqltype.OccurrenceRecordArray(a.Type) && sqltype.OccurrenceRecordArray(b.Type) && a.Typmod == b.Typmod && a.Collation == b.Collation && SameStatementUsage(a.Type.Element().Usage(), b.Type.Element().Usage())
+		return sqltype.OccurrenceRecordArray(a.Type) &&
+			sqltype.OccurrenceRecordArray(b.Type) &&
+			a.Typmod == b.Typmod &&
+			a.Collation == b.Collation &&
+			SameStatementUsage(a.Type.Element().Usage(), b.Type.Element().Usage())
 	}
 	if a.Type.ID() == 2249 && a.Type.IsComposite() || b.Type.ID() == 2249 && b.Type.IsComposite() {
 		if !a.Type.IsComposite() || !b.Type.IsComposite() || a.Type.ID() != b.Type.ID() || a.Type.CompositeLen() != b.Type.CompositeLen() {
@@ -138,7 +142,16 @@ func RefreshableTemporal(c TemporalConstant) bool {
 		id = t.ID()
 	}
 	switch id {
-	case sqltype.Date, sqltype.Time, sqltype.Timetz, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval, sqltype.DateRange, sqltype.TimestampRange, sqltype.TimestamptzRange, sqltype.Regrole:
+	case sqltype.Date,
+		sqltype.Time,
+		sqltype.Timetz,
+		sqltype.Timestamp,
+		sqltype.Timestamptz,
+		sqltype.Interval,
+		sqltype.DateRange,
+		sqltype.TimestampRange,
+		sqltype.TimestamptzRange,
+		sqltype.Regrole:
 		return true
 	}
 	return false

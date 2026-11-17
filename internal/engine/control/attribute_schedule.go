@@ -146,7 +146,14 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		plan := &attributeSchedule{relations: component, simulation: simulation, models: make(map[ids.ObjectAddress]*catalog.Relation), creates: make(map[ids.ObjectAddress]attributeOperation), events: make(map[dump.Event]attributeOperation), columns: make(map[attributeSlot]dump.Event)}
+		plan := &attributeSchedule{
+			relations:  component,
+			simulation: simulation,
+			models:     make(map[ids.ObjectAddress]*catalog.Relation),
+			creates:    make(map[ids.ObjectAddress]attributeOperation),
+			events:     make(map[dump.Event]attributeOperation),
+			columns:    make(map[attributeSlot]dump.Event),
+		}
 		for _, model := range models {
 			plan.models[model.Address()] = model
 		}
@@ -290,7 +297,9 @@ func (s *dumpScript) stagedTableCreateSQL(ctx context.Context, t *table.DumpRela
 				return "", err
 			}
 		} else {
-			line.WriteString(catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{t.Descriptor.Address(), number}]) + " " + s.retiredAttributeType(t.Descriptor, number))
+			line.WriteString(
+				catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{t.Descriptor.Address(), number}]) + " " + s.retiredAttributeType(t.Descriptor, number),
+			)
 		}
 	}
 	line.WriteString(")")
@@ -330,7 +339,9 @@ func emitDumpAttributeConstruction(ctx context.Context, s *dumpScript, w *dumpWr
 			return err
 		}
 	} else {
-		line.WriteString(catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{op.Relation, op.Number}]) + " " + s.retiredAttributeType(t.Descriptor, op.Number))
+		line.WriteString(
+			catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{op.Relation, op.Number}]) + " " + s.retiredAttributeType(t.Descriptor, op.Number),
+		)
 	}
 	line.WriteString(";\n")
 	return s.emitBound(w, castConsumer{Event: event}, line.String())

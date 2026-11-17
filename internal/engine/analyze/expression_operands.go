@@ -57,7 +57,13 @@ func (b *Binder) AnalyzeArgument(raw parser.Expr, request functions.AnalysisRequ
 	if request.Intent == functions.TypeInquiryArgument && b.Clause.selectedTypeInquiryStringIO != nil {
 		procedure := b.Clause.selectedProcedure
 		slot, ok := raw.(parser.ParameterExpr)
-		if procedure == nil || procedure.Builtin == nil || procedure.Builtin.Identity.ID != 1619 || procedure.Builtin.Providers&functions.CatalogRoutineProvider == 0 || !ok || slot.Number != -1 || len(b.Clause.SelectedOperatorArgs) != 1 {
+		if procedure == nil ||
+			procedure.Builtin == nil ||
+			procedure.Builtin.Identity.ID != 1619 ||
+			procedure.Builtin.Providers&functions.CatalogRoutineProvider == 0 ||
+			!ok ||
+			slot.Number != -1 ||
+			len(b.Clause.SelectedOperatorArgs) != 1 {
 			return functions.Argument{}, fmt.Errorf("stuntgres: invalid selected unknown IO authority")
 		}
 		operand.Node, err = b.Bind(raw, ExpressionPolicy{Context: ProjectionContext})
@@ -86,7 +92,11 @@ func (b *Binder) AnalyzeArgument(raw parser.Expr, request functions.AnalysisRequ
 		witness := b.Clause.selectedTypeInquiryUnknown
 		procedure := b.Clause.selectedProcedure
 		original, private := b.OriginalArgument(raw)
-		if procedure == nil || procedure.Builtin == nil || procedure.Builtin.Identity.ID != 1619 || procedure.Builtin.Providers&functions.CatalogRoutineProvider == 0 || !reflect.DeepEqual(original, witness.Raw) {
+		if procedure == nil ||
+			procedure.Builtin == nil ||
+			procedure.Builtin.Identity.ID != 1619 ||
+			procedure.Builtin.Providers&functions.CatalogRoutineProvider == 0 ||
+			!reflect.DeepEqual(original, witness.Raw) {
 			return functions.Argument{}, fmt.Errorf("stuntgres: invalid selected unknown input authority")
 		}
 		if private {
@@ -418,13 +428,41 @@ func (b *Binder) comparisonOperandPolicy(raw parser.Expr, policy ExpressionPolic
 			}
 			switch target.Type.ID() {
 			case sqltype.Unknown, 2276, 2283, 2776, 5077, 5079:
-				return ComparisonOperand{raw: annotation.Child, typeInquiryUnknown: functions.TypeInquiryUnknownArgument{Literal: literal, CastType: target.Type, Raw: annotation}}, nil
+				return ComparisonOperand{
+					raw:                annotation.Child,
+					typeInquiryUnknown: functions.TypeInquiryUnknownArgument{Literal: literal, CastType: target.Type, Raw: annotation},
+				}, nil
 			}
 		}
 	}
 	switch raw.(type) {
 	case parser.InListExpr, parser.ArrayComparisonExpr:
-	case parser.RowExpr, parser.FieldExpr, parser.StarExpr, parser.CurrentDateTimeExpr, parser.IdentityExpr, parser.ColumnExpr, parser.ParameterExpr, parser.LiteralExpr, parser.TypedLiteralExpr, parser.CastExpr, parser.CollateExpr, parser.TimeZoneExpr, parser.OperatorExpr, parser.CallExpr, parser.RegclassExpr, parser.ArrayExpr, parser.SubscriptExpr, parser.FunctionExpr, parser.AggregateExpr, parser.GroupingExpr, parser.CaseExpr, parser.ConditionalExpr, parser.LogicalExpr, parser.PredicateExpr, parser.IndexSubqueryExpr, parser.SubqueryExpr:
+	case parser.RowExpr,
+		parser.FieldExpr,
+		parser.StarExpr,
+		parser.CurrentDateTimeExpr,
+		parser.IdentityExpr,
+		parser.ColumnExpr,
+		parser.ParameterExpr,
+		parser.LiteralExpr,
+		parser.TypedLiteralExpr,
+		parser.CastExpr,
+		parser.CollateExpr,
+		parser.TimeZoneExpr,
+		parser.OperatorExpr,
+		parser.CallExpr,
+		parser.RegclassExpr,
+		parser.ArrayExpr,
+		parser.SubscriptExpr,
+		parser.FunctionExpr,
+		parser.AggregateExpr,
+		parser.GroupingExpr,
+		parser.CaseExpr,
+		parser.ConditionalExpr,
+		parser.LogicalExpr,
+		parser.PredicateExpr,
+		parser.IndexSubqueryExpr,
+		parser.SubqueryExpr:
 	case parser.SQLJSONExpr, parser.SQLJSONQueryExpr, parser.JSONPredicateExpr:
 	case parser.XMLParseExpr, parser.XMLSerializeExpr, parser.XMLDocumentPredicateExpr, parser.XMLConstructExpr:
 	case parser.MergeActionExpr:

@@ -63,7 +63,12 @@ func (c *Journal) observeSecurityLabelObjects(base *catalog.State, candidate *ca
 
 // ObserveSecurityLabelPredecessor transfers only catalog reads, not the actual
 // decision's subject, phase, policy or permission result, into a TX journal.
-func (c *Journal) ObserveSecurityLabelPredecessor(committed *catalog.State, key catalog.SecurityLabelKey, record *catalog.SecurityLabelRecord, object catalog.Descriptor) error {
+func (c *Journal) ObserveSecurityLabelPredecessor(
+	committed *catalog.State,
+	key catalog.SecurityLabelKey,
+	record *catalog.SecurityLabelRecord,
+	object catalog.Descriptor,
+) error {
 	address := key.Object
 	address.SubID = 0
 	if committed == nil || committed.Get(address) != object || committed.SecurityLabel(key) != record {

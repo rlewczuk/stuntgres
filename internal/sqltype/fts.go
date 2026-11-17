@@ -70,7 +70,9 @@ func (d *Descriptor) ftsInput(ctx context.Context, text string, input InputEnvir
 	return v, nil
 }
 func (v Value) validFTS() bool {
-	return v.typ != nil && ((v.typ.BaseType().id == TSVector && v.ftsVector.Valid() && v.ftsQuery == nil) || (v.typ.BaseType().id == TSQuery && v.ftsQuery.Valid() && v.ftsVector == nil))
+	return v.typ != nil &&
+		((v.typ.BaseType().id == TSVector && v.ftsVector.Valid() && v.ftsQuery == nil) ||
+			(v.typ.BaseType().id == TSQuery && v.ftsQuery.Valid() && v.ftsVector == nil))
 }
 func (d *Descriptor) ftsOutput(v Value) (string, error) {
 	if v.typ != d || v.null || !v.validFTS() {

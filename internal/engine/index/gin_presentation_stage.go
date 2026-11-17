@@ -56,7 +56,10 @@ func CaptureGinPresentationKeys(ctx context.Context, before, after catalog.Read)
 	return updates, ctx.Err()
 }
 func ginPresentationChanged(before, after catalog.Read, class, family, input uint32) bool {
-	for _, a := range [...]ids.ObjectAddress{{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class)}, {ClassID: ids.OperatorFamilyClassID, ObjectID: ids.OID(family)}} {
+	for _, a := range [...]ids.ObjectAddress{
+		{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class)},
+		{ClassID: ids.OperatorFamilyClassID, ObjectID: ids.OID(family)},
+	} {
 		if before.Get(a) != after.Get(a) {
 			return true
 		}

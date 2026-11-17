@@ -83,7 +83,10 @@ func (s *dumpScript) prepareHostReplay() error {
 				registered, present bool
 			}{{conversion.FromName, conversion.FromSQL != nil, present[0]}, {conversion.ToName, conversion.ToSQL != nil, present[1]}} {
 				if d.registered && !d.present {
-					s.providers.hostConverterDrops = append(s.providers.hostConverterDrops, "DROP FUNCTION IF EXISTS "+hostQualified(d.name)+"(pg_catalog.internal) CASCADE;\n")
+					s.providers.hostConverterDrops = append(
+						s.providers.hostConverterDrops,
+						"DROP FUNCTION IF EXISTS "+hostQualified(d.name)+"(pg_catalog.internal) CASCADE;\n",
+					)
 				}
 			}
 			if !conversion.Bootstrap {
@@ -99,7 +102,9 @@ func (s *dumpScript) prepareHostReplay() error {
 					if !ok || catalog.HostLogicalType(typ.SQLType) != conversion.Type {
 						continue
 					}
-					pair := view.Get(view.NameAddress(ids.NameKey{ClassID: ids.TransformClassID, Name: fmt.Sprintf("%d,%d", typ.Address().ObjectID, language.Address().ObjectID)}))
+					pair := view.Get(
+						view.NameAddress(ids.NameKey{ClassID: ids.TransformClassID, Name: fmt.Sprintf("%d,%d", typ.Address().ObjectID, language.Address().ObjectID)}),
+					)
 					if pair != nil {
 						continue
 					}
@@ -107,7 +112,16 @@ func (s *dumpScript) prepareHostReplay() error {
 					if !ok {
 						return fmt.Errorf("stuntgres: missing host pair type namespace")
 					}
-					absences.Pairs = append(absences.Pairs, hostroutine.PairAbsence{Provider: runtime.Provider(), ABI: runtime.ABI(), Language: language.Name(), Type: conversion.Type, SQLName: hostroutine.Name{Schema: ns.Name(), Name: typ.Name()}})
+					absences.Pairs = append(
+						absences.Pairs,
+						hostroutine.PairAbsence{
+							Provider: runtime.Provider(),
+							ABI:      runtime.ABI(),
+							Language: language.Name(),
+							Type:     conversion.Type,
+							SQLName:  hostroutine.Name{Schema: ns.Name(), Name: typ.Name()},
+						},
+					)
 				}
 			}
 		}

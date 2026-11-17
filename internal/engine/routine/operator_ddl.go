@@ -15,7 +15,13 @@ import (
 
 // collectOperatorOptions resolves surviving estimators and collects link names.
 // It changes only the caller's private descriptor, never the catalog stage.
-func collectOperatorOptions(h DDLHost, auth ddl.Authority, d *catalog.Operator, options []parser.OperatorOption, alter bool) (parser.ObjectName, parser.ObjectName, error) {
+func collectOperatorOptions(
+	h DDLHost,
+	auth ddl.Authority,
+	d *catalog.Operator,
+	options []parser.OperatorOption,
+	alter bool,
+) (parser.ObjectName, parser.ObjectName, error) {
 	var comm, neg parser.ObjectName
 	var restriction, join *parser.OperatorOption
 	for i := range options {
@@ -131,7 +137,13 @@ func StageCreateOperator(h DDLHost, auth ddl.Authority, s *parser.CreateOperator
 		return sqlstate.New("42P13", "operator argument types must be specified")
 	}
 	if r == 0 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "operator right argument type must be specified", Detail: "Postfix operators are not supported."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P13",
+			Message:             "operator right argument type must be specified",
+			Detail:              "Postfix operators are not supported.",
+		}
 	}
 	if err = checkOperatorArgumentUsage(h, auth, l); err != nil {
 		return err
@@ -152,7 +164,16 @@ func StageCreateOperator(h DDLHost, auth ddl.Authority, s *parser.CreateOperator
 		return err
 	}
 	symbol := s.Name.Parts[len(s.Name.Parts)-1].Text
-	next := catalog.Operator{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID}, ObjectNamespace: ns.Address, ObjectName: symbol, Left: l, Right: r, Owner: view.State.CurrentUser, Result: implementation.Result, Function: implementation.Address().ObjectID}
+	next := catalog.Operator{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.OperatorClassID},
+		ObjectNamespace: ns.Address,
+		ObjectName:      symbol,
+		Left:            l,
+		Right:           r,
+		Owner:           view.State.CurrentUser,
+		Result:          implementation.Result,
+		Function:        implementation.Address().ObjectID,
+	}
 	// DefineOperator resolves surviving estimators before OperatorCreate checks
 	// the name, parameter combinations, and only then duplicate/shell ownership.
 	comm, neg, err := collectOperatorOptions(h, auth, &next, s.Options, false)

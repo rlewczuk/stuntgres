@@ -44,7 +44,12 @@ func (provider *earthdistanceProvider) VisitProcedureDependencies(v catalog.Read
 	}
 	base := domain.SQLType.DomainBase().Type
 	cube, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.ID())})
-	if !ok || cube.SQLType == nil || !cube.SQLType.IsCube() || !cube.Origin.Valid(cube.Address()) || cube.Origin.Installation.Implementation != StockCube || cube.Origin.Declaration != 0 {
+	if !ok ||
+		cube.SQLType == nil ||
+		!cube.SQLType.IsCube() ||
+		!cube.Origin.Valid(cube.Address()) ||
+		cube.Origin.Installation.Implementation != StockCube ||
+		cube.Origin.Declaration != 0 {
 		return true
 	}
 	members := cube.Origin.Installation.Members

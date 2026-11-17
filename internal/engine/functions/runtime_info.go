@@ -87,7 +87,10 @@ func bindRuntimeInfo(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 				}
 				return nil, failure
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -164,7 +167,9 @@ func (n LoadedModules) Validate() error {
 	return nil
 }
 func (n CurrentLogfile) Validate() error {
-	if n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Text || n.Format != nil && (n.Format.ResultUsage().Type == nil || n.Format.ResultUsage().Type.ID() != sqltype.Text) {
+	if n.Usage.Type == nil ||
+		n.Usage.Type.ID() != sqltype.Text ||
+		n.Format != nil && (n.Format.ResultUsage().Type == nil || n.Format.ResultUsage().Type.ID() != sqltype.Text) {
 		return fmt.Errorf("stuntgres: invalid current logfile signature")
 	}
 	return nil
@@ -208,7 +213,13 @@ func (n CurrentLogfile) Eval(ctx expr.Context) (sqltype.Value, error) {
 				return sqltype.Value{}, err
 			}
 			if format != "stderr" && format != "csvlog" && format != "jsonlog" {
-				return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "log format \"" + format + "\" is not supported", Hint: "The supported log formats are \"stderr\", \"csvlog\", and \"jsonlog\"."}
+				return sqltype.Value{}, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22023",
+					Message:             "log format \"" + format + "\" is not supported",
+					Hint:                "The supported log formats are \"stderr\", \"csvlog\", and \"jsonlog\".",
+				}
 			}
 		}
 	}

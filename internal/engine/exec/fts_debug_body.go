@@ -67,7 +67,9 @@ func AdmitDebugCatalogBody(c *Context, outer *catalog.Procedure) error {
 			}
 			indices[i] = index
 		}
-		if err = auth.Check(access.Requirement{Object: reference, Privileges: authorization.SelectPrivilege, ColumnDemand: true, Columns: indices[:table.count]}); err != nil {
+		if err = auth.Check(
+			access.Requirement{Object: reference, Privileges: authorization.SelectPrivilege, ColumnDemand: true, Columns: indices[:table.count]},
+		); err != nil {
 			return err
 		}
 	}

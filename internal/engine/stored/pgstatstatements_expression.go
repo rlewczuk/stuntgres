@@ -13,7 +13,9 @@ import (
 )
 
 func ValidateInstalledPgStatStatements(n plan.InstalledPgStatStatementsExpr, v catalog.Read) error {
-	if n.Procedure == nil || n.RoutineReference != n.Procedure || !n.InfoOnly && (n.ShowText == nil || n.ShowText.ResultUsage().Type == nil || n.ShowText.ResultUsage().Type.ID() != sqltype.Bool) {
+	if n.Procedure == nil ||
+		n.RoutineReference != n.Procedure ||
+		!n.InfoOnly && (n.ShowText == nil || n.ShowText.ResultUsage().Type == nil || n.ShowText.ResultUsage().Type.ID() != sqltype.Bool) {
 		return fmt.Errorf("stuntgres: invalid statement statistics expression")
 	}
 	current, _, err := currentInstalledProcedure(v, n.Ref, n.Procedure)
@@ -57,7 +59,10 @@ func pgStatStatementsRecipe(raw parser.Expr) bool {
 func (v *View) pgStatStatementsRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath) (*catalog.Procedure, error) {
 	ref, exists := v.routineRefs[path]
 	consumer, _ := read.Relation(v.consumer)
-	if !exists || ref.Address.ClassID != ids.ProcedureClassID || !ViewReferenceValid(read, consumer, ref) || ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
+	if !exists ||
+		ref.Address.ClassID != ids.ProcedureClassID ||
+		!ViewReferenceValid(read, consumer, ref) ||
+		ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
 		return nil, fmt.Errorf("stuntgres: stale frozen statement statistics reference")
 	}
 	procedure, ok := read.Procedure(ref.Address)

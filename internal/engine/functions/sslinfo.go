@@ -57,7 +57,11 @@ func (n SSLInfo) Validate() error {
 		}
 		for i, name := range [3]string{"name", "value", "critical"} {
 			field := n.Usage.Type.CompositeMember(i)
-			if field.Attribute != int32(i+1) || field.Name != name || !field.Usage.Valid() || field.Usage != field.Usage.Type.Usage() || field.Usage.Type.ID() != [3]sqltype.ID{sqltype.Text, sqltype.Text, sqltype.Bool}[i] {
+			if field.Attribute != int32(i+1) ||
+				field.Name != name ||
+				!field.Usage.Valid() ||
+				field.Usage != field.Usage.Type.Usage() ||
+				field.Usage.Type.ID() != [3]sqltype.ID{sqltype.Text, sqltype.Text, sqltype.Bool}[i] {
 				return fmt.Errorf("stuntgres: invalid sslinfo OUT shape")
 			}
 		}

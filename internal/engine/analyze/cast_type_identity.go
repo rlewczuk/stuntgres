@@ -27,7 +27,14 @@ func (b *Binder) resolveCastIdentity(raw parser.TypeName, source *sqltype.Descri
 	if err != nil {
 		return sqltype.Usage{}, err
 	}
-	return ResolveTypeName(raw, name, object, path, TypeNameInput{Catalog: auth.ReadCatalog(), Definition: b.Host.DefinitionOf(auth), CastSource: source}, TypeNameOperation{Warn: b.Host.EmitWarning})
+	return ResolveTypeName(
+		raw,
+		name,
+		object,
+		path,
+		TypeNameInput{Catalog: auth.ReadCatalog(), Definition: b.Host.DefinitionOf(auth), CastSource: source},
+		TypeNameOperation{Warn: b.Host.EmitWarning},
+	)
 }
 
 func recordCastPassthrough(source, target *sqltype.Descriptor) bool {
@@ -45,7 +52,11 @@ func (b *Binder) typeNameCallable(name parser.ObjectName) bool {
 		return false
 	}
 	for i := range path.Count() {
-		if catalog.DefinitionLookupAt(auth.ReadCatalog(), b.Host.DefinitionOf(auth), ids.NameKey{ClassID: ids.TypeClassID, Namespace: path.At(i), Name: name.Parts[len(name.Parts)-1].Text}) != (ids.ObjectAddress{}) {
+		if catalog.DefinitionLookupAt(
+			auth.ReadCatalog(),
+			b.Host.DefinitionOf(auth),
+			ids.NameKey{ClassID: ids.TypeClassID, Namespace: path.At(i), Name: name.Parts[len(name.Parts)-1].Text},
+		) != (ids.ObjectAddress{}) {
 			return true
 		}
 	}

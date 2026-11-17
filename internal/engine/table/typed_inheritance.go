@@ -112,7 +112,11 @@ func TypedPropagationOrder(view catalog.Read, source ids.ObjectAddress) []*catal
 	return ordered
 }
 
-func TypedInheritedActions(view catalog.Read, old *catalog.Relation, forced map[ids.ObjectAddress]map[int32]bool) ([]typedef.TypedColumnAction, map[int32]string, *catalog.TableInheritance, error) {
+func TypedInheritedActions(
+	view catalog.Read,
+	old *catalog.Relation,
+	forced map[ids.ObjectAddress]map[int32]bool,
+) ([]typedef.TypedColumnAction, map[int32]string, *catalog.TableInheritance, error) {
 	graph := *old.Inheritance
 	graph.Columns = maps.Clone(graph.Columns)
 	graph.Checks = maps.Clone(graph.Checks)
@@ -146,7 +150,12 @@ func TypedInheritedActions(view catalog.Read, old *catalog.Relation, forced map[
 		graph.Columns[attribute] = provenance
 		if desired == nil {
 			if !provenance.Local {
-				actions = append(actions, typedef.TypedColumnAction{Action: parser.AlterTableAction{Action: parser.DropColumn, Column: parser.Identifier{Text: old.Columns[i].Name}, Mode: parser.DropCascade}})
+				actions = append(
+					actions,
+					typedef.TypedColumnAction{
+						Action: parser.AlterTableAction{Action: parser.DropColumn, Column: parser.Identifier{Text: old.Columns[i].Name}, Mode: parser.DropCascade},
+					},
+				)
 				delete(graph.Columns, attribute)
 			}
 			continue
@@ -160,7 +169,14 @@ func TypedInheritedActions(view catalog.Read, old *catalog.Relation, forced map[
 			if forceType {
 				dimensions = requestedDimensions
 			}
-			actions = append(actions, typedef.TypedColumnAction{Action: parser.AlterTableAction{Action: parser.AlterColumnType, Column: parser.Identifier{Text: old.Columns[i].Name}}, Usage: &usage, DeclaredDimensions: dimensions})
+			actions = append(
+				actions,
+				typedef.TypedColumnAction{
+					Action:             parser.AlterTableAction{Action: parser.AlterColumnType, Column: parser.Identifier{Text: old.Columns[i].Name}},
+					Usage:              &usage,
+					DeclaredDimensions: dimensions,
+				},
+			)
 		}
 	}
 	// New attributes merge with an existing local/sibling attribute by live name,
@@ -201,7 +217,14 @@ func TypedInheritedActions(view catalog.Read, old *catalog.Relation, forced map[
 			} else {
 				usage := member.Usage
 				pending[member.Name] = len(actions)
-				actions = append(actions, typedef.TypedColumnAction{Action: parser.AlterTableAction{Action: parser.AddColumn, Definition: &parser.Column{Name: member.Name}}, Usage: &usage, DeclaredDimensions: member.DeclaredDimensions})
+				actions = append(
+					actions,
+					typedef.TypedColumnAction{
+						Action:             parser.AlterTableAction{Action: parser.AddColumn, Definition: &parser.Column{Name: member.Name}},
+						Usage:              &usage,
+						DeclaredDimensions: member.DeclaredDimensions,
+					},
+				)
 			}
 		}
 	}

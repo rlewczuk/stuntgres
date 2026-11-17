@@ -60,7 +60,12 @@ func (t *foreignTranslator) translate(root plan.Node) (foreignTranslation, bool,
 		}
 		if t.first != nil {
 			a, b := t.first.Request, f.Request
-			if a.ServerOID != b.ServerOID || a.MappingOID != b.MappingOID || a.HandlerOID != b.HandlerOID || a.RoleOID != b.RoleOID || a.Role != b.Role || t.owner != occurrence.Owner {
+			if a.ServerOID != b.ServerOID ||
+				a.MappingOID != b.MappingOID ||
+				a.HandlerOID != b.HandlerOID ||
+				a.RoleOID != b.RoleOID ||
+				a.Role != b.Role ||
+				t.owner != occurrence.Owner {
 				return out, false, nil
 			}
 		} else {
@@ -239,7 +244,16 @@ func (t *foreignTranslator) translate(root plan.Node) (foreignTranslation, bool,
 		}
 		for _, group := range n.Grouping {
 			p := group.Procedure
-			if group.PrivateTree || group.Convert || group.RoutineRecipe != nil || p == nil || p.Builtin == nil || p.Builtin.Identity.Namespace != 11 || p.Builtin.Identity.ID != group.Routine.Address.ObjectID || p.Address() != group.Routine.Address || p.Volatility != expr.Immutable || p.Builtin.Volatility != expr.Immutable {
+			if group.PrivateTree ||
+				group.Convert ||
+				group.RoutineRecipe != nil ||
+				p == nil ||
+				p.Builtin == nil ||
+				p.Builtin.Identity.Namespace != 11 ||
+				p.Builtin.Identity.ID != group.Routine.Address.ObjectID ||
+				p.Address() != group.Routine.Address ||
+				p.Volatility != expr.Immutable ||
+				p.Builtin.Volatility != expr.Immutable {
 				return out, false, nil
 			}
 		}
@@ -260,7 +274,18 @@ func (t *foreignTranslator) translate(root plan.Node) (foreignTranslation, bool,
 		}
 		for _, call := range n.Calls {
 			procedure := call.Procedure
-			if procedure == nil || procedure.Builtin == nil || procedure.Builtin.Identity.Namespace != 11 || procedure.Builtin.Identity.ID != call.Routine.Address.ObjectID || procedure.Address() != call.Routine.Address || procedure.Volatility != expr.Immutable || procedure.Builtin.Volatility != expr.Immutable || call.RoutineRecipe != nil || len(call.Direct) != 0 || len(call.Order) != 0 || len(call.Distinct) != 0 || call.Filter != nil {
+			if procedure == nil ||
+				procedure.Builtin == nil ||
+				procedure.Builtin.Identity.Namespace != 11 ||
+				procedure.Builtin.Identity.ID != call.Routine.Address.ObjectID ||
+				procedure.Address() != call.Routine.Address ||
+				procedure.Volatility != expr.Immutable ||
+				procedure.Builtin.Volatility != expr.Immutable ||
+				call.RoutineRecipe != nil ||
+				len(call.Direct) != 0 ||
+				len(call.Order) != 0 ||
+				len(call.Distinct) != 0 ||
+				call.Filter != nil {
 				return out, false, nil
 			}
 			a := catalog.ForeignQueryAggregate{Namespace: "pg_catalog", RoutineOID: uint32(call.Routine.Address.ObjectID)}

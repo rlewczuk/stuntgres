@@ -31,7 +31,10 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 			return
 		}
 		if read.State() != nil {
-			if read.CatalogOwner() == nil || read.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != read.CatalogOwner().Principals.Principal(d.Owner.ID()) {
+			if read.CatalogOwner() == nil ||
+				read.CatalogOwner().Principals == nil ||
+				d.Owner.ID() == 0 ||
+				d.Owner != read.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 				failure = fmt.Errorf("stuntgres: foreign original routine descriptor")
 				return
 			}
@@ -43,7 +46,10 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 		}
 		found := false
 		for i, dependency := range dependencies {
-			if dependency.Ref.Address == d.Address() && dependency.Revision == d.Revision() && dependency.Purpose == purpose && (ref == (ids.ObjectRef{}) || ref == dependency.Ref) {
+			if dependency.Ref.Address == d.Address() &&
+				dependency.Revision == d.Revision() &&
+				dependency.Purpose == purpose &&
+				(ref == (ids.ObjectRef{}) || ref == dependency.Ref) {
 				matched[i] = true
 				found = true
 			}

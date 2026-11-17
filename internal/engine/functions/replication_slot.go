@@ -33,7 +33,13 @@ func slotSignature(k ReplicationSlotKind, arity int) (types [5]sqltype.ID, label
 	case SlotCreatePhysical:
 		return [5]sqltype.ID{sqltype.Name, sqltype.Bool, sqltype.Bool}, [5]string{"slot_name", "immediately_reserve", "temporary"}, 3, 1
 	case SlotCreateLogical:
-		return [5]sqltype.ID{sqltype.Name, sqltype.Name, sqltype.Bool, sqltype.Bool, sqltype.Bool}, [5]string{"slot_name", "plugin", "temporary", "twophase", "failover"}, 5, 2
+		return [5]sqltype.ID{
+			sqltype.Name,
+			sqltype.Name,
+			sqltype.Bool,
+			sqltype.Bool,
+			sqltype.Bool,
+		}, [5]string{"slot_name", "plugin", "temporary", "twophase", "failover"}, 5, 2
 	case SlotDrop:
 		return [5]sqltype.ID{sqltype.Name}, labels, 1, 1
 	case SlotCopyPhysical, SlotCopyLogical:
@@ -147,7 +153,12 @@ func bindReplicationSlot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		if kind == SlotAdvance {
 			second = "end_lsn"
 		}
-		result, err = sqltype.RecordShape([]sqltype.CompositeMember{{Attribute: 1, Name: "slot_name", Usage: b.Type(sqltype.Name).Usage()}, {Attribute: 2, Name: second, Usage: b.Type(sqltype.PgLSN).Usage()}})
+		result, err = sqltype.RecordShape(
+			[]sqltype.CompositeMember{
+				{Attribute: 1, Name: "slot_name", Usage: b.Type(sqltype.Name).Usage()},
+				{Attribute: 2, Name: second, Usage: b.Type(sqltype.PgLSN).Usage()},
+			},
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -178,7 +189,12 @@ func (n ReplicationSlot) Validate() error {
 	for i := range int(n.Arity) {
 		slot := int(n.Slots[i])
 		a := n.Args[i]
-		if slot >= count || seen[slot] || a == nil || a.ResultUsage().Type == nil || a.ResultUsage().Type.ID() != types[slot] || n.Labels[i] != "" && n.Labels[i] != labels[slot] {
+		if slot >= count ||
+			seen[slot] ||
+			a == nil ||
+			a.ResultUsage().Type == nil ||
+			a.ResultUsage().Type.ID() != types[slot] ||
+			n.Labels[i] != "" && n.Labels[i] != labels[slot] {
 			return fmt.Errorf("stuntgres: invalid replication slot operand")
 		}
 		seen[slot] = true

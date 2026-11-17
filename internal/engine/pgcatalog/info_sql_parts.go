@@ -39,7 +39,13 @@ func captureInfoSQLParts(in Input) ([][]sqltype.Value, error) {
 	character, characterOK := in.Catalog.LookupType(13246)
 	support, supportOK := in.Catalog.LookupType(13256)
 	varchar, varcharOK := in.Catalog.LookupType(sqltype.VarChar)
-	if !characterOK || !supportOK || !varcharOK || !character.IsDomain() || !support.IsDomain() || character.BaseType() != varchar || support.BaseType() != varchar {
+	if !characterOK ||
+		!supportOK ||
+		!varcharOK ||
+		!character.IsDomain() ||
+		!support.IsDomain() ||
+		character.BaseType() != varchar ||
+		support.BaseType() != varchar {
 		return nil, fmt.Errorf("stuntgres: invalid sql_parts domains")
 	}
 	for i, column := range in.Source.Columns {

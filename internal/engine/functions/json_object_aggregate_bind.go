@@ -57,7 +57,12 @@ func bindJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name p
 	if strict {
 		operation = AggregateJSONObjectStrict
 	}
-	call := AggregateCall{Provider: NewJSONObjectAggregate(usage, strict, unique), Arguments: []expr.Expr{args[0], args[1]}, Operation: operation, IncludeNulls: true}
+	call := AggregateCall{
+		Provider:     NewJSONObjectAggregate(usage, strict, unique),
+		Arguments:    []expr.Expr{args[0], args[1]},
+		Operation:    operation,
+		IncludeNulls: true,
+	}
 	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.ID(2276), sqltype.ID(2276))
 	if err != nil {
 		return nil, sqltype.Usage{}, err
@@ -68,7 +73,13 @@ func bindJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name p
 
 // resolveJSONObjectAggregateSignature is the signature and inference
 // analysis that ordinary and window calls share; it registers no aggregate.
-func resolveJSONObjectAggregateSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operands []Argument, types []string) ([2]expr.Expr, sqltype.Usage, error) {
+func resolveJSONObjectAggregateSignature(
+	b Binder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	operands []Argument,
+	types []string,
+) ([2]expr.Expr, sqltype.Usage, error) {
 	var args [2]expr.Expr
 	if len(raw.Args) > 100 {
 		return args, sqltype.Usage{}, aggregateLimitError(raw.Pos)
@@ -86,7 +97,9 @@ func resolveJSONObjectAggregateSignature(b Binder, raw parser.AggregateExpr, nam
 	}
 	for i, o := range operands {
 		arg := o.Expression
-		if literal, ok := o.Raw.(parser.LiteralExpr); ok && o.Usage.Type == nil && (literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue) {
+		if literal, ok := o.Raw.(parser.LiteralExpr); ok &&
+			o.Usage.Type == nil &&
+			(literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue) {
 			arg, err = finalizeOperand(b, o, b.Type(sqltype.Text))
 			if err != nil {
 				return args, sqltype.Usage{}, err

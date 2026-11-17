@@ -58,7 +58,11 @@ func (p CatalogProvider) validate(v catalog.Read, d catalog.Descriptor, declarat
 	var ext ids.ObjectAddress
 	switch d := d.(type) {
 	case *catalog.Extension:
-		if v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || v.Get(d.Address()) != d || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
+		if v.CatalogOwner() == nil ||
+			v.CatalogOwner().Principals == nil ||
+			v.Get(d.Address()) != d ||
+			d.Owner.ID() == 0 ||
+			d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 			return invalid()
 		}
 		implementation, registered := v.CatalogOwner().Extensions[d.Name()]

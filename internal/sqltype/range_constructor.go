@@ -19,7 +19,13 @@ func RangeFromValuesWithEnvironment(ctx context.Context, d *Descriptor, lower, u
 		return Value{}, err
 	}
 	if len(flags) != 2 || (flags[0] != '[' && flags[0] != '(') || (flags[1] != ']' && flags[1] != ')') {
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "invalid range bound flags", Hint: `Valid values are "[]", "[)", "(]", and "()".`}
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42601",
+			Message:             "invalid range bound flags",
+			Hint:                `Valid values are "[]", "[)", "(]", and "()".`,
+		}
 	}
 	var bits uint8
 	if flags[0] == '[' {

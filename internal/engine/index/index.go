@@ -165,14 +165,25 @@ func ValidateIndexDefinition(view catalog.Read, index *catalog.Relation) error {
 // its current routine declaration may legitimately be STABLE or VOLATILE.
 func validateIndexStructure(view catalog.Read, index *catalog.Relation) (*catalog.Relation, error) {
 	d := index.SQLIndex
-	if d == nil || len(d.Keys) == 0 || len(d.Keys)+len(d.Include) > 32 || len(index.Columns) != len(d.Keys)+len(d.Include) || d.Parent.SubID != 0 || index.Sequence != nil || index.View != nil {
+	if d == nil ||
+		len(d.Keys) == 0 ||
+		len(d.Keys)+len(d.Include) > 32 ||
+		len(index.Columns) != len(d.Keys)+len(d.Include) ||
+		d.Parent.SubID != 0 ||
+		index.Sequence != nil ||
+		index.View != nil {
 		return nil, fmt.Errorf("stuntgres: invalid index definition")
 	}
 	if d.Valid && (!d.Ready || !d.Live) || d.Ready && !d.Live {
 		return nil, fmt.Errorf("stuntgres: invalid index publication state")
 	}
 	parent, ok := view.Relation(d.Parent)
-	if !ok || (parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.MaterializedViewRelation && parent.RelationKind != catalog.PartitionedRelation) || parent.Owner != index.Owner || parent.Namespace() != index.Namespace() {
+	if !ok ||
+		(parent.RelationKind != catalog.TableRelation &&
+			parent.RelationKind != catalog.MaterializedViewRelation &&
+			parent.RelationKind != catalog.PartitionedRelation) ||
+		parent.Owner != index.Owner ||
+		parent.Namespace() != index.Namespace() {
 		return nil, fmt.Errorf("stuntgres: invalid index parent")
 	}
 	if d.Constraint != nil {
@@ -187,7 +198,12 @@ func validateIndexStructure(view catalog.Read, index *catalog.Relation) (*catalo
 		return nil, err
 	}
 	if p := d.Predicate; p != nil {
-		if p.Definition == nil || p.Execution == nil || p.Definition.ResultUsage() != p.Execution.ResultUsage() || p.Execution.ResultUsage().Type == nil || p.Execution.ResultUsage().Type.ID() != sqltype.Bool || !slices.Equal(p.Attributes, parent.Attributes) {
+		if p.Definition == nil ||
+			p.Execution == nil ||
+			p.Definition.ResultUsage() != p.Execution.ResultUsage() ||
+			p.Execution.ResultUsage().Type == nil ||
+			p.Execution.ResultUsage().Type.ID() != sqltype.Bool ||
+			!slices.Equal(p.Attributes, parent.Attributes) {
 			return nil, fmt.Errorf("stuntgres: invalid index predicate")
 		}
 	}
@@ -345,7 +361,13 @@ func (o Ordering) Sort(ctx context.Context, entries []storage.IndexEntry) error 
 	return nil
 }
 
-func BuildIndexRoot(evaluation *exec.Context, parent *catalog.Relation, d *catalog.IndexDefinition, store *storage.Relation, capture *BuildCapture) (*storage.IndexRoot, error) {
+func BuildIndexRoot(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	d *catalog.IndexDefinition,
+	store *storage.Relation,
+	capture *BuildCapture,
+) (*storage.IndexRoot, error) {
 	if d.Method == catalog.HashMethod {
 		return BuildHashIndexRoot(evaluation, parent, d, store, true, capture)
 	}
@@ -362,7 +384,13 @@ func BuildIndexRoot(evaluation *exec.Context, parent *catalog.Relation, d *catal
 	return NewLogicalIndexRoot(d, entries), nil
 }
 
-func BuildIndexEntries(evaluation *exec.Context, parent *catalog.Relation, d *catalog.IndexDefinition, store *storage.Relation, capture *BuildCapture) ([]storage.IndexEntry, error) {
+func BuildIndexEntries(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	d *catalog.IndexDefinition,
+	store *storage.Relation,
+	capture *BuildCapture,
+) ([]storage.IndexEntry, error) {
 	if d.Method == catalog.BrinMethod {
 		return nil, fmt.Errorf("stuntgres: BRIN requires descriptor-aware summary construction")
 	}
@@ -437,7 +465,17 @@ func BuildIndexEntries(evaluation *exec.Context, parent *catalog.Relation, d *ca
 	return entries, nil
 }
 
-func MergeIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old []storage.IndexEntry, p *RowPublish, reconstruct, materialize, building bool, schema string, output sqltype.OutputEnvironment, view *access.View, env access.Environment) (*storage.IndexRoot, error) {
+func MergeIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	old []storage.IndexEntry,
+	p *RowPublish,
+	reconstruct, materialize, building bool,
+	schema string,
+	output sqltype.OutputEnvironment,
+	view *access.View,
+	env access.Environment,
+) (*storage.IndexRoot, error) {
 	ctx := evaluation.Context
 	d := index.SQLIndex
 	if d.Method == catalog.BrinMethod {

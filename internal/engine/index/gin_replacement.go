@@ -13,11 +13,22 @@ import (
 
 // This is a replacement-owner certificate for an exact retained TEMP source,
 // not a way for detached class values to refresh their captured authority.
-func rebindRetainedGin(ctx context.Context, before, after catalog.Read, parent, idx *catalog.Relation, root *storage.IndexRoot) (*catalog.Relation, *storage.IndexRoot, error) {
+func rebindRetainedGin(
+	ctx context.Context,
+	before, after catalog.Read,
+	parent, idx *catalog.Relation,
+	root *storage.IndexRoot,
+) (*catalog.Relation, *storage.IndexRoot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	if before.CatalogOwner() != after.CatalogOwner() || before.Get(idx.Address()) != idx || after.Get(idx.Address()) != idx || before.Get(parent.Address()) != parent || after.Get(parent.Address()) != parent || root == nil || root.Gin == nil {
+	if before.CatalogOwner() != after.CatalogOwner() ||
+		before.Get(idx.Address()) != idx ||
+		after.Get(idx.Address()) != idx ||
+		before.Get(parent.Address()) != parent ||
+		after.Get(parent.Address()) != parent ||
+		root == nil ||
+		root.Gin == nil {
 		return nil, nil, ids.ErrCatalogReplaced
 	}
 	prior, err := BindGinIndex(before, parent, idx.SQLIndex)
@@ -149,7 +160,12 @@ func retainedGinReplacementClass(before, after catalog.Read, captured sqltype.In
 	method := ids.OID(old.MethodOID())
 	oldMethod, oldOK := before.AccessMethod(method)
 	newMethod, newOK := after.AccessMethod(method)
-	if !oldOK || !newOK || oldMethod.Native != catalog.GinAccessMethod || newMethod.Native != oldMethod.Native || oldMethod.Handler != 333 || newMethod.Handler != oldMethod.Handler {
+	if !oldOK ||
+		!newOK ||
+		oldMethod.Native != catalog.GinAccessMethod ||
+		newMethod.Native != oldMethod.Native ||
+		oldMethod.Handler != 333 ||
+		newMethod.Handler != oldMethod.Handler {
 		return sqltype.IndexClass{}, ids.ErrCatalogReplaced
 	}
 	if err := (catalog.AccessMethodProvider{}).Validate(before, oldMethod); err != nil {

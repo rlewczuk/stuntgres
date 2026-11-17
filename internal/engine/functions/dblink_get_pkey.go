@@ -65,7 +65,15 @@ func (n DblinkGetPkey) Eval(expr.Context) (sqltype.Value, error) {
 }
 func (n DblinkGetPkey) Children() []expr.Expr { return []expr.Expr{n.Arg} }
 func (n DblinkGetPkey) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, error) {
-	if len(children) != 1 || children[0] == nil || children[0].ResultUsage().Type == nil || children[0].ResultUsage().Type.BaseType().ID() != sqltype.Text || info.Usage.Type == nil || !info.Usage.Type.IsComposite() || !info.Usage.Type.IsUserDefined() || info.Usage.Type.IsDomain() || sqltype.IsPseudo(info.Usage.Type.ID()) {
+	if len(children) != 1 ||
+		children[0] == nil ||
+		children[0].ResultUsage().Type == nil ||
+		children[0].ResultUsage().Type.BaseType().ID() != sqltype.Text ||
+		info.Usage.Type == nil ||
+		!info.Usage.Type.IsComposite() ||
+		!info.Usage.Type.IsUserDefined() ||
+		info.Usage.Type.IsDomain() ||
+		sqltype.IsPseudo(info.Usage.Type.ID()) {
 		return nil, fmt.Errorf("stuntgres: invalid dblink_get_pkey expression")
 	}
 	n.Info, n.Arg = info, children[0]

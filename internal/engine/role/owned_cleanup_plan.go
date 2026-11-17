@@ -28,7 +28,14 @@ type ownedCleanupEffect struct {
 // real coherent precleanup read, never a synthetic post-removal catalog.
 
 // PrepareOwnedCleanup validates ordinary role/ACL work before any raw removal.
-func PrepareOwnedCleanup(ctx context.Context, stage OwnedCleanupStage, roles authorization.Read, publication *access.RoleRecord, sources map[authorization.PrincipalRef]bool, raw *table.DropPreparation) (*OwnedCleanupPlan, error) {
+func PrepareOwnedCleanup(
+	ctx context.Context,
+	stage OwnedCleanupStage,
+	roles authorization.Read,
+	publication *access.RoleRecord,
+	sources map[authorization.PrincipalRef]bool,
+	raw *table.DropPreparation,
+) (*OwnedCleanupPlan, error) {
 	candidate, err := access.OwnedMembershipCandidate(ctx, roles, publication, sources)
 	if err != nil {
 		return nil, err
@@ -42,7 +49,10 @@ func PrepareOwnedCleanup(ctx context.Context, stage OwnedCleanupStage, roles aut
 	}
 	for _, descriptor := range plan.source.Descriptors() {
 		if relation, ok := descriptor.(*catalog.Relation); ok {
-			if relation.RelationKind == catalog.SequenceRelation && relation.Sequence != nil && relation.Sequence.Owned != (ids.ObjectAddress{}) && sources[relation.Owner] {
+			if relation.RelationKind == catalog.SequenceRelation &&
+				relation.Sequence != nil &&
+				relation.Sequence.Owned != (ids.ObjectAddress{}) &&
+				sources[relation.Owner] {
 				plan.addsDeletionRoot = true
 			}
 			for _, policy := range relation.Security.Policies {
@@ -95,10 +105,18 @@ func (p *OwnedCleanupPlan) doomed(address ids.ObjectAddress) bool {
 		if effect.Remove.Address != (ids.ObjectAddress{}) && catalog.InitialPrivilegeRemoved(address, effect.Remove.Address) {
 			return true
 		}
-		if effect.Before != nil && address.ClassID == ids.RelationClassID && address.ObjectID == effect.Before.Address().ObjectID && address.SubID != 0 && !effect.After.HasAttribute(address.SubID) {
+		if effect.Before != nil &&
+			address.ClassID == ids.RelationClassID &&
+			address.ObjectID == effect.Before.Address().ObjectID &&
+			address.SubID != 0 &&
+			!effect.After.HasAttribute(address.SubID) {
 			return true
 		}
-		if next, ok := effect.Descriptor.(*catalog.Relation); ok && address.ClassID == ids.RelationClassID && address.ObjectID == next.Address().ObjectID && address.SubID != 0 && !next.HasAttribute(address.SubID) {
+		if next, ok := effect.Descriptor.(*catalog.Relation); ok &&
+			address.ClassID == ids.RelationClassID &&
+			address.ObjectID == next.Address().ObjectID &&
+			address.SubID != 0 &&
+			!next.HasAttribute(address.SubID) {
 			return true
 		}
 	}

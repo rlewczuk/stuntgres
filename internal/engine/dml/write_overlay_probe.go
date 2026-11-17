@@ -40,7 +40,16 @@ func insertOwnRow(h Host, ref ids.ObjectRef, target storage.RowVersion) (storage
 	return own[slot], true
 }
 
-func addInsertWriteKey(o *insertWriteKeyOverlay, h Host, bound *index.UniqueBoundKey, evaluation *exec.Context, row storage.RowVersion, slot int, buckets map[uint64][]int, purpose index.ProbePurpose) error {
+func addInsertWriteKey(
+	o *insertWriteKeyOverlay,
+	h Host,
+	bound *index.UniqueBoundKey,
+	evaluation *exec.Context,
+	row storage.RowVersion,
+	slot int,
+	buckets map[uint64][]int,
+	purpose index.ProbePurpose,
+) error {
 	member, keys, err := ExistingUniqueOutput(h, bound, row, evaluation, purpose)
 	if err != nil || !member {
 		return err
@@ -56,7 +65,16 @@ func addInsertWriteKey(o *insertWriteKeyOverlay, h Host, bound *index.UniqueBoun
 	return nil
 }
 
-func probeInsertWriteOverlay(h Host, ref ids.ObjectRef, bound *index.UniqueBoundKey, evaluation *exec.Context, key []sqltype.Value, excluded []storage.RowVersion, purpose index.ProbePurpose, headers *storage.HeapHeaderRoot) (storage.RowVersion, bool, error) {
+func probeInsertWriteOverlay(
+	h Host,
+	ref ids.ObjectRef,
+	bound *index.UniqueBoundKey,
+	evaluation *exec.Context,
+	key []sqltype.Value,
+	excluded []storage.RowVersion,
+	purpose index.ProbePurpose,
+	headers *storage.HeapHeaderRoot,
+) (storage.RowVersion, bool, error) {
 	c := h.Command().WriteOverlay()
 	if c.Overlays == nil {
 		c.Overlays = make(map[*index.UniqueBoundKey]*insertWriteKeyOverlay)

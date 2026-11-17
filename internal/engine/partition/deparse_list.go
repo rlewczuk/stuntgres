@@ -86,7 +86,9 @@ func (q qualDeparser) listQual(bound *catalog.PartitionMembership) ([]qualificat
 					return nil, err
 				}
 			}
-			comparison, err = q.leaf(plan.ScalarArrayComparisonExpr{Info: expr.Info{Usage: q.boolean.Usage()}, Left: left, Items: items, Operator: op.Name(), Namespace: namespace})
+			comparison, err = q.leaf(
+				plan.ScalarArrayComparisonExpr{Info: expr.Info{Usage: q.boolean.Usage()}, Left: left, Items: items, Operator: op.Name(), Namespace: namespace},
+			)
 			if err != nil {
 				return nil, err
 			}

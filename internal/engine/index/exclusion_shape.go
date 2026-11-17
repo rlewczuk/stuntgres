@@ -14,7 +14,13 @@ import (
 
 // ExclusionShapeEntries projects the statement's surviving writes on parent
 // into the admitted entries of every exclusion index of the new shape.
-func ExclusionShapeEntries(evaluation *exec.Context, parent *catalog.Relation, view catalog.Read, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) (map[ids.ObjectAddress][]ExclusionEntry, error) {
+func ExclusionShapeEntries(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	view catalog.Read,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+) (map[ids.ObjectAddress][]ExclusionEntry, error) {
 	entries := make(map[ids.ObjectAddress][]ExclusionEntry, len(parent.Constraints.Exclusion))
 	for _, c := range parent.Constraints.Exclusion {
 		idx, ok := view.Relation(c.Index)
@@ -75,7 +81,12 @@ func ExclusionShapeEntries(evaluation *exec.Context, parent *catalog.Relation, v
 // ReplaceShape replaces the projected entries of original's
 // exclusion indexes by entries of the new shape and ends the rows the
 // statement replaced or deleted.
-func (p *ExclusionProjection) ReplaceShape(original, parent *catalog.Relation, entries map[ids.ObjectAddress][]ExclusionEntry, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) {
+func (p *ExclusionProjection) ReplaceShape(
+	original, parent *catalog.Relation,
+	entries map[ids.ObjectAddress][]ExclusionEntry,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+) {
 	for _, c := range original.Constraints.Exclusion {
 		delete(p.Entries, c.Index)
 	}

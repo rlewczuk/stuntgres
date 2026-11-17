@@ -72,7 +72,14 @@ func DeclarationAttribute(id uint32, relation string, attr int32, name string) D
 	return DeclarationPart{Kind: DeclarationColumn, OID: id, Text: relation, Name: name, Attribute: attr, Namespace: 11}
 }
 func DeclarationOp(name string, left, right uint32) DeclarationPart {
-	return DeclarationPart{Kind: DeclarationOperator, Name: name, Signature: strconv.FormatUint(uint64(left), 10) + "," + strconv.FormatUint(uint64(right), 10), Namespace: 11, Arguments: [6]uint32{left, right}, ArgumentCount: 2}
+	return DeclarationPart{
+		Kind:          DeclarationOperator,
+		Name:          name,
+		Signature:     strconv.FormatUint(uint64(left), 10) + "," + strconv.FormatUint(uint64(right), 10),
+		Namespace:     11,
+		Arguments:     [6]uint32{left, right},
+		ArgumentCount: 2,
+	}
 }
 func DeclarationString(value string) DeclarationPart {
 	return DeclarationPart{Kind: DeclarationLiteral, Text: value}

@@ -12,7 +12,15 @@ func groupingCallbackSite(callback catalog.GroupingRoutineCallback) DirectRoutin
 	if callback.Hash {
 		purpose, ordinal = DirectHash, 2
 	}
-	return DirectRoutineInitializationSite{Routine: callback.Procedure, Reference: callback.Reference, Purpose: purpose, Source: callback.Class, Ordinal: ordinal, Occurrence: callback.Occurrence, ExpressionSource: callback.ExpressionSource}
+	return DirectRoutineInitializationSite{
+		Routine:          callback.Procedure,
+		Reference:        callback.Reference,
+		Purpose:          purpose,
+		Source:           callback.Class,
+		Ordinal:          ordinal,
+		Occurrence:       callback.Occurrence,
+		ExpressionSource: callback.ExpressionSource,
+	}
 }
 func InitializeGroupingCallbacks(c *Context, g plan.Grouping) error {
 	group := g.Grouping

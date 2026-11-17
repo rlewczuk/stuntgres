@@ -102,7 +102,13 @@ func ValidatePolicies(view catalog.Read, d *catalog.Relation) error {
 		return fmt.Errorf("stuntgres: policies require a table")
 	}
 	for i, p := range d.Security.Policies {
-		if p.OID == 0 || p.Name == "" || len(p.Name) > 63 || !utf8.ValidString(p.Name) || strings.IndexByte(p.Name, 0) >= 0 || i > 0 && d.Security.Policies[i-1].Name >= p.Name || len(p.Roles) == 0 {
+		if p.OID == 0 ||
+			p.Name == "" ||
+			len(p.Name) > 63 ||
+			!utf8.ValidString(p.Name) ||
+			strings.IndexByte(p.Name, 0) >= 0 ||
+			i > 0 && d.Security.Policies[i-1].Name >= p.Name ||
+			len(p.Roles) == 0 {
 			return fmt.Errorf("stuntgres: invalid policy identity")
 		}
 		switch p.Command {

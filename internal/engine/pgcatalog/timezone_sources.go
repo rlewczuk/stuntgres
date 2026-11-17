@@ -90,9 +90,17 @@ func nonUpdatableViewError(d *catalog.Relation, operation string) error {
 		detail = "Views containing UNION, INTERSECT, or EXCEPT are not automatically updatable."
 	} else if d.Address().ObjectID == InfoColumnColumnUsageOID {
 		detail = "Views containing DISTINCT are not automatically updatable."
-	} else if d.Address().ObjectID == InfoColumnOptionsOID || d.Address().ObjectID == InfoForeignDataWrapperOptionsOID || d.Address().ObjectID == InfoForeignServerOptionsOID || d.Address().ObjectID == InfoForeignTableOptionsOID {
+	} else if d.Address().ObjectID == InfoColumnOptionsOID ||
+		d.Address().ObjectID == InfoForeignDataWrapperOptionsOID ||
+		d.Address().ObjectID == InfoForeignServerOptionsOID ||
+		d.Address().ObjectID == InfoForeignTableOptionsOID {
 		detail = "Views that return set-returning functions are not automatically updatable."
-	} else if d.Address().ObjectID == StatAllTablesOID || d.Address().ObjectID == StatSysTablesOID || d.Address().ObjectID == StatUserTablesOID || d.Address().ObjectID == StatXactAllTablesOID || d.Address().ObjectID == StatXactSysTablesOID || d.Address().ObjectID == StatXactUserTablesOID {
+	} else if d.Address().ObjectID == StatAllTablesOID ||
+		d.Address().ObjectID == StatSysTablesOID ||
+		d.Address().ObjectID == StatUserTablesOID ||
+		d.Address().ObjectID == StatXactAllTablesOID ||
+		d.Address().ObjectID == StatXactSysTablesOID ||
+		d.Address().ObjectID == StatXactUserTablesOID {
 		detail = "Views containing GROUP BY are not automatically updatable."
 	}
 	upper := strings.ToUpper(operation)

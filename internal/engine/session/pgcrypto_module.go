@@ -97,7 +97,13 @@ func (s *SettingsStore) CapturePgcryptoSetterLocked(name string, setter authoriz
 // transaction owner's Mu, then Engine.Mu; allow is an internal pure query over
 // that captured catalog/role root. No user callback or notice handler is called
 // here. Owned diagnostics return through the ordinary operation filter.
-func (s *SettingsStore) InitializePgcrypto(op *Operation, domain *ids.Domain, registry settings.Registry, allow func(authorization.PrincipalRef) (bool, error), scriptContext string) ([]sqlstate.Error, error) {
+func (s *SettingsStore) InitializePgcrypto(
+	op *Operation,
+	domain *ids.Domain,
+	registry settings.Registry,
+	allow func(authorization.PrincipalRef) (bool, error),
+	scriptContext string,
+) ([]sqlstate.Error, error) {
 	effective := op.EffectiveSettings()
 	m := s.pgcryptoAuthority()
 	var marks []SavepointMark
@@ -207,7 +213,14 @@ func (m SettingsMark) promotePgcrypto(emit func(sqlstate.Error, pgcryptoReplayKe
 	if m.pgcryptoOwner == nil || m.pgcryptoPromoted || !m.pgcryptoOwner.pgcryptoAuthority().loaded.Load() {
 		return m
 	}
-	image := &SettingsStore{Values: m.Values, Typed: m.Typed, Actions: m.Actions, pgcryptoSetter: m.pgcryptoSetter, pgcryptoAssignment: m.pgcryptoAssignment, pgcryptoOwner: m.pgcryptoOwner}
+	image := &SettingsStore{
+		Values:             m.Values,
+		Typed:              m.Typed,
+		Actions:            m.Actions,
+		pgcryptoSetter:     m.pgcryptoSetter,
+		pgcryptoAssignment: m.pgcryptoAssignment,
+		pgcryptoOwner:      m.pgcryptoOwner,
+	}
 	if reset != nil {
 		name := settings.PgcryptoBuiltinCrypto
 		if text, present := reset.Defaults[name]; present {
@@ -351,7 +364,14 @@ func (s *SettingsStore) syncPgcryptoLocked(emit func(sqlstate.Error, pgcryptoRep
 		delete(s.DefaultTyped, name)
 		delete(s.Actions, name)
 		if emit != nil {
-			emit(sqlstate.Error{Code: "42602", Message: fmt.Sprintf("invalid configuration parameter name %q, removing it", name), Detail: `"pgcrypto" is now a reserved prefix.`}, pgcryptoReplayKey{name: name})
+			emit(
+				sqlstate.Error{
+					Code:    "42602",
+					Message: fmt.Sprintf("invalid configuration parameter name %q, removing it", name),
+					Detail:  `"pgcrypto" is now a reserved prefix.`,
+				},
+				pgcryptoReplayKey{name: name},
+			)
 		}
 	}
 	// A retained mark can contain a removed value even though recognition is

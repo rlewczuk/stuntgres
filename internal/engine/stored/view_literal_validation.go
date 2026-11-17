@@ -186,7 +186,11 @@ func (v *viewLiteralValidator) validate(catalog catalog.Read) error {
 	if err != nil {
 		return err
 	}
-	if count != len(v.literals) || columnCount != len(v.columns) || starCount != len(v.stars) || compositeCount != len(v.composites) || routineCount != len(v.routineRefs) {
+	if count != len(v.literals) ||
+		columnCount != len(v.columns) ||
+		starCount != len(v.stars) ||
+		compositeCount != len(v.composites) ||
+		routineCount != len(v.routineRefs) {
 		return fmt.Errorf("stuntgres: invalid view literal occurrence path")
 	}
 	return nil
@@ -224,7 +228,13 @@ func (v *View) walkLiteralRoots(visit func(parser.Expr, analyze.ViewLiteralPath,
 		}
 		if s.Set != nil {
 			set := QuerySetNode(analyze.ViewFromRoot(project))
-			if set == nil || set.Left == nil || set.Right == nil || set.Left.Syntax != s.Set.Left || set.Right.Syntax != s.Set.Right || set.Operation != s.Set.Operator || set.All != s.Set.All {
+			if set == nil ||
+				set.Left == nil ||
+				set.Right == nil ||
+				set.Left.Syntax != s.Set.Left ||
+				set.Right.Syntax != s.Set.Right ||
+				set.Operation != s.Set.Operator ||
+				set.All != s.Set.All {
 				return fmt.Errorf("stuntgres: invalid frozen set syntax frames")
 			}
 			left, right := v.queries[s.Set.Left], v.queries[s.Set.Right]
@@ -456,14 +466,28 @@ func (v *View) walkLiteralRoots(visit func(parser.Expr, analyze.ViewLiteralPath,
 // and slot, independently of composite expansion occurrences.
 func (v *viewLiteralValidator) validateColumnOccurrence(path analyze.ViewLiteralPath) error {
 	column, ok := v.columns[path]
-	if column.SystemAttribute != 0 || column.SystemOld || column.SystemAbsent || column.SystemMerge || column.SystemSide != 0 || column.Owner != (ids.ObjectRef{}) || column.Scope != 0 || column.Occurrence != 0 {
+	if column.SystemAttribute != 0 ||
+		column.SystemOld ||
+		column.SystemAbsent ||
+		column.SystemMerge ||
+		column.SystemSide != 0 ||
+		column.Owner != (ids.ObjectRef{}) ||
+		column.Scope != 0 ||
+		column.Occurrence != 0 {
 		return fmt.Errorf("stuntgres: invalid ordinary view column mode")
 	}
 	if v.triggerRows != nil {
 		relation := v.triggerRows
 		address := column.RuleRef.Address
 		address.SubID = 0
-		if !ok || column.RuleSide != 1 && column.RuleSide != 2 || column.Frame != column.RuleSide || address != relation.Address() || !ReferenceEpochValid(v.read, relation, column.RuleRef) || column.Slot < 0 || column.Slot >= len(relation.Attributes) || relation.Attributes[column.Slot] != column.RuleRef.Address.SubID {
+		if !ok ||
+			column.RuleSide != 1 && column.RuleSide != 2 ||
+			column.Frame != column.RuleSide ||
+			address != relation.Address() ||
+			!ReferenceEpochValid(v.read, relation, column.RuleRef) ||
+			column.Slot < 0 ||
+			column.Slot >= len(relation.Attributes) ||
+			relation.Attributes[column.Slot] != column.RuleRef.Address.SubID {
 			return fmt.Errorf("stuntgres: invalid trigger column occurrence")
 		}
 		if column.RuleSide == 1 && v.events&TriggerInsert != 0 || column.RuleSide == 2 && v.events&TriggerDelete != 0 {
@@ -488,7 +512,12 @@ func (v *viewLiteralValidator) validateColumnOccurrence(path analyze.ViewLiteral
 	return nil
 }
 
-func (v *viewLiteralValidator) validateLiteralTree(catalog catalog.Read, raw parser.Expr, path analyze.ViewLiteralPath, ordinal, count, columnCount, compositeCount, routineCount *int) error {
+func (v *viewLiteralValidator) validateLiteralTree(
+	catalog catalog.Read,
+	raw parser.Expr,
+	path analyze.ViewLiteralPath,
+	ordinal, count, columnCount, compositeCount, routineCount *int,
+) error {
 	if raw == nil {
 		return nil
 	}
@@ -621,7 +650,9 @@ func (v *viewLiteralValidator) validateLiteralTree(catalog catalog.Read, raw par
 		return child(r.Left)
 	case parser.FieldExpr:
 		captured, ok := v.composites[path]
-		if !ok || r.Expansion && captured.Kind != analyze.CompositeExpansion || !r.Expansion && captured.Kind != analyze.CompositeSelection && captured.Kind != analyze.CompositeDotBuiltin {
+		if !ok ||
+			r.Expansion && captured.Kind != analyze.CompositeExpansion ||
+			!r.Expansion && captured.Kind != analyze.CompositeSelection && captured.Kind != analyze.CompositeDotBuiltin {
 			return fmt.Errorf("stuntgres: missing frozen field interpretation")
 		}
 		if captured.Kind == analyze.CompositeDotBuiltin && captured.Function != functions.NullCountFunctionKind(r.Field.Text) {
@@ -674,14 +705,21 @@ func (v *viewLiteralValidator) validateLiteralTree(catalog catalog.Read, raw par
 			}
 			if ref := literal.RegclassRef; ref != (ids.ObjectRef{}) {
 				consumer, _ := catalog.Relation(v.consumer)
-				if !ViewReferenceValid(catalog, consumer, ref) || ref.Address.ClassID != ids.RelationClassID || ref.Address.SubID != 0 || usage.Type.ID() != sqltype.Regclass || literal.Value.IsNull() {
+				if !ViewReferenceValid(catalog, consumer, ref) ||
+					ref.Address.ClassID != ids.RelationClassID ||
+					ref.Address.SubID != 0 ||
+					usage.Type.ID() != sqltype.Regclass ||
+					literal.Value.IsNull() {
 					return fmt.Errorf("stuntgres: invalid view regclass literal authority")
 				}
 			}
 			(*count)++
 			return nil
 		}
-		if integer, ok := raw.(parser.LiteralExpr); ok && path.Clause == analyze.ViewValuesOrderLiteral && path.Node == 0 && integer.Value.Kind == parser.IntegerValue {
+		if integer, ok := raw.(parser.LiteralExpr); ok &&
+			path.Clause == analyze.ViewValuesOrderLiteral &&
+			path.Node == 0 &&
+			integer.Value.Kind == parser.IntegerValue {
 			root := viewValuesAt(v.frames[path.Query], path.Source)
 			if root == nil {
 				return fmt.Errorf("stuntgres: missing VALUES order frame")
@@ -689,7 +727,10 @@ func (v *viewLiteralValidator) validateLiteralTree(catalog catalog.Read, raw par
 			_, _, err := analyze.OrderOrdinal(raw, len(root.Schema()), "ORDER BY")
 			return err
 		}
-		if integer, ok := raw.(parser.LiteralExpr); ok && (path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewDistinctOnLiteral) && path.Node == 0 && integer.Value.Kind == parser.IntegerValue {
+		if integer, ok := raw.(parser.LiteralExpr); ok &&
+			(path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewDistinctOnLiteral) &&
+			path.Node == 0 &&
+			integer.Value.Kind == parser.IntegerValue {
 			if path.Clause != analyze.ViewGroupLiteral {
 				clause := "ORDER BY"
 				if path.Clause == analyze.ViewDistinctOnLiteral {
@@ -755,7 +796,8 @@ func (v *viewLiteralValidator) validateLiteralTree(catalog catalog.Read, raw par
 			if err := v.ValidateCompositeSource(captured); err != nil {
 				return err
 			}
-			if captured.Source.Namespace == 0 || v.namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
+			if captured.Source.Namespace == 0 ||
+				v.namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
 				return fmt.Errorf("stuntgres: mismatched frozen whole row star")
 			}
 			(*compositeCount)++

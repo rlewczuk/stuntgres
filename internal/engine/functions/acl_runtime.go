@@ -44,7 +44,14 @@ type ACLRuntime interface {
 	RowSecurityActive(c expr.Context, relation AccessRelation) (bool, error)
 	// ObjectPrivilege returns exists=false for an absent object OID.
 	ObjectPrivilege(c expr.Context, kind AccessKind, actor *AccessRole, object AccessRole, privilege string) (value, exists bool, err error)
-	RelationPrivilege(c expr.Context, kind AccessKind, actor *AccessRole, relation AccessRelation, column AccessColumn, privilege string) (value, exists bool, err error)
+	RelationPrivilege(
+		c expr.Context,
+		kind AccessKind,
+		actor *AccessRole,
+		relation AccessRelation,
+		column AccessColumn,
+		privilege string,
+	) (value, exists bool, err error)
 }
 
 // AccessRole is a role argument of pg_has_role: an OID, or a name the

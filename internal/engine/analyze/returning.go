@@ -407,5 +407,10 @@ func (b *Binder) outerReturningWholeRow(scope *queryBindingScope, pos parser.Pos
 		props = expr.MergeProperties(props, fields[i].Properties())
 	}
 	typ, _ := b.BindingCatalog().LookupType(scope.relation.RowType)
-	return plan.RowExpr{Info: b.Info(typ.Usage(), pos, props), Fields: fields, ReturningWhole: true, ReturningNull: scope.returning.mode == ReturningDelete && newValues}, nil
+	return plan.RowExpr{
+		Info:           b.Info(typ.Usage(), pos, props),
+		Fields:         fields,
+		ReturningWhole: true,
+		ReturningNull:  scope.returning.mode == ReturningDelete && newValues,
+	}, nil
 }

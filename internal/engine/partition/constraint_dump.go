@@ -35,7 +35,9 @@ func ConstraintDumpCatalog(r dump.Resolver, view catalog.Read) (catalog.Read, *C
 	}
 	for _, descriptor := range view.Descriptors() {
 		table, ok := descriptor.(*catalog.Relation)
-		if ok && (catalog.HierarchyRelation(table) || freshOriginTable(view, table)) && (len(table.Constraints.Unique) != 0 || len(table.Constraints.Exclusion) != 0) {
+		if ok &&
+			(catalog.HierarchyRelation(table) || freshOriginTable(view, table)) &&
+			(len(table.Constraints.Unique) != 0 || len(table.Constraints.Exclusion) != 0) {
 			tables = append(tables, table)
 		}
 	}
@@ -115,7 +117,10 @@ func (r *ConstraintReplay) TableRenames(view catalog.Read, table *catalog.Relati
 		used[c.Name] = true
 	}
 	for _, idx := range index.PartitionIndexDeclarationOrder(view, table) {
-		if idx.SQLIndex.Constraint != nil && (idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) || idx.SQLIndex.IsExclusion() && index.ExclusionDefinition(table, idx).NoInherit) && index.PartitionReplayFreshOrigin(view, idx) == nil && !index.PartitionReplaySeparateConstraint(view, idx) {
+		if idx.SQLIndex.Constraint != nil &&
+			(idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) || idx.SQLIndex.IsExclusion() && index.ExclusionDefinition(table, idx).NoInherit) &&
+			index.PartitionReplayFreshOrigin(view, idx) == nil &&
+			!index.PartitionReplaySeparateConstraint(view, idx) {
 			used[idx.Name()] = true
 		}
 	}
@@ -234,5 +239,11 @@ func (r *ConstraintReplay) FinalRenameSQL(index *catalog.Relation) string {
 
 func IndexDumpAttachmentSQL(view catalog.Read, index *catalog.Relation) string {
 	parent := view.MustRelation(index.SQLIndex.PartitionParent)
-	return "ALTER INDEX " + catalog.QuoteIdentifier(view.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(parent.Name()) + " ATTACH PARTITION " + catalog.QuoteIdentifier(view.Get(index.Namespace()).Name()) + "." + catalog.QuoteIdentifier(index.Name()) + ";\n"
+	return "ALTER INDEX " + catalog.QuoteIdentifier(view.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(
+		parent.Name(),
+	) + " ATTACH PARTITION " + catalog.QuoteIdentifier(
+		view.Get(index.Namespace()).Name(),
+	) + "." + catalog.QuoteIdentifier(
+		index.Name(),
+	) + ";\n"
 }

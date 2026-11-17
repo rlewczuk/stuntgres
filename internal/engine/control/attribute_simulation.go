@@ -51,7 +51,13 @@ type attributeScheduler struct {
 }
 
 func (s *attributeSimulation) clone() *attributeSimulation {
-	n := &attributeSimulation{Relations: make(map[ids.ObjectAddress]simulatedRelation, len(s.Relations)), Groups: make(map[attributeSlot]attributeSlot, len(s.Groups)), Added: make(map[attributeSlot]bool, len(s.Added)), Dropped: make(map[attributeSlot]bool, len(s.Dropped)), Operations: append([]attributeOperation(nil), s.Operations...)}
+	n := &attributeSimulation{
+		Relations:  make(map[ids.ObjectAddress]simulatedRelation, len(s.Relations)),
+		Groups:     make(map[attributeSlot]attributeSlot, len(s.Groups)),
+		Added:      make(map[attributeSlot]bool, len(s.Added)),
+		Dropped:    make(map[attributeSlot]bool, len(s.Dropped)),
+		Operations: append([]attributeOperation(nil), s.Operations...),
+	}
 	n.Detached = make(map[attributeEdge]bool, len(s.Detached))
 	for k, v := range s.Detached {
 		n.Detached[k] = v
@@ -100,7 +106,15 @@ func simulatedLive(r simulatedRelation, identity attributeIdentity) int {
 	return -1
 }
 
-func (p *attributeScheduler) inherit(s *attributeSimulation, address ids.ObjectAddress, parent ids.ObjectAddress, parentNumber int32, identity attributeIdentity, creating bool, locals *[]int32) bool {
+func (p *attributeScheduler) inherit(
+	s *attributeSimulation,
+	address ids.ObjectAddress,
+	parent ids.ObjectAddress,
+	parentNumber int32,
+	identity attributeIdentity,
+	creating bool,
+	locals *[]int32,
+) bool {
 	r := s.Relations[address]
 	if !r.Created {
 		return false
@@ -166,7 +180,13 @@ func (p *attributeScheduler) create(s *attributeSimulation, d *catalog.Relation)
 	return true
 }
 
-func (p *attributeScheduler) propagate(s *attributeSimulation, parent ids.ObjectAddress, number int32, identity attributeIdentity, seen map[simulatedOrigin]bool) bool {
+func (p *attributeScheduler) propagate(
+	s *attributeSimulation,
+	parent ids.ObjectAddress,
+	number int32,
+	identity attributeIdentity,
+	seen map[simulatedOrigin]bool,
+) bool {
 	key := simulatedOrigin{parent, number}
 	if seen[key] {
 		return true
@@ -218,7 +238,13 @@ func (p *attributeScheduler) add(s *attributeSimulation, d *catalog.Relation, nu
 	return true
 }
 
-func (p *attributeScheduler) removeInherited(s *attributeSimulation, parent ids.ObjectAddress, parentNumber int32, identity attributeIdentity, participants *[]attributeSlot) bool {
+func (p *attributeScheduler) removeInherited(
+	s *attributeSimulation,
+	parent ids.ObjectAddress,
+	parentNumber int32,
+	identity attributeIdentity,
+	participants *[]attributeSlot,
+) bool {
 	for _, child := range p.Relations {
 		r := s.Relations[child.Address()]
 		if !r.Created {
@@ -444,7 +470,12 @@ func scheduleAttributes(ctx context.Context, relations []*catalog.Relation, help
 	for _, d := range relations {
 		p.ByAddress[d.Address()] = d
 	}
-	initial := &attributeSimulation{Relations: make(map[ids.ObjectAddress]simulatedRelation), Groups: make(map[attributeSlot]attributeSlot), Added: make(map[attributeSlot]bool), Dropped: make(map[attributeSlot]bool)}
+	initial := &attributeSimulation{
+		Relations: make(map[ids.ObjectAddress]simulatedRelation),
+		Groups:    make(map[attributeSlot]attributeSlot),
+		Added:     make(map[attributeSlot]bool),
+		Dropped:   make(map[attributeSlot]bool),
+	}
 	initial.Detached = make(map[attributeEdge]bool)
 	result, err := p.search(ctx, initial)
 	if err != nil {

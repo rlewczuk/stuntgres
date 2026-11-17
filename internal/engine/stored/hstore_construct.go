@@ -25,12 +25,35 @@ func validateCapturedHstoreConstruct(call functions.HstoreConstruct, captured *c
 		return err
 	}
 	identity := func(t *sqltype.Descriptor) *sqltype.Descriptor { return t }
-	if captured == nil || call.RoutineReference != captured || captured.Revision() == 0 || call.Ref.Address != captured.Address() || captured.Implementation != extension.StockHstore || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || captured.Strict != call.Strict() || captured.Volatility != expr.Immutable || captured.Signature != hstoreConstructSignature(call, identity) || captured.Result != ids.OID(call.Usage.Type.ID()) || captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: call.Symbol(), Binary: "$libdir/hstore", HasBinary: true}) || captured.Installed != (catalog.InstalledRoutineDeclaration{}) || captured.Language != (ids.ObjectAddress{}) || captured.SQLBody != nil || captured.SQLDefaults != nil || len(captured.Body) != 0 {
+	if captured == nil ||
+		call.RoutineReference != captured ||
+		captured.Revision() == 0 ||
+		call.Ref.Address != captured.Address() ||
+		captured.Implementation != extension.StockHstore ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		captured.Strict != call.Strict() ||
+		captured.Volatility != expr.Immutable ||
+		captured.Signature != hstoreConstructSignature(call, identity) ||
+		captured.Result != ids.OID(call.Usage.Type.ID()) ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: call.Symbol(), Binary: "$libdir/hstore", HasBinary: true}) ||
+		captured.Installed != (catalog.InstalledRoutineDeclaration{}) ||
+		captured.Language != (ids.ObjectAddress{}) ||
+		captured.SQLBody != nil ||
+		captured.SQLDefaults != nil ||
+		len(captured.Body) != 0 {
 		return fmt.Errorf("stuntgres: invalid captured hstore selected declaration")
 	}
 	return nil
 }
-func validateHstoreConstructDeclaration(view catalog.Read, original *catalog.Procedure, call functions.HstoreConstruct, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateHstoreConstructDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.HstoreConstruct,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored hstore selected authority")
 	}
@@ -45,7 +68,10 @@ func validateHstoreConstructDeclaration(view catalog.Read, original *catalog.Pro
 		return invalid()
 	}
 	installation, ok := catalog.OriginInstallation(current)
-	if !ok || len(installation.Members) != extension.HstoreMemberCount || int(call.Member) >= len(installation.Members) || installation.Members[call.Member] != current.Address() {
+	if !ok ||
+		len(installation.Members) != extension.HstoreMemberCount ||
+		int(call.Member) >= len(installation.Members) ||
+		installation.Members[call.Member] != current.Address() {
 		return invalid()
 	}
 	base, ok := view.Type(installation.Members[extension.HstoreTypeSlot])
@@ -75,7 +101,13 @@ func validateHstoreConstructDeclaration(view catalog.Read, original *catalog.Pro
 	}
 	return current, nil
 }
-func remapHstoreConstructRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.HstoreConstruct, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapHstoreConstructRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.HstoreConstruct,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped hstore selected original")
 	}

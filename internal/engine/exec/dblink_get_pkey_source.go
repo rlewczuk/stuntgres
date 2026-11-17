@@ -12,7 +12,11 @@ func (c *Context) AdvanceDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, ctx co
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || (cursor.State == nil && cursor.Position >= 0) {
 		return cursor.Next(ctx)
 	}
-	body, err := c.FunctionEnterRoutine(n.RoutineReference, n.RoutineRecipeReference, expr.RoutineBodyInputs{Count: 1, First: n.Arg.ResultUsage().Type, Occurrence: n.Occurrence, Source: n.Source})
+	body, err := c.FunctionEnterRoutine(
+		n.RoutineReference,
+		n.RoutineRecipeReference,
+		expr.RoutineBodyInputs{Count: 1, First: n.Arg.ResultUsage().Type, Occurrence: n.Occurrence, Source: n.Source},
+	)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err

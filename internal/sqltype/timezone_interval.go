@@ -349,7 +349,11 @@ func DecodeZoneInterval(text, qualifier string, precision int32) (ZoneInterval, 
 				if !addIntegerMicros(sign * total) {
 					return bad()
 				}
-				if !mark(uint32(1)<<zoneIntervalHour | uint32(1)<<zoneIntervalMinute | uint32(1)<<zoneIntervalSecond | uint32(1)<<zoneIntervalMillisecond | uint32(1)<<zoneIntervalMicrosecond) {
+				if !mark(
+					uint32(1)<<zoneIntervalHour | uint32(1)<<zoneIntervalMinute | uint32(1)<<zoneIntervalSecond | uint32(1)<<zoneIntervalMillisecond | uint32(
+						1,
+					)<<zoneIntervalMicrosecond,
+				) {
 					return bad()
 				}
 				continue

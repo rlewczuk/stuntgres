@@ -158,7 +158,14 @@ func capturePGDepend(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		row := make([]sqltype.Value, 7)
-		for i, n := range [6]int64{int64(edge.Dependent.ClassID), int64(edge.Dependent.ObjectID), int64(edge.Dependent.SubID), int64(edge.Referenced.ClassID), int64(edge.Referenced.ObjectID), int64(edge.Referenced.SubID)} {
+		for i, n := range [6]int64{
+			int64(edge.Dependent.ClassID),
+			int64(edge.Dependent.ObjectID),
+			int64(edge.Dependent.SubID),
+			int64(edge.Referenced.ClassID),
+			int64(edge.Referenced.ObjectID),
+			int64(edge.Referenced.SubID),
+		} {
 			if i == 2 || i == 5 {
 				row[i], err = sqltype.Integer(source.Columns[i].Usage.Type, n)
 			} else {

@@ -114,7 +114,13 @@ func (p *PLProgram) compileRaise(raw *parser.PLRaise, pos parser.Position) (*plR
 }
 
 func (p *PLProgram) validRaise(raw *parser.PLRaise, checked *plRaise, pos parser.Position) bool {
-	if checked == nil || raw.Level > parser.PLRaiseWarning || checked.Level != raw.Level || checked.Form != raw.Form || checked.Format != raw.Format || len(checked.Arguments) != len(raw.Arguments) || len(checked.Options) != len(raw.Options) {
+	if checked == nil ||
+		raw.Level > parser.PLRaiseWarning ||
+		checked.Level != raw.Level ||
+		checked.Form != raw.Form ||
+		checked.Format != raw.Format ||
+		len(checked.Arguments) != len(raw.Arguments) ||
+		len(checked.Options) != len(raw.Options) {
 		return false
 	}
 	code := ""
@@ -155,7 +161,10 @@ func (p *PLProgram) validRaise(raw *parser.PLRaise, checked *plRaise, pos parser
 		prior = value.End.Offset
 	}
 	for i, option := range raw.Options {
-		if option.Kind > parser.PLRaiseSchema || checked.Options[i].Kind != option.Kind || option.Pos.Offset <= prior || option.Pos.Offset >= option.Value.Start.Offset {
+		if option.Kind > parser.PLRaiseSchema ||
+			checked.Options[i].Kind != option.Kind ||
+			option.Pos.Offset <= prior ||
+			option.Pos.Offset >= option.Value.Start.Offset {
 			return false
 		}
 		prior = option.Value.End.Offset

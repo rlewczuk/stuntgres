@@ -178,7 +178,21 @@ func (d *TSConfiguration) SeedName() string {
 func (d *TSDictionary) SeedOptions() []DictionaryOption {
 	if name := d.seed.language(); name != "" {
 		options := []DictionaryOption{{Name: "language", Value: name, Supplied: true}}
-		if d.seed == finnishSnowballSeed || d.seed == englishSnowballSeed || d.seed == danishSnowballSeed || d.seed == dutchSnowballSeed || d.seed == germanSnowballSeed || d.seed == hungarianSnowballSeed || d.seed == italianSnowballSeed || d.seed == norwegianSnowballSeed || d.seed == portugueseSnowballSeed || d.seed == nepaliSnowballSeed || d.seed == spanishSnowballSeed || d.seed == swedishSnowballSeed || d.seed == turkishSnowballSeed || d.seed == frenchSnowballSeed || d.seed == russianSnowballSeed {
+		if d.seed == finnishSnowballSeed ||
+			d.seed == englishSnowballSeed ||
+			d.seed == danishSnowballSeed ||
+			d.seed == dutchSnowballSeed ||
+			d.seed == germanSnowballSeed ||
+			d.seed == hungarianSnowballSeed ||
+			d.seed == italianSnowballSeed ||
+			d.seed == norwegianSnowballSeed ||
+			d.seed == portugueseSnowballSeed ||
+			d.seed == nepaliSnowballSeed ||
+			d.seed == spanishSnowballSeed ||
+			d.seed == swedishSnowballSeed ||
+			d.seed == turkishSnowballSeed ||
+			d.seed == frenchSnowballSeed ||
+			d.seed == russianSnowballSeed {
 			options = append(options, DictionaryOption{Name: "stopwords", Value: name, Supplied: true})
 		}
 		return options
@@ -188,20 +202,50 @@ func (d *TSDictionary) SeedOptions() []DictionaryOption {
 
 func ValidateSnowballHelper(v Read, d *Procedure) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid Snowball helper authority") }
-	if d == nil || v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
+	if d == nil ||
+		v.CatalogOwner() == nil ||
+		v.CatalogOwner().Principals == nil ||
+		d.Owner.ID() == 0 ||
+		d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 		return invalid()
 	}
 	name, signature := d.SnowballHelper.Declaration()
-	if name == "" || v.Get(d.Address()) != d || d.Address().ClassID != ids.ProcedureClassID || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if name == "" ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.ProcedureClassID ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
-	if d.Signature != signature || d.Result != 2281 || d.RoutineKind != FunctionRoutine || !d.Strict || d.Volatility != expr.Volatile || d.Installed.Parallel != 'u' {
+	if d.Signature != signature ||
+		d.Result != 2281 ||
+		d.RoutineKind != FunctionRoutine ||
+		!d.Strict ||
+		d.Volatility != expr.Volatile ||
+		d.Installed.Parallel != 'u' {
 		return invalid()
 	}
 	if d.Display.Language != CRoutineLanguage || d.Display.Source != name || !d.Display.HasBinary || d.Display.Binary != "$libdir/dict_snowball" {
 		return invalid()
 	}
-	if d.Builtin != nil || d.SQL != nil || d.SQLBody != nil || d.SQLDefaults != nil || d.Foreign != nil || d.Implementation != nil || d.Aggregate != nil || d.AccessMethod != NoAccessMethod || d.PLHandler != NoPLHandler || d.BrinSupport != 0 || d.GinSupport != 0 || d.RangeConstructor != nil || d.Conversion.Name() != "" || len(d.Body) != 0 || len(d.DeclarationDependencies) != 0 || d.Dictionary != (ids.ObjectAddress{}) || d.Language != (ids.ObjectAddress{}) {
+	if d.Builtin != nil ||
+		d.SQL != nil ||
+		d.SQLBody != nil ||
+		d.SQLDefaults != nil ||
+		d.Foreign != nil ||
+		d.Implementation != nil ||
+		d.Aggregate != nil ||
+		d.AccessMethod != NoAccessMethod ||
+		d.PLHandler != NoPLHandler ||
+		d.BrinSupport != 0 ||
+		d.GinSupport != 0 ||
+		d.RangeConstructor != nil ||
+		d.Conversion.Name() != "" ||
+		len(d.Body) != 0 ||
+		len(d.DeclarationDependencies) != 0 ||
+		d.Dictionary != (ids.ObjectAddress{}) ||
+		d.Language != (ids.ObjectAddress{}) {
 		return invalid()
 	}
 	return nil
@@ -299,13 +343,52 @@ func (s *Store) InstallSnowballLocked(in InstallSnowballLockedInput) error {
 	for _, entry := range []struct {
 		seed    snowballSeed
 		runtime DictionaryRuntime
-	}{{englishSnowballSeed, in.EnglishRuntime}, {arabicSnowballSeed, in.ArabicRuntime}, {armenianSnowballSeed, in.ArmenianRuntime}, {basqueSnowballSeed, in.BasqueRuntime}, {danishSnowballSeed, in.DanishRuntime}, {dutchSnowballSeed, in.DutchRuntime}, {estonianSnowballSeed, in.EstonianRuntime}, {germanSnowballSeed, in.GermanRuntime}, {greekSnowballSeed, in.GreekRuntime}, {hindiSnowballSeed, in.HindiRuntime}, {hungarianSnowballSeed, in.HungarianRuntime}, {irishSnowballSeed, in.IrishRuntime}, {italianSnowballSeed, in.ItalianRuntime}, {lithuanianSnowballSeed, in.LithuanianRuntime}, {norwegianSnowballSeed, in.NorwegianRuntime}, {portugueseSnowballSeed, in.PortugueseRuntime}, {yiddishSnowballSeed, in.YiddishRuntime}, {indonesianSnowballSeed, in.IndonesianRuntime}, {nepaliSnowballSeed, in.NepaliRuntime}, {romanianSnowballSeed, in.RomanianRuntime}, {spanishSnowballSeed, in.SpanishRuntime}, {swedishSnowballSeed, in.SwedishRuntime}, {tamilSnowballSeed, in.TamilRuntime}, {turkishSnowballSeed, in.TurkishRuntime}, {serbianSnowballSeed, in.SerbianRuntime}, {finnishSnowballSeed, in.FinnishRuntime}, {catalanSnowballSeed, in.CatalanRuntime}, {frenchSnowballSeed, in.FrenchRuntime}, {russianSnowballSeed, in.RussianRuntime}} {
+	}{
+		{englishSnowballSeed, in.EnglishRuntime},
+		{arabicSnowballSeed, in.ArabicRuntime},
+		{armenianSnowballSeed, in.ArmenianRuntime},
+		{basqueSnowballSeed, in.BasqueRuntime},
+		{danishSnowballSeed, in.DanishRuntime},
+		{dutchSnowballSeed, in.DutchRuntime},
+		{estonianSnowballSeed, in.EstonianRuntime},
+		{germanSnowballSeed, in.GermanRuntime},
+		{greekSnowballSeed, in.GreekRuntime},
+		{hindiSnowballSeed, in.HindiRuntime},
+		{hungarianSnowballSeed, in.HungarianRuntime},
+		{irishSnowballSeed, in.IrishRuntime},
+		{italianSnowballSeed, in.ItalianRuntime},
+		{lithuanianSnowballSeed, in.LithuanianRuntime},
+		{norwegianSnowballSeed, in.NorwegianRuntime},
+		{portugueseSnowballSeed, in.PortugueseRuntime},
+		{yiddishSnowballSeed, in.YiddishRuntime},
+		{indonesianSnowballSeed, in.IndonesianRuntime},
+		{nepaliSnowballSeed, in.NepaliRuntime},
+		{romanianSnowballSeed, in.RomanianRuntime},
+		{spanishSnowballSeed, in.SpanishRuntime},
+		{swedishSnowballSeed, in.SwedishRuntime},
+		{tamilSnowballSeed, in.TamilRuntime},
+		{turkishSnowballSeed, in.TurkishRuntime},
+		{serbianSnowballSeed, in.SerbianRuntime},
+		{finnishSnowballSeed, in.FinnishRuntime},
+		{catalanSnowballSeed, in.CatalanRuntime},
+		{frenchSnowballSeed, in.FrenchRuntime},
+		{russianSnowballSeed, in.RussianRuntime},
+	} {
 		address, err := allocate(ids.TSDictionaryClassID)
 		if err != nil {
 			return err
 		}
 		name := entry.seed.language()
-		dictionary := &TSDictionary{ObjectAddress: address, ObjectNamespace: ns, ObjectRevision: 1, ObjectName: name + "_stem", Owner: in.Owner, Template: template.Address(), Runtime: entry.runtime, seed: entry.seed}
+		dictionary := &TSDictionary{
+			ObjectAddress:   address,
+			ObjectNamespace: ns,
+			ObjectRevision:  1,
+			ObjectName:      name + "_stem",
+			Owner:           in.Owner,
+			Template:        template.Address(),
+			Runtime:         entry.runtime,
+			seed:            entry.seed,
+		}
 		dictionary.Options = dictionary.SeedOptions()
 		installSeedDescriptor(s.State, dictionary)
 		if entry.seed == englishSnowballSeed {
@@ -315,7 +398,15 @@ func (s *Store) InstallSnowballLocked(in InstallSnowballLockedInput) error {
 		if err != nil {
 			return err
 		}
-		configuration := &TSConfiguration{ObjectAddress: address, ObjectNamespace: ns, ObjectRevision: 1, ObjectName: name, Owner: in.Owner, Parser: ids.ObjectAddress{ClassID: 3601, ObjectID: 3722}, seed: entry.seed}
+		configuration := &TSConfiguration{
+			ObjectAddress:   address,
+			ObjectNamespace: ns,
+			ObjectRevision:  1,
+			ObjectName:      name,
+			Owner:           in.Owner,
+			Parser:          ids.ObjectAddress{ClassID: 3601, ObjectID: 3722},
+			seed:            entry.seed,
+		}
 		configuration.Mappings = make([]TSMapping, 0, 19)
 		for _, token := range []int32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22} {
 			dict := ids.ObjectAddress{ClassID: ids.TSDictionaryClassID, ObjectID: 3765}

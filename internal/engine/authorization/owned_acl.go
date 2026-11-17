@@ -16,7 +16,19 @@ func OwnedACL(ctx context.Context, roles Read, acl ACLValue, owner PrincipalRef,
 		if entry.Grantee.Public || !sources[entry.Grantee.Role] {
 			continue
 		}
-		candidate, different, err := ChangeObjectACL(ctx, roles, next, owner, entry.Grantor, []ACLGrantee{entry.Grantee}, entry.Privileges|entry.GrantOptions, false, true, false, true)
+		candidate, different, err := ChangeObjectACL(
+			ctx,
+			roles,
+			next,
+			owner,
+			entry.Grantor,
+			[]ACLGrantee{entry.Grantee},
+			entry.Privileges|entry.GrantOptions,
+			false,
+			true,
+			false,
+			true,
+		)
 		if err != nil {
 			return acl, false, err
 		}

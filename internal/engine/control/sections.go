@@ -310,7 +310,14 @@ func emitDumpAttributeRanks(_ context.Context, s *dumpScript, w *dumpWriter) err
 				rankAuthority = true
 			}
 			qualified := catalog.QuoteIdentifier(s.Catalog.Get(table.Descriptor.Namespace()).Name()) + "." + catalog.QuoteIdentifier(table.Name)
-			if err := w.emit(fmt.Sprintf("UPDATE pg_catalog.pg_attribute SET attndims=%d WHERE attrelid=%s::regclass AND attname=%s;\n", column.DeclaredDimensions, dump.CommentLiteral(qualified), dump.CommentLiteral(column.Name))); err != nil {
+			if err := w.emit(
+				fmt.Sprintf(
+					"UPDATE pg_catalog.pg_attribute SET attndims=%d WHERE attrelid=%s::regclass AND attname=%s;\n",
+					column.DeclaredDimensions,
+					dump.CommentLiteral(qualified),
+					dump.CommentLiteral(column.Name),
+				),
+			); err != nil {
 				return err
 			}
 		}

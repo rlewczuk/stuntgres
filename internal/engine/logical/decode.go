@@ -104,7 +104,18 @@ type buffer struct {
 }
 
 func (d *decoder) descriptor(r Record) *Txn {
-	return &Txn{XID: r.Txn.XID, TopXID: r.Txn.XID, FirstLSN: r.Txn.FirstLSN, FinalLSN: r.LSN, EndLSN: r.End(), Time: r.Time, Origin: r.Origin, GID: r.Txn.GID, PrepareTime: r.Txn.PrepareTime, Transaction: r.Txn}
+	return &Txn{
+		XID:         r.Txn.XID,
+		TopXID:      r.Txn.XID,
+		FirstLSN:    r.Txn.FirstLSN,
+		FinalLSN:    r.LSN,
+		EndLSN:      r.End(),
+		Time:        r.Time,
+		Origin:      r.Origin,
+		GID:         r.Txn.GID,
+		PrepareTime: r.Txn.PrepareTime,
+		Transaction: r.Txn,
+	}
 }
 
 func (d *decoder) record(r Record) error {

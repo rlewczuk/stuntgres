@@ -15,7 +15,11 @@ func ValidateInstalledLevenshtein(n plan.InstalledLevenshteinExpr, v catalog.Rea
 		}
 	}
 	proc, symbol, err := currentInstalledProcedure(v, n.Ref, n.Procedure)
-	if err != nil || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch || symbol != n.Function || proc.Signature != catalog.ProcedureSignature(functions.LevenshteinSignature(n.Function, len(n.Args))) || proc.Result != 23 {
+	if err != nil ||
+		extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch ||
+		symbol != n.Function ||
+		proc.Signature != catalog.ProcedureSignature(functions.LevenshteinSignature(n.Function, len(n.Args))) ||
+		proc.Result != 23 {
 		return fmt.Errorf("stuntgres: invalid stored Levenshtein identity")
 	}
 	if err := extension.StockFuzzystrmatch.ValidateProcedure(v, proc); err != nil {

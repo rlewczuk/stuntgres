@@ -14,7 +14,14 @@ import (
 // The source occurrence belongs to the captured lexical frame. It is never an
 // ordinary output slot, including for zero-column relations and outer joins.
 func (v *View) systemAttributeSource(read catalog.Read, column analyze.ViewColumn) (*plan.SourceNode, error) {
-	if catalog.SystemAttributeName(column.SystemAttribute) == "" || column.Scope != 1 || column.Frame == 0 || column.Occurrence < 0 || column.Slot != 0 || column.RuleSide != 0 || column.RuleRef != (ids.ObjectRef{}) || column.Owner.Address.SubID != 0 {
+	if catalog.SystemAttributeName(column.SystemAttribute) == "" ||
+		column.Scope != 1 ||
+		column.Frame == 0 ||
+		column.Occurrence < 0 ||
+		column.Slot != 0 ||
+		column.RuleSide != 0 ||
+		column.RuleRef != (ids.ObjectRef{}) ||
+		column.Owner.Address.SubID != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid frozen tableoid coordinates")
 	}
 	if column.Occurrence == 0 {
@@ -41,7 +48,12 @@ func (v *View) systemAttributeSource(read catalog.Read, column analyze.ViewColum
 	if v.consumer != (ids.ObjectAddress{}) {
 		consumer, _ = read.Relation(v.consumer)
 	}
-	if !ok || leaf.Ref != column.Owner || !leaf.SystemAttributeRead || !slices.Contains(leaf.SystemColumns, column.SystemAttribute) || !relation.HasSystemAttributes() || !ViewReferenceValid(read, consumer, column.Owner) {
+	if !ok ||
+		leaf.Ref != column.Owner ||
+		!leaf.SystemAttributeRead ||
+		!slices.Contains(leaf.SystemColumns, column.SystemAttribute) ||
+		!relation.HasSystemAttributes() ||
+		!ViewReferenceValid(read, consumer, column.Owner) {
 		return nil, fmt.Errorf("stuntgres: invalid frozen tableoid owner")
 	}
 	return source, nil
@@ -55,7 +67,16 @@ func (v *viewLiteralValidator) validateSystemAttributeOccurrence(path analyze.Vi
 	found := false
 	matches := func(n plan.SystemAttributeExpr) bool {
 		_, typeID := catalog.SystemAttribute(catalog.SystemAttributeName(column.SystemAttribute))
-		return n.SubID == column.SystemAttribute && n.Old == column.SystemOld && n.Absent == column.SystemAbsent && n.Merge == column.SystemMerge && n.Side == column.SystemSide && n.Owner == column.Owner && n.Scope == column.Scope && n.Frame == column.Frame && n.QueryOccurrence == column.Occurrence && n.ResultUsage().Type.ID() == typeID
+		return n.SubID == column.SystemAttribute &&
+			n.Old == column.SystemOld &&
+			n.Absent == column.SystemAbsent &&
+			n.Merge == column.SystemMerge &&
+			n.Side == column.SystemSide &&
+			n.Owner == column.Owner &&
+			n.Scope == column.Scope &&
+			n.Frame == column.Frame &&
+			n.QueryOccurrence == column.Occurrence &&
+			n.ResultUsage().Type.ID() == typeID
 	}
 	var grouped func(plan.Node, int) bool
 	grouped = func(root plan.Node, slot int) bool {

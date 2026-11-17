@@ -91,7 +91,12 @@ func validateForeignMark(wrapper catalog.ForeignDataWrapper, request catalog.For
 }
 
 // PlanForeignRowMark negotiates scan metadata without starting a scan or transaction.
-func PlanForeignRowMark(ctx context.Context, wrapper catalog.ForeignDataWrapper, request catalog.ForeignRequest, mark plan.RowMark) (catalog.ForeignRequest, error) {
+func PlanForeignRowMark(
+	ctx context.Context,
+	wrapper catalog.ForeignDataWrapper,
+	request catalog.ForeignRequest,
+	mark plan.RowMark,
+) (catalog.ForeignRequest, error) {
 	request = CopyForeignRequest(request)
 	request.Transaction = nil
 	request.Characteristics = nil
@@ -138,7 +143,13 @@ func validateForeignIdentity(identity catalog.ForeignRowIdentity, descriptor *ca
 	return nil
 }
 
-func (f *ForeignQuerySource) refetchRow(ctx context.Context, source *Source, visible int, mark plan.RowMark, reference bool) ([]sqltype.Value, bool, bool, error) {
+func (f *ForeignQuerySource) refetchRow(
+	ctx context.Context,
+	source *Source,
+	visible int,
+	mark plan.RowMark,
+	reference bool,
+) ([]sqltype.Value, bool, bool, error) {
 	if visible < 0 || visible >= len(f.captured) {
 		return nil, false, false, fmt.Errorf("stuntgres: missing foreign row capture")
 	}
@@ -152,7 +163,8 @@ func (f *ForeignQuerySource) refetchRow(ctx context.Context, source *Source, vis
 	if selected.Type == catalog.ForeignRowMarkCopy || selected.Type == catalog.ForeignRowMarkReference && !reference {
 		return source.Row(visible), true, false, nil
 	}
-	if selected.Type >= catalog.ForeignRowMarkKeyShare && (mark.Mode == 0 || captured.settled.Mode != 0 && plan.MergeQueryRowMark(captured.settled, mark) == captured.settled) {
+	if selected.Type >= catalog.ForeignRowMarkKeyShare &&
+		(mark.Mode == 0 || captured.settled.Mode != 0 && plan.MergeQueryRowMark(captured.settled, mark) == captured.settled) {
 		return row, true, captured.updated && len(row) != 0, nil
 	}
 	request = foreignMarkRequest(request.ForeignRequest, mark)

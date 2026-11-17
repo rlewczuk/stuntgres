@@ -15,7 +15,14 @@ import (
 // deparseBound uses the tree's captured descriptor roots, not the current
 // relation's membership. The OID argument retains pg_get_expr's relation lookup
 // semantics; replacing that relation cannot retarget an already captured tree.
-func deparseBound(c *exec.Context, in table.DeparseInputs, oid sqltype.Value, result *sqltype.Descriptor, bound *catalog.PartitionMembership, keys []catalog.PartitionKeyEntry) (sqltype.Value, error) {
+func deparseBound(
+	c *exec.Context,
+	in table.DeparseInputs,
+	oid sqltype.Value,
+	result *sqltype.Descriptor,
+	bound *catalog.PartitionMembership,
+	keys []catalog.PartitionKeyEntry,
+) (sqltype.Value, error) {
 	if result == nil || result.ID() != sqltype.Text || in.Catalog.State() == nil || bound == nil {
 		return sqltype.Value{}, invalidDeparse()
 	}

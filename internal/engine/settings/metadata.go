@@ -13,13 +13,43 @@ func builtinMetadata(d Definition) Definition {
 		d.Category = "Lock Management"
 	case "config_file", "data_directory", "external_pid_file", "hba_file", "ident_file":
 		d.Category = "File Locations"
-	case "bonjour", "bonjour_name", "listen_addresses", "max_connections", "port", "reserved_connections", "superuser_reserved_connections", "unix_socket_directories", "unix_socket_group", "unix_socket_permissions":
+	case "bonjour",
+		"bonjour_name",
+		"listen_addresses",
+		"max_connections",
+		"port",
+		"reserved_connections",
+		"superuser_reserved_connections",
+		"unix_socket_directories",
+		"unix_socket_group",
+		"unix_socket_permissions":
 		d.Category = "Connections and Authentication / Connection Settings"
-	case "authentication_timeout", "gss_accept_delegation", "krb_caseins_users", "krb_server_keyfile", "md5_password_warnings", "oauth_validator_libraries", "password_encryption", "scram_iterations":
+	case "authentication_timeout",
+		"gss_accept_delegation",
+		"krb_caseins_users",
+		"krb_server_keyfile",
+		"md5_password_warnings",
+		"oauth_validator_libraries",
+		"password_encryption",
+		"scram_iterations":
 		d.Category = "Connections and Authentication / Authentication"
 	case "client_connection_check_interval", "tcp_keepalives_count", "tcp_keepalives_idle", "tcp_keepalives_interval", "tcp_user_timeout":
 		d.Category = "Connections and Authentication / TCP Settings"
-	case "ssl", "ssl_ca_file", "ssl_cert_file", "ssl_ciphers", "ssl_crl_dir", "ssl_crl_file", "ssl_dh_params_file", "ssl_groups", "ssl_key_file", "ssl_max_protocol_version", "ssl_min_protocol_version", "ssl_passphrase_command", "ssl_passphrase_command_supports_reload", "ssl_prefer_server_ciphers", "ssl_tls13_ciphers":
+	case "ssl",
+		"ssl_ca_file",
+		"ssl_cert_file",
+		"ssl_ciphers",
+		"ssl_crl_dir",
+		"ssl_crl_file",
+		"ssl_dh_params_file",
+		"ssl_groups",
+		"ssl_key_file",
+		"ssl_max_protocol_version",
+		"ssl_min_protocol_version",
+		"ssl_passphrase_command",
+		"ssl_passphrase_command_supports_reload",
+		"ssl_prefer_server_ciphers",
+		"ssl_tls13_ciphers":
 		d.Category = "Connections and Authentication / SSL"
 	case "plpgsql.check_asserts":
 		d.Category = "Customized Options"
@@ -27,7 +57,18 @@ func builtinMetadata(d Definition) Definition {
 		d.Category = "Reporting and Logging / What to Log"
 	case "track_commit_timestamp":
 		d.Category = "Replication / Sending Servers"
-	case "timezone", "datestyle", "intervalstyle", "timezone_abbreviations", "client_encoding", "lc_messages", "lc_monetary", "lc_numeric", "lc_time", "icu_validation_level", "extra_float_digits", "default_text_search_config":
+	case "timezone",
+		"datestyle",
+		"intervalstyle",
+		"timezone_abbreviations",
+		"client_encoding",
+		"lc_messages",
+		"lc_monetary",
+		"lc_numeric",
+		"lc_time",
+		"icu_validation_level",
+		"extra_float_digits",
+		"default_text_search_config":
 		d.Category = "Client Connection Defaults / Locale and Formatting"
 	case "local_preload_libraries", "session_preload_libraries", "shared_preload_libraries", "jit_provider":
 		d.Category = "Client Connection Defaults / Shared Library Preloading"
@@ -35,7 +76,13 @@ func builtinMetadata(d Definition) Definition {
 		d.Category = "Client Connection Defaults / Other Defaults"
 	case "log_statement_stats":
 		d.Category = "Statistics / Monitoring"
-	case "array_nulls", "backslash_quote", "escape_string_warning", "lo_compat_privileges", "standard_conforming_strings", "quote_all_identifiers", "synchronize_seqscans":
+	case "array_nulls",
+		"backslash_quote",
+		"escape_string_warning",
+		"lo_compat_privileges",
+		"standard_conforming_strings",
+		"quote_all_identifiers",
+		"synchronize_seqscans":
 		d.Category = "Version and Platform Compatibility / Previous PostgreSQL Versions"
 	case "allow_alter_system", "transform_null_equals":
 		d.Category = "Version and Platform Compatibility / Other Platforms and Clients"

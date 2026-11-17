@@ -18,7 +18,14 @@ import (
 // table identity owner is shared by declared and query-derived schemas and
 // composite types. The caller transfers a private column slice; source
 // definitions are not mutated.
-func NewRelation(a ddl.Allocator, ns ids.ObjectAddress, name string, owner authorization.PrincipalRef, columns []catalog.Column, index map[string]int) (*catalog.Relation, error) {
+func NewRelation(
+	a ddl.Allocator,
+	ns ids.ObjectAddress,
+	name string,
+	owner authorization.PrincipalRef,
+	columns []catalog.Column,
+	index map[string]int,
+) (*catalog.Relation, error) {
 	oid, err := a.AllocateOID()
 	if err != nil {
 		return nil, err
@@ -33,7 +40,16 @@ func NewRelation(a ddl.Allocator, ns ids.ObjectAddress, name string, owner autho
 			index[column.Name] = i
 		}
 	}
-	d := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}, ObjectNamespace: ns, ObjectName: name, ObjectRevision: revision, Owner: owner, Columns: columns, Index: index, Attributes: make([]int32, len(columns))}
+	d := &catalog.Relation{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid},
+		ObjectNamespace: ns,
+		ObjectName:      name,
+		ObjectRevision:  revision,
+		Owner:           owner,
+		Columns:         columns,
+		Index:           index,
+		Attributes:      make([]int32, len(columns)),
+	}
 	d.ColumnMeta.HighWater = int32(len(columns))
 	for i := range columns {
 		d.Attributes[i] = int32(i + 1)
@@ -118,7 +134,16 @@ func AssignDefinitionOIDs(a ddl.Allocator, d *catalog.Relation) error {
 // KEY parents analysis resolved.
 // kind is the final consumer kind; its owner completes kind-specific payloads
 // after this shared staging pass. Only physical table creation selects an AM.
-func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.ObjectAddress, owner authorization.PrincipalRef, input sqltype.InputEnvironment, foreignTargets []ids.ObjectRef, kind catalog.RelationKind) error {
+func StageCreateTable(
+	h Host,
+	auth ddl.Authority,
+	s *parser.CreateTable,
+	ns ids.ObjectAddress,
+	owner authorization.PrincipalRef,
+	input sqltype.InputEnvironment,
+	foreignTargets []ids.ObjectRef,
+	kind catalog.RelationKind,
+) error {
 	auth = h.Recapture(auth, h.StageBase())
 	if namespace, ok := h.StageBase().Namespace(ns); ok {
 		auth = h.StagedTemporary(auth, namespace)
@@ -248,7 +273,11 @@ func StageCreateTable(h Host, auth ddl.Authority, s *parser.CreateTable, ns ids.
 		if column := element.Column; column != nil && len(column.TypeName.Modifiers) > 0 {
 			i := d.Index[column.Name]
 			// Temporal modifiers emit a second descriptor-build warning.
-			if id := d.Columns[i].Usage.Type.ID(); id != sqltype.Interval && id != sqltype.Timestamp && id != sqltype.Time && id != sqltype.Timestamptz && id != sqltype.Timetz {
+			if id := d.Columns[i].Usage.Type.ID(); id != sqltype.Interval &&
+				id != sqltype.Timestamp &&
+				id != sqltype.Time &&
+				id != sqltype.Timestamptz &&
+				id != sqltype.Timetz {
 				continue
 			}
 			modifiers := make([]int32, len(column.TypeName.Modifiers))

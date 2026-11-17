@@ -46,18 +46,32 @@ func (p *ltreeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) e
 	}
 	for _, recipe := range ltreeRecipes {
 		slot := recipe.slot
-		if ext.Members[slot].ClassID != ids.TypeClassID || ext.Members[slot+1].ClassID != ids.ProcedureClassID || ext.Members[slot+2].ClassID != ids.ProcedureClassID {
+		if ext.Members[slot].ClassID != ids.TypeClassID ||
+			ext.Members[slot+1].ClassID != ids.ProcedureClassID ||
+			ext.Members[slot+2].ClassID != ids.ProcedureClassID {
 			return invalid()
 		}
 		base, ok := v.Type(ext.Members[slot])
-		if !ok || !recipe.accept(base.SQLType) || base.Address() != ext.Members[slot] || base.Extension != ext.Address() || base.ObjectRevision == 0 || base.Array == 0 {
+		if !ok ||
+			!recipe.accept(base.SQLType) ||
+			base.Address() != ext.Members[slot] ||
+			base.Extension != ext.Address() ||
+			base.ObjectRevision == 0 ||
+			base.Array == 0 {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, base, ids.TypeClassID); err != nil {
 			return err
 		}
 		array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
-		if !ok || array.SQLType == nil || !array.SQLType.IsArray() || array.SQLType.Concrete() != (slot != 6) || array.SQLType.Element() != base.SQLType || array.Namespace() != base.Namespace() || array.Owner != base.Owner || array.Extension != (ids.ObjectAddress{}) {
+		if !ok ||
+			array.SQLType == nil ||
+			!array.SQLType.IsArray() ||
+			array.SQLType.Concrete() != (slot != 6) ||
+			array.SQLType.Element() != base.SQLType ||
+			array.Namespace() != base.Namespace() ||
+			array.Owner != base.Owner ||
+			array.Extension != (ids.ObjectAddress{}) {
 			return invalid()
 		}
 		if err := validateRegisteredType(v, array); err != nil {
@@ -184,7 +198,12 @@ func ltreeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 			id.name, id.signature, id.result = recipe.output, LquerySignature(base.SQLType.ID()), 2275
 		}
 	}
-	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/ltree", HasBinary: true}) || in.p.Installed != (catalog.InstalledRoutineDeclaration{}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/ltree", HasBinary: true}) ||
+		in.p.Installed != (catalog.InstalledRoutineDeclaration{}) ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

@@ -40,7 +40,11 @@ func capturePGStatSubscriptionStats(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid subscription cumulative source authority")
 	}
 	for i, column := range in.Source.Columns {
-		if column.Usage.Typmod != -1 || column.Usage.Collation.ID != statSubscriptionStatsColumns[i].Collation || column.DeclaredDimensions != 0 || !column.Nullable || !column.NullabilityKnown {
+		if column.Usage.Typmod != -1 ||
+			column.Usage.Collation.ID != statSubscriptionStatsColumns[i].Collation ||
+			column.DeclaredDimensions != 0 ||
+			!column.Nullable ||
+			!column.NullabilityKnown {
 			return nil, fmt.Errorf("stuntgres: invalid subscription cumulative source attribute")
 		}
 	}
@@ -64,7 +68,17 @@ func capturePGStatSubscriptionStats(in Input) ([][]sqltype.Value, error) {
 		}
 		row[StatSubscriptionStatsNameColumn] = name
 		fact := in.SubscriptionStats[subscription.Address()]
-		counts := [...]int64{fact.ApplyErrorCount, fact.SyncErrorCount, fact.ConflInsertExists, fact.ConflUpdateOriginDiffers, fact.ConflUpdateExists, fact.ConflUpdateMissing, fact.ConflDeleteOriginDiffers, fact.ConflDeleteMissing, fact.ConflMultipleUniqueConflicts}
+		counts := [...]int64{
+			fact.ApplyErrorCount,
+			fact.SyncErrorCount,
+			fact.ConflInsertExists,
+			fact.ConflUpdateOriginDiffers,
+			fact.ConflUpdateExists,
+			fact.ConflUpdateMissing,
+			fact.ConflDeleteOriginDiffers,
+			fact.ConflDeleteMissing,
+			fact.ConflMultipleUniqueConflicts,
+		}
 		for i, count := range counts {
 			row[i+2], err = sqltype.Integer(in.Source.Columns[i+2].Usage.Type, count)
 			if err != nil {
@@ -90,11 +104,35 @@ func capturePGStatSubscriptionStats(in Input) ([][]sqltype.Value, error) {
 var statSubscriptionStatsViewParts = subscriptionStatsViewParts()
 
 func subscriptionStatsViewParts() []builtinViewPart {
-	parts := []builtinViewPart{viewText(" SELECT "), viewIdentifier("ss"), viewText("."), viewIdentifier("subid"), viewText(",\n    "), viewIdentifier("s"), viewText("."), viewIdentifier("subname")}
+	parts := []builtinViewPart{
+		viewText(" SELECT "),
+		viewIdentifier("ss"),
+		viewText("."),
+		viewIdentifier("subid"),
+		viewText(",\n    "),
+		viewIdentifier("s"),
+		viewText("."),
+		viewIdentifier("subname"),
+	}
 	for _, column := range statSubscriptionStatsColumns[2:] {
 		parts = append(parts, viewText(",\n    "), viewIdentifier("ss"), viewText("."), viewIdentifier(column.Name))
 	}
-	parts = append(parts, viewText("\n   FROM "), viewClass("pg_subscription"), viewText(" "), viewIdentifier("s"), viewText(",\n    LATERAL "), viewRoutine("pg_stat_get_subscription_stats", "26"), viewText("("), viewIdentifier("s"), viewText("."), viewIdentifier("oid"), viewText(") "), viewIdentifier("ss"), viewText("("))
+	parts = append(
+		parts,
+		viewText("\n   FROM "),
+		viewClass("pg_subscription"),
+		viewText(" "),
+		viewIdentifier("s"),
+		viewText(",\n    LATERAL "),
+		viewRoutine("pg_stat_get_subscription_stats", "26"),
+		viewText("("),
+		viewIdentifier("s"),
+		viewText("."),
+		viewIdentifier("oid"),
+		viewText(") "),
+		viewIdentifier("ss"),
+		viewText("("),
+	)
 	for i, column := range statSubscriptionStatsColumns {
 		if i == 1 {
 			continue

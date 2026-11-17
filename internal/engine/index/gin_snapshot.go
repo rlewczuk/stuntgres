@@ -127,7 +127,17 @@ func PairGinRows(script string, statements []parser.Statement, records []Positio
 		insert := statements[cursor].(*parser.Insert)
 		// Other native row annotations may sit between this record and INSERT.
 		between, err := parser.Parse(script[entry.End:insert.Pos.Offset])
-		if err != nil || len(between) != 0 || pairs[insert].Ordinal != 0 || len(insert.Name.Parts) != 2 || insert.Name.Parts[0].Text != entry.Record.ReplaySchema || insert.Name.Parts[1].Text != entry.Record.ReplayTable || insert.Source != nil || len(insert.With) != 0 || insert.Conflict != nil || insert.Returning != nil || (!insert.DefaultValues && len(insert.Rows) != 1) {
+		if err != nil ||
+			len(between) != 0 ||
+			pairs[insert].Ordinal != 0 ||
+			len(insert.Name.Parts) != 2 ||
+			insert.Name.Parts[0].Text != entry.Record.ReplaySchema ||
+			insert.Name.Parts[1].Text != entry.Record.ReplayTable ||
+			insert.Source != nil ||
+			len(insert.With) != 0 ||
+			insert.Conflict != nil ||
+			insert.Returning != nil ||
+			(!insert.DefaultValues && len(insert.Rows) != 1) {
 			return nil, fmt.Errorf("stuntgres: invalid native GIN row pairing")
 		}
 		pairs[insert] = entry.Record
@@ -138,7 +148,14 @@ func PairGinRows(script string, statements []parser.Statement, records []Positio
 // CaptureGinSplit rejects mixed/inconsistent per-column placement and captures
 // only live dump-visible members. Category tokens make even NULL/empty members
 // genuine postings in every column.
-func CaptureGinSplit(ctx context.Context, view catalog.Read, target *catalog.Relation, root *storage.IndexRoot, store *storage.Relation, frontier ids.CommitSeq) (GinDumpIndex, error) {
+func CaptureGinSplit(
+	ctx context.Context,
+	view catalog.Read,
+	target *catalog.Relation,
+	root *storage.IndexRoot,
+	store *storage.Relation,
+	frontier ids.CommitSeq,
+) (GinDumpIndex, error) {
 	parent, ok := view.Relation(target.SQLIndex.Parent)
 	if !ok || root == nil || root.Gin == nil || store == nil {
 		return GinDumpIndex{}, ids.ErrCatalogReplaced
@@ -147,12 +164,22 @@ func CaptureGinSplit(ctx context.Context, view catalog.Read, target *catalog.Rel
 	if err != nil {
 		return GinDumpIndex{}, err
 	}
-	record := GinDumpIndex{Schema: view.Get(target.Namespace()).Name(), Name: target.Name(), ParentSchema: view.Get(parent.Namespace()).Name(), Parent: parent.Name(), Pending: []int{}}
+	record := GinDumpIndex{
+		Schema:       view.Get(target.Namespace()).Name(),
+		Name:         target.Name(),
+		ParentSchema: view.Get(parent.Namespace()).Name(),
+		Parent:       parent.Name(),
+		Pending:      []int{},
+	}
 	placements := make(map[RowIdentity]bool, len(root.Entries))
 	members := make(map[RowIdentity]int, len(root.Entries))
 	for _, entry := range root.Entries {
 		identity := RowIdentity{entry.Row, entry.Version}
-		if _, exists := members[identity]; exists || entry.Position < 0 || entry.Position >= len(store.Versions) || store.Versions[entry.Position].Row != entry.Row || store.Versions[entry.Position].Version != entry.Version {
+		if _, exists := members[identity]; exists ||
+			entry.Position < 0 ||
+			entry.Position >= len(store.Versions) ||
+			store.Versions[entry.Position].Row != entry.Row ||
+			store.Versions[entry.Position].Version != entry.Version {
 			return record, fmt.Errorf("stuntgres: inconsistent GIN membership")
 		}
 		members[identity] = entry.Position
@@ -229,7 +256,14 @@ func CaptureGinSplit(ctx context.Context, view catalog.Read, target *catalog.Rel
 
 // RestoreGinSplit consumes destination-produced typed keys after ordinary DDL
 // validation; metadata does not execute recipes or bypass support admission.
-func RestoreGinSplit(ctx context.Context, view catalog.Read, target *catalog.Relation, root *storage.IndexRoot, pending map[RowIdentity]bool, input sqltype.InputEnvironment) (*storage.IndexRoot, error) {
+func RestoreGinSplit(
+	ctx context.Context,
+	view catalog.Read,
+	target *catalog.Relation,
+	root *storage.IndexRoot,
+	pending map[RowIdentity]bool,
+	input sqltype.InputEnvironment,
+) (*storage.IndexRoot, error) {
 	parent, ok := view.Relation(target.SQLIndex.Parent)
 	if !ok || target.SQLIndex.Method != catalog.GinMethod || root == nil || root.Gin == nil {
 		return nil, ids.ErrCatalogReplaced

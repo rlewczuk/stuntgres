@@ -11,7 +11,14 @@ import (
 // RemapStatisticsExpressions reowns a checked statistics recipe through the
 // shared reference/type/provider mapper. TEMP retention supplies destination
 // identity maps here; imported recipes use their ordinary source remap.
-func RemapStatisticsExpressions(view catalog.Read, d *catalog.Statistics, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, procedure catalog.ProcedureRemapper, collations ...typedef.CollationRemapper) (*catalog.Statistics, error) {
+func RemapStatisticsExpressions(
+	view catalog.Read,
+	d *catalog.Statistics,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	procedure catalog.ProcedureRemapper,
+	collations ...typedef.CollationRemapper,
+) (*catalog.Statistics, error) {
 	mapper := &ViewQueryRemapper{Catalog: view, Ref: func(r ids.ObjectRef) ids.ObjectRef { return r }, Type: typ, Procedure: procedure}
 	if len(collations) != 0 {
 		mapper.Collation = collations[0]
@@ -22,7 +29,11 @@ func RemapStatisticsExpressions(view catalog.Read, d *catalog.Statistics, ref fu
 	return reownStatisticsExpressions(d, ref, retag)
 }
 
-func reownStatisticsExpressions(d *catalog.Statistics, ref func(ids.ObjectRef) ids.ObjectRef, retag func(expr.Expr) (expr.Expr, bool, error)) (*catalog.Statistics, error) {
+func reownStatisticsExpressions(
+	d *catalog.Statistics,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	retag func(expr.Expr) (expr.Expr, bool, error),
+) (*catalog.Statistics, error) {
 	copy := *d
 	copy.Relation = ref(d.Relation)
 	var values []catalog.StatisticsExpression
@@ -58,7 +69,12 @@ func reownStatisticsExpressions(d *catalog.Statistics, ref func(ids.ObjectRef) i
 	return &copy, nil
 }
 
-func reownStatisticsExpression(old catalog.StatisticsExpression, ref func(ids.ObjectRef) ids.ObjectRef, retag func(expr.Expr) (expr.Expr, bool, error), refsChanged bool) (catalog.StatisticsExpression, bool, error) {
+func reownStatisticsExpression(
+	old catalog.StatisticsExpression,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	retag func(expr.Expr) (expr.Expr, bool, error),
+	refsChanged bool,
+) (catalog.StatisticsExpression, bool, error) {
 	definition, execution := old.Definition(), old.Execution()
 	var err error
 	// An identity reference map must not remint occurrence nodes or their recipe

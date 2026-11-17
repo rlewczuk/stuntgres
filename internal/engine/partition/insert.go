@@ -53,7 +53,14 @@ type InsertState struct {
 //
 // The caller holds Engine.mu; CaptureInsertLocked takes no lock, and neither
 // callback may wait.
-func CaptureInsertLocked(read catalog.Read, authority access.View, env access.Environment, target *catalog.Relation, regTS func() error, leaf func(*catalog.Relation) error) (*InsertState, error) {
+func CaptureInsertLocked(
+	read catalog.Read,
+	authority access.View,
+	env access.Environment,
+	target *catalog.Relation,
+	regTS func() error,
+	leaf func(*catalog.Relation) error,
+) (*InsertState, error) {
 	state := &InsertState{Catalog: read, Authority: authority, Env: env, Target: target}
 	var captureLayouts func(*catalog.Relation) error
 	captureLayout := func(d *catalog.Relation) error {
@@ -128,7 +135,12 @@ func CaptureInsertLocked(read catalog.Read, authority access.View, env access.En
 
 // Route walks the partition tree from Target to the leaf that accepts row,
 // failing with MissingPartition when a level has no matching child.
-func (state *InsertState) Route(evaluation *exec.Context, row []sqltype.Value, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) (*catalog.Relation, error) {
+func (state *InsertState) Route(
+	evaluation *exec.Context,
+	row []sqltype.Value,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) (*catalog.Relation, error) {
 	destination := state.Target
 	for destination.Partition != nil {
 		var values [32]catalog.PartitionDatum
@@ -165,7 +177,12 @@ func (state *InsertState) Route(evaluation *exec.Context, row []sqltype.Value, i
 // MissingPartition is the 23514 routing failure under parent. The key values
 // are disclosed only to an actor without RLS who may SELECT the named target
 // or every failing key column projected into that target's attribute layout.
-func (state *InsertState) MissingPartition(ctx context.Context, parent *catalog.Relation, key []catalog.PartitionDatum, output sqltype.OutputEnvironment) error {
+func (state *InsertState) MissingPartition(
+	ctx context.Context,
+	parent *catalog.Relation,
+	key []catalog.PartitionDatum,
+	output sqltype.OutputEnvironment,
+) error {
 	ref := state.Catalog.CatalogOwner().Domain.Ref(state.Catalog.Epoch(), state.Target.Address())
 	err := sqlstate.New("23514", fmt.Sprintf(`no partition of relation "%s" found for row`, parent.Name()))
 	err.Schema, err.Table = state.Catalog.Get(parent.Namespace()).Name(), parent.Name()

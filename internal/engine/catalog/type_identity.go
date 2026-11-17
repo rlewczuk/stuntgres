@@ -12,14 +12,26 @@ import (
 // own dependency entries in the same analysis cell; domains keep their existing
 // domain stamps.
 func SamePreparedTypeDefinition(old, current *Type) bool {
-	if old == nil || current == nil || old.Address() != current.Address() || old.Owner != current.Owner || old.Extension != current.Extension || old.Array != current.Array || old.OwningRelation != current.OwningRelation || old.Dimensions != current.Dimensions || !authorization.EqualACL(old.ACL, current.ACL) {
+	if old == nil ||
+		current == nil ||
+		old.Address() != current.Address() ||
+		old.Owner != current.Owner ||
+		old.Extension != current.Extension ||
+		old.Array != current.Array ||
+		old.OwningRelation != current.OwningRelation ||
+		old.Dimensions != current.Dimensions ||
+		!authorization.EqualACL(old.ACL, current.ACL) {
 		return false
 	}
 	a, b := old.SQLType, current.SQLType
 	if a == b {
 		return true
 	}
-	if a.Concrete() != b.Concrete() || a.IsDomain() != b.IsDomain() || a.IsArray() != b.IsArray() || a.IsEnum() != b.IsEnum() || a.IsComposite() != b.IsComposite() {
+	if a.Concrete() != b.Concrete() ||
+		a.IsDomain() != b.IsDomain() ||
+		a.IsArray() != b.IsArray() ||
+		a.IsEnum() != b.IsEnum() ||
+		a.IsComposite() != b.IsComposite() {
 		return false
 	}
 	switch {

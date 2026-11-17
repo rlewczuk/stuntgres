@@ -205,7 +205,14 @@ func CheckForeignKeys(h FinishHost) (err error) {
 }
 
 // Admission (mode, final version, NULL and unchanged key) precedes invocation.
-func checkForeignKeyChild(h FinishHost, auth Authority, job *ForeignKeyJob, parentRef ids.ObjectRef, parents *table.ForeignKeyRows, row storage.RowVersion) error {
+func checkForeignKeyChild(
+	h FinishHost,
+	auth Authority,
+	job *ForeignKeyJob,
+	parentRef ids.ObjectRef,
+	parents *table.ForeignKeyRows,
+	row storage.RowVersion,
+) error {
 	h.EnterForeignKeyTrigger()
 	defer h.LeaveForeignKeyTrigger()
 	found, err := foreignKeyParentExists(h, parentRef, *job, parents, row.Values, true)
@@ -231,7 +238,16 @@ func checkForeignKeyChild(h FinishHost, auth Authority, job *ForeignKeyJob, pare
 
 // Other actions already ran their actual callback in applyForeignKeyAction. Their
 // later validation must not invent an additional invocation.
-func checkForeignKeyParent(h FinishHost, auth Authority, job *ForeignKeyJob, parentRef ids.ObjectRef, parents *table.ForeignKeyRows, children table.ForeignKeyRows, old storage.RowVersion, invoke bool) error {
+func checkForeignKeyParent(
+	h FinishHost,
+	auth Authority,
+	job *ForeignKeyJob,
+	parentRef ids.ObjectRef,
+	parents *table.ForeignKeyRows,
+	children table.ForeignKeyRows,
+	old storage.RowVersion,
+	invoke bool,
+) error {
 	if invoke {
 		h.EnterForeignKeyTrigger()
 		defer h.LeaveForeignKeyTrigger()
@@ -263,7 +279,14 @@ func checkForeignKeyParent(h FinishHost, auth Authority, job *ForeignKeyJob, par
 // foreignKeyParentExists probes rows' FK index for child's parent key. With
 // lockParent it takes a key-share grant on an uncommitted-by-us match and
 // rechecks the exact version the index named, retrying on the current index.
-func foreignKeyParentExists(h FinishHost, ref ids.ObjectRef, job ForeignKeyJob, rows *table.ForeignKeyRows, child []sqltype.Value, lockParent bool) (bool, error) {
+func foreignKeyParentExists(
+	h FinishHost,
+	ref ids.ObjectRef,
+	job ForeignKeyJob,
+	rows *table.ForeignKeyRows,
+	child []sqltype.Value,
+	lockParent bool,
+) (bool, error) {
 	input, _ := h.Environments()
 	if err := table.PrepareForeignKeyChild(h.Context(), job.Comparisons, child, job.ChildKey, input); err != nil {
 		return false, err

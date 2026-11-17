@@ -22,7 +22,11 @@ func HasAliasRangeTypes(next *catalog.State) bool {
 
 // RangeIdentityConstraints captures actual endpoint relationships, not a global
 // opt-in. Inspection is provider-free and cancellation-aware under Engine.mu.
-func RangeIdentityConstraints(ctx context.Context, next *catalog.State, relations map[ids.ObjectAddress]*storage.Relation) ([]catalog.AliasOrderConstraint, error) {
+func RangeIdentityConstraints(
+	ctx context.Context,
+	next *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+) ([]catalog.AliasOrderConstraint, error) {
 	var constraints []catalog.AliasOrderConstraint
 	var seen map[catalog.AliasOrderConstraint]bool
 	segment := func(visit func(func(catalog.AliasOrderEndpoint) error) error) error {

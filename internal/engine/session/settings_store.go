@@ -341,7 +341,12 @@ func (s *SettingsStore) InitializeShared(defaults settings.SessionDefaults) {
 	s.defaultsShared = true
 }
 
-func (s *SettingsStore) Initialize(ctx context.Context, definitions map[string]settings.Definition, names []string, provider settings.SessionDefaultProvider) error {
+func (s *SettingsStore) Initialize(
+	ctx context.Context,
+	definitions map[string]settings.Definition,
+	names []string,
+	provider settings.SessionDefaultProvider,
+) error {
 	s.Typed = make(map[string]settings.Value)
 	s.DefaultTyped = make(map[string]settings.Value)
 	s.Placeholders = make(map[string]bool)

@@ -22,12 +22,35 @@ func validateCapturedHstoreRecord(call functions.HstoreRecord, captured *catalog
 		return err
 	}
 	signature, result := hstoreRecordDeclaration(call, call.Hstore)
-	if captured == nil || call.RoutineReference != captured || captured.Revision() == 0 || call.Ref.Address != captured.Address() || captured.Implementation != extension.StockHstore || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || captured.Strict || captured.Volatility != expr.Immutable || captured.Signature != signature || captured.Result != result || captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: call.Symbol(), Binary: "$libdir/hstore", HasBinary: true}) || captured.Installed != (catalog.InstalledRoutineDeclaration{}) || captured.Language != (ids.ObjectAddress{}) || captured.SQLBody != nil || captured.SQLDefaults != nil || len(captured.Body) != 0 {
+	if captured == nil ||
+		call.RoutineReference != captured ||
+		captured.Revision() == 0 ||
+		call.Ref.Address != captured.Address() ||
+		captured.Implementation != extension.StockHstore ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Signature != signature ||
+		captured.Result != result ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: call.Symbol(), Binary: "$libdir/hstore", HasBinary: true}) ||
+		captured.Installed != (catalog.InstalledRoutineDeclaration{}) ||
+		captured.Language != (ids.ObjectAddress{}) ||
+		captured.SQLBody != nil ||
+		captured.SQLDefaults != nil ||
+		len(captured.Body) != 0 {
 		return fmt.Errorf("stuntgres: invalid captured hstore record declaration")
 	}
 	return nil
 }
-func validateHstoreRecordDeclaration(view catalog.Read, original *catalog.Procedure, call functions.HstoreRecord, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateHstoreRecordDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.HstoreRecord,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored hstore record authority")
 	}
@@ -42,7 +65,10 @@ func validateHstoreRecordDeclaration(view catalog.Read, original *catalog.Proced
 		return invalid()
 	}
 	installation, ok := catalog.OriginInstallation(current)
-	if !ok || len(installation.Members) != extension.HstoreMemberCount || int(call.Member) >= len(installation.Members) || installation.Members[call.Member] != current.Address() {
+	if !ok ||
+		len(installation.Members) != extension.HstoreMemberCount ||
+		int(call.Member) >= len(installation.Members) ||
+		installation.Members[call.Member] != current.Address() {
 		return invalid()
 	}
 	base, ok := view.Type(installation.Members[extension.HstoreTypeSlot])
@@ -71,7 +97,13 @@ func validateHstoreRecordDeclaration(view catalog.Read, original *catalog.Proced
 	}
 	return current, nil
 }
-func remapHstoreRecordRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.HstoreRecord, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapHstoreRecordRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.HstoreRecord,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped hstore record original")
 	}

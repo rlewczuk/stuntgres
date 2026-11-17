@@ -33,7 +33,13 @@ func (p *HypotheticalSet) FinalizeOrdered(ctx context.Context, _ OrderedPreparat
 // finalizeHypotheticalTuple is the shared pure placement/formula algorithm.
 // Callers supply already sorted borrowed tuples and their comparison authority;
 // it neither constructs an aggregate provider nor owns any execution state.
-func finalizeHypotheticalTuple(ctx context.Context, usage sqltype.Usage, operation AggregateOperation, in OrderedInput, env sqltype.InputEnvironment) (sqltype.Value, error) {
+func finalizeHypotheticalTuple(
+	ctx context.Context,
+	usage sqltype.Usage,
+	operation AggregateOperation,
+	in OrderedInput,
+	env sqltype.InputEnvironment,
+) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

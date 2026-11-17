@@ -57,7 +57,14 @@ func emitRelationColumnStorage(s *dumpScript, w *dumpWriter, r *catalog.Relation
 		// Inherited constructors can carry nondefault policies. Explicit default
 		// completions prevent a parent's saved policy leaking into a child.
 		inherited := r.Inheritance != nil || r.Membership != nil
-		if err := emitColumnProperties(w, qualified, column.Name, value, inherited || value.Storage != column.Usage.Type.AttributeFacts().Storage, r.RelationKind != catalog.ForeignRelation && (inherited || value.Compression != "")); err != nil {
+		if err := emitColumnProperties(
+			w,
+			qualified,
+			column.Name,
+			value,
+			inherited || value.Storage != column.Usage.Type.AttributeFacts().Storage,
+			r.RelationKind != catalog.ForeignRelation && (inherited || value.Compression != ""),
+		); err != nil {
 			return err
 		}
 		if err := emitColumnStatistics(w, qualified, column.Name, r.ColumnMeta.Statistics[r.Attributes[i]]); err != nil {
@@ -129,7 +136,14 @@ func (s *dumpScript) emitRetiredStorage(w *dumpWriter, r *catalog.Relation, numb
 		return nil
 	}
 	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
-	return emitColumnProperties(w, qualified, s.attributes.history.names[attributeSlot{r.Address(), number}], catalog.ColumnStorage{Storage: fact.Facts.Storage, Compression: fact.Compression}, true, r.RelationKind != catalog.ForeignRelation)
+	return emitColumnProperties(
+		w,
+		qualified,
+		s.attributes.history.names[attributeSlot{r.Address(), number}],
+		catalog.ColumnStorage{Storage: fact.Facts.Storage, Compression: fact.Compression},
+		true,
+		r.RelationKind != catalog.ForeignRelation,
+	)
 }
 
 func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error {
@@ -188,13 +202,29 @@ func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error
 			// cannot collide with pg_attribute's unique name index on SQL replay.
 			prefix := indexAttributeReplayPrefix(parent, r)
 			for i := range r.Columns {
-				if err := w.emit(fmt.Sprintf("UPDATE pg_catalog.pg_attribute SET attname=%s WHERE attrelid=%s::regclass AND attnum=%d;\n", dump.CommentLiteral(fmt.Sprintf("%s%d", prefix, i+1)), dump.CommentLiteral(identity(r)), r.Attributes[i])); err != nil {
+				if err := w.emit(
+					fmt.Sprintf(
+						"UPDATE pg_catalog.pg_attribute SET attname=%s WHERE attrelid=%s::regclass AND attnum=%d;\n",
+						dump.CommentLiteral(fmt.Sprintf("%s%d", prefix, i+1)),
+						dump.CommentLiteral(identity(r)),
+						r.Attributes[i],
+					),
+				); err != nil {
 					return err
 				}
 			}
 			for i, column := range r.Columns {
 				value := r.ColumnStorage(i)
-				if err := w.emit(fmt.Sprintf("UPDATE pg_catalog.pg_attribute SET attstorage=%s,attcompression=%s,attname=%s WHERE attrelid=%s::regclass AND attnum=%d;\n", dump.CommentLiteral(value.Storage), dump.CommentLiteral(value.Compression), dump.CommentLiteral(column.Name), dump.CommentLiteral(identity(r)), r.Attributes[i])); err != nil {
+				if err := w.emit(
+					fmt.Sprintf(
+						"UPDATE pg_catalog.pg_attribute SET attstorage=%s,attcompression=%s,attname=%s WHERE attrelid=%s::regclass AND attnum=%d;\n",
+						dump.CommentLiteral(value.Storage),
+						dump.CommentLiteral(value.Compression),
+						dump.CommentLiteral(column.Name),
+						dump.CommentLiteral(identity(r)),
+						r.Attributes[i],
+					),
+				); err != nil {
 					return err
 				}
 			}
@@ -218,7 +248,15 @@ func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error
 				authority = true
 				w.currentOwner = ""
 			}
-			if err := w.emit(fmt.Sprintf("UPDATE pg_catalog.pg_attribute SET attstorage=%s,attcompression=%s WHERE attrelid=%s::regclass AND attnum=%d;\n", dump.CommentLiteral(value.Storage), dump.CommentLiteral(value.Compression), dump.CommentLiteral(identity(r)), r.Attributes[i])); err != nil {
+			if err := w.emit(
+				fmt.Sprintf(
+					"UPDATE pg_catalog.pg_attribute SET attstorage=%s,attcompression=%s WHERE attrelid=%s::regclass AND attnum=%d;\n",
+					dump.CommentLiteral(value.Storage),
+					dump.CommentLiteral(value.Compression),
+					dump.CommentLiteral(identity(r)),
+					r.Attributes[i],
+				),
+			); err != nil {
 				return err
 			}
 		}

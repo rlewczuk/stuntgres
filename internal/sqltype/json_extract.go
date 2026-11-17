@@ -33,7 +33,15 @@ func BindJSONExtract(name string, result, document, path Usage, variadic bool) (
 	if variadic {
 		pathID = 1009
 	}
-	if !result.Valid() || !document.Valid() || !path.Valid() || result.Typmod != -1 || document.Typmod != -1 || path.Typmod != -1 || result.Type.ID() != id || document.Type.ID() != documentID || path.Type.ID() != pathID {
+	if !result.Valid() ||
+		!document.Valid() ||
+		!path.Valid() ||
+		result.Typmod != -1 ||
+		document.Typmod != -1 ||
+		path.Typmod != -1 ||
+		result.Type.ID() != id ||
+		document.Type.ID() != documentID ||
+		path.Type.ID() != pathID {
 		return p, fmt.Errorf("invalid JSON extraction signature")
 	}
 	if id == documentID && result.Type != document.Type {

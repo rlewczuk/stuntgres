@@ -65,7 +65,12 @@ func InheritanceQueryLeaves(view catalog.Read, roots []exec.Leaf, token ids.Sess
 // one's row-mark mode in grants, which it allocates on first need. A zero
 // entry stands for AccessShare, a nonzero one for RowShare. Called under
 // Engine.mu; it never waits.
-func InheritancePendingGrants(view catalog.Read, roots []exec.Leaf, token ids.SessionToken, grants map[ids.ObjectRef]lock.Mode) ([]exec.Leaf, map[ids.ObjectRef]lock.Mode, error) {
+func InheritancePendingGrants(
+	view catalog.Read,
+	roots []exec.Leaf,
+	token ids.SessionToken,
+	grants map[ids.ObjectRef]lock.Mode,
+) ([]exec.Leaf, map[ids.ObjectRef]lock.Mode, error) {
 	var pending []exec.Leaf
 	err := InheritanceQueryLeaves(view, roots, token, func(leaf exec.Leaf) error {
 		if leaf.Relation.RelationKind != catalog.TableRelation && leaf.Relation.RelationKind != catalog.ForeignRelation {
@@ -78,7 +83,10 @@ func InheritancePendingGrants(view catalog.Read, roots []exec.Leaf, token ids.Se
 		// Named query roots already have exact-identity grants. Leave the
 		// ordinary single-table path allocation- and reacquisition-free.
 		for _, root := range roots {
-			if root.Ref == leaf.Ref && root.Relation != nil && (root.Relation.RelationKind == catalog.TableRelation || root.Relation.RelationKind == catalog.ForeignRelation) && (root.Mark.Mode != 0 || mode == lock.AccessShare) {
+			if root.Ref == leaf.Ref &&
+				root.Relation != nil &&
+				(root.Relation.RelationKind == catalog.TableRelation || root.Relation.RelationKind == catalog.ForeignRelation) &&
+				(root.Mark.Mode != 0 || mode == lock.AccessShare) {
 				return nil
 			}
 		}

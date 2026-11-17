@@ -56,7 +56,13 @@ func CollectStatistics(ctx context.Context, columns []StatisticsColumn, rows fun
 	collectors := make([]ProjectedStatisticsCollector, len(columns))
 	seen := make(map[StatisticsKey]bool, len(columns))
 	for i, column := range columns {
-		if column.Key.Attribute <= 0 || column.Slot < 0 || column.Target < 1 || column.Target > 10000 || column.Usage.Type == nil || !column.Usage.Type.Concrete() || seen[column.Key] {
+		if column.Key.Attribute <= 0 ||
+			column.Slot < 0 ||
+			column.Target < 1 ||
+			column.Target > 10000 ||
+			column.Usage.Type == nil ||
+			!column.Usage.Type.Concrete() ||
+			seen[column.Key] {
 			return nil, 0, fmt.Errorf("invalid statistics column layout")
 		}
 		if population := column.SamplePopulation; population != nil && (*population < 0 || math.IsNaN(*population) || math.IsInf(*population, 0)) {

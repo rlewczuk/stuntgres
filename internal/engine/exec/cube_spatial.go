@@ -14,7 +14,10 @@ func (c *Context) EvalInstalledCubeSpatial(n plan.InstalledCubeSpatialExpr) (sql
 		return sqltype.Value{}, err
 	}
 	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.Ref.Address != n.Procedure.Address() || n.Ref.Address.SubID != 0 || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
+	if n.Procedure == nil ||
+		n.Ref.Address != n.Procedure.Address() ||
+		n.Ref.Address.SubID != 0 ||
+		!preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed cube spatial reference")
 	}
 	captured, err := routine.ExpressionRoutineDescriptor(n)

@@ -54,7 +54,12 @@ var PgstattupleMembers = [...]struct {
 }
 
 func (p *PgstattupleProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgstattuple || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pgstattuple" || ext.Version != "1.5" || len(ext.Members) != len(PgstattupleMembers) {
+	if p != StockPgstattuple ||
+		v.CatalogOwner() == nil ||
+		!currentManifest(v, ext) ||
+		ext.Name() != "pgstattuple" ||
+		ext.Version != "1.5" ||
+		len(ext.Members) != len(PgstattupleMembers) {
 		return fmt.Errorf("stuntgres: invalid pgstattuple manifest")
 	}
 	for _, a := range ext.Members {
@@ -76,7 +81,13 @@ func (p *PgstattupleProvider) ValidateProcedure(v catalog.Read, proc *catalog.Pr
 }
 func ValidatePgstattupleIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgstattupleProviderOf(proc) != StockPgstattuple {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		proc == nil ||
+		actual != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PgstattupleProviderOf(proc) != StockPgstattuple {
 		return fmt.Errorf("stuntgres: invalid stored pgstattuple identity")
 	}
 	return StockPgstattuple.ValidateProcedure(v, proc)
@@ -97,7 +108,22 @@ func (p *PgstattupleProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 			return err
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: m.Name, Signature: m.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: m.Result, Volatility: expr.Volatile, Strict: true, Installed: m.Declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pgstattuple", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      m.Name,
+			Signature:       m.Signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          m.Result,
+			Volatility:      expr.Volatile,
+			Strict:          true,
+			Installed:       m.Declaration,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pgstattuple", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
 		}
@@ -105,7 +131,19 @@ func (p *PgstattupleProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		proc.ACL, _, err = authorization.ChangeObjectACL(context.Background(), roles, proc.ACL, owner, owner, []authorization.ACLGrantee{{Role: scan}}, authorization.ExecutePrivilege, false, false, false, false)
+		proc.ACL, _, err = authorization.ChangeObjectACL(
+			context.Background(),
+			roles,
+			proc.ACL,
+			owner,
+			owner,
+			[]authorization.ACLGrantee{{Role: scan}},
+			authorization.ExecutePrivilege,
+			false,
+			false,
+			false,
+			false,
+		)
 		if err != nil {
 			return err
 		}
@@ -125,7 +163,9 @@ func ValidatePgstattupleStatsCall(v catalog.Read, p *catalog.Procedure, call fun
 	if err != nil {
 		return err
 	}
-	if symbol != call.Operation.Name() || !((call.Input == sqltype.Text && p.Signature == "25" && call.Operation == functions.BtreeStats) || (call.Input == sqltype.Regclass && p.Signature == "2205")) {
+	if symbol != call.Operation.Name() ||
+		!((call.Input == sqltype.Text && p.Signature == "25" && call.Operation == functions.BtreeStats) ||
+			(call.Input == sqltype.Regclass && p.Signature == "2205")) {
 		return fmt.Errorf("stuntgres: mismatched pgstatindex overload")
 	}
 	if err := call.ValidateArguments(call.Args); err != nil {
@@ -197,7 +237,14 @@ func pgstattupleProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	m := PgstattupleMembers[in.slot]
 	id.name, id.signature, id.result, id.volatility = m.Name, m.Signature, m.Result, expr.Volatile
-	if in.p.Installed != m.Declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pgstattuple", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+	if in.p.Installed != m.Declaration ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pgstattuple", HasBinary: true}) ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

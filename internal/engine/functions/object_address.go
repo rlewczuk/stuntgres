@@ -134,7 +134,10 @@ func bindObjectAddress(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if failure != nil {
 				return nil, b.SignatureError(raw.Name, raw.Pos, names)
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -174,7 +177,12 @@ func (n ObjectAddress) Validate() error {
 	properties := expr.Properties{Volatility: expr.Stable}
 	for i, arg := range n.Args {
 		slot := n.Slots[i]
-		if slot >= 3 || seen[slot] || arg == nil || !arg.ResultUsage().Valid() || arg.ResultUsage() != arg.ResultUsage().Type.Usage() || arg.ResultUsage().Type.ID() != ids[slot] {
+		if slot >= 3 ||
+			seen[slot] ||
+			arg == nil ||
+			!arg.ResultUsage().Valid() ||
+			arg.ResultUsage() != arg.ResultUsage().Type.Usage() ||
+			arg.ResultUsage().Type.ID() != ids[slot] {
 			return fmt.Errorf("stuntgres: invalid object address signature")
 		}
 		seen[slot] = true

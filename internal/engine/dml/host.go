@@ -131,7 +131,14 @@ type foreignKeys interface {
 	// diagnostic names when the targets carry domain checks, and for SET
 	// DEFAULT the bound defaults and retained original child-owner calls.
 	// event supplies the actual action diagnostic frame. Locks; never waits.
-	PlanForeignKeyActionInput(ctx context.Context, a Authority, job *ForeignKeyJob, plan *ForeignKeyActionPlan, event ForeignKeyActionTransition, action parser.ForeignKeyAction) error
+	PlanForeignKeyActionInput(
+		ctx context.Context,
+		a Authority,
+		job *ForeignKeyJob,
+		plan *ForeignKeyActionPlan,
+		event ForeignKeyActionTransition,
+		action parser.ForeignKeyAction,
+	) error
 	// BeginForeignKeyActionSnapshot enters the generated SPI command's active
 	// snapshot before default planning or trigger evaluation. A non-nil restore
 	// balances the lexical pair on every success/error/cancellation.

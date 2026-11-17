@@ -10,7 +10,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (b *Binder) returningWholeRow(name string, relation *catalog.Relation, frame uint32, aliases *returningAliases, pos parser.Position, wholeRow bool) (expr.Expr, bool, error) {
+func (b *Binder) returningWholeRow(
+	name string,
+	relation *catalog.Relation,
+	frame uint32,
+	aliases *returningAliases,
+	pos parser.Position,
+	wholeRow bool,
+) (expr.Expr, bool, error) {
 	if aliases == nil || aliases.mode != returningInsert && aliases.mode != returningMerge {
 		return nil, false, nil
 	}

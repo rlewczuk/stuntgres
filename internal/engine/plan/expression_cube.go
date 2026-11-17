@@ -95,7 +95,20 @@ func (e CubeComparisonExpr) ValidateStoredProvider() error {
 	// This is catalog-free structural validation. The owning catalog boundary
 	// separately proves the immutable member selected by Kind.
 	p, ok := e.RoutineReference.(*catalog.Procedure)
-	if !ok || p == nil || e.Kind >= 7 || !p.Strict || p.RoutineKind != catalog.FunctionRoutine || p.Volatility != expr.Immutable || p.Implementation == nil || p.Builtin != nil || e.Args[0] == nil || e.Args[1] == nil || e.Ref.Address != p.Address() || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.SubID != 0 || p.Revision() == 0 {
+	if !ok ||
+		p == nil ||
+		e.Kind >= 7 ||
+		!p.Strict ||
+		p.RoutineKind != catalog.FunctionRoutine ||
+		p.Volatility != expr.Immutable ||
+		p.Implementation == nil ||
+		p.Builtin != nil ||
+		e.Args[0] == nil ||
+		e.Args[1] == nil ||
+		e.Ref.Address != p.Address() ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.SubID != 0 ||
+		p.Revision() == 0 {
 		return fmt.Errorf("stuntgres: invalid captured cube routine")
 	}
 	left, right := e.Args[0].ResultUsage().Type, e.Args[1].ResultUsage().Type
@@ -124,9 +137,20 @@ func (e CubeComparisonExpr) Render() (expr.Rendering, error) {
 	}
 	p := e.RoutineReference.(*catalog.Procedure)
 	name := catalog.DependencyIdentifier(e.Namespace) + "." + catalog.DependencyIdentifier(p.Name())
-	args := []expr.RenderArg{{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Args[0].ResultUsage()}, {Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Args[1].ResultUsage()}}
+	args := []expr.RenderArg{
+		{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Args[0].ResultUsage()},
+		{Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Args[1].ResultUsage()},
+	}
 	pieces := []expr.Piece{expr.TextPiece(name + "("), expr.ArgPiece(0), expr.TextPiece(", "), expr.ArgPiece(1), expr.TextPiece(")")}
-	return expr.Rendering{Tree: "CubeComparison " + name, Inputs: e.Args[:], Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
+	return expr.Rendering{
+		Tree:   "CubeComparison " + name,
+		Inputs: e.Args[:],
+		Form:   expr.FormCall,
+		Name:   name,
+		Quote:  expr.QuoteVerbatim,
+		Args:   args,
+		Replay: expr.Replay{Pieces: pieces},
+	}, nil
 }
 
 func (e CubeComparisonExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {

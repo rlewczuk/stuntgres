@@ -26,7 +26,11 @@ func CaptureEncodingConversion(view Read, conversion *Conversion, helper *Proced
 		return EncodingConversionCallback{}, ids.ErrCatalogReplaced
 	}
 	selected, ok := view.Procedure(conversion.Handler)
-	if !ok || selected != helper || helper.Signature != ConversionSignature || helper.Result != 23 || !helper.Conversion.Supports(conversion.Source, conversion.Destination) {
+	if !ok ||
+		selected != helper ||
+		helper.Signature != ConversionSignature ||
+		helper.Result != 23 ||
+		!helper.Conversion.Supports(conversion.Source, conversion.Destination) {
 		return EncodingConversionCallback{}, fmt.Errorf("stuntgres: invalid selected encoding conversion")
 	}
 	return EncodingConversionCallback{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), helper.Address()), Conversion: conversion, Helper: helper}, nil

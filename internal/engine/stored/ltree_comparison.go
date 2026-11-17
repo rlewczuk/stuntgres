@@ -64,15 +64,35 @@ func ltreeComparisonCaptureOf(node expr.Expr) (ltreeComparisonCapture, bool) {
 
 // The reference is already mapped. The scoped callback supplies the mapped
 // ORIGINAL; current descriptors are used only to validate destination authority.
-func remapLtreeComparisonRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, capture ltreeComparisonCapture, typ func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapLtreeComparisonRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	capture ltreeComparisonCapture,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	owner := view.CatalogOwner()
-	if owner == nil || capture.ref.Domain() != owner.Domain || capture.ref.Epoch != view.Epoch() || capture.ref.Address.ClassID != ids.ProcedureClassID || capture.ref.Address.SubID != 0 {
+	if owner == nil ||
+		capture.ref.Domain() != owner.Domain ||
+		capture.ref.Epoch != view.Epoch() ||
+		capture.ref.Address.ClassID != ids.ProcedureClassID ||
+		capture.ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid captured ltree comparison reference")
 	}
 	if !capture.left.IsLtree() || capture.left != capture.right {
 		return fmt.Errorf("stuntgres: invalid captured ltree comparison operands")
 	}
-	if captured == nil || original == nil || captured.Revision() == 0 || captured.Revision() != original.Revision() || captured.Implementation != extension.StockLtree || captured.Signature != ltreeCaptureSignature(capture) || captured.Result != ids.OID(capture.result) || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Builtin != nil {
+	if captured == nil ||
+		original == nil ||
+		captured.Revision() == 0 ||
+		captured.Revision() != original.Revision() ||
+		captured.Implementation != extension.StockLtree ||
+		captured.Signature != ltreeCaptureSignature(capture) ||
+		captured.Result != ids.OID(capture.result) ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Builtin != nil {
 		return fmt.Errorf("stuntgres: invalid captured ltree comparison declaration")
 	}
 	sameTypeGeneration := capture.left == typ(capture.left)
@@ -101,7 +121,14 @@ func currentLtreeComparisonProcedure(view catalog.Read, original *catalog.Proced
 	if err != nil {
 		return nil, err
 	}
-	if current.Implementation != extension.StockLtree || symbol != capture.name || current.Signature != ltreeCaptureSignature(capture) || current.Result != ids.OID(capture.result) || current.RoutineKind != catalog.FunctionRoutine || !current.Strict || current.Volatility != expr.Immutable || current.Builtin != nil {
+	if current.Implementation != extension.StockLtree ||
+		symbol != capture.name ||
+		current.Signature != ltreeCaptureSignature(capture) ||
+		current.Result != ids.OID(capture.result) ||
+		current.RoutineKind != catalog.FunctionRoutine ||
+		!current.Strict ||
+		current.Volatility != expr.Immutable ||
+		current.Builtin != nil {
 		return nil, fmt.Errorf("stuntgres: invalid mapped ltree comparison declaration")
 	}
 	installation, exists := catalog.OriginInstallation(current)

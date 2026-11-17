@@ -37,7 +37,9 @@ func simplifyCompositeNode(c *Context, node expr.Composite, decisiveDefaults boo
 	if folded, did, handled, err := foldRandomNullInputs(c, next); handled {
 		return folded, changed || did, true, err
 	}
-	if (strict == expr.StrictAfter || strict == expr.StrictAfterBare) && anyRandomLiteralNull(next.(expr.Composite).Children()) && !sepgsqlPlanningSensitive(c, next) {
+	if (strict == expr.StrictAfter || strict == expr.StrictAfterBare) &&
+		anyRandomLiteralNull(next.(expr.Composite).Children()) &&
+		!sepgsqlPlanningSensitive(c, next) {
 		return strictNullLiteral(node, strict), true, true, nil
 	}
 	switch planningFold(node) {

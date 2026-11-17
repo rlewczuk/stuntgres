@@ -67,7 +67,13 @@ func BindClassOptions(view catalog.Read, class sqltype.IndexClass, options []par
 			return catalog.IndexClassOptions{}, sqlstate.New("22023", fmt.Sprintf(`invalid value for integer option "siglen": %s`, option.Value))
 		}
 		if n < 1 || n > 2024 {
-			return catalog.IndexClassOptions{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`value %s out of bounds for option "siglen"`, option.Value), Detail: `Valid values are between "1" and "2024".`}
+			return catalog.IndexClassOptions{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`value %s out of bounds for option "siglen"`, option.Value),
+				Detail:              `Valid values are between "1" and "2024".`,
+			}
 		}
 		captured = catalog.IndexClassOptions{Siglen: int64(n), Text: option.Value, Explicit: true}
 	}

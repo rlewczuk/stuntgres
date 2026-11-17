@@ -42,7 +42,16 @@ type ExclusionVisit struct {
 // committed root and every owner's pending projection in scan. It asks op for
 // its context at each key comparison, as that context can change while COPY
 // input is held.
-func VisitExclusion(op interface{ Context() context.Context }, evaluation *exec.Context, scan *ExclusionScan, ticket *lock.Ticket, parent ids.ObjectAddress, bound *UniqueBoundKey, current ExclusionEntry, purpose ProbePurpose) (ExclusionVisit, error) {
+func VisitExclusion(
+	op interface{ Context() context.Context },
+	evaluation *exec.Context,
+	scan *ExclusionScan,
+	ticket *lock.Ticket,
+	parent ids.ObjectAddress,
+	bound *UniqueBoundKey,
+	current ExclusionEntry,
+	purpose ProbePurpose,
+) (ExclusionVisit, error) {
 	idx := bound.Index
 	own := scan.Pending[ticket]
 	var v ExclusionVisit
@@ -51,7 +60,9 @@ func VisitExclusion(op interface{ Context() context.Context }, evaluation *exec.
 		if entry.Row.HeapKilled {
 			return nil
 		}
-		if owner == ticket && entry.Row.Row == current.Row.Row && (entry.Row.Version == current.Row.Version || current.Row.Base != 0 && entry.Row.Version == current.Row.Base) {
+		if owner == ticket &&
+			entry.Row.Row == current.Row.Row &&
+			(entry.Row.Version == current.Row.Version || current.Row.Base != 0 && entry.Row.Version == current.Row.Base) {
 			return nil
 		}
 		if owner != nil && owner != ticket && !entry.Admitted {

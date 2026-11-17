@@ -31,7 +31,22 @@ func (p *pgStatStatementsProvider) Stage(stage Stage, ext *catalog.Extension, ow
 		if slot == 2 {
 			signature, symbol, result = "26,26,20,16", "pg_stat_statements_reset_1_11", 1184
 		}
-		procedure := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, Owner: owner, RoutineKind: catalog.FunctionRoutine, Result: result, Volatility: expr.Volatile, Strict: true, Installed: pgStatStatementsDeclaration(slot), Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/pg_stat_statements", HasBinary: true}, Implementation: p}
+		procedure := &catalog.Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			Owner:           owner,
+			RoutineKind:     catalog.FunctionRoutine,
+			Result:          result,
+			Volatility:      expr.Volatile,
+			Strict:          true,
+			Installed:       pgStatStatementsDeclaration(slot),
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/pg_stat_statements", HasBinary: true},
+			Implementation:  p,
+		}
 		if slot == 2 {
 			procedure.LiteralDefaults = pgStatStatementsResetDefaults
 			procedure.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
@@ -64,7 +79,13 @@ func (*pgStatStatementsProvider) ConsumerViews(version string) ([]consumerView, 
 		if i == 0 {
 			call.Args = []parser.Expr{parser.LiteralExpr{Value: parser.Value{Kind: parser.BooleanValue, Boolean: true}}}
 		}
-		declarations[i] = consumerView{Statement: &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}}, Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}}}, ACL: []consumerViewACL{{Public: true, Privileges: authorization.SelectPrivilege}}}
+		declarations[i] = consumerView{
+			Statement: &parser.CreateView{
+				Name:  parser.ObjectName{Parts: []parser.Identifier{{Text: name}}},
+				Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}},
+			},
+			ACL: []consumerViewACL{{Public: true, Privileges: authorization.SelectPrivilege}},
+		}
 	}
 	return declarations, nil
 }

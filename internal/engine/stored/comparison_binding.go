@@ -146,22 +146,34 @@ func ComparisonBindingNamespace(view catalog.Read, node expr.Expr, visitProcedur
 		case plan.CaseExpr:
 			for _, arm := range n.Arms {
 				if arm.TestUsage.Type.IsISN() {
-					if err := addIsn(arm.Routine, isnCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, op: "=", result: sqltype.Bool}); err != nil {
+					if err := addIsn(
+						arm.Routine,
+						isnCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, op: "=", result: sqltype.Bool},
+					); err != nil {
 						return err
 					}
 				}
 				if arm.TestUsage.Type.IsLtree() {
-					if err := addLtree(arm.Routine, ltreeComparisonCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, name: "ltree_eq", result: sqltype.Bool}); err != nil {
+					if err := addLtree(
+						arm.Routine,
+						ltreeComparisonCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, name: "ltree_eq", result: sqltype.Bool},
+					); err != nil {
 						return err
 					}
 				}
 				if arm.TestUsage.Type.IsHstore() {
-					if err := addHstore(arm.Routine, hstoreComparisonCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, name: "hstore_eq", result: sqltype.Bool}); err != nil {
+					if err := addHstore(
+						arm.Routine,
+						hstoreComparisonCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, name: "hstore_eq", result: sqltype.Bool},
+					); err != nil {
 						return err
 					}
 				}
 				if arm.TestUsage.Type.IsCube() {
-					if err := add(arm.Routine, cubeComparisonCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, name: "cube_eq", result: sqltype.Bool}); err != nil {
+					if err := add(
+						arm.Routine,
+						cubeComparisonCapture{ref: arm.RoutineRef, left: arm.TestUsage.Type, right: arm.Condition.ResultUsage().Type, name: "cube_eq", result: sqltype.Bool},
+					); err != nil {
 						return err
 					}
 				}

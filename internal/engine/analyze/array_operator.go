@@ -46,7 +46,9 @@ func (b *Binder) finishArrayMembership(raw parser.OperatorExpr, operands [2]Comp
 	}
 	// ACL arrays select the fixed array/item signature for an unknown RHS;
 	// a known array RHS still belongs to the generic array/array operator.
-	if raw.Name.Parts[len(raw.Name.Parts)-1].Text == "@>" && (right != nil && right.BaseType().ID() == sqltype.ACLItem && (left == nil || left.BaseType().ID() == sqltype.ACLItemArray) || right == nil && left != nil && left.BaseType().ID() == sqltype.ACLItemArray) {
+	if raw.Name.Parts[len(raw.Name.Parts)-1].Text == "@>" &&
+		(right != nil && right.BaseType().ID() == sqltype.ACLItem && (left == nil || left.BaseType().ID() == sqltype.ACLItemArray) ||
+			right == nil && left != nil && left.BaseType().ID() == sqltype.ACLItemArray) {
 		namespace := ""
 		if len(raw.Name.Parts) == 2 {
 			namespace = raw.Name.Parts[0].Text

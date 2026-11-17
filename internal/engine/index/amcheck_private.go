@@ -57,7 +57,11 @@ func (c *AmcheckCapture) checkPrivateAssociations(ctx context.Context) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if deletion.Version == 0 || deletion.Row != row || deletion.Ref != c.ParentRef || deletion.Storage == nil || deletion.Storage.IndexIdentity() != c.Store.IndexSource {
+			if deletion.Version == 0 ||
+				deletion.Row != row ||
+				deletion.Ref != c.ParentRef ||
+				deletion.Storage == nil ||
+				deletion.Storage.IndexIdentity() != c.Store.IndexSource {
 				return c.corrupt("item order invariant violated")
 			}
 			own, ownExists := versions[deletion.Version]

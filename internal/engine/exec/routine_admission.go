@@ -27,7 +27,14 @@ func AdmitRoutineDescriptor(auth RoutineAccess, dependencies []catalog.Expressio
 // A hard stored recipe proves its original manifest and immutable declaration.
 // Mutable name/schema/owner revisions do not reinterpret that captured call.
 // Original-source binding keeps its existing current-revision fence.
-func admitRoutineDescriptor(auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure, consumer *catalog.Relation, followIdentity bool, purpose catalog.DependencyPurpose) error {
+func admitRoutineDescriptor(
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	captured *catalog.Procedure,
+	consumer *catalog.Relation,
+	followIdentity bool,
+	purpose catalog.DependencyPurpose,
+) error {
 	ref, err := routineDescriptorLifetime(auth, dependencies, captured, consumer, followIdentity, purpose)
 	if err != nil {
 		return err
@@ -37,7 +44,14 @@ func admitRoutineDescriptor(auth RoutineAccess, dependencies []catalog.Expressio
 
 // Lifetime validation is independent of invocation demand. A strict NULL call
 // can avoid EXECUTE, but cannot rehabilitate a stale direct-analysis graph.
-func routineDescriptorLifetime(auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure, consumer *catalog.Relation, followIdentity bool, purpose catalog.DependencyPurpose) (ids.ObjectRef, error) {
+func routineDescriptorLifetime(
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	captured *catalog.Procedure,
+	consumer *catalog.Relation,
+	followIdentity bool,
+	purpose catalog.DependencyPurpose,
+) (ids.ObjectRef, error) {
 	current, err := routine.ValidateRoutineDescriptor(auth.Catalog, auth.Roles, captured)
 	if err != nil {
 		return ids.ObjectRef{}, err
@@ -299,7 +313,13 @@ func admitRecipeRoutineDescriptor(c *Context, auth RoutineAccess, dependencies [
 
 // AdmitInitializedBodyRoutine belongs only to an actually entered body's
 // selected initialization phase, not to an eager metadata footprint.
-func AdmitInitializedBodyRoutine(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure, ordinal uint32) error {
+func AdmitInitializedBodyRoutine(
+	c *Context,
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	captured *catalog.Procedure,
+	ordinal uint32,
+) error {
 	outer := c.RoutineBodyContext.Outer
 	if outer == nil {
 		return fmt.Errorf("stuntgres: missing initialized routine body owner")
@@ -344,7 +364,13 @@ func CheckRecipeRoutineDescriptor(c *Context, auth RoutineAccess, dependencies [
 	return checkRecipeRoutineDescriptor(c, auth, dependencies, captured, catalog.DefinitionDependency)
 }
 
-func checkRecipeRoutineDescriptor(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure, purpose catalog.DependencyPurpose) error {
+func checkRecipeRoutineDescriptor(
+	c *Context,
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	captured *catalog.Procedure,
+	purpose catalog.DependencyPurpose,
+) error {
 	ref, accepted, err := recipeRoutineLifetime(c, auth, dependencies, captured, purpose)
 	if err != nil || accepted {
 		return err
@@ -354,7 +380,13 @@ func checkRecipeRoutineDescriptor(c *Context, auth RoutineAccess, dependencies [
 
 // recipeRoutineLifetime proves the original capture without acquiring EXECUTE.
 // A bounded accepted DEFAULT already owns its distinct invocation proof.
-func recipeRoutineLifetime(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure, purpose catalog.DependencyPurpose) (ids.ObjectRef, bool, error) {
+func recipeRoutineLifetime(
+	c *Context,
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	captured *catalog.Procedure,
+	purpose catalog.DependencyPurpose,
+) (ids.ObjectRef, bool, error) {
 	if ref, handled, err := nativeBodyRoutineLifetime(c, auth, captured, purpose); handled {
 		return ref, false, err
 	}
@@ -560,7 +592,11 @@ func validateRoutineRecipeSource(auth RoutineAccess, reference expr.RoutineRecip
 		}
 		if consumer, temporary := presentation.TemporaryConsumer(); consumer != (ids.ObjectAddress{}) || temporary != (ids.SessionToken{}) {
 			namespace, ok := auth.Catalog.Namespace(current.Namespace())
-			if !ok || consumer != current.Address() || temporary == (ids.SessionToken{}) || temporary != namespace.Temporary || temporary.Domain() != auth.CatalogOwner.Domain {
+			if !ok ||
+				consumer != current.Address() ||
+				temporary == (ids.SessionToken{}) ||
+				temporary != namespace.Temporary ||
+				temporary.Domain() != auth.CatalogOwner.Domain {
 				return ids.ErrCatalogReplaced
 			}
 		}

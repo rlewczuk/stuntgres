@@ -20,12 +20,27 @@ func enlistForeignKeyEvent(h FinishHost, auth Authority, job ForeignKeyJob, tran
 	if owner.ID() == 0 {
 		owner = auth.Access().State.CurrentUser
 	}
-	payload := &index.ForeignKeyEvent{Child: view.Domain().Ref(view.Epoch(), job.Child.Address()), Parent: view.Domain().Ref(view.Epoch(), job.Parent.Address()), Index: view.Domain().Ref(view.Epoch(), job.Index.Address()), Old: foreignEventRow(transition.Old), Next: foreignEventRow(transition.Next), Owner: owner, ParentEvent: parentEvent, Definition: job.Definition}
+	payload := &index.ForeignKeyEvent{
+		Child:       view.Domain().Ref(view.Epoch(), job.Child.Address()),
+		Parent:      view.Domain().Ref(view.Epoch(), job.Parent.Address()),
+		Index:       view.Domain().Ref(view.Epoch(), job.Index.Address()),
+		Old:         foreignEventRow(transition.Old),
+		Next:        foreignEventRow(transition.Next),
+		Owner:       owner,
+		ParentEvent: parentEvent,
+		Definition:  job.Definition,
+	}
 	row := transition.Next
 	if parentEvent {
 		row = transition.Old
 	}
-	event := index.ConstraintEvent{Parent: view.Domain().Ref(view.Epoch(), transition.Relation), Constraint: job.Definition.OID, Row: row.Row, Version: row.Version, ForeignKey: payload}
+	event := index.ConstraintEvent{
+		Parent:     view.Domain().Ref(view.Epoch(), transition.Relation),
+		Constraint: job.Definition.OID,
+		Row:        row.Row,
+		Version:    row.Version,
+		ForeignKey: payload,
+	}
 	h.IndexScope(true).AppendConstraintEvent(event)
 }
 
@@ -43,7 +58,10 @@ func CheckDeferredForeignKey(h FinishHost, event index.ConstraintEvent) error {
 		return err
 	}
 	view := auth.Access().Catalog
-	if payload.Child.Domain() != view.Domain() || payload.Child.Epoch != view.Epoch() || payload.Parent.Epoch != view.Epoch() || payload.Index.Epoch != view.Epoch() {
+	if payload.Child.Domain() != view.Domain() ||
+		payload.Child.Epoch != view.Epoch() ||
+		payload.Parent.Epoch != view.Epoch() ||
+		payload.Index.Epoch != view.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
 	child, cok := view.Relation(payload.Child.Address)

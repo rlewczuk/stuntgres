@@ -51,7 +51,10 @@ func StageRenameStatistics(h StatisticsHost, auth ddl.Authority, s *parser.Alter
 	next := *d
 	next.ObjectName = s.NewName.Text
 	if h.Stage().LookupName(catalog.DescriptorNameKey(&next)) != (ids.ObjectAddress{}) {
-		return sqlstate.New("42710", fmt.Sprintf(`statistics object "%s" already exists in schema "%s"`, next.Name(), h.AccessView(auth).Catalog.MustNamespace(d.Namespace()).Name()))
+		return sqlstate.New(
+			"42710",
+			fmt.Sprintf(`statistics object "%s" already exists in schema "%s"`, next.Name(), h.AccessView(auth).Catalog.MustNamespace(d.Namespace()).Name()),
+		)
 	}
 	h.AddDomainBase(d)
 	next.ObjectRevision, err = h.Revision()

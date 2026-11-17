@@ -54,7 +54,12 @@ func ValidateCollationDependency(view catalog.Read, ref ids.ObjectRef, node expr
 			comparison = true
 		}
 		literal, ok := child.(plan.LiteralExpr)
-		if !ok || literal.Value.IsNull() || literal.Value.Type() == nil || literal.Value.Type().ID() != sqltype.Regcollation || usage.Type == nil || usage.Type.ID() != sqltype.Regcollation {
+		if !ok ||
+			literal.Value.IsNull() ||
+			literal.Value.Type() == nil ||
+			literal.Value.Type().ID() != sqltype.Regcollation ||
+			usage.Type == nil ||
+			usage.Type.ID() != sqltype.Regcollation {
 			return
 		}
 		if id, failure := literal.Value.ObjectOID(); failure == nil && ids.OID(id) == ref.Address.ObjectID {

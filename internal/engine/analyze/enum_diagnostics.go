@@ -129,7 +129,12 @@ func (b *Binder) CaptureRetainedWriteInput(defaults []expr.Expr, generations map
 // VisitRetainedWriteExpressions is the common typed recipe walk for retained
 // write input capture and pure executable-demand classification. It performs
 // no binding, authorization, catalog capture, or evaluation.
-func VisitRetainedWriteExpressions(defaults []expr.Expr, generations map[int32]catalog.ColumnGeneration, checks []catalog.CheckConstraint, visit func(expr.Expr) error) error {
+func VisitRetainedWriteExpressions(
+	defaults []expr.Expr,
+	generations map[int32]catalog.ColumnGeneration,
+	checks []catalog.CheckConstraint,
+	visit func(expr.Expr) error,
+) error {
 	walk := func(node expr.Expr) error {
 		var failure error
 		plan.WalkExpression(node, func(child expr.Expr) {

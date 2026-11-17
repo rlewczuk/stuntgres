@@ -75,7 +75,12 @@ func AmcheckProviderOf(p *catalog.Procedure) *AmcheckProvider {
 }
 
 func (p *AmcheckProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockAmcheck || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "amcheck" || ext.Version != "1.5" || len(ext.Members) != 1+len(amcheckMembers) {
+	if p != StockAmcheck ||
+		v.CatalogOwner() == nil ||
+		!currentManifest(v, ext) ||
+		ext.Name() != "amcheck" ||
+		ext.Version != "1.5" ||
+		len(ext.Members) != 1+len(amcheckMembers) {
 		return fmt.Errorf("stuntgres: invalid amcheck manifest")
 	}
 	for _, address := range ext.Members {
@@ -94,7 +99,13 @@ func (p *AmcheckProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proced
 }
 func ValidateVerifyHeapamIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || AmcheckProviderOf(proc) != StockAmcheck {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		proc == nil ||
+		actual != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		AmcheckProviderOf(proc) != StockAmcheck {
 		return fmt.Errorf("stuntgres: invalid stored verify_heapam identity")
 	}
 	if err := StockAmcheck.ValidateProcedure(v, proc); err != nil {
@@ -110,7 +121,12 @@ func ValidateVerifyHeapamIdentity(v catalog.Read, proc *catalog.Procedure, ref i
 	return nil
 }
 func ValidateAmcheckIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
-	if v.CatalogOwner() == nil || proc == nil || v.Get(ref.Address) != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || AmcheckProviderOf(proc) != StockAmcheck {
+	if v.CatalogOwner() == nil ||
+		proc == nil ||
+		v.Get(ref.Address) != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		AmcheckProviderOf(proc) != StockAmcheck {
 		return fmt.Errorf("stuntgres: invalid stored amcheck identity")
 	}
 	if err := StockAmcheck.ValidateProcedure(v, proc); err != nil {
@@ -172,7 +188,16 @@ func (p *AmcheckProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 			return err
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, RoutineKind: catalog.FunctionRoutine, Owner: owner, Volatility: expr.Volatile, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Volatility:      expr.Volatile,
+			Implementation:  p,
+		}
 		if slot == 0 {
 			proc.ObjectName, proc.Signature, proc.Result = "verify_heapam", VerifyHeapamSignature, 2249
 			proc.Installed = verifyHeapamDeclaration()
@@ -220,7 +245,12 @@ func amcheckProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	if in.p.LiteralDefaults != expectedDefaults {
 		return id, false
 	}
-	if in.p.Installed != declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/amcheck", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+	if in.p.Installed != declaration ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/amcheck", HasBinary: true}) ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

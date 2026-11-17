@@ -55,10 +55,30 @@ func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 		return err
 	}
 	acl, synthetic := stage.CreationTypeACL(owner, ext.TargetNamespace)
-	if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             typ,
+			ObjectNamespace:     ext.TargetNamespace,
+			Extension:           ext.Address(),
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 acl,
+			ACLSyntheticDefault: synthetic,
+			Array:               array.ID(),
+		},
+	); err != nil {
 		return err
 	}
-	if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     ext.TargetNamespace,
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+			ACLSyntheticDefault: true,
+		},
+	); err != nil {
 		return err
 	}
 	for i, spec := range cubeRoutines {
@@ -67,7 +87,21 @@ func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 			return err
 		}
 		name, signature, result := spec.name, spec.signature(typ.ID()), spec.resultOID(typ.ID())
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[cubeRoutineMember(i)], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: spec.source}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[cubeRoutineMember(i)],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: spec.source},
+			Implementation:  p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/cube", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))

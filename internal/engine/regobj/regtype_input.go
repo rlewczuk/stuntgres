@@ -198,7 +198,11 @@ func (r TypeInput) resolveParsed(ctx context.Context, raw parser.TypeName, emit 
 	}
 	var typ *sqltype.Descriptor
 	for i := range path.Count() {
-		if address := catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.TypeClassID, Namespace: path.At(i), Name: name}); address != (ids.ObjectAddress{}) {
+		if address := catalog.DefinitionLookupAt(
+			a.View.Catalog,
+			a.Definitions,
+			ids.NameKey{ClassID: ids.TypeClassID, Namespace: path.At(i), Name: name},
+		); address != (ids.ObjectAddress{}) {
 			typ, _ = catalog.DefinitionTypeAt(a.View.Catalog, a.Definitions, sqltype.ID(address.ObjectID))
 			break
 		}
@@ -228,7 +232,16 @@ func (r TypeInput) resolveParsed(ctx context.Context, raw parser.TypeName, emit 
 			provider = provider.Element()
 		}
 		switch provider.ID() {
-		case sqltype.BPChar, sqltype.VarChar, sqltype.Time, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval, sqltype.Timetz, sqltype.Bit, sqltype.VarBit, sqltype.Numeric:
+		case sqltype.BPChar,
+			sqltype.VarChar,
+			sqltype.Time,
+			sqltype.Timestamp,
+			sqltype.Timestamptz,
+			sqltype.Interval,
+			sqltype.Timetz,
+			sqltype.Bit,
+			sqltype.VarBit,
+			sqltype.Numeric:
 		default:
 			return sqltype.Usage{}, sqlstate.HardInputError(sqlstate.New("42601", fmt.Sprintf("type modifier is not allowed for type \"%s\"", parsedName())))
 		}

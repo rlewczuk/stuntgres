@@ -19,7 +19,10 @@ func (c *Context) admitPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggre
 		return err
 	}
 	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Address != n.Procedure.Address() ||
+		!preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return fmt.Errorf("stuntgres: invalid installed pg_buffercache aggregate reference")
 	}
 	current, err := routine.ValidateStoredRoutineDescriptor(view, n.Procedure)
@@ -86,9 +89,15 @@ func (c *Context) OpenPgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggreg
 	if err := c.admitPgBuffercacheAggregate(n); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, State: &pgBuffercacheAggregateSource{kind: n.Kind}, Advance: nextPgBuffercacheAggregate}), nil
+	return expr.NewSourceCursor(
+		expr.SourceCursor{Type: n.Usage.Type, State: &pgBuffercacheAggregateSource{kind: n.Kind}, Advance: nextPgBuffercacheAggregate},
+	), nil
 }
-func (c *Context) AdvancePgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr, ctx context.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (c *Context) AdvancePgBuffercacheAggregate(
+	n plan.InstalledPgBuffercacheAggregateExpr,
+	ctx context.Context,
+	cursor *expr.SourceCursor,
+) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
@@ -129,7 +138,12 @@ func nextPgBuffercacheAggregate(ctx context.Context, cursor *expr.SourceCursor) 
 	cursor.Position++
 	return value, true, nil
 }
-func pgBuffercacheAggregateRecord(shape *sqltype.Descriptor, counts *functions.PgBuffercacheCounts, kind functions.PgBuffercacheAggregateKind, bucket int) (sqltype.Value, error) {
+func pgBuffercacheAggregateRecord(
+	shape *sqltype.Descriptor,
+	counts *functions.PgBuffercacheCounts,
+	kind functions.PgBuffercacheAggregateKind,
+	bucket int,
+) (sqltype.Value, error) {
 	fields := make([]sqltype.Value, shape.CompositeLen())
 	numbers := [4]int64{counts.Used, counts.Capacity - counts.Used, counts.Dirty, counts.Pinned}
 	if kind.Set() {

@@ -146,7 +146,13 @@ func DropTargets(h Host, auth ddl.Authority, s *parser.DropView) ([]ids.ObjectRe
 			case catalog.MaterializedViewRelation:
 				hint = "Use DROP MATERIALIZED VIEW to remove a materialized view."
 			}
-			return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`"%s" is not a %s`, d.Name(), label), Hint: hint}
+			return nil, nil, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf(`"%s" is not a %s`, d.Name(), label),
+				Hint:                hint,
+			}
 		}
 		if err := viewDropOwner(catalogAccess, auth, ref, d); err != nil {
 			return nil, nil, err

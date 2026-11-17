@@ -11,7 +11,15 @@ import (
 // processes to create. Activity may contain other genuine backend kinds.
 func BackendStatisticsKind(kind string) bool {
 	switch kind {
-	case "autovacuum worker", "client backend", "background worker", "standalone backend", "slotsync worker", "walreceiver", "walsender", "walsummarizer", "walwriter":
+	case "autovacuum worker",
+		"client backend",
+		"background worker",
+		"standalone backend",
+		"slotsync worker",
+		"walreceiver",
+		"walsender",
+		"walsummarizer",
+		"walwriter":
 		return true
 	}
 	return false

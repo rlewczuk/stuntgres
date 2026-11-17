@@ -38,7 +38,10 @@ func ValidateInstalledCube(n plan.InstalledCubeExpr, view catalog.Read) error {
 	if !ok || result != n.ResultUsage().Type {
 		return fmt.Errorf("stuntgres: foreign stored cube result generation")
 	}
-	if extension.CubeProviderOf(proc) != extension.StockCube || symbol != n.Name() || string(proc.Signature) != n.Signature() || proc.Result != ids.OID(n.ResultUsage().Type.ID()) {
+	if extension.CubeProviderOf(proc) != extension.StockCube ||
+		symbol != n.Name() ||
+		string(proc.Signature) != n.Signature() ||
+		proc.Result != ids.OID(n.ResultUsage().Type.ID()) {
 		return fmt.Errorf("stuntgres: invalid stored cube identity")
 	}
 	ext, ok := catalog.OriginInstallation(proc)

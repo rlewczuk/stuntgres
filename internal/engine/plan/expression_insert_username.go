@@ -31,7 +31,17 @@ func (n InsertUsernameExpr) Rereference(operands expr.ReferenceOperands, referen
 
 func (n InsertUsernameExpr) ValidateStoredProvider() error {
 	p, ok := n.RoutineReference.(*catalog.Procedure)
-	if !ok || p == nil || p.Builtin != nil || !catalog.NativeDMLTrigger(p) || !p.Origin.Valid(p.Address()) || n.Ref == (ids.ObjectRef{}) || n.Ref.Address != p.Address() || n.Usage.Type == nil || n.Usage.Type.ID() != 2279 || n.Properties().Volatility != expr.Volatile || n.Namespace == "" {
+	if !ok ||
+		p == nil ||
+		p.Builtin != nil ||
+		!catalog.NativeDMLTrigger(p) ||
+		!p.Origin.Valid(p.Address()) ||
+		n.Ref == (ids.ObjectRef{}) ||
+		n.Ref.Address != p.Address() ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != 2279 ||
+		n.Properties().Volatility != expr.Volatile ||
+		n.Namespace == "" {
 		return fmt.Errorf("stuntgres: invalid insert_username call recipe")
 	}
 	return nil
@@ -70,7 +80,13 @@ func (n InsertUsernameExpr) Render() (expr.Rendering, error) {
 	}
 	p := n.RoutineReference.(*catalog.Procedure)
 	name := catalog.DependencyIdentifier(n.Namespace) + "." + catalog.DependencyIdentifier(p.Name())
-	return expr.Rendering{Tree: "InsertUsername " + name, Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Replay: expr.Replay{Pieces: []expr.Piece{expr.TextPiece(name + "()")}}}, nil
+	return expr.Rendering{
+		Tree:   "InsertUsername " + name,
+		Form:   expr.FormCall,
+		Name:   name,
+		Quote:  expr.QuoteVerbatim,
+		Replay: expr.Replay{Pieces: []expr.Piece{expr.TextPiece(name + "()")}},
+	}, nil
 }
 func (n InsertUsernameExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

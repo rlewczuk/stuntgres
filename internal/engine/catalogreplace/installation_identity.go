@@ -44,7 +44,11 @@ func CompatibleInstallationIdentities(current, imported catalog.Read) (map[ids.O
 			continue
 		}
 		target, ok := current.Extension(address)
-		if !ok || !target.Installation.Valid() || target.Installation.Implementation != source.Installation.Implementation || target.Version != source.Version || len(target.Installation.Members) != len(source.Installation.Members) {
+		if !ok ||
+			!target.Installation.Valid() ||
+			target.Installation.Implementation != source.Installation.Implementation ||
+			target.Version != source.Version ||
+			len(target.Installation.Members) != len(source.Installation.Members) {
 			continue
 		}
 		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(imported, source); err != nil {
@@ -57,7 +61,16 @@ func CompatibleInstallationIdentities(current, imported catalog.Read) (map[ids.O
 		for slot, sourceAddress := range source.Installation.Members {
 			a, sourceExists := imported.Procedure(sourceAddress)
 			b, targetExists := current.Procedure(target.Installation.Members[slot])
-			if !sourceExists || !targetExists || a.Implementation == nil || a.Implementation != b.Implementation || a.Signature != b.Signature || a.Result != b.Result || a.RoutineKind != b.RoutineKind || a.Origin.Installation.Provider != b.Origin.Installation.Provider || a.Origin.Installation.Version != b.Origin.Installation.Version || a.Origin.Declaration != b.Origin.Declaration {
+			if !sourceExists ||
+				!targetExists ||
+				a.Implementation == nil ||
+				a.Implementation != b.Implementation ||
+				a.Signature != b.Signature ||
+				a.Result != b.Result ||
+				a.RoutineKind != b.RoutineKind ||
+				a.Origin.Installation.Provider != b.Origin.Installation.Provider ||
+				a.Origin.Installation.Version != b.Origin.Installation.Version ||
+				a.Origin.Declaration != b.Origin.Declaration {
 				continue
 			}
 			// Exact released SQL/C roles, not a same-signature mutable label,

@@ -92,7 +92,11 @@ func captureTableGrantPrivileges(in Input, sourceOID ids.OID, sourceName string,
 		entries := relation.Security.ACL.Entries
 		var baseline [1]authorization.ACLEntry
 		if !relation.Security.ACL.Explicit {
-			baseline[0] = authorization.ACLEntry{Grantor: relation.Owner, Grantee: authorization.ACLGrantee{Role: relation.Owner}, Privileges: authorization.TableGrantPrivileges}
+			baseline[0] = authorization.ACLEntry{
+				Grantor:    relation.Owner,
+				Grantee:    authorization.ACLGrantee{Role: relation.Owner},
+				Privileges: authorization.TableGrantPrivileges,
+			}
 			entries = baseline[:]
 		}
 		for _, entry := range entries {
@@ -152,7 +156,13 @@ func captureTableGrantPrivileges(in Input, sourceOID ids.OID, sourceName string,
 				mask authorization.Privileges
 				name string
 			}{
-				{authorization.SelectPrivilege, "SELECT"}, {authorization.InsertPrivilege, "INSERT"}, {authorization.UpdatePrivilege, "UPDATE"}, {authorization.DeletePrivilege, "DELETE"}, {authorization.TruncatePrivilege, "TRUNCATE"}, {authorization.ReferencesPrivilege, "REFERENCES"}, {authorization.TriggerPrivilege, "TRIGGER"},
+				{authorization.SelectPrivilege, "SELECT"},
+				{authorization.InsertPrivilege, "INSERT"},
+				{authorization.UpdatePrivilege, "UPDATE"},
+				{authorization.DeletePrivilege, "DELETE"},
+				{authorization.TruncatePrivilege, "TRUNCATE"},
+				{authorization.ReferencesPrivilege, "REFERENCES"},
+				{authorization.TriggerPrivilege, "TRIGGER"},
 			} {
 				if err := ctx.Err(); err != nil {
 					return nil, err

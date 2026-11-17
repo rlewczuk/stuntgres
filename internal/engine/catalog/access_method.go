@@ -178,11 +178,34 @@ func OriginalNativeAccessMethodProcedure(d *Procedure) bool {
 // SQL metadata is checked separately by their providers, not used as origin.
 func originalInternalProcedure(d *Procedure, oid ids.OID, signature ProcedureSignature, result ids.OID) bool {
 	return d.Address() == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}) &&
-		d.Revision() != 0 && d.Signature == signature && d.Result == result && d.RoutineKind == FunctionRoutine &&
-		d.Builtin == nil && d.Installed == (InstalledRoutineDeclaration{}) && d.SQL == nil && d.SQLBody == nil && d.SQLDefaults == nil && d.Aggregate == nil && d.Foreign == nil && d.RangeConstructor == nil &&
-		d.Origin == nil && d.PLHandler == NoPLHandler && d.Implementation == nil && d.Host == nil && d.HostHandler == nil && d.HostConversion == nil && d.Sepgsql == nil &&
-		d.Conversion.Name() == "" && d.Dictionary == (ids.ObjectAddress{}) && d.SnowballHelper == NoSnowballHelper && len(d.Body) == 0 && len(d.DeclarationDependencies) == 0 &&
-		d.DeclarationBody == nil && d.LiteralDefaults == nil && d.InputNames == nil && d.Transforms == nil
+		d.Revision() != 0 &&
+		d.Signature == signature &&
+		d.Result == result &&
+		d.RoutineKind == FunctionRoutine &&
+		d.Builtin == nil &&
+		d.Installed == (InstalledRoutineDeclaration{}) &&
+		d.SQL == nil &&
+		d.SQLBody == nil &&
+		d.SQLDefaults == nil &&
+		d.Aggregate == nil &&
+		d.Foreign == nil &&
+		d.RangeConstructor == nil &&
+		d.Origin == nil &&
+		d.PLHandler == NoPLHandler &&
+		d.Implementation == nil &&
+		d.Host == nil &&
+		d.HostHandler == nil &&
+		d.HostConversion == nil &&
+		d.Sepgsql == nil &&
+		d.Conversion.Name() == "" &&
+		d.Dictionary == (ids.ObjectAddress{}) &&
+		d.SnowballHelper == NoSnowballHelper &&
+		len(d.Body) == 0 &&
+		len(d.DeclarationDependencies) == 0 &&
+		d.DeclarationBody == nil &&
+		d.LiteralDefaults == nil &&
+		d.InputNames == nil &&
+		d.Transforms == nil
 }
 
 // These non-set native providers support rename, namespace/owner/ACL COW and
@@ -200,7 +223,14 @@ type AccessMethodProvider struct{}
 func (AccessMethodProvider) ClassID() ids.OID { return ids.AccessMethodClassID }
 func (AccessMethodProvider) Validate(v Read, d Descriptor) error {
 	m, ok := d.(*AccessMethod)
-	if !ok || m.Address().ClassID != ids.AccessMethodClassID || m.Address().ObjectID == 0 || m.Address().SubID != 0 || m.Revision() == 0 || m.Name() == "" || m.Native.MethodKind() == "" || v.NameAddress(DescriptorNameKey(m)) != m.Address() {
+	if !ok ||
+		m.Address().ClassID != ids.AccessMethodClassID ||
+		m.Address().ObjectID == 0 ||
+		m.Address().SubID != 0 ||
+		m.Revision() == 0 ||
+		m.Name() == "" ||
+		m.Native.MethodKind() == "" ||
+		v.NameAddress(DescriptorNameKey(m)) != m.Address() {
 		return fmt.Errorf("stuntgres: invalid access method descriptor")
 	}
 	if err := ValidateExtensionMembership(v, m); err != nil {

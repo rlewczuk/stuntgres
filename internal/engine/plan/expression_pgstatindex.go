@@ -52,6 +52,11 @@ func (n InstalledPgstattupleStatsExpr) Rebuild(info expr.Info, children []expr.E
 }
 func (n InstalledPgstattupleStatsExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgstattupleStatsExpr)
-	return ok && n.Operation == o.Operation && n.Input == o.Input && n.Ref == o.Ref && n.Procedure == o.Procedure && sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())
+	return ok &&
+		n.Operation == o.Operation &&
+		n.Input == o.Input &&
+		n.Ref == o.Ref &&
+		n.Procedure == o.Procedure &&
+		sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage())
 }
 func (n InstalledPgstattupleStatsExpr) ScalarSourceOutName() string { return n.Procedure.Name() }

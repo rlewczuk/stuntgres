@@ -111,7 +111,15 @@ func validatePostgresOption(ctx context.Context, kind catalog.ForeignObjectKind,
 		return postgresOptionError(ctx, name, kind)
 	}
 	switch name {
-	case "use_remote_estimate", "updatable", "truncatable", "async_capable", "keep_connections", "parallel_commit", "parallel_abort", "password_required", "use_scram_passthrough":
+	case "use_remote_estimate",
+		"updatable",
+		"truncatable",
+		"async_capable",
+		"keep_connections",
+		"parallel_commit",
+		"parallel_abort",
+		"password_required",
+		"use_scram_passthrough":
 		boolean := true
 		if present {
 			switch {
@@ -123,7 +131,13 @@ func validatePostgresOption(ctx context.Context, kind catalog.ForeignObjectKind,
 			}
 		}
 		if name == "password_required" && !boolean && !privileges.Superuser {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "password_required=false is superuser-only", Hint: "User mappings with the password_required option set to false may only be created or modified by the superuser."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42501",
+				Message:             "password_required=false is superuser-only",
+				Hint:                "User mappings with the password_required option set to false may only be created or modified by the superuser.",
+			}
 		}
 	case "fetch_size", "batch_size", "fdw_startup_cost", "fdw_tuple_cost", "extensions", "analyze_sampling":
 		if !present {
@@ -157,13 +171,21 @@ func validatePostgresOption(ctx context.Context, kind catalog.ForeignObjectKind,
 					continue
 				}
 				if privileges.Notice != nil {
-					privileges.Notice(sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "42704", Message: fmt.Sprintf(`extension "%s" is not installed`, extension)})
+					privileges.Notice(
+						sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "42704", Message: fmt.Sprintf(`extension "%s" is not installed`, extension)},
+					)
 				}
 			}
 		}
 	case "sslcert", "sslkey":
 		if kind == catalog.ForeignUserMapping && !privileges.Superuser {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "sslcert and sslkey are superuser-only", Hint: "User mappings with the sslcert or sslkey options set may only be created or modified by the superuser."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42501",
+				Message:             "sslcert and sslkey are superuser-only",
+				Hint:                "User mappings with the sslcert or sslkey options set may only be created or modified by the superuser.",
+			}
 		}
 	}
 	return nil

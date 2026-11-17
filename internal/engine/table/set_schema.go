@@ -46,7 +46,11 @@ func SetSchemaGroup(view catalog.Read, old *catalog.Relation, owned []*catalog.R
 			group = append(group, live)
 			continue
 		}
-		if !ok || live.RelationKind != catalog.SequenceRelation || live.Sequence.Owned != r.Sequence.Owned || live.Namespace() != old.Namespace() || live.Owner != old.Owner {
+		if !ok ||
+			live.RelationKind != catalog.SequenceRelation ||
+			live.Sequence.Owned != r.Sequence.Owned ||
+			live.Namespace() != old.Namespace() ||
+			live.Owner != old.Owner {
 			return nil, ids.ErrCatalogReplaced
 		}
 		group = append(group, live)
@@ -64,7 +68,8 @@ func SetSchemaCandidates(view catalog.Read, group []*catalog.Relation, destinati
 			return nil, setSchemaCollision(r, schema)
 		}
 		if r.RowType != 0 {
-			if winner, exists := view.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: r.Name()}); exists && winner != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.RowType)}) {
+			if winner, exists := view.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: r.Name()}); exists &&
+				winner != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.RowType)}) {
 				return nil, setSchemaTypeCollision(r, schema)
 			}
 		}
@@ -91,7 +96,8 @@ func SetSchemaConflict(current catalog.Read, group []*catalog.Relation, destinat
 			return setSchemaCollision(r, schema)
 		}
 		if r.RowType != 0 {
-			if winner, exists := current.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: r.Name()}); exists && winner != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.RowType)}) {
+			if winner, exists := current.LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: destination, Name: r.Name()}); exists &&
+				winner != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.RowType)}) {
 				return setSchemaTypeCollision(r, schema)
 			}
 		}

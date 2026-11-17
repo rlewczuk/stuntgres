@@ -124,7 +124,11 @@ func (e ComparisonExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	if e.RoutineReference != nil {
-		body, err := ctx.FunctionEnterRoutine(e.RoutineReference, e.RoutineRecipeReference, expr.RoutineBodyInputs{HasNull: a.IsNull() || b.IsNull(), Count: 2, First: a.Type(), Second: b.Type(), Occurrence: e.Occurrence, Source: e.Source})
+		body, err := ctx.FunctionEnterRoutine(
+			e.RoutineReference,
+			e.RoutineRecipeReference,
+			expr.RoutineBodyInputs{HasNull: a.IsNull() || b.IsNull(), Count: 2, First: a.Type(), Second: b.Type(), Occurrence: e.Occurrence, Source: e.Source},
+		)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -189,7 +193,11 @@ func (e ArithmeticExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	if e.Right == nil {
 		if e.RoutineReference != nil {
-			body, err := ctx.FunctionEnterRoutine(e.RoutineReference, e.RoutineRecipeReference, expr.RoutineBodyInputs{HasNull: a.IsNull(), Count: 1, First: a.Type(), Occurrence: e.Occurrence, Source: e.Source})
+			body, err := ctx.FunctionEnterRoutine(
+				e.RoutineReference,
+				e.RoutineRecipeReference,
+				expr.RoutineBodyInputs{HasNull: a.IsNull(), Count: 1, First: a.Type(), Occurrence: e.Occurrence, Source: e.Source},
+			)
 			if err != nil {
 				return sqltype.Value{}, err
 			}
@@ -202,7 +210,11 @@ func (e ArithmeticExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	if e.RoutineReference != nil {
-		body, err := ctx.FunctionEnterRoutine(e.RoutineReference, e.RoutineRecipeReference, expr.RoutineBodyInputs{HasNull: a.IsNull() || v.IsNull(), Count: 2, First: a.Type(), Second: v.Type(), Occurrence: e.Occurrence, Source: e.Source})
+		body, err := ctx.FunctionEnterRoutine(
+			e.RoutineReference,
+			e.RoutineRecipeReference,
+			expr.RoutineBodyInputs{HasNull: a.IsNull() || v.IsNull(), Count: 2, First: a.Type(), Second: v.Type(), Occurrence: e.Occurrence, Source: e.Source},
+		)
 		if err != nil {
 			return sqltype.Value{}, err
 		}

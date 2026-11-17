@@ -16,13 +16,32 @@ func validateCapturedLtreeLtxtquery(call functions.LtreeLtxtquery, captured *cat
 	}
 	symbol := extension.LtreeLtxtqueryProcedureSymbol(call.Operation)
 	signature := catalog.ProcedureSignature(fmt.Sprintf("%d,%d", call.Formals[0].ID(), call.Formals[1].ID()))
-	if captured == nil || call.RoutineReference != captured || captured.Revision() == 0 || call.Ref.Address != captured.Address() || captured.Implementation != extension.StockLtree || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Signature != signature || sqltype.ID(captured.Result) != call.Usage.Type.ID() || captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/ltree", HasBinary: true}) || captured.Installed != (catalog.InstalledRoutineDeclaration{}) {
+	if captured == nil ||
+		call.RoutineReference != captured ||
+		captured.Revision() == 0 ||
+		call.Ref.Address != captured.Address() ||
+		captured.Implementation != extension.StockLtree ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Signature != signature ||
+		sqltype.ID(captured.Result) != call.Usage.Type.ID() ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/ltree", HasBinary: true}) ||
+		captured.Installed != (catalog.InstalledRoutineDeclaration{}) {
 		return fmt.Errorf("stuntgres: invalid captured ltree ltxtquery declaration")
 	}
 	return nil
 }
 
-func validateLtreeLtxtqueryDeclaration(view catalog.Read, original *catalog.Procedure, call functions.LtreeLtxtquery, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateLtreeLtxtqueryDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.LtreeLtxtquery,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored ltree ltxtquery authority")
 	}
@@ -44,7 +63,10 @@ func validateLtreeLtxtqueryDeclaration(view catalog.Read, original *catalog.Proc
 		return invalid()
 	}
 	installation, ok := catalog.OriginInstallation(current)
-	if !ok || int(call.Member) != extension.LtreeLtxtqueryProcedureStart+int(call.Operation) || current.Origin.Declaration != int(call.Member) || installation.Members[call.Member] != current.Address() {
+	if !ok ||
+		int(call.Member) != extension.LtreeLtxtqueryProcedureStart+int(call.Operation) ||
+		current.Origin.Declaration != int(call.Member) ||
+		installation.Members[call.Member] != current.Address() {
 		return invalid()
 	}
 	for i, formal := range call.Formals {
@@ -68,7 +90,13 @@ func validateLtreeLtxtqueryDeclaration(view catalog.Read, original *catalog.Proc
 	return current, nil
 }
 
-func remapLtreeLtxtqueryRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.LtreeLtxtquery, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapLtreeLtxtqueryRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.LtreeLtxtquery,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped ltree ltxtquery original")
 	}

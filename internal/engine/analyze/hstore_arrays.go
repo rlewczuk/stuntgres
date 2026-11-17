@@ -48,6 +48,15 @@ func (b *Binder) bindSelectedHstoreArray(raw parser.FunctionExpr, selected sqlCa
 	info.RoutineReference = procedure
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
-	node := functions.HstoreArray{Info: info, Arg: arg, Formal: selected.Inputs[0].Type, Matrix: member == extension.HstoreMatrixProcedureSlot, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
+	node := functions.HstoreArray{
+		Info:      info,
+		Arg:       arg,
+		Formal:    selected.Inputs[0].Type,
+		Matrix:    member == extension.HstoreMatrixProcedureSlot,
+		Ref:       ref,
+		Member:    uint8(member),
+		Namespace: view.Get(procedure.Namespace()).Name(),
+		Name:      procedure.Name(),
+	}
 	return node, node.Validate()
 }

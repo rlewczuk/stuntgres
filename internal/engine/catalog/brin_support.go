@@ -23,7 +23,20 @@ var brinSupportDeclarations = [...]struct {
 
 func NewBrinSupportProcedure(slot uint8, owner authorization.PrincipalRef) Procedure {
 	f := brinSupportDeclarations[slot-1]
-	return Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: f.oid}, ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, ObjectRevision: 1, ObjectName: f.name, Signature: f.signature, RoutineKind: FunctionRoutine, Owner: owner, Result: f.result, Volatility: expr.Immutable, Strict: true, Display: RoutineDisplay{Language: InternalRoutineLanguage, Source: f.name}, BrinSupport: slot}
+	return Procedure{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: f.oid},
+		ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+		ObjectRevision:  1,
+		ObjectName:      f.name,
+		Signature:       f.signature,
+		RoutineKind:     FunctionRoutine,
+		Owner:           owner,
+		Result:          f.result,
+		Volatility:      expr.Immutable,
+		Strict:          true,
+		Display:         RoutineDisplay{Language: InternalRoutineLanguage, Source: f.name},
+		BrinSupport:     slot,
+	}
 }
 
 // ValidateBrinSupport authenticates the intrinsic released capability. Current

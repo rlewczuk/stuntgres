@@ -18,7 +18,12 @@ import (
 // Validate implements viewPayload: it checks the frozen definition against
 // its owning relation d in catalog v.
 func (definition *View) Validate(v catalog.Read, d *catalog.Relation) error {
-	if definition == nil || definition.syntax == nil || definition.query == nil || definition.query.Root == nil || definition.rule == 0 || len(definition.query.Root.Schema()) != len(d.Columns) {
+	if definition == nil ||
+		definition.syntax == nil ||
+		definition.query == nil ||
+		definition.query.Root == nil ||
+		definition.rule == 0 ||
+		len(definition.query.Root.Schema()) != len(d.Columns) {
 		return fmt.Errorf("stuntgres: invalid view definition")
 	}
 	// Authenticate original cast occurrences before accepting their descriptor
@@ -57,7 +62,10 @@ func (definition *View) Validate(v catalog.Read, d *catalog.Relation) error {
 			return fmt.Errorf("stuntgres: invalid view system attribute source")
 		}
 		for i, attribute := range leaf.SystemColumns {
-			if !leaf.SystemAttributeRead || catalog.SystemAttributeName(attribute) == "" || !source.HasSupportedAttribute(attribute) || slices.Contains(leaf.SystemColumns[:i], attribute) {
+			if !leaf.SystemAttributeRead ||
+				catalog.SystemAttributeName(attribute) == "" ||
+				!source.HasSupportedAttribute(attribute) ||
+				slices.Contains(leaf.SystemColumns[:i], attribute) {
 				return fmt.Errorf("stuntgres: invalid view system attribute demand")
 			}
 		}
@@ -255,7 +263,14 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 			}
 			for i, scalar := range n.Template.Scalars {
 				request := n.Template.ScalarRequests[i]
-				if request < 0 || request >= len(n.Template.Expressions) || scalar == nil || expr.IsSetSource(scalar) || n.Template.Expressions[request] == nil || expr.IsSetSource(n.Template.Expressions[request]) || scalar.SourcePosition() != n.Template.Expressions[request].SourcePosition() || scalar.ResultUsage() != n.Template.Expressions[request].ResultUsage() {
+				if request < 0 ||
+					request >= len(n.Template.Expressions) ||
+					scalar == nil ||
+					expr.IsSetSource(scalar) ||
+					n.Template.Expressions[request] == nil ||
+					expr.IsSetSource(n.Template.Expressions[request]) ||
+					scalar.SourcePosition() != n.Template.Expressions[request].SourcePosition() ||
+					scalar.ResultUsage() != n.Template.Expressions[request].ResultUsage() {
 					return fmt.Errorf("stuntgres: invalid stored string scalar owner")
 				}
 				if scalar == nil || scalar.ResultUsage() != n.Schema()[base+n.MarkerWidth+i].Usage {
@@ -283,7 +298,12 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 			}
 			for i, scalar := range n.Scalars {
 				slot := plan.QuerySetScalarSlot(n.ScalarSlots, i)
-				if slot < 0 || slot >= len(n.Template.Scalars) || scalar == nil || plan.QuerySetDepth(scalar) != 0 || scalar.ResultUsage() != n.Schema()[base+n.MarkerWidth+slot].Usage || scalar.SourcePosition() != n.Template.Scalars[slot].SourcePosition() {
+				if slot < 0 ||
+					slot >= len(n.Template.Scalars) ||
+					scalar == nil ||
+					plan.QuerySetDepth(scalar) != 0 ||
+					scalar.ResultUsage() != n.Schema()[base+n.MarkerWidth+slot].Usage ||
+					scalar.SourcePosition() != n.Template.Scalars[slot].SourcePosition() {
 					return fmt.Errorf("stuntgres: invalid stored string scalar usage")
 				}
 				for previous := range i {
@@ -326,7 +346,10 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 				}
 			}
 		case *plan.JoinNode:
-			if n.Kind > parser.JoinFull || n.LeftWidth != len(n.Left.Schema()) || n.RightWidth != len(n.Right.Schema()) || len(n.Schema()) != n.LeftWidth+n.RightWidth+len(n.Merges) {
+			if n.Kind > parser.JoinFull ||
+				n.LeftWidth != len(n.Left.Schema()) ||
+				n.RightWidth != len(n.Right.Schema()) ||
+				len(n.Schema()) != n.LeftWidth+n.RightWidth+len(n.Merges) {
 				return fmt.Errorf("stuntgres: invalid view join frame")
 			}
 			for i, merge := range n.Merges {
@@ -336,7 +359,11 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 			}
 		case *plan.RowLockNode:
 			project := definition.frames[frame]
-			if marked[frame] || project == nil || len(project.Syntax.Locking) == 0 || analyze.RowLockClause(n.FirstMode) != string(project.Syntax.Locking[0].Mode) || len(n.Marks) > len(definition.sources) {
+			if marked[frame] ||
+				project == nil ||
+				len(project.Syntax.Locking) == 0 ||
+				analyze.RowLockClause(n.FirstMode) != string(project.Syntax.Locking[0].Mode) ||
+				len(n.Marks) > len(definition.sources) {
 				return fmt.Errorf("stuntgres: invalid stored view rowmark")
 			}
 			for _, mark := range n.Marks {
@@ -377,7 +404,14 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 			if err := validateGroupDependencyNode(catalog, definition, n, frame); err != nil {
 				return err
 			}
-		case *plan.ProjectNode, *plan.EvaluationNode, *plan.FilterNode, *plan.SortNode, *plan.WindowNode, *plan.DistinctNode, *plan.DistinctOnNode, *plan.SingletonNode:
+		case *plan.ProjectNode,
+			*plan.EvaluationNode,
+			*plan.FilterNode,
+			*plan.SortNode,
+			*plan.WindowNode,
+			*plan.DistinctNode,
+			*plan.DistinctOnNode,
+			*plan.SingletonNode:
 		default:
 			return fmt.Errorf("stuntgres: invalid view query node %T", node)
 		}
@@ -408,7 +442,20 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 					return
 				}
 				if system, ok := expr.(plan.SystemAttributeExpr); ok && (system.Scope != 0 || system.Frame != 0 || system.QueryOccurrence != 0) {
-					_, expressionError = definition.systemAttributeSource(catalog, analyze.ViewColumn{SystemAttribute: system.SubID, SystemOld: system.Old, SystemAbsent: system.Absent, SystemMerge: system.Merge, SystemSide: system.Side, Owner: system.Owner, Scope: system.Scope, Frame: system.Frame, Occurrence: system.QueryOccurrence})
+					_, expressionError = definition.systemAttributeSource(
+						catalog,
+						analyze.ViewColumn{
+							SystemAttribute: system.SubID,
+							SystemOld:       system.Old,
+							SystemAbsent:    system.Absent,
+							SystemMerge:     system.Merge,
+							SystemSide:      system.Side,
+							Owner:           system.Owner,
+							Scope:           system.Scope,
+							Frame:           system.Frame,
+							Occurrence:      system.QueryOccurrence,
+						},
+					)
 					if expressionError != nil {
 						return
 					}
@@ -418,7 +465,10 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 						expressionError = fmt.Errorf("stuntgres: invalid stored subquery")
 						return
 					}
-					if child.Kind != parser.SubqueryScalar && child.Kind != parser.SubqueryExists && child.Kind != parser.SubqueryArray && len(child.Comparisons) != len(child.QueryPlan.Root.Schema()) {
+					if child.Kind != parser.SubqueryScalar &&
+						child.Kind != parser.SubqueryExists &&
+						child.Kind != parser.SubqueryArray &&
+						len(child.Comparisons) != len(child.QueryPlan.Root.Schema()) {
 						expressionError = fmt.Errorf("stuntgres: invalid stored comparison width")
 						return
 					}
@@ -539,7 +589,12 @@ func ValidateSetNode(n *plan.SetNode, cycle *plan.CycleRecipe, search *plan.Sear
 		leftWidth = search.Slot
 		groupingWidth--
 	}
-	if n.Left == nil || n.Right == nil || len(n.Left.Schema()) != leftWidth || len(n.Right.Schema()) != width || len(n.LeftExpressions) != leftWidth || len(n.RightExpressions) != width {
+	if n.Left == nil ||
+		n.Right == nil ||
+		len(n.Left.Schema()) != leftWidth ||
+		len(n.Right.Schema()) != width ||
+		len(n.LeftExpressions) != leftWidth ||
+		len(n.RightExpressions) != width {
 		return fmt.Errorf("stuntgres: invalid stored set width")
 	}
 	if n.Operation != "union" && n.Operation != "intersect" && n.Operation != "except" {

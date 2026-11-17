@@ -17,7 +17,13 @@ func StageCreateAccessMethod(h FamilyDDLHost, auth ddl.Authority, s *parser.Crea
 		return err
 	}
 	if !actor.Superuser {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to create access method "%s"`, s.Name.Text), Hint: `Must be superuser to create an access method.`}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42501",
+			Message:             fmt.Sprintf(`permission denied to create access method "%s"`, s.Name.Text),
+			Hint:                `Must be superuser to create an access method.`,
+		}
 	}
 	if _, ok := h.StageRead().LookupAccessMethod(s.Name.Text); ok {
 		return familyError("42710", fmt.Sprintf(`access method "%s" already exists`, s.Name.Text))
@@ -43,7 +49,10 @@ func StageCreateAccessMethod(h FamilyDDLHost, auth ddl.Authority, s *parser.Crea
 	if !known || result != expected {
 		return familyError("42809", fmt.Sprintf(`function %s must return type %s`, identity.Name, resultName))
 	}
-	if !installed || routine.AccessMethod == catalog.NoAccessMethod || catalog.NativeHandler(identity.ID) != routine.AccessMethod && !(routine.AccessMethod == catalog.BloomAccessMethod && routine.Origin.Valid(routine.Address())) {
+	if !installed ||
+		routine.AccessMethod == catalog.NoAccessMethod ||
+		catalog.NativeHandler(identity.ID) != routine.AccessMethod &&
+			!(routine.AccessMethod == catalog.BloomAccessMethod && routine.Origin.Valid(routine.Address())) {
 		return familyError("0A000", `access method handler has no registered native implementation`)
 	}
 	if provider := v.Catalog.CatalogOwner().Provider(ids.ProcedureClassID); provider == nil {
@@ -59,7 +68,17 @@ func StageCreateAccessMethod(h FamilyDDLHost, auth ddl.Authority, s *parser.Crea
 	if err != nil {
 		return err
 	}
-	return ddl.CreateCommand(h.Stage(), "CREATE ACCESS METHOD", &catalog.AccessMethod{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: oid}, ObjectRevision: revision, ObjectName: s.Name.Text, Handler: identity.ID, Native: routine.AccessMethod})
+	return ddl.CreateCommand(
+		h.Stage(),
+		"CREATE ACCESS METHOD",
+		&catalog.AccessMethod{
+			ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: oid},
+			ObjectRevision: revision,
+			ObjectName:     s.Name.Text,
+			Handler:        identity.ID,
+			Native:         routine.AccessMethod,
+		},
+	)
 }
 func StageDropAccessMethod(h ddl.Host, auth ddl.Authority, s *parser.DropAccessMethod) error {
 	method, ok := h.StageRead().LookupAccessMethod(s.Name.Text)
@@ -101,5 +120,9 @@ func AccessMethodSQL(view catalog.Read, m *catalog.AccessMethod) (string, error)
 	if m.MethodKind() == "t" {
 		kind = "TABLE"
 	}
-	return "CREATE ACCESS METHOD " + catalog.QuoteIdentifier(m.Name()) + " TYPE " + kind + " HANDLER " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(p.Name()) + ";", nil
+	return "CREATE ACCESS METHOD " + catalog.QuoteIdentifier(m.Name()) + " TYPE " + kind + " HANDLER " + catalog.QuoteIdentifier(
+		ns.Name(),
+	) + "." + catalog.QuoteIdentifier(
+		p.Name(),
+	) + ";", nil
 }

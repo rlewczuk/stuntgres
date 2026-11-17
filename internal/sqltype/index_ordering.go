@@ -95,7 +95,16 @@ func (c IndexClass) OIDKeyValue(v Value, oid *Descriptor) (Value, error) {
 // Inference compares the declared input and family, not class aliases or
 // CREATE's broader binary-compatible admission set.
 func (c IndexClass) SameInferenceIdentity(other IndexClass) bool {
-	return c.family == other.family && c.method == other.method && c.input == other.input && c.enum == other.enum && c.hash == other.hash && c.gist == other.gist && c.brin == other.brin && c.spgist == other.spgist && c.bloom == other.bloom && c.gin == other.gin
+	return c.family == other.family &&
+		c.method == other.method &&
+		c.input == other.input &&
+		c.enum == other.enum &&
+		c.hash == other.hash &&
+		c.gist == other.gist &&
+		c.brin == other.brin &&
+		c.spgist == other.spgist &&
+		c.bloom == other.bloom &&
+		c.gin == other.gin
 }
 
 func LookupIndexClass(name string) (IndexClass, bool) {
@@ -467,7 +476,19 @@ func BindIndexOrdering(u Usage, c IndexClass) (IndexComparison, error) {
 	}
 	s := c.Support(1)
 	if u.Type.BaseType().IsISN() {
-		if s.Provider != IsnIndexSupport || c.input != u.Type.BaseType().ID() || c.method != 403 || s.Family != c.family || s.Left != uint32(c.input) || s.Right != s.Left || s.Member == 0 || s.Routine == 0 || s.Revision == 0 || s.ClassRevision == 0 || s.FamilyRevision == 0 || s.RoutineRevision == 0 || !u.validCollation() {
+		if s.Provider != IsnIndexSupport ||
+			c.input != u.Type.BaseType().ID() ||
+			c.method != 403 ||
+			s.Family != c.family ||
+			s.Left != uint32(c.input) ||
+			s.Right != s.Left ||
+			s.Member == 0 ||
+			s.Routine == 0 ||
+			s.Revision == 0 ||
+			s.ClassRevision == 0 ||
+			s.FamilyRevision == 0 ||
+			s.RoutineRevision == 0 ||
+			!u.validCollation() {
 			return IndexComparison{}, fmt.Errorf("invalid installed ISN index support")
 		}
 		p, err := BindComparison(u.Type, u.Type, u.Collation, false)
@@ -503,7 +524,18 @@ func BindIndexOrdering(u Usage, c IndexClass) (IndexComparison, error) {
 		return IndexComparison{comparison: p, input: c.input, routine: s.Routine, support: s}, nil
 	}
 	if s.Provider == CubeIndexSupport {
-		if !u.Type.BaseType().IsCube() || c.input != u.Type.BaseType().ID() || c.method != 403 || s.Family != c.family || s.Left != uint32(c.input) || s.Right != s.Left || s.Member == 0 || s.Routine == 0 || s.Revision == 0 || s.FamilyRevision == 0 || s.RoutineRevision == 0 || !u.validCollation() {
+		if !u.Type.BaseType().IsCube() ||
+			c.input != u.Type.BaseType().ID() ||
+			c.method != 403 ||
+			s.Family != c.family ||
+			s.Left != uint32(c.input) ||
+			s.Right != s.Left ||
+			s.Member == 0 ||
+			s.Routine == 0 ||
+			s.Revision == 0 ||
+			s.FamilyRevision == 0 ||
+			s.RoutineRevision == 0 ||
+			!u.validCollation() {
 			return IndexComparison{}, fmt.Errorf("invalid installed cube index support")
 		}
 		p, err := BindComparison(u.Type, u.Type, u.Collation, false)
@@ -589,7 +621,10 @@ func (p *IndexComparison) Compare(ctx context.Context, a, b Value, input InputEn
 		return 0, err
 	}
 	defer body.Leave()
-	if p.support.Provider == CubeIndexSupport || p.support.Provider == HstoreIndexSupport || p.support.Provider == LtreeIndexSupport || p.support.Provider == IsnIndexSupport {
+	if p.support.Provider == CubeIndexSupport ||
+		p.support.Provider == HstoreIndexSupport ||
+		p.support.Provider == LtreeIndexSupport ||
+		p.support.Provider == IsnIndexSupport {
 		return p.comparison.Compare(ctx, a, b, input)
 	}
 	if p.routine == 351 {

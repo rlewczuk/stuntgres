@@ -457,7 +457,8 @@ func (d *Descriptor) validRangeDatum(r rangeDatum) bool {
 	if r.lower != (rangeBound{magnitude: r.lower.magnitude}) || r.upper != (rangeBound{magnitude: r.upper.magnitude}) {
 		return false
 	}
-	if d.id == Int4Range && (r.lower.magnitude < math.MinInt32 || r.lower.magnitude > math.MaxInt32 || r.upper.magnitude < math.MinInt32 || r.upper.magnitude > math.MaxInt32) {
+	if d.id == Int4Range &&
+		(r.lower.magnitude < math.MinInt32 || r.lower.magnitude > math.MaxInt32 || r.upper.magnitude < math.MinInt32 || r.upper.magnitude > math.MaxInt32) {
 		return false
 	}
 	return lowerAbsent || upperAbsent || r.lower.magnitude < r.upper.magnitude

@@ -235,7 +235,16 @@ func (d *Descriptor) timeInput(text string, typmod int32, env InputEnvironment) 
 				if timestampASCIIEqual(s, "t") {
 					prefix = timePrefix
 				}
-			case timestampASCIIEqual(s, "y"), timestampASCIIEqual(s, "m"), timestampASCIIEqual(s, "d"), timestampASCIIEqual(s, "h"), timestampASCIIEqual(s, "mm"), timestampASCIIEqual(s, "s"), timestampASCIIEqual(s, "dow"), timestampASCIIEqual(s, "doy"), timestampASCIIEqual(s, "isodow"), timestampASCIIEqual(s, "isoyear"):
+			case timestampASCIIEqual(s, "y"),
+				timestampASCIIEqual(s, "m"),
+				timestampASCIIEqual(s, "d"),
+				timestampASCIIEqual(s, "h"),
+				timestampASCIIEqual(s, "mm"),
+				timestampASCIIEqual(s, "s"),
+				timestampASCIIEqual(s, "dow"),
+				timestampASCIIEqual(s, "doy"),
+				timestampASCIIEqual(s, "isodow"),
+				timestampASCIIEqual(s, "isoyear"):
 				if prefix != noPrefix {
 					return bad(timestampMalformed)
 				}

@@ -142,7 +142,8 @@ func BindString(name string, result, text Usage, args []Usage, textual [4]bool, 
 		if (len(args) != 2 && len(args) != 3) || !textual[0] || !textual[1] || len(args) == 3 && !textual[2] {
 			return p, fmt.Errorf("invalid string split signature")
 		}
-		if name == "string_to_array" && (!result.Type.IsArray() || result.Type.Element() != text.Type || result.Type.ID() != text.Type.AssociatedArray()) || name == "string_to_table" && result.Type != text.Type {
+		if name == "string_to_array" && (!result.Type.IsArray() || result.Type.Element() != text.Type || result.Type.ID() != text.Type.AssociatedArray()) ||
+			name == "string_to_table" && result.Type != text.Type {
 			return p, fmt.Errorf("foreign string split result owner")
 		}
 	case "to_bin", "to_oct", "to_hex":
@@ -208,7 +209,13 @@ func BindString(name string, result, text Usage, args []Usage, textual [4]bool, 
 			return p, fmt.Errorf("invalid string search signature")
 		}
 	case "left", "right", "substring", "substr":
-		if (len(args) != 2 && !(len(args) == 3 && (name == "substring" || name == "substr"))) || result.Type.ID() != Text || result.Typmod != -1 || !textual[0] || textual[1] || textual[2] || textual[3] {
+		if (len(args) != 2 && !(len(args) == 3 && (name == "substring" || name == "substr"))) ||
+			result.Type.ID() != Text ||
+			result.Typmod != -1 ||
+			!textual[0] ||
+			textual[1] ||
+			textual[2] ||
+			textual[3] {
 			return p, fmt.Errorf("invalid text slice signature")
 		}
 	case "lpad", "rpad":

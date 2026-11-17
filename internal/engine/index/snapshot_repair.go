@@ -29,7 +29,8 @@ func (snapshot *Snapshot) NeedsOwnerRepair() bool {
 		return false
 	}
 	for _, source := range snapshot.Sources {
-		if source.Index.SQLIndex.Method == catalog.BrinMethod || snapshot.Destination(source.Parent.Address()) != source.Parent.Address() && indexHasTableOID(source.Index.SQLIndex) {
+		if source.Index.SQLIndex.Method == catalog.BrinMethod ||
+			snapshot.Destination(source.Parent.Address()) != source.Parent.Address() && indexHasTableOID(source.Index.SQLIndex) {
 			return true
 		}
 	}
@@ -53,7 +54,9 @@ func (snapshot *Snapshot) TrackedGenerations(next *catalog.State) map[ids.Object
 			continue
 		}
 		for attribute, generation := range parent.ColumnMeta.Generations {
-			if generation.Kind != catalog.GenerationStored || !plan.GenerationHasTableOID(generation.Planned) || !indexAttributeAffected(source.Index.SQLIndex, attribute) {
+			if generation.Kind != catalog.GenerationStored ||
+				!plan.GenerationHasTableOID(generation.Planned) ||
+				!indexAttributeAffected(source.Index.SQLIndex, attribute) {
 				continue
 			}
 			if changed == nil {
@@ -71,14 +74,24 @@ func (snapshot *Snapshot) TrackedGenerations(next *catalog.State) map[ids.Object
 // This is part of the existing admitted restore-repair statement, before its
 // Finish. Only genuinely changed inputs or owner-dependent expressions produce
 // new entries; all other snapshots retain their original produced data.
-func (snapshot *Snapshot) Repair(ctx context.Context, evaluation *exec.Context, relations map[ids.ObjectAddress]*storage.Relation, changed map[ids.ObjectAddress]map[int32]bool, moved map[ids.ObjectAddress]bool, view access.View, env access.Environment) error {
+func (snapshot *Snapshot) Repair(
+	ctx context.Context,
+	evaluation *exec.Context,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	changed map[ids.ObjectAddress]map[int32]bool,
+	moved map[ids.ObjectAddress]bool,
+	view access.View,
+	env access.Environment,
+) error {
 	if snapshot == nil {
 		return nil
 	}
 	var repairedStores map[ids.ObjectAddress]storage.Relation
 	for address, source := range snapshot.Sources {
 		parentAddress := snapshot.Destination(source.Parent.Address())
-		affected := source.Index.SQLIndex.Method == catalog.BrinMethod || moved[parentAddress] || parentAddress != source.Parent.Address() && indexHasTableOID(source.Index.SQLIndex)
+		affected := source.Index.SQLIndex.Method == catalog.BrinMethod ||
+			moved[parentAddress] ||
+			parentAddress != source.Parent.Address() && indexHasTableOID(source.Index.SQLIndex)
 		for attribute, different := range changed[parentAddress] {
 			affected = affected || different && indexAttributeAffected(source.Index.SQLIndex, attribute)
 		}

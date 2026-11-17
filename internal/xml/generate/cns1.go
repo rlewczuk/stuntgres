@@ -30,7 +30,12 @@ func parseCNS1Supplement(data []byte) ([3]cns1Fact, error) {
 			continue
 		}
 		fields := strings.Split(s, "\t")
-		if len(fields) != 3 || len(fields[0]) != 6 || !strings.HasPrefix(fields[0], "U+") || fields[1] != "kIRG_TSource" || len(fields[2]) != 7 || !strings.HasPrefix(fields[2], "T1-") {
+		if len(fields) != 3 ||
+			len(fields[0]) != 6 ||
+			!strings.HasPrefix(fields[0], "U+") ||
+			fields[1] != "kIRG_TSource" ||
+			len(fields[2]) != 7 ||
+			!strings.HasPrefix(fields[2], "T1-") {
 			return facts, fmt.Errorf("CNS1 line %d: malformed record", line)
 		}
 		scalar, e1 := strconv.ParseUint(fields[0][2:], 16, 32)

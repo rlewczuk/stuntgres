@@ -55,7 +55,13 @@ func bindEncodingKeywords(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	set := name == "pg_get_keywords"
 	toID := name == "pg_char_to_encoding"
-	if !visible || !set && !toID && name != "pg_encoding_to_char" || set && len(raw.Args) != 0 || !set && len(raw.Args) != 1 || len(raw.ArgNames) != 0 || raw.Variadic || raw.ResolutionOnly {
+	if !visible ||
+		!set && !toID && name != "pg_encoding_to_char" ||
+		set && len(raw.Args) != 0 ||
+		!set && len(raw.Args) != 1 ||
+		len(raw.ArgNames) != 0 ||
+		raw.Variadic ||
+		raw.ResolutionOnly {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	var arg expr.Expr

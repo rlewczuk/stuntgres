@@ -23,7 +23,11 @@ func OperatorFamilyDependencies(view Read, d Descriptor) []FamilyDependency {
 	case *OperatorFamily:
 		return []FamilyDependency{{d.Namespace(), 'n'}, {ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: d.Method}, 'a'}}
 	case *OperatorClass:
-		deps := []FamilyDependency{{d.Namespace(), 'n'}, {ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: d.InputType}, 'n'}, {ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: d.Family}, 'a'}}
+		deps := []FamilyDependency{
+			{d.Namespace(), 'n'},
+			{ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: d.InputType}, 'n'},
+			{ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: d.Family}, 'a'},
+		}
 		if d.StorageType != 0 && d.StorageType != d.InputType {
 			deps = append(deps, FamilyDependency{ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: d.StorageType}, 'n'})
 		}
@@ -39,7 +43,10 @@ func OperatorFamilyDependencies(view Read, d Descriptor) []FamilyDependency {
 	if owning != (ids.ObjectAddress{}) {
 		flavor = 'n'
 	}
-	deps := []FamilyDependency{{ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family}, 'a'}, {ids.ObjectAddress{ClassID: class, ObjectID: implementation}, flavor}}
+	deps := []FamilyDependency{
+		{ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family}, 'a'},
+		{ids.ObjectAddress{ClassID: class, ObjectID: implementation}, flavor},
+	}
 	if owning != (ids.ObjectAddress{}) {
 		deps[0] = FamilyDependency{owning, 'i'}
 	}
@@ -110,7 +117,9 @@ func FamilyMemberInternalOwner(view Read, method, family, left, right ids.OID, n
 		}
 		return ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family}
 	}
-	if left != right || fact.Native != BtreeAccessMethod && fact.Native != HashAccessMethod && fact.Native != BrinAccessMethod && fact.Native != BloomAccessMethod || function && (fact.Native != BrinAccessMethod && number != 1 || fact.Native == BrinAccessMethod && (number < 1 || number > 4)) {
+	if left != right ||
+		fact.Native != BtreeAccessMethod && fact.Native != HashAccessMethod && fact.Native != BrinAccessMethod && fact.Native != BloomAccessMethod ||
+		function && (fact.Native != BrinAccessMethod && number != 1 || fact.Native == BrinAccessMethod && (number < 1 || number > 4)) {
 		return ids.ObjectAddress{}
 	}
 	if creating != nil && creating.Method == method && creating.Family == family && creating.InputType == left {

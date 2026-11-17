@@ -69,10 +69,24 @@ func CheckCreateTable(s *parser.CreateTable) error {
 // Ordinary ALTER owns authorization, binding and validation against existing rows
 // before the private stage can be published.
 func CheckAlterDomain(raw *parser.AlterDomain) error {
-	if raw != nil && (raw.Action == parser.DomainRename || raw.Action == parser.DomainSetSchema) && !raw.IfExists && len(raw.Name.Parts) == 2 && !stagesTemporary("", raw.Name) {
+	if raw != nil &&
+		(raw.Action == parser.DomainRename || raw.Action == parser.DomainSetSchema) &&
+		!raw.IfExists &&
+		len(raw.Name.Parts) == 2 &&
+		!stagesTemporary("", raw.Name) {
 		return nil
 	}
-	if raw == nil || raw.Action != parser.DomainAddCheck || raw.Check == nil || raw.Check.NoInherit || raw.Check.Name.Text == "" || raw.Constraint != raw.Check.Name || raw.IfExists || raw.Mode != 0 || len(raw.Name.Parts) != 2 || raw.Name.Parts[0].Text == "pg_temp" || strings.HasPrefix(raw.Name.Parts[0].Text, "pg_temp_") {
+	if raw == nil ||
+		raw.Action != parser.DomainAddCheck ||
+		raw.Check == nil ||
+		raw.Check.NoInherit ||
+		raw.Check.Name.Text == "" ||
+		raw.Constraint != raw.Check.Name ||
+		raw.IfExists ||
+		raw.Mode != 0 ||
+		len(raw.Name.Parts) != 2 ||
+		raw.Name.Parts[0].Text == "pg_temp" ||
+		strings.HasPrefix(raw.Name.Parts[0].Text, "pg_temp_") {
 		return sqlstate.New("0A000", "restore accepts only qualified named domain CHECK additions")
 	}
 	return dump.RestoreScalar(raw.Check.Expression, true)
@@ -81,7 +95,10 @@ func CheckAlterDomain(raw *parser.AlterDomain) error {
 // CheckAlterView admits materialized extension dependencies and qualified parent
 // identity operations used by associated-array replay.
 func CheckAlterView(s *parser.AlterView) error {
-	if (s.Action == parser.AlterViewActionRename || s.Action == parser.AlterViewActionSchema) && !s.IfExists && len(s.Name.Parts) == 2 && !stagesTemporary("", s.Name) {
+	if (s.Action == parser.AlterViewActionRename || s.Action == parser.AlterViewActionSchema) &&
+		!s.IfExists &&
+		len(s.Name.Parts) == 2 &&
+		!stagesTemporary("", s.Name) {
 		return nil
 	}
 	if !s.Materialized || (s.Action != parser.AlterViewActionDepends && s.Action != parser.AlterViewActionNoDepends) || s.IfExists {
@@ -128,7 +145,9 @@ func CheckCreateQueryTable(s *parser.CreateQueryTable) error {
 // CheckAlterIndex admits the index definitions' final names, attachments and
 // qualified option replay, but no other ALTER capability.
 func CheckAlterIndex(s *parser.AlterIndex) error {
-	if s.Action != parser.AlterIndexActionRename && s.Action != parser.AlterIndexActionAttach && !(s.Action == parser.AlterIndexActionSet && len(s.Name.Parts) == 2 && !s.IfExists && !stagesTemporary("", s.Name)) {
+	if s.Action != parser.AlterIndexActionRename &&
+		s.Action != parser.AlterIndexActionAttach &&
+		!(s.Action == parser.AlterIndexActionSet && len(s.Name.Parts) == 2 && !s.IfExists && !stagesTemporary("", s.Name)) {
 		return sqlstate.New("0A000", "restore accepts only index rename, partition attachment and qualified options")
 	}
 	return nil

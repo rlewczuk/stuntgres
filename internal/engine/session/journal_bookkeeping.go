@@ -129,7 +129,13 @@ func (c *Journal) RecordDefaultACL(base *catalog.State, key catalog.DefaultACLKe
 // ObserveCreationACL returns the default ACL that an object of class created
 // by owner in schema gets from view, after recording base's global and schema
 // defaults as read unless the journal changed them.
-func (c *Journal) ObserveCreationACL(base *catalog.State, view catalog.Read, owner authorization.PrincipalRef, schema ids.ObjectAddress, class authorization.DefaultACLClass) authorization.ACLValue {
+func (c *Journal) ObserveCreationACL(
+	base *catalog.State,
+	view catalog.Read,
+	owner authorization.PrincipalRef,
+	schema ids.ObjectAddress,
+	class authorization.DefaultACLClass,
+) authorization.ACLValue {
 	for _, namespace := range []ids.ObjectAddress{{}, schema} {
 		key := catalog.DefaultACLKey{Creator: owner, Schema: namespace, Class: class}
 		if _, private := c.DefaultACLs[key]; !private {

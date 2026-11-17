@@ -9,7 +9,11 @@ import (
 
 // Omit only the ordered raw authority recreated by the destination seed.
 func genericFileACLReconstructed(p *catalog.Procedure, bootstrap, monitor authorization.PrincipalRef) bool {
-	if p.Address().ClassID != ids.ProcedureClassID || p.Builtin == nil || p.Builtin != routine.BuiltinRoutine(p.Address().ObjectID) || p.Owner != bootstrap || p.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
+	if p.Address().ClassID != ids.ProcedureClassID ||
+		p.Builtin == nil ||
+		p.Builtin != routine.BuiltinRoutine(p.Address().ObjectID) ||
+		p.Owner != bootstrap ||
+		p.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
 		return false
 	}
 	var name, signature string
@@ -67,8 +71,13 @@ func genericFileACLReconstructed(p *catalog.Procedure, bootstrap, monitor author
 	if p.Name() != name || string(p.Signature) != signature || !p.ACL.Explicit || len(p.ACL.Entries) != entries {
 		return false
 	}
-	if p.ACL.Entries[0] != (authorization.ACLEntry{Grantor: bootstrap, Grantee: authorization.ACLGrantee{Role: bootstrap}, Privileges: authorization.ExecutePrivilege}) {
+	if p.ACL.Entries[0] != (authorization.ACLEntry{
+		Grantor:    bootstrap,
+		Grantee:    authorization.ACLGrantee{Role: bootstrap},
+		Privileges: authorization.ExecutePrivilege,
+	}) {
 		return false
 	}
-	return entries == 1 || p.ACL.Entries[1] == (authorization.ACLEntry{Grantor: bootstrap, Grantee: authorization.ACLGrantee{Role: monitor}, Privileges: authorization.ExecutePrivilege})
+	return entries == 1 ||
+		p.ACL.Entries[1] == (authorization.ACLEntry{Grantor: bootstrap, Grantee: authorization.ACLGrantee{Role: monitor}, Privileges: authorization.ExecutePrivilege})
 }

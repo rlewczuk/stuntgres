@@ -19,9 +19,22 @@ type Pageinspect struct {
 func pageinspectFormals(member string, arity int) ([]string, []sqltype.ID) {
 	if member == "tuple_data_split" {
 		if arity == 6 {
-			return []string{"rel_oid", "t_data", "t_infomask", "t_infomask2", "t_bits", "do_detoast"}, []sqltype.ID{sqltype.Oid, sqltype.Bytea, sqltype.Int4, sqltype.Int4, sqltype.Text, sqltype.Bool}
+			return []string{"rel_oid", "t_data", "t_infomask", "t_infomask2", "t_bits", "do_detoast"}, []sqltype.ID{
+				sqltype.Oid,
+				sqltype.Bytea,
+				sqltype.Int4,
+				sqltype.Int4,
+				sqltype.Text,
+				sqltype.Bool,
+			}
 		}
-		return []string{"rel_oid", "t_data", "t_infomask", "t_infomask2", "t_bits"}, []sqltype.ID{sqltype.Oid, sqltype.Bytea, sqltype.Int4, sqltype.Int4, sqltype.Text}
+		return []string{"rel_oid", "t_data", "t_infomask", "t_infomask2", "t_bits"}, []sqltype.ID{
+			sqltype.Oid,
+			sqltype.Bytea,
+			sqltype.Int4,
+			sqltype.Int4,
+			sqltype.Text,
+		}
 	}
 	if member == "heap_page_item_attrs" {
 		if arity == 3 {
@@ -118,8 +131,38 @@ func bindPageinspect(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	case "tuple_data_split":
 		usage = b.Type(1001).Usage()
 	case "heap_page_item_attrs":
-		names = []string{"lp", "lp_off", "lp_flags", "lp_len", "t_xmin", "t_xmax", "t_field3", "t_ctid", "t_infomask2", "t_infomask", "t_hoff", "t_bits", "t_oid", "t_attrs"}
-		ids = []sqltype.ID{sqltype.Int2, sqltype.Int2, sqltype.Int2, sqltype.Int2, sqltype.Xid, sqltype.Xid, sqltype.Int4, sqltype.Tid, sqltype.Int4, sqltype.Int4, sqltype.Int2, sqltype.Text, sqltype.Oid, 1001}
+		names = []string{
+			"lp",
+			"lp_off",
+			"lp_flags",
+			"lp_len",
+			"t_xmin",
+			"t_xmax",
+			"t_field3",
+			"t_ctid",
+			"t_infomask2",
+			"t_infomask",
+			"t_hoff",
+			"t_bits",
+			"t_oid",
+			"t_attrs",
+		}
+		ids = []sqltype.ID{
+			sqltype.Int2,
+			sqltype.Int2,
+			sqltype.Int2,
+			sqltype.Int2,
+			sqltype.Xid,
+			sqltype.Xid,
+			sqltype.Int4,
+			sqltype.Tid,
+			sqltype.Int4,
+			sqltype.Int4,
+			sqltype.Int2,
+			sqltype.Text,
+			sqltype.Oid,
+			1001,
+		}
 	case "brin_revmap_data":
 		usage = b.Type(sqltype.Tid).Usage()
 	case "brin_metapage_info":
@@ -132,7 +175,18 @@ func bindPageinspect(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		names = []string{"itemoffset", "ctid", "itemlen", "nulls", "vars", "data", "dead", "htid", "tids"}
 		ids = []sqltype.ID{sqltype.Int2, sqltype.Tid, sqltype.Int2, sqltype.Bool, sqltype.Bool, sqltype.Text, sqltype.Bool, sqltype.Tid, 1010}
 	case "gin_metapage_info":
-		names = []string{"pending_head", "pending_tail", "tail_free_size", "n_pending_pages", "n_pending_tuples", "n_total_pages", "n_entry_pages", "n_data_pages", "n_entries", "version"}
+		names = []string{
+			"pending_head",
+			"pending_tail",
+			"tail_free_size",
+			"n_pending_pages",
+			"n_pending_tuples",
+			"n_total_pages",
+			"n_entry_pages",
+			"n_data_pages",
+			"n_entries",
+			"version",
+		}
 		ids = []sqltype.ID{sqltype.Int8, sqltype.Int8, sqltype.Int4, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Int4}
 	case "gin_page_opaque_info":
 		names = []string{"rightlink", "maxoff", "flags"}
@@ -152,11 +206,75 @@ func bindPageinspect(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		names = []string{"itemoffset", "ctid", "data"}
 		ids = []sqltype.ID{sqltype.Int4, sqltype.Tid, sqltype.Int8}
 	case "hash_metapage_info":
-		names = []string{"magic", "version", "ntuples", "ffactor", "bsize", "bmsize", "bmshift", "maxbucket", "highmask", "lowmask", "ovflpoint", "firstfree", "nmaps", "procid", "spares", "mapp"}
-		ids = []sqltype.ID{sqltype.Int8, sqltype.Int8, sqltype.Float8, sqltype.Int4, sqltype.Int4, sqltype.Int4, sqltype.Int4, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Int8, sqltype.Oid, 1016, 1016}
+		names = []string{
+			"magic",
+			"version",
+			"ntuples",
+			"ffactor",
+			"bsize",
+			"bmsize",
+			"bmshift",
+			"maxbucket",
+			"highmask",
+			"lowmask",
+			"ovflpoint",
+			"firstfree",
+			"nmaps",
+			"procid",
+			"spares",
+			"mapp",
+		}
+		ids = []sqltype.ID{
+			sqltype.Int8,
+			sqltype.Int8,
+			sqltype.Float8,
+			sqltype.Int4,
+			sqltype.Int4,
+			sqltype.Int4,
+			sqltype.Int4,
+			sqltype.Int8,
+			sqltype.Int8,
+			sqltype.Int8,
+			sqltype.Int8,
+			sqltype.Int8,
+			sqltype.Int8,
+			sqltype.Oid,
+			1016,
+			1016,
+		}
 	case "heap_page_items":
-		names = []string{"lp", "lp_off", "lp_flags", "lp_len", "t_xmin", "t_xmax", "t_field3", "t_ctid", "t_infomask2", "t_infomask", "t_hoff", "t_bits", "t_oid", "t_data"}
-		ids = []sqltype.ID{sqltype.Int2, sqltype.Int2, sqltype.Int2, sqltype.Int2, sqltype.Xid, sqltype.Xid, sqltype.Int4, sqltype.Tid, sqltype.Int4, sqltype.Int4, sqltype.Int2, sqltype.Text, sqltype.Oid, sqltype.Bytea}
+		names = []string{
+			"lp",
+			"lp_off",
+			"lp_flags",
+			"lp_len",
+			"t_xmin",
+			"t_xmax",
+			"t_field3",
+			"t_ctid",
+			"t_infomask2",
+			"t_infomask",
+			"t_hoff",
+			"t_bits",
+			"t_oid",
+			"t_data",
+		}
+		ids = []sqltype.ID{
+			sqltype.Int2,
+			sqltype.Int2,
+			sqltype.Int2,
+			sqltype.Int2,
+			sqltype.Xid,
+			sqltype.Xid,
+			sqltype.Int4,
+			sqltype.Tid,
+			sqltype.Int4,
+			sqltype.Int4,
+			sqltype.Int2,
+			sqltype.Text,
+			sqltype.Oid,
+			sqltype.Bytea,
+		}
 	case "heap_tuple_infomask_flags":
 		names = []string{"raw_flags", "combined_flags"}
 		ids = []sqltype.ID{1009, 1009}
@@ -192,7 +310,20 @@ func (n Pageinspect) Children() []expr.Expr { return n.Args }
 func (n Pageinspect) ValidateArguments(children []expr.Expr) error {
 	count := 1
 	switch n.Member {
-	case "brin_page_type", "brin_metapage_info", "brin_revmap_data", "bt_page_items", "fsm_page_contents", "gin_metapage_info", "gin_page_opaque_info", "gin_leafpage_items", "page_header", "heap_page_items", "hash_page_type", "hash_page_stats", "hash_page_items", "hash_metapage_info":
+	case "brin_page_type",
+		"brin_metapage_info",
+		"brin_revmap_data",
+		"bt_page_items",
+		"fsm_page_contents",
+		"gin_metapage_info",
+		"gin_page_opaque_info",
+		"gin_leafpage_items",
+		"page_header",
+		"heap_page_items",
+		"hash_page_type",
+		"hash_page_stats",
+		"hash_page_items",
+		"hash_metapage_info":
 	case "brin_page_items", "page_checksum", "heap_tuple_infomask_flags":
 		count = 2
 	case "tuple_data_split":
@@ -269,7 +400,13 @@ func (n Pageinspect) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool,
 	return expr.WrittenOperands{Args: n.Args, Count: len(n.Args)}, kind == expr.WrittenFunction, nil
 }
 func (n Pageinspect) SourceAllowed() (bool, bool) {
-	return true, n.Member == "brin_page_items" || n.Member == "brin_revmap_data" || n.Member == "bt_page_items" || n.Member == "gin_leafpage_items" || n.Member == "hash_page_items" || n.Member == "heap_page_items" || n.Member == "heap_page_item_attrs"
+	return true, n.Member == "brin_page_items" ||
+		n.Member == "brin_revmap_data" ||
+		n.Member == "bt_page_items" ||
+		n.Member == "gin_leafpage_items" ||
+		n.Member == "hash_page_items" ||
+		n.Member == "heap_page_items" ||
+		n.Member == "heap_page_item_attrs"
 }
 func (n Pageinspect) ScalarSourceOutName() string {
 	if n.Member == "fsm_page_contents" || n.Member == "tuple_data_split" {

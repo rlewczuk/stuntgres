@@ -35,7 +35,11 @@ func (e XMLTextCall) Eval(c expr.Context) (sqltype.Value, error) {
 }
 func (e XMLTextCall) Children() []expr.Expr { return []expr.Expr{e.Child} }
 func (e XMLTextCall) ValidateStoredProvider() error {
-	if e.Child == nil || e.Child.ResultUsage().Type == nil || e.Child.ResultUsage().Type.ID() != sqltype.Text || e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.XML {
+	if e.Child == nil ||
+		e.Child.ResultUsage().Type == nil ||
+		e.Child.ResultUsage().Type.ID() != sqltype.Text ||
+		e.Usage.Type == nil ||
+		e.Usage.Type.ID() != sqltype.XML {
 		return fmt.Errorf("invalid XML text routine recipe")
 	}
 	return nil
@@ -64,7 +68,13 @@ func (e XMLTextCall) Name() string {
 	return "xmltext"
 }
 func (e XMLTextCall) Render() (expr.Rendering, error) {
-	return expr.Rendering{Tree: e.Name(), Inputs: e.Children(), Form: expr.FormCall, Name: e.Name(), Args: []expr.RenderArg{{Expr: e.Child}}}, e.ValidateStoredProvider()
+	return expr.Rendering{
+		Tree:   e.Name(),
+		Inputs: e.Children(),
+		Form:   expr.FormCall,
+		Name:   e.Name(),
+		Args:   []expr.RenderArg{{Expr: e.Child}},
+	}, e.ValidateStoredProvider()
 }
 func (e XMLTextCall) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(XMLTextCall)

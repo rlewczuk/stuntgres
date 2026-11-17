@@ -196,7 +196,14 @@ func prepareAutoExplain(source *SettingsStore, emit autoExplainWarning) *Setting
 		delete(out.Typed, name)
 		delete(out.Actions, name)
 		if emit != nil {
-			emit(sqlstate.Error{Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s", removing it`, name), Detail: `"auto_explain" is now a reserved prefix.`}, pgcryptoReplayKey{name: name})
+			emit(
+				sqlstate.Error{
+					Code:    "42602",
+					Message: fmt.Sprintf(`invalid configuration parameter name "%s", removing it`, name),
+					Detail:  `"auto_explain" is now a reserved prefix.`,
+				},
+				pgcryptoReplayKey{name: name},
+			)
 		}
 	}
 	return out

@@ -57,7 +57,13 @@ func DropTargets(h Resolver, auth ddl.Authority, s *parser.DropTable) ([]ids.Obj
 		relation := view.Catalog.MustRelation(ref.Address)
 		if relation.RelationKind != catalog.TableRelation && relation.RelationKind != catalog.PartitionedRelation {
 			if relation.RelationKind == catalog.IndexRelation {
-				return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`"%s" is not a table`, relation.Name()), Hint: "Use DROP INDEX to remove an index."}
+				return nil, nil, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42809",
+					Message:             fmt.Sprintf(`"%s" is not a table`, relation.Name()),
+					Hint:                "Use DROP INDEX to remove an index.",
+				}
 			}
 			hint := "Use DROP SEQUENCE to remove a sequence."
 			if relation.RelationKind == catalog.ViewRelation {
@@ -69,7 +75,13 @@ func DropTargets(h Resolver, auth ddl.Authority, s *parser.DropTable) ([]ids.Obj
 			if relation.RelationKind == catalog.MaterializedViewRelation {
 				hint = "Use DROP MATERIALIZED VIEW to remove a materialized view."
 			}
-			return nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`"%s" is not a table`, relation.Name()), Hint: hint}
+			return nil, nil, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf(`"%s" is not a table`, relation.Name()),
+				Hint:                hint,
+			}
 		}
 		if seen[ref.Address] {
 			continue

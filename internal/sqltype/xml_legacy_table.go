@@ -11,7 +11,15 @@ import (
 
 // XML2Table converts a completely materialized two-column source using actual
 // source OUTPUT and declared record-member INPUT, including NULL domain checks.
-func XML2Table(ctx context.Context, source []Value, result *Descriptor, paths string, input InputEnvironment, output OutputEnvironment, notice func(sqlstate.Error)) ([]Value, error) {
+func XML2Table(
+	ctx context.Context,
+	source []Value,
+	result *Descriptor,
+	paths string,
+	input InputEnvironment,
+	output OutputEnvironment,
+	notice func(sqlstate.Error),
+) ([]Value, error) {
 	if result == nil || !result.IsComposite() || result.CompositeLen() < 1 || len(source)%2 != 0 {
 		return nil, fmt.Errorf("invalid xpath_table materialization")
 	}

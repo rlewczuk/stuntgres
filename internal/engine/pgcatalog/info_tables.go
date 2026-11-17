@@ -38,7 +38,13 @@ func captureInfoTables(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoTablesOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoTablesOID}) || !in.Source.VirtualView || len(in.Source.Columns) != len(infoTablesColumns) || len(in.Source.Attributes) != len(infoTablesColumns) {
+	if in.CatalogOwner == nil ||
+		in.CatalogOwner != in.Catalog.CatalogOwner() ||
+		in.Source == nil ||
+		in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoTablesOID}) ||
+		!in.Source.VirtualView ||
+		len(in.Source.Columns) != len(infoTablesColumns) ||
+		len(in.Source.Attributes) != len(infoTablesColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid tables source")
 	}
 	for i, spec := range infoTablesColumns {
@@ -52,7 +58,16 @@ func captureInfoTables(in Input) ([][]sqltype.Value, error) {
 			baseID = sqltype.Name
 		}
 		base, ok := in.Catalog.LookupType(baseID)
-		if !ok || typ.BaseType() != base || column.Name != spec.Name || column.Usage != typ.Usage() || !column.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != spec.Dimensions || column.OriginTable != uint32(InfoTablesOID) || column.OriginAttribute != int16(i+1) || in.Source.Attributes[i] != int32(i+1) {
+		if !ok ||
+			typ.BaseType() != base ||
+			column.Name != spec.Name ||
+			column.Usage != typ.Usage() ||
+			!column.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != spec.Dimensions ||
+			column.OriginTable != uint32(InfoTablesOID) ||
+			column.OriginAttribute != int16(i+1) ||
+			in.Source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid tables domain authority")
 		}
 	}

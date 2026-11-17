@@ -138,7 +138,12 @@ func (n WALName) Validate() error {
 	labels, types := n.Kind.fields()
 	for i := range 2 {
 		m := t.CompositeMember(i)
-		if m.Attribute != int32(i+1) || m.Name != labels[i] || m.Usage.Type == nil || m.Usage.Type.ID() != types[i] || !m.Usage.Type.Concrete() || m.Usage != m.Usage.Type.Usage() {
+		if m.Attribute != int32(i+1) ||
+			m.Name != labels[i] ||
+			m.Usage.Type == nil ||
+			m.Usage.Type.ID() != types[i] ||
+			!m.Usage.Type.Concrete() ||
+			m.Usage != m.Usage.Type.Usage() {
 			return fmt.Errorf("stuntgres: invalid WAL name record field")
 		}
 	}

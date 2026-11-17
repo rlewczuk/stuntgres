@@ -32,7 +32,12 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 1262}) || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.State().Epoch() || ref.Address != source.Address() {
+	if view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 1262}) ||
+		ref.Domain() != in.CatalogOwner.Domain ||
+		ref.Epoch != view.State().Epoch() ||
+		ref.Address != source.Address() {
 		return nil, fmt.Errorf("stuntgres: foreign database source authority")
 	}
 	typeIDs := [...]sqltype.ID{26, 19, 26, 23, 18, 16, 16, 16, 23, 28, 28, 26, 25, 25, 25, 25, 25, 1034}
@@ -86,10 +91,24 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 		// Unknown database-wide properties remain concrete typed NULLs. UTF8/C is
 		// the native semantic declaration, not a host locale or physical horizon.
 		row := []sqltype.Value{
-			oid(0, uint32(database.Address().ObjectID)), text(1, database.Name()), oid(2, uint32(database.Owner.ID())),
-			checked(sqltype.Integer(source.Columns[3].Usage.Type, nativeDatabaseEncodingID)), text(4, nativeDatabaseProvider), sqltype.Boolean(source.Columns[5].Usage.Type, database.IsTemplate), sqltype.Boolean(source.Columns[6].Usage.Type, database.AllowConnections),
-			sqltype.Boolean(source.Columns[7].Usage.Type, false), checked(sqltype.Integer(source.Columns[8].Usage.Type, int64(database.ConnectionLimit))), null(9), null(10), null(11),
-			text(12, nativeDatabaseLocale), text(13, nativeDatabaseLocale), null(14), null(15), null(16), acl,
+			oid(0, uint32(database.Address().ObjectID)),
+			text(1, database.Name()),
+			oid(2, uint32(database.Owner.ID())),
+			checked(sqltype.Integer(source.Columns[3].Usage.Type, nativeDatabaseEncodingID)),
+			text(4, nativeDatabaseProvider),
+			sqltype.Boolean(source.Columns[5].Usage.Type, database.IsTemplate),
+			sqltype.Boolean(source.Columns[6].Usage.Type, database.AllowConnections),
+			sqltype.Boolean(source.Columns[7].Usage.Type, false),
+			checked(sqltype.Integer(source.Columns[8].Usage.Type, int64(database.ConnectionLimit))),
+			null(9),
+			null(10),
+			null(11),
+			text(12, nativeDatabaseLocale),
+			text(13, nativeDatabaseLocale),
+			null(14),
+			null(15),
+			null(16),
+			acl,
 		}
 		if database.CollationVersion != nil {
 			row[16] = text(16, *database.CollationVersion)

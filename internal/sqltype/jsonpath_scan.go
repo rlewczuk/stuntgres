@@ -142,7 +142,36 @@ restart:
 		if lower == text {
 			kind = lower
 		}
-	case "is", "to", "abs", "lax", "date", "flag", "last", "size", "time", "type", "with", "floor", "bigint", "double", "exists", "number", "starts", "strict", "string", "boolean", "ceiling", "decimal", "integer", "time_tz", "unknown", "datetime", "keyvalue", "timestamp", "like_regex", "timestamp_tz":
+	case "is",
+		"to",
+		"abs",
+		"lax",
+		"date",
+		"flag",
+		"last",
+		"size",
+		"time",
+		"type",
+		"with",
+		"floor",
+		"bigint",
+		"double",
+		"exists",
+		"number",
+		"starts",
+		"strict",
+		"string",
+		"boolean",
+		"ceiling",
+		"decimal",
+		"integer",
+		"time_tz",
+		"unknown",
+		"datetime",
+		"keyvalue",
+		"timestamp",
+		"like_regex",
+		"timestamp_tz":
 		kind = lower
 	}
 	return jsonpathToken{kind: kind, text: text, raw: raw, start: start, end: end}, err

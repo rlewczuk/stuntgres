@@ -233,7 +233,17 @@ func (c *Context) evalSubquery(e plan.SubqueryExpr) (value sqltype.Value, err er
 			return sqltype.Value{}, err
 		}
 	}
-	state := State{Source: c.Query.Source, SourceMode: c.Query.subquerySourceMode(), Parameters: c.Parameters, Input: c.Input, Output: c.Output, Locking: c.Query.Locking, Outer: c, Ctes: c.Query.Ctes, hashOwner: c.Query.membershipOwner()}
+	state := State{
+		Source:     c.Query.Source,
+		SourceMode: c.Query.subquerySourceMode(),
+		Parameters: c.Parameters,
+		Input:      c.Input,
+		Output:     c.Output,
+		Locking:    c.Query.Locking,
+		Outer:      c,
+		Ctes:       c.Query.Ctes,
+		hashOwner:  c.Query.membershipOwner(),
+	}
 	state.inheritAsyncAdmission(c.Query)
 	stage, err := OpenQueryProjectStage(c.Context, &state, e.QueryPlan.Root.(*plan.ProjectNode))
 	if err != nil {
@@ -354,7 +364,17 @@ type subqueryMembership struct {
 }
 
 func (c *Context) subqueryMembership(e plan.SubqueryExpr) (membership *subqueryMembership, err error) {
-	state := State{Source: c.Query.Source, SourceMode: c.Query.subquerySourceMode(), Parameters: c.Parameters, Input: c.Input, Output: c.Output, Locking: c.Query.Locking, Outer: c, Ctes: c.Query.Ctes, hashOwner: c.Query.membershipOwner()}
+	state := State{
+		Source:     c.Query.Source,
+		SourceMode: c.Query.subquerySourceMode(),
+		Parameters: c.Parameters,
+		Input:      c.Input,
+		Output:     c.Output,
+		Locking:    c.Query.Locking,
+		Outer:      c,
+		Ctes:       c.Query.Ctes,
+		hashOwner:  c.Query.membershipOwner(),
+	}
 	state.inheritAsyncAdmission(c.Query)
 	stage, err := OpenQueryProjectStage(c.Context, &state, e.QueryPlan.Root.(*plan.ProjectNode))
 	if err != nil {

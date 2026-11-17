@@ -14,7 +14,15 @@ import (
 // added/type-changed CHECKs, newly valid NOT NULL and replaced nonnullable virtual
 // generations. notNull are the independently required row-validator slots.
 // A validator with CHECKs needs its CHECK snapshots captured before it runs.
-func PlanAlterScan(old, next *catalog.Relation, schema string, rewrite, physicalRows bool, typeChecks, addedChecks, validatedChecks []catalog.CheckConstraint, validatedNotNull []int32, replacements []int32, notNull []int) (AlterRowValidator, bool) {
+func PlanAlterScan(
+	old, next *catalog.Relation,
+	schema string,
+	rewrite, physicalRows bool,
+	typeChecks, addedChecks, validatedChecks []catalog.CheckConstraint,
+	validatedNotNull []int32,
+	replacements []int32,
+	notNull []int,
+) (AlterRowValidator, bool) {
 	scanChecks := addedChecks
 	if !rewrite {
 		scanChecks = append(typeChecks, addedChecks...)
@@ -70,7 +78,10 @@ func ResolveAlterChecks(next *catalog.Relation, scheduled []catalog.CheckConstra
 		slot, found := slices.BinarySearchFunc(next.Constraints.Check, check.Name, func(candidate catalog.CheckConstraint, name string) int {
 			return strings.Compare(candidate.Name, name)
 		})
-		if !found || next.Constraints.Check[slot].Ordinal != check.Ordinal || next.Constraints.Check[slot].OID == 0 || check.OID != 0 && next.Constraints.Check[slot].OID != check.OID {
+		if !found ||
+			next.Constraints.Check[slot].Ordinal != check.Ordinal ||
+			next.Constraints.Check[slot].OID == 0 ||
+			check.OID != 0 && next.Constraints.Check[slot].OID != check.OID {
 			return nil, catalog.Conflict{}
 		}
 		resolved[i] = next.Constraints.Check[slot]

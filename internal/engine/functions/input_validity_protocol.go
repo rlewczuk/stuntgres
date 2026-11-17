@@ -23,7 +23,13 @@ func (n InputValidity) Render() (expr.Rendering, error) {
 	if n.ErrorInfo {
 		name = "pg_input_error_info"
 	}
-	return expr.Rendering{Tree: "InputValidity", Inputs: n.Children(), Form: expr.FormCall, Name: name, Args: []expr.RenderArg{{Expr: n.Args[0], Label: n.Labels[0]}, {Expr: n.Args[1], Label: n.Labels[1]}}}, nil
+	return expr.Rendering{
+		Tree:   "InputValidity",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   name,
+		Args:   []expr.RenderArg{{Expr: n.Args[0], Label: n.Labels[0]}, {Expr: n.Args[1], Label: n.Labels[1]}},
+	}, nil
 }
 func (n InputValidity) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

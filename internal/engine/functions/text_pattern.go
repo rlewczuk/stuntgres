@@ -108,7 +108,14 @@ func newTextPatternComparison(info expr.Info, name string, args [2]expr.Expr) (T
 			return TextPatternComparison{}, fmt.Errorf("stuntgres: invalid TextPattern comparison operand")
 		}
 	}
-	predicate, err := sqltype.BindComparisonPredicate(op, args[0].ResultUsage().Type, args[1].ResultUsage().Type, info.Usage.Type, sqltype.CollationRef{ID: 950, Derivation: sqltype.Default}, false)
+	predicate, err := sqltype.BindComparisonPredicate(
+		op,
+		args[0].ResultUsage().Type,
+		args[1].ResultUsage().Type,
+		info.Usage.Type,
+		sqltype.CollationRef{ID: 950, Derivation: sqltype.Default},
+		false,
+	)
 	return TextPatternComparison{Info: info, Args: args, Name: name, Predicate: predicate}, err
 }
 

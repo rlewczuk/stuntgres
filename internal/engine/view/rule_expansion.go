@@ -154,7 +154,10 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 			whole := address
 			whole.SubID = 0
 			if descriptor, ok := auth.Access().Catalog.Find(whole); ok {
-				b.Dependencies = append(b.Dependencies, catalog.ExpressionDependency{Ref: rw.CatalogOwner.Domain.Ref(auth.Access().Catalog.Epoch(), address), Revision: descriptor.Revision()})
+				b.Dependencies = append(
+					b.Dependencies,
+					catalog.ExpressionDependency{Ref: rw.CatalogOwner.Domain.Ref(auth.Access().Catalog.Epoch(), address), Revision: descriptor.Revision()},
+				)
 			}
 		}
 		for _, action := range r.Actions() {
@@ -207,7 +210,13 @@ func (rw RuleRewriter) ExpandLocked(auth RuleAuthority, stmt parser.Statement, b
 		}
 	}
 	if (!original || conditionalInstead) && ruleReturning(stmt) != nil && providers == 0 {
-		return -1, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`cannot perform %s RETURNING on relation "%s"`, event, b.Relation.Name()), Hint: "You need an unconditional ON " + event + " DO INSTEAD rule with a RETURNING clause."}
+		return -1, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             fmt.Sprintf(`cannot perform %s RETURNING on relation "%s"`, event, b.Relation.Name()),
+			Hint:                "You need an unconditional ON " + event + " DO INSTEAD rule with a RETURNING clause.",
+		}
 	}
 	if len(parser.StatementWith(stmt)) != 0 && len(program.Commands)-firstCommand > 1 {
 		return -1, sqlstate.New("0A000", "WITH cannot be used in a query that is rewritten by rules into multiple queries")
@@ -271,31 +280,45 @@ func RuleResidual(auth RuleAuthority, b analyze.Binding, event string, rules []s
 			b.Prepared.SequenceConstants = append(slices.Clone(b.Prepared.SequenceConstants), cb.Prepared.SequenceConstants...)
 			b.Prepared.RegtypeConstants = append(slices.Clone(b.Prepared.RegtypeConstants), cb.Prepared.RegtypeConstants...)
 		}
-		tree := stored.NewRuleTreeMapper(catalog, nil, 0, b.CTEs, stored.RuleTreeMapping{Finish: ruleQueryFinalizer(catalog), Leaf: func(expr expr.Expr) (expr.Expr, bool, error) {
-			if column, ok := expr.(plan.ColumnExpr); ok && column.Scope == analyze.RulePseudoScope {
-				recipes := p.old
-				if column.Frame == 2 {
-					recipes = p.New
-				}
-				slot := slices.Index(b.Relation.Attributes, column.Origin.Address.SubID)
-				if slot < 0 || slot >= len(recipes) {
-					return nil, false, ids.ErrCatalogReplaced
-				}
-				recipe := recipes[slot]
-				if column.Frame == 2 {
-					if err := ValidateRuleNewUpdateOutput(recipe); err != nil {
-						return nil, false, err
+		tree := stored.NewRuleTreeMapper(
+			catalog,
+			nil,
+			0,
+			b.CTEs,
+			stored.RuleTreeMapping{Finish: ruleQueryFinalizer(catalog), Leaf: func(expr expr.Expr) (expr.Expr, bool, error) {
+				if column, ok := expr.(plan.ColumnExpr); ok && column.Scope == analyze.RulePseudoScope {
+					recipes := p.old
+					if column.Frame == 2 {
+						recipes = p.New
 					}
+					slot := slices.Index(b.Relation.Attributes, column.Origin.Address.SubID)
+					if slot < 0 || slot >= len(recipes) {
+						return nil, false, ids.ErrCatalogReplaced
+					}
+					recipe := recipes[slot]
+					if column.Frame == 2 {
+						if err := ValidateRuleNewUpdateOutput(recipe); err != nil {
+							return nil, false, err
+						}
+					}
+					return recipe, true, nil
 				}
-				return recipe, true, nil
-			}
-			return expr, false, nil
-		}})
+				return expr, false, nil
+			}},
+		)
 		condition, _, err := tree.Expression(qualification)
 		if err != nil {
 			return b, err
 		}
-		predicates = append(predicates, plan.TruthTestExpr{Info: expr.Info{Usage: condition.ResultUsage(), Pos: condition.SourcePosition(), Property: condition.Properties()}, Child: condition, Truth: plan.True, Not: true})
+		predicates = append(
+			predicates,
+			plan.TruthTestExpr{
+				Info:  expr.Info{Usage: condition.ResultUsage(), Pos: condition.SourcePosition(), Property: condition.Properties()},
+				Child: condition,
+				Truth: plan.True,
+				Not:   true,
+			},
+		)
 	}
 	if len(predicates) == 0 {
 		return b, nil
@@ -352,7 +375,13 @@ func ruleReturningProjection(catalog catalog.Read, original, provider *analyze.R
 	return &copy, nil
 }
 
-func (rw RuleRewriter) expandResidualLocked(auth RuleAuthority, stmt parser.Statement, b analyze.Binding, ancestry []ruleAncestry, program *RuleProgram) (int, error) {
+func (rw RuleRewriter) expandResidualLocked(
+	auth RuleAuthority,
+	stmt parser.Statement,
+	b analyze.Binding,
+	ancestry []ruleAncestry,
+	program *RuleProgram,
+) (int, error) {
 	if b.Relation.RelationKind != catalog.ViewRelation {
 		return appendRuleCommand(program, auth, stmt, b)
 	}
@@ -373,7 +402,11 @@ func RefreshRuleSources(auth RuleAuthority, b analyze.Binding) (analyze.Binding,
 	var sources []exec.Leaf
 	for i, source := range b.QuerySources {
 		current, ok := catalog.Relation(source.Ref.Address)
-		if !ok || source.Relation == nil || source.Ref.Domain() != auth.Access().CatalogOwner.Domain || source.Ref.Epoch != catalog.Epoch() || source.Ref.Address.SubID != 0 {
+		if !ok ||
+			source.Relation == nil ||
+			source.Ref.Domain() != auth.Access().CatalogOwner.Domain ||
+			source.Ref.Epoch != catalog.Epoch() ||
+			source.Ref.Address.SubID != 0 {
 			return b, ids.ErrCatalogReplaced
 		}
 		storage := auth.StorageLocked(source.Ref.Address)

@@ -25,7 +25,10 @@ func constraintCreator(r dump.Resolver, view catalog.Read, idx *catalog.Relation
 	// Independently declared providers exist before membership adopts them.
 	table := view.MustRelation(idx.SQLIndex.Parent)
 	local := index.ExclusionDefinition(table, idx)
-	if !idx.SQLIndex.IsExclusion() || idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) || local != nil && local.NoInherit || index.PartitionReplayUsingIndex(view, idx) {
+	if !idx.SQLIndex.IsExclusion() ||
+		idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) ||
+		local != nil && local.NoInherit ||
+		index.PartitionReplayUsingIndex(view, idx) {
 		oid, _ := r.Predecessor(view, idx.Address(), ids.ObjectAddress{})
 		return dump.Event{OID: oid}
 	}
@@ -55,7 +58,9 @@ func exclusionDefaultBefore(view catalog.Read, gap, sibling *catalog.Relation) b
 	}
 	parent := view.MustRelation(gap.Membership.Parent)
 	for _, idx := range index.PartitionIndexDeclarationOrder(view, parent) {
-		if index.PartitionReplayOnlyExclusion(view, idx) && index.PartitionDumpIndexBacking(view, idx.Address(), gap.Address()) == nil && index.PartitionDumpIndexBacking(view, idx.Address(), sibling.Address()) != nil {
+		if index.PartitionReplayOnlyExclusion(view, idx) &&
+			index.PartitionDumpIndexBacking(view, idx.Address(), gap.Address()) == nil &&
+			index.PartitionDumpIndexBacking(view, idx.Address(), sibling.Address()) != nil {
 			return true
 		}
 	}
@@ -73,7 +78,11 @@ func VirtualUniqueDefinitionSQL(view catalog.Read, idx *catalog.Relation) (strin
 		if index.PartitionReplayOnlyExclusion(view, idx) {
 			only = "ONLY "
 		}
-		return "ALTER TABLE " + only + catalog.QuoteIdentifier(view.Get(table.Namespace()).Name()) + "." + catalog.QuoteIdentifier(table.Name()) + " ADD CONSTRAINT " + catalog.QuoteIdentifier(idx.Name()) + " " + text + ";\n", nil
+		return "ALTER TABLE " + only + catalog.QuoteIdentifier(view.Get(table.Namespace()).Name()) + "." + catalog.QuoteIdentifier(
+			table.Name(),
+		) + " ADD CONSTRAINT " + catalog.QuoteIdentifier(
+			idx.Name(),
+		) + " " + text + ";\n", nil
 	}
 	for _, constraint := range table.Constraints.Unique {
 		if constraint.Index != idx.Address() {
@@ -83,7 +92,11 @@ func VirtualUniqueDefinitionSQL(view catalog.Read, idx *catalog.Relation) (strin
 		if err != nil {
 			return "", err
 		}
-		return "ALTER TABLE " + catalog.QuoteIdentifier(view.Get(table.Namespace()).Name()) + "." + catalog.QuoteIdentifier(table.Name()) + " ADD CONSTRAINT " + catalog.QuoteIdentifier(constraint.Name) + " " + text + ";\n", nil
+		return "ALTER TABLE " + catalog.QuoteIdentifier(view.Get(table.Namespace()).Name()) + "." + catalog.QuoteIdentifier(
+			table.Name(),
+		) + " ADD CONSTRAINT " + catalog.QuoteIdentifier(
+			constraint.Name,
+		) + " " + text + ";\n", nil
 	}
 	return "", fmt.Errorf("stuntgres: missing virtual unique replay definition")
 }
@@ -135,7 +148,10 @@ func virtualUniqueMembershipReady(r dump.Resolver, view catalog.Read, graph dump
 func replayTopologyReady(view catalog.Read, table *catalog.Relation) bool {
 	for _, descriptor := range view.Descriptors() {
 		idx, ok := descriptor.(*catalog.Relation)
-		if ok && idx.SQLIndex != nil && idx.SQLIndex.Parent == table.Address() && (preservedReplayBacking(view, idx) || index.PartitionReplayVirtualUniqueRoot(view, idx) != nil || index.PartitionReplayFreshOrigin(view, idx) != nil) {
+		if ok &&
+			idx.SQLIndex != nil &&
+			idx.SQLIndex.Parent == table.Address() &&
+			(preservedReplayBacking(view, idx) || index.PartitionReplayVirtualUniqueRoot(view, idx) != nil || index.PartitionReplayFreshOrigin(view, idx) != nil) {
 			return true
 		}
 	}

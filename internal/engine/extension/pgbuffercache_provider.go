@@ -39,7 +39,13 @@ func (p *PgBuffercacheProvider) ValidateProcedure(v catalog.Read, r *catalog.Pro
 }
 func ValidatePgBuffercacheIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgBuffercacheProviderOf(p) != StockPgBuffercache {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		p == nil ||
+		current != p ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PgBuffercacheProviderOf(p) != StockPgBuffercache {
 		return fmt.Errorf("stuntgres: invalid stored pg_buffercache identity")
 	}
 	return StockPgBuffercache.ValidateProcedure(v, p)
@@ -72,15 +78,51 @@ func (provider *PgBuffercacheProvider) Stage(stage Stage, ext *catalog.Extension
 	if err != nil {
 		return err
 	}
-	p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "pg_buffercache_pages", RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2249, Volatility: expr.Volatile, Installed: pgBuffercacheDeclaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_buffercache_pages", Binary: "$libdir/pg_buffercache", HasBinary: true}, Implementation: provider}
+	p := &catalog.Procedure{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  revision,
+		ObjectName:      "pg_buffercache_pages",
+		RoutineKind:     catalog.FunctionRoutine,
+		Owner:           owner,
+		Result:          2249,
+		Volatility:      expr.Volatile,
+		Installed:       pgBuffercacheDeclaration,
+		Display: catalog.RoutineDisplay{
+			Language:  catalog.CRoutineLanguage,
+			Source:    "pg_buffercache_pages",
+			Binary:    "$libdir/pg_buffercache",
+			HasBinary: true,
+		},
+		Implementation: provider,
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: "function \"pg_buffercache_pages\" already exists with same argument types", Context: pgBuffercacheFunctionContext}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42723",
+			Message:             "function \"pg_buffercache_pages\" already exists with same argument types",
+			Context:             pgBuffercacheFunctionContext,
+		}
 	}
 	p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 	if err != nil {
 		return err
 	}
-	p.ACL, _, err = authorization.ChangeObjectACL(context.Background(), stage.Roles(), p.ACL, owner, owner, []authorization.ACLGrantee{{Role: monitor}}, authorization.ExecutePrivilege, false, false, false, false)
+	p.ACL, _, err = authorization.ChangeObjectACL(
+		context.Background(),
+		stage.Roles(),
+		p.ACL,
+		owner,
+		owner,
+		[]authorization.ACLGrantee{{Role: monitor}},
+		authorization.ExecutePrivilege,
+		false,
+		false,
+		false,
+		false,
+	)
 	if err != nil {
 		return err
 	}
@@ -108,11 +150,22 @@ func (*PgBuffercacheProvider) ConsumerViews(version string) ([]consumerView, err
 		definitions[i] = parser.FunctionColumnDefinition{Name: parser.Identifier{Text: name}, Type: parser.TypeName{Name: types[i]}}
 	}
 	call := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache_pages"}}}}
-	from := &parser.AliasReference{Input: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}, Name: parser.Identifier{Text: "p"}, ColumnDefinitions: definitions}
-	view := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache"}}}, Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: from}}
+	from := &parser.AliasReference{
+		Input:             &parser.FunctionTable{Calls: []parser.FunctionExpr{call}},
+		Name:              parser.Identifier{Text: "p"},
+		ColumnDefinitions: definitions,
+	}
+	view := &parser.CreateView{
+		Name:  parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache"}}},
+		Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: from},
+	}
 	all := authorization.SelectPrivilege | authorization.InsertPrivilege | authorization.UpdatePrivilege | authorization.DeletePrivilege | authorization.TruncatePrivilege | authorization.ReferencesPrivilege | authorization.TriggerPrivilege | authorization.MaintainPrivilege
 	return []consumerView{
-		{Statement: view, InstallContext: pgBuffercacheViewContext, ACL: []consumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}}},
+		{
+			Statement:      view,
+			InstallContext: pgBuffercacheViewContext,
+			ACL:            []consumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}},
+		},
 		pgBuffercacheNUMAView(all),
 	}, nil
 }
@@ -134,7 +187,15 @@ func pgBuffercacheProcedureIdentity(in identityInput) (procedureIdentity, bool) 
 		member := PgBuffercacheAggregateMembers[in.slot-PgBuffercacheAggregateStart]
 		id.name, declaration = member.Name, member.Declaration
 	}
-	if in.p.Installed != declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_buffercache", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || in.p.DeclarationBody != nil || len(in.p.Body) != 0 {
+	if in.p.Installed != declaration ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_buffercache", HasBinary: true}) ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != nil ||
+		in.p.DeclarationBody != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

@@ -73,13 +73,27 @@ func (n TablespaceLocation) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "TablespaceLocation", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_tablespace_location", Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   "TablespaceLocation",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   "pg_tablespace_location",
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+		Replay: expr.Replay{CatalogSnapshot: true},
+	}, nil
 }
 func (n TablespaceDatabases) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "TablespaceDatabases", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_tablespace_databases", Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   "TablespaceDatabases",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   "pg_tablespace_databases",
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+		Replay: expr.Replay{CatalogSnapshot: true},
+	}, nil
 }
 func (n TablespaceLocation) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

@@ -161,7 +161,12 @@ func (e XMLMapping) Validate() error {
 			continue
 		}
 		slot := e.Order[i]
-		if arg == nil || slot < 0 || slot >= e.Operation.Arity() || seen[slot] || arg.ResultUsage().Type == nil || arg.ResultUsage().Type.ID() != e.Operation.formal(slot) {
+		if arg == nil ||
+			slot < 0 ||
+			slot >= e.Operation.Arity() ||
+			seen[slot] ||
+			arg.ResultUsage().Type == nil ||
+			arg.ResultUsage().Type.ID() != e.Operation.formal(slot) {
 			return fmt.Errorf("invalid XML mapping operand")
 		}
 		seen[slot] = true

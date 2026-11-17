@@ -63,15 +63,36 @@ func (o *Observation) SetForeignOptions(options catalog.ForeignExplainOptions, s
 	o.foreignOptions, o.foreignStructured = options, structured
 }
 
-func observeForeignScan(ctx context.Context, o *Observation, node plan.Node, source *ForeignQuerySource, request catalog.ForeignRequest, execution *ForeignExecution) error {
+func observeForeignScan(
+	ctx context.Context,
+	o *Observation,
+	node plan.Node,
+	source *ForeignQuerySource,
+	request catalog.ForeignRequest,
+	execution *ForeignExecution,
+) error {
 	if o == nil || source.Query != nil {
 		return nil
 	}
 	value := ForeignObservation{}
 	if o.foreignOptions.Costs {
-		value.Details = append(value.Details, fmt.Sprintf("Provider estimates: startup cost=%.2f total cost=%.2f rows=%.0f width=%.0f", execution.Path.StartupCost, execution.Path.TotalCost, execution.Size.Rows, execution.Size.Width))
+		value.Details = append(
+			value.Details,
+			fmt.Sprintf(
+				"Provider estimates: startup cost=%.2f total cost=%.2f rows=%.0f width=%.0f",
+				execution.Path.StartupCost,
+				execution.Path.TotalCost,
+				execution.Size.Rows,
+				execution.Size.Width,
+			),
+		)
 		if o.foreignStructured {
-			value.Estimates = map[string]float64{"Startup Cost": execution.Path.StartupCost, "Total Cost": execution.Path.TotalCost, "Plan Rows": execution.Size.Rows, "Plan Width": execution.Size.Width}
+			value.Estimates = map[string]float64{
+				"Startup Cost": execution.Path.StartupCost,
+				"Total Cost":   execution.Path.TotalCost,
+				"Plan Rows":    execution.Size.Rows,
+				"Plan Width":   execution.Size.Width,
+			}
 		}
 	}
 	var properties []catalog.ForeignExplainProperty
@@ -79,7 +100,10 @@ func observeForeignScan(ctx context.Context, o *Observation, node plan.Node, sou
 		path, planned := execution.Path, execution.Plan
 		path.Attributes, planned.Attributes = slices.Clone(path.Attributes), slices.Clone(planned.Attributes)
 		var err error
-		properties, err = provider.ExplainForeignScan(ctx, catalog.ForeignExplainScanRequest{ForeignRequest: CopyForeignRequest(request), Size: execution.Size, Path: path, Plan: planned, Options: o.foreignOptions})
+		properties, err = provider.ExplainForeignScan(
+			ctx,
+			catalog.ForeignExplainScanRequest{ForeignRequest: CopyForeignRequest(request), Size: execution.Size, Path: path, Plan: planned, Options: o.foreignOptions},
+		)
 		if err != nil {
 			return ForeignCallbackError(err)
 		}
@@ -96,13 +120,22 @@ func observeForeignQuery(ctx context.Context, o *Observation, node plan.Node, se
 		value.Operation = selected.Request.Stage.Kind
 	}
 	for _, source := range selected.Request.Sources {
-		value.Details = append(value.Details, fmt.Sprintf("Foreign source %d: %s.%s", source.Occurrence+1, catalog.Identifier(source.Request.Schema), catalog.Identifier(source.Request.Table)))
+		value.Details = append(
+			value.Details,
+			fmt.Sprintf("Foreign source %d: %s.%s", source.Occurrence+1, catalog.Identifier(source.Request.Schema), catalog.Identifier(source.Request.Table)),
+		)
 		if o.foreignStructured {
-			value.Sources = append(value.Sources, map[string]any{"Occurrence": source.Occurrence + 1, "Schema": source.Request.Schema, "Relation Name": source.Request.Table})
+			value.Sources = append(
+				value.Sources,
+				map[string]any{"Occurrence": source.Occurrence + 1, "Schema": source.Request.Schema, "Relation Name": source.Request.Table},
+			)
 		}
 	}
 	if o.foreignOptions.Costs {
-		value.Details = append(value.Details, fmt.Sprintf("Provider estimates: startup cost=%.2f total cost=%.2f", selected.Path.StartupCost, selected.Path.TotalCost))
+		value.Details = append(
+			value.Details,
+			fmt.Sprintf("Provider estimates: startup cost=%.2f total cost=%.2f", selected.Path.StartupCost, selected.Path.TotalCost),
+		)
 		if o.foreignStructured {
 			value.Estimates = map[string]float64{"Startup Cost": selected.Path.StartupCost, "Total Cost": selected.Path.TotalCost}
 		}
@@ -112,7 +145,14 @@ func observeForeignQuery(ctx context.Context, o *Observation, node plan.Node, se
 		path := selected.Path
 		path.Plan.Slots = slices.Clone(path.Plan.Slots)
 		var err error
-		properties, err = provider.ExplainForeignScan(ctx, catalog.ForeignExplainScanRequest{ForeignRequest: CopyForeignRequest(selected.Source.Request), Query: &catalog.ForeignExplainQueryPlan{Request: CopyForeignQueryRequest(selected.Request), Path: path}, Options: o.foreignOptions})
+		properties, err = provider.ExplainForeignScan(
+			ctx,
+			catalog.ForeignExplainScanRequest{
+				ForeignRequest: CopyForeignRequest(selected.Source.Request),
+				Query:          &catalog.ForeignExplainQueryPlan{Request: CopyForeignQueryRequest(selected.Request), Path: path},
+				Options:        o.foreignOptions,
+			},
+		)
 		if err != nil {
 			return ForeignCallbackError(err)
 		}

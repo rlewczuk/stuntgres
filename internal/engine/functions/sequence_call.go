@@ -199,7 +199,9 @@ func sequenceSignatureError(b Binder, r parser.CallExpr) error {
 				}
 			}
 		default:
-			if argument, err := b.AnalyzeArgument(raw, AnalysisRequest{Intent: BareProjectionArgument}); err == nil && argument.Expression != nil && argument.Expression.ResultUsage().Type != nil {
+			if argument, err := b.AnalyzeArgument(raw, AnalysisRequest{Intent: BareProjectionArgument}); err == nil &&
+				argument.Expression != nil &&
+				argument.Expression.ResultUsage().Type != nil {
 				names[i] = argument.Expression.ResultUsage().Type.DiagnosticName()
 			}
 		}

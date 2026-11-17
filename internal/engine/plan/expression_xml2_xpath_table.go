@@ -57,7 +57,13 @@ func (n InstalledXML2XPathTableExpr) OpenSource(ctx expr.Context) (expr.SourceCu
 }
 func (n InstalledXML2XPathTableExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledXML2XPathTableExpr)
-	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Source != o.Source || n.Occurrence != o.Occurrence || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) || len(n.Args) != len(o.Args) {
+	if !ok ||
+		n.Ref != o.Ref ||
+		n.Procedure != o.Procedure ||
+		n.Source != o.Source ||
+		n.Occurrence != o.Occurrence ||
+		!sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) ||
+		len(n.Args) != len(o.Args) {
 		return false
 	}
 	for i, arg := range n.Args {

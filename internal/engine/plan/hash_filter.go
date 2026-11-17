@@ -18,7 +18,13 @@ func HashFilterProbe(n *FilterNode, ref ids.ObjectRef, scope, frame uint32) (Col
 		column, ok = predicate.Right.(ColumnExpr)
 		probe = predicate.Left
 	}
-	if !ok || column.Scope != scope || column.Frame != frame || column.Origin.Domain() != ref.Domain() || column.Origin.Epoch != ref.Epoch || column.Origin.Address.ClassID != ref.Address.ClassID || column.Origin.Address.ObjectID != ref.Address.ObjectID {
+	if !ok ||
+		column.Scope != scope ||
+		column.Frame != frame ||
+		column.Origin.Domain() != ref.Domain() ||
+		column.Origin.Epoch != ref.Epoch ||
+		column.Origin.Address.ClassID != ref.Address.ClassID ||
+		column.Origin.Address.ObjectID != ref.Address.ObjectID {
 		return ColumnExpr{}, nil, false
 	}
 	switch probe.(type) {

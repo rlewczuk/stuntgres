@@ -65,7 +65,11 @@ func bindPgsurgery(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, b.SignatureError(raw.Name, raw.Pos, installedArgumentNames(b, raw, operands))
 	}
 	if raw.Star {
-		return nil, expr.ErrorAt("42809", raw.Name.Parts[len(raw.Name.Parts)-1].Text+"(*) specified, but "+raw.Name.Parts[len(raw.Name.Parts)-1].Text+" is not an aggregate function", raw.Pos)
+		return nil, expr.ErrorAt(
+			"42809",
+			raw.Name.Parts[len(raw.Name.Parts)-1].Text+"(*) specified, but "+raw.Name.Parts[len(raw.Name.Parts)-1].Text+" is not an aggregate function",
+			raw.Pos,
+		)
 	}
 	call := Pgsurgery{Args: make([]expr.Expr, 2)}
 	properties := expr.Properties{Volatility: expr.Volatile, StageDependent: true}

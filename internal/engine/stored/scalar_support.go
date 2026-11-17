@@ -24,7 +24,14 @@ func (r *ScalarRenderer) sameRoutineDescriptor(view catalog.Read, address ids.Ob
 // stable member of the actual named rowtype/backing-relation pair. This is
 // metadata authority only; it does not authorize reading another table's rows.
 func CompositeAttributeProvider(typ *catalog.Type, relation *catalog.Relation, attribute int32) bool {
-	if typ == nil || typ.SQLType == nil || relation == nil || attribute <= 0 || relation.Address().ClassID != ids.RelationClassID || typ.OwningRelation != relation.Address() || relation.RowType != typ.SQLType.ID() || !typ.SQLType.IsComposite() {
+	if typ == nil ||
+		typ.SQLType == nil ||
+		relation == nil ||
+		attribute <= 0 ||
+		relation.Address().ClassID != ids.RelationClassID ||
+		typ.OwningRelation != relation.Address() ||
+		relation.RowType != typ.SQLType.ID() ||
+		!typ.SQLType.IsComposite() {
 		return false
 	}
 	index, exists := typ.SQLType.CompositeAttributeIndex(attribute)

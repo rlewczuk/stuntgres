@@ -24,7 +24,11 @@ func Checkpoint(ctx context.Context, view access.View, _ *parser.Checkpoint) err
 		return err
 	}
 	if !allowed {
-		return detailError("42501", "permission denied to execute CHECKPOINT command", `Only roles with privileges of the "pg_checkpoint" role may execute this command.`)
+		return detailError(
+			"42501",
+			"permission denied to execute CHECKPOINT command",
+			`Only roles with privileges of the "pg_checkpoint" role may execute this command.`,
+		)
 	}
 	if err := ctx.Err(); err != nil {
 		return err

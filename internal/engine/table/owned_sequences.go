@@ -79,7 +79,8 @@ func OwnedSequenceTargets(base catalog.Read, targets []ids.ObjectAddress, remova
 	extended := false
 	for address, descriptor := range removals {
 		relation, ok := descriptor.(*catalog.Relation)
-		if !ok || relation.RelationKind != catalog.ForeignRelation && (relation.RelationKind != catalog.TableRelation || !catalog.InheritanceParticipant(base, relation)) {
+		if !ok ||
+			relation.RelationKind != catalog.ForeignRelation && (relation.RelationKind != catalog.TableRelation || !catalog.InheritanceParticipant(base, relation)) {
 			continue
 		}
 		present := false

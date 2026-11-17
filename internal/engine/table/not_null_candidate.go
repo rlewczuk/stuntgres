@@ -45,7 +45,13 @@ func selectNotNullConstraint(relation *catalog.Relation, action parser.AlterTabl
 	return slot, -1
 }
 
-func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Relation, a parser.AlterTableAction, recursion NotNullRecursion) (*catalog.Relation, error) {
+func NotNullCandidate(
+	op *session.Operation,
+	view catalog.Read,
+	old *catalog.Relation,
+	a parser.AlterTableAction,
+	recursion NotNullRecursion,
+) (*catalog.Relation, error) {
 	slot, idx := selectNotNullConstraint(old, a)
 	if a.Action == parser.DropConstraint {
 		for _, t := range stored.TriggersOf(old) {
@@ -112,7 +118,15 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 			if !a.IfExists {
 				return nil, sqlstate.New("42704", fmt.Sprintf(`constraint "%s" of relation "%s" does not exist`, a.Constraint.Text, old.Name()))
 			}
-			op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`constraint "%s" of relation "%s" does not exist, skipping`, a.Constraint.Text, old.Name())})
+			op.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`constraint "%s" of relation "%s" does not exist, skipping`, a.Constraint.Text, old.Name()),
+				},
+			)
 			return old, nil
 		}
 	} else {
@@ -132,7 +146,10 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 	adding := a.Action == parser.SetNotNull || a.Action == parser.AddNotNull
 	if a.Action == parser.DropNotNull && idx < 0 {
 		if _, physical := old.Constraints.PhysicalNotNull[old.Attributes[slot]]; physical {
-			return nil, sqlstate.New("XX000", fmt.Sprintf(`cache lookup failed for not-null constraint on column "%s" of relation "%s"`, old.Columns[slot].Name, old.Name()))
+			return nil, sqlstate.New(
+				"XX000",
+				fmt.Sprintf(`cache lookup failed for not-null constraint on column "%s" of relation "%s"`, old.Columns[slot].Name, old.Name()),
+			)
 		}
 	}
 	if !adding {
@@ -158,7 +175,10 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 		if a.Action == parser.AddNotNull {
 			constraint := old.Constraints.NotNull[idx]
 			if constraint.NoInherit != a.NoInherit {
-				diagnostic := sqlstate.New("55000", fmt.Sprintf(`cannot change NO INHERIT status of NOT NULL constraint "%s" on relation "%s"`, constraint.Name, old.Name()))
+				diagnostic := sqlstate.New(
+					"55000",
+					fmt.Sprintf(`cannot change NO INHERIT status of NOT NULL constraint "%s" on relation "%s"`, constraint.Name, old.Name()),
+				)
 				diagnostic.Hint = "You might need to make the existing constraint inheritable using ALTER TABLE ... ALTER CONSTRAINT ... INHERIT."
 				return nil, diagnostic
 			}
@@ -166,7 +186,10 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 				return nil, index.IncompatibleNotValid(constraint.Name, old.Name())
 			}
 			if recursion == NotNullDirect && a.Constraint.Text != "" && a.Constraint.Text != constraint.Name {
-				diagnostic := sqlstate.New("55000", fmt.Sprintf(`cannot create not-null constraint "%s" on column "%s" of table "%s"`, a.Constraint.Text, old.Columns[slot].Name, old.Name()))
+				diagnostic := sqlstate.New(
+					"55000",
+					fmt.Sprintf(`cannot create not-null constraint "%s" on column "%s" of table "%s"`, a.Constraint.Text, old.Columns[slot].Name, old.Name()),
+				)
 				diagnostic.Detail = fmt.Sprintf(`A not-null constraint named "%s" already exists for this column.`, constraint.Name)
 				return nil, diagnostic
 			}
@@ -244,7 +267,12 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 	if adding {
 		next.Constraints.NotNull = make([]catalog.NotNullConstraint, len(old.Constraints.NotNull)+1)
 		copy(next.Constraints.NotNull, old.Constraints.NotNull)
-		next.Constraints.NotNull[len(old.Constraints.NotNull)] = catalog.NotNullConstraint{Name: name, Attribute: old.Attributes[slot], NotValid: a.NotValid, NoInherit: a.NoInherit}
+		next.Constraints.NotNull[len(old.Constraints.NotNull)] = catalog.NotNullConstraint{
+			Name:      name,
+			Attribute: old.Attributes[slot],
+			NotValid:  a.NotValid,
+			NoInherit: a.NoInherit,
+		}
 	} else {
 		next.Constraints.NotNull = make([]catalog.NotNullConstraint, 0, len(old.Constraints.NotNull)-1)
 		next.Constraints.NotNull = append(next.Constraints.NotNull, old.Constraints.NotNull[:idx]...)
@@ -257,7 +285,13 @@ func NotNullCandidate(op *session.Operation, view catalog.Read, old *catalog.Rel
 // This is the incumbent USING INDEX NN constructor, shared by admission and
 // ordinary staging. Only actual eligible KEY attributes participate; INCLUDE
 // attributes and the physical index/constraint are never propagated.
-func UsingIndexNotNullCandidate(op *session.Operation, view catalog.Read, reader catalog.DefinitionReader, parent *catalog.Relation, captured index.UsingIndexAttachment) (*catalog.Relation, error) {
+func UsingIndexNotNullCandidate(
+	op *session.Operation,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	parent *catalog.Relation,
+	captured index.UsingIndexAttachment,
+) (*catalog.Relation, error) {
 	if !captured.Syntax.Primary {
 		return parent, nil
 	}

@@ -35,7 +35,10 @@ func nativeBodyRequired(root plan.Node, xml2Only bool) bool {
 		plan.QueryExpressions(node, func(expression expr.Expr) {
 			plan.WalkExpression(expression, func(selected expr.Expr) {
 				declaration, err := routine.ExpressionRoutineDescriptor(selected)
-				if err != nil || declaration != nil && (xml2Only && extension.StockXML2.SupportsRoutineConfiguration(declaration) || !xml2Only && (len(declaration.Body) != 0 || declaration.DeclarationBody != nil)) {
+				if err != nil ||
+					declaration != nil &&
+						(xml2Only && extension.StockXML2.SupportsRoutineConfiguration(declaration) ||
+							!xml2Only && (len(declaration.Body) != 0 || declaration.DeclarationBody != nil)) {
 					required = true
 				}
 			})
@@ -51,7 +54,9 @@ func nativeBodyRequired(root plan.Node, xml2Only bool) bool {
 					supports[3] = selected.CombinePlan.Support
 				}
 				for _, support := range supports {
-					if support != nil && (xml2Only && extension.StockXML2.SupportsRoutineConfiguration(support) || !xml2Only && (support.RoutineDefinition() != nil || len(support.Body) != 0 || support.DeclarationBody != nil)) {
+					if support != nil &&
+						(xml2Only && extension.StockXML2.SupportsRoutineConfiguration(support) ||
+							!xml2Only && (support.RoutineDefinition() != nil || len(support.Body) != 0 || support.DeclarationBody != nil)) {
 						required = true
 						return
 					}
@@ -134,7 +139,14 @@ func captureClosedQuery(ctx context.Context, root plan.Node, source *Source, par
 					if group.PrivateTree {
 						continue
 					}
-					if err := InitializeQueryEqualityRoutine(&evaluation, group.Routine, group.Procedure, group.RoutineRecipe, group.Source, GroupingEqualityInitialization); err != nil {
+					if err := InitializeQueryEqualityRoutine(
+						&evaluation,
+						group.Routine,
+						group.Procedure,
+						group.RoutineRecipe,
+						group.Source,
+						GroupingEqualityInitialization,
+					); err != nil {
 						return err
 					}
 					if err := InitializeGroupingCallbacks(&evaluation, group); err != nil {

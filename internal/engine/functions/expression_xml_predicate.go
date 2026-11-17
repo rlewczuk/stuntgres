@@ -67,7 +67,13 @@ func (e XMLDocumentPredicate) Render() (expr.Rendering, error) {
 	if e.Negated {
 		suffix = " IS NOT DOCUMENT)"
 	}
-	return expr.Rendering{Tree: "IS DOCUMENT", Inputs: e.Children(), Form: expr.FormTemplate, Args: []expr.RenderArg{{Expr: e.Child, HideImplicit: true, XMLSource: e.Pos}}, Pieces: []expr.Piece{expr.TextPiece("("), expr.ArgPiece(0), expr.TextPiece(suffix)}}, e.ValidateStoredProvider()
+	return expr.Rendering{
+		Tree:   "IS DOCUMENT",
+		Inputs: e.Children(),
+		Form:   expr.FormTemplate,
+		Args:   []expr.RenderArg{{Expr: e.Child, HideImplicit: true, XMLSource: e.Pos}},
+		Pieces: []expr.Piece{expr.TextPiece("("), expr.ArgPiece(0), expr.TextPiece(suffix)},
+	}, e.ValidateStoredProvider()
 }
 func (e XMLDocumentPredicate) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(XMLDocumentPredicate)
@@ -135,7 +141,13 @@ func (e XMLExists) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, e
 	return expr.WrittenOperands{Count: 2, Inline: [2]expr.Expr{e.Path, e.Context}}, kind == expr.WrittenFunction, nil
 }
 func (e XMLExists) Render() (expr.Rendering, error) {
-	return expr.Rendering{Tree: "xmlexists", Inputs: e.Children(), Form: expr.FormCall, Name: "xmlexists", Args: []expr.RenderArg{{Expr: e.Path}, {Expr: e.Context}}}, e.ValidateStoredProvider()
+	return expr.Rendering{
+		Tree:   "xmlexists",
+		Inputs: e.Children(),
+		Form:   expr.FormCall,
+		Name:   "xmlexists",
+		Args:   []expr.RenderArg{{Expr: e.Path}, {Expr: e.Context}},
+	}, e.ValidateStoredProvider()
 }
 func (e XMLExists) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(XMLExists)
@@ -213,7 +225,13 @@ func (e xmlValidator) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool
 	return expr.WrittenOperands{Count: 1, Inline: [2]expr.Expr{e.Child}}, kind == expr.WrittenFunction, nil
 }
 func (e xmlValidator) Render() (expr.Rendering, error) {
-	return expr.Rendering{Tree: e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Args: []expr.RenderArg{{Expr: e.Child}}}, e.ValidateStoredProvider()
+	return expr.Rendering{
+		Tree:   e.Name,
+		Inputs: e.Children(),
+		Form:   expr.FormCall,
+		Name:   e.Name,
+		Args:   []expr.RenderArg{{Expr: e.Child}},
+	}, e.ValidateStoredProvider()
 }
 func (e xmlValidator) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(xmlValidator)

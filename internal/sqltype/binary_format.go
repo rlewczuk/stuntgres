@@ -219,7 +219,13 @@ func binaryFormatPass(ctx context.Context, raw, kind string, encode bool, out *s
 				}
 			}
 			if pos != 0 {
-				return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid base64 end sequence", Hint: "Input data is missing padding, is truncated, or is otherwise corrupted."}
+				return 0, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22023",
+					Message:             "invalid base64 end sequence",
+					Hint:                "Input data is missing padding, is truncated, or is otherwise corrupted.",
+				}
 			}
 		}
 	} else {

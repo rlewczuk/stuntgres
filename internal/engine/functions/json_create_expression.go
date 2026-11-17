@@ -92,7 +92,14 @@ func newJSONCreate(info expr.Info, kind sqltype.JSONCreateKind, args []expr.Expr
 	return expression.Reconstruct(info, args)
 }
 
-func resolveJSONCreate(kind sqltype.JSONCreateKind, name string, visible, variadic, resolutionOnly bool, names int, args []Argument, boolean sqltype.Usage) resolution {
+func resolveJSONCreate(
+	kind sqltype.JSONCreateKind,
+	name string,
+	visible, variadic, resolutionOnly bool,
+	names int,
+	args []Argument,
+	boolean sqltype.Usage,
+) resolution {
 	valid := visible && name == kind.Name() && !resolutionOnly && names == 0
 	if kind.Builder() {
 		valid = valid && (!variadic || len(args) == 1)

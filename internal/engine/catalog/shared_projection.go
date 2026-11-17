@@ -68,7 +68,11 @@ func (s *Store) InheritTablespacesLocked(next *State) {
 // sharedClass reports whether a addresses a cluster object projected into each
 // database's own domain.
 func sharedClass(a ids.ObjectAddress) bool {
-	return a.ClassID == ids.DatabaseClassID || a.ClassID == ids.SubscriptionClassID || a.ClassID == ids.ReplicationOriginClassID || a.ClassID == ids.ParameterClassID || a.ClassID == ids.TablespaceClassID
+	return a.ClassID == ids.DatabaseClassID ||
+		a.ClassID == ids.SubscriptionClassID ||
+		a.ClassID == ids.ReplicationOriginClassID ||
+		a.ClassID == ids.ParameterClassID ||
+		a.ClassID == ids.TablespaceClassID
 }
 
 // A state keeps the entries of the shared classes in one more persistent map,
@@ -204,7 +208,8 @@ func DatabaseOIDLocked(start ids.OID, target *Store, others iter.Seq[*Store]) (i
 	}
 	used := func(s *Store) bool {
 		for address, descriptor := range s.State.Descriptors() {
-			if (address.ClassID != ids.LargeObjectClassID && address.ClassID != ids.ReplicationOriginClassID && address.ObjectID == oid) || DefinitionOIDUsed(descriptor, oid) {
+			if (address.ClassID != ids.LargeObjectClassID && address.ClassID != ids.ReplicationOriginClassID && address.ObjectID == oid) ||
+				DefinitionOIDUsed(descriptor, oid) {
 				return true
 			}
 		}

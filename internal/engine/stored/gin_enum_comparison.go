@@ -46,14 +46,27 @@ func ginEnumProcedure(view catalog.Read, ref ids.ObjectRef, original *catalog.Pr
 	}
 	return current, nil
 }
-func remapGinEnumCompare(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, n plan.GinEnumCompareExpr, typ func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapGinEnumCompare(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	n plan.GinEnumCompareExpr,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	source := n
 	source.Ref.Address = captured.Address()
 	if err := source.ValidateStoredProvider(); err != nil {
 		return err
 	}
 	owner := view.CatalogOwner()
-	if owner == nil || n.Ref.Domain() != owner.Domain || n.Ref.Epoch != view.Epoch() || n.Ref.Address.ClassID != ids.ProcedureClassID || n.Ref.Address.SubID != 0 || original == nil || captured.Revision() != original.Revision() || captured.Implementation != extension.StockBtreeGin {
+	if owner == nil ||
+		n.Ref.Domain() != owner.Domain ||
+		n.Ref.Epoch != view.Epoch() ||
+		n.Ref.Address.ClassID != ids.ProcedureClassID ||
+		n.Ref.Address.SubID != 0 ||
+		original == nil ||
+		captured.Revision() != original.Revision() ||
+		captured.Implementation != extension.StockBtreeGin {
 		return fmt.Errorf("stuntgres: invalid mapped enum comparator capture")
 	}
 	left, right := typ(n.Args[0].ResultUsage().Type), typ(n.Args[1].ResultUsage().Type)

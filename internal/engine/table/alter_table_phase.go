@@ -35,7 +35,19 @@ func AlterActionPhase(action parser.AlterTableActionKind) int {
 		return 8
 	case parser.InheritTable, parser.NoInheritTable, parser.SetRelationOptions, parser.ResetRelationOptions:
 		return 9
-	case parser.AlterConstraint, parser.AlterConstraintInherit, parser.AlterConstraintEnforcement, parser.AlterConstraintTiming, parser.ValidateConstraint, parser.EnableRule, parser.DisableRule, parser.EnableReplicaRule, parser.EnableAlwaysRule, parser.EnableTrigger, parser.DisableTrigger, parser.EnableReplicaTrigger, parser.EnableAlwaysTrigger:
+	case parser.AlterConstraint,
+		parser.AlterConstraintInherit,
+		parser.AlterConstraintEnforcement,
+		parser.AlterConstraintTiming,
+		parser.ValidateConstraint,
+		parser.EnableRule,
+		parser.DisableRule,
+		parser.EnableReplicaRule,
+		parser.EnableAlwaysRule,
+		parser.EnableTrigger,
+		parser.DisableTrigger,
+		parser.EnableReplicaTrigger,
+		parser.EnableAlwaysTrigger:
 		return 10
 	case parser.SetLogged, parser.SetUnlogged, parser.SetAccessMethod, parser.ClusterOn, parser.SetWithoutCluster:
 		// Misc is consumed after the deferred FOREIGN KEY definitions exist.
@@ -46,7 +58,13 @@ func AlterActionPhase(action parser.AlterTableActionKind) int {
 
 func inheritanceActionPass(action parser.AlterTableActionKind) int {
 	switch action {
-	case parser.SetStorage, parser.SetCompression, parser.SetReplicaIdentity, parser.SetColumnStatistics, parser.SetColumnOptions, parser.ResetColumnOptions, parser.SetColumnDefault:
+	case parser.SetStorage,
+		parser.SetCompression,
+		parser.SetReplicaIdentity,
+		parser.SetColumnStatistics,
+		parser.SetColumnOptions,
+		parser.ResetColumnOptions,
+		parser.SetColumnDefault:
 		return 10
 	case parser.DropIdentity, parser.DropNotNull, parser.DropConstraint, parser.DropColumn, parser.DropExpression, parser.DropColumnDefault:
 		return 0
@@ -64,7 +82,19 @@ func inheritanceActionPass(action parser.AlterTableActionKind) int {
 		return 6
 	case parser.AddIdentity:
 		return 7
-	case parser.AlterConstraint, parser.AlterConstraintInherit, parser.AlterConstraintEnforcement, parser.AlterConstraintTiming, parser.ValidateConstraint, parser.EnableRule, parser.DisableRule, parser.EnableReplicaRule, parser.EnableAlwaysRule, parser.EnableTrigger, parser.DisableTrigger, parser.EnableReplicaTrigger, parser.EnableAlwaysTrigger:
+	case parser.AlterConstraint,
+		parser.AlterConstraintInherit,
+		parser.AlterConstraintEnforcement,
+		parser.AlterConstraintTiming,
+		parser.ValidateConstraint,
+		parser.EnableRule,
+		parser.DisableRule,
+		parser.EnableReplicaRule,
+		parser.EnableAlwaysRule,
+		parser.EnableTrigger,
+		parser.DisableTrigger,
+		parser.EnableReplicaTrigger,
+		parser.EnableAlwaysTrigger:
 		return 10
 	default:
 		return 8

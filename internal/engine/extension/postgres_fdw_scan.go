@@ -122,7 +122,14 @@ func (*postgresFDWProvider) BeginForeignScan(ctx context.Context, request catalo
 		return nil, errors.New("stuntgres: postgres_fdw cursor identity exhausted")
 	}
 	tx.cursor++
-	scan := &postgresFDWScan{tx: tx, query: query, cursor: "c" + strconv.FormatUint(tx.cursor, 10), fetch: fetch, row: make(catalog.ForeignRow, len(columns)), byteaColumns: byteaColumns}
+	scan := &postgresFDWScan{
+		tx:           tx,
+		query:        query,
+		cursor:       "c" + strconv.FormatUint(tx.cursor, 10),
+		fetch:        fetch,
+		row:          make(catalog.ForeignRow, len(columns)),
+		byteaColumns: byteaColumns,
+	}
 	_, err = tx.connection().Execute(ctx, "DECLARE "+scan.cursor+" SCROLL CURSOR FOR "+query)
 	if err != nil {
 		scan.failed = true

@@ -12,7 +12,16 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func RemapPartitionDescriptor(view catalog.Read, d *catalog.Relation, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, mapping map[ids.ObjectAddress]ids.ObjectAddress, typesOnly bool, collation typedef.CollationRemapper, procedure catalog.ProcedureRemapper) (*catalog.Relation, error) {
+func RemapPartitionDescriptor(
+	view catalog.Read,
+	d *catalog.Relation,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typesOnly bool,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+) (*catalog.Relation, error) {
 	mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: originalProcedureMapper(view, mapping, procedure)}
 	next := *d
 	if d.Partition != nil {

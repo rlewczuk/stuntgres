@@ -116,7 +116,16 @@ func (p *TransitionAggregate) remapContextSupport(r functions.ProviderRemap) (fu
 			return nil, fmt.Errorf("stuntgres: aggregate-context collation has no owner")
 		}
 	}
-	next.ContextSupport, err = functions.NewAggregateContextSupport(uint32(next.Support.Address().ObjectID), uint32(next.Final.Address().ObjectID), p.ContextSupport.FinalExtra(), p.ContextSupport.Hypothetical(), next.Result, next.Inputs[1:], next.DirectInputs, keys)
+	next.ContextSupport, err = functions.NewAggregateContextSupport(
+		uint32(next.Support.Address().ObjectID),
+		uint32(next.Final.Address().ObjectID),
+		p.ContextSupport.FinalExtra(),
+		p.ContextSupport.Hypothetical(),
+		next.Result,
+		next.Inputs[1:],
+		next.DirectInputs,
+		keys,
+	)
 	if err != nil {
 		return nil, err
 	}

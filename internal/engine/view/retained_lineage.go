@@ -12,7 +12,11 @@ import (
 // table-method and row-shape identity, grounded family and boundary must match.
 // This is not catalog-validity checking; callers own object domain/epoch checks.
 func SameStableReadLineage(old, current *catalog.Relation, a, b *storage.Relation) bool {
-	return sameRetainedFamily(old, current, a, b) && old.View == current.View && old.RowType == current.RowType && old.TableMethod == current.TableMethod && a.TruncateBoundary == b.TruncateBoundary
+	return sameRetainedFamily(old, current, a, b) &&
+		old.View == current.View &&
+		old.RowType == current.RowType &&
+		old.TableMethod == current.TableMethod &&
+		a.TruncateBoundary == b.TruncateBoundary
 }
 
 // SameRetainedLineage validates already-captured view/query authority, retaining
@@ -32,8 +36,14 @@ func CrossedTruncate(old, current *catalog.Relation, a, b *storage.Relation) boo
 }
 
 func sameRetainedFamily(old, current *catalog.Relation, a, b *storage.Relation) bool {
-	if old == nil || current == nil || a == nil || b == nil || b.RetainedOrigin == 0 ||
-		old.Address() != current.Address() || (old.RelationKind != catalog.TableRelation && old.RelationKind != catalog.MaterializedViewRelation) || old.RelationKind != current.RelationKind ||
+	if old == nil ||
+		current == nil ||
+		a == nil ||
+		b == nil ||
+		b.RetainedOrigin == 0 ||
+		old.Address() != current.Address() ||
+		(old.RelationKind != catalog.TableRelation && old.RelationKind != catalog.MaterializedViewRelation) ||
+		old.RelationKind != current.RelationKind ||
 		!index.SameRelationRowShape(old, current) {
 		return false
 	}

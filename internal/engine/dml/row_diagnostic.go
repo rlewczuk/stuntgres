@@ -13,7 +13,14 @@ import (
 // SELECT, otherwise the supplied target columns plus the columns with column
 // SELECT. With suppressEmpty and no visible column it returns "". The caller
 // captures v under its authority window; this reads no engine state.
-func RowDiagnosticDetail(v access.View, env access.Environment, b *analyze.Binding, row []sqltype.Value, output sqltype.OutputEnvironment, suppressEmpty bool) (string, error) {
+func RowDiagnosticDetail(
+	v access.View,
+	env access.Environment,
+	b *analyze.Binding,
+	row []sqltype.Value,
+	output sqltype.OutputEnvironment,
+	suppressEmpty bool,
+) (string, error) {
 	whole, err := v.Effective(env, b.Ref, false)
 	if err != nil {
 		return "", err

@@ -65,7 +65,10 @@ retry:
 // statement's context and environments over b's catalog.
 func bindingEvaluation(ctx context.Context, h Host, b *index.UniqueWriteBinding) exec.Context {
 	input, output := h.Environments()
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: h, Input: input, Output: output, Catalog: h.CatalogRead(b.Catalog)}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Host: h, Input: input, Output: output, Catalog: h.CatalogRead(b.Catalog)},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	if b.TypeName != nil {
 		evaluation.Input.TypeDiagnosticName = b.TypeName
 	}
@@ -154,7 +157,14 @@ func (c *uniqueConflict) Diagnostic(h Host, ref ids.ObjectRef) error {
 // and returns the violation error of the first conflict. excluded are the
 // predecessors candidate replaces; prefix is the batch staged before it.
 // It may wait; the caller holds nothing.
-func CheckUniqueRow(ctx context.Context, h Host, ref ids.ObjectRef, candidate *index.WriteCandidate, excluded []storage.RowVersion, prefix index.WriteBatch) error {
+func CheckUniqueRow(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	candidate *index.WriteCandidate,
+	excluded []storage.RowVersion,
+	prefix index.WriteBatch,
+) error {
 	if excluded == nil && h.Command().InsertConflict == nil {
 		if err := h.StageInsertAttempt(ref, candidate); err != nil {
 			return err
@@ -182,7 +192,16 @@ func snapshotStable(h Host) bool {
 // when the command has one) and prefix. With action it probes only the ON
 // CONFLICT arbiters and reports the conflicting row's head. It claims keys and
 // may wait; the caller holds nothing.
-func ProbeUniqueRow(ctx context.Context, h Host, ref ids.ObjectRef, candidate *index.WriteCandidate, excluded []storage.RowVersion, prefix index.WriteBatch, action *InsertConflictState, purpose index.ProbePurpose) (uniqueConflict, error) {
+func ProbeUniqueRow(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	candidate *index.WriteCandidate,
+	excluded []storage.RowVersion,
+	prefix index.WriteBatch,
+	action *InsertConflictState,
+	purpose index.ProbePurpose,
+) (uniqueConflict, error) {
 	row := candidate.Values
 	c := h.Command()
 retry:
@@ -286,7 +305,8 @@ retry:
 				break
 			}
 			private := h.PrivateRows(ref.Address)
-			if index.UniqueRowExcluded(entry.Row, entry.Version, excluded) || index.UniqueRowDeleted(probe.Headers.Apply(storage.RowVersion{Row: entry.Row, Version: entry.Version}), private.OwnDeletes, private.StagedDeletes) {
+			if index.UniqueRowExcluded(entry.Row, entry.Version, excluded) ||
+				index.UniqueRowDeleted(probe.Headers.Apply(storage.RowVersion{Row: entry.Row, Version: entry.Version}), private.OwnDeletes, private.StagedDeletes) {
 				continue
 			}
 			target := probe.Headers.Apply(storage.RowVersion{Row: entry.Row, Version: entry.Version})

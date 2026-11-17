@@ -117,7 +117,17 @@ func KeyColumns(relation ids.OID) []int {
 		return []int{attributeRelationColumn}
 	case ClassOID:
 		return []int{classOIDColumn, classNameColumn}
-	case StatAllTablesOID, StatSysTablesOID, StatUserTablesOID, StatXactAllTablesOID, StatXactSysTablesOID, StatXactUserTablesOID, StatXactUserFunctionsOID, StatUserFunctionsOID, StatioAllTablesOID, StatioSysTablesOID, StatioUserTablesOID:
+	case StatAllTablesOID,
+		StatSysTablesOID,
+		StatUserTablesOID,
+		StatXactAllTablesOID,
+		StatXactSysTablesOID,
+		StatXactUserTablesOID,
+		StatXactUserFunctionsOID,
+		StatUserFunctionsOID,
+		StatioAllTablesOID,
+		StatioSysTablesOID,
+		StatioUserTablesOID:
 		return []int{0, 1, 2}
 	case StatioAllSequencesOID, StatioSysSequencesOID, StatioUserSequencesOID:
 		return []int{0, 2}

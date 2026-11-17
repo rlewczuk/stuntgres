@@ -206,7 +206,9 @@ func emitDumpAttributeRetirement(ctx context.Context, s *dumpScript, w *dumpWrit
 		if len(op.Participants) > 1 {
 			only = ""
 		}
-		return w.emit("ALTER TABLE " + only + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{op.Relation, op.Number}]) + ";\n")
+		return w.emit(
+			"ALTER TABLE " + only + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{op.Relation, op.Number}]) + ";\n",
+		)
 	}
 	for number := int32(1); number <= r.ColumnMeta.HighWater; number++ {
 		if err := ctx.Err(); err != nil {

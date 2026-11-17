@@ -38,7 +38,13 @@ func (b *ProgressBinding) PartitionTree(view, base catalog.Read, root ids.Object
 		for _, idx := range children[parent] {
 			table := view.MustRelation(idx.SQLIndex.Parent)
 			attached := !suppressed && base.Get(idx.Address()) != nil
-			state.nodes[idx.Address()] = &partitionBuildNode{parent: parent, pending: len(children[idx.Address()]), virtual: table.Partition != nil, attached: attached, suppressed: suppressed}
+			state.nodes[idx.Address()] = &partitionBuildNode{
+				parent:     parent,
+				pending:    len(children[idx.Address()]),
+				virtual:    table.Partition != nil,
+				attached:   attached,
+				suppressed: suppressed,
+			}
 			if !suppressed && !attached {
 				b.Targets[idx.Address()] = idx.SQLIndex.Parent
 			}

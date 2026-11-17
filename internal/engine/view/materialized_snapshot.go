@@ -28,7 +28,13 @@ type MaterializedSnapshot struct {
 }
 
 func MaterializedViewReadError(d *catalog.Relation) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf(`materialized view "%s" has not been populated`, d.Name()), Hint: "Use the REFRESH MATERIALIZED VIEW command."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "55000",
+		Message:             fmt.Sprintf(`materialized view "%s" has not been populated`, d.Name()),
+		Hint:                "Use the REFRESH MATERIALIZED VIEW command.",
+	}
 }
 
 // EmitMaterializedSnapshot writes the materialized view t's snapshot record:
@@ -118,13 +124,16 @@ func DecodeMaterializedSnapshot(comment string) (MaterializedSnapshot, bool, err
 // INSERT with the domain replay record of its line comment, if any.
 func ParseMaterializedSnapshot(ctx context.Context, rows string) ([]parser.Statement, map[*parser.Insert]typedef.DomainReplayRecord, error) {
 	var domainReplays []typedef.PositionedDomainReplay
-	statements, err := parser.ParseWithOptions(rows, parser.Options{Context: ctx, StandardConformingStrings: true, LineComment: func(comment string, position parser.Position) error {
-		record, recognized, err := typedef.DecodeDomainReplay(comment)
-		if err == nil && recognized {
-			domainReplays = append(domainReplays, typedef.PositionedDomainReplay{Record: record, End: position.Offset + len(comment)})
-		}
-		return err
-	}})
+	statements, err := parser.ParseWithOptions(
+		rows,
+		parser.Options{Context: ctx, StandardConformingStrings: true, LineComment: func(comment string, position parser.Position) error {
+			record, recognized, err := typedef.DecodeDomainReplay(comment)
+			if err == nil && recognized {
+				domainReplays = append(domainReplays, typedef.PositionedDomainReplay{Record: record, End: position.Offset + len(comment)})
+			}
+			return err
+		}},
+	)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -141,7 +150,16 @@ func ParseMaterializedSnapshot(ctx context.Context, rows string) ([]parser.State
 // may name all columns in destination order, with closed integer slices only.
 func MaterializedSnapshotInsert(record MaterializedSnapshot, d *catalog.Relation, statement parser.Statement) (*parser.Insert, error) {
 	s, ok := statement.(*parser.Insert)
-	if !ok || s.Source != nil || s.Override != 0 || len(s.With) != 0 || s.Alias.Text != "" || s.Conflict != nil || s.Returning != nil || len(s.Name.Parts) != 2 || s.Name.Parts[0].Text != record.Schema || s.Name.Parts[1].Text != record.Name {
+	if !ok ||
+		s.Source != nil ||
+		s.Override != 0 ||
+		len(s.With) != 0 ||
+		s.Alias.Text != "" ||
+		s.Conflict != nil ||
+		s.Returning != nil ||
+		len(s.Name.Parts) != 2 ||
+		s.Name.Parts[0].Text != record.Schema ||
+		s.Name.Parts[1].Text != record.Name {
 		return nil, fmt.Errorf("stuntgres: invalid materialized view snapshot row statement")
 	}
 	if len(s.Targets) != 0 {
@@ -154,7 +172,11 @@ func MaterializedSnapshotInsert(record MaterializedSnapshot, d *catalog.Relation
 				return nil, fmt.Errorf("stuntgres: invalid materialized view snapshot targets")
 			}
 			for _, step := range target.Steps {
-				if step.Field != nil || step.Subscript == nil || !step.Subscript.Slice || !materializedSnapshotInteger(step.Subscript.Lower) || !materializedSnapshotInteger(step.Subscript.Upper) {
+				if step.Field != nil ||
+					step.Subscript == nil ||
+					!step.Subscript.Slice ||
+					!materializedSnapshotInteger(step.Subscript.Lower) ||
+					!materializedSnapshotInteger(step.Subscript.Upper) {
 					return nil, fmt.Errorf("stuntgres: invalid materialized view snapshot bounds")
 				}
 				bounded = true
@@ -257,7 +279,12 @@ func MaterializedSnapshotScalar(raw parser.Expr) error {
 				return invalid()
 			}
 			tail, ok := r.Args[1].(parser.CastExpr)
-			if !ok || tail.TypeName.Schema == nil || tail.TypeName.Setof || len(tail.TypeName.Modifiers) != 0 || len(tail.TypeName.ArrayBounds) != 1 || tail.TypeName.ArrayBounds[0] != 0 {
+			if !ok ||
+				tail.TypeName.Schema == nil ||
+				tail.TypeName.Setof ||
+				len(tail.TypeName.Modifiers) != 0 ||
+				len(tail.TypeName.ArrayBounds) != 1 ||
+				tail.TypeName.ArrayBounds[0] != 0 {
 				return invalid()
 			}
 			elements, ok := tail.Child.(parser.ArrayExpr)

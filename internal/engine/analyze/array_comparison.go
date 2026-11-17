@@ -19,7 +19,11 @@ func (b *Binder) ResolveComparisonTypes(raw parser.OperatorExpr, lt, rt *sqltype
 	return b.resolveComparisonCandidates(raw, lt, rt, nil)
 }
 
-func (b *Binder) resolveComparisonCandidates(raw parser.OperatorExpr, lt, rt *sqltype.Descriptor, candidates *operatorCandidateSet) (*sqltype.Descriptor, *sqltype.Descriptor, error) {
+func (b *Binder) resolveComparisonCandidates(
+	raw parser.OperatorExpr,
+	lt, rt *sqltype.Descriptor,
+	candidates *operatorCandidateSet,
+) (*sqltype.Descriptor, *sqltype.Descriptor, error) {
 	// Internal provider dispatch has already selected and coerced these inputs.
 	if len(raw.Args) == 2 && len(b.Clause.SelectedOperatorArgs) == 2 {
 		left, lok := raw.Args[0].(parser.ParameterExpr)
@@ -181,7 +185,14 @@ func (b *Binder) bindArrayComparison(raw parser.ArrayComparisonExpr) (expr.Expr,
 	if err != nil {
 		return nil, err
 	}
-	predicate, err := sqltype.BindComparisonPredicate(operator, l.ResultUsage().Type, r.ResultUsage().Type.BaseType().Element(), b.Type(sqltype.Bool), input.Usage.Collation, input.CollationConflict)
+	predicate, err := sqltype.BindComparisonPredicate(
+		operator,
+		l.ResultUsage().Type,
+		r.ResultUsage().Type.BaseType().Element(),
+		b.Type(sqltype.Bool),
+		input.Usage.Collation,
+		input.CollationConflict,
+	)
 	if err != nil {
 		return nil, functions.ComparisonError(b, err, left.descriptor(), element, operatorRaw)
 	}
@@ -201,7 +212,16 @@ func (b *Binder) bindArrayComparison(raw parser.ArrayComparisonExpr) (expr.Expr,
 			return nil, err
 		}
 	}
-	return plan.ScalarArrayComparisonExpr{Info: info, RoutineRef: routineRef, Left: l, Array: r, Predicate: predicate, Operator: name, Namespace: namespace, All: raw.All}, nil
+	return plan.ScalarArrayComparisonExpr{
+		Info:       info,
+		RoutineRef: routineRef,
+		Left:       l,
+		Array:      r,
+		Predicate:  predicate,
+		Operator:   name,
+		Namespace:  namespace,
+		All:        raw.All,
+	}, nil
 }
 
 func (b *Binder) InListHasVar(node expr.Expr) bool {
@@ -349,7 +369,14 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
-			predicate, err := sqltype.BindComparisonPredicate(operator, l.ResultUsage().Type, children[0].ResultUsage().Type, b.Type(sqltype.Bool), input.Usage.Collation, input.CollationConflict)
+			predicate, err := sqltype.BindComparisonPredicate(
+				operator,
+				l.ResultUsage().Type,
+				children[0].ResultUsage().Type,
+				b.Type(sqltype.Bool),
+				input.Usage.Collation,
+				input.CollationConflict,
+			)
 			if err != nil {
 				return nil, functions.ComparisonError(b, err, left.descriptor(), common.Type, op)
 			}
@@ -384,7 +411,13 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 					// recipe executable through persistence.
 					syntax = parser.InListExpr{Left: raw.Left, Items: elements, Negate: raw.Negate, Pos: raw.Pos}
 				} else {
-					syntax = parser.ArrayComparisonExpr{Left: raw.Left, Right: parser.ArrayExpr{Elements: elements, Pos: raw.Pos}, Name: op.Name, All: raw.Negate, Pos: raw.Pos}
+					syntax = parser.ArrayComparisonExpr{
+						Left:  raw.Left,
+						Right: parser.ArrayExpr{Elements: elements, Pos: raw.Pos},
+						Name:  op.Name,
+						All:   raw.Negate,
+						Pos:   raw.Pos,
+					}
 				}
 			}
 		}

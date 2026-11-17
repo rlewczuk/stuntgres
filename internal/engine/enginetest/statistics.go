@@ -21,7 +21,12 @@ func AnalyzeFacts(e *core.Engine, address ids.ObjectAddress) *storage.RelationSt
 }
 
 func StatisticsUnitCreate() *parser.CreateStatistics {
-	return &parser.CreateStatistics{Name: ConfigName("statistics_definition"), Relation: ConfigName("statistics_input"), Elements: []parser.Expr{parser.ColumnExpr{Name: ConfigName("c")}, parser.ColumnExpr{Name: ConfigName("a")}}, Kinds: []parser.Identifier{{Text: "mcv"}, {Text: "dependencies"}}}
+	return &parser.CreateStatistics{
+		Name:     ConfigName("statistics_definition"),
+		Relation: ConfigName("statistics_input"),
+		Elements: []parser.Expr{parser.ColumnExpr{Name: ConfigName("c")}, parser.ColumnExpr{Name: ConfigName("a")}},
+		Kinds:    []parser.Identifier{{Text: "mcv"}, {Text: "dependencies"}},
+	}
 }
 
 func StatisticsUnitStage(t testing.TB, e *core.Engine, op *session.Operation, s *parser.CreateStatistics) (*core.CatalogStage, error) {

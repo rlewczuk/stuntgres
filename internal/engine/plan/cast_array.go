@@ -32,7 +32,11 @@ func (n ArrayCastExpr) Rebuild(info expr.Info, args []expr.Expr) (expr.Expr, err
 	return n, n.ValidateStoredProvider()
 }
 func (n ArrayCastExpr) ValidateStoredProvider() error {
-	if n.Child == nil || n.Element == nil || !n.Child.ResultUsage().Type.IsArray() || !n.Usage.Type.IsArray() || n.Element.ResultUsage().Type != n.Usage.Type.Element() {
+	if n.Child == nil ||
+		n.Element == nil ||
+		!n.Child.ResultUsage().Type.IsArray() ||
+		!n.Usage.Type.IsArray() ||
+		n.Element.ResultUsage().Type != n.Usage.Type.Element() {
 		return fmt.Errorf("invalid selected array cast")
 	}
 	count := 0

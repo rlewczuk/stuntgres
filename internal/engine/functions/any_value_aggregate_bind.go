@@ -45,7 +45,14 @@ func bindAnyValue(b AggregateBinder, raw parser.AggregateExpr, name parser.Objec
 
 // resolveAnyValueSignature resolves any_value(anyelement); the JSON array
 // aggregates share its polymorphic resolution.
-func resolveAnyValueSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, argument expr.Expr, usage sqltype.Usage, types []string) (expr.Expr, error) {
+func resolveAnyValueSignature(
+	b Binder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	argument expr.Expr,
+	usage sqltype.Usage,
+	types []string,
+) (expr.Expr, error) {
 	if len(raw.Args) > 100 {
 		return nil, aggregateLimitError(raw.Pos)
 	}

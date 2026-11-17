@@ -88,7 +88,17 @@ func bloomRoot(ctx context.Context, in bloomRootInput) (*storage.IndexRoot, erro
 	return bloomRootBound(ctx, in.Index, in.Entries, in.Store, in.Generation, in.Prefix, in.Ends, in.Old, bindings)
 }
 
-func bloomRootBound(ctx context.Context, index *catalog.Relation, entries []storage.IndexEntry, store *storage.Relation, generation uint64, prefix int, ends *storage.DeletionRoot, old *storage.IndexRoot, bindings []storage.BloomBinding) (*storage.IndexRoot, error) {
+func bloomRootBound(
+	ctx context.Context,
+	index *catalog.Relation,
+	entries []storage.IndexEntry,
+	store *storage.Relation,
+	generation uint64,
+	prefix int,
+	ends *storage.DeletionRoot,
+	old *storage.IndexRoot,
+	bindings []storage.BloomBinding,
+) (*storage.IndexRoot, error) {
 	options := bloomOptions(index)
 	root := &storage.BloomRoot{
 		Bindings: bindings, Options: options, Entries: make([]storage.BloomEntry, len(entries)),
@@ -160,7 +170,13 @@ func bloomRootBound(ctx context.Context, index *catalog.Relation, entries []stor
 	return next, ctx.Err()
 }
 
-func BuildBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, store *storage.Relation, materialize bool, capture *BuildCapture) (*storage.IndexRoot, error) {
+func BuildBloomIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	store *storage.Relation,
+	materialize bool,
+	capture *BuildCapture,
+) (*storage.IndexRoot, error) {
 	// Eager binding rejects invalid providers even for no non-NULL values.
 	bindings, err := bindBloomIndex(evaluation.Catalog, parent, index.SQLIndex)
 	if err != nil {
@@ -176,7 +192,13 @@ func BuildBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relati
 	return bloomRootBound(evaluation.Context, index, entries, store, store.Generation, len(store.Versions), store.Ends, nil, bindings)
 }
 
-func MergeBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublish, reconstruct, materialize bool) (*storage.IndexRoot, error) {
+func MergeBloomIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	old *storage.IndexRoot,
+	p *RowPublish,
+	reconstruct, materialize bool,
+) (*storage.IndexRoot, error) {
 	var entries []storage.IndexEntry
 	if old != nil {
 		entries = old.Entries

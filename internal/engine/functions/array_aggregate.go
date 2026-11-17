@@ -82,7 +82,11 @@ func (p *ArrayAggregateProvider) Advance(ctx context.Context, state any, values 
 		if evaluation == nil {
 			return fmt.Errorf("stuntgres: missing array aggregate support invocation")
 		}
-		body, err := evaluation.FunctionEnterRoutine(p.supports[0], nil, expr.RoutineBodyInputs{Count: 2, First: p.internal, Second: value.Type(), HasNull: s.count == 0 || value.IsNull(), AggregateOwner: p.aggregate})
+		body, err := evaluation.FunctionEnterRoutine(
+			p.supports[0],
+			nil,
+			expr.RoutineBodyInputs{Count: 2, First: p.internal, Second: value.Type(), HasNull: s.count == 0 || value.IsNull(), AggregateOwner: p.aggregate},
+		)
 		if err != nil {
 			return err
 		}
@@ -182,9 +186,21 @@ func (p *ArrayAggregateProvider) Arrays() bool                      { return p.a
 
 // NewIntaggArrayAggregateProvider retains only genuine immutable declarations;
 // invocation subject and authority are borrowed from each executor call.
-func NewIntaggArrayAggregateProvider(argument *sqltype.Descriptor, usage sqltype.Usage, internal *sqltype.Descriptor, aggregate expr.RoutineReference, supports [2]expr.RoutineReference) (*ArrayAggregateProvider, error) {
+func NewIntaggArrayAggregateProvider(
+	argument *sqltype.Descriptor,
+	usage sqltype.Usage,
+	internal *sqltype.Descriptor,
+	aggregate expr.RoutineReference,
+	supports [2]expr.RoutineReference,
+) (*ArrayAggregateProvider, error) {
 	p := NewArrayAggregateProvider(argument, usage, false)
-	if !p.valid() || argument.ID() != sqltype.Int4 || internal == nil || internal.ID() != sqltype.ID(2281) || aggregate == nil || supports[0] == nil || supports[1] == nil {
+	if !p.valid() ||
+		argument.ID() != sqltype.Int4 ||
+		internal == nil ||
+		internal.ID() != sqltype.ID(2281) ||
+		aggregate == nil ||
+		supports[0] == nil ||
+		supports[1] == nil {
 		return nil, fmt.Errorf("stuntgres: invalid intagg support declarations")
 	}
 	p.aggregate, p.supports, p.internal = aggregate, supports, internal
@@ -208,7 +224,11 @@ func (p *ArrayAggregateProvider) FinalizeWithContext(ctx context.Context, state 
 		if evaluation == nil {
 			return sqltype.Value{}, fmt.Errorf("stuntgres: missing array aggregate final invocation")
 		}
-		body, err := evaluation.FunctionEnterRoutine(p.supports[1], nil, expr.RoutineBodyInputs{Count: 1, First: p.internal, HasNull: s.count == 0, AggregateOwner: p.aggregate})
+		body, err := evaluation.FunctionEnterRoutine(
+			p.supports[1],
+			nil,
+			expr.RoutineBodyInputs{Count: 1, First: p.internal, HasNull: s.count == 0, AggregateOwner: p.aggregate},
+		)
 		if err != nil {
 			return sqltype.Value{}, err
 		}

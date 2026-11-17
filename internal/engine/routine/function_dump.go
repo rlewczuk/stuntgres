@@ -110,7 +110,10 @@ func RoutineDumpStatement(p dump.Presenter, view catalog.Read, roles authorizati
 	// Current validator presence is not the declaration's admission history.
 	// Replay a genuine source-only declaration with its original no-validator
 	// admission, then restore the final routes before the next declaration.
-	validatorWindow := d.RoutineDefinition().Kind == proc.PLpgSQLBody && d.RoutineDefinition().PL == nil && d.RoutineDefinition().PLSyntax == nil && language.Validator != (ids.ObjectAddress{})
+	validatorWindow := d.RoutineDefinition().Kind == proc.PLpgSQLBody &&
+		d.RoutineDefinition().PL == nil &&
+		d.RoutineDefinition().PLSyntax == nil &&
+		language.Validator != (ids.ObjectAddress{})
 	checkedReplay := d.RoutineDefinition().Kind == proc.PLpgSQLBody && d.RoutineDefinition().PL != nil && language.Validator == (ids.ObjectAddress{})
 	if checkedReplay {
 		if err := d.RoutineDefinition().PL.ValidateDefinition(d.RoutineDefinition()); err != nil {

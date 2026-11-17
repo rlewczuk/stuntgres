@@ -23,7 +23,13 @@ func PublishStage(t testing.TB, e *core.Engine, stage *core.CatalogStage) {
 
 // SimpleDictionary is CREATE TEXT SEARCH DICTIONARY name (template simple, english stopwords).
 func SimpleDictionary(name string) *parser.CreateDictionary {
-	return &parser.CreateDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}}, Options: []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "template"}, Value: "simple"}, Supplied: true}, {CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}, Value: "english"}, Supplied: true}}}
+	return &parser.CreateDictionary{
+		Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}},
+		Options: []parser.DictionaryOption{
+			{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "template"}, Value: "simple"}, Supplied: true},
+			{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}, Value: "english"}, Supplied: true},
+		},
+	}
 }
 
 // PublishOperationStage validates stage and publishes it through op.
@@ -40,5 +46,12 @@ func PublishOperationStage(t testing.TB, e *core.Engine, op *session.Operation, 
 
 // SnowballDictionary is CREATE TEXT SEARCH DICTIONARY name for the english Snowball stemmer.
 func SnowballDictionary(name string) *parser.CreateDictionary {
-	return &parser.CreateDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}}, Options: []parser.DictionaryOption{{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "template"}, Value: "snowball"}, Supplied: true}, {CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "language"}, Value: "english"}, Supplied: true}, {CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}, Value: "english"}, Supplied: true}}}
+	return &parser.CreateDictionary{
+		Name: parser.ObjectName{Parts: []parser.Identifier{{Text: name}}},
+		Options: []parser.DictionaryOption{
+			{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "template"}, Value: "snowball"}, Supplied: true},
+			{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "language"}, Value: "english"}, Supplied: true},
+			{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: "stopwords"}, Value: "english"}, Supplied: true},
+		},
+	}
 }

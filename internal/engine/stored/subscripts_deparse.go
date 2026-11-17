@@ -14,7 +14,13 @@ import (
 // not wrap that same typed leaf again on every Dump/Restore round trip. Keep
 // differing casts and their original traversal ordinals intact. This applies
 // only to subscripts dump arguments, not general stored-expression rendering.
-func (v *QueryRenderer) subscriptsArraySQLAt(ctx context.Context, catalog catalog.Read, raw parser.Expr, path analyze.ViewLiteralPath, ordinal *int) (string, error) {
+func (v *QueryRenderer) subscriptsArraySQLAt(
+	ctx context.Context,
+	catalog catalog.Read,
+	raw parser.Expr,
+	path analyze.ViewLiteralPath,
+	ordinal *int,
+) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}

@@ -55,7 +55,9 @@ func captureFunctionStatisticsRows(in Input, sourceOID ids.OID) ([][]sqltype.Val
 		}
 		schema := sqltype.String(in.Source.Columns[1].Usage.Type, ns.Name())
 		name := sqltype.String(in.Source.Columns[2].Usage.Type, d.Name())
-		if in.Keep.Rejects(0, func() (sqltype.Value, error) { return oid, nil }) || in.Keep.Rejects(1, func() (sqltype.Value, error) { return schema, nil }) || in.Keep.Rejects(2, func() (sqltype.Value, error) { return name, nil }) {
+		if in.Keep.Rejects(0, func() (sqltype.Value, error) { return oid, nil }) ||
+			in.Keep.Rejects(1, func() (sqltype.Value, error) { return schema, nil }) ||
+			in.Keep.Rejects(2, func() (sqltype.Value, error) { return name, nil }) {
 			continue
 		}
 		if err := in.Context.Err(); err != nil {

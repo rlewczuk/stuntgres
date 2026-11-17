@@ -211,7 +211,17 @@ func coerceRandomArguments(b argumentCoercer, raw []parser.Expr, args []expr.Exp
 		if !unknown[i] {
 			argument.Usage = arg.ResultUsage()
 		}
-		value, err := b.CoerceArgument(argument, CoercionRequest{Intent: DirectFormalArgument, Target: selected.Target, Plan: selected.Coercions[i], Planned: !unknown[i], PreserveProperties: true, AtRaw: true})
+		value, err := b.CoerceArgument(
+			argument,
+			CoercionRequest{
+				Intent:             DirectFormalArgument,
+				Target:             selected.Target,
+				Plan:               selected.Coercions[i],
+				Planned:            !unknown[i],
+				PreserveProperties: true,
+				AtRaw:              true,
+			},
+		)
 		if err != nil {
 			return err
 		}

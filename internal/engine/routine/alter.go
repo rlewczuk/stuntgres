@@ -90,7 +90,15 @@ func StageAlterRoutine(h DDLHost, auth ddl.Authority, s *parser.AlterRoutine) er
 					return err
 				}
 			}
-			return sqlstate.New("42723", fmt.Sprintf(`function %s(%s) already exists in schema "%s"`, catalog.DependencyIdentifier(next.Name()), canonical, view.Catalog.MustNamespace(next.Namespace()).Name()))
+			return sqlstate.New(
+				"42723",
+				fmt.Sprintf(
+					`function %s(%s) already exists in schema "%s"`,
+					catalog.DependencyIdentifier(next.Name()),
+					canonical,
+					view.Catalog.MustNamespace(next.Namespace()).Name(),
+				),
+			)
 		}
 	}
 	next.ObjectRevision, err = h.Revision()

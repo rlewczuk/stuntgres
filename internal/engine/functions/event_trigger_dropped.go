@@ -77,7 +77,11 @@ func bindEventTriggerDroppedObjects(b Binder, raw parser.FunctionExpr) (expr.Exp
 	if err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable, StageDependent: true}), CatalogRoutineProvider, eventTriggerDroppedName)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable, StageDependent: true}),
+		CatalogRoutineProvider,
+		eventTriggerDroppedName,
+	)
 	if err != nil {
 		return nil, err
 	}

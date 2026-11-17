@@ -202,7 +202,16 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		return catalog.DependencyIdentifier(view.Catalog.Get(namespace).Name()) + "." + catalog.DependencyIdentifier(name)
 	}
 	boolean, _ := view.Catalog.LookupType(sqltype.Bool)
-	r, m, err := sqltype.NewRangeFamily(sqltype.ID(oid), name, qualified(ns.Address, name), sqltype.ID(multiOID), multiName, qualified(multiNS.Address, multiName), sqltype.RangeDefinition{Subtype: subtype, Class: class, Ordering: ordering, Diff: diff}, boolean)
+	r, m, err := sqltype.NewRangeFamily(
+		sqltype.ID(oid),
+		name,
+		qualified(ns.Address, name),
+		sqltype.ID(multiOID),
+		multiName,
+		qualified(multiNS.Address, multiName),
+		sqltype.RangeDefinition{Subtype: subtype, Class: class, Ordering: ordering, Diff: diff},
+		boolean,
+	)
 	if err != nil {
 		return err
 	}
@@ -223,7 +232,17 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		if member.typ.IsMultirange() {
 			acl, synthetic = authorization.DefaultBaseline(view.State.CurrentUser, authorization.DefaultTypes, false), true
 		}
-		if err = h.Stage().Create(&catalog.Type{SQLType: member.typ, ObjectNamespace: member.ns, ObjectRevision: revision, Owner: view.State.CurrentUser, ACL: acl, ACLSyntheticDefault: synthetic, Array: member.array}); err != nil {
+		if err = h.Stage().Create(
+			&catalog.Type{
+				SQLType:             member.typ,
+				ObjectNamespace:     member.ns,
+				ObjectRevision:      revision,
+				Owner:               view.State.CurrentUser,
+				ACL:                 acl,
+				ACLSyntheticDefault: synthetic,
+				Array:               member.array,
+			},
+		); err != nil {
 			return err
 		}
 	}
@@ -232,7 +251,16 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 		if err != nil {
 			return err
 		}
-		if err = h.Stage().Create(&catalog.Type{SQLType: array, ObjectNamespace: member.ns, ObjectRevision: revision, Owner: view.State.CurrentUser, ACL: authorization.DefaultBaseline(view.State.CurrentUser, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+		if err = h.Stage().Create(
+			&catalog.Type{
+				SQLType:             array,
+				ObjectNamespace:     member.ns,
+				ObjectRevision:      revision,
+				Owner:               view.State.CurrentUser,
+				ACL:                 authorization.DefaultBaseline(view.State.CurrentUser, authorization.DefaultTypes, false),
+				ACLSyntheticDefault: true,
+			},
+		); err != nil {
 			return err
 		}
 	}

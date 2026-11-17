@@ -200,7 +200,20 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 		return bad()
 	}
 	selectStmt, ok := statements[0].(*parser.Select)
-	if !ok || len(selectStmt.Targets) != 1 || selectStmt.From != nil || selectStmt.Where != nil || selectStmt.Set != nil || len(selectStmt.With) != 0 || selectStmt.Into != nil || selectStmt.Order != nil || selectStmt.Bounds != nil || selectStmt.GroupBy != nil || selectStmt.Having != nil || len(selectStmt.Windows) != 0 || len(selectStmt.Locking) != 0 || selectStmt.Distinct != nil {
+	if !ok ||
+		len(selectStmt.Targets) != 1 ||
+		selectStmt.From != nil ||
+		selectStmt.Where != nil ||
+		selectStmt.Set != nil ||
+		len(selectStmt.With) != 0 ||
+		selectStmt.Into != nil ||
+		selectStmt.Order != nil ||
+		selectStmt.Bounds != nil ||
+		selectStmt.GroupBy != nil ||
+		selectStmt.Having != nil ||
+		len(selectStmt.Windows) != 0 ||
+		len(selectStmt.Locking) != 0 ||
+		selectStmt.Distinct != nil {
 		return bad()
 	}
 	value, err := env.Scalar(selectStmt.Targets[0], u)
@@ -227,7 +240,13 @@ type DomainReplayLiteral struct {
 // Domain-NULL provenance requires an exact NULL placeholder; Seg provenance
 // requires exact emitted canonical text. Reinputtable Seg literals also bind
 // independently; derived infinity/inverted outputs have no stock text input.
-func DomainReplayCells(env *DomainReplayEnv, s *parser.Insert, cells []DomainReplayCell, relation *catalog.Relation, slots []int) (map[int]DomainReplayLiteral, error) {
+func DomainReplayCells(
+	env *DomainReplayEnv,
+	s *parser.Insert,
+	cells []DomainReplayCell,
+	relation *catalog.Relation,
+	slots []int,
+) (map[int]DomainReplayLiteral, error) {
 	admitted := make(map[int]DomainReplayLiteral, len(cells))
 	for _, cell := range cells {
 		slot, ok := relation.Index[cell.Column]
@@ -266,7 +285,10 @@ func DomainReplayCells(env *DomainReplayEnv, s *parser.Insert, cells []DomainRep
 		if err != nil {
 			return nil, err
 		}
-		if value.Type() != usage.Type || !seg && !timestamp && (count&DomainReplayDomainNull == 0 || count&domainReplayTimestampExact != 0) || seg && count != DomainReplaySeg || timestamp && count != domainReplayTimestampExact {
+		if value.Type() != usage.Type ||
+			!seg && !timestamp && (count&DomainReplayDomainNull == 0 || count&domainReplayTimestampExact != 0) ||
+			seg && count != DomainReplaySeg ||
+			timestamp && count != domainReplayTimestampExact {
 			return nil, fmt.Errorf("stuntgres: native replay cell has no admitted provenance")
 		}
 		if timestamp {

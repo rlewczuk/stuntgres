@@ -93,7 +93,13 @@ func (c *Context) EvalXML2(n plan.InstalledXML2Expr) (value sqltype.Value, err e
 	}
 	var entry nativeRoutineEntry
 	configured := !n.Inline && !null && n.Procedure.Configuration != nil
-	invocation, err := c.prepareNativeRoutineEntry(&entry, configured, n.Info.RoutineReference, n.Info.RoutineRecipeReference, n.Info.RoutineBodyInputs(values[:len(n.Args)]))
+	invocation, err := c.prepareNativeRoutineEntry(
+		&entry,
+		configured,
+		n.Info.RoutineReference,
+		n.Info.RoutineRecipeReference,
+		n.Info.RoutineBodyInputs(values[:len(n.Args)]),
+	)
 	if err != nil {
 		return value, err
 	}
@@ -150,7 +156,11 @@ func (c *Context) EvalXML2(n plan.InstalledXML2Expr) (value sqltype.Value, err e
 	if err != nil {
 		return value, err
 	}
-	if n.Kernel == nil || !routine.SameRoutineDeclaration(inner, n.Kernel) || extension.XML2ProviderOf(inner) != extension.StockXML2 || inner.Origin.Declaration != member.Kernel || inner.Origin.Installation.Cohort != n.Procedure.Origin.Installation.Cohort {
+	if n.Kernel == nil ||
+		!routine.SameRoutineDeclaration(inner, n.Kernel) ||
+		extension.XML2ProviderOf(inner) != extension.StockXML2 ||
+		inner.Origin.Declaration != member.Kernel ||
+		inner.Origin.Installation.Cohort != n.Procedure.Origin.Installation.Cohort {
 		return value, fmt.Errorf("stuntgres: foreign xml2 declaration kernel")
 	}
 	if null {

@@ -65,7 +65,10 @@ func CallLocked(request functions.SequenceRequest, d *catalog.Relation, g *stora
 			return 0, err
 		}
 		if result < d.Sequence.Min || result > d.Sequence.Max {
-			return 0, sqlstate.New("22003", fmt.Sprintf(`setval: value %d is out of bounds for sequence "%s" (%d..%d)`, result, d.Name(), d.Sequence.Min, d.Sequence.Max))
+			return 0, sqlstate.New(
+				"22003",
+				fmt.Sprintf(`setval: value %d is out of bounds for sequence "%s" (%d..%d)`, result, d.Name(), d.Sequence.Min, d.Sequence.Max),
+			)
 		}
 		called := true
 		if request.HasCalled {

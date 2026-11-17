@@ -109,7 +109,11 @@ func DependencyObject(read catalog.Read, target ids.ObjectAddress, path []ids.Ob
 		text.WriteByte(')')
 		return text.String()
 	}
-	if d, ok := read.Find(base); ok && (base.ClassID == ids.TSDictionaryClassID || base.ClassID == ids.TSTemplateClassID || base.ClassID == ids.TSConfigurationClassID || base.ClassID == ids.TSParserClassID) {
+	if d, ok := read.Find(base); ok &&
+		(base.ClassID == ids.TSDictionaryClassID ||
+			base.ClassID == ids.TSTemplateClassID ||
+			base.ClassID == ids.TSConfigurationClassID ||
+			base.ClassID == ids.TSParserClassID) {
 		name := catalog.DependencyIdentifier(d.Name())
 		visible := path == nil
 		for _, ns := range path {

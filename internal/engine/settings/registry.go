@@ -54,8 +54,46 @@ func NewStartupRegistry(registered []Definition, startup Startup) Registry {
 }
 
 func newRegistry(registered []Definition, startup Startup) Registry {
-	groups := [...][]Definition{builtins, developerBuiltins, loggingBuiltins, plannerBuiltins, presetBuiltins, replicationBuiltins, resourceBuiltins, plannerCostBuiltins, plannerOtherBuiltins, geqoBuiltins, shortBuiltins, vacuumBuiltins, walBuiltins, pgStatStatementsDefinitions, registered}
-	r := Registry{defaults: &sessionDefaults{}, definitions: make(map[string]Definition, len(builtins)+len(developerBuiltins)+len(loggingBuiltins)+len(plannerBuiltins)+len(presetBuiltins)+len(replicationBuiltins)+len(resourceBuiltins)+len(plannerCostBuiltins)+len(plannerOtherBuiltins)+len(geqoBuiltins)+len(shortBuiltins)+len(vacuumBuiltins)+len(walBuiltins)+len(pgStatStatementsDefinitions)+len(registered))}
+	groups := [...][]Definition{
+		builtins,
+		developerBuiltins,
+		loggingBuiltins,
+		plannerBuiltins,
+		presetBuiltins,
+		replicationBuiltins,
+		resourceBuiltins,
+		plannerCostBuiltins,
+		plannerOtherBuiltins,
+		geqoBuiltins,
+		shortBuiltins,
+		vacuumBuiltins,
+		walBuiltins,
+		pgStatStatementsDefinitions,
+		registered,
+	}
+	r := Registry{
+		defaults: &sessionDefaults{},
+		definitions: make(
+			map[string]Definition,
+			len(builtins)+len(developerBuiltins)+len(loggingBuiltins)+len(plannerBuiltins)+len(presetBuiltins)+len(replicationBuiltins)+len(resourceBuiltins)+len(
+				plannerCostBuiltins,
+			)+len(
+				plannerOtherBuiltins,
+			)+len(
+				geqoBuiltins,
+			)+len(
+				shortBuiltins,
+			)+len(
+				vacuumBuiltins,
+			)+len(
+				walBuiltins,
+			)+len(
+				pgStatStatementsDefinitions,
+			)+len(
+				registered,
+			),
+		),
+	}
 	for i, list := range groups {
 		for _, d := range list {
 			if i < len(groups)-1 {

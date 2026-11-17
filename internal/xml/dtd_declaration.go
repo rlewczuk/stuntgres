@@ -300,7 +300,16 @@ func (p *parser) entityDeclaration() (name, value, publicID, systemID, notation 
 			table = p.dtdState.parameter
 		}
 		if table[name] == nil {
-			table[name] = &entity{name: name, value: value, publicID: publicID, systemID: systemID, notation: notation, external: external, parameter: parameter, unparsed: unparsed}
+			table[name] = &entity{
+				name:      name,
+				value:     value,
+				publicID:  publicID,
+				systemID:  systemID,
+				notation:  notation,
+				external:  external,
+				parameter: parameter,
+				unparsed:  unparsed,
+			}
 		} else {
 			p.dtdState.currentAdmitted = false
 		}

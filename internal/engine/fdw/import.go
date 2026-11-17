@@ -69,7 +69,19 @@ func importExpression(text string) (parser.Expr, error) {
 		return nil, fmt.Errorf("stuntgres: invalid imported expression")
 	}
 	selectStmt, ok := statements[0].(*parser.Select)
-	if !ok || len(selectStmt.Targets) != 1 || selectStmt.From != nil || selectStmt.Where != nil || selectStmt.With != nil || selectStmt.Set != nil || selectStmt.Into != nil || selectStmt.Order != nil || selectStmt.Bounds != nil || selectStmt.GroupBy != nil || selectStmt.Having != nil || len(selectStmt.Locking) != 0 || len(selectStmt.Windows) != 0 {
+	if !ok ||
+		len(selectStmt.Targets) != 1 ||
+		selectStmt.From != nil ||
+		selectStmt.Where != nil ||
+		selectStmt.With != nil ||
+		selectStmt.Set != nil ||
+		selectStmt.Into != nil ||
+		selectStmt.Order != nil ||
+		selectStmt.Bounds != nil ||
+		selectStmt.GroupBy != nil ||
+		selectStmt.Having != nil ||
+		len(selectStmt.Locking) != 0 ||
+		len(selectStmt.Windows) != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid imported expression")
 	}
 	return selectStmt.Targets[0], nil
@@ -89,7 +101,12 @@ func importedOptions(options []catalog.ForeignOption) []parser.ForeignOption {
 // Execution obtains the real methods before testing optional import support.
 // The stage observes the server, wrapper, selected mapping, handler and schema.
 // The engine runs the importer after releasing Engine.mu and replacementMu.
-func PlanImport(h Host, auth ddl.Authority, s *parser.ForeignDDL, restricted settings.RestrictedRelationKinds) (exec.ForeignHandlerSelection, ImportRequest, string, error) {
+func PlanImport(
+	h Host,
+	auth ddl.Authority,
+	s *parser.ForeignDDL,
+	restricted settings.RestrictedRelationKinds,
+) (exec.ForeignHandlerSelection, ImportRequest, string, error) {
 	view := h.AccessView(auth)
 	server, err := Find(view.Catalog, ids.ForeignServerClassID, s.Server.Text)
 	if err != nil {
@@ -124,7 +141,17 @@ func PlanImport(h Host, auth ddl.Authority, s *parser.ForeignDDL, restricted set
 	if err != nil {
 		return exec.ForeignHandlerSelection{}, ImportRequest{}, "", err
 	}
-	request := ImportRequest{RemoteSchema: s.RemoteSchema.Text, LocalSchema: s.LocalSchema.Text, Server: server.Name(), Role: role.Name, WrapperOptions: slices.Clone(wrapper.Options), ServerOptions: slices.Clone(server.Options), MappingPresent: mappingPresent, Options: options, Except: s.ImportExcept}
+	request := ImportRequest{
+		RemoteSchema:   s.RemoteSchema.Text,
+		LocalSchema:    s.LocalSchema.Text,
+		Server:         server.Name(),
+		Role:           role.Name,
+		WrapperOptions: slices.Clone(wrapper.Options),
+		ServerOptions:  slices.Clone(server.Options),
+		MappingPresent: mappingPresent,
+		Options:        options,
+		Except:         s.ImportExcept,
+	}
 	if mappingPresent {
 		request.MappingOptions = slices.Clone(mapping.Options)
 		h.AddDomainBase(mapping)
@@ -166,7 +193,15 @@ func ImportedTable(ctx context.Context, definition TableDefinition, s *parser.Fo
 	}
 	qualified := parser.ObjectName{Parts: []parser.Identifier{{Text: name.Schema}, {Text: name.Name}}}
 	table := &parser.CreateTable{Name: qualified, Persistence: parser.PersistencePermanent}
-	result := &parser.ForeignDDL{Action: "create", Kind: "table", Name: qualified, Table: table, Server: s.Server, Options: importedOptions(definition.Options), ColumnOptions: make(map[string][]parser.ForeignOption)}
+	result := &parser.ForeignDDL{
+		Action:        "create",
+		Kind:          "table",
+		Name:          qualified,
+		Table:         table,
+		Server:        s.Server,
+		Options:       importedOptions(definition.Options),
+		ColumnOptions: make(map[string][]parser.ForeignOption),
+	}
 	for _, column := range definition.Columns {
 		if _, err := functionName(catalog.ForeignFunctionName{Name: column.Name}); err != nil {
 			return nil, err

@@ -19,7 +19,14 @@ func Capabilities(ctx context.Context, read catalog.Read, relation *catalog.Rela
 	return relationCapabilities(ctx, read, relation, subset, leaf, nil)
 }
 
-func relationCapabilities(ctx context.Context, read catalog.Read, relation *catalog.Relation, subset []int32, leaf CapabilityLeaf, ancestry []ids.ObjectAddress) (uint32, error) {
+func relationCapabilities(
+	ctx context.Context,
+	read catalog.Read,
+	relation *catalog.Relation,
+	subset []int32,
+	leaf CapabilityLeaf,
+	ancestry []ids.ObjectAddress,
+) (uint32, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}

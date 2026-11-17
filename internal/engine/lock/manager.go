@@ -268,7 +268,13 @@ func (m *Manager) Register(ref ids.TxRef) (*Ticket, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	state := m.domains[ref.Domain()]
-	if state == nil || ref.ID() == 0 || ref.Epoch() == 0 || ref.Attachment() == nil || ref.Session().IsDetached() || ref.Session().Domain() != ref.Domain() || ref.Session().ID() == 0 && ref.Session().Private() == nil {
+	if state == nil ||
+		ref.ID() == 0 ||
+		ref.Epoch() == 0 ||
+		ref.Attachment() == nil ||
+		ref.Session().IsDetached() ||
+		ref.Session().Domain() != ref.Domain() ||
+		ref.Session().ID() == 0 && ref.Session().Private() == nil {
 		return nil, errors.New("stuntgres: invalid lock owner")
 	}
 	if state.retired {
@@ -522,7 +528,10 @@ func (m *Manager) settle(e *relationEntry, notify **relationRequest) {
 		}
 		if !blocked && !participantHeld {
 			for _, earlier := range remaining {
-				if r.ref.completion == nil && (r.ref.Row == 0 || r.mode != ForNoKeyUpdate) && !sameLockSession(earlier.ticket, r.ticket) && Conflicts(r.mode, earlier.mode) {
+				if r.ref.completion == nil &&
+					(r.ref.Row == 0 || r.mode != ForNoKeyUpdate) &&
+					!sameLockSession(earlier.ticket, r.ticket) &&
+					Conflicts(r.mode, earlier.mode) {
 					blocked = true
 					break
 				}
@@ -576,7 +585,14 @@ func (m *Manager) StartAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 	return m.startAcquire(ctx, t, ref, mode, policy, nil)
 }
 
-func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mode Mode, policy Policy, contribution *RelationContribution) (*relationRequest, error) {
+func (m *Manager) startAcquire(
+	ctx context.Context,
+	t *Ticket,
+	ref Resource,
+	mode Mode,
+	policy Policy,
+	contribution *RelationContribution,
+) (*relationRequest, error) {
 	if err := WaitError(ctx, policy, time.Time{}, time.Now()); err != nil {
 		return nil, err
 	}
@@ -597,8 +613,16 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 	roleSetting := ref.Kind == RoleSettingResource
 	databaseAdmission := t.persistent && m.databaseAdmissionResource(ref, mode)
 	if advisory {
-		if ref.Database != t.session.Domain() || ref.ObjectRef != (ids.ObjectRef{}) || ref.RoleTuple || ref.Name != (ids.NameKey{}) || ref.Row != 0 || ref.key != nil || ref.completion != nil || ref.DefaultClass != 0 ||
-			mode != AdvisoryShare && mode != AdvisoryExclusive || t.detached {
+		if ref.Database != t.session.Domain() ||
+			ref.ObjectRef != (ids.ObjectRef{}) ||
+			ref.RoleTuple ||
+			ref.Name != (ids.NameKey{}) ||
+			ref.Row != 0 ||
+			ref.key != nil ||
+			ref.completion != nil ||
+			ref.DefaultClass != 0 ||
+			mode != AdvisoryShare && mode != AdvisoryExclusive ||
+			t.detached {
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid advisory lock request")
 		}
@@ -609,7 +633,13 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 				return nil, ids.ErrCatalogReplaced
 			}
 		}
-	} else if t.persistent && !databaseAdmission || ref.Database != nil || !catalogACL && !roleSetting && ref.Kind != repairedTupleResource && (ref.Kind != OrdinaryResource || ref.High != 0 || ref.Low != 0 || ref.DefaultClass != 0) || ref.RoleTuple && (catalogACL || roleSetting || ref.Address.ClassID != ids.RoleClassID) {
+	} else if t.persistent && !databaseAdmission ||
+		ref.Database != nil ||
+		!catalogACL &&
+			!roleSetting &&
+			ref.Kind != repairedTupleResource &&
+			(ref.Kind != OrdinaryResource || ref.High != 0 || ref.Low != 0 || ref.DefaultClass != 0) ||
+		ref.RoleTuple && (catalogACL || roleSetting || ref.Address.ClassID != ids.RoleClassID) {
 		m.mu.Unlock()
 		return nil, errors.New("stuntgres: invalid ordinary lock resource")
 	}
@@ -638,22 +668,46 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 		validNamespace := key.Namespace.ClassID == ids.NamespaceClassID && key.Namespace.ObjectID != 0 && key.Namespace.SubID == 0
 		overloaded := key.ClassID == ids.ProcedureClassID || key.ClassID == ids.OperatorClassID
 		validSignature := overloaded || key.Signature == ""
-		validClass := (key.ClassID == ids.RelationClassID || key.ClassID == ids.TypeClassID || overloaded ||
-			key.ClassID == ids.StatisticExtClassID || key.ClassID == ids.CollationClassID || key.ClassID == ids.ConversionClassID ||
-			key.ClassID == ids.TSTemplateClassID || key.ClassID == ids.TSDictionaryClassID || key.ClassID == ids.TSConfigurationClassID || key.ClassID == ids.TSParserClassID) && validNamespace ||
+		validClass := (key.ClassID == ids.RelationClassID ||
+			key.ClassID == ids.TypeClassID ||
+			overloaded ||
+			key.ClassID == ids.StatisticExtClassID ||
+			key.ClassID == ids.CollationClassID ||
+			key.ClassID == ids.ConversionClassID ||
+			key.ClassID == ids.TSTemplateClassID ||
+			key.ClassID == ids.TSDictionaryClassID ||
+			key.ClassID == ids.TSConfigurationClassID ||
+			key.ClassID == ids.TSParserClassID) &&
+			validNamespace ||
 			key.ClassID == ids.NamespaceClassID && key.Namespace == (ids.ObjectAddress{}) ||
 			(key.ClassID == ids.CastClassID || key.ClassID == ids.TransformClassID) && key.Namespace == (ids.ObjectAddress{}) && validCatalogPairName(key.Name)
 		switch key.ClassID {
-		case ids.PublicationClassID, ids.AccessMethodClassID, ids.AccessMethodOperatorClassID, ids.AccessMethodProcedureClassID, ids.EventTriggerClassID, ids.LanguageClassID:
+		case ids.PublicationClassID,
+			ids.AccessMethodClassID,
+			ids.AccessMethodOperatorClassID,
+			ids.AccessMethodProcedureClassID,
+			ids.EventTriggerClassID,
+			ids.LanguageClassID:
 			validClass = key.Namespace == (ids.ObjectAddress{})
 		case ids.OperatorFamilyClassID, ids.OperatorClassCatalogID:
 			validClass = validNamespace
 			validSignature = key.Signature != ""
 		}
-		roleName := (key.ClassID == ids.RoleClassID || key.ClassID == ids.DatabaseClassID) && key.Namespace == (ids.ObjectAddress{}) && ref.Domain() == m.roleDomain && ref.Epoch == m.roleEpoch
-		subscriptionName := key.ClassID == ids.SubscriptionClassID && key.Namespace.ClassID == ids.DatabaseClassID && key.Namespace.ObjectID != 0 && key.Namespace.SubID == 0 && ref.Domain() == m.roleDomain && ref.Epoch == m.roleEpoch
+		roleName := (key.ClassID == ids.RoleClassID || key.ClassID == ids.DatabaseClassID) &&
+			key.Namespace == (ids.ObjectAddress{}) &&
+			ref.Domain() == m.roleDomain &&
+			ref.Epoch == m.roleEpoch
+		subscriptionName := key.ClassID == ids.SubscriptionClassID &&
+			key.Namespace.ClassID == ids.DatabaseClassID &&
+			key.Namespace.ObjectID != 0 &&
+			key.Namespace.SubID == 0 &&
+			ref.Domain() == m.roleDomain &&
+			ref.Epoch == m.roleEpoch
 		parameterName := key.ClassID == ids.ParameterClassID && key.Namespace == (ids.ObjectAddress{}) && ref.Domain() == m.roleDomain && ref.Epoch == m.roleEpoch
-		originName := key.ClassID == ids.ReplicationOriginClassID && key.Namespace == (ids.ObjectAddress{}) && ref.Domain() == m.roleDomain && ref.Epoch == m.roleEpoch
+		originName := key.ClassID == ids.ReplicationOriginClassID &&
+			key.Namespace == (ids.ObjectAddress{}) &&
+			ref.Domain() == m.roleDomain &&
+			ref.Epoch == m.roleEpoch
 		localName := validClass && ref.Domain() == t.ref.Domain() && ref.Epoch == t.ref.Epoch()
 		if (!localName && !roleName && !subscriptionName && !parameterName && !originName) || key.Name == "" && !originName || !validSignature ||
 			ref.Address != key.Namespace || ref.RoleTuple || ref.Row != 0 || ref.key != nil || ref.completion != nil || mode != AccessExclusive {
@@ -662,7 +716,14 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 		}
 	} else if ref.completion != nil {
 		owner := ref.completion
-		if mode != TransactionCompletion || owner == t || owner.manager != m || owner.persistent || ref.ObjectRef != (ids.ObjectRef{}) || ref.RoleTuple || ref.Row != 0 || ref.key != nil {
+		if mode != TransactionCompletion ||
+			owner == t ||
+			owner.manager != m ||
+			owner.persistent ||
+			ref.ObjectRef != (ids.ObjectRef{}) ||
+			ref.RoleTuple ||
+			ref.Row != 0 ||
+			ref.key != nil {
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid transaction completion request")
 		}
@@ -674,8 +735,18 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 			m.mu.Unlock()
 			return nil, nil
 		}
-	} else if ref.Address.ClassID == ids.DatabaseClassID || ref.Address.ClassID == ids.TablespaceClassID || ref.Address.ClassID == ids.SubscriptionClassID || ref.Address.ClassID == ids.ReplicationOriginClassID {
-		if ref.Domain() != m.roleDomain || ref.Epoch != m.roleEpoch || ref.Address.ObjectID == 0 || ref.Address.SubID != 0 || ref.RoleTuple || ref.Row != 0 || ref.key != nil || mode != AccessShare && mode != AccessExclusive && (ref.Address.ClassID != ids.DatabaseClassID || mode != Share && mode != RowExclusive) ||
+	} else if ref.Address.ClassID == ids.DatabaseClassID ||
+		ref.Address.ClassID == ids.TablespaceClassID ||
+		ref.Address.ClassID == ids.SubscriptionClassID ||
+		ref.Address.ClassID == ids.ReplicationOriginClassID {
+		if ref.Domain() != m.roleDomain ||
+			ref.Epoch != m.roleEpoch ||
+			ref.Address.ObjectID == 0 ||
+			ref.Address.SubID != 0 ||
+			ref.RoleTuple ||
+			ref.Row != 0 ||
+			ref.key != nil ||
+			mode != AccessShare && mode != AccessExclusive && (ref.Address.ClassID != ids.DatabaseClassID || mode != Share && mode != RowExclusive) ||
 			ref.Address.ClassID == ids.ReplicationOriginClassID && ref.Address.ObjectID >= 65535 {
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid shared catalog object lock request")
@@ -698,25 +769,65 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid procedure lock request")
 		}
-	} else if ref.Address.ClassID == ids.AccessMethodClassID || ref.Address.ClassID == ids.OperatorFamilyClassID || ref.Address.ClassID == ids.OperatorClassCatalogID {
-		if ref.Domain() != t.ref.Domain() || ref.Epoch != t.ref.Epoch() || ref.Address.SubID != 0 || ref.Address.ObjectID == 0 || ref.Row != 0 || ref.key != nil || mode != AccessShare && mode != AccessExclusive {
+	} else if ref.Address.ClassID == ids.AccessMethodClassID ||
+		ref.Address.ClassID == ids.OperatorFamilyClassID ||
+		ref.Address.ClassID == ids.OperatorClassCatalogID {
+		if ref.Domain() != t.ref.Domain() ||
+			ref.Epoch != t.ref.Epoch() ||
+			ref.Address.SubID != 0 ||
+			ref.Address.ObjectID == 0 ||
+			ref.Row != 0 ||
+			ref.key != nil ||
+			mode != AccessShare && mode != AccessExclusive {
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid definition object lock request")
 		}
 	} else if ref.Address.ClassID == ids.TypeClassID {
-		if ref.Domain() != t.ref.Domain() || ref.Epoch != t.ref.Epoch() || ref.Address.SubID != 0 || ref.Address.ObjectID == 0 || ref.Row != 0 || ref.key != nil || mode != TypeExclusive {
+		if ref.Domain() != t.ref.Domain() ||
+			ref.Epoch != t.ref.Epoch() ||
+			ref.Address.SubID != 0 ||
+			ref.Address.ObjectID == 0 ||
+			ref.Row != 0 ||
+			ref.key != nil ||
+			mode != TypeExclusive {
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid type lock request")
 		}
-	} else if ref.Address.ClassID == ids.StatisticExtClassID || ref.Address.ClassID == ids.CollationClassID || ref.Address.ClassID == ids.ConversionClassID ||
-		ref.Address.ClassID == ids.PublicationClassID || ref.Address.ClassID == ids.LargeObjectClassID || ref.Address.ClassID == ids.CastClassID || ref.Address.ClassID == ids.TransformClassID || ref.Address.ClassID == ids.EventTriggerClassID || ref.Address.ClassID == ids.LanguageClassID ||
-		ref.Address.ClassID == ids.TSTemplateClassID || ref.Address.ClassID == ids.TSDictionaryClassID || ref.Address.ClassID == ids.TSConfigurationClassID || ref.Address.ClassID == ids.TSParserClassID {
+	} else if ref.Address.ClassID == ids.StatisticExtClassID ||
+		ref.Address.ClassID == ids.CollationClassID ||
+		ref.Address.ClassID == ids.ConversionClassID ||
+		ref.Address.ClassID == ids.PublicationClassID ||
+		ref.Address.ClassID == ids.LargeObjectClassID ||
+		ref.Address.ClassID == ids.CastClassID ||
+		ref.Address.ClassID == ids.TransformClassID ||
+		ref.Address.ClassID == ids.EventTriggerClassID ||
+		ref.Address.ClassID == ids.LanguageClassID ||
+		ref.Address.ClassID == ids.TSTemplateClassID ||
+		ref.Address.ClassID == ids.TSDictionaryClassID ||
+		ref.Address.ClassID == ids.TSConfigurationClassID ||
+		ref.Address.ClassID == ids.TSParserClassID {
 		if ref.Domain() != t.ref.Domain() || ref.Epoch != t.ref.Epoch() || ref.Address.SubID != 0 || ref.Address.ObjectID == 0 ||
 			ref.RoleTuple || ref.Row != 0 || ref.key != nil || mode != AccessShare && mode != AccessExclusive {
 			m.mu.Unlock()
 			return nil, errors.New("stuntgres: invalid definition lock request")
 		}
-	} else if ref.Domain() != t.ref.Domain() || ref.Epoch != t.ref.Epoch() || ref.Address.ClassID != ids.RelationClassID || ref.Address.SubID != 0 || ref.Address.ObjectID == 0 || (ref.key != nil && (ref.Row != 0 || mode != UniqueClaim || ref.key.bucket.ObjectRef != ref.ObjectRef)) || (ref.key == nil && ((ref.Row != 0 && mode != ForUpdate && mode != ForNoKeyUpdate && mode != ForKeyShare && mode != ForShare) || (ref.Row == 0 && mode != AccessShare && mode != RowExclusive && mode != AccessExclusive && mode != ShareUpdateExclusive && mode != ShareRowExclusive && mode != RowShare && mode != Share && mode != Exclusive))) {
+	} else if ref.Domain() != t.ref.Domain() ||
+		ref.Epoch != t.ref.Epoch() ||
+		ref.Address.ClassID != ids.RelationClassID ||
+		ref.Address.SubID != 0 ||
+		ref.Address.ObjectID == 0 ||
+		(ref.key != nil && (ref.Row != 0 || mode != UniqueClaim || ref.key.bucket.ObjectRef != ref.ObjectRef)) ||
+		(ref.key == nil &&
+			((ref.Row != 0 && mode != ForUpdate && mode != ForNoKeyUpdate && mode != ForKeyShare && mode != ForShare) ||
+				(ref.Row == 0 &&
+					mode != AccessShare &&
+					mode != RowExclusive &&
+					mode != AccessExclusive &&
+					mode != ShareUpdateExclusive &&
+					mode != ShareRowExclusive &&
+					mode != RowShare &&
+					mode != Share &&
+					mode != Exclusive))) {
 		m.mu.Unlock()
 		return nil, errors.New("stuntgres: invalid relation lock request")
 	}
@@ -751,7 +862,11 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 	// UPDATE blocked by KEY SHARE; actual granted tuple modes still conflict.
 	if eligible && e.holders[t].Mode == 0 && !participantHeld {
 		for _, earlier := range e.pending {
-			if ref.completion == nil && (ref.Row == 0 || mode != ForNoKeyUpdate) && !earlier.terminal && !sameLockSession(earlier.ticket, t) && Conflicts(mode, earlier.mode) {
+			if ref.completion == nil &&
+				(ref.Row == 0 || mode != ForNoKeyUpdate) &&
+				!earlier.terminal &&
+				!sameLockSession(earlier.ticket, t) &&
+				Conflicts(mode, earlier.mode) {
 				eligible = false
 				break
 			}
@@ -785,7 +900,17 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 		provenance = policy.Provenance
 		m.owners[provenance].resources[ref] = struct{}{}
 	}
-	r := &relationRequest{ticket: t, provenance: provenance, ctx: ctx, mode: mode, contribution: contribution, done: make(chan struct{}), policy: policy, ref: ref, entry: e}
+	r := &relationRequest{
+		ticket:       t,
+		provenance:   provenance,
+		ctx:          ctx,
+		mode:         mode,
+		contribution: contribution,
+		done:         make(chan struct{}),
+		policy:       policy,
+		ref:          ref,
+		entry:        e,
+	}
 	r.statisticsCounts = atomic.LoadUint32(&t.statisticsCounts) != 0
 	if policy.Timeout > 0 {
 		r.deadline = time.Now().Add(policy.Timeout)
@@ -885,7 +1010,9 @@ func (m *Manager) Fence(domain *ids.Domain, epoch ids.CatalogEpoch) {
 		}
 		m.retireMultiXactsLocked(domain)
 		for ref, entry := range m.entries {
-			if (ref.Kind == OrdinaryResource || ref.Kind == repairedTupleResource || ref.Kind == CatalogACLResource || ref.Kind == defaultACLResource) && ref.Domain() == domain && ref.Epoch < epoch {
+			if (ref.Kind == OrdinaryResource || ref.Kind == repairedTupleResource || ref.Kind == CatalogACLResource || ref.Kind == defaultACLResource) &&
+				ref.Domain() == domain &&
+				ref.Epoch < epoch {
 				for _, request := range entry.pending {
 					if !request.terminal {
 						terminalRequest(request, ids.ErrCatalogReplaced, &notify)

@@ -26,7 +26,10 @@ func findOperatorClass(h ddl.Host, auth ddl.Authority, name parser.ObjectName, m
 			return d, nil
 		}
 	}
-	return nil, familyError("42704", fmt.Sprintf(`operator class "%s" does not exist for access method "%s"`, catalog.ObjectNameText(name), familyMethodName(h.AccessView(auth).Catalog, method)))
+	return nil, familyError(
+		"42704",
+		fmt.Sprintf(`operator class "%s" does not exist for access method "%s"`, catalog.ObjectNameText(name), familyMethodName(h.AccessView(auth).Catalog, method)),
+	)
 }
 func classOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.OperatorClass) error {
 	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {

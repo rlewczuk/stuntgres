@@ -69,7 +69,10 @@ func bindGinMaintenance(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+		arg, err = b.CoerceArgument(
+			Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+			CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -78,7 +81,12 @@ func bindGinMaintenance(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	properties := expr.MergeProperties(expr.Properties{Volatility: expr.Volatile}, arg.Properties())
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Int8).Usage(), raw.Pos, properties), GinMaintenanceRoutineProvider, "gin_clean_pending_list", sqltype.Regclass)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Int8).Usage(), raw.Pos, properties),
+		GinMaintenanceRoutineProvider,
+		"gin_clean_pending_list",
+		sqltype.Regclass,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +146,10 @@ func (n GinMaintenanceCall) Validate() error {
 	if u.Type == nil || u.Type.ID() != sqltype.Int8 || u != u.Type.Usage() {
 		return fmt.Errorf("stuntgres: invalid GIN pending-list cleanup result")
 	}
-	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != sqltype.Regclass || n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() {
+	if n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.Regclass ||
+		n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() {
 		return fmt.Errorf("stuntgres: invalid GIN pending-list cleanup operand")
 	}
 	if n.Properties() != expr.MergeProperties(expr.Properties{Volatility: expr.Volatile}, n.Arg.Properties()) {
@@ -158,7 +169,14 @@ func (n GinMaintenanceCall) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "GinMaintenance", Inputs: n.Children(), Form: expr.FormCall, Name: "gin_clean_pending_list", Quote: expr.QuoteOnRequest, Args: []expr.RenderArg{{Expr: n.Arg}}}, nil
+	return expr.Rendering{
+		Tree:   "GinMaintenance",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   "gin_clean_pending_list",
+		Quote:  expr.QuoteOnRequest,
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+	}, nil
 }
 func (n GinMaintenanceCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if err := n.Validate(); err != nil {

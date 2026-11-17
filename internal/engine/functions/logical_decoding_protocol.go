@@ -15,7 +15,12 @@ func (LogicalDecoding) SourceAllowed() (bool, bool)             { return true, t
 func (n LogicalDecoding) Children() []expr.Expr                 { return slices.Clone(n.Args) }
 func (n LogicalDecoding) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(LogicalDecoding)
-	return ok && n.Kind == o.Kind && n.Variadic == o.Variadic && slices.Equal(n.Slots, o.Slots) && slices.Equal(n.Labels, o.Labels) && n.ResultUsage() == o.ResultUsage()
+	return ok &&
+		n.Kind == o.Kind &&
+		n.Variadic == o.Variadic &&
+		slices.Equal(n.Slots, o.Slots) &&
+		slices.Equal(n.Labels, o.Labels) &&
+		n.ResultUsage() == o.ResultUsage()
 }
 func (n LogicalDecoding) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(LogicalDecoding)
@@ -63,7 +68,14 @@ func (n LogicalDecoding) Render() (expr.Rendering, error) {
 			args[i].Label = n.Labels[i]
 		}
 	}
-	return expr.Rendering{Tree: "LogicalDecoding", Inputs: n.Children(), Form: expr.FormCall, Name: logicalDecodingNames[n.Kind], Args: args, Variadic: n.Variadic}, nil
+	return expr.Rendering{
+		Tree:     "LogicalDecoding",
+		Inputs:   n.Children(),
+		Form:     expr.FormCall,
+		Name:     logicalDecodingNames[n.Kind],
+		Args:     args,
+		Variadic: n.Variadic,
+	}, nil
 }
 func (n LogicalDecoding) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

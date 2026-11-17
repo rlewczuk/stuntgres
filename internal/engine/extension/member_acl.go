@@ -56,7 +56,11 @@ func validateMemberACL(acl *MemberACL) error {
 	seen := map[key]bool{}
 	for _, grant := range acl.Entries {
 		k := key{grant.Grantor, grant.Grantee, grant.Public}
-		if grant.Grantor == "" || grant.Public && (grant.Grantee != "" || grant.GrantOptions != 0) || !grant.Public && grant.Grantee == "" || grant.GrantOptions & ^grant.Privileges != 0 || seen[k] {
+		if grant.Grantor == "" ||
+			grant.Public && (grant.Grantee != "" || grant.GrantOptions != 0) ||
+			!grant.Public && grant.Grantee == "" ||
+			grant.GrantOptions & ^grant.Privileges != 0 ||
+			seen[k] {
 			return invalid()
 		}
 		seen[k] = true
@@ -117,7 +121,12 @@ func restoreMemberACL(roles authorization.Read, encoded *MemberACL) (authorizati
 		if !ok {
 			return out, fmt.Errorf("stuntgres: extension ACL grantor %q does not exist", grant.Grantor)
 		}
-		entry := authorization.ACLEntry{Grantor: grantor.Ref, Grantee: authorization.ACLGrantee{Public: grant.Public}, Privileges: grant.Privileges, GrantOptions: grant.GrantOptions}
+		entry := authorization.ACLEntry{
+			Grantor:      grantor.Ref,
+			Grantee:      authorization.ACLGrantee{Public: grant.Public},
+			Privileges:   grant.Privileges,
+			GrantOptions: grant.GrantOptions,
+		}
 		if !grant.Public {
 			grantee, ok := roles.Lookup(grant.Grantee)
 			if !ok {

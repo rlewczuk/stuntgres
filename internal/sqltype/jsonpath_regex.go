@@ -26,7 +26,14 @@ func validateJSONPathRegex(ctx context.Context, pattern, flags string) (uint8, e
 	if bits&8 != 0 {
 		return 0, sqlstate.SoftInputError(sqlstate.New("0A000", `XQuery "x" flag (expanded regular expressions) is not implemented`))
 	}
-	_, err := compilePGRegexBudget(ctx, pattern, PGRegexOptions{CaseInsensitive: bits&1 != 0}, CollationRef{ID: 100, Derivation: Default}, pgRegexMemoryLimit, true)
+	_, err := compilePGRegexBudget(
+		ctx,
+		pattern,
+		PGRegexOptions{CaseInsensitive: bits&1 != 0},
+		CollationRef{ID: 100, Derivation: Default},
+		pgRegexMemoryLimit,
+		true,
+	)
 	if err != nil {
 		// This validation-only compiler phase owns pg_regcomp-style syntax
 		// failures; cancellation and other compiler errors keep their identity.

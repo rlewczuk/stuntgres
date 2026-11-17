@@ -44,7 +44,13 @@ type SegIntervalPlan struct {
 }
 
 func BindSegInterval(op SegIntervalOperation, result, left, right Usage) (SegIntervalPlan, error) {
-	if op.Routine() == "" || !left.Type.IsSeg() || left != left.Type.Usage() || right != left || result.Type == nil || result.Type.ID() != Bool || result != result.Type.Usage() {
+	if op.Routine() == "" ||
+		!left.Type.IsSeg() ||
+		left != left.Type.Usage() ||
+		right != left ||
+		result.Type == nil ||
+		result.Type.ID() != Bool ||
+		result != result.Type.Usage() {
 		return SegIntervalPlan{}, fmt.Errorf("invalid seg interval signature")
 	}
 	return SegIntervalPlan{op, left.Type, result.Type}, nil
@@ -80,7 +86,12 @@ func (p SegIntervalPlan) Evaluate(ctx context.Context, values [2]Value) (Value, 
 	case SegOverRight:
 		result = a >= c
 	case SegSame:
-		result = a == c && b == d && x.LowerDigits == y.LowerDigits && x.UpperDigits == y.UpperDigits && x.LowerMarker == y.LowerMarker && x.UpperMarker == y.UpperMarker
+		result = a == c &&
+			b == d &&
+			x.LowerDigits == y.LowerDigits &&
+			x.UpperDigits == y.UpperDigits &&
+			x.LowerMarker == y.LowerMarker &&
+			x.UpperMarker == y.UpperMarker
 	case SegOverlap:
 		// Keep the released OR: uncertainty input can produce inverted endpoints.
 		result = b >= d && a <= d || d >= b && c <= b

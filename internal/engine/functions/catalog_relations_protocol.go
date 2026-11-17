@@ -25,7 +25,14 @@ func (n CatalogUserName) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "CatalogUserName", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_get_userbyid", Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   "CatalogUserName",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   "pg_get_userbyid",
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+		Replay: expr.Replay{CatalogSnapshot: true},
+	}, nil
 }
 func (n CatalogForeignKeys) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

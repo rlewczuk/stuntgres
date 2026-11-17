@@ -72,5 +72,11 @@ func (b *Binder) bindLogical(raw parser.LogicalExpr, context ExpressionContext) 
 			}
 		}
 	}
-	return plan.LogicalExpr{Info: b.Info(b.Type(sqltype.Bool).Usage(), pos, properties), Op: raw.Op, Left: left, Right: right, QueryRight: b.Query.NextQueryFrame != queryFrame}, nil
+	return plan.LogicalExpr{
+		Info:       b.Info(b.Type(sqltype.Bool).Usage(), pos, properties),
+		Op:         raw.Op,
+		Left:       left,
+		Right:      right,
+		QueryRight: b.Query.NextQueryFrame != queryFrame,
+	}, nil
 }

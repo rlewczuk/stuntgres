@@ -31,7 +31,13 @@ func ValidateTablespaceLocation(location string) (string, error) {
 // The existing flag is a lookup result, not a tablespace publication facility.
 func ValidateTablespaceName(name string, existing bool) error {
 	if strings.HasPrefix(name, "pg_") {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42939", Message: "unacceptable tablespace name \"" + name + "\"", Detail: "The prefix \"pg_\" is reserved for system tablespaces."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42939",
+			Message:             "unacceptable tablespace name \"" + name + "\"",
+			Detail:              "The prefix \"pg_\" is reserved for system tablespaces.",
+		}
 	}
 	if existing {
 		return sqlstate.New("42710", "tablespace \""+name+"\" already exists")

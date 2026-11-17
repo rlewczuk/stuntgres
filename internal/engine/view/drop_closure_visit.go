@@ -83,7 +83,17 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 		// Returning from an owner's own member must not grant that owner's
 		// incoming NORMAL edge automatic deletion permission.
 		if !dc.seen[owner] {
-			direct = append(direct, table.DomainDependency{Address: owner, Target: target, Root: root, OID: owner.ObjectID, Automatic: true, Label: stored.DependencyObject(dc.base, owner, dc.path)})
+			direct = append(
+				direct,
+				table.DomainDependency{
+					Address:   owner,
+					Target:    target,
+					Root:      root,
+					OID:       owner.ObjectID,
+					Automatic: true,
+					Label:     stored.DependencyObject(dc.base, owner, dc.path),
+				},
+			)
 		}
 	}
 	if err := dc.visitDescriptors(target, root, &direct, columnTraversal); err != nil {
@@ -186,7 +196,11 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 		// pretending that physical removal has happened. Keep walking those
 		// identities to discover external consumers. Owned indexes remain
 		// explicit AUTO carriers for planning and ordinary grants.
-		ownedIndex := edge.Automatic && edge.Relation != nil && edge.Relation.SQLIndex != nil && edge.Relation.SQLIndex.Parent.ClassID == target.ClassID && edge.Relation.SQLIndex.Parent.ObjectID == target.ObjectID
+		ownedIndex := edge.Automatic &&
+			edge.Relation != nil &&
+			edge.Relation.SQLIndex != nil &&
+			edge.Relation.SQLIndex.Parent.ClassID == target.ClassID &&
+			edge.Relation.SQLIndex.Parent.ObjectID == target.ObjectID
 		if !dc.r.Removed(owner) && !dc.seen[owner] || ownedIndex {
 			slot = len(dc.result)
 			dc.resultSlots[edge.Address] = slot
@@ -198,7 +212,18 @@ func (dc *dropClosure) visit(target, root ids.ObjectAddress) error {
 				return err
 			}
 		}
-		if edge.Address.ClassID == 2620 || edge.Address.ClassID == ids.OperatorClassCatalogID || edge.Address.ClassID == ids.OperatorFamilyClassID || edge.Address.ClassID == ids.TypeClassID || edge.Address.ClassID == ids.RelationClassID || edge.Address.ClassID == ids.ExtensionClassID || edge.Address.ClassID == ids.ProcedureClassID || edge.Address.ClassID == ids.TSTemplateClassID || edge.Address.ClassID == ids.TSDictionaryClassID || edge.Address.ClassID == ids.ForeignWrapperClassID || edge.Address.ClassID == ids.ForeignServerClassID || edge.Address.ClassID == ids.ForeignMappingClassID {
+		if edge.Address.ClassID == 2620 ||
+			edge.Address.ClassID == ids.OperatorClassCatalogID ||
+			edge.Address.ClassID == ids.OperatorFamilyClassID ||
+			edge.Address.ClassID == ids.TypeClassID ||
+			edge.Address.ClassID == ids.RelationClassID ||
+			edge.Address.ClassID == ids.ExtensionClassID ||
+			edge.Address.ClassID == ids.ProcedureClassID ||
+			edge.Address.ClassID == ids.TSTemplateClassID ||
+			edge.Address.ClassID == ids.TSDictionaryClassID ||
+			edge.Address.ClassID == ids.ForeignWrapperClassID ||
+			edge.Address.ClassID == ids.ForeignServerClassID ||
+			edge.Address.ClassID == ids.ForeignMappingClassID {
 			if err := dc.visit(edge.Address, root); err != nil {
 				return err
 			}

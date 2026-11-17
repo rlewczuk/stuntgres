@@ -65,7 +65,12 @@ func bindMACUnary(b Binder, raw parser.FunctionExpr, name string, arg expr.Expr)
 	if name == "macaddr8_set7bit" {
 		result, formal = b.Type(sqltype.Macaddr8), sqltype.Macaddr8
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(result.Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Immutable}, arg.Properties())), NetworkRoutineProvider, name, formal)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(result.Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Immutable}, arg.Properties())),
+		NetworkRoutineProvider,
+		name,
+		formal,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +78,11 @@ func bindMACUnary(b Binder, raw parser.FunctionExpr, name string, arg expr.Expr)
 }
 
 func newMACUnary(info expr.Info, name string, arg expr.Expr) (MACUnary, error) {
-	if arg == nil || info.Usage.Type == nil || info.Usage != info.Usage.Type.Usage() || arg.ResultUsage().Type == nil || arg.ResultUsage() != arg.ResultUsage().Type.Usage() {
+	if arg == nil ||
+		info.Usage.Type == nil ||
+		info.Usage != info.Usage.Type.Usage() ||
+		arg.ResultUsage().Type == nil ||
+		arg.ResultUsage() != arg.ResultUsage().Type.Usage() {
 		return MACUnary{}, fmt.Errorf("stuntgres: invalid MAC function operands")
 	}
 	kind := sqltype.MACTrunc

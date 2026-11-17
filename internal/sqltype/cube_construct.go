@@ -30,7 +30,13 @@ const (
 )
 
 func cubeConstructionLimit(message string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "54000", Message: message, Detail: "A cube cannot have more than 100 dimensions."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "54000",
+		Message:             message,
+		Detail:              "A cube cannot have more than 100 dimensions.",
+	}
 }
 
 // CubeDimensionCount validates the payload and reads its stored dimension

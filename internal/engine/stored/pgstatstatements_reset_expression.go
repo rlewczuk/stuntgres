@@ -68,7 +68,13 @@ func ValidateInstalledPgStatStatementsReset(n plan.InstalledPgStatStatementsRese
 
 // Render only written operands, preserving their order and named notation.
 // Omitted defaults remain the genuine procedure's default recipe.
-func pgStatStatementsResetCallSQL(n plan.InstalledPgStatStatementsResetExpr, proc *catalog.Procedure, name string, identifier func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pgStatStatementsResetCallSQL(
+	n plan.InstalledPgStatStatementsResetExpr,
+	proc *catalog.Procedure,
+	name string,
+	identifier func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	var args [4]string
 	for i := range n.WrittenCount {
 		slot := n.Order[i]

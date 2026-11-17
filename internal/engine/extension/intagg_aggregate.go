@@ -8,7 +8,14 @@ import (
 )
 
 func intaggDefinition(function, transition, final ids.OID) catalog.AggregateDefinition {
-	return catalog.AggregateDefinition{Function: function, Kind: "n", Functions: [8]ids.OID{transition, final}, FinalModify: "r", MovingFinalModify: "r", TransitionType: 2281}
+	return catalog.AggregateDefinition{
+		Function:          function,
+		Kind:              "n",
+		Functions:         [8]ids.OID{transition, final},
+		FinalModify:       "r",
+		MovingFinalModify: "r",
+		TransitionType:    2281,
+	}
 }
 
 func validateOwnedAggregate(view catalog.Read, proc *catalog.Procedure) error {
@@ -36,7 +43,11 @@ func validateOwnedAggregate(view catalog.Read, proc *catalog.Procedure) error {
 			return invalid()
 		}
 		current, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: helper.ID})
-		if !ok || current.Origin == nil || current.Origin.Installation != origin.Installation || current.Origin.Declaration != i || current.Implementation != StockIntagg {
+		if !ok ||
+			current.Origin == nil ||
+			current.Origin.Installation != origin.Installation ||
+			current.Origin.Declaration != i ||
+			current.Implementation != StockIntagg {
 			return invalid()
 		}
 		if _, err := ProcedureSymbol(view, current); err != nil {

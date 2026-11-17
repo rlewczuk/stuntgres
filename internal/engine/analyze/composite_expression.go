@@ -47,7 +47,11 @@ func (b *Binder) BindRow(raw parser.RowExpr, target sqltype.Usage, mode sqltype.
 				if node.ResultUsage().Type.BaseType().IsComposite() {
 					location = node.SourcePosition()
 				}
-				return nil, b.rowCoercionError(target, location, fmt.Sprintf("Cannot cast type %s to %s in column %d.", b.DiagnosticTypeName(node.ResultUsage().Type), b.DiagnosticTypeName(expected.Type), i+1))
+				return nil, b.rowCoercionError(
+					target,
+					location,
+					fmt.Sprintf("Cannot cast type %s to %s in column %d.", b.DiagnosticTypeName(node.ResultUsage().Type), b.DiagnosticTypeName(expected.Type), i+1),
+				)
 			}
 			return nil, err
 		}
@@ -76,7 +80,16 @@ func (b *Binder) BindRow(raw parser.RowExpr, target sqltype.Usage, mode sqltype.
 					if field.ResultUsage().Type.BaseType().IsComposite() {
 						location = field.SourcePosition()
 					}
-					return nil, b.rowCoercionError(target, location, fmt.Sprintf("Cannot cast type %s to %s in column %d.", b.DiagnosticTypeName(field.ResultUsage().Type), b.DiagnosticTypeName(target.Type.BaseType().CompositeMember(i).Usage.Type), i+1))
+					return nil, b.rowCoercionError(
+						target,
+						location,
+						fmt.Sprintf(
+							"Cannot cast type %s to %s in column %d.",
+							b.DiagnosticTypeName(field.ResultUsage().Type),
+							b.DiagnosticTypeName(target.Type.BaseType().CompositeMember(i).Usage.Type),
+							i+1,
+						),
+					)
 				}
 				return nil, err
 			}
@@ -153,7 +166,16 @@ func (b *Binder) assignCompositeMember(node expr.Expr, target sqltype.Usage, mod
 			fields[i], err = b.assignCompositeMember(child, target.Type.BaseType().CompositeMember(i).Usage, mode, pos)
 			if err != nil {
 				if d, ok := err.(*sqlstate.Error); ok && d.Code == "42804" {
-					return nil, b.rowCoercionError(target, child.SourcePosition(), fmt.Sprintf("Cannot cast type %s to %s in column %d.", b.DiagnosticTypeName(child.ResultUsage().Type), b.DiagnosticTypeName(target.Type.BaseType().CompositeMember(i).Usage.Type), i+1))
+					return nil, b.rowCoercionError(
+						target,
+						child.SourcePosition(),
+						fmt.Sprintf(
+							"Cannot cast type %s to %s in column %d.",
+							b.DiagnosticTypeName(child.ResultUsage().Type),
+							b.DiagnosticTypeName(target.Type.BaseType().CompositeMember(i).Usage.Type),
+							i+1,
+						),
+					)
 				}
 				return nil, err
 			}
@@ -168,7 +190,13 @@ func (b *Binder) assignCompositeMember(node expr.Expr, target sqltype.Usage, mod
 	if err != nil {
 		return node, err
 	}
-	return plan.CoercionExpr{Info: b.Info(target, node.SourcePosition(), CoercionProperties(node, coercionPlan)), Child: node, Plan: coercionPlan, Mode: mode, SyntheticConstructorElement: true}, nil
+	return plan.CoercionExpr{
+		Info:                        b.Info(target, node.SourcePosition(), CoercionProperties(node, coercionPlan)),
+		Child:                       node,
+		Plan:                        coercionPlan,
+		Mode:                        mode,
+		SyntheticConstructorElement: true,
+	}, nil
 }
 func (b *Binder) SelectCompositeField(base expr.Expr, name string, pos parser.Position) (expr.Expr, error) {
 	typ := base.ResultUsage().Type
@@ -177,7 +205,11 @@ func (b *Binder) SelectCompositeField(base expr.Expr, name string, pos parser.Po
 	}
 	shape := typ.BaseType()
 	if !shape.IsComposite() {
-		return nil, expr.ErrorAt("42809", fmt.Sprintf("column notation .%s applied to type %s, which is not a composite type", name, b.DiagnosticTypeName(typ)), base.SourcePosition())
+		return nil, expr.ErrorAt(
+			"42809",
+			fmt.Sprintf("column notation .%s applied to type %s, which is not a composite type", name, b.DiagnosticTypeName(typ)),
+			base.SourcePosition(),
+		)
 	}
 	index, found, err := compositeFieldIndex(base, name, pos)
 	if err != nil {
@@ -292,7 +324,9 @@ func (b *Binder) bindField(raw parser.FieldExpr) (expr.Expr, error) {
 		return b.RetainedCompositeField(base, key, captured, raw.Pos)
 	}
 	node, err := b.SelectCompositeField(base, raw.Field.Text, raw.Pos)
-	if diagnostic, ok := err.(*sqlstate.Error); ok && (diagnostic.Code == "42703" || diagnostic.Code == "42809") && functions.NullCountFunctionKind(raw.Field.Text) != 0 {
+	if diagnostic, ok := err.(*sqlstate.Error); ok &&
+		(diagnostic.Code == "42703" || diagnostic.Code == "42809") &&
+		functions.NullCountFunctionKind(raw.Field.Text) != 0 {
 		return b.bindDotBuiltin(raw, key)
 	}
 	if field, ok := node.(plan.FieldExpr); err == nil && ok {
@@ -335,7 +369,12 @@ func (b *Binder) ExpandComposite(raw parser.FieldExpr) (plan.CompositeExpansionB
 	} else {
 		b.Prepared.CaptureComposite(key, base.ResultUsage(), attributes)
 	}
-	result := plan.CompositeExpansionBinding{Base: base, Fields: make([]expr.Expr, len(attributes)), Names: make([]string, len(attributes)), Attributes: attributes}
+	result := plan.CompositeExpansionBinding{
+		Base:       base,
+		Fields:     make([]expr.Expr, len(attributes)),
+		Names:      make([]string, len(attributes)),
+		Attributes: attributes,
+	}
 	for i, attribute := range attributes {
 		index, exists := shape.CompositeAttributeIndex(attribute)
 		if found {
@@ -398,7 +437,12 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 				props = expr.MergeProperties(props, fields[i].Properties())
 			}
 			typ, _ := b.definitionType(b.Target.Relation.RowType)
-			return plan.RowExpr{Info: b.Info(typ.Usage(), pos, props), Fields: fields, ReturningWhole: true, ReturningNull: b.Target.returningAliases.mode == ReturningDelete && newValues}, nil
+			return plan.RowExpr{
+				Info:           b.Info(typ.Usage(), pos, props),
+				Fields:         fields,
+				ReturningWhole: true,
+				ReturningNull:  b.Target.returningAliases.mode == ReturningDelete && newValues,
+			}, nil
 		}
 	}
 	if scope, newValues := b.Query.outerReturningScope(name); scope != nil {
@@ -458,7 +502,16 @@ func (b *Binder) wholeRow(name parser.ObjectName, pos parser.Position, asValue b
 	// A mutation target has no FROM producer; actual source qualifiers retain
 	// their producer even with zero members or the same name in another schema.
 	mergeSource := b.mergeReturningFrame(frame) && q.SourceRoot != nil
-	return plan.RowExpr{Info: b.Info(typ.Usage(), pos, props), Fields: fields, WholeNames: names, WholeName: q.Name, WholeSource: source, PresenceSlot: slot, PresenceFrame: frame, MergeSource: mergeSource}, nil
+	return plan.RowExpr{
+		Info:          b.Info(typ.Usage(), pos, props),
+		Fields:        fields,
+		WholeNames:    names,
+		WholeName:     q.Name,
+		WholeSource:   source,
+		PresenceSlot:  slot,
+		PresenceFrame: frame,
+		MergeSource:   mergeSource,
+	}, nil
 }
 
 // Expression-list expansion preserves original structural source occurrences.
@@ -604,7 +657,19 @@ func (b *Binder) BindFunction(raw parser.FunctionExpr) (result expr.Expr, failur
 			return nil, err
 		}
 		if handled && selected.Procedure != nil && selected.Procedure.Aggregate != nil {
-			original := parser.AggregateExpr{Name: raw.Name.Parts[len(raw.Name.Parts)-1].Text, Args: raw.Args, Order: raw.Order, Within: true, WithinPos: raw.WithinPos, Pos: raw.Pos, Filter: raw.Filter, Window: raw.Window, Star: raw.Star, Distinct: raw.Distinct, Variadic: raw.Variadic}
+			original := parser.AggregateExpr{
+				Name:      raw.Name.Parts[len(raw.Name.Parts)-1].Text,
+				Args:      raw.Args,
+				Order:     raw.Order,
+				Within:    true,
+				WithinPos: raw.WithinPos,
+				Pos:       raw.Pos,
+				Filter:    raw.Filter,
+				Window:    raw.Window,
+				Star:      raw.Star,
+				Distinct:  raw.Distinct,
+				Variadic:  raw.Variadic,
+			}
 			if len(raw.Name.Parts) == 2 {
 				original.Schema = &raw.Name.Parts[0]
 			}
@@ -617,11 +682,27 @@ func (b *Binder) BindFunction(raw parser.FunctionExpr) (result expr.Expr, failur
 		name := catalog.ObjectNameText(raw.Name)
 		return nil, expr.ErrorAt("42809", "WITHIN GROUP specified, but "+name+" is not an aggregate function", raw.Pos)
 	}
-	eligible := len(raw.Name.Parts) == 1 && len(raw.Args) == 1 && len(raw.ArgNames) == 0 && !raw.Variadic && !raw.ResolutionOnly && raw.Syntax == parser.OrdinaryFunctionSyntax && raw.Filter == nil && raw.Window == nil && !raw.Star && !raw.Distinct && !raw.All && len(raw.Order) == 0
+	eligible := len(raw.Name.Parts) == 1 &&
+		len(raw.Args) == 1 &&
+		len(raw.ArgNames) == 0 &&
+		!raw.Variadic &&
+		!raw.ResolutionOnly &&
+		raw.Syntax == parser.OrdinaryFunctionSyntax &&
+		raw.Filter == nil &&
+		raw.Window == nil &&
+		!raw.Star &&
+		!raw.Distinct &&
+		!raw.All &&
+		len(raw.Order) == 0
 	previousProjection := b.Clause.FunctionProjection
 	b.Clause.FunctionProjection = FunctionProjectionScope{}
 	if eligible {
-		b.Clause.FunctionProjection = FunctionProjectionScope{name: raw.Name, pos: raw.Pos, ArgumentPos: raw.Args[0].SourcePosition(), ArgumentKind: ProjectionArgumentKind(raw.Args[0])}
+		b.Clause.FunctionProjection = FunctionProjectionScope{
+			name:         raw.Name,
+			pos:          raw.Pos,
+			ArgumentPos:  raw.Args[0].SourcePosition(),
+			ArgumentKind: ProjectionArgumentKind(raw.Args[0]),
+		}
 	}
 	defer func() { b.Clause.FunctionProjection = previousProjection }()
 	suppressed := eligible && directWholeCandidate(raw.Args[0])

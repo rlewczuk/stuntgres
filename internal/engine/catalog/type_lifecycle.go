@@ -17,7 +17,11 @@ func ArrayTypeOwner(v Read, array *Type) (*Type, error) {
 		return nil, fmt.Errorf("stuntgres: foreign array ownership")
 	}
 	element, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(array.SQLType.Element().ID())})
-	if !ok || element.SQLType != array.SQLType.Element() || element.Array != array.SQLType.ID() || element.Namespace() != array.Namespace() || element.Owner != array.Owner {
+	if !ok ||
+		element.SQLType != array.SQLType.Element() ||
+		element.Array != array.SQLType.ID() ||
+		element.Namespace() != array.Namespace() ||
+		element.Owner != array.Owner {
 		return nil, fmt.Errorf("stuntgres: invalid reciprocal array ownership")
 	}
 	return element, nil
@@ -40,7 +44,13 @@ func TypeAlterArrayProtection(v Read, typ *Type, path []ids.ObjectAddress) error
 			return err
 		}
 		name := TypeDiagnosticNameAt(v, nil, typ, path)
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "cannot alter array type " + name, Hint: "You can alter type " + TypeDiagnosticNameAt(v, nil, element, path) + ", which will alter the array type as well."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             "cannot alter array type " + name,
+			Hint:                "You can alter type " + TypeDiagnosticNameAt(v, nil, element, path) + ", which will alter the array type as well.",
+		}
 	}
 	return nil
 }
@@ -50,7 +60,13 @@ func TypeAlterArrayProtection(v Read, typ *Type, path []ids.ObjectAddress) error
 func TypeAlterRowProtection(v Read, typ *Type, path []ids.ObjectAddress) error {
 	if typ.OwningRelation != (ids.ObjectAddress{}) && v.MustRelation(typ.OwningRelation).RelationKind != CompositeRelation {
 		name := TypeDiagnosticNameAt(v, nil, typ, path)
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: name + " is a table's row type", Hint: "Use ALTER TABLE instead."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             name + " is a table's row type",
+			Hint:                "Use ALTER TABLE instead.",
+		}
 	}
 	return nil
 }
@@ -65,7 +81,13 @@ func MultirangeOwnerProtection(v Read, typ *Type, path []ids.ObjectAddress) erro
 	if err != nil {
 		return err
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "cannot alter multirange type " + TypeDiagnosticNameAt(v, nil, typ, path), Hint: "You can alter type " + TypeDiagnosticNameAt(v, nil, owner, path) + ", which will alter the multirange type as well."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             "cannot alter multirange type " + TypeDiagnosticNameAt(v, nil, typ, path),
+		Hint:                "You can alter type " + TypeDiagnosticNameAt(v, nil, owner, path) + ", which will alter the multirange type as well.",
+	}
 }
 
 // TypeDropProtection is for fully resolved, authorized explicit SQL roots only.
@@ -109,5 +131,11 @@ func TypeDropProtection(v Read, typ *Type, path []ids.ObjectAddress, pending map
 	if owner == "" {
 		return nil
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "cannot drop " + name + " because " + owner + " requires it", Hint: "You can drop " + owner + " instead."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "2BP01",
+		Message:             "cannot drop " + name + " because " + owner + " requires it",
+		Hint:                "You can drop " + owner + " instead.",
+	}
 }

@@ -20,7 +20,13 @@ func RemapExpression(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, slot
 	}, nil)
 }
 
-func RemapExpressionWithQuery(node expr.Expr, ref func(ids.ObjectRef) ids.ObjectRef, slots map[int32]int, queryMapper func(plan.Node) (plan.Node, error), rowRef func(ids.ObjectRef) ids.ObjectRef) (expr.Expr, error) {
+func RemapExpressionWithQuery(
+	node expr.Expr,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	slots map[int32]int,
+	queryMapper func(plan.Node) (plan.Node, error),
+	rowRef func(ids.ObjectRef) ids.ObjectRef,
+) (expr.Expr, error) {
 	if rowRef == nil {
 		rowRef = ref
 	}
@@ -30,13 +36,25 @@ func RemapExpressionWithQuery(node expr.Expr, ref func(ids.ObjectRef) ids.Object
 // Row copies retain explicit object constants and external calls. Replacement
 // callers map both roles, whereas LIKE and partition inheritance supply a
 // distinct owner-row mapper.
-func RemapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, slots map[int32]int, queryMapper func(plan.Node) (plan.Node, error)) (expr.Expr, error) {
+func RemapScalar(
+	node expr.Expr,
+	ref, rowRef func(ids.ObjectRef) ids.ObjectRef,
+	slots map[int32]int,
+	queryMapper func(plan.Node) (plan.Node, error),
+) (expr.Expr, error) {
 	return remapScalar(node, ref, rowRef, slots, queryMapper, 0, nil)
 }
 
 // Only immutable routine presentations supply a closed formal namespace.
 // Ordinary persisted expressions must continue to reject runtime parameters.
-func remapScalar(node expr.Expr, ref, rowRef func(ids.ObjectRef) ids.ObjectRef, slots map[int32]int, queryMapper func(plan.Node) (plan.Node, error), routineFormals int, addressMapper func(ids.ObjectAddress) ids.ObjectAddress) (expr.Expr, error) {
+func remapScalar(
+	node expr.Expr,
+	ref, rowRef func(ids.ObjectRef) ids.ObjectRef,
+	slots map[int32]int,
+	queryMapper func(plan.Node) (plan.Node, error),
+	routineFormals int,
+	addressMapper func(ids.ObjectAddress) ids.ObjectAddress,
+) (expr.Expr, error) {
 	if node == nil {
 		return nil, nil
 	}

@@ -43,7 +43,14 @@ func snapshotPLScopes(scopes []*PLBlock) []*PLBlock {
 	return out
 }
 
-func (p *PLProgram) compileCursorDeclaration(decl parser.PLDeclaration, block *PLBlock, scopes []*PLBlock, collate PLCollationResolver, resolve plTypeResolver, diagnostics *plDiagnosticDatums) error {
+func (p *PLProgram) compileCursorDeclaration(
+	decl parser.PLDeclaration,
+	block *PLBlock,
+	scopes []*PLBlock,
+	collate PLCollationResolver,
+	resolve plTypeResolver,
+	diagnostics *plDiagnosticDatums,
+) error {
 	usage, record, err := resolve(parser.PLType{Type: parser.TypeName{Name: "refcursor", Schema: &parser.Identifier{Text: "pg_catalog"}, Pos: decl.Name.Pos}})
 	if err != nil {
 		return err
@@ -143,10 +150,20 @@ func (p *PLProgram) compileCursor(raw *parser.PLCursorStatement, scopes []*PLBlo
 					if actual.Name.Text != "" {
 						pos = actual.Name.Pos
 					}
-					return nil, parser.PLPositionError("42601", fmt.Sprintf("value for parameter %q of cursor %q specified more than once", p.Variables[recipe.Arguments[index]].Name, variable.Name), pos)
+					return nil, parser.PLPositionError(
+						"42601",
+						fmt.Sprintf("value for parameter %q of cursor %q specified more than once", p.Variables[recipe.Arguments[index]].Name, variable.Name),
+						pos,
+					)
 				}
 				assigned[index] = true
-				out.Arguments[index] = plInitializer{Slot: recipe.Arguments[index], Expression: actual.Expression, Start: actual.Start, End: actual.End, Delimiter: actual.Delimiter}
+				out.Arguments[index] = plInitializer{
+					Slot:       recipe.Arguments[index],
+					Expression: actual.Expression,
+					Start:      actual.Start,
+					End:        actual.End,
+					Delimiter:  actual.Delimiter,
+				}
 			}
 			for _, present := range assigned {
 				if !present {

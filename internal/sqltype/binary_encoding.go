@@ -60,7 +60,10 @@ func PrepareBinaryEncoding(ctx context.Context, raw, sourceName, destinationName
 }
 
 func MissingBinaryConversion(source, destination int) error {
-	return sqlstate.New("42883", fmt.Sprintf("default conversion function for encoding %q to %q does not exist", pgencoding18.Name(source), pgencoding18.Name(destination)))
+	return sqlstate.New(
+		"42883",
+		fmt.Sprintf("default conversion function for encoding %q to %q does not exist", pgencoding18.Name(source), pgencoding18.Name(destination)),
+	)
 }
 
 func emitBinaryEncoding(ctx context.Context, raw string, source, destination int) (string, error) {
@@ -80,7 +83,13 @@ func emitBinaryEncoding(ctx context.Context, raw string, source, destination int
 }
 func binaryEncodingInputSize(n int) bool { return n < int(^uint(0)>>1)/4 }
 func binaryEncodingSizeError(n int) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "54000", Message: "out of memory", Detail: fmt.Sprintf("String of %d bytes is too long for encoding conversion.", n)}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "54000",
+		Message:             "out of memory",
+		Detail:              fmt.Sprintf("String of %d bytes is too long for encoding conversion.", n),
+	}
 }
 func binaryEncodingValidate(ctx context.Context, raw string, id int) error {
 	next := 0
@@ -138,7 +147,15 @@ func binaryEncodingPass(ctx context.Context, raw string, source, destination int
 			return 0, binaryEncodingInvalid(raw[i:], source)
 		}
 		if n == 0 {
-			return 0, sqlstate.New("22P05", fmt.Sprintf("character with byte sequence %s in encoding %q has no equivalent in encoding %q", binaryEncodingBytes(raw[i:], source), pgencoding18.Name(source), pgencoding18.Name(destination)))
+			return 0, sqlstate.New(
+				"22P05",
+				fmt.Sprintf(
+					"character with byte sequence %s in encoding %q has no equivalent in encoding %q",
+					binaryEncodingBytes(raw[i:], source),
+					pgencoding18.Name(source),
+					pgencoding18.Name(destination),
+				),
+			)
 		}
 		// A conversion step consumes at most eight input bytes. Keep each
 		// granted pass quantum within 4096 bytes, including combined maps.

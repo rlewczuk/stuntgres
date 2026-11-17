@@ -99,7 +99,14 @@ func (n PartitionRoot) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr,
 	return rebuilt, rebuilt.Validate()
 }
 func partitionInfoRendering(tree, name string, arg expr.Expr) expr.Rendering {
-	return expr.Rendering{Tree: tree, Inputs: []expr.Expr{arg}, Form: expr.FormCall, Name: name, Args: []expr.RenderArg{{Expr: arg}}, Replay: expr.Replay{CatalogSnapshot: true}}
+	return expr.Rendering{
+		Tree:   tree,
+		Inputs: []expr.Expr{arg},
+		Form:   expr.FormCall,
+		Name:   name,
+		Args:   []expr.RenderArg{{Expr: arg}},
+		Replay: expr.Replay{CatalogSnapshot: true},
+	}
 }
 func (n partitionTree) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {

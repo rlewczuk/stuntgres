@@ -14,7 +14,10 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 		d = replacement
 	}
 	if d.Foreign != nil && d.Foreign.Server == target {
-		*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path), Relation: d})
+		*direct = append(
+			*direct,
+			table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path), Relation: d},
+		)
 		(*direct)[len(*direct)-1].Normal = true
 	}
 	if d.RelationKind == catalog.CompositeRelation && target == (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.RowType)}) {
@@ -22,13 +25,34 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 		return nil, false
 	}
 	if MaterializedExtensionDepends(d, target) {
-		*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Relation: d, Automatic: true, Label: "materialized view " + stored.DependencyRelationName(dc.base, d, dc.path)})
+		*direct = append(
+			*direct,
+			table.DomainDependency{
+				Address:   a,
+				Target:    target,
+				Root:      root,
+				OID:       a.ObjectID,
+				Relation:  d,
+				Automatic: true,
+				Label:     "materialized view " + stored.DependencyRelationName(dc.base, d, dc.path),
+			},
+		)
 	}
 	if d.Membership != nil && d.Membership.Parent == target {
 		*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Relation: d, Automatic: true})
 	}
 	if catalog.PartitionKeyDependsOn(d, target) {
-		*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Relation: d, Label: "table " + stored.DependencyRelationName(dc.base, d, dc.path)})
+		*direct = append(
+			*direct,
+			table.DomainDependency{
+				Address:  a,
+				Target:   target,
+				Root:     root,
+				OID:      a.ObjectID,
+				Relation: d,
+				Label:    "table " + stored.DependencyRelationName(dc.base, d, dc.path),
+			},
+		)
 		(*direct)[len(*direct)-1].Normal = true
 		return nil, false
 	}
@@ -58,7 +82,18 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 				dc.markNormal(a)
 			}
 			if !automatic {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: "index " + stored.DependencyRelationName(dc.base, d, dc.path), Relation: d, Normal: normal})
+				*direct = append(
+					*direct,
+					table.DomainDependency{
+						Address:  a,
+						Target:   target,
+						Root:     root,
+						OID:      a.ObjectID,
+						Label:    "index " + stored.DependencyRelationName(dc.base, d, dc.path),
+						Relation: d,
+						Normal:   normal,
+					},
+				)
 			}
 		}
 		return nil, false
@@ -69,7 +104,17 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 			if name == "" {
 				name = stored.DependencyRelationName(dc.base, d, dc.path)
 			}
-			*direct = append(*direct, table.DomainDependency{Address: ids.ObjectAddress{ClassID: 2618, ObjectID: rule.OID}, Target: target, Root: root, OID: rule.OID, Label: "rule " + catalog.DependencyIdentifier(rule.Name) + " on " + catalog.RelationDiagnosticKind(d) + " " + name, Relation: d})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:  ids.ObjectAddress{ClassID: 2618, ObjectID: rule.OID},
+					Target:   target,
+					Root:     root,
+					OID:      rule.OID,
+					Label:    "rule " + catalog.DependencyIdentifier(rule.Name) + " on " + catalog.RelationDiagnosticKind(d) + " " + name,
+					Relation: d,
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = true
 		}
 	}
@@ -80,7 +125,18 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 			if name == "" {
 				name = stored.DependencyRelationName(dc.base, d, dc.path)
 			}
-			*direct = append(*direct, table.DomainDependency{Address: ids.ObjectAddress{ClassID: 2620, ObjectID: trigger.OID()}, Target: target, Root: root, OID: trigger.OID(), Automatic: automatic, Label: "trigger " + catalog.DependencyIdentifier(trigger.Name()) + " on table " + name, Relation: d})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:   ids.ObjectAddress{ClassID: 2620, ObjectID: trigger.OID()},
+					Target:    target,
+					Root:      root,
+					OID:       trigger.OID(),
+					Automatic: automatic,
+					Label:     "trigger " + catalog.DependencyIdentifier(trigger.Name()) + " on table " + name,
+					Relation:  d,
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = stored.TriggerDepends(trigger, target) && p.Relation.Address != target && p.Parent != target
 		}
 	}
@@ -108,7 +164,19 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 				// Namespace/AUTO view reaches do not confer the
 				// rule's independent NORMAL flag.
 				rule := ids.ObjectAddress{ClassID: 2618, ObjectID: d.View.RuleOID()}
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: catalog.RelationDiagnosticKind(d) + " " + name, Relation: d, Normal: true, Via: rule})
+				*direct = append(
+					*direct,
+					table.DomainDependency{
+						Address:  a,
+						Target:   target,
+						Root:     root,
+						OID:      a.ObjectID,
+						Label:    catalog.RelationDiagnosticKind(d) + " " + name,
+						Relation: d,
+						Normal:   true,
+						Via:      rule,
+					},
+				)
 				dc.markNormal(rule)
 			}
 		}
@@ -121,14 +189,33 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 				if typedef.UsageDependsOn(c.Usage, target) {
 					column := a
 					column.SubID = d.Attributes[i]
-					*direct = append(*direct, table.DomainDependency{Address: column, Target: target, Root: root, OID: a.ObjectID, Ordinal: column.SubID, Label: "column " + catalog.DependencyIdentifier(c.Name) + " of " + catalog.RelationDiagnosticKind(d) + " " + stored.DependencyRelationName(dc.base, d, dc.path), Relation: d, Column: c.Name})
+					*direct = append(
+						*direct,
+						table.DomainDependency{
+							Address: column,
+							Target:  target,
+							Root:    root,
+							OID:     a.ObjectID,
+							Ordinal: column.SubID,
+							Label: "column " + catalog.DependencyIdentifier(c.Name) + " of " + catalog.RelationDiagnosticKind(d) + " " + stored.DependencyRelationName(
+								dc.base,
+								d,
+								dc.path,
+							),
+							Relation: d,
+							Column:   c.Name,
+						},
+					)
 					(*direct)[len(*direct)-1].Normal = true
 				}
 			}
 		}
 		return nil, false
 	}
-	if d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation && d.RelationKind != catalog.CompositeRelation && d.RelationKind != catalog.ForeignRelation {
+	if d.RelationKind != catalog.TableRelation &&
+		d.RelationKind != catalog.PartitionedRelation &&
+		d.RelationKind != catalog.CompositeRelation &&
+		d.RelationKind != catalog.ForeignRelation {
 		return nil, false
 	}
 	if name == "" {
@@ -142,7 +229,10 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 	if d.Inheritance != nil {
 		for _, parent := range d.Inheritance.Parents {
 			if parent.Relation == target {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: catalog.RelationDiagnosticKind(d) + " " + name, Relation: d})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: catalog.RelationDiagnosticKind(d) + " " + name, Relation: d},
+				)
 				(*direct)[len(*direct)-1].Normal = true
 				break
 			}
@@ -150,7 +240,17 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 	}
 	for _, policy := range d.Security.Policies {
 		if policyDepends(policy, target) {
-			*direct = append(*direct, table.DomainDependency{Address: ids.ObjectAddress{ClassID: ids.PolicyClassID, ObjectID: policy.OID}, Target: target, Root: root, OID: policy.OID, Label: "policy " + catalog.DependencyIdentifier(policy.Name) + " on table " + name, Relation: d})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:  ids.ObjectAddress{ClassID: ids.PolicyClassID, ObjectID: policy.OID},
+					Target:   target,
+					Root:     root,
+					OID:      policy.OID,
+					Label:    "policy " + catalog.DependencyIdentifier(policy.Name) + " on table " + name,
+					Relation: d,
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = true
 		}
 	}
@@ -158,7 +258,19 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 		column := a
 		column.SubID = d.Attributes[i]
 		if typedef.UsageDependsOn(c.Usage, target) {
-			*direct = append(*direct, table.DomainDependency{Address: column, Target: target, Root: root, OID: a.ObjectID, Ordinal: column.SubID, Label: "column " + catalog.DependencyIdentifier(c.Name) + " of " + catalog.RelationDiagnosticKind(d) + " " + name, Relation: d, Column: c.Name})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:  column,
+					Target:   target,
+					Root:     root,
+					OID:      a.ObjectID,
+					Ordinal:  column.SubID,
+					Label:    "column " + catalog.DependencyIdentifier(c.Name) + " of " + catalog.RelationDiagnosticKind(d) + " " + name,
+					Relation: d,
+					Column:   c.Name,
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = true
 		}
 		if definition, ok := d.ColumnMeta.Defaults[column.SubID]; ok {
@@ -168,13 +280,25 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 					if dc.droppedColumns[column] {
 						break
 					}
-					*direct = append(*direct, table.DomainDependency{Address: ids.ObjectAddress{ClassID: 2604, ObjectID: definition.OID}, Target: target, Root: root, OID: definition.OID, Label: "default value for column " + catalog.DependencyIdentifier(c.Name) + " of table " + name, Relation: d, Automatic: target == column || dc.seen[column] || dc.seen[a]})
+					*direct = append(
+						*direct,
+						table.DomainDependency{
+							Address:   ids.ObjectAddress{ClassID: 2604, ObjectID: definition.OID},
+							Target:    target,
+							Root:      root,
+							OID:       definition.OID,
+							Label:     "default value for column " + catalog.DependencyIdentifier(c.Name) + " of table " + name,
+							Relation:  d,
+							Automatic: target == column || dc.seen[column] || dc.seen[a],
+						},
+					)
 					(*direct)[len(*direct)-1].Normal = true
 					break
 				}
 			}
 		}
-		if definition, generated := d.ColumnMeta.Generations[column.SubID]; generated && target != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(c.Usage.Type.ID())}) {
+		if definition, generated := d.ColumnMeta.Generations[column.SubID]; generated &&
+			target != (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(c.Usage.Type.ID())}) {
 			for _, ref := range definition.Dependencies {
 				if ref.Address == target {
 					// The recorded edge belongs to the attrdef;
@@ -184,7 +308,19 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 					if dc.droppedColumns[column] {
 						break
 					}
-					*direct = append(*direct, table.DomainDependency{Address: column, Target: target, Root: root, OID: a.ObjectID, Ordinal: column.SubID, Label: "column " + catalog.DependencyIdentifier(c.Name) + " of table " + name, Relation: d, Column: c.Name})
+					*direct = append(
+						*direct,
+						table.DomainDependency{
+							Address:  column,
+							Target:   target,
+							Root:     root,
+							OID:      a.ObjectID,
+							Ordinal:  column.SubID,
+							Label:    "column " + catalog.DependencyIdentifier(c.Name) + " of table " + name,
+							Relation: d,
+							Column:   c.Name,
+						},
+					)
 					(*direct)[len(*direct)-1].Normal = true
 					break
 				}
@@ -205,7 +341,19 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 			if automatic {
 				continue
 			}
-			*direct = append(*direct, table.DomainDependency{Address: ids.ObjectAddress{ClassID: 2606, ObjectID: check.OID}, Target: target, Root: root, OID: check.OID, Ordinal: int32(check.Ordinal), Label: "constraint " + catalog.DependencyIdentifier(check.Name) + " on table " + name, Relation: d, Automatic: localColumn})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:   ids.ObjectAddress{ClassID: 2606, ObjectID: check.OID},
+					Target:    target,
+					Root:      root,
+					OID:       check.OID,
+					Ordinal:   int32(check.Ordinal),
+					Label:     "constraint " + catalog.DependencyIdentifier(check.Name) + " on table " + name,
+					Relation:  d,
+					Automatic: localColumn,
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = true
 		}
 	}
@@ -214,9 +362,22 @@ func (dc *dropClosure) visitRelation(a, target, root ids.ObjectAddress, d *catal
 		if target.ClassID == f.Target.ClassID && target.ObjectID == f.Target.ObjectID && target.SubID != 0 {
 			depends = slices.Contains(f.Referenced, target.SubID)
 		}
-		automatic := target.ClassID == d.Address().ClassID && target.ObjectID == d.Address().ObjectID && (target.SubID == 0 || slices.Contains(f.Attributes, target.SubID))
+		automatic := target.ClassID == d.Address().ClassID &&
+			target.ObjectID == d.Address().ObjectID &&
+			(target.SubID == 0 || slices.Contains(f.Attributes, target.SubID))
 		if depends || automatic {
-			*direct = append(*direct, table.DomainDependency{Address: ids.ObjectAddress{ClassID: 2606, ObjectID: f.OID}, Target: target, Root: root, OID: f.OID, Label: "constraint " + catalog.DependencyIdentifier(f.Name) + " on table " + name, Relation: d, Automatic: automatic})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:   ids.ObjectAddress{ClassID: 2606, ObjectID: f.OID},
+					Target:    target,
+					Root:      root,
+					OID:       f.OID,
+					Label:     "constraint " + catalog.DependencyIdentifier(f.Name) + " on table " + name,
+					Relation:  d,
+					Automatic: automatic,
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = depends
 		}
 	}

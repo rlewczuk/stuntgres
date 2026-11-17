@@ -21,7 +21,14 @@ func BloomRootCompatible(view catalog.Read, parent, index *catalog.Relation, car
 		return false
 	}
 	definition, root := index.SQLIndex, carrier.Bloom
-	if definition.Method != catalog.BloomMethod || !definition.Ready || !definition.Valid || !definition.Live || definition.Predicate != nil || root.Options != bloomOptions(index) || len(root.Bindings) != len(definition.Keys) || len(root.Entries) != len(carrier.Entries) {
+	if definition.Method != catalog.BloomMethod ||
+		!definition.Ready ||
+		!definition.Valid ||
+		!definition.Live ||
+		definition.Predicate != nil ||
+		root.Options != bloomOptions(index) ||
+		len(root.Bindings) != len(definition.Keys) ||
+		len(root.Entries) != len(carrier.Entries) {
 		return false
 	}
 	for i, key := range definition.Keys {
@@ -47,7 +54,14 @@ func BloomRootCompatible(view catalog.Read, parent, index *catalog.Relation, car
 // CaptureBloomIndexesLocked shares the committed source frontier and mutex
 // authority with hash capture. A failed coverage proof always leaves a scan.
 func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
-	if !in.Eligible || mark.Mode != 0 || source == nil || source.View == nil || source.Inheritance != nil || len(source.Own) != 0 || source.RLS != nil || source.RlsDenied {
+	if !in.Eligible ||
+		mark.Mode != 0 ||
+		source == nil ||
+		source.View == nil ||
+		source.Inheritance != nil ||
+		len(source.Own) != 0 ||
+		source.RLS != nil ||
+		source.RlsDenied {
 		return nil
 	}
 	data := source.View.Data()
@@ -56,7 +70,12 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 	}
 	address := leaf.Ref.Address
 	store := data.GenerationAt(address)
-	if store == nil || store != in.Relations[address] || data.FrontierAt(address) != in.Commit || data.Deleted[address] != nil || len(source.Committed) != len(store.Versions) || data.Ends[address] != store.Ends {
+	if store == nil ||
+		store != in.Relations[address] ||
+		data.FrontierAt(address) != in.Commit ||
+		data.Deleted[address] != nil ||
+		len(source.Committed) != len(store.Versions) ||
+		data.Ends[address] != store.Ends {
 		return nil
 	}
 	for indexAddress, carrier := range in.Roots {

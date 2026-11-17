@@ -21,7 +21,11 @@ func (p *PLProgram) foreachTargets(raw *parser.PLForeach, scopes []*PLBlock) ([]
 		}
 		if i > 0 {
 			comma := raw.TargetCommas[i-1]
-			if comma.Character <= 0 || comma.Offset <= raw.Targets[i-1].SourcePosition().Offset || comma.Offset >= syntax.SourcePosition().Offset || comma.Offset >= len(p.Source) || p.Source[comma.Offset] != ',' {
+			if comma.Character <= 0 ||
+				comma.Offset <= raw.Targets[i-1].SourcePosition().Offset ||
+				comma.Offset >= syntax.SourcePosition().Offset ||
+				comma.Offset >= len(p.Source) ||
+				p.Source[comma.Offset] != ',' {
 				return nil, fmt.Errorf("stuntgres: invalid FOREACH target separator")
 			}
 		}
@@ -49,7 +53,10 @@ func (p *PLProgram) foreachTargets(raw *parser.PLForeach, scopes []*PLBlock) ([]
 	}
 	if raw.SliceSpecified {
 		pos := raw.SlicePos
-		if pos.Character <= 0 || pos.Offset < 0 || pos.Offset+len("slice") > len(p.Source) || !strings.EqualFold(p.Source[pos.Offset:pos.Offset+len("slice")], "slice") {
+		if pos.Character <= 0 ||
+			pos.Offset < 0 ||
+			pos.Offset+len("slice") > len(p.Source) ||
+			!strings.EqualFold(p.Source[pos.Offset:pos.Offset+len("slice")], "slice") {
 			return nil, fmt.Errorf("stuntgres: invalid FOREACH SLICE keyword")
 		}
 		// A lexical datum shadows an unreserved PL keyword. Labels and

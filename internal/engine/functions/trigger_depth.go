@@ -54,7 +54,11 @@ func bindTriggerDepth(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable}), CatalogRoutineProvider, "pg_trigger_depth")
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable}),
+		CatalogRoutineProvider,
+		"pg_trigger_depth",
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -130,7 +130,10 @@ func inheritedConstraintModes(state *InheritanceAlterPlan, old *catalog.Relation
 					p.Origins = append(slices.Clone(p.Origins), origin)
 				}
 				if !slices.ContainsFunc(actions, func(a parser.AlterTableAction) bool { return a.Column.Text == name }) {
-					actions = append(actions, parser.AlterTableAction{Action: parser.SetNotNull, Column: parser.Identifier{Text: name}, Constraint: event.Action.Constraint, InheritabilitySet: true})
+					actions = append(
+						actions,
+						parser.AlterTableAction{Action: parser.SetNotNull, Column: parser.Identifier{Text: name}, Constraint: event.Action.Constraint, InheritabilitySet: true},
+					)
 				}
 			}
 			graph.NotNull[attribute] = p
@@ -151,7 +154,13 @@ func modeParentColumn(state *InheritanceAlterPlan, graph *catalog.TableInheritan
 }
 
 func recordConstraintMode(events []InheritanceAlterEvent, relation *catalog.Relation, fact catalog.NotNullConstraint, noinherit bool) []InheritanceAlterEvent {
-	a := parser.AlterTableAction{Action: parser.AlterConstraintInherit, Column: parser.Identifier{Text: relation.Columns[relation.IndexForAttribute(fact.Attribute)].Name}, Constraint: parser.Identifier{Text: fact.Name}, InheritabilitySet: true, NoInherit: noinherit}
+	a := parser.AlterTableAction{
+		Action:            parser.AlterConstraintInherit,
+		Column:            parser.Identifier{Text: relation.Columns[relation.IndexForAttribute(fact.Attribute)].Name},
+		Constraint:        parser.Identifier{Text: fact.Name},
+		InheritabilitySet: true,
+		NoInherit:         noinherit,
+	}
 	return append(events, InheritanceAlterEvent{Action: a, Attribute: fact.Attribute, Constraint: ids.OID(fact.OID)})
 }
 

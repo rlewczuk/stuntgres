@@ -18,7 +18,19 @@ func CheckGin(evaluation *exec.Context, c AmcheckCapture) error {
 		return err
 	}
 	view := evaluation.Catalog
-	if c.Index == nil || c.Parent == nil || c.Index.SQLIndex == nil || view.CatalogOwner() == nil || c.IndexRef.Domain() != view.CatalogOwner().Domain || c.ParentRef.Domain() != view.CatalogOwner().Domain || c.IndexRef.Epoch != view.Epoch() || c.ParentRef.Epoch != view.Epoch() || c.IndexRef.Address != c.Index.Address() || c.ParentRef.Address != c.Parent.Address() || view.Get(c.IndexRef.Address) != c.Index || view.Get(c.ParentRef.Address) != c.Parent || c.Index.SQLIndex.Parent != c.Parent.Address() {
+	if c.Index == nil ||
+		c.Parent == nil ||
+		c.Index.SQLIndex == nil ||
+		view.CatalogOwner() == nil ||
+		c.IndexRef.Domain() != view.CatalogOwner().Domain ||
+		c.ParentRef.Domain() != view.CatalogOwner().Domain ||
+		c.IndexRef.Epoch != view.Epoch() ||
+		c.ParentRef.Epoch != view.Epoch() ||
+		c.IndexRef.Address != c.Index.Address() ||
+		c.ParentRef.Address != c.Parent.Address() ||
+		view.Get(c.IndexRef.Address) != c.Index ||
+		view.Get(c.ParentRef.Address) != c.Parent ||
+		c.Index.SQLIndex.Parent != c.Parent.Address() {
 		return ids.ErrCatalogReplaced
 	}
 	corrupt := func() error { return c.corrupt("GIN posting invariant violated") }

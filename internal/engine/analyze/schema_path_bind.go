@@ -6,7 +6,10 @@ import (
 )
 
 func (b *Binder) builtinVisible(name parser.ObjectName, kind LookupKind) (bool, error) {
-	if selected := b.Clause.selectedProcedure; selected != nil && selected.Builtin != nil && len(name.Parts) > 0 && name.Parts[len(name.Parts)-1].Text == selected.Builtin.Identity.Name {
+	if selected := b.Clause.selectedProcedure; selected != nil &&
+		selected.Builtin != nil &&
+		len(name.Parts) > 0 &&
+		name.Parts[len(name.Parts)-1].Text == selected.Builtin.Identity.Name {
 		return true, nil
 	}
 	auth, err := b.BindingAuthorization()

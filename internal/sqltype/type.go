@@ -693,7 +693,10 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 		} else {
 			valid = v.validMultirange()
 		}
-		if !valid || !d.BaseType().validMultirangeAuthority() || d.BaseType().multirangeRange.id != v.typ.BaseType().multirangeRange.id || d.BaseType().multirangeRange.rangeSubtype.id != v.typ.BaseType().multirangeRange.rangeSubtype.id {
+		if !valid ||
+			!d.BaseType().validMultirangeAuthority() ||
+			d.BaseType().multirangeRange.id != v.typ.BaseType().multirangeRange.id ||
+			d.BaseType().multirangeRange.rangeSubtype.id != v.typ.BaseType().multirangeRange.rangeSubtype.id {
 			return Value{}, fmt.Errorf("invalid multirange datum")
 		}
 	}
@@ -774,7 +777,8 @@ func Boolean(d *Descriptor, b bool) Value {
 	return Value{typ: d, boolean: b}
 }
 func String(d *Descriptor, s string) Value {
-	if d == nil || (!IsCharacter(d.id) && !d.IsCitext() && d.id != 2275 && d.id != Refcursor && d.id != Name && d.id != Regclass && d.id != Regtype && d.id != Char) {
+	if d == nil ||
+		(!IsCharacter(d.id) && !d.IsCitext() && d.id != 2275 && d.id != Refcursor && d.id != Name && d.id != Regclass && d.id != Regtype && d.id != Char) {
 		panic("invalid string descriptor")
 	}
 	v := Value{typ: d, text: s}
@@ -841,7 +845,15 @@ func (v Value) Boolean() (bool, error) {
 	return v.boolean, nil
 }
 func (v Value) Text() (string, error) {
-	if v.null || v.typ == nil || (!IsCharacter(v.typ.id) && !v.typ.IsCitext() && v.typ.id != Refcursor && v.typ.id != Name && v.typ.id != Regclass && v.typ.id != Regtype && v.typ.id != Char) {
+	if v.null ||
+		v.typ == nil ||
+		(!IsCharacter(v.typ.id) &&
+			!v.typ.IsCitext() &&
+			v.typ.id != Refcursor &&
+			v.typ.id != Name &&
+			v.typ.id != Regclass &&
+			v.typ.id != Regtype &&
+			v.typ.id != Char) {
 		return "", fmt.Errorf("not a text value")
 	}
 	if v.typ.id == Regtype {
@@ -973,7 +985,28 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	if d.id == XML {
 		return XMLInput(ctx, d, text, env.XMLMode, env)
 	}
-	if IsFTS(d.id) || d.IsSeg() || d.IsHstore() || d.IsCube() || d.IsQueryInt() || (d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) || d.IsCitext() || d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc() || IsCharacter(d.id) || d.id == Char || d.id == Refcursor || d.id == Name || d.id == JSON || d.id == JSONB || d.id == JSONPath {
+	if IsFTS(d.id) ||
+		d.IsSeg() ||
+		d.IsHstore() ||
+		d.IsCube() ||
+		d.IsQueryInt() ||
+		(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
+		d.IsCitext() ||
+		d.IsEan13() ||
+		d.IsIsbn() ||
+		d.IsIsbn13() ||
+		d.IsIsmn() ||
+		d.IsIsmn13() ||
+		d.IsIssn() ||
+		d.IsIssn13() ||
+		d.IsUpc() ||
+		IsCharacter(d.id) ||
+		d.id == Char ||
+		d.id == Refcursor ||
+		d.id == Name ||
+		d.id == JSON ||
+		d.id == JSONB ||
+		d.id == JSONPath {
 		if err := ValidateTextInput(text); err != nil {
 			return Value{}, err
 		}
@@ -2227,8 +2260,53 @@ func StoredScalarCastType(id ID) bool {
 		return true
 	case PgSnapshot, TxidSnapshot, PgLSN:
 		return true
-	case Bool, Int2, Int2Vector, OidVector, Int4, Int8, Oid, Tid, Macaddr, Macaddr8, Xid, Cid, Xid8, Regclass, Text, Name, BPChar, VarChar, Bytea, UUID,
-		Numeric, Money, Float4, Float8, Date, Time, Timetz, Timestamp, Timestamptz, Interval, XML, JSON, JSONB, JSONPath, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary, Inet, Cidr, ACLItem:
+	case Bool,
+		Int2,
+		Int2Vector,
+		OidVector,
+		Int4,
+		Int8,
+		Oid,
+		Tid,
+		Macaddr,
+		Macaddr8,
+		Xid,
+		Cid,
+		Xid8,
+		Regclass,
+		Text,
+		Name,
+		BPChar,
+		VarChar,
+		Bytea,
+		UUID,
+		Numeric,
+		Money,
+		Float4,
+		Float8,
+		Date,
+		Time,
+		Timetz,
+		Timestamp,
+		Timestamptz,
+		Interval,
+		XML,
+		JSON,
+		JSONB,
+		JSONPath,
+		Regtype,
+		Regproc,
+		Regprocedure,
+		Regrole,
+		Regoper,
+		Regoperator,
+		Regcollation,
+		Regnamespace,
+		Regconfig,
+		Regdictionary,
+		Inet,
+		Cidr,
+		ACLItem:
 		return true
 	}
 	return false
@@ -2643,7 +2721,9 @@ func BindOrdering(u Usage) (Comparison, error) {
 	if !u.validCollation() {
 		return Comparison{}, fmt.Errorf("invalid ordering collation")
 	}
-	if u.Type.BaseType().IsCatalogVector() || u.Type.id == 2249 && u.Type.IsComposite() || u.Type.id == 2287 && u.Type.IsArray() && u.Type.Element().id == 2249 && u.Type.Element().IsComposite() {
+	if u.Type.BaseType().IsCatalogVector() ||
+		u.Type.id == 2249 && u.Type.IsComposite() ||
+		u.Type.id == 2287 && u.Type.IsArray() && u.Type.Element().id == 2249 && u.Type.Element().IsComposite() {
 		p, err := BindComparison(u.Type, u.Type, u.Collation, false)
 		if err != nil {
 			return Comparison{}, err
@@ -2666,14 +2746,66 @@ func BindOrdering(u Usage) (Comparison, error) {
 		p.orderingBound, p.defaultBtreeOpclass = true, class.OID()
 		return p, nil
 	}
-	if u.Type.BaseType().id == Box || u.Type.BaseType().id == Point || u.Type.BaseType().id == Line || u.Type.BaseType().id == Lseg || u.Type.BaseType().id == Path || u.Type.BaseType().id == JSON || u.Type.BaseType().id == JSONPath || u.Type.BaseType().id == Xid || u.Type.BaseType().id == Cid {
-		return Comparison{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: "could not identify an ordering operator for type " + u.Type.DiagnosticName(), Hint: "Use an explicit ordering operator or modify the query."}
+	if u.Type.BaseType().id == Box ||
+		u.Type.BaseType().id == Point ||
+		u.Type.BaseType().id == Line ||
+		u.Type.BaseType().id == Lseg ||
+		u.Type.BaseType().id == Path ||
+		u.Type.BaseType().id == JSON ||
+		u.Type.BaseType().id == JSONPath ||
+		u.Type.BaseType().id == Xid ||
+		u.Type.BaseType().id == Cid {
+		return Comparison{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42883",
+			Message:             "could not identify an ordering operator for type " + u.Type.DiagnosticName(),
+			Hint:                "Use an explicit ordering operator or modify the query.",
+		}
 	}
 	if !u.Type.BaseType().IsEnum() {
 		switch u.Type.BaseType().id {
-		case Bool, BPChar, Bytea, Char, Date, Float4, Float8, Int2, Int4, Int8, Money,
-			Interval, Name, Numeric, Oid, Regclass, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary, Text, VarChar, Time,
-			Timestamp, Timestamptz, Timetz, UUID, JSONB, Inet, Cidr, Xid8, PgLSN, Tid, Macaddr, PgNodeTree:
+		case Bool,
+			BPChar,
+			Bytea,
+			Char,
+			Date,
+			Float4,
+			Float8,
+			Int2,
+			Int4,
+			Int8,
+			Money,
+			Interval,
+			Name,
+			Numeric,
+			Oid,
+			Regclass,
+			Regtype,
+			Regproc,
+			Regprocedure,
+			Regrole,
+			Regoper,
+			Regoperator,
+			Regcollation,
+			Regnamespace,
+			Regconfig,
+			Regdictionary,
+			Text,
+			VarChar,
+			Time,
+			Timestamp,
+			Timestamptz,
+			Timetz,
+			UUID,
+			JSONB,
+			Inet,
+			Cidr,
+			Xid8,
+			PgLSN,
+			Tid,
+			Macaddr,
+			PgNodeTree:
 		default:
 			message := "could not identify an ordering operator for type " + u.Type.DiagnosticName()
 			return Comparison{}, &sqlstate.Error{
@@ -2694,7 +2826,10 @@ func BindOrdering(u Usage) (Comparison, error) {
 }
 
 func (p Comparison) SessionDependent() bool {
-	return p.left != nil && p.right != nil && p.left.BaseType().id != p.right.BaseType().id && (p.left.BaseType().id == Timestamptz || p.right.BaseType().id == Timestamptz)
+	return p.left != nil &&
+		p.right != nil &&
+		p.left.BaseType().id != p.right.BaseType().id &&
+		(p.left.BaseType().id == Timestamptz || p.right.BaseType().id == Timestamptz)
 }
 
 // checkComparisonTypes validates SQL operand compatibility during analysis,
@@ -2837,7 +2972,13 @@ func (p Comparison) Compare(ctx context.Context, a, b Value, input InputEnvironm
 		return p.compareComposites(ctx, a, b, input, true)
 	}
 	if p.collationIndeterminate {
-		return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for string comparison", Hint: "Use the COLLATE clause to set the collation explicitly."}
+		return 0, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P22",
+			Message:             "could not determine which collation to use for string comparison",
+			Hint:                "Use the COLLATE clause to set the collation explicitly.",
+		}
 	}
 	a.typ, b.typ = p.left.BaseType(), p.right.BaseType()
 	p.left, p.right = a.typ, b.typ
@@ -3109,7 +3250,18 @@ func (p ComparisonPredicate) SessionDependent() bool { return p.operands.Session
 // EqualityFor proves the owned strict same-type predicate used by hash probes.
 func (p ComparisonPredicate) EqualityFor(u Usage) bool {
 	t := u.Type
-	return p.circle.input == nil && t.Concrete() && t.BaseType().id != Lseg && t.BaseType().id != Path && u.validCollation() && !p.operands.collationIndeterminate && p.operands.inputCollation == u.Collation && p.operator == CompareEqual && p.operands.left == t && p.operands.right == t && p.result.Concrete() && p.result.id == Bool
+	return p.circle.input == nil &&
+		t.Concrete() &&
+		t.BaseType().id != Lseg &&
+		t.BaseType().id != Path &&
+		u.validCollation() &&
+		!p.operands.collationIndeterminate &&
+		p.operands.inputCollation == u.Collation &&
+		p.operator == CompareEqual &&
+		p.operands.left == t &&
+		p.operands.right == t &&
+		p.result.Concrete() &&
+		p.result.id == Bool
 }
 
 func (p ComparisonPredicate) InputCollation() (CollationRef, bool) {
@@ -3123,12 +3275,23 @@ func (p ComparisonPredicate) DemandCollation(ctx context.Context) error {
 		return err
 	}
 	if p.operands.collationIndeterminate {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for string comparison", Hint: "Use the COLLATE clause to set the collation explicitly."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P22",
+			Message:             "could not determine which collation to use for string comparison",
+			Hint:                "Use the COLLATE clause to set the collation explicitly.",
+		}
 	}
 	return nil
 }
 
-func BindComparisonPredicate(operator ComparisonOperator, left, right, result *Descriptor, collation CollationRef, indeterminate bool) (ComparisonPredicate, error) {
+func BindComparisonPredicate(
+	operator ComparisonOperator,
+	left, right, result *Descriptor,
+	collation CollationRef,
+	indeterminate bool,
+) (ComparisonPredicate, error) {
 	if operator > CompareGreaterEqual || !left.Concrete() || !right.Concrete() || result == nil || result.id != Bool || !result.Concrete() {
 		return ComparisonPredicate{}, fmt.Errorf("invalid comparison predicate")
 	}
@@ -3176,7 +3339,13 @@ func BindComparisonPredicate(operator ComparisonOperator, left, right, result *D
 }
 
 func (p ComparisonPredicate) Evaluate(ctx context.Context, a, b Value, input InputEnvironment) (Value, error) {
-	if p.operator > CompareGreaterEqual || a.typ != p.operands.left || b.typ != p.operands.right || !p.operands.left.Concrete() || !p.operands.right.Concrete() || !p.result.Concrete() || p.result.id != Bool {
+	if p.operator > CompareGreaterEqual ||
+		a.typ != p.operands.left ||
+		b.typ != p.operands.right ||
+		!p.operands.left.Concrete() ||
+		!p.operands.right.Concrete() ||
+		!p.result.Concrete() ||
+		p.result.id != Bool {
 		return Value{}, fmt.Errorf("invalid comparison predicate values")
 	}
 	if err := ctx.Err(); err != nil {

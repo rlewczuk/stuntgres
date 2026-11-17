@@ -118,7 +118,13 @@ func validateFileOptions(ctx context.Context, kind catalog.ForeignObjectKind, op
 				role, allowed = "pg_execute_server_program", privileges.ExecutePrograms
 			}
 			if !allowed {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf("permission denied to set the %q option of a file_fdw foreign table", option.Name), Detail: fmt.Sprintf("Only roles with privileges of the %q role may set this option.", role)}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42501",
+					Message:             fmt.Sprintf("permission denied to set the %q option of a file_fdw foreign table", option.Name),
+					Detail:              fmt.Sprintf("Only roles with privileges of the %q role may set this option.", role),
+				}
 			}
 			if !option.HasValue {
 				return sqlstate.New("42601", option.Name+" requires a parameter")
@@ -130,7 +136,13 @@ func validateFileOptions(ctx context.Context, kind catalog.ForeignObjectKind, op
 				seen = &forceNotNull
 			}
 			if *seen {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "conflicting or redundant options", Hint: fmt.Sprintf("Option %q supplied more than once for a column.", option.Name)}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42601",
+					Message:             "conflicting or redundant options",
+					Hint:                fmt.Sprintf("Option %q supplied more than once for a column.", option.Name),
+				}
 			}
 			*seen = true
 			if option.HasValue {

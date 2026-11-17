@@ -93,7 +93,11 @@ func (b *Binder) finishAggregate(raw parser.AggregateExpr, call plan.AggregateCa
 		}
 		if expression.CollationIndeterminate() {
 			left, right, position := expression.ImplicitCollationConflict()
-			d := expr.ErrorAt("42P21", fmt.Sprintf(`collation mismatch between implicit collations "%s" and "%s"`, b.collationName(left.ID), b.collationName(right.ID)), position).(*sqlstate.Error)
+			d := expr.ErrorAt(
+				"42P21",
+				fmt.Sprintf(`collation mismatch between implicit collations "%s" and "%s"`, b.collationName(left.ID), b.collationName(right.ID)),
+				position,
+			).(*sqlstate.Error)
 			d.Hint = "You can choose the collation by applying the COLLATE clause to one or both expressions."
 			return nil, d
 		}
@@ -134,7 +138,15 @@ func (b *Binder) finishAggregate(raw parser.AggregateExpr, call plan.AggregateCa
 		} else if slot >= len(call.Arguments) {
 			cache = call.Order[slot-len(call.Arguments)].Cache
 		}
-		call.Order[i] = plan.SortKey{Expression: expression, Comparison: comparison, Position: key.Pos.Character, Desc: key.Desc, NullsFirst: key.Nulls == parser.NullsFirst || key.Nulls == parser.NullsDefault && key.Desc, Slot: slot, Cache: cache}
+		call.Order[i] = plan.SortKey{
+			Expression: expression,
+			Comparison: comparison,
+			Position:   key.Pos.Character,
+			Desc:       key.Desc,
+			NullsFirst: key.Nulls == parser.NullsFirst || key.Nulls == parser.NullsDefault && key.Desc,
+			Slot:       slot,
+			Cache:      cache,
+		}
 	}
 	if raw.Distinct {
 		if object {
@@ -217,7 +229,16 @@ func (b *Binder) SameAggregateCall(a, other plan.AggregateCall) bool {
 			return false
 		}
 	}
-	if !builtin && a.Procedure != nil && a.Routine != other.Routine || a.Operation != other.Operation || a.IncludeNulls != other.IncludeNulls || a.StageWidth != other.StageWidth || a.Provider.ResultUsage() != other.Provider.ResultUsage() || len(a.Distinct) != len(other.Distinct) || len(a.Order) != len(other.Order) || len(a.Direct) != len(other.Direct) || len(a.Arguments) != len(other.Arguments) || !b.SameGroupExpression(a.Filter, other.Filter) {
+	if !builtin && a.Procedure != nil && a.Routine != other.Routine ||
+		a.Operation != other.Operation ||
+		a.IncludeNulls != other.IncludeNulls ||
+		a.StageWidth != other.StageWidth ||
+		a.Provider.ResultUsage() != other.Provider.ResultUsage() ||
+		len(a.Distinct) != len(other.Distinct) ||
+		len(a.Order) != len(other.Order) ||
+		len(a.Direct) != len(other.Direct) ||
+		len(a.Arguments) != len(other.Arguments) ||
+		!b.SameGroupExpression(a.Filter, other.Filter) {
 		return false
 	}
 	for i, argument := range a.Arguments {
@@ -232,7 +253,12 @@ func (b *Binder) SameAggregateCall(a, other plan.AggregateCall) bool {
 	}
 	for i, key := range a.Order {
 		o := other.Order[i]
-		if key.Desc != o.Desc || key.NullsFirst != o.NullsFirst || key.Slot != o.Slot || key.Cache != o.Cache || !key.Comparison.Equal(o.Comparison) || !b.SameGroupExpression(key.Expression, o.Expression) {
+		if key.Desc != o.Desc ||
+			key.NullsFirst != o.NullsFirst ||
+			key.Slot != o.Slot ||
+			key.Cache != o.Cache ||
+			!key.Comparison.Equal(o.Comparison) ||
+			!b.SameGroupExpression(key.Expression, o.Expression) {
 			return false
 		}
 	}

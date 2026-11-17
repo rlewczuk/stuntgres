@@ -25,16 +25,27 @@ func NativeMembershipHistoryReplay(view catalog.Read, records []extension.OwnerR
 				// Synthetic DROP uses original installation coordinates; ADD
 				// uses final renamed/moved coordinates. The immutable origin slot
 				// identifies the same declaration in either phase.
-				if !origin.Valid(root.Address()) || origin.Installation.Provider != record.Name || origin.Installation.Implementation != implementation || origin.Installation.Version != member.Version || origin.Declaration != *member.Declaration {
+				if !origin.Valid(root.Address()) ||
+					origin.Installation.Provider != record.Name ||
+					origin.Installation.Implementation != implementation ||
+					origin.Installation.Version != member.Version ||
+					origin.Declaration != *member.Declaration {
 					continue
 				}
 				if action == "drop" {
-					if target.Name() == record.Name && target.Installation.Valid() && target.Installation.Cohort == origin.Installation.Cohort && catalog.ExtensionMembership(root) == target.Address() {
+					if target.Name() == record.Name &&
+						target.Installation.Valid() &&
+						target.Installation.Cohort == origin.Installation.Cohort &&
+						catalog.ExtensionMembership(root) == target.Address() {
 						return true
 					}
 				} else if member.Extension == target.Name() && catalog.ExtensionMembership(root) == (ids.ObjectAddress{}) {
 					identity, err := extension.OwnerIdentity(view, root)
-					if err == nil && identity.Kind == member.Kind && identity.Schema == member.Schema && identity.Name == member.Name && identity.Signature == member.Signature {
+					if err == nil &&
+						identity.Kind == member.Kind &&
+						identity.Schema == member.Schema &&
+						identity.Name == member.Name &&
+						identity.Signature == member.Signature {
 						return true
 					}
 				}
@@ -50,7 +61,8 @@ func NativeMembershipHistoryReplay(view catalog.Read, records []extension.OwnerR
 			if err != nil || identity.Kind != member.Kind || identity.Schema != member.Schema || identity.Name != member.Name || identity.Signature != member.Signature {
 				continue
 			}
-			if action == "add" && catalog.ExtensionMembership(root) == (ids.ObjectAddress{}) || action == "drop" && catalog.ExtensionMembership(root) == target.Address() {
+			if action == "add" && catalog.ExtensionMembership(root) == (ids.ObjectAddress{}) ||
+				action == "drop" && catalog.ExtensionMembership(root) == target.Address() {
 				return true
 			}
 		}

@@ -85,7 +85,13 @@ func PlanAddedColumns(evaluation exec.Context, additions []AddedColumn) (map[int
 
 // AddColumnCandidate is old with the ADD COLUMN of action, and the column's
 // row-fill plan. captured is an already resolved column type (typed tables).
-func AddColumnCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, action parser.AlterTableAction, captured *sqltype.Usage) (*catalog.Relation, AddedColumn, error) {
+func AddColumnCandidate(
+	h AlterHost,
+	auth ddl.Authority,
+	old *catalog.Relation,
+	action parser.AlterTableAction,
+	captured *sqltype.Usage,
+) (*catalog.Relation, AddedColumn, error) {
 	view := h.AccessView(auth)
 	fail := func(err error) (*catalog.Relation, AddedColumn, error) { return nil, AddedColumn{}, err }
 	column := action.Definition
@@ -148,7 +154,15 @@ func AddColumnCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, 
 	next.Constraints.NotNull = slices.Clone(old.Constraints.NotNull)
 	next.Constraints.Check = slices.Clone(old.Constraints.Check)
 	next.Index[column.Name] = len(next.Columns)
-	definition := catalog.Column{Name: column.Name, Usage: usage, DeclaredDimensions: int16(len(typeName.ArrayBounds)), Nullable: true, NullabilityKnown: true, OriginTable: uint32(old.Address().ObjectID), OriginAttribute: int16(attribute)}
+	definition := catalog.Column{
+		Name:               column.Name,
+		Usage:              usage,
+		DeclaredDimensions: int16(len(typeName.ArrayBounds)),
+		Nullable:           true,
+		NullabilityKnown:   true,
+		OriginTable:        uint32(old.Address().ObjectID),
+		OriginAttribute:    int16(attribute),
+	}
 	next.Columns = append(next.Columns, definition)
 	next.Attributes = append(next.Attributes, attribute)
 	added := AddedColumn{Attribute: attribute, Column: column, Declaration: declaration, Value: sqltype.Null(usage.Type)}
@@ -179,7 +193,8 @@ func AddColumnCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, 
 			return fail(err)
 		}
 	}
-	if h.Input().TypeDiagnosticName == nil && (sqltype.ContainsDomainConstraints(usage.Type) || added.Expression != nil && added.Expression.Properties().RuntimeDomainConversion) {
+	if h.Input().TypeDiagnosticName == nil &&
+		(sqltype.ContainsDomainConstraints(usage.Type) || added.Expression != nil && added.Expression.Properties().RuntimeDomainConversion) {
 		if err := h.CaptureTypeDiagnosticName(auth); err != nil {
 			return fail(err)
 		}
@@ -192,7 +207,15 @@ func AddColumnCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation, 
 
 // BindAddedDefault binds the DEFAULT of one ADD COLUMN, persists its rendered
 // definition in next, and installs the row-fill recipe on added.
-func BindAddedDefault(h AlterHost, auth ddl.Authority, old, next *catalog.Relation, definition catalog.Column, attribute int32, raw parser.Expr, added *AddedColumn) error {
+func BindAddedDefault(
+	h AlterHost,
+	auth ddl.Authority,
+	old, next *catalog.Relation,
+	definition catalog.Column,
+	attribute int32,
+	raw parser.Expr,
+	added *AddedColumn,
+) error {
 	view := h.AccessView(auth)
 	node, err := h.BindDefault(auth, old, definition, raw)
 	if err != nil {
@@ -202,7 +225,17 @@ func BindAddedDefault(h AlterHost, auth ddl.Authority, old, next *catalog.Relati
 		return nil
 	}
 	persisted := catalog.ColumnDefault{Expression: node}
-	if _, err := (stored.ScalarRenderer{Definition: h.OperationDefinition(), ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Dependencies: &persisted.Dependencies, CommentSnapshot: &persisted.CatalogSnapshot, CatalogAliasReferences: &persisted.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, node); err != nil {
+	if _, err := (stored.ScalarRenderer{
+		Definition:             h.OperationDefinition(),
+		ACLOutput:              regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+		Dependencies:           &persisted.Dependencies,
+		CommentSnapshot:        &persisted.CatalogSnapshot,
+		CatalogAliasReferences: &persisted.CatalogAliasReferences,
+	}).SQL(
+		h.Context(),
+		view.Catalog,
+		node,
+	); err != nil {
 		return AlterCookingError(err)
 	}
 	if next.ColumnMeta.Defaults == nil {

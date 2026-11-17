@@ -21,7 +21,12 @@ const RestoreInheritedCheckBoundary = "restore accepts only paired inherited-rec
 // the relation Restore just created as created whose generation a later SET
 // EXPRESSION repairs: declared NULL placeholders, and generations every
 // parent contributes from an already captured, compatible origin.
-func CaptureRestoredPlaceholders(view catalog.Read, created ids.ObjectRef, raw *parser.CreateTable, origins map[RestoredGenerationKey]RestoredGenerationRecipe) {
+func CaptureRestoredPlaceholders(
+	view catalog.Read,
+	created ids.ObjectRef,
+	raw *parser.CreateTable,
+	origins map[RestoredGenerationKey]RestoredGenerationRecipe,
+) {
 	tbl, ok := view.Relation(created.Address)
 	if !ok {
 		return
@@ -54,7 +59,12 @@ func CaptureRestoredPlaceholders(view catalog.Read, created ids.ObjectRef, raw *
 				}
 				inherited = true
 				record, exists := origins[RestoredGenerationKey{Relation: origin.Parent, Attribute: origin.Attribute}]
-				if !exists || record.Ref.Domain() != created.Domain() || record.Ref.Epoch != created.Epoch || record.Generation != generation.OID || record.Kind != generation.Kind || record.Usage != parent.Columns[parent.IndexForAttribute(origin.Attribute)].Usage {
+				if !exists ||
+					record.Ref.Domain() != created.Domain() ||
+					record.Ref.Epoch != created.Epoch ||
+					record.Generation != generation.OID ||
+					record.Kind != generation.Kind ||
+					record.Usage != parent.Columns[parent.IndexForAttribute(origin.Attribute)].Usage {
 					compatible = false
 					break
 				}
@@ -62,7 +72,13 @@ func CaptureRestoredPlaceholders(view catalog.Read, created ids.ObjectRef, raw *
 			declared = inherited && compatible && !tbl.Inheritance.Columns[attribute].ExplicitGeneration
 		}
 		if declared {
-			origins[RestoredGenerationKey{Relation: created.Address, Attribute: attribute}] = RestoredGenerationRecipe{Ref: created, Attribute: attribute, Generation: definition.OID, Usage: tbl.Columns[tbl.IndexForAttribute(attribute)].Usage, Kind: definition.Kind}
+			origins[RestoredGenerationKey{Relation: created.Address, Attribute: attribute}] = RestoredGenerationRecipe{
+				Ref:        created,
+				Attribute:  attribute,
+				Generation: definition.OID,
+				Usage:      tbl.Columns[tbl.IndexForAttribute(attribute)].Usage,
+				Kind:       definition.Kind,
+			}
 		}
 	}
 }
@@ -76,7 +92,13 @@ func RestoredGenerationShape(raw *parser.AlterTable) bool {
 // PairRestoredGeneration accepts the SET EXPRESSION of raw on ref, a
 // permanent relation, only when it pairs the placeholder captured for the
 // same generation, type and kind; relations validates the relation.
-func PairRestoredGeneration(view catalog.Read, relations catalog.Provider, ref ids.ObjectRef, raw *parser.AlterTable, origins map[RestoredGenerationKey]RestoredGenerationRecipe) error {
+func PairRestoredGeneration(
+	view catalog.Read,
+	relations catalog.Provider,
+	ref ids.ObjectRef,
+	raw *parser.AlterTable,
+	origins map[RestoredGenerationKey]RestoredGenerationRecipe,
+) error {
 	reject := func() error { return sqlstate.New("0A000", RestoreGenerationBoundary) }
 	tbl, ok := view.Relation(ref.Address)
 	if !ok {
@@ -93,7 +115,13 @@ func PairRestoredGeneration(view catalog.Read, relations catalog.Provider, ref i
 	attribute := tbl.Attributes[slot]
 	record, exists := origins[RestoredGenerationKey{Relation: ref.Address, Attribute: attribute}]
 	definition, generated := tbl.ColumnMeta.Generations[attribute]
-	if !exists || !generated || record.Ref != ref || record.Attribute != attribute || record.Generation != definition.OID || record.Usage != tbl.Columns[slot].Usage || record.Kind != definition.Kind {
+	if !exists ||
+		!generated ||
+		record.Ref != ref ||
+		record.Attribute != attribute ||
+		record.Generation != definition.OID ||
+		record.Usage != tbl.Columns[slot].Usage ||
+		record.Kind != definition.Kind {
 		return reject()
 	}
 	if relations.Validate(view, tbl) != nil {

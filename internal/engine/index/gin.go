@@ -87,7 +87,15 @@ func RebindImportedGinKeys(ctx context.Context, view catalog.Read) error {
 	return ctx.Err()
 }
 
-func ginRoot(ctx context.Context, view catalog.Read, parent *catalog.Relation, d *catalog.IndexDefinition, entries []storage.IndexEntry, history any, input sqltype.InputEnvironment) (*storage.IndexRoot, error) {
+func ginRoot(
+	ctx context.Context,
+	view catalog.Read,
+	parent *catalog.Relation,
+	d *catalog.IndexDefinition,
+	entries []storage.IndexEntry,
+	history any,
+	input sqltype.InputEnvironment,
+) (*storage.IndexRoot, error) {
 	bindings, err := BindGinIndex(view, parent, d)
 	if err != nil {
 		return nil, err
@@ -104,7 +112,13 @@ func ginRoot(ctx context.Context, view catalog.Read, parent *catalog.Relation, d
 	return root, nil
 }
 
-func MergeGinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublish, reconstruct, materialize bool) (*storage.IndexRoot, error) {
+func MergeGinIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	old *storage.IndexRoot,
+	p *RowPublish,
+	reconstruct, materialize bool,
+) (*storage.IndexRoot, error) {
 	if old == nil || old.Gin == nil {
 		return nil, fmt.Errorf("stuntgres: missing GIN root")
 	}
@@ -190,7 +204,14 @@ func MergeGinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation
 
 // GinArrayCandidates consumes posting lookups only. Recheck always belongs to
 // the existing scalar predicate, including shape/bounds/order and NULL truth.
-func GinArrayCandidates(ctx context.Context, root *storage.GinRoot, ordinal int, query sqltype.Value, strategy int, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func GinArrayCandidates(
+	ctx context.Context,
+	root *storage.GinRoot,
+	ordinal int,
+	query sqltype.Value,
+	strategy int,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if root == nil || ordinal < 0 || ordinal >= len(root.Columns) {
 		return nil, fmt.Errorf("stuntgres: invalid GIN probe ordinal")
 	}
@@ -205,7 +226,13 @@ func GinArrayCandidates(ctx context.Context, root *storage.GinRoot, ordinal int,
 	return storage.CombineGinPostings(ctx, main, pending, false)
 }
 
-func ginArrayCandidates(ctx context.Context, column storage.GinColumn, query sqltype.Value, strategy int, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func ginArrayCandidates(
+	ctx context.Context,
+	column storage.GinColumn,
+	query sqltype.Value,
+	strategy int,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if query.Type() != column.Binding.Usage.Type || column.Binding.Class.InputOID() != 2277 {
 		return nil, fmt.Errorf("stuntgres: foreign GIN array probe")
 	}
@@ -258,7 +285,14 @@ func ginArrayCandidates(ctx context.Context, column storage.GinColumn, query sql
 
 // GinLexemeCandidates is only an exact/prefix dictionary probe. It is not a
 // tsquery evaluator; weights, Boolean truth and positions remain scalar-owned.
-func GinLexemeCandidates(ctx context.Context, root *storage.GinRoot, ordinal int, lexeme string, prefix, allNonNull bool, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func GinLexemeCandidates(
+	ctx context.Context,
+	root *storage.GinRoot,
+	ordinal int,
+	lexeme string,
+	prefix, allNonNull bool,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if root == nil || ordinal < 0 || ordinal >= len(root.Columns) {
 		return nil, fmt.Errorf("stuntgres: invalid GIN probe ordinal")
 	}
@@ -273,7 +307,13 @@ func GinLexemeCandidates(ctx context.Context, root *storage.GinRoot, ordinal int
 	return storage.CombineGinPostings(ctx, main, pending, false)
 }
 
-func ginLexemeCandidates(ctx context.Context, column storage.GinColumn, lexeme string, prefix, allNonNull bool, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func ginLexemeCandidates(
+	ctx context.Context,
+	column storage.GinColumn,
+	lexeme string,
+	prefix, allNonNull bool,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if column.Binding.Class.InputOID() != uint32(sqltype.TSVector) {
 		return nil, fmt.Errorf("stuntgres: non-vector GIN lexeme probe")
 	}

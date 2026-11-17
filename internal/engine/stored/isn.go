@@ -112,11 +112,25 @@ func validateIsnCaptureProcedure(view catalog.Read, p *catalog.Procedure, c isnC
 	}
 	return nil
 }
-func remapIsnRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, c isnCapture, typ func(*sqltype.Descriptor) *sqltype.Descriptor) error {
-	if captured == nil || original == nil || captured.Revision() == 0 || captured.Revision() != original.Revision() || captured.Implementation != extension.StockIsn || captured.Signature != isnCaptureSignature(c) || captured.Result != ids.OID(c.result) || !captured.Strict {
+func remapIsnRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	c isnCapture,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
+	if captured == nil ||
+		original == nil ||
+		captured.Revision() == 0 ||
+		captured.Revision() != original.Revision() ||
+		captured.Implementation != extension.StockIsn ||
+		captured.Signature != isnCaptureSignature(c) ||
+		captured.Result != ids.OID(c.result) ||
+		!captured.Strict {
 		return fmt.Errorf("stuntgres: invalid original ISN declaration")
 	}
-	if !c.cast && (view.CatalogOwner() == nil || c.ref.Domain() != view.CatalogOwner().Domain || c.ref.Epoch != view.Epoch() || c.ref.Address != original.Address()) {
+	if !c.cast &&
+		(view.CatalogOwner() == nil || c.ref.Domain() != view.CatalogOwner().Domain || c.ref.Epoch != view.Epoch() || c.ref.Address != original.Address()) {
 		return fmt.Errorf("stuntgres: invalid ISN routine reference")
 	}
 	if !captured.Origin.Valid(captured.Address()) || captured.Origin.Installation.Implementation != extension.StockIsn {

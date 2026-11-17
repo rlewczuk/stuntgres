@@ -24,7 +24,14 @@ func (b *Binder) bindCTEDefinitions(rawDefinitions []parser.CommonTableExpressio
 	for _, index := range analysis.Order {
 		raw := rawDefinitions[index]
 		start := len(b.Query.Sources)
-		definition := &plan.CTEDefinition{Owner: b.Query.FrameID(), Hint: raw.Materialization, Position: raw.Name.Pos, Name: raw.Name.Text, Columns: raw.Columns, Recursive: analysis.Recursive[index]}
+		definition := &plan.CTEDefinition{
+			Owner:     b.Query.FrameID(),
+			Hint:      raw.Materialization,
+			Position:  raw.Name.Pos,
+			Name:      raw.Name.Text,
+			Columns:   raw.Columns,
+			Recursive: analysis.Recursive[index],
+		}
 		if raw.Search != nil {
 			definition.Search = &plan.SearchRecipe{Syntax: raw.Search}
 		}
@@ -74,7 +81,11 @@ func (b *Binder) bindCTEDefinitions(rawDefinitions []parser.CommonTableExpressio
 			}
 		}
 		if len(raw.Columns) > len(definition.OutputSchema()) {
-			return nil, expr.ErrorAt("42P10", fmt.Sprintf(`WITH query "%s" has %d columns available but %d columns specified`, raw.Name.Text, len(definition.OutputSchema()), len(raw.Columns)), raw.Name.Pos)
+			return nil, expr.ErrorAt(
+				"42P10",
+				fmt.Sprintf(`WITH query "%s" has %d columns available but %d columns specified`, raw.Name.Text, len(definition.OutputSchema()), len(raw.Columns)),
+				raw.Name.Pos,
+			)
 		}
 		if raw.Search != nil && !definition.Recursive {
 			return nil, expr.ErrorAt("42601", "WITH query is not recursive", raw.Name.Pos)
@@ -108,7 +119,11 @@ func (b *Binder) bindCTEDefinitions(rawDefinitions []parser.CommonTableExpressio
 func (b *Binder) bindCTEScan(table *parser.TableReference, binding cteBinding) (plan.Node, QueryNamespace, error) {
 	d := binding.definition
 	if mutation, ok := MutationBinding(d); ok && mutation.Returning == nil {
-		return nil, QueryNamespace{}, expr.ErrorAt("0A000", fmt.Sprintf(`WITH query "%s" does not have a RETURNING clause`, table.Name.Parts[0].Text), table.Name.Parts[0].Pos)
+		return nil, QueryNamespace{}, expr.ErrorAt(
+			"0A000",
+			fmt.Sprintf(`WITH query "%s" does not have a RETURNING clause`, table.Name.Parts[0].Text),
+			table.Name.Parts[0].Pos,
+		)
 	}
 	d.References++
 	schema := d.OutputSchema()
@@ -125,11 +140,26 @@ func (b *Binder) bindCTEScan(table *parser.TableReference, binding cteBinding) (
 		scan = &plan.DerivedNode{}
 		root = scan
 	}
-	*scan = plan.DerivedNode{QuerySchema: schema, Query: d.Query, CTE: d, Table: table, Ordinal: -1 - b.cte.scanOrdinal, ScanFrame: b.Query.FrameID(), Demand: make([]bool, len(schema))}
+	*scan = plan.DerivedNode{
+		QuerySchema: schema,
+		Query:       d.Query,
+		CTE:         d,
+		Table:       table,
+		Ordinal:     -1 - b.cte.scanOrdinal,
+		ScanFrame:   b.Query.FrameID(),
+		Demand:      make([]bool, len(schema)),
+	}
 	b.cte.scanOrdinal++
 	columns := make([]QueryColumn, len(schema))
 	for i, column := range schema {
-		columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: i, CTEScan: scan, HideStar: (d.Search != nil || d.Cycle != nil) && binding.contained && i >= d.UserWidth}
+		columns[i] = QueryColumn{
+			Descriptor: column,
+			Slot:       i,
+			Leaf:       -1,
+			Physical:   i,
+			CTEScan:    scan,
+			HideStar:   (d.Search != nil || d.Cycle != nil) && binding.contained && i >= d.UserWidth,
+		}
 	}
 	name := table.Name.Parts[0].Text
 	qualifier := QueryQualifier{Name: name, Original: name, Columns: columns}

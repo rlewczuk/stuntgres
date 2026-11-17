@@ -44,7 +44,13 @@ func (p *XML2Provider) validateRecipe(v catalog.Read, e *catalog.Extension) erro
 
 func ValidateXML2XPathTableIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || XML2ProviderOf(proc) != StockXML2 {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		proc == nil ||
+		actual != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		XML2ProviderOf(proc) != StockXML2 {
 		return fmt.Errorf("invalid installed xpath_table identity")
 	}
 	symbol, err := ProcedureSymbol(v, proc)

@@ -140,7 +140,11 @@ func (n TablefuncNormal) AdvanceSource(ctx context.Context, evaluation expr.Cont
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing normal_rand value-per-call authority")
 	}
-	body, err := evaluation.FunctionEnterRoutine(n.RoutineReference, n.RoutineRecipeReference, expr.RoutineBodyInputs{Count: 3, First: n.Args[0].ResultUsage().Type, Occurrence: n.Occurrence, Source: n.Source})
+	body, err := evaluation.FunctionEnterRoutine(
+		n.RoutineReference,
+		n.RoutineRecipeReference,
+		expr.RoutineBodyInputs{Count: 3, First: n.Args[0].ResultUsage().Type, Occurrence: n.Occurrence, Source: n.Source},
+	)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err

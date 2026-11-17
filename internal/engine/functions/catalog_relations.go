@@ -78,7 +78,10 @@ func bindCatalogRelation(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 				}
 				return nil, failure
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -131,7 +134,11 @@ func bindCatalogRelation(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	return CatalogForeignKeys{info, metadata}, nil
 }
 func (n CatalogUserName) Validate() error {
-	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != sqltype.Oid || n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Name {
+	if n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.Oid ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != sqltype.Name {
 		return fmt.Errorf("stuntgres: invalid catalog role-name signature")
 	}
 	return nil

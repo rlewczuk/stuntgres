@@ -76,7 +76,13 @@ func freshReplayGroups(view catalog.Read, table *catalog.Relation) ([]FreshRepla
 			if err != nil {
 				continue
 			}
-			entry := catalog.PartitionKeyEntry{Attribute: key.Attribute, Usage: usage, Class: class, Comparison: comparison, Label: table.Columns[table.IndexForAttribute(key.Attribute)].Name}
+			entry := catalog.PartitionKeyEntry{
+				Attribute:  key.Attribute,
+				Usage:      usage,
+				Class:      class,
+				Comparison: comparison,
+				Label:      table.Columns[table.IndexForAttribute(key.Attribute)].Name,
+			}
 			if usage.Collation != table.Columns[table.IndexForAttribute(key.Attribute)].Usage.Collation {
 				entry.Collation = usage.Collation.ID
 			}
@@ -340,7 +346,10 @@ func freshStageInvalid(view catalog.Read, idx *catalog.Relation) bool {
 	needs := freshNeedsMembers(view, idx)
 	for i := range table.Constraints.Exclusion {
 		other := view.MustRelation(table.Constraints.Exclusion[i].Index)
-		if freshReplayRoot(view, other) && freshNeedsMembers(view, other) == needs && index.PartitionIndexPreservedInvalid(view, other) && freshEquivalent(view, table, idx, other) {
+		if freshReplayRoot(view, other) &&
+			freshNeedsMembers(view, other) == needs &&
+			index.PartitionIndexPreservedInvalid(view, other) &&
+			freshEquivalent(view, table, idx, other) {
 			return true
 		}
 	}

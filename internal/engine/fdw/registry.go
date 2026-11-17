@@ -71,7 +71,13 @@ type Registry struct {
 }
 
 // Install records private copies of the definitions and the value codecs.
-func (r *Registry) Install(wrappers []WrapperDefinition, validators []ValidatorDefinition, importer exec.ForeignValueImporter, exporter exec.ForeignValueExporter, bindings *catalog.ExternalSQLBindings) {
+func (r *Registry) Install(
+	wrappers []WrapperDefinition,
+	validators []ValidatorDefinition,
+	importer exec.ForeignValueImporter,
+	exporter exec.ForeignValueExporter,
+	bindings *catalog.ExternalSQLBindings,
+) {
 	r.importValue = importer
 	r.exportValue = exporter
 	r.bindings = catalog.ExternalSQLBindings{}
@@ -82,7 +88,10 @@ func (r *Registry) Install(wrappers []WrapperDefinition, validators []ValidatorD
 	r.validators = append([]ValidatorDefinition(nil), validators...)
 	r.procedures = make([]*catalog.ForeignProcedure, 0, len(wrappers)+len(validators))
 	for _, definition := range wrappers {
-		r.procedures = append(r.procedures, &catalog.ForeignProcedure{Name: definition.HandlerName, Wrapper: definition.Wrapper, ExternalProvider: definition.external})
+		r.procedures = append(
+			r.procedures,
+			&catalog.ForeignProcedure{Name: definition.HandlerName, Wrapper: definition.Wrapper, ExternalProvider: definition.external},
+		)
 	}
 	for _, definition := range validators {
 		r.procedures = append(r.procedures, &catalog.ForeignProcedure{Name: definition.Name, Validator: definition.Validate})
@@ -91,7 +100,13 @@ func (r *Registry) Install(wrappers []WrapperDefinition, validators []ValidatorD
 
 // Definitions returns the installed definitions in InstallForeignDefinitions'
 // argument order, for re-installing them into a fresh Engine.
-func (r *Registry) Definitions() (*catalog.ExternalSQLBindings, []WrapperDefinition, []ValidatorDefinition, exec.ForeignValueImporter, exec.ForeignValueExporter) {
+func (r *Registry) Definitions() (
+	*catalog.ExternalSQLBindings,
+	[]WrapperDefinition,
+	[]ValidatorDefinition,
+	exec.ForeignValueImporter,
+	exec.ForeignValueExporter,
+) {
 	if r.bindings.Dblink == nil && r.bindings.PostgresFDW == nil {
 		return nil, r.wrappers, r.validators, r.importValue, r.exportValue
 	}
@@ -148,7 +163,11 @@ func (r *Registry) Codecs() (exec.ForeignValueImporter, exec.ForeignValueExporte
 
 // BindExternalProviders resolves definitions before engine publication. The
 // copied immutable token is retained by reset/restore staging definitions.
-func BindExternalProviders(wrappers []WrapperDefinition, providers []catalog.ExternalSQLProviderDefinition, dblinkName, postgresName string) ([]WrapperDefinition, *catalog.ExternalSQLBindings, error) {
+func BindExternalProviders(
+	wrappers []WrapperDefinition,
+	providers []catalog.ExternalSQLProviderDefinition,
+	dblinkName, postgresName string,
+) ([]WrapperDefinition, *catalog.ExternalSQLBindings, error) {
 	var bindings *catalog.ExternalSQLBindings
 	if dblinkName != "" || postgresName != "" {
 		bindings = &catalog.ExternalSQLBindings{}

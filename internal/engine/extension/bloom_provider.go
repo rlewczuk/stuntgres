@@ -44,7 +44,10 @@ func (p *BloomProvider) validateRecipe(v catalog.Read, e *catalog.Extension) err
 // ordinary alias classes acquire no installed origin or name-based capability.
 func ValidateBloomClassBindings(v catalog.Read, c *catalog.OperatorClass) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid bloom class binding") }
-	if c == nil || catalog.ValidateInstalledClassOrigin(v, c) != nil || c.InputType != 23 && c.InputType != 25 || c.StorageType != 0 && c.StorageType != c.InputType {
+	if c == nil ||
+		catalog.ValidateInstalledClassOrigin(v, c) != nil ||
+		c.InputType != 23 && c.InputType != 25 ||
+		c.StorageType != 0 && c.StorageType != c.InputType {
 		return invalid()
 	}
 	method, ok := v.AccessMethod(c.Method)
@@ -73,7 +76,14 @@ func ValidateBloomClassBindings(v catalog.Read, c *catalog.OperatorClass) error 
 		}
 		installation := c.Origin.Installation
 		slot := c.Origin.Declaration
-		if len(installation.Members) != 6 || slot != 3 && slot != 5 || c.Method != installation.Members[1].ObjectID || c.Family != installation.Members[slot-1].ObjectID || !catalog.SameInstallation(method, installation) || !catalog.SameInstallation(family, installation) || op.InternalOwner != c.Address() || support.InternalOwner != c.Address() {
+		if len(installation.Members) != 6 ||
+			slot != 3 && slot != 5 ||
+			c.Method != installation.Members[1].ObjectID ||
+			c.Family != installation.Members[slot-1].ObjectID ||
+			!catalog.SameInstallation(method, installation) ||
+			!catalog.SameInstallation(family, installation) ||
+			op.InternalOwner != c.Address() ||
+			support.InternalOwner != c.Address() {
 			return invalid()
 		}
 	} else if method.Origin != nil || family.Origin != nil {
@@ -104,7 +114,21 @@ func bloomProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 6
 	id.name, id.signature, id.result, id.volatility, id.strict = "blhandler", "2281", 325, expr.Volatile, false
-	if in.ext.Provider != "bloom" || in.ext.Version != "1.0" || in.slot != 0 || in.p.AccessMethod != catalog.BloomAccessMethod || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.BrinSupport != 0 || in.p.PLHandler != catalog.NoPLHandler || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.DeclarationBody != nil || in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/bloom", HasBinary: true}) {
+	if in.ext.Provider != "bloom" ||
+		in.ext.Version != "1.0" ||
+		in.slot != 0 ||
+		in.p.AccessMethod != catalog.BloomAccessMethod ||
+		in.p.Host != nil ||
+		in.p.HostHandler != nil ||
+		in.p.HostConversion != nil ||
+		in.p.BrinSupport != 0 ||
+		in.p.PLHandler != catalog.NoPLHandler ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.DeclarationBody != nil ||
+		in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/bloom", HasBinary: true}) {
 		return id, false
 	}
 	return id, true

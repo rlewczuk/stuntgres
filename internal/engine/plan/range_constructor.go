@@ -51,7 +51,13 @@ func (n RangeConstructorExpr) Rebuild(info expr.Info, children []expr.Expr) (exp
 func (n RangeConstructorExpr) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (RangeConstructorExpr) PlanningFold() expr.Fold                { return expr.FoldNever }
 func (n RangeConstructorExpr) ValidateStoredProvider() error {
-	if n.Procedure == nil || n.Procedure.RangeConstructor == nil || n.RoutineReference != n.Procedure || n.Ref == (ids.ObjectRef{}) || n.Ref.Address != n.Procedure.Address() || n.Usage.Type != n.Procedure.RangeConstructor.Type || !n.Usage.Valid() {
+	if n.Procedure == nil ||
+		n.Procedure.RangeConstructor == nil ||
+		n.RoutineReference != n.Procedure ||
+		n.Ref == (ids.ObjectRef{}) ||
+		n.Ref.Address != n.Procedure.Address() ||
+		n.Usage.Type != n.Procedure.RangeConstructor.Type ||
+		!n.Usage.Valid() {
 		return fmt.Errorf("invalid generated constructor expression")
 	}
 	r := n.Procedure.RangeConstructor

@@ -19,14 +19,24 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 	if in.p.Implementation == StockSeg {
 		id.count = SegMemberCount
 	}
-	if in.slot < 1 || in.slot >= id.count || in.p.Implementation == StockSeg && in.slot >= segIntervalOperatorStart || in.p.Implementation == StockCitext && citextOperatorSlot(in.slot) || in.p.Implementation == StockHstore && hstoreMemberClass(in.slot) != ids.ProcedureClassID {
+	if in.slot < 1 ||
+		in.slot >= id.count ||
+		in.p.Implementation == StockSeg && in.slot >= segIntervalOperatorStart ||
+		in.p.Implementation == StockCitext && citextOperatorSlot(in.slot) ||
+		in.p.Implementation == StockHstore && hstoreMemberClass(in.slot) != ids.ProcedureClassID {
 		return id, false
 	}
 	base, ok := in.v.Type(in.ext.Members[0])
 	if !ok || base.SQLType == nil {
 		return id, false
 	}
-	if base.Address() != in.ext.Members[0] || !catalog.SameInstallation(base, in.ext) || base.Namespace() == (ids.ObjectAddress{}) || base.Revision() == 0 || in.p.Implementation == StockHstore && !base.SQLType.IsHstore() || in.p.Implementation == StockSeg && !base.SQLType.IsSeg() || in.p.Implementation == StockCitext && !base.SQLType.IsCitext() {
+	if base.Address() != in.ext.Members[0] ||
+		!catalog.SameInstallation(base, in.ext) ||
+		base.Namespace() == (ids.ObjectAddress{}) ||
+		base.Revision() == 0 ||
+		in.p.Implementation == StockHstore && !base.SQLType.IsHstore() ||
+		in.p.Implementation == StockSeg && !base.SQLType.IsSeg() ||
+		in.p.Implementation == StockCitext && !base.SQLType.IsCitext() {
 		return id, false
 	}
 	if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
@@ -42,7 +52,12 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 		id.name = recipe.symbol
 		id.sqlName = recipe.name
 		id.strict = recipe.strict
-		if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/hstore", HasBinary: true}) || in.p.Installed != hstoreRoutineDeclaration(in.slot) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+		if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/hstore", HasBinary: true}) ||
+			in.p.Installed != hstoreRoutineDeclaration(in.slot) ||
+			in.p.Language != (ids.ObjectAddress{}) ||
+			in.p.SQLBody != nil ||
+			in.p.SQLDefaults != nil ||
+			len(in.p.Body) != 0 {
 			return id, false
 		}
 	case StockSeg:
@@ -53,7 +68,12 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 		if in.slot >= segIntervalProcedureStart {
 			id.name = segIntervalMembers[in.slot-segIntervalProcedureStart].operation.Routine()
 		}
-		if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/seg", HasBinary: true}) || in.p.Installed != (catalog.InstalledRoutineDeclaration{}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+		if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/seg", HasBinary: true}) ||
+			in.p.Installed != (catalog.InstalledRoutineDeclaration{}) ||
+			in.p.Language != (ids.ObjectAddress{}) ||
+			in.p.SQLBody != nil ||
+			in.p.SQLDefaults != nil ||
+			len(in.p.Body) != 0 {
 			return id, false
 		}
 	case StockCitext:
@@ -78,7 +98,9 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 		id.signature, id.result = recipe.declaration(base.SQLType.ID())
 	}
 	if in.p.Implementation == StockCitext && in.slot >= CitextConversionProcedureStart && in.slot < CitextPatternProcedureStart {
-		id.name, id.signature, id.result = "citext", []catalog.ProcedureSignature{"1042", "16", "869"}[in.slot-CitextConversionProcedureStart], ids.OID(base.SQLType.ID())
+		id.name, id.signature, id.result = "citext", []catalog.ProcedureSignature{"1042", "16", "869"}[in.slot-CitextConversionProcedureStart], ids.OID(
+			base.SQLType.ID(),
+		)
 	}
 	if in.p.Implementation == StockCitext && in.slot >= CitextPatternProcedureStart && in.slot < citextPatternOperatorStart {
 		index := in.slot - CitextPatternProcedureStart
@@ -97,7 +119,9 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 		if in.p.DeclarationBody != citextRegexpDeclarationBodies[in.slot-CitextRegexpProcedureStart] {
 			return id, false
 		}
-		if in.p.Installed != m.Declaration || in.p.Language != (ids.ObjectAddress{}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}) {
+		if in.p.Installed != m.Declaration ||
+			in.p.Language != (ids.ObjectAddress{}) ||
+			in.p.Display != (catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}) {
 			return id, false
 		}
 		if err := ValidateProviderHeader(in.v, in.p, ids.ProcedureClassID); err != nil {
@@ -110,7 +134,12 @@ func hstoreSegCitextProcedureIdentity(in identityInput) (procedureIdentity, bool
 		if in.p.DeclarationBody != citextStringDeclarationBodies[in.slot-CitextStringProcedureStart] {
 			return id, false
 		}
-		if in.p.Installed != m.Declaration() || in.p.Language != (ids.ObjectAddress{}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+		if in.p.Installed != m.Declaration() ||
+			in.p.Language != (ids.ObjectAddress{}) ||
+			in.p.Display != (catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}) ||
+			in.p.SQLBody != nil ||
+			in.p.SQLDefaults != nil ||
+			len(in.p.Body) != 0 {
 			return id, false
 		}
 		if err := ValidateProviderHeader(in.v, in.p, ids.ProcedureClassID); err != nil {

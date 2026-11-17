@@ -164,7 +164,13 @@ func NewStatements(capacity int, now time.Time) *Statements {
 	if capacity < 1 {
 		panic("statistics: invalid statement capacity")
 	}
-	return &Statements{capacity: capacity, entries: make(map[StatementKey]*statementEntry), active: make(map[uint64]statementAdmission), median: 10, info: StatementInfo{StatsReset: now}}
+	return &Statements{
+		capacity: capacity,
+		entries:  make(map[StatementKey]*statementEntry),
+		active:   make(map[uint64]statementAdmission),
+		median:   10,
+		info:     StatementInfo{StatsReset: now},
+	}
 }
 
 // Begin registers the admitted and known prospective terminal keys atomically.

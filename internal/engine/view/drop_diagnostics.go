@@ -33,7 +33,15 @@ type Dependent struct {
 // dependents of targets. Walk the existing immediate-provider edges
 // depth-first. Genuine identities order mixed siblings; same-owner CHECK
 // siblings retain declaration order.
-func DependentLabels(catalog catalog.Read, targets []ids.ObjectAddress, checks []table.CheckDependencyEdge, views []DependencyEdge, defaults []table.DefaultDependencyEdge, path []ids.ObjectAddress, foreign ...table.DomainDependency) []Dependent {
+func DependentLabels(
+	catalog catalog.Read,
+	targets []ids.ObjectAddress,
+	checks []table.CheckDependencyEdge,
+	views []DependencyEdge,
+	defaults []table.DefaultDependencyEdge,
+	path []ids.ObjectAddress,
+	foreign ...table.DomainDependency,
+) []Dependent {
 	policyTargets := targets
 	if len(views) != 0 {
 		policyTargets = make([]ids.ObjectAddress, len(targets), len(targets)+len(views))
@@ -50,19 +58,43 @@ func DependentLabels(catalog catalog.Read, targets []ids.ObjectAddress, checks [
 // DependentLabelsWithPolicies is DependentLabels with the policy and rule
 // labels in other. Other labels are captured before CASCADE mutates policy
 // and rule metadata.
-func DependentLabelsWithPolicies(catalogView catalog.Read, targets []ids.ObjectAddress, checks []table.CheckDependencyEdge, views []DependencyEdge, defaults []table.DefaultDependencyEdge, path []ids.ObjectAddress, other []Dependent, foreign ...table.DomainDependency) []Dependent {
+func DependentLabelsWithPolicies(
+	catalogView catalog.Read,
+	targets []ids.ObjectAddress,
+	checks []table.CheckDependencyEdge,
+	views []DependencyEdge,
+	defaults []table.DefaultDependencyEdge,
+	path []ids.ObjectAddress,
+	other []Dependent,
+	foreign ...table.DomainDependency,
+) []Dependent {
 	dependents := make([]Dependent, 0, len(checks)+len(views)+len(defaults)+len(other)+len(foreign))
 	dependents = append(dependents, other...)
 	for _, edge := range defaults {
-		label := "default value for column " + catalog.DependencyIdentifier(edge.Column) + " of table " + stored.DependencyRelationName(catalogView, edge.Relation, path)
+		label := "default value for column " + catalog.DependencyIdentifier(edge.Column) + " of table " + stored.DependencyRelationName(
+			catalogView,
+			edge.Relation,
+			path,
+		)
 		dependents = append(dependents, Dependent{OID: edge.Relation.ColumnMeta.Defaults[edge.Attribute].OID, target: edge.Target, Label: label})
 	}
 	for _, edge := range checks {
 		label := "constraint " + catalog.DependencyIdentifier(edge.Check.Name) + " on table " + stored.DependencyRelationName(catalogView, edge.Relation, path)
-		dependents = append(dependents, Dependent{OID: edge.Check.OID, target: edge.Target, Label: label, checkOwner: edge.Relation.Address().ObjectID, checkOrdinal: edge.Check.Ordinal})
+		dependents = append(
+			dependents,
+			Dependent{OID: edge.Check.OID, target: edge.Target, Label: label, checkOwner: edge.Relation.Address().ObjectID, checkOrdinal: edge.Check.Ordinal},
+		)
 	}
 	for _, edge := range views {
-		dependents = append(dependents, Dependent{OID: edge.View.Address().ObjectID, target: edge.Target, view: edge.View.Address(), Label: catalog.RelationDiagnosticKind(edge.View) + " " + stored.DependencyRelationName(catalogView, edge.View, path)})
+		dependents = append(
+			dependents,
+			Dependent{
+				OID:    edge.View.Address().ObjectID,
+				target: edge.Target,
+				view:   edge.View.Address(),
+				Label:  catalog.RelationDiagnosticKind(edge.View) + " " + stored.DependencyRelationName(catalogView, edge.View, path),
+			},
+		)
 	}
 	for _, edge := range foreign {
 		if !edge.Automatic {
@@ -79,7 +111,9 @@ func DependentLabelsWithPolicies(catalogView catalog.Read, targets []ids.ObjectA
 		}
 		first := i
 		for j := i + 1; j < len(dependents); j++ {
-			if dependents[j].checkOwner == dependents[i].checkOwner && dependents[j].target == dependents[i].target && dependents[j].checkOrdinal < dependents[first].checkOrdinal {
+			if dependents[j].checkOwner == dependents[i].checkOwner &&
+				dependents[j].target == dependents[i].target &&
+				dependents[j].checkOrdinal < dependents[first].checkOrdinal {
 				first = j
 			}
 		}
@@ -93,7 +127,10 @@ func DependentLabelsWithPolicies(catalogView catalog.Read, targets []ids.ObjectA
 	var visit func(ids.ObjectAddress)
 	visit = func(target ids.ObjectAddress) {
 		for i, dependent := range dependents {
-			if seen[i] || dependent.target.ClassID != target.ClassID || dependent.target.ObjectID != target.ObjectID || target.SubID != 0 && dependent.target.SubID != target.SubID {
+			if seen[i] ||
+				dependent.target.ClassID != target.ClassID ||
+				dependent.target.ObjectID != target.ObjectID ||
+				target.SubID != 0 && dependent.target.SubID != target.SubID {
 				continue
 			}
 			seen[i] = true
@@ -134,7 +171,14 @@ func DependentsRestrictError(catalog catalog.Read, views []DependencyEdge, path 
 		}
 		message = "cannot drop " + stored.DependencyObject(catalog, target, path) + " because other objects depend on it"
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: message, Detail: strings.Join(details, "\n"), Hint: "Use DROP ... CASCADE to drop the dependent objects too."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "2BP01",
+		Message:             message,
+		Detail:              strings.Join(details, "\n"),
+		Hint:                "Use DROP ... CASCADE to drop the dependent objects too.",
+	}
 }
 
 // EmitCascade emits the CASCADE NOTICE that lists details, folding
@@ -159,7 +203,13 @@ func RuleDependentLabels(catalog catalog.Read, targets []ids.ObjectAddress, path
 
 // RuleDependentLabelsFrom is RuleDependentLabels over descriptors, calling
 // observe, when set, for each relation with a dependent rule.
-func RuleDependentLabelsFrom(catalogView catalog.Read, targets []ids.ObjectAddress, path []ids.ObjectAddress, descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor], observe func(ids.ObjectAddress)) []Dependent {
+func RuleDependentLabelsFrom(
+	catalogView catalog.Read,
+	targets []ids.ObjectAddress,
+	path []ids.ObjectAddress,
+	descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+	observe func(ids.ObjectAddress),
+) []Dependent {
 	var dependents []Dependent
 	for _, descriptor := range descriptors {
 		d, ok := descriptor.(*catalog.Relation)
@@ -172,7 +222,18 @@ func RuleDependentLabelsFrom(catalogView catalog.Read, targets []ids.ObjectAddre
 					if observe != nil {
 						observe(d.Address())
 					}
-					dependents = append(dependents, Dependent{OID: r.OID, target: target, Label: "rule " + catalog.DependencyIdentifier(r.Name) + " on " + catalog.RelationDiagnosticKind(d) + " " + stored.DependencyRelationName(catalogView, d, path)})
+					dependents = append(
+						dependents,
+						Dependent{
+							OID:    r.OID,
+							target: target,
+							Label: "rule " + catalog.DependencyIdentifier(r.Name) + " on " + catalog.RelationDiagnosticKind(d) + " " + stored.DependencyRelationName(
+								catalogView,
+								d,
+								path,
+							),
+						},
+					)
 					break
 				}
 			}
@@ -183,7 +244,14 @@ func RuleDependentLabelsFrom(catalogView catalog.Read, targets []ids.ObjectAddre
 					if observe != nil {
 						observe(d.Address())
 					}
-					dependents = append(dependents, Dependent{OID: trigger.OID(), target: target, Label: "trigger " + catalog.DependencyIdentifier(trigger.Name()) + " on table " + stored.DependencyRelationName(catalogView, d, path)})
+					dependents = append(
+						dependents,
+						Dependent{
+							OID:    trigger.OID(),
+							target: target,
+							Label:  "trigger " + catalog.DependencyIdentifier(trigger.Name()) + " on table " + stored.DependencyRelationName(catalogView, d, path),
+						},
+					)
 					break
 				}
 			}
@@ -199,7 +267,12 @@ func PolicyDependentLabels(catalog catalog.Read, targets []ids.ObjectAddress, pa
 }
 
 // PolicyDependentLabelsFrom is PolicyDependentLabels over descriptors.
-func PolicyDependentLabelsFrom(catalogView catalog.Read, targets []ids.ObjectAddress, path []ids.ObjectAddress, descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor]) []Dependent {
+func PolicyDependentLabelsFrom(
+	catalogView catalog.Read,
+	targets []ids.ObjectAddress,
+	path []ids.ObjectAddress,
+	descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+) []Dependent {
 	var dependents []Dependent
 	for _, descriptor := range descriptors {
 		d, ok := descriptor.(*catalog.Relation)
@@ -212,7 +285,14 @@ func PolicyDependentLabelsFrom(catalogView catalog.Read, targets []ids.ObjectAdd
 		for _, p := range d.Security.Policies {
 			for _, target := range targets {
 				if policyDepends(p, target) {
-					dependents = append(dependents, Dependent{OID: p.OID, target: target, Label: "policy " + catalog.DependencyIdentifier(p.Name) + " on table " + stored.DependencyRelationName(catalogView, d, path)})
+					dependents = append(
+						dependents,
+						Dependent{
+							OID:    p.OID,
+							target: target,
+							Label:  "policy " + catalog.DependencyIdentifier(p.Name) + " on table " + stored.DependencyRelationName(catalogView, d, path),
+						},
+					)
 					break
 				}
 			}

@@ -38,7 +38,15 @@ func (r PLCheckedReplay) declaration() (*parser.CreateFunction, error) {
 		return nil, invalidPLChecked()
 	}
 	s, ok := statements[0].(*parser.CreateFunction)
-	if !ok || s.Pos.Offset != 0 || s.Replace || s.Standard != nil || s.SymbolSpecified || len(s.Name.Parts) != 2 || s.Body != "" || s.Language.Text == "" || s.BodyPos.Offset < len(r.Header) {
+	if !ok ||
+		s.Pos.Offset != 0 ||
+		s.Replace ||
+		s.Standard != nil ||
+		s.SymbolSpecified ||
+		len(s.Name.Parts) != 2 ||
+		s.Body != "" ||
+		s.Language.Text == "" ||
+		s.BodyPos.Offset < len(r.Header) {
 		return nil, invalidPLChecked()
 	}
 	return s, nil
@@ -129,7 +137,16 @@ func PairPLChecked(script string, statements []parser.Statement, records []Posit
 			return nil, invalidPLChecked()
 		}
 		create, ok := statements[index].(*parser.CreateFunction)
-		if !ok || create.Replace || create.Standard != nil || create.SymbolSpecified || create.Procedure != header.Procedure || len(create.Name.Parts) != 2 || create.Pos.Offset < entry.End || strings.TrimSpace(script[entry.End:create.Pos.Offset]) != "" || !strings.HasPrefix(script[create.Pos.Offset:], entry.Record.Header+"AS ") || pairs[create].Header != "" {
+		if !ok ||
+			create.Replace ||
+			create.Standard != nil ||
+			create.SymbolSpecified ||
+			create.Procedure != header.Procedure ||
+			len(create.Name.Parts) != 2 ||
+			create.Pos.Offset < entry.End ||
+			strings.TrimSpace(script[entry.End:create.Pos.Offset]) != "" ||
+			!strings.HasPrefix(script[create.Pos.Offset:], entry.Record.Header+"AS ") ||
+			pairs[create].Header != "" {
 			return nil, invalidPLChecked()
 		}
 		owner, ok := statements[index+1].(*parser.AlterRoutine)
@@ -137,7 +154,14 @@ func PairPLChecked(script string, statements []parser.Statement, records []Posit
 		if create.Procedure {
 			kind = parser.AlterRoutineKindProcedure
 		}
-		if !ok || owner.Action != parser.AlterRoutineActionOwner || owner.Kind != kind || owner.OwnerIdentity || owner.Target.Text != entry.Record.Owner || len(owner.Routine.Name.Parts) != 2 || owner.Routine.Name.Parts[0].Text != create.Name.Parts[0].Text || owner.Routine.Name.Parts[1].Text != create.Name.Parts[1].Text {
+		if !ok ||
+			owner.Action != parser.AlterRoutineActionOwner ||
+			owner.Kind != kind ||
+			owner.OwnerIdentity ||
+			owner.Target.Text != entry.Record.Owner ||
+			len(owner.Routine.Name.Parts) != 2 ||
+			owner.Routine.Name.Parts[0].Text != create.Name.Parts[0].Text ||
+			owner.Routine.Name.Parts[1].Text != create.Name.Parts[1].Text {
 			return nil, invalidPLChecked()
 		}
 		inputIndex := 0

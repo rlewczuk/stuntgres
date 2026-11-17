@@ -21,7 +21,21 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 	}
 	a := &d.Aggregate.Definition
 	modeValid := func(mode string) bool { return mode == "r" || mode == "s" || mode == "w" }
-	if d.RoutineKind != catalog.AggregateRoutine || d.RoutineDefinition() != nil || d.Builtin != nil || d.Implementation != nil || d.Foreign != nil || d.Origin != nil || d.Strict || a.Function != d.Address().ObjectID || (a.Kind != "n" && a.Kind != "o" && a.Kind != "h") || a.DirectArgs < 0 || a.Kind == "n" && a.DirectArgs != 0 || !modeValid(a.FinalModify) || !modeValid(a.MovingFinalModify) || !a.HasInitial && a.Initial != "" || !a.HasMovingInitial && a.MovingInitial != "" {
+	if d.RoutineKind != catalog.AggregateRoutine ||
+		d.RoutineDefinition() != nil ||
+		d.Builtin != nil ||
+		d.Implementation != nil ||
+		d.Foreign != nil ||
+		d.Origin != nil ||
+		d.Strict ||
+		a.Function != d.Address().ObjectID ||
+		(a.Kind != "n" && a.Kind != "o" && a.Kind != "h") ||
+		a.DirectArgs < 0 ||
+		a.Kind == "n" && a.DirectArgs != 0 ||
+		!modeValid(a.FinalModify) ||
+		!modeValid(a.MovingFinalModify) ||
+		!a.HasInitial && a.Initial != "" ||
+		!a.HasMovingInitial && a.MovingInitial != "" {
 		return invalid()
 	}
 
@@ -91,7 +105,13 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 	}
 	check := func(oid ids.OID, arguments []sqltype.Usage, expected *sqltype.Descriptor) (*catalog.Procedure, error) {
 		support, found := v.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid})
-		if !found || support.RoutineKind != catalog.FunctionRoutine || support.Builtin != nil && support.Builtin.ReturnsSet || support.RoutineDefinition() == nil && (support.Builtin == nil || support.Builtin.Providers == 0) && support.Implementation == nil && !aggregateInternalSupport(support, 0) {
+		if !found ||
+			support.RoutineKind != catalog.FunctionRoutine ||
+			support.Builtin != nil && support.Builtin.ReturnsSet ||
+			support.RoutineDefinition() == nil &&
+				(support.Builtin == nil || support.Builtin.Providers == 0) &&
+				support.Implementation == nil &&
+				!aggregateInternalSupport(support, 0) {
 			return nil, invalid()
 		}
 		if functions.IsAggregateContextSupport(uint32(oid)) && len(arguments) != strings.Count(string(support.Signature), ",")+1 {
@@ -123,7 +143,9 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 		}
 		state, found := v.LookupType(sqltype.ID(stateID))
 		forwardDeclaration, _ := v.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: forwardID})
-		if !found || !state.Concrete() && !(state.ID() == 2281 && (functions.IsAggregateContextSupport(uint32(forwardID)) || !moving && aggregateInternalSupport(forwardDeclaration, 0))) {
+		if !found ||
+			!state.Concrete() &&
+				!(state.ID() == 2281 && (functions.IsAggregateContextSupport(uint32(forwardID)) || !moving && aggregateInternalSupport(forwardDeclaration, 0))) {
 			return invalid()
 		}
 		arguments := make([]sqltype.Usage, len(rows)+1)
@@ -166,7 +188,15 @@ func ValidateAggregateDefinition(v catalog.Read, d *catalog.Procedure) error {
 		}
 	}
 	for i, edge := range edges {
-		if edge.OID == 0 || edge.ObjectRevision == 0 || edge.Source == edge.Target || edge.Method != "b" || edge.Context != "i" || edge.Function != (ids.ObjectAddress{}) || edge.InputCast != (ids.ObjectAddress{}) || edge.ResultCast != (ids.ObjectAddress{}) || !used[i] {
+		if edge.OID == 0 ||
+			edge.ObjectRevision == 0 ||
+			edge.Source == edge.Target ||
+			edge.Method != "b" ||
+			edge.Context != "i" ||
+			edge.Function != (ids.ObjectAddress{}) ||
+			edge.InputCast != (ids.ObjectAddress{}) ||
+			edge.ResultCast != (ids.ObjectAddress{}) ||
+			!used[i] {
 			return invalid()
 		}
 		for _, old := range edges[:i] {
@@ -222,12 +252,25 @@ func aggregateSignature(v catalog.Read, reader catalog.DefinitionReader, signatu
 // A nil retained owner selects against the current catalog for CREATE. A retained
 // owner uses only its admitted recipe and fixed coercions, including when its
 // recipe is nil. No executable body or conversion is built by the type probe.
-func AggregateSupportTypes(v catalog.Read, reader catalog.DefinitionReader, support *catalog.Procedure, retained *catalog.OwnedAggregate, inputs []sqltype.Usage) ([]sqltype.Usage, sqltype.Usage, error) {
+func AggregateSupportTypes(
+	v catalog.Read,
+	reader catalog.DefinitionReader,
+	support *catalog.Procedure,
+	retained *catalog.OwnedAggregate,
+	inputs []sqltype.Usage,
+) ([]sqltype.Usage, sqltype.Usage, error) {
 	invalid := func() ([]sqltype.Usage, sqltype.Usage, error) {
 		return nil, sqltype.Usage{}, fmt.Errorf("stuntgres: invalid aggregate support specialization")
 	}
 	if functions.IsAggregateContextSupport(uint32(support.Address().ObjectID)) {
-		if support.Builtin == nil || support.Builtin.Variadic != 2276 || support.Builtin.Providers&functions.AggregateContextRoutineProvider == 0 || support.Signature != "2281,2276" || len(inputs) == 0 || inputs[0].Type == nil || inputs[0].Type.ID() != 2281 || sqltype.ID(support.Result) != functions.AggregateContextSupportResult(uint32(support.Address().ObjectID)) {
+		if support.Builtin == nil ||
+			support.Builtin.Variadic != 2276 ||
+			support.Builtin.Providers&functions.AggregateContextRoutineProvider == 0 ||
+			support.Signature != "2281,2276" ||
+			len(inputs) == 0 ||
+			inputs[0].Type == nil ||
+			inputs[0].Type.ID() != 2281 ||
+			sqltype.ID(support.Result) != functions.AggregateContextSupportResult(uint32(support.Address().ObjectID)) {
 			return invalid()
 		}
 		declaration := retained == nil
@@ -352,10 +395,15 @@ func (c aggregateCallTypes) ArrayType(element *sqltype.Descriptor) (*sqltype.Des
 }
 
 func (c aggregateCallTypes) CommonUsage(usages []sqltype.Usage) sqltype.Usage {
-	result, _ := sqltype.SelectCommonUsage(len(usages), func(i int) sqltype.Usage { return usages[i] }, c.Type(sqltype.Text).Usage(), func(source *sqltype.Descriptor, target sqltype.ID) bool {
-		typ := c.Type(target)
-		return typ != nil && c.CanCoerce(source.Usage(), typ.Usage(), sqltype.Implicit)
-	})
+	result, _ := sqltype.SelectCommonUsage(
+		len(usages),
+		func(i int) sqltype.Usage { return usages[i] },
+		c.Type(sqltype.Text).Usage(),
+		func(source *sqltype.Descriptor, target sqltype.ID) bool {
+			typ := c.Type(target)
+			return typ != nil && c.CanCoerce(source.Usage(), typ.Usage(), sqltype.Implicit)
+		},
+	)
 	return result
 }
 

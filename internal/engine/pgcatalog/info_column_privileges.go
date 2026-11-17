@@ -98,7 +98,11 @@ func captureColumnPrivileges(in Input, sourceOID ids.OID, sourceName string, inc
 		entries := relation.Security.ACL.Entries
 		var baseline [1]authorization.ACLEntry
 		if !relation.Security.ACL.Explicit {
-			baseline[0] = authorization.ACLEntry{Grantor: relation.Owner, Grantee: authorization.ACLGrantee{Role: relation.Owner}, Privileges: authorization.ColumnGrantPrivileges}
+			baseline[0] = authorization.ACLEntry{
+				Grantor:    relation.Owner,
+				Grantee:    authorization.ACLGrantee{Role: relation.Owner},
+				Privileges: authorization.ColumnGrantPrivileges,
+			}
 			entries = baseline[:]
 		}
 		for index, attribute := range relation.Attributes {
@@ -175,7 +179,10 @@ func captureColumnPrivileges(in Input, sourceOID ids.OID, sourceName string, inc
 						mask authorization.Privileges
 						name string
 					}{
-						{authorization.SelectPrivilege, "SELECT"}, {authorization.InsertPrivilege, "INSERT"}, {authorization.UpdatePrivilege, "UPDATE"}, {authorization.ReferencesPrivilege, "REFERENCES"},
+						{authorization.SelectPrivilege, "SELECT"},
+						{authorization.InsertPrivilege, "INSERT"},
+						{authorization.UpdatePrivilege, "UPDATE"},
+						{authorization.ReferencesPrivilege, "REFERENCES"},
 					} {
 						if err := ctx.Err(); err != nil {
 							return nil, err

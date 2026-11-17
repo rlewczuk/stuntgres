@@ -118,7 +118,11 @@ func (r ClassInput) resolveRelationName(ctx context.Context, text string, requir
 		}
 	}
 	for _, ns := range path {
-		if address := catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: name.Parts[len(name.Parts)-1].Text}); address != (ids.ObjectAddress{}) {
+		if address := catalog.DefinitionLookupAt(
+			a.View.Catalog,
+			a.Definitions,
+			ids.NameKey{ClassID: ids.RelationClassID, Namespace: ns, Name: name.Parts[len(name.Parts)-1].Text},
+		); address != (ids.ObjectAddress{}) {
 			descriptor, _ := catalog.DescriptorAt(a.View.Catalog, a.Definitions, address)
 			if _, ok := descriptor.(*catalog.Relation); !ok {
 				return 0, fmt.Errorf("stuntgres: invalid relation descriptor")

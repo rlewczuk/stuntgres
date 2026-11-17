@@ -16,7 +16,30 @@ func JSONReturningPseudoType(d *sqltype.Descriptor) bool {
 		return false
 	}
 	switch d.Name() {
-	case "record", "cstring", "any", "anyarray", "anyelement", "anynonarray", "anyenum", "anyrange", "anymultirange", "anycompatible", "anycompatiblearray", "anycompatiblenonarray", "anycompatiblerange", "anycompatiblemultirange", "void", "trigger", "event_trigger", "language_handler", "internal", "fdw_handler", "index_am_handler", "table_am_handler", "tsm_handler", "pg_ddl_command":
+	case "record",
+		"cstring",
+		"any",
+		"anyarray",
+		"anyelement",
+		"anynonarray",
+		"anyenum",
+		"anyrange",
+		"anymultirange",
+		"anycompatible",
+		"anycompatiblearray",
+		"anycompatiblenonarray",
+		"anycompatiblerange",
+		"anycompatiblemultirange",
+		"void",
+		"trigger",
+		"event_trigger",
+		"language_handler",
+		"internal",
+		"fdw_handler",
+		"index_am_handler",
+		"table_am_handler",
+		"tsm_handler",
+		"pg_ddl_command":
 		return true
 	}
 	return false

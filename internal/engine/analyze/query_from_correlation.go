@@ -127,7 +127,10 @@ func RebaseFromCorrelation(host Host, view catalog.Read, root plan.Node, frame u
 // Child queries have distinct local frames. Only reads of the specified outer
 // frame and their matching capture metadata move; child output slots and owner
 // recipes do not. Sublinks use this same query mapper recursively.
-func fromCorrelationRewriter(host Host, view catalog.Read, frame uint32, prefix int) (func(expr.Expr) (expr.Expr, bool, error), func(plan.Node) (plan.Node, error)) {
+func fromCorrelationRewriter(host Host, view catalog.Read, frame uint32, prefix int) (
+	func(expr.Expr) (expr.Expr, bool, error),
+	func(plan.Node) (plan.Node, error),
+) {
 	var rewrite func(expr.Expr) (expr.Expr, bool, error)
 	var query func(plan.Node) (plan.Node, error)
 	rewrite = func(bound expr.Expr) (expr.Expr, bool, error) {

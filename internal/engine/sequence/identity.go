@@ -103,7 +103,12 @@ func SerialOptions(id sqltype.ID) (catalog.SequenceOptions, error) {
 // column whose sequence is name in namespace; the engine binds it with the
 // same closed default binder as Restore.
 func SerialDefault(namespace, name string) parser.Expr {
-	return parser.CallExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_catalog"}, {Text: "nextval"}}}, Args: []parser.Expr{parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue, Text: catalog.QuoteIdentifier(namespace) + "." + catalog.QuoteIdentifier(name)}}}}
+	return parser.CallExpr{
+		Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_catalog"}, {Text: "nextval"}}},
+		Args: []parser.Expr{
+			parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue, Text: catalog.QuoteIdentifier(namespace) + "." + catalog.QuoteIdentifier(name)}},
+		},
+	}
 }
 
 // CheckRestoreIdentityConfiguration admits only the parameter-free

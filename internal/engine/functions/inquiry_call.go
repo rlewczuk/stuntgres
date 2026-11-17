@@ -54,5 +54,8 @@ func coerceInquiryFormal(b Binder, argument Argument, raw parser.Expr, target sq
 	if failure != nil {
 		return nil, missing()
 	}
-	return b.CoerceArgument(Argument{Expression: node, Raw: raw, Usage: node.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+	return b.CoerceArgument(
+		Argument{Expression: node, Raw: raw, Usage: node.ResultUsage()},
+		CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+	)
 }

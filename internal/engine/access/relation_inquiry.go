@@ -10,7 +10,14 @@ import (
 // RelationPrivilege reads only this captured publication. Attribute validity is
 // established by the caller before owner or superuser shortcuts are possible.
 // anyColumn scans live positive attributes only; sub identifies a valid column.
-func (v View) RelationPrivilege(ctx context.Context, actor uint64, relation *catalog.Relation, sub int32, anyColumn bool, ordinary, options authorization.Privileges) (bool, error) {
+func (v View) RelationPrivilege(
+	ctx context.Context,
+	actor uint64,
+	relation *catalog.Relation,
+	sub int32,
+	anyColumn bool,
+	ordinary, options authorization.Privileges,
+) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -56,7 +63,8 @@ func (v View) RelationPrivilege(ctx context.Context, actor uint64, relation *cat
 	}
 	columnRights := func(number int32) bool {
 		acl := relation.Security.ColumnACL[number]
-		return authorization.ACLRights(acl, authorization.PrincipalRef{}, principals, authorization.ColumnGrantPrivileges, false)&ordinary != 0 || authorization.ACLRights(acl, authorization.PrincipalRef{}, principals, authorization.ColumnGrantPrivileges, true)&options != 0
+		return authorization.ACLRights(acl, authorization.PrincipalRef{}, principals, authorization.ColumnGrantPrivileges, false)&ordinary != 0 ||
+			authorization.ACLRights(acl, authorization.PrincipalRef{}, principals, authorization.ColumnGrantPrivileges, true)&options != 0
 	}
 	if sub != 0 {
 		return columnRights(sub), nil

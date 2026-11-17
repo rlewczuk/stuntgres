@@ -8,7 +8,13 @@ import (
 )
 
 func indexCallbackSite(callback catalog.IndexRoutineCallback) DirectRoutineInitializationSite {
-	return DirectRoutineInitializationSite{Routine: callback.Helper, Reference: callback.Reference, Purpose: DirectIndexSupport, Source: callback.Source, Ordinal: callback.Slot}
+	return DirectRoutineInitializationSite{
+		Routine:   callback.Helper,
+		Reference: callback.Reference,
+		Purpose:   DirectIndexSupport,
+		Source:    callback.Source,
+		Ordinal:   callback.Slot,
+	}
 }
 func InitializeIndexSupport(c *Context, support sqltype.IndexSupport, slot uint16) error {
 	if c == nil {
@@ -58,7 +64,15 @@ func (c *Context) EnterIndexSupport(support sqltype.IndexSupport, slot uint16) (
 // publication lane, not permission obtained from a missing host. Only the
 // explicit trusted publication owner calls it after selecting its immutable root.
 func InternalIndexPublishEvaluation(c *Context, view catalog.Read) (Context, error) {
-	if c == nil || view.State() == nil || view.CatalogOwner() == nil || c.Host != nil || c.Query != nil || c.ClosedEvaluation != nil || c.RoutineInitialization.Active() || c.routineSourceError != nil || c.clientRoutineAuthority() {
+	if c == nil ||
+		view.State() == nil ||
+		view.CatalogOwner() == nil ||
+		c.Host != nil ||
+		c.Query != nil ||
+		c.ClosedEvaluation != nil ||
+		c.RoutineInitialization.Active() ||
+		c.routineSourceError != nil ||
+		c.clientRoutineAuthority() {
 		return Context{}, fmt.Errorf("stuntgres: client borrowed internal index publication")
 	}
 	local := *c
@@ -68,7 +82,14 @@ func InternalIndexPublishEvaluation(c *Context, view catalog.Read) (Context, err
 }
 
 func (c *Context) internalIndexPublish() bool {
-	return c.indexPublish.State() != nil && c.indexPublish == c.Catalog && c.Host == nil && c.Query == nil && c.ClosedEvaluation == nil && !c.RoutineInitialization.Active() && c.routineSourceError == nil && !c.clientRoutineAuthority()
+	return c.indexPublish.State() != nil &&
+		c.indexPublish == c.Catalog &&
+		c.Host == nil &&
+		c.Query == nil &&
+		c.ClosedEvaluation == nil &&
+		!c.RoutineInitialization.Active() &&
+		c.routineSourceError == nil &&
+		!c.clientRoutineAuthority()
 }
 
 func (c *Context) clientRoutineAuthority() bool {

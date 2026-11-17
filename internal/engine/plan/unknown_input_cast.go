@@ -25,7 +25,13 @@ func (e CoercionExpr) LogicalInputCast() (expr.InputCast, error) {
 		return expr.InputCast{}, nil
 	}
 	m := e.UnknownInputCast
-	if e.Child == nil || m.Target == nil || m.Target.ID() != sqltype.Unknown || e.Mode != sqltype.Explicit || e.SyntheticConstructorElement || e.Child.ResultUsage() != m.Source || !e.Plan.IsUnknownInputTransport() {
+	if e.Child == nil ||
+		m.Target == nil ||
+		m.Target.ID() != sqltype.Unknown ||
+		e.Mode != sqltype.Explicit ||
+		e.SyntheticConstructorElement ||
+		e.Child.ResultUsage() != m.Source ||
+		!e.Plan.IsUnknownInputTransport() {
 		return expr.InputCast{}, fmt.Errorf("stuntgres: invalid logical unknown input cast")
 	}
 	if err := expr.ValidateTransparentInputCasts(m.Syntax, m.Transparent); err != nil {

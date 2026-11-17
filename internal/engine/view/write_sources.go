@@ -69,7 +69,16 @@ func frozenSource(source *exec.Source, attributes, live []int32, auth *exec.Auth
 			}
 		}
 	}
-	bridge := &exec.Source{Kind: exec.SourceLayout, Ref: source.Ref, Input: source, Layout: layout, Scratch: make([]sqltype.Value, len(layout)), Authority: auth, Locks: source.Locks, Occurrence: source.Occurrence}
+	bridge := &exec.Source{
+		Kind:       exec.SourceLayout,
+		Ref:        source.Ref,
+		Input:      source,
+		Layout:     layout,
+		Scratch:    make([]sqltype.Value, len(layout)),
+		Authority:  auth,
+		Locks:      source.Locks,
+		Occurrence: source.Occurrence,
+	}
 	if auth == nil {
 		bridge.Host = host
 	}

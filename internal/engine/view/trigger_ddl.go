@@ -175,7 +175,13 @@ func triggerKind(old *catalog.Relation, s *parser.CreateTrigger) error {
 			kind, detail = "table", "Tables cannot have INSTEAD OF triggers."
 		}
 		if detail == "" && s.Row && old.RelationKind == catalog.PartitionedRelation && len(s.Transitions) != 0 {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf("%q is a partitioned table", old.Name()), Detail: "ROW triggers with transition tables are not supported on partitioned tables."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             fmt.Sprintf("%q is a partitioned table", old.Name()),
+				Detail:              "ROW triggers with transition tables are not supported on partitioned tables.",
+			}
 		}
 	case catalog.ForeignRelation:
 		if s.Constraint {
@@ -267,8 +273,25 @@ func triggerFunction(h routine.FunctionSelector, auth ddl.Authority, catalogAcce
 
 // triggerWhen binds, validates and freezes the WHEN condition of p, and adds
 // the objects it depends on to p.References.
-func triggerWhen(h Host, auth ddl.Authority, catalogAccess access.View, p *stored.TriggerParts, old *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) error {
-	ns := &analyze.RuleNamespace{Relation: old, Ref: p.Relation, Event: "UPDATE", Trigger: true, TriggerAfter: p.Timing == stored.TriggerAfter, TriggerStatement: p.Level == stored.TriggerStatement, TriggerInsert: p.Events&stored.TriggerInsert != 0, TriggerDelete: p.Events&stored.TriggerDelete != 0}
+func triggerWhen(
+	h Host,
+	auth ddl.Authority,
+	catalogAccess access.View,
+	p *stored.TriggerParts,
+	old *catalog.Relation,
+	raw parser.Expr,
+	input sqltype.InputEnvironment,
+) error {
+	ns := &analyze.RuleNamespace{
+		Relation:         old,
+		Ref:              p.Relation,
+		Event:            "UPDATE",
+		Trigger:          true,
+		TriggerAfter:     p.Timing == stored.TriggerAfter,
+		TriggerStatement: p.Level == stored.TriggerStatement,
+		TriggerInsert:    p.Events&stored.TriggerInsert != 0,
+		TriggerDelete:    p.Events&stored.TriggerDelete != 0,
+	}
 	condition, query, binding, err := h.BindTriggerWhen(auth, ns, raw, input)
 	if err != nil {
 		return err

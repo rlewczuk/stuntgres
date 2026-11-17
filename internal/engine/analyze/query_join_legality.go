@@ -237,7 +237,9 @@ func FullJoinCondition(c *exec.Context, join *plan.JoinNode, bound expr.Expr, ne
 		if err != nil {
 			return FullJoinFacts{}, err
 		}
-		if e.Left.Properties().Volatility != expr.Volatile && e.Right.Properties().Volatility != expr.Volatile && (left == 1 && right == 2 || left == 2 && right == 1) {
+		if e.Left.Properties().Volatility != expr.Volatile &&
+			e.Right.Properties().Volatility != expr.Volatile &&
+			(left == 1 && right == 2 || left == 2 && right == 1) {
 			return FullJoinFacts{Keys: []FullJoinKey{{left: e.Left, right: e.Right}}}, nil
 		}
 	}

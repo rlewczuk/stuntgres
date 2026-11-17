@@ -40,7 +40,13 @@ func DetachKindError(view catalog.Read, d *catalog.Relation, opening bool) error
 	if opening {
 		message = fmt.Sprintf(`cannot open relation "%s"`, d.Name())
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: message, Detail: "This operation is not supported for " + kind + "."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             message,
+		Detail:              "This operation is not supported for " + kind + ".",
+	}
 }
 
 // StageDetach stages DETACH PARTITION of child from parent. Only

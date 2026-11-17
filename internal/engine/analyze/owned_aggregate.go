@@ -49,7 +49,13 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 	if err != nil {
 		return nil, err
 	}
-	call := plan.AggregateCall{Arguments: args[directCount:], Direct: args[:directCount], Operation: functions.AggregateTransition, IncludeNulls: true, Procedure: d}
+	call := plan.AggregateCall{
+		Arguments:    args[directCount:],
+		Direct:       args[:directCount],
+		Operation:    functions.AggregateTransition,
+		IncludeNulls: true,
+		Procedure:    d,
+	}
 	if ordered {
 		call.StageWidth = len(call.Arguments)
 		call.Order = make([]plan.SortKey, len(raw.Order))
@@ -61,7 +67,15 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 			if e != nil {
 				return nil, e
 			}
-			call.Order[i] = plan.SortKey{Expression: argument, Comparison: comparison, Position: key.Pos.Character, Desc: key.Desc, NullsFirst: key.Nulls == parser.NullsFirst || key.Nulls == parser.NullsDefault && key.Desc, Slot: i, Cache: i}
+			call.Order[i] = plan.SortKey{
+				Expression: argument,
+				Comparison: comparison,
+				Position:   key.Pos.Character,
+				Desc:       key.Desc,
+				NullsFirst: key.Nulls == parser.NullsFirst || key.Nulls == parser.NullsDefault && key.Desc,
+				Slot:       i,
+				Cache:      i,
+			}
 		}
 		if definition.Kind == "h" {
 			prefix := len(call.Direct) - len(call.Arguments)
@@ -71,7 +85,15 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 					return nil, e
 				}
 				if pairInfo.CollationConflict {
-					diagnostic := expr.ErrorAt("42P21", fmt.Sprintf(`collation mismatch between implicit collations "%s" and "%s"`, b.collationName(pairInfo.CollationLeft.ID), b.collationName(pairInfo.CollationRight.ID)), pairInfo.CollationConflictPos).(*sqlstate.Error)
+					diagnostic := expr.ErrorAt(
+						"42P21",
+						fmt.Sprintf(
+							`collation mismatch between implicit collations "%s" and "%s"`,
+							b.collationName(pairInfo.CollationLeft.ID),
+							b.collationName(pairInfo.CollationRight.ID),
+						),
+						pairInfo.CollationConflictPos,
+					).(*sqlstate.Error)
 					diagnostic.Hint = "You can choose the collation by applying the COLLATE clause to one or both expressions."
 					return nil, diagnostic
 				}
@@ -129,7 +151,16 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 		for i, key := range call.Order {
 			keys[i] = functions.AggregateSortKey{Expression: key.Expression, Comparison: key.Comparison, Key: raw.Order[i], Argument: true}
 		}
-		provider.ContextSupport, err = functions.NewAggregateContextSupport(uint32(provider.Support.Address().ObjectID), uint32(definition.Functions[1]), definition.FinalExtra, definition.Kind == "h", provider.Result, provider.Inputs[1:], provider.DirectInputs, keys)
+		provider.ContextSupport, err = functions.NewAggregateContextSupport(
+			uint32(provider.Support.Address().ObjectID),
+			uint32(definition.Functions[1]),
+			definition.FinalExtra,
+			definition.Kind == "h",
+			provider.Result,
+			provider.Inputs[1:],
+			provider.DirectInputs,
+			keys,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -170,7 +201,15 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 
 // Build a detached selected implementation from already checked ordinary
 // operands. Window selection never mutates an ordinary/held provider.
-func (b *Binder) ownedAggregateProvider(d *catalog.Procedure, args, direct []expr.Expr, resultUsage sqltype.Usage, collation sqltype.CollationRef, moving bool, pos parser.Position, inputInfo expr.Info) (*exec.TransitionAggregate, error) {
+func (b *Binder) ownedAggregateProvider(
+	d *catalog.Procedure,
+	args, direct []expr.Expr,
+	resultUsage sqltype.Usage,
+	collation sqltype.CollationRef,
+	moving bool,
+	pos parser.Position,
+	inputInfo expr.Info,
+) (*exec.TransitionAggregate, error) {
 	definition := &d.Aggregate.Definition
 	stateID, forwardID, finalID := definition.TransitionType, definition.Functions[0], definition.Functions[1]
 	seed, hasSeed, extra, mode := definition.Initial, definition.HasInitial, definition.FinalExtra, definition.FinalModify
@@ -237,7 +276,17 @@ func (b *Binder) ownedAggregateProvider(d *catalog.Procedure, args, direct []exp
 		}
 		return support, formals, conversions, call, nil
 	}
-	p := &exec.TransitionAggregate{Aggregate: d, Moving: moving, Initial: seed, HasInitial: hasSeed, FinalModify: mode, StateUsage: state, Result: resultUsage, Inputs: inputs, InputCollation: collation}
+	p := &exec.TransitionAggregate{
+		Aggregate:      d,
+		Moving:         moving,
+		Initial:        seed,
+		HasInitial:     hasSeed,
+		FinalModify:    mode,
+		StateUsage:     state,
+		Result:         resultUsage,
+		Inputs:         inputs,
+		InputCollation: collation,
+	}
 	p.DirectInputs = make([]sqltype.Usage, len(direct))
 	for i, argument := range direct {
 		p.DirectInputs[i] = argument.ResultUsage()
@@ -264,7 +313,17 @@ func (b *Binder) ownedAggregateProvider(d *catalog.Procedure, args, direct []exp
 	}
 	if !moving && definition.Functions[2] != 0 && state.Type.Concrete() {
 		actual := []sqltype.Usage{state, state}
-		combine := &exec.TransitionAggregate{Aggregate: d, Combining: true, Initial: seed, HasInitial: hasSeed, FinalModify: mode, StateUsage: state, Result: state, Inputs: actual, InputCollation: collation}
+		combine := &exec.TransitionAggregate{
+			Aggregate:      d,
+			Combining:      true,
+			Initial:        seed,
+			HasInitial:     hasSeed,
+			FinalModify:    mode,
+			StateUsage:     state,
+			Result:         state,
+			Inputs:         actual,
+			InputCollation: collation,
+		}
 		combine.Support, combine.Formals, combine.Conversions, combine.Call, err = build(definition.Functions[2], actual, state)
 		if err != nil {
 			return nil, err

@@ -31,7 +31,19 @@ var predefinedRoleDefinitions = [...]struct {
 func Seed(domain *Domain) Root {
 	bootstrap := PrincipalRef{domain, BootstrapPrincipalID}
 	r := Root{domain: domain, roles: make(map[PrincipalRef]RoleDescriptor, 17), names: make(map[string]PrincipalRef, 17)}
-	r.roles[bootstrap] = RoleDescriptor{Ref: bootstrap, Name: "postgres", AuthIDVersion: 1, Login: true, Superuser: true, CreateDB: true, CreateRole: true, Inherit: true, Replication: true, BypassRLS: true, ConnectionLimit: -1}
+	r.roles[bootstrap] = RoleDescriptor{
+		Ref:             bootstrap,
+		Name:            "postgres",
+		AuthIDVersion:   1,
+		Login:           true,
+		Superuser:       true,
+		CreateDB:        true,
+		CreateRole:      true,
+		Inherit:         true,
+		Replication:     true,
+		BypassRLS:       true,
+		ConnectionLimit: -1,
+	}
 	r.names["postgres"] = bootstrap
 	for _, definition := range predefinedRoleDefinitions {
 		ref := PrincipalRef{domain, definition.id}
@@ -40,7 +52,14 @@ func Seed(domain *Domain) Root {
 	}
 	r.edges = make([]Membership, 3)
 	for i, id := range [...]uint64{3374, 3375, StatScanTablesRoleID} {
-		r.edges[i] = Membership{OID: uint32(FirstMembershipOID + uint64(i)), Role: PrincipalRef{domain, id}, Member: PrincipalRef{domain, monitorRoleID}, Grantor: bootstrap, Inherit: true, Set: true}
+		r.edges[i] = Membership{
+			OID:     uint32(FirstMembershipOID + uint64(i)),
+			Role:    PrincipalRef{domain, id},
+			Member:  PrincipalRef{domain, monitorRoleID},
+			Grantor: bootstrap,
+			Inherit: true,
+			Set:     true,
+		}
 	}
 	return r
 }

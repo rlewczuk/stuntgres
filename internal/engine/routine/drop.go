@@ -42,7 +42,15 @@ func StageDropRoutine(h DDLHost, auth ddl.Authority, s *parser.DropRoutine) erro
 		noun := utilityRoutineNoun(string(s.Kind))
 		if count == 0 {
 			if s.IfExists {
-				h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: string(s.Kind) + " " + display + "(" + written + ") does not exist, skipping"})
+				h.EmitNotice(
+					session.LevelNotice,
+					sqlstate.Error{
+						Severity:            "NOTICE",
+						SeverityUnlocalized: "NOTICE",
+						Code:                "00000",
+						Message:             string(s.Kind) + " " + display + "(" + written + ") does not exist, skipping",
+					},
+				)
 				continue
 			}
 			if !target.SignatureSpecified {
@@ -60,7 +68,8 @@ func StageDropRoutine(h DDLHost, auth ddl.Authority, s *parser.DropRoutine) erro
 			}
 			return diagnostic
 		}
-		if s.Kind == parser.DropRoutineKindProcedure && d.RoutineKind != catalog.ProcedureRoutine || s.Kind == parser.DropRoutineKindFunction && d.RoutineKind == catalog.ProcedureRoutine {
+		if s.Kind == parser.DropRoutineKindProcedure && d.RoutineKind != catalog.ProcedureRoutine ||
+			s.Kind == parser.DropRoutineKindFunction && d.RoutineKind == catalog.ProcedureRoutine {
 			return sqlstate.New("42809", display+"("+canonical+") is not a "+noun)
 		}
 		if s.Kind == parser.DropRoutineKindAggregate && d.RoutineKind != catalog.AggregateRoutine {

@@ -10,7 +10,13 @@ import (
 
 // collectIndexDelta evaluates only newly admitted rows, preferring actual
 // produced keys. Ended identities and key outputs are collected once per batch.
-func collectIndexDelta(evaluation *exec.Context, parent, index *catalog.Relation, p *RowPublish, reconstruct bool, o *Ordering) ([]storage.IndexEntry, map[ids.VersionID]ids.RowID, error) {
+func collectIndexDelta(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	p *RowPublish,
+	reconstruct bool,
+	o *Ordering,
+) ([]storage.IndexEntry, map[ids.VersionID]ids.RowID, error) {
 	ctx := evaluation.Context
 	d := index.SQLIndex
 	count := len(p.Writes)

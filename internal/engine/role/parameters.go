@@ -23,7 +23,13 @@ func (p ParameterProvider) Validate(v catalog.Read, descriptor catalog.Descripto
 		return fmt.Errorf("stuntgres: invalid parameter descriptor authority")
 	}
 	name, err := CanonicalGrantParameter(*p.Settings, d.Name())
-	if err != nil || name != d.Name() || d.Address().ClassID != ids.ParameterClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(catalog.DescriptorNameKey(d)) != d.Address() {
+	if err != nil ||
+		name != d.Name() ||
+		d.Address().ClassID != ids.ParameterClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(catalog.DescriptorNameKey(d)) != d.Address() {
 		return fmt.Errorf("stuntgres: invalid parameter descriptor")
 	}
 	return nil
@@ -64,7 +70,14 @@ func CanonicalInquiryParameter(name string) string {
 // grant candidate, owned by the bootstrap superuser of principals, with an OID
 // and a revision from the engine's allocators. The caller owns Engine.mu and
 // publishes only after all targets and ACL changes succeed.
-func GrantParameterDescriptorLocked(registry settings.Registry, view catalog.Read, name string, principals *authorization.Domain, oid func() (ids.OID, error), revision func() (ids.DefinitionRevision, error)) (*catalog.Parameter, error) {
+func GrantParameterDescriptorLocked(
+	registry settings.Registry,
+	view catalog.Read,
+	name string,
+	principals *authorization.Domain,
+	oid func() (ids.OID, error),
+	revision func() (ids.DefinitionRevision, error),
+) (*catalog.Parameter, error) {
 	key, err := CanonicalGrantParameter(registry, name)
 	if err != nil {
 		return nil, err
@@ -84,5 +97,10 @@ func GrantParameterDescriptorLocked(registry settings.Registry, view catalog.Rea
 	if err != nil {
 		return nil, err
 	}
-	return &catalog.Parameter{ObjectAddress: ids.ObjectAddress{ClassID: ids.ParameterClassID, ObjectID: object}, ObjectRevision: stamp, ObjectName: key, Owner: principals.Principal(authorization.BootstrapPrincipalID)}, nil
+	return &catalog.Parameter{
+		ObjectAddress:  ids.ObjectAddress{ClassID: ids.ParameterClassID, ObjectID: object},
+		ObjectRevision: stamp,
+		ObjectName:     key,
+		Owner:          principals.Principal(authorization.BootstrapPrincipalID),
+	}, nil
 }

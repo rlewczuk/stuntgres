@@ -54,7 +54,14 @@ type NetworkSubnetPlan struct {
 }
 
 func BindNetworkSubnet(op NetworkSubnetOperator, result, left, right Usage) (NetworkSubnetPlan, error) {
-	if op.Name() == "" || left.Type == nil || left.Type.id != Inet || left != left.Type.Usage() || right != left || result.Type == nil || result.Type != left.Type.networkBoolean || result != result.Type.Usage() {
+	if op.Name() == "" ||
+		left.Type == nil ||
+		left.Type.id != Inet ||
+		left != left.Type.Usage() ||
+		right != left ||
+		result.Type == nil ||
+		result.Type != left.Type.networkBoolean ||
+		result != result.Type.Usage() {
 		return NetworkSubnetPlan{}, fmt.Errorf("invalid network subnet signature")
 	}
 	return NetworkSubnetPlan{op, left.Type, result.Type}, nil

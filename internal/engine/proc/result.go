@@ -105,7 +105,13 @@ func PlanTuple(columns []sqltype.Usage, tuple *sqltype.Descriptor) (ResultPlan, 
 func planResult(columns []sqltype.Usage, result sqltype.Usage, whole bool, name func(sqltype.ID) string) (ResultPlan, error) {
 	p := ResultPlan{result: result}
 	mismatch := func(detail string) (ResultPlan, error) {
-		return ResultPlan{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "return type mismatch in function declared to return " + ResultDiagnosticName(result.Type, name), Detail: detail}
+		return ResultPlan{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P13",
+			Message:             "return type mismatch in function declared to return " + ResultDiagnosticName(result.Type, name),
+			Detail:              detail,
+		}
 	}
 	// Domains (including composite domains) require a whole value conversion.
 	if whole && result.Type.IsDeferredRecord() {
@@ -145,7 +151,14 @@ func planResult(columns []sqltype.Usage, result sqltype.Usage, whole bool, name 
 		target := result.Type.CompositeMember(i).Usage
 		conversion, err := sqltype.PlanCoercion(column, target, sqltype.Assignment)
 		if err != nil {
-			return mismatch(fmt.Sprintf("Final statement returns %s instead of %s at column %d.", ResultDiagnosticName(column.Type, name), ResultDiagnosticName(target.Type, name), i+1))
+			return mismatch(
+				fmt.Sprintf(
+					"Final statement returns %s instead of %s at column %d.",
+					ResultDiagnosticName(column.Type, name),
+					ResultDiagnosticName(target.Type, name),
+					i+1,
+				),
+			)
 		}
 		p.conversions[i] = conversion
 	}

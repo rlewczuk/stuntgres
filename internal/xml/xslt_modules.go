@@ -20,7 +20,12 @@ func (c *xsltCompiler) externalModule(i *xsltInstruction) {
 		c.fail("")
 		return
 	}
-	_, _, events, err := parseConfigured(c.p.ctx, "", Options{Mode: Document, InputKind: Text}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true})
+	_, _, events, err := parseConfigured(
+		c.p.ctx,
+		"",
+		Options{Mode: Document, InputKind: Text},
+		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
+	)
 	var parseError *ParseError
 	if errors.As(err, &parseError) {
 		detail, renderError := xsltDiagnosticText(c.p.ctx, events)

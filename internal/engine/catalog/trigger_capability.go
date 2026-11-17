@@ -12,7 +12,12 @@ func BuiltinDMLTrigger(d *Procedure) ids.OID {
 		return 0
 	}
 	identity := d.Builtin.Identity
-	if d.Address() != (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: identity.ID}) || identity.Namespace != ids.PGCatalogNamespaceOID || identity.Signature != "" || d.Builtin.Kind != FunctionRoutine || d.Builtin.Result != 2279 || d.Builtin.Providers == 0 {
+	if d.Address() != (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: identity.ID}) ||
+		identity.Namespace != ids.PGCatalogNamespaceOID ||
+		identity.Signature != "" ||
+		d.Builtin.Kind != FunctionRoutine ||
+		d.Builtin.Result != 2279 ||
+		d.Builtin.Providers == 0 {
 		return 0
 	}
 	switch identity.ID {
@@ -62,5 +67,13 @@ func (d *Procedure) InstalledTriggerSymbol() string {
 // SupportsDMLTrigger is shared by installation, stored validation and firing.
 // It describes body capability, not permission or current catalog authority.
 func SupportsDMLTrigger(d *Procedure) bool {
-	return NativeDMLTrigger(d) || d != nil && d.RoutineKind == FunctionRoutine && d.Result == 2279 && d.Signature == "" && d.SQL != nil && d.SQL.Kind == proc.PLpgSQLBody && d.SQL.Invocation == proc.DMLTriggerInvocation && len(d.SQL.Inputs) == 0
+	return NativeDMLTrigger(d) ||
+		d != nil &&
+			d.RoutineKind == FunctionRoutine &&
+			d.Result == 2279 &&
+			d.Signature == "" &&
+			d.SQL != nil &&
+			d.SQL.Kind == proc.PLpgSQLBody &&
+			d.SQL.Invocation == proc.DMLTriggerInvocation &&
+			len(d.SQL.Inputs) == 0
 }

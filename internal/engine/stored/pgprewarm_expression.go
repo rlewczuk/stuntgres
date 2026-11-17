@@ -24,7 +24,13 @@ func ValidateInstalledPgPrewarm(n plan.InstalledPgPrewarmExpr, v catalog.Read) e
 	boundary.RoutineReference = proc
 	return extension.ValidatePgPrewarmCall(v, proc, boundary)
 }
-func pgPrewarmCallSQL(n plan.InstalledPgPrewarmExpr, proc *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pgPrewarmCallSQL(
+	n plan.InstalledPgPrewarmExpr,
+	proc *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	var out strings.Builder
 	out.WriteString(name)
 	out.WriteByte('(')

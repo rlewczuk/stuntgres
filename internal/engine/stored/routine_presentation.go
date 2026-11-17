@@ -17,7 +17,12 @@ import (
 func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.FunctionExpr) (*catalog.Procedure, error) {
 	ref, exists := v.routineRefs[path]
 	consumer, _ := read.Relation(v.consumer)
-	if !raw.StoredSQLRoutine || !exists || ref.Address.ClassID != ids.ProcedureClassID || ref.Address.SubID != 0 || !ViewReferenceValid(read, consumer, ref) || ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
+	if !raw.StoredSQLRoutine ||
+		!exists ||
+		ref.Address.ClassID != ids.ProcedureClassID ||
+		ref.Address.SubID != 0 ||
+		!ViewReferenceValid(read, consumer, ref) ||
+		ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
 		return nil, fmt.Errorf("stuntgres: missing or stale frozen SQL routine reference")
 	}
 	d, ok := read.Procedure(ref.Address)
@@ -84,7 +89,13 @@ func (r Deparser) routineIdentityName(d catalog.RoutineIdentity) (string, error)
 // VariadicRoutineName presents a known variadic identity using the actual
 // argument types. Expanded formals are presentation metadata, not an executable
 // declaration or permission to call a lookup-only builtin.
-func (r Deparser) VariadicRoutineName(ctx context.Context, identity catalog.RoutineIdentity, fixed []sqltype.Usage, element sqltype.Usage, args []expr.Expr) (string, error) {
+func (r Deparser) VariadicRoutineName(
+	ctx context.Context,
+	identity catalog.RoutineIdentity,
+	fixed []sqltype.Usage,
+	element sqltype.Usage,
+	args []expr.Expr,
+) (string, error) {
 	if len(args) < len(fixed) || element.Type == nil {
 		return "", fmt.Errorf("stuntgres: invalid variadic routine presentation")
 	}
@@ -148,7 +159,12 @@ func (r Deparser) VariadicRoutineName(ctx context.Context, identity catalog.Rout
 func (v *View) AggregateRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.AggregateExpr) (*catalog.Procedure, error) {
 	ref, exists := v.routineRefs[path]
 	consumer, _ := read.Relation(v.consumer)
-	if !raw.StoredAggregate || !exists || ref.Address.ClassID != ids.ProcedureClassID || ref.Address.SubID != 0 || !ViewReferenceValid(read, consumer, ref) || ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
+	if !raw.StoredAggregate ||
+		!exists ||
+		ref.Address.ClassID != ids.ProcedureClassID ||
+		ref.Address.SubID != 0 ||
+		!ViewReferenceValid(read, consumer, ref) ||
+		ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
 		return nil, fmt.Errorf("stuntgres: missing or stale frozen aggregate reference")
 	}
 	d, ok := read.Procedure(ref.Address)
@@ -161,7 +177,11 @@ func (v *View) AggregateRecipeProcedure(read catalog.Read, path analyze.ViewLite
 	}
 	arguments := raw.Args
 	if ordered {
-		if raw.Window != nil || raw.Distinct || raw.Star && len(raw.Args) != 0 || !analyze.OwnedAggregateDirectCountValid(d, len(raw.Args), len(raw.Order)) || len(raw.Args)+len(raw.Order) > 99 {
+		if raw.Window != nil ||
+			raw.Distinct ||
+			raw.Star && len(raw.Args) != 0 ||
+			!analyze.OwnedAggregateDirectCountValid(d, len(raw.Args), len(raw.Order)) ||
+			len(raw.Args)+len(raw.Order) > 99 {
 			return nil, fmt.Errorf("stuntgres: mismatched frozen aggregate call shape")
 		}
 		arguments = make([]parser.Expr, 0, len(raw.Args)+len(raw.Order))
@@ -201,17 +221,38 @@ func (v *QueryRenderer) aggregateRecipeName(read catalog.Read, path analyze.View
 	return v.Presentation.identifier(namespace.Name()) + "." + v.Presentation.identifier(d.Name()), nil
 }
 
-func sameMappedSQLRoutine(current, captured *catalog.Procedure, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation func(sqltype.CollationRef) (sqltype.CollationRef, error)) (bool, error) {
-	if current.RoutineDefinition() == nil || captured.RoutineDefinition() == nil || current.Strict != captured.Strict || current.Display != captured.Display || current.RoutineDefinition().Kind != captured.RoutineDefinition().Kind || current.RoutineDefinition().Invocation != captured.RoutineDefinition().Invocation || current.PLHandler != captured.PLHandler || current.RoutineDefinition().Standard != captured.RoutineDefinition().Standard || current.RoutineDefinition().Source != captured.RoutineDefinition().Source || !slices.Equal(current.RoutineDefinition().Names, captured.RoutineDefinition().Names) || len(current.RoutineDefinition().Inputs) != len(captured.RoutineDefinition().Inputs) {
+func sameMappedSQLRoutine(
+	current, captured *catalog.Procedure,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation func(sqltype.CollationRef) (sqltype.CollationRef, error),
+) (bool, error) {
+	if current.RoutineDefinition() == nil ||
+		captured.RoutineDefinition() == nil ||
+		current.Strict != captured.Strict ||
+		current.Display != captured.Display ||
+		current.RoutineDefinition().Kind != captured.RoutineDefinition().Kind ||
+		current.RoutineDefinition().Invocation != captured.RoutineDefinition().Invocation ||
+		current.PLHandler != captured.PLHandler ||
+		current.RoutineDefinition().Standard != captured.RoutineDefinition().Standard ||
+		current.RoutineDefinition().Source != captured.RoutineDefinition().Source ||
+		!slices.Equal(current.RoutineDefinition().Names, captured.RoutineDefinition().Names) ||
+		len(current.RoutineDefinition().Inputs) != len(captured.RoutineDefinition().Inputs) {
 		return false, nil
 	}
 	if current.RoutineDefinition().StandardReturn != captured.RoutineDefinition().StandardReturn {
 		return false, nil
 	}
-	if current.Volatility != captured.Volatility || current.SecurityDefiner != captured.SecurityDefiner || current.Parallel != captured.Parallel || current.Cost != captured.Cost || current.Rows != captured.Rows || !catalog.SameRoutineConfiguration(current.Configuration, captured.Configuration) {
+	if current.Volatility != captured.Volatility ||
+		current.SecurityDefiner != captured.SecurityDefiner ||
+		current.Parallel != captured.Parallel ||
+		current.Cost != captured.Cost ||
+		current.Rows != captured.Rows ||
+		!catalog.SameRoutineConfiguration(current.Configuration, captured.Configuration) {
 		return false, nil
 	}
-	if current.RoutineDefinition().Procedure != captured.RoutineDefinition().Procedure || current.RoutineDefinition().ReturnsSet != captured.RoutineDefinition().ReturnsSet || current.RoutineDefinition().TableResult != captured.RoutineDefinition().TableResult {
+	if current.RoutineDefinition().Procedure != captured.RoutineDefinition().Procedure ||
+		current.RoutineDefinition().ReturnsSet != captured.RoutineDefinition().ReturnsSet ||
+		current.RoutineDefinition().TableResult != captured.RoutineDefinition().TableResult {
 		return false, nil
 	}
 	if captured.RoutineDefinition().Standard && !slices.Equal(current.RoutineDefinition().Statements, captured.RoutineDefinition().Statements) {
@@ -260,7 +301,11 @@ func sameMappedSQLRoutine(current, captured *catalog.Procedure, typ func(*sqltyp
 		}
 		for i, variable := range captured.RoutineDefinition().PL.Variables {
 			next := current.RoutineDefinition().PL.Variables[i]
-			if variable.Name != next.Name || variable.Record != next.Record || variable.Constant != next.Constant || variable.NotNull != next.NotNull || variable.InheritInputCollation != next.InheritInputCollation {
+			if variable.Name != next.Name ||
+				variable.Record != next.Record ||
+				variable.Constant != next.Constant ||
+				variable.NotNull != next.NotNull ||
+				variable.InheritInputCollation != next.InheritInputCollation {
 				return false, nil
 			}
 			if !variable.Record {

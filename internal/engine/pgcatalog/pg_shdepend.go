@@ -46,11 +46,23 @@ func capturePGShdepend(in Input) ([][]sqltype.Value, error) {
 		if err := in.Context.Err(); err != nil {
 			return nil, err
 		}
-		if edge.Address.ClassID == 0 || edge.Address.ObjectID == 0 || edge.Address.SubID < 0 || edge.ReferenceClass != ids.RoleClassID || edge.Reference == 0 || (edge.Kind != 'o' && edge.Kind != 'a' && edge.Kind != 'i' && edge.Kind != 'r') {
+		if edge.Address.ClassID == 0 ||
+			edge.Address.ObjectID == 0 ||
+			edge.Address.SubID < 0 ||
+			edge.ReferenceClass != ids.RoleClassID ||
+			edge.Reference == 0 ||
+			(edge.Kind != 'o' && edge.Kind != 'a' && edge.Kind != 'i' && edge.Kind != 'r') {
 			return nil, fmt.Errorf("stuntgres: invalid shared dependency fact")
 		}
 		row := make([]sqltype.Value, 7)
-		for i, n := range [...]uint32{uint32(edge.Database), uint32(edge.Address.ClassID), uint32(edge.Address.ObjectID), 0, uint32(edge.ReferenceClass), uint32(edge.Reference)} {
+		for i, n := range [...]uint32{
+			uint32(edge.Database),
+			uint32(edge.Address.ClassID),
+			uint32(edge.Address.ObjectID),
+			0,
+			uint32(edge.ReferenceClass),
+			uint32(edge.Reference),
+		} {
 			var err error
 			if i == 3 {
 				row[i], err = sqltype.Integer(source.Columns[i].Usage.Type, int64(edge.Address.SubID))

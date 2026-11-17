@@ -12,7 +12,12 @@ import (
 // Recursive TYPE drops dependent nonlocal facts when their actual parent TYPE
 // did not reconstruct them. Preserve physical NN only from that parent's issued
 // cleanup certificate; neither missing metadata nor a count alone issues it.
-func ReleaseInheritedTypeConstraints(view catalog.Read, state *InheritanceAlterPlan, old *catalog.Relation, actions []parser.AlterTableAction) *catalog.Relation {
+func ReleaseInheritedTypeConstraints(
+	view catalog.Read,
+	state *InheritanceAlterPlan,
+	old *catalog.Relation,
+	actions []parser.AlterTableAction,
+) *catalog.Relation {
 	if state == nil || !state.Descendant || old.Inheritance == nil {
 		return old
 	}
@@ -53,7 +58,9 @@ func ReleaseInheritedTypeConstraints(view catalog.Read, state *InheritanceAlterP
 		valid := true
 		for _, origin := range p.Origins {
 			parent, ok := view.Relation(origin.Parent)
-			if !ok || !typed(origin.Parent) || slices.ContainsFunc(parent.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.OID == origin.Constraint }) {
+			if !ok ||
+				!typed(origin.Parent) ||
+				slices.ContainsFunc(parent.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.OID == origin.Constraint }) {
 				valid = false
 				break
 			}
@@ -71,7 +78,15 @@ func ReleaseInheritedTypeConstraints(view catalog.Read, state *InheritanceAlterP
 		removeDetachedNotNullMetadata(next, fact)
 		ref := view.Domain().Ref(view.Epoch(), old.Address())
 		usage := old.Columns[old.IndexForAttribute(fact.Attribute)].Usage
-		cause := &catalog.PhysicalNotNullCause{Kind: catalog.PhysicalNotNullInheritedTypeCleanup, Ref: ref, Origin: ref, Attribute: fact.Attribute, RemovedNN: fact.OID, Usage: usage, Source: source}
+		cause := &catalog.PhysicalNotNullCause{
+			Kind:      catalog.PhysicalNotNullInheritedTypeCleanup,
+			Ref:       ref,
+			Origin:    ref,
+			Attribute: fact.Attribute,
+			RemovedNN: fact.OID,
+			Usage:     usage,
+			Source:    source,
+		}
 		cause.Self = cause
 		if next.Constraints.PhysicalNotNull == nil {
 			next.Constraints.PhysicalNotNull = make(map[int32]catalog.PhysicalNotNullProof)
@@ -92,7 +107,9 @@ func ReleaseInheritedTypeConstraints(view catalog.Read, state *InheritanceAlterP
 		gone := true
 		for _, origin := range p.Origins {
 			parent, ok := view.Relation(origin.Parent)
-			if !ok || !typed(origin.Parent) || slices.ContainsFunc(parent.Constraints.Check, func(c catalog.CheckConstraint) bool { return c.OID == origin.Constraint }) {
+			if !ok ||
+				!typed(origin.Parent) ||
+				slices.ContainsFunc(parent.Constraints.Check, func(c catalog.CheckConstraint) bool { return c.OID == origin.Constraint }) {
 				gone = false
 				break
 			}

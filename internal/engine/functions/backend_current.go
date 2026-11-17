@@ -131,7 +131,12 @@ func bindBackendCurrent(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(shape.Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: kind.volatility()}, argument.Properties())), CatalogRoutineProvider, name, sqltype.Int4)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(shape.Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: kind.volatility()}, argument.Properties())),
+		CatalogRoutineProvider,
+		name,
+		sqltype.Int4,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +153,13 @@ func namedBackendCurrent(b callTypeContext, raw parser.FunctionExpr, args []Argu
 	return fixedNamedInputs(b, raw, args, declared, []string{label}, 1)
 }
 func (n BackendCurrent) Validate() error {
-	if n.Kind.Name() == "" || n.Argument == nil || n.Argument.ResultUsage().Type == nil || n.Argument.ResultUsage().Type.ID() != sqltype.Int4 || n.Usage.Type == nil || n.Usage.Type.ID() != 2249 || n.Usage.Type.CompositeLen() != len(backendCurrentFields[n.Kind]) {
+	if n.Kind.Name() == "" ||
+		n.Argument == nil ||
+		n.Argument.ResultUsage().Type == nil ||
+		n.Argument.ResultUsage().Type.ID() != sqltype.Int4 ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != 2249 ||
+		n.Usage.Type.CompositeLen() != len(backendCurrentFields[n.Kind]) {
 		return fmt.Errorf("stuntgres: invalid backend inquiry signature")
 	}
 	for i, name := range backendCurrentFields[n.Kind] {

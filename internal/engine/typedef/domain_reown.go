@@ -13,11 +13,24 @@ import (
 // TEMP generations were retained. Visiting children first rebuilds dependents;
 // ordinary staged evolution remains copy-on-change. Retained evidence comes
 // directly from catalogreplace.RetainTemporaryBuiltinTypes, never from OIDs alone.
-func ReownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, importing bool, rangeOrdering func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error), retained map[sqltype.ID]*sqltype.Descriptor) (bool, error) {
+func ReownDomainTypes(
+	next *catalog.State,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	importing bool,
+	rangeOrdering func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error),
+	retained map[sqltype.ID]*sqltype.Descriptor,
+) (bool, error) {
 	return reownDomainTypes(next, mapping, importing, rangeOrdering, retained, next.Descriptors())
 }
 
-func reownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, importing bool, rangeOrdering func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error), retained map[sqltype.ID]*sqltype.Descriptor, roots iter.Seq2[ids.ObjectAddress, catalog.Descriptor]) (bool, error) {
+func reownDomainTypes(
+	next *catalog.State,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	importing bool,
+	rangeOrdering func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error),
+	retained map[sqltype.ID]*sqltype.Descriptor,
+	roots iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+) (bool, error) {
 	visited := make(map[ids.ObjectAddress]bool)
 	active := make(map[ids.ObjectAddress]bool)
 	changed := false
@@ -117,9 +130,23 @@ func reownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.Obj
 				return catalog.DependencyIdentifier(next.Get(t.Namespace()).Name()) + "." + catalog.DependencyIdentifier(t.Name())
 			}
 			oldDefinition, _ := d.SQLType.RangeDefinition()
-			if importing || definition != oldDefinition || destination(address) != address || destination(multiAddress) != multiAddress || qualified(d) != d.SQLType.SQLName() || qualified(multi) != multi.SQLType.SQLName() {
+			if importing ||
+				definition != oldDefinition ||
+				destination(address) != address ||
+				destination(multiAddress) != multiAddress ||
+				qualified(d) != d.SQLType.SQLName() ||
+				qualified(multi) != multi.SQLType.SQLName() {
 				boolean := next.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Bool)}).SQLType
-				r, m, err := sqltype.NewRangeFamily(sqltype.ID(destination(address).ObjectID), d.Name(), qualified(d), sqltype.ID(destination(multiAddress).ObjectID), multi.Name(), qualified(multi), definition, boolean)
+				r, m, err := sqltype.NewRangeFamily(
+					sqltype.ID(destination(address).ObjectID),
+					d.Name(),
+					qualified(d),
+					sqltype.ID(destination(multiAddress).ObjectID),
+					multi.Name(),
+					qualified(multi),
+					definition,
+					boolean,
+				)
 				if err != nil {
 					return err
 				}
@@ -145,7 +172,23 @@ func reownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.Obj
 			visited[address], visited[multiAddress] = true, true
 			return nil
 		}
-		if d.SQLType.IsHstore() || d.SQLType.IsSeg() || d.SQLType.IsQueryInt() || d.SQLType.IsIntbigGkey() || d.SQLType.IsLquery() || d.SQLType.IsLtree() || d.SQLType.IsLtxtquery() || d.SQLType.IsCube() || d.SQLType.IsCitext() || d.SQLType.IsEan13() || d.SQLType.IsIsbn() || d.SQLType.IsIsbn13() || d.SQLType.IsIsmn() || d.SQLType.IsIsmn13() || d.SQLType.IsIssn() || d.SQLType.IsIssn13() || d.SQLType.IsUpc() {
+		if d.SQLType.IsHstore() ||
+			d.SQLType.IsSeg() ||
+			d.SQLType.IsQueryInt() ||
+			d.SQLType.IsIntbigGkey() ||
+			d.SQLType.IsLquery() ||
+			d.SQLType.IsLtree() ||
+			d.SQLType.IsLtxtquery() ||
+			d.SQLType.IsCube() ||
+			d.SQLType.IsCitext() ||
+			d.SQLType.IsEan13() ||
+			d.SQLType.IsIsbn() ||
+			d.SQLType.IsIsbn13() ||
+			d.SQLType.IsIsmn() ||
+			d.SQLType.IsIsmn13() ||
+			d.SQLType.IsIssn() ||
+			d.SQLType.IsIssn13() ||
+			d.SQLType.IsUpc() {
 			target, namespace, extension := address, d.Namespace(), d.Extension
 			if to, ok := mapping[address]; ok {
 				target = to
@@ -324,7 +367,13 @@ func reownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.Obj
 			if retainedPair && d.SQLType.CompositeLen() != len(relation.Columns) {
 				return fmt.Errorf("stuntgres: incompatible retained builtin composite shape")
 			}
-			rebuild := importing && !retainedPair || identity != address || namespace != originalNamespace || owner != d.OwningRelation || associated != d.Array || declaration != d.SQLType.SQLName() || d.SQLType.CompositeLen() != len(relation.Columns)
+			rebuild := importing && !retainedPair ||
+				identity != address ||
+				namespace != originalNamespace ||
+				owner != d.OwningRelation ||
+				associated != d.Array ||
+				declaration != d.SQLType.SQLName() ||
+				d.SQLType.CompositeLen() != len(relation.Columns)
 			var members []sqltype.CompositeMember
 			for i, c := range relation.Columns {
 				child := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(c.Usage.Type.ID())}
@@ -473,7 +522,12 @@ func reownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.Obj
 		if destination, ok := mapping[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(associated)}]; ok {
 			associated = sqltype.ID(destination.ObjectID)
 		}
-		if collationChanged || base.Type != previous || target != address || namespace != d.Namespace() || d.SQLType.IsDomain() && declaration != d.SQLType.SQLName() || associated != d.Array {
+		if collationChanged ||
+			base.Type != previous ||
+			target != address ||
+			namespace != d.Namespace() ||
+			d.SQLType.IsDomain() && declaration != d.SQLType.SQLName() ||
+			associated != d.Array {
 			var typ *sqltype.Descriptor
 			var err error
 			if d.SQLType.IsCatalogVector() {
@@ -526,7 +580,13 @@ func reownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.Obj
 
 // Only an explicit catalog identity mapping can reidentify a domain. Ordinary
 // Value.Retag remains a checked same-logical-ID generation reownership operation.
-func ReownDomainDatum(value sqltype.Value, target *sqltype.Descriptor, collation CollationRemapper, imports map[*sqltype.Descriptor]*sqltype.Descriptor, aclImport func(sqltype.Value) (sqltype.Value, error)) (sqltype.Value, error) {
+func ReownDomainDatum(
+	value sqltype.Value,
+	target *sqltype.Descriptor,
+	collation CollationRemapper,
+	imports map[*sqltype.Descriptor]*sqltype.Descriptor,
+	aclImport func(sqltype.Value) (sqltype.Value, error),
+) (sqltype.Value, error) {
 	if value.Type().ID() == 2277 && value.Type().Usage().CatalogNullUsage() {
 		return value.MapStatisticArray(target, func(element sqltype.Value, usage sqltype.Usage) (sqltype.Value, sqltype.Usage, error) {
 			destination := element.Type()
@@ -580,7 +640,25 @@ func ReownDomainDatum(value sqltype.Value, target *sqltype.Descriptor, collation
 		}
 	}
 	if imported := imports[value.Type().BaseType()]; imported != nil {
-		if imported != target.BaseType() || !target.BaseType().IsEnum() && !target.BaseType().IsHstore() && !target.BaseType().IsSeg() && !target.BaseType().IsQueryInt() && !target.BaseType().IsIntbigGkey() && !target.BaseType().IsLquery() && !target.BaseType().IsLtree() && !target.BaseType().IsLtxtquery() && !target.BaseType().IsCube() && !target.BaseType().IsCitext() && !target.BaseType().IsEan13() && !target.BaseType().IsIsbn() && !target.BaseType().IsIsbn13() && !target.BaseType().IsIsmn() && !target.BaseType().IsIsmn13() && !target.BaseType().IsIssn() && !target.BaseType().IsIssn13() && !target.BaseType().IsUpc() {
+		if imported != target.BaseType() ||
+			!target.BaseType().IsEnum() &&
+				!target.BaseType().IsHstore() &&
+				!target.BaseType().IsSeg() &&
+				!target.BaseType().IsQueryInt() &&
+				!target.BaseType().IsIntbigGkey() &&
+				!target.BaseType().IsLquery() &&
+				!target.BaseType().IsLtree() &&
+				!target.BaseType().IsLtxtquery() &&
+				!target.BaseType().IsCube() &&
+				!target.BaseType().IsCitext() &&
+				!target.BaseType().IsEan13() &&
+				!target.BaseType().IsIsbn() &&
+				!target.BaseType().IsIsbn13() &&
+				!target.BaseType().IsIsmn() &&
+				!target.BaseType().IsIsmn13() &&
+				!target.BaseType().IsIssn() &&
+				!target.BaseType().IsIssn13() &&
+				!target.BaseType().IsUpc() {
 			return sqltype.Value{}, fmt.Errorf("stuntgres: foreign imported scalar destination")
 		}
 		physical, err := value.BaseValue()
@@ -632,7 +710,9 @@ func ReownDomainDatum(value sqltype.Value, target *sqltype.Descriptor, collation
 		}
 		return physical, nil
 	}
-	if value.Type().ID() == target.ID() && value.Type().BaseType().ID() == target.BaseType().ID() && (!value.Type().IsDomain() || value.Type().Usage().BaseUsage().Collation == target.Usage().BaseUsage().Collation) {
+	if value.Type().ID() == target.ID() &&
+		value.Type().BaseType().ID() == target.BaseType().ID() &&
+		(!value.Type().IsDomain() || value.Type().Usage().BaseUsage().Collation == target.Usage().BaseUsage().Collation) {
 		return value.Retag(target)
 	}
 	if !value.Type().IsDomain() || !target.IsDomain() {
@@ -646,7 +726,26 @@ func ReownDomainDatum(value sqltype.Value, target *sqltype.Descriptor, collation
 		}
 		from.Collation = mapped
 	}
-	if (!from.Type.IsEnum() && !from.Type.IsComposite() && !from.Type.IsHstore() && !from.Type.IsSeg() && !from.Type.IsQueryInt() && !from.Type.IsIntbigGkey() && (!from.Type.IsLquery() && !from.Type.IsLtree() && !from.Type.IsLtxtquery()) && !from.Type.IsCube() && !from.Type.IsCitext() && !from.Type.IsEan13() && !from.Type.IsIsbn() && !from.Type.IsIsbn13() && !from.Type.IsIsmn() && !from.Type.IsIsmn13() && !from.Type.IsIssn() && !from.Type.IsIssn13() && !from.Type.IsUpc() && from.Type.ID() != to.Type.ID()) || from.Typmod != to.Typmod || from.Collation != to.Collation {
+	if (!from.Type.IsEnum() &&
+		!from.Type.IsComposite() &&
+		!from.Type.IsHstore() &&
+		!from.Type.IsSeg() &&
+		!from.Type.IsQueryInt() &&
+		!from.Type.IsIntbigGkey() &&
+		(!from.Type.IsLquery() && !from.Type.IsLtree() && !from.Type.IsLtxtquery()) &&
+		!from.Type.IsCube() &&
+		!from.Type.IsCitext() &&
+		!from.Type.IsEan13() &&
+		!from.Type.IsIsbn() &&
+		!from.Type.IsIsbn13() &&
+		!from.Type.IsIsmn() &&
+		!from.Type.IsIsmn13() &&
+		!from.Type.IsIssn() &&
+		!from.Type.IsIssn13() &&
+		!from.Type.IsUpc() &&
+		from.Type.ID() != to.Type.ID()) ||
+		from.Typmod != to.Typmod ||
+		from.Collation != to.Collation {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: incompatible imported domain base")
 	}
 	physical, err := value.BaseValue()

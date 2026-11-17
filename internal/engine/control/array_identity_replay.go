@@ -26,7 +26,15 @@ type installationTypeReplay struct {
 }
 
 func newInstallationTypeReplay(source catalog.Read, ctx context.Context) *installationTypeReplay {
-	p := &installationTypeReplay{names: typedef.NewDomainReplayNames(), source: source, ctx: ctx, nextType: ^sqltype.ID(0), nextNamespace: ^ids.OID(0), reservedNames: map[string]bool{}, constructors: map[sqltype.ID][]*catalog.Procedure{}}
+	p := &installationTypeReplay{
+		names:         typedef.NewDomainReplayNames(),
+		source:        source,
+		ctx:           ctx,
+		nextType:      ^sqltype.ID(0),
+		nextNamespace: ^ids.OID(0),
+		reservedNames: map[string]bool{},
+		constructors:  map[sqltype.ID][]*catalog.Procedure{},
+	}
 	for _, d := range source.Descriptors() {
 		switch d := d.(type) {
 		case *catalog.Type:
@@ -94,13 +102,20 @@ func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item re
 		model.AssociateIdentity(id, current.Array)
 	}
 	if !inPlace {
-		s.installation.statements = append(s.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n", "ALTER TYPE "+replayTypeSQL(item.schema, temporary)+" SET SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+		s.installation.statements = append(
+			s.installation.statements,
+			"CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n",
+			"ALTER TYPE "+replayTypeSQL(item.schema, temporary)+" SET SCHEMA "+catalog.QuoteIdentifier(schema)+";\n",
+		)
 	}
 	key.Name = current.Name()
 	if err := model.Relocate(id, key, false); err != nil {
 		return err
 	}
-	s.installation.statements = append(s.installation.statements, "ALTER TYPE "+replayTypeSQL(schema, temporary)+" RENAME TO "+catalog.QuoteIdentifier(key.Name)+";\n")
+	s.installation.statements = append(
+		s.installation.statements,
+		"ALTER TYPE "+replayTypeSQL(schema, temporary)+" RENAME TO "+catalog.QuoteIdentifier(key.Name)+";\n",
+	)
 	if current.Array != 0 {
 		array, ok := s.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(current.Array)})
 		if !ok || array.Namespace() != current.Namespace() {
@@ -119,7 +134,11 @@ func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item re
 	if err := model.Relocate(id, destination, true); err != nil {
 		return err
 	}
-	s.installation.statements = append(s.installation.statements, "ALTER TYPE "+replayTypeSQL(schema, current.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(current.Namespace()).Name())+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+	s.installation.statements = append(
+		s.installation.statements,
+		"ALTER TYPE "+replayTypeSQL(schema, current.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(current.Namespace()).Name())+";\n",
+		"DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n",
+	)
 	return nil
 }
 
@@ -201,14 +220,21 @@ func (s *dumpScript) normalizeArrayInWork(parent *catalog.Type, originalSchema s
 	if err := model.Relocate(id, working, true); err != nil {
 		return "", err
 	}
-	statements := []string{"CREATE SCHEMA " + catalog.QuoteIdentifier(schema) + ";\n", "ALTER " + kind + " " + replayTypeSQL(originalSchema, parent.Name()) + " SET SCHEMA " + catalog.QuoteIdentifier(schema) + ";\n"}
+	statements := []string{
+		"CREATE SCHEMA " + catalog.QuoteIdentifier(schema) + ";\n",
+		"ALTER " + kind + " " + replayTypeSQL(originalSchema, parent.Name()) + " SET SCHEMA " + catalog.QuoteIdentifier(schema) + ";\n",
+	}
 	if err := s.replayArrayName(schema, parent, array.Name(), &statements); err != nil {
 		return "", err
 	}
 	if err := model.Relocate(id, original, true); err != nil {
 		return "", err
 	}
-	statements = append(statements, "ALTER "+kind+" "+replayTypeSQL(schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(originalSchema)+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+	statements = append(
+		statements,
+		"ALTER "+kind+" "+replayTypeSQL(schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(originalSchema)+";\n",
+		"DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n",
+	)
 	return strings.Join(statements, ""), nil
 }
 
@@ -310,7 +336,10 @@ func (s *dumpScript) replayArrayName(schema string, parent *catalog.Type, target
 					if model.Occupied(key) {
 						continue
 					}
-					generated := typedef.ChooseAssociatedArrayName(temporary, func(name string) bool { k := key; k.Name = name; return model.Occupied(k) && k != model.Names[array] })
+					generated := typedef.ChooseAssociatedArrayName(
+						temporary,
+						func(name string) bool { k := key; k.Name = name; return model.Occupied(k) && k != model.Names[array] },
+					)
 					if generated == next {
 						continue
 					}

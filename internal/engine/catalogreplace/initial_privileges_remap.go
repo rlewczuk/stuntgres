@@ -10,7 +10,11 @@ import (
 
 // Rebuild before replacing: cycles and swaps must not overwrite source keys.
 func remapInitialPrivilegeAddresses(state *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress) error {
-	rekey := func(records iter.Seq2[ids.ObjectAddress, *catalog.InitialPrivilegeRecord], count int, live bool) (map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord, error) {
+	rekey := func(
+		records iter.Seq2[ids.ObjectAddress, *catalog.InitialPrivilegeRecord],
+		count int,
+		live bool,
+	) (map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord, error) {
 		if count == 0 {
 			return nil, nil
 		}

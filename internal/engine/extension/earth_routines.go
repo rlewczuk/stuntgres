@@ -85,7 +85,21 @@ func (p *earthdistanceProvider) stageRoutines(stage Stage, ext *catalog.Extensio
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: op.Name(), Signature: earthRoutineSignature(op, earth.ID()), RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: earthRoutineResult(op, earth.ID(), cube.SQLType.ID()), Volatility: expr.Immutable, Strict: op != sqltype.EarthRadiusOperation, Display: catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      op.Name(),
+			Signature:       earthRoutineSignature(op, earth.ID()),
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          earthRoutineResult(op, earth.ID(), cube.SQLType.ID()),
+			Volatility:      expr.Immutable,
+			Strict:          op != sqltype.EarthRadiusOperation,
+			Display:         catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage},
+			Implementation:  p,
+		}
 		proc.DeclarationBody, err = earthDeclarationBody(op, cubeSchema)
 		if err != nil {
 			return fmt.Errorf("stuntgres: invalid %s declaration body: %w", op.Name(), err)

@@ -59,7 +59,12 @@ func BackendMemoryRows(ctx context.Context, types [10]*sqltype.Descriptor, snaps
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if snapshot.Count != 1 && snapshot.Count != 3 || snapshot.Own[0] <= 0 || snapshot.Own[1] < 0 || snapshot.Own[2] < 0 || snapshot.Count == 3 && snapshot.Own[1] == 0 || snapshot.Count == 1 && (snapshot.Own[1] != 0 || snapshot.Own[2] != 0) {
+	if snapshot.Count != 1 && snapshot.Count != 3 ||
+		snapshot.Own[0] <= 0 ||
+		snapshot.Own[1] < 0 ||
+		snapshot.Own[2] < 0 ||
+		snapshot.Count == 3 && snapshot.Own[1] == 0 ||
+		snapshot.Count == 1 && (snapshot.Own[1] != 0 || snapshot.Own[2] != 0) {
 		return nil, fmt.Errorf("stuntgres: invalid backend memory capture")
 	}
 	for i, expected := range backendMemoryColumns {

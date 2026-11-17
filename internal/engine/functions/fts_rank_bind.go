@@ -199,12 +199,21 @@ func selectFTSForm(b Binder, raw parser.FunctionExpr, forms [4][4]sqltype.ID) ([
 }
 
 func bindFTSRank(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
-	forms := [4][4]sqltype.ID{{sqltype.TSVector, sqltype.TSQuery}, {sqltype.TSVector, sqltype.TSQuery, sqltype.Int4}, {1021, sqltype.TSVector, sqltype.TSQuery}, {1021, sqltype.TSVector, sqltype.TSQuery, sqltype.Int4}}
+	forms := [4][4]sqltype.ID{
+		{sqltype.TSVector, sqltype.TSQuery},
+		{sqltype.TSVector, sqltype.TSQuery, sqltype.Int4},
+		{1021, sqltype.TSVector, sqltype.TSQuery},
+		{1021, sqltype.TSVector, sqltype.TSQuery, sqltype.Int4},
+	}
 	operands, selected, err := selectFTSForm(b, raw, forms)
 	if err != nil {
 		return nil, err
 	}
-	op := sqltype.FTSRankFunction{Density: raw.Name.Parts[len(raw.Name.Parts)-1].Text == "ts_rank_cd", Weighted: selected >= 2, Normalized: selected == 1 || selected == 3}
+	op := sqltype.FTSRankFunction{
+		Density:    raw.Name.Parts[len(raw.Name.Parts)-1].Text == "ts_rank_cd",
+		Weighted:   selected >= 2,
+		Normalized: selected == 1 || selected == 3,
+	}
 	var args [4]expr.Expr
 	properties := expr.Properties{Volatility: expr.Immutable}
 	for i, arg := range operands {
@@ -214,7 +223,12 @@ func bindFTSRank(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		properties = expr.MergeProperties(properties, args[i].Properties())
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Float4).Usage(), raw.Pos, properties), FTSRankRoutineProvider, op.Name(), forms[selected][:op.Arity()]...)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Float4).Usage(), raw.Pos, properties),
+		FTSRankRoutineProvider,
+		op.Name(),
+		forms[selected][:op.Arity()]...,
+	)
 	if err != nil {
 		return nil, err
 	}

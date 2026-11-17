@@ -8,7 +8,24 @@ import "stuntgres/internal/parser"
 func CircleConstructorReplay(r parser.FunctionExpr) bool {
 	// CompositeCandidate is the parser's ordinary-name fallback marker (also
 	// set on circle), not a decoration or selected provider authority.
-	if len(r.Name.Parts) != 2 || r.Name.Parts[0].Text != "pg_catalog" || r.Name.Parts[1].Text != "circle" || len(r.Args) != 2 || len(r.ArgNames) != 0 || r.Variadic || r.Star || r.Distinct || r.All || len(r.Order) != 0 || r.Filter != nil || r.Within || r.Window != nil || len(r.ColumnDefinitions) != 0 || r.ResolutionOnly || r.StoredSQLRoutine || r.Syntax != 0 || r.StringSyntax != 0 {
+	if len(r.Name.Parts) != 2 ||
+		r.Name.Parts[0].Text != "pg_catalog" ||
+		r.Name.Parts[1].Text != "circle" ||
+		len(r.Args) != 2 ||
+		len(r.ArgNames) != 0 ||
+		r.Variadic ||
+		r.Star ||
+		r.Distinct ||
+		r.All ||
+		len(r.Order) != 0 ||
+		r.Filter != nil ||
+		r.Within ||
+		r.Window != nil ||
+		len(r.ColumnDefinitions) != 0 ||
+		r.ResolutionOnly ||
+		r.StoredSQLRoutine ||
+		r.Syntax != 0 ||
+		r.StringSyntax != 0 {
 		return false
 	}
 	for i, name := range [2]string{"point", "float8"} {

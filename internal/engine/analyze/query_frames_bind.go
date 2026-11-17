@@ -49,7 +49,16 @@ func (b *Binder) EnterQuery(disallowParent bool) func() {
 	oldNamespace := b.Query.Namespace
 	oldDependency := b.Grouping.dependency
 	b.Grouping.dependency = nil
-	parent := queryBindingScope{namespace: b.Query.Namespace, hidden: b.Query.Hidden, frame: b.Query.FrameID(), allowed: !disallowParent, Clause: b.Clause.AggregateClause, aggregates: b.Grouping.Aggregates, returning: b.Target.returningAliases, nonLateral: b.Query.NonLateral}
+	parent := queryBindingScope{
+		namespace:  b.Query.Namespace,
+		hidden:     b.Query.Hidden,
+		frame:      b.Query.FrameID(),
+		allowed:    !disallowParent,
+		Clause:     b.Clause.AggregateClause,
+		aggregates: b.Grouping.Aggregates,
+		returning:  b.Target.returningAliases,
+		nonLateral: b.Query.NonLateral,
+	}
 	parent.stringFromForbidden = oldForbidden
 	parent.relation = b.Target.Relation
 	parent.groupingActive, parent.groupSets = b.Grouping.active, b.Grouping.GroupSets

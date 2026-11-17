@@ -19,14 +19,34 @@ func originCast(raw parser.Expr, name string) (parser.Expr, bool) {
 		return nil, false
 	}
 	typ := cast.TypeName
-	return cast.Child, typ.Name == name && typ.Schema != nil && typ.Schema.Text == "pg_catalog" && len(typ.Modifiers) == 0 && !typ.Setof && len(typ.ArrayBounds) == 0
+	return cast.Child, typ.Name == name &&
+		typ.Schema != nil &&
+		typ.Schema.Text == "pg_catalog" &&
+		len(typ.Modifiers) == 0 &&
+		!typ.Setof &&
+		len(typ.ArrayBounds) == 0
 }
 
 // RestoresReplicationOrigin admits only emitted literal standalone state or an
 // exact canonical-name expression over one named subscription. No generic SELECT,
 // parameters, labels, subqueries, extra expressions or arbitrary calls enter.
 func RestoresReplicationOrigin(s *parser.Select) bool {
-	if s == nil || s.RoutineReturn || len(s.With) != 0 || s.WithRecursive || s.Values != nil || s.GroupBy != nil || s.Having != nil || len(s.Windows) != 0 || s.Order != nil || s.Into != nil || len(s.Locking) != 0 || s.Bounds != nil || s.Distinct != nil || s.Set != nil || s.Parenthesized || len(s.Targets) != 1 {
+	if s == nil ||
+		s.RoutineReturn ||
+		len(s.With) != 0 ||
+		s.WithRecursive ||
+		s.Values != nil ||
+		s.GroupBy != nil ||
+		s.Having != nil ||
+		len(s.Windows) != 0 ||
+		s.Order != nil ||
+		s.Into != nil ||
+		len(s.Locking) != 0 ||
+		s.Bounds != nil ||
+		s.Distinct != nil ||
+		s.Set != nil ||
+		s.Parenthesized ||
+		len(s.Targets) != 1 {
 		return false
 	}
 	for _, label := range s.Labels {
@@ -35,7 +55,18 @@ func RestoresReplicationOrigin(s *parser.Select) bool {
 		}
 	}
 	call, ok := s.Targets[0].(parser.FunctionExpr)
-	if !ok || call.ProcedureCall || len(call.ArgNames) != 0 || call.Variadic || call.Window != nil || call.Star || call.Distinct || call.All || len(call.Order) != 0 || call.Filter != nil || call.Within || len(call.ColumnDefinitions) != 0 {
+	if !ok ||
+		call.ProcedureCall ||
+		len(call.ArgNames) != 0 ||
+		call.Variadic ||
+		call.Window != nil ||
+		call.Star ||
+		call.Distinct ||
+		call.All ||
+		len(call.Order) != 0 ||
+		call.Filter != nil ||
+		call.Within ||
+		len(call.ColumnDefinitions) != 0 {
 		return false
 	}
 	create := originQualified(call.Name, "pg_replication_origin_create")
@@ -61,7 +92,12 @@ func RestoresReplicationOrigin(s *parser.Select) bool {
 		return false
 	}
 	predicate, ok := s.Where.(parser.OperatorExpr)
-	if !ok || len(predicate.Name.Parts) != 1 || predicate.Name.Parts[0].Text != "=" || len(predicate.Args) != 2 || !originColumn(predicate.Args[0], "subname") || !originString(predicate.Args[1]) {
+	if !ok ||
+		len(predicate.Name.Parts) != 1 ||
+		predicate.Name.Parts[0].Text != "=" ||
+		len(predicate.Args) != 2 ||
+		!originColumn(predicate.Args[0], "subname") ||
+		!originString(predicate.Args[1]) {
 		return false
 	}
 	concat, ok := call.Args[0].(parser.OperatorExpr)

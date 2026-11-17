@@ -8,7 +8,10 @@ import (
 // RecordTypeMapper maps descriptors with leaf, rebuilding the record types
 // that contain mapped members. One memoized mapping is shared by a complete tree transformation. Equal OIDs
 // never merge distinct record occurrences, including nested anonymous records.
-func RecordTypeMapper(leaf func(*sqltype.Descriptor) *sqltype.Descriptor, collations ...typedef.CollationRemapper) func(*sqltype.Descriptor) *sqltype.Descriptor {
+func RecordTypeMapper(
+	leaf func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collations ...typedef.CollationRemapper,
+) func(*sqltype.Descriptor) *sqltype.Descriptor {
 	var records map[*sqltype.Descriptor]*sqltype.Descriptor
 	var mapType func(*sqltype.Descriptor) *sqltype.Descriptor
 	mapType = func(old *sqltype.Descriptor) *sqltype.Descriptor {

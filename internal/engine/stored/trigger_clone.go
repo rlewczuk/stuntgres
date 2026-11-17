@@ -11,7 +11,13 @@ import (
 
 // CloneTrigger installs a partition-owned definition, retaining the exact parent
 // definition identity rather than searching parent names at firing time.
-func CloneTrigger(read catalog.Read, t Trigger, parent, child *catalog.Relation, oid, constraintOID ids.OID, procedure catalog.ProcedureRemapper) (Trigger, error) {
+func CloneTrigger(
+	read catalog.Read,
+	t Trigger,
+	parent, child *catalog.Relation,
+	oid, constraintOID ids.OID,
+	procedure catalog.ProcedureRemapper,
+) (Trigger, error) {
 	p := t.Parts()
 	if p.OldTable != "" || p.NewTable != "" {
 		return Trigger{}, fmt.Errorf("stuntgres: cannot clone trigger transition relations")

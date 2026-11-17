@@ -195,7 +195,13 @@ func (d *Descriptor) binaryNetwork(p []byte) (Value, int, error) {
 		}
 	}
 	if !v.network.valid(d.id == Cidr) {
-		return Value{}, 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P03", Message: "invalid external \"cidr\" value", Detail: "Value has bits set to right of mask."}
+		return Value{}, 0, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22P03",
+			Message:             "invalid external \"cidr\" value",
+			Detail:              "Value has bits set to right of mask.",
+		}
 	}
 	return v, at, nil
 }
@@ -232,7 +238,13 @@ func binaryOIDMismatch(expected *Descriptor, supplied uint32, record int) error 
 		name = fmt.Sprintf("%d", supplied)
 	}
 	if record == 0 {
-		return sqlstate.New("42804", fmt.Sprintf("binary data has array element type %d (%s) instead of expected %d (%s)", supplied, name, expected.id, expected.DiagnosticName()))
+		return sqlstate.New(
+			"42804",
+			fmt.Sprintf("binary data has array element type %d (%s) instead of expected %d (%s)", supplied, name, expected.id, expected.DiagnosticName()),
+		)
 	}
-	return sqlstate.New("42804", fmt.Sprintf("binary data has type %d (%s) instead of expected %d (%s) in record column %d", supplied, name, expected.id, expected.DiagnosticName(), record))
+	return sqlstate.New(
+		"42804",
+		fmt.Sprintf("binary data has type %d (%s) instead of expected %d (%s) in record column %d", supplied, name, expected.id, expected.DiagnosticName(), record),
+	)
 }

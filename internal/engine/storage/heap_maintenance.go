@@ -46,7 +46,12 @@ func EffectiveHeapRows(rows []RowVersion, headers *HeapHeaderRoot) []RowVersion 
 			continue
 		}
 		mapped := headers.Apply(row)
-		if mapped.HeapKilled == row.HeapKilled && mapped.DeleteFullXID == row.DeleteFullXID && mapped.Frozen == row.Frozen && mapped.ForcedFrozen == row.ForcedFrozen && mapped.RepairStamp == row.RepairStamp && mapped.ForcedEnd == row.ForcedEnd {
+		if mapped.HeapKilled == row.HeapKilled &&
+			mapped.DeleteFullXID == row.DeleteFullXID &&
+			mapped.Frozen == row.Frozen &&
+			mapped.ForcedFrozen == row.ForcedFrozen &&
+			mapped.RepairStamp == row.RepairStamp &&
+			mapped.ForcedEnd == row.ForcedEnd {
 			continue
 		}
 		if next == nil {
@@ -117,7 +122,13 @@ func VisibleHeapVersions(store *Relation, frontier ids.CommitSeq) []RowVersion {
 // MaintainHeapHistory prunes only actual captured versions under the existing
 // retirement gate. Retired slot records own allocation/disposition, not payloads.
 // A repaired live historical version remains ordinary live SQL data.
-func MaintainHeapHistory(ctx context.Context, c VacuumCandidate, source Relation, frontier ids.CommitSeq, retire, indexed, keepDead bool) (VacuumCandidate, error) {
+func MaintainHeapHistory(
+	ctx context.Context,
+	c VacuumCandidate,
+	source Relation,
+	frontier ids.CommitSeq,
+	retire, indexed, keepDead bool,
+) (VacuumCandidate, error) {
 	c.Headers, c.Discarded = source.Headers, source.Discarded
 	var next *HeapHeaderRoot
 	var retired map[ids.VersionID]bool

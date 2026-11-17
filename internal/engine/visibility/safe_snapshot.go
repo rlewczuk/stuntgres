@@ -85,12 +85,28 @@ type SafeSnapshotBlocker struct {
 // Caller holds Engine.mu.
 func (reg *Registry) SafeSnapshotBlockersLocked(domain *ids.Domain, epoch ids.CatalogEpoch, session ids.SessionToken) []SafeSnapshotBlocker {
 	for ref, node := range reg.Serializable.Nodes {
-		if ref.Domain() != domain || ref.Epoch() != epoch || ref.Session() != session || node.TwoPhase || !node.Captured || !node.ReadOnly || !node.Deferrable || node.Aborted || node.Ended || node.Committed || node.Resolved || node.Ready == nil {
+		if ref.Domain() != domain ||
+			ref.Epoch() != epoch ||
+			ref.Session() != session ||
+			node.TwoPhase ||
+			!node.Captured ||
+			!node.ReadOnly ||
+			!node.Deferrable ||
+			node.Aborted ||
+			node.Ended ||
+			node.Committed ||
+			node.Resolved ||
+			node.Ready == nil {
 			continue
 		}
 		var blockers []SafeSnapshotBlocker
 		for writer := range node.Possible {
-			if writer.Ref.Domain() != domain || writer.Ref.Epoch() != ref.Epoch() || reg.Serializable.Nodes[writer.Ref] != writer || writer.Aborted || writer.Ended || writer.Committed {
+			if writer.Ref.Domain() != domain ||
+				writer.Ref.Epoch() != ref.Epoch() ||
+				reg.Serializable.Nodes[writer.Ref] != writer ||
+				writer.Aborted ||
+				writer.Ended ||
+				writer.Committed {
 				continue
 			}
 			blockers = append(blockers, SafeSnapshotBlocker{Session: writer.Ref.Session(), TwoPhase: writer.TwoPhase})

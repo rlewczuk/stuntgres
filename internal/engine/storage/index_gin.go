@@ -111,7 +111,12 @@ func BuildGin(ctx context.Context, bindings []sqltype.GinBinding, entries []Inde
 			if !value.IsNull() {
 				column.NonNull = append(column.NonNull, posting)
 			}
-			if err := binding.ExtractWithEnvironment(ctx, value, func(token sqltype.GinToken) error { tuples = append(tuples, ginTuple{token, posting}); return nil }, input); err != nil {
+			if err := binding.ExtractWithEnvironment(
+				ctx,
+				value,
+				func(token sqltype.GinToken) error { tuples = append(tuples, ginTuple{token, posting}); return nil },
+				input,
+			); err != nil {
 				return nil, err
 			}
 		}
@@ -215,7 +220,13 @@ func mergeGinPostings(ctx context.Context, old, added []GinPosting, ended map[id
 
 // MergeGin merges each affected dictionary/list once and shares unchanged
 // posting backing. Ended predecessors are exact versions, not SQL row values.
-func MergeGin(ctx context.Context, old *GinRoot, main, pending []IndexEntry, ended map[ids.VersionID]ids.RowID, input sqltype.InputEnvironment) (*GinRoot, error) {
+func MergeGin(
+	ctx context.Context,
+	old *GinRoot,
+	main, pending []IndexEntry,
+	ended map[ids.VersionID]ids.RowID,
+	input sqltype.InputEnvironment,
+) (*GinRoot, error) {
 	return mergeGin(ctx, old, main, pending, ended, input, true)
 }
 
@@ -226,7 +237,14 @@ func ValidateGinMerge(ctx context.Context, old *GinRoot, main, pending []IndexEn
 	return err
 }
 
-func mergeGin(ctx context.Context, old *GinRoot, main, pending []IndexEntry, ended map[ids.VersionID]ids.RowID, input sqltype.InputEnvironment, materialize bool) (*GinRoot, error) {
+func mergeGin(
+	ctx context.Context,
+	old *GinRoot,
+	main, pending []IndexEntry,
+	ended map[ids.VersionID]ids.RowID,
+	input sqltype.InputEnvironment,
+	materialize bool,
+) (*GinRoot, error) {
 	if old == nil {
 		return nil, fmt.Errorf("stuntgres: missing GIN predecessor")
 	}
@@ -271,7 +289,13 @@ func mergeGin(ctx context.Context, old *GinRoot, main, pending []IndexEntry, end
 
 // mergeGinColumns consumes already extracted dictionaries. Cleanup and DML use
 // the same traversal without reexecuting expressions or extracting keys twice.
-func mergeGinColumns(ctx context.Context, old, delta []GinColumn, ended map[ids.VersionID]ids.RowID, input sqltype.InputEnvironment, materialize bool) ([]GinColumn, error) {
+func mergeGinColumns(
+	ctx context.Context,
+	old, delta []GinColumn,
+	ended map[ids.VersionID]ids.RowID,
+	input sqltype.InputEnvironment,
+	materialize bool,
+) ([]GinColumn, error) {
 	if len(ended) == 0 {
 		additions := false
 		for _, column := range delta {

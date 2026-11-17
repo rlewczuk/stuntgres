@@ -33,7 +33,13 @@ func CheckColumnCollations(root plan.Node) error {
 	}
 	for i, expression := range projection.Expressions {
 		if expression.CollationIndeterminate() {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: fmt.Sprintf(`could not determine which collation to use for view column "%s"`, projection.Schema()[i].Name), Hint: "Use the COLLATE clause to set the collation explicitly."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P22",
+				Message:             fmt.Sprintf(`could not determine which collation to use for view column "%s"`, projection.Schema()[i].Name),
+				Hint:                "Use the COLLATE clause to set the collation explicitly.",
+			}
 		}
 	}
 	return nil
@@ -129,7 +135,16 @@ func CheckCreate(catalogView catalog.Read, s *parser.CreateView, b analyze.Bindi
 // descriptor (copied from old when replacing), stages the row type, creates or
 // replaces the relation and reowns displaced types. A temporary view consumes
 // its own temporary sources.
-func StageCreate(h CreateHost, auth ddl.Authority, s *parser.CreateView, old *catalog.Relation, ns ids.ObjectRef, b analyze.Binding, options CreateOptions, temporary bool) error {
+func StageCreate(
+	h CreateHost,
+	auth ddl.Authority,
+	s *parser.CreateView,
+	old *catalog.Relation,
+	ns ids.ObjectRef,
+	b analyze.Binding,
+	options CreateOptions,
+	temporary bool,
+) error {
 	name := s.Name.Parts[len(s.Name.Parts)-1].Text
 	catalogAccess := h.AccessView(auth)
 	if old == nil {
@@ -145,7 +160,13 @@ func StageCreate(h CreateHost, auth ddl.Authority, s *parser.CreateView, old *ca
 			return err
 		}
 		if !available {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`type "%s" already exists`, name), Hint: "A relation has an associated type of the same name, so you must use a name that doesn't conflict with any existing type."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42710",
+				Message:             fmt.Sprintf(`type "%s" already exists`, name),
+				Hint:                "A relation has an associated type of the same name, so you must use a name that doesn't conflict with any existing type.",
+			}
 		}
 	}
 	var oid, rule ids.OID
@@ -185,7 +206,18 @@ func StageCreate(h CreateHost, auth ddl.Authority, s *parser.CreateView, old *ca
 		p.Options = TransformViewOptions(nil, s.Options, false)
 		p.DefinitionRevision = revision
 	})
-	d := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}, ObjectNamespace: ns.Address, ObjectName: name, ObjectRevision: revision, Owner: catalogAccess.State.CurrentUser, RelationKind: catalog.ViewRelation, View: stored.ViewPayload(definition), Columns: append([]catalog.Column(nil), b.Query.Root.Schema()...), Index: make(map[string]int), Attributes: make([]int32, len(b.Query.Root.Schema()))}
+	d := &catalog.Relation{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid},
+		ObjectNamespace: ns.Address,
+		ObjectName:      name,
+		ObjectRevision:  revision,
+		Owner:           catalogAccess.State.CurrentUser,
+		RelationKind:    catalog.ViewRelation,
+		View:            stored.ViewPayload(definition),
+		Columns:         append([]catalog.Column(nil), b.Query.Root.Schema()...),
+		Index:           make(map[string]int),
+		Attributes:      make([]int32, len(b.Query.Root.Schema())),
+	}
 	if old != nil {
 		*d = *old
 		d.ObjectRevision, d.View = revision, stored.ViewPayload(definition)

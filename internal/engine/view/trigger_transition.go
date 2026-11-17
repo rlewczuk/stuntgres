@@ -14,7 +14,13 @@ import (
 func triggerTransitions(p *stored.TriggerParts, relation *catalog.Relation, s *parser.CreateTrigger) error {
 	for _, transition := range s.Transitions {
 		if transition.Row {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "ROW variable naming in the REFERENCING clause is not supported", Hint: "Use OLD TABLE or NEW TABLE for naming transition tables."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             "ROW variable naming in the REFERENCING clause is not supported",
+				Hint:                "Use OLD TABLE or NEW TABLE for naming transition tables.",
+			}
 		}
 		kind := ""
 		if relation.RelationKind == catalog.ForeignRelation {
@@ -27,7 +33,13 @@ func triggerTransitions(p *stored.TriggerParts, relation *catalog.Relation, s *p
 			if kind == "view" {
 				detail = "Triggers on views cannot have transition tables."
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf("%q is a %s", relation.Name(), kind), Detail: detail}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf("%q is a %s", relation.Name(), kind),
+				Detail:              detail,
+			}
 		}
 		if s.Row {
 			if relation.Membership != nil {

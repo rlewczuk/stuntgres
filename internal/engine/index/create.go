@@ -27,7 +27,14 @@ type CreatePlan struct {
 // admission. TEMP predicate/key transformation precedes destination consumption;
 // destination checks precede method lookup, physical clauses and provider work.
 // Permanent creation retains its existing admission order.
-func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *parser.CreateIndex, input sqltype.InputEnvironment, reservedNames []ids.NameKey) (CreatePlan, error) {
+func PrepareCreate(
+	h Host,
+	auth ddl.Authority,
+	parent *catalog.Relation,
+	s *parser.CreateIndex,
+	input sqltype.InputEnvironment,
+	reservedNames []ids.NameKey,
+) (CreatePlan, error) {
 	trusted, err := h.TrustedRestoreDestination(auth, "index")
 	if err != nil {
 		return CreatePlan{}, err
@@ -35,12 +42,26 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 	if len(s.Keys)+len(s.Include) > 32 {
 		return CreatePlan{}, sqlstate.New("54011", "cannot use more than 32 columns in an index")
 	}
-	if parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.MaterializedViewRelation && parent.RelationKind != catalog.PartitionedRelation {
+	if parent.RelationKind != catalog.TableRelation &&
+		parent.RelationKind != catalog.MaterializedViewRelation &&
+		parent.RelationKind != catalog.PartitionedRelation {
 		if parent.RelationKind == catalog.IndexRelation {
-			return CreatePlan{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot open relation "%s"`, parent.Name()), Detail: "This operation is not supported for indexes."}
+			return CreatePlan{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf(`cannot open relation "%s"`, parent.Name()),
+				Detail:              "This operation is not supported for indexes.",
+			}
 		}
 		kind, _ := h.RelationDiagnostic(auth, parent)
-		return CreatePlan{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot create index on relation "%s"`, parent.Name()), Detail: fmt.Sprintf("This operation is not supported for %ss.", kind)}
+		return CreatePlan{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot create index on relation "%s"`, parent.Name()),
+			Detail:              fmt.Sprintf("This operation is not supported for %ss.", kind),
+		}
 	}
 	ns := ddl.ObjectRef(h, auth, parent.Namespace())
 	// A trusted Restore already proved its authority above, so the 42501
@@ -155,7 +176,11 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 	}
 	var storageOptions catalog.RelationOptions
 	if len(s.Options) != 0 {
-		if physical != catalog.BrinMethod && physical != catalog.GistMethod && physical != catalog.SpgistMethod && physical != catalog.BloomMethod && physical != catalog.GinMethod {
+		if physical != catalog.BrinMethod &&
+			physical != catalog.GistMethod &&
+			physical != catalog.SpgistMethod &&
+			physical != catalog.BloomMethod &&
+			physical != catalog.GinMethod {
 			return CreatePlan{}, capability("index storage parameters are unsupported", s.WithPos)
 		}
 		storageOptions, err = transformIndexOptions(catalog.RelationOptions{}, &parser.AlterIndex{Action: parser.AlterIndexActionSet, Options: s.Options}, physical)
@@ -175,7 +200,18 @@ func PrepareCreate(h Host, auth ddl.Authority, parent *catalog.Relation, s *pars
 		columns[i].OriginTable = uint32(oid)
 		columns[i].OriginAttribute = int16(i + 1)
 	}
-	d := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}, ObjectNamespace: parent.Namespace(), ObjectName: name, ObjectRevision: revision, Owner: parent.Owner, Columns: columns, Attributes: attributes, Index: lookup, RelationKind: catalog.IndexRelation, SQLIndex: definition}
+	d := &catalog.Relation{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid},
+		ObjectNamespace: parent.Namespace(),
+		ObjectName:      name,
+		ObjectRevision:  revision,
+		Owner:           parent.Owner,
+		Columns:         columns,
+		Attributes:      attributes,
+		Index:           lookup,
+		RelationKind:    catalog.IndexRelation,
+		SQLIndex:        definition,
+	}
 	d.StorageOptions = storageOptions
 	d.ColumnMeta.HighWater = int32(len(attributes))
 	if err := CopyColumnStorage(view, parent, d); err != nil {

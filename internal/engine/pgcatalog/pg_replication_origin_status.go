@@ -20,7 +20,14 @@ func capturePGReplicationOriginStatus(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ReplicationOriginStatusOID}
-	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.CatalogOwner.Principals) {
+	if in.CatalogOwner == nil ||
+		in.Catalog.CatalogOwner() != in.CatalogOwner ||
+		!RegisteredSource(in.Catalog, in.Source) ||
+		in.Source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != in.Catalog.Epoch() ||
+		in.Ref.Address != address ||
+		!in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: invalid replication origin status source")
 	}
 	for i, column := range in.Source.Columns {
@@ -75,7 +82,14 @@ func replicationOriginStatusViewParts() []builtinViewPart {
 		}
 		parts = append(parts, viewIdentifier(name))
 	}
-	parts = append(parts, viewText("\n   FROM "), viewRoutine("pg_show_replication_origin_status", ""), viewText("() "), viewIdentifier("pg_show_replication_origin_status"), viewText("("))
+	parts = append(
+		parts,
+		viewText("\n   FROM "),
+		viewRoutine("pg_show_replication_origin_status", ""),
+		viewText("() "),
+		viewIdentifier("pg_show_replication_origin_status"),
+		viewText("("),
+	)
 	for i, name := range names {
 		if i != 0 {
 			parts = append(parts, viewText(", "))

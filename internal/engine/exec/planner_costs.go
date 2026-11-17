@@ -8,7 +8,15 @@ import (
 
 // ChooseScan is metadata-only: it neither evaluates nor hashes the probe. The
 // final source visibility/root checks remain at hashFilterCandidates.
-func ChooseScan(filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32, methods settings.PlannerMethods, costs settings.PlannerCosts, rows, fraction float64, indexes []CapturedHashIndex) plan.ScanDecision {
+func ChooseScan(
+	filter *plan.FilterNode,
+	ref ids.ObjectRef,
+	scope, frame uint32,
+	methods settings.PlannerMethods,
+	costs settings.PlannerCosts,
+	rows, fraction float64,
+	indexes []CapturedHashIndex,
+) plan.ScanDecision {
 	full := plan.DecideScan(costs, rows, fraction, ids.ObjectAddress{}, "")
 	if methods.NoIndexScan || filter == nil {
 		return full
@@ -19,7 +27,11 @@ func ChooseScan(filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32,
 	}
 	for _, capture := range indexes {
 		key := capture.Definition.Keys[0]
-		if key.Derived == nil && key.Attribute == column.Origin.Address.SubID && column.Slot == capture.Root.Binding.Slot && capture.Usage == column.ResultUsage() && capture.Root.Binding.Provider.OrdinaryEquality() {
+		if key.Derived == nil &&
+			key.Attribute == column.Origin.Address.SubID &&
+			column.Slot == capture.Root.Binding.Slot &&
+			capture.Usage == column.ResultUsage() &&
+			capture.Root.Binding.Provider.OrdinaryEquality() {
 			decision := plan.DecideScan(costs, rows, fraction, capture.Address, capture.Name)
 			if methods.NoSeqScan {
 				decision.Method = plan.HashCandidates
@@ -43,7 +55,13 @@ func AdmitScan(root plan.Node, source *Source) {
 	}
 	indexes := source.HashIndexes
 	bloom := source.BloomIndexes
-	if source.RLS != nil || source.RlsDenied || source.Input != nil || source.Kind == SourceMaterialized || source.NestedRoot != nil || len(source.Own) != 0 || source.Sources != nil {
+	if source.RLS != nil ||
+		source.RlsDenied ||
+		source.Input != nil ||
+		source.Kind == SourceMaterialized ||
+		source.NestedRoot != nil ||
+		len(source.Own) != 0 ||
+		source.Sources != nil {
 		indexes = nil
 		bloom = nil
 	}
@@ -52,5 +70,16 @@ func AdmitScan(root plan.Node, source *Source) {
 		fraction = 1
 	} // Sources constructed without cursor admission are ordinary.
 	source.ScanDecision = ChooseScan(filter, source.Ref, 1, frame, sourcePlannerMethods(source), source.PlannerCosts, source.PlannerRows, fraction, indexes)
-	source.ScanDecision = ChooseBloomScan(source.ScanDecision, filter, source.Ref, 1, frame, sourcePlannerMethods(source), source.PlannerCosts, source.PlannerRows, fraction, bloom)
+	source.ScanDecision = ChooseBloomScan(
+		source.ScanDecision,
+		filter,
+		source.Ref,
+		1,
+		frame,
+		sourcePlannerMethods(source),
+		source.PlannerCosts,
+		source.PlannerRows,
+		fraction,
+		bloom,
+	)
 }

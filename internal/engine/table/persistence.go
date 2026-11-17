@@ -31,7 +31,12 @@ type PersistencePreparation struct {
 // PreparePersistence deliberately consults the original catalog, before DROP or
 // ADD foreign keys. Same-state requests precede FK checks, but not the repeated
 // genuine-change guard. Execution installs the intention only after definitions.
-func PreparePersistence(view catalog.Read, original *catalog.Relation, action parser.AlterTableActionKind, prior PersistencePreparation) (PersistencePreparation, error) {
+func PreparePersistence(
+	view catalog.Read,
+	original *catalog.Relation,
+	action parser.AlterTableActionKind,
+	prior PersistencePreparation,
+) (PersistencePreparation, error) {
 	if prior.Changed {
 		return prior, sqlstate.New("0A000", "cannot change persistence setting twice")
 	}
@@ -52,7 +57,13 @@ func PreparePersistence(view catalog.Read, original *catalog.Relation, action pa
 	if destination == "unlogged" {
 		for _, mapping := range view.PublicationRelations() {
 			if mapping.Relation == original.Address() {
-				return prior, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf(`cannot change table "%s" to unlogged because it is part of a publication`, original.Name()), Detail: "Unlogged relations cannot be replicated."}
+				return prior, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "55000",
+					Message:             fmt.Sprintf(`cannot change table "%s" to unlogged because it is part of a publication`, original.Name()),
+					Detail:              "Unlogged relations cannot be replicated.",
+				}
 			}
 		}
 	}
@@ -81,7 +92,10 @@ func PreparePersistence(view catalog.Read, original *catalog.Relation, action pa
 			if destination == "unlogged" {
 				otherIdentity = "logged"
 			}
-			err := sqlstate.New("42P16", fmt.Sprintf(`could not change table "%s" to %s because it references %s table "%s"`, original.Name(), destination, otherIdentity, other.Name()))
+			err := sqlstate.New(
+				"42P16",
+				fmt.Sprintf(`could not change table "%s" to %s because it references %s table "%s"`, original.Name(), destination, otherIdentity, other.Name()),
+			)
 			err.Schema = view.MustNamespace(original.Namespace()).Name()
 			err.Table = original.Name()
 			err.Constraint = fk.Name

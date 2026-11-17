@@ -194,7 +194,12 @@ func (n BackupControl) Validate() error {
 	}
 	for i := range 3 {
 		m := t.CompositeMember(i)
-		if m.Attribute != int32(i+1) || m.Name != backupStopFields[i] || m.Usage.Type == nil || !m.Usage.Type.Concrete() || m.Usage.Type.ID() != backupStopTypes[i] || m.Usage != m.Usage.Type.Usage() {
+		if m.Attribute != int32(i+1) ||
+			m.Name != backupStopFields[i] ||
+			m.Usage.Type == nil ||
+			!m.Usage.Type.Concrete() ||
+			m.Usage.Type.ID() != backupStopTypes[i] ||
+			m.Usage != m.Usage.Type.Usage() {
 			return fmt.Errorf("stuntgres: invalid backup stop record field")
 		}
 	}

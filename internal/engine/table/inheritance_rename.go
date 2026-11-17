@@ -24,7 +24,11 @@ func RenameInheritanceColumnPrecheck(view catalog.Read, root *catalog.Relation, 
 // RenameInheritanceColumn is the member old of a column rename with a new
 // revision; candidate is the renamed root and selected the rename's members.
 // A member's column must come only from selected parents.
-func RenameInheritanceColumn(selected map[ids.ObjectAddress]bool, root, candidate, old *catalog.Relation, column, destination string) (*catalog.Relation, error) {
+func RenameInheritanceColumn(
+	selected map[ids.ObjectAddress]bool,
+	root, candidate, old *catalog.Relation,
+	column, destination string,
+) (*catalog.Relation, error) {
 	next := candidate
 	if old != root {
 		slot, exists := old.Index[column]
@@ -91,7 +95,12 @@ func RenameInheritanceConstraintPrecheck(view catalog.Read, root *catalog.Relati
 // RenameInheritanceConstraint is the member old of a NOT NULL or CHECK rename;
 // a member's constraint must come only from selected parents and must have no
 // retired history.
-func RenameInheritanceConstraint(selected map[ids.ObjectAddress]bool, root, old *catalog.Relation, name, destination string, kind byte) (*catalog.Relation, error) {
+func RenameInheritanceConstraint(
+	selected map[ids.ObjectAddress]bool,
+	root, old *catalog.Relation,
+	name, destination string,
+	kind byte,
+) (*catalog.Relation, error) {
 	if old != root {
 		provenance := old.Inheritance.Checks[name]
 		if kind == 'n' {

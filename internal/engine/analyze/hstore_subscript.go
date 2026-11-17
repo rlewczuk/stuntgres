@@ -58,7 +58,12 @@ func (b *Binder) bindHstoreSubscript(raw parser.SubscriptExpr, base expr.Expr, t
 
 // bindHstoreTarget assigns one text key of an hstore column, re-applying the
 // column's domain to the updated container.
-func (b *Binder) bindHstoreTarget(column catalog.Column, usage sqltype.Usage, raw []parser.ArraySubscript, pos parser.Position) (*plan.ArrayAssignmentTarget, error) {
+func (b *Binder) bindHstoreTarget(
+	column catalog.Column,
+	usage sqltype.Usage,
+	raw []parser.ArraySubscript,
+	pos parser.Position,
+) (*plan.ArrayAssignmentTarget, error) {
 	subs, err := b.hstoreSubscriptKey(usage.Type, raw)
 	if err != nil {
 		return nil, err
@@ -67,5 +72,12 @@ func (b *Binder) bindHstoreTarget(column catalog.Column, usage sqltype.Usage, ra
 	if err != nil {
 		return nil, err
 	}
-	return &plan.ArrayAssignmentTarget{Node: plan.SubscriptExpr{Subscripts: subs, Handler: plan.HstoreSubscripts}, Container: column.Usage, Destination: b.Type(sqltype.Text).Usage(), Reapply: reapply, Name: column.Name, Pos: pos}, nil
+	return &plan.ArrayAssignmentTarget{
+		Node:        plan.SubscriptExpr{Subscripts: subs, Handler: plan.HstoreSubscripts},
+		Container:   column.Usage,
+		Destination: b.Type(sqltype.Text).Usage(),
+		Reapply:     reapply,
+		Name:        column.Name,
+		Pos:         pos,
+	}, nil
 }

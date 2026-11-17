@@ -26,7 +26,12 @@ type castReplay struct {
 func sameReplayCast(a, b *catalog.Cast) bool {
 	// Generic frozen recipes omit signature adapters. Authentic extension edges
 	// check those fields separately before relying on their installation.
-	return a.Source == b.Source && a.Target == b.Target && a.Method == b.Method && a.Context == b.Context && a.Function == b.Function && a.GeneratedRange == b.GeneratedRange
+	return a.Source == b.Source &&
+		a.Target == b.Target &&
+		a.Method == b.Method &&
+		a.Context == b.Context &&
+		a.Function == b.Function &&
+		a.GeneratedRange == b.GeneratedRange
 }
 func castContext(context string, mode sqltype.CoercionContext) string {
 	if context != "" {
@@ -90,7 +95,15 @@ rows:
 			old := &requests[site][i]
 			if old.Source == d.Source && old.Target == d.Target {
 				if !sameReplayCast(old, &d) {
-					failure = fmt.Errorf("stuntgres: dump consumer %d phase %d attribute %d check %q requires conflicting frozen casts from %d to %d", site.Event.OID, site.Event.Phase, site.Attribute, site.Check, d.Source, d.Target)
+					failure = fmt.Errorf(
+						"stuntgres: dump consumer %d phase %d attribute %d check %q requires conflicting frozen casts from %d to %d",
+						site.Event.OID,
+						site.Event.Phase,
+						site.Attribute,
+						site.Check,
+						d.Source,
+						d.Target,
+					)
 				}
 				return
 			}

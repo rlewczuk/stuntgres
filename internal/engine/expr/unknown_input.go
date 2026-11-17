@@ -86,7 +86,10 @@ func (u *UnknownInput) ValidateProvenance() error {
 		}
 	} else {
 		if len(u.Chain) != 0 {
-			if len(u.Chain) < 2 || ValidateTransparentInputCasts(u.Literal, u.Chain) != nil || u.Chain[len(u.Chain)-1].Target != u.CastType || !reflect.DeepEqual(u.Source, u.Chain[len(u.Chain)-1].Syntax) {
+			if len(u.Chain) < 2 ||
+				ValidateTransparentInputCasts(u.Literal, u.Chain) != nil ||
+				u.Chain[len(u.Chain)-1].Target != u.CastType ||
+				!reflect.DeepEqual(u.Source, u.Chain[len(u.Chain)-1].Syntax) {
 				return fmt.Errorf("stuntgres: invalid unknown cast provenance")
 			}
 		} else {

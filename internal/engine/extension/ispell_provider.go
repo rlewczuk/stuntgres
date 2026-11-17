@@ -11,7 +11,11 @@ import (
 )
 
 func IspellTemplate(d *catalog.TSTemplate) bool {
-	return d != nil && d.Address() == (ids.ObjectAddress{ClassID: ids.TSTemplateClassID, ObjectID: 3733}) && d.Implementation == nil && d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3731}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3732})
+	return d != nil &&
+		d.Address() == (ids.ObjectAddress{ClassID: ids.TSTemplateClassID, ObjectID: 3733}) &&
+		d.Implementation == nil &&
+		d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3731}) &&
+		d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3732})
 }
 
 func ispellOptions(options []catalog.DictionaryOption, load func(int, string) error) ([3]string, error) {

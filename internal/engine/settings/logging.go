@@ -74,7 +74,10 @@ func normalizeServerMessageLevel(name, input string) (string, *sqlstate.Error, e
 			return level, nil, nil
 		}
 	}
-	return "", nil, parameterError(fmt.Sprintf(`invalid value for parameter "%s": "%s"`, name, input), "Available values: "+strings.Join(serverMessageLevels, ", ")+".")
+	return "", nil, parameterError(
+		fmt.Sprintf(`invalid value for parameter "%s": "%s"`, name, input),
+		"Available values: "+strings.Join(serverMessageLevels, ", ")+".",
+	)
 }
 
 func normalizeLogMinMessages(input string) (string, *sqlstate.Error, error) {
@@ -121,7 +124,11 @@ func normalizeLogConnections(input string) (string, *sqlstate.Error, error) {
 				}
 			}
 		}
-		if !developerKeyword(token, "receipt") && !developerKeyword(token, "authentication") && !developerKeyword(token, "authorization") && !developerKeyword(token, "setup_durations") && !developerKeyword(token, "all") {
+		if !developerKeyword(token, "receipt") &&
+			!developerKeyword(token, "authentication") &&
+			!developerKeyword(token, "authorization") &&
+			!developerKeyword(token, "setup_durations") &&
+			!developerKeyword(token, "all") {
 			return developerInvalid("log_connections", input, fmt.Sprintf(`Invalid option "%s".`, token))
 		}
 	}
@@ -138,7 +145,13 @@ func normalizeLogTimezone(input string) (string, *sqlstate.Error, error) {
 	// Revisit the predicate if the archive ever acquires leap corrections.
 	east, _ := zone.OffsetAt(946684800)
 	if east%60 != 0 {
-		return "", nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`time zone "%s" appears to use leap seconds`, input), Detail: "PostgreSQL does not support leap seconds."}
+		return "", nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             fmt.Sprintf(`time zone "%s" appears to use leap seconds`, input),
+			Detail:              "PostgreSQL does not support leap seconds.",
+		}
 	}
 	return zone.Name(), nil, nil
 }

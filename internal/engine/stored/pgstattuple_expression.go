@@ -21,7 +21,13 @@ func ValidateInstalledPgstattuple(n plan.InstalledPgstattupleExpr, v catalog.Rea
 	return extension.ValidatePgstattupleCall(v, p, boundary)
 }
 
-func pgstattupleCallSQL(n plan.InstalledPgstattupleExpr, p *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pgstattupleCallSQL(
+	n plan.InstalledPgstattupleExpr,
+	p *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	arg, err := render(n.Args[0])
 	if err != nil {
 		return "", err

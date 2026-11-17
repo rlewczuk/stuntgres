@@ -114,9 +114,14 @@ func (b *Binder) probeRoutineSignature(operands []functions.Argument, candidate 
 		}
 	}
 	common := &families[2]
-	common.leaf, _ = sqltype.SelectCommonUsage(len(common.leaves), func(i int) sqltype.Usage { return common.leaves[i] }, b.Type(sqltype.Text).Usage(), func(d *sqltype.Descriptor, target sqltype.ID) bool {
-		return catalog.CanCoerce(b.BindingCatalog(), d.Usage(), b.Type(target).Usage(), sqltype.Implicit) == nil
-	})
+	common.leaf, _ = sqltype.SelectCommonUsage(
+		len(common.leaves),
+		func(i int) sqltype.Usage { return common.leaves[i] },
+		b.Type(sqltype.Text).Usage(),
+		func(d *sqltype.Descriptor, target sqltype.ID) bool {
+			return catalog.CanCoerce(b.BindingCatalog(), d.Usage(), b.Type(target).Usage(), sqltype.Implicit) == nil
+		},
+	)
 	if len(common.leaves) > 0 && common.leaf.Type == nil {
 		return false
 	}

@@ -30,7 +30,15 @@ func ValidCheckTraversal(parent *catalog.Relation) *catalog.Relation {
 
 // Historical ALTER worklists are separate from unconditional successor DML.
 // The caller supplies only selected valid CHECKs and required valid NN jobs.
-func ValidateAddedConstraintRows(evaluation exec.Context, validator AlterRowValidator, versions []storage.RowVersion, ends *storage.DeletionRoot, frontier ids.CommitSeq, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) error {
+func ValidateAddedConstraintRows(
+	evaluation exec.Context,
+	validator AlterRowValidator,
+	versions []storage.RowVersion,
+	ends *storage.DeletionRoot,
+	frontier ids.CommitSeq,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+) error {
 	var replaced map[ids.RowID]bool
 	for _, row := range writes {
 		if row.Base != 0 {

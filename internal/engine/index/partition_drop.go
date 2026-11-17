@@ -71,7 +71,14 @@ func (g *MaintenanceGrant) CollectPartitionIndexes(view access.View, stmt parser
 						root = view.Catalog.MustRelation(root.SQLIndex.PartitionParent)
 					}
 					table := view.Catalog.Get(index.SQLIndex.Parent)
-					return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: fmt.Sprintf("cannot drop index %s because other objects depend on it", root.Name()), Detail: fmt.Sprintf("constraint %s on table %s depends on index %s", index.SQLIndex.Constraint.Name, table.Name(), root.Name()), Hint: "Use DROP ... CASCADE to drop the dependent objects too."}
+					return &sqlstate.Error{
+						Severity:            "ERROR",
+						SeverityUnlocalized: "ERROR",
+						Code:                "2BP01",
+						Message:             fmt.Sprintf("cannot drop index %s because other objects depend on it", root.Name()),
+						Detail:              fmt.Sprintf("constraint %s on table %s depends on index %s", index.SQLIndex.Constraint.Name, table.Name(), root.Name()),
+						Hint:                "Use DROP ... CASCADE to drop the dependent objects too.",
+					}
 				}
 			}
 			if !grew {
@@ -118,7 +125,13 @@ func PartitionIndexDropDependency(view catalog.Read, index *catalog.Relation) er
 	if !exists {
 		return ids.ErrCatalogReplaced
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: fmt.Sprintf("cannot drop index %s because index %s requires it", index.Name(), parent.Name()), Hint: "You can drop index " + parent.Name() + " instead."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "2BP01",
+		Message:             fmt.Sprintf("cannot drop index %s because index %s requires it", index.Name(), parent.Name()),
+		Hint:                "You can drop index " + parent.Name() + " instead.",
+	}
 }
 
 func PartitionConstraintDropActions(table *catalog.Relation, actions []parser.AlterTableAction) bool {
@@ -170,7 +183,10 @@ func StagePartitionIndexDrop(stage DropStage, idx *catalog.Relation, cause Parti
 		next.Constraints.Unique = slices.Clone(table.Constraints.Unique)
 		next.ObjectRevision++
 		next.Constraints.Unique = slices.DeleteFunc(next.Constraints.Unique, func(c catalog.UniqueConstraint) bool { return c.Index == idx.Address() })
-		next.Constraints.Exclusion = slices.DeleteFunc(slices.Clone(table.Constraints.Exclusion), func(c catalog.ExclusionConstraint) bool { return c.Index == idx.Address() })
+		next.Constraints.Exclusion = slices.DeleteFunc(
+			slices.Clone(table.Constraints.Exclusion),
+			func(c catalog.ExclusionConstraint) bool { return c.Index == idx.Address() },
+		)
 		if err := stage.ReplaceRelationProjection(table, &next); err != nil {
 			return err
 		}
@@ -198,7 +214,12 @@ type ConstraintDropPlan struct {
 	consumed bool
 }
 
-func PreparePartitionConstraintDrop(source catalog.Read, descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor], descriptor func(ids.ObjectAddress) catalog.Descriptor, oid ids.OID) (*ConstraintDropPlan, error) {
+func PreparePartitionConstraintDrop(
+	source catalog.Read,
+	descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+	descriptor func(ids.ObjectAddress) catalog.Descriptor,
+	oid ids.OID,
+) (*ConstraintDropPlan, error) {
 	plan := &ConstraintDropPlan{source: source}
 	var visit func(ids.OID) error
 	visit = func(parent ids.OID) error {

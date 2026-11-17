@@ -143,14 +143,23 @@ func compatibleTemporaryPolicyBuiltin(current catalog.Read, next *catalog.State,
 	switch old := current.Get(address).(type) {
 	case *catalog.Procedure:
 		replacement, ok := next.Get(address).(*catalog.Procedure)
-		return ok && routine.SameRoutineDeclaration(replacement, old) && (stored.ProcedureProvider{}).Validate(current, old) == nil && (stored.ProcedureProvider{}).Validate(candidate, replacement) == nil
+		return ok &&
+			routine.SameRoutineDeclaration(replacement, old) &&
+			(stored.ProcedureProvider{}).Validate(current, old) == nil &&
+			(stored.ProcedureProvider{}).Validate(candidate, replacement) == nil
 	case *catalog.Operator:
 		replacement, ok := next.Get(address).(*catalog.Operator)
-		return ok && *replacement == *old && (routine.OperatorProvider{}).Validate(current, old) == nil && (routine.OperatorProvider{}).Validate(candidate, replacement) == nil
+		return ok &&
+			*replacement == *old &&
+			(routine.OperatorProvider{}).Validate(current, old) == nil &&
+			(routine.OperatorProvider{}).Validate(candidate, replacement) == nil
 	case *catalog.Type:
 		// Reuse the exact-generation/header rule of retained array codecs.
 		// Row types, domains and user elements have no builtin survivor route.
-		return old.OwningRelation == (ids.ObjectAddress{}) && !old.SQLType.IsUserDefined() && !old.SQLType.IsDomain() && retainedArrayDependencies(current.State(), next, old.SQLType)
+		return old.OwningRelation == (ids.ObjectAddress{}) &&
+			!old.SQLType.IsUserDefined() &&
+			!old.SQLType.IsDomain() &&
+			retainedArrayDependencies(current.State(), next, old.SQLType)
 	case *catalog.Collation:
 		replacement, ok := next.Get(address).(*catalog.Collation)
 		if !ok {
@@ -158,7 +167,11 @@ func compatibleTemporaryPolicyBuiltin(current catalog.Read, next *catalog.State,
 		}
 		before, beforeErr := old.Usage()
 		after, afterErr := replacement.Usage()
-		return beforeErr == nil && afterErr == nil && before == after && (catalog.CollationProvider{}).Validate(current, old) == nil && (catalog.CollationProvider{}).Validate(candidate, replacement) == nil
+		return beforeErr == nil &&
+			afterErr == nil &&
+			before == after &&
+			(catalog.CollationProvider{}).Validate(current, old) == nil &&
+			(catalog.CollationProvider{}).Validate(candidate, replacement) == nil
 	}
 	return false
 }
@@ -176,7 +189,13 @@ func retainedArrayDependencies(source, target *catalog.State, typ *sqltype.Descr
 		return false
 	}
 	next, ok := target.Type(address)
-	if !ok || old.SQLType != typ || next.SQLType != typ || old.Array != next.Array || old.Namespace() != next.Namespace() || old.Owner != next.Owner || old.Revision() != next.Revision() {
+	if !ok ||
+		old.SQLType != typ ||
+		next.SQLType != typ ||
+		old.Array != next.Array ||
+		old.Namespace() != next.Namespace() ||
+		old.Owner != next.Owner ||
+		old.Revision() != next.Revision() {
 		return false
 	}
 	if typ.IsDomain() {

@@ -22,7 +22,10 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 	if !exists {
 		return nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, s.Name.Text))
 	}
-	if err := view.Check(auth, access.Requirement{Object: view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
+	if err := view.Check(
+		auth,
+		access.Requirement{Object: view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"},
+	); err != nil {
 		return nil, err
 	}
 	implementation := view.CatalogOwner.Extensions[old.Name()]
@@ -40,7 +43,14 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 		return nil, err
 	}
 	if old.Version == version {
-		host.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`version "%s" of extension "%s" is already installed`, version, old.Name())})
+		host.Notice(
+			sqlstate.Error{
+				Severity:            "NOTICE",
+				SeverityUnlocalized: "NOTICE",
+				Code:                "00000",
+				Message:             fmt.Sprintf(`version "%s" of extension "%s" is already installed`, version, old.Name()),
+			},
+		)
 		return nil, nil
 	}
 	path := implementation.Versions().Path(old.Version, version)
@@ -61,7 +71,13 @@ func StageUpdate(host Host, auth ddl.Authority, view access.View, s *parser.Alte
 			return nil, err
 		}
 		if rights&authorization.CreatePrivilege == 0 {
-			return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to update extension "%s"`, old.Name()), Hint: "Must have CREATE privilege on current database to update this extension."}
+			return nil, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42501",
+				Message:             fmt.Sprintf(`permission denied to update extension "%s"`, old.Name()),
+				Hint:                "Must have CREATE privilege on current database to update this extension.",
+			}
 		}
 	}
 	owner := actor.Ref

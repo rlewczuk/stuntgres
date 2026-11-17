@@ -18,7 +18,15 @@ type datetimeFields struct {
 	zone                                                                       zoneSpecification
 }
 
-func datetimeInput(ctx context.Context, result *Descriptor, source string, nodes []datetimeNode, env InputEnvironment, conflict, strict bool, offset *int32) (Value, error) {
+func datetimeInput(
+	ctx context.Context,
+	result *Descriptor,
+	source string,
+	nodes []datetimeNode,
+	env InputEnvironment,
+	conflict, strict bool,
+	offset *int32,
+) (Value, error) {
 	fields := datetimeFields{zone: zoneSpecification{zone: env.Zone}}
 	if strict {
 		var err error
@@ -99,7 +107,12 @@ func datetimeInput(ctx context.Context, result *Descriptor, source string, nodes
 		}
 		if node.key.mode != 0 {
 			if fields.mode != 0 && fields.mode != node.key.mode {
-				return Value{}, datetimeError("22007", "invalid combination of date conventions", "", "Do not mix Gregorian and ISO week date conventions in a formatting template.")
+				return Value{}, datetimeError(
+					"22007",
+					"invalid combination of date conventions",
+					"",
+					"Do not mix Gregorian and ISO week date conventions in a formatting template.",
+				)
 			}
 			fields.mode = node.key.mode
 		}
@@ -160,7 +173,36 @@ func datetimeInput(ctx context.Context, result *Descriptor, source string, nodes
 			destination = &fields.century
 		case "Q":
 			destination = nil
-		case "MONTH", "Month", "month", "MON", "Mon", "mon", "DAY", "Day", "day", "DY", "Dy", "dy", "RM", "rm", "AM", "PM", "am", "pm", "A_M", "P_M", "a_m", "p_m", "AD", "BC", "ad", "bc", "A_D", "B_C", "a_d", "b_c":
+		case "MONTH",
+			"Month",
+			"month",
+			"MON",
+			"Mon",
+			"mon",
+			"DAY",
+			"Day",
+			"day",
+			"DY",
+			"Dy",
+			"dy",
+			"RM",
+			"rm",
+			"AM",
+			"PM",
+			"am",
+			"pm",
+			"A_M",
+			"P_M",
+			"a_m",
+			"p_m",
+			"AD",
+			"BC",
+			"ad",
+			"bc",
+			"A_D",
+			"B_C",
+			"a_d",
+			"b_c":
 			numeric = false
 			var names []string
 			short, reverse, localized := false, false, false
@@ -295,7 +337,8 @@ func datetimeInput(ctx context.Context, result *Descriptor, source string, nodes
 			numeric = false
 			if key == "TZ" || key == "tz" {
 				length := 0
-				for length < min(len(source)-position, 255) && ((source[position+length] >= 'A' && source[position+length] <= 'Z') || (source[position+length] >= 'a' && source[position+length] <= 'z')) {
+				for length < min(len(source)-position, 255) &&
+					((source[position+length] >= 'A' && source[position+length] <= 'Z') || (source[position+length] >= 'a' && source[position+length] <= 'z')) {
 					length++
 				}
 				matched := false
@@ -317,7 +360,12 @@ func datetimeInput(ctx context.Context, result *Descriptor, source string, nodes
 					break
 				}
 				if length > 0 {
-					return Value{}, datetimeError("22007", fmt.Sprintf("invalid value %q for %q", source[position:], node.key.word), "Time zone abbreviation is not recognized.", "")
+					return Value{}, datetimeError(
+						"22007",
+						fmt.Sprintf("invalid value %q for %q", source[position:], node.key.word),
+						"Time zone abbreviation is not recognized.",
+						"",
+					)
 				}
 			}
 			if key != "TZM" {
@@ -430,7 +478,12 @@ func (f datetimeFields) complete(result *Descriptor, source string, env InputEnv
 	}
 	if f.clock12 {
 		if h < 1 || h > 12 {
-			return Value{}, datetimeError("22007", fmt.Sprintf("hour %q is invalid for the 12-hour clock", strconv.Itoa(h)), "", "Use the 24-hour clock, or give an hour between 1 and 12.")
+			return Value{}, datetimeError(
+				"22007",
+				fmt.Sprintf("hour %q is invalid for the 12-hour clock", strconv.Itoa(h)),
+				"",
+				"Use the 24-hour clock, or give an hour between 1 and 12.",
+			)
 		}
 		if f.pm != 0 && h < 12 {
 			h += 12
@@ -541,7 +594,20 @@ func (f datetimeFields) complete(result *Descriptor, source string, env InputEnv
 		}
 	}
 	fraction := int64(f.ms)*1000 + int64(f.us)
-	if !datetimeInt32(int64(f.ms)*1000) || !datetimeInt32(fraction) || m < 1 || m > 12 || d < 1 || d > monthDays(y, m) || h < 0 || h >= 24 || minute < 0 || minute >= 60 || second < 0 || second >= 60 || fraction < 0 || fraction >= 1000000 {
+	if !datetimeInt32(int64(f.ms)*1000) ||
+		!datetimeInt32(fraction) ||
+		m < 1 ||
+		m > 12 ||
+		d < 1 ||
+		d > monthDays(y, m) ||
+		h < 0 ||
+		h >= 24 ||
+		minute < 0 ||
+		minute >= 60 ||
+		second < 0 ||
+		second >= 60 ||
+		fraction < 0 ||
+		fraction >= 1000000 {
 		return overflow()
 	}
 	if f.zoneSign != 0 {

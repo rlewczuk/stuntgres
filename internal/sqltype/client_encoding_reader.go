@@ -23,7 +23,12 @@ type EncodingReader struct {
 	terminal, pending            error
 }
 
-func NewEncodingReader(source io.Reader, conversion EncodingConversion, currentContext func() context.Context, boundary EncodingConversionBoundary) *EncodingReader {
+func NewEncodingReader(
+	source io.Reader,
+	conversion EncodingConversion,
+	currentContext func() context.Context,
+	boundary EncodingConversionBoundary,
+) *EncodingReader {
 	return &EncodingReader{source: source, conversion: conversion, context: currentContext, boundary: boundary}
 }
 func (r *EncodingReader) Read(dst []byte) (int, error) {
@@ -54,7 +59,10 @@ func (r *EncodingReader) Read(dst []byte) (int, error) {
 				nextPoll = r.begin + 4096
 			}
 			remaining := r.end - r.begin
-			if remaining == 0 || r.terminal == nil && (remaining < pgencoding18.Length(validation, r.view()) || r.conversion.source == 6 && r.conversion.destination != 6 && r.conversion.destination != 0 && remaining < 8) {
+			if remaining == 0 ||
+				r.terminal == nil &&
+					(remaining < pgencoding18.Length(validation, r.view()) ||
+						r.conversion.source == 6 && r.conversion.destination != 6 && r.conversion.destination != 0 && remaining < 8) {
 				if r.terminal != nil {
 					r.pending = r.terminal
 					break

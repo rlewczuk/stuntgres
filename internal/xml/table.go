@@ -29,7 +29,12 @@ func documentFrame(ctx context.Context, value Result) (*xpathFrame, []Diagnostic
 	if detail == "" && declaration.Present {
 		input = input[declaration.End:]
 	}
-	_, document, events, err := parseConfigured(ctx, input, Options{Mode: Document}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, preserveEntities: true, omitDefaultAttributes: true, documentContext: true})
+	_, document, events, err := parseConfigured(
+		ctx,
+		input,
+		Options{Mode: Document},
+		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, preserveEntities: true, omitDefaultAttributes: true, documentContext: true},
+	)
 	if err != nil {
 		var pe *ParseError
 		if errors.As(err, &pe) {

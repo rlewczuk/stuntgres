@@ -54,10 +54,24 @@ func (SubscriptionProvider) ClassID() ids.OID { return ids.SubscriptionClassID }
 func (SubscriptionProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*Subscription)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid subscription descriptor authority") }
-	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.SubscriptionClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d == nil ||
+		v.CatalogOwner() == nil ||
+		v.State() == nil ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.SubscriptionClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		d.Name() == "" ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
-	if v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) || d.Database.ClassID != ids.DatabaseClassID || d.Database.SubID != 0 {
+	if v.CatalogOwner().Principals == nil ||
+		d.Owner.ID() == 0 ||
+		d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) ||
+		d.Database.ClassID != ids.DatabaseClassID ||
+		d.Database.SubID != 0 {
 		return invalid()
 	}
 	if _, ok := v.Get(d.Database).(*Database); !ok {
@@ -66,10 +80,17 @@ func (SubscriptionProvider) Validate(v Read, descriptor Descriptor) error {
 	if d.ReplicationOriginID == 0 || d.ReplicationOriginID >= 65535 {
 		return invalid()
 	}
-	if len(d.Name()) > 63 || !utf8.ValidString(d.Name()) || strings.IndexByte(d.Name(), 0) >= 0 || d.HasSlot && (len(d.SlotName) == 0 || len(d.SlotName) > 63) || !d.HasSlot && d.SlotName != "" {
+	if len(d.Name()) > 63 ||
+		!utf8.ValidString(d.Name()) ||
+		strings.IndexByte(d.Name(), 0) >= 0 ||
+		d.HasSlot && (len(d.SlotName) == 0 || len(d.SlotName) > 63) ||
+		!d.HasSlot && d.SlotName != "" {
 		return invalid()
 	}
-	if d.Enabled && !d.HasSlot || d.Streaming != 'f' && d.Streaming != 't' && d.Streaming != 'p' || d.TwoPhase != 'd' && d.TwoPhase != 'p' || len(d.publications) == 0 {
+	if d.Enabled && !d.HasSlot ||
+		d.Streaming != 'f' && d.Streaming != 't' && d.Streaming != 'p' ||
+		d.TwoPhase != 'd' && d.TwoPhase != 'p' ||
+		len(d.publications) == 0 {
 		return invalid()
 	}
 	for i, name := range d.publications {

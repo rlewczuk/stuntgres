@@ -40,7 +40,12 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 		}
 		leaf := definition.sources[n.Occurrence]
 		source, exists := current.Relation(leaf.Ref.Address)
-		if !exists || leaf.Ref.Address.ClassID != ids.RelationClassID || leaf.Ref.Address.SubID != 0 || n.Ref != leaf.Ref || !ViewReferenceValid(current, owner, leaf.Ref) || len(n.Schema()) != len(leaf.Attributes) {
+		if !exists ||
+			leaf.Ref.Address.ClassID != ids.RelationClassID ||
+			leaf.Ref.Address.SubID != 0 ||
+			n.Ref != leaf.Ref ||
+			!ViewReferenceValid(current, owner, leaf.Ref) ||
+			len(n.Schema()) != len(leaf.Attributes) {
 			invalid()
 			return
 		}
@@ -49,12 +54,19 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 		candidate := false
 		if exists {
 			for slot, attribute := range leaf.Attributes {
-				if attribute <= 0 || slices.Contains(leaf.Attributes[:slot], attribute) || source.RelationKind == catalog.TableRelation && (n.Schema()[slot].OriginTable != uint32(leaf.Ref.Address.ObjectID) || int32(n.Schema()[slot].OriginAttribute) != attribute) {
+				if attribute <= 0 ||
+					slices.Contains(leaf.Attributes[:slot], attribute) ||
+					source.RelationKind == catalog.TableRelation &&
+						(n.Schema()[slot].OriginTable != uint32(leaf.Ref.Address.ObjectID) || int32(n.Schema()[slot].OriginAttribute) != attribute) {
 					invalid()
 					return
 				}
 				live := source.IndexForAttribute(attribute)
-				if slot < len(n.Schema()) && live >= 0 && n.Schema()[slot].Usage.Type != nil && source.Columns[live].Usage.Type != nil && n.Schema()[slot].Usage.Type.ID() != source.Columns[live].Usage.Type.ID() {
+				if slot < len(n.Schema()) &&
+					live >= 0 &&
+					n.Schema()[slot].Usage.Type != nil &&
+					source.Columns[live].Usage.Type != nil &&
+					n.Schema()[slot].Usage.Type.ID() != source.Columns[live].Usage.Type.ID() {
 					candidate = true
 				}
 			}
@@ -149,7 +161,11 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 				}
 				leaf := definition.sources[source.Occurrence]
 				for slot := range slots {
-					if column.Origin.Domain() == leaf.Ref.Domain() && column.Origin.Epoch == leaf.Ref.Epoch && column.Origin.Address.ClassID == leaf.Ref.Address.ClassID && column.Origin.Address.ObjectID == leaf.Ref.Address.ObjectID && column.Origin.Address.SubID == leaf.Attributes[slot] {
+					if column.Origin.Domain() == leaf.Ref.Domain() &&
+						column.Origin.Epoch == leaf.Ref.Epoch &&
+						column.Origin.Address.ClassID == leaf.Ref.Address.ClassID &&
+						column.Origin.Address.ObjectID == leaf.Ref.Address.ObjectID &&
+						column.Origin.Address.SubID == leaf.Attributes[slot] {
 						invalid()
 					}
 				}

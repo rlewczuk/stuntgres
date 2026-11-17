@@ -35,7 +35,13 @@ func VerifyHeapamOptions(args [6]sqltype.Value) (HeapVerificationOptions, error)
 	switch strings.ToLower(skip) {
 	case "none", "all-visible", "all-frozen":
 	default:
-		return options, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid skip option", Hint: `Valid skip options are "all-visible", "all-frozen", and "none".`}
+		return options, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid skip option",
+			Hint:                `Valid skip options are "all-visible", "all-frozen", and "none".`,
+		}
 	}
 	text, err := args[0].Text()
 	if err != nil {
@@ -82,10 +88,22 @@ func CheckVerifyHeapamTarget(view catalog.Read, d *catalog.Relation, options Hea
 		return sqlstate.New("0A000", "verify_heapam requires stored heap data")
 	}
 	if kind != "" {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot check relation "%s"`, d.Name()), Detail: "This operation is not supported for " + kind + "."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot check relation "%s"`, d.Name()),
+			Detail:              "This operation is not supported for " + kind + ".",
+		}
 	}
 	if options.Physical {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "verify_heapam physical heap options are not supported", Detail: "Native storage has no physical heap blocks, visibility map, or external TOAST chains."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             "verify_heapam physical heap options are not supported",
+			Detail:              "Native storage has no physical heap blocks, visibility map, or external TOAST chains.",
+		}
 	}
 	return nil
 }
@@ -96,7 +114,17 @@ func VerifyHeapamPrefix(ctx context.Context, view *visibility.View, ref ids.Obje
 		return nil, err
 	}
 	defer source.Close()
-	return storage.VerifyHeapam(ctx, storage.HeapVerification{Columns: d.Columns, Attributes: d.Attributes, Committed: source.Committed, Own: source.Own, Ends: source.View.Data().Ends[ref.Address]}, stop)
+	return storage.VerifyHeapam(
+		ctx,
+		storage.HeapVerification{
+			Columns:    d.Columns,
+			Attributes: d.Attributes,
+			Committed:  source.Committed,
+			Own:        source.Own,
+			Ends:       source.View.Data().Ends[ref.Address],
+		},
+		stop,
+	)
 }
 
 func VerifyHeapamValues(ctx context.Context, result *sqltype.Descriptor, findings []storage.HeapFinding) ([]sqltype.Value, error) {

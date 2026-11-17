@@ -35,7 +35,22 @@ func (provider *PgBuffercacheProvider) stageEvictions(stage Stage, ext *catalog.
 		if err != nil {
 			return err
 		}
-		p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.Name, Signature: member.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2249, Volatility: expr.Volatile, Strict: member.Strict, Installed: member.Declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_buffercache", HasBinary: true}, Implementation: provider}
+		p := &catalog.Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      member.Name,
+			Signature:       member.Signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          2249,
+			Volatility:      expr.Volatile,
+			Strict:          member.Strict,
+			Installed:       member.Declaration,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_buffercache", HasBinary: true},
+			Implementation:  provider,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(p)) != (ids.ObjectAddress{}) {
 			context := ""
 			switch member.Kind {
@@ -48,7 +63,13 @@ func (provider *PgBuffercacheProvider) stageEvictions(stage Stage, ext *catalog.
 			case functions.EvictAll:
 				context = "SQL statement \"CREATE FUNCTION pg_buffercache_evict_all(\n    OUT buffers_evicted int4,\n    OUT buffers_flushed int4,\n    OUT buffers_skipped int4)\nAS '$libdir/pg_buffercache', 'pg_buffercache_evict_all'\nLANGUAGE C PARALLEL SAFE VOLATILE\"\nextension script file \"pg_buffercache--1.5--1.6.sql\", near line 41"
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", member.Name), Context: context}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf("function %q already exists with same argument types", member.Name),
+				Context:             context,
+			}
 		}
 		p.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 		if err := stage.Create(p); err != nil {

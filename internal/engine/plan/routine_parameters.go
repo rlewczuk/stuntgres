@@ -41,7 +41,12 @@ func (n SQLRoutineExpr) AssembleArguments() (SQLRoutineExpr, error) {
 }
 
 func (n SQLRoutineExpr) ValidateArguments(children []expr.Expr) error {
-	if n.Procedure == nil || n.Procedure.RoutineDefinition() == nil || n.WrittenCount < 0 || n.WrittenCount > len(children) || len(n.InputMap) != len(n.Procedure.RoutineDefinition().Inputs) || len(n.ArgNames) != 0 && len(n.ArgNames) != n.WrittenCount {
+	if n.Procedure == nil ||
+		n.Procedure.RoutineDefinition() == nil ||
+		n.WrittenCount < 0 ||
+		n.WrittenCount > len(children) ||
+		len(n.InputMap) != len(n.Procedure.RoutineDefinition().Inputs) ||
+		len(n.ArgNames) != 0 && len(n.ArgNames) != n.WrittenCount {
 		return fmt.Errorf("invalid SQL routine input assembly")
 	}
 	if !n.Signature.ValidFor(n.Procedure.RoutineDefinition()) {
@@ -59,7 +64,8 @@ func (n SQLRoutineExpr) ValidateArguments(children []expr.Expr) error {
 			if slot != len(n.InputMap)-1 || !usage.Type.IsArray() || source.Start+source.Count > n.WrittenCount || n.Variadic {
 				return fmt.Errorf("invalid SQL routine variadic source")
 			}
-			if len(n.Procedure.RoutineDefinition().InputFormals) != len(n.InputMap) || n.Procedure.RoutineDefinition().Formals[n.Procedure.RoutineDefinition().InputFormals[slot]].Mode != "v" {
+			if len(n.Procedure.RoutineDefinition().InputFormals) != len(n.InputMap) ||
+				n.Procedure.RoutineDefinition().Formals[n.Procedure.RoutineDefinition().InputFormals[slot]].Mode != "v" {
 				return fmt.Errorf("invalid SQL routine variadic formal")
 			}
 			usage = usage.Type.Element().Usage()
@@ -130,5 +136,10 @@ func (n SQLRoutineExpr) ScalarSourceOutName() string {
 }
 
 func (n SQLRoutineExpr) SameArguments(o SQLRoutineExpr) bool {
-	return n.Signature.Equal(o.Signature) && n.WrittenCount == o.WrittenCount && n.Variadic == o.Variadic && slices.Equal(n.InputMap, o.InputMap) && slices.Equal(n.ChildSlots, o.ChildSlots) && slices.EqualFunc(n.ArgNames, o.ArgNames, func(a, b parser.Identifier) bool { return a.Text == b.Text })
+	return n.Signature.Equal(o.Signature) &&
+		n.WrittenCount == o.WrittenCount &&
+		n.Variadic == o.Variadic &&
+		slices.Equal(n.InputMap, o.InputMap) &&
+		slices.Equal(n.ChildSlots, o.ChildSlots) &&
+		slices.EqualFunc(n.ArgNames, o.ArgNames, func(a, b parser.Identifier) bool { return a.Text == b.Text })
 }

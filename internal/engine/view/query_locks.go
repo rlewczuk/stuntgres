@@ -160,8 +160,15 @@ func QueryLocks(read catalog.Read, root plan.Node, leaves []exec.Leaf) (QueryLoc
 // bound layout.
 func CurrentQuerySource(read catalog.Read, domain *ids.Domain, epoch ids.CatalogEpoch, current *storage.Relation, source exec.Leaf) (*catalog.Relation, error) {
 	relation, ok := read.Relation(source.Ref.Address)
-	if !ok || source.Relation == nil || source.Ref.Domain() != domain || source.Ref.Epoch != epoch || source.Ref.Address.SubID != 0 ||
-		relation.Address() != source.Relation.Address() || relation.Namespace() != source.Relation.Namespace() || relation.Name() != source.Relation.Name() || relation.RelationKind != source.Relation.RelationKind ||
+	if !ok ||
+		source.Relation == nil ||
+		source.Ref.Domain() != domain ||
+		source.Ref.Epoch != epoch ||
+		source.Ref.Address.SubID != 0 ||
+		relation.Address() != source.Relation.Address() ||
+		relation.Namespace() != source.Relation.Namespace() ||
+		relation.Name() != source.Relation.Name() ||
+		relation.RelationKind != source.Relation.RelationKind ||
 		!index.SameRelationRowShape(relation, source.Relation) {
 		return nil, ids.ErrCatalogReplaced
 	}

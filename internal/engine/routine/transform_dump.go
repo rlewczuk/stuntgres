@@ -51,7 +51,9 @@ func TransformDumpStatement(view catalog.Read, pair *catalog.Transform, replace 
 			sql.WriteString(", ")
 		}
 		written = true
-		sql.WriteString(direction.name + " SQL WITH FUNCTION " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(p.Name()) + "(pg_catalog.internal)")
+		sql.WriteString(
+			direction.name + " SQL WITH FUNCTION " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(p.Name()) + "(pg_catalog.internal)",
+		)
 	}
 	sql.WriteString(");\n")
 	return dump.Statement{Owner: "postgres", SQL: sql.String()}, nil

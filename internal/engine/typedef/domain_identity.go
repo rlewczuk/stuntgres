@@ -46,7 +46,14 @@ func StageAlterTypeIdentityLocked(h StageHost, auth ddl.Authority, s *parser.Alt
 	return stageTypeIdentity(h, auth, s.Name, s.Target, s.SetSchema, false, s.Pos)
 }
 
-func stageTypeIdentity(h StageHost, auth ddl.Authority, source parser.ObjectName, target parser.Identifier, moving, domainOnly bool, pos parser.Position) error {
+func stageTypeIdentity(
+	h StageHost,
+	auth ddl.Authority,
+	source parser.ObjectName,
+	target parser.Identifier,
+	moving, domainOnly bool,
+	pos parser.Position,
+) error {
 	old, err := utilityType(h, auth, source)
 	if err != nil {
 		return err
@@ -148,7 +155,14 @@ func stageTypeIdentity(h StageHost, auth ddl.Authority, source parser.ObjectName
 	return nil
 }
 
-func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.ObjectAddress, name string, moving, domainOnly bool, path []ids.ObjectAddress) error {
+func stageTypeIdentityReplacement(
+	h StageHost,
+	old *catalog.Type,
+	namespace ids.ObjectAddress,
+	name string,
+	moving, domainOnly bool,
+	path []ids.ObjectAddress,
+) error {
 	var err error
 	current := h.StageRead()
 	// Displacement may already have rebuilt this exact generation.
@@ -158,7 +172,8 @@ func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.
 		return fmt.Errorf("stuntgres: invalid type companion array")
 	}
 	if moving {
-		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: old.Name()}) != (ids.ObjectAddress{}) || catalog.RelationTypeNameOccupied(current, namespace, old.Name()) {
+		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: old.Name()}) != (ids.ObjectAddress{}) ||
+			catalog.RelationTypeNameOccupied(current, namespace, old.Name()) {
 			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, old.Name(), current.MustNamespace(namespace).Name()))
 		}
 		if !domainOnly {
@@ -166,7 +181,8 @@ func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.
 				return err
 			}
 		}
-		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: array.Name()}) != (ids.ObjectAddress{}) || catalog.RelationTypeNameOccupied(current, namespace, array.Name()) {
+		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: array.Name()}) != (ids.ObjectAddress{}) ||
+			catalog.RelationTypeNameOccupied(current, namespace, array.Name()) {
 			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, array.Name(), current.MustNamespace(namespace).Name()))
 		}
 	}
@@ -191,7 +207,14 @@ func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.
 		if old.SQLType.Concrete() {
 			next.SQLType, err = old.SQLType.RebindDomain(old.SQLType.DomainBase(), name, declaration)
 		} else {
-			next.SQLType = sqltype.LookupDomain(old.SQLType.ID(), name, declaration, old.SQLType.DomainBase(), len(old.DomainChecks) != 0, old.SQLType.OwnDomainNotNull())
+			next.SQLType = sqltype.LookupDomain(
+				old.SQLType.ID(),
+				name,
+				declaration,
+				old.SQLType.DomainBase(),
+				len(old.DomainChecks) != 0,
+				old.SQLType.OwnDomainNotNull(),
+			)
 		}
 	case old.SQLType.IsEnum():
 		next.SQLType, err = sqltype.EnumWithMembers(old.SQLType.ID(), name, declaration, old.SQLType.EnumMembers())

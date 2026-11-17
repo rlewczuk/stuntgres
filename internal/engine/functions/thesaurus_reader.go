@@ -53,7 +53,13 @@ func parseThesaurusRules(ctx context.Context, resource, data string) (*thesaurus
 			continue
 		}
 		failure := func(message string) error {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "F0000", Message: message, Context: fmt.Sprintf("line %d of configuration file \"%s.ths\": \"%s\"", physical, resource, line)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "F0000",
+				Message:             message,
+				Context:             fmt.Sprintf("line %d of configuration file \"%s.ths\": \"%s\"", physical, resource, line),
+			}
 		}
 		left, right, found := strings.Cut(text, ":")
 		lhs, rhs := strings.Fields(left), strings.Fields(right)

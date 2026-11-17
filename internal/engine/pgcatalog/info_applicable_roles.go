@@ -32,7 +32,13 @@ func captureInfoApplicableRoles(in Input) ([][]sqltype.Value, error) {
 		}
 		domain, ok := in.Catalog.LookupType(id)
 		base, baseOK := in.Catalog.LookupType(baseID)
-		if !ok || !baseOK || !domain.IsDomain() || domain.BaseType() != base || domain.DomainBase().Typmod != typmod || in.Source.Columns[i].Name != names[i] || in.Source.Columns[i].Usage.Type != domain {
+		if !ok ||
+			!baseOK ||
+			!domain.IsDomain() ||
+			domain.BaseType() != base ||
+			domain.DomainBase().Typmod != typmod ||
+			in.Source.Columns[i].Name != names[i] ||
+			in.Source.Columns[i].Usage.Type != domain {
 			return nil, fmt.Errorf("stuntgres: invalid applicable_roles domain")
 		}
 		domains[i], bases[i] = domain, base

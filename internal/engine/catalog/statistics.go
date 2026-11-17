@@ -116,7 +116,17 @@ func (StatisticsProvider) ClassID() ids.OID { return ids.StatisticExtClassID }
 func (StatisticsProvider) Validate(v Read, raw Descriptor) error {
 	d, ok := raw.(*Statistics)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid statistics descriptor authority") }
-	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.StatisticExtClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d == nil ||
+		v.CatalogOwner() == nil ||
+		v.State() == nil ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.StatisticExtClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		d.Name() == "" ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
 	if d.Target < 0 || d.Target > 10000 || !d.TargetSet && d.Target != 0 {
@@ -149,7 +159,11 @@ func (StatisticsProvider) Validate(v Read, raw Descriptor) error {
 	}
 	for i := range d.Expressions.Len() {
 		e := d.Expressions.At(i)
-		if e.Definition() == nil || e.Execution() == nil || e.Usage().Type == nil || e.Definition().ResultUsage() != e.Usage() || e.Execution().ResultUsage() != e.Usage() {
+		if e.Definition() == nil ||
+			e.Execution() == nil ||
+			e.Usage().Type == nil ||
+			e.Definition().ResultUsage() != e.Usage() ||
+			e.Execution().ResultUsage() != e.Usage() {
 			return invalid()
 		}
 		if !e.Usage().Valid() {
@@ -170,7 +184,11 @@ func (StatisticsProvider) Validate(v Read, raw Descriptor) error {
 		}
 		for j := range e.InputLen() {
 			ref := e.Input(j)
-			if ref.Domain() != v.Domain() || ref.Epoch != v.Epoch() || ref.Address.ClassID != ids.RelationClassID || ref.Address.ObjectID != rel.Address().ObjectID || !rel.HasAttribute(ref.Address.SubID) {
+			if ref.Domain() != v.Domain() ||
+				ref.Epoch != v.Epoch() ||
+				ref.Address.ClassID != ids.RelationClassID ||
+				ref.Address.ObjectID != rel.Address().ObjectID ||
+				!rel.HasAttribute(ref.Address.SubID) {
 				return invalid()
 			}
 			found := false

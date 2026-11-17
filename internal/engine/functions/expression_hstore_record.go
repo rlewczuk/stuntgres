@@ -54,7 +54,15 @@ func (e HstoreRecord) Symbol() string {
 }
 func (e HstoreRecord) Validate() error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed hstore record call") }
-	if e.Symbol() == "" || !e.Hstore.IsHstore() || e.Usage.Type == nil || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" {
+	if e.Symbol() == "" ||
+		!e.Hstore.IsHstore() ||
+		e.Usage.Type == nil ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" {
 		return invalid()
 	}
 	for i := range e.Arity() {
@@ -129,7 +137,13 @@ func (e HstoreRecord) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool
 }
 func (e HstoreRecord) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(HstoreRecord)
-	if !ok || e.Member != o.Member || e.Hstore != o.Hstore || e.Formals != o.Formals || e.Ref != o.Ref || e.RoutineReference != o.RoutineReference || e.Usage != o.Usage {
+	if !ok ||
+		e.Member != o.Member ||
+		e.Hstore != o.Hstore ||
+		e.Formals != o.Formals ||
+		e.Ref != o.Ref ||
+		e.RoutineReference != o.RoutineReference ||
+		e.Usage != o.Usage {
 		return false
 	}
 	for i := range e.Arity() {
@@ -147,5 +161,14 @@ func (e HstoreRecord) Render() (expr.Rendering, error) {
 	for i := range args {
 		args[i] = expr.RenderArg{Expr: e.Args[i], Transport: expr.TransportCast, TransportType: e.Args[i].ResultUsage()}
 	}
-	return expr.Rendering{Tree: "HstoreRecord " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "HstoreRecord " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      args,
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

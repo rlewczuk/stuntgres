@@ -294,7 +294,13 @@ func (d *Descriptor) networkInput(text string) (Value, error) {
 		return Value{}, sqlstate.New("22P02", fmt.Sprintf("invalid input syntax for type %s: \"%s\"", d.name, text))
 	}
 	if d.id == Cidr && n != n.masked() {
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22P02", Message: fmt.Sprintf("invalid cidr value: \"%s\"", text), Detail: "Value has bits set to right of mask."}
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22P02",
+			Message:             fmt.Sprintf("invalid cidr value: \"%s\"", text),
+			Detail:              "Value has bits set to right of mask.",
+		}
 	}
 	return Value{typ: d, network: n}, nil
 }

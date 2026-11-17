@@ -17,7 +17,12 @@ func (p *PLProgram) compileDynamic(d *Definition, statement *parser.PLStatement,
 	if raw.ReturnQuery && len(raw.Targets) != 0 {
 		return nil, parser.PLPositionError("42601", "syntax error at or near \"INTO\"", raw.IntoStart)
 	}
-	out := &plDynamic{ReturnQuery: raw.ReturnQuery, Command: plExpressionQuery(raw.Command.Expression), Strict: raw.Strict, Using: make([]*parser.Select, len(raw.Using))}
+	out := &plDynamic{
+		ReturnQuery: raw.ReturnQuery,
+		Command:     plExpressionQuery(raw.Command.Expression),
+		Strict:      raw.Strict,
+		Using:       make([]*parser.Select, len(raw.Using)),
+	}
 	for i, value := range raw.Using {
 		out.Using[i] = plExpressionQuery(value.Expression)
 	}
@@ -68,7 +73,12 @@ func (d *plDiagnosticDatums) dynamic(p *PLProgram, source string, raw *parser.PL
 
 func (p *PLProgram) validDynamic(d *Definition, statement *parser.PLStatement, in *plDynamic, scopes []*PLBlock, diagnostics *plDiagnosticDatums) bool {
 	raw := statement.Dynamic
-	if !parser.ValidPLDynamicStatement(raw) || raw.Command.Expression == nil || raw.End.Offset >= len(d.Source) || raw.End.Offset < 0 || d.Source[raw.End.Offset] != ';' || raw.Strict && len(raw.Targets) == 0 {
+	if !parser.ValidPLDynamicStatement(raw) ||
+		raw.Command.Expression == nil ||
+		raw.End.Offset >= len(d.Source) ||
+		raw.End.Offset < 0 ||
+		d.Source[raw.End.Offset] != ';' ||
+		raw.Strict && len(raw.Targets) == 0 {
 		return false
 	}
 	if !plSourceSpan(d.Source, raw.Command.Expression, raw.Command.Start, raw.Command.End, raw.Command.Delimiter) {

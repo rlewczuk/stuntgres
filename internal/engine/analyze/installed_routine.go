@@ -50,7 +50,13 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 		return nil, nil
 	}
 	if selected := b.Clause.selectedProcedure; selected != nil && selected.Implementation != nil {
-		if !(string(selected.Signature) == signature || buffercache && extension.PgBuffercacheProviderOf(selected) == extension.StockPgBuffercache || crosstab && extension.TablefuncProviderOf(selected) == extension.StockTablefunc || pgstats && extension.PgstattupleProviderOf(selected) == extension.StockPgstattuple || spatial && extension.CubeProviderOf(selected) == extension.StockCube || interval && extension.SegProviderOf(selected) == extension.StockSeg || earth && extension.EarthdistanceProviderOf(selected) == extension.StockEarthdistance) {
+		if !(string(selected.Signature) == signature ||
+			buffercache && extension.PgBuffercacheProviderOf(selected) == extension.StockPgBuffercache ||
+			crosstab && extension.TablefuncProviderOf(selected) == extension.StockTablefunc ||
+			pgstats && extension.PgstattupleProviderOf(selected) == extension.StockPgstattuple ||
+			spatial && extension.CubeProviderOf(selected) == extension.StockCube ||
+			interval && extension.SegProviderOf(selected) == extension.StockSeg ||
+			earth && extension.EarthdistanceProviderOf(selected) == extension.StockEarthdistance) {
 			return nil, nil
 		}
 		binding, failure := extension.ProcedureBindingName(auth.ReadCatalog(), selected)
@@ -220,7 +226,11 @@ func (r installedExtensionRoutine) PgstattupleDeclaration() (functions.HeapStati
 		formal = outputs.Name(0)
 		members = make([]sqltype.CompositeMember, outputs.Len())
 		for i := range outputs.Len() {
-			members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: outputs.Name(outputs.Inputs() + i), Usage: r.binder.Type(sqltype.ID(outputs.Type(i))).Usage()}
+			members[i] = sqltype.CompositeMember{
+				Attribute: int32(i + 1),
+				Name:      outputs.Name(outputs.Inputs() + i),
+				Usage:     r.binder.Type(sqltype.ID(outputs.Type(i))).Usage(),
+			}
 		}
 	}
 	return kind, input, formal, members
@@ -232,7 +242,11 @@ func (r installedExtensionRoutine) PgFreespaceDeclaration() (functions.PgFreespa
 	if outputs := r.procedure.OutputDeclaration(); outputs != nil {
 		members = make([]sqltype.CompositeMember, outputs.Len())
 		for i := range outputs.Len() {
-			members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: outputs.Name(outputs.Inputs() + i), Usage: r.binder.Type(sqltype.ID(outputs.Type(i))).Usage()}
+			members[i] = sqltype.CompositeMember{
+				Attribute: int32(i + 1),
+				Name:      outputs.Name(outputs.Inputs() + i),
+				Usage:     r.binder.Type(sqltype.ID(outputs.Type(i))).Usage(),
+			}
 		}
 	}
 	return member.Kind, members
@@ -246,7 +260,11 @@ func (r installedExtensionRoutine) PgvisibilityDeclaration() (functions.Pgvisibi
 	if outputs := r.procedure.OutputDeclaration(); outputs != nil {
 		members = make([]sqltype.CompositeMember, outputs.Len())
 		for i := range outputs.Len() {
-			members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: outputs.Name(outputs.Inputs() + i), Usage: r.binder.Type(sqltype.ID(outputs.Type(i))).Usage()}
+			members[i] = sqltype.CompositeMember{
+				Attribute: int32(i + 1),
+				Name:      outputs.Name(outputs.Inputs() + i),
+				Usage:     r.binder.Type(sqltype.ID(outputs.Type(i))).Usage(),
+			}
 		}
 	}
 	return member.Kind, members
@@ -264,7 +282,11 @@ func (r installedExtensionRoutine) PgBuffercacheEvictionDeclaration() (functions
 	outputs := r.procedure.OutputDeclaration()
 	members := make([]sqltype.CompositeMember, outputs.Len())
 	for i := range members {
-		members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: outputs.Name(outputs.Inputs() + i), Usage: r.binder.Type(sqltype.ID(outputs.Type(i))).Usage()}
+		members[i] = sqltype.CompositeMember{
+			Attribute: int32(i + 1),
+			Name:      outputs.Name(outputs.Inputs() + i),
+			Usage:     r.binder.Type(sqltype.ID(outputs.Type(i))).Usage(),
+		}
 	}
 	return member.Kind, members
 }

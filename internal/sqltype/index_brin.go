@@ -40,7 +40,14 @@ func BindBrinComparison(u Usage, c IndexClass) (BrinComparison, error) {
 	}
 	for slot := 1; slot <= 4; slot++ {
 		s := c.Support(slot)
-		if s.Member == 0 || s.Family != c.FamilyOID() || s.Left != c.InputOID() || s.Right != c.InputOID() || s.Routine != uint32(3382+slot) || s.Revision == 0 || s.FamilyRevision == 0 || s.RoutineRevision == 0 {
+		if s.Member == 0 ||
+			s.Family != c.FamilyOID() ||
+			s.Left != c.InputOID() ||
+			s.Right != c.InputOID() ||
+			s.Routine != uint32(3382+slot) ||
+			s.Revision == 0 ||
+			s.FamilyRevision == 0 ||
+			s.RoutineRevision == 0 {
 			return BrinComparison{}, fmt.Errorf("invalid captured BRIN summary support")
 		}
 	}

@@ -25,7 +25,13 @@ func ValidateInstalledPgFreespace(n plan.InstalledPgFreespaceExpr, v catalog.Rea
 	boundary.RoutineReference = proc
 	return extension.ValidatePgFreespaceCall(v, proc, boundary)
 }
-func pgFreespaceCallSQL(n plan.InstalledPgFreespaceExpr, proc *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pgFreespaceCallSQL(
+	n plan.InstalledPgFreespaceExpr,
+	proc *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	var out strings.Builder
 	out.WriteString(name)
 	out.WriteByte('(')

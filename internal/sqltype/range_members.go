@@ -17,7 +17,15 @@ func (v Value) RangeBounds() (RangeBounds, error) {
 	}
 	d := v.typ.BaseType()
 	x := v.rangeDatum
-	bounds := RangeBounds{Lower: Null(d.rangeSubtype), Upper: Null(d.rangeSubtype), LowerInclusive: x.flags&rangeLowerInclusive != 0, UpperInclusive: x.flags&rangeUpperInclusive != 0, LowerUnbounded: x.flags&rangeLowerUnbounded != 0, UpperUnbounded: x.flags&rangeUpperUnbounded != 0, Empty: x.flags&rangeEmpty != 0}
+	bounds := RangeBounds{
+		Lower:          Null(d.rangeSubtype),
+		Upper:          Null(d.rangeSubtype),
+		LowerInclusive: x.flags&rangeLowerInclusive != 0,
+		UpperInclusive: x.flags&rangeUpperInclusive != 0,
+		LowerUnbounded: x.flags&rangeLowerUnbounded != 0,
+		UpperUnbounded: x.flags&rangeUpperUnbounded != 0,
+		Empty:          x.flags&rangeEmpty != 0,
+	}
 	if bounds.Empty {
 		return bounds, nil
 	}

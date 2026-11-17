@@ -80,7 +80,13 @@ func PlanDrop(r DropReader, roots []ids.ObjectAddress, edges []table.DomainDepen
 	for _, target := range plan.Targets {
 		observe := target.ClassID == ids.ExtensionClassID || target.ClassID == ids.ForeignWrapperClassID || target.ClassID == ids.ForeignServerClassID
 		switch target.ClassID {
-		case ids.AccessMethodClassID, ids.OperatorFamilyClassID, ids.OperatorClassCatalogID, ids.AccessMethodOperatorClassID, ids.AccessMethodProcedureClassID, ids.TypeClassID, ids.OperatorClassID:
+		case ids.AccessMethodClassID,
+			ids.OperatorFamilyClassID,
+			ids.OperatorClassCatalogID,
+			ids.AccessMethodOperatorClassID,
+			ids.AccessMethodProcedureClassID,
+			ids.TypeClassID,
+			ids.OperatorClassID:
 			observe = true
 		}
 		if target.ClassID == ids.ProcedureClassID {
@@ -123,7 +129,8 @@ func ColumnDropEffects(plan DropPlan, edges []table.DomainDependency, column ids
 		if relation.SQLIndex != nil {
 			return relation.SQLIndex.Parent.ClassID == edge.Target.ClassID && relation.SQLIndex.Parent.ObjectID == edge.Target.ObjectID
 		}
-		return table.SequenceOwnedBy(relation, edge.Target) || relation.Address().ClassID == edge.Target.ClassID && relation.Address().ObjectID == edge.Target.ObjectID
+		return table.SequenceOwnedBy(relation, edge.Target) ||
+			relation.Address().ClassID == edge.Target.ClassID && relation.Address().ObjectID == edge.Target.ObjectID
 	}
 	if !slices.ContainsFunc(edges, owned) {
 		return plan, edges
@@ -159,7 +166,8 @@ func (plan DropPlan) LockRelations(edges []table.DomainDependency) []*catalog.Re
 		if r == nil || seen[r.Address()] {
 			continue
 		}
-		if edge.Address.ClassID == ids.PolicyClassID || edge.Address == r.Address() && (r.RelationKind == catalog.TableRelation || r.RelationKind == catalog.ForeignRelation) {
+		if edge.Address.ClassID == ids.PolicyClassID ||
+			edge.Address == r.Address() && (r.RelationKind == catalog.TableRelation || r.RelationKind == catalog.ForeignRelation) {
 			locks = append(locks, r)
 			seen[r.Address()] = true
 		}

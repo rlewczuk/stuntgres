@@ -30,7 +30,11 @@ func (b *Binder) coerceAssignmentForConstruct(node expr.Expr, target sqltype.Usa
 	// The canonical opaque catalog carrier is a valid expression result, not
 	// a concrete coercion input. Reject it before entering cast selection.
 	if node.ResultUsage().CatalogNullUsage() {
-		return nil, expr.ErrorAt("42804", fmt.Sprintf("argument of %s must be type %s, not type %s", construct, b.DiagnosticTypeName(target.Type), b.DiagnosticTypeName(node.ResultUsage().Type)), parser.ExpressionStart(raw))
+		return nil, expr.ErrorAt(
+			"42804",
+			fmt.Sprintf("argument of %s must be type %s, not type %s", construct, b.DiagnosticTypeName(target.Type), b.DiagnosticTypeName(node.ResultUsage().Type)),
+			parser.ExpressionStart(raw),
+		)
 	}
 	pos := raw.SourcePosition()
 	// Stored syntax keys name the cast owner rather than its postfix operand.
@@ -46,7 +50,11 @@ func (b *Binder) coerceAssignmentForConstruct(node expr.Expr, target sqltype.Usa
 	if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42804" {
 		refusal := catalog.CanCoerce(b.BindingCatalog(), node.ResultUsage(), target, sqltype.Assignment)
 		if diagnostic, ok := refusal.(*sqlstate.Error); ok && diagnostic.Code == "42804" {
-			return nil, expr.ErrorAt("42804", fmt.Sprintf("argument of %s must be type %s, not type %s", construct, b.DiagnosticTypeName(target.Type), b.DiagnosticTypeName(node.ResultUsage().Type)), parser.ExpressionStart(raw))
+			return nil, expr.ErrorAt(
+				"42804",
+				fmt.Sprintf("argument of %s must be type %s, not type %s", construct, b.DiagnosticTypeName(target.Type), b.DiagnosticTypeName(node.ResultUsage().Type)),
+				parser.ExpressionStart(raw),
+			)
 		}
 	}
 	return converted, err
@@ -172,7 +180,15 @@ func CollatedInfo(view catalog.Read, info expr.Info, inputs ...expr.Expr) (expr.
 		}
 		if explicit.Character > 0 {
 			if info.CollationExplicit.Character > 0 && info.Usage.Collation.ID != u.Collation.ID {
-				return info, expr.ErrorAt("42P21", fmt.Sprintf(`collation mismatch between explicit collations "%s" and "%s"`, typedef.CollationName(view, info.Usage.Collation.ID), typedef.CollationName(view, u.Collation.ID)), explicit)
+				return info, expr.ErrorAt(
+					"42P21",
+					fmt.Sprintf(
+						`collation mismatch between explicit collations "%s" and "%s"`,
+						typedef.CollationName(view, info.Usage.Collation.ID),
+						typedef.CollationName(view, u.Collation.ID),
+					),
+					explicit,
+				)
 			}
 			info.Usage.Collation = u.Collation
 			if info.CollationExplicit.Character == 0 {

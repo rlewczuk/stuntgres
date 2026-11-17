@@ -124,7 +124,13 @@ func newQualDeparser(ctx context.Context, r stored.Deparser, parent, target *cat
 			slot := mapping.TargetSlots[parentSlot]
 			ref := r.Catalog.CatalogOwner().Domain.Ref(r.Catalog.Epoch(), target.Address())
 			ref.Address.SubID = target.Attributes[slot]
-			q.keys[i] = plan.ColumnExpr{Info: expr.Info{Usage: target.Columns[slot].Usage, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: slot}
+			q.keys[i] = plan.ColumnExpr{
+				Info:   expr.Info{Usage: target.Columns[slot].Usage, Property: expr.Properties{RowDependent: true}},
+				Origin: ref,
+				Scope:  1,
+				Frame:  1,
+				Slot:   slot,
+			}
 		}
 	}
 	return q, nil

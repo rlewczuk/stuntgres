@@ -33,7 +33,13 @@ func rangeConstructorName(view catalog.Read, reader catalog.DefinitionReader, t 
 	return "", fmt.Errorf("missing actual generated range constructor")
 }
 
-func rangeConstructorLiteral(ctx context.Context, view catalog.Read, reader catalog.DefinitionReader, n plan.LiteralExpr, acl sqltype.ACLItemFormatter) (string, error) {
+func rangeConstructorLiteral(
+	ctx context.Context,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	n plan.LiteralExpr,
+	acl sqltype.ACLItemFormatter,
+) (string, error) {
 	t, v := n.Usage.Type, n.Value
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -51,7 +57,14 @@ func rangeConstructorLiteral(ctx context.Context, view catalog.Read, reader cata
 		}
 		parts := make([]string, v.MultirangeLen())
 		for i := range parts {
-			parts[i], err = literalWithACLAt(ctx, view, reader, plan.LiteralExpr{Info: expr.Info{Usage: t.RangeType().Usage()}, Value: v.MultirangeMember(i)}, acl, false)
+			parts[i], err = literalWithACLAt(
+				ctx,
+				view,
+				reader,
+				plan.LiteralExpr{Info: expr.Info{Usage: t.RangeType().Usage()}, Value: v.MultirangeMember(i)},
+				acl,
+				false,
+			)
 			if err != nil {
 				return "", err
 			}

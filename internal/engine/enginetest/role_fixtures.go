@@ -66,8 +66,20 @@ func SetFixtureEdges(r *access.RoleRecord, edges []authorization.Membership) {
 		PutFixtureRole(r, elevated)
 		target := FixtureRole(r, edge.Role)
 		member := FixtureRole(r, edge.Member)
-		request := &parser.RoleMembership{Targets: []parser.RoleSpec{{Name: target.Name}}, Members: []parser.RoleSpec{{Name: member.Name}}, Options: []parser.MembershipOption{{Name: "admin", Value: edge.Admin}, {Name: "inherit", Value: edge.Inherit}, {Name: "set", Value: edge.Set}}}
-		root, changed, _, err := authorization.MembershipCandidate(context.Background(), r.Root.Read(authorization.PrincipalRef{}), authorization.RoleState{CurrentUser: edge.Grantor, SessionUser: edge.Grantor}, request, nil, false, false)
+		request := &parser.RoleMembership{
+			Targets: []parser.RoleSpec{{Name: target.Name}},
+			Members: []parser.RoleSpec{{Name: member.Name}},
+			Options: []parser.MembershipOption{{Name: "admin", Value: edge.Admin}, {Name: "inherit", Value: edge.Inherit}, {Name: "set", Value: edge.Set}},
+		}
+		root, changed, _, err := authorization.MembershipCandidate(
+			context.Background(),
+			r.Root.Read(authorization.PrincipalRef{}),
+			authorization.RoleState{CurrentUser: edge.Grantor, SessionUser: edge.Grantor},
+			request,
+			nil,
+			false,
+			false,
+		)
 		if err != nil {
 			panic(err)
 		}

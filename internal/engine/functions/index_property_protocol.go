@@ -80,7 +80,14 @@ func (n indexProperty) Render() (expr.Rendering, error) {
 	for i, arg := range children {
 		args[i] = expr.RenderArg{Expr: arg}
 	}
-	spec := expr.Rendering{Tree: fmt.Sprintf("IndexProperty kind %d", n.Kind), Inputs: children, Form: expr.FormCall, Name: n.Kind.name(), Args: args, Replay: expr.Replay{RelationOnly: true, CatalogSnapshot: true}}
+	spec := expr.Rendering{
+		Tree:   fmt.Sprintf("IndexProperty kind %d", n.Kind),
+		Inputs: children,
+		Form:   expr.FormCall,
+		Name:   n.Kind.name(),
+		Args:   args,
+		Replay: expr.Replay{RelationOnly: true, CatalogSnapshot: true},
+	}
 	if n.Kind != AccessMethodProperty {
 		spec.Replay.Types = []*sqltype.Descriptor{n.oidUsage.Type}
 	}

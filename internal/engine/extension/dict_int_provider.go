@@ -51,7 +51,11 @@ func (p *DictIntProvider) validateRecipe(v catalog.Read, e *catalog.Extension) e
 		return err
 	}
 	dictionary, ok := v.TSDictionary(e.Members[3])
-	if !ok || dictionary.Extension != e.Address() || dictionary.Template != template.Address() || DictIntDictionaryProviderOf(dictionary) != p || len(dictionary.Options) != 0 {
+	if !ok ||
+		dictionary.Extension != e.Address() ||
+		dictionary.Template != template.Address() ||
+		DictIntDictionaryProviderOf(dictionary) != p ||
+		len(dictionary.Options) != 0 {
 		return InvalidProviderDescriptor()
 	}
 	return (CatalogProvider{Class: ids.TSDictionaryClassID}).Validate(v, dictionary)
@@ -66,7 +70,17 @@ func dictIntProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id.name = [2]string{"dintdict_init", "dintdict_lexize"}[in.slot]
 	id.signature = [2]catalog.ProcedureSignature{catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}[in.slot]
 	id.result, id.volatility = 2281, expr.Volatile
-	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/dict_int", HasBinary: true}) || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.PLHandler != catalog.NoPLHandler || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil {
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/dict_int", HasBinary: true}) ||
+		in.p.Host != nil ||
+		in.p.HostHandler != nil ||
+		in.p.HostConversion != nil ||
+		in.p.PLHandler != catalog.NoPLHandler ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != nil {
 		return id, false
 	}
 	return id, true

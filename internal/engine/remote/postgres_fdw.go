@@ -61,7 +61,13 @@ func (l *PostgresLease) Release(ctx context.Context, healthy bool) error {
 // BeginPostgres runs under Engine.Mu so invalidation cannot miss an admitted
 // pending Open. Publish is likewise pure and runs under Engine.Mu, then
 // Session.Mu -> Holder.mu. Open/initialization/Finish/cleanup run unlocked.
-func (o *Holder) BeginPostgres(ctx context.Context, op *session.Operation, identity PostgresIdentity, request catalog.ExternalSQLConnectRequest, bytea *sqltype.Descriptor) (*PostgresOpen, *PostgresLease, error) {
+func (o *Holder) BeginPostgres(
+	ctx context.Context,
+	op *session.Operation,
+	identity PostgresIdentity,
+	request catalog.ExternalSQLConnectRequest,
+	bytea *sqltype.Descriptor,
+) (*PostgresOpen, *PostgresLease, error) {
 	if err := session.ValidateOperation(o.session.Token().Domain(), op); err != nil {
 		return nil, nil, err
 	}
@@ -74,7 +80,10 @@ func (o *Holder) BeginPostgres(ctx context.Context, op *session.Operation, ident
 		return nil, nil, errors.New("stuntgres: external SQL owner has ended")
 	}
 	if entry := o.postgres[identity.Key]; entry != nil {
-		if entry.identity.Server != identity.Server || entry.identity.ServerRevision != identity.ServerRevision || entry.identity.MappingRevision != identity.MappingRevision || entry.invalid {
+		if entry.identity.Server != identity.Server ||
+			entry.identity.ServerRevision != identity.ServerRevision ||
+			entry.identity.MappingRevision != identity.MappingRevision ||
+			entry.invalid {
 			return nil, nil, ids.ErrCatalogReplaced
 		}
 		if entry.inUse {
@@ -141,7 +150,10 @@ func (p *PostgresOpen) Open() (catalog.ExternalSQLConnectionInfo, error) {
 }
 func (p *PostgresOpen) Initialize() error {
 	// Do not force a date order: SET datestyle=ISO preserves startup DMY/MDY.
-	_, err := p.connection.Execute(p.ctx, "SET search_path = pg_catalog; SET timezone = 'GMT'; SET datestyle = ISO; SET intervalstyle = postgres; SET extra_float_digits = 3")
+	_, err := p.connection.Execute(
+		p.ctx,
+		"SET search_path = pg_catalog; SET timezone = 'GMT'; SET datestyle = ISO; SET intervalstyle = postgres; SET extra_float_digits = 3",
+	)
 	return err
 }
 func (p *PostgresOpen) Publish() (*PostgresLease, error) {

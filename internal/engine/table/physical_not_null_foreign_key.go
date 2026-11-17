@@ -26,7 +26,14 @@ func PhysicalSelfForeignKeyDeferred(table *catalog.Relation, foreign catalog.For
 	return false
 }
 
-func EmitPhysicalSelfForeignKeys(view catalog.Read, table *catalog.Relation, owner string, separate bool, emit func(string) error, setOwner func(string) error) error {
+func EmitPhysicalSelfForeignKeys(
+	view catalog.Read,
+	table *catalog.Relation,
+	owner string,
+	separate bool,
+	emit func(string) error,
+	setOwner func(string) error,
+) error {
 	if len(table.Constraints.PhysicalNotNull) == 0 || len(table.Constraints.ForeignKeys) == 0 {
 		return nil
 	}
@@ -81,13 +88,21 @@ func (provider *RestoredPhysicalForeignKeyProvider) Holds(roles *access.RoleReco
 // CapturePhysicalForeignKeyProvider issues the receipt for ref, a relation
 // this Restore created whose physical NOT NULL flags all come from this
 // import; nil when it has no flags or no primary key.
-func CapturePhysicalForeignKeyProvider(op *session.Operation, roles *access.RoleRecord, view catalog.Read, ref ids.ObjectRef, created map[ids.ObjectAddress]ids.ObjectRef) (*RestoredPhysicalForeignKeyProvider, error) {
+func CapturePhysicalForeignKeyProvider(
+	op *session.Operation,
+	roles *access.RoleRecord,
+	view catalog.Read,
+	ref ids.ObjectRef,
+	created map[ids.ObjectAddress]ids.ObjectRef,
+) (*RestoredPhysicalForeignKeyProvider, error) {
 	old, ok := view.Relation(ref.Address)
 	if !ok || created[ref.Address] != ref || len(old.Constraints.PhysicalNotNull) == 0 || old.Partition != nil || old.Membership != nil {
 		return nil, nil
 	}
 	for attribute, proof := range old.Constraints.PhysicalNotNull {
-		if !index.PhysicalNotNullOriginValid(view, old, attribute, proof) || proof.Cause.Origin != ref || proof.Cause.Kind != catalog.PhysicalNotNullImportCleanup && proof.Cause.Kind != catalog.PhysicalNotNullImportFlag {
+		if !index.PhysicalNotNullOriginValid(view, old, attribute, proof) ||
+			proof.Cause.Origin != ref ||
+			proof.Cause.Kind != catalog.PhysicalNotNullImportCleanup && proof.Cause.Kind != catalog.PhysicalNotNullImportFlag {
 			return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 		}
 	}
@@ -114,7 +129,14 @@ func PhysicalSelfForeignKeyShape(op *session.Operation, raw *parser.AlterTable, 
 		return false, nil
 	}
 	foreign := raw.Actions[0].ForeignKey
-	if provider == nil || provider.Op != op || !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || len(foreign.Target.Parts) != 2 || foreign.Name.Text == "" || len(foreign.Columns) != len(provider.Primary.Keys) {
+	if provider == nil ||
+		provider.Op != op ||
+		!raw.Only ||
+		raw.IfExists ||
+		len(raw.Name.Parts) != 2 ||
+		len(foreign.Target.Parts) != 2 ||
+		foreign.Name.Text == "" ||
+		len(foreign.Columns) != len(provider.Primary.Keys) {
 		return false, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	for i := range raw.Name.Parts {

@@ -222,7 +222,16 @@ func PairDomainReplay(script string, statements []parser.Statement, records []Po
 		if _, duplicate := pairs[insert]; duplicate {
 			return nil, fmt.Errorf("stuntgres: duplicate native domain replay")
 		}
-		if len(insert.Name.Parts) != 2 || insert.Name.Parts[0].Text != entry.Record.Schema || insert.Name.Parts[1].Text != entry.Record.Table || insert.Alias.Text != "" || len(insert.Rows) != 1 || insert.DefaultValues || insert.Source != nil || len(insert.With) != 0 || insert.Returning != nil || insert.Conflict != nil {
+		if len(insert.Name.Parts) != 2 ||
+			insert.Name.Parts[0].Text != entry.Record.Schema ||
+			insert.Name.Parts[1].Text != entry.Record.Table ||
+			insert.Alias.Text != "" ||
+			len(insert.Rows) != 1 ||
+			insert.DefaultValues ||
+			insert.Source != nil ||
+			len(insert.With) != 0 ||
+			insert.Returning != nil ||
+			insert.Conflict != nil {
 			return nil, fmt.Errorf("stuntgres: invalid native domain replay INSERT target")
 		}
 		pairs[insert] = entry.Record
@@ -235,7 +244,14 @@ func (n *DomainReplayNode) Shape(kind string) bool {
 		return false
 	}
 	if kind == "statistics_tree" {
-		return n.StatisticsTree != nil && n.Type == nil && n.Scalar == nil && n.Base == nil && n.Members == nil && n.Dimensions == nil && n.Elements == nil && n.Seg == nil
+		return n.StatisticsTree != nil &&
+			n.Type == nil &&
+			n.Scalar == nil &&
+			n.Base == nil &&
+			n.Members == nil &&
+			n.Dimensions == nil &&
+			n.Elements == nil &&
+			n.Seg == nil
 	}
 	if n.StatisticsTree != nil {
 		return false

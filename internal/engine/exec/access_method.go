@@ -35,7 +35,12 @@ func InitializeIndexMethod(c *Context, oid ids.OID) (catalog.IndexMethod, error)
 		if !ok {
 			return 0, ids.ErrCatalogReplaced
 		}
-		site := DirectRoutineInitializationSite{Routine: handler, Reference: owner.Domain.Ref(c.Catalog.Epoch(), handler.Address()), Purpose: DirectAccessMethod, Source: owner.Domain.Ref(c.Catalog.Epoch(), method.Address())}
+		site := DirectRoutineInitializationSite{
+			Routine:   handler,
+			Reference: owner.Domain.Ref(c.Catalog.Epoch(), handler.Address()),
+			Purpose:   DirectAccessMethod,
+			Source:    owner.Domain.Ref(c.Catalog.Epoch(), method.Address()),
+		}
 		if err := BeginDirectRoutineInitialization(c, site); err != nil {
 			return 0, err
 		}

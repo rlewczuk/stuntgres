@@ -86,7 +86,10 @@ func bindCreateTable(host Host, auth Authority, s *parser.CreateTable, b *Bindin
 				return sequence.OptionError("sequence type must be smallint, integer, or bigint")
 			}
 			declarations = append(declarations, declaration)
-			columns = append(columns, catalog.Column{Name: c.Name, Usage: u, DeclaredDimensions: int16(len(typeName.ArrayBounds)), Nullable: true, NullabilityKnown: true})
+			columns = append(
+				columns,
+				catalog.Column{Name: c.Name, Usage: u, DeclaredDimensions: int16(len(typeName.ArrayBounds)), Nullable: true, NullabilityKnown: true},
+			)
 		} else {
 			like := element.Like
 			ref, err := host.ResolveReference(auth, like.Name)
@@ -105,7 +108,10 @@ func bindCreateTable(host Host, auth Authority, s *parser.CreateTable, b *Bindin
 				return err
 			}
 			source := auth.ReadCatalog().MustRelation(ref.Address)
-			if source.RelationKind != catalog.TableRelation && source.RelationKind != catalog.ForeignRelation && source.RelationKind != catalog.ViewRelation && source.RelationKind != catalog.CompositeRelation {
+			if source.RelationKind != catalog.TableRelation &&
+				source.RelationKind != catalog.ForeignRelation &&
+				source.RelationKind != catalog.ViewRelation &&
+				source.RelationKind != catalog.CompositeRelation {
 				kind := "relations of this kind"
 				if source.RelationKind == catalog.SequenceRelation {
 					kind = "sequences"
@@ -141,7 +147,10 @@ func bindCreateTable(host Host, auth Authority, s *parser.CreateTable, b *Bindin
 			for _, constraint := range source.Constraints.NotNull {
 				for i, attribute := range source.Attributes {
 					if constraint.Attribute == attribute {
-						inherited = append(inherited, LikeConstraint{Element: elementIndex, NotNullConstraint: catalog.NotNullConstraint{Name: constraint.Name, Attribute: int32(offset + i + 1)}})
+						inherited = append(
+							inherited,
+							LikeConstraint{Element: elementIndex, NotNullConstraint: catalog.NotNullConstraint{Name: constraint.Name, Attribute: int32(offset + i + 1)}},
+						)
 						break
 					}
 				}

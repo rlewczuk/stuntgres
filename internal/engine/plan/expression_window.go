@@ -60,7 +60,12 @@ func (operation WindowOperation) FrameDependent() bool {
 }
 
 func (operation WindowOperation) EvaluatesArgument() bool {
-	return operation == WindowFirst || operation == WindowLast || operation == WindowNth || operation == WindowNtile || operation == WindowLead || operation == WindowLag
+	return operation == WindowFirst ||
+		operation == WindowLast ||
+		operation == WindowNth ||
+		operation == WindowNtile ||
+		operation == WindowLead ||
+		operation == WindowLag
 }
 
 func (operation WindowOperation) Ranking() bool {

@@ -27,7 +27,10 @@ func ValidateDescriptor(view catalog.Read, d *catalog.Relation) error {
 	if (d.Partition != nil) != (d.RelationKind == catalog.PartitionedRelation) {
 		return invalid()
 	}
-	if d.Membership != nil && d.RelationKind != catalog.TableRelation && d.RelationKind != catalog.PartitionedRelation && d.RelationKind != catalog.ForeignRelation {
+	if d.Membership != nil &&
+		d.RelationKind != catalog.TableRelation &&
+		d.RelationKind != catalog.PartitionedRelation &&
+		d.RelationKind != catalog.ForeignRelation {
 		return invalid()
 	}
 	if p := d.Partition; p != nil {
@@ -232,7 +235,14 @@ func ValidateDescriptor(view catalog.Read, d *catalog.Relation) error {
 					}
 				}
 			}
-			order, _, err := CompareTuple(context.Background(), context.Context.Err, parent.Partition.Keys, membership.Lower, membership.Upper, sqltype.InputEnvironment{})
+			order, _, err := CompareTuple(
+				context.Background(),
+				context.Context.Err,
+				parent.Partition.Keys,
+				membership.Lower,
+				membership.Upper,
+				sqltype.InputEnvironment{},
+			)
 			if err != nil {
 				return err
 			}
@@ -264,7 +274,13 @@ func ValidateDescriptor(view catalog.Read, d *catalog.Relation) error {
 // datums terminate comparison there; equal finite tuples terminate at the last
 // component. Callers needing PostgreSQL's equal-lower overlap position explicitly
 // select the first component instead.
-func CompareTuple(ctx context.Context, checkpoint func(context.Context) error, keys []catalog.PartitionKeyEntry, a, b []catalog.PartitionDatum, input sqltype.InputEnvironment) (int, int, error) {
+func CompareTuple(
+	ctx context.Context,
+	checkpoint func(context.Context) error,
+	keys []catalog.PartitionKeyEntry,
+	a, b []catalog.PartitionDatum,
+	input sqltype.InputEnvironment,
+) (int, int, error) {
 	for i, key := range keys {
 		if err := checkpoint(ctx); err != nil {
 			return 0, i, err
@@ -343,7 +359,15 @@ func RowKey(d *catalog.Relation, row []sqltype.Value, evaluation *exec.Context, 
 	return result, nil
 }
 
-func RangeContains(ctx context.Context, checkpoint func(context.Context) error, keys []catalog.PartitionKeyEntry, bound *catalog.PartitionMembership, values []catalog.PartitionDatum, anyNull bool, input sqltype.InputEnvironment) (bool, error) {
+func RangeContains(
+	ctx context.Context,
+	checkpoint func(context.Context) error,
+	keys []catalog.PartitionKeyEntry,
+	bound *catalog.PartitionMembership,
+	values []catalog.PartitionDatum,
+	anyNull bool,
+	input sqltype.InputEnvironment,
+) (bool, error) {
 	if err := checkpoint(ctx); err != nil {
 		return false, err
 	}
@@ -358,7 +382,14 @@ func RangeContains(ctx context.Context, checkpoint func(context.Context) error, 
 	return upper < 0, err
 }
 
-func Contains(ctx context.Context, checkpoint func(context.Context) error, keys []catalog.PartitionKeyEntry, bound *catalog.PartitionMembership, key EvaluatedKey, input sqltype.InputEnvironment) (bool, error) {
+func Contains(
+	ctx context.Context,
+	checkpoint func(context.Context) error,
+	keys []catalog.PartitionKeyEntry,
+	bound *catalog.PartitionMembership,
+	key EvaluatedKey,
+	input sqltype.InputEnvironment,
+) (bool, error) {
 	if err := checkpoint(ctx); err != nil {
 		return false, err
 	}
@@ -495,7 +526,11 @@ func ValidateBounds(ctx context.Context, input sqltype.InputEnvironment, d *Defi
 		if err != nil {
 			return err
 		}
-		diagnostic := expr.ErrorAt("42P17", fmt.Sprintf(`empty range bound specified for partition "%s"`, d.Child.Name()), d.Bound.Lower[deciding].Pos).(*sqlstate.Error)
+		diagnostic := expr.ErrorAt(
+			"42P17",
+			fmt.Sprintf(`empty range bound specified for partition "%s"`, d.Child.Name()),
+			d.Bound.Lower[deciding].Pos,
+		).(*sqlstate.Error)
 		diagnostic.Detail = fmt.Sprintf("Specified lower bound (%s) is greater than or equal to upper bound (%s).", lower, upper)
 		return diagnostic
 	}
@@ -673,7 +708,10 @@ func CheckDefaultRows(ctx context.Context, evaluation *exec.Context, rows *visib
 			if contains {
 				source.Close()
 				defaultRelation := base.MustRelation(d.Parent.Partition.DefaultChild)
-				diagnostic := sqlstate.New("23514", fmt.Sprintf(`updated partition constraint for default partition "%s" would be violated by some row`, defaultRelation.Name()))
+				diagnostic := sqlstate.New(
+					"23514",
+					fmt.Sprintf(`updated partition constraint for default partition "%s" would be violated by some row`, defaultRelation.Name()),
+				)
 				diagnostic.Schema, diagnostic.Table = base.Get(defaultRelation.Namespace()).Name(), defaultRelation.Name()
 				return diagnostic
 			}

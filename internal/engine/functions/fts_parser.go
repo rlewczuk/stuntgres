@@ -183,6 +183,9 @@ func nextFTSDescriptor(_ context.Context, s *expr.SourceCursor) (sqltype.Value, 
 	if err != nil {
 		return sqltype.Value{}, false, err
 	}
-	v, err := sqltype.OwnedCompositeValue(s.Type, []sqltype.Value{id, sqltype.String(s.Type.CompositeMember(1).Usage.Type, d.Alias), sqltype.String(s.Type.CompositeMember(2).Usage.Type, d.Description)})
+	v, err := sqltype.OwnedCompositeValue(
+		s.Type,
+		[]sqltype.Value{id, sqltype.String(s.Type.CompositeMember(1).Usage.Type, d.Alias), sqltype.String(s.Type.CompositeMember(2).Usage.Type, d.Description)},
+	)
 	return v, err == nil, err
 }

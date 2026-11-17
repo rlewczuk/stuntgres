@@ -30,12 +30,37 @@ func validateCapturedHstoreRows(call functions.HstoreRows, captured *catalog.Pro
 		return err
 	}
 	member, symbol := hstoreRowsIdentity(call)
-	if captured == nil || member != int(call.Member) || call.RoutineReference != captured || captured.Revision() == 0 || call.Ref.Address != captured.Address() || captured.Implementation != extension.StockHstore || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Signature != extension.HstoreSignature(call.Formal.ID()) || captured.Result != ids.OID(call.Usage.Type.ID()) || captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/hstore", HasBinary: true}) || !captured.Installed.ReturnsSet || captured.Installed.Rows != 1000 || captured.Installed.Parallel != 's' {
+	if captured == nil ||
+		member != int(call.Member) ||
+		call.RoutineReference != captured ||
+		captured.Revision() == 0 ||
+		call.Ref.Address != captured.Address() ||
+		captured.Implementation != extension.StockHstore ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Signature != extension.HstoreSignature(call.Formal.ID()) ||
+		captured.Result != ids.OID(call.Usage.Type.ID()) ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/hstore", HasBinary: true}) ||
+		!captured.Installed.ReturnsSet ||
+		captured.Installed.Rows != 1000 ||
+		captured.Installed.Parallel != 's' {
 		return fmt.Errorf("stuntgres: invalid captured hstore rows declaration")
 	}
 	outputs := captured.OutputDeclaration()
 	if call.Plan.Kind() == sqltype.HstoreRowPairs {
-		if outputs == nil || outputs.Len() != 2 || outputs.Inputs() != 1 || outputs.Name(0) != "hs" || outputs.Name(1) != "key" || outputs.Name(2) != "value" || outputs.Type(0) != 25 || outputs.Type(1) != 25 || captured.Installed.ArgumentNames != [4]string{"hs"} {
+		if outputs == nil ||
+			outputs.Len() != 2 ||
+			outputs.Inputs() != 1 ||
+			outputs.Name(0) != "hs" ||
+			outputs.Name(1) != "key" ||
+			outputs.Name(2) != "value" ||
+			outputs.Type(0) != 25 ||
+			outputs.Type(1) != 25 ||
+			captured.Installed.ArgumentNames != [4]string{"hs"} {
 			return fmt.Errorf("stuntgres: invalid captured hstore rows outputs")
 		}
 	} else if outputs != nil || captured.Installed.ArgumentNames != [4]string{} {
@@ -44,7 +69,12 @@ func validateCapturedHstoreRows(call functions.HstoreRows, captured *catalog.Pro
 	return nil
 }
 
-func validateHstoreRowsDeclaration(view catalog.Read, original *catalog.Procedure, call functions.HstoreRows, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateHstoreRowsDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.HstoreRows,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored hstore rows authority")
 	}
@@ -91,7 +121,13 @@ func validateHstoreRowsDeclaration(view catalog.Read, original *catalog.Procedur
 	return current, nil
 }
 
-func remapHstoreRowsRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.HstoreRows, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapHstoreRowsRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.HstoreRows,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped hstore rows original")
 	}

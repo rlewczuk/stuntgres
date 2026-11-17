@@ -192,7 +192,13 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 			// Only child-reachable consumed physical marks require the eager
 			// input frontier. Unrelated semantic context, identity-only manifests
 			// and unopened opaque CTE bodies do not demand this child.
-			source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
+			source := &Source{
+				FlatWidth: len(n.Schema()),
+				Kind:      SourceMaterialized,
+				Authority: state.Source.Authority,
+				Host:      state.Source.Host,
+				Locks:     state.Source.Locks,
+			}
 			return Stage{Source: source, Columns: n.Schema()}, nil
 		}
 		if join, ok := n.Child.(*plan.JoinNode); ok && !queryHasMandatoryPhysicalFrontier(n.Child, state.Source) {

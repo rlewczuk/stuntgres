@@ -22,10 +22,25 @@ func legacyRange(r rune, ranges [][2]rune) bool {
 	return false
 }
 func legacyNameStart(r rune) bool {
-	return r == '_' || r == ':' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= 0xC0 && r <= 0xD6 || r >= 0xD8 && r <= 0xF6 || r >= 0xF8 && r <= 0xFF || legacyRange(r, legacyBase[:]) || legacyRange(r, legacyIdeographic[:])
+	return r == '_' ||
+		r == ':' ||
+		r >= 'A' && r <= 'Z' ||
+		r >= 'a' && r <= 'z' ||
+		r >= 0xC0 && r <= 0xD6 ||
+		r >= 0xD8 && r <= 0xF6 ||
+		r >= 0xF8 && r <= 0xFF ||
+		legacyRange(r, legacyBase[:]) ||
+		legacyRange(r, legacyIdeographic[:])
 }
 func legacyNameChar(r rune) bool {
-	return legacyNameStart(r) || r == '-' || r == '.' || r >= '0' && r <= '9' || r == 0xB7 || legacyRange(r, legacyDigit[:]) || legacyRange(r, legacyCombining[:]) || legacyRange(r, legacyExtender[:])
+	return legacyNameStart(r) ||
+		r == '-' ||
+		r == '.' ||
+		r >= '0' && r <= '9' ||
+		r == 0xB7 ||
+		legacyRange(r, legacyDigit[:]) ||
+		legacyRange(r, legacyCombining[:]) ||
+		legacyRange(r, legacyExtender[:])
 }
 
 // MapName maps an already-folded SQL identifier using the release provider's

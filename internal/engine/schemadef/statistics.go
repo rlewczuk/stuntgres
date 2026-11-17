@@ -39,7 +39,13 @@ func StageCreateStatistics(h StatisticsHost, auth ddl.Authority, s *parser.Creat
 		if rel.RelationKind == catalog.IndexRelation {
 			kind = "indexes"
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot define statistics for relation "%s"`, rel.Name()), Detail: "This operation is not supported for " + kind + "."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot define statistics for relation "%s"`, rel.Name()),
+			Detail:              "This operation is not supported for " + kind + ".",
+		}
 	}
 	if err = ddl.Check(h, auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 		return err
@@ -107,7 +113,10 @@ func StageCreateStatistics(h StatisticsHost, auth ddl.Authority, s *parser.Creat
 			}
 			typ := rel.Columns[slot].Usage.Type
 			if _, ok := view.Catalog.UniqueDefaultIndexClass(403, typ); !ok {
-				return sqlstate.New("0A000", fmt.Sprintf(`column "%s" cannot be used in statistics because its type %s has no default btree operator class`, name, typ.Name()))
+				return sqlstate.New(
+					"0A000",
+					fmt.Sprintf(`column "%s" cannot be used in statistics because its type %s has no default btree operator class`, name, typ.Name()),
+				)
 			}
 			keys = append(keys, attribute)
 			continue
@@ -115,7 +124,10 @@ func StageCreateStatistics(h StatisticsHost, auth ddl.Authority, s *parser.Creat
 		recipe := bound[elementIndex]
 		if len(s.Elements) > 1 {
 			if _, ok := view.Catalog.UniqueDefaultIndexClass(403, recipe.Usage().Type); !ok {
-				return sqlstate.New("0A000", fmt.Sprintf("expression cannot be used in multivariate statistics because its type %s has no default btree operator class", recipe.Usage().Type.Name()))
+				return sqlstate.New(
+					"0A000",
+					fmt.Sprintf("expression cannot be used in multivariate statistics because its type %s has no default btree operator class", recipe.Usage().Type.Name()),
+				)
 			}
 		}
 		for _, prior := range expressions {
@@ -165,7 +177,12 @@ func StageCreateStatistics(h StatisticsHost, auth ddl.Authority, s *parser.Creat
 		return err
 	}
 	if object == "" {
-		object = ddl.GeneratedRelationName(rel.Name(), strings.Join(names, "_"), "stat", func(name string) bool { key.Name = name; return h.Stage().LookupName(key) != (ids.ObjectAddress{}) })
+		object = ddl.GeneratedRelationName(
+			rel.Name(),
+			strings.Join(names, "_"),
+			"stat",
+			func(name string) bool { key.Name = name; return h.Stage().LookupName(key) != (ids.ObjectAddress{}) },
+		)
 	}
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -176,7 +193,20 @@ func StageCreateStatistics(h StatisticsHost, auth ddl.Authority, s *parser.Creat
 		return err
 	}
 	h.AddDomainBase(rel)
-	return ddl.CreateCommand(h.Stage(), "CREATE STATISTICS", &catalog.Statistics{ObjectAddress: ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: oid}, ObjectNamespace: ns.Address, ObjectName: object, ObjectRevision: revision, Owner: h.AccessView(auth).State.CurrentUser, Relation: ref, Selection: selection, Expressions: catalog.NewStatisticsExpressions(expressions)})
+	return ddl.CreateCommand(
+		h.Stage(),
+		"CREATE STATISTICS",
+		&catalog.Statistics{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.StatisticExtClassID, ObjectID: oid},
+			ObjectNamespace: ns.Address,
+			ObjectName:      object,
+			ObjectRevision:  revision,
+			Owner:           h.AccessView(auth).State.CurrentUser,
+			Relation:        ref,
+			Selection:       selection,
+			Expressions:     catalog.NewStatisticsExpressions(expressions),
+		},
+	)
 }
 
 func StageDropStatistics(h StatisticsHost, auth ddl.Authority, s *parser.DropStatistics) error {

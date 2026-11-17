@@ -167,7 +167,19 @@ func earthDeclarationBody(operation sqltype.EarthOperation, cubeSchema string) (
 			top = twice()
 			trig = "sin"
 		}
-		parts = declarationJoin(declarationText("CASE WHEN "), binary(a, "<", number("0")), declarationText(" THEN "), number("0"), declarationText(" WHEN "), binary(binary(a, "/", denominator), ">", limit), declarationText(" THEN "), top, declarationText(" ELSE "), binary(twice(), "*", builtin(trig, binary(a, "/", twice()))), declarationText(" END"))
+		parts = declarationJoin(
+			declarationText("CASE WHEN "),
+			binary(a, "<", number("0")),
+			declarationText(" THEN "),
+			number("0"),
+			declarationText(" WHEN "),
+			binary(binary(a, "/", denominator), ">", limit),
+			declarationText(" THEN "),
+			top,
+			declarationText(" ELSE "),
+			binary(twice(), "*", builtin(trig, binary(a, "/", twice()))),
+			declarationText(" END"),
+		)
 	case sqltype.EarthLL:
 		lat, lon := builtin("radians", a), builtin("radians", b)
 		x := binary(binary(earth(), "*", builtin("cos", lat)), "*", builtin("cos", lon))
@@ -179,7 +191,19 @@ func earthDeclarationBody(operation sqltype.EarthOperation, cubeSchema string) (
 		parts = declarationCast(cube, member("", 0, ids.TypeClassID, "earth"))
 	case sqltype.EarthLatitude:
 		ratio := func() declarationParts { return binary(coord("3"), "/", earth()) }
-		parts = declarationJoin(declarationText("CASE WHEN "), binary(ratio(), "<", number("-1")), declarationText(" THEN "), number("-90"), declarationText(" WHEN "), binary(ratio(), ">", number("1")), declarationText(" THEN "), number("90"), declarationText(" ELSE "), builtin("degrees", builtin("asin", ratio())), declarationText(" END"))
+		parts = declarationJoin(
+			declarationText("CASE WHEN "),
+			binary(ratio(), "<", number("-1")),
+			declarationText(" THEN "),
+			number("-90"),
+			declarationText(" WHEN "),
+			binary(ratio(), ">", number("1")),
+			declarationText(" THEN "),
+			number("90"),
+			declarationText(" ELSE "),
+			builtin("degrees", builtin("asin", ratio())),
+			declarationText(" END"),
+		)
 	case sqltype.EarthLongitude:
 		parts = builtin("degrees", builtin("atan2", coord("2"), coord("1")))
 	case sqltype.EarthDistance:
@@ -189,7 +213,12 @@ func earthDeclarationBody(operation sqltype.EarthOperation, cubeSchema string) (
 	case sqltype.EarthBox:
 		slot, _ := EarthOperationSlot(sqltype.EarthGCToSec)
 		chord := declarationCall(member("", slot, ids.ProcedureClassID, "gc_to_sec", 701), b)
-		parts = declarationCall(member("cube", cubeRoutineMember(cubeEnlargeRoutineIndex), ids.ProcedureClassID, "cube_enlarge", 0, 701, 23), a, chord, declarationText("3"))
+		parts = declarationCall(
+			member("cube", cubeRoutineMember(cubeEnlargeRoutineIndex), ids.ProcedureClassID, "cube_enlarge", 0, 701, 23),
+			a,
+			chord,
+			declarationText("3"),
+		)
 	}
 	return proc.NewRoutineDeclarationBody(proc.DeclarationRecipe{Return: true, Parts: parts})
 }
@@ -201,7 +230,11 @@ func EarthInstallationCubePlacement(recipe *catalog.Installation) (string, ids.O
 	invalid := func() (string, ids.ObjectAddress, error) {
 		return "", ids.ObjectAddress{}, InvalidProviderDescriptor()
 	}
-	if !recipe.Valid() || recipe.Provider != "earthdistance" || recipe.Implementation != StockEarthdistance || recipe.Version != "1.2" || len(recipe.Declarations) != EarthMemberCount {
+	if !recipe.Valid() ||
+		recipe.Provider != "earthdistance" ||
+		recipe.Implementation != StockEarthdistance ||
+		recipe.Version != "1.2" ||
+		len(recipe.Declarations) != EarthMemberCount {
 		return invalid()
 	}
 	domain, ok := recipe.Declarations[0].(*catalog.Type)
@@ -212,7 +245,13 @@ func EarthInstallationCubePlacement(recipe *catalog.Installation) (string, ids.O
 	for _, op := range []sqltype.EarthOperation{sqltype.EarthLL, sqltype.EarthLatitude, sqltype.EarthLongitude, sqltype.EarthDistance, sqltype.EarthBox} {
 		slot, _ := EarthOperationSlot(op)
 		p, ok := recipe.Declarations[slot].(*catalog.Procedure)
-		if !ok || p.Address() != recipe.Members[slot] || p.Origin != nil || p.Implementation != StockEarthdistance || p.Name() != op.Name() || p.Signature != earthRoutineSignature(op, domain.SQLType.ID()) || p.Result != earthRoutineResult(op, domain.SQLType.ID(), domain.SQLType.DomainBase().Type.ID()) {
+		if !ok ||
+			p.Address() != recipe.Members[slot] ||
+			p.Origin != nil ||
+			p.Implementation != StockEarthdistance ||
+			p.Name() != op.Name() ||
+			p.Signature != earthRoutineSignature(op, domain.SQLType.ID()) ||
+			p.Result != earthRoutineResult(op, domain.SQLType.ID(), domain.SQLType.DomainBase().Type.ID()) {
 			return invalid()
 		}
 		captured, err := proc.EarthDeclarationCubeSchema(p.DeclarationBody, op)

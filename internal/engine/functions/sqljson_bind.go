@@ -44,7 +44,10 @@ func SQLJSONInput(b Binder, arg expr.Expr, format *parser.JSONFormat, implicit, 
 			return nil, err
 		}
 	}
-	return b.CoerceArgument(Argument{Expression: arg, Usage: arg.ResultUsage()}, CoercionRequest{Intent: JSONFormattedArgument, Target: target, Plan: plan, Planned: true})
+	return b.CoerceArgument(
+		Argument{Expression: arg, Usage: arg.ResultUsage()},
+		CoercionRequest{Intent: JSONFormattedArgument, Target: target, Plan: plan, Planned: true},
+	)
 }
 
 // SQLJSONReturningType resolves a SQL/JSON RETURNING clause, rejecting SETOF
@@ -101,7 +104,10 @@ func BindSQLJSON(b Binder, raw parser.SQLJSONExpr) (expr.Expr, sqltype.Usage, er
 				return nil, sqltype.Usage{}, err
 			}
 		}
-		if raw.Unique && kind == sqltype.SQLJSONParse && arg.ResultUsage().Type.BaseType().ID() != sqltype.Bytea && !sqltype.StringCategory(arg.ResultUsage().Type.BaseType().ID()) {
+		if raw.Unique &&
+			kind == sqltype.SQLJSONParse &&
+			arg.ResultUsage().Type.BaseType().ID() != sqltype.Bytea &&
+			!sqltype.StringCategory(arg.ResultUsage().Type.BaseType().ID()) {
 			return nil, sqltype.Usage{}, expr.ErrorAt("42804", "cannot use non-string types with WITH UNIQUE KEYS clause", raw.Pos)
 		}
 		var format *parser.JSONFormat
@@ -177,5 +183,11 @@ func BindJSONPredicate(b Binder, raw parser.JSONPredicateExpr) (expr.Expr, error
 	if typ.ID() != sqltype.JSON && typ.ID() != sqltype.JSONB && typ.ID() != sqltype.Bytea && !sqltype.StringCategory(typ.ID()) {
 		return nil, sqlstate.New("42804", "cannot use type "+b.DiagnosticTypeName(typ)+" in IS JSON predicate")
 	}
-	return JSONPredicate{Info: b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, child.Properties()), Child: child, Kind: string(raw.Kind), Unique: raw.Unique, Not: raw.Not}, nil
+	return JSONPredicate{
+		Info:   b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, child.Properties()),
+		Child:  child,
+		Kind:   string(raw.Kind),
+		Unique: raw.Unique,
+		Not:    raw.Not,
+	}, nil
 }

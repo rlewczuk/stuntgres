@@ -90,5 +90,28 @@ func replicationViewParts() []builtinViewPart {
 		}
 		parts = append(parts, viewIdentifier(name))
 	}
-	return append(parts, viewText(") ON (("), viewIdentifier("s"), viewText("."), viewIdentifier("pid"), viewText(" = "), viewIdentifier("w"), viewText("."), viewIdentifier("pid"), viewText(")))\n     LEFT JOIN "), viewClass("pg_authid"), viewText(" "), viewIdentifier("u"), viewText(" ON (("), viewIdentifier("s"), viewText("."), viewIdentifier("usesysid"), viewText(" = "), viewIdentifier("u"), viewText("."), viewIdentifier("oid"), viewText(")));"))
+	return append(
+		parts,
+		viewText(") ON (("),
+		viewIdentifier("s"),
+		viewText("."),
+		viewIdentifier("pid"),
+		viewText(" = "),
+		viewIdentifier("w"),
+		viewText("."),
+		viewIdentifier("pid"),
+		viewText(")))\n     LEFT JOIN "),
+		viewClass("pg_authid"),
+		viewText(" "),
+		viewIdentifier("u"),
+		viewText(" ON (("),
+		viewIdentifier("s"),
+		viewText("."),
+		viewIdentifier("usesysid"),
+		viewText(" = "),
+		viewIdentifier("u"),
+		viewText("."),
+		viewIdentifier("oid"),
+		viewText(")));"),
+	)
 }

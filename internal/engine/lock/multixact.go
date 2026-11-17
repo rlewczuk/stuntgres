@@ -187,7 +187,11 @@ func (m *Manager) retireMultiXactsLocked(domain *ids.Domain) {
 }
 
 func (m *Manager) validMultiTuple(owner *Ticket, key MultiTuple) bool {
-	return !owner.persistent && validTupleResource(key.Resource) && key.Version != 0 && key.ObjectRef.Domain() == owner.ref.Domain() && key.Epoch == owner.ref.Epoch()
+	return !owner.persistent &&
+		validTupleResource(key.Resource) &&
+		key.Version != 0 &&
+		key.ObjectRef.Domain() == owner.ref.Domain() &&
+		key.Epoch == owner.ref.Epoch()
 }
 
 // No Engine/owner mutex is held. The whole batch is prepared privately before
@@ -210,7 +214,10 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 		key := event.Tuple
 		entry := m.entries[key.Resource]
 		old := m.multiRows[key]
-		if m.validMultiTuple(owner, key) && event.Mode <= MultiUpdateAction && entry != nil && entry.holders[owner].Mode&(ForKeyShare|ForShare|ForNoKeyUpdate|ForUpdate) != 0 {
+		if m.validMultiTuple(owner, key) &&
+			event.Mode <= MultiUpdateAction &&
+			entry != nil &&
+			entry.holders[owner].Mode&(ForKeyShare|ForShare|ForNoKeyUpdate|ForUpdate) != 0 {
 			for _, member := range old.members {
 				if member.owner != owner || member.XID != xid || owner.multiContributions[key]&(1<<member.Mode) == 0 {
 					continue
@@ -238,7 +245,10 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 		return t.multiContributions[key]
 	}
 	live := func(member MultiMember, key MultiTuple) bool {
-		return member.owner != nil && !member.owner.OwnershipEnded() && member.owner.CompletionState() != ids.TxAborted && getContribution(member.owner, key)&(1<<member.Mode) != 0
+		return member.owner != nil &&
+			!member.owner.OwnershipEnded() &&
+			member.owner.CompletionState() != ids.TxAborted &&
+			getContribution(member.owner, key)&(1<<member.Mode) != 0
 	}
 	getRow := func(key MultiTuple) multiRow {
 		if row, ok := rows[key]; ok {
@@ -301,7 +311,14 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 			remember(old.id)
 		}
 		mode := event.Mode
-		if !old.inheritedSingleton && old.id == 0 && len(old.members) == 1 && old.members[0].owner == owner && old.members[0].XID == xid && live(old.members[0], key) && mode == MultiNoKeyAction && old.members[0].Mode.strength() > mode.strength() {
+		if !old.inheritedSingleton &&
+			old.id == 0 &&
+			len(old.members) == 1 &&
+			old.members[0].owner == owner &&
+			old.members[0].XID == xid &&
+			live(old.members[0], key) &&
+			mode == MultiNoKeyAction &&
+			old.members[0].Mode.strength() > mode.strength() {
 			mode = MultiUpdateAction
 		}
 		if !mode.updating() {
@@ -335,7 +352,8 @@ func (m *Manager) PhysicalEvents(owner *Ticket, events []MultiEvent) error {
 			}
 			members := make([]MultiMember, 0, len(old.members)+1)
 			for _, member := range old.members {
-				if live(member, key) || member.Mode.updating() && !old.inheritedSingleton && !old.updaterAborted && member.owner != nil && member.owner.CompletionState() == ids.TxCommitted {
+				if live(member, key) ||
+					member.Mode.updating() && !old.inheritedSingleton && !old.updaterAborted && member.owner != nil && member.owner.CompletionState() == ids.TxCommitted {
 					members = append(members, member)
 				}
 			}

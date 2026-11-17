@@ -45,7 +45,21 @@ func (p *citextProvider) stageComparisons(stage Stage, ext *catalog.Extension, o
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[CitextComparisonProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: CitextComparisonSignature(typ.ID()), RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: ids.OID(sqltype.Bool), Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[CitextComparisonProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       CitextComparisonSignature(typ.ID()),
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          ids.OID(sqltype.Bool),
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name},
+			Implementation:  p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/citext", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
@@ -59,7 +73,22 @@ func (p *citextProvider) stageComparisons(stage Stage, ext *catalog.Extension, o
 		if err != nil {
 			return err
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[CitextComparisonOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Owner: owner, Left: ids.OID(typ.ID()), Right: ids.OID(typ.ID()), Result: ids.OID(sqltype.Bool), Function: ext.Members[CitextComparisonProcedureStart+i].ObjectID, Commutator: ext.Members[CitextComparisonOperatorStart+cubeCommutators[i]].ObjectID, Negator: ext.Members[CitextComparisonOperatorStart+cubeNegators[i]].ObjectID, Restriction: cubeRestrictions[i], Join: cubeJoins[i]}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[CitextComparisonOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Owner:           owner,
+			Left:            ids.OID(typ.ID()),
+			Right:           ids.OID(typ.ID()),
+			Result:          ids.OID(sqltype.Bool),
+			Function:        ext.Members[CitextComparisonProcedureStart+i].ObjectID,
+			Commutator:      ext.Members[CitextComparisonOperatorStart+cubeCommutators[i]].ObjectID,
+			Negator:         ext.Members[CitextComparisonOperatorStart+cubeNegators[i]].ObjectID,
+			Restriction:     cubeRestrictions[i],
+			Join:            cubeJoins[i],
+		}
 		if err := stage.Create(op); err != nil {
 			return err
 		}
@@ -69,7 +98,21 @@ func (p *citextProvider) stageComparisons(stage Stage, ext *catalog.Extension, o
 
 func validateCitextOperator(v catalog.Read, ext *catalog.Extension, base *catalog.Type, i int) error {
 	op, ok := v.Operator(ext.Members[CitextComparisonOperatorStart+i])
-	if !ok || op.Address() != ext.Members[CitextComparisonOperatorStart+i] || op.Namespace() != ext.TargetNamespace || op.Name() != citextOperatorNames[i] || op.Extension != ext.Address() || op.Left != ids.OID(base.SQLType.ID()) || op.Right != op.Left || op.Result != ids.OID(sqltype.Bool) || op.Function != ext.Members[CitextComparisonProcedureStart+i].ObjectID || op.Commutator != ext.Members[CitextComparisonOperatorStart+cubeCommutators[i]].ObjectID || op.Negator != ext.Members[CitextComparisonOperatorStart+cubeNegators[i]].ObjectID || op.Restriction != cubeRestrictions[i] || op.Join != cubeJoins[i] || op.Hash || op.Merge {
+	if !ok ||
+		op.Address() != ext.Members[CitextComparisonOperatorStart+i] ||
+		op.Namespace() != ext.TargetNamespace ||
+		op.Name() != citextOperatorNames[i] ||
+		op.Extension != ext.Address() ||
+		op.Left != ids.OID(base.SQLType.ID()) ||
+		op.Right != op.Left ||
+		op.Result != ids.OID(sqltype.Bool) ||
+		op.Function != ext.Members[CitextComparisonProcedureStart+i].ObjectID ||
+		op.Commutator != ext.Members[CitextComparisonOperatorStart+cubeCommutators[i]].ObjectID ||
+		op.Negator != ext.Members[CitextComparisonOperatorStart+cubeNegators[i]].ObjectID ||
+		op.Restriction != cubeRestrictions[i] ||
+		op.Join != cubeJoins[i] ||
+		op.Hash ||
+		op.Merge {
 		return fmt.Errorf("stuntgres: invalid citext operator")
 	}
 	return ValidateProviderHeader(v, op, ids.OperatorClassID)

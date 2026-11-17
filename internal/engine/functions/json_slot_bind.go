@@ -219,25 +219,61 @@ func bindJSONBPathQuery(b Binder, raw parser.FunctionExpr, visible bool) (expr.E
 		if err != nil {
 			return nil, err
 		}
-		return JSONBPathExists{Info: info, Plan: plan, Args: args, WrittenCount: call.count, WrittenSlots: slots, Labels: labels, Variadic: raw.Variadic, Timezone: timezone}, nil
+		return JSONBPathExists{
+			Info:         info,
+			Plan:         plan,
+			Args:         args,
+			WrittenCount: call.count,
+			WrittenSlots: slots,
+			Labels:       labels,
+			Variadic:     raw.Variadic,
+			Timezone:     timezone,
+		}, nil
 	case "jsonb_path_match":
 		plan, err := sqltype.BindJSONBPathMatch(b.Type(resultID).Usage(), usages[:]...)
 		if err != nil {
 			return nil, err
 		}
-		return JSONBPathMatch{Info: info, Plan: plan, Args: args, WrittenCount: call.count, WrittenSlots: slots, Labels: labels, Variadic: raw.Variadic, Timezone: timezone}, nil
+		return JSONBPathMatch{
+			Info:         info,
+			Plan:         plan,
+			Args:         args,
+			WrittenCount: call.count,
+			WrittenSlots: slots,
+			Labels:       labels,
+			Variadic:     raw.Variadic,
+			Timezone:     timezone,
+		}, nil
 	case "jsonb_path_query_first":
 		plan, err := sqltype.BindJSONBPathQueryFirst(b.Type(resultID).Usage(), usages[:]...)
 		if err != nil {
 			return nil, err
 		}
-		return JSONBPathQueryFirst{Info: info, Plan: plan, Args: args, WrittenCount: call.count, WrittenSlots: slots, Labels: labels, Variadic: raw.Variadic, Timezone: timezone}, nil
+		return JSONBPathQueryFirst{
+			Info:         info,
+			Plan:         plan,
+			Args:         args,
+			WrittenCount: call.count,
+			WrittenSlots: slots,
+			Labels:       labels,
+			Variadic:     raw.Variadic,
+			Timezone:     timezone,
+		}, nil
 	case "jsonb_path_query":
 		plan, err := sqltype.BindJSONBPathQuery(b.Type(resultID).Usage(), usages[:]...)
 		if err != nil {
 			return nil, err
 		}
-		return JSONBPathQuery{Info: info, Plan: plan, Args: args, WrittenCount: call.count, WrittenSlots: slots, Labels: labels, Variadic: raw.Variadic, Timezone: timezone}, nil
+		return JSONBPathQuery{
+			Info:         info,
+			Plan:         plan,
+			Args:         args,
+			WrittenCount: call.count,
+			WrittenSlots: slots,
+			Labels:       labels,
+			Variadic:     raw.Variadic,
+			Timezone:     timezone,
+		}, nil
 	}
 	return nil, fmt.Errorf("invalid JSONPath query provider")
 }

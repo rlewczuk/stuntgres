@@ -67,7 +67,13 @@ func replayIndexReady(view catalog.Read, graph dump.Graph, event dump.Event, idx
 // Manual complete-invalid trees use one real valid child. ONLY exclusions use
 // a scratch gap even with saved children. Fresh-local provenance uses the same
 // per-table preparation/completion pair with temporary parent recipes.
-func InvalidDumpEvents(r dump.Resolver, view catalog.Read, graph dump.Graph, indexIndices map[ids.OID]int, captured []table.DumpRelation) (map[ids.OID]InvalidReplay, error) {
+func InvalidDumpEvents(
+	r dump.Resolver,
+	view catalog.Read,
+	graph dump.Graph,
+	indexIndices map[ids.OID]int,
+	captured []table.DumpRelation,
+) (map[ids.OID]InvalidReplay, error) {
 	groups := make(map[ids.ObjectAddress][]*catalog.Relation)
 	for oid := range indexIndices {
 		idx := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})

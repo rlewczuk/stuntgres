@@ -109,7 +109,11 @@ func ConstructPI(ctx context.Context, target string, data *string, explicit bool
 		return Result{}, false, fmt.Errorf("invalid XML processing instruction operands")
 	}
 	if strings.EqualFold(target, "xml") {
-		return Result{}, false, &ConstructError{Message: "invalid XML processing instruction", Detail: "XML processing instruction target name cannot be \"" + target + "\".", PI: true}
+		return Result{}, false, &ConstructError{
+			Message: "invalid XML processing instruction",
+			Detail:  "XML processing instruction target name cannot be \"" + target + "\".",
+			PI:      true,
+		}
 	}
 	if explicit && data == nil {
 		return Result{}, true, nil
@@ -124,7 +128,11 @@ func ConstructPI(ctx context.Context, target string, data *string, explicit bool
 			end := min(len(text), at+4096)
 			for i := at; i < end; i++ {
 				if text[i] == '?' && i+1 < len(text) && text[i+1] == '>' {
-					return Result{}, false, &ConstructError{Message: "invalid XML processing instruction", Detail: "XML processing instruction cannot contain \"?>\".", PI: true}
+					return Result{}, false, &ConstructError{
+						Message: "invalid XML processing instruction",
+						Detail:  "XML processing instruction cannot contain \"?>\".",
+						PI:      true,
+					}
 				}
 			}
 			at = end

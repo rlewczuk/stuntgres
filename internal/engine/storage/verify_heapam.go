@@ -52,7 +52,10 @@ func VerifyHeapam(ctx context.Context, input HeapVerification, stop bool) ([]Hea
 			}
 			before := len(findings)
 			add := func(attribute int32, reason string) {
-				findings = append(findings, HeapFinding{Row: row.Row, Version: row.Version, Attribute: attribute, Message: fmt.Sprintf("logical row %d version %d: %s", row.Row, row.Version, reason)})
+				findings = append(
+					findings,
+					HeapFinding{Row: row.Row, Version: row.Version, Attribute: attribute, Message: fmt.Sprintf("logical row %d version %d: %s", row.Row, row.Version, reason)},
+				)
 			}
 			if row.Row == 0 {
 				add(0, "row identity is zero")

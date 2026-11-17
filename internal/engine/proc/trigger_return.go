@@ -23,12 +23,24 @@ func TriggerReturn(shape *sqltype.Descriptor, value sqltype.Value) (sqltype.Valu
 	}
 	const mismatch = "returned row structure does not match the structure of the triggering table"
 	if value.CompositeLen() != shape.CompositeLen() {
-		return failure(mismatch, fmt.Sprintf("Number of returned columns (%d) does not match expected column count (%d).", value.CompositeLen(), shape.CompositeLen()))
+		return failure(
+			mismatch,
+			fmt.Sprintf("Number of returned columns (%d) does not match expected column count (%d).", value.CompositeLen(), shape.CompositeLen()),
+		)
 	}
 	for i := range shape.CompositeLen() {
 		got, want := value.Type().BaseType().CompositeMember(i).Usage, shape.CompositeMember(i).Usage
 		if got.Type.ID() != want.Type.ID() || want.Typmod >= 0 && got.Typmod != want.Typmod {
-			return failure(mismatch, fmt.Sprintf("Returned type %s does not match expected type %s in column %q (position %d).", got.Type.DiagnosticName(), want.Type.DiagnosticName(), shape.CompositeMember(i).Name, i+1))
+			return failure(
+				mismatch,
+				fmt.Sprintf(
+					"Returned type %s does not match expected type %s in column %q (position %d).",
+					got.Type.DiagnosticName(),
+					want.Type.DiagnosticName(),
+					shape.CompositeMember(i).Name,
+					i+1,
+				),
+			)
 		}
 	}
 	if value.Type() == shape {

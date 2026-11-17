@@ -83,7 +83,14 @@ func (p JSONBSetPlan) Evaluate(ctx context.Context, values []Value) (Value, erro
 		if values[2].null {
 			switch treatment.text {
 			case "raise_exception":
-				return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22004", Message: "JSON value must not be null", Detail: `Exception was raised because null_value_treatment is "raise_exception".`, Hint: "To avoid, either change the null_value_treatment argument or ensure that an SQL NULL is not passed."}
+				return Value{}, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22004",
+					Message:             "JSON value must not be null",
+					Detail:              `Exception was raised because null_value_treatment is "raise_exception".`,
+					Hint:                "To avoid, either change the null_value_treatment argument or ensure that an SQL NULL is not passed.",
+				}
 			case "return_target":
 				return values[0], nil
 			case "delete_key":
@@ -247,10 +254,25 @@ func jsonbSetPath(ctx context.Context, root jsonbNode, path Value, replacement j
 	return root, false, ctx.Err()
 }
 
-func jsonbSetLeaf(ctx context.Context, node jsonbNode, index int, exists bool, key string, replacement jsonbNode, mode jsonbMutationMode, workClass workadmission.Class) (jsonbNode, error) {
+func jsonbSetLeaf(
+	ctx context.Context,
+	node jsonbNode,
+	index int,
+	exists bool,
+	key string,
+	replacement jsonbNode,
+	mode jsonbMutationMode,
+	workClass workadmission.Class,
+) (jsonbNode, error) {
 	if mode == jsonbInsertBefore || mode == jsonbInsertAfter {
 		if node.kind == jsonbObject && exists {
-			return jsonbNode{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "cannot replace existing key", Hint: "Try using the function jsonb_set to replace key value."}
+			return jsonbNode{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             "cannot replace existing key",
+				Hint:                "Try using the function jsonb_set to replace key value.",
+			}
 		}
 		if node.kind == jsonbArray && exists && mode == jsonbInsertAfter {
 			index++

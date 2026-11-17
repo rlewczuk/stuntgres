@@ -90,7 +90,18 @@ func captureInfoViews(in Input) ([][]sqltype.Value, error) {
 			}
 			return "NO"
 		}
-		texts := [10]string{in.Runtime.DatabaseName(), namespace.Name(), relation.Name(), definition, check, yes(facts.Events&20 == 20), yes(facts.Events&8 != 0), yes(facts.Triggers&4 != 0), yes(facts.Triggers&16 != 0), yes(facts.Triggers&8 != 0)}
+		texts := [10]string{
+			in.Runtime.DatabaseName(),
+			namespace.Name(),
+			relation.Name(),
+			definition,
+			check,
+			yes(facts.Events&20 == 20),
+			yes(facts.Events&8 != 0),
+			yes(facts.Triggers&4 != 0),
+			yes(facts.Triggers&16 != 0),
+			yes(facts.Triggers&8 != 0),
+		}
 		row := make([]sqltype.Value, 10)
 		for i, text := range texts {
 			typ := in.Source.Columns[i].Usage.Type

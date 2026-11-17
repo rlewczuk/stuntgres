@@ -16,7 +16,15 @@ func (c *Journal) RecordRowShapes(shapes map[ids.ObjectAddress]storage.RowShape,
 	for a, rowShape := range shapes {
 		shape, exists := c.Storage[a]
 		if !exists {
-			shape = StorageChange{Original: rowShape.Original, Root: rowShape.Root, Ends: rowShape.ObservedEnds, ObservedVisibility: rowShape.ObservedVisibility, ObservedAuxiliary: rowShape.ObservedAuxiliary, PreservesVisibility: rowShape.PreservesVisibility, Generation: rowShape.Generation}
+			shape = StorageChange{
+				Original:            rowShape.Original,
+				Root:                rowShape.Root,
+				Ends:                rowShape.ObservedEnds,
+				ObservedVisibility:  rowShape.ObservedVisibility,
+				ObservedAuxiliary:   rowShape.ObservedAuxiliary,
+				PreservesVisibility: rowShape.PreservesVisibility,
+				Generation:          rowShape.Generation,
+			}
 		} else if shape.Replacement == shape.Original {
 			shape.PreservesVisibility = rowShape.PreservesVisibility
 			if rowShape.PreservesVisibility {

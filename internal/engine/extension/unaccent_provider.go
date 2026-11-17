@@ -35,7 +35,12 @@ func (p *UnaccentProvider) validateRecipe(v catalog.Read, d *catalog.Extension) 
 			return invalid()
 		}
 	}
-	signatures := [4]catalog.ProcedureSignature{catalog.UnaccentDictionarySignature, catalog.UnaccentTextSignature, catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}
+	signatures := [4]catalog.ProcedureSignature{
+		catalog.UnaccentDictionarySignature,
+		catalog.UnaccentTextSignature,
+		catalog.UnaccentInitSignature,
+		catalog.UnaccentLexizeSignature,
+	}
 	for i, signature := range signatures {
 		proc, ok := v.Procedure(d.Members[i])
 		if !ok || proc.Signature != signature || proc.Implementation != p {
@@ -71,7 +76,12 @@ func unaccentProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		return id, false
 	}
 	id.name = "unaccent"
-	id.signature = []catalog.ProcedureSignature{catalog.UnaccentDictionarySignature, catalog.UnaccentTextSignature, catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}[in.slot]
+	id.signature = []catalog.ProcedureSignature{
+		catalog.UnaccentDictionarySignature,
+		catalog.UnaccentTextSignature,
+		catalog.UnaccentInitSignature,
+		catalog.UnaccentLexizeSignature,
+	}[in.slot]
 	id.result, id.volatility = 25, expr.Stable
 	if in.slot >= 2 {
 		id.result, id.volatility, id.strict = 2281, expr.Volatile, false

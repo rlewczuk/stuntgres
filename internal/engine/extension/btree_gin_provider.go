@@ -15,7 +15,13 @@ type btreeGinProvider struct{ identity byte }
 var StockBtreeGin = &btreeGinProvider{}
 
 func (*btreeGinProvider) Control() catalog.ExtensionControl {
-	return catalog.ExtensionControl{Version: "1.3", Superuser: true, Trusted: true, Relocatable: true, Comment: new("support for indexing common datatypes in GIN")}
+	return catalog.ExtensionControl{
+		Version:     "1.3",
+		Superuser:   true,
+		Trusted:     true,
+		Relocatable: true,
+		Comment:     new("support for indexing common datatypes in GIN"),
+	}
 }
 func (*btreeGinProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.3"}}
@@ -220,7 +226,13 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (btreeGinBi
 		return invalid()
 	}
 	installation := c.Origin.Installation
-	if installation.Implementation != StockBtreeGin || installation.Provider != "btree_gin" || installation.Version != "1.3" || len(installation.Members) != btreeGinMemberCount || c.Method != 2742 || c.StorageType != 0 || !c.Default {
+	if installation.Implementation != StockBtreeGin ||
+		installation.Provider != "btree_gin" ||
+		installation.Version != "1.3" ||
+		len(installation.Members) != btreeGinMemberCount ||
+		c.Method != 2742 ||
+		c.StorageType != 0 ||
+		!c.Default {
 		return invalid()
 	}
 	column := (c.Origin.Declaration - btreeGinRoutineCount - 1) / 2
@@ -238,7 +250,11 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (btreeGinBi
 	routines := spec.supportRoutines(installation.Members)
 	for i, expected := range routines {
 		support, ok := v.FamilySupport(c.Family, c.InputType, c.InputType, int16(i+1))
-		if !ok || support.Function != expected || support.InternalOwner != spec.memberOwner(c.Address(), i+1, true) || support.Revision() == 0 || !support.CatalogVisible {
+		if !ok ||
+			support.Function != expected ||
+			support.InternalOwner != spec.memberOwner(c.Address(), i+1, true) ||
+			support.Revision() == 0 ||
+			!support.CatalogVisible {
 			return invalid()
 		}
 		procedure, ok := v.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: expected})
@@ -263,7 +279,12 @@ func BtreeGinClassBindings(v catalog.Read, c *catalog.OperatorClass) (btreeGinBi
 	}
 	for i, expected := range spec.operators {
 		member, ok := v.FamilyOperator(c.Family, spec.search, spec.search, int16(i+1), 's')
-		if !ok || member.Operator != expected || member.Method != c.Method || member.SortFamily != 0 || member.InternalOwner != spec.memberOwner(c.Address(), i+1, false) || member.Revision() == 0 {
+		if !ok ||
+			member.Operator != expected ||
+			member.Method != c.Method ||
+			member.SortFamily != 0 ||
+			member.InternalOwner != spec.memberOwner(c.Address(), i+1, false) ||
+			member.Revision() == 0 {
 			return invalid()
 		}
 	}
@@ -283,7 +304,18 @@ func btreeGinProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	member := btreeGinRoutines[in.slot]
 	id.name, id.signature, id.result = member.name, member.signature, member.result
-	if in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.AccessMethod != catalog.NoAccessMethod || in.p.BrinSupport != 0 || in.p.PLHandler != catalog.NoPLHandler || in.p.Language != (ids.ObjectAddress{}) || in.p.DeclarationBody != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/btree_gin", HasBinary: true}) {
+	if in.p.Host != nil ||
+		in.p.HostHandler != nil ||
+		in.p.HostConversion != nil ||
+		in.p.AccessMethod != catalog.NoAccessMethod ||
+		in.p.BrinSupport != 0 ||
+		in.p.PLHandler != catalog.NoPLHandler ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.DeclarationBody != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != nil ||
+		in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: 'u'}) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/btree_gin", HasBinary: true}) {
 		return id, false
 	}
 	return id, true

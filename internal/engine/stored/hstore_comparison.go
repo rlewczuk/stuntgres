@@ -84,15 +84,35 @@ func hstoreComparisonCaptureOf(node expr.Expr) (hstoreComparisonCapture, bool) {
 
 // The reference is already mapped. The scoped callback supplies the mapped
 // ORIGINAL; current descriptors are used only to validate destination authority.
-func remapHstoreComparisonRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, capture hstoreComparisonCapture, typ func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapHstoreComparisonRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	capture hstoreComparisonCapture,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	owner := view.CatalogOwner()
-	if owner == nil || capture.ref.Domain() != owner.Domain || capture.ref.Epoch != view.Epoch() || capture.ref.Address.ClassID != ids.ProcedureClassID || capture.ref.Address.SubID != 0 {
+	if owner == nil ||
+		capture.ref.Domain() != owner.Domain ||
+		capture.ref.Epoch != view.Epoch() ||
+		capture.ref.Address.ClassID != ids.ProcedureClassID ||
+		capture.ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid captured hstore comparison reference")
 	}
 	if !capture.left.IsHstore() || capture.left != capture.right && capture.name != "hstore_hash_extended" {
 		return fmt.Errorf("stuntgres: invalid captured hstore comparison operands")
 	}
-	if captured == nil || original == nil || captured.Revision() == 0 || captured.Revision() != original.Revision() || captured.Implementation != extension.StockHstore || captured.Signature != hstoreCaptureSignature(capture) || captured.Result != ids.OID(capture.result) || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Builtin != nil {
+	if captured == nil ||
+		original == nil ||
+		captured.Revision() == 0 ||
+		captured.Revision() != original.Revision() ||
+		captured.Implementation != extension.StockHstore ||
+		captured.Signature != hstoreCaptureSignature(capture) ||
+		captured.Result != ids.OID(capture.result) ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Builtin != nil {
 		return fmt.Errorf("stuntgres: invalid captured hstore comparison declaration")
 	}
 	sameTypeGeneration := capture.left == typ(capture.left)
@@ -121,7 +141,14 @@ func currentHstoreComparisonProcedure(view catalog.Read, original *catalog.Proce
 	if err != nil {
 		return nil, err
 	}
-	if current.Implementation != extension.StockHstore || symbol != capture.name || current.Signature != hstoreCaptureSignature(capture) || current.Result != ids.OID(capture.result) || current.RoutineKind != catalog.FunctionRoutine || !current.Strict || current.Volatility != expr.Immutable || current.Builtin != nil {
+	if current.Implementation != extension.StockHstore ||
+		symbol != capture.name ||
+		current.Signature != hstoreCaptureSignature(capture) ||
+		current.Result != ids.OID(capture.result) ||
+		current.RoutineKind != catalog.FunctionRoutine ||
+		!current.Strict ||
+		current.Volatility != expr.Immutable ||
+		current.Builtin != nil {
 		return nil, fmt.Errorf("stuntgres: invalid mapped hstore comparison declaration")
 	}
 	installation, exists := catalog.OriginInstallation(current)

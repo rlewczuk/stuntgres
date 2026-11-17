@@ -235,14 +235,22 @@ func bindDeparse(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
-			args[i], err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: u, Plan: plan, Planned: true, PreserveProperties: true})
+			args[i], err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: u, Plan: plan, Planned: true, PreserveProperties: true},
+			)
 			if err != nil {
 				return nil, err
 			}
 		}
 		properties = expr.MergeProperties(properties, args[i].Properties())
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, properties), CatalogRoutineProvider, name, deparseSignatures[signature].Args...)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Text).Usage(), raw.Pos, properties),
+		CatalogRoutineProvider,
+		name,
+		deparseSignatures[signature].Args...,
+	)
 	if err != nil {
 		return nil, err
 	}

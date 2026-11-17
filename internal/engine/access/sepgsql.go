@@ -72,7 +72,13 @@ func (v View) SepgsqlSearch(address ids.ObjectAddress, abort bool) (bool, error)
 	if _, err := v.Object(v.Ref(address)); err != nil {
 		return false, err
 	}
-	allowed, err := v.SepgsqlDecision(v.SepgsqlContext(address), "db_schema", catalog.SepgsqlObjectKey(v.Catalog, v.Catalog.Get(address), 0), sepgsql.Permission("db_schema", "search"), abort)
+	allowed, err := v.SepgsqlDecision(
+		v.SepgsqlContext(address),
+		"db_schema",
+		catalog.SepgsqlObjectKey(v.Catalog, v.Catalog.Get(address), 0),
+		sepgsql.Permission("db_schema", "search"),
+		abort,
+	)
 	if err == nil {
 		err = v.observeSepgsql(address, "db_schema", sepgsql.Permission("db_schema", "search"))
 	}
@@ -143,7 +149,13 @@ func sepgsqlRelationMask(class string, privileges authorization.Privileges) sepg
 	for _, p := range [...]struct {
 		sql authorization.Privileges
 		mac string
-	}{{authorization.SelectPrivilege, "select"}, {authorization.InsertPrivilege, "insert"}, {authorization.UpdatePrivilege, "update"}, {authorization.DeletePrivilege, "delete"}, {authorization.TruncatePrivilege, "truncate"}} {
+	}{
+		{authorization.SelectPrivilege, "select"},
+		{authorization.InsertPrivilege, "insert"},
+		{authorization.UpdatePrivilege, "update"},
+		{authorization.DeletePrivilege, "delete"},
+		{authorization.TruncatePrivilege, "truncate"},
+	} {
 		if privileges&p.sql != 0 {
 			mask |= sepgsql.Permission(class, p.mac)
 		}
@@ -167,8 +179,16 @@ func (v View) SepgsqlColumns(relation *catalog.Relation, privileges authorizatio
 
 // Keep the original selected names across the entire closure. Mapping one
 // demanded column at a time avoids allocating a remapped slice for every child.
-func (v View) sepgsqlColumns(selected, relation *catalog.Relation, privileges authorization.Privileges, indices []int, system []int32, inherit, wholeRow bool) error {
-	if relation.RelationKind == catalog.CatalogRelation && privileges&(authorization.InsertPrivilege|authorization.UpdatePrivilege|authorization.DeletePrivilege) != 0 && !v.Sepgsql.Policy.Permissive(v.Sepgsql.Subject) {
+func (v View) sepgsqlColumns(
+	selected, relation *catalog.Relation,
+	privileges authorization.Privileges,
+	indices []int,
+	system []int32,
+	inherit, wholeRow bool,
+) error {
+	if relation.RelationKind == catalog.CatalogRelation &&
+		privileges&(authorization.InsertPrivilege|authorization.UpdatePrivilege|authorization.DeletePrivilege) != 0 &&
+		!v.Sepgsql.Policy.Permissive(v.Sepgsql.Subject) {
 		return sqlstate.New("42501", "SELinux: hardwired security policy violation")
 	}
 	if err := v.SepgsqlCheck(relation.Address(), sepgsqlRelationMask(catalog.SepgsqlClass(relation, 0), privileges)); err != nil {
@@ -247,7 +267,9 @@ func (v View) sepgsqlRelations(relation *catalog.Relation, mask sepgsql.Mask, in
 	if v.Sepgsql.Policy == nil || mask == 0 {
 		return nil
 	}
-	if relation.RelationKind == catalog.CatalogRelation && mask&(sepgsql.Permission("db_table", "insert")|sepgsql.Permission("db_table", "update")|sepgsql.Permission("db_table", "delete")) != 0 && !v.Sepgsql.Policy.Permissive(v.Sepgsql.Subject) {
+	if relation.RelationKind == catalog.CatalogRelation &&
+		mask&(sepgsql.Permission("db_table", "insert")|sepgsql.Permission("db_table", "update")|sepgsql.Permission("db_table", "delete")) != 0 &&
+		!v.Sepgsql.Policy.Permissive(v.Sepgsql.Subject) {
 		return sqlstate.New("42501", "SELinux: hardwired security policy violation")
 	}
 	if err := v.SepgsqlCheck(relation.Address(), mask); err != nil {

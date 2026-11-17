@@ -32,7 +32,10 @@ func LookupClass(h KeyHost, auth ddl.Authority, raw parser.ObjectName, methodOID
 			}
 		}
 	}
-	return sqltype.IndexClass{}, sqlstate.New("42704", fmt.Sprintf(`operator class "%s" does not exist for access method "%s"`, catalog.ObjectNameText(raw), method.Name()))
+	return sqltype.IndexClass{}, sqlstate.New(
+		"42704",
+		fmt.Sprintf(`operator class "%s" does not exist for access method "%s"`, catalog.ObjectNameText(raw), method.Name()),
+	)
 }
 
 // DefaultClassDiagnostic presents a propagated exact ambiguity through the
@@ -197,7 +200,13 @@ func validateSystemKey(h KeyHost, auth ddl.Authority, raw parser.IndexKey, metho
 // BindAttributes binds the key and INCLUDE columns of s on parent: the index
 // definition without its predicate, the index columns, their attribute
 // numbers and the name lookup.
-func BindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, parent *catalog.Relation, s *parser.CreateIndex) (*catalog.IndexDefinition, []catalog.Column, []int32, map[string]int, error) {
+func BindAttributes(
+	h Host,
+	auth ddl.Authority,
+	input sqltype.InputEnvironment,
+	parent *catalog.Relation,
+	s *parser.CreateIndex,
+) (*catalog.IndexDefinition, []catalog.Column, []int32, map[string]int, error) {
 	method, ok := h.AccessView(auth).Catalog.LookupAccessMethod(s.Method)
 	if !ok {
 		return nil, nil, nil, nil, fmt.Errorf("stuntgres: unknown index method identity")
@@ -212,9 +221,27 @@ func BindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 	return bindAttributes(h, auth, input, parent, s, method, physical, nil)
 }
 
-func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, parent *catalog.Relation, s *parser.CreateIndex, method *catalog.AccessMethod, physical catalog.IndexMethod, transformed []ExpressionTransform) (*catalog.IndexDefinition, []catalog.Column, []int32, map[string]int, error) {
+func bindAttributes(
+	h Host,
+	auth ddl.Authority,
+	input sqltype.InputEnvironment,
+	parent *catalog.Relation,
+	s *parser.CreateIndex,
+	method *catalog.AccessMethod,
+	physical catalog.IndexMethod,
+	transformed []ExpressionTransform,
+) (*catalog.IndexDefinition, []catalog.Column, []int32, map[string]int, error) {
 	total := len(s.Keys) + len(s.Include)
-	d := &catalog.IndexDefinition{Method: physical, MethodOID: method.Address().ObjectID, Parent: parent.Address(), Keys: make([]catalog.IndexKey, len(s.Keys)), Include: make([]int32, len(s.Include)), Ready: true, Valid: true, Live: true}
+	d := &catalog.IndexDefinition{
+		Method:    physical,
+		MethodOID: method.Address().ObjectID,
+		Parent:    parent.Address(),
+		Keys:      make([]catalog.IndexKey, len(s.Keys)),
+		Include:   make([]int32, len(s.Include)),
+		Ready:     true,
+		Valid:     true,
+		Live:      true,
+	}
 	columns := make([]catalog.Column, total)
 	attributes := make([]int32, total)
 	lookup := make(map[string]int, total)
@@ -272,7 +299,13 @@ func bindAttributes(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 				} else if err := validateSystemKey(h, auth, raw, d.MethodOID); err != nil {
 					return fail(err)
 				}
-				if !included && (d.Method == catalog.HashMethod || d.Method == catalog.BrinMethod || d.Method == catalog.GistMethod || d.Method == catalog.SpgistMethod || d.Method == catalog.BloomMethod || d.Method == catalog.GinMethod) {
+				if !included &&
+					(d.Method == catalog.HashMethod ||
+						d.Method == catalog.BrinMethod ||
+						d.Method == catalog.GistMethod ||
+						d.Method == catalog.SpgistMethod ||
+						d.Method == catalog.BloomMethod ||
+						d.Method == catalog.GinMethod) {
 					if err := validateUnorderedKeyDirection(raw, method.Name()); err != nil {
 						return fail(err)
 					}

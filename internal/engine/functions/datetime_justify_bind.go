@@ -48,7 +48,12 @@ func bindDatetimeJustify(b Binder, raw parser.FunctionExpr, visible bool) (expr.
 	if err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(target.Usage(), raw.Pos, arg.Properties()), DatetimeRoutineProvider, raw.Name.Parts[len(raw.Name.Parts)-1].Text, sqltype.Interval)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(target.Usage(), raw.Pos, arg.Properties()),
+		DatetimeRoutineProvider,
+		raw.Name.Parts[len(raw.Name.Parts)-1].Text,
+		sqltype.Interval,
+	)
 	if err != nil {
 		return nil, err
 	}

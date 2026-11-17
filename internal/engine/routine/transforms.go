@@ -14,7 +14,12 @@ import (
 
 // Transform-only types deliberately bypass formal/result type USAGE. The
 // language admission has already run; matching pairs must already exist.
-func admitRoutineTransforms(h DDLHost, auth ddl.Authority, s *parser.CreateFunction, language *catalog.Language) (*catalog.RoutineTransforms, *catalog.RoutineTransformTypes, error) {
+func admitRoutineTransforms(
+	h DDLHost,
+	auth ddl.Authority,
+	s *parser.CreateFunction,
+	language *catalog.Language,
+) (*catalog.RoutineTransforms, *catalog.RoutineTransformTypes, error) {
 	var clause *parser.RoutineTransformClause
 	for _, attribute := range s.Attributes {
 		if attribute.Kind != parser.RoutineAttributeKindTransform {

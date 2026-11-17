@@ -24,7 +24,10 @@ type EffectiveTable struct {
 }
 
 func IsPublishable(v catalog.Read, r *catalog.Relation) bool {
-	if r == nil || r.Address().ObjectID < 16384 || (r.RelationKind != catalog.TableRelation && r.RelationKind != catalog.PartitionedRelation) || table.EffectivePersistence(v, r) != "logged" {
+	if r == nil ||
+		r.Address().ObjectID < 16384 ||
+		(r.RelationKind != catalog.TableRelation && r.RelationKind != catalog.PartitionedRelation) ||
+		table.EffectivePersistence(v, r) != "logged" {
 		return false
 	}
 	ns, ok := v.Namespace(r.Namespace())

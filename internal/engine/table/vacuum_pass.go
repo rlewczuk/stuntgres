@@ -40,7 +40,12 @@ type VacuumCapture struct {
 // records those roots. The final preflight counts existing roots without
 // allocating a second map; only a stale capture needs a fresh manifest.
 // Caller holds Engine.mu.
-func (c *VacuumCapture) CaptureIndexesLocked(owner *catalog.Owner, roots map[ids.ObjectAddress]*storage.IndexRoot, collect bool, factory index.CapturedMethodFactory) error {
+func (c *VacuumCapture) CaptureIndexesLocked(
+	owner *catalog.Owner,
+	roots map[ids.ObjectAddress]*storage.IndexRoot,
+	collect bool,
+	factory index.CapturedMethodFactory,
+) error {
 	c.Attached, c.IndexCount = 0, 0
 	view := catalog.NewRead(owner, c.Catalog)
 	for a, descriptor := range view.Descriptors() {
@@ -96,7 +101,17 @@ func (c *VacuumCapture) CaptureIndexesLocked(owner *catalog.Owner, roots map[ids
 // rewrites the catalog also needs the same catalog state. Caller holds
 // Engine.mu.
 func (c VacuumCapture) SameLocked(current VacuumCapture, store *storage.Store, rewritesCatalog bool) bool {
-	same := storage.SameVersionRoot(current.Rows, c.Rows) && current.Ends == c.Ends && current.Retained == c.Retained && current.Discarded == c.Discarded && current.Headers == c.Headers && current.Generation == c.Generation && current.Retire == c.Retire && current.Cutoff >= c.Cutoff && current.Attached == c.Attached && current.IndexCount == c.IndexCount && store.IndexRootsCurrent(c.Indexes)
+	same := storage.SameVersionRoot(current.Rows, c.Rows) &&
+		current.Ends == c.Ends &&
+		current.Retained == c.Retained &&
+		current.Discarded == c.Discarded &&
+		current.Headers == c.Headers &&
+		current.Generation == c.Generation &&
+		current.Retire == c.Retire &&
+		current.Cutoff >= c.Cutoff &&
+		current.Attached == c.Attached &&
+		current.IndexCount == c.IndexCount &&
+		store.IndexRootsCurrent(c.Indexes)
 	same = same && current.Visibility == c.Visibility
 	same = same && current.Auxiliary == c.Auxiliary
 	if rewritesCatalog && current.Catalog != c.Catalog {
@@ -153,11 +168,23 @@ func PrepareVacuumPass(ctx context.Context, c VacuumCapture, store *storage.Rela
 			return VacuumPass{}, err
 		}
 	}
-	candidate, err = storage.MaintainHeapHistory(ctx, candidate, storage.Relation{Versions: c.Rows, Ends: c.Ends, Retained: c.Retained, Discarded: c.Discarded, Headers: c.Headers}, c.Frontier, c.Retire, c.Attached != 0, c.KeepDead)
+	candidate, err = storage.MaintainHeapHistory(
+		ctx,
+		candidate,
+		storage.Relation{Versions: c.Rows, Ends: c.Ends, Retained: c.Retained, Discarded: c.Discarded, Headers: c.Headers},
+		c.Frontier,
+		c.Retire,
+		c.Attached != 0,
+		c.KeepDead,
+	)
 	if err != nil {
 		return VacuumPass{}, err
 	}
-	changed := !storage.SameVersionRoot(candidate.Versions, c.Rows) || candidate.Ends != c.Ends || candidate.Retained != c.Retained || candidate.Discarded != c.Discarded || candidate.Headers != c.Headers
+	changed := !storage.SameVersionRoot(candidate.Versions, c.Rows) ||
+		candidate.Ends != c.Ends ||
+		candidate.Retained != c.Retained ||
+		candidate.Discarded != c.Discarded ||
+		candidate.Headers != c.Headers
 	auxiliary, err := storage.VacuumForks(ctx, c.Auxiliary, candidate.Versions)
 	if err != nil {
 		return VacuumPass{}, err
@@ -219,14 +246,29 @@ func PrepareVacuumPass(ctx context.Context, c VacuumCapture, store *storage.Rela
 func VacuumReport(view catalog.Read, d *catalog.Relation, c storage.VacuumCandidate) string {
 	ns, _ := view.Namespace(d.Namespace())
 	qualified := catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(d.Name())
-	return fmt.Sprintf("vacuuming %s (native logical storage): %d live rows, %d retained dead versions, %d dead versions removed, %d versions frozen", qualified, c.Live, c.Dead, c.Removed, c.Frozen)
+	return fmt.Sprintf(
+		"vacuuming %s (native logical storage): %d live rows, %d retained dead versions, %d dead versions removed, %d versions frozen",
+		qualified,
+		c.Live,
+		c.Dead,
+		c.Removed,
+		c.Frozen,
+	)
 }
 
 // VacuumFullReport reports genuine native rewrite facts, not physical file I/O.
 func VacuumFullReport(view catalog.Read, d *catalog.Relation, c storage.VacuumCandidate, indexes int64) string {
 	ns, _ := view.Namespace(d.Namespace())
 	qualified := catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(d.Name())
-	return fmt.Sprintf("rewriting %s (native logical storage): %d live rows, %d retained dead versions, %d dead versions removed, %d versions frozen, %d indexes rebuilt", qualified, c.Live, c.Dead, c.Removed, c.Frozen, indexes)
+	return fmt.Sprintf(
+		"rewriting %s (native logical storage): %d live rows, %d retained dead versions, %d dead versions removed, %d versions frozen, %d indexes rebuilt",
+		qualified,
+		c.Live,
+		c.Dead,
+		c.Removed,
+		c.Frozen,
+		indexes,
+	)
 }
 
 // DatabaseFrozenXIDLocked is the database frozen-XID bound: cutoff clamped by

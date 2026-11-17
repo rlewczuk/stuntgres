@@ -49,7 +49,11 @@ func coverageComplete(r coverageReader, index *catalog.Relation) bool {
 				continue
 			}
 			candidate, ok := r.LiveDescriptor(address).(*catalog.Relation)
-			if ok && candidate.SQLIndex != nil && candidate.SQLIndex.PartitionParent == index.Address() && candidate.SQLIndex.Parent == child && candidate.SQLIndex.Valid {
+			if ok &&
+				candidate.SQLIndex != nil &&
+				candidate.SQLIndex.PartitionParent == index.Address() &&
+				candidate.SQLIndex.Parent == child &&
+				candidate.SQLIndex.Valid {
 				found = true
 				break
 			}
@@ -63,7 +67,13 @@ func coverageComplete(r coverageReader, index *catalog.Relation) bool {
 
 func PartitionIndexAttachCheck(ctx context.Context, view catalog.Read, parent, child *catalog.Relation) error {
 	diagnostic := func(code, detail string) error {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: fmt.Sprintf(`cannot attach index "%s" as a partition of index "%s"`, child.Name(), parent.Name()), Detail: detail}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                code,
+			Message:             fmt.Sprintf(`cannot attach index "%s" as a partition of index "%s"`, child.Name(), parent.Name()),
+			Detail:              detail,
+		}
 	}
 	table := view.MustRelation(parent.SQLIndex.Parent)
 	childTable := view.MustRelation(child.SQLIndex.Parent)
@@ -72,7 +82,11 @@ func PartitionIndexAttachCheck(ctx context.Context, view catalog.Read, parent, c
 	}
 	for _, descriptor := range view.Descriptors() {
 		index, ok := descriptor.(*catalog.Relation)
-		if ok && index.SQLIndex != nil && index.Address() != child.Address() && index.SQLIndex.PartitionParent == parent.Address() && index.SQLIndex.Parent == childTable.Address() {
+		if ok &&
+			index.SQLIndex != nil &&
+			index.Address() != child.Address() &&
+			index.SQLIndex.PartitionParent == parent.Address() &&
+			index.SQLIndex.Parent == childTable.Address() {
 			return diagnostic("55000", fmt.Sprintf(`Another index is already attached for partition "%s".`, childTable.Name()))
 		}
 	}
@@ -95,12 +109,25 @@ func PartitionIndexAttachCheck(ctx context.Context, view catalog.Read, parent, c
 	}
 	if parent.SQLIndex.Constraint != nil {
 		if child.SQLIndex.Constraint == nil || child.SQLIndex.Constraint.Kind != parent.SQLIndex.Constraint.Kind {
-			return diagnostic("42P17", fmt.Sprintf(`The index "%s" belongs to a constraint in table "%s" but no constraint exists for index "%s".`, parent.Name(), table.Name(), child.Name()))
+			return diagnostic(
+				"42P17",
+				fmt.Sprintf(`The index "%s" belongs to a constraint in table "%s" but no constraint exists for index "%s".`, parent.Name(), table.Name(), child.Name()),
+			)
 		}
 		if parent.SQLIndex.Constraint.Primary {
 			for _, key := range child.SQLIndex.Keys {
 				if childTable.Columns[childTable.IndexForAttribute(key.Attribute)].Nullable {
-					return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P16", Message: "invalid primary key definition", Detail: fmt.Sprintf(`Column "%s" of relation "%s" is not marked NOT NULL.`, childTable.Columns[childTable.IndexForAttribute(key.Attribute)].Name, childTable.Name())}
+					return &sqlstate.Error{
+						Severity:            "ERROR",
+						SeverityUnlocalized: "ERROR",
+						Code:                "42P16",
+						Message:             "invalid primary key definition",
+						Detail: fmt.Sprintf(
+							`Column "%s" of relation "%s" is not marked NOT NULL.`,
+							childTable.Columns[childTable.IndexForAttribute(key.Attribute)].Name,
+							childTable.Name(),
+						),
+					}
 				}
 			}
 		}
@@ -141,7 +168,11 @@ func ValidatePartitionIndex(view catalog.Read, index, table *catalog.Relation) e
 	}
 	for _, descriptor := range view.Descriptors() {
 		other, ok := descriptor.(*catalog.Relation)
-		if ok && other.Address() != index.Address() && other.SQLIndex != nil && other.SQLIndex.PartitionParent == d.PartitionParent && other.SQLIndex.Parent == table.Address() {
+		if ok &&
+			other.Address() != index.Address() &&
+			other.SQLIndex != nil &&
+			other.SQLIndex.PartitionParent == d.PartitionParent &&
+			other.SQLIndex.Parent == table.Address() {
 			return fmt.Errorf("stuntgres: duplicate partition index ancestry")
 		}
 	}

@@ -38,7 +38,12 @@ type PrepareHost interface {
 	// PrepareConstraintIndexDrop prepares the drop of the indexes whose
 	// constraints actions removed from old, leaving next; nil when there is
 	// none.
-	PrepareConstraintIndexDrop(definition catalog.DefinitionReader, old, next *catalog.Relation, actions []parser.AlterTableAction, prior PreparedDrop) (PreparedDrop, error)
+	PrepareConstraintIndexDrop(
+		definition catalog.DefinitionReader,
+		old, next *catalog.Relation,
+		actions []parser.AlterTableAction,
+		prior PreparedDrop,
+	) (PreparedDrop, error)
 	// PrepareAddedChecks cooks the added CHECK constraints raw of parent.
 	PrepareAddedChecks(definition catalog.DefinitionReader, parent *catalog.Relation, raw []*parser.CheckConstraint) (PreparedAddedChecks, error)
 }

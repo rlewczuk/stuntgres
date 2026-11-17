@@ -103,7 +103,9 @@ func (e SQLJSON) Render() (expr.Rendering, error) {
 		Args:            args,
 		Pieces:          SQLJSONPieces(e.Raw, len(args)),
 		JSONConstructor: true,
-		JSONReturning:   e.Raw.Kind == parser.SQLJSONExprKindJSONArray || e.Raw.Kind == parser.SQLJSONExprKindJSONObject || e.Raw.Kind == parser.SQLJSONExprKindJSONSerialize,
+		JSONReturning: e.Raw.Kind == parser.SQLJSONExprKindJSONArray ||
+			e.Raw.Kind == parser.SQLJSONExprKindJSONObject ||
+			e.Raw.Kind == parser.SQLJSONExprKindJSONSerialize,
 	}, nil
 }
 

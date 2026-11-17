@@ -82,7 +82,15 @@ func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 					return err
 				}
 				derived := &catalog.DerivedIndexKey{Definition: node, Execution: execution, Attributes: destination.Attributes}
-				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &derived.Dependencies}).SQL(h.Context(), view.Catalog, node); err != nil {
+				if _, err := (stored.ScalarRenderer{
+					ACLOutput:    regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+					Owner:        destination,
+					Dependencies: &derived.Dependencies,
+				}).SQL(
+					h.Context(),
+					view.Catalog,
+					node,
+				); err != nil {
 					return err
 				}
 				key.Derived = derived
@@ -99,7 +107,15 @@ func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 				predicate := &catalog.IndexPredicate{Definition: node, Execution: execution, Attributes: destination.Attributes}
 				// The analyzed tree retains external dependencies even when the
 				// execution tree has folded their containing arm away.
-				if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &predicate.Dependencies}).SQL(h.Context(), view.Catalog, node); err != nil {
+				if _, err := (stored.ScalarRenderer{
+					ACLOutput:    regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+					Owner:        destination,
+					Dependencies: &predicate.Dependencies,
+				}).SQL(
+					h.Context(),
+					view.Catalog,
+					node,
+				); err != nil {
 					return err
 				}
 				definition.Predicate = predicate
@@ -122,7 +138,9 @@ func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 				constraints = catalog.ConstraintNames(read, destination.Namespace(), destination)
 			}
 			name := ddl.GeneratedRelationName(destination.Name(), strings.Join(labels, "_"), label, func(name string) bool {
-				return constraints[name] || name == destination.Name() || len(read.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: destination.Namespace(), Name: name})) != 0
+				return constraints[name] ||
+					name == destination.Name() ||
+					len(read.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: destination.Namespace(), Name: name})) != 0
 			})
 			oid, err := h.AllocateOID()
 			if err != nil {
@@ -134,7 +152,14 @@ func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 			}
 			address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid}
 			if old.Constraint != nil && old.Constraint.Kind == catalog.UniqueBackingKind {
-				c := catalog.UniqueConstraint{Name: name, IsLocal: true, Primary: old.Constraint.Primary, NullsNotDistinct: old.NullsNotDistinct, Index: address, Attributes: make([]int32, len(old.Keys))}
+				c := catalog.UniqueConstraint{
+					Name:             name,
+					IsLocal:          true,
+					Primary:          old.Constraint.Primary,
+					NullsNotDistinct: old.NullsNotDistinct,
+					Index:            address,
+					Attributes:       make([]int32, len(old.Keys)),
+				}
 				original := index.UniqueDefinition(in.Source, source)
 				if original == nil {
 					return fmt.Errorf("stuntgres: missing LIKE unique definition")
@@ -185,7 +210,20 @@ func stageLikeIndexes(h Host, auth ddl.Authority, destination *catalog.Relation,
 				columns[i].OriginAttribute = int16(i + 1)
 				lookup[columns[i].Name] = i
 			}
-			cloned := &catalog.Relation{ObjectAddress: address, ObjectNamespace: destination.Namespace(), ObjectName: name, ObjectRevision: revision, Owner: destination.Owner, Columns: columns, Attributes: slices.Clone(source.Attributes), ColumnMeta: catalog.ColumnMetadata{HighWater: source.ColumnMeta.HighWater}, Index: lookup, RelationKind: catalog.IndexRelation, SQLIndex: &definition, StorageOptions: source.StorageOptions}
+			cloned := &catalog.Relation{
+				ObjectAddress:   address,
+				ObjectNamespace: destination.Namespace(),
+				ObjectName:      name,
+				ObjectRevision:  revision,
+				Owner:           destination.Owner,
+				Columns:         columns,
+				Attributes:      slices.Clone(source.Attributes),
+				ColumnMeta:      catalog.ColumnMetadata{HighWater: source.ColumnMeta.HighWater},
+				Index:           lookup,
+				RelationKind:    catalog.IndexRelation,
+				SQLIndex:        &definition,
+				StorageOptions:  source.StorageOptions,
+			}
 			if err := index.CopyColumnStorage(h.StageRead(), destination, cloned); err != nil {
 				return err
 			}

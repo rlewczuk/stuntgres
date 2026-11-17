@@ -10,7 +10,14 @@ import (
 // XMLRowMapping. The scope owns no SQL values, environments or authority.
 type XMLScopeMapping struct{ row XMLRowMapping }
 
-func NewXMLScopeMapping(ctx context.Context, d *Descriptor, kind xml.MappingScopeKind, name string, options xml.RowMappingOptions, schema *xml.MappingSchemaResult) (*XMLScopeMapping, error) {
+func NewXMLScopeMapping(
+	ctx context.Context,
+	d *Descriptor,
+	kind xml.MappingScopeKind,
+	name string,
+	options xml.RowMappingOptions,
+	schema *xml.MappingSchemaResult,
+) (*XMLScopeMapping, error) {
 	if d == nil || d.ID() != XML || !d.Concrete() {
 		return nil, fmt.Errorf("invalid XML mapping result descriptor")
 	}

@@ -11,7 +11,15 @@ import (
 )
 
 // Local duplicate detection precedes merging; LIKE remains a local copy, not an edge.
-func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, b *Binding, columns []catalog.Column, declarations []ColumnDeclaration, likeConstraints []LikeConstraint) ([]catalog.Column, []ColumnDeclaration, []LikeConstraint, error) {
+func describeInheritance(
+	host Host,
+	auth Authority,
+	syntax *parser.CreateTable,
+	b *Binding,
+	columns []catalog.Column,
+	declarations []ColumnDeclaration,
+	likeConstraints []LikeConstraint,
+) ([]catalog.Column, []ColumnDeclaration, []LikeConstraint, error) {
 	if len(syntax.Parents) == 0 {
 		return columns, declarations, likeConstraints, nil
 	}
@@ -69,7 +77,14 @@ func describeInheritance(host Host, auth Authority, syntax *parser.CreateTable, 
 		for sourceSlot, c := range source.Columns {
 			definition, isGenerated := source.ColumnMeta.Generations[source.Attributes[sourceSlot]]
 			if slot, ok := index[c.Name]; ok {
-				host.EmitNotice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`merging multiple inherited definitions of column "%s"`, c.Name)})
+				host.EmitNotice(
+					sqlstate.Error{
+						Severity:            "NOTICE",
+						SeverityUnlocalized: "NOTICE",
+						Code:                "00000",
+						Message:             fmt.Sprintf(`merging multiple inherited definitions of column "%s"`, c.Name),
+					},
+				)
 				if err := InheritanceColumnConflict(auth.ReadCatalog(), merged[slot], c, false); err != nil {
 					return nil, nil, nil, err
 				}

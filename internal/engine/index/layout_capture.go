@@ -38,7 +38,9 @@ func CaptureLayouts(in LayoutCaptureInput) ([]LayoutCapture, error) {
 		if lineage.TargetParent.Address() != parent.Address() {
 			continue
 		}
-		if lineage.Target.SQLIndex.Parent != parent.Address() || !layoutInputsUnchanged(lineage.Source, lineage.SourceParent, lineage.TargetParent) || !layoutInputsUnchanged(lineage.Target, lineage.TargetParent, parent) {
+		if lineage.Target.SQLIndex.Parent != parent.Address() ||
+			!layoutInputsUnchanged(lineage.Source, lineage.SourceParent, lineage.TargetParent) ||
+			!layoutInputsUnchanged(lineage.Target, lineage.TargetParent, parent) {
 			return nil, ids.ErrCatalogReplaced
 		}
 		target, ok := in.Target.Relation(address)
@@ -69,7 +71,13 @@ func CaptureLayouts(in LayoutCaptureInput) ([]LayoutCapture, error) {
 					break
 				}
 			}
-			if !ok || !SameIndexKeySemantics(source, lineage.Source) || sourceStore == nil || current != sourceStore.IndexIdentity() || current.Generation != sourceStore.Generation || current.Ends != sourceStore.Ends || len(current.Versions) != len(sourceStore.Versions) {
+			if !ok ||
+				!SameIndexKeySemantics(source, lineage.Source) ||
+				sourceStore == nil ||
+				current != sourceStore.IndexIdentity() ||
+				current.Generation != sourceStore.Generation ||
+				current.Ends != sourceStore.Ends ||
+				len(current.Versions) != len(sourceStore.Versions) {
 				return nil, ids.ErrCatalogReplaced
 			}
 		}

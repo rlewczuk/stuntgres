@@ -188,7 +188,32 @@ func (w *englishWord) step1b() {
 }
 
 func (w *englishWord) step2() {
-	s := w.suffix("ization", "ational", "fulness", "ousness", "iveness", "tional", "biliti", "lessli", "entli", "ation", "alism", "aliti", "ousli", "iviti", "fulli", "enci", "anci", "abli", "izer", "ator", "alli", "bli", "ogi", "li")
+	s := w.suffix(
+		"ization",
+		"ational",
+		"fulness",
+		"ousness",
+		"iveness",
+		"tional",
+		"biliti",
+		"lessli",
+		"entli",
+		"ation",
+		"alism",
+		"aliti",
+		"ousli",
+		"iviti",
+		"fulli",
+		"enci",
+		"anci",
+		"abli",
+		"izer",
+		"ator",
+		"alli",
+		"bli",
+		"ogi",
+		"li",
+	)
 	if s == "" || len(w.letters)-len(s) < w.p1 {
 		return
 	}

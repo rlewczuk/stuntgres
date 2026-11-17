@@ -59,13 +59,28 @@ func captureInfoParameters(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoParametersOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || in.TypeNamePath == nil || len(in.Source.Columns) != len(infoParametersColumns) || len(in.Source.Attributes) != len(infoParametersColumns) {
+	if in.CatalogOwner == nil ||
+		in.CatalogOwner != in.Catalog.CatalogOwner() ||
+		in.Source == nil ||
+		!in.Source.VirtualView ||
+		in.TypeNamePath == nil ||
+		len(in.Source.Columns) != len(infoParametersColumns) ||
+		len(in.Source.Attributes) != len(infoParametersColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid parameters source")
 	}
 	for i, expected := range infoParametersColumns {
 		column := in.Source.Columns[i]
 		typ, ok := in.Catalog.LookupType(expected.Type)
-		if !ok || !typ.IsDomain() || column.Name != expected.Name || column.Usage != typ.Usage() || !column.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != expected.Dimensions || column.OriginTable != uint32(InfoParametersOID) || column.OriginAttribute != int16(i+1) || in.Source.Attributes[i] != int32(i+1) {
+		if !ok ||
+			!typ.IsDomain() ||
+			column.Name != expected.Name ||
+			column.Usage != typ.Usage() ||
+			!column.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != expected.Dimensions ||
+			column.OriginTable != uint32(InfoParametersOID) ||
+			column.OriginAttribute != int16(i+1) ||
+			in.Source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid parameters source domain")
 		}
 		baseID := sqltype.VarChar

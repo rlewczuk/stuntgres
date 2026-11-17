@@ -21,7 +21,13 @@ func ValidateInstalledPageinspect(n plan.InstalledPageinspectExpr, v catalog.Rea
 	boundary.RoutineReference = p
 	return extension.ValidatePageinspectCall(v, p, boundary)
 }
-func pageinspectCallSQL(n plan.InstalledPageinspectExpr, p *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pageinspectCallSQL(
+	n plan.InstalledPageinspectExpr,
+	p *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	var b strings.Builder
 	b.WriteString(name)
 	b.WriteByte('(')

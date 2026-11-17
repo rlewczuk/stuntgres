@@ -61,6 +61,15 @@ func (b *Binder) bindSelectedIntbigIO(raw parser.FunctionExpr, selected sqlCalla
 	info.RoutineReference = procedure
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
-	node := functions.IntbigIO{Info: info, Arg: arg, Formal: selected.Inputs[0].Type, Datum: base.SQLType, Ref: ref, Member: uint8(slot), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
+	node := functions.IntbigIO{
+		Info:      info,
+		Arg:       arg,
+		Formal:    selected.Inputs[0].Type,
+		Datum:     base.SQLType,
+		Ref:       ref,
+		Member:    uint8(slot),
+		Namespace: view.Get(procedure.Namespace()).Name(),
+		Name:      procedure.Name(),
+	}
 	return node, node.Validate()
 }

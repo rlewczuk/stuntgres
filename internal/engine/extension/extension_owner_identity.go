@@ -18,7 +18,18 @@ func validOwnerIdentity(m MemberOwner) bool {
 	}
 	global := false
 	switch m.Kind {
-	case "procedure", "type", "relation", "operator", "operator_class", "operator_family", "parser", "template", "dictionary", "configuration", "collation", "conversion":
+	case "procedure",
+		"type",
+		"relation",
+		"operator",
+		"operator_class",
+		"operator_family",
+		"parser",
+		"template",
+		"dictionary",
+		"configuration",
+		"collation",
+		"conversion":
 	case "schema", "language", "access_method", "event_trigger", "foreign_wrapper", "foreign_server", "cast":
 		global = true
 	default:
@@ -178,6 +189,20 @@ func MemberSQL(view catalog.Read, d catalog.Descriptor) (string, error) {
 		}
 		return kind + " " + name, nil
 	}
-	kinds := map[string]string{"type": "TYPE", "parser": "TEXT SEARCH PARSER", "template": "TEXT SEARCH TEMPLATE", "dictionary": "TEXT SEARCH DICTIONARY", "configuration": "TEXT SEARCH CONFIGURATION", "collation": "COLLATION", "conversion": "CONVERSION", "schema": "SCHEMA", "language": "LANGUAGE", "access_method": "ACCESS METHOD", "event_trigger": "EVENT TRIGGER", "foreign_wrapper": "FOREIGN DATA WRAPPER", "foreign_server": "SERVER"}
+	kinds := map[string]string{
+		"type":            "TYPE",
+		"parser":          "TEXT SEARCH PARSER",
+		"template":        "TEXT SEARCH TEMPLATE",
+		"dictionary":      "TEXT SEARCH DICTIONARY",
+		"configuration":   "TEXT SEARCH CONFIGURATION",
+		"collation":       "COLLATION",
+		"conversion":      "CONVERSION",
+		"schema":          "SCHEMA",
+		"language":        "LANGUAGE",
+		"access_method":   "ACCESS METHOD",
+		"event_trigger":   "EVENT TRIGGER",
+		"foreign_wrapper": "FOREIGN DATA WRAPPER",
+		"foreign_server":  "SERVER",
+	}
 	return kinds[m.Kind] + " " + name, nil
 }

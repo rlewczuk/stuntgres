@@ -63,7 +63,10 @@ func (g *MaintenanceGrant) AddTarget(view catalog.Read, name parser.ObjectName, 
 		if !ifExists {
 			return err
 		}
-		g.Notices = append(g.Notices, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`%s "%s" does not exist, skipping`, kind, label)})
+		g.Notices = append(
+			g.Notices,
+			sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`%s "%s" does not exist, skipping`, kind, label)},
+		)
 		return nil
 	}
 	if g.Descriptors[ref.Address] != nil {

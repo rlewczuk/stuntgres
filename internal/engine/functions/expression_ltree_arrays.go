@@ -31,7 +31,17 @@ func (n LtreeArray) Rereference(operands expr.ReferenceOperands, reference ids.O
 }
 
 func (e LtreeArray) Validate() error {
-	if e.Args[0] == nil || e.Args[1] == nil || e.Args[0].ResultUsage().Type != e.Formals[0] || e.Args[1].ResultUsage().Type != e.Formals[1] || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != 9+int(e.Operation) {
+	if e.Args[0] == nil ||
+		e.Args[1] == nil ||
+		e.Args[0].ResultUsage().Type != e.Formals[0] ||
+		e.Args[1].ResultUsage().Type != e.Formals[1] ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" ||
+		int(e.Member) != 9+int(e.Operation) {
 		return fmt.Errorf("stuntgres: invalid installed ltree array call")
 	}
 	return e.Operation.Validate(e.Formals[0], e.Formals[1], e.Usage.Type)
@@ -91,11 +101,30 @@ func (e LtreeArray) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, 
 }
 func (e LtreeArray) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(LtreeArray)
-	return ok && e.Formals == o.Formals && e.Operation == o.Operation && e.Ref == o.Ref && e.Member == o.Member && e.RoutineReference == o.RoutineReference && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
+	return ok &&
+		e.Formals == o.Formals &&
+		e.Operation == o.Operation &&
+		e.Ref == o.Ref &&
+		e.Member == o.Member &&
+		e.RoutineReference == o.RoutineReference &&
+		same(e.Args[0], o.Args[0]) &&
+		same(e.Args[1], o.Args[1])
 }
 func (e LtreeArray) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "LtreeArray " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Formals[0].Usage()}, {Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Formals[1].Usage()}}, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "LtreeArray " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args: []expr.RenderArg{
+			{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Formals[0].Usage()},
+			{Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Formals[1].Usage()},
+		},
+		Replay: expr.Replay{QuoteNamespace: true},
+	}, nil
 }

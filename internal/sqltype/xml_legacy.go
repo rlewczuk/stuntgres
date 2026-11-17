@@ -113,7 +113,9 @@ func XML2Set(ctx context.Context, result *Descriptor, input, path, root, item, s
 		return Null(result), nil
 	}
 	if v.Unsupported != 0 && env.XMLInput != nil {
-		env.XMLInput.XMLInputWarning(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf("unsupported XQuery result: %d", v.Unsupported)})
+		env.XMLInput.XMLInputWarning(
+			sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf("unsupported XQuery result: %d", v.Unsupported)},
+		)
 	}
 	return String(result, v.Text), nil
 }

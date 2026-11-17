@@ -89,7 +89,13 @@ func isnTypeRole(v catalog.Read, t *catalog.Type, installation *catalog.Installa
 	return -1, InvalidProviderDescriptor()
 }
 
-func isnRoutineDeclaration(v catalog.Read, members []ids.ObjectAddress, slot int) (name, symbol string, signature catalog.ProcedureSignature, result ids.OID, display catalog.RoutineDisplay, err error) {
+func isnRoutineDeclaration(v catalog.Read, members []ids.ObjectAddress, slot int) (
+	name, symbol string,
+	signature catalog.ProcedureSignature,
+	result ids.OID,
+	display catalog.RoutineDisplay,
+	err error,
+) {
 	err = InvalidProviderDescriptor()
 	if len(members) != IsnMemberCount || isnMemberClass(slot) != ids.ProcedureClassID {
 		return

@@ -152,7 +152,19 @@ func DecodeExtendedStatisticsSnapshot(comment string) (ExtendedStatisticsSnapsho
 			if len(expression) != expectedFields {
 				return invalid()
 			}
-			for _, key := range []string{"definition", "usage", "inputs", "input_usages", "rows", "null_count", "distinct_count", "distinct_known", "average_width", "mcv", "histogram"} {
+			for _, key := range []string{
+				"definition",
+				"usage",
+				"inputs",
+				"input_usages",
+				"rows",
+				"null_count",
+				"distinct_count",
+				"distinct_known",
+				"average_width",
+				"mcv",
+				"histogram",
+			} {
 				if _, exists := expression[key]; !exists {
 					return invalid()
 				}

@@ -94,7 +94,18 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 						return err
 					}
 					definition := catalog.ColumnDefault{Expression: node}
-					if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Provenance: in.Source, CapturedManifest: old.Dependencies, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot, CatalogAliasReferences: &definition.CatalogAliasReferences}).SQL(h.Context(), view.Catalog, node); err != nil {
+					if _, err := (stored.ScalarRenderer{
+						ACLOutput:              regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+						Provenance:             in.Source,
+						CapturedManifest:       old.Dependencies,
+						Dependencies:           &definition.Dependencies,
+						CommentSnapshot:        &definition.CatalogSnapshot,
+						CatalogAliasReferences: &definition.CatalogAliasReferences,
+					}).SQL(
+						h.Context(),
+						view.Catalog,
+						node,
+					); err != nil {
 						return err
 					}
 					// Validate the original published recipe first. Old callable
@@ -123,7 +134,16 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 			if in.Options&analyze.LikeGenerated != 0 {
 				if old, ok := in.Source.ColumnMeta.Generations[attribute]; ok {
 					if _, inherited := destination.ColumnMeta.Generations[target]; inherited {
-						diagnostic := sqlstate.New("2BP01", fmt.Sprintf("cannot drop default value for column %s of table %s because column %s of table %s requires it", destination.Columns[in.TargetSlot(slot)].Name, destination.Name(), destination.Columns[in.TargetSlot(slot)].Name, destination.Name()))
+						diagnostic := sqlstate.New(
+							"2BP01",
+							fmt.Sprintf(
+								"cannot drop default value for column %s of table %s because column %s of table %s requires it",
+								destination.Columns[in.TargetSlot(slot)].Name,
+								destination.Name(),
+								destination.Columns[in.TargetSlot(slot)].Name,
+								destination.Name(),
+							),
+						)
 						diagnostic.Hint = fmt.Sprintf("You can drop column %s of table %s instead.", destination.Columns[in.TargetSlot(slot)].Name, destination.Name())
 						return diagnostic
 					}
@@ -136,7 +156,16 @@ func StageLikeColumns(h Host, auth ddl.Authority, destination *catalog.Relation,
 						return err
 					}
 					definition := catalog.ColumnGeneration{Kind: old.Kind, Expression: node, Planned: planned}
-					if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+					if _, err := (stored.ScalarRenderer{
+						ACLOutput:       regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+						Owner:           destination,
+						Dependencies:    &definition.Dependencies,
+						CommentSnapshot: &definition.CatalogSnapshot,
+					}).SQL(
+						h.Context(),
+						view.Catalog,
+						node,
+					); err != nil {
 						return err
 					}
 					if destination.ColumnMeta.Generations == nil {
@@ -189,9 +218,26 @@ func stageLikeChecks(h ddl.Host, auth ddl.Authority, destination *catalog.Relati
 			if err != nil {
 				return err
 			}
-			definition := catalog.CheckConstraint{Name: old.Name, NoInherit: old.NoInherit, NotEnforced: old.NotEnforced, NotValid: old.NotEnforced, Ordinal: ordinal, Expression: node}
+			definition := catalog.CheckConstraint{
+				Name:        old.Name,
+				NoInherit:   old.NoInherit,
+				NotEnforced: old.NotEnforced,
+				NotValid:    old.NotEnforced,
+				Ordinal:     ordinal,
+				Expression:  node,
+			}
 			var dependencies []ids.ObjectRef
-			if _, err := (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Owner: destination, Dependencies: &dependencies, CommentSnapshot: &definition.CommentSnapshot, VisibilitySnapshot: &definition.VisibilitySnapshot}).SQL(h.Context(), view.Catalog, node); err != nil {
+			if _, err := (stored.ScalarRenderer{
+				ACLOutput:          regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+				Owner:              destination,
+				Dependencies:       &dependencies,
+				CommentSnapshot:    &definition.CommentSnapshot,
+				VisibilitySnapshot: &definition.VisibilitySnapshot,
+			}).SQL(
+				h.Context(),
+				view.Catalog,
+				node,
+			); err != nil {
 				return err
 			}
 			for _, ref := range dependencies {

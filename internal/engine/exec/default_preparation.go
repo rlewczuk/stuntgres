@@ -49,15 +49,39 @@ type defaultPreparationCall struct {
 // Prepare reads the canonical stored root itself. No API accepts an independent
 // output expression, result setter, or transformation callback as derivation
 // authority. The actual incumbent preflight is the only result producer.
-func (s *AcceptedDefaultSet) Prepare(c *Context, occurrence DefaultOccurrence, relation *catalog.Relation, ref ids.ObjectRef, attribute int32, policy DefaultPreparationPolicy) (expr.Expr, bool, error) {
-	if c == nil || s == nil || s.self != s || s.sealed || s.retired || c.Catalog.CatalogOwner() == nil || occurrence.Statement == nil || relation == nil || c.Catalog.Get(relation.Address()) != relation || ref.Address != relation.Address() || ref.Domain() != c.Catalog.CatalogOwner().Domain || ref.Epoch != c.Catalog.Epoch() {
+func (s *AcceptedDefaultSet) Prepare(
+	c *Context,
+	occurrence DefaultOccurrence,
+	relation *catalog.Relation,
+	ref ids.ObjectRef,
+	attribute int32,
+	policy DefaultPreparationPolicy,
+) (expr.Expr, bool, error) {
+	if c == nil ||
+		s == nil ||
+		s.self != s ||
+		s.sealed ||
+		s.retired ||
+		c.Catalog.CatalogOwner() == nil ||
+		occurrence.Statement == nil ||
+		relation == nil ||
+		c.Catalog.Get(relation.Address()) != relation ||
+		ref.Address != relation.Address() ||
+		ref.Domain() != c.Catalog.CatalogOwner().Domain ||
+		ref.Epoch != c.Catalog.Epoch() {
 		return nil, false, ids.ErrCatalogReplaced
 	}
 	if occurrence.Kind > 2 || policy.Update != (occurrence.Kind == 1) {
 		return nil, false, ids.ErrCatalogReplaced
 	}
 	definition := relation.ColumnMeta.Defaults[attribute]
-	if definition.Expression == nil || c.RoutineConsumer != relation || c.FoldOrigin.Owner != ref || c.FoldOrigin.Attribute != attribute || c.FoldOrigin.Definition != definition.OID || c.DefaultOccurrence != occurrence || c.AcceptedDefault != nil {
+	if definition.Expression == nil ||
+		c.RoutineConsumer != relation ||
+		c.FoldOrigin.Owner != ref ||
+		c.FoldOrigin.Attribute != attribute ||
+		c.FoldOrigin.Definition != definition.OID ||
+		c.DefaultOccurrence != occurrence ||
+		c.AcceptedDefault != nil {
 		return nil, false, ids.ErrCatalogReplaced
 	}
 	if err := validateDefaultScalar(definition.Expression); err != nil {
@@ -272,7 +296,15 @@ func (p *defaultPreparation) finish(read catalog.Read, node expr.Expr) (expr.Exp
 			}
 		}
 		call.Args = args
-		wrapper := &acceptedDefaultCall{Info: call.Info, artifact: p.artifact, source: token.source, original: call, path: token.path, mode: token.mode, definition: token.definition}
+		wrapper := &acceptedDefaultCall{
+			Info:       call.Info,
+			artifact:   p.artifact,
+			source:     token.source,
+			original:   call,
+			path:       token.path,
+			mode:       token.mode,
+			definition: token.definition,
+		}
 		wrapper.self = wrapper
 		p.artifact.calls = append(p.artifact.calls, wrapper)
 		return wrapper, true, nil

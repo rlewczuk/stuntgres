@@ -38,15 +38,35 @@ func citextComparisonCaptureOf(node expr.Expr) (citextComparisonCapture, bool) {
 
 // The reference is already mapped. The scoped callback supplies the mapped
 // ORIGINAL; current descriptors are used only to validate destination authority.
-func remapCitextComparisonRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, capture citextComparisonCapture, typ func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapCitextComparisonRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	capture citextComparisonCapture,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	owner := view.CatalogOwner()
-	if owner == nil || capture.ref.Domain() != owner.Domain || capture.ref.Epoch != view.Epoch() || capture.ref.Address.ClassID != ids.ProcedureClassID || capture.ref.Address.SubID != 0 {
+	if owner == nil ||
+		capture.ref.Domain() != owner.Domain ||
+		capture.ref.Epoch != view.Epoch() ||
+		capture.ref.Address.ClassID != ids.ProcedureClassID ||
+		capture.ref.Address.SubID != 0 {
 		return fmt.Errorf("stuntgres: invalid captured citext comparison reference")
 	}
 	if !capture.left.IsCitext() || capture.left != capture.right {
 		return fmt.Errorf("stuntgres: invalid captured citext comparison operands")
 	}
-	if captured == nil || original == nil || captured.Revision() == 0 || captured.Revision() != original.Revision() || captured.Implementation != extension.StockCitext || captured.Signature != extension.CitextComparisonSignature(capture.left.ID()) || captured.Result != ids.OID(capture.result) || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Builtin != nil {
+	if captured == nil ||
+		original == nil ||
+		captured.Revision() == 0 ||
+		captured.Revision() != original.Revision() ||
+		captured.Implementation != extension.StockCitext ||
+		captured.Signature != extension.CitextComparisonSignature(capture.left.ID()) ||
+		captured.Result != ids.OID(capture.result) ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Builtin != nil {
 		return fmt.Errorf("stuntgres: invalid captured citext comparison declaration")
 	}
 	capture.left, capture.right = typ(capture.left), typ(capture.right)
@@ -67,7 +87,14 @@ func currentCitextComparisonProcedure(view catalog.Read, original *catalog.Proce
 	if err != nil {
 		return nil, err
 	}
-	if current.Implementation != extension.StockCitext || symbol != capture.name || current.Signature != extension.CitextComparisonSignature(capture.left.ID()) || current.Result != ids.OID(capture.result) || current.RoutineKind != catalog.FunctionRoutine || !current.Strict || current.Volatility != expr.Immutable || current.Builtin != nil {
+	if current.Implementation != extension.StockCitext ||
+		symbol != capture.name ||
+		current.Signature != extension.CitextComparisonSignature(capture.left.ID()) ||
+		current.Result != ids.OID(capture.result) ||
+		current.RoutineKind != catalog.FunctionRoutine ||
+		!current.Strict ||
+		current.Volatility != expr.Immutable ||
+		current.Builtin != nil {
 		return nil, fmt.Errorf("stuntgres: invalid mapped citext comparison declaration")
 	}
 	installation, exists := catalog.OriginInstallation(current)

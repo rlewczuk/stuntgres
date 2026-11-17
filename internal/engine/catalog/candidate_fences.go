@@ -77,7 +77,12 @@ func (c *Candidate) DescriptorsCurrent(current *State, domain *ids.Domain) bool 
 	for a, removal := range c.Removals() {
 		observed := removal.Descriptor
 		d := current.Get(a)
-		if removal.Ref.Domain() != domain || removal.Ref.Epoch != current.Epoch() || removal.Ref.Address != a || d == nil || d != observed || d.Revision() != observed.Revision() {
+		if removal.Ref.Domain() != domain ||
+			removal.Ref.Epoch != current.Epoch() ||
+			removal.Ref.Address != a ||
+			d == nil ||
+			d != observed ||
+			d.Revision() != observed.Revision() {
 			return false
 		}
 	}

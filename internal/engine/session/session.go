@@ -205,7 +205,16 @@ func (s *Session) newOperation() *Operation {
 		op.StatisticsTarget, op.ConstraintExclusion, op.CursorTupleFraction, op.RecursiveWorktableFactor = 100, "partition", .1, 10
 		return op
 	}
-	op := &Operation{Session: s, CommandSettings: CommandSettings{PlannerCosts: settings.DefaultPlannerCosts(), StatisticsTarget: 100, ConstraintExclusion: "partition", CursorTupleFraction: .1, RecursiveWorktableFactor: 10}}
+	op := &Operation{
+		Session: s,
+		CommandSettings: CommandSettings{
+			PlannerCosts:             settings.DefaultPlannerCosts(),
+			StatisticsTarget:         100,
+			ConstraintExclusion:      "partition",
+			CursorTupleFraction:      .1,
+			RecursiveWorktableFactor: 10,
+		},
+	}
 	op.Self = op
 	return op
 }
@@ -500,7 +509,18 @@ func (s *Session) end() {
 	for s.Leases != 0 || s.detaching {
 		s.Cond.Wait()
 	}
-	for _, kind := range [...]ResourceKind{Transaction, Notifications, Cursors, ExternalSQL, PreparedSQL, Temporary, AdvisorySession, Settings, Authorization, SepgsqlSecurity} {
+	for _, kind := range [...]ResourceKind{
+		Transaction,
+		Notifications,
+		Cursors,
+		ExternalSQL,
+		PreparedSQL,
+		Temporary,
+		AdvisorySession,
+		Settings,
+		Authorization,
+		SepgsqlSecurity,
+	} {
 		entry := s.Resources[kind]
 		if entry == nil {
 			continue

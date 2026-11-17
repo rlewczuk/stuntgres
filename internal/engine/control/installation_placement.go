@@ -23,7 +23,13 @@ type installationPlacement struct {
 	headerRetired, standaloneMissing, receiverCleanup bool
 }
 
-func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement installationPlacement, dictionaries, templates *[]providerReplay, installedProviders map[string]bool, authority *[]string) error {
+func (s *dumpScript) placeInstallation(
+	schedule *installationSchedule,
+	placement installationPlacement,
+	dictionaries, templates *[]providerReplay,
+	installedProviders map[string]bool,
+	authority *[]string,
+) error {
 	item, baseline := placement.item, placement.baseline
 	recipe := item.recipe
 	extName := catalog.QuoteIdentifier(recipe.Provider)
@@ -111,7 +117,13 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 			if selected.Namespace() == (ids.ObjectAddress{}) {
 				originalSchema = ""
 			}
-			replay := providerReplay{original: providerKey{originalSchema, originalName, signature}, current: providerKey{identity.Schema, identity.Name, signature}, arguments: identity.Signature, family: family, objectKind: kind}
+			replay := providerReplay{
+				original:   providerKey{originalSchema, originalName, signature},
+				current:    providerKey{identity.Schema, identity.Name, signature},
+				arguments:  identity.Signature,
+				family:     family,
+				objectKind: kind,
+			}
 			if procedure, ok := current.(*catalog.Procedure); ok {
 				if procedure.RoutineKind == catalog.AggregateRoutine {
 					// CREATE EXTENSION restores the aggregate's immutable estimates.
@@ -235,7 +247,11 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		}
 		cleanup := choices[len(choices)-1]
 		cleanupSchema := schedule.schema("__stuntgres_retire")
-		s.installation.statements = append(s.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(cleanup)+" WITH SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n")
+		s.installation.statements = append(
+			s.installation.statements,
+			"CREATE SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n",
+			"CREATE EXTENSION "+catalog.QuoteIdentifier(cleanup)+" WITH SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n",
+		)
 		assigned := map[ids.ObjectAddress]bool{}
 		for _, d := range recipe.Declarations {
 			if s.Catalog.Get(d.Address()) != nil || assigned[d.Address()] {
@@ -251,7 +267,11 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 				assigned[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.Array)}] = true
 			}
 		}
-		s.installation.statements = append(s.installation.statements, "DROP EXTENSION "+catalog.QuoteIdentifier(cleanup)+" CASCADE;\n", "DROP SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n")
+		s.installation.statements = append(
+			s.installation.statements,
+			"DROP EXTENSION "+catalog.QuoteIdentifier(cleanup)+" CASCADE;\n",
+			"DROP SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n",
+		)
 		retiredMissing = true
 	}
 	// The source already proved no surviving dependency on these deletions.

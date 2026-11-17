@@ -294,7 +294,9 @@ func (n networkDatum) abbreviateCIDR() string {
 		if tmpLength != 0 && zeroLength < tmpLength {
 			zeroStart, zeroLength = tmpStart, tmpLength
 		}
-		dotted := zeroLength != words && zeroStart == 0 && (zeroLength == 6 || zeroLength == 5 && n.address[10] == 0xff && n.address[11] == 0xff || zeroLength == 7 && n.address[14] != 0 && n.address[15] != 1)
+		dotted := zeroLength != words &&
+			zeroStart == 0 &&
+			(zeroLength == 6 || zeroLength == 5 && n.address[10] == 0xff && n.address[11] == 0xff || zeroLength == 7 && n.address[14] != 0 && n.address[15] != 1)
 		offset := 0
 		for p := range words {
 			if zeroLength != 0 && p >= zeroStart && p < zeroStart+zeroLength {

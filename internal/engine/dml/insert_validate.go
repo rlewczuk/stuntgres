@@ -45,7 +45,13 @@ func CheckViewRow(h Host, b *analyze.Binding, row []sqltype.Value, evaluation *e
 				if err != nil {
 					return err
 				}
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "44000", Message: fmt.Sprintf("new row violates check option for view \"%s\"", group.Relation.Name()), Detail: detail}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "44000",
+					Message:             fmt.Sprintf("new row violates check option for view \"%s\"", group.Relation.Name()),
+					Detail:              detail,
+				}
 			}
 		}
 	}

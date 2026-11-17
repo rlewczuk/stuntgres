@@ -147,7 +147,12 @@ func CaptureInitialPrivileges(ctx context.Context, view catalog.Read, roles auth
 		if err != nil {
 			return nil, err
 		}
-		r := InitialPrivilegeMetadataRecord{InitialPrivilegeIdentity: identity, SubID: address.SubID, PrivType: string(record.PrivType), Entries: make([]extension.MemberGrant, len(record.ACL.Entries))}
+		r := InitialPrivilegeMetadataRecord{
+			InitialPrivilegeIdentity: identity,
+			SubID:                    address.SubID,
+			PrivType:                 string(record.PrivType),
+			Entries:                  make([]extension.MemberGrant, len(record.ACL.Entries)),
+		}
 		for i, entry := range record.ACL.Entries {
 			grantor, err := roles.Descriptor(entry.Grantor)
 			if err != nil {
@@ -286,7 +291,13 @@ func DecodeInitialPrivileges(comment string) (*InitialPrivilegesMetadata, bool, 
 			}
 			g := r.Entries[j]
 			key := grantKey{g.Grantor, g.Grantee, g.Public}
-			if g.Grantor == "" || g.Privileges == 0 || g.Privileges & ^mask != 0 || g.GrantOptions & ^g.Privileges != 0 || g.Public && (g.Grantee != "" || g.GrantOptions != 0) || !g.Public && g.Grantee == "" || grants[key] {
+			if g.Grantor == "" ||
+				g.Privileges == 0 ||
+				g.Privileges & ^mask != 0 ||
+				g.GrantOptions & ^g.Privileges != 0 ||
+				g.Public && (g.Grantee != "" || g.GrantOptions != 0) ||
+				!g.Public && g.Grantee == "" ||
+				grants[key] {
 				return invalid()
 			}
 			grants[key] = true
@@ -298,7 +309,12 @@ func DecodeInitialPrivileges(comment string) (*InitialPrivilegesMetadata, bool, 
 // ResolveInitialPrivileges resolves only against the final isolated replay
 // state. The caller feeds the returned complete map through catalog validation
 // and the normal final principal/object replacement fences.
-func ResolveInitialPrivileges(ctx context.Context, view catalog.Read, roles authorization.Read, metadata *InitialPrivilegesMetadata) (map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord, error) {
+func ResolveInitialPrivileges(
+	ctx context.Context,
+	view catalog.Read,
+	roles authorization.Read,
+	metadata *InitialPrivilegesMetadata,
+) (map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord, error) {
 	if metadata == nil || !metadata.Complete {
 		return nil, initialPrivilegesError()
 	}
@@ -334,7 +350,11 @@ func ResolveInitialPrivileges(ctx context.Context, view catalog.Read, roles auth
 		if err != nil {
 			return nil, err
 		}
-		if next[address] != nil || !catalogreplace.InitialPrivilegeTarget(view.State(), address) || mask == 0 || r.PrivType != "i" && r.PrivType != "e" || len(r.Entries) == 0 {
+		if next[address] != nil ||
+			!catalogreplace.InitialPrivilegeTarget(view.State(), address) ||
+			mask == 0 ||
+			r.PrivType != "i" && r.PrivType != "e" ||
+			len(r.Entries) == 0 {
 			return nil, initialPrivilegesError()
 		}
 		acl := authorization.ACLValue{Explicit: true, Entries: make([]authorization.ACLEntry, len(r.Entries))}
@@ -346,7 +366,12 @@ func ResolveInitialPrivileges(ctx context.Context, view catalog.Read, roles auth
 			if !ok {
 				return nil, fmt.Errorf("stuntgres: initial privilege grantor %q does not exist", g.Grantor)
 			}
-			e := authorization.ACLEntry{Grantor: grantor.Ref, Grantee: authorization.ACLGrantee{Public: g.Public}, Privileges: g.Privileges, GrantOptions: g.GrantOptions}
+			e := authorization.ACLEntry{
+				Grantor:      grantor.Ref,
+				Grantee:      authorization.ACLGrantee{Public: g.Public},
+				Privileges:   g.Privileges,
+				GrantOptions: g.GrantOptions,
+			}
 			if !g.Public {
 				grantee, ok := roles.Lookup(g.Grantee)
 				if !ok {

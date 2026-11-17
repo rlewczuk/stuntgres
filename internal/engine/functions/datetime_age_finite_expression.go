@@ -193,7 +193,11 @@ func datetimeAgeFiniteResult(name string) sqltype.ID {
 	return sqltype.Interval
 }
 
-func (e DatetimeAgeFinite) Reconstruct(info expr.Info, args [2]expr.Expr, retain func(*sqltype.Descriptor) *sqltype.Descriptor) (DatetimeAgeFinite, bool, error) {
+func (e DatetimeAgeFinite) Reconstruct(
+	info expr.Info,
+	args [2]expr.Expr,
+	retain func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (DatetimeAgeFinite, bool, error) {
 	plan, err := e.Plan.Retag(retain)
 	if err != nil {
 		return e, false, err

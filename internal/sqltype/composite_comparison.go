@@ -120,7 +120,11 @@ func (p *compositeComparison) Equal(other *compositeComparison) bool {
 // when ordering is false. Only ordering mode promises the sign of that value.
 // Whole-value SQL NULL strictness belongs to ComparisonPredicate, not records.
 func (p Comparison) compareComposites(ctx context.Context, a, b Value, input InputEnvironment, ordering bool) (int, error) {
-	if a.composite == nil || b.composite == nil || p.composite == nil || a.CompositeLen() != p.left.BaseType().CompositeLen() || b.CompositeLen() != p.right.BaseType().CompositeLen() {
+	if a.composite == nil ||
+		b.composite == nil ||
+		p.composite == nil ||
+		a.CompositeLen() != p.left.BaseType().CompositeLen() ||
+		b.CompositeLen() != p.right.BaseType().CompositeLen() {
 		return 0, fmt.Errorf("invalid composite comparison payload")
 	}
 	for i, field := range p.composite.fields {
@@ -128,7 +132,15 @@ func (p Comparison) compareComposites(ctx context.Context, a, b Value, input Inp
 			return 0, err
 		}
 		if field.typeMismatch {
-			return 0, sqlstate.New("42804", fmt.Sprintf("cannot compare dissimilar column types %s and %s at record column %d", field.operands.left.enumDiagnosticName(input), field.operands.right.enumDiagnosticName(input), i+1))
+			return 0, sqlstate.New(
+				"42804",
+				fmt.Sprintf(
+					"cannot compare dissimilar column types %s and %s at record column %d",
+					field.operands.left.enumDiagnosticName(input),
+					field.operands.right.enumDiagnosticName(input),
+					i+1,
+				),
+			)
 		}
 		if field.err != nil {
 			return 0, field.err

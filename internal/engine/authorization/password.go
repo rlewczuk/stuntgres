@@ -182,7 +182,11 @@ func PrepareRolePassword(ctx context.Context, name, password string) (string, Pa
 	if err != nil {
 		return "", PasswordNoNotice, err
 	}
-	return "SCRAM-SHA-256$4096:" + base64.StdEncoding.EncodeToString(salt[:]) + "$" + base64.StdEncoding.EncodeToString(stored) + ":" + base64.StdEncoding.EncodeToString(server), PasswordNoNotice, nil
+	return "SCRAM-SHA-256$4096:" + base64.StdEncoding.EncodeToString(salt[:]) + "$" + base64.StdEncoding.EncodeToString(
+		stored,
+	) + ":" + base64.StdEncoding.EncodeToString(
+		server,
+	), PasswordNoNotice, nil
 }
 
 func saslInRanges(r rune, ranges []rune) bool {
@@ -229,7 +233,8 @@ func roleSASLprep(password string) string {
 		left = left || saslInRanges(r, sasl_LCat_codepoint_ranges[:])
 		mapped = append(mapped, r)
 	}
-	if len(mapped) == 0 || rtl && (left || !saslInRanges(mapped[0], sasl_RandALCat_codepoint_ranges[:]) || !saslInRanges(mapped[len(mapped)-1], sasl_RandALCat_codepoint_ranges[:])) {
+	if len(mapped) == 0 ||
+		rtl && (left || !saslInRanges(mapped[0], sasl_RandALCat_codepoint_ranges[:]) || !saslInRanges(mapped[len(mapped)-1], sasl_RandALCat_codepoint_ranges[:])) {
 		return password
 	}
 	result, err := unicode16.Normalize(context.Background(), string(mapped), unicode16.NFKC)

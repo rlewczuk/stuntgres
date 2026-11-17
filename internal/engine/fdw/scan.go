@@ -17,17 +17,35 @@ import (
 // ScanRequest resolves relation's server, wrapper, handler and user
 // mapping, and builds the scan request. A non-zero invoker replaces the
 // view's current user. It reads only the captured view and calls no wrapper.
-func ScanRequest(view access.View, invoker authorization.PrincipalRef, relation *catalog.Relation, uses []int, restricted settings.RestrictedRelationKinds) (*catalog.ForeignProcedure, catalog.ForeignRequest, error) {
+func ScanRequest(
+	view access.View,
+	invoker authorization.PrincipalRef,
+	relation *catalog.Relation,
+	uses []int,
+	restricted settings.RestrictedRelationKinds,
+) (*catalog.ForeignProcedure, catalog.ForeignRequest, error) {
 	return relationRequest(view, invoker, relation, uses, true, restricted)
 }
 
 // AnalyzeRequest negotiates optional analysis without requiring a user mapping.
 // The successful sampler later receives ScanRequest under the owner's mapping.
-func AnalyzeRequest(view access.View, owner authorization.PrincipalRef, relation *catalog.Relation, restricted settings.RestrictedRelationKinds) (*catalog.ForeignProcedure, catalog.ForeignRequest, error) {
+func AnalyzeRequest(
+	view access.View,
+	owner authorization.PrincipalRef,
+	relation *catalog.Relation,
+	restricted settings.RestrictedRelationKinds,
+) (*catalog.ForeignProcedure, catalog.ForeignRequest, error) {
 	return relationRequest(view, owner, relation, nil, false, restricted)
 }
 
-func relationRequest(view access.View, invoker authorization.PrincipalRef, relation *catalog.Relation, uses []int, mapped bool, restricted settings.RestrictedRelationKinds) (*catalog.ForeignProcedure, catalog.ForeignRequest, error) {
+func relationRequest(
+	view access.View,
+	invoker authorization.PrincipalRef,
+	relation *catalog.Relation,
+	uses []int,
+	mapped bool,
+	restricted settings.RestrictedRelationKinds,
+) (*catalog.ForeignProcedure, catalog.ForeignRequest, error) {
 	if invoker != (authorization.PrincipalRef{}) {
 		view.State.CurrentUser = invoker
 	}
@@ -47,7 +65,16 @@ func relationRequest(view access.View, invoker authorization.PrincipalRef, relat
 	if err != nil {
 		return nil, catalog.ForeignRequest{}, err
 	}
-	request := catalog.ForeignRequest{Schema: view.Catalog.Get(relation.Namespace()).Name(), Table: relation.Name(), Role: role.Name, TableOID: uint32(relation.Address().ObjectID), RoleOID: uint32(role.Ref.ID()), WrapperOptions: slices.Clone(wrapper.Options), ServerOptions: slices.Clone(server.Options), TableOptions: slices.Clone(relation.Foreign.Options)}
+	request := catalog.ForeignRequest{
+		Schema:         view.Catalog.Get(relation.Namespace()).Name(),
+		Table:          relation.Name(),
+		Role:           role.Name,
+		TableOID:       uint32(relation.Address().ObjectID),
+		RoleOID:        uint32(role.Ref.ID()),
+		WrapperOptions: slices.Clone(wrapper.Options),
+		ServerOptions:  slices.Clone(server.Options),
+		TableOptions:   slices.Clone(relation.Foreign.Options),
+	}
 	request.ServerOID = uint32(server.Address().ObjectID)
 	if mapped && !extension.StockFileFDW.SupportsHandler(view.Catalog.MustProcedure(wrapper.Handler)) {
 		mapping, err := MappingFor(view, server)
@@ -59,7 +86,19 @@ func relationRequest(view access.View, invoker authorization.PrincipalRef, relat
 	}
 	request.HandlerOID = uint32(wrapper.Handler.ObjectID)
 	for i, column := range relation.Columns {
-		request.Columns = append(request.Columns, catalog.ForeignColumn{Attribute: relation.Attributes[i], Name: column.Name, TypeName: column.Usage.Type.Name(), TypeOID: uint32(column.Usage.Type.ID()), TypeModifier: column.Usage.Typmod, CollationOID: column.Usage.Collation.ID, Nullable: column.Nullable, Options: slices.Clone(relation.Foreign.Columns[relation.Attributes[i]])})
+		request.Columns = append(
+			request.Columns,
+			catalog.ForeignColumn{
+				Attribute:    relation.Attributes[i],
+				Name:         column.Name,
+				TypeName:     column.Usage.Type.Name(),
+				TypeOID:      uint32(column.Usage.Type.ID()),
+				TypeModifier: column.Usage.Typmod,
+				CollationOID: column.Usage.Collation.ID,
+				Nullable:     column.Nullable,
+				Options:      slices.Clone(relation.Foreign.Columns[relation.Attributes[i]]),
+			},
+		)
 	}
 	request.RequiredAttributes, err = RequiredAttributes(relation, uses)
 	if err != nil {

@@ -61,7 +61,14 @@ type PointPlan struct {
 }
 
 func BindPoint(op PointOperator, result, left, right Usage) (PointPlan, error) {
-	if op.Name() == "" || left.Type == nil || left.Type.id != Point || left != left.Type.Usage() || right != left || result.Type == nil || result.Type.id != Bool || result != result.Type.Usage() {
+	if op.Name() == "" ||
+		left.Type == nil ||
+		left.Type.id != Point ||
+		left != left.Type.Usage() ||
+		right != left ||
+		result.Type == nil ||
+		result.Type.id != Bool ||
+		result != result.Type.Usage() {
 		return PointPlan{}, fmt.Errorf("invalid point signature")
 	}
 	if result.Type != left.Type.pointBoolean {

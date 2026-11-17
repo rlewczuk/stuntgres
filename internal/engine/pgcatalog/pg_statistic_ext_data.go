@@ -10,7 +10,15 @@ const StatisticExtDataOID ids.OID = 3429
 
 func capturePGStatisticExtData(in Input) ([][]sqltype.Value, error) {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: StatisticExtDataOID}
-	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.CatalogOwner.Principals) || in.Runtime == nil {
+	if in.CatalogOwner == nil ||
+		in.Catalog.CatalogOwner() != in.CatalogOwner ||
+		!RegisteredSource(in.Catalog, in.Source) ||
+		in.Source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != in.Catalog.Epoch() ||
+		in.Ref.Address != address ||
+		!in.Roles.BelongsTo(in.CatalogOwner.Principals) ||
+		in.Runtime == nil {
 		return nil, fmt.Errorf("stuntgres: invalid statistics data source")
 	}
 	if err := in.Context.Err(); err != nil {

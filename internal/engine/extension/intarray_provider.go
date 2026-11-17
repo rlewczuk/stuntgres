@@ -37,15 +37,31 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	}
 	for group := range 2 {
 		slot := group * 3
-		if ext.Members[slot].ClassID != ids.TypeClassID || ext.Members[slot+1].ClassID != ids.ProcedureClassID || ext.Members[slot+2].ClassID != ids.ProcedureClassID {
+		if ext.Members[slot].ClassID != ids.TypeClassID ||
+			ext.Members[slot+1].ClassID != ids.ProcedureClassID ||
+			ext.Members[slot+2].ClassID != ids.ProcedureClassID {
 			return invalid()
 		}
 		base, ok := v.Type(ext.Members[slot])
-		if !ok || base.SQLType == nil || base.Address() != ext.Members[slot] || group == 0 && !base.SQLType.IsQueryInt() || group == 1 && !base.SQLType.IsIntbigGkey() || base.Extension != ext.Address() || base.ObjectRevision == 0 || base.Array == 0 {
+		if !ok ||
+			base.SQLType == nil ||
+			base.Address() != ext.Members[slot] ||
+			group == 0 && !base.SQLType.IsQueryInt() ||
+			group == 1 && !base.SQLType.IsIntbigGkey() ||
+			base.Extension != ext.Address() ||
+			base.ObjectRevision == 0 ||
+			base.Array == 0 {
 			return invalid()
 		}
 		array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
-		if !ok || array.SQLType == nil || !array.SQLType.IsArray() || array.SQLType.Concrete() != (group == 1) || array.SQLType.Element() != base.SQLType || array.Namespace() != base.Namespace() || array.Owner != base.Owner || array.Extension != (ids.ObjectAddress{}) {
+		if !ok ||
+			array.SQLType == nil ||
+			!array.SQLType.IsArray() ||
+			array.SQLType.Concrete() != (group == 1) ||
+			array.SQLType.Element() != base.SQLType ||
+			array.Namespace() != base.Namespace() ||
+			array.Owner != base.Owner ||
+			array.Extension != (ids.ObjectAddress{}) {
 			return invalid()
 		}
 		if err := validateRegisteredType(v, array); err != nil {
@@ -76,7 +92,12 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	for i, recipe := range intarraySetRecipes {
 		address := ext.Members[intarraySetOperatorStart+i]
 		op, ok := v.Operator(address)
-		if !ok || address.ClassID != ids.OperatorClassID || op.Function != ext.Members[IntarraySetProcedureStart+i].ObjectID || op.Left != 1007 || op.Right != recipe.right || op.Result != recipe.result {
+		if !ok ||
+			address.ClassID != ids.OperatorClassID ||
+			op.Function != ext.Members[IntarraySetProcedureStart+i].ObjectID ||
+			op.Left != 1007 ||
+			op.Right != recipe.right ||
+			op.Result != recipe.result {
 			return invalid()
 		}
 		if !catalog.SameInstallation(op, ext.Installation) {
@@ -117,7 +138,15 @@ func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proce
 func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = IntarrayMemberCount
-	if len(in.ext.Members) != id.count || in.slot < 0 || in.slot >= id.count || in.slot >= IntarraySliceOperatorStart && in.slot < IntarraySortProcedureStart || in.slot >= intarraySetOperatorStart && in.slot < IntarraySliceProcedureStart || in.slot == 0 || in.slot == 3 || in.ext.Provider != "intarray" || in.ext.Version != "1.5" {
+	if len(in.ext.Members) != id.count ||
+		in.slot < 0 ||
+		in.slot >= id.count ||
+		in.slot >= IntarraySliceOperatorStart && in.slot < IntarraySortProcedureStart ||
+		in.slot >= intarraySetOperatorStart && in.slot < IntarraySliceProcedureStart ||
+		in.slot == 0 ||
+		in.slot == 3 ||
+		in.ext.Provider != "intarray" ||
+		in.ext.Version != "1.5" {
 		return id, false
 	}
 	if in.slot >= IntarraySetProcedureStart {
@@ -125,7 +154,11 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	} else {
 		baseSlot := in.slot / 3 * 3
 		base, ok := in.v.Type(in.ext.Members[baseSlot])
-		if !ok || base.SQLType == nil || !catalog.SameInstallation(base, in.ext) || baseSlot == 0 && !base.SQLType.IsQueryInt() || baseSlot == 3 && !base.SQLType.IsIntbigGkey() {
+		if !ok ||
+			base.SQLType == nil ||
+			!catalog.SameInstallation(base, in.ext) ||
+			baseSlot == 0 && !base.SQLType.IsQueryInt() ||
+			baseSlot == 3 && !base.SQLType.IsIntbigGkey() {
 			return id, false
 		}
 		if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
@@ -137,7 +170,12 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 			id.signature, id.result = QueryIntSignature(base.SQLType.ID()), 2275
 		}
 	}
-	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/_int", HasBinary: true}) || in.p.Installed != (catalog.InstalledRoutineDeclaration{}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/_int", HasBinary: true}) ||
+		in.p.Installed != (catalog.InstalledRoutineDeclaration{}) ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

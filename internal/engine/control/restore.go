@@ -47,9 +47,12 @@ func Restore[R any](ctx context.Context, host Host, hooks []Hook[R], run R, src 
 		return err
 	}
 	source := string(data)
-	statements, err := parser.ParseWithOptions(source, parser.Options{Context: ctx, StandardConformingStrings: true, NotNullInheritReplay: true, LineComment: func(comment string, position parser.Position) error {
-		return decodeComment(hooks, run, comment, position)
-	}})
+	statements, err := parser.ParseWithOptions(
+		source,
+		parser.Options{Context: ctx, StandardConformingStrings: true, NotNullInheritReplay: true, LineComment: func(comment string, position parser.Position) error {
+			return decodeComment(hooks, run, comment, position)
+		}},
+	)
 	if err != nil {
 		return err
 	}

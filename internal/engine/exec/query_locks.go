@@ -204,7 +204,15 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 	return row, true, nil
 }
 
-func RecheckLockedQuery(node plan.Node, inputs *Source, rows [][]sqltype.Value, evaluation *Context, scratch []sqltype.Value, offset *int, frozen []sqltype.Value) ([]sqltype.Value, bool, error) {
+func RecheckLockedQuery(
+	node plan.Node,
+	inputs *Source,
+	rows [][]sqltype.Value,
+	evaluation *Context,
+	scratch []sqltype.Value,
+	offset *int,
+	frozen []sqltype.Value,
+) ([]sqltype.Value, bool, error) {
 	if absentLockedQuery(node, inputs, evaluation.LiveHost().QueryLocks()) {
 		return nil, true, nil
 	}
@@ -358,7 +366,13 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 	joined := child.Source.Kind == SourceMaterialized
 	source := child.Source
 	if !joined {
-		source = &Source{Anonymous: [][]sqltype.Value{}, Kind: SourceMaterialized, Occurrences: occurrences, Authority: state.Source.Authority, Host: state.Source.Host}
+		source = &Source{
+			Anonymous:   [][]sqltype.Value{},
+			Kind:        SourceMaterialized,
+			Occurrences: occurrences,
+			Authority:   state.Source.Authority,
+			Host:        state.Source.Host,
+		}
 		source.PresenceSlots, source.PresenceCount = child.Source.PresenceSlots, child.Source.PresenceCount
 		source.PresenceConstant = child.Source.PresenceConstant
 	}

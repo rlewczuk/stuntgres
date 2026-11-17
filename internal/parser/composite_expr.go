@@ -18,7 +18,17 @@ func modifiedOrdinaryCall(typ TypeName, args []Expr, star, distinct, all, variad
 	if ordinaryAggregate(typ.Name) {
 		return AggregateExpr{Name: typ.Name, Schema: typ.Schema, Args: args, Star: star, Distinct: distinct, Variadic: variadic, Order: order, Pos: typ.Pos}
 	}
-	return FunctionExpr{Name: ordinaryCallName(typ), Args: args, Pos: typ.Pos, Star: star, Distinct: distinct, All: all, Variadic: variadic, Order: order, CompositeCandidate: !ordinarySignatureName(typ.Name)}
+	return FunctionExpr{
+		Name:               ordinaryCallName(typ),
+		Args:               args,
+		Pos:                typ.Pos,
+		Star:               star,
+		Distinct:           distinct,
+		All:                all,
+		Variadic:           variadic,
+		Order:              order,
+		CompositeCandidate: !ordinarySignatureName(typ.Name),
+	}
 }
 
 func ordinaryCallName(typ TypeName) ObjectName {

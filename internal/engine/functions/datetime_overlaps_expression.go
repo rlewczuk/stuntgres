@@ -305,7 +305,12 @@ func OverlapsErrorContext(err error, context string) error {
 
 func datetimeOverlapsResult() sqltype.ID { return sqltype.Bool }
 
-func (e DatetimeOverlaps) Reconstruct(info expr.Info, args [4]expr.Expr, retain func(*sqltype.Descriptor) *sqltype.Descriptor, remapValue func(sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)) (DatetimeOverlaps, bool, error) {
+func (e DatetimeOverlaps) Reconstruct(
+	info expr.Info,
+	args [4]expr.Expr,
+	retain func(*sqltype.Descriptor) *sqltype.Descriptor,
+	remapValue func(sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error),
+) (DatetimeOverlaps, bool, error) {
 	plan, err := e.Plan.Retag(retain)
 	if err != nil {
 		return e, false, err

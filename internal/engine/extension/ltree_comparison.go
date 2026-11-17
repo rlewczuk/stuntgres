@@ -53,7 +53,20 @@ func validateLtreeComparisons(v catalog.Read, ext *catalog.Extension, base *cata
 	}
 	for i, name := range ltreeComparisonOperators {
 		o, ok := v.Operator(ext.Members[LtreeComparisonOperatorStart+i])
-		if !ok || o.Name() != name || o.Namespace() != ext.TargetNamespace || o.Extension != ext.Address() || o.Left != ids.OID(base.SQLType.ID()) || o.Right != o.Left || o.Result != 16 || o.Function != ext.Members[LtreeComparisonProcedureStart+i].ObjectID || o.Commutator != ext.Members[LtreeComparisonOperatorStart+cubeCommutators[i]].ObjectID || o.Negator != ext.Members[LtreeComparisonOperatorStart+cubeNegators[i]].ObjectID || o.Restriction != cubeRestrictions[i] || o.Join != cubeJoins[i] || o.Hash != (i == 0) || o.Merge != (i == 0) {
+		if !ok ||
+			o.Name() != name ||
+			o.Namespace() != ext.TargetNamespace ||
+			o.Extension != ext.Address() ||
+			o.Left != ids.OID(base.SQLType.ID()) ||
+			o.Right != o.Left ||
+			o.Result != 16 ||
+			o.Function != ext.Members[LtreeComparisonProcedureStart+i].ObjectID ||
+			o.Commutator != ext.Members[LtreeComparisonOperatorStart+cubeCommutators[i]].ObjectID ||
+			o.Negator != ext.Members[LtreeComparisonOperatorStart+cubeNegators[i]].ObjectID ||
+			o.Restriction != cubeRestrictions[i] ||
+			o.Join != cubeJoins[i] ||
+			o.Hash != (i == 0) ||
+			o.Merge != (i == 0) {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, o, ids.OperatorClassID); err != nil {
@@ -77,7 +90,15 @@ func validateLtreeComparisons(v catalog.Read, ext *catalog.Extension, base *cata
 			return err
 		}
 		c, ok := v.OperatorClass(ext.Members[classSlot].ObjectID)
-		if !ok || c.Name() != name || c.Method != method || c.Family != f.Address().ObjectID || c.InputType != ids.OID(base.SQLType.ID()) || c.StorageType != 0 || !c.Default || c.Extension != ext.Address() || c.Namespace() != ext.TargetNamespace {
+		if !ok ||
+			c.Name() != name ||
+			c.Method != method ||
+			c.Family != f.Address().ObjectID ||
+			c.InputType != ids.OID(base.SQLType.ID()) ||
+			c.StorageType != 0 ||
+			!c.Default ||
+			c.Extension != ext.Address() ||
+			c.Namespace() != ext.TargetNamespace {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, c, ids.OperatorClassCatalogID); err != nil {
@@ -85,13 +106,22 @@ func validateLtreeComparisons(v catalog.Read, ext *catalog.Extension, base *cata
 		}
 		for i, op := range strategies {
 			m, ok := v.FamilyOperator(c.Family, c.InputType, c.InputType, int16(i+1), 's')
-			if !ok || m.Operator != ext.Members[LtreeComparisonOperatorStart+op].ObjectID || m.Method != method || m.SortFamily != 0 || m.InternalOwner != c.Address() || m.Revision() == 0 {
+			if !ok ||
+				m.Operator != ext.Members[LtreeComparisonOperatorStart+op].ObjectID ||
+				m.Method != method ||
+				m.SortFamily != 0 ||
+				m.InternalOwner != c.Address() ||
+				m.Revision() == 0 {
 				return invalid()
 			}
 		}
 		for i, kind := range supportKinds {
 			m, ok := v.FamilySupport(c.Family, c.InputType, c.InputType, int16(i+1))
-			if !ok || m.Function != ext.Members[LtreeComparisonProcedureStart+kind].ObjectID || m.InternalOwner != ltreeSupportOwner(c, hash, i) || !m.CatalogVisible || m.Revision() == 0 {
+			if !ok ||
+				m.Function != ext.Members[LtreeComparisonProcedureStart+kind].ObjectID ||
+				m.InternalOwner != ltreeSupportOwner(c, hash, i) ||
+				!m.CatalogVisible ||
+				m.Revision() == 0 {
 				return invalid()
 			}
 		}
@@ -158,7 +188,12 @@ func ValidateLtreeClassBindings(v catalog.Read, class *catalog.OperatorClass) er
 			kind = 0
 		}
 		member, ok := v.FamilyOperator(class.Family, class.InputType, class.InputType, int16(index+1), 's')
-		if !ok || member.Operator != members[LtreeComparisonOperatorStart+kind].ObjectID || member.Method != method || member.SortFamily != 0 || member.InternalOwner != class.Address() || member.Revision() == 0 {
+		if !ok ||
+			member.Operator != members[LtreeComparisonOperatorStart+kind].ObjectID ||
+			member.Method != method ||
+			member.SortFamily != 0 ||
+			member.InternalOwner != class.Address() ||
+			member.Revision() == 0 {
 			return invalid()
 		}
 		if err := (catalog.OperatorFamilyProvider{Class: ids.AccessMethodOperatorClassID}).Validate(v, member); err != nil {
@@ -174,7 +209,11 @@ func ValidateLtreeClassBindings(v catalog.Read, class *catalog.OperatorClass) er
 	}
 	for index := range supportCount {
 		member, ok := v.FamilySupport(class.Family, class.InputType, class.InputType, int16(index+1))
-		if !ok || member.Function != members[LtreeComparisonProcedureStart+supportKinds[index]].ObjectID || member.InternalOwner != ltreeSupportOwner(class, hash, index) || !member.CatalogVisible || member.Revision() == 0 {
+		if !ok ||
+			member.Function != members[LtreeComparisonProcedureStart+supportKinds[index]].ObjectID ||
+			member.InternalOwner != ltreeSupportOwner(class, hash, index) ||
+			!member.CatalogVisible ||
+			member.Revision() == 0 {
 			return invalid()
 		}
 		if err := (catalog.OperatorFamilyProvider{Class: ids.AccessMethodProcedureClassID}).Validate(v, member); err != nil {

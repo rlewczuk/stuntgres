@@ -60,7 +60,13 @@ func (p LikePlan) Evaluate(ctx context.Context, a, b Value) (Value, error) {
 		if p.fold {
 			name = "ILIKE"
 		}
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for " + name, Hint: "Use the COLLATE clause to set the collation explicitly."}
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P22",
+			Message:             "could not determine which collation to use for " + name,
+			Hint:                "Use the COLLATE clause to set the collation explicitly.",
+		}
 	}
 	matched, err := matchLike(ctx, a.text, b.text, p.binary, p.fold)
 	if err != nil {
@@ -187,7 +193,12 @@ type LikeEscapePlan struct {
 
 func BindLikeEscape(pattern, escape, result Usage) (LikeEscapePlan, error) {
 	p := LikeEscapePlan{args: [2]Usage{pattern, escape}, result: result}
-	if !pattern.Valid() || !escape.Valid() || !result.Valid() || pattern.Type != escape.Type || pattern.Type != result.Type || (pattern.Type.ID() != Text && pattern.Type.ID() != Bytea) {
+	if !pattern.Valid() ||
+		!escape.Valid() ||
+		!result.Valid() ||
+		pattern.Type != escape.Type ||
+		pattern.Type != result.Type ||
+		(pattern.Type.ID() != Text && pattern.Type.ID() != Bytea) {
 		return p, fmt.Errorf("invalid LIKE escape signature")
 	}
 	p.binary = pattern.Type.ID() == Bytea
@@ -206,7 +217,13 @@ func (p LikeEscapePlan) Evaluate(ctx context.Context, pattern, escape Value) (Va
 	}
 	e := escape.text
 	if len(e) != 0 && likeAdvance(e, 0, p.binary) != len(e) {
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22025", Message: "invalid escape string", Hint: "Escape string must be empty or one character."}
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22025",
+			Message:             "invalid escape string",
+			Hint:                "Escape string must be empty or one character.",
+		}
 	}
 	if e == "\\" {
 		return pattern, nil

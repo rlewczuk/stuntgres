@@ -14,7 +14,12 @@ import (
 
 // Eligibility is captured once from the actual ordered provider input. TYPE
 // reminting remains the existing stage owner's separate metadata effect.
-func captureUsingIndexDefinition(view catalog.Read, reader catalog.DefinitionReader, parent *catalog.Relation, raw *parser.UsingIndexConstraint) (UsingIndexAttachment, error) {
+func captureUsingIndexDefinition(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	parent *catalog.Relation,
+	raw *parser.UsingIndexConstraint,
+) (UsingIndexAttachment, error) {
 	address := reader.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: raw.Index.Text})
 	descriptor, _ := reader.Descriptor(address)
 	if descriptor == nil {
@@ -31,7 +36,12 @@ func captureUsingIndexDefinition(view catalog.Read, reader catalog.DefinitionRea
 	return UsingIndexAttachment{Syntax: raw, Index: index, Attributes: attributes}, nil
 }
 
-func CaptureUsingIndexDefinitions(view catalog.Read, reader catalog.DefinitionReader, parent *catalog.Relation, actions []parser.AlterTableAction) ([]UsingIndexAttachment, error) {
+func CaptureUsingIndexDefinitions(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	parent *catalog.Relation,
+	actions []parser.AlterTableAction,
+) ([]UsingIndexAttachment, error) {
 	var captured []UsingIndexAttachment
 	for _, action := range actions {
 		if action.Action == parser.AddUsingIndex {
@@ -66,7 +76,12 @@ func IncompatibleNotValid(name, table string) error {
 // parent is the table the attachment is staged on, and effective the same
 // table with the primary key's NOT NULL constraints prepared (parent itself
 // when the capture already prepared them).
-func PrepareUsingIndex(a ddl.Allocator, reader catalog.DefinitionReader, parent, effective *catalog.Relation, captured UsingIndexAttachment) (*UsingIndexPreparation, error) {
+func PrepareUsingIndex(
+	a ddl.Allocator,
+	reader catalog.DefinitionReader,
+	parent, effective *catalog.Relation,
+	captured UsingIndexAttachment,
+) (*UsingIndexPreparation, error) {
 	prepared := &UsingIndexPreparation{Parent: parent}
 	parent = effective
 	descriptor, present := reader.Descriptor(captured.Index.Address())
@@ -80,7 +95,12 @@ func PrepareUsingIndex(a ddl.Allocator, reader catalog.DefinitionReader, parent,
 		name = idx.Name()
 	}
 	if name != idx.Name() {
-		prepared.Notice = sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`ALTER TABLE / ADD CONSTRAINT USING INDEX will rename index "%s" to "%s"`, idx.Name(), name)}
+		prepared.Notice = sqlstate.Error{
+			Severity:            "NOTICE",
+			SeverityUnlocalized: "NOTICE",
+			Code:                "00000",
+			Message:             fmt.Sprintf(`ALTER TABLE / ADD CONSTRAINT USING INDEX will rename index "%s" to "%s"`, idx.Name(), name),
+		}
 	}
 	destination := reader.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: name})
 	if destination != (ids.ObjectAddress{}) && destination != idx.Address() {
@@ -114,7 +134,17 @@ func PrepareUsingIndex(a ddl.Allocator, reader catalog.DefinitionReader, parent,
 		prepared.Err = err
 		return prepared, nil
 	}
-	constraint := catalog.UniqueConstraint{OID: oid, Name: name, IsLocal: true, Attributes: captured.Attributes, Primary: captured.Syntax.Primary, NullsNotDistinct: idx.SQLIndex.NullsNotDistinct, Index: idx.Address(), Deferrable: captured.Syntax.Deferrable, InitiallyDeferred: captured.Syntax.InitiallyDeferred}
+	constraint := catalog.UniqueConstraint{
+		OID:               oid,
+		Name:              name,
+		IsLocal:           true,
+		Attributes:        captured.Attributes,
+		Primary:           captured.Syntax.Primary,
+		NullsNotDistinct:  idx.SQLIndex.NullsNotDistinct,
+		Index:             idx.Address(),
+		Deferrable:        captured.Syntax.Deferrable,
+		InitiallyDeferred: captured.Syntax.InitiallyDeferred,
+	}
 	next := *parent
 	next.Constraints.Unique = make([]catalog.UniqueConstraint, len(parent.Constraints.Unique)+1)
 	copy(next.Constraints.Unique, parent.Constraints.Unique)

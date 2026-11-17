@@ -93,7 +93,11 @@ func (w *dumpWriter) emitDefinition(view catalog.Read, statement dump.Statement)
 	if err != nil {
 		return err
 	}
-	if err := w.emit("-- " + comparisonBindingPrefix + base64.StdEncoding.EncodeToString(raw) + "\nSET search_path = pg_catalog, " + catalog.QuoteIdentifier(namespace.Name()) + ";\n"); err != nil {
+	if err := w.emit(
+		"-- " + comparisonBindingPrefix + base64.StdEncoding.EncodeToString(raw) + "\nSET search_path = pg_catalog, " + catalog.QuoteIdentifier(
+			namespace.Name(),
+		) + ";\n",
+	); err != nil {
 		return err
 	}
 	if err := w.emit(statement.SQL); err != nil {

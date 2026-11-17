@@ -20,7 +20,14 @@ func StageCreate(host Host, auth ddl.Authority, view access.View, s *parser.Crea
 	key := ids.NameKey{ClassID: ids.ExtensionClassID, Name: s.Name.Text}
 	if view.Catalog.NameAddress(key) != (ids.ObjectAddress{}) {
 		if s.IfNotExists {
-			host.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "42710", Message: fmt.Sprintf(`extension "%s" already exists, skipping`, s.Name.Text)})
+			host.Notice(
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "42710",
+					Message:             fmt.Sprintf(`extension "%s" already exists, skipping`, s.Name.Text),
+				},
+			)
 			return nil, nil
 		}
 		return nil, sqlstate.New("42710", fmt.Sprintf(`extension "%s" already exists`, s.Name.Text))
@@ -115,7 +122,13 @@ func (i *statementInstaller) namespace(name string, control catalog.ExtensionCon
 	return path[0], explicit, nil
 }
 
-func (i *statementInstaller) install(name string, implementation catalog.ExtensionImplementation, installer Installer, control catalog.ExtensionControl, version string) error {
+func (i *statementInstaller) install(
+	name string,
+	implementation catalog.ExtensionImplementation,
+	installer Installer,
+	control catalog.ExtensionControl,
+	version string,
+) error {
 	if err := i.host.Context().Err(); err != nil {
 		return err
 	}
@@ -171,7 +184,9 @@ func (i *statementInstaller) install(name string, implementation catalog.Extensi
 		if err != nil {
 			return err
 		}
-		i.host.Notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`installing required extension "%s"`, required)})
+		i.host.Notice(
+			sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`installing required extension "%s"`, required)},
+		)
 		dependencyControl := dependency.Control()
 		if err := i.install(required, dependency, dependencyInstaller, dependencyControl, dependencyControl.Version); err != nil {
 			return err
@@ -183,14 +198,26 @@ func (i *statementInstaller) install(name string, implementation catalog.Extensi
 	}
 	if !actor.Superuser && !i.host.ReplayingTableDestination() {
 		if !control.Trusted {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to create extension "%s"`, name), Hint: "Must be superuser to create this extension."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42501",
+				Message:             fmt.Sprintf(`permission denied to create extension "%s"`, name),
+				Hint:                "Must be superuser to create this extension.",
+			}
 		}
 		rights, err := i.view.Effective(i.auth, i.view.CatalogOwner.Domain.Ref(i.view.Catalog.Epoch(), i.view.CatalogOwner.DatabaseAddress()), false)
 		if err != nil {
 			return err
 		}
 		if rights&authorization.CreatePrivilege == 0 {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to create extension "%s"`, name), Hint: "Must have CREATE privilege on current database to create this extension."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42501",
+				Message:             fmt.Sprintf(`permission denied to create extension "%s"`, name),
+				Hint:                "Must have CREATE privilege on current database to create this extension.",
+			}
 		}
 	}
 	memberOwner := actor.Ref
@@ -205,7 +232,14 @@ func (i *statementInstaller) install(name string, implementation catalog.Extensi
 	if err != nil {
 		return err
 	}
-	ext := &catalog.Extension{ObjectAddress: ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: oid}, ObjectRevision: revision, ObjectName: name, Version: path[0], TargetNamespace: namespace, Owner: actor.Ref}
+	ext := &catalog.Extension{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: oid},
+		ObjectRevision:  revision,
+		ObjectName:      name,
+		Version:         path[0],
+		TargetNamespace: namespace,
+		Owner:           actor.Ref,
+	}
 	if control.Comment != nil {
 		ext.Comment = *control.Comment
 	}
@@ -238,5 +272,11 @@ func (i *statementInstaller) install(name string, implementation catalog.Extensi
 }
 
 func missingPrerequisite(name string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704", Message: fmt.Sprintf("required extension %q is not installed", name), Hint: "Use CREATE EXTENSION ... CASCADE to install required extensions too."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42704",
+		Message:             fmt.Sprintf("required extension %q is not installed", name),
+		Hint:                "Use CREATE EXTENSION ... CASCADE to install required extensions too.",
+	}
 }

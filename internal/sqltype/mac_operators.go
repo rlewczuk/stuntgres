@@ -54,7 +54,11 @@ func (p MACBitwise) Unary(ctx context.Context, a Value) (Value, error) {
 }
 
 func (p MACBitwise) Binary(ctx context.Context, a, b Value) (Value, error) {
-	if !macDescriptor(p.left) || p.right != p.left || (p.operator != BitwiseAnd && p.operator != BitwiseOr) || !validMACValue(a, p.left) || !validMACValue(b, p.right) {
+	if !macDescriptor(p.left) ||
+		p.right != p.left ||
+		(p.operator != BitwiseAnd && p.operator != BitwiseOr) ||
+		!validMACValue(a, p.left) ||
+		!validMACValue(b, p.right) {
 		return Value{}, fmt.Errorf("invalid binary MAC bitwise values")
 	}
 	if err := ctx.Err(); err != nil {

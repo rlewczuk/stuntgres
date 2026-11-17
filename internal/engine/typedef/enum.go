@@ -85,9 +85,28 @@ func StageCreateEnumLocked(h StageHost, auth ddl.Authority, s *parser.CreateEnum
 	if err != nil {
 		return err
 	}
-	if err := h.Stage().Create(&catalog.Type{SQLType: typ, ObjectNamespace: ns.Address, ObjectRevision: revision, Owner: view.State.CurrentUser, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}); err != nil {
+	if err := h.Stage().Create(
+		&catalog.Type{
+			SQLType:             typ,
+			ObjectNamespace:     ns.Address,
+			ObjectRevision:      revision,
+			Owner:               view.State.CurrentUser,
+			ACL:                 acl,
+			ACLSyntheticDefault: synthetic,
+			Array:               array.ID(),
+		},
+	); err != nil {
 		return err
 	}
 	ddl.RecordCommand(h.Stage(), "CREATE TYPE", ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.ID())})
-	return h.Stage().Create(&catalog.Type{SQLType: array, ObjectNamespace: ns.Address, ObjectRevision: revision, Owner: view.State.CurrentUser, ACL: authorization.DefaultBaseline(view.State.CurrentUser, authorization.DefaultTypes, false), ACLSyntheticDefault: true})
+	return h.Stage().Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     ns.Address,
+			ObjectRevision:      revision,
+			Owner:               view.State.CurrentUser,
+			ACL:                 authorization.DefaultBaseline(view.State.CurrentUser, authorization.DefaultTypes, false),
+			ACLSyntheticDefault: true,
+		},
+	)
 }

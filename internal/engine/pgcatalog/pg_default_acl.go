@@ -23,7 +23,14 @@ func capturePGDefaultACL(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 826}) || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 826}) ||
+		ref.Domain() != in.CatalogOwner.Domain ||
+		ref.Epoch != view.Epoch() ||
+		ref.Address != source.Address() ||
+		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign default ACL source authority")
 	}
 	types := [...]sqltype.ID{26, 26, 26, 18, 1034}

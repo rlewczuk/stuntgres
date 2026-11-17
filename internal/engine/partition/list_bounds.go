@@ -12,7 +12,14 @@ import (
 
 // LIST equality is the admitted key comparator's equality, with a separate
 // typed NULL owner. Neither routing nor normalization renders or hashes values.
-func listContains(ctx context.Context, checkpoint func(context.Context) error, key *catalog.PartitionKeyEntry, values []catalog.PartitionDatum, value sqltype.Value, input sqltype.InputEnvironment) (bool, error) {
+func listContains(
+	ctx context.Context,
+	checkpoint func(context.Context) error,
+	key *catalog.PartitionKeyEntry,
+	values []catalog.PartitionDatum,
+	value sqltype.Value,
+	input sqltype.InputEnvironment,
+) (bool, error) {
 	for i := range values {
 		if err := checkpoint(ctx); err != nil {
 			return false, err

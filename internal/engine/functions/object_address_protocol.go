@@ -43,7 +43,16 @@ func (n ObjectAddress) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg, Label: n.Labels[i]}
 	}
-	return expr.Rendering{Tree: fmt.Sprintf("ObjectAddress %d slots %v labels %v", n.op, n.Slots, n.Labels), Inputs: n.Children(), Form: expr.FormCall, Name: n.op.name(), Quote: expr.QuoteIdentifier, LabelQuote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:       fmt.Sprintf("ObjectAddress %d slots %v labels %v", n.op, n.Slots, n.Labels),
+		Inputs:     n.Children(),
+		Form:       expr.FormCall,
+		Name:       n.op.name(),
+		Quote:      expr.QuoteIdentifier,
+		LabelQuote: expr.QuoteVerbatim,
+		Args:       args,
+		Replay:     expr.Replay{CatalogSnapshot: true},
+	}, nil
 }
 func (n ObjectAddress) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

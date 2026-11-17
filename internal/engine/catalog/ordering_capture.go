@@ -149,7 +149,10 @@ func (c *CapturedIndexOrdering) Validate(usage sqltype.Usage, comparison sqltype
 		*c.originalMember != c.memberStamp || orderingRoutineOf(c.originalRoutine) != c.routineStamp {
 		return invalid()
 	}
-	if c.originalRoutine.Address() != c.refs[3].Address || !c.classStamp.Origin.Valid(c.classStamp.Address()) || !SameInstallation(c.originalFamily, c.classStamp.Origin.Installation) || !SameInstallation(c.originalRoutine, c.classStamp.Origin.Installation) {
+	if c.originalRoutine.Address() != c.refs[3].Address ||
+		!c.classStamp.Origin.Valid(c.classStamp.Address()) ||
+		!SameInstallation(c.originalFamily, c.classStamp.Origin.Installation) ||
+		!SameInstallation(c.originalRoutine, c.classStamp.Origin.Installation) {
 		return invalid()
 	}
 	for i, address := range [4]ids.ObjectAddress{c.classStamp.Address(), c.familyStamp.Address(), c.memberStamp.Address(), c.originalRoutine.Address()} {

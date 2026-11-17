@@ -18,12 +18,31 @@ func validateCapturedHstoreArray(call functions.HstoreArray, captured *catalog.P
 	if call.Matrix {
 		symbol = "hstore_to_matrix"
 	}
-	if captured == nil || call.RoutineReference != captured || captured.Revision() == 0 || call.Ref.Address != captured.Address() || captured.Implementation != extension.StockHstore || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Signature != extension.HstoreSignature(call.Formal.ID()) || captured.Result != 1009 || captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/hstore", HasBinary: true}) || captured.Installed != (catalog.InstalledRoutineDeclaration{}) {
+	if captured == nil ||
+		call.RoutineReference != captured ||
+		captured.Revision() == 0 ||
+		call.Ref.Address != captured.Address() ||
+		captured.Implementation != extension.StockHstore ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Signature != extension.HstoreSignature(call.Formal.ID()) ||
+		captured.Result != 1009 ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: symbol, Binary: "$libdir/hstore", HasBinary: true}) ||
+		captured.Installed != (catalog.InstalledRoutineDeclaration{}) {
 		return fmt.Errorf("stuntgres: invalid captured hstore array declaration")
 	}
 	return nil
 }
-func validateHstoreArrayDeclaration(view catalog.Read, original *catalog.Procedure, call functions.HstoreArray, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateHstoreArrayDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.HstoreArray,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored hstore array authority")
 	}
@@ -58,7 +77,13 @@ func validateHstoreArrayDeclaration(view catalog.Read, original *catalog.Procedu
 	}
 	return current, nil
 }
-func remapHstoreArrayRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.HstoreArray, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapHstoreArrayRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.HstoreArray,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped hstore array original")
 	}

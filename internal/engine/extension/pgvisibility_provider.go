@@ -48,7 +48,12 @@ var PgvisibilityMembers = [...]struct {
 }
 
 func (p *PgvisibilityProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgvisibility || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_visibility" || ext.Version != "1.2" || len(ext.Members) != len(PgvisibilityMembers) {
+	if p != StockPgvisibility ||
+		v.CatalogOwner() == nil ||
+		!currentManifest(v, ext) ||
+		ext.Name() != "pg_visibility" ||
+		ext.Version != "1.2" ||
+		len(ext.Members) != len(PgvisibilityMembers) {
 		return fmt.Errorf("stuntgres: invalid pg_visibility manifest")
 	}
 	for _, address := range ext.Members {
@@ -70,7 +75,13 @@ func (p *PgvisibilityProvider) ValidateProcedure(v catalog.Read, proc *catalog.P
 }
 func ValidatePgvisibilityIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgvisibilityProviderOf(proc) != StockPgvisibility {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		proc == nil ||
+		actual != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PgvisibilityProviderOf(proc) != StockPgvisibility {
 		return fmt.Errorf("stuntgres: invalid stored pg_visibility identity")
 	}
 	return StockPgvisibility.ValidateProcedure(v, proc)
@@ -91,7 +102,22 @@ func (p *PgvisibilityProvider) Stage(stage Stage, ext *catalog.Extension, owner 
 			return err
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.Name, Signature: member.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: member.Result, Volatility: expr.Volatile, Strict: true, Installed: member.Declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Source, Binary: "$libdir/pg_visibility", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      member.Name,
+			Signature:       member.Signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          member.Result,
+			Volatility:      expr.Volatile,
+			Strict:          true,
+			Installed:       member.Declaration,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Source, Binary: "$libdir/pg_visibility", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
 		}
@@ -100,7 +126,19 @@ func (p *PgvisibilityProvider) Stage(stage Stage, ext *catalog.Extension, owner 
 			return err
 		}
 		if member.Kind != functions.VisibilityTruncateMap {
-			proc.ACL, _, err = authorization.ChangeObjectACL(context.Background(), roles, proc.ACL, owner, owner, []authorization.ACLGrantee{{Role: scan}}, authorization.ExecutePrivilege, false, false, false, false)
+			proc.ACL, _, err = authorization.ChangeObjectACL(
+				context.Background(),
+				roles,
+				proc.ACL,
+				owner,
+				owner,
+				[]authorization.ACLGrantee{{Role: scan}},
+				authorization.ExecutePrivilege,
+				false,
+				false,
+				false,
+				false,
+			)
 			if err != nil {
 				return err
 			}
@@ -157,7 +195,14 @@ func pgvisibilityProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	m := PgvisibilityMembers[in.slot]
 	id.name, id.signature, id.result, id.volatility = m.Name, m.Signature, m.Result, expr.Volatile
-	if in.p.Installed != m.Declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pg_visibility", HasBinary: true}) || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+	if in.p.Installed != m.Declaration ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pg_visibility", HasBinary: true}) ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

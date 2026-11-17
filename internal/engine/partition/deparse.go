@@ -17,7 +17,13 @@ import (
 // Deparse presents a partition definition using only the executing inquiry's
 // captured catalog and presentation environment. It acquires no locks and
 // retains neither the catalog nor the rendered value across executions.
-func Deparse(c *exec.Context, in table.DeparseInputs, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func Deparse(
+	c *exec.Context,
+	in table.DeparseInputs,
+	signature functions.DeparseSignature,
+	values [3]sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	if err := c.Context.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

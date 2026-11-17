@@ -72,7 +72,11 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 		return next, err
 	}
 	mapTargets := func(targets []*plan.ArrayAssignmentTarget) ([]*plan.ArrayAssignmentTarget, error) {
-		return MapRuleAssignmentTargets(targets, func(expr expr.Expr) (expr.Expr, bool, error) { return RewriteViewExpression(catalog, expr, nil, leaf) }, func(usage sqltype.Usage) (sqltype.Usage, error) { return usage, nil })
+		return MapRuleAssignmentTargets(
+			targets,
+			func(expr expr.Expr) (expr.Expr, bool, error) { return RewriteViewExpression(catalog, expr, nil, leaf) },
+			func(usage sqltype.Usage) (sqltype.Usage, error) { return usage, nil },
+		)
 	}
 	b.ArrayTargets, err = mapTargets(b.ArrayTargets)
 	if err != nil {
@@ -80,7 +84,10 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 	}
 	if b.Query != nil {
 		next := *b.Query
-		next.Root, err = plan.RewriteQueryExpressions(next.Root, func(expr expr.Expr) (expr.Expr, bool, error) { return RewriteViewExpression(catalog, expr, nil, leaf) })
+		next.Root, err = plan.RewriteQueryExpressions(
+			next.Root,
+			func(expr expr.Expr) (expr.Expr, bool, error) { return RewriteViewExpression(catalog, expr, nil, leaf) },
+		)
 		if err != nil {
 			return b, err
 		}
@@ -151,7 +158,12 @@ func RefreshRuleBinding(catalog catalog.Read, b analyze.Binding, current *catalo
 	return b, nil
 }
 
-func refreshRuleConflict(catalog catalog.Read, b analyze.Binding, current *catalog.Relation, slots func([]int) ([]int, error)) (*analyze.InsertConflict, error) {
+func refreshRuleConflict(
+	catalog catalog.Read,
+	b analyze.Binding,
+	current *catalog.Relation,
+	slots func([]int) ([]int, error),
+) (*analyze.InsertConflict, error) {
 	c := *b.Insert.Conflict
 	var err error
 	c.Targets, err = slots(c.Targets)

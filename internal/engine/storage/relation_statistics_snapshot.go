@@ -38,7 +38,11 @@ func (r RelationStatisticsSnapshot) Validate() error {
 	return nil
 }
 
-func CaptureRelationStatisticsSnapshots(ctx context.Context, read catalog.Read, metadata map[ids.ObjectAddress]*RelationMetadata) ([]RelationStatisticsSnapshot, error) {
+func CaptureRelationStatisticsSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	metadata map[ids.ObjectAddress]*RelationMetadata,
+) ([]RelationStatisticsSnapshot, error) {
 	var records []RelationStatisticsSnapshot
 	for address, entry := range metadata {
 		if err := ctx.Err(); err != nil {
@@ -56,7 +60,15 @@ func CaptureRelationStatisticsSnapshots(ctx context.Context, read catalog.Read, 
 			continue
 		}
 		v := entry.Imported
-		r := RelationStatisticsSnapshot{Schema: ns.Name(), Relation: relation.Name(), Mask: v.Mask, Pages: v.Pages, TupleBits: math.Float32bits(v.Tuples), AllVisible: v.AllVisible, AllFrozen: v.AllFrozen}
+		r := RelationStatisticsSnapshot{
+			Schema:     ns.Name(),
+			Relation:   relation.Name(),
+			Mask:       v.Mask,
+			Pages:      v.Pages,
+			TupleBits:  math.Float32bits(v.Tuples),
+			AllVisible: v.AllVisible,
+			AllFrozen:  v.AllFrozen,
+		}
 		if err := r.Validate(); err != nil {
 			return nil, err
 		}
@@ -71,7 +83,11 @@ func CaptureRelationStatisticsSnapshots(ctx context.Context, read catalog.Read, 
 	return records, ctx.Err()
 }
 
-func RestoreRelationStatisticsSnapshots(ctx context.Context, read catalog.Read, records []RelationStatisticsSnapshot) (map[ids.ObjectAddress]*RelationMetadata, error) {
+func RestoreRelationStatisticsSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	records []RelationStatisticsSnapshot,
+) (map[ids.ObjectAddress]*RelationMetadata, error) {
 	metadata := make(map[ids.ObjectAddress]*RelationMetadata, len(records))
 	for _, r := range records {
 		if err := ctx.Err(); err != nil {
@@ -92,13 +108,22 @@ func RestoreRelationStatisticsSnapshots(ctx context.Context, read catalog.Read, 
 				return nil, fmt.Errorf("stuntgres: missing relation statistics index parent")
 			}
 		}
-		if !catalog.StatisticsRelationKind(target.RelationKind) && (target.RelationKind != catalog.CatalogRelation || target.CatalogView || target.VirtualView) || catalog.SharedRelation(target) {
+		if !catalog.StatisticsRelationKind(target.RelationKind) && (target.RelationKind != catalog.CatalogRelation || target.CatalogView || target.VirtualView) ||
+			catalog.SharedRelation(target) {
 			return nil, fmt.Errorf("stuntgres: unsupported relation statistics relation")
 		}
 		if metadata[relation.Address()] != nil {
 			return nil, fmt.Errorf("stuntgres: duplicate relation statistics snapshot")
 		}
-		metadata[relation.Address()] = &RelationMetadata{Imported: &ImportedRelationStatistics{Mask: r.Mask, Pages: r.Pages, Tuples: math.Float32frombits(r.TupleBits), AllVisible: r.AllVisible, AllFrozen: r.AllFrozen}}
+		metadata[relation.Address()] = &RelationMetadata{
+			Imported: &ImportedRelationStatistics{
+				Mask:       r.Mask,
+				Pages:      r.Pages,
+				Tuples:     math.Float32frombits(r.TupleBits),
+				AllVisible: r.AllVisible,
+				AllFrozen:  r.AllFrozen,
+			},
+		}
 	}
 	// This helper only prepares records. The caller owns the final cancellation
 	// observation immediately before atomic installation, as for attribute and

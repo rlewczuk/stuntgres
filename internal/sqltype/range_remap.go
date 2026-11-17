@@ -17,7 +17,11 @@ func (v Value) MapRange(target *Descriptor, mode RangeMapMode, leaf func(Value, 
 		return Value{}, fmt.Errorf("missing custom range mapping authority")
 	}
 	from, to := v.typ.BaseType(), target.BaseType()
-	if !from.IsRange() && !from.IsMultirange() || from.IsRange() != to.IsRange() || from.IsMultirange() != to.IsMultirange() || from.RangeType().customRange == nil || to.RangeType().customRange == nil {
+	if !from.IsRange() && !from.IsMultirange() ||
+		from.IsRange() != to.IsRange() ||
+		from.IsMultirange() != to.IsMultirange() ||
+		from.RangeType().customRange == nil ||
+		to.RangeType().customRange == nil {
 		return Value{}, fmt.Errorf("incompatible custom range mapping")
 	}
 	if v.null {

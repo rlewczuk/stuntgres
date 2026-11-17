@@ -10,8 +10,14 @@ func validateTemplate(v catalog.Read, d *catalog.TSTemplate) error {
 		return catalog.ValidateSnowballTemplate(v, d)
 	}
 	if d.Pinned() && !SimpleTemplate(d) && !IspellTemplate(d) &&
-		!(d.Address().ObjectID == 3730 && d.Implementation == nil && d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3728}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3729})) &&
-		!(d.Address().ObjectID == 3742 && d.Implementation == nil && d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3740}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3741})) {
+		!(d.Address().ObjectID == 3730 &&
+			d.Implementation == nil &&
+			d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3728}) &&
+			d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3729})) &&
+		!(d.Address().ObjectID == 3742 &&
+			d.Implementation == nil &&
+			d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3740}) &&
+			d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3741})) {
 		return InvalidProviderDescriptor()
 	}
 	for i, a := range [2]ids.ObjectAddress{d.Init, d.Lexize} {
@@ -19,13 +25,20 @@ func validateTemplate(v catalog.Read, d *catalog.TSTemplate) error {
 			continue
 		}
 		p, ok := v.Procedure(a)
-		if !ok || p.RoutineKind == catalog.ProcedureRoutine || p.Result != 2281 || p.Signature != [2]catalog.ProcedureSignature{catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}[i] {
+		if !ok ||
+			p.RoutineKind == catalog.ProcedureRoutine ||
+			p.Result != 2281 ||
+			p.Signature != [2]catalog.ProcedureSignature{catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}[i] {
 			return InvalidProviderDescriptor()
 		}
 		if err := ValidateProviderHeader(v, p, ids.ProcedureClassID); err != nil {
 			return err
 		}
-		if v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || p.Owner.ID() == 0 || p.Owner != v.CatalogOwner().Principals.Principal(p.Owner.ID()) || v.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
+		if v.CatalogOwner() == nil ||
+			v.CatalogOwner().Principals == nil ||
+			p.Owner.ID() == 0 ||
+			p.Owner != v.CatalogOwner().Principals.Principal(p.Owner.ID()) ||
+			v.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
 			return InvalidProviderDescriptor()
 		}
 		if err := catalog.Validate(v.CatalogOwner().Provider(ids.ProcedureClassID), v, p); err != nil {
@@ -87,13 +100,24 @@ func dictionaryCapability(v catalog.Read, d *catalog.TSTemplate) uint8 {
 	if !iok || !lok {
 		return 0
 	}
-	simple := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3725}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3726})
-	synonym := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3728}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3729})
-	thesaurus := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3740}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3741})
-	ispell := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3731}) && d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3732})
+	simple := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3725}) &&
+		d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3726})
+	synonym := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3728}) &&
+		d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3729})
+	thesaurus := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3740}) &&
+		d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3741})
+	ispell := d.Init == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3731}) &&
+		d.Lexize == (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 3732})
 	if simple || synonym || thesaurus || ispell {
 		for _, p := range [2]*catalog.Procedure{init, lexize} {
-			if p.Builtin == nil || p.Builtin.Identity.ID != p.Address().ObjectID || p.Builtin.Identity.Signature != p.Signature || p.Builtin.Result != 2281 || p.Result != 2281 || p.Implementation != nil || p.SQL != nil || p.Foreign != nil {
+			if p.Builtin == nil ||
+				p.Builtin.Identity.ID != p.Address().ObjectID ||
+				p.Builtin.Identity.Signature != p.Signature ||
+				p.Builtin.Result != 2281 ||
+				p.Result != 2281 ||
+				p.Implementation != nil ||
+				p.SQL != nil ||
+				p.Foreign != nil {
 				return 0
 			}
 			if err := ValidateProviderHeader(v, p, ids.ProcedureClassID); err != nil {

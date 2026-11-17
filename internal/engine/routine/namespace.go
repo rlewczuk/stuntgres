@@ -45,7 +45,15 @@ func StageRoutineNamespace(h ddl.Host, auth ddl.Authority, d *catalog.Procedure,
 		if err != nil {
 			return ids.ObjectAddress{}, err
 		}
-		return ids.ObjectAddress{}, sqlstate.New("42723", fmt.Sprintf("function %s(%s) already exists in schema %q", catalog.DependencyIdentifier(next.Name()), canonical, view.Catalog.MustNamespace(destination).Name()))
+		return ids.ObjectAddress{}, sqlstate.New(
+			"42723",
+			fmt.Sprintf(
+				"function %s(%s) already exists in schema %q",
+				catalog.DependencyIdentifier(next.Name()),
+				canonical,
+				view.Catalog.MustNamespace(destination).Name(),
+			),
+		)
 	}
 	var err error
 	next.ObjectRevision, err = h.Revision()

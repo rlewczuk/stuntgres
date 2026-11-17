@@ -29,7 +29,13 @@ func classSupportTypes(method ids.OID, slot int16, args []ids.OID, result ids.OI
 			return fail("left and right associated data types for operator class options parsing functions must match")
 		}
 		if len(args) != 1 || args[0] != 2281 || result != 2278 {
-			return 0, 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P17", Message: "invalid operator class options parsing function", Hint: "Valid signature of operator class options parsing function is (internal) RETURNS void."}
+			return 0, 0, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P17",
+				Message:             "invalid operator class options parsing function",
+				Hint:                "Valid signature of operator class options parsing function is (internal) RETURNS void.",
+			}
 		}
 	} else if method == 403 {
 		switch slot {

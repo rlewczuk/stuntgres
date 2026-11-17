@@ -78,7 +78,12 @@ func (n TriggerBuiltin) Validate() error {
 			return fmt.Errorf("stuntgres: autoinc lacks installed provenance")
 		}
 		return nil
-	case "suppress_redundant_updates_trigger", "tsvector_update_trigger", "tsvector_update_trigger_column", "check_primary_key", "check_foreign_key", "moddatetime":
+	case "suppress_redundant_updates_trigger",
+		"tsvector_update_trigger",
+		"tsvector_update_trigger_column",
+		"check_primary_key",
+		"check_foreign_key",
+		"moddatetime":
 		return nil
 	}
 	return fmt.Errorf("stuntgres: invalid builtin trigger recipe")

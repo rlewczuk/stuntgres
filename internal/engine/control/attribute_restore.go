@@ -95,14 +95,40 @@ func inertAttributePlaceholder(column *parser.Column) bool {
 		return false
 	}
 	t := column.TypeName
-	return (t.Name == "int4" || t.Name == "text") && t.Schema != nil && t.Schema.Text == "pg_catalog" && len(t.Modifiers) == 0 && len(t.ArrayBounds) == 0 && !t.Setof
+	return (t.Name == "int4" || t.Name == "text") &&
+		t.Schema != nil &&
+		t.Schema.Text == "pg_catalog" &&
+		len(t.Modifiers) == 0 &&
+		len(t.ArrayBounds) == 0 &&
+		!t.Setof
 }
 func generatedAttributeDrop(s *parser.AlterTable) bool {
 	if s == nil || s.IfExists || len(s.Name.Parts) != 2 || len(s.Actions) != 1 {
 		return false
 	}
 	a := s.Actions[0]
-	return a.Action == parser.DropColumn && attributePlaceholderName(a.Column.Text) && !a.IfExists && !a.IfNotExists && a.Mode == parser.DropRestrict && a.Definition == nil && a.Identity == nil && a.Using == nil && a.Generation == nil && a.Check == nil && a.Unique == nil && a.ForeignKey == nil && a.Exclusion == nil && a.UsingIndex == nil && len(a.Options) == 0 && a.Constraint.Text == "" && a.Tablespace.Text == "" && len(a.Parent.Parts) == 0 && a.TypeName.Name == "" && a.Collation == nil && !a.NotValid && !a.NoInherit
+	return a.Action == parser.DropColumn &&
+		attributePlaceholderName(a.Column.Text) &&
+		!a.IfExists &&
+		!a.IfNotExists &&
+		a.Mode == parser.DropRestrict &&
+		a.Definition == nil &&
+		a.Identity == nil &&
+		a.Using == nil &&
+		a.Generation == nil &&
+		a.Check == nil &&
+		a.Unique == nil &&
+		a.ForeignKey == nil &&
+		a.Exclusion == nil &&
+		a.UsingIndex == nil &&
+		len(a.Options) == 0 &&
+		a.Constraint.Text == "" &&
+		a.Tablespace.Text == "" &&
+		len(a.Parent.Parts) == 0 &&
+		a.TypeName.Name == "" &&
+		a.Collation == nil &&
+		!a.NotValid &&
+		!a.NoInherit
 }
 func constructorLive(c *attributeConstructor, name string) int {
 	for i, a := range c.columns {
@@ -135,7 +161,12 @@ func constructorInherit(c *attributeConstructor, parent AttributeDropTarget, a c
 // Data/final ACL consumption closes column-shape admission. Every terminal is
 // paired once with an exact earlier inert constructor, never merely a prefix.
 func PairAttributeConstructors(statements []parser.Statement) (AttributeConstructorPairs, error) {
-	pairs := AttributeConstructorPairs{Creates: make(map[*parser.CreateTable]AttributeDropTarget), Drops: make(map[*parser.AlterTable]AttributeDropPair), Adds: make(map[*parser.AlterTable]AttributeAddPair), Constraints: make(map[*parser.AlterTable]AttributeDropTarget)}
+	pairs := AttributeConstructorPairs{
+		Creates:     make(map[*parser.CreateTable]AttributeDropTarget),
+		Drops:       make(map[*parser.AlterTable]AttributeDropPair),
+		Adds:        make(map[*parser.AlterTable]AttributeAddPair),
+		Constraints: make(map[*parser.AlterTable]AttributeDropTarget),
+	}
 	pairs.Detaches = make(map[*parser.AlterTable]AttributeDetachPair)
 	pairs.Teardowns = make(map[*parser.DropTable]AttributeDropTarget)
 	helperTargets := make(map[AttributeDropTarget]bool)
@@ -220,7 +251,11 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 	}
 	for _, statement := range statements {
 		foreignCreation := false
-		if foreign, ok := statement.(*parser.ForeignDDL); ok && foreign.Action == "create" && foreign.Kind == "table" && foreign.Table != nil && !foreign.IfNotExists {
+		if foreign, ok := statement.(*parser.ForeignDDL); ok &&
+			foreign.Action == "create" &&
+			foreign.Kind == "table" &&
+			foreign.Table != nil &&
+			!foreign.IfNotExists {
 			foreignCreation = true
 			statement = foreign.Table
 		}
@@ -272,7 +307,10 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 					c.columns[i].Placeholder = inertAttributePlaceholder(column)
 					c.columns[i].OptionsCompleted = len(column.ForeignOptions) != 0
 				} else {
-					c.columns = append(c.columns, constructorColumn{Name: column.Name, Local: true, Placeholder: inertAttributePlaceholder(column), OptionsCompleted: len(column.ForeignOptions) != 0})
+					c.columns = append(
+						c.columns,
+						constructorColumn{Name: column.Name, Local: true, Placeholder: inertAttributePlaceholder(column), OptionsCompleted: len(column.ForeignOptions) != 0},
+					)
 				}
 			}
 			if constructors[target] == nil && !completionOnly {
@@ -328,7 +366,12 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 				if constructorLive(c, a.Definition.Name) >= 0 {
 					continue
 				}
-				column := constructorColumn{Name: a.Definition.Name, Local: true, Placeholder: inertAttributePlaceholder(a.Definition), OptionsCompleted: len(a.Definition.ForeignOptions) != 0}
+				column := constructorColumn{
+					Name:             a.Definition.Name,
+					Local:            true,
+					Placeholder:      inertAttributePlaceholder(a.Definition),
+					OptionsCompleted: len(a.Definition.ForeignOptions) != 0,
+				}
 				c.columns = append(c.columns, column)
 				c.staged = true
 				pair := AttributeAddPair{Target: target, Number: int32(len(c.columns)), Participants: []AttributeMember{constructorMember(target, c, len(c.columns)-1)}}
@@ -381,7 +424,10 @@ func PairAttributeConstructors(statements []parser.Statement) (AttributeConstruc
 				pairs.Drops[s] = pair
 				continue
 			}
-			if c.staged && !c.closed && (!s.Only && (a.Action == parser.AddNotNull || a.Action == parser.AddCheck || a.Action == parser.AddUnique || a.Action == parser.AddForeignKey) || s.Only && a.Action == parser.AddExclusion) {
+			if c.staged &&
+				!c.closed &&
+				(!s.Only && (a.Action == parser.AddNotNull || a.Action == parser.AddCheck || a.Action == parser.AddUnique || a.Action == parser.AddForeignKey) ||
+					s.Only && a.Action == parser.AddExclusion) {
 				pairs.Constraints[s] = target
 				continue
 			}
@@ -485,7 +531,12 @@ func ForeignAttributeOptions(s *parser.ForeignDDL) *parser.ForeignTableAction {
 		return nil
 	}
 	action := &s.TableActions[0]
-	if action.Ordinary != nil || action.Default != nil || action.Column.Text == "" || len(action.ColumnOptions) != 0 || len(action.Options) == 0 || len(action.Options) > 2 {
+	if action.Ordinary != nil ||
+		action.Default != nil ||
+		action.Column.Text == "" ||
+		len(action.ColumnOptions) != 0 ||
+		len(action.Options) == 0 ||
+		len(action.Options) > 2 {
 		return nil
 	}
 	var forceNull, forceNotNull bool

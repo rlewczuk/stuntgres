@@ -17,7 +17,17 @@ func (dc *dropClosure) visitType(a, target, root ids.ObjectAddress, d *catalog.T
 		read := dc.typeRead()
 		if err := pgcatalog.VisitTypeProcedureDependencies(dc.ctx, read, read.MustType(a), func(dependency ids.ObjectAddress) bool {
 			if dependency == target {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: "type " + catalog.TypeDiagnosticNameAt(dc.base, nil, d, dc.path), Normal: true})
+				*direct = append(
+					*direct,
+					table.DomainDependency{
+						Address: a,
+						Target:  target,
+						Root:    root,
+						OID:     a.ObjectID,
+						Label:   "type " + catalog.TypeDiagnosticNameAt(dc.base, nil, d, dc.path),
+						Normal:  true,
+					},
+				)
 				return false
 			}
 			return true
@@ -27,7 +37,17 @@ func (dc *dropClosure) visitType(a, target, root ids.ObjectAddress, d *catalog.T
 	}
 	for _, dependency := range catalog.RangeDependencies(d) {
 		if dependency == target {
-			*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Automatic: d.SQLType.IsMultirange(), Label: "type " + catalog.TypeDiagnosticNameAt(dc.base, nil, d, dc.path)})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:   a,
+					Target:    target,
+					Root:      root,
+					OID:       a.ObjectID,
+					Automatic: d.SQLType.IsMultirange(),
+					Label:     "type " + catalog.TypeDiagnosticNameAt(dc.base, nil, d, dc.path),
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = !d.SQLType.IsMultirange()
 		}
 	}
@@ -37,7 +57,18 @@ func (dc *dropClosure) visitType(a, target, root ids.ObjectAddress, d *catalog.T
 				address := ids.ObjectAddress{ClassID: 2606, ObjectID: check.OID}
 				dc.markNormal(address)
 				if !dc.domains[a] {
-					*direct = append(*direct, table.DomainDependency{Address: address, Target: target, Root: root, OID: check.OID, Label: "constraint " + catalog.DependencyIdentifier(check.Name), Domain: d, Normal: true})
+					*direct = append(
+						*direct,
+						table.DomainDependency{
+							Address: address,
+							Target:  target,
+							Root:    root,
+							OID:     check.OID,
+							Label:   "constraint " + catalog.DependencyIdentifier(check.Name),
+							Domain:  d,
+							Normal:  true,
+						},
+					)
 				}
 				break
 			}
@@ -64,7 +95,16 @@ func (dc *dropClosure) visitType(a, target, root ids.ObjectAddress, d *catalog.T
 		if defaultRootDependency {
 			dependencyTarget = root
 		}
-		*direct = append(*direct, table.DomainDependency{Address: a, Target: dependencyTarget, Root: root, OID: a.ObjectID, Label: "type " + catalog.TypeDiagnosticNameAt(dc.base, nil, d, dc.path)})
+		*direct = append(
+			*direct,
+			table.DomainDependency{
+				Address: a,
+				Target:  dependencyTarget,
+				Root:    root,
+				OID:     a.ObjectID,
+				Label:   "type " + catalog.TypeDiagnosticNameAt(dc.base, nil, d, dc.path),
+			},
+		)
 		(*direct)[len(*direct)-1].Normal = true
 	}
 	if d.SQLType.IsArray() && target == (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.SQLType.Element().ID())}) {

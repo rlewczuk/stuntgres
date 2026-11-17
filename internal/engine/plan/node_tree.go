@@ -134,7 +134,19 @@ func AppendBoundTree(ctx context.Context, out *strings.Builder, node expr.Expr) 
 	case DomainValueExpr:
 		fmt.Fprint(out, "DomainValue")
 	case ReturningColumnExpr:
-		fmt.Fprintf(out, "ReturningColumn old %t absent %t merge %t side %d origin %d/%d/%d scope %d frame %d", n.Old, n.Absent, n.Merge, n.Side, n.Origin.Address.ClassID, n.Origin.Address.ObjectID, n.Origin.Address.SubID, n.Scope, n.Frame)
+		fmt.Fprintf(
+			out,
+			"ReturningColumn old %t absent %t merge %t side %d origin %d/%d/%d scope %d frame %d",
+			n.Old,
+			n.Absent,
+			n.Merge,
+			n.Side,
+			n.Origin.Address.ClassID,
+			n.Origin.Address.ObjectID,
+			n.Origin.Address.SubID,
+			n.Scope,
+			n.Frame,
+		)
 		if err = child(n.ColumnExpr); err == nil {
 			err = child(n.Value)
 		}

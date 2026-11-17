@@ -18,7 +18,11 @@ func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition) (*pla
 	}
 	left := leftQuery.Root.(*plan.ProjectNode)
 	if len(d.Columns) > len(left.Schema()) {
-		return nil, expr.ErrorAt("42P10", fmt.Sprintf(`WITH query "%s" has %d columns available but %d columns specified`, d.Name, len(left.Schema()), len(d.Columns)), d.Position)
+		return nil, expr.ErrorAt(
+			"42P10",
+			fmt.Sprintf(`WITH query "%s" has %d columns available but %d columns specified`, d.Name, len(left.Schema()), len(d.Columns)),
+			d.Position,
+		)
 	}
 	d.Schema = make(plan.QuerySchema, len(left.Schema()))
 	for i, column := range left.Schema() {
@@ -62,7 +66,17 @@ func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition) (*pla
 		overall := column.Usage
 		position := left.Expressions[i].SourcePosition()
 		if anchor.Type != overall.Type || anchor.Typmod != overall.Typmod {
-			failure := expr.ErrorAt("42804", fmt.Sprintf(`recursive query "%s" column %d has type %s in non-recursive term but type %s overall`, d.Name, i+1, b.recursiveUsageName(anchor), b.recursiveUsageName(overall)), position)
+			failure := expr.ErrorAt(
+				"42804",
+				fmt.Sprintf(
+					`recursive query "%s" column %d has type %s in non-recursive term but type %s overall`,
+					d.Name,
+					i+1,
+					b.recursiveUsageName(anchor),
+					b.recursiveUsageName(overall),
+				),
+				position,
+			)
 			failure.(*sqlstate.Error).Hint = "Cast the output of the non-recursive term to the correct type."
 			return nil, failure
 		}
@@ -75,7 +89,17 @@ func (b *Binder) bindRecursiveSet(s *parser.Select, d *plan.CTEDefinition) (*pla
 				}
 				return b.collationName(id)
 			}
-			failure := expr.ErrorAt("42P21", fmt.Sprintf(`recursive query "%s" column %d has collation "%s" in non-recursive term but collation "%s" overall`, d.Name, i+1, name(anchor.Collation.ID, anchorConflict), name(overall.Collation.ID, overallConflict)), position)
+			failure := expr.ErrorAt(
+				"42P21",
+				fmt.Sprintf(
+					`recursive query "%s" column %d has collation "%s" in non-recursive term but collation "%s" overall`,
+					d.Name,
+					i+1,
+					name(anchor.Collation.ID, anchorConflict),
+					name(overall.Collation.ID, overallConflict),
+				),
+				position,
+			)
 			failure.(*sqlstate.Error).Hint = "Use the COLLATE clause to set the collation of the non-recursive term."
 			return nil, failure
 		}

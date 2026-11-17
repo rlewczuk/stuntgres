@@ -42,7 +42,8 @@ func (b *Binder) TypeCastAnnotation(raw parser.CastExpr) (parser.TypeName, error
 	}
 	original := captured.Base.Type
 	domain := original.IsDomain() || original.IsArray() && original.Element().IsDomain()
-	if key.Kind == DomainCast && !domain || key.Kind == IdentityCast && (domain || !original.IsUserDefined() && !(original.IsArray() && original.Element().IsUserDefined())) {
+	if key.Kind == DomainCast && !domain ||
+		key.Kind == IdentityCast && (domain || !original.IsUserDefined() && !(original.IsArray() && original.Element().IsUserDefined())) {
 		return annotation, fmt.Errorf("stuntgres: incompatible retained type occurrence")
 	}
 	current, exists := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(original.ID())})

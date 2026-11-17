@@ -70,7 +70,13 @@ func (b *Binder) QueryColumnAt(c QueryColumn, pos parser.Position) expr.Expr {
 			leaf.Uses = append(leaf.Uses, c.Physical)
 		}
 	}
-	column := plan.ColumnExpr{Info: b.Info(c.Descriptor.Usage, pos, expr.Properties{RowDependent: true}), Origin: origin, Scope: 1, Frame: b.Query.FrameID(), Slot: c.Slot}
+	column := plan.ColumnExpr{
+		Info:   b.Info(c.Descriptor.Usage, pos, expr.Properties{RowDependent: true}),
+		Origin: origin,
+		Scope:  1,
+		Frame:  b.Query.FrameID(),
+		Slot:   c.Slot,
+	}
 	column.MergeSource = c.Leaf != QueryTargetLeaf && b.mergeReturningFrame(b.Query.FrameID())
 	if b.Target.GeneratedOwner == nil && !b.Consumer.CopyWhere {
 		column = column.WithGeneration(relation, c.Physical, c.Slot-c.Physical)
@@ -317,7 +323,10 @@ func (b *Binder) BindFrom(item parser.FromItem) (plan.Node, QueryNamespace, erro
 	return b.bindFromWithDefinitions(item, nil)
 }
 
-func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []parser.FunctionColumnDefinition) (root plan.Node, namespace QueryNamespace, failure error) {
+func (b *Binder) bindFromWithDefinitions(
+	item parser.FromItem,
+	definitions []parser.FunctionColumnDefinition,
+) (root plan.Node, namespace QueryNamespace, failure error) {
 	// FROM preorder is shared with the renderer. Capture the namespace after
 	// aliases and USING have been applied, before a parent rebases its slots.
 	defer func() {
@@ -339,7 +348,10 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 				b.Capture.Namespaces[ordinal].Node, b.Capture.Namespaces[ordinal].Ordinal = FrozenNamespaceNode(root)
 				b.Capture.Namespaces[ordinal].Columns = b.Query.freezeViewColumns(namespace.Columns)
 				for _, q := range namespace.Qualifiers {
-					b.Capture.Namespaces[ordinal].Qualifiers = append(b.Capture.Namespaces[ordinal].Qualifiers, ViewNamespaceQualifier{Name: q.Name, Columns: b.Query.freezeViewColumns(q.Columns)})
+					b.Capture.Namespaces[ordinal].Qualifiers = append(
+						b.Capture.Namespaces[ordinal].Qualifiers,
+						ViewNamespaceQualifier{Name: q.Name, Columns: b.Query.freezeViewColumns(q.Columns)},
+					)
 				}
 			}
 		}()
@@ -401,7 +413,16 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		}
 		b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
 		if n.Lateral {
-			return &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.Query.FrameID(), Lateral: true, Correlations: b.Query.derivedCorrelations(query.Root)}, QueryNamespace{Columns: columns, Frame: schema}, nil
+			return &plan.DerivedNode{
+				QuerySchema:  schema,
+				Query:        query,
+				ScanFrame:    b.Query.FrameID(),
+				Lateral:      true,
+				Correlations: b.Query.derivedCorrelations(query.Root),
+			}, QueryNamespace{
+				Columns: columns,
+				Frame:   schema,
+			}, nil
 		}
 		return query.Root, QueryNamespace{Columns: columns, Frame: schema}, nil
 	case *parser.TableReference:
@@ -434,7 +455,10 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 			return nil, QueryNamespace{}, FutureCTEError(err, b.Query.lockAdmission.FutureCTE[n])
 		}
 		relation, _ := b.authorityRelation(b.Query.Auth, ref.Address)
-		if n.Sample != nil && relation.RelationKind != catalog.TableRelation && relation.RelationKind != catalog.MaterializedViewRelation && relation.RelationKind != catalog.PartitionedRelation {
+		if n.Sample != nil &&
+			relation.RelationKind != catalog.TableRelation &&
+			relation.RelationKind != catalog.MaterializedViewRelation &&
+			relation.RelationKind != catalog.PartitionedRelation {
 			return nil, QueryNamespace{}, sampleRelationError(n.Name)
 		}
 		if relation.RelationKind == catalog.CompositeRelation {
@@ -458,7 +482,19 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		if err != nil {
 			return nil, QueryNamespace{}, err
 		}
-		b.Query.Sources = append(b.Query.Sources, exec.Leaf{Ref: ref, Relation: relation, Only: n.Only, Storage: b.Host.AuthorizationStorage(b.Query.Auth, ref.Address), Mark: b.Query.lockAdmission.TableMark(n), Table: n, Query: b.Query.lockAdmission.TableQueries[n].Query, DeleteReference: b.Target.deleteUsingSources && len(b.Query.Scopes) == 0})
+		b.Query.Sources = append(
+			b.Query.Sources,
+			exec.Leaf{
+				Ref:             ref,
+				Relation:        relation,
+				Only:            n.Only,
+				Storage:         b.Host.AuthorizationStorage(b.Query.Auth, ref.Address),
+				Mark:            b.Query.lockAdmission.TableMark(n),
+				Table:           n,
+				Query:           b.Query.lockAdmission.TableQueries[n].Query,
+				DeleteReference: b.Target.deleteUsingSources && len(b.Query.Scopes) == 0,
+			},
+		)
 		columns := make([]QueryColumn, len(relation.Columns))
 		for i, c := range relation.Columns {
 			columns[i] = QueryColumn{Descriptor: c, Slot: i, Leaf: leaf, Physical: i}
@@ -469,7 +505,11 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 			q.SystemOccurrence = leaf + 1
 		}
 		b.Query.Hidden = append(b.Query.Hidden, q)
-		return &plan.SourceNode{QuerySchema: relation.Columns, Ref: ref, Occurrence: leaf, RangeName: relation.Name(), Sample: sample}, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: relation.Columns}, nil
+		return &plan.SourceNode{QuerySchema: relation.Columns, Ref: ref, Occurrence: leaf, RangeName: relation.Name(), Sample: sample}, QueryNamespace{
+			Columns:    columns,
+			Qualifiers: []QueryQualifier{q},
+			Frame:      relation.Columns,
+		}, nil
 	case *parser.AliasReference:
 		root, ns, err := b.bindFromWithDefinitions(n.Input, n.ColumnDefinitions)
 		if err != nil {
@@ -491,17 +531,26 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 		}
 		if len(n.Columns) > aliasWidth {
 			if _, ok := n.Input.(*parser.JSONTable); ok {
-				return nil, QueryNamespace{}, sqlstate.New("42P10", fmt.Sprintf("JSON_TABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)))
+				return nil, QueryNamespace{}, sqlstate.New(
+					"42P10",
+					fmt.Sprintf("JSON_TABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)),
+				)
 			}
 			if _, ok := n.Input.(*parser.XMLTable); ok {
-				return nil, QueryNamespace{}, sqlstate.New("42P10", fmt.Sprintf("XMLTABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)))
+				return nil, QueryNamespace{}, sqlstate.New(
+					"42P10",
+					fmt.Sprintf("XMLTABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)),
+				)
 			}
 			kind := "join expression"
 			switch n.Input.(type) {
 			case *parser.TableReference, *parser.ValuesQuery, *parser.DerivedQuery, *parser.FunctionTable, *parser.FunctionFrom:
 				kind = "table"
 			}
-			return nil, QueryNamespace{}, sqlstate.New("42P10", fmt.Sprintf(`%s "%s" has %d columns available but %d columns specified`, kind, n.Name.Text, aliasWidth, len(n.Columns)))
+			return nil, QueryNamespace{}, sqlstate.New(
+				"42P10",
+				fmt.Sprintf(`%s "%s" has %d columns available but %d columns specified`, kind, n.Name.Text, aliasWidth, len(n.Columns)),
+			)
 		}
 		ns.Columns = append([]QueryColumn(nil), ns.Columns...)
 		for i, name := range n.Columns {
@@ -663,7 +712,21 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 			rebindFromNamespace(&ns, previous, right)
 			prefix = 0
 		}
-		join := &plan.JoinNode{QuerySchema: ns.Frame, Kind: n.Kind, Comma: n.Comma, Left: left, Right: right, LeftWidth: len(lns.Frame), RightWidth: len(rns.Frame), ViewOrdinal: joinOrdinal, CorrelatedRight: dependent, Frame: b.Query.FrameID(), CorrelationPrefix: prefix, CorrelationIdentityPrefix: inheritedIdentity, Correlations: captures}
+		join := &plan.JoinNode{
+			QuerySchema:               ns.Frame,
+			Kind:                      n.Kind,
+			Comma:                     n.Comma,
+			Left:                      left,
+			Right:                     right,
+			LeftWidth:                 len(lns.Frame),
+			RightWidth:                len(rns.Frame),
+			ViewOrdinal:               joinOrdinal,
+			CorrelatedRight:           dependent,
+			Frame:                     b.Query.FrameID(),
+			CorrelationPrefix:         prefix,
+			CorrelationIdentityPrefix: inheritedIdentity,
+			Correlations:              captures,
+		}
 		old := b.Query.Namespace
 		b.Query.Namespace = &ns
 		defer func() { b.Query.Namespace = old }()
@@ -721,7 +784,12 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 				if join.Predicate == nil {
 					join.Predicate = eq
 				} else {
-					join.Predicate = plan.LogicalExpr{Info: b.Info(b.Type(sqltype.Bool).Usage(), pos, expr.Properties{RowDependent: true}), Op: parser.LogicalAnd, Left: join.Predicate, Right: eq}
+					join.Predicate = plan.LogicalExpr{
+						Info:  b.Info(b.Type(sqltype.Bool).Usage(), pos, expr.Properties{RowDependent: true}),
+						Op:    parser.LogicalAnd,
+						Left:  join.Predicate,
+						Right: eq,
+					}
 				}
 				operands := []ComparisonOperand{{Node: le}, {Node: re}}
 				usage, err := CommonExpressionUsage(b.BindingCatalog(), operands, b.Type(sqltype.Text).Usage(), "JOIN/USING")
@@ -819,7 +887,8 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 				}
 			}
 			for i := range ns.Qualifiers {
-				if i < len(lns.Qualifiers) && (n.Kind == parser.JoinRight || n.Kind == parser.JoinFull) || i >= len(lns.Qualifiers) && i < len(lns.Qualifiers)+len(rns.Qualifiers) && (n.Kind == parser.JoinLeft || n.Kind == parser.JoinFull) {
+				if i < len(lns.Qualifiers) && (n.Kind == parser.JoinRight || n.Kind == parser.JoinFull) ||
+					i >= len(lns.Qualifiers) && i < len(lns.Qualifiers)+len(rns.Qualifiers) && (n.Kind == parser.JoinLeft || n.Kind == parser.JoinFull) {
 					ns.Qualifiers[i].NullExtended = true
 				}
 				copied := false
@@ -923,7 +992,13 @@ func (b *Binder) bindFromQuery(source *parser.DerivedQuery) (*plan.Query, error)
 	return b.bindSelectScoped(source.Query, false, false)
 }
 
-func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinality bool, ordinal int, definitions []parser.FunctionColumnDefinition, multiUnnest bool) (plan.Node, QueryNamespace, error) {
+func (b *Binder) BindMixedFunctionTable(
+	rawCalls []parser.FunctionExpr,
+	ordinality bool,
+	ordinal int,
+	definitions []parser.FunctionColumnDefinition,
+	multiUnnest bool,
+) (plan.Node, QueryNamespace, error) {
 	calls := make([]expr.Expr, len(rawCalls))
 	schema := make([]catalog.Column, 0, len(calls))
 	oldClause := b.Clause.AggregateClause
@@ -957,11 +1032,23 @@ func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinali
 		pos := definitions[0].Name.Pos
 		switch {
 		case multiUnnest:
-			return nil, QueryNamespace{}, functionDefinitionError("UNNEST() with multiple arguments cannot have a column definition list", "Use separate UNNEST() calls inside ROWS FROM(), and attach a column definition list to each one.", pos)
+			return nil, QueryNamespace{}, functionDefinitionError(
+				"UNNEST() with multiple arguments cannot have a column definition list",
+				"Use separate UNNEST() calls inside ROWS FROM(), and attach a column definition list to each one.",
+				pos,
+			)
 		case len(calls) > 1:
-			return nil, QueryNamespace{}, functionDefinitionError("ROWS FROM() with multiple functions cannot have a column definition list", "Put a separate column definition list for each function inside ROWS FROM().", pos)
+			return nil, QueryNamespace{}, functionDefinitionError(
+				"ROWS FROM() with multiple functions cannot have a column definition list",
+				"Put a separate column definition list for each function inside ROWS FROM().",
+				pos,
+			)
 		case ordinality:
-			return nil, QueryNamespace{}, functionDefinitionError("WITH ORDINALITY cannot be used with a column definition list", "Put the column definition list inside ROWS FROM().", pos)
+			return nil, QueryNamespace{}, functionDefinitionError(
+				"WITH ORDINALITY cannot be used with a column definition list",
+				"Put the column definition list inside ROWS FROM().",
+				pos,
+			)
 		}
 	}
 	for i, raw := range rawCalls {
@@ -1024,7 +1111,12 @@ func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinali
 		columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: -1}
 	}
 	name := rawCalls[0].Name.Parts[len(rawCalls[0].Name.Parts)-1].Text
-	q := QueryQualifier{Name: name, Original: name, Columns: columns, ScalarAlias: len(calls) == 1 && !ordinality && !calls[0].ResultUsage().Type.BaseType().IsComposite()}
+	q := QueryQualifier{
+		Name:        name,
+		Original:    name,
+		Columns:     columns,
+		ScalarAlias: len(calls) == 1 && !ordinality && !calls[0].ResultUsage().Type.BaseType().IsComposite(),
+	}
 	if len(calls) == 1 && !ordinality {
 		shape := calls[0].ResultUsage().Type.BaseType()
 		if shape.IsComposite() && !sqltype.IsPseudo(shape.ID()) {
@@ -1043,7 +1135,20 @@ func (b *Binder) BindMixedFunctionTable(rawCalls []parser.FunctionExpr, ordinali
 	}
 	captures := b.Query.functionCorrelations(calls)
 	b.Query.Hidden = append(b.Query.Hidden, q)
-	return &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: ordinality, Frame: b.Query.FrameID(), Correlated: len(captures) != 0, Correlations: captures, RegexpNamespace: true, ViewOrdinal: ordinal}, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: schema}, nil
+	return &plan.FunctionFromNode{
+		QuerySchema:     schema,
+		Calls:           calls,
+		Ordinality:      ordinality,
+		Frame:           b.Query.FrameID(),
+		Correlated:      len(captures) != 0,
+		Correlations:    captures,
+		RegexpNamespace: true,
+		ViewOrdinal:     ordinal,
+	}, QueryNamespace{
+		Columns:    columns,
+		Qualifiers: []QueryQualifier{q},
+		Frame:      schema,
+	}, nil
 }
 
 func (level *QueryScopeState) freezeViewColumns(columns []QueryColumn) []ViewNamespaceColumn {

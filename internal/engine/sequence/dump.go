@@ -55,7 +55,21 @@ func DumpStatements(sequences []Dump) (creation, completion []string) {
 			cycle = "CYCLE"
 		}
 		if !s.Options.Identity {
-			prefix = append(prefix, fmt.Sprintf("CREATE %sSEQUENCE %s AS %s INCREMENT BY %d MINVALUE %d MAXVALUE %d START WITH %d CACHE %d %s;\n", persistence, name, strings.ToUpper(typ), s.Options.Increment, s.Options.Min, s.Options.Max, s.Options.Start, s.Options.Cache, cycle))
+			prefix = append(
+				prefix,
+				fmt.Sprintf(
+					"CREATE %sSEQUENCE %s AS %s INCREMENT BY %d MINVALUE %d MAXVALUE %d START WITH %d CACHE %d %s;\n",
+					persistence,
+					name,
+					strings.ToUpper(typ),
+					s.Options.Increment,
+					s.Options.Min,
+					s.Options.Max,
+					s.Options.Start,
+					s.Options.Cache,
+					cycle,
+				),
+			)
 			if s.OwnedTable != "" {
 				suffix = append(suffix, "ALTER SEQUENCE "+name+" OWNED BY "+s.OwnedTable+"."+catalog.QuoteIdentifier(s.OwnedColumn)+";\n")
 			}
@@ -113,7 +127,15 @@ func NumericSQL(options catalog.SequenceOptions) string {
 	if options.Cycle {
 		cycle = "CYCLE"
 	}
-	return fmt.Sprintf("INCREMENT BY %d MINVALUE %d MAXVALUE %d START WITH %d CACHE %d %s", options.Increment, options.Min, options.Max, options.Start, options.Cache, cycle)
+	return fmt.Sprintf(
+		"INCREMENT BY %d MINVALUE %d MAXVALUE %d START WITH %d CACHE %d %s",
+		options.Increment,
+		options.Min,
+		options.Max,
+		options.Start,
+		options.Cache,
+		cycle,
+	)
 }
 
 // IdentityDumpDivergent reports whether an identity sequence differs from the

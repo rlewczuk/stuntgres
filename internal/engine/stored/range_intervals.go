@@ -24,7 +24,13 @@ type aliasIntervalDatum struct {
 }
 
 func aliasIntervalBounds(next *catalog.State, b sqltype.RangeBounds) (aliasInterval, error) {
-	r := aliasInterval{empty: b.Empty, lowerFinite: !b.LowerUnbounded, upperFinite: !b.UpperUnbounded, lowerInclusive: b.LowerInclusive && !b.LowerUnbounded, upperInclusive: b.UpperInclusive && !b.UpperUnbounded}
+	r := aliasInterval{
+		empty:          b.Empty,
+		lowerFinite:    !b.LowerUnbounded,
+		upperFinite:    !b.UpperUnbounded,
+		lowerInclusive: b.LowerInclusive && !b.LowerUnbounded,
+		upperInclusive: b.UpperInclusive && !b.UpperUnbounded,
+	}
 	if r.empty {
 		return r, nil
 	}
@@ -150,7 +156,10 @@ func finishAliasDatum(ctx context.Context, d aliasIntervalDatum) (aliasIntervalD
 			continue
 		}
 		prior := &d.intervals[n-1]
-		connected := !prior.upperFinite || !r.lowerFinite || prior.upper.OID > r.lower.OID || prior.upper.OID == r.lower.OID && (prior.upperInclusive || r.lowerInclusive)
+		connected := !prior.upperFinite ||
+			!r.lowerFinite ||
+			prior.upper.OID > r.lower.OID ||
+			prior.upper.OID == r.lower.OID && (prior.upperInclusive || r.lowerInclusive)
 		if !connected {
 			d.intervals[n] = r
 			n++
@@ -225,7 +234,17 @@ func capturedAliasIntervals(ctx context.Context, next *catalog.State, node expr.
 					return aliasIntervalDatum{}, false, nil
 				}
 			}
-			r, err := aliasIntervalBounds(next, sqltype.RangeBounds{Lower: lo, Upper: hi, LowerInclusive: flags[0] == '[', UpperInclusive: flags[1] == ']', LowerUnbounded: lo.IsNull(), UpperUnbounded: hi.IsNull()})
+			r, err := aliasIntervalBounds(
+				next,
+				sqltype.RangeBounds{
+					Lower:          lo,
+					Upper:          hi,
+					LowerInclusive: flags[0] == '[',
+					UpperInclusive: flags[1] == ']',
+					LowerUnbounded: lo.IsNull(),
+					UpperUnbounded: hi.IsNull(),
+				},
+			)
 			if err != nil {
 				return aliasIntervalDatum{}, false, err
 			}

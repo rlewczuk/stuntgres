@@ -131,7 +131,20 @@ func RetainTemporaryViewProvidersLocked(current catalog.Read, next *catalog.Stat
 				return fail()
 			}
 			candidate, ok := next.Relation(address)
-			if !ok || candidate.RelationKind != old.RelationKind || candidate.Namespace() != old.Namespace() || candidate.Name() != old.Name() || candidate.Owner != old.Owner || candidate.VirtualView != old.VirtualView || candidate.History.HasIndexes != old.History.HasIndexes || candidate.History.HasSubclasses != old.History.HasSubclasses || candidate.ColumnMeta.HighWater != old.ColumnMeta.HighWater || !slices.Equal(candidate.Attributes, old.Attributes) || len(candidate.Columns) != len(old.Columns) || candidate.Security.ACL.Explicit != old.Security.ACL.Explicit || !slices.Equal(candidate.Security.ACL.Entries, old.Security.ACL.Entries) || len(candidate.Security.ColumnACL) != len(old.Security.ColumnACL) {
+			if !ok ||
+				candidate.RelationKind != old.RelationKind ||
+				candidate.Namespace() != old.Namespace() ||
+				candidate.Name() != old.Name() ||
+				candidate.Owner != old.Owner ||
+				candidate.VirtualView != old.VirtualView ||
+				candidate.History.HasIndexes != old.History.HasIndexes ||
+				candidate.History.HasSubclasses != old.History.HasSubclasses ||
+				candidate.ColumnMeta.HighWater != old.ColumnMeta.HighWater ||
+				!slices.Equal(candidate.Attributes, old.Attributes) ||
+				len(candidate.Columns) != len(old.Columns) ||
+				candidate.Security.ACL.Explicit != old.Security.ACL.Explicit ||
+				!slices.Equal(candidate.Security.ACL.Entries, old.Security.ACL.Entries) ||
+				len(candidate.Security.ColumnACL) != len(old.Security.ColumnACL) {
 				return fail()
 			}
 			for attribute, acl := range old.Security.ColumnACL {
@@ -142,13 +155,26 @@ func RetainTemporaryViewProvidersLocked(current catalog.Read, next *catalog.Stat
 			}
 			for i, column := range old.Columns {
 				other := candidate.Columns[i]
-				if column.Name != other.Name || column.Usage.Type.ID() != other.Usage.Type.ID() || column.Usage.Typmod != other.Usage.Typmod || column.Usage.Collation.ID != other.Usage.Collation.ID || column.Nullable != other.Nullable || column.NullabilityKnown != other.NullabilityKnown {
+				if column.Name != other.Name ||
+					column.Usage.Type.ID() != other.Usage.Type.ID() ||
+					column.Usage.Typmod != other.Usage.Typmod ||
+					column.Usage.Collation.ID != other.Usage.Collation.ID ||
+					column.Nullable != other.Nullable ||
+					column.NullabilityKnown != other.NullabilityKnown {
 					return fail()
 				}
 			}
 			namespace, ok := current.State().Namespace(old.Namespace())
 			other, candidateOK := next.Namespace(old.Namespace())
-			if !ok || !candidateOK || !stored.DependPinned(current, nil, old.Namespace()) || namespace.Name() != other.Name() || namespace.Owner != other.Owner || namespace.Temporary != other.Temporary || namespace.TemporaryToast != other.TemporaryToast || namespace.ACL.Explicit != other.ACL.Explicit || !slices.Equal(namespace.ACL.Entries, other.ACL.Entries) {
+			if !ok ||
+				!candidateOK ||
+				!stored.DependPinned(current, nil, old.Namespace()) ||
+				namespace.Name() != other.Name() ||
+				namespace.Owner != other.Owner ||
+				namespace.Temporary != other.Temporary ||
+				namespace.TemporaryToast != other.TemporaryToast ||
+				namespace.ACL.Explicit != other.ACL.Explicit ||
+				!slices.Equal(namespace.ACL.Entries, other.ACL.Entries) {
 				return fail()
 			}
 			next.SetDescriptor(address, old)

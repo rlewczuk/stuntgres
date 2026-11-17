@@ -17,7 +17,13 @@ import (
 // defaults, live rows of persistent relations, stored expressions and bound
 // literals. The caller holds Engine.mu and passes the captured relation roots
 // and commit frontier.
-func PreflightACLItems(ctx context.Context, view catalog.Read, relations map[ids.ObjectAddress]*storage.Relation, frontier ids.CommitSeq, output regobj.ACLItemOutput) error {
+func PreflightACLItems(
+	ctx context.Context,
+	view catalog.Read,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	frontier ids.CommitSeq,
+	output regobj.ACLItemOutput,
+) error {
 	var failure error
 	check := func(value sqltype.Value) {
 		if failure == nil {

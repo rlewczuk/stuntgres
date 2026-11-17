@@ -42,7 +42,17 @@ func predecessor(view catalog.Read, address, consumer ids.ObjectAddress) (ids.OI
 				continue
 			}
 			backing, ok := view.Relation(constraint.Index)
-			if !ok || constraint.Index.ClassID != ids.RelationClassID || constraint.Index.SubID != 0 || backing.Address() != constraint.Index || backing.RelationKind != catalog.IndexRelation || backing.SQLIndex == nil || backing.SQLIndex.Parent != parent.Address() || backing.SQLIndex.Constraint == nil || backing.SQLIndex.Constraint.Kind != catalog.UniqueBackingKind || backing.SQLIndex.Constraint.OID != address.ObjectID || !index.BackingConstraintPresent(parent, backing) {
+			if !ok ||
+				constraint.Index.ClassID != ids.RelationClassID ||
+				constraint.Index.SubID != 0 ||
+				backing.Address() != constraint.Index ||
+				backing.RelationKind != catalog.IndexRelation ||
+				backing.SQLIndex == nil ||
+				backing.SQLIndex.Parent != parent.Address() ||
+				backing.SQLIndex.Constraint == nil ||
+				backing.SQLIndex.Constraint.Kind != catalog.UniqueBackingKind ||
+				backing.SQLIndex.Constraint.OID != address.ObjectID ||
+				!index.BackingConstraintPresent(parent, backing) {
 				return 0, ids.ErrCatalogReplaced
 			}
 			return predecessor(view, backing.Address(), consumer)
@@ -126,7 +136,12 @@ func predecessor(view catalog.Read, address, consumer ids.ObjectAddress) (ids.OI
 		return operator.Address().ObjectID, nil
 	}
 	if proc, ok := object.(*catalog.Procedure); ok {
-		if proc.Builtin != nil || proc.AccessMethod != catalog.NoAccessMethod || proc.BrinSupport != 0 || proc.GinSupport != 0 || proc.Conversion.Name() != "" || proc.SnowballHelper != catalog.NoSnowballHelper {
+		if proc.Builtin != nil ||
+			proc.AccessMethod != catalog.NoAccessMethod ||
+			proc.BrinSupport != 0 ||
+			proc.GinSupport != 0 ||
+			proc.Conversion.Name() != "" ||
+			proc.SnowballHelper != catalog.NoSnowballHelper {
 			if err := catalog.Validate(stored.ProcedureProvider{}, view, proc); err != nil {
 				return 0, err
 			}
@@ -201,7 +216,11 @@ func predecessor(view catalog.Read, address, consumer ids.ObjectAddress) (ids.OI
 	if source.RelationKind == catalog.IndexRelation && source.SQLIndex != nil && source.SQLIndex.Constraint != nil {
 		unique := source.SQLIndex.Constraint
 		parent, ok := view.Relation(source.SQLIndex.Parent)
-		if !ok || (parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation) || parent.Namespace() != source.Namespace() || parent.Owner != source.Owner || unique.Index != source.Address() {
+		if !ok ||
+			(parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation) ||
+			parent.Namespace() != source.Namespace() ||
+			parent.Owner != source.Owner ||
+			unique.Index != source.Address() {
 			return 0, fmt.Errorf("stuntgres: invalid unique index dump dependency")
 		}
 		if !index.BackingConstraintPresent(parent, source) {
@@ -226,7 +245,12 @@ func predecessor(view catalog.Read, address, consumer ids.ObjectAddress) (ids.OI
 		ownerAddress := owned
 		ownerAddress.SubID = 0
 		table, ok := view.Relation(ownerAddress)
-		if !ok || table.RelationKind != catalog.TableRelation && table.RelationKind != catalog.ForeignRelation || !table.HasAttribute(owned.SubID) || table.ColumnMeta.Identities[owned.SubID].Sequence != address || table.Namespace() != source.Namespace() || table.Owner != source.Owner {
+		if !ok ||
+			table.RelationKind != catalog.TableRelation && table.RelationKind != catalog.ForeignRelation ||
+			!table.HasAttribute(owned.SubID) ||
+			table.ColumnMeta.Identities[owned.SubID].Sequence != address ||
+			table.Namespace() != source.Namespace() ||
+			table.Owner != source.Owner {
 			return 0, fmt.Errorf("stuntgres: invalid identity dump dependency")
 		}
 		source = table

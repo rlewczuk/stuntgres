@@ -44,7 +44,11 @@ func ValidatePseudoResultSafety(inputs, outputs []sqltype.Usage) error {
 						members = "anycompatiblerange or anycompatiblemultirange"
 					}
 				}
-				return fail("42P13", "cannot determine result data type", fmt.Sprintf("A result of type %s requires at least one input of type %s.", out.Type.Name(), members))
+				return fail(
+					"42P13",
+					"cannot determine result data type",
+					fmt.Sprintf("A result of type %s requires at least one input of type %s.", out.Type.Name(), members),
+				)
 			}
 		}
 		if id == 2281 {
@@ -111,15 +115,34 @@ func ValidatePLSignature(inputs, outputs []sqltype.Usage, formals []Formal, name
 	}
 	for _, formal := range formals {
 		if formal.Usage.Type.ID() == 4538 {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "PL/pgSQL functions cannot accept type anycompatiblemultirange", Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", name)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             "PL/pgSQL functions cannot accept type anycompatiblemultirange",
+				Context:             fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", name),
+			}
 		}
 	}
 	if !procedure && len(formals) != 0 {
 		switch outputs[0].Type.ID() {
 		case 3838:
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "event trigger functions cannot have declared arguments", Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", name)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P13",
+				Message:             "event trigger functions cannot have declared arguments",
+				Context:             fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", name),
+			}
 		case 2279:
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "trigger functions cannot have declared arguments", Hint: "The arguments of the trigger can be accessed through TG_NARGS and TG_ARGV instead.", Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", name)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P13",
+				Message:             "trigger functions cannot have declared arguments",
+				Hint:                "The arguments of the trigger can be accessed through TG_NARGS and TG_ARGV instead.",
+				Context:             fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", name),
+			}
 		}
 	}
 	return nil

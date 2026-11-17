@@ -84,7 +84,14 @@ func PrepareGenerationPlaceholders(view catalog.Read, tables []DumpRelation, see
 
 // The actual dependency graph, not rows-first reconstruction, orders physical
 // recipes and local CHECK definers. Recursive ADD rebuilds real diamond merges.
-func InheritanceRecipeEvents(ctx context.Context, view catalog.Read, graph dump.Graph, declarations []dump.Event, tables []DumpRelation, nameReady func(ids.ObjectAddress) (dump.Event, bool, error)) error {
+func InheritanceRecipeEvents(
+	ctx context.Context,
+	view catalog.Read,
+	graph dump.Graph,
+	declarations []dump.Event,
+	tables []DumpRelation,
+	nameReady func(ids.ObjectAddress) (dump.Event, bool, error),
+) error {
 	selected := false
 	for i := range tables {
 		if tables[i].RecipePlaceholders {
@@ -329,7 +336,9 @@ func (t *DumpRelation) needsGenerationPlaceholders() bool {
 		return false
 	}
 	for attribute, recipe := range t.Recipes {
-		if _, generated := t.Descriptor.ColumnMeta.Generations[attribute]; generated && recipe.ExplicitGeneration && (!recipe.Local || !t.Descriptor.Inheritance.Columns[attribute].ExplicitGeneration) {
+		if _, generated := t.Descriptor.ColumnMeta.Generations[attribute]; generated &&
+			recipe.ExplicitGeneration &&
+			(!recipe.Local || !t.Descriptor.Inheritance.Columns[attribute].ExplicitGeneration) {
 			return true
 		}
 	}

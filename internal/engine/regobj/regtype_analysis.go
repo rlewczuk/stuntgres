@@ -75,7 +75,11 @@ func NewAnalysis(o Observation, paths LookupPaths, constants []analyze.RegtypeCo
 			}
 			cell.configs = append(cell.configs, observation)
 		}
-		if constant.Operator != 0 || constant.Value.Type() == nil || constant.Value.Type().ContainsRegtype() || constant.Value.Type().ContainsOperatorAlias() || constant.Value.Type().ContainsRegproc() {
+		if constant.Operator != 0 ||
+			constant.Value.Type() == nil ||
+			constant.Value.Type().ContainsRegtype() ||
+			constant.Value.Type().ContainsOperatorAlias() ||
+			constant.Value.Type().ContainsRegproc() {
 			cell.types = true
 		}
 		for _, reference := range constant.References {
@@ -160,7 +164,9 @@ func observeConfig(o Observation, c analyze.RegtypeConstant) (configObservation,
 		}
 		temporary = o.Environment.TemporaryNamespace()
 	}
-	resolver := NewTextSearchInput(InputCapture{Authority: Authority{View: o.View, Environment: o.Environment}, Path: path, Database: o.Database, Temporary: temporary})
+	resolver := NewTextSearchInput(
+		InputCapture{Authority: Authority{View: o.View, Environment: o.Environment}, Path: path, Database: o.Database, Temporary: temporary},
+	)
 	if c.Operator == sqltype.Regdictionary {
 		if dictionary, ok := read.TSDictionary(ids.ObjectAddress{ClassID: ids.TSDictionaryClassID, ObjectID: ids.OID(oid)}); ok {
 			current.present = true

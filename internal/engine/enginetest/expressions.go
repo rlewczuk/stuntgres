@@ -106,12 +106,32 @@ func HostOwnerDefinition(check func() error) hostroutine.LanguageDefinition {
 		m["c"] = hostroutine.HstoreValue{Text: "3"}
 		return hostroutine.Object{Value: m}, nil
 	}
-	return hostroutine.LanguageDefinition{Provider: "owner-host", ABIVersion: "map-v1", Name: "owner_host", HandlerName: hostroutine.Name{Schema: "public", Name: "owner_host_handler"}, Handler: func(ctx context.Context, p hostroutine.ProgramFunc, args []hostroutine.Object) (hostroutine.Object, error) {
-		if err := enter(); err != nil {
-			return hostroutine.Object{}, err
-		}
-		return p(ctx, args)
-	}, Conversions: []hostroutine.ConversionDefinition{{ID: "map", Type: hostroutine.Hstore, Bootstrap: true, FromName: hostroutine.Name{Schema: "public", Name: "owner_host_from"}, ToName: hostroutine.Name{Schema: "public", Name: "owner_host_to"}, FromSQL: from, ToSQL: to}}, Programs: []hostroutine.ProgramDefinition{{ID: "increment", Version: "1", Inputs: []hostroutine.Type{hostroutine.Hstore}, Result: hostroutine.Hstore, Execute: program}}}
+	return hostroutine.LanguageDefinition{
+		Provider:    "owner-host",
+		ABIVersion:  "map-v1",
+		Name:        "owner_host",
+		HandlerName: hostroutine.Name{Schema: "public", Name: "owner_host_handler"},
+		Handler: func(ctx context.Context, p hostroutine.ProgramFunc, args []hostroutine.Object) (hostroutine.Object, error) {
+			if err := enter(); err != nil {
+				return hostroutine.Object{}, err
+			}
+			return p(ctx, args)
+		},
+		Conversions: []hostroutine.ConversionDefinition{
+			{
+				ID:        "map",
+				Type:      hostroutine.Hstore,
+				Bootstrap: true,
+				FromName:  hostroutine.Name{Schema: "public", Name: "owner_host_from"},
+				ToName:    hostroutine.Name{Schema: "public", Name: "owner_host_to"},
+				FromSQL:   from,
+				ToSQL:     to,
+			},
+		},
+		Programs: []hostroutine.ProgramDefinition{
+			{ID: "increment", Version: "1", Inputs: []hostroutine.Type{hostroutine.Hstore}, Result: hostroutine.Hstore, Execute: program},
+		},
+	}
 }
 
 // QueryProbeExpression is an expression whose evaluation calls Probe with the engine context.

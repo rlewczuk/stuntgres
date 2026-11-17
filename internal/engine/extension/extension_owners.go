@@ -195,7 +195,11 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 			return invalid()
 		}
 	}
-	if record.Name == "" || record.Version == "" || json.Unmarshal(fields["present"], &record.Present) != nil || record.Present && (record.Owner == "" || record.Schema == "") || !record.Present && (record.Owner != "" || record.Schema != "") {
+	if record.Name == "" ||
+		record.Version == "" ||
+		json.Unmarshal(fields["present"], &record.Present) != nil ||
+		record.Present && (record.Owner == "" || record.Schema == "") ||
+		!record.Present && (record.Owner != "" || record.Schema != "") {
 		return invalid()
 	}
 	var members []json.RawMessage
@@ -211,7 +215,15 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 			return invalid()
 		}
 		var member MemberOwner
-		for key, target := range map[string]*string{"version": &member.Version, "schema": &member.Schema, "kind": &member.Kind, "name": &member.Name, "signature": &member.Signature, "extension": &member.Extension, "owner": &member.Owner} {
+		for key, target := range map[string]*string{
+			"version":   &member.Version,
+			"schema":    &member.Schema,
+			"kind":      &member.Kind,
+			"name":      &member.Name,
+			"signature": &member.Signature,
+			"extension": &member.Extension,
+			"owner":     &member.Owner,
+		} {
 			if json.Unmarshal(fields[key], target) != nil {
 				return invalid()
 			}
@@ -234,7 +246,8 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 				return invalid()
 			}
 		}
-		if !validOwnerIdentity(member) || member.Declaration == nil && (member.Version != "" || member.Owner != "" || member.ACL != nil || !record.Present || member.Extension != record.Name) {
+		if !validOwnerIdentity(member) ||
+			member.Declaration == nil && (member.Version != "" || member.Owner != "" || member.ACL != nil || !record.Present || member.Extension != record.Name) {
 			return invalid()
 		}
 		key := ownerIdentityKey(member)

@@ -36,7 +36,11 @@ func (b *Binder) bindSubscripts(raw parser.FunctionExpr, visible bool) (expr.Exp
 		}
 		return b.functionResolutionErrorForTypes(raw.Name, raw.Pos, names, false)
 	}
-	if !visible || raw.Name.Parts[len(raw.Name.Parts)-1].Text != "generate_subscripts" || raw.Variadic || len(raw.ArgNames) != 0 || len(operands) != 2 && len(operands) != 3 {
+	if !visible ||
+		raw.Name.Parts[len(raw.Name.Parts)-1].Text != "generate_subscripts" ||
+		raw.Variadic ||
+		len(raw.ArgNames) != 0 ||
+		len(operands) != 2 && len(operands) != 3 {
 		return nil, signature()
 	}
 	var targets [3]sqltype.Usage
@@ -101,7 +105,12 @@ func (b *Binder) bindSubscripts(raw parser.FunctionExpr, visible bool) (expr.Exp
 		b.Clause.QueryHasTargetSet = true
 	}
 	formal := [3]sqltype.ID{sqltype.ID(2277), sqltype.Int4, sqltype.Bool}
-	info, err := b.builtinRoutineInfo(b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, properties), functions.SubscriptRoutineProvider, "generate_subscripts", formal[:len(args)]...)
+	info, err := b.builtinRoutineInfo(
+		b.Info(b.Type(sqltype.Int4).Usage(), raw.Pos, properties),
+		functions.SubscriptRoutineProvider,
+		"generate_subscripts",
+		formal[:len(args)]...,
+	)
 	if err != nil {
 		return nil, err
 	}

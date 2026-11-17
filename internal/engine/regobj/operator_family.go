@@ -83,7 +83,13 @@ func OperatorFamilyDescription(view catalog.Read, d catalog.Descriptor, path []i
 	return fmt.Sprintf("%s %d (%s, %s) of %s: %s", kind, number, TypeSpelling(view, path, left), TypeSpelling(view, path, right), label, impl), true
 }
 
-func identifyOperatorFamilyMember(view catalog.Read, path []ids.ObjectAddress, d catalog.Descriptor, r ObjectIdentity, temporary ids.SessionToken) (ObjectIdentity, bool) {
+func identifyOperatorFamilyMember(
+	view catalog.Read,
+	path []ids.ObjectAddress,
+	d catalog.Descriptor,
+	r ObjectIdentity,
+	temporary ids.SessionToken,
+) (ObjectIdentity, bool) {
 	var family, left, right ids.OID
 	var number int16
 	kind := "operator"
@@ -110,7 +116,16 @@ func identifyOperatorFamilyMember(view catalog.Read, path []ids.ObjectAddress, d
 	r.Found = true
 	r.Names = []string{method, namespace, f.Name(), strconv.Itoa(int(number))}
 	r.Args = []string{ltype, rtype}
-	r.Identity = fmt.Sprintf("%s %d (%s, %s) of %s.%s USING %s", kind, number, ltype, rtype, catalog.Identifier(namespace), catalog.Identifier(f.Name()), catalog.Identifier(method))
+	r.Identity = fmt.Sprintf(
+		"%s %d (%s, %s) of %s.%s USING %s",
+		kind,
+		number,
+		ltype,
+		rtype,
+		catalog.Identifier(namespace),
+		catalog.Identifier(f.Name()),
+		catalog.Identifier(method),
+	)
 	r.Description, _ = OperatorFamilyDescription(view, d, path)
 	return r, true
 }

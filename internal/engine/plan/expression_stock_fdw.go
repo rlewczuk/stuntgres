@@ -20,7 +20,17 @@ type StockFDWExpr struct {
 
 func (n StockFDWExpr) ValidateStoredProvider() error {
 	p, ok := n.RoutineReference.(*catalog.Procedure)
-	if !ok || p == nil || !p.Origin.Valid(p.Address()) || (p.Origin.Installation.Provider != "file_fdw" && p.Origin.Installation.Provider != "postgres_fdw") || p.Origin.Declaration > 1 || n.Ref == (ids.ObjectRef{}) || n.Ref.Address != p.Address() || n.Namespace == "" || n.Usage.Type == nil || ids.OID(n.Usage.Type.ID()) != p.Result || n.Properties().Volatility != expr.Volatile {
+	if !ok ||
+		p == nil ||
+		!p.Origin.Valid(p.Address()) ||
+		(p.Origin.Installation.Provider != "file_fdw" && p.Origin.Installation.Provider != "postgres_fdw") ||
+		p.Origin.Declaration > 1 ||
+		n.Ref == (ids.ObjectRef{}) ||
+		n.Ref.Address != p.Address() ||
+		n.Namespace == "" ||
+		n.Usage.Type == nil ||
+		ids.OID(n.Usage.Type.ID()) != p.Result ||
+		n.Properties().Volatility != expr.Volatile {
 		return fmt.Errorf("stuntgres: invalid installed stock FDW call")
 	}
 	count := 0
@@ -85,7 +95,15 @@ func (n StockFDWExpr) Render() (expr.Rendering, error) {
 		pieces = append(pieces, expr.ArgPiece(i))
 	}
 	pieces = append(pieces, expr.TextPiece(")"))
-	return expr.Rendering{Tree: "StockFDW " + name, Inputs: n.Args, Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
+	return expr.Rendering{
+		Tree:   "StockFDW " + name,
+		Inputs: n.Args,
+		Form:   expr.FormCall,
+		Name:   name,
+		Quote:  expr.QuoteVerbatim,
+		Args:   args,
+		Replay: expr.Replay{Pieces: pieces},
+	}, nil
 }
 func (n StockFDWExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

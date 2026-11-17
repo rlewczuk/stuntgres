@@ -72,14 +72,22 @@ func bindBlockingInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			}
 			return nil, failure
 		}
-		arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+		arg, err = b.CoerceArgument(
+			Argument{Expression: arg, Raw: raw.Args[0], Usage: arg.ResultUsage()},
+			CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+		)
 		if err != nil {
 			return nil, err
 		}
 	}
 	properties := arg.Properties()
 	properties.Volatility = expr.Volatile
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(target.Type.AssociatedArray()).Usage(), raw.Pos, properties), CatalogRoutineProvider, kind.Name(), sqltype.Int4)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(target.Type.AssociatedArray()).Usage(), raw.Pos, properties),
+		CatalogRoutineProvider,
+		kind.Name(),
+		sqltype.Int4,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -87,12 +95,20 @@ func bindBlockingInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (n BlockingInquiry) Validate() error {
-	if n.Kind.Name() == "" || n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() || n.Arg.ResultUsage().Type.ID() != sqltype.Int4 {
+	if n.Kind.Name() == "" ||
+		n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.Int4 {
 		return fmt.Errorf("stuntgres: invalid stored blocking inquiry argument")
 	}
 	properties := n.Arg.Properties()
 	properties.Volatility = expr.Volatile
-	if n.Usage.Type == nil || n.Usage != n.Usage.Type.Usage() || n.Usage.Type.ID() != n.Arg.ResultUsage().Type.AssociatedArray() || n.Usage.Type.Element() != n.Arg.ResultUsage().Type || n.Properties() != properties {
+	if n.Usage.Type == nil ||
+		n.Usage != n.Usage.Type.Usage() ||
+		n.Usage.Type.ID() != n.Arg.ResultUsage().Type.AssociatedArray() ||
+		n.Usage.Type.Element() != n.Arg.ResultUsage().Type ||
+		n.Properties() != properties {
 		return fmt.Errorf("stuntgres: invalid stored blocking inquiry signature")
 	}
 	return nil

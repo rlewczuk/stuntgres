@@ -19,7 +19,16 @@ import (
 // view's temporary-source restriction. An empty message permits those sources.
 // The session token is the consumer's TEMP owner, or zero without a session;
 // rule is passed as is, never allocated.
-func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax *parser.Select, b analyze.Binding, barrier, invoker bool, rule ids.OID, temporaryMessage string, temporaryConsumer bool) (*View, error) {
+func FreezeQueryPresentation(
+	view catalog.Read,
+	session ids.SessionToken,
+	syntax *parser.Select,
+	b analyze.Binding,
+	barrier, invoker bool,
+	rule ids.OID,
+	temporaryMessage string,
+	temporaryConsumer bool,
+) (*View, error) {
 	var namedRelationError error
 	plan.VisitCTEQuery(b.Query.Root, func(node plan.Node) {
 		if namedRelationError == nil {
@@ -53,7 +62,10 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 		}
 		definition.sequenceRefs[constant.Offset] = constant.Ref
 		if _, exists := view.Find(constant.Ref.Address); exists {
-			definition.dependencies = append(definition.dependencies, catalog.ExpressionDependency{Ref: constant.Ref, Revision: constant.Stamp, Purpose: catalog.OperandDependency})
+			definition.dependencies = append(
+				definition.dependencies,
+				catalog.ExpressionDependency{Ref: constant.Ref, Revision: constant.Stamp, Purpose: catalog.OperandDependency},
+			)
 		}
 	}
 	for _, constant := range b.Prepared.RegtypeConstants {
@@ -66,7 +78,10 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 				return nil, err
 			}
 			for _, ref := range references {
-				definition.dependencies = append(definition.dependencies, catalog.ExpressionDependency{Ref: ref, Revision: view.Get(ref.Address).Revision(), Purpose: catalog.OperandDependency})
+				definition.dependencies = append(
+					definition.dependencies,
+					catalog.ExpressionDependency{Ref: ref, Revision: view.Get(ref.Address).Revision(), Purpose: catalog.OperandDependency},
+				)
 			}
 		}
 		address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(constant.ID)}
@@ -74,7 +89,10 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 			address.ClassID = ids.OperatorClassID
 		}
 		if d, exists := view.Find(address); exists {
-			definition.dependencies = append(definition.dependencies, catalog.ExpressionDependency{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), address), Revision: d.Revision(), Purpose: catalog.OperandDependency})
+			definition.dependencies = append(
+				definition.dependencies,
+				catalog.ExpressionDependency{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), address), Revision: d.Revision(), Purpose: catalog.OperandDependency},
+			)
 		}
 	}
 	definition.sources = make([]ViewLeaf, len(b.QuerySources))
@@ -89,7 +107,9 @@ func FreezeQueryPresentation(view catalog.Read, session ids.SessionToken, syntax
 		for _, slot := range source.Uses {
 			leaf.Reads = append(leaf.Reads, source.Relation.Attributes[slot])
 		}
-		if ns := view.MustNamespace(source.Relation.Namespace()); ns.Temporary != (ids.SessionToken{}) && temporaryMessage != "" && (!temporaryConsumer || ns.Temporary != session) {
+		if ns := view.MustNamespace(source.Relation.Namespace()); ns.Temporary != (ids.SessionToken{}) &&
+			temporaryMessage != "" &&
+			(!temporaryConsumer || ns.Temporary != session) {
 			return nil, sqlstate.New("0A000", temporaryMessage)
 		}
 	}

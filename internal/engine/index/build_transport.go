@@ -22,7 +22,12 @@ type RowIdentity struct {
 // A validated overlay has a compact physical layout. Baseline installation
 // filters its already-produced entries and restores genuine heap positions;
 // owner-invisible predecessors have no invented keys.
-func (b *AlterIndexBuild) BaselineRoot(evaluation *exec.Context, index *catalog.Relation, baseline *storage.Relation, positions map[RowIdentity]int) (*storage.IndexRoot, error) {
+func (b *AlterIndexBuild) BaselineRoot(
+	evaluation *exec.Context,
+	index *catalog.Relation,
+	baseline *storage.Relation,
+	positions map[RowIdentity]int,
+) (*storage.IndexRoot, error) {
 	ctx := evaluation.Context
 	if b == nil || b.Index == nil || !SameIndexKeySemantics(b.Index, index) || b.Store == nil || baseline == nil {
 		return nil, ids.ErrCatalogReplaced
@@ -35,7 +40,14 @@ func (b *AlterIndexBuild) BaselineRoot(evaluation *exec.Context, index *catalog.
 	}
 	if b.Root.Hash != nil {
 		old := b.Root.Hash
-		next := &storage.HashRoot{Buckets: make(map[uint64][]storage.HashEntry), Binding: old.Binding, Storage: baseline.IndexIdentity(), Generation: baseline.Generation, Prefix: len(baseline.Versions), Ends: baseline.Ends}
+		next := &storage.HashRoot{
+			Buckets:    make(map[uint64][]storage.HashEntry),
+			Binding:    old.Binding,
+			Storage:    baseline.IndexIdentity(),
+			Generation: baseline.Generation,
+			Prefix:     len(baseline.Versions),
+			Ends:       baseline.Ends,
+		}
 		for h, bucket := range old.Buckets {
 			for _, entry := range bucket {
 				if err := ctx.Err(); err != nil {
@@ -69,7 +81,8 @@ func (b *AlterIndexBuild) BaselineRoot(evaluation *exec.Context, index *catalog.
 	if index.SQLIndex.Method == catalog.GinMethod {
 		payload, err := storage.TransportGin(ctx, b.Root.Gin, func(p storage.GinPosting) (storage.GinPosting, bool, error) {
 			position, ok := positions[RowIdentity{Row: p.Row, Version: p.Version}]
-			if ok && (position < 0 || position >= len(baseline.Versions) || baseline.Versions[position].Row != p.Row || baseline.Versions[position].Version != p.Version) {
+			if ok &&
+				(position < 0 || position >= len(baseline.Versions) || baseline.Versions[position].Row != p.Row || baseline.Versions[position].Version != p.Version) {
 				return p, false, ids.ErrCatalogReplaced
 			}
 			p.Position = position
@@ -115,7 +128,14 @@ func RetainIndexBuild(changes *session.Journal, index *catalog.Relation, baselin
 		JournalIndexes(changes).Candidates = make(map[ids.ObjectAddress]RootCandidate)
 	}
 	JournalIndexes(changes).UniqueRoots[index.Address()] = root
-	JournalIndexes(changes).Candidates[index.Address()] = RootCandidate{Index: index, Root: root, Storage: baseline.IndexIdentity(), Generation: baseline.Generation, Ends: baseline.Ends, Length: len(baseline.Versions)}
+	JournalIndexes(changes).Candidates[index.Address()] = RootCandidate{
+		Index:      index,
+		Root:       root,
+		Storage:    baseline.IndexIdentity(),
+		Generation: baseline.Generation,
+		Ends:       baseline.Ends,
+		Length:     len(baseline.Versions),
+	}
 }
 
 // Only pending executable index data needs row-coupled outputs. Plain rows keep
@@ -195,7 +215,12 @@ func BuildPositions(ctx context.Context, store *storage.Relation) (map[RowIdenti
 	return positions, nil
 }
 
-func BuildVisibleStore(ctx context.Context, store *storage.Relation, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) (*storage.Relation, error) {
+func BuildVisibleStore(
+	ctx context.Context,
+	store *storage.Relation,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+) (*storage.Relation, error) {
 	additional := store.RepairedVersions()
 	if len(writes) == 0 && deletes.Len() == 0 && len(additional) == 0 {
 		return store, nil

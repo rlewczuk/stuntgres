@@ -11,7 +11,14 @@ import (
 // GinJSONBCandidates consumes posting lookups only. Recheck always belongs to
 // the existing scalar jsonb/jsonpath predicate; every returned set is a sound
 // superset of the SQL matches.
-func GinJSONBCandidates(ctx context.Context, root *storage.GinRoot, ordinal int, strategy int, query sqltype.Value, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func GinJSONBCandidates(
+	ctx context.Context,
+	root *storage.GinRoot,
+	ordinal int,
+	strategy int,
+	query sqltype.Value,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if root == nil || ordinal < 0 || ordinal >= len(root.Columns) {
 		return nil, fmt.Errorf("stuntgres: invalid GIN probe ordinal")
 	}
@@ -26,7 +33,13 @@ func GinJSONBCandidates(ctx context.Context, root *storage.GinRoot, ordinal int,
 	return storage.CombineGinPostings(ctx, main, pending, false)
 }
 
-func ginJSONBCandidates(ctx context.Context, column storage.GinColumn, strategy int, query sqltype.Value, input sqltype.InputEnvironment) ([]storage.GinPosting, error) {
+func ginJSONBCandidates(
+	ctx context.Context,
+	column storage.GinColumn,
+	strategy int,
+	query sqltype.Value,
+	input sqltype.InputEnvironment,
+) ([]storage.GinPosting, error) {
 	if !column.Binding.IsJSONB() {
 		return nil, fmt.Errorf("stuntgres: foreign GIN jsonb probe")
 	}

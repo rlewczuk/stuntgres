@@ -117,7 +117,14 @@ func (p *parser) selectRawEncoding(label string) bool {
 	p.rawInfo.BufferedBytes = status.incomplete
 	if status.fault >= 0 {
 		at := prefix + status.fault
-		p.rawFailure = &rawInputError{Kind: rawInvalidSequence, Label: decoded[prefix-len(label)-1 : prefix-1], Codec: p.rawInfo.Codec, RawOffset: at + p.rawBOMBytes, Bytes: strings.Clone(original[at : at+min(4, len(original)-at)]), Cause: status.cause}
+		p.rawFailure = &rawInputError{
+			Kind:      rawInvalidSequence,
+			Label:     decoded[prefix-len(label)-1 : prefix-1],
+			Codec:     p.rawInfo.Codec,
+			RawOffset: at + p.rawBOMBytes,
+			Bytes:     strings.Clone(original[at : at+min(4, len(original)-at)]),
+			Cause:     status.cause,
+		}
 		// Builtin ASCII has no converter callbacks. Still reject its entire
 		// physical input, retaining only real grammar events from the prefix.
 		if id != rawASCII {
@@ -146,7 +153,21 @@ func labelRejectedRaw(label string) bool {
 		key[i] = c
 	}
 	switch string(key[:len(label)]) {
-	case "WIN1250", "WIN1251", "WIN1252", "WIN1253", "WIN1254", "WIN1255", "WIN1256", "WIN1257", "WIN1258", "WIN866", "WIN874", "EUC_JIS_2004", "SHIFT_JIS_2004", "SQL_ASCII", "MULE_INTERNAL":
+	case "WIN1250",
+		"WIN1251",
+		"WIN1252",
+		"WIN1253",
+		"WIN1254",
+		"WIN1255",
+		"WIN1256",
+		"WIN1257",
+		"WIN1258",
+		"WIN866",
+		"WIN874",
+		"EUC_JIS_2004",
+		"SHIFT_JIS_2004",
+		"SQL_ASCII",
+		"MULE_INTERNAL":
 		return true
 	}
 	return false

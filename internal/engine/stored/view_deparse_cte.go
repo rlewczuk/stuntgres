@@ -38,7 +38,14 @@ func ViewCTEOrdinal(root plan.Node, ordinal int) plan.Node {
 	return viewCTEScan(root, func(n *plan.DerivedNode) bool { return n.Ordinal == ordinal })
 }
 
-func (r *QueryRenderer) selectQueryColumnsSQL(ctx context.Context, catalog catalog.Read, s *parser.Select, project *plan.ProjectNode, columns []catalog.Column, setOperand bool) (string, error) {
+func (r *QueryRenderer) selectQueryColumnsSQL(
+	ctx context.Context,
+	catalog catalog.Read,
+	s *parser.Select,
+	project *plan.ProjectNode,
+	columns []catalog.Column,
+	setOperand bool,
+) (string, error) {
 	if r.logicalSourceNames() && project != nil {
 		r.ruleScopes = append(r.ruleScopes, project.Frame)
 		defer func() { r.ruleScopes = r.ruleScopes[:len(r.ruleScopes)-1] }()
@@ -57,7 +64,13 @@ func (r *QueryRenderer) selectQueryColumnsSQL(ctx context.Context, catalog catal
 	return prefix + text, nil
 }
 
-func (r *QueryRenderer) cteBodySQL(ctx context.Context, read catalog.Read, statement parser.Statement, parent *ruleRangeTable, bodyRenderer []func(parser.Statement) (string, error)) (string, error) {
+func (r *QueryRenderer) cteBodySQL(
+	ctx context.Context,
+	read catalog.Read,
+	statement parser.Statement,
+	parent *ruleRangeTable,
+	bodyRenderer []func(parser.Statement) (string, error),
+) (string, error) {
 	policy := r.Presentation
 	r.Presentation = policy.nestedQueryPresentation(true)
 	if r.Presentation.Rule {
@@ -92,7 +105,13 @@ func (r *QueryRenderer) cteBodySQL(ctx context.Context, read catalog.Read, state
 	return r.selectQueryColumnsSQL(ctx, read, selection, child, child.Schema(), false)
 }
 
-func (r *QueryRenderer) WithClauseSQL(ctx context.Context, catalogView catalog.Read, raw []parser.CommonTableExpression, recursive bool, bodyRenderer ...func(parser.Statement) (string, error)) (string, error) {
+func (r *QueryRenderer) WithClauseSQL(
+	ctx context.Context,
+	catalogView catalog.Read,
+	raw []parser.CommonTableExpression,
+	recursive bool,
+	bodyRenderer ...func(parser.Statement) (string, error),
+) (string, error) {
 	policy := r.Presentation
 	identifier := catalog.QuoteIdentifier
 	if policy.Rule {

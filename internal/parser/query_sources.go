@@ -11,7 +11,12 @@ import (
 // The enclosing statement remains authorization authority; query is the actual
 // lexical query containing the leaf. Repeated references are not deduplicated.
 // Either callback may be nil; a callback error stops traversal.
-func VisitQuerySources(statement Statement, visitQuery func(*Select) error, visitTable func(*TableReference, *Select) error, classify ...func(*TableReference, bool, string)) error {
+func VisitQuerySources(
+	statement Statement,
+	visitQuery func(*Select) error,
+	visitTable func(*TableReference, *Select) error,
+	classify ...func(*TableReference, bool, string),
+) error {
 	return visitQuerySources(statement, visitQuery, visitTable, classify, nil, nil, "", false)
 }
 
@@ -21,7 +26,17 @@ func VisitQueryExpressions(statement Statement, inspect func(Expr) error) error 
 }
 
 // recursiveLegality changes only SubLink context/order, never ordinary source admission.
-func visitQuerySources(statement Statement, visitQuery func(*Select) error, visitTable func(*TableReference, *Select) error, classify []func(*TableReference, bool, string), resolved func(*TableReference, *CommonTableExpression, string) error, visible []*CommonTableExpression, context string, recursiveLegality bool, inspect ...func(Expr) error) error {
+func visitQuerySources(
+	statement Statement,
+	visitQuery func(*Select) error,
+	visitTable func(*TableReference, *Select) error,
+	classify []func(*TableReference, bool, string),
+	resolved func(*TableReference, *CommonTableExpression, string) error,
+	visible []*CommonTableExpression,
+	context string,
+	recursiveLegality bool,
+	inspect ...func(Expr) error,
+) error {
 	if explanation, ok := statement.(*Explain); ok {
 		statement = explanation.Statement
 	}
@@ -403,7 +418,13 @@ func visitQuerySources(statement Statement, visitQuery func(*Select) error, visi
 		for i, definition := range definitions {
 			for _, prior := range definitions[:i] {
 				if definition.Name.Text == prior.Name.Text {
-					return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42712", Message: fmt.Sprintf(`WITH query name "%s" specified more than once`, definition.Name.Text), Position: strconv.Itoa(definition.Name.Pos.Character)}
+					return &sqlstate.Error{
+						Severity:            "ERROR",
+						SeverityUnlocalized: "ERROR",
+						Code:                "42712",
+						Message:             fmt.Sprintf(`WITH query name "%s" specified more than once`, definition.Name.Text),
+						Position:            strconv.Itoa(definition.Name.Pos.Character),
+					}
 				}
 			}
 			pending = append(pending, definition.Name.Text)
@@ -421,7 +442,13 @@ func visitQuerySources(statement Statement, visitQuery func(*Select) error, visi
 		}
 		for i, definition := range definitions {
 			if !top && ModifyingStatement(definition.Query) {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "WITH clause containing a data-modifying statement must be at the top level", Position: strconv.Itoa(definition.Name.Pos.Character)}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "0A000",
+					Message:             "WITH clause containing a data-modifying statement must be at the top level",
+					Position:            strconv.Itoa(definition.Name.Pos.Character),
+				}
 			}
 			pending = pending[:oldPending]
 			for _, later := range definitions[i:] {

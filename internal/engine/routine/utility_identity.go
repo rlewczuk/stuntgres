@@ -161,7 +161,13 @@ func ResolveUtilityRoutine(h DDLHost, auth ddl.Authority, kind string, target pa
 		return nil, "", sqlstate.New("42883", noun+" "+display+"("+canonical+") does not exist")
 	}
 	if count > 1 {
-		return nil, "", &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42725", Message: fmt.Sprintf(`%s name "%s" is not unique`, kind, display), Hint: "Specify the argument list to select the " + kind + " unambiguously."}
+		return nil, "", &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42725",
+			Message:             fmt.Sprintf(`%s name "%s" is not unique`, kind, display),
+			Hint:                "Specify the argument list to select the " + kind + " unambiguously.",
+		}
 	}
 	if kind == "procedure" && d.RoutineKind != catalog.ProcedureRoutine || kind == "function" && d.RoutineKind == catalog.ProcedureRoutine {
 		return nil, "", sqlstate.New("42809", display+"("+canonical+") is not a "+noun)

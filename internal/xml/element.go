@@ -131,7 +131,11 @@ func (p *parser) element() {
 							if normalized.transformed {
 								v = normalized.uri.String()
 							}
-							collectedNamespaces = checkedAppend(p, collectedNamespaces, nodeAttribute{name: attr, local: attrLocal, prefix: attributePrefix(attr, attrLocal), value: v})
+							collectedNamespaces = checkedAppend(
+								p,
+								collectedNamespaces,
+								nodeAttribute{name: attr, local: attrLocal, prefix: attributePrefix(attr, attrLocal), value: v},
+							)
 						}
 						if p.err != nil {
 							return
@@ -161,7 +165,11 @@ func (p *parser) element() {
 				if p.tree != nil || xmlID && p.policy.strictValidity {
 					v = p.collectedAttribute(&normalized)
 				}
-				attributes = checkedAppend(p, attributes, ordinaryAttribute{name: attr, local: attrLocal, value: v, id: xmlID || definition != nil && definition.typ == "ID"})
+				attributes = checkedAppend(
+					p,
+					attributes,
+					ordinaryAttribute{name: attr, local: attrLocal, value: v, id: xmlID || definition != nil && definition.typ == "ID"},
+				)
 				if p.err != nil {
 					return
 				}

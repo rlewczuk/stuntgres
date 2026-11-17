@@ -63,7 +63,15 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 // validateInstallationHeader checks released provenance and current reciprocal
 // membership: the installation facts that ALTER EXTENSION ADD/DROP can change.
 func validateInstallationHeader(v catalog.Read, ext *catalog.Extension, implementation catalog.ExtensionImplementation) error {
-	if ext == nil || !ext.Installation.Valid() || v.CatalogOwner() == nil || v.CatalogOwner().Extensions[ext.Name()] != implementation || ext.Installation.Implementation != implementation || ext.Installation.Provider != ext.Name() || ext.Installation.Version != ext.Version || ext.Installation.Cohort != ext.Address() || implementation.Versions().InstallPath(ext.Version) == nil {
+	if ext == nil ||
+		!ext.Installation.Valid() ||
+		v.CatalogOwner() == nil ||
+		v.CatalogOwner().Extensions[ext.Name()] != implementation ||
+		ext.Installation.Implementation != implementation ||
+		ext.Installation.Provider != ext.Name() ||
+		ext.Installation.Version != ext.Version ||
+		ext.Installation.Cohort != ext.Address() ||
+		implementation.Versions().InstallPath(ext.Version) == nil {
 		return fmt.Errorf("stuntgres: invalid extension installation provenance")
 	}
 	return catalog.ValidateExtensionMembership(v, ext)

@@ -19,7 +19,13 @@ type PageHeader struct {
 
 func rawPageSize(raw string) error {
 	if len(raw) != 8192 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid page size", Detail: fmt.Sprintf("Expected 8192 bytes, got %d.", len(raw))}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid page size",
+			Detail:              fmt.Sprintf("Expected 8192 bytes, got %d.", len(raw)),
+		}
 	}
 	return nil
 }

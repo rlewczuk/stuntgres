@@ -116,7 +116,12 @@ func bindPgstattupleStats(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 }
 func namedPgstattupleStats(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	slots, ok := namedSlots(raw, []string{"relname"}, 1)
-	if !ok || raw.Variadic || len(args) != 1 || len(declared) != 1 || declared[0].Type == nil || declared[0].Type.ID() != sqltype.Text && declared[0].Type.ID() != sqltype.Regclass {
+	if !ok ||
+		raw.Variadic ||
+		len(args) != 1 ||
+		len(declared) != 1 ||
+		declared[0].Type == nil ||
+		declared[0].Type.ID() != sqltype.Text && declared[0].Type.ID() != sqltype.Regclass {
 		return nil, nil, false
 	}
 	return namedInputs(b, args, declared, slots[:1])
@@ -126,7 +131,13 @@ func (PgstattupleStats) Eval(expr.Context) (sqltype.Value, error) {
 }
 func (n PgstattupleStats) Children() []expr.Expr { return n.Args }
 func (n PgstattupleStats) ValidateArguments(children []expr.Expr) error {
-	if n.Operation.Name() == "" || n.Operation != BtreeStats && n.Input != sqltype.Regclass || n.Input != sqltype.Text && n.Input != sqltype.Regclass || len(children) != 1 || children[0] == nil || children[0].ResultUsage().Type == nil || children[0].ResultUsage().Type.BaseType().ID() != n.Input {
+	if n.Operation.Name() == "" ||
+		n.Operation != BtreeStats && n.Input != sqltype.Regclass ||
+		n.Input != sqltype.Text && n.Input != sqltype.Regclass ||
+		len(children) != 1 ||
+		children[0] == nil ||
+		children[0].ResultUsage().Type == nil ||
+		children[0].ResultUsage().Type.BaseType().ID() != n.Input {
 		return fmt.Errorf("stuntgres: invalid pgstatindex argument")
 	}
 	return nil

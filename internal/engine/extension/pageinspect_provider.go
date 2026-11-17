@@ -59,7 +59,12 @@ var PageinspectMembers = [...]pageinspectMember{
 }
 
 func (p *PageinspectProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPageinspect || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pageinspect" || ext.Version != "1.13" || len(ext.Members) != len(PageinspectMembers) {
+	if p != StockPageinspect ||
+		v.CatalogOwner() == nil ||
+		!currentManifest(v, ext) ||
+		ext.Name() != "pageinspect" ||
+		ext.Version != "1.13" ||
+		len(ext.Members) != len(PageinspectMembers) {
 		return fmt.Errorf("stuntgres: invalid pageinspect manifest")
 	}
 	for _, address := range ext.Members {
@@ -81,7 +86,13 @@ func (p *PageinspectProvider) ValidateProcedure(v catalog.Read, proc *catalog.Pr
 }
 func ValidatePageinspectIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PageinspectProviderOf(proc) != StockPageinspect {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		proc == nil ||
+		actual != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PageinspectProviderOf(proc) != StockPageinspect {
 		return fmt.Errorf("stuntgres: invalid stored pageinspect identity")
 	}
 	return StockPageinspect.ValidateProcedure(v, proc)
@@ -98,7 +109,22 @@ func (p *PageinspectProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 			return err
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: m.Name, Signature: m.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: m.Result, Volatility: expr.Volatile, Strict: true, Installed: m.Declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      m.Name,
+			Signature:       m.Signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          m.Result,
+			Volatility:      expr.Volatile,
+			Strict:          true,
+			Installed:       m.Declaration,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source},
+			Implementation:  p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/pageinspect", true
 		if i >= 17 {
 			proc.Strict = false
@@ -179,7 +205,15 @@ func pageinspectProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
 		body = pageinspectAttrsBodies[in.slot-19]
 	}
-	if in.p.Installed != m.Declaration || in.p.Display != display || in.p.DeclarationBody != body || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != pageinspectSplitNames(in.slot) || len(in.p.Body) != 0 {
+	if in.p.Installed != m.Declaration ||
+		in.p.Display != display ||
+		in.p.DeclarationBody != body ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != pageinspectSplitNames(in.slot) ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

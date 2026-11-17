@@ -26,7 +26,11 @@ func initializeSampleRoutine(evaluation *Context, source *plan.SourceNode) (samp
 	// Stored plans retain the original selected declaration across lawful
 	// rename/owner/ACL COW. Authenticate that carrier before using the current
 	// descriptor; the provider still requires exact current catalog identity.
-	if sample.Procedure == nil || evaluation.Catalog.CatalogOwner() == nil || sample.Handler.Domain() != evaluation.Catalog.Domain() || sample.Handler.Epoch != evaluation.Catalog.Epoch() || sample.Handler.Address != sample.Procedure.Address() {
+	if sample.Procedure == nil ||
+		evaluation.Catalog.CatalogOwner() == nil ||
+		sample.Handler.Domain() != evaluation.Catalog.Domain() ||
+		sample.Handler.Epoch != evaluation.Catalog.Epoch() ||
+		sample.Handler.Address != sample.Procedure.Address() {
 		return sampleRoutine{}, ids.ErrCatalogReplaced
 	}
 	procedure, err := routine.ValidateStoredRoutineDescriptor(evaluation.Catalog, sample.Procedure)
@@ -40,7 +44,13 @@ func initializeSampleRoutine(evaluation *Context, source *plan.SourceNode) (samp
 	if sample.Argument == nil || sample.Argument.ResultUsage().Type == nil || sample.Argument.ResultUsage().Type.ID() != argumentType {
 		return sampleRoutine{}, fmt.Errorf("stuntgres: invalid sampling argument recipe")
 	}
-	site := DirectRoutineInitializationSite{Routine: procedure, Reference: sample.Handler, Purpose: DirectSample, Source: source.Ref, Occurrence: uint32(source.Occurrence)}
+	site := DirectRoutineInitializationSite{
+		Routine:    procedure,
+		Reference:  sample.Handler,
+		Purpose:    DirectSample,
+		Source:     source.Ref,
+		Occurrence: uint32(source.Occurrence),
+	}
 	if err := BeginDirectRoutineInitialization(evaluation, site); err != nil {
 		return sampleRoutine{}, err
 	}

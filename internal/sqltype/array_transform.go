@@ -142,7 +142,13 @@ func ArrayFill(ctx context.Context, result *Descriptor, value, lengths Value, bo
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	if result == nil || !result.IsArray() || result.Element() != value.Type() || lengths.Type() == nil || !lengths.Type().IsArray() || lengths.Type().Element().ID() != Int4 || bounds != nil && bounds.Type() != lengths.Type() {
+	if result == nil ||
+		!result.IsArray() ||
+		result.Element() != value.Type() ||
+		lengths.Type() == nil ||
+		!lengths.Type().IsArray() ||
+		lengths.Type().Element().ID() != Int4 ||
+		bounds != nil && bounds.Type() != lengths.Type() {
 		return Value{}, fmt.Errorf("invalid array fill generation")
 	}
 	if lengths.IsNull() || bounds != nil && bounds.IsNull() {

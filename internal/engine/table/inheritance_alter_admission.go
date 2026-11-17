@@ -45,7 +45,17 @@ func InheritancePureDefinitionPreparation(actions []parser.AlterTableAction) boo
 	}
 	for _, action := range actions {
 		switch action.Action {
-		case parser.DropIdentity, parser.DropNotNull, parser.DropConstraint, parser.DropColumn, parser.AddColumn, parser.SetNotNull, parser.AddNotNull, parser.AddCheck, parser.AddIdentity, parser.SetIdentity, parser.AddUsingIndex:
+		case parser.DropIdentity,
+			parser.DropNotNull,
+			parser.DropConstraint,
+			parser.DropColumn,
+			parser.AddColumn,
+			parser.SetNotNull,
+			parser.AddNotNull,
+			parser.AddCheck,
+			parser.AddIdentity,
+			parser.SetIdentity,
+			parser.AddUsingIndex:
 		default:
 			return false
 		}

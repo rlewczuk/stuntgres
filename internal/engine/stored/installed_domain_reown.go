@@ -55,7 +55,10 @@ func validateInstalledDomainCheckSource(view catalog.Read, domain *catalog.Type)
 			if dependency.Revision != captured.Revision() || dependency.Purpose != catalog.DefinitionDependency {
 				return fmt.Errorf("stuntgres: invalid installed CHECK source declaration")
 			}
-			if view.CatalogOwner() != nil && view.CatalogOwner().Principals != nil && captured.Owner == view.CatalogOwner().Principals.Principal(captured.Owner.ID()) && ref.Domain() != view.CatalogOwner().Domain {
+			if view.CatalogOwner() != nil &&
+				view.CatalogOwner().Principals != nil &&
+				captured.Owner == view.CatalogOwner().Principals.Principal(captured.Owner.ID()) &&
+				ref.Domain() != view.CatalogOwner().Domain {
 				return fmt.Errorf("stuntgres: foreign installed CHECK source lifetime")
 			}
 			found = true
@@ -67,7 +70,13 @@ func validateInstalledDomainCheckSource(view catalog.Read, domain *catalog.Type)
 	return nil
 }
 
-func reownExpressionReference(view catalog.Read, next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, typesOnly bool, old ids.ObjectRef) ids.ObjectRef {
+func reownExpressionReference(
+	view catalog.Read,
+	next *catalog.State,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typesOnly bool,
+	old ids.ObjectRef,
+) ids.ObjectRef {
 	if old == (ids.ObjectRef{}) || typesOnly {
 		return old
 	}
@@ -85,7 +94,13 @@ func reownExpressionReference(view catalog.Read, next *catalog.State, mapping ma
 // does not admit the installation: all ordinary full provider validators remain
 // in force. Closed Earth kernels retain their lexical VALUE and genuine cube
 // helper declaration through the same original-procedure/type/collation memo.
-func ReownInstalledDomainChecks(view catalog.Read, next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, typesOnly bool, remap *catalog.RoutineRemap) error {
+func ReownInstalledDomainChecks(
+	view catalog.Read,
+	next *catalog.State,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typesOnly bool,
+	remap *catalog.RoutineRemap,
+) error {
 	var procedure catalog.ProcedureRemapper
 	for address, descriptor := range next.Descriptors() {
 		d, ok := descriptor.(*catalog.Type)
@@ -137,7 +152,13 @@ func ReownInstalledDomainChecks(view catalog.Read, next *catalog.State, mapping 
 	return nil
 }
 
-func reownDomainCheckDefinitions(view catalog.Read, original []catalog.DomainCheckConstraint, ref func(ids.ObjectRef) ids.ObjectRef, retag func(expr.Expr) (expr.Expr, bool, error), refresh dependencyRefresh) ([]catalog.DomainCheckConstraint, error) {
+func reownDomainCheckDefinitions(
+	view catalog.Read,
+	original []catalog.DomainCheckConstraint,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	retag func(expr.Expr) (expr.Expr, bool, error),
+	refresh dependencyRefresh,
+) ([]catalog.DomainCheckConstraint, error) {
 	checks := append([]catalog.DomainCheckConstraint(nil), original...)
 	for i := range checks {
 		check := &checks[i]

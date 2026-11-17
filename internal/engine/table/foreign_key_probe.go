@@ -16,7 +16,9 @@ func (r ForeignKeyRows) CommittedLive(v storage.RowVersion) bool {
 }
 
 func (r ForeignKeyRows) committedLive(v storage.RowVersion) bool {
-	return r.shadow[foreignKeyHeader{v.Version, v.RepairStamp}] == 0 && visibility.LiveVersion(v, r.Frontier, r.Ends, r.PriorDeletes) && visibility.LiveVersion(v, r.Frontier, r.Ends, r.CurrentDeletes)
+	return r.shadow[foreignKeyHeader{v.Version, v.RepairStamp}] == 0 &&
+		visibility.LiveVersion(v, r.Frontier, r.Ends, r.PriorDeletes) &&
+		visibility.LiveVersion(v, r.Frontier, r.Ends, r.CurrentDeletes)
 }
 func PrepareForeignKeyChild(ctx context.Context, comparisons []ForeignKeyComparison, child, key []sqltype.Value, input sqltype.InputEnvironment) error {
 	for i, comparison := range comparisons {
@@ -62,7 +64,14 @@ func ProbeForeignKeyIndex(root *storage.IndexRoot, compare func(storage.IndexEnt
 	return nil
 }
 
-func ForeignKeyIndexOrder(ctx context.Context, index *catalog.Relation, comparisons []ForeignKeyComparison, entry storage.IndexEntry, child []sqltype.Value, input sqltype.InputEnvironment) (int, error) {
+func ForeignKeyIndexOrder(
+	ctx context.Context,
+	index *catalog.Relation,
+	comparisons []ForeignKeyComparison,
+	entry storage.IndexEntry,
+	child []sqltype.Value,
+	input sqltype.InputEnvironment,
+) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -89,7 +98,14 @@ func ForeignKeyIndexOrder(ctx context.Context, index *catalog.Relation, comparis
 	return 0, nil
 }
 
-func FindForeignKeyParent(ctx context.Context, idx *catalog.Relation, comparisons []ForeignKeyComparison, rows ForeignKeyRows, child []sqltype.Value, input sqltype.InputEnvironment) (storage.RowVersion, storage.IndexEntry, error) {
+func FindForeignKeyParent(
+	ctx context.Context,
+	idx *catalog.Relation,
+	comparisons []ForeignKeyComparison,
+	rows ForeignKeyRows,
+	child []sqltype.Value,
+	input sqltype.InputEnvironment,
+) (storage.RowVersion, storage.IndexEntry, error) {
 	// Only actual private writes bypass the supporting committed root.
 	// Additional repaired heaps must not recreate missing index membership.
 	var matching storage.RowVersion

@@ -149,7 +149,16 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 	}
 	layout.Result, layout.ReturnsSet, layout.TableResult = result, s.Result.Setof, s.TableResult != nil
 	name := s.Name.Parts[len(s.Name.Parts)-1].Text
-	d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID}, ObjectNamespace: ns.Address, ObjectName: name, Signature: catalog.ProcedureSignature(strings.Join(signature, ",")), RoutineKind: catalog.FunctionRoutine, Result: ids.OID(result.Type.ID()), Owner: h.AccessView(auth).State.CurrentUser, Volatility: expr.Volatile}
+	d := &catalog.Procedure{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID},
+		ObjectNamespace: ns.Address,
+		ObjectName:      name,
+		Signature:       catalog.ProcedureSignature(strings.Join(signature, ",")),
+		RoutineKind:     catalog.FunctionRoutine,
+		Result:          ids.OID(result.Type.ID()),
+		Owner:           h.AccessView(auth).State.CurrentUser,
+		Volatility:      expr.Volatile,
+	}
 	d.Transforms, d.Display.TransformTypes = transforms, transformTypes
 	d.Parallel, d.Cost = 'u', 100
 	if execution == catalog.ExternalLanguage {
@@ -292,7 +301,15 @@ func StageCreateFunction(h DDLHost, auth ddl.Authority, s *parser.CreateFunction
 		if result.Type.ID() == 3838 {
 			invocation = proc.EventTriggerInvocation
 		}
-		definition = &proc.Definition{Kind: proc.PLpgSQLBody, Invocation: invocation, Source: s.Body, Position: s.BodyPos, Inputs: inputs, Result: result, PLSyntax: syntax}
+		definition = &proc.Definition{
+			Kind:       proc.PLpgSQLBody,
+			Invocation: invocation,
+			Source:     s.Body,
+			Position:   s.BodyPos,
+			Inputs:     inputs,
+			Result:     result,
+			PLSyntax:   syntax,
+		}
 	} else if validateBody && s.Standard == nil {
 		definition, err = proc.New(s.Body, s.BodyPos, inputs, result)
 	} else {

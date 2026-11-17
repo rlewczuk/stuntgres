@@ -44,13 +44,35 @@ func ValidateMaterializedReplacement(r *MaterializedReplacement, stage *catalog.
 		return fmt.Errorf("stuntgres: invalid materialized replacement")
 	}
 	d, ok := stage.Get(r.Original.Address()).(*catalog.Relation)
-	if !ok || r.Original.RelationKind != catalog.MaterializedViewRelation || stage.Base.Get(r.Original.Address()) != r.Original || r.Storage == nil || r.Predecessor == nil || r.Storage == r.Predecessor || r.Storage.Ends != nil || r.Storage.Generation != r.Generation+1 || r.Generation == ^uint64(0) {
+	if !ok ||
+		r.Original.RelationKind != catalog.MaterializedViewRelation ||
+		stage.Base.Get(r.Original.Address()) != r.Original ||
+		r.Storage == nil ||
+		r.Predecessor == nil ||
+		r.Storage == r.Predecessor ||
+		r.Storage.Ends != nil ||
+		r.Storage.Generation != r.Generation+1 ||
+		r.Generation == ^uint64(0) {
 		return fmt.Errorf("stuntgres: invalid materialized replacement")
 	}
 	// This private constructor owns the shallow descriptor copy. No general
 	// Replace/ALTER caller may attach arbitrary metadata to its storage authority.
 	old := r.Original
-	if d != r.Descriptor || d.Address() != old.Address() || d.Namespace() != old.Namespace() || d.Name() != old.Name() || d.Owner != old.Owner || d.RowType != old.RowType || d.View != old.View || d.TableMethod != old.TableMethod || d.RelationKind != catalog.MaterializedViewRelation || d.Revision() != old.Revision()+1 || len(d.Columns) != len(old.Columns) || len(d.Attributes) != len(old.Attributes) || len(d.Columns) != 0 && &d.Columns[0] != &old.Columns[0] || len(d.Attributes) != 0 && &d.Attributes[0] != &old.Attributes[0] || !d.Populated && len(r.Storage.Versions) != 0 {
+	if d != r.Descriptor ||
+		d.Address() != old.Address() ||
+		d.Namespace() != old.Namespace() ||
+		d.Name() != old.Name() ||
+		d.Owner != old.Owner ||
+		d.RowType != old.RowType ||
+		d.View != old.View ||
+		d.TableMethod != old.TableMethod ||
+		d.RelationKind != catalog.MaterializedViewRelation ||
+		d.Revision() != old.Revision()+1 ||
+		len(d.Columns) != len(old.Columns) ||
+		len(d.Attributes) != len(old.Attributes) ||
+		len(d.Columns) != 0 && &d.Columns[0] != &old.Columns[0] ||
+		len(d.Attributes) != 0 && &d.Attributes[0] != &old.Attributes[0] ||
+		!d.Populated && len(r.Storage.Versions) != 0 {
 		return fmt.Errorf("stuntgres: invalid materialized replacement definition")
 	}
 	if r.Concurrent && !d.Populated {
@@ -80,7 +102,12 @@ func (r *MaterializedReplacement) Current(stage *catalog.Candidate, snapshot *ca
 	if stage.Get(r.Original.Address()) != r.Descriptor {
 		return catalog.Conflict{}
 	}
-	if snapshot.Epoch() != stage.Base.Epoch() || snapshot.Get(r.Original.Address()) != r.Original || stored != r.Predecessor || r.Predecessor.Generation != r.Generation || len(r.Predecessor.Versions) != r.Length || r.Predecessor.Ends != r.Ends {
+	if snapshot.Epoch() != stage.Base.Epoch() ||
+		snapshot.Get(r.Original.Address()) != r.Original ||
+		stored != r.Predecessor ||
+		r.Predecessor.Generation != r.Generation ||
+		len(r.Predecessor.Versions) != r.Length ||
+		r.Predecessor.Ends != r.Ends {
 		return catalog.Conflict{}
 	}
 	// The effective diff depends on every eligible key; root publication also

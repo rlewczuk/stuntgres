@@ -157,7 +157,24 @@ func (p *parser) eventLevel(code Condition, message string, level severity) {
 		p.illFormed = true
 	}
 	p.lastEntityError = code
-	p.events = checkedAppend(p, p.events, Diagnostic{Condition: code, Domain: parserDomain, Severity: level, Line: p.line, Column: p.column, Offset: p.i, SourceBaseOffset: p.base, Message: message, SourceContext: context, Caret: caret, Source: p.source, EntityName: p.entityName})
+	p.events = checkedAppend(
+		p,
+		p.events,
+		Diagnostic{
+			Condition:        code,
+			Domain:           parserDomain,
+			Severity:         level,
+			Line:             p.line,
+			Column:           p.column,
+			Offset:           p.i,
+			SourceBaseOffset: p.base,
+			Message:          message,
+			SourceContext:    context,
+			Caret:            caret,
+			Source:           p.source,
+			EntityName:       p.entityName,
+		},
+	)
 }
 
 // Domain diagnostics are recorded at their real parser sites. Only the legacy
@@ -176,7 +193,14 @@ func (p *parser) domainEvent(code Condition, message string, level severity, dom
 }
 func (p *parser) failed() bool { return p.illFormed || p.saxDisabled }
 func (p *parser) parseError() *ParseError {
-	return &ParseError{Category: grammarError, RequestedMode: p.requested, EffectiveMode: p.effective, Declaration: p.declaration, SourceBaseOffset: p.base, Diagnostics: p.events}
+	return &ParseError{
+		Category:         grammarError,
+		RequestedMode:    p.requested,
+		EffectiveMode:    p.effective,
+		Declaration:      p.declaration,
+		SourceBaseOffset: p.base,
+		Diagnostics:      p.events,
+	}
 }
 
 // joinMessage bounds copies of potentially long written names/version labels.

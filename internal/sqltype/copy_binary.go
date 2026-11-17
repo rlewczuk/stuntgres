@@ -75,7 +75,23 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		size = 1
 	case Int2:
 		size = 2
-	case Int4, Oid, Xid, Cid, Regclass, Regtype, Regrole, Regoper, Regoperator, Regproc, Regprocedure, Regcollation, Regnamespace, Regconfig, Regdictionary, Float4, Date:
+	case Int4,
+		Oid,
+		Xid,
+		Cid,
+		Regclass,
+		Regtype,
+		Regrole,
+		Regoper,
+		Regoperator,
+		Regproc,
+		Regprocedure,
+		Regcollation,
+		Regnamespace,
+		Regconfig,
+		Regdictionary,
+		Float4,
+		Date:
 		size = 4
 	case Int8, Xid8, PgLSN, Float8, Money, Time, Timetz, Timestamp, Timestamptz:
 		size = 8
@@ -193,7 +209,13 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		switch d.id {
 		case Name:
 			if len(text) >= 64 {
-				return v, 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42622", Message: "identifier too long", Detail: "Identifier must be less than 64 characters."}
+				return v, 0, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42622",
+					Message:             "identifier too long",
+					Detail:              "Identifier must be less than 64 characters.",
+				}
 			}
 			v.text = text
 		case Refcursor:
@@ -404,7 +426,22 @@ func (d *Descriptor) unavailableBinaryProvider(output bool) error {
 	}
 	// The same actual codec boundary serves metadata initialization and the
 	// binary receive/send dispatchers, not a second supported-type inventory.
-	if d.id == ACLItem || d.IsHstore() || d.IsSeg() || d.IsQueryInt() || d.IsIntbigGkey() || (d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) || d.IsCube() || d.IsCitext() || d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc() {
+	if d.id == ACLItem ||
+		d.IsHstore() ||
+		d.IsSeg() ||
+		d.IsQueryInt() ||
+		d.IsIntbigGkey() ||
+		(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
+		d.IsCube() ||
+		d.IsCitext() ||
+		d.IsEan13() ||
+		d.IsIsbn() ||
+		d.IsIsbn13() ||
+		d.IsIsmn() ||
+		d.IsIsmn13() ||
+		d.IsIssn() ||
+		d.IsIssn13() ||
+		d.IsUpc() {
 		return sqlstate.New("42883", fmt.Sprintf("no binary %s function available for type %s", direction, d.name))
 	}
 	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr || d.id == Macaddr8 || d.id == Lseg {

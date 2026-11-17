@@ -63,7 +63,16 @@ func (d *plDiagnosticDatums) into(p *PLProgram, source string, raw *parser.PLInt
 }
 
 func validPLIntoSource(source string, q *parser.PLIntoStatement, position parser.Position) bool {
-	if q.Start.Offset < 0 || q.IntoStart.Offset < q.Start.Offset || q.TargetsStart.Offset <= q.IntoStart.Offset || q.TargetsEnd.Offset <= q.TargetsStart.Offset || q.End != q.Delimiter || q.End.Offset >= len(source) || q.TargetsEnd.Offset > q.End.Offset || source[q.End.Offset] != ';' || position.Offset < q.Start.Offset || position.Offset >= q.End.Offset {
+	if q.Start.Offset < 0 ||
+		q.IntoStart.Offset < q.Start.Offset ||
+		q.TargetsStart.Offset <= q.IntoStart.Offset ||
+		q.TargetsEnd.Offset <= q.TargetsStart.Offset ||
+		q.End != q.Delimiter ||
+		q.End.Offset >= len(source) ||
+		q.TargetsEnd.Offset > q.End.Offset ||
+		source[q.End.Offset] != ';' ||
+		position.Offset < q.Start.Offset ||
+		position.Offset >= q.End.Offset {
 		return false
 	}
 	for _, p := range []parser.Position{q.Start, q.IntoStart, q.TargetsStart, q.TargetsEnd, q.End} {
@@ -84,7 +93,10 @@ func validPLIntoSource(source string, q *parser.PLIntoStatement, position parser
 		}
 		if i > 0 {
 			comma := q.Separators[i-1]
-			if comma.Offset <= q.Targets[i-1].SourcePosition().Offset || comma.Offset >= at.Offset || source[comma.Offset] != ',' || comma.Character != utf8.RuneCountInString(source[:comma.Offset])+1 {
+			if comma.Offset <= q.Targets[i-1].SourcePosition().Offset ||
+				comma.Offset >= at.Offset ||
+				source[comma.Offset] != ',' ||
+				comma.Character != utf8.RuneCountInString(source[:comma.Offset])+1 {
 				return false
 			}
 		}

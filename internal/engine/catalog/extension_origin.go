@@ -35,7 +35,13 @@ func NewInstallation(cohort ids.ObjectAddress, provider, version string, impleme
 }
 
 func (i *Installation) Valid() bool {
-	return i != nil && i.sealed == i && i.Cohort.ClassID == ids.ExtensionClassID && i.Cohort.ObjectID != 0 && i.Cohort.SubID == 0 && len(i.Members) > 0 && len(i.Declarations) == len(i.Members)
+	return i != nil &&
+		i.sealed == i &&
+		i.Cohort.ClassID == ids.ExtensionClassID &&
+		i.Cohort.ObjectID != 0 &&
+		i.Cohort.SubID == 0 &&
+		len(i.Members) > 0 &&
+		len(i.Declarations) == len(i.Members)
 }
 
 // IndexAuthority returns only this genuine sealed recipe's opaque authority.
@@ -57,7 +63,14 @@ type InstalledOrigin struct {
 }
 
 func (o *InstalledOrigin) Valid(address ids.ObjectAddress) bool {
-	return o != nil && o.Installation.Valid() && o.Declaration >= 0 && o.Declaration < len(o.Installation.Members) && o.Installation.Members[o.Declaration] == address && o.Installation.Declarations[o.Declaration] != nil && o.Installation.Declarations[o.Declaration].Address() == address && DescriptorOrigin(o.Installation.Declarations[o.Declaration]) == nil
+	return o != nil &&
+		o.Installation.Valid() &&
+		o.Declaration >= 0 &&
+		o.Declaration < len(o.Installation.Members) &&
+		o.Installation.Members[o.Declaration] == address &&
+		o.Installation.Declarations[o.Declaration] != nil &&
+		o.Installation.Declarations[o.Declaration].Address() == address &&
+		DescriptorOrigin(o.Installation.Declarations[o.Declaration]) == nil
 }
 
 func DescriptorOrigin(d Descriptor) *InstalledOrigin {

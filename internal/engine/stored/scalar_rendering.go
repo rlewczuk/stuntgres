@@ -244,7 +244,14 @@ func (r ScalarRenderer) transportDeclaration(view catalog.Read, arg expr.RenderA
 		if literal.UnknownNull || literal.Usage.Type.IsDomain() {
 			break
 		}
-		spelled := id == sqltype.Text || id == sqltype.Int4 || id == sqltype.Bool || id == sqltype.Regclass || id == sqltype.Regtype || sqltype.IsOperatorAlias(id) || sqltype.IsRegTS(id) || id == sqltype.Bit
+		spelled := id == sqltype.Text ||
+			id == sqltype.Int4 ||
+			id == sqltype.Bool ||
+			id == sqltype.Regclass ||
+			id == sqltype.Regtype ||
+			sqltype.IsOperatorAlias(id) ||
+			sqltype.IsRegTS(id) ||
+			id == sqltype.Bit
 		if !spelled || id == sqltype.Text && arg.Transport == expr.TransportAmbiguousText {
 			return regobj.TypeDeclaration(view, literal.Usage)
 		}

@@ -55,7 +55,14 @@ func (n SizeInquiry) Render() (expr.Rendering, error) {
 	if n.Fork != nil {
 		args = append(args, expr.RenderArg{Expr: n.Fork})
 	}
-	return expr.Rendering{Tree: "SizeInquiry", Inputs: n.Children(), Form: expr.FormCall, Name: sizeNames[n.Kind], Args: args, Replay: expr.Replay{CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   "SizeInquiry",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   sizeNames[n.Kind],
+		Args:   args,
+		Replay: expr.Replay{CatalogSnapshot: true},
+	}, nil
 }
 func (n SizeInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

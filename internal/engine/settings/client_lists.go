@@ -27,7 +27,13 @@ func parseCreateroleSelfGrant(input string) (Value, error) {
 		case strings.EqualFold(item, "inherit"):
 			v.SelfGrant |= SelfGrantInherit
 		default:
-			return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "createrole_self_grant": "%s"`, input), Detail: fmt.Sprintf(`Unrecognized key word: "%s".`, item)}
+			return Value{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`invalid value for parameter "createrole_self_grant": "%s"`, input),
+				Detail:              fmt.Sprintf(`Unrecognized key word: "%s".`, item),
+			}
 		}
 	}
 	return v, nil
@@ -52,7 +58,13 @@ func parseRestrictedRelationKinds(input string) (Value, error) {
 		case strings.EqualFold(item, "foreign-table"):
 			v.RestrictedRelations |= RestrictForeignTable
 		default:
-			return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "restrict_nonsystem_relation_kind": "%s"`, input), Detail: fmt.Sprintf(`Unrecognized key word: "%s".`, item)}
+			return Value{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`invalid value for parameter "restrict_nonsystem_relation_kind": "%s"`, input),
+				Detail:              fmt.Sprintf(`Unrecognized key word: "%s".`, item),
+			}
 		}
 	}
 	return v, nil

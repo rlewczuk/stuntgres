@@ -22,7 +22,11 @@ func normalizeRoutineAttributes(h DDLHost, auth ddl.Authority, d *catalog.Proced
 		case parser.RoutineAttributeKindImmutable, parser.RoutineAttributeKindStable, parser.RoutineAttributeKindVolatile:
 			group = "volatility"
 		}
-		if d.RoutineKind == catalog.ProcedureRoutine && kind != parser.RoutineAttributeKindSecurity && kind != parser.RoutineAttributeKindSet && kind != parser.RoutineAttributeKindResetAll && kind != parser.RoutineAttributeKindTransform {
+		if d.RoutineKind == catalog.ProcedureRoutine &&
+			kind != parser.RoutineAttributeKindSecurity &&
+			kind != parser.RoutineAttributeKindSet &&
+			kind != parser.RoutineAttributeKindResetAll &&
+			kind != parser.RoutineAttributeKindTransform {
 			return expr.ErrorAt("42P13", "invalid attribute in procedure definition", attribute.Pos)
 		}
 		if kind != parser.RoutineAttributeKindSet && kind != parser.RoutineAttributeKindResetAll {

@@ -80,7 +80,21 @@ func (p *ltreeProvider) stageLquery(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[LtreeLqueryProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: catalog.ProcedureSignature(fmt.Sprintf("%d,%d", left.ID(), right.ID())), RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 16, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/ltree", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[LtreeLqueryProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       catalog.ProcedureSignature(fmt.Sprintf("%d,%d", left.ID(), right.ID())),
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          16,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/ltree", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 		}
@@ -97,7 +111,21 @@ func (p *ltreeProvider) stageLquery(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[LtreeLqueryOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "~", Owner: owner, Left: ids.OID(left.ID()), Right: ids.OID(right.ID()), Result: 16, Function: ext.Members[LtreeLqueryProcedureStart+i].ObjectID, Commutator: ext.Members[LtreeLqueryOperatorStart+(i^1)].ObjectID, Restriction: 5040, Join: 5041}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[LtreeLqueryOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      "~",
+			Owner:           owner,
+			Left:            ids.OID(left.ID()),
+			Right:           ids.OID(right.ID()),
+			Result:          16,
+			Function:        ext.Members[LtreeLqueryProcedureStart+i].ObjectID,
+			Commutator:      ext.Members[LtreeLqueryOperatorStart+(i^1)].ObjectID,
+			Restriction:     5040,
+			Join:            5041,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", "operator ~ already exists")
 		}
@@ -126,7 +154,20 @@ func validateLtreeLquery(v catalog.Read, ext *catalog.Extension) error {
 			return err
 		}
 		op, ok := v.Operator(ext.Members[LtreeLqueryOperatorStart+i])
-		if !ok || op.Name() != "~" || op.Namespace() != ext.TargetNamespace || op.Extension != ext.Address() || op.Left != ids.OID(left.ID()) || op.Right != ids.OID(right.ID()) || op.Result != 16 || op.Function != proc.Address().ObjectID || op.Commutator != ext.Members[LtreeLqueryOperatorStart+(i^1)].ObjectID || op.Negator != 0 || op.Restriction != 5040 || op.Join != 5041 || op.Hash || op.Merge {
+		if !ok ||
+			op.Name() != "~" ||
+			op.Namespace() != ext.TargetNamespace ||
+			op.Extension != ext.Address() ||
+			op.Left != ids.OID(left.ID()) ||
+			op.Right != ids.OID(right.ID()) ||
+			op.Result != 16 ||
+			op.Function != proc.Address().ObjectID ||
+			op.Commutator != ext.Members[LtreeLqueryOperatorStart+(i^1)].ObjectID ||
+			op.Negator != 0 ||
+			op.Restriction != 5040 ||
+			op.Join != 5041 ||
+			op.Hash ||
+			op.Merge {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, op, ids.OperatorClassID); err != nil {

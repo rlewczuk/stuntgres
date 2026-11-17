@@ -42,7 +42,11 @@ func capturePGStatSubscription(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid subscription statistics source authority")
 	}
 	for i, column := range in.Source.Columns {
-		if column.Usage.Typmod != -1 || column.Usage.Collation.ID != statSubscriptionColumns[i].Collation || column.DeclaredDimensions != 0 || !column.Nullable || !column.NullabilityKnown {
+		if column.Usage.Typmod != -1 ||
+			column.Usage.Collation.ID != statSubscriptionColumns[i].Collation ||
+			column.DeclaredDimensions != 0 ||
+			!column.Nullable ||
+			!column.NullabilityKnown {
 			return nil, fmt.Errorf("stuntgres: invalid subscription statistics source attribute")
 		}
 	}
@@ -89,9 +93,31 @@ func statSubscriptionViewParts(pretty bool) []builtinViewPart {
 	if !pretty {
 		parts = append(parts, viewText("("))
 	}
-	parts = append(parts, viewClass("pg_subscription"), viewText(" "), viewIdentifier("su"),
-		viewText("\n     LEFT JOIN "), viewRoutine("pg_stat_get_subscription", "26"), viewText("(NULL::"), viewType("oid"), viewText(") "), viewIdentifier("st"), viewText("("))
-	for i, name := range []string{"subid", "relid", "pid", "leader_pid", "received_lsn", "last_msg_send_time", "last_msg_receipt_time", "latest_end_lsn", "latest_end_time", "worker_type"} {
+	parts = append(
+		parts,
+		viewClass("pg_subscription"),
+		viewText(" "),
+		viewIdentifier("su"),
+		viewText("\n     LEFT JOIN "),
+		viewRoutine("pg_stat_get_subscription", "26"),
+		viewText("(NULL::"),
+		viewType("oid"),
+		viewText(") "),
+		viewIdentifier("st"),
+		viewText("("),
+	)
+	for i, name := range []string{
+		"subid",
+		"relid",
+		"pid",
+		"leader_pid",
+		"received_lsn",
+		"last_msg_send_time",
+		"last_msg_receipt_time",
+		"latest_end_lsn",
+		"latest_end_time",
+		"worker_type",
+	} {
 		if i != 0 {
 			parts = append(parts, viewText(", "))
 		}
@@ -101,7 +127,16 @@ func statSubscriptionViewParts(pretty bool) []builtinViewPart {
 	if !pretty {
 		parts = append(parts, viewText("(("))
 	}
-	parts = append(parts, viewIdentifier("st"), viewText("."), viewIdentifier("subid"), viewText(" = "), viewIdentifier("su"), viewText("."), viewIdentifier("oid"))
+	parts = append(
+		parts,
+		viewIdentifier("st"),
+		viewText("."),
+		viewIdentifier("subid"),
+		viewText(" = "),
+		viewIdentifier("su"),
+		viewText("."),
+		viewIdentifier("oid"),
+	)
 	if !pretty {
 		parts = append(parts, viewText(")))"))
 	}

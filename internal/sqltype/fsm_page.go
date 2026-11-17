@@ -10,7 +10,13 @@ import (
 // PostgreSQL checks only size and pd_upper; the remaining header is ignored.
 func ReadFSMPageContents(raw string) (contents string, isNew bool, err error) {
 	if len(raw) != 8192 {
-		return "", false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid page size", Detail: "Expected 8192 bytes, got " + strconv.Itoa(len(raw)) + "."}
+		return "", false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid page size",
+			Detail:              "Expected 8192 bytes, got " + strconv.Itoa(len(raw)) + ".",
+		}
 	}
 	if native16(raw[14:]) == 0 {
 		return "", true, nil

@@ -146,7 +146,12 @@ func bindReplicationMessages(b Binder, raw parser.FunctionExpr) (expr.Expr, erro
 }
 func (n ReplicationMessages) Validate() error {
 	types, count, required, result := n.Kind.signature()
-	if n.Kind.Name() == "" || n.Usage.Type == nil || n.Usage.Type.ID() != result || n.Usage != n.Usage.Type.Usage() || int(n.Arity) < required || int(n.Arity) > count {
+	if n.Kind.Name() == "" ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != result ||
+		n.Usage != n.Usage.Type.Usage() ||
+		int(n.Arity) < required ||
+		int(n.Arity) > count {
 		return fmt.Errorf("stuntgres: invalid replication messages signature")
 	}
 	var seen [4]bool

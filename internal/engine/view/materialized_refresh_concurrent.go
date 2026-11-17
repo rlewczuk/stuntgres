@@ -15,7 +15,11 @@ import (
 )
 
 func MaterializedIndexEligible(parent, index *catalog.Relation) bool {
-	if parent == nil || parent.RelationKind != catalog.MaterializedViewRelation || index == nil || index.RelationKind != catalog.IndexRelation || index.SQLIndex == nil {
+	if parent == nil ||
+		parent.RelationKind != catalog.MaterializedViewRelation ||
+		index == nil ||
+		index.RelationKind != catalog.IndexRelation ||
+		index.SQLIndex == nil {
 		return false
 	}
 	d := index.SQLIndex
@@ -48,7 +52,17 @@ func MaterializedConcurrentAdmission(view catalog.Read, parent *catalog.Relation
 		}
 	}
 	namespace := view.MustNamespace(parent.Namespace())
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf(`cannot refresh materialized view "%s.%s" concurrently`, catalog.Identifier(namespace.Name()), catalog.Identifier(parent.Name())), Hint: "Create a unique index with no WHERE clause on one or more columns of the materialized view."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "55000",
+		Message: fmt.Sprintf(
+			`cannot refresh materialized view "%s.%s" concurrently`,
+			catalog.Identifier(namespace.Name()),
+			catalog.Identifier(parent.Name()),
+		),
+		Hint: "Create a unique index with no WHERE clause on one or more columns of the materialized view.",
+	}
 }
 
 func MaterializedEligibleIndexes(view catalog.Read, parent *catalog.Relation) []*catalog.Relation {
@@ -108,7 +122,15 @@ func materializedGroupEnd(ctx context.Context, ordering index.Ordering, entries 
 	return end, nil
 }
 
-func MaterializedDuplicatePreflight(ctx context.Context, view catalog.Read, parent *catalog.Relation, ordering index.Ordering, entries []storage.IndexEntry, rows [][]sqltype.Value, output sqltype.OutputEnvironment) error {
+func MaterializedDuplicatePreflight(
+	ctx context.Context,
+	view catalog.Read,
+	parent *catalog.Relation,
+	ordering index.Ordering,
+	entries []storage.IndexEntry,
+	rows [][]sqltype.Value,
+	output sqltype.OutputEnvironment,
+) error {
 	duplicate := len(rows)
 	for start := 0; start < len(entries) && duplicate != 0; {
 		end, err := materializedGroupEnd(ctx, ordering, entries, start)
@@ -148,7 +170,13 @@ func MaterializedDuplicatePreflight(ctx context.Context, view catalog.Read, pare
 	if err != nil {
 		return err
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "21000", Message: fmt.Sprintf(`new data for materialized view "%s" contains duplicate rows without any null columns`, parent.Name()), Detail: "Row: " + text}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "21000",
+		Message:             fmt.Sprintf(`new data for materialized view "%s" contains duplicate rows without any null columns`, parent.Name()),
+		Detail:              "Row: " + text,
+	}
 }
 
 func materializedRowsMatch(ctx context.Context, orderings []index.Ordering, old, new []sqltype.Value, input sqltype.InputEnvironment) (bool, error) {
@@ -177,7 +205,19 @@ type MaterializedCounts struct{ Inserts, Deletes int64 }
 // eligible key narrows candidates; all eligible key equalities and row images
 // decide matches. Matches are existential, never consumed one-to-one. Datum
 // buffers are shared/transferred, including each surviving old row's image.
-func MaterializedConcurrentRows(ctx context.Context, view catalog.Read, parent *catalog.Relation, previous *storage.Relation, frontier ids.CommitSeq, oldEntries []storage.IndexEntry, indices []*catalog.Relation, rows [][]sqltype.Value, output sqltype.OutputEnvironment, counts *MaterializedCounts, evaluation *exec.Context) ([][]sqltype.Value, error) {
+func MaterializedConcurrentRows(
+	ctx context.Context,
+	view catalog.Read,
+	parent *catalog.Relation,
+	previous *storage.Relation,
+	frontier ids.CommitSeq,
+	oldEntries []storage.IndexEntry,
+	indices []*catalog.Relation,
+	rows [][]sqltype.Value,
+	output sqltype.OutputEnvironment,
+	counts *MaterializedCounts,
+	evaluation *exec.Context,
+) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -302,7 +342,17 @@ func MaterializedConcurrentRows(ctx context.Context, view catalog.Read, parent *
 }
 
 func SameMaterializedLineage(old, current *catalog.Relation, a, b *storage.Relation) bool {
-	return old != nil && current != nil && old.RelationKind == catalog.MaterializedViewRelation && current.RelationKind == catalog.MaterializedViewRelation && old.Populated && current.Populated && a != nil && b != nil && a.MaterializedLineage != nil && a.MaterializedLineage == b.MaterializedLineage && catalog.RelationDefiningAuthorityCompatible(old, current)
+	return old != nil &&
+		current != nil &&
+		old.RelationKind == catalog.MaterializedViewRelation &&
+		current.RelationKind == catalog.MaterializedViewRelation &&
+		old.Populated &&
+		current.Populated &&
+		a != nil &&
+		b != nil &&
+		a.MaterializedLineage != nil &&
+		a.MaterializedLineage == b.MaterializedLineage &&
+		catalog.RelationDefiningAuthorityCompatible(old, current)
 }
 
 // A producer snapshot may outlive a compatible source publication, never a

@@ -31,7 +31,12 @@ func captureInfoColumnOptions(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoColumnOptionsOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoColumnOptionsColumns) || len(in.Source.Attributes) != len(infoColumnOptionsColumns) {
+	if in.CatalogOwner == nil ||
+		in.CatalogOwner != in.Catalog.CatalogOwner() ||
+		in.Source == nil ||
+		!in.Source.VirtualView ||
+		len(in.Source.Columns) != len(infoColumnOptionsColumns) ||
+		len(in.Source.Attributes) != len(infoColumnOptionsColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid column_options source")
 	}
 	for i, spec := range infoColumnOptionsColumns {
@@ -42,7 +47,18 @@ func captureInfoColumnOptions(in Input) ([][]sqltype.Value, error) {
 			baseID = sqltype.VarChar
 		}
 		base, baseOK := in.Catalog.LookupType(baseID)
-		if !ok || !baseOK || !domain.IsDomain() || domain.BaseType() != base || column.Name != spec.Name || column.Usage != domain.Usage() || !column.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != 0 || column.OriginTable != uint32(InfoColumnOptionsOID) || column.OriginAttribute != int16(i+1) || in.Source.Attributes[i] != int32(i+1) {
+		if !ok ||
+			!baseOK ||
+			!domain.IsDomain() ||
+			domain.BaseType() != base ||
+			column.Name != spec.Name ||
+			column.Usage != domain.Usage() ||
+			!column.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != 0 ||
+			column.OriginTable != uint32(InfoColumnOptionsOID) ||
+			column.OriginAttribute != int16(i+1) ||
+			in.Source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid column_options domain authority")
 		}
 	}

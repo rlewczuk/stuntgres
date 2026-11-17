@@ -23,7 +23,11 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	isRoutine = isRoutine && routine.Procedure.Result == 2249 && !routine.Procedure.RoutineDefinition().DerivedResult()
 	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isBuffercache) && call.ResultUsage().Type.ID() == 2249
 	if len(definitions) == 0 {
-		if isRecord && anonymous || JSONBRecordUnresolved(call) || isRoutine || isConnectby && !connectby.Defined || (isCrosstab || isXPathTable || isBuffercache) && anonymous {
+		if isRecord && anonymous ||
+			JSONBRecordUnresolved(call) ||
+			isRoutine ||
+			isConnectby && !connectby.Defined ||
+			(isCrosstab || isXPathTable || isBuffercache) && anonymous {
 			return nil, expr.ErrorAt("42601", `a column definition list is required for functions returning "record"`, raw.Pos)
 		}
 		return call, nil

@@ -39,7 +39,15 @@ func (p JSONTableInvocation) Select(ctx context.Context, document, path Value, t
 	if document.jsonb == nil || path.jsonpath == nil {
 		return nil, fmt.Errorf("missing JSON_TABLE row payload")
 	}
-	executor := jsonpathExecutor{ctx: ctx, root: &document.jsonb.root, strict: path.jsonpath.strict, bindings: p.bindings, input: env.Input, notice: env.Notice, timezone: true}
+	executor := jsonpathExecutor{
+		ctx:      ctx,
+		root:     &document.jsonb.root,
+		strict:   path.jsonpath.strict,
+		bindings: p.bindings,
+		input:    env.Input,
+		notice:   env.Notice,
+		timezone: true,
+	}
 	var rows []Value
 	status, err := executor.execute(path, func(item jsonpathItem) (bool, error) {
 		node, err := sqlJSONMaterialize(item)

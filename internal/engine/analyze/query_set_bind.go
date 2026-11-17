@@ -80,7 +80,15 @@ func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query
 		return nil, expr.ErrorAt("42601", "each "+operation+" query must have the same number of columns", pos)
 	}
 	width := len(left.Schema())
-	n := &plan.SetNode{QuerySchema: make(plan.QuerySchema, width), Left: left, Right: right, Operation: strings.ToLower(operation), All: s.Set.All, LeftExpressions: make([]expr.Expr, width), RightExpressions: make([]expr.Expr, width)}
+	n := &plan.SetNode{
+		QuerySchema:      make(plan.QuerySchema, width),
+		Left:             left,
+		Right:            right,
+		Operation:        strings.ToLower(operation),
+		All:              s.Set.All,
+		LeftExpressions:  make([]expr.Expr, width),
+		RightExpressions: make([]expr.Expr, width),
+	}
 	projection := make([]expr.Expr, width)
 	names := make([]string, width)
 	namespace := QueryNamespace{Frame: n.QuerySchema, Columns: make([]QueryColumn, width)}
@@ -90,7 +98,14 @@ func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query
 	regclass := false
 	for i := range width {
 		operands := []ComparisonOperand{setOperand(left, i), setOperand(right, i)}
-		common, err := selectCommonUsage(b.BindingCatalog(), len(operands), func(i int) ComparisonOperand { return operands[i] }, b.Type(sqltype.Text).Usage(), operation, b.DiagnosticTypeName)
+		common, err := selectCommonUsage(
+			b.BindingCatalog(),
+			len(operands),
+			func(i int) ComparisonOperand { return operands[i] },
+			b.Type(sqltype.Text).Usage(),
+			operation,
+			b.DiagnosticTypeName,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -175,7 +190,12 @@ func (b *Binder) bindSetArms(s *parser.Select, leftQuery, rightQuery *plan.Query
 		bounds.QuerySchema, bounds.Child = root.Schema(), root
 		root = bounds
 	}
-	return &plan.Query{Root: &plan.ProjectNode{QuerySchema: n.QuerySchema, Child: root, Expressions: projection, Frame: b.Query.FrameID(), Syntax: s}, RegclassOutput: regclass, VisibilitySnapshot: leftQuery.VisibilitySnapshot || rightQuery.VisibilitySnapshot, ExportRoots: leftQuery.ExportRoots || rightQuery.ExportRoots}, nil
+	return &plan.Query{
+		Root:               &plan.ProjectNode{QuerySchema: n.QuerySchema, Child: root, Expressions: projection, Frame: b.Query.FrameID(), Syntax: s},
+		RegclassOutput:     regclass,
+		VisibilitySnapshot: leftQuery.VisibilitySnapshot || rightQuery.VisibilitySnapshot,
+		ExportRoots:        leftQuery.ExportRoots || rightQuery.ExportRoots,
+	}, nil
 }
 
 func (b *Binder) bindSetOrder(order *parser.Order, projection []expr.Expr, names []string, right []catalog.Column) ([]plan.SortKey, error) {
@@ -225,7 +245,14 @@ func (b *Binder) bindSetOrder(order *parser.Order, projection []expr.Expr, names
 				return nil, err
 			}
 		}
-		keys[i] = plan.SortKey{Expression: projection[slot], Position: raw.Pos.Character, OutputOrdinal: slot + 1, Desc: raw.Desc, NullsFirst: raw.Nulls == parser.NullsFirst || raw.Nulls == parser.NullsDefault && raw.Desc, Cache: -1}
+		keys[i] = plan.SortKey{
+			Expression:    projection[slot],
+			Position:      raw.Pos.Character,
+			OutputOrdinal: slot + 1,
+			Desc:          raw.Desc,
+			NullsFirst:    raw.Nulls == parser.NullsFirst || raw.Nulls == parser.NullsDefault && raw.Desc,
+			Cache:         -1,
+		}
 	}
 	return keys, nil
 }

@@ -11,7 +11,12 @@ import (
 // is the staged descriptor, else the current one; storeOf picks the parent's
 // store. A missing or non-index relation does not match. It takes no lock;
 // the root calls it under Engine.mu and turns false into a catalog.Conflict.
-func CandidatesMatch(candidates map[ids.ObjectAddress]RootCandidate, staged *catalog.Candidate, current *catalog.State, storeOf func(parent ids.ObjectAddress) *storage.Relation) bool {
+func CandidatesMatch(
+	candidates map[ids.ObjectAddress]RootCandidate,
+	staged *catalog.Candidate,
+	current *catalog.State,
+	storeOf func(parent ids.ObjectAddress) *storage.Relation,
+) bool {
 	for a, candidate := range candidates {
 		idx, ok := staged.Get(a).(*catalog.Relation)
 		if !ok {
@@ -30,7 +35,11 @@ func CandidatesMatch(candidates map[ids.ObjectAddress]RootCandidate, staged *cat
 // CaptureStagedIndexStores is CaptureIndexStores over current plus a copy of
 // the committed parent store of every staged index, so publication fences
 // every index build on its captured store.
-func CaptureStagedIndexStores(relations map[ids.ObjectAddress]*storage.Relation, current *catalog.State, staged *catalog.Candidate) map[ids.ObjectAddress]*storage.Relation {
+func CaptureStagedIndexStores(
+	relations map[ids.ObjectAddress]*storage.Relation,
+	current *catalog.State,
+	staged *catalog.Candidate,
+) map[ids.ObjectAddress]*storage.Relation {
 	captured := CaptureIndexStores(relations, current)
 	for _, d := range staged.Descriptors() {
 		idx, ok := d.(*catalog.Relation)
@@ -66,7 +75,15 @@ type PublishStores struct {
 // staged with its indexes builds from its candidate store in relations, while
 // captured keeps committed absence for the fence. Unchanged inputs are
 // returned as they are, not copied.
-func PublishBuildStores(captured map[ids.ObjectAddress]*storage.Relation, p storage.PublishCandidate, staged *catalog.Candidate, current *catalog.State, relations map[ids.ObjectAddress]*storage.Relation, predecessors map[ids.ObjectAddress]*storage.IndexRoot, candidates map[ids.ObjectAddress]RootCandidate) PublishStores {
+func PublishBuildStores(
+	captured map[ids.ObjectAddress]*storage.Relation,
+	p storage.PublishCandidate,
+	staged *catalog.Candidate,
+	current *catalog.State,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	predecessors map[ids.ObjectAddress]*storage.IndexRoot,
+	candidates map[ids.ObjectAddress]RootCandidate,
+) PublishStores {
 	out := PublishStores{Build: captured, Sources: predecessors}
 	copied := false
 	if len(captured) > 0 && (len(p.Shapes) > 0 || p.Refresh != nil) {

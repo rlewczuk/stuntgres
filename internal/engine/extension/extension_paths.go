@@ -17,7 +17,13 @@ import (
 func UpdatePathRows(ctx context.Context, registry map[string]catalog.ExtensionImplementation, name string, shape *sqltype.Descriptor) ([]sqltype.Value, error) {
 	implementation := registry[name]
 	if implementation == nil {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`extension "%s" is not available`, name), Hint: "The extension must first be installed on the system where PostgreSQL is running."}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "0A000",
+			Message:             fmt.Sprintf(`extension "%s" is not available`, name),
+			Hint:                "The extension must first be installed on the system where PostgreSQL is running.",
+		}
 	}
 	versions := implementation.Versions()
 	vertices := versions.Vertices()
@@ -30,7 +36,11 @@ func UpdatePathRows(ctx context.Context, registry map[string]catalog.ExtensionIm
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			fields := []sqltype.Value{sqltype.String(shape.CompositeMember(0).Usage.Type, from), sqltype.String(shape.CompositeMember(1).Usage.Type, to), sqltype.Null(shape.CompositeMember(2).Usage.Type)}
+			fields := []sqltype.Value{
+				sqltype.String(shape.CompositeMember(0).Usage.Type, from),
+				sqltype.String(shape.CompositeMember(1).Usage.Type, to),
+				sqltype.Null(shape.CompositeMember(2).Usage.Type),
+			}
 			if path := versions.Path(from, to); path != nil {
 				fields[2] = sqltype.String(shape.CompositeMember(2).Usage.Type, strings.Join(path, "--"))
 			}

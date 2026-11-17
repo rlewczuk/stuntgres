@@ -47,7 +47,9 @@ func capturePGConstraint(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		if table, ok := descriptor.(*catalog.Relation); ok {
-			count += len(table.Constraints.NotNull) + len(table.Constraints.Check) + len(table.Constraints.Unique) + len(table.Constraints.ForeignKeys) + len(table.Constraints.Exclusion)
+			count += len(table.Constraints.NotNull) + len(table.Constraints.Check) + len(table.Constraints.Unique) + len(table.Constraints.ForeignKeys) + len(
+				table.Constraints.Exclusion,
+			)
 			if table.Triggers != nil {
 				for i := range table.Triggers.Len() {
 					if table.Triggers.ConstraintOID(i) != 0 {
@@ -408,7 +410,14 @@ func ConstraintOperator(catalog catalog.Read, name string, left, right sqltype.I
 	return address.ObjectID, nil
 }
 
-func (b *pgConstraintBuilder) foreignOperators(ctx context.Context, runtime Runtime, catalog catalog.Read, row []sqltype.Value, child *catalog.Relation, f catalog.ForeignKeyConstraint) error {
+func (b *pgConstraintBuilder) foreignOperators(
+	ctx context.Context,
+	runtime Runtime,
+	catalog catalog.Read,
+	row []sqltype.Value,
+	child *catalog.Relation,
+	f catalog.ForeignKeyConstraint,
+) error {
 	if len(f.Attributes) == 0 || len(f.Attributes) != len(f.Referenced) {
 		return fmt.Errorf("stuntgres: invalid foreign-key metadata keys")
 	}

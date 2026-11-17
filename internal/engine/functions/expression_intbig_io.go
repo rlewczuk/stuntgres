@@ -21,10 +21,21 @@ type IntbigIO struct {
 }
 
 func (e IntbigIO) Validate() error {
-	if e.Arg == nil || e.Formal == nil || e.Datum == nil || !e.Datum.IsIntbigGkey() || e.Arg.ResultUsage().Type != e.Formal || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" {
+	if e.Arg == nil ||
+		e.Formal == nil ||
+		e.Datum == nil ||
+		!e.Datum.IsIntbigGkey() ||
+		e.Arg.ResultUsage().Type != e.Formal ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" {
 		return fmt.Errorf("stuntgres: invalid installed intbig I/O call")
 	}
-	if e.Member == 4 && e.Formal.ID() == 2275 && e.Usage.Type == e.Datum || e.Member == 5 && e.Formal == e.Datum && e.Usage.Type != nil && e.Usage.Type.ID() == 2275 {
+	if e.Member == 4 && e.Formal.ID() == 2275 && e.Usage.Type == e.Datum ||
+		e.Member == 5 && e.Formal == e.Datum && e.Usage.Type != nil && e.Usage.Type.ID() == 2275 {
 		return nil
 	}
 	return fmt.Errorf("stuntgres: invalid installed intbig I/O signature")
@@ -104,11 +115,26 @@ func (e IntbigIO) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, er
 }
 func (e IntbigIO) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(IntbigIO)
-	return ok && e.Formal == o.Formal && e.Datum == o.Datum && e.Member == o.Member && e.Ref == o.Ref && e.RoutineReference == o.RoutineReference && same(e.Arg, o.Arg)
+	return ok &&
+		e.Formal == o.Formal &&
+		e.Datum == o.Datum &&
+		e.Member == o.Member &&
+		e.Ref == o.Ref &&
+		e.RoutineReference == o.RoutineReference &&
+		same(e.Arg, o.Arg)
 }
 func (e IntbigIO) Render() (expr.Rendering, error) {
 	if err := e.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "IntbigIO " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}}, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "IntbigIO " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      []expr.RenderArg{{Expr: e.Arg, Transport: expr.TransportCast, TransportType: e.Formal.Usage()}},
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

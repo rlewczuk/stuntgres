@@ -143,7 +143,13 @@ func (ConversionProvider) Validate(view Read, descriptor Descriptor) error {
 	if !ok || d == nil {
 		return fmt.Errorf("stuntgres: invalid conversion descriptor")
 	}
-	if d.OID == 0 || d.Name() == "" || d.Revision() == 0 || d.Source <= 0 || d.Destination <= 0 || sqltype.EncodingName(d.Source) == "" || sqltype.EncodingName(d.Destination) == "" {
+	if d.OID == 0 ||
+		d.Name() == "" ||
+		d.Revision() == 0 ||
+		d.Source <= 0 ||
+		d.Destination <= 0 ||
+		sqltype.EncodingName(d.Source) == "" ||
+		sqltype.EncodingName(d.Destination) == "" {
 		return fmt.Errorf("stuntgres: invalid conversion properties")
 	}
 	if fixed := conversionSeed(d.OID); fixed != nil {

@@ -22,7 +22,9 @@ func CopyRelationKind(relation *catalog.Relation, from bool) error {
 		d.Hint = "Use the REFRESH MATERIALIZED VIEW command."
 		return d
 	}
-	if kindOfRelation != catalog.TableRelation && !(from && (kindOfRelation == catalog.PartitionedRelation || kindOfRelation == catalog.ForeignRelation)) && !(!from && kindOfRelation == catalog.MaterializedViewRelation) {
+	if kindOfRelation != catalog.TableRelation &&
+		!(from && (kindOfRelation == catalog.PartitionedRelation || kindOfRelation == catalog.ForeignRelation)) &&
+		!(!from && kindOfRelation == catalog.MaterializedViewRelation) {
 		label := "non-table relation"
 		switch kindOfRelation {
 		case catalog.ViewRelation:

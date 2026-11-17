@@ -171,7 +171,14 @@ func ParallelAggregatePlan(root plan.Node, source *Source) (*plan.AggregateNode,
 	return a, true
 }
 
-func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *plan.AggregateNode, source *Source, parameters []sqltype.Value, workers int) (RowResult, int, error) {
+func FinalizeParallelAggregate(
+	ctx context.Context,
+	root plan.Node,
+	aggregate *plan.AggregateNode,
+	source *Source,
+	parameters []sqltype.Value,
+	workers int,
+) (RowResult, int, error) {
 	defer source.Close()
 	if err := captureQueryXmax(root, source); err != nil {
 		return nil, 0, err
@@ -185,7 +192,15 @@ func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *p
 	if host != nil {
 		input, output = host.Environments()
 	}
-	leader := &State{Methods: sourcePlannerMethods(source), methodsCaptured: true, Source: source, Parameters: parameters, Input: input, Output: output, ExecutionContext: ctx}
+	leader := &State{
+		Methods:          sourcePlannerMethods(source),
+		methodsCaptured:  true,
+		Source:           source,
+		Parameters:       parameters,
+		Input:            input,
+		Output:           output,
+		ExecutionContext: ctx,
+	}
 	leader.inheritCTEs()
 	defer leader.ReleaseMemberships()
 	evaluation := leader.Evaluation(ctx)
@@ -373,7 +388,23 @@ func runAggregatePartition(ctx context.Context, in runAggregatePartitionInput) (
 	worker.ReadLease = in.ReadLease
 	defer func() { *facts = worker.databaseStatistics }()
 	var groups []QueryGroup
-	state := &State{Methods: in.Methods, methodsCaptured: true, Source: worker, Parameters: in.Parameters, Input: in.Capture.Input, Output: in.Capture.Output, ClosedEvaluation: in.Capture, ExecutionContext: ctx, ScanRange: true, ScanStart: in.Start, scanEnd: in.End, aggregatePartials: &groups, aggregateAdmission: in.Admission, Ctes: in.Ctes, asyncCaptured: true}
+	state := &State{
+		Methods:            in.Methods,
+		methodsCaptured:    true,
+		Source:             worker,
+		Parameters:         in.Parameters,
+		Input:              in.Capture.Input,
+		Output:             in.Capture.Output,
+		ClosedEvaluation:   in.Capture,
+		ExecutionContext:   ctx,
+		ScanRange:          true,
+		ScanStart:          in.Start,
+		scanEnd:            in.End,
+		aggregatePartials:  &groups,
+		aggregateAdmission: in.Admission,
+		Ctes:               in.Ctes,
+		asyncCaptured:      true,
+	}
 	state.scanCounts = in.ScanCounts
 	defer state.ReleaseMemberships()
 	evaluation := state.Evaluation(ctx)

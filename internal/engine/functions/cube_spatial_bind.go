@@ -48,7 +48,17 @@ func bindCubeSpatial(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	installed, ok := routine.(installedCubeRoutine)
 	name := strings.ToLower(raw.Name.Parts[len(raw.Name.Parts)-1].Text)
 	op, selected := sqltype.CubeSpatialKind(name)
-	if !ok || !selected || len(raw.Args) != 2 || raw.Variadic || len(raw.ArgNames) != 0 || raw.Distinct || raw.All || raw.Star || raw.Window != nil || raw.Filter != nil || len(raw.Order) != 0 {
+	if !ok ||
+		!selected ||
+		len(raw.Args) != 2 ||
+		raw.Variadic ||
+		len(raw.ArgNames) != 0 ||
+		raw.Distinct ||
+		raw.All ||
+		raw.Star ||
+		raw.Window != nil ||
+		raw.Filter != nil ||
+		len(raw.Order) != 0 {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	if err := installed.Validate(); err != nil {

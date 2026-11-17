@@ -14,7 +14,34 @@ const ViewsOID ids.OID = 12000
 // virtual-source implementation kind, not a PostgreSQL table/view classifier.
 func SummaryTable(oid ids.OID) bool {
 	switch oid {
-	case TypeOID, 1213, 1249, ids.RoleClassID, AuthMembersOID, 1262, 2600, AMOID, 2605, 2612, 2613, TransformOID, TSParserOID, TSConfigOID, 3079, 2224, 2608, 2609, 2396, 2606, 2604, 1259, 2610, 2618, 2964, pgRangeOID, ids.ParameterClassID, 826:
+	case TypeOID,
+		1213,
+		1249,
+		ids.RoleClassID,
+		AuthMembersOID,
+		1262,
+		2600,
+		AMOID,
+		2605,
+		2612,
+		2613,
+		TransformOID,
+		TSParserOID,
+		TSConfigOID,
+		3079,
+		2224,
+		2608,
+		2609,
+		2396,
+		2606,
+		2604,
+		1259,
+		2610,
+		2618,
+		2964,
+		pgRangeOID,
+		ids.ParameterClassID,
+		826:
 		return true
 	case TSConfigMapOID, StatisticExtOID, StatisticExtDataOID:
 		return true
@@ -60,10 +87,29 @@ func captureTableViewSummary(in Input) ([][]sqltype.Value, error) {
 			tablespace := sqltype.Null(source.Columns[3].Usage.Type)
 			// Released catalog metadata, not fictitious native backing indexes/storage.
 			// Represented shared catalogs retain the shared tablespace identity.
-			if builtinTable && (relation.Address().ObjectID == ids.RoleClassID || relation.Address().ObjectID == AuthMembersOID || relation.Address().ObjectID == 2396 || relation.Address().ObjectID == 1213 || relation.Address().ObjectID == 1262 || relation.Address().ObjectID == 2964 || relation.Address().ObjectID == ids.ParameterClassID) {
+			if builtinTable &&
+				(relation.Address().ObjectID == ids.RoleClassID ||
+					relation.Address().ObjectID == AuthMembersOID ||
+					relation.Address().ObjectID == 2396 ||
+					relation.Address().ObjectID == 1213 ||
+					relation.Address().ObjectID == 1262 ||
+					relation.Address().ObjectID == 2964 ||
+					relation.Address().ObjectID == ids.ParameterClassID) {
 				tablespace = text(3, view.Get(ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: catalog.GlobalTablespaceOID}).Name())
 			}
-			rows = append(rows, []sqltype.Value{text(0, schema), text(1, relation.Name()), text(2, owner.Name), tablespace, boolean(4, relation.History.HasIndexes || builtinTable), boolean(5, false), boolean(6, false), boolean(7, relation.Security.RLSEnabled)})
+			rows = append(
+				rows,
+				[]sqltype.Value{
+					text(0, schema),
+					text(1, relation.Name()),
+					text(2, owner.Name),
+					tablespace,
+					boolean(4, relation.History.HasIndexes || builtinTable),
+					boolean(5, false),
+					boolean(6, false),
+					boolean(7, relation.Security.RLSEnabled),
+				},
+			)
 		} else {
 			// Stored and represented builtin views share the captured rendering
 			// authority; builtin metadata never creates an executable payload.
@@ -73,7 +119,18 @@ func captureTableViewSummary(in Input) ([][]sqltype.Value, error) {
 			}
 			definition = strings.TrimSuffix(definition, ";") + ";"
 			if source.Address().ObjectID == 12006 {
-				rows = append(rows, []sqltype.Value{text(0, schema), text(1, relation.Name()), text(2, owner.Name), sqltype.Null(source.Columns[3].Usage.Type), boolean(4, relation.History.HasIndexes), boolean(5, relation.Populated), text(6, definition)})
+				rows = append(
+					rows,
+					[]sqltype.Value{
+						text(0, schema),
+						text(1, relation.Name()),
+						text(2, owner.Name),
+						sqltype.Null(source.Columns[3].Usage.Type),
+						boolean(4, relation.History.HasIndexes),
+						boolean(5, relation.Populated),
+						text(6, definition),
+					},
+				)
 			} else {
 				rows = append(rows, []sqltype.Value{text(0, schema), text(1, relation.Name()), text(2, owner.Name), text(3, definition)})
 			}

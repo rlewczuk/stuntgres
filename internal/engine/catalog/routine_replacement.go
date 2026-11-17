@@ -20,7 +20,13 @@ func CheckRoutineReplacementKind(previous *Procedure, kind RoutineKind) *sqlstat
 	} else if previous.RoutineKind == AggregateRoutine {
 		noun = "aggregate function"
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "cannot change routine kind", Detail: fmt.Sprintf("%q is a %s.", previous.Name(), noun)}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42809",
+		Message:             "cannot change routine kind",
+		Detail:              fmt.Sprintf("%q is a %s.", previous.Name(), noun),
+	}
 }
 
 // CheckRoutineReplacementResult checks result identity, setness and declared
@@ -41,7 +47,13 @@ func CheckRoutineReplacementResult(previous *Procedure, result ids.OID, returnsS
 		mismatch = outputs != nil && outputs.Len() > 1
 	}
 	if mismatch {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: "cannot change return type of existing function", Detail: "Row type defined by OUT parameters is different."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P13",
+			Message:             "cannot change return type of existing function",
+			Detail:              "Row type defined by OUT parameters is different.",
+		}
 	}
 	return nil
 }

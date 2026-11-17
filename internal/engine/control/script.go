@@ -162,7 +162,10 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 	for _, tablespace := range s.Tablespaces {
 		for _, builtin := range catalog.BuiltinTablespaces {
 			if builtin.OID == tablespace.Address().ObjectID {
-				s.tablespaceStatements = append(s.tablespaceStatements, "ALTER TABLESPACE "+catalog.QuoteIdentifier(builtin.Name)+" RENAME TO "+catalog.QuoteIdentifier(tablespace.Name())+";\n")
+				s.tablespaceStatements = append(
+					s.tablespaceStatements,
+					"ALTER TABLESPACE "+catalog.QuoteIdentifier(builtin.Name)+" RENAME TO "+catalog.QuoteIdentifier(tablespace.Name())+";\n",
+				)
 				break
 			}
 		}
@@ -296,7 +299,11 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 			}
 		}
 		if d.SQLType.IsDomain() {
-			predecessor, err := Resolver{}.Predecessor(s.Catalog, ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.SQLType.DomainBase().Type.ID())}, d.Address())
+			predecessor, err := Resolver{}.Predecessor(
+				s.Catalog,
+				ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.SQLType.DomainBase().Type.ID())},
+				d.Address(),
+			)
 			if err != nil {
 				return err
 			}
@@ -500,7 +507,17 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 			phaseDeclarations = append(phaseDeclarations, dump.Event{OID: oid})
 		}
 	}
-	if err := partition.DumpEvents(ctx, Resolver{}, s.OriginalCatalog, s.Graph, phaseDeclarations, s.Tables, s.IndexIndices, s.ConstraintReplay, s.DeferDefaults); err != nil {
+	if err := partition.DumpEvents(
+		ctx,
+		Resolver{},
+		s.OriginalCatalog,
+		s.Graph,
+		phaseDeclarations,
+		s.Tables,
+		s.IndexIndices,
+		s.ConstraintReplay,
+		s.DeferDefaults,
+	); err != nil {
 		return nil, err
 	}
 	s.addAttributeRetirementEvents()
@@ -560,7 +577,18 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 	replay := s.types.installationReplay.names
 	s.types.replayEpilogues = make(map[ids.OID]string)
 	s.types.rangeCreations = make(map[ids.OID]*rangeReplayCreation)
-	if s.events.declarations, err = typedef.MixedDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, viewOrder, domains, s.Composites, replay, s.beforeTypeCreate, s.ordinaryTypeArrayReplay); err != nil {
+	if s.events.declarations, err = typedef.MixedDumpStatements(
+		ctx,
+		Presenter{},
+		s.Catalog,
+		s.DomainRoles,
+		viewOrder,
+		domains,
+		s.Composites,
+		replay,
+		s.beforeTypeCreate,
+		s.ordinaryTypeArrayReplay,
+	); err != nil {
 		return err
 	}
 	for oid, statement := range s.ForeignDeclarations {

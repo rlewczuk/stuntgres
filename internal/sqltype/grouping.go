@@ -63,7 +63,45 @@ func BindGrouping(usage Usage) (Grouping, error) {
 		return g, nil
 	}
 	switch base.id {
-	case Bool, Bytea, Char, Name, Int2, Int4, Int8, Tid, Macaddr, Money, Text, Oid, BPChar, VarChar, Float4, Float8, Date, Time, Timestamp, Timestamptz, Timetz, Interval, Numeric, UUID, Regclass, Regtype, Regproc, Regprocedure, Regrole, Regoper, Regoperator, Regcollation, Regnamespace, Regconfig, Regdictionary, JSONB, Inet, Cidr, PgLSN:
+	case Bool,
+		Bytea,
+		Char,
+		Name,
+		Int2,
+		Int4,
+		Int8,
+		Tid,
+		Macaddr,
+		Money,
+		Text,
+		Oid,
+		BPChar,
+		VarChar,
+		Float4,
+		Float8,
+		Date,
+		Time,
+		Timestamp,
+		Timestamptz,
+		Timetz,
+		Interval,
+		Numeric,
+		UUID,
+		Regclass,
+		Regtype,
+		Regproc,
+		Regprocedure,
+		Regrole,
+		Regoper,
+		Regoperator,
+		Regcollation,
+		Regnamespace,
+		Regconfig,
+		Regdictionary,
+		JSONB,
+		Inet,
+		Cidr,
+		PgLSN:
 	default:
 		return Grouping{}, sqlstate.New("42883", "could not identify an equality operator for type "+usage.Type.DiagnosticName())
 	}
@@ -128,7 +166,13 @@ func (g Grouping) EqualWithBoundary(ctx context.Context, a, b Value, boundary Gr
 	}
 	defer body.Leave()
 	if g.comparison.collationIndeterminate {
-		return false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for string comparison", Hint: "Use the COLLATE clause to set the collation explicitly."}
+		return false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P22",
+			Message:             "could not determine which collation to use for string comparison",
+			Hint:                "Use the COLLATE clause to set the collation explicitly.",
+		}
 	}
 	if g.element != nil {
 		if a.array == nil || b.array == nil {
@@ -225,7 +269,13 @@ func (g Grouping) HashWithBoundary(ctx context.Context, v Value, boundary Groupi
 	}
 	defer body.Leave()
 	if g.comparison.collationIndeterminate {
-		return 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for string hashing", Hint: "Use the COLLATE clause to set the collation explicitly."}
+		return 0, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P22",
+			Message:             "could not determine which collation to use for string hashing",
+			Hint:                "Use the COLLATE clause to set the collation explicitly.",
+		}
 	}
 	byteHash(1)
 	if v.typ.IsLtree() {

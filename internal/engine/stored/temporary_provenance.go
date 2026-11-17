@@ -43,9 +43,15 @@ func ReferenceEpochValid(view catalog.Read, consumer *catalog.Relation, ref ids.
 		// Full rendering has already compared each concrete node's exact Usage
 		// generation. Native replacement retains these builtin descriptors, not
 		// user-defined/domain generations under this exception.
-		return ref.Address.SubID == 0 && !target.SQLType.IsUserDefined() && !target.SQLType.IsDomain() && !(target.SQLType.IsArray() && target.SQLType.Element().IsDomain())
+		return ref.Address.SubID == 0 &&
+			!target.SQLType.IsUserDefined() &&
+			!target.SQLType.IsDomain() &&
+			!(target.SQLType.IsArray() && target.SQLType.Element().IsDomain())
 	case *catalog.Collation:
-		if ref.Address.ClassID != ids.CollationClassID || ref.Address.SubID != 0 || namespace.Temporary.Domain() != view.Domain() || view.Get(consumer.Address()) != consumer {
+		if ref.Address.ClassID != ids.CollationClassID ||
+			ref.Address.SubID != 0 ||
+			namespace.Temporary.Domain() != view.Domain() ||
+			view.Get(consumer.Address()) != consumer {
 			return false
 		}
 		if capability, err := target.Usage(); err != nil || !capability.Valid() {
@@ -57,7 +63,10 @@ func ReferenceEpochValid(view catalog.Read, consumer *catalog.Relation, ref ids.
 		ns, ok := view.Namespace(target.Namespace())
 		return ok && ns.Temporary == namespace.Temporary && (catalog.CollationProvider{}).Validate(view, target) == nil
 	case *catalog.Procedure:
-		if ref.Address.ClassID != ids.ProcedureClassID || ref.Address.SubID != 0 || namespace.Temporary.Domain() != view.Domain() || view.Get(consumer.Address()) != consumer {
+		if ref.Address.ClassID != ids.ProcedureClassID ||
+			ref.Address.SubID != 0 ||
+			namespace.Temporary.Domain() != view.Domain() ||
+			view.Get(consumer.Address()) != consumer {
 			return false
 		}
 		if target.Builtin != nil {
@@ -129,7 +138,18 @@ func ViewReferenceValid(view catalog.Read, consumer *catalog.Relation, ref ids.O
 		// Old-epoch installed SRFs bridge only through the exact descriptor
 		// captured by this retained TEMP consumer. Ordinary current-epoch COW
 		// declarations take the path above, not this bridge.
-		if ok && (extension.IntaggProviderOf(old) != nil || extension.IntaggProviderOf(actual) != nil || extension.PgrowlocksProviderOf(old) != nil || extension.PgrowlocksProviderOf(actual) != nil || extension.PgStatStatementsProviderOf(old) != nil || extension.PgStatStatementsProviderOf(actual) != nil || extension.TablefuncProviderOf(old) != nil || extension.TablefuncProviderOf(actual) != nil || extension.DblinkProviderOf(old) != nil || extension.DblinkProviderOf(actual) != nil) && actual != old {
+		if ok &&
+			(extension.IntaggProviderOf(old) != nil ||
+				extension.IntaggProviderOf(actual) != nil ||
+				extension.PgrowlocksProviderOf(old) != nil ||
+				extension.PgrowlocksProviderOf(actual) != nil ||
+				extension.PgStatStatementsProviderOf(old) != nil ||
+				extension.PgStatStatementsProviderOf(actual) != nil ||
+				extension.TablefuncProviderOf(old) != nil ||
+				extension.TablefuncProviderOf(actual) != nil ||
+				extension.DblinkProviderOf(old) != nil ||
+				extension.DblinkProviderOf(actual) != nil) &&
+			actual != old {
 			return false
 		}
 		return ok && old.Address() == address && old.Revision() != 0 &&
@@ -184,7 +204,11 @@ func (r ScalarRenderer) recordStoredReference(view catalog.Read, ref ids.ObjectR
 }
 
 func CollationReferenceValid(view catalog.Read, consumer *catalog.Relation, ref ids.ObjectRef, capability sqltype.CollationRef) bool {
-	if ref.Address.ClassID != ids.CollationClassID || ref.Address.SubID != 0 || !capability.Valid() || ids.OID(capability.ID) != ref.Address.ObjectID || !ReferenceEpochValid(view, consumer, ref) {
+	if ref.Address.ClassID != ids.CollationClassID ||
+		ref.Address.SubID != 0 ||
+		!capability.Valid() ||
+		ids.OID(capability.ID) != ref.Address.ObjectID ||
+		!ReferenceEpochValid(view, consumer, ref) {
 		return false
 	}
 	target, ok := view.Descriptor(ref.Address)

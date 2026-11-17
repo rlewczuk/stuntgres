@@ -175,7 +175,10 @@ func (f *xpathFrame) call(e *xpathExpr) xpathValue {
 				}
 				if a.uri == xmlNamespaceURI && a.local == "lang" {
 					language := a.value
-					return xpathBool(f.equalFoldASCII(language, requested) || len(language) > len(requested) && language[len(requested)] == '-' && f.equalFoldASCII(language[:len(requested)], requested))
+					return xpathBool(
+						f.equalFoldASCII(language, requested) ||
+							len(language) > len(requested) && language[len(requested)] == '-' && f.equalFoldASCII(language[:len(requested)], requested),
+					)
 				}
 			}
 		}

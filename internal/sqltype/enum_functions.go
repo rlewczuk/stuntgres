@@ -16,7 +16,10 @@ type EnumSupportPlan struct {
 
 func BindEnumSupport(name string, result Usage, arguments ...Usage) (EnumSupportPlan, error) {
 	p := EnumSupportPlan{name: name, arity: len(arguments)}
-	if len(arguments) < 1 || len(arguments) > 2 || name != "enum_range" && len(arguments) != 1 || name != "enum_first" && name != "enum_last" && name != "enum_range" {
+	if len(arguments) < 1 ||
+		len(arguments) > 2 ||
+		name != "enum_range" && len(arguments) != 1 ||
+		name != "enum_first" && name != "enum_last" && name != "enum_range" {
 		return p, fmt.Errorf("invalid enum support signature")
 	}
 	p.enum = arguments[0].Type

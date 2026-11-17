@@ -52,7 +52,12 @@ type ArrayRandom struct {
 }
 
 func (e ArrayRandom) Validate() error {
-	if e.Kind.Arity() == 0 || len(e.Args) != e.Kind.Arity() || e.Usage.Type == nil || !e.Usage.Type.Concrete() || !e.Usage.Type.IsArray() || e.Namespace != "" && e.Namespace != "pg_catalog" {
+	if e.Kind.Arity() == 0 ||
+		len(e.Args) != e.Kind.Arity() ||
+		e.Usage.Type == nil ||
+		!e.Usage.Type.Concrete() ||
+		!e.Usage.Type.IsArray() ||
+		e.Namespace != "" && e.Namespace != "pg_catalog" {
 		return fmt.Errorf("stuntgres: invalid stored array random provider")
 	}
 	for _, arg := range e.Args {

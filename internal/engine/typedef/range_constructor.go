@@ -17,7 +17,13 @@ func stageRangeConstructors(h ddl.Host, namespace ids.ObjectAddress, r, m *sqlty
 	if !ok {
 		return fmt.Errorf("missing generated constructor bootstrap owner")
 	}
-	for _, form := range []catalog.RangeConstructorForm{catalog.RangeConstructorTwo, catalog.RangeConstructorThree, catalog.MultirangeConstructorZero, catalog.MultirangeConstructorOne, catalog.MultirangeConstructorMany} {
+	for _, form := range []catalog.RangeConstructorForm{
+		catalog.RangeConstructorTwo,
+		catalog.RangeConstructorThree,
+		catalog.MultirangeConstructorZero,
+		catalog.MultirangeConstructorOne,
+		catalog.MultirangeConstructorMany,
+	} {
 		t := r
 		if form >= catalog.MultirangeConstructorZero {
 			t = m
@@ -27,7 +33,19 @@ func stageRangeConstructors(h ddl.Host, namespace ids.ObjectAddress, r, m *sqlty
 		if err != nil {
 			return err
 		}
-		d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID}, ObjectNamespace: namespace, ObjectName: t.Name(), Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: bootstrap.Owner, Result: ids.OID(t.ID()), Volatility: expr.Immutable, Strict: form >= catalog.MultirangeConstructorZero, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: provider.Source()}, RangeConstructor: provider}
+		d := &catalog.Procedure{
+			ObjectAddress:    ids.ObjectAddress{ClassID: ids.ProcedureClassID},
+			ObjectNamespace:  namespace,
+			ObjectName:       t.Name(),
+			Signature:        signature,
+			RoutineKind:      catalog.FunctionRoutine,
+			Owner:            bootstrap.Owner,
+			Result:           ids.OID(t.ID()),
+			Volatility:       expr.Immutable,
+			Strict:           form >= catalog.MultirangeConstructorZero,
+			Display:          catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: provider.Source()},
+			RangeConstructor: provider,
+		}
 		if h.StageRead().NameAddress(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
 		}
@@ -52,7 +70,16 @@ func stageRangeConstructors(h ddl.Host, namespace ids.ObjectAddress, r, m *sqlty
 			if err != nil {
 				return err
 			}
-			cast := &catalog.Cast{OID: oid, ObjectRevision: revision, Source: r.ID(), Target: m.ID(), Function: d.Address(), Context: "e", Method: "f", GeneratedRange: ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.ID())}}
+			cast := &catalog.Cast{
+				OID:            oid,
+				ObjectRevision: revision,
+				Source:         r.ID(),
+				Target:         m.ID(),
+				Function:       d.Address(),
+				Context:        "e",
+				Method:         "f",
+				GeneratedRange: ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(r.ID())},
+			}
 			if err := h.Stage().Create(cast); err != nil {
 				return err
 			}

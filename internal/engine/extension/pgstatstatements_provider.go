@@ -89,7 +89,9 @@ func pgStatStatementsProcedureIdentity(in identityInput) (procedureIdentity, boo
 	if in.slot == 2 {
 		defaults = pgStatStatementsResetDefaults
 	}
-	if in.p.LiteralDefaults != defaults || in.p.Installed != pgStatStatementsDeclaration(in.slot) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_stat_statements", HasBinary: true}) {
+	if in.p.LiteralDefaults != defaults ||
+		in.p.Installed != pgStatStatementsDeclaration(in.slot) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_stat_statements", HasBinary: true}) {
 		return id, false
 	}
 	return id, true

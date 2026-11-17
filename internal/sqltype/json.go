@@ -91,7 +91,12 @@ func (d *Descriptor) scanJSON(ctx context.Context, text string, scan *jsonScanRe
 		if scan != nil && scan.record != nil {
 			scan.record.finish(&l, len(stack)-1, stack[len(stack)-1])
 		}
-		if scan != nil && scan.record == nil && scan.extract == nil && memberActive && len(stack) == 2 && (stack[1] == jsonObjectNext || elements && stack[1] == jsonArrayNext) {
+		if scan != nil &&
+			scan.record == nil &&
+			scan.extract == nil &&
+			memberActive &&
+			len(stack) == 2 &&
+			(stack[1] == jsonObjectNext || elements && stack[1] == jsonArrayNext) {
 			member.end = l.end
 			scan.members = append(scan.members, member)
 			memberActive = false

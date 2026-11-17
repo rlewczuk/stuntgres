@@ -93,7 +93,19 @@ func builtinOperatorSpelling(name string) bool {
 		return false
 	}
 	_, comparison := ComparisonOperator(name)
-	return comparison || arithmeticName(name) || bitwiseName(name) || name == "<<=" || name == ">>=" || name == "^@" || likeName(name) || functions.PosixName(name) || ArrayMembershipName(name) || functions.JSONExtractionName(name) || functions.JSONBExistenceName(name) || name == "#-" || name == "-|-"
+	return comparison ||
+		arithmeticName(name) ||
+		bitwiseName(name) ||
+		name == "<<=" ||
+		name == ">>=" ||
+		name == "^@" ||
+		likeName(name) ||
+		functions.PosixName(name) ||
+		ArrayMembershipName(name) ||
+		functions.JSONExtractionName(name) ||
+		functions.JSONBExistenceName(name) ||
+		name == "#-" ||
+		name == "-|-"
 }
 
 type operatorCandidateSet struct {
@@ -160,7 +172,12 @@ func (b *Binder) lookupOperatorCandidates(name parser.ObjectName, unary, materia
 	return operatorCandidateSet{catalog: view, descriptors: candidates, hasCustom: custom || view.HasCasts(), available: len(candidates) != 0}, nil
 }
 
-func (b *Binder) selectCatalogOperator(set operatorCandidateSet, raw parser.OperatorExpr, left, right *sqltype.Descriptor, unary bool) (*catalog.Operator, error) {
+func (b *Binder) selectCatalogOperator(
+	set operatorCandidateSet,
+	raw parser.OperatorExpr,
+	left, right *sqltype.Descriptor,
+	unary bool,
+) (*catalog.Operator, error) {
 	candidates := set.descriptors
 	signatures := make([]sqltype.OperatorInputs, len(candidates))
 	for i, d := range candidates {
@@ -382,7 +399,14 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 			if err != nil {
 				return nil, err
 			}
-			predicate, err := sqltype.BindComparisonPredicate(sqltype.ComparisonOperator(i), args[0].ResultUsage().Type, args[1].ResultUsage().Type, b.Type(sqltype.Bool), input.Usage.Collation, input.CollationConflict)
+			predicate, err := sqltype.BindComparisonPredicate(
+				sqltype.ComparisonOperator(i),
+				args[0].ResultUsage().Type,
+				args[1].ResultUsage().Type,
+				b.Type(sqltype.Bool),
+				input.Usage.Collation,
+				input.CollationConflict,
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -392,7 +416,15 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 				return nil, err
 			}
 			b.dependency(ref, d.Revision())
-			return plan.ComparisonExpr{Info: info, RoutineRef: ref, Left: args[0], Right: args[1], Predicate: predicate, Operator: []string{"=", "<>", "<", "<=", ">", ">="}[i], Namespace: view.Get(d.Namespace()).Name()}, nil
+			return plan.ComparisonExpr{
+				Info:       info,
+				RoutineRef: ref,
+				Left:       args[0],
+				Right:      args[1],
+				Predicate:  predicate,
+				Operator:   []string{"=", "<>", "<", "<=", ">", ">="}[i],
+				Namespace:  view.Get(d.Namespace()).Name(),
+			}, nil
 		}
 	}
 	previous, previousSyntax := b.Clause.SelectedOperatorArgs, b.Clause.SelectedOperatorSyntax
@@ -424,7 +456,11 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 			if catalog.ProcedureSignature(signature) != d.Signature {
 				continue
 			}
-			raw := parser.OperatorExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_catalog", Pos: pos}, {Text: key.Name, Pos: pos}}}, Args: rawArgs, Pos: pos}
+			raw := parser.OperatorExpr{
+				Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_catalog", Pos: pos}, {Text: key.Name, Pos: pos}}},
+				Args: rawArgs,
+				Pos:  pos,
+			}
 			node, err = b.bindBuiltinOperator(raw, ExpressionPolicy{Context: ProjectionContext})
 			found = true
 			break
@@ -434,7 +470,11 @@ func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.E
 		}
 	} else {
 		namespace := b.BindingCatalog().Get(d.Namespace()).Name()
-		raw := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: namespace, Pos: pos}, {Text: d.Name(), Pos: pos}}}, Args: rawArgs, Pos: pos}
+		raw := parser.FunctionExpr{
+			Name: parser.ObjectName{Parts: []parser.Identifier{{Text: namespace, Pos: pos}, {Text: d.Name(), Pos: pos}}},
+			Args: rawArgs,
+			Pos:  pos,
+		}
 		node, err = b.BindFunctionProvider(raw)
 	}
 	if err != nil {

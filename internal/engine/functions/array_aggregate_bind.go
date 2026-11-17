@@ -57,7 +57,13 @@ func bindArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser
 	return b.FinishAggregate(raw, call, filter, info)
 }
 
-func resolveArrayAggregateSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operand Argument, types []string) (expr.Expr, sqltype.Usage, bool, error) {
+func resolveArrayAggregateSignature(
+	b Binder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	operand Argument,
+	types []string,
+) (expr.Expr, sqltype.Usage, bool, error) {
 	if len(raw.Args) > 100 {
 		return nil, sqltype.Usage{}, false, aggregateLimitError(raw.Pos)
 	}

@@ -32,7 +32,15 @@ func (b *Binder) normalizeQuantifiedConstructor(raw parser.Expr, constructor pla
 
 // Quantified and residual IN constructors share source slots, expansion
 // associations and synthetic member casts; only frozen capture needs this walk.
-func (b *Binder) captureConstructorFields(raw parser.RowExpr, count int, fieldAt func(int) expr.Expr, expansions map[int]plan.CompositeExpansionBinding, memberCasts bool, path ViewLiteralPath, ordinal *int) error {
+func (b *Binder) captureConstructorFields(
+	raw parser.RowExpr,
+	count int,
+	fieldAt func(int) expr.Expr,
+	expansions map[int]plan.CompositeExpansionBinding,
+	memberCasts bool,
+	path ViewLiteralPath,
+	ordinal *int,
+) error {
 	if memberCasts && b.Capture.CastUsages == nil {
 		b.Capture.CastUsages = make(map[ViewLiteralPath]sqltype.Usage)
 	}

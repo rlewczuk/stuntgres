@@ -29,7 +29,11 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 		// stable attribute. Retire them in this closure, before their column
 		// types disappear and before generation reownership sees live indexes.
 		// Already removed indexes still expose their external consumers.
-		if idx, ok := descriptor.(*catalog.Relation); ok && idx.SQLIndex != nil && idx.SQLIndex.Parent.ClassID == target.ClassID && idx.SQLIndex.Parent.ObjectID == target.ObjectID && (target.SubID == 0 || index.UniqueIndexTypeAffected(idx.SQLIndex, []index.ColumnTransformation{{Attribute: target.SubID}})) {
+		if idx, ok := descriptor.(*catalog.Relation); ok &&
+			idx.SQLIndex != nil &&
+			idx.SQLIndex.Parent.ClassID == target.ClassID &&
+			idx.SQLIndex.Parent.ObjectID == target.ObjectID &&
+			(target.SubID == 0 || index.UniqueIndexTypeAffected(idx.SQLIndex, []index.ColumnTransformation{{Attribute: target.SubID}})) {
 			*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Automatic: true, Relation: idx})
 			continue
 		}
@@ -51,7 +55,10 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 		case *catalog.Transform:
 			d.Dependencies(func(address ids.ObjectAddress) bool {
 				if address == target {
-					*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Normal: true, Label: stored.DependencyObject(dc.base, a, dc.path)})
+					*direct = append(
+						*direct,
+						table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Normal: true, Label: stored.DependencyObject(dc.base, a, dc.path)},
+					)
 				}
 				return true
 			})
@@ -61,22 +68,42 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 			d.VisitDependencies(func(dependency ids.ObjectAddress, kind byte) {
 				matches := dependency == target || target.SubID == 0 && dependency.ClassID == target.ClassID && dependency.ObjectID == target.ObjectID
 				if matches {
-					*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Automatic: kind == 'a', Normal: kind == 'n', Label: stored.DependencyObject(dc.base, a, dc.path)})
+					*direct = append(
+						*direct,
+						table.DomainDependency{
+							Address:   a,
+							Target:    target,
+							Root:      root,
+							OID:       a.ObjectID,
+							Automatic: kind == 'a',
+							Normal:    kind == 'n',
+							Label:     stored.DependencyObject(dc.base, a, dc.path),
+						},
+					)
 				}
 			})
 		case *catalog.Language:
 			if d.Procedural && (d.Call == target || d.Inline == target || d.Validator == target) {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Normal: true, Label: stored.DependencyObject(dc.base, a, dc.path)})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Normal: true, Label: stored.DependencyObject(dc.base, a, dc.path)},
+				)
 			}
 		case *catalog.EventTrigger:
 			if d.Function.Address == target {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+				)
 				(*direct)[len(*direct)-1].Normal = true
 			}
 		case *catalog.AccessMethod:
 			for _, dependency := range catalog.AccessMethodDependencies(d) {
 				if dependency.Address == target {
-					*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+					*direct = append(
+						*direct,
+						table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+					)
 					(*direct)[len(*direct)-1].Normal = true
 					break
 				}
@@ -84,7 +111,17 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 		case *catalog.Cast:
 			for _, dependency := range catalog.CastDependencies(d) {
 				if dependency == target {
-					*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Automatic: catalog.CastDependencyKind(d) == 'i', Label: stored.DependencyObject(dc.base, a, dc.path)})
+					*direct = append(
+						*direct,
+						table.DomainDependency{
+							Address:   a,
+							Target:    target,
+							Root:      root,
+							OID:       a.ObjectID,
+							Automatic: catalog.CastDependencyKind(d) == 'i',
+							Label:     stored.DependencyObject(dc.base, a, dc.path),
+						},
+					)
 					(*direct)[len(*direct)-1].Normal = catalog.CastDependencyKind(d) == 'n'
 					break
 				}
@@ -95,7 +132,10 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 			}
 		case *catalog.Operator:
 			if routine.OperatorDependsOn(dc.base, d, target) {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+				)
 				(*direct)[len(*direct)-1].Normal = true
 			}
 		case *catalog.ForeignObject:
@@ -104,7 +144,10 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 					continue
 				}
 				if dependency == target {
-					*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+					*direct = append(
+						*direct,
+						table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+					)
 					(*direct)[len(*direct)-1].Normal = true
 					break
 				}
@@ -119,17 +162,26 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 			}
 		case *catalog.TSParser:
 			if slices.Contains(d.Dependencies(), target) {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+				)
 				(*direct)[len(*direct)-1].Normal = true
 			}
 		case *catalog.TSConfiguration:
 			if slices.Contains(d.Dependencies(), target) {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+				)
 				(*direct)[len(*direct)-1].Normal = true
 			}
 		case *catalog.TSDictionary:
 			if d.Template == target || d.Namespace() == target {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+				)
 				(*direct)[len(*direct)-1].Normal = true
 			}
 			if d.Extension == target {
@@ -140,7 +192,10 @@ func (dc *dropClosure) visitDescriptors(target, root ids.ObjectAddress, direct *
 				d = replacement
 			}
 			if d.Namespace() == target || d.Init == target || d.Lexize == target {
-				*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+				*direct = append(
+					*direct,
+					table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+				)
 				(*direct)[len(*direct)-1].Normal = true
 			}
 			if d.Extension == target {
@@ -171,7 +226,17 @@ func (dc *dropClosure) visitOperatorFamily(a, target, root ids.ObjectAddress, d 
 			if owner := catalog.OperatorFamilyMemberOwner(d); owner != (ids.ObjectAddress{}) && dependency.Kind == 'n' {
 				address = owner
 			}
-			*direct = append(*direct, table.DomainDependency{Address: address, Target: target, Root: root, OID: address.ObjectID, Automatic: automatic, Label: stored.DependencyObject(dc.base, address, dc.path)})
+			*direct = append(
+				*direct,
+				table.DomainDependency{
+					Address:   address,
+					Target:    target,
+					Root:      root,
+					OID:       address.ObjectID,
+					Automatic: automatic,
+					Label:     stored.DependencyObject(dc.base, address, dc.path),
+				},
+			)
 			(*direct)[len(*direct)-1].Normal = dependency.Kind == 'n'
 			break
 		}
@@ -181,7 +246,10 @@ func (dc *dropClosure) visitOperatorFamily(a, target, root ids.ObjectAddress, d 
 
 func (dc *dropClosure) visitExtension(a, target, root ids.ObjectAddress, d *catalog.Extension, direct *[]table.DomainDependency) (error, bool) {
 	if d.TargetNamespace == target {
-		*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+		*direct = append(
+			*direct,
+			table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+		)
 		(*direct)[len(*direct)-1].Normal = true
 	}
 	required, err := catalog.ExtensionPrerequisites(dc.base, d)
@@ -190,7 +258,10 @@ func (dc *dropClosure) visitExtension(a, target, root ids.ObjectAddress, d *cata
 	}
 	for _, prerequisite := range required {
 		if prerequisite == target {
-			*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+			*direct = append(
+				*direct,
+				table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+			)
 			(*direct)[len(*direct)-1].Normal = true
 		}
 	}
@@ -204,7 +275,10 @@ func (dc *dropClosure) visitProcedure(a, target, root ids.ObjectAddress, d *cata
 	depends := false
 	complete := catalog.VisitProcedureDefinitionDependencies(dc.base, dc.base, d, func(address ids.ObjectAddress) bool {
 		if address == target || target.SubID == 0 && address.ClassID == target.ClassID && address.ObjectID == target.ObjectID {
-			*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)})
+			*direct = append(
+				*direct,
+				table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path)},
+			)
 			(*direct)[len(*direct)-1].Normal = true
 			depends = true
 			return false
@@ -224,7 +298,10 @@ func (dc *dropClosure) visitProcedure(a, target, root ids.ObjectAddress, d *cata
 			return err, true
 		}
 		if depends {
-			*direct = append(*direct, table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path), Normal: true})
+			*direct = append(
+				*direct,
+				table.DomainDependency{Address: a, Target: target, Root: root, OID: a.ObjectID, Label: stored.DependencyObject(dc.base, a, dc.path), Normal: true},
+			)
 		}
 	}
 	if d.Extension == target {

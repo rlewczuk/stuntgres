@@ -63,7 +63,11 @@ func (d *OperatorFamilySupport) Name() string {
 func (*OperatorFamilySupport) Kind() ids.ObjectKind { return ids.OperatorFamilySupportObject }
 
 func familyMemberName(family, left, right ids.OID, number int16, purpose byte) string {
-	return strconv.FormatUint(uint64(family), 10) + "," + strconv.FormatUint(uint64(left), 10) + "," + strconv.FormatUint(uint64(right), 10) + "," + strconv.Itoa(int(number)) + "," + strconv.Itoa(int(purpose))
+	return strconv.FormatUint(uint64(family), 10) + "," + strconv.FormatUint(uint64(left), 10) + "," + strconv.FormatUint(uint64(right), 10) + "," + strconv.Itoa(
+		int(number),
+	) + "," + strconv.Itoa(
+		int(purpose),
+	)
 }
 func FamilyNameKey(namespace ids.ObjectAddress, method ids.OID, name string) ids.NameKey {
 	return ids.NameKey{ClassID: ids.OperatorFamilyClassID, Namespace: namespace, Name: name, Signature: strconv.FormatUint(uint64(method), 10)}

@@ -141,7 +141,11 @@ func mathSignatures(name string) []mathSignature {
 	case "div":
 		return []mathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
 	case "gcd", "lcm":
-		return []mathSignature{{[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4}, {[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8}, {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
+		return []mathSignature{
+			{[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4},
+			{[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8},
+			{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric},
+		}
 	case "factorial":
 		return []mathSignature{{[4]sqltype.ID{sqltype.Int8}, 1, sqltype.Numeric}}
 	case "ln", "log10", "sqrt":
@@ -151,19 +155,55 @@ func mathSignatures(name string) []mathSignature {
 	case "log":
 		return []mathSignature{unary(sqltype.Numeric), unary(sqltype.Float8), {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
 	case "pow", "power":
-		return []mathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}, {[4]sqltype.ID{sqltype.Float8, sqltype.Float8}, 2, sqltype.Float8}}
+		return []mathSignature{
+			{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric},
+			{[4]sqltype.ID{sqltype.Float8, sqltype.Float8}, 2, sqltype.Float8},
+		}
 	case "width_bucket":
-		return []mathSignature{{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric, sqltype.Numeric, sqltype.Int4}, 4, sqltype.Int4}, {[4]sqltype.ID{sqltype.Float8, sqltype.Float8, sqltype.Float8, sqltype.Int4}, 4, sqltype.Int4}}
+		return []mathSignature{
+			{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric, sqltype.Numeric, sqltype.Int4}, 4, sqltype.Int4},
+			{[4]sqltype.ID{sqltype.Float8, sqltype.Float8, sqltype.Float8, sqltype.Int4}, 4, sqltype.Int4},
+		}
 	case "sign", "ceil", "ceiling", "floor", "exp":
 		return []mathSignature{unary(sqltype.Numeric), unary(sqltype.Float8)}
-	case "cbrt", "degrees", "radians", "erf", "erfc", "gamma", "acos", "acosd", "asin", "asind", "atan", "atand", "cos", "cosd", "cot", "cotd", "sin", "sind", "tan", "tand", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh":
+	case "cbrt",
+		"degrees",
+		"radians",
+		"erf",
+		"erfc",
+		"gamma",
+		"acos",
+		"acosd",
+		"asin",
+		"asind",
+		"atan",
+		"atand",
+		"cos",
+		"cosd",
+		"cot",
+		"cotd",
+		"sin",
+		"sind",
+		"tan",
+		"tand",
+		"sinh",
+		"cosh",
+		"tanh",
+		"asinh",
+		"acosh",
+		"atanh":
 		return []mathSignature{unary(sqltype.Float8)}
 	case "atan2", "atan2d":
 		return []mathSignature{{[4]sqltype.ID{sqltype.Float8, sqltype.Float8}, 2, sqltype.Float8}}
 	case "round", "trunc":
 		return []mathSignature{unary(sqltype.Numeric), unary(sqltype.Float8), {[4]sqltype.ID{sqltype.Numeric, sqltype.Int4}, 2, sqltype.Numeric}}
 	case "mod":
-		return []mathSignature{{[4]sqltype.ID{sqltype.Int2, sqltype.Int2}, 2, sqltype.Int2}, {[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4}, {[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8}, {[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric}}
+		return []mathSignature{
+			{[4]sqltype.ID{sqltype.Int2, sqltype.Int2}, 2, sqltype.Int2},
+			{[4]sqltype.ID{sqltype.Int4, sqltype.Int4}, 2, sqltype.Int4},
+			{[4]sqltype.ID{sqltype.Int8, sqltype.Int8}, 2, sqltype.Int8},
+			{[4]sqltype.ID{sqltype.Numeric, sqltype.Numeric}, 2, sqltype.Numeric},
+		}
 	}
 	return nil
 }
@@ -297,7 +337,15 @@ func selectMath(prepared mathCandidates, name string, variadic bool, args []expr
 	return candidates[0], Resolved
 }
 
-func coerceMathArguments(b argumentCoercer, name string, raw []parser.Expr, args []expr.Expr, unknown []bool, signature mathSignature, types numericTypes) error {
+func coerceMathArguments(
+	b argumentCoercer,
+	name string,
+	raw []parser.Expr,
+	args []expr.Expr,
+	unknown []bool,
+	signature mathSignature,
+	types numericTypes,
+) error {
 	for i, arg := range args {
 		syntax, _ := OriginalArgument(b, raw[i])
 		argument := Argument{Expression: arg, Raw: syntax}

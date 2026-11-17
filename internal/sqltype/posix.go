@@ -16,7 +16,13 @@ type PosixPlan struct {
 
 func BindPosix(operator string, left, right, result Usage, collation CollationRef, conflict bool) (PosixPlan, error) {
 	p := PosixPlan{[2]Usage{left, right}, result, operator, collation, conflict}
-	if !left.Valid() || !right.Valid() || !result.Valid() || result.Type.ID() != Bool || right.Type.ID() != Text || (left.Type.ID() != Text && left.Type.ID() != Name && left.Type.ID() != BPChar) || (operator != "~" && operator != "~*" && operator != "!~" && operator != "!~*") {
+	if !left.Valid() ||
+		!right.Valid() ||
+		!result.Valid() ||
+		result.Type.ID() != Bool ||
+		right.Type.ID() != Text ||
+		(left.Type.ID() != Text && left.Type.ID() != Name && left.Type.ID() != BPChar) ||
+		(operator != "~" && operator != "~*" && operator != "!~" && operator != "!~*") {
 		return p, fmt.Errorf("invalid POSIX signature")
 	}
 	return p, nil
@@ -25,7 +31,13 @@ func (p PosixPlan) Operator() string        { return p.operator }
 func (p PosixPlan) Collation() CollationRef { return p.collation }
 func (p PosixPlan) Conflict() bool          { return p.conflict }
 func regexCollationConflict() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for regular expression", Hint: "Use the COLLATE clause to set the collation explicitly."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42P22",
+		Message:             "could not determine which collation to use for regular expression",
+		Hint:                "Use the COLLATE clause to set the collation explicitly.",
+	}
 }
 func (p PosixPlan) Evaluate(ctx context.Context, a, b Value, state *PGRegexExecution) (Value, error) {
 	if err := ctx.Err(); err != nil {

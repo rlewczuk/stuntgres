@@ -35,7 +35,13 @@ func (p CitextComparison) Evaluate(ctx context.Context, a, b Value) (Value, erro
 		return Null(p.result), nil
 	}
 	if p.operator >= CompareLess && p.indeterminate {
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for string comparison", Hint: "Use the COLLATE clause to set the collation explicitly."}
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42P22",
+			Message:             "could not determine which collation to use for string comparison",
+			Hint:                "Use the COLLATE clause to set the collation explicitly.",
+		}
 	}
 	left, err := unicode16.ConvertCase(ctx, a.text, unicode16.Lower, unicode16.ASCII)
 	if err != nil {

@@ -48,7 +48,12 @@ func (b *Binder) comparisonRoutineDeclaration(name string, left, right *sqltype.
 	formal := sqltype.EqualitySignature{Left: comparisonFormalID(left.BaseType()), Right: comparisonFormalID(right.BaseType())}
 	declaration := routine.OperatorRoutine(name, ids.OID(formal.Left), ids.OID(formal.Right))
 	if declaration == nil {
-		return nil, sqltype.EqualitySignature{}, fmt.Errorf("stuntgres: missing successful comparison routine association for %s (%d,%d)", name, formal.Left, formal.Right)
+		return nil, sqltype.EqualitySignature{}, fmt.Errorf(
+			"stuntgres: missing successful comparison routine association for %s (%d,%d)",
+			name,
+			formal.Left,
+			formal.Right,
+		)
 	}
 	procedure, _, err := b.captureBuiltinRoutineDeclaration(declaration)
 	return procedure, formal, err
@@ -71,7 +76,13 @@ func comparisonFormalID(d *sqltype.Descriptor) sqltype.ID {
 	if formal := rangeRoutineFormalID(d); formal != 0 {
 		return formal
 	}
-	if id == sqltype.Regclass || id == sqltype.Regtype || id == sqltype.Regrole || sqltype.IsRoutineAlias(id) || sqltype.IsOperatorAlias(id) || sqltype.IsRegObjectAlias(id) || sqltype.IsRegTS(id) {
+	if id == sqltype.Regclass ||
+		id == sqltype.Regtype ||
+		id == sqltype.Regrole ||
+		sqltype.IsRoutineAlias(id) ||
+		sqltype.IsOperatorAlias(id) ||
+		sqltype.IsRegObjectAlias(id) ||
+		sqltype.IsRegTS(id) {
 		return sqltype.Oid
 	}
 	return id
@@ -91,7 +102,10 @@ func rangeRoutineFormalID(d *sqltype.Descriptor) sqltype.ID {
 func (b *Binder) selectedComparisonRoutineInfo(info expr.Info, procedure *catalog.Procedure) (expr.Info, ids.ObjectRef, error) {
 	info.RoutineReference = procedure
 	var ref ids.ObjectRef
-	if procedure.Implementation == extension.StockCube || procedure.Implementation == extension.StockHstore || procedure.Implementation == extension.StockLtree || procedure.Implementation == extension.StockIsn {
+	if procedure.Implementation == extension.StockCube ||
+		procedure.Implementation == extension.StockHstore ||
+		procedure.Implementation == extension.StockLtree ||
+		procedure.Implementation == extension.StockIsn {
 		view := b.BindingCatalog()
 		if view.CatalogOwner() == nil {
 			return expr.Info{}, ref, fmt.Errorf("stuntgres: missing installed comparison authority")

@@ -51,7 +51,12 @@ func (snapshot *Snapshot) Destination(address ids.ObjectAddress) ids.ObjectAddre
 	return address
 }
 
-func (snapshot *Snapshot) Datum(value sqltype.Value, target *sqltype.Descriptor, collation typedef.CollationRemapper, aclImport func(sqltype.Value) (sqltype.Value, error)) (sqltype.Value, error) {
+func (snapshot *Snapshot) Datum(
+	value sqltype.Value,
+	target *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	aclImport func(sqltype.Value) (sqltype.Value, error),
+) (sqltype.Value, error) {
 	value, err := typedef.ReownDomainDatum(value, target, collation, snapshot.imports, aclImport)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -94,13 +99,24 @@ func (snapshot *Snapshot) Datum(value sqltype.Value, target *sqltype.Descriptor,
 
 // Row identities in positions are the source identities saved before remint.
 // No predicate, expression or domain conversion is executed by this transport.
-func (snapshot *Snapshot) Transport(ctx context.Context, view catalog.Read, relations map[ids.ObjectAddress]*storage.Relation, positions map[ids.ObjectAddress]map[RowIdentity]int) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
+func (snapshot *Snapshot) Transport(
+	ctx context.Context,
+	view catalog.Read,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	positions map[ids.ObjectAddress]map[RowIdentity]int,
+) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
 	return snapshot.TransportRows(ctx, view, relations, positions, false)
 }
 
 // Same-logical-ID domain generation changes retain every physical version and
 // produced key. Replacement's ordinary transport still compacts live rows.
-func (snapshot *Snapshot) TransportRows(ctx context.Context, view catalog.Read, relations map[ids.ObjectAddress]*storage.Relation, positions map[ids.ObjectAddress]map[RowIdentity]int, preserveVersions bool) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
+func (snapshot *Snapshot) TransportRows(
+	ctx context.Context,
+	view catalog.Read,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	positions map[ids.ObjectAddress]map[RowIdentity]int,
+	preserveVersions bool,
+) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
 	next := view.State()
 	roots := make(map[ids.ObjectAddress]*storage.IndexRoot, len(snapshot.Sources))
 	checkedParents := make(map[ids.ObjectAddress]bool)
@@ -111,7 +127,14 @@ func (snapshot *Snapshot) TransportRows(ctx context.Context, view catalog.Read, 
 		}
 		address := snapshot.Destination(sourceAddress)
 		index, ok := next.Relation(address)
-		if !ok || index.SQLIndex == nil || index.SQLIndex.Parent != snapshot.Destination(source.Parent.Address()) || len(index.SQLIndex.Keys) != len(source.Index.SQLIndex.Keys) || index.SQLIndex.Method != source.Index.SQLIndex.Method || index.SQLIndex.MethodIdentity() != snapshot.Destination(ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: source.Index.SQLIndex.MethodIdentity()}).ObjectID {
+		if !ok ||
+			index.SQLIndex == nil ||
+			index.SQLIndex.Parent != snapshot.Destination(source.Parent.Address()) ||
+			len(index.SQLIndex.Keys) != len(source.Index.SQLIndex.Keys) ||
+			index.SQLIndex.Method != source.Index.SQLIndex.Method ||
+			index.SQLIndex.MethodIdentity() != snapshot.Destination(
+				ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: source.Index.SQLIndex.MethodIdentity()},
+			).ObjectID {
 			return nil, ids.ErrCatalogReplaced
 		}
 		parent, ok := next.Relation(index.SQLIndex.Parent)
@@ -165,7 +188,14 @@ func (snapshot *Snapshot) TransportRows(ctx context.Context, view catalog.Read, 
 			if err != nil {
 				return nil, err
 			}
-			hash := &storage.HashRoot{Buckets: make(map[uint64][]storage.HashEntry), Binding: binding, Storage: store.IndexIdentity(), Generation: store.Generation, Prefix: len(store.Versions), Ends: store.Ends}
+			hash := &storage.HashRoot{
+				Buckets:    make(map[uint64][]storage.HashEntry),
+				Binding:    binding,
+				Storage:    store.IndexIdentity(),
+				Generation: store.Generation,
+				Prefix:     len(store.Versions),
+				Ends:       store.Ends,
+			}
 			for _, bucket := range source.Root.Hash.Buckets {
 				for _, entry := range bucket {
 					if err := ctx.Err(); err != nil {

@@ -122,7 +122,8 @@ func (q *Query) matchWithLeaf(ctx context.Context, leaf func(context.Context, in
 			} else {
 				if f.phase == 1 {
 					f.left = result
-					if !positional && (n.op == '&' && result.state == matchNo || n.op == '|' && result.state == matchYes) || positional && n.op != '|' && result.state == matchNo {
+					if !positional && (n.op == '&' && result.state == matchNo || n.op == '|' && result.state == matchYes) ||
+						positional && n.op != '|' && result.state == matchNo {
 						// The left result already determines this subtree.
 						if positional {
 							// The parent has not calculated its own width.

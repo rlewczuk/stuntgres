@@ -106,7 +106,16 @@ func writtenArgs(args []expr.Expr, slots []uint8, labels []string, limit int, un
 
 // writtenCall is a call rendered from writtenArgs, with minimally quoted labels.
 func writtenCall(tree string, inputs []expr.Expr, name string, args []expr.RenderArg, variadic bool) expr.Rendering {
-	return expr.Rendering{Tree: tree, Inputs: inputs, Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, LabelQuote: expr.QuoteWhenNeeded, Args: args, Variadic: variadic}
+	return expr.Rendering{
+		Tree:       tree,
+		Inputs:     inputs,
+		Form:       expr.FormCall,
+		Name:       name,
+		Quote:      expr.QuoteVerbatim,
+		LabelQuote: expr.QuoteWhenNeeded,
+		Args:       args,
+		Variadic:   variadic,
+	}
 }
 
 // infixRendering is an operator whose operands hide implicit coercions.

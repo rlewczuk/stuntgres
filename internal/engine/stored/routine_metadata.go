@@ -93,11 +93,17 @@ func routineMetadataProcedure(view catalog.Read, captured *catalog.Procedure) (*
 	if captured == nil || view.CatalogOwner() == nil || view.CatalogOwner().Principals == nil {
 		return nil, fmt.Errorf("stuntgres: missing routine metadata owner")
 	}
-	if _, ok := view.Database(view.CatalogOwner().DatabaseAddress()); !ok || captured.Owner.ID() == 0 || captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
+	if _, ok := view.Database(view.CatalogOwner().DatabaseAddress()); !ok ||
+		captured.Owner.ID() == 0 ||
+		captured.Owner != view.CatalogOwner().Principals.Principal(captured.Owner.ID()) {
 		return nil, fmt.Errorf("stuntgres: foreign routine metadata principal")
 	}
 	current, ok := view.Procedure(captured.Address())
-	if !ok || current.Address() != captured.Address() || current.Signature != captured.Signature || current.RoutineKind != captured.RoutineKind || current.Result != captured.Result {
+	if !ok ||
+		current.Address() != captured.Address() ||
+		current.Signature != captured.Signature ||
+		current.RoutineKind != captured.RoutineKind ||
+		current.Result != captured.Result {
 		return nil, fmt.Errorf("stuntgres: mismatched routine metadata identity")
 	}
 	return current, nil

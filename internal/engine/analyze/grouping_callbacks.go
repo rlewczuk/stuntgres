@@ -57,7 +57,16 @@ func (b *Binder) captureGroupingCallbacks(group sqltype.Grouping, usage sqltype.
 		if !ok {
 			return sqltype.Grouping{}, fmt.Errorf("stuntgres: missing grouping hash callback")
 		}
-		callback := catalog.GroupingRoutineCallback{Type: usage.Type, Procedure: helper, Reference: view.Domain().Ref(view.Epoch(), helper.Address()), Class: view.Domain().Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class.OID())}), Support: support, Hash: true, Occurrence: source.Occurrence, ExpressionSource: source.Source}
+		callback := catalog.GroupingRoutineCallback{
+			Type:             usage.Type,
+			Procedure:        helper,
+			Reference:        view.Domain().Ref(view.Epoch(), helper.Address()),
+			Class:            view.Domain().Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(class.OID())}),
+			Support:          support,
+			Hash:             true,
+			Occurrence:       source.Occurrence,
+			ExpressionSource: source.Source,
+		}
 		if err := callback.Validate(view); err != nil {
 			return sqltype.Grouping{}, err
 		}

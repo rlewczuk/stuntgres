@@ -22,7 +22,8 @@ func (plan *InheritanceAlterPlan) RecordAction(before, after *catalog.Relation, 
 			if fact.Name != a.Constraint.Text {
 				continue
 			}
-			if prior := slices.IndexFunc(before.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.OID == fact.OID }); prior >= 0 && before.Constraints.NotNull[prior].NoInherit != fact.NoInherit {
+			if prior := slices.IndexFunc(before.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.OID == fact.OID }); prior >= 0 &&
+				before.Constraints.NotNull[prior].NoInherit != fact.NoInherit {
 				state.Events[before.Address()] = recordConstraintMode(events, after, fact, fact.NoInherit)
 			}
 			return
@@ -30,7 +31,8 @@ func (plan *InheritanceAlterPlan) RecordAction(before, after *catalog.Relation, 
 	}
 	if a.Action == parser.SetNotNull && a.InheritabilitySet {
 		for _, fact := range after.Constraints.NotNull {
-			if fact.Attribute == after.Attributes[after.Index[a.Column.Text]] && !slices.ContainsFunc(before.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == fact.Attribute }) {
+			if fact.Attribute == after.Attributes[after.Index[a.Column.Text]] &&
+				!slices.ContainsFunc(before.Constraints.NotNull, func(c catalog.NotNullConstraint) bool { return c.Attribute == fact.Attribute }) {
 				state.Events[before.Address()] = recordConstraintMode(events, after, fact, false)
 			}
 		}
@@ -74,9 +76,10 @@ func (plan *InheritanceAlterPlan) RecordAction(before, after *catalog.Relation, 
 				}
 			}
 			for _, c := range before.Constraints.Check {
-				if !slices.ContainsFunc(after.Constraints.Check, func(next catalog.CheckConstraint) bool { return next.OID == c.OID }) && slices.ContainsFunc(c.Dependencies, func(dependency catalog.ExpressionDependency) bool {
-					return dependency.Ref.Address == ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: before.Address().ObjectID, SubID: attribute}
-				}) {
+				if !slices.ContainsFunc(after.Constraints.Check, func(next catalog.CheckConstraint) bool { return next.OID == c.OID }) &&
+					slices.ContainsFunc(c.Dependencies, func(dependency catalog.ExpressionDependency) bool {
+						return dependency.Ref.Address == ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: before.Address().ObjectID, SubID: attribute}
+					}) {
 					event.RetiredChecks = append(event.RetiredChecks, c)
 				}
 			}
@@ -118,7 +121,12 @@ func (plan *InheritanceAlterPlan) RecordAction(before, after *catalog.Relation, 
 			if index >= 0 && !validation {
 				continue
 			}
-			action := parser.AlterTableAction{Action: parser.AddNotNull, Column: parser.Identifier{Text: after.Columns[after.IndexForAttribute(next.Attribute)].Name}, Constraint: parser.Identifier{Text: next.Name}, NotValid: next.NotValid}
+			action := parser.AlterTableAction{
+				Action:     parser.AddNotNull,
+				Column:     parser.Identifier{Text: after.Columns[after.IndexForAttribute(next.Attribute)].Name},
+				Constraint: parser.Identifier{Text: next.Name},
+				NotValid:   next.NotValid,
+			}
 			if validation || a.Action == parser.SetNotNull {
 				action.Action = parser.SetNotNull
 			}
@@ -145,7 +153,10 @@ func (plan *InheritanceAlterPlan) RecordChecks(before, after *catalog.Relation, 
 		}
 		definition := *raw[index]
 		definition.Name = parser.Identifier{Text: c.Name}
-		state.Events[before.Address()] = append(state.Events[before.Address()], InheritanceAlterEvent{Action: parser.AlterTableAction{Action: parser.AddCheck, Check: &definition}, Constraint: c.OID})
+		state.Events[before.Address()] = append(
+			state.Events[before.Address()],
+			InheritanceAlterEvent{Action: parser.AlterTableAction{Action: parser.AddCheck, Check: &definition}, Constraint: c.OID},
+		)
 	}
 }
 

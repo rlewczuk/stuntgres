@@ -66,7 +66,13 @@ func RowSecuritySettingGuard(enabled bool, roles authorization.Read, d *catalog.
 
 // AdjacentRowSecurityGroups summarizes selected groups only for unsupported
 // action-specific MERGE/ON CONFLICT execution. It is never an ordinary row filter.
-func AdjacentRowSecurityGroups(roles authorization.Read, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed, selectRead bool) (AdjacentRLSDisposition, error) {
+func AdjacentRowSecurityGroups(
+	roles authorization.Read,
+	d *catalog.Relation,
+	principal authorization.PrincipalRef,
+	command catalog.PolicyCommand,
+	proposed, selectRead bool,
+) (AdjacentRLSDisposition, error) {
 	selection, err := SelectRowSecurity(roles, d, principal, command, proposed, selectRead)
 	if err != nil {
 		return AdjacentRLSUnrestricted, err

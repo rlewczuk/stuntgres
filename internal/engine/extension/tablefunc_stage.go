@@ -25,7 +25,11 @@ func tablefuncProcedure(slot int, ext *catalog.Extension) (string, catalog.Proce
 	case 0:
 		return "crosstab", "25", 2249
 	case 7, 8, 9:
-		return [...]string{"crosstab2", "crosstab3", "crosstab4"}[slot-tablefuncCrosstabStart-7], "25", ext.Members[tablefuncCrosstabStart+1+2*(slot-tablefuncCrosstabStart-7)].ObjectID
+		return [...]string{
+			"crosstab2",
+			"crosstab3",
+			"crosstab4",
+		}[slot-tablefuncCrosstabStart-7], "25", ext.Members[tablefuncCrosstabStart+1+2*(slot-tablefuncCrosstabStart-7)].ObjectID
 	case 10:
 		return "crosstab", "25,23", 2249
 	case 11:
@@ -58,7 +62,22 @@ func (p *TablefuncProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 		if slot == tablefuncCrosstabStart+11 {
 			source = "crosstab_hash"
 		}
-		proc := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: volatility, Strict: true, Installed: declaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: source}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      volatility,
+			Strict:          true,
+			Installed:       declaration,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: source},
+			Implementation:  p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/tablefunc", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", name))

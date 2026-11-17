@@ -18,7 +18,14 @@ import (
 )
 
 // Query and catalog replacement share one physical-to-live head selection.
-func SelectQuerySource(ctx context.Context, source *Source, frontier ids.CommitSeq, ends *storage.DeletionRoot, own *visibility.PrivateDeletes, heap visibility.HeapOperations) (*Source, error) {
+func SelectQuerySource(
+	ctx context.Context,
+	source *Source,
+	frontier ids.CommitSeq,
+	ends *storage.DeletionRoot,
+	own *visibility.PrivateDeletes,
+	heap visibility.HeapOperations,
+) (*Source, error) {
 	if err := ctx.Err(); err != nil {
 		source.Close()
 		return nil, err
@@ -82,7 +89,10 @@ func SelectQuerySource(ctx context.Context, source *Source, frontier ids.CommitS
 	for i, row := range source.Committed {
 		raw := i
 		row = source.VersionAt(i)
-		if replacements == 1 && row.Row == source.Own[single].Row && row.Version == source.Own[single].Base && source.Own[single].BaseHeaderStamp() == row.RepairStamp {
+		if replacements == 1 &&
+			row.Row == source.Own[single].Row &&
+			row.Version == source.Own[single].Base &&
+			source.Own[single].BaseHeaderStamp() == row.RepairStamp {
 			raw = len(source.Committed) + single
 			singleSubstituted = true
 		}
@@ -111,7 +121,14 @@ func SelectQuerySource(ctx context.Context, source *Source, frontier ids.CommitS
 // Repaired families can have several live versions of one logical RowID.
 // Suppress only the exact predecessor headers actually admitted by this owner,
 // including intermediate private history, and never substitute a RowID head.
-func selectRepairedQuerySource(ctx context.Context, source *Source, frontier ids.CommitSeq, ends *storage.DeletionRoot, own *visibility.PrivateDeletes, heap visibility.HeapOperations) (*Source, error) {
+func selectRepairedQuerySource(
+	ctx context.Context,
+	source *Source,
+	frontier ids.CommitSeq,
+	ends *storage.DeletionRoot,
+	own *visibility.PrivateDeletes,
+	heap visibility.HeapOperations,
+) (*Source, error) {
 	type headerIdentity struct {
 		version ids.VersionID
 		stamp   uint64
@@ -185,7 +202,14 @@ func (s *Source) selectInheritancePrefixes(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if _, err := SelectQuerySource(ctx, segment.Prefix, data.FrontierAt(segment.Leaf.Ref.Address), data.Ends[segment.Leaf.Ref.Address], data.Deleted[segment.Leaf.Ref.Address], heap); err != nil {
+		if _, err := SelectQuerySource(
+			ctx,
+			segment.Prefix,
+			data.FrontierAt(segment.Leaf.Ref.Address),
+			data.Ends[segment.Leaf.Ref.Address],
+			data.Deleted[segment.Leaf.Ref.Address],
+			heap,
+		); err != nil {
 			return err
 		}
 		total += segment.Prefix.Count()
@@ -363,7 +387,15 @@ func hashFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 	if _, ok := n.Child.(*plan.SourceNode); !ok {
 		return nil, nil
 	}
-	if source == nil || source.RLS != nil || len(source.HashIndexes) == 0 || source.Count() == 0 || source.Input != nil || source.Kind == SourceMaterialized || source.NestedRoot != nil || len(source.Own) != 0 || state.Source.Sources != nil {
+	if source == nil ||
+		source.RLS != nil ||
+		len(source.HashIndexes) == 0 ||
+		source.Count() == 0 ||
+		source.Input != nil ||
+		source.Kind == SourceMaterialized ||
+		source.NestedRoot != nil ||
+		len(source.Own) != 0 ||
+		state.Source.Sources != nil {
 		return nil, nil
 	}
 	evaluation := state.Evaluation(ctx)
@@ -373,7 +405,11 @@ func hashFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 	}
 	for _, capture := range source.HashIndexes {
 		key := capture.Definition.Keys[0]
-		if key.Derived != nil || key.Attribute != column.Origin.Address.SubID || column.Slot != capture.Root.Binding.Slot || capture.Usage != column.ResultUsage() || !capture.Root.Binding.Provider.OrdinaryEquality() {
+		if key.Derived != nil ||
+			key.Attribute != column.Origin.Address.SubID ||
+			column.Slot != capture.Root.Binding.Slot ||
+			capture.Usage != column.ResultUsage() ||
+			!capture.Root.Binding.Provider.OrdinaryEquality() {
 			continue
 		}
 		if source.ScanDecision.Method != plan.HashCandidates || source.ScanDecision.Index != capture.Address {

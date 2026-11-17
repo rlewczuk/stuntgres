@@ -93,7 +93,15 @@ func FTSHeadlineResult(ctx context.Context, result *Descriptor, document *fts.He
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	if result == nil || result.id != Text || query.typ == nil || query.typ.ftsText != result || query.typ.id != TSQuery || query.null || !query.validFTS() || options.typ != result || options.null {
+	if result == nil ||
+		result.id != Text ||
+		query.typ == nil ||
+		query.typ.ftsText != result ||
+		query.typ.id != TSQuery ||
+		query.null ||
+		!query.validFTS() ||
+		options.typ != result ||
+		options.null {
 		return Value{}, fmt.Errorf("foreign headline runtime authority")
 	}
 	vector := result.ftsVector

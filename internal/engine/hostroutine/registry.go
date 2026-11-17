@@ -199,7 +199,11 @@ func (p *Program) Invoke(ctx context.Context, inputs []SQLValue, from []*Convers
 		return SQLValue{}, fmt.Errorf("stuntgres: unavailable host TO SQL direction")
 	}
 	for i, c := range from {
-		if c == nil || c.runtime != p.runtime || c.definition.Type != p.definition.Inputs[i] || c.definition.FromSQL == nil || inputs[i].Type != p.definition.Inputs[i] {
+		if c == nil ||
+			c.runtime != p.runtime ||
+			c.definition.Type != p.definition.Inputs[i] ||
+			c.definition.FromSQL == nil ||
+			inputs[i].Type != p.definition.Inputs[i] {
 			return SQLValue{}, fmt.Errorf("stuntgres: unavailable host FROM SQL direction")
 		}
 	}

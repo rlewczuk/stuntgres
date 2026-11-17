@@ -107,14 +107,24 @@ func bindStatsResetReplication(b Binder, raw parser.FunctionExpr) (expr.Expr, er
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Void).Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Volatile}, argument.Properties())), CatalogRoutineProvider, name, kind.ArgumentType())
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Void).Usage(), raw.Pos, expr.MergeProperties(expr.Properties{Volatility: expr.Volatile}, argument.Properties())),
+		CatalogRoutineProvider,
+		name,
+		kind.ArgumentType(),
+	)
 	if err != nil {
 		return nil, err
 	}
 	return StatsResetReplication{Info: info, Kind: kind, Argument: argument}, nil
 }
 func (n StatsResetReplication) Validate() error {
-	if n.Kind.Name() == "" || n.Usage.Type == nil || n.Usage.Type.ID() != sqltype.Void || n.Argument == nil || n.Argument.ResultUsage().Type == nil || n.Argument.ResultUsage().Type.ID() != n.Kind.ArgumentType() {
+	if n.Kind.Name() == "" ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != sqltype.Void ||
+		n.Argument == nil ||
+		n.Argument.ResultUsage().Type == nil ||
+		n.Argument.ResultUsage().Type.ID() != n.Kind.ArgumentType() {
 		return fmt.Errorf("stuntgres: invalid replication statistics reset signature")
 	}
 	return nil
@@ -175,7 +185,13 @@ func (n StatsResetReplication) Render() (expr.Rendering, error) {
 	if err := n.Validate(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "StatsResetReplication", Inputs: n.Children(), Form: expr.FormCall, Name: n.Kind.Name(), Args: []expr.RenderArg{{Expr: n.Argument}}}, nil
+	return expr.Rendering{
+		Tree:   "StatsResetReplication",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   n.Kind.Name(),
+		Args:   []expr.RenderArg{{Expr: n.Argument}},
+	}, nil
 }
 func (n StatsResetReplication) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	return expr.WrittenOperands{Count: 1, Indexed: true}, kind == expr.WrittenFunction, nil

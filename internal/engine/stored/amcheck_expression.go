@@ -24,7 +24,13 @@ func ValidateInstalledAmcheck(n plan.InstalledAmcheckExpr, v catalog.Read) error
 }
 
 // Names preserve written evaluation order even for reordered named calls.
-func amcheckCallSQL(n plan.InstalledAmcheckExpr, p *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func amcheckCallSQL(
+	n plan.InstalledAmcheckExpr,
+	p *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	var text strings.Builder
 	text.WriteString(name)
 	text.WriteByte('(')

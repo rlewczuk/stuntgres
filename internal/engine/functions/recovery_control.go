@@ -129,7 +129,10 @@ func bindRecoveryControl(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if failure != nil {
 				return nil, failure
 			}
-			arg, err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			arg, err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -143,7 +146,12 @@ func bindRecoveryControl(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	node.Info, err = b.BuiltinRoutineInfo(b.Info(b.Type(kind.result()).Usage(), raw.Pos, properties), CatalogRoutineProvider, name, recoveryControlInputs[:formalCount]...)
+	node.Info, err = b.BuiltinRoutineInfo(
+		b.Info(b.Type(kind.result()).Usage(), raw.Pos, properties),
+		CatalogRoutineProvider,
+		name,
+		recoveryControlInputs[:formalCount]...,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +159,12 @@ func bindRecoveryControl(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (n RecoveryControl) Validate() error {
-	if n.Kind.Name() == "" || n.Usage.Type == nil || n.Usage.Type.ID() != n.Kind.result() || n.Usage != n.Usage.Type.Usage() || n.Arity > 2 || n.Kind != recoveryPromote && n.Arity != 0 {
+	if n.Kind.Name() == "" ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != n.Kind.result() ||
+		n.Usage != n.Usage.Type.Usage() ||
+		n.Arity > 2 ||
+		n.Kind != recoveryPromote && n.Arity != 0 {
 		return fmt.Errorf("stuntgres: invalid recovery control signature")
 	}
 	var seen [2]bool
@@ -192,7 +205,13 @@ func (n RecoveryControl) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "recovery is not in progress", Hint: "Recovery control functions can only be executed during recovery."}
+	return sqltype.Value{}, &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "55000",
+		Message:             "recovery is not in progress",
+		Hint:                "Recovery control functions can only be executed during recovery.",
+	}
 }
 func (n RecoveryControl) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))

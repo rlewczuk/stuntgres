@@ -46,7 +46,18 @@ func PolicyTypeChangeError(view catalog.Read, target ids.ObjectAddress) error {
 					break
 				}
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot alter type of a column used in a policy definition", Detail: fmt.Sprintf(`policy %s on table %s depends on column "%s"`, catalog.DependencyIdentifier(p.Name), catalog.DependencyIdentifier(owner.Name()), column)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             "cannot alter type of a column used in a policy definition",
+				Detail: fmt.Sprintf(
+					`policy %s on table %s depends on column "%s"`,
+					catalog.DependencyIdentifier(p.Name),
+					catalog.DependencyIdentifier(owner.Name()),
+					column,
+				),
+			}
 		}
 	}
 	return nil

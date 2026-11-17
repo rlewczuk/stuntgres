@@ -48,7 +48,14 @@ func (s *WindowNtileState) Next() int64 {
 	return int64(s.Bucket)
 }
 
-func (s *WindowNtileState) evaluate(ctx context.Context, evaluation *Context, child *Stage, call plan.WindowCall, rows []int, current int) (sqltype.Value, error) {
+func (s *WindowNtileState) evaluate(
+	ctx context.Context,
+	evaluation *Context,
+	child *Stage,
+	call plan.WindowCall,
+	rows []int,
+	current int,
+) (sqltype.Value, error) {
 	if err := sampleCheckpoint(ctx); err != nil {
 		return sqltype.Value{}, err
 	}

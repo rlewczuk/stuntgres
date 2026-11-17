@@ -26,7 +26,14 @@ import (
 // direction: the target slots, the input environment (with SET DEFAULT's
 // bound defaults, from the host), SET NULL's domain inputs and CASCADE's
 // parent slots and coercions.
-func planForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction) (*ForeignKeyActionPlan, error) {
+func planForeignKeyAction(
+	ctx context.Context,
+	h FinishHost,
+	auth Authority,
+	job *ForeignKeyJob,
+	event ForeignKeyActionTransition,
+	action parser.ForeignKeyAction,
+) (*ForeignKeyActionPlan, error) {
 	cached := job.DeletePlan
 	if event.Next.Row != 0 {
 		cached = job.UpdatePlan
@@ -93,7 +100,14 @@ func planForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, job
 // transition: RESTRICT reports a still-matching child; CASCADE, SET NULL and
 // SET DEFAULT grant, re-read, revalidate and stage each matching child as the
 // child's owner. SET DEFAULT then rechecks the new keys like NO ACTION.
-func applyForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction) (failure error) {
+func applyForeignKeyAction(
+	ctx context.Context,
+	h FinishHost,
+	auth Authority,
+	job *ForeignKeyJob,
+	event ForeignKeyActionTransition,
+	action parser.ForeignKeyAction,
+) (failure error) {
 	view := auth.Access().Catalog
 	ref := view.Domain().Ref(view.Epoch(), job.Child.Address())
 	if err := h.AdmitForeignKeyAction(ref, job, action != parser.ForeignKeyRestrict); err != nil {
@@ -144,7 +158,12 @@ func applyForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, jo
 			}
 			copy := *diagnostic
 			copy.Code = "23001"
-			copy.Message = fmt.Sprintf(`update or delete on table "%s" violates RESTRICT setting of foreign key constraint "%s" on table "%s"`, job.Parent.Name(), job.Definition.Name, job.Child.Name())
+			copy.Message = fmt.Sprintf(
+				`update or delete on table "%s" violates RESTRICT setting of foreign key constraint "%s" on table "%s"`,
+				job.Parent.Name(),
+				job.Definition.Name,
+				job.Child.Name(),
+			)
 			copy.Detail = strings.Replace(copy.Detail, " is still referenced", " is referenced", 1)
 			return false, &copy
 		})
@@ -248,7 +267,11 @@ func applyForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, jo
 	if plan != nil {
 		planInput = plan.Input
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Host: h, Catalog: ownerAuth.Access().Catalog, Input: planInput, Output: output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}, EvalAdmission: exec.EvalAdmission{RoutineAuthority: ownerAuth}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Host: h, Catalog: ownerAuth.Access().Catalog, Input: planInput, Output: output},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		EvalAdmission: exec.EvalAdmission{RoutineAuthority: ownerAuth},
+	}
 	if plan != nil && plan.DomainChecks {
 		evaluation.Input.DomainChecks = &evaluation
 	}
@@ -287,7 +310,9 @@ riCandidate:
 			if !live {
 				continue riCandidate
 			}
-			if old.Version != candidate.Version || !deletion && HasRowTriggers(job.Child, stored.TriggerUpdate, stored.TriggerBefore) || deletion && HasRowTriggers(job.Child, stored.TriggerDelete, stored.TriggerBefore) {
+			if old.Version != candidate.Version ||
+				!deletion && HasRowTriggers(job.Child, stored.TriggerUpdate, stored.TriggerBefore) ||
+				deletion && HasRowTriggers(job.Child, stored.TriggerDelete, stored.TriggerBefore) {
 				if err := h.PhysicalRowLock(ref, old, mode); err != nil {
 					return foreignKeyActionError(h, err, job, event, action, view)
 				}
@@ -421,7 +446,14 @@ riCandidate:
 // context of a non-FK error. The context describes the real plan; it is not
 // parsed SQL or a second dispatcher. AFTER-event diagnostics deliberately have
 // no SPI frame.
-func foreignKeyActionError(h FinishHost, err error, job *ForeignKeyJob, event ForeignKeyActionTransition, action parser.ForeignKeyAction, view catalog.Read) error {
+func foreignKeyActionError(
+	h FinishHost,
+	err error,
+	job *ForeignKeyJob,
+	event ForeignKeyActionTransition,
+	action parser.ForeignKeyAction,
+	view catalog.Read,
+) error {
 	err = h.CommandError(err)
 	var d *sqlstate.Error
 	if !errors.As(err, &d) || d.Code == "23503" || d.Code == "23001" || d.Code == "23P01" {
@@ -439,7 +471,13 @@ func foreignKeyActionError(h FinishHost, err error, job *ForeignKeyJob, event Fo
 // The generated RI UPDATE targetlist has the ordinary producer lifetime:
 // initial evaluation precedes a tuple wait; late EPQ reevaluates selected
 // defaults/conversions without replaying an already completed BEFORE chain.
-func foreignKeyActionValues(plan *ForeignKeyActionPlan, action parser.ForeignKeyAction, event ForeignKeyActionTransition, old storage.RowVersion, evaluation *exec.Context) ([]sqltype.Value, error) {
+func foreignKeyActionValues(
+	plan *ForeignKeyActionPlan,
+	action parser.ForeignKeyAction,
+	event ForeignKeyActionTransition,
+	old storage.RowVersion,
+	evaluation *exec.Context,
+) ([]sqltype.Value, error) {
 	row := slices.Clone(old.Values)
 	evaluation.Row = old.Values
 	for i, slot := range plan.Targets {

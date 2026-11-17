@@ -100,5 +100,11 @@ func (b *Binder) RuleColumn(raw parser.ColumnExpr) (expr.Expr, bool, error) {
 		frame = 2
 	}
 	b.Dependencies = append(b.Dependencies, catalog.ExpressionDependency{Ref: ref, Revision: ns.Relation.Revision()})
-	return plan.ColumnExpr{Info: b.Info(ns.Relation.Columns[slot].Usage, raw.Pos, expr.Properties{RowDependent: true}), Origin: ref, Scope: RulePseudoScope, Frame: frame, Slot: slot}, true, nil
+	return plan.ColumnExpr{
+		Info:   b.Info(ns.Relation.Columns[slot].Usage, raw.Pos, expr.Properties{RowDependent: true}),
+		Origin: ref,
+		Scope:  RulePseudoScope,
+		Frame:  frame,
+		Slot:   slot,
+	}, true, nil
 }

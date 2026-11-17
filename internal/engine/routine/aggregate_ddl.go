@@ -196,7 +196,9 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		}
 	}
 	for i, arg := range s.Arguments {
-		if arg.Mode != parser.GrantRoutineArgumentModeDefault && arg.Mode != parser.GrantRoutineArgumentModeIn && arg.Mode != parser.GrantRoutineArgumentModeVariadic {
+		if arg.Mode != parser.GrantRoutineArgumentModeDefault &&
+			arg.Mode != parser.GrantRoutineArgumentModeIn &&
+			arg.Mode != parser.GrantRoutineArgumentModeVariadic {
 			return expr.ErrorAt("0A000", "aggregates cannot have output arguments", arg.Pos)
 		}
 		if variadic {
@@ -363,7 +365,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 		if err = ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, selected.Address()), Privileges: authorization.ExecutePrivilege}); err != nil {
 			return err
 		}
-		if selected.RoutineDefinition() == nil && (selected.Builtin == nil || selected.Builtin.Providers == 0) && selected.Implementation == nil && !aggregateInternalSupport(selected, slot) {
+		if selected.RoutineDefinition() == nil &&
+			(selected.Builtin == nil || selected.Builtin.Providers == 0) &&
+			selected.Implementation == nil &&
+			!aggregateInternalSupport(selected, slot) {
 			return sqlstate.New("0A000", "aggregate "+label+" function has no native implementation")
 		}
 		definition.Functions[slot] = selected.Address().ObjectID
@@ -424,13 +429,22 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			safe = safe || u.Type.ID() == 2281
 		}
 		if !safe {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: `unsafe use of pseudo-type "internal"`, Detail: "A result of type internal requires at least one input of type internal."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P13",
+				Message:             `unsafe use of pseudo-type "internal"`,
+				Detail:              "A result of type internal requires at least one input of type internal.",
+			}
 		}
 	}
 	if inputs[0].Type.ID() == 2281 && !functions.IsAggregateContextSupport(uint32(function.Address().ObjectID)) && !aggregateInternalSupport(function, 0) {
 		return sqlstate.New("0A000", "aggregate transition function has no aggregate-context implementation")
 	}
-	if function.RoutineDefinition() == nil && (function.Builtin == nil || function.Builtin.Providers == 0) && function.Implementation == nil && !aggregateInternalSupport(function, 0) {
+	if function.RoutineDefinition() == nil &&
+		(function.Builtin == nil || function.Builtin.Providers == 0) &&
+		function.Implementation == nil &&
+		!aggregateInternalSupport(function, 0) {
 		return sqlstate.New("0A000", "aggregate transition function has no native implementation")
 	}
 	if movingSyntax.Name != "" {
@@ -475,7 +489,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			return e
 		}
 		if inverseResult.Type != movingInputs[0].Type {
-			return sqlstate.New("42804", "return type of inverse transition function "+catalog.ObjectNameText(inverseName)+" is not "+movingInputs[0].Type.DiagnosticName())
+			return sqlstate.New(
+				"42804",
+				"return type of inverse transition function "+catalog.ObjectNameText(inverseName)+" is not "+movingInputs[0].Type.DiagnosticName(),
+			)
 		}
 		if inverse.Strict != moving.Strict {
 			return sqlstate.New("42P13", "strictness of aggregate's forward and inverse transition functions must match")
@@ -494,7 +511,10 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			definition.Functions[7], movingResult = final.Address().ObjectID, result
 		}
 		if movingResult.Type != aggregateResult.Type {
-			return sqlstate.New("42P13", "moving-aggregate implementation returns type "+movingResult.Type.DiagnosticName()+", but plain implementation returns type "+aggregateResult.Type.DiagnosticName())
+			return sqlstate.New(
+				"42P13",
+				"moving-aggregate implementation returns type "+movingResult.Type.DiagnosticName()+", but plain implementation returns type "+aggregateResult.Type.DiagnosticName(),
+			)
 		}
 		if definition.HasMovingInitial {
 			if err = h.ValidateAggregateInitial(auth, movingInputs[0], definition.MovingInitial, input); err != nil {
@@ -502,7 +522,18 @@ func StageCreateAggregate(h DDLHost, auth ddl.Authority, s *parser.CreateAggrega
 			}
 		}
 	}
-	d := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID}, ObjectNamespace: ns.Address, ObjectName: s.Name.Parts[len(s.Name.Parts)-1].Text, Signature: catalog.ProcedureSignature(strings.Join(signature, ",")), RoutineKind: catalog.AggregateRoutine, Result: ids.OID(aggregateResult.Type.ID()), Owner: h.AccessView(auth).State.CurrentUser, Volatility: expr.Immutable, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: "aggregate_dummy"}, Aggregate: &catalog.OwnedAggregate{Definition: *definition}}
+	d := &catalog.Procedure{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID},
+		ObjectNamespace: ns.Address,
+		ObjectName:      s.Name.Parts[len(s.Name.Parts)-1].Text,
+		Signature:       catalog.ProcedureSignature(strings.Join(signature, ",")),
+		RoutineKind:     catalog.AggregateRoutine,
+		Result:          ids.OID(aggregateResult.Type.ID()),
+		Owner:           h.AccessView(auth).State.CurrentUser,
+		Volatility:      expr.Immutable,
+		Display:         catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: "aggregate_dummy"},
+		Aggregate:       &catalog.OwnedAggregate{Definition: *definition},
+	}
 	if h.DefinitionLookup(auth, catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
 		return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", d.Name()))
 	}

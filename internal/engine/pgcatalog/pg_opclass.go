@@ -38,7 +38,17 @@ func capturePGOpclass(in Input) ([][]sqltype.Value, error) {
 		}
 		fact := classes[i]
 		row := values[i*9 : (i+1)*9 : (i+1)*9]
-		for j, oid := range [9]uint32{uint32(fact.Address().ObjectID), uint32(fact.Method), 0, uint32(fact.Namespace().ObjectID), uint32(fact.Owner.ID()), uint32(fact.Family), uint32(fact.InputType), 0, uint32(fact.StorageType)} {
+		for j, oid := range [9]uint32{
+			uint32(fact.Address().ObjectID),
+			uint32(fact.Method),
+			0,
+			uint32(fact.Namespace().ObjectID),
+			uint32(fact.Owner.ID()),
+			uint32(fact.Family),
+			uint32(fact.InputType),
+			0,
+			uint32(fact.StorageType),
+		} {
 			if j == 2 || j == 7 {
 				continue
 			}

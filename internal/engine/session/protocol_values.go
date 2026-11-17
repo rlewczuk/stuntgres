@@ -90,7 +90,18 @@ const (
 
 // ImportProtocolParameters decodes count parameters of the given types into
 // frame and records each in log. It reads only its inputs and takes no lock.
-func ImportProtocolParameters(ctx context.Context, output sqltype.OutputEnvironment, input ProtocolInput, formats []int16, count int, types []sqltype.Usage, frame []sqltype.Value, env sqltype.InputEnvironment, log *ProtocolContext, kind ProtocolReceiveKind) error {
+func ImportProtocolParameters(
+	ctx context.Context,
+	output sqltype.OutputEnvironment,
+	input ProtocolInput,
+	formats []int16,
+	count int,
+	types []sqltype.Usage,
+	frame []sqltype.Value,
+	env sqltype.InputEnvironment,
+	log *ProtocolContext,
+	kind ProtocolReceiveKind,
+) error {
 	env.ByteTransport = true
 	// Logging is incidental presentation, never a client typed-output event.
 	output.XMLNotice = nil
@@ -174,7 +185,14 @@ func ImportProtocolParameters(ctx context.Context, output sqltype.OutputEnvironm
 
 // EncodeProtocolRow encodes one result row into fields, reusing fields and
 // scratch. It runs once per row.
-func EncodeProtocolRow(ctx context.Context, values []sqltype.Value, formats []int16, env sqltype.OutputEnvironment, fields []ProtocolField, scratch []byte) ([]ProtocolField, []byte, error) {
+func EncodeProtocolRow(
+	ctx context.Context,
+	values []sqltype.Value,
+	formats []int16,
+	env sqltype.OutputEnvironment,
+	fields []ProtocolField,
+	scratch []byte,
+) ([]ProtocolField, []byte, error) {
 	env.ByteTransport = true
 	if cap(fields) < len(values) {
 		fields = make([]ProtocolField, len(values))

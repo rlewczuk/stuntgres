@@ -80,7 +80,13 @@ type LayoutCapture struct {
 
 // TransportCapturedIndexLayouts moves the captured roots and private row
 // outputs to the target layout. It runs without Engine.mu.
-func TransportCapturedIndexLayouts(evaluation *exec.Context, changes *session.Journal, captures []LayoutCapture, sourceStore, targetStore *storage.Relation, sourceWrites, writes []storage.RowVersion) ([]storage.RowVersion, bool, error) {
+func TransportCapturedIndexLayouts(
+	evaluation *exec.Context,
+	changes *session.Journal,
+	captures []LayoutCapture,
+	sourceStore, targetStore *storage.Relation,
+	sourceWrites, writes []storage.RowVersion,
+) ([]storage.RowVersion, bool, error) {
 	if len(captures) == 0 {
 		return writes, false, nil
 	}
@@ -121,7 +127,10 @@ func TransportCapturedIndexLayouts(evaluation *exec.Context, changes *session.Jo
 				if err := evaluation.Context.Err(); err != nil {
 					return nil, false, err
 				}
-				if entry.Position < 0 || entry.Position >= len(sourceStore.Versions) || sourceStore.Versions[entry.Position].Row != entry.Row || sourceStore.Versions[entry.Position].Version != entry.Version {
+				if entry.Position < 0 ||
+					entry.Position >= len(sourceStore.Versions) ||
+					sourceStore.Versions[entry.Position].Row != entry.Row ||
+					sourceStore.Versions[entry.Position].Version != entry.Version {
 					return nil, false, ids.ErrCatalogReplaced
 				}
 			}
@@ -143,7 +152,12 @@ func TransportCapturedIndexLayouts(evaluation *exec.Context, changes *session.Jo
 			RetainIndexBuild(changes, lineage.Target, targetStore, next)
 			continue
 		}
-		if root.Hash != nil && SameIndexKeySemantics(lineage.Source, lineage.Target) && root.Hash.Storage == targetStore.IndexIdentity() && root.Hash.Generation == targetStore.Generation && root.Hash.Ends == targetStore.Ends && root.Hash.Prefix == len(targetStore.Versions) {
+		if root.Hash != nil &&
+			SameIndexKeySemantics(lineage.Source, lineage.Target) &&
+			root.Hash.Storage == targetStore.IndexIdentity() &&
+			root.Hash.Generation == targetStore.Generation &&
+			root.Hash.Ends == targetStore.Ends &&
+			root.Hash.Prefix == len(targetStore.Versions) {
 			RetainIndexBuild(changes, lineage.Target, targetStore, root)
 			continue
 		}
@@ -287,7 +301,12 @@ func TransportCapturedIndexLayouts(evaluation *exec.Context, changes *session.Jo
 // Heads and genuine predecessors share the captured descriptor transport.
 // Historical outputs may predate this recipe; retain those records as stale,
 // while keeping the ordinary live-head required-output checks strict.
-func transportIndexLayoutOutputVersion(ctx context.Context, captures []LayoutCapture, source, target storage.RowVersion, liveHead bool) (storage.RowVersion, bool, error) {
+func transportIndexLayoutOutputVersion(
+	ctx context.Context,
+	captures []LayoutCapture,
+	source, target storage.RowVersion,
+	liveHead bool,
+) (storage.RowVersion, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return storage.RowVersion{}, false, err
 	}
@@ -328,7 +347,14 @@ func transportIndexLayoutOutputVersion(ctx context.Context, captures []LayoutCap
 // physical artifacts to the new incarnation rather than retaining old pins or
 // evaluating declarations during publication. record, when set, receives each
 // retained candidate for the catalog stage.
-func TransportEmptyIndexStorage(ctx context.Context, view catalog.Read, changes *session.Journal, record func(ids.ObjectAddress, RootCandidate), address ids.ObjectAddress, store *storage.Relation) error {
+func TransportEmptyIndexStorage(
+	ctx context.Context,
+	view catalog.Read,
+	changes *session.Journal,
+	record func(ids.ObjectAddress, RootCandidate),
+	address ids.ObjectAddress,
+	store *storage.Relation,
+) error {
 	snapshot := view.State()
 	parent, ok := snapshot.Relation(address)
 	if !ok || store == nil || len(store.Versions) != 0 {
@@ -371,14 +397,32 @@ func emptyIndexRoot(ctx context.Context, view catalog.Read, parent, index *catal
 		if err != nil {
 			return nil, err
 		}
-		return &storage.IndexRoot{Construction: newConstruction(index.SQLIndex), Hash: &storage.HashRoot{Buckets: make(map[uint64][]storage.HashEntry), Binding: binding, Storage: store.IndexIdentity(), Generation: store.Generation, Ends: store.Ends}}, nil
+		return &storage.IndexRoot{
+			Construction: newConstruction(index.SQLIndex),
+			Hash: &storage.HashRoot{
+				Buckets:    make(map[uint64][]storage.HashEntry),
+				Binding:    binding,
+				Storage:    store.IndexIdentity(),
+				Generation: store.Generation,
+				Ends:       store.Ends,
+			},
+		}, nil
 	case catalog.BrinMethod:
 		bindings, err := BindBrinIndex(view, parent, index.SQLIndex)
 		if err != nil {
 			return nil, err
 		}
 		width, _ := brinOptions(index)
-		return &storage.IndexRoot{Construction: newConstruction(index.SQLIndex), Brin: &storage.BrinRoot{EffectivePagesPerRange: width, Bindings: bindings, Storage: store.IndexIdentity(), Generation: store.Generation, Ends: store.Ends}}, nil
+		return &storage.IndexRoot{
+			Construction: newConstruction(index.SQLIndex),
+			Brin: &storage.BrinRoot{
+				EffectivePagesPerRange: width,
+				Bindings:               bindings,
+				Storage:                store.IndexIdentity(),
+				Generation:             store.Generation,
+				Ends:                   store.Ends,
+			},
+		}, nil
 	case catalog.BloomMethod:
 		return bloomRoot(ctx, bloomRootInput{
 			View:       view,

@@ -55,7 +55,15 @@ type pruneProof struct {
 }
 
 func newPruneProof(ctx context.Context, evaluation *exec.Context, view catalog.Read, named *catalog.Relation, ref ids.ObjectRef) pruneProof {
-	return pruneProof{ctx: ctx, evaluation: evaluation, catalog: view, named: named, ref: ref, nodes: []pruneNode{{op: "true"}, {op: "false"}}, remaining: pruneSearchLimit}
+	return pruneProof{
+		ctx:        ctx,
+		evaluation: evaluation,
+		catalog:    view,
+		named:      named,
+		ref:        ref,
+		nodes:      []pruneNode{{op: "true"}, {op: "false"}},
+		remaining:  pruneSearchLimit,
+	}
 }
 
 // The proof's ordinary context remains cancellation-only. Reuse the executor

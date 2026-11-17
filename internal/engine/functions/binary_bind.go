@@ -86,7 +86,15 @@ func BindBinary(b Binder, raw parser.FunctionExpr, visible bool) (expr.Expr, err
 // FinishBinary coerces the operands of a selected bytea, bit-string or ||
 // overload and builds its node. The string family finishes its binary
 // candidates here too.
-func FinishBinary(b Binder, name string, family sqltype.ID, pos parser.Position, operands []Argument, syntax parser.FunctionSyntax, types *BinaryTypes) (expr.Expr, error) {
+func FinishBinary(
+	b Binder,
+	name string,
+	family sqltype.ID,
+	pos parser.Position,
+	operands []Argument,
+	syntax parser.FunctionSyntax,
+	types *BinaryTypes,
+) (expr.Expr, error) {
 	supplyBinaryTypes(b, binaryArgumentDemand(name, family, operands, false), types)
 	args, err := coerceBinaryArguments(b, name, family, operands, types)
 	if err != nil {

@@ -23,13 +23,23 @@ func DropTargets(auth ddl.Authority, view access.View, s *parser.DropExtension, 
 			if !s.IfExists {
 				return nil, sqlstate.New("42704", fmt.Sprintf(`extension "%s" does not exist`, name.Text))
 			}
-			notice(sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`extension "%s" does not exist, skipping`, name.Text)})
+			notice(
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`extension "%s" does not exist, skipping`, name.Text),
+				},
+			)
 			continue
 		}
 		if seen[address] {
 			continue
 		}
-		if err := view.Check(auth, access.Requirement{Object: view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"}); err != nil {
+		if err := view.Check(
+			auth,
+			access.Requirement{Object: view.CatalogOwner.Domain.Ref(view.Catalog.Epoch(), address), OwnerOnly: true, OwnerNoun: "extension"},
+		); err != nil {
 			return nil, err
 		}
 		selected = append(selected, address)

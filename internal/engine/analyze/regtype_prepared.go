@@ -62,12 +62,29 @@ func (b *Binder) regtypeArrayConstant(text string, u sqltype.Usage, pos parser.P
 }
 
 func (b *Binder) foldRegtypeConstant(child expr.Expr, coercionPlan sqltype.CoercionPlan, info expr.Info) (expr.Expr, bool, error) {
-	if (info.Usage.Type.BaseType().ID() != sqltype.Regtype && !sqltype.IsOperatorAlias(info.Usage.Type.BaseType().ID()) && !sqltype.IsRoutineAlias(info.Usage.Type.BaseType().ID()) && !sqltype.IsRegObjectAlias(info.Usage.Type.BaseType().ID()) && !sqltype.IsRegTS(info.Usage.Type.BaseType().ID())) || !(b.Consumer.DefaultConsumer || b.Consumer.CheckConsumer || b.Consumer.IndexConsumer || b.Target.GeneratedOwner != nil || b.Params.NoParameters || b.Consumer.frozenDefinition) {
+	if (info.Usage.Type.BaseType().ID() != sqltype.Regtype &&
+		!sqltype.IsOperatorAlias(info.Usage.Type.BaseType().ID()) &&
+		!sqltype.IsRoutineAlias(info.Usage.Type.BaseType().ID()) &&
+		!sqltype.IsRegObjectAlias(info.Usage.Type.BaseType().ID()) &&
+		!sqltype.IsRegTS(info.Usage.Type.BaseType().ID())) ||
+		!(b.Consumer.DefaultConsumer ||
+			b.Consumer.CheckConsumer ||
+			b.Consumer.IndexConsumer ||
+			b.Target.GeneratedOwner != nil ||
+			b.Params.NoParameters ||
+			b.Consumer.frozenDefinition) {
 		return nil, false, nil
 	}
 	p := child.Properties()
 	id := child.ResultUsage().BaseUsage().Type.ID()
-	if p.Volatility != expr.Immutable || p.RowDependent || p.ParameterDependent || p.StageDependent || p.DomainDependent || p.RuntimeDomainConversion || sqltype.ContainsDomainConstraints(info.Usage.Type) || id != sqltype.Oid && id != sqltype.Int2 && id != sqltype.Int4 && id != sqltype.Int8 && !sqltype.IsRoutineAlias(id) {
+	if p.Volatility != expr.Immutable ||
+		p.RowDependent ||
+		p.ParameterDependent ||
+		p.StageDependent ||
+		p.DomainDependent ||
+		p.RuntimeDomainConversion ||
+		sqltype.ContainsDomainConstraints(info.Usage.Type) ||
+		id != sqltype.Oid && id != sqltype.Int2 && id != sqltype.Int4 && id != sqltype.Int8 && !sqltype.IsRoutineAlias(id) {
 		return nil, false, nil
 	}
 	value, err := child.Eval(&exec.Context{EvalStatement: exec.EvalStatement{Context: b.Ctx, Input: b.Input}})

@@ -54,7 +54,11 @@ func (r Deparser) RelationName(relation *catalog.Relation, qualified bool) (stri
 	if relation == nil || r.Catalog.Get(relation.Address()) != relation {
 		return "", ids.ErrCatalogReplaced
 	}
-	return (ruleRendering{policy: Presentation{Deparse: true, Path: r.Path, Output: r.Output}, temporaryOwner: r.TemporaryOwner}).relation(r.Catalog, ids.ObjectRef{Address: relation.Address()}, qualified)
+	return (ruleRendering{policy: Presentation{Deparse: true, Path: r.Path, Output: r.Output}, temporaryOwner: r.TemporaryOwner}).relation(
+		r.Catalog,
+		ids.ObjectRef{Address: relation.Address()},
+		qualified,
+	)
 }
 
 func (r Deparser) typeSQL(u sqltype.Usage) (string, error) {
@@ -308,7 +312,23 @@ func (r Deparser) literal(ctx context.Context, n plan.LiteralExpr) (string, erro
 		return quote(text) + "::" + typ, nil
 	case sqltype.Tid, sqltype.Macaddr, sqltype.Macaddr8:
 		return quote(text) + "::" + typ, nil
-	case sqltype.ACLItem, sqltype.Inet, sqltype.Cidr, sqltype.Name, sqltype.Char, sqltype.BPChar, sqltype.VarChar, sqltype.Bytea, sqltype.UUID, sqltype.JSON, sqltype.JSONB, sqltype.XML, sqltype.Date, sqltype.Time, sqltype.Timestamp, sqltype.Timestamptz, sqltype.Interval:
+	case sqltype.ACLItem,
+		sqltype.Inet,
+		sqltype.Cidr,
+		sqltype.Name,
+		sqltype.Char,
+		sqltype.BPChar,
+		sqltype.VarChar,
+		sqltype.Bytea,
+		sqltype.UUID,
+		sqltype.JSON,
+		sqltype.JSONB,
+		sqltype.XML,
+		sqltype.Date,
+		sqltype.Time,
+		sqltype.Timestamp,
+		sqltype.Timestamptz,
+		sqltype.Interval:
 		return quote(text) + "::" + typ, nil
 	default:
 		return "", fmt.Errorf("stuntgres: unsupported deparse constant type %d", u.Type.ID())
@@ -615,7 +635,9 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		// Identifier leaves already retain their scalar annotation. A transparent
 		// relabel must not duplicate it around a genuine enclosing conversion.
-		if n.Child != nil && (sqltype.IsTransactionIdentifier(n.Usage.Type.ID()) || sqltype.IsSnapshot(n.Usage.Type.ID()) || n.Usage.Type.IsISN()) && n.Child.ResultUsage() == n.Usage {
+		if n.Child != nil &&
+			(sqltype.IsTransactionIdentifier(n.Usage.Type.ID()) || sqltype.IsSnapshot(n.Usage.Type.ID()) || n.Usage.Type.IsISN()) &&
+			n.Child.ResultUsage() == n.Usage {
 			return r.SQL(ctx, n.Child, parent)
 		}
 		if literal, ok := n.Child.(plan.LiteralExpr); ok && n.Mode == sqltype.Explicit &&
@@ -1013,7 +1035,12 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 	}
 }
 
-func renderScalarArrayComparison(n plan.ScalarArrayComparisonExpr, child func(expr.Expr) (string, error), identifier func(string) string, itemsSQL func([]expr.Expr) (string, error)) (string, error) {
+func renderScalarArrayComparison(
+	n plan.ScalarArrayComparisonExpr,
+	child func(expr.Expr) (string, error),
+	identifier func(string) string,
+	itemsSQL func([]expr.Expr) (string, error),
+) (string, error) {
 	left, err := child(n.Left)
 	if err != nil {
 		return "", err
@@ -1037,7 +1064,9 @@ func renderScalarArrayComparison(n plan.ScalarArrayComparisonExpr, child func(ex
 				return "", err
 			}
 		}
-		if (n.Left.ResultUsage().Type.IsCube() || n.Left.ResultUsage().Type.IsHstore() || n.Left.ResultUsage().Type.IsLtree()) && n.RoutineRef != (ids.ObjectRef{}) && (n.Operator == "=" && !n.All || n.Operator == "<>" && n.All) {
+		if (n.Left.ResultUsage().Type.IsCube() || n.Left.ResultUsage().Type.IsHstore() || n.Left.ResultUsage().Type.IsLtree()) &&
+			n.RoutineRef != (ids.ObjectRef{}) &&
+			(n.Operator == "=" && !n.All || n.Operator == "<>" && n.All) {
 			membership := "IN"
 			if n.All {
 				membership = "NOT IN"

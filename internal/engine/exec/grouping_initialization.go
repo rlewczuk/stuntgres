@@ -10,7 +10,14 @@ import (
 
 // InitializeQueryEqualityRoutine is the retained equality-expression
 // initialization, not an Equal invocation or a hash-support grant.
-func InitializeQueryEqualityRoutine(c *Context, ref ids.ObjectRef, original *catalog.Procedure, recipe expr.RoutineRecipeReference, source expr.Info, phase RoutineInitializationPhase) error {
+func InitializeQueryEqualityRoutine(
+	c *Context,
+	ref ids.ObjectRef,
+	original *catalog.Procedure,
+	recipe expr.RoutineRecipeReference,
+	source expr.Info,
+	phase RoutineInitializationPhase,
+) error {
 	if err := BeginRoutineInitialization(c); err != nil {
 		return err
 	}
@@ -42,5 +49,14 @@ func InitializeQueryEqualityRoutine(c *Context, ref ids.ObjectRef, original *cat
 			return err
 		}
 	}
-	return BeginDirectRoutineInitialization(&local, DirectRoutineInitializationSite{Routine: original, Reference: ref, Purpose: directGroupingEqual, Occurrence: source.Occurrence, ExpressionSource: source.Source})
+	return BeginDirectRoutineInitialization(
+		&local,
+		DirectRoutineInitializationSite{
+			Routine:          original,
+			Reference:        ref,
+			Purpose:          directGroupingEqual,
+			Occurrence:       source.Occurrence,
+			ExpressionSource: source.Source,
+		},
+	)
 }

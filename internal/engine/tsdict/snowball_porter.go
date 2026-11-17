@@ -92,7 +92,28 @@ func porterStep1c(w *englishWord) {
 }
 
 func porterStep2(w *englishWord) {
-	s := w.suffix("ization", "ational", "fulness", "ousness", "iveness", "tional", "biliti", "entli", "ation", "alism", "aliti", "ousli", "iviti", "enci", "anci", "abli", "izer", "ator", "alli", "eli")
+	s := w.suffix(
+		"ization",
+		"ational",
+		"fulness",
+		"ousness",
+		"iveness",
+		"tional",
+		"biliti",
+		"entli",
+		"ation",
+		"alism",
+		"aliti",
+		"ousli",
+		"iviti",
+		"enci",
+		"anci",
+		"abli",
+		"izer",
+		"ator",
+		"alli",
+		"eli",
+	)
 	if s == "" || len(w.letters)-len(s) < w.p1 {
 		return
 	}

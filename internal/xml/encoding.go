@@ -42,13 +42,24 @@ type SizeError struct {
 func (e *SizeError) Error() string   { return e.Message }
 func conversionInputSize(n int) bool { return n >= 0 && uint(n) < (^uint(0)>>1)/4 }
 func conversionSizeError(n int) error {
-	return &SizeError{Kind: ConversionSize, SourceLength: n, Message: "out of memory", Detail: fmt.Sprintf("String of %d bytes is too long for encoding conversion.", n)}
+	return &SizeError{
+		Kind:         ConversionSize,
+		SourceLength: n,
+		Message:      "out of memory",
+		Detail:       fmt.Sprintf("String of %d bytes is too long for encoding conversion.", n),
+	}
 }
 func appendSize(current, needed int) bool {
 	return current >= 0 && needed >= 0 && current < 0x3fffffff && needed < 0x3fffffff-current
 }
 func appendSizeError(current, needed int) error {
-	return &SizeError{Kind: AppendSize, CurrentLength: current, AdditionalLength: needed, Message: "string buffer exceeds maximum allowed length (1073741823 bytes)", Detail: fmt.Sprintf("Cannot enlarge string buffer containing %d bytes by %d more bytes.", current, needed)}
+	return &SizeError{
+		Kind:             AppendSize,
+		CurrentLength:    current,
+		AdditionalLength: needed,
+		Message:          "string buffer exceeds maximum allowed length (1073741823 bytes)",
+		Detail:           fmt.Sprintf("Cannot enlarge string buffer containing %d bytes by %d more bytes.", current, needed),
+	}
 }
 func encodingID(name string) int { return pgencoding18.ID(name) }
 func encodingFailure(kind encodingErrorKind, src, dst int, raw string) error {

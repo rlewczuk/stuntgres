@@ -45,7 +45,11 @@ func bindFTSCurrentConfig(b Binder, raw parser.FunctionExpr) (expr.Expr, error) 
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Regconfig).Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable}), FTSQueryRoutineProvider, "get_current_ts_config")
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Regconfig).Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable}),
+		FTSQueryRoutineProvider,
+		"get_current_ts_config",
+	)
 	if err != nil {
 		return nil, err
 	}

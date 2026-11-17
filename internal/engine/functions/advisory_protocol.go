@@ -36,12 +36,20 @@ func (n Advisory) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg}
 	}
-	return expr.Rendering{Tree: tree + n.Name, Inputs: n.Args, Form: expr.FormCall, Name: n.Name, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{RelationOnly: true, Validate: func() error {
-		if !n.ValidStored() {
-			return fmt.Errorf("stuntgres: invalid stored advisory signature")
-		}
-		return nil
-	}}}, nil
+	return expr.Rendering{
+		Tree:   tree + n.Name,
+		Inputs: n.Args,
+		Form:   expr.FormCall,
+		Name:   n.Name,
+		Quote:  expr.QuoteIdentifier,
+		Args:   args,
+		Replay: expr.Replay{RelationOnly: true, Validate: func() error {
+			if !n.ValidStored() {
+				return fmt.Errorf("stuntgres: invalid stored advisory signature")
+			}
+			return nil
+		}},
+	}, nil
 }
 
 func (n Advisory) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {

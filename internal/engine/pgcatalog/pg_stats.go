@@ -13,7 +13,11 @@ func capturePGStats(in Input) ([][]sqltype.Value, error) {
 		return nil, err
 	}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: StatsOID}
-	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Runtime == nil {
+	if in.CatalogOwner == nil ||
+		in.Catalog.CatalogOwner() != in.CatalogOwner ||
+		!RegisteredSource(in.Catalog, in.Source) ||
+		in.Source.Address() != address ||
+		in.Runtime == nil {
 		return nil, fmt.Errorf("stuntgres: invalid pg_stats source")
 	}
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, StatsOID); err != nil {

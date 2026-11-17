@@ -54,11 +54,26 @@ type nativeRoutineSource struct {
 }
 
 func nativeSourceOf(site RoutineInitializationSite) nativeRoutineSource {
-	return nativeRoutineSource{Reference: site.Reference, Routine: site.Routine, Recipe: site.Recipe, Consumer: site.Consumer, Body: site.Body, Phase: site.Phase, Occurrence: site.Occurrence, Source: site.Source, ManifestOrdinal: site.ManifestOrdinal, FollowIdentity: site.FollowIdentity}
+	return nativeRoutineSource{
+		Reference:       site.Reference,
+		Routine:         site.Routine,
+		Recipe:          site.Recipe,
+		Consumer:        site.Consumer,
+		Body:            site.Body,
+		Phase:           site.Phase,
+		Occurrence:      site.Occurrence,
+		Source:          site.Source,
+		ManifestOrdinal: site.ManifestOrdinal,
+		FollowIdentity:  site.FollowIdentity,
+	}
 }
 
 func nativeSourceRoutineLifetime(auth RoutineAccess, source nativeRoutineSource, captured *catalog.Procedure) (ids.ObjectRef, error) {
-	if source.Routine == nil || source.Reference.Address != source.Routine.Address() || !auth.Live() || source.Reference.Domain() != auth.Catalog.Domain() || source.Reference.Epoch != auth.Catalog.Epoch() {
+	if source.Routine == nil ||
+		source.Reference.Address != source.Routine.Address() ||
+		!auth.Live() ||
+		source.Reference.Domain() != auth.Catalog.Domain() ||
+		source.Reference.Epoch != auth.Catalog.Epoch() {
 		return ids.ObjectRef{}, ids.ErrCatalogReplaced
 	}
 	if _, err := auth.Object(source.Reference); err != nil {
@@ -129,7 +144,11 @@ func nativeBodyRoutineLifetime(c *Context, auth RoutineAccess, captured *catalog
 	invalid := func() (ids.ObjectRef, bool, error) {
 		return ids.ObjectRef{}, true, fmt.Errorf("stuntgres: foreign native body source lineage")
 	}
-	if purpose != catalog.DefinitionDependency || c.RoutineBodyContext.Outer != outer || c.InitializationPhase != source.phase || source.phase != NativeBodyInitialization && source.phase != ExpandedNativeDeclarationInitialization || !source.parent.Site.Valid() {
+	if purpose != catalog.DefinitionDependency ||
+		c.RoutineBodyContext.Outer != outer ||
+		c.InitializationPhase != source.phase ||
+		source.phase != NativeBodyInitialization && source.phase != ExpandedNativeDeclarationInitialization ||
+		!source.parent.Site.Valid() {
 		return invalid()
 	}
 	if !auth.Live() || source.parent.Site.Reference.Domain() != auth.Catalog.Domain() || source.parent.Site.Reference.Epoch != auth.Catalog.Epoch() {
@@ -152,8 +171,13 @@ func nativeBodyRoutineLifetime(c *Context, auth RoutineAccess, captured *catalog
 		}
 	}
 	if source.aggregate != nil {
-		if source.parent.Owner != source.owner || c.RoutineInitialization != source.owner || source.parent.Site.Purpose != catalog.AggregateSupportDependency ||
-			source.read.CatalogOwner() != c.Catalog.CatalogOwner() || source.read.Domain() != c.Catalog.Domain() || source.read.Epoch() != c.Catalog.Epoch() || source.read.State() != c.Catalog.State() {
+		if source.parent.Owner != source.owner ||
+			c.RoutineInitialization != source.owner ||
+			source.parent.Site.Purpose != catalog.AggregateSupportDependency ||
+			source.read.CatalogOwner() != c.Catalog.CatalogOwner() ||
+			source.read.Domain() != c.Catalog.Domain() ||
+			source.read.Epoch() != c.Catalog.Epoch() ||
+			source.read.State() != c.Catalog.State() {
 			return invalid()
 		}
 		if _, _, err := ValidateAggregateSupportMembership(auth.Catalog, auth.Roles, source.aggregate, outer); err != nil {

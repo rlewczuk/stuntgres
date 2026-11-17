@@ -27,10 +27,18 @@ func (v *View) sampleProcedure(read catalog.Read, path analyze.ViewLiteralPath) 
 func (v *View) sampleSourceProcedure(read catalog.Read, path analyze.ViewLiteralPath, source *plan.SourceNode) (*catalog.Procedure, error) {
 	ref, exists := v.routineRefs[path]
 	consumer, _ := read.Relation(v.consumer)
-	if !exists || ref.Address.ClassID != ids.ProcedureClassID || ref.Address.SubID != 0 || !ViewReferenceValid(read, consumer, ref) || ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
+	if !exists ||
+		ref.Address.ClassID != ids.ProcedureClassID ||
+		ref.Address.SubID != 0 ||
+		!ViewReferenceValid(read, consumer, ref) ||
+		ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
 		return nil, fmt.Errorf("stuntgres: missing or stale frozen sampling reference")
 	}
-	if source == nil || source.Sample == nil || source.Sample.Handler != ref || source.Sample.Procedure == nil || source.Sample.Procedure.Address() != ref.Address {
+	if source == nil ||
+		source.Sample == nil ||
+		source.Sample.Handler != ref ||
+		source.Sample.Procedure == nil ||
+		source.Sample.Procedure.Address() != ref.Address {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen sampling occurrence")
 	}
 	procedure, ok := read.Procedure(ref.Address)

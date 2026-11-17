@@ -8,7 +8,9 @@ import (
 // SepgsqlClass deliberately excludes unsupported object classes and indexes.
 func SepgsqlClass(d Descriptor, sub int32) string {
 	if sub != 0 {
-		if r, ok := d.(*Relation); ok && (r.RelationKind == TableRelation || r.RelationKind == PartitionedRelation || r.RelationKind == CatalogRelation && !r.CatalogView) && SepgsqlAttributeName(r, sub) != "" {
+		if r, ok := d.(*Relation); ok &&
+			(r.RelationKind == TableRelation || r.RelationKind == PartitionedRelation || r.RelationKind == CatalogRelation && !r.CatalogView) &&
+			SepgsqlAttributeName(r, sub) != "" {
 			return "db_column"
 		}
 		return ""

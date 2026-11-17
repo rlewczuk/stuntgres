@@ -80,7 +80,12 @@ var pageinspectAttrsBodies = func() [2]sqltype.StructuralTree {
 // Genuine SQL-body edges share the catalog's dependency visitor with ordinary
 // checked routines, so pg_depend, retirement and replay see the same identities.
 func (provider *PageinspectProvider) VisitProcedureDependencies(_ catalog.Read, p *catalog.Procedure, yield func(ids.ObjectAddress) bool) bool {
-	if provider != StockPageinspect || p == nil || p.Implementation != provider || !p.Origin.Valid(p.Address()) || p.Origin.Installation.Implementation != provider || len(p.Origin.Installation.Members) != len(PageinspectMembers) {
+	if provider != StockPageinspect ||
+		p == nil ||
+		p.Implementation != provider ||
+		!p.Origin.Valid(p.Address()) ||
+		p.Origin.Installation.Implementation != provider ||
+		len(p.Origin.Installation.Members) != len(PageinspectMembers) {
 		return true
 	}
 	slot := p.Origin.Declaration

@@ -138,7 +138,10 @@ func (d *plDiagnosticDatums) integerFor(p *PLProgram, source string, raw *parser
 
 func plIntegerForDelimiters(source string, raw *parser.PLIntegerFor) bool {
 	token := func(pos parser.Position, text string) bool {
-		return pos.Offset >= 0 && pos.Offset+len(text) <= len(source) && pos.Character == utf8.RuneCountInString(source[:pos.Offset])+1 && strings.EqualFold(source[pos.Offset:pos.Offset+len(text)], text)
+		return pos.Offset >= 0 &&
+			pos.Offset+len(text) <= len(source) &&
+			pos.Character == utf8.RuneCountInString(source[:pos.Offset])+1 &&
+			strings.EqualFold(source[pos.Offset:pos.Offset+len(text)], text)
 	}
 	if !token(raw.Lower.Delimiter, "..") {
 		return false
@@ -154,7 +157,10 @@ func plIntegerForDelimiters(source string, raw *parser.PLIntegerFor) bool {
 		return false
 	}
 	if raw.Step.Expression != nil {
-		return raw.Upper.Delimiter.Offset < raw.Step.Start.Offset && raw.Body.Pos == raw.Step.Delimiter && token(raw.Upper.Delimiter, "by") && token(raw.Step.Delimiter, "loop")
+		return raw.Upper.Delimiter.Offset < raw.Step.Start.Offset &&
+			raw.Body.Pos == raw.Step.Delimiter &&
+			token(raw.Upper.Delimiter, "by") &&
+			token(raw.Step.Delimiter, "loop")
 	}
 	return raw.Step == (parser.PLExpression{}) && raw.Body.Pos == raw.Upper.Delimiter && token(raw.Upper.Delimiter, "loop")
 }

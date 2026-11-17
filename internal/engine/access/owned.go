@@ -93,7 +93,12 @@ func OwnershipRelationLocks(view catalog.Read, roots []ids.ObjectAddress, policy
 
 // OwnedMembershipCandidate returns the next role record without the memberships
 // that sources granted, or nil when none needs removal.
-func OwnedMembershipCandidate(ctx context.Context, roles authorization.Read, publication *RoleRecord, sources map[authorization.PrincipalRef]bool) (*RoleRecord, error) {
+func OwnedMembershipCandidate(
+	ctx context.Context,
+	roles authorization.Read,
+	publication *RoleRecord,
+	sources map[authorization.PrincipalRef]bool,
+) (*RoleRecord, error) {
 	if !authorization.OwnedMembershipNeeded(roles, sources) {
 		return nil, ctx.Err()
 	}

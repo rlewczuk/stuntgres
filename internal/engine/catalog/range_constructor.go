@@ -93,10 +93,25 @@ func ValidateRangeConstructor(view Read, d *Procedure) error {
 	}
 	r := d.RangeConstructor
 	t, ok := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.Result)})
-	if !ok || t.SQLType != r.Type || d.SQL != nil || d.Builtin != nil || d.Implementation != nil || d.Aggregate != nil || d.Foreign != nil || d.RoutineKind != FunctionRoutine || d.Volatility != expr.Immutable || d.Strict != (r.Form >= MultirangeConstructorZero) {
+	if !ok ||
+		t.SQLType != r.Type ||
+		d.SQL != nil ||
+		d.Builtin != nil ||
+		d.Implementation != nil ||
+		d.Aggregate != nil ||
+		d.Foreign != nil ||
+		d.RoutineKind != FunctionRoutine ||
+		d.Volatility != expr.Immutable ||
+		d.Strict != (r.Form >= MultirangeConstructorZero) {
 		return fmt.Errorf("invalid generated constructor capture")
 	}
-	if d.SQLBody != nil || d.SQLDefaults != nil || len(d.Body) != 0 || d.Conversion.Name() != "" || d.AccessMethod != NoAccessMethod || d.Dictionary != (ids.ObjectAddress{}) || d.Origin != nil {
+	if d.SQLBody != nil ||
+		d.SQLDefaults != nil ||
+		len(d.Body) != 0 ||
+		d.Conversion.Name() != "" ||
+		d.AccessMethod != NoAccessMethod ||
+		d.Dictionary != (ids.ObjectAddress{}) ||
+		d.Origin != nil {
 		return fmt.Errorf("conflicting generated constructor provider")
 	}
 	signature, err := r.Signature(view)

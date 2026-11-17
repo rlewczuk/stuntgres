@@ -53,7 +53,23 @@ func capturePGOperator(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		row := cells[i*15 : (i+1)*15 : (i+1)*15]
-		for j, oid := range [15]uint32{uint32(identity.Address().ObjectID), 0, uint32(identity.Namespace().ObjectID), uint32(identity.Owner.ID()), 0, 0, 0, uint32(identity.Left), uint32(identity.Right), uint32(identity.Result), uint32(identity.Commutator), uint32(identity.Negator), uint32(identity.Function), uint32(identity.Restriction), uint32(identity.Join)} {
+		for j, oid := range [15]uint32{
+			uint32(identity.Address().ObjectID),
+			0,
+			uint32(identity.Namespace().ObjectID),
+			uint32(identity.Owner.ID()),
+			0,
+			0,
+			0,
+			uint32(identity.Left),
+			uint32(identity.Right),
+			uint32(identity.Result),
+			uint32(identity.Commutator),
+			uint32(identity.Negator),
+			uint32(identity.Function),
+			uint32(identity.Restriction),
+			uint32(identity.Join),
+		} {
 			if j == 1 || j >= 4 && j <= 6 {
 				continue
 			}

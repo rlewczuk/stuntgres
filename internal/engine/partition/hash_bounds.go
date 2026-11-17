@@ -59,10 +59,24 @@ func checkHashOverlap(ctx context.Context, base catalog.Read, d *Definition) err
 		return diagnostic
 	}
 	if preceding != nil && d.Bound.Modulus%preceding.Membership.Modulus != 0 {
-		return factorError(fmt.Sprintf(`The new modulus %d is not divisible by %d, the modulus of existing partition "%s".`, d.Bound.Modulus, preceding.Membership.Modulus, preceding.Name()))
+		return factorError(
+			fmt.Sprintf(
+				`The new modulus %d is not divisible by %d, the modulus of existing partition "%s".`,
+				d.Bound.Modulus,
+				preceding.Membership.Modulus,
+				preceding.Name(),
+			),
+		)
 	}
 	if following != nil && following.Membership.Modulus%d.Bound.Modulus != 0 {
-		return factorError(fmt.Sprintf(`The new modulus %d is not a factor of %d, the modulus of existing partition "%s".`, d.Bound.Modulus, following.Membership.Modulus, following.Name()))
+		return factorError(
+			fmt.Sprintf(
+				`The new modulus %d is not a factor of %d, the modulus of existing partition "%s".`,
+				d.Bound.Modulus,
+				following.Membership.Modulus,
+				following.Name(),
+			),
+		)
 	}
 	var conflict *catalog.Relation
 	var first int32

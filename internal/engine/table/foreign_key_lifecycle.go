@@ -61,7 +61,9 @@ func RebuildAlterForeignKeys(h ddl.Host, parent *catalog.Relation, transformatio
 		for i, f := range old.Constraints.ForeignKeys {
 			affected := false
 			for _, change := range transformations {
-				affected = affected || (old.Address() == parent.Address() && slices.Contains(f.Attributes, change.Attribute)) || (f.Target == parent.Address() && slices.Contains(f.Referenced, change.Attribute))
+				affected = affected ||
+					(old.Address() == parent.Address() && slices.Contains(f.Attributes, change.Attribute)) ||
+					(f.Target == parent.Address() && slices.Contains(f.Referenced, change.Attribute))
 			}
 			if !affected {
 				continue

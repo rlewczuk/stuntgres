@@ -56,7 +56,17 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 		}
 	case *Operator:
 		original, ok := canonical.(*Operator)
-		if !ok || live.Function != original.Function || live.Left != original.Left || live.Right != original.Right || live.Result != original.Result || live.Commutator != original.Commutator || live.Negator != original.Negator || live.Hash != original.Hash || live.Merge != original.Merge || live.Restriction != original.Restriction || live.Join != original.Join {
+		if !ok ||
+			live.Function != original.Function ||
+			live.Left != original.Left ||
+			live.Right != original.Right ||
+			live.Result != original.Result ||
+			live.Commutator != original.Commutator ||
+			live.Negator != original.Negator ||
+			live.Hash != original.Hash ||
+			live.Merge != original.Merge ||
+			live.Restriction != original.Restriction ||
+			live.Join != original.Join {
 			return invalid()
 		}
 		procedure, ok := v.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: live.Function})
@@ -70,7 +80,12 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 		}
 	case *OperatorClass:
 		original, ok := canonical.(*OperatorClass)
-		if !ok || live.Method != original.Method || live.Family != original.Family || live.InputType != original.InputType || live.StorageType != original.StorageType || live.Default != original.Default {
+		if !ok ||
+			live.Method != original.Method ||
+			live.Family != original.Family ||
+			live.InputType != original.InputType ||
+			live.StorageType != original.StorageType ||
+			live.Default != original.Default {
 			return invalid()
 		}
 	case *OperatorFamily:
@@ -80,7 +95,15 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 		}
 	case *Cast:
 		original, ok := canonical.(*Cast)
-		if !ok || live.Source != original.Source || live.Target != original.Target || live.Function != original.Function || live.InputCast != original.InputCast || live.ResultCast != original.ResultCast || live.Context != original.Context || live.Method != original.Method || live.GeneratedRange != original.GeneratedRange {
+		if !ok ||
+			live.Source != original.Source ||
+			live.Target != original.Target ||
+			live.Function != original.Function ||
+			live.InputCast != original.InputCast ||
+			live.ResultCast != original.ResultCast ||
+			live.Context != original.Context ||
+			live.Method != original.Method ||
+			live.GeneratedRange != original.GeneratedRange {
 			return invalid()
 		}
 		if live.Function != (ids.ObjectAddress{}) {

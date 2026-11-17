@@ -18,7 +18,14 @@ import (
 // prepareUpdateRow separates source generation from source constraints: a row
 // leaving its leaf is checked as an insertion after the movement DELETE and
 // INSERT hooks. The ordinary nonhierarchy path keeps its existing validator.
-func prepareUpdateRow(h Host, named analyze.Binding, physical exec.QueryPhysicalRow, schema string, row, proposal []sqltype.Value, evaluation *exec.Context) (*catalog.Relation, []sqltype.Value, error) {
+func prepareUpdateRow(
+	h Host,
+	named analyze.Binding,
+	physical exec.QueryPhysicalRow,
+	schema string,
+	row, proposal []sqltype.Value,
+	evaluation *exec.Context,
+) (*catalog.Relation, []sqltype.Value, error) {
 	state := h.Command().PartitionInsert
 	if state == nil {
 		return nil, row, validateInheritedMutationRow(h, named, physical, schema, row, proposal, evaluation)
@@ -82,13 +89,33 @@ func prepareUpdateRow(h Host, named analyze.Binding, physical exec.QueryPhysical
 // statement stage. A DELETE veto keeps OLD; an INSERT veto keeps the staged
 // deletion but produces no UPDATE count or RETURNING row. Finish alone publishes
 // effects, so any later destination failure also rolls the source deletion back.
-func moveUpdateRow(h Host, named analyze.Binding, physical exec.QueryPhysicalRow, old storage.RowVersion, destination *catalog.Relation, values, proposal []sqltype.Value, evaluation *exec.Context, accepted []storage.RowVersion, beforeDeleteDone *bool) (bool, error) {
+func moveUpdateRow(
+	h Host,
+	named analyze.Binding,
+	physical exec.QueryPhysicalRow,
+	old storage.RowVersion,
+	destination *catalog.Relation,
+	values, proposal []sqltype.Value,
+	evaluation *exec.Context,
+	accepted []storage.RowVersion,
+	beforeDeleteDone *bool,
+) (bool, error) {
 	if !*beforeDeleteDone {
 		if HasRowTriggers(physical.Leaf.Relation, stored.TriggerDelete, stored.TriggerBefore) {
 			if err := h.AcquireUpdateRow(physical.Leaf.Ref, old, lock.ForUpdate); err != nil {
 				return false, err
 			}
-			current, err := h.LatestRow(RowRequest{Kind: RowUpdate, Ref: physical.Leaf.Ref, Row: old.Row, Physical: old.Version, Hint: physical.Hint, Storage: physical.Leaf.Storage, GrantMode: lock.ForUpdate})
+			current, err := h.LatestRow(
+				RowRequest{
+					Kind:      RowUpdate,
+					Ref:       physical.Leaf.Ref,
+					Row:       old.Row,
+					Physical:  old.Version,
+					Hint:      physical.Hint,
+					Storage:   physical.Leaf.Storage,
+					GrantMode: lock.ForUpdate,
+				},
+			)
 			if err != nil {
 				return false, err
 			}

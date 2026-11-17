@@ -88,7 +88,11 @@ func bindDatetimeExtract(b Binder, raw parser.FunctionExpr, visible bool) (expr.
 	// Bound parameters can become constants in PostgreSQL's custom plan. A
 	// row/stage-dependent or nonimmutable argument instead permits SQL inlining;
 	// that distinction applies to both arguments, not only the DATE source.
-	e.DateWrapperContext = datetimeExtractWrapperContext(name, selected, properties.Volatility == expr.Immutable && !properties.RowDependent && !properties.StageDependent)
+	e.DateWrapperContext = datetimeExtractWrapperContext(
+		name,
+		selected,
+		properties.Volatility == expr.Immutable && !properties.RowDependent && !properties.StageDependent,
+	)
 	result := datetimeExtractResult(name)
 	info := b.Info(b.Type(result).Usage(), raw.Pos, properties)
 	e.Info = info

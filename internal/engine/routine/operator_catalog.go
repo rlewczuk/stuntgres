@@ -17,7 +17,11 @@ func OperatorSeeded(d *catalog.Operator) bool {
 		return false
 	}
 	row := builtinOperators[index]
-	return row.oid == d.Address().ObjectID && d.Namespace() == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) && row.name == d.Name() && row.left == d.Left && row.right == d.Right
+	return row.oid == d.Address().ObjectID &&
+		d.Namespace() == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) &&
+		row.name == d.Name() &&
+		row.left == d.Left &&
+		row.right == d.Right
 }
 
 type OperatorProvider struct{}
@@ -25,7 +29,13 @@ type OperatorProvider struct{}
 func (OperatorProvider) ClassID() ids.OID { return ids.OperatorClassID }
 func (OperatorProvider) Validate(v catalog.Read, descriptor catalog.Descriptor) error {
 	d, ok := descriptor.(*catalog.Operator)
-	if !ok || d.Address().ClassID != ids.OperatorClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(catalog.DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d.Address().ClassID != ids.OperatorClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		d.Name() == "" ||
+		v.NameAddress(catalog.DescriptorNameKey(d)) != d.Address() {
 		return fmt.Errorf("stuntgres: invalid operator descriptor")
 	}
 	if _, ok := v.Namespace(d.Namespace()); !ok {
@@ -112,7 +122,15 @@ func BuiltinOperatorDescriptors(owner authorization.PrincipalRef) []catalog.Oper
 	metadata := SupportedOperatorMetadata[:]
 	for i, row := range builtinOperators {
 		d := &operators[i]
-		*d = catalog.Operator{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: row.oid}, ObjectNamespace: ns, ObjectRevision: 1, ObjectName: row.name, Left: row.left, Right: row.right, Owner: owner}
+		*d = catalog.Operator{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: row.oid},
+			ObjectNamespace: ns,
+			ObjectRevision:  1,
+			ObjectName:      row.name,
+			Left:            row.left,
+			Right:           row.right,
+			Owner:           owner,
+		}
 		if len(metadata) != 0 && metadata[0].OID == row.oid {
 			m := metadata[0]
 			metadata = metadata[1:]

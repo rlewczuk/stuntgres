@@ -162,7 +162,11 @@ func resolveNtileSignature(b AggregateBinder, raw parser.AggregateExpr, name par
 	return b.CoerceArgument(arguments[0], CoercionRequest{Intent: ExactFormalArgument, Target: integer, AtRaw: true, Plan: plan, Planned: usage.Type != nil})
 }
 
-func resolveWindowOffsetSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (value, offset, fallback expr.Expr, usage sqltype.Usage, err error) {
+func resolveWindowOffsetSignature(
+	b AggregateBinder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+) (value, offset, fallback expr.Expr, usage sqltype.Usage, err error) {
 	var small [3]Argument
 	var names [3]string
 	arguments, types := small[:], names[:]
@@ -217,7 +221,10 @@ func resolveWindowOffsetSignature(b AggregateBinder, raw parser.AggregateExpr, n
 		return
 	}
 	if len(arguments) > 1 {
-		offset, err = b.CoerceArgument(arguments[1], CoercionRequest{Intent: ExactFormalArgument, Target: integer, AtRaw: true, Plan: offsetPlan, Planned: arguments[1].Usage.Type != nil})
+		offset, err = b.CoerceArgument(
+			arguments[1],
+			CoercionRequest{Intent: ExactFormalArgument, Target: integer, AtRaw: true, Plan: offsetPlan, Planned: arguments[1].Usage.Type != nil},
+		)
 		if err != nil {
 			return
 		}
@@ -232,7 +239,11 @@ func resolveWindowOffsetSignature(b AggregateBinder, raw parser.AggregateExpr, n
 	return
 }
 
-func resolveWindowValueSignature(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (value, ordinal expr.Expr, usage sqltype.Usage, err error) {
+func resolveWindowValueSignature(
+	b AggregateBinder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+) (value, ordinal expr.Expr, usage sqltype.Usage, err error) {
 	var small [2]Argument
 	var names [2]string
 	arguments, types := small[:], names[:]
@@ -283,7 +294,10 @@ func resolveWindowValueSignature(b AggregateBinder, raw parser.AggregateExpr, na
 	}
 	value = arguments[0].Expression
 	if raw.Name == "nth_value" {
-		ordinal, err = b.CoerceArgument(arguments[1], CoercionRequest{Intent: ExactFormalArgument, Target: integer, AtRaw: true, Plan: plan, Planned: ordinalUsage.Type != nil})
+		ordinal, err = b.CoerceArgument(
+			arguments[1],
+			CoercionRequest{Intent: ExactFormalArgument, Target: integer, AtRaw: true, Plan: plan, Planned: ordinalUsage.Type != nil},
+		)
 		if err != nil {
 			return
 		}

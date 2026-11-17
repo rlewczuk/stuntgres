@@ -19,10 +19,23 @@ func defaultFilterFraction(predicate expr.Expr) float64 {
 		column, columnOK = comparison.Right.(ColumnExpr)
 		literal, literalOK = comparison.Left.(LiteralExpr)
 	}
-	if !columnOK || !literalOK || column.Virtual != nil || column.MergeSource || column.Usage.Type == nil || comparison.Usage.Type == nil || literal.Value.Type() != column.Usage.Type {
+	if !columnOK ||
+		!literalOK ||
+		column.Virtual != nil ||
+		column.MergeSource ||
+		column.Usage.Type == nil ||
+		comparison.Usage.Type == nil ||
+		literal.Value.Type() != column.Usage.Type {
 		return .5
 	}
-	expected, err := sqltype.BindComparisonPredicate(sqltype.CompareEqual, column.Usage.Type, column.Usage.Type, comparison.Usage.Type, column.Usage.Collation, false)
+	expected, err := sqltype.BindComparisonPredicate(
+		sqltype.CompareEqual,
+		column.Usage.Type,
+		column.Usage.Type,
+		comparison.Usage.Type,
+		column.Usage.Collation,
+		false,
+	)
 	if err != nil || !expected.Equal(comparison.Predicate) {
 		return .5
 	}

@@ -43,7 +43,23 @@ func ParseCreateDatabaseOptions(options []parser.DatabaseOption) (CreateDatabase
 			return result, databaseOptionError(option, "42601", "conflicting or redundant options")
 		}
 		switch name {
-		case "owner", "template", "encoding", "lc_collate", "lc_ctype", "locale", "locale_provider", "strategy", "tablespace", "is_template", "allow_connections", "connection_limit", "icu_locale", "icu_rules", "builtin_locale", "collation_version", "oid":
+		case "owner",
+			"template",
+			"encoding",
+			"lc_collate",
+			"lc_ctype",
+			"locale",
+			"locale_provider",
+			"strategy",
+			"tablespace",
+			"is_template",
+			"allow_connections",
+			"connection_limit",
+			"icu_locale",
+			"icu_rules",
+			"builtin_locale",
+			"collation_version",
+			"oid":
 		default:
 			return result, databaseOptionError(option, "42601", fmt.Sprintf(`option "%s" not recognized`, option.Name))
 		}
@@ -112,7 +128,13 @@ func ParseCreateDatabaseOptions(options []parser.DatabaseOption) (CreateDatabase
 	}
 	if option, ok := seen["strategy"]; ok && !option.Default {
 		if !strings.EqualFold(option.Value, "wal_log") && !strings.EqualFold(option.Value, "file_copy") {
-			return result, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf("invalid create database strategy \"%s\"", option.Value), Hint: "Valid strategies are \"wal_log\" and \"file_copy\"."}
+			return result, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf("invalid create database strategy \"%s\"", option.Value),
+				Hint:                "Valid strategies are \"wal_log\" and \"file_copy\".",
+			}
 		}
 	}
 	for _, name := range []string{"locale_provider", "tablespace", "icu_locale", "icu_rules", "builtin_locale", "collation_version", "oid"} {
@@ -173,7 +195,16 @@ func CheckCreateDatabase(name string, options CreateDatabaseOptions, exists func
 		// Registered sources are copied by the runtime after authorization.
 	}
 	if options.Encoding != 6 {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf("new encoding (%s) is incompatible with the encoding of the template database (UTF8)", sqltype.EncodingName(options.Encoding)), Hint: "Use the same encoding as in the template database, or use template0 as template."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message: fmt.Sprintf(
+				"new encoding (%s) is incompatible with the encoding of the template database (UTF8)",
+				sqltype.EncodingName(options.Encoding),
+			),
+			Hint: "Use the same encoding as in the template database, or use template0 as template.",
+		}
 	}
 	for _, locale := range []struct{ value, kind string }{{options.Collate, "LC_COLLATE"}, {options.CType, "LC_CTYPE"}} {
 		if locale.value != "C" && locale.value != "POSIX" {

@@ -400,7 +400,19 @@ func (p *xpathParser) step() xpathStep {
 		p.next()
 		p.need("::")
 		switch s.axis {
-		case "ancestor", "ancestor-or-self", "attribute", "child", "descendant", "descendant-or-self", "following", "following-sibling", "namespace", "parent", "preceding", "preceding-sibling", "self":
+		case "ancestor",
+			"ancestor-or-self",
+			"attribute",
+			"child",
+			"descendant",
+			"descendant-or-self",
+			"following",
+			"following-sibling",
+			"namespace",
+			"parent",
+			"preceding",
+			"preceding-sibling",
+			"self":
 		default:
 			p.fail()
 		}

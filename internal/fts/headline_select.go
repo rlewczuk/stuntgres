@@ -136,7 +136,9 @@ func markHeadlineWords(ctx context.Context, q *Query, words []headlineWord, loca
 			}
 		}
 		whole := start <= p && end >= r
-		if whole && !bestCover || whole == bestCover && (interesting > bestCount || interesting == bestCount && !headlineBad(words, end, o.ShortWord) && headlineBad(words, bestEnd, o.ShortWord)) {
+		if whole && !bestCover ||
+			whole == bestCover &&
+				(interesting > bestCount || interesting == bestCount && !headlineBad(words, end, o.ShortWord) && headlineBad(words, bestEnd, o.ShortWord)) {
 			bestStart, bestEnd, bestCount, bestCover = start, end, interesting, whole
 		}
 	}
@@ -218,7 +220,9 @@ func markHeadlineFragments(ctx context.Context, q *Query, words []headlineWord, 
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if !f.chosen && !f.excluded && (best < 0 || f.interesting > fragments[best].interesting || f.interesting == fragments[best].interesting && f.length < fragments[best].length) {
+			if !f.chosen &&
+				!f.excluded &&
+				(best < 0 || f.interesting > fragments[best].interesting || f.interesting == fragments[best].interesting && f.length < fragments[best].length) {
 				best = i
 			}
 		}

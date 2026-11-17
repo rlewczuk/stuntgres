@@ -23,7 +23,13 @@ func normalizeClientMinMessages(value string) (string, *sqlstate.Error, error) {
 	case "debug5", "debug4", "debug3", "debug2", "debug1", "log", "info", "notice", "warning", "error":
 		return normalized, nil, nil
 	default:
-		return "", nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "client_min_messages": "%s"`, value), Hint: "Available values: debug5, debug4, debug3, debug2, debug1, log, notice, warning, error."}
+		return "", nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             fmt.Sprintf(`invalid value for parameter "client_min_messages": "%s"`, value),
+			Hint:                "Available values: debug5, debug4, debug3, debug2, debug1, log, notice, warning, error.",
+		}
 	}
 }
 

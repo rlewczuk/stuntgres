@@ -48,11 +48,19 @@ func ClosedPgcryptoDefault(node expr.Expr) bool {
 	case plan.InstalledSSLInfoExpr:
 		return ClosedSSLInfoDefault(n)
 	case plan.InstalledCryptoExpr:
-		if n.Procedure == nil || extension.PgcryptoProviderOf(n.Procedure) != extension.StockPgcrypto || n.Ref.Address != n.Procedure.Address() || n.Ref.Epoch == 0 || n.Validate() != nil {
+		if n.Procedure == nil ||
+			extension.PgcryptoProviderOf(n.Procedure) != extension.StockPgcrypto ||
+			n.Ref.Address != n.Procedure.Address() ||
+			n.Ref.Epoch == 0 ||
+			n.Validate() != nil {
 			return false
 		}
 		member, ok := functions.PgcryptoLookup(n.Plan.Name(), string(CryptoExpressionSignature(n)))
-		if !ok || string(n.Procedure.Signature) != member.Signature || n.Procedure.Result != member.Result || n.Procedure.Volatility != member.Volatility || n.Procedure.Strict != member.Strict {
+		if !ok ||
+			string(n.Procedure.Signature) != member.Signature ||
+			n.Procedure.Result != member.Result ||
+			n.Procedure.Volatility != member.Volatility ||
+			n.Procedure.Strict != member.Strict {
 			return false
 		}
 	case plan.CoercionExpr, plan.CollationExpr, plan.RowExpr, plan.FieldExpr,
@@ -107,7 +115,12 @@ func ClosedSequenceDefault(node expr.Expr) bool {
 	case plan.FieldExpr:
 		return ClosedSequenceDefault(n.Base)
 	case functions.SequenceCall:
-		if n.Name != "nextval" || n.Identity || len(n.Args) != 1 || n.Ref == (ids.ObjectRef{}) || n.ResultUsage().Type.ID() != sqltype.Int8 || n.Properties() != (expr.Properties{Volatility: expr.Volatile}) {
+		if n.Name != "nextval" ||
+			n.Identity ||
+			len(n.Args) != 1 ||
+			n.Ref == (ids.ObjectRef{}) ||
+			n.ResultUsage().Type.ID() != sqltype.Int8 ||
+			n.Properties() != (expr.Properties{Volatility: expr.Volatile}) {
 			return false
 		}
 		literal, ok := n.Args[0].(plan.LiteralExpr)
@@ -186,7 +199,18 @@ func ClosedTransactionTimeDefault(node expr.Expr) bool {
 		valid := true
 		plan.ExpressionChildren(node, func(child expr.Expr) { valid = valid && ClosedTransactionTimeDefault(child) })
 		return valid
-	case plan.CoercionExpr, plan.CollationExpr, plan.ComparisonExpr, plan.ArithmeticExpr, plan.BitwiseExpr, plan.LikeExpr, plan.NullTestExpr, plan.TruthTestExpr, plan.LogicalExpr, plan.DistinctExpr, plan.ConditionalExpr, plan.CaseExpr:
+	case plan.CoercionExpr,
+		plan.CollationExpr,
+		plan.ComparisonExpr,
+		plan.ArithmeticExpr,
+		plan.BitwiseExpr,
+		plan.LikeExpr,
+		plan.NullTestExpr,
+		plan.TruthTestExpr,
+		plan.LogicalExpr,
+		plan.DistinctExpr,
+		plan.ConditionalExpr,
+		plan.CaseExpr:
 		valid := true
 		plan.ExpressionChildren(node, func(child expr.Expr) { valid = valid && ClosedTransactionTimeDefault(child) })
 		return valid
@@ -245,7 +269,18 @@ func ClosedUUIDDefault(node expr.Expr) bool {
 		valid := true
 		plan.ExpressionChildren(node, func(child expr.Expr) { valid = valid && ClosedUUIDDefault(child) })
 		return valid
-	case plan.CoercionExpr, plan.CollationExpr, plan.ComparisonExpr, plan.ArithmeticExpr, plan.BitwiseExpr, plan.LikeExpr, plan.NullTestExpr, plan.TruthTestExpr, plan.LogicalExpr, plan.DistinctExpr, plan.ConditionalExpr, plan.CaseExpr:
+	case plan.CoercionExpr,
+		plan.CollationExpr,
+		plan.ComparisonExpr,
+		plan.ArithmeticExpr,
+		plan.BitwiseExpr,
+		plan.LikeExpr,
+		plan.NullTestExpr,
+		plan.TruthTestExpr,
+		plan.LogicalExpr,
+		plan.DistinctExpr,
+		plan.ConditionalExpr,
+		plan.CaseExpr:
 		valid := true
 		plan.ExpressionChildren(node, func(child expr.Expr) { valid = valid && ClosedUUIDDefault(child) })
 		return valid
@@ -270,7 +305,18 @@ func ValidInstalledUUIDOsspShape(n plan.InstalledUUIDOsspExpr) bool {
 		return false
 	}
 	member, selected := functions.UUIDOsspLookupSelector(n.Name)
-	if !selected || string(n.Procedure.Signature) != member.Signature || n.RoutineReference != n.Procedure || extension.UUIDOsspProviderOf(n.Procedure) != extension.StockUUIDOssp || n.Ref.Address != n.Procedure.Address() || n.Ref.Epoch == 0 || n.Name != member.Selector || n.Timestamp != nil || n.Addition != (sqltype.Arithmetic{}) || n.ResultUsage().Type == nil || n.ResultUsage().Type.ID() != sqltype.UUID || !n.ResultUsage().Valid() {
+	if !selected ||
+		string(n.Procedure.Signature) != member.Signature ||
+		n.RoutineReference != n.Procedure ||
+		extension.UUIDOsspProviderOf(n.Procedure) != extension.StockUUIDOssp ||
+		n.Ref.Address != n.Procedure.Address() ||
+		n.Ref.Epoch == 0 ||
+		n.Name != member.Selector ||
+		n.Timestamp != nil ||
+		n.Addition != (sqltype.Arithmetic{}) ||
+		n.ResultUsage().Type == nil ||
+		n.ResultUsage().Type.ID() != sqltype.UUID ||
+		!n.ResultUsage().Valid() {
 		return false
 	}
 	count := 0
@@ -320,7 +366,12 @@ func SQLRoutineDefaultClosure(node expr.Expr) (valid, containsSQL bool) {
 			return false, false
 		}
 	case plan.SQLRoutineExpr:
-		if n.Procedure == nil || n.Procedure.RoutineDefinition() == nil || n.Ref == (ids.ObjectRef{}) || n.Ref.Address != n.Procedure.Address() || n.Info.RoutineReference != n.Procedure || n.ValidateStoredProvider() != nil {
+		if n.Procedure == nil ||
+			n.Procedure.RoutineDefinition() == nil ||
+			n.Ref == (ids.ObjectRef{}) ||
+			n.Ref.Address != n.Procedure.Address() ||
+			n.Info.RoutineReference != n.Procedure ||
+			n.ValidateStoredProvider() != nil {
 			return false, false
 		}
 		containsSQL = true
@@ -330,7 +381,11 @@ func SQLRoutineDefaultClosure(node expr.Expr) (valid, containsSQL bool) {
 		plan.ConditionalExpr, plan.CaseExpr, plan.ScalarArrayComparisonExpr:
 	case expr.ClosureTransparent:
 	default:
-		return ClosedSequenceDefault(node) || ClosedUUIDDefault(node) || ClosedTransactionTimeDefault(node) || ClosedPgcryptoDefault(node) || ClosedSSLInfoDefault(node), false
+		return ClosedSequenceDefault(node) ||
+			ClosedUUIDDefault(node) ||
+			ClosedTransactionTimeDefault(node) ||
+			ClosedPgcryptoDefault(node) ||
+			ClosedSSLInfoDefault(node), false
 	}
 	valid = true
 	plan.ExpressionChildren(node, func(child expr.Expr) {
@@ -542,22 +597,60 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 // Validate provider-specific captured authority without assuming a dictionary.
 func ValidInstalledText(n plan.InstalledTextExpr) bool {
 	p := n.Procedure
-	if p == nil || n.RoutineReference != p || !n.ValidTypes() || n.Ref.Domain() == nil || n.Ref.Epoch == 0 || n.Ref.Address != p.Address() || n.Ref.Address.ClassID != ids.ProcedureClassID || n.Ref.Address.SubID != 0 || !p.Origin.Valid(p.Address()) || ids.OID(n.Usage.Type.ID()) != p.Result || p.Conversion.Name() != "" {
+	if p == nil ||
+		n.RoutineReference != p ||
+		!n.ValidTypes() ||
+		n.Ref.Domain() == nil ||
+		n.Ref.Epoch == 0 ||
+		n.Ref.Address != p.Address() ||
+		n.Ref.Address.ClassID != ids.ProcedureClassID ||
+		n.Ref.Address.SubID != 0 ||
+		!p.Origin.Valid(p.Address()) ||
+		ids.OID(n.Usage.Type.ID()) != p.Result ||
+		p.Conversion.Name() != "" {
 		return false
 	}
-	if p.RoutineKind != catalog.FunctionRoutine || p.SQL != nil || p.Builtin != nil || p.Foreign != nil || p.Host != nil || p.HostHandler != nil || p.HostConversion != nil || p.SecurityDefiner || p.Configuration != nil {
+	if p.RoutineKind != catalog.FunctionRoutine ||
+		p.SQL != nil ||
+		p.Builtin != nil ||
+		p.Foreign != nil ||
+		p.Host != nil ||
+		p.HostHandler != nil ||
+		p.HostConversion != nil ||
+		p.SecurityDefiner ||
+		p.Configuration != nil {
 		return false
 	}
 	canonical, ok := p.Origin.Installation.Declarations[p.Origin.Declaration].(*catalog.Procedure)
-	if !ok || canonical.Implementation != p.Implementation || canonical.Signature != p.Signature || canonical.Result != p.Result || canonical.Display != p.Display || canonical.Installed != p.Installed {
+	if !ok ||
+		canonical.Implementation != p.Implementation ||
+		canonical.Signature != p.Signature ||
+		canonical.Result != p.Result ||
+		canonical.Display != p.Display ||
+		canonical.Installed != p.Installed {
 		return false
 	}
 	if extension.FuzzystrmatchProviderOf(p) != nil {
-		return extension.FuzzystrmatchProviderOf(p) == extension.StockFuzzystrmatch && n.Function == "daitch_mokotoff" && n.Dictionary == nil && p.Signature == catalog.UnaccentTextSignature && p.Result == 1009 && p.Volatility == expr.Immutable && p.Strict && p.Dictionary == (ids.ObjectAddress{}) && n.Usage.Type.IsArray() && n.Usage.Type.Element() == n.Arg.ResultUsage().Type
+		return extension.FuzzystrmatchProviderOf(p) == extension.StockFuzzystrmatch &&
+			n.Function == "daitch_mokotoff" &&
+			n.Dictionary == nil &&
+			p.Signature == catalog.UnaccentTextSignature &&
+			p.Result == 1009 &&
+			p.Volatility == expr.Immutable &&
+			p.Strict &&
+			p.Dictionary == (ids.ObjectAddress{}) &&
+			n.Usage.Type.IsArray() &&
+			n.Usage.Type.Element() == n.Arg.ResultUsage().Type
 	}
 	signature := catalog.UnaccentTextSignature
 	if n.Dictionary != nil {
 		signature = catalog.UnaccentDictionarySignature
 	}
-	return extension.UnaccentProviderOf(p) == extension.StockUnaccent && n.Function == "unaccent" && p.Signature == signature && p.Result == 25 && p.Volatility == expr.Stable && p.Strict && n.Usage.Type == n.Arg.ResultUsage().Type
+	return extension.UnaccentProviderOf(p) == extension.StockUnaccent &&
+		n.Function == "unaccent" &&
+		p.Signature == signature &&
+		p.Result == 25 &&
+		p.Volatility == expr.Stable &&
+		p.Strict &&
+		n.Usage.Type == n.Arg.ResultUsage().Type
 }

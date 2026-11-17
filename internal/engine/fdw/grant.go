@@ -25,7 +25,13 @@ type GrantChange struct {
 // the plan's own earlier change. revision allocates each change's
 // definition revision. The changes come back in statement order; the
 // warnings raised before an error come back with it, to be emitted first.
-func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pending map[ids.ObjectAddress]catalog.Descriptor, revision func() (ids.DefinitionRevision, error)) ([]GrantChange, []sqlstate.Error, error) {
+func PlanGrant(
+	ctx context.Context,
+	view access.View,
+	s *parser.ObjectGrant,
+	pending map[ids.ObjectAddress]catalog.Descriptor,
+	revision func() (ids.DefinitionRevision, error),
+) ([]GrantChange, []sqlstate.Error, error) {
 	if s.Grantor != nil {
 		grantor, err := authorization.MembershipRole(view.Roles, view.State, *s.Grantor)
 		if err != nil {
@@ -83,7 +89,15 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 		} else if previous, ok := pending[d.Address()].(*catalog.ForeignObject); ok {
 			d = previous
 		}
-		source, available, er := authorization.ObjectGrantSource(ctx, d.Owner, d.ACL, authorization.ACLValue{}, principals, actor.Superuser, authorization.UsagePrivilege)
+		source, available, er := authorization.ObjectGrantSource(
+			ctx,
+			d.Owner,
+			d.ACL,
+			authorization.ACLValue{},
+			principals,
+			actor.Superuser,
+			authorization.UsagePrivilege,
+		)
 		if er != nil {
 			return nil, warnings, er
 		}
@@ -99,9 +113,24 @@ func PlanGrant(ctx context.Context, view access.View, s *parser.ObjectGrant, pen
 		baseline := d.ACL
 		if !baseline.Explicit {
 			// Materialize only ordinary owner USAGE; owner grant options remain implicit.
-			baseline = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Role: d.Owner}, Privileges: authorization.UsagePrivilege}}}
+			baseline = authorization.ACLValue{
+				Explicit: true,
+				Entries:  []authorization.ACLEntry{{Grantor: d.Owner, Grantee: authorization.ACLGrantee{Role: d.Owner}, Privileges: authorization.UsagePrivilege}},
+			}
 		}
-		acl, aclChanged, er := authorization.ChangeObjectACL(ctx, view.Roles, baseline, d.Owner, source, grantees, available, s.GrantOption, s.Revoke, s.OptionOnly, s.Cascade)
+		acl, aclChanged, er := authorization.ChangeObjectACL(
+			ctx,
+			view.Roles,
+			baseline,
+			d.Owner,
+			source,
+			grantees,
+			available,
+			s.GrantOption,
+			s.Revoke,
+			s.OptionOnly,
+			s.Cascade,
+		)
 		if er != nil {
 			return nil, warnings, er
 		}

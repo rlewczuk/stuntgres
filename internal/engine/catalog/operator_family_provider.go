@@ -9,7 +9,12 @@ type OperatorFamilyProvider struct{ Class ids.OID }
 
 func (p OperatorFamilyProvider) ClassID() ids.OID { return p.Class }
 func (p OperatorFamilyProvider) Validate(v Read, d Descriptor) error {
-	if d == nil || d.Address().ClassID != p.Class || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if d == nil ||
+		d.Address().ClassID != p.Class ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return fmt.Errorf("stuntgres: invalid operator family descriptor authority")
 	}
 	if err := ValidateExtensionMembership(v, d); err != nil {
@@ -51,11 +56,22 @@ func (p OperatorFamilyProvider) Validate(v Read, d Descriptor) error {
 		}
 	case *OperatorFamilyOperator:
 		f, ok := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: d.Family})
-		if !ok || f.Method != d.Method || d.Left == 0 || d.Right == 0 || d.Operator == 0 || d.Number <= 0 || d.Purpose != 's' && d.Purpose != 'o' || d.Purpose == 's' && d.SortFamily != 0 {
+		if !ok ||
+			f.Method != d.Method ||
+			d.Left == 0 ||
+			d.Right == 0 ||
+			d.Operator == 0 ||
+			d.Number <= 0 ||
+			d.Purpose != 's' && d.Purpose != 'o' ||
+			d.Purpose == 's' && d.SortFamily != 0 {
 			return fmt.Errorf("stuntgres: invalid operator family operator")
 		}
 		method, exists := v.AccessMethod(f.Method)
-		if !exists || p.Class != ids.AccessMethodOperatorClassID || (method.Native == BtreeAccessMethod || method.Native == BrinAccessMethod) && d.Number > 5 || (method.Native == HashAccessMethod || method.Native == BloomAccessMethod) && d.Number > 1 || d.Purpose == 'o' && (method.Native != GistAccessMethod && method.Native != SpgistAccessMethod || d.SortFamily == 0) {
+		if !exists ||
+			p.Class != ids.AccessMethodOperatorClassID ||
+			(method.Native == BtreeAccessMethod || method.Native == BrinAccessMethod) && d.Number > 5 ||
+			(method.Native == HashAccessMethod || method.Native == BloomAccessMethod) && d.Number > 1 ||
+			d.Purpose == 'o' && (method.Native != GistAccessMethod && method.Native != SpgistAccessMethod || d.SortFamily == 0) {
 			return fmt.Errorf("stuntgres: invalid family operator method")
 		}
 		if original, seeded := builtinFamilyOperatorsByOID[d.Address().ObjectID]; seeded {

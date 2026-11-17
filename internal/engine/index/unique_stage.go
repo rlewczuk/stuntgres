@@ -135,8 +135,26 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 		if err != nil {
 			return err
 		}
-		definition := &catalog.IndexDefinition{Method: catalog.BtreeMethod, MethodOID: 403, Parent: d.Address(), Unique: true, NullsNotDistinct: c.NullsNotDistinct, Constraint: UniqueBacking(c), Ready: true, Valid: true, Live: true}
-		idx := &catalog.Relation{ObjectAddress: c.Index, ObjectNamespace: d.Namespace(), ObjectName: c.Name, ObjectRevision: revision, Owner: d.Owner, RelationKind: catalog.IndexRelation, SQLIndex: definition}
+		definition := &catalog.IndexDefinition{
+			Method:           catalog.BtreeMethod,
+			MethodOID:        403,
+			Parent:           d.Address(),
+			Unique:           true,
+			NullsNotDistinct: c.NullsNotDistinct,
+			Constraint:       UniqueBacking(c),
+			Ready:            true,
+			Valid:            true,
+			Live:             true,
+		}
+		idx := &catalog.Relation{
+			ObjectAddress:   c.Index,
+			ObjectNamespace: d.Namespace(),
+			ObjectName:      c.Name,
+			ObjectRevision:  revision,
+			Owner:           d.Owner,
+			RelationKind:    catalog.IndexRelation,
+			SQLIndex:        definition,
+		}
 		if source := declarations[i-start].Source; source != nil {
 			// LIKE clones the actual key providers and presentation, not a
 			// freshly defaulted approximation or any source storage/root.
@@ -160,7 +178,11 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 						return err
 					}
 					derived := &catalog.DerivedIndexKey{Definition: node, Execution: execution, Attributes: d.Attributes}
-					if _, err := (stored.ScalarRenderer{ACLOutput: h.ACLOutput(h.StageBase()), Owner: d, Dependencies: &derived.Dependencies}).SQL(h.Context(), h.StageBase(), node); err != nil {
+					if _, err := (stored.ScalarRenderer{ACLOutput: h.ACLOutput(h.StageBase()), Owner: d, Dependencies: &derived.Dependencies}).SQL(
+						h.Context(),
+						h.StageBase(),
+						node,
+					); err != nil {
 						return err
 					}
 					key.Derived = derived

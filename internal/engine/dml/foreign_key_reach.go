@@ -13,7 +13,11 @@ import (
 // view, and the relation lock mode of each job's child and parent. Without a
 // foreign key touching a staged relation it returns no jobs and no modes.
 // The jobs are in catalog order; the caller sorts them.
-func ForeignKeyReach(view catalog.Read, rows map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes) ([]ForeignKeyJob, map[ids.ObjectRef]lock.Mode, error) {
+func ForeignKeyReach(
+	view catalog.Read,
+	rows map[ids.ObjectAddress][]storage.RowVersion,
+	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
+) ([]ForeignKeyJob, map[ids.ObjectRef]lock.Mode, error) {
 	relevant := false
 	for _, descriptor := range view.Descriptors() {
 		child, ok := descriptor.(*catalog.Relation)

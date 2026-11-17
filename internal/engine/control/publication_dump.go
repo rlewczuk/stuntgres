@@ -158,7 +158,13 @@ func (s *dumpScript) preparePublications(ctx context.Context) error {
 		if p.GeneratedColumns == 's' {
 			generated = "stored"
 		}
-		fmt.Fprintf(&b, " WITH (publish = '%s', publish_via_partition_root = %t, publish_generated_columns = %s);\n", strings.Join(actions, ", "), p.ViaRoot, generated)
+		fmt.Fprintf(
+			&b,
+			" WITH (publish = '%s', publish_via_partition_root = %t, publish_generated_columns = %s);\n",
+			strings.Join(actions, ", "),
+			p.ViaRoot,
+			generated,
+		)
 		tableNames, schemaNames := tables[p.Address()], schemas[p.Address()]
 		slices.Sort(tableNames)
 		slices.Sort(schemaNames)

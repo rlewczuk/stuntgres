@@ -37,7 +37,10 @@ func ValidateInstalledEarth(n plan.InstalledEarthExpr, view catalog.Read) error 
 	if !ok || result != n.ResultUsage().Type {
 		return fmt.Errorf("foreign stored earth result generation")
 	}
-	if extension.EarthdistanceProviderOf(proc) != extension.StockEarthdistance || symbol != n.Name() || string(proc.Signature) != n.Signature() || proc.Result != ids.OID(n.ResultUsage().Type.ID()) {
+	if extension.EarthdistanceProviderOf(proc) != extension.StockEarthdistance ||
+		symbol != n.Name() ||
+		string(proc.Signature) != n.Signature() ||
+		proc.Result != ids.OID(n.ResultUsage().Type.ID()) {
 		return fmt.Errorf("invalid stored earth routine")
 	}
 	ext, ok := catalog.OriginInstallation(proc)

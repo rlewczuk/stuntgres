@@ -75,7 +75,13 @@ func bindMutationCommand(binder *Binder, auth Authority, requiredRef ids.ObjectR
 			return b, err
 		}
 		if active {
-			return b, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`cannot execute MERGE on relation "%s"`, b.Relation.Name()), Detail: "MERGE is not supported for relations with rules."}
+			return b, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             fmt.Sprintf(`cannot execute MERGE on relation "%s"`, b.Relation.Name()),
+				Detail:              "MERGE is not supported for relations with rules.",
+			}
 		}
 	case *parser.Delete:
 		var err error

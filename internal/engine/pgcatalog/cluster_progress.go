@@ -118,7 +118,16 @@ func clusterProgressViewParts(pretty bool) []builtinViewPart {
 	text(",\n        CASE ")
 	field("s", "param2")
 	text("\n")
-	for i, label := range []string{"initializing", "seq scanning heap", "index scanning heap", "sorting tuples", "writing new heap", "swapping relation files", "rebuilding index", "performing final cleanup"} {
+	for i, label := range []string{
+		"initializing",
+		"seq scanning heap",
+		"index scanning heap",
+		"sorting tuples",
+		"writing new heap",
+		"swapping relation files",
+		"rebuilding index",
+		"performing final cleanup",
+	} {
 		text("            WHEN " + strconv.Itoa(i) + " THEN '" + label + "'::")
 		parts = append(parts, viewType("text"))
 		text("\n")

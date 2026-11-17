@@ -15,7 +15,12 @@ type DatetimeBinPlan struct {
 }
 
 func BindDatetimeBin(stride, input, result *Descriptor) (DatetimeBinPlan, error) {
-	if stride == nil || stride.ID() != Interval || input == nil || result == nil || input.ID() != result.ID() || (input.ID() != Timestamp && input.ID() != Timestamptz) {
+	if stride == nil ||
+		stride.ID() != Interval ||
+		input == nil ||
+		result == nil ||
+		input.ID() != result.ID() ||
+		(input.ID() != Timestamp && input.ID() != Timestamptz) {
 		return DatetimeBinPlan{}, fmt.Errorf("invalid datetime bin plan")
 	}
 	return DatetimeBinPlan{stride: stride, input: input, result: result}, nil

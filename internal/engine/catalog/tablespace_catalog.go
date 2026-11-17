@@ -21,7 +21,15 @@ var BuiltinTablespaces = [...]struct {
 // InstallBuiltinTablespaces installs BuiltinTablespaces.
 func InstallBuiltinTablespaces(state *State, owner authorization.PrincipalRef) {
 	for _, builtin := range BuiltinTablespaces {
-		installSeedDescriptor(state, &Tablespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: builtin.OID}, ObjectRevision: 1, ObjectName: builtin.Name, Owner: owner})
+		installSeedDescriptor(
+			state,
+			&Tablespace{
+				ObjectAddress:  ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: builtin.OID},
+				ObjectRevision: 1,
+				ObjectName:     builtin.Name,
+				Owner:          owner,
+			},
+		)
 	}
 }
 
@@ -56,7 +64,11 @@ func (TablespaceProvider) Validate(v Read, descriptor Descriptor) error {
 	for _, builtin := range BuiltinTablespaces {
 		valid = valid || d.Address().ObjectID == builtin.OID
 	}
-	if !valid || d.Address().ClassID != ids.TablespaceClassID || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !valid ||
+		d.Address().ClassID != ids.TablespaceClassID ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return fmt.Errorf("stuntgres: invalid tablespace descriptor")
 	}
 	return nil

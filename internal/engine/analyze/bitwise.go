@@ -77,7 +77,14 @@ func (b *Binder) finishBitwise(raw parser.OperatorExpr, left, right ComparisonOp
 		if len(raw.Args) == 2 {
 			signature = typeName(lt) + " " + catalog.ObjectNameText(raw.Name) + " " + typeName(rt)
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42725", Message: "operator is not unique: " + signature, Hint: "Could not choose a best candidate operator. You might need to add explicit type casts.", Position: strconv.Itoa(raw.Pos.Character)}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42725",
+			Message:             "operator is not unique: " + signature,
+			Hint:                "Could not choose a best candidate operator. You might need to add explicit type casts.",
+			Position:            strconv.Itoa(raw.Pos.Character),
+		}
 	}
 	var op sqltype.BitwiseOperator
 	switch name {

@@ -45,7 +45,8 @@ func uuidShiftTimestamp(us, remainder int64) (uint64, int64, error) {
 	return uint64(unix / 1000), unix%1000*1000 + remainder, nil
 }
 func uuidInfiniteInterval(months, days int32, micros int64) bool {
-	return months == math.MinInt32 && days == math.MinInt32 && micros == math.MinInt64 || months == math.MaxInt32 && days == math.MaxInt32 && micros == math.MaxInt64
+	return months == math.MinInt32 && days == math.MinInt32 && micros == math.MinInt64 ||
+		months == math.MaxInt32 && days == math.MaxInt32 && micros == math.MaxInt64
 }
 
 type UUIDGeneration struct {
@@ -191,7 +192,14 @@ func coerceUUIDShift(b argumentCoercer, argument Argument, target sqltype.Usage)
 }
 func NewUUIDGeneration(info expr.Info, name string, args []expr.Expr, timestamp *sqltype.Descriptor) (UUIDGeneration, error) {
 	if uuidOsspName(name) {
-		if timestamp != nil || len(args) != 2 || args[0] == nil || args[1] == nil || args[0].ResultUsage().Type == nil || args[1].ResultUsage().Type == nil || args[0].ResultUsage().Type.ID() != sqltype.UUID || args[1].ResultUsage().Type.ID() != sqltype.Text {
+		if timestamp != nil ||
+			len(args) != 2 ||
+			args[0] == nil ||
+			args[1] == nil ||
+			args[0].ResultUsage().Type == nil ||
+			args[1].ResultUsage().Type == nil ||
+			args[0].ResultUsage().Type.ID() != sqltype.UUID ||
+			args[1].ResultUsage().Type.ID() != sqltype.Text {
 			return UUIDGeneration{}, fmt.Errorf("stuntgres: invalid UUID namespace/name selector shape")
 		}
 	} else if name != "uuidv4" && name != "uuidv7" && name != "gen_random_uuid" && !uuidOsspTime(name) {
@@ -286,7 +294,12 @@ func (e UUIDGeneration) replayFault() error {
 		return err
 	}
 	_, constant := uuidOsspConstant(e.Name)
-	if e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.UUID || (!constant && !uuidOsspTime(e.Name) && e.Name != "uuidv7" && e.Name != "uuidv4" && e.Name != "gen_random_uuid") || len(e.Args) > 1 || len(e.Args) != 0 && e.Name != "uuidv7" || uuidOsspTime(e.Name) && e.Timestamp != nil {
+	if e.Usage.Type == nil ||
+		e.Usage.Type.ID() != sqltype.UUID ||
+		(!constant && !uuidOsspTime(e.Name) && e.Name != "uuidv7" && e.Name != "uuidv4" && e.Name != "gen_random_uuid") ||
+		len(e.Args) > 1 ||
+		len(e.Args) != 0 && e.Name != "uuidv7" ||
+		uuidOsspTime(e.Name) && e.Timestamp != nil {
 		return fmt.Errorf("stuntgres: invalid stored UUID generation signature")
 	}
 	if len(e.Args) != 0 && e.Args[0].ResultUsage().Type.ID() != sqltype.Interval {

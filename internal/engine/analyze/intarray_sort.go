@@ -51,6 +51,15 @@ func (b *Binder) bindSelectedIntarraySort(raw parser.FunctionExpr, selected sqlC
 	info.RoutineReference = procedure
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
 	b.dependency(ref, procedure.Revision())
-	node := functions.IntarraySort{Info: info, Args: args, Formals: formals, Operation: operation, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
+	node := functions.IntarraySort{
+		Info:      info,
+		Args:      args,
+		Formals:   formals,
+		Operation: operation,
+		Ref:       ref,
+		Member:    uint8(member),
+		Namespace: view.Get(procedure.Namespace()).Name(),
+		Name:      procedure.Name(),
+	}
 	return node, node.Validate()
 }

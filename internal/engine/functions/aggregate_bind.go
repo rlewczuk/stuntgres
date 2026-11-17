@@ -54,7 +54,11 @@ func domainTypeName(b AggregateBinder, operand Argument) (string, error) {
 // OVER: comparison operands and, within the argument limit, their type names;
 // then FILTER, which window aggregates analyze but do not keep; then the
 // argument limit.
-func windowAggregateOperands(b AggregateBinder, raw parser.AggregateExpr, typeName func(AggregateBinder, Argument) (string, error)) ([]Argument, []string, error) {
+func windowAggregateOperands(
+	b AggregateBinder,
+	raw parser.AggregateExpr,
+	typeName func(AggregateBinder, Argument) (string, error),
+) ([]Argument, []string, error) {
 	var small [2]Argument
 	var names [2]string
 	var operands []Argument

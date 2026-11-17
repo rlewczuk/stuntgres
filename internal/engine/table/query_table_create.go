@@ -33,7 +33,12 @@ func ValidateQueryTableOutputType(typ *sqltype.Descriptor) error {
 // projection of b, in column order: names, duplicates, system names,
 // pseudo-types, indeterminate collations and USAGE on user-defined types
 // (checked with env). bases are the type definitions the stage must observe.
-func QueryTableColumns(view access.View, env access.Environment, s *parser.CreateQueryTable, b analyze.Binding) (columns []catalog.Column, names map[string]int, bases []catalog.Descriptor, err error) {
+func QueryTableColumns(
+	view access.View,
+	env access.Environment,
+	s *parser.CreateQueryTable,
+	b analyze.Binding,
+) (columns []catalog.Column, names map[string]int, bases []catalog.Descriptor, err error) {
 	projection, ok := b.Query.Root.(*plan.ProjectNode)
 	if !ok {
 		return nil, nil, nil, errors.New("stuntgres: query table lacks final projection")
@@ -83,7 +88,13 @@ func QueryTableColumns(view access.View, env access.Environment, s *parser.Creat
 			return nil, nil, nil, err
 		}
 		if projection.Expressions[i].CollationIndeterminate() {
-			return nil, nil, nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: fmt.Sprintf(`no collation was derived for column "%s" with collatable type %s`, column.Name, typ.Name()), Hint: "Use the COLLATE clause to set the collation explicitly."}
+			return nil, nil, nil, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P22",
+				Message:             fmt.Sprintf(`no collation was derived for column "%s" with collatable type %s`, column.Name, typ.Name()),
+				Hint:                "Use the COLLATE clause to set the collation explicitly.",
+			}
 		}
 		if !column.Usage.Valid() {
 			return nil, nil, nil, errors.New("stuntgres: invalid query table usage")
@@ -116,7 +127,14 @@ func QueryTableColumns(view access.View, env access.Environment, s *parser.Creat
 func ValidateInitialTables(initial map[ids.ObjectAddress]*storage.Relation, staged func(ids.ObjectAddress) catalog.Descriptor, base catalog.Read) error {
 	for address, storage := range initial {
 		d, ok := staged(address).(*catalog.Relation)
-		if !ok || !d.RelationKind.Stored() || d.RelationKind == catalog.MaterializedViewRelation && !d.Populated || base.Get(address) != nil || storage == nil || len(storage.Versions) == 0 || storage.Ends != nil || storage.Generation != 0 {
+		if !ok ||
+			!d.RelationKind.Stored() ||
+			d.RelationKind == catalog.MaterializedViewRelation && !d.Populated ||
+			base.Get(address) != nil ||
+			storage == nil ||
+			len(storage.Versions) == 0 ||
+			storage.Ends != nil ||
+			storage.Generation != 0 {
 			return errors.New("stuntgres: invalid initial table storage")
 		}
 		for _, row := range storage.Versions {

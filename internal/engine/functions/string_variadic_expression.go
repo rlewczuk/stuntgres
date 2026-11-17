@@ -194,7 +194,9 @@ func resolveStringVariadicFirst(name string, source, text sqltype.Usage) stringV
 		base := source.Type.BaseType()
 		if base.IsEnum() || base.IsArray() {
 			selection.Stable = true
-		} else if base.ID() != sqltype.Float4 && base.ID() != sqltype.Float8 && (selection.CastPlanned && selection.Cast.SessionDependent() || !selection.CastPlanned && base.OutputSessionDependent()) {
+		} else if base.ID() != sqltype.Float4 &&
+			base.ID() != sqltype.Float8 &&
+			(selection.CastPlanned && selection.Cast.SessionDependent() || !selection.CastPlanned && base.OutputSessionDependent()) {
 			selection.Stable = true
 		}
 	} else if source.Type != text.Type {

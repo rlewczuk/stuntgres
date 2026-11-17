@@ -106,12 +106,29 @@ func StageCreateDictionary(h DictionaryHost, auth ddl.Authority, s *parser.Creat
 		}
 	}
 	view := h.AccessView(auth)
-	d := &catalog.TSDictionary{ObjectAddress: ids.ObjectAddress{ClassID: ids.TSDictionaryClassID}, ObjectNamespace: ns.Address, ObjectName: s.Name.Parts[len(s.Name.Parts)-1].Text, Template: tmpl.Address(), Owner: view.State.CurrentUser, Options: options, Runtime: runtime}
+	d := &catalog.TSDictionary{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.TSDictionaryClassID},
+		ObjectNamespace: ns.Address,
+		ObjectName:      s.Name.Parts[len(s.Name.Parts)-1].Text,
+		Template:        tmpl.Address(),
+		Owner:           view.State.CurrentUser,
+		Options:         options,
+		Runtime:         runtime,
+	}
 	if prepared, ok := h.(preparedDictionaryHost); ok && prepared.preparation.Thesaurus != nil {
 		d.NormalizerNamespace = prepared.preparation.Thesaurus.Normalizer.Namespace()
 	}
 	if h.Stage().LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_ts_dict_dictname_index"`, Detail: fmt.Sprintf("Key (dictname, dictnamespace)=(%s, %d) already exists.", d.Name(), ns.Address.ObjectID), Schema: "pg_catalog", Table: "pg_ts_dict", Constraint: "pg_ts_dict_dictname_index"}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "23505",
+			Message:             `duplicate key value violates unique constraint "pg_ts_dict_dictname_index"`,
+			Detail:              fmt.Sprintf("Key (dictname, dictnamespace)=(%s, %d) already exists.", d.Name(), ns.Address.ObjectID),
+			Schema:              "pg_catalog",
+			Table:               "pg_ts_dict",
+			Constraint:          "pg_ts_dict_dictname_index",
+		}
 	}
 	h.AddDomainBase(tmpl)
 	oid, err := h.AllocateOID()
@@ -182,7 +199,10 @@ func StageAlterDictionary(h DictionaryHost, auth ddl.Authority, s *parser.AlterD
 		return fmt.Errorf("stuntgres: invalid dictionary alteration")
 	}
 	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) && address != d.Address() {
-		return dictionaryError("42710", fmt.Sprintf(`text search dictionary "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
+		return dictionaryError(
+			"42710",
+			fmt.Sprintf(`text search dictionary "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()),
+		)
 	}
 	next.Options = slices.Clip(next.Options)
 	next.ObjectRevision, err = h.Revision()

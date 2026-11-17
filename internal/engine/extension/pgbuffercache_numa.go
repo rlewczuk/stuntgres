@@ -25,7 +25,25 @@ func (provider *PgBuffercacheProvider) stageNUMA(stage Stage, ext *catalog.Exten
 	if err != nil {
 		return err
 	}
-	p := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "pg_buffercache_numa_pages", RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2249, Volatility: expr.Volatile, Installed: pgBuffercacheDeclaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_buffercache_numa_pages", Binary: "$libdir/pg_buffercache", HasBinary: true}, Implementation: provider}
+	p := &catalog.Procedure{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid},
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  revision,
+		ObjectName:      "pg_buffercache_numa_pages",
+		RoutineKind:     catalog.FunctionRoutine,
+		Owner:           owner,
+		Result:          2249,
+		Volatility:      expr.Volatile,
+		Installed:       pgBuffercacheDeclaration,
+		Display: catalog.RoutineDisplay{
+			Language:  catalog.CRoutineLanguage,
+			Source:    "pg_buffercache_numa_pages",
+			Binary:    "$libdir/pg_buffercache",
+			HasBinary: true,
+		},
+		Implementation: provider,
+	}
 	if address := stage.LookupName(catalog.DescriptorNameKey(p)); address != (ids.ObjectAddress{}) {
 		previous, ok := stage.CurrentRead().Procedure(address)
 		if !ok {
@@ -45,16 +63,41 @@ func (provider *PgBuffercacheProvider) stageNUMA(stage Stage, ext *catalog.Exten
 			if !exists {
 				return fmt.Errorf("stuntgres: missing incumbent pg_buffercache function extension")
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf("function pg_buffercache_numa_pages() is already a member of extension %q", incumbent.Name()), Context: pgBuffercacheNUMAFunctionContext}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "55000",
+				Message:             fmt.Sprintf("function pg_buffercache_numa_pages() is already a member of extension %q", incumbent.Name()),
+				Context:             pgBuffercacheNUMAFunctionContext,
+			}
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "function pg_buffercache_numa_pages() is not a member of extension \"pg_buffercache\"", Detail: "An extension is not allowed to replace an object that it does not own.", Context: pgBuffercacheNUMAFunctionContext}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "55000",
+			Message:             "function pg_buffercache_numa_pages() is not a member of extension \"pg_buffercache\"",
+			Detail:              "An extension is not allowed to replace an object that it does not own.",
+			Context:             pgBuffercacheNUMAFunctionContext,
+		}
 	}
 	p.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 	if err != nil {
 		return err
 	}
 	monitor := stage.CurrentRead().CatalogOwner().Principals.Principal(3373)
-	p.ACL, _, err = authorization.ChangeObjectACL(context.Background(), stage.Roles(), p.ACL, owner, owner, []authorization.ACLGrantee{{Role: monitor}}, authorization.ExecutePrivilege, false, false, false, false)
+	p.ACL, _, err = authorization.ChangeObjectACL(
+		context.Background(),
+		stage.Roles(),
+		p.ACL,
+		owner,
+		owner,
+		[]authorization.ACLGrantee{{Role: monitor}},
+		authorization.ExecutePrivilege,
+		false,
+		false,
+		false,
+		false,
+	)
 	if err != nil {
 		return err
 	}
@@ -74,9 +117,20 @@ func pgBuffercacheNUMAView(all authorization.Privileges) consumerView {
 		definitions[i] = parser.FunctionColumnDefinition{Name: parser.Identifier{Text: name}, Type: parser.TypeName{Name: types[i]}}
 	}
 	call := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache_numa_pages"}}}}
-	from := &parser.AliasReference{Input: &parser.FunctionTable{Calls: []parser.FunctionExpr{call}}, Name: parser.Identifier{Text: "p"}, ColumnDefinitions: definitions}
-	view := &parser.CreateView{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache_numa"}}}, Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: from}}
-	return consumerView{Statement: view, InstallContext: pgBuffercacheNUMAViewContext, ACL: []consumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}}}
+	from := &parser.AliasReference{
+		Input:             &parser.FunctionTable{Calls: []parser.FunctionExpr{call}},
+		Name:              parser.Identifier{Text: "p"},
+		ColumnDefinitions: definitions,
+	}
+	view := &parser.CreateView{
+		Name:  parser.ObjectName{Parts: []parser.Identifier{{Text: "pg_buffercache_numa"}}},
+		Query: &parser.Select{Targets: []parser.Expr{parser.StarExpr{}}, From: from},
+	}
+	return consumerView{
+		Statement:      view,
+		InstallContext: pgBuffercacheNUMAViewContext,
+		ACL:            []consumerViewACL{{Public: true, Privileges: all, Revoke: true}, {Role: 3373, Privileges: authorization.SelectPrivilege}},
+	}
 }
 
 // PgBuffercacheKindOf accepts only the authenticated anonymous-record slots.

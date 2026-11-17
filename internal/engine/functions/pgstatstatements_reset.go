@@ -104,7 +104,12 @@ func bindPgStatStatementsReset(b Binder, raw parser.FunctionExpr) (expr.Expr, er
 	return routine.Attach(n)
 }
 
-func namedPgStatStatementsReset(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
+func namedPgStatStatementsReset(
+	b callTypeContext,
+	raw parser.FunctionExpr,
+	args []Argument,
+	declared []sqltype.Usage,
+) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	if raw.Variadic || !declaredTypes(declared, pgStatStatementsResetTypes[:]) {
 		return nil, nil, false
 	}

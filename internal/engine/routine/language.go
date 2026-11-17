@@ -81,7 +81,13 @@ func StageCreateLanguage(h DDLHost, auth ddl.Authority, s *parser.CreateLanguage
 	if !actor.Superuser {
 		return sqlstate.New("42501", "must be superuser to create custom procedural language")
 	}
-	d := &catalog.Language{ObjectAddress: ids.ObjectAddress{ClassID: ids.LanguageClassID}, ObjectName: s.Name.Text, Owner: view.State.CurrentUser, Procedural: true, Trusted: s.Trusted}
+	d := &catalog.Language{
+		ObjectAddress: ids.ObjectAddress{ClassID: ids.LanguageClassID},
+		ObjectName:    s.Name.Text,
+		Owner:         view.State.CurrentUser,
+		Procedural:    true,
+		Trusted:       s.Trusted,
+	}
 	// All SQL lookup/type checks precede duplicate detection and the native ABI
 	// boundary. Matching SQL signatures do not manufacture handler capabilities.
 	var handlers [3]*catalog.Procedure
@@ -259,7 +265,10 @@ func StageDropLanguage(h ddl.Host, auth ddl.Authority, s *parser.DropLanguage) e
 		d, err := languageTarget(h, auth, name.Text)
 		if err != nil {
 			if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42704" && s.IfExists {
-				h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: diagnostic.Message + ", skipping"})
+				h.EmitNotice(
+					session.LevelNotice,
+					sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: diagnostic.Message + ", skipping"},
+				)
 				continue
 			}
 			return err

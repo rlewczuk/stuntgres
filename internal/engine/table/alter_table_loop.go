@@ -137,7 +137,12 @@ func StoredReplacements(next *catalog.Relation, replacements []int32) []int32 {
 // DependencyTargets are the columns of relation whose dependents ALTER TABLE
 // observes: those dropped from old, TYPE-transformed, or with replaced
 // generations.
-func DependencyTargets(relation ids.ObjectAddress, old, next *catalog.Relation, transformations []index.ColumnTransformation, replacements []int32) []ids.ObjectAddress {
+func DependencyTargets(
+	relation ids.ObjectAddress,
+	old, next *catalog.Relation,
+	transformations []index.ColumnTransformation,
+	replacements []int32,
+) []ids.ObjectAddress {
 	var targets []ids.ObjectAddress
 	column := func(attribute int32) {
 		target := relation

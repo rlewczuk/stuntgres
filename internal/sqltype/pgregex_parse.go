@@ -27,7 +27,14 @@ type PGRegexMatch struct {
 func CompilePGRegex(ctx context.Context, pattern string, options PGRegexOptions, collation CollationRef) (*PGRegexProgram, error) {
 	return compilePGRegexBudget(ctx, pattern, options, collation, pgRegexMemoryLimit, false)
 }
-func compilePGRegexBudget(ctx context.Context, pattern string, options PGRegexOptions, collation CollationRef, limit int, validate bool) (*PGRegexProgram, error) {
+func compilePGRegexBudget(
+	ctx context.Context,
+	pattern string,
+	options PGRegexOptions,
+	collation CollationRef,
+	limit int,
+	validate bool,
+) (*PGRegexProgram, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -138,7 +145,15 @@ func compilePGRegexBudget(ctx context.Context, pattern string, options PGRegexOp
 			if err = p.compileClassRanges(&budget); err != nil {
 				return nil, err
 			}
-			budget.used = int(unsafe.Sizeof(PGRegexProgram{})) + len(pattern) + cap(p.code)*int(unsafe.Sizeof(pgRegexInst{})) + cap(p.classes)*int(unsafe.Sizeof(pgRegexClassEntry{})) + cap(p.classRanges)*int(unsafe.Sizeof(pgRegexRange{})) + cap(p.preferences)
+			budget.used = int(unsafe.Sizeof(PGRegexProgram{})) + len(pattern) + cap(p.code)*int(unsafe.Sizeof(pgRegexInst{})) + cap(p.classes)*int(
+				unsafe.Sizeof(pgRegexClassEntry{}),
+			) + cap(
+				p.classRanges,
+			)*int(
+				unsafe.Sizeof(pgRegexRange{}),
+			) + cap(
+				p.preferences,
+			)
 			budget.runtime = true
 			budget.work = nil
 			p.budget = budget

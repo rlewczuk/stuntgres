@@ -81,7 +81,14 @@ func (renderer *QueryRenderer) SelectQuerySQL(ctx context.Context, view catalog.
 	return renderer.selectQueryColumnsSQL(ctx, view, s, project, columns, false)
 }
 
-func (renderer *QueryRenderer) selectQueryBodyColumnsSQL(ctx context.Context, catalogView catalog.Read, s *parser.Select, project *plan.ProjectNode, columns []catalog.Column, setOperand bool) (string, error) {
+func (renderer *QueryRenderer) selectQueryBodyColumnsSQL(
+	ctx context.Context,
+	catalogView catalog.Read,
+	s *parser.Select,
+	project *plan.ProjectNode,
+	columns []catalog.Column,
+	setOperand bool,
+) (string, error) {
 	if project == nil {
 		return "", fmt.Errorf("stuntgres: missing frozen query frame")
 	}
@@ -101,13 +108,20 @@ func (renderer *QueryRenderer) selectQueryBodyColumnsSQL(ctx context.Context, ca
 	presentation := renderer.Presentation
 	presentation.Columns = columns
 	simpleFrom := s.From
-	if alias, ok := simpleFrom.(*parser.AliasReference); ok && presentation.Deparse && !setOperand && (!presentation.Rule || renderer.RewriteInquiry && renderer.RewriteRelation == nil && renderer.depth == 1) {
+	if alias, ok := simpleFrom.(*parser.AliasReference); ok &&
+		presentation.Deparse &&
+		!setOperand &&
+		(!presentation.Rule || renderer.RewriteInquiry && renderer.RewriteRelation == nil && renderer.depth == 1) {
 		// A sole table still needs no column qualification when it has an
 		// explicit alias. Portable replay keeps its positional bridge.
 		simpleFrom = alias.Input
 	}
 	_, renderer.simple = simpleFrom.(*parser.TableReference)
-	renderer.simple = renderer.simple && (!presentation.Rule || renderer.RewriteInquiry && renderer.RewriteRelation == nil && renderer.depth == 1) && !presentation.RoutineDeclaration && (presentation.Deparse || renderer.CurrentNames) && !renderer.renderFrames[project.Frame].correlated
+	renderer.simple = renderer.simple &&
+		(!presentation.Rule || renderer.RewriteInquiry && renderer.RewriteRelation == nil && renderer.depth == 1) &&
+		!presentation.RoutineDeclaration &&
+		(presentation.Deparse || renderer.CurrentNames) &&
+		!renderer.renderFrames[project.Frame].correlated
 	if table, ok := simpleFrom.(*parser.TableReference); ok && ViewCTETable(analyze.ViewFromRoot(project), table) != nil {
 		renderer.simple = false
 	}
@@ -485,7 +499,14 @@ func viewSetOperandParentheses(s *parser.Select) bool {
 		s.Values != nil && (s.Values.Order != nil || s.Values.Bounds != nil)
 }
 
-func (renderer *QueryRenderer) selectQueryTailSQL(ctx context.Context, catalog catalog.Read, s *parser.Select, text string, presentation Presentation, setOperand bool) (string, error) {
+func (renderer *QueryRenderer) selectQueryTailSQL(
+	ctx context.Context,
+	catalog catalog.Read,
+	s *parser.Select,
+	text string,
+	presentation Presentation,
+	setOperand bool,
+) (string, error) {
 	clause := " "
 	if presentation.Deparse {
 		clause = presentation.line(2)
@@ -727,7 +748,9 @@ func (v *QueryRenderer) columnSQL(ctx context.Context, catalog catalog.Read, pat
 	// Only local simple-source keys need extra qualification to distinguish
 	// source attributes from output labels. Correlated frames retain their
 	// qualified lexical slots, and an explicit alias hides the relation name.
-	if column.Frame == path.Query && v.simple && (path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewDistinctOnLiteral) {
+	if column.Frame == path.Query &&
+		v.simple &&
+		(path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewDistinctOnLiteral) {
 		text, err := v.SlotSQL(ctx, catalog, root, column.Slot)
 		if err != nil {
 			return "", err
@@ -740,7 +763,14 @@ func (v *QueryRenderer) columnSQL(ctx context.Context, catalog catalog.Read, pat
 	return v.SlotSQL(ctx, catalog, root, column.Slot)
 }
 
-func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog.Read, raw parser.Expr, path analyze.ViewLiteralPath, ordinal *int, parent DeparseParent) (string, error) {
+func (v *QueryRenderer) ExpressionSQLAt(
+	ctx context.Context,
+	catalogView catalog.Read,
+	raw parser.Expr,
+	path analyze.ViewLiteralPath,
+	ordinal *int,
+	parent DeparseParent,
+) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -764,7 +794,13 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 		_, identity := v.sequenceRefs[raw.SourcePosition().Offset]
 		if v.Presentation.Deparse || literal.ResultUsage().Type.BaseType().ID() != sqltype.Regclass || !identity {
 			if v.Presentation.Deparse {
-				r := Deparser{Catalog: catalogView, Pretty: v.Presentation.Pretty, Path: v.Presentation.Path, Output: v.Presentation.Output, NonstandardStrings: v.Presentation.NonstandardStrings}
+				r := Deparser{
+					Catalog:            catalogView,
+					Pretty:             v.Presentation.Pretty,
+					Path:               v.Presentation.Path,
+					Output:             v.Presentation.Output,
+					NonstandardStrings: v.Presentation.NonstandardStrings,
+				}
 				return r.SQL(ctx, literal, DeparseParent{})
 			}
 			return regobj.Literal(ctx, catalogView, literal)
@@ -823,7 +859,10 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				simple = v.Presentation.Pretty && parent.functionArgument
 			case parser.FunctionExpr:
 				call := expr.(parser.FunctionExpr)
-				simple = len(call.Name.Parts) != 0 && (parser.ArrayTransformFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) || parser.ArraySearchFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) || parser.ArrayInspectFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text))
+				simple = len(call.Name.Parts) != 0 &&
+					(parser.ArrayTransformFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) ||
+						parser.ArraySearchFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) ||
+						parser.ArrayInspectFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text))
 			}
 			return r.cast(text, usage, simple)
 		}
@@ -843,10 +882,14 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			return "", err
 		}
 		providerProcedure = procedure
-		providerCall = procedure.Builtin == nil || procedure.Name() != procedure.Builtin.Identity.Name || procedure.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
+		providerCall = procedure.Builtin == nil ||
+			procedure.Name() != procedure.Builtin.Identity.Name ||
+			procedure.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 		// A recipe may have been captured while the builtin had another public
 		// label, then restored to its released label. Do not replay that old alias.
-		if call.Syntax == parser.OrdinaryFunctionSyntax && (call.Name.Parts[len(call.Name.Parts)-1].Text != call.StoredProviderSymbol || len(call.Name.Parts) > 1 && call.Name.Parts[len(call.Name.Parts)-2].Text != "pg_catalog") {
+		if call.Syntax == parser.OrdinaryFunctionSyntax &&
+			(call.Name.Parts[len(call.Name.Parts)-1].Text != call.StoredProviderSymbol ||
+				len(call.Name.Parts) > 1 && call.Name.Parts[len(call.Name.Parts)-2].Text != "pg_catalog") {
 			providerCall = true
 		}
 	}
@@ -1047,7 +1090,12 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			name := catalog.QuoteIdentifier(catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
 			return sqltype.QuoteLiteral(name), nil
 		}
-		if (path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewDistinctOnLiteral || path.Clause == analyze.ViewValuesOrderLiteral) && path.Node == 0 && e.Value.Kind == parser.IntegerValue {
+		if (path.Clause == analyze.ViewGroupLiteral ||
+			path.Clause == analyze.ViewOrderLiteral ||
+			path.Clause == analyze.ViewDistinctOnLiteral ||
+			path.Clause == analyze.ViewValuesOrderLiteral) &&
+			path.Node == 0 &&
+			e.Value.Kind == parser.IntegerValue {
 			return strconv.FormatInt(e.Value.Integer, 10), nil
 		}
 		return "", fmt.Errorf("stuntgres: missing analyzed view literal")
@@ -1121,7 +1169,15 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			if literal, ok := v.literals[literalPath]; ok && sqltype.IsSnapshot(literal.ResultUsage().Type.ID()) {
 				return text, nil
 			}
-			if literal, ok := v.literals[literalPath]; ok && (sqltype.IsOperatorAlias(literal.ResultUsage().Type.ID()) || sqltype.IsRegTS(literal.ResultUsage().Type.ID()) || sqltype.IsTransactionIdentifier(literal.ResultUsage().Type.ID()) || literal.ResultUsage().Type.ID() == sqltype.Oid || literal.ResultUsage().Type.ID() == sqltype.Name || literal.ResultUsage().Type.ID() == sqltype.Money || (literal.ResultUsage().Type.ID() == sqltype.Regtype || sqltype.IsRegObjectAlias(literal.ResultUsage().Type.ID())) && rawLiteral.Value.Kind == parser.StringValue) {
+			if literal, ok := v.literals[literalPath]; ok &&
+				(sqltype.IsOperatorAlias(literal.ResultUsage().Type.ID()) ||
+					sqltype.IsRegTS(literal.ResultUsage().Type.ID()) ||
+					sqltype.IsTransactionIdentifier(literal.ResultUsage().Type.ID()) ||
+					literal.ResultUsage().Type.ID() == sqltype.Oid ||
+					literal.ResultUsage().Type.ID() == sqltype.Name ||
+					literal.ResultUsage().Type.ID() == sqltype.Money ||
+					(literal.ResultUsage().Type.ID() == sqltype.Regtype || sqltype.IsRegObjectAlias(literal.ResultUsage().Type.ID())) &&
+						rawLiteral.Value.Kind == parser.StringValue) {
 				// Operator and text-search aliases own their NULL/string casts.
 				// REGTYPE and collation/namespace aliases need the source cast for NULL.
 				return text, nil
@@ -1155,7 +1211,14 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				}
 			}
 		}
-		if !v.Presentation.Deparse && (usage.Type.BaseType().ID() == sqltype.Path || usage.Type.BaseType().ID() == sqltype.Point || usage.Type.BaseType().ID() == sqltype.Line || usage.Type.BaseType().ID() == sqltype.Lseg || usage.Type.BaseType().ID() == sqltype.Polygon || usage.Type.BaseType().ID() == sqltype.Box || usage.Type.BaseType().ID() == sqltype.Circle) {
+		if !v.Presentation.Deparse &&
+			(usage.Type.BaseType().ID() == sqltype.Path ||
+				usage.Type.BaseType().ID() == sqltype.Point ||
+				usage.Type.BaseType().ID() == sqltype.Line ||
+				usage.Type.BaseType().ID() == sqltype.Lseg ||
+				usage.Type.BaseType().ID() == sqltype.Polygon ||
+				usage.Type.BaseType().ID() == sqltype.Box ||
+				usage.Type.BaseType().ID() == sqltype.Circle) {
 			switch e.Child.(type) {
 			case parser.LiteralExpr, parser.TypedLiteralExpr:
 				if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage {
@@ -1166,7 +1229,24 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				}
 			}
 		}
-		if !v.Presentation.Deparse && !usage.Type.IsDomain() && (usage.Type.IsArray() || usage.Type.IsEnum() || usage.Type.IsComposite() || usage.Type.IsCube() || usage.Type.IsHstore() || usage.Type.IsLtree() || usage.Type.IsLquery() || usage.Type.IsLtxtquery() || usage.Type.IsISN() || usage.Type.ID() == sqltype.Macaddr || usage.Type.ID() == sqltype.Macaddr8 || usage.Type.ID() == sqltype.JSON || usage.Type.ID() == sqltype.JSONB || usage.Type.ID() == sqltype.JSONPath || usage.Type.ID() == sqltype.PgLSN || sqltype.IsFTS(usage.Type.ID())) {
+		if !v.Presentation.Deparse &&
+			!usage.Type.IsDomain() &&
+			(usage.Type.IsArray() ||
+				usage.Type.IsEnum() ||
+				usage.Type.IsComposite() ||
+				usage.Type.IsCube() ||
+				usage.Type.IsHstore() ||
+				usage.Type.IsLtree() ||
+				usage.Type.IsLquery() ||
+				usage.Type.IsLtxtquery() ||
+				usage.Type.IsISN() ||
+				usage.Type.ID() == sqltype.Macaddr ||
+				usage.Type.ID() == sqltype.Macaddr8 ||
+				usage.Type.ID() == sqltype.JSON ||
+				usage.Type.ID() == sqltype.JSONB ||
+				usage.Type.ID() == sqltype.JSONPath ||
+				usage.Type.ID() == sqltype.PgLSN ||
+				sqltype.IsFTS(usage.Type.ID())) {
 			switch e.Child.(type) {
 			case parser.LiteralExpr, parser.TypedLiteralExpr:
 				if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage {
@@ -1186,7 +1266,9 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				return text, nil
 			}
 		}
-		if !v.Presentation.Deparse && (usage.Type.IsArray() || usage.Type.IsDomain()) && (usage.Type.ContainsRegclass() || usage.Type.ContainsRegrole() || usage.Type.ContainsRegObject()) {
+		if !v.Presentation.Deparse &&
+			(usage.Type.IsArray() || usage.Type.IsDomain()) &&
+			(usage.Type.ContainsRegclass() || usage.Type.ContainsRegrole() || usage.Type.ContainsRegObject()) {
 			if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage {
 				// The captured datum already supplies its exact owning typed cast.
 				// Rewrapping it would add another source cast on every replay.
@@ -1211,7 +1293,12 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			simpleSleepCall := false
 			if call, ok := e.Child.(parser.FunctionExpr); ok {
 				name := call.Name.Parts[len(call.Name.Parts)-1].Text
-				simpleSleepCall = name == "pg_sleep" || name == "pg_sleep_for" || name == "pg_sleep_until" || parser.ArrayTransformFunctionName(name) || parser.ArraySearchFunctionName(name) || parser.ArrayInspectFunctionName(name)
+				simpleSleepCall = name == "pg_sleep" ||
+					name == "pg_sleep_for" ||
+					name == "pg_sleep_until" ||
+					parser.ArrayTransformFunctionName(name) ||
+					parser.ArraySearchFunctionName(name) ||
+					parser.ArrayInspectFunctionName(name)
 			}
 			return r.cast(text, usage, simpleColumn || simpleLiteral || simpleSleepCall || v.Presentation.Pretty && parent.functionArgument && nestedCast)
 		}
@@ -1350,7 +1437,18 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				return "", err
 			}
 		}
-		operators := []string{"IS NULL", "IS NOT NULL", "IS TRUE", "IS NOT TRUE", "IS FALSE", "IS NOT FALSE", "IS UNKNOWN", "IS NOT UNKNOWN", "IS DISTINCT FROM", "IS NOT DISTINCT FROM"}
+		operators := []string{
+			"IS NULL",
+			"IS NOT NULL",
+			"IS TRUE",
+			"IS NOT TRUE",
+			"IS FALSE",
+			"IS NOT FALSE",
+			"IS UNKNOWN",
+			"IS NOT UNKNOWN",
+			"IS DISTINCT FROM",
+			"IS NOT DISTINCT FROM",
+		}
 		text := left + " " + operators[e.Kind]
 		if e.Right != nil {
 			right := "NULL"
@@ -1508,7 +1606,12 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			// SQL/JSON constructors retain their grammar independently of the
 			// checked implementation's mutable name. Ordinary aggregate calls
 			// still follow the current qualified callable name.
-			if e.JSON == nil && (procedure.Builtin == nil || procedure.Name() != procedure.Builtin.Identity.Name || procedure.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) || e.Name != e.StoredProviderSymbol || e.Schema != nil && e.Schema.Text != "pg_catalog") {
+			if e.JSON == nil &&
+				(procedure.Builtin == nil ||
+					procedure.Name() != procedure.Builtin.Identity.Name ||
+					procedure.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
+					e.Name != e.StoredProviderSymbol ||
+					e.Schema != nil && e.Schema.Text != "pg_catalog") {
 				name, err = v.providerProcedureName(catalogView, procedure)
 				if err != nil {
 					return "", err
@@ -1975,7 +2078,39 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 			}
 			return functionName + "(" + strings.Join(parts, ", ") + ")", nil
 		}
-		if name == "pg_wal_lsn_diff" || name == "pg_logical_emit_message" || name == "pg_promote" || name == "pg_backup_start" || name == "pg_backup_stop" || name == "pg_restore_relation_stats" || name == "pg_clear_relation_stats" || name == "pg_restore_attribute_stats" || name == "pg_clear_attribute_stats" || name == "pg_create_physical_replication_slot" || name == "pg_create_logical_replication_slot" || name == "pg_drop_replication_slot" || name == "pg_copy_physical_replication_slot" || name == "pg_copy_logical_replication_slot" || name == "pg_replication_slot_advance" || name == "pg_wal_summary_contents" || parser.ACLValueFunctionName(name) || parser.ObjectAddressFunctionName(name) || parser.RegexpFunctionName(name) || name == "pg_get_acl" || name == "make_date" || name == "make_time" || name == "make_timestamp" || name == "make_timestamptz" || name == "make_interval" || name == "json_strip_nulls" || name == "jsonb_strip_nulls" || parser.JSONBSetFunctionName(name) || parser.JSONBPathQueryFunctionName(name) || name == "json_extract_path" || name == "json_extract_path_text" || name == "jsonb_extract_path" || name == "jsonb_extract_path_text" {
+		if name == "pg_wal_lsn_diff" ||
+			name == "pg_logical_emit_message" ||
+			name == "pg_promote" ||
+			name == "pg_backup_start" ||
+			name == "pg_backup_stop" ||
+			name == "pg_restore_relation_stats" ||
+			name == "pg_clear_relation_stats" ||
+			name == "pg_restore_attribute_stats" ||
+			name == "pg_clear_attribute_stats" ||
+			name == "pg_create_physical_replication_slot" ||
+			name == "pg_create_logical_replication_slot" ||
+			name == "pg_drop_replication_slot" ||
+			name == "pg_copy_physical_replication_slot" ||
+			name == "pg_copy_logical_replication_slot" ||
+			name == "pg_replication_slot_advance" ||
+			name == "pg_wal_summary_contents" ||
+			parser.ACLValueFunctionName(name) ||
+			parser.ObjectAddressFunctionName(name) ||
+			parser.RegexpFunctionName(name) ||
+			name == "pg_get_acl" ||
+			name == "make_date" ||
+			name == "make_time" ||
+			name == "make_timestamp" ||
+			name == "make_timestamptz" ||
+			name == "make_interval" ||
+			name == "json_strip_nulls" ||
+			name == "jsonb_strip_nulls" ||
+			parser.JSONBSetFunctionName(name) ||
+			parser.JSONBPathQueryFunctionName(name) ||
+			name == "json_extract_path" ||
+			name == "json_extract_path_text" ||
+			name == "jsonb_extract_path" ||
+			name == "jsonb_extract_path_text" {
 			functionName, identifier := "pg_catalog."+name, catalog.QuoteIdentifier
 			if v.Presentation.Deparse {
 				functionName, identifier = v.Presentation.identifier(name), v.Presentation.identifier
@@ -1989,7 +2124,18 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				if len(e.ArgNames) > i && e.ArgNames[i].Text != "" {
 					text = identifier(e.ArgNames[i].Text) + " => " + text
 				}
-				if (name == "pg_restore_relation_stats" || name == "pg_restore_attribute_stats" || parser.JSONBSetFunctionName(name) || parser.JSONBPathQueryFunctionName(name) || name == "json_strip_nulls" || name == "jsonb_strip_nulls" || name == "json_extract_path" || name == "json_extract_path_text" || name == "jsonb_extract_path" || name == "jsonb_extract_path_text") && e.Variadic && i == len(e.Args)-1 {
+				if (name == "pg_restore_relation_stats" ||
+					name == "pg_restore_attribute_stats" ||
+					parser.JSONBSetFunctionName(name) ||
+					parser.JSONBPathQueryFunctionName(name) ||
+					name == "json_strip_nulls" ||
+					name == "jsonb_strip_nulls" ||
+					name == "json_extract_path" ||
+					name == "json_extract_path_text" ||
+					name == "jsonb_extract_path" ||
+					name == "jsonb_extract_path_text") &&
+					e.Variadic &&
+					i == len(e.Args)-1 {
 					text = "VARIADIC " + text
 				}
 				parts[i] = text
@@ -2021,17 +2167,62 @@ func (v *QueryRenderer) ExpressionSQLAt(ctx context.Context, catalogView catalog
 				functionName = v.Presentation.identifier(name)
 			}
 			return functionName + "(" + text + ")", err
-		case "num_nulls", "num_nonnulls", "convert", "convert_from", "convert_to", "encode", "decode", "lpad", "rpad", "repeat", "reverse", "ascii", "chr", "to_ascii", "unistr", "unicode_assigned", "bit_count", "get_bit", "get_byte", "set_bit", "set_byte":
+		case "num_nulls",
+			"num_nonnulls",
+			"convert",
+			"convert_from",
+			"convert_to",
+			"encode",
+			"decode",
+			"lpad",
+			"rpad",
+			"repeat",
+			"reverse",
+			"ascii",
+			"chr",
+			"to_ascii",
+			"unistr",
+			"unicode_assigned",
+			"bit_count",
+			"get_bit",
+			"get_byte",
+			"set_bit",
+			"set_byte":
 			if v.Presentation.Deparse {
 				return name + "(" + text + ")", err
 			}
 			return "pg_catalog." + name + "(" + text + ")", err
-		case "btrim", "ltrim", "rtrim", "normalize", "is_normalized", "lower", "upper", "casefold", "initcap", "bit_length", "char_length", "character_length", "length", "octet_length", "strpos", "overlay", "replace", "translate", "starts_with":
+		case "btrim",
+			"ltrim",
+			"rtrim",
+			"normalize",
+			"is_normalized",
+			"lower",
+			"upper",
+			"casefold",
+			"initcap",
+			"bit_length",
+			"char_length",
+			"character_length",
+			"length",
+			"octet_length",
+			"strpos",
+			"overlay",
+			"replace",
+			"translate",
+			"starts_with":
 			return "pg_catalog." + name + "(" + text + ")", err
 		case "isempty", "lower_inc", "upper_inc", "lower_inf", "upper_inf", "range_merge":
 			return "pg_catalog." + name + "(" + text + ")", err
 		}
-		if name == "generate_series" || name == "generate_subscripts" || functions.StringVariadicFunctionName(name) || name == "format" || name == "json_object" || name == "jsonb_object" || parser.JSONFunctionName(name) || functions.JSONCreateKind(name) != 0 {
+		if name == "generate_series" ||
+			name == "generate_subscripts" ||
+			functions.StringVariadicFunctionName(name) ||
+			name == "format" ||
+			name == "json_object" ||
+			name == "jsonb_object" ||
+			parser.JSONFunctionName(name) ||
+			functions.JSONCreateKind(name) != 0 {
 			functionName := "pg_catalog." + name
 			if v.Presentation.Deparse {
 				functionName = v.Presentation.identifier(name)

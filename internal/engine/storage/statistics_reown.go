@@ -13,7 +13,13 @@ import (
 // ReownRetainedExtendedStatistics is called only for genuine destination TEMP
 // retention. Typed replay, not Retag or imported OID matches, remints changed
 // usages. All fallible work precedes the caller's atomic replacement boundary.
-func ReownRetainedExtendedStatistics(ctx context.Context, fact *ExtendedStatistics, definition *catalog.Statistics, read catalog.Read, source, destination StatisticsSnapshotCodec) (*ExtendedStatistics, error) {
+func ReownRetainedExtendedStatistics(
+	ctx context.Context,
+	fact *ExtendedStatistics,
+	definition *catalog.Statistics,
+	read catalog.Read,
+	source, destination StatisticsSnapshotCodec,
+) (*ExtendedStatistics, error) {
 	relation, ok := read.Relation(definition.Relation.Address)
 	if !ok || fact.Selection != definition.Selection || fact.ExpressionLen() != definition.Expressions.Len() {
 		return nil, fmt.Errorf("stuntgres: incompatible retained statistics")

@@ -135,7 +135,15 @@ func (x LargeObjectCall) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 	}
 	r := LargeObjectRequest{Name: x.Name, Length: -1}
-	if x.Name == "lo_close" || x.Name == "loread" || x.Name == "lowrite" || x.Name == "lo_truncate" || x.Name == "lo_truncate64" || x.Name == "lo_lseek" || x.Name == "lo_lseek64" || x.Name == "lo_tell" || x.Name == "lo_tell64" {
+	if x.Name == "lo_close" ||
+		x.Name == "loread" ||
+		x.Name == "lowrite" ||
+		x.Name == "lo_truncate" ||
+		x.Name == "lo_truncate64" ||
+		x.Name == "lo_lseek" ||
+		x.Name == "lo_lseek64" ||
+		x.Name == "lo_tell" ||
+		x.Name == "lo_tell64" {
 		fd, err := values[0].Integer()
 		if err != nil {
 			return sqltype.Value{}, err

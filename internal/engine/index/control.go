@@ -237,7 +237,11 @@ func DefinitionSQL(ctx context.Context, view catalog.Read, index *catalog.Relati
 		if presentation.Dump {
 			text, err = (stored.ScalarRenderer{Owner: parent}).SQL(ctx, view, predicate.Definition)
 		} else {
-			text, err = (stored.Deparser{Catalog: view, Relation: parent, Pretty: presentation.Pretty, Path: presentation.Path, Output: presentation.Output}).SQL(ctx, predicate.Definition, stored.DeparseParent{})
+			text, err = (stored.Deparser{Catalog: view, Relation: parent, Pretty: presentation.Pretty, Path: presentation.Path, Output: presentation.Output}).SQL(
+				ctx,
+				predicate.Definition,
+				stored.DeparseParent{},
+			)
 		}
 		if err != nil {
 			return "", err
@@ -309,7 +313,13 @@ func PGIndexFunctionExpression(node expr.Expr) bool {
 // the existing TYPE-buffer function grammar, and the decoration reconstruction
 // owner. Return the classified column/expression usage, not its type default:
 // PostgreSQL compares full-key collation with that usage. Dump stays canonical.
-func compactIndexKeySQL(ctx context.Context, view catalog.Read, parent *catalog.Relation, key catalog.IndexKey, presentation Presentation) (string, bool, sqltype.Usage, error) {
+func compactIndexKeySQL(
+	ctx context.Context,
+	view catalog.Read,
+	parent *catalog.Relation,
+	key catalog.IndexKey,
+	presentation Presentation,
+) (string, bool, sqltype.Usage, error) {
 	if presentation.Reconstruct && key.Derived != nil {
 		node := key.Derived.Definition
 		text, err := (stored.Deparser{Catalog: view, Relation: parent, Path: presentation.Path, Output: presentation.Output}).SQL(ctx, node, stored.DeparseParent{})
@@ -327,7 +337,11 @@ func compactIndexKeySQL(ctx context.Context, view catalog.Read, parent *catalog.
 		text, err := (stored.Deparser{Output: presentation.Output}).Attribute(parent, attribute)
 		return text, false, usage, err
 	}
-	text, err := (stored.Deparser{Catalog: view, Relation: parent, Pretty: presentation.Pretty, Path: presentation.Path, Output: presentation.Output}).SQL(ctx, node, stored.DeparseParent{})
+	text, err := (stored.Deparser{Catalog: view, Relation: parent, Pretty: presentation.Pretty, Path: presentation.Path, Output: presentation.Output}).SQL(
+		ctx,
+		node,
+		stored.DeparseParent{},
+	)
 	if err != nil {
 		return "", false, sqltype.Usage{}, err
 	}

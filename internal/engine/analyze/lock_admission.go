@@ -88,7 +88,11 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 		named       bool
 	}
 	indices := make(map[*parser.TableReference]int)
-	_ = parser.VisitQuerySources(&parser.Select{From: from}, nil, func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil })
+	_ = parser.VisitQuerySources(
+		&parser.Select{From: from},
+		nil,
+		func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil },
+	)
 	marks := make([]plan.RowMark, len(indices))
 	var targets []target
 	var visit func(parser.FromItem, string)
@@ -252,7 +256,10 @@ func RowLockMode(clause string) lock.Mode {
 
 // NewLockAdmission computes the admission of statement and returns it with
 // its locked table occurrences and SELECT levels in admission order.
-func NewLockAdmission(statement parser.Statement, lookup func(string) (plan.NamedRelation, bool)) (LockAdmission, []*parser.TableReference, []*parser.Select, error) {
+func NewLockAdmission(
+	statement parser.Statement,
+	lookup func(string) (plan.NamedRelation, bool),
+) (LockAdmission, []*parser.TableReference, []*parser.Select, error) {
 	admissions := make(map[*parser.Select]*LockAdmission)
 	var ordered []*LockAdmission
 	tableQueries := make(map[*parser.TableReference]PreparedSource)
@@ -264,7 +271,11 @@ func NewLockAdmission(statement parser.Statement, lookup func(string) (plan.Name
 			return prior
 		}
 		indices := make(map[*parser.TableReference]int)
-		_ = parser.VisitQuerySources(&parser.Select{From: query.From}, nil, func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil })
+		_ = parser.VisitQuerySources(
+			&parser.Select{From: query.From},
+			nil,
+			func(table *parser.TableReference, _ *parser.Select) error { indices[table] = len(indices); return nil },
+		)
 		admission := &LockAdmission{SelectQuery: query, Indices: indices}
 		admissions[query] = admission
 		ordered = append(ordered, admission)
@@ -272,18 +283,23 @@ func NewLockAdmission(statement parser.Statement, lookup func(string) (plan.Name
 	}
 	var tables []*parser.TableReference
 	var queries []*parser.Select
-	if err := parser.VisitQuerySources(statement, func(query *parser.Select) error { admit(query); return nil }, func(table *parser.TableReference, query *parser.Select) error {
-		if admissions[query] == nil {
-			admit(query).syntheticOwner = true
-		}
-		tableQueries[table] = PreparedSource{Query: query}
-		tables = append(tables, table)
-		queries = append(queries, query)
-		return nil
-	}, func(table *parser.TableReference, isVirtual bool, pending string) {
-		virtual[table] = isVirtual
-		future[table] = pending
-	}); err != nil {
+	if err := parser.VisitQuerySources(
+		statement,
+		func(query *parser.Select) error { admit(query); return nil },
+		func(table *parser.TableReference, query *parser.Select) error {
+			if admissions[query] == nil {
+				admit(query).syntheticOwner = true
+			}
+			tableQueries[table] = PreparedSource{Query: query}
+			tables = append(tables, table)
+			queries = append(queries, query)
+			return nil
+		},
+		func(table *parser.TableReference, isVirtual bool, pending string) {
+			virtual[table] = isVirtual
+			future[table] = pending
+		},
+	); err != nil {
 		return LockAdmission{}, nil, nil, err
 	}
 	if lookup != nil {
@@ -301,7 +317,14 @@ func NewLockAdmission(statement parser.Statement, lookup func(string) (plan.Name
 	for _, a := range ordered {
 		a.Marks, a.Err = RowLockTargets(a.SelectQuery.From, a.SelectQuery.Locking, virtual, named)
 	}
-	return LockAdmission{Queries: admissions, Ordered: ordered, TableQueries: tableQueries, FutureCTE: future, VirtualCTE: virtual, NamedRelations: named}, tables, queries, nil
+	return LockAdmission{
+		Queries:        admissions,
+		Ordered:        ordered,
+		TableQueries:   tableQueries,
+		FutureCTE:      future,
+		VirtualCTE:     virtual,
+		NamedRelations: named,
+	}, tables, queries, nil
 }
 
 // The original table pointer is stable for every occurrence. Only real SELECT

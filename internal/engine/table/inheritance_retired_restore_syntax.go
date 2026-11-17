@@ -11,7 +11,18 @@ import (
 )
 
 func restorePlainSelect(q *parser.Select) bool {
-	if q == nil || len(q.With) != 0 || q.WithRecursive || q.GroupBy != nil || q.Having != nil || len(q.Windows) != 0 || q.Order != nil || q.Into != nil || len(q.Locking) != 0 || q.Bounds != nil || q.Distinct != nil || q.Set != nil {
+	if q == nil ||
+		len(q.With) != 0 ||
+		q.WithRecursive ||
+		q.GroupBy != nil ||
+		q.Having != nil ||
+		len(q.Windows) != 0 ||
+		q.Order != nil ||
+		q.Into != nil ||
+		len(q.Locking) != 0 ||
+		q.Bounds != nil ||
+		q.Distinct != nil ||
+		q.Set != nil {
 		return false
 	}
 	for _, label := range q.Labels {
@@ -45,7 +56,16 @@ func retiredTerms(raw parser.Expr, terms *[]parser.Expr) {
 func RestoreRetiredSyntax(raw *parser.Update) (RetiredRepair, error) {
 	var result RetiredRepair
 	reject := func() (RetiredRepair, error) { return RetiredRepair{}, sqlstate.New("0A000", RestoreRetiredBoundary) }
-	if !RestoreCatalogName(raw.Name, "pg_constraint") || raw.Only || raw.Star || raw.WithRecursive || len(raw.With) != 0 || raw.Alias.Text != "" || raw.From != nil || raw.CurrentOf != nil || raw.Returning != nil || len(raw.Assignments) != 2 {
+	if !RestoreCatalogName(raw.Name, "pg_constraint") ||
+		raw.Only ||
+		raw.Star ||
+		raw.WithRecursive ||
+		len(raw.With) != 0 ||
+		raw.Alias.Text != "" ||
+		raw.From != nil ||
+		raw.CurrentOf != nil ||
+		raw.Returning != nil ||
+		len(raw.Assignments) != 2 {
 		return reject()
 	}
 	for _, a := range raw.Assignments {
@@ -71,13 +91,34 @@ func RestoreRetiredSyntax(raw *parser.Update) (RetiredRepair, error) {
 	}
 	result.Before = int(before)
 	sub, ok := sum.Args[1].(parser.SubqueryExpr)
-	if !ok || sub.Kind != parser.SubqueryScalar || sub.Left != nil || sub.Negate || len(sub.Operator.Parts) != 0 || !restorePlainSelect(sub.Query) || sub.Query.Values != nil || sub.Query.Where != nil || len(sub.Query.Targets) != 1 {
+	if !ok ||
+		sub.Kind != parser.SubqueryScalar ||
+		sub.Left != nil ||
+		sub.Negate ||
+		len(sub.Operator.Parts) != 0 ||
+		!restorePlainSelect(sub.Query) ||
+		sub.Query.Values != nil ||
+		sub.Query.Where != nil ||
+		len(sub.Query.Targets) != 1 {
 		return reject()
 	}
 	// The ordinary COUNT grammar produces AggregateExpr, not FunctionExpr.
 	// Accept only the emitted unqualified DISTINCT aggregate and fixed row key.
 	count, ok := sub.Query.Targets[0].(parser.AggregateExpr)
-	if !ok || count.Name != "count" || count.Schema != nil || !count.Distinct || count.Star || count.Variadic || count.Window != nil || count.Filter != nil || count.FilterPos != (parser.Position{}) || len(count.Order) != 0 || count.Within || count.WithinPos != (parser.Position{}) || count.JSON != nil || len(count.Args) != 1 {
+	if !ok ||
+		count.Name != "count" ||
+		count.Schema != nil ||
+		!count.Distinct ||
+		count.Star ||
+		count.Variadic ||
+		count.Window != nil ||
+		count.Filter != nil ||
+		count.FilterPos != (parser.Position{}) ||
+		len(count.Order) != 0 ||
+		count.Within ||
+		count.WithinPos != (parser.Position{}) ||
+		count.JSON != nil ||
+		len(count.Args) != 1 {
 		return reject()
 	}
 	identity, ok := count.Args[0].(parser.RowExpr)
@@ -112,7 +153,14 @@ func RestoreRetiredSyntax(raw *parser.Update) (RetiredRepair, error) {
 			return reject()
 		}
 		cast, ok := row[0].(parser.CastExpr)
-		if !ok || cast.Syntax != parser.PostfixCast || cast.TypeName.Name != "text" || cast.TypeName.Quoted || cast.TypeName.Schema != nil || len(cast.TypeName.Modifiers) != 0 || len(cast.TypeName.ArrayBounds) != 0 || cast.TypeName.Setof {
+		if !ok ||
+			cast.Syntax != parser.PostfixCast ||
+			cast.TypeName.Name != "text" ||
+			cast.TypeName.Quoted ||
+			cast.TypeName.Schema != nil ||
+			len(cast.TypeName.Modifiers) != 0 ||
+			len(cast.TypeName.ArrayBounds) != 0 ||
+			cast.TypeName.Setof {
 			return reject()
 		}
 		var parent parser.ObjectName
@@ -174,7 +222,21 @@ func RestoreRetiredSyntax(raw *parser.Update) (RetiredRepair, error) {
 		if err != nil || oid == 0 || strconv.FormatUint(oid, 10) != oidText {
 			return reject()
 		}
-		result.Rows = append(result.Rows, RetiredRepairRow{Parent: parent, Detached: detached, text: text, Column: oldColumn, Attribute: int32(attribute), Check: kind == "c", Name: name, Lifetime: lifetime, Archive: archive, Constraint: ids.OID(oid)})
+		result.Rows = append(
+			result.Rows,
+			RetiredRepairRow{
+				Parent:     parent,
+				Detached:   detached,
+				text:       text,
+				Column:     oldColumn,
+				Attribute:  int32(attribute),
+				Check:      kind == "c",
+				Name:       name,
+				Lifetime:   lifetime,
+				Archive:    archive,
+				Constraint: ids.OID(oid),
+			},
+		)
 		if detached == 0 && !slices.Contains(result.parents, text) {
 			result.parents = append(result.parents, text)
 		}
@@ -242,7 +304,14 @@ func RestoreRetiredSyntax(raw *parser.Update) (RetiredRepair, error) {
 	}
 	for i, parent := range result.parents {
 		exists, ok := terms[6+i].(parser.SubqueryExpr)
-		if !ok || exists.Kind != parser.SubqueryExists || exists.Negate || exists.Left != nil || len(exists.Operator.Parts) != 0 || !restorePlainSelect(exists.Query) || exists.Query.Values != nil || len(exists.Query.Targets) != 1 {
+		if !ok ||
+			exists.Kind != parser.SubqueryExists ||
+			exists.Negate ||
+			exists.Left != nil ||
+			len(exists.Operator.Parts) != 0 ||
+			!restorePlainSelect(exists.Query) ||
+			exists.Query.Values != nil ||
+			len(exists.Query.Targets) != 1 {
 			return reject()
 		}
 		one, ok := retiredInteger(exists.Query.Targets[0])

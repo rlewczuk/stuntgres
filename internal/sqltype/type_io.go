@@ -34,7 +34,9 @@ const (
 // catalog ownership or permission authority. Catalog's canonical cohort owner
 // authenticates the exact descriptor and original helper association.
 func (d *Descriptor) HasInstalledScalarIO() bool {
-	return d != nil && !d.IsDomain() && (d.IsSeg() || d.IsHstore() || d.IsQueryInt() || d.IsIntbigGkey() || d.IsLquery() || d.IsLtree() || d.IsLtxtquery() || d.IsCube() || d.IsCitext() || d.IsISN())
+	return d != nil &&
+		!d.IsDomain() &&
+		(d.IsSeg() || d.IsHstore() || d.IsQueryInt() || d.IsIntbigGkey() || d.IsLquery() || d.IsLtree() || d.IsLtxtquery() || d.IsCube() || d.IsCitext() || d.IsISN())
 }
 
 // ContainsInstalledScalarIO follows the same recursive codec graph as input and

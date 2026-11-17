@@ -11,7 +11,15 @@ func (b *Binder) mutationTargetNamespace() QueryNamespace {
 	if b.Target.alias != "" {
 		name = b.Target.alias
 	}
-	qualifier := QueryQualifier{Name: name, Original: b.Target.Name, Alias: b.Target.alias, Ref: b.Target.Ref, Columns: columns, Schema: b.Query.Auth.ReadCatalog().Get(b.Target.Relation.Namespace()).Name(), LateralForbidden: true}
+	qualifier := QueryQualifier{
+		Name:             name,
+		Original:         b.Target.Name,
+		Alias:            b.Target.alias,
+		Ref:              b.Target.Ref,
+		Columns:          columns,
+		Schema:           b.Query.Auth.ReadCatalog().Get(b.Target.Relation.Namespace()).Name(),
+		LateralForbidden: true,
+	}
 	if b.Target.Relation.HasSystemAttributes() {
 		qualifier.SystemOccurrence = -1 // Current physical mutation target.
 	}

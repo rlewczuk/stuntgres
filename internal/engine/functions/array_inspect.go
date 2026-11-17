@@ -78,7 +78,12 @@ type ArrayInspect struct {
 }
 
 func (e ArrayInspect) Validate() error {
-	if e.Kind.Arity() == 0 || len(e.Args) != e.Kind.Arity() || e.Usage.Type == nil || e.Usage.Type.ID() != e.Kind.Result() || !e.Usage.Type.Concrete() || e.Namespace != "" && e.Namespace != "pg_catalog" {
+	if e.Kind.Arity() == 0 ||
+		len(e.Args) != e.Kind.Arity() ||
+		e.Usage.Type == nil ||
+		e.Usage.Type.ID() != e.Kind.Result() ||
+		!e.Usage.Type.Concrete() ||
+		e.Namespace != "" && e.Namespace != "pg_catalog" {
 		return fmt.Errorf("stuntgres: invalid stored array inspection provider")
 	}
 	for _, arg := range e.Args {

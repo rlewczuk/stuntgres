@@ -86,14 +86,35 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 			closedPgstattuple = analyze.ClosedPgstattupleDefault(node, view)
 		}
 	}
-	if u.Type == nil || !u.Valid() || !u.Type.Concrete() || r.Owner == nil && (r.DomainValue == nil && !r.RoutineDefault && p.Volatility > expr.Stable && !analyze.ClosedSequenceDefault(node) && !analyze.ClosedUUIDDefault(node) && !analyze.ClosedTransactionTimeDefault(node) && !analyze.ClosedPgcryptoDefault(node) && !analyze.ClosedSQLRoutineDefault(node) && !pageinspectDefault && !closedPgstattuple || p.RowDependent) || p.ParameterDependent || p.StageDependent && !pageinspectStage && !closedPgstattuple || p.DomainDependent && r.DomainValue == nil {
+	if u.Type == nil ||
+		!u.Valid() ||
+		!u.Type.Concrete() ||
+		r.Owner == nil &&
+			(r.DomainValue == nil &&
+				!r.RoutineDefault &&
+				p.Volatility > expr.Stable &&
+				!analyze.ClosedSequenceDefault(node) &&
+				!analyze.ClosedUUIDDefault(node) &&
+				!analyze.ClosedTransactionTimeDefault(node) &&
+				!analyze.ClosedPgcryptoDefault(node) &&
+				!analyze.ClosedSQLRoutineDefault(node) &&
+				!pageinspectDefault &&
+				!closedPgstattuple ||
+				p.RowDependent) ||
+		p.ParameterDependent ||
+		p.StageDependent && !pageinspectStage && !closedPgstattuple ||
+		p.DomainDependent && r.DomainValue == nil {
 		return "", fmt.Errorf("stuntgres: invalid stored default properties")
 	}
 	if err := validateUsageCollationAt(view, r.Definition, u); err != nil {
 		return "", err
 	}
 	if u.Collation.ID != 0 {
-		r.recordStoredCollation(view, view.CatalogOwner().Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(u.Collation.ID)}), u.Collation)
+		r.recordStoredCollation(
+			view,
+			view.CatalogOwner().Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(u.Collation.ID)}),
+			u.Collation,
+		)
 	}
 	if !validExpressionUsageAt(view, r.Definition, u) {
 		return "", fmt.Errorf("stuntgres: foreign default type")
@@ -170,13 +191,29 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 	case plan.SubscriptExpr:
 		return r.subscriptSQL(ctx, view, n)
 	case plan.SystemAttributeExpr:
-		if n.SubID != -6 || n.Scope != 0 || n.Frame != 0 || n.QueryOccurrence != 0 || r.Owner == nil || !ReferenceEpochValid(view, r.Owner, n.Owner) || n.Owner.Address != r.Owner.Address() || u.Type.ID() != sqltype.Oid {
+		if n.SubID != -6 ||
+			n.Scope != 0 ||
+			n.Frame != 0 ||
+			n.QueryOccurrence != 0 ||
+			r.Owner == nil ||
+			!ReferenceEpochValid(view, r.Owner, n.Owner) ||
+			n.Owner.Address != r.Owner.Address() ||
+			u.Type.ID() != sqltype.Oid {
 			return "", fmt.Errorf("stuntgres: invalid generated tableoid owner")
 		}
 		r.record(n.Owner)
 		return "tableoid", nil
 	case plan.ColumnExpr:
-		if r.Owner == nil || !ReferenceEpochValid(view, r.Owner, n.Origin) || n.Origin.Address.ClassID != r.Owner.Address().ClassID || n.Origin.Address.ObjectID != r.Owner.Address().ObjectID || n.Scope != 1 || n.Frame != 1 || n.Slot < 0 || n.Slot >= len(r.Owner.Columns) || r.Owner.Attributes[n.Slot] != n.Origin.Address.SubID || u != r.Owner.Columns[n.Slot].Usage {
+		if r.Owner == nil ||
+			!ReferenceEpochValid(view, r.Owner, n.Origin) ||
+			n.Origin.Address.ClassID != r.Owner.Address().ClassID ||
+			n.Origin.Address.ObjectID != r.Owner.Address().ObjectID ||
+			n.Scope != 1 ||
+			n.Frame != 1 ||
+			n.Slot < 0 ||
+			n.Slot >= len(r.Owner.Columns) ||
+			r.Owner.Attributes[n.Slot] != n.Origin.Address.SubID ||
+			u != r.Owner.Columns[n.Slot].Usage {
 			return "", fmt.Errorf("stuntgres: invalid stored row origin")
 		}
 		r.record(n.Origin)
@@ -263,7 +300,12 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 			ref := n.RegclassRef
 			target, ok := catalog.DescriptorAt(view, r.Definition, ref.Address)
 			_, relationOK := target.(*catalog.Relation)
-			if !ok || !relationOK || !ReferenceEpochValid(view, r.retainedConsumer(), ref) || ref.Address.SubID != 0 || u.Type.ID() != sqltype.Regclass || n.Value.IsNull() {
+			if !ok ||
+				!relationOK ||
+				!ReferenceEpochValid(view, r.retainedConsumer(), ref) ||
+				ref.Address.SubID != 0 ||
+				u.Type.ID() != sqltype.Regclass ||
+				n.Value.IsNull() {
 				return "", fmt.Errorf("stuntgres: invalid stored regclass reference")
 			}
 			r.recordPurpose(ref, catalog.OperandDependency)
@@ -289,7 +331,9 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		if err := r.RecordRoutineReferences(view, n.Value); err != nil {
 			return "", err
 		}
-		if r.CatalogAliasReferences != nil && (n.Value.Type().ContainsRegtype() || n.Value.Type().ContainsRegObject() || n.Value.Type().ContainsRegTS()) && !n.Value.IsNull() {
+		if r.CatalogAliasReferences != nil &&
+			(n.Value.Type().ContainsRegtype() || n.Value.Type().ContainsRegObject() || n.Value.Type().ContainsRegTS()) &&
+			!n.Value.IsNull() {
 			*r.CatalogAliasReferences = true
 		}
 		if r.CheckLiterals != nil {
@@ -403,7 +447,8 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		if err != nil || !coercionPlan.Equal(n.Plan) {
 			return "", fmt.Errorf("stuntgres: invalid default coercion")
 		}
-		if r.CommentSnapshot != nil && (coercionPlan.RequiresCatalogOutput() || (u.Type.ContainsRegrole() || u.Type.ContainsRegObject()) && coercionPlan.SessionDependent()) {
+		if r.CommentSnapshot != nil &&
+			(coercionPlan.RequiresCatalogOutput() || (u.Type.ContainsRegrole() || u.Type.ContainsRegObject()) && coercionPlan.SessionDependent()) {
 			*r.CommentSnapshot = true
 		}
 		if n.Plan.IsJSONReturning() {
@@ -438,7 +483,9 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		}
 		// Identifier literals already render with their scalar authority. A
 		// transparent relabel must not grow another CAST on each Restore.
-		if r.CheckLiterals == nil && (sqltype.IsTransactionIdentifier(u.Type.ID()) || sqltype.IsSnapshot(u.Type.ID()) || u.Type.IsISN()) && n.Child.ResultUsage() == u {
+		if r.CheckLiterals == nil &&
+			(sqltype.IsTransactionIdentifier(u.Type.ID()) || sqltype.IsSnapshot(u.Type.ID()) || u.Type.IsISN()) &&
+			n.Child.ResultUsage() == u {
 			return child, nil
 		}
 		// Bare quoted TEXT becomes unknown on replay and can move a deferred
@@ -471,7 +518,11 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		}
 		if u.Type.ID() == sqltype.Macaddr || u.Type.ID() == sqltype.Macaddr8 {
 			provider, err := sqltype.BindMACBitwise(n.Operator, u.Type, rightType)
-			if err != nil || provider != n.MAC || n.Provider != (sqltype.Bitwise{}) || n.Bits != (sqltype.BitStringBitwise{}) || n.Network != (sqltype.NetworkBitwise{}) {
+			if err != nil ||
+				provider != n.MAC ||
+				n.Provider != (sqltype.Bitwise{}) ||
+				n.Bits != (sqltype.BitStringBitwise{}) ||
+				n.Network != (sqltype.NetworkBitwise{}) {
 				return "", fmt.Errorf("stuntgres: invalid default MAC bitwise binding")
 			}
 		} else if u.Type.ID() == sqltype.Inet {
@@ -486,7 +537,11 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 			}
 		} else {
 			provider, err := sqltype.BindBitwise(n.Operator, u.Type, rightType)
-			if err != nil || provider != n.Provider || n.Bits != (sqltype.BitStringBitwise{}) || n.Network != (sqltype.NetworkBitwise{}) || n.MAC != (sqltype.MACBitwise{}) {
+			if err != nil ||
+				provider != n.Provider ||
+				n.Bits != (sqltype.BitStringBitwise{}) ||
+				n.Network != (sqltype.NetworkBitwise{}) ||
+				n.MAC != (sqltype.MACBitwise{}) {
 				return "", fmt.Errorf("stuntgres: invalid default bitwise binding")
 			}
 		}
@@ -753,7 +808,11 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 		}
 		return "(" + left + " " + operator + " " + right + ")", nil
 	case plan.LogicalExpr:
-		if u.Type.ID() != sqltype.Bool || n.Left == nil || n.Left.ResultUsage().Type.ID() != sqltype.Bool || n.Op == parser.LogicalNot && n.Right != nil || n.Op != parser.LogicalNot && (n.Right == nil || n.Right.ResultUsage().Type.ID() != sqltype.Bool) {
+		if u.Type.ID() != sqltype.Bool ||
+			n.Left == nil ||
+			n.Left.ResultUsage().Type.ID() != sqltype.Bool ||
+			n.Op == parser.LogicalNot && n.Right != nil ||
+			n.Op != parser.LogicalNot && (n.Right == nil || n.Right.ResultUsage().Type.ID() != sqltype.Bool) {
 			return "", fmt.Errorf("stuntgres: invalid default logical binding")
 		}
 		left, err := r.SQL(ctx, view, n.Left)

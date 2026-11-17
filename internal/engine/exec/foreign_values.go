@@ -13,7 +13,15 @@ import (
 // The scan and actual mutation-result paths share one codec/domain/typmod
 // authority. Nil slots denotes the full declared tuple; nonnil denotes a scan
 // plan's precomputed sparse layout, including a genuine zero-width layout.
-func (f *ForeignQuerySource) ImportValues(ctx context.Context, row catalog.ForeignRow, slots []int, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, node *plan.SourceNode, source *Source) ([]sqltype.Value, error) {
+func (f *ForeignQuerySource) ImportValues(
+	ctx context.Context,
+	row catalog.ForeignRow,
+	slots []int,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	node *plan.SourceNode,
+	source *Source,
+) ([]sqltype.Value, error) {
 	width := len(f.Columns)
 	if slots != nil {
 		width = len(slots)

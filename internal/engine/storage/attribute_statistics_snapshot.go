@@ -47,7 +47,15 @@ type AttributeStatisticsSnapshot struct {
 
 func (r AttributeStatisticsSnapshot) Validate() error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid attribute statistics snapshot") }
-	if r.Schema == "" || r.Relation == "" || r.Column == "" || r.Attribute <= 0 || r.Usage.TypeName == "" || r.Usage.TypeSchema == "" || r.NullCount > r.Rows || r.DistinctCount > r.Rows-r.NullCount || len(r.Slots) > 5 {
+	if r.Schema == "" ||
+		r.Relation == "" ||
+		r.Column == "" ||
+		r.Attribute <= 0 ||
+		r.Usage.TypeName == "" ||
+		r.Usage.TypeSchema == "" ||
+		r.NullCount > r.Rows ||
+		r.DistinctCount > r.Rows-r.NullCount ||
+		len(r.Slots) > 5 {
 		return invalid()
 	}
 	if !r.Imported && (r.NullFractionSet || r.DistinctSet || len(r.Slots) != 0) {
@@ -87,7 +95,12 @@ func (r AttributeStatisticsSnapshot) Validate() error {
 	}
 	return nil
 }
-func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read, metadata map[ids.ObjectAddress]*RelationMetadata, codec StatisticsSnapshotCodec) ([]AttributeStatisticsSnapshot, error) {
+func CaptureAttributeStatisticsSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	metadata map[ids.ObjectAddress]*RelationMetadata,
+	codec StatisticsSnapshotCodec,
+) ([]AttributeStatisticsSnapshot, error) {
 	var records []AttributeStatisticsSnapshot
 	encode := func(v sqltype.Value) (*attributeStatisticsValueSnapshot, error) {
 		if v.Type() == nil {
@@ -97,7 +110,12 @@ func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 		if !statistic {
 			usage = v.Type().Element().Usage()
 		}
-		r := &attributeStatisticsValueSnapshot{Usage: ndistinctUsageRecord(read, usage), Statistic: statistic, Dimensions: v.ArrayDimensions(), Elements: make([]json.RawMessage, v.ArrayLen())}
+		r := &attributeStatisticsValueSnapshot{
+			Usage:      ndistinctUsageRecord(read, usage),
+			Statistic:  statistic,
+			Dimensions: v.ArrayDimensions(),
+			Elements:   make([]json.RawMessage, v.ArrayLen()),
+		}
 		for i := range r.Elements {
 			raw, err := codec.Encode(usage, v.ArrayElement(i))
 			if err != nil {
@@ -131,7 +149,23 @@ func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 			if fact.Hierarchy != nil && !StatisticsHierarchyCurrent(fact.Hierarchy, relation, read) {
 				continue
 			}
-			r := AttributeStatisticsSnapshot{Schema: ns.Name(), Relation: relation.Name(), Column: relation.Columns[slot].Name, Attribute: key.Attribute, Inherited: key.Inherited, Usage: ndistinctUsageRecord(read, fact.Usage), Rows: fact.Rows, NullCount: fact.NullCount, DistinctCount: fact.DistinctCount, DistinctKnown: fact.DistinctKnown, DistinctOverride: math.Float64bits(fact.DistinctOverride), AverageWidth: fact.AverageWidth, MCV: make([]statisticsMCVSnapshot, len(fact.MCV)), Histogram: make([]json.RawMessage, len(fact.Histogram)), Slots: []attributeStatisticsSlotSnapshot{}}
+			r := AttributeStatisticsSnapshot{
+				Schema:           ns.Name(),
+				Relation:         relation.Name(),
+				Column:           relation.Columns[slot].Name,
+				Attribute:        key.Attribute,
+				Inherited:        key.Inherited,
+				Usage:            ndistinctUsageRecord(read, fact.Usage),
+				Rows:             fact.Rows,
+				NullCount:        fact.NullCount,
+				DistinctCount:    fact.DistinctCount,
+				DistinctKnown:    fact.DistinctKnown,
+				DistinctOverride: math.Float64bits(fact.DistinctOverride),
+				AverageWidth:     fact.AverageWidth,
+				MCV:              make([]statisticsMCVSnapshot, len(fact.MCV)),
+				Histogram:        make([]json.RawMessage, len(fact.Histogram)),
+				Slots:            []attributeStatisticsSlotSnapshot{},
+			}
 			r.Hierarchy = fact.Hierarchy != nil
 			for i, mcv := range fact.MCV {
 				raw, err := codec.Encode(fact.Usage, mcv.Value)
@@ -193,7 +227,12 @@ func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 	})
 	return records, ctx.Err()
 }
-func RestoreAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read, records []AttributeStatisticsSnapshot, codec StatisticsSnapshotCodec) (map[ids.ObjectAddress]*RelationMetadata, error) {
+func RestoreAttributeStatisticsSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	records []AttributeStatisticsSnapshot,
+	codec StatisticsSnapshotCodec,
+) (map[ids.ObjectAddress]*RelationMetadata, error) {
 	metadata := make(map[ids.ObjectAddress]*RelationMetadata)
 	type identity struct {
 		address ids.ObjectAddress
@@ -248,7 +287,17 @@ func RestoreAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 			return nil, fmt.Errorf("stuntgres: duplicate attribute statistics snapshot")
 		}
 		seen[id] = true
-		fact := &ColumnStatistics{Usage: relation.Columns[slot].Usage, Rows: r.Rows, NullCount: r.NullCount, DistinctCount: r.DistinctCount, DistinctKnown: r.DistinctKnown, DistinctOverride: math.Float64frombits(r.DistinctOverride), AverageWidth: r.AverageWidth, MCV: make([]StatisticMCV, len(r.MCV)), Histogram: make([]sqltype.Value, len(r.Histogram))}
+		fact := &ColumnStatistics{
+			Usage:            relation.Columns[slot].Usage,
+			Rows:             r.Rows,
+			NullCount:        r.NullCount,
+			DistinctCount:    r.DistinctCount,
+			DistinctKnown:    r.DistinctKnown,
+			DistinctOverride: math.Float64frombits(r.DistinctOverride),
+			AverageWidth:     r.AverageWidth,
+			MCV:              make([]StatisticMCV, len(r.MCV)),
+			Histogram:        make([]sqltype.Value, len(r.Histogram)),
+		}
 		if r.Hierarchy {
 			if !r.Inherited {
 				return nil, fmt.Errorf("stuntgres: local statistics hierarchy")
@@ -280,7 +329,12 @@ func RestoreAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 			fact.Histogram[i] = v
 		}
 		if r.Imported {
-			fact.Imported = &ImportedStatistics{NullFractionSet: r.NullFractionSet, DistinctSet: r.DistinctSet, NullFraction: math.Float32frombits(r.NullFraction), Distinct: math.Float32frombits(r.Distinct)}
+			fact.Imported = &ImportedStatistics{
+				NullFractionSet: r.NullFractionSet,
+				DistinctSet:     r.DistinctSet,
+				NullFraction:    math.Float32frombits(r.NullFraction),
+				Distinct:        math.Float32frombits(r.Distinct),
+			}
 			for _, slot := range r.Slots {
 				v, err := decode(slot.Values)
 				if err != nil {

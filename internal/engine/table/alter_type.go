@@ -36,10 +36,27 @@ func alterTypeColumn(original *catalog.Relation, name string) (int, error) {
 
 // alterTypeUsing is the storage transformation's input: the bound USING
 // expression, or the old column itself.
-func alterTypeUsing(h AlterHost, auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, action parser.AlterTableAction, usage sqltype.Usage) (expr.Expr, []catalog.ExpressionDependency, error) {
+func alterTypeUsing(
+	h AlterHost,
+	auth ddl.Authority,
+	original *catalog.Relation,
+	ref ids.ObjectRef,
+	action parser.AlterTableAction,
+	usage sqltype.Usage,
+) (expr.Expr, []catalog.ExpressionDependency, error) {
 	if action.Using == nil {
 		source := original.Index[action.Column.Text]
-		return plan.ColumnExpr{Info: expr.Info{Usage: original.Columns[source].Usage, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: source}.WithGeneration(original, source, 0), nil, nil
+		return plan.ColumnExpr{
+			Info:   expr.Info{Usage: original.Columns[source].Usage, Property: expr.Properties{RowDependent: true}},
+			Origin: ref,
+			Scope:  1,
+			Frame:  1,
+			Slot:   source,
+		}.WithGeneration(
+			original,
+			source,
+			0,
+		), nil, nil
 	}
 	return h.BindAlterTypeUsing(auth, original, ref, action.Using, usage)
 }
@@ -47,7 +64,14 @@ func alterTypeUsing(h AlterHost, auth ddl.Authority, original *catalog.Relation,
 // Complete phase-one TYPE work against the immutable original row. The caller
 // holds Engine.mu; neither row evaluation nor candidate mutation belongs here.
 // suppliedUsage is used only by typed propagation of an already resolved type.
-func PrepareAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, suppliedUsage *sqltype.Usage) (AlterTypePreparation, error) {
+func PrepareAlterType(
+	h AlterHost,
+	auth ddl.Authority,
+	original *catalog.Relation,
+	ref ids.ObjectRef,
+	a parser.AlterTableAction,
+	suppliedUsage *sqltype.Usage,
+) (AlterTypePreparation, error) {
 	prepared, err := admitAlterType(h, auth, original, ref, a, suppliedUsage)
 	if err != nil {
 		return AlterTypePreparation{}, err
@@ -57,7 +81,14 @@ func PrepareAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relatio
 
 // Admission resolves the target and binds USING once, before sequence AS.
 // Its raw expression is replaced by the completed storage transformation.
-func admitAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, suppliedUsage *sqltype.Usage) (AlterTypePreparation, error) {
+func admitAlterType(
+	h AlterHost,
+	auth ddl.Authority,
+	original *catalog.Relation,
+	ref ids.ObjectRef,
+	a parser.AlterTableAction,
+	suppliedUsage *sqltype.Usage,
+) (AlterTypePreparation, error) {
 	fail := func(err error) (AlterTypePreparation, error) {
 		return AlterTypePreparation{}, err
 	}
@@ -114,7 +145,13 @@ func admitAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation,
 }
 
 // Engine.mu remains held. No expression is evaluated during completion.
-func completeAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relation, a parser.AlterTableAction, prepared AlterTypePreparation) (AlterTypePreparation, error) {
+func completeAlterType(
+	h AlterHost,
+	auth ddl.Authority,
+	original *catalog.Relation,
+	a parser.AlterTableAction,
+	prepared AlterTypePreparation,
+) (AlterTypePreparation, error) {
 	fail := func(err error) (AlterTypePreparation, error) {
 		return AlterTypePreparation{}, err
 	}
@@ -169,7 +206,14 @@ func completeAlterType(h AlterHost, auth ddl.Authority, original *catalog.Relati
 }
 
 // Candidate-only mutation consumes the completed phase-one result.
-func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, prepared AlterTypePreparation) (*catalog.Relation, index.ColumnTransformation, error) {
+func AlterTypeCandidate(
+	h AlterHost,
+	auth ddl.Authority,
+	original, next *catalog.Relation,
+	ref ids.ObjectRef,
+	a parser.AlterTableAction,
+	prepared AlterTypePreparation,
+) (*catalog.Relation, index.ColumnTransformation, error) {
 	view := h.AccessView(auth)
 	fail := func(err error) (*catalog.Relation, index.ColumnTransformation, error) {
 		return nil, index.ColumnTransformation{}, err
@@ -184,7 +228,9 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 			continue
 		}
 		for _, dependency := range definition.Dependencies {
-			if dependency.Address.ClassID == next.Address().ClassID && dependency.Address.ObjectID == next.Address().ObjectID && dependency.Address.SubID == next.Attributes[slot] {
+			if dependency.Address.ClassID == next.Address().ClassID &&
+				dependency.Address.ObjectID == next.Address().ObjectID &&
+				dependency.Address.SubID == next.Attributes[slot] {
 				diagnostic := sqlstate.New("0A000", "cannot alter type of a column used by a generated column")
 				diagnostic.Detail = fmt.Sprintf(`Column "%s" is used by generated column "%s".`, a.Column.Text, next.Columns[next.IndexForAttribute(attribute)].Name)
 				return fail(diagnostic)
@@ -252,7 +298,9 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 		}
 		defaultPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Assignment)
 		if err != nil {
-			return fail(sqlstate.New("42804", fmt.Sprintf(`default for column "%s" cannot be cast automatically to type %s`, a.Column.Text, usage.Type.DiagnosticName())))
+			return fail(
+				sqlstate.New("42804", fmt.Sprintf(`default for column "%s" cannot be cast automatically to type %s`, a.Column.Text, usage.Type.DiagnosticName())),
+			)
 		}
 		info.Property = analyze.CoercionProperties(input, defaultPlan)
 		expression = analyze.RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: defaultPlan, Mode: sqltype.Assignment})
@@ -262,7 +310,15 @@ func AlterTypeCandidate(h AlterHost, auth ddl.Authority, original, next *catalog
 		}
 		definition.Dependencies = nil
 		definition.CatalogSnapshot = false
-		_, err = (stored.ScalarRenderer{ACLOutput: regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles}, Dependencies: &definition.Dependencies, CommentSnapshot: &definition.CatalogSnapshot}).SQL(h.Context(), view.Catalog, expression)
+		_, err = (stored.ScalarRenderer{
+			ACLOutput:       regobj.ACLItemOutput{CatalogOwner: view.CatalogOwner, Roles: view.Roles},
+			Dependencies:    &definition.Dependencies,
+			CommentSnapshot: &definition.CatalogSnapshot,
+		}).SQL(
+			h.Context(),
+			view.Catalog,
+			expression,
+		)
 		if err != nil {
 			return fail(err)
 		}

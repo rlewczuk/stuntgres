@@ -59,7 +59,13 @@ func (p *PgPrewarmProvider) ValidateProcedure(v catalog.Read, r *catalog.Procedu
 }
 func ValidatePgPrewarmIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgPrewarmProviderOf(p) != StockPgPrewarm {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		p == nil ||
+		current != p ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PgPrewarmProviderOf(p) != StockPgPrewarm {
 		return fmt.Errorf("stuntgres: invalid stored pg_prewarm identity")
 	}
 	return StockPgPrewarm.ValidateProcedure(v, p)
@@ -74,9 +80,31 @@ func (p *PgPrewarmProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 		return err
 	}
 	address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-	member := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "pg_prewarm", Signature: PgPrewarmSignature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 20, Volatility: expr.Volatile, Installed: pgPrewarmDeclaration, InputNames: pgPrewarmInputNames, LiteralDefaults: pgPrewarmDefaults, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_prewarm", Binary: "$libdir/pg_prewarm", HasBinary: true}, Implementation: p}
+	member := &catalog.Procedure{
+		ObjectAddress:   address,
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  revision,
+		ObjectName:      "pg_prewarm",
+		Signature:       PgPrewarmSignature,
+		RoutineKind:     catalog.FunctionRoutine,
+		Owner:           owner,
+		Result:          20,
+		Volatility:      expr.Volatile,
+		Installed:       pgPrewarmDeclaration,
+		InputNames:      pgPrewarmInputNames,
+		LiteralDefaults: pgPrewarmDefaults,
+		Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "pg_prewarm", Binary: "$libdir/pg_prewarm", HasBinary: true},
+		Implementation:  p,
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(member)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: "function \"pg_prewarm\" already exists with same argument types", Context: pgPrewarmInstallContext}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42723",
+			Message:             "function \"pg_prewarm\" already exists with same argument types",
+			Context:             pgPrewarmInstallContext,
+		}
 	}
 	member.ACL = stage.CreationRoutineACL(owner, ext.TargetNamespace)
 	if err := stage.Create(member); err != nil {
@@ -107,7 +135,18 @@ func pgPrewarmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = 1
 	id.name, id.signature, id.result, id.volatility, id.strict = "pg_prewarm", PgPrewarmSignature, 20, expr.Volatile, false
-	if in.ext.Provider != "pg_prewarm" || in.ext.Version != "1.2" || in.slot != 0 || in.p.Installed != pgPrewarmDeclaration || in.p.InputNames != pgPrewarmInputNames || in.p.LiteralDefaults != pgPrewarmDefaults || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_prewarm", HasBinary: true}) || in.p.DeclarationBody != nil || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || len(in.p.Body) != 0 {
+	if in.ext.Provider != "pg_prewarm" ||
+		in.ext.Version != "1.2" ||
+		in.slot != 0 ||
+		in.p.Installed != pgPrewarmDeclaration ||
+		in.p.InputNames != pgPrewarmInputNames ||
+		in.p.LiteralDefaults != pgPrewarmDefaults ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_prewarm", HasBinary: true}) ||
+		in.p.DeclarationBody != nil ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

@@ -275,7 +275,15 @@ func withinGroupOrder(keys []functions.AggregateSortKey) []plan.SortKey {
 		if key.Argument {
 			slot, cache = 0, 0
 		}
-		order[i] = plan.SortKey{Expression: key.Expression, Comparison: key.Comparison, Position: key.Key.Pos.Character, Desc: key.Key.Desc, NullsFirst: key.Key.Nulls == parser.NullsFirst || key.Key.Nulls == parser.NullsDefault && key.Key.Desc, Slot: slot, Cache: cache}
+		order[i] = plan.SortKey{
+			Expression: key.Expression,
+			Comparison: key.Comparison,
+			Position:   key.Key.Pos.Character,
+			Desc:       key.Key.Desc,
+			NullsFirst: key.Key.Nulls == parser.NullsFirst || key.Key.Nulls == parser.NullsDefault && key.Key.Desc,
+			Slot:       slot,
+			Cache:      cache,
+		}
 	}
 	return order
 }

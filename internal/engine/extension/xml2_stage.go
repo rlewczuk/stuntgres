@@ -68,10 +68,31 @@ func (p *XML2Provider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 			return err
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: m.Name, Signature: catalog.ProcedureSignature(m.Signature), Owner: owner, RoutineKind: catalog.FunctionRoutine, Result: ids.OID(m.Result), Volatility: m.Volatility, Strict: true, Installed: xml2Declaration(slot), Display: xml2Display(slot), Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      m.Name,
+			Signature:       catalog.ProcedureSignature(m.Signature),
+			Owner:           owner,
+			RoutineKind:     catalog.FunctionRoutine,
+			Result:          ids.OID(m.Result),
+			Volatility:      m.Volatility,
+			Strict:          true,
+			Installed:       xml2Declaration(slot),
+			Display:         xml2Display(slot),
+			Implementation:  p,
+		}
 		proc.DeclarationBody = xml2Bodies[slot]
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", proc.Name()), Context: xml2CollisionContext(slot)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf("function %q already exists with same argument types", proc.Name()),
+				Context:             xml2CollisionContext(slot),
+			}
 		}
 		if err := stage.Create(proc); err != nil {
 			return err

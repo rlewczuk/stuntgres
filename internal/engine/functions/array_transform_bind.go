@@ -48,7 +48,16 @@ func bindArrayTransform(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 
 // FinishArrayTransform selects and coerces a transform's formals. The ||
 // operator reaches it in operator mode with already analyzed operands.
-func FinishArrayTransform(b Binder, raw parser.FunctionExpr, kind arrayTransformKind, operands []Argument, slots [3]uint8, labels [3]string, operator bool, signature func() (expr.Expr, error)) (expr.Expr, error) {
+func FinishArrayTransform(
+	b Binder,
+	raw parser.FunctionExpr,
+	kind arrayTransformKind,
+	operands []Argument,
+	slots [3]uint8,
+	labels [3]string,
+	operator bool,
+	signature func() (expr.Expr, error),
+) (expr.Expr, error) {
 	var formal [3]Argument
 	for i, o := range operands {
 		formal[slots[i]] = o

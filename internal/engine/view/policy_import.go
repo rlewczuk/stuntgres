@@ -25,7 +25,13 @@ type PolicyClauseImport struct {
 
 // ImportPolicyClause grafts policy's stored expression onto consumer over
 // read. It reads only the immutable catalog and never waits.
-func ImportPolicyClause(read catalog.Read, domain *ids.Domain, consumer *catalog.Relation, policy *stored.Policy, principal authorization.PrincipalRef) (out PolicyClauseImport, err error) {
+func ImportPolicyClause(
+	read catalog.Read,
+	domain *ids.Domain,
+	consumer *catalog.Relation,
+	policy *stored.Policy,
+	principal authorization.PrincipalRef,
+) (out PolicyClauseImport, err error) {
 	if err := policy.Validate(read, consumer); err != nil {
 		return out, err
 	}
@@ -141,7 +147,18 @@ func CheckPolicyAuthority(a access.View, env access.Environment, consumer *catal
 				return err
 			}
 		}
-		if err := a.Check(env, access.Requirement{Object: ref, Privileges: authorization.SelectPrivilege, ColumnDemand: true, Columns: indices, SystemColumns: leaf.SystemColumns, WholeRow: leaf.WholeRowRead, Inherit: !leaf.Only}); err != nil {
+		if err := a.Check(
+			env,
+			access.Requirement{
+				Object:        ref,
+				Privileges:    authorization.SelectPrivilege,
+				ColumnDemand:  true,
+				Columns:       indices,
+				SystemColumns: leaf.SystemColumns,
+				WholeRow:      leaf.WholeRowRead,
+				Inherit:       !leaf.Only,
+			},
+		); err != nil {
 			return err
 		}
 		if exec.PrivilegeQueryRowMark(relation, leaf.Mark).Mode != 0 {

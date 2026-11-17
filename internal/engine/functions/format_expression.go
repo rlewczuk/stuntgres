@@ -58,7 +58,13 @@ func (e Format) Eval(c expr.Context) (sqltype.Value, error) {
 	return sqltype.String(e.Usage.Type, text), nil
 }
 func (e Format) Validate() error {
-	if len(e.Args) < 1 || len(e.Args) > 100 || e.Usage.Type.ID() != sqltype.Text || e.Args[0].ResultUsage().Type.ID() != sqltype.Text || e.Int4 == nil || e.Int4.ID() != sqltype.Int4 || e.Variadic && (len(e.Args) != 2 || !e.Args[1].ResultUsage().Type.BaseType().IsArray()) {
+	if len(e.Args) < 1 ||
+		len(e.Args) > 100 ||
+		e.Usage.Type.ID() != sqltype.Text ||
+		e.Args[0].ResultUsage().Type.ID() != sqltype.Text ||
+		e.Int4 == nil ||
+		e.Int4.ID() != sqltype.Int4 ||
+		e.Variadic && (len(e.Args) != 2 || !e.Args[1].ResultUsage().Type.BaseType().IsArray()) {
 		return fmt.Errorf("stuntgres: invalid stored format signature")
 	}
 	return nil

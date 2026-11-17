@@ -44,10 +44,30 @@ func (p *hstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		return err
 	}
 	acl, synthetic := stage.CreationTypeACL(owner, ext.TargetNamespace)
-	if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             typ,
+			ObjectNamespace:     ext.TargetNamespace,
+			Extension:           ext.Address(),
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 acl,
+			ACLSyntheticDefault: synthetic,
+			Array:               array.ID(),
+		},
+	); err != nil {
 		return err
 	}
-	if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     ext.TargetNamespace,
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+			ACLSyntheticDefault: true,
+		},
+	); err != nil {
 		return err
 	}
 	for _, recipe := range hstoreRoutines {
@@ -57,7 +77,21 @@ func (p *hstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		}
 		signature, result := recipe.declaration(typ.ID())
 		name := recipe.name
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[recipe.slot], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: recipe.strict, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.symbol, Binary: "$libdir/hstore", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[recipe.slot],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Immutable,
+			Strict:          recipe.strict,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.symbol, Binary: "$libdir/hstore", HasBinary: true},
+			Implementation:  p,
+		}
 		proc.Installed = hstoreRoutineDeclaration(recipe.slot)
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
@@ -72,7 +106,21 @@ func (p *hstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			return err
 		}
 		left, right := recipe.operands(typ.ID())
-		op := &catalog.Operator{ObjectAddress: ext.Members[recipe.slot], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: recipe.name, Owner: owner, Left: left, Right: right, Result: recipe.resultOID(typ.ID()), Function: ext.Members[recipe.procedure].ObjectID, Commutator: recipe.commutatorOID(ext), Restriction: recipe.restriction, Join: recipe.join}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[recipe.slot],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      recipe.name,
+			Owner:           owner,
+			Left:            left,
+			Right:           right,
+			Result:          recipe.resultOID(typ.ID()),
+			Function:        ext.Members[recipe.procedure].ObjectID,
+			Commutator:      recipe.commutatorOID(ext),
+			Restriction:     recipe.restriction,
+			Join:            recipe.join,
+		}
 		if err := stage.Create(op); err != nil {
 			return err
 		}
@@ -81,7 +129,18 @@ func (p *hstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	if err != nil {
 		return err
 	}
-	if err := stage.Create(&catalog.Cast{OID: ext.Members[HstoreJSONBCastSlot].ObjectID, ObjectRevision: revision, Source: typ.ID(), Target: sqltype.JSONB, Function: ext.Members[HstoreJSONBProcedureSlot], Context: "e", Method: "f", Extension: ext.Address()}); err != nil {
+	if err := stage.Create(
+		&catalog.Cast{
+			OID:            ext.Members[HstoreJSONBCastSlot].ObjectID,
+			ObjectRevision: revision,
+			Source:         typ.ID(),
+			Target:         sqltype.JSONB,
+			Function:       ext.Members[HstoreJSONBProcedureSlot],
+			Context:        "e",
+			Method:         "f",
+			Extension:      ext.Address(),
+		},
+	); err != nil {
 		return err
 	}
 	return p.stageComparisons(stage, ext, owner, typ)

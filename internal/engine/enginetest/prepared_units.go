@@ -11,7 +11,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func PreparedFoldProtocolTry(t testing.TB, e *core.Engine, s *session.Session, cycle *session.ProtocolCycle, canceled bool, fn func(*core.StatementScope) error) error {
+func PreparedFoldProtocolTry(
+	t testing.TB,
+	e *core.Engine,
+	s *session.Session,
+	cycle *session.ProtocolCycle,
+	canceled bool,
+	fn func(*core.StatementScope) error,
+) error {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

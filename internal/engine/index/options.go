@@ -151,12 +151,24 @@ func validateIndexReloptions(options []parser.IndexOption, method catalog.IndexM
 				low, high = 64, math.MaxInt32
 			}
 			if n < float64(low) || n > float64(high) {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`value %s out of bounds for option "%s"`, indexOptionText(o.Value), name), Detail: fmt.Sprintf(`Valid values are between "%d" and "%d".`, low, high)}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22023",
+					Message:             fmt.Sprintf(`value %s out of bounds for option "%s"`, indexOptionText(o.Value), name),
+					Detail:              fmt.Sprintf(`Valid values are between "%d" and "%d".`, low, high),
+				}
 			}
 		} else if name == "buffering" {
 			value := strings.ToLower(indexOptionText(o.Value))
 			if value != "on" && value != "off" && value != "auto" {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for enum option "buffering": %s`, indexOptionText(o.Value)), Detail: `Valid values are "on", "off", and "auto".`}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22023",
+					Message:             fmt.Sprintf(`invalid value for enum option "buffering": %s`, indexOptionText(o.Value)),
+					Detail:              `Valid values are "on", "off", and "auto".`,
+				}
 			}
 		} else {
 			valid := o.Value.Kind == parser.BooleanValue

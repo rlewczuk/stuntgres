@@ -84,7 +84,15 @@ func captureInfoRoutineSequenceUsage(in Input) ([][]sqltype.Value, error) {
 					return nil, fmt.Errorf("stuntgres: missing routine_sequence_usage routine namespace")
 				}
 				database := in.Runtime.DatabaseName()
-				values := [7]string{database, namespace.Name(), routineSpecificName(routine.Name(), routine.Address().ObjectID), database, namespace.Name(), routine.Name(), database}
+				values := [7]string{
+					database,
+					namespace.Name(),
+					routineSpecificName(routine.Name(), routine.Address().ObjectID),
+					database,
+					namespace.Name(),
+					routine.Name(),
+					database,
+				}
 				for i, value := range values {
 					typ := in.Source.Columns[i].Usage.Type
 					prefix[i], err = typ.Wrap(sqltype.String(typ.BaseType(), value))

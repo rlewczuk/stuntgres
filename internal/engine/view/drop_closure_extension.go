@@ -35,7 +35,12 @@ func extensionRootOrder(r DropReader, targets []ids.ObjectAddress) bool {
 // reaches the unexpanded root address. Like PostgreSQL, reaching a member of
 // another target extension first expands that extension; otherwise the
 // reached root itself is expanded in place, not at its later root-loop turn.
-func extensionRootExpansion(r DropReader, roots map[ids.ObjectAddress]bool, expanded func(ids.ObjectAddress) bool, address ids.ObjectAddress) (ids.ObjectAddress, bool) {
+func extensionRootExpansion(
+	r DropReader,
+	roots map[ids.ObjectAddress]bool,
+	expanded func(ids.ObjectAddress) bool,
+	address ids.ObjectAddress,
+) (ids.ObjectAddress, bool) {
 	if !roots[address] || expanded(address) {
 		return ids.ObjectAddress{}, false
 	}

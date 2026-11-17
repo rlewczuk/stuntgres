@@ -50,7 +50,11 @@ func withinGroupOperands(b AggregateBinder, raw parser.AggregateExpr, operands [
 
 // implicitCollationMismatch is the 42P21 for an indeterminate collation.
 func implicitCollationMismatch(b AggregateBinder, left, right sqltype.CollationRef, position parser.Position) error {
-	d := expr.ErrorAt("42P21", fmt.Sprintf(`collation mismatch between implicit collations "%s" and "%s"`, b.CollationName(left.ID), b.CollationName(right.ID)), position).(*sqlstate.Error)
+	d := expr.ErrorAt(
+		"42P21",
+		fmt.Sprintf(`collation mismatch between implicit collations "%s" and "%s"`, b.CollationName(left.ID), b.CollationName(right.ID)),
+		position,
+	).(*sqlstate.Error)
 	d.Hint = "You can choose the collation by applying the COLLATE clause to one or both expressions."
 	return d
 }
@@ -227,7 +231,12 @@ func bindHypotheticalSet(b AggregateBinder, raw parser.AggregateExpr, name parse
 	}
 	if len(raw.Args) != len(raw.Order) || len(raw.Args) == 0 {
 		d := ResolutionError(name, raw.Pos, types, false).(*sqlstate.Error)
-		d.Hint = fmt.Sprintf("To use the hypothetical-set aggregate %s, the number of hypothetical direct arguments (here %d) must match the number of ordering columns (here %d).", raw.Name, len(raw.Args), len(raw.Order))
+		d.Hint = fmt.Sprintf(
+			"To use the hypothetical-set aggregate %s, the number of hypothetical direct arguments (here %d) must match the number of ordering columns (here %d).",
+			raw.Name,
+			len(raw.Args),
+			len(raw.Order),
+		)
 		return nil, d
 	}
 	// Aggregates take one argument fewer than other functions; PostgreSQL
@@ -245,7 +254,13 @@ func bindHypotheticalSet(b AggregateBinder, raw parser.AggregateExpr, name parse
 	case "cume_dist":
 		op, result = AggregateHypotheticalCumeDist, b.Type(sqltype.Float8)
 	}
-	call := AggregateCall{Operation: op, IncludeNulls: true, Direct: make([]expr.Expr, len(raw.Args)), Order: make([]AggregateSortKey, len(raw.Order)), StageWidth: 2 + len(raw.Order)}
+	call := AggregateCall{
+		Operation:    op,
+		IncludeNulls: true,
+		Direct:       make([]expr.Expr, len(raw.Args)),
+		Order:        make([]AggregateSortKey, len(raw.Order)),
+		StageWidth:   2 + len(raw.Order),
+	}
 	// Signature transformation coerces every pair before sort operators or
 	// pair collations are examined. A later type error must win over either.
 	// The checked 99-argument cap bounds this stack scratch to 49 pairs.

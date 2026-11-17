@@ -204,7 +204,15 @@ func (r *Reader) captureLocked(p *Provider, all bool, database Key) {
 	if r.cache == nil {
 		r.cache = make(map[Key]factRead)
 	}
-	r.defaults = append(r.defaults, captureDefault{provider: p, fact: Fact{ResetAt: p.reset, Generation: p.generation}, ioReset: p.shared[SharedIO].ResetAt, walReset: p.shared[SharedWAL].ResetAt})
+	r.defaults = append(
+		r.defaults,
+		captureDefault{
+			provider: p,
+			fact:     Fact{ResetAt: p.reset, Generation: p.generation},
+			ioReset:  p.shared[SharedIO].ResetAt,
+			walReset: p.shared[SharedWAL].ResetAt,
+		},
+	)
 	if all {
 		for key := range p.facts {
 			r.cache[key] = factRead{p.read(key), true}

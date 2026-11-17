@@ -184,11 +184,19 @@ func BindRegexpFunction(name string, args []Usage, result Usage, collation Colla
 // BindCitextRegexpFunction preserves the installed formal descriptors while
 // sharing the text kernel. Citext values already retain their original spelling.
 func BindCitextRegexpFunction(name string, args []Usage, result, text Usage, collation CollationRef, conflict bool) (RegexpPlan, error) {
-	if len(args) < 2 || len(args) > 4 || !args[0].Valid() || !args[1].Valid() || !args[0].Type.IsCitext() || args[1].Type != args[0].Type || !text.Valid() || text.Type.ID() != Text {
+	if len(args) < 2 ||
+		len(args) > 4 ||
+		!args[0].Valid() ||
+		!args[1].Valid() ||
+		!args[0].Type.IsCitext() ||
+		args[1].Type != args[0].Type ||
+		!text.Valid() ||
+		text.Type.ID() != Text {
 		return RegexpPlan{}, fmt.Errorf("invalid citext regexp signature")
 	}
 	kind := RegexpFunctionKind(name)
-	if kind != regexpMatch && kind != RegexpMatches && kind != regexpReplace && kind != regexpSplitArray && kind != RegexpSplitTable || kind != regexpReplace && len(args) > 3 {
+	if kind != regexpMatch && kind != RegexpMatches && kind != regexpReplace && kind != regexpSplitArray && kind != RegexpSplitTable ||
+		kind != regexpReplace && len(args) > 3 {
 		return RegexpPlan{}, fmt.Errorf("invalid citext regexp member")
 	}
 	var adapted [4]Usage

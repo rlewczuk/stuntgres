@@ -37,14 +37,23 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 			continue
 		}
 		allowed := "ERROR, NULL, EMPTY ARRAY, EMPTY OBJECT, or DEFAULT expression"
-		valid := behavior.Kind == parser.SQLJSONBehaviorKindError || behavior.Kind == parser.SQLJSONBehaviorKindNull || behavior.Kind == parser.SQLJSONBehaviorKindDefaultExpression || behavior.Kind == parser.SQLJSONBehaviorKindEmptyArray || behavior.Kind == parser.SQLJSONBehaviorKindEmptyObject
+		valid := behavior.Kind == parser.SQLJSONBehaviorKindError ||
+			behavior.Kind == parser.SQLJSONBehaviorKindNull ||
+			behavior.Kind == parser.SQLJSONBehaviorKindDefaultExpression ||
+			behavior.Kind == parser.SQLJSONBehaviorKindEmptyArray ||
+			behavior.Kind == parser.SQLJSONBehaviorKindEmptyObject
 		if raw.Kind == parser.SQLJSONQueryExprKindJSONExists {
 			allowed = "ERROR, TRUE, FALSE, or UNKNOWN"
-			valid = behavior.Kind == parser.SQLJSONBehaviorKindError || behavior.Kind == parser.SQLJSONBehaviorKindTrue || behavior.Kind == parser.SQLJSONBehaviorKindFalse || behavior.Kind == parser.SQLJSONBehaviorKindUnknown
+			valid = behavior.Kind == parser.SQLJSONBehaviorKindError ||
+				behavior.Kind == parser.SQLJSONBehaviorKindTrue ||
+				behavior.Kind == parser.SQLJSONBehaviorKindFalse ||
+				behavior.Kind == parser.SQLJSONBehaviorKindUnknown
 		}
 		if raw.Kind == parser.SQLJSONQueryExprKindJSONValue {
 			allowed = "ERROR, NULL, or DEFAULT expression"
-			valid = behavior.Kind == parser.SQLJSONBehaviorKindError || behavior.Kind == parser.SQLJSONBehaviorKindNull || behavior.Kind == parser.SQLJSONBehaviorKindDefaultExpression
+			valid = behavior.Kind == parser.SQLJSONBehaviorKindError ||
+				behavior.Kind == parser.SQLJSONBehaviorKindNull ||
+				behavior.Kind == parser.SQLJSONBehaviorKindDefaultExpression
 		}
 		if !valid {
 			branch := "ERROR"
@@ -129,7 +138,11 @@ func BindSQLJSONQuery(b Binder, raw parser.SQLJSONQueryExpr) (expr.Expr, error) 
 			}
 		}
 		if arg.Properties().RowDependent || arg.Properties().StageDependent {
-			return nil, expr.ErrorAt("42804", "can only specify a constant, non-aggregate function, or operator expression for DEFAULT", behavior.Default.SourcePosition())
+			return nil, expr.ErrorAt(
+				"42804",
+				"can only specify a constant, non-aggregate function, or operator expression for DEFAULT",
+				behavior.Default.SourcePosition(),
+			)
 		}
 		args = append(args, arg)
 		properties = expr.MergeProperties(properties, arg.Properties())

@@ -46,7 +46,12 @@ func inheritanceViewTargetGuard(catalog catalog.Read, relation *catalog.Relation
 	return nil
 }
 
-func InheritanceDependencyAlterGuard(descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor], replacement func(ids.ObjectAddress) catalog.Descriptor, removed func(ids.ObjectAddress) bool, relation *catalog.Relation) error {
+func InheritanceDependencyAlterGuard(
+	descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+	replacement func(ids.ObjectAddress) catalog.Descriptor,
+	removed func(ids.ObjectAddress) bool,
+	relation *catalog.Relation,
+) error {
 	if removed(relation.Address()) {
 		return nil
 	}

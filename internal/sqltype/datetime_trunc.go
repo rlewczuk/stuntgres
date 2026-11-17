@@ -16,7 +16,8 @@ type DatetimeTruncPlan struct {
 func BindDatetimeTrunc(field, input, result, zone *Descriptor) (DatetimeTruncPlan, error) {
 	valid := field != nil && field.ID() == Text && input != nil && result != nil
 	if valid {
-		valid = input.ID() == result.ID() && (input.ID() == Timestamp || input.ID() == Timestamptz || input.ID() == Interval) || input.ID() == Time && result.ID() == Interval
+		valid = input.ID() == result.ID() && (input.ID() == Timestamp || input.ID() == Timestamptz || input.ID() == Interval) ||
+			input.ID() == Time && result.ID() == Interval
 		valid = valid && (zone == nil || zone.ID() == Text && input.ID() == Timestamptz)
 	}
 	if !valid {

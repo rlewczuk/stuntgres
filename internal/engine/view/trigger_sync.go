@@ -142,7 +142,13 @@ func SynchronizeTriggersLocked(c *catalog.Candidate, stageRead func() catalog.Re
 					}
 					// A mode-only replacement retains row-shape and recipe
 					// backing; clone provenance needs no WHEN rebinding.
-					if !replaceLocal && sameParent && baseParent != nil && len(parent.Columns) == len(baseParent.Columns) && len(parent.Attributes) == len(baseParent.Attributes) && (len(parent.Columns) == 0 || &parent.Columns[0] == &baseParent.Columns[0]) && (len(parent.Attributes) == 0 || &parent.Attributes[0] == &baseParent.Attributes[0]) {
+					if !replaceLocal &&
+						sameParent &&
+						baseParent != nil &&
+						len(parent.Columns) == len(baseParent.Columns) &&
+						len(parent.Attributes) == len(baseParent.Attributes) &&
+						(len(parent.Columns) == 0 || &parent.Columns[0] == &baseParent.Columns[0]) &&
+						(len(parent.Attributes) == 0 || &parent.Attributes[0] == &baseParent.Attributes[0]) {
 						at := sourceIndex
 						if at >= len(baseSources) || baseSources[at].OID() != source.OID() {
 							if basePositions == nil {

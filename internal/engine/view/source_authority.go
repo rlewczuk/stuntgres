@@ -18,7 +18,15 @@ import (
 // leaf under the view owner or invoker, then its row marks. The source
 // collector and execution fences use the same captured owner/invoker
 // checks; neither substitutes a live role/catalog sample during recursion.
-func AuthorizeSource(a access.View, env RelationAdmission, ref ids.ObjectRef, definition *stored.View, invoker authorization.PrincipalRef, mark plan.RowMark, restricted settings.RestrictedRelationKinds) error {
+func AuthorizeSource(
+	a access.View,
+	env RelationAdmission,
+	ref ids.ObjectRef,
+	definition *stored.View,
+	invoker authorization.PrincipalRef,
+	mark plan.RowMark,
+	restricted settings.RestrictedRelationKinds,
+) error {
 	d, ok := a.Catalog.Relation(ref.Address)
 	if !ok || ref.Domain() != a.CatalogOwner.Domain || ref.Epoch != a.Catalog.Epoch() || stored.ViewOf(d) != definition {
 		return ids.ErrCatalogReplaced
@@ -65,7 +73,18 @@ func AuthorizeSource(a access.View, env RelationAdmission, ref ids.ObjectRef, de
 				return err
 			}
 		}
-		if err := a.Check(env, access.Requirement{Object: use, Privileges: authorization.SelectPrivilege, ColumnDemand: true, Columns: indices, SystemColumns: leaf.SystemColumns, WholeRow: leaf.WholeRowRead, Inherit: !leaf.Only}); err != nil {
+		if err := a.Check(
+			env,
+			access.Requirement{
+				Object:        use,
+				Privileges:    authorization.SelectPrivilege,
+				ColumnDemand:  true,
+				Columns:       indices,
+				SystemColumns: leaf.SystemColumns,
+				WholeRow:      leaf.WholeRowRead,
+				Inherit:       !leaf.Only,
+			},
+		); err != nil {
 			return err
 		}
 	}

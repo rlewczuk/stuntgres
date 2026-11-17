@@ -87,7 +87,12 @@ func bindDatabaseFiles(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			break
 		}
 	}
-	if !visible || kind >= DatabaseFilesKind(len(databaseFilesNames)) || len(raw.Args) != databaseFilesArity(kind) || len(raw.ArgNames) != 0 || raw.Variadic || raw.ResolutionOnly {
+	if !visible ||
+		kind >= DatabaseFilesKind(len(databaseFilesNames)) ||
+		len(raw.Args) != databaseFilesArity(kind) ||
+		len(raw.ArgNames) != 0 ||
+		raw.Variadic ||
+		raw.ResolutionOnly {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	var formals [2]sqltype.ID
@@ -116,7 +121,10 @@ func bindDatabaseFiles(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
-			child, err = b.CoerceArgument(Argument{Expression: child, Raw: raw.Args[i], Usage: child.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			child, err = b.CoerceArgument(
+				Argument{Expression: child, Raw: raw.Args[i], Usage: child.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -127,7 +135,12 @@ func bindDatabaseFiles(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(databaseFilesResult(kind)).Usage(), raw.Pos, properties), CatalogRoutineProvider, name, formals[:len(raw.Args)]...)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(databaseFilesResult(kind)).Usage(), raw.Pos, properties),
+		CatalogRoutineProvider,
+		name,
+		formals[:len(raw.Args)]...,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +150,11 @@ func bindDatabaseFiles(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 }
 
 func (n DatabaseFilesInquiry) Validate() error {
-	if n.Kind >= DatabaseFilesKind(len(databaseFilesNames)) || n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Usage.Type == nil || n.Usage.Type.ID() != databaseFilesResult(n.Kind) {
+	if n.Kind >= DatabaseFilesKind(len(databaseFilesNames)) ||
+		n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Usage.Type == nil ||
+		n.Usage.Type.ID() != databaseFilesResult(n.Kind) {
 		return fmt.Errorf("stuntgres: invalid database files inquiry signature")
 	}
 	formal := sqltype.Regclass

@@ -13,7 +13,16 @@ import (
 // ALTER DOMAIN SET NOT NULL or VALIDATE CONSTRAINT: the committed versions
 // visible at frontier that the statement did not replace, then its own
 // writes. The first violation is the column's historical diagnostic.
-func ValidateSelectedDomainRows(c *exec.Context, view catalog.Read, selected *catalog.Type, use typedef.DomainValidationUse, frontier ids.CommitSeq, writes []storage.RowVersion, deletes *visibility.PrivateDeletes, validation typedef.DomainValidation) error {
+func ValidateSelectedDomainRows(
+	c *exec.Context,
+	view catalog.Read,
+	selected *catalog.Type,
+	use typedef.DomainValidationUse,
+	frontier ids.CommitSeq,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+	validation typedef.DomainValidation,
+) error {
 	violations := make([]error, len(use.Columns))
 	for i, column := range use.Columns {
 		violations[i] = typedef.DomainHistoricalViolation(view, use.Relation, column, validation)

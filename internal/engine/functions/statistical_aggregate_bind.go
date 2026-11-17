@@ -94,7 +94,13 @@ func bindStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, name 
 
 // resolveStatisticalSignature resolves and coerces the callable; window
 // calls share it without constructing group state.
-func resolveStatisticalSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operands []Argument, types []string) ([2]expr.Expr, sqltype.Usage, error) {
+func resolveStatisticalSignature(
+	b Binder,
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	operands []Argument,
+	types []string,
+) ([2]expr.Expr, sqltype.Usage, error) {
 	var args [2]expr.Expr
 	if len(raw.Args) > 100 {
 		return args, sqltype.Usage{}, aggregateLimitError(raw.Pos)

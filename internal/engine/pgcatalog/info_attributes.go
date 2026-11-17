@@ -58,13 +58,32 @@ func captureInfoAttributes(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoAttributesOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || in.Source.Name() != "attributes" || in.Source.Namespace().ObjectID != 13229 || in.Source.RelationKind != catalog.CatalogRelation || !in.Source.VirtualView || len(in.Source.Columns) != len(infoAttributesColumns) || len(in.Source.Attributes) != len(infoAttributesColumns) || len(in.Source.ColumnMeta.CatalogAttributes) != len(infoAttributesColumns) {
+	if in.CatalogOwner == nil ||
+		in.CatalogOwner != in.Catalog.CatalogOwner() ||
+		in.Source == nil ||
+		in.Source.Name() != "attributes" ||
+		in.Source.Namespace().ObjectID != 13229 ||
+		in.Source.RelationKind != catalog.CatalogRelation ||
+		!in.Source.VirtualView ||
+		len(in.Source.Columns) != len(infoAttributesColumns) ||
+		len(in.Source.Attributes) != len(infoAttributesColumns) ||
+		len(in.Source.ColumnMeta.CatalogAttributes) != len(infoAttributesColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid attributes source")
 	}
 	for i, spec := range infoAttributesColumns {
 		column := in.Source.Columns[i]
 		typ, ok := in.Catalog.LookupType(spec.Type)
-		if !ok || !typ.IsDomain() || typ.OwnDomainNotNull() || column.Name != spec.Name || column.Usage != typ.Usage() || !column.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != spec.Dimensions || column.OriginTable != uint32(InfoAttributesOID) || column.OriginAttribute != int16(i+1) || in.Source.Attributes[i] != int32(i+1) {
+		if !ok ||
+			!typ.IsDomain() ||
+			typ.OwnDomainNotNull() ||
+			column.Name != spec.Name ||
+			column.Usage != typ.Usage() ||
+			!column.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != spec.Dimensions ||
+			column.OriginTable != uint32(InfoAttributesOID) ||
+			column.OriginAttribute != int16(i+1) ||
+			in.Source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid attributes source domain")
 		}
 		fact := in.Source.ColumnMeta.CatalogAttributes[i]
@@ -100,7 +119,12 @@ func captureInfoAttributes(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: invalid attributes relation layout")
 		}
 		typ, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(relation.RowType)})
-		if !ok || !typ.SQLType.IsComposite() || typ.OwningRelation != address || typ.Namespace() != relation.Namespace() || typ.Name() != relation.Name() || typ.Owner != relation.Owner {
+		if !ok ||
+			!typ.SQLType.IsComposite() ||
+			typ.OwningRelation != address ||
+			typ.Namespace() != relation.Namespace() ||
+			typ.Name() != relation.Name() ||
+			typ.Owner != relation.Owner {
 			return nil, fmt.Errorf("stuntgres: invalid attributes reciprocal type")
 		}
 		if err := in.Runtime.ValidateType(in.Catalog, typ); err != nil {
@@ -179,7 +203,14 @@ func captureInfoAttributes(in Input) ([][]sqltype.Value, error) {
 				row.text(6, "NO")
 			}
 			row.text(7, dataType)
-			for i, number := range [6]int64{facts.CharacterMaximumLength, facts.CharacterOctetLength, facts.NumericPrecision, facts.NumericPrecisionRadix, facts.NumericScale, facts.DatetimePrecision} {
+			for i, number := range [6]int64{
+				facts.CharacterMaximumLength,
+				facts.CharacterOctetLength,
+				facts.NumericPrecision,
+				facts.NumericPrecisionRadix,
+				facts.NumericScale,
+				facts.DatetimePrecision,
+			} {
 				if number >= 0 {
 					row.number([6]int{8, 9, 16, 17, 18, 19}[i], number)
 				}

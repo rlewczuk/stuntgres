@@ -12,15 +12,30 @@ import (
 // ValidInstalledSSLInfoShape checks the captured declaration and argument recipe.
 // Catalog membership and current generation are validated by the owner.
 func ValidInstalledSSLInfoShape(n plan.InstalledSSLInfoExpr) bool {
-	if n.Procedure == nil || extension.SSLInfoProviderOf(n.Procedure) != extension.StockSSLInfo || n.RoutineReference != n.Procedure || n.Ref.Domain() == nil || n.Ref.Epoch == 0 || n.Ref.Address != n.Procedure.Address() || n.Ref.Address.ClassID != ids.ProcedureClassID || n.Ref.Address.SubID != 0 || n.Validate() != nil {
+	if n.Procedure == nil ||
+		extension.SSLInfoProviderOf(n.Procedure) != extension.StockSSLInfo ||
+		n.RoutineReference != n.Procedure ||
+		n.Ref.Domain() == nil ||
+		n.Ref.Epoch == 0 ||
+		n.Ref.Address != n.Procedure.Address() ||
+		n.Ref.Address.ClassID != ids.ProcedureClassID ||
+		n.Ref.Address.SubID != 0 ||
+		n.Validate() != nil {
 		return false
 	}
 	origin := n.Procedure.Origin
-	if !origin.Valid(n.Ref.Address) || origin.Installation.Implementation != extension.StockSSLInfo || origin.Installation.Name() != "sslinfo" || origin.Installation.Version != "1.2" || origin.Declaration >= len(functions.SSLInfoMembers) || functions.SSLInfoMembers[origin.Declaration].Name != n.Name {
+	if !origin.Valid(n.Ref.Address) ||
+		origin.Installation.Implementation != extension.StockSSLInfo ||
+		origin.Installation.Name() != "sslinfo" ||
+		origin.Installation.Version != "1.2" ||
+		origin.Declaration >= len(functions.SSLInfoMembers) ||
+		functions.SSLInfoMembers[origin.Declaration].Name != n.Name {
 		return false
 	}
 	member := functions.SSLInfoMembers[origin.Declaration]
-	if n.Procedure.Signature != catalog.ProcedureSignature(member.Signature) || n.Procedure.Result != ids.OID(member.Result) || n.Procedure.Installed.ReturnsSet != member.Set {
+	if n.Procedure.Signature != catalog.ProcedureSignature(member.Signature) ||
+		n.Procedure.Result != ids.OID(member.Result) ||
+		n.Procedure.Installed.ReturnsSet != member.Set {
 		return false
 	}
 	expected := expr.Properties{Volatility: expr.Volatile}

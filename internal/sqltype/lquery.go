@@ -67,7 +67,11 @@ func lqueryNumber(ctx context.Context, text string, pos *int, high bool, low int
 		kind = "High"
 	}
 	if value < 0 || value > 65535 {
-		return 0, lqueryError("54000", "lquery syntax error", fmt.Sprintf("%s limit (%d) exceeds the maximum allowed (65535), at character %d.", kind, value, start+1))
+		return 0, lqueryError(
+			"54000",
+			"lquery syntax error",
+			fmt.Sprintf("%s limit (%d) exceeds the maximum allowed (65535), at character %d.", kind, value, start+1),
+		)
 	}
 	if high && low > value {
 		return 0, lqueryError("42601", "lquery syntax error", fmt.Sprintf("Low limit (%d) is greater than high limit (%d), at character %d.", low, value, start+1))
@@ -241,7 +245,11 @@ func (d *Descriptor) lqueryInput(ctx context.Context, text string) (Value, error
 					return Value{}, lqueryError("42601", fmt.Sprintf("lquery syntax error at character %d", end+1), "Empty labels are not allowed.")
 				}
 				if end-start > 1000 {
-					return Value{}, lqueryError("42622", "label string is too long", fmt.Sprintf("Label length is %d, must be at most 1000, at character %d.", end-start, end+1))
+					return Value{}, lqueryError(
+						"42622",
+						"label string is too long",
+						fmt.Sprintf("Label length is %d, must be at most 1000, at character %d.", end-start, end+1),
+					)
 				}
 				size += (8 + end - start + 7) &^ 7
 				offset := out.Len()

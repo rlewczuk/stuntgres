@@ -12,7 +12,14 @@ import (
 // installed destinations. Only affected alias components require structural
 // planning; other collisions retain the ordinary selective reminting path.
 // The caller holds Engine.mu; allocation never evaluates subtype providers.
-func ReplacementCollisionMapping(ctx context.Context, next *catalog.State, temporary map[ids.ObjectAddress]catalog.Descriptor, fixed map[ids.ObjectAddress]ids.ObjectAddress, constraints []catalog.AliasOrderConstraint, allocate func(ids.OID) (ids.OID, error)) (map[ids.ObjectAddress]ids.ObjectAddress, error) {
+func ReplacementCollisionMapping(
+	ctx context.Context,
+	next *catalog.State,
+	temporary map[ids.ObjectAddress]catalog.Descriptor,
+	fixed map[ids.ObjectAddress]ids.ObjectAddress,
+	constraints []catalog.AliasOrderConstraint,
+	allocate func(ids.OID) (ids.OID, error),
+) (map[ids.ObjectAddress]ids.ObjectAddress, error) {
 	if len(temporary) == 0 && len(fixed) == 0 {
 		return nil, ctx.Err()
 	}
@@ -125,14 +132,18 @@ func movableImportedIdentity(next *catalog.State, d catalog.Descriptor) bool {
 		if physical.IsBuiltin() {
 			return false
 		}
-		if element, ok := next.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(physical.ID())}); ok && element.OwningRelation != (ids.ObjectAddress{}) {
+		if element, ok := next.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(physical.ID())}); ok &&
+			element.OwningRelation != (ids.ObjectAddress{}) {
 			if relation, ok := next.Relation(element.OwningRelation); ok && relation.RelationKind == catalog.CatalogRelation {
 				return false
 			}
 		}
 		return true
 	case *catalog.Namespace:
-		return t.Address().ObjectID != ids.PGCatalogNamespaceOID && t.Address().ObjectID != ids.PGToastNamespaceOID && t.Address().ObjectID != ids.PublicNamespaceOID && t.Address().ObjectID != 13229
+		return t.Address().ObjectID != ids.PGCatalogNamespaceOID &&
+			t.Address().ObjectID != ids.PGToastNamespaceOID &&
+			t.Address().ObjectID != ids.PublicNamespaceOID &&
+			t.Address().ObjectID != 13229
 	case *catalog.Relation:
 		return t.RelationKind != catalog.CatalogRelation
 	case *catalog.Procedure:
@@ -160,7 +171,14 @@ func movableImportedIdentity(next *catalog.State, d catalog.Descriptor) bool {
 		return !catalog.OperatorClassSeeded(t)
 	case *catalog.OperatorFamily, *catalog.OperatorFamilyOperator, *catalog.OperatorFamilySupport:
 		return !catalog.OperatorFamilySeeded(t)
-	case *catalog.Publication, *catalog.PublicationRelation, *catalog.PublicationNamespace, *catalog.Subscription, *catalog.EventTrigger, *catalog.Cast, *catalog.Extension, *catalog.ForeignObject:
+	case *catalog.Publication,
+		*catalog.PublicationRelation,
+		*catalog.PublicationNamespace,
+		*catalog.Subscription,
+		*catalog.EventTrigger,
+		*catalog.Cast,
+		*catalog.Extension,
+		*catalog.ForeignObject:
 		return true
 	default:
 		return d.Namespace() != (ids.ObjectAddress{}) && d.Namespace().ObjectID != ids.PGCatalogNamespaceOID

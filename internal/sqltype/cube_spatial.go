@@ -47,7 +47,13 @@ type CubeSpatialPlan struct {
 }
 
 func BindCubeSpatial(op CubeSpatialOperation, result, left, right Usage) (CubeSpatialPlan, error) {
-	if op.Routine() == "" || !left.Type.IsCube() || left != left.Type.Usage() || right != left || result.Type == nil || result.Type.ID() != op.ResultID() || result != result.Type.Usage() {
+	if op.Routine() == "" ||
+		!left.Type.IsCube() ||
+		left != left.Type.Usage() ||
+		right != left ||
+		result.Type == nil ||
+		result.Type.ID() != op.ResultID() ||
+		result != result.Type.Usage() {
 		return CubeSpatialPlan{}, fmt.Errorf("invalid cube spatial signature")
 	}
 	return CubeSpatialPlan{op, left.Type, result.Type}, nil

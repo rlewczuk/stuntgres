@@ -55,13 +55,33 @@ func (e CitextComparisonExpr) Rebuild(info expr.Info, children []expr.Expr) (exp
 	if err := e.ValidateStoredProvider(); err != nil {
 		return nil, err
 	}
-	comparison, err := sqltype.BindCitextComparison(sqltype.ComparisonOperator(e.Kind), children[0].ResultUsage().Type, children[1].ResultUsage().Type, info.Usage.Type, e.Collation, e.Indeterminate)
+	comparison, err := sqltype.BindCitextComparison(
+		sqltype.ComparisonOperator(e.Kind),
+		children[0].ResultUsage().Type,
+		children[1].ResultUsage().Type,
+		info.Usage.Type,
+		e.Collation,
+		e.Indeterminate,
+	)
 	e.Comparison = comparison
 	return e, err
 }
 func (e CitextComparisonExpr) ValidateStoredProvider() error {
 	p, ok := e.RoutineReference.(*catalog.Procedure)
-	if !ok || p == nil || e.Kind >= 6 || !p.Strict || p.RoutineKind != catalog.FunctionRoutine || p.Volatility != expr.Immutable || p.Implementation == nil || p.Builtin != nil || e.Args[0] == nil || e.Args[1] == nil || e.Ref.Address != p.Address() || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.SubID != 0 || p.Revision() == 0 {
+	if !ok ||
+		p == nil ||
+		e.Kind >= 6 ||
+		!p.Strict ||
+		p.RoutineKind != catalog.FunctionRoutine ||
+		p.Volatility != expr.Immutable ||
+		p.Implementation == nil ||
+		p.Builtin != nil ||
+		e.Args[0] == nil ||
+		e.Args[1] == nil ||
+		e.Ref.Address != p.Address() ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.SubID != 0 ||
+		p.Revision() == 0 {
 		return fmt.Errorf("stuntgres: invalid captured citext routine")
 	}
 	left, right := e.Args[0].ResultUsage().Type, e.Args[1].ResultUsage().Type
@@ -78,7 +98,14 @@ func (e CitextComparisonExpr) IntrinsicVolatility() expr.Volatility { return exp
 func (e CitextComparisonExpr) StrictNull() expr.Strict              { return expr.StrictAfter }
 func (e CitextComparisonExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(CitextComparisonExpr)
-	return ok && e.RoutineReference == o.RoutineReference && e.Ref == o.Ref && e.Kind == o.Kind && e.Collation == o.Collation && e.Indeterminate == o.Indeterminate && same(e.Args[0], o.Args[0]) && same(e.Args[1], o.Args[1])
+	return ok &&
+		e.RoutineReference == o.RoutineReference &&
+		e.Ref == o.Ref &&
+		e.Kind == o.Kind &&
+		e.Collation == o.Collation &&
+		e.Indeterminate == o.Indeterminate &&
+		same(e.Args[0], o.Args[0]) &&
+		same(e.Args[1], o.Args[1])
 }
 func (e CitextComparisonExpr) Render() (expr.Rendering, error) {
 	if err := e.ValidateStoredProvider(); err != nil {
@@ -86,9 +113,20 @@ func (e CitextComparisonExpr) Render() (expr.Rendering, error) {
 	}
 	p := e.RoutineReference.(*catalog.Procedure)
 	name := catalog.DependencyIdentifier(e.Namespace) + "." + catalog.DependencyIdentifier(p.Name())
-	args := []expr.RenderArg{{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Args[0].ResultUsage()}, {Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Args[1].ResultUsage()}}
+	args := []expr.RenderArg{
+		{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Args[0].ResultUsage()},
+		{Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Args[1].ResultUsage()},
+	}
 	pieces := []expr.Piece{expr.TextPiece(name + "("), expr.ArgPiece(0), expr.TextPiece(", "), expr.ArgPiece(1), expr.TextPiece(")")}
-	return expr.Rendering{Tree: "CitextComparison " + name, Inputs: e.Args[:], Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
+	return expr.Rendering{
+		Tree:   "CitextComparison " + name,
+		Inputs: e.Args[:],
+		Form:   expr.FormCall,
+		Name:   name,
+		Quote:  expr.QuoteVerbatim,
+		Args:   args,
+		Replay: expr.Replay{Pieces: pieces},
+	}, nil
 }
 func (e CitextComparisonExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

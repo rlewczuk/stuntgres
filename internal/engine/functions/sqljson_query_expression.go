@@ -194,7 +194,12 @@ func (e sqlJSONDocument) PreflightFold() expr.Preflight {
 	return expr.PreflightChildren
 }
 func (e sqlJSONDocument) Render() (expr.Rendering, error) {
-	return expr.Rendering{Inputs: []expr.Expr{e.Child}, Form: expr.FormTemplate, Args: []expr.RenderArg{{Expr: e.Child, Listed: true}}, Pieces: []expr.Piece{expr.ArgPiece(0)}}, nil
+	return expr.Rendering{
+		Inputs: []expr.Expr{e.Child},
+		Form:   expr.FormTemplate,
+		Args:   []expr.RenderArg{{Expr: e.Child, Listed: true}},
+		Pieces: []expr.Piece{expr.ArgPiece(0)},
+	}, nil
 }
 
 func (e sqljsonQuery) Children() []expr.Expr { return e.Args }
@@ -235,14 +240,29 @@ func (e sqljsonQuery) Render() (expr.Rendering, error) {
 	for i, arg := range e.Args {
 		args[i] = expr.RenderArg{Expr: arg, HideImplicit: true, Listed: true}
 	}
-	return expr.Rendering{Tree: "SQLJSONQuery " + string(e.Raw.Kind), Inputs: e.Args, Form: expr.FormTemplate, Args: args, Pieces: SQLJSONQueryPieces(e.Raw), JSONConstructor: true, OwnedReturning: e.Usage}, nil
+	return expr.Rendering{
+		Tree:            "SQLJSONQuery " + string(e.Raw.Kind),
+		Inputs:          e.Args,
+		Form:            expr.FormTemplate,
+		Args:            args,
+		Pieces:          SQLJSONQueryPieces(e.Raw),
+		JSONConstructor: true,
+		OwnedReturning:  e.Usage,
+	}, nil
 }
 func (e sqljsonQuery) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(sqljsonQuery)
 	if ok && e.Column != o.Column {
 		return false
 	}
-	if !ok || e.Raw.Kind != o.Raw.Kind || e.Raw.Wrapper != o.Raw.Wrapper || e.Raw.Quotes != o.Raw.Quotes || e.Raw.Empty.Kind != o.Raw.Empty.Kind || e.Raw.Error.Kind != o.Raw.Error.Kind || len(e.Args) != len(o.Args) || len(e.Raw.Passing) != len(o.Raw.Passing) {
+	if !ok ||
+		e.Raw.Kind != o.Raw.Kind ||
+		e.Raw.Wrapper != o.Raw.Wrapper ||
+		e.Raw.Quotes != o.Raw.Quotes ||
+		e.Raw.Empty.Kind != o.Raw.Empty.Kind ||
+		e.Raw.Error.Kind != o.Raw.Error.Kind ||
+		len(e.Args) != len(o.Args) ||
+		len(e.Raw.Passing) != len(o.Raw.Passing) {
 		return false
 	}
 	for i, binding := range e.Raw.Passing {

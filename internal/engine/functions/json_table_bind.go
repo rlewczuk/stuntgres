@@ -25,7 +25,9 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 	if !ok || literal.Value.Kind != parser.StringValue {
 		return nil, expr.ErrorAt("0A000", "only string constants are supported in JSON_TABLE path specification", raw.PathPos)
 	}
-	if raw.Error.Kind != parser.SQLJSONBehaviorKindDefault && raw.Error.Kind != parser.SQLJSONBehaviorKindError && raw.Error.Kind != parser.SQLJSONBehaviorKindEmptyArray {
+	if raw.Error.Kind != parser.SQLJSONBehaviorKindDefault &&
+		raw.Error.Kind != parser.SQLJSONBehaviorKindError &&
+		raw.Error.Kind != parser.SQLJSONBehaviorKindEmptyArray {
 		err := expr.ErrorAt("42601", "invalid ON ERROR behavior", raw.Error.Pos).(*sqlstate.Error)
 		err.Detail = "Only EMPTY [ ARRAY ] or ERROR is allowed in the top-level ON ERROR clause."
 		return nil, err
@@ -117,7 +119,10 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 			usage := b.Type(sqltype.Int4).Usage()
 			var node expr.Expr
 			if c.Ordinality {
-				operand, err := b.AnalyzeArgument(parser.LiteralExpr{Value: parser.Value{Kind: parser.IntegerValue, Integer: 1, Pos: c.Pos}}, AnalysisRequest{Intent: ComparisonArgument})
+				operand, err := b.AnalyzeArgument(
+					parser.LiteralExpr{Value: parser.Value{Kind: parser.IntegerValue, Integer: 1, Pos: c.Pos}},
+					AnalysisRequest{Intent: ComparisonArgument},
+				)
 				if err != nil {
 					return level, err
 				}
@@ -143,8 +148,25 @@ func BindJSONTable(b Binder, raw *parser.JSONTable) (expr.Expr, error) {
 					name, _ := json.Marshal(c.Name.Text)
 					path = parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue, Text: "$." + string(name), Pos: c.Name.Pos}}
 				}
-				null := parser.CastExpr{Child: parser.LiteralExpr{Value: parser.Value{Kind: parser.NullValue, Pos: c.Pos}}, TypeName: parser.TypeName{Name: "jsonb", Pos: c.Pos}, Pos: c.Pos}
-				query := parser.SQLJSONQueryExpr{Kind: kind, Document: null, Path: path, Passing: raw.Passing, Returning: &c.Type, Output: c.Format, Wrapper: c.Wrapper, Quotes: c.Quotes, Empty: c.Empty, Error: c.Error, Pos: c.Pos, TableColumn: c.Name.Text}
+				null := parser.CastExpr{
+					Child:    parser.LiteralExpr{Value: parser.Value{Kind: parser.NullValue, Pos: c.Pos}},
+					TypeName: parser.TypeName{Name: "jsonb", Pos: c.Pos},
+					Pos:      c.Pos,
+				}
+				query := parser.SQLJSONQueryExpr{
+					Kind:        kind,
+					Document:    null,
+					Path:        path,
+					Passing:     raw.Passing,
+					Returning:   &c.Type,
+					Output:      c.Format,
+					Wrapper:     c.Wrapper,
+					Quotes:      c.Quotes,
+					Empty:       c.Empty,
+					Error:       c.Error,
+					Pos:         c.Pos,
+					TableColumn: c.Name.Text,
+				}
 				node, err = BindSQLJSONQuery(b, query)
 				if err != nil {
 					return level, err

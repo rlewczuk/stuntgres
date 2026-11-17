@@ -74,7 +74,22 @@ func captureDatabaseStatistics(in Input) ([][]sqltype.Value, error) {
 		}
 		f := in.Runtime.DatabaseStatistics(oid)
 		d := f.Cumulative
-		counters := [...]int64{f.Backends, d.Commits, d.Rollbacks, d.BlocksRead, d.BlocksHit, d.Returned, d.Fetched, d.Inserts, d.Updates, d.Deletes, d.Conflicts, d.TempFiles, d.TempBytes, d.Deadlocks}
+		counters := [...]int64{
+			f.Backends,
+			d.Commits,
+			d.Rollbacks,
+			d.BlocksRead,
+			d.BlocksHit,
+			d.Returned,
+			d.Fetched,
+			d.Inserts,
+			d.Updates,
+			d.Deletes,
+			d.Conflicts,
+			d.TempFiles,
+			d.TempBytes,
+			d.Deadlocks,
+		}
 		for i, n := range counters {
 			row[i+2], err = sqltype.Integer(in.Source.Columns[i+2].Usage.Type, n)
 			if err != nil {

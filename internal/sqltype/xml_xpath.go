@@ -9,12 +9,27 @@ import (
 
 // XMLXPath borrows input/output environments for this invocation only. Namespace
 // shape is checked before the XML provider's empty-path/document/pair precedence.
-func XMLXPath(ctx context.Context, target *Descriptor, path string, value Value, mapping Value, exists bool, in InputEnvironment, out OutputEnvironment) (Value, error) {
+func XMLXPath(
+	ctx context.Context,
+	target *Descriptor,
+	path string,
+	value Value,
+	mapping Value,
+	exists bool,
+	in InputEnvironment,
+	out OutputEnvironment,
+) (Value, error) {
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
 	if mapping.ArrayRank() != 0 && (mapping.ArrayRank() != 2 || mapping.ArrayDimension(1).Length != 2) {
-		return Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22000", Message: "invalid array for XML namespace mapping", Detail: "The array must be two-dimensional with length of the second axis equal to 2."}
+		return Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22000",
+			Message:             "invalid array for XML namespace mapping",
+			Detail:              "The array must be two-dimensional with length of the second axis equal to 2.",
+		}
 	}
 	var pairs []xml.XPathMapping
 	if mapping.ArrayLen() != 0 {

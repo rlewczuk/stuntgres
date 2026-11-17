@@ -51,7 +51,9 @@ func sslInfoProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	m := functions.SSLInfoMembers[in.slot]
 	id.name, id.signature, id.result, id.volatility = m.Name, catalog.ProcedureSignature(m.Signature), ids.OID(m.Result), expr.Volatile
-	if in.ext.Version != "1.2" || in.p.Installed != sslInfoDeclaration(m) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/sslinfo", HasBinary: true}) {
+	if in.ext.Version != "1.2" ||
+		in.p.Installed != sslInfoDeclaration(m) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/sslinfo", HasBinary: true}) {
 		return id, false
 	}
 	return id, true

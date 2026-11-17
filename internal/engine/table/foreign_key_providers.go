@@ -20,7 +20,16 @@ func installedForeignKey(base catalog.Read, address ids.ObjectAddress, f catalog
 		if old.Deferrable != f.Deferrable || old.InitiallyDeferred != f.InitiallyDeferred {
 			continue
 		}
-		if old.Name == f.Name && old.Target == f.Target && old.Full == f.Full && (old.NotValid == f.NotValid && old.NotEnforced == f.NotEnforced || old.OID != 0 && old.OID == f.OID && old.Index == f.Index && (old.NotEnforced != f.NotEnforced || old.NotValid && !f.NotValid)) && old.UpdateAction == f.UpdateAction && old.DeleteAction == f.DeleteAction && slices.Equal(old.DeleteAttributes, f.DeleteAttributes) && slices.Equal(old.Attributes, f.Attributes) && slices.Equal(old.Referenced, f.Referenced) {
+		if old.Name == f.Name &&
+			old.Target == f.Target &&
+			old.Full == f.Full &&
+			(old.NotValid == f.NotValid && old.NotEnforced == f.NotEnforced ||
+				old.OID != 0 && old.OID == f.OID && old.Index == f.Index && (old.NotEnforced != f.NotEnforced || old.NotValid && !f.NotValid)) &&
+			old.UpdateAction == f.UpdateAction &&
+			old.DeleteAction == f.DeleteAction &&
+			slices.Equal(old.DeleteAttributes, f.DeleteAttributes) &&
+			slices.Equal(old.Attributes, f.Attributes) &&
+			slices.Equal(old.Referenced, f.Referenced) {
 			return true
 		}
 	}
@@ -112,7 +121,12 @@ func ForeignKeyDefinitionProviders(base catalog.Read, domain *ids.Domain, staged
 // grant against view's current catalog: the parent and its index still
 // exist, the index still supports the key, the comparison still binds, and
 // the authority (view and env) still has REFERENCES on the columns.
-func CheckForeignKeyDefinitionProviders(view access.View, env access.Environment, base catalog.Read, staged iter.Seq2[ids.ObjectAddress, catalog.Descriptor]) error {
+func CheckForeignKeyDefinitionProviders(
+	view access.View,
+	env access.Environment,
+	base catalog.Read,
+	staged iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+) error {
 	for address, descriptor := range staged {
 		child, ok := descriptor.(*catalog.Relation)
 		if !ok {

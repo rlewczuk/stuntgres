@@ -123,7 +123,17 @@ func (s *Store) InstallBuiltinLanguagesLocked(owner authorization.PrincipalRef) 
 		validator ids.OID
 		trusted   bool
 	}{{12, "internal", 2246, false}, {13, "c", 2247, false}, {14, "sql", 2248, true}} {
-		installSeedDescriptor(s.State, &Language{ObjectAddress: ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: seed.oid}, ObjectRevision: 1, ObjectName: seed.name, Owner: owner, Trusted: seed.trusted, Validator: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: seed.validator}})
+		installSeedDescriptor(
+			s.State,
+			&Language{
+				ObjectAddress:  ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: seed.oid},
+				ObjectRevision: 1,
+				ObjectName:     seed.name,
+				Owner:          owner,
+				Trusted:        seed.trusted,
+				Validator:      ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: seed.validator},
+			},
+		)
 	}
 	languageOID, err := s.AllocateOIDLocked()
 	if err != nil {
@@ -133,13 +143,35 @@ func (s *Store) InstallBuiltinLanguagesLocked(owner authorization.PrincipalRef) 
 	if err != nil {
 		return err
 	}
-	extension := &Extension{ObjectAddress: ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: extensionOID}, ObjectRevision: 1, ObjectName: "plpgsql", Version: "1.0", TargetNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, Owner: owner, Members: make([]ids.ObjectAddress, 4)}
+	extension := &Extension{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ExtensionClassID, ObjectID: extensionOID},
+		ObjectRevision:  1,
+		ObjectName:      "plpgsql",
+		Version:         "1.0",
+		TargetNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+		Owner:           owner,
+		Members:         make([]ids.ObjectAddress, 4),
+	}
 	if control := s.Extensions["plpgsql"].Control(); control.Comment != nil {
 		extension.Comment = *control.Comment
 	}
-	installation := &Installation{Cohort: extension.Address(), Provider: "plpgsql", Version: "1.0", Implementation: s.Extensions["plpgsql"], Members: make([]ids.ObjectAddress, 4), Declarations: make([]Descriptor, 4)}
+	installation := &Installation{
+		Cohort:         extension.Address(),
+		Provider:       "plpgsql",
+		Version:        "1.0",
+		Implementation: s.Extensions["plpgsql"],
+		Members:        make([]ids.ObjectAddress, 4),
+		Declarations:   make([]Descriptor, 4),
+	}
 	extension.Installation = installation
-	language := &Language{ObjectAddress: ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: languageOID}, ObjectRevision: 1, ObjectName: "plpgsql", Owner: owner, Procedural: true, Trusted: true}
+	language := &Language{
+		ObjectAddress:  ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: languageOID},
+		ObjectRevision: 1,
+		ObjectName:     "plpgsql",
+		Owner:          owner,
+		Procedural:     true,
+		Trusted:        true,
+	}
 	language.Extension = extension.Address()
 	language.Origin = &InstalledOrigin{Installation: installation, Declaration: 3}
 	for i, kind := range []PLHandler{PLCallHandler, PLInlineHandler, PLValidator} {

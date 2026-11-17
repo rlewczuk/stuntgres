@@ -42,7 +42,12 @@ func normalizeLocale(name, input string) (string, *sqlstate.Error, error) {
 	var warning *sqlstate.Error
 	for i := range len(input) {
 		if input[i] >= 128 {
-			warning = &sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: fmt.Sprintf(`locale name "%s" contains non-ASCII characters`, input)}
+			warning = &sqlstate.Error{
+				Severity:            "WARNING",
+				SeverityUnlocalized: "WARNING",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`locale name "%s" contains non-ASCII characters`, input),
+			}
 			break
 		}
 	}
@@ -50,7 +55,13 @@ func normalizeLocale(name, input string) (string, *sqlstate.Error, error) {
 	if name == "lc_messages" && input == "" {
 		detail = ""
 	}
-	return "", warning, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "%s": "%s"`, name, input), Detail: detail}
+	return "", warning, &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "22023",
+		Message:             fmt.Sprintf(`invalid value for parameter "%s": "%s"`, name, input),
+		Detail:              detail,
+	}
 }
 
 func normalizeLCMessages(input string) (string, *sqlstate.Error, error) {
@@ -84,5 +95,8 @@ func normalizeICUValidationLevel(input string) (string, *sqlstate.Error, error) 
 	if _, ok := MessageLevelRank(value); ok {
 		return value, nil, nil
 	}
-	return "", nil, (Definition{Name: "icu_validation_level"}).invalid(input, "Available values: disabled, debug5, debug4, debug3, debug2, debug1, log, notice, warning, error.")
+	return "", nil, (Definition{Name: "icu_validation_level"}).invalid(
+		input,
+		"Available values: disabled, debug5, debug4, debug3, debug2, debug1, log, notice, warning, error.",
+	)
 }

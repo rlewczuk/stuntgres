@@ -13,13 +13,27 @@ import (
 // its objects were renumbered by mapping (or, with typesOnly, after only
 // their types changed). view is the catalog view of next; its owner supplies
 // the reference domain.
-func ReownExpressions(view catalog.Read, next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, typesOnly bool, routineRemap *catalog.RoutineRemap) error {
+func ReownExpressions(
+	view catalog.Read,
+	next *catalog.State,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typesOnly bool,
+	routineRemap *catalog.RoutineRemap,
+) error {
 	return reownExpressions(view, next, mapping, typesOnly, routineRemap, true, catalog.Read{})
 }
 
 // Transform refresh already stabilized its routine declarations and payloads.
 // Reuse the same expression owner without allocating another seed revision pass.
-func reownExpressions(view catalog.Read, next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, typesOnly bool, routineRemap *catalog.RoutineRemap, refreshRoutines bool, original catalog.Read) error {
+func reownExpressions(
+	view catalog.Read,
+	next *catalog.State,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typesOnly bool,
+	routineRemap *catalog.RoutineRemap,
+	refreshRoutines bool,
+	original catalog.Read,
+) error {
 	ref := func(old ids.ObjectRef) ids.ObjectRef {
 		return reownExpressionReference(view, next, mapping, typesOnly, old)
 	}
@@ -50,7 +64,14 @@ func reownExpressions(view catalog.Read, next *catalog.State, mapping map[ids.Ob
 	}
 	typ, collation, procedure := routineRemap.Type, routineRemap.Collation, routineRemap.Procedure
 	refresh := dependencyRefresh(routineRemap.RefreshDependency)
-	mapper := &ViewQueryRemapper{Catalog: view, Ref: func(ref ids.ObjectRef) ids.ObjectRef { return ref }, Type: typ, Collation: collation, Procedure: procedure, refreshDependency: refresh}
+	mapper := &ViewQueryRemapper{
+		Catalog:           view,
+		Ref:               func(ref ids.ObjectRef) ids.ObjectRef { return ref },
+		Type:              typ,
+		Collation:         collation,
+		Procedure:         procedure,
+		refreshDependency: refresh,
+	}
 	retag := func(node expr.Expr) (expr.Expr, bool, error) {
 		return mapExpressionWithProcedure(view, nil, node, typ, mapper.Nested, nil, false, nil, procedure, nil, collation)
 	}

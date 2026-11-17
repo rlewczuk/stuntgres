@@ -20,7 +20,12 @@ func DefaultDestination(node expr.Expr, target sqltype.Usage) expr.Expr {
 	if err != nil {
 		panic(err)
 	} // Catalog validation guarantees assignment-compatible recipes.
-	return plan.CoercionExpr{Info: expr.Info{Usage: target, Property: CoercionProperties(node, coercionPlan)}, Child: node, Plan: coercionPlan, Mode: sqltype.Assignment}
+	return plan.CoercionExpr{
+		Info:  expr.Info{Usage: target, Property: CoercionProperties(node, coercionPlan)},
+		Child: node,
+		Plan:  coercionPlan,
+		Mode:  sqltype.Assignment,
+	}
 }
 
 // ColumnDefault returns the default expression of the column at slot, from the
@@ -29,11 +34,18 @@ func ColumnDefault(view catalog.Read, d *catalog.Relation, slot int) (expr.Expr,
 	attribute := d.Attributes[slot]
 	usage := d.Columns[slot].Usage
 	if definition, ok := d.ColumnMeta.Defaults[attribute]; ok {
-		return definition.Expression, DefaultOrigin{Definition: definition, Consumer: d, Fold: exec.FoldOrigin{Owner: view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), Attribute: attribute, Definition: definition.OID}}
+		return definition.Expression, DefaultOrigin{
+			Definition: definition,
+			Consumer:   d,
+			Fold:       exec.FoldOrigin{Owner: view.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), Attribute: attribute, Definition: definition.OID},
+		}
 	}
 	if definition := typedef.TypeDefault(view, usage.Type); definition != nil {
 		owner := view.CatalogOwner().Domain.Ref(view.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(usage.Type.ID())})
-		return DefaultDestination(definition.Expression, usage), DefaultOrigin{Definition: *definition, Fold: exec.FoldOrigin{Owner: owner, Revision: view.Get(owner.Address).Revision()}}
+		return DefaultDestination(definition.Expression, usage), DefaultOrigin{
+			Definition: *definition,
+			Fold:       exec.FoldOrigin{Owner: owner, Revision: view.Get(owner.Address).Revision()},
+		}
 	}
 	if usage.Type.HasDomainConstraints() {
 		return DomainNullInputExpression(usage), DefaultOrigin{}
@@ -50,5 +62,10 @@ func DomainNullInputExpression(target sqltype.Usage) expr.Expr {
 		panic(err)
 	}
 	child := plan.LiteralExpr{Info: expr.Info{Usage: base}, Value: sqltype.Null(base.Type)}
-	return plan.CoercionExpr{Info: expr.Info{Usage: target, Property: CoercionProperties(child, coercionPlan)}, Child: child, Plan: coercionPlan, Mode: sqltype.Assignment}
+	return plan.CoercionExpr{
+		Info:  expr.Info{Usage: target, Property: CoercionProperties(child, coercionPlan)},
+		Child: child,
+		Plan:  coercionPlan,
+		Mode:  sqltype.Assignment,
+	}
 }

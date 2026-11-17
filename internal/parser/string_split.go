@@ -21,7 +21,17 @@ func (*FunctionTable) fromItem() {}
 func NormalizedFunctionCalls(raw *FunctionTable) []FunctionExpr {
 	var calls []FunctionExpr
 	for i, call := range raw.Calls {
-		rewrite := len(call.Name.Parts) == 1 && call.Name.Parts[0].Text == "unnest" && len(call.Args) > 1 && !call.Distinct && !call.Star && !call.Variadic && len(call.Order) == 0 && call.Filter == nil && call.Window == nil && !call.Within && len(call.ColumnDefinitions) == 0
+		rewrite := len(call.Name.Parts) == 1 &&
+			call.Name.Parts[0].Text == "unnest" &&
+			len(call.Args) > 1 &&
+			!call.Distinct &&
+			!call.Star &&
+			!call.Variadic &&
+			len(call.Order) == 0 &&
+			call.Filter == nil &&
+			call.Window == nil &&
+			!call.Within &&
+			len(call.ColumnDefinitions) == 0
 		if rewrite {
 			if calls == nil {
 				calls = make([]FunctionExpr, 0, len(raw.Calls)+len(call.Args)-1)

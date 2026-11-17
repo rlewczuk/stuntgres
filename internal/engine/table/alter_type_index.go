@@ -21,7 +21,14 @@ type AlterTypeIndex struct {
 // CaptureAlterTypeIndexes queues the indexes of original whose keys or
 // predicate an ALTER COLUMN TYPE of actions rebinds, with their definitions
 // rendered on path.
-func CaptureAlterTypeIndexes(ctx context.Context, view catalog.Read, path []ids.ObjectAddress, output sqltype.OutputEnvironment, original, survivor *catalog.Relation, actions []parser.AlterTableAction) ([]AlterTypeIndex, error) {
+func CaptureAlterTypeIndexes(
+	ctx context.Context,
+	view catalog.Read,
+	path []ids.ObjectAddress,
+	output sqltype.OutputEnvironment,
+	original, survivor *catalog.Relation,
+	actions []parser.AlterTableAction,
+) ([]AlterTypeIndex, error) {
 	hasType := false
 	for _, action := range actions {
 		hasType = hasType || action.Action == parser.AlterColumnType

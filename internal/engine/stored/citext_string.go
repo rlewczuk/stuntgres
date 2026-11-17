@@ -20,16 +20,41 @@ func validateCapturedCitextString(call functions.String, captured *catalog.Proce
 		return err
 	}
 	capture := call.Citext
-	if capture == nil || captured == nil || call.RoutineReference != captured || int(capture.Member) < extension.CitextStringProcedureStart || int(capture.Member) >= extension.CitextMemberCount {
+	if capture == nil ||
+		captured == nil ||
+		call.RoutineReference != captured ||
+		int(capture.Member) < extension.CitextStringProcedureStart ||
+		int(capture.Member) >= extension.CitextMemberCount {
 		return fmt.Errorf("stuntgres: invalid captured citext string declaration")
 	}
 	m := extension.CitextStringMembers[int(capture.Member)-extension.CitextStringProcedureStart]
-	if captured.Revision() == 0 || capture.Ref.Address != captured.Address() || capture.Text != capture.Text.Type.Usage() || captured.Implementation != extension.StockCitext || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != expr.Immutable || captured.Installed != m.Declaration() || captured.Language != (ids.ObjectAddress{}) || captured.Display != (catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}) || call.Plan.Name() != m.Name || len(call.Args) != m.ArgCount() || captured.Signature != m.Signature(call.Args[0].ResultUsage().Type.ID()) || captured.Result != m.Result {
+	if captured.Revision() == 0 ||
+		capture.Ref.Address != captured.Address() ||
+		capture.Text != capture.Text.Type.Usage() ||
+		captured.Implementation != extension.StockCitext ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != expr.Immutable ||
+		captured.Installed != m.Declaration() ||
+		captured.Language != (ids.ObjectAddress{}) ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}) ||
+		call.Plan.Name() != m.Name ||
+		len(call.Args) != m.ArgCount() ||
+		captured.Signature != m.Signature(call.Args[0].ResultUsage().Type.ID()) ||
+		captured.Result != m.Result {
 		return fmt.Errorf("stuntgres: invalid captured citext string declaration")
 	}
 	return nil
 }
-func validateCitextStringDeclaration(view catalog.Read, original *catalog.Procedure, call functions.String, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validateCitextStringDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.String,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored citext string authority")
 	}
@@ -78,7 +103,13 @@ func validateCitextStringDeclaration(view catalog.Read, original *catalog.Proced
 	}
 	return current, nil
 }
-func remapCitextStringRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.String, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapCitextStringRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.String,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped citext string original")
 	}

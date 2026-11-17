@@ -71,7 +71,16 @@ func (LanguageProvider) ClassID() ids.OID { return ids.LanguageClassID }
 func (LanguageProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*Language)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid language descriptor authority") }
-	if !ok || d == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.LanguageClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Name() == "" || d.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d == nil ||
+		v.State() == nil ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.LanguageClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Name() == "" ||
+		d.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
 	if v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
@@ -79,7 +88,13 @@ func (LanguageProvider) Validate(v Read, descriptor Descriptor) error {
 	}
 	if d.Host != nil {
 		handler, ok := v.Get(d.Call).(*Procedure)
-		if !d.Procedural || d.Origin != nil || d.Inline != (ids.ObjectAddress{}) || d.Validator != (ids.ObjectAddress{}) || !ok || handler.HostHandler != d.Host || ValidateHostProcedure(v, handler) != nil {
+		if !d.Procedural ||
+			d.Origin != nil ||
+			d.Inline != (ids.ObjectAddress{}) ||
+			d.Validator != (ids.ObjectAddress{}) ||
+			!ok ||
+			handler.HostHandler != d.Host ||
+			ValidateHostProcedure(v, handler) != nil {
 			return invalid()
 		}
 		return ValidateExtensionMembership(v, d)
@@ -94,12 +109,21 @@ func (LanguageProvider) Validate(v Read, descriptor Descriptor) error {
 		case 14:
 			validator = 2248
 		}
-		if d.Origin != nil || validator == 0 || d.Trusted != (d.Address().ObjectID == 14) || d.Call != (ids.ObjectAddress{}) || d.Inline != (ids.ObjectAddress{}) || d.Validator != (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: validator}) {
+		if d.Origin != nil ||
+			validator == 0 ||
+			d.Trusted != (d.Address().ObjectID == 14) ||
+			d.Call != (ids.ObjectAddress{}) ||
+			d.Inline != (ids.ObjectAddress{}) ||
+			d.Validator != (ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: validator}) {
 			return invalid()
 		}
 		return ValidateExtensionMembership(v, d)
 	}
-	if d.Origin != nil && (!d.Origin.Valid(d.Address()) || d.Origin.Installation.Provider != "plpgsql" || d.Origin.Declaration != 3 || v.CatalogOwner().Extensions["plpgsql"] != d.Origin.Installation.Implementation) {
+	if d.Origin != nil &&
+		(!d.Origin.Valid(d.Address()) ||
+			d.Origin.Installation.Provider != "plpgsql" ||
+			d.Origin.Declaration != 3 ||
+			v.CatalogOwner().Extensions["plpgsql"] != d.Origin.Installation.Implementation) {
 		return invalid()
 	}
 	for _, route := range []struct {
@@ -145,14 +169,43 @@ func ResolveLanguageExecution(v Read, d *Language) (LanguageExecution, error) {
 }
 
 func ValidatePLHandler(v Read, d *Procedure) error {
-	if d == nil || v.State() == nil || v.CatalogOwner() == nil || v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
+	if d == nil ||
+		v.State() == nil ||
+		v.CatalogOwner() == nil ||
+		v.CatalogOwner().Principals == nil ||
+		d.Owner.ID() == 0 ||
+		d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) {
 		return fmt.Errorf("stuntgres: foreign PL handler authority")
 	}
 	name, signature, result := d.PLHandler.Declaration()
-	if name == "" || v.Get(d.Address()) != d || d.Address().ClassID != ids.ProcedureClassID || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != d.Address() || d.Name() != name || d.Signature != signature || d.Result != result || d.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) || d.RoutineKind != FunctionRoutine || d.Builtin != nil || d.SQL != nil || d.SQLBody != nil || d.SQLDefaults != nil || d.Foreign != nil || d.Implementation != nil || d.Aggregate != nil || d.AccessMethod != NoAccessMethod || d.Conversion.Name() != "" || len(d.Body) != 0 || d.Dictionary != (ids.ObjectAddress{}) {
+	if name == "" ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.ProcedureClassID ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() ||
+		d.Name() != name ||
+		d.Signature != signature ||
+		d.Result != result ||
+		d.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
+		d.RoutineKind != FunctionRoutine ||
+		d.Builtin != nil ||
+		d.SQL != nil ||
+		d.SQLBody != nil ||
+		d.SQLDefaults != nil ||
+		d.Foreign != nil ||
+		d.Implementation != nil ||
+		d.Aggregate != nil ||
+		d.AccessMethod != NoAccessMethod ||
+		d.Conversion.Name() != "" ||
+		len(d.Body) != 0 ||
+		d.Dictionary != (ids.ObjectAddress{}) {
 		return fmt.Errorf("stuntgres: invalid PL handler capability")
 	}
-	if !d.Origin.Valid(d.Address()) || d.Origin.Installation.Provider != "plpgsql" || d.Origin.Declaration != int(d.PLHandler)-1 || v.CatalogOwner().Extensions["plpgsql"] != d.Origin.Installation.Implementation {
+	if !d.Origin.Valid(d.Address()) ||
+		d.Origin.Installation.Provider != "plpgsql" ||
+		d.Origin.Declaration != int(d.PLHandler)-1 ||
+		v.CatalogOwner().Extensions["plpgsql"] != d.Origin.Installation.Implementation {
 		return fmt.Errorf("stuntgres: invalid PL handler origin")
 	}
 	if len(d.DeclarationDependencies) != 0 {
@@ -160,7 +213,11 @@ func ValidatePLHandler(v Read, d *Procedure) error {
 	}
 	released := d.PLHandler.ReleasedProcedure()
 	canonical, ok := d.Origin.Installation.Declarations[d.Origin.Declaration].(*Procedure)
-	if !ok || canonical.Display != released.Display || canonical.Installed != released.Installed || d.Display != canonical.Display || d.Installed != canonical.Installed {
+	if !ok ||
+		canonical.Display != released.Display ||
+		canonical.Installed != released.Installed ||
+		d.Display != canonical.Display ||
+		d.Installed != canonical.Installed {
 		return fmt.Errorf("stuntgres: invalid PL handler released metadata")
 	}
 	if d.Volatility != expr.Volatile || d.Strict != (d.PLHandler != PLCallHandler) || d.Language != (ids.ObjectAddress{}) {

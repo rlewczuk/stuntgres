@@ -9,7 +9,13 @@ import (
 )
 
 func stringComparisonCollationError() error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P22", Message: "could not determine which collation to use for string comparison", Hint: "Use the COLLATE clause to set the collation explicitly."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42P22",
+		Message:             "could not determine which collation to use for string comparison",
+		Hint:                "Use the COLLATE clause to set the collation explicitly.",
+	}
 }
 
 func (p StringPlan) evaluateReplacement(ctx context.Context, texts [4]string, values [4]Value) (Value, error) {

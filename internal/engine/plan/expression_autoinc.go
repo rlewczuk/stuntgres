@@ -33,7 +33,12 @@ func (n InstalledAutoincExpr) ValidateStoredProvider() error {
 	if err := n.TriggerBuiltin.Validate(); err != nil {
 		return err
 	}
-	if n.Name != "autoinc" || n.Procedure == nil || n.RoutineReference != n.Procedure || n.Ref.Address != n.Procedure.Address() || n.Ref.Domain() == nil || n.Ref.Epoch == 0 {
+	if n.Name != "autoinc" ||
+		n.Procedure == nil ||
+		n.RoutineReference != n.Procedure ||
+		n.Ref.Address != n.Procedure.Address() ||
+		n.Ref.Domain() == nil ||
+		n.Ref.Epoch == 0 {
 		return fmt.Errorf("stuntgres: invalid installed autoinc carrier")
 	}
 	return nil

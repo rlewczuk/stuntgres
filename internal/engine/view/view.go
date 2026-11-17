@@ -55,7 +55,13 @@ func checkViewPrefix(catalog catalog.Read, old, next []catalog.Column) error {
 	for i, column := range old {
 		replacement := next[i]
 		if column.Name != replacement.Name {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P16", Message: fmt.Sprintf(`cannot change name of view column "%s" to "%s"`, column.Name, replacement.Name), Hint: "Use ALTER VIEW ... RENAME COLUMN ... to change name of view column instead."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42P16",
+				Message:             fmt.Sprintf(`cannot change name of view column "%s" to "%s"`, column.Name, replacement.Name),
+				Hint:                "Use ALTER VIEW ... RENAME COLUMN ... to change name of view column instead.",
+			}
 		}
 		a, b := column.Usage, replacement.Usage
 		if a.Type.ID() != b.Type.ID() || a.Typmod != b.Typmod {
@@ -70,7 +76,15 @@ func checkViewPrefix(catalog catalog.Read, old, next []catalog.Column) error {
 			return sqlstate.New("42P16", fmt.Sprintf(`cannot change data type of view column "%s" from %s to %s`, column.Name, oldType, newType))
 		}
 		if a.Collation.ID != b.Collation.ID {
-			return sqlstate.New("42P16", fmt.Sprintf(`cannot change collation of view column "%s" from "%s" to "%s"`, column.Name, typedef.CollationName(catalog, a.Collation.ID), typedef.CollationName(catalog, b.Collation.ID)))
+			return sqlstate.New(
+				"42P16",
+				fmt.Sprintf(
+					`cannot change collation of view column "%s" from "%s" to "%s"`,
+					column.Name,
+					typedef.CollationName(catalog, a.Collation.ID),
+					typedef.CollationName(catalog, b.Collation.ID),
+				),
+			)
 		}
 	}
 	return nil

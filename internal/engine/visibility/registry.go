@@ -201,7 +201,16 @@ func (reg *Registry) ResetPhaseLocked(ref ids.TxRef) {
 		if v.AssignedXID == 0 && v.Ticket == nil && v.ExportXmin == 0 {
 			delete(reg.Entries, ref)
 		} else {
-			reg.Entries[ref] = Entry{AssignedXID: v.AssignedXID, FullXID: v.FullXID, Ticket: v.Ticket, ExportXmin: v.ExportXmin, ExportFullXmin: v.ExportFullXmin, SubxactCache: v.SubxactCache, SubxactCount: v.SubxactCount, SubxactOverflowed: v.SubxactOverflowed}
+			reg.Entries[ref] = Entry{
+				AssignedXID:       v.AssignedXID,
+				FullXID:           v.FullXID,
+				Ticket:            v.Ticket,
+				ExportXmin:        v.ExportXmin,
+				ExportFullXmin:    v.ExportFullXmin,
+				SubxactCache:      v.SubxactCache,
+				SubxactCount:      v.SubxactCount,
+				SubxactOverflowed: v.SubxactOverflowed,
+			}
 		}
 	}
 }

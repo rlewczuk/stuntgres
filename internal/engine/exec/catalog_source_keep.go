@@ -88,7 +88,17 @@ func CatalogSourceFalse(root plan.Node, occurrence int, ref ids.ObjectRef) bool 
 //
 // parameters, input and output are the statement's, as the filter sees them
 // at the top-level scope and frame.
-func CatalogSourceKeep(ctx context.Context, parameters []sqltype.Value, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, root plan.Node, lockFree bool, occurrence int, ref ids.ObjectRef, slot int) func(sqltype.Value) bool {
+func CatalogSourceKeep(
+	ctx context.Context,
+	parameters []sqltype.Value,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	root plan.Node,
+	lockFree bool,
+	occurrence int,
+	ref ids.ObjectRef,
+	slot int,
+) func(sqltype.Value) bool {
 	var scan *plan.SourceNode
 	var filter *plan.FilterNode
 	var joins []*plan.JoinNode
@@ -153,10 +163,18 @@ func firstConjunct(e expr.Expr) expr.Expr {
 func catalogColumnKeep(evaluation *Context, e expr.Expr, occurrence int, ref ids.ObjectRef, slot int) func(sqltype.Value) bool {
 	isColumn := func(x expr.Expr) bool {
 		c, ok := x.(plan.ColumnExpr)
-		return ok && c.Slot == slot && c.Virtual == nil && !c.MergeSource && c.Scope == evaluation.Scope && c.Frame == evaluation.Frame &&
+		return ok &&
+			c.Slot == slot &&
+			c.Virtual == nil &&
+			!c.MergeSource &&
+			c.Scope == evaluation.Scope &&
+			c.Frame == evaluation.Frame &&
 			(c.QueryOccurrence == 0 || c.QueryOccurrence == occurrence+1) &&
 			// Origin's SubID names the attribute; Slot already selects it.
-			c.Origin.Domain() == ref.Domain() && c.Origin.Epoch == ref.Epoch && c.Origin.Address.ClassID == ref.Address.ClassID && c.Origin.Address.ObjectID == ref.Address.ObjectID
+			c.Origin.Domain() == ref.Domain() &&
+			c.Origin.Epoch == ref.Epoch &&
+			c.Origin.Address.ClassID == ref.Address.ClassID &&
+			c.Origin.Address.ObjectID == ref.Address.ObjectID
 	}
 	builtin := func(routine ids.ObjectRef, namespace string, properties expr.Properties) bool {
 		return routine == (ids.ObjectRef{}) && (namespace == "" || namespace == "pg_catalog") && properties.Volatility != expr.Volatile

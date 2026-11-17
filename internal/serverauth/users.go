@@ -189,7 +189,15 @@ func UpdateAccount(path, username, password string, databases []string, grantsSe
 	sort.Strings(names)
 	for _, name := range names {
 		a := all[name]
-		if _, err := fmt.Fprintf(f, "%s:$pbkdf2-sha256$i=%d$%s$%s:%s\n", a.Username, passwordIterations, base64.RawStdEncoding.EncodeToString(a.Salt), base64.RawStdEncoding.EncodeToString(a.Key), strings.Join(a.Databases, ",")); err != nil {
+		if _, err := fmt.Fprintf(
+			f,
+			"%s:$pbkdf2-sha256$i=%d$%s$%s:%s\n",
+			a.Username,
+			passwordIterations,
+			base64.RawStdEncoding.EncodeToString(a.Salt),
+			base64.RawStdEncoding.EncodeToString(a.Key),
+			strings.Join(a.Databases, ","),
+		); err != nil {
 			return err
 		}
 	}

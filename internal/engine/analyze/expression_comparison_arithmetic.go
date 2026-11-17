@@ -45,7 +45,12 @@ func (b *Binder) BindComparisonOperands(raw parser.OperatorExpr, operator sqltyp
 	return b.bindComparisonOperandCandidates(raw, operator, left, right, nil)
 }
 
-func (b *Binder) bindComparisonOperandCandidates(raw parser.OperatorExpr, operator sqltype.ComparisonOperator, left, right ComparisonOperand, candidates *operatorCandidateSet) (expr.Expr, error) {
+func (b *Binder) bindComparisonOperandCandidates(
+	raw parser.OperatorExpr,
+	operator sqltype.ComparisonOperator,
+	left, right ComparisonOperand,
+	candidates *operatorCandidateSet,
+) (expr.Expr, error) {
 	lt, rt, err := b.resolveComparisonCandidates(raw, left.descriptor(), right.descriptor(), candidates)
 	if err != nil {
 		return nil, err
@@ -86,7 +91,14 @@ func (b *Binder) bindComparisonOperandCandidates(raw parser.OperatorExpr, operat
 	if err != nil {
 		return nil, err
 	}
-	predicate, err := sqltype.BindComparisonPredicate(operator, l.ResultUsage().Type, r.ResultUsage().Type, b.Type(sqltype.Bool), input.Usage.Collation, input.CollationConflict)
+	predicate, err := sqltype.BindComparisonPredicate(
+		operator,
+		l.ResultUsage().Type,
+		r.ResultUsage().Type,
+		b.Type(sqltype.Bool),
+		input.Usage.Collation,
+		input.CollationConflict,
+	)
 	if err != nil {
 		return nil, functions.ComparisonError(b, err, left.descriptor(), right.descriptor(), raw)
 	}

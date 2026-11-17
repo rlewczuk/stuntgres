@@ -116,7 +116,14 @@ type routineFragment struct {
 	expression bool
 }
 
-func routineContainerLiteralAt(ctx context.Context, view catalog.Read, reader catalog.DefinitionReader, value sqltype.Value, usage sqltype.Usage, acl sqltype.ACLItemFormatter) (string, error) {
+func routineContainerLiteralAt(
+	ctx context.Context,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	value sqltype.Value,
+	usage sqltype.Usage,
+	acl sqltype.ACLItemFormatter,
+) (string, error) {
 	fragments, err := routineContainerFragments(ctx, view, value, acl)
 	if err != nil {
 		return "", err
@@ -256,7 +263,20 @@ func routineContainerFragments(ctx context.Context, view catalog.Read, value sql
 		}
 		return []routineFragment{{text: "(" + literal + ")::oid::text", expression: true}}, nil
 	}
-	text, err := value.Type().OutputWithEnvironment(ctx, value, sqltype.OutputEnvironment{Regclass: ClassOutput{Catalog: view}, Regtype: DumpAliasOutput{Catalog: view}, Regcollation: DumpAliasOutput{Catalog: view}, Regnamespace: DumpAliasOutput{Catalog: view}, Regrole: RoleContextFormatter(ctx), Operator: DumpOperatorOutput{}, RegTS: DumpTextSearchOutput{Catalog: view}, ACLItem: acl})
+	text, err := value.Type().OutputWithEnvironment(
+		ctx,
+		value,
+		sqltype.OutputEnvironment{
+			Regclass:     ClassOutput{Catalog: view},
+			Regtype:      DumpAliasOutput{Catalog: view},
+			Regcollation: DumpAliasOutput{Catalog: view},
+			Regnamespace: DumpAliasOutput{Catalog: view},
+			Regrole:      RoleContextFormatter(ctx),
+			Operator:     DumpOperatorOutput{},
+			RegTS:        DumpTextSearchOutput{Catalog: view},
+			ACLItem:      acl,
+		},
+	)
 	if err != nil {
 		return nil, err
 	}

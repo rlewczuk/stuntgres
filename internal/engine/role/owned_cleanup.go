@@ -12,7 +12,13 @@ import (
 
 // prepareOwnedCleanup is the single ACL/policy/default/initial-privilege kernel.
 // Its explicit input prefix is metadata only; every read is from the real stage.
-func prepareOwnedCleanup(ctx context.Context, stage OwnedCleanupStage, roles authorization.Read, sources map[authorization.PrincipalRef]bool, plan *OwnedCleanupPlan) error {
+func prepareOwnedCleanup(
+	ctx context.Context,
+	stage OwnedCleanupStage,
+	roles authorization.Read,
+	sources map[authorization.PrincipalRef]bool,
+	plan *OwnedCleanupPlan,
+) error {
 	for address, descriptor := range stage.BaseCatalog().Descriptors() {
 		if err := ctx.Err(); err != nil {
 			return err

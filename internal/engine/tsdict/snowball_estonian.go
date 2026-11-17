@@ -29,14 +29,39 @@ func estonianStem(word string) string {
 		prefix := word[:len(word)-len(suffix)]
 		if estonianFour(prefix) {
 			last, _ := utf8.DecodeLastRuneInString(prefix)
-			if suffix == "gi" && strings.ContainsRune("cjlmnqrvwxaeiouõäöü", last) && !estonianLongVowel(prefix) || suffix == "ki" && strings.ContainsRune("kptgbdshfšzž", last) {
+			if suffix == "gi" && strings.ContainsRune("cjlmnqrvwxaeiouõäöü", last) && !estonianLongVowel(prefix) ||
+				suffix == "ki" && strings.ContainsRune("kptgbdshfšzž", last) {
 				word = prefix
 			}
 		}
 	}
 
 	verb := false
-	if suffix := estonianSuffix(word, r1, "nuksin", "nuksime", "nuksid", "nuksite", "ksin", "ksid", "ksime", "ksite", "mata", "takse", "dakse", "taks", "daks", "akse", "sime", "site", "sin", "me", "da", "n", "b"); suffix != "" {
+	if suffix := estonianSuffix(
+		word,
+		r1,
+		"nuksin",
+		"nuksime",
+		"nuksid",
+		"nuksite",
+		"ksin",
+		"ksid",
+		"ksime",
+		"ksite",
+		"mata",
+		"takse",
+		"dakse",
+		"taks",
+		"daks",
+		"akse",
+		"sime",
+		"site",
+		"sin",
+		"me",
+		"da",
+		"n",
+		"b",
+	); suffix != "" {
 		prefix := word[:len(word)-len(suffix)]
 		switch suffix {
 		case "me", "da", "n", "b":

@@ -22,12 +22,16 @@ func PreflightQuery(c *exec.Context, node plan.Node) (plan.Node, error) {
 	case *plan.SetProjectNode:
 		return preflightQuerySet(c, n)
 	case *plan.WindowNode:
-		return plan.RewriteQueryExpressions(n, func(expr expr.Expr) (expr.Expr, bool, error) { return exec.PreflightCoercions(c, expr) }, func(child plan.Node) (plan.Node, error) {
-			if child == n {
-				return child, nil
-			}
-			return PreflightQuery(c, child)
-		})
+		return plan.RewriteQueryExpressions(
+			n,
+			func(expr expr.Expr) (expr.Expr, bool, error) { return exec.PreflightCoercions(c, expr) },
+			func(child plan.Node) (plan.Node, error) {
+				if child == n {
+					return child, nil
+				}
+				return PreflightQuery(c, child)
+			},
+		)
 	case *plan.SetNode:
 		return preflightSet(c, n)
 	case *plan.RecursiveUnionNode:

@@ -36,7 +36,9 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 			return err
 		}
 		child, gap := schema+"."+catalog.QuoteIdentifier(group.InvalidChild), schema+"."+catalog.QuoteIdentifier(group.InvalidGap)
-		if err := w.emit("CREATE TABLE " + child + " PARTITION OF " + target + bound + key + ";\nCREATE TABLE " + gap + " PARTITION OF " + child + bound + ";\n"); err != nil {
+		if err := w.emit(
+			"CREATE TABLE " + child + " PARTITION OF " + target + bound + key + ";\nCREATE TABLE " + gap + " PARTITION OF " + child + bound + ";\n",
+		); err != nil {
 			return err
 		}
 		used[group.InvalidChild], used[group.InvalidGap] = true, true
@@ -111,7 +113,11 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 			// dropped. Its capture therefore cannot be refreshed by unrelated renames.
 			group.Created[j] = s.ConstraintReplay.ReserveCloneName(idx, table.Name())
 			if group.InvalidSeeds[j] == "" {
-				group.TransientIndexes = append(group.TransientIndexes, s.ConstraintReplay.ReserveCloneName(idx, group.InvalidChild), s.ConstraintReplay.ReserveCloneName(idx, group.InvalidGap))
+				group.TransientIndexes = append(
+					group.TransientIndexes,
+					s.ConstraintReplay.ReserveCloneName(idx, group.InvalidChild),
+					s.ConstraintReplay.ReserveCloneName(idx, group.InvalidGap),
+				)
 			}
 		}
 	}

@@ -18,7 +18,14 @@ func WithoutDomainCheck(d *catalog.Type, oid ids.OID) (*catalog.Type, error) {
 		}
 	}
 	var err error
-	next.SQLType, err = sqltype.Domain(d.SQLType.ID(), d.Name(), d.SQLType.SQLName(), d.SQLType.DomainBase(), len(next.DomainChecks) != 0, d.SQLType.OwnDomainNotNull())
+	next.SQLType, err = sqltype.Domain(
+		d.SQLType.ID(),
+		d.Name(),
+		d.SQLType.SQLName(),
+		d.SQLType.DomainBase(),
+		len(next.DomainChecks) != 0,
+		d.SQLType.OwnDomainNotNull(),
+	)
 	if err != nil {
 		return nil, err
 	}

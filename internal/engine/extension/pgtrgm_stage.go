@@ -56,7 +56,13 @@ func (p *pgTrgmProvider) stageProcedure(stage Stage, ext *catalog.Extension, own
 		Implementation: p,
 	}
 	if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", member.Name), Context: pgTrgmProcedureContext(slot)}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42723",
+			Message:             fmt.Sprintf("function %q already exists with same argument types", member.Name),
+			Context:             pgTrgmProcedureContext(slot),
+		}
 	}
 	if slot == 14 {
 		if err := stage.ActivatePgTrgm(); err != nil {
@@ -84,7 +90,13 @@ func (p *pgTrgmProvider) stageOperator(stage Stage, ext *catalog.Extension, owne
 		op.Restriction, op.Join = 5040, 5041
 	}
 	if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: "operator " + recipe.name + " already exists", Context: pgTrgmOperatorContext(index)}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42723",
+			Message:             "operator " + recipe.name + " already exists",
+			Context:             pgTrgmOperatorContext(index),
+		}
 	}
 	return stage.Create(op)
 }
@@ -113,7 +125,16 @@ func pgTrgmProcedureContext(slot int) string {
 			result, volatility = "bool", "STABLE"
 		}
 	}
-	return fmt.Sprintf("SQL statement \"CREATE FUNCTION %s(%s)\nRETURNS %s\nAS '$libdir/pg_trgm'\nLANGUAGE C STRICT %s PARALLEL %s\"\nextension script file \"%s\", near line %d", member.Name, arguments, result, volatility, parallel, pgTrgmScript(member.Kernel == 2), lines[slot])
+	return fmt.Sprintf(
+		"SQL statement \"CREATE FUNCTION %s(%s)\nRETURNS %s\nAS '$libdir/pg_trgm'\nLANGUAGE C STRICT %s PARALLEL %s\"\nextension script file \"%s\", near line %d",
+		member.Name,
+		arguments,
+		result,
+		volatility,
+		parallel,
+		pgTrgmScript(member.Kernel == 2),
+		lines[slot],
+	)
 }
 func pgTrgmOperatorContext(index int) string {
 	recipe := pgTrgmOperators[index]

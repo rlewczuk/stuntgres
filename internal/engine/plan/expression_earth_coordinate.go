@@ -30,7 +30,14 @@ func (e InstalledEarthExpr) ValidateStoredProvider() error {
 	if err := e.Validate(); err != nil {
 		return err
 	}
-	if e.Procedure == nil || e.RoutineReference != e.Procedure || e.Ref.Address != e.Procedure.Address() || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.SubID != 0 || e.Procedure.Revision() == 0 || string(e.Procedure.Signature) != e.Signature() || e.Procedure.Result != ids.OID(e.Usage.Type.ID()) {
+	if e.Procedure == nil ||
+		e.RoutineReference != e.Procedure ||
+		e.Ref.Address != e.Procedure.Address() ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.SubID != 0 ||
+		e.Procedure.Revision() == 0 ||
+		string(e.Procedure.Signature) != e.Signature() ||
+		e.Procedure.Result != ids.OID(e.Usage.Type.ID()) {
 		return fmt.Errorf("invalid captured earth coordinate identity")
 	}
 	return nil
@@ -53,7 +60,13 @@ func (e InstalledEarthExpr) Retag(info expr.Info, children []expr.Expr, changed 
 }
 func (e InstalledEarthExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(InstalledEarthExpr)
-	if !ok || e.Procedure != o.Procedure || e.Ref != o.Ref || e.Plan != o.Plan || e.BoxContext != o.BoxContext || e.BoxConversionDemand != o.BoxConversionDemand || len(e.Args) != len(o.Args) {
+	if !ok ||
+		e.Procedure != o.Procedure ||
+		e.Ref != o.Ref ||
+		e.Plan != o.Plan ||
+		e.BoxContext != o.BoxContext ||
+		e.BoxConversionDemand != o.BoxConversionDemand ||
+		len(e.Args) != len(o.Args) {
 		return false
 	}
 	for i, arg := range e.Args {

@@ -36,7 +36,9 @@ func AppendQueryVersions(dst []storage.RowVersion, source *Source, index int, lo
 		}
 		return dst
 	}
-	if width := len(source.Occurrences); width > 0 && (index+1)*width <= len(source.Versions) && (source.VersionValid == nil || index < len(source.VersionValid) && source.VersionValid[index]) {
+	if width := len(source.Occurrences); width > 0 &&
+		(index+1)*width <= len(source.Versions) &&
+		(source.VersionValid == nil || index < len(source.VersionValid) && source.VersionValid[index]) {
 		return append(dst, source.Versions[index*width:(index+1)*width]...)
 	}
 	if source.Input != nil {

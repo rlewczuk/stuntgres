@@ -13,7 +13,11 @@ import (
 // ProcedureRemapper maps the original declaration graph without resolving its
 // addresses through a newer catalog root. The memo is shared by all consumers
 // in one replacement.
-func ProcedureRemapper(descriptor func(catalog.Descriptor) catalog.Descriptor, principal catalog.ProcedureRemapper, prepare func(*catalog.Procedure) error) catalog.ProcedureRemapper {
+func ProcedureRemapper(
+	descriptor func(catalog.Descriptor) catalog.Descriptor,
+	principal catalog.ProcedureRemapper,
+	prepare func(*catalog.Procedure) error,
+) catalog.ProcedureRemapper {
 	procedures := make(map[*catalog.Procedure]*catalog.Procedure)
 	var procedure catalog.ProcedureRemapper
 	procedure = func(p *catalog.Procedure) (*catalog.Procedure, error) {
@@ -63,7 +67,11 @@ func ProcedureRemapper(descriptor func(catalog.Descriptor) catalog.Descriptor, p
 	return procedure
 }
 
-func remapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.ObjectAddress, installation func(*catalog.Installation) *catalog.Installation) catalog.Descriptor {
+func remapDescriptor(
+	d catalog.Descriptor,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	installation func(*catalog.Installation) *catalog.Installation,
+) catalog.Descriptor {
 	address := func(a ids.ObjectAddress) ids.ObjectAddress {
 		if next, ok := mapping[a]; ok {
 			return next
@@ -102,7 +110,12 @@ func remapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.Obj
 		n.Extension = address(d.Extension)
 		n.Origin = origin(d.Origin)
 		n.Call, n.Inline, n.Validator = address(d.Call), address(d.Inline), address(d.Validator)
-		if n.ObjectAddress == d.ObjectAddress && n.Call == d.Call && n.Inline == d.Inline && n.Validator == d.Validator && n.Extension == d.Extension && n.Origin == d.Origin {
+		if n.ObjectAddress == d.ObjectAddress &&
+			n.Call == d.Call &&
+			n.Inline == d.Inline &&
+			n.Validator == d.Validator &&
+			n.Extension == d.Extension &&
+			n.Origin == d.Origin {
 			return d
 		}
 		return &n
@@ -230,7 +243,13 @@ func remapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.Obj
 		} else {
 			n.Aggregate = remapOwnedAggregate(d.Aggregate, n.Address(), mapping)
 		}
-		if HstoreProviderOf(&n) != nil || LtreeProviderOf(&n) != nil || IsnProviderOf(&n) != nil || n.RangeConstructor != nil || CubeProviderOf(&n) != nil || EarthdistanceProviderOf(&n) != nil || TablefuncProviderOf(&n) != nil {
+		if HstoreProviderOf(&n) != nil ||
+			LtreeProviderOf(&n) != nil ||
+			IsnProviderOf(&n) != nil ||
+			n.RangeConstructor != nil ||
+			CubeProviderOf(&n) != nil ||
+			EarthdistanceProviderOf(&n) != nil ||
+			TablefuncProviderOf(&n) != nil {
 			n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID
 			parts := strings.Split(string(n.Signature), ",")
 			for i, part := range parts {
@@ -256,7 +275,14 @@ func remapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.Obj
 				n.Signature = catalog.ProcedureSignature(strings.Join(parts, ","))
 			}
 		}
-		if n.Address() == d.Address() && n.Namespace() == d.Namespace() && n.Extension == d.Extension && n.Dictionary == d.Dictionary && n.Signature == d.Signature && n.Result == d.Result && n.Aggregate == d.Aggregate && n.Origin == d.Origin {
+		if n.Address() == d.Address() &&
+			n.Namespace() == d.Namespace() &&
+			n.Extension == d.Extension &&
+			n.Dictionary == d.Dictionary &&
+			n.Signature == d.Signature &&
+			n.Result == d.Result &&
+			n.Aggregate == d.Aggregate &&
+			n.Origin == d.Origin {
 			return d
 		}
 		return &n
@@ -312,7 +338,12 @@ func remapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.Obj
 		n.Origin = origin(d.Origin)
 		n.Init = address(n.Init)
 		n.Lexize = address(n.Lexize)
-		if n.ObjectAddress == d.ObjectAddress && n.ObjectNamespace == d.ObjectNamespace && n.Extension == d.Extension && n.Origin == d.Origin && n.Init == d.Init && n.Lexize == d.Lexize {
+		if n.ObjectAddress == d.ObjectAddress &&
+			n.ObjectNamespace == d.ObjectNamespace &&
+			n.Extension == d.Extension &&
+			n.Origin == d.Origin &&
+			n.Init == d.Init &&
+			n.Lexize == d.Lexize {
 			return d
 		}
 		return &n
@@ -350,7 +381,12 @@ func remapDescriptor(d catalog.Descriptor, mapping map[ids.ObjectAddress]ids.Obj
 		n.Origin = origin(d.Origin)
 		n.Template = address(n.Template)
 		n.NormalizerNamespace = address(n.NormalizerNamespace)
-		if n.ObjectAddress == d.ObjectAddress && n.ObjectNamespace == d.ObjectNamespace && n.Extension == d.Extension && n.Origin == d.Origin && n.Template == d.Template && n.NormalizerNamespace == d.NormalizerNamespace {
+		if n.ObjectAddress == d.ObjectAddress &&
+			n.ObjectNamespace == d.ObjectNamespace &&
+			n.Extension == d.Extension &&
+			n.Origin == d.Origin &&
+			n.Template == d.Template &&
+			n.NormalizerNamespace == d.NormalizerNamespace {
 			return d
 		}
 		return &n

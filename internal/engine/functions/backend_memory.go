@@ -66,7 +66,11 @@ func bindBackendMemory(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Volatile}), CatalogRoutineProvider, "pg_get_backend_memory_contexts")
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Volatile}),
+		CatalogRoutineProvider,
+		"pg_get_backend_memory_contexts",
+	)
 	if err != nil {
 		return nil, err
 	}

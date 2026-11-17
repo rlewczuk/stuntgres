@@ -33,7 +33,18 @@ func PendingDetachError(child *catalog.Relation, ordinary bool) error {
 }
 
 func ConcurrentPendingError(view catalog.Read, parent, child *catalog.Relation) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf(`partition "%s" already pending detach in partitioned table "%s.%s"`, child.Name(), view.Get(parent.Namespace()).Name(), parent.Name()), Hint: DetachFinalizeHint}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "55000",
+		Message: fmt.Sprintf(
+			`partition "%s" already pending detach in partitioned table "%s.%s"`,
+			child.Name(),
+			view.Get(parent.Namespace()).Name(),
+			parent.Name(),
+		),
+		Hint: DetachFinalizeHint,
+	}
 }
 
 func RequirePending(parent, child *catalog.Relation) error {
@@ -41,7 +52,13 @@ func RequirePending(parent, child *catalog.Relation) error {
 		return err
 	}
 	if !child.Membership.DetachPending {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf(`cannot complete detaching partition "%s"`, child.Name()), Detail: "There's no pending concurrent detach."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "55000",
+			Message:             fmt.Sprintf(`cannot complete detaching partition "%s"`, child.Name()),
+			Detail:              "There's no pending concurrent detach.",
+		}
 	}
 	return nil
 }

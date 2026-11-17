@@ -29,7 +29,14 @@ type copyBinaryCursor struct {
 
 // NewCopyBinaryCursor is the binary COPY FROM cursor of b over in.
 func NewCopyBinaryCursor(h Host, b analyze.Binding, in copyfmt.BinaryReader) *copyBinaryCursor {
-	c := &copyBinaryCursor{op: h.Operation(), host: h, binding: b, in: in, defaults: make([]bool, len(b.Relation.Columns)), omitted: make([]bool, len(b.Relation.Columns))}
+	c := &copyBinaryCursor{
+		op:       h.Operation(),
+		host:     h,
+		binding:  b,
+		in:       in,
+		defaults: make([]bool, len(b.Relation.Columns)),
+		omitted:  make([]bool, len(b.Relation.Columns)),
+	}
 	for i := range c.omitted {
 		c.omitted[i] = true
 	}

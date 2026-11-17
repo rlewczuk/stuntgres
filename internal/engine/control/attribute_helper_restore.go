@@ -18,7 +18,11 @@ func retiredAttributeHelper(c *attributeConstructor) bool {
 	}
 	return true
 }
-func pairAttributeHelperDetach(s *parser.AlterTable, constructors map[AttributeDropTarget]*attributeConstructor, required map[AttributeDropTarget]bool) (AttributeDetachPair, bool) {
+func pairAttributeHelperDetach(
+	s *parser.AlterTable,
+	constructors map[AttributeDropTarget]*attributeConstructor,
+	required map[AttributeDropTarget]bool,
+) (AttributeDetachPair, bool) {
 	if s.IfExists || s.Only || len(s.Actions) != 1 || s.Actions[0].Action != parser.NoInheritTable {
 		return AttributeDetachPair{}, false
 	}
@@ -36,7 +40,11 @@ func pairAttributeHelperDetach(s *parser.AlterTable, constructors map[AttributeD
 	}
 	return AttributeDetachPair{child, helper}, true
 }
-func pairAttributeHelperTeardown(s *parser.DropTable, constructors map[AttributeDropTarget]*attributeConstructor, required map[AttributeDropTarget]bool) (AttributeDropTarget, bool) {
+func pairAttributeHelperTeardown(
+	s *parser.DropTable,
+	constructors map[AttributeDropTarget]*attributeConstructor,
+	required map[AttributeDropTarget]bool,
+) (AttributeDropTarget, bool) {
 	if s.IfExists || s.Mode != parser.DropRestrict || len(s.Names) != 1 {
 		return AttributeDropTarget{}, false
 	}

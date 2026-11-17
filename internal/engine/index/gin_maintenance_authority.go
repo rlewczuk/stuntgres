@@ -36,7 +36,11 @@ func (m *GinMaintenance) CaptureAuthority(a GinMaintenanceAuthority) GinMaintena
 }
 
 // SourceCurrent is called at the locked final fence, before any root swap.
-func (a GinMaintenanceAuthority) SourceCurrent(view catalog.Read, roots map[ids.ObjectAddress]*storage.IndexRoot, stores map[ids.ObjectAddress]*storage.Relation) bool {
+func (a GinMaintenanceAuthority) SourceCurrent(
+	view catalog.Read,
+	roots map[ids.ObjectAddress]*storage.IndexRoot,
+	stores map[ids.ObjectAddress]*storage.Relation,
+) bool {
 	return a.candidate.routineSourceCurrent(view, roots, stores)
 }
 
@@ -44,7 +48,17 @@ func (a GinMaintenanceAuthority) SourceCurrent(view catalog.Read, roots map[ids.
 // source receipts. Presentation shape is only a prefilter: both catalogs must
 // authenticate every method, callback, member, class and concrete codec.
 func (m *GinMaintenance) Authorize(a GinMaintenanceAuthority) error {
-	if a.Catalog.State() == nil || a.Catalog.CatalogOwner() != m.Catalog.CatalogOwner() || a.Catalog.Epoch() != m.Catalog.Epoch() || a.Index == nil || a.Parent == nil || a.Catalog.Get(a.Index.Address()) != a.Index || a.Catalog.Get(a.Parent.Address()) != a.Parent || a.Index.Address() != m.Index.Address() || a.Index.SQLIndex == nil || a.Index.SQLIndex.Method != catalog.GinMethod || a.Index.SQLIndex.Parent != a.Parent.Address() {
+	if a.Catalog.State() == nil ||
+		a.Catalog.CatalogOwner() != m.Catalog.CatalogOwner() ||
+		a.Catalog.Epoch() != m.Catalog.Epoch() ||
+		a.Index == nil ||
+		a.Parent == nil ||
+		a.Catalog.Get(a.Index.Address()) != a.Index ||
+		a.Catalog.Get(a.Parent.Address()) != a.Parent ||
+		a.Index.Address() != m.Index.Address() ||
+		a.Index.SQLIndex == nil ||
+		a.Index.SQLIndex.Method != catalog.GinMethod ||
+		a.Index.SQLIndex.Parent != a.Parent.Address() {
 		return ids.ErrCatalogReplaced
 	}
 	bindings, err := BindGinIndex(a.Catalog, a.Parent, a.Index.SQLIndex)
@@ -122,7 +136,10 @@ func (m *GinMaintenance) OutputBindings(output storage.IndexOutput, admission *c
 	source := m.Catalog.WithState(admission)
 	parent, ok := source.Relation(output.Index.SQLIndex.Parent)
 	targetParent, targetOK := m.TargetCatalog.Relation(m.Index.SQLIndex.Parent)
-	if !ok || !targetOK || parent.TableMethod != targetParent.TableMethod || parent.EffectiveStorageLocator(source) != targetParent.EffectiveStorageLocator(m.TargetCatalog) {
+	if !ok ||
+		!targetOK ||
+		parent.TableMethod != targetParent.TableMethod ||
+		parent.EffectiveStorageLocator(source) != targetParent.EffectiveStorageLocator(m.TargetCatalog) {
 		return nil, nil, false, ids.ErrCatalogReplaced
 	}
 	current, ok := m.bindings[m.Index]

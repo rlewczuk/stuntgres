@@ -14,7 +14,14 @@ type pLpgSQLProvider struct{}
 var StockPLpgSQL = &pLpgSQLProvider{}
 
 func (*pLpgSQLProvider) Control() catalog.ExtensionControl {
-	return catalog.ExtensionControl{Version: "1.0", Trusted: true, Superuser: true, Relocatable: false, Schema: new("pg_catalog"), Comment: new("PL/pgSQL procedural language")}
+	return catalog.ExtensionControl{
+		Version:     "1.0",
+		Trusted:     true,
+		Superuser:   true,
+		Relocatable: false,
+		Schema:      new("pg_catalog"),
+		Comment:     new("PL/pgSQL procedural language"),
+	}
 }
 func (*pLpgSQLProvider) Versions() catalog.ExtensionVersions {
 	return catalog.ExtensionVersions{Bases: []string{"1.0"}}
@@ -24,7 +31,9 @@ func (p *pLpgSQLProvider) ValidateExtension(v catalog.Read, e *catalog.Extension
 }
 
 func (p *pLpgSQLProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
-	if p != StockPLpgSQL || ext.Version != "1.0" || ext.TargetNamespace != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
+	if p != StockPLpgSQL ||
+		ext.Version != "1.0" ||
+		ext.TargetNamespace != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
 		return fmt.Errorf("stuntgres: invalid plpgsql script target")
 	}
 	ext.Members = make([]ids.ObjectAddress, 4)
@@ -36,7 +45,15 @@ func (p *pLpgSQLProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	if err != nil {
 		return err
 	}
-	language := &catalog.Language{ObjectAddress: ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: languageOID}, ObjectRevision: revision, ObjectName: "plpgsql", Extension: ext.Address(), Owner: ext.Owner, Procedural: true, Trusted: true}
+	language := &catalog.Language{
+		ObjectAddress:  ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: languageOID},
+		ObjectRevision: revision,
+		ObjectName:     "plpgsql",
+		Extension:      ext.Address(),
+		Owner:          ext.Owner,
+		Procedural:     true,
+		Trusted:        true,
+	}
 	for i, kind := range []catalog.PLHandler{catalog.PLCallHandler, catalog.PLInlineHandler, catalog.PLValidator} {
 		oid, err := stage.AllocateOID()
 		if err != nil {

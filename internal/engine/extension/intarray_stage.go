@@ -60,7 +60,13 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			return err
 		}
 		if !available || catalog.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, name) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`type "%s" already exists`, name), Context: intarrayTypeContexts[group]}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42710",
+				Message:             fmt.Sprintf(`type "%s" already exists`, name),
+				Context:             intarrayTypeContexts[group],
+			}
 		}
 		slot := group * 3
 		constructor := sqltype.QueryInt
@@ -90,10 +96,30 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			return err
 		}
 		acl, synthetic := stage.CreationTypeACL(owner, ext.TargetNamespace)
-		if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}); err != nil {
+		if err := stage.Create(
+			&catalog.Type{
+				SQLType:             typ,
+				ObjectNamespace:     ext.TargetNamespace,
+				Extension:           ext.Address(),
+				ObjectRevision:      revision,
+				Owner:               owner,
+				ACL:                 acl,
+				ACLSyntheticDefault: synthetic,
+				Array:               array.ID(),
+			},
+		); err != nil {
 			return err
 		}
-		if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+		if err := stage.Create(
+			&catalog.Type{
+				SQLType:             array,
+				ObjectNamespace:     ext.TargetNamespace,
+				ObjectRevision:      revision,
+				Owner:               owner,
+				ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+				ACLSyntheticDefault: true,
+			},
+		); err != nil {
 			return err
 		}
 		for direction := range 2 {
@@ -106,9 +132,29 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			if direction == 1 {
 				signature, result = QueryIntSignature(typ.ID()), 2275
 			}
-			proc := &catalog.Procedure{ObjectAddress: ext.Members[slot+direction+1], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/_int", HasBinary: true}, Implementation: p}
+			proc := &catalog.Procedure{
+				ObjectAddress:   ext.Members[slot+direction+1],
+				ObjectNamespace: ext.TargetNamespace,
+				Extension:       ext.Address(),
+				ObjectRevision:  revision,
+				ObjectName:      name,
+				Signature:       signature,
+				RoutineKind:     catalog.FunctionRoutine,
+				Owner:           owner,
+				Result:          result,
+				Volatility:      expr.Immutable,
+				Strict:          true,
+				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/_int", HasBinary: true},
+				Implementation:  p,
+			}
 			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name), Context: intarrayIOContexts[index]}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42723",
+					Message:             fmt.Sprintf(`function "%s" already exists with same argument types`, name),
+					Context:             intarrayIOContexts[index],
+				}
 			}
 			if err := stage.Create(proc); err != nil {
 				return err

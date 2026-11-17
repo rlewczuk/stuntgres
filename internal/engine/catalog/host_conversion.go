@@ -46,7 +46,14 @@ func (TransformProvider) ClassID() ids.OID { return ids.TransformClassID }
 func (TransformProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*Transform)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid host conversion pair authority") }
-	if !ok || d == nil || d.Address().ClassID != ids.TransformClassID || d.Address().ObjectID == 0 || d.Revision() == 0 || v.Get(d.Address()) != d || v.NameAddress(DescriptorNameKey(d)) != d.Address() || d.From.ObjectID == 0 && d.To.ObjectID == 0 {
+	if !ok ||
+		d == nil ||
+		d.Address().ClassID != ids.TransformClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Revision() == 0 ||
+		v.Get(d.Address()) != d ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() ||
+		d.From.ObjectID == 0 && d.To.ObjectID == 0 {
 		return invalid()
 	}
 	if d.Address().SubID != 0 || d.From.ObjectID == 0 && d.From != (ids.ObjectAddress{}) || d.To.ObjectID == 0 && d.To != (ids.ObjectAddress{}) {
@@ -68,10 +75,20 @@ func (TransformProvider) Validate(v Read, descriptor Descriptor) error {
 			continue
 		}
 		p, ok := v.Procedure(direction.address)
-		if !ok || direction.address.ClassID != ids.ProcedureClassID || direction.address.SubID != 0 || p.Address() != direction.address || p.Revision() == 0 || v.NameAddress(DescriptorNameKey(p)) != p.Address() {
+		if !ok ||
+			direction.address.ClassID != ids.ProcedureClassID ||
+			direction.address.SubID != 0 ||
+			p.Address() != direction.address ||
+			p.Revision() == 0 ||
+			v.NameAddress(DescriptorNameKey(p)) != p.Address() {
 			return invalid()
 		}
-		if c := p.HostConversion; c != nil && (c.Token == nil || d.Runtime != nil && c.Token.Runtime() != d.Runtime || c.Type != d.SQLType || c.From != direction.from || ValidateHostConversion(v, p) != nil) {
+		if c := p.HostConversion; c != nil &&
+			(c.Token == nil ||
+				d.Runtime != nil && c.Token.Runtime() != d.Runtime ||
+				c.Type != d.SQLType ||
+				c.From != direction.from ||
+				ValidateHostConversion(v, p) != nil) {
 			return invalid()
 		}
 	}
@@ -85,17 +102,51 @@ func ValidateHostConversion(v Read, d *Procedure) error {
 	if d.Display.Language != GoRoutineLanguage {
 		return invalid()
 	}
-	if d.Address().ClassID != ids.ProcedureClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || v.Get(d.Address()) != d || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if d.Address().ClassID != ids.ProcedureClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.Get(d.Address()) != d ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
-	if d.BrinSupport != 0 || d.GinSupport != 0 || d.SnowballHelper != NoSnowballHelper || d.InputNames != nil || d.LiteralDefaults != nil || d.DeclarationBody != nil || len(d.DeclarationDependencies) != 0 {
+	if d.BrinSupport != 0 ||
+		d.GinSupport != 0 ||
+		d.SnowballHelper != NoSnowballHelper ||
+		d.InputNames != nil ||
+		d.LiteralDefaults != nil ||
+		d.DeclarationBody != nil ||
+		len(d.DeclarationDependencies) != 0 {
 		return invalid()
 	}
 	if d.Dictionary != (ids.ObjectAddress{}) {
 		return invalid()
 	}
 	c := d.HostConversion
-	if c == nil || c.Token == nil || !hostRuntimeInstalled(v, c.Token.Runtime()) || c.Token.Runtime().Conversion(c.Token.Definition().ID) != c.Token || d.Host != nil || d.HostHandler != nil || d.SQL != nil || d.Builtin != nil || d.PLHandler != NoPLHandler || d.Foreign != nil || d.Origin != nil || d.Implementation != nil || d.Aggregate != nil || d.RangeConstructor != nil || d.AccessMethod != NoAccessMethod || d.Conversion.Name() != "" || len(d.Body) != 0 || d.SQLBody != nil || d.SQLDefaults != nil || d.Language != (ids.ObjectAddress{}) || d.SecurityDefiner || d.Configuration != nil || d.RoutineKind != FunctionRoutine || d.Signature != "2281" {
+	if c == nil ||
+		c.Token == nil ||
+		!hostRuntimeInstalled(v, c.Token.Runtime()) ||
+		c.Token.Runtime().Conversion(c.Token.Definition().ID) != c.Token ||
+		d.Host != nil ||
+		d.HostHandler != nil ||
+		d.SQL != nil ||
+		d.Builtin != nil ||
+		d.PLHandler != NoPLHandler ||
+		d.Foreign != nil ||
+		d.Origin != nil ||
+		d.Implementation != nil ||
+		d.Aggregate != nil ||
+		d.RangeConstructor != nil ||
+		d.AccessMethod != NoAccessMethod ||
+		d.Conversion.Name() != "" ||
+		len(d.Body) != 0 ||
+		d.SQLBody != nil ||
+		d.SQLDefaults != nil ||
+		d.Language != (ids.ObjectAddress{}) ||
+		d.SecurityDefiner ||
+		d.Configuration != nil ||
+		d.RoutineKind != FunctionRoutine ||
+		d.Signature != "2281" {
 		return invalid()
 	}
 	t, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(c.Type.ID())})

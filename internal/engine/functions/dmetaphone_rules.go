@@ -70,7 +70,11 @@ func (d *doubleMetaphoneState) c(i int) int {
 			d.add("K", "K")
 			return i + 2
 		}
-		if d.is(0, "VAN ", "VON ") || d.is(0, "SCH") || d.is(i-2, "ORCHES", "ARCHIT", "ORCHID") || d.is(i+2, "T", "S") || (d.is(i-1, "A", "O", "U", "E") || i == 0) && d.is(i+2, "L", "R", "N", "M", "B", "H", "F", "V", "W", " ") {
+		if d.is(0, "VAN ", "VON ") ||
+			d.is(0, "SCH") ||
+			d.is(i-2, "ORCHES", "ARCHIT", "ORCHID") ||
+			d.is(i+2, "T", "S") ||
+			(d.is(i-1, "A", "O", "U", "E") || i == 0) && d.is(i+2, "L", "R", "N", "M", "B", "H", "F", "V", "W", " ") {
 			d.add("K", "K")
 		} else if i > 0 {
 			if d.is(0, "MC") {

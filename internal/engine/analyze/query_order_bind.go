@@ -108,7 +108,11 @@ func (b *Binder) BindOrder(order *parser.Order, projection []expr.Expr, names []
 		}
 		if expression.CollationIndeterminate() {
 			left, right, position := expression.ImplicitCollationConflict()
-			d := expr.ErrorAt("42P21", fmt.Sprintf(`collation mismatch between implicit collations "%s" and "%s"`, b.collationName(left.ID), b.collationName(right.ID)), position).(*sqlstate.Error)
+			d := expr.ErrorAt(
+				"42P21",
+				fmt.Sprintf(`collation mismatch between implicit collations "%s" and "%s"`, b.collationName(left.ID), b.collationName(right.ID)),
+				position,
+			).(*sqlstate.Error)
 			d.Hint = "You can choose the collation by applying the COLLATE clause to one or both expressions."
 			return nil, d
 		}
@@ -176,7 +180,9 @@ func (b *Binder) FinishOrder(root plan.Node, keys []plan.SortKey, projection []e
 		// SQL99 resolves against the accumulated ORDER target list, including
 		// preceding hidden targets. Direction and NULL policy remain per key.
 		for previous := range i {
-			if keys[previous].Cache >= 0 && ((key.TargetIdentity != 0 && keys[previous].TargetIdentity == key.TargetIdentity) || (key.TargetIdentity == 0 && b.SameGroupExpression(keys[previous].Expression, key.Expression))) {
+			if keys[previous].Cache >= 0 &&
+				((key.TargetIdentity != 0 && keys[previous].TargetIdentity == key.TargetIdentity) ||
+					(key.TargetIdentity == 0 && b.SameGroupExpression(keys[previous].Expression, key.Expression))) {
 				key.Cache = keys[previous].Cache
 				break
 			}

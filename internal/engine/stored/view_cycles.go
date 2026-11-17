@@ -87,7 +87,9 @@ func ValidateViewReadGraph(view catalog.Read, leaves []exec.Leaf, restricted set
 
 // AdmitView uses object identity, never namespace spelling or ownership.
 func AdmitView(d *catalog.Relation, restricted settings.RestrictedRelationKinds) error {
-	if restricted&settings.RestrictView != 0 && (d.RelationKind == catalog.ViewRelation || d.RelationKind == catalog.CatalogRelation && d.CatalogView) && d.Address().ObjectID >= 16384 {
+	if restricted&settings.RestrictView != 0 &&
+		(d.RelationKind == catalog.ViewRelation || d.RelationKind == catalog.CatalogRelation && d.CatalogView) &&
+		d.Address().ObjectID >= 16384 {
 		return sqlstate.New("55000", fmt.Sprintf(`access to non-system view "%s" is restricted`, d.Name()))
 	}
 	return nil

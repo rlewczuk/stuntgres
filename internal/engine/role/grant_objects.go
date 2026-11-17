@@ -15,7 +15,17 @@ import (
 // catalog publication as relation grants, without materializing table defaults.
 // It returns the changed descriptor (nil when nothing changes) and the
 // statement's warning for d, which is set even when an error follows it.
-func changeNonRelationGrant(ctx context.Context, view access.View, d catalog.Descriptor, s *parser.ObjectGrant, grantees []authorization.ACLGrantee, principals []authorization.PrincipalRef, super bool, requested authorization.Privileges, all bool) (catalog.Descriptor, *sqlstate.Error, error) {
+func changeNonRelationGrant(
+	ctx context.Context,
+	view access.View,
+	d catalog.Descriptor,
+	s *parser.ObjectGrant,
+	grantees []authorization.ACLGrantee,
+	principals []authorization.PrincipalRef,
+	super bool,
+	requested authorization.Privileges,
+	all bool,
+) (catalog.Descriptor, *sqlstate.Error, error) {
 	if err := access.ValidateACL(view.Roles, d); err != nil {
 		return nil, nil, err
 	}
@@ -58,7 +68,19 @@ func changeNonRelationGrant(ctx context.Context, view access.View, d catalog.Des
 	if available == 0 {
 		return nil, warning, nil
 	}
-	nextACL, changed, err := authorization.ChangeObjectACL(ctx, view.Roles, baseline, owner, source, grantees, available, s.GrantOption, s.Revoke, s.OptionOnly, s.Cascade)
+	nextACL, changed, err := authorization.ChangeObjectACL(
+		ctx,
+		view.Roles,
+		baseline,
+		owner,
+		source,
+		grantees,
+		available,
+		s.GrantOption,
+		s.Revoke,
+		s.OptionOnly,
+		s.Cascade,
+	)
 	if err != nil {
 		return nil, warning, err
 	}

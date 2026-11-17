@@ -59,7 +59,17 @@ func captureOperatorFamilies(in Input) ([][]sqltype.Value, error) {
 		case *catalog.OperatorFamily:
 			numbers = []uint32{uint32(d.Address().ObjectID), uint32(d.Method), 0, uint32(d.Namespace().ObjectID), uint32(d.Owner.ID())}
 		case *catalog.OperatorFamilyOperator:
-			numbers = []uint32{uint32(d.Address().ObjectID), uint32(d.Family), uint32(d.Left), uint32(d.Right), uint32(d.Number), 0, uint32(d.Operator), uint32(d.Method), uint32(d.SortFamily)}
+			numbers = []uint32{
+				uint32(d.Address().ObjectID),
+				uint32(d.Family),
+				uint32(d.Left),
+				uint32(d.Right),
+				uint32(d.Number),
+				0,
+				uint32(d.Operator),
+				uint32(d.Method),
+				uint32(d.SortFamily),
+			}
 		case *catalog.OperatorFamilySupport:
 			numbers = []uint32{uint32(d.Address().ObjectID), uint32(d.Family), uint32(d.Left), uint32(d.Right), uint32(d.Number), uint32(d.Function)}
 		default:

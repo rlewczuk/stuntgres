@@ -31,7 +31,13 @@ func ResolveTableMethod(read catalog.Read, name string) (ids.OID, error) {
 	return method.Address().ObjectID, nil
 }
 
-func PrepareAccessMethod(read catalog.Read, original *catalog.Relation, action parser.AlterTableAction, defaultName string, prior AccessMethodPreparation) (AccessMethodPreparation, error) {
+func PrepareAccessMethod(
+	read catalog.Read,
+	original *catalog.Relation,
+	action parser.AlterTableAction,
+	defaultName string,
+	prior AccessMethodPreparation,
+) (AccessMethodPreparation, error) {
 	if prior.Changed {
 		return prior, sqlstate.New("0A000", "cannot have multiple SET ACCESS METHOD subcommands")
 	}
@@ -55,7 +61,19 @@ func PrepareAccessMethod(read catalog.Read, original *catalog.Relation, action p
 func MetadataOnlyActions(actions []parser.AlterTableAction) bool {
 	for _, action := range actions {
 		switch action.Action {
-		case parser.SetLogged, parser.SetUnlogged, parser.SetAccessMethod, parser.SetRelationOptions, parser.ResetRelationOptions, parser.ClusterOn, parser.SetWithoutCluster, parser.SetWithoutOIDs, parser.SetColumnStatistics, parser.SetColumnOptions, parser.ResetColumnOptions, parser.SetStorage, parser.SetCompression:
+		case parser.SetLogged,
+			parser.SetUnlogged,
+			parser.SetAccessMethod,
+			parser.SetRelationOptions,
+			parser.ResetRelationOptions,
+			parser.ClusterOn,
+			parser.SetWithoutCluster,
+			parser.SetWithoutOIDs,
+			parser.SetColumnStatistics,
+			parser.SetColumnOptions,
+			parser.ResetColumnOptions,
+			parser.SetStorage,
+			parser.SetCompression:
 		default:
 			return false
 		}

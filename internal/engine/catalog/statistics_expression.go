@@ -16,8 +16,20 @@ type StatisticsExpression struct {
 	usage                 sqltype.Usage
 }
 
-func NewStatisticsExpression(definition, execution expr.Expr, attributes []int32, inputs, dependencies []ids.ObjectRef, usage sqltype.Usage) StatisticsExpression {
-	return StatisticsExpression{definition: definition, execution: execution, attributes: slices.Clone(attributes), inputs: slices.Clone(inputs), dependencies: slices.Clone(dependencies), usage: usage}
+func NewStatisticsExpression(
+	definition, execution expr.Expr,
+	attributes []int32,
+	inputs, dependencies []ids.ObjectRef,
+	usage sqltype.Usage,
+) StatisticsExpression {
+	return StatisticsExpression{
+		definition:   definition,
+		execution:    execution,
+		attributes:   slices.Clone(attributes),
+		inputs:       slices.Clone(inputs),
+		dependencies: slices.Clone(dependencies),
+		usage:        usage,
+	}
 }
 func (e StatisticsExpression) Definition() expr.Expr          { return e.definition }
 func (e StatisticsExpression) Execution() expr.Expr           { return e.execution }

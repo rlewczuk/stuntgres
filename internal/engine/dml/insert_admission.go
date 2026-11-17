@@ -11,7 +11,14 @@ import (
 // NOTHING arbitration, or the DO UPDATE action. It reports whether the row
 // joins the batch. ctx is the supplied detached invocation; evaluation may be nil
 // for ordinary insertion and DO NOTHING, which do not evaluate row expressions.
-func AdmitInsertRow(ctx context.Context, h Host, ref ids.ObjectRef, candidate *index.WriteCandidate, prefix index.WriteBatch, evaluation *exec.Context) (bool, error) {
+func AdmitInsertRow(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	candidate *index.WriteCandidate,
+	prefix index.WriteBatch,
+	evaluation *exec.Context,
+) (bool, error) {
 	action := h.Command().InsertConflict
 	if action == nil {
 		return true, checkInsertUniqueRow(ctx, h, ref, candidate, prefix)

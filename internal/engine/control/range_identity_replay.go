@@ -108,7 +108,10 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 		if err := model.Relocate(id, catalog.DescriptorNameKey(parent), true); err != nil {
 			return err
 		}
-		statements = append(statements, "ALTER TYPE "+replayTypeSQL(creation.schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(parent.Namespace()).Name())+";\n")
+		statements = append(
+			statements,
+			"ALTER TYPE "+replayTypeSQL(creation.schema, parent.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(parent.Namespace()).Name())+";\n",
+		)
 	}
 	// All five constructors have genuine INTERNAL dependencies on the live
 	// parents. Their public labels/namespace/owner are independent SQL state;
@@ -144,7 +147,17 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 		if err != nil {
 			return err
 		}
-		moves = append(moves, providerReplay{original: providerKey{creation.schema, canonical, procedure.Signature}, current: providerKey{identity.Schema, identity.Name, procedure.Signature}, arguments: identity.Signature, objectKind: "FUNCTION", ownerChanged: procedure.Owner != bootstrap.Ref, owner: owner.Name})
+		moves = append(
+			moves,
+			providerReplay{
+				original:     providerKey{creation.schema, canonical, procedure.Signature},
+				current:      providerKey{identity.Schema, identity.Name, procedure.Signature},
+				arguments:    identity.Signature,
+				objectKind:   "FUNCTION",
+				ownerChanged: procedure.Owner != bootstrap.Ref,
+				owner:        owner.Name,
+			},
+		)
 	}
 	final, err := planProviderReplay(moves)
 	if err != nil {

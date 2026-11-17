@@ -41,7 +41,20 @@ var ginSupportDeclarations = [...]struct {
 func GinSupportProcedures(owner authorization.PrincipalRef) []Procedure {
 	out := make([]Procedure, len(ginSupportDeclarations))
 	for i, f := range ginSupportDeclarations {
-		out[i] = Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: f.oid}, ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, ObjectRevision: 1, ObjectName: f.name, Signature: f.signature, RoutineKind: FunctionRoutine, Owner: owner, Result: f.result, Volatility: expr.Immutable, Strict: true, Display: RoutineDisplay{Language: InternalRoutineLanguage, Source: f.name}, GinSupport: uint8(i + 1)}
+		out[i] = Procedure{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: f.oid},
+			ObjectNamespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+			ObjectRevision:  1,
+			ObjectName:      f.name,
+			Signature:       f.signature,
+			RoutineKind:     FunctionRoutine,
+			Owner:           owner,
+			Result:          f.result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         RoutineDisplay{Language: InternalRoutineLanguage, Source: f.name},
+			GinSupport:      uint8(i + 1),
+		}
 	}
 	return out
 }

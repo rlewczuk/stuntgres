@@ -200,8 +200,12 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 	}
 	width := len(n.Schema())
 	base, callWidth := n.BaseWidth, n.MarkerWidth
-	if base < 0 || callWidth < len(n.Calls) || base+callWidth+len(n.Scalars) > width ||
-		(len(n.Child.Schema()) != base && len(n.Child.Schema()) != width) || len(n.CallSlots) != len(n.Calls) || n.ScalarSlots != nil && len(n.ScalarSlots) != len(n.Scalars) {
+	if base < 0 ||
+		callWidth < len(n.Calls) ||
+		base+callWidth+len(n.Scalars) > width ||
+		(len(n.Child.Schema()) != base && len(n.Child.Schema()) != width) ||
+		len(n.CallSlots) != len(n.Calls) ||
+		n.ScalarSlots != nil && len(n.ScalarSlots) != len(n.Scalars) {
 		child.Close()
 		return Stage{}, fmt.Errorf("stuntgres: invalid string set frame")
 	}
@@ -224,7 +228,11 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 	scalarWidth := width - base - callWidth
 	for i := range n.Scalars {
 		slot := plan.QuerySetScalarSlot(n.ScalarSlots, i)
-		if slot < 0 || slot >= scalarWidth || n.Scalars[i] == nil || plan.QuerySetDepth(n.Scalars[i]) != 0 || n.Scalars[i].ResultUsage() != n.Schema()[base+callWidth+slot].Usage {
+		if slot < 0 ||
+			slot >= scalarWidth ||
+			n.Scalars[i] == nil ||
+			plan.QuerySetDepth(n.Scalars[i]) != 0 ||
+			n.Scalars[i].ResultUsage() != n.Schema()[base+callWidth+slot].Usage {
 			child.Close()
 			return Stage{}, fmt.Errorf("stuntgres: invalid string set scalar slot")
 		}
@@ -346,7 +354,12 @@ func ValidateFunctionFromLayout(n *plan.FunctionFromNode) error {
 	}
 	for _, capture := range n.Correlations {
 		identity := capture.QueryOccurrence > 0 || capture.PresenceSlot > 0
-		if capture.Frame == 0 || capture.QueryOccurrence < 0 || capture.PresenceSlot < 0 || capture.Slot < 0 || identity && capture.Slot != 0 || capture.QueryOccurrence > 0 && capture.PresenceSlot > 0 {
+		if capture.Frame == 0 ||
+			capture.QueryOccurrence < 0 ||
+			capture.PresenceSlot < 0 ||
+			capture.Slot < 0 ||
+			identity && capture.Slot != 0 ||
+			capture.QueryOccurrence > 0 && capture.PresenceSlot > 0 {
 			return fmt.Errorf("stuntgres: invalid function source capture coordinates")
 		}
 	}

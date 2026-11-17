@@ -82,7 +82,13 @@ func planTriggerLifecycle(h Host, auth ddl.Authority, stmt parser.Statement, loc
 		return RelationChange{}, err
 	}
 	if !changed {
-		return RelationChange{Ref: ref, Next: old, Sources: sources, CommandAddress: ids.ObjectAddress{ClassID: 2620, ObjectID: list[index].OID()}, CommandTag: "ALTER TRIGGER"}, nil
+		return RelationChange{
+			Ref:            ref,
+			Next:           old,
+			Sources:        sources,
+			CommandAddress: ids.ObjectAddress{ClassID: 2620, ObjectID: list[index].OID()},
+			CommandTag:     "ALTER TRIGGER",
+		}, nil
 	}
 	definition, err := stored.NewTrigger(p)
 	if err != nil {
@@ -100,7 +106,13 @@ func planTriggerLifecycle(h Host, auth ddl.Authority, stmt parser.Statement, loc
 // alterTriggerParts applies a RENAME or [NO] DEPENDS ON EXTENSION to p.
 // changed is false when the trigger already has the requested state; sources
 // holds the named extension.
-func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, old *catalog.Relation, list []stored.Trigger, p stored.TriggerParts) (_ stored.TriggerParts, sources []catalog.Descriptor, changed bool, _ error) {
+func alterTriggerParts(
+	catalogAccess access.View,
+	alter *parser.AlterTrigger,
+	old *catalog.Relation,
+	list []stored.Trigger,
+	p stored.TriggerParts,
+) (_ stored.TriggerParts, sources []catalog.Descriptor, changed bool, _ error) {
 	switch alter.Action {
 	case parser.AlterTriggerActionRename:
 		if p.Parent.ObjectID != 0 {
@@ -108,7 +120,13 @@ func alterTriggerParts(catalogAccess access.View, alter *parser.AlterTrigger, ol
 			if parent == nil {
 				return p, nil, false, ids.ErrCatalogReplaced
 			}
-			return p, nil, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf(`cannot rename trigger "%s" on table "%s"`, p.Name, old.Name()), Hint: fmt.Sprintf(`Rename the trigger on the partitioned table "%s" instead.`, parent.Name())}
+			return p, nil, false, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "0A000",
+				Message:             fmt.Sprintf(`cannot rename trigger "%s" on table "%s"`, p.Name, old.Name()),
+				Hint:                fmt.Sprintf(`Rename the trigger on the partitioned table "%s" instead.`, parent.Name()),
+			}
 		}
 		if p.Name != alter.Target.Text && slices.ContainsFunc(list, func(t stored.Trigger) bool { return t.Name() == alter.Target.Text }) {
 			return p, nil, false, sqlstate.New("42710", fmt.Sprintf(`trigger "%s" for relation "%s" already exists`, alter.Target.Text, old.Name()))

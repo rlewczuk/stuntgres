@@ -85,7 +85,8 @@ func PreflightMerge(c *exec.Context, merge *analyze.MergeBinding, catalog catalo
 		var err error
 		properties := merge.On.Properties()
 		_, literal := merge.On.(plan.LiteralExpr)
-		if merge.On.ResultUsage().Type.BaseType().ID() != sqltype.Bool && (literal || properties.Volatility == expr.Immutable && !properties.RowDependent && !properties.StageDependent && !properties.RuntimeDomainConversion) {
+		if merge.On.ResultUsage().Type.BaseType().ID() != sqltype.Bool &&
+			(literal || properties.Volatility == expr.Immutable && !properties.RowDependent && !properties.StageDependent && !properties.RuntimeDomainConversion) {
 			// MERGE admits integer/TEXT carriers independently of Boolean JOIN
 			// predicates. Preserve that truth contract in constant capability facts
 			// without replacing the expression or its analyzed dependencies.

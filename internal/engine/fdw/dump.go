@@ -172,7 +172,9 @@ func DumpTable(ctx context.Context, view catalog.Read, roles authorization.Read,
 	for i, column := range r.Columns {
 		attribute := r.Attributes[i]
 		if (partitionChild || r.Inheritance != nil && !r.Inheritance.Columns[attribute].Local) && len(r.Foreign.Columns[attribute]) != 0 {
-			b.WriteString("ALTER FOREIGN TABLE " + qualified + " ALTER COLUMN " + catalog.QuoteIdentifier(column.Name) + DumpOptions(r.Foreign.Columns[attribute]) + ";\n")
+			b.WriteString(
+				"ALTER FOREIGN TABLE " + qualified + " ALTER COLUMN " + catalog.QuoteIdentifier(column.Name) + DumpOptions(r.Foreign.Columns[attribute]) + ";\n",
+			)
 		}
 	}
 	for _, check := range table.OrderedChecks(r) {

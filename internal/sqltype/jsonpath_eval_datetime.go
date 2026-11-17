@@ -214,7 +214,15 @@ func jsonpathDatetimeUnrecognized(method, input string) error {
 }
 
 func jsonpathTimezoneError(source, target ID) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot convert value from " + jsonpathDatetimeType(source).name + " to " + jsonpathDatetimeType(target).name + " without time zone usage", Hint: "Use *_tz() function for time zone support."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "0A000",
+		Message: "cannot convert value from " + jsonpathDatetimeType(source).name + " to " + jsonpathDatetimeType(
+			target,
+		).name + " without time zone usage",
+		Hint: "Use *_tz() function for time zone support.",
+	}
 }
 
 func (e *jsonpathExecutor) datetimeConvert(method string, item jsonpathItem, input string) (jsonpathItem, error) {

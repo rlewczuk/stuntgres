@@ -23,10 +23,20 @@ func (r *xsltRuntime) sortNodes(i *xsltInstruction, nodes []*xpathNode, c xsltCo
 			continue
 		}
 		dataType, order := r.avt(child, "data-type", c), r.avt(child, "order", c)
-		if dataType != "text" && dataType != "number" && xsltAVTDynamic(child.avts["\x00data-type"]) || order != "ascending" && order != "descending" && xsltAVTDynamic(child.avts["\x00order"]) {
+		if dataType != "text" && dataType != "number" && xsltAVTDynamic(child.avts["\x00data-type"]) ||
+			order != "ascending" && order != "descending" && xsltAVTDynamic(child.avts["\x00order"]) {
 			r.fail()
 		}
-		definitions = append(definitions, xsltSortDefinition{instruction: child, numeric: dataType == "number", descending: order == "descending", lang: r.avt(child, "lang", c), caseOrder: r.avt(child, "case-order", c)})
+		definitions = append(
+			definitions,
+			xsltSortDefinition{
+				instruction: child,
+				numeric:     dataType == "number",
+				descending:  order == "descending",
+				lang:        r.avt(child, "lang", c),
+				caseOrder:   r.avt(child, "case-order", c),
+			},
+		)
 	}
 	if len(definitions) == 0 {
 		return nodes

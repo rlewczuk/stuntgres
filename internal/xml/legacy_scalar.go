@@ -53,7 +53,12 @@ func legacyXPath(ctx context.Context, input, path string, wrapString bool, decla
 	if err := ctx.Err(); err != nil {
 		return nil, xpathValue{}, false, err
 	}
-	parsed, document, events, err := parseConfigured(ctx, input, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true})
+	parsed, document, events, err := parseConfigured(
+		ctx,
+		input,
+		Options{Mode: Document, InputKind: rawMemory},
+		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
+	)
 	if err != nil {
 		if legacyDocumentFailure(err) {
 			return nil, xpathValue{}, false, ctx.Err()

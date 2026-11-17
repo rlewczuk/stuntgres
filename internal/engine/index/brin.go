@@ -93,7 +93,13 @@ func brinOptions(index *catalog.Relation) (width int, autosummarize bool) {
 
 // BuildRelationIndexRoot is the descriptor-aware root dispatcher: BRIN and
 // bloom need reloption build intent as well as the immutable key definition.
-func BuildRelationIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, method catalog.IndexMethod, store *storage.Relation, capture *BuildCapture) (*storage.IndexRoot, error) {
+func BuildRelationIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	method catalog.IndexMethod,
+	store *storage.Relation,
+	capture *BuildCapture,
+) (*storage.IndexRoot, error) {
 	if method == catalog.BrinMethod {
 		return BuildBrinIndexRoot(evaluation, parent, index, store, true, capture)
 	}
@@ -103,7 +109,13 @@ func BuildRelationIndexRoot(evaluation *exec.Context, parent, index *catalog.Rel
 	return BuildIndexRoot(evaluation, parent, index.SQLIndex, store, capture)
 }
 
-func BuildBrinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, store *storage.Relation, materialize bool, capture *BuildCapture) (*storage.IndexRoot, error) {
+func BuildBrinIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	store *storage.Relation,
+	materialize bool,
+	capture *BuildCapture,
+) (*storage.IndexRoot, error) {
 	bindings, err := BindBrinIndex(evaluation.Catalog, parent, index.SQLIndex)
 	if err != nil {
 		return nil, err
@@ -121,7 +133,15 @@ func BuildBrinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relatio
 	heapAccess := capture.beginHeapScan(evaluation, parent)
 	var root *storage.BrinRoot
 	if materialize {
-		root = &storage.BrinRoot{EffectivePagesPerRange: width, Bindings: bindings, Storage: store.IndexIdentity(), Generation: store.Generation, Prefix: len(store.Versions), Ends: store.Ends, Ranges: make([]storage.BrinRange, (len(store.Versions)+width-1)/width)}
+		root = &storage.BrinRoot{
+			EffectivePagesPerRange: width,
+			Bindings:               bindings,
+			Storage:                store.IndexIdentity(),
+			Generation:             store.Generation,
+			Prefix:                 len(store.Versions),
+			Ends:                   store.Ends,
+			Ranges:                 make([]storage.BrinRange, (len(store.Versions)+width-1)/width),
+		}
 	}
 	o := brinKeyProgram(bindings, index.SQLIndex)
 	var preparation ExecutionPreparation
@@ -242,7 +262,14 @@ func extendBrinSummary(evaluation *exec.Context, summary *storage.BrinSummary, b
 
 // BrinConsistent is a lossy range-candidate operation. Missing summaries always
 // match; callers must recheck ordinary SQL predicates on selected visible rows.
-func BrinConsistent(ctx context.Context, r *storage.BrinRoot, ordinal, key int, strategy string, query sqltype.Value, input sqltype.InputEnvironment) (bool, error) {
+func BrinConsistent(
+	ctx context.Context,
+	r *storage.BrinRoot,
+	ordinal, key int,
+	strategy string,
+	query sqltype.Value,
+	input sqltype.InputEnvironment,
+) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}

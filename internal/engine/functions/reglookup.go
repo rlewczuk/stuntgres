@@ -157,7 +157,11 @@ func bindRegLookup(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 
 func (n RegLookup) Validate() error {
 	name, result, oid := n.signature()
-	if name == "" || n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != sqltype.Text || n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() {
+	if name == "" ||
+		n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.Text ||
+		n.Arg.ResultUsage() != n.Arg.ResultUsage().Type.Usage() {
 		return fmt.Errorf("stuntgres: invalid registry lookup operand")
 	}
 	if n.Usage.Type == nil || n.Usage.Type.ID() != result || n.Usage != n.Usage.Type.Usage() {

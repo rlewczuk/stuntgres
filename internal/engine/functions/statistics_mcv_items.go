@@ -81,7 +81,13 @@ func bindStatisticsMCVItems(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 
 func (n StatisticsMCVItems) ValidateStoredProvider() error {
 	d := n.Usage.Type
-	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != sqltype.PgMCVList || d == nil || d.ID() != 2249 || !d.IsComposite() || d.CompositeLen() != len(statisticsMCVItemNames) {
+	if n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.PgMCVList ||
+		d == nil ||
+		d.ID() != 2249 ||
+		!d.IsComposite() ||
+		d.CompositeLen() != len(statisticsMCVItemNames) {
 		return fmt.Errorf("stuntgres: invalid MCV item signature")
 	}
 	for i, name := range statisticsMCVItemNames {
@@ -120,7 +126,15 @@ func (n StatisticsMCVItems) Render() (expr.Rendering, error) {
 	if err := n.ValidateStoredProvider(); err != nil {
 		return expr.Rendering{}, err
 	}
-	return expr.Rendering{Tree: "StatisticsMCVItems", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_mcv_list_items", Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{RelationOnly: true, CatalogSnapshot: true, Validate: n.ValidateStoredProvider}}, nil
+	return expr.Rendering{
+		Tree:   "StatisticsMCVItems",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   "pg_mcv_list_items",
+		Quote:  expr.QuoteIdentifier,
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+		Replay: expr.Replay{RelationOnly: true, CatalogSnapshot: true, Validate: n.ValidateStoredProvider},
+	}, nil
 }
 func (n StatisticsMCVItems) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

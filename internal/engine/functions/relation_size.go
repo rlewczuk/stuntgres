@@ -74,7 +74,14 @@ func bindRelationSize(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			break
 		}
 	}
-	if !visible || kind >= SizeKind(len(sizeNames)) || len(raw.Args) < 1 || len(raw.Args) > 2 || len(raw.Args) == 2 && kind != RelationSize || len(raw.ArgNames) != 0 || raw.Variadic || raw.ResolutionOnly {
+	if !visible ||
+		kind >= SizeKind(len(sizeNames)) ||
+		len(raw.Args) < 1 ||
+		len(raw.Args) > 2 ||
+		len(raw.Args) == 2 && kind != RelationSize ||
+		len(raw.ArgNames) != 0 ||
+		raw.Variadic ||
+		raw.ResolutionOnly {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	var formals [2]sqltype.ID
@@ -108,7 +115,10 @@ func bindRelationSize(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
-			child, err = b.CoerceArgument(Argument{Expression: child, Raw: raw.Args[i], Usage: child.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true})
+			child, err = b.CoerceArgument(
+				Argument{Expression: child, Raw: raw.Args[i], Usage: child.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: target, Plan: plan, Planned: true},
+			)
 			if err != nil {
 				return nil, err
 			}

@@ -31,7 +31,13 @@ func (s RLSSelection) Denied() bool {
 
 // SelectRowSecurity keeps command and SELECT groups separate. SELECT NEW uses
 // USING even when the same ALL policy supplies a distinct write CHECK clause.
-func SelectRowSecurity(roles authorization.Read, d *catalog.Relation, principal authorization.PrincipalRef, command catalog.PolicyCommand, proposed, selectRead bool) (RLSSelection, error) {
+func SelectRowSecurity(
+	roles authorization.Read,
+	d *catalog.Relation,
+	principal authorization.PrincipalRef,
+	command catalog.PolicyCommand,
+	proposed, selectRead bool,
+) (RLSSelection, error) {
 	var result RLSSelection
 	applies, err := RowSecurityApplies(roles, d, principal)
 	if err != nil || !applies {

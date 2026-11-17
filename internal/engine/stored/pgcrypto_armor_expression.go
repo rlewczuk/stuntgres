@@ -10,7 +10,11 @@ import (
 )
 
 func ValidateInstalledPgpArmorHeaders(n plan.InstalledPgpArmorHeadersExpr, v catalog.Read) error {
-	if n.Procedure == nil || n.RoutineReference != n.Procedure || n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != sqltype.Text {
+	if n.Procedure == nil ||
+		n.RoutineReference != n.Procedure ||
+		n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.ID() != sqltype.Text {
 		return fmt.Errorf("stuntgres: invalid pgp_armor_headers expression")
 	}
 	current, _, err := currentInstalledProcedure(v, n.Ref, n.Procedure)

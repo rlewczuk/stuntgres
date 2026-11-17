@@ -36,7 +36,11 @@ func bindUpdateAssignments(b *Binding, binder *Binder, assignments []parser.Upda
 			case "ctid", "tableoid", "xmin", "xmax", "cmin", "cmax":
 				return expr.ErrorAt("0A000", fmt.Sprintf(`cannot assign to system column "%s"`, a.Target.Text), a.Target.Pos)
 			}
-			diagnostic := expr.ErrorAt("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, a.Target.Text, b.Relation.Name()), a.Target.Pos).(*sqlstate.Error)
+			diagnostic := expr.ErrorAt(
+				"42703",
+				fmt.Sprintf(`column "%s" of relation "%s" does not exist`, a.Target.Text, b.Relation.Name()),
+				a.Target.Pos,
+			).(*sqlstate.Error)
 			visible := binder.Target.Name
 			if binder.Target.alias != "" {
 				visible = binder.Target.alias
@@ -113,7 +117,19 @@ func bindUpdateAssignments(b *Binding, binder *Binder, assignments []parser.Upda
 					if source.ResultUsage().Type.BaseType().IsComposite() {
 						pos = source.SourcePosition()
 					}
-					return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: fmt.Sprintf(`column "%s" is of type %s but expression is of type %s`, dest.Name, binder.DiagnosticTypeName(dest.Usage.Type), binder.DiagnosticTypeName(source.ResultUsage().Type)), Hint: "You will need to rewrite or cast the expression.", Position: strconv.Itoa(pos.Character)}
+					return &sqlstate.Error{
+						Severity:            "ERROR",
+						SeverityUnlocalized: "ERROR",
+						Code:                "42804",
+						Message: fmt.Sprintf(
+							`column "%s" is of type %s but expression is of type %s`,
+							dest.Name,
+							binder.DiagnosticTypeName(dest.Usage.Type),
+							binder.DiagnosticTypeName(source.ResultUsage().Type),
+						),
+						Hint:     "You will need to rewrite or cast the expression.",
+						Position: strconv.Itoa(pos.Character),
+					}
 				}
 				return err
 			}

@@ -41,7 +41,11 @@ func PlanRoleRename(v access.View, s *parser.RenameRole) (authorization.RoleDesc
 	}
 	if !actor.Superuser {
 		if d.Superuser {
-			return d, false, Diagnostic("42501", "permission denied to rename role", "Only roles with the SUPERUSER attribute may rename roles with the SUPERUSER attribute.")
+			return d, false, Diagnostic(
+				"42501",
+				"permission denied to rename role",
+				"Only roles with the SUPERUSER attribute may rename roles with the SUPERUSER attribute.",
+			)
 		}
 		admin := false
 		if actor.CreateRole {
@@ -51,7 +55,11 @@ func PlanRoleRename(v access.View, s *parser.RenameRole) (authorization.RoleDesc
 			}
 		}
 		if !admin {
-			return d, false, Diagnostic("42501", "permission denied to rename role", "Only roles with the CREATEROLE attribute and the ADMIN option on role \""+d.Name+"\" may rename this role.")
+			return d, false, Diagnostic(
+				"42501",
+				"permission denied to rename role",
+				"Only roles with the CREATEROLE attribute and the ADMIN option on role \""+d.Name+"\" may rename this role.",
+			)
 		}
 	}
 	d.Name = s.Name.Text

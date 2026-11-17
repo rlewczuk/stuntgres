@@ -75,7 +75,14 @@ func RecordSignatureShape(members []CompositeMember) (*Descriptor, error) {
 	return d, err
 }
 
-func compositeDescriptor(id ID, name, declaration string, associatedArray ID, members []CompositeMember, maximum int, catalog, signature bool) (*Descriptor, error) {
+func compositeDescriptor(
+	id ID,
+	name, declaration string,
+	associatedArray ID,
+	members []CompositeMember,
+	maximum int,
+	catalog, signature bool,
+) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" || len(members) > maximum || associatedArray == id {
 		return nil, fmt.Errorf("invalid composite descriptor")
 	}
@@ -120,7 +127,12 @@ func compositeDescriptor(id ID, name, declaration string, associatedArray ID, me
 			admitted = d.polymorphicOwner == d && member.Usage == d.Usage()
 			deferred = true
 		}
-		if member.Attribute <= 0 || member.Name == "" || len(member.Name) > 63 || !admitted || catalog && IsPseudo(member.Usage.Type.BaseType().id) || !coherent(member.Usage.Type) {
+		if member.Attribute <= 0 ||
+			member.Name == "" ||
+			len(member.Name) > 63 ||
+			!admitted ||
+			catalog && IsPseudo(member.Usage.Type.BaseType().id) ||
+			!coherent(member.Usage.Type) {
 			return nil, fmt.Errorf("invalid composite member")
 		}
 		if err := ValidateTextInput(member.Name); err != nil {

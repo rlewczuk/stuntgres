@@ -44,7 +44,21 @@ func (p *citextProvider) stagePatterns(stage Stage, ext *catalog.Extension, owne
 			if err != nil {
 				return err
 			}
-			proc := &catalog.Procedure{ObjectAddress: ext.Members[CitextPatternProcedureStart+kind*2+pair], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: CitextPatternSignature(typ.ID(), citextPatternRight(typ.ID(), pair)), RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: ids.OID(sqltype.Bool), Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: name}, Implementation: p}
+			proc := &catalog.Procedure{
+				ObjectAddress:   ext.Members[CitextPatternProcedureStart+kind*2+pair],
+				ObjectNamespace: ext.TargetNamespace,
+				Extension:       ext.Address(),
+				ObjectRevision:  revision,
+				ObjectName:      name,
+				Signature:       CitextPatternSignature(typ.ID(), citextPatternRight(typ.ID(), pair)),
+				RoutineKind:     catalog.FunctionRoutine,
+				Owner:           owner,
+				Result:          ids.OID(sqltype.Bool),
+				Volatility:      expr.Immutable,
+				Strict:          true,
+				Display:         catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: name},
+				Implementation:  p,
+			}
 			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 				return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 			}
@@ -60,7 +74,21 @@ func (p *citextProvider) stagePatterns(stage Stage, ext *catalog.Extension, owne
 				return err
 			}
 			kind := citextPatternKinds[i]
-			op := &catalog.Operator{ObjectAddress: ext.Members[citextPatternOperatorStart+pair*8+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Owner: owner, Left: ids.OID(typ.ID()), Right: ids.OID(citextPatternRight(typ.ID(), pair)), Result: ids.OID(sqltype.Bool), Function: ext.Members[CitextPatternProcedureStart+kind*2+pair].ObjectID, Negator: ext.Members[citextPatternOperatorStart+pair*8+citextPatternNegators[i]].ObjectID, Restriction: citextPatternRestrictions[kind], Join: citextPatternJoins[kind]}
+			op := &catalog.Operator{
+				ObjectAddress:   ext.Members[citextPatternOperatorStart+pair*8+i],
+				ObjectNamespace: ext.TargetNamespace,
+				Extension:       ext.Address(),
+				ObjectRevision:  revision,
+				ObjectName:      name,
+				Owner:           owner,
+				Left:            ids.OID(typ.ID()),
+				Right:           ids.OID(citextPatternRight(typ.ID(), pair)),
+				Result:          ids.OID(sqltype.Bool),
+				Function:        ext.Members[CitextPatternProcedureStart+kind*2+pair].ObjectID,
+				Negator:         ext.Members[citextPatternOperatorStart+pair*8+citextPatternNegators[i]].ObjectID,
+				Restriction:     citextPatternRestrictions[kind],
+				Join:            citextPatternJoins[kind],
+			}
 			if err := stage.Create(op); err != nil {
 				return err
 			}
@@ -75,7 +103,21 @@ func validateCitextPatternOperator(v catalog.Read, ext *catalog.Extension, base 
 	pair, index := i/8, i%8
 	kind := citextPatternKinds[index]
 	op, ok := v.Operator(ext.Members[citextPatternOperatorStart+i])
-	if !ok || op.Address() != ext.Members[citextPatternOperatorStart+i] || op.Namespace() != ext.TargetNamespace || op.Name() != citextPatternOperators[index] || op.Extension != ext.Address() || op.Left != ids.OID(base.SQLType.ID()) || op.Right != ids.OID(citextPatternRight(base.SQLType.ID(), pair)) || op.Result != ids.OID(sqltype.Bool) || op.Function != ext.Members[CitextPatternProcedureStart+kind*2+pair].ObjectID || op.Negator != ext.Members[citextPatternOperatorStart+pair*8+citextPatternNegators[index]].ObjectID || op.Commutator != 0 || op.Hash || op.Merge || op.Restriction != citextPatternRestrictions[kind] || op.Join != citextPatternJoins[kind] {
+	if !ok ||
+		op.Address() != ext.Members[citextPatternOperatorStart+i] ||
+		op.Namespace() != ext.TargetNamespace ||
+		op.Name() != citextPatternOperators[index] ||
+		op.Extension != ext.Address() ||
+		op.Left != ids.OID(base.SQLType.ID()) ||
+		op.Right != ids.OID(citextPatternRight(base.SQLType.ID(), pair)) ||
+		op.Result != ids.OID(sqltype.Bool) ||
+		op.Function != ext.Members[CitextPatternProcedureStart+kind*2+pair].ObjectID ||
+		op.Negator != ext.Members[citextPatternOperatorStart+pair*8+citextPatternNegators[index]].ObjectID ||
+		op.Commutator != 0 ||
+		op.Hash ||
+		op.Merge ||
+		op.Restriction != citextPatternRestrictions[kind] ||
+		op.Join != citextPatternJoins[kind] {
 		return fmt.Errorf("stuntgres: invalid citext pattern operator")
 	}
 	return ValidateProviderHeader(v, op, ids.OperatorClassID)

@@ -45,7 +45,15 @@ func (call String) validateCitext() error {
 		return nil
 	}
 	c := call.Citext
-	if !call.Plan.Citext() || call.RoutineReference == nil || c.Name == "" || c.Namespace == "" || c.Ref.Address.ClassID != ids.ProcedureClassID || c.Ref.Address.ObjectID == 0 || c.Ref.Address.SubID != 0 || c.Text != call.Plan.TextUsage() || call.Syntax != parser.OrdinaryStringSyntax {
+	if !call.Plan.Citext() ||
+		call.RoutineReference == nil ||
+		c.Name == "" ||
+		c.Namespace == "" ||
+		c.Ref.Address.ClassID != ids.ProcedureClassID ||
+		c.Ref.Address.ObjectID == 0 ||
+		c.Ref.Address.SubID != 0 ||
+		c.Text != call.Plan.TextUsage() ||
+		call.Syntax != parser.OrdinaryStringSyntax {
 		return fmt.Errorf("stuntgres: invalid captured citext string")
 	}
 	for i := range call.Textual {
@@ -64,7 +72,16 @@ func (call String) citextRendering() (expr.Rendering, error) {
 	for i, arg := range call.Args {
 		args[i] = expr.RenderArg{Expr: arg, Transport: expr.TransportCast, TransportType: call.Plan.ArgumentUsage(i)}
 	}
-	return expr.Rendering{Tree: "CitextString " + call.Citext.Namespace + "." + call.Citext.Name, Inputs: call.Args, Form: expr.FormCall, Name: call.Citext.Name, Namespace: call.Citext.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "CitextString " + call.Citext.Namespace + "." + call.Citext.Name,
+		Inputs:    call.Args,
+		Form:      expr.FormCall,
+		Name:      call.Citext.Name,
+		Namespace: call.Citext.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      args,
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }
 func (call String) PreflightFold() expr.Preflight {
 	if call.Citext != nil {

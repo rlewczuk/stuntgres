@@ -144,7 +144,14 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	row[procAllArgTypes], row[procArgModes], err = procedureFormalArrays(ctx, d, source.Columns[procAllArgTypes].Usage.Type, source.Columns[procArgModes].Usage.Type, variadic, row[procArgTypes])
+	row[procAllArgTypes], row[procArgModes], err = procedureFormalArrays(
+		ctx,
+		d,
+		source.Columns[procAllArgTypes].Usage.Type,
+		source.Columns[procArgModes].Usage.Type,
+		variadic,
+		row[procArgTypes],
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -157,12 +164,19 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 		for i := range elements {
 			elements[i] = sqltype.String(source.Columns[procArgNames].Usage.Type.Element(), names.At(i))
 		}
-		row[procArgNames], err = sqltype.OwnedArrayValue(source.Columns[procArgNames].Usage.Type, []sqltype.ArrayDimension{{Lower: 1, Length: int32(len(elements))}}, elements)
+		row[procArgNames], err = sqltype.OwnedArrayValue(
+			source.Columns[procArgNames].Usage.Type,
+			[]sqltype.ArrayDimension{{Lower: 1, Length: int32(len(elements))}},
+			elements,
+		)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if installation, ok := catalog.OriginInstallation(d); ok && d.Implementation != nil && (installation.Provider == "pgrowlocks" || installation.Provider == "intagg" && d.RoutineKind == catalog.FunctionRoutine && d.Signature == "1007" && d.Result == 23) {
+	if installation, ok := catalog.OriginInstallation(d); ok &&
+		d.Implementation != nil &&
+		(installation.Provider == "pgrowlocks" ||
+			installation.Provider == "intagg" && d.RoutineKind == catalog.FunctionRoutine && d.Signature == "1007" && d.Result == 23) {
 		if err := validateInstalledProcedureOwner(view, d); err != nil {
 			return nil, err
 		}
@@ -187,7 +201,11 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 				return nil, err
 			}
 		}
-		row[procTransformTypes], err = sqltype.OwnedArrayValue(source.Columns[procTransformTypes].Usage.Type, []sqltype.ArrayDimension{{Lower: 1, Length: int32(len(elements))}}, elements)
+		row[procTransformTypes], err = sqltype.OwnedArrayValue(
+			source.Columns[procTransformTypes].Usage.Type,
+			[]sqltype.ArrayDimension{{Lower: 1, Length: int32(len(elements))}},
+			elements,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -199,7 +217,11 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 		for i := range elements {
 			elements[i] = sqltype.String(source.Columns[procConfig].Usage.Type.Element(), d.Configuration.At(i))
 		}
-		row[procConfig], err = sqltype.OwnedArrayValue(source.Columns[procConfig].Usage.Type, []sqltype.ArrayDimension{{Lower: 1, Length: int32(len(elements))}}, elements)
+		row[procConfig], err = sqltype.OwnedArrayValue(
+			source.Columns[procConfig].Usage.Type,
+			[]sqltype.ArrayDimension{{Lower: 1, Length: int32(len(elements))}},
+			elements,
+		)
 		if err != nil {
 			return nil, err
 		}

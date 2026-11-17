@@ -137,7 +137,22 @@ func Compile(c SimulationConfig) (*Runtime, error) {
 	if p.ID == "" || p.Version == "" || strings.ContainsRune(p.ID+p.Version, 0) {
 		return fail("policy ID and Version are required")
 	}
-	r := &Runtime{id: p.ID, version: p.Version, initial: p.InitialContext, unlabeled: p.UnlabeledContext, contexts: make(map[string]bool), permissiveContexts: make(map[string]bool), specs: make(map[string][]specRule), in: make(map[string]string), out: make(map[string]string), install: c.InstallSQL, permissive: c.Permissive, auditAllowed: c.AuditAllowed, suppressDenied: c.SuppressDeniedAudit, audit: c.Audit}
+	r := &Runtime{
+		id:                 p.ID,
+		version:            p.Version,
+		initial:            p.InitialContext,
+		unlabeled:          p.UnlabeledContext,
+		contexts:           make(map[string]bool),
+		permissiveContexts: make(map[string]bool),
+		specs:              make(map[string][]specRule),
+		in:                 make(map[string]string),
+		out:                make(map[string]string),
+		install:            c.InstallSQL,
+		permissive:         c.Permissive,
+		auditAllowed:       c.AuditAllowed,
+		suppressDenied:     c.SuppressDeniedAudit,
+		audit:              c.Audit,
+	}
 	for _, context := range p.Contexts {
 		if context == "" || context == "*" || strings.ContainsRune(context, 0) || r.contexts[context] {
 			return fail("invalid or duplicate context")
@@ -196,7 +211,12 @@ func Compile(c SimulationConfig) (*Runtime, error) {
 			return fail("invalid create transition")
 		}
 		for _, u := range r.creates[:i] {
-			if t.Class == u.Class && specificity(t.Source, t.Parent, t.Name) == specificity(u.Source, u.Parent, u.Name) && overlaps(t.Source, u.Source) && overlaps(t.Parent, u.Parent) && (t.Name == "" || u.Name == "" || t.Name == u.Name) && t.Result != u.Result {
+			if t.Class == u.Class &&
+				specificity(t.Source, t.Parent, t.Name) == specificity(u.Source, u.Parent, u.Name) &&
+				overlaps(t.Source, u.Source) &&
+				overlaps(t.Parent, u.Parent) &&
+				(t.Name == "" || u.Name == "" || t.Name == u.Name) &&
+				t.Result != u.Result {
 				return fail("ambiguous create transition")
 			}
 		}
@@ -207,7 +227,10 @@ func Compile(c SimulationConfig) (*Runtime, error) {
 			return fail("invalid trusted transition")
 		}
 		for _, u := range r.trusted[:i] {
-			if specificity(t.Source, t.Procedure, "") == specificity(u.Source, u.Procedure, "") && overlaps(t.Source, u.Source) && overlaps(t.Procedure, u.Procedure) && t.Result != u.Result {
+			if specificity(t.Source, t.Procedure, "") == specificity(u.Source, u.Procedure, "") &&
+				overlaps(t.Source, u.Source) &&
+				overlaps(t.Procedure, u.Procedure) &&
+				t.Result != u.Result {
 				return fail("ambiguous trusted transition")
 			}
 		}
@@ -323,7 +346,18 @@ func (r *Runtime) Decide(subject, target, class, name string, required Mask, deb
 	if audited == 0 {
 		return denied == 0 || permissive, nil
 	}
-	event := &AuditEvent{PolicyID: r.id, PolicyVersion: r.version, Subject: subject, Target: target, Class: class, Name: name, Required: Names(class, required), Denied: Names(class, denied), Audited: Names(class, audited), Permissive: permissive}
+	event := &AuditEvent{
+		PolicyID:      r.id,
+		PolicyVersion: r.version,
+		Subject:       subject,
+		Target:        target,
+		Class:         class,
+		Name:          name,
+		Required:      Names(class, required),
+		Denied:        Names(class, denied),
+		Audited:       Names(class, audited),
+		Permissive:    permissive,
+	}
 	outcome := "allowed"
 	if denied != 0 {
 		outcome = "denied"

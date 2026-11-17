@@ -36,7 +36,11 @@ func (r ScalarRenderer) ScalarFunctionSQL(ctx context.Context, view catalog.Read
 			return "", fmt.Errorf("missing constructor namespace")
 		}
 		r.record(n.Ref)
-		return rangeConstructorCallSQL(n, catalog.QuoteIdentifier(ns.Name())+"."+catalog.QuoteIdentifier(p.Name()), func(arg expr.Expr) (string, error) { return r.SQL(ctx, view, arg) })
+		return rangeConstructorCallSQL(
+			n,
+			catalog.QuoteIdentifier(ns.Name())+"."+catalog.QuoteIdentifier(p.Name()),
+			func(arg expr.Expr) (string, error) { return r.SQL(ctx, view, arg) },
+		)
 	case plan.SQLRoutineExpr:
 		if err := n.ValidateStoredProvider(); err != nil {
 			return "", err
@@ -59,7 +63,12 @@ func (r ScalarRenderer) ScalarFunctionSQL(ctx context.Context, view catalog.Read
 			return "", fmt.Errorf("stuntgres: missing stored SQL routine namespace")
 		}
 		r.record(n.Ref)
-		return routineCallSQL(n, catalog.QuoteIdentifier(namespace.Name())+"."+catalog.QuoteIdentifier(procedure.Name()), catalog.QuoteIdentifier, func(arg expr.Expr) (string, error) { return r.SQL(ctx, view, arg) })
+		return routineCallSQL(
+			n,
+			catalog.QuoteIdentifier(namespace.Name())+"."+catalog.QuoteIdentifier(procedure.Name()),
+			catalog.QuoteIdentifier,
+			func(arg expr.Expr) (string, error) { return r.SQL(ctx, view, arg) },
+		)
 	case plan.InstalledXML2Expr:
 		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) || n.Ref.Address.SubID != 0 || !r.sameRoutineDescriptor(view, n.Ref.Address, n.Procedure) {
 			return "", fmt.Errorf("stuntgres: invalid stored xml2 reference")
@@ -191,7 +200,11 @@ func (r ScalarRenderer) ScalarFunctionSQL(ctx context.Context, view catalog.Read
 			return "", err
 		}
 		proc, ok := r.descriptor(view, n.Ref.Address).(*catalog.Procedure)
-		if !ok || !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) || n.Ref.Address.SubID != 0 || !analyze.ValidInstalledText(n) || !routine.SameRoutineDeclaration(proc, n.Procedure) {
+		if !ok ||
+			!ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) ||
+			n.Ref.Address.SubID != 0 ||
+			!analyze.ValidInstalledText(n) ||
+			!routine.SameRoutineDeclaration(proc, n.Procedure) {
 			return "", fmt.Errorf("stuntgres: invalid stored installed function")
 		}
 		proc, _ = view.Procedure(n.Procedure.Address())

@@ -8,7 +8,13 @@ import (
 
 // Requests identify this clause's required occurrences. Companions share only
 // already resolved occurrences; their unrelated SRFs remain for later stages.
-func (b *Binder) LowerQuerySets(root plan.Node, requests []expr.Expr, companions [][]expr.Expr, attempts bool, templateRoots ...[]expr.Expr) (plan.Node, error) {
+func (b *Binder) LowerQuerySets(
+	root plan.Node,
+	requests []expr.Expr,
+	companions [][]expr.Expr,
+	attempts bool,
+	templateRoots ...[]expr.Expr,
+) (plan.Node, error) {
 	maxDepth, scalarUpper := QuerySetProjectionDepth(requests)
 	if maxDepth == 0 {
 		return root, nil

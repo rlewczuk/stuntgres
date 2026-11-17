@@ -269,5 +269,6 @@ func inspectRangeFlags(r *rangeDatum) bool {
 	if r.flags&^(rangeLowerInclusive|rangeUpperInclusive|rangeLowerUnbounded|rangeUpperUnbounded) != 0 {
 		return false
 	}
-	return (r.flags&rangeLowerUnbounded == 0 || (r.lower == (rangeBound{}) && r.flags&rangeLowerInclusive == 0)) && (r.flags&rangeUpperUnbounded == 0 || (r.upper == (rangeBound{}) && r.flags&rangeUpperInclusive == 0))
+	return (r.flags&rangeLowerUnbounded == 0 || (r.lower == (rangeBound{}) && r.flags&rangeLowerInclusive == 0)) &&
+		(r.flags&rangeUpperUnbounded == 0 || (r.upper == (rangeBound{}) && r.flags&rangeUpperInclusive == 0))
 }

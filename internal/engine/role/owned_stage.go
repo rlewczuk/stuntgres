@@ -53,7 +53,13 @@ func StageOwned(h StageHost, auth ddl.Authority, plan OwnedPlan) error {
 				actor, failure := view.Roles.Descriptor(view.State.CurrentUser)
 				err = failure
 				if err == nil && !actor.Superuser {
-					err = &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "password_required=false is superuser-only", Hint: "Subscriptions with the password_required option set to false may only be created or modified by the superuser."}
+					err = &sqlstate.Error{
+						Severity:            "ERROR",
+						SeverityUnlocalized: "ERROR",
+						Code:                "42501",
+						Message:             "password_required=false is superuser-only",
+						Hint:                "Subscriptions with the password_required option set to false may only be created or modified by the superuser.",
+					}
 				}
 			}
 			if err == nil {
@@ -62,7 +68,16 @@ func StageOwned(h StageHost, auth ddl.Authority, plan OwnedPlan) error {
 			if err == nil {
 				err = access.OwnershipDatabaseCreate(view, auth)
 			}
-		case *catalog.Statistics, *catalog.Collation, *catalog.Conversion, *catalog.Operator, *catalog.Database, *catalog.Extension, *catalog.Procedure, *catalog.Language, *catalog.TSDictionary, *catalog.TSConfiguration:
+		case *catalog.Statistics,
+			*catalog.Collation,
+			*catalog.Conversion,
+			*catalog.Operator,
+			*catalog.Database,
+			*catalog.Extension,
+			*catalog.Procedure,
+			*catalog.Language,
+			*catalog.TSDictionary,
+			*catalog.TSConfiguration:
 			err = view.Check(auth, access.Requirement{Object: stage.BaseRef(a), OwnerOnly: true})
 			if err == nil {
 				err = access.OwnershipEligibility(view, auth, target, d.Namespace())

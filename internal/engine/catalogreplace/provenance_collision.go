@@ -9,7 +9,12 @@ import (
 // descriptor: a dropped installation cohort or deleted recipe declaration may
 // otherwise alias a retained TEMP provider after import. These reservations are
 // only remap planning, never descriptors or dependency edges.
-func ProvenanceCollisionMapping(next *catalog.State, temporary map[ids.ObjectAddress]catalog.Descriptor, mapping map[ids.ObjectAddress]ids.ObjectAddress, allocate func(ids.OID) (ids.OID, error)) (map[ids.ObjectAddress]ids.ObjectAddress, error) {
+func ProvenanceCollisionMapping(
+	next *catalog.State,
+	temporary map[ids.ObjectAddress]catalog.Descriptor,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	allocate func(ids.OID) (ids.OID, error),
+) (map[ids.ObjectAddress]ids.ObjectAddress, error) {
 	occupied := make(map[ids.ObjectAddress]bool, next.DescriptorCount()+len(temporary))
 	for a := range next.Descriptors() {
 		if n, ok := mapping[a]; ok {

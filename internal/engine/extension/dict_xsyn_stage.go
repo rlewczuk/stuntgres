@@ -35,7 +35,22 @@ func (p *DictXsynProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 		if err != nil {
 			return err
 		}
-		procedure := &catalog.Procedure{ObjectAddress: ext.Members[i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: helper.Name, Signature: helper.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2281, Volatility: expr.Volatile, Strict: true, Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'}, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: helper.Name, Binary: "$libdir/dict_xsyn", HasBinary: true}, Implementation: p}
+		procedure := &catalog.Procedure{
+			ObjectAddress:   ext.Members[i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  rev,
+			ObjectName:      helper.Name,
+			Signature:       helper.Signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          2281,
+			Volatility:      expr.Volatile,
+			Strict:          true,
+			Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: helper.Name, Binary: "$libdir/dict_xsyn", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
 			return dictXsynMemberConflict(procedure, ext.TargetNamespace)
 		}
@@ -54,7 +69,13 @@ func (p *DictXsynProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			if i == 1 {
 				arguments = "internal, internal, internal, internal"
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: fmt.Sprintf("function %s(%s) does not exist", dictXsynScriptFunctions[i].Name, arguments), Context: dictXsynTemplateContext}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42883",
+				Message:             fmt.Sprintf("function %s(%s) does not exist", dictXsynScriptFunctions[i].Name, arguments),
+				Context:             dictXsynTemplateContext,
+			}
 		}
 		helpers[i] = procedure.Address()
 	}
@@ -62,7 +83,16 @@ func (p *DictXsynProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	if err != nil {
 		return err
 	}
-	template := &catalog.TSTemplate{ObjectAddress: ext.Members[2], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "xsyn_template", Init: helpers[0], Lexize: helpers[1], Implementation: p}
+	template := &catalog.TSTemplate{
+		ObjectAddress:   ext.Members[2],
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  rev,
+		ObjectName:      "xsyn_template",
+		Init:            helpers[0],
+		Lexize:          helpers[1],
+		Implementation:  p,
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(template)) != (ids.ObjectAddress{}) {
 		return dictXsynMemberConflict(template, ext.TargetNamespace)
 	}
@@ -77,7 +107,18 @@ func (p *DictXsynProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	if err != nil {
 		return err
 	}
-	dictionary := &catalog.TSDictionary{ObjectAddress: ext.Members[3], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "xsyn", Comment: "eXtended synonym dictionary", Template: template.Address(), Owner: owner, Implementation: p, Runtime: runtime}
+	dictionary := &catalog.TSDictionary{
+		ObjectAddress:   ext.Members[3],
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  rev,
+		ObjectName:      "xsyn",
+		Comment:         "eXtended synonym dictionary",
+		Template:        template.Address(),
+		Owner:           owner,
+		Implementation:  p,
+		Runtime:         runtime,
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(dictionary)) != (ids.ObjectAddress{}) {
 		return dictXsynMemberConflict(dictionary, ext.TargetNamespace)
 	}

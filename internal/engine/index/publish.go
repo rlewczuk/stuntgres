@@ -22,7 +22,12 @@ func EvolveIndex(view catalog.Read, index, oldParent, parent *catalog.Relation, 
 	return evolveIndexRevision(view, index, oldParent, parent, transformations, false)
 }
 
-func evolveIndexRevision(view catalog.Read, index, oldParent, parent *catalog.Relation, transformations []ColumnTransformation, terminal bool) (*catalog.Relation, error) {
+func evolveIndexRevision(
+	view catalog.Read,
+	index, oldParent, parent *catalog.Relation,
+	transformations []ColumnTransformation,
+	terminal bool,
+) (*catalog.Relation, error) {
 	if parent == nil {
 		return nil, nil
 	}
@@ -256,7 +261,14 @@ func EvolveIndexes(provider EvolutionTarget, typeParent ids.ObjectAddress, trans
 
 // ApplyIndexEvolution evolves one selected index: it replaces or removes the
 // index and records a slot-only layout lineage.
-func ApplyIndexEvolution(provider EvolutionTarget, address ids.ObjectAddress, index, parent *catalog.Relation, staged bool, typeParent ids.ObjectAddress, transformations []ColumnTransformation) error {
+func ApplyIndexEvolution(
+	provider EvolutionTarget,
+	address ids.ObjectAddress,
+	index, parent *catalog.Relation,
+	staged bool,
+	typeParent ids.ObjectAddress,
+	transformations []ColumnTransformation,
+) error {
 	oldParent := provider.EvolutionBase().MustRelation(index.SQLIndex.Parent)
 	prior, chained := provider.IndexLayout(address)
 	chained = chained && prior.Target == index
@@ -328,7 +340,11 @@ func CaptureIndexStores(relations map[ids.ObjectAddress]*storage.Relation, snaps
 	return captured
 }
 
-func StoresUnchanged(relations, captured map[ids.ObjectAddress]*storage.Relation, current, next *catalog.State, prepared, previous map[ids.ObjectAddress]*storage.IndexRoot) bool {
+func StoresUnchanged(
+	relations, captured map[ids.ObjectAddress]*storage.Relation,
+	current, next *catalog.State,
+	prepared, previous map[ids.ObjectAddress]*storage.IndexRoot,
+) bool {
 	if len(prepared) == 0 && len(captured) == 0 {
 		return true
 	}
@@ -359,14 +375,34 @@ func StoresUnchanged(relations, captured map[ids.ObjectAddress]*storage.Relation
 // to disclosure, a view of env recaptured over view; a nil env is trusted
 // publication, which has no SQL principal. Runtime owners replace the current
 // user of their tables' indexes.
-func PrepareIndexPublish(evaluation *exec.Context, current, next *catalog.State, view catalog.Read, relations map[ids.ObjectAddress]*storage.Relation, roots map[ids.ObjectAddress]*storage.IndexRoot, rebuildParents map[ids.ObjectAddress]bool, rebuildIndexes map[ids.ObjectAddress]*catalog.Relation, publications []RowPublish, materialize bool, output sqltype.OutputEnvironment, disclosure access.View, env DisclosureEnv, runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef, candidates map[ids.ObjectAddress]RootCandidate, progress ProgressBinding) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
+func PrepareIndexPublish(
+	evaluation *exec.Context,
+	current, next *catalog.State,
+	view catalog.Read,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	roots map[ids.ObjectAddress]*storage.IndexRoot,
+	rebuildParents map[ids.ObjectAddress]bool,
+	rebuildIndexes map[ids.ObjectAddress]*catalog.Relation,
+	publications []RowPublish,
+	materialize bool,
+	output sqltype.OutputEnvironment,
+	disclosure access.View,
+	env DisclosureEnv,
+	runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef,
+	candidates map[ids.ObjectAddress]RootCandidate,
+	progress ProgressBinding,
+) (map[ids.ObjectAddress]*storage.IndexRoot, error) {
 	ctx := evaluation.Context
 	var result map[ids.ObjectAddress]*storage.IndexRoot
 	evaluation.Catalog, evaluation.Output = view, output
 	if env == nil && view.CatalogOwner() != nil && view.CatalogOwner().Sepgsql != nil {
 		// Nil env is the existing trusted, no-SQL-principal publication
 		// origin, not a way for a client to evade its real factory owner.
-		if evaluation.LiveHost() != nil || evaluation.ClosedEvaluation != nil || evaluation.Query != nil || evaluation.RoutineInitialization.Active() || evaluation.RoutineAuthority != nil && evaluation.RoutineAuthority.AdmissionAccess().Sepgsql.Policy != nil {
+		if evaluation.LiveHost() != nil ||
+			evaluation.ClosedEvaluation != nil ||
+			evaluation.Query != nil ||
+			evaluation.RoutineInitialization.Active() ||
+			evaluation.RoutineAuthority != nil && evaluation.RoutineAuthority.AdmissionAccess().Sepgsql.Policy != nil {
 			return nil, fmt.Errorf("stuntgres: client borrowed internal index publication")
 		}
 		local, err := exec.InternalIndexPublishEvaluation(evaluation, view)
@@ -625,7 +661,18 @@ func PrepareIndexPublish(evaluation *exec.Context, current, next *catalog.State,
 			}
 			if index.SQLIndex.IsExclusion() {
 				namespace := next.MustNamespace(parent.Namespace())
-				if err := ValidateExclusionRoot(ctx, parent, index, root, namespace.Name(), output, &indexView, env, rebuild && !runtime, evaluation.FunctionInput()); err != nil {
+				if err := ValidateExclusionRoot(
+					ctx,
+					parent,
+					index,
+					root,
+					namespace.Name(),
+					output,
+					&indexView,
+					env,
+					rebuild && !runtime,
+					evaluation.FunctionInput(),
+				); err != nil {
 					return nil, err
 				}
 			}
@@ -718,7 +765,17 @@ func SameIndexKeySemantics(a, b *catalog.Relation) bool {
 }
 
 func sameIndexDefinitionSemantics(a, b *catalog.IndexDefinition) bool {
-	return a != nil && b != nil && a.Method == b.Method && a.MethodIdentity() == b.MethodIdentity() && a.Parent == b.Parent && slices.Equal(a.Keys, b.Keys) && slices.Equal(a.Include, b.Include) && slices.Equal(a.Exclusion, b.Exclusion) && a.Unique == b.Unique && a.NullsNotDistinct == b.NullsNotDistinct && a.Predicate == b.Predicate
+	return a != nil &&
+		b != nil &&
+		a.Method == b.Method &&
+		a.MethodIdentity() == b.MethodIdentity() &&
+		a.Parent == b.Parent &&
+		slices.Equal(a.Keys, b.Keys) &&
+		slices.Equal(a.Include, b.Include) &&
+		slices.Equal(a.Exclusion, b.Exclusion) &&
+		a.Unique == b.Unique &&
+		a.NullsNotDistinct == b.NullsNotDistinct &&
+		a.Predicate == b.Predicate
 }
 
 // Only changed roots require a storage fence. Unchanged siblings may have

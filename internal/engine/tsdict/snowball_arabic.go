@@ -50,10 +50,35 @@ func (s *arabicState) suffix(rules ...arabicAffix) bool {
 }
 
 func (s *arabicState) verb1() bool {
-	return s.suffix(arabicAffix{"ه", 4}, arabicAffix{"ك", 4}, arabicAffix{"ني", 5}, arabicAffix{"نا", 5}, arabicAffix{"ها", 5}, arabicAffix{"هم", 5}, arabicAffix{"هن", 5}, arabicAffix{"كم", 5}, arabicAffix{"كن", 5}, arabicAffix{"هما", 6}, arabicAffix{"كما", 6}, arabicAffix{"كمو", 6})
+	return s.suffix(
+		arabicAffix{"ه", 4},
+		arabicAffix{"ك", 4},
+		arabicAffix{"ني", 5},
+		arabicAffix{"نا", 5},
+		arabicAffix{"ها", 5},
+		arabicAffix{"هم", 5},
+		arabicAffix{"هن", 5},
+		arabicAffix{"كم", 5},
+		arabicAffix{"كن", 5},
+		arabicAffix{"هما", 6},
+		arabicAffix{"كما", 6},
+		arabicAffix{"كمو", 6},
+	)
 }
 func (s *arabicState) verb2a() bool {
-	return s.suffix(arabicAffix{"ت", 4}, arabicAffix{"ا", 4}, arabicAffix{"ن", 4}, arabicAffix{"ي", 4}, arabicAffix{"نا", 5}, arabicAffix{"تا", 5}, arabicAffix{"تن", 5}, arabicAffix{"ان", 6}, arabicAffix{"ون", 6}, arabicAffix{"ين", 6}, arabicAffix{"تما", 6})
+	return s.suffix(
+		arabicAffix{"ت", 4},
+		arabicAffix{"ا", 4},
+		arabicAffix{"ن", 4},
+		arabicAffix{"ي", 4},
+		arabicAffix{"نا", 5},
+		arabicAffix{"تا", 5},
+		arabicAffix{"تن", 5},
+		arabicAffix{"ان", 6},
+		arabicAffix{"ون", 6},
+		arabicAffix{"ين", 6},
+		arabicAffix{"تما", 6},
+	)
 }
 func (s *arabicState) verb2c() bool { return s.suffix(arabicAffix{"و", 4}, arabicAffix{"تمو", 6}) }
 func (s *arabicState) noun2() bool {
@@ -84,7 +109,19 @@ func (s *arabicState) backward() {
 	// try(noun alternatives), then Noun_Step3. A successful fallback next
 	// moves left without deleting, so Step3 can remove an interior yeh.
 	if s.suffix(arabicAffix{"ة", 4}) {
-	} else if !s.defined && s.suffix(arabicAffix{"ي", 4}, arabicAffix{"ك", 4}, arabicAffix{"ه", 4}, arabicAffix{"نا", 5}, arabicAffix{"كم", 5}, arabicAffix{"ها", 5}, arabicAffix{"هن", 5}, arabicAffix{"هم", 5}, arabicAffix{"كما", 6}, arabicAffix{"هما", 6}) {
+	} else if !s.defined &&
+		s.suffix(
+			arabicAffix{"ي", 4},
+			arabicAffix{"ك", 4},
+			arabicAffix{"ه", 4},
+			arabicAffix{"نا", 5},
+			arabicAffix{"كم", 5},
+			arabicAffix{"ها", 5},
+			arabicAffix{"هن", 5},
+			arabicAffix{"هم", 5},
+			arabicAffix{"كما", 6},
+			arabicAffix{"هما", 6},
+		) {
 		if !s.noun2() && s.cursor > 0 {
 			s.cursor--
 		}

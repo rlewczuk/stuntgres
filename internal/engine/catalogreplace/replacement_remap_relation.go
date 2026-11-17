@@ -11,7 +11,12 @@ import (
 // inheritance, constraint, index, sequence and identity references moved
 // through mapping. The exact immutable catalog provider certified for
 // retained TEMP consumers stays as it is unless its namespace moved.
-func remapReplacementRelation(current catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, a, target ids.ObjectAddress, r *catalog.Relation) (catalog.Descriptor, error) {
+func remapReplacementRelation(
+	current catalog.Read,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	a, target ids.ObjectAddress,
+	r *catalog.Relation,
+) (catalog.Descriptor, error) {
 	if target == a && r.RelationKind == catalog.CatalogRelation && catalog.Descriptor(r) == current.State().Get(a) {
 		if _, moved := mapping[r.Namespace()]; !moved {
 			// Remapping unrelated imported identities must not copy

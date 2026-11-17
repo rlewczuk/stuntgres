@@ -55,9 +55,23 @@ func TriggerDumpGroups(ctx context.Context, read catalog.Read, roles authorizati
 				if createName == "" {
 					return nil, fmt.Errorf("stuntgres: missing constraint trigger replay name")
 				}
-				constraintNames = append(constraintNames, dump.Group{Owner: owner.Name, Table: table, SQL: "ALTER TABLE " + table + " RENAME CONSTRAINT " + catalog.QuoteIdentifier(createName) + " TO " + catalog.QuoteIdentifier(p.Constraint.Name) + ";\n"})
+				constraintNames = append(
+					constraintNames,
+					dump.Group{
+						Owner: owner.Name,
+						Table: table,
+						SQL:   "ALTER TABLE " + table + " RENAME CONSTRAINT " + catalog.QuoteIdentifier(createName) + " TO " + catalog.QuoteIdentifier(p.Constraint.Name) + ";\n",
+					},
+				)
 				if p.Parent.ObjectID == 0 {
-					triggerNames = append(triggerNames, dump.Group{Owner: owner.Name, Table: table, SQL: "ALTER TRIGGER " + catalog.QuoteIdentifier(createName) + " ON " + table + " RENAME TO " + catalog.QuoteIdentifier(p.Name) + ";\n"})
+					triggerNames = append(
+						triggerNames,
+						dump.Group{
+							Owner: owner.Name,
+							Table: table,
+							SQL:   "ALTER TRIGGER " + catalog.QuoteIdentifier(createName) + " ON " + table + " RENAME TO " + catalog.QuoteIdentifier(p.Name) + ";\n",
+						},
+					)
 				}
 			}
 			// CREATE supplies origin mode. Clones still need an explicit reset
@@ -70,7 +84,14 @@ func TriggerDumpGroups(ctx context.Context, read catalog.Read, roles authorizati
 				if !ok {
 					return nil, ids.ErrCatalogReplaced
 				}
-				dependencies = append(dependencies, dump.Group{Owner: owner.Name, Table: table, SQL: "ALTER TRIGGER " + catalog.QuoteIdentifier(p.Name) + " ON " + table + " DEPENDS ON EXTENSION " + catalog.QuoteIdentifier(extension.Name()) + ";\n"})
+				dependencies = append(
+					dependencies,
+					dump.Group{
+						Owner: owner.Name,
+						Table: table,
+						SQL:   "ALTER TRIGGER " + catalog.QuoteIdentifier(p.Name) + " ON " + table + " DEPENDS ON EXTENSION " + catalog.QuoteIdentifier(extension.Name()) + ";\n",
+					},
+				)
 			}
 			var retained *TriggerCloneReplay
 			if p.Parent.ObjectID != 0 {
@@ -190,7 +211,9 @@ func TriggerDumpGroups(ctx context.Context, read catalog.Read, roles authorizati
 			for i, arg := range p.Arguments {
 				args[i] = sqltype.QuoteLiteral(arg)
 			}
-			sql.WriteString(" EXECUTE FUNCTION " + catalog.QuoteIdentifier(functionNS.Name()) + "." + catalog.QuoteIdentifier(function.Name()) + "(" + strings.Join(args, ",") + ");\n")
+			sql.WriteString(
+				" EXECUTE FUNCTION " + catalog.QuoteIdentifier(functionNS.Name()) + "." + catalog.QuoteIdentifier(function.Name()) + "(" + strings.Join(args, ",") + ");\n",
+			)
 			text := sql.String()
 			if retained != nil {
 				retained.SQL = text

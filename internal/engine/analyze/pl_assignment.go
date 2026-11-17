@@ -42,7 +42,12 @@ func (b *Binder) plAssignment(node expr.Expr, target sqltype.Usage) (expr.Expr, 
 		}
 		return nil, false, err
 	}
-	return plan.CoercionExpr{Info: b.Info(target, parser.Position{}, CoercionProperties(node, conversion)), Child: node, Plan: conversion, Mode: sqltype.Assignment}, true, nil
+	return plan.CoercionExpr{
+		Info:  b.Info(target, parser.Position{}, CoercionProperties(node, conversion)),
+		Child: node,
+		Plan:  conversion,
+		Mode:  sqltype.Assignment,
+	}, true, nil
 }
 
 // PLAssignmentExpression retains the bound child's dependence and coercion
@@ -115,6 +120,12 @@ func (b *Binder) PLAssignmentTargetExpression(child expr.Expr, assignment *PLAss
 			}
 		}
 	}
-	node := plan.PLAssignmentTargetExpr{Info: b.Info(assignment.Usage, assignment.Pos, properties), Current: current, Child: child, Target: target, SetProjection: b.Clause.QueryHasTargetSet}
+	node := plan.PLAssignmentTargetExpr{
+		Info:          b.Info(assignment.Usage, assignment.Pos, properties),
+		Current:       current,
+		Child:         child,
+		Target:        target,
+		SetProjection: b.Clause.QueryHasTargetSet,
+	}
 	return plan.PLAssignmentExpr{Info: expr.InfoOf(node), Child: node}, nil
 }

@@ -16,7 +16,11 @@ func pgrowlocksRecipe(raw parser.Expr) bool {
 func (v *View) pgrowlocksRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath) (*catalog.Procedure, error) {
 	ref, exists := v.routineRefs[path]
 	consumer, _ := read.Relation(v.consumer)
-	if !exists || ref.Address.ClassID != ids.ProcedureClassID || ref.Address.SubID != 0 || !ViewReferenceValid(read, consumer, ref) || ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
+	if !exists ||
+		ref.Address.ClassID != ids.ProcedureClassID ||
+		ref.Address.SubID != 0 ||
+		!ViewReferenceValid(read, consumer, ref) ||
+		ref.Epoch != read.Epoch() && (consumer == nil || ViewOf(consumer) != v) {
 		return nil, fmt.Errorf("stuntgres: missing or stale frozen pgrowlocks reference")
 	}
 	proc, ok := read.Procedure(ref.Address)

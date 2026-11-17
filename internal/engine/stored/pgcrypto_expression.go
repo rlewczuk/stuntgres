@@ -17,7 +17,11 @@ func ValidateInstalledCrypto(n plan.InstalledCryptoExpr, v catalog.Read) error {
 	}
 	proc, _, err := currentInstalledProcedure(v, n.Ref, n.Procedure)
 	name, nameErr := extension.ProcedureInstallationName(v, proc)
-	if err != nil || nameErr != nil || extension.PgcryptoProviderOf(proc) != extension.StockPgcrypto || name != n.Plan.Name() || proc.Signature != analyze.CryptoExpressionSignature(n) {
+	if err != nil ||
+		nameErr != nil ||
+		extension.PgcryptoProviderOf(proc) != extension.StockPgcrypto ||
+		name != n.Plan.Name() ||
+		proc.Signature != analyze.CryptoExpressionSignature(n) {
 		return fmt.Errorf("stuntgres: invalid stored crypto identity")
 	}
 	if err := extension.StockPgcrypto.ValidateProcedure(v, proc); err != nil {

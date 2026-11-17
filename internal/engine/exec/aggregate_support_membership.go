@@ -12,7 +12,11 @@ import (
 // ValidateAggregateSupportMembership proves the actual owning declaration and
 // selected support together. Neither an owner role nor an unrelated callable
 // can be supplied as aggregate-support authority.
-func ValidateAggregateSupportMembership(view catalog.Read, roles authorization.Read, aggregate, support *catalog.Procedure) (*catalog.Procedure, *catalog.Procedure, error) {
+func ValidateAggregateSupportMembership(
+	view catalog.Read,
+	roles authorization.Read,
+	aggregate, support *catalog.Procedure,
+) (*catalog.Procedure, *catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, *catalog.Procedure, error) {
 		return nil, nil, fmt.Errorf("stuntgres: invalid aggregate support membership")
 	}

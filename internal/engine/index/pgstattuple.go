@@ -20,7 +20,16 @@ func CaptureTupleStatistics(ctx context.Context, c PgstattupleStatsCapture, page
 		return storage.HeapStatistics{}, fmt.Errorf("stuntgres: incoherent tuple index capture")
 	}
 	if pagesOnly && c.Root.Brin != nil {
-		allocation, err := (storage.Allocation{Relation: c.Index, Parent: c.Parent, Allocated: true, Index: c.Root, ParentVersions: c.Store.Versions, ParentOwn: c.Writes}).Forks(ctx)
+		allocation, err := (storage.Allocation{
+			Relation:       c.Index,
+			Parent:         c.Parent,
+			Allocated:      true,
+			Index:          c.Root,
+			ParentVersions: c.Store.Versions,
+			ParentOwn:      c.Writes,
+		}).Forks(
+			ctx,
+		)
 		if err != nil {
 			return storage.HeapStatistics{}, err
 		}

@@ -134,7 +134,15 @@ func IndexClassMetadataAt(index int) (IndexClassMetadata, bool) {
 	if class.enum {
 		input = 3500
 	} // anyenum, never a concrete user enum identity.
-	return IndexClassMetadata{OID: class.OID(), Method: fact.method, Family: fact.family, Input: input, KeyType: fact.keyType, Name: class.Name, Default: !fact.nondefault}, true
+	return IndexClassMetadata{
+		OID:     class.OID(),
+		Method:  fact.method,
+		Family:  fact.family,
+		Input:   input,
+		KeyType: fact.keyType,
+		Name:    class.Name,
+		Default: !fact.nondefault,
+	}, true
 }
 
 // indexFamilyMetadata identifies an already referenced family, not a new index

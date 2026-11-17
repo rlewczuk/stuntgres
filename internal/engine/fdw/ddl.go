@@ -92,12 +92,21 @@ func mappingAuthority(view access.View, env access.Environment, server *catalog.
 // ValidatorJob builds the validation of options against wrapper's
 // validator. It also returns the validator procedure the job depends on; it
 // is nil when the wrapper has no validator.
-func ValidatorJob(read catalog.Read, wrapper *catalog.ForeignObject, kind catalog.ForeignObjectKind, options []catalog.ForeignOption) (Validation, *catalog.Procedure, error) {
+func ValidatorJob(
+	read catalog.Read,
+	wrapper *catalog.ForeignObject,
+	kind catalog.ForeignObjectKind,
+	options []catalog.ForeignOption,
+) (Validation, *catalog.Procedure, error) {
 	if wrapper.Validator == (ids.ObjectAddress{}) {
 		return Validation{}, nil, nil
 	}
 	p, ok := read.Procedure(wrapper.Validator)
-	if !ok || p.SQL == nil && !extension.StockFileFDW.SupportsValidator(p) && !extension.StockPostgresFDW.SupportsValidator(p) && (p.Foreign == nil || p.Foreign.Validator == nil) {
+	if !ok ||
+		p.SQL == nil &&
+			!extension.StockFileFDW.SupportsValidator(p) &&
+			!extension.StockPostgresFDW.SupportsValidator(p) &&
+			(p.Foreign == nil || p.Foreign.Validator == nil) {
 		return Validation{}, nil, sqlstate.New("55000", fmt.Sprintf(`foreign-data wrapper "%s" has no registered validator`, wrapper.Name()))
 	}
 	return Validation{procedure: p, kind: kind, options: append([]catalog.ForeignOption{}, options...)}, p, nil

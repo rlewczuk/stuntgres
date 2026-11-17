@@ -3,8 +3,23 @@ package settings
 // SepgsqlDefinitions are activated only by immutable Driver registration.
 func SepgsqlDefinitions(permissive bool) []Definition {
 	definitions := []Definition{
-		{Name: "sepgsql.permissive", Type: Boolean, Access: Sighup, BootDefault: "off", Description: "Switches SELinux checks to permissive mode.", Category: "Customized Options", FixedDefault: true},
-		{Name: "sepgsql.debug_audit", Type: Boolean, Access: Session, BootDefault: "off", Description: "Prints SELinux audit logs regardless of policy.", Category: "Customized Options"},
+		{
+			Name:         "sepgsql.permissive",
+			Type:         Boolean,
+			Access:       Sighup,
+			BootDefault:  "off",
+			Description:  "Switches SELinux checks to permissive mode.",
+			Category:     "Customized Options",
+			FixedDefault: true,
+		},
+		{
+			Name:        "sepgsql.debug_audit",
+			Type:        Boolean,
+			Access:      Session,
+			BootDefault: "off",
+			Description: "Prints SELinux audit logs regardless of policy.",
+			Category:    "Customized Options",
+		},
 	}
 	if permissive {
 		definitions[0].NativeStartup = &StartupDefault{Value: "on", Source: "configuration file"}

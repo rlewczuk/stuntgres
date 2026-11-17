@@ -31,8 +31,23 @@ func BindSQLJSONQuery(kind, wrapper string, omit bool, result, document, path, j
 func BindSQLJSONTableColumn(kind, wrapper string, omit bool, result, document, path, jsonb Usage, passing []Usage, names []string) (SQLJSONQueryPlan, error) {
 	return bindSQLJSONQuery(kind, wrapper, omit, result, document, path, jsonb, passing, names, true)
 }
-func bindSQLJSONQuery(kind, wrapper string, omit bool, result, document, path, jsonb Usage, passing []Usage, names []string, table bool) (SQLJSONQueryPlan, error) {
-	if kind != "json_exists" && kind != "json_query" && kind != "json_value" || !result.Valid() || !document.Valid() || document.Type.ID() != JSONB || !path.Valid() || path.Type.ID() != JSONPath || !jsonb.Valid() || jsonb.Type.ID() != JSONB || len(passing) != len(names) {
+func bindSQLJSONQuery(
+	kind, wrapper string,
+	omit bool,
+	result, document, path, jsonb Usage,
+	passing []Usage,
+	names []string,
+	table bool,
+) (SQLJSONQueryPlan, error) {
+	if kind != "json_exists" && kind != "json_query" && kind != "json_value" ||
+		!result.Valid() ||
+		!document.Valid() ||
+		document.Type.ID() != JSONB ||
+		!path.Valid() ||
+		path.Type.ID() != JSONPath ||
+		!jsonb.Valid() ||
+		jsonb.Type.ID() != JSONB ||
+		len(passing) != len(names) {
 		return SQLJSONQueryPlan{}, fmt.Errorf("invalid SQL/JSON query plan")
 	}
 	if !table && kind == "json_exists" && result.Type.ID() != Bool {
@@ -59,10 +74,26 @@ func bindSQLJSONQuery(kind, wrapper string, omit bool, result, document, path, j
 			}
 		}
 	}
-	return SQLJSONQueryPlan{kind: kind, wrapper: wrapper, omit: omit, result: result, document: document, path: path, jsonb: jsonb, passing: append([]Usage(nil), passing...), names: append([]string(nil), names...)}, nil
+	return SQLJSONQueryPlan{
+		kind:     kind,
+		wrapper:  wrapper,
+		omit:     omit,
+		result:   result,
+		document: document,
+		path:     path,
+		jsonb:    jsonb,
+		passing:  append([]Usage(nil), passing...),
+		names:    append([]string(nil), names...),
+	}, nil
 }
 
-func (p SQLJSONQueryPlan) Evaluate(ctx context.Context, document, path Value, passing []Value, env JSONPathEnvironment, output OutputEnvironment) (SQLJSONQueryOutcome, error) {
+func (p SQLJSONQueryPlan) Evaluate(
+	ctx context.Context,
+	document, path Value,
+	passing []Value,
+	env JSONPathEnvironment,
+	output OutputEnvironment,
+) (SQLJSONQueryOutcome, error) {
 	if err := ctx.Err(); err != nil {
 		return SQLJSONQueryOutcome{}, err
 	}
@@ -130,9 +161,23 @@ func (p SQLJSONQueryPlan) bindings(ctx context.Context, passing []Value, output 
 	return bindings, nil
 }
 
-func (p SQLJSONQueryPlan) evaluate(ctx context.Context, document, path Value, bindings []jsonpathBinding, env JSONPathEnvironment, output OutputEnvironment) (SQLJSONQueryOutcome, error) {
+func (p SQLJSONQueryPlan) evaluate(
+	ctx context.Context,
+	document, path Value,
+	bindings []jsonpathBinding,
+	env JSONPathEnvironment,
+	output OutputEnvironment,
+) (SQLJSONQueryOutcome, error) {
 	input := env.Input
-	executor := jsonpathExecutor{ctx: ctx, root: &document.jsonb.root, strict: path.jsonpath.strict, bindings: bindings, input: input, notice: env.Notice, timezone: true}
+	executor := jsonpathExecutor{
+		ctx:      ctx,
+		root:     &document.jsonb.root,
+		strict:   path.jsonpath.strict,
+		bindings: bindings,
+		input:    input,
+		notice:   env.Notice,
+		timezone: true,
+	}
 	count := 0
 	var first jsonpathItem
 	var items []jsonbNode

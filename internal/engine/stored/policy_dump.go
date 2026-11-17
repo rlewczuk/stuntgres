@@ -38,7 +38,9 @@ func PolicyDumpGroups(ctx context.Context, view catalog.Read, roles authorizatio
 			if !policy.Permissive {
 				option = "RESTRICTIVE"
 			}
-			sql.WriteString("CREATE POLICY " + catalog.QuoteIdentifier(policy.Name) + " ON " + table + " AS " + option + " FOR " + strings.ToUpper(string(policy.Command)) + " TO ")
+			sql.WriteString(
+				"CREATE POLICY " + catalog.QuoteIdentifier(policy.Name) + " ON " + table + " AS " + option + " FOR " + strings.ToUpper(string(policy.Command)) + " TO ",
+			)
 			for i, role := range policy.Roles {
 				if i != 0 {
 					sql.WriteString(", ")

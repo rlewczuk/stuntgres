@@ -49,8 +49,23 @@ func addGinRetained(rows map[*sqltype.Value]ginRetainedValues, row storage.RowVe
 // TransportConcurrentGin preserves placement through the concurrent refresh
 // owner's retained Values provenance. All keys/tokens have already been
 // produced by its ordinary typed builder; this partitions postings only.
-func TransportConcurrentGin(ctx context.Context, target *catalog.Relation, previous *storage.Relation, source, built *storage.IndexRoot, next *storage.Relation, own []storage.RowVersion, outputs *BuildCapture) (*storage.IndexRoot, error) {
-	if previous == nil || next == nil || source == nil || source.Gin == nil || built == nil || built.Gin == nil || len(source.Gin.Columns) != len(built.Gin.Columns) || outputs != nil && len(outputs.Outputs) != len(next.Versions) {
+func TransportConcurrentGin(
+	ctx context.Context,
+	target *catalog.Relation,
+	previous *storage.Relation,
+	source, built *storage.IndexRoot,
+	next *storage.Relation,
+	own []storage.RowVersion,
+	outputs *BuildCapture,
+) (*storage.IndexRoot, error) {
+	if previous == nil ||
+		next == nil ||
+		source == nil ||
+		source.Gin == nil ||
+		built == nil ||
+		built.Gin == nil ||
+		len(source.Gin.Columns) != len(built.Gin.Columns) ||
+		outputs != nil && len(outputs.Outputs) != len(next.Versions) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	for _, columns := range [2][]storage.GinColumn{source.Gin.Columns, source.Gin.Pending} {

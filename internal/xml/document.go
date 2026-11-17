@@ -186,7 +186,11 @@ func (p *parser) collectElement(name, local string, attrs []ordinaryAttribute, n
 			return nil
 		}
 		prefix := attributePrefix(a.name, a.local)
-		n.attributes = checkedAppend(p, n.attributes, nodeAttribute{name: a.name, local: a.local, prefix: prefix, uri: p.boundURI(prefix, false), value: a.value, defaulted: a.defaulted, id: a.id})
+		n.attributes = checkedAppend(
+			p,
+			n.attributes,
+			nodeAttribute{name: a.name, local: a.local, prefix: prefix, uri: p.boundURI(prefix, false), value: a.value, defaulted: a.defaulted, id: a.id},
+		)
 		if p.boundURI(prefix, false) == xmlNamespaceURI && a.local == "base" {
 			n.baseURI = xsltResolveBase(n.baseURI, a.value)
 		}
@@ -241,7 +245,11 @@ func (p *parser) collectMarkup(kind nodeKind, name string, start, end, rawStart 
 		if kind == piNode {
 			label = "PI"
 		}
-		p.dtdState.doctype.declarations = checkedAppend(p, p.dtdState.doctype.declarations, dtdDeclaration{kind: label, name: name, raw: p.s[rawStart:p.i], value: value, dataPresent: kind == piNode && p.s[rawStart+2+len(name)] != '?'})
+		p.dtdState.doctype.declarations = checkedAppend(
+			p,
+			p.dtdState.doctype.declarations,
+			dtdDeclaration{kind: label, name: name, raw: p.s[rawStart:p.i], value: value, dataPresent: kind == piNode && p.s[rawStart+2+len(name)] != '?'},
+		)
 	} else {
 		p.appendNode(&node{kind: kind, name: name, value: value, dataPresent: kind == piNode && p.s[rawStart+2+len(name)] != '?'})
 	}

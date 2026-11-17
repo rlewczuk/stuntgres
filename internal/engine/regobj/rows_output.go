@@ -15,7 +15,14 @@ import (
 // roles and reference path. collationPath is called on the first non-NULL
 // regcollation value, and again while it returns no path. The caller holds
 // any lock the callback needs.
-func CaptureRowsOutput(rows *exec.FinalRows, view catalog.Read, owner *catalog.Owner, roles authorization.Read, path []ids.ObjectAddress, collationPath func() ([]ids.ObjectAddress, error)) error {
+func CaptureRowsOutput(
+	rows *exec.FinalRows,
+	view catalog.Read,
+	owner *catalog.Owner,
+	roles authorization.Read,
+	path []ids.ObjectAddress,
+	collationPath func() ([]ids.ObjectAddress, error),
+) error {
 	c := rowsOutput{
 		rows: rows, catalog: view, path: path,
 		acl:  ACLItemOutput{CatalogOwner: owner, Roles: roles},

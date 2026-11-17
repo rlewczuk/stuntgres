@@ -213,7 +213,14 @@ func (r *WriteCandidate) MatchesUnique(bound *UniqueBoundKey, evaluation *exec.C
 	return cmp == 0, err
 }
 
-func materializeIndexOutput(evaluation *exec.Context, preparation *ExecutionPreparation, parent, index *catalog.Relation, ordering *Ordering, hash *storage.HashBinding, values []sqltype.Value) (storage.IndexOutput, error) {
+func materializeIndexOutput(
+	evaluation *exec.Context,
+	preparation *ExecutionPreparation,
+	parent, index *catalog.Relation,
+	ordering *Ordering,
+	hash *storage.HashBinding,
+	values []sqltype.Value,
+) (storage.IndexOutput, error) {
 	if index.SQLIndex.Method != catalog.HashMethod {
 		hash = nil
 	}

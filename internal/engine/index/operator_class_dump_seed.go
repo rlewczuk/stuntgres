@@ -14,7 +14,12 @@ import (
 
 // Stage every moving original before final declarations, including name swaps
 // and a user class occupying a vacated canonical seed name.
-func operatorClassSeedDumpStatements(ctx context.Context, view catalog.Read, roles authorization.Read, descriptors []catalog.Descriptor) ([]string, map[ids.OID]dump.Statement, error) {
+func operatorClassSeedDumpStatements(
+	ctx context.Context,
+	view catalog.Read,
+	roles authorization.Read,
+	descriptors []catalog.Descriptor,
+) ([]string, map[ids.OID]dump.Statement, error) {
 	namespace := view.Get(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 	if namespace == nil {
 		return nil, nil, fmt.Errorf("stuntgres: missing bootstrap class namespace")

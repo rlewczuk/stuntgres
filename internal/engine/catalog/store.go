@@ -59,7 +59,8 @@ func (s *Store) allocatedOIDUsedLocked(id ids.OID) bool {
 	}
 	if state.bulk != nil {
 		for address, descriptor := range state.Descriptors() {
-			if address.ClassID != ids.LargeObjectClassID && address.ClassID != ids.ReplicationOriginClassID && address.ObjectID == id || DefinitionOIDUsed(descriptor, id) {
+			if address.ClassID != ids.LargeObjectClassID && address.ClassID != ids.ReplicationOriginClassID && address.ObjectID == id ||
+				DefinitionOIDUsed(descriptor, id) {
 				return true
 			}
 		}

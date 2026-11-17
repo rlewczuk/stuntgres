@@ -13,7 +13,13 @@ import (
 // The returned arrays are owned by the result and must not be mutated once the
 // record is published. Missing objects return the zero value, with Found false.
 // temporary is the executing physical session token, never a display-name guess.
-func DroppedAddress(view catalog.Read, roles authorization.Read, path []ids.ObjectAddress, a ids.ObjectAddress, temporary ids.SessionToken) (catalog.DroppedObject, error) {
+func DroppedAddress(
+	view catalog.Read,
+	roles authorization.Read,
+	path []ids.ObjectAddress,
+	a ids.ObjectAddress,
+	temporary ids.SessionToken,
+) (catalog.DroppedObject, error) {
 	var dropped catalog.DroppedObject
 	identity, err := identifyAddress(view, roles, path, a, &dropped, temporary)
 	if err != nil || !identity.Found {

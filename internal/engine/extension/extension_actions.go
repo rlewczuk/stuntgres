@@ -42,7 +42,14 @@ func ValidateActions(implementation catalog.ExtensionImplementation) error {
 
 // stagePath stages each edge of path after its first version, in order, and
 // requires every action to leave ext at the edge's target version.
-func stagePath(ctx context.Context, stage Stage, implementation catalog.ExtensionImplementation, ext *catalog.Extension, owner authorization.PrincipalRef, path []string) error {
+func stagePath(
+	ctx context.Context,
+	stage Stage,
+	implementation catalog.ExtensionImplementation,
+	ext *catalog.Extension,
+	owner authorization.PrincipalRef,
+	path []string,
+) error {
 	for i := 1; i < len(path); i++ {
 		if err := ctx.Err(); err != nil {
 			return err

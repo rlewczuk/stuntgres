@@ -98,7 +98,9 @@ func (r ForeignKeyRows) EachPrivate(visit func(storage.RowVersion) (bool, error)
 func (r ForeignKeyRows) eachPrivate(visit func(storage.RowVersion) (bool, error)) (bool, error) {
 	for _, raw := range r.Own {
 		v := r.Headers.Apply(raw)
-		if r.shadow[foreignKeyHeader{v.Version, v.RepairStamp}]&2 != 0 || !visibility.LiveVersion(v, r.Frontier, nil, r.PriorDeletes) || !visibility.LiveVersion(v, r.Frontier, nil, r.CurrentDeletes) {
+		if r.shadow[foreignKeyHeader{v.Version, v.RepairStamp}]&2 != 0 ||
+			!visibility.LiveVersion(v, r.Frontier, nil, r.PriorDeletes) ||
+			!visibility.LiveVersion(v, r.Frontier, nil, r.CurrentDeletes) {
 			continue
 		}
 		if stop, err := visit(v); err != nil || stop {

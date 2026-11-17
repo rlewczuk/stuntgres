@@ -118,7 +118,17 @@ func (m *Manager) grant(t *Ticket, ref Resource, e *relationEntry, mode Mode, co
 func (m *Manager) UnlockAdvisory(t *Ticket, ref Resource, mode Mode) (bool, error) {
 	var notify *relationRequest
 	m.mu.Lock()
-	if !m.valid(t) || !t.persistent || ref.Database != t.session.Domain() || ref.ObjectRef != (ids.ObjectRef{}) || ref.RoleTuple || ref.Name != (ids.NameKey{}) || ref.Row != 0 || ref.key != nil || ref.completion != nil || ref.Kind != AdvisoryBigintResource && ref.Kind != AdvisoryPairResource || mode != AdvisoryShare && mode != AdvisoryExclusive {
+	if !m.valid(t) ||
+		!t.persistent ||
+		ref.Database != t.session.Domain() ||
+		ref.ObjectRef != (ids.ObjectRef{}) ||
+		ref.RoleTuple ||
+		ref.Name != (ids.NameKey{}) ||
+		ref.Row != 0 ||
+		ref.key != nil ||
+		ref.completion != nil ||
+		ref.Kind != AdvisoryBigintResource && ref.Kind != AdvisoryPairResource ||
+		mode != AdvisoryShare && mode != AdvisoryExclusive {
 		m.mu.Unlock()
 		return false, errors.New("stuntgres: invalid advisory unlock")
 	}

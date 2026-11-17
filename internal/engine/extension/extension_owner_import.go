@@ -114,7 +114,12 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				continue
 			}
 			declarationKey := fmt.Sprint(member.Version, ":", *member.Declaration)
-			if !origin.Valid(d.Address()) || origin.Installation.Provider != record.Name || origin.Installation.Version != member.Version || origin.Installation.Implementation != implementation || origin.Declaration != *member.Declaration || declarations[declarationKey] {
+			if !origin.Valid(d.Address()) ||
+				origin.Installation.Provider != record.Name ||
+				origin.Installation.Version != member.Version ||
+				origin.Installation.Implementation != implementation ||
+				origin.Declaration != *member.Declaration ||
+				declarations[declarationKey] {
 				return invalid()
 			}
 			declarations[declarationKey] = true

@@ -61,7 +61,14 @@ type HashRepair struct {
 // history) and every ancestor's bound, and returns the rows that move. It
 // changes nothing; the caller installs the result. A row with no partition is
 // the MissingPartition 23514 under authority and env.
-func RepairRemappedHash(ctx context.Context, evaluation *exec.Context, authority access.View, env access.Environment, relations map[ids.ObjectAddress]*storage.Relation, snapshot *index.Snapshot) (HashRepair, error) {
+func RepairRemappedHash(
+	ctx context.Context,
+	evaluation *exec.Context,
+	authority access.View,
+	env access.Environment,
+	relations map[ids.ObjectAddress]*storage.Relation,
+	snapshot *index.Snapshot,
+) (HashRepair, error) {
 	var repair HashRepair
 	view := evaluation.Catalog
 	for address, store := range relations {

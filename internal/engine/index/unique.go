@@ -19,10 +19,22 @@ import (
 func PhysicalNotNullOriginValid(view catalog.Read, table *catalog.Relation, attribute int32, proof catalog.PhysicalNotNullProof) bool {
 	cause := proof.Cause
 	standalone := catalog.PhysicalNotNullStandaloneCause(cause)
-	if cause == nil || cause.Self != cause || cause.Kind != catalog.PhysicalNotNullTypeCleanup && cause.Kind != catalog.PhysicalNotNullImportCleanup && !standalone || cause.Ref.Address != table.Address() || cause.Ref.Address.SubID != 0 || cause.Attribute != attribute || cause.RemovedNN == 0 || cause.Usage.Type == nil || !stored.ReferenceEpochValid(view, table, cause.Ref) {
+	if cause == nil ||
+		cause.Self != cause ||
+		cause.Kind != catalog.PhysicalNotNullTypeCleanup && cause.Kind != catalog.PhysicalNotNullImportCleanup && !standalone ||
+		cause.Ref.Address != table.Address() ||
+		cause.Ref.Address.SubID != 0 ||
+		cause.Attribute != attribute ||
+		cause.RemovedNN == 0 ||
+		cause.Usage.Type == nil ||
+		!stored.ReferenceEpochValid(view, table, cause.Ref) {
 		return false
 	}
-	if cause.Origin.Domain() == nil || cause.Origin.Epoch == 0 || cause.Origin.Address.ClassID != ids.RelationClassID || cause.Origin.Address.ObjectID == 0 || cause.Origin.Address.SubID != 0 {
+	if cause.Origin.Domain() == nil ||
+		cause.Origin.Epoch == 0 ||
+		cause.Origin.Address.ClassID != ids.RelationClassID ||
+		cause.Origin.Address.ObjectID == 0 ||
+		cause.Origin.Address.SubID != 0 {
 		return false
 	}
 	if standalone {
@@ -33,21 +45,51 @@ func PhysicalNotNullOriginValid(view catalog.Read, table *catalog.Relation, attr
 		return false
 	}
 	slot := table.IndexForAttribute(attribute)
-	return table.RelationKind == catalog.TableRelation && table.Partition == nil && table.Membership == nil && slot >= 0 && table.Columns[slot].NullabilityKnown && !table.Columns[slot].Nullable && proof.Usage == table.Columns[slot].Usage
+	return table.RelationKind == catalog.TableRelation &&
+		table.Partition == nil &&
+		table.Membership == nil &&
+		slot >= 0 &&
+		table.Columns[slot].NullabilityKnown &&
+		!table.Columns[slot].Nullable &&
+		proof.Usage == table.Columns[slot].Usage
 }
 
 func PhysicalPrimarySupportValid(view catalog.Read, table *catalog.Relation, primary *catalog.UniqueConstraint, support *catalog.PhysicalPrimarySupport) bool {
-	if support == nil || primary == nil || !primary.Primary || support.Constraint != primary.OID || support.Index != primary.Index || len(support.Keys) != len(primary.Attributes) {
+	if support == nil ||
+		primary == nil ||
+		!primary.Primary ||
+		support.Constraint != primary.OID ||
+		support.Index != primary.Index ||
+		len(support.Keys) != len(primary.Attributes) {
 		return false
 	}
 	index, ok := view.Relation(primary.Index)
-	if !ok || index.RelationKind != catalog.IndexRelation || index.Namespace() != table.Namespace() || index.Owner != table.Owner || index.SQLIndex == nil || index.SQLIndex.Parent != table.Address() || index.SQLIndex.Constraint == nil || index.SQLIndex.Constraint.Kind != catalog.UniqueBackingKind || index.SQLIndex.Constraint.OID != primary.OID || index.SQLIndex.Constraint.Index != primary.Index || index.SQLIndex.Constraint.Name != primary.Name || !index.SQLIndex.Constraint.Primary || len(index.SQLIndex.Keys) != len(support.Keys) || len(index.Columns) < len(support.Keys) {
+	if !ok ||
+		index.RelationKind != catalog.IndexRelation ||
+		index.Namespace() != table.Namespace() ||
+		index.Owner != table.Owner ||
+		index.SQLIndex == nil ||
+		index.SQLIndex.Parent != table.Address() ||
+		index.SQLIndex.Constraint == nil ||
+		index.SQLIndex.Constraint.Kind != catalog.UniqueBackingKind ||
+		index.SQLIndex.Constraint.OID != primary.OID ||
+		index.SQLIndex.Constraint.Index != primary.Index ||
+		index.SQLIndex.Constraint.Name != primary.Name ||
+		!index.SQLIndex.Constraint.Primary ||
+		len(index.SQLIndex.Keys) != len(support.Keys) ||
+		len(index.Columns) < len(support.Keys) {
 		return false
 	}
 	for i, key := range support.Keys {
 		slot := table.IndexForAttribute(key.Attribute)
 		attribute, expression, err := CatalogKey(table, index.SQLIndex.Keys[i])
-		if slot < 0 || key.Attribute != primary.Attributes[i] || key.Usage != table.Columns[slot].Usage || key.Usage != index.Columns[i].Usage || err != nil || expression != nil || attribute != key.Attribute {
+		if slot < 0 ||
+			key.Attribute != primary.Attributes[i] ||
+			key.Usage != table.Columns[slot].Usage ||
+			key.Usage != index.Columns[i].Usage ||
+			err != nil ||
+			expression != nil ||
+			attribute != key.Attribute {
 			return false
 		}
 	}
@@ -61,7 +103,15 @@ func ValidateUniques(view catalog.Read, parent *catalog.Relation, names map[stri
 		if c.InitiallyDeferred && !c.Deferrable {
 			return fmt.Errorf("stuntgres: invalid unique constraint timing")
 		}
-		if (parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation) || c.OID == 0 || c.Name == "" || len(c.Name) > 63 || !utf8.ValidString(c.Name) || strings.IndexByte(c.Name, 0) >= 0 || names[c.Name] || len(c.Attributes) == 0 || len(c.Attributes) > 32 {
+		if (parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation) ||
+			c.OID == 0 ||
+			c.Name == "" ||
+			len(c.Name) > 63 ||
+			!utf8.ValidString(c.Name) ||
+			strings.IndexByte(c.Name, 0) >= 0 ||
+			names[c.Name] ||
+			len(c.Attributes) == 0 ||
+			len(c.Attributes) > 32 {
 			return fmt.Errorf("stuntgres: invalid unique constraint identity")
 		}
 		names[c.Name] = true
@@ -72,7 +122,18 @@ func ValidateUniques(view catalog.Read, parent *catalog.Relation, names map[stri
 			primary = true
 		}
 		index, ok := view.Relation(c.Index)
-		if !ok || index.SQLIndex == nil || index.Name() != c.Name || index.SQLIndex.Parent != parent.Address() || !index.SQLIndex.Unique || index.SQLIndex.Constraint == nil || index.SQLIndex.Constraint.Kind != catalog.UniqueBackingKind || index.SQLIndex.Constraint.OID != c.OID || index.SQLIndex.Constraint.Index != c.Index || index.SQLIndex.Constraint.Name != c.Name || index.SQLIndex.NullsNotDistinct != c.NullsNotDistinct || len(index.SQLIndex.Keys) != len(c.Attributes) {
+		if !ok ||
+			index.SQLIndex == nil ||
+			index.Name() != c.Name ||
+			index.SQLIndex.Parent != parent.Address() ||
+			!index.SQLIndex.Unique ||
+			index.SQLIndex.Constraint == nil ||
+			index.SQLIndex.Constraint.Kind != catalog.UniqueBackingKind ||
+			index.SQLIndex.Constraint.OID != c.OID ||
+			index.SQLIndex.Constraint.Index != c.Index ||
+			index.SQLIndex.Constraint.Name != c.Name ||
+			index.SQLIndex.NullsNotDistinct != c.NullsNotDistinct ||
+			len(index.SQLIndex.Keys) != len(c.Attributes) {
 			return fmt.Errorf("stuntgres: inconsistent unique backing index")
 		}
 		if index.SQLIndex.Constraint.Primary != c.Primary {
@@ -81,7 +142,13 @@ func ValidateUniques(view catalog.Read, parent *catalog.Relation, names map[stri
 		used := make(map[int32]bool, len(c.Attributes))
 		for i, a := range c.Attributes {
 			attribute, expression, err := CatalogKey(parent, index.SQLIndex.Keys[i])
-			if err != nil || expression != nil || used[a] || !parent.HasAttribute(a) || attribute != a || index.SQLIndex.Keys[i].Desc || index.SQLIndex.Keys[i].NullsFirst {
+			if err != nil ||
+				expression != nil ||
+				used[a] ||
+				!parent.HasAttribute(a) ||
+				attribute != a ||
+				index.SQLIndex.Keys[i].Desc ||
+				index.SQLIndex.Keys[i].NullsFirst {
 				return fmt.Errorf("stuntgres: invalid unique key")
 			}
 			used[a] = true
@@ -170,7 +237,13 @@ func UniqueKeyDetailAllowed(view access.View, env access.Environment, ref ids.Ob
 // A domain's index attribute uses the physical oid_ops descriptor for output.
 // Produced keys retain their logical alias type for identity remapping; only
 // diagnostic formatting normalizes that datum, without checking it again.
-func UniqueKeyOutput(ctx context.Context, value sqltype.Value, class sqltype.IndexClass, catalog catalog.Read, output sqltype.OutputEnvironment) (string, error) {
+func UniqueKeyOutput(
+	ctx context.Context,
+	value sqltype.Value,
+	class sqltype.IndexClass,
+	catalog catalog.Read,
+	output sqltype.OutputEnvironment,
+) (string, error) {
 	fact, exists := catalog.OperatorClass(ids.OID(class.OID()))
 	if value.Type().IsDomain() && exists && fact.InputType == ids.OID(sqltype.Oid) {
 		oid, ok := catalog.LookupType(sqltype.Oid)
@@ -187,12 +260,28 @@ func UniqueKeyOutput(ctx context.Context, value sqltype.Value, class sqltype.Ind
 }
 
 // Formatting uses typed provider output, never SQL literals or Go formatting.
-func UniqueDiagnostic(ctx context.Context, parent, index *catalog.Relation, key []sqltype.Value, schema string, output sqltype.OutputEnvironment, detailAllowed, building bool, catalog catalog.Read) error {
+func UniqueDiagnostic(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	key []sqltype.Value,
+	schema string,
+	output sqltype.OutputEnvironment,
+	detailAllowed, building bool,
+	catalog catalog.Read,
+) error {
 	message := fmt.Sprintf(`duplicate key value violates unique constraint "%s"`, index.Name())
 	if building {
 		message = fmt.Sprintf(`could not create unique index "%s"`, index.Name())
 	}
-	d := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: message, Schema: schema, Table: parent.Name(), Constraint: index.Name()}
+	d := &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "23505",
+		Message:             message,
+		Schema:              schema,
+		Table:               parent.Name(),
+		Constraint:          index.Name(),
+	}
 	if detailAllowed {
 		labels := make([]string, len(key))
 		values := make([]string, len(key))
@@ -232,7 +321,17 @@ func UniqueDiagnostic(ctx context.Context, parent, index *catalog.Relation, key 
 
 // ValidateUniqueRoot always uses view's catalog for support binding. A nil env,
 // not a nil view, marks trusted publication without a SQL disclosure principal.
-func ValidateUniqueRoot(ctx context.Context, parent, index *catalog.Relation, root *storage.IndexRoot, schema string, output sqltype.OutputEnvironment, view *access.View, env access.Environment, building bool, input sqltype.InputEnvironment) error {
+func ValidateUniqueRoot(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	root *storage.IndexRoot,
+	schema string,
+	output sqltype.OutputEnvironment,
+	view *access.View,
+	env access.Environment,
+	building bool,
+	input sqltype.InputEnvironment,
+) error {
 	d := index.SQLIndex
 	if d.IsExclusion() {
 		return ValidateExclusionRoot(ctx, parent, index, root, schema, output, view, env, building, input)
@@ -251,7 +350,17 @@ func ValidateUniqueRoot(ctx context.Context, parent, index *catalog.Relation, ro
 	return ValidateUniqueEntries(ctx, parent, index, root.Entries, schema, output, view, env, building, ordering)
 }
 
-func ValidateUniqueEntries(ctx context.Context, parent, index *catalog.Relation, entries []storage.IndexEntry, schema string, output sqltype.OutputEnvironment, view *access.View, env access.Environment, building bool, ordering Ordering) error {
+func ValidateUniqueEntries(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	entries []storage.IndexEntry,
+	schema string,
+	output sqltype.OutputEnvironment,
+	view *access.View,
+	env access.Environment,
+	building bool,
+	ordering Ordering,
+) error {
 	if index.SQLIndex.IsExclusion() {
 		return validateExclusionEntries(ctx, parent, index, entries, schema, output, view, env, building, ordering.input)
 	}
@@ -263,7 +372,17 @@ func ValidateUniqueEntries(ctx context.Context, parent, index *catalog.Relation,
 	return nil
 }
 
-func validateUniquePair(ctx context.Context, parent, index *catalog.Relation, previous, current storage.IndexEntry, schema string, output sqltype.OutputEnvironment, view *access.View, env access.Environment, building bool, ordering Ordering) error {
+func validateUniquePair(
+	ctx context.Context,
+	parent, index *catalog.Relation,
+	previous, current storage.IndexEntry,
+	schema string,
+	output sqltype.OutputEnvironment,
+	view *access.View,
+	env access.Environment,
+	building bool,
+	ordering Ordering,
+) error {
 	d := index.SQLIndex
 	if d.IsExclusion() {
 		return ValidateExclusionPair(ctx, parent, index, previous, current, schema, output, view, env, building, ordering.input)

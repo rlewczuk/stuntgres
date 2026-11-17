@@ -57,11 +57,38 @@ func parameterGrantSetting(name string) bool {
 		return true
 	case "deadlock_timeout", "output_plugin_libraries", "max_stack_depth", "temp_file_limit":
 		return true
-	case "lc_messages", "dynamic_library_path", "event_triggers", "extension_control_path", "session_preload_libraries", "session_replication_role", "lo_compat_privileges":
+	case "lc_messages",
+		"dynamic_library_path",
+		"event_triggers",
+		"extension_control_path",
+		"session_preload_libraries",
+		"session_replication_role",
+		"lo_compat_privileges":
 		return true
-	case "allow_in_place_tablespaces", "allow_system_table_mods", "backtrace_functions", "debug_discard_caches", "ignore_checksum_failure", "jit_dump_bitcode", "wal_consistency_checking", "zero_damaged_pages":
+	case "allow_in_place_tablespaces",
+		"allow_system_table_mods",
+		"backtrace_functions",
+		"debug_discard_caches",
+		"ignore_checksum_failure",
+		"jit_dump_bitcode",
+		"wal_consistency_checking",
+		"zero_damaged_pages":
 		return true
-	case "log_duration", "log_error_verbosity", "log_lock_failures", "log_lock_waits", "log_min_duration_sample", "log_min_duration_statement", "log_min_error_statement", "log_min_messages", "log_parameter_max_length", "log_replication_commands", "log_statement", "log_statement_sample_rate", "log_temp_files", "log_transaction_sample_rate", "update_process_title":
+	case "log_duration",
+		"log_error_verbosity",
+		"log_lock_failures",
+		"log_lock_waits",
+		"log_min_duration_sample",
+		"log_min_duration_statement",
+		"log_min_error_statement",
+		"log_min_messages",
+		"log_parameter_max_length",
+		"log_replication_commands",
+		"log_statement",
+		"log_statement_sample_rate",
+		"log_temp_files",
+		"log_transaction_sample_rate",
+		"update_process_title":
 		return true
 	}
 	return false

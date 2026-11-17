@@ -195,12 +195,22 @@ func AttributeCandidate(ctx context.Context, in AttributeCandidateInput) (Root, 
 		copy(n.edges, in.Read.state.edges)
 		n.edges[len(in.Read.state.edges)] = Membership{Role: in.RoleDescriptor.Ref, Member: in.Actor.Ref, Grantor: in.Read.state.names["postgres"], Admin: true}
 		if in.SelfGrant.Inherit || in.SelfGrant.Set {
-			n.edges[len(in.Read.state.edges)+1] = Membership{Role: in.RoleDescriptor.Ref, Member: in.Actor.Ref, Grantor: in.Actor.Ref, Inherit: in.SelfGrant.Inherit, Set: in.SelfGrant.Set}
+			n.edges[len(in.Read.state.edges)+1] = Membership{
+				Role:    in.RoleDescriptor.Ref,
+				Member:  in.Actor.Ref,
+				Grantor: in.Actor.Ref,
+				Inherit: in.SelfGrant.Inherit,
+				Set:     in.SelfGrant.Set,
+			}
 		}
 	}
 	candidate := Read{in.Read.owner, &n, in.Read.databaseOwner}
 	ownedEdges := !in.Actor.Superuser
-	for _, kind := range [...]parser.InitialRoleMembershipKind{parser.InitialRoleMembershipKindIn, parser.InitialRoleMembershipKindRole, parser.InitialRoleMembershipKindAdmin} {
+	for _, kind := range [...]parser.InitialRoleMembershipKind{
+		parser.InitialRoleMembershipKindIn,
+		parser.InitialRoleMembershipKindRole,
+		parser.InitialRoleMembershipKindAdmin,
+	} {
 		for _, option := range in.Create.Options.InitialMemberships {
 			if option.Kind != kind {
 				continue

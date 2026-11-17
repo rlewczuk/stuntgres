@@ -126,7 +126,15 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: TypeOID}) || source.RelationKind != catalog.CatalogRelation || ref.Domain() != in.CatalogOwner.Domain || ref.Epoch != view.Epoch() || ref.Address != source.Address() || view.Get(source.Address()) != source {
+	if view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: TypeOID}) ||
+		source.RelationKind != catalog.CatalogRelation ||
+		ref.Domain() != in.CatalogOwner.Domain ||
+		ref.Epoch != view.Epoch() ||
+		ref.Address != source.Address() ||
+		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign type source authority")
 	}
 	if len(source.Columns) != len(pgTypeColumnIDs) {
@@ -182,7 +190,24 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 		if f.Kind == "c" && d.OwningRelation != (ids.ObjectAddress{}) {
 			relation = uint32(d.OwningRelation.ObjectID)
 		}
-		numbers := [32]uint32{0: uint32(d.SQLType.ID()), 2: uint32(d.Namespace().ObjectID), 3: uint32(d.Owner.ID()), 11: relation, 12: f.Subscript, 13: uint32(f.Element), 14: uint32(d.Array), 15: f.Input, 16: f.Output, 17: f.Receive, 18: f.Send, 19: f.ModIn, 20: f.ModOut, 21: f.Analyze, 25: uint32(f.Base), 28: f.Collation}
+		numbers := [32]uint32{
+			0:  uint32(d.SQLType.ID()),
+			2:  uint32(d.Namespace().ObjectID),
+			3:  uint32(d.Owner.ID()),
+			11: relation,
+			12: f.Subscript,
+			13: uint32(f.Element),
+			14: uint32(d.Array),
+			15: f.Input,
+			16: f.Output,
+			17: f.Receive,
+			18: f.Send,
+			19: f.ModIn,
+			20: f.ModOut,
+			21: f.Analyze,
+			25: uint32(f.Base),
+			28: f.Collation,
+		}
 		row := values[next*32 : (next+1)*32 : (next+1)*32]
 		for i, column := range source.Columns {
 			switch pgTypeColumnIDs[i] {

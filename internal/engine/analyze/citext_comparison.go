@@ -57,7 +57,14 @@ func (b *Binder) bindSelectedCitextComparison(raw parser.FunctionExpr, selected 
 		return nil, err
 	}
 	result := b.Type(sqltype.Bool)
-	comparison, err := sqltype.BindCitextComparison(sqltype.ComparisonOperator(kind), args[0].ResultUsage().Type, args[1].ResultUsage().Type, result, input.Usage.Collation, input.CollationConflict)
+	comparison, err := sqltype.BindCitextComparison(
+		sqltype.ComparisonOperator(kind),
+		args[0].ResultUsage().Type,
+		args[1].ResultUsage().Type,
+		result,
+		input.Usage.Collation,
+		input.CollationConflict,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -65,5 +72,14 @@ func (b *Binder) bindSelectedCitextComparison(raw parser.FunctionExpr, selected 
 	info.RoutineReference = p
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), p.Address())
 	b.dependency(ref, p.Revision())
-	return plan.CitextComparisonExpr{Info: info, Ref: ref, Args: args, Comparison: comparison, Kind: kind, Namespace: view.Get(p.Namespace()).Name(), Collation: input.Usage.Collation, Indeterminate: input.CollationConflict}, nil
+	return plan.CitextComparisonExpr{
+		Info:          info,
+		Ref:           ref,
+		Args:          args,
+		Comparison:    comparison,
+		Kind:          kind,
+		Namespace:     view.Get(p.Namespace()).Name(),
+		Collation:     input.Usage.Collation,
+		Indeterminate: input.CollationConflict,
+	}, nil
 }

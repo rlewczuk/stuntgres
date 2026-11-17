@@ -34,7 +34,22 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 		if err != nil {
 			return err
 		}
-		procedure := &catalog.Procedure{ObjectAddress: ext.Members[i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: helper.Name, Signature: helper.Signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2281, Volatility: expr.Volatile, Strict: true, Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'}, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: helper.Name, Binary: "$libdir/dict_int", HasBinary: true}, Implementation: p}
+		procedure := &catalog.Procedure{
+			ObjectAddress:   ext.Members[i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  rev,
+			ObjectName:      helper.Name,
+			Signature:       helper.Signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          2281,
+			Volatility:      expr.Volatile,
+			Strict:          true,
+			Installed:       catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: helper.Name, Binary: "$libdir/dict_int", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {
 			return memberConflict(procedure, ext.TargetNamespace)
 		}
@@ -53,7 +68,13 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 			if i == 1 {
 				arguments = "internal, internal, internal, internal"
 			}
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: fmt.Sprintf("function %s(%s) does not exist", dictIntScriptFunctions[i].Name, arguments), Context: dictIntTemplateContext}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42883",
+				Message:             fmt.Sprintf("function %s(%s) does not exist", dictIntScriptFunctions[i].Name, arguments),
+				Context:             dictIntTemplateContext,
+			}
 		}
 		helpers[i] = procedure.Address()
 	}
@@ -61,7 +82,16 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	if err != nil {
 		return err
 	}
-	template := &catalog.TSTemplate{ObjectAddress: ext.Members[2], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "intdict_template", Init: helpers[0], Lexize: helpers[1], Implementation: p}
+	template := &catalog.TSTemplate{
+		ObjectAddress:   ext.Members[2],
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  rev,
+		ObjectName:      "intdict_template",
+		Init:            helpers[0],
+		Lexize:          helpers[1],
+		Implementation:  p,
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(template)) != (ids.ObjectAddress{}) {
 		return memberConflict(template, ext.TargetNamespace)
 	}
@@ -72,7 +102,17 @@ func (p *DictIntProvider) Stage(stage Stage, ext *catalog.Extension, owner autho
 	if err != nil {
 		return err
 	}
-	dictionary := &catalog.TSDictionary{ObjectAddress: ext.Members[3], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "intdict", Template: template.Address(), Owner: owner, Implementation: p, Runtime: tsdict.NewIntDictionary(6, false, false)}
+	dictionary := &catalog.TSDictionary{
+		ObjectAddress:   ext.Members[3],
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  rev,
+		ObjectName:      "intdict",
+		Template:        template.Address(),
+		Owner:           owner,
+		Implementation:  p,
+		Runtime:         tsdict.NewIntDictionary(6, false, false),
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(dictionary)) != (ids.ObjectAddress{}) {
 		return memberConflict(dictionary, ext.TargetNamespace)
 	}

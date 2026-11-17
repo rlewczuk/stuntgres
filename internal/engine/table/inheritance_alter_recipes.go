@@ -112,7 +112,8 @@ func (t *DumpRelation) PrepareInheritedRecipes(view catalog.Read) error {
 		if err != nil {
 			return err
 		}
-		needed := !provenance.Local && (effective.ExplicitDefault || effective.ExplicitGeneration) || provenance.Local && (!provenance.ExplicitDefault && effective.ExplicitDefault || !provenance.ExplicitGeneration && effective.ExplicitGeneration)
+		needed := !provenance.Local && (effective.ExplicitDefault || effective.ExplicitGeneration) ||
+			provenance.Local && (!provenance.ExplicitDefault && effective.ExplicitDefault || !provenance.ExplicitGeneration && effective.ExplicitGeneration)
 		if needed {
 			if t.Recipes == nil {
 				t.Recipes = make(map[int32]catalog.InheritedColumn)

@@ -14,7 +14,12 @@ import (
 // Multiple defaults in one namespace are legal after SET SCHEMA, but cannot be
 // directly CREATED there. Only additional defaults use a collision-free helper
 // schema, which is created before owner groups and removed by the same replay.
-func ConversionDumpStatements(ctx context.Context, view catalog.Read, roles authorization.Read, definitions []*catalog.Conversion) (statements []dump.Statement, schemas []string, err error) {
+func ConversionDumpStatements(
+	ctx context.Context,
+	view catalog.Read,
+	roles authorization.Read,
+	definitions []*catalog.Conversion,
+) (statements []dump.Statement, schemas []string, err error) {
 	if len(definitions) == 0 {
 		return
 	}
@@ -66,7 +71,11 @@ func ConversionDumpStatements(ctx context.Context, view catalog.Read, roles auth
 			return nil, nil, definitionErr
 		}
 		if helper != "" {
-			definition += "ALTER CONVERSION " + name + " SET SCHEMA " + catalog.QuoteIdentifier(view.Get(d.Namespace()).Name()) + ";\nDROP SCHEMA " + catalog.QuoteIdentifier(helper) + ";\n"
+			definition += "ALTER CONVERSION " + name + " SET SCHEMA " + catalog.QuoteIdentifier(
+				view.Get(d.Namespace()).Name(),
+			) + ";\nDROP SCHEMA " + catalog.QuoteIdentifier(
+				helper,
+			) + ";\n"
 		}
 		if d.DefaultConversion {
 			occupiedPairs[key] = true

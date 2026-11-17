@@ -80,7 +80,11 @@ func (p *TransitionAggregate) Start(c *Context) error {
 		return err
 	}
 	if _, compatible := catalog.ImplicitBinaryCast(auth.Catalog, p.Inputs[1].Type.ID(), p.StateUsage.Type.ID()); !compatible {
-		return expr.ErrorAt("42P13", fmt.Sprintf("aggregate %d needs to have compatible input type and transition type", p.Aggregate.Address().ObjectID), parser.Position{})
+		return expr.ErrorAt(
+			"42P13",
+			fmt.Sprintf("aggregate %d needs to have compatible input type and transition type", p.Aggregate.Address().ObjectID),
+			parser.Position{},
+		)
 	}
 	return nil
 }
@@ -333,7 +337,14 @@ func (p *TransitionAggregate) FinalizeWithContext(ctx context.Context, opaque an
 	return result, nil
 }
 
-func (p *TransitionAggregate) invoke(ctx context.Context, runtime *Context, support *catalog.Procedure, frame *proc.Frame, usage sqltype.Usage, call expr.Expr) (sqltype.Value, error) {
+func (p *TransitionAggregate) invoke(
+	ctx context.Context,
+	runtime *Context,
+	support *catalog.Procedure,
+	frame *proc.Frame,
+	usage sqltype.Usage,
+	call expr.Expr,
+) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -466,7 +477,11 @@ func admitStringAggregateCall(c *Context, call *plan.AggregateCall, active uint8
 			continue
 		}
 		support := call.PrimaryStringSupport[slot]
-		if support == nil || support.Builtin == nil || support.Address().ClassID != ids.ProcedureClassID || support.Address().ObjectID != definition.Functions[slot] || support.Builtin.Identity.ID != definition.Functions[slot] {
+		if support == nil ||
+			support.Builtin == nil ||
+			support.Address().ClassID != ids.ProcedureClassID ||
+			support.Address().ObjectID != definition.Functions[slot] ||
+			support.Builtin.Identity.ID != definition.Functions[slot] {
 			return fmt.Errorf("stuntgres: mismatched string aggregate support admission")
 		}
 		components[count] = support
@@ -512,7 +527,13 @@ func (p *TransitionAggregate) Remap(r functions.ProviderRemap) (functions.Aggreg
 	if p.ContextSupport != nil {
 		return p.remapContextSupport(r)
 	}
-	if p.Aggregate == nil || p.Aggregate.Aggregate == nil || p.Support == nil || len(p.Inputs) == 0 || len(p.Inputs) != len(p.Formals) || len(p.Inputs) != len(p.Conversions) || p.Inputs[0] != p.StateUsage {
+	if p.Aggregate == nil ||
+		p.Aggregate.Aggregate == nil ||
+		p.Support == nil ||
+		len(p.Inputs) == 0 ||
+		len(p.Inputs) != len(p.Formals) ||
+		len(p.Inputs) != len(p.Conversions) ||
+		p.Inputs[0] != p.StateUsage {
 		return nil, fmt.Errorf("stuntgres: invalid transition frame declaration")
 	}
 	if err := validateAggregateConversions(p.Inputs, p.Formals, p.Conversions, p.Aggregate.Aggregate.BinaryRecipe); err != nil {
@@ -692,7 +713,10 @@ func validateTransitionCall(call expr.Expr, support *catalog.Procedure, result s
 	if err != nil {
 		return err
 	}
-	if declaration == nil || declaration.Address() != support.Address() || !routine.SameRoutineDeclaration(declaration, support) || call.ResultUsage().Type != result.Type {
+	if declaration == nil ||
+		declaration.Address() != support.Address() ||
+		!routine.SameRoutineDeclaration(declaration, support) ||
+		call.ResultUsage().Type != result.Type {
 		return fmt.Errorf("stuntgres: mismatched transition scalar declaration")
 	}
 	return nil
@@ -706,7 +730,12 @@ func (p *TransitionAggregate) validateFinalFrame() error {
 		finalSlot, extra = 7, definition.MovingFinalExtra
 	}
 	if p.Final == nil {
-		if definition.Functions[finalSlot] != 0 || p.FinalCall != nil || len(p.FinalInputs) != 0 || len(p.FinalFormals) != 0 || len(p.FinalConversions) != 0 || p.Result != p.StateUsage {
+		if definition.Functions[finalSlot] != 0 ||
+			p.FinalCall != nil ||
+			len(p.FinalInputs) != 0 ||
+			len(p.FinalFormals) != 0 ||
+			len(p.FinalConversions) != 0 ||
+			p.Result != p.StateUsage {
 			return invalid()
 		}
 		return nil
@@ -715,7 +744,10 @@ func (p *TransitionAggregate) validateFinalFrame() error {
 	if extra {
 		count += len(p.Inputs) - 1
 	}
-	if p.Final.Address().ObjectID != definition.Functions[finalSlot] || len(p.FinalInputs) != count || len(p.FinalFormals) != count || len(p.FinalConversions) != count {
+	if p.Final.Address().ObjectID != definition.Functions[finalSlot] ||
+		len(p.FinalInputs) != count ||
+		len(p.FinalFormals) != count ||
+		len(p.FinalConversions) != count {
 		return invalid()
 	}
 	for i, input := range p.FinalInputs {
@@ -757,7 +789,14 @@ func validateAggregateConversions(inputs, formals []sqltype.Usage, conversions [
 // separately by stored frame validation.
 func (p *TransitionAggregate) ValidateSelection() error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid selected aggregate implementation") }
-	if p.Aggregate == nil || p.Aggregate.Aggregate == nil || p.Support == nil || p.StateUsage.Type == nil || (!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == 2281 && p.StateUsage == p.StateUsage.Type.Usage())) || p.Result.Type == nil || !p.Result.Valid() || !p.Combining && p.Result.Type.ID() != sqltype.ID(p.Aggregate.Result) {
+	if p.Aggregate == nil ||
+		p.Aggregate.Aggregate == nil ||
+		p.Support == nil ||
+		p.StateUsage.Type == nil ||
+		(!p.StateUsage.Valid() && !(p.ContextSupport != nil && p.StateUsage.Type.ID() == 2281 && p.StateUsage == p.StateUsage.Type.Usage())) ||
+		p.Result.Type == nil ||
+		!p.Result.Valid() ||
+		!p.Combining && p.Result.Type.ID() != sqltype.ID(p.Aggregate.Result) {
 		return invalid()
 	}
 	d := &p.Aggregate.Aggregate.Definition
@@ -767,15 +806,37 @@ func (p *TransitionAggregate) ValidateSelection() error {
 	}
 	if p.Combining {
 		slot = 2
-		if p.Moving || p.CombinePlan != nil || p.Final != nil || p.Result != p.StateUsage || len(p.DirectInputs) != 0 || len(p.Inputs) != 2 || p.Inputs[0] != p.StateUsage || p.Inputs[1] != p.StateUsage {
+		if p.Moving ||
+			p.CombinePlan != nil ||
+			p.Final != nil ||
+			p.Result != p.StateUsage ||
+			len(p.DirectInputs) != 0 ||
+			len(p.Inputs) != 2 ||
+			p.Inputs[0] != p.StateUsage ||
+			p.Inputs[1] != p.StateUsage {
 			return invalid()
 		}
 	}
-	if p.Support.Address().ObjectID != d.Functions[slot] || state == 0 || p.StateUsage.Type.ID() != sqltype.ID(state) || p.Initial != initial || p.HasInitial != hasInitial || p.FinalModify != mode {
+	if p.Support.Address().ObjectID != d.Functions[slot] ||
+		state == 0 ||
+		p.StateUsage.Type.ID() != sqltype.ID(state) ||
+		p.Initial != initial ||
+		p.HasInitial != hasInitial ||
+		p.FinalModify != mode {
 		return invalid()
 	}
 	if p.ContextSupport != nil {
-		if p.Moving || p.Final == nil || uint32(p.Support.Address().ObjectID) != p.ContextSupport.TransitionOID() || uint32(p.Final.Address().ObjectID) != p.ContextSupport.FinalOID() || p.ContextSupport.ResultUsage() != p.Result || p.ContextSupport.FinalExtra() != d.FinalExtra || p.ContextSupport.Hypothetical() != (d.Kind == "h") || p.StateUsage.Type.ID() != 2281 || len(p.Conversions) != 0 || p.Call != nil || p.FinalCall != nil {
+		if p.Moving ||
+			p.Final == nil ||
+			uint32(p.Support.Address().ObjectID) != p.ContextSupport.TransitionOID() ||
+			uint32(p.Final.Address().ObjectID) != p.ContextSupport.FinalOID() ||
+			p.ContextSupport.ResultUsage() != p.Result ||
+			p.ContextSupport.FinalExtra() != d.FinalExtra ||
+			p.ContextSupport.Hypothetical() != (d.Kind == "h") ||
+			p.StateUsage.Type.ID() != 2281 ||
+			len(p.Conversions) != 0 ||
+			p.Call != nil ||
+			p.FinalCall != nil {
 			return invalid()
 		}
 		return p.validateContextSelection()

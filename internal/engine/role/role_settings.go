@@ -39,7 +39,11 @@ func PlanRoleSettingsTarget(view access.View, s *parser.AlterRoleSettings) (Role
 		}
 		if !actor.Superuser {
 			if role.Superuser {
-				return target, Diagnostic("42501", "permission denied to alter role", "Only roles with the SUPERUSER attribute may alter roles with the SUPERUSER attribute.")
+				return target, Diagnostic(
+					"42501",
+					"permission denied to alter role",
+					"Only roles with the SUPERUSER attribute may alter roles with the SUPERUSER attribute.",
+				)
 			}
 			if actor.Ref != ref {
 				admin := false
@@ -50,7 +54,11 @@ func PlanRoleSettingsTarget(view access.View, s *parser.AlterRoleSettings) (Role
 					}
 				}
 				if !admin {
-					return target, Diagnostic("42501", "permission denied to alter role", fmt.Sprintf("Only roles with the CREATEROLE attribute and the ADMIN option on role \"%s\" may alter this role.", role.Name))
+					return target, Diagnostic(
+						"42501",
+						"permission denied to alter role",
+						fmt.Sprintf("Only roles with the CREATEROLE attribute and the ADMIN option on role \"%s\" may alter this role.", role.Name),
+					)
 				}
 			}
 		}

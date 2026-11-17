@@ -96,7 +96,11 @@ func XMLSerialization(result CoercionExpr) (functions.XMLSerialize, sqltype.Usag
 	}
 	for node := result.Child; node != nil; {
 		if source, ok := node.(functions.XMLSerialize); ok {
-			if source.SourcePosition() != result.SourcePosition() || source.Syntax.Pos != result.SourcePosition() || source.Syntax.Child == nil || source.Syntax.Document != source.Document || source.Syntax.Indent != source.Indent {
+			if source.SourcePosition() != result.SourcePosition() ||
+				source.Syntax.Pos != result.SourcePosition() ||
+				source.Syntax.Child == nil ||
+				source.Syntax.Document != source.Document ||
+				source.Syntax.Indent != source.Indent {
 				return invalid()
 			}
 			written, err := XMLSourceOperand(source.Child, source.Pos)

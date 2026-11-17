@@ -9,7 +9,11 @@ import (
 )
 
 func ValidateInstalledPgrowlocks(n plan.InstalledPgrowlocksExpr, v catalog.Read) error {
-	if n.Procedure == nil || n.RoutineReference != n.Procedure || n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.BaseType().ID() != sqltype.Text {
+	if n.Procedure == nil ||
+		n.RoutineReference != n.Procedure ||
+		n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.BaseType().ID() != sqltype.Text {
 		return fmt.Errorf("stuntgres: invalid pgrowlocks expression")
 	}
 	// The carrier remains the original hard capture. Only the current

@@ -169,7 +169,10 @@ func RepairHeapHeaders(previous *HeapHeaderRoot, rows []RowVersion) (*HeapHeader
 		if previous.Header(row.Version).Slot != HeapSlotNormal {
 			continue
 		}
-		next.Versions = next.Versions.Set(row.Version, HeapHeader{Frozen: true, Repaired: true, RepairStamp: next.Stamp, TupleLockVersion: row.Version, TupleLockStamp: next.Stamp})
+		next.Versions = next.Versions.Set(
+			row.Version,
+			HeapHeader{Frozen: true, Repaired: true, RepairStamp: next.Stamp, TupleLockVersion: row.Version, TupleLockStamp: next.Stamp},
+		)
 		if !known[row.Version] {
 			row.PrivateHistory = nil
 			row.IndexAdmission, row.IndexOutputs = nil, nil

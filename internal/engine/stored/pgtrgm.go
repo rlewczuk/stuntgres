@@ -15,17 +15,41 @@ func validateCapturedPgTrgm(call functions.PgTrgm, captured *catalog.Procedure) 
 		return err
 	}
 	member := functions.PgTrgmMembers[call.Member]
-	if captured == nil || call.RoutineReference != captured || captured.Revision() == 0 || call.Ref.Address != captured.Address() || captured.Implementation != extension.StockPgTrgm || captured.Builtin != nil || captured.SQL != nil || captured.Foreign != nil || captured.RoutineKind != catalog.FunctionRoutine || !captured.Strict || captured.Volatility != member.Volatility || string(captured.Signature) != member.Signature || captured.Result != member.Result || captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_trgm", HasBinary: true}) || captured.Installed != (catalog.InstalledRoutineDeclaration{Parallel: member.Parallel}) || !captured.Origin.Valid(captured.Address()) {
+	if captured == nil ||
+		call.RoutineReference != captured ||
+		captured.Revision() == 0 ||
+		call.Ref.Address != captured.Address() ||
+		captured.Implementation != extension.StockPgTrgm ||
+		captured.Builtin != nil ||
+		captured.SQL != nil ||
+		captured.Foreign != nil ||
+		captured.RoutineKind != catalog.FunctionRoutine ||
+		!captured.Strict ||
+		captured.Volatility != member.Volatility ||
+		string(captured.Signature) != member.Signature ||
+		captured.Result != member.Result ||
+		captured.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.Name, Binary: "$libdir/pg_trgm", HasBinary: true}) ||
+		captured.Installed != (catalog.InstalledRoutineDeclaration{Parallel: member.Parallel}) ||
+		!captured.Origin.Valid(captured.Address()) {
 		return fmt.Errorf("stuntgres: invalid captured pg_trgm declaration")
 	}
 	origin := captured.Origin
-	if origin.Declaration != int(call.Member) || origin.Installation.Implementation != extension.StockPgTrgm || origin.Installation.Provider != "pg_trgm" || origin.Installation.Version != "1.6" || len(origin.Installation.Members) != extension.PgTrgmMemberCount {
+	if origin.Declaration != int(call.Member) ||
+		origin.Installation.Implementation != extension.StockPgTrgm ||
+		origin.Installation.Provider != "pg_trgm" ||
+		origin.Installation.Version != "1.6" ||
+		len(origin.Installation.Members) != extension.PgTrgmMemberCount {
 		return fmt.Errorf("stuntgres: invalid captured pg_trgm installation")
 	}
 	return nil
 }
 
-func validatePgTrgmDeclaration(view catalog.Read, original *catalog.Procedure, call functions.PgTrgm, types func(*sqltype.Descriptor) *sqltype.Descriptor) (*catalog.Procedure, error) {
+func validatePgTrgmDeclaration(
+	view catalog.Read,
+	original *catalog.Procedure,
+	call functions.PgTrgm,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) (*catalog.Procedure, error) {
 	invalid := func() (*catalog.Procedure, error) {
 		return nil, fmt.Errorf("stuntgres: invalid stored pg_trgm authority")
 	}
@@ -38,7 +62,12 @@ func validatePgTrgmDeclaration(view catalog.Read, original *catalog.Procedure, c
 	}
 	member := functions.PgTrgmMembers[call.Member]
 	installation, ok := catalog.OriginInstallation(current)
-	if !ok || current.Implementation != extension.StockPgTrgm || symbol != member.Name || len(installation.Members) != extension.PgTrgmMemberCount || installation.Members[call.Member] != current.Address() || current.Origin.Declaration != int(call.Member) {
+	if !ok ||
+		current.Implementation != extension.StockPgTrgm ||
+		symbol != member.Name ||
+		len(installation.Members) != extension.PgTrgmMemberCount ||
+		installation.Members[call.Member] != current.Address() ||
+		current.Origin.Declaration != int(call.Member) {
 		return invalid()
 	}
 	var formal *sqltype.Descriptor
@@ -68,7 +97,13 @@ func validatePgTrgmDeclaration(view catalog.Read, original *catalog.Procedure, c
 	return current, nil
 }
 
-func remapPgTrgmRoutine(view catalog.Read, reader catalog.DefinitionReader, captured, original *catalog.Procedure, call functions.PgTrgm, types func(*sqltype.Descriptor) *sqltype.Descriptor) error {
+func remapPgTrgmRoutine(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	captured, original *catalog.Procedure,
+	call functions.PgTrgm,
+	types func(*sqltype.Descriptor) *sqltype.Descriptor,
+) error {
 	if captured == nil || original == nil || captured.Revision() != original.Revision() {
 		return fmt.Errorf("stuntgres: invalid remapped pg_trgm original")
 	}

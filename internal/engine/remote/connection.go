@@ -143,7 +143,8 @@ func (c *connection) Close(ctx context.Context) error {
 	if token, ok := ctx.Value(cleanupKey{}).(ids.SessionToken); ok && token != c.holder.session.Token() {
 		return errors.New("stuntgres: foreign external SQL cleanup context")
 	}
-	if active, ok := catalog.ExternalSQLContextCapability(ctx).(contextAuthority); ok && (active.ExternalSQLSessionToken() != c.holder.session.Token() || active.ExternalSQLProviderToken() != c.provider) {
+	if active, ok := catalog.ExternalSQLContextCapability(ctx).(contextAuthority); ok &&
+		(active.ExternalSQLSessionToken() != c.holder.session.Token() || active.ExternalSQLProviderToken() != c.provider) {
 		return errors.New("stuntgres: foreign external SQL connection context")
 	}
 	c.closeOnce.Do(func() {

@@ -29,7 +29,12 @@ type DefinitionProviderRequest struct {
 // epoch to its base descriptor, which must still be current after the wait.
 // Providers the stage created itself need no lock. A nil stage has no LIKE
 // sources.
-func (s *Stage) DefinitionProviders(base catalog.Read, staged ddl.Stage, descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor], domain *ids.Domain) ([]DefinitionProviderRequest, map[ids.ObjectAddress]catalog.Descriptor, error) {
+func (s *Stage) DefinitionProviders(
+	base catalog.Read,
+	staged ddl.Stage,
+	descriptors iter.Seq2[ids.ObjectAddress, catalog.Descriptor],
+	domain *ids.Domain,
+) ([]DefinitionProviderRequest, map[ids.ObjectAddress]catalog.Descriptor, error) {
 	var refs []ids.ObjectRef
 	var retained map[ids.ObjectAddress]catalog.Descriptor
 	add := func(ref ids.ObjectRef, d *catalog.Relation) error {

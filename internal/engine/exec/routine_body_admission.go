@@ -27,7 +27,12 @@ func inquiryRoutine(outer *catalog.Procedure) bool {
 
 // The declaration edge chooses a candidate, not its lifetime. A current owned
 // descriptor can be selected only after matching the exact original manifest.
-func BodyRoutineDescriptor(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, edge catalog.RoutineBodyEdge) (*catalog.Procedure, error) {
+func BodyRoutineDescriptor(
+	c *Context,
+	auth RoutineAccess,
+	dependencies []catalog.ExpressionDependency,
+	edge catalog.RoutineBodyEdge,
+) (*catalog.Procedure, error) {
 	if ref, handled, err := nativeBodyRoutineLifetime(c, auth, edge.Routine, catalog.DefinitionDependency); handled {
 		if err != nil {
 			return nil, err

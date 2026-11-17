@@ -24,7 +24,13 @@ func NewRoutineDefaults(ctx context.Context, view catalog.Read, reader catalog.D
 	return routineDefaultsWithChecks(ctx, view, reader, entries, nil)
 }
 
-func routineDefaultsWithChecks(ctx context.Context, view catalog.Read, reader catalog.DefinitionReader, entries []expr.Expr, checks []catalog.ExpressionDependency) (*RoutineDefaults, error) {
+func routineDefaultsWithChecks(
+	ctx context.Context,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	entries []expr.Expr,
+	checks []catalog.ExpressionDependency,
+) (*RoutineDefaults, error) {
 	if view.CatalogOwner() == nil {
 		return nil, fmt.Errorf("missing routine default catalog owner")
 	}
@@ -35,7 +41,11 @@ func routineDefaultsWithChecks(ctx context.Context, view catalog.Read, reader ca
 		}
 		var refs []ids.ObjectRef
 		purposes := make(map[ids.ObjectRef]catalog.DependencyPurpose)
-		if _, err := (ScalarRenderer{Definition: reader, RoutineDefault: true, Dependencies: &refs, DependencyPurposes: purposes, CapturedChecks: checks}).SQL(ctx, view, node); err != nil {
+		if _, err := (ScalarRenderer{Definition: reader, RoutineDefault: true, Dependencies: &refs, DependencyPurposes: purposes, CapturedChecks: checks}).SQL(
+			ctx,
+			view,
+			node,
+		); err != nil {
 			return nil, err
 		}
 		for _, ref := range refs {
@@ -92,7 +102,10 @@ func (p *RoutineDefaults) ValidateDefinition(d *catalog.Procedure) error {
 			return fmt.Errorf("invalid routine default formal projection")
 		}
 		node, ok := p.Default(slot)
-		if ok != d.RoutineDefinition().Formals[formal].HasDefault || ok && (sqltype.PolymorphicFamily(d.RoutineDefinition().Inputs[slot].Type.ID()) == 0 && node.ResultUsage() != d.RoutineDefinition().Inputs[slot] || !node.ResultUsage().Valid()) {
+		if ok != d.RoutineDefinition().Formals[formal].HasDefault ||
+			ok &&
+				(sqltype.PolymorphicFamily(d.RoutineDefinition().Inputs[slot].Type.ID()) == 0 && node.ResultUsage() != d.RoutineDefinition().Inputs[slot] ||
+					!node.ResultUsage().Valid()) {
 			return fmt.Errorf("inconsistent routine declaration default")
 		}
 	}
@@ -119,7 +132,11 @@ func (p *RoutineDefaults) Validate(view catalog.Read) error {
 	}
 	return nil
 }
-func (p *RoutineDefaults) Rebind(view catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, remap *catalog.RoutineRemap) (catalog.RoutineDefaults, error) {
+func (p *RoutineDefaults) Rebind(
+	view catalog.Read,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	remap *catalog.RoutineRemap,
+) (catalog.RoutineDefaults, error) {
 	if p.domain == nil {
 		return nil, ids.ErrCatalogReplaced
 	}

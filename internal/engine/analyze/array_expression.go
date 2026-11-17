@@ -133,15 +133,26 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 					var coercionPlan sqltype.CoercionPlan
 					coercionPlan, err = sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Explicit)
 					if err != nil {
-						return nil, expr.ErrorAt("42846", fmt.Sprintf("cannot cast type %s to %s", b.DiagnosticTypeName(input.ResultUsage().Type), b.DiagnosticTypeName(info.Usage.Type)), o.raw.SourcePosition())
+						return nil, expr.ErrorAt(
+							"42846",
+							fmt.Sprintf("cannot cast type %s to %s", b.DiagnosticTypeName(input.ResultUsage().Type), b.DiagnosticTypeName(info.Usage.Type)),
+							o.raw.SourcePosition(),
+						)
 					}
 					if err == nil {
 						info.Property = CoercionProperties(input, coercionPlan)
-						node = RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Explicit, SyntheticConstructorElement: true})
+						node = RestoreDomainCastCollations(
+							annotations,
+							plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Explicit, SyntheticConstructorElement: true},
+						)
 					}
 				}
 			}
-		} else if childUsage.Type.ID() == 2249 && childUsage.Type.IsComposite() && o.Node != nil && o.Node.ResultUsage().Type.IsDeferredRecord() && plan.StructuralNull(o.Node) {
+		} else if childUsage.Type.ID() == 2249 &&
+			childUsage.Type.IsComposite() &&
+			o.Node != nil &&
+			o.Node.ResultUsage().Type.IsDeferredRecord() &&
+			plan.StructuralNull(o.Node) {
 			node = plan.LiteralExpr{Info: b.Info(childUsage, o.Node.SourcePosition(), o.Node.Properties()), Value: sqltype.Null(childUsage.Type)}
 		} else if childUsage.Type.ID() == 2249 && childUsage.Type.IsComposite() && o.Node != nil && o.Node.ResultUsage().Type.IsComposite() {
 			node, err = b.assignCompositeMember(o.Node, childUsage, sqltype.Implicit, o.Node.SourcePosition())
@@ -219,7 +230,12 @@ func (b *Binder) bindSubscriptOperand(raw parser.Expr, target sqltype.ID, messag
 	if err != nil {
 		return nil, expr.ErrorAt("42804", message, parser.ExpressionStart(raw))
 	}
-	return plan.CoercionExpr{Info: b.Info(typ.Usage(), node.SourcePosition(), CoercionProperties(node, coercionPlan)), Child: node, Plan: coercionPlan, Mode: sqltype.Assignment}, nil
+	return plan.CoercionExpr{
+		Info:  b.Info(typ.Usage(), node.SourcePosition(), CoercionProperties(node, coercionPlan)),
+		Child: node,
+		Plan:  coercionPlan,
+		Mode:  sqltype.Assignment,
+	}, nil
 }
 
 func (b *Binder) BindSubscript(raw parser.SubscriptExpr) (expr.Expr, error) {
@@ -234,14 +250,23 @@ func (b *Binder) BindSubscript(raw parser.SubscriptExpr) (expr.Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		base = plan.CoercionExpr{Info: b.Info(lowered, base.SourcePosition(), CoercionProperties(base, conversion)), Child: base, Plan: conversion, Mode: sqltype.Implicit}
+		base = plan.CoercionExpr{
+			Info:  b.Info(lowered, base.SourcePosition(), CoercionProperties(base, conversion)),
+			Child: base,
+			Plan:  conversion,
+			Mode:  sqltype.Implicit,
+		}
 		usage = lowered
 	}
 	if usage.Type.IsHstore() {
 		return b.bindHstoreSubscript(raw, base, usage.Type)
 	}
 	if !usage.Type.IsArray() && usage.Type.ID() != sqltype.Box && usage.Type.ID() != sqltype.Lseg && usage.Type.ID() != sqltype.Point {
-		return nil, expr.ErrorAt("42804", fmt.Sprintf("cannot subscript type %s because it does not support subscripting", usage.Type.DiagnosticName()), parser.ExpressionStart(raw.Base))
+		return nil, expr.ErrorAt(
+			"42804",
+			fmt.Sprintf("cannot subscript type %s because it does not support subscripting", usage.Type.DiagnosticName()),
+			parser.ExpressionStart(raw.Base),
+		)
 	}
 	subs, slice, err := b.bindArrayBounds(raw.Subscripts)
 	if err != nil {

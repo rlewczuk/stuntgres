@@ -12,7 +12,12 @@ import (
 // Only pending writes already participating in this publication are visited.
 // Replacement with no row publication visits no rows. A physical rebuild owns
 // fresh evaluation and cannot present transported old output as fresh truth.
-func preserveRoutineOutputs(publications []RowPublish, candidates map[ids.ObjectAddress]RootCandidate, rebuildParents map[ids.ObjectAddress]bool, rebuildIndexes map[ids.ObjectAddress]*catalog.Relation) ([]RowPublish, error) {
+func preserveRoutineOutputs(
+	publications []RowPublish,
+	candidates map[ids.ObjectAddress]RootCandidate,
+	rebuildParents map[ids.ObjectAddress]bool,
+	rebuildIndexes map[ids.ObjectAddress]*catalog.Relation,
+) ([]RowPublish, error) {
 	if len(publications) == 0 || len(candidates) == 0 {
 		return publications, nil
 	}

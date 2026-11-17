@@ -122,7 +122,23 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 	}
 	arrayName := h.AssociatedArrayName(ns.Address, name)
 	var array *sqltype.Descriptor
-	if !typ.Concrete() || typ.BaseType().IsHstore() || typ.BaseType().IsEan13() || typ.BaseType().IsIsbn() || typ.BaseType().IsIsbn13() || typ.BaseType().IsIsmn() || typ.BaseType().IsIsmn13() || typ.BaseType().IsIssn() || typ.BaseType().IsIssn13() || typ.BaseType().IsUpc() || typ.BaseType().IsCube() || typ.BaseType().IsSeg() || typ.BaseType().IsQueryInt() || typ.BaseType().IsLtxtquery() || typ.BaseType().IsCitext() || sqltype.IsNetwork(typ.BaseType().ID()) || sqltype.IsOperatorAlias(typ.BaseType().ID()) {
+	if !typ.Concrete() ||
+		typ.BaseType().IsHstore() ||
+		typ.BaseType().IsEan13() ||
+		typ.BaseType().IsIsbn() ||
+		typ.BaseType().IsIsbn13() ||
+		typ.BaseType().IsIsmn() ||
+		typ.BaseType().IsIsmn13() ||
+		typ.BaseType().IsIssn() ||
+		typ.BaseType().IsIssn13() ||
+		typ.BaseType().IsUpc() ||
+		typ.BaseType().IsCube() ||
+		typ.BaseType().IsSeg() ||
+		typ.BaseType().IsQueryInt() ||
+		typ.BaseType().IsLtxtquery() ||
+		typ.BaseType().IsCitext() ||
+		sqltype.IsNetwork(typ.BaseType().ID()) ||
+		sqltype.IsOperatorAlias(typ.BaseType().ID()) {
 		array = sqltype.LookupArray(sqltype.ID(arrayOID), arrayName, typ)
 	} else {
 		array, err = sqltype.Array(sqltype.ID(arrayOID), arrayName, typ)
@@ -130,7 +146,16 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 			return err
 		}
 	}
-	domain := &catalog.Type{SQLType: typ, ObjectNamespace: ns.Address, ObjectRevision: revision, Owner: view.State.CurrentUser, ACL: acl, ACLSyntheticDefault: synthetic, Dimensions: int32(len(s.Base.ArrayBounds)), Array: array.ID()}
+	domain := &catalog.Type{
+		SQLType:             typ,
+		ObjectNamespace:     ns.Address,
+		ObjectRevision:      revision,
+		Owner:               view.State.CurrentUser,
+		ACL:                 acl,
+		ACLSyntheticDefault: synthetic,
+		Dimensions:          int32(len(s.Base.ArrayBounds)),
+		Array:               array.ID(),
+	}
 	if err := h.BindDomainDefault(auth, domain, defaultRaw, input, output); err != nil {
 		return err
 	}
@@ -140,7 +165,16 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 	if err = ddl.CreateCommand(h.Stage(), "CREATE DOMAIN", domain); err != nil {
 		return err
 	}
-	return h.Stage().Create(&catalog.Type{SQLType: array, ObjectNamespace: ns.Address, ObjectRevision: revision, Owner: view.State.CurrentUser, ACL: authorization.DefaultBaseline(view.State.CurrentUser, authorization.DefaultTypes, false), ACLSyntheticDefault: true})
+	return h.Stage().Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     ns.Address,
+			ObjectRevision:      revision,
+			Owner:               view.State.CurrentUser,
+			ACL:                 authorization.DefaultBaseline(view.State.CurrentUser, authorization.DefaultTypes, false),
+			ACLSyntheticDefault: true,
+		},
+	)
 }
 
 func StageDropDomainLocked(h StageHost, auth ddl.Authority, s *parser.DropDomain) error {

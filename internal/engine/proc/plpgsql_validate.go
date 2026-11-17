@@ -16,10 +16,29 @@ import (
 // descriptor ownership is checked separately by the catalog procedure provider.
 func (p *PLProgram) ValidateDefinition(d *Definition) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid checked PL program") }
-	if p == nil || d == nil || d.Kind != PLpgSQLBody || d.PL != p || p.Syntax == nil || p.Syntax != d.PLSyntax || p.Root == nil || !p.Root.FunctionScope || p.Root.Syntax != nil || len(p.Root.Statements) != 1 || p.Root.Statements[0].Block == nil || p.FormalCount != len(d.Formals) || p.Function != d.Name || p.Source != d.Source || p.SearchCount < 0 {
+	if p == nil ||
+		d == nil ||
+		d.Kind != PLpgSQLBody ||
+		d.PL != p ||
+		p.Syntax == nil ||
+		p.Syntax != d.PLSyntax ||
+		p.Root == nil ||
+		!p.Root.FunctionScope ||
+		p.Root.Syntax != nil ||
+		len(p.Root.Statements) != 1 ||
+		p.Root.Statements[0].Block == nil ||
+		p.FormalCount != len(d.Formals) ||
+		p.Function != d.Name ||
+		p.Source != d.Source ||
+		p.SearchCount < 0 {
 		return invalid()
 	}
-	if p.Root.Label != p.Function || len(p.Root.Declarations) != 0 || len(p.Root.Handlers) != 0 || p.Root.HandlerScope != nil || p.Root.Statements[0].Syntax != nil || !emptyPLInstructionPayload(p.Root.Statements[0]) {
+	if p.Root.Label != p.Function ||
+		len(p.Root.Declarations) != 0 ||
+		len(p.Root.Handlers) != 0 ||
+		p.Root.HandlerScope != nil ||
+		p.Root.Statements[0].Syntax != nil ||
+		!emptyPLInstructionPayload(p.Root.Statements[0]) {
 		return invalid()
 	}
 	if p.Root.Control == nil || p.Root.Control.ID != 1 || p.Root.Control.Loop || p.Syntax.IsLoop {
@@ -42,7 +61,16 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		bindings = len(eventTriggerNames)
 		for i, name := range eventTriggerNames {
 			v := p.Variables[i]
-			if v.Name != name || v.Record || v.Constant || v.NotNull || v.InheritInputCollation || v.Role != PLOrdinarySlot || v.Cursor != nil || v.Usage.Type == nil || v.Usage.Type.ID() != 25 || v.Usage != v.Usage.Type.Usage() {
+			if v.Name != name ||
+				v.Record ||
+				v.Constant ||
+				v.NotNull ||
+				v.InheritInputCollation ||
+				v.Role != PLOrdinarySlot ||
+				v.Cursor != nil ||
+				v.Usage.Type == nil ||
+				v.Usage.Type.ID() != 25 ||
+				v.Usage != v.Usage.Type.Usage() {
 				return invalid()
 			}
 			formalBindings[name] = i
@@ -82,7 +110,14 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 	}
 	for i, formal := range d.Formals {
 		v := p.Variables[i]
-		if v.Name != formal.Name || v.Usage != formal.Usage || v.Record != (formal.Usage.Type.ID() == 2249) || v.Constant || v.NotNull || v.Role != PLOrdinarySlot || v.Cursor != nil || v.InheritInputCollation != (formal.Usage.Collation.ID != 0 || sqltype.PolymorphicFamily(formal.Usage.Type.ID()) != 0) {
+		if v.Name != formal.Name ||
+			v.Usage != formal.Usage ||
+			v.Record != (formal.Usage.Type.ID() == 2249) ||
+			v.Constant ||
+			v.NotNull ||
+			v.Role != PLOrdinarySlot ||
+			v.Cursor != nil ||
+			v.InheritInputCollation != (formal.Usage.Collation.ID != 0 || sqltype.PolymorphicFamily(formal.Usage.Type.ID()) != 0) {
 			return invalid()
 		}
 		positional := "$" + strconv.Itoa(i+1)
@@ -102,7 +137,15 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 	}
 	var diagnostics plDiagnosticDatums
 	found := p.Variables[p.FoundSlot]
-	if found.Name != "found" || found.Role != PLFoundSlot || found.Record || found.Constant || found.NotNull || found.Cursor != nil || found.InheritInputCollation || !found.Usage.Valid() || found.Usage.Type.ID() != sqltype.Bool {
+	if found.Name != "found" ||
+		found.Role != PLFoundSlot ||
+		found.Record ||
+		found.Constant ||
+		found.NotNull ||
+		found.Cursor != nil ||
+		found.InheritInputCollation ||
+		!found.Usage.Valid() ||
+		found.Usage.Type.ID() != sqltype.Bool {
 		return invalid()
 	}
 	slot := bindings + 1
@@ -113,7 +156,11 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		if raw == nil {
 			return checked == nil && (len(alias) == 0 || alias[0] == (parser.Identifier{}))
 		}
-		if checked == nil || queries[checked] || !plQueryShape(checked, raw.SourcePosition(), alias...) || !reflect.DeepEqual(checked.Targets[0], raw) || !plPrivateReferences(checked, "") {
+		if checked == nil ||
+			queries[checked] ||
+			!plQueryShape(checked, raw.SourcePosition(), alias...) ||
+			!reflect.DeepEqual(checked.Targets[0], raw) ||
+			!plPrivateReferences(checked, "") {
 			return false
 		}
 		queries[checked] = true
@@ -122,7 +169,13 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 	var walkList func([]PLInstruction, []parser.PLStatement, []*PLBlock) error
 	var walkConditional func(*plConditional, *parser.PLConditional, bool, []*PLBlock) error
 	walkConditional = func(checked *plConditional, raw *parser.PLConditional, simple bool, scopes []*PLBlock) error {
-		if checked == nil || len(raw.Arms) == 0 || len(checked.Arms) != len(raw.Arms) || checked.HasElse != raw.HasElse || !raw.HasElse && len(raw.Else) != 0 || !plSourceSpan(d.Source, raw.Search.Expression, raw.Search.Start, raw.Search.End, raw.Search.Delimiter) || !query(checked.Search, raw.Search.Expression) {
+		if checked == nil ||
+			len(raw.Arms) == 0 ||
+			len(checked.Arms) != len(raw.Arms) ||
+			checked.HasElse != raw.HasElse ||
+			!raw.HasElse && len(raw.Else) != 0 ||
+			!plSourceSpan(d.Source, raw.Search.Expression, raw.Search.Start, raw.Search.End, raw.Search.Delimiter) ||
+			!query(checked.Search, raw.Search.Expression) {
 			return invalid()
 		}
 		if err := diagnostics.expression(p, d.Source, raw.Search.Start, raw.Search.End, scopes); err != nil {
@@ -154,13 +207,21 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				return invalid()
 			}
 			if simple {
-				if branch.Query == nil || queries[branch.Query] || !plQueryShape(branch.Query, first.SourcePosition()) || !plPrivateReferences(branch.Query, PLSearchName(checked.SearchSlot)) {
+				if branch.Query == nil ||
+					queries[branch.Query] ||
+					!plQueryShape(branch.Query, first.SourcePosition()) ||
+					!plPrivateReferences(branch.Query, PLSearchName(checked.SearchSlot)) {
 					return invalid()
 				}
 				in, ok := branch.Query.Targets[0].(parser.InListExpr)
 				pos := first.SourcePosition()
 				left := parser.ColumnExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: PLSearchName(checked.SearchSlot), Pos: pos}}}, Pos: pos}
-				if !ok || in.Negate || len(in.Items) != len(arm.Conditions) || !reflect.DeepEqual(in.Left, left) || in.Pos != plSearchOperatorPosition(d.Source, checked.SearchSlot) || branch.OperatorPosition != in.Pos {
+				if !ok ||
+					in.Negate ||
+					len(in.Items) != len(arm.Conditions) ||
+					!reflect.DeepEqual(in.Left, left) ||
+					in.Pos != plSearchOperatorPosition(d.Source, checked.SearchSlot) ||
+					branch.OperatorPosition != in.Pos {
 					return invalid()
 				}
 				for j, item := range arm.Conditions {
@@ -169,7 +230,11 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 					}
 				}
 				queries[branch.Query] = true
-			} else if !query(branch.Query, first) || branch.DiagnosticQuery != "" || branch.OperatorPosition != (parser.Position{}) || branch.DiagnosticOperator != 0 || branch.DiagnosticItems != 0 {
+			} else if !query(branch.Query, first) ||
+				branch.DiagnosticQuery != "" ||
+				branch.OperatorPosition != (parser.Position{}) ||
+				branch.DiagnosticOperator != 0 ||
+				branch.DiagnosticItems != 0 {
 				return invalid()
 			}
 			if err := walkList(branch.Statements, arm.Statements, scopes); err != nil {
@@ -188,7 +253,9 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				branch := checked.Arms[i]
 				start := arm.Conditions[0].Start.Offset
 				end := arm.Conditions[len(arm.Conditions)-1].End.Offset
-				if branch.DiagnosticQuery != prefix+d.Source[start:end]+")" || branch.DiagnosticOperator != len(checked.SearchName)+4 || branch.DiagnosticItems != len(prefix)+1 {
+				if branch.DiagnosticQuery != prefix+d.Source[start:end]+")" ||
+					branch.DiagnosticOperator != len(checked.SearchName)+4 ||
+					branch.DiagnosticItems != len(prefix)+1 {
 					return invalid()
 				}
 			}
@@ -201,7 +268,11 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		}
 		for i, instruction := range instructions {
 			raw := &statements[i]
-			if instruction.Syntax != raw || raw.Pos.Offset < 0 || raw.Pos.Offset >= len(d.Source) || raw.Pos.Character <= 0 || !plSourceSpan(d.Source, raw.Expression, raw.ExpressionStart, raw.ExpressionEnd, raw.ExpressionDelimiter) {
+			if instruction.Syntax != raw ||
+				raw.Pos.Offset < 0 ||
+				raw.Pos.Offset >= len(d.Source) ||
+				raw.Pos.Character <= 0 ||
+				!plSourceSpan(d.Source, raw.Expression, raw.ExpressionStart, raw.ExpressionEnd, raw.ExpressionDelimiter) {
 				return invalid()
 			}
 			if (instruction.ReturnNext != nil) != (raw.ReturnNext != nil) {
@@ -228,7 +299,10 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 			if (instruction.While != nil) != (raw.While != nil) {
 				return invalid()
 			}
-			if (instruction.Foreach != nil) != (raw.Foreach != nil) || (instruction.QueryLoop != nil) != (raw.QueryLoop != nil) || (instruction.Loop != nil) != (raw.Loop != nil) || (instruction.Transfer != nil) != (raw.Transfer != nil) {
+			if (instruction.Foreach != nil) != (raw.Foreach != nil) ||
+				(instruction.QueryLoop != nil) != (raw.QueryLoop != nil) ||
+				(instruction.Loop != nil) != (raw.Loop != nil) ||
+				(instruction.Transfer != nil) != (raw.Transfer != nil) {
 				return invalid()
 			}
 			if (instruction.Raise != nil) != (raw.Raise != nil) || (instruction.Assert != nil) != (raw.Assert != nil) {
@@ -241,7 +315,29 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				return invalid()
 			}
 			variants := 0
-			for _, present := range []bool{raw.Transaction != nil, raw.Dynamic != nil, raw.Diagnostics != nil, raw.SQL != nil, raw.Into != nil, raw.IntegerFor != nil, raw.Foreach != nil, raw.Raise != nil, raw.Assert != nil, raw.QueryLoop != nil, raw.Block != nil, raw.Loop != nil, raw.While != nil, raw.Transfer != nil, raw.If != nil, raw.Case != nil, raw.Cursor != nil, raw.Return, raw.ReturnNext != nil, raw.Rethrow, raw.Target != nil} {
+			for _, present := range []bool{
+				raw.Transaction != nil,
+				raw.Dynamic != nil,
+				raw.Diagnostics != nil,
+				raw.SQL != nil,
+				raw.Into != nil,
+				raw.IntegerFor != nil,
+				raw.Foreach != nil,
+				raw.Raise != nil,
+				raw.Assert != nil,
+				raw.QueryLoop != nil,
+				raw.Block != nil,
+				raw.Loop != nil,
+				raw.While != nil,
+				raw.Transfer != nil,
+				raw.If != nil,
+				raw.Case != nil,
+				raw.Cursor != nil,
+				raw.Return,
+				raw.ReturnNext != nil,
+				raw.Rethrow,
+				raw.Target != nil,
+			} {
 				if present {
 					variants++
 				}
@@ -254,7 +350,13 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				value := raw.ReturnNext
 				empty := instruction
 				empty.ReturnNext = nil
-				if !d.ReturnsSet || len(d.OutputFormals) != 0 || instruction.Block != nil || raw.Expression != nil || !emptyPLInstructionPayload(empty) || value.Expression == nil || !plSourceSpan(d.Source, value.Expression, value.Start, value.End, value.Delimiter) {
+				if !d.ReturnsSet ||
+					len(d.OutputFormals) != 0 ||
+					instruction.Block != nil ||
+					raw.Expression != nil ||
+					!emptyPLInstructionPayload(empty) ||
+					value.Expression == nil ||
+					!plSourceSpan(d.Source, value.Expression, value.Start, value.End, value.Delimiter) {
 					return invalid()
 				}
 				checked, err := p.compileReturnNext(value.Expression, scopes)
@@ -264,13 +366,20 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 			case raw.Transaction != nil:
 				empty := instruction
 				empty.Transaction = nil
-				if instruction.Block != nil || raw.Expression != nil || !emptyPLInstructionPayload(empty) || *instruction.Transaction != *raw.Transaction || !parser.ValidPLTransaction(raw.Transaction, raw.Pos) {
+				if instruction.Block != nil ||
+					raw.Expression != nil ||
+					!emptyPLInstructionPayload(empty) ||
+					*instruction.Transaction != *raw.Transaction ||
+					!parser.ValidPLTransaction(raw.Transaction, raw.Pos) {
 					return invalid()
 				}
 			case raw.Dynamic != nil:
 				empty := instruction
 				empty.Dynamic = nil
-				if instruction.Block != nil || raw.Expression != nil || !emptyPLInstructionPayload(empty) || !p.validDynamic(d, raw, instruction.Dynamic, scopes, &diagnostics) {
+				if instruction.Block != nil ||
+					raw.Expression != nil ||
+					!emptyPLInstructionPayload(empty) ||
+					!p.validDynamic(d, raw, instruction.Dynamic, scopes, &diagnostics) {
 					return invalid()
 				}
 			case raw.Diagnostics != nil:
@@ -280,7 +389,12 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				empty := instruction
 				empty.Diagnostics = nil
 				expected, err := p.compileDiagnostics(raw.Diagnostics, scopes)
-				if err != nil || raw.Diagnostics.Pos != raw.Pos || instruction.Block != nil || raw.Expression != nil || !emptyPLInstructionPayload(empty) || !reflect.DeepEqual(expected, instruction.Diagnostics) {
+				if err != nil ||
+					raw.Diagnostics.Pos != raw.Pos ||
+					instruction.Block != nil ||
+					raw.Expression != nil ||
+					!emptyPLInstructionPayload(empty) ||
+					!reflect.DeepEqual(expected, instruction.Diagnostics) {
 					return invalid()
 				}
 				if diagnostics.diagnostics(p, d.Source, raw.Diagnostics, scopes) != nil {
@@ -290,7 +404,13 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				q, checked := raw.SQL, instruction.SQL
 				empty := instruction
 				empty.SQL = nil
-				if checked == nil || checked.Query != q.Query || checked.Kind != q.Kind || instruction.Block != nil || raw.Expression != nil || !emptyPLInstructionPayload(empty) || !validPLSQLSource(d.Source, raw.Pos, q) {
+				if checked == nil ||
+					checked.Query != q.Query ||
+					checked.Kind != q.Kind ||
+					instruction.Block != nil ||
+					raw.Expression != nil ||
+					!emptyPLInstructionPayload(empty) ||
+					!validPLSQLSource(d.Source, raw.Pos, q) {
 					return invalid()
 				}
 				if diagnostics.expression(p, d.Source, q.Start, q.End, scopes) != nil {
@@ -301,7 +421,14 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				empty := instruction
 				empty.Into = nil
 				position, supported := plQueryLoopPosition(q.Query)
-				if !supported || checked == nil || checked.Query != q.Query || checked.Strict != q.Strict || instruction.Block != nil || !emptyPLInstructionPayload(empty) || raw.Expression != nil || !validPLIntoSource(d.Source, q, position) {
+				if !supported ||
+					checked == nil ||
+					checked.Query != q.Query ||
+					checked.Strict != q.Strict ||
+					instruction.Block != nil ||
+					!emptyPLInstructionPayload(empty) ||
+					raw.Expression != nil ||
+					!validPLIntoSource(d.Source, q, position) {
 					return invalid()
 				}
 				expected, err := p.compileInto(q, scopes)
@@ -350,7 +477,18 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				q, checked := raw.IntegerFor, instruction.IntegerFor
 				empty := instruction
 				empty.IntegerFor = nil
-				if checked == nil || instruction.Block != nil || !emptyPLInstructionPayload(empty) || raw.Expression != nil || len(q.Targets) != 1 || q.Targets[0] == nil || len(q.TargetCommas) != 0 || q.Body == nil || !q.Body.IsLoop || checked.Reverse != q.Reverse || slot >= len(p.Variables) || checked.Counter != slot {
+				if checked == nil ||
+					instruction.Block != nil ||
+					!emptyPLInstructionPayload(empty) ||
+					raw.Expression != nil ||
+					len(q.Targets) != 1 ||
+					q.Targets[0] == nil ||
+					len(q.TargetCommas) != 0 ||
+					q.Body == nil ||
+					!q.Body.IsLoop ||
+					checked.Reverse != q.Reverse ||
+					slot >= len(p.Variables) ||
+					checked.Counter != slot {
 					return invalid()
 				}
 				name, err := p.integerForName(q.Targets[0], q.Lower.Start, scopes)
@@ -359,7 +497,9 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				}
 				for i, operand := range []parser.PLExpression{q.Lower, q.Upper, q.Step} {
 					checkedQuery := []*parser.Select{checked.Lower, checked.Upper, checked.Step}[i]
-					if i < 2 && operand.Expression == nil || !plSourceSpan(d.Source, operand.Expression, operand.Start, operand.End, operand.Delimiter) || !query(checkedQuery, operand.Expression, operand.Alias) {
+					if i < 2 && operand.Expression == nil ||
+						!plSourceSpan(d.Source, operand.Expression, operand.Start, operand.End, operand.Delimiter) ||
+						!query(checkedQuery, operand.Expression, operand.Alias) {
 						return invalid()
 					}
 				}
@@ -367,7 +507,16 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 					return invalid()
 				}
 				v := p.Variables[slot]
-				if v.Name != name || v.Role != PLIntegerForSlot || v.Record || v.Constant || v.NotNull || v.Cursor != nil || v.InheritInputCollation || !v.Usage.Valid() || v.Usage.Type.ID() != sqltype.Int4 || v.Usage != v.Usage.Type.Usage() {
+				if v.Name != name ||
+					v.Role != PLIntegerForSlot ||
+					v.Record ||
+					v.Constant ||
+					v.NotNull ||
+					v.Cursor != nil ||
+					v.InheritInputCollation ||
+					!v.Usage.Valid() ||
+					v.Usage.Type.ID() != sqltype.Int4 ||
+					v.Usage != v.Usage.Type.Usage() {
 					return invalid()
 				}
 				counter := slot
@@ -395,14 +544,32 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				q := raw.QueryLoop
 				checked := instruction.QueryLoop
 				position, supported := plQueryLoopPosition(q.Query)
-				if q.Target == nil || checked == nil || !supported || !plSourceRange(d.Source, position, q.Start, q.End, q.Delimiter) || q.Delimiter.Offset+4 > len(d.Source) || !strings.EqualFold(d.Source[q.Delimiter.Offset:q.Delimiter.Offset+4], "loop") || q.Body == nil || !q.Body.IsLoop || checked.Query != q.Query || instruction.Query != nil || instruction.Block != nil || instruction.Cursor != nil || instruction.If != nil || instruction.Case != nil || instruction.Target.Slot != 0 || len(instruction.Target.Steps) != 0 || raw.Expression != nil {
+				if q.Target == nil ||
+					checked == nil ||
+					!supported ||
+					!plSourceRange(d.Source, position, q.Start, q.End, q.Delimiter) ||
+					q.Delimiter.Offset+4 > len(d.Source) ||
+					!strings.EqualFold(d.Source[q.Delimiter.Offset:q.Delimiter.Offset+4], "loop") ||
+					q.Body == nil ||
+					!q.Body.IsLoop ||
+					checked.Query != q.Query ||
+					instruction.Query != nil ||
+					instruction.Block != nil ||
+					instruction.Cursor != nil ||
+					instruction.If != nil ||
+					instruction.Case != nil ||
+					instruction.Target.Slot != 0 ||
+					len(instruction.Target.Steps) != 0 ||
+					raw.Expression != nil {
 					return invalid()
 				}
 				target, err := p.queryLoopTarget(q.Target, scopes)
 				if err != nil || checked.Target.Slot != target.Slot || len(checked.Target.Steps) != 0 {
 					return invalid()
 				}
-				if diagnostics.expression(p, d.Source, q.Target.SourcePosition(), q.Start, scopes) != nil || diagnostics.expression(p, d.Source, q.Start, q.End, scopes) != nil || walk(checked.Body, q.Body, scopes) != nil {
+				if diagnostics.expression(p, d.Source, q.Target.SourcePosition(), q.Start, scopes) != nil ||
+					diagnostics.expression(p, d.Source, q.Start, q.End, scopes) != nil ||
+					walk(checked.Body, q.Body, scopes) != nil {
 					return invalid()
 				}
 			case raw.While != nil:
@@ -421,16 +588,40 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 					return invalid()
 				}
 			case raw.Loop != nil:
-				if !raw.Loop.IsLoop || instruction.Block != nil || instruction.Query != nil || instruction.If != nil || instruction.Case != nil || instruction.Cursor != nil || instruction.Target.Slot != 0 || len(instruction.Target.Steps) != 0 || raw.Expression != nil || walk(instruction.Loop, raw.Loop, scopes) != nil {
+				if !raw.Loop.IsLoop ||
+					instruction.Block != nil ||
+					instruction.Query != nil ||
+					instruction.If != nil ||
+					instruction.Case != nil ||
+					instruction.Cursor != nil ||
+					instruction.Target.Slot != 0 ||
+					len(instruction.Target.Steps) != 0 ||
+					raw.Expression != nil ||
+					walk(instruction.Loop, raw.Loop, scopes) != nil {
 					return invalid()
 				}
 			case raw.Transfer != nil:
 				target, err := resolvePLControl(raw.Transfer, raw.Pos, scopes)
-				if err != nil || target != instruction.Transfer || instruction.Block != nil || instruction.If != nil || instruction.Case != nil || instruction.Cursor != nil || instruction.Target.Slot != 0 || len(instruction.Target.Steps) != 0 || !query(instruction.Query, raw.Expression, raw.Transfer.Alias) {
+				if err != nil ||
+					target != instruction.Transfer ||
+					instruction.Block != nil ||
+					instruction.If != nil ||
+					instruction.Case != nil ||
+					instruction.Cursor != nil ||
+					instruction.Target.Slot != 0 ||
+					len(instruction.Target.Steps) != 0 ||
+					!query(instruction.Query, raw.Expression, raw.Transfer.Alias) {
 					return invalid()
 				}
 			case raw.Cursor != nil:
-				if instruction.Block != nil || instruction.If != nil || instruction.Case != nil || instruction.Query != nil || instruction.Cursor == nil || instruction.Target.Slot != 0 || len(instruction.Target.Steps) != 0 || raw.Expression != nil {
+				if instruction.Block != nil ||
+					instruction.If != nil ||
+					instruction.Case != nil ||
+					instruction.Query != nil ||
+					instruction.Cursor == nil ||
+					instruction.Target.Slot != 0 ||
+					len(instruction.Target.Steps) != 0 ||
+					raw.Expression != nil {
 					return invalid()
 				}
 				if !p.validCursorInstruction(raw.Cursor, instruction.Cursor, scopes) {
@@ -450,11 +641,31 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 						return invalid()
 					}
 					loop := instruction.Cursor.Loop
-					if slot >= len(p.Variables) || instruction.Cursor.LoopSlot != slot || loop == nil || loop.FunctionScope || loop.Syntax != nil || loop.Label != "" || len(loop.Declarations) != 0 || len(loop.Statements) != 1 || loop.Statements[0].Syntax != nil || !emptyPLInstructionPayload(loop.Statements[0]) || len(loop.Bindings) != 1 || loop.Bindings[raw.Cursor.LoopName.Text] != slot || loop.HandlerScope != nil || len(loop.Handlers) != 0 {
+					if slot >= len(p.Variables) ||
+						instruction.Cursor.LoopSlot != slot ||
+						loop == nil ||
+						loop.FunctionScope ||
+						loop.Syntax != nil ||
+						loop.Label != "" ||
+						len(loop.Declarations) != 0 ||
+						len(loop.Statements) != 1 ||
+						loop.Statements[0].Syntax != nil ||
+						!emptyPLInstructionPayload(loop.Statements[0]) ||
+						len(loop.Bindings) != 1 ||
+						loop.Bindings[raw.Cursor.LoopName.Text] != slot ||
+						loop.HandlerScope != nil ||
+						len(loop.Handlers) != 0 {
 						return invalid()
 					}
 					v := p.Variables[slot]
-					if v.Name != raw.Cursor.LoopName.Text || !v.Record || v.Role != plLoopRecordSlot || v.Usage != (sqltype.Usage{}) || v.Constant || v.NotNull || v.Cursor != nil || v.InheritInputCollation {
+					if v.Name != raw.Cursor.LoopName.Text ||
+						!v.Record ||
+						v.Role != plLoopRecordSlot ||
+						v.Usage != (sqltype.Usage{}) ||
+						v.Constant ||
+						v.NotNull ||
+						v.Cursor != nil ||
+						v.InheritInputCollation {
 						return invalid()
 					}
 					slot++
@@ -469,7 +680,12 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 					return invalid()
 				}
 			case raw.If != nil || raw.Case != nil:
-				if instruction.Query != nil || instruction.Block != nil || instruction.Cursor != nil || instruction.Target.Slot != 0 || len(instruction.Target.Steps) != 0 || raw.Expression != nil {
+				if instruction.Query != nil ||
+					instruction.Block != nil ||
+					instruction.Cursor != nil ||
+					instruction.Target.Slot != 0 ||
+					len(instruction.Target.Steps) != 0 ||
+					raw.Expression != nil {
 					return invalid()
 				}
 				checked, conditional := instruction.If, raw.If
@@ -494,7 +710,12 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 				}
 				if !raw.Return {
 					target, err := p.ResolveTarget(raw.Target, scopes)
-					if err != nil || target.Slot < 0 || target.Slot >= len(p.Variables) || target.Slot != instruction.Target.Slot || !slices.EqualFunc(target.Steps, instruction.Target.Steps, samePLTargetStep) || p.Variables[target.Slot].Constant {
+					if err != nil ||
+						target.Slot < 0 ||
+						target.Slot >= len(p.Variables) ||
+						target.Slot != instruction.Target.Slot ||
+						!slices.EqualFunc(target.Steps, instruction.Target.Steps, samePLTargetStep) ||
+						p.Variables[target.Slot].Constant {
 						return invalid()
 					}
 				}
@@ -503,7 +724,8 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 						return invalid()
 					}
 					policy := PLReturnPolicy(d.Result, len(d.OutputFormals), p.Procedure)
-					if raw.Expression != nil && (policy.Code != "" || d.ReturnsSet) || raw.Expression == nil && !d.ReturnsSet && !p.Procedure && !d.Void() && d.Invocation != EventTriggerInvocation && len(d.OutputFormals) == 0 {
+					if raw.Expression != nil && (policy.Code != "" || d.ReturnsSet) ||
+						raw.Expression == nil && !d.ReturnsSet && !p.Procedure && !d.Void() && d.Invocation != EventTriggerInvocation && len(d.OutputFormals) == 0 {
 						return invalid()
 					}
 				}
@@ -515,7 +737,12 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 		if block == nil || raw == nil || block.FunctionScope || block.Syntax != raw || block.Label != raw.Label.Text || len(block.Statements) != len(raw.Statements) {
 			return invalid()
 		}
-		if block.Control == nil || controls[block.Control] || block.Control.ID != nextControl || block.Control.Loop != raw.IsLoop || raw.EndLabel.Text != "" && raw.EndLabel.Text != raw.Label.Text || raw.IsLoop && (len(raw.Declarations) != 0 || len(raw.Handlers) != 0) {
+		if block.Control == nil ||
+			controls[block.Control] ||
+			block.Control.ID != nextControl ||
+			block.Control.Loop != raw.IsLoop ||
+			raw.EndLabel.Text != "" && raw.EndLabel.Text != raw.Label.Text ||
+			raw.IsLoop && (len(raw.Declarations) != 0 || len(raw.Handlers) != 0) {
 			return invalid()
 		}
 		controls[block.Control] = true
@@ -546,7 +773,17 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 			}
 			initializer := block.Declarations[initial]
 			v := p.Variables[slot]
-			if initializer.Slot != slot || initializer.Start != decl.DefaultStart || initializer.End != decl.DefaultEnd || initializer.Delimiter != decl.DefaultDelimiter || block.Bindings[decl.Name.Text] != slot || v.Name != decl.Name.Text || v.Role != PLOrdinarySlot || v.Constant != decl.Constant || v.NotNull != decl.NotNull || !reflect.DeepEqual(initializer.Expression, decl.Default) || !query(initializer.Query, decl.Default) {
+			if initializer.Slot != slot ||
+				initializer.Start != decl.DefaultStart ||
+				initializer.End != decl.DefaultEnd ||
+				initializer.Delimiter != decl.DefaultDelimiter ||
+				block.Bindings[decl.Name.Text] != slot ||
+				v.Name != decl.Name.Text ||
+				v.Role != PLOrdinarySlot ||
+				v.Constant != decl.Constant ||
+				v.NotNull != decl.NotNull ||
+				!reflect.DeepEqual(initializer.Expression, decl.Default) ||
+				!query(initializer.Query, decl.Default) {
 				return invalid()
 			}
 			if !plSourceSpan(d.Source, decl.Default, decl.DefaultStart, decl.DefaultEnd, decl.DefaultDelimiter) {
@@ -564,7 +801,16 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 			}
 			if decl.Cursor != nil {
 				recipe := v.Cursor
-				if decl.Collation != nil || recipe == nil || recipe.Syntax != decl.Cursor || recipe.Slot != slot || v.Record || v.Usage.Type == nil || v.Usage.Type.ID() != sqltype.Refcursor || v.InheritInputCollation || len(recipe.Arguments) != len(decl.Cursor.Arguments) || len(recipe.Scopes) != len(scopes)+1 {
+				if decl.Collation != nil ||
+					recipe == nil ||
+					recipe.Syntax != decl.Cursor ||
+					recipe.Slot != slot ||
+					v.Record ||
+					v.Usage.Type == nil ||
+					v.Usage.Type.ID() != sqltype.Refcursor ||
+					v.InheritInputCollation ||
+					len(recipe.Arguments) != len(decl.Cursor.Arguments) ||
+					len(recipe.Scopes) != len(scopes)+1 {
 					return invalid()
 				}
 				if !plQuerySpan(d.Source, decl.Cursor.Query, decl.Cursor.QueryStart, decl.Cursor.QueryEnd, decl.Cursor.QueryDelimiter) {
@@ -595,7 +841,16 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 							inherit = p.Variables[source].InheritInputCollation
 						}
 					}
-					if arg.Collation != nil || !ok || bound != slot || argument.Name != arg.Name.Text || argument.Role != plCursorArgumentSlot || argument.Record || argument.Constant || argument.NotNull || argument.Cursor != nil || argument.InheritInputCollation != inherit {
+					if arg.Collation != nil ||
+						!ok ||
+						bound != slot ||
+						argument.Name != arg.Name.Text ||
+						argument.Role != plCursorArgumentSlot ||
+						argument.Record ||
+						argument.Constant ||
+						argument.NotNull ||
+						argument.Cursor != nil ||
+						argument.InheritInputCollation != inherit {
 						return invalid()
 					}
 					if _, exists := argumentVisible.Bindings[arg.Name.Text]; exists {
@@ -651,7 +906,16 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 			return nil
 		}
 		scope := block.HandlerScope
-		if scope == nil || scope.Control != nil || scope.FunctionScope || scope.Syntax != nil || scope.Label != "" || len(scope.Bindings) != 2 || len(scope.Declarations) != 0 || len(scope.Statements) != 0 || len(scope.Handlers) != 0 || scope.HandlerScope != nil {
+		if scope == nil ||
+			scope.Control != nil ||
+			scope.FunctionScope ||
+			scope.Syntax != nil ||
+			scope.Label != "" ||
+			len(scope.Bindings) != 2 ||
+			len(scope.Declarations) != 0 ||
+			len(scope.Statements) != 0 ||
+			len(scope.Handlers) != 0 ||
+			scope.HandlerScope != nil {
 			return invalid()
 		}
 		for _, name := range []string{"sqlstate", "sqlerrm"} {
@@ -660,7 +924,17 @@ func (p *PLProgram) ValidateDefinition(d *Definition) error {
 			}
 			v := p.Variables[slot]
 			bound, found := scope.Bindings[name]
-			if !found || bound != slot || v.Name != name || !v.Constant || v.Record || v.NotNull || v.InheritInputCollation || v.Role != PLOrdinarySlot || v.Cursor != nil || !v.Usage.Valid() || v.Usage.Type.ID() != sqltype.Text {
+			if !found ||
+				bound != slot ||
+				v.Name != name ||
+				!v.Constant ||
+				v.Record ||
+				v.NotNull ||
+				v.InheritInputCollation ||
+				v.Role != PLOrdinarySlot ||
+				v.Cursor != nil ||
+				!v.Usage.Valid() ||
+				v.Usage.Type.ID() != sqltype.Text {
 				return invalid()
 			}
 			slot++
@@ -734,7 +1008,13 @@ func plSourceSpan(source string, raw parser.Expr, start, end, delimiter parser.P
 }
 
 func plSourceRange(source string, position, start, end, delimiter parser.Position) bool {
-	if start.Character <= 0 || end.Character < start.Character || delimiter.Character < end.Character || start.Offset < 0 || start.Offset >= end.Offset || end.Offset > delimiter.Offset || delimiter.Offset > len(source) {
+	if start.Character <= 0 ||
+		end.Character < start.Character ||
+		delimiter.Character < end.Character ||
+		start.Offset < 0 ||
+		start.Offset >= end.Offset ||
+		end.Offset > delimiter.Offset ||
+		delimiter.Offset > len(source) {
 		return false
 	}
 	if position.Offset < start.Offset || position.Offset >= end.Offset {
@@ -762,7 +1042,17 @@ func samePLTargetStep(a, b parser.TargetStep) bool {
 }
 
 func samePLScope(a, b *PLBlock) bool {
-	return a != nil && b != nil && a.Control == nil && a.Label == b.Label && a.FunctionScope == b.FunctionScope && a.Syntax == nil && len(a.Declarations) == 0 && len(a.Statements) == 0 && a.HandlerScope == nil && len(a.Handlers) == 0 && maps.Equal(a.Bindings, b.Bindings)
+	return a != nil &&
+		b != nil &&
+		a.Control == nil &&
+		a.Label == b.Label &&
+		a.FunctionScope == b.FunctionScope &&
+		a.Syntax == nil &&
+		len(a.Declarations) == 0 &&
+		len(a.Statements) == 0 &&
+		a.HandlerScope == nil &&
+		len(a.Handlers) == 0 &&
+		maps.Equal(a.Bindings, b.Bindings)
 }
 
 // SameLayout excludes typed Usage, which the caller compares through its mapping
@@ -771,7 +1061,15 @@ func (p *PLProgram) SameLayout(other *PLProgram) bool {
 	if p == nil || other == nil {
 		return p == other
 	}
-	if p.FormalCount != other.FormalCount || p.FoundSlot != other.FoundSlot || p.SearchCount != other.SearchCount || p.Invocation != other.Invocation || p.Function != other.Function || p.Procedure != other.Procedure || p.Source != other.Source || len(p.Variables) != len(other.Variables) || !reflect.DeepEqual(p.Root, other.Root) {
+	if p.FormalCount != other.FormalCount ||
+		p.FoundSlot != other.FoundSlot ||
+		p.SearchCount != other.SearchCount ||
+		p.Invocation != other.Invocation ||
+		p.Function != other.Function ||
+		p.Procedure != other.Procedure ||
+		p.Source != other.Source ||
+		len(p.Variables) != len(other.Variables) ||
+		!reflect.DeepEqual(p.Root, other.Root) {
 		return false
 	}
 	for i, v := range p.Variables {
@@ -835,7 +1133,11 @@ func (p *PLProgram) validCursorInstruction(raw *parser.PLCursorStatement, in *PL
 		return raw.Action != parser.PLForCursor && !raw.HasArguments && len(in.Arguments) == 0 && in.ArgumentQuery == nil && (raw.Query != nil || raw.Command != nil)
 	}
 	recipe := v.Cursor
-	if raw.Query != nil || raw.Command != nil || len(in.Arguments) != len(recipe.Arguments) || len(raw.Arguments) != len(recipe.Arguments) || raw.HasArguments != (len(recipe.Arguments) > 0) {
+	if raw.Query != nil ||
+		raw.Command != nil ||
+		len(in.Arguments) != len(recipe.Arguments) ||
+		len(raw.Arguments) != len(recipe.Arguments) ||
+		raw.HasArguments != (len(recipe.Arguments) > 0) {
 		return false
 	}
 	for j, slot := range recipe.Arguments {
@@ -848,7 +1150,14 @@ func (p *PLProgram) validCursorInstruction(raw *parser.PLCursorStatement, in *PL
 			if !matches {
 				continue
 			}
-			if found || in.Arguments[j].Slot != slot || in.Arguments[j].Scope != nil || in.Arguments[j].Query != nil || in.Arguments[j].Start != actual.Start || in.Arguments[j].End != actual.End || in.Arguments[j].Delimiter != actual.Delimiter || !reflect.DeepEqual(in.Arguments[j].Expression, actual.Expression) {
+			if found ||
+				in.Arguments[j].Slot != slot ||
+				in.Arguments[j].Scope != nil ||
+				in.Arguments[j].Query != nil ||
+				in.Arguments[j].Start != actual.Start ||
+				in.Arguments[j].End != actual.End ||
+				in.Arguments[j].Delimiter != actual.Delimiter ||
+				!reflect.DeepEqual(in.Arguments[j].Expression, actual.Expression) {
 				return false
 			}
 			found = true
@@ -857,9 +1166,29 @@ func (p *PLProgram) validCursorInstruction(raw *parser.PLCursorStatement, in *PL
 			return false
 		}
 	}
-	return reflect.DeepEqual(in.ArgumentQuery, p.cursorArgumentQuery(in.Arguments, raw.Arguments)) && (in.ArgumentQuery == nil || plPrivateReferences(in.ArgumentQuery, ""))
+	return reflect.DeepEqual(in.ArgumentQuery, p.cursorArgumentQuery(in.Arguments, raw.Arguments)) &&
+		(in.ArgumentQuery == nil || plPrivateReferences(in.ArgumentQuery, ""))
 }
 
 func emptyPLInstructionPayload(in PLInstruction) bool {
-	return in.ReturnNext == nil && in.Transaction == nil && in.Dynamic == nil && in.Diagnostics == nil && in.SQL == nil && in.Into == nil && in.IntegerFor == nil && in.Foreach == nil && in.Raise == nil && in.Assert == nil && in.QueryLoop == nil && in.Query == nil && in.Cursor == nil && in.If == nil && in.Case == nil && in.Loop == nil && in.While == nil && in.Transfer == nil && in.Target.Slot == 0 && len(in.Target.Steps) == 0
+	return in.ReturnNext == nil &&
+		in.Transaction == nil &&
+		in.Dynamic == nil &&
+		in.Diagnostics == nil &&
+		in.SQL == nil &&
+		in.Into == nil &&
+		in.IntegerFor == nil &&
+		in.Foreach == nil &&
+		in.Raise == nil &&
+		in.Assert == nil &&
+		in.QueryLoop == nil &&
+		in.Query == nil &&
+		in.Cursor == nil &&
+		in.If == nil &&
+		in.Case == nil &&
+		in.Loop == nil &&
+		in.While == nil &&
+		in.Transfer == nil &&
+		in.Target.Slot == 0 &&
+		len(in.Target.Steps) == 0
 }

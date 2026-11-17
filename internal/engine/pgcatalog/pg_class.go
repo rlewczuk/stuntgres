@@ -21,11 +21,64 @@ func CatalogHasIndexes(oid ids.OID) bool {
 	switch oid {
 	case 3596: // REL_18_6 pg_seclabel_object_index; no native physical index.
 		return true
-	case TypeOID, 1213, ShdependOID, 1249, 1255, 1259, ids.RoleClassID, AuthMembersOID, 1262, 2224, 2396, 2600, AMOID, 2602, 2604, 2605, 2606, 2607,
-		ids.PolicyClassID, ids.TriggerClassID, ShseclabelOID,
-		2608, 2609, 2610, 2611, 2612, 2613, 2615, 2616, 2617, 2618, 2964, 3079, 3456, 3501, pgRangeOID, TransformOID, 3600, TSParserOID, TSConfigOID, 3764, ids.ParameterClassID, 826:
+	case TypeOID,
+		1213,
+		ShdependOID,
+		1249,
+		1255,
+		1259,
+		ids.RoleClassID,
+		AuthMembersOID,
+		1262,
+		2224,
+		2396,
+		2600,
+		AMOID,
+		2602,
+		2604,
+		2605,
+		2606,
+		2607,
+		ids.PolicyClassID,
+		ids.TriggerClassID,
+		ShseclabelOID,
+		2608,
+		2609,
+		2610,
+		2611,
+		2612,
+		2613,
+		2615,
+		2616,
+		2617,
+		2618,
+		2964,
+		3079,
+		3456,
+		3501,
+		pgRangeOID,
+		TransformOID,
+		3600,
+		TSParserOID,
+		TSConfigOID,
+		3764,
+		ids.ParameterClassID,
+		826:
 		return true
-	case ids.ForeignWrapperClassID, ids.ForeignServerClassID, ids.ForeignTableClassID, PartitionedTableOID, TSConfigMapOID, StatisticExtOID, StatisticExtDataOID, ReplicationOriginOID, SubscriptionOID, SubscriptionRelOID, PublicationOID, PublicationNamespaceOID, PublicationRelationOID, 3394:
+	case ids.ForeignWrapperClassID,
+		ids.ForeignServerClassID,
+		ids.ForeignTableClassID,
+		PartitionedTableOID,
+		TSConfigMapOID,
+		StatisticExtOID,
+		StatisticExtDataOID,
+		ReplicationOriginOID,
+		SubscriptionOID,
+		SubscriptionRelOID,
+		PublicationOID,
+		PublicationNamespaceOID,
+		PublicationRelationOID,
+		3394:
 		return true
 	}
 	return false
@@ -174,8 +227,17 @@ func classRow(in Input, relation *catalog.Relation, hasTriggers bool) ([]sqltype
 		}
 		options = checked(sqltype.OwnedArrayValue(options.Type(), []sqltype.ArrayDimension{{Lower: 1, Length: int32(len(elements))}}, elements))
 	}
-	if relation.RelationKind == catalog.CatalogRelation && relation.VirtualView && relation.Namespace().ObjectID == ids.PGCatalogNamespaceOID && (relation.Address().ObjectID == StatsOID || relation.Address().ObjectID == StatsExtOID || relation.Address().ObjectID == StatsExtExprsOID) {
-		options = checked(sqltype.OwnedArrayValue(options.Type(), []sqltype.ArrayDimension{{Lower: 1, Length: 1}}, []sqltype.Value{sqltype.String(options.Type().Element(), "security_barrier=true")}))
+	if relation.RelationKind == catalog.CatalogRelation &&
+		relation.VirtualView &&
+		relation.Namespace().ObjectID == ids.PGCatalogNamespaceOID &&
+		(relation.Address().ObjectID == StatsOID || relation.Address().ObjectID == StatsExtOID || relation.Address().ObjectID == StatsExtExprsOID) {
+		options = checked(
+			sqltype.OwnedArrayValue(
+				options.Type(),
+				[]sqltype.ArrayDimension{{Lower: 1, Length: 1}},
+				[]sqltype.Value{sqltype.String(options.Type().Element(), "security_barrier=true")},
+			),
+		)
 	}
 	if len(relation.StorageOptions.Base) != 0 {
 		elements := make([]sqltype.Value, len(relation.StorageOptions.Base))
@@ -193,15 +255,40 @@ func classRow(in Input, relation *catalog.Relation, hasTriggers bool) ([]sqltype
 		bound = checked(sqltype.Tree(bound.Type(), partitionBoundTree{membership: relation.Membership, keys: parent.Partition.Keys}))
 	}
 	row := []sqltype.Value{
-		oid(0, uint32(relation.Address().ObjectID)), text(1, relation.Name()), oid(2, uint32(relation.Namespace().ObjectID)),
-		oid(3, uint32(relation.RowType)), oid(4, uint32(relation.OfType.ObjectID)), oid(5, uint32(relation.Owner.ID())),
-		oid(6, method), oid(7, uint32(relation.EffectiveStorageLocator(view))), oid(8, tablespace), integer(9, pages), checked(sqltype.Float(source.Columns[10].Usage.Type, tuples)),
-		integer(11, allVisible), integer(12, allFrozen), oid(13, 0), boolean(14, relation.History.HasIndexes), boolean(15, shared),
-		text(16, ClassPersistence(view, relation)), text(17, kind), integer(18, int64(relation.ColumnMeta.HighWater)), integer(19, int64(len(relation.Constraints.Check))),
-		boolean(20, relation.HasRules() || relation.View != nil || relation.RelationKind == catalog.CatalogRelation && kind == "v"), boolean(21, hasTriggers), boolean(22, relation.History.HasSubclasses),
-		boolean(23, relation.Security.RLSEnabled), boolean(24, relation.Security.RLSForced), boolean(25, relation.RelationKind != catalog.MaterializedViewRelation || relation.Populated),
-		text(26, replica), boolean(27, relation.Membership != nil || relation.SQLIndex != nil && relation.SQLIndex.PartitionParent != (ids.ObjectAddress{})), oid(28, 0),
-		checked(sqltype.XIDValue(source.Columns[29].Usage.Type, frozenXID)), checked(sqltype.XIDValue(source.Columns[30].Usage.Type, 0)), acl, options, bound,
+		oid(0, uint32(relation.Address().ObjectID)),
+		text(1, relation.Name()),
+		oid(2, uint32(relation.Namespace().ObjectID)),
+		oid(3, uint32(relation.RowType)),
+		oid(4, uint32(relation.OfType.ObjectID)),
+		oid(5, uint32(relation.Owner.ID())),
+		oid(6, method),
+		oid(7, uint32(relation.EffectiveStorageLocator(view))),
+		oid(8, tablespace),
+		integer(9, pages),
+		checked(sqltype.Float(source.Columns[10].Usage.Type, tuples)),
+		integer(11, allVisible),
+		integer(12, allFrozen),
+		oid(13, 0),
+		boolean(14, relation.History.HasIndexes),
+		boolean(15, shared),
+		text(16, ClassPersistence(view, relation)),
+		text(17, kind),
+		integer(18, int64(relation.ColumnMeta.HighWater)),
+		integer(19, int64(len(relation.Constraints.Check))),
+		boolean(20, relation.HasRules() || relation.View != nil || relation.RelationKind == catalog.CatalogRelation && kind == "v"),
+		boolean(21, hasTriggers),
+		boolean(22, relation.History.HasSubclasses),
+		boolean(23, relation.Security.RLSEnabled),
+		boolean(24, relation.Security.RLSForced),
+		boolean(25, relation.RelationKind != catalog.MaterializedViewRelation || relation.Populated),
+		text(26, replica),
+		boolean(27, relation.Membership != nil || relation.SQLIndex != nil && relation.SQLIndex.PartitionParent != (ids.ObjectAddress{})),
+		oid(28, 0),
+		checked(sqltype.XIDValue(source.Columns[29].Usage.Type, frozenXID)),
+		checked(sqltype.XIDValue(source.Columns[30].Usage.Type, 0)),
+		acl,
+		options,
+		bound,
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

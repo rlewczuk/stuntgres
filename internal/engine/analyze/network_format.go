@@ -63,7 +63,9 @@ func (b *Binder) bindNetworkFormat(raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	formal := sqltype.Inet
-	if (kind == sqltype.NetworkAbbrev || kind == sqltype.NetworkSetMasklen) && operands[0].Usage.Type != nil && operands[0].Usage.Type.BaseType() == b.Type(sqltype.Cidr) {
+	if (kind == sqltype.NetworkAbbrev || kind == sqltype.NetworkSetMasklen) &&
+		operands[0].Usage.Type != nil &&
+		operands[0].Usage.Type.BaseType() == b.Type(sqltype.Cidr) {
 		formal = sqltype.Cidr
 	}
 	var args [2]expr.Expr
@@ -81,7 +83,12 @@ func (b *Binder) bindNetworkFormat(raw parser.FunctionExpr) (expr.Expr, error) {
 		formals[i] = argumentType
 		properties = expr.MergeProperties(properties, args[i].Properties())
 	}
-	info, err := b.builtinRoutineInfo(b.Info(b.Type(kind.ResultFor(formal)).Usage(), raw.Pos, properties), functions.NetworkRoutineProvider, name, formals[:kind.Arity()]...)
+	info, err := b.builtinRoutineInfo(
+		b.Info(b.Type(kind.ResultFor(formal)).Usage(), raw.Pos, properties),
+		functions.NetworkRoutineProvider,
+		name,
+		formals[:kind.Arity()]...,
+	)
 	if err != nil {
 		return nil, err
 	}

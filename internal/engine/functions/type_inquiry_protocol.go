@@ -29,7 +29,11 @@ func (n TypeInquiry) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, e
 		type sourceCarrier interface{ UnknownInputSource() *expr.UnknownInput }
 		accepted, ok := n.unknown.transport.(sourceCarrier)
 		candidate, candidateOK := children[0].(sourceCarrier)
-		if !ok || !candidateOK || candidate.UnknownInputSource() == nil || accepted.UnknownInputSource() == nil || !expr.SameTransparentInputCasts(candidate.UnknownInputSource().Chain, accepted.UnknownInputSource().Chain) {
+		if !ok ||
+			!candidateOK ||
+			candidate.UnknownInputSource() == nil ||
+			accepted.UnknownInputSource() == nil ||
+			!expr.SameTransparentInputCasts(candidate.UnknownInputSource().Chain, accepted.UnknownInputSource().Chain) {
 			return nil, fmt.Errorf("stuntgres: changed unknown type inquiry chain generation")
 		}
 	}
@@ -126,10 +130,17 @@ func (n TypeInquiry) ClosedDefault(closed func(expr.Expr) bool) bool {
 }
 func (n TypeInquiry) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(TypeInquiry)
-	if !ok || n.Kind != o.Kind || n.logical != o.logical || n.result != o.result || n.routine != o.routine || n.stringIO != o.stringIO || (n.unknown == nil) != (o.unknown == nil) {
+	if !ok ||
+		n.Kind != o.Kind ||
+		n.logical != o.logical ||
+		n.result != o.result ||
+		n.routine != o.routine ||
+		n.stringIO != o.stringIO ||
+		(n.unknown == nil) != (o.unknown == nil) {
 		return false
 	}
-	if n.unknown != nil && (n.unknown.raw.Value.Kind != o.unknown.raw.Value.Kind || n.unknown.raw.Value.Text != o.unknown.raw.Value.Text || n.unknown.castType != o.unknown.castType) {
+	if n.unknown != nil &&
+		(n.unknown.raw.Value.Kind != o.unknown.raw.Value.Kind || n.unknown.raw.Value.Text != o.unknown.raw.Value.Text || n.unknown.castType != o.unknown.castType) {
 		return false
 	}
 	return sameChildren(n.Args, o.Args, same)
@@ -211,7 +222,10 @@ func (n TypeInquiry) Validate() error {
 		}
 	} else if n.unknown != nil {
 		kind := n.unknown.raw.Value.Kind
-		if n.logical != sqltype.Unknown || (kind != parser.StringValue && kind != parser.NullValue) || n.Args[0].ResultUsage().Type.ID() != sqltype.Text || !reflect.DeepEqual(n.Args[0], n.unknown.transport) {
+		if n.logical != sqltype.Unknown ||
+			(kind != parser.StringValue && kind != parser.NullValue) ||
+			n.Args[0].ResultUsage().Type.ID() != sqltype.Text ||
+			!reflect.DeepEqual(n.Args[0], n.unknown.transport) {
 			return fmt.Errorf("stuntgres: invalid stored unknown type inquiry witness")
 		}
 		carrier, ok := n.Args[0].(interface{ UnknownInputSource() *expr.UnknownInput })
@@ -219,7 +233,10 @@ func (n TypeInquiry) Validate() error {
 			return fmt.Errorf("stuntgres: missing stored unknown type inquiry source")
 		}
 		source := carrier.UnknownInputSource()
-		if source == nil || !reflect.DeepEqual(source.Literal, n.unknown.raw) || !reflect.DeepEqual(source.Source, n.unknown.source) || source.CastType != n.unknown.castType {
+		if source == nil ||
+			!reflect.DeepEqual(source.Literal, n.unknown.raw) ||
+			!reflect.DeepEqual(source.Source, n.unknown.source) ||
+			source.CastType != n.unknown.castType {
 			return fmt.Errorf("stuntgres: changed stored unknown type inquiry provenance")
 		}
 		if err := source.ValidateProvenance(); err != nil {
@@ -256,7 +273,14 @@ func (n TypeInquiry) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg, Transport: expr.TransportAmbiguousText}
 	}
-	r := expr.Rendering{Tree: fmt.Sprintf("TypeInquiry %d", n.Kind), Inputs: n.Args, Form: expr.FormCall, Name: n.name(), Args: args, Replay: expr.Replay{Validate: n.Validate, AlwaysVisibilitySnapshot: n.Kind != typeofInquiry}}
+	r := expr.Rendering{
+		Tree:   fmt.Sprintf("TypeInquiry %d", n.Kind),
+		Inputs: n.Args,
+		Form:   expr.FormCall,
+		Name:   n.name(),
+		Args:   args,
+		Replay: expr.Replay{Validate: n.Validate, AlwaysVisibilitySnapshot: n.Kind != typeofInquiry},
+	}
 	if n.unknown != nil {
 		// Display and replay preserve original logical UNKNOWN syntax, rather
 		// than introducing a cast from the concrete executable TEXT transport.

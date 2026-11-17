@@ -159,7 +159,16 @@ func ValidateGenerationProviders(view catalog.Read, d *catalog.Relation) error {
 				rowType, exists := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(relation.RowType)})
 				validRelation = exists && stored.CompositeAttributeProvider(rowType, relation, ref.Address.SubID)
 			}
-			if !ok || provider.Kind() != ids.TypeObject && provider.Kind() != ids.CollationObject && provider.Kind() != ids.OperatorObject && provider.Kind() != ids.NamespaceObject && provider.Kind() != ids.TSDictionaryObject && provider.Kind() != ids.TSConfigurationObject && provider.Kind() != ids.ProcedureObject && !validRelation || provider.Kind() == ids.NamespaceObject && ref.Address.SubID != 0 {
+			if !ok ||
+				provider.Kind() != ids.TypeObject &&
+					provider.Kind() != ids.CollationObject &&
+					provider.Kind() != ids.OperatorObject &&
+					provider.Kind() != ids.NamespaceObject &&
+					provider.Kind() != ids.TSDictionaryObject &&
+					provider.Kind() != ids.TSConfigurationObject &&
+					provider.Kind() != ids.ProcedureObject &&
+					!validRelation ||
+				provider.Kind() == ids.NamespaceObject && ref.Address.SubID != 0 {
 				return fmt.Errorf("stuntgres: invalid generation provider")
 			}
 			if provider.Kind() == ids.ProcedureObject {
@@ -227,7 +236,12 @@ func ValidateGenerationPlan(view catalog.Read, d *catalog.Relation, node expr.Ex
 	switch n := node.(type) {
 	case plan.RowExpr:
 		shape := n.Usage.Type.BaseType()
-		if !shape.IsComposite() || n.FieldProjection == nil && len(n.Fields) != shape.CompositeLen() || n.FieldProjection != nil && len(n.FieldProjection) != len(n.Fields) || n.PresenceSlot < 0 || n.WholeNames == nil && (n.PresenceSlot != 0 || n.PresenceFrame != 0) || n.WholeNames != nil && (len(n.WholeNames) != len(n.Fields) || n.PresenceFrame == 0) {
+		if !shape.IsComposite() ||
+			n.FieldProjection == nil && len(n.Fields) != shape.CompositeLen() ||
+			n.FieldProjection != nil && len(n.FieldProjection) != len(n.Fields) ||
+			n.PresenceSlot < 0 ||
+			n.WholeNames == nil && (n.PresenceSlot != 0 || n.PresenceFrame != 0) ||
+			n.WholeNames != nil && (len(n.WholeNames) != len(n.Fields) || n.PresenceFrame == 0) {
 			return fmt.Errorf("stuntgres: invalid composite row plan")
 		}
 		if n.FieldProjection == nil {
@@ -287,12 +301,30 @@ func ValidateGenerationPlan(view catalog.Read, d *catalog.Relation, node expr.Ex
 		if _, generated := d.ColumnMeta.Generations[n.Origin.Address.SubID]; generated || n.Virtual != nil {
 			return fmt.Errorf("stuntgres: generated reference in generation plan")
 		}
-		if !stored.ReferenceEpochValid(view, d, n.Origin) || n.Origin.Address.ClassID != d.Address().ClassID || n.Origin.Address.ObjectID != d.Address().ObjectID || n.Scope != 1 || n.Frame != 1 || n.Slot < 0 || n.Slot >= len(d.Columns) || d.Attributes[n.Slot] != n.Origin.Address.SubID || usage != d.Columns[n.Slot].Usage {
+		if !stored.ReferenceEpochValid(view, d, n.Origin) ||
+			n.Origin.Address.ClassID != d.Address().ClassID ||
+			n.Origin.Address.ObjectID != d.Address().ObjectID ||
+			n.Scope != 1 ||
+			n.Frame != 1 ||
+			n.Slot < 0 ||
+			n.Slot >= len(d.Columns) ||
+			d.Attributes[n.Slot] != n.Origin.Address.SubID ||
+			usage != d.Columns[n.Slot].Usage {
 			return fmt.Errorf("stuntgres: invalid generation plan row")
 		}
 		return nil
 	case plan.SystemAttributeExpr:
-		if n.SubID != -6 || n.Scope != 0 || n.Frame != 0 || n.QueryOccurrence != 0 || n.Old || n.Absent || n.Merge || n.Side != 0 || !stored.ReferenceEpochValid(view, d, n.Owner) || n.Owner.Address != d.Address() || usage.Type.ID() != sqltype.Oid {
+		if n.SubID != -6 ||
+			n.Scope != 0 ||
+			n.Frame != 0 ||
+			n.QueryOccurrence != 0 ||
+			n.Old ||
+			n.Absent ||
+			n.Merge ||
+			n.Side != 0 ||
+			!stored.ReferenceEpochValid(view, d, n.Owner) ||
+			n.Owner.Address != d.Address() ||
+			usage.Type.ID() != sqltype.Oid {
 			return fmt.Errorf("stuntgres: invalid generation plan owner")
 		}
 		return nil
@@ -454,7 +486,15 @@ func GenerationCandidate(h AlterHost, auth ddl.Authority, old *catalog.Relation,
 	definition, generated := old.ColumnMeta.Generations[attribute]
 	if !generated {
 		if action.Action == parser.DropExpression && action.IfExists {
-			h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`column "%s" of relation "%s" is not a generated column, skipping`, name, old.Name())})
+			h.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "00000",
+					Message:             fmt.Sprintf(`column "%s" of relation "%s" is not a generated column, skipping`, name, old.Name()),
+				},
+			)
 			return old, 0, nil
 		}
 		return nil, 0, sqlstate.New("55000", fmt.Sprintf(`column "%s" of relation "%s" is not a generated column`, name, old.Name()))

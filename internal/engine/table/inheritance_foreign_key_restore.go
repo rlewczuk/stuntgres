@@ -18,11 +18,19 @@ import (
 // the referenced relation must first inherit that declaration. Replay the real
 // constraint after both physical row streams and its actual key provider exist.
 func InheritedForeignKeyDeferred(view catalog.Read, source *catalog.Relation, foreign *catalog.ForeignKeyConstraint) bool {
-	if foreign.NotValid || source.RelationKind != catalog.TableRelation || source.Partition != nil || source.Membership != nil || foreign.Target == source.Address() {
+	if foreign.NotValid ||
+		source.RelationKind != catalog.TableRelation ||
+		source.Partition != nil ||
+		source.Membership != nil ||
+		foreign.Target == source.Address() {
 		return false
 	}
 	target, ok := view.Relation(foreign.Target)
-	return ok && target.RelationKind == catalog.TableRelation && target.Partition == nil && target.Membership == nil && inheritedForeignKeyDescendant(view, target, source.Address())
+	return ok &&
+		target.RelationKind == catalog.TableRelation &&
+		target.Partition == nil &&
+		target.Membership == nil &&
+		inheritedForeignKeyDescendant(view, target, source.Address())
 }
 
 func inheritedForeignKeyDescendant(view catalog.Read, target *catalog.Relation, ancestor ids.ObjectAddress) bool {
@@ -160,14 +168,31 @@ func inheritedForeignColumnsUnchanged(table *catalog.Relation, columns []restore
 }
 
 func inheritedForeignRelationUnchanged(current, before *catalog.Relation) bool {
-	return current != nil && current.Address() == before.Address() && current.Namespace() == before.Namespace() && current.Name() == before.Name() && current.Owner == before.Owner && current.OfType == before.OfType && current.RelationKind == catalog.TableRelation && current.Partition == nil && current.Membership == nil
+	return current != nil &&
+		current.Address() == before.Address() &&
+		current.Namespace() == before.Namespace() &&
+		current.Name() == before.Name() &&
+		current.Owner == before.Owner &&
+		current.OfType == before.OfType &&
+		current.RelationKind == catalog.TableRelation &&
+		current.Partition == nil &&
+		current.Membership == nil
 }
 
 func (receipt *RestoredInheritedForeignKey) Accepts(foreign *catalog.ForeignKeyConstraint) bool {
 	if foreign.Deferrable != receipt.Raw.Deferrable || foreign.InitiallyDeferred != receipt.Raw.InitiallyDeferred {
 		return false
 	}
-	if foreign.Name != receipt.Raw.Name.Text || foreign.Target != receipt.Target.Address || foreign.NotValid || foreign.Full != receipt.Raw.Full || foreign.UpdateAction != receipt.Raw.UpdateAction || foreign.DeleteAction != receipt.Raw.DeleteAction || len(foreign.Attributes) != len(receipt.Columns) || len(foreign.Referenced) != len(receipt.Referenced) || len(foreign.DeleteAttributes) != len(receipt.Deleted) || !receipt.Providers[foreign.Index].Eligible {
+	if foreign.Name != receipt.Raw.Name.Text ||
+		foreign.Target != receipt.Target.Address ||
+		foreign.NotValid ||
+		foreign.Full != receipt.Raw.Full ||
+		foreign.UpdateAction != receipt.Raw.UpdateAction ||
+		foreign.DeleteAction != receipt.Raw.DeleteAction ||
+		len(foreign.Attributes) != len(receipt.Columns) ||
+		len(foreign.Referenced) != len(receipt.Referenced) ||
+		len(foreign.DeleteAttributes) != len(receipt.Deleted) ||
+		!receipt.Providers[foreign.Index].Eligible {
 		return false
 	}
 	for i, column := range receipt.Columns {
@@ -211,20 +236,46 @@ func InheritedForeignKeyShape(raw *parser.AlterTable) (bool, error) {
 // with a strict inheritance edge, and binds pending's one declaration to it.
 // This is not a general valid ALTER whitelist; the source's owner must
 // declare it, and every index of the target is recorded as observed.
-func CaptureInheritedForeignKey(view access.View, env access.Environment, sourceRef, targetRef ids.ObjectRef, created map[ids.ObjectAddress]ids.ObjectRef, foreign parser.ForeignKeyConstraint, pending *RestoredForeignKeys) error {
+func CaptureInheritedForeignKey(
+	view access.View,
+	env access.Environment,
+	sourceRef, targetRef ids.ObjectRef,
+	created map[ids.ObjectAddress]ids.ObjectRef,
+	foreign parser.ForeignKeyConstraint,
+	pending *RestoredForeignKeys,
+) error {
 	reject := func() error { return sqlstate.New("0A000", RestoreInheritedForeignKeyBoundary) }
 	source, sourceOK := view.Catalog.Relation(sourceRef.Address)
 	target, targetOK := view.Catalog.Relation(targetRef.Address)
-	if !sourceOK || !targetOK || created[sourceRef.Address] != sourceRef || created[targetRef.Address] != targetRef || source.RelationKind != catalog.TableRelation || target.RelationKind != catalog.TableRelation || source.Partition != nil || source.Membership != nil || target.Partition != nil || target.Membership != nil || sourceRef == targetRef || !inheritedForeignKeyDescendant(view.Catalog, target, source.Address()) {
+	if !sourceOK ||
+		!targetOK ||
+		created[sourceRef.Address] != sourceRef ||
+		created[targetRef.Address] != targetRef ||
+		source.RelationKind != catalog.TableRelation ||
+		target.RelationKind != catalog.TableRelation ||
+		source.Partition != nil ||
+		source.Membership != nil ||
+		target.Partition != nil ||
+		target.Membership != nil ||
+		sourceRef == targetRef ||
+		!inheritedForeignKeyDescendant(view.Catalog, target, source.Address()) {
 		return reject()
 	}
-	if view.Catalog.MustNamespace(source.Namespace()).Temporary != (ids.SessionToken{}) || view.Catalog.MustNamespace(target.Namespace()).Temporary != (ids.SessionToken{}) {
+	if view.Catalog.MustNamespace(source.Namespace()).Temporary != (ids.SessionToken{}) ||
+		view.Catalog.MustNamespace(target.Namespace()).Temporary != (ids.SessionToken{}) {
 		return reject()
 	}
 	if err := view.Check(env, access.Requirement{Object: sourceRef, OwnerOnly: true}); err != nil {
 		return err
 	}
-	receipt := &RestoredInheritedForeignKey{Source: sourceRef, Target: targetRef, BeforeSource: source, BeforeTarget: target, Raw: foreign, Providers: make(map[ids.ObjectAddress]restoredInheritedForeignIndex)}
+	receipt := &RestoredInheritedForeignKey{
+		Source:       sourceRef,
+		Target:       targetRef,
+		BeforeSource: source,
+		BeforeTarget: target,
+		Raw:          foreign,
+		Providers:    make(map[ids.ObjectAddress]restoredInheritedForeignIndex),
+	}
 	var valid bool
 	receipt.Columns, valid = captureInheritedForeignColumns(source, foreign.Columns)
 	if !valid {
@@ -285,7 +336,12 @@ func CaptureInheritedForeignKey(view access.View, env access.Environment, source
 func (receipt *RestoredInheritedForeignKey) Unchanged(view catalog.Read) bool {
 	source, _ := view.Relation(receipt.Source.Address)
 	target, _ := view.Relation(receipt.Target.Address)
-	if !inheritedForeignRelationUnchanged(source, receipt.BeforeSource) || !inheritedForeignRelationUnchanged(target, receipt.BeforeTarget) || !inheritedForeignKeyDescendant(view, target, source.Address()) || !inheritedForeignColumnsUnchanged(source, receipt.Columns) || !inheritedForeignColumnsUnchanged(source, receipt.Deleted) || !inheritedForeignColumnsUnchanged(target, receipt.Referenced) {
+	if !inheritedForeignRelationUnchanged(source, receipt.BeforeSource) ||
+		!inheritedForeignRelationUnchanged(target, receipt.BeforeTarget) ||
+		!inheritedForeignKeyDescendant(view, target, source.Address()) ||
+		!inheritedForeignColumnsUnchanged(source, receipt.Columns) ||
+		!inheritedForeignColumnsUnchanged(source, receipt.Deleted) ||
+		!inheritedForeignColumnsUnchanged(target, receipt.Referenced) {
 		return false
 	}
 	seen := 0
@@ -295,7 +351,12 @@ func (receipt *RestoredInheritedForeignKey) Unchanged(view catalog.Read) bool {
 			continue
 		}
 		observed, exists := receipt.Providers[address]
-		if !exists || index.SQLIndex != observed.Current.SQLIndex || index.Owner != observed.Current.Owner || index.Namespace() != observed.Current.Namespace() || index.Name() != observed.Current.Name() || len(index.Columns) != len(observed.Current.Columns) {
+		if !exists ||
+			index.SQLIndex != observed.Current.SQLIndex ||
+			index.Owner != observed.Current.Owner ||
+			index.Namespace() != observed.Current.Namespace() ||
+			index.Name() != observed.Current.Name() ||
+			len(index.Columns) != len(observed.Current.Columns) {
 			return false
 		}
 		for i, column := range index.Columns {

@@ -61,7 +61,11 @@ type FTSQueryPlan struct {
 }
 
 func BindFTSQuery(op FTSQueryFunction, result Usage, args [3]Usage) (FTSQueryPlan, error) {
-	if op.Name() == "" || result.Type == nil || result.Type.id != op.ResultID() || result.Typmod != result.Type.Usage().Typmod || result.Type.id != Text && result != result.Type.Usage() {
+	if op.Name() == "" ||
+		result.Type == nil ||
+		result.Type.id != op.ResultID() ||
+		result.Typmod != result.Type.Usage().Typmod ||
+		result.Type.id != Text && result != result.Type.Usage() {
 		return FTSQueryPlan{}, fmt.Errorf("invalid query function signature")
 	}
 	p := FTSQueryPlan{operation: op, result: result.Type}

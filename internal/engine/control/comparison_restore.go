@@ -138,7 +138,13 @@ func (c *ComparisonRestore) Before(index int, stmt parser.Statement, current cat
 	if marked {
 		delete(c.paired, index)
 		set, setting := stmt.(*parser.Set)
-		baseline := setting && set.Name.Text == "search_path" && !set.Local && !set.Default && set.Interval == nil && len(set.Values) == 1 && set.Values[0] == "pg_catalog"
+		baseline := setting &&
+			set.Name.Text == "search_path" &&
+			!set.Local &&
+			!set.Default &&
+			set.Interval == nil &&
+			len(set.Values) == 1 &&
+			set.Values[0] == "pg_catalog"
 		switch marker.Kind {
 		case "begin":
 			if c.started || c.finished || c.state != comparisonClosed || !baseline {
@@ -147,11 +153,22 @@ func (c *ComparisonRestore) Before(index int, stmt parser.Statement, current cat
 			c.started = true
 			c.state = comparisonOpen
 		case "bind":
-			if c.state != comparisonOpen || !setting || set.Name.Text != "search_path" || set.Local || set.Default || set.Interval != nil || len(set.Values) != 2 || set.Values[0] != "pg_catalog" {
+			if c.state != comparisonOpen ||
+				!setting ||
+				set.Name.Text != "search_path" ||
+				set.Local ||
+				set.Default ||
+				set.Interval != nil ||
+				len(set.Values) != 2 ||
+				set.Values[0] != "pg_catalog" {
 				return false, invalidComparisonContext()
 			}
 			ns, exists := current.Namespace(current.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: marker.Namespace}))
-			if !exists || ns.Temporary != (ids.SessionToken{}) || ns.Name() == "$user" || ns.Name() == "pg_temp" || set.Values[1] != ns.Name() && set.Values[1] != catalog.QuoteIdentifier(ns.Name()) {
+			if !exists ||
+				ns.Temporary != (ids.SessionToken{}) ||
+				ns.Name() == "$user" ||
+				ns.Name() == "pg_temp" ||
+				set.Values[1] != ns.Name() && set.Values[1] != catalog.QuoteIdentifier(ns.Name()) {
 				return false, invalidComparisonContext()
 			}
 			authenticated := false
@@ -161,14 +178,21 @@ func (c *ComparisonRestore) Before(index int, stmt parser.Statement, current cat
 					continue
 				}
 				procedure, ok := current.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operator.Function})
-				if !ok || procedure.Implementation != extension.StockCube && procedure.Implementation != extension.StockHstore && procedure.Implementation != extension.StockLtree && procedure.Implementation != extension.StockIsn {
+				if !ok ||
+					procedure.Implementation != extension.StockCube &&
+						procedure.Implementation != extension.StockHstore &&
+						procedure.Implementation != extension.StockLtree &&
+						procedure.Implementation != extension.StockIsn {
 					continue
 				}
 				symbol, err := extension.ProcedureSymbol(current, procedure)
 				if err != nil {
 					return false, err
 				}
-				if procedure.Implementation == extension.StockCube && extension.CubeComparisonName(symbol) || procedure.Implementation == extension.StockHstore && extension.HstoreComparisonName(symbol) || procedure.Implementation == extension.StockLtree && extension.LtreeComparisonName(symbol) || procedure.Implementation == extension.StockIsn && extension.IsnComparisonName(symbol) {
+				if procedure.Implementation == extension.StockCube && extension.CubeComparisonName(symbol) ||
+					procedure.Implementation == extension.StockHstore && extension.HstoreComparisonName(symbol) ||
+					procedure.Implementation == extension.StockLtree && extension.LtreeComparisonName(symbol) ||
+					procedure.Implementation == extension.StockIsn && extension.IsnComparisonName(symbol) {
 					// The binding coordinate belongs to the operator. Its
 					// independently movable callee is declaration authority,
 					// never a substitute for an operator in this namespace.

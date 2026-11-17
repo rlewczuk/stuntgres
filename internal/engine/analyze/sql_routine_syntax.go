@@ -25,14 +25,42 @@ func (b *Binder) BindSQLRoutineSyntax(raw parser.Expr, policy ExpressionPolicy) 
 	var cast *parser.CastExpr
 	switch r := raw.(type) {
 	case parser.AggregateExpr:
-		if r.JSON != nil || r.Variadic || (!b.hasDynamicProcedureName(r.Name) && !b.hasProviderProcedureOverride(r.Name) && !functions.CubeFunctionName(r.Name) && !functions.EarthFunctionName(r.Name) && !extension.HstoreComparisonName(r.Name) && !extension.LtreePathProcedureName(r.Name) && !extension.LtreeLqueryProcedureName(r.Name) && !extension.LtreeLtxtqueryProcedureName(r.Name) && !extension.LtreeHierarchyProcedureName(r.Name) && !extension.LtreeArrayProcedureName(r.Name) && !extension.CubeComparisonName(r.Name) && !extension.CitextComparisonName(r.Name) && !extension.CitextPatternName(r.Name) && !extension.CitextRegexpName(r.Name) && !extension.CitextStringName(r.Name)) {
+		if r.JSON != nil ||
+			r.Variadic ||
+			(!b.hasDynamicProcedureName(r.Name) &&
+				!b.hasProviderProcedureOverride(r.Name) &&
+				!functions.CubeFunctionName(r.Name) &&
+				!functions.EarthFunctionName(r.Name) &&
+				!extension.HstoreComparisonName(r.Name) &&
+				!extension.LtreePathProcedureName(r.Name) &&
+				!extension.LtreeLqueryProcedureName(r.Name) &&
+				!extension.LtreeLtxtqueryProcedureName(r.Name) &&
+				!extension.LtreeHierarchyProcedureName(r.Name) &&
+				!extension.LtreeArrayProcedureName(r.Name) &&
+				!extension.CubeComparisonName(r.Name) &&
+				!extension.CitextComparisonName(r.Name) &&
+				!extension.CitextPatternName(r.Name) &&
+				!extension.CitextRegexpName(r.Name) &&
+				!extension.CitextStringName(r.Name)) {
 			return nil, false, nil
 		}
 		parts := []parser.Identifier{{Text: r.Name, Pos: r.Pos}}
 		if r.Schema != nil {
 			parts = []parser.Identifier{*r.Schema, parts[0]}
 		}
-		call = parser.FunctionExpr{Name: parser.ObjectName{Parts: parts}, Args: r.Args, Pos: r.Pos, Star: r.Star, Distinct: r.Distinct, Variadic: r.Variadic, Order: r.Order, Filter: r.Filter, Window: r.Window, Within: r.Within, WithinPos: r.WithinPos}
+		call = parser.FunctionExpr{
+			Name:      parser.ObjectName{Parts: parts},
+			Args:      r.Args,
+			Pos:       r.Pos,
+			Star:      r.Star,
+			Distinct:  r.Distinct,
+			Variadic:  r.Variadic,
+			Order:     r.Order,
+			Filter:    r.Filter,
+			Window:    r.Window,
+			Within:    r.Within,
+			WithinPos: r.WithinPos,
+		}
 	case parser.CastExpr:
 		if r.Syntax != parser.FunctionCast {
 			return nil, false, nil
@@ -133,7 +161,8 @@ func (b *Binder) retainedTypeNameCast(raw parser.FunctionExpr) (expr.Expr, bool,
 		return nil, true, fmt.Errorf("stuntgres: incompatible retained typename occurrence")
 	}
 	actual, ok := view.LookupType(captured.Base.Type.ID())
-	compatible := ok && (actual == captured.Base.Type || captured.Base.Type.Concrete() && (captured.Base.Type.ID() == 2249 || captured.Base.Type.ID() == 2287)) || captured.Base.Type.IsDeferredRecord()
+	compatible := ok && (actual == captured.Base.Type || captured.Base.Type.Concrete() && (captured.Base.Type.ID() == 2249 || captured.Base.Type.ID() == 2287)) ||
+		captured.Base.Type.IsDeferredRecord()
 	annotation := parser.TypeName{Name: raw.Name.Parts[len(raw.Name.Parts)-1].Text, Quoted: true, Pos: raw.Pos}
 	if len(raw.Name.Parts) == 2 {
 		annotation.Schema = &raw.Name.Parts[0]
@@ -170,7 +199,12 @@ func (b *Binder) retainedTypeNameCast(raw parser.FunctionExpr) (expr.Expr, bool,
 		}
 		return nil, true, b.functionResolutionErrorForTypes(raw.Name, raw.Pos, []string{name}, false)
 	}
-	node, err := b.finishSQLCallable(raw, sqlCallableSelection{typeNameTarget: target, typeNamePlan: coercion, typeNameOperand: operand}, nil, ExpressionPolicy{Context: ProjectionContext})
+	node, err := b.finishSQLCallable(
+		raw,
+		sqlCallableSelection{typeNameTarget: target, typeNamePlan: coercion, typeNameOperand: operand},
+		nil,
+		ExpressionPolicy{Context: ProjectionContext},
+	)
 	return node, true, err
 }
 

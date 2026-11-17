@@ -41,7 +41,15 @@ func (r *PLRun) appendReturnNext(in PLInstruction) error {
 	for i := 0; i < source.CompositeLen() && i < target.CompositeLen(); i++ {
 		actual, expected := source.CompositeMember(i).Usage, target.CompositeMember(i)
 		if actual.Type.ID() != expected.Usage.Type.ID() || expected.Usage.Typmod >= 0 && actual.Typmod != expected.Usage.Typmod {
-			return mismatch(fmt.Sprintf("Returned type %s does not match expected type %s in column \"%s\" (position %d).", r.Host.ResultUsageName(actual), r.Host.ResultUsageName(expected.Usage), expected.Name, i+1))
+			return mismatch(
+				fmt.Sprintf(
+					"Returned type %s does not match expected type %s in column \"%s\" (position %d).",
+					r.Host.ResultUsageName(actual),
+					r.Host.ResultUsageName(expected.Usage),
+					expected.Name,
+					i+1,
+				),
+			)
 		}
 	}
 	if source.CompositeLen() != target.CompositeLen() {

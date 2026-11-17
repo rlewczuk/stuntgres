@@ -15,7 +15,13 @@ type XMLRowMapping struct {
 	err     error
 }
 
-func NewXMLRowMapping(ctx context.Context, d *Descriptor, options xml.RowMappingOptions, names []string, schema *xml.MappingSchemaResult) (*XMLRowMapping, error) {
+func NewXMLRowMapping(
+	ctx context.Context,
+	d *Descriptor,
+	options xml.RowMappingOptions,
+	names []string,
+	schema *xml.MappingSchemaResult,
+) (*XMLRowMapping, error) {
 	if d == nil || d.ID() != XML || !d.Concrete() {
 		return nil, fmt.Errorf("invalid XML mapping result descriptor")
 	}

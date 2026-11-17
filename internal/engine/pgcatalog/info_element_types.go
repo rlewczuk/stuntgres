@@ -57,7 +57,13 @@ func captureInfoElementTypes(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoElementTypesOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.TypeNamePath == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoElementTypesColumns) || len(in.Source.Attributes) != len(infoElementTypesColumns) || len(in.Source.ColumnMeta.CatalogAttributes) != len(infoElementTypesColumns) {
+	if in.CatalogOwner == nil ||
+		in.CatalogOwner != in.Catalog.CatalogOwner() ||
+		in.TypeNamePath == nil ||
+		!in.Source.VirtualView ||
+		len(in.Source.Columns) != len(infoElementTypesColumns) ||
+		len(in.Source.Attributes) != len(infoElementTypesColumns) ||
+		len(in.Source.ColumnMeta.CatalogAttributes) != len(infoElementTypesColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid element_types source")
 	}
 	for _, address := range in.TypeNamePath {
@@ -76,7 +82,22 @@ func captureInfoElementTypes(in Input) ([][]sqltype.Value, error) {
 			baseID = sqltype.Int4
 		}
 		base, exists := in.Catalog.LookupType(baseID)
-		if !ok || !exists || !domain.IsDomain() || domain.DomainBase().Type != base || domain.DomainBase().Typmod != -1 || domain.OwnDomainNotNull() || column.Name != expected.Name || column.Usage != domain.Usage() || column.Usage.Typmod != -1 || column.Usage.Collation.ID != expected.Collation || !column.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != 0 || column.OriginTable != uint32(InfoElementTypesOID) || column.OriginAttribute != int16(i+1) || in.Source.Attributes[i] != int32(i+1) {
+		if !ok ||
+			!exists ||
+			!domain.IsDomain() ||
+			domain.DomainBase().Type != base ||
+			domain.DomainBase().Typmod != -1 ||
+			domain.OwnDomainNotNull() ||
+			column.Name != expected.Name ||
+			column.Usage != domain.Usage() ||
+			column.Usage.Typmod != -1 ||
+			column.Usage.Collation.ID != expected.Collation ||
+			!column.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != 0 ||
+			column.OriginTable != uint32(InfoElementTypesOID) ||
+			column.OriginAttribute != int16(i+1) ||
+			in.Source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid element_types source domain")
 		}
 		attribute := AttributeMetadata(in.Source, i)
@@ -187,7 +208,9 @@ func captureInfoElementTypes(in Input) ([][]sqltype.Value, error) {
 			if kind != "r" && kind != "v" && kind != "f" && kind != "p" && kind != "c" {
 				continue
 			}
-			if address != d.Address() || len(d.Columns) != len(d.Attributes) || d.RelationKind == catalog.CatalogRelation && len(d.ColumnMeta.CatalogAttributes) != len(d.Columns) {
+			if address != d.Address() ||
+				len(d.Columns) != len(d.Attributes) ||
+				d.RelationKind == catalog.CatalogRelation && len(d.ColumnMeta.CatalogAttributes) != len(d.Columns) {
 				return nil, fmt.Errorf("stuntgres: invalid element_types relation")
 			}
 			ns, ok := in.Catalog.Namespace(d.Namespace())

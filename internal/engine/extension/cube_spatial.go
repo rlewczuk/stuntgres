@@ -50,7 +50,21 @@ func (p *cubeProvider) stageSpatial(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[cubeSpatialProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.operation.Routine(), Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: ids.OID(member.operation.ResultID()), Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.operation.Routine()}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[cubeSpatialProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      member.operation.Routine(),
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          ids.OID(member.operation.ResultID()),
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: member.operation.Routine()},
+			Implementation:  p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/cube", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, proc.Name()))
@@ -62,7 +76,21 @@ func (p *cubeProvider) stageSpatial(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[cubeSpatialOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.operator, Left: ids.OID(typ.ID()), Right: ids.OID(typ.ID()), Owner: owner, Result: proc.Result, Function: proc.Address().ObjectID, Commutator: ext.Members[cubeSpatialOperatorStart+member.commutator].ObjectID, Restriction: member.restriction, Join: member.join}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[cubeSpatialOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      member.operator,
+			Left:            ids.OID(typ.ID()),
+			Right:           ids.OID(typ.ID()),
+			Owner:           owner,
+			Result:          proc.Result,
+			Function:        proc.Address().ObjectID,
+			Commutator:      ext.Members[cubeSpatialOperatorStart+member.commutator].ObjectID,
+			Restriction:     member.restriction,
+			Join:            member.join,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42710", fmt.Sprintf(`operator %s already exists`, op.Name()))
 		}
@@ -83,11 +111,47 @@ func (p *cubeProvider) validateSpatial(v catalog.Read, ext *catalog.Extension, b
 		if err != nil {
 			return err
 		}
-		if proc.Address().ClassID != ids.ProcedureClassID || proc.Address() != ext.Members[cubeSpatialProcedureStart+i] || proc.Extension != ext.Address() || proc.Revision() == 0 || proc.Owner == (authorization.PrincipalRef{}) || v.NameAddress(catalog.DescriptorNameKey(proc)) != proc.Address() || CubeProviderOf(proc) != p || symbol != member.operation.Routine() || !cubeBinaryInputs(proc.Signature, base.SQLType.ID()) || proc.Result != ids.OID(member.operation.ResultID()) || proc.RoutineKind != catalog.FunctionRoutine || !proc.Strict || proc.Volatility != expr.Immutable || proc.SQL != nil || proc.Builtin != nil || proc.Aggregate != nil || proc.Foreign != nil || proc.Dictionary != (ids.ObjectAddress{}) || proc.Conversion.Name() != "" {
+		if proc.Address().ClassID != ids.ProcedureClassID ||
+			proc.Address() != ext.Members[cubeSpatialProcedureStart+i] ||
+			proc.Extension != ext.Address() ||
+			proc.Revision() == 0 ||
+			proc.Owner == (authorization.PrincipalRef{}) ||
+			v.NameAddress(catalog.DescriptorNameKey(proc)) != proc.Address() ||
+			CubeProviderOf(proc) != p ||
+			symbol != member.operation.Routine() ||
+			!cubeBinaryInputs(proc.Signature, base.SQLType.ID()) ||
+			proc.Result != ids.OID(member.operation.ResultID()) ||
+			proc.RoutineKind != catalog.FunctionRoutine ||
+			!proc.Strict ||
+			proc.Volatility != expr.Immutable ||
+			proc.SQL != nil ||
+			proc.Builtin != nil ||
+			proc.Aggregate != nil ||
+			proc.Foreign != nil ||
+			proc.Dictionary != (ids.ObjectAddress{}) ||
+			proc.Conversion.Name() != "" {
 			return fmt.Errorf("stuntgres: invalid cube spatial procedure")
 		}
 		op, ok := v.Operator(ext.Members[cubeSpatialOperatorStart+i])
-		if !ok || op.Address().ClassID != ids.OperatorClassID || op.Address() != ext.Members[cubeSpatialOperatorStart+i] || op.Namespace() != ext.TargetNamespace || op.Extension != ext.Address() || op.Revision() == 0 || op.Owner == (authorization.PrincipalRef{}) || v.NameAddress(catalog.DescriptorNameKey(op)) != op.Address() || op.Name() != member.operator || op.Left != ids.OID(base.SQLType.ID()) || op.Right != op.Left || op.Result != proc.Result || op.Function != proc.Address().ObjectID || op.Commutator != ext.Members[cubeSpatialOperatorStart+member.commutator].ObjectID || op.Negator != 0 || op.Restriction != member.restriction || op.Join != member.join || op.Hash || op.Merge {
+		if !ok ||
+			op.Address().ClassID != ids.OperatorClassID ||
+			op.Address() != ext.Members[cubeSpatialOperatorStart+i] ||
+			op.Namespace() != ext.TargetNamespace ||
+			op.Extension != ext.Address() ||
+			op.Revision() == 0 ||
+			op.Owner == (authorization.PrincipalRef{}) ||
+			v.NameAddress(catalog.DescriptorNameKey(op)) != op.Address() ||
+			op.Name() != member.operator ||
+			op.Left != ids.OID(base.SQLType.ID()) ||
+			op.Right != op.Left ||
+			op.Result != proc.Result ||
+			op.Function != proc.Address().ObjectID ||
+			op.Commutator != ext.Members[cubeSpatialOperatorStart+member.commutator].ObjectID ||
+			op.Negator != 0 ||
+			op.Restriction != member.restriction ||
+			op.Join != member.join ||
+			op.Hash ||
+			op.Merge {
 			return fmt.Errorf("stuntgres: invalid cube spatial operator")
 		}
 	}

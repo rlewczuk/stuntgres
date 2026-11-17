@@ -95,7 +95,12 @@ func bindACLValue(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		result = b.Type(sqltype.ACLItem).Usage()
 	}
 	if kind == ACLExplode {
-		members := []sqltype.CompositeMember{{Attribute: 1, Name: "grantor", Usage: b.Type(sqltype.Oid).Usage()}, {Attribute: 2, Name: "grantee", Usage: b.Type(sqltype.Oid).Usage()}, {Attribute: 3, Name: "privilege_type", Usage: b.Type(sqltype.Text).Usage()}, {Attribute: 4, Name: "is_grantable", Usage: b.Type(sqltype.Bool).Usage()}}
+		members := []sqltype.CompositeMember{
+			{Attribute: 1, Name: "grantor", Usage: b.Type(sqltype.Oid).Usage()},
+			{Attribute: 2, Name: "grantee", Usage: b.Type(sqltype.Oid).Usage()},
+			{Attribute: 3, Name: "privilege_type", Usage: b.Type(sqltype.Text).Usage()},
+			{Attribute: 4, Name: "is_grantable", Usage: b.Type(sqltype.Bool).Usage()},
+		}
 		shape, err := sqltype.RecordShape(members)
 		if err != nil {
 			return nil, err
@@ -143,7 +148,11 @@ func aclValueLabels(kind ACLKind, raw parser.FunctionExpr) (named, valid bool) {
 
 func namedACLValue(b callTypeContext, raw parser.FunctionExpr, args []Argument, declared []sqltype.Usage) ([]sqltype.Usage, []sqltype.Usage, bool) {
 	_, valid := aclValueLabels(ACLExplode, raw)
-	if !valid || raw.Name.Parts[len(raw.Name.Parts)-1].Text != ACLExplode.Name() || raw.Variadic || len(args) != 1 || !declaredTypes(declared, ACLExplode.types()) {
+	if !valid ||
+		raw.Name.Parts[len(raw.Name.Parts)-1].Text != ACLExplode.Name() ||
+		raw.Variadic ||
+		len(args) != 1 ||
+		!declaredTypes(declared, ACLExplode.types()) {
 		return nil, nil, false
 	}
 	return namedInputs(b, args, declared, []int{0})

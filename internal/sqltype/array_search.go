@@ -17,7 +17,12 @@ type ArraySearchPlan struct {
 }
 
 func (p ArraySearchPlan) Equal(other ArraySearchPlan) bool {
-	return p.name == other.name && p.array == other.array && p.result == other.result && p.integer == other.integer && p.missing == other.missing && p.comparison.Equal(other.comparison)
+	return p.name == other.name &&
+		p.array == other.array &&
+		p.result == other.result &&
+		p.integer == other.integer &&
+		p.missing == other.missing &&
+		p.comparison.Equal(other.comparison)
 }
 
 func BindArraySearch(name string, array, result, integer *Descriptor, collation CollationRef, conflict bool) (ArraySearchPlan, error) {
@@ -57,7 +62,12 @@ func BindArraySearch(name string, array, result, integer *Descriptor, collation 
 	}
 	plan := ArraySearchPlan{name: name, array: array, result: result, integer: integer, comparison: comparison}
 	if err != nil {
-		plan.missing = sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: "could not identify an equality operator for type " + array.Element().DiagnosticName()}
+		plan.missing = sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42883",
+			Message:             "could not identify an equality operator for type " + array.Element().DiagnosticName(),
+		}
 	}
 	return plan, nil
 }
@@ -110,7 +120,9 @@ func (p ArraySearchPlan) Evaluate(ctx context.Context, args []Value, env InputEn
 		}
 		return p.membership(ctx, args[0], args[1], env)
 	}
-	if args[1].Type() != p.array.Element() || p.name == "array_replace" && args[2].Type() != p.array.Element() || p.name == "array_position" && count == 3 && args[2].Type() != p.integer {
+	if args[1].Type() != p.array.Element() ||
+		p.name == "array_replace" && args[2].Type() != p.array.Element() ||
+		p.name == "array_position" && count == 3 && args[2].Type() != p.integer {
 		return Value{}, fmt.Errorf("foreign array search argument generation")
 	}
 	a, search := args[0], args[1]

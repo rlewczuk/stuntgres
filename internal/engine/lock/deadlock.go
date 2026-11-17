@@ -148,7 +148,13 @@ func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **r
 			break
 		}
 	}
-	diagnostic := &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40P01", Message: "deadlock detected", Hint: "See server log for query details."}
+	diagnostic := &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "40P01",
+		Message:             "deadlock detected",
+		Hint:                "See server log for query details.",
+	}
 	var detail strings.Builder
 	for i, edge := range witness {
 		if i != 0 {
@@ -156,19 +162,69 @@ func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **r
 		}
 		r, blocker := edge.request, edge.blocker
 		if r.ref.Kind == AdvisoryBigintResource || r.ref.Kind == AdvisoryPairResource {
-			fmt.Fprintf(&detail, "Session %d waits for %s on advisory lock [%d,%d,%d]; blocked by session %d.", r.ticket.session.ID(), deadlockMode(r.mode), r.ref.High, r.ref.Low, r.ref.Kind, blocker.session.ID())
+			fmt.Fprintf(
+				&detail,
+				"Session %d waits for %s on advisory lock [%d,%d,%d]; blocked by session %d.",
+				r.ticket.session.ID(),
+				deadlockMode(r.mode),
+				r.ref.High,
+				r.ref.Low,
+				r.ref.Kind,
+				blocker.session.ID(),
+			)
 			continue
 		}
 		if r.ref.Kind == RoleSettingResource {
-			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for a role settings writer (database %d, role %d)", r.ticket.ref.ID(), r.ticket.session.ID(), r.ref.Epoch, r.ref.Address.ObjectID, r.ref.High)
+			fmt.Fprintf(
+				&detail,
+				"Transaction %d (session %d, epoch %d) waits for a role settings writer (database %d, role %d)",
+				r.ticket.ref.ID(),
+				r.ticket.session.ID(),
+				r.ref.Epoch,
+				r.ref.Address.ObjectID,
+				r.ref.High,
+			)
 		} else if r.ref.Kind == defaultACLResource {
-			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for a default ACL writer (creator %d, namespace %d, class %d)", r.ticket.ref.ID(), r.ticket.session.ID(), r.ref.Epoch, r.ref.DefaultCreator(), r.ref.Address.ObjectID, r.ref.DefaultClass)
+			fmt.Fprintf(
+				&detail,
+				"Transaction %d (session %d, epoch %d) waits for a default ACL writer (creator %d, namespace %d, class %d)",
+				r.ticket.ref.ID(),
+				r.ticket.session.ID(),
+				r.ref.Epoch,
+				r.ref.DefaultCreator(),
+				r.ref.Address.ObjectID,
+				r.ref.DefaultClass,
+			)
 		} else if r.ref.Kind == CatalogACLResource {
-			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for a catalog ACL writer (class %d, object %d)", r.ticket.ref.ID(), r.ticket.session.ID(), r.ref.Epoch, r.ref.Address.ClassID, r.ref.Address.ObjectID)
+			fmt.Fprintf(
+				&detail,
+				"Transaction %d (session %d, epoch %d) waits for a catalog ACL writer (class %d, object %d)",
+				r.ticket.ref.ID(),
+				r.ticket.session.ID(),
+				r.ref.Epoch,
+				r.ref.Address.ClassID,
+				r.ref.Address.ObjectID,
+			)
 		} else if r.ref.completion != nil {
-			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for transaction completion", r.ticket.ref.ID(), r.ticket.ref.Session().ID(), r.ticket.ref.Epoch())
+			fmt.Fprintf(
+				&detail,
+				"Transaction %d (session %d, epoch %d) waits for transaction completion",
+				r.ticket.ref.ID(),
+				r.ticket.ref.Session().ID(),
+				r.ticket.ref.Epoch(),
+			)
 		} else if r.ref.Name != (ids.NameKey{}) {
-			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for %s on catalog name %q (class %d, namespace %d)", r.ticket.ref.ID(), r.ticket.ref.Session().ID(), r.ticket.ref.Epoch(), deadlockMode(r.mode), r.ref.Name.Name, r.ref.Name.ClassID, r.ref.Name.Namespace.ObjectID)
+			fmt.Fprintf(
+				&detail,
+				"Transaction %d (session %d, epoch %d) waits for %s on catalog name %q (class %d, namespace %d)",
+				r.ticket.ref.ID(),
+				r.ticket.ref.Session().ID(),
+				r.ticket.ref.Epoch(),
+				deadlockMode(r.mode),
+				r.ref.Name.Name,
+				r.ref.Name.ClassID,
+				r.ref.Name.Namespace.ObjectID,
+			)
 			if r.ref.Name.ClassID == ids.ProcedureClassID || r.ref.Name.ClassID == ids.OperatorClassID {
 				fmt.Fprintf(&detail, " signature %q", r.ref.Name.Signature)
 			}
@@ -183,7 +239,19 @@ func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **r
 			} else if r.ref.Address.ClassID == ids.ProcedureClassID {
 				kind = "procedure"
 			}
-			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for %s on %s %d (class %d, sub-ID %d, epoch %d)", r.ticket.ref.ID(), r.ticket.ref.Session().ID(), r.ticket.ref.Epoch(), deadlockMode(r.mode), kind, r.ref.Address.ObjectID, r.ref.Address.ClassID, r.ref.Address.SubID, r.ref.Epoch)
+			fmt.Fprintf(
+				&detail,
+				"Transaction %d (session %d, epoch %d) waits for %s on %s %d (class %d, sub-ID %d, epoch %d)",
+				r.ticket.ref.ID(),
+				r.ticket.ref.Session().ID(),
+				r.ticket.ref.Epoch(),
+				deadlockMode(r.mode),
+				kind,
+				r.ref.Address.ObjectID,
+				r.ref.Address.ClassID,
+				r.ref.Address.SubID,
+				r.ref.Epoch,
+			)
 			if r.ref.Row != 0 {
 				fmt.Fprintf(&detail, " row %d", r.ref.Row)
 			}
@@ -298,7 +366,10 @@ func (s *deadlockSearch) findCycle() bool {
 				if hard {
 					continue
 				}
-				s.edges[from] = append(s.edges[from], deadlockEdge{from: from, to: s.nodes[blocker.ticket.participant()], request: r, blocker: blocker.ticket, before: q.ids[index], after: q.ids[earlier]})
+				s.edges[from] = append(
+					s.edges[from],
+					deadlockEdge{from: from, to: s.nodes[blocker.ticket.participant()], request: r, blocker: blocker.ticket, before: q.ids[index], after: q.ids[earlier]},
+				)
 			}
 		}
 	}

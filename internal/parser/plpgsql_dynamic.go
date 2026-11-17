@@ -32,7 +32,19 @@ type plDynamicAdmission struct {
 
 func (q *PLDynamicStatement) finishDynamic(end Position) {
 	q.End = end
-	q.admitted = &plDynamicAdmission{q.ReturnQuery, q.Command, slices.Clone(q.Using), slices.Clone(q.Targets), slices.Clone(q.Separators), q.Strict, q.IntoStart, q.TargetsStart, q.TargetsEnd, end, q.Start}
+	q.admitted = &plDynamicAdmission{
+		q.ReturnQuery,
+		q.Command,
+		slices.Clone(q.Using),
+		slices.Clone(q.Targets),
+		slices.Clone(q.Separators),
+		q.Strict,
+		q.IntoStart,
+		q.TargetsStart,
+		q.TargetsEnd,
+		end,
+		q.Start,
+	}
 }
 
 func ValidPLDynamicStatement(q *PLDynamicStatement) bool {
@@ -40,7 +52,17 @@ func ValidPLDynamicStatement(q *PLDynamicStatement) bool {
 		return false
 	}
 	a := q.admitted
-	return q.Start == a.head && q.ReturnQuery == a.mode && reflect.DeepEqual(q.Command, a.command) && reflect.DeepEqual(q.Using, a.using) && reflect.DeepEqual(q.Targets, a.targets) && slices.Equal(q.Separators, a.separators) && q.Strict == a.strict && q.IntoStart == a.into && q.TargetsStart == a.start && q.TargetsEnd == a.end && q.End == a.delimiter
+	return q.Start == a.head &&
+		q.ReturnQuery == a.mode &&
+		reflect.DeepEqual(q.Command, a.command) &&
+		reflect.DeepEqual(q.Using, a.using) &&
+		reflect.DeepEqual(q.Targets, a.targets) &&
+		slices.Equal(q.Separators, a.separators) &&
+		q.Strict == a.strict &&
+		q.IntoStart == a.into &&
+		q.TargetsStart == a.start &&
+		q.TargetsEnd == a.end &&
+		q.End == a.delimiter
 }
 
 func (l *lexer) plDynamicInto(q *PLDynamicStatement, into lexeme, targets *PLForeach, strict bool) *PLDynamicStatement {

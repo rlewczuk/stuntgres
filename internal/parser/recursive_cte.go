@@ -107,7 +107,11 @@ func AnalyzeRecursiveCTEs(statement Statement) (RecursiveCTEAnalysis, error) {
 		}
 		body, ok := d.Query.(*Select)
 		if !ok || body.Set == nil || body.Set.Operator != "union" {
-			return result, recursiveCTEError("42P19", fmt.Sprintf(`recursive query "%s" does not have the form non-recursive-term UNION [ALL] recursive-term`, d.Name.Text), d.Name.Pos)
+			return result, recursiveCTEError(
+				"42P19",
+				fmt.Sprintf(`recursive query "%s" does not have the form non-recursive-term UNION [ALL] recursive-term`, d.Name.Text),
+				d.Name.Pos,
+			)
 		}
 		count := 0
 		check := func(table *TableReference, target *CommonTableExpression, context string) error {
@@ -118,7 +122,11 @@ func AnalyzeRecursiveCTEs(statement Statement) (RecursiveCTEAnalysis, error) {
 				if context == "intersect" || context == "except" {
 					context = strings.ToUpper(context)
 				}
-				return recursiveCTEError("42P19", fmt.Sprintf(`recursive reference to query "%s" must not appear within %s`, d.Name.Text, mapContext(context)), table.Name.Parts[0].Pos)
+				return recursiveCTEError(
+					"42P19",
+					fmt.Sprintf(`recursive reference to query "%s" must not appear within %s`, d.Name.Text, mapContext(context)),
+					table.Name.Parts[0].Pos,
+				)
 			}
 			count++
 			if count > 1 {
@@ -204,7 +212,14 @@ func checkRecursiveCTETopLevel(body *Select, definition *CommonTableExpression, 
 	collect(body.Set.Right.From)
 	return visitQuerySources(body.Set.Right, nil, nil, nil, func(table *TableReference, target *CommonTableExpression, _ string) error {
 		if target == definition && !top[table] {
-			return recursiveCTEError("0A000", fmt.Sprintf(`with a SEARCH or CYCLE clause, the recursive reference to WITH query "%s" must be at the top level of its right-hand SELECT`, definition.Name.Text), Position{})
+			return recursiveCTEError(
+				"0A000",
+				fmt.Sprintf(
+					`with a SEARCH or CYCLE clause, the recursive reference to WITH query "%s" must be at the top level of its right-hand SELECT`,
+					definition.Name.Text,
+				),
+				Position{},
+			)
 		}
 		return nil
 	}, visible, "", false)

@@ -7,7 +7,14 @@ import (
 )
 
 func validPLDiagnosticsSource(source string, position parser.Position, d *parser.PLDiagnostics) bool {
-	if !parser.ValidPLDiagnostics(d) || position != d.Pos || d.Pos.Offset < 0 || d.Pos.Offset >= d.End.Offset || d.End != d.Delimiter || d.End.Offset >= len(source) || source[d.End.Offset] != ';' || d.Text != source[d.Pos.Offset:d.End.Offset] {
+	if !parser.ValidPLDiagnostics(d) ||
+		position != d.Pos ||
+		d.Pos.Offset < 0 ||
+		d.Pos.Offset >= d.End.Offset ||
+		d.End != d.Delimiter ||
+		d.End.Offset >= len(source) ||
+		source[d.End.Offset] != ';' ||
+		d.Text != source[d.Pos.Offset:d.End.Offset] {
 		return false
 	}
 	for _, at := range []parser.Position{d.Pos, d.End} {
@@ -18,7 +25,11 @@ func validPLDiagnosticsSource(source string, position parser.Position, d *parser
 	previous := d.Pos.Offset
 	for _, a := range d.Assignments {
 		target := a.Target.SourcePosition()
-		if target.Offset <= previous || target.Offset >= a.ItemPos.Offset || a.ItemPos.Offset >= d.End.Offset || target.Character != utf8.RuneCountInString(source[:target.Offset])+1 || a.ItemPos.Character != utf8.RuneCountInString(source[:a.ItemPos.Offset])+1 {
+		if target.Offset <= previous ||
+			target.Offset >= a.ItemPos.Offset ||
+			a.ItemPos.Offset >= d.End.Offset ||
+			target.Character != utf8.RuneCountInString(source[:target.Offset])+1 ||
+			a.ItemPos.Character != utf8.RuneCountInString(source[:a.ItemPos.Offset])+1 {
 			return false
 		}
 		previous = a.ItemPos.Offset

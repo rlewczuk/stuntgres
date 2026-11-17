@@ -27,5 +27,11 @@ func (s *SettingsStore) checkStatistics(name string, value *settings.Value) erro
 	default:
 		return nil
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `invalid value for parameter "` + name + `": 1`, Detail: detail}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "22023",
+		Message:             `invalid value for parameter "` + name + `": 1`,
+		Detail:              detail,
+	}
 }

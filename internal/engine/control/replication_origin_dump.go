@@ -52,7 +52,9 @@ func emitDumpReplicationOrigins(ctx context.Context, s *dumpScript, w *dumpWrite
 			return err
 		}
 		if value, active := s.OriginProgress[d.Address().ObjectID]; active {
-			if err := emit(fmt.Sprintf("SELECT pg_catalog.pg_replication_origin_advance(%s, '%X/%X'::pg_catalog.pg_lsn);\n", dump.CommentLiteral(d.Name()), value>>32, uint32(value))); err != nil {
+			if err := emit(
+				fmt.Sprintf("SELECT pg_catalog.pg_replication_origin_advance(%s, '%X/%X'::pg_catalog.pg_lsn);\n", dump.CommentLiteral(d.Name()), value>>32, uint32(value)),
+			); err != nil {
 				return err
 			}
 		}
@@ -61,14 +63,22 @@ func emitDumpReplicationOrigins(ctx context.Context, s *dumpScript, w *dumpWrite
 	// missing registrations or active logical progress, keeping ordinary dumps
 	// byte-stable and independent of both replay allocation passes.
 	for _, subscription := range s.Subscriptions {
-		origin, _ := s.OriginalCatalog.Get(s.OriginalCatalog.NameAddress(catalog.ReplicationOriginNameKey(subscription.ReplicationOriginName()))).(*catalog.ReplicationOrigin)
+		origin, _ := s.OriginalCatalog.Get(
+			s.OriginalCatalog.NameAddress(catalog.ReplicationOriginNameKey(subscription.ReplicationOriginName())),
+		).(*catalog.ReplicationOrigin)
 		suffix := " FROM pg_catalog.pg_subscription WHERE subname = " + dump.CommentLiteral(subscription.Name()) + ";\n"
 		if origin == nil {
 			if err := emit("SELECT pg_catalog.pg_replication_origin_drop('pg_' || oid::pg_catalog.text)" + suffix); err != nil {
 				return err
 			}
 		} else if value, active := s.OriginProgress[origin.Address().ObjectID]; active {
-			if err := emit(fmt.Sprintf("SELECT pg_catalog.pg_replication_origin_advance('pg_' || oid::pg_catalog.text, '%X/%X'::pg_catalog.pg_lsn)", value>>32, uint32(value)) + suffix); err != nil {
+			if err := emit(
+				fmt.Sprintf(
+					"SELECT pg_catalog.pg_replication_origin_advance('pg_' || oid::pg_catalog.text, '%X/%X'::pg_catalog.pg_lsn)",
+					value>>32,
+					uint32(value),
+				) + suffix,
+			); err != nil {
 				return err
 			}
 		}

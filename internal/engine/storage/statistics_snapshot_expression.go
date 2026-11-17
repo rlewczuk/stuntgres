@@ -39,7 +39,13 @@ type statisticsMCVSnapshot struct {
 	Count uint64          `json:"count"`
 }
 
-func captureExpressionSnapshots(ctx context.Context, read catalog.Read, relation *catalog.Relation, fact *ExtendedStatistics, codec StatisticsSnapshotCodec) ([]statisticsExpressionSnapshot, error) {
+func captureExpressionSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	relation *catalog.Relation,
+	fact *ExtendedStatistics,
+	codec StatisticsSnapshotCodec,
+) ([]statisticsExpressionSnapshot, error) {
 	records := make([]statisticsExpressionSnapshot, fact.ExpressionLen())
 	for i := range records {
 		if err := ctx.Err(); err != nil {
@@ -90,7 +96,16 @@ func captureExpressionSnapshots(ctx context.Context, read catalog.Read, relation
 
 func (r statisticsExpressionSnapshot) validate() error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid expression statistics snapshot") }
-	if r.Definition == "" || r.Usage.TypeSchema == "" || r.Usage.TypeName == "" || r.Rows == 0 || r.Rows > math.MaxInt32 || r.NullCount > r.Rows || r.DistinctCount > r.Rows-r.NullCount || len(r.Inputs) != len(r.InputUsages) || len(r.MCV) > statisticsTarget || len(r.Histogram) > statisticsTarget+1 {
+	if r.Definition == "" ||
+		r.Usage.TypeSchema == "" ||
+		r.Usage.TypeName == "" ||
+		r.Rows == 0 ||
+		r.Rows > math.MaxInt32 ||
+		r.NullCount > r.Rows ||
+		r.DistinctCount > r.Rows-r.NullCount ||
+		len(r.Inputs) != len(r.InputUsages) ||
+		len(r.MCV) > statisticsTarget ||
+		len(r.Histogram) > statisticsTarget+1 {
 		return invalid()
 	}
 	if r.AverageWidth < 0 {
@@ -127,7 +142,15 @@ func (r statisticsExpressionSnapshot) validate() error {
 	return nil
 }
 
-func restoreExpressionSnapshots(ctx context.Context, read catalog.Read, relation *catalog.Relation, d *catalog.Statistics, records []statisticsExpressionSnapshot, fact *ExtendedStatistics, codec StatisticsSnapshotCodec) error {
+func restoreExpressionSnapshots(
+	ctx context.Context,
+	read catalog.Read,
+	relation *catalog.Relation,
+	d *catalog.Statistics,
+	records []statisticsExpressionSnapshot,
+	fact *ExtendedStatistics,
+	codec StatisticsSnapshotCodec,
+) error {
 	if len(records) != d.Expressions.Len() {
 		return fmt.Errorf("stuntgres: incompatible expression statistics snapshot")
 	}
@@ -159,7 +182,14 @@ func restoreExpressionSnapshots(ctx context.Context, read catalog.Read, relation
 				inputs[attribute] = true
 			}
 		}
-		column := &ColumnStatistics{Usage: recipe.Usage(), Rows: r.Rows, NullCount: r.NullCount, DistinctCount: r.DistinctCount, DistinctKnown: r.DistinctKnown, DistinctOverride: math.Float64frombits(r.DistinctOverride)}
+		column := &ColumnStatistics{
+			Usage:            recipe.Usage(),
+			Rows:             r.Rows,
+			NullCount:        r.NullCount,
+			DistinctCount:    r.DistinctCount,
+			DistinctKnown:    r.DistinctKnown,
+			DistinctOverride: math.Float64frombits(r.DistinctOverride),
+		}
 		column.AverageWidth = r.AverageWidth
 		column.MCV = make([]StatisticMCV, len(r.MCV))
 		for j, mcv := range r.MCV {

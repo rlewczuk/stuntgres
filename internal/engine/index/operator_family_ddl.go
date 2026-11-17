@@ -71,7 +71,10 @@ func findFamily(h ddl.Host, auth ddl.Authority, name parser.ObjectName, method i
 			return d, nil
 		}
 	}
-	return nil, familyError("42704", fmt.Sprintf(`operator family "%s" does not exist for access method "%s"`, catalog.ObjectNameText(name), familyMethodName(v, method)))
+	return nil, familyError(
+		"42704",
+		fmt.Sprintf(`operator family "%s" does not exist for access method "%s"`, catalog.ObjectNameText(name), familyMethodName(v, method)),
+	)
 }
 func familyOwner(h ddl.AuthorityAccess, auth ddl.Authority, d *catalog.OperatorFamily) error {
 	if err := ddl.Check(h, auth, access.Requirement{Object: ddl.ObjectRef(h, auth, d.Address()), OwnerOnly: true}); err != nil {
@@ -106,7 +109,18 @@ func StageCreateOperatorFamily(h ddl.Host, auth ddl.Authority, s *parser.CreateO
 	if err != nil {
 		return err
 	}
-	return ddl.CreateCommand(h.Stage(), "CREATE OPERATOR FAMILY", &catalog.OperatorFamily{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: oid}, ObjectNamespace: ns.Address, ObjectRevision: revision, ObjectName: name, Method: method, Owner: h.AccessView(auth).State.CurrentUser})
+	return ddl.CreateCommand(
+		h.Stage(),
+		"CREATE OPERATOR FAMILY",
+		&catalog.OperatorFamily{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: oid},
+			ObjectNamespace: ns.Address,
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Method:          method,
+			Owner:           h.AccessView(auth).State.CurrentUser,
+		},
+	)
 }
 func StageAlterOperatorFamily(h FamilyDDLHost, auth ddl.Authority, s *parser.AlterOperatorFamily) error {
 	before := h.StageRead()

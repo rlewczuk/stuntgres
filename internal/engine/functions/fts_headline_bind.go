@@ -7,7 +7,12 @@ import (
 )
 
 func bindFTSHeadline(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
-	forms := [4][4]sqltype.ID{{sqltype.Text, sqltype.TSQuery}, {sqltype.Text, sqltype.TSQuery, sqltype.Text}, {sqltype.Regconfig, sqltype.Text, sqltype.TSQuery}, {sqltype.Regconfig, sqltype.Text, sqltype.TSQuery, sqltype.Text}}
+	forms := [4][4]sqltype.ID{
+		{sqltype.Text, sqltype.TSQuery},
+		{sqltype.Text, sqltype.TSQuery, sqltype.Text},
+		{sqltype.Regconfig, sqltype.Text, sqltype.TSQuery},
+		{sqltype.Regconfig, sqltype.Text, sqltype.TSQuery, sqltype.Text},
+	}
 	operands, selected, err := selectFTSForm(b, raw, forms)
 	if err != nil {
 		return nil, err

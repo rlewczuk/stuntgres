@@ -36,7 +36,14 @@ func (n SequenceCall) Render() (expr.Rendering, error) {
 	for i, arg := range n.Args {
 		args[i] = expr.RenderArg{Expr: arg}
 	}
-	return expr.Rendering{Tree: fmt.Sprintf("Sequence %s oid %d", n.Name, n.Ref.Address.ObjectID), Inputs: n.Args, Form: expr.FormCall, Name: n.Name, Quote: expr.QuoteOnRequest, Args: args}, nil
+	return expr.Rendering{
+		Tree:   fmt.Sprintf("Sequence %s oid %d", n.Name, n.Ref.Address.ObjectID),
+		Inputs: n.Args,
+		Form:   expr.FormCall,
+		Name:   n.Name,
+		Quote:  expr.QuoteOnRequest,
+		Args:   args,
+	}, nil
 }
 
 func (n SequenceCall) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {

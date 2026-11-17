@@ -85,7 +85,15 @@ func ExecuteMerge(h Host, in MergeInput) (outcome Outcome, err error) {
 		return Outcome{}, err
 	}
 	input, output := h.Environments()
-	state := &exec.State{Source: inputs, SourceMode: exec.SourceReusable, Parameters: in.Parameters, Input: input, Output: output, Locking: inputs.Locks != nil, IdentityReads: MergeHasIdentityReads(b.Merge)}
+	state := &exec.State{
+		Source:        inputs,
+		SourceMode:    exec.SourceReusable,
+		Parameters:    in.Parameters,
+		Input:         input,
+		Output:        output,
+		Locking:       inputs.Locks != nil,
+		IdentityReads: MergeHasIdentityReads(b.Merge),
+	}
 	state.Methods = h.AdmittedPlannerMethods()
 	state.CapturePlannerAdmission()
 	if b.Returning != nil {

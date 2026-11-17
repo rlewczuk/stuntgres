@@ -16,7 +16,14 @@ func (d *Descriptor) RangeMetadata() (RangeMetadata, bool) {
 		if m == nil || m.multirangeRange != d || !m.Concrete() {
 			return RangeMetadata{}, false
 		}
-		return RangeMetadata{Type: uint32(d.id), Subtype: uint32(d.rangeSubtype.id), Multitype: uint32(m.id), Collation: definition.Subtype.Collation.ID, Subclass: definition.Class.OID(), Subdiff: definition.Diff}, true
+		return RangeMetadata{
+			Type:      uint32(d.id),
+			Subtype:   uint32(d.rangeSubtype.id),
+			Multitype: uint32(m.id),
+			Collation: definition.Subtype.Collation.ID,
+			Subclass:  definition.Class.OID(),
+			Subdiff:   definition.Diff,
+		}, true
 	}
 	var fact RangeMetadata
 	switch d.id {

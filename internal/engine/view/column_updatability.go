@@ -39,7 +39,15 @@ type columnUpdatabilityFrame struct {
 	parent   *columnUpdatabilityFrame
 }
 
-func columnUpdatableEvent(ctx context.Context, view catalog.Read, relation *catalog.Relation, attribute int32, event string, foreign ForeignUpdatableEvents, parent *columnUpdatabilityFrame) (bool, error) {
+func columnUpdatableEvent(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	attribute int32,
+	event string,
+	foreign ForeignUpdatableEvents,
+	parent *columnUpdatabilityFrame,
+) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}

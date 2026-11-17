@@ -30,11 +30,19 @@ func ValidateRoutineCallIdentities(read catalog.Read, b analyze.Binding) error {
 }
 
 func currentRoutineCall(read catalog.Read, call plan.SQLRoutineExpr) (*catalog.Procedure, error) {
-	if call.Procedure == nil || call.Ref.Address != call.Procedure.Address() || read.CatalogOwner() == nil || call.Ref.Domain() != read.CatalogOwner().Domain || call.Ref.Epoch != read.Epoch() {
+	if call.Procedure == nil ||
+		call.Ref.Address != call.Procedure.Address() ||
+		read.CatalogOwner() == nil ||
+		call.Ref.Domain() != read.CatalogOwner().Domain ||
+		call.Ref.Epoch != read.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
 	current, ok := read.Procedure(call.Ref.Address)
-	if !ok || current.RoutineDefinition() == nil || !routine.SameRoutineDeclaration(current, call.Procedure) || current.RoutineKind != call.Procedure.RoutineKind || !call.Signature.ValidFor(current.RoutineDefinition()) {
+	if !ok ||
+		current.RoutineDefinition() == nil ||
+		!routine.SameRoutineDeclaration(current, call.Procedure) ||
+		current.RoutineKind != call.Procedure.RoutineKind ||
+		!call.Signature.ValidFor(current.RoutineDefinition()) {
 		return nil, ids.ErrCatalogReplaced
 	}
 	derived, err := call.Collate(func(info expr.Info, inputs ...expr.Expr) (expr.Info, error) {
@@ -111,7 +119,11 @@ type transformRoutineRefresh struct {
 // RefreshTransformRoutines uses the existing stabilized declaration/capture
 // refresh owner and stored-expression owner. Every returned descriptor and mapped
 // payload is private; callers publish them together or discard the candidate.
-func RefreshTransformRoutines(source, target catalog.Read, pair *catalog.Transform, revision func() (ids.DefinitionRevision, error)) ([]catalog.Descriptor, error) {
+func RefreshTransformRoutines(
+	source, target catalog.Read,
+	pair *catalog.Transform,
+	revision func() (ids.DefinitionRevision, error),
+) ([]catalog.Descriptor, error) {
 	if source.CatalogOwner() == nil || source.CatalogOwner() != target.CatalogOwner() || source.Epoch() != target.Epoch() {
 		return nil, ids.ErrCatalogReplaced
 	}
@@ -205,7 +217,13 @@ func RefreshTransformRoutines(source, target catalog.Read, pair *catalog.Transfo
 	return result, nil
 }
 
-func reownRoutineDeclarations(view catalog.Read, state *catalog.State, typ func(*sqltype.Descriptor) *sqltype.Descriptor, remap *catalog.RoutineRemap, transform *transformRoutineRefresh) error {
+func reownRoutineDeclarations(
+	view catalog.Read,
+	state *catalog.State,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	remap *catalog.RoutineRemap,
+	transform *transformRoutineRefresh,
+) error {
 	type refresh struct {
 		source         *catalog.Procedure
 		definition     *proc.Definition
@@ -385,7 +403,11 @@ func reownRoutineDeclarations(view catalog.Read, state *catalog.State, typ func(
 	return remap.Finish()
 }
 
-func reownRoutineDefinition(source *proc.Definition, usage func(sqltype.Usage) (sqltype.Usage, error), programs map[*proc.PLProgram]*proc.PLProgram) (*proc.Definition, error) {
+func reownRoutineDefinition(
+	source *proc.Definition,
+	usage func(sqltype.Usage) (sqltype.Usage, error),
+	programs map[*proc.PLProgram]*proc.PLProgram,
+) (*proc.Definition, error) {
 	if source.PL != nil {
 		if err := source.PL.ValidateDefinition(source); err != nil {
 			return nil, err

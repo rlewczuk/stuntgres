@@ -103,9 +103,29 @@ func (p *intarrayProvider) stageSet(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[slot], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: volatility, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/_int", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[slot],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      volatility,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/_int", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, name), Context: intarraySetProcedureContexts[slot-IntarraySetProcedureStart]}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf(`function "%s" already exists with same argument types`, name),
+				Context:             intarraySetProcedureContexts[slot-IntarraySetProcedureStart],
+			}
 		}
 		if err := stage.Create(proc); err != nil {
 			return err
@@ -116,7 +136,18 @@ func (p *intarrayProvider) stageSet(stage Stage, ext *catalog.Extension, owner a
 		if err != nil {
 			return err
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[intarraySetOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: r.operator, Owner: owner, Left: 1007, Right: r.right, Result: r.result, Function: ext.Members[IntarraySetProcedureStart+i].ObjectID}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[intarraySetOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      r.operator,
+			Owner:           owner,
+			Left:            1007,
+			Right:           r.right,
+			Result:          r.result,
+			Function:        ext.Members[IntarraySetProcedureStart+i].ObjectID,
+		}
 		if r.commutator >= 0 {
 			op.Commutator = ext.Members[intarraySetOperatorStart+r.commutator].ObjectID
 		}
@@ -125,7 +156,13 @@ func (p *intarrayProvider) stageSet(stage Stage, ext *catalog.Extension, owner a
 			op.Join = ext.Members[IntarrayEstimatorStart+3+i].ObjectID
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("operator %s already exists", r.operator), Context: intarraySetOperatorContexts[i]}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf("operator %s already exists", r.operator),
+				Context:             intarraySetOperatorContexts[i],
+			}
 		}
 		if err := stage.Create(op); err != nil {
 			return err

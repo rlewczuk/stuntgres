@@ -28,7 +28,16 @@ func PartitionConstraintActions(root *catalog.Relation, actions []parser.AlterTa
 		case parser.SetAccessMethod, parser.ClusterOn, parser.SetWithoutCluster, parser.SetWithoutOIDs, parser.SetReplicaIdentity:
 			// These intents belong only to the selected root, never its leaves.
 		case parser.SetStorage, parser.SetCompression, parser.SetColumnStatistics, parser.SetColumnOptions, parser.ResetColumnOptions:
-		case parser.SetRelationOptions, parser.ResetRelationOptions, parser.EnableRule, parser.DisableRule, parser.EnableReplicaRule, parser.EnableAlwaysRule, parser.EnableTrigger, parser.DisableTrigger, parser.EnableReplicaTrigger, parser.EnableAlwaysTrigger:
+		case parser.SetRelationOptions,
+			parser.ResetRelationOptions,
+			parser.EnableRule,
+			parser.DisableRule,
+			parser.EnableReplicaRule,
+			parser.EnableAlwaysRule,
+			parser.EnableTrigger,
+			parser.DisableTrigger,
+			parser.EnableReplicaTrigger,
+			parser.EnableAlwaysTrigger:
 			// Root-only metadata companions do not expand the shape whitelist.
 		case parser.AddCheck:
 			if a.Check == nil {
@@ -98,7 +107,15 @@ func planPartitionAlter(view catalog.Read, root *catalog.Relation, raw *parser.A
 			}
 		}
 	}
-	return InheritanceAlterPlan{Root: root, Targets: targets, Partition: true, Only: raw.Only, Actions: raw.Actions, Selected: map[ids.ObjectAddress]bool{}, Events: map[ids.ObjectAddress][]InheritanceAlterEvent{}}, inheritancePreparatoryLocks(root, raw.Actions, raw.Only), nil
+	return InheritanceAlterPlan{
+		Root:      root,
+		Targets:   targets,
+		Partition: true,
+		Only:      raw.Only,
+		Actions:   raw.Actions,
+		Selected:  map[ids.ObjectAddress]bool{},
+		Events:    map[ids.ObjectAddress][]InheritanceAlterEvent{},
+	}, inheritancePreparatoryLocks(root, raw.Actions, raw.Only), nil
 }
 
 func partitionConstraintDirectGuard(root *catalog.Relation, actions []parser.AlterTableAction) error {

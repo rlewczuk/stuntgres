@@ -14,13 +14,39 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func RemapRuleBinding(view catalog.Read, b analyze.Binding, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, procedure catalog.ProcedureRemapper) (analyze.Binding, error) {
+func RemapRuleBinding(
+	view catalog.Read,
+	b analyze.Binding,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	procedure catalog.ProcedureRemapper,
+) (analyze.Binding, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
 	return remapRuleBinding(view, b, ref, typ, collation, 0, nil, procedure, nil)
 }
 
-func remapRuleBinding(view catalog.Read, b analyze.Binding, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, routineFormals int, addressMapper func(ids.ObjectAddress) ids.ObjectAddress, procedure catalog.ProcedureRemapper, refresh dependencyRefresh) (analyze.Binding, error) {
-	mapper := &ViewQueryRemapper{Catalog: view, Ref: ref, Type: typ, Collation: collation, Procedure: originalProcedureMapper(view, nil, procedure), routineFormals: routineFormals, addressMapper: addressMapper, refreshDependency: refresh}
+func remapRuleBinding(
+	view catalog.Read,
+	b analyze.Binding,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	routineFormals int,
+	addressMapper func(ids.ObjectAddress) ids.ObjectAddress,
+	procedure catalog.ProcedureRemapper,
+	refresh dependencyRefresh,
+) (analyze.Binding, error) {
+	mapper := &ViewQueryRemapper{
+		Catalog:           view,
+		Ref:               ref,
+		Type:              typ,
+		Collation:         collation,
+		Procedure:         originalProcedureMapper(view, nil, procedure),
+		routineFormals:    routineFormals,
+		addressMapper:     addressMapper,
+		refreshDependency: refresh,
+	}
 	mapper.Mutation = func(definition *plan.CTEDefinition) (analyze.Binding, error) {
 		mutation, _ := analyze.MutationBinding(definition)
 		return remapRuleBindingMapped(view, *mutation, ref, typ, collation, mapper)
@@ -28,7 +54,14 @@ func remapRuleBinding(view catalog.Read, b analyze.Binding, ref func(ids.ObjectR
 	return remapRuleBindingMapped(view, b, ref, typ, collation, mapper)
 }
 
-func remapRuleBindingMapped(view catalog.Read, b analyze.Binding, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, mapper *ViewQueryRemapper) (analyze.Binding, error) {
+func remapRuleBindingMapped(
+	view catalog.Read,
+	b analyze.Binding,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	mapper *ViewQueryRemapper,
+) (analyze.Binding, error) {
 	originalRef := b.Ref
 	mapExpr := func(expr expr.Expr) (expr.Expr, error) {
 		if expr == nil {
@@ -305,12 +338,29 @@ func remapRuleBindingMapped(view catalog.Read, b analyze.Binding, ref func(ids.O
 	return b, nil
 }
 
-func RemapRules(view catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, supplied catalog.ProcedureRemapper) (*catalog.Relation, error) {
+func RemapRules(
+	view catalog.Read,
+	d *catalog.Relation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	supplied catalog.ProcedureRemapper,
+) (*catalog.Relation, error) {
 	typ = analyze.RecordTypeMapper(typ, collation)
 	return remapRules(view, d, mapping, ref, typ, collation, supplied, nil)
 }
 
-func remapRules(view catalog.Read, d *catalog.Relation, mapping map[ids.ObjectAddress]ids.ObjectAddress, ref func(ids.ObjectRef) ids.ObjectRef, typ func(*sqltype.Descriptor) *sqltype.Descriptor, collation typedef.CollationRemapper, supplied catalog.ProcedureRemapper, refresh dependencyRefresh) (*catalog.Relation, error) {
+func remapRules(
+	view catalog.Read,
+	d *catalog.Relation,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	ref func(ids.ObjectRef) ids.ObjectRef,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	collation typedef.CollationRemapper,
+	supplied catalog.ProcedureRemapper,
+	refresh dependencyRefresh,
+) (*catalog.Relation, error) {
 	if ns, ok := view.Namespace(d.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 		mapping = nil
 		ref = func(old ids.ObjectRef) ids.ObjectRef {

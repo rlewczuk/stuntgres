@@ -107,7 +107,11 @@ func PlanForeignQuery(ctx context.Context, input ForeignPlanningInput, node plan
 	// Composite eligibility excludes correlated/runtime invocation frames. Export
 	// the current imported statement frame once, before provider discovery, and
 	// carry that same immutable snapshot through explanation and actual Begin.
-	request.Parameters, err = ForeignParameters(ctx, &State{Parameters: input.Parameters, Output: input.Output}, &ForeignQuerySource{ExportValue: input.ExportValue})
+	request.Parameters, err = ForeignParameters(
+		ctx,
+		&State{Parameters: input.Parameters, Output: input.Output},
+		&ForeignQuerySource{ExportValue: input.ExportValue},
+	)
 	if err != nil {
 		return nil, false, err
 	}
@@ -160,7 +164,14 @@ func PlanForeignQuery(ctx context.Context, input ForeignPlanningInput, node plan
 	}
 	chosen := paths[selected]
 	chosen.Plan.Slots = slices.Clone(chosen.Plan.Slots)
-	return &ForeignQuerySelection{Request: request, Path: chosen, Source: t.first, Columns: slices.Clone(translated.columns), Width: translated.width, Cache: translated.cache}, true, nil
+	return &ForeignQuerySelection{
+		Request: request,
+		Path:    chosen,
+		Source:  t.first,
+		Columns: slices.Clone(translated.columns),
+		Width:   translated.width,
+		Cache:   translated.cache,
+	}, true, nil
 }
 
 func tryOpenForeignQuery(ctx context.Context, state *State, node plan.Node) (Stage, bool, error) {
@@ -188,10 +199,25 @@ func tryOpenForeignQuery(ctx context.Context, state *State, node plan.Node) (Sta
 	}
 	first := selected.Source
 	request := selected.Request
-	f := &ForeignQuerySource{Wrapper: first.Wrapper, Handler: first.Handler, Request: CopyForeignRequest(first.Request), Columns: selected.Columns, ImportValue: first.ImportValue, ExportValue: first.ExportValue, Query: &foreignComposite{request: request, path: selected.Path, width: selected.Width, cache: selected.Cache}}
+	f := &ForeignQuerySource{
+		Wrapper:     first.Wrapper,
+		Handler:     first.Handler,
+		Request:     CopyForeignRequest(first.Request),
+		Columns:     selected.Columns,
+		ImportValue: first.ImportValue,
+		ExportValue: first.ExportValue,
+		Query:       &foreignComposite{request: request, path: selected.Path, width: selected.Width, cache: selected.Cache},
+	}
 	f.Selection, f.methodsReady = first.Selection, first.methodsReady
 	first.lifetimeHolder.Add(f)
-	source := &Source{Foreign: f, Kind: SourceMaterialized, FlatWidth: selected.Width, Anonymous: [][]sqltype.Value{}, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{
+		Foreign:   f,
+		Kind:      SourceMaterialized,
+		FlatWidth: selected.Width,
+		Anonymous: [][]sqltype.Value{},
+		Authority: state.Source.Authority,
+		Host:      state.Source.Host,
+	}
 	for _, slot := range request.Stage.Slots {
 		if slot.Presence > len(source.PresenceSlots) {
 			source.PresenceSlots = append(source.PresenceSlots, make([]int, slot.Presence-len(source.PresenceSlots))...)

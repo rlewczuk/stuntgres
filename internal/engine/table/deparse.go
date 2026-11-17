@@ -45,7 +45,13 @@ type DeparseInputs struct {
 }
 
 // Deparse answers one deparse inquiry over in.
-func Deparse(c *exec.Context, in DeparseInputs, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func Deparse(
+	c *exec.Context,
+	in DeparseInputs,
+	signature functions.DeparseSignature,
+	values [3]sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
 	if signature == functions.DeparseSerialSequence {
 		return serialSequence(c, in, values, result)
 	}
@@ -229,7 +235,13 @@ func Deparse(c *exec.Context, in DeparseInputs, signature functions.DeparseSigna
 			}
 			text = out.String()
 		case stored.PolicyCarrier:
-			text, err = stored.PolicyDisplay(c.Context, view, relation, tree, stored.Presentation{Pretty: pretty, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings})
+			text, err = stored.PolicyDisplay(
+				c.Context,
+				view,
+				relation,
+				tree,
+				stored.Presentation{Pretty: pretty, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings},
+			)
 		case stored.TriggerCarrier:
 			text, err = stored.TriggerDisplay(c.Context, tree, renderer)
 		case stored.RewriteQualCarrier:
@@ -246,7 +258,14 @@ func Deparse(c *exec.Context, in DeparseInputs, signature functions.DeparseSigna
 	return sqltype.String(result, text), nil
 }
 
-func deparseRelation(c *exec.Context, in DeparseInputs, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor, pretty bool) (sqltype.Value, error) {
+func deparseRelation(
+	c *exec.Context,
+	in DeparseInputs,
+	signature functions.DeparseSignature,
+	values [3]sqltype.Value,
+	result *sqltype.Descriptor,
+	pretty bool,
+) (sqltype.Value, error) {
 	view := in.Catalog
 	var address ids.ObjectAddress
 	if signature == functions.DeparseViewText || signature == functions.DeparseViewTextPretty {
@@ -293,7 +312,12 @@ func deparseRelation(c *exec.Context, in DeparseInputs, signature functions.Depa
 				return sqltype.Value{}, err
 			}
 		}
-		text, err = index.DefinitionSQL(c.Context, view, relation, index.Presentation{Column: column, Pretty: pretty, Path: in.Path, Temporary: in.Temporary(), Output: in.Output})
+		text, err = index.DefinitionSQL(
+			c.Context,
+			view,
+			relation,
+			index.Presentation{Column: column, Pretty: pretty, Path: in.Path, Temporary: in.Temporary(), Output: in.Output},
+		)
 	} else {
 		var wrap int64
 		var builtinWrap *int64
@@ -318,7 +342,19 @@ func deparseRelation(c *exec.Context, in DeparseInputs, signature functions.Depa
 			}
 			return sqltype.String(result, text+";"), nil
 		}
-		text, err = stored.ViewOf(relation).SelectSQL(c.Context, view, stored.Presentation{Deparse: true, Pretty: pretty, Wrap: wrap, Path: in.Path, Columns: relation.Columns, Output: in.Output, NonstandardStrings: in.NonstandardStrings})
+		text, err = stored.ViewOf(relation).SelectSQL(
+			c.Context,
+			view,
+			stored.Presentation{
+				Deparse:            true,
+				Pretty:             pretty,
+				Wrap:               wrap,
+				Path:               in.Path,
+				Columns:            relation.Columns,
+				Output:             in.Output,
+				NonstandardStrings: in.NonstandardStrings,
+			},
+		)
 		text += ";"
 	}
 	if err != nil {

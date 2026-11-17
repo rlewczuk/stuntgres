@@ -16,9 +16,21 @@ func CheckKind(d *catalog.Relation) error {
 	}
 	if d.RelationKind != catalog.SequenceRelation {
 		if d.RelationKind == catalog.IndexRelation {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot open relation "%s"`, d.Name()), Detail: "This operation is not supported for indexes."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             fmt.Sprintf(`cannot open relation "%s"`, d.Name()),
+				Detail:              "This operation is not supported for indexes.",
+			}
 		}
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: fmt.Sprintf(`cannot open relation "%s"`, d.Name()), Detail: "This operation is not supported for tables."}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42809",
+			Message:             fmt.Sprintf(`cannot open relation "%s"`, d.Name()),
+			Detail:              "This operation is not supported for tables.",
+		}
 	}
 	return nil
 }
@@ -30,13 +42,26 @@ func LinkedError(d *catalog.Relation, table *catalog.Relation, move bool) error 
 	if move {
 		msg = "cannot move an owned sequence into another schema"
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: msg, Detail: fmt.Sprintf(`Sequence "%s" is linked to table "%s".`, d.Name(), table.Name())}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "0A000",
+		Message:             msg,
+		Detail:              fmt.Sprintf(`Sequence "%s" is linked to table "%s".`, d.Name(), table.Name()),
+	}
 }
 
 // IdentityInsertError rejects an explicit value for a GENERATED ALWAYS
 // identity column.
 func IdentityInsertError(column string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "428C9", Message: fmt.Sprintf(`cannot insert a non-DEFAULT value into column "%s"`, column), Detail: fmt.Sprintf(`Column "%s" is an identity column defined as GENERATED ALWAYS.`, column), Hint: "Use OVERRIDING SYSTEM VALUE to override."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "428C9",
+		Message:             fmt.Sprintf(`cannot insert a non-DEFAULT value into column "%s"`, column),
+		Detail:              fmt.Sprintf(`Column "%s" is an identity column defined as GENERATED ALWAYS.`, column),
+		Hint:                "Use OVERRIDING SYSTEM VALUE to override.",
+	}
 }
 
 // IdentityDropError rejects dropping a sequence an identity column requires.
@@ -51,7 +76,13 @@ func IdentityDropError(read catalog.Read, sequence *catalog.Relation) error {
 			break
 		}
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: fmt.Sprintf("cannot drop sequence %s because column %s of table %s requires it", sequence.Name(), column, table.Name()), Hint: fmt.Sprintf("You can drop column %s of table %s instead.", column, table.Name())}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "2BP01",
+		Message:             fmt.Sprintf("cannot drop sequence %s because column %s of table %s requires it", sequence.Name(), column, table.Name()),
+		Hint:                fmt.Sprintf("You can drop column %s of table %s instead.", column, table.Name()),
+	}
 }
 
 // IdentityDefinition returns the identity sequence of a table column, or

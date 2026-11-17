@@ -16,7 +16,10 @@ func (c *Context) EvalInstalledSegInterval(n plan.InstalledSegIntervalExpr) (sql
 		return sqltype.Value{}, err
 	}
 	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.Ref.Address != n.Procedure.Address() || n.Ref.Address.SubID != 0 || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
+	if n.Procedure == nil ||
+		n.Ref.Address != n.Procedure.Address() ||
+		n.Ref.Address.SubID != 0 ||
+		!preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed seg interval reference")
 	}
 	captured, err := routine.ExpressionRoutineDescriptor(n)

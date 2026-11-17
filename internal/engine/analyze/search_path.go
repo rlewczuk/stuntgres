@@ -103,7 +103,11 @@ func ExplicitPath[E access.Environment](in PathInput[E], kind LookupKind, allowF
 		if !ok {
 			continue
 		}
-		if ns, ok := catalog.DefinitionNamespaceAt(in.View.Catalog, in.Definition, a); ok && ns.Temporary != (ids.SessionToken{}) && !access.OwnTemporaryNamespace(in.Env.TemporaryNamespace(), ns) && kind != InstalledFunctionLookup && !allowForeignTemporary {
+		if ns, ok := catalog.DefinitionNamespaceAt(in.View.Catalog, in.Definition, a); ok &&
+			ns.Temporary != (ids.SessionToken{}) &&
+			!access.OwnTemporaryNamespace(in.Env.TemporaryNamespace(), ns) &&
+			kind != InstalledFunctionLookup &&
+			!allowForeignTemporary {
 			continue
 		}
 		duplicate := false

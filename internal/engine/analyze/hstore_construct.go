@@ -24,7 +24,26 @@ func (b *Binder) bindSelectedHstoreConstruct(raw parser.FunctionExpr, selected s
 		return nil, fmt.Errorf("stuntgres: missing hstore installation")
 	}
 	member := -1
-	for _, slot := range []int{extension.HstoreTextConstructorSlot, extension.HstoreArraysConstructorSlot, extension.HstoreArrayConstructorSlot, extension.HstoreFetchSlot, extension.HstoreSliceSlot, extension.HstoreExistsSlot, extension.HstoreDefinedSlot, extension.HstoreExistsAllSlot, extension.HstoreExistsAnySlot, extension.HstoreContainsSlot, extension.HstoreContainedSlot, extension.HstoreKeysSlot, extension.HstoreValuesSlot, extension.HstoreConcatSlot, extension.HstoreDeleteSlot, extension.HstoreDeleteArraySlot, extension.HstoreDeleteHstoreSlot, extension.HstoreUpdateSliceSlot} {
+	for _, slot := range []int{
+		extension.HstoreTextConstructorSlot,
+		extension.HstoreArraysConstructorSlot,
+		extension.HstoreArrayConstructorSlot,
+		extension.HstoreFetchSlot,
+		extension.HstoreSliceSlot,
+		extension.HstoreExistsSlot,
+		extension.HstoreDefinedSlot,
+		extension.HstoreExistsAllSlot,
+		extension.HstoreExistsAnySlot,
+		extension.HstoreContainsSlot,
+		extension.HstoreContainedSlot,
+		extension.HstoreKeysSlot,
+		extension.HstoreValuesSlot,
+		extension.HstoreConcatSlot,
+		extension.HstoreDeleteSlot,
+		extension.HstoreDeleteArraySlot,
+		extension.HstoreDeleteHstoreSlot,
+		extension.HstoreUpdateSliceSlot,
+	} {
 		if installation.Members[slot] == procedure.Address() {
 			member = slot
 			break
@@ -41,7 +60,14 @@ func (b *Binder) bindSelectedHstoreConstruct(raw parser.FunctionExpr, selected s
 	info := b.Info(result.Usage(), raw.Pos, expr.Properties{Volatility: expr.Immutable})
 	info.RoutineReference = procedure
 	ref := view.CatalogOwner().Domain.Ref(view.Epoch(), procedure.Address())
-	node := functions.HstoreConstruct{Info: info, Hstore: base.SQLType, Ref: ref, Member: uint8(member), Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name()}
+	node := functions.HstoreConstruct{
+		Info:      info,
+		Hstore:    base.SQLType,
+		Ref:       ref,
+		Member:    uint8(member),
+		Namespace: view.Get(procedure.Namespace()).Name(),
+		Name:      procedure.Name(),
+	}
 	if len(raw.Args) != node.Arity() || len(raw.ArgNames) != 0 || raw.Variadic || len(selected.Inputs) != node.Arity() {
 		return nil, b.functionSignatureError(raw)
 	}

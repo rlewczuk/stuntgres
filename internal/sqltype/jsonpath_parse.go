@@ -385,14 +385,65 @@ func (p *jsonpathParser) accessors(n *jsonpathNode) *jsonpathNode {
 }
 func jsonpathWord(kind string) bool {
 	switch kind {
-	case "name", "is", "to", "abs", "lax", "date", "flag", "last", "size", "time", "type", "with", "floor", "bigint", "double", "exists", "number", "starts", "strict", "string", "boolean", "ceiling", "decimal", "integer", "time_tz", "unknown", "datetime", "keyvalue", "timestamp", "like_regex", "timestamp_tz", "true", "false", "null":
+	case "name",
+		"is",
+		"to",
+		"abs",
+		"lax",
+		"date",
+		"flag",
+		"last",
+		"size",
+		"time",
+		"type",
+		"with",
+		"floor",
+		"bigint",
+		"double",
+		"exists",
+		"number",
+		"starts",
+		"strict",
+		"string",
+		"boolean",
+		"ceiling",
+		"decimal",
+		"integer",
+		"time_tz",
+		"unknown",
+		"datetime",
+		"keyvalue",
+		"timestamp",
+		"like_regex",
+		"timestamp_tz",
+		"true",
+		"false",
+		"null":
 		return true
 	}
 	return false
 }
 func jsonpathMethod(kind string) bool {
 	switch kind {
-	case "type", "size", "abs", "floor", "double", "ceiling", "keyvalue", "bigint", "boolean", "date", "integer", "number", "string", "decimal", "datetime", "time", "time_tz", "timestamp", "timestamp_tz":
+	case "type",
+		"size",
+		"abs",
+		"floor",
+		"double",
+		"ceiling",
+		"keyvalue",
+		"bigint",
+		"boolean",
+		"date",
+		"integer",
+		"number",
+		"string",
+		"decimal",
+		"datetime",
+		"time",
+		"time_tz",
+		"timestamp",
+		"timestamp_tz":
 		return true
 	}
 	return false

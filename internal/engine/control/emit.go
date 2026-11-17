@@ -319,7 +319,9 @@ func emitDumpInheritanceChecks(ctx context.Context, s *dumpScript, w *dumpWriter
 			owner = "postgres"
 		}
 		if err := s.emitCastConsumer(w, castConsumer{Event: event, Check: check.Name}, owner, func(emit func(string) error) error {
-			only := !t.RecipePlaceholders && catalog.InheritanceParticipant(s.OriginalCatalog, t.Descriptor) && (check.NoInherit || !catalog.InheritanceHasChildren(s.OriginalCatalog, t.Descriptor.Address()))
+			only := !t.RecipePlaceholders &&
+				catalog.InheritanceParticipant(s.OriginalCatalog, t.Descriptor) &&
+				(check.NoInherit || !catalog.InheritanceHasChildren(s.OriginalCatalog, t.Descriptor.Address()))
 			return member.EmitInheritedChecks(ctx, s.OriginalCatalog, only, emit)
 		}); err != nil {
 			return err

@@ -24,7 +24,14 @@ type TriggerPresentation struct {
 
 // VisitTriggerDefinitions validates real definitions against the captured root.
 // Rendering never invokes the routine or evaluates its WHEN expression.
-func VisitTriggerDefinitions(ctx context.Context, read catalog.Read, relation *catalog.Relation, presentation Presentation, disclose bool, visit func(TriggerPresentation) error) error {
+func VisitTriggerDefinitions(
+	ctx context.Context,
+	read catalog.Read,
+	relation *catalog.Relation,
+	presentation Presentation,
+	disclose bool,
+	visit func(TriggerPresentation) error,
+) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -63,7 +70,10 @@ func triggerWhenRenderer(ctx context.Context, relation *catalog.Relation, render
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		if column.Scope != analyze.RulePseudoScope || column.Frame != 1 && column.Frame != 2 || column.Origin.Address.ObjectID != relation.Address().ObjectID || !ReferenceEpochValid(renderer.Catalog, relation, column.Origin) {
+		if column.Scope != analyze.RulePseudoScope ||
+			column.Frame != 1 && column.Frame != 2 ||
+			column.Origin.Address.ObjectID != relation.Address().ObjectID ||
+			!ReferenceEpochValid(renderer.Catalog, relation, column.Origin) {
 			return "", fmt.Errorf("stuntgres: invalid trigger WHEN column")
 		}
 		side := "old"
@@ -114,7 +124,16 @@ func triggerPresentation(ctx context.Context, p TriggerParts, renderer Deparser,
 		statement.WriteByte('\'')
 	}
 	statement.WriteByte(')')
-	fact := TriggerPresentation{OID: p.OID, Name: p.Name, Insert: p.Events&TriggerInsert != 0, Update: p.Events&TriggerUpdate != 0, Delete: p.Events&TriggerDelete != 0, Statement: statement.String(), OldTable: p.OldTable, NewTable: p.NewTable}
+	fact := TriggerPresentation{
+		OID:       p.OID,
+		Name:      p.Name,
+		Insert:    p.Events&TriggerInsert != 0,
+		Update:    p.Events&TriggerUpdate != 0,
+		Delete:    p.Events&TriggerDelete != 0,
+		Statement: statement.String(),
+		OldTable:  p.OldTable,
+		NewTable:  p.NewTable,
+	}
 	fact.Timing, err = triggerTimingSQL(p.Timing)
 	if err != nil {
 		return TriggerPresentation{}, err

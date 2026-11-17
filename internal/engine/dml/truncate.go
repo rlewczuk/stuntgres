@@ -57,7 +57,14 @@ func TruncateReferencers(view catalog.Read, selected map[ids.ObjectAddress]int) 
 }
 
 func TruncateForeignKeyError(parent, child string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot truncate a table referenced in a foreign key constraint", Detail: fmt.Sprintf("Table %q references %q.", child, parent), Hint: fmt.Sprintf("Truncate table %q at the same time, or use TRUNCATE ... CASCADE.", child)}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "0A000",
+		Message:             "cannot truncate a table referenced in a foreign key constraint",
+		Detail:              fmt.Sprintf("Table %q references %q.", child, parent),
+		Hint:                fmt.Sprintf("Truncate table %q at the same time, or use TRUNCATE ... CASCADE.", child),
+	}
 }
 
 // TruncateScope is the statement's TRUNCATE slot: the selected relations and

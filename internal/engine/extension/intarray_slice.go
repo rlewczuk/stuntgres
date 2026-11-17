@@ -55,7 +55,21 @@ func (p *intarrayProvider) stageSlice(stage Stage, ext *catalog.Extension, owner
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[IntarraySliceProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: recipe.name, Signature: recipe.signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: recipe.result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.name, Binary: "$libdir/_int", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[IntarraySliceProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      recipe.name,
+			Signature:       recipe.signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          recipe.result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.name, Binary: "$libdir/_int", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name), Context: fmt.Sprintf("SQL statement \"CREATE FUNCTION %s\nAS '$libdir/_int'\nLANGUAGE C STRICT IMMUTABLE PARALLEL SAFE\"\nextension script file \"intarray--1.2.sql\", near line %d", recipe.statement, recipe.line)}
 		}
@@ -74,9 +88,26 @@ func (p *intarrayProvider) stageSlice(stage Stage, ext *catalog.Extension, owner
 			left, right = 1007, 23
 			statement, line = "CREATE OPERATOR # (\n\tLEFTARG = _int4,\n\tRIGHTARG = int4,\n\tPROCEDURE = idx\n)", 273
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[IntarraySliceOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "#", Owner: owner, Left: left, Right: right, Result: 23, Function: ext.Members[IntarraySliceProcedureStart+i].ObjectID}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[IntarraySliceOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      "#",
+			Owner:           owner,
+			Left:            left,
+			Right:           right,
+			Result:          23,
+			Function:        ext.Members[IntarraySliceProcedureStart+i].ObjectID,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: "operator # already exists", Context: fmt.Sprintf("SQL statement \"%s\"\nextension script file \"intarray--1.2.sql\", near line %d", statement, line)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             "operator # already exists",
+				Context:             fmt.Sprintf("SQL statement \"%s\"\nextension script file \"intarray--1.2.sql\", near line %d", statement, line),
+			}
 		}
 		if err := stage.Create(op); err != nil {
 			return err
@@ -103,7 +134,19 @@ func (p *intarrayProvider) validateSlice(v catalog.Read, ext *catalog.Extension)
 		if i == 1 {
 			left, right = 1007, 23
 		}
-		if !ok || address.ClassID != ids.OperatorClassID || op.Function != ext.Members[IntarraySliceProcedureStart+i].ObjectID || op.Left != left || op.Right != right || op.Result != 23 || op.Commutator != 0 || op.Negator != 0 || op.Restriction != 0 || op.Join != 0 || op.Hash || op.Merge || !catalog.SameInstallation(op, ext.Installation) {
+		if !ok ||
+			address.ClassID != ids.OperatorClassID ||
+			op.Function != ext.Members[IntarraySliceProcedureStart+i].ObjectID ||
+			op.Left != left ||
+			op.Right != right ||
+			op.Result != 23 ||
+			op.Commutator != 0 ||
+			op.Negator != 0 ||
+			op.Restriction != 0 ||
+			op.Join != 0 ||
+			op.Hash ||
+			op.Merge ||
+			!catalog.SameInstallation(op, ext.Installation) {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, op, ids.OperatorClassID); err != nil {

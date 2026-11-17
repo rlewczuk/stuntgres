@@ -23,7 +23,13 @@ func (l *lexer) plHeadAssignment(first rawToken) bool {
 // grammar; only the structurally complete procedural destination is omitted.
 func (l *lexer) plBeginCapture(first rawToken) {
 	l.plExpression = true
-	probe := lexer{input: l.input, offset: first.lexeme.pos.Offset, positionOffset: first.lexeme.pos.Offset, positionCharacters: first.lexeme.pos.Character - 1, options: l.options}
+	probe := lexer{
+		input:              l.input,
+		offset:             first.lexeme.pos.Offset,
+		positionOffset:     first.lexeme.pos.Offset,
+		positionCharacters: first.lexeme.pos.Character - 1,
+		options:            l.options,
+	}
 	depth, previous := 0, 0
 	var into, delimiter Position
 	for {
@@ -92,7 +98,33 @@ func (l *lexer) plBeginCommand(first rawToken) {
 
 func plSQLHead(code int) bool {
 	switch code {
-	case CREATE, ALTER, DROP, SET, RESET, SHOW, CALL, TRUNCATE, COMMENT, GRANT, REVOKE, LOCK, VACUUM, ANALYZE, REINDEX, REFRESH, COPY, DISCARD, DO, PREPARE, DEALLOCATE, NOTIFY, LISTEN, UNLISTEN, LOAD, REASSIGN, FDW_IMPORT:
+	case CREATE,
+		ALTER,
+		DROP,
+		SET,
+		RESET,
+		SHOW,
+		CALL,
+		TRUNCATE,
+		COMMENT,
+		GRANT,
+		REVOKE,
+		LOCK,
+		VACUUM,
+		ANALYZE,
+		REINDEX,
+		REFRESH,
+		COPY,
+		DISCARD,
+		DO,
+		PREPARE,
+		DEALLOCATE,
+		NOTIFY,
+		LISTEN,
+		UNLISTEN,
+		LOAD,
+		REASSIGN,
+		FDW_IMPORT:
 		return true
 	}
 	return false
@@ -169,10 +201,25 @@ func (l *lexer) plReadIntoTargets(probe *lexer, t rawToken, head, into Position)
 		t = probe.nextRaw()
 	}
 	end := t.lexeme.pos
-	targets := lexer{input: l.input[:end.Offset], offset: start.Offset, positionOffset: start.Offset, positionCharacters: start.Character - 1, options: l.options, plTargetsEntry: true}
+	targets := lexer{
+		input:              l.input[:end.Offset],
+		offset:             start.Offset,
+		positionOffset:     start.Offset,
+		positionCharacters: start.Character - 1,
+		options:            l.options,
+		plTargetsEntry:     true,
+	}
 	if parseLexer(&targets) != 0 || targets.err != nil {
 		l.err = targets.err
 		return nil, t
 	}
-	return &PLIntoStatement{Targets: targets.plTargetsResult, Separators: separators, Strict: strict, Start: head, IntoStart: into, TargetsStart: start, TargetsEnd: end}, t
+	return &PLIntoStatement{
+		Targets:      targets.plTargetsResult,
+		Separators:   separators,
+		Strict:       strict,
+		Start:        head,
+		IntoStart:    into,
+		TargetsStart: start,
+		TargetsEnd:   end,
+	}, t
 }

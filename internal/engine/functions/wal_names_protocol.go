@@ -24,7 +24,13 @@ func (n WALName) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool
 }
 func (n WALName) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(WALName)
-	return ok && n.Kind == o.Kind && n.Metadata == o.Metadata && n.ResultUsage() == o.ResultUsage() && n.Source == o.Source && n.Occurrence == o.Occurrence && n.RoutineReference == o.RoutineReference
+	return ok &&
+		n.Kind == o.Kind &&
+		n.Metadata == o.Metadata &&
+		n.ResultUsage() == o.ResultUsage() &&
+		n.Source == o.Source &&
+		n.Occurrence == o.Occurrence &&
+		n.RoutineReference == o.RoutineReference
 }
 func (n WALName) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 1 {

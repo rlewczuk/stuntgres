@@ -82,7 +82,16 @@ func StageCreateIdentities(h Host, auth ddl.Authority, relation *catalog.Relatio
 
 // stageIdentitySequence stages an identity sequence with already resolved
 // persistence: its OID, revision, creation ACL and initial generator.
-func stageIdentitySequence(h Host, auth ddl.Authority, relation *catalog.Relation, slot int, name string, mode parser.IdentityMode, options catalog.SequenceOptions, restart *int64) error {
+func stageIdentitySequence(
+	h Host,
+	auth ddl.Authority,
+	relation *catalog.Relation,
+	slot int,
+	name string,
+	mode parser.IdentityMode,
+	options catalog.SequenceOptions,
+	restart *int64,
+) error {
 	if err := h.CheckCreationTablespace(auth, options.Persistence, false); err != nil {
 		return err
 	}
@@ -98,7 +107,17 @@ func stageIdentitySequence(h Host, auth ddl.Authority, relation *catalog.Relatio
 	options.Owned = relation.Address()
 	options.Owned.SubID = relation.Attributes[slot]
 	options.Identity = true
-	d := sequence.NewRelation(sequence.RelationSpec{Address: address, Namespace: relation.Namespace(), Name: name, Revision: rev, Owner: relation.Owner, Columns: h.SequenceColumns(), Options: options})
+	d := sequence.NewRelation(
+		sequence.RelationSpec{
+			Address:   address,
+			Namespace: relation.Namespace(),
+			Name:      name,
+			Revision:  rev,
+			Owner:     relation.Owner,
+			Columns:   h.SequenceColumns(),
+			Options:   options,
+		},
+	)
 	d.Security.ACL = h.CreationACL(relation.Owner, relation.Namespace(), authorization.DefaultSequences)
 	if err := ddl.CreateCommand(h.Stage(), "CREATE SEQUENCE", d); err != nil {
 		return err

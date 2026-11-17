@@ -158,7 +158,17 @@ func RemapDefinitionOIDs(view catalog.Read, allocate func() (ids.OID, error)) er
 		if ns, ok := next.Namespace(old.Namespace()); ok && ns.Temporary != (ids.SessionToken{}) {
 			continue
 		}
-		if len(old.Constraints.NotNull)+len(old.Constraints.Check)+len(old.Constraints.Unique)+len(old.Constraints.Exclusion)+len(old.Constraints.ForeignKeys)+len(old.ColumnMeta.Defaults)+len(old.ColumnMeta.Generations)+len(old.Security.Policies)+len(stored.RulesOf(old))+len(stored.TriggersOf(old)) == 0 {
+		if len(old.Constraints.NotNull)+len(old.Constraints.Check)+len(old.Constraints.Unique)+len(old.Constraints.Exclusion)+len(old.Constraints.ForeignKeys)+len(
+			old.ColumnMeta.Defaults,
+		)+len(
+			old.ColumnMeta.Generations,
+		)+len(
+			old.Security.Policies,
+		)+len(
+			stored.RulesOf(old),
+		)+len(
+			stored.TriggersOf(old),
+		) == 0 {
 			continue
 		}
 		d := *old

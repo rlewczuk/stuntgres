@@ -55,7 +55,13 @@ func closedPageinspectArgument(node expr.Expr) bool {
 	if p.RowDependent || p.ParameterDependent || p.StageDependent {
 		return false
 	}
-	return p.Volatility <= expr.Stable || ClosedSequenceDefault(node) || ClosedUUIDDefault(node) || ClosedTransactionTimeDefault(node) || ClosedPgcryptoDefault(node) || ClosedSQLRoutineDefault(node) || ClosedSSLInfoDefault(node)
+	return p.Volatility <= expr.Stable ||
+		ClosedSequenceDefault(node) ||
+		ClosedUUIDDefault(node) ||
+		ClosedTransactionTimeDefault(node) ||
+		ClosedPgcryptoDefault(node) ||
+		ClosedSQLRoutineDefault(node) ||
+		ClosedSSLInfoDefault(node)
 }
 
 // PageinspectStoredStage proves the origin of every stage-dependent contribution
@@ -104,7 +110,15 @@ func validPageinspectSplit(n plan.InstalledPageinspectExpr) bool {
 		return false
 	}
 	p := n.Procedure
-	if n.Member != "tuple_data_split" || p == nil || n.RoutineReference != p || n.Ref.Address != p.Address() || n.Ref.Epoch == 0 || extension.PageinspectProviderOf(p) != extension.StockPageinspect || !p.Origin.Valid(p.Address()) || p.Origin.Installation.Implementation != extension.StockPageinspect || n.ValidateArguments(n.Args) != nil {
+	if n.Member != "tuple_data_split" ||
+		p == nil ||
+		n.RoutineReference != p ||
+		n.Ref.Address != p.Address() ||
+		n.Ref.Epoch == 0 ||
+		extension.PageinspectProviderOf(p) != extension.StockPageinspect ||
+		!p.Origin.Valid(p.Address()) ||
+		p.Origin.Installation.Implementation != extension.StockPageinspect ||
+		n.ValidateArguments(n.Args) != nil {
 		return false
 	}
 	slot := p.Origin.Declaration
@@ -116,5 +130,11 @@ func validPageinspectSplit(n plan.InstalledPageinspectExpr) bool {
 		arity = 6
 	}
 	member := extension.PageinspectMembers[slot]
-	return len(n.Args) == arity && p.Signature == member.Signature && p.Result == 1001 && !p.Strict && p.Volatility == expr.Volatile && p.Installed == member.Declaration && p.Display == (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "tuple_data_split", Binary: "$libdir/pageinspect", HasBinary: true})
+	return len(n.Args) == arity &&
+		p.Signature == member.Signature &&
+		p.Result == 1001 &&
+		!p.Strict &&
+		p.Volatility == expr.Volatile &&
+		p.Installed == member.Declaration &&
+		p.Display == (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "tuple_data_split", Binary: "$libdir/pageinspect", HasBinary: true})
 }

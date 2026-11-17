@@ -10,7 +10,16 @@ import (
 // predecessor. Immutable datum backing and logical insertion identity survive.
 // The canonical retirement guard, not AX alone, authorizes removing dead heads
 // and the captured genuine UPDATE predecessors.
-func RewriteVacuum(ctx context.Context, rows []RowVersion, ends *DeletionRoot, retained *HeapPredecessor, frontier ids.CommitSeq, cutoff uint64, retire bool, progress VacuumProgress) (VacuumCandidate, error) {
+func RewriteVacuum(
+	ctx context.Context,
+	rows []RowVersion,
+	ends *DeletionRoot,
+	retained *HeapPredecessor,
+	frontier ids.CommitSeq,
+	cutoff uint64,
+	retire bool,
+	progress VacuumProgress,
+) (VacuumCandidate, error) {
 	c, err := InspectVacuum(ctx, rows, ends, frontier, cutoff, retire, VacuumProgress{Fetched: progress.Fetched})
 	if err != nil {
 		return VacuumCandidate{}, err
@@ -63,5 +72,13 @@ func NewRewriteRelation(c VacuumCandidate, generation uint64, maintenance Mainte
 		return nil, err
 	}
 	maintenance.RecordRewrite(c)
-	return &Relation{Versions: c.Versions, Ends: c.Ends, Retained: c.Retained, Discarded: c.Discarded, Headers: c.Headers, Generation: generation + 1, Maintenance: maintenance}, nil
+	return &Relation{
+		Versions:    c.Versions,
+		Ends:        c.Ends,
+		Retained:    c.Retained,
+		Discarded:   c.Discarded,
+		Headers:     c.Headers,
+		Generation:  generation + 1,
+		Maintenance: maintenance,
+	}, nil
 }

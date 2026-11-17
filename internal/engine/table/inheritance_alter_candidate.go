@@ -13,7 +13,11 @@ import (
 // InheritedAlterActions are the actions plan propagates to the inheritance
 // member old, with old's updated inheritance graph. view reads the members as
 // staged so far; retired reads the retired constraint history.
-func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Read, old *catalog.Relation) ([]parser.AlterTableAction, *catalog.TableInheritance, error) {
+func InheritedAlterActions(
+	plan *InheritanceAlterPlan,
+	view, retired catalog.Read,
+	old *catalog.Relation,
+) ([]parser.AlterTableAction, *catalog.TableInheritance, error) {
 	state := plan
 	if state.Partition {
 		return partitionInheritedActions(state, old)
@@ -177,7 +181,10 @@ func InheritedAlterActions(plan *InheritanceAlterPlan, view, retired catalog.Rea
 			if !state.Only && a.Unique.Primary {
 				for _, column := range a.Unique.Columns {
 					if c := inheritedNotNull(view, graph.Parents, column.Text); c != nil {
-						actions = append(actions, parser.AlterTableAction{Action: parser.AddNotNull, Column: column, Constraint: parser.Identifier{Text: c.Name}, NotValid: c.NotValid})
+						actions = append(
+							actions,
+							parser.AlterTableAction{Action: parser.AddNotNull, Column: column, Constraint: parser.Identifier{Text: c.Name}, NotValid: c.NotValid},
+						)
 					}
 				}
 			}
@@ -294,7 +301,8 @@ func FinishInheritanceAlterCandidate(plan *InheritanceAlterPlan, view catalog.Re
 		}
 		if !state.Descendant {
 			for _, action := range state.Actions {
-				if (action.Action == parser.SetNotNull || action.Action == parser.AddNotNull) && action.Column.Text == next.Columns[next.IndexForAttribute(c.Attribute)].Name {
+				if (action.Action == parser.SetNotNull || action.Action == parser.AddNotNull) &&
+					action.Column.Text == next.Columns[next.IndexForAttribute(c.Attribute)].Name {
 					provenance.Local = true
 				}
 			}

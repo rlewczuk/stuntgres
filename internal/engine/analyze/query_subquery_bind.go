@@ -208,8 +208,19 @@ func (b *Binder) bindSubquery(raw parser.SubqueryExpr) (expr.Expr, error) {
 			if err != nil {
 				return nil, err
 			}
-			if p, ok := comparison.RoutineReference.(*catalog.Procedure); ok && !source.Usage.Type.BaseType().IsArray() && !routine.FmgrBuiltin(p) && b.BindingCatalog().CatalogOwner().Sepgsql != nil {
-				kernel, err = kernel.WithEqualityCallback(catalog.GroupingRoutineCallback{Type: source.Usage.Type, Procedure: p, Reference: group.Routine, Occurrence: source.Occurrence, ExpressionSource: source.Source})
+			if p, ok := comparison.RoutineReference.(*catalog.Procedure); ok &&
+				!source.Usage.Type.BaseType().IsArray() &&
+				!routine.FmgrBuiltin(p) &&
+				b.BindingCatalog().CatalogOwner().Sepgsql != nil {
+				kernel, err = kernel.WithEqualityCallback(
+					catalog.GroupingRoutineCallback{
+						Type:             source.Usage.Type,
+						Procedure:        p,
+						Reference:        group.Routine,
+						Occurrence:       source.Occurrence,
+						ExpressionSource: source.Source,
+					},
+				)
 				if err != nil {
 					return nil, err
 				}

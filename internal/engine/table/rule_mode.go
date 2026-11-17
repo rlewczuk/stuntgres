@@ -62,5 +62,10 @@ func RuleModeCandidate(old *catalog.Relation, action parser.AlterTableAction) (*
 // RestoreRuleMode admits only the qualified, unconditional nondefault form
 // emitted after a rule declaration. Normal ALTER still checks object authority.
 func RestoreRuleMode(s *parser.AlterTable) bool {
-	return !s.IfExists && !s.Only && len(s.Name.Parts) == 2 && len(s.Actions) == 1 && s.Actions[0].Action != parser.EnableRule && RuleModeAction(s.Actions[0].Action)
+	return !s.IfExists &&
+		!s.Only &&
+		len(s.Name.Parts) == 2 &&
+		len(s.Actions) == 1 &&
+		s.Actions[0].Action != parser.EnableRule &&
+		RuleModeAction(s.Actions[0].Action)
 }

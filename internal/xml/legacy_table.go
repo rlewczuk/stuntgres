@@ -55,7 +55,12 @@ func (n *legacyXPathTable) Document(ctx context.Context, input *string, emit fun
 	if input == nil {
 		return emit(cells)
 	}
-	_, document, events, err := parseConfigured(ctx, *input, Options{Mode: Document, InputKind: rawMemory}, parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true})
+	_, document, events, err := parseConfigured(
+		ctx,
+		*input,
+		Options{Mode: Document, InputKind: rawMemory},
+		parsePolicy{collect: true, strictNamespaces: true, strictValidity: true, omitDefaultAttributes: true, documentContext: true, legacyDiagnostics: true},
+	)
 	p := parser{ctx: ctx}
 	for _, event := range events {
 		n.diagnostics = checkedAppend(&p, n.diagnostics, event.String())

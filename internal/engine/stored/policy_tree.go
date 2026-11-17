@@ -16,7 +16,13 @@ import (
 // presentation. It never consults a replacement policy with the same name/OID.
 type PolicyCarrier struct{ Policy *Policy }
 
-func PolicyTree(ctx context.Context, view catalog.Read, relation *catalog.Relation, typ *sqltype.Descriptor, payload catalog.PolicyPayload) (sqltype.Value, error) {
+func PolicyTree(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	typ *sqltype.Descriptor,
+	payload catalog.PolicyPayload,
+) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

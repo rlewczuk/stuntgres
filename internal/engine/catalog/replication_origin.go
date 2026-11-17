@@ -32,7 +32,20 @@ type ReplicationOriginProvider struct{}
 func (ReplicationOriginProvider) ClassID() ids.OID { return ids.ReplicationOriginClassID }
 func (ReplicationOriginProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*ReplicationOrigin)
-	if !ok || d == nil || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.ReplicationOriginClassID || d.Address().ObjectID == 0 || d.Address().ObjectID >= 65535 || d.Address().SubID != 0 || d.Revision() == 0 || v.NameAddress(ReplicationOriginNameKey(d.Name())) != d.Address() || len(d.Name()) > 512 || !utf8.ValidString(d.Name()) || strings.IndexByte(d.Name(), 0) >= 0 {
+	if !ok ||
+		d == nil ||
+		v.CatalogOwner() == nil ||
+		v.State() == nil ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.ReplicationOriginClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().ObjectID >= 65535 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		v.NameAddress(ReplicationOriginNameKey(d.Name())) != d.Address() ||
+		len(d.Name()) > 512 ||
+		!utf8.ValidString(d.Name()) ||
+		strings.IndexByte(d.Name(), 0) >= 0 {
 		return fmt.Errorf("stuntgres: invalid replication origin registration authority")
 	}
 	if d.Subscription != (ids.ObjectAddress{}) {

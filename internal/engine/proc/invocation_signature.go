@@ -114,7 +114,12 @@ func (s InvocationSignature) ValidFor(d *Definition) bool {
 	if !d.DerivedResult() {
 		return check(d.Result, s.Result, false)
 	}
-	if !d.MatchesOutputTuple(d.Result.Type) || s.Result.Type == nil || s.Result.Type.ID() != 2249 || !s.Result.Type.IsComposite() || s.Result.Type.CompositeLen() != len(d.OutputFormals) || !s.Result.Valid() {
+	if !d.MatchesOutputTuple(d.Result.Type) ||
+		s.Result.Type == nil ||
+		s.Result.Type.ID() != 2249 ||
+		!s.Result.Type.IsComposite() ||
+		s.Result.Type.CompositeLen() != len(d.OutputFormals) ||
+		!s.Result.Valid() {
 		return false
 	}
 	for i := range d.OutputFormals {

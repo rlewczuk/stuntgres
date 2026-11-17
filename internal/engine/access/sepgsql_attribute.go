@@ -36,7 +36,9 @@ func (v View) sepgsqlAttributeDemand(relation *catalog.Relation, address ids.Obj
 	if !ok || relation == nil || current.Address() != relation.Address() || current.RelationKind != relation.RelationKind {
 		return ids.ErrCatalogReplaced
 	}
-	if relation.RelationKind != catalog.TableRelation && relation.RelationKind != catalog.PartitionedRelation && (relation.RelationKind != catalog.CatalogRelation || relation.CatalogView) {
+	if relation.RelationKind != catalog.TableRelation &&
+		relation.RelationKind != catalog.PartitionedRelation &&
+		(relation.RelationKind != catalog.CatalogRelation || relation.CatalogView) {
 		return nil
 	}
 	name := catalog.SepgsqlAttributeName(relation, address.SubID)
@@ -71,7 +73,13 @@ func (v View) SepgsqlRelationPostAlter(relation *catalog.Relation) error {
 	if class == "" {
 		return nil
 	}
-	if _, err = v.SepgsqlDecision(v.SepgsqlContext(relation.Address()), class, catalog.SepgsqlObjectKey(v.Catalog, relation, 0), sepgsql.Setattr, true); err != nil {
+	if _, err = v.SepgsqlDecision(
+		v.SepgsqlContext(relation.Address()),
+		class,
+		catalog.SepgsqlObjectKey(v.Catalog, relation, 0),
+		sepgsql.Setattr,
+		true,
+	); err != nil {
 		return err
 	}
 	return v.observeSepgsql(relation.Address(), class, sepgsql.Setattr)

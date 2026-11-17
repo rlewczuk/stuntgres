@@ -13,7 +13,15 @@ func SameRecordUsage(left, right Usage) bool {
 	if OccurrenceRecordArray(left.Type) && OccurrenceRecordArray(right.Type) {
 		return left.Typmod == right.Typmod && left.Collation == right.Collation && SameRecordUsage(left.Type.Element().Usage(), right.Type.Element().Usage())
 	}
-	if left.Type == nil || right.Type == nil || left.Type.ID() != 2249 || right.Type.ID() != 2249 || !left.Type.IsComposite() || !right.Type.IsComposite() || left.Typmod != right.Typmod || left.Collation != right.Collation || left.Type.CompositeLen() != right.Type.CompositeLen() {
+	if left.Type == nil ||
+		right.Type == nil ||
+		left.Type.ID() != 2249 ||
+		right.Type.ID() != 2249 ||
+		!left.Type.IsComposite() ||
+		!right.Type.IsComposite() ||
+		left.Typmod != right.Typmod ||
+		left.Collation != right.Collation ||
+		left.Type.CompositeLen() != right.Type.CompositeLen() {
 		return false
 	}
 	for i := range left.Type.CompositeLen() {

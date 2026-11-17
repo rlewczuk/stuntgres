@@ -12,7 +12,14 @@ import (
 // extension is required. Ordinary SQL types do not acquire this capability.
 func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed type declaration") }
-	if t == nil || t.SQLType == nil || !t.Origin.Valid(t.Address()) || v.CatalogOwner() == nil || v.Get(t.Address()) != t || t.ObjectRevision == 0 || t.Owner.ID() == 0 || t.Owner != v.CatalogOwner().Principals.Principal(t.Owner.ID()) {
+	if t == nil ||
+		t.SQLType == nil ||
+		!t.Origin.Valid(t.Address()) ||
+		v.CatalogOwner() == nil ||
+		v.Get(t.Address()) != t ||
+		t.ObjectRevision == 0 ||
+		t.Owner.ID() == 0 ||
+		t.Owner != v.CatalogOwner().Principals.Principal(t.Owner.ID()) {
 		return invalid()
 	}
 	i := t.Origin.Installation
@@ -87,7 +94,13 @@ func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 	}
 	if t.Array != 0 {
 		a, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(t.Array)})
-		if !ok || a.SQLType == nil || !a.SQLType.IsArray() || a.SQLType.Element() != t.SQLType || a.Namespace() != t.Namespace() || a.Owner != t.Owner || a.ObjectRevision == 0 {
+		if !ok ||
+			a.SQLType == nil ||
+			!a.SQLType.IsArray() ||
+			a.SQLType.Element() != t.SQLType ||
+			a.Namespace() != t.Namespace() ||
+			a.Owner != t.Owner ||
+			a.ObjectRevision == 0 {
 			return invalid()
 		}
 	}

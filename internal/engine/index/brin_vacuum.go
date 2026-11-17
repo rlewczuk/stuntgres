@@ -12,7 +12,15 @@ import (
 // RebuildBrinVacuumRoot regroups conservative produced summaries against actual
 // destination slots. VACUUM never reevaluates expression/predicate/domain truth.
 // A contributor without summary coverage makes its destination unsummarized.
-func RebuildBrinVacuumRoot(ctx context.Context, index *catalog.Relation, old *storage.IndexRoot, rows []storage.RowVersion, c storage.VacuumCandidate, store *storage.Relation, generation uint64) (*storage.IndexRoot, error) {
+func RebuildBrinVacuumRoot(
+	ctx context.Context,
+	index *catalog.Relation,
+	old *storage.IndexRoot,
+	rows []storage.RowVersion,
+	c storage.VacuumCandidate,
+	store *storage.Relation,
+	generation uint64,
+) (*storage.IndexRoot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

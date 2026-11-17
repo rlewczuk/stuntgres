@@ -56,7 +56,11 @@ func DecodeSepgsqlRequirement(comment string) (*SepgsqlRequirement, bool, error)
 		return invalid()
 	}
 	var requirement SepgsqlRequirement
-	if json.Unmarshal(data, &requirement) != nil || requirement.ID == "" || requirement.Version == "" || requirement.Database == "" || strings.ContainsRune(requirement.ID+requirement.Version+requirement.Database, 0) {
+	if json.Unmarshal(data, &requirement) != nil ||
+		requirement.ID == "" ||
+		requirement.Version == "" ||
+		requirement.Database == "" ||
+		strings.ContainsRune(requirement.ID+requirement.Version+requirement.Database, 0) {
 		return invalid()
 	}
 	if raw := fields["retired_columns"]; raw != nil {

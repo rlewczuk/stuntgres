@@ -32,7 +32,13 @@ func SepgsqlDeclaration(symbol string) (ProcedureSignature, ids.OID, bool, bool)
 func NewSepgsqlRoutine(view Read, policy *sepgsql.Runtime, symbol string, address ids.ObjectAddress, formals []proc.Formal) (*SepgsqlRoutine, error) {
 	signature, result, _, known := SepgsqlDeclaration(symbol)
 	owner := view.CatalogOwner()
-	if !known || policy == nil || owner == nil || owner.Sepgsql != policy || address.ClassID != ids.ProcedureClassID || address.ObjectID == 0 || address.SubID != 0 {
+	if !known ||
+		policy == nil ||
+		owner == nil ||
+		owner.Sepgsql != policy ||
+		address.ClassID != ids.ProcedureClassID ||
+		address.ObjectID == 0 ||
+		address.SubID != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid sepgsql declaration capability")
 	}
 	typ, ok := view.LookupType(sqltype.ID(result))
@@ -67,11 +73,41 @@ func (r *SepgsqlRoutine) Policy() *sepgsql.Runtime { return r.policy }
 func ValidateSepgsqlRoutine(view Read, d *Procedure) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid sepgsql declaration authority") }
 	r := d.Sepgsql
-	if r == nil || r.catalogOwner != view.CatalogOwner() || r.address != d.Address() || r.policy == nil || view.CatalogOwner().Sepgsql != r.policy || view.Get(d.Address()) != d {
+	if r == nil ||
+		r.catalogOwner != view.CatalogOwner() ||
+		r.address != d.Address() ||
+		r.policy == nil ||
+		view.CatalogOwner().Sepgsql != r.policy ||
+		view.Get(d.Address()) != d {
 		return invalid()
 	}
 	signature, result, _, ok := SepgsqlDeclaration(r.symbol)
-	if !ok || d.Signature != signature || d.Result != result || d.RoutineKind != FunctionRoutine || d.Display.Language != CRoutineLanguage || !d.Display.HasBinary || d.Display.Binary != "$libdir/sepgsql" || d.Display.Source != r.symbol || d.Language != (ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: 13}) || d.SQL != nil || d.Host != nil || d.HostHandler != nil || d.HostConversion != nil || d.Builtin != nil || d.Implementation != nil || d.Origin != nil || d.Foreign != nil || d.Aggregate != nil || d.RangeConstructor != nil || d.PLHandler != NoPLHandler || d.SQLBody != nil || d.SQLDefaults != nil || d.ReturnsSet() || len(d.Body) != 0 || d.Conversion.Name() != "" || r.layout.Kind != proc.NativeBody {
+	if !ok ||
+		d.Signature != signature ||
+		d.Result != result ||
+		d.RoutineKind != FunctionRoutine ||
+		d.Display.Language != CRoutineLanguage ||
+		!d.Display.HasBinary ||
+		d.Display.Binary != "$libdir/sepgsql" ||
+		d.Display.Source != r.symbol ||
+		d.Language != (ids.ObjectAddress{ClassID: ids.LanguageClassID, ObjectID: 13}) ||
+		d.SQL != nil ||
+		d.Host != nil ||
+		d.HostHandler != nil ||
+		d.HostConversion != nil ||
+		d.Builtin != nil ||
+		d.Implementation != nil ||
+		d.Origin != nil ||
+		d.Foreign != nil ||
+		d.Aggregate != nil ||
+		d.RangeConstructor != nil ||
+		d.PLHandler != NoPLHandler ||
+		d.SQLBody != nil ||
+		d.SQLDefaults != nil ||
+		d.ReturnsSet() ||
+		len(d.Body) != 0 ||
+		d.Conversion.Name() != "" ||
+		r.layout.Kind != proc.NativeBody {
 		return invalid()
 	}
 	if typ, ok := view.LookupType(sqltype.ID(result)); !ok || r.layout.Result != typ.Usage() {

@@ -33,10 +33,25 @@ func capturePGForeignServer(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, roles := in.Catalog, in.Source, in.Roles
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.ForeignServerClassID}
-	if in.CatalogOwner == nil || view.CatalogOwner() != in.CatalogOwner || view.State() == nil || source == nil || source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != view.Epoch() || in.Ref.Address != address || view.Get(address) != source {
+	if in.CatalogOwner == nil ||
+		view.CatalogOwner() != in.CatalogOwner ||
+		view.State() == nil ||
+		source == nil ||
+		source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != view.Epoch() ||
+		in.Ref.Address != address ||
+		view.Get(address) != source {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_server authority")
 	}
-	if source.Name() != "pg_foreign_server" || source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) || source.RelationKind != catalog.CatalogRelation || source.VirtualView || source.CatalogView || len(source.Columns) != 8 || len(source.Attributes) != 8 || len(source.ColumnMeta.CatalogAttributes) != 8 {
+	if source.Name() != "pg_foreign_server" ||
+		source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
+		source.RelationKind != catalog.CatalogRelation ||
+		source.VirtualView ||
+		source.CatalogView ||
+		len(source.Columns) != 8 ||
+		len(source.Attributes) != 8 ||
+		len(source.ColumnMeta.CatalogAttributes) != 8 {
 		return nil, fmt.Errorf("stuntgres: invalid pg_foreign_server source")
 	}
 	for i, field := range pgForeignServerColumns {
@@ -53,7 +68,15 @@ func capturePGForeignServer(in Input) ([][]sqltype.Value, error) {
 		if fact.NotNull != !field.Nullable || fact.Dimensions != field.Dimensions || fact.Collation != usage.Collation.ID {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_server attribute facts")
 		}
-		if column.Name != field.Name || column.Usage != usage || column.Usage.Typmod != -1 || column.Nullable != field.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != field.Dimensions || column.OriginTable != uint32(address.ObjectID) || column.OriginAttribute != int16(i+1) || source.Attributes[i] != int32(i+1) {
+		if column.Name != field.Name ||
+			column.Usage != usage ||
+			column.Usage.Typmod != -1 ||
+			column.Nullable != field.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != field.Dimensions ||
+			column.OriginTable != uint32(address.ObjectID) ||
+			column.OriginAttribute != int16(i+1) ||
+			source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid pg_foreign_server shape")
 		}
 	}

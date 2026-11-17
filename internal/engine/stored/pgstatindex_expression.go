@@ -20,7 +20,13 @@ func ValidateInstalledPgstattupleStats(n plan.InstalledPgstattupleStatsExpr, v c
 	boundary.RoutineReference = p
 	return extension.ValidatePgstattupleStatsCall(v, p, boundary)
 }
-func pgstattupleStatsCallSQL(n plan.InstalledPgstattupleStatsExpr, p *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pgstattupleStatsCallSQL(
+	n plan.InstalledPgstattupleStatsExpr,
+	p *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	arg, err := render(n.Args[0])
 	if err != nil {
 		return "", err

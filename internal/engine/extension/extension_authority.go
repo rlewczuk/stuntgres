@@ -27,7 +27,11 @@ func (o AuthorityObservation) Current(names map[ids.NameKey]ids.ObjectAddress, s
 			return nameConflict(key.Name)
 		}
 	}
-	if roles != o.Roles || o.NamespaceAddress.ClassID != ids.NamespaceClassID || o.NamespaceAddress.ObjectID == 0 || o.NamespaceAddress.SubID != 0 || o.Database == nil ||
+	if roles != o.Roles ||
+		o.NamespaceAddress.ClassID != ids.NamespaceClassID ||
+		o.NamespaceAddress.ObjectID == 0 ||
+		o.NamespaceAddress.SubID != 0 ||
+		o.Database == nil ||
 		state.Get(o.NamespaceAddress) != o.Namespace ||
 		state.Get(o.Database.Address()) != o.Database {
 		return catalog.Conflict{}

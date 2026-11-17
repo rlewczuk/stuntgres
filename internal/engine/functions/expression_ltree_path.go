@@ -38,7 +38,15 @@ func (n LtreePath) Rereference(operands expr.ReferenceOperands, reference ids.Ob
 }
 
 func (e LtreePath) Validate() error {
-	if e.Count == 0 || e.Count != e.Operation.Arity() || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != ltreeHierarchyMemberStart+2*int(sqltype.LtreeHierarchyOperationCount)+int(e.Operation) {
+	if e.Count == 0 ||
+		e.Count != e.Operation.Arity() ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" ||
+		int(e.Member) != ltreeHierarchyMemberStart+2*int(sqltype.LtreeHierarchyOperationCount)+int(e.Operation) {
 		return fmt.Errorf("stuntgres: invalid installed ltree path call")
 	}
 	for i, arg := range e.Args {
@@ -114,7 +122,13 @@ func (e LtreePath) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, e
 }
 func (e LtreePath) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(LtreePath)
-	if !ok || e.Formals != o.Formals || e.Count != o.Count || e.Operation != o.Operation || e.Ref != o.Ref || e.Member != o.Member || e.RoutineReference != o.RoutineReference {
+	if !ok ||
+		e.Formals != o.Formals ||
+		e.Count != o.Count ||
+		e.Operation != o.Operation ||
+		e.Ref != o.Ref ||
+		e.Member != o.Member ||
+		e.RoutineReference != o.RoutineReference {
 		return false
 	}
 	for i, arg := range e.Args[:e.Count] {
@@ -132,5 +146,14 @@ func (e LtreePath) Render() (expr.Rendering, error) {
 	for i, arg := range e.Args[:e.Count] {
 		args[i] = expr.RenderArg{Expr: arg, Transport: expr.TransportCast, TransportType: e.Formals[i].Usage()}
 	}
-	return expr.Rendering{Tree: "LtreePath " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "LtreePath " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      args,
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

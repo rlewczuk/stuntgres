@@ -44,12 +44,27 @@ func (w *Write) GraftQuery(b *analyze.Binding, view catalog.Read, root plan.Node
 // grafting implementation; policy target source zero is never imported.
 type StoredQueryImporter struct{ occurrences map[viewWriteOccurrence]int }
 
-func (g *StoredQueryImporter) GraftQuery(b *analyze.Binding, view catalog.Read, root plan.Node, definition *stored.View, consumer *catalog.Relation, rewrite func(expr.Expr) (expr.Expr, bool, error)) (plan.Node, error) {
+func (g *StoredQueryImporter) GraftQuery(
+	b *analyze.Binding,
+	view catalog.Read,
+	root plan.Node,
+	definition *stored.View,
+	consumer *catalog.Relation,
+	rewrite func(expr.Expr) (expr.Expr, bool, error),
+) (plan.Node, error) {
 	b.SubqueryDemand = true
 	return graftStoredQuery(b, view, root, definition, consumer, &g.occurrences, rewrite)
 }
 
-func graftStoredQuery(b *analyze.Binding, view catalog.Read, root plan.Node, definition *stored.View, consumer *catalog.Relation, occurrences *map[viewWriteOccurrence]int, rewrite func(expr.Expr) (expr.Expr, bool, error)) (plan.Node, error) {
+func graftStoredQuery(
+	b *analyze.Binding,
+	view catalog.Read,
+	root plan.Node,
+	definition *stored.View,
+	consumer *catalog.Relation,
+	occurrences *map[viewWriteOccurrence]int,
+	rewrite func(expr.Expr) (expr.Expr, bool, error),
+) (plan.Node, error) {
 	mapOccurrence := func(occurrence int) (int, error) {
 		if occurrence < 0 || occurrence >= len(definition.Sources()) {
 			return 0, ids.ErrCatalogReplaced
@@ -82,7 +97,21 @@ func graftStoredQuery(b *analyze.Binding, view catalog.Read, root plan.Node, def
 				*occurrences = make(map[viewWriteOccurrence]int)
 			}
 			(*occurrences)[key] = slot
-			b.QuerySources = append(b.QuerySources, exec.Leaf{Ref: use, Relation: relation, Uses: uses, FrozenAttributes: leaf.Attributes, Mark: leaf.Mark, Only: leaf.Only, AnalysisOnly: leaf.AnalysisOnly, SystemAttributeRead: leaf.SystemAttributeRead, SystemColumns: leaf.SystemColumns, WholeRowRead: leaf.WholeRowRead})
+			b.QuerySources = append(
+				b.QuerySources,
+				exec.Leaf{
+					Ref:                 use,
+					Relation:            relation,
+					Uses:                uses,
+					FrozenAttributes:    leaf.Attributes,
+					Mark:                leaf.Mark,
+					Only:                leaf.Only,
+					AnalysisOnly:        leaf.AnalysisOnly,
+					SystemAttributeRead: leaf.SystemAttributeRead,
+					SystemColumns:       leaf.SystemColumns,
+					WholeRowRead:        leaf.WholeRowRead,
+				},
+			)
 			b.SubqueryDemand = true
 		}
 		return slot, nil

@@ -53,7 +53,11 @@ func (v *QueryRenderer) frozenCompositeFields(ctx context.Context, catalogView c
 		exposed = rendered.names
 		namespace := v.namespaces[captured.Source.Namespace-1]
 		root := v.namespaceRoot(namespace)
-		if function, ok := root.(*plan.FunctionFromNode); ok && len(function.Calls) == 1 && !function.Ordinality && !function.Calls[0].ResultUsage().Type.IsComposite() && captured.Kind == analyze.CompositeExpansion {
+		if function, ok := root.(*plan.FunctionFromNode); ok &&
+			len(function.Calls) == 1 &&
+			!function.Ordinality &&
+			!function.Calls[0].ResultUsage().Type.IsComposite() &&
+			captured.Kind == analyze.CompositeExpansion {
 			// A namespace list is not a composite field selection on the
 			// function's scalar alias value. Replay its analyzed column slots.
 			scalarRoot = root

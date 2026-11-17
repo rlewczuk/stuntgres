@@ -228,7 +228,13 @@ func (c *Context) OpenPageinspect(n plan.InstalledPageinspectExpr) (expr.SourceC
 		}
 		return expr.ScalarSource(v), nil
 	}
-	if n.Member == "brin_page_type" || n.Member == "brin_metapage_info" || n.Member == "fsm_page_contents" || n.Member == "gin_metapage_info" || n.Member == "gin_page_opaque_info" || n.Member == "page_header" || n.Member == "page_checksum" {
+	if n.Member == "brin_page_type" ||
+		n.Member == "brin_metapage_info" ||
+		n.Member == "fsm_page_contents" ||
+		n.Member == "gin_metapage_info" ||
+		n.Member == "gin_page_opaque_info" ||
+		n.Member == "page_header" ||
+		n.Member == "page_checksum" {
 		v, err := c.EvalPageinspect(n)
 		if err != nil {
 			return expr.SourceCursor{}, err

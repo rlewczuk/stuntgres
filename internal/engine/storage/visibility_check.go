@@ -64,7 +64,10 @@ func VisibilityContradiction(f HeapTupleFact, horizon VisibilityCheckHorizon, fr
 	}
 	r := f.Version
 	if frozen {
-		return (!r.Frozen && !r.ImportFrozen && !r.ForcedFrozen && uint32(r.InsertFullXID) >= 3) || uint32(r.DeleteFullXID) >= 3 || f.LockMaintenance || f.Ender != (ids.TxRef{})
+		return (!r.Frozen && !r.ImportFrozen && !r.ForcedFrozen && uint32(r.InsertFullXID) >= 3) ||
+			uint32(r.DeleteFullXID) >= 3 ||
+			f.LockMaintenance ||
+			f.Ender != (ids.TxRef{})
 	}
 	end := f.End
 	if r.ForcedFrozen {
@@ -101,13 +104,26 @@ func (m VisibilityMap) claimed(first, last int64, frozen bool) bool {
 // CheckVisibility returns exact VersionIDs, never byte-page/row ordinals. A
 // version intersecting several selected pages is emitted once, with no DISTINCT
 // cleanup hiding duplicate physical identity. Findings do not change MVCC truth.
-func CheckVisibility(ctx context.Context, facts []HeapTupleFact, headers *HeapHeaderRoot, claims VisibilityMap, horizon VisibilityCheckHorizon, frozen bool) ([]ids.VersionID, error) {
+func CheckVisibility(
+	ctx context.Context,
+	facts []HeapTupleFact,
+	headers *HeapHeaderRoot,
+	claims VisibilityMap,
+	horizon VisibilityCheckHorizon,
+	frozen bool,
+) ([]ids.VersionID, error) {
 	sortVisibilityFacts(facts)
 	return PreparedVisibilityFacts(facts).Check(ctx, headers, claims, horizon, frozen)
 }
 
 // Check consumes canonical facts without sorting or retaining invocation state.
-func (facts PreparedVisibilityFacts) Check(ctx context.Context, headers *HeapHeaderRoot, claims VisibilityMap, horizon VisibilityCheckHorizon, frozen bool) ([]ids.VersionID, error) {
+func (facts PreparedVisibilityFacts) Check(
+	ctx context.Context,
+	headers *HeapHeaderRoot,
+	claims VisibilityMap,
+	horizon VisibilityCheckHorizon,
+	frozen bool,
+) ([]ids.VersionID, error) {
 	var findings []ids.VersionID
 	err := walkVisibilityLayout(ctx, facts, func(group []HeapTupleFact, start, end int64) error {
 		if !claims.claimed(start/8168, (end-1)/8168, frozen) {

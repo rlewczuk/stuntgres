@@ -34,7 +34,11 @@ func capturePGStatReplicationSlots(in Input) ([][]sqltype.Value, error) {
 		return nil, fmt.Errorf("stuntgres: invalid replication slots source authority")
 	}
 	for i, column := range in.Source.Columns {
-		if column.Usage.Typmod != -1 || column.Usage.Collation.ID != replicationSlotsColumns[i].Collation || column.DeclaredDimensions != 0 || !column.Nullable || !column.NullabilityKnown {
+		if column.Usage.Typmod != -1 ||
+			column.Usage.Collation.ID != replicationSlotsColumns[i].Collation ||
+			column.DeclaredDimensions != 0 ||
+			!column.Nullable ||
+			!column.NullabilityKnown {
 			return nil, fmt.Errorf("stuntgres: invalid replication slots source attribute")
 		}
 	}

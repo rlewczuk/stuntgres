@@ -192,7 +192,10 @@ func bindAdvisory(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 			}
 		} else if arg.ResultUsage() != usage {
 			var err error
-			args[i], err = b.CoerceArgument(Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()}, CoercionRequest{Intent: BareFormalArgument, Target: usage, Plan: coercions[i], Planned: true, PreserveProperties: true})
+			args[i], err = b.CoerceArgument(
+				Argument{Expression: arg, Raw: raw.Args[i], Usage: arg.ResultUsage()},
+				CoercionRequest{Intent: BareFormalArgument, Target: usage, Plan: coercions[i], Planned: true, PreserveProperties: true},
+			)
 			if err != nil {
 				return nil, err
 			}

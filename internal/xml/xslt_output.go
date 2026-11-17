@@ -320,7 +320,13 @@ func (w *xsltSaver) afterNode(f *xsltSaveFrame, n *xsltResultNode) {
 		}
 		return
 	}
-	if w.indent && xsltHTMLBlock(n) && f.next < len(f.children) && f.children[f.next] != nil && f.children[f.next].Kind != xsltResultText && f.node != nil && !strings.HasPrefix(f.node.Name.Local, "p") {
+	if w.indent &&
+		xsltHTMLBlock(n) &&
+		f.next < len(f.children) &&
+		f.children[f.next] != nil &&
+		f.children[f.next].Kind != xsltResultText &&
+		f.node != nil &&
+		!strings.HasPrefix(f.node.Name.Local, "p") {
 		w.out.write("\n")
 	}
 }
@@ -474,7 +480,9 @@ func (w *xsltSaver) attribute(parent *xsltResultNode, a xsltResultAttribute) {
 	}
 	// htmlAttrDumpOutput quotes after entity expansion, selecting single quotes
 	// only when they avoid escaping an embedded double quote.
-	uri := a.Name.URI == "" && parent.Name.URI == "" && (xsltWord("href action src", a.Name.Local) || strings.EqualFold(a.Name.Local, "name") && strings.EqualFold(parent.Name.Local, "a"))
+	uri := a.Name.URI == "" &&
+		parent.Name.URI == "" &&
+		(xsltWord("href action src", a.Name.Local) || strings.EqualFold(a.Name.Local, "name") && strings.EqualFold(parent.Name.Local, "a"))
 	single := !uri && w.findTerminator(value, "\"") >= 0 && w.findTerminator(value, "'") < 0
 	if single {
 		w.out.write("'")

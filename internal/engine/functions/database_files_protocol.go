@@ -55,7 +55,14 @@ func (n DatabaseFilesInquiry) Render() (expr.Rendering, error) {
 	if n.Second != nil {
 		args = append(args, expr.RenderArg{Expr: n.Second})
 	}
-	return expr.Rendering{Tree: "DatabaseFilesInquiry", Inputs: n.Children(), Form: expr.FormCall, Name: databaseFilesNames[n.Kind], Args: args, Replay: expr.Replay{CatalogSnapshot: true}}, nil
+	return expr.Rendering{
+		Tree:   "DatabaseFilesInquiry",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   databaseFilesNames[n.Kind],
+		Args:   args,
+		Replay: expr.Replay{CatalogSnapshot: true},
+	}, nil
 }
 func (n DatabaseFilesInquiry) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

@@ -39,7 +39,13 @@ func triggerActionMode(action parser.AlterTableActionKind) catalog.TriggerMode {
 
 // TriggerModeCandidate borrows the current statement catalog. All replacements
 // are private envelopes; definitions and executable backing are never mutated.
-func TriggerModeCandidate(ctx context.Context, read catalog.Read, target *catalog.Relation, action parser.AlterTableAction, recurse, superuser bool) ([]*catalog.Relation, error) {
+func TriggerModeCandidate(
+	ctx context.Context,
+	read catalog.Read,
+	target *catalog.Relation,
+	action parser.AlterTableAction,
+	recurse, superuser bool,
+) ([]*catalog.Relation, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -207,5 +213,10 @@ func TriggerModeCandidate(ctx context.Context, read catalog.Read, target *catalo
 }
 
 func RestoreTriggerMode(statement *parser.AlterTable) bool {
-	return !statement.IfExists && statement.Only && len(statement.Name.Parts) == 2 && len(statement.Actions) == 1 && TriggerModeAction(statement.Actions[0].Action) && statement.Actions[0].TriggerSelector == parser.TriggerNamed
+	return !statement.IfExists &&
+		statement.Only &&
+		len(statement.Name.Parts) == 2 &&
+		len(statement.Actions) == 1 &&
+		TriggerModeAction(statement.Actions[0].Action) &&
+		statement.Actions[0].TriggerSelector == parser.TriggerNamed
 }

@@ -107,7 +107,10 @@ func (e ArrayTransform) Formal(i int) expr.Expr {
 
 func (e ArrayTransform) Validate() error {
 	bad := func() error { return fmt.Errorf("stuntgres: invalid stored array transformation provider") }
-	if !e.Kind.Arity(len(e.Args)) || e.Usage.Type == nil || e.Namespace != "" && e.Namespace != "pg_catalog" || e.Operator && (e.Kind < ArrayAppend || e.Kind > ArrayConcatenate) {
+	if !e.Kind.Arity(len(e.Args)) ||
+		e.Usage.Type == nil ||
+		e.Namespace != "" && e.Namespace != "pg_catalog" ||
+		e.Operator && (e.Kind < ArrayAppend || e.Kind > ArrayConcatenate) {
 		return bad()
 	}
 	var seen [3]bool

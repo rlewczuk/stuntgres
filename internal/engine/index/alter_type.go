@@ -92,7 +92,23 @@ func indexAttributeAffected(definition *catalog.IndexDefinition, attribute int32
 
 // TYPE must fail at Execute, including private writes. Merge overlay successors
 // before building a real unique root; this is not a commit-only integrity fence.
-func ValidateAlterIndexBuilds(evaluation *exec.Context, view access.View, env DisclosureEnv, candidate catalog.Read, parent *catalog.Relation, store *storage.Relation, writes []storage.RowVersion, deletes *visibility.PrivateDeletes, schema string, output sqltype.OutputEnvironment, transformations []ColumnTransformation, generations []int32, added []ids.ObjectAddress, physicalRewrite bool, withOwner func(func(*exec.Context) error) error) (map[string]*AlterIndexBuild, error) {
+func ValidateAlterIndexBuilds(
+	evaluation *exec.Context,
+	view access.View,
+	env DisclosureEnv,
+	candidate catalog.Read,
+	parent *catalog.Relation,
+	store *storage.Relation,
+	writes []storage.RowVersion,
+	deletes *visibility.PrivateDeletes,
+	schema string,
+	output sqltype.OutputEnvironment,
+	transformations []ColumnTransformation,
+	generations []int32,
+	added []ids.ObjectAddress,
+	physicalRewrite bool,
+	withOwner func(func(*exec.Context) error) error,
+) (map[string]*AlterIndexBuild, error) {
 	ctx := evaluation.Context
 	if parent.Partition != nil {
 		return nil, nil
@@ -191,7 +207,15 @@ func ValidateAlterIndexBuilds(evaluation *exec.Context, view access.View, env Di
 
 // A genuine DDL build is reusable even with an own overlay: derive the baseline
 // from produced entries, and carry exact private pins rather than invoking SQL.
-func PrepareAlterIndexRoots(evaluation *exec.Context, changes *session.Journal, source catalog.Read, parent *catalog.Relation, baseline *storage.Relation, validated map[string]*AlterIndexBuild, metadataOnly bool) error {
+func PrepareAlterIndexRoots(
+	evaluation *exec.Context,
+	changes *session.Journal,
+	source catalog.Read,
+	parent *catalog.Relation,
+	baseline *storage.Relation,
+	validated map[string]*AlterIndexBuild,
+	metadataOnly bool,
+) error {
 	if parent.Partition != nil {
 		return nil
 	}

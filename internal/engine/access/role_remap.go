@@ -12,7 +12,12 @@ import (
 // current view is read at each mapping, under the caller's install lock.
 // operatorSeeded reports seeded builtin operators, whose bootstrap owner maps
 // to the destination bootstrap principal.
-func (s *RoleStore) PrincipalRemap(catalogs *catalog.Store, source, targetSnapshot authorization.Read, expected map[authorization.PrincipalRef]authorization.PrincipalRef, operatorSeeded func(*catalog.Operator) bool) catalog.PrincipalRemap {
+func (s *RoleStore) PrincipalRemap(
+	catalogs *catalog.Store,
+	source, targetSnapshot authorization.Read,
+	expected map[authorization.PrincipalRef]authorization.PrincipalRef,
+	operatorSeeded func(*catalog.Operator) bool,
+) catalog.PrincipalRemap {
 	remap := s.PrincipalMapper(catalogs, source, targetSnapshot, expected)
 	seedOwner := func(ref authorization.PrincipalRef, seeded bool) (authorization.PrincipalRef, error) {
 		if !seeded || ref.ID() != authorization.BootstrapPrincipalID {
@@ -36,7 +41,11 @@ func (s *RoleStore) PrincipalRemap(catalogs *catalog.Store, source, targetSnapsh
 // PrincipalMapper maps source principals to this store's principals by name.
 // Both authorization ACLs and typed ACL data use the same captured name mapping
 // and target-incarnation fences. Each replacement owns its private memoization.
-func (s *RoleStore) PrincipalMapper(catalogs *catalog.Store, source, targetSnapshot authorization.Read, expected map[authorization.PrincipalRef]authorization.PrincipalRef) func(authorization.PrincipalRef) (authorization.PrincipalRef, error) {
+func (s *RoleStore) PrincipalMapper(
+	catalogs *catalog.Store,
+	source, targetSnapshot authorization.Read,
+	expected map[authorization.PrincipalRef]authorization.PrincipalRef,
+) func(authorization.PrincipalRef) (authorization.PrincipalRef, error) {
 	mapping := make(map[authorization.PrincipalRef]authorization.PrincipalRef)
 	return func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
 		if target, ok := mapping[ref]; ok {

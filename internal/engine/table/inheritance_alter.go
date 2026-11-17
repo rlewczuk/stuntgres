@@ -101,7 +101,17 @@ func InheritanceRecursiveAction(root *catalog.Relation, a parser.AlterTableActio
 		return err == nil && selected.Recursive()
 	case parser.SetLogged, parser.SetUnlogged, parser.SetAccessMethod, parser.ClusterOn, parser.SetWithoutCluster, parser.SetWithoutOIDs:
 		return false
-	case parser.SetTablespace, parser.SetRelationOptions, parser.ResetRelationOptions, parser.EnableRule, parser.DisableRule, parser.EnableReplicaRule, parser.EnableAlwaysRule, parser.EnableTrigger, parser.DisableTrigger, parser.EnableReplicaTrigger, parser.EnableAlwaysTrigger:
+	case parser.SetTablespace,
+		parser.SetRelationOptions,
+		parser.ResetRelationOptions,
+		parser.EnableRule,
+		parser.DisableRule,
+		parser.EnableReplicaRule,
+		parser.EnableAlwaysRule,
+		parser.EnableTrigger,
+		parser.DisableTrigger,
+		parser.EnableReplicaTrigger,
+		parser.EnableAlwaysTrigger:
 		return false // Assignment is always root-only, independent of ONLY/star.
 	case parser.AddColumn, parser.DropColumn, parser.AlterColumnType:
 		return true
@@ -229,7 +239,10 @@ func PlanInheritanceAlter(view catalog.Read, root *catalog.Relation, raw *parser
 			if a.Action == parser.AddUnique && a.Unique.Primary && len(children) != 0 {
 				for _, column := range a.Unique.Columns {
 					if slot, ok := root.Index[column.Text]; ok && root.Columns[slot].Nullable {
-						return InheritanceAlterPlan{}, false, sqlstate.New("XX000", fmt.Sprintf(`column "%s" of table "%s" is not marked NOT NULL`, column.Text, children[0].Name()))
+						return InheritanceAlterPlan{}, false, sqlstate.New(
+							"XX000",
+							fmt.Sprintf(`column "%s" of table "%s" is not marked NOT NULL`, column.Text, children[0].Name()),
+						)
 					}
 				}
 			}
@@ -248,5 +261,12 @@ func PlanInheritanceAlter(view catalog.Read, root *catalog.Relation, raw *parser
 	if recurse {
 		targets = InheritanceAlterOrder(view, root)
 	}
-	return InheritanceAlterPlan{Root: root, Targets: targets, Selected: map[ids.ObjectAddress]bool{}, Only: raw.Only, Actions: actions, Events: make(map[ids.ObjectAddress][]InheritanceAlterEvent)}, preparatory, nil
+	return InheritanceAlterPlan{
+		Root:     root,
+		Targets:  targets,
+		Selected: map[ids.ObjectAddress]bool{},
+		Only:     raw.Only,
+		Actions:  actions,
+		Events:   make(map[ids.ObjectAddress][]InheritanceAlterEvent),
+	}, preparatory, nil
 }

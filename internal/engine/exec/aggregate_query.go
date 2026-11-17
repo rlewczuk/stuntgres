@@ -475,14 +475,29 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 	}
 	// A nested aggregate borrows the captured input occurrence. Its grouped
 	// layout must not replace or close that shared source (or an outer frame).
-	source := &Source{Anonymous: rows, Kind: SourceMaterialized, FlatCount: len(rows), Authority: child.Source.Authority, Host: child.Source.Host, Locks: child.Source.Locks}
+	source := &Source{
+		Anonymous: rows,
+		Kind:      SourceMaterialized,
+		FlatCount: len(rows),
+		Authority: child.Source.Authority,
+		Host:      child.Source.Host,
+		Locks:     child.Source.Locks,
+	}
 	if err := child.Close(); err != nil {
 		return Stage{}, err
 	}
 	return Stage{Source: source, Columns: n.Schema()}, nil
 }
 
-func FindQueryGroup(ctx context.Context, grouping []plan.Grouping, keys []sqltype.Value, active []int, groups []QueryGroup, candidates []int, evaluation expr.Context) (int, error) {
+func FindQueryGroup(
+	ctx context.Context,
+	grouping []plan.Grouping,
+	keys []sqltype.Value,
+	active []int,
+	groups []QueryGroup,
+	candidates []int,
+	evaluation expr.Context,
+) (int, error) {
 	for _, candidate := range candidates {
 		if err := sampleCheckpoint(ctx); err != nil {
 			return -1, err
@@ -511,7 +526,15 @@ func FindQueryGroup(ctx context.Context, grouping []plan.Grouping, keys []sqltyp
 	return -1, sampleCheckpoint(ctx)
 }
 
-func findEqualityQueryGroup(ctx context.Context, grouping []plan.Grouping, keys []sqltype.Value, active []int, groups []QueryGroup, occurrence int, evaluation expr.Context) (int, error) {
+func findEqualityQueryGroup(
+	ctx context.Context,
+	grouping []plan.Grouping,
+	keys []sqltype.Value,
+	active []int,
+	groups []QueryGroup,
+	occurrence int,
+	evaluation expr.Context,
+) (int, error) {
 	for candidate := range groups {
 		if err := sampleCheckpoint(ctx); err != nil {
 			return -1, err

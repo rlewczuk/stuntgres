@@ -249,7 +249,10 @@ func (s *State) Evaluation(ctx context.Context) Context {
 		frame = 1
 	}
 	sourceErr := s.refreshRoutineSource()
-	evaluation := Context{EvalFrame: EvalFrame{Scope: 1, Frame: frame, Outer: s.Outer, Query: s}, EvalStatement: EvalStatement{Parameters: s.Parameters, Input: s.Input, Output: s.Output, ClosedEvaluation: s.ClosedEvaluation}}
+	evaluation := Context{
+		EvalFrame:     EvalFrame{Scope: 1, Frame: frame, Outer: s.Outer, Query: s},
+		EvalStatement: EvalStatement{Parameters: s.Parameters, Input: s.Input, Output: s.Output, ClosedEvaluation: s.ClosedEvaluation},
+	}
 	evaluation.RoutineInitialization = s.RoutineInitialization
 	if !evaluation.RoutineInitialization.Active() && s.Source != nil && s.Source.Authority != nil {
 		evaluation.RoutineInitialization = s.Source.Authority.RoutineInitialization

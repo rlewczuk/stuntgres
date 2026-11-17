@@ -14,7 +14,13 @@ import (
 // StageMoveTypeNamespace is the direct type member entry, not public ALTER
 // TYPE: ownership precedes ignoring generated arrays/relation row types. The
 // shared identity owner performs internal companion moves without new gates.
-func StageMoveTypeNamespace(h StageHost, auth ddl.Authority, old *catalog.Type, destination ids.ObjectAddress, moved map[ids.ObjectAddress]bool) (ids.ObjectAddress, error) {
+func StageMoveTypeNamespace(
+	h StageHost,
+	auth ddl.Authority,
+	old *catalog.Type,
+	destination ids.ObjectAddress,
+	moved map[ids.ObjectAddress]bool,
+) (ids.ObjectAddress, error) {
 	current := h.StageRead()
 	auth = h.Recapture(auth, current)
 	if err := h.AccessView(auth).Check(auth, access.Requirement{Object: ddl.ObjectRef(h, auth, old.Address()), OwnerOnly: true}); err != nil {
@@ -76,7 +82,16 @@ func stageRangeIdentity(h StageHost, old *catalog.Type, destination ids.ObjectAd
 	}
 	boolean, _ := view.LookupType(sqltype.Bool)
 	var err error
-	rn.SQLType, mn.SQLType, err = sqltype.NewRangeFamily(r.SQLType.ID(), rName, qualified(rn.Namespace(), rName), m.SQLType.ID(), mName, qualified(mn.Namespace(), mName), definition, boolean)
+	rn.SQLType, mn.SQLType, err = sqltype.NewRangeFamily(
+		r.SQLType.ID(),
+		rName,
+		qualified(rn.Namespace(), rName),
+		m.SQLType.ID(),
+		mName,
+		qualified(mn.Namespace(), mName),
+		definition,
+		boolean,
+	)
 	if err != nil {
 		return err
 	}

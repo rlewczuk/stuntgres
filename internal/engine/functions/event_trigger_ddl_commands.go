@@ -75,7 +75,11 @@ func bindEventTriggerDDLCommands(b Binder, raw parser.FunctionExpr) (expr.Expr, 
 	if err != nil {
 		return nil, err
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable, StageDependent: true}), CatalogRoutineProvider, eventTriggerDDLCommandsName)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Stable, StageDependent: true}),
+		CatalogRoutineProvider,
+		eventTriggerDDLCommandsName,
+	)
 	if err != nil {
 		return nil, err
 	}

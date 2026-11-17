@@ -49,7 +49,14 @@ func captureInfoSQLImplementationInfo(in Input) ([][]sqltype.Value, error) {
 	cardinal, cardinalOK := in.Catalog.LookupType(13243)
 	varchar, varcharOK := in.Catalog.LookupType(sqltype.VarChar)
 	integer, integerOK := in.Catalog.LookupType(sqltype.Int4)
-	if !characterOK || !cardinalOK || !varcharOK || !integerOK || !character.IsDomain() || !cardinal.IsDomain() || character.BaseType() != varchar || cardinal.BaseType() != integer {
+	if !characterOK ||
+		!cardinalOK ||
+		!varcharOK ||
+		!integerOK ||
+		!character.IsDomain() ||
+		!cardinal.IsDomain() ||
+		character.BaseType() != varchar ||
+		cardinal.BaseType() != integer {
 		return nil, fmt.Errorf("stuntgres: invalid sql_implementation_info domains")
 	}
 	for i, column := range in.Source.Columns {

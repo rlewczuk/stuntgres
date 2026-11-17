@@ -90,7 +90,15 @@ func resolveOperatorLink(h ddl.Host, auth ddl.Authority, d *catalog.Operator, na
 		if err != nil {
 			return nil, err
 		}
-		peer = &catalog.Operator{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: id}, ObjectNamespace: ns.Address, ObjectRevision: rev, ObjectName: symbol, Left: left, Right: right, Owner: h.AccessView(auth).State.CurrentUser}
+		peer = &catalog.Operator{
+			ObjectAddress:   ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: id},
+			ObjectNamespace: ns.Address,
+			ObjectRevision:  rev,
+			ObjectName:      symbol,
+			Left:            left,
+			Right:           right,
+			Owner:           h.AccessView(auth).State.CurrentUser,
+		}
 		if err = h.Stage().Create(peer); err != nil {
 			return nil, err
 		}

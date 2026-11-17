@@ -165,7 +165,10 @@ func (c *copyCursor) reject(err error) bool {
 			value = fmt.Sprintf("\"%s\"", copyfmt.ContextValue(c.value))
 		}
 		message := fmt.Sprintf("skipping row due to data type incompatibility at line %d for column \"%s\": %s", c.in.Number(), c.column, value)
-		c.op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message, Context: "COPY " + c.binding.Relation.Name()})
+		c.op.EmitNotice(
+			session.LevelNotice,
+			sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message, Context: "COPY " + c.binding.Relation.Name()},
+		)
 	}
 	return true
 }

@@ -65,7 +65,13 @@ func ConsumeCrosstabCategories(ctx context.Context, rows RowCursor, output sqlty
 		return nil, err
 	}
 	if width != 1 {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid crosstab categories query", Detail: "The query must return one column."}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid crosstab categories query",
+			Detail:              "The query must return one column.",
+		}
 	}
 	ordinals := make(map[string]int, count)
 	for _, value := range source {
@@ -90,7 +96,15 @@ func ConsumeCrosstabCategories(ctx context.Context, rows RowCursor, output sqlty
 
 // ConsumeCrosstabHash intentionally does not use single-query identity
 // compatibility: every selected final string enters its declared input codec.
-func ConsumeCrosstabHash(ctx context.Context, rows RowCursor, result *sqltype.Descriptor, categories map[string]int, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, text string) ([]sqltype.Value, error) {
+func ConsumeCrosstabHash(
+	ctx context.Context,
+	rows RowCursor,
+	result *sqltype.Descriptor,
+	categories map[string]int,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+	text string,
+) ([]sqltype.Value, error) {
 	width := len(rows.Schema())
 	retain := width >= 3 && len(categories) > 0 && result != nil && result.IsComposite() && result.CompositeLen() == width-2+len(categories)
 	source, count, err := drainCrosstabHash(ctx, rows, retain, text)
@@ -101,7 +115,13 @@ func ConsumeCrosstabHash(ctx context.Context, rows RowCursor, result *sqltype.De
 		return nil, sqlstate.New("21000", "crosstab categories query must return at least one row")
 	}
 	if width < 3 {
-		return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid crosstab source data query", Detail: "The query must return at least 3 columns: row_name, category, and value."}
+		return nil, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid crosstab source data query",
+			Detail:              "The query must return at least 3 columns: row_name, category, and value.",
+		}
 	}
 	if err := ValidateCrosstabCategoriesResult(result); err != nil {
 		return nil, err
@@ -125,7 +145,15 @@ func crosstabOutput(ctx context.Context, value sqltype.Value, output sqltype.Out
 	return crosstabString{text: text}, err
 }
 
-func pivotCrosstabHash(ctx context.Context, source []sqltype.Value, width int, result *sqltype.Descriptor, categories map[string]int, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) ([]sqltype.Value, error) {
+func pivotCrosstabHash(
+	ctx context.Context,
+	source []sqltype.Value,
+	width int,
+	result *sqltype.Descriptor,
+	categories map[string]int,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) ([]sqltype.Value, error) {
 	selected := make([]crosstabString, result.CompositeLen())
 	var values []sqltype.Value
 	var key crosstabString

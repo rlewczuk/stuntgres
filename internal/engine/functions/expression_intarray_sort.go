@@ -40,7 +40,14 @@ func (n IntarraySort) Rereference(operands expr.ReferenceOperands, reference ids
 
 func (e IntarraySort) Validate() error {
 	n := e.Operation.Arity()
-	if n == 0 || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" || int(e.Member) != 39+int(e.Operation) {
+	if n == 0 ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" ||
+		int(e.Member) != 39+int(e.Operation) {
 		return fmt.Errorf("stuntgres: invalid installed intarray sort call")
 	}
 	for i := range e.Args {
@@ -129,7 +136,16 @@ func (e IntarraySort) Render() (expr.Rendering, error) {
 	for i := range args {
 		args[i] = expr.RenderArg{Expr: e.Args[i], Transport: expr.TransportCast, TransportType: e.Formals[i].Usage()}
 	}
-	return expr.Rendering{Tree: "IntarraySort " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "IntarraySort " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      args,
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }
 func (e IntarraySort) SourceAllowed() (bool, bool) { return true, false }
 func (e IntarraySort) OpenSource(c expr.Context) (expr.SourceCursor, error) {

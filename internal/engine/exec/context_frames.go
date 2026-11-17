@@ -32,7 +32,13 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 		}
 		return sqltype.OIDValue(n.Usage.Type, uint32(owner.Address.ObjectID))
 	}
-	if n.Scope != 1 || n.Frame == 0 || n.QueryOccurrence < 0 || n.Owner.Address.ClassID != ids.RelationClassID || n.Owner.Address.ObjectID == 0 || n.Owner.Address.SubID != 0 || n.Owner.Domain() == nil {
+	if n.Scope != 1 ||
+		n.Frame == 0 ||
+		n.QueryOccurrence < 0 ||
+		n.Owner.Address.ClassID != ids.RelationClassID ||
+		n.Owner.Address.ObjectID == 0 ||
+		n.Owner.Address.SubID != 0 ||
+		n.Owner.Domain() == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid system attribute coordinates")
 	}
 	for c != nil && (c.Scope != n.Scope || c.Frame != n.Frame) {
@@ -186,7 +192,16 @@ func (c *Context) EvalGrouping(e plan.GroupingExpr) (sqltype.Value, error) {
 }
 
 func (row QueryPhysicalRow) Deletion() visibility.DeleteCandidate {
-	return visibility.DeleteCandidate{Ref: row.Leaf.Ref, Storage: row.Leaf.Storage, Row: row.Version.Row, Version: row.Version.Version, Base: row.Version.Base, Ordinal: row.Hint, Own: row.Version.Born == 0 && !row.Version.ForcedFrozen, RepairStamp: row.Version.RepairStamp}
+	return visibility.DeleteCandidate{
+		Ref:         row.Leaf.Ref,
+		Storage:     row.Leaf.Storage,
+		Row:         row.Version.Row,
+		Version:     row.Version.Version,
+		Base:        row.Version.Base,
+		Ordinal:     row.Hint,
+		Own:         row.Version.Born == 0 && !row.Version.ForcedFrozen,
+		RepairStamp: row.Version.RepairStamp,
+	}
 }
 
 func (c *Context) EvalMergeAction(e plan.MergeActionExpr) (sqltype.Value, error) {

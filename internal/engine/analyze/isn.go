@@ -49,13 +49,29 @@ func (b *Binder) bindIsnRoutine(d *catalog.Procedure, args []expr.Expr, pos pars
 		if d.Signature != catalog.ProcedureSignature(fmt.Sprintf("%d,%d", args[0].ResultUsage().Type.ID(), args[1].ResultUsage().Type.ID())) {
 			return nil, fmt.Errorf("stuntgres: mismatched ISN comparison formals")
 		}
-		predicate, err := sqltype.BindComparisonPredicate(op, args[0].ResultUsage().Type, args[1].ResultUsage().Type, b.Type(sqltype.Bool), sqltype.CollationRef{}, false)
+		predicate, err := sqltype.BindComparisonPredicate(
+			op,
+			args[0].ResultUsage().Type,
+			args[1].ResultUsage().Type,
+			b.Type(sqltype.Bool),
+			sqltype.CollationRef{},
+			false,
+		)
 		if err != nil {
 			return nil, err
 		}
 		info := b.Info(b.Type(sqltype.Bool).Usage(), pos, expr.MergeProperties(args[0].Properties(), args[1].Properties()))
 		info.RoutineReference = d
-		return plan.ComparisonExpr{Info: info, RoutineRef: ref, Left: args[0], Right: args[1], Predicate: predicate, Operator: []string{"=", "<>", "<", "<=", ">", ">="}[op], Namespace: view.Get(d.Namespace()).Name(), Named: named}, nil
+		return plan.ComparisonExpr{
+			Info:       info,
+			RoutineRef: ref,
+			Left:       args[0],
+			Right:      args[1],
+			Predicate:  predicate,
+			Operator:   []string{"=", "<>", "<", "<=", ">", ">="}[op],
+			Namespace:  view.Get(d.Namespace()).Name(),
+			Named:      named,
+		}, nil
 	}
 	slot := d.Origin.Declaration
 	if slot >= extension.IsnConversionStart && slot < extension.IsnSupportStart {

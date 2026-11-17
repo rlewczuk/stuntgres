@@ -72,7 +72,10 @@ func ExecuteDelete(h Host, in DeleteInput) (outcome Outcome, err error) {
 	}
 	ctx := in.Context
 	input, output := h.Environments()
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: parameters, Host: h, Input: input, Output: output}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: ctx, Parameters: parameters, Host: h, Input: input, Output: output},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
 	if inputs != nil {
 		if err := exec.SelectQuerySources(ctx, inputs); err != nil {
 			return Outcome{}, err

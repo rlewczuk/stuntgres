@@ -22,7 +22,10 @@ type ControlLiteralAuthority struct {
 // NewControlLiteralAuthority is minted only by the genuine captured statistics
 // codec host, after selecting its existing bootstrap constructor authority.
 func NewControlLiteralAuthority(auth access.View) ControlLiteralAuthority {
-	if auth.CatalogOwner == nil || auth.CatalogOwner.Principals == nil || auth.Sepgsql.Policy != nil || auth.State.CurrentUser != auth.CatalogOwner.Principals.Principal(authorization.BootstrapPrincipalID) {
+	if auth.CatalogOwner == nil ||
+		auth.CatalogOwner.Principals == nil ||
+		auth.Sepgsql.Policy != nil ||
+		auth.State.CurrentUser != auth.CatalogOwner.Principals.Principal(authorization.BootstrapPrincipalID) {
 		return ControlLiteralAuthority{}
 	}
 	return ControlLiteralAuthority{read: auth.Catalog, actor: auth.State.CurrentUser}
@@ -40,7 +43,20 @@ func (c *Context) controlLiteralAccess() (RoutineAccess, []catalog.ExpressionDep
 		return auth, nil, err
 	}
 	origin := c.ControlLiteralAuthority
-	if origin.read.CatalogOwner() == nil || auth.CatalogOwner != origin.read.CatalogOwner() || auth.CatalogOwner.Principals == nil || auth.Sepgsql.Policy != nil || c.LiveHost() != nil || origin.actor != auth.CatalogOwner.Principals.Principal(authorization.BootstrapPrincipalID) || auth.State.CurrentUser != origin.actor || c.Catalog.CatalogOwner() != origin.read.CatalogOwner() || c.Catalog.Domain() != origin.read.Domain() || c.Catalog.Epoch() != origin.read.Epoch() || c.Catalog.State() != origin.read.State() || auth.Catalog.State() != origin.read.State() || auth.Catalog.Domain() != origin.read.Domain() || auth.Catalog.Epoch() != origin.read.Epoch() {
+	if origin.read.CatalogOwner() == nil ||
+		auth.CatalogOwner != origin.read.CatalogOwner() ||
+		auth.CatalogOwner.Principals == nil ||
+		auth.Sepgsql.Policy != nil ||
+		c.LiveHost() != nil ||
+		origin.actor != auth.CatalogOwner.Principals.Principal(authorization.BootstrapPrincipalID) ||
+		auth.State.CurrentUser != origin.actor ||
+		c.Catalog.CatalogOwner() != origin.read.CatalogOwner() ||
+		c.Catalog.Domain() != origin.read.Domain() ||
+		c.Catalog.Epoch() != origin.read.Epoch() ||
+		c.Catalog.State() != origin.read.State() ||
+		auth.Catalog.State() != origin.read.State() ||
+		auth.Catalog.Domain() != origin.read.Domain() ||
+		auth.Catalog.Epoch() != origin.read.Epoch() {
 		return auth, nil, fmt.Errorf("stuntgres: invalid canonical control literal authority")
 	}
 	if _, err = auth.Roles.Descriptor(origin.actor); err != nil {

@@ -47,7 +47,11 @@ func (n InstalledPgBuffercacheEvictionExpr) OpenSource(ctx expr.Context) (expr.S
 	}
 	return runtime.OpenPgBuffercacheEviction(n)
 }
-func (n InstalledPgBuffercacheEvictionExpr) AdvanceSource(ctx context.Context, evaluation expr.Context, cursor *expr.SourceCursor) (sqltype.Value, bool, error) {
+func (n InstalledPgBuffercacheEvictionExpr) AdvanceSource(
+	ctx context.Context,
+	evaluation expr.Context,
+	cursor *expr.SourceCursor,
+) (sqltype.Value, bool, error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
@@ -73,7 +77,14 @@ func (n InstalledPgBuffercacheEvictionExpr) Rebuild(info expr.Info, children []e
 }
 func (n InstalledPgBuffercacheEvictionExpr) SameSourceOccurrence(other expr.Expr) bool {
 	o, ok := other.(InstalledPgBuffercacheEvictionExpr)
-	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Kind != o.Kind || n.Source != o.Source || n.Occurrence != o.Occurrence || len(n.Args) != len(o.Args) || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {
+	if !ok ||
+		n.Ref != o.Ref ||
+		n.Procedure != o.Procedure ||
+		n.Kind != o.Kind ||
+		n.Source != o.Source ||
+		n.Occurrence != o.Occurrence ||
+		len(n.Args) != len(o.Args) ||
+		!sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {
 		return false
 	}
 	for i, arg := range n.Args {
@@ -86,7 +97,12 @@ func (n InstalledPgBuffercacheEvictionExpr) SameSourceOccurrence(other expr.Expr
 }
 func (n InstalledPgBuffercacheEvictionExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(InstalledPgBuffercacheEvictionExpr)
-	if !ok || n.Ref != o.Ref || n.Procedure != o.Procedure || n.Kind != o.Kind || len(n.Args) != len(o.Args) || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {
+	if !ok ||
+		n.Ref != o.Ref ||
+		n.Procedure != o.Procedure ||
+		n.Kind != o.Kind ||
+		len(n.Args) != len(o.Args) ||
+		!sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) {
 		return false
 	}
 	for i, arg := range n.Args {

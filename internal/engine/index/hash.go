@@ -110,7 +110,14 @@ func extractIndexKey(slot int, expression expr.Expr, values []sqltype.Value, eva
 	return expression.Eval(evaluation)
 }
 
-func BuildHashIndexRoot(evaluation *exec.Context, parent *catalog.Relation, d *catalog.IndexDefinition, store *storage.Relation, materialize bool, capture *BuildCapture) (*storage.IndexRoot, error) {
+func BuildHashIndexRoot(
+	evaluation *exec.Context,
+	parent *catalog.Relation,
+	d *catalog.IndexDefinition,
+	store *storage.Relation,
+	materialize bool,
+	capture *BuildCapture,
+) (*storage.IndexRoot, error) {
 	ctx := evaluation.Context
 	binding, err := BindHashIndex(evaluation.Catalog, parent, d) // Eager even on empty/all-NULL input.
 	if err != nil {
@@ -125,7 +132,14 @@ func BuildHashIndexRoot(evaluation *exec.Context, parent *catalog.Relation, d *c
 	heapAccess := capture.beginHeapScan(evaluation, parent)
 	var root *storage.HashRoot
 	if materialize {
-		root = &storage.HashRoot{Buckets: make(map[uint64][]storage.HashEntry), Binding: binding, Storage: store.IndexIdentity(), Generation: store.Generation, Prefix: len(store.Versions), Ends: store.Ends}
+		root = &storage.HashRoot{
+			Buckets:    make(map[uint64][]storage.HashEntry),
+			Binding:    binding,
+			Storage:    store.IndexIdentity(),
+			Generation: store.Generation,
+			Prefix:     len(store.Versions),
+			Ends:       store.Ends,
+		}
 	}
 	var preparation ExecutionPreparation
 	var progress BuildProgress
@@ -211,7 +225,13 @@ func PublishSlot(p *RowPublish, i int) int {
 	return len(p.Root) + i
 }
 
-func MergeHashIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublish, reconstruct, materialize bool) (*storage.IndexRoot, error) {
+func MergeHashIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	old *storage.IndexRoot,
+	p *RowPublish,
+	reconstruct, materialize bool,
+) (*storage.IndexRoot, error) {
 	ctx := evaluation.Context
 	d := index.SQLIndex
 	if d.Method != catalog.HashMethod || len(d.Keys) != 1 || len(d.Include) != 0 || d.Unique {

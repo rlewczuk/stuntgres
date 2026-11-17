@@ -93,7 +93,13 @@ func AdmitPGSequencesPredicate(node plan.Node, inputs *Source, predicate expr.Ex
 				return nil, false
 			}
 			inner, ok := project.Expressions[slot].(plan.ColumnExpr)
-			return inner, ok && project.Frame != 0 && inner.Scope == 1 && inner.Frame == project.Frame && inner.Virtual == nil && inner.Slot >= 0 && inner.Slot < len(project.Child.Schema())
+			return inner, ok &&
+				project.Frame != 0 &&
+				inner.Scope == 1 &&
+				inner.Frame == project.Frame &&
+				inner.Virtual == nil &&
+				inner.Slot >= 0 &&
+				inner.Slot < len(project.Child.Schema())
 		})
 		if valid {
 			// Projection columns already use the child frame's join offsets.
@@ -156,7 +162,13 @@ func AdmitPGSequencesSource(source *Source, predicate expr.Expr, frame uint32) {
 				return nil, false
 			}
 			inner, ok := project.Expressions[column.Slot].(plan.ColumnExpr)
-			return inner, ok && project.Frame != 0 && inner.Scope == 1 && inner.Frame == project.Frame && inner.Virtual == nil && inner.Slot >= 0 && inner.Slot < len(project.Child.Schema())
+			return inner, ok &&
+				project.Frame != 0 &&
+				inner.Scope == 1 &&
+				inner.Frame == project.Frame &&
+				inner.Virtual == nil &&
+				inner.Slot >= 0 &&
+				inner.Slot < len(project.Child.Schema())
 		})
 		if valid {
 			AdmitPGSequencesPredicate(project.Child, source.NestedInputs, mapped, 0, project.Frame)

@@ -55,7 +55,12 @@ var pgTrgmOperators = [...]struct {
 }
 
 func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgTrgm || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_trgm" || ext.Version != "1.6" || len(ext.Members) != PgTrgmMemberCount {
+	if p != StockPgTrgm ||
+		v.CatalogOwner() == nil ||
+		!currentManifest(v, ext) ||
+		ext.Name() != "pg_trgm" ||
+		ext.Version != "1.6" ||
+		len(ext.Members) != PgTrgmMemberCount {
 		return fmt.Errorf("stuntgres: invalid pg_trgm manifest")
 	}
 	for _, address := range ext.Members[:PgTrgmOperatorStart] {
@@ -74,7 +79,20 @@ func (p *pgTrgmProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		if member.Threshold != "" {
 			restriction, join = 5040, 5041
 		}
-		if !ok || op.Name() != recipe.name || op.Namespace() != ext.TargetNamespace || op.Extension != ext.Address() || op.Left != 25 || op.Right != 25 || op.Result != member.Result || op.Function != ext.Members[recipe.procedure].ObjectID || op.Commutator != ext.Members[PgTrgmOperatorStart+recipe.commutator].ObjectID || op.Negator != 0 || op.Hash || op.Merge || op.Restriction != restriction || op.Join != join {
+		if !ok ||
+			op.Name() != recipe.name ||
+			op.Namespace() != ext.TargetNamespace ||
+			op.Extension != ext.Address() ||
+			op.Left != 25 ||
+			op.Right != 25 ||
+			op.Result != member.Result ||
+			op.Function != ext.Members[recipe.procedure].ObjectID ||
+			op.Commutator != ext.Members[PgTrgmOperatorStart+recipe.commutator].ObjectID ||
+			op.Negator != 0 ||
+			op.Hash ||
+			op.Merge ||
+			op.Restriction != restriction ||
+			op.Join != join {
 			return InvalidProviderDescriptor()
 		}
 		if err := ValidateProviderHeader(v, op, ids.OperatorClassID); err != nil {
@@ -92,7 +110,8 @@ func pgTrgmProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	member := functions.PgTrgmMembers[in.slot]
 	id.name, id.signature, id.result, id.volatility = member.Name, catalog.ProcedureSignature(member.Signature), member.Result, member.Volatility
-	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: member.Parallel}) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_trgm", HasBinary: true}) {
+	if in.p.Installed != (catalog.InstalledRoutineDeclaration{Parallel: member.Parallel}) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_trgm", HasBinary: true}) {
 		return id, false
 	}
 	return id, true

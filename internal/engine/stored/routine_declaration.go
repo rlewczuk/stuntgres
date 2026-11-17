@@ -46,7 +46,20 @@ func RoutineDeclarationSQL(ctx context.Context, view catalog.Read, d *catalog.Pr
 	if d.Signature != "" {
 		inputs = strings.Count(string(d.Signature), ",") + 1
 	}
-	r := declarationRendering{catalog: view, target: d, names: names, inputs: inputs, policy: presentation, scalar: Deparser{Catalog: view, Path: presentation.Path, Output: presentation.Output, NonstandardStrings: presentation.NonstandardStrings, RoutineDeclaration: true}}
+	r := declarationRendering{
+		catalog: view,
+		target:  d,
+		names:   names,
+		inputs:  inputs,
+		policy:  presentation,
+		scalar: Deparser{
+			Catalog:            view,
+			Path:               presentation.Path,
+			Output:             presentation.Output,
+			NonstandardStrings: presentation.NonstandardStrings,
+			RoutineDeclaration: true,
+		},
+	}
 	var out strings.Builder
 	if recipe.Return() {
 		out.WriteString("RETURN ")

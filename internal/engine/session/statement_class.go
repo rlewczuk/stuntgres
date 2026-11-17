@@ -35,7 +35,13 @@ func ExplicitUtilityRefusal(stmt parser.Statement, state TxState, inBlock bool) 
 	if command != "" && inBlock {
 		return sqlstate.New("25001", command+" cannot run inside a transaction block")
 	}
-	if command == "CREATE DATABASE" || command == "DROP DATABASE" || command == "CREATE TABLESPACE" || command == "DROP TABLESPACE" || command == "ALTER DATABASE SET TABLESPACE" || command == "ALTER SYSTEM" || state != TxActive {
+	if command == "CREATE DATABASE" ||
+		command == "DROP DATABASE" ||
+		command == "CREATE TABLESPACE" ||
+		command == "DROP TABLESPACE" ||
+		command == "ALTER DATABASE SET TABLESPACE" ||
+		command == "ALTER SYSTEM" ||
+		state != TxActive {
 		return nil
 	}
 	return UnsupportedInBlockError()

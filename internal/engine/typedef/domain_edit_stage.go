@@ -32,7 +32,14 @@ type DomainEdit struct {
 
 // StageAlterDomainLocked stages privately; the caller owns row validation and
 // atomic publication. No lock-manager waits occur here.
-func StageAlterDomainLocked(h StageHost, auth ddl.Authority, old *catalog.Type, raw *parser.AlterDomain, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) (DomainEdit, error) {
+func StageAlterDomainLocked(
+	h StageHost,
+	auth ddl.Authority,
+	old *catalog.Type,
+	raw *parser.AlterDomain,
+	input sqltype.InputEnvironment,
+	output sqltype.OutputEnvironment,
+) (DomainEdit, error) {
 	next := *old
 	if raw.Action == parser.DomainAddCheck || raw.Action == parser.DomainValidateCheck {
 		next.DomainChecks = slices.Clone(old.DomainChecks)

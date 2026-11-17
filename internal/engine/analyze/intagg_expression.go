@@ -78,7 +78,15 @@ func (b *Binder) bindIntaggAggregate(raw parser.AggregateExpr, name parser.Objec
 	if err != nil {
 		return nil, err
 	}
-	call := plan.AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: functions.AggregateArrayScalar, IncludeNulls: true, Procedure: proc, Ref: ref, Routine: ref}
+	call := plan.AggregateCall{
+		Provider:     provider,
+		Arguments:    []expr.Expr{arg},
+		Operation:    functions.AggregateArrayScalar,
+		IncludeNulls: true,
+		Procedure:    proc,
+		Ref:          ref,
+		Routine:      ref,
+	}
 	return b.finishAggregate(raw, call, filter, info)
 }
 

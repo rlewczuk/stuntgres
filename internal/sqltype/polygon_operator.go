@@ -57,14 +57,26 @@ type PolygonPlan struct {
 
 func BindPolygon(op PolygonOperator, result, left, right Usage) (PolygonPlan, error) {
 	l, r := op.Signature()
-	if l == 0 || left.Type == nil || right.Type == nil || result.Type == nil || left.Type.id != l || right.Type.id != r || result.Type.id != Bool || left != left.Type.Usage() || right != right.Type.Usage() || result != result.Type.Usage() {
+	if l == 0 ||
+		left.Type == nil ||
+		right.Type == nil ||
+		result.Type == nil ||
+		left.Type.id != l ||
+		right.Type.id != r ||
+		result.Type.id != Bool ||
+		left != left.Type.Usage() ||
+		right != right.Type.Usage() ||
+		result != result.Type.Usage() {
 		return PolygonPlan{}, fmt.Errorf("invalid polygon signature")
 	}
 	polygon := left.Type
 	if l == Point {
 		polygon = right.Type
 	}
-	if polygon.polygonBoolean != result.Type || l == Point && left.Type != polygon.polygonPoint || r == Point && right.Type != polygon.polygonPoint || l == Polygon && r == Polygon && left.Type != right.Type {
+	if polygon.polygonBoolean != result.Type ||
+		l == Point && left.Type != polygon.polygonPoint ||
+		r == Point && right.Type != polygon.polygonPoint ||
+		l == Polygon && r == Polygon && left.Type != right.Type {
 		return PolygonPlan{}, fmt.Errorf("foreign polygon authority")
 	}
 	return PolygonPlan{op, left.Type, right.Type, result.Type}, nil

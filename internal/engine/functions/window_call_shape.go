@@ -25,7 +25,11 @@ func probeWindowValue(b callTypeContext, raw parser.FunctionExpr, arguments []Ar
 // windowOffsetTargets is the existing lag/lead signature and common-default
 // selection, shared by candidate applicability and the selected signature owner.
 // It never binds or imports unknown operands.
-func windowOffsetTargets(b callTypeContext, arguments []Argument, visible, star bool) (usage sqltype.Usage, offsetPlan sqltype.CoercionPlan, decision resolution) {
+func windowOffsetTargets(b callTypeContext, arguments []Argument, visible, star bool) (
+	usage sqltype.Usage,
+	offsetPlan sqltype.CoercionPlan,
+	decision resolution,
+) {
 	var value, offset sqltype.Usage
 	if len(arguments) > 0 {
 		value = arguments[0].Usage

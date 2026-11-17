@@ -17,7 +17,13 @@ func (p MathPlan) InputCollation() (CollationRef, bool) { return p.comparison.In
 func (p MathPlan) SessionDependent() bool               { return p.comparison.SessionDependent() }
 
 func BindWidthBucketThreshold(result, scalar, array Usage, ref CollationRef, conflict bool) (MathPlan, error) {
-	if !result.Valid() || result != result.Type.Usage() || result.Type.id != Int4 || !scalar.Valid() || !array.Valid() || !array.Type.IsArray() || array.Type.Element() != scalar.Type {
+	if !result.Valid() ||
+		result != result.Type.Usage() ||
+		result.Type.id != Int4 ||
+		!scalar.Valid() ||
+		!array.Valid() ||
+		!array.Type.IsArray() ||
+		array.Type.Element() != scalar.Type {
 		return MathPlan{}, fmt.Errorf("invalid threshold bucket signature")
 	}
 	comparison, err := bindArrayComparisonElement(array.Type, ref, conflict)

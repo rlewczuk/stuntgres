@@ -96,7 +96,12 @@ func RemapPhysicalNotNull(view catalog.Read, previous map[ids.ObjectAddress]cata
 			proof.Usage = tbl.Columns[slot].Usage
 			if support := proof.Support; support != nil {
 				before, after := catalog.PhysicalPrimaryForAttribute(old, attribute), catalog.PhysicalPrimaryForAttribute(tbl, attribute)
-				if before == nil || after == nil || before.OID != support.Constraint || before.Index != support.Index || after.Index != before.Index || !slices.Equal(before.Attributes, after.Attributes) {
+				if before == nil ||
+					after == nil ||
+					before.OID != support.Constraint ||
+					before.Index != support.Index ||
+					after.Index != before.Index ||
+					!slices.Equal(before.Attributes, after.Attributes) {
 					return fmt.Errorf("stuntgres: changed physical not-null remap primary")
 				}
 				replacement := supports[support]

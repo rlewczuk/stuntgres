@@ -8,7 +8,14 @@ import (
 // IsnDefinition is module metadata, not a global registry entry. Recognition is
 // owned by the physical SettingsStore and survives transaction/catalog changes.
 func IsnDefinition() settings.Definition {
-	return settings.Definition{Name: "isn.weak", Type: settings.Boolean, Access: settings.Session, BootDefault: "off", Category: "Customized Options", Description: "Accept input with invalid ISN check digits."}
+	return settings.Definition{
+		Name:        "isn.weak",
+		Type:        settings.Boolean,
+		Access:      settings.Session,
+		BootDefault: "off",
+		Category:    "Customized Options",
+		Description: "Accept input with invalid ISN check digits.",
+	}
 }
 
 func (s *SettingsStore) isnAuthority() *SettingsStore {

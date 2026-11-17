@@ -62,7 +62,11 @@ func aggregateBinaryRecipeAllows(recipe *AggregateBinaryRecipe, source, target s
 		return false
 	}
 	for _, edge := range recipe.Casts {
-		if edge.Source == source.BaseUsage().Type.ID() && edge.Target == target.Type.ID() && edge.Method == "b" && edge.Context == "i" && edge.Function == (ids.ObjectAddress{}) {
+		if edge.Source == source.BaseUsage().Type.ID() &&
+			edge.Target == target.Type.ID() &&
+			edge.Method == "b" &&
+			edge.Context == "i" &&
+			edge.Function == (ids.ObjectAddress{}) {
 			return true
 		}
 	}

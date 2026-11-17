@@ -15,7 +15,16 @@ func capturePGTSTemplate(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, ref := in.Catalog, in.Source, in.Ref
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 3764}
-	if view.CatalogOwner() == nil || view.State() == nil || in.CatalogOwner != view.CatalogOwner() || source == nil || source.Address() != address || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address != address || view.Get(address) != source || len(source.Columns) != 5 {
+	if view.CatalogOwner() == nil ||
+		view.State() == nil ||
+		in.CatalogOwner != view.CatalogOwner() ||
+		source == nil ||
+		source.Address() != address ||
+		ref.Domain() != view.CatalogOwner().Domain ||
+		ref.Epoch != view.Epoch() ||
+		ref.Address != address ||
+		view.Get(address) != source ||
+		len(source.Columns) != 5 {
 		return nil, fmt.Errorf("stuntgres: foreign template source authority")
 	}
 	names := [...]string{"oid", "tmplname", "tmplnamespace", "tmplinit", "tmpllexize"}

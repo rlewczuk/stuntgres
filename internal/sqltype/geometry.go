@@ -140,7 +140,11 @@ func (d *Descriptor) geometryOutput(v Value, env OutputEnvironment) (string, err
 	}
 	c := v.geometry.coordinates
 	if d.id == Line {
-		return "{" + floatOutputWithEnvironment(c[0], Float8, env) + "," + floatOutputWithEnvironment(c[1], Float8, env) + "," + floatOutputWithEnvironment(c[2], Float8, env) + "}", nil
+		return "{" + floatOutputWithEnvironment(c[0], Float8, env) + "," + floatOutputWithEnvironment(c[1], Float8, env) + "," + floatOutputWithEnvironment(
+			c[2],
+			Float8,
+			env,
+		) + "}", nil
 	}
 	pair := func(i int) string {
 		return "(" + floatOutputWithEnvironment(c[i], Float8, env) + "," + floatOutputWithEnvironment(c[i+1], Float8, env) + ")"

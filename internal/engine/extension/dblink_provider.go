@@ -136,7 +136,13 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		return err
 	}
 	for i, member := range dblinkConnections {
-		if err := createProcedure(dblinkConnectionFirstSlot+i, member.name, member.signature, ids.OID(member.result), catalog.InstalledRoutineDeclaration{Parallel: 'r'}); err != nil {
+		if err := createProcedure(
+			dblinkConnectionFirstSlot+i,
+			member.name,
+			member.signature,
+			ids.OID(member.result),
+			catalog.InstalledRoutineDeclaration{Parallel: 'r'},
+		); err != nil {
 			return err
 		}
 	}
@@ -145,7 +151,13 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 }
 func ValidateDblinkIdentity(v catalog.Read, p *catalog.Procedure, ref ids.ObjectRef) error {
 	current, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || p == nil || current != p || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || DblinkProviderOf(p) != StockDblink {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		p == nil ||
+		current != p ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		DblinkProviderOf(p) != StockDblink {
 		return fmt.Errorf("stuntgres: invalid stored dblink identity")
 	}
 	return StockDblink.ValidateProcedure(v, p)
@@ -234,7 +246,13 @@ func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		return id, false
 	}
 	id.volatility = expr.Volatile
-	if in.ext.Provider != "dblink" || in.ext.Version != "1.2" || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.Installed != declaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/dblink", HasBinary: true}) {
+	if in.ext.Provider != "dblink" ||
+		in.ext.Version != "1.2" ||
+		in.p.Host != nil ||
+		in.p.HostHandler != nil ||
+		in.p.HostConversion != nil ||
+		in.p.Installed != declaration ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/dblink", HasBinary: true}) {
 		return id, false
 	}
 	return id, true

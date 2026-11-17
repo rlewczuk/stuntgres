@@ -25,7 +25,8 @@ type ProcedureFormal struct {
 
 func VisitProcedureFormals(ctx context.Context, d *catalog.Procedure, inputTypes sqltype.Value, visit func(ProcedureFormal) error) error {
 	if d.RoutineDefinition() != nil {
-		if len(d.RoutineDefinition().Formals) != len(d.RoutineDefinition().FormalInputs) || len(d.RoutineDefinition().Inputs) != len(d.RoutineDefinition().InputFormals) {
+		if len(d.RoutineDefinition().Formals) != len(d.RoutineDefinition().FormalInputs) ||
+			len(d.RoutineDefinition().Inputs) != len(d.RoutineDefinition().InputFormals) {
 			return fmt.Errorf("stuntgres: invalid routine formal layout")
 		}
 		input := 0
@@ -48,7 +49,9 @@ func VisitProcedureFormals(ctx context.Context, d *catalog.Procedure, inputTypes
 			default:
 				return fmt.Errorf("stuntgres: invalid routine formal mode")
 			}
-			if d.RoutineDefinition().FormalInputs[i] != slot || slot >= 0 && (slot >= len(d.RoutineDefinition().InputFormals) || d.RoutineDefinition().InputFormals[slot] != i || d.RoutineDefinition().Inputs[slot] != f.Usage) {
+			if d.RoutineDefinition().FormalInputs[i] != slot ||
+				slot >= 0 &&
+					(slot >= len(d.RoutineDefinition().InputFormals) || d.RoutineDefinition().InputFormals[slot] != i || d.RoutineDefinition().Inputs[slot] != f.Usage) {
 				return fmt.Errorf("stuntgres: invalid routine input projection")
 			}
 			if err := visit(ProcedureFormal{ids.OID(f.Usage.Type.ID()), f.Usage, f.Mode, i, slot, f.HasDefault}); err != nil {

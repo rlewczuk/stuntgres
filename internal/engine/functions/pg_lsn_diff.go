@@ -57,7 +57,13 @@ func bindPGLSNDiff(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		}
 		properties = expr.MergeProperties(properties, args[i].Properties())
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(sqltype.Numeric).Usage(), raw.Pos, properties), CatalogRoutineProvider, "pg_wal_lsn_diff", sqltype.PgLSN, sqltype.PgLSN)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(sqltype.Numeric).Usage(), raw.Pos, properties),
+		CatalogRoutineProvider,
+		"pg_wal_lsn_diff",
+		sqltype.PgLSN,
+		sqltype.PgLSN,
+	)
 	if err != nil {
 		return nil, err
 	}

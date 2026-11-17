@@ -10,7 +10,11 @@ import (
 
 func PartitionReplayUsingIndex(view catalog.Read, index *catalog.Relation) bool {
 	table := view.MustRelation(index.SQLIndex.Parent)
-	return UsingIndexDump(index) && PartitionReplayVirtualUniqueRoot(view, index) == nil || table.Partition == nil && index.SQLIndex.Constraint != nil && index.SQLIndex.Constraint.Kind == catalog.UniqueBackingKind && PartitionPreservedReplayLocal(view, index)
+	return UsingIndexDump(index) && PartitionReplayVirtualUniqueRoot(view, index) == nil ||
+		table.Partition == nil &&
+			index.SQLIndex.Constraint != nil &&
+			index.SQLIndex.Constraint.Kind == catalog.UniqueBackingKind &&
+			PartitionPreservedReplayLocal(view, index)
 }
 
 // Delayed virtual definitions own a local constraint origin. Recursive UNIQUE
@@ -46,7 +50,8 @@ func PartitionReplayVirtualUniqueRoot(view catalog.Read, index *catalog.Relation
 			}
 		}
 	}
-	if table.Partition != nil && (PartitionReplayOnlyExclusion(view, index) || PartitionPreservedReplayLocal(view, index) || PartitionReplayDeferredExclusion(view, index)) {
+	if table.Partition != nil &&
+		(PartitionReplayOnlyExclusion(view, index) || PartitionPreservedReplayLocal(view, index) || PartitionReplayDeferredExclusion(view, index)) {
 		return index
 	}
 	return nil

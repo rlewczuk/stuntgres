@@ -97,7 +97,16 @@ func (i Info) ImplicitCollationConflict() (sqltype.CollationRef, sqltype.Collati
 // UnknownNull and RegclassRef are not part of Expr and stay zero.
 func InfoOf(node Expr) Info {
 	left, right, position := node.ImplicitCollationConflict()
-	info := Info{Usage: node.ResultUsage(), Pos: node.SourcePosition(), Property: node.Properties(), CollationConflict: node.CollationIndeterminate(), CollationExplicit: node.ExplicitCollation(), CollationLeft: left, CollationRight: right, CollationConflictPos: position}
+	info := Info{
+		Usage:                node.ResultUsage(),
+		Pos:                  node.SourcePosition(),
+		Property:             node.Properties(),
+		CollationConflict:    node.CollationIndeterminate(),
+		CollationExplicit:    node.ExplicitCollation(),
+		CollationLeft:        left,
+		CollationRight:       right,
+		CollationConflictPos: position,
+	}
 	if source, ok := node.(interface{ FoldOccurrence() uint32 }); ok {
 		info.Occurrence = source.FoldOccurrence()
 	}

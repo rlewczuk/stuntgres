@@ -134,7 +134,14 @@ func xsltResolveBase(base, reference string) string {
 	return b.ResolveReference(u).String()
 }
 func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
-	p := &xsltProgram{named: make(map[string]*xsltTemplate), globals: make(map[string]*xsltInstruction), attributeSets: make(map[string][]*xsltInstruction), keys: make(map[string][]xsltKey), decimals: map[string]xsltDecimalFormat{"\x00": xsltDefaultDecimalFormat()}, aliases: make(map[string]string)}
+	p := &xsltProgram{
+		named:         make(map[string]*xsltTemplate),
+		globals:       make(map[string]*xsltInstruction),
+		attributeSets: make(map[string][]*xsltInstruction),
+		keys:          make(map[string][]xsltKey),
+		decimals:      map[string]xsltDecimalFormat{"\x00": xsltDefaultDecimalFormat()},
+		aliases:       make(map[string]string),
+	}
 	c := xsltCompiler{p: parser{ctx: ctx}, program: p}
 	var root *node
 	for _, n := range d.nodes {
@@ -162,7 +169,10 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 		if !version {
 			return nil, xsltFailure(XSLTCompile, "")
 		}
-		p.templates = append(p.templates, &xsltTemplate{instruction: &xsltInstruction{op: "template", children: []*xsltInstruction{p.root}}, patterns: []xsltPattern{{root: true, priority: 0.5}}})
+		p.templates = append(
+			p.templates,
+			&xsltTemplate{instruction: &xsltInstruction{op: "template", children: []*xsltInstruction{p.root}}, patterns: []xsltPattern{{root: true, priority: 0.5}}},
+		)
 	} else {
 		if root.local != "stylesheet" && root.local != "transform" {
 			return nil, xsltFailure(XSLTCompile, "")
@@ -312,7 +322,15 @@ func compileXSLT(ctx context.Context, d *document) (*xsltProgram, error) {
 	p.style.ordinal = 1
 	return p, nil
 }
-func (c *xsltCompiler) instruction(n *node, parentNS map[string]string, parentOrder []xsltNamespace, parentExcluded, parentExtensions map[string]bool, base string, forward, preserveSpace bool, depth int) *xsltInstruction {
+func (c *xsltCompiler) instruction(
+	n *node,
+	parentNS map[string]string,
+	parentOrder []xsltNamespace,
+	parentExcluded, parentExtensions map[string]bool,
+	base string,
+	forward, preserveSpace bool,
+	depth int,
+) *xsltInstruction {
 	if c.p.err != nil {
 		return nil
 	}
@@ -330,7 +348,17 @@ func (c *xsltCompiler) instruction(n *node, parentNS map[string]string, parentOr
 		}
 		return &xsltInstruction{source: n, op: op, line: n.line, baseURI: base}
 	}
-	i := &xsltInstruction{source: n, op: n.local, namespaces: xsltCloneBindings(parentNS), excluded: make(map[string]bool), extensions: make(map[string]bool), expressions: make(map[string]*xpathExpr), avts: make(map[string]xsltAVT), forward: forward, line: n.line}
+	i := &xsltInstruction{
+		source:      n,
+		op:          n.local,
+		namespaces:  xsltCloneBindings(parentNS),
+		excluded:    make(map[string]bool),
+		extensions:  make(map[string]bool),
+		expressions: make(map[string]*xpathExpr),
+		avts:        make(map[string]xsltAVT),
+		forward:     forward,
+		line:        n.line,
+	}
 	for k, v := range parentExcluded {
 		i.excluded[k] = v
 	}

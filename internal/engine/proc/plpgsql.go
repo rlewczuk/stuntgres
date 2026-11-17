@@ -254,13 +254,27 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 		}
 	}
 	for i, f := range definition.Formals {
-		p.Variables = append(p.Variables, PLVariable{Name: f.Name, Usage: f.Usage, Record: f.Usage.Type.ID() == 2249, InheritInputCollation: f.Usage.Collation.ID != 0 || sqltype.PolymorphicFamily(f.Usage.Type.ID()) != 0})
+		p.Variables = append(
+			p.Variables,
+			PLVariable{
+				Name:                  f.Name,
+				Usage:                 f.Usage,
+				Record:                f.Usage.Type.ID() == 2249,
+				InheritInputCollation: f.Usage.Collation.ID != 0 || sqltype.PolymorphicFamily(f.Usage.Type.ID()) != 0,
+			},
+		)
 		for _, name := range [2]string{"$" + strconv.Itoa(i+1), f.Name} {
 			if name == "" {
 				continue
 			}
 			if _, exists := outer.Bindings[name]; exists {
-				return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42P13", Message: fmt.Sprintf("parameter name %q used more than once", name), Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", definition.Name)}
+				return nil, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42P13",
+					Message:             fmt.Sprintf("parameter name %q used more than once", name),
+					Context:             fmt.Sprintf("compilation of PL/pgSQL function %q near line 1", definition.Name),
+				}
 			}
 			outer.Bindings[name] = i
 		}
@@ -421,7 +435,15 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				if bodyErr != nil {
 					return nil, bodyErr
 				}
-				instruction.IntegerFor = &plIntegerFor{Lower: plOperandQuery(rawLoop.Lower), Upper: plOperandQuery(rawLoop.Upper), Step: plOperandQuery(rawLoop.Step), Counter: slot, Name: name, Reverse: rawLoop.Reverse, Body: body}
+				instruction.IntegerFor = &plIntegerFor{
+					Lower:   plOperandQuery(rawLoop.Lower),
+					Upper:   plOperandQuery(rawLoop.Upper),
+					Step:    plOperandQuery(rawLoop.Step),
+					Counter: slot,
+					Name:    name,
+					Reverse: rawLoop.Reverse,
+					Body:    body,
+				}
 			case statement.Foreach != nil:
 				rawLoop := statement.Foreach
 				targets, targetErr := p.foreachTargets(rawLoop, scopes)
@@ -435,7 +457,14 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				if bodyErr != nil {
 					return nil, bodyErr
 				}
-				instruction.Foreach = &plForeach{Targets: targets, Query: plExpressionQuery(rawLoop.Source.Expression), Slice: rawLoop.Slice, SliceSpecified: rawLoop.SliceSpecified, SlicePos: rawLoop.SlicePos, Body: body}
+				instruction.Foreach = &plForeach{
+					Targets:        targets,
+					Query:          plExpressionQuery(rawLoop.Source.Expression),
+					Slice:          rawLoop.Slice,
+					SliceSpecified: rawLoop.SliceSpecified,
+					SlicePos:       rawLoop.SlicePos,
+					Body:           body,
+				}
 			case statement.QueryLoop != nil:
 				rawLoop := statement.QueryLoop
 				target, targetErr := p.queryLoopTarget(rawLoop.Target, scopes)
@@ -502,14 +531,22 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 					return nil, parser.PLPositionError("42804", "cannot use RETURN NEXT in a non-SETOF function", statement.Pos)
 				}
 				if len(definition.OutputFormals) != 0 {
-					return nil, parser.PLPositionError("42804", "RETURN NEXT cannot have a parameter in function with OUT parameters", statement.ReturnNext.Expression.SourcePosition())
+					return nil, parser.PLPositionError(
+						"42804",
+						"RETURN NEXT cannot have a parameter in function with OUT parameters",
+						statement.ReturnNext.Expression.SourcePosition(),
+					)
 				}
 				instruction.ReturnNext, err = p.compileReturnNext(statement.ReturnNext.Expression, scopes)
 			case statement.Return:
 				message, code := "", ""
 				if statement.Expression != nil {
 					message, code = returnPolicy.Message, returnPolicy.Code
-				} else if !definition.ReturnsSet && !procedure && !definition.Void() && definition.Invocation != EventTriggerInvocation && len(definition.OutputFormals) == 0 {
+				} else if !definition.ReturnsSet &&
+					!procedure &&
+					!definition.Void() &&
+					definition.Invocation != EventTriggerInvocation &&
+					len(definition.OutputFormals) == 0 {
 					message, code = "missing expression at or near \";\"", "42601"
 				}
 				if message != "" {
@@ -521,7 +558,14 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 						pos.Character += 6
 					}
 					if definition.ReturnsSet && statement.Expression != nil {
-						return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Hint: "Use RETURN NEXT or RETURN QUERY.", Position: strconv.Itoa(pos.Character)}
+						return nil, &sqlstate.Error{
+							Severity:            "ERROR",
+							SeverityUnlocalized: "ERROR",
+							Code:                code,
+							Message:             message,
+							Hint:                "Use RETURN NEXT or RETURN QUERY.",
+							Position:            strconv.Itoa(pos.Character),
+						}
 					}
 					return nil, parser.PLPositionError(code, message, pos)
 				}
@@ -573,10 +617,17 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				return nil, err
 			}
 			if decl.NotNull && decl.Default == nil {
-				return nil, parser.PLPositionError("22004", fmt.Sprintf("variable %q must have a default value, since it's declared NOT NULL", decl.Name.Text), decl.NotNullPos)
+				return nil, parser.PLPositionError(
+					"22004",
+					fmt.Sprintf("variable %q must have a default value, since it's declared NOT NULL", decl.Name.Text),
+					decl.NotNullPos,
+				)
 			}
 			slot := len(p.Variables)
-			p.Variables = append(p.Variables, PLVariable{Name: decl.Name.Text, Usage: usage, Constant: decl.Constant, NotNull: decl.NotNull, Record: record, InheritInputCollation: inherit})
+			p.Variables = append(
+				p.Variables,
+				PLVariable{Name: decl.Name.Text, Usage: usage, Constant: decl.Constant, NotNull: decl.NotNull, Record: record, InheritInputCollation: inherit},
+			)
 			var initializerScope *PLBlock
 			if decl.Default != nil {
 				initializerScope = &PLBlock{Label: block.Label, Bindings: maps.Clone(block.Bindings)}
@@ -585,7 +636,18 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				return nil, err
 			}
 			block.Bindings[decl.Name.Text] = slot
-			block.Declarations = append(block.Declarations, plInitializer{Slot: slot, Expression: decl.Default, Start: decl.DefaultStart, End: decl.DefaultEnd, Delimiter: decl.DefaultDelimiter, Query: plExpressionQuery(decl.Default), Scope: initializerScope})
+			block.Declarations = append(
+				block.Declarations,
+				plInitializer{
+					Slot:       slot,
+					Expression: decl.Default,
+					Start:      decl.DefaultStart,
+					End:        decl.DefaultEnd,
+					Delimiter:  decl.DefaultDelimiter,
+					Query:      plExpressionQuery(decl.Default),
+					Scope:      initializerScope,
+				},
+			)
 		}
 		var err error
 		block.Statements, err = compileStatements(raw.Statements, scopes)
@@ -612,7 +674,17 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 				for _, rawCondition := range rawHandler.Conditions {
 					condition, err := compilePLCondition(rawCondition)
 					if err != nil {
-						return nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704", Message: fmt.Sprintf("unrecognized exception condition %q", rawCondition.Name.Text), Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line %d", definition.Name, strings.Count(definition.Source[:rawCondition.Pos.Offset], "\n")+1)}
+						return nil, &sqlstate.Error{
+							Severity:            "ERROR",
+							SeverityUnlocalized: "ERROR",
+							Code:                "42704",
+							Message:             fmt.Sprintf("unrecognized exception condition %q", rawCondition.Name.Text),
+							Context: fmt.Sprintf(
+								"compilation of PL/pgSQL function %q near line %d",
+								definition.Name,
+								strings.Count(definition.Source[:rawCondition.Pos.Offset], "\n")+1,
+							),
+						}
 					}
 					handler.Conditions = append(handler.Conditions, condition)
 				}
@@ -868,7 +940,12 @@ func plExpressionQuery(raw parser.Expr) *parser.Select {
 	return &parser.Select{Targets: []parser.Expr{raw}, Pos: raw.SourcePosition()}
 }
 
-func (p *PLProgram) resolvePLVariableType(decl parser.PLDeclaration, scopes []*PLBlock, collate PLCollationResolver, resolve plTypeResolver) (sqltype.Usage, bool, bool, error) {
+func (p *PLProgram) resolvePLVariableType(
+	decl parser.PLDeclaration,
+	scopes []*PLBlock,
+	collate PLCollationResolver,
+	resolve plTypeResolver,
+) (sqltype.Usage, bool, bool, error) {
 	var usage sqltype.Usage
 	var record, inherit, local bool
 	if len(decl.Type.Copy.Parts) > 0 && !decl.Type.Row {
@@ -877,7 +954,13 @@ func (p *PLProgram) resolvePLVariableType(decl parser.PLDeclaration, scopes []*P
 			v := p.Variables[slot]
 			usage, record, inherit, local = v.Usage, v.Record, v.InheritInputCollation, true
 		} else if len(names) == 1 {
-			return sqltype.Usage{}, false, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704", Message: fmt.Sprintf("variable %q does not exist", names[0]), Context: fmt.Sprintf("compilation of PL/pgSQL function %q near line %d", p.Function, strings.Count(p.Source[:decl.Name.Pos.Offset], "\n")+1)}
+			return sqltype.Usage{}, false, false, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42704",
+				Message:             fmt.Sprintf("variable %q does not exist", names[0]),
+				Context:             fmt.Sprintf("compilation of PL/pgSQL function %q near line %d", p.Function, strings.Count(p.Source[:decl.Name.Pos.Offset], "\n")+1),
+			}
 		}
 	}
 	if !local {

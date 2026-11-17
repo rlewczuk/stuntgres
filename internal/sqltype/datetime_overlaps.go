@@ -38,7 +38,15 @@ func BindDatetimeOverlaps(endpoint, interval, result, clock *Descriptor, duratio
 	if err != nil {
 		return DatetimeOverlapsPlan{}, err
 	}
-	p := DatetimeOverlapsPlan{endpoint: endpoint, interval: interval, result: result, clock: clock, duration: duration, localClock: localClock, comparison: comparison}
+	p := DatetimeOverlapsPlan{
+		endpoint:   endpoint,
+		interval:   interval,
+		result:     result,
+		clock:      clock,
+		duration:   duration,
+		localClock: localClock,
+		comparison: comparison,
+	}
 	if duration[0] || duration[1] {
 		p.addition, err = BindArithmetic(ArithmeticAdd, endpoint, interval, endpoint)
 		if err != nil {

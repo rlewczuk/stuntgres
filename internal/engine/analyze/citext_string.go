@@ -59,6 +59,12 @@ func (b *Binder) bindSelectedCitextString(raw parser.FunctionExpr, selected sqlC
 	if err := b.captureNativeDeclarationBody(procedure); err != nil {
 		return nil, err
 	}
-	capture := functions.CitextStringCapture{Ref: ref, Namespace: view.Get(procedure.Namespace()).Name(), Name: procedure.Name(), Member: uint8(member), Text: b.Type(sqltype.Text).Usage()}
+	capture := functions.CitextStringCapture{
+		Ref:       ref,
+		Namespace: view.Get(procedure.Namespace()).Name(),
+		Name:      procedure.Name(),
+		Member:    uint8(member),
+		Text:      b.Type(sqltype.Text).Usage(),
+	}
 	return functions.NewCitextString(info, symbol, args, capture)
 }

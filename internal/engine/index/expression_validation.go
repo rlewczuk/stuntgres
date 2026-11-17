@@ -18,7 +18,12 @@ import (
 // outputs for host-free publication and monotonic physical placement.
 // The rows that gain outputs are cloned and written back into staged. Admission
 // owns the rows; view and the execution trees are immutable.
-func ValidatePrivateExpressions(evaluation *exec.Context, view catalog.Read, staged map[ids.ObjectAddress][]storage.RowVersion, deletes map[ids.ObjectAddress]*visibility.PrivateDeletes) error {
+func ValidatePrivateExpressions(
+	evaluation *exec.Context,
+	view catalog.Read,
+	staged map[ids.ObjectAddress][]storage.RowVersion,
+	deletes map[ids.ObjectAddress]*visibility.PrivateDeletes,
+) error {
 	for _, descriptor := range view.Descriptors() {
 		idx, ok := descriptor.(*catalog.Relation)
 		if !ok || idx.SQLIndex == nil || !idx.SQLIndex.Ready || !idx.SQLIndex.Live {

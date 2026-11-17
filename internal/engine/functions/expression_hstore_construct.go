@@ -46,7 +46,15 @@ func (e HstoreConstruct) Arity() int {
 func (e HstoreConstruct) Symbol() string {
 	switch e.Member {
 	case 31, 32, 33, 34, 35, 36, 37:
-		return [...]string{"hstore_from_text", "hstore_from_arrays", "hstore_from_array", "hstore_fetchval", "hstore_slice_to_array", "hstore_exists", "hstore_defined"}[e.Member-31]
+		return [...]string{
+			"hstore_from_text",
+			"hstore_from_arrays",
+			"hstore_from_array",
+			"hstore_fetchval",
+			"hstore_slice_to_array",
+			"hstore_exists",
+			"hstore_defined",
+		}[e.Member-31]
 	case 40, 41, 42, 43, 44, 45:
 		return [...]string{"hstore_exists_all", "hstore_exists_any", "hstore_contains", "hstore_contained", "hstore_akeys", "hstore_avals"}[e.Member-40]
 	case 57, 58, 59, 60, 61:
@@ -57,7 +65,15 @@ func (e HstoreConstruct) Symbol() string {
 func (e HstoreConstruct) Strict() bool { return e.Member >= 33 }
 func (e HstoreConstruct) Validate() error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid installed hstore selected call") }
-	if e.Symbol() == "" || !e.Hstore.IsHstore() || e.Usage.Type == nil || e.RoutineReference == nil || e.Ref.Address.ClassID != ids.ProcedureClassID || e.Ref.Address.ObjectID == 0 || e.Ref.Address.SubID != 0 || e.Namespace == "" || e.Name == "" {
+	if e.Symbol() == "" ||
+		!e.Hstore.IsHstore() ||
+		e.Usage.Type == nil ||
+		e.RoutineReference == nil ||
+		e.Ref.Address.ClassID != ids.ProcedureClassID ||
+		e.Ref.Address.ObjectID == 0 ||
+		e.Ref.Address.SubID != 0 ||
+		e.Namespace == "" ||
+		e.Name == "" {
 		return invalid()
 	}
 	var inputs [2]sqltype.ID
@@ -256,5 +272,14 @@ func (e HstoreConstruct) Render() (expr.Rendering, error) {
 	for i := range args {
 		args[i] = expr.RenderArg{Expr: e.Args[i], Transport: expr.TransportCast, TransportType: e.Formals[i].Usage()}
 	}
-	return expr.Rendering{Tree: "HstoreConstruct " + e.Namespace + "." + e.Name, Inputs: e.Children(), Form: expr.FormCall, Name: e.Name, Namespace: e.Namespace, Quote: expr.QuoteIdentifier, Args: args, Replay: expr.Replay{QuoteNamespace: true}}, nil
+	return expr.Rendering{
+		Tree:      "HstoreConstruct " + e.Namespace + "." + e.Name,
+		Inputs:    e.Children(),
+		Form:      expr.FormCall,
+		Name:      e.Name,
+		Namespace: e.Namespace,
+		Quote:     expr.QuoteIdentifier,
+		Args:      args,
+		Replay:    expr.Replay{QuoteNamespace: true},
+	}, nil
 }

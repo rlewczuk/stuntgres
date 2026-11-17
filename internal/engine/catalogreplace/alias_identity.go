@@ -14,7 +14,14 @@ import (
 // planAliasIdentities runs under the catalog lock. It consumes only the ordinary
 // allocator's monotonic outputs, never invokes a comparator, and leaves source
 // descriptors and retained TEMP identities untouched.
-func planAliasIdentities(ctx context.Context, next *catalog.State, retained, reserved map[ids.OID]bool, fixed map[ids.ObjectAddress]ids.ObjectAddress, constraints []catalog.AliasOrderConstraint, allocate func(ids.OID) (ids.OID, error)) (map[ids.ObjectAddress]ids.ObjectAddress, error) {
+func planAliasIdentities(
+	ctx context.Context,
+	next *catalog.State,
+	retained, reserved map[ids.OID]bool,
+	fixed map[ids.ObjectAddress]ids.ObjectAddress,
+	constraints []catalog.AliasOrderConstraint,
+	allocate func(ids.OID) (ids.OID, error),
+) (map[ids.ObjectAddress]ids.ObjectAddress, error) {
 	if len(constraints) == 0 {
 		return nil, nil
 	}
@@ -389,7 +396,11 @@ func planAliasIdentities(ctx context.Context, next *catalog.State, retained, res
 			}
 			return restrictions[i][1] < restrictions[j][1]
 		})
-		return nil, fmt.Errorf("stuntgres: imported alias range ordering is unsatisfiable for endpoint identity constraints %v: %w", restrictions, sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound"))
+		return nil, fmt.Errorf(
+			"stuntgres: imported alias range ordering is unsatisfiable for endpoint identity constraints %v: %w",
+			restrictions,
+			sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound"),
+		)
 	}
 	mapping := make(map[ids.ObjectAddress]ids.ObjectAddress)
 	for _, i := range variables {
@@ -410,5 +421,10 @@ func planAliasIdentities(ctx context.Context, next *catalog.State, retained, res
 // Preserve the existing Restore adapter's range-data diagnostic. This is an
 // exhausted structural assignment proof, not a synthesized source SQL failure.
 func aliasIdentityNoFit(lower, upper ids.OID) error {
-	return fmt.Errorf("stuntgres: imported alias range ordering is unsatisfiable for endpoint identities %d and %d: %w", lower, upper, sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound"))
+	return fmt.Errorf(
+		"stuntgres: imported alias range ordering is unsatisfiable for endpoint identities %d and %d: %w",
+		lower,
+		upper,
+		sqlstate.New("22000", "range lower bound must be less than or equal to range upper bound"),
+	)
 }

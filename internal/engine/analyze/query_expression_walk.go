@@ -81,11 +81,28 @@ func (b *Binder) ownAggregate(node expr.Expr) (expr.Expr, error) {
 	// VALUES rejection; this includes the installed scalar-array wrapper.
 	if clause == "INSERT VALUES" {
 		switch call.Operation {
-		case functions.AggregateIntegralSum, functions.AggregateNumericSum, functions.AggregateFloatSum, functions.AggregateMoneySum, functions.AggregateIntervalSum,
-			functions.AggregateBitAnd, functions.AggregateBitOr, functions.AggregateBitXor, functions.AggregateArrayScalar,
-			functions.AggregateJSON, functions.AggregateJSONStrict, functions.AggregateJSONArray, functions.AggregateJSONArrayAbsent, functions.AggregateJSONObject, functions.AggregateJSONObjectStrict,
-			functions.AggregatePercentileCont, functions.AggregatePercentileDisc, functions.AggregateMode,
-			functions.AggregateHypotheticalRank, functions.AggregateHypotheticalDenseRank, functions.AggregateHypotheticalPercentRank, functions.AggregateHypotheticalCumeDist:
+		case functions.AggregateIntegralSum,
+			functions.AggregateNumericSum,
+			functions.AggregateFloatSum,
+			functions.AggregateMoneySum,
+			functions.AggregateIntervalSum,
+			functions.AggregateBitAnd,
+			functions.AggregateBitOr,
+			functions.AggregateBitXor,
+			functions.AggregateArrayScalar,
+			functions.AggregateJSON,
+			functions.AggregateJSONStrict,
+			functions.AggregateJSONArray,
+			functions.AggregateJSONArrayAbsent,
+			functions.AggregateJSONObject,
+			functions.AggregateJSONObjectStrict,
+			functions.AggregatePercentileCont,
+			functions.AggregatePercentileDisc,
+			functions.AggregateMode,
+			functions.AggregateHypotheticalRank,
+			functions.AggregateHypotheticalDenseRank,
+			functions.AggregateHypotheticalPercentRank,
+			functions.AggregateHypotheticalCumeDist:
 			clause = "VALUES"
 		}
 	}

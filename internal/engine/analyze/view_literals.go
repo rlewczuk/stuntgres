@@ -274,7 +274,17 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 			if b.Capture.Columns == nil {
 				b.Capture.Columns = make(map[ViewLiteralPath]ViewColumn)
 			}
-			b.Capture.Columns[path] = ViewColumn{SystemAttribute: column.SubID, SystemOld: column.Old, SystemAbsent: column.Absent, SystemMerge: column.Merge, SystemSide: column.Side, Owner: column.Owner, Scope: column.Scope, Frame: column.Frame, Occurrence: column.QueryOccurrence}
+			b.Capture.Columns[path] = ViewColumn{
+				SystemAttribute: column.SubID,
+				SystemOld:       column.Old,
+				SystemAbsent:    column.Absent,
+				SystemMerge:     column.Merge,
+				SystemSide:      column.Side,
+				Owner:           column.Owner,
+				Scope:           column.Scope,
+				Frame:           column.Frame,
+				Occurrence:      column.QueryOccurrence,
+			}
 			return nil
 		}
 		if column, ok := bound.(plan.ColumnExpr); ok {
@@ -1036,7 +1046,22 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 					return err
 				}
 				return children(r.Args, node.(expr.Composite).Children())
-			case "pg_table_is_visible", "pg_type_is_visible", "pg_collation_is_visible", "pg_conversion_is_visible", "pg_ts_config_is_visible", "pg_ts_dict_is_visible", "pg_ts_parser_is_visible", "pg_ts_template_is_visible", "pg_statistics_obj_is_visible", "pg_collation_actual_version", "pg_database_collation_actual_version", "pg_import_system_collations", "pg_function_is_visible", "pg_operator_is_visible", "pg_opclass_is_visible", "pg_opfamily_is_visible":
+			case "pg_table_is_visible",
+				"pg_type_is_visible",
+				"pg_collation_is_visible",
+				"pg_conversion_is_visible",
+				"pg_ts_config_is_visible",
+				"pg_ts_dict_is_visible",
+				"pg_ts_parser_is_visible",
+				"pg_ts_template_is_visible",
+				"pg_statistics_obj_is_visible",
+				"pg_collation_actual_version",
+				"pg_database_collation_actual_version",
+				"pg_import_system_collations",
+				"pg_function_is_visible",
+				"pg_operator_is_visible",
+				"pg_opclass_is_visible",
+				"pg_opfamily_is_visible":
 				structure, err := functions.BindVisibilityInquiryStructure(b, r)
 				if err != nil {
 					return err
@@ -1084,7 +1109,15 @@ func (b *Binder) captureSubqueryLeft(raw parser.Expr, n plan.SubqueryExpr, path 
 		}
 		path.Node = *ordinal
 		(*ordinal)++
-		return b.captureConstructorFields(row, len(constructor.Fields), func(i int) expr.Expr { return constructor.Fields[i] }, constructor.Expansions, true, path, ordinal)
+		return b.captureConstructorFields(
+			row,
+			len(constructor.Fields),
+			func(i int) expr.Expr { return constructor.Fields[i] },
+			constructor.Expansions,
+			true,
+			path,
+			ordinal,
+		)
 	}
 	if row, ok := raw.(parser.RowExpr); ok {
 		(*ordinal)++
@@ -1114,7 +1147,15 @@ func (b *Binder) captureRowComparison(raw []parser.Expr, n plan.RowComparisonExp
 	return nil
 }
 
-func (b *Binder) captureRowComparisonFields(row parser.RowExpr, pairs []plan.ComparisonExpr, side int, expansions map[int]plan.CompositeExpansionBinding, memberCasts bool, path ViewLiteralPath, ordinal *int) error {
+func (b *Binder) captureRowComparisonFields(
+	row parser.RowExpr,
+	pairs []plan.ComparisonExpr,
+	side int,
+	expansions map[int]plan.CompositeExpansionBinding,
+	memberCasts bool,
+	path ViewLiteralPath,
+	ordinal *int,
+) error {
 	path.Argument = 0
 	return b.captureConstructorFields(row, len(pairs), func(i int) expr.Expr {
 		if side == 1 {

@@ -76,7 +76,11 @@ func StageCreateTemplate(h schemadef.ConfigurationHost, auth ddl.Authority, s *p
 	if err != nil {
 		return err
 	}
-	d := &catalog.TSTemplate{ObjectAddress: ids.ObjectAddress{ClassID: ids.TSTemplateClassID}, ObjectNamespace: ns.Address, ObjectName: s.Name.Parts[len(s.Name.Parts)-1].Text}
+	d := &catalog.TSTemplate{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.TSTemplateClassID},
+		ObjectNamespace: ns.Address,
+		ObjectName:      s.Name.Parts[len(s.Name.Parts)-1].Text,
+	}
 	for _, o := range s.Options {
 		if o.Name.Text != "init" && o.Name.Text != "lexize" {
 			return dictionaryError("42601", fmt.Sprintf(`text search template parameter "%s" not recognized`, o.Name.Text))
@@ -96,7 +100,16 @@ func StageCreateTemplate(h schemadef.ConfigurationHost, auth ddl.Authority, s *p
 		return dictionaryError("42P17", "text search template lexize method is required")
 	}
 	if h.Stage().LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_ts_template_tmplname_index"`, Detail: fmt.Sprintf("Key (tmplname, tmplnamespace)=(%s, %d) already exists.", d.Name(), ns.Address.ObjectID), Schema: "pg_catalog", Table: "pg_ts_template", Constraint: "pg_ts_template_tmplname_index"}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "23505",
+			Message:             `duplicate key value violates unique constraint "pg_ts_template_tmplname_index"`,
+			Detail:              fmt.Sprintf("Key (tmplname, tmplnamespace)=(%s, %d) already exists.", d.Name(), ns.Address.ObjectID),
+			Schema:              "pg_catalog",
+			Table:               "pg_ts_template",
+			Constraint:          "pg_ts_template_tmplname_index",
+		}
 	}
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -150,7 +163,10 @@ func StageAlterTemplate(h schemadef.ConfigurationHost, auth ddl.Authority, s *pa
 		return fmt.Errorf("stuntgres: invalid template alteration")
 	}
 	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) {
-		return dictionaryError("42710", fmt.Sprintf(`text search template "%s" already exists in schema "%s"`, next.Name(), h.StageRead().Get(next.Namespace()).Name()))
+		return dictionaryError(
+			"42710",
+			fmt.Sprintf(`text search template "%s" already exists in schema "%s"`, next.Name(), h.StageRead().Get(next.Namespace()).Name()),
+		)
 	}
 	h.AddDomainBase(d)
 	next.ObjectRevision, err = h.Revision()

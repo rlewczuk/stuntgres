@@ -85,7 +85,12 @@ func MakeRuleProducer(catalog catalog.Read, b analyze.Binding, event string, out
 				return
 			}
 			if len(b.ArrayTargets) > output && b.ArrayTargets[output] != nil {
-				value = plan.AssignmentValueExpr{Info: expr.Info{Usage: d.Columns[slot].Usage, Pos: value.SourcePosition(), Property: expr.MergeProperties(p.New[slot].Properties(), value.Properties())}, Base: p.New[slot], Value: value, Target: b.ArrayTargets[output]}
+				value = plan.AssignmentValueExpr{
+					Info:   expr.Info{Usage: d.Columns[slot].Usage, Pos: value.SourcePosition(), Property: expr.MergeProperties(p.New[slot].Properties(), value.Properties())},
+					Base:   p.New[slot],
+					Value:  value,
+					Target: b.ArrayTargets[output],
+				}
 			}
 			p.New[slot] = value
 		}
@@ -158,7 +163,20 @@ func MakeRuleProducer(catalog catalog.Read, b analyze.Binding, event string, out
 			}
 		}
 	} else {
-		p.Sources = append([]exec.Leaf{{Ref: b.Ref, Relation: d, Storage: b.Storage, Uses: b.UsedColumns, SystemAttributeRead: b.SystemAttributeRead, SystemColumns: b.SystemColumns, WholeRowRead: b.WholeRowRead}}, b.QuerySources...)
+		p.Sources = append(
+			[]exec.Leaf{
+				{
+					Ref:                 b.Ref,
+					Relation:            d,
+					Storage:             b.Storage,
+					Uses:                b.UsedColumns,
+					SystemAttributeRead: b.SystemAttributeRead,
+					SystemColumns:       b.SystemColumns,
+					WholeRowRead:        b.WholeRowRead,
+				},
+			},
+			b.QuerySources...,
+		)
 		if len(outputUses) != 0 {
 			p.Sources[0].Uses = outputUses[0]
 		}
@@ -171,7 +189,16 @@ func MakeRuleProducer(catalog catalog.Read, b analyze.Binding, event string, out
 			for i, slot := range b.Targets {
 				value := b.Update.Assignments[i]
 				if len(b.Update.ArrayTargets) > i && b.Update.ArrayTargets[i] != nil {
-					value = plan.AssignmentValueExpr{Info: expr.Info{Usage: d.Columns[slot].Usage, Pos: value.SourcePosition(), Property: expr.MergeProperties(p.New[slot].Properties(), value.Properties())}, Base: p.New[slot], Value: value, Target: b.Update.ArrayTargets[i]}
+					value = plan.AssignmentValueExpr{
+						Info: expr.Info{
+							Usage:    d.Columns[slot].Usage,
+							Pos:      value.SourcePosition(),
+							Property: expr.MergeProperties(p.New[slot].Properties(), value.Properties()),
+						},
+						Base:   p.New[slot],
+						Value:  value,
+						Target: b.Update.ArrayTargets[i],
+					}
 				}
 				p.New[slot] = value
 			}
@@ -312,7 +339,15 @@ func ruleJoin(left, right plan.Node) plan.Node {
 		return left
 	}
 	schema := append(slices.Clone(left.Schema()), right.Schema()...)
-	return &plan.JoinNode{QuerySchema: plan.QuerySchema(schema), Kind: parser.JoinInner, Left: left, Right: right, LeftWidth: len(left.Schema()), RightWidth: len(right.Schema()), Frame: 1}
+	return &plan.JoinNode{
+		QuerySchema: plan.QuerySchema(schema),
+		Kind:        parser.JoinInner,
+		Left:        left,
+		Right:       right,
+		LeftWidth:   len(left.Schema()),
+		RightWidth:  len(right.Schema()),
+		Frame:       1,
+	}
 }
 
 // The FROM input is grafted below WHERE/aggregate/window evaluation, so original
@@ -363,7 +398,9 @@ func normalizeRuleInsert(b analyze.Binding) analyze.Binding {
 		for i, column := range schema {
 			projection[i] = plan.ColumnExpr{Info: RuleColumnInfo(column), Scope: 1, Frame: 1, Slot: i}
 		}
-		b.Query = &plan.Query{Root: &plan.ProjectNode{QuerySchema: schema, Child: &plan.ValuesNode{QuerySchema: schema, Rows: rows}, Expressions: projection, Frame: 1}}
+		b.Query = &plan.Query{
+			Root: &plan.ProjectNode{QuerySchema: schema, Child: &plan.ValuesNode{QuerySchema: schema, Rows: rows}, Expressions: projection, Frame: 1},
+		}
 	}
 	b.CommandQuery = true
 	b.Expressions = nil

@@ -274,7 +274,8 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 		return spec, err
 	}
 	if captured.Builtin != nil {
-		if current.Name() == current.Builtin.Identity.Name && current.Namespace() == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
+		if current.Name() == current.Builtin.Identity.Name &&
+			current.Namespace() == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
 			return spec, nil
 		}
 	} else {
@@ -291,7 +292,11 @@ func currentRoutineRendering(view catalog.Read, node expr.Expr, spec expr.Render
 				return spec, err
 			}
 		} else {
-			if extension.CitextProviderOf(current) != extension.StockCitext || symbol != "citext" || cast.Count != 1 || current.Signature != extension.CitextSignature(cast.Formals[0]) || current.Result != ids.OID(cast.Result) {
+			if extension.CitextProviderOf(current) != extension.StockCitext ||
+				symbol != "citext" ||
+				cast.Count != 1 ||
+				current.Signature != extension.CitextSignature(cast.Formals[0]) ||
+				current.Result != ids.OID(cast.Result) {
 				return spec, fmt.Errorf("stuntgres: invalid installed cast rendering identity")
 			}
 			if err := extension.StockCitext.ValidateProcedure(view, current); err != nil {

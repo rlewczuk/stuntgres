@@ -25,7 +25,15 @@ func captureInfoInformationSchemaCatalogName(in Input) ([][]sqltype.Value, error
 	identifier, identifierOK := in.Catalog.LookupType(13248)
 	name, nameOK := in.Catalog.LookupType(sqltype.Name)
 	column := in.Source.Columns[0]
-	if !identifierOK || !nameOK || !identifier.IsDomain() || identifier.DomainBase().Type != name || column.Name != "catalog_name" || column.Usage != identifier.Usage() || column.Usage.Typmod != -1 || column.Usage.Collation.ID != 950 || column.DeclaredDimensions != 0 {
+	if !identifierOK ||
+		!nameOK ||
+		!identifier.IsDomain() ||
+		identifier.DomainBase().Type != name ||
+		column.Name != "catalog_name" ||
+		column.Usage != identifier.Usage() ||
+		column.Usage.Typmod != -1 ||
+		column.Usage.Collation.ID != 950 ||
+		column.DeclaredDimensions != 0 {
 		return nil, fmt.Errorf("stuntgres: invalid information_schema_catalog_name identifier domain")
 	}
 	database, ok := in.Catalog.Database(in.CatalogOwner.DatabaseAddress())

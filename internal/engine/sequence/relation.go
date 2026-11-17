@@ -13,7 +13,11 @@ import (
 func Columns(read catalog.Read) []catalog.Column {
 	i, _ := read.LookupType(sqltype.Int8)
 	b, _ := read.LookupType(sqltype.Bool)
-	return []catalog.Column{{Name: "last_value", Usage: i.Usage(), NullabilityKnown: true}, {Name: "log_cnt", Usage: i.Usage(), NullabilityKnown: true}, {Name: "is_called", Usage: b.Usage(), NullabilityKnown: true}}
+	return []catalog.Column{
+		{Name: "last_value", Usage: i.Usage(), NullabilityKnown: true},
+		{Name: "log_cnt", Usage: i.Usage(), NullabilityKnown: true},
+		{Name: "is_called", Usage: b.Usage(), NullabilityKnown: true},
+	}
 }
 
 // RelationSpec is what a new sequence descriptor varies by: CREATE SEQUENCE,
@@ -32,7 +36,20 @@ type RelationSpec struct {
 // the ACL.
 func NewRelation(spec RelationSpec) *catalog.Relation {
 	options := spec.Options
-	return &catalog.Relation{ObjectAddress: spec.Address, ObjectNamespace: spec.Namespace, ObjectName: spec.Name, ObjectRevision: spec.Revision, SequencePlanStamp: spec.Revision, Owner: spec.Owner, Columns: spec.Columns, Index: map[string]int{"last_value": 0, "log_cnt": 1, "is_called": 2}, Attributes: []int32{1, 2, 3}, ColumnMeta: catalog.ColumnMetadata{HighWater: 3}, RelationKind: catalog.SequenceRelation, Sequence: &options}
+	return &catalog.Relation{
+		ObjectAddress:     spec.Address,
+		ObjectNamespace:   spec.Namespace,
+		ObjectName:        spec.Name,
+		ObjectRevision:    spec.Revision,
+		SequencePlanStamp: spec.Revision,
+		Owner:             spec.Owner,
+		Columns:           spec.Columns,
+		Index:             map[string]int{"last_value": 0, "log_cnt": 1, "is_called": 2},
+		Attributes:        []int32{1, 2, 3},
+		ColumnMeta:        catalog.ColumnMetadata{HighWater: 3},
+		RelationKind:      catalog.SequenceRelation,
+		Sequence:          &options,
+	}
 }
 
 // InitialGenerator is a new sequence's generator: it starts at RESTART when

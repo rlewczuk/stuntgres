@@ -189,7 +189,10 @@ func StageAlterParser(h ParserHost, auth ddl.Authority, s *parser.AlterParser) e
 		return fmt.Errorf("stuntgres: invalid parser alteration")
 	}
 	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) && address != d.Address() {
-		return configurationError("42710", fmt.Sprintf(`text search parser "%s" already exists in schema "%s"`, next.Name(), h.AccessView(auth).Catalog.Get(next.Namespace()).Name()))
+		return configurationError(
+			"42710",
+			fmt.Sprintf(`text search parser "%s" already exists in schema "%s"`, next.Name(), h.AccessView(auth).Catalog.Get(next.Namespace()).Name()),
+		)
 	}
 	next.ObjectRevision, err = h.Revision()
 	if err != nil {

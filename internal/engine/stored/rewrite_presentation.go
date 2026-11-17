@@ -27,7 +27,12 @@ func SelectRuleDefinitionSQL(ctx context.Context, relation *catalog.Relation, bo
 
 // ForeignKeyTriggerDefinitionSQL presents validated logical RI attributes. These
 // internal triggers have no user executable payload and no native replay recipe.
-func ForeignKeyTriggerDefinitionSQL(ctx context.Context, fact catalog.ForeignKeyTriggerFact, attributes catalog.ForeignKeyTriggerAttributes, renderer Deparser) (string, error) {
+func ForeignKeyTriggerDefinitionSQL(
+	ctx context.Context,
+	fact catalog.ForeignKeyTriggerFact,
+	attributes catalog.ForeignKeyTriggerAttributes,
+	renderer Deparser,
+) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -73,5 +78,7 @@ func ForeignKeyTriggerDefinitionSQL(ctx context.Context, fact catalog.ForeignKey
 			timing = "DEFERRABLE INITIALLY DEFERRED"
 		}
 	}
-	return "CREATE CONSTRAINT TRIGGER " + renderer.Identifier(fact.Name) + " AFTER " + event + " ON " + target + " FROM " + from + " " + timing + " FOR EACH ROW EXECUTE FUNCTION " + name + "()", ctx.Err()
+	return "CREATE CONSTRAINT TRIGGER " + renderer.Identifier(
+		fact.Name,
+	) + " AFTER " + event + " ON " + target + " FROM " + from + " " + timing + " FOR EACH ROW EXECUTE FUNCTION " + name + "()", ctx.Err()
 }

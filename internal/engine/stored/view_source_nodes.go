@@ -42,7 +42,13 @@ func viewDerivedAt(node plan.Node, syntax *parser.Select) *plan.DerivedNode {
 	return viewDerivedAt(right, syntax)
 }
 
-func (v *QueryRenderer) renderDerivedQuerySQL(ctx context.Context, catalogView catalog.Read, n *parser.DerivedQuery, ns analyze.ViewNamespace, rangeName ruleRangeName) (viewRenderFrom, error) {
+func (v *QueryRenderer) renderDerivedQuerySQL(
+	ctx context.Context,
+	catalogView catalog.Read,
+	n *parser.DerivedQuery,
+	ns analyze.ViewNamespace,
+	rangeName ruleRangeName,
+) (viewRenderFrom, error) {
 	root := viewDerivedAt(analyze.ViewFromRoot(v.query.Root), n.Query)
 	if root == nil {
 		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing frozen derived query")
@@ -78,7 +84,13 @@ func (v *QueryRenderer) renderDerivedQuerySQL(ctx context.Context, catalogView c
 	return aliased, nil
 }
 
-func (v *QueryRenderer) renderValuesSourceSQL(ctx context.Context, catalogView catalog.Read, n *parser.ValuesQuery, ns analyze.ViewNamespace, rangeName ruleRangeName) (viewRenderFrom, error) {
+func (v *QueryRenderer) renderValuesSourceSQL(
+	ctx context.Context,
+	catalogView catalog.Read,
+	n *parser.ValuesQuery,
+	ns analyze.ViewNamespace,
+	rangeName ruleRangeName,
+) (viewRenderFrom, error) {
 	ordinal := ns.Ordinal
 	text, err := v.valuesSQL(ctx, catalogView, n, ordinal)
 	if err != nil {

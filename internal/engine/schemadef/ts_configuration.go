@@ -107,7 +107,16 @@ func StageCreateConfiguration(h ConfigurationHost, auth ddl.Authority, s *parser
 	}
 	d.ObjectAddress = ids.ObjectAddress{ClassID: ids.TSConfigurationClassID}
 	if h.Stage().LookupName(catalog.DescriptorNameKey(d)) != (ids.ObjectAddress{}) {
-		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_ts_config_cfgname_index"`, Detail: fmt.Sprintf("Key (cfgname, cfgnamespace)=(%s, %d) already exists.", d.Name(), ns.Address.ObjectID), Schema: "pg_catalog", Table: "pg_ts_config", Constraint: "pg_ts_config_cfgname_index"}
+		return &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "23505",
+			Message:             `duplicate key value violates unique constraint "pg_ts_config_cfgname_index"`,
+			Detail:              fmt.Sprintf("Key (cfgname, cfgnamespace)=(%s, %d) already exists.", d.Name(), ns.Address.ObjectID),
+			Schema:              "pg_catalog",
+			Table:               "pg_ts_config",
+			Constraint:          "pg_ts_config_cfgname_index",
+		}
 	}
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -190,7 +199,10 @@ func StageAlterConfiguration(h ConfigurationHost, auth ddl.Authority, s *parser.
 		return fmt.Errorf("stuntgres: invalid configuration alteration")
 	}
 	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) && address != d.Address() {
-		return configurationError("42710", fmt.Sprintf(`text search configuration "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
+		return configurationError(
+			"42710",
+			fmt.Sprintf(`text search configuration "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()),
+		)
 	}
 	next.ObjectRevision, err = h.Revision()
 	if err != nil {
@@ -277,7 +289,16 @@ func configurationMappings(h ConfigurationHost, auth ddl.Authority, d *catalog.T
 		switch s.MappingAction {
 		case parser.ConfigurationAddMapping:
 			if exists {
-				return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_ts_config_map_index"`, Detail: fmt.Sprintf("Key (mapcfg, maptokentype, mapseqno)=(%d, %d, 1) already exists.", d.Address().ObjectID, token), Schema: "pg_catalog", Table: "pg_ts_config_map", Constraint: "pg_ts_config_map_index"}
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "23505",
+					Message:             `duplicate key value violates unique constraint "pg_ts_config_map_index"`,
+					Detail:              fmt.Sprintf("Key (mapcfg, maptokentype, mapseqno)=(%d, %d, 1) already exists.", d.Address().ObjectID, token),
+					Schema:              "pg_catalog",
+					Table:               "pg_ts_config_map",
+					Constraint:          "pg_ts_config_map_index",
+				}
 			}
 			fallthrough
 		case parser.ConfigurationAlterMapping:

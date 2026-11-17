@@ -22,14 +22,26 @@ var (
 // into stage, owned by owner, allocating identities in member order.
 func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	ext.Members = make([]ids.ObjectAddress, 6)
-	for i, class := range [6]ids.OID{ids.ProcedureClassID, ids.ProcedureClassID, ids.ProcedureClassID, ids.ProcedureClassID, ids.TSTemplateClassID, ids.TSDictionaryClassID} {
+	for i, class := range [6]ids.OID{
+		ids.ProcedureClassID,
+		ids.ProcedureClassID,
+		ids.ProcedureClassID,
+		ids.ProcedureClassID,
+		ids.TSTemplateClassID,
+		ids.TSDictionaryClassID,
+	} {
 		oid, err := stage.AllocateOID()
 		if err != nil {
 			return err
 		}
 		ext.Members[i] = ids.ObjectAddress{ClassID: class, ObjectID: oid}
 	}
-	signatures := [4]catalog.ProcedureSignature{catalog.UnaccentDictionarySignature, catalog.UnaccentTextSignature, catalog.UnaccentInitSignature, catalog.UnaccentLexizeSignature}
+	signatures := [4]catalog.ProcedureSignature{
+		catalog.UnaccentDictionarySignature,
+		catalog.UnaccentTextSignature,
+		catalog.UnaccentInitSignature,
+		catalog.UnaccentLexizeSignature,
+	}
 	for i, signature := range signatures {
 		rev, err := stage.Revision()
 		if err != nil {
@@ -51,7 +63,24 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 			vol = expr.Volatile
 			strict = false
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: vol, Strict: strict, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [4]string{"unaccent_dict", "unaccent_dict", "unaccent_init", "unaccent_lexize"}[i]}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  rev,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      vol,
+			Strict:          strict,
+			Display: catalog.RoutineDisplay{
+				Language: catalog.CRoutineLanguage,
+				Source:   [4]string{"unaccent_dict", "unaccent_dict", "unaccent_init", "unaccent_lexize"}[i],
+			},
+			Implementation: p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/unaccent", true
 		if i < 2 {
 			proc.Dictionary = ext.Members[5]
@@ -73,7 +102,13 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	for i, procedure := range found {
 		if procedure == nil {
 			helper := unaccentScriptFunctions[i]
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: fmt.Sprintf("function %s(%s) does not exist", helper.Name, unaccentScriptArguments[i]), Context: UnaccentTemplateContext}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42883",
+				Message:             fmt.Sprintf("function %s(%s) does not exist", helper.Name, unaccentScriptArguments[i]),
+				Context:             UnaccentTemplateContext,
+			}
 		}
 		helpers[i] = procedure.Address()
 	}
@@ -81,7 +116,16 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	if err != nil {
 		return err
 	}
-	tmpl := &catalog.TSTemplate{ObjectAddress: ext.Members[4], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "unaccent", Init: helpers[0], Lexize: helpers[1], Implementation: p}
+	tmpl := &catalog.TSTemplate{
+		ObjectAddress:   ext.Members[4],
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  rev,
+		ObjectName:      "unaccent",
+		Init:            helpers[0],
+		Lexize:          helpers[1],
+		Implementation:  p,
+	}
 	if stage.LookupName(catalog.DescriptorNameKey(tmpl)) != (ids.ObjectAddress{}) {
 		return memberConflict(tmpl, ext.TargetNamespace)
 	}
@@ -92,7 +136,16 @@ func (p *UnaccentProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	if err != nil {
 		return err
 	}
-	dict := &catalog.TSDictionary{ObjectAddress: ext.Members[5], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: rev, ObjectName: "unaccent", Template: tmpl.Address(), Owner: owner, Implementation: p}
+	dict := &catalog.TSDictionary{
+		ObjectAddress:   ext.Members[5],
+		ObjectNamespace: ext.TargetNamespace,
+		Extension:       ext.Address(),
+		ObjectRevision:  rev,
+		ObjectName:      "unaccent",
+		Template:        tmpl.Address(),
+		Owner:           owner,
+		Implementation:  p,
+	}
 	dict.Options = []catalog.DictionaryOption{{Name: "rules", Value: "unaccent", Supplied: true}}
 	dict.Runtime = functions.StockUnaccent
 	if stage.LookupName(catalog.DescriptorNameKey(dict)) != (ids.ObjectAddress{}) {

@@ -25,7 +25,13 @@ func ValidateInstalledPgvisibility(n plan.InstalledPgvisibilityExpr, v catalog.R
 	boundary.RoutineReference = proc
 	return extension.ValidatePgvisibilityCall(v, proc, boundary)
 }
-func pgvisibilityCallSQL(n plan.InstalledPgvisibilityExpr, proc *catalog.Procedure, name string, quote func(string) string, render func(expr.Expr) (string, error)) (string, error) {
+func pgvisibilityCallSQL(
+	n plan.InstalledPgvisibilityExpr,
+	proc *catalog.Procedure,
+	name string,
+	quote func(string) string,
+	render func(expr.Expr) (string, error),
+) (string, error) {
 	var out strings.Builder
 	out.WriteString(name)
 	out.WriteByte('(')

@@ -87,7 +87,21 @@ func collectForeignRelationDump(ctx context.Context, c *dumpCollection, a ids.Ob
 	if c.ForeignTables == nil {
 		c.ForeignTables = make(map[ids.OID]table.DumpRelation)
 	}
-	c.ForeignTables[a.ObjectID] = table.DumpRelation{Owner: place.owner, Schema: place.namespace.Name(), Name: r.Name(), Columns: r.Columns, Attributes: r.Attributes, Comment: r.Comment, ColumnComments: r.ColumnMeta.Comments, NotNullConstraints: r.Constraints.NotNull, Defaults: r.ColumnMeta.Defaults, DeferredDefinitions: edges.deferredDefinitions, Descriptor: r, Identities: r.ColumnMeta.Identities, IdentitySequences: linked}
+	c.ForeignTables[a.ObjectID] = table.DumpRelation{
+		Owner:               place.owner,
+		Schema:              place.namespace.Name(),
+		Name:                r.Name(),
+		Columns:             r.Columns,
+		Attributes:          r.Attributes,
+		Comment:             r.Comment,
+		ColumnComments:      r.ColumnMeta.Comments,
+		NotNullConstraints:  r.Constraints.NotNull,
+		Defaults:            r.ColumnMeta.Defaults,
+		DeferredDefinitions: edges.deferredDefinitions,
+		Descriptor:          r,
+		Identities:          r.ColumnMeta.Identities,
+		IdentitySequences:   linked,
+	}
 	// The declaration installs the complete logical relation. Hierarchy
 	// completion waits for it, not a nonexistent foreign row-storage phase.
 	c.Graph[dump.Event{OID: a.ObjectID, Phase: dump.TableCompletion}] = []dump.Event{{OID: a.ObjectID}}

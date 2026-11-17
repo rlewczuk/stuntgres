@@ -41,7 +41,10 @@ func (c *AmcheckCapture) missing(row storage.RowVersion, parent bool) error {
 	if err != nil {
 		return err
 	}
-	d := sqlstate.New("XX001", fmt.Sprintf("heap tuple (%d,%d) from table \"%s\" lacks matching index tuple within index \"%s\"", block, offset, c.Parent.Name(), c.Index.Name()))
+	d := sqlstate.New(
+		"XX001",
+		fmt.Sprintf("heap tuple (%d,%d) from table \"%s\" lacks matching index tuple within index \"%s\"", block, offset, c.Parent.Name(), c.Index.Name()),
+	)
 	if !parent {
 		d.Hint = "Retrying verification using the function bt_index_parent_check() might provide a more specific error."
 	}
@@ -56,7 +59,19 @@ func CheckBtree(evaluation *exec.Context, c AmcheckCapture, options AmcheckOptio
 		return err
 	}
 	view := evaluation.Catalog
-	if c.Index == nil || c.Parent == nil || c.Index.SQLIndex == nil || view.CatalogOwner() == nil || c.IndexRef.Domain() != view.CatalogOwner().Domain || c.ParentRef.Domain() != view.CatalogOwner().Domain || c.IndexRef.Epoch != view.Epoch() || c.ParentRef.Epoch != view.Epoch() || c.IndexRef.Address != c.Index.Address() || c.ParentRef.Address != c.Parent.Address() || view.Get(c.IndexRef.Address) != c.Index || view.Get(c.ParentRef.Address) != c.Parent || c.Index.SQLIndex.Parent != c.Parent.Address() {
+	if c.Index == nil ||
+		c.Parent == nil ||
+		c.Index.SQLIndex == nil ||
+		view.CatalogOwner() == nil ||
+		c.IndexRef.Domain() != view.CatalogOwner().Domain ||
+		c.ParentRef.Domain() != view.CatalogOwner().Domain ||
+		c.IndexRef.Epoch != view.Epoch() ||
+		c.ParentRef.Epoch != view.Epoch() ||
+		c.IndexRef.Address != c.Index.Address() ||
+		c.ParentRef.Address != c.Parent.Address() ||
+		view.Get(c.IndexRef.Address) != c.Index ||
+		view.Get(c.ParentRef.Address) != c.Parent ||
+		c.Index.SQLIndex.Parent != c.Parent.Address() {
 		return ids.ErrCatalogReplaced
 	}
 	if c.Root == nil || c.Root.Hash != nil {
@@ -383,7 +398,12 @@ func (c *AmcheckCapture) checkDescent(ctx context.Context, compare func(context.
 	}
 	return ctx.Err()
 }
-func amcheckSearch(ctx context.Context, entries []storage.IndexEntry, target storage.IndexEntry, compare func(context.Context, storage.IndexEntry, storage.IndexEntry) (int, error)) (int, error) {
+func amcheckSearch(
+	ctx context.Context,
+	entries []storage.IndexEntry,
+	target storage.IndexEntry,
+	compare func(context.Context, storage.IndexEntry, storage.IndexEntry) (int, error),
+) (int, error) {
 	lo, hi := 0, len(entries)
 	for lo < hi {
 		if err := ctx.Err(); err != nil {

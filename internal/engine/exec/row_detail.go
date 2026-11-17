@@ -9,7 +9,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func FailingRowDetail(row []sqltype.Value, output sqltype.OutputEnvironment, columns []catalog.Column, visible []int, relation *catalog.Relation) (string, error) {
+func FailingRowDetail(
+	row []sqltype.Value,
+	output sqltype.OutputEnvironment,
+	columns []catalog.Column,
+	visible []int,
+	relation *catalog.Relation,
+) (string, error) {
 	var b strings.Builder
 	b.WriteString("Failing row contains (")
 	if columns != nil {

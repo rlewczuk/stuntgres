@@ -41,7 +41,13 @@ func builtinRewriteFact(ctx context.Context, read catalog.Read, owner *catalog.R
 	if err := ctx.Err(); err != nil {
 		return RewriteCatalogFact{}, err
 	}
-	if read.CatalogOwner() == nil || read.State() == nil || owner == nil || read.Get(owner.Address()) != owner || owner.RelationKind != catalog.CatalogRelation || !owner.CatalogView || owner.View != nil {
+	if read.CatalogOwner() == nil ||
+		read.State() == nil ||
+		owner == nil ||
+		read.Get(owner.Address()) != owner ||
+		owner.RelationKind != catalog.CatalogRelation ||
+		!owner.CatalogView ||
+		owner.View != nil {
 		return RewriteCatalogFact{}, fmt.Errorf("stuntgres: foreign builtin rewrite owner")
 	}
 	captured, ok := read.LookupType(sqltype.PgNodeTree)
@@ -95,7 +101,16 @@ func (d *builtinRewriteDeclaration) StructuralOutput(ctx context.Context) (strin
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		fmt.Fprintf(&out, " {class %d namespace %d name %q signature %q routine %d regclass %t}", ref.Class, ref.Namespace, ref.Name, ref.Signature, ref.RoutineOID, ref.RegclassLiteral)
+		fmt.Fprintf(
+			&out,
+			" {class %d namespace %d name %q signature %q routine %d regclass %t}",
+			ref.Class,
+			ref.Namespace,
+			ref.Name,
+			ref.Signature,
+			ref.RoutineOID,
+			ref.RegclassLiteral,
+		)
 	}
 	out.WriteString("]}")
 	return out.String(), ctx.Err()

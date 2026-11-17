@@ -18,7 +18,9 @@ func checkRoutineProviderAttributes(d *catalog.Procedure, attributes []parser.Ro
 	for _, attribute := range attributes {
 		switch attribute.Kind {
 		case parser.RoutineAttributeKindSet, parser.RoutineAttributeKindResetAll:
-			if extension.StockInsertUsername.SupportsDMLTrigger(d) || extension.StockDblink.SupportsConnectionRoutine(d) || extension.StockXML2.SupportsRoutineConfiguration(d) {
+			if extension.StockInsertUsername.SupportsDMLTrigger(d) ||
+				extension.StockDblink.SupportsConnectionRoutine(d) ||
+				extension.StockXML2.SupportsRoutineConfiguration(d) {
 				continue
 			}
 			return sqlstate.New("0A000", "execution attributes are unsupported for native routine providers")

@@ -10,7 +10,12 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact *catalog.OperatorClass, family *catalog.OperatorFamily) (sqltype.IndexClass, error) {
+func bindGinSupport(
+	view catalog.Read,
+	class, captured sqltype.IndexClass,
+	fact *catalog.OperatorClass,
+	family *catalog.OperatorFamily,
+) (sqltype.IndexClass, error) {
 	if fact.Revision() == 0 || family.Revision() == 0 || view.CatalogOwner() == nil || view.CatalogOwner().Provider(ids.ProcedureClassID) == nil {
 		return class, fmt.Errorf("stuntgres: unowned GIN provider capture")
 	}
@@ -55,7 +60,13 @@ func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact 
 			}
 			continue
 		}
-		if !exists || member.Family != fact.Family || member.Left != input || member.Right != input || member.Number != slot || member.Function != expected || member.Revision() == 0 {
+		if !exists ||
+			member.Family != fact.Family ||
+			member.Left != input ||
+			member.Right != input ||
+			member.Number != slot ||
+			member.Function != expected ||
+			member.Revision() == 0 {
 			return class, fmt.Errorf("stuntgres: invalid GIN support member")
 		}
 		proc, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: expected})
@@ -65,7 +76,18 @@ func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, proc); err != nil {
 			return class, err
 		}
-		support := sqltype.IndexSupport{Class: uint32(fact.Address().ObjectID), Family: uint32(fact.Family), Member: uint32(member.Address().ObjectID), Routine: uint32(expected), Left: uint32(input), Right: uint32(input), Revision: uint64(member.Revision()), ClassRevision: uint64(fact.Revision()), FamilyRevision: uint64(family.Revision()), RoutineRevision: uint64(proc.Revision())}
+		support := sqltype.IndexSupport{
+			Class:           uint32(fact.Address().ObjectID),
+			Family:          uint32(fact.Family),
+			Member:          uint32(member.Address().ObjectID),
+			Routine:         uint32(expected),
+			Left:            uint32(input),
+			Right:           uint32(input),
+			Revision:        uint64(member.Revision()),
+			ClassRevision:   uint64(fact.Revision()),
+			FamilyRevision:  uint64(family.Revision()),
+			RoutineRevision: uint64(proc.Revision()),
+		}
 		if scalar {
 			support.Authority = fact.Origin.Installation.IndexAuthority()
 		}
@@ -98,7 +120,14 @@ func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, procedure); err != nil {
 			return class, err
 		}
-		search := sqltype.IndexSearch{Member: uint32(member.Address().ObjectID), Operator: uint32(operator), Routine: uint32(procedure.Address().ObjectID), MemberRevision: uint64(member.Revision()), OperatorRevision: uint64(operatorFact.Revision()), RoutineRevision: uint64(procedure.Revision())}
+		search := sqltype.IndexSearch{
+			Member:           uint32(member.Address().ObjectID),
+			Operator:         uint32(operator),
+			Routine:          uint32(procedure.Address().ObjectID),
+			MemberRevision:   uint64(member.Revision()),
+			OperatorRevision: uint64(operatorFact.Revision()),
+			RoutineRevision:  uint64(procedure.Revision()),
+		}
 		if prior := captured.Search(i + 1); prior != (sqltype.IndexSearch{}) && prior != search {
 			return class, fmt.Errorf("stuntgres: stale GIN search capture")
 		}
@@ -110,7 +139,13 @@ func bindGinSupport(view catalog.Read, class, captured sqltype.IndexClass, fact 
 // bindGinProfile binds one native family through its declared support slots and
 // strategy ordinals. Declared ordinals are list positions, not strategy
 // numbers: jsonb_ops declares 7/9/10/11/15/16.
-func bindGinProfile(view catalog.Read, class, captured sqltype.IndexClass, fact *catalog.OperatorClass, family *catalog.OperatorFamily, profile GinProfile) (sqltype.IndexClass, error) {
+func bindGinProfile(
+	view catalog.Read,
+	class, captured sqltype.IndexClass,
+	fact *catalog.OperatorClass,
+	family *catalog.OperatorFamily,
+	profile GinProfile,
+) (sqltype.IndexClass, error) {
 	input := profile.Input
 	for slot := int16(1); slot <= 6; slot++ {
 		declared, required := profile.SupportFor(slot)
@@ -121,7 +156,13 @@ func bindGinProfile(view catalog.Read, class, captured sqltype.IndexClass, fact 
 			}
 			continue
 		}
-		if !exists || member.Family != fact.Family || member.Left != input || member.Right != input || member.Number != slot || member.Function != declared.Routine || member.Revision() == 0 {
+		if !exists ||
+			member.Family != fact.Family ||
+			member.Left != input ||
+			member.Right != input ||
+			member.Number != slot ||
+			member.Function != declared.Routine ||
+			member.Revision() == 0 {
 			return class, fmt.Errorf("stuntgres: invalid GIN support member")
 		}
 		var support sqltype.IndexSupport
@@ -136,7 +177,18 @@ func bindGinProfile(view catalog.Read, class, captured sqltype.IndexClass, fact 
 			if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, proc); err != nil {
 				return class, err
 			}
-			support = sqltype.IndexSupport{Class: uint32(fact.Address().ObjectID), Family: uint32(fact.Family), Member: uint32(member.Address().ObjectID), Routine: uint32(declared.Routine), Left: uint32(input), Right: uint32(input), Revision: uint64(member.Revision()), ClassRevision: uint64(fact.Revision()), FamilyRevision: uint64(family.Revision()), RoutineRevision: uint64(proc.Revision())}
+			support = sqltype.IndexSupport{
+				Class:           uint32(fact.Address().ObjectID),
+				Family:          uint32(fact.Family),
+				Member:          uint32(member.Address().ObjectID),
+				Routine:         uint32(declared.Routine),
+				Left:            uint32(input),
+				Right:           uint32(input),
+				Revision:        uint64(member.Revision()),
+				ClassRevision:   uint64(fact.Revision()),
+				FamilyRevision:  uint64(family.Revision()),
+				RoutineRevision: uint64(proc.Revision()),
+			}
 		} else {
 			var err error
 			support, err = selectNativeIndexSupport(view, uint32(fact.Family), uint32(input), uint32(input), slot)
@@ -173,7 +225,12 @@ func bindGinProfile(view catalog.Read, class, captured sqltype.IndexClass, fact 
 		if err := provider.Validate(view, operatorFact); err != nil {
 			return class, err
 		}
-		search := sqltype.IndexSearch{Member: uint32(member.Address().ObjectID), Operator: uint32(strategy.Operator), MemberRevision: uint64(member.Revision()), OperatorRevision: uint64(operatorFact.Revision())}
+		search := sqltype.IndexSearch{
+			Member:           uint32(member.Address().ObjectID),
+			Operator:         uint32(strategy.Operator),
+			MemberRevision:   uint64(member.Revision()),
+			OperatorRevision: uint64(operatorFact.Revision()),
+		}
 		if procedure, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operatorFact.Function}); ok {
 			if err := view.CatalogOwner().Provider(ids.ProcedureClassID).Validate(view, procedure); err != nil {
 				return class, err

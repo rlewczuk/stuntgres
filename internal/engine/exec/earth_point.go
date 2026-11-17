@@ -14,7 +14,10 @@ func (c *Context) EvalInstalledEarthPoint(n plan.InstalledEarthPointExpr) (sqlty
 		return sqltype.Value{}, err
 	}
 	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.Ref.Address != n.Procedure.Address() || n.Ref.Address.SubID != 0 || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
+	if n.Procedure == nil ||
+		n.Ref.Address != n.Procedure.Address() ||
+		n.Ref.Address.SubID != 0 ||
+		!preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid installed earth point reference")
 	}
 	captured, err := routine.ExpressionRoutineDescriptor(n)

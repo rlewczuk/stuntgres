@@ -22,6 +22,9 @@ func SeedReplicationOriginACLs(procedures []catalog.Procedure, owner authorizati
 		if !RestrictedReplicationOriginRoutine(p.Address().ObjectID) {
 			continue
 		}
-		p.ACL = authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: owner, Grantee: authorization.ACLGrantee{Role: owner}, Privileges: authorization.ExecutePrivilege}}}
+		p.ACL = authorization.ACLValue{
+			Explicit: true,
+			Entries:  []authorization.ACLEntry{{Grantor: owner, Grantee: authorization.ACLGrantee{Role: owner}, Privileges: authorization.ExecutePrivilege}},
+		}
 	}
 }

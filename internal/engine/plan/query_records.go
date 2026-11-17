@@ -159,7 +159,14 @@ func (c *CycleRecipe) HashPath(ctx context.Context, checkpoint func(context.Cont
 	return hash, checkpoint(ctx)
 }
 
-func (c *CycleRecipe) Augment(ctx context.Context, checkpoint func(context.Context) error, row []sqltype.Value, parent sqltype.Value, mark, fallback sqltype.Value, evaluation expr.Context) ([]sqltype.Value, error) {
+func (c *CycleRecipe) Augment(
+	ctx context.Context,
+	checkpoint func(context.Context) error,
+	row []sqltype.Value,
+	parent sqltype.Value,
+	mark, fallback sqltype.Value,
+	evaluation expr.Context,
+) ([]sqltype.Value, error) {
 	if err := checkpoint(ctx); err != nil {
 		return nil, err
 	}

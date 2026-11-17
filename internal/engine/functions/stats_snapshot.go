@@ -47,7 +47,12 @@ func bindStatsSnapshot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-	if !visible || name != statsSnapshotNames[0] && name != statsSnapshotNames[1] || len(raw.Args) != 0 || len(raw.ArgNames) != 0 || raw.Variadic || raw.ResolutionOnly {
+	if !visible ||
+		name != statsSnapshotNames[0] && name != statsSnapshotNames[1] ||
+		len(raw.Args) != 0 ||
+		len(raw.ArgNames) != 0 ||
+		raw.Variadic ||
+		raw.ResolutionOnly {
 		return nil, b.SignatureError(raw.Name, raw.Pos, names)
 	}
 	if raw.Star {

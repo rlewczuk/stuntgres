@@ -44,7 +44,15 @@ func (s *SettingsStore) AdmitLocked(domain *ids.Domain, op *Operation) error {
 // ApplyLocked atomically installs recognition, the transaction action
 // and the effective typed/text override of d for op. A nil value resets d.
 // Caller holds Engine.Mu, Settings.Mu and op.Session.Mu, in that order.
-func (s *SettingsStore) ApplyLocked(op *Operation, domain *ids.Domain, registry settings.Registry, d settings.Definition, value *settings.Value, notice *sqlstate.Error, action SettingAction) (string, error) {
+func (s *SettingsStore) ApplyLocked(
+	op *Operation,
+	domain *ids.Domain,
+	registry settings.Registry,
+	d settings.Definition,
+	value *settings.Value,
+	notice *sqlstate.Error,
+	action SettingAction,
+) (string, error) {
 	if err := s.AdmitLocked(domain, op); err != nil {
 		return "", err
 	}
@@ -99,7 +107,9 @@ func (s *SettingsStore) ResetAllLocked(registry settings.Registry) {
 	beforeStats := s.Value("stats_fetch_consistency")
 	timeoutChanged, transactionAssignment := false, false
 	for key := range s.Values {
-		if d, ok := s.EffectiveDefinitionLocked(registry, key); ok && d.Access != settings.Session && !(d.Access == settings.Privileged && parameterGrantSetting(d.Name)) {
+		if d, ok := s.EffectiveDefinitionLocked(registry, key); ok &&
+			d.Access != settings.Session &&
+			!(d.Access == settings.Privileged && parameterGrantSetting(d.Name)) {
 			continue
 		}
 		s.Touch(key, SettingSet)
@@ -125,7 +135,12 @@ func (s *SettingsStore) ResetAllLocked(registry settings.Registry) {
 // ShowAllRowsLocked returns the SHOW ALL rows (name, setting,
 // description) in registry order, omitting restricted rows unless readRestricted
 // grants captured effective-user authority. Caller holds Settings.Mu.
-func (s *SettingsStore) ShowAllRowsLocked(ctx context.Context, registry settings.Registry, typ *sqltype.Descriptor, readRestricted bool) ([][]sqltype.Value, error) {
+func (s *SettingsStore) ShowAllRowsLocked(
+	ctx context.Context,
+	registry settings.Registry,
+	typ *sqltype.Descriptor,
+	readRestricted bool,
+) ([][]sqltype.Value, error) {
 	rows := make([][]sqltype.Value, 0, len(registry.Order()))
 	err := s.VisitDefinitionsLocked(registry, func(d settings.Definition) error {
 		key := d.Name

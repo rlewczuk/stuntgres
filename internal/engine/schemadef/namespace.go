@@ -127,7 +127,10 @@ func StageObjectNamespace(h ddl.Host, auth ddl.Authority, d catalog.Descriptor, 
 		next = &n
 	}
 	if a := h.Stage().LookupName(catalog.DescriptorNameKey(next)); a != (ids.ObjectAddress{}) {
-		return ids.ObjectAddress{}, sqlstate.New("42710", fmt.Sprintf("%s %q already exists in schema %q", kind, d.Name(), view.Catalog.MustNamespace(destination).Name()))
+		return ids.ObjectAddress{}, sqlstate.New(
+			"42710",
+			fmt.Sprintf("%s %q already exists in schema %q", kind, d.Name(), view.Catalog.MustNamespace(destination).Name()),
+		)
 	}
 	if err := h.Stage().Replace(next); err != nil {
 		return ids.ObjectAddress{}, err

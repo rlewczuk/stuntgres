@@ -69,7 +69,17 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			table, column = "pg_type", "typacl"
 			locator = "oid=" + dump.CommentLiteral(regobj.TypeSpelling(c.OriginalCatalog, nil, d.Address().ObjectID)) + "::pg_catalog.regtype"
 		case *catalog.Relation:
-			if d.RelationKind == catalog.CatalogRelation && d.Address().ObjectID != pgcatalog.ShmemAllocationsOID && d.Address().ObjectID != pgcatalog.ShmemAllocationsNUMAOID && d.Address().ObjectID != pgcatalog.AIOSOID && d.Address().ObjectID != pgcatalog.BackendMemoryContextsOID && d.Address().ObjectID != pgcatalog.ConfigOID && d.Address().ObjectID != pgcatalog.FileSettingsOID && d.Address().ObjectID != pgcatalog.IdentFileMappingsOID && d.Address().ObjectID != pgcatalog.ReplicationOriginStatusOID && d.Address().ObjectID != pgcatalog.ReplicationSlotsOID && d.Address().ObjectID != pgcatalog.HBAFileRulesOID {
+			if d.RelationKind == catalog.CatalogRelation &&
+				d.Address().ObjectID != pgcatalog.ShmemAllocationsOID &&
+				d.Address().ObjectID != pgcatalog.ShmemAllocationsNUMAOID &&
+				d.Address().ObjectID != pgcatalog.AIOSOID &&
+				d.Address().ObjectID != pgcatalog.BackendMemoryContextsOID &&
+				d.Address().ObjectID != pgcatalog.ConfigOID &&
+				d.Address().ObjectID != pgcatalog.FileSettingsOID &&
+				d.Address().ObjectID != pgcatalog.IdentFileMappingsOID &&
+				d.Address().ObjectID != pgcatalog.ReplicationOriginStatusOID &&
+				d.Address().ObjectID != pgcatalog.ReplicationSlotsOID &&
+				d.Address().ObjectID != pgcatalog.HBAFileRulesOID {
 				continue
 			}
 			if restrictedStatsACLReconstructed(d, bootstrap.Ref, stats.Ref) {
@@ -83,7 +93,17 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 				return fmt.Errorf("stuntgres: missing ACL relation namespace")
 			}
 			identity := dump.CommentLiteral(catalog.QuoteIdentifier(ns.Name())+"."+catalog.QuoteIdentifier(d.Name())) + "::pg_catalog.regclass"
-			if acl.Explicit || d.Address().ObjectID == pgcatalog.ShmemAllocationsOID || d.Address().ObjectID == pgcatalog.ShmemAllocationsNUMAOID || d.Address().ObjectID == pgcatalog.AIOSOID || d.Address().ObjectID == pgcatalog.BackendMemoryContextsOID || d.Address().ObjectID == pgcatalog.ConfigOID || d.Address().ObjectID == pgcatalog.FileSettingsOID || d.Address().ObjectID == pgcatalog.IdentFileMappingsOID || d.Address().ObjectID == pgcatalog.ReplicationOriginStatusOID || d.Address().ObjectID == pgcatalog.ReplicationSlotsOID || d.Address().ObjectID == pgcatalog.HBAFileRulesOID {
+			if acl.Explicit ||
+				d.Address().ObjectID == pgcatalog.ShmemAllocationsOID ||
+				d.Address().ObjectID == pgcatalog.ShmemAllocationsNUMAOID ||
+				d.Address().ObjectID == pgcatalog.AIOSOID ||
+				d.Address().ObjectID == pgcatalog.BackendMemoryContextsOID ||
+				d.Address().ObjectID == pgcatalog.ConfigOID ||
+				d.Address().ObjectID == pgcatalog.FileSettingsOID ||
+				d.Address().ObjectID == pgcatalog.IdentFileMappingsOID ||
+				d.Address().ObjectID == pgcatalog.ReplicationOriginStatusOID ||
+				d.Address().ObjectID == pgcatalog.ReplicationSlotsOID ||
+				d.Address().ObjectID == pgcatalog.HBAFileRulesOID {
 				literal, err := objectACLLiteral(ctx, c, acl)
 				if err != nil {
 					return err
@@ -99,7 +119,12 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 				if err != nil {
 					return err
 				}
-				statements = append(statements, "UPDATE pg_catalog.pg_attribute SET attacl="+literal+"::pg_catalog.aclitem[] WHERE attrelid="+identity+" AND attname="+dump.CommentLiteral(d.Columns[i].Name)+"::pg_catalog.name;\n")
+				statements = append(
+					statements,
+					"UPDATE pg_catalog.pg_attribute SET attacl="+literal+"::pg_catalog.aclitem[] WHERE attrelid="+identity+" AND attname="+dump.CommentLiteral(
+						d.Columns[i].Name,
+					)+"::pg_catalog.name;\n",
+				)
 			}
 			continue
 		case *catalog.Procedure:
@@ -109,10 +134,30 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			if genericFileACLReconstructed(d, bootstrap.Ref, monitor.Ref) {
 				continue
 			}
-			if recoveryControlACLReconstructed(d, bootstrap.Ref) || serverSignalACLReconstructed(d, bootstrap.Ref) || walPositionACLReconstructed(d, bootstrap.Ref) || backupControlACLReconstructed(d, bootstrap.Ref) {
+			if recoveryControlACLReconstructed(d, bootstrap.Ref) ||
+				serverSignalACLReconstructed(d, bootstrap.Ref) ||
+				walPositionACLReconstructed(d, bootstrap.Ref) ||
+				backupControlACLReconstructed(d, bootstrap.Ref) {
 				continue
 			}
-			if !acl.Explicit && d.SQL == nil && d.Aggregate == nil && d.Address().ObjectID != 2282 && d.Address().ObjectID != 5052 && d.Address().ObjectID != 4100 && d.Address().ObjectID != 6399 && d.Address().ObjectID != 3400 && d.Address().ObjectID != 3329 && d.Address().ObjectID != 6250 && d.Address().ObjectID != 3401 && !routine.RestrictedStatsResetRoutine(d.Address().ObjectID) && !routine.GenericFileRoutine(d.Address().ObjectID) && !routine.RestrictedRecoveryControlRoutine(d.Address().ObjectID) && !routine.RestrictedServerSignalRoutine(d.Address().ObjectID) && !routine.RestrictedReplicationOriginRoutine(d.Address().ObjectID) && !routine.RestrictedWALPositionRoutine(d.Address().ObjectID) && !routine.RestrictedBackupControlRoutine(d.Address().ObjectID) {
+			if !acl.Explicit &&
+				d.SQL == nil &&
+				d.Aggregate == nil &&
+				d.Address().ObjectID != 2282 &&
+				d.Address().ObjectID != 5052 &&
+				d.Address().ObjectID != 4100 &&
+				d.Address().ObjectID != 6399 &&
+				d.Address().ObjectID != 3400 &&
+				d.Address().ObjectID != 3329 &&
+				d.Address().ObjectID != 6250 &&
+				d.Address().ObjectID != 3401 &&
+				!routine.RestrictedStatsResetRoutine(d.Address().ObjectID) &&
+				!routine.GenericFileRoutine(d.Address().ObjectID) &&
+				!routine.RestrictedRecoveryControlRoutine(d.Address().ObjectID) &&
+				!routine.RestrictedServerSignalRoutine(d.Address().ObjectID) &&
+				!routine.RestrictedReplicationOriginRoutine(d.Address().ObjectID) &&
+				!routine.RestrictedWALPositionRoutine(d.Address().ObjectID) &&
+				!routine.RestrictedBackupControlRoutine(d.Address().ObjectID) {
 				continue
 			}
 			ns, ok := c.OriginalCatalog.Namespace(d.Namespace())
@@ -170,7 +215,10 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			ownerColumn = "spcowner"
 		case "pg_namespace":
 			// User namespace ownership is already in CREATE SCHEMA.
-			if d.Address().ObjectID == ids.PublicNamespaceOID || d.Address().ObjectID == ids.PGCatalogNamespaceOID || d.Address().ObjectID == ids.PGToastNamespaceOID || d.Address().ObjectID == 13229 {
+			if d.Address().ObjectID == ids.PublicNamespaceOID ||
+				d.Address().ObjectID == ids.PGCatalogNamespaceOID ||
+				d.Address().ObjectID == ids.PGToastNamespaceOID ||
+				d.Address().ObjectID == 13229 {
 				ownerColumn = "nspowner"
 			}
 		}
@@ -179,7 +227,9 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			if err != nil {
 				return err
 			}
-			statement := "UPDATE pg_catalog." + table + " SET " + ownerColumn + "=" + dump.CommentLiteral(catalog.QuoteIdentifier(role.Name)) + "::pg_catalog.regrole WHERE " + locator + ";\n"
+			statement := "UPDATE pg_catalog." + table + " SET " + ownerColumn + "=" + dump.CommentLiteral(
+				catalog.QuoteIdentifier(role.Name),
+			) + "::pg_catalog.regrole WHERE " + locator + ";\n"
 			statements = append(statements, statement)
 			if table == "pg_namespace" || table == "pg_tablespace" {
 				s.acls.initial = append(s.acls.initial, statement)
@@ -256,7 +306,11 @@ func namespaceACLReconstructed(c *Capture, d *catalog.Namespace, bootstrap autho
 	if d.Owner != owner || !d.ACL.Explicit || len(d.ACL.Entries) != 2 {
 		return false
 	}
-	ownerEntry := authorization.ACLEntry{Grantor: owner, Grantee: authorization.ACLGrantee{Role: owner}, Privileges: authorization.UsagePrivilege | authorization.CreatePrivilege}
+	ownerEntry := authorization.ACLEntry{
+		Grantor:    owner,
+		Grantee:    authorization.ACLGrantee{Role: owner},
+		Privileges: authorization.UsagePrivilege | authorization.CreatePrivilege,
+	}
 	publicEntry := authorization.ACLEntry{Grantor: owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.UsagePrivilege}
 	return d.ACL.Entries[0] == ownerEntry && d.ACL.Entries[1] == publicEntry ||
 		d.ACL.Entries[1] == ownerEntry && d.ACL.Entries[0] == publicEntry

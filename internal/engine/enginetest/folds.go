@@ -141,7 +141,11 @@ func ConvertRejectPublish(t testing.TB, e *core.Engine, s *session.Session, ast 
 	err = publication.Accept(op.Ctx, auth.Catalog, environment, e.Catalog.State.Epoch())
 	e.Mu.Unlock()
 	_ = scope.Finish(err)
-	if !errors.Is(err, context.Canceled) || publication.Group.Sealed || local.Folds.Current().Generation != accepted.Generation || &local.Folds.Current().Entries[0] != &accepted.Entries[0] || &d.Folds.Current().Entries[0] != &accepted.Entries[0] {
+	if !errors.Is(err, context.Canceled) ||
+		publication.Group.Sealed ||
+		local.Folds.Current().Generation != accepted.Generation ||
+		&local.Folds.Current().Entries[0] != &accepted.Entries[0] ||
+		&d.Folds.Current().Entries[0] != &accepted.Entries[0] {
 		t.Fatal("rejected private query publication mutated accepted backing", err)
 	}
 }
@@ -188,7 +192,13 @@ type SavedFoldDescription struct {
 
 // SnapshotFoldDescription captures the accepted folds of d.
 func SnapshotFoldDescription(d core.Description) SavedFoldDescription {
-	return SavedFoldDescription{Description: d, Accepted: d.Folds.Current(), Environment: d.Folds.Environment, Live: d.Folds.Live(), ReusableBacking: FoldBackingReusable(d.Folds)}
+	return SavedFoldDescription{
+		Description:     d,
+		Accepted:        d.Folds.Current(),
+		Environment:     d.Folds.Environment,
+		Live:            d.Folds.Live(),
+		ReusableBacking: FoldBackingReusable(d.Folds),
+	}
 }
 
 // FoldBackingReusable reports whether the next planning attempt borrows the accepted entries.
@@ -267,7 +277,18 @@ func SamePublishedFold(a, b exec.FoldConstant) bool {
 		right, rok := b.Callable.(*catalog.Procedure)
 		callable = lok && rok && routine.SameRoutineDeclaration(left, right)
 	}
-	if a.Offset != b.Offset || a.Occurrence != b.Occurrence || a.Source != b.Source || a.Origin != b.Origin || a.Frame != b.Frame || a.Provider != b.Provider || !callable || a.Operator != b.Operator || a.Result != b.Result || !sqltype.SameDatum(a.Value, b.Value) || !a.Coercion.Equal(b.Coercion) || len(a.Inputs) != len(b.Inputs) {
+	if a.Offset != b.Offset ||
+		a.Occurrence != b.Occurrence ||
+		a.Source != b.Source ||
+		a.Origin != b.Origin ||
+		a.Frame != b.Frame ||
+		a.Provider != b.Provider ||
+		!callable ||
+		a.Operator != b.Operator ||
+		a.Result != b.Result ||
+		!sqltype.SameDatum(a.Value, b.Value) ||
+		!a.Coercion.Equal(b.Coercion) ||
+		len(a.Inputs) != len(b.Inputs) {
 		return false
 	}
 	for i, input := range a.Inputs {
@@ -337,7 +358,9 @@ func SnowballRejectedFold(t testing.TB, e *core.Engine, s *session.Session, ast 
 	if !errors.Is(err, context.Canceled) || publication.Group.Sealed {
 		t.Fatal("canceled Snowball fold accepted", err)
 	}
-	if local.Folds.Current().Generation != before.Accepted.Generation || &local.Folds.Current().Entries[0] != &before.Accepted.Entries[0] || &d.Folds.Current().Entries[0] != &before.Accepted.Entries[0] {
+	if local.Folds.Current().Generation != before.Accepted.Generation ||
+		&local.Folds.Current().Entries[0] != &before.Accepted.Entries[0] ||
+		&d.Folds.Current().Entries[0] != &before.Accepted.Entries[0] {
 		t.Fatal("rejection changed accepted generation/backing")
 	}
 	PreparedFoldEntry(t, before, 1009, want)

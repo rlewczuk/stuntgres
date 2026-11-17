@@ -30,7 +30,13 @@ func BindJSONEach(name string, input, result Usage) (JSONEachPlan, error) {
 	default:
 		return JSONEachPlan{}, fmt.Errorf("invalid JSON each name")
 	}
-	if !input.Valid() || input.Typmod != -1 || input.Type.ID() != inputID || !result.Valid() || result.Typmod != -1 || result.Type.ID() != 2249 || result.Type.CompositeLen() != 2 {
+	if !input.Valid() ||
+		input.Typmod != -1 ||
+		input.Type.ID() != inputID ||
+		!result.Valid() ||
+		result.Typmod != -1 ||
+		result.Type.ID() != 2249 ||
+		result.Type.CompositeLen() != 2 {
 		return JSONEachPlan{}, fmt.Errorf("invalid JSON each usage")
 	}
 	for i, id := range []ID{Text, valueID} {
@@ -39,7 +45,12 @@ func BindJSONEach(name string, input, result Usage) (JSONEachPlan, error) {
 		if i == 1 {
 			memberName = "value"
 		}
-		if member.Attribute != int32(i+1) || member.Name != memberName || !member.Usage.Valid() || member.Usage.Type.ID() != id || member.Usage.Typmod != -1 || (id == inputID && member.Usage.Type != input.Type) {
+		if member.Attribute != int32(i+1) ||
+			member.Name != memberName ||
+			!member.Usage.Valid() ||
+			member.Usage.Type.ID() != id ||
+			member.Usage.Typmod != -1 ||
+			(id == inputID && member.Usage.Type != input.Type) {
 			return JSONEachPlan{}, fmt.Errorf("invalid JSON each member usage")
 		}
 	}

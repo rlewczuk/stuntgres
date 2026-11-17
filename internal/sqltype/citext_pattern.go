@@ -18,7 +18,11 @@ type CitextPattern struct {
 
 func BindCitextPattern(kind uint8, left, right, result, text Usage, collation CollationRef, conflict bool) (CitextPattern, error) {
 	p := CitextPattern{args: [2]Usage{left, right}, result: result, kind: kind}
-	if kind >= 4 || !left.Type.IsCitext() || (right.Type != left.Type && (right.Type == nil || !right.Type.Concrete() || right.Type.ID() != Text)) || !text.Valid() || text.Type.ID() != Text {
+	if kind >= 4 ||
+		!left.Type.IsCitext() ||
+		(right.Type != left.Type && (right.Type == nil || !right.Type.Concrete() || right.Type.ID() != Text)) ||
+		!text.Valid() ||
+		text.Type.ID() != Text {
 		return p, fmt.Errorf("invalid citext pattern signature")
 	}
 	for i, arg := range p.args {

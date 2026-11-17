@@ -97,5 +97,10 @@ func configurationDumpStatement(view catalog.Read, roles authorization.Read, d *
 		}
 		text.WriteString(";\n")
 	}
-	return dump.Statement{Owner: owner.Name, SQL: text.String(), FollowingSQL: "ALTER TEXT SEARCH CONFIGURATION " + name + " OWNER TO " + catalog.QuoteIdentifier(owner.Name) + ";\n", PrivilegedCreation: true}, nil
+	return dump.Statement{
+		Owner:              owner.Name,
+		SQL:                text.String(),
+		FollowingSQL:       "ALTER TEXT SEARCH CONFIGURATION " + name + " OWNER TO " + catalog.QuoteIdentifier(owner.Name) + ";\n",
+		PrivilegedCreation: true,
+	}, nil
 }

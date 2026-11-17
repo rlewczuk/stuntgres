@@ -48,7 +48,12 @@ type Removal struct {
 
 // NewCandidate returns an empty candidate over base.
 func NewCandidate(base Read) Candidate {
-	return Candidate{Base: base, descriptors: make(map[ids.ObjectAddress]Descriptor), names: make(map[ids.NameKey]ids.ObjectAddress), touched: make(map[ids.NameKey]ids.ObjectAddress)}
+	return Candidate{
+		Base:        base,
+		descriptors: make(map[ids.ObjectAddress]Descriptor),
+		names:       make(map[ids.NameKey]ids.ObjectAddress),
+		touched:     make(map[ids.NameKey]ids.ObjectAddress),
+	}
 }
 
 // LookupName resolves the private candidate, including names vacated by a
@@ -130,7 +135,8 @@ func (c *Candidate) Replace(d Descriptor) error {
 		previous = staged
 	}
 	if previous, ok := previous.(*Relation); ok {
-		if next, ok := d.(*Relation); ok && !(len(previous.Attributes) == len(next.Attributes) && (len(previous.Attributes) == 0 || &previous.Attributes[0] == &next.Attributes[0])) {
+		if next, ok := d.(*Relation); ok &&
+			!(len(previous.Attributes) == len(next.Attributes) && (len(previous.Attributes) == 0 || &previous.Attributes[0] == &next.Attributes[0])) {
 			for _, attribute := range previous.Attributes {
 				if next.IndexForAttribute(attribute) < 0 {
 					address := d.Address()
@@ -220,7 +226,18 @@ func (c *Candidate) State() *State {
 	for k, v := range c.names {
 		ns.Set(k, v)
 	}
-	next := &State{epoch: c.Base.Epoch(), namespaceGeneration: base.namespaceGeneration, descriptors: ds.Persistent(), names: ns.Persistent(), relations: rs.Persistent(), operatorNames: operators.Index, procedureNames: procedures.Index, castPairs: casts.castPairs, defaultACLs: overlayDefaultACLs(base.defaultACLs, c.defaultACLs), dumpPriorities: base.dumpPriorities}
+	next := &State{
+		epoch:               c.Base.Epoch(),
+		namespaceGeneration: base.namespaceGeneration,
+		descriptors:         ds.Persistent(),
+		names:               ns.Persistent(),
+		relations:           rs.Persistent(),
+		operatorNames:       operators.Index,
+		procedureNames:      procedures.Index,
+		castPairs:           casts.castPairs,
+		defaultACLs:         overlayDefaultACLs(base.defaultACLs, c.defaultACLs),
+		dumpPriorities:      base.dumpPriorities,
+	}
 	next.initialPrivileges = overlayInitialPrivileges(base.initialPrivileges, c.initialPrivileges)
 	next.securityLabels = base.securityLabels
 	c.ApplySecurityLabels(base, next)

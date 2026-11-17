@@ -355,7 +355,14 @@ func PlanDatabaseOwnership(view access.View, env access.Environment, s *parser.A
 // PlanRelationOwnership decides ALTER TABLE, SEQUENCE, VIEW, MATERIALIZED
 // VIEW or FOREIGN TABLE ... OWNER TO name for old, resolved as ref. The
 // engine checks materialized view authority before it.
-func PlanRelationOwnership(view access.View, env access.Environment, old *catalog.Relation, ref ids.ObjectRef, kind, name string, identity bool) (OwnerChange, error) {
+func PlanRelationOwnership(
+	view access.View,
+	env access.Environment,
+	old *catalog.Relation,
+	ref ids.ObjectRef,
+	kind, name string,
+	identity bool,
+) (OwnerChange, error) {
 	if kind == "view" && old.RelationKind != catalog.ViewRelation {
 		return OwnerChange{}, sqlstate.New("42809", fmt.Sprintf(`"%s" is not a %s`, old.Name(), kind))
 	}

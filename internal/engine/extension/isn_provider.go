@@ -61,14 +61,27 @@ func (p *IsnProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 			return invalid()
 		}
 		base, ok := v.Type(ext.Members[recipe.slot])
-		if !ok || base.SQLType == nil || base.Address() != ext.Members[recipe.slot] || !recipe.accept(base.SQLType) || base.Extension != ext.Address() || base.ObjectRevision == 0 || base.Array == 0 {
+		if !ok ||
+			base.SQLType == nil ||
+			base.Address() != ext.Members[recipe.slot] ||
+			!recipe.accept(base.SQLType) ||
+			base.Extension != ext.Address() ||
+			base.ObjectRevision == 0 ||
+			base.Array == 0 {
 			return invalid()
 		}
 		if err := ValidateProviderHeader(v, base, ids.TypeClassID); err != nil {
 			return err
 		}
 		array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
-		if !ok || array.SQLType == nil || !array.SQLType.IsArray() || array.SQLType.Concrete() || array.SQLType.Element() != base.SQLType || array.Namespace() != base.Namespace() || array.Owner != base.Owner || array.Extension != (ids.ObjectAddress{}) {
+		if !ok ||
+			array.SQLType == nil ||
+			!array.SQLType.IsArray() ||
+			array.SQLType.Concrete() ||
+			array.SQLType.Element() != base.SQLType ||
+			array.Namespace() != base.Namespace() ||
+			array.Owner != base.Owner ||
+			array.Extension != (ids.ObjectAddress{}) {
 			return invalid()
 		}
 		if err := validateRegisteredType(v, array); err != nil {
@@ -77,7 +90,13 @@ func (p *IsnProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 		for i := range 2 {
 			address := ext.Members[recipe.slot+1+i]
 			proc, ok := v.Procedure(address)
-			if !ok || address.ClassID != ids.ProcedureClassID || proc.Address() != address || IsnProviderOf(proc) != p || proc.Extension != ext.Address() || proc.Namespace() == (ids.ObjectAddress{}) || proc.Revision() == 0 {
+			if !ok ||
+				address.ClassID != ids.ProcedureClassID ||
+				proc.Address() != address ||
+				IsnProviderOf(proc) != p ||
+				proc.Extension != ext.Address() ||
+				proc.Namespace() == (ids.ObjectAddress{}) ||
+				proc.Revision() == 0 {
 				return invalid()
 			}
 			signature, result := catalog.ProcedureSignature("2275"), ids.OID(base.SQLType.ID())
@@ -94,10 +113,29 @@ func (p *IsnProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) err
 			if proc.Owner == (authorization.PrincipalRef{}) || v.NameAddress(catalog.DescriptorNameKey(proc)) != address {
 				return invalid()
 			}
-			if proc.RoutineKind != catalog.FunctionRoutine || proc.Aggregate != nil || proc.Foreign != nil || proc.Builtin != nil || proc.SQL != nil || proc.SQLBody != nil || proc.SQLDefaults != nil || proc.Language != (ids.ObjectAddress{}) || proc.RangeConstructor != nil || proc.PLHandler != catalog.NoPLHandler || proc.AccessMethod != catalog.NoAccessMethod || len(proc.Body) != 0 || len(proc.DeclarationDependencies) != 0 || proc.SecurityDefiner {
+			if proc.RoutineKind != catalog.FunctionRoutine ||
+				proc.Aggregate != nil ||
+				proc.Foreign != nil ||
+				proc.Builtin != nil ||
+				proc.SQL != nil ||
+				proc.SQLBody != nil ||
+				proc.SQLDefaults != nil ||
+				proc.Language != (ids.ObjectAddress{}) ||
+				proc.RangeConstructor != nil ||
+				proc.PLHandler != catalog.NoPLHandler ||
+				proc.AccessMethod != catalog.NoAccessMethod ||
+				len(proc.Body) != 0 ||
+				len(proc.DeclarationDependencies) != 0 ||
+				proc.SecurityDefiner {
 				return invalid()
 			}
-			if proc.Signature != signature || proc.Result != result || !proc.Strict || proc.Volatility != expr.Immutable || proc.Conversion.Name() != "" || proc.Dictionary != (ids.ObjectAddress{}) || proc.Display.Language != catalog.CRoutineLanguage {
+			if proc.Signature != signature ||
+				proc.Result != result ||
+				!proc.Strict ||
+				proc.Volatility != expr.Immutable ||
+				proc.Conversion.Name() != "" ||
+				proc.Dictionary != (ids.ObjectAddress{}) ||
+				proc.Display.Language != catalog.CRoutineLanguage {
 				return invalid()
 			}
 		}

@@ -76,7 +76,13 @@ func bindInputValidity(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	n := InputValidity{Slots: [2]int{slots[0], slots[1]}, ErrorInfo: name == "pg_input_error_info"}
 	properties := expr.Properties{Volatility: expr.Stable}
 	for i := range n.Args {
-		n.Args[i], err = coerceInquiryFormal(b, operands[i], raw.Args[i], b.Type(sqltype.Text).Usage(), func() error { return b.SignatureError(raw.Name, raw.Pos, names) })
+		n.Args[i], err = coerceInquiryFormal(
+			b,
+			operands[i],
+			raw.Args[i],
+			b.Type(sqltype.Text).Usage(),
+			func() error { return b.SignatureError(raw.Name, raw.Pos, names) },
+		)
 		if err != nil {
 			return nil, err
 		}

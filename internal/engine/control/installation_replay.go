@@ -257,7 +257,10 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			}
 			reserved[name], reserved["_"+name] = true, true
 			typeNames[d.Address()] = name
-			s.installation.statements = append(s.installation.statements, "ALTER TYPE "+catalog.QuoteIdentifier(item.schema)+"."+catalog.QuoteIdentifier(d.Name())+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
+			s.installation.statements = append(
+				s.installation.statements,
+				"ALTER TYPE "+catalog.QuoteIdentifier(item.schema)+"."+catalog.QuoteIdentifier(d.Name())+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n",
+			)
 		}
 		// A retired prerequisite releases canonical keys now. Its one final
 		// descriptor placement runs only after all genuine producers finish.
@@ -329,12 +332,22 @@ func emitDumpInstallationCompletion(ctx context.Context, s *dumpScript, w *dumpW
 func (s *dumpScript) unchangedSeedInstallation(item replayInstallation) bool {
 	ext, recipe := item.ext, item.recipe
 	bootstrap := s.DomainRoles.LookupRef("postgres")
-	if ext == nil || recipe.Provider != "plpgsql" || ext.Name() != recipe.Provider || ext.Version != recipe.Version || ext.Owner != bootstrap || ext.TargetNamespace.ObjectID != ids.PGCatalogNamespaceOID || len(ext.Members) != len(recipe.Declarations) {
+	if ext == nil ||
+		recipe.Provider != "plpgsql" ||
+		ext.Name() != recipe.Provider ||
+		ext.Version != recipe.Version ||
+		ext.Owner != bootstrap ||
+		ext.TargetNamespace.ObjectID != ids.PGCatalogNamespaceOID ||
+		len(ext.Members) != len(recipe.Declarations) {
 		return false
 	}
 	for _, original := range recipe.Declarations {
 		current := s.Catalog.Get(original.Address())
-		if current == nil || current.Name() != original.Name() || current.Namespace() != original.Namespace() || catalog.ExtensionMembership(current) != ext.Address() || !slices.Contains(ext.Members, original.Address()) {
+		if current == nil ||
+			current.Name() != original.Name() ||
+			current.Namespace() != original.Namespace() ||
+			catalog.ExtensionMembership(current) != ext.Address() ||
+			!slices.Contains(ext.Members, original.Address()) {
 			return false
 		}
 		if procedure, ok := current.(*catalog.Procedure); ok {
@@ -345,7 +358,12 @@ func (s *dumpScript) unchangedSeedInstallation(item replayInstallation) bool {
 		}
 		if language, ok := current.(*catalog.Language); ok {
 			released, ok := original.(*catalog.Language)
-			if !ok || language.Procedural != released.Procedural || language.Trusted != released.Trusted || language.Call != released.Call || language.Inline != released.Inline || language.Validator != released.Validator {
+			if !ok ||
+				language.Procedural != released.Procedural ||
+				language.Trusted != released.Trusted ||
+				language.Call != released.Call ||
+				language.Inline != released.Inline ||
+				language.Validator != released.Validator {
 				return false
 			}
 		}

@@ -32,10 +32,17 @@ func captureInfoForeignServers(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoForeignServersOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || !in.Source.VirtualView || len(in.Source.Columns) != len(infoForeignServersColumns) || len(in.Source.Attributes) != len(infoForeignServersColumns) {
+	if in.CatalogOwner == nil ||
+		in.CatalogOwner != in.Catalog.CatalogOwner() ||
+		in.Source == nil ||
+		!in.Source.VirtualView ||
+		len(in.Source.Columns) != len(infoForeignServersColumns) ||
+		len(in.Source.Attributes) != len(infoForeignServersColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid foreign_servers source")
 	}
-	if in.Source.Name() != "foreign_servers" || in.Source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 13229}) || in.Source.Address().ClassID != ids.RelationClassID {
+	if in.Source.Name() != "foreign_servers" ||
+		in.Source.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 13229}) ||
+		in.Source.Address().ClassID != ids.RelationClassID {
 		return nil, fmt.Errorf("stuntgres: invalid foreign_servers identity")
 	}
 	for i, spec := range infoForeignServersColumns {
@@ -46,7 +53,18 @@ func captureInfoForeignServers(in Input) ([][]sqltype.Value, error) {
 			baseID = sqltype.VarChar
 		}
 		base, baseOK := in.Catalog.LookupType(baseID)
-		if !ok || !baseOK || !domain.IsDomain() || domain.BaseType() != base || column.Name != spec.Name || column.Usage != domain.Usage() || !column.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != 0 || column.OriginTable != uint32(InfoForeignServersOID) || column.OriginAttribute != int16(i+1) || in.Source.Attributes[i] != int32(i+1) {
+		if !ok ||
+			!baseOK ||
+			!domain.IsDomain() ||
+			domain.BaseType() != base ||
+			column.Name != spec.Name ||
+			column.Usage != domain.Usage() ||
+			!column.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != 0 ||
+			column.OriginTable != uint32(InfoForeignServersOID) ||
+			column.OriginAttribute != int16(i+1) ||
+			in.Source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid foreign_servers domain authority")
 		}
 	}

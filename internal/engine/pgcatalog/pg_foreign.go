@@ -26,7 +26,8 @@ func captureForeignCatalog(in Input) ([][]sqltype.Value, error) {
 	var descriptors []catalog.Descriptor
 	for _, d := range in.Catalog.Descriptors() {
 		if foreign, ok := d.(*catalog.ForeignObject); ok {
-			if foreign.Address().ClassID == source.Address().ObjectID || source.Address().ObjectID == UserMappingsOID && foreign.Address().ClassID == ids.ForeignMappingClassID {
+			if foreign.Address().ClassID == source.Address().ObjectID ||
+				source.Address().ObjectID == UserMappingsOID && foreign.Address().ClassID == ids.ForeignMappingClassID {
 				descriptors = append(descriptors, d)
 			}
 		}

@@ -117,7 +117,30 @@ func plCompoundIdentifier(token rawToken, first bool) (Identifier, bool) {
 		// REL_18_6 pl_reserved_kwlist.h, not SQL's keyword categories. All
 		// other SQL keywords reach the procedural scanner as identifiers.
 		switch token.lexeme.text {
-		case "all", "begin", "by", "case", "declare", "else", "end", "execute", "for", "foreach", "from", "if", "in", "into", "loop", "not", "null", "or", "strict", "then", "to", "using", "when", "while":
+		case "all",
+			"begin",
+			"by",
+			"case",
+			"declare",
+			"else",
+			"end",
+			"execute",
+			"for",
+			"foreach",
+			"from",
+			"if",
+			"in",
+			"into",
+			"loop",
+			"not",
+			"null",
+			"or",
+			"strict",
+			"then",
+			"to",
+			"using",
+			"when",
+			"while":
 			return Identifier{}, false
 		}
 	}

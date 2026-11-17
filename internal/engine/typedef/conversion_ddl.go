@@ -82,7 +82,11 @@ func StageCreateConversionLocked(h ddl.Host, auth ddl.Authority, s *parser.Creat
 	}
 	if s.Default {
 		for _, descriptor := range h.StageRead().Descriptors() {
-			if d, ok := descriptor.(*catalog.Conversion); ok && d.Namespace() == namespace.Address && d.Source == source && d.Destination == destination && d.DefaultConversion {
+			if d, ok := descriptor.(*catalog.Conversion); ok &&
+				d.Namespace() == namespace.Address &&
+				d.Source == source &&
+				d.Destination == destination &&
+				d.DefaultConversion {
 				return sqlstate.New("42710", "default conversion for "+sqltype.EncodingName(source)+" to "+sqltype.EncodingName(destination)+" already exists")
 			}
 		}
@@ -95,7 +99,21 @@ func StageCreateConversionLocked(h ddl.Host, auth ddl.Authority, s *parser.Creat
 	if err != nil {
 		return err
 	}
-	return ddl.CreateCommand(h.Stage(), "CREATE CONVERSION", &catalog.Conversion{OID: oid, ObjectName: object, ObjectNamespace: namespace.Address, ObjectRevision: revision, Owner: h.AccessView(auth).State.CurrentUser, Source: source, Destination: destination, Handler: procedure.Address(), DefaultConversion: s.Default})
+	return ddl.CreateCommand(
+		h.Stage(),
+		"CREATE CONVERSION",
+		&catalog.Conversion{
+			OID:               oid,
+			ObjectName:        object,
+			ObjectNamespace:   namespace.Address,
+			ObjectRevision:    revision,
+			Owner:             h.AccessView(auth).State.CurrentUser,
+			Source:            source,
+			Destination:       destination,
+			Handler:           procedure.Address(),
+			DefaultConversion: s.Default,
+		},
+	)
 }
 
 func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.AlterConversion) error {
@@ -157,7 +175,8 @@ func StageAlterConversionLocked(h StageHost, auth ddl.Authority, s *parser.Alter
 	default:
 		return fmt.Errorf("stuntgres: invalid conversion alteration")
 	}
-	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) && (address != d.Address() || s.Action == parser.AlterConversionActionRename) {
+	if address := h.Stage().LookupName(catalog.DescriptorNameKey(&next)); address != (ids.ObjectAddress{}) &&
+		(address != d.Address() || s.Action == parser.AlterConversionActionRename) {
 		return sqlstate.New("42710", fmt.Sprintf(`conversion "%s" already exists in schema "%s"`, next.Name(), view.Catalog.Get(next.Namespace()).Name()))
 	}
 	// CREATE alone checks default-pair uniqueness; legal schema moves may leave

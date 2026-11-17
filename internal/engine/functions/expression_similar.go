@@ -109,7 +109,11 @@ func similarShape(raw parser.OperatorExpr) bool {
 	return raw.SQLSimilar && len(raw.Args) == 2 && len(raw.Name.Parts) == 1
 }
 func similarEscapeShape(raw parser.FunctionExpr) (valid, omitted bool) {
-	return len(raw.Args) >= 1 && len(raw.Args) <= 2 && len(raw.Name.Parts) == 2 && raw.Name.Parts[0].Text == "pg_catalog" && raw.Name.Parts[1].Text == "similar_to_escape", len(raw.Args) == 1
+	return len(raw.Args) >= 1 &&
+		len(raw.Args) <= 2 &&
+		len(raw.Name.Parts) == 2 &&
+		raw.Name.Parts[0].Text == "pg_catalog" &&
+		raw.Name.Parts[1].Text == "similar_to_escape", len(raw.Args) == 1
 }
 func similarSubstringWrapper(raw []parser.Expr, defaultConsumer bool) bool {
 	if defaultConsumer {
@@ -324,7 +328,14 @@ var _ expr.Renderable = LikeEscape{}
 // Render implements expr.Renderable.
 func (e LikeEscape) Render() (expr.Rendering, error) {
 	inputs := []expr.Expr{e.Pattern, e.Escape}
-	spec := expr.Rendering{Tree: "LikeEscape", Inputs: inputs, Form: expr.FormCall, Name: "pg_catalog.like_escape", Quote: expr.QuoteVerbatim, Args: hiddenArgs(inputs...)}
+	spec := expr.Rendering{
+		Tree:   "LikeEscape",
+		Inputs: inputs,
+		Form:   expr.FormCall,
+		Name:   "pg_catalog.like_escape",
+		Quote:  expr.QuoteVerbatim,
+		Args:   hiddenArgs(inputs...),
+	}
 	spec.Replay.Name = "like_escape"
 	return spec, nil
 }
@@ -364,7 +375,14 @@ func (e SimilarEscape) Render() (expr.Rendering, error) {
 	if e.Omitted {
 		args = args[:1]
 	}
-	spec := expr.Rendering{Tree: fmt.Sprintf("SimilarEscape omitted %t", e.Omitted), Inputs: []expr.Expr{e.Pattern, e.Escape}, Form: expr.FormCall, Name: "similar_to_escape", Quote: expr.QuoteVerbatim, Args: args}
+	spec := expr.Rendering{
+		Tree:   fmt.Sprintf("SimilarEscape omitted %t", e.Omitted),
+		Inputs: []expr.Expr{e.Pattern, e.Escape},
+		Form:   expr.FormCall,
+		Name:   "similar_to_escape",
+		Quote:  expr.QuoteVerbatim,
+		Args:   args,
+	}
 	spec.Replay.Validate = refuseReplay("stuntgres: standalone stored SIMILAR normalizer")
 	return spec, nil
 }
@@ -373,7 +391,14 @@ var _ expr.Renderable = SimilarSubstring{}
 
 // Render implements expr.Renderable.
 func (e SimilarSubstring) Render() (expr.Rendering, error) {
-	spec := expr.Rendering{Tree: fmt.Sprintf("SimilarSubstring syntax %d", e.Syntax), Inputs: e.Args[:], Form: expr.FormCall, Name: `"substring"`, Quote: expr.QuoteVerbatim, Args: hiddenArgs(e.Args[:]...)}
+	spec := expr.Rendering{
+		Tree:   fmt.Sprintf("SimilarSubstring syntax %d", e.Syntax),
+		Inputs: e.Args[:],
+		Form:   expr.FormCall,
+		Name:   `"substring"`,
+		Quote:  expr.QuoteVerbatim,
+		Args:   hiddenArgs(e.Args[:]...),
+	}
 	if e.Syntax == parser.SQLFunctionSyntax {
 		text, arg := expr.TextPiece, expr.ArgPiece
 		spec.Form, spec.Pieces = expr.FormTemplate, []expr.Piece{text("SUBSTRING("), arg(0), text(" SIMILAR "), arg(1), text(" ESCAPE "), arg(2), text(")")}

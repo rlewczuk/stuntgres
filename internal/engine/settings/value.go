@@ -74,7 +74,13 @@ func (d Definition) Parse(input string) (Value, error) {
 					return v, err
 				}
 			}
-			return v, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "TimeZone": "%s"`, input), Detail: detail}
+			return v, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`invalid value for parameter "TimeZone": "%s"`, input),
+				Detail:              detail,
+			}
 		}
 		v.Zone, v.Text = zone, zone.Name()
 		return v, nil
@@ -82,7 +88,13 @@ func (d Definition) Parse(input string) (Value, error) {
 	if d.Name == "datestyle" {
 		style, detail := sqltype.ParseDateStyle(input, sqltype.DateStyle{}, sqltype.DateStyle{})
 		if detail != "" {
-			return v, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "DateStyle": "%s"`, input), Detail: detail}
+			return v, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "22023",
+				Message:             fmt.Sprintf(`invalid value for parameter "DateStyle": "%s"`, input),
+				Detail:              detail,
+			}
 		}
 		v.DateStyle, v.Text = style, style.String()
 		return v, nil
@@ -180,10 +192,34 @@ func (d Definition) Parse(input string) (Value, error) {
 			return v, d.invalid(input, "Value exceeds integer range.")
 		}
 		if number < float64(d.IntegerMin) || number > float64(d.IntegerMax) {
-			return v, parameterError(fmt.Sprintf(`%s%s is outside the valid range for parameter "%s" (%d%s .. %d%s)`, strconv.FormatFloat(number, 'f', 0, 64), baseUnitLabel(d.Unit), d.Name, d.IntegerMin, baseUnitLabel(d.Unit), d.IntegerMax, baseUnitLabel(d.Unit)), "")
+			return v, parameterError(
+				fmt.Sprintf(
+					`%s%s is outside the valid range for parameter "%s" (%d%s .. %d%s)`,
+					strconv.FormatFloat(number, 'f', 0, 64),
+					baseUnitLabel(d.Unit),
+					d.Name,
+					d.IntegerMin,
+					baseUnitLabel(d.Unit),
+					d.IntegerMax,
+					baseUnitLabel(d.Unit),
+				),
+				"",
+			)
 		}
 	} else if number < d.FloatMin || number > d.FloatMax {
-		return v, parameterError(fmt.Sprintf(`%s%s is outside the valid range for parameter "%s" (%s%s .. %s%s)`, realText(number), baseUnitLabel(d.Unit), d.Name, realText(d.FloatMin), baseUnitLabel(d.Unit), realText(d.FloatMax), baseUnitLabel(d.Unit)), "")
+		return v, parameterError(
+			fmt.Sprintf(
+				`%s%s is outside the valid range for parameter "%s" (%s%s .. %s%s)`,
+				realText(number),
+				baseUnitLabel(d.Unit),
+				d.Name,
+				realText(d.FloatMin),
+				baseUnitLabel(d.Unit),
+				realText(d.FloatMax),
+				baseUnitLabel(d.Unit),
+			),
+			"",
+		)
 	}
 	number, err := d.resourceNumber(number)
 	if err != nil {

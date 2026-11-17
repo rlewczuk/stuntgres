@@ -39,7 +39,9 @@ func (s SegDatum) valid() bool {
 		}
 		return digits >= 1 && digits <= 6 && (marker == 0 || marker == '<' || marker == '>' || marker == '~') && !math.IsNaN(f)
 	}
-	if !side(s.LowerBits, s.LowerDigits, s.LowerMarker, true) || !side(s.UpperBits, s.UpperDigits, s.UpperMarker, false) || s.LowerMarker == '-' && s.UpperMarker == '-' {
+	if !side(s.LowerBits, s.LowerDigits, s.LowerMarker, true) ||
+		!side(s.UpperBits, s.UpperDigits, s.UpperMarker, false) ||
+		s.LowerMarker == '-' && s.UpperMarker == '-' {
 		return false
 	}
 	lower, upper := float64(math.Float32frombits(s.LowerBits)), float64(math.Float32frombits(s.UpperBits))
@@ -181,7 +183,9 @@ func (s *segScanner) syntax() error {
 		}
 		detail = `syntax error at or near "` + s.text[s.pos:s.pos+n] + `"`
 	}
-	return sqlstate.SoftInputError(&sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "bad seg representation", Detail: detail})
+	return sqlstate.SoftInputError(
+		&sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42601", Message: "bad seg representation", Detail: detail},
+	)
 }
 func (s *segScanner) number(annotation bool) (float32, uint8, uint8, error) {
 	s.skip()

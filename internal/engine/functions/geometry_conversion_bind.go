@@ -124,7 +124,12 @@ func bindGeometryConversion(b Binder, raw parser.FunctionExpr) (expr.Expr, error
 		}
 		properties = expr.MergeProperties(properties, args[i].Properties())
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(selected.ResultID()).Usage(), raw.Pos, properties), GeometryConversionRoutineProvider, name, formals[:selected.Arity()]...)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(selected.ResultID()).Usage(), raw.Pos, properties),
+		GeometryConversionRoutineProvider,
+		name,
+		formals[:selected.Arity()]...,
+	)
 	if err != nil {
 		return nil, err
 	}

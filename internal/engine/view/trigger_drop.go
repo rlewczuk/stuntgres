@@ -16,5 +16,11 @@ func triggerPartitionDropError(read catalog.Read, relation *catalog.Relation, tr
 	}
 	object := "trigger " + catalog.DependencyIdentifier(trigger.Name()) + " on table " + stored.DependencyRelationName(read, relation, path)
 	owner := "trigger " + catalog.DependencyIdentifier(definition.Name()) + " on table " + stored.DependencyRelationName(read, parent, path)
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "cannot drop " + object + " because " + owner + " requires it", Hint: "You can drop " + owner + " instead."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "2BP01",
+		Message:             "cannot drop " + object + " because " + owner + " requires it",
+		Hint:                "You can drop " + owner + " instead.",
+	}
 }

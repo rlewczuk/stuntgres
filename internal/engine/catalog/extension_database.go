@@ -64,7 +64,15 @@ func (DatabaseProvider) ClassID() ids.OID { return ids.DatabaseClassID }
 
 func (DatabaseProvider) Validate(v Read, d Descriptor) error {
 	db, ok := d.(*Database)
-	if !ok || db.Address().ClassID != ids.DatabaseClassID || db.Address().ObjectID == 0 || db.Address().SubID != 0 || db.Revision() == 0 || v.NameAddress(DescriptorNameKey(d)) != db.Address() || db.Namespace() != (ids.ObjectAddress{}) || db.ConnectionLimit < -1 || db.DefaultTablespace != DefaultTablespaceOID {
+	if !ok ||
+		db.Address().ClassID != ids.DatabaseClassID ||
+		db.Address().ObjectID == 0 ||
+		db.Address().SubID != 0 ||
+		db.Revision() == 0 ||
+		v.NameAddress(DescriptorNameKey(d)) != db.Address() ||
+		db.Namespace() != (ids.ObjectAddress{}) ||
+		db.ConnectionLimit < -1 ||
+		db.DefaultTablespace != DefaultTablespaceOID {
 		return fmt.Errorf("stuntgres: invalid database descriptor")
 	}
 	return nil

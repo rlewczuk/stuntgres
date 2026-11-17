@@ -33,7 +33,22 @@ func (p *intaggProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
 		ext.Members[i] = address
-		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.Name, Signature: member.Signature, RoutineKind: member.Kind, Owner: owner, Result: member.Result, Volatility: member.Volatility, Strict: member.Strict, Cost: 1, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: member.Source}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      member.Name,
+			Signature:       member.Signature,
+			RoutineKind:     member.Kind,
+			Owner:           owner,
+			Result:          member.Result,
+			Volatility:      member.Volatility,
+			Strict:          member.Strict,
+			Cost:            1,
+			Display:         catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: member.Source},
+			Implementation:  p,
+		}
 		proc.Installed = intaggDeclaration(i)
 		if i == 2 {
 			state, final := ext.Members[0].ObjectID, ext.Members[1].ObjectID

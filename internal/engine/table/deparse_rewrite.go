@@ -12,7 +12,14 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func deparseRewrite(c *exec.Context, in DeparseInputs, signature functions.DeparseSignature, values [3]sqltype.Value, result *sqltype.Descriptor, renderer stored.Deparser) (sqltype.Value, error) {
+func deparseRewrite(
+	c *exec.Context,
+	in DeparseInputs,
+	signature functions.DeparseSignature,
+	values [3]sqltype.Value,
+	result *sqltype.Descriptor,
+	renderer stored.Deparser,
+) (sqltype.Value, error) {
 	if err := c.Context.Err(); err != nil {
 		return sqltype.Value{}, err
 	}
@@ -21,7 +28,14 @@ func deparseRewrite(c *exec.Context, in DeparseInputs, signature functions.Depar
 		return sqltype.Value{}, err
 	}
 	trigger := signature == functions.DeparseTrigger || signature == functions.DeparseTriggerPretty
-	presentation := stored.Presentation{Deparse: true, Pretty: renderer.Pretty, Path: in.Path, Output: in.Output, NonstandardStrings: in.NonstandardStrings, TemporaryOwner: in.TemporaryOwner}
+	presentation := stored.Presentation{
+		Deparse:            true,
+		Pretty:             renderer.Pretty,
+		Path:               in.Path,
+		Output:             in.Output,
+		NonstandardStrings: in.NonstandardStrings,
+		TemporaryOwner:     in.TemporaryOwner,
+	}
 	for _, relation := range in.Catalog.Relations() {
 		if err := c.Context.Err(); err != nil {
 			return sqltype.Value{}, err
@@ -96,7 +110,9 @@ func deparseRewrite(c *exec.Context, in DeparseInputs, signature functions.Depar
 				if key.Derived == nil {
 					return key.Attribute, true
 				}
-				if column, ok := key.Derived.Definition.(plan.ColumnExpr); ok && column.Origin.Address.ClassID == parent.ClassID && column.Origin.Address.ObjectID == parent.ObjectID {
+				if column, ok := key.Derived.Definition.(plan.ColumnExpr); ok &&
+					column.Origin.Address.ClassID == parent.ClassID &&
+					column.Origin.Address.ObjectID == parent.ObjectID {
 					return column.Origin.Address.SubID, true
 				}
 				return 0, false

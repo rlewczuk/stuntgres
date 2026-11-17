@@ -112,7 +112,14 @@ func (a ruleRendering) relation(view catalog.Read, ref ids.ObjectRef, qualified 
 
 // RuleDefinitionSQL presents current identities with the requested display policy.
 // It does not serialize replay SQL or execute the rule.
-func RuleDefinitionSQL(ctx context.Context, view catalog.Read, relation *catalog.Relation, rule Rule, presentation Presentation, temporaryOwner ids.SessionToken) (string, error) {
+func RuleDefinitionSQL(
+	ctx context.Context,
+	view catalog.Read,
+	relation *catalog.Relation,
+	rule Rule,
+	presentation Presentation,
+	temporaryOwner ids.SessionToken,
+) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}

@@ -128,13 +128,48 @@ func stringSingletonFamily(expr Expr, datetimeOnly bool) (valid, found bool) {
 			return false, false
 		}
 		name := e.Name.Parts[len(e.Name.Parts)-1].Text
-		found = strings.EqualFold(name, "format") || name == "btrim" || name == "ltrim" || name == "rtrim" || name == "trim" || name == "normalize" || name == "is_normalized" || name == "lower" || name == "upper" || name == "casefold" || name == "initcap" || name == "overlay" || stringReplacementFunction(name) || stringPaddingFunction(name) || datetimeFunctionName(name)
+		found = strings.EqualFold(name, "format") ||
+			name == "btrim" ||
+			name == "ltrim" ||
+			name == "rtrim" ||
+			name == "trim" ||
+			name == "normalize" ||
+			name == "is_normalized" ||
+			name == "lower" ||
+			name == "upper" ||
+			name == "casefold" ||
+			name == "initcap" ||
+			name == "overlay" ||
+			stringReplacementFunction(name) ||
+			stringPaddingFunction(name) ||
+			datetimeFunctionName(name)
 		found = found || stringSplitFunction(name)
 		found = found || e.Syntax == SimilarEscapeFunctionSyntax
-		found = found || !datetimeOnly && (CatalogRelationFunctionName(name) || TransactionIdentityFunctionName(name) || rangeInspectFunctionName(name) || uuidExtractFunctionName(name) || NetworkFormatFunctionName(name) || CommitTimestampFunctionName(name))
+		found = found ||
+			!datetimeOnly &&
+				(CatalogRelationFunctionName(name) ||
+					TransactionIdentityFunctionName(name) ||
+					rangeInspectFunctionName(name) ||
+					uuidExtractFunctionName(name) ||
+					NetworkFormatFunctionName(name) ||
+					CommitTimestampFunctionName(name))
 		found = found || !datetimeOnly && SnapshotFunctionName(name)
 		found = found || !datetimeOnly && ftsParserFunctionName(name)
-		found = found || !datetimeOnly && (RegexpFunctionName(name) || strings.EqualFold(name, "json_object_keys") || strings.EqualFold(name, "json_each") || strings.EqualFold(name, "json_each_text") || strings.EqualFold(name, "jsonb_each") || strings.EqualFold(name, "jsonb_each_text") || strings.EqualFold(name, "json_array_elements") || strings.EqualFold(name, "json_array_elements_text") || strings.EqualFold(name, "jsonb_array_elements") || strings.EqualFold(name, "jsonb_array_elements_text") || strings.EqualFold(name, "generate_series") || strings.EqualFold(name, "generate_subscripts") || strings.EqualFold(name, "unnest"))
+		found = found ||
+			!datetimeOnly &&
+				(RegexpFunctionName(name) ||
+					strings.EqualFold(name, "json_object_keys") ||
+					strings.EqualFold(name, "json_each") ||
+					strings.EqualFold(name, "json_each_text") ||
+					strings.EqualFold(name, "jsonb_each") ||
+					strings.EqualFold(name, "jsonb_each_text") ||
+					strings.EqualFold(name, "json_array_elements") ||
+					strings.EqualFold(name, "json_array_elements_text") ||
+					strings.EqualFold(name, "jsonb_array_elements") ||
+					strings.EqualFold(name, "jsonb_array_elements_text") ||
+					strings.EqualFold(name, "generate_series") ||
+					strings.EqualFold(name, "generate_subscripts") ||
+					strings.EqualFold(name, "unnest"))
 		if !found && !singletonArgument(e) {
 			return false, false
 		}
@@ -150,7 +185,8 @@ func stringSingletonFamily(expr Expr, datetimeOnly bool) (valid, found bool) {
 		}
 		return true, found
 	case OperatorExpr:
-		found = !datetimeOnly && (e.SQLSimilar || len(e.Name.Parts) > 0 && (e.Name.Parts[len(e.Name.Parts)-1].Text == "||" || e.Name.Parts[len(e.Name.Parts)-1].Text == "^@"))
+		found = !datetimeOnly &&
+			(e.SQLSimilar || len(e.Name.Parts) > 0 && (e.Name.Parts[len(e.Name.Parts)-1].Text == "||" || e.Name.Parts[len(e.Name.Parts)-1].Text == "^@"))
 		for _, arg := range e.Args {
 			ok, has := stringSingletonFamily(arg, datetimeOnly)
 			if !ok {

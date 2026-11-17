@@ -55,7 +55,14 @@ type WriteKey struct {
 }
 
 func serializableError(detail string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40001", Message: "could not serialize access due to read/write dependencies among transactions", Detail: "Reason code: " + detail, Hint: "The transaction might succeed if retried."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "40001",
+		Message:             "could not serialize access due to read/write dependencies among transactions",
+		Detail:              "Reason code: " + detail,
+		Hint:                "The transaction might succeed if retried.",
+	}
 }
 
 // EnrollSerializableLocked creates ref's tracker node for a serializable
@@ -77,7 +84,14 @@ func (reg *Registry) EnrollSerializableLocked(ref ids.TxRef, serializable bool) 
 		if reg.Serializable.Creators == nil {
 			reg.Serializable.Creators = make(map[ids.VersionID]ids.TxRef)
 		}
-		reg.Serializable.Nodes[ref] = &SerializableTx{Ref: ref, AssignedXID: reg.Entries[ref].AssignedXID, Reads: make(map[ids.ObjectAddress]struct{}), Writes: make(map[ids.ObjectAddress]map[WriteKey]SerializableWrite), Incoming: make(map[*SerializableTx]struct{}), Outgoing: make(map[*SerializableTx]struct{})}
+		reg.Serializable.Nodes[ref] = &SerializableTx{
+			Ref:         ref,
+			AssignedXID: reg.Entries[ref].AssignedXID,
+			Reads:       make(map[ids.ObjectAddress]struct{}),
+			Writes:      make(map[ids.ObjectAddress]map[WriteKey]SerializableWrite),
+			Incoming:    make(map[*SerializableTx]struct{}),
+			Outgoing:    make(map[*SerializableTx]struct{}),
+		}
 	}
 }
 
@@ -94,7 +108,12 @@ func serializableReadOnly(node *SerializableTx) bool {
 func SerializableOverlap(a, b *SerializableTx) bool {
 	// Preparation orders dangerous structures but does not end overlap. A
 	// snapshot taken while an entry is prepared still overlaps its later commit.
-	return serializableRelevant(a) && serializableRelevant(b) && a != b && a.Ref.Epoch() == b.Ref.Epoch() && (!a.Committed || a.CommitOrder > b.SnapshotOrder) && (!b.Committed || b.CommitOrder > a.SnapshotOrder)
+	return serializableRelevant(a) &&
+		serializableRelevant(b) &&
+		a != b &&
+		a.Ref.Epoch() == b.Ref.Epoch() &&
+		(!a.Committed || a.CommitOrder > b.SnapshotOrder) &&
+		(!b.Committed || b.CommitOrder > a.SnapshotOrder)
 }
 
 // REL_18_0 OnConflict_CheckForSerializationFailure. Finalized nodes are immune;
@@ -111,7 +130,10 @@ func (reg *Registry) SerializableEdgeLocked(current, reader, writer *Serializabl
 		if !serializableRelevant(out) || out.Doomed {
 			continue
 		}
-		if out.Finalized && (!reader.Finalized || out.Order <= reader.Order) && (!writer.Finalized || out.Order <= writer.Order) && (!serializableReadOnly(reader) || out.Order <= reader.SnapshotOrder) {
+		if out.Finalized &&
+			(!reader.Finalized || out.Order <= reader.Order) &&
+			(!writer.Finalized || out.Order <= writer.Order) &&
+			(!serializableReadOnly(reader) || out.Order <= reader.SnapshotOrder) {
 			failure = true
 			break
 		}

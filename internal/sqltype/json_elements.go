@@ -19,7 +19,13 @@ func BindJSONElements(name string, input, result Usage) (JSONElementsPlan, error
 	if name == "json_array_elements_text" {
 		id = Text
 	}
-	if !input.Valid() || input.Typmod != -1 || input.Type.ID() != JSON || !result.Valid() || result.Typmod != -1 || result.Type.ID() != id || id == JSON && result.Type != input.Type {
+	if !input.Valid() ||
+		input.Typmod != -1 ||
+		input.Type.ID() != JSON ||
+		!result.Valid() ||
+		result.Typmod != -1 ||
+		result.Type.ID() != id ||
+		id == JSON && result.Type != input.Type {
 		return JSONElementsPlan{}, fmt.Errorf("invalid JSON elements usage")
 	}
 	return JSONElementsPlan{name: name, input: input, result: result}, nil

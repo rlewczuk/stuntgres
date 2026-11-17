@@ -11,7 +11,13 @@ import (
 
 // IdentityOwnershipError rejects OWNED BY on identity sequence d of table.
 func IdentityOwnershipError(d, table *catalog.Relation) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: "cannot change ownership of identity sequence", Detail: fmt.Sprintf(`Sequence "%s" is linked to table "%s".`, d.Name(), table.Name())}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "0A000",
+		Message:             "cannot change ownership of identity sequence",
+		Detail:              fmt.Sprintf(`Sequence "%s" is linked to table "%s".`, d.Name(), table.Name()),
+	}
 }
 
 // TemporaryLoggedError rejects SET LOGGED or UNLOGGED of TEMP sequence d in

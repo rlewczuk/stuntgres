@@ -7,11 +7,19 @@ import (
 func (p *PLProgram) queryLoopTarget(raw parser.Expr, scopes []*PLBlock) (PLTarget, error) {
 	target, err := p.ResolveTarget(raw, scopes)
 	if err != nil || len(target.Steps) != 0 || target.Slot < 0 || target.Slot >= len(p.Variables) {
-		return PLTarget{}, parser.PLPositionError("42601", "loop variable of loop over rows must be a record variable or list of scalar variables", raw.SourcePosition())
+		return PLTarget{}, parser.PLPositionError(
+			"42601",
+			"loop variable of loop over rows must be a record variable or list of scalar variables",
+			raw.SourcePosition(),
+		)
 	}
 	variable := p.Variables[target.Slot]
 	if !variable.Record && (variable.Usage.Type == nil || !variable.Usage.Type.BaseType().IsComposite()) {
-		return PLTarget{}, parser.PLPositionError("42601", "loop variable of loop over rows must be a record variable or list of scalar variables", raw.SourcePosition())
+		return PLTarget{}, parser.PLPositionError(
+			"42601",
+			"loop variable of loop over rows must be a record variable or list of scalar variables",
+			raw.SourcePosition(),
+		)
 	}
 	if variable.Constant {
 		return PLTarget{}, parser.PLPositionError("22005", "variable \""+variable.Name+"\" is declared CONSTANT", raw.SourcePosition())

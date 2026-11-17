@@ -246,11 +246,24 @@ func (p *hstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		seen[address] = true
 	}
 	base, ok := v.Type(ext.Members[0])
-	if !ok || base.SQLType == nil || base.Address() != ext.Members[0] || !base.SQLType.IsHstore() || base.Extension != ext.Address() || base.ObjectRevision == 0 || base.Array == 0 {
+	if !ok ||
+		base.SQLType == nil ||
+		base.Address() != ext.Members[0] ||
+		!base.SQLType.IsHstore() ||
+		base.Extension != ext.Address() ||
+		base.ObjectRevision == 0 ||
+		base.Array == 0 {
 		return invalid()
 	}
 	array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
-	if !ok || array.SQLType == nil || !array.SQLType.IsArray() || array.SQLType.Concrete() || array.SQLType.Element() != base.SQLType || array.Namespace() != base.Namespace() || array.Owner != base.Owner || array.Extension != (ids.ObjectAddress{}) {
+	if !ok ||
+		array.SQLType == nil ||
+		!array.SQLType.IsArray() ||
+		array.SQLType.Concrete() ||
+		array.SQLType.Element() != base.SQLType ||
+		array.Namespace() != base.Namespace() ||
+		array.Owner != base.Owner ||
+		array.Extension != (ids.ObjectAddress{}) {
 		return invalid()
 	}
 	if err := validateRegisteredType(v, array); err != nil {
@@ -271,7 +284,15 @@ func (p *hstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 		}
 	}
 	cast, ok := v.Cast(base.SQLType.ID(), sqltype.JSONB)
-	if !ok || cast.Address() != ext.Members[HstoreJSONBCastSlot] || cast.Extension != ext.Address() || cast.Function != ext.Members[HstoreJSONBProcedureSlot] || cast.Context != "e" || cast.Method != "f" || cast.InputCast != (ids.ObjectAddress{}) || cast.ResultCast != (ids.ObjectAddress{}) || cast.GeneratedRange != (ids.ObjectAddress{}) {
+	if !ok ||
+		cast.Address() != ext.Members[HstoreJSONBCastSlot] ||
+		cast.Extension != ext.Address() ||
+		cast.Function != ext.Members[HstoreJSONBProcedureSlot] ||
+		cast.Context != "e" ||
+		cast.Method != "f" ||
+		cast.InputCast != (ids.ObjectAddress{}) ||
+		cast.ResultCast != (ids.ObjectAddress{}) ||
+		cast.GeneratedRange != (ids.ObjectAddress{}) {
 		return invalid()
 	}
 	if err := (catalog.CastProvider{}).Validate(v, cast); err != nil {
@@ -296,7 +317,20 @@ func validateHstoreOperator(v catalog.Read, ext *catalog.Extension, base *catalo
 		}
 		left, right := recipe.operands(base.SQLType.ID())
 		op, ok := v.Operator(ext.Members[slot])
-		if !ok || op.Address() != ext.Members[slot] || op.Name() != recipe.name || op.Extension != ext.Address() || op.Left != left || op.Right != right || op.Result != recipe.resultOID(base.SQLType.ID()) || op.Function != ext.Members[recipe.procedure].ObjectID || op.Commutator != recipe.commutatorOID(ext) || op.Negator != 0 || op.Restriction != recipe.restriction || op.Join != recipe.join || op.Hash || op.Merge {
+		if !ok ||
+			op.Address() != ext.Members[slot] ||
+			op.Name() != recipe.name ||
+			op.Extension != ext.Address() ||
+			op.Left != left ||
+			op.Right != right ||
+			op.Result != recipe.resultOID(base.SQLType.ID()) ||
+			op.Function != ext.Members[recipe.procedure].ObjectID ||
+			op.Commutator != recipe.commutatorOID(ext) ||
+			op.Negator != 0 ||
+			op.Restriction != recipe.restriction ||
+			op.Join != recipe.join ||
+			op.Hash ||
+			op.Merge {
 			return fmt.Errorf("stuntgres: invalid hstore operator")
 		}
 		return ValidateProviderHeader(v, op, ids.OperatorClassID)

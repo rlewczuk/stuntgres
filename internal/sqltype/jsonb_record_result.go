@@ -40,7 +40,9 @@ func PlanJSONBRecordResult(source, target *Descriptor, env InputEnvironment) (JS
 			return JSONBRecordResultPlan{}, fmt.Errorf("foreign JSONB record field generation")
 		}
 		if !jsonbRecordBinaryField(from, to) {
-			return JSONBRecordResultPlan{}, jsonbRecordTupleError(fmt.Sprintf("Returned type %s at ordinal position %d, but query expects %s.", jsonbRecordResultName(from, env), i+1, jsonbRecordResultName(to, env)))
+			return JSONBRecordResultPlan{}, jsonbRecordTupleError(
+				fmt.Sprintf("Returned type %s at ordinal position %d, but query expects %s.", jsonbRecordResultName(from, env), i+1, jsonbRecordResultName(to, env)),
+			)
 		}
 		needsCarrier = true
 	}

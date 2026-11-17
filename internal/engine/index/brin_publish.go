@@ -14,7 +14,13 @@ import (
 
 // MergeBrinIndexRoot copies each touched summary once. Ended rows leave safe
 // conservative bounds; only a genuine rebuild may shrink or renumber ranges.
-func MergeBrinIndexRoot(evaluation *exec.Context, parent, index *catalog.Relation, old *storage.IndexRoot, p *RowPublish, reconstruct, materialize bool) (*storage.IndexRoot, error) {
+func MergeBrinIndexRoot(
+	evaluation *exec.Context,
+	parent, index *catalog.Relation,
+	old *storage.IndexRoot,
+	p *RowPublish,
+	reconstruct, materialize bool,
+) (*storage.IndexRoot, error) {
 	bindings, err := BindBrinIndex(evaluation.Catalog, parent, index.SQLIndex)
 	if err != nil {
 		return nil, err

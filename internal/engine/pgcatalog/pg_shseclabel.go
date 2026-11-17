@@ -33,7 +33,14 @@ func capturePGShseclabel(in Input) ([][]sqltype.Value, error) {
 		}
 		typ, ok := view.LookupType(id)
 		c := source.Columns[i]
-		if !ok || c.Name != name || c.Usage.Type != typ || c.Nullable || !c.NullabilityKnown || c.Usage.Typmod != -1 || c.DeclaredDimensions != 0 || c.Usage.Collation.ID != collation {
+		if !ok ||
+			c.Name != name ||
+			c.Usage.Type != typ ||
+			c.Nullable ||
+			!c.NullabilityKnown ||
+			c.Usage.Typmod != -1 ||
+			c.DeclaredDimensions != 0 ||
+			c.Usage.Collation.ID != collation {
 			return nil, fmt.Errorf("stuntgres: foreign shared security label source type")
 		}
 	}

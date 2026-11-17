@@ -25,7 +25,11 @@ func (t *DumpRelation) EmitNoInheritNotNull(emit func(string) error, setOwner fu
 }
 
 func (t *DumpRelation) emitNoInheritNotNull(name string, emit func(string) error) error {
-	return emit("ALTER TABLE ONLY " + catalog.QuoteIdentifier(t.Schema) + "." + catalog.QuoteIdentifier(t.Name) + " ALTER CONSTRAINT " + catalog.QuoteIdentifier(name) + " NO INHERIT;\n")
+	return emit(
+		"ALTER TABLE ONLY " + catalog.QuoteIdentifier(t.Schema) + "." + catalog.QuoteIdentifier(t.Name) + " ALTER CONSTRAINT " + catalog.QuoteIdentifier(
+			name,
+		) + " NO INHERIT;\n",
+	)
 }
 
 func restoreConstraintAttribute(raw parser.Expr, relation string) (string, bool) {
@@ -34,7 +38,19 @@ func restoreConstraintAttribute(raw parser.Expr, relation string) (string, bool)
 		return "", false
 	}
 	query := subquery.Query
-	if len(query.With) != 0 || query.WithRecursive || query.Values != nil || len(query.Targets) != 1 || query.GroupBy != nil || query.Having != nil || len(query.Windows) != 0 || query.Order != nil || query.Into != nil || len(query.Locking) != 0 || query.Bounds != nil || query.Distinct != nil || query.Set != nil {
+	if len(query.With) != 0 ||
+		query.WithRecursive ||
+		query.Values != nil ||
+		len(query.Targets) != 1 ||
+		query.GroupBy != nil ||
+		query.Having != nil ||
+		len(query.Windows) != 0 ||
+		query.Order != nil ||
+		query.Into != nil ||
+		len(query.Locking) != 0 ||
+		query.Bounds != nil ||
+		query.Distinct != nil ||
+		query.Set != nil {
 		return "", false
 	}
 	for _, label := range query.Labels {

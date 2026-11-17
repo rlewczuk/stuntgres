@@ -13,7 +13,16 @@ import (
 
 func validateGroupConstraint(view catalog.Read, proof plan.GroupDependency) error {
 	parent, ok := view.Relation(proof.Parent.Address)
-	if !ok || proof.Parent.Address.SubID != 0 || proof.Parent.Domain() != view.Domain() || proof.Parent.Epoch == 0 || proof.Parent.Epoch > view.Epoch() || proof.Constraint.ClassID != 2606 || proof.Constraint.ObjectID == 0 || proof.Constraint.SubID != 0 || len(proof.Attributes) == 0 || (parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation && parent.RelationKind != catalog.ForeignRelation) {
+	if !ok ||
+		proof.Parent.Address.SubID != 0 ||
+		proof.Parent.Domain() != view.Domain() ||
+		proof.Parent.Epoch == 0 ||
+		proof.Parent.Epoch > view.Epoch() ||
+		proof.Constraint.ClassID != 2606 ||
+		proof.Constraint.ObjectID == 0 ||
+		proof.Constraint.SubID != 0 ||
+		len(proof.Attributes) == 0 ||
+		(parent.RelationKind != catalog.TableRelation && parent.RelationKind != catalog.PartitionedRelation && parent.RelationKind != catalog.ForeignRelation) {
 		return fmt.Errorf("stuntgres: invalid grouping dependency parent")
 	}
 	for _, key := range parent.Constraints.Unique {
@@ -102,7 +111,11 @@ func validateGroupDependencyNode(view catalog.Read, definition *View, n *plan.Ag
 		if err := validateGroupConstraint(view, proof); err != nil {
 			return err
 		}
-		if proof.Frame != frame || frame == 0 || proof.Occurrence < 0 || proof.Occurrence >= len(definition.sources) || definition.sources[proof.Occurrence].Ref != proof.Parent {
+		if proof.Frame != frame ||
+			frame == 0 ||
+			proof.Occurrence < 0 ||
+			proof.Occurrence >= len(definition.sources) ||
+			definition.sources[proof.Occurrence].Ref != proof.Parent {
 			return fmt.Errorf("stuntgres: invalid grouping dependency occurrence")
 		}
 		for _, prior := range n.Dependencies[:i] {
@@ -139,7 +152,17 @@ func validateGroupDependencyNode(view catalog.Read, definition *View, n *plan.Ag
 			switch e := bound.(type) {
 			case plan.ColumnExpr:
 				physical := e.Slot - start
-				valid = e.Frame == frame && e.Scope == 1 && physical >= 0 && physical < len(attributes) && e.Origin.Domain() == proof.Parent.Domain() && e.Origin.Epoch == proof.Parent.Epoch && e.Origin.Address.ClassID == proof.Parent.Address.ClassID && e.Origin.Address.ObjectID == proof.Parent.Address.ObjectID && e.Origin.Address.SubID == attributes[physical] && physical < len(source.Schema()) && source.Schema()[physical].Usage == e.ResultUsage()
+				valid = e.Frame == frame &&
+					e.Scope == 1 &&
+					physical >= 0 &&
+					physical < len(attributes) &&
+					e.Origin.Domain() == proof.Parent.Domain() &&
+					e.Origin.Epoch == proof.Parent.Epoch &&
+					e.Origin.Address.ClassID == proof.Parent.Address.ClassID &&
+					e.Origin.Address.ObjectID == proof.Parent.Address.ObjectID &&
+					e.Origin.Address.SubID == attributes[physical] &&
+					physical < len(source.Schema()) &&
+					source.Schema()[physical].Usage == e.ResultUsage()
 			case plan.SystemAttributeExpr:
 				valid = e.Frame == frame && e.Scope == 1 && e.QueryOccurrence == proof.Occurrence+1 && e.Owner == proof.Parent && catalog.SystemAttributeName(e.SubID) != ""
 			case plan.RowExpr:

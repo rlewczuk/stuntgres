@@ -54,8 +54,13 @@ func (p *systemTimeProvider) Stage(stage Stage, e *catalog.Extension, owner auth
 		ObjectNamespace: e.TargetNamespace, Extension: e.Address(), ObjectRevision: revision,
 		ObjectName: "system_time", Signature: "2281", Result: 3310,
 		RoutineKind: catalog.FunctionRoutine, Owner: owner, Strict: true, Volatility: expr.Volatile,
-		Installed:      catalog.InstalledRoutineDeclaration{Parallel: 'u'},
-		Display:        catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: "tsm_system_time_handler", Binary: "$libdir/tsm_system_time", HasBinary: true},
+		Installed: catalog.InstalledRoutineDeclaration{Parallel: 'u'},
+		Display: catalog.RoutineDisplay{
+			Language:  catalog.CRoutineLanguage,
+			Source:    "tsm_system_time_handler",
+			Binary:    "$libdir/tsm_system_time",
+			HasBinary: true,
+		},
 		Implementation: p,
 	}
 	if stage.LookupName(catalog.DescriptorNameKey(procedure)) != (ids.ObjectAddress{}) {

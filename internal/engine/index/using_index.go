@@ -71,7 +71,12 @@ func UsingIndexEligibility(view catalog.Read, parent, index *catalog.Relation, r
 		if err != nil {
 			return nil, err
 		}
-		if !ok || key.Class.OID() != class.OID() || !key.Class.SameInferenceIdentity(class) || keyUsage.Collation.ID != usage.Collation.ID || key.Desc || key.NullsFirst {
+		if !ok ||
+			key.Class.OID() != class.OID() ||
+			!key.Class.SameInferenceIdentity(class) ||
+			keyUsage.Collation.ID != usage.Collation.ID ||
+			key.Desc ||
+			key.NullsFirst {
 			return fail("42809", fmt.Sprintf(`index "%s" column number %d does not have default sorting behavior`, name, i+1), true)
 		}
 	}
@@ -88,7 +93,16 @@ func UsingIndexEligibility(view catalog.Read, parent, index *catalog.Relation, r
 }
 
 func usingIndexCatalogDuplicate(parent *catalog.Relation, name string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_constraint_conrelid_contypid_conname_index"`, Detail: fmt.Sprintf("Key (conrelid, contypid, conname)=(%d, 0, %s) already exists.", parent.Address().ObjectID, name), Schema: "pg_catalog", Table: "pg_constraint", Constraint: "pg_constraint_conrelid_contypid_conname_index"}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "23505",
+		Message:             `duplicate key value violates unique constraint "pg_constraint_conrelid_contypid_conname_index"`,
+		Detail:              fmt.Sprintf("Key (conrelid, contypid, conname)=(%d, 0, %s) already exists.", parent.Address().ObjectID, name),
+		Schema:              "pg_catalog",
+		Table:               "pg_constraint",
+		Constraint:          "pg_constraint_conrelid_contypid_conname_index",
+	}
 }
 
 // UsingIndexStage is what attaching a prepared USING INDEX needs: the stage
@@ -137,14 +151,22 @@ func StageUsingIndex(h UsingIndexStage, parent *catalog.Relation, prepared *Usin
 // CREATE's inline UNIQUE/PK surface cannot represent included attributes.
 // Emit the actual backing index and attach it through the selected ALTER path.
 func UsingIndexDump(index *catalog.Relation) bool {
-	return index.SQLIndex != nil && index.SQLIndex.Constraint != nil && index.SQLIndex.Constraint.Kind == catalog.UniqueBackingKind && len(index.SQLIndex.Include) != 0
+	return index.SQLIndex != nil &&
+		index.SQLIndex.Constraint != nil &&
+		index.SQLIndex.Constraint.Kind == catalog.UniqueBackingKind &&
+		len(index.SQLIndex.Include) != 0
 }
 
 // CaptureUsingIndexes captures every ADD ... USING INDEX of actions before
 // any attachment changes an index's name or ownership; the stage already holds
 // the effective DROP and TYPE shape. An index a TYPE change affects is
 // reminted with a new identity first.
-func CaptureUsingIndexes(h Host, parent *catalog.Relation, actions []parser.AlterTableAction, transformations []ColumnTransformation) ([]UsingIndexAttachment, error) {
+func CaptureUsingIndexes(
+	h Host,
+	parent *catalog.Relation,
+	actions []parser.AlterTableAction,
+	transformations []ColumnTransformation,
+) ([]UsingIndexAttachment, error) {
 	var captured []UsingIndexAttachment
 	for _, action := range actions {
 		if action.Action != parser.AddUsingIndex {

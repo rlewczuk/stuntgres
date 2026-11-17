@@ -57,7 +57,14 @@ func captureInfoSQLSizing(in Input) ([][]sqltype.Value, error) {
 	character, characterOK := in.Catalog.LookupType(13246)
 	integer, integerOK := in.Catalog.LookupType(sqltype.Int4)
 	varchar, varcharOK := in.Catalog.LookupType(sqltype.VarChar)
-	if !cardinalOK || !characterOK || !integerOK || !varcharOK || !cardinal.IsDomain() || !character.IsDomain() || cardinal.BaseType() != integer || character.BaseType() != varchar {
+	if !cardinalOK ||
+		!characterOK ||
+		!integerOK ||
+		!varcharOK ||
+		!cardinal.IsDomain() ||
+		!character.IsDomain() ||
+		cardinal.BaseType() != integer ||
+		character.BaseType() != varchar {
 		return nil, fmt.Errorf("stuntgres: invalid sql_sizing domains")
 	}
 	for i, column := range in.Source.Columns {

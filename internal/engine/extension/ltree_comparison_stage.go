@@ -17,7 +17,21 @@ func (p *ltreeProvider) stageComparisons(stage Stage, ext *catalog.Extension, ow
 			return err
 		}
 		name, signature, result := LtreeComparisonDeclaration(i, typ.ID())
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[LtreeComparisonProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[LtreeComparisonProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name},
+			Implementation:  p,
+		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/ltree", true
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
@@ -31,7 +45,24 @@ func (p *ltreeProvider) stageComparisons(stage Stage, ext *catalog.Extension, ow
 		if err != nil {
 			return err
 		}
-		o := &catalog.Operator{ObjectAddress: ext.Members[LtreeComparisonOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Owner: owner, Left: ids.OID(typ.ID()), Right: ids.OID(typ.ID()), Result: 16, Function: ext.Members[LtreeComparisonProcedureStart+i].ObjectID, Commutator: ext.Members[LtreeComparisonOperatorStart+cubeCommutators[i]].ObjectID, Negator: ext.Members[LtreeComparisonOperatorStart+cubeNegators[i]].ObjectID, Restriction: cubeRestrictions[i], Join: cubeJoins[i], Hash: i == 0, Merge: i == 0}
+		o := &catalog.Operator{
+			ObjectAddress:   ext.Members[LtreeComparisonOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Owner:           owner,
+			Left:            ids.OID(typ.ID()),
+			Right:           ids.OID(typ.ID()),
+			Result:          16,
+			Function:        ext.Members[LtreeComparisonProcedureStart+i].ObjectID,
+			Commutator:      ext.Members[LtreeComparisonOperatorStart+cubeCommutators[i]].ObjectID,
+			Negator:         ext.Members[LtreeComparisonOperatorStart+cubeNegators[i]].ObjectID,
+			Restriction:     cubeRestrictions[i],
+			Join:            cubeJoins[i],
+			Hash:            i == 0,
+			Merge:           i == 0,
+		}
 		if err := stage.Create(o); err != nil {
 			return err
 		}
@@ -49,7 +80,15 @@ func (p *ltreeProvider) stageComparisons(stage Stage, ext *catalog.Extension, ow
 		if err != nil {
 			return err
 		}
-		family := &catalog.OperatorFamily{ObjectAddress: ext.Members[fs], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Method: method, Owner: owner}
+		family := &catalog.OperatorFamily{
+			ObjectAddress:   ext.Members[fs],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Method:          method,
+			Owner:           owner,
+		}
 		if err := stage.Create(family); err != nil {
 			return err
 		}
@@ -57,7 +96,18 @@ func (p *ltreeProvider) stageComparisons(stage Stage, ext *catalog.Extension, ow
 		if err != nil {
 			return err
 		}
-		class := &catalog.OperatorClass{ObjectAddress: ext.Members[cs], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Owner: owner, Method: method, Family: family.Address().ObjectID, InputType: ids.OID(typ.ID()), Default: true}
+		class := &catalog.OperatorClass{
+			ObjectAddress:   ext.Members[cs],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Owner:           owner,
+			Method:          method,
+			Family:          family.Address().ObjectID,
+			InputType:       ids.OID(typ.ID()),
+			Default:         true,
+		}
 		if err := stage.Create(class); err != nil {
 			return err
 		}
@@ -70,7 +120,18 @@ func (p *ltreeProvider) stageComparisons(stage Stage, ext *catalog.Extension, ow
 			if err != nil {
 				return err
 			}
-			m := &catalog.OperatorFamilyOperator{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID, ObjectID: oid}, ObjectRevision: revision, Family: class.Family, Left: class.InputType, Right: class.InputType, Operator: ext.Members[LtreeComparisonOperatorStart+op].ObjectID, Method: method, InternalOwner: class.Address(), Number: int16(i + 1), Purpose: 's'}
+			m := &catalog.OperatorFamilyOperator{
+				ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID, ObjectID: oid},
+				ObjectRevision: revision,
+				Family:         class.Family,
+				Left:           class.InputType,
+				Right:          class.InputType,
+				Operator:       ext.Members[LtreeComparisonOperatorStart+op].ObjectID,
+				Method:         method,
+				InternalOwner:  class.Address(),
+				Number:         int16(i + 1),
+				Purpose:        's',
+			}
 			if err := stage.Create(m); err != nil {
 				return err
 			}
@@ -84,7 +145,17 @@ func (p *ltreeProvider) stageComparisons(stage Stage, ext *catalog.Extension, ow
 			if err != nil {
 				return err
 			}
-			m := &catalog.OperatorFamilySupport{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID, ObjectID: oid}, ObjectRevision: revision, Family: class.Family, Left: class.InputType, Right: class.InputType, Function: ext.Members[LtreeComparisonProcedureStart+kind].ObjectID, InternalOwner: class.Address(), Number: int16(i + 1), CatalogVisible: true}
+			m := &catalog.OperatorFamilySupport{
+				ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID, ObjectID: oid},
+				ObjectRevision: revision,
+				Family:         class.Family,
+				Left:           class.InputType,
+				Right:          class.InputType,
+				Function:       ext.Members[LtreeComparisonProcedureStart+kind].ObjectID,
+				InternalOwner:  class.Address(),
+				Number:         int16(i + 1),
+				CatalogVisible: true,
+			}
 			if hash && i == 1 {
 				m.InternalOwner = ids.ObjectAddress{}
 			}

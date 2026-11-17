@@ -99,19 +99,47 @@ func LiteralWithACL(ctx context.Context, view catalog.Read, n plan.LiteralExpr, 
 	return LiteralWithACLAt(ctx, view, nil, n, aclOutput)
 }
 
-func LiteralWithACLAt(ctx context.Context, view catalog.Read, reader catalog.DefinitionReader, n plan.LiteralExpr, aclOutput sqltype.ACLItemFormatter) (string, error) {
+func LiteralWithACLAt(
+	ctx context.Context,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	n plan.LiteralExpr,
+	aclOutput sqltype.ACLItemFormatter,
+) (string, error) {
 	bounded, _ := ctx.Value(constructorBoundsKey{}).(bool)
 	return literalWithACLAt(ctx, view, reader, n, aclOutput, bounded)
 }
 
 // Bounded input authority addresses this value only. Domain unwrapping keeps
 // that address; container members always start without it.
-func literalWithACLAt(ctx context.Context, view catalog.Read, reader catalog.DefinitionReader, n plan.LiteralExpr, aclOutput sqltype.ACLItemFormatter, bounded bool) (string, error) {
+func literalWithACLAt(
+	ctx context.Context,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	n plan.LiteralExpr,
+	aclOutput sqltype.ACLItemFormatter,
+	bounded bool,
+) (string, error) {
 	u := n.ResultUsage()
 	if n.Value.Type() != u.Type {
 		return "", fmt.Errorf("stuntgres: invalid stored literal")
 	}
-	if u.Type.IsEnum() || u.Type.IsSeg() || u.Type.IsHstore() || u.Type.IsQueryInt() || u.Type.IsIntbigGkey() || (u.Type.IsLquery() || u.Type.IsLtree() || u.Type.IsLtxtquery()) || u.Type.IsCube() || u.Type.IsCitext() || u.Type.IsEan13() || u.Type.IsIsbn() || u.Type.IsIsbn13() || u.Type.IsIsmn() || u.Type.IsIsmn13() || u.Type.IsIssn() || u.Type.IsIssn13() || u.Type.IsUpc() {
+	if u.Type.IsEnum() ||
+		u.Type.IsSeg() ||
+		u.Type.IsHstore() ||
+		u.Type.IsQueryInt() ||
+		u.Type.IsIntbigGkey() ||
+		(u.Type.IsLquery() || u.Type.IsLtree() || u.Type.IsLtxtquery()) ||
+		u.Type.IsCube() ||
+		u.Type.IsCitext() ||
+		u.Type.IsEan13() ||
+		u.Type.IsIsbn() ||
+		u.Type.IsIsbn13() ||
+		u.Type.IsIsmn() ||
+		u.Type.IsIsmn13() ||
+		u.Type.IsIssn() ||
+		u.Type.IsIssn13() ||
+		u.Type.IsUpc() {
 		declaration, err := TypeDeclarationAt(view, reader, u)
 		if err != nil {
 			return "", err
@@ -141,10 +169,16 @@ func literalWithACLAt(ctx context.Context, view catalog.Read, reader catalog.Def
 		}
 		return "CAST(" + literal + " AS " + declaration + ")", nil
 	}
-	if containsCustomRange(u.Type) || ExactFloat4Dump(ctx) && NeedsFloat4RawReplay(n.Value) || n.Value.RequiresCircleConstructorReplay() && (u.Type.IsArray() || u.Type.IsComposite()) || u.Type.IsXMLArray() {
+	if containsCustomRange(u.Type) ||
+		ExactFloat4Dump(ctx) && NeedsFloat4RawReplay(n.Value) ||
+		n.Value.RequiresCircleConstructorReplay() && (u.Type.IsArray() || u.Type.IsComposite()) ||
+		u.Type.IsXMLArray() {
 		return constructorLiteral(ctx, view, reader, n, aclOutput, bounded)
 	}
-	if !n.Value.IsNull() && u.Type.ID() == sqltype.ACLItemArray && n.Value.ArrayRank() == 1 && n.Value.ArrayDimension(0) == (sqltype.ArrayDimension{Lower: 1, Length: 0}) {
+	if !n.Value.IsNull() &&
+		u.Type.ID() == sqltype.ACLItemArray &&
+		n.Value.ArrayRank() == 1 &&
+		n.Value.ArrayDimension(0) == (sqltype.ArrayDimension{Lower: 1, Length: 0}) {
 		return `pg_catalog.acldefault('c'::"char",0::oid)`, nil
 	}
 	// Composite text cannot reconstruct empty ACL shape.
@@ -184,7 +218,21 @@ func literalWithACLAt(ctx context.Context, view catalog.Read, reader catalog.Def
 		literal := "NULL"
 		if !n.Value.IsNull() {
 			output := DumpAliasOutput{Catalog: view}
-			text, err := u.Type.OutputWithEnvironment(ctx, n.Value, sqltype.OutputEnvironment{Regclass: ClassOutput{Catalog: view, definition: reader}, Regtype: output, Regcollation: output, Regnamespace: output, Regrole: RoleContextFormatter(ctx), Operator: DumpOperatorOutput{}, Regproc: RoutineOutput{Catalog: view, qualified: true}, RegTS: DumpTextSearchOutput{Catalog: view}, ACLItem: aclOutput})
+			text, err := u.Type.OutputWithEnvironment(
+				ctx,
+				n.Value,
+				sqltype.OutputEnvironment{
+					Regclass:     ClassOutput{Catalog: view, definition: reader},
+					Regtype:      output,
+					Regcollation: output,
+					Regnamespace: output,
+					Regrole:      RoleContextFormatter(ctx),
+					Operator:     DumpOperatorOutput{},
+					Regproc:      RoutineOutput{Catalog: view, qualified: true},
+					RegTS:        DumpTextSearchOutput{Catalog: view},
+					ACLItem:      aclOutput,
+				},
+			)
 			if err != nil {
 				return "", err
 			}
@@ -265,7 +313,15 @@ func ConstantLiteral(ctx context.Context, n plan.LiteralExpr) (string, error) {
 	literal, err := u.Type.SQLLiteral(ctx, n.Value)
 	// Captured typed geometry must retain its descriptor on every stored
 	// route, including source-AST view dumps that do not visit provider Render.
-	if err == nil && (u.Type.ID() == sqltype.Box || u.Type.ID() == sqltype.Circle || u.Type.ID() == sqltype.Path || u.Type.ID() == sqltype.Point || u.Type.ID() == sqltype.Line || u.Type.ID() == sqltype.Lseg || u.Type.ID() == sqltype.Polygon || sqltype.IsFTS(u.Type.ID())) {
+	if err == nil &&
+		(u.Type.ID() == sqltype.Box ||
+			u.Type.ID() == sqltype.Circle ||
+			u.Type.ID() == sqltype.Path ||
+			u.Type.ID() == sqltype.Point ||
+			u.Type.ID() == sqltype.Line ||
+			u.Type.ID() == sqltype.Lseg ||
+			u.Type.ID() == sqltype.Polygon ||
+			sqltype.IsFTS(u.Type.ID())) {
 		return "CAST(" + literal + " AS " + u.Type.SQLName() + ")", nil
 	}
 	if err == nil && (sqltype.IsOperatorAlias(u.Type.ID()) || sqltype.IsRegTS(u.Type.ID())) {

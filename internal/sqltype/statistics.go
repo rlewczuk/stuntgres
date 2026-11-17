@@ -53,7 +53,13 @@ func StatisticsValue(d *Descriptor, items []StatisticsItem) (Value, error) {
 	var out strings.Builder
 	out.WriteByte('{')
 	for i, item := range items {
-		if len(item.Attributes) < 2 || len(item.Attributes) > 8 || math.IsNaN(item.Value) || math.IsInf(item.Value, 0) || item.Value < 0 || d.id == PgDependencies && item.Value > 1 || d.id == PgNDistinct && item.Value > math.MaxInt32 {
+		if len(item.Attributes) < 2 ||
+			len(item.Attributes) > 8 ||
+			math.IsNaN(item.Value) ||
+			math.IsInf(item.Value, 0) ||
+			item.Value < 0 ||
+			d.id == PgDependencies && item.Value > 1 ||
+			d.id == PgNDistinct && item.Value > math.MaxInt32 {
 			return Value{}, fmt.Errorf("invalid statistics item")
 		}
 		for j, a := range item.Attributes {
@@ -132,7 +138,17 @@ func StatisticsMCVValue(d *Descriptor, data []byte) (Value, error) {
 		}
 		at := 14 + 4*dims + 20*i
 		count, size, aligned, length := int64(int32(u32(at))), int64(int32(u32(at+4))), int64(int32(u32(at+8))), int32(u32(at+12))
-		if count < 0 || count > 65535 || size < 0 || aligned < 0 || aligned%8 != 0 || length == 0 || length < -2 || data[at+16] > 1 || data[at+17] != 0 || data[at+18] != 0 || data[at+19] != 0 {
+		if count < 0 ||
+			count > 65535 ||
+			size < 0 ||
+			aligned < 0 ||
+			aligned%8 != 0 ||
+			length == 0 ||
+			length < -2 ||
+			data[at+16] > 1 ||
+			data[at+17] != 0 ||
+			data[at+18] != 0 ||
+			data[at+19] != 0 {
 			return invalid()
 		}
 		// REL_18_6 statext_mcv_serialize copies by-value data into items,

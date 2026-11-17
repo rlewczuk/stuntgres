@@ -107,7 +107,16 @@ func (*earthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 		return err
 	}
 	acl, synthetic := stage.CreationTypeACL(owner, ext.TargetNamespace)
-	domain := &catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}
+	domain := &catalog.Type{
+		SQLType:             typ,
+		ObjectNamespace:     ext.TargetNamespace,
+		Extension:           ext.Address(),
+		ObjectRevision:      revision,
+		Owner:               owner,
+		ACL:                 acl,
+		ACLSyntheticDefault: synthetic,
+		Array:               array.ID(),
+	}
 	if err := stage.EarthChecks(domain); err != nil {
 		return err
 	}
@@ -118,7 +127,17 @@ func (*earthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 	if err := stage.Create(domain); err != nil {
 		return err
 	}
-	if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     ext.TargetNamespace,
+			Extension:           ext.Address(),
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+			ACLSyntheticDefault: true,
+		},
+	); err != nil {
 		return err
 	}
 	return StockEarthdistance.stageRoutines(stage, ext, owner, typ)
@@ -138,7 +157,14 @@ func (p *earthdistanceProvider) validateRecipe(v catalog.Read, ext *catalog.Exte
 		return invalid()
 	}
 	a, ok := v.Type(ext.Members[1])
-	if !ok || a.Address().ObjectID != ids.OID(d.Array) || !a.SQLType.IsArray() || a.SQLType.Concrete() || a.SQLType.Element() != d.SQLType || a.Owner != d.Owner || a.Namespace() != d.Namespace() || a.Extension != ext.Address() {
+	if !ok ||
+		a.Address().ObjectID != ids.OID(d.Array) ||
+		!a.SQLType.IsArray() ||
+		a.SQLType.Concrete() ||
+		a.SQLType.Element() != d.SQLType ||
+		a.Owner != d.Owner ||
+		a.Namespace() != d.Namespace() ||
+		a.Extension != ext.Address() {
 		return invalid()
 	}
 	if err := validateEarthDomainChecks(d, cube.SQLType.Usage()); err != nil {
@@ -272,7 +298,11 @@ func earthdistanceProcedureIdentity(in identityInput) (procedureIdentity, bool) 
 		if !valid || dependencies != expected {
 			return id, false
 		}
-		id.name, id.signature, id.result, id.strict = op.Name(), earthRoutineSignature(op, earthID), earthRoutineResult(op, earthID, cubeID), op != sqltype.EarthRadiusOperation
+		id.name, id.signature, id.result, id.strict = op.Name(), earthRoutineSignature(op, earthID), earthRoutineResult(
+			op,
+			earthID,
+			cubeID,
+		), op != sqltype.EarthRadiusOperation
 	}
 	return id, true
 }

@@ -173,5 +173,9 @@ func (n WALResourceManagers) OpenSource(ctx expr.Context) (expr.SourceCursor, er
 	if err := n.Validate(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	return expr.SourceCursor{}, expr.ErrorAt("0A000", "pg_get_wal_resource_managers physical WAL resource manager registry is unsupported in embedded mode", parser.Position{})
+	return expr.SourceCursor{}, expr.ErrorAt(
+		"0A000",
+		"pg_get_wal_resource_managers physical WAL resource manager registry is unsupported in embedded mode",
+		parser.Position{},
+	)
 }

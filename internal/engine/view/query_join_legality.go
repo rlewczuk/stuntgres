@@ -141,7 +141,16 @@ func ValidateExpressionJoinExecution(c *exec.Context, expression expr.Expr, cata
 		if subquery.PresenceOnly {
 			ignored = project
 		}
-		if err := ValidateMarkedQueryJoin(&child, project, catalog, nil, plan.RowMark{}, false, ignored, analyze.QueryExecutionSourceReads(project, ignored)); err != nil {
+		if err := ValidateMarkedQueryJoin(
+			&child,
+			project,
+			catalog,
+			nil,
+			plan.RowMark{},
+			false,
+			ignored,
+			analyze.QueryExecutionSourceReads(project, ignored),
+		); err != nil {
 			return err
 		}
 		if err := admitRecipeGroupings(c, subquery.Membership); err != nil {
@@ -194,7 +203,16 @@ func ValidateExpressionJoinExecution(c *exec.Context, expression expr.Expr, cata
 	})
 	return failure
 }
-func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read, marks []plan.RowMark, inherited plan.RowMark, emptyInput bool, ignoredProject *plan.ProjectNode, reads map[int][]int32) error {
+func ValidateMarkedQueryJoin(
+	c *exec.Context,
+	node plan.Node,
+	view catalog.Read,
+	marks []plan.RowMark,
+	inherited plan.RowMark,
+	emptyInput bool,
+	ignoredProject *plan.ProjectNode,
+	reads map[int][]int32,
+) error {
 
 	if node == nil {
 		return nil
@@ -321,7 +339,14 @@ func ValidateMarkedQueryJoin(c *exec.Context, node plan.Node, view catalog.Read,
 					}
 					continue
 				}
-				if err := exec.InitializeQueryEqualityRoutine(c, key.EqualityRoutine, key.EqualityProcedure, key.EqualityRecipe, expr.InfoOf(key.Expression), exec.WindowEqualityInitialization); err != nil {
+				if err := exec.InitializeQueryEqualityRoutine(
+					c,
+					key.EqualityRoutine,
+					key.EqualityProcedure,
+					key.EqualityRecipe,
+					expr.InfoOf(key.Expression),
+					exec.WindowEqualityInitialization,
+				); err != nil {
 					return err
 				}
 			}
@@ -522,7 +547,14 @@ func admitQueryGroupings(c *exec.Context, groups []plan.Grouping, keys []expr.Ex
 			}
 			continue
 		}
-		if err := exec.InitializeQueryEqualityRoutine(c, group.Routine, group.Procedure, group.RoutineRecipe, group.Source, exec.GroupingEqualityInitialization); err != nil {
+		if err := exec.InitializeQueryEqualityRoutine(
+			c,
+			group.Routine,
+			group.Procedure,
+			group.RoutineRecipe,
+			group.Source,
+			exec.GroupingEqualityInitialization,
+		); err != nil {
 			return err
 		}
 		if err := exec.InitializeGroupingCallbacks(c, group); err != nil {
@@ -540,7 +572,14 @@ func admitRecipeGroupings(c *exec.Context, groups []plan.Grouping) error {
 			}
 			continue
 		}
-		if err := exec.InitializeQueryEqualityRoutine(c, group.Routine, group.Procedure, group.RoutineRecipe, group.Source, exec.GroupingEqualityInitialization); err != nil {
+		if err := exec.InitializeQueryEqualityRoutine(
+			c,
+			group.Routine,
+			group.Procedure,
+			group.RoutineRecipe,
+			group.Source,
+			exec.GroupingEqualityInitialization,
+		); err != nil {
 			return err
 		}
 		if err := exec.InitializeGroupingCallbacks(c, group); err != nil {

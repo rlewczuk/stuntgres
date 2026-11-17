@@ -15,7 +15,10 @@ func RangeDependencies(t *Type) []ids.ObjectAddress {
 	if !ok {
 		return nil
 	}
-	dependencies := []ids.ObjectAddress{{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.Subtype.Type.ID())}, {ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(d.Class.OID())}}
+	dependencies := []ids.ObjectAddress{
+		{ClassID: ids.TypeClassID, ObjectID: ids.OID(d.Subtype.Type.ID())},
+		{ClassID: ids.OperatorClassCatalogID, ObjectID: ids.OID(d.Class.OID())},
+	}
 	if d.Subtype.Collation.ID != 0 {
 		dependencies = append(dependencies, ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(d.Subtype.Collation.ID)})
 	}

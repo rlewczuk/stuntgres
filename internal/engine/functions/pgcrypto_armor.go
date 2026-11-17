@@ -123,7 +123,11 @@ func (n PgpArmorHeaders) AdvanceSource(ctx context.Context, evaluation expr.Cont
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pgp_armor_headers value-per-call authority")
 	}
-	body, err := evaluation.FunctionEnterRoutine(n.RoutineReference, n.RoutineRecipeReference, expr.RoutineBodyInputs{Count: 1, First: n.Arg.ResultUsage().Type, Occurrence: n.Occurrence, Source: n.Source})
+	body, err := evaluation.FunctionEnterRoutine(
+		n.RoutineReference,
+		n.RoutineRecipeReference,
+		expr.RoutineBodyInputs{Count: 1, First: n.Arg.ResultUsage().Type, Occurrence: n.Occurrence, Source: n.Source},
+	)
 	if err != nil {
 		cursor.Close()
 		return sqltype.Value{}, false, err

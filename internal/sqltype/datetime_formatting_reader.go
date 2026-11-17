@@ -14,7 +14,12 @@ func datetimeError(code, message, detail, hint string) error {
 }
 
 func datetimeCollationError(operation string) error {
-	return datetimeError("42P22", "could not determine which collation to use for "+operation+" function", "", "Use the COLLATE clause to set the collation explicitly.")
+	return datetimeError(
+		"42P22",
+		"could not determine which collation to use for "+operation+" function",
+		"",
+		"Use the COLLATE clause to set the collation explicitly.",
+	)
 }
 
 const datetimeFillHint = "If your source string is not fixed-width, try using the \"FM\" modifier."
@@ -24,7 +29,12 @@ func datetimeSet(destination *int, value int, node datetimeNode) error {
 		return nil
 	}
 	if *destination != 0 && *destination != value {
-		return datetimeError("22007", fmt.Sprintf("conflicting values for %q field in formatting string", node.key.word), "This value contradicts a previous setting for the same field type.", "")
+		return datetimeError(
+			"22007",
+			fmt.Sprintf("conflicting values for %q field in formatting string", node.key.word),
+			"This value contradicts a previous setting for the same field type.",
+			"",
+		)
 	}
 	*destination = value
 	return nil
@@ -45,7 +55,12 @@ func datetimeInteger(ctx context.Context, source string, position *int, width in
 	limit := len(source)
 	if !variable {
 		if len(source)-p < width {
-			return 0, 0, datetimeError("22007", fmt.Sprintf("source string too short for %q formatting field", node.key.word), fmt.Sprintf("Field requires %d characters, but only %d remain.", width, len(source)-p), datetimeFillHint)
+			return 0, 0, datetimeError(
+				"22007",
+				fmt.Sprintf("source string too short for %q formatting field", node.key.word),
+				fmt.Sprintf("Field requires %d characters, but only %d remain.", width, len(source)-p),
+				datetimeFillHint,
+			)
 		}
 		limit = p + width
 	}
@@ -66,16 +81,33 @@ func datetimeInteger(ctx context.Context, source string, position *int, width in
 		return 0, 0, datetimeError("22007", fmt.Sprintf("invalid value %q for %q", fragment, node.key.word), "Value must be an integer.", "")
 	}
 	if !variable && end-p < width {
-		return 0, 0, datetimeError("22007", fmt.Sprintf("invalid value %q for %q", fragment, node.key.word), fmt.Sprintf("Field requires %d characters, but only %d could be parsed.", width, end-p), datetimeFillHint)
+		return 0, 0, datetimeError(
+			"22007",
+			fmt.Sprintf("invalid value %q for %q", fragment, node.key.word),
+			fmt.Sprintf("Field requires %d characters, but only %d could be parsed.", width, end-p),
+			datetimeFillHint,
+		)
 	}
 	number, err := strconv.ParseInt(source[p:end], 10, 32)
 	if err != nil {
-		return 0, 0, datetimeError("22008", fmt.Sprintf("value for %q in source string is out of range", node.key.word), "Value must be in the range -2147483648 to 2147483647.", "")
+		return 0, 0, datetimeError(
+			"22008",
+			fmt.Sprintf("value for %q in source string is out of range", node.key.word),
+			"Value must be in the range -2147483648 to 2147483647.",
+			"",
+		)
 	}
 	*position = end
 	return int(number), end - initial, nil
 }
-func datetimeMatchName(ctx context.Context, source string, position *int, node datetimeNode, names []string, short, reverse, localized, conflict bool) (int, error) {
+func datetimeMatchName(
+	ctx context.Context,
+	source string,
+	position *int,
+	node datetimeNode,
+	names []string,
+	short, reverse, localized, conflict bool,
+) (int, error) {
 	if localized {
 		// PostgreSQL first searches the localized spelling exactly. Only an
 		// unsuccessful exact search demands its first case conversion, upper().
@@ -118,7 +150,12 @@ func datetimeMatchName(ctx context.Context, source string, position *int, node d
 			break
 		}
 	}
-	return 0, datetimeError("22007", fmt.Sprintf("invalid value %q for %q", fragment, node.key.word), "The given value did not match any of the allowed values for this field.", "")
+	return 0, datetimeError(
+		"22007",
+		fmt.Sprintf("invalid value %q for %q", fragment, node.key.word),
+		"The given value did not match any of the allowed values for this field.",
+		"",
+	)
 }
 func datetimePartialYear(y int) int {
 	switch {

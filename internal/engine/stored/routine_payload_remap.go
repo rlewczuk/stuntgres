@@ -16,11 +16,25 @@ import (
 
 // NewRoutineRemap shares mappings by original immutable payload identity, not
 // routine address. Declarations are stabilized before any body is rebound.
-func NewRoutineRemap(view catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, typ func(*sqltype.Descriptor) *sqltype.Descriptor, principal catalog.ProcedureRemapper, typesOnly bool) *catalog.RoutineRemap {
+func NewRoutineRemap(
+	view catalog.Read,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	principal catalog.ProcedureRemapper,
+	typesOnly bool,
+) *catalog.RoutineRemap {
 	return newRoutineRemap(view, mapping, typ, principal, typesOnly, nil, nil)
 }
 
-func newRoutineRemap(view catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, typ func(*sqltype.Descriptor) *sqltype.Descriptor, principal catalog.ProcedureRemapper, typesOnly bool, original func(*catalog.Procedure) error, refresh func(*catalog.Procedure, bool) error) *catalog.RoutineRemap {
+func newRoutineRemap(
+	view catalog.Read,
+	mapping map[ids.ObjectAddress]ids.ObjectAddress,
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor,
+	principal catalog.ProcedureRemapper,
+	typesOnly bool,
+	original func(*catalog.Procedure) error,
+	refresh func(*catalog.Procedure, bool) error,
+) *catalog.RoutineRemap {
 	collation := typedef.RemappedCollationCapabilities(view.State(), mapping)
 	if typ == nil {
 		typ = func(old *sqltype.Descriptor) *sqltype.Descriptor {

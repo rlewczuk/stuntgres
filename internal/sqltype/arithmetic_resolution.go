@@ -122,7 +122,9 @@ func resolveBinaryArithmetic(signatures []ArithmeticSignature, left, right *Desc
 		r = right.BaseType().ID()
 	}
 	for _, s := range signatures {
-		if left != nil && right != nil && s.Left == l && s.Right == r || left == nil && right != nil && s.Left == r && s.Right == r || right == nil && left != nil && s.Left == l && s.Right == l {
+		if left != nil && right != nil && s.Left == l && s.Right == r ||
+			left == nil && right != nil && s.Left == r && s.Right == r ||
+			right == nil && left != nil && s.Left == l && s.Right == l {
 			return s, nil
 		}
 	}

@@ -144,7 +144,13 @@ func (e FTS) Render() (expr.Rendering, error) {
 			if namespace == "" {
 				namespace = "pg_catalog"
 			}
-			spec.Replay.Pieces = []expr.Piece{expr.TextPiece("( OPERATOR("), expr.IdentifierPiece(namespace), expr.TextPiece(".!!) "), expr.ArgPiece(0), expr.TextPiece(" )")}
+			spec.Replay.Pieces = []expr.Piece{
+				expr.TextPiece("( OPERATOR("),
+				expr.IdentifierPiece(namespace),
+				expr.TextPiece(".!!) "),
+				expr.ArgPiece(0),
+				expr.TextPiece(" )"),
+			}
 			if namespace != "pg_catalog" {
 				spec.Pieces = spec.Replay.Pieces
 			}

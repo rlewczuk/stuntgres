@@ -55,7 +55,12 @@ func OperationSupported(wrapper catalog.ForeignDataWrapper, op catalog.ForeignMo
 
 // Metadata-only admission also runs for prepared CTE auxiliaries, before any
 // auxiliary executor can open a source or enter a provider transaction.
-func ModifyAdmission(view catalog.Read, relation *catalog.Relation, operation catalog.ForeignModifyOperation, restricted settings.RestrictedRelationKinds) error {
+func ModifyAdmission(
+	view catalog.Read,
+	relation *catalog.Relation,
+	operation catalog.ForeignModifyOperation,
+	restricted settings.RestrictedRelationKinds,
+) error {
 	handler, err := RelationHandler(view, relation, restricted)
 	if err != nil {
 		return err
@@ -110,7 +115,11 @@ func (m *Modification) End(ctx context.Context) error {
 	m.ended = true
 	if m.Copy {
 		if ender, ok := m.Source.Wrapper.(catalog.ForeignInsertEnder); ok {
-			m.endError = ender.EndForeignInsert(context.WithoutCancel(ctx), catalog.ForeignInsertRequest{ForeignRequest: exec.CopyForeignRequest(m.Request.ForeignRequest), Copy: true}, m.State)
+			m.endError = ender.EndForeignInsert(
+				context.WithoutCancel(ctx),
+				catalog.ForeignInsertRequest{ForeignRequest: exec.CopyForeignRequest(m.Request.ForeignRequest), Copy: true},
+				m.State,
+			)
 		}
 	} else if ender, ok := m.Source.Wrapper.(catalog.ForeignModifyEnder); ok {
 		m.endError = ender.EndForeignModify(context.WithoutCancel(ctx), m.CallbackRequest(), m.State)
@@ -141,7 +150,13 @@ func (m *Modification) Returned(ctx context.Context, row catalog.ForeignRow, rt 
 	return m.Source.ImportValues(ctx, row, nil, input, output, nil, nil)
 }
 
-func (m *Modification) InsertRows(ctx context.Context, rt WriteRuntime, rows [][]sqltype.Value, rowByRow bool, accept func([]sqltype.Value) error) (int64, error) {
+func (m *Modification) InsertRows(
+	ctx context.Context,
+	rt WriteRuntime,
+	rows [][]sqltype.Value,
+	rowByRow bool,
+	accept func([]sqltype.Value) error,
+) (int64, error) {
 	ctx = catalog.ExternalSQLExecutionContext(ctx, m.Request.ExternalSQL)
 	batch, hasBatch := m.Source.Wrapper.(catalog.ForeignBatchInserter)
 	sizer, hasSize := m.Source.Wrapper.(catalog.ForeignBatchSizer)
@@ -268,7 +283,11 @@ func PlanModification(ctx context.Context, source *exec.ForeignQuerySource, oper
 	if err := OperationSupported(source.Wrapper, operation, source.Request.Table); err != nil {
 		return nil, err
 	}
-	m := &Modification{Source: source, Request: catalog.ForeignModifyRequest{ForeignRequest: exec.CopyForeignRequest(source.Request), Operation: operation}, Copy: copying}
+	m := &Modification{
+		Source:  source,
+		Request: catalog.ForeignModifyRequest{ForeignRequest: exec.CopyForeignRequest(source.Request), Operation: operation},
+		Copy:    copying,
+	}
 	if operation != catalog.ForeignInsert {
 		provider, ok := source.Wrapper.(catalog.ForeignUpdateTargetProvider)
 		if !ok {

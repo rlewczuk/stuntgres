@@ -152,7 +152,14 @@ func (s *cubeScanner) list(ctx context.Context, dst []string, parens bool) (int,
 		}
 		saved := s.pos
 		token := s.token()
-		if token == "" || !(token[0] >= '0' && token[0] <= '9' || token[0] == '.' || token[0] == '+' || token[0] == '-' || strings.EqualFold(token, "NaN") || strings.EqualFold(token, "Inf") || strings.EqualFold(token, "Infinity")) {
+		if token == "" ||
+			!(token[0] >= '0' && token[0] <= '9' ||
+				token[0] == '.' ||
+				token[0] == '+' ||
+				token[0] == '-' ||
+				strings.EqualFold(token, "NaN") ||
+				strings.EqualFold(token, "Inf") ||
+				strings.EqualFold(token, "Infinity")) {
 			s.pos = saved
 			return 0, "", s.syntax()
 		}

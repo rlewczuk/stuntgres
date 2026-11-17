@@ -82,7 +82,15 @@ func boolean(option parser.DictionaryOption) (bool, error) {
 	return false, sqlstate.New("42601", option.Name.Text+" requires a Boolean value")
 }
 func parseOptions(s *parser.Subscription, h Host) (options, error) {
-	o := options{values: make(map[string]string), supplied: make(map[string]bool), connect: true, enabled: s.Action == "create", createSlot: s.Action == "create", copyData: true, refresh: true}
+	o := options{
+		values:     make(map[string]string),
+		supplied:   make(map[string]bool),
+		connect:    true,
+		enabled:    s.Action == "create",
+		createSlot: s.Action == "create",
+		copyData:   true,
+		refresh:    true,
+	}
 	// Exact names, not substrings of an inventory; decoded quoted identifiers
 	// may contain whitespace and must still identify a single supported option.
 	for _, option := range s.Options {

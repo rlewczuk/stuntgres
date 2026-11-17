@@ -53,7 +53,11 @@ func (s *dumpScript) dictionaryProviderReplays() ([]providerReplay, error) {
 		if !ok || !dictionary.Seeded() {
 			continue
 		}
-		if err := add(dictionary, providerKey{originalNS.Name(), dictionary.SeedName(), ""}, s.Catalog.CatalogOwner().Principals.Principal(authorization.BootstrapPrincipalID)); err != nil {
+		if err := add(
+			dictionary,
+			providerKey{originalNS.Name(), dictionary.SeedName(), ""},
+			s.Catalog.CatalogOwner().Principals.Principal(authorization.BootstrapPrincipalID),
+		); err != nil {
 			return nil, err
 		}
 	}

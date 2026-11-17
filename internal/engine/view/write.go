@@ -60,14 +60,32 @@ func viewWriteError(d *catalog.Relation, operation, reason string) error {
 	if operation == "delete" {
 		command = "DELETE"
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: fmt.Sprintf("cannot %s view %q", verb, d.Name()), Detail: reason, Hint: fmt.Sprintf("To enable %s the view, provide an INSTEAD OF %s trigger or an unconditional ON %s DO INSTEAD rule.", hint, command, command)}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "55000",
+		Message:             fmt.Sprintf("cannot %s view %q", verb, d.Name()),
+		Detail:              reason,
+		Hint: fmt.Sprintf(
+			"To enable %s the view, provide an INSTEAD OF %s trigger or an unconditional ON %s DO INSTEAD rule.",
+			hint,
+			command,
+			command,
+		),
+	}
 }
 func viewComputedWriteError(d *catalog.Relation, operation string, slot int) error {
 	verb := "update"
 	if operation == "insert" {
 		verb = "insert into"
 	}
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "0A000", Message: fmt.Sprintf("cannot %s column %q of view %q", verb, d.Columns[slot].Name, d.Name()), Detail: "View columns that are not columns of their base relation are not updatable."}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "0A000",
+		Message:             fmt.Sprintf("cannot %s column %q of view %q", verb, d.Columns[slot].Name, d.Name()),
+		Detail:              "View columns that are not columns of their base relation are not updatable.",
+	}
 }
 
 func StableViewSlot(source *catalog.Relation, leaf stored.ViewLeaf, frozen int) (int, error) {
@@ -82,7 +100,15 @@ func StableViewSlot(source *catalog.Relation, leaf stored.ViewLeaf, frozen int) 
 	return 0, ids.ErrCatalogReplaced
 }
 
-func BindViewWrite(owner *catalog.Owner, view catalog.Read, replica bool, restricted settings.RestrictedRelationKinds, b *analyze.Binding, stmt parser.Statement, consumed ...ids.ObjectRef) error {
+func BindViewWrite(
+	owner *catalog.Owner,
+	view catalog.Read,
+	replica bool,
+	restricted settings.RestrictedRelationKinds,
+	b *analyze.Binding,
+	stmt parser.Statement,
+	consumed ...ids.ObjectRef,
+) error {
 	if b.Relation == nil || b.Relation.RelationKind != catalog.ViewRelation {
 		return nil
 	}
@@ -335,7 +361,11 @@ func BindViewWrite(owner *catalog.Owner, view catalog.Read, replica bool, restri
 		ref = use
 	}
 	for _, rule := range stored.RulesOf(d) {
-		if rule.Mode().Fires(replica) && rule.Event() == stored.RuleEvent(stmt) && rule.Instead() && rule.Condition() == nil && (len(consumed) == 0 || consumed[0] != ref) {
+		if rule.Mode().Fires(replica) &&
+			rule.Event() == stored.RuleEvent(stmt) &&
+			rule.Instead() &&
+			rule.Condition() == nil &&
+			(len(consumed) == 0 || consumed[0] != ref) {
 			w.Checks = nil
 			break
 		}

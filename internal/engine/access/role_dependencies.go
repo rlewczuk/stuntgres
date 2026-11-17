@@ -53,7 +53,16 @@ func VisitDescriptorRoleDependencies(d catalog.Descriptor, yield func(authorizat
 	if relation, ok := d.(*catalog.Relation); ok {
 		for _, policy := range relation.Security.Policies {
 			for _, principal := range policy.Roles {
-				if !principal.Public && !yield(principal.Ref, RoleDependency{Address: ids.ObjectAddress{ClassID: ids.PolicyClassID, ObjectID: policy.OID}, Kind: 'r', PolicyTable: relation.Address(), PolicyName: policy.Name}) {
+				if !principal.Public &&
+					!yield(
+						principal.Ref,
+						RoleDependency{
+							Address:     ids.ObjectAddress{ClassID: ids.PolicyClassID, ObjectID: policy.OID},
+							Kind:        'r',
+							PolicyTable: relation.Address(),
+							PolicyName:  policy.Name,
+						},
+					) {
 					return true
 				}
 			}
@@ -89,7 +98,12 @@ func VisitDescriptorRoleDependencies(d catalog.Descriptor, yield func(authorizat
 	return false
 }
 
-func aclRoleReferences(address ids.ObjectAddress, owner authorization.PrincipalRef, acl authorization.ACLValue, yield func(authorization.PrincipalRef, RoleDependency) bool) bool {
+func aclRoleReferences(
+	address ids.ObjectAddress,
+	owner authorization.PrincipalRef,
+	acl authorization.ACLValue,
+	yield func(authorization.PrincipalRef, RoleDependency) bool,
+) bool {
 	for _, entry := range acl.Entries {
 		dependency := RoleDependency{Address: address, Kind: 'a'}
 		if entry.Grantor != owner && !yield(entry.Grantor, dependency) {
@@ -109,7 +123,11 @@ func DefaultACLRoleReferences(key catalog.DefaultACLKey, record *catalog.Default
 }
 
 // VisitDefaultRoleDependencies uses the record's real catalog address.
-func VisitDefaultRoleDependencies(key catalog.DefaultACLKey, record *catalog.DefaultACLRecord, yield func(authorization.PrincipalRef, RoleDependency) bool) bool {
+func VisitDefaultRoleDependencies(
+	key catalog.DefaultACLKey,
+	record *catalog.DefaultACLRecord,
+	yield func(authorization.PrincipalRef, RoleDependency) bool,
+) bool {
 	if record == nil {
 		return false
 	}

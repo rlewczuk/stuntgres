@@ -31,7 +31,13 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 			return err
 		}
 		if !available || catalog.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, recipe.name) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`type "%s" already exists`, recipe.name), Context: ltreeTypeContext(recipe.name)}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42710",
+				Message:             fmt.Sprintf(`type "%s" already exists`, recipe.name),
+				Context:             ltreeTypeContext(recipe.name),
+			}
 		}
 		ns := stage.Read().Get(ext.TargetNamespace).Name()
 		typ, err := recipe.constructor(sqltype.ID(ext.Members[recipe.slot].ObjectID), recipe.name, catalog.DependencyIdentifier(ns)+"."+recipe.name)
@@ -58,10 +64,30 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 			return err
 		}
 		acl, synthetic := stage.CreationTypeACL(owner, ext.TargetNamespace)
-		if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}); err != nil {
+		if err := stage.Create(
+			&catalog.Type{
+				SQLType:             typ,
+				ObjectNamespace:     ext.TargetNamespace,
+				Extension:           ext.Address(),
+				ObjectRevision:      revision,
+				Owner:               owner,
+				ACL:                 acl,
+				ACLSyntheticDefault: synthetic,
+				Array:               array.ID(),
+			},
+		); err != nil {
 			return err
 		}
-		if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+		if err := stage.Create(
+			&catalog.Type{
+				SQLType:             array,
+				ObjectNamespace:     ext.TargetNamespace,
+				ObjectRevision:      revision,
+				Owner:               owner,
+				ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+				ACLSyntheticDefault: true,
+			},
+		); err != nil {
 			return err
 		}
 		for i := range 2 {
@@ -73,7 +99,21 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 			if i == 1 {
 				name, signature, result = recipe.output, LquerySignature(typ.ID()), 2275
 			}
-			proc := &catalog.Procedure{ObjectAddress: ext.Members[recipe.slot+i+1], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [2]string{recipe.input, recipe.output}[i]}, Implementation: p}
+			proc := &catalog.Procedure{
+				ObjectAddress:   ext.Members[recipe.slot+i+1],
+				ObjectNamespace: ext.TargetNamespace,
+				Extension:       ext.Address(),
+				ObjectRevision:  revision,
+				ObjectName:      name,
+				Signature:       signature,
+				RoutineKind:     catalog.FunctionRoutine,
+				Owner:           owner,
+				Result:          result,
+				Volatility:      expr.Immutable,
+				Strict:          true,
+				Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: [2]string{recipe.input, recipe.output}[i]},
+				Implementation:  p,
+			}
 			proc.Display.Binary, proc.Display.HasBinary = "$libdir/ltree", true
 			if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 				err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
@@ -108,7 +148,21 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[LtreeArrayProcedureStart+index], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: recipe.name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.name, Binary: "$libdir/ltree", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[LtreeArrayProcedureStart+index],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      recipe.name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: recipe.name, Binary: "$libdir/ltree", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, recipe.name))
 		}
@@ -133,7 +187,18 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 		if err != nil {
 			return err
 		}
-		op := &catalog.Operator{ObjectAddress: ext.Members[LtreeArrayOperatorStart+index], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: recipe.operator, Owner: owner, Left: ids.OID(left.ID()), Right: ids.OID(right.ID()), Result: result, Function: ext.Members[LtreeArrayProcedureStart+index].ObjectID}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[LtreeArrayOperatorStart+index],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      recipe.operator,
+			Owner:           owner,
+			Left:            ids.OID(left.ID()),
+			Right:           ids.OID(right.ID()),
+			Result:          result,
+			Function:        ext.Members[LtreeArrayProcedureStart+index].ObjectID,
+		}
 		if index < int(sqltype.LtreeArrayFirstAncestor) {
 			op.Commutator = ext.Members[LtreeArrayOperatorStart+(index^1)].ObjectID
 			op.Restriction, op.Join = 5040, 5041

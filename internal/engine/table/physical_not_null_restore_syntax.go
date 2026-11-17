@@ -20,7 +20,9 @@ type PhysicalNotNullRepair struct {
 
 func physicalNotNullCleanupSQL(relation, column, primary string, keys []string) string {
 	attribute := func(name string) string {
-		return "(SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = " + dump.CommentLiteral(relation) + "::regclass AND attname = " + dump.CommentLiteral(name) + ")"
+		return "(SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid = " + dump.CommentLiteral(relation) + "::regclass AND attname = " + dump.CommentLiteral(
+			name,
+		) + ")"
 	}
 	keySQL := make([]string, len(keys))
 	for i, name := range keys {
@@ -28,7 +30,14 @@ func physicalNotNullCleanupSQL(relation, column, primary string, keys []string) 
 	}
 	guard := "NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = " + dump.CommentLiteral(relation) + "::regclass AND contype = 'p')"
 	if primary != "" {
-		guard = "EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = " + dump.CommentLiteral(relation) + "::regclass AND conname = " + dump.CommentLiteral(primary) + " AND contype = 'p' AND conkey = ARRAY[" + strings.Join(keySQL, ", ") + "])"
+		guard = "EXISTS (SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid = " + dump.CommentLiteral(
+			relation,
+		) + "::regclass AND conname = " + dump.CommentLiteral(
+			primary,
+		) + " AND contype = 'p' AND conkey = ARRAY[" + strings.Join(
+			keySQL,
+			", ",
+		) + "])"
 	}
 	return fmt.Sprintf("WITH target AS (SELECT nn.oid FROM pg_catalog.pg_constraint AS nn WHERE nn.conrelid = %s::regclass AND nn.contype = 'n' AND nn.conkey = ARRAY[%s] AND nn.conislocal = true AND nn.coninhcount = 0 AND nn.conparentid = 0 AND nn.convalidated = true AND nn.connoinherit = false AND %s AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend WHERE refclassid = 'pg_catalog.pg_constraint'::regclass AND refobjid = nn.oid)), removed_dependencies AS (DELETE FROM pg_catalog.pg_depend WHERE classid = 'pg_catalog.pg_constraint'::regclass AND objid IN (SELECT oid FROM target) RETURNING objid) DELETE FROM pg_catalog.pg_constraint WHERE oid IN (SELECT oid FROM target)", dump.CommentLiteral(relation), attribute(column), guard)
 }
@@ -95,7 +104,12 @@ func physicalExists(raw parser.Expr, negative bool) (*parser.Select, bool) {
 		raw = not.Left
 	}
 	exists, ok := raw.(parser.SubqueryExpr)
-	return exists.Query, ok && exists.Kind == parser.SubqueryExists && !exists.Negate && exists.Left == nil && len(exists.Operator.Parts) == 0 && exists.Query != nil
+	return exists.Query, ok &&
+		exists.Kind == parser.SubqueryExists &&
+		!exists.Negate &&
+		exists.Left == nil &&
+		len(exists.Operator.Parts) == 0 &&
+		exists.Query != nil
 }
 func physicalRegclassEquality(raw parser.Expr, text string, parts ...string) bool {
 	value, ok := physicalEquality(raw, parts...)
@@ -119,7 +133,12 @@ func physicalArray(raw parser.Expr, relation string) ([]string, bool) {
 }
 func physicalTargetMembership(raw parser.Expr, column string) bool {
 	member, ok := raw.(parser.SubqueryExpr)
-	if !ok || member.Kind != parser.SubqueryAny || member.Negate || len(member.Operator.Parts) != 1 || member.Operator.Parts[0].Text != "=" || !physicalColumn(member.Left, column) {
+	if !ok ||
+		member.Kind != parser.SubqueryAny ||
+		member.Negate ||
+		len(member.Operator.Parts) != 1 ||
+		member.Operator.Parts[0].Text != "=" ||
+		!physicalColumn(member.Left, column) {
 		return false
 	}
 	query := member.Query
@@ -130,7 +149,14 @@ func physicalTargetMembership(raw parser.Expr, column string) bool {
 	return ok && !table.Only && len(table.Name.Parts) == 1 && table.Name.Parts[0].Text == "target"
 }
 func physicalDelete(raw *parser.Delete, name string) bool {
-	return raw != nil && RestoreCatalogName(raw.Name, name) && !raw.Only && !raw.Star && raw.Alias.Text == "" && raw.Using == nil && raw.CurrentOf == nil && !raw.WithRecursive
+	return raw != nil &&
+		RestoreCatalogName(raw.Name, name) &&
+		!raw.Only &&
+		!raw.Star &&
+		raw.Alias.Text == "" &&
+		raw.Using == nil &&
+		raw.CurrentOf == nil &&
+		!raw.WithRecursive
 }
 
 // Recognize only the closed, data-modifying CTE emitted above. Its dependency
@@ -147,7 +173,13 @@ func RestorePhysicalNotNullSyntax(raw *parser.Delete) (PhysicalNotNullRepair, bo
 		}
 	}
 	dependencies, ok := raw.With[1].Query.(*parser.Delete)
-	if !ok || !physicalDelete(dependencies, "pg_depend") || len(dependencies.With) != 0 || dependencies.Returning == nil || len(dependencies.Returning.Targets) != 1 || len(dependencies.Returning.Aliases) != 0 || !physicalColumn(dependencies.Returning.Targets[0], "objid") {
+	if !ok ||
+		!physicalDelete(dependencies, "pg_depend") ||
+		len(dependencies.With) != 0 ||
+		dependencies.Returning == nil ||
+		len(dependencies.Returning.Targets) != 1 ||
+		len(dependencies.Returning.Aliases) != 0 ||
+		!physicalColumn(dependencies.Returning.Targets[0], "objid") {
 		return repair, false
 	}
 	for _, label := range dependencies.Returning.Labels {
@@ -189,7 +221,11 @@ func RestorePhysicalNotNullSyntax(raw *parser.Delete) (PhysicalNotNullRepair, bo
 		return repair, false
 	}
 	repair.Column = columns[0]
-	if !physicalBooleanEquality(terms[3], true, "nn", "conislocal") || !physicalIntegerEquality(terms[4], 0, "nn", "coninhcount") || !physicalIntegerEquality(terms[5], 0, "nn", "conparentid") || !physicalBooleanEquality(terms[6], true, "nn", "convalidated") || !physicalBooleanEquality(terms[7], false, "nn", "connoinherit") {
+	if !physicalBooleanEquality(terms[3], true, "nn", "conislocal") ||
+		!physicalIntegerEquality(terms[4], 0, "nn", "coninhcount") ||
+		!physicalIntegerEquality(terms[5], 0, "nn", "conparentid") ||
+		!physicalBooleanEquality(terms[6], true, "nn", "convalidated") ||
+		!physicalBooleanEquality(terms[7], false, "nn", "connoinherit") {
 		return repair, false
 	}
 	incoming, ok := physicalExists(terms[9], true)

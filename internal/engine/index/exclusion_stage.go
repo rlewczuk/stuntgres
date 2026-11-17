@@ -78,7 +78,18 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 		}
 		operator := name.Parts[len(name.Parts)-1].Text
 		if !visible {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42883", Message: fmt.Sprintf("operator does not exist: %s %s %s", usage.Type.DiagnosticName(), catalog.ObjectNameText(name), usage.Type.DiagnosticName()), Hint: "No operator matches the given name and argument types. You might need to add explicit type casts."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42883",
+				Message: fmt.Sprintf(
+					"operator does not exist: %s %s %s",
+					usage.Type.DiagnosticName(),
+					catalog.ObjectNameText(name),
+					usage.Type.DiagnosticName(),
+				),
+				Hint: "No operator matches the given name and argument types. You might need to add explicit type casts.",
+			}
 		}
 		operators[i], err = routine.BindExclusionOperator(h.StageRead(), usage, definition.Keys[i].Class, operator)
 		if err != nil {
@@ -169,13 +180,35 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 	if err != nil {
 		return err
 	}
-	c := catalog.ExclusionConstraint{OID: constraintOID, Name: name, Index: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: indexOID}, IsLocal: true, NoInherit: true, Operators: operators, Deferrable: raw.Deferrable, InitiallyDeferred: raw.InitiallyDeferred}
+	c := catalog.ExclusionConstraint{
+		OID:               constraintOID,
+		Name:              name,
+		Index:             ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: indexOID},
+		IsLocal:           true,
+		NoInherit:         true,
+		Operators:         operators,
+		Deferrable:        raw.Deferrable,
+		InitiallyDeferred: raw.InitiallyDeferred,
+	}
 	definition.Constraint = ExclusionBacking(&c)
 	definition.Exclusion = operators
 	if err := PartitionUniqueCoverage(h.StageRead(), parent, definition); err != nil {
 		return DefaultClassDiagnostic(h, auth, err)
 	}
-	backing := &catalog.Relation{ObjectAddress: c.Index, ObjectNamespace: parent.Namespace(), ObjectName: name, ObjectRevision: revision, Owner: parent.Owner, RelationKind: catalog.IndexRelation, SQLIndex: definition, Columns: columns, Attributes: attributes, Index: lookup, ColumnMeta: catalog.ColumnMetadata{HighWater: int32(len(attributes))}, StorageOptions: options}
+	backing := &catalog.Relation{
+		ObjectAddress:   c.Index,
+		ObjectNamespace: parent.Namespace(),
+		ObjectName:      name,
+		ObjectRevision:  revision,
+		Owner:           parent.Owner,
+		RelationKind:    catalog.IndexRelation,
+		SQLIndex:        definition,
+		Columns:         columns,
+		Attributes:      attributes,
+		Index:           lookup,
+		ColumnMeta:      catalog.ColumnMetadata{HighWater: int32(len(attributes))},
+		StorageOptions:  options,
+	}
 	if err := CopyColumnStorage(h.StageRead(), parent, backing); err != nil {
 		return err
 	}

@@ -138,7 +138,9 @@ func bindInsertInput(b *Binding, binder *Binder, auth Authority, s *parser.Inser
 				if _, generated := b.Relation.ColumnMeta.Generations[b.Relation.Attributes[b.Targets[j]]]; generated {
 					return GenerationWriteError(c.Name, false)
 				}
-				if identity, ok := b.Relation.ColumnMeta.Identities[b.Relation.Attributes[b.Targets[j]]]; ok && identity.Mode == parser.IdentityAlways && s.Override == parser.OverrideNone {
+				if identity, ok := b.Relation.ColumnMeta.Identities[b.Relation.Attributes[b.Targets[j]]]; ok &&
+					identity.Mode == parser.IdentityAlways &&
+					s.Override == parser.OverrideNone {
 					return sequence.IdentityInsertError(c.Name)
 				}
 				if literal, ok := v.(parser.LiteralExpr); ok && (literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue) {
@@ -174,7 +176,9 @@ func bindInsertInput(b *Binding, binder *Binder, auth Authority, s *parser.Inser
 			if _, generated := b.Relation.ColumnMeta.Generations[b.Relation.Attributes[b.Targets[j]]]; generated {
 				return GenerationWriteError(c.Name, false)
 			}
-			if identity, ok := b.Relation.ColumnMeta.Identities[b.Relation.Attributes[b.Targets[j]]]; ok && identity.Mode == parser.IdentityAlways && s.Override == parser.OverrideNone {
+			if identity, ok := b.Relation.ColumnMeta.Identities[b.Relation.Attributes[b.Targets[j]]]; ok &&
+				identity.Mode == parser.IdentityAlways &&
+				s.Override == parser.OverrideNone {
 				return sequence.IdentityInsertError(c.Name)
 			}
 			var plan expr.Expr
@@ -291,7 +295,12 @@ func BindInsertDefaults(owner *catalog.Owner, b *Binding, view catalog.Read, ove
 			b.Insert.DefaultOrigins[i] = origin
 		}
 		if identity, ok := b.Relation.ColumnMeta.Identities[attribute]; ok {
-			b.Insert.Defaults[i] = functions.SequenceCall{Info: expr.Info{Usage: b.Relation.Columns[i].Usage, Property: expr.Properties{Volatility: expr.Volatile}}, Name: "nextval", Ref: owner.Domain.Ref(view.Epoch(), identity.Sequence), Identity: true}
+			b.Insert.Defaults[i] = functions.SequenceCall{
+				Info:     expr.Info{Usage: b.Relation.Columns[i].Usage, Property: expr.Properties{Volatility: expr.Volatile}},
+				Name:     "nextval",
+				Ref:      owner.Domain.Ref(view.Epoch(), identity.Sequence),
+				Identity: true,
+			}
 		}
 	}
 	if override == parser.OverrideUser {

@@ -211,7 +211,16 @@ func preparePgTrgmSettings(source *SettingsStore, warn bool) (*SettingsStore, []
 		delete(out.Typed, name)
 		delete(out.Actions, name)
 		if warn {
-			warnings = append(warnings, &sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "42602", Message: fmt.Sprintf(`invalid configuration parameter name "%s", removing it`, name), Detail: `"pg_trgm" is now a reserved prefix.`})
+			warnings = append(
+				warnings,
+				&sqlstate.Error{
+					Severity:            "WARNING",
+					SeverityUnlocalized: "WARNING",
+					Code:                "42602",
+					Message:             fmt.Sprintf(`invalid configuration parameter name "%s", removing it`, name),
+					Detail:              `"pg_trgm" is now a reserved prefix.`,
+				},
+			)
 		}
 	}
 	return out, warnings
@@ -244,7 +253,13 @@ func promotePgTrgmOverride(d settings.Definition, old, fallback settingOverride,
 // The parent's current value is the child's original. Replay bottom-up before
 // installing this level's SET/LOCAL/SAVE; SET_LOCAL's masked SET is a genuine
 // assignment and must be checked even when hidden by a valid LOCAL value.
-func replayPgTrgmAction(d settings.Definition, old settingAction, current, fallback settingOverride, warnings *[]*sqlstate.Error, warn bool) (settingAction, settingOverride) {
+func replayPgTrgmAction(
+	d settings.Definition,
+	old settingAction,
+	current, fallback settingOverride,
+	warnings *[]*sqlstate.Error,
+	warn bool,
+) (settingAction, settingOverride) {
 	out := old
 	if old.previous != nil {
 		previous, original := replayPgTrgmAction(d, *old.previous, old.original, fallback, warnings, warn)

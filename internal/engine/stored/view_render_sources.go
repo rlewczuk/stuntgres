@@ -313,7 +313,13 @@ func (v *QueryRenderer) aliasFrom(from viewRenderFrom, ns analyze.ViewNamespace,
 }
 
 // Explicit aliases follow frozen slots through physical column compaction.
-func (v *QueryRenderer) presentationAlias(from viewRenderFrom, ns analyze.ViewNamespace, name string, columns []parser.Identifier, unqualified bool) viewRenderFrom {
+func (v *QueryRenderer) presentationAlias(
+	from viewRenderFrom,
+	ns analyze.ViewNamespace,
+	name string,
+	columns []parser.Identifier,
+	unqualified bool,
+) viewRenderFrom {
 	var labels []string
 	changed := false
 	if len(columns) != 0 {
@@ -454,7 +460,11 @@ func (v *QueryRenderer) fromSQL(ctx context.Context, catalog catalog.Read, item 
 					return viewRenderFrom{}, fmt.Errorf("stuntgres: missing rendered whole-row field")
 				}
 			}
-			v.wholeRows[plan.WholeRowSource{Namespace: from.namespace, Qualifier: position, Frame: namespace.Frame}] = viewRenderWholeRow{sql: from.wholeSQL + ".*", value: from.wholeSQL, names: names}
+			v.wholeRows[plan.WholeRowSource{Namespace: from.namespace, Qualifier: position, Frame: namespace.Frame}] = viewRenderWholeRow{
+				sql:   from.wholeSQL + ".*",
+				value: from.wholeSQL,
+				names: names,
+			}
 		}
 	}
 	return from, err
@@ -573,7 +583,13 @@ func (v *QueryRenderer) renderFromSQL(ctx context.Context, catalogView catalog.R
 	case *parser.FunctionTable:
 		return v.renderFunctionTableSQL(ctx, catalogView, n, ns, rangeName)
 	case *parser.FunctionFrom:
-		return v.renderFunctionTableSQL(ctx, catalogView, &parser.FunctionTable{Calls: n.Calls, Ordinality: n.Ordinality, Lateral: n.Lateral, RowsFrom: len(n.Calls) > 1, Pos: n.Pos}, ns, rangeName)
+		return v.renderFunctionTableSQL(
+			ctx,
+			catalogView,
+			&parser.FunctionTable{Calls: n.Calls, Ordinality: n.Ordinality, Lateral: n.Lateral, RowsFrom: len(n.Calls) > 1, Pos: n.Pos},
+			ns,
+			rangeName,
+		)
 	case *parser.DerivedQuery:
 		return v.renderDerivedQuerySQL(ctx, catalogView, n, ns, rangeName)
 	case *parser.ValuesQuery:

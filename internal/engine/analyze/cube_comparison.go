@@ -106,7 +106,12 @@ func (b *Binder) installedOrdering(usage sqltype.Usage, retain bool) (sqltype.Co
 	if !ok {
 		return sqltype.Comparison{}, nil, fmt.Errorf("stuntgres: missing installed ordering descriptor")
 	}
-	for _, address := range []ids.ObjectAddress{fact.Address(), {ClassID: ids.OperatorFamilyClassID, ObjectID: fact.Family}, {ClassID: ids.AccessMethodProcedureClassID, ObjectID: ids.OID(comparison.Support().Member)}, {ClassID: ids.ProcedureClassID, ObjectID: ids.OID(comparison.Support().Routine)}} {
+	for _, address := range []ids.ObjectAddress{
+		fact.Address(),
+		{ClassID: ids.OperatorFamilyClassID, ObjectID: fact.Family},
+		{ClassID: ids.AccessMethodProcedureClassID, ObjectID: ids.OID(comparison.Support().Member)},
+		{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(comparison.Support().Routine)},
+	} {
 		d := view.Get(address)
 		if d == nil {
 			return sqltype.Comparison{}, nil, fmt.Errorf("stuntgres: missing installed ordering dependency")

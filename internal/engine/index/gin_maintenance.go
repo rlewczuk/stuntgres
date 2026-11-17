@@ -313,7 +313,15 @@ func ReconcileGinJournal(stale, current *session.Journal) *session.Journal {
 	}
 	for address, prior := range x.Candidates {
 		next, ok := y.Candidates[address]
-		if !ok || prior == next || prior.Index != next.Index || prior.Storage != next.Storage || prior.Generation != next.Generation || prior.Ends != next.Ends || prior.Length != next.Length || !sameEntries(prior.Root, next.Root) || storage.GinPendingIncidences(next.Root.Gin) != 0 {
+		if !ok ||
+			prior == next ||
+			prior.Index != next.Index ||
+			prior.Storage != next.Storage ||
+			prior.Generation != next.Generation ||
+			prior.Ends != next.Ends ||
+			prior.Length != next.Length ||
+			!sameEntries(prior.Root, next.Root) ||
+			storage.GinPendingIncidences(next.Root.Gin) != 0 {
 			continue
 		}
 		if out == stale {

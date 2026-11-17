@@ -115,7 +115,12 @@ func CaptureUniqueReplay(view catalog.Read, raw *parser.AlterTable, table *catal
 			continue
 		}
 		child := index.PartitionDumpIndexBacking(view, idx.Address(), table.Address())
-		if child == nil || child.SQLIndex.Constraint != nil || child.SQLIndex.Predicate != nil || len(child.SQLIndex.Include) != 0 || child.SQLIndex.NullsNotDistinct != bound.NullsNotDistinct || len(child.SQLIndex.Keys) != len(bound.Attributes) {
+		if child == nil ||
+			child.SQLIndex.Constraint != nil ||
+			child.SQLIndex.Predicate != nil ||
+			len(child.SQLIndex.Include) != 0 ||
+			child.SQLIndex.NullsNotDistinct != bound.NullsNotDistinct ||
+			len(child.SQLIndex.Keys) != len(bound.Attributes) {
 			continue
 		}
 		match := true
@@ -173,7 +178,13 @@ func CaptureUniqueReplay(view catalog.Read, raw *parser.AlterTable, table *catal
 // captured replay r: the same syntax, an unchanged definition and every
 // captured descriptor current in view.
 func (r *UniqueReplay) Matches(view catalog.Read, raw *parser.AlterTable, table *catalog.Relation) bool {
-	if r.Target != table || r.Syntax != raw || raw.Only || raw.IfExists || len(raw.Actions) != 1 || raw.Actions[0].Action != parser.AddUnique || raw.Actions[0].Unique != r.Definition {
+	if r.Target != table ||
+		r.Syntax != raw ||
+		raw.Only ||
+		raw.IfExists ||
+		len(raw.Actions) != 1 ||
+		raw.Actions[0].Action != parser.AddUnique ||
+		raw.Actions[0].Unique != r.Definition {
 		return false
 	}
 	current := r.Definition
@@ -181,7 +192,11 @@ func (r *UniqueReplay) Matches(view catalog.Read, raw *parser.AlterTable, table 
 	if current.Deferrable != saved.Deferrable || current.InitiallyDeferred != saved.InitiallyDeferred {
 		return false
 	}
-	if current.Name != saved.Name || current.Primary != saved.Primary || current.NullsNotDistinct != saved.NullsNotDistinct || current.Pos != saved.Pos || !slices.Equal(current.Columns, saved.Columns) {
+	if current.Name != saved.Name ||
+		current.Primary != saved.Primary ||
+		current.NullsNotDistinct != saved.NullsNotDistinct ||
+		current.Pos != saved.Pos ||
+		!slices.Equal(current.Columns, saved.Columns) {
 		return false
 	}
 	for _, descriptor := range r.Descriptors {
@@ -202,7 +217,11 @@ func CaptureUsingIndexReplay(view catalog.Read, raw *parser.AlterTable, table *c
 	}
 	address := view.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: table.Namespace(), Name: raw.Actions[0].UsingIndex.Index.Text})
 	index, ok := view.Relation(address)
-	if ok && index.SQLIndex != nil && index.SQLIndex.Parent == table.Address() && index.SQLIndex.PartitionParent == (ids.ObjectAddress{}) && index.SQLIndex.Constraint == nil {
+	if ok &&
+		index.SQLIndex != nil &&
+		index.SQLIndex.Parent == table.Address() &&
+		index.SQLIndex.PartitionParent == (ids.ObjectAddress{}) &&
+		index.SQLIndex.Constraint == nil {
 		return &UsingIndexReplay{Target: table, Index: index, Syntax: raw}
 	}
 	return nil
@@ -214,5 +233,17 @@ func (r *UsingIndexReplay) Matches(view catalog.Read, raw *parser.AlterTable, ta
 	if r.Index == nil {
 		return false
 	}
-	return r.Syntax == raw && r.Target == table && table != nil && table.RelationKind == catalog.TableRelation && table.Partition == nil && table.Membership != nil && table.Inheritance == nil && view.Get(table.Address()) == table && view.Get(r.Index.Address()) == r.Index && len(raw.Actions) == 1 && raw.Actions[0].Action == parser.AddUsingIndex && raw.Actions[0].UsingIndex != nil && raw.Actions[0].UsingIndex.Index.Text == r.Index.Name()
+	return r.Syntax == raw &&
+		r.Target == table &&
+		table != nil &&
+		table.RelationKind == catalog.TableRelation &&
+		table.Partition == nil &&
+		table.Membership != nil &&
+		table.Inheritance == nil &&
+		view.Get(table.Address()) == table &&
+		view.Get(r.Index.Address()) == r.Index &&
+		len(raw.Actions) == 1 &&
+		raw.Actions[0].Action == parser.AddUsingIndex &&
+		raw.Actions[0].UsingIndex != nil &&
+		raw.Actions[0].UsingIndex.Index.Text == r.Index.Name()
 }

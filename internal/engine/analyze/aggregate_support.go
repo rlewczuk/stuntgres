@@ -17,7 +17,13 @@ import (
 // SelectAggregateSupport uses the ordinary callable shape and overload ranking,
 // but only declared inputs: support lookup never supplies defaults or expands a
 // variadic array. It does not bind a body, evaluate expressions, or infer params.
-func (b *Binder) SelectAggregateSupport(view catalog.Read, reader catalog.DefinitionReader, path NamespaceSelection, name parser.ObjectName, inputs []sqltype.Usage) (SQLCallable, error) {
+func (b *Binder) SelectAggregateSupport(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	path NamespaceSelection,
+	name parser.ObjectName,
+	inputs []sqltype.Usage,
+) (SQLCallable, error) {
 	raw := parser.FunctionExpr{Name: name, Args: make([]parser.Expr, len(inputs))}
 	operands := make([]ComparisonOperand, len(inputs))
 	names := make([]string, len(inputs))
@@ -103,7 +109,10 @@ func (b *Binder) SelectAggregateSupport(view catalog.Read, reader catalog.Defini
 					// but no variadic mode. Lookup evidence diagnoses that
 					// incompatibility; it does not install executable support.
 					if identity.ID == 3970 && identity.Signature == "2281,2276" {
-						return SQLCallable{}, sqlstate.New("42804", "function "+catalog.ObjectNameText(name)+`(internal, "any") must accept VARIADIC ANY to be used in this aggregate`)
+						return SQLCallable{}, sqlstate.New(
+							"42804",
+							"function "+catalog.ObjectNameText(name)+`(internal, "any") must accept VARIADIC ANY to be used in this aggregate`,
+						)
 					}
 				}
 			}

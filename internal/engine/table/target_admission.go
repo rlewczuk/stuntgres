@@ -75,7 +75,12 @@ func TargetAdmission(stmt parser.Statement, execute bool) (Target, bool, error) 
 		}
 		return target, true, nil
 	case *parser.AlterOwner:
-		if v.Kind == parser.AlterOwnerKindStatistics || v.Kind == parser.AlterOwnerKindType || v.Kind == parser.AlterOwnerKindDomain || v.Kind == parser.AlterOwnerKindDatabase || v.Kind == parser.AlterOwnerKindLargeObject || v.Kind == parser.AlterOwnerKindTablespace {
+		if v.Kind == parser.AlterOwnerKindStatistics ||
+			v.Kind == parser.AlterOwnerKindType ||
+			v.Kind == parser.AlterOwnerKindDomain ||
+			v.Kind == parser.AlterOwnerKindDatabase ||
+			v.Kind == parser.AlterOwnerKindLargeObject ||
+			v.Kind == parser.AlterOwnerKindTablespace {
 			return Target{}, false, nil
 		}
 		return Target{Name: v.Name, Mode: lock.AccessExclusive, OwnerOnly: true, Rename: true, IfExists: v.IfExists}, true, nil

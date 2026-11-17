@@ -32,7 +32,14 @@ type PositionedForeignKeyMode struct {
 }
 
 func (r ForeignKeyModeReplay) Validate() error {
-	if r.OwnerSchema == "" || r.OwnerTable == "" || r.Constraint == "" || r.Slot < 0 || r.Slot > 3 || len(r.Mode) != 1 || !catalog.TriggerMode(r.Mode[0]).Valid() || len(r.Seal) != sha256.Size*2 {
+	if r.OwnerSchema == "" ||
+		r.OwnerTable == "" ||
+		r.Constraint == "" ||
+		r.Slot < 0 ||
+		r.Slot > 3 ||
+		len(r.Mode) != 1 ||
+		!catalog.TriggerMode(r.Mode[0]).Valid() ||
+		len(r.Seal) != sha256.Size*2 {
 		return fmt.Errorf("stuntgres: invalid foreign-key trigger mode record")
 	}
 	for _, c := range r.Seal {
@@ -139,7 +146,11 @@ func ValidateForeignKeyModeFooter(script string, records []PositionedForeignKeyM
 		if r.Seal != seal {
 			return false, fmt.Errorf("stuntgres: inconsistent foreign-key snapshot seals")
 		}
-		if entry.Start < cursor || entry.End < entry.Start || entry.End > len(script) || entry.Start > 0 && script[entry.Start-1] != '\n' || !strings.HasPrefix(script[entry.Start:entry.End], "-- "+foreignKeyModeMarker+" ") {
+		if entry.Start < cursor ||
+			entry.End < entry.Start ||
+			entry.End > len(script) ||
+			entry.Start > 0 && script[entry.Start-1] != '\n' ||
+			!strings.HasPrefix(script[entry.Start:entry.End], "-- "+foreignKeyModeMarker+" ") {
 			return false, fmt.Errorf("stuntgres: invalid foreign-key snapshot footer position")
 		}
 		key := [3]string{r.OwnerSchema, r.OwnerTable, r.Constraint}

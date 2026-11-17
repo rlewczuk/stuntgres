@@ -23,7 +23,11 @@ import (
 // already-identical candidate descriptors), for the importing type traversal.
 // This candidate-only phase precedes CheckTemporaryDependencies so full policy
 // runtime manifests can certify exact retained codec generations.
-func RetainTemporaryBuiltinTypes(current catalog.Read, next *catalog.State, temporary map[ids.ObjectAddress]catalog.Descriptor) (bool, map[sqltype.ID]*sqltype.Descriptor) {
+func RetainTemporaryBuiltinTypes(
+	current catalog.Read,
+	next *catalog.State,
+	temporary map[ids.ObjectAddress]catalog.Descriptor,
+) (bool, map[sqltype.ID]*sqltype.Descriptor) {
 	typesChanged := false
 	retained := make(map[sqltype.ID]*sqltype.Descriptor)
 	var retainBuiltin func(*sqltype.Descriptor)

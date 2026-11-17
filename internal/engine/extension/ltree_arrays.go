@@ -51,7 +51,10 @@ func LtreeArrayProcedureName(name string) bool {
 }
 
 func ltreeMemberClass(slot int) ids.OID {
-	if slot >= LtreeHierarchyOperatorStart && slot < LtreeHierarchyMemberEnd || slot >= LtreePathOperatorStart && slot < LtreePathMemberEnd || slot >= LtreeLqueryOperatorStart && slot < LtreeLqueryMemberEnd || slot >= LtreeLtxtqueryOperatorStart && slot < LtreeMemberCount {
+	if slot >= LtreeHierarchyOperatorStart && slot < LtreeHierarchyMemberEnd ||
+		slot >= LtreePathOperatorStart && slot < LtreePathMemberEnd ||
+		slot >= LtreeLqueryOperatorStart && slot < LtreeLqueryMemberEnd ||
+		slot >= LtreeLtxtqueryOperatorStart && slot < LtreeMemberCount {
 		return ids.OperatorClassID
 	}
 	if slot < LtreeArrayProcedureStart && slot%3 == 0 {
@@ -169,7 +172,11 @@ func LtreeArrayProcedure(v catalog.Read, proc *catalog.Procedure) (sqltype.Ltree
 
 func validateLtreeArrayOperator(v catalog.Read, installation *catalog.Installation, index int) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid ltree array operator") }
-	if !installation.Valid() || installation.Implementation != StockLtree || len(installation.Members) != LtreeMemberCount || index < 0 || index >= len(ltreeArrayRecipes) {
+	if !installation.Valid() ||
+		installation.Implementation != StockLtree ||
+		len(installation.Members) != LtreeMemberCount ||
+		index < 0 ||
+		index >= len(ltreeArrayRecipes) {
 		return invalid()
 	}
 	recipe := ltreeArrayRecipes[index]
@@ -204,7 +211,16 @@ func validateLtreeArrayOperator(v catalog.Read, installation *catalog.Installati
 	if err := catalog.ValidateInstalledClassOrigin(v, op); err != nil {
 		return err
 	}
-	if op.Left != ids.OID(left.ID()) || op.Right != ids.OID(right.ID()) || op.Result != result || op.Function != installation.Members[LtreeArrayProcedureStart+index].ObjectID || op.Commutator != commutator || op.Negator != 0 || op.Restriction != restriction || op.Join != join || op.Hash || op.Merge {
+	if op.Left != ids.OID(left.ID()) ||
+		op.Right != ids.OID(right.ID()) ||
+		op.Result != result ||
+		op.Function != installation.Members[LtreeArrayProcedureStart+index].ObjectID ||
+		op.Commutator != commutator ||
+		op.Negator != 0 ||
+		op.Restriction != restriction ||
+		op.Join != join ||
+		op.Hash ||
+		op.Merge {
 		return invalid()
 	}
 	return nil

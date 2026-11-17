@@ -14,7 +14,12 @@ import (
 // OperatorFamilySeedDumpStatements uses the existing seed-staging section and
 // ordinary declaration graph. Stage all moving originals first, then final
 // family events restore names/schema/owner before their loose member events.
-func OperatorFamilySeedDumpStatements(ctx context.Context, view catalog.Read, roles authorization.Read, descriptors []catalog.Descriptor) ([]string, map[ids.OID]dump.Statement, error) {
+func OperatorFamilySeedDumpStatements(
+	ctx context.Context,
+	view catalog.Read,
+	roles authorization.Read,
+	descriptors []catalog.Descriptor,
+) ([]string, map[ids.OID]dump.Statement, error) {
 	namespace := view.Get(ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID})
 	if namespace == nil {
 		return nil, nil, fmt.Errorf("stuntgres: missing bootstrap family namespace")

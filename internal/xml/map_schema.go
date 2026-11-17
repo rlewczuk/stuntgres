@@ -247,7 +247,17 @@ func ConstructMappingSchema(ctx context.Context, s MappingSchema) (MappingSchema
 	top := row
 	if !s.Options.Forest {
 		top = table
-		m.append(ctx, `<xsd:complexType name="`, table, `">`, "\n  <xsd:sequence>\n", `    <xsd:element name="row" type="`, row, `" minOccurs="0" maxOccurs="unbounded"/>`, "\n  </xsd:sequence>\n</xsd:complexType>\n\n")
+		m.append(
+			ctx,
+			`<xsd:complexType name="`,
+			table,
+			`">`,
+			"\n  <xsd:sequence>\n",
+			`    <xsd:element name="row" type="`,
+			row,
+			`" minOccurs="0" maxOccurs="unbounded"/>`,
+			"\n  </xsd:sequence>\n</xsd:complexType>\n\n",
+		)
 	}
 	m.append(ctx, `<xsd:element name="`, root, `" type="`, top, `"/>`, "\n\n</xsd:schema>")
 	if m.err != nil {
@@ -284,7 +294,18 @@ func (m *RowMapping) schemaType(ctx context.Context, t MappingSchemaType, hex bo
 		m.append(ctx, `  <xsd:restriction base="xsd:`, base, `">`, "\n  </xsd:restriction>\n")
 	case MappingNumeric:
 		if t.Name.Typmod >= 0 {
-			m.append(ctx, "  <xsd:restriction base=\"xsd:decimal\">\n", `    <xsd:totalDigits value="`, strconv.Itoa(int((t.Name.Typmod-4)>>16)&65535), `"/>`, "\n", `    <xsd:fractionDigits value="`, strconv.Itoa(int(t.Name.Typmod-4)&65535), `"/>`, "\n  </xsd:restriction>\n")
+			m.append(
+				ctx,
+				"  <xsd:restriction base=\"xsd:decimal\">\n",
+				`    <xsd:totalDigits value="`,
+				strconv.Itoa(int((t.Name.Typmod-4)>>16)&65535),
+				`"/>`,
+				"\n",
+				`    <xsd:fractionDigits value="`,
+				strconv.Itoa(int(t.Name.Typmod-4)&65535),
+				`"/>`,
+				"\n  </xsd:restriction>\n",
+			)
 		}
 	case MappingSmallint, MappingInteger, MappingBigint:
 		base, hi, lo := "int", "2147483647", "-2147483648"
@@ -294,7 +315,21 @@ func (m *RowMapping) schemaType(ctx context.Context, t MappingSchemaType, hex bo
 		if t.Name.Kind == MappingBigint {
 			base, hi, lo = "long", "9223372036854775807", "-9223372036854775808"
 		}
-		m.append(ctx, `  <xsd:restriction base="xsd:`, base, `">`, "\n", `    <xsd:maxInclusive value="`, hi, `"/>`, "\n", `    <xsd:minInclusive value="`, lo, `"/>`, "\n  </xsd:restriction>\n")
+		m.append(
+			ctx,
+			`  <xsd:restriction base="xsd:`,
+			base,
+			`">`,
+			"\n",
+			`    <xsd:maxInclusive value="`,
+			hi,
+			`"/>`,
+			"\n",
+			`    <xsd:minInclusive value="`,
+			lo,
+			`"/>`,
+			"\n  </xsd:restriction>\n",
+		)
 	case MappingReal, MappingDouble, MappingBoolean:
 		base := "float"
 		if t.Name.Kind == MappingDouble {

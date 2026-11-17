@@ -19,7 +19,14 @@ func foreignSlot(usage sqltype.Usage, id int) (catalog.ForeignQuerySlot, bool) {
 	default:
 		return catalog.ForeignQuerySlot{}, false
 	}
-	return catalog.ForeignQuerySlot{ID: id, TypeName: usage.Type.Name(), TypeOID: uint32(usage.Type.ID()), TypeModifier: usage.Typmod, CollationOID: usage.Collation.ID, Nullable: true}, true
+	return catalog.ForeignQuerySlot{
+		ID:           id,
+		TypeName:     usage.Type.Name(),
+		TypeOID:      uint32(usage.Type.ID()),
+		TypeModifier: usage.Typmod,
+		CollationOID: usage.Collation.ID,
+		Nullable:     true,
+	}, true
 }
 
 func foreignComparable(e expr.Expr) bool {
@@ -27,7 +34,12 @@ func foreignComparable(e expr.Expr) bool {
 	return u.Type != nil && (u.Type.ID() != sqltype.Text || u.Collation.ID == 950 && u.Collation.Valid())
 }
 
-func foreignExpression(ctx context.Context, input ForeignPlanningInput, e expr.Expr, width int) (out catalog.ForeignQueryExpression, eligible bool, failure error) {
+func foreignExpression(
+	ctx context.Context,
+	input ForeignPlanningInput,
+	e expr.Expr,
+	width int,
+) (out catalog.ForeignQueryExpression, eligible bool, failure error) {
 	var childError error
 	defer func() {
 		if childError != nil {
@@ -39,7 +51,11 @@ func foreignExpression(ctx context.Context, input ForeignPlanningInput, e expr.E
 		return out, false, nil
 	}
 	info := expr.InfoOf(e)
-	if info.Property.Volatility != expr.Immutable && !(info.Property.Volatility == expr.Stable && info.Property.ParameterDependent) || info.Property.DomainDependent || info.Property.RuntimeDomainConversion || info.CollationConflict || info.RoutineRecipeReference != nil {
+	if info.Property.Volatility != expr.Immutable && !(info.Property.Volatility == expr.Stable && info.Property.ParameterDependent) ||
+		info.Property.DomainDependent ||
+		info.Property.RuntimeDomainConversion ||
+		info.CollationConflict ||
+		info.RoutineRecipeReference != nil {
 		return out, false, nil
 	}
 	typ, ok := foreignSlot(e.ResultUsage(), 0)
@@ -84,7 +100,15 @@ func foreignExpression(ctx context.Context, input ForeignPlanningInput, e expr.E
 		out.Kind, out.Parameter = "parameter", n.Number
 	case plan.ComparisonExpr:
 		procedure, valid := info.RoutineReference.(*catalog.Procedure)
-		if n.Namespace != "" && n.Namespace != "pg_catalog" || !valid || procedure.Builtin == nil || procedure.Builtin.Identity.Namespace != 11 || procedure.Builtin.Identity.ID != procedure.Address().ObjectID || procedure.Builtin.Volatility != expr.Immutable || procedure.Volatility != expr.Immutable || !foreignComparable(n.Left) || !foreignComparable(n.Right) {
+		if n.Namespace != "" && n.Namespace != "pg_catalog" ||
+			!valid ||
+			procedure.Builtin == nil ||
+			procedure.Builtin.Identity.Namespace != 11 ||
+			procedure.Builtin.Identity.ID != procedure.Address().ObjectID ||
+			procedure.Builtin.Volatility != expr.Immutable ||
+			procedure.Volatility != expr.Immutable ||
+			!foreignComparable(n.Left) ||
+			!foreignComparable(n.Right) {
 			return out, false, nil
 		}
 		switch n.Operator {

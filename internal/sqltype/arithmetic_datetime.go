@@ -52,7 +52,8 @@ func arithmeticDateMidnight(a Value) (int64, error) {
 func (p Arithmetic) datetimeBinary(ctx context.Context, a, b Value, input InputEnvironment) (Value, error) {
 	l, r := a.typ.id, b.typ.id
 	// Normalize only released commutations, never subtraction or division.
-	if p.operator == ArithmeticAdd && (l == Int4 || l == Time && r == Date || l == Timetz && r == Date || l == Interval && r != Interval) || p.operator == ArithmeticMultiply && l == Float8 {
+	if p.operator == ArithmeticAdd && (l == Int4 || l == Time && r == Date || l == Timetz && r == Date || l == Interval && r != Interval) ||
+		p.operator == ArithmeticMultiply && l == Float8 {
 		a, b = b, a
 		l, r = r, l
 	}

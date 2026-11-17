@@ -18,11 +18,61 @@ func capturePGTrigger(in Input) ([][]sqltype.Value, error) {
 	}
 	view, source, ref := in.Catalog, in.Source, in.Ref
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.TriggerClassID}
-	if view.CatalogOwner() == nil || view.State() == nil || in.CatalogOwner != view.CatalogOwner() || source == nil || source.Address() != address || ref.Domain() != view.CatalogOwner().Domain || ref.Epoch != view.Epoch() || ref.Address != address || view.Get(address) != source || len(source.Columns) != 19 || in.Runtime == nil {
+	if view.CatalogOwner() == nil ||
+		view.State() == nil ||
+		in.CatalogOwner != view.CatalogOwner() ||
+		source == nil ||
+		source.Address() != address ||
+		ref.Domain() != view.CatalogOwner().Domain ||
+		ref.Epoch != view.Epoch() ||
+		ref.Address != address ||
+		view.Get(address) != source ||
+		len(source.Columns) != 19 ||
+		in.Runtime == nil {
 		return nil, fmt.Errorf("stuntgres: foreign trigger source authority")
 	}
-	names := [...]string{"oid", "tgrelid", "tgparentid", "tgname", "tgfoid", "tgtype", "tgenabled", "tgisinternal", "tgconstrrelid", "tgconstrindid", "tgconstraint", "tgdeferrable", "tginitdeferred", "tgnargs", "tgattr", "tgargs", "tgqual", "tgoldtable", "tgnewtable"}
-	for i, id := range [...]sqltype.ID{sqltype.Oid, sqltype.Oid, sqltype.Oid, sqltype.Name, sqltype.Oid, sqltype.Int2, sqltype.Char, sqltype.Bool, sqltype.Oid, sqltype.Oid, sqltype.Oid, sqltype.Bool, sqltype.Bool, sqltype.Int2, sqltype.Int2Vector, sqltype.Bytea, sqltype.PgNodeTree, sqltype.Name, sqltype.Name} {
+	names := [...]string{
+		"oid",
+		"tgrelid",
+		"tgparentid",
+		"tgname",
+		"tgfoid",
+		"tgtype",
+		"tgenabled",
+		"tgisinternal",
+		"tgconstrrelid",
+		"tgconstrindid",
+		"tgconstraint",
+		"tgdeferrable",
+		"tginitdeferred",
+		"tgnargs",
+		"tgattr",
+		"tgargs",
+		"tgqual",
+		"tgoldtable",
+		"tgnewtable",
+	}
+	for i, id := range [...]sqltype.ID{
+		sqltype.Oid,
+		sqltype.Oid,
+		sqltype.Oid,
+		sqltype.Name,
+		sqltype.Oid,
+		sqltype.Int2,
+		sqltype.Char,
+		sqltype.Bool,
+		sqltype.Oid,
+		sqltype.Oid,
+		sqltype.Oid,
+		sqltype.Bool,
+		sqltype.Bool,
+		sqltype.Int2,
+		sqltype.Int2Vector,
+		sqltype.Bytea,
+		sqltype.PgNodeTree,
+		sqltype.Name,
+		sqltype.Name,
+	} {
 		typ, ok := view.LookupType(id)
 		if !ok || typ != source.Columns[i].Usage.Type || source.Columns[i].Name != names[i] || source.Columns[i].Nullable != (i >= 16) {
 			return nil, fmt.Errorf("stuntgres: invalid trigger source column")
@@ -41,7 +91,13 @@ func capturePGTrigger(in Input) ([][]sqltype.Value, error) {
 			if err := in.Context.Err(); err != nil {
 				return err
 			}
-			if f.OID == 0 || seen[f.OID] || f.Relation != relation.Address().ObjectID || f.Function == 0 || f.Name == "" || len(f.Arguments) > math.MaxInt16 || f.Qual.Type() != source.Columns[16].Usage.Type {
+			if f.OID == 0 ||
+				seen[f.OID] ||
+				f.Relation != relation.Address().ObjectID ||
+				f.Function == 0 ||
+				f.Name == "" ||
+				len(f.Arguments) > math.MaxInt16 ||
+				f.Qual.Type() != source.Columns[16].Usage.Type {
 				return fmt.Errorf("stuntgres: malformed trigger definition")
 			}
 			seen[f.OID] = true
@@ -148,7 +204,15 @@ func foreignKeyTriggerRow(in Input, fact catalog.ForeignKeyTriggerFact) ([]sqlty
 	for _, cell := range [...]struct {
 		index int
 		oid   ids.OID
-	}{{0, fact.OID}, {1, fact.Relation.ObjectID}, {2, 0}, {4, attributes.Function}, {8, attributes.Opposite.ObjectID}, {9, constraint.Index.ObjectID}, {10, constraint.OID}} {
+	}{
+		{0, fact.OID},
+		{1, fact.Relation.ObjectID},
+		{2, 0},
+		{4, attributes.Function},
+		{8, attributes.Opposite.ObjectID},
+		{9, constraint.Index.ObjectID},
+		{10, constraint.OID},
+	} {
 		value, err := sqltype.OIDValue(in.Source.Columns[cell.index].Usage.Type, uint32(cell.oid))
 		if err != nil {
 			return nil, err

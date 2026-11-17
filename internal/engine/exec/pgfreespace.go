@@ -301,12 +301,21 @@ func (c *Context) freespaceSeriesStop(n plan.InstalledPgFreespaceExpr, relation 
 	return end, false, err
 }
 
-func (c *Context) AdvancePgFreespace(n plan.InstalledPgFreespaceExpr, ctx context.Context, cursor *expr.SourceCursor) (value sqltype.Value, present bool, err error) {
+func (c *Context) AdvancePgFreespace(
+	n plan.InstalledPgFreespaceExpr,
+	ctx context.Context,
+	cursor *expr.SourceCursor,
+) (value sqltype.Value, present bool, err error) {
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted || !n.Kind.Set() || cursor.State == nil {
 		return cursor.Next(ctx)
 	}
 	state, ok := cursor.State.(*pgFreespaceSource)
-	if !ok || state.procedure != n.Procedure || state.reference != n.Ref || state.occurrence != n.Occurrence || state.source != n.Source || cursor.Type != n.Usage.Type {
+	if !ok ||
+		state.procedure != n.Procedure ||
+		state.reference != n.Ref ||
+		state.occurrence != n.Occurrence ||
+		state.source != n.Source ||
+		cursor.Type != n.Usage.Type {
 		cursor.Close()
 		return value, false, fmt.Errorf("stuntgres: invalid pg_freespace source state")
 	}

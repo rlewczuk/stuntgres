@@ -14,7 +14,13 @@ import (
 	"stuntgres/internal/parser"
 )
 
-func ruleSourceColumnSQL(view catalog.Read, root plan.Node, slot int, action ruleRendering, expression func(plan.Node, expr.Expr) (string, error)) (string, error) {
+func ruleSourceColumnSQL(
+	view catalog.Read,
+	root plan.Node,
+	slot int,
+	action ruleRendering,
+	expression func(plan.Node, expr.Expr) (string, error),
+) (string, error) {
 	if root == nil || slot < 0 || slot >= len(root.Schema()) {
 		return "", fmt.Errorf("stuntgres: invalid rule source slot")
 	}

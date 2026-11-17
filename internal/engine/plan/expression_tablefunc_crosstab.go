@@ -60,7 +60,12 @@ func (n InstalledTablefuncCrosstabExpr) SameSourceOccurrence(other expr.Expr) bo
 }
 func (n InstalledTablefuncCrosstabExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr) bool, definition bool) bool {
 	o, ok := other.(InstalledTablefuncCrosstabExpr)
-	if !ok || n.Categories != o.Categories || n.Ref != o.Ref || n.Procedure != o.Procedure || !sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) || len(n.Args) != len(o.Args) {
+	if !ok ||
+		n.Categories != o.Categories ||
+		n.Ref != o.Ref ||
+		n.Procedure != o.Procedure ||
+		!sqltype.SameRecordUsage(n.ResultUsage(), o.ResultUsage()) ||
+		len(n.Args) != len(o.Args) {
 		return false
 	}
 	for i, arg := range n.Args {

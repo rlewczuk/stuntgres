@@ -222,7 +222,21 @@ retryPair:
 				if rows != p.owner {
 					pending = &p.owner.WriteBatch
 				}
-				if err := appendMergeAction(h, b, rows, pending, evaluation, p.schema, p.unique, arm, old, candidate.Deletion, projected, p.accepted, &p.excluded); err != nil {
+				if err := appendMergeAction(
+					h,
+					b,
+					rows,
+					pending,
+					evaluation,
+					p.schema,
+					p.unique,
+					arm,
+					old,
+					candidate.Deletion,
+					projected,
+					p.accepted,
+					&p.excluded,
+				); err != nil {
 					if errors.Is(err, ErrTupleRecheck) {
 						late = true
 						continue retryPair

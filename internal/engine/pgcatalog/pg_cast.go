@@ -34,7 +34,17 @@ func capturePGCast(in Input) ([][]sqltype.Value, error) {
 	}
 	for _, descriptor := range catalog.Descriptors() {
 		if d, ok := descriptor.(*catalogdata.Cast); ok {
-			facts = append(facts, sqltype.CastMetadata{OID: uint32(d.OID), Source: d.Source, Target: d.Target, Function: uint32(d.Function.ObjectID), Context: d.Context[0], Method: d.Method[0]})
+			facts = append(
+				facts,
+				sqltype.CastMetadata{
+					OID:      uint32(d.OID),
+					Source:   d.Source,
+					Target:   d.Target,
+					Function: uint32(d.Function.ObjectID),
+					Context:  d.Context[0],
+					Method:   d.Method[0],
+				},
+			)
 		}
 	}
 	count = len(facts)

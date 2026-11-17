@@ -13,7 +13,15 @@ import (
 // Replacement performs the actual rebuild in admitted owner repair, before the
 // target lock. Locked remint and domain transport may only reown a proven exact
 // slot vector; they never evaluate expressions or reuse remapped range ordinals.
-func (snapshot *Snapshot) transportBrinRoot(ctx context.Context, view catalog.Read, source SnapshotSource, parent, index *catalog.Relation, store *storage.Relation, selected map[RowIdentity]int, collation typedef.CollationRemapper) (*storage.IndexRoot, error) {
+func (snapshot *Snapshot) transportBrinRoot(
+	ctx context.Context,
+	view catalog.Read,
+	source SnapshotSource,
+	parent, index *catalog.Relation,
+	store *storage.Relation,
+	selected map[RowIdentity]int,
+	collation typedef.CollationRemapper,
+) (*storage.IndexRoot, error) {
 	if source.Root.Brin == nil || len(source.Store.Versions) != len(store.Versions) || len(selected) != len(store.Versions) {
 		return nil, ids.ErrCatalogReplaced
 	}

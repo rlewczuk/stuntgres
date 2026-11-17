@@ -133,7 +133,8 @@ func refreshGinPresentationKeys(h ddl.Host, before catalog.Read, changed ids.Obj
 		}
 		var next *catalog.Relation
 		for ordinal, key := range descriptor.SQLIndex.Keys {
-			affected := changed.ClassID == ids.OperatorClassCatalogID && uint32(changed.ObjectID) == key.Class.OID() || changed.ClassID == ids.OperatorFamilyClassID && uint32(changed.ObjectID) == key.Class.FamilyOID()
+			affected := changed.ClassID == ids.OperatorClassCatalogID && uint32(changed.ObjectID) == key.Class.OID() ||
+				changed.ClassID == ids.OperatorFamilyClassID && uint32(changed.ObjectID) == key.Class.FamilyOID()
 			if !affected {
 				continue
 			}
@@ -172,11 +173,25 @@ func refreshGinPresentationKeys(h ddl.Host, before catalog.Read, changed ids.Obj
 // This only selects a possible presentation transport. It is not authority to
 // reuse data: RebindGinPresentationRoot must certify both catalog generations.
 func ginPresentationIndexSemantics(a, b *catalog.Relation) bool {
-	if a == nil || b == nil || a.Address() != b.Address() || a.SQLIndex == nil || b.SQLIndex == nil || a.SQLIndex.Method != catalog.GinMethod || b.SQLIndex.Method != catalog.GinMethod || len(a.Columns) != len(b.Columns) {
+	if a == nil ||
+		b == nil ||
+		a.Address() != b.Address() ||
+		a.SQLIndex == nil ||
+		b.SQLIndex == nil ||
+		a.SQLIndex.Method != catalog.GinMethod ||
+		b.SQLIndex.Method != catalog.GinMethod ||
+		len(a.Columns) != len(b.Columns) {
 		return false
 	}
 	old, next := a.SQLIndex, b.SQLIndex
-	if old.MethodIdentity() != next.MethodIdentity() || old.Parent != next.Parent || old.Unique != next.Unique || old.NullsNotDistinct != next.NullsNotDistinct || old.Predicate != next.Predicate || len(old.Keys) != len(next.Keys) || !slices.Equal(old.Include, next.Include) || !slices.Equal(old.Exclusion, next.Exclusion) {
+	if old.MethodIdentity() != next.MethodIdentity() ||
+		old.Parent != next.Parent ||
+		old.Unique != next.Unique ||
+		old.NullsNotDistinct != next.NullsNotDistinct ||
+		old.Predicate != next.Predicate ||
+		len(old.Keys) != len(next.Keys) ||
+		!slices.Equal(old.Include, next.Include) ||
+		!slices.Equal(old.Exclusion, next.Exclusion) {
 		return false
 	}
 	for i, key := range old.Keys {
@@ -200,7 +215,11 @@ func ginPresentationIndexSemantics(a, b *catalog.Relation) bool {
 // RebindGinPresentationRoot certifies an owning predecessor-to-candidate
 // transition. Entries and dictionary/posting backing remain the predecessor's;
 // the mapped construction lineage preserves both clean history and prior debt.
-func RebindGinPresentationRoot(before, after catalog.Read, oldParent, parent, oldIndex, index *catalog.Relation, root *storage.IndexRoot) (*storage.IndexRoot, error) {
+func RebindGinPresentationRoot(
+	before, after catalog.Read,
+	oldParent, parent, oldIndex, index *catalog.Relation,
+	root *storage.IndexRoot,
+) (*storage.IndexRoot, error) {
 	changed := len(oldIndex.SQLIndex.Keys) != len(index.SQLIndex.Keys)
 	if !changed {
 		for i, key := range oldIndex.SQLIndex.Keys {

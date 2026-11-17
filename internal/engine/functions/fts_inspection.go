@@ -76,7 +76,14 @@ func inspectionOutputs(stat bool) ([]string, []sqltype.ID) {
 	if stat {
 		return []string{"word", "ndoc", "nentry"}, []sqltype.ID{sqltype.Text, sqltype.Int4, sqltype.Int4}
 	}
-	return []string{"alias", "description", "token", "dictionaries", "dictionary", "lexemes"}, []sqltype.ID{sqltype.Text, sqltype.Text, sqltype.Text, 3770, sqltype.Regdictionary, 1009}
+	return []string{"alias", "description", "token", "dictionaries", "dictionary", "lexemes"}, []sqltype.ID{
+		sqltype.Text,
+		sqltype.Text,
+		sqltype.Text,
+		3770,
+		sqltype.Regdictionary,
+		1009,
+	}
 }
 func (e FTSInspection) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: inspection set used as scalar")

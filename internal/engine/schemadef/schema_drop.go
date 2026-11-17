@@ -64,7 +64,10 @@ func StageDropSchema(h SchemaHost, auth ddl.Authority, s *parser.DropSchema, man
 			if address != (ids.ObjectAddress{}) {
 				return false, ids.ErrCatalogReplaced
 			}
-		} else if target.Ref.Domain() != manifest.Domain || target.Ref.Epoch != manifest.Epoch || address != target.Ref.Address || view.Catalog.Get(target.Ref.Address) == nil {
+		} else if target.Ref.Domain() != manifest.Domain ||
+			target.Ref.Epoch != manifest.Epoch ||
+			address != target.Ref.Address ||
+			view.Catalog.Get(target.Ref.Address) == nil {
 			return false, ids.ErrCatalogReplaced
 		}
 	}
@@ -121,7 +124,14 @@ func StageDropSchema(h SchemaHost, auth ddl.Authority, s *parser.DropSchema, man
 			kind, name := h.RelationDiagnostic(auth, r)
 			details[i] = kind + " " + name + " depends on schema " + catalog.DependencyIdentifier(ns)
 		}
-		return false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: message, Detail: strings.Join(details, "\n"), Hint: "Use DROP ... CASCADE to drop the dependent objects too."}
+		return false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "2BP01",
+			Message:             message,
+			Detail:              strings.Join(details, "\n"),
+			Hint:                "Use DROP ... CASCADE to drop the dependent objects too.",
+		}
 	}
 	if s.Cascade {
 		for _, r := range dependent {
@@ -169,7 +179,9 @@ func schemaDependents(read catalog.Read, children []ids.ObjectAddress) ([]*catal
 				continue
 			}
 			dependent = append(dependent, r)
-		} else if t, ok := d.(*catalog.Type); ok && t.SQLType.IsUserDefined() && (t.OwningRelation == (ids.ObjectAddress{}) || t.SQLType.IsComposite() && read.MustRelation(t.OwningRelation).RelationKind == catalog.CompositeRelation) {
+		} else if t, ok := d.(*catalog.Type); ok &&
+			t.SQLType.IsUserDefined() &&
+			(t.OwningRelation == (ids.ObjectAddress{}) || t.SQLType.IsComposite() && read.MustRelation(t.OwningRelation).RelationKind == catalog.CompositeRelation) {
 			if t.SQLType.IsMultirange() {
 				owner, err := catalog.TypeUsageAuthority(read, t)
 				if err != nil {
@@ -206,7 +218,8 @@ func schemaDependents(read catalog.Read, children []ids.ObjectAddress) ([]*catal
 				return nil, nil, err
 			}
 			continue // genuine INTERNAL children follow the owning family
-		} else if procedure, ok := d.(*catalog.Procedure); ok && (procedure.Foreign != nil || procedure.RoutineKind != catalog.ProcedureRoutine && procedure.DynamicCallable()) {
+		} else if procedure, ok := d.(*catalog.Procedure); ok &&
+			(procedure.Foreign != nil || procedure.RoutineKind != catalog.ProcedureRoutine && procedure.DynamicCallable()) {
 			add(procedure)
 		} else if t, ok := d.(*catalog.Type); ok && (t.OwningRelation != (ids.ObjectAddress{}) || t.SQLType.IsArray() && t.SQLType.Element().IsUserDefined()) {
 			continue // removed automatically with the owning relation or element type

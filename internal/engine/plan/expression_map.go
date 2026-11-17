@@ -80,7 +80,10 @@ func MapRowAnalysis(row RowExpr, child func(expr.Expr) (expr.Expr, bool, error))
 // MapRowComparisonExpansions maps a row comparison's expansions. Reuse the
 // constructor's copy-on-change ownership mapping for analysis-only
 // expansion associations; executable pairs are mapped by their existing owners.
-func MapRowComparisonExpansions(expansions map[int]CompositeExpansionBinding, child func(expr.Expr) (expr.Expr, bool, error)) (map[int]CompositeExpansionBinding, bool, error) {
+func MapRowComparisonExpansions(
+	expansions map[int]CompositeExpansionBinding,
+	child func(expr.Expr) (expr.Expr, bool, error),
+) (map[int]CompositeExpansionBinding, bool, error) {
 	row, changed, err := MapRowAnalysis(RowExpr{Expansions: expansions}, child)
 	return row.Expansions, changed, err
 }

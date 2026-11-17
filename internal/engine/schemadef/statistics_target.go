@@ -17,7 +17,10 @@ func StageAlterStatisticsTarget(h StatisticsHost, auth ddl.Authority, s *parser.
 		return sqlstate.New("22023", fmt.Sprintf("statistics target %d is too low", target))
 	}
 	if target > 10000 {
-		h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "lowering statistics target to 10000"})
+		h.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "22023", Message: "lowering statistics target to 10000"},
+		)
 		target = 10000
 	}
 	d, err := LookupStatistics(h, auth, s.Name)

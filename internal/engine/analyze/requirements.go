@@ -34,7 +34,16 @@ func (r Requirement) Whole() bool {
 // AccessRequirement preserves the ordinary ACL request and its independent MAC
 // facts when an owner supplies the access environment directly.
 func (r Requirement) AccessRequirement() access.Requirement {
-	return access.Requirement{Object: r.Ref, Privileges: r.Privilege, ColumnDemand: !r.WholeRelation, Columns: r.Columns, SystemColumns: r.SystemColumns, Inherit: r.Inherit, WholeRow: r.WholeRow, RowMark: r.RowMark}
+	return access.Requirement{
+		Object:        r.Ref,
+		Privileges:    r.Privilege,
+		ColumnDemand:  !r.WholeRelation,
+		Columns:       r.Columns,
+		SystemColumns: r.SystemColumns,
+		Inherit:       r.Inherit,
+		WholeRow:      r.WholeRow,
+		RowMark:       r.RowMark,
+	}
 }
 
 func (r Requirement) Check(auth Privileges) error {

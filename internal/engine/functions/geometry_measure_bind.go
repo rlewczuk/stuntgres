@@ -94,7 +94,12 @@ func finishGeometryMeasure(b Binder, raw parser.FunctionExpr, operands []Argumen
 		args[i] = arg
 		properties = expr.MergeProperties(properties, arg.Properties())
 	}
-	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(selected.ResultID()).Usage(), raw.Pos, properties), GeometryMeasureRoutineProvider, name, formals[:selected.Arity()]...)
+	info, err := b.BuiltinRoutineInfo(
+		b.Info(b.Type(selected.ResultID()).Usage(), raw.Pos, properties),
+		GeometryMeasureRoutineProvider,
+		name,
+		formals[:selected.Arity()]...,
+	)
 	if err != nil {
 		return nil, err
 	}

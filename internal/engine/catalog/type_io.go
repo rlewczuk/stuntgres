@@ -41,7 +41,12 @@ func InstalledTypeIO(view Read, d *Type) (input, output *Procedure, installed bo
 	output, ok = view.Procedure(installation.Members[slot+2])
 	var signature [10]byte
 	expected := strconv.AppendUint(signature[:0], uint64(d.Address().ObjectID), 10)
-	if !ok || !SameInstallation(output, installation) || input.Signature != "2275" || input.Result != d.Address().ObjectID || string(output.Signature) != string(expected) || output.Result != 2275 {
+	if !ok ||
+		!SameInstallation(output, installation) ||
+		input.Signature != "2275" ||
+		input.Result != d.Address().ObjectID ||
+		string(output.Signature) != string(expected) ||
+		output.Result != 2275 {
 		return nil, nil, false, fmt.Errorf("stuntgres: invalid installed type codec relationship")
 	}
 	provider := owner.Providers[ids.ProcedureClassID]

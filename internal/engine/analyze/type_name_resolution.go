@@ -44,7 +44,14 @@ type TypeNameOperation struct {
 // the first namespace that has name wins, then the admission checks, typmod
 // resolution and array bounds apply. name is the canonical name the lookup
 // read and object the name it resolved, for diagnostics.
-func ResolveTypeName(raw parser.TypeName, name string, object parser.ObjectName, path NamespaceSelection, in TypeNameInput, op TypeNameOperation) (sqltype.Usage, error) {
+func ResolveTypeName(
+	raw parser.TypeName,
+	name string,
+	object parser.ObjectName,
+	path NamespaceSelection,
+	in TypeNameInput,
+	op TypeNameOperation,
+) (sqltype.Usage, error) {
 	var found ids.ObjectAddress
 	for i := range path.Count() {
 		found = catalog.DefinitionLookupAt(in.Catalog, in.Definition, ids.NameKey{ClassID: ids.TypeClassID, Namespace: path.At(i), Name: name})
@@ -59,7 +66,11 @@ func ResolveTypeName(raw parser.TypeName, name string, object parser.ObjectName,
 		if raw.Schema == nil && typedef.UnsupportedColumnType(raw) {
 			return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
-		return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "42704", fmt.Sprintf(`type "%s%s" does not exist`, catalog.ObjectNameText(object), strings.Repeat("[]", len(raw.ArrayBounds))))
+		return sqltype.Usage{}, typedef.TypeDiagnostic(
+			raw,
+			"42704",
+			fmt.Sprintf(`type "%s%s" does not exist`, catalog.ObjectNameText(object), strings.Repeat("[]", len(raw.ArrayBounds))),
+		)
 	}
 	d, validType := catalog.DefinitionTypeAt(in.Catalog, in.Definition, sqltype.ID(found.ObjectID))
 	if !validType {
@@ -112,7 +123,11 @@ func ResolveTypeName(raw parser.TypeName, name string, object parser.ObjectName,
 			if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42601" && raw.Schema != nil {
 				// Explicit qualification owns its diagnostic spelling. Unqualified
 				// aliases and lowered declarations retain the descriptor's name.
-				return sqltype.Usage{}, typedef.TypeDiagnostic(raw, diagnostic.Code, fmt.Sprintf(`type modifier is not allowed for type "%s"`, catalog.ObjectNameText(object)))
+				return sqltype.Usage{}, typedef.TypeDiagnostic(
+					raw,
+					diagnostic.Code,
+					fmt.Sprintf(`type modifier is not allowed for type "%s"`, catalog.ObjectNameText(object)),
+				)
 			}
 			return sqltype.Usage{}, InputErrorAt(err, raw.Pos)
 		}

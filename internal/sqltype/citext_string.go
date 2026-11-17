@@ -92,7 +92,13 @@ func quoteCitextSearch(ctx context.Context, s string) (string, error) {
 	return out.String(), ctx.Err()
 }
 
-func (p StringPlan) EvaluateCitext(ctx context.Context, values [4]Value, input InputEnvironment, output OutputEnvironment, state *PGRegexExecution) (Value, error) {
+func (p StringPlan) EvaluateCitext(
+	ctx context.Context,
+	values [4]Value,
+	input InputEnvironment,
+	output OutputEnvironment,
+	state *PGRegexExecution,
+) (Value, error) {
 	if !p.citext {
 		return Value{}, fmt.Errorf("ordinary string plan used as citext")
 	}
@@ -151,7 +157,19 @@ func (p StringPlan) EvaluateCitext(ctx context.Context, values [4]Value, input I
 		// Fixed wrapper metadata is invocation-local: ordinary StringPlan values
 		// retain no large regex plan or separately allocated provider payload.
 		text := p.text
-		plan := RegexpPlan{kind: RegexpSplitTable, argCount: 3, args: [7]Usage{text, text, text}, result: text, collation: text.Collation, replacement: -1, start: -1, occurrence: -1, endOption: -1, flags: 2, subexpr: -1}
+		plan := RegexpPlan{
+			kind:        RegexpSplitTable,
+			argCount:    3,
+			args:        [7]Usage{text, text, text},
+			result:      text,
+			collation:   text.Collation,
+			replacement: -1,
+			start:       -1,
+			occurrence:  -1,
+			endOption:   -1,
+			flags:       2,
+			subexpr:     -1,
+		}
 		if p.name == "replace" {
 			plan.kind, plan.argCount, plan.replacement, plan.flags = regexpReplace, 4, 2, 3
 			plan.args[3] = text

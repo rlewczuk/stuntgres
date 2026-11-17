@@ -71,7 +71,12 @@ func captureAvailableExtensions(in Input) ([][]sqltype.Value, error) {
 
 // Metadata-only component seam: fixed control schema is not the installed
 // target namespace, and an unknown installed version never creates a package.
-func ProjectAvailableExtension(name string, registration catalog.ExtensionControl, installed *catalog.Extension, source *catalog.Relation) ([]sqltype.Value, error) {
+func ProjectAvailableExtension(
+	name string,
+	registration catalog.ExtensionControl,
+	installed *catalog.Extension,
+	source *catalog.Relation,
+) ([]sqltype.Value, error) {
 	row := make([]sqltype.Value, len(source.Columns))
 	for i, column := range source.Columns {
 		row[i] = sqltype.Null(column.Usage.Type)
@@ -90,7 +95,12 @@ func ProjectAvailableExtension(name string, registration catalog.ExtensionContro
 		}
 		optional(3, registration.Comment)
 	} else {
-		for i, value := range []bool{installed != nil && installed.Version == registration.Version, registration.Superuser, registration.Trusted, registration.Relocatable} {
+		for i, value := range []bool{
+			installed != nil && installed.Version == registration.Version,
+			registration.Superuser,
+			registration.Trusted,
+			registration.Relocatable,
+		} {
 			row[i+2] = sqltype.Boolean(source.Columns[i+2].Usage.Type, value)
 		}
 		optional(6, registration.Schema)

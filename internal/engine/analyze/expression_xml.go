@@ -22,7 +22,11 @@ func (b *Binder) xmlSource(raw parser.Expr, target sqltype.Usage, construct stri
 			return nil, err
 		}
 	} else if !b.CanCoerce(operand.Usage, target, sqltype.Assignment) {
-		return nil, expr.ErrorAt("42804", "argument of "+construct+" must be type "+b.DiagnosticTypeName(target.Type)+", not type "+b.DiagnosticTypeName(operand.Usage.Type), parser.ExpressionStart(raw))
+		return nil, expr.ErrorAt(
+			"42804",
+			"argument of "+construct+" must be type "+b.DiagnosticTypeName(target.Type)+", not type "+b.DiagnosticTypeName(operand.Usage.Type),
+			parser.ExpressionStart(raw),
+		)
 	}
 	// The opener identifies this assignment conversion independently of written
 	// operand positions. Relational sources retain a selected conversion's real
@@ -78,7 +82,13 @@ func (b *Binder) bindXMLSerialize(raw parser.XMLSerializeExpr) (expr.Expr, error
 	if err != nil {
 		return nil, err
 	}
-	return plan.CoercionExpr{Info: b.Info(converted.ResultUsage(), raw.Pos, converted.Properties()), Child: converted, Plan: identity, Mode: sqltype.Implicit, XMLSerializeResult: true}, nil
+	return plan.CoercionExpr{
+		Info:               b.Info(converted.ResultUsage(), raw.Pos, converted.Properties()),
+		Child:              converted,
+		Plan:               identity,
+		Mode:               sqltype.Implicit,
+		XMLSerializeResult: true,
+	}, nil
 }
 
 func (b *Binder) bindXMLDocumentPredicate(raw parser.XMLDocumentPredicateExpr) (expr.Expr, error) {
@@ -89,6 +99,11 @@ func (b *Binder) bindXMLDocumentPredicate(raw parser.XMLDocumentPredicateExpr) (
 	if b.Params.NoParameters || b.Consumer.frozenDefinition {
 		raw.Child = b.NormalizeStoredExpression(raw.Child)
 	}
-	node := functions.XMLDocumentPredicate{Info: b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, source.Properties()), Child: source, Negated: raw.Negated, Syntax: raw}
+	node := functions.XMLDocumentPredicate{
+		Info:    b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, source.Properties()),
+		Child:   source,
+		Negated: raw.Negated,
+		Syntax:  raw,
+	}
 	return node, node.ValidateStoredProvider()
 }

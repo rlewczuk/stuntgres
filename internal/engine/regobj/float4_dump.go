@@ -18,7 +18,12 @@ func ConstructorBoundedInputContext(ctx context.Context) context.Context {
 	return context.WithValue(ctx, constructorBoundsKey{}, true)
 }
 func ConstructorArrayTargetBounds(v sqltype.Value) string {
-	if v.IsNull() || !v.Type().BaseType().IsArray() || !(containsCustomRange(v.Type()) || v.RequiresCircleConstructorReplay() || NeedsFloat4RawReplay(v) && v.Type().BaseType().Element().BaseType().ID() != sqltype.Float4 || v.Type().IsXMLArray()) {
+	if v.IsNull() ||
+		!v.Type().BaseType().IsArray() ||
+		!(containsCustomRange(v.Type()) ||
+			v.RequiresCircleConstructorReplay() ||
+			NeedsFloat4RawReplay(v) && v.Type().BaseType().Element().BaseType().ID() != sqltype.Float4 ||
+			v.Type().IsXMLArray()) {
 		return ""
 	}
 	needed := false
@@ -108,7 +113,14 @@ func NeedsFloat4RawReplay(v sqltype.Value) bool {
 	}
 	return false
 }
-func constructorLiteral(ctx context.Context, view catalog.Read, reader catalog.DefinitionReader, n plan.LiteralExpr, acl sqltype.ACLItemFormatter, bounded bool) (string, error) {
+func constructorLiteral(
+	ctx context.Context,
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	n plan.LiteralExpr,
+	acl sqltype.ACLItemFormatter,
+	bounded bool,
+) (string, error) {
 	u, v := n.Usage, n.Value
 	declaration, err := TypeDeclarationAt(view, reader, u)
 	if err != nil {
@@ -130,7 +142,14 @@ func constructorLiteral(ctx context.Context, view catalog.Read, reader catalog.D
 	if u.Type.IsComposite() {
 		parts := make([]string, v.CompositeLen())
 		for i := range parts {
-			parts[i], err = literalWithACLAt(ctx, view, reader, plan.LiteralExpr{Info: expr.Info{Usage: u.Type.CompositeMember(i).Usage}, Value: v.CompositeField(i)}, acl, false)
+			parts[i], err = literalWithACLAt(
+				ctx,
+				view,
+				reader,
+				plan.LiteralExpr{Info: expr.Info{Usage: u.Type.CompositeMember(i).Usage}, Value: v.CompositeField(i)},
+				acl,
+				false,
+			)
 			if err != nil {
 				return "", err
 			}
@@ -201,7 +220,14 @@ func constructorLiteral(ctx context.Context, view catalog.Read, reader catalog.D
 				if depth+1 < v.ArrayRank() {
 					parts[i], err = dimension(depth + 1)
 				} else {
-					parts[i], err = literalWithACLAt(ctx, view, reader, plan.LiteralExpr{Info: expr.Info{Usage: u.Type.Element().Usage()}, Value: v.ArrayElement(at)}, acl, false)
+					parts[i], err = literalWithACLAt(
+						ctx,
+						view,
+						reader,
+						plan.LiteralExpr{Info: expr.Info{Usage: u.Type.Element().Usage()}, Value: v.ArrayElement(at)},
+						acl,
+						false,
+					)
 					at++
 				}
 				if err != nil {
@@ -236,7 +262,14 @@ func constructorLiteral(ctx context.Context, view catalog.Read, reader catalog.D
 				}
 				rest := make([]string, v.ArrayLen()-1)
 				for i := range rest {
-					rest[i], e = literalWithACLAt(ctx, view, reader, plan.LiteralExpr{Info: expr.Info{Usage: u.Type.Element().Usage()}, Value: v.ArrayElement(i + 1)}, acl, false)
+					rest[i], e = literalWithACLAt(
+						ctx,
+						view,
+						reader,
+						plan.LiteralExpr{Info: expr.Info{Usage: u.Type.Element().Usage()}, Value: v.ArrayElement(i + 1)},
+						acl,
+						false,
+					)
 					if e != nil {
 						return "", e
 					}

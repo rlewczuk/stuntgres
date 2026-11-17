@@ -25,7 +25,18 @@ func (p *cubeProvider) stageCoordinates(stage Stage, ext *catalog.Extension, own
 			return err
 		}
 		proc := ext.Members[cubeRoutineMember(member.routineIndex)]
-		op := &catalog.Operator{ObjectAddress: ext.Members[cubeCoordinateOperatorStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: member.name, Left: ids.OID(typ.ID()), Right: ids.OID(sqltype.Int4), Owner: owner, Result: ids.OID(sqltype.Float8), Function: proc.ObjectID}
+		op := &catalog.Operator{
+			ObjectAddress:   ext.Members[cubeCoordinateOperatorStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      member.name,
+			Left:            ids.OID(typ.ID()),
+			Right:           ids.OID(sqltype.Int4),
+			Owner:           owner,
+			Result:          ids.OID(sqltype.Float8),
+			Function:        proc.ObjectID,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(op)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42710", fmt.Sprintf("operator %s already exists", member.name))
 		}
@@ -40,7 +51,25 @@ func (p *cubeProvider) validateCoordinates(v catalog.Read, ext *catalog.Extensio
 	for i, member := range cubeCoordinateOperators {
 		address := ext.Members[cubeCoordinateOperatorStart+i]
 		op, ok := v.Operator(address)
-		if !ok || address.ClassID != ids.OperatorClassID || op.Address() != address || op.Namespace() != ext.TargetNamespace || op.Extension != ext.Address() || op.Revision() == 0 || op.Owner == (authorization.PrincipalRef{}) || v.NameAddress(catalog.DescriptorNameKey(op)) != address || op.Name() != member.name || op.Left != ids.OID(base.SQLType.ID()) || op.Right != ids.OID(sqltype.Int4) || op.Result != ids.OID(sqltype.Float8) || op.Function != ext.Members[cubeRoutineMember(member.routineIndex)].ObjectID || op.Commutator != 0 || op.Negator != 0 || op.Restriction != 0 || op.Join != 0 || op.Hash || op.Merge {
+		if !ok ||
+			address.ClassID != ids.OperatorClassID ||
+			op.Address() != address ||
+			op.Namespace() != ext.TargetNamespace ||
+			op.Extension != ext.Address() ||
+			op.Revision() == 0 ||
+			op.Owner == (authorization.PrincipalRef{}) ||
+			v.NameAddress(catalog.DescriptorNameKey(op)) != address ||
+			op.Name() != member.name ||
+			op.Left != ids.OID(base.SQLType.ID()) ||
+			op.Right != ids.OID(sqltype.Int4) ||
+			op.Result != ids.OID(sqltype.Float8) ||
+			op.Function != ext.Members[cubeRoutineMember(member.routineIndex)].ObjectID ||
+			op.Commutator != 0 ||
+			op.Negator != 0 ||
+			op.Restriction != 0 ||
+			op.Join != 0 ||
+			op.Hash ||
+			op.Merge {
 			return fmt.Errorf("stuntgres: invalid cube coordinate operator")
 		}
 	}

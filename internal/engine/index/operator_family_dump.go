@@ -93,7 +93,14 @@ func familyDumpTypes(p dump.Presenter, view catalog.Read, args []ids.OID) (strin
 	}
 	return strings.Join(names, ", "), nil
 }
-func OperatorFamilyDumpStatements(ctx context.Context, p dump.Presenter, view catalog.Read, roles authorization.Read, descriptors []catalog.Descriptor, declarations map[ids.OID]dump.Statement) error {
+func OperatorFamilyDumpStatements(
+	ctx context.Context,
+	p dump.Presenter,
+	view catalog.Read,
+	roles authorization.Read,
+	descriptors []catalog.Descriptor,
+	declarations map[ids.OID]dump.Statement,
+) error {
 	for _, descriptor := range descriptors {
 		if err := ctx.Err(); err != nil {
 			return err

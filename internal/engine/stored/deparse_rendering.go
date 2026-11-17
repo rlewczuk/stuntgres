@@ -20,7 +20,13 @@ func (r Deparser) rendering(ctx context.Context, node expr.Expr, spec expr.Rende
 	return r.renderingWithReturning(ctx, node, spec, parent, sqltype.Usage{})
 }
 
-func (r Deparser) renderingWithReturning(ctx context.Context, node expr.Expr, spec expr.Rendering, parent DeparseParent, returning sqltype.Usage) (string, error) {
+func (r Deparser) renderingWithReturning(
+	ctx context.Context,
+	node expr.Expr,
+	spec expr.Rendering,
+	parent DeparseParent,
+	returning sqltype.Usage,
+) (string, error) {
 	var identityErr error
 	spec, identityErr = currentRoutineRendering(r.Catalog, node, spec)
 	if identityErr != nil {

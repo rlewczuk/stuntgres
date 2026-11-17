@@ -30,7 +30,10 @@ func (b *Binder) hstoreOperatorProcedure(name string, typ *sqltype.Descriptor) (
 		return nil, fmt.Errorf("stuntgres: missing installed hstore operator")
 	}
 	p, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: operator.Function})
-	if !ok || extension.HstoreProviderOf(p) != extension.StockHstore || !catalog.SameInstallation(p, installation) || !catalog.SameInstallation(operator, installation) {
+	if !ok ||
+		extension.HstoreProviderOf(p) != extension.StockHstore ||
+		!catalog.SameInstallation(p, installation) ||
+		!catalog.SameInstallation(operator, installation) {
 		return nil, fmt.Errorf("stuntgres: foreign installed hstore operator")
 	}
 	if err := (extension.CatalogProvider{Class: ids.OperatorClassID}).Validate(view, operator); err != nil {

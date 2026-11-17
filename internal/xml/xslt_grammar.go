@@ -85,7 +85,19 @@ func (c *xsltCompiler) validateXSLTChildren(i *xsltInstruction) {
 			if child.op != "attribute" {
 				c.fail("")
 			}
-		case "apply-imports", "value-of", "copy-of", "number", "sort", "include", "import", "output", "key", "strip-space", "preserve-space", "namespace-alias", "decimal-format":
+		case "apply-imports",
+			"value-of",
+			"copy-of",
+			"number",
+			"sort",
+			"include",
+			"import",
+			"output",
+			"key",
+			"strip-space",
+			"preserve-space",
+			"namespace-alias",
+			"decimal-format":
 			c.fail("")
 		default:
 			if child.source.uri == xsltNamespaceURI {
@@ -100,7 +112,18 @@ func (c *xsltCompiler) validateXSLTChildren(i *xsltInstruction) {
 					}
 				case "when", "otherwise", "with-param":
 					c.fail("")
-				case "stylesheet", "transform", "template", "output", "key", "decimal-format", "attribute-set", "namespace-alias", "strip-space", "preserve-space", "include", "import":
+				case "stylesheet",
+					"transform",
+					"template",
+					"output",
+					"key",
+					"decimal-format",
+					"attribute-set",
+					"namespace-alias",
+					"strip-space",
+					"preserve-space",
+					"include",
+					"import":
 					if i.op != "stylesheet" && i.op != "transform" {
 						c.fail("")
 					}

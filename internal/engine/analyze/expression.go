@@ -247,7 +247,9 @@ func (b *Binder) column(raw parser.ColumnExpr) (node expr.Expr, err error) {
 	if b.Target.GeneratedOwner != nil {
 		name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 		owner := b.Target.GeneratedOwner
-		qualified := len(raw.Name.Parts) == 1 || len(raw.Name.Parts) == 2 && raw.Name.Parts[0].Text == owner.Name() || len(raw.Name.Parts) == 3 && raw.Name.Parts[1].Text == owner.Name() && raw.Name.Parts[0].Text == b.Query.Namespace.Qualifiers[0].Schema
+		qualified := len(raw.Name.Parts) == 1 ||
+			len(raw.Name.Parts) == 2 && raw.Name.Parts[0].Text == owner.Name() ||
+			len(raw.Name.Parts) == 3 && raw.Name.Parts[1].Text == owner.Name() && raw.Name.Parts[0].Text == b.Query.Namespace.Qualifiers[0].Schema
 		if qualified {
 			if name == "tableoid" {
 				ref := b.Query.Sources[0].Ref
@@ -318,7 +320,13 @@ func (b *Binder) columnAt(i int, pos parser.Position) expr.Expr {
 
 func (b *Binder) columnAtOf(relation *catalog.Relation, i int, pos parser.Position) expr.Expr {
 	ref := b.useColumnOf(relation, i)
-	column := plan.ColumnExpr{Info: expr.Info{Usage: relation.Columns[i].Usage, Pos: pos, Property: expr.Properties{RowDependent: true}}, Origin: ref, Scope: 1, Frame: 1, Slot: i}
+	column := plan.ColumnExpr{
+		Info:   expr.Info{Usage: relation.Columns[i].Usage, Pos: pos, Property: expr.Properties{RowDependent: true}},
+		Origin: ref,
+		Scope:  1,
+		Frame:  1,
+		Slot:   i,
+	}
 	if b.Target.GeneratedOwner == nil && !b.Consumer.CopyWhere {
 		column = column.WithGeneration(relation, i, 0)
 	}

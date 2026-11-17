@@ -61,7 +61,20 @@ func RebindReplacementProviders(view catalog.Read, registry Registry, next *cata
 			return err
 		}
 		destination := installed[key{imported.Foreign.Name, imported.Signature}]
-		if destination == nil || imported.RoutineKind != catalog.FunctionRoutine || !imported.Strict || imported.Volatility != expr.Volatile || imported.SQL != nil || imported.SQLBody != nil || imported.SQLDefaults != nil || imported.Aggregate != nil || imported.Implementation != nil || imported.AccessMethod != catalog.NoAccessMethod || imported.Dictionary != (ids.ObjectAddress{}) || len(imported.Body) != 0 || (destination.Wrapper != nil) != (imported.Foreign.Wrapper != nil) || (destination.Validator != nil) != (imported.Foreign.Validator != nil) {
+		if destination == nil ||
+			imported.RoutineKind != catalog.FunctionRoutine ||
+			!imported.Strict ||
+			imported.Volatility != expr.Volatile ||
+			imported.SQL != nil ||
+			imported.SQLBody != nil ||
+			imported.SQLDefaults != nil ||
+			imported.Aggregate != nil ||
+			imported.Implementation != nil ||
+			imported.AccessMethod != catalog.NoAccessMethod ||
+			imported.Dictionary != (ids.ObjectAddress{}) ||
+			len(imported.Body) != 0 ||
+			(destination.Wrapper != nil) != (imported.Foreign.Wrapper != nil) ||
+			(destination.Validator != nil) != (imported.Foreign.Validator != nil) {
 			return fmt.Errorf("stuntgres: replacement foreign provider is not installed in destination")
 		}
 		if imported.Foreign != destination {

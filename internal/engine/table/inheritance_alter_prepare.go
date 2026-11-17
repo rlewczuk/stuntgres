@@ -86,7 +86,14 @@ type InheritancePreparedNode struct {
 // plan, whose definition reader it extends. It sets op.Definition for each
 // provider call and restores it on return. Callers hold nothing; h's
 // methods take Engine.mu and may wait.
-func PrepareInheritanceNode(h PrepareHost, op *session.Operation, view catalog.Read, plan *InheritanceAlterPlan, old *catalog.Relation, actions []parser.AlterTableAction) (*InheritancePreparedNode, error) {
+func PrepareInheritanceNode(
+	h PrepareHost,
+	op *session.Operation,
+	view catalog.Read,
+	plan *InheritanceAlterPlan,
+	old *catalog.Relation,
+	actions []parser.AlterTableAction,
+) (*InheritancePreparedNode, error) {
 	prepared := &InheritancePreparedNode{Old: old, Actions: actions, Graph: plan.Graph, Steps: make(map[int]InheritancePreparedAction)}
 	prepared.PhaseZeroOnly = plan.Only && !InheritancePureDefinitionPreparation(actions)
 	reader := plan.Definition
@@ -218,7 +225,11 @@ phases:
 				if !added.Declaration.ColumnNotNull {
 					continue
 				}
-				action := parser.AlterTableAction{Action: parser.AddNotNull, Column: parser.Identifier{Text: added.Column.Name}, Constraint: parser.Identifier{Text: added.Declaration.ColumnName}}
+				action := parser.AlterTableAction{
+					Action:     parser.AddNotNull,
+					Column:     parser.Identifier{Text: added.Column.Name},
+					Constraint: parser.Identifier{Text: added.Declaration.ColumnName},
+				}
 				before := next
 				var err error
 				next, err = NotNullCandidate(op, view, next, action, NotNullDirect)

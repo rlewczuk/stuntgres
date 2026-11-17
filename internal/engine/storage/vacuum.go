@@ -45,7 +45,15 @@ type VacuumProgress struct {
 }
 
 // Completed reports inspected prefixes, batched at logical block boundaries.
-func InspectVacuum(ctx context.Context, rows []RowVersion, ends *DeletionRoot, frontier ids.CommitSeq, cutoff uint64, retire bool, progress VacuumProgress) (VacuumCandidate, error) {
+func InspectVacuum(
+	ctx context.Context,
+	rows []RowVersion,
+	ends *DeletionRoot,
+	frontier ids.CommitSeq,
+	cutoff uint64,
+	retire bool,
+	progress VacuumProgress,
+) (VacuumCandidate, error) {
 	c := VacuumCandidate{Versions: rows, Ends: ends, Horizon: cutoff}
 	for i, row := range rows {
 		if err := ctx.Err(); err != nil {
@@ -84,7 +92,15 @@ func InspectVacuum(ctx context.Context, rows []RowVersion, ends *DeletionRoot, f
 	}
 	return c, ctx.Err()
 }
-func MaterializeVacuum(ctx context.Context, rows []RowVersion, ends *DeletionRoot, frontier ids.CommitSeq, cutoff uint64, c VacuumCandidate, progress func(int)) (VacuumCandidate, error) {
+func MaterializeVacuum(
+	ctx context.Context,
+	rows []RowVersion,
+	ends *DeletionRoot,
+	frontier ids.CommitSeq,
+	cutoff uint64,
+	c VacuumCandidate,
+	progress func(int),
+) (VacuumCandidate, error) {
 	if c.Removed == 0 && c.Frozen == 0 {
 		return c, ctx.Err()
 	}

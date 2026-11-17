@@ -140,5 +140,21 @@ func (t *TransactionOwner) PrepareRefusal(gid string, withHold, foreign bool) er
 // ticket. The publication preflight rejects it if ref is no longer t.Ref.
 func (t *TransactionOwner) TwoPhaseEntry(gid string, ref ids.TxRef, owner authorization.PrincipalRef, database string, at time.Time) *TwoPhaseTransaction {
 	t.Stats.Release(0)
-	return &TwoPhaseTransaction{GID: gid, Owner: owner, Ref: ref, TwoPhase: at, Database: database, Ticket: t.Ticket, Writes: t.Writes, GinRevision: t.GinRevision, Deletes: t.Deletes, Stats: t.Stats, Catalog: t.Catalog, LogicalChanges: t.LogicalChanges, Roots: t.Roots, Frontier: t.Frontier, Options: TxOptions{Isolation: t.Isolation, ReadOnly: t.ReadOnly, Deferrable: t.Deferrable}}
+	return &TwoPhaseTransaction{
+		GID:            gid,
+		Owner:          owner,
+		Ref:            ref,
+		TwoPhase:       at,
+		Database:       database,
+		Ticket:         t.Ticket,
+		Writes:         t.Writes,
+		GinRevision:    t.GinRevision,
+		Deletes:        t.Deletes,
+		Stats:          t.Stats,
+		Catalog:        t.Catalog,
+		LogicalChanges: t.LogicalChanges,
+		Roots:          t.Roots,
+		Frontier:       t.Frontier,
+		Options:        TxOptions{Isolation: t.Isolation, ReadOnly: t.ReadOnly, Deferrable: t.Deferrable},
+	}
 }

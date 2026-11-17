@@ -12,7 +12,16 @@ const PublicationNamespaceOID ids.OID = 6237
 
 func capturePGPublicationNamespace(in Input) ([][]sqltype.Value, error) {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: PublicationNamespaceOID}
-	if in.Context == nil || in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || !RegisteredSource(in.Catalog, in.Source) || in.Source.Address() != address || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Ref.Address != address || !in.Roles.BelongsTo(in.CatalogOwner.Principals) || in.Runtime == nil {
+	if in.Context == nil ||
+		in.CatalogOwner == nil ||
+		in.Catalog.CatalogOwner() != in.CatalogOwner ||
+		!RegisteredSource(in.Catalog, in.Source) ||
+		in.Source.Address() != address ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != in.Catalog.Epoch() ||
+		in.Ref.Address != address ||
+		!in.Roles.BelongsTo(in.CatalogOwner.Principals) ||
+		in.Runtime == nil {
 		return nil, fmt.Errorf("stuntgres: invalid publication namespace source")
 	}
 	if err := in.Context.Err(); err != nil {

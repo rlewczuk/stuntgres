@@ -10,11 +10,20 @@ import (
 
 // Copy only graph metadata. Stable attributes are relation-local and do not
 // change when a whole relation address is remapped.
-func RemapInheritance(graph *catalog.TableInheritance, address func(ids.ObjectAddress) ids.ObjectAddress, constraint func(catalog.InheritanceOrigin) ids.OID) *catalog.TableInheritance {
+func RemapInheritance(
+	graph *catalog.TableInheritance,
+	address func(ids.ObjectAddress) ids.ObjectAddress,
+	constraint func(catalog.InheritanceOrigin) ids.OID,
+) *catalog.TableInheritance {
 	if graph == nil {
 		return nil
 	}
-	next := &catalog.TableInheritance{Parents: make([]catalog.InheritanceParent, len(graph.Parents)), Columns: make(map[int32]catalog.InheritedColumn, len(graph.Columns)), Checks: make(map[string]catalog.InheritedConstraint, len(graph.Checks)), NotNull: make(map[int32]catalog.InheritedConstraint, len(graph.NotNull))}
+	next := &catalog.TableInheritance{
+		Parents: make([]catalog.InheritanceParent, len(graph.Parents)),
+		Columns: make(map[int32]catalog.InheritedColumn, len(graph.Columns)),
+		Checks:  make(map[string]catalog.InheritedConstraint, len(graph.Checks)),
+		NotNull: make(map[int32]catalog.InheritedConstraint, len(graph.NotNull)),
+	}
 	origins := func(source []catalog.InheritanceOrigin) []catalog.InheritanceOrigin {
 		result := make([]catalog.InheritanceOrigin, len(source))
 		for i, origin := range source {
@@ -124,7 +133,11 @@ func hasPartitionConstraintOrigins(d *catalog.Relation) bool {
 
 // RemapPartitionConstraintOrigins uses the same parent-qualified identity
 // callbacks as ordinary inheritance. Stable attributes remain relation-local.
-func RemapPartitionConstraintOrigins(d *catalog.Relation, address func(ids.ObjectAddress) ids.ObjectAddress, constraint func(catalog.InheritanceOrigin) ids.OID) {
+func RemapPartitionConstraintOrigins(
+	d *catalog.Relation,
+	address func(ids.ObjectAddress) ids.ObjectAddress,
+	constraint func(catalog.InheritanceOrigin) ids.OID,
+) {
 	remap := func(source *catalog.InheritedConstraint) *catalog.InheritedConstraint {
 		next := catalog.CloneConstraintOrigin(source)
 		if next == nil {

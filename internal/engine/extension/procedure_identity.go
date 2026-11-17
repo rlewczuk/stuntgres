@@ -63,19 +63,46 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		return postgresFDWProcedureName(v, p)
 	}
 	invalid := func() (string, error) { return "", fmt.Errorf("stuntgres: invalid installed procedure identity") }
-	if p == nil || v.CatalogOwner() == nil || v.Get(p.Address()) != p || p.Address().ClassID != ids.ProcedureClassID || p.Address().ObjectID == 0 || p.Address().SubID != 0 || p.Revision() == 0 || p.Owner.ID() == 0 || p.Owner != v.CatalogOwner().Principals.Principal(p.Owner.ID()) || p.SQL != nil || p.Builtin != nil || p.Foreign != nil || p.Conversion.Name() != "" || v.NameAddress(catalog.DescriptorNameKey(p)) != p.Address() {
+	if p == nil ||
+		v.CatalogOwner() == nil ||
+		v.Get(p.Address()) != p ||
+		p.Address().ClassID != ids.ProcedureClassID ||
+		p.Address().ObjectID == 0 ||
+		p.Address().SubID != 0 ||
+		p.Revision() == 0 ||
+		p.Owner.ID() == 0 ||
+		p.Owner != v.CatalogOwner().Principals.Principal(p.Owner.ID()) ||
+		p.SQL != nil ||
+		p.Builtin != nil ||
+		p.Foreign != nil ||
+		p.Conversion.Name() != "" ||
+		v.NameAddress(catalog.DescriptorNameKey(p)) != p.Address() {
 		return invalid()
 	}
 	if p.GinSupport != 0 {
 		return invalid()
 	}
 	if p.SecurityDefiner && !StockInsertUsername.SupportsDMLTrigger(p) && !StockDblink.SupportsConnectionRoutine(p) ||
-		p.Configuration != nil && !StockInsertUsername.SupportsDMLTrigger(p) && !StockDblink.SupportsConnectionRoutine(p) && !StockXML2.SupportsRoutineConfiguration(p) {
+		p.Configuration != nil &&
+			!StockInsertUsername.SupportsDMLTrigger(p) &&
+			!StockDblink.SupportsConnectionRoutine(p) &&
+			!StockXML2.SupportsRoutineConfiguration(p) {
 		return invalid()
 	}
 	// These providers own fixed OUT declarations. Their exact slot-owned
 	// capabilities are checked below; output shape alone never grants authority.
-	if p.Installed.Outputs != nil && p.Implementation != StockPgStatStatements && p.Implementation != StockPgcrypto && p.Implementation != StockPgrowlocks && p.Implementation != StockAmcheck && p.Implementation != StockPageinspect && p.Implementation != StockPgstattuple && p.Implementation != StockPgvisibility && p.Implementation != StockPgFreespace && p.Implementation != StockPgBuffercache && p.Implementation != StockHstore && p.Implementation != StockSSLInfo {
+	if p.Installed.Outputs != nil &&
+		p.Implementation != StockPgStatStatements &&
+		p.Implementation != StockPgcrypto &&
+		p.Implementation != StockPgrowlocks &&
+		p.Implementation != StockAmcheck &&
+		p.Implementation != StockPageinspect &&
+		p.Implementation != StockPgstattuple &&
+		p.Implementation != StockPgvisibility &&
+		p.Implementation != StockPgFreespace &&
+		p.Implementation != StockPgBuffercache &&
+		p.Implementation != StockHstore &&
+		p.Implementation != StockSSLInfo {
 		return invalid()
 	}
 	if _, ok := v.Namespace(p.Namespace()); !ok {
@@ -94,7 +121,26 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 	}
 	slot := p.Origin.Declaration
 	canonical, ok := ext.Declarations[slot].(*catalog.Procedure)
-	if !ok || p.Display != canonical.Display || p.Installed != canonical.Installed || p.DeclarationBody != canonical.DeclarationBody || p.Language != canonical.Language || p.SQLBody != canonical.SQLBody || p.SQLDefaults != canonical.SQLDefaults || p.LiteralDefaults != canonical.LiteralDefaults || p.InputNames != canonical.InputNames || p.PLHandler != canonical.PLHandler || p.RangeConstructor != canonical.RangeConstructor || p.AccessMethod != canonical.AccessMethod || p.BrinSupport != canonical.BrinSupport || p.Host != canonical.Host || p.HostHandler != canonical.HostHandler || p.HostConversion != canonical.HostConversion || p.Sepgsql != canonical.Sepgsql || p.SnowballHelper != canonical.SnowballHelper || len(p.Body) != 0 || len(p.DeclarationDependencies) != 0 {
+	if !ok ||
+		p.Display != canonical.Display ||
+		p.Installed != canonical.Installed ||
+		p.DeclarationBody != canonical.DeclarationBody ||
+		p.Language != canonical.Language ||
+		p.SQLBody != canonical.SQLBody ||
+		p.SQLDefaults != canonical.SQLDefaults ||
+		p.LiteralDefaults != canonical.LiteralDefaults ||
+		p.InputNames != canonical.InputNames ||
+		p.PLHandler != canonical.PLHandler ||
+		p.RangeConstructor != canonical.RangeConstructor ||
+		p.AccessMethod != canonical.AccessMethod ||
+		p.BrinSupport != canonical.BrinSupport ||
+		p.Host != canonical.Host ||
+		p.HostHandler != canonical.HostHandler ||
+		p.HostConversion != canonical.HostConversion ||
+		p.Sepgsql != canonical.Sepgsql ||
+		p.SnowballHelper != canonical.SnowballHelper ||
+		len(p.Body) != 0 ||
+		len(p.DeclarationDependencies) != 0 {
 		return invalid()
 	}
 	name, signature, result := "", catalog.ProcedureSignature(""), ids.OID(0)
@@ -191,7 +237,14 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 	}
 	count, name, sqlName, signature = id.count, id.name, id.sqlName, id.signature
 	result, kind, volatility, strict = id.result, id.kind, id.volatility, id.strict
-	if len(ext.Members) != count || p.Signature != signature || p.Result != result || p.RoutineKind != kind || p.Volatility != volatility || p.Strict != strict || kind != catalog.AggregateRoutine && p.Aggregate != nil || p.Implementation != StockUnaccent && p.Dictionary != (ids.ObjectAddress{}) {
+	if len(ext.Members) != count ||
+		p.Signature != signature ||
+		p.Result != result ||
+		p.RoutineKind != kind ||
+		p.Volatility != volatility ||
+		p.Strict != strict ||
+		kind != catalog.AggregateRoutine && p.Aggregate != nil ||
+		p.Implementation != StockUnaccent && p.Dictionary != (ids.ObjectAddress{}) {
 		return invalid()
 	}
 	if sqlName == "" {
@@ -215,7 +268,13 @@ func currentManifest(v catalog.Read, ext *catalog.Extension) bool {
 		return false
 	}
 	current, ok := v.Extension(ext.Address())
-	if !ok || current.Name() != ext.Name() || current.Version != ext.Version || current.Revision() != ext.Revision() || current.TargetNamespace != ext.TargetNamespace || current.Owner != ext.Owner || len(current.Members) != len(ext.Members) {
+	if !ok ||
+		current.Name() != ext.Name() ||
+		current.Version != ext.Version ||
+		current.Revision() != ext.Revision() ||
+		current.TargetNamespace != ext.TargetNamespace ||
+		current.Owner != ext.Owner ||
+		len(current.Members) != len(ext.Members) {
 		return false
 	}
 	for i, a := range ext.Members {

@@ -58,7 +58,10 @@ func validateRoutineActionShape(action RuleAction) error {
 		return fmt.Errorf("stuntgres: incomplete routine MERGE capture")
 	}
 	for i, arm := range merge.Arms {
-		if arm.Match != syntax.Arms[i].Match || arm.Action != syntax.Arms[i].Action || arm.Match > parser.MergeNotMatchedBySource || arm.Action > parser.MergeNothingAction {
+		if arm.Match != syntax.Arms[i].Match ||
+			arm.Action != syntax.Arms[i].Action ||
+			arm.Match > parser.MergeNotMatchedBySource ||
+			arm.Action > parser.MergeNothingAction {
 			return fmt.Errorf("stuntgres: mismatched routine MERGE arm")
 		}
 		switch arm.Action {
@@ -67,7 +70,8 @@ func validateRoutineActionShape(action RuleAction) error {
 				return fmt.Errorf("stuntgres: incomplete routine MERGE UPDATE capture")
 			}
 		case parser.MergeInsertAction:
-			if arm.Input.Relation == nil || !syntax.Arms[i].DefaultValues && (len(arm.Input.Expressions) != 1 || len(arm.Input.Expressions[0]) != len(arm.Input.Targets)) {
+			if arm.Input.Relation == nil ||
+				!syntax.Arms[i].DefaultValues && (len(arm.Input.Expressions) != 1 || len(arm.Input.Expressions[0]) != len(arm.Input.Targets)) {
 				return fmt.Errorf("stuntgres: incomplete routine MERGE INSERT capture")
 			}
 		}

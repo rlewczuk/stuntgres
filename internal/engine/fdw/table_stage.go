@@ -26,7 +26,13 @@ func StageTable(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.
 
 // StageTableUsing keeps SQL/MED admission and validator schedules common while
 // allowing the hierarchy owner to construct a partition in this same stage.
-func StageTableUsing(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.InputEnvironment, create func(*parser.CreateTable, ids.ObjectAddress) error) ([]Validation, []ids.ObjectAddress, error) {
+func StageTableUsing(
+	h Host,
+	auth ddl.Authority,
+	s *parser.ForeignDDL,
+	input sqltype.InputEnvironment,
+	create func(*parser.CreateTable, ids.ObjectAddress) error,
+) ([]Validation, []ids.ObjectAddress, error) {
 	if s.Action == "drop" {
 		return stageTableDrop(h, auth, s)
 	}

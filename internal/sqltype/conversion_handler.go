@@ -37,11 +37,22 @@ func (h EncodingConversionHandler) Convert(ctx context.Context, raw string, sour
 func (h EncodingConversionHandler) ConvertValidated(ctx context.Context, raw string, source, destination int) (output string, consumed int, err error) {
 	return h.convert(ctx, raw, source, destination, true, nil)
 }
-func (h EncodingConversionHandler) ConvertValidatedWithBoundary(ctx context.Context, raw string, source, destination int, boundary EncodingConversionBoundary) (string, int, error) {
+func (h EncodingConversionHandler) ConvertValidatedWithBoundary(
+	ctx context.Context,
+	raw string,
+	source, destination int,
+	boundary EncodingConversionBoundary,
+) (string, int, error) {
 	return h.convert(ctx, raw, source, destination, true, boundary)
 }
 
-func (h EncodingConversionHandler) convert(ctx context.Context, raw string, source, destination int, validated bool, boundary EncodingConversionBoundary) (output string, consumed int, err error) {
+func (h EncodingConversionHandler) convert(
+	ctx context.Context,
+	raw string,
+	source, destination int,
+	validated bool,
+	boundary EncodingConversionBoundary,
+) (output string, consumed int, err error) {
 	if err = ctx.Err(); err != nil {
 		return
 	}

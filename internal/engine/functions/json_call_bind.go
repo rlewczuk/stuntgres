@@ -120,7 +120,16 @@ func bindJSONCreate(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if !kind.Builder() && len(operands) == 2 && operands[1].Usage.Type != nil {
 		boolean = b.Type(sqltype.Bool).Usage()
 	}
-	if resolveJSONCreate(kind, raw.Name.Parts[len(raw.Name.Parts)-1].Text, visible, raw.Variadic, raw.ResolutionOnly, len(raw.ArgNames), operands, boolean) != Resolved {
+	if resolveJSONCreate(
+		kind,
+		raw.Name.Parts[len(raw.Name.Parts)-1].Text,
+		visible,
+		raw.Variadic,
+		raw.ResolutionOnly,
+		len(raw.ArgNames),
+		operands,
+		boolean,
+	) != Resolved {
 		names := make([]string, len(operands))
 		for i, o := range operands {
 			names[i] = "unknown"
@@ -244,7 +253,15 @@ func bindJSONFunction(b Binder, raw parser.FunctionExpr, visible bool) (expr.Exp
 			operand = o
 		}
 	}
-	if name == "json_object_keys" || name == "json_each" || name == "json_each_text" || name == "jsonb_each" || name == "jsonb_each_text" || name == "json_array_elements" || name == "json_array_elements_text" || name == "jsonb_array_elements" || name == "jsonb_array_elements_text" {
+	if name == "json_object_keys" ||
+		name == "json_each" ||
+		name == "json_each_text" ||
+		name == "jsonb_each" ||
+		name == "jsonb_each_text" ||
+		name == "json_array_elements" ||
+		name == "json_array_elements_text" ||
+		name == "jsonb_array_elements" ||
+		name == "jsonb_array_elements_text" {
 		if err := b.AnalyzeFilter(raw.Filter); err != nil {
 			return nil, err
 		}
@@ -385,7 +402,14 @@ func jsonNamedCount(raw parser.FunctionExpr) int {
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if len(raw.ArgNames) == 1 && raw.ArgNames[0].Text == "from_json" {
 		switch name {
-		case "json_each", "json_each_text", "jsonb_each", "jsonb_each_text", "json_array_elements", "json_array_elements_text", "jsonb_array_elements", "jsonb_array_elements_text":
+		case "json_each",
+			"json_each_text",
+			"jsonb_each",
+			"jsonb_each_text",
+			"json_array_elements",
+			"json_array_elements_text",
+			"jsonb_array_elements",
+			"jsonb_array_elements_text":
 			return 0
 		}
 	}

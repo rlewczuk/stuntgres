@@ -8,14 +8,22 @@ import (
 )
 
 func validPLSQLSource(source string, position parser.Position, q *parser.PLSQLStatement) bool {
-	if !parser.ValidPLSQLStatement(q) || position != q.Start || q.Start.Offset < 0 || q.Start.Offset >= q.End.Offset || q.End != q.Delimiter || q.End.Offset >= len(source) || source[q.End.Offset] != ';' || q.Text != source[q.Start.Offset:q.End.Offset] {
+	if !parser.ValidPLSQLStatement(q) ||
+		position != q.Start ||
+		q.Start.Offset < 0 ||
+		q.Start.Offset >= q.End.Offset ||
+		q.End != q.Delimiter ||
+		q.End.Offset >= len(source) ||
+		source[q.End.Offset] != ';' ||
+		q.Text != source[q.Start.Offset:q.End.Offset] {
 		return false
 	}
 	syntax := reflect.ValueOf(q.Query)
 	if syntax.Kind() == reflect.Pointer && syntax.IsNil() {
 		return false
 	}
-	if at, ok := plQueryLoopPosition(q.Query); ok && (at.Offset < q.Start.Offset || at.Offset >= q.End.Offset || at.Character != utf8.RuneCountInString(source[:at.Offset])+1) {
+	if at, ok := plQueryLoopPosition(q.Query); ok &&
+		(at.Offset < q.Start.Offset || at.Offset >= q.End.Offset || at.Character != utf8.RuneCountInString(source[:at.Offset])+1) {
 		return false
 	}
 	if call, ok := q.Query.(*parser.Call); ok && call.Pos != q.Start {

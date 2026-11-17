@@ -20,7 +20,14 @@ func LargeObjectACL(ctx context.Context, view catalog.Read, text string, input A
 }
 
 // ObjectACL decodes canonical raw ACLs into the destination role authority.
-func ObjectACL(ctx context.Context, view catalog.Read, text string, input ACLItemInput, output ACLItemOutput, mask authorization.Privileges) ([]authorization.ACLEntry, error) {
+func ObjectACL(
+	ctx context.Context,
+	view catalog.Read,
+	text string,
+	input ACLItemInput,
+	output ACLItemOutput,
+	mask authorization.Privileges,
+) ([]authorization.ACLEntry, error) {
 	array, ok := view.LookupType(sqltype.ACLItemArray)
 	if !ok {
 		return nil, fmt.Errorf("stuntgres: missing ACL array type")
@@ -62,7 +69,11 @@ func ObjectACL(ctx context.Context, view catalog.Read, text string, input ACLIte
 		if authority != output.CatalogOwner.ACLAuthority || (rights|options) & ^allowed != 0 || options & ^rights != 0 {
 			return nil, fmt.Errorf("stuntgres: invalid object ACL privileges")
 		}
-		entry := authorization.ACLEntry{Grantor: output.CatalogOwner.Principals.Principal(uint64(grantor)), Privileges: privileges(rights), GrantOptions: privileges(options)}
+		entry := authorization.ACLEntry{
+			Grantor:      output.CatalogOwner.Principals.Principal(uint64(grantor)),
+			Privileges:   privileges(rights),
+			GrantOptions: privileges(options),
+		}
 		entry.Grantee.Public = grantee == 0
 		if grantee != 0 {
 			entry.Grantee.Role = output.CatalogOwner.Principals.Principal(uint64(grantee))

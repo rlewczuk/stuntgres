@@ -49,10 +49,30 @@ func (p *citextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		return err
 	}
 	acl, synthetic := stage.CreationTypeACL(owner, ext.TargetNamespace)
-	if err := stage.Create(&catalog.Type{SQLType: typ, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, Owner: owner, ACL: acl, ACLSyntheticDefault: synthetic, Array: array.ID()}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             typ,
+			ObjectNamespace:     ext.TargetNamespace,
+			Extension:           ext.Address(),
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 acl,
+			ACLSyntheticDefault: synthetic,
+			Array:               array.ID(),
+		},
+	); err != nil {
 		return err
 	}
-	if err := stage.Create(&catalog.Type{SQLType: array, ObjectNamespace: ext.TargetNamespace, ObjectRevision: revision, Owner: owner, ACL: authorization.DefaultBaseline(owner, authorization.DefaultTypes, false), ACLSyntheticDefault: true}); err != nil {
+	if err := stage.Create(
+		&catalog.Type{
+			SQLType:             array,
+			ObjectNamespace:     ext.TargetNamespace,
+			ObjectRevision:      revision,
+			Owner:               owner,
+			ACL:                 authorization.DefaultBaseline(owner, authorization.DefaultTypes, false),
+			ACLSyntheticDefault: true,
+		},
+	); err != nil {
 		return err
 	}
 	for i := range 2 {
@@ -64,7 +84,21 @@ func (p *citextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		if i == 1 {
 			name, signature, result = "citextout", CitextSignature(typ.ID()), 2275
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[i+1], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: result, Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: [2]string{"textin", "textout"}[i]}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[i+1],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          result,
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: [2]string{"textin", "textout"}[i]},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			err := sqlstate.New("42723", fmt.Sprintf(`function "%s" already exists with same argument types`, name))
 			if i == 0 {
@@ -102,7 +136,21 @@ func (p *citextProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 		if err != nil {
 			return err
 		}
-		proc := &catalog.Procedure{ObjectAddress: ext.Members[CitextConversionProcedureStart+i], ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: "citext", Signature: signature, RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: ids.OID(typ.ID()), Volatility: expr.Immutable, Strict: true, Display: catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: [3]string{"rtrim1", "booltext", "network_show"}[i]}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   ext.Members[CitextConversionProcedureStart+i],
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      "citext",
+			Signature:       signature,
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          ids.OID(typ.ID()),
+			Volatility:      expr.Immutable,
+			Strict:          true,
+			Display:         catalog.RoutineDisplay{Language: catalog.InternalRoutineLanguage, Source: [3]string{"rtrim1", "booltext", "network_show"}[i]},
+			Implementation:  p,
+		}
 		if err := stage.Create(proc); err != nil {
 			return err
 		}

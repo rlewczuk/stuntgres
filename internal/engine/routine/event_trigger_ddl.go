@@ -27,7 +27,13 @@ func StageEventTrigger(h EventTriggerHost, auth ddl.Authority, statement parser.
 			return err
 		}
 		if !actor.Superuser {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: fmt.Sprintf(`permission denied to create event trigger "%s"`, s.Name.Text), Hint: "Must be superuser to create an event trigger."}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42501",
+				Message:             fmt.Sprintf(`permission denied to create event trigger "%s"`, s.Name.Text),
+				Hint:                "Must be superuser to create an event trigger.",
+			}
 		}
 		switch s.Event.Text {
 		case "ddl_command_start", "ddl_command_end", "sql_drop", "table_rewrite":
@@ -90,7 +96,16 @@ func StageEventTrigger(h EventTriggerHost, auth ddl.Authority, statement parser.
 		if err != nil {
 			return err
 		}
-		d := &catalog.EventTrigger{ObjectAddress: ids.ObjectAddress{ClassID: ids.EventTriggerClassID, ObjectID: oid}, ObjectRevision: revision, ObjectName: s.Name.Text, Owner: v.State.CurrentUser, Function: v.Ref(function.Address()), Event: s.Event.Text, FiringMode: catalog.TriggerOrigin, Tags: tags}
+		d := &catalog.EventTrigger{
+			ObjectAddress:  ids.ObjectAddress{ClassID: ids.EventTriggerClassID, ObjectID: oid},
+			ObjectRevision: revision,
+			ObjectName:     s.Name.Text,
+			Owner:          v.State.CurrentUser,
+			Function:       v.Ref(function.Address()),
+			Event:          s.Event.Text,
+			FiringMode:     catalog.TriggerOrigin,
+			Tags:           tags,
+		}
 		return h.Stage().Create(d)
 	}
 	name, absent := "", false
@@ -115,7 +130,10 @@ func StageEventTrigger(h EventTriggerHost, auth ddl.Authority, statement parser.
 		if !absent {
 			return sqlstate.New("42704", fmt.Sprintf(`event trigger "%s" does not exist`, name))
 		}
-		h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`event trigger "%s" does not exist, skipping`, name)})
+		h.EmitNotice(
+			session.LevelNotice,
+			sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`event trigger "%s" does not exist, skipping`, name)},
+		)
 		return nil
 	}
 	h.AddDomainBase(d)

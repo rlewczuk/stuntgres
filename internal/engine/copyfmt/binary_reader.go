@@ -145,7 +145,13 @@ func (r *BinaryReader) Field() (payload []byte, null bool, err error) {
 		return nil, false, sqlstate.New("22P04", "invalid field size")
 	}
 	if length >= 1073741823 {
-		return nil, false, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "54000", Message: "string buffer exceeds maximum allowed length (1073741823 bytes)", Detail: fmt.Sprintf("Cannot enlarge string buffer containing 0 bytes by %d more bytes.", length)}
+		return nil, false, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "54000",
+			Message:             "string buffer exceeds maximum allowed length (1073741823 bytes)",
+			Detail:              fmt.Sprintf("Cannot enlarge string buffer containing 0 bytes by %d more bytes.", length),
+		}
 	}
 	// Grow with real bytes, not an attacker-controlled unfulfilled declaration.
 	r.payload = r.payload[:0]

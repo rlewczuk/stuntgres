@@ -41,7 +41,15 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 				if !s.IfExists {
 					return sqlstate.New("42704", fmt.Sprintf(`publication "%s" does not exist`, name.Text))
 				}
-				h.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: fmt.Sprintf(`publication "%s" does not exist, skipping`, name.Text)})
+				h.EmitNotice(
+					session.LevelNotice,
+					sqlstate.Error{
+						Severity:            "NOTICE",
+						SeverityUnlocalized: "NOTICE",
+						Code:                "00000",
+						Message:             fmt.Sprintf(`publication "%s" does not exist, skipping`, name.Text),
+					},
+				)
 				continue
 			}
 			if err = v.Check(auth, access.Requirement{Object: v.Ref(d.Address()), OwnerOnly: true, OwnerNoun: "publication"}); err != nil {
@@ -69,7 +77,16 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 		if d != nil {
 			return sqlstate.New("42710", fmt.Sprintf(`publication "%s" already exists`, s.Name.Text))
 		}
-		next = catalog.Publication{ObjectName: s.Name.Text, Owner: v.State.CurrentUser, AllTables: s.AllTables, Insert: true, Update: true, Delete: true, Truncate: true, GeneratedColumns: 'n'}
+		next = catalog.Publication{
+			ObjectName:       s.Name.Text,
+			Owner:            v.State.CurrentUser,
+			AllTables:        s.AllTables,
+			Insert:           true,
+			Update:           true,
+			Delete:           true,
+			Truncate:         true,
+			GeneratedColumns: 'n',
+		}
 		if err = applyOptions(&next, s.Options); err != nil {
 			return err
 		}
@@ -145,7 +162,10 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 			return err
 		}
 	}
-	if s.Action == parser.PublicationActionCreate || s.Action == parser.PublicationActionAdd || s.Action == parser.PublicationActionSet || s.Action == parser.PublicationActionRemove {
+	if s.Action == parser.PublicationActionCreate ||
+		s.Action == parser.PublicationActionAdd ||
+		s.Action == parser.PublicationActionSet ||
+		s.Action == parser.PublicationActionRemove {
 		if err = stageMembers(h, auth, &next, s, input, actor.Superuser); err != nil {
 			return err
 		}
@@ -154,7 +174,16 @@ func Stage(h Host, auth ddl.Authority, s *parser.Publication, input sqltype.Inpu
 		return err
 	}
 	if s.Action == parser.PublicationActionCreate && h.PublicationWALLevel() != "logical" {
-		h.EmitNotice(session.LevelWarning, sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "55000", Message: `"wal_level" is insufficient to publish logical changes`, Hint: `Set "wal_level" to "logical" before creating subscriptions.`})
+		h.EmitNotice(
+			session.LevelWarning,
+			sqlstate.Error{
+				Severity:            "WARNING",
+				SeverityUnlocalized: "WARNING",
+				Code:                "55000",
+				Message:             `"wal_level" is insufficient to publish logical changes`,
+				Hint:                `Set "wal_level" to "logical" before creating subscriptions.`,
+			},
+		)
 	}
 	return nil
 }
@@ -236,7 +265,12 @@ func stageMembers(h Host, auth ddl.Authority, p *catalog.Publication, s *parser.
 			if err != nil {
 				return err
 			}
-			n := &catalog.PublicationNamespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.PublicationNamespaceClassID, ObjectID: oid}, ObjectRevision: revision, Publication: p.Address(), Schema: ns.Address()}
+			n := &catalog.PublicationNamespace{
+				ObjectAddress:  ids.ObjectAddress{ClassID: ids.PublicationNamespaceClassID, ObjectID: oid},
+				ObjectRevision: revision,
+				Publication:    p.Address(),
+				Schema:         ns.Address(),
+			}
 			if err = h.Stage().Create(n); err != nil {
 				return err
 			}
@@ -403,7 +437,11 @@ func validateCandidate(v catalog.Read, p *catalog.Publication, s *parser.Publica
 			if m.Filter == nil {
 				kind = "a column list"
 			}
-			e.Detail = fmt.Sprintf(`The publication contains %s for partitioned table "%s", which is not allowed when "publish_via_partition_root" is false.`, kind, r.Name())
+			e.Detail = fmt.Sprintf(
+				`The publication contains %s for partitioned table "%s", which is not allowed when "publish_via_partition_root" is false.`,
+				kind,
+				r.Name(),
+			)
 			return e
 		}
 		if m.Filter != nil {

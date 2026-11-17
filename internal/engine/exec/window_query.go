@@ -441,7 +441,15 @@ func (entry *WindowAggregateState) arguments(call *plan.WindowCall, evaluation *
 	return sampleCheckpoint(evaluation.Context)
 }
 
-func (s *WindowAggregates) Evaluate(ctx context.Context, state *State, child *Stage, calls []plan.WindowCall, rows []int, frame plan.WindowFrame, head, tail, current, peerStart, peerEnd int) error {
+func (s *WindowAggregates) Evaluate(
+	ctx context.Context,
+	state *State,
+	child *Stage,
+	calls []plan.WindowCall,
+	rows []int,
+	frame plan.WindowFrame,
+	head, tail, current, peerStart, peerEnd int,
+) error {
 	if err := sampleCheckpoint(ctx); err != nil {
 		return err
 	}
@@ -461,8 +469,19 @@ func (s *WindowAggregates) Evaluate(ctx context.Context, state *State, child *St
 		entry.dirty = true
 		moving, inverse := call.Provider.(*TransitionAggregate)
 		inverse = inverse && moving.Moving
-		restart := !s.Initialized || !entry.initialized || frame.Exclusion != parser.ExcludeNoOthers || head >= entry.next || tail < entry.next || head < entry.head || head != entry.head && !inverse
-		if !restart && head == entry.head && tail == entry.next && current >= head && current < tail && (frame.End.Kind == parser.FrameUnboundedFollowing || frame.End.Kind == parser.FrameCurrentRow) {
+		restart := !s.Initialized ||
+			!entry.initialized ||
+			frame.Exclusion != parser.ExcludeNoOthers ||
+			head >= entry.next ||
+			tail < entry.next ||
+			head < entry.head ||
+			head != entry.head && !inverse
+		if !restart &&
+			head == entry.head &&
+			tail == entry.next &&
+			current >= head &&
+			current < tail &&
+			(frame.End.Kind == parser.FrameUnboundedFollowing || frame.End.Kind == parser.FrameCurrentRow) {
 			entry.dirty = false
 			continue
 		}
@@ -679,7 +698,16 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 		}
 	}
 	count, width := child.Count(), len(n.Calls)
-	source := &Source{Input: child.Source, Authority: state.Source.Authority, Host: state.Source.Host, Kind: SourceWindow, WindowCount: count, windowWidth: width, WindowValues: make([]sqltype.Value, count*width), Scratch: make([]sqltype.Value, len(n.Schema()))}
+	source := &Source{
+		Input:        child.Source,
+		Authority:    state.Source.Authority,
+		Host:         state.Source.Host,
+		Kind:         SourceWindow,
+		WindowCount:  count,
+		windowWidth:  width,
+		WindowValues: make([]sqltype.Value, count*width),
+		Scratch:      make([]sqltype.Value, len(n.Schema())),
+	}
 	source.PresenceSlots, source.PresenceCount = child.Source.PresenceSlots, child.Source.PresenceCount
 	if state.Source != child.Source {
 		source.Sources = []*Source{state.Source}
@@ -753,7 +781,9 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 			partition := &ordered.partitions[partitionIndex]
 			sums.Initialized = false
 			clear(ntiles)
-			needsPeers := demanded[specIndex]&peers != 0 || demanded[specIndex]&membership != 0 && (spec.Frame.Unit != parser.FrameRows || spec.Frame.Exclusion == parser.ExcludeGroup || spec.Frame.Exclusion == parser.ExcludeTies)
+			needsPeers := demanded[specIndex]&peers != 0 ||
+				demanded[specIndex]&membership != 0 &&
+					(spec.Frame.Unit != parser.FrameRows || spec.Frame.Exclusion == parser.ExcludeGroup || spec.Frame.Exclusion == parser.ExcludeTies)
 			if needsPeers && len(spec.Order) > 0 && partition.peerEnds == nil {
 				for start := 0; start < len(partition.rows); {
 					end := start + 1

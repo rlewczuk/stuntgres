@@ -254,7 +254,9 @@ func (op *Operation) fatalError(err error) error {
 
 // Session.mu is already held by operation/publication validation.
 func (op *Operation) FatalErrorLocked(err error) error {
-	if err == nil || !(errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) || (op.SourceContext.Err() != nil && context.Cause(op.SourceContext) != UserCancelCause) {
+	if err == nil ||
+		!(errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) ||
+		(op.SourceContext.Err() != nil && context.Cause(op.SourceContext) != UserCancelCause) {
 		return err
 	}
 	s := op.Session

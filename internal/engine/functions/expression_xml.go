@@ -51,7 +51,12 @@ func (e XMLParse) Rebuild(info expr.Info, children []expr.Expr) (expr.Expr, erro
 	if err := e.ValidateStoredProvider(); err != nil {
 		return nil, err
 	}
-	if len(children) != 1 || children[0] == nil || children[0].ResultUsage().Type == nil || children[0].ResultUsage().Type.ID() != sqltype.Text || info.Usage.Type == nil || info.Usage.Type.ID() != sqltype.XML {
+	if len(children) != 1 ||
+		children[0] == nil ||
+		children[0].ResultUsage().Type == nil ||
+		children[0].ResultUsage().Type.ID() != sqltype.Text ||
+		info.Usage.Type == nil ||
+		info.Usage.Type.ID() != sqltype.XML {
 		return nil, fmt.Errorf("invalid XMLPARSE recipe")
 	}
 	e.Info, e.Child = info, children[0]
@@ -69,7 +74,11 @@ func (e XMLParse) ValidateStoredProvider() error {
 	if e.Whitespace != "" && e.Whitespace != "preserve" && e.Whitespace != "strip" {
 		return fmt.Errorf("invalid XMLPARSE whitespace option")
 	}
-	if e.Child == nil || e.Child.ResultUsage().Type == nil || e.Child.ResultUsage().Type.ID() != sqltype.Text || e.Usage.Type == nil || e.Usage.Type.ID() != sqltype.XML {
+	if e.Child == nil ||
+		e.Child.ResultUsage().Type == nil ||
+		e.Child.ResultUsage().Type.ID() != sqltype.Text ||
+		e.Usage.Type == nil ||
+		e.Usage.Type.ID() != sqltype.XML {
 		return fmt.Errorf("invalid XMLPARSE recipe")
 	}
 	return nil
@@ -117,7 +126,11 @@ func NewXMLSerialize(info expr.Info, child expr.Expr, document bool, indent stri
 	if indent != "" && indent != "indent" && indent != "no indent" {
 		return XMLSerialize{}, fmt.Errorf("invalid XMLSERIALIZE indent option")
 	}
-	if info.Usage.Type == nil || info.Usage.Type.ID() != sqltype.Text || child == nil || child.ResultUsage().Type == nil || child.ResultUsage().Type.BaseType().ID() != sqltype.XML {
+	if info.Usage.Type == nil ||
+		info.Usage.Type.ID() != sqltype.Text ||
+		child == nil ||
+		child.ResultUsage().Type == nil ||
+		child.ResultUsage().Type.BaseType().ID() != sqltype.XML {
 		return XMLSerialize{}, fmt.Errorf("invalid XMLSERIALIZE recipe")
 	}
 	return XMLSerialize{Info: info, Child: child, Document: document, Indent: indent}, nil
@@ -191,7 +204,13 @@ func (e XMLSerialize) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr)
 }
 
 func BindXMLParse(b Binder, raw parser.XMLParseExpr, source expr.Expr) (expr.Expr, error) {
-	node := XMLParse{Info: b.Info(b.Type(sqltype.XML).Usage(), raw.Pos, source.Properties()), Child: source, Document: raw.Document, Whitespace: raw.Whitespace, Syntax: raw}
+	node := XMLParse{
+		Info:       b.Info(b.Type(sqltype.XML).Usage(), raw.Pos, source.Properties()),
+		Child:      source,
+		Document:   raw.Document,
+		Whitespace: raw.Whitespace,
+		Syntax:     raw,
+	}
 	return node, node.ValidateStoredProvider()
 }
 

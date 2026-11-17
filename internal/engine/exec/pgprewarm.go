@@ -60,7 +60,13 @@ func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, e
 				return sqltype.Value{}, err
 			}
 			if mode != "prefetch" && mode != "read" && mode != "buffer" {
-				return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid prewarm type", Hint: "Valid prewarm types are \"prefetch\", \"read\", and \"buffer\"."}
+				return sqltype.Value{}, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "22023",
+					Message:             "invalid prewarm type",
+					Hint:                "Valid prewarm types are \"prefetch\", \"read\", and \"buffer\".",
+				}
 			}
 		}
 	}
@@ -79,7 +85,13 @@ func (c *Context) EvalPgPrewarm(n plan.InstalledPgPrewarmExpr) (sqltype.Value, e
 	case "init":
 		request.Fork = 3
 	default:
-		return sqltype.Value{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid fork name", Hint: "Valid fork names are \"main\", \"fsm\", \"vm\", and \"init\"."}
+		return sqltype.Value{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "22023",
+			Message:             "invalid fork name",
+			Hint:                "Valid fork names are \"main\", \"fsm\", \"vm\", and \"init\".",
+		}
 	}
 	if !request.DefaultFirst {
 		request.First, err = values[3].Integer()

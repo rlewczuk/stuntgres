@@ -82,7 +82,9 @@ func bindPgBuffercacheAggregate(b Binder, raw parser.FunctionExpr) (expr.Expr, e
 	if err != nil {
 		return nil, err
 	}
-	return routine.Attach(PgBuffercacheAggregate{Info: b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Volatile, StageDependent: true}), Kind: kind})
+	return routine.Attach(
+		PgBuffercacheAggregate{Info: b.Info(shape.Usage(), raw.Pos, expr.Properties{Volatility: expr.Volatile, StageDependent: true}), Kind: kind},
+	)
 }
 func (PgBuffercacheAggregate) Eval(expr.Context) (sqltype.Value, error) {
 	return sqltype.Value{}, fmt.Errorf("stuntgres: pg_buffercache aggregate requires installed authority")

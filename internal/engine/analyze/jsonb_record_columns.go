@@ -96,7 +96,9 @@ func (b *Binder) JSONBRecordCallStar(columns, source []QueryColumn, star parser.
 	for _, column := range columns {
 		index := column.Slot - first
 		if index >= 0 && index < len(source) {
-			if count >= len(captured.Attributes) || captured.Attributes[count] != shape.CompositeMember(index).Attribute || captured.Names[count] != column.Descriptor.Name {
+			if count >= len(captured.Attributes) ||
+				captured.Attributes[count] != shape.CompositeMember(index).Attribute ||
+				captured.Names[count] != column.Descriptor.Name {
 				changed = true
 			}
 			count++

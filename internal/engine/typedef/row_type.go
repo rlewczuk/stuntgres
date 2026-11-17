@@ -46,7 +46,13 @@ func CompositeMembers(relation *catalog.Relation) []sqltype.CompositeMember {
 // SynchronizeRowTypeMetadata is the shared metadata-only cooking core. replace
 // records each actual effect before the next lookup, preserving row/array name
 // occupancy and provider order without constructing a catalog or stage.
-func SynchronizeRowTypeMetadata(relation *catalog.Relation, row *catalog.Type, descriptor func(ids.ObjectAddress) catalog.Descriptor, associatedName func(ids.ObjectAddress, string) string, replace func(catalog.Descriptor) error) error {
+func SynchronizeRowTypeMetadata(
+	relation *catalog.Relation,
+	row *catalog.Type,
+	descriptor func(ids.ObjectAddress) catalog.Descriptor,
+	associatedName func(ids.ObjectAddress, string) string,
+	replace func(catalog.Descriptor) error,
+) error {
 	same := row.Namespace() == relation.Namespace() && row.Name() == relation.Name()
 	if row.SQLType.IsComposite() {
 		same = same && row.SQLType.CompositeLen() == len(relation.Columns)
@@ -74,7 +80,13 @@ func SynchronizeRowTypeMetadata(relation *catalog.Relation, row *catalog.Type, d
 	} else if row.SQLType.IsComposite() {
 		ns := descriptor(relation.Namespace())
 		var err error
-		next.SQLType, err = sqltype.Composite(row.SQLType.ID(), relation.Name(), catalog.DependencyIdentifier(ns.Name())+"."+catalog.DependencyIdentifier(relation.Name()), row.Array, CompositeMembers(relation))
+		next.SQLType, err = sqltype.Composite(
+			row.SQLType.ID(),
+			relation.Name(),
+			catalog.DependencyIdentifier(ns.Name())+"."+catalog.DependencyIdentifier(relation.Name()),
+			row.Array,
+			CompositeMembers(relation),
+		)
 		if err != nil {
 			return err
 		}

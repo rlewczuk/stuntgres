@@ -59,8 +59,19 @@ type Host interface {
 
 	// Transform performs method-independent parse analysis. Complete performs
 	// late virtual-column, coercion, volatility and stored-rendering checks.
-	TransformIndexExpression(auth ddl.Authority, parent *catalog.Relation, raw parser.Expr, literals []plan.LiteralExpr, input sqltype.InputEnvironment) (ExpressionTransform, error)
-	CompleteIndexExpression(auth ddl.Authority, parent *catalog.Relation, raw parser.Expr, transformed ExpressionTransform) (*catalog.DerivedIndexKey, string, error)
+	TransformIndexExpression(
+		auth ddl.Authority,
+		parent *catalog.Relation,
+		raw parser.Expr,
+		literals []plan.LiteralExpr,
+		input sqltype.InputEnvironment,
+	) (ExpressionTransform, error)
+	CompleteIndexExpression(
+		auth ddl.Authority,
+		parent *catalog.Relation,
+		raw parser.Expr,
+		transformed ExpressionTransform,
+	) (*catalog.DerivedIndexKey, string, error)
 	TransformIndexPredicate(auth ddl.Authority, parent *catalog.Relation, raw parser.Expr, input sqltype.InputEnvironment) (ExpressionTransform, error)
 	CompleteIndexPredicate(auth ddl.Authority, parent *catalog.Relation, transformed ExpressionTransform) (*catalog.IndexPredicate, error)
 }

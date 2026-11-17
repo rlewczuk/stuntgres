@@ -22,7 +22,10 @@ func (c *Context) pgvisibilityArguments(n plan.InstalledPgvisibilityExpr) (value
 		return
 	}
 	view := preparation.DomainCatalog(c)
-	if n.Procedure == nil || n.CallRoutineReference() != n.Procedure || n.Ref.Address != n.Procedure.Address() || !preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
+	if n.Procedure == nil ||
+		n.CallRoutineReference() != n.Procedure ||
+		n.Ref.Address != n.Procedure.Address() ||
+		!preparation.StoredReferenceValid(view, c.RoutineConsumer, n.Ref) {
 		err = fmt.Errorf("stuntgres: invalid installed pg_visibility reference")
 		return
 	}
@@ -80,7 +83,14 @@ func (c *Context) pgvisibilityInvocation(n *plan.InstalledPgvisibilityExpr, valu
 	}
 	return oid, block, nil
 }
-func pgvisibilityRecord(d *sqltype.Descriptor, kind functions.PgvisibilityKind, counts [2]int64, block int64, bits storage.VisibilityBits, pd bool) (sqltype.Value, error) {
+func pgvisibilityRecord(
+	d *sqltype.Descriptor,
+	kind functions.PgvisibilityKind,
+	counts [2]int64,
+	block int64,
+	bits storage.VisibilityBits,
+	pd bool,
+) (sqltype.Value, error) {
 	fields := make([]sqltype.Value, d.CompositeLen())
 	if kind == functions.VisibilityMapSummary {
 		var err error

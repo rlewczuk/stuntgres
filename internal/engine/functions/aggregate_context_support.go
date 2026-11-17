@@ -50,8 +50,18 @@ func AggregateContextSupportResult(oid uint32) sqltype.ID {
 	return 0
 }
 
-func NewAggregateContextSupport(transitionOID, finalOID uint32, finalExtra, hypothetical bool, result sqltype.Usage, rows, direct []sqltype.Usage, keys []AggregateSortKey) (*AggregateContextSupport, error) {
-	if transitionOID != 3971 || finalOID == 3971 || !IsAggregateContextSupport(finalOID) || result.Type == nil || result.Type.ID() != AggregateContextSupportResult(finalOID) {
+func NewAggregateContextSupport(
+	transitionOID, finalOID uint32,
+	finalExtra, hypothetical bool,
+	result sqltype.Usage,
+	rows, direct []sqltype.Usage,
+	keys []AggregateSortKey,
+) (*AggregateContextSupport, error) {
+	if transitionOID != 3971 ||
+		finalOID == 3971 ||
+		!IsAggregateContextSupport(finalOID) ||
+		result.Type == nil ||
+		result.Type.ID() != AggregateContextSupportResult(finalOID) {
 		return nil, fmt.Errorf("stuntgres: invalid aggregate-context support identity")
 	}
 	if len(rows) == 0 || len(keys) == 0 {
@@ -123,7 +133,13 @@ func (p *AggregateContextSupport) Advance(ctx context.Context, state any, rows [
 	return ctx.Err()
 }
 
-func (p *AggregateContextSupport) Finalize(ctx context.Context, state any, direct []sqltype.Value, env sqltype.InputEnvironment, order AggregateContextOrdering) (sqltype.Value, error) {
+func (p *AggregateContextSupport) Finalize(
+	ctx context.Context,
+	state any,
+	direct []sqltype.Value,
+	env sqltype.InputEnvironment,
+	order AggregateContextOrdering,
+) (sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err
 	}

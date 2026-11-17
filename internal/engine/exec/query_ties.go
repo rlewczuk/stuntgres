@@ -21,7 +21,14 @@ func CaptureQueryTiesBoundary(child *Stage, occurrence int, keys []plan.SortKey,
 	}
 }
 
-func QueryTiesPeer(ctx context.Context, child *Stage, occurrence int, keys []plan.SortKey, boundary []sqltype.Value, input sqltype.InputEnvironment) (bool, error) {
+func QueryTiesPeer(
+	ctx context.Context,
+	child *Stage,
+	occurrence int,
+	keys []plan.SortKey,
+	boundary []sqltype.Value,
+	input sqltype.InputEnvironment,
+) (bool, error) {
 	for i, key := range keys {
 		if err := sampleCheckpoint(ctx); err != nil {
 			return false, err

@@ -7,7 +7,13 @@ import (
 
 // Freeze complete target/source occurrences before executing any body. Equal
 // tuples and repeated matches are deliberately not physical identities.
-func viewTriggerCandidates(h Host, in ViewTriggerCommand, state *exec.State, evaluation *exec.Context, accept func([]sqltype.Value, []sqltype.Value, []sqltype.Value) error) (err error) {
+func viewTriggerCandidates(
+	h Host,
+	in ViewTriggerCommand,
+	state *exec.State,
+	evaluation *exec.Context,
+	accept func([]sqltype.Value, []sqltype.Value, []sqltype.Value) error,
+) (err error) {
 	b := in.Binding
 	input, output := h.Environments()
 	targetState := &exec.State{

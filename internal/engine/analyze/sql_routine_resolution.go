@@ -83,7 +83,9 @@ func (b *Binder) BindSQLCallable(raw parser.FunctionExpr) (expr.Expr, bool, erro
 	defer func() { b.Consumer.CallArguments = previousCall }()
 	selected, handled, err := b.selectSQLCallable(raw, nil)
 	if raw.ProcedureCall {
-		if diagnostic, ok := err.(*sqlstate.Error); ok && (diagnostic.Code == "42883" || diagnostic.Code == "42725") && strings.HasPrefix(diagnostic.Message, "function "+catalog.ObjectNameText(raw.Name)+"(") {
+		if diagnostic, ok := err.(*sqlstate.Error); ok &&
+			(diagnostic.Code == "42883" || diagnostic.Code == "42725") &&
+			strings.HasPrefix(diagnostic.Message, "function "+catalog.ObjectNameText(raw.Name)+"(") {
 			copy := *diagnostic
 			copy.Message = strings.Replace(copy.Message, "function ", "procedure ", 1)
 			copy.Hint = strings.ReplaceAll(copy.Hint, "function", "procedure")
@@ -104,11 +106,37 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 	var selection sqlCallableSelection
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	cubeFamily := functions.CubeFunctionName(name) || functions.EarthFunctionName(name)
-	hstoreFamily := extension.HstoreComparisonName(name) || name == "hstore" || name == "fetchval" || name == "slice_array" || name == "exist" || name == "defined" || name == "exists_all" || name == "exists_any" || name == "hs_contains" || name == "hs_contained" || name == "akeys" || name == "avals" || name == "skeys" || name == "svals" || name == "each" || name == "hstore_to_array" || name == "hstore_to_matrix" || name == "hstore_to_json" || name == "hstore_to_json_loose" || name == "hstore_to_jsonb" || name == "hstore_to_jsonb_loose"
+	hstoreFamily := extension.HstoreComparisonName(name) ||
+		name == "hstore" ||
+		name == "fetchval" ||
+		name == "slice_array" ||
+		name == "exist" ||
+		name == "defined" ||
+		name == "exists_all" ||
+		name == "exists_any" ||
+		name == "hs_contains" ||
+		name == "hs_contained" ||
+		name == "akeys" ||
+		name == "avals" ||
+		name == "skeys" ||
+		name == "svals" ||
+		name == "each" ||
+		name == "hstore_to_array" ||
+		name == "hstore_to_matrix" ||
+		name == "hstore_to_json" ||
+		name == "hstore_to_json_loose" ||
+		name == "hstore_to_jsonb" ||
+		name == "hstore_to_jsonb_loose"
 	pgTrgmFamily := functions.PgTrgmProcedureName(name)
 	// Canonical module names only admit catalog discovery. A selected sealed
 	// declaration, never this hint or an unrelated cast, grants capability.
-	providerOverride := b.hasProviderProcedureOverride(name) || name == "insert_username" || name == "moddatetime" || name == "lo_manage" || name == "is_valid" || name == "make_valid" || name == "isn_weak"
+	providerOverride := b.hasProviderProcedureOverride(name) ||
+		name == "insert_username" ||
+		name == "moddatetime" ||
+		name == "lo_manage" ||
+		name == "is_valid" ||
+		name == "make_valid" ||
+		name == "isn_weak"
 	if name == "file_fdw_handler" || name == "file_fdw_validator" || name == "postgres_fdw_handler" || name == "postgres_fdw_validator" {
 		providerOverride = true
 	}
@@ -119,7 +147,15 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 		providerOverride = true
 	}
 	// Installed statistics calls use catalog overload selection before binding.
-	if name == "pgstatindex" || name == "pgstathashindex" || name == "pgstatginindex" || name == "pgstattuple" || name == "pgstattuple_approx" || name == "pg_relpages" || name == "pg_visibility_map" || name == "pg_visibility" || name == "pg_visibility_map_summary" {
+	if name == "pgstatindex" ||
+		name == "pgstathashindex" ||
+		name == "pgstatginindex" ||
+		name == "pgstattuple" ||
+		name == "pgstattuple_approx" ||
+		name == "pg_relpages" ||
+		name == "pg_visibility_map" ||
+		name == "pg_visibility" ||
+		name == "pg_visibility_map_summary" {
 		providerOverride = true
 	}
 	// Crosstab binding consumes the ordinary selector's genuine signature even
@@ -131,7 +167,24 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 	if extension.IntarrayProcedureName(name) || extension.LtreePathProcedureName(name) || name == "_intbig_in" || name == "_intbig_out" {
 		providerOverride = true
 	}
-	if !raw.ProcedureCall && !typeName && !cubeFamily && !hstoreFamily && !pgTrgmFamily && !extension.LtreeLqueryProcedureName(name) && !extension.LtreeLtxtqueryProcedureName(name) && !extension.LtreeHierarchyProcedureName(name) && !extension.LtreeArrayProcedureName(name) && !providerOverride && !b.hasDynamicProcedureName(name) && !catalog.HasBuiltinInternalRoutine(name) && !extension.CubeComparisonName(name) && !extension.CitextComparisonName(name) && !extension.CitextPatternName(name) && !extension.CitextRegexpName(name) && !extension.CitextStringName(name) && !b.BindingCatalog().HasCasts() {
+	if !raw.ProcedureCall &&
+		!typeName &&
+		!cubeFamily &&
+		!hstoreFamily &&
+		!pgTrgmFamily &&
+		!extension.LtreeLqueryProcedureName(name) &&
+		!extension.LtreeLtxtqueryProcedureName(name) &&
+		!extension.LtreeHierarchyProcedureName(name) &&
+		!extension.LtreeArrayProcedureName(name) &&
+		!providerOverride &&
+		!b.hasDynamicProcedureName(name) &&
+		!catalog.HasBuiltinInternalRoutine(name) &&
+		!extension.CubeComparisonName(name) &&
+		!extension.CitextComparisonName(name) &&
+		!extension.CitextPatternName(name) &&
+		!extension.CitextRegexpName(name) &&
+		!extension.CitextStringName(name) &&
+		!b.BindingCatalog().HasCasts() {
 		return selection, false, nil
 	}
 	auth, err := b.BindingAuthorization()
@@ -165,7 +218,11 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 	typeInquiryCandidate := false
 	for i := range path.Count() {
 		for d := range catalog.DefinitionProceduresNamedAt(auth.ReadCatalog(), b.Host.DefinitionOf(auth), path.At(i), name) {
-			if d.RoutineKind != catalog.FunctionRoutine && d.RoutineKind != catalog.ProcedureRoutine && d.RoutineKind != catalog.AggregateRoutine && d.RoutineKind != catalog.WindowRoutine || len(raw.ArgNames) == 0 && seen[d.Signature] {
+			if d.RoutineKind != catalog.FunctionRoutine &&
+				d.RoutineKind != catalog.ProcedureRoutine &&
+				d.RoutineKind != catalog.AggregateRoutine &&
+				d.RoutineKind != catalog.WindowRoutine ||
+				len(raw.ArgNames) == 0 && seen[d.Signature] {
 				continue
 			}
 			if seen != nil {
@@ -181,7 +238,8 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 			if d.DynamicCallable() {
 				hasSQL = true
 			}
-			if (cubeFamily || extension.CubeComparisonName(name)) && (extension.CubeProviderOf(d) == extension.StockCube || extension.EarthdistanceProviderOf(d) == extension.StockEarthdistance) {
+			if (cubeFamily || extension.CubeComparisonName(name)) &&
+				(extension.CubeProviderOf(d) == extension.StockCube || extension.EarthdistanceProviderOf(d) == extension.StockEarthdistance) {
 				hasCube = true
 			}
 			if d.Implementation == extension.StockFileFDW || d.Implementation == extension.StockPostgresFDW {
@@ -190,10 +248,19 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 			if d.Implementation == extension.StockBtreeGin {
 				hasSQL = true
 			}
-			if extension.RefintProviderOf(d) == extension.StockRefint || extension.CitextProviderOf(d) == extension.StockCitext || extension.HstoreProviderOf(d) == extension.StockHstore || extension.PgTrgmProviderOf(d) == extension.StockPgTrgm || extension.LtreeProviderOf(d) == extension.StockLtree || extension.IsnProviderOf(d) == extension.StockIsn {
+			if extension.RefintProviderOf(d) == extension.StockRefint ||
+				extension.CitextProviderOf(d) == extension.StockCitext ||
+				extension.HstoreProviderOf(d) == extension.StockHstore ||
+				extension.PgTrgmProviderOf(d) == extension.StockPgTrgm ||
+				extension.LtreeProviderOf(d) == extension.StockLtree ||
+				extension.IsnProviderOf(d) == extension.StockIsn {
 				hasSQL = true
 			}
-			if extension.IntarrayProviderOf(d) == extension.StockIntarray && d.Origin != nil && (d.Origin.Declaration >= 4 && d.Origin.Declaration < extension.IntarrayEstimatorStart || d.Origin.Declaration >= extension.IntarraySliceProcedureStart && d.Origin.Declaration < extension.IntarraySliceOperatorStart || d.Origin.Declaration >= extension.IntarraySortProcedureStart && d.Origin.Declaration < extension.IntarrayMemberCount) {
+			if extension.IntarrayProviderOf(d) == extension.StockIntarray &&
+				d.Origin != nil &&
+				(d.Origin.Declaration >= 4 && d.Origin.Declaration < extension.IntarrayEstimatorStart ||
+					d.Origin.Declaration >= extension.IntarraySliceProcedureStart && d.Origin.Declaration < extension.IntarraySliceOperatorStart ||
+					d.Origin.Declaration >= extension.IntarraySortProcedureStart && d.Origin.Declaration < extension.IntarrayMemberCount) {
 				hasSQL = true
 			}
 			if !d.DynamicCallable() && d.Builtin == nil && d.Implementation == nil && !internalSignature {
@@ -358,7 +425,9 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 			if cast != nil {
 				annotation = cast.TypeName
 			}
-			if literal, ok := operands[0].raw.(parser.LiteralExpr); ok && b.typeNameCallable(raw.Name) && (literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue) {
+			if literal, ok := operands[0].raw.(parser.LiteralExpr); ok &&
+				b.typeNameCallable(raw.Name) &&
+				(literal.Value.Kind == parser.StringValue || literal.Value.Kind == parser.NullValue) {
 				_, resolveErr := b.Host.ResolveAnnotationType(annotation, literal.Value.Kind == parser.NullValue)
 				if resolveErr != nil {
 					return selection, true, resolveErr
@@ -429,9 +498,20 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 			if required == 1 {
 				noun = "argument"
 			}
-			diagnostic.Hint = fmt.Sprintf("There is an ordered-set aggregate %s, but it requires %d direct %s, not %d.", catalog.ObjectNameText(raw.Name), required, noun, direct)
+			diagnostic.Hint = fmt.Sprintf(
+				"There is an ordered-set aggregate %s, but it requires %d direct %s, not %d.",
+				catalog.ObjectNameText(raw.Name),
+				required,
+				noun,
+				direct,
+			)
 			if aggregate.Variadic && aggregate.Definition.Kind == "h" {
-				diagnostic.Hint = fmt.Sprintf("To use the hypothetical-set aggregate %s, the number of hypothetical direct arguments (here %d) must match the number of ordering columns (here %d).", catalog.ObjectNameText(raw.Name), direct-fixed, len(raw.Order))
+				diagnostic.Hint = fmt.Sprintf(
+					"To use the hypothetical-set aggregate %s, the number of hypothetical direct arguments (here %d) must match the number of ordering columns (here %d).",
+					catalog.ObjectNameText(raw.Name),
+					direct-fixed,
+					len(raw.Order),
+				)
 			}
 			return selection, true, diagnostic
 		}
@@ -469,7 +549,12 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 		if o.lookupUsage.Type != nil {
 			return selection, true, expr.ErrorAt("0A000", "unsupported array element type", o.raw.SourcePosition())
 		}
-		if i == 0 && len(operands) == 1 && selection.Procedure.Builtin != nil && selection.Procedure.Builtin.Identity.ID == 1619 && selection.Procedure.Builtin.Providers&functions.CatalogRoutineProvider != 0 && o.typeInquiryUnknown.CastType != nil {
+		if i == 0 &&
+			len(operands) == 1 &&
+			selection.Procedure.Builtin != nil &&
+			selection.Procedure.Builtin.Identity.ID == 1619 &&
+			selection.Procedure.Builtin.Providers&functions.CatalogRoutineProvider != 0 &&
+			o.typeInquiryUnknown.CastType != nil {
 			witness := o.typeInquiryUnknown
 			selection.typeInquiryUnknown = &witness
 			address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(witness.CastType.ID())}
@@ -480,7 +565,12 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 			b.dependency(b.Host.CatalogOwner().Domain.Ref(b.BindingCatalog().Epoch(), address), descriptor.Revision())
 			selection.args[i] = o.Node
 		}
-		if i == 0 && len(operands) == 1 && selection.Procedure.Builtin != nil && selection.Procedure.Builtin.Identity.ID == 1619 && selection.Procedure.Builtin.Providers&functions.CatalogRoutineProvider != 0 && o.typeInquiryStringIO != nil {
+		if i == 0 &&
+			len(operands) == 1 &&
+			selection.Procedure.Builtin != nil &&
+			selection.Procedure.Builtin.Identity.ID == 1619 &&
+			selection.Procedure.Builtin.Providers&functions.CatalogRoutineProvider != 0 &&
+			o.typeInquiryStringIO != nil {
 			selection.typeInquiryStringIO = o.typeInquiryStringIO
 			selection.args[i] = o.Node
 		}
@@ -488,7 +578,18 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 		if selection.Targets != nil {
 			target = selection.Targets[i]
 		}
-		if target.Type != nil && target.Type.Concrete() && (selection.Procedure.DynamicCallable() || selection.Procedure.Implementation == extension.StockFileFDW || selection.Procedure.Implementation == extension.StockPostgresFDW || extension.CitextProviderOf(selection.Procedure) == extension.StockCitext || extension.HstoreProviderOf(selection.Procedure) == extension.StockHstore || extension.PgTrgmProviderOf(selection.Procedure) == extension.StockPgTrgm || selection.Procedure.Builtin != nil && selection.Procedure.Builtin.Providers&functions.CastRoutineProvider != 0 || extension.CubeProviderOf(selection.Procedure) == extension.StockCube || extension.EarthdistanceProviderOf(selection.Procedure) == extension.StockEarthdistance || o.descriptor() != nil) {
+		if target.Type != nil &&
+			target.Type.Concrete() &&
+			(selection.Procedure.DynamicCallable() ||
+				selection.Procedure.Implementation == extension.StockFileFDW ||
+				selection.Procedure.Implementation == extension.StockPostgresFDW ||
+				extension.CitextProviderOf(selection.Procedure) == extension.StockCitext ||
+				extension.HstoreProviderOf(selection.Procedure) == extension.StockHstore ||
+				extension.PgTrgmProviderOf(selection.Procedure) == extension.StockPgTrgm ||
+				selection.Procedure.Builtin != nil && selection.Procedure.Builtin.Providers&functions.CastRoutineProvider != 0 ||
+				extension.CubeProviderOf(selection.Procedure) == extension.StockCube ||
+				extension.EarthdistanceProviderOf(selection.Procedure) == extension.StockEarthdistance ||
+				o.descriptor() != nil) {
 			previousDependencies := b.Dependencies
 			if raw.ProcedureCall {
 				b.Dependencies = callArguments[i].dependencies
@@ -519,7 +620,12 @@ func (b *Binder) selectSQLCallable(raw parser.FunctionExpr, cast *parser.CastExp
 	return selection, true, nil
 }
 
-func SelectSQLCallables(view catalog.Read, candidates []SQLCallable, operands []ComparisonOperand, assumeKnown func(SQLCallable, *sqltype.Descriptor) bool) []SQLCallable {
+func SelectSQLCallables(
+	view catalog.Read,
+	candidates []SQLCallable,
+	operands []ComparisonOperand,
+	assumeKnown func(SQLCallable, *sqltype.Descriptor) bool,
+) []SQLCallable {
 	viable := candidates[:0]
 	for _, candidate := range candidates {
 		valid := true
@@ -700,7 +806,10 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 		if operand.descriptor() != nil {
 			arg.Usage = operand.usage()
 		}
-		return b.CoerceArgument(arg, functions.CoercionRequest{Intent: functions.TypeNameCastArgument, Target: target, Plan: selected.typeNamePlan, Planned: true, TypeNameCallPosition: raw.Pos})
+		return b.CoerceArgument(
+			arg,
+			functions.CoercionRequest{Intent: functions.TypeNameCastArgument, Target: target, Plan: selected.typeNamePlan, Planned: true, TypeNameCallPosition: raw.Pos},
+		)
 	}
 	d := selected.Procedure
 	if d != nil && (d.Implementation == extension.StockFileFDW || d.Implementation == extension.StockPostgresFDW) {
@@ -871,7 +980,14 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			if !ok {
 				return nil, fmt.Errorf("missing constructor namespace")
 			}
-			frozen := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: d.Name()}}}, Args: raw.Args, ArgNames: raw.ArgNames, Variadic: raw.Variadic, Pos: raw.Pos, StoredSQLRoutine: true}
+			frozen := parser.FunctionExpr{
+				Name:             parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: d.Name()}}},
+				Args:             raw.Args,
+				ArgNames:         raw.ArgNames,
+				Variadic:         raw.Variadic,
+				Pos:              raw.Pos,
+				StoredSQLRoutine: true,
+			}
 			if b.Stored.Syntax == nil {
 				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
@@ -1071,7 +1187,15 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 		if err != nil {
 			return nil, err
 		}
-		if symbol == "hstore_to_array" || symbol == "hstore_to_matrix" || symbol == "hstore_to_json" || symbol == "hstore_to_json_loose" || symbol == "hstore_to_jsonb" || symbol == "hstore_to_jsonb_loose" || symbol == "hstore_skeys" || symbol == "hstore_svals" || symbol == "hstore_each" {
+		if symbol == "hstore_to_array" ||
+			symbol == "hstore_to_matrix" ||
+			symbol == "hstore_to_json" ||
+			symbol == "hstore_to_json_loose" ||
+			symbol == "hstore_to_jsonb" ||
+			symbol == "hstore_to_jsonb_loose" ||
+			symbol == "hstore_skeys" ||
+			symbol == "hstore_svals" ||
+			symbol == "hstore_each" {
 			var node expr.Expr
 			var err error
 			if symbol == "hstore_skeys" || symbol == "hstore_svals" || symbol == "hstore_each" {
@@ -1103,7 +1227,24 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			}
 			return node, err
 		}
-		if symbol == "hstore_from_text" || symbol == "hstore_from_arrays" || symbol == "hstore_from_array" || symbol == "hstore_fetchval" || symbol == "hstore_slice_to_array" || symbol == "hstore_exists" || symbol == "hstore_defined" || symbol == "hstore_exists_all" || symbol == "hstore_exists_any" || symbol == "hstore_contains" || symbol == "hstore_contained" || symbol == "hstore_akeys" || symbol == "hstore_avals" || symbol == "hstore_concat" || symbol == "hstore_delete" || symbol == "hstore_delete_array" || symbol == "hstore_delete_hstore" || symbol == "hstore_slice_to_hstore" {
+		if symbol == "hstore_from_text" ||
+			symbol == "hstore_from_arrays" ||
+			symbol == "hstore_from_array" ||
+			symbol == "hstore_fetchval" ||
+			symbol == "hstore_slice_to_array" ||
+			symbol == "hstore_exists" ||
+			symbol == "hstore_defined" ||
+			symbol == "hstore_exists_all" ||
+			symbol == "hstore_exists_any" ||
+			symbol == "hstore_contains" ||
+			symbol == "hstore_contained" ||
+			symbol == "hstore_akeys" ||
+			symbol == "hstore_avals" ||
+			symbol == "hstore_concat" ||
+			symbol == "hstore_delete" ||
+			symbol == "hstore_delete_array" ||
+			symbol == "hstore_delete_hstore" ||
+			symbol == "hstore_slice_to_hstore" {
 			node, err := b.bindSelectedHstoreConstruct(raw, selected, symbol)
 			if err == nil && (b.Params.NoParameters || b.Consumer.frozenDefinition) {
 				frozen := raw
@@ -1336,7 +1477,13 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 					outputs.expression(arg)
 				}
 			}
-			b.callOutputJumble = &statementCallJumble{hash: outputs.hash, locations: outputs.Locations, lists: outputs.Lists, parameters: outputs.parameterLocations, highest: outputs.HighestParameter}
+			b.callOutputJumble = &statementCallJumble{
+				hash:       outputs.hash,
+				locations:  outputs.Locations,
+				lists:      outputs.Lists,
+				parameters: outputs.parameterLocations,
+				highest:    outputs.HighestParameter,
+			}
 			count := 0
 			var names []parser.Identifier
 			if len(argNames) != 0 {
@@ -1399,7 +1546,17 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 		if signature.Result.Type == nil {
 			signature = proc.InvocationSignature{Inputs: d.RoutineDefinition().Inputs, Result: resultUsage}
 		}
-		node := plan.SQLRoutineExpr{Info: info, Procedure: d, Ref: ref, Args: args, WrittenCount: writtenCount, ArgNames: argNames, Variadic: raw.Variadic, InputMap: assembly, Signature: signature}
+		node := plan.SQLRoutineExpr{
+			Info:         info,
+			Procedure:    d,
+			Ref:          ref,
+			Args:         args,
+			WrittenCount: writtenCount,
+			ArgNames:     argNames,
+			Variadic:     raw.Variadic,
+			InputMap:     assembly,
+			Signature:    signature,
+		}
 		node, err := node.Collate(b.CollatedInfo)
 		if err != nil {
 			return nil, err

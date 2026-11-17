@@ -59,7 +59,9 @@ func bindInsertSource(out *Binding, binder *Binder, auth Authority, s *parser.In
 		if _, generated := out.Relation.ColumnMeta.Generations[out.Relation.Attributes[out.Targets[i]]]; generated {
 			return GenerationWriteError(target.Name, false)
 		}
-		if identity, ok := out.Relation.ColumnMeta.Identities[out.Relation.Attributes[out.Targets[i]]]; ok && identity.Mode == parser.IdentityAlways && s.Override == parser.OverrideNone {
+		if identity, ok := out.Relation.ColumnMeta.Identities[out.Relation.Attributes[out.Targets[i]]]; ok &&
+			identity.Mode == parser.IdentityAlways &&
+			s.Override == parser.OverrideNone {
 			return sequence.IdentityInsertError(target.Name)
 		}
 		assigned, err := binder.assignOutput(expr, target)

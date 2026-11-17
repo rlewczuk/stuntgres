@@ -42,7 +42,12 @@ func PgsurgeryProviderOf(p *catalog.Procedure) *PgsurgeryProvider {
 	return provider
 }
 func (p *PgsurgeryProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
-	if p != StockPgsurgery || v.CatalogOwner() == nil || !currentManifest(v, ext) || ext.Name() != "pg_surgery" || ext.Version != "1.0" || len(ext.Members) != len(pgsurgeryMembers) {
+	if p != StockPgsurgery ||
+		v.CatalogOwner() == nil ||
+		!currentManifest(v, ext) ||
+		ext.Name() != "pg_surgery" ||
+		ext.Version != "1.0" ||
+		len(ext.Members) != len(pgsurgeryMembers) {
 		return fmt.Errorf("stuntgres: invalid pg_surgery manifest")
 	}
 	for _, member := range ext.Members {
@@ -63,7 +68,12 @@ func (p *PgsurgeryProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proc
 	return ValidateProcedureOrigin(v, proc, p)
 }
 func ValidatePgsurgeryIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
-	if v.CatalogOwner() == nil || proc == nil || v.Get(ref.Address) != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgsurgeryProviderOf(proc) != StockPgsurgery {
+	if v.CatalogOwner() == nil ||
+		proc == nil ||
+		v.Get(ref.Address) != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PgsurgeryProviderOf(proc) != StockPgsurgery {
 		return fmt.Errorf("stuntgres: invalid stored pg_surgery identity")
 	}
 	return StockPgsurgery.ValidateProcedure(v, proc)
@@ -74,7 +84,12 @@ func ValidatePgsurgeryCall(v catalog.Read, proc *catalog.Procedure, call functio
 		return err
 	}
 	result, ok := v.LookupType(sqltype.Void)
-	if !ok || PgsurgeryProviderOf(proc) != StockPgsurgery || call.Operation.Symbol() == "" || symbol != call.Operation.Symbol() || call.CallRoutineReference() != proc || call.ResultUsage() != result.Usage() {
+	if !ok ||
+		PgsurgeryProviderOf(proc) != StockPgsurgery ||
+		call.Operation.Symbol() == "" ||
+		symbol != call.Operation.Symbol() ||
+		call.CallRoutineReference() != proc ||
+		call.ResultUsage() != result.Usage() {
 		return fmt.Errorf("stuntgres: invalid installed pg_surgery call")
 	}
 	return call.ValidateArguments(call.Args)
@@ -90,9 +105,30 @@ func (p *PgsurgeryProvider) Stage(stage Stage, ext *catalog.Extension, owner aut
 			return err
 		}
 		address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
-		proc := &catalog.Procedure{ObjectAddress: address, ObjectNamespace: ext.TargetNamespace, Extension: ext.Address(), ObjectRevision: revision, ObjectName: name, Signature: "2205,1010", RoutineKind: catalog.FunctionRoutine, Owner: owner, Result: 2278, Volatility: expr.Volatile, Strict: true, Installed: pgsurgeryDeclaration, Display: catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/pg_surgery", HasBinary: true}, Implementation: p}
+		proc := &catalog.Procedure{
+			ObjectAddress:   address,
+			ObjectNamespace: ext.TargetNamespace,
+			Extension:       ext.Address(),
+			ObjectRevision:  revision,
+			ObjectName:      name,
+			Signature:       "2205,1010",
+			RoutineKind:     catalog.FunctionRoutine,
+			Owner:           owner,
+			Result:          2278,
+			Volatility:      expr.Volatile,
+			Strict:          true,
+			Installed:       pgsurgeryDeclaration,
+			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/pg_surgery", HasBinary: true},
+			Implementation:  p,
+		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
-			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42723", Message: fmt.Sprintf("function %q already exists with same argument types", proc.Name()), Context: pgsurgeryScriptContexts[slot]}
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42723",
+				Message:             fmt.Sprintf("function %q already exists with same argument types", proc.Name()),
+				Context:             pgsurgeryScriptContexts[slot],
+			}
 		}
 		proc.ACL, err = stage.RoutineCreationACLWithoutPublic(owner, ext.TargetNamespace)
 		if err != nil {
@@ -114,7 +150,20 @@ func pgsurgeryProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		return id, false
 	}
 	id.name, id.signature, id.result, id.volatility = pgsurgeryMembers[in.slot], "2205,1010", 2278, expr.Volatile
-	if in.ext.Provider != "pg_surgery" || in.ext.Version != "1.0" || in.p.Installed != pgsurgeryDeclaration || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_surgery", HasBinary: true}) || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.DeclarationBody != nil || in.p.Language != (ids.ObjectAddress{}) || in.p.SQLBody != nil || in.p.SQLDefaults != nil || in.p.LiteralDefaults != nil || in.p.InputNames != nil || len(in.p.Body) != 0 {
+	if in.ext.Provider != "pg_surgery" ||
+		in.ext.Version != "1.0" ||
+		in.p.Installed != pgsurgeryDeclaration ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/pg_surgery", HasBinary: true}) ||
+		in.p.Host != nil ||
+		in.p.HostHandler != nil ||
+		in.p.HostConversion != nil ||
+		in.p.DeclarationBody != nil ||
+		in.p.Language != (ids.ObjectAddress{}) ||
+		in.p.SQLBody != nil ||
+		in.p.SQLDefaults != nil ||
+		in.p.LiteralDefaults != nil ||
+		in.p.InputNames != nil ||
+		len(in.p.Body) != 0 {
 		return id, false
 	}
 	return id, true

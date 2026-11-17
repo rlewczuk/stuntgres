@@ -10,7 +10,9 @@ func isXHTML(d *doctype) bool {
 		return true
 	}
 	switch d.systemID {
-	case "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd", "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd", "http://www.w3.org/TR/xhtml1/DTD/xhtml1-frameset.dtd":
+	case "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd",
+		"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd",
+		"http://www.w3.org/TR/xhtml1/DTD/xhtml1-frameset.dtd":
 		return true
 	}
 	return false
@@ -27,7 +29,21 @@ func xhtmlEmpty(n *node) bool {
 }
 func booleanAttribute(name string) bool {
 	// Attribute names are bounded by the parser. ASCII comparisons need no copy.
-	for _, s := range []string{"checked", "compact", "declare", "defer", "disabled", "ismap", "multiple", "nohref", "noresize", "noshade", "nowrap", "readonly", "selected"} {
+	for _, s := range []string{
+		"checked",
+		"compact",
+		"declare",
+		"defer",
+		"disabled",
+		"ismap",
+		"multiple",
+		"nohref",
+		"noresize",
+		"noshade",
+		"nowrap",
+		"readonly",
+		"selected",
+	} {
 		if strings.EqualFold(name, s) {
 			return true
 		}

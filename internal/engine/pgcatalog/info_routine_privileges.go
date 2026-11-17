@@ -85,7 +85,11 @@ func captureRoutinePrivileges(in Input, sourceOID ids.OID, sourceName string, in
 		entries := routine.ACL.Entries
 		var baseline [2]authorization.ACLEntry
 		if !routine.ACL.Explicit {
-			baseline[0] = authorization.ACLEntry{Grantor: routine.Owner, Grantee: authorization.ACLGrantee{Role: routine.Owner}, Privileges: authorization.ExecutePrivilege}
+			baseline[0] = authorization.ACLEntry{
+				Grantor:    routine.Owner,
+				Grantee:    authorization.ACLGrantee{Role: routine.Owner},
+				Privileges: authorization.ExecutePrivilege,
+			}
 			baseline[1] = authorization.ACLEntry{Grantor: routine.Owner, Grantee: authorization.ACLGrantee{Public: true}, Privileges: authorization.ExecutePrivilege}
 			entries = baseline[:]
 		}

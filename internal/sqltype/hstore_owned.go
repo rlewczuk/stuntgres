@@ -38,7 +38,10 @@ func (d *Descriptor) HstoreFromEntries(ctx context.Context, entries []HstoreEntr
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		if !utf8.ValidString(p.Key) || strings.IndexByte(p.Key, 0) >= 0 || !p.Null && (!utf8.ValidString(p.Value) || strings.IndexByte(p.Value, 0) >= 0) || p.Null && p.Value != "" {
+		if !utf8.ValidString(p.Key) ||
+			strings.IndexByte(p.Key, 0) >= 0 ||
+			!p.Null && (!utf8.ValidString(p.Value) || strings.IndexByte(p.Value, 0) >= 0) ||
+			p.Null && p.Value != "" {
 			return Value{}, fmt.Errorf("invalid host hstore key/value")
 		}
 		pairs[i] = hstorePair{p.Key, p.Value, p.Null}

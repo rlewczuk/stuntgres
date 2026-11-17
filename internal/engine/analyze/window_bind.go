@@ -62,7 +62,12 @@ func (b *Binder) bindWindow(raw parser.AggregateExpr, name parser.ObjectName) (e
 	return b.bindWindowCall(raw, name, nil, expr.Info{})
 }
 
-func (b *Binder) bindWindowCall(raw parser.AggregateExpr, name parser.ObjectName, owned *plan.AggregateCall, ownedInfo expr.Info) (boundResult expr.Expr, bindError error) {
+func (b *Binder) bindWindowCall(
+	raw parser.AggregateExpr,
+	name parser.ObjectName,
+	owned *plan.AggregateCall,
+	ownedInfo expr.Info,
+) (boundResult expr.Expr, bindError error) {
 	parentOwner := b.Grouping.ArgumentOwner
 	parentAggregates, parentWindows := b.Grouping.Aggregates, b.Grouping.WindowCalls
 	defer func() {
@@ -231,7 +236,11 @@ func (b *Binder) bindWindowCall(raw parser.AggregateExpr, name parser.ObjectName
 	}
 	expr := &plan.WindowExpr{Info: info, Slot: -1, Frame: b.Query.FrameID(), Call: len(b.Grouping.WindowCalls)}
 	call.Expression = expr
-	expr.Nullable = owned != nil || call.Operation == plan.WindowSum || call.Operation == plan.WindowNtile || functions.WindowValueName(raw.Name) || functions.WindowOffsetName(raw.Name)
+	expr.Nullable = owned != nil ||
+		call.Operation == plan.WindowSum ||
+		call.Operation == plan.WindowNtile ||
+		functions.WindowValueName(raw.Name) ||
+		functions.WindowOffsetName(raw.Name)
 	b.Grouping.WindowCalls = append(b.Grouping.WindowCalls, call)
 	return expr, nil
 }
@@ -292,7 +301,16 @@ func (b *Binder) resolveWindows() error {
 				}
 			}
 			moving := MovingAggregateSelected(call.Procedure.Aggregate.Definition, spec.Frame, call.Arguments)
-			call.Provider, err = b.ownedAggregateProvider(call.Procedure, call.Arguments, nil, call.Expression.ResultUsage(), collation, moving, call.Expression.Pos, inputInfo)
+			call.Provider, err = b.ownedAggregateProvider(
+				call.Procedure,
+				call.Arguments,
+				nil,
+				call.Expression.ResultUsage(),
+				collation,
+				moving,
+				call.Expression.Pos,
+				inputInfo,
+			)
 			if err != nil {
 				return err
 			}
@@ -315,7 +333,11 @@ func (b *Binder) SameWindowCall(a, c plan.WindowCall) bool {
 	}
 	// Arguments can own child queries hidden by the window leaf. This is
 	// semantic target equality, not permission to merge volatile executions.
-	if (a.Operation == plan.WindowSum || a.Operation.EvaluatesArgument()) && (!sqltype.SameRecordUsage(a.Expression.ResultUsage(), c.Expression.ResultUsage()) || !b.SameQueryTarget(a.Argument, c.Argument) || !b.SameQueryTarget(a.Ordinal, c.Ordinal) || !b.SameQueryTarget(a.DefaultValue, c.DefaultValue)) {
+	if (a.Operation == plan.WindowSum || a.Operation.EvaluatesArgument()) &&
+		(!sqltype.SameRecordUsage(a.Expression.ResultUsage(), c.Expression.ResultUsage()) ||
+			!b.SameQueryTarget(a.Argument, c.Argument) ||
+			!b.SameQueryTarget(a.Ordinal, c.Ordinal) ||
+			!b.SameQueryTarget(a.DefaultValue, c.DefaultValue)) {
 		return false
 	}
 	if len(a.Arguments) != len(c.Arguments) {
@@ -439,7 +461,13 @@ func (b *Binder) bindWindowSpec(raw parser.WindowSpec, names map[string]plan.Win
 	old := b.Clause.AggregateClause
 	b.Clause.AggregateClause = "window definitions"
 	defer func() { b.Clause.AggregateClause = old }()
-	spec := plan.WindowSpec{Order: make([]plan.SortKey, 0, len(raw.Order)), OrderMap: make([]int, len(raw.Order)), Partition: make([]expr.Expr, len(raw.Partition)), Grouping: make([]plan.Grouping, len(raw.Partition)), Explicit: raw.Frame != nil}
+	spec := plan.WindowSpec{
+		Order:     make([]plan.SortKey, 0, len(raw.Order)),
+		OrderMap:  make([]int, len(raw.Order)),
+		Partition: make([]expr.Expr, len(raw.Partition)),
+		Grouping:  make([]plan.Grouping, len(raw.Partition)),
+		Explicit:  raw.Frame != nil,
+	}
 	spec.Frame.Start.Kind, spec.Frame.End.Kind = parser.FrameUnboundedPreceding, parser.FrameCurrentRow
 	for i, key := range raw.Order {
 		expr, err := b.Bind(key.Expr, ExpressionPolicy{Context: ProjectionContext})
@@ -485,7 +513,19 @@ func (b *Binder) bindWindowSpec(raw parser.WindowSpec, names map[string]plan.Win
 				return spec, err
 			}
 			index = len(spec.Order)
-			spec.Order = append(spec.Order, plan.SortKey{Expression: expr, Comparison: comparison, Ordering: capture, EqualityRoutine: routine, EqualityProcedure: declaration, Position: key.Pos.Character, Desc: key.Desc, NullsFirst: key.Nulls == parser.NullsFirst || key.Nulls == parser.NullsDefault && key.Desc})
+			spec.Order = append(
+				spec.Order,
+				plan.SortKey{
+					Expression:        expr,
+					Comparison:        comparison,
+					Ordering:          capture,
+					EqualityRoutine:   routine,
+					EqualityProcedure: declaration,
+					Position:          key.Pos.Character,
+					Desc:              key.Desc,
+					NullsFirst:        key.Nulls == parser.NullsFirst || key.Nulls == parser.NullsDefault && key.Desc,
+				},
+			)
 		}
 		spec.OrderMap[i] = index
 	}
@@ -545,7 +585,11 @@ func (b *Binder) bindWindowSpec(raw parser.WindowSpec, names map[string]plan.Win
 	return spec, nil
 }
 func (b *Binder) SameWindowSpec(a, c plan.WindowSpec) bool {
-	if a.Definition != c.Definition || a.Frame.Unit != c.Frame.Unit || a.Frame.Exclusion != c.Frame.Exclusion || !b.SameWindowSort(a, c) || a.Explicit != c.Explicit {
+	if a.Definition != c.Definition ||
+		a.Frame.Unit != c.Frame.Unit ||
+		a.Frame.Exclusion != c.Frame.Exclusion ||
+		!b.SameWindowSort(a, c) ||
+		a.Explicit != c.Explicit {
 		return false
 	}
 	for _, pair := range [2][2]plan.WindowBound{{a.Frame.Start, c.Frame.Start}, {a.Frame.End, c.Frame.End}} {
@@ -673,7 +717,13 @@ func (b *Binder) prepareWindows(keys []expr.Expr, grouped bool) ([]plan.WindowCa
 	return preparedCalls, nil
 }
 
-func (b *Binder) finishWindows(root plan.Node, preparedCalls []plan.WindowCall, projection []expr.Expr, order, on []plan.SortKey, stringCompanions ...[]expr.Expr) (plan.Node, error) {
+func (b *Binder) finishWindows(
+	root plan.Node,
+	preparedCalls []plan.WindowCall,
+	projection []expr.Expr,
+	order, on []plan.SortKey,
+	stringCompanions ...[]expr.Expr,
+) (plan.Node, error) {
 	if len(preparedCalls) == 0 {
 		return root, nil
 	}

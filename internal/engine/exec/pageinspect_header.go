@@ -38,7 +38,15 @@ func (c *Context) evalHeaderPageinspect(n plan.InstalledPageinspectExpr) (sqltyp
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	for i, number := range [...]int64{int64(header.Checksum), int64(header.Flags), int64(header.Lower), int64(header.Upper), int64(header.Special), int64(header.PageSize), int64(header.Version)} {
+	for i, number := range [...]int64{
+		int64(header.Checksum),
+		int64(header.Flags),
+		int64(header.Lower),
+		int64(header.Upper),
+		int64(header.Special),
+		int64(header.PageSize),
+		int64(header.Version),
+	} {
 		fields[i+1], err = sqltype.Integer(d.CompositeMember(i+1).Usage.Type, number)
 		if err != nil {
 			return sqltype.Value{}, err

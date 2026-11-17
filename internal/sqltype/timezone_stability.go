@@ -30,7 +30,25 @@ func (d *Descriptor) InputSessionDependent() bool {
 		return true
 	}
 	switch base.ID() {
-	case ACLItem, Money, Regclass, Regtype, Regrole, Regnamespace, Regcollation, Regoper, Regoperator, Regproc, Regprocedure, Regconfig, Regdictionary, Date, Time, Timestamp, Timestamptz, Timetz, Interval:
+	case ACLItem,
+		Money,
+		Regclass,
+		Regtype,
+		Regrole,
+		Regnamespace,
+		Regcollation,
+		Regoper,
+		Regoperator,
+		Regproc,
+		Regprocedure,
+		Regconfig,
+		Regdictionary,
+		Date,
+		Time,
+		Timestamp,
+		Timestamptz,
+		Timetz,
+		Interval:
 		return true
 	default:
 		return false
@@ -46,7 +64,25 @@ func (d *Descriptor) OutputSessionDependent() bool {
 		return true
 	}
 	switch base.ID() {
-	case ACLItem, Money, Regclass, Regtype, Regproc, Regprocedure, Regrole, Regcollation, Regnamespace, Regoper, Regoperator, Regconfig, Regdictionary, Date, Timestamp, Timestamptz, Interval, Float4, Float8:
+	case ACLItem,
+		Money,
+		Regclass,
+		Regtype,
+		Regproc,
+		Regprocedure,
+		Regrole,
+		Regcollation,
+		Regnamespace,
+		Regoper,
+		Regoperator,
+		Regconfig,
+		Regdictionary,
+		Date,
+		Timestamp,
+		Timestamptz,
+		Interval,
+		Float4,
+		Float8:
 		return true
 	default:
 		return false

@@ -34,7 +34,11 @@ func physicalPermutedPrimary(table *catalog.Relation) *catalog.UniqueConstraint 
 			continue
 		}
 		for _, foreign := range table.Constraints.ForeignKeys {
-			if !foreign.NotValid && foreign.Target == table.Address() && foreign.Index == primary.Index && physicalSameAttributes(foreign.Referenced, primary.Attributes) && !slices.Equal(foreign.Referenced, primary.Attributes) {
+			if !foreign.NotValid &&
+				foreign.Target == table.Address() &&
+				foreign.Index == primary.Index &&
+				physicalSameAttributes(foreign.Referenced, primary.Attributes) &&
+				!slices.Equal(foreign.Referenced, primary.Attributes) {
 				return primary
 			}
 		}
@@ -67,7 +71,14 @@ func PhysicalCompetingIndexSource(view catalog.Read, index *catalog.Relation) (*
 	return source, true, nil
 }
 
-func EmitPhysicalCompetingUniques(view catalog.Read, table *catalog.Relation, owner string, separate bool, emit func(string) error, setOwner func(string) error) error {
+func EmitPhysicalCompetingUniques(
+	view catalog.Read,
+	table *catalog.Relation,
+	owner string,
+	separate bool,
+	emit func(string) error,
+	setOwner func(string) error,
+) error {
 	primary := physicalPermutedPrimary(table)
 	if primary == nil {
 		return nil
@@ -113,7 +124,16 @@ func CompetingUniqueShape(op *session.Operation, raw *parser.AlterTable, provide
 		return false, nil
 	}
 	definition := raw.Actions[0].Unique
-	if provider == nil || !provider.Permuted || provider.Op != op || !raw.Only || raw.IfExists || len(raw.Name.Parts) != 2 || definition == nil || definition.Primary || definition.Name.Text == "" || len(definition.Columns) != len(provider.Primary.Keys) {
+	if provider == nil ||
+		!provider.Permuted ||
+		provider.Op != op ||
+		!raw.Only ||
+		raw.IfExists ||
+		len(raw.Name.Parts) != 2 ||
+		definition == nil ||
+		definition.Primary ||
+		definition.Name.Text == "" ||
+		len(definition.Columns) != len(provider.Primary.Keys) {
 		return false, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)
 	}
 	return true, nil
@@ -122,7 +142,11 @@ func CompetingUniqueShape(op *session.Operation, raw *parser.AlterTable, provide
 // PreparePhysicalCompetingUnique returns the deferred constructor of raw's
 // competing unique key on provider's relation: raw must name that relation
 // in view and list each key column once.
-func PreparePhysicalCompetingUnique(view catalog.Read, raw *parser.AlterTable, provider *RestoredPhysicalForeignKeyProvider) (*PhysicalNotNullConstructor, error) {
+func PreparePhysicalCompetingUnique(
+	view catalog.Read,
+	raw *parser.AlterTable,
+	provider *RestoredPhysicalForeignKeyProvider,
+) (*PhysicalNotNullConstructor, error) {
 	definition := raw.Actions[0].Unique
 	reject := func() (*PhysicalNotNullConstructor, error) {
 		return nil, sqlstate.New("0A000", RestorePhysicalNotNullBoundary)

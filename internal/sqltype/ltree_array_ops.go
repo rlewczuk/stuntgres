@@ -105,7 +105,10 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 	if op < LtreeArrayFirstAncestor && op%2 == 1 {
 		a, b = b, a
 	}
-	if a.typ.IsLtree() && !a.validLtree() || b.typ.IsLtree() && !b.validLtree() || b.typ.IsLquery() && !b.validLquery() || b.typ.IsLtxtquery() && !b.validLtxtquery() {
+	if a.typ.IsLtree() && !a.validLtree() ||
+		b.typ.IsLtree() && !b.validLtree() ||
+		b.typ.IsLquery() && !b.validLquery() ||
+		b.typ.IsLtxtquery() && !b.validLtxtquery() {
 		return Value{}, fmt.Errorf("invalid ltree operation payload")
 	}
 	var scratch ltreeMatchScratch

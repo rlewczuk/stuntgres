@@ -23,7 +23,11 @@ func (p *PgcryptoProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	if !currentManifest(v, ext) {
 		return invalid()
 	}
-	if v.CatalogOwner() == nil || p != StockPgcrypto || ext.Name() != "pgcrypto" || ext.Version != p.control.Version || len(ext.Members) != len(functions.PgcryptoMembers) {
+	if v.CatalogOwner() == nil ||
+		p != StockPgcrypto ||
+		ext.Name() != "pgcrypto" ||
+		ext.Version != p.control.Version ||
+		len(ext.Members) != len(functions.PgcryptoMembers) {
 		return invalid()
 	}
 	for _, address := range ext.Members {
@@ -44,7 +48,13 @@ func (p *PgcryptoProvider) ValidateProcedure(v catalog.Read, proc *catalog.Proce
 
 func ValidatePgpArmorHeadersIdentity(v catalog.Read, proc *catalog.Procedure, ref ids.ObjectRef) error {
 	actual, ok := v.Procedure(ref.Address)
-	if v.CatalogOwner() == nil || !ok || proc == nil || actual != proc || ref.Domain() != v.CatalogOwner().Domain || ref.Epoch != v.Epoch() || PgcryptoProviderOf(proc) != StockPgcrypto {
+	if v.CatalogOwner() == nil ||
+		!ok ||
+		proc == nil ||
+		actual != proc ||
+		ref.Domain() != v.CatalogOwner().Domain ||
+		ref.Epoch != v.Epoch() ||
+		PgcryptoProviderOf(proc) != StockPgcrypto {
 		return fmt.Errorf("stuntgres: invalid stored pgp_armor_headers identity")
 	}
 	symbol, err := ProcedureSymbol(v, proc)
@@ -65,7 +75,12 @@ func pgcryptoProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	m := functions.PgcryptoMembers[in.slot]
 	id.name, id.signature, id.result, id.volatility, id.strict = m.Name, catalog.ProcedureSignature(m.Signature), m.Result, m.Volatility, m.Strict
-	if in.ext.Version != "1.4" || in.p.Host != nil || in.p.HostHandler != nil || in.p.HostConversion != nil || in.p.Installed != pgcryptoDeclaration(in.slot) || in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: pgcryptoSources[in.slot], Binary: "$libdir/pgcrypto", HasBinary: true}) {
+	if in.ext.Version != "1.4" ||
+		in.p.Host != nil ||
+		in.p.HostHandler != nil ||
+		in.p.HostConversion != nil ||
+		in.p.Installed != pgcryptoDeclaration(in.slot) ||
+		in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: pgcryptoSources[in.slot], Binary: "$libdir/pgcrypto", HasBinary: true}) {
 		return id, false
 	}
 	if in.slot >= 14 {

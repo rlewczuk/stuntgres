@@ -97,7 +97,13 @@ func PlanOwned(view access.View, stmt parser.Statement, describe func(ids.Object
 		}
 		if !allowed {
 			role, _ := view.Roles.Descriptor(plan.Target)
-			return OwnedPlan{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied to reassign objects", Detail: fmt.Sprintf(`Only roles with privileges of role "%s" may reassign objects to it.`, role.Name)}
+			return OwnedPlan{}, &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42501",
+				Message:             "permission denied to reassign objects",
+				Detail:              fmt.Sprintf(`Only roles with privileges of role "%s" may reassign objects to it.`, role.Name),
+			}
 		}
 	}
 	// PostgreSQL resolves and authorizes utility operands before entering the
@@ -144,7 +150,13 @@ func PlanOwned(view access.View, stmt parser.Statement, describe func(ids.Object
 			extension := catalog.ExtensionMembership(view.Catalog.Get(a))
 			if extension != (ids.ObjectAddress{}) && !pending[extension] {
 				d := view.Catalog.MustExtension(extension)
-				return OwnedPlan{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "2BP01", Message: "cannot drop " + describe(a) + " because extension " + d.Name() + " requires it", Hint: "You can drop extension " + d.Name() + " instead."}
+				return OwnedPlan{}, &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "2BP01",
+					Message:             "cannot drop " + describe(a) + " because extension " + d.Name() + " requires it",
+					Hint:                "You can drop extension " + d.Name() + " instead.",
+				}
 			}
 		}
 		// PostgreSQL deletes owned objects newest first (pg_shdepend.c's

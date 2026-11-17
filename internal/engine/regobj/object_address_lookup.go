@@ -45,7 +45,8 @@ func (q AddressLookup) path(names []string) (analyze.NamespaceSelection, error) 
 		names = names[1:]
 	}
 	a := q.Capture.Authority
-	if catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.NamespaceClassID, Name: names[0]}) == (ids.ObjectAddress{}) && names[0] != "pg_temp" {
+	if catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.NamespaceClassID, Name: names[0]}) == (ids.ObjectAddress{}) &&
+		names[0] != "pg_temp" {
 		return analyze.NamespaceSelection{}, sqlstate.New("3F000", fmt.Sprintf("schema %q does not exist", names[0]))
 	}
 	name := parser.ObjectName{Parts: []parser.Identifier{{Text: names[0]}, {Text: names[1]}}}
@@ -283,7 +284,14 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 				return a, nil
 			}
 		}
-		return missing("42704", fmt.Sprintf("cast from type %s to type %s does not exist", TypeSpelling(view, q.Capture.Path, ids.OID(typeID)), TypeSpelling(view, q.Capture.Path, argIDs[0])))
+		return missing(
+			"42704",
+			fmt.Sprintf(
+				"cast from type %s to type %s does not exist",
+				TypeSpelling(view, q.Capture.Path, ids.OID(typeID)),
+				TypeSpelling(view, q.Capture.Path, argIDs[0]),
+			),
+		)
 	case ids.AccessMethodOperatorClassID, ids.AccessMethodProcedureClassID:
 		fact, ok := view.LookupAccessMethod(names[0])
 		if !ok || fact.MethodKind() != "i" {

@@ -36,7 +36,8 @@ func (c *xsltCompiler) preprocessNamespaces(root *node) {
 		}
 		excluded := v.excluded
 		for _, a := range n.attributes {
-			if a.local != "exclude-result-prefixes" || !(n == root && n.uri == xsltNamespaceURI && a.uri == "" || n.uri != xsltNamespaceURI && a.uri == xsltNamespaceURI) {
+			if a.local != "exclude-result-prefixes" ||
+				!(n == root && n.uri == xsltNamespaceURI && a.uri == "" || n.uri != xsltNamespaceURI && a.uri == xsltNamespaceURI) {
 				continue
 			}
 			excluded = make(map[string]bool, len(v.excluded))

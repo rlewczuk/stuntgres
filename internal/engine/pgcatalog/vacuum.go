@@ -110,7 +110,15 @@ func validateMaintenanceSource(in Input, columns []ColumnSpec) error {
 	if err := in.Context.Err(); err != nil {
 		return err
 	}
-	if in.CatalogOwner == nil || in.Catalog.CatalogOwner() != in.CatalogOwner || in.Ref.Domain() != in.CatalogOwner.Domain || in.Ref.Epoch != in.Catalog.Epoch() || in.Source == nil || in.Source.Address() != in.Ref.Address || in.Catalog.Get(in.Ref.Address) != in.Source || len(in.Source.Columns) != len(columns) || in.Runtime == nil {
+	if in.CatalogOwner == nil ||
+		in.Catalog.CatalogOwner() != in.CatalogOwner ||
+		in.Ref.Domain() != in.CatalogOwner.Domain ||
+		in.Ref.Epoch != in.Catalog.Epoch() ||
+		in.Source == nil ||
+		in.Source.Address() != in.Ref.Address ||
+		in.Catalog.Get(in.Ref.Address) != in.Source ||
+		len(in.Source.Columns) != len(columns) ||
+		in.Runtime == nil {
 		return fmt.Errorf("stuntgres: invalid maintenance source capture")
 	}
 	for i, column := range columns {
@@ -168,14 +176,32 @@ func captureTableStatistics(in Input) ([][]sqltype.Value, error) {
 		row[0] = oid
 		row[1] = sqltype.String(in.Source.Columns[1].Usage.Type, ns.Name())
 		row[2] = sqltype.String(in.Source.Columns[2].Usage.Type, d.Name())
-		if in.Keep.Rejects(0, func() (sqltype.Value, error) { return row[0], nil }) || in.Keep.Rejects(1, func() (sqltype.Value, error) { return row[1], nil }) || in.Keep.Rejects(2, func() (sqltype.Value, error) { return row[2], nil }) {
+		if in.Keep.Rejects(0, func() (sqltype.Value, error) { return row[0], nil }) ||
+			in.Keep.Rejects(1, func() (sqltype.Value, error) { return row[1], nil }) ||
+			in.Keep.Rejects(2, func() (sqltype.Value, error) { return row[2], nil }) {
 			continue
 		}
 		fact := in.Runtime.TableStatistics(d.Address())
 		counters := [...]struct {
 			column int
 			value  int64
-		}{{3, fact.SeqScans}, {5, fact.SeqTuples}, {9, fact.Inserts}, {10, fact.Updates}, {11, fact.Deletes}, {12, 0}, {13, 0}, {14, fact.Live}, {15, fact.Dead}, {16, fact.Modifications}, {17, fact.InsertsSince}, {22, fact.VacuumCount}, {23, 0}, {24, fact.AnalyzeCount}, {25, 0}}
+		}{
+			{3, fact.SeqScans},
+			{5, fact.SeqTuples},
+			{9, fact.Inserts},
+			{10, fact.Updates},
+			{11, fact.Deletes},
+			{12, 0},
+			{13, 0},
+			{14, fact.Live},
+			{15, fact.Dead},
+			{16, fact.Modifications},
+			{17, fact.InsertsSince},
+			{22, fact.VacuumCount},
+			{23, 0},
+			{24, fact.AnalyzeCount},
+			{25, 0},
+		}
 		for _, counter := range counters {
 			if err := integer(counter.column, counter.value); err != nil {
 				return nil, err
@@ -276,7 +302,17 @@ func captureVacuumProgress(in Input) ([][]sqltype.Value, error) {
 				return err
 			}
 			row[4] = sqltype.String(in.Source.Columns[4].Usage.Type, f.Phase)
-			values := [...]int64{f.HeapBlocksTotal, f.HeapBlocksScanned, f.HeapBlocksVacuumed, f.IndexVacuumCount, f.MaxDeadTupleBytes, f.DeadTupleBytes, f.NumDeadItemIDs, f.IndexesTotal, f.IndexesProcessed}
+			values := [...]int64{
+				f.HeapBlocksTotal,
+				f.HeapBlocksScanned,
+				f.HeapBlocksVacuumed,
+				f.IndexVacuumCount,
+				f.MaxDeadTupleBytes,
+				f.DeadTupleBytes,
+				f.NumDeadItemIDs,
+				f.IndexesTotal,
+				f.IndexesProcessed,
+			}
 			for i, value := range values {
 				row[i+5], err = sqltype.Integer(in.Source.Columns[i+5].Usage.Type, value)
 				if err != nil {

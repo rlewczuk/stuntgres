@@ -10,7 +10,13 @@ import (
 // CascadeColumnDrops consumes captured effects only: one metadata cook and
 // physical projection per surviving relation, then domain CHECK/provider
 // retirement. It never initiates dependency discovery.
-func CascadeColumnDrops(r DropDependencyReader, relations []*catalog.Relation, edges []DomainDependency, targets []ids.ObjectAddress, project func(old, next *catalog.Relation) error) error {
+func CascadeColumnDrops(
+	r DropDependencyReader,
+	relations []*catalog.Relation,
+	edges []DomainDependency,
+	targets []ids.ObjectAddress,
+	project func(old, next *catalog.Relation) error,
+) error {
 	var err error
 	for _, captured := range relations {
 		if r.Removed(captured.Address()) {

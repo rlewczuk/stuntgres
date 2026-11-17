@@ -147,7 +147,15 @@ func (b *Binder) bindStringTable(raw *parser.FunctionTable) (plan.Node, QueryNam
 	qualifier := QueryQualifier{Name: name, Original: name, Columns: columns, ScalarAlias: len(calls) == 1 && !raw.Ordinality}
 	b.Query.Hidden = append(b.Query.Hidden, qualifier)
 	captures := b.Query.functionCorrelations(calls)
-	node := &plan.FunctionFromNode{QuerySchema: schema, Calls: calls, Ordinality: raw.Ordinality, Correlated: len(captures) != 0, Frame: b.Query.FrameID(), ViewOrdinal: ordinal, Correlations: captures}
+	node := &plan.FunctionFromNode{
+		QuerySchema:  schema,
+		Calls:        calls,
+		Ordinality:   raw.Ordinality,
+		Correlated:   len(captures) != 0,
+		Frame:        b.Query.FrameID(),
+		ViewOrdinal:  ordinal,
+		Correlations: captures,
+	}
 	return node, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{qualifier}, Frame: schema}, nil
 }
 

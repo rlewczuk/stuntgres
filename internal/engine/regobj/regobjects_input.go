@@ -93,7 +93,11 @@ func (r ObjectInput) ResolveRegcollation(ctx context.Context, input string) (uin
 		path = analyze.NamespaceSelection{Qualified: namespace}
 	}
 	for i := range path.Count() {
-		address := catalog.DefinitionLookupAt(a.View.Catalog, a.Definitions, ids.NameKey{ClassID: ids.CollationClassID, Namespace: path.At(i), Name: parts[len(parts)-1].Text})
+		address := catalog.DefinitionLookupAt(
+			a.View.Catalog,
+			a.Definitions,
+			ids.NameKey{ClassID: ids.CollationClassID, Namespace: path.At(i), Name: parts[len(parts)-1].Text},
+		)
 		descriptor, _ := catalog.DescriptorAt(a.View.Catalog, a.Definitions, address)
 		if d, exists := descriptor.(*catalog.Collation); exists {
 			one := [1]CollationCandidate{{Address: address, Encoding: d.Encoding}}

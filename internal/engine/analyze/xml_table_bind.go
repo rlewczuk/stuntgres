@@ -48,7 +48,15 @@ func (b *Binder) bindXMLTable(raw *parser.XMLTable, ordinal int) (plan.Node, Que
 	}
 	captures := b.Query.functionCorrelations([]expr.Expr{bound})
 	b.Query.Hidden = append(b.Query.Hidden, q)
-	node := &plan.FunctionFromNode{QuerySchema: schema, Calls: []expr.Expr{bound}, Frame: b.Query.FrameID(), Correlated: len(captures) > 0, Correlations: captures, RegexpNamespace: true, ViewOrdinal: ordinal}
+	node := &plan.FunctionFromNode{
+		QuerySchema:     schema,
+		Calls:           []expr.Expr{bound},
+		Frame:           b.Query.FrameID(),
+		Correlated:      len(captures) > 0,
+		Correlations:    captures,
+		RegexpNamespace: true,
+		ViewOrdinal:     ordinal,
+	}
 	return node, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: schema}, nil
 }
 func (b *Binder) xmlTableExpression(raw *parser.XMLTable) (functions.XMLTable, error) {

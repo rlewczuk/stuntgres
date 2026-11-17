@@ -47,14 +47,40 @@ func (EventTriggerProvider) ClassID() ids.OID { return ids.EventTriggerClassID }
 func (EventTriggerProvider) Validate(v Read, descriptor Descriptor) error {
 	d, ok := descriptor.(*EventTrigger)
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid event trigger descriptor authority") }
-	if !ok || d == nil || !d.FiringMode.Valid() || v.CatalogOwner() == nil || v.State() == nil || v.Get(d.Address()) != d || d.Address().ClassID != ids.EventTriggerClassID || d.Address().ObjectID == 0 || d.Address().SubID != 0 || d.Revision() == 0 || d.Name() == "" || v.NameAddress(DescriptorNameKey(d)) != d.Address() {
+	if !ok ||
+		d == nil ||
+		!d.FiringMode.Valid() ||
+		v.CatalogOwner() == nil ||
+		v.State() == nil ||
+		v.Get(d.Address()) != d ||
+		d.Address().ClassID != ids.EventTriggerClassID ||
+		d.Address().ObjectID == 0 ||
+		d.Address().SubID != 0 ||
+		d.Revision() == 0 ||
+		d.Name() == "" ||
+		v.NameAddress(DescriptorNameKey(d)) != d.Address() {
 		return invalid()
 	}
-	if v.CatalogOwner().Principals == nil || d.Owner.ID() == 0 || d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) || d.Function != v.CatalogOwner().Domain.Ref(v.Epoch(), d.Function.Address) || d.Function.Address.ClassID != ids.ProcedureClassID || d.Function.Address.SubID != 0 {
+	if v.CatalogOwner().Principals == nil ||
+		d.Owner.ID() == 0 ||
+		d.Owner != v.CatalogOwner().Principals.Principal(d.Owner.ID()) ||
+		d.Function != v.CatalogOwner().Domain.Ref(v.Epoch(), d.Function.Address) ||
+		d.Function.Address.ClassID != ids.ProcedureClassID ||
+		d.Function.Address.SubID != 0 {
 		return invalid()
 	}
 	f, ok := v.Get(d.Function.Address).(*Procedure)
-	if !ok || f.RoutineKind != FunctionRoutine || f.Result != 3838 || f.SQL == nil || f.SQL.Kind != proc.PLpgSQLBody || f.SQL.Invocation != proc.EventTriggerInvocation || f.SQL.Result.Type == nil || f.SQL.Result.Type.ID() != 3838 || len(f.SQL.Formals) != 0 || len(f.SQL.Inputs) != 0 || f.SQL.PL != nil && f.SQL.PL.Invocation != proc.EventTriggerInvocation {
+	if !ok ||
+		f.RoutineKind != FunctionRoutine ||
+		f.Result != 3838 ||
+		f.SQL == nil ||
+		f.SQL.Kind != proc.PLpgSQLBody ||
+		f.SQL.Invocation != proc.EventTriggerInvocation ||
+		f.SQL.Result.Type == nil ||
+		f.SQL.Result.Type.ID() != 3838 ||
+		len(f.SQL.Formals) != 0 ||
+		len(f.SQL.Inputs) != 0 ||
+		f.SQL.PL != nil && f.SQL.PL.Invocation != proc.EventTriggerInvocation {
 		return invalid()
 	}
 	switch d.Event {

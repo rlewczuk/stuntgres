@@ -12,7 +12,19 @@ import (
 
 func ValidateRetiredInheritance(view catalog.Read, table *catalog.Relation, p catalog.InheritedConstraint, own ids.OID, check bool) error {
 	for i, history := range p.Retired {
-		if history.Parent.Address.ClassID != ids.RelationClassID || history.Parent.Address.ObjectID == 0 || history.Parent.Domain() == nil || history.Parent.Epoch == 0 || history.Parent.Address.SubID != 0 || history.Attribute <= 0 || history.Attribute > 1600 || history.Column == "" || history.Name == "" || history.Constraint == 0 || history.Lifetime == 0 || history.Own != own || history.Check != check {
+		if history.Parent.Address.ClassID != ids.RelationClassID ||
+			history.Parent.Address.ObjectID == 0 ||
+			history.Parent.Domain() == nil ||
+			history.Parent.Epoch == 0 ||
+			history.Parent.Address.SubID != 0 ||
+			history.Attribute <= 0 ||
+			history.Attribute > 1600 ||
+			history.Column == "" ||
+			history.Name == "" ||
+			history.Constraint == 0 ||
+			history.Lifetime == 0 ||
+			history.Own != own ||
+			history.Check != check {
 			return fmt.Errorf("stuntgres: invalid retired inheritance origin")
 		}
 		if history.Replayed != (history.Archive != 0) {
@@ -20,7 +32,10 @@ func ValidateRetiredInheritance(view catalog.Read, table *catalog.Relation, p ca
 		}
 		if !history.Detached {
 			parent, ok := view.Relation(history.Parent.Address)
-			if !ok || parent.RelationKind != catalog.TableRelation || !stored.ReferenceEpochValid(view, table, history.Parent) || !table.Inheritance.HasParent(parent.Address()) {
+			if !ok ||
+				parent.RelationKind != catalog.TableRelation ||
+				!stored.ReferenceEpochValid(view, table, history.Parent) ||
+				!table.Inheritance.HasParent(parent.Address()) {
 				return fmt.Errorf("stuntgres: invalid attached retired inheritance origin")
 			}
 			if !history.Replayed {
@@ -31,12 +46,19 @@ func ValidateRetiredInheritance(view catalog.Read, table *catalog.Relation, p ca
 			}
 		}
 		for _, previous := range p.Retired[:i] {
-			if previous.Parent == history.Parent && previous.Archive == history.Archive && previous.Lifetime == history.Lifetime && previous.Constraint == history.Constraint {
+			if previous.Parent == history.Parent &&
+				previous.Archive == history.Archive &&
+				previous.Lifetime == history.Lifetime &&
+				previous.Constraint == history.Constraint {
 				return fmt.Errorf("stuntgres: duplicate retired inheritance origin")
 			}
 		}
 		for _, live := range p.Origins {
-			if !history.Detached && !history.Replayed && history.Lifetime == uint64(view.Epoch()) && live.Parent == history.Parent.Address && live.Constraint == history.Constraint {
+			if !history.Detached &&
+				!history.Replayed &&
+				history.Lifetime == uint64(view.Epoch()) &&
+				live.Parent == history.Parent.Address &&
+				live.Constraint == history.Constraint {
 				return fmt.Errorf("stuntgres: live retired inheritance origin")
 			}
 		}
@@ -47,7 +69,13 @@ func ValidateRetiredInheritance(view catalog.Read, table *catalog.Relation, p ca
 	return nil
 }
 
-func InheritRetiredColumnConstraints(state *InheritanceAlterPlan, view catalog.Read, child *catalog.Relation, graph *catalog.TableInheritance, attribute int32) {
+func InheritRetiredColumnConstraints(
+	state *InheritanceAlterPlan,
+	view catalog.Read,
+	child *catalog.Relation,
+	graph *catalog.TableInheritance,
+	attribute int32,
+) {
 	for _, edge := range graph.Parents {
 		parent := edge.Relation
 		for _, event := range state.Events[parent] {
@@ -63,7 +91,15 @@ func InheritRetiredColumnConstraints(state *InheritanceAlterPlan, view catalog.R
 					provenance := graph.NotNull[attribute]
 					for _, origin := range provenance.Origins {
 						if origin.Parent == parent && origin.Constraint == source.OID {
-							record := catalog.RetiredInheritanceOrigin{Parent: parentRef, Attribute: event.Attribute, Column: event.Action.Column.Text, Name: source.Name, Constraint: source.OID, Lifetime: uint64(view.Epoch()), Own: own.OID}
+							record := catalog.RetiredInheritanceOrigin{
+								Parent:     parentRef,
+								Attribute:  event.Attribute,
+								Column:     event.Action.Column.Text,
+								Name:       source.Name,
+								Constraint: source.OID,
+								Lifetime:   uint64(view.Epoch()),
+								Own:        own.OID,
+							}
 							provenance.Retired = append(slices.Clone(provenance.Retired), record)
 						}
 					}
@@ -84,7 +120,16 @@ func InheritRetiredColumnConstraints(state *InheritanceAlterPlan, view catalog.R
 				}
 				for _, origin := range provenance.Origins {
 					if origin.Parent == parent && origin.Constraint == source.OID {
-						record := catalog.RetiredInheritanceOrigin{Parent: parentRef, Attribute: event.Attribute, Column: event.Action.Column.Text, Name: source.Name, Constraint: source.OID, Lifetime: uint64(view.Epoch()), Own: child.Constraints.Check[own].OID, Check: true}
+						record := catalog.RetiredInheritanceOrigin{
+							Parent:     parentRef,
+							Attribute:  event.Attribute,
+							Column:     event.Action.Column.Text,
+							Name:       source.Name,
+							Constraint: source.OID,
+							Lifetime:   uint64(view.Epoch()),
+							Own:        child.Constraints.Check[own].OID,
+							Check:      true,
+						}
 						provenance.Retired = append(slices.Clone(provenance.Retired), record)
 					}
 				}
@@ -253,7 +298,9 @@ func ReleaseRetiredTypeConstraints(view catalog.Read, old *catalog.Relation, act
 		}
 		touches := false
 		for _, dependency := range fact.Dependencies {
-			if dependency.Ref.Address.ClassID == ids.RelationClassID && dependency.Ref.Address.ObjectID == old.Address().ObjectID && affected(dependency.Ref.Address.SubID) {
+			if dependency.Ref.Address.ClassID == ids.RelationClassID &&
+				dependency.Ref.Address.ObjectID == old.Address().ObjectID &&
+				affected(dependency.Ref.Address.SubID) {
 				touches = true
 				break
 			}

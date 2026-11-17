@@ -29,7 +29,36 @@ func assignedData(source string) ([]interval, error) {
 		previous, seen = c, true
 		category := f[2]
 		switch category {
-		case "Lu", "Ll", "Lt", "Lm", "Lo", "Mn", "Mc", "Me", "Nd", "Nl", "No", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "Sm", "Sc", "Sk", "So", "Zs", "Zl", "Zp", "Cc", "Cf", "Cs", "Co", "Cn":
+		case "Lu",
+			"Ll",
+			"Lt",
+			"Lm",
+			"Lo",
+			"Mn",
+			"Mc",
+			"Me",
+			"Nd",
+			"Nl",
+			"No",
+			"Pc",
+			"Pd",
+			"Ps",
+			"Pe",
+			"Pi",
+			"Pf",
+			"Po",
+			"Sm",
+			"Sc",
+			"Sk",
+			"So",
+			"Zs",
+			"Zl",
+			"Zp",
+			"Cc",
+			"Cf",
+			"Cs",
+			"Co",
+			"Cn":
 		default:
 			return fmt.Errorf("invalid UnicodeData category %q", category)
 		}

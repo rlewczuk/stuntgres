@@ -12,7 +12,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (v *QueryRenderer) renderJSONTableSQL(ctx context.Context, view catalog.Read, raw *parser.JSONTable, ns analyze.ViewNamespace, name ruleRangeName) (viewRenderFrom, error) {
+func (v *QueryRenderer) renderJSONTableSQL(
+	ctx context.Context,
+	view catalog.Read,
+	raw *parser.JSONTable,
+	ns analyze.ViewNamespace,
+	name ruleRangeName,
+) (viewRenderFrom, error) {
 	root := viewFunctionFromAt(analyze.ViewFromRoot(v.query.Root), ns.Ordinal, true)
 	if root == nil || len(root.Calls) != 1 {
 		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing frozen JSON_TABLE source")

@@ -79,7 +79,10 @@ func (c *Context) evalSQLRoutine(n plan.SQLRoutineExpr, values *[]sqltype.Value)
 			return value, err
 		}
 	}
-	initialized := RoutineInitializationCall{Owner: c.RoutineInitialization, Site: invocationRoutineInitializationSite(c, n.Procedure, n.Info, catalog.DefinitionDependency)}
+	initialized := RoutineInitializationCall{
+		Owner: c.RoutineInitialization,
+		Site:  invocationRoutineInitializationSite(c, n.Procedure, n.Info, catalog.DefinitionDependency),
+	}
 	var accepted *AcceptedDefaultInvocation
 	if call := c.defaultCall; call != nil {
 		if !call.matchesPrepared(n) {
@@ -140,10 +143,27 @@ func (c *Context) evalSQLRoutine(n plan.SQLRoutineExpr, values *[]sqltype.Value)
 		return value, fmt.Errorf("SQL routine invocation has no statement owner")
 	}
 	if values != nil {
-		*values, err = host.InvokeSQLRoutineSet(n.Procedure, frame, n.Usage, n.InputCollation, c.PLAssignmentPlanning && !c.DomainValueActive, c.ConstantPlanning, initialized)
+		*values, err = host.InvokeSQLRoutineSet(
+			n.Procedure,
+			frame,
+			n.Usage,
+			n.InputCollation,
+			c.PLAssignmentPlanning && !c.DomainValueActive,
+			c.ConstantPlanning,
+			initialized,
+		)
 		return value, err
 	}
-	value, err = host.InvokeSQLRoutine(n.Procedure, frame, n.Usage, n.InputCollation, c.PLAssignmentPlanning && !c.DomainValueActive, c.ConstantPlanning, accepted, initialized)
+	value, err = host.InvokeSQLRoutine(
+		n.Procedure,
+		frame,
+		n.Usage,
+		n.InputCollation,
+		c.PLAssignmentPlanning && !c.DomainValueActive,
+		c.ConstantPlanning,
+		accepted,
+		initialized,
+	)
 	if err != nil {
 		return value, err // The body owner annotates its actual command ordinal.
 	}
@@ -166,7 +186,13 @@ func (c *Context) sqlRoutineInvocationHost() Host {
 }
 
 // The declaration recipe, not the caller/table manifest, owns hidden defaults.
-func (c *Context) evalRoutineDefault(owner ids.ObjectRef, slot int, dependencies []catalog.ExpressionDependency, node expr.Expr, site expr.Info) (sqltype.Value, error) {
+func (c *Context) evalRoutineDefault(
+	owner ids.ObjectRef,
+	slot int,
+	dependencies []catalog.ExpressionDependency,
+	node expr.Expr,
+	site expr.Info,
+) (sqltype.Value, error) {
 	previousOrigin, recipe, graft := c.FoldOrigin, c.RoutineRecipe, c.RoutineGraft
 	checks, refs, consumer := c.RoutineChecks, c.RoutineReferences, c.RoutineConsumer
 	accepted, activation, call := c.AcceptedDefault, c.defaultActivation, c.defaultCall

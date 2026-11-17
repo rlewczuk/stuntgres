@@ -89,7 +89,16 @@ func (r *PLRun) transfer(in PLInstruction) (sqltype.Value, PLFlow, error) {
 			value, err = r.Host.Convert(value, boolean.Usage(), at)
 		}
 		if err != nil {
-			return sqltype.Value{}, PLFlow{}, PLRuntimeError(err, r.Definition, r.Host.Identity, raw.ExpressionStart, raw.ExpressionEnd, raw.Pos, action, expressionError)
+			return sqltype.Value{}, PLFlow{}, PLRuntimeError(
+				err,
+				r.Definition,
+				r.Host.Identity,
+				raw.ExpressionStart,
+				raw.ExpressionEnd,
+				raw.Pos,
+				action,
+				expressionError,
+			)
 		}
 		if value.IsNull() {
 			return sqltype.Value{}, PLFlow{}, nil
@@ -146,7 +155,16 @@ func (r *PLRun) conditional(instruction PLInstruction) (sqltype.Value, PLFlow, e
 			if checked.Search != nil && expressionError {
 				err = plCaseExpressionError(err, branch, first.Start)
 			}
-			return sqltype.Value{}, PLFlow{}, PLRuntimeError(err, r.Definition, r.Host.Identity, first.Start, arm.Conditions[len(arm.Conditions)-1].End, instruction.Syntax.Pos, action, expressionError && checked.Search == nil)
+			return sqltype.Value{}, PLFlow{}, PLRuntimeError(
+				err,
+				r.Definition,
+				r.Host.Identity,
+				first.Start,
+				arm.Conditions[len(arm.Conditions)-1].End,
+				instruction.Syntax.Pos,
+				action,
+				expressionError && checked.Search == nil,
+			)
 		}
 		if value.IsNull() {
 			continue
@@ -162,7 +180,16 @@ func (r *PLRun) conditional(instruction PLInstruction) (sqltype.Value, PLFlow, e
 	if isCase && !checked.HasElse {
 		err := plError("20000", "case not found")
 		err.Hint = "CASE statement is missing ELSE part."
-		return sqltype.Value{}, PLFlow{}, PLRuntimeError(err, r.Definition, r.Host.Identity, parser.Position{}, parser.Position{}, instruction.Syntax.Pos, action, false)
+		return sqltype.Value{}, PLFlow{}, PLRuntimeError(
+			err,
+			r.Definition,
+			r.Host.Identity,
+			parser.Position{},
+			parser.Position{},
+			instruction.Syntax.Pos,
+			action,
+			false,
+		)
 	}
 	return r.Statements(checked.Else)
 }

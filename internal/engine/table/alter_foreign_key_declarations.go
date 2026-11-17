@@ -102,7 +102,11 @@ func CheckAlterForeignKeyAdditions(actions []parser.AlterTableAction, additions 
 			explicit, lastExplicit = true, key.Action
 			continue
 		}
-		if explicit || action.Action != parser.AddColumn || key.ConstraintIndex < 0 || key.ConstraintIndex >= len(action.Definition.Constraints) || action.Definition.Constraints[key.ConstraintIndex].ForeignKey == nil {
+		if explicit ||
+			action.Action != parser.AddColumn ||
+			key.ConstraintIndex < 0 ||
+			key.ConstraintIndex >= len(action.Definition.Constraints) ||
+			action.Definition.Constraints[key.ConstraintIndex].ForeignKey == nil {
 			return ids.ErrCatalogReplaced
 		}
 		if key.Action < lastInlineAction || key.Action == lastInlineAction && key.ConstraintIndex <= lastInlineConstraint {

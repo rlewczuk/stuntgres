@@ -38,7 +38,13 @@ var developerBuiltins = []Definition{
 }
 
 func developerInvalid(name, input, detail string) (string, *sqlstate.Error, error) {
-	return "", nil, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "%s": "%s"`, name, input), Detail: detail}
+	return "", nil, &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "22023",
+		Message:             fmt.Sprintf(`invalid value for parameter "%s": "%s"`, name, input),
+		Detail:              detail,
+	}
 }
 
 func normalizeBacktraceFunctions(input string) (string, *sqlstate.Error, error) {

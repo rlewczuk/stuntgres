@@ -75,7 +75,25 @@ func (e GinEnumCompareExpr) Rebuild(info expr.Info, children []expr.Expr) (expr.
 }
 func (e GinEnumCompareExpr) ValidateStoredProvider() error {
 	p, ok := e.RoutineReference.(*catalog.Procedure)
-	if !ok || p == nil || e.Args[0] == nil || e.Args[1] == nil || !p.Strict || p.RoutineKind != catalog.FunctionRoutine || p.Volatility != expr.Immutable || p.Implementation == nil || p.Builtin != nil || p.Signature != "3500,3500" || p.Result != 23 || !p.Origin.Valid(p.Address()) || p.Origin.Installation.Provider != "btree_gin" || p.Origin.Declaration != 1 || e.Ref.Domain() == nil || e.Ref.Epoch == 0 || e.Ref.Address != p.Address() || e.Ref.Address.SubID != 0 || p.Revision() == 0 {
+	if !ok ||
+		p == nil ||
+		e.Args[0] == nil ||
+		e.Args[1] == nil ||
+		!p.Strict ||
+		p.RoutineKind != catalog.FunctionRoutine ||
+		p.Volatility != expr.Immutable ||
+		p.Implementation == nil ||
+		p.Builtin != nil ||
+		p.Signature != "3500,3500" ||
+		p.Result != 23 ||
+		!p.Origin.Valid(p.Address()) ||
+		p.Origin.Installation.Provider != "btree_gin" ||
+		p.Origin.Declaration != 1 ||
+		e.Ref.Domain() == nil ||
+		e.Ref.Epoch == 0 ||
+		e.Ref.Address != p.Address() ||
+		e.Ref.Address.SubID != 0 ||
+		p.Revision() == 0 {
 		return fmt.Errorf("stuntgres: invalid captured enum comparator")
 	}
 	left, right := e.Args[0].ResultUsage().Type, e.Args[1].ResultUsage().Type
@@ -96,9 +114,20 @@ func (e GinEnumCompareExpr) Render() (expr.Rendering, error) {
 	}
 	p := e.RoutineReference.(*catalog.Procedure)
 	name := catalog.DependencyIdentifier(e.Namespace) + "." + catalog.DependencyIdentifier(p.Name())
-	args := []expr.RenderArg{{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Args[0].ResultUsage()}, {Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Args[1].ResultUsage()}}
+	args := []expr.RenderArg{
+		{Expr: e.Args[0], Transport: expr.TransportCast, TransportType: e.Args[0].ResultUsage()},
+		{Expr: e.Args[1], Transport: expr.TransportCast, TransportType: e.Args[1].ResultUsage()},
+	}
 	pieces := []expr.Piece{expr.TextPiece(name + "("), expr.ArgPiece(0), expr.TextPiece(", "), expr.ArgPiece(1), expr.TextPiece(")")}
-	return expr.Rendering{Tree: "GinEnumCompare " + name, Inputs: e.Args[:], Form: expr.FormCall, Name: name, Quote: expr.QuoteVerbatim, Args: args, Replay: expr.Replay{Pieces: pieces}}, nil
+	return expr.Rendering{
+		Tree:   "GinEnumCompare " + name,
+		Inputs: e.Args[:],
+		Form:   expr.FormCall,
+		Name:   name,
+		Quote:  expr.QuoteVerbatim,
+		Args:   args,
+		Replay: expr.Replay{Pieces: pieces},
+	}, nil
 }
 func (e GinEnumCompareExpr) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

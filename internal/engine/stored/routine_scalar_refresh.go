@@ -20,7 +20,11 @@ import (
 // The DDL owner supplies its immutable pre-mutation read and checked private
 // successor. Returned descriptors must join that same stage or all be discarded.
 // No executable value, row, physical index entry or retained source is changed.
-func RefreshStoredScalarRoutine(source, target catalog.Read, before, after *catalog.Procedure, revision func() (ids.DefinitionRevision, error)) (*ScalarRoutinePublish, error) {
+func RefreshStoredScalarRoutine(
+	source, target catalog.Read,
+	before, after *catalog.Procedure,
+	revision func() (ids.DefinitionRevision, error),
+) (*ScalarRoutinePublish, error) {
 	if source.State() == nil || target.State() == nil || source.CatalogOwner() == nil || source.CatalogOwner() != target.CatalogOwner() ||
 		source.CatalogOwner().Domain == nil || source.CatalogOwner().Principals == nil || source.Epoch() != target.Epoch() ||
 		before == nil || after == nil || before == after || revision == nil {
@@ -108,7 +112,12 @@ type scalarRoutineRefresh struct {
 	xml2Configuration bool
 }
 
-func (r *scalarRoutineRefresh) expression(node expr.Expr, refs []ids.ObjectRef, dependencies []catalog.ExpressionDependency, indexDefinition expr.Expr) (expr.Expr, bool, error) {
+func (r *scalarRoutineRefresh) expression(
+	node expr.Expr,
+	refs []ids.ObjectRef,
+	dependencies []catalog.ExpressionDependency,
+	indexDefinition expr.Expr,
+) (expr.Expr, bool, error) {
 	indexExecution := indexDefinition != nil
 	// Only an actual index execution recipe may contain a cooked inline call.
 	// Its definition remains strict stored authority. Authenticate every other

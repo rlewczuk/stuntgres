@@ -12,7 +12,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func retainedAttributeChanged(ctx context.Context, h index.PartitionRowHistory, d *catalog.Relation, attribute int32, before, after []sqltype.Value) (bool, error) {
+func retainedAttributeChanged(
+	ctx context.Context,
+	h index.PartitionRowHistory,
+	d *catalog.Relation,
+	attribute int32,
+	before, after []sqltype.Value,
+) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -55,7 +61,13 @@ func retainedAttributeChanged(ctx context.Context, h index.PartitionRowHistory, 
 
 // Only material datum/provider changes make a retained NOT VALID check newly
 // relevant. Descriptor ownership alone does not change its old-row authority.
-func retainedCheckAffected(ctx context.Context, h index.PartitionRowHistory, d *catalog.Relation, check catalog.CheckConstraint, before, after []sqltype.Value) (bool, error) {
+func retainedCheckAffected(
+	ctx context.Context,
+	h index.PartitionRowHistory,
+	d *catalog.Relation,
+	check catalog.CheckConstraint,
+	before, after []sqltype.Value,
+) (bool, error) {
 	var original *catalog.CheckConstraint
 	for i := range h.Relation.Constraints.Check {
 		if h.Relation.Constraints.Check[i].Name == check.Name {
@@ -148,7 +160,14 @@ type RetainedChecks struct {
 	recipeAffected []bool
 }
 
-func (p *RetainedChecks) ForRow(ctx context.Context, h index.PartitionRowHistory, d *catalog.Relation, before, after []sqltype.Value, snapshot *index.Snapshot, evaluation *exec.Context) (*catalog.Relation, error) {
+func (p *RetainedChecks) ForRow(
+	ctx context.Context,
+	h index.PartitionRowHistory,
+	d *catalog.Relation,
+	before, after []sqltype.Value,
+	snapshot *index.Snapshot,
+	evaluation *exec.Context,
+) (*catalog.Relation, error) {
 	if !p.initialized {
 		p.descriptor = *d
 		p.descriptor.Constraints.Check = slices.Clone(d.Constraints.Check)

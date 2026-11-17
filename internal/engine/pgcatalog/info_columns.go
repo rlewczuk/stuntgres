@@ -70,7 +70,13 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 	if err := in.Runtime.ValidateCapture(in.Catalog, in.Roles, in.Ref, in.Source, InfoColumnsOID); err != nil {
 		return nil, err
 	}
-	if in.CatalogOwner == nil || in.CatalogOwner != in.Catalog.CatalogOwner() || in.Source == nil || in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoColumnsOID}) || !in.Source.VirtualView || len(in.Source.Columns) != len(infoColumnsColumns) || len(in.Source.Attributes) != len(infoColumnsColumns) {
+	if in.CatalogOwner == nil ||
+		in.CatalogOwner != in.Catalog.CatalogOwner() ||
+		in.Source == nil ||
+		in.Source.Address() != (ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: InfoColumnsOID}) ||
+		!in.Source.VirtualView ||
+		len(in.Source.Columns) != len(infoColumnsColumns) ||
+		len(in.Source.Attributes) != len(infoColumnsColumns) {
 		return nil, fmt.Errorf("stuntgres: invalid columns source")
 	}
 	for i, spec := range infoColumnsColumns {
@@ -87,7 +93,16 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 			baseID = sqltype.Int4
 		}
 		base, ok := in.Catalog.LookupType(baseID)
-		if !ok || typ.BaseType() != base || column.Name != spec.Name || column.Usage != typ.Usage() || !column.Nullable || !column.NullabilityKnown || column.DeclaredDimensions != spec.Dimensions || column.OriginTable != uint32(InfoColumnsOID) || column.OriginAttribute != int16(i+1) || in.Source.Attributes[i] != int32(i+1) {
+		if !ok ||
+			typ.BaseType() != base ||
+			column.Name != spec.Name ||
+			column.Usage != typ.Usage() ||
+			!column.Nullable ||
+			!column.NullabilityKnown ||
+			column.DeclaredDimensions != spec.Dimensions ||
+			column.OriginTable != uint32(InfoColumnsOID) ||
+			column.OriginAttribute != int16(i+1) ||
+			in.Source.Attributes[i] != int32(i+1) {
 			return nil, fmt.Errorf("stuntgres: invalid columns domain authority")
 		}
 	}
@@ -110,7 +125,8 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 		if kind != "r" && kind != "v" && kind != "f" && kind != "p" {
 			continue
 		}
-		if len(relation.Attributes) != len(relation.Columns) || relation.RelationKind == catalog.CatalogRelation && len(relation.ColumnMeta.CatalogAttributes) != len(relation.Columns) {
+		if len(relation.Attributes) != len(relation.Columns) ||
+			relation.RelationKind == catalog.CatalogRelation && len(relation.ColumnMeta.CatalogAttributes) != len(relation.Columns) {
 			return nil, fmt.Errorf("stuntgres: invalid columns attribute layout")
 		}
 		namespace, ok := in.Catalog.Namespace(relation.Namespace())
@@ -165,7 +181,14 @@ func captureInfoColumns(in Input) ([][]sqltype.Value, error) {
 			if metadata.NotNull || facts.Domain != nil && facts.Domain.SQLType.OwnDomainNotNull() {
 				row.text(6, "NO")
 			}
-			for i, n := range [6]int64{facts.CharacterMaximumLength, facts.CharacterOctetLength, facts.NumericPrecision, facts.NumericPrecisionRadix, facts.NumericScale, facts.DatetimePrecision} {
+			for i, n := range [6]int64{
+				facts.CharacterMaximumLength,
+				facts.CharacterOctetLength,
+				facts.NumericPrecision,
+				facts.NumericPrecisionRadix,
+				facts.NumericScale,
+				facts.DatetimePrecision,
+			} {
 				if n >= 0 {
 					row.number(8+i, n)
 				}

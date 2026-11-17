@@ -55,7 +55,10 @@ func authenticateRoutineGrouping(view catalog.Read, dependencies []catalog.Expre
 		}
 		return nil
 	}
-	if view.CatalogOwner() == nil || proof.Parent.Domain() != view.CatalogOwner().Domain || proof.Parent.Epoch != view.Epoch() || !routineGroupingParent(dependencies, proof.Parent) {
+	if view.CatalogOwner() == nil ||
+		proof.Parent.Domain() != view.CatalogOwner().Domain ||
+		proof.Parent.Epoch != view.Epoch() ||
+		!routineGroupingParent(dependencies, proof.Parent) {
 		return fmt.Errorf("stuntgres: missing or foreign routine grouping parent capture")
 	}
 	return validateGroupConstraint(view, proof)
@@ -99,7 +102,11 @@ func (p *RoutineProgram) VisitGroupingConstraintDependencies(view catalog.Read, 
 					if proof.Parent.Address != parent.Address {
 						continue
 					}
-					if view.CatalogOwner() == nil || view.State() == nil || proof.Parent != parent || proof.Frame != frame || authenticateRoutineGrouping(view, p.dependencies, proof) != nil {
+					if view.CatalogOwner() == nil ||
+						view.State() == nil ||
+						proof.Parent != parent ||
+						proof.Frame != frame ||
+						authenticateRoutineGrouping(view, p.dependencies, proof) != nil {
 						return false
 					}
 					address = proof.Constraint
@@ -244,9 +251,18 @@ func validateRoutineGrouping(action RuleAction, dependencies []catalog.Expressio
 	})
 }
 
-func validateRoutineGroupingAggregate(presentation *View, aggregate *plan.AggregateNode, frame uint32, dependencies []catalog.ExpressionDependency, view catalog.Read) error {
+func validateRoutineGroupingAggregate(
+	presentation *View,
+	aggregate *plan.AggregateNode,
+	frame uint32,
+	dependencies []catalog.ExpressionDependency,
+	view catalog.Read,
+) error {
 	for _, proof := range aggregate.Dependencies {
-		if proof.Frame != frame || proof.Occurrence < 0 || proof.Occurrence >= len(presentation.sources) || presentation.sources[proof.Occurrence].Ref != proof.Parent {
+		if proof.Frame != frame ||
+			proof.Occurrence < 0 ||
+			proof.Occurrence >= len(presentation.sources) ||
+			presentation.sources[proof.Occurrence].Ref != proof.Parent {
 			return fmt.Errorf("stuntgres: invalid original routine grouping association")
 		}
 		source, _ := groupDependencySource(aggregate.Child, proof.Occurrence, 0)
@@ -286,7 +302,11 @@ func sameRoutineGrouping(a, b *plan.AggregateNode) bool {
 	}
 	for i, proof := range a.Dependencies {
 		other := b.Dependencies[i]
-		if proof.Parent != other.Parent || proof.Constraint != other.Constraint || proof.Frame != other.Frame || proof.Occurrence != other.Occurrence || !slices.Equal(proof.Attributes, other.Attributes) {
+		if proof.Parent != other.Parent ||
+			proof.Constraint != other.Constraint ||
+			proof.Frame != other.Frame ||
+			proof.Occurrence != other.Occurrence ||
+			!slices.Equal(proof.Attributes, other.Attributes) {
 			return false
 		}
 	}

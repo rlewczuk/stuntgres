@@ -155,11 +155,24 @@ func (p *cubeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) er
 		return invalid()
 	}
 	base, ok := v.Type(ext.Members[0])
-	if !ok || base.SQLType == nil || base.Address() != ext.Members[0] || !base.SQLType.IsCube() || base.Extension != ext.Address() || base.ObjectRevision == 0 || base.Array == 0 {
+	if !ok ||
+		base.SQLType == nil ||
+		base.Address() != ext.Members[0] ||
+		!base.SQLType.IsCube() ||
+		base.Extension != ext.Address() ||
+		base.ObjectRevision == 0 ||
+		base.Array == 0 {
 		return invalid()
 	}
 	array, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(base.Array)})
-	if !ok || array.SQLType == nil || !array.SQLType.IsArray() || array.SQLType.Concrete() || array.SQLType.Element() != base.SQLType || array.Namespace() != base.Namespace() || array.Owner != base.Owner || array.Extension != (ids.ObjectAddress{}) {
+	if !ok ||
+		array.SQLType == nil ||
+		!array.SQLType.IsArray() ||
+		array.SQLType.Concrete() ||
+		array.SQLType.Element() != base.SQLType ||
+		array.Namespace() != base.Namespace() ||
+		array.Owner != base.Owner ||
+		array.Extension != (ids.ObjectAddress{}) {
 		return invalid()
 	}
 	if err := validateRegisteredType(v, array); err != nil {
@@ -180,7 +193,23 @@ func (p *cubeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) er
 		if ok && o.Address() != address {
 			return invalid()
 		}
-		if !ok || o.Namespace() != ext.TargetNamespace || o.Extension != ext.Address() || o.Revision() == 0 || o.Owner == (authorization.PrincipalRef{}) || v.NameAddress(catalog.DescriptorNameKey(o)) != address || o.Name() != cubeOperatorNames[i] || o.Left != ids.OID(base.SQLType.ID()) || o.Right != o.Left || o.Result != 16 || o.Function != ext.Members[i+3].ObjectID || o.Commutator != ext.Members[10+cubeCommutators[i]].ObjectID || o.Negator != ext.Members[10+cubeNegators[i]].ObjectID || o.Hash || o.Merge != (i == 0) || o.Restriction != cubeRestrictions[i] || o.Join != cubeJoins[i] {
+		if !ok ||
+			o.Namespace() != ext.TargetNamespace ||
+			o.Extension != ext.Address() ||
+			o.Revision() == 0 ||
+			o.Owner == (authorization.PrincipalRef{}) ||
+			v.NameAddress(catalog.DescriptorNameKey(o)) != address ||
+			o.Name() != cubeOperatorNames[i] ||
+			o.Left != ids.OID(base.SQLType.ID()) ||
+			o.Right != o.Left ||
+			o.Result != 16 ||
+			o.Function != ext.Members[i+3].ObjectID ||
+			o.Commutator != ext.Members[10+cubeCommutators[i]].ObjectID ||
+			o.Negator != ext.Members[10+cubeNegators[i]].ObjectID ||
+			o.Hash ||
+			o.Merge != (i == 0) ||
+			o.Restriction != cubeRestrictions[i] ||
+			o.Join != cubeJoins[i] {
 			return invalid()
 		}
 	}
@@ -188,11 +217,30 @@ func (p *cubeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) er
 	if ok && family.Address() != ext.Members[16] {
 		return invalid()
 	}
-	if !ok || family.Name() != "cube_ops" || family.Method != 403 || family.Extension != ext.Address() || family.Namespace() != ext.TargetNamespace || family.Owner == (authorization.PrincipalRef{}) || family.Revision() == 0 || v.NameAddress(catalog.DescriptorNameKey(family)) != family.Address() {
+	if !ok ||
+		family.Name() != "cube_ops" ||
+		family.Method != 403 ||
+		family.Extension != ext.Address() ||
+		family.Namespace() != ext.TargetNamespace ||
+		family.Owner == (authorization.PrincipalRef{}) ||
+		family.Revision() == 0 ||
+		v.NameAddress(catalog.DescriptorNameKey(family)) != family.Address() {
 		return invalid()
 	}
 	class, ok := v.OperatorClass(ext.Members[17].ObjectID)
-	if !ok || class.Address() != ext.Members[17] || class.Name() != "cube_ops" || class.Method != 403 || class.Family != family.Address().ObjectID || class.InputType != ids.OID(base.SQLType.ID()) || class.StorageType != 0 || !class.Default || class.Extension != ext.Address() || class.Namespace() != ext.TargetNamespace || class.Owner == (authorization.PrincipalRef{}) || class.Revision() == 0 || v.NameAddress(catalog.DescriptorNameKey(class)) != class.Address() {
+	if !ok ||
+		class.Address() != ext.Members[17] ||
+		class.Name() != "cube_ops" ||
+		class.Method != 403 ||
+		class.Family != family.Address().ObjectID ||
+		class.InputType != ids.OID(base.SQLType.ID()) ||
+		class.StorageType != 0 ||
+		!class.Default ||
+		class.Extension != ext.Address() ||
+		class.Namespace() != ext.TargetNamespace ||
+		class.Owner == (authorization.PrincipalRef{}) ||
+		class.Revision() == 0 ||
+		v.NameAddress(catalog.DescriptorNameKey(class)) != class.Address() {
 		return invalid()
 	}
 	if err := validateCubeClassBindings(v, class, ext.Members); err != nil {
@@ -211,12 +259,29 @@ func validateCubeClassBindings(v catalog.Read, class *catalog.OperatorClass, mem
 	}
 	for i, operator := range cubeStrategies {
 		m, ok := v.FamilyOperator(class.Family, class.InputType, class.InputType, int16(i+1), 's')
-		if !ok || m.Family != class.Family || m.Left != class.InputType || m.Right != class.InputType || m.Number != int16(i+1) || m.Purpose != 's' || m.Operator != members[10+operator].ObjectID || m.Method != 403 || m.SortFamily != 0 || m.InternalOwner != class.Address() || m.Revision() == 0 {
+		if !ok ||
+			m.Family != class.Family ||
+			m.Left != class.InputType ||
+			m.Right != class.InputType ||
+			m.Number != int16(i+1) ||
+			m.Purpose != 's' ||
+			m.Operator != members[10+operator].ObjectID ||
+			m.Method != 403 ||
+			m.SortFamily != 0 ||
+			m.InternalOwner != class.Address() ||
+			m.Revision() == 0 {
 			return invalid()
 		}
 	}
 	support, ok := v.FamilySupport(class.Family, class.InputType, class.InputType, 1)
-	if !ok || support.Family != class.Family || support.Left != class.InputType || support.Right != class.InputType || support.Number != 1 || support.Function != members[9].ObjectID || support.InternalOwner != class.Address() || support.Revision() == 0 {
+	if !ok ||
+		support.Family != class.Family ||
+		support.Left != class.InputType ||
+		support.Right != class.InputType ||
+		support.Number != 1 ||
+		support.Function != members[9].ObjectID ||
+		support.InternalOwner != class.Address() ||
+		support.Revision() == 0 {
 		return invalid()
 	}
 	return nil
@@ -233,7 +298,13 @@ func cubeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		return id, false
 	}
 	base, ok := in.v.Type(in.ext.Members[0])
-	if !ok || base.SQLType == nil || !base.SQLType.IsCube() || base.Address() != in.ext.Members[0] || !catalog.SameInstallation(base, in.ext) || base.Namespace() == (ids.ObjectAddress{}) || base.Revision() == 0 {
+	if !ok ||
+		base.SQLType == nil ||
+		!base.SQLType.IsCube() ||
+		base.Address() != in.ext.Members[0] ||
+		!catalog.SameInstallation(base, in.ext) ||
+		base.Namespace() == (ids.ObjectAddress{}) ||
+		base.Revision() == 0 {
 		return id, false
 	}
 	if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {

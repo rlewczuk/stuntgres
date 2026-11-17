@@ -23,7 +23,11 @@ type CapturedBloomIndex struct {
 func bloomProbeKey(capture CapturedBloomIndex, probe plan.BloomProbe) int {
 	for i, key := range capture.Definition.Keys {
 		binding := capture.Root.Bloom.Bindings[i]
-		if key.Derived == nil && key.Attribute == probe.Column.Origin.Address.SubID && binding.Slot == probe.Column.Slot && binding.Usage == probe.Column.ResultUsage() && binding.Provider.OrdinaryEquality() {
+		if key.Derived == nil &&
+			key.Attribute == probe.Column.Origin.Address.SubID &&
+			binding.Slot == probe.Column.Slot &&
+			binding.Usage == probe.Column.ResultUsage() &&
+			binding.Provider.OrdinaryEquality() {
 			return i
 		}
 	}
@@ -32,7 +36,16 @@ func bloomProbeKey(capture CapturedBloomIndex, probe plan.BloomProbe) int {
 
 // ChooseBloomScan adds a distinct method without changing hash's established
 // policy. Inputs are detached metadata; no probe evaluation occurs here.
-func ChooseBloomScan(current plan.ScanDecision, filter *plan.FilterNode, ref ids.ObjectRef, scope, frame uint32, methods settings.PlannerMethods, costs settings.PlannerCosts, rows, fraction float64, indexes []CapturedBloomIndex) plan.ScanDecision {
+func ChooseBloomScan(
+	current plan.ScanDecision,
+	filter *plan.FilterNode,
+	ref ids.ObjectRef,
+	scope, frame uint32,
+	methods settings.PlannerMethods,
+	costs settings.PlannerCosts,
+	rows, fraction float64,
+	indexes []CapturedBloomIndex,
+) plan.ScanDecision {
 	if methods.NoIndexScan || filter == nil || len(indexes) == 0 {
 		return current
 	}
@@ -63,7 +76,17 @@ func ChooseBloomScan(current plan.ScanDecision, filter *plan.FilterNode, ref ids
 
 func bloomFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode, source *Source) (*candidateSelection, error) {
 	state.CapturePlannerAdmission()
-	if state.Methods.NoIndexScan || state.HashFilter != n || source == nil || source.ScanDecision.Method != plan.BloomCandidates || source.RLS != nil || source.RlsDenied || source.Input != nil || source.Kind == SourceMaterialized || source.NestedRoot != nil || len(source.Own) != 0 || state.Source.Sources != nil {
+	if state.Methods.NoIndexScan ||
+		state.HashFilter != n ||
+		source == nil ||
+		source.ScanDecision.Method != plan.BloomCandidates ||
+		source.RLS != nil ||
+		source.RlsDenied ||
+		source.Input != nil ||
+		source.Kind == SourceMaterialized ||
+		source.NestedRoot != nil ||
+		len(source.Own) != 0 ||
+		state.Source.Sources != nil {
 		return nil, nil
 	}
 	if _, ok := n.Child.(*plan.SourceNode); !ok {

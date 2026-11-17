@@ -52,7 +52,25 @@ type visibilityFact struct {
 
 func factIdentity(f HeapTupleFact) visibilityFact {
 	r := f.Version
-	return visibilityFact{r.Row, r.Version, r.Born, f.End, r.ForcedEnd, r.InsertFullXID, r.DeleteFullXID, r.RepairStamp, visibilityTransactionOf(f.Inserter), visibilityTransactionOf(f.Ender), r.Frozen, r.ImportFrozen, r.ForcedFrozen, r.HeapKilled, f.Aborted, f.LockMaintenance, f.LinePointerOnly}
+	return visibilityFact{
+		r.Row,
+		r.Version,
+		r.Born,
+		f.End,
+		r.ForcedEnd,
+		r.InsertFullXID,
+		r.DeleteFullXID,
+		r.RepairStamp,
+		visibilityTransactionOf(f.Inserter),
+		visibilityTransactionOf(f.Ender),
+		r.Frozen,
+		r.ImportFrozen,
+		r.ForcedFrozen,
+		r.HeapKilled,
+		f.Aborted,
+		f.LockMaintenance,
+		f.LinePointerOnly,
+	}
 }
 
 // VisibilityBasis captures exact physical roots and payload-free private facts.
@@ -74,14 +92,27 @@ func CaptureVisibilityBasis(s *Relation, facts []HeapTupleFact) VisibilityBasis 
 
 // Basis owns payload-free keys from the prepared canonical vector.
 func (facts PreparedVisibilityFacts) Basis(s *Relation) VisibilityBasis {
-	b := VisibilityBasis{Rows: s.Versions, Ends: s.Ends, Retained: s.Retained, Discarded: s.Discarded, Headers: s.Headers, Generation: s.Generation, Facts: make([]visibilityFact, len(facts))}
+	b := VisibilityBasis{
+		Rows:       s.Versions,
+		Ends:       s.Ends,
+		Retained:   s.Retained,
+		Discarded:  s.Discarded,
+		Headers:    s.Headers,
+		Generation: s.Generation,
+		Facts:      make([]visibilityFact, len(facts)),
+	}
 	for i, f := range facts {
 		b.Facts[i] = factIdentity(f)
 	}
 	return b
 }
 func (b VisibilityBasis) SameRoots(s *Relation) bool {
-	return SameVersionRoot(b.Rows, s.Versions) && b.Ends == s.Ends && b.Retained == s.Retained && b.Discarded == s.Discarded && b.Headers == s.Headers && b.Generation == s.Generation
+	return SameVersionRoot(b.Rows, s.Versions) &&
+		b.Ends == s.Ends &&
+		b.Retained == s.Retained &&
+		b.Discarded == s.Discarded &&
+		b.Headers == s.Headers &&
+		b.Generation == s.Generation
 }
 func (b VisibilityBasis) Same(s *Relation, facts []HeapTupleFact) bool {
 	if !b.SameRoots(s) || len(b.Facts) != len(facts) {

@@ -104,6 +104,9 @@ func (p *RulePlan) BindAction(h Host, auth ddl.Authority, ordinal int, input sql
 	if err != nil {
 		return b, err
 	}
-	p.parts.Actions = append(p.parts.Actions, stored.NewRuleAction(stored.RuleActionParts{Syntax: action, Binding: b, Presentation: presentation, ModifierPresentations: modifiers}))
+	p.parts.Actions = append(
+		p.parts.Actions,
+		stored.NewRuleAction(stored.RuleActionParts{Syntax: action, Binding: b, Presentation: presentation, ModifierPresentations: modifiers}),
+	)
 	return b, nil
 }

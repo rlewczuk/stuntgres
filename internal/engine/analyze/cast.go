@@ -34,7 +34,13 @@ func (b *Binder) selectCoercion(source, target sqltype.Usage, mode sqltype.Coerc
 
 // declaredCoercion constructs only the winning declaration. No routine is bound,
 // checked for EXECUTE or evaluated during candidate feasibility.
-func (b *Binder) declaredCoercion(child expr.Expr, target sqltype.Usage, mode sqltype.CoercionContext, pos parser.Position, raw parser.Expr) (expr.Expr, bool, error) {
+func (b *Binder) declaredCoercion(
+	child expr.Expr,
+	target sqltype.Usage,
+	mode sqltype.CoercionContext,
+	pos parser.Position,
+	raw parser.Expr,
+) (expr.Expr, bool, error) {
 	// Exact identity never selects a declared edge, even if a same-type
 	// typmod cast exists. It needs neither a catalog read nor an absence stamp.
 	if child.ResultUsage() == target {
@@ -71,7 +77,11 @@ func (b *Binder) declaredCoercion(child expr.Expr, target sqltype.Usage, mode sq
 			from.Collation, to.Collation = source.Collation, target.Collation
 			if err := catalog.CanCoerce(view, from, to, mode); err != nil {
 				if mode == sqltype.Explicit {
-					return nil, true, expr.ErrorAt("42846", fmt.Sprintf("cannot cast type %s to %s", b.DiagnosticTypeName(source.Type), b.DiagnosticTypeName(target.Type)), pos)
+					return nil, true, expr.ErrorAt(
+						"42846",
+						fmt.Sprintf("cannot cast type %s to %s", b.DiagnosticTypeName(source.Type), b.DiagnosticTypeName(target.Type)),
+						pos,
+					)
 				}
 				return nil, true, err
 			}
@@ -144,7 +154,14 @@ func (b *Binder) declaredCoercion(child expr.Expr, target sqltype.Usage, mode sq
 	if raw != nil && child.ResultUsage().Type != types[0].Type && !child.ResultUsage().Type.IsDomain() {
 		formal := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(types[0].Type.ID())})
 		schema := parser.Identifier{Text: view.Get(formal.Namespace()).Name()}
-		rawArgs[0] = parser.CastExpr{Child: raw, TypeName: parser.TypeName{Name: formal.Name(), Schema: &schema}, Syntax: parser.StandardCast, Pos: pos, FrozenMethod: "b", FrozenContext: "i"}
+		rawArgs[0] = parser.CastExpr{
+			Child:         raw,
+			TypeName:      parser.TypeName{Name: formal.Name(), Schema: &schema},
+			Syntax:        parser.StandardCast,
+			Pos:           pos,
+			FrozenMethod:  "b",
+			FrozenContext: "i",
+		}
 	}
 	if len(types) > 1 {
 		v, e := sqltype.Integer(types[1].Type, int64(target.Typmod))
@@ -174,7 +191,15 @@ func (b *Binder) declaredCoercion(child expr.Expr, target sqltype.Usage, mode sq
 		for slot := range assembly {
 			assembly[slot] = plan.RoutineInput{Start: slot, Count: 1}
 		}
-		node := plan.SQLRoutineExpr{Info: ri, Procedure: p, Ref: ref, Args: args, WrittenCount: len(args), InputMap: assembly, Signature: proc.InvocationSignature{Inputs: p.RoutineDefinition().Inputs, Result: ri.Usage}}
+		node := plan.SQLRoutineExpr{
+			Info:         ri,
+			Procedure:    p,
+			Ref:          ref,
+			Args:         args,
+			WrittenCount: len(args),
+			InputMap:     assembly,
+			Signature:    proc.InvocationSignature{Inputs: p.RoutineDefinition().Inputs, Result: ri.Usage},
+		}
 		node, err = node.Collate(b.CollatedInfo)
 		if err != nil {
 			return nil, true, err
@@ -191,7 +216,12 @@ func (b *Binder) declaredCoercion(child expr.Expr, target sqltype.Usage, mode sq
 	}
 	if raw != nil && (b.Params.NoParameters || b.Consumer.frozenDefinition) {
 		ns := view.Get(p.Namespace()).Name()
-		frozen := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: ns}, {Text: p.Name()}}}, Args: rawArgs, Pos: pos, StoredSQLRoutine: p.RoutineDefinition() != nil || p.RangeConstructor != nil}
+		frozen := parser.FunctionExpr{
+			Name:             parser.ObjectName{Parts: []parser.Identifier{{Text: ns}, {Text: p.Name()}}},
+			Args:             rawArgs,
+			Pos:              pos,
+			StoredSQLRoutine: p.RoutineDefinition() != nil || p.RangeConstructor != nil,
+		}
 		if mode == sqltype.Explicit {
 			if b.Stored.Syntax == nil {
 				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)

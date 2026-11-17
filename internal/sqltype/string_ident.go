@@ -21,7 +21,13 @@ func identStart(c byte) bool {
 func identContinue(c byte) bool { return identStart(c) || c >= '0' && c <= '9' || c == '$' }
 
 func (s *identScanner) failure(detail string) error {
-	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: `string is not a valid identifier: "` + s.input + `"`, Detail: detail}
+	return &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "22023",
+		Message:             `string is not a valid identifier: "` + s.input + `"`,
+		Detail:              detail,
+	}
 }
 func (s *identScanner) whitespace() error {
 	for s.at < len(s.input) && space(s.input[s.at]) {

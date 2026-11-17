@@ -56,7 +56,13 @@ func bindOptionsToTable(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 
 func (n OptionsToTable) Validate() error {
 	d := n.Usage.Type
-	if n.Arg == nil || n.Arg.ResultUsage().Type == nil || n.Arg.ResultUsage().Type.ID() != 1009 || d == nil || !d.IsComposite() || d.ID() != 2249 || d.CompositeLen() != 2 {
+	if n.Arg == nil ||
+		n.Arg.ResultUsage().Type == nil ||
+		n.Arg.ResultUsage().Type.ID() != 1009 ||
+		d == nil ||
+		!d.IsComposite() ||
+		d.ID() != 2249 ||
+		d.CompositeLen() != 2 {
 		return fmt.Errorf("stuntgres: invalid options-to-table signature")
 	}
 	for i, name := range [...]string{"option_name", "option_value"} {
@@ -137,7 +143,15 @@ func (n OptionsToTable) SameGroup(other expr.Expr, same func(expr.Expr, expr.Exp
 	return ok && same(n.Arg, o.Arg)
 }
 func (n OptionsToTable) Render() (expr.Rendering, error) {
-	return expr.Rendering{Tree: "OptionsToTable", Inputs: n.Children(), Form: expr.FormCall, Name: "pg_options_to_table", Quote: expr.QuoteIdentifier, Args: []expr.RenderArg{{Expr: n.Arg}}, Replay: expr.Replay{RelationOnly: true, Validate: n.Validate}}, nil
+	return expr.Rendering{
+		Tree:   "OptionsToTable",
+		Inputs: n.Children(),
+		Form:   expr.FormCall,
+		Name:   "pg_options_to_table",
+		Quote:  expr.QuoteIdentifier,
+		Args:   []expr.RenderArg{{Expr: n.Arg}},
+		Replay: expr.Replay{RelationOnly: true, Validate: n.Validate},
+	}, nil
 }
 func (n OptionsToTable) Written(kind expr.WrittenKind) (expr.WrittenOperands, bool, error) {
 	if kind != expr.WrittenFunction {

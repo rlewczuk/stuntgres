@@ -18,7 +18,11 @@ func restrictedStatsACLReconstructed(d catalog.Descriptor, bootstrap, stats auth
 	entries := 2
 	switch object := d.(type) {
 	case *catalog.Procedure:
-		if object.Address().ClassID != ids.ProcedureClassID || object.Address().SubID != 0 || object.Builtin == nil || object.Builtin != routine.BuiltinRoutine(object.Address().ObjectID) || object.Signature != object.Builtin.Identity.Signature {
+		if object.Address().ClassID != ids.ProcedureClassID ||
+			object.Address().SubID != 0 ||
+			object.Builtin == nil ||
+			object.Builtin != routine.BuiltinRoutine(object.Address().ObjectID) ||
+			object.Signature != object.Builtin.Identity.Signature {
 			return false
 		}
 		switch object.Address().ObjectID {
@@ -96,7 +100,10 @@ func restrictedStatsACLReconstructed(d catalog.Descriptor, bootstrap, stats auth
 			return false
 		}
 	case *catalog.Relation:
-		if object.Address().ClassID != ids.RelationClassID || object.RelationKind != catalog.CatalogRelation || !object.VirtualView || len(object.Security.ColumnACL) != 0 {
+		if object.Address().ClassID != ids.RelationClassID ||
+			object.RelationKind != catalog.CatalogRelation ||
+			!object.VirtualView ||
+			len(object.Security.ColumnACL) != 0 {
 			return false
 		}
 		switch object.Address().ObjectID {

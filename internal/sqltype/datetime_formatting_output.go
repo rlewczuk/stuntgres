@@ -76,7 +76,15 @@ func datetimeLocalizedOutputName(b *strings.Builder, name, keyword string, paddi
 	datetimeName(b, name, keyword, padding)
 	return nil
 }
-func datetimeOutput(ctx context.Context, result *Descriptor, value Value, nodes []datetimeNode, template string, env OutputEnvironment, conflict bool) (Value, error) {
+func datetimeOutput(
+	ctx context.Context,
+	result *Descriptor,
+	value Value,
+	nodes []datetimeNode,
+	template string,
+	env OutputEnvironment,
+	conflict bool,
+) (Value, error) {
 	if len(template) == 0 {
 		return Null(result), nil
 	}

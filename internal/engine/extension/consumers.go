@@ -36,7 +36,13 @@ type consumerStage interface {
 	ScriptView(authorization.PrincipalRef, ids.ObjectAddress, *parser.CreateView) (*catalog.Relation, error)
 }
 
-func stageConsumers(ctx context.Context, stage Stage, implementation catalog.ExtensionImplementation, ext *catalog.Extension, owner authorization.PrincipalRef) error {
+func stageConsumers(
+	ctx context.Context,
+	stage Stage,
+	implementation catalog.ExtensionImplementation,
+	ext *catalog.Extension,
+	owner authorization.PrincipalRef,
+) error {
 	provider, ok := implementation.(ConsumerInstaller)
 	if !ok {
 		return nil
@@ -84,7 +90,19 @@ func stageConsumers(ctx context.Context, stage Stage, implementation catalog.Ext
 					return err
 				}
 			}
-			baseline, _, err = authorization.ChangeObjectACL(ctx, stage.Roles(), baseline, owner, owner, []authorization.ACLGrantee{grantee}, event.Privileges, false, event.Revoke, false, false)
+			baseline, _, err = authorization.ChangeObjectACL(
+				ctx,
+				stage.Roles(),
+				baseline,
+				owner,
+				owner,
+				[]authorization.ACLGrantee{grantee},
+				event.Privileges,
+				false,
+				event.Revoke,
+				false,
+				false,
+			)
 			if err != nil {
 				return err
 			}

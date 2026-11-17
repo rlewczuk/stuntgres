@@ -13,7 +13,17 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func publishExclusionCandidate(ctx context.Context, h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding, bound *index.UniqueBoundKey, proposal *index.WriteCandidate, excluded []storage.RowVersion, precheck bool, purpose index.ProbePurpose) (storage.RowVersion, error) {
+func publishExclusionCandidate(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	binding *index.UniqueWriteBinding,
+	bound *index.UniqueBoundKey,
+	proposal *index.WriteCandidate,
+	excluded []storage.RowVersion,
+	precheck bool,
+	purpose index.ProbePurpose,
+) (storage.RowVersion, error) {
 	evaluation := bindingEvaluation(ctx, h, binding)
 	_, deferrable, _, found := index.IndexConstraintTiming(binding.Parent, bound.Index)
 	if !found {
@@ -30,7 +40,12 @@ func publishExclusionCandidate(ctx context.Context, h Host, ref ids.ObjectRef, b
 	if purpose == index.ProbeRevalidation && proposal.Exclusion == nil {
 		return storage.RowVersion{}, ids.ErrCatalogReplaced
 	}
-	row, err := h.PublishExclusion(ref, binding.Catalog, *proposal, index.ExclusionEdit{Index: bound.Index.Address(), Keys: keys, Member: member, Admitted: deferrable, Precheck: precheck, Excluded: excluded})
+	row, err := h.PublishExclusion(
+		ref,
+		binding.Catalog,
+		*proposal,
+		index.ExclusionEdit{Index: bound.Index.Address(), Keys: keys, Member: member, Admitted: deferrable, Precheck: precheck, Excluded: excluded},
+	)
 	if err != nil {
 		return storage.RowVersion{}, err
 	}
@@ -50,7 +65,16 @@ func discardExclusion(h Host, c *index.WriteCandidate) {
 // bound's index with every other visible entry, waiting for an undecided
 // owner; recheck is a deferred recheck (SET CONSTRAINTS or commit). It also
 // reports whether a deferred conflict is possible. The caller holds nothing.
-func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding, bound *index.UniqueBoundKey, candidate storage.RowVersion, recheck bool, purpose index.ProbePurpose) (uniqueConflict, bool, error) {
+func ProbeExclusion(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	binding *index.UniqueWriteBinding,
+	bound *index.UniqueBoundKey,
+	candidate storage.RowVersion,
+	recheck bool,
+	purpose index.ProbePurpose,
+) (uniqueConflict, bool, error) {
 	idx := bound.Index
 	for {
 		scan, err := h.CaptureExclusionScan(ref, binding, idx)
@@ -63,7 +87,10 @@ func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *ind
 			return uniqueConflict{}, false, nil
 		}
 		input, output := h.Environments()
-		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Input: input, Output: output, Host: h, Catalog: scan.Catalog}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}}
+		evaluation := exec.Context{
+			EvalStatement: exec.EvalStatement{Context: ctx, Input: input, Output: output, Host: h, Catalog: scan.Catalog},
+			EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+		}
 		if binding.TypeName != nil {
 			evaluation.Input.TypeDiagnosticName = binding.TypeName
 		}
@@ -90,11 +117,31 @@ func ProbeExclusion(ctx context.Context, h Host, ref ids.ObjectRef, binding *ind
 		if !visit.Hit {
 			return uniqueConflict{}, visit.Potential, nil
 		}
-		return uniqueConflict{Parent: binding.Parent, Index: idx, Key: visit.Key, Existing: visit.Existing, Auth: scan.Authority, Catalog: scan.Catalog, Schema: scan.Schema, Row: visit.Row, Committed: visit.Committed}, visit.Potential, nil
+		return uniqueConflict{
+			Parent:    binding.Parent,
+			Index:     idx,
+			Key:       visit.Key,
+			Existing:  visit.Existing,
+			Auth:      scan.Authority,
+			Catalog:   scan.Catalog,
+			Schema:    scan.Schema,
+			Row:       visit.Row,
+			Committed: visit.Committed,
+		}, visit.Potential, nil
 	}
 }
 
-func probeExclusionRow(ctx context.Context, h Host, ref ids.ObjectRef, binding *index.UniqueWriteBinding, bound *index.UniqueBoundKey, proposal *index.WriteCandidate, excluded []storage.RowVersion, action *InsertConflictState, purpose index.ProbePurpose) (uniqueConflict, error) {
+func probeExclusionRow(
+	ctx context.Context,
+	h Host,
+	ref ids.ObjectRef,
+	binding *index.UniqueWriteBinding,
+	bound *index.UniqueBoundKey,
+	proposal *index.WriteCandidate,
+	excluded []storage.RowVersion,
+	action *InsertConflictState,
+	purpose index.ProbePurpose,
+) (uniqueConflict, error) {
 	idx := bound.Index
 	if action != nil && !slices.Contains(action.Selected, idx.Address()) {
 		return uniqueConflict{}, nil
@@ -109,7 +156,15 @@ func probeExclusionRow(ctx context.Context, h Host, ref ids.ObjectRef, binding *
 	}
 	if action != nil && deferrable {
 		schema := binding.Catalog.Get(binding.Parent.Namespace()).Name()
-		return uniqueConflict{}, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "55000", Message: "ON CONFLICT does not support deferrable unique constraints/exclusion constraints as arbiters", Schema: schema, Table: binding.Parent.Name(), Constraint: idx.Name()}
+		return uniqueConflict{}, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "55000",
+			Message:             "ON CONFLICT does not support deferrable unique constraints/exclusion constraints as arbiters",
+			Schema:              schema,
+			Table:               binding.Parent.Name(),
+			Constraint:          idx.Name(),
+		}
 	}
 	if !deferrable {
 		// Existing exact-key grants serialize nondeferrable equal admissions.
@@ -134,7 +189,13 @@ func probeExclusionRow(ctx context.Context, h Host, ref ids.ObjectRef, binding *
 		return conflict, nil
 	}
 	if deferrable && potential {
-		event := index.ConstraintEvent{Parent: ref, Index: ref.Domain().Ref(ref.Epoch, idx.Address()), Constraint: oid, Row: candidate.Row, Version: candidate.Version}
+		event := index.ConstraintEvent{
+			Parent:     ref,
+			Index:      ref.Domain().Ref(ref.Epoch, idx.Address()),
+			Constraint: oid,
+			Row:        candidate.Row,
+			Version:    candidate.Version,
+		}
 		var events []index.ConstraintEvent
 		if scope := h.IndexScope(false); scope != nil {
 			events = scope.ConstraintModes.Events

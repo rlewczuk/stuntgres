@@ -19,7 +19,11 @@ type DatetimeExtractPlan struct {
 }
 
 func BindDatetimeExtract(name string, field, input, result, timestamp *Descriptor) (DatetimeExtractPlan, error) {
-	valid := field != nil && field.ID() == Text && input != nil && result != nil && (name == "extract" && result.ID() == Numeric || name == "date_part" && result.ID() == Float8)
+	valid := field != nil &&
+		field.ID() == Text &&
+		input != nil &&
+		result != nil &&
+		(name == "extract" && result.ID() == Numeric || name == "date_part" && result.ID() == Float8)
 	if valid {
 		switch input.ID() {
 		case Date, Time, Timetz, Timestamp, Timestamptz, Interval:

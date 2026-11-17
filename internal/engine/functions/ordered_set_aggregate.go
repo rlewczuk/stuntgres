@@ -281,7 +281,13 @@ func (p *OrderedSet) mode(ctx context.Context, in OrderedInput, env sqltype.Inpu
 
 // NewOrderedSet builds percentile_cont, percentile_disc or mode over the
 // resolved input type; interval percentile_cont binds its interpolation.
-func NewOrderedSet(usage sqltype.Usage, input, fraction *sqltype.Descriptor, operation AggregateOperation, array bool, comparison sqltype.Comparison) (*OrderedSet, error) {
+func NewOrderedSet(
+	usage sqltype.Usage,
+	input, fraction *sqltype.Descriptor,
+	operation AggregateOperation,
+	array bool,
+	comparison sqltype.Comparison,
+) (*OrderedSet, error) {
 	p := &OrderedSet{usage: usage, input: input, fraction: fraction, operation: operation, array: array, comparison: comparison}
 	if operation != AggregatePercentileCont || input.ID() != sqltype.Interval {
 		return p, nil

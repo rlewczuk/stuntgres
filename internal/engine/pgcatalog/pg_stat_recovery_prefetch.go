@@ -48,7 +48,17 @@ func capturePGStatRecoveryPrefetch(in Input) ([][]sqltype.Value, error) {
 		row[0] = stamp
 	}
 	fact := &in.RecoveryPrefetch
-	values := [...]int64{fact.Counters[0], fact.Counters[1], fact.Counters[2], fact.Counters[3], fact.Counters[4], fact.Counters[5], fact.WALDistance, fact.BlockDistance, fact.IODepth}
+	values := [...]int64{
+		fact.Counters[0],
+		fact.Counters[1],
+		fact.Counters[2],
+		fact.Counters[3],
+		fact.Counters[4],
+		fact.Counters[5],
+		fact.WALDistance,
+		fact.BlockDistance,
+		fact.IODepth,
+	}
 	for i, n := range values {
 		value, err := sqltype.Integer(in.Source.Columns[i+1].Usage.Type, n)
 		if err != nil {

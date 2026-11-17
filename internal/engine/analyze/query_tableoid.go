@@ -12,7 +12,14 @@ import (
 // System lookup contributes one candidate per column-visible range item, after
 // that item's ordinary names. Qualified lookup selects its nearest range item
 // first and never searches a different frame on a missing member.
-func (b *Binder) querySystemAttribute(name string, namespace *QueryNamespace, qualified *QueryQualifier, ordinary *QueryColumn, frame uint32, pos parser.Position) (expr.Expr, error) {
+func (b *Binder) querySystemAttribute(
+	name string,
+	namespace *QueryNamespace,
+	qualified *QueryQualifier,
+	ordinary *QueryColumn,
+	frame uint32,
+	pos parser.Position,
+) (expr.Expr, error) {
 	if b.Consumer.CheckConsumer || b.Target.GeneratedOwner != nil {
 		return nil, nil
 	}
@@ -80,7 +87,14 @@ func (b *Binder) querySystemAttribute(name string, namespace *QueryNamespace, qu
 	ref := leaf.Ref
 	ref.Address.SubID = subID
 	b.dependency(ref, leaf.Relation.Revision())
-	return plan.SystemAttributeExpr{SubID: subID, Info: b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true}), Owner: leaf.Ref, Scope: 1, Frame: frame, QueryOccurrence: candidate.SystemOccurrence}, nil
+	return plan.SystemAttributeExpr{
+		SubID:           subID,
+		Info:            b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true}),
+		Owner:           leaf.Ref,
+		Scope:           1,
+		Frame:           frame,
+		QueryOccurrence: candidate.SystemOccurrence,
+	}, nil
 }
 
 // Mutation target frames have no source occurrence. Their version and physical
@@ -95,7 +109,13 @@ func (b *Binder) targetSystemAttribute(name string, frame uint32, pos parser.Pos
 		b.Target.SystemColumns = append(b.Target.SystemColumns, subID)
 	}
 	b.Target.returningReadRequired = true
-	return plan.SystemAttributeExpr{Info: b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true}), Owner: b.Target.Ref, SubID: subID, Scope: 1, Frame: frame}
+	return plan.SystemAttributeExpr{
+		Info:  b.Info(b.Type(typeID).Usage(), pos, expr.Properties{RowDependent: true}),
+		Owner: b.Target.Ref,
+		SubID: subID,
+		Scope: 1,
+		Frame: frame,
+	}
 }
 
 func queryNamespaceHasSystemAttribute(namespace *QueryNamespace, occurrence int) bool {

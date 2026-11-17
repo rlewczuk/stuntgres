@@ -58,7 +58,13 @@ func familyRoutine(h FamilyDDLHost, auth ddl.Authority, item parser.OperatorFami
 		return identity, nil, 0, err
 	}
 	if count > 1 {
-		return identity, nil, 0, &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42725", Message: fmt.Sprintf(`function name "%s" is not unique`, catalog.ObjectNameText(item.Name)), Hint: "Specify the argument list to select the function unambiguously."}
+		return identity, nil, 0, &sqlstate.Error{
+			Severity:            "ERROR",
+			SeverityUnlocalized: "ERROR",
+			Code:                "42725",
+			Message:             fmt.Sprintf(`function name "%s" is not unique`, catalog.ObjectNameText(item.Name)),
+			Hint:                "Specify the argument list to select the function unambiguously.",
+		}
 	}
 	if count == 0 {
 		return identity, nil, 0, familyError("42883", "function "+catalog.ObjectNameText(item.Name)+"("+familyTypeNames(v, args, ", ")+") does not exist")
@@ -98,7 +104,11 @@ func familySupportImplemented(view catalog.Read, oid ids.OID) bool {
 	if _, ok := sqltype.NativeIndexRoutineByOID(uint32(oid)); ok {
 		return true
 	}
-	return catalog.ValidateBrinSupport(d) == nil || catalog.ValidateGinSupport(d) == nil || d.SQL != nil || d.Builtin != nil && d.Builtin.Providers != 0 || d.Implementation != nil
+	return catalog.ValidateBrinSupport(d) == nil ||
+		catalog.ValidateGinSupport(d) == nil ||
+		d.SQL != nil ||
+		d.Builtin != nil && d.Builtin.Providers != 0 ||
+		d.Implementation != nil
 }
 func familyOperatorInput(h FamilyDDLHost, auth ddl.Authority, item parser.OperatorFamilyItem, input ids.OID) (*catalog.Operator, error) {
 	if !item.Signature && input == 0 {
@@ -131,7 +141,12 @@ func familyOperatorInput(h FamilyDDLHost, auth ddl.Authority, item parser.Operat
 		path = nil
 	}
 	v := h.AccessView(auth).Catalog
-	key := catalog.Operator{ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID}, ObjectName: item.Name.Parts[len(item.Name.Parts)-1].Text, Left: args[0], Right: args[1]}
+	key := catalog.Operator{
+		ObjectAddress: ids.ObjectAddress{ClassID: ids.OperatorClassID},
+		ObjectName:    item.Name.Parts[len(item.Name.Parts)-1].Text,
+		Left:          args[0],
+		Right:         args[1],
+	}
 	for _, ns := range path {
 		key.ObjectNamespace = ns
 		if d, ok := v.Operator(v.NameAddress(catalog.DescriptorNameKey(&key))); ok {
@@ -161,13 +176,27 @@ func familyAssociation(h routine.RegtypeResolver, auth ddl.Authority, raw []pars
 	return left, right, nil
 }
 
-func stageFamilyMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.OperatorFamily, s *parser.AlterOperatorFamily, physical catalog.IndexMethod) error {
+func stageFamilyMembers(
+	h FamilyDDLHost,
+	auth ddl.Authority,
+	family *catalog.OperatorFamily,
+	s *parser.AlterOperatorFamily,
+	physical catalog.IndexMethod,
+) error {
 	return stageOperatorMembers(h, auth, family, s, physical, nil, nil)
 }
 
 // stageOperatorMembers shares resolution and storage phases while retaining
 // CREATE CLASS's input fallback, storage admission and unique-index diagnostics.
-func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.OperatorFamily, s *parser.AlterOperatorFamily, physical catalog.IndexMethod, class *catalog.OperatorClass, beforeStore func() error) error {
+func stageOperatorMembers(
+	h FamilyDDLHost,
+	auth ddl.Authority,
+	family *catalog.OperatorFamily,
+	s *parser.AlterOperatorFamily,
+	physical catalog.IndexMethod,
+	class *catalog.OperatorClass,
+	beforeStore func() error,
+) error {
 	view := h.AccessView(auth).Catalog
 	method, exists := view.AccessMethod(family.Method)
 	if !exists || method.MethodKind() != "i" {
@@ -235,9 +264,21 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 				return familyError("42601", "associated data types must be specified")
 			}
 			if item.Function {
-				next = &catalog.OperatorFamilySupport{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID}, Family: family.Address().ObjectID, Left: left, Right: right, Number: int16(number)}
+				next = &catalog.OperatorFamilySupport{
+					ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID},
+					Family:        family.Address().ObjectID,
+					Left:          left,
+					Right:         right,
+					Number:        int16(number),
+				}
 			} else {
-				next = &catalog.OperatorFamilyOperator{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID}, Family: family.Address().ObjectID, Left: left, Right: right, Number: int16(number)}
+				next = &catalog.OperatorFamilyOperator{
+					ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID},
+					Family:        family.Address().ObjectID,
+					Left:          left,
+					Right:         right,
+					Number:        int16(number),
+				}
 			}
 		} else if item.Function {
 			identity, args, result, err := familyRoutine(h, auth, item)
@@ -256,7 +297,15 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 			if err != nil {
 				return err
 			}
-			next = &catalog.OperatorFamilySupport{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID}, Family: family.Address().ObjectID, Left: left, Right: right, Number: int16(number), Function: identity.ID, CatalogVisible: familySupportImplemented(view, identity.ID)}
+			next = &catalog.OperatorFamilySupport{
+				ObjectAddress:  ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID},
+				Family:         family.Address().ObjectID,
+				Left:           left,
+				Right:          right,
+				Number:         int16(number),
+				Function:       identity.ID,
+				CatalogVisible: familySupportImplemented(view, identity.ID),
+			}
 		} else {
 			input := ids.OID(0)
 			if class != nil {
@@ -287,7 +336,17 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 				return familyError("42P17", "index search operators must return boolean")
 			}
 			left, right = operator.Left, operator.Right
-			next = &catalog.OperatorFamilyOperator{ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID}, Family: family.Address().ObjectID, Left: left, Right: right, Number: int16(number), Purpose: purpose, Operator: operator.Address().ObjectID, Method: family.Method, SortFamily: sortFamily}
+			next = &catalog.OperatorFamilyOperator{
+				ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodOperatorClassID},
+				Family:        family.Address().ObjectID,
+				Left:          left,
+				Right:         right,
+				Number:        int16(number),
+				Purpose:       purpose,
+				Operator:      operator.Address().ObjectID,
+				Method:        family.Method,
+				SortFamily:    sortFamily,
+			}
 		}
 		key := catalog.DescriptorNameKey(next)
 		if seen[key] {
@@ -344,7 +403,16 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 			}
 			if s.Action == parser.AlterOperatorFamilyActionDrop {
 				if stored == nil {
-					return familyError("42704", fmt.Sprintf(`%s %d(%s) does not exist in operator family "%s"`, kind, number, familyTypeNames(view, []ids.OID{left, right}, ","), catalog.ObjectNameText(s.Name)))
+					return familyError(
+						"42704",
+						fmt.Sprintf(
+							`%s %d(%s) does not exist in operator family "%s"`,
+							kind,
+							number,
+							familyTypeNames(view, []ids.OID{left, right}, ","),
+							catalog.ObjectNameText(s.Name),
+						),
+					)
 				}
 				if catalog.OperatorFamilySeeded(stored) {
 					object, _ := h.DependencyObject(auth, stored.Address())
@@ -360,12 +428,30 @@ func stageOperatorMembers(h FamilyDDLHost, auth ddl.Authority, family *catalog.O
 				if class != nil {
 					return classMemberCollision(requested)
 				}
-				return familyError("42710", fmt.Sprintf(`%s %d(%s) already exists in operator family "%s"`, kind, number, familyTypeNames(view, []ids.OID{left, right}, ","), catalog.ObjectNameText(s.Name)))
+				return familyError(
+					"42710",
+					fmt.Sprintf(
+						`%s %d(%s) already exists in operator family "%s"`,
+						kind,
+						number,
+						familyTypeNames(view, []ids.OID{left, right}, ","),
+						catalog.ObjectNameText(s.Name),
+					),
+				)
 			}
 			if member, ok := requested.(*catalog.OperatorFamilyOperator); ok {
 				identity := operatorIdentity{member.Operator, member.Purpose}
 				if operatorMembers[identity] {
-					return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "23505", Message: `duplicate key value violates unique constraint "pg_amop_opr_fam_index"`, Detail: fmt.Sprintf("Key (amopopr, amoppurpose, amopfamily)=(%d, %c, %d) already exists.", member.Operator, member.Purpose, member.Family), Schema: "pg_catalog", Table: "pg_amop", Constraint: "pg_amop_opr_fam_index"}
+					return &sqlstate.Error{
+						Severity:            "ERROR",
+						SeverityUnlocalized: "ERROR",
+						Code:                "23505",
+						Message:             `duplicate key value violates unique constraint "pg_amop_opr_fam_index"`,
+						Detail:              fmt.Sprintf("Key (amopopr, amoppurpose, amopfamily)=(%d, %c, %d) already exists.", member.Operator, member.Purpose, member.Family),
+						Schema:              "pg_catalog",
+						Table:               "pg_amop",
+						Constraint:          "pg_amop_opr_fam_index",
+					}
 				}
 				operatorMembers[identity] = true
 			}

@@ -24,7 +24,13 @@ func repairCast(raw parser.Expr, name string, array bool) (parser.Expr, bool) {
 		return nil, false
 	}
 	t := cast.TypeName
-	if t.Name != name || t.Schema == nil || t.Schema.Text != "pg_catalog" || len(t.Modifiers) != 0 || t.Setof || array && len(t.ArrayBounds) != 1 || !array && len(t.ArrayBounds) != 0 {
+	if t.Name != name ||
+		t.Schema == nil ||
+		t.Schema.Text != "pg_catalog" ||
+		len(t.Modifiers) != 0 ||
+		t.Setof ||
+		array && len(t.ArrayBounds) != 1 ||
+		!array && len(t.ArrayBounds) != 0 {
 		return nil, false
 	}
 	return cast.Child, true
@@ -43,7 +49,22 @@ func repairEmptyObjectACL(raw parser.Expr) bool {
 		return false
 	}
 	call, ok := child.(parser.FunctionExpr)
-	if !ok || len(call.Name.Parts) != 2 || call.Name.Parts[0].Text != "pg_catalog" || call.Name.Parts[1].Text != "acldefault" || len(call.Args) != 2 || len(call.ArgNames) != 0 || call.Variadic || call.Window != nil || call.Star || call.Distinct || call.All || len(call.Order) != 0 || call.Filter != nil || call.Within || len(call.ColumnDefinitions) != 0 || call.Syntax != parser.OrdinaryFunctionSyntax {
+	if !ok ||
+		len(call.Name.Parts) != 2 ||
+		call.Name.Parts[0].Text != "pg_catalog" ||
+		call.Name.Parts[1].Text != "acldefault" ||
+		len(call.Args) != 2 ||
+		len(call.ArgNames) != 0 ||
+		call.Variadic ||
+		call.Window != nil ||
+		call.Star ||
+		call.Distinct ||
+		call.All ||
+		len(call.Order) != 0 ||
+		call.Filter != nil ||
+		call.Within ||
+		len(call.ColumnDefinitions) != 0 ||
+		call.Syntax != parser.OrdinaryFunctionSyntax {
 		return false
 	}
 	code, valid := repairLiteral(call.Args[0], "char", false)
@@ -56,7 +77,18 @@ func repairEmptyObjectACL(raw parser.Expr) bool {
 
 // ParseObjectACLRepair recognizes exactly the generated one-assignment shape.
 func ParseObjectACLRepair(s *parser.Update) (r ObjectACLRepair, ok bool) {
-	if s == nil || len(s.Name.Parts) != 2 || s.Name.Parts[0].Text != "pg_catalog" || len(s.With) != 0 || s.WithRecursive || s.Only || s.Star || s.Alias.Text != "" || s.From != nil || s.CurrentOf != nil || s.Returning != nil || len(s.Assignments) != 1 {
+	if s == nil ||
+		len(s.Name.Parts) != 2 ||
+		s.Name.Parts[0].Text != "pg_catalog" ||
+		len(s.With) != 0 ||
+		s.WithRecursive ||
+		s.Only ||
+		s.Star ||
+		s.Alias.Text != "" ||
+		s.From != nil ||
+		s.CurrentOf != nil ||
+		s.Returning != nil ||
+		len(s.Assignments) != 1 {
 		return
 	}
 	var column, key, typ string
@@ -88,7 +120,9 @@ func ParseObjectACLRepair(s *parser.Update) (r ObjectACLRepair, ok bool) {
 	if len(a.Steps) != 0 || len(a.Targets) != 0 {
 		return
 	}
-	if r.Class == ids.LanguageClassID && a.Target.Text == "lanowner" || r.Class == ids.NamespaceClassID && a.Target.Text == "nspowner" || r.Class == ids.TablespaceClassID && a.Target.Text == "spcowner" {
+	if r.Class == ids.LanguageClassID && a.Target.Text == "lanowner" ||
+		r.Class == ids.NamespaceClassID && a.Target.Text == "nspowner" ||
+		r.Class == ids.TablespaceClassID && a.Target.Text == "spcowner" {
 		r.Owner = true
 	} else if a.Target.Text != column {
 		return

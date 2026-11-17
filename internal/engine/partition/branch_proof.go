@@ -20,7 +20,16 @@ type BranchProof struct {
 	inherited         bool
 }
 
-func NewBranchProof(ctx context.Context, evaluation *exec.Context, view catalog.Read, named *catalog.Relation, ref ids.ObjectRef, predicate expr.Expr, mode string, inherited bool) (BranchProof, error) {
+func NewBranchProof(
+	ctx context.Context,
+	evaluation *exec.Context,
+	view catalog.Read,
+	named *catalog.Relation,
+	ref ids.ObjectRef,
+	predicate expr.Expr,
+	mode string,
+	inherited bool,
+) (BranchProof, error) {
 	if err := ctx.Err(); err != nil {
 		return BranchProof{}, err
 	}

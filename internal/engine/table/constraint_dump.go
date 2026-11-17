@@ -102,7 +102,8 @@ func RestoreAlterConstraints(raw *parser.AlterTable) error {
 				return sqlstate.New("0A000", "restore accepts only captured private exclusion definitions")
 			}
 			captured := strings.HasPrefix(action.Exclusion.Name.Text, "__stuntgres_partition_key_")
-			scratch := strings.HasPrefix(raw.Name.Parts[1].Text, "__stuntgres_partition_replay_") && strings.HasPrefix(action.Exclusion.Name.Text, "__stuntgres_partition_replay_")
+			scratch := strings.HasPrefix(raw.Name.Parts[1].Text, "__stuntgres_partition_replay_") &&
+				strings.HasPrefix(action.Exclusion.Name.Text, "__stuntgres_partition_replay_")
 			if !captured && !scratch {
 				return sqlstate.New("0A000", "restore accepts only captured private exclusion definitions")
 			}
@@ -122,14 +123,35 @@ func RestoreAlterConstraints(raw *parser.AlterTable) error {
 				return err
 			}
 		case parser.AlterConstraintInherit:
-			if !raw.Only || raw.IfExists || raw.Star || raw.Materialized || len(raw.Actions) != 1 || len(raw.Name.Parts) != 2 || action.Constraint.Text == "" || !action.InheritabilitySet || !action.NoInherit || action.EnforcementSet || action.DeferrabilitySet || action.InitiallySet {
+			if !raw.Only ||
+				raw.IfExists ||
+				raw.Star ||
+				raw.Materialized ||
+				len(raw.Actions) != 1 ||
+				len(raw.Name.Parts) != 2 ||
+				action.Constraint.Text == "" ||
+				!action.InheritabilitySet ||
+				!action.NoInherit ||
+				action.EnforcementSet ||
+				action.DeferrabilitySet ||
+				action.InitiallySet {
 				return sqlstate.New("0A000", restoreConstraintModeBoundary)
 			}
 		case parser.AddNotNull:
 			if !action.NotValid {
 				return sqlstate.New("0A000", "restore accepts only existing-index or NOT VALID constraint attachments")
 			}
-			if action.NoInherit && (raw.Only || raw.IfExists || raw.Star || raw.Materialized || len(raw.Name.Parts) != 2 || len(raw.Actions) != 1 || action.Constraint.Text == "" || action.EnforcementSet || action.DeferrabilitySet || action.InitiallySet) {
+			if action.NoInherit &&
+				(raw.Only ||
+					raw.IfExists ||
+					raw.Star ||
+					raw.Materialized ||
+					len(raw.Name.Parts) != 2 ||
+					len(raw.Actions) != 1 ||
+					action.Constraint.Text == "" ||
+					action.EnforcementSet ||
+					action.DeferrabilitySet ||
+					action.InitiallySet) {
 				return sqlstate.New("0A000", "restore accepts only unconditional qualified single invalid NO INHERIT not-null attachments")
 			}
 		case parser.AddCheck:

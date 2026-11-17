@@ -85,7 +85,13 @@ func (d *Descriptor) AttributeFacts() PostgreSQLAttributeFacts {
 // catalog descriptors. Copies and user-created lookalikes have no authority.
 func (u Usage) CatalogNullUsage() bool {
 	d := u.Type
-	if d == nil || d.catalogNullOwner != d || d.namespace != "pg_catalog" || !d.lookupOnly || d.base.Type != nil || u.Typmod != -1 || u.Collation != (CollationRef{}) {
+	if d == nil ||
+		d.catalogNullOwner != d ||
+		d.namespace != "pg_catalog" ||
+		!d.lookupOnly ||
+		d.base.Type != nil ||
+		u.Typmod != -1 ||
+		u.Collation != (CollationRef{}) {
 		return false
 	}
 	switch d.id {
@@ -130,8 +136,23 @@ func (v Value) ValidResult(u Usage) bool {
 	if v.typ != nil && !v.null && v.typ.BaseType().id == XML && !v.validXML() {
 		return false
 	}
-	if v.typ != nil && !v.null && (v.typ.BaseType().IsSeg() && !v.seg.valid() || v.typ.BaseType().IsCatalogVector() && !v.validCatalogVectorPayload() || v.typ.BaseType().IsHstore() && !v.validHstore()) {
+	if v.typ != nil &&
+		!v.null &&
+		(v.typ.BaseType().IsSeg() && !v.seg.valid() ||
+			v.typ.BaseType().IsCatalogVector() && !v.validCatalogVectorPayload() ||
+			v.typ.BaseType().IsHstore() && !v.validHstore()) {
 		return false
 	}
-	return v.typ != nil && v.typ == u.Type && (v.typ.Concrete() || v.null && u.CatalogNullUsage()) && (v.null || (!v.typ.BaseType().IsEan13() || v.validEan13()) && (!v.typ.BaseType().IsIsbn() || v.validIsbn()) && (!v.typ.BaseType().IsIsbn13() || v.validIsbn13()) && (!v.typ.BaseType().IsIsmn() || v.validIsmn()) && (!v.typ.BaseType().IsIsmn13() || v.validIsmn13()) && (!v.typ.BaseType().IsIssn() || v.validIssn()) && (!v.typ.BaseType().IsIssn13() || v.validIssn13()) && (!v.typ.BaseType().IsUpc() || v.validUpc()))
+	return v.typ != nil &&
+		v.typ == u.Type &&
+		(v.typ.Concrete() || v.null && u.CatalogNullUsage()) &&
+		(v.null ||
+			(!v.typ.BaseType().IsEan13() || v.validEan13()) &&
+				(!v.typ.BaseType().IsIsbn() || v.validIsbn()) &&
+				(!v.typ.BaseType().IsIsbn13() || v.validIsbn13()) &&
+				(!v.typ.BaseType().IsIsmn() || v.validIsmn()) &&
+				(!v.typ.BaseType().IsIsmn13() || v.validIsmn13()) &&
+				(!v.typ.BaseType().IsIssn() || v.validIssn()) &&
+				(!v.typ.BaseType().IsIssn13() || v.validIssn13()) &&
+				(!v.typ.BaseType().IsUpc() || v.validUpc()))
 }
