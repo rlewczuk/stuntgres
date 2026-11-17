@@ -126,13 +126,6 @@ var nativeIndexRoutines = [...]NativeIndexRoutine{
 	{181, "int4mi", 23, 23, IndexCompareRoutine, false, "23,23"},
 }
 
-func nativeIndexRoutineCount() int { return len(nativeIndexRoutines) }
-func nativeIndexRoutineAt(i int) (NativeIndexRoutine, bool) {
-	if i < 0 || i >= len(nativeIndexRoutines) {
-		return NativeIndexRoutine{}, false
-	}
-	return nativeIndexRoutines[i], true
-}
 func NativeIndexRoutineByOID(oid uint32) (NativeIndexRoutine, bool) {
 	for _, n := range nativeIndexRoutines {
 		if n.OID == oid {
