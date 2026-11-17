@@ -13,22 +13,6 @@ func WalkExpression(node expr.Expr, visit func(expr.Expr)) {
 	expr.Walk(node, ExpressionChildren, visit)
 }
 
-// expressionUsesCompositeField reports whether node reads field attribute of
-// composite type id. Field dependencies retain logical attribute identities,
-// not field spellings.
-func expressionUsesCompositeField(node expr.Expr, id sqltype.ID, attribute int32) bool {
-	if field, ok := node.(FieldExpr); ok && field.Base.ResultUsage().Type.BaseType().ID() == id && field.Attribute == attribute {
-		return true
-	}
-	found := false
-	ExpressionChildren(node, func(child expr.Expr) {
-		if !found {
-			found = expressionUsesCompositeField(child, id, attribute)
-		}
-	})
-	return found
-}
-
 // Enumerate lexical children only; a subquery's query graph is a separate frame.
 func ExpressionChildren(node expr.Expr, walk func(expr.Expr)) {
 	args := func(children []expr.Expr) {
