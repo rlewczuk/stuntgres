@@ -1550,19 +1550,19 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = CHECK_FUNC
 		}
 	}
-	if token.code == IDENT && (ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || ArrayRandomFunctionName(token.lexeme.text)) {
+	if token.code == IDENT && (ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || arrayRandomFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
 	if token.code == IDENT && (enumFunctionName(token.lexeme.text) || jsonCreateFunction(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == IDENT && (VersionInformationFunctionName(token.lexeme.text) || TypeInquiryFunctionName(token.lexeme.text)) {
+	if token.code == IDENT && (VersionInformationFunctionName(token.lexeme.text) || typeInquiryFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == IDENT && (SnapshotFunctionName(token.lexeme.text) || CatalogRelationFunctionName(token.lexeme.text) || TransactionIdentityFunctionName(token.lexeme.text) || ACLValueFunctionName(token.lexeme.text) || ObjectAddressFunctionName(token.lexeme.text) || RangeInspectFunctionName(token.lexeme.text) || UUIDExtractFunctionName(token.lexeme.text) || NetworkFormatFunctionName(token.lexeme.text) || CommitTimestampFunctionName(token.lexeme.text)) {
+	if token.code == IDENT && (SnapshotFunctionName(token.lexeme.text) || CatalogRelationFunctionName(token.lexeme.text) || TransactionIdentityFunctionName(token.lexeme.text) || ACLValueFunctionName(token.lexeme.text) || ObjectAddressFunctionName(token.lexeme.text) || rangeInspectFunctionName(token.lexeme.text) || uuidExtractFunctionName(token.lexeme.text) || NetworkFormatFunctionName(token.lexeme.text) || CommitTimestampFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == IDENT && FTSParserFunctionName(token.lexeme.text) {
+	if token.code == IDENT && ftsParserFunctionName(token.lexeme.text) {
 		token.code = SELECTED_FUNC
 	}
 	if token.lexeme.text == "lateral" && token.lexeme.keyword != nil {
@@ -1774,17 +1774,17 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = TX_TIME_FUNC
 		}
 	}
-	if token.code == IDENT && (NamespaceInquiryFunctionName(token.lexeme.text) || BlockingInquiryFunctionName(token.lexeme.text) || AccessInquiryFunctionName(token.lexeme.text)) {
+	if token.code == IDENT && (NamespaceInquiryFunctionName(token.lexeme.text) || blockingInquiryFunctionName(token.lexeme.text) || accessInquiryFunctionName(token.lexeme.text)) {
 		token.code = SELECTED_FUNC
 	}
-	if token.code == SELECTED_FUNC && (NamespaceInquiryFunctionName(token.lexeme.text) || BlockingInquiryFunctionName(token.lexeme.text) || AccessInquiryFunctionName(token.lexeme.text)) {
+	if token.code == SELECTED_FUNC && (NamespaceInquiryFunctionName(token.lexeme.text) || blockingInquiryFunctionName(token.lexeme.text) || accessInquiryFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
 			token.code = TX_TIME_FUNC
 		}
 	}
-	if token.code == SELECTED_FUNC && (enumFunctionName(token.lexeme.text) || ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || ArrayRandomFunctionName(token.lexeme.text)) {
+	if token.code == SELECTED_FUNC && (enumFunctionName(token.lexeme.text) || ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || arrayRandomFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1808,7 +1808,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = CHECK_FUNC
 		}
 	}
-	if (token.code == SELECTED_FUNC || token.code == STRING_FUNC || token.code == CHECK_FUNC) && (FTSParserFunctionName(token.lexeme.text) || SnapshotFunctionName(token.lexeme.text) || CatalogRelationFunctionName(token.lexeme.text) || TransactionIdentityFunctionName(token.lexeme.text) || ACLValueFunctionName(token.lexeme.text) || ObjectAddressFunctionName(token.lexeme.text) || RangeInspectFunctionName(token.lexeme.text) || UUIDExtractFunctionName(token.lexeme.text) || NetworkFormatFunctionName(token.lexeme.text) || CommitTimestampFunctionName(token.lexeme.text)) {
+	if (token.code == SELECTED_FUNC || token.code == STRING_FUNC || token.code == CHECK_FUNC) && (ftsParserFunctionName(token.lexeme.text) || SnapshotFunctionName(token.lexeme.text) || CatalogRelationFunctionName(token.lexeme.text) || TransactionIdentityFunctionName(token.lexeme.text) || ACLValueFunctionName(token.lexeme.text) || ObjectAddressFunctionName(token.lexeme.text) || rangeInspectFunctionName(token.lexeme.text) || uuidExtractFunctionName(token.lexeme.text) || NetworkFormatFunctionName(token.lexeme.text) || CommitTimestampFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1820,7 +1820,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if token.code == CHECK_FUNC && strings.EqualFold(token.lexeme.text, "parse_ident") {
 		token.code = TX_TIME_FUNC
 	}
-	if (token.code == SELECTED_FUNC || token.code == CHECK_FUNC) && (VersionInformationFunctionName(token.lexeme.text) || TypeInquiryFunctionName(token.lexeme.text)) {
+	if (token.code == SELECTED_FUNC || token.code == CHECK_FUNC) && (VersionInformationFunctionName(token.lexeme.text) || typeInquiryFunctionName(token.lexeme.text)) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == int('(') {
@@ -1836,7 +1836,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = TX_TIME_FUNC
 		}
 	}
-	if token.code == CHECK_FUNC && (JSONFunctionName(token.lexeme.text) || (JSONBSetFunctionName(token.lexeme.text) || (strings.EqualFold(token.lexeme.text, "jsonb_path_query_array") || JSONBPathQueryFunctionName(token.lexeme.text))) || strings.EqualFold(token.lexeme.text, "generate_series") || strings.EqualFold(token.lexeme.text, "generate_subscripts") || strings.EqualFold(token.lexeme.text, "unnest") || TransactionTimeFunctionName(token.lexeme.text) || enumFunctionName(token.lexeme.text) || ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || ArrayRandomFunctionName(token.lexeme.text) || stringVariadicFunction(token.lexeme.text) || jsonCreateFunction(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "pg_sleep") || strings.EqualFold(token.lexeme.text, "pg_sleep_for") || strings.EqualFold(token.lexeme.text, "pg_sleep_until")) {
+	if token.code == CHECK_FUNC && (JSONFunctionName(token.lexeme.text) || (JSONBSetFunctionName(token.lexeme.text) || (strings.EqualFold(token.lexeme.text, "jsonb_path_query_array") || JSONBPathQueryFunctionName(token.lexeme.text))) || strings.EqualFold(token.lexeme.text, "generate_series") || strings.EqualFold(token.lexeme.text, "generate_subscripts") || strings.EqualFold(token.lexeme.text, "unnest") || transactionTimeFunctionName(token.lexeme.text) || enumFunctionName(token.lexeme.text) || ArrayTransformFunctionName(token.lexeme.text) || ArraySearchFunctionName(token.lexeme.text) || ArrayInspectFunctionName(token.lexeme.text) || arrayRandomFunctionName(token.lexeme.text) || stringVariadicFunction(token.lexeme.text) || jsonCreateFunction(token.lexeme.text) || strings.EqualFold(token.lexeme.text, "pg_sleep") || strings.EqualFold(token.lexeme.text, "pg_sleep_for") || strings.EqualFold(token.lexeme.text, "pg_sleep_until")) {
 		token.code = TX_TIME_FUNC
 	}
 	// Selected logarithm/root/bucket calls are scalar operands, including
@@ -2562,7 +2562,7 @@ func datetimeFunctionName(name string) bool {
 		strings.EqualFold(name, "justify_interval") || strings.EqualFold(name, "to_char") ||
 		strings.EqualFold(name, "to_date") || strings.EqualFold(name, "to_timestamp") || strings.EqualFold(name, "to_number") ||
 		strings.EqualFold(name, "timezone") || strings.EqualFold(name, "date_add") || strings.EqualFold(name, "date_subtract") ||
-		datetimeMakeFunctionName(name) || TransactionTimeFunctionName(name)
+		datetimeMakeFunctionName(name) || transactionTimeFunctionName(name)
 }
 
 // Admission folds spelling; ordinary resolution retains the exact identifier.
@@ -2572,7 +2572,7 @@ func VersionInformationFunctionName(name string) bool {
 }
 
 // Admission folds spelling; the binder still resolves quoted names exactly.
-func TransactionTimeFunctionName(name string) bool {
+func transactionTimeFunctionName(name string) bool {
 	return strings.EqualFold(name, "now") || strings.EqualFold(name, "transaction_timestamp") ||
 		strings.EqualFold(name, "statement_timestamp") || strings.EqualFold(name, "clock_timestamp") ||
 		strings.EqualFold(name, "timeofday")
@@ -2590,7 +2590,7 @@ func ArraySearchFunctionName(name string) bool {
 	return strings.EqualFold(name, "array_position") || strings.EqualFold(name, "array_positions") || strings.EqualFold(name, "array_remove") || strings.EqualFold(name, "array_replace")
 }
 
-func ArrayRandomFunctionName(name string) bool {
+func arrayRandomFunctionName(name string) bool {
 	return strings.EqualFold(name, "array_sample") || strings.EqualFold(name, "array_shuffle")
 }
 

@@ -30,7 +30,7 @@ type KeywordMetadata struct {
 	BareLabel bool
 }
 
-func KeywordCount() int { return len(keywords) }
+func keywordCount() int { return len(keywords) }
 
 func KeywordAt(index int) (KeywordMetadata, bool) {
 	if index < 0 || index >= len(keywords) {

@@ -45,7 +45,7 @@ func TestRangeInspectParserAdmission(t *testing.T) {
 			t.Fatal(q, err)
 		}
 	}
-	if RangeInspectFunctionName("range_agg") || RangeInspectFunctionName("unnest") || RangeInspectFunctionName("int4range") {
+	if rangeInspectFunctionName("range_agg") || rangeInspectFunctionName("unnest") || rangeInspectFunctionName("int4range") {
 		t.Fatal("adjacent admission")
 	}
 }

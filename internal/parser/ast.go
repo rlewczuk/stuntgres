@@ -2008,7 +2008,7 @@ func singletonArgument(expr Expr) bool {
 		if len(e.Name.Parts) < 1 || len(e.Name.Parts) > 2 {
 			return false
 		}
-		if !e.ResolutionOnly && !e.CompositeCandidate && !SnapshotFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !TransactionIdentityFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ACLValueFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ObjectAddressFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !CommitTimestampFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ArrayTransformFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ArrayRandomFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !NamespaceInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !BlockingInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !AccessInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !RangeInspectFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !UUIDExtractFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !NetworkFormatFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) {
+		if !e.ResolutionOnly && !e.CompositeCandidate && !SnapshotFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !TransactionIdentityFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ACLValueFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ObjectAddressFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !CommitTimestampFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !ArrayTransformFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !arrayRandomFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !NamespaceInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !blockingInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !accessInquiryFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !rangeInspectFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !uuidExtractFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) && !NetworkFormatFunctionName(e.Name.Parts[len(e.Name.Parts)-1].Text) {
 			switch e.Name.Parts[len(e.Name.Parts)-1].Text {
 			case "pg_get_userbyid", "pg_get_catalog_foreign_keys", "pg_mcv_list_items", "pg_tablespace_location", "pg_tablespace_databases", "pg_partition_tree", "pg_partition_ancestors", "pg_partition_root":
 			case "bit_length", "octet_length", "length", "char_length", "character_length", "strpos", "btrim", "ltrim", "rtrim", "overlay", "position", "substring", "substr", "lower", "upper", "casefold", "initcap", "replace", "translate", "starts_with", "lpad", "rpad", "repeat", "reverse", "format":
@@ -2026,7 +2026,7 @@ func singletonArgument(expr Expr) bool {
 			case "isempty", "lower_inc", "upper_inc", "lower_inf", "upper_inf", "range_merge":
 			default:
 				name := e.Name.Parts[len(e.Name.Parts)-1].Text
-				if VersionInformationFunctionName(name) || TypeInquiryFunctionName(name) {
+				if VersionInformationFunctionName(name) || typeInquiryFunctionName(name) {
 					break
 				}
 				if strings.EqualFold(name, "int_array_enum") || strings.EqualFold(name, "pgrowlocks") {
