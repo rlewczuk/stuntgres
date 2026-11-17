@@ -41,9 +41,9 @@ func (h *plHost) setOrigin(at proc.PLOrigin) proc.PLOrigin {
 	h.live.origin = proc.PLOrigin{Position: at.Position, Action: at.Action}
 	return previous
 }
-func (s *StatementScope) currentPLContext() string {
+func (s *routineInvocation) currentPLContext() string {
 	var text strings.Builder
-	for node := s.invocation.live; node != nil; node = node.parent {
+	for node := s.live; node != nil; node = node.parent {
 		if node.host == nil && node.sqlName == "" && node.query == "" {
 			continue
 		}
@@ -110,7 +110,7 @@ func (h *plHost) Diagnostics(f *proc.PLFrame, in proc.PLInstruction) error {
 			switch a.Item {
 			case parser.PLContext:
 				if stack == "" {
-					stack = h.s.currentPLContext()
+					stack = h.s.invocation.currentPLContext()
 				}
 				text = stack
 			case parser.PLReturnedSQLState:

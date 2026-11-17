@@ -103,6 +103,7 @@ slot with one checked helper; nil means absent, never a typed nil.
   are not saved or restored as a whole by lexical activation or a checkpoint;
   their own resets and explicit partial restoration still apply. If the whole
   concern needs either container's operations, it belongs in that container.
+- A method whose body does not use its receiver is a package function. A method of `StatementScope` or `Engine` whose only use of the receiver is one component is a method of that component's type, and callers name the component (`s.stmtStats.recordStatementCounters(v)`).
 - Feature state that one family or leaf package owns is a slot (see
   [Hosts](#hosts)), not an independent component.
 - Because the module language version is below Go 1.27, a composite literal

@@ -50,7 +50,7 @@ func (r *logicalBufferRead) Open() {
 		if resident {
 			v.SharedRead, v.SharedHit = 0, 1
 		}
-		s.recordStatementCounters(v)
+		s.stmtStats.recordStatementCounters(v)
 	}
 }
 

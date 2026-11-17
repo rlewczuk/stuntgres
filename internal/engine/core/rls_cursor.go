@@ -9,8 +9,8 @@ import (
 // Both SQL cursors and protocol producers retain the admitted policy graph and
 // nested-source pins. Ownership moves only at successful producer publication;
 // ordinary/error paths leave the statement's cleanup owner unchanged.
-func (s *StatementScope) takeRowSecurityPrograms(c *sqlCursor) {
-	c.rlsPrograms, s.rls.programs = s.rls.programs, nil
+func (s *rowSecurityAdmission) takeRowSecurityPrograms(c *sqlCursor) {
+	c.rlsPrograms, s.programs = s.programs, nil
 	environment := func(input *sqltype.InputEnvironment, output *sqltype.OutputEnvironment) {
 		input.LockedDomainInput, input.DomainChecks = nil, nil
 		regobj.DetachCursorInput(input, c.authority)

@@ -30,7 +30,7 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 		return Result{}, err
 	}
 	defer func() { scope.statementStatsReturned(&result, failure) }()
-	defer func() { scope.autoExplainReturned(&result, failure) }()
+	defer func() { scope.autoExp.autoExplainReturned(&result, failure) }()
 	previousAutoStatement := scope.autoExp.statement
 	scope.autoExp.statement = stmt
 	defer func() { scope.autoExp.statement = previousAutoStatement }()

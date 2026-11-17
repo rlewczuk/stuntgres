@@ -57,7 +57,7 @@ func (s *StatementScope) invokePLTrigger(d *catalog.Procedure, f *proc.PLFrame, 
 			auto.pause()
 		}
 	}()
-	observation := s.autoExplainObservation()
+	observation := s.autoExp.autoExplainObservation()
 	index, started := observation.BeginTrigger(trigger.OID, trigger.Name, relation.Name())
 	defer func() { observation.EndTrigger(index, started) }()
 	return s.newPLRun(d, f, read).Trigger(relation.RowType)

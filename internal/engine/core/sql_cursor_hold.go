@@ -200,8 +200,8 @@ func (s *StatementScope) materializeHeldCursor(c *sqlCursor) (err error) {
 		s.autoExp.family = previousFamily
 	}()
 	frame := c.stmtStats.frame
-	previousCounters := s.activateStatementCounters(frame)
-	defer s.restoreStatementCounters(frame, previousCounters)
+	previousCounters := s.stmtStats.activateStatementCounters(frame)
+	defer s.stmtStats.restoreStatementCounters(frame, previousCounters)
 	var statsStart time.Time
 	if frame != nil {
 		statsStart = time.Now()

@@ -19,7 +19,7 @@ func TestPgStatStatementsCountersPhase(t *testing.T) {
 	child.planAccepted, child.executed, child.parent = true, true, parent
 	s := &StatementScope{lexicalState: lexicalState{stmtStats: statementStatsState{frame: child}}}
 	work := statistics.StatementCounters{SharedRead: 1, WALRecords: 1, WALBytes: 72}
-	s.recordStatementCounters(work)
+	s.stmtStats.recordStatementCounters(work)
 	if child.execCounters != work || parent.planCounters != work || parent.execCounters != (statistics.StatementCounters{}) {
 		t.Fatal("actual phase ancestry", parent, child)
 	}
@@ -28,15 +28,15 @@ func TestPgStatStatementsCountersPhase(t *testing.T) {
 		t.Fatal("child terminal retained/merged ancestry", parent, child)
 	}
 	s.stmtStats.frame = parent
-	s.statementStatsPlanBuilt()
-	s.statementStatsPlanAccepted()
-	s.statementStatsPlanAccepted()
+	s.stmtStats.statementStatsPlanBuilt()
+	s.stmtStats.statementStatsPlanAccepted()
+	s.stmtStats.statementStatsPlanAccepted()
 	if parent.planCounters != (statistics.StatementCounters{}) {
 		t.Fatal("accepted plan retained pending work")
 	}
 	// An untracked child's reached work still belongs to its active parent.
 	s.stmtStats.frame, s.stmtStats.parent = nil, parent
-	s.recordStatementCounters(statistics.StatementCounters{SharedHit: 2})
+	s.stmtStats.recordStatementCounters(statistics.StatementCounters{SharedHit: 2})
 	parent.executed, parent.failed = true, true
 	parent.finish(false)
 	var p, c statistics.StatementEntry
@@ -54,7 +54,7 @@ func TestPgStatStatementsCountersPhase(t *testing.T) {
 	rejected := frame(3)
 	s.stmtStats.frame, s.stmtStats.parent = rejected, nil
 	rejected.planStart = now
-	s.recordStatementCounters(work)
+	s.stmtStats.recordStatementCounters(work)
 	rejected.finish(false)
 	for _, entry := range store.Snapshot() {
 		if entry.Key.QueryID == 3 {
@@ -68,21 +68,21 @@ func TestPgStatStatementsCountersPortalAncestry(t *testing.T) {
 	retained := &statementStatsFrame{planAccepted: true, parent: parent}
 	s := &StatementScope{lexicalState: lexicalState{stmtStats: statementStatsState{frame: retained}}}
 	portal := &protocolPortal{}
-	s.transferStatementStatsPlanningBind(portal)
+	s.stmtStats.transferStatementStatsPlanningBind(portal)
 	if portal.stmtStats.frame != retained || retained.parent != nil || s.stmtStats.frame != nil {
 		t.Fatal("transfer retained lexical sink")
 	}
 	s.stmtStats.frame = parent
-	previous := s.activateStatementCounters(retained)
-	s.recordStatementCounters(statistics.StatementCounters{SharedRead: 1})
-	s.restoreStatementCounters(retained, previous)
+	previous := s.stmtStats.activateStatementCounters(retained)
+	s.stmtStats.recordStatementCounters(statistics.StatementCounters{SharedRead: 1})
+	s.stmtStats.restoreStatementCounters(retained, previous)
 	if retained.execCounters.SharedRead != 1 || parent.execCounters.SharedRead != 1 || retained.parent != nil || s.stmtStats.frame != parent {
 		t.Fatal("resume did not borrow/release genuine enclosing phase", parent, retained)
 	}
 	s.stmtStats.frame = nil
-	previous = s.activateStatementCounters(retained)
-	s.recordStatementCounters(statistics.StatementCounters{SharedHit: 1})
-	s.restoreStatementCounters(retained, previous)
+	previous = s.stmtStats.activateStatementCounters(retained)
+	s.stmtStats.recordStatementCounters(statistics.StatementCounters{SharedHit: 1})
+	s.stmtStats.restoreStatementCounters(retained, previous)
 	if parent.execCounters.SharedHit != 0 || retained.execCounters.SharedHit != 1 || retained.parent != nil {
 		t.Fatal("suspended ancestry was resurrected", parent, retained)
 	}

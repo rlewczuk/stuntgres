@@ -344,7 +344,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 		}
 	}
 	if prepared == nil {
-		scope.statementStatsPlanBuilt()
+		scope.stmtStats.statementStatsPlanBuilt()
 	}
 	// Preserve effect-free planning errors before catalog mutation admission,
 	// using refreshed role authority before table/source access or row effects.
@@ -400,7 +400,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 		}
 	}
 	if prepared == nil && scope.protocolOrZero().bind == nil {
-		scope.statementStatsPlanAccepted()
+		scope.stmtStats.statementStatsPlanAccepted()
 	}
 	scope.FoldCaptures = foldCaptures
 	b = view.PhysicalBinding(b)

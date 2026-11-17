@@ -42,7 +42,7 @@ func (s *StatementScope) invokeNativeTrigger(d *catalog.Procedure, relation *cat
 			auto.pause()
 		}
 	}()
-	observation := s.autoExplainObservation()
+	observation := s.autoExp.autoExplainObservation()
 	index, started := observation.BeginTrigger(p.OID, p.Name, relation.Name())
 	defer func() { observation.EndTrigger(index, started) }()
 	return nativetrig.Invoke(s.WriteHost(), d, relation, p, event, next, old, targets)

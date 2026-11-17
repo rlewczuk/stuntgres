@@ -113,7 +113,7 @@ func (s *StatementScope) beginAutoExplainLocked(statement parser.Statement) (*au
 	} else if s.sqlRoutine.definition != nil {
 		f.source = s.sqlRoutine.definition.Source
 	}
-	f.context = s.currentPLContext()
+	f.context = s.invocation.currentPLContext()
 	s.autoExp.frame = f
 	f.primary = s.autoExp.statement
 	if f.primary == nil {
@@ -184,8 +184,8 @@ func autoExplainParameters(ctx context.Context, values []sqltype.Value, limit in
 	return out.String(), nil
 }
 
-func (s *StatementScope) autoExplainReturned(result *Result, err error) {
-	f := s.autoExp.frame
+func (s *autoExplainState) autoExplainReturned(result *Result, err error) {
+	f := s.frame
 	if f == nil || f.returned {
 		return
 	}
@@ -284,12 +284,12 @@ func (r *autoExplainRows) Close() error {
 	return err
 }
 
-func (s *StatementScope) autoExplainObservation() *exec.Observation {
-	if s.autoExp.frame == nil {
+func (s *autoExplainState) autoExplainObservation() *exec.Observation {
+	if s.frame == nil {
 		return nil
 	}
-	return s.autoExp.frame.observation
+	return s.frame.observation
 }
 func (s *StatementScope) recordAutoExplainWrite(count int64) {
-	s.autoExplainObservation().RecordWrite(count)
+	s.autoExp.autoExplainObservation().RecordWrite(count)
 }

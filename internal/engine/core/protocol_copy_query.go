@@ -65,7 +65,7 @@ func (s *StatementScope) prepareCopyQueryRows(query *parser.Select) (exec.RowRes
 	}
 	capture.producer = nil
 	result := Result{Rows: rows}
-	s.autoExplainReturned(&result, nil)
+	s.autoExp.autoExplainReturned(&result, nil)
 	s.statementStatsReturned(&result, nil)
 	return result.Rows, nil
 }

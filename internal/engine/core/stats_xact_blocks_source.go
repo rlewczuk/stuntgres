@@ -66,7 +66,7 @@ func (r *sourceRead) record() {
 	} else {
 		counters.SharedHit = 1
 	}
-	s.recordStatementCounters(counters)
+	s.stmtStats.recordStatementCounters(counters)
 	_, _, policy := s.Op.EffectiveSettings().StatsConfiguration()
 	if !policy.Counts || r.generation != e.Statistics.Generation() {
 		return
@@ -234,7 +234,7 @@ func (r *sourceRead) MergeWorker(worker exec.SourceReadLease) {
 	if s.Finished || s.Op == nil || s.Op.Released || s.Engine() != e || s.Op.Session.SessionToken != r.owner {
 		return
 	}
-	s.recordStatementCounters(w.counters)
+	s.stmtStats.recordStatementCounters(w.counters)
 	if w.requests != 0 && r.generation == e.Statistics.Generation() {
 		if payload := PayloadOf(s.Op.Session); payload != nil {
 			payload.statsWriter.Add(&e.Statistics, statistics.Key{Object: r.ref, Category: statistics.Relation}, statistics.Fact{BlocksFetched: w.requests, BlocksHit: w.requests})

@@ -39,7 +39,7 @@ type PreparedCTEProgram struct {
 // The existing executors own their command semantics; one Finish owns the stage.
 // Engine.mu is held on entry and released on every return.
 func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
-	scope.statementStatsPlanStart()
+	scope.stmtStats.statementStatsPlanStart()
 	bind := scope.protocolOrZero().bind
 	planningBind := bind != nil && !session.ProtocolPlainSelect(statement)
 	if len(b.CTEs) == 0 && !planningBind {
@@ -49,7 +49,7 @@ func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement pa
 	if _, err := e.PrepareCTECommandsAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared); err != nil {
 		return Result{}, err
 	}
-	scope.statementStatsPlanBuilt()
+	scope.stmtStats.statementStatsPlanBuilt()
 	e.Mu.Lock()
 	if err := e.publishFoldAttemptLocked(scope, prepared.auth, evaluation.FoldCaptures); err != nil {
 		e.Mu.Unlock()
@@ -60,12 +60,12 @@ func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement pa
 			e.Mu.Unlock()
 			return Result{}, err
 		}
-		scope.transferStatementStatsPlanningBind(bind)
+		scope.stmtStats.transferStatementStatsPlanningBind(bind)
 		e.Mu.Unlock()
 		return Result{}, nil
 	}
 	if bind == nil {
-		scope.statementStatsPlanAccepted()
+		scope.stmtStats.statementStatsPlanAccepted()
 	}
 	return e.ExecutePreparedCTECommandsLocked(scope, statement, &prepared, parameters, creationStage, creationDescriptor)
 }

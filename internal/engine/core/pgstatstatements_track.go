@@ -45,16 +45,16 @@ type statementStatsSpan struct {
 	start, end, output int
 }
 
-func (s *StatementScope) statementStatsLocation(position int) int {
-	if len(s.stmtStats.spans) != 0 {
-		for _, span := range s.stmtStats.spans {
+func (s *statementStatsState) statementStatsLocation(position int) int {
+	if len(s.spans) != 0 {
+		for _, span := range s.spans {
 			if position >= span.start && position < span.end {
 				return span.output + position - span.start
 			}
 		}
 		return -1
 	}
-	return position - s.stmtStats.offset
+	return position - s.offset
 }
 
 func optimizableStatement(statement parser.Statement) bool {
@@ -196,14 +196,14 @@ func (s *StatementScope) beginStatementStatsLocked(statement parser.Statement, b
 			anchor -= s.stmtStats.offset
 		}
 		for i := range jumble.Locations {
-			jumble.Locations[i] = s.statementStatsLocation(jumble.Locations[i])
+			jumble.Locations[i] = s.stmtStats.statementStatsLocation(jumble.Locations[i])
 		}
 		for i := range jumble.Lists {
-			jumble.Lists[i][0] = s.statementStatsLocation(jumble.Lists[i][0])
-			jumble.Lists[i][1] = s.statementStatsLocation(jumble.Lists[i][1])
+			jumble.Lists[i][0] = s.stmtStats.statementStatsLocation(jumble.Lists[i][0])
+			jumble.Lists[i][1] = s.stmtStats.statementStatsLocation(jumble.Lists[i][1])
 		}
 		for i := range jumble.UtilityLocations {
-			jumble.UtilityLocations[i] = s.statementStatsLocation(jumble.UtilityLocations[i])
+			jumble.UtilityLocations[i] = s.stmtStats.statementStatsLocation(jumble.UtilityLocations[i])
 		}
 	}
 	query, raw := parser.NormalizeStatementText(source, anchor, jumble.HighestParameter, jumble.Locations, jumble.Lists, jumble.UtilityLocations, parser.Options{StandardConformingStrings: !s.Op.NonstandardStrings, Context: s.Op.Context()})
@@ -241,15 +241,15 @@ func (s *StatementScope) beginUtilityStatementStats(statement parser.Statement) 
 	s.beginStatementStatsLocked(statement, nil, uint32(auth.State.CurrentUser.ID()))
 	return nil
 }
-func (s *StatementScope) statementStatsPlanStart() {
-	f := s.stmtStats.frame
+func (s *statementStatsState) statementStatsPlanStart() {
+	f := s.frame
 	if f != nil && !f.utility && f.planning && f.planStart.IsZero() && !f.planBuilt {
 		f.planStart = time.Now()
 	}
 }
 
-func (s *StatementScope) statementStatsPlanBuilt() {
-	f := s.stmtStats.frame
+func (s *statementStatsState) statementStatsPlanBuilt() {
+	f := s.frame
 	if f == nil || f.utility || f.planBuilt {
 		return
 	}
@@ -260,8 +260,8 @@ func (s *StatementScope) statementStatsPlanBuilt() {
 	f.planBuilt = true
 }
 
-func (s *StatementScope) statementStatsPlanAccepted() {
-	f := s.stmtStats.frame
+func (s *statementStatsState) statementStatsPlanAccepted() {
+	f := s.frame
 	if f == nil || f.utility || !f.planBuilt || f.planAccepted {
 		return
 	}
@@ -275,9 +275,9 @@ func (s *StatementScope) statementStatsPlanAccepted() {
 
 // Planning-only portals have accepted immutable folds but no executor to end.
 // A later Execute constructs its own executable program under current admission.
-func (s *StatementScope) transferStatementStatsPlanningBind(bind *protocolPortal) {
+func (s *statementStatsState) transferStatementStatsPlanningBind(bind *protocolPortal) {
 	s.statementStatsPlanAccepted()
-	bind.stmtStats.frame, s.stmtStats.frame = s.stmtStats.frame, nil
+	bind.stmtStats.frame, s.frame = s.frame, nil
 	if bind.stmtStats.frame != nil {
 		bind.stmtStats.frame.parent = nil
 	}

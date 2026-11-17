@@ -32,9 +32,9 @@ func ScopeAcquireViewWriteTarget(x *StatementScope, w *view.Write) error {
 	return x.acquireViewWriteTarget(w)
 }
 
-// ScopeTakeRowSecurityPrograms calls x.takeRowSecurityPrograms.
+// ScopeTakeRowSecurityPrograms calls x.rls.takeRowSecurityPrograms.
 func ScopeTakeRowSecurityPrograms(x *StatementScope, c *sqlCursor) {
-	x.takeRowSecurityPrograms(c)
+	x.rls.takeRowSecurityPrograms(c)
 }
 
 // RowSecurityProgramFields holds the rowSecurityProgram fields tests set.

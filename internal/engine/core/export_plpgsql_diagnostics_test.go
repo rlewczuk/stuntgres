@@ -36,7 +36,7 @@ func ScopeDiagnosticsExpressionSites(s *StatementScope) []*parser.Select {
 	return sites
 }
 
-func ScopeDiagnosticsContext(s *StatementScope) string { return s.currentPLContext() }
+func ScopeDiagnosticsContext(s *StatementScope) string { return s.invocation.currentPLContext() }
 
 // Seed distinguishing enclosing state; actual nested entries are still installed
 // exclusively by real invocation/evaluator/SQL owners.

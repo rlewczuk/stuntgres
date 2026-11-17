@@ -363,7 +363,7 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 		source.Close()
 		return Result{}, err
 	}
-	s.statementStatsPlanAccepted()
+	s.stmtStats.statementStatsPlanAccepted()
 	c := &sqlCursor{tx: s.TxRef, epoch: s.TxRef.Epoch(), PreparedResource: PreparedResource{Root: project, Closer: bind}, schema: project.Schema(), Source: source, authority: s.authority, leaves: s.QuerySources, locks: s.QueryLockContext, deparse: s.Inquiry.deparseCapture, routineDependencies: s.RoutineDependencies, routineAuth: s.RoutineAuth}
 	c.snap.current, c.snap.frontier = s.snap.current, s.snap.frontier
 	c.snap.exportCapture = s.snap.exportCapture
@@ -379,7 +379,7 @@ func (s *StatementScope) installProtocolProducer(root plan.Node, source *exec.So
 	c.deparse.deparseAuth.Session, c.deparse.deparseAuth.settings = nil, nil
 	regobj.DetachCursorInput(&c.state.Input, c.authority)
 	c.foreignHolder = s.foreignTablesSlot.takeHolder()
-	s.takeRowSecurityPrograms(c)
+	s.rls.takeRowSecurityPrograms(c)
 	bind.Resource = &c.PreparedResource
 	bind.producer = c
 	bind.stmtStats.frame, s.stmtStats.frame = s.stmtStats.frame, nil
@@ -457,8 +457,8 @@ func (s *StatementScope) executeProtocolPortal(p *protocolPortal, name string, m
 		out.CommandTag, out.Count = result.CommandTag, result.Count
 		return out, nil
 	}
-	previousCounters := s.activateStatementCounters(p.stmtStats.frame)
-	defer s.restoreStatementCounters(p.stmtStats.frame, previousCounters)
+	previousCounters := s.stmtStats.activateStatementCounters(p.stmtStats.frame)
+	defer s.stmtStats.restoreStatementCounters(p.stmtStats.frame, previousCounters)
 	auto := p.autoExp.frame
 	auto.resume()
 	previousAuto, previousContext := s.autoExp.frame, s.run.invocation

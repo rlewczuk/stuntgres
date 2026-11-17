@@ -256,7 +256,7 @@ func (h *statementHost) StageReplacement(ref ids.ObjectRef, old []storage.RowVer
 		copy(batch.Accepted, versions)
 		store := e.PrivateStorageLocked(s.PendingCatalog(), ref.Address)
 		store.Headers = storage.ReplaceHeapHeaders(store.Headers, versions, e.Visibility.FullXIDLocked(s.TxRef))
-		s.recordStatementCounters(counters)
+		s.stmtStats.recordStatementCounters(counters)
 		relevant := s.foreignKeyEffectRelevant(ref, e.PrivateCatalogLocked(s.PendingCatalog()))
 		for i, next := range versions {
 			mode := batch.ActionMode
@@ -403,7 +403,7 @@ func (h *statementHost) StageInsert(ref ids.ObjectRef, batch index.WriteBatch) (
 	}
 	copy(batch.Accepted, versions)
 	if len(versions) != 0 {
-		s.recordStatementInsert(ref, counters)
+		s.stmtStats.recordStatementInsert(ref, counters)
 	}
 	if s.foreignKeyEffectRelevant(ref, e.PrivateCatalogLocked(s.PendingCatalog())) {
 		for _, next := range versions {

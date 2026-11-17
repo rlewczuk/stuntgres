@@ -313,7 +313,7 @@ func (s *StatementScope) installCursor(declaration *parser.DeclareCursor, reques
 	}
 	c.ordinal = r.ordinal + 1
 	c.foreignHolder = s.foreignTablesSlot.takeHolder()
-	s.takeRowSecurityPrograms(c)
+	s.rls.takeRowSecurityPrograms(c)
 	r.Entries[name] = c
 	r.ordinal = c.ordinal
 	if s.stmtStats.frame != nil && !s.stmtStats.frame.utility {
@@ -497,8 +497,8 @@ func (s *StatementScope) fetchCursorPortal(c *sqlCursor, fetch *parser.FetchCurs
 		s.autoExp.family = previousFamily
 	}()
 	frame := c.stmtStats.frame
-	previousCounters := s.activateStatementCounters(frame)
-	defer s.restoreStatementCounters(frame, previousCounters)
+	previousCounters := s.stmtStats.activateStatementCounters(frame)
+	defer s.stmtStats.restoreStatementCounters(frame, previousCounters)
 	var statsStart time.Time
 	if frame != nil {
 		statsStart = time.Now()

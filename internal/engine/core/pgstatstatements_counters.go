@@ -14,10 +14,10 @@ import (
 
 // Events are delivered once at their actual owner, inclusively to active
 // lexical ancestors. Child completion never merges a vector a second time.
-func (s *StatementScope) recordStatementCounters(v statistics.StatementCounters) {
-	f := s.stmtStats.frame
+func (s *statementStatsState) recordStatementCounters(v statistics.StatementCounters) {
+	f := s.frame
 	if f == nil {
-		f = s.stmtStats.parent
+		f = s.parent
 	}
 	for ; f != nil; f = f.parent {
 		if f.finished {
@@ -33,22 +33,22 @@ func (s *StatementScope) recordStatementCounters(v statistics.StatementCounters)
 
 // Retained executors borrow only the currently active enclosing sink. Never
 // retain lexical ancestry across suspension or producer transfer.
-func (s *StatementScope) activateStatementCounters(f *statementStatsFrame) *statementStatsFrame {
-	previous := s.stmtStats.frame
+func (s *statementStatsState) activateStatementCounters(f *statementStatsFrame) *statementStatsFrame {
+	previous := s.frame
 	if f != nil && f != previous {
 		f.parent = previous
 		if f.parent == nil {
-			f.parent = s.stmtStats.parent
+			f.parent = s.parent
 		}
-		s.stmtStats.frame = f
+		s.frame = f
 	}
 	return previous
 }
 
-func (s *StatementScope) restoreStatementCounters(f, previous *statementStatsFrame) {
+func (s *statementStatsState) restoreStatementCounters(f, previous *statementStatsFrame) {
 	if f != nil && f != previous {
 		f.parent = nil
-		s.stmtStats.frame = previous
+		s.frame = previous
 	}
 }
 
@@ -98,7 +98,7 @@ func (h *statementHost) BeginUpdateMove(destination ids.ObjectRef) {
 
 func (h *statementHost) EndUpdateMove() {
 	s := h.scope()
-	s.recordStatementCounters(s.stmtStats.move.deletion)
+	s.stmtStats.recordStatementCounters(s.stmtStats.move.deletion)
 	s.stmtStats.move = statementStatsMove{}
 }
 
@@ -120,9 +120,9 @@ func (s *StatementScope) acceptedStatementDeletion(ref ids.ObjectRef, old storag
 	return nil
 }
 
-func (s *StatementScope) recordStatementInsert(ref ids.ObjectRef, counters statistics.StatementCounters) {
+func (s *statementStatsState) recordStatementInsert(ref ids.ObjectRef, counters statistics.StatementCounters) {
 	s.recordStatementCounters(counters)
-	s.stmtStats.move.recordInsert(ref)
+	s.move.recordInsert(ref)
 }
 
 func (m *statementStatsMove) recordInsert(ref ids.ObjectRef) {
@@ -144,7 +144,7 @@ func (s *StatementScope) acceptedStatementMutation(ref ids.ObjectRef, old, next 
 	}
 	read := s.Engine().PrivateCatalogLocked(s.PendingCatalog())
 	relation, _ := read.Relation(ref.Address)
-	s.recordStatementCounters(statementMutationCounters(read, relation, image))
+	s.stmtStats.recordStatementCounters(statementMutationCounters(read, relation, image))
 	return nil
 }
 
