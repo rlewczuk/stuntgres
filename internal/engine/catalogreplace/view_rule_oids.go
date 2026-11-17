@@ -1,4 +1,4 @@
-package control
+package catalogreplace
 
 import (
 	"fmt"

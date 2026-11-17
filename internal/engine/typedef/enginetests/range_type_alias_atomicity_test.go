@@ -9,7 +9,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/storage"
@@ -59,7 +59,7 @@ func TestRangeTypeAliasNumericAnchorAtomicity(t *testing.T) {
 			t.Fatal(err)
 		}
 		target.Mu.Lock()
-		mapping, err := control.ReplacementCollisionMapping(context.Background(), next, retained, nil, constraints, target.Catalog.AllocateOIDAtLeastLocked)
+		mapping, err := catalogreplace.ReplacementCollisionMapping(context.Background(), next, retained, nil, constraints, target.Catalog.AllocateOIDAtLeastLocked)
 		target.Mu.Unlock()
 		if upper == numeric {
 			var diagnostic interface{ SQLState() string }

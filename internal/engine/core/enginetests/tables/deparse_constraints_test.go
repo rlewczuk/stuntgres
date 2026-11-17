@@ -8,7 +8,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
@@ -173,7 +173,7 @@ func TestDeparseConstraintsAllocatorOccupancy(t *testing.T) {
 		t.Fatal("duplicate identity accepted")
 	}
 	e.Mu.Lock()
-	err := control.RemapDefinitionOIDs(e.Catalog.Read(bad), e.Catalog.AllocateOIDLocked)
+	err := catalogreplace.RemapDefinitionOIDs(e.Catalog.Read(bad), e.Catalog.AllocateOIDLocked)
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

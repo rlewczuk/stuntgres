@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -47,27 +47,27 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 	if err := e.checkTemporaryRelationSourcesReplacementLocked(); err != nil {
 		return err
 	}
-	if err := control.CheckTemporaryRuleSourcesLocked(current); err != nil {
+	if err := catalogreplace.CheckTemporaryRuleSourcesLocked(current); err != nil {
 		return err
 	}
 	if err := fdw.RebindReplacementProviders(current, e.Foreign, next); err != nil {
 		return err
 	}
-	temporary, err := control.TemporarySet(current, next)
+	temporary, err := catalogreplace.TemporarySet(current, next)
 	if err != nil {
 		return err
 	}
 	// Restore the exact live builtin codecs in this private candidate before
 	// checking the full TEMP policy runtime manifest. No allocator/publication
 	// work occurs before dependency compatibility is established.
-	typesChanged, retainedTypes := control.RetainTemporaryBuiltinTypes(current, next, temporary)
-	if err := control.CheckTemporaryDependencies(current, next, temporary); err != nil {
+	typesChanged, retainedTypes := catalogreplace.RetainTemporaryBuiltinTypes(current, next, temporary)
+	if err := catalogreplace.CheckTemporaryDependencies(current, next, temporary); err != nil {
 		return err
 	}
-	if err := control.RetainTemporaryViewProvidersLocked(current, next, temporary); err != nil {
+	if err := catalogreplace.RetainTemporaryViewProvidersLocked(current, next, temporary); err != nil {
 		return err
 	}
-	fixed, err := control.CompatibleInstallationIdentities(current, e.Catalog.Read(next))
+	fixed, err := catalogreplace.CompatibleInstallationIdentities(current, e.Catalog.Read(next))
 	if err != nil {
 		return err
 	}
@@ -78,11 +78,11 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 			return err
 		}
 	}
-	mapping, err := control.ReplacementCollisionMapping(ctx, next, temporary, fixed, constraints, func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) })
+	mapping, err := catalogreplace.ReplacementCollisionMapping(ctx, next, temporary, fixed, constraints, func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) })
 	if err != nil {
 		return err
 	}
-	mapping, err = control.ProvenanceCollisionMapping(next, temporary, mapping, func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) })
+	mapping, err = catalogreplace.ProvenanceCollisionMapping(next, temporary, mapping, func(floor ids.OID) (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, floor) })
 	if err != nil {
 		return err
 	}
@@ -115,7 +115,7 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 		return current
 	}
 	routineRemap := stored.NewRoutineRemap(candidate, mapping, typ, principal, false)
-	if err := control.RemapReplacementIdentities(current, next, temporary, mapping, relations, sequences, routineRemap); err != nil {
+	if err := catalogreplace.RemapReplacementIdentities(current, next, temporary, mapping, relations, sequences, routineRemap); err != nil {
 		return err
 	}
 	if err := stored.ReownInstalledDomainChecks(candidate, next, mapping, false, routineRemap); err != nil {
@@ -174,10 +174,10 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 			installedStage.Mu.Unlock()
 		}
 	}
-	if err := control.RetainTemporaryInitialPrivileges(current, next, temporary); err != nil {
+	if err := catalogreplace.RetainTemporaryInitialPrivileges(current, next, temporary); err != nil {
 		return err
 	}
-	if err := control.RetainTemporarySecurityLabels(current, next, temporary); err != nil {
+	if err := catalogreplace.RetainTemporarySecurityLabels(current, next, temporary); err != nil {
 		return err
 	}
 	next.SetOperatorNames(operators.Index)
@@ -269,7 +269,7 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 	for address, descriptor := range next.Descriptors() {
 		previous[address] = descriptor
 	}
-	if err := control.RemapViewRuleOIDs(e.Catalog.Read(next), func() (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, 0) }); err != nil {
+	if err := catalogreplace.RemapViewRuleOIDs(e.Catalog.Read(next), func() (ids.OID, error) { return e.Catalog.AllocateOIDFromLocked(&oids.Next, 0) }); err != nil {
 		return err
 	}
 	if err := table.RemapInheritanceConstraintOrigins(next, previous); err != nil {
@@ -310,7 +310,7 @@ func (e *Engine) preserveTemporaryRelock(ctx context.Context, next *catalog.Stat
 // Retained TEMP relations cannot substitute persistent inheritance or OF
 // sources: control checks the inheritance parents, then the typed check runs.
 func (e *Engine) checkTemporaryRelationSourcesReplacementLocked() error {
-	if err := control.CheckTemporaryRelationSourcesLocked(e.Catalog.State); err != nil {
+	if err := catalogreplace.CheckTemporaryRelationSourcesLocked(e.Catalog.State); err != nil {
 		return err
 	}
 	return typedef.CheckTemporaryTypedReplacementLocked(e.Catalog.State)

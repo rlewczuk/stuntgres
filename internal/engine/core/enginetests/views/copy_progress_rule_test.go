@@ -5,7 +5,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -30,7 +30,7 @@ func TestCopyProgressRuleImportCollision(t *testing.T) {
 		t.Fatal("import collision with native return rule was accepted")
 	}
 	next := ids.OID(900000)
-	if err := control.RemapViewRuleOIDs(read, func() (ids.OID, error) { next++; return next, nil }); err != nil {
+	if err := catalogreplace.RemapViewRuleOIDs(read, func() (ids.OID, error) { next++; return next, nil }); err != nil {
 		t.Fatal(err)
 	}
 	imported := read.MustRelation(address)

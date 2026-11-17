@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/core/catalogrt"
 	"stuntgres/internal/engine/enginetest"
@@ -145,7 +145,7 @@ func TestAccessMethodCaptureReplacement(t *testing.T) {
 	}
 	destination := ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: catalogUnitOID(t, e)}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{method.Address(): destination}
-	if err := control.RemapReplacementIdentities(view, next, nil, mapping, map[ids.ObjectAddress]*storage.Relation{}, map[ids.ObjectAddress]*storage.SequenceGenerator{}, nil); err != nil {
+	if err := catalogreplace.RemapReplacementIdentities(view, next, nil, mapping, map[ids.ObjectAddress]*storage.Relation{}, map[ids.ObjectAddress]*storage.SequenceGenerator{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	remapped := view.WithState(next)

@@ -6,7 +6,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
@@ -230,7 +230,7 @@ func TestDatabaseTemplateTemporaryMetadata(t *testing.T) {
 	// The source's genuinely live TEMP child still protects its persistent
 	// parent from native replacement; the clone's detached child does not.
 	sourceRoot := source.Catalog.State
-	if err := engine.Reset(t.Context(), source); err == nil || err.Error() != control.TemporaryInheritanceReplacementError {
+	if err := engine.Reset(t.Context(), source); err == nil || err.Error() != catalogreplace.TemporaryInheritanceReplacementError {
 		t.Fatal("live TEMP dependency replacement guard changed", err)
 	}
 	if source.Catalog.State != sourceRoot || source.Storage.Relations[address] != sourceHeap {

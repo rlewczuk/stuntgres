@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/dump"
@@ -45,14 +46,14 @@ func TestInheritanceControlsTemporaryReplacementRejection(t *testing.T) {
 	e.Mu.Lock()
 	err := core.EnginePreserveTemporaryRelock(e, context.Background(), next, map[ids.ObjectAddress]*storage.Relation{}, map[ids.ObjectAddress]*storage.SequenceGenerator{}, nil, nil, nil, &catalog.OIDReservation{Base: e.Catalog.NextOID(), Next: e.Catalog.NextOID()})
 	e.Mu.Unlock()
-	if err == nil || err.Error() != control.TemporaryInheritanceReplacementError {
+	if err == nil || err.Error() != catalogreplace.TemporaryInheritanceReplacementError {
 		t.Fatal(err)
 	}
 	if e.Catalog.State != state || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.Catalog.State.Epoch() != epoch || e.Storage.Relations[temp.Address()] != stored {
 		t.Fatal("rejection changed target/allocator")
 	}
 	// Reset uses the same final replacement fence, not just a helper-only guard.
-	if err = engine.Reset(context.Background(), e); err == nil || err.Error() != control.TemporaryInheritanceReplacementError {
+	if err = engine.Reset(context.Background(), e); err == nil || err.Error() != catalogreplace.TemporaryInheritanceReplacementError {
 		t.Fatal(err)
 	}
 	if e.Catalog.State != state || e.Catalog.NextOID() != oid || e.Catalog.NextRevision() != revision || e.Storage.Relations[temp.Address()] != stored {

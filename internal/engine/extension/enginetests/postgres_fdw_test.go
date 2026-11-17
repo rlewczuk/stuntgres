@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/extension"
@@ -103,7 +103,7 @@ func TestPostgresFDWRecipe(t *testing.T) {
 		mapping[a] = moved
 	}
 	state := catalog.CloneState(current.State())
-	if err := control.RemapReplacementIdentities(current, state, nil, mapping, nil, nil, nil); err != nil {
+	if err := catalogreplace.RemapReplacementIdentities(current, state, nil, mapping, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	remapped := current.WithState(state)

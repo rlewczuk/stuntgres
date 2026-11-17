@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/extension"
@@ -264,7 +264,7 @@ func TestPgStatStatementsInstallationReplacementIdentity(t *testing.T) {
 	if live.Address() == imported.Address() {
 		t.Fatal("fixture did not distinguish replay allocation from live identity")
 	}
-	fixed, err := control.CompatibleInstallationIdentities(before, input)
+	fixed, err := catalogreplace.CompatibleInstallationIdentities(before, input)
 	if err != nil || len(fixed) != 4 || fixed[imported.Address()] != live.Address() {
 		t.Fatal("genuine active cohort did not select its live header and three procedures", fixed, err)
 	}
@@ -301,7 +301,7 @@ func TestPgStatStatementsInstallationReplacementIdentity(t *testing.T) {
 		t.Fatal("replacement mutated retained live or source authority")
 	}
 	fresh := engine.New()
-	if fixed, err := control.CompatibleInstallationIdentities(fresh.CatalogRead(), input); err != nil || len(fixed) != 0 {
+	if fixed, err := catalogreplace.CompatibleInstallationIdentities(fresh.CatalogRead(), input); err != nil || len(fixed) != 0 {
 		t.Fatal("fresh destination invented compatible installed authority", fixed, err)
 	}
 	if _, err := fresh.ReplaceCatalog(context.Background(), source, input); err != nil {
@@ -336,7 +336,7 @@ func TestPgStatStatementsInstallationReplacementIdentity(t *testing.T) {
 	impostorRead := source.CatalogRead()
 	impostorAddress := source.Catalog.State.NameAddress(ids.NameKey{ClassID: ids.ProcedureClassID, Namespace: imported.TargetNamespace, Name: "pg_stat_statements", Signature: "16"})
 	impostor := impostorRead.MustProcedure(impostorAddress)
-	matches, err := control.CompatibleInstallationIdentities(before, impostorRead)
+	matches, err := catalogreplace.CompatibleInstallationIdentities(before, impostorRead)
 	if err != nil || impostor.Origin != nil || matches[impostor.Address()] != (ids.ObjectAddress{}) || matches[imported.Installation.Members[0]] != (ids.ObjectAddress{}) {
 		t.Fatal("same-name ordinary function acquired native declaration identity", matches, err)
 	}
@@ -364,7 +364,7 @@ func TestPgStatStatementsInstallationReplacementCohorts(t *testing.T) {
 	}
 	target, _, live := setup(false)
 	source, detached, active := setup(true)
-	fixed, err := control.CompatibleInstallationIdentities(target.CatalogRead(), source.CatalogRead())
+	fixed, err := catalogreplace.CompatibleInstallationIdentities(target.CatalogRead(), source.CatalogRead())
 	if err != nil || len(fixed) != 4 || fixed[active.Address()] != live.Address() || fixed[detached.Address()] != (ids.ObjectAddress{}) {
 		t.Fatal("historical source cohort was conflated with the live provider", fixed, err)
 	}

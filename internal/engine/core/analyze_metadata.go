@@ -3,7 +3,7 @@ package core
 import (
 	"context"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/session"
@@ -70,7 +70,7 @@ func (e *Engine) prepareRetainedRelationMetadataLocked(ctx context.Context, next
 	if len(e.Storage.RelationMetadata) == 0 {
 		return nil, nil
 	}
-	temporary, err := control.TemporarySet(e.Catalog.Current(), next)
+	temporary, err := catalogreplace.TemporarySet(e.Catalog.Current(), next)
 	if err != nil {
 		return nil, err
 	}

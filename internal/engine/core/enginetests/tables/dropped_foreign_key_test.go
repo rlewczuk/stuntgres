@@ -7,7 +7,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
@@ -96,7 +96,7 @@ func TestDroppedForeignKeyRemap(t *testing.T) {
 		copy.Constraints.ForeignKeys[0].TriggerOIDs[0] = parent.Address.ObjectID
 		candidate.State().SetDescriptor(child.Address, &copy)
 		failure := errors.New("identity frontier exhausted")
-		err := control.RemapDefinitionOIDs(candidate, func() (ids.OID, error) {
+		err := catalogreplace.RemapDefinitionOIDs(candidate, func() (ids.OID, error) {
 			if exhausted {
 				return 0, failure
 			}

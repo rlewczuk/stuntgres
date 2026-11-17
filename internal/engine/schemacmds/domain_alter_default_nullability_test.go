@@ -11,7 +11,7 @@ import (
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
@@ -175,7 +175,7 @@ func TestDomainAlterNotNullMetadataInternal(t *testing.T) {
 		t.Fatal("definition collision accepted")
 	}
 	next := ids.OID(90000)
-	if err := control.RemapDefinitionOIDs(view, func() (ids.OID, error) { next++; return next, nil }); err != nil {
+	if err := catalogreplace.RemapDefinitionOIDs(view, func() (ids.OID, error) { next++; return next, nil }); err != nil {
 		t.Fatal(err)
 	}
 	if err := catalog.ValidateDefinitionOIDs(view); err != nil {

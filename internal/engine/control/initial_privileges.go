@@ -13,6 +13,7 @@ import (
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/marker"
@@ -333,7 +334,7 @@ func ResolveInitialPrivileges(ctx context.Context, view catalog.Read, roles auth
 		if err != nil {
 			return nil, err
 		}
-		if next[address] != nil || !initialPrivilegeTarget(view.State(), address) || mask == 0 || r.PrivType != "i" && r.PrivType != "e" || len(r.Entries) == 0 {
+		if next[address] != nil || !catalogreplace.InitialPrivilegeTarget(view.State(), address) || mask == 0 || r.PrivType != "i" && r.PrivType != "e" || len(r.Entries) == 0 {
 			return nil, initialPrivilegesError()
 		}
 		acl := authorization.ACLValue{Explicit: true, Entries: make([]authorization.ACLEntry, len(r.Entries))}

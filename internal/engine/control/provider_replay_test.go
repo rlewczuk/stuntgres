@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
@@ -301,7 +302,7 @@ func TestProviderReplayRemapKeepsVacatedNames(t *testing.T) {
 	next.SetProcedureNames(edit.Index)
 	movedNamespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 940000}
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{renamed.Namespace(): movedNamespace}
-	if err := RemapReplacementIdentities(source.Catalog, next, nil, mapping, nil, nil, nil); err != nil {
+	if err := catalogreplace.RemapReplacementIdentities(source.Catalog, next, nil, mapping, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !next.HasProviderProcedureOverride("abs") || !next.HasProviderProcedureOverride("current_abs") {

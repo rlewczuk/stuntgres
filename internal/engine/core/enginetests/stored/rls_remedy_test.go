@@ -5,7 +5,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
@@ -26,7 +26,7 @@ func TestRLSPolicyTemporaryBuiltinDependencies(t *testing.T) {
 	}
 	owner := current.MustRelation(matches[0])
 	next := catalog.CloneState(current.State())
-	temporary, err := control.TemporarySet(current, next)
+	temporary, err := catalogreplace.TemporarySet(current, next)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,10 +60,10 @@ func TestRLSPolicyTemporaryBuiltinDependencies(t *testing.T) {
 	imported := *next.MustType(typ)
 	imported.SQLType = engine.New().CatalogRead().MustType(typ).SQLType
 	next.SetDescriptor(typ, &imported)
-	if changed, _ := control.RetainTemporaryBuiltinTypes(current, next, temporary); !changed {
+	if changed, _ := catalogreplace.RetainTemporaryBuiltinTypes(current, next, temporary); !changed {
 		t.Fatal("retained policy codec generation was not restored")
 	}
-	if err := control.CheckTemporaryDependencies(current, next, temporary); err != nil {
+	if err := catalogreplace.CheckTemporaryDependencies(current, next, temporary); err != nil {
 		t.Fatal("genuine reconstructed release declaration rejected", err)
 	}
 	helper := enginetest.RoleTableRef(t, e, "runtime_helper")
@@ -91,7 +91,7 @@ func TestRLSPolicyTemporaryBuiltinDependencies(t *testing.T) {
 				copy := *bad.MustRelation(helper.Address)
 				bad.SetDescriptor(helper.Address, &copy)
 			}
-			if err := control.CheckTemporaryDependencies(current, bad, temporary); err == nil {
+			if err := catalogreplace.CheckTemporaryDependencies(current, bad, temporary); err == nil {
 				t.Fatal("replacement accepted incompatible provider", kind)
 			}
 		})

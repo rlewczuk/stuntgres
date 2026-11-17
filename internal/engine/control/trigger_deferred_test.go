@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/control"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/stored"
@@ -48,7 +49,7 @@ func TestTriggerDeferredReplacementIdentities(t *testing.T) {
 	temp, imported := makeOwner(9100003, temporary), makeOwner(9100004, persistent)
 	oldTemp, oldImported := stored.TriggersOf(temp)[0], stored.TriggersOf(imported)[0]
 	nextOID := ids.OID(9200000)
-	if err := control.RemapDefinitionOIDs(view, func() (ids.OID, error) { nextOID++; return nextOID, nil }); err != nil {
+	if err := catalogreplace.RemapDefinitionOIDs(view, func() (ids.OID, error) { nextOID++; return nextOID, nil }); err != nil {
 		t.Fatal(err)
 	}
 	tempNow := stored.TriggersOf(view.MustRelation(temp.Address()))[0]

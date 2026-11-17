@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/storage"
@@ -32,7 +32,7 @@ func (e *Engine) ReplaceDatabaseTemplate(ctx context.Context, source *Engine, re
 	// The constructor's capability base must not become retained destination
 	// TEMP authority. Source TEMP descriptors enter through the import graph,
 	// not through preserveTemporaryRelock's live-destination graft.
-	base, err := control.DatabaseTemplateCatalog(e.Catalog.Current(), false)
+	base, err := catalogreplace.DatabaseTemplateCatalog(e.Catalog.Current(), false)
 	if err == nil {
 		e.Catalog.PublishLocked(base.State())
 	}

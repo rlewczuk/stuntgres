@@ -1,4 +1,4 @@
-package control
+package catalogreplace
 
 import (
 	"fmt"
@@ -108,7 +108,7 @@ func RemapReplacementIdentities(current catalog.Read, next *catalog.State, tempo
 	return nil
 }
 
-// remapReplacementDescriptor relocates descriptor kinds owned by control.
+// remapReplacementDescriptor relocates the descriptor kinds this package owns.
 // The caller delegates extension/catalog-owned descriptors to extension.RemapDescriptor.
 func remapReplacementDescriptor(current catalog.Read, mapping map[ids.ObjectAddress]ids.ObjectAddress, a, target ids.ObjectAddress, d catalog.Descriptor) (catalog.Descriptor, error) {
 	switch r := d.(type) {

@@ -16,7 +16,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
@@ -422,7 +422,7 @@ func TestExtensionTemporaryReplacement(t *testing.T) {
 		t.Fatal("setup did not create genuine cross-class identity collision")
 	}
 	original := e.Catalog.State
-	if _, err := control.PersistentReplacementCatalog(e.CatalogRead()); err == nil || err.Error() != "stuntgres: temporary extension installation is not portable" {
+	if _, err := catalogreplace.PersistentReplacementCatalog(e.CatalogRead()); err == nil || err.Error() != "stuntgres: temporary extension installation is not portable" {
 		t.Fatal("source TEMP transfer must fail", err)
 	}
 	if e.Catalog.State != original {

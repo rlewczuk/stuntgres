@@ -12,7 +12,7 @@ import (
 // Importing mints destination composite codecs unless exact live destination
 // TEMP generations were retained. Visiting children first rebuilds dependents;
 // ordinary staged evolution remains copy-on-change. Retained evidence comes
-// directly from control.RetainTemporaryBuiltinTypes, never from OIDs alone.
+// directly from catalogreplace.RetainTemporaryBuiltinTypes, never from OIDs alone.
 func ReownDomainTypes(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress, importing bool, rangeOrdering func(sqltype.RangeDefinition) (sqltype.RangeDefinition, error), retained map[sqltype.ID]*sqltype.Descriptor) (bool, error) {
 	return reownDomainTypes(next, mapping, importing, rangeOrdering, retained, next.Descriptors())
 }

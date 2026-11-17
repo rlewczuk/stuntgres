@@ -1,4 +1,4 @@
-package control
+package catalogreplace
 
 import (
 	"fmt"
@@ -27,7 +27,7 @@ func remapInitialPrivilegeAddresses(state *catalog.State, mapping map[ids.Object
 			}
 			// A baseline address may deliberately have no live object: that
 			// absence is precisely why complete metadata must be emitted.
-			if next[address] != nil || live && !initialPrivilegeTarget(state, address) {
+			if next[address] != nil || live && !InitialPrivilegeTarget(state, address) {
 				return nil, fmt.Errorf("stuntgres: invalid or duplicate initial privilege destination")
 			}
 			next[address] = record
@@ -47,7 +47,7 @@ func remapInitialPrivilegeAddresses(state *catalog.State, mapping map[ids.Object
 	return nil
 }
 
-func initialPrivilegeTarget(state *catalog.State, address ids.ObjectAddress) bool {
+func InitialPrivilegeTarget(state *catalog.State, address ids.ObjectAddress) bool {
 	object := address
 	object.SubID = 0
 	d := state.Get(object)
@@ -80,7 +80,7 @@ func RetainTemporaryInitialPrivileges(current catalog.Read, next *catalog.State,
 		object := address
 		object.SubID = 0
 		if retained := temporary[object]; retained != nil {
-			if next.Get(object) != retained || records[address] != nil || !initialPrivilegeTarget(next, address) {
+			if next.Get(object) != retained || records[address] != nil || !InitialPrivilegeTarget(next, address) {
 				return fmt.Errorf("stuntgres: conflicting retained temporary initial privileges")
 			}
 			records[address] = record

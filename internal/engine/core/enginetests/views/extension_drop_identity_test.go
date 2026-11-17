@@ -14,7 +14,7 @@ import (
 )
 
 // remintViewRules publishes each named view's _RETURN rule under a new
-// identity, as a selective restore remap (control.RemapViewRuleOIDs) does,
+// identity, as a selective restore remap (catalogreplace.RemapViewRuleOIDs) does,
 // leaving every view's own relation identity unchanged.
 func remintViewRules(t *testing.T, e *core.Engine, rules map[string]ids.OID) {
 	t.Helper()

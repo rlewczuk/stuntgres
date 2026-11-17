@@ -12,7 +12,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/enginetest"
@@ -389,7 +389,7 @@ func TestPartitionConstraintsDefinitionRemapping(t *testing.T) {
 	}
 	oldRoot, oldChild := f.root.Constraints.Unique[0].OID, f.leaf.Constraints.Unique[0].OID
 	f.e.Mu.Lock()
-	err := control.RemapDefinitionOIDs(f.e.Catalog.Read(&next), f.e.Catalog.AllocateOIDLocked)
+	err := catalogreplace.RemapDefinitionOIDs(f.e.Catalog.Read(&next), f.e.Catalog.AllocateOIDLocked)
 	f.e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

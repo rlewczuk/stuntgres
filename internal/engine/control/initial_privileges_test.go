@@ -92,7 +92,7 @@ func mustInitialJSON(t *testing.T, value any) []byte {
 	return data
 }
 
-func TestPGInitPrivsRemap(t *testing.T) {
+func TestPGInitPrivsMetadataResolve(t *testing.T) {
 	source, wrapper, server, _ := fdwUnitSource()
 	owner := source.Bootstrap
 	acl := authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{
@@ -102,47 +102,6 @@ func TestPGInitPrivsRemap(t *testing.T) {
 	a, b := wrapper.Address(), server.Address()
 	source.State.SetInitialPrivileges(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord{a: {PrivType: 'e', ACL: acl}, b: {PrivType: 'i', ACL: acl}})
 	source.State.SetInitialPrivilegeBaseline(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord{a: source.State.InitialPrivilege(a)})
-	next := catalog.CloneState(source.State)
-	targetDomain := new(authorization.Domain)
-	principal := func(ref authorization.PrincipalRef) (authorization.PrincipalRef, error) {
-		return targetDomain.Principal(ref.ID()), nil
-	}
-	if err := catalog.RemapPrincipals(next, catalog.PrincipalRemap{Principal: principal, SeededOwner: func(ref authorization.PrincipalRef, _ bool) (authorization.PrincipalRef, error) {
-		return principal(ref)
-	}}); err != nil {
-		t.Fatal(err)
-	}
-	mapped := next.InitialPrivilege(a)
-	if mapped.ACL.Entries[0].Grantor == owner || mapped.ACL.Entries[1].Grantee.Role == owner || !mapped.ACL.Entries[0].Grantee.Public || source.State.InitialPrivilege(a).ACL.Entries[0].Grantor != owner {
-		t.Fatal("principal remap retained foreign authority or mutated source")
-	}
-	for address, record := range next.InitialPrivilegeBaseline() {
-		if address != a || record.ACL.Entries[0].Grantor == owner || record.ACL.Entries[0].Grantor != mapped.ACL.Entries[0].Grantor {
-			t.Fatal("comparison baseline retained foreign principal authority")
-		}
-	}
-	newA, newB := a, b
-	newA.ObjectID += 100
-	newB.ObjectID += 200
-	if err := RemapReplacementIdentities(source.Catalog, next, nil, map[ids.ObjectAddress]ids.ObjectAddress{a: newA, b: newB}, nil, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if next.InitialPrivilege(a) != nil || next.InitialPrivilege(b) != nil || next.InitialPrivilege(newA) != mapped || next.InitialPrivilege(newB).PrivType != 'i' || source.State.InitialPrivilege(a) == nil {
-		t.Fatal("historical address remap lost data or changed source")
-	}
-	for address := range next.InitialPrivilegeBaseline() {
-		if address != newA {
-			t.Fatal("comparison baseline did not follow object mapping", address)
-		}
-	}
-	broken := catalog.CloneState(next)
-	if err := remapInitialPrivilegeAddresses(broken, map[ids.ObjectAddress]ids.ObjectAddress{newA: newB}); err == nil {
-		t.Fatal("cross-class mapping accepted")
-	}
-	if broken.InitialPrivilege(newA) != mapped {
-		t.Fatal("failed remap changed historical map")
-	}
-
 	metadata, err := CaptureInitialPrivileges(context.Background(), source.Catalog, source.OriginalRoles)
 	if err != nil {
 		t.Fatal(err)

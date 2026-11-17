@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/enginetest"
@@ -244,7 +244,7 @@ func TestRuleNamedConstraintRemap(t *testing.T) {
 			oldConstraint := oldConflict.Constraint
 			unchanged := catalog.CloneState(e.Catalog.State)
 			e.Mu.Lock()
-			err := control.RemapDefinitionOIDs(e.Catalog.Read(unchanged), e.Catalog.AllocateOIDLocked)
+			err := catalogreplace.RemapDefinitionOIDs(e.Catalog.Read(unchanged), e.Catalog.AllocateOIDLocked)
 			e.Mu.Unlock()
 			if err != nil || unchanged.Get(event.Address()) != event || unchanged.Get(parent.Address()) != parent {
 				t.Fatal("no-collision import copied unchanged rule/provider owners", err)
@@ -266,7 +266,7 @@ func TestRuleNamedConstraintRemap(t *testing.T) {
 			collision.ObjectName = "collision"
 			next.SetDescriptor(collision.Address(), &collision)
 			e.Mu.Lock()
-			err = control.RemapDefinitionOIDs(e.Catalog.Read(next), e.Catalog.AllocateOIDLocked)
+			err = catalogreplace.RemapDefinitionOIDs(e.Catalog.Read(next), e.Catalog.AllocateOIDLocked)
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal(err)

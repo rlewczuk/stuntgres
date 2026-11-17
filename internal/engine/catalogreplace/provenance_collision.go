@@ -1,4 +1,4 @@
-package control
+package catalogreplace
 
 import (
 	"stuntgres/internal/engine/catalog"

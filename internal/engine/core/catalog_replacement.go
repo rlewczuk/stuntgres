@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -83,9 +83,9 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	}
 	var err error
 	if template {
-		replacement, err = control.DatabaseTemplateCatalog(replacement, true)
+		replacement, err = catalogreplace.DatabaseTemplateCatalog(replacement, true)
 	} else {
-		replacement, err = control.PersistentReplacementCatalog(replacement)
+		replacement, err = catalogreplace.PersistentReplacementCatalog(replacement)
 	}
 	if err != nil {
 		return ChangeSet{}, err
@@ -101,7 +101,7 @@ func (e *Engine) replaceCatalogContents(ctx context.Context, source *Engine, rep
 	}
 	physical := replacement
 	if template {
-		physical, err = control.DatabaseTemplateCatalog(replacement, false)
+		physical, err = catalogreplace.DatabaseTemplateCatalog(replacement, false)
 		if err != nil {
 			return ChangeSet{}, err
 		}

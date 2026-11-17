@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
@@ -87,7 +88,7 @@ func TestCastExtensionReplacementRemap(t *testing.T) {
 	mappedExtension.ObjectID += 100
 	mappedCast.ObjectID += 100
 	mapping := map[ids.ObjectAddress]ids.ObjectAddress{ext.Address(): mappedExtension, cast.Address(): mappedCast}
-	if err := RemapReplacementIdentities(source.Catalog, next, nil, mapping, nil, nil, nil); err != nil {
+	if err := catalogreplace.RemapReplacementIdentities(source.Catalog, next, nil, mapping, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, ok := next.Get(mappedCast).(*catalog.Cast)

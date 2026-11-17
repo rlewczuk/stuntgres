@@ -8,7 +8,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/routine"
@@ -36,7 +36,7 @@ func TestRangeTypeReplacementOIDFailureRecovery(t *testing.T) {
 	defer done()
 	enginetest.RoleExecute(t, target, op, "CREATE TEMP TABLE reservation_live(k integer)")
 	enginetest.RoleExecute(t, target, op, "INSERT INTO reservation_live VALUES(7)")
-	retained, err := control.TemporarySet(target.CatalogRead(), next)
+	retained, err := catalogreplace.TemporarySet(target.CatalogRead(), next)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestRangeTypeReplacementOIDFailureRecovery(t *testing.T) {
 		}
 		target.Mu.Lock()
 		reservation := target.Catalog.OIDReservationLocked()
-		mapping, err := control.ReplacementCollisionMapping(ctx, next, retained, nil, constraints, func(floor ids.OID) (ids.OID, error) {
+		mapping, err := catalogreplace.ReplacementCollisionMapping(ctx, next, retained, nil, constraints, func(floor ids.OID) (ids.OID, error) {
 			return target.Catalog.AllocateOIDFromLocked(&reservation.Next, floor)
 		})
 		live := target.Catalog.NextOID()

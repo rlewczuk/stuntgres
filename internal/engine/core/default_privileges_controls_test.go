@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
@@ -73,7 +73,7 @@ func TestDefaultPrivilegesReplacement(t *testing.T) {
 		source := f.e.CatalogRead()
 		scoped := catalog.DefaultACLKey{Creator: f.owner, Schema: f.schema, Class: authorization.DefaultTables}
 		global := catalog.DefaultACLKey{Creator: f.owner, Class: authorization.DefaultTables}
-		projection, err := control.PersistentReplacementCatalog(source)
+		projection, err := catalogreplace.PersistentReplacementCatalog(source)
 		if err != nil {
 			t.Fatal(err)
 		}

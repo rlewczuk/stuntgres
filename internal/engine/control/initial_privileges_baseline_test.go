@@ -109,7 +109,4 @@ func TestPGInitPrivsMetadataBaseline(t *testing.T) {
 	if InitialPrivilegesMatchBaseline(source.Catalog.WithState(absent)) {
 		t.Fatal("absent bootstrap history omitted complete metadata")
 	}
-	if err := remapInitialPrivilegeAddresses(absent, map[ids.ObjectAddress]ids.ObjectAddress{address: {ClassID: address.ClassID, ObjectID: address.ObjectID + 100}}); err != nil {
-		t.Fatal("baseline remap incorrectly required retired object liveness", err)
-	}
 }

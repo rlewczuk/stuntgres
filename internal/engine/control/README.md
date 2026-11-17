@@ -1,6 +1,6 @@
 # internal/engine/control
 
-Native Dump/Restore drivers and catalog-replacement phases. Dump turns a coherent
+Native Dump/Restore drivers. Dump turns a coherent
 capture into an ordered SQL script; Restore replays through an ordered hook table.
 [`dump`](../dump/README.md) owns the event graph, feature packages own serializers,
 and [docs/FIXTURES.md](../../../docs/FIXTURES.md) defines the public contract.
@@ -53,20 +53,10 @@ Final resolution/repair completes before one checked destination publication.
 Input, decoding, replay or late-validation failure leaves the destination intact;
 cleanup releases the private session and all stage resources.
 
-## Catalog replacement
-
-Core plans identity/principal remapping and destination TEMP retention under the
-replacement/engine lock order. Fallible provider repair runs on an isolated
-candidate outside the target mutex, followed by exact predecessor revalidation.
-Imported identities are reminted; destination-live TEMP identities/resources and
-cluster authority follow their owning retention policies, never source handles.
-All affected roots are prepared before the no-failure installation window.
-
 ## What stays in the engine
 
 Capture windows, allocator installation, storage and TEMP ownership, the restore
-run/stage, lock order and atomic replacement. This package supplies drivers,
-ordered phases and pure replacement helpers, not a second publication authority.
+run/stage, lock order and atomic replacement. This package supplies drivers and ordered phases, not a second publication authority; the pure replacement helpers are in [`catalogreplace`](../catalogreplace/README.md).
 
 ## Testing
 

@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/control"
+	"stuntgres/internal/engine/catalogreplace"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
@@ -321,7 +321,7 @@ func TestUserOperatorIndexTemporaryCollisionReplacement(t *testing.T) {
 	}
 	target.Catalog.PublishLocked(target.StageRead(stage).State())
 	retained := target.Catalog.State
-	projection, err := control.PersistentReplacementCatalog(target.CatalogRead())
+	projection, err := catalogreplace.PersistentReplacementCatalog(target.CatalogRead())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestUserOperatorIndexTemporaryCollisionReplacement(t *testing.T) {
 	}
 	assertOperatorIndex(t, projection.State())
 	assertOperatorIndex(t, retained)
-	projectedSource, err := control.PersistentReplacementCatalog(source.CatalogRead())
+	projectedSource, err := catalogreplace.PersistentReplacementCatalog(source.CatalogRead())
 	if err != nil {
 		t.Fatal(err)
 	}
