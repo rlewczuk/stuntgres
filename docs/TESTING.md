@@ -281,6 +281,13 @@ package share one container, so **never use `t.Parallel()`**. Each package's
   matching cancellation case. Once armed, even `SHOW` or `RESET` can time out:
   dispose of the armed owner instead of resetting it, and never raise the timer
   or retry.
+  For persisted session defaults, establish and pin the old physical sessions
+  before publishing defaults, and finish unrelated population at genuine initial
+  timeout 0 without SET overrides. Assert old-session state separately from startup
+  defaults on independent fresh pools, always using each recorded connector's
+  matching recorder. Close armed witness pools promptly after their assertions;
+  do not reuse them for unrelated work. Return borrowed connections before closing
+  their pools, and prove physical-owner counts before retiring a database.
 - **Cancellation.** Native pre-canceled and expired routes return ordinary context
   errors. An operation can classify an elapsed source deadline before the source's
   Done notification: check the operation error independently, then wait for the

@@ -2,6 +2,7 @@ package reference_test
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"io"
 	"testing"
@@ -65,20 +66,33 @@ func TestReferenceDatabaseDropLifecycle(t *testing.T) {
 					})
 					oldOID := c.scalar("SELECT oid::text FROM pg_database WHERE datname=$1", a)
 					peerOID := c.scalar("SELECT oid::text FROM pg_database WHERE datname=$1", b)
-					c.run(fixture.Exec("ALTER ROLE "+role+" SET statement_timeout='5s'", 0))
-					c.run(fixture.Exec("ALTER DATABASE "+a+" SET statement_timeout='111ms'", 0))
-					c.run(fixture.Exec("ALTER ROLE "+role+" IN DATABASE "+a+" SET lock_timeout='222ms'", 0))
-					c.run(fixture.Exec("ALTER DATABASE "+b+" SET statement_timeout='333ms'", 0))
-					c.run(fixture.Exec("ALTER ROLE "+role+" IN DATABASE "+b+" SET lock_timeout='444ms'", 0))
-					c.run(fixture.Select("SELECT setrole=0 AS all_roles,setconfig::text FROM pg_db_role_setting WHERE setdatabase=$1::oid ORDER BY setrole",
-						[]string{"all_roles", "setconfig"}, []string{"BOOL", "TEXT"}, [][]any{{true, "{statement_timeout=111ms}"}, {false, "{lock_timeout=222ms}"}}, oldOID))
 					aDB, aRaw, aRecord := c.pool(a, "")
+					aConn, err := aDB.Conn(p.Ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() {
+						if err := aConn.Close(); err != nil && err != sql.ErrConnDone {
+							t.Error(err)
+						}
+					})
 					bDB, bRaw, bRecord := c.pool(b, "")
+					bConn, err := bDB.Conn(p.Ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() {
+						if err := bConn.Close(); err != nil && err != sql.ErrConnDone {
+							t.Error(err)
+						}
+					})
+					fixture.RunStep(t, p.Ctx, aConn, aRecord, fixture.Select("SHOW statement_timeout", []string{"statement_timeout"}, []string{"TEXT"}, [][]any{{"0"}}))
+					fixture.RunStep(t, p.Ctx, bConn, bRecord, fixture.Select("SHOW statement_timeout", []string{"statement_timeout"}, []string{"TEXT"}, [][]any{{"0"}}))
 					for _, target := range []struct {
 						db     fixture.Executor
 						record *fixture.Recorder
 						value  int64
-					}{{aDB, aRecord, 11}, {bDB, bRecord, 22}} {
+					}{{aConn, aRecord, 11}, {bConn, bRecord, 22}} {
 						fixture.RunStep(t, p.Ctx, target.db, target.record, fixture.Exec("CREATE TABLE drop_value(v integer)", 0))
 						fixture.RunStep(t, p.Ctx, target.db, target.record, fixture.Exec("INSERT INTO drop_value VALUES($1)", 1, target.value))
 						fixture.RunStep(t, p.Ctx, target.db, target.record, fixture.Select("SELECT v FROM drop_value", []string{"v"}, []string{"INT4"}, [][]any{{target.value}}))
@@ -99,15 +113,47 @@ func TestReferenceDatabaseDropLifecycle(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						t.Cleanup(func() { owner.Close() })
+						ownerLive := true
+						t.Cleanup(func() {
+							if ownerLive {
+								if err := owner.Close(); err != nil {
+									t.Error(err)
+								}
+							}
+						})
 						detached, err = owner.(driver.QueryerContext).QueryContext(p.Ctx, "SELECT v FROM drop_value", nil)
 						if err != nil {
 							t.Fatal(err)
 						}
-						t.Cleanup(func() { detached.Close() })
+						t.Cleanup(func() {
+							if err := detached.Close(); err != nil {
+								t.Error(err)
+							}
+						})
 						if err := owner.Close(); err != nil {
 							t.Fatal(err)
 						}
+						ownerLive = false
+					}
+					c.run(fixture.Exec("ALTER ROLE "+role+" SET statement_timeout='5s'", 0))
+					c.run(fixture.Exec("ALTER DATABASE "+a+" SET statement_timeout='111ms'", 0))
+					c.run(fixture.Exec("ALTER ROLE "+role+" IN DATABASE "+a+" SET lock_timeout='222ms'", 0))
+					c.run(fixture.Exec("ALTER DATABASE "+b+" SET statement_timeout='333ms'", 0))
+					c.run(fixture.Exec("ALTER ROLE "+role+" IN DATABASE "+b+" SET lock_timeout='444ms'", 0))
+					c.run(fixture.Select("SELECT setrole=0 AS all_roles,setconfig::text FROM pg_db_role_setting WHERE setdatabase=$1::oid ORDER BY setrole",
+						[]string{"all_roles", "setconfig"}, []string{"BOOL", "TEXT"}, [][]any{{true, "{statement_timeout=111ms}"}, {false, "{lock_timeout=222ms}"}}, oldOID))
+					fixture.RunStep(t, p.Ctx, aConn, aRecord, fixture.Select("SHOW statement_timeout", []string{"statement_timeout"}, []string{"TEXT"}, [][]any{{"0"}}))
+					fixture.RunStep(t, p.Ctx, bConn, bRecord, fixture.Select("SHOW statement_timeout", []string{"statement_timeout"}, []string{"TEXT"}, [][]any{{"0"}}))
+					for _, target := range []struct {
+						name    string
+						timeout string
+					}{{a, "111ms"}, {b, "333ms"}} {
+						witness, witnessRaw, witnessRecord := c.pool(target.name, "")
+						fixture.RunStep(t, p.Ctx, witness, witnessRecord, fixture.Select("SHOW statement_timeout", []string{"statement_timeout"}, []string{"TEXT"}, [][]any{{target.timeout}}))
+						databaseDropClose(t, witness, witnessRaw)
+					}
+					if err := aConn.Close(); err != nil {
+						t.Fatal(err)
 					}
 					databaseDropClose(t, aDB, aRaw)
 					fixture.DatabaseReferenceOwners(t, p, admin, record, a, 0)
@@ -144,8 +190,8 @@ func TestReferenceDatabaseDropLifecycle(t *testing.T) {
 					noTable := fixture.ErrorDiagnostic("SELECT v FROM drop_value", databaseCreateDiagnostic("42P01", `relation "drop_value" does not exist`))
 					noTable.Diagnostic.Position = "15"
 					fixture.RunStep(t, p.Ctx, fresh, freshRecord, noTable)
-					fixture.RunStep(t, p.Ctx, bDB, bRecord, fixture.Select("SELECT v FROM drop_value", []string{"v"}, []string{"INT4"}, [][]any{{int64(22)}}))
-					fixture.RunStep(t, p.Ctx, bDB, bRecord, fixture.Select("SELECT nextval('drop_counter')", []string{"nextval"}, []string{"INT8"}, [][]any{{int64(42)}}))
+					fixture.RunStep(t, p.Ctx, bConn, bRecord, fixture.Select("SELECT v FROM drop_value", []string{"v"}, []string{"INT4"}, [][]any{{int64(22)}}))
+					fixture.RunStep(t, p.Ctx, bConn, bRecord, fixture.Select("SELECT nextval('drop_counter')", []string{"nextval"}, []string{"INT8"}, [][]any{{int64(42)}}))
 					for _, inquiry := range []string{
 						"SELECT count(*) FROM pg_type WHERE typname='drop_kind'",
 						"SELECT count(*) FROM pg_namespace WHERE nspname='drop_namespace'",
@@ -153,7 +199,7 @@ func TestReferenceDatabaseDropLifecycle(t *testing.T) {
 						"SELECT count(*) FROM pg_largeobject_metadata",
 						"SELECT count(*) FROM pg_default_acl",
 					} {
-						fixture.RunStep(t, p.Ctx, bDB, bRecord, fixture.Select(inquiry, []string{"count"}, []string{"INT8"}, [][]any{{int64(1)}}))
+						fixture.RunStep(t, p.Ctx, bConn, bRecord, fixture.Select(inquiry, []string{"count"}, []string{"INT8"}, [][]any{{int64(1)}}))
 					}
 					c.run(fixture.Select("SELECT setrole=0 AS all_roles,setconfig::text FROM pg_db_role_setting WHERE setdatabase=$1::oid ORDER BY setrole", []string{"all_roles", "setconfig"}, []string{"BOOL", "TEXT"}, [][]any{{true, "{statement_timeout=333ms}"}, {false, "{lock_timeout=444ms}"}}, peerOID))
 					c.run(fixture.Select("SELECT setconfig::text FROM pg_db_role_setting WHERE setdatabase=0 AND setrole=(SELECT oid FROM pg_roles WHERE rolname=$1)", []string{"setconfig"}, []string{"TEXT"}, [][]any{{"{statement_timeout=5s}"}}, role))
@@ -185,6 +231,9 @@ func TestReferenceDatabaseDropLifecycle(t *testing.T) {
 					}
 					c.run(fixture.Select("SELECT pg_replication_origin_drop($1)", []string{"pg_replication_origin_drop"}, []string{"VOID"}, [][]any{{""}}, origin))
 					originLive = false
+					if err := bConn.Close(); err != nil {
+						t.Fatal(err)
+					}
 					databaseDropClose(t, bDB, bRaw)
 				})
 			}
