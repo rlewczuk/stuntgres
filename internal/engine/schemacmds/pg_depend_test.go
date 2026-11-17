@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/tablecmds"
+	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/sqltype"
 )
 
@@ -374,7 +375,7 @@ func TestPGDependDomainCheckDependencies(t *testing.T) {
 	assertEdges(before, true)
 	stage := e.BeginCatalogStage(before)
 	defer e.DiscardCatalogStage(stage)
-	if err := (tablecmds.TypeHost{tablecmds.TableHost{core.DDLHost{CatalogStage: stage}}}).RemoveDomainCheck(domain, check.OID); err != nil {
+	if err := (typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{CatalogStage: stage}}}).RemoveDomainCheck(domain, check.OID); err != nil {
 		t.Fatal(err)
 	}
 	domainUnitPublish(t, e, stage)

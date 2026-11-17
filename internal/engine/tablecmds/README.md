@@ -43,8 +43,8 @@ Partition roots own metadata, not invented physical heaps.
 
 ## Hosts
 
-`TableHost`, `AlterHost` and `TypeHost` embed core's DDLHost over
-`{E, Op, CatalogStage}` and carry compile-time assertions. Their lower-package
+`TableHost` and `AlterHost` embed core's DDLHost over `{E, Op, CatalogStage}` and carry compile-time assertions. `TableHost` is the shared base of the family hosts: `typecmds.TypeHost` and `viewcmds.ViewHost` embed it, and the index, partition and FDW decisions use it directly.
+Their lower-package
 methods run under caller-owned Engine.Mu without waiting or reacquiring it.
 Families build the host they own; pre-stage decisions do not borrow a stale stage.
 

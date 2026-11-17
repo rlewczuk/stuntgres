@@ -1,4 +1,4 @@
-package tablecmds
+package typecmds
 
 import (
 	"fmt"
@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/table"
+	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -22,12 +23,12 @@ import (
 // decisions: the typedef.StageHost methods beyond what TableHost provides
 // (ddl.TypeStaging, row types, type resolution) and the shared DDLHost.
 type TypeHost struct {
-	TableHost
+	tablecmds.TableHost
 }
 
 // NewTypeHost returns the type family host of one statement; see NewTableHost.
 func NewTypeHost(e *core.Engine, op *session.Operation, stage *core.CatalogStage) TypeHost {
-	return TypeHost{NewTableHost(e, op, stage)}
+	return TypeHost{tablecmds.NewTableHost(e, op, stage)}
 }
 
 var _ typedef.StageHost = TypeHost{}

@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/storage"
-	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -56,7 +55,7 @@ func ExecuteEnumDDL(e *core.Engine, scope *core.StatementScope, stmt parser.Stat
 	changes := scope.PendingCatalog().Clone()
 	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	defer e.DiscardCatalogStage(stage)
-	host := tablecmds.NewTypeHost(e, op, stage)
+	host := NewTypeHost(e, op, stage)
 	var created ids.ObjectRef
 	if create, ok := stmt.(*parser.CreateEnum); ok {
 		if err := typedef.StageCreateEnumLocked(host, auth, create); err != nil {

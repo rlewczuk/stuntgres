@@ -18,6 +18,7 @@ import (
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/subscription"
 	"stuntgres/internal/engine/tablecmds"
+	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -317,7 +318,7 @@ func prepareCollationCreateLocked(e *core.Engine, op *session.Operation, stmt *p
 		return nil, typedef.CollationCreatePlan{}, err
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
-	plan, err := typedef.PrepareCreateCollationLocked(tablecmds.NewTypeHost(e, op, stage), auth, stmt)
+	plan, err := typedef.PrepareCreateCollationLocked(typecmds.NewTypeHost(e, op, stage), auth, stmt)
 	return stage, plan, err
 }
 
@@ -341,7 +342,7 @@ func completeCollationCreateLocked(e *core.Engine, op *session.Operation, prepar
 		e.DiscardCatalogStage(prepared)
 	}
 	stage.AuthorizeLocked(auth, op.Session)
-	host := tablecmds.NewTypeHost(e, op, stage)
+	host := typecmds.NewTypeHost(e, op, stage)
 	err = typedef.StagePreparedCollationLocked(host, auth, plan)
 	return stage, err
 }
@@ -386,7 +387,7 @@ func stageSchemaLocked(e *core.Engine, op *session.Operation, stmt parser.Statem
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
 	host := core.DDLHost{E: e, Op: op, CatalogStage: stage}
-	typeHost, routineHost, schemaHost := tablecmds.TypeHost{tablecmds.TableHost{host}}, RoutineHost{host}, SchemaHost{host}
+	typeHost, routineHost, schemaHost := typecmds.TypeHost{tablecmds.TableHost{host}}, RoutineHost{host}, SchemaHost{host}
 	switch s := stmt.(type) {
 	case *parser.AlterStatisticsRename:
 		if err = schemadef.StageRenameStatistics(schemaHost, auth, s); err != nil {

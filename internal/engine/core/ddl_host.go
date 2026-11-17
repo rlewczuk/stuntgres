@@ -25,7 +25,7 @@ import (
 // families with no arrow between them share (AddDomainBase, RemoveObject,
 // RelationDiagnostic, ResolveRelation, SelectFunction). Each family host
 // embeds it, so every host has this {E, Op, CatalogStage} layout:
-// TableHost (table_host.go), TypeHost (typedef_host.go), ViewHost
+// TableHost (table_host.go), TypeHost (typecmds/type_host.go), ViewHost
 // (view_host.go), RoutineHost (routine_host.go), RoleHost (role_host.go)
 // and SchemaHost (schema_host.go). Family code builds its own host.
 // Staging enters and returns under Engine.Mu and holds the engine, operation

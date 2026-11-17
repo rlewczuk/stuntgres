@@ -5,8 +5,8 @@ Type/domain evolution and native typed replay orchestration. `typedef` and
 
 ## Layering
 
-Imports core, tablecmds' shared type/table hosts and decision packages, never the
-root. Viewcmds reuses the declared domain replay seam. Schema-level creation and
+Imports core, tablecmds (its `TableHost` and shared continuations) and decision packages, never the root. It owns `TypeHost`, the family host of the type, domain, collation and conversion decisions; schemacmds builds it for the schema-level type statements it dispatches.
+Viewcmds reuses the declared domain replay seam. Schema-level creation and
 identity utilities dispatched through schemacmds stay with that family.
 
 ## Entry points

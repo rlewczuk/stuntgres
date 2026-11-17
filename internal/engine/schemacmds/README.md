@@ -6,7 +6,7 @@ stages and lock/callback windows, not a separate transaction path.
 
 ## Layering
 
-Imports core, tablecmds' shared family hosts and decision packages, never the root.
+Imports core, tablecmds' shared family hosts, typecmds' `TypeHost` and decision packages, never the root.
 Composition dispatches here. Core retains authorization capture, stage lifecycle,
 statement lock admission, dependency controllers and final installation.
 

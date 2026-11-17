@@ -21,6 +21,7 @@ import (
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
+	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -134,7 +135,7 @@ func TestConversionDefaultLookupExecuteACL(t *testing.T) {
 		stage = e.BeginCatalogStage(auth.Catalog)
 		before := auth.Catalog.State()
 		e.Mu.Lock()
-		err = typedef.StageCreateConversionLocked(tablecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, create)
+		err = typedef.StageCreateConversionLocked(typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, create)
 		e.Mu.Unlock()
 		var diagnostic *sqlstate.Error
 		if !errors.As(err, &diagnostic) || diagnostic.Code != "42501" || diagnostic.Message != "permission denied for function pg_catalog.utf8_to_iso8859_1" {
@@ -156,7 +157,7 @@ func TestConversionDefaultLookupExecuteACL(t *testing.T) {
 		auth.State.CurrentUser = actor
 		stage = e.BeginCatalogStage(auth.Catalog)
 		e.Mu.Lock()
-		err = typedef.StageCreateConversionLocked(tablecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, create)
+		err = typedef.StageCreateConversionLocked(typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}, auth, create)
 		e.Mu.Unlock()
 		if err != nil {
 			t.Fatal("restored real handler grant did not recover CREATE", err)

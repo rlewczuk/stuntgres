@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/schemadef"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/tablecmds"
+	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -63,7 +64,7 @@ func stageExtensionSchemaLocked(h *extensionHost, old *catalog.Extension, target
 	}
 	moved := make(map[ids.ObjectAddress]bool)
 	routines := RoutineHost{base}
-	types := tablecmds.TypeHost{tablecmds.TableHost{base}}
+	types := typecmds.TypeHost{tablecmds.TableHost{base}}
 	for _, a := range old.Members {
 		if err := h.Context().Err(); err != nil {
 			return err

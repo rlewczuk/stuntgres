@@ -19,6 +19,7 @@ import (
 	"stuntgres/internal/engine/schemacmds"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/tablecmds"
+	"stuntgres/internal/engine/typecmds"
 	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -38,7 +39,7 @@ func plUnitTypeStage(t *testing.T, e *core.Engine, op *session.Operation, q stri
 	}
 	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
-	host := tablecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}
+	host := typecmds.TypeHost{tablecmds.TableHost{core.DDLHost{E: e, Op: op, CatalogStage: stage}}}
 	switch s := syntax.(type) {
 	case *parser.CreateDomain:
 		err = typedef.StageCreateDomainLocked(host, auth, s, sqltype.InputEnvironment{}, sqltype.OutputEnvironment{})
