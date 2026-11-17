@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
+	"stuntgres/internal/engine/logical"
 	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
@@ -97,87 +98,7 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 	remoteSettled := false
 	var postgresCleanup []remote.PostgresCleanup
 	if len(writes) == 0 && len(deletes) == 0 && c == nil {
-		for {
-			notifications := e.prepareNotificationPublish(op.Session, actions, events)
-		emptyFence:
-			e.Mu.Lock()
-			if scope != nil {
-				if err := scope.validateSepgsqlObservations(e.Catalog.State); err != nil {
-					e.Mu.Unlock()
-					return err
-				}
-			}
-			if scope != nil {
-				if err := scope.validateInheritanceRelationshipsLocked(e); err != nil {
-					e.Mu.Unlock()
-					return err
-				}
-			}
-			op.Session.Mu.Lock()
-			err := PublishOperationLocked(e, op)
-			if err == nil && ref.Epoch() != e.Catalog.State.Epoch() {
-				err = ids.ErrCatalogReplaced
-			}
-			if err == nil {
-				err = e.catalogAuthorityPreflightLocked(authority, nil)
-			}
-			if err == nil {
-				err = e.twoPhasePublishPreflightLocked(op, phase)
-			}
-			if err == nil && op.DiscardRoleResetPending() {
-				err = session.ValidateRoleResetLocked(op.Session.Authorization, op.DiscardRoleReset, e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()))
-			}
-			if err == nil {
-				err = e.Visibility.SerializablePrecommitLocked(ref)
-			}
-			if err != nil {
-				op.Session.Mu.Unlock()
-				e.Mu.Unlock()
-				return err
-			}
-			if !e.notificationPublishUnchangedLocked(notifications) {
-				op.Session.Mu.Unlock()
-				e.Mu.Unlock()
-				if remoteSettled {
-					return catalog.Conflict{}
-				}
-				continue
-			}
-			if err := notificationPublishError(notifications); err != nil {
-				op.Session.Mu.Unlock()
-				e.Mu.Unlock()
-				return err
-			}
-			if phase == nil && !remoteSettled && foreignPending(session.TxOwnerOf(ref)) {
-				op.Session.Mu.Unlock()
-				e.Mu.Unlock()
-				if scope != nil {
-					if err := scope.finishForeignStatements(nil); err != nil {
-						return err
-					}
-				}
-				if err := commitForeign(session.TxOwnerOf(ref), op.Context(), ref); err != nil {
-					return err
-				}
-				remoteSettled = true
-				goto emptyFence
-			}
-			// Every replacement and veto precedes this first installation.
-			if phase != nil && phase.Preparing {
-				e.installTwoPhaseLocked(phase)
-			} else {
-				e.installNotificationPublishLocked(notifications)
-				e.Visibility.SerializableCommittedLocked(ref, e.Visibility.CommitSeq())
-				commit, _ := e.recordOriginCommitLocked(ref, op.Session)
-				e.recordLogicalCommitLocked(commit, phase, changes, c)
-				publishTransactionStats(e, op.Session, ref, phase, scope)
-				e.finishTwoPhaseLocked(phase)
-				op.FinishDiscardRoleResetLocked()
-			}
-			op.Session.Mu.Unlock()
-			e.Mu.Unlock()
-			return nil
-		}
+		return e.publishEmptyTransaction(op, ref, authority, phase, scope, actions, events, changes)
 	}
 	input, output := op.EffectiveSettings().Presentation()
 	if scope != nil {
@@ -823,6 +744,95 @@ func (e *Engine) publishTransaction(op *session.Operation, ref ids.TxRef, writes
 			scope.ReleaseReplacementRead()
 		}
 		return closePostgresCleanup(postgresCleanup)
+	}
+}
+
+// publishEmptyTransaction is publishTransaction for a transaction with no
+// private rows and no catalog journal: it publishes the queued
+// notifications, logical changes, origin progress, statistics and two-phase
+// state. Engine.Mu is not held on entry or on return.
+func (e *Engine) publishEmptyTransaction(op *session.Operation, ref ids.TxRef, authority *session.CatalogAuthority, phase *session.TwoPhasePublish, scope *StatementScope, actions []session.NotificationAction, events []session.Notification, changes []logical.Change) error {
+	remoteSettled := false
+	for {
+		notifications := e.prepareNotificationPublish(op.Session, actions, events)
+	emptyFence:
+		e.Mu.Lock()
+		if scope != nil {
+			if err := scope.validateSepgsqlObservations(e.Catalog.State); err != nil {
+				e.Mu.Unlock()
+				return err
+			}
+		}
+		if scope != nil {
+			if err := scope.validateInheritanceRelationshipsLocked(e); err != nil {
+				e.Mu.Unlock()
+				return err
+			}
+		}
+		op.Session.Mu.Lock()
+		err := PublishOperationLocked(e, op)
+		if err == nil && ref.Epoch() != e.Catalog.State.Epoch() {
+			err = ids.ErrCatalogReplaced
+		}
+		if err == nil {
+			err = e.catalogAuthorityPreflightLocked(authority, nil)
+		}
+		if err == nil {
+			err = e.twoPhasePublishPreflightLocked(op, phase)
+		}
+		if err == nil && op.DiscardRoleResetPending() {
+			err = session.ValidateRoleResetLocked(op.Session.Authorization, op.DiscardRoleReset, e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()))
+		}
+		if err == nil {
+			err = e.Visibility.SerializablePrecommitLocked(ref)
+		}
+		if err != nil {
+			op.Session.Mu.Unlock()
+			e.Mu.Unlock()
+			return err
+		}
+		if !e.notificationPublishUnchangedLocked(notifications) {
+			op.Session.Mu.Unlock()
+			e.Mu.Unlock()
+			if remoteSettled {
+				return catalog.Conflict{}
+			}
+			continue
+		}
+		if err := notificationPublishError(notifications); err != nil {
+			op.Session.Mu.Unlock()
+			e.Mu.Unlock()
+			return err
+		}
+		if phase == nil && !remoteSettled && foreignPending(session.TxOwnerOf(ref)) {
+			op.Session.Mu.Unlock()
+			e.Mu.Unlock()
+			if scope != nil {
+				if err := scope.finishForeignStatements(nil); err != nil {
+					return err
+				}
+			}
+			if err := commitForeign(session.TxOwnerOf(ref), op.Context(), ref); err != nil {
+				return err
+			}
+			remoteSettled = true
+			goto emptyFence
+		}
+		// Every replacement and veto precedes this first installation.
+		if phase != nil && phase.Preparing {
+			e.installTwoPhaseLocked(phase)
+		} else {
+			e.installNotificationPublishLocked(notifications)
+			e.Visibility.SerializableCommittedLocked(ref, e.Visibility.CommitSeq())
+			commit, _ := e.recordOriginCommitLocked(ref, op.Session)
+			e.recordLogicalCommitLocked(commit, phase, changes, nil)
+			publishTransactionStats(e, op.Session, ref, phase, scope)
+			e.finishTwoPhaseLocked(phase)
+			op.FinishDiscardRoleResetLocked()
+		}
+		op.Session.Mu.Unlock()
+		e.Mu.Unlock()
+		return nil
 	}
 }
 
