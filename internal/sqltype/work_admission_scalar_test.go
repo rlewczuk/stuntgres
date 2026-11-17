@@ -57,12 +57,6 @@ func scalarAdmissionCases(t *testing.T) []struct {
 		{"encoding", workadmission.WorkEncodingConvert, func(ctx context.Context) (string, error) {
 			return ConvertBinaryEncoding(ctx, "\xe9", "LATIN1", "UTF8")
 		}, "é"},
-		{"bcrypt", workadmission.WorkPasswordBcrypt, func(ctx context.Context) (string, error) {
-			return pgcryptoBcrypt(ctx, "U*U", "$2a$05$CCCCCCCCCCCCCCCCCCCCC.")
-		}, "$2a$05$CCCCCCCCCCCCCCCCCCCCC.E5YPO9kmyuRGyh0XouQYb4YMJKvyOeW"},
-		{"sha", workadmission.WorkPasswordSHA, func(ctx context.Context) (string, error) {
-			return pgcryptoSHA(ctx, nil, "Hello world!", "$5$saltstring")
-		}, "$5$saltstring$5B8vYYiY.CVt1RlTTf8KbXBH3hsxY/GNooZaBBGWEc5"},
 	}
 }
 
@@ -191,12 +185,6 @@ func TestScalarWorkAdmissionNoWorkAndLazyPrecedence(t *testing.T) {
 	}
 	if _, err := ConvertBinaryEncoding(ctx, "abc", "INVALID", "UTF8"); err == nil || err == refused {
 		t.Fatal("encoding name precedence", err)
-	}
-	if _, err := pgcryptoBcrypt(ctx, "x", "$2a$03$......................"); err == nil || err == refused {
-		t.Fatal("bcrypt salt precedence", err)
-	}
-	if _, err := pgcryptoSHA(ctx, nil, "x", "$5$rounds=x$salt"); err == nil || err == refused {
-		t.Fatal("SHA setting precedence", err)
 	}
 	if _, err := binaryDigest(ctx, "sha256", d[Bytea], "abc"); err != nil {
 		t.Fatal("ordinary digest charged password admission", err)

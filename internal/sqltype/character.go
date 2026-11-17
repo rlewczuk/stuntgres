@@ -82,9 +82,9 @@ func ValidateTextInput(text string) error {
 	return nil
 }
 
-// validateTextBytes shares the public encoding diagnostic without converting
+// ValidateTextBytes shares the public encoding diagnostic without converting
 // invocation-owned decrypted bytes into an immutable string before validation.
-func validateTextBytes(ctx context.Context, data []byte) error {
+func ValidateTextBytes(ctx context.Context, data []byte) error {
 	for i := 0; i < len(data); {
 		if i&4095 < 4 {
 			if err := ctx.Err(); err != nil {

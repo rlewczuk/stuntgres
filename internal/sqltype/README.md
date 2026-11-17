@@ -15,6 +15,7 @@ Encoding and embedded time-zone provenance live in the
 Runtime behavior must not depend on host Unicode, codecs or time-zone data.
 The ISN hyphenation range tables are the data-only subpackage
 [isnranges](isnranges/README.md).
+The pgcrypto family lives in [pgcrypto](pgcrypto/README.md), which imports this package; `sqltype` never imports it.
 
 ## Descriptors, values and ownership
 

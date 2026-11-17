@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/sqltype/pgcrypto"
 )
 
 // PgpArmorHeaders owns no invocation state. Open evaluates only caller args;
@@ -137,7 +138,7 @@ func nextArmorHeader(ctx context.Context, cursor *expr.SourceCursor) (sqltype.Va
 		if err != nil {
 			return sqltype.Value{}, false, err
 		}
-		start, stop, err := sqltype.PgcryptoArmorHeaderRegion(ctx, text)
+		start, stop, err := pgcrypto.PgcryptoArmorHeaderRegion(ctx, text)
 		if err != nil {
 			return sqltype.Value{}, false, err
 		}

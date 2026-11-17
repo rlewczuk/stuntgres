@@ -5,13 +5,14 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/sqltype/pgcrypto"
 )
 
 // resolvePgcrypto selects the shared formal recipe. Unknown digest/HMAC inputs
 // prefer TEXT; an explicitly binary data/key selects the BYTEA overload.
 func resolvePgcrypto(name string, args []Argument, types interface {
 	Type(sqltype.ID) *sqltype.Descriptor
-}) (sqltype.PgcryptoSignature, resolution) {
+}) (pgcrypto.PgcryptoSignature, resolution) {
 	binary := false
 	if name == "digest" || name == "hmac" {
 		for i := range max(0, len(args)-1) {
@@ -20,7 +21,7 @@ func resolvePgcrypto(name string, args []Argument, types interface {
 			}
 		}
 	}
-	s, ok := sqltype.SelectPgcryptoSignature(name, len(args), binary)
+	s, ok := pgcrypto.SelectPgcryptoSignature(name, len(args), binary)
 	if !ok {
 		return s, Missing
 	}
@@ -48,7 +49,7 @@ func coercePgcrypto(b argumentCoercer, args []Argument, formals []sqltype.Usage)
 
 type Pgcrypto struct {
 	expr.Info
-	Plan sqltype.PgcryptoPlan
+	Plan pgcrypto.PgcryptoPlan
 	Args []expr.Expr
 }
 
@@ -92,7 +93,7 @@ func (e Pgcrypto) Eval(c expr.Context) (sqltype.Value, error) {
 		if !ok {
 			return sqltype.Value{}, fmt.Errorf("missing pgcrypto entropy context")
 		}
-		packet, err := sqltype.PgcryptoPGPEncrypt(ctx, call, source.FunctionPgcryptoEntropy)
+		packet, err := pgcrypto.PgcryptoPGPEncrypt(ctx, call, source.FunctionPgcryptoEntropy)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
@@ -174,7 +175,7 @@ func (e Pgcrypto) Eval(c expr.Context) (sqltype.Value, error) {
 		if err := ctx.Err(); err != nil {
 			return sqltype.Value{}, err
 		}
-		return sqltype.String(e.Usage.Type, sqltype.PgcryptoSalt(parameters, entropy)), nil
+		return sqltype.String(e.Usage.Type, pgcrypto.PgcryptoSalt(parameters, entropy)), nil
 	}
 	var notice func(sqlstate.Error)
 	if sink, ok := any(c).(interface{ FunctionPgcryptoNotice(sqlstate.Error) }); ok {
@@ -195,7 +196,7 @@ func newPgcrypto(info expr.Info, name string, args []expr.Expr) (Pgcrypto, error
 	for i, arg := range args {
 		usages[i] = arg.ResultUsage()
 	}
-	plan, err := sqltype.BindPgcrypto(name, info.Usage, usages[:len(args)]...)
+	plan, err := pgcrypto.BindPgcrypto(name, info.Usage, usages[:len(args)]...)
 	return Pgcrypto{Info: info, Plan: plan, Args: args}, err
 }
 

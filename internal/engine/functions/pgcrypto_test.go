@@ -9,6 +9,8 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
 	"testing"
+
+	"stuntgres/internal/sqltype/pgcrypto"
 )
 
 type pgcryptoUnitTypes map[sqltype.ID]*sqltype.Descriptor
@@ -93,7 +95,7 @@ func TestPgcryptoRawVectors(t *testing.T) {
 				}
 				usages = append(usages, text.Usage())
 				values = append(values, sqltype.String(text, vector.algorithm))
-				plan, err := sqltype.BindPgcrypto(test.name, binary.Usage(), usages...)
+				plan, err := pgcrypto.BindPgcrypto(test.name, binary.Usage(), usages...)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -161,7 +163,7 @@ func TestPgcryptoCancellation(t *testing.T) {
 		}
 		usages = append(usages, text.Usage())
 		values = append(values, sqltype.String(text, "sha512"))
-		plan, err := sqltype.BindPgcrypto(name, binary.Usage(), usages...)
+		plan, err := pgcrypto.BindPgcrypto(name, binary.Usage(), usages...)
 		if err != nil {
 			t.Fatal(err)
 		}

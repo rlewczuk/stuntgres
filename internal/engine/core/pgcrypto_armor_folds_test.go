@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/sqltype/pgcrypto"
 )
 
 // Conditional demand and ordinary installed-call preflight share the accepted
@@ -225,7 +226,7 @@ func TestPgcryptoArmorAcceptedOwner(t *testing.T) {
 		t.Fatal("retained installed declaration is not authentic", err)
 	}
 	reference := e.Catalog.Domain.Ref(view.Epoch(), routine.Address())
-	signature := sqltype.PgcryptoSignature{Inputs: [4]sqltype.ID{sqltype.Bytea}, Count: 1, Result: sqltype.Text, SQL: "17"}
+	signature := pgcrypto.PgcryptoSignature{Inputs: [4]sqltype.ID{sqltype.Bytea}, Count: 1, Result: sqltype.Text, SQL: "17"}
 	assertRecipe := func(call plan.InstalledCryptoExpr) plan.LiteralExpr {
 		t.Helper()
 		if call.Procedure != routine || call.Ref != reference || call.RoutineReference != routine || call.Plan.Name() != "armor" || call.Plan.Signature() != signature || len(call.Args) != 1 || call.Usage.Type.ID() != sqltype.Text || call.Properties().Volatility != expr.Immutable || call.Source == (expr.FoldSourceOccurrence{}) || call.Occurrence == 0 {

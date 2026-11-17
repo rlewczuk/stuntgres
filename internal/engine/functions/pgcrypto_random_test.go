@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
+	"stuntgres/internal/sqltype/pgcrypto"
 )
 
 type pgcryptoRandomContext struct {
@@ -241,7 +242,7 @@ func TestPgcryptoRandomBinding(t *testing.T) {
 		for i, id := range v.args {
 			args[i] = types[id].Usage()
 		}
-		_, err := sqltype.BindPgcrypto(v.name, types[v.result].Usage(), args...)
+		_, err := pgcrypto.BindPgcrypto(v.name, types[v.result].Usage(), args...)
 		if (err == nil) != v.valid {
 			t.Fatal(v, err)
 		}

@@ -56,7 +56,7 @@ func binaryDigest(ctx context.Context, name string, result *Descriptor, raw stri
 		return Value{}, fmt.Errorf("invalid binary digest")
 	}
 	var scratch [4096]byte
-	if err := writeHashString(ctx, digest, raw, &scratch, 0); err != nil {
+	if err := WriteHashString(ctx, digest, raw, &scratch, 0); err != nil {
 		return Value{}, err
 	}
 	var sum [sha512.Size]byte
@@ -75,7 +75,7 @@ func binaryDigest(ctx context.Context, name string, result *Descriptor, raw stri
 // Adapt immutable octets with bounded scratch shared by builtin and installed hashes.
 // class is invocation-local: only SHA-password derivation selects admission;
 // unrelated digest, HMAC and MD5 work passes zero and retains cancellation only.
-func writeHashString(ctx context.Context, digest hash.Hash, raw string, scratch *[4096]byte, class workadmission.Class) error {
+func WriteHashString(ctx context.Context, digest hash.Hash, raw string, scratch *[4096]byte, class workadmission.Class) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
