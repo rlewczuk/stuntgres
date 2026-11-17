@@ -12,8 +12,7 @@ engine pointer or state between calls. Runtime ownership stays in core.
 
 ## Dump
 
-The root's `Engine.Mu` capture window checks portability and typed ACL values,
-fills `Source`, and calls `Collect`. Nothing in Source is read after unlock.
+The root's `Engine.Mu` capture window checks portability and typed ACL values, fills `Source`, and calls `CaptureDump`, the only place a `Capture` is filled: it runs `Collect` and then captures statistics, auxiliary fork provenance and initial privileges. Nothing in Source is read after unlock.
 `Dump(ctx, capture, dst)` completes/sorts the owned capture, builds the script and
 writes it; callers do not reuse that capture afterwards.
 

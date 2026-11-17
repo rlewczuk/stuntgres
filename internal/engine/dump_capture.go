@@ -17,7 +17,7 @@ import (
 )
 
 // captureDumpLocked reads the catalog, roles, storage and sequence state Dump
-// needs and runs the Collect tables (control.Collect) over it. The caller
+// needs and hands it to control.CaptureDump. The caller
 // holds Engine.mu and releases it once on return.
 func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, error) {
 	if err := ctx.Err(); err != nil {
@@ -49,7 +49,7 @@ func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, e
 	if !foreignNamespacesCurrent(&e.Foreign, state) {
 		return nil, fmt.Errorf("stuntgres: dump cannot serialize a renamed or retired configured foreign namespace")
 	}
-	capture, err := control.Collect(ctx, control.Source{
+	return control.CaptureDump(ctx, control.Source{
 		Catalog:          catalogView,
 		OriginalCatalog:  originalCatalog,
 		OriginalRoles:    originalRoles,
@@ -65,31 +65,11 @@ func captureDumpLocked(e *core.Engine, ctx context.Context) (*control.Capture, e
 		Bootstrap:        e.RoleStore.Domain.Principal(authorization.BootstrapPrincipalID),
 		Foreign:          e.Foreign,
 		OriginProgress:   e.CopyReplicationOriginProgressLocked(),
+		RelationMetadata: e.Storage.RelationMetadata,
+		StatisticsCodec: func() storage.StatisticsSnapshotCodec {
+			return core.StatisticsSnapshotCodec(ctx, e, originalCatalog)
+		},
 	})
-	if err != nil {
-		return nil, err
-	}
-	capture.ExtendedStatistics, err = storage.CaptureExtendedStatisticsSnapshots(ctx, originalCatalog, e.Storage.RelationMetadata, core.StatisticsSnapshotCodec(ctx, e, originalCatalog))
-	if err != nil {
-		return nil, err
-	}
-	capture.AttributeStatistics, err = storage.CaptureAttributeStatisticsSnapshots(ctx, originalCatalog, e.Storage.RelationMetadata, core.StatisticsSnapshotCodec(ctx, e, originalCatalog))
-	if err != nil {
-		return nil, err
-	}
-	capture.RelationStatistics, err = storage.CaptureRelationStatisticsSnapshots(ctx, originalCatalog, e.Storage.RelationMetadata)
-	if err != nil {
-		return nil, err
-	}
-	capture.AuxiliaryForks, err = storage.CaptureAuxiliaryForkSnapshots(ctx, originalCatalog, e.Storage.Relations)
-	if err != nil {
-		return nil, err
-	}
-	capture.InitialPrivileges, err = control.CaptureInitialPrivileges(ctx, originalCatalog, originalRoles)
-	if err != nil {
-		return nil, err
-	}
-	return capture, nil
 }
 
 // foreignNamespacesCurrent reports whether every namespace the foreign

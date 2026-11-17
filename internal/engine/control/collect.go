@@ -22,7 +22,7 @@ import (
 
 // Source is what the Collect tables read: the capture's catalog and role
 // reads, the generation recipe plan, and locked engine state. The root fills
-// it under Engine.mu and calls Collect inside that window; it never outlives
+// it under Engine.mu and calls CaptureDump inside that window; it never outlives
 // the window.
 type Source struct {
 	// Catalog, OriginalCatalog, the two role reads, ConstraintReplay and
@@ -42,6 +42,43 @@ type Source struct {
 	Bootstrap      authorization.PrincipalRef
 	Foreign        fdw.Registry
 	OriginProgress map[ids.OID]uint64
+	// RelationMetadata is the engine's retained statistics by relation.
+	// StatisticsCodec builds the codec that renders their values; CaptureDump
+	// calls it once for each statistics kind that needs one.
+	RelationMetadata map[ids.ObjectAddress]*storage.RelationMetadata
+	StatisticsCodec  func() storage.StatisticsSnapshotCodec
+}
+
+// CaptureDump takes the dump capture: it runs Collect over source, then
+// captures the statistics snapshots, the auxiliary fork provenance and the
+// initial privileges inventory. The root calls it once, under Engine.mu;
+// nothing else fills a Capture.
+func CaptureDump(ctx context.Context, source Source) (*Capture, error) {
+	capture, err := Collect(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	capture.ExtendedStatistics, err = storage.CaptureExtendedStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata, source.StatisticsCodec())
+	if err != nil {
+		return nil, err
+	}
+	capture.AttributeStatistics, err = storage.CaptureAttributeStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata, source.StatisticsCodec())
+	if err != nil {
+		return nil, err
+	}
+	capture.RelationStatistics, err = storage.CaptureRelationStatisticsSnapshots(ctx, source.OriginalCatalog, source.RelationMetadata)
+	if err != nil {
+		return nil, err
+	}
+	capture.AuxiliaryForks, err = storage.CaptureAuxiliaryForkSnapshots(ctx, source.OriginalCatalog, source.Relations)
+	if err != nil {
+		return nil, err
+	}
+	capture.InitialPrivileges, err = CaptureInitialPrivileges(ctx, source.OriginalCatalog, source.OriginalRoles)
+	if err != nil {
+		return nil, err
+	}
+	return capture, nil
 }
 
 // dumpCollection is one Collect pass: the capture the collectors fill and
