@@ -18,7 +18,7 @@ func likeName(name string) bool {
 	return name == "~~" || name == "!~~" || name == "~~*" || name == "!~~*"
 }
 
-func LikeProperties(a, b expr.Expr) expr.Properties {
+func likeProperties(a, b expr.Expr) expr.Properties {
 	p, q := a.Properties(), b.Properties()
 	p.Volatility = max(p.Volatility, q.Volatility)
 	p.RowDependent = p.RowDependent || q.RowDependent
@@ -34,7 +34,7 @@ func (b *Binder) CollatedInfo(info expr.Info, inputs ...expr.Expr) (expr.Info, e
 }
 
 func (b *Binder) coercionInfo(info expr.Info, child expr.Expr) (expr.Info, error) {
-	info, err := CoercionInfo(b.BindingCatalog(), info, child)
+	info, err := coercionInfo(b.BindingCatalog(), info, child)
 	if err != nil {
 		return expr.Info{}, err
 	}
@@ -177,7 +177,7 @@ func bindLike(b functions.Binder, raw parser.OperatorExpr) (expr.Expr, error) {
 	if len(raw.Name.Parts) == 2 {
 		namespace = raw.Name.Parts[0].Text
 	}
-	info, err := b.BuiltinOperatorRoutineInfo(b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, LikeProperties(l, r)), operator, lhs.ID(), rhs.ID())
+	info, err := b.BuiltinOperatorRoutineInfo(b.Info(b.Type(sqltype.Bool).Usage(), raw.Pos, likeProperties(l, r)), operator, lhs.ID(), rhs.ID())
 	if err != nil {
 		return nil, err
 	}

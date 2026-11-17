@@ -92,8 +92,8 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 	}
 	// Every row of a relation shares its attrelid cell.
 	rejected := func(relation *catalog.Relation) bool {
-		return in.Keep.Rejects(AttributeRelationColumn, func() (sqltype.Value, error) {
-			return sqltype.OIDValue(source.Columns[AttributeRelationColumn].Usage.Type, uint32(relation.Address().ObjectID))
+		return in.Keep.Rejects(attributeRelationColumn, func() (sqltype.Value, error) {
+			return sqltype.OIDValue(source.Columns[attributeRelationColumn].Usage.Type, uint32(relation.Address().ObjectID))
 		})
 	}
 	count := 0

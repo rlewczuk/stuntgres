@@ -162,7 +162,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 						view, err = fixed.Apply(c.Context, test.Value, c.Input, c.Output)
 					}
 					if known && err == nil && !view.IsNull() && !condition.Value.IsNull() {
-						if err := AdmitCaseEquality(c, arm); err != nil {
+						if err := admitCaseEquality(c, arm); err != nil {
 							return nil, false, err
 						}
 						source := arm.Source

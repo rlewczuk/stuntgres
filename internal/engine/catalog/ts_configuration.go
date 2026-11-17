@@ -106,7 +106,7 @@ func (TSConfigurationProvider) Validate(v Read, raw Descriptor) error {
 	}
 	var previous int32
 	for _, m := range d.Mappings {
-		if m.TokenID <= previous || (parser.LexType == 3721 && int(m.TokenID) > len(TextParserTokens())) || len(m.Dictionaries) == 0 {
+		if m.TokenID <= previous || (parser.LexType == 3721 && int(m.TokenID) > len(textParserTokens())) || len(m.Dictionaries) == 0 {
 			return invalid()
 		}
 		previous = m.TokenID

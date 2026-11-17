@@ -59,7 +59,7 @@ const (
 	LikeGenerated
 	LikeIdentity
 	LikeIndexes
-	LikeStatistics
+	likeStatistics
 	LikeStorage
 	LikeAll = (1 << 9) - 1
 )

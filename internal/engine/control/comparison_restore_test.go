@@ -12,8 +12,8 @@ import (
 
 const (
 	comparisonBegin  = "-- " + ComparisonContextBegin + "\nSET search_path = pg_catalog;\n"
-	comparisonClose  = "-- " + ComparisonBindingEnd + "\nSET search_path = pg_catalog;\n"
-	comparisonFinish = "-- " + ComparisonContextEnd + "\nRESET search_path;\n"
+	comparisonClose  = "-- " + comparisonBindingEnd + "\nSET search_path = pg_catalog;\n"
+	comparisonFinish = "-- " + comparisonContextEnd + "\nRESET search_path;\n"
 )
 
 func comparisonBind(namespace string) string {
@@ -39,7 +39,7 @@ func emptyComparisonCatalog() catalog.Read { return catalog.NewRead(nil, catalog
 
 func wantInvalidComparison(t *testing.T, step string, err error) {
 	t.Helper()
-	if err == nil || err.Error() != InvalidComparisonContext().Error() {
+	if err == nil || err.Error() != invalidComparisonContext().Error() {
 		t.Fatalf("%s: got %v, want the invalid comparison context error", step, err)
 	}
 }
@@ -64,7 +64,7 @@ func TestComparisonRestorePairing(t *testing.T) {
 		"unpaired marker":         "CREATE TABLE public.t(v integer);\n-- " + ComparisonContextBegin + "\n",
 		"statement after marker":  "-- " + ComparisonContextBegin + "\nSELECT 1;\nSET search_path = pg_catalog;\n",
 		"two markers on one SET":  "-- " + ComparisonContextBegin + "\n" + comparisonClose,
-		"marker after its RESET":  "RESET search_path;\n-- " + ComparisonContextEnd + "\n",
+		"marker after its RESET":  "RESET search_path;\n-- " + comparisonContextEnd + "\n",
 		"malformed binding codec": "-- stuntgres:comparison-binding !!!\nSET search_path = pg_catalog, public;\n",
 	} {
 		t.Run(name, func(t *testing.T) {

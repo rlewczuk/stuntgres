@@ -62,7 +62,7 @@ func StageDDL(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.In
 		target.name = s.Name.Parts[0].Text
 	}
 	if s.Kind == "mapping" {
-		target.role, err = MappedRole(view, s.Role)
+		target.role, err = mappedRole(view, s.Role)
 		if err != nil {
 			if s.Action == "drop" && s.IfExists {
 				if diagnostic, ok := err.(*sqlstate.Error); ok && diagnostic.Code == "42704" {
@@ -81,7 +81,7 @@ func StageDDL(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sqltype.In
 			return nil, nil, err
 		}
 		if s.Action == "create" {
-			if err = MappingAuthority(view, auth, target.server, target.role); err != nil {
+			if err = mappingAuthority(view, auth, target.server, target.role); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -105,7 +105,7 @@ func stageDefinition(h table.Host, auth ddl.Authority, s *parser.ForeignDDL, tar
 	if s.Action == "create" && old != nil {
 		message := fmt.Sprintf(`%s "%s" already exists`, catalog.ForeignLabel(class), name)
 		if class == ids.ForeignMappingClassID {
-			message = MappingDiagnostic(view, role, server, true)
+			message = mappingDiagnostic(view, role, server, true)
 		}
 		if s.IfNotExists {
 			ddl.Notice(h, "42710", message+", skipping")
@@ -116,13 +116,13 @@ func stageDefinition(h table.Host, auth ddl.Authority, s *parser.ForeignDDL, tar
 	var err error
 	if s.Action == "alter" && old == nil {
 		if class == ids.ForeignMappingClassID {
-			return nil, nil, sqlstate.New("42704", MappingDiagnostic(view, role, server, false))
+			return nil, nil, sqlstate.New("42704", mappingDiagnostic(view, role, server, false))
 		}
 		_, err = Find(view.Catalog, class, name)
 		return nil, nil, err
 	}
 	if s.Action == "alter" && class == ids.ForeignMappingClassID {
-		if err = MappingAuthority(view, auth, server, role); err != nil {
+		if err = mappingAuthority(view, auth, server, role); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -202,7 +202,7 @@ func stageDefinition(h table.Host, auth ddl.Authority, s *parser.ForeignDDL, tar
 		return nil, nil, fmt.Errorf("stuntgres: missing foreign-data wrapper descriptor")
 	}
 	if old == nil || s.Options != nil {
-		next.Options, err = TransformOptions(next.Options, s.Options)
+		next.Options, err = transformOptions(next.Options, s.Options)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -77,7 +77,7 @@ func ObjectGrantSource(ctx context.Context, owner PrincipalRef, table, column AC
 	return source, available, nil
 }
 
-func ScopedACLGrantOptions(ctx context.Context, roles Read, acl ACLValue, owner, role PrincipalRef, mask Privileges) (Privileges, error) {
+func scopedACLGrantOptions(ctx context.Context, roles Read, acl ACLValue, owner, role PrincipalRef, mask Privileges) (Privileges, error) {
 	principals, err := roles.RoleClosure(ctx, role, true)
 	if err != nil {
 		return 0, err
@@ -96,7 +96,7 @@ func cascadeACLBits(ctx context.Context, roles Read, acl *ACLValue, owner, role 
 	if role == owner {
 		return nil
 	}
-	options, err := ScopedACLGrantOptions(ctx, roles, *acl, owner, role, lost)
+	options, err := scopedACLGrantOptions(ctx, roles, *acl, owner, role, lost)
 	if err != nil {
 		return err
 	}
@@ -141,7 +141,7 @@ func checkACLGrantCycle(ctx context.Context, roles Read, acl ACLValue, owner, so
 	if err := cascadeACLBits(ctx, roles, &candidate, owner, grantee.Role, removed); err != nil {
 		return err
 	}
-	options, err := ScopedACLGrantOptions(ctx, roles, candidate, owner, source, mask)
+	options, err := scopedACLGrantOptions(ctx, roles, candidate, owner, source, mask)
 	if err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func ChangeObjectACL(ctx context.Context, roles Read, old ACLValue, owner, sourc
 						return old, false, err
 					}
 				} else {
-					options, err := ScopedACLGrantOptions(ctx, roles, candidate, owner, grantee.Role, removed)
+					options, err := scopedACLGrantOptions(ctx, roles, candidate, owner, grantee.Role, removed)
 					if err != nil {
 						return old, false, err
 					}

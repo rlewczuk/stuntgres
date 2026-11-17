@@ -146,7 +146,7 @@ func admitRoutineBody(c *Context, node expr.Expr, outer *catalog.Procedure, cons
 			if activeInitialization {
 				_, _, err = recipeRoutineLifetime(&local, auth, dependencies, body, catalog.DefinitionDependency)
 			} else {
-				err = AdmitRecipeRoutineDescriptor(&local, auth, dependencies, body)
+				err = admitRecipeRoutineDescriptor(&local, auth, dependencies, body)
 			}
 		}
 		if err != nil {
@@ -159,7 +159,7 @@ func admitRoutineBody(c *Context, node expr.Expr, outer *catalog.Procedure, cons
 	return nil
 }
 
-func AdmitOverlapsPair(c *Context, e functions.DatetimeOverlaps, pair int) error {
+func admitOverlapsPair(c *Context, e functions.DatetimeOverlaps, pair int) error {
 	outer, err := routine.ExpressionRoutineDescriptor(e)
 	if err != nil || outer == nil {
 		return err
@@ -168,7 +168,7 @@ func AdmitOverlapsPair(c *Context, e functions.DatetimeOverlaps, pair int) error
 	if err != nil || !auth.Live() {
 		return err
 	}
-	if err = AdmitRecipeRoutineDescriptor(c, auth, dependencies, outer); err != nil {
+	if err = admitRecipeRoutineDescriptor(c, auth, dependencies, outer); err != nil {
 		return err
 	}
 	local := *c
@@ -183,7 +183,7 @@ func AdmitOverlapsPair(c *Context, e functions.DatetimeOverlaps, pair int) error
 		}
 		body, err := BodyRoutineDescriptor(&local, auth, dependencies, edge)
 		if err == nil {
-			err = AdmitRecipeRoutineDescriptor(&local, auth, dependencies, body)
+			err = admitRecipeRoutineDescriptor(&local, auth, dependencies, body)
 		}
 		return local.RoutineBodyContext.Annotate(err)
 	}

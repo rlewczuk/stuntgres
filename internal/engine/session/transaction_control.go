@@ -20,11 +20,11 @@ const (
 	ControlRefuse
 	// ControlWarn emits Warning and does nothing else.
 	ControlWarn
-	// ControlEnd emits Warning, if any, then commits or rolls back.
-	ControlEnd
-	// ControlPrepare emits Warning, if any, then prepares the block; an
+	// controlEnd emits Warning, if any, then commits or rolls back.
+	controlEnd
+	// controlPrepare emits Warning, if any, then prepares the block; an
 	// aborted block is rolled back instead.
-	ControlPrepare
+	controlPrepare
 	// ControlComplete commits or rolls back a prepared transaction.
 	ControlComplete
 )
@@ -53,9 +53,9 @@ func ClassifyControl(kind parser.TransactionControlKind, chain bool, state TxSta
 		case TxIdle:
 			return noTransactionStep(ControlWarn)
 		case TxImplicit:
-			return noTransactionStep(ControlPrepare)
+			return noTransactionStep(controlPrepare)
 		}
-		return ControlStep{Action: ControlPrepare}
+		return ControlStep{Action: controlPrepare}
 	case parser.KindCommitPrepared, parser.KindRollbackPrepared:
 		if state != TxIdle {
 			return ControlStep{Action: ControlRefuse, Err: sqlstate.New("25001", controlWord(kind)+" PREPARED cannot run inside a transaction block")}
@@ -70,13 +70,13 @@ func ClassifyControl(kind parser.TransactionControlKind, chain bool, state TxSta
 	case state == TxImplicit && chain:
 		return ControlStep{Action: ControlRefuse, Err: chainOutsideBlockError(kind)}
 	case state == TxImplicit:
-		return noTransactionStep(ControlEnd)
+		return noTransactionStep(controlEnd)
 	}
-	return ControlStep{Action: ControlEnd}
+	return ControlStep{Action: controlEnd}
 }
 
 func noTransactionStep(action ControlAction) ControlStep {
-	warning := NoTransactionWarning()
+	warning := noTransactionWarning()
 	return ControlStep{Action: action, Warning: &warning}
 }
 
@@ -121,8 +121,8 @@ func AbortedError() error {
 	return sqlstate.New("25P02", "current transaction is aborted, commands ignored until end of transaction block")
 }
 
-// NoTransactionWarning is the notice for an end control outside a block.
-func NoTransactionWarning() sqlstate.Error {
+// noTransactionWarning is the notice for an end control outside a block.
+func noTransactionWarning() sqlstate.Error {
 	return warningNotice("25P01", "there is no transaction in progress")
 }
 

@@ -18,7 +18,7 @@ func IdentityTypeOption(id sqltype.ID) (parser.SequenceOption, error) {
 	if id != sqltype.Int2 && id != sqltype.Int4 && id != sqltype.Int8 {
 		return parser.SequenceOption{}, OptionError("identity column type must be smallint, integer, or bigint")
 	}
-	_, _, name := TypeLimits(id)
+	_, _, name := typeLimits(id)
 	return parser.SequenceOption{Name: "as", Type: parser.TypeName{Name: name}}, nil
 }
 
@@ -94,7 +94,7 @@ func CheckIdentitySetOptions(options []parser.SequenceOption) error {
 
 // SerialOptions are the options of a serial column's sequence of type id.
 func SerialOptions(id sqltype.ID) (catalog.SequenceOptions, error) {
-	_, _, typeName := TypeLimits(id)
+	_, _, typeName := typeLimits(id)
 	options, _, err := BindOptions(nil, storage.SequenceGenerator{}, []parser.SequenceOption{{Name: "as", Type: parser.TypeName{Name: typeName}}})
 	return options, err
 }

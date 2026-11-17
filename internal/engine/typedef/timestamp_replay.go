@@ -68,5 +68,5 @@ func restoreExactTimestamp(env *DomainReplayEnv, u sqltype.Usage, text string) (
 	if canonical != text {
 		return bad()
 	}
-	return value, DomainReplayTimestampExact, nil
+	return value, domainReplayTimestampExact, nil
 }

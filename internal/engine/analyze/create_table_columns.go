@@ -135,7 +135,7 @@ func BindCreateColumnDeclaration(column *parser.Column, table string) (ColumnDec
 	return declaration, nil
 }
 
-func BindCreateColumnIndex(columns []catalog.Column) (map[string]int, error) {
+func bindCreateColumnIndex(columns []catalog.Column) (map[string]int, error) {
 	index := make(map[string]int, len(columns))
 	for i, c := range columns {
 		if _, exists := index[c.Name]; exists {
@@ -368,7 +368,7 @@ func TableLikeOptions(options []parser.LikeOption) LikeMask {
 		case "indexes":
 			bit = LikeIndexes
 		case "statistics":
-			bit = LikeStatistics
+			bit = likeStatistics
 		case "storage":
 			bit = LikeStorage
 		case "all":

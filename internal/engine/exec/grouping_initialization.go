@@ -42,5 +42,5 @@ func InitializeQueryEqualityRoutine(c *Context, ref ids.ObjectRef, original *cat
 			return err
 		}
 	}
-	return BeginDirectRoutineInitialization(&local, DirectRoutineInitializationSite{Routine: original, Reference: ref, Purpose: DirectGroupingEqual, Occurrence: source.Occurrence, ExpressionSource: source.Source})
+	return BeginDirectRoutineInitialization(&local, DirectRoutineInitializationSite{Routine: original, Reference: ref, Purpose: directGroupingEqual, Occurrence: source.Occurrence, ExpressionSource: source.Source})
 }

@@ -188,14 +188,14 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 				}
 			}
 		}
-		if rejects && !finalizesOrderedSet && !QueryHasMandatoryPhysicalFrontier(n.Child, state.Source) {
+		if rejects && !finalizesOrderedSet && !queryHasMandatoryPhysicalFrontier(n.Child, state.Source) {
 			// Only child-reachable consumed physical marks require the eager
 			// input frontier. Unrelated semantic context, identity-only manifests
 			// and unopened opaque CTE bodies do not demand this child.
 			source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
 			return Stage{Source: source, Columns: n.Schema()}, nil
 		}
-		if join, ok := n.Child.(*plan.JoinNode); ok && !QueryHasMandatoryPhysicalFrontier(n.Child, state.Source) {
+		if join, ok := n.Child.(*plan.JoinNode); ok && !queryHasMandatoryPhysicalFrontier(n.Child, state.Source) {
 			// A function right input always admits its predecessor rows
 			// first. Other inputs do so only in plain reads: locking and
 			// identity reads keep the post-join filter order.

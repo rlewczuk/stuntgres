@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const AbsencePrefix = "stuntgres-host-pair-absence-v1 "
+const absencePrefix = "stuntgres-host-pair-absence-v1 "
 
 // PairAbsence carries logical identity, never source numeric catalog addresses.
 type PairAbsence struct {
@@ -27,7 +27,7 @@ func (r PairAbsences) Comment() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "-- " + AbsencePrefix + base64.RawStdEncoding.EncodeToString(data) + "\n", nil
+	return "-- " + absencePrefix + base64.RawStdEncoding.EncodeToString(data) + "\n", nil
 }
 func (r PairAbsences) Validate() error {
 	seen := make(map[PairAbsence]bool, len(r.Pairs))
@@ -47,10 +47,10 @@ func DecodePairAbsences(comment string) (PairAbsences, bool, error) {
 	bad := func() (PairAbsences, bool, error) {
 		return PairAbsences{}, true, fmt.Errorf("stuntgres: malformed host pair absence record")
 	}
-	if !strings.HasPrefix(text, AbsencePrefix) {
+	if !strings.HasPrefix(text, absencePrefix) {
 		return bad()
 	}
-	data, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(text, AbsencePrefix))
+	data, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(text, absencePrefix))
 	if err != nil {
 		return bad()
 	}

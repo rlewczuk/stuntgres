@@ -60,7 +60,7 @@ func HandlerFor(catalog catalog.Read, wrapper *catalog.ForeignObject, restricted
 	return p.Foreign, nil
 }
 
-func ImportExpression(text string) (parser.Expr, error) {
+func importExpression(text string) (parser.Expr, error) {
 	statements, err := parser.Parse("SELECT (" + text + ")")
 	if err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func ImportExpression(text string) (parser.Expr, error) {
 	return selectStmt.Targets[0], nil
 }
 
-func ImportedOptions(options []catalog.ForeignOption) []parser.ForeignOption {
+func importedOptions(options []catalog.ForeignOption) []parser.ForeignOption {
 	out := make([]parser.ForeignOption, len(options))
 	for i, o := range options {
 		out[i] = parser.ForeignOption{Name: parser.Identifier{Text: o.Name}, Value: o.Value}
@@ -160,15 +160,15 @@ func ImportSelected(s *parser.ForeignDDL, name string) bool {
 // ImportedTable is the CREATE FOREIGN TABLE statement for one table
 // the importer returned, in the local schema on the statement's server.
 func ImportedTable(ctx context.Context, definition TableDefinition, s *parser.ForeignDDL) (*parser.ForeignDDL, error) {
-	name, err := FunctionName(catalog.ForeignFunctionName{Schema: s.LocalSchema.Text, Name: definition.Name})
+	name, err := functionName(catalog.ForeignFunctionName{Schema: s.LocalSchema.Text, Name: definition.Name})
 	if err != nil {
 		return nil, err
 	}
 	qualified := parser.ObjectName{Parts: []parser.Identifier{{Text: name.Schema}, {Text: name.Name}}}
 	table := &parser.CreateTable{Name: qualified, Persistence: parser.PersistencePermanent}
-	result := &parser.ForeignDDL{Action: "create", Kind: "table", Name: qualified, Table: table, Server: s.Server, Options: ImportedOptions(definition.Options), ColumnOptions: make(map[string][]parser.ForeignOption)}
+	result := &parser.ForeignDDL{Action: "create", Kind: "table", Name: qualified, Table: table, Server: s.Server, Options: importedOptions(definition.Options), ColumnOptions: make(map[string][]parser.ForeignOption)}
 	for _, column := range definition.Columns {
-		if _, err := FunctionName(catalog.ForeignFunctionName{Name: column.Name}); err != nil {
+		if _, err := functionName(catalog.ForeignFunctionName{Name: column.Name}); err != nil {
 			return nil, err
 		}
 		typ, err := parser.ParseTypeName(ctx, column.Type, nil)
@@ -180,24 +180,24 @@ func ImportedTable(ctx context.Context, definition TableDefinition, s *parser.Fo
 			c.Constraints = append(c.Constraints, parser.ColumnConstraint{NotNull: true})
 		}
 		if column.Default != "" {
-			expression, err := ImportExpression(column.Default)
+			expression, err := importExpression(column.Default)
 			if err != nil {
 				return nil, err
 			}
 			c.Constraints = append(c.Constraints, parser.ColumnConstraint{Default: expression})
 		}
 		if column.Check != "" {
-			expression, err := ImportExpression(column.Check)
+			expression, err := importExpression(column.Check)
 			if err != nil {
 				return nil, err
 			}
 			c.Constraints = append(c.Constraints, parser.ColumnConstraint{Check: &parser.CheckConstraint{Expression: expression}})
 		}
 		table.Elements = append(table.Elements, parser.TableElement{Column: c})
-		result.ColumnOptions[column.Name] = ImportedOptions(column.Options)
+		result.ColumnOptions[column.Name] = importedOptions(column.Options)
 	}
 	for _, check := range definition.Checks {
-		expression, err := ImportExpression(check)
+		expression, err := importExpression(check)
 		if err != nil {
 			return nil, err
 		}

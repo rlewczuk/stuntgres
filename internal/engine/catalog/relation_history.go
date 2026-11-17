@@ -9,7 +9,7 @@ import (
 
 // Visit only owned graph edges. An ordinary index's table is not its subclass
 // parent; attached indexes use the separate partitionParent identity.
-func VisitSubclassParents(child *Relation, visit func(ids.ObjectAddress) error) error {
+func visitSubclassParents(child *Relation, visit func(ids.ObjectAddress) error) error {
 	if child.Inheritance != nil {
 		for _, parent := range child.Inheritance.Parents {
 			if err := visit(parent.Relation); err != nil {
@@ -49,7 +49,7 @@ func NormalizeReplacementSubclassHistory(ctx context.Context, view Read) error {
 			child = &next
 			view.State().SetDescriptor(child.Address(), child)
 		}
-		if err := VisitSubclassParents(child, func(address ids.ObjectAddress) error {
+		if err := visitSubclassParents(child, func(address ids.ObjectAddress) error {
 			parent, ok := view.Relation(address)
 			if !ok {
 				return fmt.Errorf("stuntgres: invalid subclass parent")
@@ -104,7 +104,7 @@ func (c *Candidate) MarkSubclassHistoryLocked(revision func() (ids.DefinitionRev
 		if !ok {
 			continue
 		}
-		if err := VisitSubclassParents(child, func(address ids.ObjectAddress) error {
+		if err := visitSubclassParents(child, func(address ids.ObjectAddress) error {
 			descriptor, staged := c.Find(address)
 			if !staged {
 				descriptor = c.Base.Get(address)

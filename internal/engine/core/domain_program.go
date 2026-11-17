@@ -6,7 +6,7 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-type domainPhaseList []DomainCheckPhase
+type domainPhaseList []domainCheckPhase
 
 func (domainPhaseList) DomainCheckPhasesSlot() {}
 
@@ -19,14 +19,14 @@ func (phases domainPhaseList) RoutineInitialization(number ids.CommandIdentity, 
 	return exec.RoutineInitialization{}, false
 }
 
-// ProgramPhases returns the programme's phases. The list shares its backing
+// programPhases returns the programme's phases. The list shares its backing
 // array with the slot, so an indexed update is seen through the programme.
-func ProgramPhases(p exec.DomainCheckProgram) domainPhaseList {
+func programPhases(p exec.DomainCheckProgram) domainPhaseList {
 	phases, _ := p.Phases.(domainPhaseList)
 	return phases
 }
 
-type DomainCheckPhase struct {
+type domainCheckPhase struct {
 	Number          ids.CommandIdentity
 	Actor           authorization.PrincipalRef
 	Ri              bool
@@ -45,7 +45,7 @@ func (s *StatementScope) readmitPreparedPrograms(view AuthorizationView) error {
 	}
 	auth := RoutineAccessOf(view)
 	for _, programme := range s.Domains.PreparedChecks {
-		phases := ProgramPhases(programme)
+		phases := programPhases(programme)
 		for i := range phases {
 			if err := phases[i].Admission.Readmit(auth, exec.ConsumedGraphRevalidation); err != nil {
 				return err

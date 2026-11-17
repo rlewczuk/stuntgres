@@ -23,7 +23,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func TupleSQL(ctx context.Context, tuple []catalog.PartitionDatum) (string, error) {
+func tupleSQL(ctx context.Context, tuple []catalog.PartitionDatum) (string, error) {
 	var text strings.Builder
 	for i, datum := range tuple {
 		if i > 0 {
@@ -103,7 +103,7 @@ func StageCreate(h Host, auth ddl.Authority, s *parser.CreateTable, namespace id
 		}
 		ddl.RecordCommand(h.Stage(), tag, child.Address())
 	}
-	part, err := BindKeys(h, h.Recapture(auth, h.StageRead()), child, s.PartitionBy, input)
+	part, err := bindKeys(h, h.Recapture(auth, h.StageRead()), child, s.PartitionBy, input)
 	if err != nil {
 		return nil, err
 	}
@@ -372,9 +372,9 @@ func stageChild(h table.Host, auth ddl.Authority, parent *catalog.Relation, synt
 	return d, nil
 }
 
-// BindKeys binds the PARTITION BY keys of relation d; nil when raw is nil.
+// bindKeys binds the PARTITION BY keys of relation d; nil when raw is nil.
 // It runs with Engine.mu held and never waits.
-func BindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.PartitionKey, input sqltype.InputEnvironment) (*catalog.PartitionDefinition, error) {
+func bindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.PartitionKey, input sqltype.InputEnvironment) (*catalog.PartitionDefinition, error) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -401,7 +401,7 @@ func BindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 			key.Label = r.Column.Text
 			if _, generated := d.ColumnMeta.Generations[key.Attribute]; generated {
 				diagnostic := sqlstate.New("42P17", "cannot use generated column in partition key")
-				return nil, GeneratedError(diagnostic, r.Pos, key.Label)
+				return nil, generatedError(diagnostic, r.Pos, key.Label)
 			}
 		} else {
 			derived, uses, err := h.BindKeyExpression(auth, d, r.Expression, input)
@@ -416,7 +416,7 @@ func BindKeys(h Host, auth ddl.Authority, d *catalog.Relation, raw *parser.Parti
 			}
 			for _, slot := range uses {
 				if _, generated := d.ColumnMeta.Generations[d.Attributes[slot]]; generated {
-					return nil, GeneratedError(sqlstate.New("42P17", "cannot use generated column in partition key"), r.Pos, d.Columns[slot].Name)
+					return nil, generatedError(sqlstate.New("42P17", "cannot use generated column in partition key"), r.Pos, d.Columns[slot].Name)
 				}
 			}
 			key.Derived = derived

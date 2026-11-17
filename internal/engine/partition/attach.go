@@ -18,7 +18,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func AttachKindError(d *catalog.Relation) error {
+func attachKindError(d *catalog.Relation) error {
 	kind := "relations"
 	switch d.RelationKind {
 	case catalog.TableRelation:
@@ -37,7 +37,7 @@ func AttachKindError(d *catalog.Relation) error {
 
 func AttachEligibility(view catalog.Read, parent, child *catalog.Relation) error {
 	if child.RelationKind != catalog.TableRelation && child.RelationKind != catalog.PartitionedRelation && child.RelationKind != catalog.ForeignRelation {
-		return AttachKindError(child)
+		return attachKindError(child)
 	}
 	for ancestor := parent; ancestor != nil; {
 		if ancestor.Address() == child.Address() {
@@ -187,7 +187,7 @@ type AttachScan struct {
 	Exclude bool
 }
 
-type AttachRowConstraint struct {
+type attachRowConstraint struct {
 	Parent  *catalog.Relation
 	Child   catalog.Relation
 	Layout  []int
@@ -264,7 +264,7 @@ func AttachFrontier(ctx context.Context, input sqltype.InputEnvironment, catalog
 // partitioned, then LIST/HASH attachment outside a Restore replay.
 func CheckAttachTarget(parent *catalog.Relation, replay bool) error {
 	if parent.Partition == nil {
-		return AttachKindError(parent)
+		return attachKindError(parent)
 	}
 	if parent.Partition.Strategy == parser.PartitionHash && !replay {
 		return sqlstate.New("0A000", "hash partition attachment is unsupported")
@@ -281,13 +281,13 @@ func CheckAttachTarget(parent *catalog.Relation, replay bool) error {
 // partition keys. It holds nothing and never waits.
 func ValidateAttachRows(ctx context.Context, evaluation *exec.Context, rows *visibility.View, view catalog.Read, parent *catalog.Relation, bound *catalog.PartitionMembership, jobs []AttachScan) error {
 	for _, job := range jobs {
-		constraints := make([]AttachRowConstraint, 0, 2)
+		constraints := make([]attachRowConstraint, 0, 2)
 		add := func(p *catalog.Relation, m *catalog.PartitionMembership) error {
 			layout, err := catalog.InheritanceQueryLayout(p, job.Leaf)
 			if err != nil {
 				return err
 			}
-			constraint := AttachRowConstraint{Parent: p, Child: catalog.Relation{Membership: m}, Layout: layout}
+			constraint := attachRowConstraint{Parent: p, Child: catalog.Relation{Membership: m}, Layout: layout}
 			if layout != nil {
 				constraint.Scratch = make([]sqltype.Value, len(layout))
 			}

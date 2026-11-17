@@ -31,14 +31,14 @@ func PrepareOwnDomainChecks(c *exec.Context, d *catalog.Type) error {
 		scope.ForeignKeyActionAuth.State.CurrentUser == auth.State.CurrentUser
 	c.DomainRI = ri
 	programme, exists := c.PreparedDomainChecks[d]
-	for _, phase := range ProgramPhases(programme) {
+	for _, phase := range programPhases(programme) {
 		if phase.Number == c.DomainPhase && phase.Actor == auth.State.CurrentUser && phase.Ri == ri {
 			return nil // Same initialized programme phase; never a per-row ACL lookup.
 		}
 	}
-	phase := DomainCheckPhase{Number: c.DomainPhase, Actor: auth.State.CurrentUser, Ri: ri}
+	phase := domainCheckPhase{Number: c.DomainPhase, Actor: auth.State.CurrentUser, Ri: ri}
 	if exists {
-		if err := ProgramPhases(programme)[0].Admission.Readmit(RoutineAccessOf(auth), exec.ConsumedGraphRevalidation); err != nil {
+		if err := programPhases(programme)[0].Admission.Readmit(RoutineAccessOf(auth), exec.ConsumedGraphRevalidation); err != nil {
 			return err
 		}
 	}
@@ -82,7 +82,7 @@ func PrepareOwnDomainChecks(c *exec.Context, d *catalog.Type) error {
 	if program := c.RoutineProgram; program != nil && scope == nil {
 		program.Include(&phase.Admission)
 	}
-	programme.Phases = append(ProgramPhases(programme), phase)
+	programme.Phases = append(programPhases(programme), phase)
 	if c.PreparedDomainChecks == nil {
 		c.PreparedDomainChecks = make(map[*catalog.Type]exec.DomainCheckProgram)
 	}

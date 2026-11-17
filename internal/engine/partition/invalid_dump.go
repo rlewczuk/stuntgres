@@ -343,7 +343,7 @@ func (r InvalidReplay) SQL(ctx context.Context, view catalog.Read, phase dump.Ph
 		bound := " DEFAULT"
 		if r.PromotionGap {
 			var err error
-			bound, err = ReplayPromotionBoundSQL(r.Table)
+			bound, err = replayPromotionBoundSQL(r.Table)
 			if err != nil {
 				return "", err
 			}

@@ -27,7 +27,7 @@ func TestBloomDumpIndexAuthority(t *testing.T) {
 		ConstraintReplay: &partition.ConstraintReplay{Occupied: make(map[ids.ObjectAddress]map[string]bool)},
 	}}
 	const definition = "CREATE INDEX bloom_index ON public.t USING bloom(i);\n"
-	index := OwnedStatement{Owner: "Owned 'role", SQL: definition}
+	index := ownedStatement{Owner: "Owned 'role", SQL: definition}
 	const restored = "SET SESSION AUTHORIZATION 'Owned ''role';\n"
 	want := "SET SESSION AUTHORIZATION DEFAULT;\n" + definition + restored
 	for _, priorOwner := range []string{"prior_owner", index.Owner} {

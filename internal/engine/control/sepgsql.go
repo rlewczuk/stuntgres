@@ -95,7 +95,7 @@ func ValidateSepgsqlRequirement(requirement *SepgsqlRequirement, policy *sepgsql
 	return nil
 }
 
-func CaptureSepgsqlRequirement(ctx context.Context, view catalog.Read) (SepgsqlRequirement, error) {
+func captureSepgsqlRequirement(ctx context.Context, view catalog.Read) (SepgsqlRequirement, error) {
 	policy := view.CatalogOwner().Sepgsql
 	out := SepgsqlRequirement{ID: policy.ID(), Version: policy.Version(), Database: view.MustDatabase(view.CatalogOwner().DatabaseAddress()).Name()}
 	if err := catalog.ValidateSecurityLabels(view); err != nil {

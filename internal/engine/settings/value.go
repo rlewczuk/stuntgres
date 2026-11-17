@@ -93,10 +93,10 @@ func (d Definition) Parse(input string) (Value, error) {
 			return v, errors.New("stuntgres: invalid UTF-8 or NUL setting")
 		}
 		if d.Name == "createrole_self_grant" {
-			return ParseCreateroleSelfGrant(input)
+			return parseCreateroleSelfGrant(input)
 		}
 		if d.Name == "restrict_nonsystem_relation_kind" {
-			return ParseRestrictedRelationKinds(input)
+			return parseRestrictedRelationKinds(input)
 		}
 		v.Text = input
 		if d.Name == "search_path" {

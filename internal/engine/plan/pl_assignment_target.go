@@ -8,15 +8,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// PLAssignmentProjectionError distinguishes an error produced by an actual
+// plAssignmentProjectionError distinguishes an error produced by an actual
 // set-projection row from ordinary scalar assignment execution.
-type PLAssignmentProjectionError struct{ Err error }
+type plAssignmentProjectionError struct{ Err error }
 
-func (e *PLAssignmentProjectionError) Error() string { return e.Err.Error() }
-func (e *PLAssignmentProjectionError) Unwrap() error { return e.Err }
+func (e *plAssignmentProjectionError) Error() string { return e.Err.Error() }
+func (e *plAssignmentProjectionError) Unwrap() error { return e.Err }
 
 // PLAssignmentProjection marks a set-projection row error for proc's formatter.
-func (*PLAssignmentProjectionError) PLAssignmentProjection() {}
+func (*plAssignmentProjectionError) PLAssignmentProjection() {}
 
 // PLAssignmentTargetExpr reconstructs one semantic assignment datum per query
 // output row. ProjectSet owns zero/many-row scheduling; this node never publishes
@@ -35,7 +35,7 @@ func (n PLAssignmentTargetExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 		current, err = n.Target.ApplyExpression(ctx, current, n.Child)
 	}
 	if err != nil && n.SetProjection {
-		return sqltype.Value{}, &PLAssignmentProjectionError{Err: err}
+		return sqltype.Value{}, &plAssignmentProjectionError{Err: err}
 	}
 	return current, err
 }

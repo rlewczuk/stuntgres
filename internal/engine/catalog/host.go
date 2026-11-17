@@ -59,7 +59,7 @@ func (d *Procedure) RoutineDefinition() *proc.Definition {
 	}
 	return d.SQL
 }
-func HostRuntimeInstalled(v Read, r *hostroutine.Runtime) bool {
+func hostRuntimeInstalled(v Read, r *hostroutine.Runtime) bool {
 	if v.CatalogOwner() == nil || r == nil {
 		return false
 	}
@@ -112,7 +112,7 @@ func hostRuntimeOf(d *Procedure) *hostroutine.Runtime {
 }
 func ValidateHostProcedure(v Read, d *Procedure) error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid host procedure authority") }
-	if d == nil || v.Get(d.Address()) != d || d.HostConversion != nil || d.SQL != nil || d.Builtin != nil || d.PLHandler != NoPLHandler || d.Foreign != nil || d.Origin != nil || d.Implementation != nil || d.Aggregate != nil || d.RangeConstructor != nil || d.AccessMethod != NoAccessMethod || d.Conversion.Name() != "" || len(d.Body) != 0 || d.SQLBody != nil || (d.RoutineKind != FunctionRoutine && d.RoutineKind != ProcedureRoutine) || !HostRuntimeInstalled(v, hostRuntimeOf(d)) {
+	if d == nil || v.Get(d.Address()) != d || d.HostConversion != nil || d.SQL != nil || d.Builtin != nil || d.PLHandler != NoPLHandler || d.Foreign != nil || d.Origin != nil || d.Implementation != nil || d.Aggregate != nil || d.RangeConstructor != nil || d.AccessMethod != NoAccessMethod || d.Conversion.Name() != "" || len(d.Body) != 0 || d.SQLBody != nil || (d.RoutineKind != FunctionRoutine && d.RoutineKind != ProcedureRoutine) || !hostRuntimeInstalled(v, hostRuntimeOf(d)) {
 		return invalid()
 	}
 	if d.Display.Language != GoRoutineLanguage {

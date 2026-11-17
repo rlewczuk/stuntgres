@@ -786,7 +786,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 	}
 	if _, loweredCast := original.(parser.CastExpr); loweredCast && d != nil && freezeSyntax {
 		if b.Stored.Syntax == nil {
-			b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 		}
 		b.Stored.Syntax[b.storedExpressionSyntaxKey(original)] = raw
 	}
@@ -873,7 +873,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			}
 			frozen := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: d.Name()}}}, Args: raw.Args, ArgNames: raw.ArgNames, Variadic: raw.Variadic, Pos: raw.Pos, StoredSQLRoutine: true}
 			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
 			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 		}
@@ -894,7 +894,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -910,7 +910,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -926,7 +926,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -943,7 +943,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			frozen := raw
 			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
 			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 		}
@@ -959,7 +959,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			frozen := raw
 			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
 			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 		}
@@ -979,7 +979,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -995,7 +995,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1011,7 +1011,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1027,7 +1027,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1043,7 +1043,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1060,7 +1060,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			frozen := raw
 			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
 			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 		}
@@ -1085,7 +1085,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1097,7 +1097,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1109,7 +1109,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1127,7 +1127,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1139,7 +1139,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1151,7 +1151,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1163,7 +1163,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1181,7 +1181,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1194,7 +1194,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			frozen := raw
 			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, "gin_enum_cmp"
 			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
 			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 		}
@@ -1213,7 +1213,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				frozen := raw
 				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 			}
@@ -1246,7 +1246,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 			frozen := raw
 			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
 			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
 			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 		}
@@ -1304,7 +1304,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				Args: raw.Args, ArgNames: raw.ArgNames, Variadic: raw.Variadic, Pos: raw.Pos, StoredSQLRoutine: true, ProcedureCall: raw.ProcedureCall,
 			}
 			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 			}
 			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 		}
@@ -1483,7 +1483,7 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 				}
 				lowered.Args = raw.Args
 				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 				}
 				b.Stored.Syntax[key] = lowered
 			}

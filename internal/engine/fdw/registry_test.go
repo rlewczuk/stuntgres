@@ -32,7 +32,7 @@ func TestDblinkConnectionReplay(t *testing.T) {
 		{`{"Kind":"dblink","Handler":{"Schema":"","Name":""},"Provider":"","Version":""}`, "dblink", "", ""},
 		{`{"Kind":"handler","Handler":{"Schema":"public","Name":"handler"},"Provider":"transport","Version":"1"}`, "handler", "transport", "1"},
 	} {
-		comment := ExternalReplayPrefix + base64.RawStdEncoding.EncodeToString([]byte(tc.payload))
+		comment := externalReplayPrefix + base64.RawStdEncoding.EncodeToString([]byte(tc.payload))
 		required, recognized, err := DecodeExternalRequirement(comment)
 		if err != nil || !recognized || required.Kind != tc.kind || required.Provider != tc.provider || required.Version != tc.version {
 			t.Fatal("canonical prerequisite rejected", required, recognized, err)
@@ -52,7 +52,7 @@ func TestDblinkConnectionReplay(t *testing.T) {
 		`{"Kind":"dblink","Kind":"dblink","Handler":{"Schema":"","Name":""},"Provider":"","Version":""}`,
 		` {"Kind":"dblink","Handler":{"Schema":"","Name":""},"Provider":"","Version":""}`,
 	} {
-		if _, recognized, err := DecodeExternalRequirement(ExternalReplayPrefix + base64.RawStdEncoding.EncodeToString([]byte(payload))); !recognized || err == nil {
+		if _, recognized, err := DecodeExternalRequirement(externalReplayPrefix + base64.RawStdEncoding.EncodeToString([]byte(payload))); !recognized || err == nil {
 			t.Fatal("malformed prerequisite admitted")
 		}
 	}

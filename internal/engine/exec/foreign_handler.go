@@ -34,13 +34,13 @@ func (s ForeignHandlerSelection) Methods(owner ForeignHandlerOwner) (catalog.For
 		return nil, err
 	}
 	defer body.Leave()
-	return ForeignHandlerMethods(s.Procedure)
+	return foreignHandlerMethods(s.Procedure)
 }
 
-// ForeignHandlerMethods is the native equivalent of the registered handler's
+// foreignHandlerMethods is the native equivalent of the registered handler's
 // returned FdwRoutine: its immutable registered method authority. It executes
 // inside the actual handler boundary, not around any provider method callback.
-func ForeignHandlerMethods(original *catalog.Procedure) (catalog.ForeignDataWrapper, error) {
+func foreignHandlerMethods(original *catalog.Procedure) (catalog.ForeignDataWrapper, error) {
 	if original == nil || original.Signature != catalog.ForeignHandlerSignature || original.Foreign == nil || original.Foreign.Wrapper == nil {
 		return nil, fmt.Errorf("stuntgres: invalid selected foreign handler")
 	}

@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// OwnedAggregateDependencies exposes aggregate-owned support/type edges,
+// ownedAggregateDependencies exposes aggregate-owned support/type edges,
 // deduplicated within this definition recording pass. Installed aggregates retain
 // these edges even when their support identities are lookup-only, not callable.
-func OwnedAggregateDependencies(d *Procedure) iter.Seq[ids.ObjectAddress] {
+func ownedAggregateDependencies(d *Procedure) iter.Seq[ids.ObjectAddress] {
 	return func(yield func(ids.ObjectAddress) bool) {
 		if d == nil || d.Aggregate == nil {
 			return
@@ -108,7 +108,7 @@ func VisitProcedureDeclarationDependencies(d *Procedure, yield func(ids.ObjectAd
 			}
 		}
 	}
-	for address := range OwnedAggregateDependencies(d) {
+	for address := range ownedAggregateDependencies(d) {
 		if !yield(address) {
 			return false
 		}
@@ -147,7 +147,7 @@ func VisitProcedureDefinitionDependencies(view, bodyView Read, d *Procedure, yie
 // SQLBody proof authentication independently of provider/default view.
 // False means callback termination or incomplete authenticated projection.
 func VisitProcedureCapturedDefinitionDependencies(view, bodyView Read, d *Procedure, yield func(ids.ObjectAddress) bool) bool {
-	if provider, ok := d.Implementation.(ProcedureDependencyProvider); ok {
+	if provider, ok := d.Implementation.(procedureDependencyProvider); ok {
 		if !provider.VisitProcedureDependencies(view, d, yield) {
 			return false
 		}

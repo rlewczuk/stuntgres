@@ -27,7 +27,7 @@ func TestQueryAliasesNameDistance(t *testing.T) {
 				key = append(key, int(r))
 			}
 			width := len(key) + 1
-			got := BoundedNameDistance(tc.candidate, key, make([]int, width), make([]int, width), tc.limit)
+			got := boundedNameDistance(tc.candidate, key, make([]int, width), make([]int, width), tc.limit)
 			if got != tc.want {
 				t.Fatal(got, tc.want)
 			}
@@ -44,7 +44,7 @@ func TestQueryAliasesSharedValuesDistance(t *testing.T) {
 		{"colümn1", `Perhaps you meant to reference the column "*VALUES*.column1".`},
 		{"no_such_column", ""},
 	} {
-		err := ValuesOrderColumnError([]catalog.Column{{Name: "column1"}}, tc.name, parser.Position{Offset: -1})
+		err := valuesOrderColumnError([]catalog.Column{{Name: "column1"}}, tc.name, parser.Position{Offset: -1})
 		var got *sqlstate.Error
 		want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42703", Message: `column "` + tc.name + `" does not exist`, Hint: tc.hint}
 		if !errors.As(err, &got) || *got != want {

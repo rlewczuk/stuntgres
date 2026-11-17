@@ -138,7 +138,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 				if _, fixed := plan.FixedCaseTest(arm.Test); fixed && RandomLiteralNull(expression.Test) {
 					continue
 				}
-				if err := AdmitCaseEquality(c, arm); err != nil {
+				if err := admitCaseEquality(c, arm); err != nil {
 					return err
 				}
 			}
@@ -198,7 +198,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 		if err := initializeRoutineExpression(c, auth, dependencies, captured, expr.InfoOf(node), 0); err != nil {
 			return err
 		}
-	} else if err := AdmitRecipeRoutineDescriptor(c, auth, dependencies, captured); err != nil {
+	} else if err := admitRecipeRoutineDescriptor(c, auth, dependencies, captured); err != nil {
 		return err
 	}
 	if c.ClosedEvaluation == nil && captured.Implementation == extension.StockIsn && captured.Display.Language == catalog.CRoutineLanguage {
@@ -265,7 +265,7 @@ func checkIntarrayNullRoutineLifetime(c *Context, auth RoutineAccess, dependenci
 	return err
 }
 
-func AdmitCaseEquality(c *Context, arm plan.CaseBranch) error {
+func admitCaseEquality(c *Context, arm plan.CaseBranch) error {
 	if arm.Routine == nil {
 		return nil
 	}
@@ -284,10 +284,10 @@ func AdmitCaseEquality(c *Context, arm plan.CaseBranch) error {
 	if arm.Routine.Strict && RandomLiteralNull(arm.Condition) {
 		return nil
 	}
-	return AdmitRecipeRoutineDescriptor(c, auth, dependencies, arm.Routine)
+	return admitRecipeRoutineDescriptor(c, auth, dependencies, arm.Routine)
 }
 
-func AdmitRecipeRoutineDescriptor(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure) error {
+func admitRecipeRoutineDescriptor(c *Context, auth RoutineAccess, dependencies []catalog.ExpressionDependency, captured *catalog.Procedure) error {
 	if err := CheckRecipeRoutineDescriptor(c, auth, dependencies, captured); err != nil {
 		return err
 	}

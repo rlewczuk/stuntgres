@@ -18,7 +18,7 @@ func ObjectSpelling(view catalog.Read, path []ids.ObjectAddress, class, id ids.O
 		return strconv.FormatUint(uint64(id), 10)
 	}
 	name := regclassIdentifier(d.Name())
-	if class == ids.NamespaceClassID || VisibleCollation(view, path, d) {
+	if class == ids.NamespaceClassID || visibleCollation(view, path, d) {
 		return name
 	}
 	return regclassIdentifier(view.Get(d.Namespace()).Name()) + "." + name

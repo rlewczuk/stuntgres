@@ -10,7 +10,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func TransformOptions(old []catalog.ForeignOption, changes []parser.ForeignOption) ([]catalog.ForeignOption, error) {
+func transformOptions(old []catalog.ForeignOption, changes []parser.ForeignOption) ([]catalog.ForeignOption, error) {
 	options := append([]catalog.ForeignOption{}, old...)
 	for _, change := range changes {
 		name := change.Name.Text

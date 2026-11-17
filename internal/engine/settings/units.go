@@ -14,17 +14,17 @@ func unitTable(u Unit) ([]unitEntry, float64, string) {
 	switch u {
 	case Bytes:
 		return memoryUnits, 1, "B"
-	case Kilobytes:
+	case kilobytes:
 		return memoryUnits, 1024, "kB"
-	case Megabytes:
+	case megabytes:
 		return memoryUnits, 1 << 20, "MB"
-	case Blocks8kB:
+	case blocks8kB:
 		return memoryUnits, 8192, "8kB"
 	case Milliseconds:
 		return timeUnits, 1000, "ms"
-	case Seconds:
+	case seconds:
 		return timeUnits, 1000000, "s"
-	case Minutes:
+	case minutes:
 		return timeUnits, 60000000, "min"
 	}
 	return nil, 1, ""
@@ -37,7 +37,7 @@ func baseUnitLabel(u Unit) string {
 	return ""
 }
 func unitHint(u Unit) string {
-	if u <= Megabytes || u == Blocks8kB {
+	if u <= megabytes || u == blocks8kB {
 		return `Valid units for this parameter are "B", "kB", "MB", "GB", and "TB".`
 	}
 	return `Valid units for this parameter are "us", "ms", "s", "min", "h", and "d".`

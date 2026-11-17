@@ -2,9 +2,9 @@ package catalog
 
 import "stuntgres/internal/engine/ids"
 
-// ExtensionMemberEligible classifies represented member descriptors without
+// extensionMemberEligible classifies represented member descriptors without
 // allocating a replacement or conferring command-specific ownership authority.
-func ExtensionMemberEligible(d Descriptor) bool {
+func extensionMemberEligible(d Descriptor) bool {
 	switch d := d.(type) {
 	case *Type, *Procedure, *Operator, *OperatorClass, *OperatorFamily, *TSParser, *TSTemplate, *TSDictionary, *TSConfiguration, *Namespace, *Relation, *Collation, *Conversion, *Language, *AccessMethod, *EventTrigger, *Cast:
 		return true

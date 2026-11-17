@@ -43,14 +43,14 @@ func TestNotificationQueueOrder(t *testing.T) {
 func TestNotificationQueueFilterAndScan(t *testing.T) {
 	channels := map[string]struct{}{"a": {}}
 	all := []Notification{event("a", "1"), event("a", "2")}
-	if got := FilterNotificationBatch(all, channels); &got[0] != &all[0] || len(got) != 2 {
+	if got := filterNotificationBatch(all, channels); &got[0] != &all[0] || len(got) != 2 {
 		t.Fatalf("matching batch was copied: %v", got)
 	}
-	if got := FilterNotificationBatch([]Notification{event("b", "x")}, channels); got != nil {
+	if got := filterNotificationBatch([]Notification{event("b", "x")}, channels); got != nil {
 		t.Fatalf("unmatched batch kept %v", got)
 	}
 	mixed := []Notification{event("b", "x"), event("a", "3")}
-	if got := FilterNotificationBatch(mixed, channels); len(got) != 1 || got[0].Payload != "3" || mixed[0].Payload != "x" {
+	if got := filterNotificationBatch(mixed, channels); len(got) != 1 || got[0].Payload != "3" || mixed[0].Payload != "x" {
 		t.Fatalf("mixed batch filtered to %v, source %v", got, mixed)
 	}
 	// Pending lists are newest-first; scanning delivers them oldest-first.

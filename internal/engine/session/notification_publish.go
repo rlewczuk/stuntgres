@@ -104,7 +104,7 @@ func (p *NotificationPublish) Prepare(actions []NotificationAction, events []Not
 				changed = true
 			} else {
 				if local {
-					ready := next.Ready.Append(FilterNotificationBatch(batch, next.Channels))
+					ready := next.Ready.Append(filterNotificationBatch(batch, next.Channels))
 					changed = changed || ready != next.Ready
 					next.Ready = ready
 				}

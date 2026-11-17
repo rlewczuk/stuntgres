@@ -65,14 +65,14 @@ func (e *Engine) initializeTemporarySourceLocked(scope *StatementScope, source *
 	}
 }
 
-func TemporaryDataTarget(auth AuthorizationView, b *analyze.Binding, stmt parser.Statement) bool {
+func temporaryDataTarget(auth AuthorizationView, b *analyze.Binding, stmt parser.Statement) bool {
 	switch stmt.(type) {
 	case *parser.Select:
 		if !parser.HasModifyingCTE(stmt) {
 			return false
 		}
 		for _, definition := range b.CTEs {
-			if mutation, ok := analyze.MutationBinding(definition); ok && !TemporaryDataTarget(auth, mutation, definition.Statement) {
+			if mutation, ok := analyze.MutationBinding(definition); ok && !temporaryDataTarget(auth, mutation, definition.Statement) {
 				return false
 			}
 		}

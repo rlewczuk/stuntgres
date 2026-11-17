@@ -109,7 +109,7 @@ func StorageDestination(node expr.Expr, target sqltype.Usage, pos parser.Positio
 // convert directly to the physical destination, without an intermediate relabel.
 func StorageCoercionInfo(view catalog.Read, info expr.Info, child expr.Expr) (expr.Info, error) {
 	if info.Usage.Type.IsDomain() && child.ResultUsage().Type != info.Usage.Type {
-		return CoercionInfo(view, info, child)
+		return coercionInfo(view, info, child)
 	}
 	return info, nil
 }
@@ -133,11 +133,11 @@ func likeCollation(a, b sqltype.Usage) (sqltype.CollationRef, bool) {
 	return sqltype.CollationRef{ID: 100, Derivation: sqltype.Default}, true
 }
 
-// CoercionInfo derives a coercion's collation from its child.
+// coercionInfo derives a coercion's collation from its child.
 // Coercion inherits its child's authority except CoerceToDomain to a declared
 // nondefault collation. Targeting coercions move top-level COLLATE wrappers
 // outside their domain boundary; nested explicit authority is replaced here.
-func CoercionInfo(view catalog.Read, info expr.Info, child expr.Expr) (expr.Info, error) {
+func coercionInfo(view catalog.Read, info expr.Info, child expr.Expr) (expr.Info, error) {
 	info.CollationExplicit = parser.Position{}
 	info.CollationConflict = false
 	info.CollationLeft, info.CollationRight, info.CollationConflictPos = sqltype.CollationRef{}, sqltype.CollationRef{}, parser.Position{}

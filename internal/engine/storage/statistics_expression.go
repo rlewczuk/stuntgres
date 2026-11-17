@@ -29,8 +29,8 @@ type ExtendedInput struct {
 type ExtendedCollector struct {
 	input        ExtendedInput
 	joint        *NDistinctCollector
-	dependencies *DependenciesCollector
-	mcv          *MCVCollector
+	dependencies *dependenciesCollector
+	mcv          *mcvCollector
 	preparer     *NDistinctCollector
 	expressions  []ProjectedStatisticsCollector
 	rows         uint64
@@ -43,7 +43,7 @@ func NewExtendedCollector(input ExtendedInput) (*ExtendedCollector, error) {
 	c := &ExtendedCollector{input: input}
 	var err error
 	if strings.ContainsAny(input.Definition.Selection.Kinds(), "dfm") {
-		c.preparer, err = newNDistinctCollector(NDistinctInput{Key: input.Key, Definition: input.Definition, Columns: input.Columns, Type: input.Type}, strings.Contains(input.Definition.Selection.Kinds(), "d"))
+		c.preparer, err = newNDistinctCollector(nDistinctInput{Key: input.Key, Definition: input.Definition, Columns: input.Columns, Type: input.Type}, strings.Contains(input.Definition.Selection.Kinds(), "d"))
 		if err != nil {
 			return nil, err
 		}

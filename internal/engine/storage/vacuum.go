@@ -118,10 +118,10 @@ func MaterializeVacuum(ctx context.Context, rows []RowVersion, ends *DeletionRoo
 	return c, ctx.Err()
 }
 
-// InspectRetainedVacuum borrows immutable committed predecessor headers. The
+// inspectRetainedVacuum borrows immutable committed predecessor headers. The
 // caller's existing conservative snapshot gate decides whether this complete
 // captured prefix may retire; statistics capture never invokes retirement.
-func InspectRetainedVacuum(ctx context.Context, root *HeapPredecessor, frontier ids.CommitSeq, retire bool) (*HeapPredecessor, int64, int64, error) {
+func inspectRetainedVacuum(ctx context.Context, root *HeapPredecessor, frontier ids.CommitSeq, retire bool) (*HeapPredecessor, int64, int64, error) {
 	var count int64
 	for prior := root; prior != nil; prior = prior.Next {
 		if err := ctx.Err(); err != nil {

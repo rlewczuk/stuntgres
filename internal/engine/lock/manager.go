@@ -73,9 +73,9 @@ const (
 	AdvisoryBigintResource
 	AdvisoryPairResource
 	CatalogACLResource
-	DefaultACLResource
+	defaultACLResource
 	RoleSettingResource
-	RepairedTupleResource
+	repairedTupleResource
 )
 
 // Row zero is the relation resource; ordinary logical rows use their stable
@@ -593,7 +593,7 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 		return nil, ids.ErrCatalogReplaced
 	}
 	advisory := ref.Kind == AdvisoryBigintResource || ref.Kind == AdvisoryPairResource
-	catalogACL := ref.Kind == CatalogACLResource || ref.Kind == DefaultACLResource
+	catalogACL := ref.Kind == CatalogACLResource || ref.Kind == defaultACLResource
 	roleSetting := ref.Kind == RoleSettingResource
 	databaseAdmission := t.persistent && m.databaseAdmissionResource(ref, mode)
 	if advisory {
@@ -609,11 +609,11 @@ func (m *Manager) startAcquire(ctx context.Context, t *Ticket, ref Resource, mod
 				return nil, ids.ErrCatalogReplaced
 			}
 		}
-	} else if t.persistent && !databaseAdmission || ref.Database != nil || !catalogACL && !roleSetting && ref.Kind != RepairedTupleResource && (ref.Kind != OrdinaryResource || ref.High != 0 || ref.Low != 0 || ref.DefaultClass != 0) || ref.RoleTuple && (catalogACL || roleSetting || ref.Address.ClassID != ids.RoleClassID) {
+	} else if t.persistent && !databaseAdmission || ref.Database != nil || !catalogACL && !roleSetting && ref.Kind != repairedTupleResource && (ref.Kind != OrdinaryResource || ref.High != 0 || ref.Low != 0 || ref.DefaultClass != 0) || ref.RoleTuple && (catalogACL || roleSetting || ref.Address.ClassID != ids.RoleClassID) {
 		m.mu.Unlock()
 		return nil, errors.New("stuntgres: invalid ordinary lock resource")
 	}
-	if ref.Kind == RepairedTupleResource {
+	if ref.Kind == repairedTupleResource {
 		if !validTupleResource(ref) || ref.Domain() != t.ref.Domain() || ref.Epoch != t.ref.Epoch() ||
 			mode != ForUpdate && mode != ForNoKeyUpdate && mode != ForKeyShare && mode != ForShare {
 			m.mu.Unlock()
@@ -885,7 +885,7 @@ func (m *Manager) Fence(domain *ids.Domain, epoch ids.CatalogEpoch) {
 		}
 		m.retireMultiXactsLocked(domain)
 		for ref, entry := range m.entries {
-			if (ref.Kind == OrdinaryResource || ref.Kind == RepairedTupleResource || ref.Kind == CatalogACLResource || ref.Kind == DefaultACLResource) && ref.Domain() == domain && ref.Epoch < epoch {
+			if (ref.Kind == OrdinaryResource || ref.Kind == repairedTupleResource || ref.Kind == CatalogACLResource || ref.Kind == defaultACLResource) && ref.Domain() == domain && ref.Epoch < epoch {
 				for _, request := range entry.pending {
 					if !request.terminal {
 						terminalRequest(request, ids.ErrCatalogReplaced, &notify)

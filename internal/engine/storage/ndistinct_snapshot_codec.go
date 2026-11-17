@@ -13,7 +13,7 @@ func EncodeExtendedStatisticsSnapshot(record ExtendedStatisticsSnapshot) (string
 	if err := record.Validate(); err != nil {
 		return "", err
 	}
-	return marker.Line(NDistinctSnapshotMarker, record)
+	return marker.Line(nDistinctSnapshotMarker, record)
 }
 
 // validateSnapshotJSON rejects duplicate keys and NULL at every nesting level,
@@ -64,7 +64,7 @@ func validateSnapshotJSON(d *json.Decoder) error {
 // The retained marker keeps existing column-only dump bytes unchanged.
 func DecodeExtendedStatisticsSnapshot(comment string) (ExtendedStatisticsSnapshot, bool, error) {
 	var record ExtendedStatisticsSnapshot
-	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-ndistinct-", NDistinctSnapshotMarker, false)
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-ndistinct-", nDistinctSnapshotMarker, false)
 	if !matched {
 		return record, false, nil
 	}

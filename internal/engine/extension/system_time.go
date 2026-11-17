@@ -14,7 +14,7 @@ import (
 // a SQL-callable C ABI: analysis obtains a checked logical sampling capability.
 type systemTimeProvider struct{ control catalog.ExtensionControl }
 
-var StockSystemTime = &systemTimeProvider{control: catalog.ExtensionControl{
+var stockSystemTime = &systemTimeProvider{control: catalog.ExtensionControl{
 	Version: "1.0", Superuser: true, Trusted: true, Relocatable: true,
 	Comment: new("TABLESAMPLE method which accepts time in milliseconds as a limit"),
 }}
@@ -30,7 +30,7 @@ func (p *systemTimeProvider) ValidateProcedure(v catalog.Read, procedure *catalo
 	return ValidateProcedureOrigin(v, procedure, p)
 }
 func (p *systemTimeProvider) validateRecipe(v catalog.Read, e *catalog.Extension) error {
-	if p != StockSystemTime || !currentManifest(v, e) || e.Name() != "tsm_system_time" || e.Version != "1.0" || len(e.Members) != 1 {
+	if p != stockSystemTime || !currentManifest(v, e) || e.Name() != "tsm_system_time" || e.Version != "1.0" || len(e.Members) != 1 {
 		return fmt.Errorf("stuntgres: invalid system_time manifest")
 	}
 	procedure, ok := v.Procedure(e.Members[0])

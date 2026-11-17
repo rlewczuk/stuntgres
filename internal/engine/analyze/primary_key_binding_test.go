@@ -72,7 +72,7 @@ func TestPrimaryKeyNotNullBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	index, err := BindCreateColumnIndex(columns)
+	index, err := bindCreateColumnIndex(columns)
 	if err != nil {
 		t.Fatal(err)
 	}

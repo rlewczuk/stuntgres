@@ -139,7 +139,7 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 		s.Owner.Mu.Lock()
 		readOnly := s.Op.EffectiveReadOnly()
 		s.Owner.Mu.Unlock()
-		if readOnly && !TemporaryDataTarget(auth, &b, syntax) {
+		if readOnly && !temporaryDataTarget(auth, &b, syntax) {
 			return 0, sqlstate.New("25006", "cannot execute COPY FROM in a read-only transaction")
 		}
 	} else if err = dml.CopyRelationKind(b.Relation, false); err != nil {

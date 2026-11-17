@@ -59,7 +59,7 @@ func VisibilityInquiry(view catalog.Read, relations, others []ids.ObjectAddress,
 	}
 	visible := false
 	if kind == functions.CollationVisibility {
-		visible = VisibleCollation(view, path, d)
+		visible = visibleCollation(view, path, d)
 	} else {
 		visible = NamedObjectVisible(view, path, d)
 	}

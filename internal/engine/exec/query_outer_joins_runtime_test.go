@@ -46,7 +46,7 @@ func TestQueryOuterJoinsLocalMarkFrontierManifest(t *testing.T) {
 	left := &plan.RowLockNode{Child: &plan.SourceNode{Occurrence: 0}, Marks: []plan.RowMark{{Mode: lock.ForUpdate}}, FirstMode: lock.ForUpdate}
 	for _, kind := range []parser.JoinKind{parser.JoinInner, parser.JoinLeft, parser.JoinRight, parser.JoinFull} {
 		join := &plan.JoinNode{Kind: kind, Left: left, Right: &plan.SourceNode{Occurrence: 1}}
-		marks := PendingQueryMarks(join, inputs, nil)
+		marks := pendingQueryMarks(join, inputs, nil)
 		want := 0
 		if kind == parser.JoinInner {
 			want = 1

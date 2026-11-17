@@ -14,18 +14,18 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-const AttributeStatisticsSnapshotMarker = "stuntgres-attribute-statistics-v1"
+const attributeStatisticsSnapshotMarker = "stuntgres-attribute-statistics-v1"
 
-type AttributeStatisticsValueSnapshot struct {
+type attributeStatisticsValueSnapshot struct {
 	Usage      NDistinctUsageRecord     `json:"usage"`
 	Statistic  bool                     `json:"statistic"`
 	Dimensions []sqltype.ArrayDimension `json:"dimensions"`
 	Elements   []json.RawMessage        `json:"elements"`
 }
-type AttributeStatisticsSlotSnapshot struct {
+type attributeStatisticsSlotSnapshot struct {
 	Kind    int16                             `json:"kind"`
-	Values  *AttributeStatisticsValueSnapshot `json:"values,omitempty"`
-	Numbers *AttributeStatisticsValueSnapshot `json:"numbers,omitempty"`
+	Values  *attributeStatisticsValueSnapshot `json:"values,omitempty"`
+	Numbers *attributeStatisticsValueSnapshot `json:"numbers,omitempty"`
 }
 type AttributeStatisticsSnapshot struct {
 	Schema, Relation, Column       string
@@ -37,12 +37,12 @@ type AttributeStatisticsSnapshot struct {
 	DistinctKnown                  bool
 	DistinctOverride               uint64
 	AverageWidth                   int32
-	MCV                            []StatisticsMCVSnapshot
+	MCV                            []statisticsMCVSnapshot
 	Histogram                      []json.RawMessage
 	Imported                       bool
 	NullFractionSet, DistinctSet   bool
 	NullFraction, Distinct         uint32
-	Slots                          []AttributeStatisticsSlotSnapshot
+	Slots                          []attributeStatisticsSlotSnapshot
 }
 
 func (r AttributeStatisticsSnapshot) Validate() error {
@@ -64,7 +64,7 @@ func (r AttributeStatisticsSnapshot) Validate() error {
 		if values != (slot.Values != nil) || numbers != (slot.Numbers != nil) {
 			return invalid()
 		}
-		for _, v := range []*AttributeStatisticsValueSnapshot{slot.Values, slot.Numbers} {
+		for _, v := range []*attributeStatisticsValueSnapshot{slot.Values, slot.Numbers} {
 			if v != nil {
 				if v.Usage.TypeSchema == "" || v.Usage.TypeName == "" || len(v.Dimensions) != 1 || len(v.Elements) == 0 {
 					return invalid()
@@ -89,7 +89,7 @@ func (r AttributeStatisticsSnapshot) Validate() error {
 }
 func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read, metadata map[ids.ObjectAddress]*RelationMetadata, codec StatisticsSnapshotCodec) ([]AttributeStatisticsSnapshot, error) {
 	var records []AttributeStatisticsSnapshot
-	encode := func(v sqltype.Value) (*AttributeStatisticsValueSnapshot, error) {
+	encode := func(v sqltype.Value) (*attributeStatisticsValueSnapshot, error) {
 		if v.Type() == nil {
 			return nil, nil
 		}
@@ -97,7 +97,7 @@ func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 		if !statistic {
 			usage = v.Type().Element().Usage()
 		}
-		r := &AttributeStatisticsValueSnapshot{Usage: ndistinctUsageRecord(read, usage), Statistic: statistic, Dimensions: v.ArrayDimensions(), Elements: make([]json.RawMessage, v.ArrayLen())}
+		r := &attributeStatisticsValueSnapshot{Usage: ndistinctUsageRecord(read, usage), Statistic: statistic, Dimensions: v.ArrayDimensions(), Elements: make([]json.RawMessage, v.ArrayLen())}
 		for i := range r.Elements {
 			raw, err := codec.Encode(usage, v.ArrayElement(i))
 			if err != nil {
@@ -131,14 +131,14 @@ func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 			if fact.Hierarchy != nil && !StatisticsHierarchyCurrent(fact.Hierarchy, relation, read) {
 				continue
 			}
-			r := AttributeStatisticsSnapshot{Schema: ns.Name(), Relation: relation.Name(), Column: relation.Columns[slot].Name, Attribute: key.Attribute, Inherited: key.Inherited, Usage: ndistinctUsageRecord(read, fact.Usage), Rows: fact.Rows, NullCount: fact.NullCount, DistinctCount: fact.DistinctCount, DistinctKnown: fact.DistinctKnown, DistinctOverride: math.Float64bits(fact.DistinctOverride), AverageWidth: fact.AverageWidth, MCV: make([]StatisticsMCVSnapshot, len(fact.MCV)), Histogram: make([]json.RawMessage, len(fact.Histogram)), Slots: []AttributeStatisticsSlotSnapshot{}}
+			r := AttributeStatisticsSnapshot{Schema: ns.Name(), Relation: relation.Name(), Column: relation.Columns[slot].Name, Attribute: key.Attribute, Inherited: key.Inherited, Usage: ndistinctUsageRecord(read, fact.Usage), Rows: fact.Rows, NullCount: fact.NullCount, DistinctCount: fact.DistinctCount, DistinctKnown: fact.DistinctKnown, DistinctOverride: math.Float64bits(fact.DistinctOverride), AverageWidth: fact.AverageWidth, MCV: make([]statisticsMCVSnapshot, len(fact.MCV)), Histogram: make([]json.RawMessage, len(fact.Histogram)), Slots: []attributeStatisticsSlotSnapshot{}}
 			r.Hierarchy = fact.Hierarchy != nil
 			for i, mcv := range fact.MCV {
 				raw, err := codec.Encode(fact.Usage, mcv.Value)
 				if err != nil {
 					return nil, err
 				}
-				r.MCV[i] = StatisticsMCVSnapshot{Value: raw, Count: mcv.Count}
+				r.MCV[i] = statisticsMCVSnapshot{Value: raw, Count: mcv.Count}
 			}
 			for i, v := range fact.Histogram {
 				raw, err := codec.Encode(fact.Usage, v)
@@ -164,7 +164,7 @@ func CaptureAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 					if err != nil {
 						return nil, err
 					}
-					r.Slots = append(r.Slots, AttributeStatisticsSlotSnapshot{Kind: slot.Kind, Values: values, Numbers: numbers})
+					r.Slots = append(r.Slots, attributeStatisticsSlotSnapshot{Kind: slot.Kind, Values: values, Numbers: numbers})
 				}
 			}
 			records = append(records, r)
@@ -200,7 +200,7 @@ func RestoreAttributeStatisticsSnapshots(ctx context.Context, read catalog.Read,
 		key     StatisticsKey
 	}
 	seen := make(map[identity]bool)
-	decode := func(r *AttributeStatisticsValueSnapshot) (sqltype.Value, error) {
+	decode := func(r *attributeStatisticsValueSnapshot) (sqltype.Value, error) {
 		if r == nil {
 			return sqltype.Value{}, nil
 		}
@@ -405,11 +405,11 @@ func EncodeAttributeStatisticsSnapshot(r AttributeStatisticsSnapshot) (string, e
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	return marker.Line(AttributeStatisticsSnapshotMarker, r)
+	return marker.Line(attributeStatisticsSnapshotMarker, r)
 }
 func DecodeAttributeStatisticsSnapshot(comment string) (AttributeStatisticsSnapshot, bool, error) {
 	var r AttributeStatisticsSnapshot
-	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-attribute-statistics-", AttributeStatisticsSnapshotMarker, false)
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-attribute-statistics-", attributeStatisticsSnapshotMarker, false)
 	if !matched {
 		return r, false, nil
 	}

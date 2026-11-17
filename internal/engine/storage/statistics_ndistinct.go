@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-type NDistinctInput struct {
+type nDistinctInput struct {
 	Key        ExtendedStatisticsKey
 	Definition *catalog.Statistics
 	Columns    []StatisticsColumn
@@ -31,17 +31,17 @@ type ndistinctSubset struct {
 // NDistinctCollector binds typed grouping once, and prepares each column once
 // per row. Subsets share that scratch; retained representatives own their keys.
 type NDistinctCollector struct {
-	input    NDistinctInput
+	input    nDistinctInput
 	grouping [8]sqltype.Grouping
 	subsets  []ndistinctSubset
 	rows     uint64
 }
 
-func NewNDistinctCollector(input NDistinctInput) (*NDistinctCollector, error) {
+func NewNDistinctCollector(input nDistinctInput) (*NDistinctCollector, error) {
 	return newNDistinctCollector(input, true)
 }
 
-func newNDistinctCollector(input NDistinctInput, subsets bool) (*NDistinctCollector, error) {
+func newNDistinctCollector(input nDistinctInput, subsets bool) (*NDistinctCollector, error) {
 	if input.Definition == nil || len(input.Columns) != input.Definition.Selection.DimensionLen() || input.Type == nil {
 		return nil, fmt.Errorf("invalid ndistinct layout")
 	}

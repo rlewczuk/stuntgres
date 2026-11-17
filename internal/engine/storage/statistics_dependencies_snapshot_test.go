@@ -7,7 +7,7 @@ import (
 )
 
 func TestStatisticsDependenciesSnapshot(t *testing.T) {
-	items := []DependencySnapshot{{Attributes: []int16{1, 3}, Degree: .25}, {Attributes: []int16{3, 1}, Degree: .5}}
+	items := []dependencySnapshot{{Attributes: []int16{1, 3}, Degree: .25}, {Attributes: []int16{3, 1}, Degree: .5}}
 	record := ExtendedStatisticsSnapshot{Schema: "public", Name: "s", RelationSchema: "public", RelationName: "t", Keys: []int32{1, 3}, Kinds: "f", Usages: []NDistinctUsageRecord{{TypeSchema: "pg_catalog", TypeName: "int4", Typmod: -1}, {TypeSchema: "pg_catalog", TypeName: "int4", Typmod: -1}}, Subsets: [][]int16{}, Counts: []uint64{}, Dependencies: &items}
 	encoded, err := EncodeExtendedStatisticsSnapshot(record)
 	if err != nil {
@@ -34,11 +34,11 @@ func TestStatisticsDependenciesSnapshot(t *testing.T) {
 		strings.Replace(string(raw), `"attributes":[3,1]`, `"attributes":[1,3]`, 1),
 		strings.Replace(string(raw), `"kinds":"f"`, `"kinds":"m"`, 1),
 	} {
-		if _, ok, err := DecodeExtendedStatisticsSnapshot(NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(text))); !ok || err == nil {
+		if _, ok, err := DecodeExtendedStatisticsSnapshot(nDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(text))); !ok || err == nil {
 			t.Fatal("accepted corrupt dependencies", text)
 		}
 	}
-	empty := []DependencySnapshot{}
+	empty := []dependencySnapshot{}
 	record.Dependencies = &empty
 	encoded, err = EncodeExtendedStatisticsSnapshot(record)
 	if err != nil {

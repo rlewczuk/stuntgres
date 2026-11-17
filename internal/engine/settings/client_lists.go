@@ -8,13 +8,13 @@ import (
 )
 
 func normalizeCreateroleSelfGrant(input string) (string, *sqlstate.Error, error) {
-	v, err := ParseCreateroleSelfGrant(input)
+	v, err := parseCreateroleSelfGrant(input)
 	return v.Text, nil, err
 }
 
-// ParseCreateroleSelfGrant preserves presentation while caching the options.
+// parseCreateroleSelfGrant preserves presentation while caching the options.
 // Validate the complete list before interpreting any keyword.
-func ParseCreateroleSelfGrant(input string) (Value, error) {
+func parseCreateroleSelfGrant(input string) (Value, error) {
 	items, err := ParseIdentifierList("createrole_self_grant", input)
 	if err != nil {
 		return Value{}, err
@@ -34,12 +34,12 @@ func ParseCreateroleSelfGrant(input string) (Value, error) {
 }
 
 func normalizeRestrictedRelationKind(input string) (string, *sqlstate.Error, error) {
-	v, err := ParseRestrictedRelationKinds(input)
+	v, err := parseRestrictedRelationKinds(input)
 	return v.Text, nil, err
 }
 
-// ParseRestrictedRelationKinds validates the entire list before decoding flags.
-func ParseRestrictedRelationKinds(input string) (Value, error) {
+// parseRestrictedRelationKinds validates the entire list before decoding flags.
+func parseRestrictedRelationKinds(input string) (Value, error) {
 	items, err := ParseIdentifierList("restrict_nonsystem_relation_kind", input)
 	if err != nil {
 		return Value{}, err

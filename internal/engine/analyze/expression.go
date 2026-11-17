@@ -55,8 +55,8 @@ type Binder struct {
 	plCallOutputs     []PLCallOutput
 	callOutputJumble  *statementCallJumble
 	plAssignmentQuery *parser.Select
-	normalizingSyntax map[StoredExpressionSyntaxKey]bool
-	wrappingSyntax    map[StoredExpressionSyntaxKey]bool
+	normalizingSyntax map[storedExpressionSyntaxKey]bool
+	wrappingSyntax    map[storedExpressionSyntaxKey]bool
 
 	Target         targetContext
 	Params         parameterState
@@ -233,7 +233,7 @@ func (b *Binder) column(raw parser.ColumnExpr) (node expr.Expr, err error) {
 				node, err = b.Bind(parser.ParameterExpr{Number: i + 1, Pos: raw.Pos}, ExpressionPolicy{})
 				if err == nil && b.Consumer.frozenDefinition {
 					if b.Stored.Syntax == nil {
-						b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+						b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 					}
 					b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = parser.ParameterExpr{Number: i + 1, Pos: raw.Pos}
 				}

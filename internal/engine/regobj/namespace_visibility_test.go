@@ -40,14 +40,14 @@ func TestVisibilityInquiryCollationSelection(t *testing.T) {
 	state.BindName(ids.NameKey{ClassID: ids.CollationClassID, Namespace: a, Name: "same"}, first.Address())
 	state.BindName(ids.NameKey{ClassID: ids.CollationClassID, Namespace: b, Name: "same"}, second.Address())
 	view := catalog.NewRead(nil, state)
-	if !VisibleCollation(view, []ids.ObjectAddress{a, b}, first) || VisibleCollation(view, []ids.ObjectAddress{a, b}, second) {
+	if !visibleCollation(view, []ids.ObjectAddress{a, b}, first) || visibleCollation(view, []ids.ObjectAddress{a, b}, second) {
 		t.Fatal("later exact beat earlier fallback")
 	}
 	first.Encoding = 8
-	if VisibleCollation(view, []ids.ObjectAddress{a, b}, first) || !VisibleCollation(view, []ids.ObjectAddress{a, b}, second) {
+	if visibleCollation(view, []ids.ObjectAddress{a, b}, first) || !visibleCollation(view, []ids.ObjectAddress{a, b}, second) {
 		t.Fatal("wrong encoding shadowed later usable candidate")
 	}
-	if VisibleCollation(view, []ids.ObjectAddress{a}, first) {
+	if visibleCollation(view, []ids.ObjectAddress{a}, first) {
 		t.Fatal("ineligible subject became visible")
 	}
 }

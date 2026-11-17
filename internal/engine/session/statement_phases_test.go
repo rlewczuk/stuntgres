@@ -97,7 +97,7 @@ func TestStatementPhases(t *testing.T) {
 	if err := ReadOnlyRefusal(analyze, true); err != nil {
 		t.Fatal("ANALYZE is permitted in read-only transactions", err)
 	}
-	if !StatementTraits(call).SnapshotStatement || !StatementTraits(call).ReplacementRead || StatementTraits(call).SnapshotTargetAdmission || StatementTraits(call).Describe != DescribeAnalyzed || StatementTraits(call).DescribeAfterSnapshot || !StatementTraits(call).PreparableBody || !StatementTraits(call).ProtocolPlanned || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
+	if !StatementTraits(call).SnapshotStatement || !StatementTraits(call).ReplacementRead || StatementTraits(call).SnapshotTargetAdmission || StatementTraits(call).Describe != describeAnalyzed || StatementTraits(call).DescribeAfterSnapshot || !StatementTraits(call).PreparableBody || !StatementTraits(call).ProtocolPlanned || ProtocolPlainSelect(call) || ProtocolHasRows(call, nil) || !StatementTraits(call).ReadOnlyExempt || StatementTraits(call).ModifyingTag() != "" {
 		t.Fatal("CALL phase classification")
 	}
 	if tag, counted, insert, ok := StatementTraits(call).Completion(TxIdle); tag != "CALL" || counted || insert || !ok {
@@ -126,9 +126,9 @@ func TestStatementPhases(t *testing.T) {
 		&parser.Vacuum{}:         DescribeOperation,
 		&parser.Analyze{}:        DescribeOperation,
 		&parser.AlterOwner{Kind: parser.AlterOwnerKindDomain}: DescribeOperation,
-		&parser.AlterOwner{Kind: parser.AlterOwnerKindTable}:  DescribeAnalyzed,
-		&parser.CreateTrigger{}:                               DescribeAnalyzed,
-		&parser.Select{}:                                      DescribeAnalyzed,
+		&parser.AlterOwner{Kind: parser.AlterOwnerKindTable}:  describeAnalyzed,
+		&parser.CreateTrigger{}:                               describeAnalyzed,
+		&parser.Select{}:                                      describeAnalyzed,
 	} {
 		if got := StatementTraits(stmt).Describe; got != want {
 			t.Fatalf("%T %+v: got %d", stmt, stmt, got)

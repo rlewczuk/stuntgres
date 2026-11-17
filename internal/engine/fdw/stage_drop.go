@@ -30,7 +30,7 @@ func stageDrop(h Host, auth ddl.Authority, s *parser.ForeignDDL, target stageTar
 		d, er := Find(view.Catalog, class, n.Parts[0].Text)
 		if er != nil {
 			if class == ids.ForeignMappingClassID {
-				message := MappingDiagnostic(view, target.role, target.server, false)
+				message := mappingDiagnostic(view, target.role, target.server, false)
 				if s.IfExists {
 					ddl.Notice(h, "00000", message+", skipping")
 					continue
@@ -47,7 +47,7 @@ func stageDrop(h Host, auth ddl.Authority, s *parser.ForeignDDL, target stageTar
 			if er = ddl.Check(h, auth, access.Requirement{Object: ObjectRef(view, d), OwnerOnly: true}); er != nil {
 				return nil, er
 			}
-		} else if er = MappingAuthority(view, auth, target.server, target.role); er != nil {
+		} else if er = mappingAuthority(view, auth, target.server, target.role); er != nil {
 			return nil, er
 		}
 		if er = h.SelectDropRoot(ObjectRef(view, d), false); er != nil {

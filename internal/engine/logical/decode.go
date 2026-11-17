@@ -49,13 +49,13 @@ func Decode(ctx context.Context, req Request) (Result, error) {
 	}
 	var stop uint64
 	if req.UptoLSN != 0 {
-		stop = start + Span
+		stop = start + span
 		if req.UptoLSN > stop {
-			stop = start + (req.UptoLSN-start+Span-1)/Span*Span
+			stop = start + (req.UptoLSN-start+span-1)/span*span
 		}
 	}
-	if req.UptoChanges < 0 && (stop == 0 || start+Span < stop) {
-		stop = start + Span
+	if req.UptoChanges < 0 && (stop == 0 || start+span < stop) {
+		stop = start + span
 	}
 	for _, r := range req.Records {
 		if r.LSN < start {
@@ -142,7 +142,7 @@ func (d *decoder) record(r Record) error {
 		}
 		if r.Txn.PrepareLSN < d.req.TwoPhaseAt {
 			prepared := *txn
-			prepared.FinalLSN, prepared.EndLSN, prepared.Time = r.Txn.PrepareLSN, r.Txn.PrepareLSN+Span, r.Txn.PrepareTime
+			prepared.FinalLSN, prepared.EndLSN, prepared.Time = r.Txn.PrepareLSN, r.Txn.PrepareLSN+span, r.Txn.PrepareTime
 			if err := d.replay(&prepared, true); err != nil {
 				return err
 			}

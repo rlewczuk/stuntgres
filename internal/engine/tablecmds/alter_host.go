@@ -65,8 +65,8 @@ func (h AlterHost) BindDefault(a ddl.Authority, relation *catalog.Relation, colu
 
 func (h AlterHost) BindGeneration(a ddl.Authority, relation *catalog.Relation, slot int, raw parser.Expr) (catalog.ColumnGeneration, error) {
 	auth := core.DDLAuthorityOf(a)
-	namespace := GenerationNamespace(h.E, auth, relation)
-	return BindGeneration(h.DDLHost, auth, relation, slot, raw, h.Scope.Input, &namespace)
+	namespace := generationNamespace(h.E, auth, relation)
+	return bindGeneration(h.DDLHost, auth, relation, slot, raw, h.Scope.Input, &namespace)
 }
 
 func (h AlterHost) RebindCheck(a ddl.Authority, relation *catalog.Relation, ref ids.ObjectRef, raw parser.Expr, literals []plan.LiteralExpr) (expr.Expr, error) {

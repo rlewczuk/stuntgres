@@ -338,7 +338,7 @@ func (s *recursiveUnionStage) FindTuple(ctx context.Context, row []sqltype.Value
 	return -1, sampleCheckpoint(ctx)
 }
 
-func SetMultiplicity(operation string, all bool, left, right int) int {
+func setMultiplicity(operation string, all bool, left, right int) int {
 	switch operation {
 	case "union":
 		if all {
@@ -506,7 +506,7 @@ func OpenSetNode(ctx context.Context, state *State, n *plan.SetNode) (out Stage,
 		if err := sampleCheckpoint(ctx); err != nil {
 			return Stage{}, err
 		}
-		for copies := SetMultiplicity(n.Operation, n.All, count[0], count[1]); copies > 0; copies-- {
+		for copies := setMultiplicity(n.Operation, n.All, count[0], count[1]); copies > 0; copies-- {
 			if err := sampleCheckpoint(ctx); err != nil {
 				return Stage{}, err
 			}

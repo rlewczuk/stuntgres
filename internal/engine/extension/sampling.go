@@ -18,7 +18,7 @@ func SamplingArgumentType(v catalog.Read, procedure *catalog.Procedure) (sqltype
 	switch {
 	case procedure.Implementation == StockSystemRows && symbol == "tsm_system_rows_handler":
 		return sqltype.Int8, nil
-	case procedure.Implementation == StockSystemTime && symbol == "tsm_system_time_handler":
+	case procedure.Implementation == stockSystemTime && symbol == "tsm_system_time_handler":
 		return sqltype.Float8, nil
 	default:
 		return 0, fmt.Errorf("stuntgres: invalid sampling handler capability")

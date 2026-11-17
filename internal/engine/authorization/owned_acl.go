@@ -31,7 +31,7 @@ func OwnedACL(ctx context.Context, roles Read, acl ACLValue, owner PrincipalRef,
 			continue
 		}
 		mask := entry.Privileges | entry.GrantOptions
-		supported, err := ScopedACLGrantOptions(ctx, roles, next, owner, entry.Grantor, mask)
+		supported, err := scopedACLGrantOptions(ctx, roles, next, owner, entry.Grantor, mask)
 		if err != nil {
 			return acl, false, err
 		}

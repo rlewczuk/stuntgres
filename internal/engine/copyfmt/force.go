@@ -48,7 +48,7 @@ func ResolveColumns(relation *catalog.Relation, columns []parser.Identifier) ([]
 
 // Force flags are COPY-field ordinals. Relation targets retain physical indexes
 // for input/default assembly; query targets are its returned schema and aliases.
-func bindForce(force Force, name string, relation *catalog.Relation, targets []int, schema []catalog.Column) ([]bool, error) {
+func bindForce(force force, name string, relation *catalog.Relation, targets []int, schema []catalog.Column) ([]bool, error) {
 	if !force.specified {
 		return nil, nil
 	}
@@ -118,5 +118,5 @@ func (o *Options) BindForces(relation *catalog.Relation, targets []int, schema [
 	return err
 }
 
-// Forced reports whether a FORCE flag set selects field ordinal.
-func Forced(flags []bool, ordinal int) bool { return len(flags) != 0 && flags[ordinal] }
+// forced reports whether a FORCE flag set selects field ordinal.
+func forced(flags []bool, ordinal int) bool { return len(flags) != 0 && flags[ordinal] }

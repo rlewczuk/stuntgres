@@ -21,8 +21,8 @@ func NamespaceCommentBaseline(oid ids.OID) string {
 	return ""
 }
 
-// BuiltinTypeComment is the seeded comment of a built-in type.
-func BuiltinTypeComment(id sqltype.ID) string {
+// builtinTypeComment is the seeded comment of a built-in type.
+func builtinTypeComment(id sqltype.ID) string {
 	switch id {
 	case 16:
 		return "boolean, format 't'/'f'"

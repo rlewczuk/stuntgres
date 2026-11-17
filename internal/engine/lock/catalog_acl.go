@@ -5,7 +5,7 @@ import "stuntgres/internal/engine/ids"
 // DefaultACLWriter constructs the exact default-key claim without extending
 // ordinary Resource keys. This kind alone interprets High/Low as a creator ID.
 func DefaultACLWriter(ref ids.ObjectRef, creator uint64, class uint8) Resource {
-	return Resource{ObjectRef: ref, Kind: DefaultACLResource, High: uint32(creator >> 32), Low: uint32(creator), DefaultClass: class}
+	return Resource{ObjectRef: ref, Kind: defaultACLResource, High: uint32(creator >> 32), Low: uint32(creator), DefaultClass: class}
 }
 
 // DefaultCreator decodes a DefaultACLResource's actual creator identity.
@@ -24,7 +24,7 @@ func (m *Manager) validACLResource(t *Ticket, ref Resource, mode Mode) bool {
 		mode != AccessExclusive {
 		return false
 	}
-	if ref.Kind == DefaultACLResource {
+	if ref.Kind == defaultACLResource {
 		return ref.DefaultCreator() != 0 && ref.DefaultClass >= 1 && ref.DefaultClass <= 6 &&
 			(ref.Address == (ids.ObjectAddress{}) || ref.Address.ClassID == ids.NamespaceClassID && ref.Address.ObjectID != 0)
 	}

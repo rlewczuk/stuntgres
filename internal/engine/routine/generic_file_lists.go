@@ -40,7 +40,7 @@ func SeedGenericFileACLs(procedures []catalog.Procedure, owner, monitor authoriz
 			Grantee:    authorization.ACLGrantee{Role: owner},
 			Privileges: authorization.ExecutePrivilege,
 		}}
-		if GenericFileMonitorRoutine(p.Address().ObjectID) {
+		if genericFileMonitorRoutine(p.Address().ObjectID) {
 			entries = append(entries, authorization.ACLEntry{
 				Grantor:    owner,
 				Grantee:    authorization.ACLGrantee{Role: monitor},
@@ -51,8 +51,8 @@ func SeedGenericFileACLs(procedures []catalog.Procedure, owner, monitor authoriz
 	}
 }
 
-// GenericFileMonitorRoutine identifies the released pg_monitor EXECUTE seeds.
-func GenericFileMonitorRoutine(oid ids.OID) bool {
+// genericFileMonitorRoutine identifies the released pg_monitor EXECUTE seeds.
+func genericFileMonitorRoutine(oid ids.OID) bool {
 	switch oid {
 	case 3353, 3354, 6271, 6270, 6272, 6400, 5031, 5029, 5030, 3800, 3801:
 		return true

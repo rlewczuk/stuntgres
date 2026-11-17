@@ -69,7 +69,7 @@ func TestAccessRelationsAttributeDropPairs(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"__stuntgres_retired_abc_0", "__stuntgres_retired_ABC_2", "__stuntgres_retired_abc_02", "__stuntgres_retired_abc_2_", "__stuntgres_retired_abc_2_0", "ordinary"} {
-		if AttributePlaceholderName(name) {
+		if attributePlaceholderName(name) {
 			t.Fatal("noncanonical placeholder", name)
 		}
 	}
@@ -130,7 +130,11 @@ func TestAccessRelationsForeignOptionPairs(t *testing.T) {
 	const partition = `CREATE TABLE public.parent(id INT,txt TEXT) PARTITION BY RANGE(id); `
 	const completion = `ALTER FOREIGN TABLE public.child ALTER COLUMN txt OPTIONS(force_null 'true',force_not_null 'off');`
 	const hole = "__stuntgres_retired_abc_2"
-	for _, tc := range []struct { name, sql string; number int32; noHistory bool }{
+	for _, tc := range []struct {
+		name, sql string
+		number    int32
+		noHistory bool
+	}{
 		{"inherited", ordinary + completion, 2, false},
 		{"compact partition", partition + `CREATE FOREIGN TABLE public.child PARTITION OF public.parent FOR VALUES FROM(0) TO(10) SERVER files; ` + completion, 2, true},
 		{"dense parent live shape", `CREATE TABLE public.parent(id INT,` + hole + ` pg_catalog.int4,txt TEXT) PARTITION BY RANGE(id); ALTER TABLE ONLY public.parent DROP COLUMN ` + hole + `; CREATE FOREIGN TABLE public.child PARTITION OF public.parent FOR VALUES FROM(0) TO(10) SERVER files; ` + completion, 2, true},
@@ -155,19 +159,35 @@ func TestAccessRelationsForeignOptionPairs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			statements, err := parser.Parse(tc.sql)
-			if err != nil { t.Fatal("unit syntax", err) }
-			original, err := parser.Parse(tc.sql)
-			if err != nil { t.Fatal(err) }
-			pairs, err := PairAttributeConstructors(statements)
-			if err != nil { t.Fatal(err) }
-			want := 0
-			if tc.number != 0 { want = 1 }
-			if len(pairs.ForeignOptions) != want { t.Fatal("foreign option pairing", len(pairs.ForeignOptions), want) }
-			if tc.noHistory && (len(pairs.Adds) != 0 || len(pairs.Drops) != 0 || len(pairs.Detaches) != 0 || len(pairs.Teardowns) != 0) { t.Fatal("completion-only partition metadata gained history authority") }
-			for statement, pair := range pairs.ForeignOptions {
-				if ForeignAttributeOptions(statement) != &statement.TableActions[0] || pair.Target != (AttributeDropTarget{"public", "child"}) || pair.Number != tc.number || pair.Column != "txt" { t.Fatal("completion lost original action or stable slot", pair) }
+			if err != nil {
+				t.Fatal("unit syntax", err)
 			}
-			if !reflect.DeepEqual(statements, original) { t.Fatal("option pairing mutated source AST") }
+			original, err := parser.Parse(tc.sql)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pairs, err := PairAttributeConstructors(statements)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := 0
+			if tc.number != 0 {
+				want = 1
+			}
+			if len(pairs.ForeignOptions) != want {
+				t.Fatal("foreign option pairing", len(pairs.ForeignOptions), want)
+			}
+			if tc.noHistory && (len(pairs.Adds) != 0 || len(pairs.Drops) != 0 || len(pairs.Detaches) != 0 || len(pairs.Teardowns) != 0) {
+				t.Fatal("completion-only partition metadata gained history authority")
+			}
+			for statement, pair := range pairs.ForeignOptions {
+				if ForeignAttributeOptions(statement) != &statement.TableActions[0] || pair.Target != (AttributeDropTarget{"public", "child"}) || pair.Number != tc.number || pair.Column != "txt" {
+					t.Fatal("completion lost original action or stable slot", pair)
+				}
+			}
+			if !reflect.DeepEqual(statements, original) {
+				t.Fatal("option pairing mutated source AST")
+			}
 		})
 	}
 }

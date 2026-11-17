@@ -309,9 +309,9 @@ func (r *LineReader) FieldNull(i int) bool {
 		return field.isNull
 	}
 	if field.isNull {
-		return !Forced(r.options.NotNullFields, i)
+		return !forced(r.options.NotNullFields, i)
 	}
-	return field.quoted && Forced(r.options.NullFields, i) && string(field.Decoded) == r.options.Null
+	return field.quoted && forced(r.options.NullFields, i) && string(field.Decoded) == r.options.Null
 }
 
 // ContextValue truncates a value quoted in a COPY diagnostic context.

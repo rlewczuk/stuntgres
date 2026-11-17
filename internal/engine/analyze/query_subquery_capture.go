@@ -24,7 +24,7 @@ func (b *Binder) normalizeQuantifiedConstructor(raw parser.Expr, constructor pla
 	}
 	constructor.Usage = shape.Usage()
 	if b.Stored.Syntax == nil {
-		b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+		b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 	}
 	b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = *constructor.Raw
 	return constructor, nil

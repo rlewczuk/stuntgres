@@ -60,7 +60,7 @@ func AlterDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 	}
 	var definition catalog.ColumnDefault
 	if s.Action == parser.SetDefault {
-		definition, err = CookAlterDefaultLocked(e, scope, op, auth, old, slot, s.Expression)
+		definition, err = cookAlterDefaultLocked(e, scope, op, auth, old, slot, s.Expression)
 		if err != nil {
 			return fail(err)
 		}
@@ -119,7 +119,7 @@ func AlterDefaultAndUnlock(e *core.Engine, scope *core.StatementScope, op *sessi
 	return core.Result{}, nil
 }
 
-// CookAlterDefaultLocked cooks SET DEFAULT; the caller holds core.Engine.mu.
-func CookAlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, old *catalog.Relation, slot int, expression parser.Expr) (catalog.ColumnDefault, error) {
+// cookAlterDefaultLocked cooks SET DEFAULT; the caller holds core.Engine.mu.
+func cookAlterDefaultLocked(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, old *catalog.Relation, slot int, expression parser.Expr) (catalog.ColumnDefault, error) {
 	return table.CookAlterDefault(NewAlterHost(e, op, nil, scope), auth, old, slot, expression)
 }

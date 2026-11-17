@@ -18,7 +18,7 @@ import (
 func checkComparisonNamespace(ctx context.Context, view catalog.Read, roles authorization.Read, owner authorization.PrincipalRef, namespace ids.ObjectAddress) error {
 	ns, ok := view.Namespace(namespace)
 	if !ok || ns.Temporary != (ids.SessionToken{}) {
-		return InvalidComparisonContext()
+		return invalidComparisonContext()
 	}
 	actor, err := roles.Descriptor(owner)
 	if err != nil {
@@ -211,7 +211,7 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 		}
 		if old := s.casts.comparisonBindings[site]; old != nil {
 			if old.CubeNamespace != namespace {
-				return InvalidComparisonContext()
+				return invalidComparisonContext()
 			}
 			return nil
 		}
@@ -238,7 +238,7 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 			}
 			owner, exists := s.DomainRoles.Lookup(group.Owner)
 			if !exists {
-				return InvalidComparisonContext()
+				return invalidComparisonContext()
 			}
 			if err := checkComparisonNamespace(ctx, s.Catalog, s.DomainRoles, owner.Ref, group.Binding.CubeNamespace); err != nil {
 				return err

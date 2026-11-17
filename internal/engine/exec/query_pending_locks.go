@@ -17,7 +17,7 @@ type queryPendingMark struct {
 // Unlike the output pending-mark walk, dead qualification must inspect consumed
 // input marks below blocking owners and expanded stored sources. A CTE scan is
 // opaque: its body's frontier belongs to a later, actual invocation demand.
-func QueryHasMandatoryPhysicalFrontier(node plan.Node, inputs *Source) bool {
+func queryHasMandatoryPhysicalFrontier(node plan.Node, inputs *Source) bool {
 	return queryHasPhysicalFrontier(node, inputs, false)
 }
 
@@ -65,19 +65,19 @@ func sourceHasPhysicalFrontier(source *Source, consuming bool) bool {
 	return source.Locks.Leaves[source.Occurrence].Mark.Mode != 0
 }
 
-func PendingQueryMarks(node plan.Node, inputs *Source, dst []queryPendingMark) []queryPendingMark {
+func pendingQueryMarks(node plan.Node, inputs *Source, dst []queryPendingMark) []queryPendingMark {
 	switch n := node.(type) {
 	case *plan.DerivedNode, *plan.WorktableScanNode:
 		// The derived projection frontier consumes its own child marks.
 		return dst
 	case *plan.ProjectNode:
-		return PendingQueryMarks(n.Child, inputs, dst)
+		return pendingQueryMarks(n.Child, inputs, dst)
 	case *plan.FilterNode:
-		return PendingQueryMarks(n.Child, inputs, dst)
+		return pendingQueryMarks(n.Child, inputs, dst)
 	case *plan.EvaluationNode:
-		return PendingQueryMarks(n.Child, inputs, dst)
+		return pendingQueryMarks(n.Child, inputs, dst)
 	case *plan.RowLockNode:
-		dst = PendingQueryMarks(n.Child, inputs, dst)
+		dst = pendingQueryMarks(n.Child, inputs, dst)
 		return AppendPendingRowMarks(dst, n.Marks, inputs)
 	case *plan.SourceNode:
 		return pendingSourceMarks(QuerySourceAt(inputs, n.Occurrence), dst)
@@ -87,8 +87,8 @@ func PendingQueryMarks(node plan.Node, inputs *Source, dst []queryPendingMark) [
 			// Do not lift it back onto matched or NULL-extended output.
 			return dst
 		}
-		dst = PendingQueryMarks(n.Left, inputs, dst)
-		return PendingQueryMarks(n.Right, inputs, dst)
+		dst = pendingQueryMarks(n.Left, inputs, dst)
+		return pendingQueryMarks(n.Right, inputs, dst)
 	case *plan.SortNode, *plan.AggregateNode, *plan.DistinctNode, *plan.DistinctOnNode, *plan.SetNode, *plan.LimitNode:
 		// These owners consume descendant pending marks. Own marks sit above
 		// their Sort and therefore are discovered separately by plan.RowLockNode.
@@ -102,7 +102,7 @@ func pendingSourceMarks(source *Source, dst []queryPendingMark) []queryPendingMa
 		return pendingSourceMarks(source.Input, dst)
 	}
 	if source.NestedRoot != nil {
-		return PendingQueryMarks(source.NestedRoot, source.NestedInputs, dst)
+		return pendingQueryMarks(source.NestedRoot, source.NestedInputs, dst)
 	}
 	return dst
 }

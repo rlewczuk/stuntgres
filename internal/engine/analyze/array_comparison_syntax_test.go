@@ -17,7 +17,7 @@ func TestArrayCompareVisitorsStoredSyntax(t *testing.T) {
 		Args: []parser.Expr{left, item}, Pos: position,
 	}
 	b := &Binder{
-		Stored: StoredSyntaxState{Syntax: map[StoredExpressionSyntaxKey]parser.Expr{
+		Stored: StoredSyntaxState{Syntax: map[storedExpressionSyntaxKey]parser.Expr{
 			{Frame: 1, Position: position}: lowered,
 		}},
 	}

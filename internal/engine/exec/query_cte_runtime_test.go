@@ -46,17 +46,17 @@ func TestQueryCTEMandatoryPhysicalFrontier(t *testing.T) {
 	physical := &plan.SourceNode{Occurrence: 0}
 	unmarkedPhysical := &plan.SourceNode{Occurrence: 1}
 	aggregate := &plan.AggregateNode{Child: physical}
-	if len(PendingQueryMarks(aggregate, inputs, nil)) != 0 || !QueryHasMandatoryPhysicalFrontier(aggregate, inputs) {
+	if len(pendingQueryMarks(aggregate, inputs, nil)) != 0 || !queryHasMandatoryPhysicalFrontier(aggregate, inputs) {
 		t.Fatal("consumed physical marks mistaken for absent demand")
 	}
 	storedInputs := &Source{Sources: []*Source{unmarked, marked}}
 	stored := &Source{NestedRoot: &plan.ProjectNode{Child: &plan.AggregateNode{Child: &plan.SourceNode{Occurrence: 1}}}, NestedInputs: storedInputs}
 	adapter := &Source{Kind: SourceLayout, Input: stored}
-	if !QueryHasMandatoryPhysicalFrontier(&plan.SourceNode{}, adapter) {
+	if !queryHasMandatoryPhysicalFrontier(&plan.SourceNode{}, adapter) {
 		t.Fatal("stored adapter lost nestedInputs occurrence mapping")
 	}
 	ordinary := &plan.DerivedNode{Query: &plan.Query{Root: &plan.ProjectNode{Child: aggregate}}}
-	if !QueryHasMandatoryPhysicalFrontier(ordinary, inputs) {
+	if !queryHasMandatoryPhysicalFrontier(ordinary, inputs) {
 		t.Fatal("ordinary derived boundary hid mandatory input")
 	}
 	owners := []plan.Node{
@@ -65,31 +65,31 @@ func TestQueryCTEMandatoryPhysicalFrontier(t *testing.T) {
 		&plan.LimitNode{Child: physical}, &plan.WindowNode{Child: physical},
 	}
 	for _, owner := range owners {
-		if !QueryHasMandatoryPhysicalFrontier(owner, inputs) {
+		if !queryHasMandatoryPhysicalFrontier(owner, inputs) {
 			t.Fatalf("consuming owner %T lost marked input", owner)
 		}
 	}
-	if QueryHasMandatoryPhysicalFrontier(&plan.AggregateNode{Child: unmarkedPhysical}, inputs) ||
-		QueryHasMandatoryPhysicalFrontier(&plan.JoinNode{Left: physical, Right: &plan.AggregateNode{Child: unmarkedPhysical}}, inputs) {
+	if queryHasMandatoryPhysicalFrontier(&plan.AggregateNode{Child: unmarkedPhysical}, inputs) ||
+		queryHasMandatoryPhysicalFrontier(&plan.JoinNode{Left: physical, Right: &plan.AggregateNode{Child: unmarkedPhysical}}, inputs) {
 		t.Fatal("unrelated marked branch contaminated unmarked owner")
 	}
 	locks.IdentityOnly = true
-	if QueryHasMandatoryPhysicalFrontier(aggregate, inputs) {
+	if queryHasMandatoryPhysicalFrontier(aggregate, inputs) {
 		t.Fatal("identity-only manifest treated as semantic locking")
 	}
 	locks.IdentityOnly = false
 	for _, hint := range []parser.CTEMaterialization{parser.CTEDefault, parser.CTEMaterialized, parser.CTENotMaterialized} {
 		definition := &plan.CTEDefinition{Hint: hint, Query: ordinary.Query}
 		opaque := &plan.DerivedNode{Query: ordinary.Query, CTE: definition}
-		if QueryHasMandatoryPhysicalFrontier(opaque, inputs) ||
-			QueryHasMandatoryPhysicalFrontier(&plan.AggregateNode{Child: opaque}, inputs) {
+		if queryHasMandatoryPhysicalFrontier(opaque, inputs) ||
+			queryHasMandatoryPhysicalFrontier(&plan.AggregateNode{Child: opaque}, inputs) {
 			t.Fatal("consumer inspected opaque CTE body's physical frontier", hint)
 		}
-		if !QueryHasMandatoryPhysicalFrontier(&plan.JoinNode{Left: opaque, Right: aggregate}, inputs) {
+		if !queryHasMandatoryPhysicalFrontier(&plan.JoinNode{Left: opaque, Right: aggregate}, inputs) {
 			t.Fatal("opaque CTE hid independently reachable physical owner", hint)
 		}
 		analysisOnly := &plan.ProjectNode{Child: &plan.SingletonNode{}, AnalysisExpressions: []expr.Expr{plan.SubqueryExpr{CTEEdge: true, QueryPlan: &plan.Query{Root: &plan.ProjectNode{Child: aggregate}}}}}
-		if QueryHasMandatoryPhysicalFrontier(analysisOnly, inputs) {
+		if queryHasMandatoryPhysicalFrontier(analysisOnly, inputs) {
 			t.Fatal("unused analysis definition became executable demand")
 		}
 	}

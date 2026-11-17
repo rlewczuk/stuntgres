@@ -15,7 +15,7 @@ func TestFDWOptionsTransform(t *testing.T) {
 	change := func(action parser.ForeignOptionAction, name, value string) parser.ForeignOption {
 		return parser.ForeignOption{Action: action, Name: parser.Identifier{Text: name}, Value: value}
 	}
-	got, err := TransformOptions(old, []parser.ForeignOption{change(parser.ForeignOptionActionSet, "a", "3"), change(parser.ForeignOptionActionDrop, "b", ""), change(parser.ForeignOptionActionAdd, "c", "4")})
+	got, err := transformOptions(old, []parser.ForeignOption{change(parser.ForeignOptionActionSet, "a", "3"), change(parser.ForeignOptionActionDrop, "b", ""), change(parser.ForeignOptionActionAdd, "c", "4")})
 	if err != nil || !reflect.DeepEqual(got, []catalog.ForeignOption{{"a", "3"}, {"c", "4"}}) || !reflect.DeepEqual(old, []catalog.ForeignOption{{"a", "1"}, {"b", "2"}}) {
 		t.Fatal(got, old, err)
 	}
@@ -29,21 +29,21 @@ func TestFDWOptionsTransform(t *testing.T) {
 		{[]parser.ForeignOption{change(parser.ForeignOptionActionAdd, "x=y", "v"), change(parser.ForeignOptionActionAdd, "b", "duplicate")}, "42710"},
 		{[]parser.ForeignOption{change(parser.ForeignOptionActionAdd, "x=y", "v")}, "22023"},
 	} {
-		got, err = TransformOptions(old, tc.changes)
+		got, err = transformOptions(old, tc.changes)
 		var diagnostic *sqlstate.Error
 		if got != nil || !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || old[0].Value != "1" {
 			t.Fatal(got, err, old)
 		}
 	}
-	got, err = TransformOptions(nil, nil)
+	got, err = transformOptions(nil, nil)
 	if err != nil || got == nil || len(got) != 0 {
 		t.Fatal("empty validator list", got, err)
 	}
-	got, err = TransformOptions(nil, []parser.ForeignOption{change(parser.ForeignOptionActionAdd, "x", "1"), change(parser.ForeignOptionActionSet, "x", "2"), change(parser.ForeignOptionActionDrop, "x", ""), change(parser.ForeignOptionActionAdd, "x", "3")})
+	got, err = transformOptions(nil, []parser.ForeignOption{change(parser.ForeignOptionActionAdd, "x", "1"), change(parser.ForeignOptionActionSet, "x", "2"), change(parser.ForeignOptionActionDrop, "x", ""), change(parser.ForeignOptionActionAdd, "x", "3")})
 	if err != nil || !reflect.DeepEqual(got, []catalog.ForeignOption{{"x", "3"}}) {
 		t.Fatal(got, err)
 	}
-	got, err = TransformOptions(old, []parser.ForeignOption{change(parser.ForeignOptionActionAdd, "x=y", "v"), change(parser.ForeignOptionActionDrop, "x=y", ""), change(parser.ForeignOptionActionSet, "a", "3"), change(parser.ForeignOptionActionSet, "a", "4"), change(parser.ForeignOptionActionDrop, "a", ""), change(parser.ForeignOptionActionAdd, "a", "")})
+	got, err = transformOptions(old, []parser.ForeignOption{change(parser.ForeignOptionActionAdd, "x=y", "v"), change(parser.ForeignOptionActionDrop, "x=y", ""), change(parser.ForeignOptionActionSet, "a", "3"), change(parser.ForeignOptionActionSet, "a", "4"), change(parser.ForeignOptionActionDrop, "a", ""), change(parser.ForeignOptionActionAdd, "a", "")})
 	if err != nil || !reflect.DeepEqual(got, []catalog.ForeignOption{{"b", "2"}, {"a", ""}}) || !reflect.DeepEqual(old, []catalog.ForeignOption{{"a", "1"}, {"b", "2"}}) {
 		t.Fatal("ordered surviving options", got, old, err)
 	}

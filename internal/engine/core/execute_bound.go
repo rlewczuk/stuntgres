@@ -367,7 +367,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 	}
 	// Released MERGE checks read-only after analysis/planning conversions, but
 	// before executor column/source ACLs. Other statements keep their ordering.
-	if b.Merge != nil && scope.Op.EffectiveReadOnly() && !TemporaryDataTarget(auth, &b, stmt) {
+	if b.Merge != nil && scope.Op.EffectiveReadOnly() && !temporaryDataTarget(auth, &b, stmt) {
 		e.Mu.Unlock()
 		tag := "MERGE"
 		if prepared != nil && prepared.primaryTag != "" {
@@ -404,7 +404,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 	}
 	scope.FoldCaptures = foldCaptures
 	b = view.PhysicalBinding(b)
-	if actions := PublicationActions(stmt); b.Relation != nil && (actions.Update || actions.Delete) {
+	if actions := publicationActions(stmt); b.Relation != nil && (actions.Update || actions.Delete) {
 		read := partition.CaptureCatalog(auth.Catalog, scope.PartitionRelations, scope.PendingDetachSnapshot())
 		// Locked-relation validation already admitted compatible metadata
 		// revisions. Use this read's descriptor for publication facts without
@@ -455,7 +455,7 @@ func (e *Engine) executeBoundCommandAndUnlock(scope *StatementScope, stmt parser
 			tag = "SELECT"
 		}
 	}
-	if scope.Op.EffectiveReadOnly() && tag != "" && !TemporaryDataTarget(auth, &b, stmt) {
+	if scope.Op.EffectiveReadOnly() && tag != "" && !temporaryDataTarget(auth, &b, stmt) {
 		e.Mu.Unlock()
 		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}

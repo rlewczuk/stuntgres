@@ -84,7 +84,7 @@ func VisibilityTupleBits(f HeapTupleFact, horizon VisibilityHorizon, unknownLock
 // by genuine VersionID without copying values. Duplicate identities consume one
 // allocation and combine conservatively; distinct physical predecessors remain.
 func CaptureVisibility(ctx context.Context, facts []HeapTupleFact, horizon VisibilityHorizon, unknownLocks bool) (VisibilityMap, error) {
-	SortVisibilityFacts(facts)
+	sortVisibilityFacts(facts)
 	return PreparedVisibilityFacts(facts).Capture(ctx, horizon, unknownLocks)
 }
 

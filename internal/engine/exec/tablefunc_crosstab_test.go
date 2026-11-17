@@ -91,7 +91,7 @@ func TestTablefuncCrosstabCompatibility(t *testing.T) {
 		{crosstabUnitShape(t, text.Usage(), text.Usage(), integer.Usage()), "Source value datatype text does not match return value datatype integer in column 3."},
 	} {
 		var d *sqlstate.Error
-		if err := CrosstabCompatibility(schema, tc.shape, name); !errors.As(err, &d) || d.Code != "42804" || d.Detail != tc.detail {
+		if err := crosstabCompatibility(schema, tc.shape, name); !errors.As(err, &d) || d.Code != "42804" || d.Detail != tc.detail {
 			t.Fatal(err)
 		}
 	}
@@ -99,13 +99,13 @@ func TestTablefuncCrosstabCompatibility(t *testing.T) {
 	u.Typmod = 7
 	schema[0].Usage = u
 	schema[2].Usage = u
-	if err := CrosstabCompatibility(schema, crosstabUnitShape(t, varchar.Usage(), u), name); err != nil {
+	if err := crosstabCompatibility(schema, crosstabUnitShape(t, varchar.Usage(), u), name); err != nil {
 		t.Fatal("unconstrained result", err)
 	}
 	wider := u
 	wider.Typmod = 8
 	var d *sqlstate.Error
-	if err := CrosstabCompatibility(schema, crosstabUnitShape(t, wider, u), name); !errors.As(err, &d) || d.Detail != "Source row_name datatype character varying(3) does not match return row_name datatype character varying(4)." {
+	if err := crosstabCompatibility(schema, crosstabUnitShape(t, wider, u), name); !errors.As(err, &d) || d.Detail != "Source row_name datatype character varying(3) does not match return row_name datatype character varying(4)." {
 		t.Fatal(err)
 	}
 }

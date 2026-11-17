@@ -52,8 +52,8 @@ func mergeConcatDeclaration(ctx context.Context, a, b Declaration) (Declaration,
 	}
 	if a.Standalone != Absent && b.Standalone != Absent {
 		d.Standalone = no
-		if a.Standalone == Yes && b.Standalone == Yes {
-			d.Standalone = Yes
+		if a.Standalone == yes && b.Standalone == yes {
+			d.Standalone = yes
 		}
 	}
 	// Normalize after every binary transition, not once over all inputs.
@@ -71,7 +71,7 @@ func concatHeaderParts(d Declaration) [5]string {
 		return [5]string{}
 	}
 	standalone := ""
-	if d.Standalone == Yes {
+	if d.Standalone == yes {
 		standalone = " standalone=\"yes\""
 	}
 	if d.Standalone == no {

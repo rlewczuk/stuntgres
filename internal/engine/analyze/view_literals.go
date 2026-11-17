@@ -1166,7 +1166,7 @@ func (b *Binder) captureProviderReference(path ViewLiteralPath, raw parser.Expr,
 		return err
 	}
 	if b.Stored.Syntax == nil {
-		b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+		b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 	}
 	b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = normalized
 	return nil

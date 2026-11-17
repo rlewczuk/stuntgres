@@ -9,7 +9,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func GeneratedError(_ error, pos parser.Position, name string) error {
+func generatedError(_ error, pos parser.Position, name string) error {
 	d := expr.ErrorAt("42P17", "cannot use generated column in partition key", pos).(*sqlstate.Error)
 	d.Detail = fmt.Sprintf(`Column "%s" is a generated column.`, name)
 	return d

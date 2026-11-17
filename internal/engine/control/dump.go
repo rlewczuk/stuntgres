@@ -26,14 +26,14 @@ type Schema struct {
 	Configured  bool
 }
 
-// OwnedStatement is one owned definition statement: a view, extension or
+// ownedStatement is one owned definition statement: a view, extension or
 // index.
-type OwnedStatement struct {
+type ownedStatement struct {
 	Owner, SQL string
 }
 
-// SchemaComment is a schema comment that differs from its baseline.
-type SchemaComment struct{ Name, Text string }
+// schemaComment is a schema comment that differs from its baseline.
+type schemaComment struct{ Name, Text string }
 
 // Capture is everything Dump reads from the engine. The root fills it under
 // Engine.mu and hands it over: after the unlock Dump reads only the capture,
@@ -54,7 +54,7 @@ type Capture struct {
 	Preamble              []string
 	Tablespaces           []*catalog.Tablespace // Renamed fixed-OID builtins only.
 	Schemas               []Schema
-	SchemaComments        []SchemaComment
+	SchemaComments        []schemaComment
 	Sequences             []sequence.Dump
 	Domains               []*catalog.Type
 	Collations            []*catalog.Collation
@@ -85,8 +85,8 @@ type Capture struct {
 	Tables                []table.DumpRelation
 	LargeObjects          []*catalog.LargeObject // Separate class-local order, outside Graph's numeric keys.
 	Materialized          []table.DumpRelation
-	Views                 []OwnedStatement
-	Indexes               []OwnedStatement
+	Views                 []ownedStatement
+	Indexes               []ownedStatement
 	ViewIndices           map[ids.OID]int
 	TableIndices          map[ids.OID]int
 	IndexIndices          map[ids.OID]int
@@ -120,7 +120,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 		w.seal, w.sealBuffer = sha256.New(), make([]byte, 4096)
 	}
 	if policy := capture.Catalog.CatalogOwner().Sepgsql; policy != nil {
-		requirement, err := CaptureSepgsqlRequirement(ctx, capture.OriginalCatalog)
+		requirement, err := captureSepgsqlRequirement(ctx, capture.OriginalCatalog)
 		if err != nil {
 			return err
 		}
@@ -160,7 +160,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 		}
 	}
 	if w.comparisonContext {
-		if err := w.emit("-- " + ComparisonContextEnd + "\nRESET search_path;\n"); err != nil {
+		if err := w.emit("-- " + comparisonContextEnd + "\nRESET search_path;\n"); err != nil {
 			return err
 		}
 	}

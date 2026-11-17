@@ -182,7 +182,7 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 		}
 		b.QuerySources = binder.Query.Sources
 		if view != nil {
-			if err := BindViewOutput(b.Query, view); err != nil {
+			if err := bindViewOutput(b.Query, view); err != nil {
 				return b, err
 			}
 		}
@@ -277,6 +277,6 @@ func describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 			}
 		}
 	}
-	b.Resolvers = NewResolverInputs(binder.Input)
+	b.Resolvers = newResolverInputs(binder.Input)
 	return b, nil
 }

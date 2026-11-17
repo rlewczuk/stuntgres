@@ -54,8 +54,8 @@ func RowLockDiagnostic(mark plan.RowMark) lock.Mode {
 	return mark.Mode
 }
 
-// RootRowMarks returns the row marks of a query root's RowLockNode, if any.
-func RootRowMarks(node plan.Node) []plan.RowMark {
+// rootRowMarks returns the row marks of a query root's RowLockNode, if any.
+func rootRowMarks(node plan.Node) []plan.RowMark {
 	for {
 		switch n := node.(type) {
 		case *plan.ProjectNode:
@@ -221,16 +221,16 @@ func RowLockTargets(from parser.FromItem, clauses []parser.RowLockClause, virtua
 	return marks, nil
 }
 
-// FirstSetRowClause returns the first locking clause in a set operation tree.
-func FirstSetRowClause(sel *parser.Select) string {
+// firstSetRowClause returns the first locking clause in a set operation tree.
+func firstSetRowClause(sel *parser.Select) string {
 	if len(sel.Locking) != 0 {
 		return string(sel.Locking[0].Mode)
 	}
 	if sel.Set != nil {
-		if mode := FirstSetRowClause(sel.Set.Left); mode != "" {
+		if mode := firstSetRowClause(sel.Set.Left); mode != "" {
 			return mode
 		}
-		return FirstSetRowClause(sel.Set.Right)
+		return firstSetRowClause(sel.Set.Right)
 	}
 	return ""
 }

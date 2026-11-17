@@ -58,13 +58,13 @@ func TestMACOperationsRoutineMetadata(t *testing.T) {
 		if !found {
 			t.Fatal("missing published MAC operator", tc.oid)
 		}
-		published, found := OperatorMetadata{}, false
+		published, found := operatorMetadata{}, false
 		for _, m := range SupportedOperatorMetadata {
 			if m.OID == tc.oid {
 				published, found = m, true
 			}
 		}
-		want := OperatorMetadata{OID: tc.oid, Result: uint32(tc.result), Kind: tc.kind, Procedure: uint32(tc.routine)}
+		want := operatorMetadata{OID: tc.oid, Result: uint32(tc.result), Kind: tc.kind, Procedure: uint32(tc.routine)}
 		if !found || published != want {
 			t.Fatal("published MAC metadata", published, want)
 		}

@@ -178,7 +178,7 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 
 // emitDumpIndex writes an index definition, the physical primary-key
 // cleanup that follows it, and records its name as occupied.
-func emitDumpIndex(s *dumpScript, w *dumpWriter, oid ids.OID, idx OwnedStatement) error {
+func emitDumpIndex(s *dumpScript, w *dumpWriter, oid ids.OID, idx ownedStatement) error {
 	// Ownership follows the already-restored parent. Its owner need not retain
 	// schema USAGE/CREATE; reconstruct as the authenticated administrator, not
 	// with invented grants or a named bootstrap principal.

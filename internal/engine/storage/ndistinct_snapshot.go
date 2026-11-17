@@ -12,7 +12,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-const NDistinctSnapshotMarker = "stuntgres-ndistinct-v1"
+const nDistinctSnapshotMarker = "stuntgres-ndistinct-v1"
 
 type NDistinctUsageRecord struct {
 	TypeSchema      string `json:"type_schema"`
@@ -22,7 +22,7 @@ type NDistinctUsageRecord struct {
 	CollationName   string `json:"collation_name"`
 }
 
-type DependencySnapshot struct {
+type dependencySnapshot struct {
 	Attributes []int16 `json:"attributes"`
 	Degree     float64 `json:"degree"`
 }
@@ -39,8 +39,8 @@ type ExtendedStatisticsSnapshot struct {
 	Subsets        [][]int16                      `json:"subsets"`
 	Counts         []uint64                       `json:"counts"`
 	MCV            *ExtendedMCVSnapshot           `json:"mcv,omitempty"`
-	Expressions    []StatisticsExpressionSnapshot `json:"expressions,omitempty"`
-	Dependencies   *[]DependencySnapshot          `json:"dependencies,omitempty"`
+	Expressions    []statisticsExpressionSnapshot `json:"expressions,omitempty"`
+	Dependencies   *[]dependencySnapshot          `json:"dependencies,omitempty"`
 }
 
 // CaptureExtendedStatisticsSnapshots transports checked retained construction
@@ -84,9 +84,9 @@ func CaptureExtendedStatisticsSnapshots(ctx context.Context, read catalog.Read, 
 				r.Counts[i] = uint64(item.Value)
 			}
 			if strings.Contains(r.Kinds, "f") {
-				items := make([]DependencySnapshot, len(fact.DependencyItems))
+				items := make([]dependencySnapshot, len(fact.DependencyItems))
 				for i, item := range fact.DependencyItems {
-					items[i] = DependencySnapshot{Attributes: slices.Clone(item.Attributes), Degree: item.Value}
+					items[i] = dependencySnapshot{Attributes: slices.Clone(item.Attributes), Degree: item.Value}
 				}
 				r.Dependencies = &items
 			}

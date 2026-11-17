@@ -5,7 +5,7 @@ package analyze
 // its existing contract. Neither function mutates a map it is given.
 
 func refreshableTypeKey(key PreparedTypeKey) bool {
-	return key.Kind == DomainCast || key.Kind == IdentityCast || key.Kind == TypeNameCast || key.Kind == RecordConstructor
+	return key.Kind == DomainCast || key.Kind == IdentityCast || key.Kind == TypeNameCast || key.Kind == recordConstructor
 }
 
 // RetireRefreshableTypes returns types without refreshable casts/constructor shapes and
@@ -54,7 +54,7 @@ func PublishRefreshableTypes(types, captures map[PreparedTypeKey]TypeOccurrence)
 // binder's map; no published capture or datum is retagged or mutated.
 func ReuseRecordConstructors(fresh, previous map[PreparedTypeKey]TypeOccurrence) {
 	for key, current := range fresh {
-		if key.Kind != RecordConstructor {
+		if key.Kind != recordConstructor {
 			continue
 		}
 		old, ok := previous[key]

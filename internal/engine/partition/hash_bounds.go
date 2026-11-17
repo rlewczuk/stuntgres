@@ -20,7 +20,7 @@ func HashOverlap(a, b *catalog.PartitionMembership) bool {
 	return b.Remainder%a.Modulus == a.Remainder
 }
 
-func CompareHashBound(a, b *catalog.PartitionMembership) int {
+func compareHashBound(a, b *catalog.PartitionMembership) int {
 	if a.Modulus < b.Modulus || a.Modulus == b.Modulus && a.Remainder < b.Remainder {
 		return -1
 	}
@@ -45,11 +45,11 @@ func checkHashOverlap(ctx context.Context, base catalog.Read, d *Definition) err
 		if b.Modulus > greatest {
 			greatest = b.Modulus
 		}
-		if CompareHashBound(b, d.Bound) <= 0 {
-			if preceding == nil || CompareHashBound(preceding.Membership, b) < 0 {
+		if compareHashBound(b, d.Bound) <= 0 {
+			if preceding == nil || compareHashBound(preceding.Membership, b) < 0 {
 				preceding = child
 			}
-		} else if following == nil || CompareHashBound(b, following.Membership) < 0 {
+		} else if following == nil || compareHashBound(b, following.Membership) < 0 {
 			following = child
 		}
 	}

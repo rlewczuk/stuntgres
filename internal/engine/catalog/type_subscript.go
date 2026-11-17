@@ -2,9 +2,9 @@ package catalog
 
 import "fmt"
 
-// TypeSubscriptProvider is an extension implementation whose installed base
+// typeSubscriptProvider is an extension implementation whose installed base
 // type declares a subscripting handler (pg_type.typsubscript).
-type TypeSubscriptProvider interface {
+type typeSubscriptProvider interface {
 	// TypeSubscriptDeclaration returns the handler's declaration slot for the
 	// type declared at the given slot, if that type has one.
 	TypeSubscriptDeclaration(int) (int, bool)
@@ -18,7 +18,7 @@ func InstalledTypeSubscript(v Read, d *Type) (*Procedure, bool, error) {
 	if !ok {
 		return nil, false, nil
 	}
-	provider, ok := installation.Implementation.(TypeSubscriptProvider)
+	provider, ok := installation.Implementation.(typeSubscriptProvider)
 	if !ok {
 		return nil, false, nil
 	}

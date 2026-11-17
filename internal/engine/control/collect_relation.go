@@ -158,7 +158,7 @@ func collectIndexDump(ctx context.Context, c *dumpCollection, _ ids.ObjectAddres
 		}
 	}
 	c.IndexIndices[oid] = len(c.Indexes)
-	c.Indexes = append(c.Indexes, OwnedStatement{place.owner, sql})
+	c.Indexes = append(c.Indexes, ownedStatement{place.owner, sql})
 	return nil
 }
 
@@ -263,7 +263,7 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 		c.Graph[event] = append(c.Graph[event], dump.Event{OID: predecessor})
 	}
 	c.ViewIndices[oid] = len(c.Views)
-	c.Views = append(c.Views, OwnedStatement{place.owner, sql})
+	c.Views = append(c.Views, ownedStatement{place.owner, sql})
 	return nil
 }
 

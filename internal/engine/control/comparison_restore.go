@@ -51,7 +51,7 @@ type ComparisonCheck struct {
 // Decode records a comparison marker comment; it does not claim other
 // comments.
 func (c *ComparisonRestore) Decode(comment string, position parser.Position) (bool, error) {
-	kind, namespace, recognized, err := DecodeComparisonContext(comment)
+	kind, namespace, recognized, err := decodeComparisonContext(comment)
 	if err != nil || !recognized {
 		return recognized, err
 	}
@@ -79,17 +79,17 @@ func (c *ComparisonRestore) Pair(source string, statements []parser.Statement) e
 				continue
 			}
 			if strings.TrimSpace(source[marker.End:position]) != "" {
-				return InvalidComparisonContext()
+				return invalidComparisonContext()
 			}
 			if _, exists := c.paired[i]; exists {
-				return InvalidComparisonContext()
+				return invalidComparisonContext()
 			}
 			c.paired[i] = marker
 			found = true
 			break
 		}
 		if !found {
-			return InvalidComparisonContext()
+			return invalidComparisonContext()
 		}
 	}
 	return nil
@@ -132,7 +132,7 @@ func comparisonDDLPosition(stmt parser.Statement) (int, bool) {
 // caller must run itself, skipping the other Restore entries.
 func (c *ComparisonRestore) Before(index int, stmt parser.Statement, current catalog.Read) (execute bool, err error) {
 	if c.finished {
-		return false, InvalidComparisonContext()
+		return false, invalidComparisonContext()
 	}
 	marker, marked := c.paired[index]
 	if marked {
@@ -142,17 +142,17 @@ func (c *ComparisonRestore) Before(index int, stmt parser.Statement, current cat
 		switch marker.Kind {
 		case "begin":
 			if c.started || c.finished || c.state != comparisonClosed || !baseline {
-				return false, InvalidComparisonContext()
+				return false, invalidComparisonContext()
 			}
 			c.started = true
 			c.state = comparisonOpen
 		case "bind":
 			if c.state != comparisonOpen || !setting || set.Name.Text != "search_path" || set.Local || set.Default || set.Interval != nil || len(set.Values) != 2 || set.Values[0] != "pg_catalog" {
-				return false, InvalidComparisonContext()
+				return false, invalidComparisonContext()
 			}
 			ns, exists := current.Namespace(current.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: marker.Namespace}))
 			if !exists || ns.Temporary != (ids.SessionToken{}) || ns.Name() == "$user" || ns.Name() == "pg_temp" || set.Values[1] != ns.Name() && set.Values[1] != catalog.QuoteIdentifier(ns.Name()) {
-				return false, InvalidComparisonContext()
+				return false, invalidComparisonContext()
 			}
 			authenticated := false
 			for _, descriptor := range current.Descriptors() {
@@ -180,41 +180,41 @@ func (c *ComparisonRestore) Before(index int, stmt parser.Statement, current cat
 				}
 			}
 			if !authenticated {
-				return false, InvalidComparisonContext()
+				return false, invalidComparisonContext()
 			}
 			c.namespace = ns.Address()
 			c.state = comparisonBound
 		case "close":
 			if c.state != comparisonClosing || !baseline {
-				return false, InvalidComparisonContext()
+				return false, invalidComparisonContext()
 			}
 			c.state = comparisonOpen
 			c.windows++
 		case "finish":
 			reset, ok := stmt.(*parser.Reset)
 			if c.state != comparisonOpen || c.windows == 0 || !ok || reset.All || reset.Name.Text != "search_path" {
-				return false, InvalidComparisonContext()
+				return false, invalidComparisonContext()
 			}
 			c.state = comparisonClosed
 			c.finished = true
 		default:
-			return false, InvalidComparisonContext()
+			return false, invalidComparisonContext()
 		}
 		return true, nil
 	}
 	if _, ok := stmt.(*parser.Reset); ok {
-		return false, InvalidComparisonContext()
+		return false, invalidComparisonContext()
 	}
 	if s, ok := stmt.(*parser.Set); ok && s.Name.Text == "search_path" {
-		return false, InvalidComparisonContext()
+		return false, invalidComparisonContext()
 	}
 	if c.state == comparisonClosing {
-		return false, InvalidComparisonContext()
+		return false, invalidComparisonContext()
 	}
 	if c.state == comparisonBound {
 		position, ok := comparisonDDLPosition(stmt)
 		if !ok {
-			return false, InvalidComparisonContext()
+			return false, invalidComparisonContext()
 		}
 		c.position = position
 		c.before = current
@@ -239,7 +239,7 @@ func (c *ComparisonRestore) Bound() {
 // Finish rejects unconsumed markers and an unfinished context.
 func (c *ComparisonRestore) Finish() error {
 	if len(c.paired) != 0 || c.state != comparisonClosed || c.started != c.finished {
-		return InvalidComparisonContext()
+		return invalidComparisonContext()
 	}
 	return nil
 }

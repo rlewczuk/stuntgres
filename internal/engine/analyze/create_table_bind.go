@@ -176,7 +176,7 @@ func bindCreateTable(host Host, auth Authority, s *parser.CreateTable, b *Bindin
 	}
 	b.Create.Columns = columns
 	var err error
-	b.Create.ColumnIndex, err = BindCreateColumnIndex(columns)
+	b.Create.ColumnIndex, err = bindCreateColumnIndex(columns)
 	if err != nil {
 		return err
 	}

@@ -35,11 +35,11 @@ func TestRoleOwnershipACLScopes(t *testing.T) {
 func TestRoleOwnershipGrantOptionsRespectObjectMask(t *testing.T) {
 	owner, _, _, reader := grantUnitRoles()
 	for _, mask := range []Privileges{CreatePrivilege, UsagePrivilege, SelectPrivilege | UpdatePrivilege} {
-		if got, err := ScopedACLGrantOptions(context.Background(), grantUnitRead(owner), ACLValue{}, owner, owner, mask); err != nil || got != mask {
+		if got, err := scopedACLGrantOptions(context.Background(), grantUnitRead(owner), ACLValue{}, owner, owner, mask); err != nil || got != mask {
 			t.Fatal("implicit ownership leaked foreign-class privilege bits", mask, got, err)
 		}
 		acl := ACLValue{Explicit: true, Entries: []ACLEntry{{Grantor: owner, Grantee: ACLGrantee{Role: reader}, Privileges: CreatePrivilege | SelectPrivilege, GrantOptions: CreatePrivilege | SelectPrivilege}}}
-		if got, err := ScopedACLGrantOptions(context.Background(), grantUnitRead(owner), acl, owner, reader, mask); err != nil || got != (CreatePrivilege|SelectPrivilege)&mask {
+		if got, err := scopedACLGrantOptions(context.Background(), grantUnitRead(owner), acl, owner, reader, mask); err != nil || got != (CreatePrivilege|SelectPrivilege)&mask {
 			t.Fatal("explicit grant options leaked foreign-class privilege bits", mask, got, err)
 		}
 	}

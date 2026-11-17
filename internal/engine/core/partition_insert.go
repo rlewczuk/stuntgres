@@ -19,7 +19,7 @@ func (s *StatementScope) capturePartitionInsertLocked(e *Engine, auth Authorizat
 		return e.CaptureCommentSnapshotLocked(s)
 	}, func(leaf *catalog.Relation) error {
 		if s.rlsCommand != nil {
-			if err := publication.CheckReplicaIdentity(read, leaf, PublicationActions(s.rlsCommand.syntax)); err != nil {
+			if err := publication.CheckReplicaIdentity(read, leaf, publicationActions(s.rlsCommand.syntax)); err != nil {
 				return err
 			}
 		}

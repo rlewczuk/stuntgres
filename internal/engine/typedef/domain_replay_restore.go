@@ -39,7 +39,7 @@ type DomainReplayProvenance uint8
 
 const DomainReplayDomainNull DomainReplayProvenance = 1
 const DomainReplaySeg DomainReplayProvenance = 2
-const DomainReplayTimestampExact DomainReplayProvenance = 4
+const domainReplayTimestampExact DomainReplayProvenance = 4
 
 // RestoreDomainReplayNode rebuilds the value of n for usage u: domain and
 // domain-NULL nodes against the domain's captured identity, NULL, array and
@@ -73,7 +73,7 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 		if err != nil {
 			return sqltype.Value{}, 0, err
 		}
-		if count&DomainReplayTimestampExact != 0 {
+		if count&domainReplayTimestampExact != 0 {
 			return bad()
 		}
 		if base.IsNull() {
@@ -147,7 +147,7 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 			if err != nil {
 				return sqltype.Value{}, 0, err
 			}
-			if found&DomainReplayTimestampExact != 0 {
+			if found&domainReplayTimestampExact != 0 {
 				return bad()
 			}
 			elements[i] = value
@@ -180,7 +180,7 @@ func RestoreDomainReplayNode(env *DomainReplayEnv, u sqltype.Usage, n *DomainRep
 			if err != nil {
 				return sqltype.Value{}, 0, err
 			}
-			if found&DomainReplayTimestampExact != 0 {
+			if found&domainReplayTimestampExact != 0 {
 				return bad()
 			}
 			members[i] = value
@@ -266,7 +266,7 @@ func DomainReplayCells(env *DomainReplayEnv, s *parser.Insert, cells []DomainRep
 		if err != nil {
 			return nil, err
 		}
-		if value.Type() != usage.Type || !seg && !timestamp && (count&DomainReplayDomainNull == 0 || count&DomainReplayTimestampExact != 0) || seg && count != DomainReplaySeg || timestamp && count != DomainReplayTimestampExact {
+		if value.Type() != usage.Type || !seg && !timestamp && (count&DomainReplayDomainNull == 0 || count&domainReplayTimestampExact != 0) || seg && count != DomainReplaySeg || timestamp && count != domainReplayTimestampExact {
 			return nil, fmt.Errorf("stuntgres: native replay cell has no admitted provenance")
 		}
 		if timestamp {

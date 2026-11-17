@@ -65,11 +65,11 @@ func attributeTarget(name parser.ObjectName) (AttributeDropTarget, bool) {
 	}
 	return AttributeDropTarget{name.Parts[0].Text, name.Parts[1].Text}, true
 }
-func AttributePlaceholderName(name string) bool {
-	if !strings.HasPrefix(name, AttributePlaceholderStem) {
+func attributePlaceholderName(name string) bool {
+	if !strings.HasPrefix(name, attributePlaceholderStem) {
 		return false
 	}
-	hash, number, ok := strings.Cut(name[len(AttributePlaceholderStem):], "_")
+	hash, number, ok := strings.Cut(name[len(attributePlaceholderStem):], "_")
 	if !ok || len(hash) == 0 || len(hash) > 16 {
 		return false
 	}
@@ -91,7 +91,7 @@ func AttributePlaceholderName(name string) bool {
 	return true
 }
 func inertAttributePlaceholder(column *parser.Column) bool {
-	if column == nil || !AttributePlaceholderName(column.Name) || len(column.Constraints) != 0 || column.Collation != nil || len(column.ForeignOptions) != 0 {
+	if column == nil || !attributePlaceholderName(column.Name) || len(column.Constraints) != 0 || column.Collation != nil || len(column.ForeignOptions) != 0 {
 		return false
 	}
 	t := column.TypeName
@@ -102,7 +102,7 @@ func generatedAttributeDrop(s *parser.AlterTable) bool {
 		return false
 	}
 	a := s.Actions[0]
-	return a.Action == parser.DropColumn && AttributePlaceholderName(a.Column.Text) && !a.IfExists && !a.IfNotExists && a.Mode == parser.DropRestrict && a.Definition == nil && a.Identity == nil && a.Using == nil && a.Generation == nil && a.Check == nil && a.Unique == nil && a.ForeignKey == nil && a.Exclusion == nil && a.UsingIndex == nil && len(a.Options) == 0 && a.Constraint.Text == "" && a.Tablespace.Text == "" && len(a.Parent.Parts) == 0 && a.TypeName.Name == "" && a.Collation == nil && !a.NotValid && !a.NoInherit
+	return a.Action == parser.DropColumn && attributePlaceholderName(a.Column.Text) && !a.IfExists && !a.IfNotExists && a.Mode == parser.DropRestrict && a.Definition == nil && a.Identity == nil && a.Using == nil && a.Generation == nil && a.Check == nil && a.Unique == nil && a.ForeignKey == nil && a.Exclusion == nil && a.UsingIndex == nil && len(a.Options) == 0 && a.Constraint.Text == "" && a.Tablespace.Text == "" && len(a.Parent.Parts) == 0 && a.TypeName.Name == "" && a.Collation == nil && !a.NotValid && !a.NoInherit
 }
 func constructorLive(c *attributeConstructor, name string) int {
 	for i, a := range c.columns {

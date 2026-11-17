@@ -29,9 +29,9 @@ func crosstabReturnError(detail string) error {
 	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42804", Message: "invalid crosstab return type", Detail: detail}
 }
 
-// CrosstabCompatibility compares declared identities, not coercion paths. An
+// crosstabCompatibility compares declared identities, not coercion paths. An
 // unconstrained return typmod accepts a constrained source, never vice versa.
-func CrosstabCompatibility(source []catalog.Column, result *sqltype.Descriptor, name func(sqltype.ID) string) error {
+func crosstabCompatibility(source []catalog.Column, result *sqltype.Descriptor, name func(sqltype.ID) string) error {
 	if len(source) != 3 {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: "invalid crosstab source data query", Detail: "The query must return 3 columns: row_name, category, and value."}
 	}
@@ -89,7 +89,7 @@ func ConsumeCrosstab(ctx context.Context, rows RowCursor, result *sqltype.Descri
 	if count == 0 {
 		return nil, nil
 	}
-	if err := CrosstabCompatibility(schema, result, name); err != nil {
+	if err := crosstabCompatibility(schema, result, name); err != nil {
 		return nil, err
 	}
 	return pivotCrosstab(ctx, source, result, input, output)

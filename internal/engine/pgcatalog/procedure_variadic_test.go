@@ -34,7 +34,7 @@ func TestAggregateOrderedProcedureVariadic(t *testing.T) {
 		{"sql-fixed", catalog.Procedure{SQL: &proc.Definition{Formals: []proc.Formal{{Mode: "i", Usage: integer.Usage()}}}}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := ProcedureVariadic(&tc.procedure)
+			got, err := procedureVariadic(&tc.procedure)
 			if err != nil || got != tc.want {
 				t.Fatal(got, err, tc.want)
 			}
@@ -44,7 +44,7 @@ func TestAggregateOrderedProcedureVariadic(t *testing.T) {
 		t.Fatal("released attribute number", got)
 	}
 	malformed := &catalog.Procedure{SQL: &proc.Definition{Formals: []proc.Formal{{Mode: "v", Usage: integer.Usage()}}}}
-	if _, err := ProcedureVariadic(malformed); err == nil {
+	if _, err := procedureVariadic(malformed); err == nil {
 		t.Fatal("nonarray variadic formal accepted")
 	}
 }

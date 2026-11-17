@@ -29,7 +29,7 @@ func TestFDWStageTableDeclarationConstraints(t *testing.T) {
 		{"named_exclusion", parser.TableElement{Exclusion: &parser.ExclusionConstraint{Pos: keyword, NamedDeclarationPos: named}}, "exclusion", "19"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := CheckTableDeclaration(&parser.CreateTable{Elements: []parser.TableElement{tc.element}})
+			err := checkTableDeclaration(&parser.CreateTable{Elements: []parser.TableElement{tc.element}})
 			var diagnostic *sqlstate.Error
 			if !errors.As(err, &diagnostic) || diagnostic.Code != "0A000" || diagnostic.Message != tc.message+" constraints are not supported on foreign tables" || diagnostic.Position != tc.position {
 				t.Fatalf("diagnostic=%+v error=%v", diagnostic, err)

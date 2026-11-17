@@ -2,7 +2,7 @@ package stored
 
 import "stuntgres/internal/engine/catalog"
 
-func TriggerModeSQL(relation, name string, mode catalog.TriggerMode) string {
+func triggerModeSQL(relation, name string, mode catalog.TriggerMode) string {
 	action := "ENABLE"
 	switch mode.Normalized() {
 	case catalog.TriggerDisabled:

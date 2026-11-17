@@ -72,8 +72,8 @@ func AlterCandidate(old *catalog.Relation) catalog.Relation {
 	return next
 }
 
-// AlterColumn is the slot of column in next; 42703 when it has none.
-func AlterColumn(next *catalog.Relation, column string) (int, error) {
+// alterColumn is the slot of column in next; 42703 when it has none.
+func alterColumn(next *catalog.Relation, column string) (int, error) {
 	slot, ok := next.Index[column]
 	if !ok {
 		return 0, sqlstate.New("42703", fmt.Sprintf(`column "%s" of relation "%s" does not exist`, column, next.Name()))
@@ -88,7 +88,7 @@ func AlterOptions(h table.Host, next *catalog.Relation, wrapper *catalog.Foreign
 	options := next.Foreign.Options
 	var attribute int32
 	if action.Column.Text != "" {
-		slot, err := AlterColumn(next, action.Column.Text)
+		slot, err := alterColumn(next, action.Column.Text)
 		if err != nil {
 			return Validation{}, err
 		}
@@ -96,7 +96,7 @@ func AlterOptions(h table.Host, next *catalog.Relation, wrapper *catalog.Foreign
 		options = next.Foreign.Columns[attribute]
 		kind = catalog.ForeignAttribute
 	}
-	options, err := TransformOptions(options, action.Options)
+	options, err := transformOptions(options, action.Options)
 	if err != nil {
 		return Validation{}, err
 	}
@@ -111,5 +111,5 @@ func AlterOptions(h table.Host, next *catalog.Relation, wrapper *catalog.Foreign
 // CheckAddedColumn rejects the constraints ADD COLUMN cannot declare on a
 // foreign table.
 func CheckAddedColumn(definition *parser.Column) error {
-	return CheckTableDeclaration(&parser.CreateTable{Elements: []parser.TableElement{{Column: definition}}})
+	return checkTableDeclaration(&parser.CreateTable{Elements: []parser.TableElement{{Column: definition}}})
 }

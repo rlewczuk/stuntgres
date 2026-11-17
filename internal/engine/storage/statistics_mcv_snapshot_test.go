@@ -72,19 +72,19 @@ func TestStatisticsMCVSnapshot(t *testing.T) {
 		if bad == raw {
 			t.Fatal("ineffective corrupt fixture")
 		}
-		_, found, err := DecodeExtendedStatisticsSnapshot(NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(bad)))
+		_, found, err := DecodeExtendedStatisticsSnapshot(nDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(bad)))
 		if !found || err == nil {
 			t.Fatal("accepted corrupt MCV snapshot", bad)
 		}
 	}
 	// Non-MCV bytes retain the historical schema and field order.
 	old := `{"schema":"public","name":"s","relation_schema":"public","relation_name":"t","keys":[1,3],"kinds":"d","inherited":false,"usages":[{"type_schema":"pg_catalog","type_name":"int4","typmod":-1,"collation_schema":"","collation_name":""},{"type_schema":"pg_catalog","type_name":"int4","typmod":-1,"collation_schema":"","collation_name":""}],"subsets":[[1,3]],"counts":[2]}`
-	oldRecord, _, err := DecodeExtendedStatisticsSnapshot(NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(old)))
+	oldRecord, _, err := DecodeExtendedStatisticsSnapshot(nDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(old)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	oldEncoded, err := EncodeExtendedStatisticsSnapshot(oldRecord)
-	if err != nil || oldEncoded != "-- "+NDistinctSnapshotMarker+" "+base64.StdEncoding.EncodeToString([]byte(old))+"\n" {
+	if err != nil || oldEncoded != "-- "+nDistinctSnapshotMarker+" "+base64.StdEncoding.EncodeToString([]byte(old))+"\n" {
 		t.Fatal("old snapshot bytes changed", err)
 	}
 }

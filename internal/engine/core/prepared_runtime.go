@@ -84,7 +84,7 @@ type PreparedRegistry struct {
 	bindings    map[string]*PreparedBinding
 }
 
-func NewPreparedRegistry(token ids.SessionToken) *PreparedRegistry {
+func newPreparedRegistry(token ids.SessionToken) *PreparedRegistry {
 	return &PreparedRegistry{token: token, definitions: make(map[string]*PreparedDefinition)}
 }
 func (r *PreparedRegistry) Lookup(name string) *PreparedDefinition { return r.definitions[name] }

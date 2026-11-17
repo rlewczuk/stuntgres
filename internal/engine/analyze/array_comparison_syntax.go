@@ -9,15 +9,15 @@ import (
 // A postfix cast reports its child's SourcePosition for expression diagnostics,
 // but its own token identifies the syntax occurrence. Lowering the child must
 // not erase an enclosing cast; deliberate cast lowering owns that token instead.
-func (b *Binder) storedExpressionSyntaxKey(raw parser.Expr) StoredExpressionSyntaxKey {
+func (b *Binder) storedExpressionSyntaxKey(raw parser.Expr) storedExpressionSyntaxKey {
 	if cast, ok := raw.(parser.CastExpr); ok {
 		switch cast.Syntax {
 		case parser.PostfixCast:
-			return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: cast.Pos}
+			return storedExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: cast.Pos}
 		case parser.FunctionCast:
 			// Legacy typename-call syntax can resolve to a genuine user
 			// function. It owns the same written call/input as FunctionExpr.
-			return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: cast.Pos, Input: cast.Child.SourcePosition()}
+			return storedExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: cast.Pos, Input: cast.Child.SourcePosition()}
 		}
 	}
 	var args []parser.Expr
@@ -28,9 +28,9 @@ func (b *Binder) storedExpressionSyntaxKey(raw parser.Expr) StoredExpressionSynt
 		args = call.Args
 	}
 	if len(args) != 0 {
-		return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.SourcePosition(), Input: args[0].SourcePosition()}
+		return storedExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.SourcePosition(), Input: args[0].SourcePosition()}
 	}
-	return StoredExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.SourcePosition()}
+	return storedExpressionSyntaxKey{Frame: b.Query.FrameID(), Position: raw.SourcePosition()}
 }
 
 // Stored syntax follows analyzed lowering, including independently typed IN
@@ -75,7 +75,7 @@ func (b *Binder) NormalizeInListExpression(raw parser.Expr) (parser.Expr, bool) 
 				generatedCoercion = call.Pos == wrapper.Pos && slices.Equal(call.Name.Parts, wrapper.Name.Parts)
 				if generatedCoercion && !b.wrappingSyntax[source] {
 					if b.wrappingSyntax == nil {
-						b.wrappingSyntax = make(map[StoredExpressionSyntaxKey]bool)
+						b.wrappingSyntax = make(map[storedExpressionSyntaxKey]bool)
 					}
 					b.wrappingSyntax[source] = true
 					defer delete(b.wrappingSyntax, source)
@@ -84,7 +84,7 @@ func (b *Binder) NormalizeInListExpression(raw parser.Expr) (parser.Expr, bool) 
 		}
 		if wrapper, exists := b.Stored.Coercions[key]; exists && !b.wrappingSyntax[key] {
 			if b.wrappingSyntax == nil {
-				b.wrappingSyntax = make(map[StoredExpressionSyntaxKey]bool)
+				b.wrappingSyntax = make(map[storedExpressionSyntaxKey]bool)
 			}
 			b.wrappingSyntax[key] = true
 			defer delete(b.wrappingSyntax, key)
@@ -103,7 +103,7 @@ func (b *Binder) NormalizeInListExpression(raw parser.Expr) (parser.Expr, bool) 
 			}
 			if exists && !b.normalizingSyntax[key] {
 				if b.normalizingSyntax == nil {
-					b.normalizingSyntax = make(map[StoredExpressionSyntaxKey]bool)
+					b.normalizingSyntax = make(map[storedExpressionSyntaxKey]bool)
 				}
 				b.normalizingSyntax[key] = true
 				defer delete(b.normalizingSyntax, key)

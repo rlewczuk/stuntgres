@@ -33,7 +33,7 @@ func PrepareColumnValidation(read catalog.Read, scheduled Validation) (Validatio
 	if scheduled.Attribute <= 0 || scheduled.raw == nil || scheduled.wrapper == (ids.ObjectAddress{}) {
 		return Validation{}, nil, fmt.Errorf("stuntgres: invalid foreign column schedule")
 	}
-	options, err := TransformOptions(nil, scheduled.raw)
+	options, err := transformOptions(nil, scheduled.raw)
 	if err != nil {
 		return Validation{}, nil, err
 	}
@@ -71,7 +71,7 @@ func ObjectRef(view access.View, d catalog.Descriptor) ids.ObjectRef {
 	return view.Ref(d.Address())
 }
 
-func MappedRole(view access.View, role parser.GrantGrantee) (authorization.PrincipalRef, error) {
+func mappedRole(view access.View, role parser.GrantGrantee) (authorization.PrincipalRef, error) {
 	if role.Public {
 		return authorization.PrincipalRef{}, nil
 	}
@@ -79,7 +79,7 @@ func MappedRole(view access.View, role parser.GrantGrantee) (authorization.Princ
 	return access.SchemaOwner(view, name, identity)
 }
 
-func MappingAuthority(view access.View, env access.Environment, server *catalog.ForeignObject, role authorization.PrincipalRef) error {
+func mappingAuthority(view access.View, env access.Environment, server *catalog.ForeignObject, role authorization.PrincipalRef) error {
 	if err := view.Check(env, access.Requirement{Object: ObjectRef(view, server), OwnerOnly: true}); err == nil {
 		return nil
 	}
@@ -135,7 +135,7 @@ func RunValidations(ctx context.Context, runtime ValidationRuntime, jobs []Valid
 	return ctx.Err()
 }
 
-func MappingDiagnostic(view access.View, role authorization.PrincipalRef, server *catalog.ForeignObject, exists bool) string {
+func mappingDiagnostic(view access.View, role authorization.PrincipalRef, server *catalog.ForeignObject, exists bool) string {
 	name := "public"
 	if role != (authorization.PrincipalRef{}) {
 		if descriptor, ok := view.Roles.Find(role); ok {

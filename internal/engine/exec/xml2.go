@@ -113,7 +113,7 @@ func (c *Context) EvalXML2(n plan.InstalledXML2Expr) (value sqltype.Value, err e
 	} else {
 		// Ordinary calls retain their own definition-purpose admission. A real
 		// aggregate continuation instead proved its distinct support purpose.
-		if err = AdmitRecipeRoutineDescriptor(invocation, auth, dependencies, n.Procedure); err != nil {
+		if err = admitRecipeRoutineDescriptor(invocation, auth, dependencies, n.Procedure); err != nil {
 			return value, err // Outer denial has no body statement Context.
 		}
 	}

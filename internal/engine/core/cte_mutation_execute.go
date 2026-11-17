@@ -25,7 +25,7 @@ type cteCommandExecution struct {
 	scratch    commandState
 }
 
-type PreparedCTEProgram struct {
+type preparedCTEProgram struct {
 	binding        analyze.Binding
 	auth           AuthorizationView
 	commands       []cteCommandExecution
@@ -45,7 +45,7 @@ func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement pa
 	if len(b.CTEs) == 0 && !planningBind {
 		return e.executeBoundCommandAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, nil)
 	}
-	var prepared PreparedCTEProgram
+	var prepared preparedCTEProgram
 	if _, err := e.PrepareCTECommandsAndUnlock(scope, statement, b, auth, parameters, evaluation, creationStage, creationDescriptor, &prepared); err != nil {
 		return Result{}, err
 	}
@@ -72,7 +72,7 @@ func (e *Engine) executeCTECommandsAndUnlock(scope *StatementScope, statement pa
 
 // Prepare the complete auxiliary/primary tree without executing any command.
 // Enter held; all outcomes release Engine.mu.
-func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *PreparedCTEProgram) (Result, error) {
+func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement parser.Statement, b analyze.Binding, auth AuthorizationView, parameters []sqltype.Value, evaluation exec.Context, creationStage *CatalogStage, creationDescriptor *catalog.Relation, prepared *preparedCTEProgram) (Result, error) {
 	if scope.ruleAction.Auth == nil {
 		scope.RoutineAuth = auth
 	}
@@ -114,7 +114,7 @@ func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement pa
 			continue
 		}
 		count++
-		if scope.Op.EffectiveReadOnly() && !TemporaryDataTarget(auth, mutation, definition.Statement) {
+		if scope.Op.EffectiveReadOnly() && !temporaryDataTarget(auth, mutation, definition.Statement) {
 			primaryTag = session.StatementTraits(statement).ModifyingTag()
 			if primaryTag == "" {
 				primaryTag = "SELECT"
@@ -171,7 +171,7 @@ func (e *Engine) PrepareCTECommandsAndUnlock(scope *StatementScope, statement pa
 }
 
 // Enter held; execute only already prepared commands with the original stage.
-func (e *Engine) ExecutePreparedCTECommandsLocked(scope *StatementScope, statement parser.Statement, prepared *PreparedCTEProgram, parameters []sqltype.Value, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
+func (e *Engine) ExecutePreparedCTECommandsLocked(scope *StatementScope, statement parser.Statement, prepared *preparedCTEProgram, parameters []sqltype.Value, creationStage *CatalogStage, creationDescriptor *catalog.Relation) (result Result, failure error) {
 	b, auth, commands := prepared.binding, prepared.auth, prepared.commands
 	previousAutoStatement := scope.autoExp.statement
 	scope.autoExp.statement = statement

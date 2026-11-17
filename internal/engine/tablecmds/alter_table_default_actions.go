@@ -61,7 +61,7 @@ func setColumnDefaultCandidate(e *core.Engine, scope *core.StatementScope, op *s
 	if err != nil {
 		return nil, err
 	}
-	definition, err := CookAlterDefaultLocked(e, scope, op, auth, next, slot, action.Expression)
+	definition, err := cookAlterDefaultLocked(e, scope, op, auth, next, slot, action.Expression)
 	if err != nil {
 		return nil, err
 	}

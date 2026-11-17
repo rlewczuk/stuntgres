@@ -21,7 +21,7 @@ func TestCreateroleSelfGrantParsing(t *testing.T) {
 	} {
 		t.Run(tc.text, func(t *testing.T) {
 			want := Value{Text: tc.text, SelfGrant: tc.want}
-			got, err := ParseCreateroleSelfGrant(tc.text)
+			got, err := parseCreateroleSelfGrant(tc.text)
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Fatal(got, err, want)
 			}

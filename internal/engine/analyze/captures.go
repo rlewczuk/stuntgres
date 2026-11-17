@@ -113,7 +113,7 @@ const (
 	DomainCast
 	TypeNameCast
 	IdentityCast      // Non-domain user type; shares occurrence lifetime, not domain stamps.
-	RecordConstructor // Exact immutable anonymous shape; current fields still bind first.
+	recordConstructor // Exact immutable anonymous shape; current fields still bind first.
 )
 
 type TypeOccurrence struct {

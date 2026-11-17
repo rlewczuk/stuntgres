@@ -12,8 +12,8 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// TypeLimits returns the bounds and SQL name of a sequence data type.
-func TypeLimits(id sqltype.ID) (int64, int64, string) {
+// typeLimits returns the bounds and SQL name of a sequence data type.
+func typeLimits(id sqltype.ID) (int64, int64, string) {
 	switch id {
 	case sqltype.Int2:
 		return math.MinInt16, math.MaxInt16, "smallint"
@@ -23,7 +23,7 @@ func TypeLimits(id sqltype.ID) (int64, int64, string) {
 	return math.MinInt64, math.MaxInt64, "bigint"
 }
 func defaultBounds(id sqltype.ID, inc int64) (int64, int64) {
-	lo, hi, _ := TypeLimits(id)
+	lo, hi, _ := typeLimits(id)
 	if inc < 0 {
 		return lo, -1
 	}
@@ -75,8 +75,8 @@ func BindOptions(old *catalog.SequenceOptions, state storage.SequenceGenerator, 
 	if old == nil {
 		o.Min, o.Max = defmin, defmax
 	} else if old.SQLType != o.SQLType {
-		oldmin, oldmax, _ := TypeLimits(old.SQLType)
-		newmin, newmax, _ := TypeLimits(o.SQLType)
+		oldmin, oldmax, _ := typeLimits(old.SQLType)
+		newmin, newmax, _ := typeLimits(o.SQLType)
 		if old.Min == oldmin {
 			o.Min = newmin
 		}
@@ -98,7 +98,7 @@ func BindOptions(old *catalog.SequenceOptions, state storage.SequenceGenerator, 
 			o.Max = r.Value
 		}
 	}
-	lo, hi, typ := TypeLimits(o.SQLType)
+	lo, hi, typ := typeLimits(o.SQLType)
 	if o.Max < lo || o.Max > hi {
 		return o, nil, OptionError("MAXVALUE (%d) is out of range for sequence data type %s", o.Max, typ)
 	}

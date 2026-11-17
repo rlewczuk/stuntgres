@@ -83,7 +83,7 @@ func dtdStringPEBookkeeping(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := parser{ctx: context.Background(), s: "%missing;", i: 9, line: 1, column: 10, dtdState: &dtdState{external: tc.external, peReferences: tc.pe}, entityCount: tc.count, lastEntityError: tc.prior}
 			if tc.yes {
-				p.declaration.Standalone = Yes
+				p.declaration.Standalone = yes
 			}
 			value, size, lt, ok := p.decodeEntityString("%missing;", substituteParameter, 1, true, nil)
 			if p.err != nil || ok != tc.ok || value != "" || size != 0 || lt || p.entityCount != tc.count+1 || !p.dtdState.peReferences {

@@ -61,8 +61,8 @@ func selectLockTag(mode parser.RowLockClauseMode) (tag, suffix string) {
 type DescribeClass uint8
 
 const (
-	// DescribeAnalyzed: the statement goes on to snapshot and analysis.
-	DescribeAnalyzed DescribeClass = iota
+	// describeAnalyzed: the statement goes on to snapshot and analysis.
+	describeAnalyzed DescribeClass = iota
 	// DescribeEmpty: no parameters and no result, without further checks.
 	DescribeEmpty
 	// DescribeOperation: the utility's operation description, before any

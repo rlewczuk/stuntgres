@@ -15,7 +15,7 @@ func TestStatisticsExpressionCollectionProjected(t *testing.T) {
 	types := statisticsTypes()
 	integer := types[sqltype.Int4]
 	ctx := context.Background()
-	collector, err := NewProjectedStatisticsCollector(integer.Usage())
+	collector, err := newProjectedStatisticsCollector(integer.Usage())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestStatisticsExpressionCollectionProjected(t *testing.T) {
 	if !known || distinct != 2 {
 		t.Fatal(distinct, known)
 	}
-	allnull, _ := NewProjectedStatisticsCollector(integer.Usage())
+	allnull, _ := newProjectedStatisticsCollector(integer.Usage())
 	for range 5 {
 		if err := allnull.Add(ctx, sqltype.Null(integer)); err != nil {
 			t.Fatal(err)
@@ -56,7 +56,7 @@ func TestStatisticsExpressionCollectionProjected(t *testing.T) {
 	if err != nil || nullFact.NullFraction() != 1 || nullFact.DistinctCount != 0 || nullFact.AverageWidth != 4 || len(nullFact.MCV) != 0 || len(nullFact.Histogram) != 0 {
 		t.Fatal(nullFact, err)
 	}
-	unique, _ := NewProjectedStatisticsCollector(integer.Usage())
+	unique, _ := newProjectedStatisticsCollector(integer.Usage())
 	for i := range 200 {
 		value, _ := sqltype.Integer(integer, int64(i+2))
 		if err := unique.Add(ctx, value); err != nil {
@@ -77,11 +77,11 @@ func TestStatisticsExpressionCollectionProjected(t *testing.T) {
 	if got, err := unique.Finish(canceled); got != nil || !errors.Is(err, context.Canceled) {
 		t.Fatal(got, err)
 	}
-	empty, _ := NewProjectedStatisticsCollector(integer.Usage())
+	empty, _ := newProjectedStatisticsCollector(integer.Usage())
 	if got, err := empty.Finish(ctx); got != nil || err != nil {
 		t.Fatal(got, err)
 	}
-	text, _ := NewProjectedStatisticsCollector(types[sqltype.Text].Usage())
+	text, _ := newProjectedStatisticsCollector(types[sqltype.Text].Usage())
 	for _, value := range []string{"é", "é", "four"} {
 		if err := text.Add(ctx, sqltype.String(types[sqltype.Text], value)); err != nil {
 			t.Fatal(err)
@@ -95,8 +95,8 @@ func TestStatisticsExpressionCollectionProjected(t *testing.T) {
 
 func expressionSnapshotFixture() ExtendedStatisticsSnapshot {
 	usage := NDistinctUsageRecord{TypeSchema: "pg_catalog", TypeName: "int4", Typmod: -1}
-	expression := StatisticsExpressionSnapshot{Definition: "(a + 1)", Usage: usage, Inputs: []int32{1}, InputUsages: []NDistinctUsageRecord{usage}, Rows: 20, NullCount: 4, DistinctCount: 2, DistinctKnown: true, AverageWidth: 4, MCV: []StatisticsMCVSnapshot{{Value: json.RawMessage(`{"kind":"scalar","scalar":"2"}`), Count: 14}, {Value: json.RawMessage(`{"kind":"scalar","scalar":"3"}`), Count: 2}}, Histogram: []json.RawMessage{}}
-	return ExtendedStatisticsSnapshot{Schema: "public", Name: "expr", RelationSchema: "public", RelationName: "t", Keys: []int32{}, Kinds: "e", Usages: []NDistinctUsageRecord{}, Subsets: [][]int16{}, Counts: []uint64{}, Expressions: []StatisticsExpressionSnapshot{expression}}
+	expression := statisticsExpressionSnapshot{Definition: "(a + 1)", Usage: usage, Inputs: []int32{1}, InputUsages: []NDistinctUsageRecord{usage}, Rows: 20, NullCount: 4, DistinctCount: 2, DistinctKnown: true, AverageWidth: 4, MCV: []statisticsMCVSnapshot{{Value: json.RawMessage(`{"kind":"scalar","scalar":"2"}`), Count: 14}, {Value: json.RawMessage(`{"kind":"scalar","scalar":"3"}`), Count: 2}}, Histogram: []json.RawMessage{}}
+	return ExtendedStatisticsSnapshot{Schema: "public", Name: "expr", RelationSchema: "public", RelationName: "t", Keys: []int32{}, Kinds: "e", Usages: []NDistinctUsageRecord{}, Subsets: [][]int16{}, Counts: []uint64{}, Expressions: []statisticsExpressionSnapshot{expression}}
 }
 
 func TestStatisticsExpressionSnapshotCodec(t *testing.T) {
@@ -134,7 +134,7 @@ func TestStatisticsExpressionSnapshotCodec(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, recognized, err := DecodeExtendedStatisticsSnapshot(NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString(raw)); !recognized || err == nil {
+		if _, recognized, err := DecodeExtendedStatisticsSnapshot(nDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString(raw)); !recognized || err == nil {
 			t.Fatal("decoded invalid signed expression estimate", estimate, recognized, err)
 		}
 	}
@@ -152,7 +152,7 @@ func TestStatisticsExpressionSnapshotCodec(t *testing.T) {
 			t.Fatal("accepted expression estimate without known non-NULL groups", unknown)
 		}
 	}
-	raw, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(strings.TrimPrefix(encoded, "-- "+NDistinctSnapshotMarker+" ")))
+	raw, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(strings.TrimPrefix(encoded, "-- "+nDistinctSnapshotMarker+" ")))
 	for _, bad := range []string{
 		strings.Replace(string(raw), `"rows":20`, `"rows":3`, 1),
 		strings.Replace(string(raw), `"null_count":4`, `"null_count":21`, 1),
@@ -164,7 +164,7 @@ func TestStatisticsExpressionSnapshotCodec(t *testing.T) {
 		strings.Replace(string(raw), `"inputs":[1]`, `"inputs":[1,1]`, 1),
 		strings.Replace(string(raw), `"definition":"(a + 1)"`, `"definition":null`, 1),
 	} {
-		_, recognized, err := DecodeExtendedStatisticsSnapshot(NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(bad)))
+		_, recognized, err := DecodeExtendedStatisticsSnapshot(nDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(bad)))
 		if !recognized || err == nil {
 			t.Fatal("accepted malformed expression fact", bad, recognized, err)
 		}
@@ -194,7 +194,7 @@ func TestStatisticsExpressionCollectionAllNullWidth(t *testing.T) {
 		{sqltype.Bool, 1}, {sqltype.Date, 4}, {sqltype.Text, 0}, {sqltype.Bytea, 0},
 	} {
 		t.Run(types[test.id].Name(), func(t *testing.T) {
-			collector, err := NewProjectedStatisticsCollector(types[test.id].Usage())
+			collector, err := newProjectedStatisticsCollector(types[test.id].Usage())
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -54,18 +54,18 @@ func openRowSecurityStage(ctx context.Context, state *State, child Stage) Stage 
 
 // Imported source policies may be volatile even when the outer stored
 // subquery was bound before those policies existed.
-func RowSecuritySourceVolatile(source *Source) bool {
+func rowSecuritySourceVolatile(source *Source) bool {
 	if source == nil {
 		return false
 	}
 	if source.Foreign != nil || source.RLS != nil && source.RLS.Volatile {
 		return true
 	}
-	if RowSecuritySourceVolatile(source.Input) || RowSecuritySourceVolatile(source.NestedInputs) {
+	if rowSecuritySourceVolatile(source.Input) || rowSecuritySourceVolatile(source.NestedInputs) {
 		return true
 	}
 	for _, child := range source.Sources {
-		if child != source && RowSecuritySourceVolatile(child) {
+		if child != source && rowSecuritySourceVolatile(child) {
 			return true
 		}
 	}

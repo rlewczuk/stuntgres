@@ -32,12 +32,12 @@ func bindCreateGenerations(h core.DDLHost, auth core.AuthorizationView, d *catal
 	if len(d.ColumnMeta.Generations) == 0 {
 		return nil
 	}
-	ns := GenerationNamespace(h.E, auth, d)
+	ns := generationNamespace(h.E, auth, d)
 	for slot, declaration := range declarations {
 		if declaration.Generation == nil {
 			continue
 		}
-		definition, err := BindGeneration(h, auth, d, slot, declaration.Generation.Expression, input, &ns)
+		definition, err := bindGeneration(h, auth, d, slot, declaration.Generation.Expression, input, &ns)
 		if err != nil {
 			return err
 		}
@@ -46,12 +46,12 @@ func bindCreateGenerations(h core.DDLHost, auth core.AuthorizationView, d *catal
 	return nil
 }
 
-func GenerationNamespace(e *core.Engine, auth core.AuthorizationView, d *catalog.Relation) analyze.QueryNamespace {
+func generationNamespace(e *core.Engine, auth core.AuthorizationView, d *catalog.Relation) analyze.QueryNamespace {
 	return analyze.RelationNamespace(auth.Catalog, d, e.Catalog.Domain.Ref(auth.Catalog.Epoch(), d.Address()), 0)
 }
 
 // CREATE and ALTER share binding, security, coercion and provider capture.
-func BindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Relation, slot int, expression parser.Expr, input sqltype.InputEnvironment, ns *analyze.QueryNamespace) (catalog.ColumnGeneration, error) {
+func bindGeneration(h core.DDLHost, auth core.AuthorizationView, d *catalog.Relation, slot int, expression parser.Expr, input sqltype.InputEnvironment, ns *analyze.QueryNamespace) (catalog.ColumnGeneration, error) {
 	e, op := h.E, h.Op
 	b := core.NewExpressionBinder(op.Context(), e, input, op, nil)
 	b.Target.GeneratedOwner = d

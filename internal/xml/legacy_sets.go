@@ -116,7 +116,7 @@ func legacyDumpNode(w *serializer, f *xpathFrame, n *xpathNode, declaration *Dec
 		w.put(version)
 		w.put("\" encoding=\"UTF-8\"")
 		switch declaration.Standalone {
-		case Yes:
+		case yes:
 			w.put(" standalone=\"yes\"")
 		case no:
 			w.put(" standalone=\"no\"")

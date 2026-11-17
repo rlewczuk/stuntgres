@@ -22,7 +22,7 @@ func ndistinctUnitCollector(t *testing.T, width int, usage sqltype.Usage) *NDist
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := NewNDistinctCollector(NDistinctInput{Definition: &catalog.Statistics{Selection: selection}, Columns: columns, Type: statisticsTypes()[sqltype.PgNDistinct]})
+	c, err := NewNDistinctCollector(nDistinctInput{Definition: &catalog.Statistics{Selection: selection}, Columns: columns, Type: statisticsTypes()[sqltype.PgNDistinct]})
 	if err != nil {
 		t.Fatal(err)
 	}

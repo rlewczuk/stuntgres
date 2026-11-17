@@ -162,7 +162,7 @@ func CTEVolatile(root plan.Node) bool {
 		if source, ok := n.(*plan.SourceNode); ok && (source.Sample != nil || source.Ref.Address.ClassID == ids.RelationClassID && source.Ref.Address.ObjectID == 12048) {
 			volatile = true
 		}
-		for _, mark := range RootRowMarks(n) {
+		for _, mark := range rootRowMarks(n) {
 			if mark.Mode != 0 {
 				volatile = true
 			}

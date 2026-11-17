@@ -298,9 +298,9 @@ type EvaluatedKey struct {
 	Hash    uint64
 }
 
-// AccumulateHash is the single released seeded scalar-key combination used by
+// accumulateHash is the single released seeded scalar-key combination used by
 // both row routing and equality/NULL pruning. NULL contributes no hash datum.
-func AccumulateHash(ctx context.Context, key catalog.PartitionKeyEntry, value sqltype.Value, hash uint64, input sqltype.InputEnvironment) (uint64, error) {
+func accumulateHash(ctx context.Context, key catalog.PartitionKeyEntry, value sqltype.Value, hash uint64, input sqltype.InputEnvironment) (uint64, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -334,7 +334,7 @@ func RowKey(d *catalog.Relation, row []sqltype.Value, evaluation *exec.Context, 
 		result.Values[i] = catalog.PartitionDatum{Value: value}
 		result.anyNull = result.anyNull || value.IsNull()
 		if d.Partition.Strategy == parser.PartitionHash {
-			result.Hash, err = AccumulateHash(evaluation.Context, key, value, result.Hash, evaluation.FunctionInput())
+			result.Hash, err = accumulateHash(evaluation.Context, key, value, result.Hash, evaluation.FunctionInput())
 			if err != nil {
 				return EvaluatedKey{}, err
 			}
@@ -487,11 +487,11 @@ func ValidateBounds(ctx context.Context, input sqltype.InputEnvironment, d *Defi
 		return err
 	}
 	if order >= 0 {
-		lower, err := TupleSQL(ctx, d.Bound.Lower)
+		lower, err := tupleSQL(ctx, d.Bound.Lower)
 		if err != nil {
 			return err
 		}
-		upper, err := TupleSQL(ctx, d.Bound.Upper)
+		upper, err := tupleSQL(ctx, d.Bound.Upper)
 		if err != nil {
 			return err
 		}

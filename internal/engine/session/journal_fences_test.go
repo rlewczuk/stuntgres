@@ -65,8 +65,8 @@ func TestJournalIndexSetAndNamespaceFences(t *testing.T) {
 	table := journalTestRelation(20010, "t", schema.Address())
 	index := journalTestIndex(20011, "t_i", table)
 	committed := journalTestState(schema, table, index)
-	set := NewIndexSetFence(committed, table.Address())
-	members := NewNamespaceFence(committed, schema.Address())
+	set := newIndexSetFence(committed, table.Address())
+	members := newNamespaceFence(committed, schema.Address())
 	if set.Kind() != FenceIndexSet || members.Kind() != FenceNamespace {
 		t.Fatal("wrong fence kinds")
 	}

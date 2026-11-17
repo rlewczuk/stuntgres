@@ -14,55 +14,55 @@ import (
 )
 
 const ComparisonContextBegin = "stuntgres:comparison-context begin"
-const ComparisonContextEnd = "stuntgres:comparison-context end"
-const ComparisonBindingEnd = "stuntgres:comparison-binding end"
+const comparisonContextEnd = "stuntgres:comparison-context end"
+const comparisonBindingEnd = "stuntgres:comparison-binding end"
 const comparisonBindingPrefix = "stuntgres:comparison-binding "
 
-func InvalidComparisonContext() error {
+func invalidComparisonContext() error {
 	return fmt.Errorf("stuntgres: invalid comparison binding context")
 }
 
-// DecodeComparisonContext accepts exactly one JSON namespace field. Portable
+// decodeComparisonContext accepts exactly one JSON namespace field. Portable
 // text requests a binding; the importer must reconstruct current authority.
-func DecodeComparisonContext(comment string) (kind, namespace string, recognized bool, err error) {
+func decodeComparisonContext(comment string) (kind, namespace string, recognized bool, err error) {
 	text := strings.TrimSpace(comment)
 	switch text {
 	case ComparisonContextBegin:
 		return "begin", "", true, nil
-	case ComparisonContextEnd:
+	case comparisonContextEnd:
 		return "finish", "", true, nil
-	case ComparisonBindingEnd:
+	case comparisonBindingEnd:
 		return "close", "", true, nil
 	}
 	if !strings.HasPrefix(text, "stuntgres:comparison-") {
 		return "", "", false, nil
 	}
 	if !strings.HasPrefix(text, comparisonBindingPrefix) {
-		return "", "", true, InvalidComparisonContext()
+		return "", "", true, invalidComparisonContext()
 	}
 	encoded := strings.TrimPrefix(text, comparisonBindingPrefix)
 	raw, failure := base64.StdEncoding.Strict().DecodeString(encoded)
 	if failure != nil || strings.ContainsAny(encoded, "\r\n") {
-		return "", "", true, InvalidComparisonContext()
+		return "", "", true, invalidComparisonContext()
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	token, failure := d.Token()
 	if failure != nil || token != json.Delim('{') {
-		return "", "", true, InvalidComparisonContext()
+		return "", "", true, invalidComparisonContext()
 	}
 	token, failure = d.Token()
 	if failure != nil || token != "namespace" {
-		return "", "", true, InvalidComparisonContext()
+		return "", "", true, invalidComparisonContext()
 	}
 	if d.Decode(&namespace) != nil || namespace == "" || d.More() {
-		return "", "", true, InvalidComparisonContext()
+		return "", "", true, invalidComparisonContext()
 	}
 	token, failure = d.Token()
 	if failure != nil || token != json.Delim('}') {
-		return "", "", true, InvalidComparisonContext()
+		return "", "", true, invalidComparisonContext()
 	}
 	if _, failure = d.Token(); failure != io.EOF {
-		return "", "", true, InvalidComparisonContext()
+		return "", "", true, invalidComparisonContext()
 	}
 	return "bind", namespace, true, nil
 }
@@ -79,7 +79,7 @@ func (w *dumpWriter) emitDefinition(view catalog.Read, statement dump.Statement)
 	}
 	namespace, ok := view.Namespace(statement.Binding.CubeNamespace)
 	if !ok || namespace.Temporary != (ids.SessionToken{}) {
-		return InvalidComparisonContext()
+		return invalidComparisonContext()
 	}
 	if !w.comparisonContext {
 		if err := w.emit("-- " + ComparisonContextBegin + "\nSET search_path = pg_catalog;\n"); err != nil {
@@ -99,7 +99,7 @@ func (w *dumpWriter) emitDefinition(view catalog.Read, statement dump.Statement)
 	if err := w.emit(statement.SQL); err != nil {
 		return err
 	}
-	if err := w.emit("-- " + ComparisonBindingEnd + "\nSET search_path = pg_catalog;\n"); err != nil {
+	if err := w.emit("-- " + comparisonBindingEnd + "\nSET search_path = pg_catalog;\n"); err != nil {
 		return err
 	}
 	if statement.FollowingSQL != "" {

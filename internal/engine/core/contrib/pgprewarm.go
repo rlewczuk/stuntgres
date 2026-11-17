@@ -99,7 +99,7 @@ func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32
 	}
 	if err == nil {
 		h.MarkTemporaryTargetLocked(ref)
-		err = PgFreespaceTargetCheckable(auth.Access().Catalog, target)
+		err = pgFreespaceTargetCheckable(auth.Access().Catalog, target)
 	}
 	address := target.Address()
 	if parent != nil {

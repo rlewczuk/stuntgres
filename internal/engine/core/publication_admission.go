@@ -7,9 +7,9 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// PublicationActions includes every potential modifying arm, even when the
+// publicationActions includes every potential modifying arm, even when the
 // source is empty, an arm is unreachable, or insertion finds no conflict.
-func PublicationActions(stmt parser.Statement) publication.Actions {
+func publicationActions(stmt parser.Statement) publication.Actions {
 	var actions publication.Actions
 	switch s := stmt.(type) {
 	case *parser.Update:
@@ -32,7 +32,7 @@ func PublicationActions(stmt parser.Statement) publication.Actions {
 // physical identity is never borrowed from a partition root. It runs before
 // row production, not inside a matching-row loop.
 func CheckPublicationAdmission(v catalog.Read, target *catalog.Relation, stmt parser.Statement) error {
-	actions := PublicationActions(stmt)
+	actions := publicationActions(stmt)
 	if target == nil || !actions.Update && !actions.Delete {
 		return nil
 	}

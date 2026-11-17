@@ -144,4 +144,4 @@ func ResolveParserRuntime(v Read, d *TSParser) (fts.ParserRuntime, error) {
 	return fts.NewParserRuntime(uint32(d.Start), uint32(d.Token), uint32(d.End), uint32(d.Headline), uint32(d.LexType)), nil
 }
 
-func TextParserTokens() [23]struct{ Alias, Description string } { return fts.DocumentTypes() }
+func textParserTokens() [23]struct{ Alias, Description string } { return fts.DocumentTypes() }

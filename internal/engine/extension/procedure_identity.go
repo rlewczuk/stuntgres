@@ -106,7 +106,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 	switch p.Implementation {
 	case StockSystemRows:
 		id, ok = systemRowsProcedureIdentity(in)
-	case StockSystemTime:
+	case stockSystemTime:
 		id, ok = systemTimeProcedureIdentity(in)
 	case StockPgStatStatements:
 		id, ok = pgStatStatementsProcedureIdentity(in)

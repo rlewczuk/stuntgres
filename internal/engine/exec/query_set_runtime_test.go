@@ -23,7 +23,7 @@ func TestQuerySetCounts(t *testing.T) {
 			{"union", true, tc.unionAll}, {"union", false, tc.union}, {"intersect", true, tc.intersectAll},
 			{"intersect", false, tc.intersect}, {"except", true, tc.exceptAll}, {"except", false, tc.except},
 		} {
-			if got := SetMultiplicity(op.name, op.all, tc.left, tc.right); got != op.want {
+			if got := setMultiplicity(op.name, op.all, tc.left, tc.right); got != op.want {
 				t.Fatalf("%s ALL=%t m=%d n=%d got%d want%d", op.name, op.all, tc.left, tc.right, got, op.want)
 			}
 		}

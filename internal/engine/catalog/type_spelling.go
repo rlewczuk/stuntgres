@@ -27,9 +27,9 @@ func TypeSpelling(view Read, path []ids.ObjectAddress, id ids.OID) string {
 	return typeSpellingMode(view, path, id, false)
 }
 
-// QualifiedTypeSpelling additionally uses the portable pg_temp namespace alias
+// qualifiedTypeSpelling additionally uses the portable pg_temp namespace alias
 // required by machine object identities, without changing ordinary regtype output.
-func QualifiedTypeSpelling(view Read, id ids.OID) string {
+func qualifiedTypeSpelling(view Read, id ids.OID) string {
 	return typeSpellingMode(view, nil, id, true)
 }
 

@@ -116,10 +116,10 @@ func captureInfoParameters(in Input) ([][]sqltype.Value, error) {
 			return nil, fmt.Errorf("stuntgres: missing parameters namespace")
 		}
 		identity := routineSpecificName(d.Name(), address.ObjectID)
-		if in.Keep.Rejects(InfoParametersSpecificSchemaColumn, func() (sqltype.Value, error) {
-			return domainText(columns[InfoParametersSpecificSchemaColumn], namespace.Name())
-		}) || in.Keep.Rejects(InfoParametersSpecificNameColumn, func() (sqltype.Value, error) {
-			return domainText(columns[InfoParametersSpecificNameColumn], identity)
+		if in.Keep.Rejects(infoParametersSpecificSchemaColumn, func() (sqltype.Value, error) {
+			return domainText(columns[infoParametersSpecificSchemaColumn], namespace.Name())
+		}) || in.Keep.Rejects(infoParametersSpecificNameColumn, func() (sqltype.Value, error) {
+			return domainText(columns[infoParametersSpecificNameColumn], identity)
 		}) {
 			continue
 		}

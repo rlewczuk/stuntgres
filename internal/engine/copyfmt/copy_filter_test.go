@@ -17,10 +17,10 @@ func TestCopyFilterOptions(t *testing.T) {
 		verbosity LogVerbosity
 		limit     int64
 	}{
-		{"", Stop, LogDefault, 0},
+		{"", stop, logDefault, 0},
 		{" WITH(ON_ERROR 'IgNoRe',LOG_VERBOSITY 'VeRbOsE',REJECT_LIMIT 9223372036854775807)", Ignore, LogVerbose, 9223372036854775807},
 		{" WITH(REJECT_LIMIT '+0x10',ON_ERROR ignore,LOG_VERBOSITY silent)", Ignore, LogSilent, 16},
-		{" WITH(FORMAT binary,ON_ERROR stop)", Stop, LogDefault, 0},
+		{" WITH(FORMAT binary,ON_ERROR stop)", stop, logDefault, 0},
 	} {
 		o, err := ParseOptions(copyStatement(t, "COPY t FROM STDIN"+tc.suffix))
 		if err != nil || o.OnError != tc.action || o.LogVerbosity != tc.verbosity || o.RejectLimit != tc.limit {

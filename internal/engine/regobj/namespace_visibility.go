@@ -31,7 +31,7 @@ type CollationCandidate struct {
 
 // Native fixed names are unique. Keep the encoding-bearing lookup inline,
 // avoiding an index copy, catalog scan or allocation during row evaluation.
-func VisibleCollation(view catalog.Read, path []ids.ObjectAddress, d catalog.Descriptor) bool {
+func visibleCollation(view catalog.Read, path []ids.ObjectAddress, d catalog.Descriptor) bool {
 	for _, namespace := range path {
 		a := view.NameAddress(ids.NameKey{ClassID: ids.CollationClassID, Namespace: namespace, Name: d.Name()})
 		candidate, ok := view.Collation(a)

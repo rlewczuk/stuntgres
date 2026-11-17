@@ -60,7 +60,7 @@ func DependencyObject(read catalog.Read, target ids.ObjectAddress, path []ids.Ob
 		}
 	}
 	if parent := ConstraintParent(read, base); parent != nil {
-		return "constraint " + catalog.DependencyIdentifier(ConstraintName(parent, base)) + " on table " + DependencyRelationName(read, parent, path)
+		return "constraint " + catalog.DependencyIdentifier(constraintName(parent, base)) + " on table " + DependencyRelationName(read, parent, path)
 	}
 	if d, ok := read.Namespace(base); ok {
 		return "schema " + catalog.DependencyIdentifier(d.Name())

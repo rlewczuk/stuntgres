@@ -9,8 +9,8 @@ import (
 // Reserved native relation identity, not a PostgreSQL allocator promise.
 const SettingsOID ids.OID = 16202
 
-// SettingsNameColumn is pg_settings' name column, the Input.Keep key.
-const SettingsNameColumn = 0
+// settingsNameColumn is pg_settings' name column, the Input.Keep key.
+const settingsNameColumn = 0
 
 // Capture one coherent registry-wide physical-session observation. Conversion
 // runs after the settings lock is released; rows own their mutable array data.
@@ -31,8 +31,8 @@ func capturePGSettings(in Input) ([][]sqltype.Value, error) {
 		}
 		d := fact.Definition
 		name := settings.DisplayName(d.Name)
-		if in.Keep.Rejects(SettingsNameColumn, func() (sqltype.Value, error) {
-			return sqltype.String(source.Columns[SettingsNameColumn].Usage.Type, name), nil
+		if in.Keep.Rejects(settingsNameColumn, func() (sqltype.Value, error) {
+			return sqltype.String(source.Columns[settingsNameColumn].Usage.Type, name), nil
 		}) {
 			continue
 		}
@@ -43,7 +43,7 @@ func capturePGSettings(in Input) ([][]sqltype.Value, error) {
 		text := func(index int, value string) {
 			row[index] = sqltype.String(source.Columns[index].Usage.Type, value)
 		}
-		text(SettingsNameColumn, name)
+		text(settingsNameColumn, name)
 		text(1, d.CurrentRaw(fact.Value))
 		if d.Unit != settings.UnitNone {
 			text(2, [...]string{"", "B", "kB", "MB", "ms", "s", "min", "8kB"}[d.Unit])

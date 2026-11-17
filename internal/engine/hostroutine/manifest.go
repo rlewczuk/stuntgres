@@ -7,38 +7,38 @@ import (
 	"slices"
 )
 
-// Manifest is logical compatibility only. No closure, pointer, object storage,
+// manifest is logical compatibility only. No closure, pointer, object storage,
 // engine OID or callback implementation is serialized.
-type Manifest struct {
+type manifest struct {
 	Provider, ABI, Name string
 	Handler             Name
 	Trusted             bool
-	Programs            []ProgramManifest
-	Conversions         []ConversionManifest
+	Programs            []programManifest
+	Conversions         []conversionManifest
 	Defaults            []DefaultDefinition
 }
-type ProgramManifest struct {
+type programManifest struct {
 	ID, Version string
 	Inputs      []Type
 	Result      Type
 }
-type ConversionManifest struct {
+type conversionManifest struct {
 	ID                  string
 	Type                Type
 	Bootstrap, From, To bool
 	FromName, ToName    Name
 }
 
-func (r *Runtime) Manifest() Manifest {
+func (r *Runtime) Manifest() manifest {
 	d := r.definition
-	m := Manifest{Provider: d.Provider, ABI: d.ABIVersion, Name: d.Name, Handler: d.HandlerName, Trusted: d.Trusted, Defaults: slices.Clone(d.Defaults)}
+	m := manifest{Provider: d.Provider, ABI: d.ABIVersion, Name: d.Name, Handler: d.HandlerName, Trusted: d.Trusted, Defaults: slices.Clone(d.Defaults)}
 	for _, p := range d.Programs {
-		m.Programs = append(m.Programs, ProgramManifest{p.ID, p.Version, slices.Clone(p.Inputs), p.Result})
+		m.Programs = append(m.Programs, programManifest{p.ID, p.Version, slices.Clone(p.Inputs), p.Result})
 	}
 	for _, c := range d.Conversions {
-		m.Conversions = append(m.Conversions, ConversionManifest{c.ID, c.Type, c.Bootstrap, c.FromSQL != nil, c.ToSQL != nil, c.FromName, c.ToName})
+		m.Conversions = append(m.Conversions, conversionManifest{c.ID, c.Type, c.Bootstrap, c.FromSQL != nil, c.ToSQL != nil, c.FromName, c.ToName})
 	}
-	slices.SortFunc(m.Programs, func(a, b ProgramManifest) int {
+	slices.SortFunc(m.Programs, func(a, b programManifest) int {
 		if a.ID < b.ID {
 			return -1
 		}
@@ -47,7 +47,7 @@ func (r *Runtime) Manifest() Manifest {
 		}
 		return 0
 	})
-	slices.SortFunc(m.Conversions, func(a, b ConversionManifest) int {
+	slices.SortFunc(m.Conversions, func(a, b conversionManifest) int {
 		if a.ID < b.ID {
 			return -1
 		}

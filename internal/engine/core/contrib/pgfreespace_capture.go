@@ -52,9 +52,9 @@ func pgFreespaceAuthority[A Authority](auth A, n plan.InstalledPgFreespaceExpr, 
 	return nil
 }
 
-// PgFreespaceTargetCheckable dispatches genuine descriptor kinds, before block
+// pgFreespaceTargetCheckable dispatches genuine descriptor kinds, before block
 // bounds. Unlike visibility inquiries this operation reads no foreign buffers.
-func PgFreespaceTargetCheckable(v catalog.Read, target *catalog.Relation) error {
+func pgFreespaceTargetCheckable(v catalog.Read, target *catalog.Relation) error {
 	label, err := pgFreespaceStorageKind(v, target)
 	if err != nil || label == "" {
 		return err
@@ -173,7 +173,7 @@ func capturePgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr,
 	}
 	if err == nil {
 		h.MarkTemporaryTargetLocked(ref)
-		err = PgFreespaceTargetCheckable(auth.Access().Catalog, target)
+		err = pgFreespaceTargetCheckable(auth.Access().Catalog, target)
 	}
 	if err == nil && purpose == pgFreespaceScalarProbe && (block < 0 || block > 4294967294) {
 		err = sqlstate.New("22023", "invalid block number")

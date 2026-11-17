@@ -68,7 +68,7 @@ type VisibilityBasis struct {
 }
 
 func CaptureVisibilityBasis(s *Relation, facts []HeapTupleFact) VisibilityBasis {
-	SortVisibilityFacts(facts)
+	sortVisibilityFacts(facts)
 	return PreparedVisibilityFacts(facts).Basis(s)
 }
 
@@ -95,7 +95,7 @@ func (b VisibilityBasis) Same(s *Relation, facts []HeapTupleFact) bool {
 	}
 	return true
 }
-func SortVisibilityFacts(facts []HeapTupleFact) {
+func sortVisibilityFacts(facts []HeapTupleFact) {
 	slices.SortFunc(facts, func(a, b HeapTupleFact) int { return cmp.Compare(a.Version.Version, b.Version.Version) })
 }
 

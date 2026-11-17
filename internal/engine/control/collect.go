@@ -481,7 +481,7 @@ func collectExtensionDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddr
 		c.Graph[dump.Event{OID: t.Address().ObjectID}] = append(c.Graph[dump.Event{OID: t.Address().ObjectID}], dump.Event{OID: predecessor.ObjectID})
 	}
 	c.ViewIndices[t.Address().ObjectID] = len(c.Views)
-	c.Views = append(c.Views, OwnedStatement{principal.Name, text})
+	c.Views = append(c.Views, ownedStatement{principal.Name, text})
 	return nil
 }
 
@@ -551,7 +551,7 @@ func collectNamespaceDump(_ context.Context, c *dumpCollection, a ids.ObjectAddr
 		return err
 	}
 	if valid && ns.Comment != catalog.NamespaceCommentBaseline(a.ObjectID) {
-		c.SchemaComments = append(c.SchemaComments, SchemaComment{ns.Name(), ns.Comment})
+		c.SchemaComments = append(c.SchemaComments, schemaComment{ns.Name(), ns.Comment})
 	}
 	if valid && a.ObjectID != ids.PublicNamespaceOID && a.ObjectID != ids.PGCatalogNamespaceOID && a.ObjectID != ids.PGToastNamespaceOID && a.ObjectID != 13229 {
 		role, err := c.DomainRoles.Descriptor(ns.Owner)

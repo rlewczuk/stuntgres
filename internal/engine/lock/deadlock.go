@@ -161,7 +161,7 @@ func (m *Manager) detectDeadlockSnapshot(newRequest *relationRequest, notify **r
 		}
 		if r.ref.Kind == RoleSettingResource {
 			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for a role settings writer (database %d, role %d)", r.ticket.ref.ID(), r.ticket.session.ID(), r.ref.Epoch, r.ref.Address.ObjectID, r.ref.High)
-		} else if r.ref.Kind == DefaultACLResource {
+		} else if r.ref.Kind == defaultACLResource {
 			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for a default ACL writer (creator %d, namespace %d, class %d)", r.ticket.ref.ID(), r.ticket.session.ID(), r.ref.Epoch, r.ref.DefaultCreator(), r.ref.Address.ObjectID, r.ref.DefaultClass)
 		} else if r.ref.Kind == CatalogACLResource {
 			fmt.Fprintf(&detail, "Transaction %d (session %d, epoch %d) waits for a catalog ACL writer (class %d, object %d)", r.ticket.ref.ID(), r.ticket.session.ID(), r.ref.Epoch, r.ref.Address.ClassID, r.ref.Address.ObjectID)

@@ -12,7 +12,7 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-func CheckTableDeclaration(s *parser.CreateTable) error {
+func checkTableDeclaration(s *parser.CreateTable) error {
 	for _, element := range s.Elements {
 		if err := CheckConstraint(element.Unique, element.ForeignKey, element.Exclusion); err != nil {
 			return err

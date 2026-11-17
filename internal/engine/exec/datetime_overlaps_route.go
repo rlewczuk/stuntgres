@@ -39,7 +39,7 @@ func SimplifyOverlapsRoute(c *Context, e functions.DatetimeOverlaps) (functions.
 			if e.Folded[pair].Type() != nil {
 				continue
 			}
-			if err := AdmitOverlapsPair(c, e, pair); err != nil {
+			if err := admitOverlapsPair(c, e, pair); err != nil {
 				return e, false, err
 			}
 			end, err := e.Plan.DurationEnd(c.Context, pair, start.Value, interval.Value, c.Input)

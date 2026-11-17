@@ -41,7 +41,7 @@ func RewriteVacuum(ctx context.Context, rows []RowVersion, ends *DeletionRoot, r
 		}
 	}
 	var dead, removed int64
-	c.Retained, dead, removed, err = InspectRetainedVacuum(ctx, retained, frontier, retire)
+	c.Retained, dead, removed, err = inspectRetainedVacuum(ctx, retained, frontier, retire)
 	if err == nil {
 		c.Dead, err = AddSize(c.Dead, dead)
 	}

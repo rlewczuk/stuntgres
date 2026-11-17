@@ -11,7 +11,7 @@ import (
 
 func TestDomainAlterDefaultReplayInternal(t *testing.T) {
 	r := DomainDefaultSnapshot{Schema: "public", Domain: "child", Usage: &DomainDefaultUsage{Type: []string{"pg_catalog", "int4"}, Typmod: -1}}
-	prefix, err := EncodeDomainDefault(r)
+	prefix, err := encodeDomainDefault(r)
 	if err != nil {
 		t.Fatal(err)
 	}

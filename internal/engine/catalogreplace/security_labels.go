@@ -7,9 +7,9 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-// RemapSecurityLabels performs a complete private rekey, preserving signed
+// remapSecurityLabels performs a complete private rekey, preserving signed
 // attribute identity. No source record/map is mutated, including swap cycles.
-func RemapSecurityLabels(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress) error {
+func remapSecurityLabels(next *catalog.State, mapping map[ids.ObjectAddress]ids.ObjectAddress) error {
 	if next.SecurityLabelCount() == 0 || len(mapping) == 0 {
 		return nil
 	}

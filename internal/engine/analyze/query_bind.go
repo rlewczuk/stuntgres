@@ -73,7 +73,7 @@ func (b *Binder) bindSelectScoped(s *parser.Select, contextual, disallowParent b
 	}()
 	plainDistinct := s.Distinct != nil && len(s.Distinct.On) == 0
 	if s.Set != nil {
-		if mode := FirstSetRowClause(s); mode != "" {
+		if mode := firstSetRowClause(s); mode != "" {
 			return nil, sqlstate.New("0A000", mode+" is not allowed with UNION/INTERSECT/EXCEPT")
 		}
 		if mode := b.Query.inheritedDerivedSetMode(s); mode != "" {

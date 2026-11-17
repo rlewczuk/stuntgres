@@ -14,7 +14,7 @@ import (
 // the requested name once and reuses two rows across every candidate. Rows
 // must have room for the requested character count plus one.
 // Only the limit-wide diagonal band can contribute an accepted distance.
-func BoundedNameDistance(name string, key, left, right []int, limit int) int {
+func boundedNameDistance(name string, key, left, right []int, limit int) int {
 	width := utf8.RuneCountInString(name)
 	if width > len(key)+limit || len(key) > width+limit {
 		return limit + 1
@@ -131,7 +131,7 @@ func QueryColumnDiagnostic(entries []QueryQualifier, qualifier, name string, pos
 		}
 		penalty := 0
 		if qualifier != "" {
-			penalty = BoundedNameDistance(q.Name, qualifierKey, left, right, min(3, best))
+			penalty = boundedNameDistance(q.Name, qualifierKey, left, right, min(3, best))
 		}
 		if penalty > min(3, best) {
 			continue
@@ -141,7 +141,7 @@ func QueryColumnDiagnostic(entries []QueryQualifier, qualifier, name string, pos
 			// edit distance itself operates on characters.
 			limit := min(3, best) - penalty
 			limit = min(limit, len(name)/2)
-			distance := BoundedNameDistance(c.Descriptor.Name, key, left, right, limit)
+			distance := boundedNameDistance(c.Descriptor.Name, key, left, right, limit)
 			if distance > limit {
 				continue
 			}

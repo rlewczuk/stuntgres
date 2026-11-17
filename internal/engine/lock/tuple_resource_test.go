@@ -17,7 +17,7 @@ func TestPgsurgeryFreezeTupleResource(t *testing.T) {
 		t.Fatal("ordinary tuple key changed", ordinary, err)
 	}
 	repaired, err := TupleResource(ref, 7, 11, 1<<40|9)
-	if err != nil || repaired.Kind != RepairedTupleResource || repaired.Row != 11 || repaired.High != 1<<8 || repaired.Low != 9 {
+	if err != nil || repaired.Kind != repairedTupleResource || repaired.Row != 11 || repaired.High != 1<<8 || repaired.Low != 9 {
 		t.Fatal("repair anchor not encoded inline", repaired, err)
 	}
 	again, err := TupleResource(ref, 7, 11, 1<<40|10)
@@ -72,9 +72,9 @@ func TestPgsurgeryFreezeTupleResource(t *testing.T) {
 		}
 	}
 	for _, bad := range []Resource{
-		{ObjectRef: ref, Kind: RepairedTupleResource, Row: 11},
-		{ObjectRef: ref, Kind: RepairedTupleResource, Row: 11, Low: 1, RoleTuple: true},
-		{ObjectRef: ref, Kind: RepairedTupleResource, Low: 1},
+		{ObjectRef: ref, Kind: repairedTupleResource, Row: 11},
+		{ObjectRef: ref, Kind: repairedTupleResource, Row: 11, Low: 1, RoleTuple: true},
+		{ObjectRef: ref, Kind: repairedTupleResource, Low: 1},
 	} {
 		if _, err := f.m.StartAcquire(context.Background(), owner, bad, ForUpdate, Policy{}); err == nil {
 			t.Fatal("malformed repaired resource accepted", bad)

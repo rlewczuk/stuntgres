@@ -142,7 +142,7 @@ func TestProviderReplayEmissionPrerequisites(t *testing.T) {
 	source, _, _, _ := fdwUnitSource()
 	s := &dumpScript{Capture: &Capture{
 		Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog,
-		Views:       []OwnedStatement{{"postgres", "CREATE EXTENSION dependency;\n"}, {"postgres", "CREATE EXTENSION dependent;\n"}},
+		Views:       []ownedStatement{{"postgres", "CREATE EXTENSION dependency;\n"}, {"postgres", "CREATE EXTENSION dependent;\n"}},
 		ViewIndices: map[ids.OID]int{10: 0, 20: 1},
 	}, events: dumpEvents{order: []dump.Event{{OID: 10}, {OID: 20}, {OID: 30}}}, installation: dumpInstallation{extensionMetadata: map[ids.OID]string{10: "", 20: ""}, statements: []string{"CREATE EXTENSION dependency;\n", "CREATE EXTENSION dependent;\n", "ALTER FUNCTION public.digest(text,text) RENAME TO digest_new;\n"}, metadata: []string{"-- dependency owners\n", "-- dependent owners\n"}}}
 	w := &dumpWriter{ctx: ctx, dst: &out}
@@ -193,7 +193,7 @@ func TestProviderReplayInstalledTypeOrdering(t *testing.T) {
 			source, _, _, _ := fdwUnitSource()
 			s := &dumpScript{Capture: &Capture{
 				Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog,
-				Views:       []OwnedStatement{{"postgres", "CREATE EXTENSION isn SCHEMA isbn_src;\n"}},
+				Views:       []ownedStatement{{"postgres", "CREATE EXTENSION isn SCHEMA isbn_src;\n"}},
 				ViewIndices: map[ids.OID]int{10: 0},
 			}, events: dumpEvents{order: []dump.Event{{OID: 10}}}, installation: dumpInstallation{extensionMetadata: map[ids.OID]string{10: ""}, statements: []string{"CREATE EXTENSION isn SCHEMA isbn_src;\n", schedule, alter}, metadata: []string{"-- member owners\n"}}}
 			w := &dumpWriter{ctx: ctx, dst: &out}

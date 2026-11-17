@@ -156,7 +156,7 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 		frozen.StoredAggregate = true
 		frozen.Schema = &parser.Identifier{Text: ns.Name()}
 		if b.Stored.Syntax == nil {
-			b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 		}
 		// The source function and its selected aggregate are the same written
 		// occurrence. Binder-local input slots must not change its syntax key.

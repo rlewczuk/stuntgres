@@ -243,7 +243,7 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 		}
 	}
 	if err == nil {
-		prepared := NewPreparedRegistry(s.SessionToken)
+		prepared := newPreparedRegistry(s.SessionToken)
 		_, err = op.Attach(session.PreparedSQL, prepared)
 		if err == nil {
 			payload.PreparedSQL = prepared

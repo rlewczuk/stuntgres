@@ -18,7 +18,7 @@ func ConstructorBoundedInputContext(ctx context.Context) context.Context {
 	return context.WithValue(ctx, constructorBoundsKey{}, true)
 }
 func ConstructorArrayTargetBounds(v sqltype.Value) string {
-	if v.IsNull() || !v.Type().BaseType().IsArray() || !(ContainsCustomRange(v.Type()) || v.RequiresCircleConstructorReplay() || NeedsFloat4RawReplay(v) && v.Type().BaseType().Element().BaseType().ID() != sqltype.Float4 || v.Type().IsXMLArray()) {
+	if v.IsNull() || !v.Type().BaseType().IsArray() || !(containsCustomRange(v.Type()) || v.RequiresCircleConstructorReplay() || NeedsFloat4RawReplay(v) && v.Type().BaseType().Element().BaseType().ID() != sqltype.Float4 || v.Type().IsXMLArray()) {
 		return ""
 	}
 	needed := false
@@ -250,20 +250,20 @@ func constructorLiteral(ctx context.Context, view catalog.Read, reader catalog.D
 	return "", fmt.Errorf("stuntgres: invalid constructor container")
 }
 
-// ContainsCustomRange selects the ordinary recursive constructor renderer for
+// containsCustomRange selects the ordinary recursive constructor renderer for
 // nested custom families; their endpoints may carry symbolic or exact leaves.
-func ContainsCustomRange(t *sqltype.Descriptor) bool {
+func containsCustomRange(t *sqltype.Descriptor) bool {
 	t = t.BaseType()
 	if r := t.RangeType(); r != nil {
 		_, custom := r.RangeDefinition()
 		return custom
 	}
 	if t.IsArray() {
-		return ContainsCustomRange(t.Element())
+		return containsCustomRange(t.Element())
 	}
 	if t.IsComposite() {
 		for i := range t.CompositeLen() {
-			if ContainsCustomRange(t.CompositeMember(i).Usage.Type) {
+			if containsCustomRange(t.CompositeMember(i).Usage.Type) {
 				return true
 			}
 		}

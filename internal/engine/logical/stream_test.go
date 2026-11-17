@@ -117,7 +117,7 @@ func TestLogicalDecodeStreamingEvents(t *testing.T) {
 	p := &streamingCounter{}
 	req := Request{Records: h.Snapshot(), Restart: Base, Confirmed: Base, Frontier: a.End(), Plugin: p, Options: Options{Streaming: true}, StreamImmediate: true, UptoChanges: 1}
 	first, err := Decode(context.Background(), req)
-	if err != nil || len(first.Rows) != 3 || first.End != Base+Span {
+	if err != nil || len(first.Rows) != 3 || first.End != Base+span {
 		t.Fatal("block limit", first, err)
 	}
 	p = &streamingCounter{}

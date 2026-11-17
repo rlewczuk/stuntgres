@@ -26,12 +26,12 @@ type Options struct {
 	Mode      Mode
 	InputKind inputKind
 }
-type Standalone uint8
+type standalone uint8
 
 const (
-	Absent Standalone = iota
+	Absent standalone = iota
 	no
-	Yes
+	yes
 )
 
 type Declaration struct {
@@ -39,7 +39,7 @@ type Declaration struct {
 	Version         string
 	Encoding        string
 	EncodingPresent bool
-	Standalone      Standalone
+	Standalone      standalone
 	End             int
 }
 

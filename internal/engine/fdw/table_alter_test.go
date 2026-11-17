@@ -25,10 +25,10 @@ func TestFDWAlterCandidate(t *testing.T) {
 	if len(old.Foreign.Options) != 1 || len(old.Foreign.Columns[1]) != 1 {
 		t.Fatal("candidate shares the published options", old.Foreign)
 	}
-	if slot, err := AlterColumn(&next, "a"); err != nil || slot != 0 {
+	if slot, err := alterColumn(&next, "a"); err != nil || slot != 0 {
 		t.Fatal("existing column", slot, err)
 	}
-	_, err := AlterColumn(&next, "missing")
+	_, err := alterColumn(&next, "missing")
 	if d, ok := err.(*sqlstate.Error); !ok || d.Code != "42703" {
 		t.Fatal("missing column", err)
 	}

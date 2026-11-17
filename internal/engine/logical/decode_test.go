@@ -58,13 +58,13 @@ func TestLogicalDecodeLimits(t *testing.T) {
 		{"unlimited", Base, 0, 0, []uint32{10, 11, 12}, a.End()},
 		{"one change finishes its transaction", Base, 0, 1, []uint32{10}, records[0].End()},
 		{"limit counts rows", Base, 0, 4, []uint32{10, 11}, records[1].End()},
-		{"negative stops after the first record", Base, 0, -1, nil, Base + Span},
+		{"negative stops after the first record", Base, 0, -1, nil, Base + span},
 		{"commit end includes it", Base, records[1].End(), 0, []uint32{10, 11}, records[1].End()},
 		{"inside a commit includes it", Base, records[1].LSN + 1, 0, []uint32{10, 11}, records[1].End()},
 		{"commit start excludes it", Base, records[1].LSN, 0, []uint32{10}, records[1].LSN},
-		{"before the restart", records[1].End(), Base, 0, nil, records[1].End() + Span},
+		{"before the restart", records[1].End(), Base, 0, nil, records[1].End() + span},
 		{"confirmed skips earlier commits", records[0].End(), 0, 0, []uint32{11, 12}, a.End()},
-		{"beyond the stream", Base, a.End() + 10*Span, 0, []uint32{10, 11, 12}, a.End()},
+		{"beyond the stream", Base, a.End() + 10*span, 0, []uint32{10, 11, 12}, a.End()},
 	} {
 		seen, end := decode(tc.confirmed, tc.uptoLSN, tc.uptoChanges)
 		if !slices.Equal(seen, tc.seen) || end != tc.end {

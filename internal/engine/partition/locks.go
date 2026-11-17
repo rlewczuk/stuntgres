@@ -126,7 +126,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 				err.Hint = "Do not specify the ONLY keyword."
 				return err
 			}
-			if slot, ok := d.Index[action.Column.Text]; ok && KeyUsesAttribute(d, d.Attributes[slot]) {
+			if slot, ok := d.Index[action.Column.Text]; ok && keyUsesAttribute(d, d.Attributes[slot]) {
 				return sqlstate.New("42P16", fmt.Sprintf(`cannot drop column "%s" because it is part of the partition key of relation "%s"`, action.Column.Text, d.Name()))
 			}
 		}
@@ -144,7 +144,7 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 	return nil
 }
 
-func KeyUsesAttribute(d *catalog.Relation, attribute int32) bool {
+func keyUsesAttribute(d *catalog.Relation, attribute int32) bool {
 	if d.Partition == nil {
 		return false
 	}

@@ -14,7 +14,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func BindViewOutput(query *plan.Query, view *parser.CreateView) error {
+func bindViewOutput(query *plan.Query, view *parser.CreateView) error {
 	columns := query.Root.Schema()
 	if len(view.Columns) > len(columns) {
 		return sqlstate.New("42601", "CREATE VIEW specifies more column names than columns")

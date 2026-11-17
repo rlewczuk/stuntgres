@@ -279,7 +279,7 @@ func (b *Binder) queryColumn(raw parser.ColumnExpr) (expr.Expr, error) {
 		}
 	}
 	if namespace.Values && len(parts) == 1 {
-		return nil, ValuesOrderColumnError(namespace.Frame, name, raw.Pos)
+		return nil, valuesOrderColumnError(namespace.Frame, name, raw.Pos)
 	}
 	qualifier := ""
 	if len(parts) > 1 {
@@ -357,7 +357,7 @@ func (b *Binder) bindFromWithDefinitions(item parser.FromItem, definitions []par
 	case *parser.FunctionTable:
 		normalized := parser.NormalizedFunctionCalls(n)
 		for _, raw := range normalized {
-			if len(definitions) != 0 || MixedFunctionSourceName(raw.Name.Parts[len(raw.Name.Parts)-1].Text) {
+			if len(definitions) != 0 || mixedFunctionSourceName(raw.Name.Parts[len(raw.Name.Parts)-1].Text) {
 				return b.BindMixedFunctionTable(normalized, n.Ordinality, ordinal, definitions, !n.RowsFrom && len(normalized) > 1)
 			}
 		}

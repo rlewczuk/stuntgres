@@ -22,8 +22,8 @@ func (q NotificationFIFO) Append(batch []Notification) NotificationFIFO {
 	return q
 }
 
-// ReverseNotificationLinks returns a reversed copy of the list at p.
-func ReverseNotificationLinks(p *NotificationLink) *NotificationLink {
+// reverseNotificationLinks returns a reversed copy of the list at p.
+func reverseNotificationLinks(p *NotificationLink) *NotificationLink {
 	var result *NotificationLink
 	for ; p != nil; p = p.Next {
 		result = &NotificationLink{Batch: p.Batch, Next: result}
@@ -35,7 +35,7 @@ func (q NotificationFIFO) Normalize() NotificationFIFO {
 		if q.Back.Next == nil {
 			q.Front = q.Back
 		} else {
-			q.Front = ReverseNotificationLinks(q.Back)
+			q.Front = reverseNotificationLinks(q.Back)
 		}
 		q.Back = nil
 		q.Offset = 0
@@ -78,9 +78,9 @@ func AppendNotificationEvents(base, added []Notification) []Notification {
 	return base
 }
 
-// FilterNotificationBatch keeps the events on channels; it returns batch itself
+// filterNotificationBatch keeps the events on channels; it returns batch itself
 // when all match and nil when none do.
-func FilterNotificationBatch(batch []Notification, channels map[string]struct{}) []Notification {
+func filterNotificationBatch(batch []Notification, channels map[string]struct{}) []Notification {
 	count := 0
 	for _, event := range batch {
 		if _, ok := channels[event.Channel]; ok {
@@ -109,7 +109,7 @@ func ScanNotificationPending(ready NotificationFIFO, pending *NotificationLink, 
 		return ready
 	}
 	if pending.Next == nil {
-		return ready.Append(FilterNotificationBatch(pending.Batch, channels))
+		return ready.Append(filterNotificationBatch(pending.Batch, channels))
 	}
 	count := 0
 	for p := pending; p != nil; p = p.Next {
@@ -120,7 +120,7 @@ func ScanNotificationPending(ready NotificationFIFO, pending *NotificationLink, 
 		order = append(order, p)
 	}
 	for i := len(order) - 1; i >= 0; i-- {
-		ready = ready.Append(FilterNotificationBatch(order[i].Batch, channels))
+		ready = ready.Append(filterNotificationBatch(order[i].Batch, channels))
 	}
 	return ready
 }

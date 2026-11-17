@@ -2,11 +2,11 @@ package routine
 
 import "stuntgres/internal/engine/ids"
 
-// OperatorMetadata is the released metadata projection of existing executable
+// operatorMetadata is the released metadata projection of existing executable
 // providers. Identity (name, namespace and ordered operands) remains owned by
 // builtinOperators/catalog.Operator, including all identity-only aliases.
 // Values below are fixed REL_18_0 catalog facts, not scan-time provider probes.
-type OperatorMetadata struct {
+type operatorMetadata struct {
 	OID                                               ids.OID
 	Result                                            uint32
 	Kind                                              string
@@ -16,7 +16,7 @@ type OperatorMetadata struct {
 
 // POINT predicate rows use REL_18_6 pg_operator.dat, including released
 // commutators, negators and estimator identities; none grants hash/merge use.
-var SupportedOperatorMetadata = [...]OperatorMetadata{
+var SupportedOperatorMetadata = [...]operatorMetadata{
 	{15, 16, "b", true, true, 416, 36, 852, 101, 105},
 	{36, 16, "b", false, false, 417, 15, 853, 102, 106},
 	{37, 16, "b", false, false, 419, 82, 854, 103, 107},

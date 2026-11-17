@@ -83,7 +83,7 @@ func (b *Binder) BindRow(raw parser.RowExpr, target sqltype.Usage, mode sqltype.
 		}
 	} else {
 		target = sqltype.Usage{}
-		key := PreparedTypeKey{Offset: raw.Pos.Offset, Kind: RecordConstructor, Projection: int(b.Query.FrameID())}
+		key := PreparedTypeKey{Offset: raw.Pos.Offset, Kind: recordConstructor, Projection: int(b.Query.FrameID())}
 		retained := b.Expected.Types[key].Base
 		if retained.Type != nil && retained.Type.IsComposite() && retained.Type.CompositeLen() == len(fields) {
 			same := true

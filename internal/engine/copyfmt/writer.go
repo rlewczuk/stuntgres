@@ -90,7 +90,7 @@ func writeText(ctx context.Context, w io.Writer, rows RowSource, schema []catalo
 				return 0, err
 			}
 			if o.Format == CSV {
-				buffer = appendCSVEncoding(buffer, text, o, Forced(o.QuoteFields, i), len(schema) == 1, quoteNull)
+				buffer = appendCSVEncoding(buffer, text, o, forced(o.QuoteFields, i), len(schema) == 1, quoteNull)
 			} else {
 				buffer = appendTextEncoding(buffer, text, o)
 			}

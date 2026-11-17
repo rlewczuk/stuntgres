@@ -27,7 +27,7 @@ func HasHashPartition(snapshot *catalog.State) bool {
 
 // Partition rows have equal named columns, but private replay may preserve a
 // different physical order. Borrow values unless a real layout change is needed.
-func ReplacementRow(from, to *catalog.Relation, row []sqltype.Value) []sqltype.Value {
+func replacementRow(from, to *catalog.Relation, row []sqltype.Value) []sqltype.Value {
 	same := true
 	for i, c := range to.Columns {
 		if from.Columns[i].Name != c.Name {
@@ -101,7 +101,7 @@ func RepairRemappedHash(ctx context.Context, evaluation *exec.Context, authority
 			destination := root
 			for destination.Partition != nil {
 				var buffer [32]catalog.PartitionDatum
-				key, err := RowKey(destination, ReplacementRow(source, destination, version.Values), evaluation, buffer[:])
+				key, err := RowKey(destination, replacementRow(source, destination, version.Values), evaluation, buffer[:])
 				if err != nil {
 					return HashRepair{}, err
 				}
@@ -129,7 +129,7 @@ func RepairRemappedHash(ctx context.Context, evaluation *exec.Context, authority
 				}
 				destination = selected
 			}
-			values := ReplacementRow(source, destination, version.Values)
+			values := replacementRow(source, destination, version.Values)
 			validation := destination
 			if destination.Address() == address && history.Relation != nil {
 				var err error
@@ -154,7 +154,7 @@ func RepairRemappedHash(ctx context.Context, evaluation *exec.Context, authority
 			child := destination
 			for child.Membership != nil {
 				parent := view.MustRelation(child.Membership.Parent)
-				allowed, err := Accepts(view, parent, child, ReplacementRow(source, parent, version.Values), evaluation)
+				allowed, err := Accepts(view, parent, child, replacementRow(source, parent, version.Values), evaluation)
 				if err != nil {
 					return HashRepair{}, err
 				}

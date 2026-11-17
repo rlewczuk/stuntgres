@@ -102,7 +102,7 @@ func (m VisibilityMap) claimed(first, last int64, frozen bool) bool {
 // version intersecting several selected pages is emitted once, with no DISTINCT
 // cleanup hiding duplicate physical identity. Findings do not change MVCC truth.
 func CheckVisibility(ctx context.Context, facts []HeapTupleFact, headers *HeapHeaderRoot, claims VisibilityMap, horizon VisibilityCheckHorizon, frozen bool) ([]ids.VersionID, error) {
-	SortVisibilityFacts(facts)
+	sortVisibilityFacts(facts)
 	return PreparedVisibilityFacts(facts).Check(ctx, headers, claims, horizon, frozen)
 }
 
@@ -136,7 +136,7 @@ type PreparedVisibilityFacts []HeapTupleFact
 // These consume an existing line pointer, not a fabricated row/XID/payload.
 // Generic pgstattuple facts and unused/redirect disposition remain untouched.
 func PrepareVisibilityFacts(facts []HeapTupleFact, headers *HeapHeaderRoot) PreparedVisibilityFacts {
-	SortVisibilityFacts(facts)
+	sortVisibilityFacts(facts)
 	if headers == nil {
 		return PreparedVisibilityFacts(facts)
 	}
@@ -152,7 +152,7 @@ func PrepareVisibilityFacts(facts []HeapTupleFact, headers *HeapHeaderRoot) Prep
 		facts = append(facts, HeapTupleFact{Version: RowVersion{Version: version}, LinePointerOnly: true})
 	}
 	if len(facts) != payloadCount {
-		SortVisibilityFacts(facts)
+		sortVisibilityFacts(facts)
 	}
 	return PreparedVisibilityFacts(facts)
 }

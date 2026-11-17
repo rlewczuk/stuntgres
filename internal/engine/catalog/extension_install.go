@@ -36,9 +36,9 @@ type ExtensionImplementation interface {
 	ValidateExtension(Read, *Extension) error
 }
 
-// ProcedureDependencyProvider visits genuine released SQL-body references.
+// procedureDependencyProvider visits genuine released SQL-body references.
 // The read view resolves prerequisite identities from sealed declaration origins,
 // never current membership or names. False propagates the caller's early stop.
-type ProcedureDependencyProvider interface {
+type procedureDependencyProvider interface {
 	VisitProcedureDependencies(Read, *Procedure, func(ids.ObjectAddress) bool) bool
 }

@@ -16,9 +16,9 @@ import (
 type SourceKind uint8
 
 const (
-	// SourceHeap is the zero value: the rows of Committed, Own and Repaired,
+	// sourceHeap is the zero value: the rows of Committed, Own and Repaired,
 	// selected through Visible.
-	SourceHeap         SourceKind = iota
+	sourceHeap         SourceKind = iota
 	SourceInheritance             // The rows of the Inheritance segments, in order.
 	SourceSingleton               // One row without columns.
 	SourceAnonymous               // The rows of Anonymous.
@@ -248,7 +248,7 @@ func (s *Source) Close() {
 	s.FlatWidth = 0
 	// A closed singleton source still counts one row.
 	if s.Kind != SourceSingleton {
-		s.Kind = SourceHeap
+		s.Kind = sourceHeap
 	}
 	lineage := s.Lineage
 	s.Lineage = nil

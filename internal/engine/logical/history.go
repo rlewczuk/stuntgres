@@ -5,7 +5,7 @@ package logical
 // occupies one fixed Span, so record boundaries follow from a position alone.
 const (
 	Base uint64 = 0x01000000
-	Span uint64 = 0x40
+	span uint64 = 0x40
 )
 
 // Allocator hands out record positions. Its zero value starts at Base.
@@ -17,7 +17,7 @@ func (a *Allocator) Allocate() uint64 {
 		a.next = Base
 	}
 	lsn := a.next
-	a.next += Span
+	a.next += span
 	return lsn
 }
 
@@ -74,7 +74,7 @@ type Record struct {
 }
 
 // End is the position just after the record.
-func (r Record) End() uint64 { return r.LSN + Span }
+func (r Record) End() uint64 { return r.LSN + span }
 
 // History is one database's append-only record log in LSN order. Appends never
 // change records a reader already holds, so a Snapshot stays valid after the

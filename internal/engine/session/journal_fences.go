@@ -52,16 +52,16 @@ func (f StorageReadFence) Current(_ *catalog.State, relations map[ids.ObjectAddr
 	return nil
 }
 
-// IndexSetFence records the committed indexes of a parent relation, so
+// indexSetFence records the committed indexes of a parent relation, so
 // publication fails when one of its indexes was created or dropped.
-type IndexSetFence struct {
+type indexSetFence struct {
 	parent  ids.ObjectAddress
 	indexes map[ids.ObjectAddress]bool
 }
 
-// NewIndexSetFence records the indexes of parent in committed.
-func NewIndexSetFence(committed *catalog.State, parent ids.ObjectAddress) IndexSetFence {
-	f := IndexSetFence{parent: parent, indexes: map[ids.ObjectAddress]bool{}}
+// newIndexSetFence records the indexes of parent in committed.
+func newIndexSetFence(committed *catalog.State, parent ids.ObjectAddress) indexSetFence {
+	f := indexSetFence{parent: parent, indexes: map[ids.ObjectAddress]bool{}}
 	for a, r := range committed.Relations() {
 		if r.SQLIndex != nil && r.SQLIndex.Parent == parent {
 			f.indexes[a] = true
@@ -70,9 +70,9 @@ func NewIndexSetFence(committed *catalog.State, parent ids.ObjectAddress) IndexS
 	return f
 }
 
-func (IndexSetFence) Kind() FenceKind { return FenceIndexSet }
+func (indexSetFence) Kind() FenceKind { return FenceIndexSet }
 
-func (f IndexSetFence) Current(committed *catalog.State, _ map[ids.ObjectAddress]*storage.Relation) error {
+func (f indexSetFence) Current(committed *catalog.State, _ map[ids.ObjectAddress]*storage.Relation) error {
 	count := 0
 	for a, r := range committed.Relations() {
 		if r.SQLIndex != nil && r.SQLIndex.Parent == f.parent {
@@ -88,16 +88,16 @@ func (f IndexSetFence) Current(committed *catalog.State, _ map[ids.ObjectAddress
 	return nil
 }
 
-// NamespaceFence records the committed members of a removed namespace, so
+// namespaceFence records the committed members of a removed namespace, so
 // publication fails when a member changed or was added.
-type NamespaceFence struct {
+type namespaceFence struct {
 	namespace ids.ObjectAddress
 	members   map[ids.ObjectAddress]catalog.Descriptor
 }
 
-// NewNamespaceFence records the members of namespace in committed.
-func NewNamespaceFence(committed *catalog.State, namespace ids.ObjectAddress) NamespaceFence {
-	f := NamespaceFence{namespace: namespace, members: map[ids.ObjectAddress]catalog.Descriptor{}}
+// newNamespaceFence records the members of namespace in committed.
+func newNamespaceFence(committed *catalog.State, namespace ids.ObjectAddress) namespaceFence {
+	f := namespaceFence{namespace: namespace, members: map[ids.ObjectAddress]catalog.Descriptor{}}
 	for a, d := range committed.Descriptors() {
 		if d.Namespace() == namespace {
 			f.members[a] = d
@@ -106,9 +106,9 @@ func NewNamespaceFence(committed *catalog.State, namespace ids.ObjectAddress) Na
 	return f
 }
 
-func (NamespaceFence) Kind() FenceKind { return FenceNamespace }
+func (namespaceFence) Kind() FenceKind { return FenceNamespace }
 
-func (f NamespaceFence) Current(committed *catalog.State, _ map[ids.ObjectAddress]*storage.Relation) error {
+func (f namespaceFence) Current(committed *catalog.State, _ map[ids.ObjectAddress]*storage.Relation) error {
 	count := 0
 	for a, d := range committed.Descriptors() {
 		if d.Namespace() == f.namespace {

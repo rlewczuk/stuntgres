@@ -78,7 +78,7 @@ func output(ctx context.Context, value Result, target int, encode bool) (string,
 			n++
 		}
 		if d.Standalone != Absent {
-			if d.Standalone == Yes {
+			if d.Standalone == yes {
 				parts[n] = " standalone=\"yes\""
 			} else {
 				parts[n] = " standalone=\"no\""

@@ -44,7 +44,7 @@ func RestoreScalar(raw parser.Expr, stored bool, eligible ...func(parser.Functio
 			}
 		}
 		if r.Query != nil {
-			return RestoreSQLJSONQuery(r.Query, stored)
+			return restoreSQLJSONQuery(r.Query, stored)
 		}
 		return nil
 	case parser.JSONPredicateExpr:
@@ -55,7 +55,7 @@ func RestoreScalar(raw parser.Expr, stored bool, eligible ...func(parser.Functio
 				return err
 			}
 		}
-		if err := RestoreSQLJSONQuery(r.Query, stored); err != nil {
+		if err := restoreSQLJSONQuery(r.Query, stored); err != nil {
 			return err
 		}
 		if !stored {
@@ -202,8 +202,8 @@ func RestoreScalar(raw parser.Expr, stored bool, eligible ...func(parser.Functio
 	}
 }
 
-// RestoreSQLJSONQuery rejects every parameter in a SQL/JSON query.
-func RestoreSQLJSONQuery(query *parser.Select, stored bool) error {
+// restoreSQLJSONQuery rejects every parameter in a SQL/JSON query.
+func restoreSQLJSONQuery(query *parser.Select, stored bool) error {
 	return parser.VisitQueryExpressions(query, func(raw parser.Expr) error {
 		if parameter, ok := raw.(parser.ParameterExpr); ok {
 			return expr.ErrorAt("42P02", "parameters are not allowed in restore", parameter.Pos)

@@ -287,7 +287,7 @@ func (p *pruneProof) finish(domains []pruneDomain, requirements []pruneMembershi
 		if parent.Partition.Strategy == parser.PartitionHash {
 			for i, entry := range parent.Partition.Keys {
 				var err error
-				key.Hash, err = AccumulateHash(p.ctx, entry, key.Values[i].Value, key.Hash, p.evaluation.FunctionInput())
+				key.Hash, err = accumulateHash(p.ctx, entry, key.Values[i].Value, key.Hash, p.evaluation.FunctionInput())
 				if err != nil {
 					return false, err
 				}

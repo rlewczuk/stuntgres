@@ -59,60 +59,121 @@ work_mem integer user kB M 4096 4096 64 2147483647
 `
 
 func TestResourceSettingsDescriptors(t *testing.T) {
-	r:=NewRegistry(nil,false)
-	types:=map[string]Type{"integer":Integer,"real":Floating,"enum":Enum,"bool":Boolean}
-	contexts:=map[string]Access{"user":Session,"superuser":Privileged,"postmaster":StartupOnly,"sighup":Sighup}
-	units:=map[string]Unit{"-":UnitNone,"kB":Kilobytes,"MB":Megabytes,"8kB":Blocks8kB,"ms":Milliseconds}
-	categories:=map[string]string{"M":"Memory","D":"Disk","K":"Kernel Resources","B":"Background Writer","I":"I/O","W":"Worker Processes"}
-	lines:=strings.Split(strings.TrimSpace(resourceDescriptorExpectations),"\n")
-	if len(lines)!=44 { t.Fatal("independent inventory must contain44 rows") }
-	for _,line:=range lines {
-		f:=strings.Fields(line); if len(f)!=9 { t.Fatal(line) }
-		d,err:=r.Lookup(f[0]); if err!=nil { t.Fatal(err) }
-		count:=0; for _,name:=range r.Order() { if name==f[0] { count++ } }
-		if count!=1 || d.Type!=types[f[1]] || d.Access!=contexts[f[2]] || d.Unit!=units[f[3]] || d.Category!="Resource Usage / "+categories[f[4]] || d.Raw(d.BootValue())!=f[5] || d.Raw(d.DefaultValue())!=f[6] || d.ReadRestricted || d.BootDefaultNull || d.FixedDefault || d.Description=="" { t.Fatalf("descriptor %s: %#v",line,d) }
-		if f[1]=="integer" { min,_:=strconv.ParseInt(f[7],10,32); max,_:=strconv.ParseInt(f[8],10,32); if d.IntegerMin!=int32(min) || d.IntegerMax!=int32(max) { t.Fatal(line,d) } }
-		if f[1]=="real" { min,_:=strconv.ParseFloat(f[7],64); max,_:=strconv.ParseFloat(f[8],64); if d.FloatMin!=min || d.FloatMax!=max { t.Fatal(line,d) } }
-		if f[5]!=f[6] && (d.NativeStartup==nil || d.NativeStartup.Source!="default" || d.NativeStartup.ResetNull) { t.Fatal("startup provenance",line,d.NativeStartup) }
+	r := NewRegistry(nil, false)
+	types := map[string]Type{"integer": Integer, "real": Floating, "enum": Enum, "bool": Boolean}
+	contexts := map[string]Access{"user": Session, "superuser": Privileged, "postmaster": StartupOnly, "sighup": Sighup}
+	units := map[string]Unit{"-": UnitNone, "kB": kilobytes, "MB": megabytes, "8kB": blocks8kB, "ms": Milliseconds}
+	categories := map[string]string{"M": "Memory", "D": "Disk", "K": "Kernel Resources", "B": "Background Writer", "I": "I/O", "W": "Worker Processes"}
+	lines := strings.Split(strings.TrimSpace(resourceDescriptorExpectations), "\n")
+	if len(lines) != 44 {
+		t.Fatal("independent inventory must contain44 rows")
 	}
-	for name,want:=range map[string]string{"dynamic_shared_memory_type":"posix,sysv,mmap","shared_memory_type":"sysv,mmap","huge_pages":"off,on,try","file_copy_method":"copy,clone","file_extend_method":"posix_fallocate,write_zeros","io_method":"sync,worker"} {
-		d,_:=r.Lookup(name); if strings.Join(d.EnumValues,",")!=want { t.Fatal(name,d.EnumValues) }
+	for _, line := range lines {
+		f := strings.Fields(line)
+		if len(f) != 9 {
+			t.Fatal(line)
+		}
+		d, err := r.Lookup(f[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		count := 0
+		for _, name := range r.Order() {
+			if name == f[0] {
+				count++
+			}
+		}
+		if count != 1 || d.Type != types[f[1]] || d.Access != contexts[f[2]] || d.Unit != units[f[3]] || d.Category != "Resource Usage / "+categories[f[4]] || d.Raw(d.BootValue()) != f[5] || d.Raw(d.DefaultValue()) != f[6] || d.ReadRestricted || d.BootDefaultNull || d.FixedDefault || d.Description == "" {
+			t.Fatalf("descriptor %s: %#v", line, d)
+		}
+		if f[1] == "integer" {
+			min, _ := strconv.ParseInt(f[7], 10, 32)
+			max, _ := strconv.ParseInt(f[8], 10, 32)
+			if d.IntegerMin != int32(min) || d.IntegerMax != int32(max) {
+				t.Fatal(line, d)
+			}
+		}
+		if f[1] == "real" {
+			min, _ := strconv.ParseFloat(f[7], 64)
+			max, _ := strconv.ParseFloat(f[8], 64)
+			if d.FloatMin != min || d.FloatMax != max {
+				t.Fatal(line, d)
+			}
+		}
+		if f[5] != f[6] && (d.NativeStartup == nil || d.NativeStartup.Source != "default" || d.NativeStartup.ResetNull) {
+			t.Fatal("startup provenance", line, d.NativeStartup)
+		}
+	}
+	for name, want := range map[string]string{"dynamic_shared_memory_type": "posix,sysv,mmap", "shared_memory_type": "sysv,mmap", "huge_pages": "off,on,try", "file_copy_method": "copy,clone", "file_extend_method": "posix_fallocate,write_zeros", "io_method": "sync,worker"} {
+		d, _ := r.Lookup(name)
+		if strings.Join(d.EnumValues, ",") != want {
+			t.Fatal(name, d.EnumValues)
+		}
 	}
 }
 
 func TestResourceSettingsValidation(t *testing.T) {
-	r:=NewRegistry(nil,false)
-	for _,line:=range strings.Split(strings.TrimSpace(resourceDescriptorExpectations),"\n") {
-		f:=strings.Fields(line); d,_:=r.Lookup(f[0])
-		if _,err:=d.Parse("bogus"); err==nil { t.Fatal("malformed accepted",f[0]) }
-		if f[1]!="integer" && f[1]!="real" { continue }
-		for _,input:=range []string{f[7],f[8]} {
-			_,err:=d.Parse(input)
-			if f[0]=="max_stack_depth" && input==f[8] { if err==nil { t.Fatal("stack ceiling bypass") }; continue }
-			if err!=nil { t.Fatal(f[0],input,err) }
+	r := NewRegistry(nil, false)
+	for _, line := range strings.Split(strings.TrimSpace(resourceDescriptorExpectations), "\n") {
+		f := strings.Fields(line)
+		d, _ := r.Lookup(f[0])
+		if _, err := d.Parse("bogus"); err == nil {
+			t.Fatal("malformed accepted", f[0])
 		}
-		min,_:=strconv.ParseFloat(f[7],64); max,_:=strconv.ParseFloat(f[8],64)
-		for _,input:=range []string{strconv.FormatFloat(min-1,'f',0,64),strconv.FormatFloat(max+1,'f',0,64)} {
-			_,err:=d.Parse(input); var diagnostic *sqlstate.Error
-			if !errors.As(err,&diagnostic) || diagnostic.Code!="22023" { t.Fatal(f[0],input,err) }
+		if f[1] != "integer" && f[1] != "real" {
+			continue
+		}
+		for _, input := range []string{f[7], f[8]} {
+			_, err := d.Parse(input)
+			if f[0] == "max_stack_depth" && input == f[8] {
+				if err == nil {
+					t.Fatal("stack ceiling bypass")
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatal(f[0], input, err)
+			}
+		}
+		min, _ := strconv.ParseFloat(f[7], 64)
+		max, _ := strconv.ParseFloat(f[8], 64)
+		for _, input := range []string{strconv.FormatFloat(min-1, 'f', 0, 64), strconv.FormatFloat(max+1, 'f', 0, 64)} {
+			_, err := d.Parse(input)
+			var diagnostic *sqlstate.Error
+			if !errors.As(err, &diagnostic) || diagnostic.Code != "22023" {
+				t.Fatal(f[0], input, err)
+			}
 		}
 	}
-	for _,tc:=range []struct{name,input,raw string}{{"autovacuum_work_mem","-1","-1"},{"autovacuum_work_mem","0","64"},{"autovacuum_work_mem","63","64"},{"autovacuum_work_mem","64","64"},{"vacuum_buffer_usage_limit","0","0"},{"vacuum_buffer_usage_limit","128","128"},{"max_stack_depth","7169","7169"},{"max_stack_depth","7680","7680"},{"work_mem","30.1GB","31561728"},{"io_combine_limit","128","128"}} {
-		d,_:=r.Lookup(tc.name); v,err:=d.Parse(tc.input); if err!=nil || d.Raw(v)!=tc.raw { t.Fatal(tc, v, err) }
+	for _, tc := range []struct{ name, input, raw string }{{"autovacuum_work_mem", "-1", "-1"}, {"autovacuum_work_mem", "0", "64"}, {"autovacuum_work_mem", "63", "64"}, {"autovacuum_work_mem", "64", "64"}, {"vacuum_buffer_usage_limit", "0", "0"}, {"vacuum_buffer_usage_limit", "128", "128"}, {"max_stack_depth", "7169", "7169"}, {"max_stack_depth", "7680", "7680"}, {"work_mem", "30.1GB", "31561728"}, {"io_combine_limit", "128", "128"}} {
+		d, _ := r.Lookup(tc.name)
+		v, err := d.Parse(tc.input)
+		if err != nil || d.Raw(v) != tc.raw {
+			t.Fatal(tc, v, err)
+		}
 	}
-	for _,tc:=range []struct{name,input,number,detail,hint string}{
-		{"vacuum_buffer_usage_limit","127","127",`"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`,""},
-		{"vacuum_buffer_usage_limit","127kB","127",`"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`,""},
-		{"vacuum_buffer_usage_limit","0x7f","127",`"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`,""},
-		{"max_stack_depth","7681","7681",`"max_stack_depth" must not exceed 7680kB.`,`Increase the platform's stack depth limit via "ulimit -s" or local equivalent.`},
-		{"max_stack_depth","2147483647","2147483647",`"max_stack_depth" must not exceed 7680kB.`,`Increase the platform's stack depth limit via "ulimit -s" or local equivalent.`},
-		{"io_max_concurrency","0","0","Only -1 or values bigger than 0 are valid.",""},
-	} { resourceCheckDiagnostic(t,r,tc.name,tc.input,tc.number,tc.detail,tc.hint) }
-	for _,name:=range []string{"commit_timestamp_buffers","multixact_member_buffers","multixact_offset_buffers","notify_buffers","serializable_buffers","subtransaction_buffers","transaction_buffers"} { resourceCheckDiagnostic(t,r,name,"17","17",fmt.Sprintf(`"%s" must be a multiple of 16.`,name),"") }
+	for _, tc := range []struct{ name, input, number, detail, hint string }{
+		{"vacuum_buffer_usage_limit", "127", "127", `"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`, ""},
+		{"vacuum_buffer_usage_limit", "127kB", "127", `"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`, ""},
+		{"vacuum_buffer_usage_limit", "0x7f", "127", `"vacuum_buffer_usage_limit" must be 0 or between 128 kB and 16777216 kB.`, ""},
+		{"max_stack_depth", "7681", "7681", `"max_stack_depth" must not exceed 7680kB.`, `Increase the platform's stack depth limit via "ulimit -s" or local equivalent.`},
+		{"max_stack_depth", "2147483647", "2147483647", `"max_stack_depth" must not exceed 7680kB.`, `Increase the platform's stack depth limit via "ulimit -s" or local equivalent.`},
+		{"io_max_concurrency", "0", "0", "Only -1 or values bigger than 0 are valid.", ""},
+	} {
+		resourceCheckDiagnostic(t, r, tc.name, tc.input, tc.number, tc.detail, tc.hint)
+	}
+	for _, name := range []string{"commit_timestamp_buffers", "multixact_member_buffers", "multixact_offset_buffers", "notify_buffers", "serializable_buffers", "subtransaction_buffers", "transaction_buffers"} {
+		resourceCheckDiagnostic(t, r, name, "17", "17", fmt.Sprintf(`"%s" must be a multiple of 16.`, name), "")
+	}
 }
 
-func resourceCheckDiagnostic(t *testing.T,r Registry,name,input,number,detail,hint string) {
-	t.Helper(); d,_:=r.Lookup(name); _,err:=d.Parse(input); var got *sqlstate.Error
-	want:=sqlstate.Error{Severity:"ERROR",SeverityUnlocalized:"ERROR",Code:"22023",Message:fmt.Sprintf(`invalid value for parameter "%s": %s`,name,number),Detail:detail,Hint:hint}
-	if !errors.As(err,&got) || *got!=want { t.Fatalf("%s %q got %#v want %#v",name,input,got,want) }
+func resourceCheckDiagnostic(t *testing.T, r Registry, name, input, number, detail, hint string) {
+	t.Helper()
+	d, _ := r.Lookup(name)
+	_, err := d.Parse(input)
+	var got *sqlstate.Error
+	want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "22023", Message: fmt.Sprintf(`invalid value for parameter "%s": %s`, name, number), Detail: detail, Hint: hint}
+	if !errors.As(err, &got) || *got != want {
+		t.Fatalf("%s %q got %#v want %#v", name, input, got, want)
+	}
 }

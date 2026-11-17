@@ -57,8 +57,8 @@ func captureExtensionCatalog(in Input) ([][]sqltype.Value, error) {
 			return nil, err
 		}
 		if procedure, ok := descriptor.(*catalog.Procedure); ok {
-			if in.Keep.Rejects(ProcedureOIDColumn, func() (sqltype.Value, error) {
-				return sqltype.OIDValue(source.Columns[ProcedureOIDColumn].Usage.Type, uint32(procedure.Address().ObjectID))
+			if in.Keep.Rejects(procedureOIDColumn, func() (sqltype.Value, error) {
+				return sqltype.OIDValue(source.Columns[procedureOIDColumn].Usage.Type, uint32(procedure.Address().ObjectID))
 			}) {
 				continue
 			}
@@ -169,8 +169,8 @@ func procedureArgumentVector(ctx context.Context, vector *sqltype.Descriptor, si
 	return sqltype.OwnedCatalogVectorValue(vector, elements)
 }
 
-// ProcedureVariadic projects declaration metadata, not expanded call operands.
-func ProcedureVariadic(p *catalog.Procedure) (ids.OID, error) {
+// procedureVariadic projects declaration metadata, not expanded call operands.
+func procedureVariadic(p *catalog.Procedure) (ids.OID, error) {
 	if p.Builtin != nil {
 		return p.Builtin.Variadic, nil
 	}

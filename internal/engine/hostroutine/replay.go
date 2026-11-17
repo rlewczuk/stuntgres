@@ -9,23 +9,23 @@ import (
 	"strings"
 )
 
-const ReplayPrefix = "stuntgres-host-runtime-v2 "
+const replayPrefix = "stuntgres-host-runtime-v2 "
 
 type Requirement struct{ Provider, Fingerprint string }
 
 func (r *Runtime) ReplayComment() string {
 	data, _ := json.Marshal(Requirement{r.Provider(), r.Fingerprint()})
-	return "-- " + ReplayPrefix + base64.RawStdEncoding.EncodeToString(data) + "\n"
+	return "-- " + replayPrefix + base64.RawStdEncoding.EncodeToString(data) + "\n"
 }
 func DecodeRequirement(comment string) (Requirement, bool, error) {
 	comment = strings.TrimSpace(comment)
 	if !strings.HasPrefix(comment, "stuntgres-host-runtime-") {
 		return Requirement{}, false, nil
 	}
-	if !strings.HasPrefix(comment, ReplayPrefix) {
+	if !strings.HasPrefix(comment, replayPrefix) {
 		return Requirement{}, true, fmt.Errorf("stuntgres: unsupported host runtime prerequisite version")
 	}
-	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(comment, ReplayPrefix))
+	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(comment, replayPrefix))
 	if err != nil {
 		return Requirement{}, true, fmt.Errorf("stuntgres: malformed host runtime prerequisite")
 	}

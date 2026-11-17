@@ -49,7 +49,7 @@ func ValidateComparisonBinding(current, before catalog.Read, stmt parser.Stateme
 		kind = 1
 		target.Parts = append([]parser.Identifier(nil), target.Parts...)
 		if len(target.Parts) != 2 {
-			return InvalidComparisonContext()
+			return invalidComparisonContext()
 		}
 		target.Parts[1] = s.Name
 	case *parser.CreateDomain:
@@ -62,10 +62,10 @@ func ValidateComparisonBinding(current, before catalog.Read, stmt parser.Stateme
 		target = s.Name
 		kind = 3
 	default:
-		return InvalidComparisonContext()
+		return invalidComparisonContext()
 	}
 	if len(target.Parts) != 2 {
-		return InvalidComparisonContext()
+		return invalidComparisonContext()
 	}
 	found := false
 	for address, d := range current.Descriptors() {
@@ -111,7 +111,7 @@ func ValidateComparisonBinding(current, before catalog.Read, stmt parser.Stateme
 			}
 			if required != (ids.ObjectAddress{}) {
 				if required != namespace {
-					failure = InvalidComparisonContext()
+					failure = invalidComparisonContext()
 					return
 				}
 				found = true
@@ -125,7 +125,7 @@ func ValidateComparisonBinding(current, before catalog.Read, stmt parser.Stateme
 		}
 	}
 	if !found {
-		return InvalidComparisonContext()
+		return invalidComparisonContext()
 	}
 	return nil
 }

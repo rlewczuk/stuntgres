@@ -43,12 +43,12 @@ type Unit uint8
 const (
 	UnitNone Unit = iota
 	Bytes
-	Kilobytes
-	Megabytes
+	kilobytes
+	megabytes
 	Milliseconds
-	Seconds
-	Minutes
-	Blocks8kB // Builtin-only disk-block metadata; not a public registration unit.
+	seconds
+	minutes
+	blocks8kB // Builtin-only disk-block metadata; not a public registration unit.
 )
 
 // StartupDefault is a builtin's effective native initial assignment, distinct
@@ -174,7 +174,7 @@ func Validate(d Definition) (Definition, error) {
 	if d.BootDefaultNull || d.ReadRestricted || d.NativeStartup != nil || d.FixedDefault || d.Flags != 0 {
 		return d, registrationError("builtin-only setting metadata")
 	}
-	if !CustomName(d.Name) || d.Type > Enum || d.Access > Privileged || d.Unit > Minutes || !utf8.ValidString(d.Description) || strings.IndexByte(d.Description, 0) >= 0 {
+	if !CustomName(d.Name) || d.Type > Enum || d.Access > Privileged || d.Unit > minutes || !utf8.ValidString(d.Description) || strings.IndexByte(d.Description, 0) >= 0 {
 		return d, registrationError("invalid setting definition")
 	}
 	if d.Unit != UnitNone && d.Type != Integer && d.Type != Floating {

@@ -49,7 +49,7 @@ func DumpStatements(sequences []Dump) (creation, completion []string) {
 		if s.Options.Persistence == "unlogged" {
 			persistence = "UNLOGGED "
 		}
-		_, _, typ := TypeLimits(s.Options.SQLType)
+		_, _, typ := typeLimits(s.Options.SQLType)
 		cycle := "NO CYCLE"
 		if s.Options.Cycle {
 			cycle = "CYCLE"
@@ -119,6 +119,6 @@ func NumericSQL(options catalog.SequenceOptions) string {
 // IdentityDumpDivergent reports whether an identity sequence differs from the
 // defaults its column type implies, so the dump must ALTER it.
 func IdentityDumpDivergent(options catalog.SequenceOptions, column sqltype.ID) bool {
-	lo, hi, _ := TypeLimits(column)
+	lo, hi, _ := typeLimits(column)
 	return options.SQLType != column || options.Min < lo || options.Max > hi || options.Start < lo || options.Start > hi
 }

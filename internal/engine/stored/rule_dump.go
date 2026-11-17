@@ -536,7 +536,7 @@ func ruleActionSQL(ctx context.Context, view catalog.Read, action ruleRendering)
 				}
 				// Names belong to the current parent metadata, not the frozen
 				// action's creation spelling or a newly reused name.
-				canonicalName := ConstraintName(d, constraint)
+				canonicalName := constraintName(d, constraint)
 				if canonicalName == "" {
 					return "", fmt.Errorf("stuntgres: missing named rule constraint")
 				}

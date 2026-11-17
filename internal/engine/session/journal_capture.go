@@ -192,12 +192,12 @@ func (p JournalCapture) FenceNames(indexParents iter.Seq[ids.ObjectAddress]) err
 					}
 				}
 			}
-			c.AddFence(NewIndexSetFence(p.Committed, parent))
+			c.AddFence(newIndexSetFence(p.Committed, parent))
 		}
 	}
 	for a := range p.Candidate.Removals() {
 		if a.ClassID == ids.NamespaceClassID {
-			c.AddFence(NewNamespaceFence(p.Committed, a))
+			c.AddFence(newNamespaceFence(p.Committed, a))
 		}
 	}
 	return nil

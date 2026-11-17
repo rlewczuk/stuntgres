@@ -53,7 +53,7 @@ func StageTableUsing(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sql
 	if err = ddl.Check(h, auth, access.Requirement{Object: ObjectRef(view, server), Privileges: authorization.UsagePrivilege}); err != nil {
 		return nil, nil, err
 	}
-	if err = CheckTableDeclaration(s.Table); err != nil {
+	if err = checkTableDeclaration(s.Table); err != nil {
 		return nil, nil, err
 	}
 	syntax := TableSyntax(s.Table)
@@ -71,7 +71,7 @@ func StageTableUsing(h Host, auth ddl.Authority, s *parser.ForeignDDL, input sql
 	}
 	d.RelationKind = catalog.ForeignRelation
 	d.Foreign = &catalog.ForeignTableDefinition{Server: server.Address(), Columns: make(map[int32][]catalog.ForeignOption)}
-	d.Foreign.Options, err = TransformOptions(nil, s.Options)
+	d.Foreign.Options, err = transformOptions(nil, s.Options)
 	if err != nil {
 		return nil, nil, err
 	}

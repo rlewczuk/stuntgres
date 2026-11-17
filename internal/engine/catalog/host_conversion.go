@@ -57,7 +57,7 @@ func (TransformProvider) Validate(v Read, descriptor Descriptor) error {
 		return invalid()
 	}
 	language, ok := v.Get(d.Language).(*Language)
-	if !ok || language.Host != d.Runtime || d.Runtime != nil && !HostRuntimeInstalled(v, d.Runtime) || (LanguageProvider{}).Validate(v, language) != nil {
+	if !ok || language.Host != d.Runtime || d.Runtime != nil && !hostRuntimeInstalled(v, d.Runtime) || (LanguageProvider{}).Validate(v, language) != nil {
 		return invalid()
 	}
 	for _, direction := range []struct {
@@ -95,7 +95,7 @@ func ValidateHostConversion(v Read, d *Procedure) error {
 		return invalid()
 	}
 	c := d.HostConversion
-	if c == nil || c.Token == nil || !HostRuntimeInstalled(v, c.Token.Runtime()) || c.Token.Runtime().Conversion(c.Token.Definition().ID) != c.Token || d.Host != nil || d.HostHandler != nil || d.SQL != nil || d.Builtin != nil || d.PLHandler != NoPLHandler || d.Foreign != nil || d.Origin != nil || d.Implementation != nil || d.Aggregate != nil || d.RangeConstructor != nil || d.AccessMethod != NoAccessMethod || d.Conversion.Name() != "" || len(d.Body) != 0 || d.SQLBody != nil || d.SQLDefaults != nil || d.Language != (ids.ObjectAddress{}) || d.SecurityDefiner || d.Configuration != nil || d.RoutineKind != FunctionRoutine || d.Signature != "2281" {
+	if c == nil || c.Token == nil || !hostRuntimeInstalled(v, c.Token.Runtime()) || c.Token.Runtime().Conversion(c.Token.Definition().ID) != c.Token || d.Host != nil || d.HostHandler != nil || d.SQL != nil || d.Builtin != nil || d.PLHandler != NoPLHandler || d.Foreign != nil || d.Origin != nil || d.Implementation != nil || d.Aggregate != nil || d.RangeConstructor != nil || d.AccessMethod != NoAccessMethod || d.Conversion.Name() != "" || len(d.Body) != 0 || d.SQLBody != nil || d.SQLDefaults != nil || d.Language != (ids.ObjectAddress{}) || d.SecurityDefiner || d.Configuration != nil || d.RoutineKind != FunctionRoutine || d.Signature != "2281" {
 		return invalid()
 	}
 	t, ok := v.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(c.Type.ID())})

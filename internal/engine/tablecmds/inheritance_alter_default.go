@@ -48,7 +48,7 @@ func alterInheritanceDefaultAndUnlock(e *core.Engine, scope *core.StatementScope
 		}
 		var definition catalog.ColumnDefault
 		if err == nil && raw.Action == parser.SetDefault {
-			definition, err = CookAlterDefaultLocked(e, scope, op, auth, old, childSlot, raw.Expression)
+			definition, err = cookAlterDefaultLocked(e, scope, op, auth, old, childSlot, raw.Expression)
 		}
 		if err != nil {
 			e.Mu.Unlock()

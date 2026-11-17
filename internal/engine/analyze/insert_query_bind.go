@@ -328,7 +328,7 @@ func (b *Binder) bindValues(source *parser.ValuesQuery, identityDiscard, lateral
 // VALUES exposes generated ASCII column names in one synthetic namespace.
 // Match PostgreSQL's bounded, case-sensitive character-distance suggestions
 // without changing ordinary relation/projection name resolution.
-func ValuesOrderColumnError(schema []catalog.Column, name string, pos parser.Position) error {
+func valuesOrderColumnError(schema []catalog.Column, name string, pos parser.Position) error {
 	d := expr.ErrorAt("42703", fmt.Sprintf(`column "%s" does not exist`, name), pos).(*sqlstate.Error)
 	if len(schema) == 0 {
 		return d
@@ -356,7 +356,7 @@ func ValuesOrderColumnError(schema []catalog.Column, name string, pos parser.Pos
 	var candidates [2]string
 	ties := 0
 	for _, column := range schema {
-		distance := BoundedNameDistance(column.Name, key, left, right, best)
+		distance := boundedNameDistance(column.Name, key, left, right, best)
 		if distance > best {
 			continue
 		}

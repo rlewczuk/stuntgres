@@ -21,10 +21,10 @@ type dependencySubset struct {
 	groups  []dependencyGroup
 }
 
-// DependenciesCollector measures row-weighted, all-or-nothing support of each
+// dependenciesCollector measures row-weighted, all-or-nothing support of each
 // determinant group. It captures logical rows, not PostgreSQL physical samples
 // or TOAST width filtering. NULL participates through typed grouping equality.
-type DependenciesCollector struct {
+type dependenciesCollector struct {
 	input    ExtendedInput
 	grouping [8]sqltype.Grouping
 	subsets  []dependencySubset
@@ -66,11 +66,11 @@ func visitDependencyDirections(selection catalog.StatisticsSelection, visit func
 	return nil
 }
 
-func newDependenciesCollector(input ExtendedInput, grouping [8]sqltype.Grouping) (*DependenciesCollector, error) {
+func newDependenciesCollector(input ExtendedInput, grouping [8]sqltype.Grouping) (*dependenciesCollector, error) {
 	if input.DependenciesType == nil || input.DependenciesType.ID() != sqltype.PgDependencies {
 		return nil, fmt.Errorf("invalid dependencies layout")
 	}
-	c := &DependenciesCollector{
+	c := &dependenciesCollector{
 		input: input, grouping: grouping,
 		subsets: make([]dependencySubset, (1<<len(input.Columns))-1),
 	}
@@ -82,7 +82,7 @@ func newDependenciesCollector(input ExtendedInput, grouping [8]sqltype.Grouping)
 	return c, nil
 }
 
-func (c *DependenciesCollector) addPrepared(ctx context.Context, keys *[8]sqltype.Value, hashes *[8]uint64) error {
+func (c *dependenciesCollector) addPrepared(ctx context.Context, keys *[8]sqltype.Value, hashes *[8]uint64) error {
 	for mask := 1; mask < len(c.subsets); mask++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -141,7 +141,7 @@ func (c *DependenciesCollector) addPrepared(ctx context.Context, keys *[8]sqltyp
 	return ctx.Err()
 }
 
-func (c *DependenciesCollector) finish(ctx context.Context) (sqltype.Value, []sqltype.StatisticsItem, error) {
+func (c *dependenciesCollector) finish(ctx context.Context) (sqltype.Value, []sqltype.StatisticsItem, error) {
 	var items []sqltype.StatisticsItem
 	err := visitDependencyDirections(c.input.Definition.Selection, func(mask uint8, dependent int, attributes []int16) error {
 		if err := ctx.Err(); err != nil {

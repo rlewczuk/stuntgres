@@ -10,7 +10,7 @@ import (
 // evaluated typed dimension. It owns summaries, never the caller's row buffer.
 type ProjectedStatisticsCollector struct{ scalar statisticsCollector }
 
-func NewProjectedStatisticsCollector(usage sqltype.Usage) (*ProjectedStatisticsCollector, error) {
+func newProjectedStatisticsCollector(usage sqltype.Usage) (*ProjectedStatisticsCollector, error) {
 	c := &ProjectedStatisticsCollector{}
 	if err := c.initialize(usage); err != nil {
 		return nil, err

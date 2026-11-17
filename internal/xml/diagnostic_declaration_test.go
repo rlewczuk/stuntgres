@@ -34,7 +34,7 @@ func TestXMLCoreDeclarationEncodingState(t *testing.T) {
 	const root = "Start tag expected, '<' not found"
 	blank := func(at int) event { return event{"XML_ERR_SPACE_REQUIRED", "Blank needed here", at} }
 	finish := func(at int) event { return event{"XML_ERR_XMLDECL_NOT_FINISHED", completion, at} }
-	closed := func(label string, end int, standalone Standalone) Declaration {
+	closed := func(label string, end int, standalone standalone) Declaration {
 		return Declaration{Present: true, Version: "1.0", Encoding: label, EncodingPresent: true, Standalone: standalone, End: end}
 	}
 	absent := Declaration{Present: true, Version: "1.0"}
@@ -59,14 +59,14 @@ func TestXMLCoreDeclarationEncodingState(t *testing.T) {
 			case 2:
 				tc.content.End = end
 			case 3:
-				tc.document.Standalone = Yes
+				tc.document.Standalone = yes
 				tc.contentDetail = "Space required."
 				if label == "LATIN1" {
 					tc.events = []event{blank(len(prefix))}
 				}
 			case 4:
-				tc.document.Standalone = Yes
-				tc.content.Standalone = Yes
+				tc.document.Standalone = yes
+				tc.content.Standalone = yes
 				tc.content.End = end
 			}
 			cases = append(cases, tc)
@@ -78,7 +78,7 @@ func TestXMLCoreDeclarationEncodingState(t *testing.T) {
 		witness{name: "legacy_gt", input: `<?xml version="1.0" encoding="LATIN1"><a/>`, document: closed("LATIN1", 38, Absent), content: closed("LATIN1", 0, Absent), contentDetail: customCompletion, events: []event{blank(37), finish(37)}},
 		witness{name: "legacy_eof", input: `<?xml version="1.0" encoding="LATIN1"`, document: closed("LATIN1", 0, Absent), content: closed("LATIN1", 0, Absent), contentDetail: customCompletion, events: []event{blank(37), finish(37), {"XML_ERR_DOCUMENT_EMPTY", root, 37}}},
 		witness{name: "unclosed_legacy", input: `<?xml version="1.0" encoding="LATIN1junk?><a/>`, document: Declaration{Present: true, Version: "1.0", End: 42}, content: absent, contentDetail: missingEncoding, events: []event{{"XML_ERR_STRING_NOT_CLOSED", unclosed, 40}}},
-		witness{name: "unclosed_adjacent", input: `<?xml version="1.0" encoding="LATIN1 standalone='yes'?><a/>`, document: Declaration{Present: true, Version: "1.0", Standalone: Yes, End: 55}, content: absent, contentDetail: missingEncoding, events: []event{{"XML_ERR_STRING_NOT_CLOSED", unclosed, 36}}},
+		witness{name: "unclosed_adjacent", input: `<?xml version="1.0" encoding="LATIN1 standalone='yes'?><a/>`, document: Declaration{Present: true, Version: "1.0", Standalone: yes, End: 55}, content: absent, contentDetail: missingEncoding, events: []event{{"XML_ERR_STRING_NOT_CLOSED", unclosed, 36}}},
 		witness{name: "unquoted", input: `<?xml version="1.0" encoding=LATIN1junk?><a/>`, document: Declaration{Present: true, Version: "1.0", End: 41}, content: absent, contentDetail: missingEncoding, events: []event{{"XML_ERR_STRING_NOT_STARTED", "String not started expecting ' or \"", 29}, finish(29)}},
 		witness{name: "missing_equal", input: `<?xml version="1.0" encoding"LATIN1"junk?><a/>`, document: Declaration{Present: true, Version: "1.0", End: 42}, content: absent, contentDetail: missingEncoding, events: []event{{"XML_ERR_EQUAL_REQUIRED", "expected '='", 28}, finish(28)}},
 		witness{name: "empty", input: `<?xml version="1.0" encoding=""junk?><a/>`, document: closed("", 37, Absent), content: closed("", 0, Absent), contentDetail: customCompletion, binaryInvalid: true, events: []event{{"XML_ERR_ENCODING_NAME", "Invalid XML encoding name", 30}, finish(31)}},
@@ -90,14 +90,14 @@ func TestXMLCoreDeclarationEncodingState(t *testing.T) {
 		witness{name: "standalone_no_quote", input: `<?xml version="1.0" encoding="LATIN1"standalone=yes?><a/>`, document: closed("LATIN1", 53, Absent), content: closed("LATIN1", 0, Absent), contentDetail: "Space required.", events: []event{blank(37), {"XML_ERR_STRING_NOT_STARTED", "String not started expecting ' or \"", 48}, finish(48)}},
 		witness{name: "version_adjacent", input: `<?xml version="1.0"encoding="LATIN1"junk?><a/>`, document: closed("LATIN1", 42, Absent), content: absent, contentDetail: "Space required.", events: []event{blank(19), blank(36), finish(36)}},
 		witness{name: "version_missing", input: `<?xml encoding="LATIN1"junk?><a/>`, document: Declaration{Present: true, Encoding: "LATIN1", EncodingPresent: true, End: 29}, content: Declaration{Present: true}, contentDetail: "Malformed declaration: missing version.", events: []event{{"XML_ERR_VERSION_MISSING", "Malformed declaration expecting version", 6}, blank(6), blank(23), finish(23)}},
-		witness{name: "standalone_adjacent_tail", input: `<?xml version="1.0" encoding="LATIN1" standalone="yes"junk?><a/>`, document: closed("LATIN1", 60, Yes), content: closed("LATIN1", 0, Yes), contentDetail: customCompletion, events: []event{finish(54)}},
+		witness{name: "standalone_adjacent_tail", input: `<?xml version="1.0" encoding="LATIN1" standalone="yes"junk?><a/>`, document: closed("LATIN1", 60, yes), content: closed("LATIN1", 0, yes), contentDetail: customCompletion, events: []event{finish(54)}},
 		witness{name: "unsupported", input: `<?xml version="1.0" encoding="BOGUS"junk?><a/>`, document: closed("BOGUS", 0, Absent), content: closed("BOGUS", 0, Absent), contentDetail: customCompletion, binaryInvalid: true, binaryLabel: "BOGUS", events: []event{{"XML_ERR_UNSUPPORTED_ENCODING", "Unsupported encoding BOGUS", 36}}},
 	)
 	// Independently captured case variants and a recognized UTF8 handler alias
 	// whose spelling does not take the special context-encoding branch.
 	for _, label := range []string{"utf8", "utf-8", "utf16", "utf-16", "UTF_8"} {
 		input := `<?xml version="1.0" encoding="` + label + `"standalone="yes"?><a/>`
-		tc := witness{name: label + "_adjacent", input: input, document: closed(label, len(input)-4, Yes), content: closed(label, 0, Absent), contentDetail: "Space required.", binaryInvalid: label == "utf16" || label == "utf-16", binaryLabel: label}
+		tc := witness{name: label + "_adjacent", input: input, document: closed(label, len(input)-4, yes), content: closed(label, 0, Absent), contentDetail: "Space required.", binaryInvalid: label == "utf16" || label == "utf-16", binaryLabel: label}
 		if label == "UTF_8" {
 			tc.events = []event{blank(36)}
 		}
@@ -124,7 +124,7 @@ func TestXMLCoreDeclarationEncodingState(t *testing.T) {
 						// normalization inference for DOCUMENT's accepted missing separator.
 						output := "<a/>"
 						warning := OutputWarning{}
-						if declaration.Standalone == Yes {
+						if declaration.Standalone == yes {
 							output = `<?xml version="1.0" standalone="yes"?><a/>`
 							if tc.contentDetail == "Space required." {
 								output = tc.input

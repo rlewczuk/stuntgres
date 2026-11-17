@@ -6,15 +6,15 @@ import "stuntgres/internal/sqltype"
 type Flags uint8
 
 const (
-	FlagExplain Flags = 1 << iota
-	FlagNoReset
-	FlagNoResetAll
-	FlagNoShowAll
-	FlagNotInSample
-	FlagRuntimeComputed
+	flagExplain Flags = 1 << iota
+	flagNoReset
+	flagNoResetAll
+	flagNoShowAll
+	flagNotInSample
+	flagRuntimeComputed
 )
 
-const PlaceholderFlags = FlagNoShowAll | FlagNotInSample
+const PlaceholderFlags = flagNoShowAll | flagNotInSample
 
 // Array constructs one owned TEXT[] in PostgreSQL's exposed label order.
 func (f Flags) Array(result *sqltype.Descriptor) (sqltype.Value, error) {
@@ -372,7 +372,7 @@ func builtinFlags(name string) Flags {
 		"wal_block_size",
 		"wal_consistency_checking",
 		"zero_damaged_pages":
-		return FlagNotInSample
+		return flagNotInSample
 	case "constraint_exclusion",
 		"cpu_index_tuple_cost",
 		"cpu_operator_cost",
@@ -433,26 +433,26 @@ func builtinFlags(name string) Flags {
 		"seq_page_cost",
 		"temp_buffers",
 		"work_mem":
-		return FlagExplain
+		return flagExplain
 	case "data_checksums",
 		"data_directory_mode",
 		"num_os_semaphores",
 		"shared_memory_size",
 		"shared_memory_size_in_huge_pages",
 		"wal_segment_size":
-		return FlagNotInSample | FlagRuntimeComputed
+		return flagNotInSample | flagRuntimeComputed
 	case "debug_parallel_query":
-		return FlagExplain | FlagNotInSample
+		return flagExplain | flagNotInSample
 	case "is_superuser",
 		"role",
 		"session_authorization":
-		return FlagNoResetAll | FlagNoShowAll | FlagNotInSample
+		return flagNoResetAll | flagNoShowAll | flagNotInSample
 	case "seed":
-		return FlagNoReset | FlagNoResetAll | FlagNoShowAll | FlagNotInSample
+		return flagNoReset | flagNoResetAll | flagNoShowAll | flagNotInSample
 	case "transaction_deferrable",
 		"transaction_isolation",
 		"transaction_read_only":
-		return FlagNoReset | FlagNoResetAll | FlagNotInSample
+		return flagNoReset | flagNoResetAll | flagNotInSample
 	default:
 		panic("unclassified builtin setting flags: " + name)
 	}

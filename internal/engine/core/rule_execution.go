@@ -41,7 +41,7 @@ func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.
 		return Result{}, err
 	}
 	program.Count = count
-	if tag := session.StatementTraits(stmt).ModifyingTag(); scope.Op.EffectiveReadOnly() && tag != "" && !TemporaryDataTarget(auth, &b, stmt) {
+	if tag := session.StatementTraits(stmt).ModifyingTag(); scope.Op.EffectiveReadOnly() && tag != "" && !temporaryDataTarget(auth, &b, stmt) {
 		e.Mu.Unlock()
 		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}
@@ -112,7 +112,7 @@ func (e *Engine) executeRuleProgramAndUnlock(scope *StatementScope, stmt parser.
 			}
 		}
 	}()
-	prepared := make([]PreparedCTEProgram, len(program.Commands))
+	prepared := make([]preparedCTEProgram, len(program.Commands))
 	captures := &exec.FoldCaptureCandidate{}
 	if candidate.FoldPlanning != nil {
 		captures = candidate.FoldPlanning.Group

@@ -38,8 +38,8 @@ func (n CaseTestExpr) ValidateStoredProvider() error {
 func (CaseTestExpr) IntrinsicVolatility() expr.Volatility { return expr.Immutable }
 func (CaseTestExpr) PlanningFold() expr.Fold              { return expr.FoldNever }
 
-// EvalCaseTest scopes a saved datum, including NULL, to the retained arm recipe.
-func EvalCaseTest(ctx expr.Context, template expr.Expr, value sqltype.Value) (sqltype.Value, error) {
+// evalCaseTest scopes a saved datum, including NULL, to the retained arm recipe.
+func evalCaseTest(ctx expr.Context, template expr.Expr, value sqltype.Value) (sqltype.Value, error) {
 	runtime, ok := ctx.(interface {
 		EvalCaseTest(expr.Expr, sqltype.Value) (sqltype.Value, error)
 	})

@@ -77,7 +77,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 	}
 	typeName := kind == "type" || kind == "cast" || kind == "domain constraint" || class == 3576
 	if (typeName || class == 2613) && values[1].ArrayLen() != 1 {
-		return ids.ObjectAddress{}, ObjectListLength("name", 1, true)
+		return ids.ObjectAddress{}, objectListLength("name", 1, true)
 	}
 	if class == 2613 && values[1].ArrayElement(0).IsNull() {
 		return ids.ObjectAddress{}, sqlstate.New("22023", "large object OID may not be null")
@@ -87,7 +87,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 		return ids.ObjectAddress{}, err
 	}
 	if len(names) == 0 {
-		return ids.ObjectAddress{}, ObjectListLength("name", 1, false)
+		return ids.ObjectAddress{}, objectListLength("name", 1, false)
 	}
 	view := q.Catalog
 	types := TypeInput{capture: q.Capture}
@@ -135,24 +135,24 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 		}
 	}
 	if (class == 1418 || class == 6237) && len(names) != 1 {
-		return ids.ObjectAddress{}, ObjectListLength("name", 1, true)
+		return ids.ObjectAddress{}, objectListLength("name", 1, true)
 	}
 	if (kind == "cast" || kind == "domain constraint" || class == 1418 || class == 6237 || class == 6106 || class == 826 || class == 3576) && len(args) != 1 {
-		return ids.ObjectAddress{}, ObjectListLength("argument", 1, true)
+		return ids.ObjectAddress{}, objectListLength("argument", 1, true)
 	}
 	if (class == 2616 || class == 2753) && len(names) < 2 {
-		return ids.ObjectAddress{}, ObjectListLength("name", 2, false)
+		return ids.ObjectAddress{}, objectListLength("name", 2, false)
 	}
 	if (class == 2602 || class == 2603) && len(names) < 3 {
-		return ids.ObjectAddress{}, ObjectListLength("name", 3, false)
+		return ids.ObjectAddress{}, objectListLength("name", 3, false)
 	}
 	if (class == 2617 || class == 2602 || class == 2603) && len(args) != 2 {
-		return ids.ObjectAddress{}, ObjectListLength("argument", 2, true)
+		return ids.ObjectAddress{}, objectListLength("argument", 2, true)
 	}
 	switch class {
 	case 2612, 2601, 1262, 3466, 3079, 2328, 1417, 6243, 6104, 1260, 2615, 6100, 1213:
 		if len(names) != 1 {
-			return ids.ObjectAddress{}, ObjectListLength("name", 1, true)
+			return ids.ObjectAddress{}, objectListLength("name", 1, true)
 		}
 	}
 	if class == ids.ProcedureClassID && len(parsedArgs) > 100 {
@@ -377,7 +377,7 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 		relation := d.(*catalog.Relation)
 		if class == 1259 {
 			if !child {
-				actual := ObjectRelationKind(view, relation)
+				actual := objectRelationKind(view, relation)
 				if actual != kind {
 					return missing("42809", fmt.Sprintf("%q is not a%s %s", relation.Name(), map[string]string{"index": "n"}[kind], kind))
 				}
@@ -385,12 +385,12 @@ func (q AddressLookup) Lookup(ctx context.Context, values [3]sqltype.Value) (ids
 			}
 			column := names[len(names)-1]
 			for _, sub := range relation.Attributes {
-				if ObjectAttributeName(view, relation, sub) == column {
+				if objectAttributeName(view, relation, sub) == column {
 					return ids.ObjectAddress{ClassID: 1259, ObjectID: relation.Address().ObjectID, SubID: sub}, nil
 				}
 			}
 			for sub := int32(-1); sub >= -6; sub-- {
-				if ObjectAttributeName(view, relation, sub) == column {
+				if objectAttributeName(view, relation, sub) == column {
 					return ids.ObjectAddress{ClassID: 1259, ObjectID: relation.Address().ObjectID, SubID: sub}, nil
 				}
 			}

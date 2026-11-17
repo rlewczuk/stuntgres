@@ -92,11 +92,11 @@ func domainDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Rea
 		}
 		checks.WriteString(" CONSTRAINT " + catalog.Identifier(check.Name) + " CHECK (" + text + ")")
 	}
-	record, err := CaptureDomainDefault(view, d)
+	record, err := captureDomainDefault(view, d)
 	if err != nil {
 		return dump.Statement{}, err
 	}
-	prefix, err := EncodeDomainDefault(record)
+	prefix, err := encodeDomainDefault(record)
 	if err != nil {
 		return dump.Statement{}, err
 	}
@@ -127,7 +127,7 @@ func writeDomainCheckDump(text *strings.Builder, qualified, expression string, c
 	text.WriteString(";\n")
 }
 
-func DomainInvalidDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Read, domain *catalog.Type) (string, error) {
+func domainInvalidDumpStatement(ctx context.Context, p dump.Presenter, view catalog.Read, domain *catalog.Type) (string, error) {
 	qualified, err := p.TypeDeclaration(view, nil, domain.SQLType.Usage())
 	if err != nil {
 		return "", err

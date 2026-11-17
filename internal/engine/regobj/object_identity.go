@@ -121,7 +121,7 @@ func objectNamespace(view catalog.Read, namespace ids.ObjectAddress, temporary i
 	}
 	return
 }
-func ObjectRelationKind(view catalog.Read, d *catalog.Relation) string {
+func objectRelationKind(view catalog.Read, d *catalog.Relation) string {
 	switch pgcatalog.ClassKind(view, d) {
 	case "S":
 		return "sequence"
@@ -138,7 +138,7 @@ func ObjectRelationKind(view catalog.Read, d *catalog.Relation) string {
 	}
 	return "table"
 }
-func ObjectAttributeName(view catalog.Read, d *catalog.Relation, sub int32) string {
+func objectAttributeName(view catalog.Read, d *catalog.Relation, sub int32) string {
 	sub = int32(int16(sub))
 	for i, attr := range d.Attributes {
 		if attr == sub {
@@ -366,17 +366,17 @@ func identifyAddress(view catalog.Read, roles authorization.Read, path []ids.Obj
 		r.Names = []string{canonical}
 		display = r.Name
 	case *catalog.Relation:
-		r.Kind = ObjectRelationKind(view, d)
+		r.Kind = objectRelationKind(view, d)
 		display = ClassSpelling(view, path, d.Address().ObjectID)
 		if a.SubID != 0 {
 			r.Kind += " column"
-			attr := ObjectAttributeName(view, d, a.SubID)
+			attr := objectAttributeName(view, d, a.SubID)
 			if attr == "" {
 				return ObjectIdentity{Kind: r.Kind}, nil
 			}
 			r.Identity += "." + catalog.Identifier(attr)
 			r.Names = append(r.Names, attr)
-			r.Description = "column " + attr + " of " + ObjectRelationKind(view, d) + " " + display
+			r.Description = "column " + attr + " of " + objectRelationKind(view, d) + " " + display
 			return r, nil
 		}
 	case *catalog.Type:
@@ -487,7 +487,7 @@ func identifyOwnedRelationAddress(view catalog.Read, path []ids.ObjectAddress, a
 	}
 	relation := catalog.Identifier(canonical) + "." + catalog.Identifier(d.Name())
 	r.Names = []string{canonical, d.Name(), name}
-	description := ObjectRelationKind(view, d) + " " + ClassSpelling(view, path, d.Address().ObjectID)
+	description := objectRelationKind(view, d) + " " + ClassSpelling(view, path, d.Address().ObjectID)
 	switch a.ClassID {
 	case 2606:
 		r.Kind = "table constraint"
@@ -496,7 +496,7 @@ func identifyOwnedRelationAddress(view catalog.Read, path []ids.ObjectAddress, a
 		r.Identity = catalog.Identifier(name) + " on " + relation
 		r.Description = "constraint " + name + " on " + description
 	case 2604:
-		attr := ObjectAttributeName(view, d, sub)
+		attr := objectAttributeName(view, d, sub)
 		r.Names[2] = attr
 		r.Identity = "for " + relation + "." + catalog.Identifier(attr)
 		r.Description = "default value for column " + attr + " of " + description
@@ -709,7 +709,7 @@ func ObjectInputArray(value sqltype.Value) ([]string, error) {
 	return out, nil
 }
 
-func ObjectListLength(list string, n int, exact bool) error {
+func objectListLength(list string, n int, exact bool) error {
 	word := "at least"
 	if exact {
 		word = "exactly"

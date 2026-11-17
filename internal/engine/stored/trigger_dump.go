@@ -63,7 +63,7 @@ func TriggerDumpGroups(ctx context.Context, read catalog.Read, roles authorizati
 			// CREATE supplies origin mode. Clones still need an explicit reset
 			// because their recreated parent can supply a different inherited mode.
 			if t.Mode() != catalog.TriggerOrigin || p.Parent.ObjectID != 0 {
-				modes = append(modes, dump.Group{Owner: owner.Name, Table: table, SQL: TriggerModeSQL(table, p.Name, t.Mode())})
+				modes = append(modes, dump.Group{Owner: owner.Name, Table: table, SQL: triggerModeSQL(table, p.Name, t.Mode())})
 			}
 			for _, address := range p.AutoExtensions {
 				extension, ok := read.Extension(address)

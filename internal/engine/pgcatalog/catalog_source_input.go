@@ -93,18 +93,18 @@ func (k Keep) Rejects(column int, cell func() (sqltype.Value, error)) bool {
 
 // Key columns whose producers skip rows by Input.Keep.
 const (
-	AttributeRelationColumn = 0 // pg_attribute.attrelid
-	ClassOIDColumn          = 0 // pg_class.oid
-	ClassNameColumn         = 1 // pg_class.relname
-	ProcedureOIDColumn      = 0 // pg_proc.oid
+	attributeRelationColumn = 0 // pg_attribute.attrelid
+	classOIDColumn          = 0 // pg_class.oid
+	classNameColumn         = 1 // pg_class.relname
+	procedureOIDColumn      = 0 // pg_proc.oid
 
 	StatSubscriptionStatsNameColumn = 1 // pg_stat_subscription_stats.subname (catalog-owned)
 
-	InfoRoutinesSpecificSchemaColumn   = 1 // information_schema.routines.specific_schema
-	InfoRoutinesSpecificNameColumn     = 2 // information_schema.routines.specific_name
-	InfoRoutinesSchemaColumn           = 4 // information_schema.routines.routine_schema
-	InfoParametersSpecificSchemaColumn = 1 // information_schema.parameters.specific_schema
-	InfoParametersSpecificNameColumn   = 2 // information_schema.parameters.specific_name
+	infoRoutinesSpecificSchemaColumn   = 1 // information_schema.routines.specific_schema
+	infoRoutinesSpecificNameColumn     = 2 // information_schema.routines.specific_name
+	infoRoutinesSchemaColumn           = 4 // information_schema.routines.routine_schema
+	infoParametersSpecificSchemaColumn = 1 // information_schema.parameters.specific_schema
+	infoParametersSpecificNameColumn   = 2 // information_schema.parameters.specific_name
 )
 
 // KeyColumns lists the key columns of a system relation whose producer skips
@@ -112,11 +112,11 @@ const (
 func KeyColumns(relation ids.OID) []int {
 	switch relation {
 	case SettingsOID:
-		return []int{SettingsNameColumn}
+		return []int{settingsNameColumn}
 	case AttributeOID:
-		return []int{AttributeRelationColumn}
+		return []int{attributeRelationColumn}
 	case ClassOID:
-		return []int{ClassOIDColumn, ClassNameColumn}
+		return []int{classOIDColumn, classNameColumn}
 	case StatAllTablesOID, StatSysTablesOID, StatUserTablesOID, StatXactAllTablesOID, StatXactSysTablesOID, StatXactUserTablesOID, StatXactUserFunctionsOID, StatUserFunctionsOID, StatioAllTablesOID, StatioSysTablesOID, StatioUserTablesOID:
 		return []int{0, 1, 2}
 	case StatioAllSequencesOID, StatioSysSequencesOID, StatioUserSequencesOID:
@@ -130,11 +130,11 @@ func KeyColumns(relation ids.OID) []int {
 	case StatSubscriptionStatsOID:
 		return []int{StatSubscriptionStatsNameColumn}
 	case ids.ProcedureClassID:
-		return []int{ProcedureOIDColumn}
+		return []int{procedureOIDColumn}
 	case InfoRoutinesOID:
-		return []int{InfoRoutinesSpecificSchemaColumn, InfoRoutinesSpecificNameColumn, InfoRoutinesSchemaColumn}
+		return []int{infoRoutinesSpecificSchemaColumn, infoRoutinesSpecificNameColumn, infoRoutinesSchemaColumn}
 	case InfoParametersOID:
-		return []int{InfoParametersSpecificSchemaColumn, InfoParametersSpecificNameColumn}
+		return []int{infoParametersSpecificSchemaColumn, infoParametersSpecificNameColumn}
 	}
 	return nil
 }

@@ -36,9 +36,9 @@ type mcvJoint struct {
 	next   int
 }
 
-// MCVCollector shares the prepared row with the other extended collectors.
+// mcvCollector shares the prepared row with the other extended collectors.
 // Integer marginal IDs avoid copying full tuples into joint scratch storage.
-type MCVCollector struct {
+type mcvCollector struct {
 	input           ExtendedInput
 	grouping        [8]sqltype.Grouping
 	marginalBuckets [8]map[uint64]int
@@ -48,18 +48,18 @@ type MCVCollector struct {
 	rows            uint64
 }
 
-func newMCVCollector(input ExtendedInput, grouping [8]sqltype.Grouping) (*MCVCollector, error) {
+func newMCVCollector(input ExtendedInput, grouping [8]sqltype.Grouping) (*mcvCollector, error) {
 	if input.MCVType == nil || input.MCVTarget < 1 || input.MCVTarget > 10000 {
 		return nil, fmt.Errorf("invalid MCV collection layout")
 	}
-	c := &MCVCollector{input: input, grouping: grouping, buckets: make(map[uint64]int)}
+	c := &mcvCollector{input: input, grouping: grouping, buckets: make(map[uint64]int)}
 	for i := range input.Columns {
 		c.marginalBuckets[i] = make(map[uint64]int)
 	}
 	return c, nil
 }
 
-func (c *MCVCollector) addPrepared(ctx context.Context, keys *[8]sqltype.Value, hashes *[8]uint64) error {
+func (c *mcvCollector) addPrepared(ctx context.Context, keys *[8]sqltype.Value, hashes *[8]uint64) error {
 	var groups [8]int
 	hash := uint64(14695981039346656037)
 	for i := range c.input.Columns {
@@ -117,7 +117,7 @@ func (c *MCVCollector) addPrepared(ctx context.Context, keys *[8]sqltype.Value, 
 	return ctx.Err()
 }
 
-func (c *MCVCollector) finish(ctx context.Context) (*ExtendedMCV, sqltype.Value, error) {
+func (c *mcvCollector) finish(ctx context.Context) (*ExtendedMCV, sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, sqltype.Value{}, err
 	}

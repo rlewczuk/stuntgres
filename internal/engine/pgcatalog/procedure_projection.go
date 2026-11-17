@@ -136,7 +136,7 @@ func procedureRow(in Input, d *catalog.Procedure) ([]sqltype.Value, error) {
 		return nil, err
 	}
 	boolean(procLeakproof, d.Display.Leakproof)
-	variadic, err := ProcedureVariadic(d)
+	variadic, err := procedureVariadic(d)
 	if err != nil {
 		return nil, err
 	}

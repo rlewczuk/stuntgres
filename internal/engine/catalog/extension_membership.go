@@ -124,7 +124,7 @@ func ExtensionMemberClosure(view Read, root Descriptor) ([]Descriptor, error) {
 			return nil
 		}
 		seen[d.Address()] = true
-		if !ExtensionMemberEligible(d) {
+		if !extensionMemberEligible(d) {
 			return fmt.Errorf("stuntgres: descriptor is not an extension member class")
 		}
 		result = append(result, d)

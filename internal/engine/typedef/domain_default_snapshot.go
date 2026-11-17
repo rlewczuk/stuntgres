@@ -39,7 +39,7 @@ type PositionedDomainDefault struct {
 	End    int
 }
 
-func CaptureDomainDefault(view catalog.Read, d *catalog.Type) (DomainDefaultSnapshot, error) {
+func captureDomainDefault(view catalog.Read, d *catalog.Type) (DomainDefaultSnapshot, error) {
 	ns, ok := view.Descriptor(d.Namespace())
 	if !ok {
 		return DomainDefaultSnapshot{}, fmt.Errorf("stuntgres: missing domain default namespace")
@@ -72,7 +72,7 @@ func CaptureDomainDefault(view catalog.Read, d *catalog.Type) (DomainDefaultSnap
 	return r, nil
 }
 
-func EncodeDomainDefault(r DomainDefaultSnapshot) (string, error) {
+func encodeDomainDefault(r DomainDefaultSnapshot) (string, error) {
 	if err := r.Validate(); err != nil {
 		return "", err
 	}

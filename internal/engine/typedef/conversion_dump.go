@@ -19,7 +19,7 @@ func ConversionDumpStatements(ctx context.Context, view catalog.Read, roles auth
 		return
 	}
 	sort.Slice(definitions, func(i, j int) bool {
-		return ConversionSQLName(view, definitions[i]) < ConversionSQLName(view, definitions[j])
+		return conversionSQLName(view, definitions[i]) < conversionSQLName(view, definitions[j])
 	})
 	type pair struct {
 		namespace           ids.ObjectAddress
@@ -48,7 +48,7 @@ func ConversionDumpStatements(ctx context.Context, view catalog.Read, roles auth
 		if ownerErr != nil {
 			return nil, nil, ownerErr
 		}
-		name := ConversionSQLName(view, d)
+		name := conversionSQLName(view, d)
 		key := pair{d.Namespace(), d.Source, d.Destination}
 		helper := ""
 		if d.DefaultConversion && occupiedPairs[key] {
@@ -61,7 +61,7 @@ func ConversionDumpStatements(ctx context.Context, view catalog.Read, roles auth
 			schemas = append(schemas, "CREATE SCHEMA "+catalog.QuoteIdentifier(helper)+" AUTHORIZATION "+catalog.QuoteIdentifier(owner.Name)+";\n")
 			name = catalog.QuoteIdentifier(helper) + "." + catalog.QuoteIdentifier(d.Name())
 		}
-		definition, definitionErr := ConversionDefinition(view, d, name)
+		definition, definitionErr := conversionDefinition(view, d, name)
 		if definitionErr != nil {
 			return nil, nil, definitionErr
 		}

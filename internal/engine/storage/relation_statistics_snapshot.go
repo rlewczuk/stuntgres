@@ -13,7 +13,7 @@ import (
 	"stuntgres/internal/engine/marker"
 )
 
-const RelationStatisticsSnapshotMarker = "stuntgres-relation-statistics-v1"
+const relationStatisticsSnapshotMarker = "stuntgres-relation-statistics-v1"
 
 type RelationStatisticsSnapshot struct {
 	Schema     string
@@ -131,11 +131,11 @@ func EncodeRelationStatisticsSnapshot(r RelationStatisticsSnapshot) (string, err
 	if err := r.Validate(); err != nil {
 		return "", err
 	}
-	return marker.Line(RelationStatisticsSnapshotMarker, r)
+	return marker.Line(relationStatisticsSnapshotMarker, r)
 }
 func DecodeRelationStatisticsSnapshot(comment string) (RelationStatisticsSnapshot, bool, error) {
 	var r RelationStatisticsSnapshot
-	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-relation-statistics-", RelationStatisticsSnapshotMarker, false)
+	data, matched, versionOK, err := marker.Payload(comment, "stuntgres-relation-statistics-", relationStatisticsSnapshotMarker, false)
 	if !matched {
 		return r, false, nil
 	}

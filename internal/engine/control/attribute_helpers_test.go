@@ -14,7 +14,7 @@ import (
 func TestAccessRelationsDetachedSchedule(t *testing.T) {
 	child := attributeUnitRelation(42000, "c", 1)
 	attributeUnitHole(child, 1, false, 1)
-	helper := attributeUnitRelation(42000, AttributeHelperStem+"abc", 1)
+	helper := attributeUnitRelation(42000, attributeHelperStem+"abc", 1)
 	helper.ObjectAddress.SubID = -1
 	attributeUnitHole(helper, 1, true, 0)
 	model := *child

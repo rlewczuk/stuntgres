@@ -8,7 +8,7 @@ import (
 )
 
 func groupingCallbackSite(callback catalog.GroupingRoutineCallback) DirectRoutineInitializationSite {
-	purpose, ordinal := DirectGroupingEqual, uint16(0)
+	purpose, ordinal := directGroupingEqual, uint16(0)
 	if callback.Hash {
 		purpose, ordinal = DirectHash, 2
 	}

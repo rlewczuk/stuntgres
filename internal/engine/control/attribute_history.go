@@ -12,7 +12,7 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-const AttributePlaceholderStem = "__stuntgres_retired_"
+const attributePlaceholderStem = "__stuntgres_retired_"
 
 type attributeSlot struct {
 	Relation ids.ObjectAddress
@@ -123,7 +123,7 @@ func (s *dumpScript) prepareAttributeHistory() error {
 			if name == "" {
 				hash := fnv.New64a()
 				_, _ = hash.Write([]byte(identity(s.OriginalCatalog.MustRelation(source.Relation))))
-				base := AttributePlaceholderStem + strconv.FormatUint(hash.Sum64(), 16) + "_" + strconv.Itoa(int(source.Number))
+				base := attributePlaceholderStem + strconv.FormatUint(hash.Sum64(), 16) + "_" + strconv.Itoa(int(source.Number))
 				name = base
 				for collision := 1; usedNames[name]; collision++ {
 					name = base + "_" + strconv.Itoa(collision)

@@ -47,7 +47,7 @@ func TestTypeSpellingPortableIdentity(t *testing.T) {
 			t.Errorf("id=%d path=%v got=%q want=%q", test.id, test.path, got, test.want)
 		}
 	}
-	if got := QualifiedTypeSpelling(view, array.Address().ObjectID); got != `"Odd Namespace"."select"[]` {
+	if got := qualifiedTypeSpelling(view, array.Address().ObjectID); got != `"Odd Namespace"."select"[]` {
 		t.Fatal("machine identity changed canonical spelling", got)
 	}
 }

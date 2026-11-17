@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// StatisticsHost is an optional execution capability so detached/runtime test
+// statisticsHost is an optional execution capability so detached/runtime test
 // sources do not need a live session. No host or writer is called per row.
-type StatisticsHost interface {
+type statisticsHost interface {
 	DatabaseStatisticsPolicy() statistics.Policy
 	RecordDatabaseStatistics(statistics.DatabaseFact)
 }
@@ -18,7 +18,7 @@ func (s *Source) prepareDatabaseStatistics() {
 		return
 	}
 	s.statsInitialized = true
-	if h, ok := s.LiveHost().(StatisticsHost); ok {
+	if h, ok := s.LiveHost().(statisticsHost); ok {
 		policy := h.DatabaseStatisticsPolicy()
 		s.statsCounts, s.statsTiming = policy.Counts, policy.IOTiming
 	}
@@ -29,7 +29,7 @@ func (s *Source) prepareDatabaseStatistics() {
 }
 func (s *Source) reportDatabaseStatistics() {
 	if !s.statsWorker && s.databaseStatistics != (statistics.DatabaseFact{}) {
-		if h, ok := s.LiveHost().(StatisticsHost); ok {
+		if h, ok := s.LiveHost().(statisticsHost); ok {
 			h.RecordDatabaseStatistics(s.databaseStatistics)
 		}
 		s.databaseStatistics = statistics.DatabaseFact{}
@@ -78,12 +78,12 @@ func (s *Stage) databaseOutput(ordinal int) {
 	}
 }
 func recordDatabaseWorkers(source *Source, planned, launched int) {
-	if h, ok := source.LiveHost().(StatisticsHost); ok {
+	if h, ok := source.LiveHost().(statisticsHost); ok {
 		h.RecordDatabaseStatistics(statistics.DatabaseFact{WorkersPlanned: int64(planned), WorkersLaunched: int64(launched)})
 	}
 }
 func mergeDatabaseWorker(source *Source, fact statistics.DatabaseFact) {
-	if h, ok := source.LiveHost().(StatisticsHost); ok {
+	if h, ok := source.LiveHost().(statisticsHost); ok {
 		h.RecordDatabaseStatistics(fact)
 	}
 }

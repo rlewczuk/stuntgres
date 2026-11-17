@@ -15,11 +15,11 @@ func TestComparisonContextRecords(t *testing.T) {
 	}
 	for _, tc := range []struct{ comment, kind, name string }{
 		{ComparisonContextBegin, "begin", ""},
-		{ComparisonContextEnd, "finish", ""},
-		{ComparisonBindingEnd, "close", ""},
+		{comparisonContextEnd, "finish", ""},
+		{comparisonBindingEnd, "close", ""},
 		{encode(`{"namespace":"Cube \"Namespace\""}`), "bind", `Cube "Namespace"`},
 	} {
-		kind, name, recognized, err := DecodeComparisonContext(tc.comment)
+		kind, name, recognized, err := decodeComparisonContext(tc.comment)
 		if err != nil || !recognized || kind != tc.kind || name != tc.name {
 			t.Fatalf("%q: %q %q %v %v", tc.comment, kind, name, recognized, err)
 		}
@@ -29,13 +29,13 @@ func TestComparisonContextRecords(t *testing.T) {
 		encode(`{}`), encode(`{"namespace":""}`), encode(`{"namespace":null}`), encode(`{"namespace":3}`), encode(`{"other":"public"}`),
 		encode(`{"namespace":"public","namespace":"other"}`), encode(`{"namespace":"public","extra":true}`), encode(`{"namespace":"public"} {}`),
 	} {
-		_, _, recognized, err := DecodeComparisonContext(comment)
+		_, _, recognized, err := decodeComparisonContext(comment)
 		if !recognized || err == nil {
 			t.Fatalf("accepted malformed comparison marker %q", comment)
 		}
 	}
 	for _, comment := range []string{"ordinary user comment", "stuntgres:routine-body-check"} {
-		_, _, recognized, err := DecodeComparisonContext(comment)
+		_, _, recognized, err := decodeComparisonContext(comment)
 		if recognized || err != nil {
 			t.Fatalf("claimed unrelated comment %q", comment)
 		}

@@ -427,7 +427,7 @@ func InitializeNativeBodyCall(c *Context, inner *catalog.Procedure, info expr.In
 		if _, err := routineInitializationSite(c, auth, dependencies, inner, info, 0, catalog.DefinitionDependency); err != nil {
 			return err
 		}
-		return AdmitRecipeRoutineDescriptor(c, auth, dependencies, inner)
+		return admitRecipeRoutineDescriptor(c, auth, dependencies, inner)
 	}
 	return initializeRoutineExpression(c, auth, dependencies, inner, info, 0)
 }
@@ -435,13 +435,13 @@ func InitializeNativeBodyCall(c *Context, inner *catalog.Procedure, info expr.In
 type DirectRoutinePurpose uint8
 
 const (
-	DirectGroupingEqual DirectRoutinePurpose = iota + 1
+	directGroupingEqual DirectRoutinePurpose = iota + 1
 	DirectHash
 	DirectOrdering
 	DirectIndexSupport
 	DirectAccessMethod
 	DirectSample
-	DirectForeign
+	directForeign
 )
 
 type DirectRoutineInitializationSite struct {
@@ -455,7 +455,7 @@ type DirectRoutineInitializationSite struct {
 }
 
 func (site DirectRoutineInitializationSite) Valid() bool {
-	return site.Routine != nil && site.Reference.Address == site.Routine.Address() && site.Reference.Address.ClassID == ids.ProcedureClassID && site.Reference.Address.SubID == 0 && site.Purpose >= DirectGroupingEqual && site.Purpose <= DirectForeign && (site.Source.Address.ObjectID != 0 || site.Occurrence != 0 && site.ExpressionSource.Frame != 0)
+	return site.Routine != nil && site.Reference.Address == site.Routine.Address() && site.Reference.Address.ClassID == ids.ProcedureClassID && site.Reference.Address.SubID == 0 && site.Purpose >= directGroupingEqual && site.Purpose <= directForeign && (site.Source.Address.ObjectID != 0 || site.Occurrence != 0 && site.ExpressionSource.Frame != 0)
 }
 
 type DirectRoutineInitializationCall struct {

@@ -8,7 +8,7 @@ func TestSettingsMetadataRaw(t *testing.T) {
 		input, raw, show string
 	}{
 		{Definition{Type: Integer, Unit: Milliseconds, IntegerMax: 2147483647}, "1s", "1000", "1s"},
-		{Definition{Type: Floating, Unit: Seconds, FloatMax: 10}, "1.23456789", "1.23457", "1.23457e+06us"},
+		{Definition{Type: Floating, Unit: seconds, FloatMax: 10}, "1.23456789", "1.23457", "1.23457e+06us"},
 		{Definition{Type: Integer, Unit: Bytes, IntegerMax: 2147483647}, "1kB", "1024", "1kB"},
 		{Definition{Type: Boolean}, "yes", "on", "on"},
 	} {

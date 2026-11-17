@@ -18,7 +18,7 @@ type StatisticsSnapshotCodec interface {
 	Decode(sqltype.Usage, json.RawMessage) (sqltype.Value, error)
 }
 
-type StatisticsExpressionSnapshot struct {
+type statisticsExpressionSnapshot struct {
 	Definition    string                 `json:"definition"`
 	Usage         NDistinctUsageRecord   `json:"usage"`
 	Inputs        []int32                `json:"inputs"`
@@ -30,17 +30,17 @@ type StatisticsExpressionSnapshot struct {
 	// IEEE754 bits preserve the signed estimate independently of sample counts.
 	DistinctOverride uint64                  `json:"distinct_override,omitempty"`
 	AverageWidth     int32                   `json:"average_width"`
-	MCV              []StatisticsMCVSnapshot `json:"mcv"`
+	MCV              []statisticsMCVSnapshot `json:"mcv"`
 	Histogram        []json.RawMessage       `json:"histogram"`
 }
 
-type StatisticsMCVSnapshot struct {
+type statisticsMCVSnapshot struct {
 	Value json.RawMessage `json:"value"`
 	Count uint64          `json:"count"`
 }
 
-func captureExpressionSnapshots(ctx context.Context, read catalog.Read, relation *catalog.Relation, fact *ExtendedStatistics, codec StatisticsSnapshotCodec) ([]StatisticsExpressionSnapshot, error) {
-	records := make([]StatisticsExpressionSnapshot, fact.ExpressionLen())
+func captureExpressionSnapshots(ctx context.Context, read catalog.Read, relation *catalog.Relation, fact *ExtendedStatistics, codec StatisticsSnapshotCodec) ([]statisticsExpressionSnapshot, error) {
+	records := make([]statisticsExpressionSnapshot, fact.ExpressionLen())
 	for i := range records {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -69,7 +69,7 @@ func captureExpressionSnapshots(ctx context.Context, read catalog.Read, relation
 		r.Rows, r.NullCount, r.DistinctCount, r.DistinctKnown = column.Rows, column.NullCount, column.DistinctCount, column.DistinctKnown
 		r.DistinctOverride = math.Float64bits(column.DistinctOverride)
 		r.AverageWidth = column.AverageWidth
-		r.MCV = make([]StatisticsMCVSnapshot, len(column.MCV))
+		r.MCV = make([]statisticsMCVSnapshot, len(column.MCV))
 		for j, mcv := range column.MCV {
 			r.MCV[j].Count = mcv.Count
 			r.MCV[j].Value, err = codec.Encode(column.Usage, mcv.Value)
@@ -88,9 +88,9 @@ func captureExpressionSnapshots(ctx context.Context, read catalog.Read, relation
 	return records, nil
 }
 
-func (r StatisticsExpressionSnapshot) validate() error {
+func (r statisticsExpressionSnapshot) validate() error {
 	invalid := func() error { return fmt.Errorf("stuntgres: invalid expression statistics snapshot") }
-	if r.Definition == "" || r.Usage.TypeSchema == "" || r.Usage.TypeName == "" || r.Rows == 0 || r.Rows > math.MaxInt32 || r.NullCount > r.Rows || r.DistinctCount > r.Rows-r.NullCount || len(r.Inputs) != len(r.InputUsages) || len(r.MCV) > StatisticsTarget || len(r.Histogram) > StatisticsTarget+1 {
+	if r.Definition == "" || r.Usage.TypeSchema == "" || r.Usage.TypeName == "" || r.Rows == 0 || r.Rows > math.MaxInt32 || r.NullCount > r.Rows || r.DistinctCount > r.Rows-r.NullCount || len(r.Inputs) != len(r.InputUsages) || len(r.MCV) > statisticsTarget || len(r.Histogram) > statisticsTarget+1 {
 		return invalid()
 	}
 	if r.AverageWidth < 0 {
@@ -127,7 +127,7 @@ func (r StatisticsExpressionSnapshot) validate() error {
 	return nil
 }
 
-func restoreExpressionSnapshots(ctx context.Context, read catalog.Read, relation *catalog.Relation, d *catalog.Statistics, records []StatisticsExpressionSnapshot, fact *ExtendedStatistics, codec StatisticsSnapshotCodec) error {
+func restoreExpressionSnapshots(ctx context.Context, read catalog.Read, relation *catalog.Relation, d *catalog.Statistics, records []statisticsExpressionSnapshot, fact *ExtendedStatistics, codec StatisticsSnapshotCodec) error {
 	if len(records) != d.Expressions.Len() {
 		return fmt.Errorf("stuntgres: incompatible expression statistics snapshot")
 	}

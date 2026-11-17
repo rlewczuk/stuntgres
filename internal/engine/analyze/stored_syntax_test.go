@@ -18,7 +18,7 @@ func TestCreateAggregateStoredSyntaxCastOwnership(t *testing.T) {
 	t.Run("frozen_child_preserves_postfix_ancestors", func(t *testing.T) {
 		b := &Binder{}
 		frozen := parser.AggregateExpr{Name: "aggregate_source", Schema: &parser.Identifier{Text: "public"}, Star: true, StoredAggregate: true, Pos: source.Pos}
-		b.Stored.Syntax = map[StoredExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(source): frozen}
+		b.Stored.Syntax = map[storedExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(source): frozen}
 		normalized, ok := b.NormalizeStoredExpression(outer).(parser.CastExpr)
 		if !ok || normalized.Syntax != parser.PostfixCast || normalized.Pos != outer.Pos || normalized.TypeName.Name != "varchar" {
 			t.Fatal("outer explicit cast was replaced by child lowering", normalized)
@@ -77,7 +77,7 @@ func TestStoredProviderSyntaxGeneratedOccurrences(t *testing.T) {
 	if len(unary) != 2 || b.storedExpressionSyntaxKey(unary[0]) == b.storedExpressionSyntaxKey(unary[1]) {
 		t.Fatal("generated unary syntax occurrences collide")
 	}
-	b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+	b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 	for _, raw := range unary {
 		frozen := raw
 		frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, "unnest"
@@ -108,7 +108,7 @@ func TestStoredProviderSyntaxSubstitutedRoot(t *testing.T) {
 	call := parser.FunctionExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "cast_provider"}}}, Args: []parser.Expr{input}, Pos: raw.Pos}
 	marked := call
 	marked.StoredProviderRoutine, marked.StoredProviderSymbol = true, "cast_provider"
-	b.Stored.Syntax = map[StoredExpressionSyntaxKey]parser.Expr{
+	b.Stored.Syntax = map[storedExpressionSyntaxKey]parser.Expr{
 		b.storedExpressionSyntaxKey(raw):  call,
 		b.storedExpressionSyntaxKey(call): marked,
 	}
@@ -135,7 +135,7 @@ func TestStoredProviderSyntaxOwnedAggregateOccurrence(t *testing.T) {
 	if b.storedExpressionSyntaxKey(selected) == b.storedExpressionSyntaxKey(frozen) {
 		t.Fatal("binder-local slots alias the written syntax key")
 	}
-	b.Stored.Syntax = map[StoredExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(frozen): frozen}
+	b.Stored.Syntax = map[storedExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(frozen): frozen}
 	got, ok := b.NormalizeStoredExpression(source).(parser.AggregateExpr)
 	if !ok || !got.StoredAggregate || got.StoredProviderRoutine || got.Schema == nil || got.Schema.Text != "public" || len(got.Args) != 1 || got.Args[0].SourcePosition() != input.Pos {
 		t.Fatal("owned aggregate normalized through ordinary provider syntax", got)
@@ -161,7 +161,7 @@ func TestStoredProviderSyntaxFunctionCastOccurrence(t *testing.T) {
 	if got := b.NormalizeStoredExpression(raw); got.(parser.CastExpr).Syntax != parser.FunctionCast {
 		t.Fatal("unannotated typename shortcut became a routine")
 	}
-	b.Stored.Syntax = map[StoredExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(frozen): frozen}
+	b.Stored.Syntax = map[storedExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(frozen): frozen}
 	got, ok := b.NormalizeStoredExpression(raw).(parser.FunctionExpr)
 	if !ok || !got.StoredSQLRoutine || got.StoredProviderRoutine || len(got.Args) != 1 || got.Args[0].SourcePosition() != input.SourcePosition() {
 		t.Fatal("selected SQL call was reconstructed as a builtin cast", got)
@@ -194,8 +194,8 @@ func TestStoredCoercionSyntaxOccurrenceOwnership(t *testing.T) {
 				Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: "cast_source"}}},
 				Args: []parser.Expr{raw}, Pos: raw.SourcePosition(), StoredSQLRoutine: true,
 			}
-			b.Stored.Coercions = map[StoredExpressionSyntaxKey]parser.FunctionExpr{source: wrapper}
-			b.Stored.CoercionSources = map[StoredExpressionSyntaxKey]StoredExpressionSyntaxKey{b.storedExpressionSyntaxKey(wrapper): source}
+			b.Stored.Coercions = map[storedExpressionSyntaxKey]parser.FunctionExpr{source: wrapper}
+			b.Stored.CoercionSources = map[storedExpressionSyntaxKey]storedExpressionSyntaxKey{b.storedExpressionSyntaxKey(wrapper): source}
 			normalized := b.NormalizeStoredExpression(raw).(parser.FunctionExpr)
 			for range 3 {
 				normalized = b.NormalizeStoredExpression(normalized).(parser.FunctionExpr)
@@ -209,7 +209,7 @@ func TestStoredCoercionSyntaxOccurrenceOwnership(t *testing.T) {
 			frozen := parent
 			frozen.Args = []parser.Expr{normalized}
 			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, "consumer"
-			b.Stored.Syntax = map[StoredExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(parent): frozen}
+			b.Stored.Syntax = map[storedExpressionSyntaxKey]parser.Expr{b.storedExpressionSyntaxKey(parent): frozen}
 			got := b.NormalizeStoredExpression(parent).(parser.FunctionExpr)
 			if !reflect.DeepEqual(got, frozen) || !reflect.DeepEqual(parent.Args[0], raw) {
 				t.Fatal("late ancestor capture duplicated a generated call or mutated input", got)

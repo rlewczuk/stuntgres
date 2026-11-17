@@ -48,7 +48,7 @@ func (e CaseExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
 	for _, arm := range e.Arms {
 		var view sqltype.Value
 		if e.Test != nil {
-			view, err = EvalCaseTest(ctx, arm.Test, test)
+			view, err = evalCaseTest(ctx, arm.Test, test)
 			if err != nil {
 				return sqltype.Value{}, err
 			}

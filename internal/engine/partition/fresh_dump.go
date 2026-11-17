@@ -293,7 +293,7 @@ func ReplayWholeBoundSQL(parent *catalog.Relation) (string, error) {
 
 // An empty DEFAULT target can coexist with this sentinel-free non-NULL gap.
 // The gap survives explicit index promotion and is removed before any rows.
-func ReplayPromotionBoundSQL(parent *catalog.Relation) (string, error) {
+func replayPromotionBoundSQL(parent *catalog.Relation) (string, error) {
 	if parent.Partition == nil || parent.Partition.Strategy != parser.PartitionRange {
 		return "", fmt.Errorf("stuntgres: promotion gap requires a RANGE partition key")
 	}

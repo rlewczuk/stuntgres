@@ -9,10 +9,10 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// Force is one parsed FORCE_QUOTE, FORCE_NULL or FORCE_NOT_NULL option:
+// force is one parsed FORCE_QUOTE, FORCE_NULL or FORCE_NOT_NULL option:
 // all columns (*) or a column list. Options.BindForces resolves it to
 // per-field flags.
-type Force struct {
+type force struct {
 	specified, all bool
 	columns        []parser.Identifier
 }
@@ -29,14 +29,14 @@ const (
 type ErrorAction uint8
 
 const (
-	Stop ErrorAction = iota
+	stop ErrorAction = iota
 	Ignore
 )
 
 type LogVerbosity uint8
 
 const (
-	LogDefault LogVerbosity = iota
+	logDefault LogVerbosity = iota
 	LogVerbose
 	LogSilent
 )
@@ -50,7 +50,7 @@ type Options struct {
 	Null, Default                          string
 	HasDefault                             bool
 	Header                                 uint8
-	ForceQuote, ForceNull, ForceNotNull    Force
+	ForceQuote, ForceNull, ForceNotNull    force
 	QuoteFields, NullFields, NotNullFields []bool
 	OnError                                ErrorAction
 	LogVerbosity                           LogVerbosity
@@ -134,7 +134,7 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 			if v.Argument != parser.CopyArgumentStar && v.Argument != parser.CopyArgumentColumns {
 				return o, insertError("22023", fmt.Sprintf("argument to option \"%s\" must be a list of column names", name), v.Pos)
 			}
-			force := Force{specified: true, all: v.Argument == parser.CopyArgumentStar, columns: v.Columns}
+			force := force{specified: true, all: v.Argument == parser.CopyArgumentStar, columns: v.Columns}
 			switch name {
 			case "force_quote":
 				o.ForceQuote = force
@@ -161,7 +161,7 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 				}
 				switch strings.ToLower(value) {
 				case "stop":
-					o.OnError = Stop
+					o.OnError = stop
 				case "ignore":
 					o.OnError = Ignore
 				default:
@@ -170,7 +170,7 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 			} else {
 				switch strings.ToLower(value) {
 				case "default":
-					o.LogVerbosity = LogDefault
+					o.LogVerbosity = logDefault
 				case "verbose":
 					o.LogVerbosity = LogVerbose
 				case "silent":
@@ -206,7 +206,7 @@ func ParseOptions(s *parser.Copy) (Options, error) {
 	if o.RejectLimit != 0 && o.OnError != Ignore {
 		return o, sqlstate.New("22023", "COPY REJECT_LIMIT requires ON_ERROR to be set to IGNORE")
 	}
-	if o.Format == Binary && o.OnError != Stop {
+	if o.Format == Binary && o.OnError != stop {
 		return o, sqlstate.New("42601", "only ON_ERROR STOP is allowed in BINARY mode")
 	}
 	if o.Format == Binary {

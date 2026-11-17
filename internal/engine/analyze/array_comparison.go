@@ -228,7 +228,7 @@ func (b *Binder) InListHasVar(node expr.Expr) bool {
 	return found
 }
 
-type StoredExpressionSyntaxKey struct {
+type storedExpressionSyntaxKey struct {
 	Frame    uint32
 	Position parser.Position
 	// FROM-only multiargument calls lower to unary occurrences sharing their
@@ -448,7 +448,7 @@ func (b *Binder) bindInList(raw parser.InListExpr) (expr.Expr, error) {
 	}
 	if capture {
 		if b.Stored.Syntax == nil {
-			b.Stored.Syntax = make(map[StoredExpressionSyntaxKey]parser.Expr)
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
 		}
 		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = syntax
 	}

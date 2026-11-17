@@ -10,9 +10,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// StatisticsTarget is the fixed expression-summary target. Base columns use
+// statisticsTarget is the fixed expression-summary target. Base columns use
 // their captured default or per-column Target instead.
-const StatisticsTarget = 100
+const statisticsTarget = 100
 
 type StatisticsColumn struct {
 	Key    StatisticsKey
@@ -206,7 +206,7 @@ func (c *statisticsCollector) finish(ctx context.Context) error {
 	})
 	target := c.column.Target
 	if target == 0 {
-		target = StatisticsTarget
+		target = statisticsTarget
 	}
 	retained := 0
 	for retained < len(c.groups) && retained < target && c.groups[retained].count > 1 {

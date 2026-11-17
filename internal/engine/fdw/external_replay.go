@@ -12,7 +12,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 )
 
-const ExternalReplayPrefix = "stuntgres-external-sql-v1 "
+const externalReplayPrefix = "stuntgres-external-sql-v1 "
 
 type ExternalRequirement struct {
 	Kind              string
@@ -65,7 +65,7 @@ func ExternalRequirements(view catalog.Read, dblink, postgres *catalog.ExternalS
 
 func (r ExternalRequirement) Comment() string {
 	data, _ := json.Marshal(r)
-	return "-- " + ExternalReplayPrefix + base64.RawStdEncoding.EncodeToString(data) + "\n"
+	return "-- " + externalReplayPrefix + base64.RawStdEncoding.EncodeToString(data) + "\n"
 }
 
 func DecodeExternalRequirement(comment string) (ExternalRequirement, bool, error) {
@@ -74,10 +74,10 @@ func DecodeExternalRequirement(comment string) (ExternalRequirement, bool, error
 		return ExternalRequirement{}, false, nil
 	}
 	invalid := errors.New("stuntgres: malformed external SQL prerequisite")
-	if !strings.HasPrefix(comment, ExternalReplayPrefix) {
+	if !strings.HasPrefix(comment, externalReplayPrefix) {
 		return ExternalRequirement{}, true, invalid
 	}
-	data, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(comment, ExternalReplayPrefix))
+	data, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(comment, externalReplayPrefix))
 	if err != nil {
 		return ExternalRequirement{}, true, invalid
 	}

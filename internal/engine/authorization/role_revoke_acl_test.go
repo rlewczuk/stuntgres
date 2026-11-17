@@ -53,7 +53,7 @@ func TestObjectRevokeNoopDefaults(t *testing.T) {
 	if err != nil || !changed || next.Entries[0].Privileges != TableGrantPrivileges || next.Entries[0].GrantOptions != 0 || next.Entries[2].Privileges != SelectPrivilege {
 		t.Fatal("owner implicit options lost", next, changed, err)
 	}
-	options, err := ScopedACLGrantOptions(context.Background(), roles, next, owner, owner, TableGrantPrivileges)
+	options, err := scopedACLGrantOptions(context.Background(), roles, next, owner, owner, TableGrantPrivileges)
 	if err != nil || options != TableGrantPrivileges || next.Entries[1].GrantOptions != 0 {
 		t.Fatal("implicit owner/PUBLIC options", options, err, next)
 	}

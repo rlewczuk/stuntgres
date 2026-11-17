@@ -22,7 +22,7 @@ func TestStatisticsNDistinctImportCodec(t *testing.T) {
 		t.Fatal(err)
 	}
 	mutate := func(text string) string {
-		return NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(text))
+		return nDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte(text))
 	}
 	for _, text := range []string{
 		strings.Replace(string(raw), `"counts":[2]`, `"counts":null`, 1),
@@ -41,7 +41,7 @@ func TestStatisticsNDistinctImportCodec(t *testing.T) {
 			t.Fatal("accepted corrupt snapshot", text, recognized, err)
 		}
 	}
-	for _, text := range []string{"stuntgres-ndistinct-v2 e30=", NDistinctSnapshotMarker + " !!!", NDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte{255})} {
+	for _, text := range []string{"stuntgres-ndistinct-v2 e30=", nDistinctSnapshotMarker + " !!!", nDistinctSnapshotMarker + " " + base64.StdEncoding.EncodeToString([]byte{255})} {
 		if _, recognized, err := DecodeExtendedStatisticsSnapshot(text); !recognized || err == nil {
 			t.Fatal(text, recognized, err)
 		}

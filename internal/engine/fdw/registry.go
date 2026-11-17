@@ -12,7 +12,7 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-func FunctionName(name catalog.ForeignFunctionName) (catalog.ForeignFunctionName, error) {
+func functionName(name catalog.ForeignFunctionName) (catalog.ForeignFunctionName, error) {
 	if name.Schema == "" {
 		name.Schema = "public"
 	}
@@ -25,7 +25,7 @@ func FunctionName(name catalog.ForeignFunctionName) (catalog.ForeignFunctionName
 }
 
 func ValidateWrapper(def WrapperDefinition) (WrapperDefinition, error) {
-	name, err := FunctionName(def.HandlerName)
+	name, err := functionName(def.HandlerName)
 	if err != nil {
 		return WrapperDefinition{}, err
 	}
@@ -44,7 +44,7 @@ func ValidateWrapper(def WrapperDefinition) (WrapperDefinition, error) {
 }
 
 func ValidateValidator(def ValidatorDefinition) (ValidatorDefinition, error) {
-	name, err := FunctionName(def.Name)
+	name, err := functionName(def.Name)
 	if err != nil {
 		return ValidatorDefinition{}, err
 	}

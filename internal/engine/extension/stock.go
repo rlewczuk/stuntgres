@@ -31,7 +31,7 @@ var stock = [...]StockExtension{
 	{Name: "tsm_system_rows", Provider: StockSystemRows},
 	{Name: "pg_surgery", Provider: StockPgsurgery, Family: functions.PgsurgeryExtension},
 	{Name: "pg_buffercache", Provider: StockPgBuffercache, Family: functions.PgBuffercacheExtension},
-	{Name: "tsm_system_time", Provider: StockSystemTime},
+	{Name: "tsm_system_time", Provider: stockSystemTime},
 	{Name: "file_fdw", Provider: StockFileFDW},
 	{Name: "postgres_fdw", Provider: StockPostgresFDW},
 	{Name: "pg_prewarm", Provider: StockPgPrewarm, Family: functions.PgPrewarmExtension},

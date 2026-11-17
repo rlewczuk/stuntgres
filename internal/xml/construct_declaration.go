@@ -21,7 +21,7 @@ func constructorDeclaration(ctx context.Context, value Result) (Declaration, str
 	return d, value.Original()[end:], nil
 }
 
-func declarationParts(version string, present bool, standalone Standalone) ([]string, Declaration) {
+func declarationParts(version string, present bool, standalone standalone) ([]string, Declaration) {
 	if !present && standalone != Absent {
 		version = "1.0"
 		present = true
@@ -30,7 +30,7 @@ func declarationParts(version string, present bool, standalone Standalone) ([]st
 		return nil, Declaration{}
 	}
 	parts := []string{"<?xml version=\"", version, "\""}
-	if standalone == Yes {
+	if standalone == yes {
 		parts = append(parts, " standalone=\"yes\"")
 	} else if standalone == no {
 		parts = append(parts, " standalone=\"no\"")
@@ -51,7 +51,7 @@ func ConstructConcat(ctx context.Context, values []Result) (Result, error) {
 	bodies := make([]string, len(values))
 	version := ""
 	common := true
-	standalone := Yes
+	standalone := yes
 	for i, value := range values {
 		d, body, err := constructorDeclaration(ctx, value)
 		if err != nil {
@@ -68,7 +68,7 @@ func ConstructConcat(ctx context.Context, values []Result) (Result, error) {
 		}
 		if d.Standalone == Absent {
 			standalone = Absent
-		} else if d.Standalone == no && standalone == Yes {
+		} else if d.Standalone == no && standalone == yes {
 			standalone = no
 		}
 	}
@@ -106,7 +106,7 @@ func ConstructRoot(ctx context.Context, value Result, version *string, standalon
 	case rootRemove:
 		next = Absent
 	case rootYes:
-		next = Yes
+		next = yes
 	case rootNo:
 		next = no
 	}

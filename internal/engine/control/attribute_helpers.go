@@ -13,15 +13,15 @@ import (
 	"stuntgres/internal/engine/ids"
 )
 
-const AttributeHelperStem = "__stuntgres_attribute_history_"
+const attributeHelperStem = "__stuntgres_attribute_history_"
 
 type attributeEdge struct{ Child, Parent ids.ObjectAddress }
 
 func AttributeHelperName(name string) bool {
-	if !strings.HasPrefix(name, AttributeHelperStem) {
+	if !strings.HasPrefix(name, attributeHelperStem) {
 		return false
 	}
-	hash, collision, more := strings.Cut(name[len(AttributeHelperStem):], "_")
+	hash, collision, more := strings.Cut(name[len(attributeHelperStem):], "_")
 	n, err := strconv.ParseUint(hash, 16, 64)
 	if err != nil || strconv.FormatUint(n, 16) != hash {
 		return false
@@ -58,7 +58,7 @@ func (s *dumpScript) attributeModels(component []*catalog.Relation) ([]*catalog.
 		slices.Sort(orphaned)
 		hash := fnv.New64a()
 		_, _ = hash.Write([]byte(s.OriginalCatalog.Get(source.Namespace()).Name() + "." + source.Name()))
-		base := AttributeHelperStem + strconv.FormatUint(hash.Sum64(), 16)
+		base := attributeHelperStem + strconv.FormatUint(hash.Sum64(), 16)
 		name := base
 		for n := 1; ; n++ {
 			key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: source.Namespace(), Name: name}

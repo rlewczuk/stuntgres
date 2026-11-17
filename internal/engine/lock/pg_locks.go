@@ -136,8 +136,8 @@ func (m *Manager) PGLocks(domain *ids.Domain, epoch ids.CatalogEpoch) ([]Record,
 			resource.Name.ClassID != ids.StatisticExtClassID && resource.Name.ClassID != ids.CollationClassID && resource.Name.ClassID != ids.ConversionClassID && resource.Name.ClassID != ids.CastClassID && resource.Name.ClassID != ids.TransformClassID {
 			continue
 		}
-		catalogACL := resource.Kind == CatalogACLResource || resource.Kind == DefaultACLResource || resource.Kind == RoleSettingResource
-		if (resource.Kind == OrdinaryResource || resource.Kind == RepairedTupleResource || catalogACL) && resource.completion == nil && resource.Domain() != m.roleDomain && (resource.Domain() != domain || resource.Epoch != epoch) ||
+		catalogACL := resource.Kind == CatalogACLResource || resource.Kind == defaultACLResource || resource.Kind == RoleSettingResource
+		if (resource.Kind == OrdinaryResource || resource.Kind == repairedTupleResource || catalogACL) && resource.completion == nil && resource.Domain() != m.roleDomain && (resource.Domain() != domain || resource.Epoch != epoch) ||
 			(resource.Kind == AdvisoryBigintResource || resource.Kind == AdvisoryPairResource) && resource.Database != domain {
 			continue
 		}

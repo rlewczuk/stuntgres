@@ -85,9 +85,9 @@ func captureInfoRoutines(in Input) ([][]sqltype.Value, error) {
 		cell := func(i int, value string) func() (sqltype.Value, error) {
 			return func() (sqltype.Value, error) { return domainText(columns[i], value) }
 		}
-		if in.Keep.Rejects(InfoRoutinesSpecificSchemaColumn, cell(InfoRoutinesSpecificSchemaColumn, namespace.Name())) ||
-			in.Keep.Rejects(InfoRoutinesSpecificNameColumn, cell(InfoRoutinesSpecificNameColumn, routineSpecificName(routine.Name(), address.ObjectID))) ||
-			in.Keep.Rejects(InfoRoutinesSchemaColumn, cell(InfoRoutinesSchemaColumn, namespace.Name())) {
+		if in.Keep.Rejects(infoRoutinesSpecificSchemaColumn, cell(infoRoutinesSpecificSchemaColumn, namespace.Name())) ||
+			in.Keep.Rejects(infoRoutinesSpecificNameColumn, cell(infoRoutinesSpecificNameColumn, routineSpecificName(routine.Name(), address.ObjectID))) ||
+			in.Keep.Rejects(infoRoutinesSchemaColumn, cell(infoRoutinesSchemaColumn, namespace.Name())) {
 			continue
 		}
 		row := slices.Clone(nulls)

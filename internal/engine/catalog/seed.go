@@ -60,7 +60,7 @@ func InstallBuiltinNamespaces(state *State, owner, publicOwner authorization.Pri
 // InstallBuiltinTypes installs a type descriptor for each builtin SQL type.
 func InstallBuiltinTypes(state *State, types []*sqltype.Descriptor, owner authorization.PrincipalRef) {
 	for _, typ := range types {
-		d := &Type{SQLType: typ, Comment: BuiltinTypeComment(typ.ID()), Array: typ.AssociatedArray(), Owner: owner}
+		d := &Type{SQLType: typ, Comment: builtinTypeComment(typ.ID()), Array: typ.AssociatedArray(), Owner: owner}
 		if typ.IsDomain() && typ.Concrete() {
 			d.ObjectRevision = 1
 		}
