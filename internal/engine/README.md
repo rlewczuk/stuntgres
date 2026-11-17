@@ -6,9 +6,10 @@ the publish step and transaction lifecycle belong to [`core`](core/README.md).
 Statement families own their `*cmds` executors and hosts; lower packages own the
 decisions those executors orchestrate.
 
-No production package imports the root except the driver, which uses constructors
-and controls and names core types for everything else. Tests compose engines here
-and use [`enginetest`](enginetest/README.md).
+No production package imports the root except the driver and the wire server
+`pgserver`. Both use only its constructors and controls and name core types for
+everything else. Tests compose engines here and use
+[`enginetest`](enginetest/README.md).
 
 ## Composition
 
