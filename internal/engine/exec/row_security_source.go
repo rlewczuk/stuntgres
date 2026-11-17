@@ -52,26 +52,6 @@ func openRowSecurityStage(ctx context.Context, state *State, child Stage) Stage 
 	return out
 }
 
-// Imported source policies may be volatile even when the outer stored
-// subquery was bound before those policies existed.
-func rowSecuritySourceVolatile(source *Source) bool {
-	if source == nil {
-		return false
-	}
-	if source.Foreign != nil || source.RLS != nil && source.RLS.Volatile {
-		return true
-	}
-	if rowSecuritySourceVolatile(source.Input) || rowSecuritySourceVolatile(source.NestedInputs) {
-		return true
-	}
-	for _, child := range source.Sources {
-		if child != source && rowSecuritySourceVolatile(child) {
-			return true
-		}
-	}
-	return false
-}
-
 // DetachRowSecurityState moves an imported clause's retained graph onto the
 // producer's existing authority. It does not own/close programs, follow lock
 // back-pointers, or change rows, manifests or physical occurrence IDs.
