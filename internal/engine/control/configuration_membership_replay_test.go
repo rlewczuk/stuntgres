@@ -49,11 +49,11 @@ func TestConfigurationMembershipOrdinaryReplay(t *testing.T) {
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(strings.Join(script.installationStatements, ""), "CREATE TEXT SEARCH CONFIGURATION") {
+	if strings.Contains(strings.Join(script.installation.statements, ""), "CREATE TEXT SEARCH CONFIGURATION") {
 		t.Fatal("installed prefix duplicated ordinary configuration")
 	}
-	if !strings.Contains(strings.Join(script.membershipStatements, ""), `ADD TEXT SEARCH CONFIGURATION "public"."member_configuration"`) {
-		t.Fatal("final symbolic configuration membership omitted", script.membershipStatements)
+	if !strings.Contains(strings.Join(script.installation.membershipStatements, ""), `ADD TEXT SEARCH CONFIGURATION "public"."member_configuration"`) {
+		t.Fatal("final symbolic configuration membership omitted", script.installation.membershipStatements)
 	}
 	if configuration.Extension != ext.Address() || source.State.Get(configuration.Address()) != configuration {
 		t.Fatal("rendering mutated captured membership")

@@ -136,7 +136,7 @@ func (s *dumpScript) separateCastConsumers() error {
 			return err
 		}
 	}
-	s.deferredDomainChecks = make(map[ids.OID]map[string]bool)
+	s.casts.deferredDomainChecks = make(map[ids.OID]map[string]bool)
 	for _, domain := range s.Domains {
 		oid := domain.Address().ObjectID
 		type pair struct{ source, target sqltype.ID }
@@ -164,10 +164,10 @@ func (s *dumpScript) separateCastConsumers() error {
 				affected = affected || conflicts[pair{d.Source, d.Target}]
 			})
 			if affected {
-				if s.deferredDomainChecks[oid] == nil {
-					s.deferredDomainChecks[oid] = make(map[string]bool)
+				if s.casts.deferredDomainChecks[oid] == nil {
+					s.casts.deferredDomainChecks[oid] = make(map[string]bool)
 				}
-				s.deferredDomainChecks[oid][check.Name] = true
+				s.casts.deferredDomainChecks[oid][check.Name] = true
 			}
 		}
 	}
@@ -238,7 +238,7 @@ func (s *dumpScript) emitCastConsumer(w *dumpWriter, site castConsumer, owner st
 }
 
 func (s *dumpScript) addSeparatedDomainCheckEvents() error {
-	for oid, names := range s.deferredDomainChecks {
+	for oid, names := range s.casts.deferredDomainChecks {
 		event := dump.Event{OID: oid, Phase: dump.DomainChecks}
 		s.Graph.Add(event, dump.Event{OID: oid})
 		for other := range s.Graph {
@@ -253,7 +253,7 @@ func (s *dumpScript) addSeparatedDomainCheckEvents() error {
 			}
 			return err
 		}
-		for _, check := range s.domainNodes[oid].DomainChecks {
+		for _, check := range s.types.domainNodes[oid].DomainChecks {
 			if !names[check.Name] {
 				continue
 			}

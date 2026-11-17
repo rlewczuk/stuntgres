@@ -142,8 +142,8 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 			return err
 		}
 		if _, ok := current.(*catalog.Language); ok {
-			if name := s.languageReplayNames[d.Address()]; name != "" {
-				s.installationStatements = append(s.installationStatements, replayAlter(sql)+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
+			if name := s.providers.languageReplayNames[d.Address()]; name != "" {
+				s.installation.statements = append(s.installation.statements, replayAlter(sql)+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
 			}
 		}
 		if d.Namespace() != (ids.ObjectAddress{}) {
@@ -152,7 +152,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 				return fmt.Errorf("stuntgres: declaration has no represented rename owner")
 			}
 			if ns != item.schema {
-				s.installationStatements = append(s.installationStatements, replayAlter(sql)+" SET SCHEMA "+catalog.QuoteIdentifier(ns)+";\n")
+				s.installation.statements = append(s.installation.statements, replayAlter(sql)+" SET SCHEMA "+catalog.QuoteIdentifier(ns)+";\n")
 			}
 		}
 	}
@@ -184,7 +184,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		if err != nil {
 			return err
 		}
-		s.installationStatements = append(s.installationStatements, statements...)
+		s.installation.statements = append(s.installation.statements, statements...)
 	}
 	// Reconcile a surviving installed language before retiring any handler
 	// referenced by its destination seed routes. Otherwise cascading retirement
@@ -209,14 +209,14 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 			continue
 		}
 		language := *current
-		if parked := s.languageReplayNames[current.Address()]; parked != "" {
+		if parked := s.providers.languageReplayNames[current.Address()]; parked != "" {
 			language.ObjectName = parked
 		}
 		statement, err := routine.LanguageDumpStatement(s.Catalog, &language, true)
 		if err != nil {
 			return err
 		}
-		s.installationStatements = append(s.installationStatements, statement)
+		s.installation.statements = append(s.installation.statements, statement)
 	}
 	retiredMissing := false
 	if placement.receiverCleanup && item.ext != nil {
@@ -235,7 +235,7 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		}
 		cleanup := choices[len(choices)-1]
 		cleanupSchema := schedule.schema("__stuntgres_retire")
-		s.installationStatements = append(s.installationStatements, "CREATE SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(cleanup)+" WITH SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n")
+		s.installation.statements = append(s.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(cleanup)+" WITH SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n")
 		assigned := map[ids.ObjectAddress]bool{}
 		for _, d := range recipe.Declarations {
 			if s.Catalog.Get(d.Address()) != nil || assigned[d.Address()] {
@@ -245,13 +245,13 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 			if err != nil {
 				return err
 			}
-			s.installationStatements = append(s.installationStatements, "ALTER EXTENSION "+catalog.QuoteIdentifier(cleanup)+" ADD "+sql+";\n")
+			s.installation.statements = append(s.installation.statements, "ALTER EXTENSION "+catalog.QuoteIdentifier(cleanup)+" ADD "+sql+";\n")
 			assigned[d.Address()] = true
 			if typ, ok := d.(*catalog.Type); ok && typ.Array != 0 {
 				assigned[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.Array)}] = true
 			}
 		}
-		s.installationStatements = append(s.installationStatements, "DROP EXTENSION "+catalog.QuoteIdentifier(cleanup)+" CASCADE;\n", "DROP SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n")
+		s.installation.statements = append(s.installation.statements, "DROP EXTENSION "+catalog.QuoteIdentifier(cleanup)+" CASCADE;\n", "DROP SCHEMA "+catalog.QuoteIdentifier(cleanupSchema)+";\n")
 		retiredMissing = true
 	}
 	// The source already proved no surviving dependency on these deletions.
@@ -267,26 +267,26 @@ func (s *dumpScript) placeInstallation(schedule *installationSchedule, placement
 		if err != nil {
 			return err
 		}
-		s.installationStatements = append(s.installationStatements, replayDrop(sql))
+		s.installation.statements = append(s.installation.statements, replayDrop(sql))
 	}
 	if item.ext == nil && !placement.headerRetired {
-		s.installationStatements = append(s.installationStatements, "DROP EXTENSION "+extName+";\n")
+		s.installation.statements = append(s.installation.statements, "DROP EXTENSION "+extName+";\n")
 		installedProviders[recipe.Provider] = false
 	} else if item.ext != nil {
 		target := s.Catalog.MustNamespace(item.ext.TargetNamespace).Name()
 		if recipe.Provider != "plpgsql" && target != item.schema {
-			s.installationStatements = append(s.installationStatements, "ALTER EXTENSION "+extName+" SET SCHEMA "+catalog.QuoteIdentifier(target)+";\n")
+			s.installation.statements = append(s.installation.statements, "ALTER EXTENSION "+extName+" SET SCHEMA "+catalog.QuoteIdentifier(target)+";\n")
 		}
-		s.extensionMetadata[item.ext.Address().ObjectID] = ""
+		s.installation.extensionMetadata[item.ext.Address().ObjectID] = ""
 		installedProviders[recipe.Provider] = true
 	}
 	metadata, err := extension.InstallationOwnerMetadata(s.Catalog, s.DomainRoles, recipe, item.ext)
 	if err != nil {
 		return err
 	}
-	s.installationMetadata = append(s.installationMetadata, metadata)
+	s.installation.metadata = append(s.installation.metadata, metadata)
 	if item.ext != nil {
-		s.installationMetadata = append(s.installationMetadata, extensionCommentSQL(item.ext))
+		s.installation.metadata = append(s.installation.metadata, extensionCommentSQL(item.ext))
 	}
 	for _, d := range recipe.Declarations {
 		current := s.Catalog.Get(d.Address())

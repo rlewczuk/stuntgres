@@ -149,8 +149,8 @@ func TestDumpRowsAuthorityCastWindow(t *testing.T) {
 	script, event := dumpRowsAuthorityFixture(t)
 	const create = "CREATE CAST (pg_catalog.int4 AS pg_catalog.text) WITH INOUT;\n"
 	const drop = "DROP CAST (pg_catalog.int4 AS pg_catalog.text);\n"
-	script.castWindows = map[castConsumer][]castReplay{{Event: event}: {{SQL: create, Drop: drop}}}
-	script.eventOrder = []dump.Event{event, {OID: event.OID, Phase: dump.Defaults}}
+	script.casts.windows = map[castConsumer][]castReplay{{Event: event}: {{SQL: create, Drop: drop}}}
+	script.events.order = []dump.Event{event, {OID: event.OID, Phase: dump.Defaults}}
 	var out bytes.Buffer
 	w := dumpWriter{ctx: context.Background(), dst: &out, currentOwner: "prior_owner"}
 	if err := emitDumpEvents(w.ctx, script, &w); err != nil {

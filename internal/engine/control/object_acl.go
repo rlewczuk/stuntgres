@@ -26,7 +26,7 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 	stats, _ := c.OriginalRoles.Lookup("pg_read_all_stats")
 	monitor, _ := c.OriginalRoles.Lookup("pg_monitor")
 	var statements []string
-	s.typeACLStatements = make(map[ids.OID][]string)
+	s.acls.types = make(map[ids.OID][]string)
 	for _, d := range c.OriginalCatalog.Descriptors() {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -182,17 +182,17 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 			statement := "UPDATE pg_catalog." + table + " SET " + ownerColumn + "=" + dump.CommentLiteral(catalog.QuoteIdentifier(role.Name)) + "::pg_catalog.regrole WHERE " + locator + ";\n"
 			statements = append(statements, statement)
 			if table == "pg_namespace" || table == "pg_tablespace" {
-				s.initialACLStatements = append(s.initialACLStatements, statement)
+				s.acls.initial = append(s.acls.initial, statement)
 			}
 		}
 		statement := "UPDATE pg_catalog." + table + " SET " + column + "=" + literal + "::pg_catalog.aclitem[] WHERE " + locator + ";\n"
 		statements = append(statements, statement)
 		switch table {
 		case "pg_namespace", "pg_tablespace":
-			s.initialACLStatements = append(s.initialACLStatements, statement)
+			s.acls.initial = append(s.acls.initial, statement)
 		case "pg_proc":
 			if catalog.DescriptorOrigin(d) != nil {
-				s.installationACLStatements = append(s.installationACLStatements, statement)
+				s.acls.installation = append(s.acls.installation, statement)
 			}
 		case "pg_type":
 			anchor, err := (Resolver{}).Predecessor(c.OriginalCatalog, d.Address(), ids.ObjectAddress{})
@@ -205,13 +205,13 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 				installed = installed || catalog.DescriptorOrigin(element) != nil
 			}
 			if installed {
-				s.installationACLStatements = append(s.installationACLStatements, statement)
+				s.acls.installation = append(s.acls.installation, statement)
 				continue
 			}
 			if anchor == 0 {
-				s.initialACLStatements = append(s.initialACLStatements, statement)
+				s.acls.initial = append(s.acls.initial, statement)
 			} else {
-				s.typeACLStatements[anchor] = append(s.typeACLStatements[anchor], statement)
+				s.acls.types[anchor] = append(s.acls.types[anchor], statement)
 			}
 		}
 	}
@@ -227,12 +227,12 @@ func prepareObjectACLs(ctx context.Context, s *dumpScript) error {
 		return strings.Compare(a, b)
 	}
 	slices.SortFunc(statements, compare)
-	slices.SortFunc(s.initialACLStatements, compare)
-	slices.SortFunc(s.installationACLStatements, compare)
-	for _, statements := range s.typeACLStatements {
+	slices.SortFunc(s.acls.initial, compare)
+	slices.SortFunc(s.acls.installation, compare)
+	for _, statements := range s.acls.types {
 		slices.SortFunc(statements, compare)
 	}
-	s.objectACLStatements = statements
+	s.acls.objects = statements
 	return nil
 }
 
@@ -271,11 +271,11 @@ func objectACLOwnerStatement(s string) bool {
 // Apply only captured authority, once its identities exist and before consumers
 // need it. The final phase still reconciles authority after all owner changes.
 func emitDumpInitialACLs(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitObjectACLStatements(ctx, w, s.initialACLStatements)
+	return emitObjectACLStatements(ctx, w, s.acls.initial)
 }
 
 func emitDumpObjectACLs(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitObjectACLStatements(ctx, w, s.objectACLStatements)
+	return emitObjectACLStatements(ctx, w, s.acls.objects)
 }
 
 func emitObjectACLStatements(ctx context.Context, w *dumpWriter, statements []string) error {

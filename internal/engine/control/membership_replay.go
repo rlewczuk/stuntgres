@@ -64,7 +64,7 @@ func (s *dumpScript) finalMembershipReplay() ([]string, error) {
 		return strings.Compare(a.sql, b.sql)
 	})
 	current := map[ids.ObjectAddress]ids.ObjectAddress{}
-	for address, extension := range s.preservedSeedMembership {
+	for address, extension := range s.installation.preservedSeedMembership {
 		current[address] = extension
 	}
 	var statements []string

@@ -67,7 +67,7 @@ func TestInstallationReplayAbsentAndRepeatedProvider(t *testing.T) {
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	text := strings.Join(script.installationStatements, "")
+	text := strings.Join(script.installation.statements, "")
 	firstCreate := "CREATE EXTENSION \"fuzzystrmatch\" WITH SCHEMA \"__stuntgres_install_0\" VERSION '1.2';\n"
 	lastCreate := "CREATE EXTENSION \"fuzzystrmatch\" WITH SCHEMA \"__stuntgres_install_1\" VERSION '1.2';\n"
 	first := strings.Index(text, firstCreate)
@@ -102,13 +102,13 @@ func TestInstallationReplayAbsentAndRepeatedProvider(t *testing.T) {
 			t.Fatal("retired scratch namespace used after its unique DROP", schema, text)
 		}
 	}
-	if len(script.membershipStatements) != len(extension.FuzzystrmatchMembers) {
-		t.Fatal("mutable membership conflated with detached recipe", script.membershipStatements)
+	if len(script.installation.membershipStatements) != len(extension.FuzzystrmatchMembers) {
+		t.Fatal("mutable membership conflated with detached recipe", script.installation.membershipStatements)
 	}
-	if len(script.installationMetadata) != 3 || script.installationMetadata[2] != "COMMENT ON EXTENSION \"fuzzystrmatch\" IS NULL;\n" {
-		t.Fatal("absent/present owner inventory or surviving header comment missing", script.installationMetadata)
+	if len(script.installation.metadata) != 3 || script.installation.metadata[2] != "COMMENT ON EXTENSION \"fuzzystrmatch\" IS NULL;\n" {
+		t.Fatal("absent/present owner inventory or surviving header comment missing", script.installation.metadata)
 	}
-	for i, metadata := range script.installationMetadata[:2] {
+	for i, metadata := range script.installation.metadata[:2] {
 		record, found, err := extension.DecodeOwners(strings.TrimSpace(strings.TrimPrefix(metadata, "-- ")))
 		if err != nil || !found {
 			t.Fatal(found, err)
@@ -147,10 +147,10 @@ func TestInstallationReplaySeededAbsence(t *testing.T) {
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if text := strings.Join(script.installationStatements, ""); text != "DROP EXTENSION plpgsql;\n" {
+	if text := strings.Join(script.installation.statements, ""); text != "DROP EXTENSION plpgsql;\n" {
 		t.Fatal("canonical seed resurrected source-absent installation", text)
 	}
-	if len(script.installationMetadata) != 0 || len(script.membershipStatements) != 0 {
+	if len(script.installation.metadata) != 0 || len(script.installation.membershipStatements) != 0 {
 		t.Fatal("absent seed manufactured owners or membership")
 	}
 }
@@ -219,8 +219,8 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(script.installationStatements) != 0 || len(script.membershipStatements) != 0 || len(script.installationMetadata) != 0 || len(script.preservedSeedMembership) != 4 {
-		t.Fatal("unchanged genuine seed emitted replay deltas", script.installationStatements, script.membershipStatements, script.installationMetadata)
+	if len(script.installation.statements) != 0 || len(script.installation.membershipStatements) != 0 || len(script.installation.metadata) != 0 || len(script.installation.preservedSeedMembership) != 4 {
+		t.Fatal("unchanged genuine seed emitted replay deltas", script.installation.statements, script.installation.membershipStatements, script.installation.metadata)
 	}
 	items, err := script.installations()
 	if err != nil || len(items) != 1 {
@@ -260,8 +260,8 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			if err := schedule.install(0); err != nil {
 				t.Fatal(err)
 			}
-			if schedule.currentSchema[0] != namespace.Name() || len(changed.installationStatements) != 0 {
-				t.Fatal("initialized seed reconstructed", schedule.currentSchema, changed.installationStatements)
+			if schedule.currentSchema[0] != namespace.Name() || len(changed.installation.statements) != 0 {
+				t.Fatal("initialized seed reconstructed", schedule.currentSchema, changed.installation.statements)
 			}
 			changed = &dumpScript{Capture: changed.Capture}
 			if err := changed.prepareInstallationReplay(context.Background()); err != nil {
@@ -281,7 +281,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 					}
 				}
 			}
-			text := strings.Join(changed.installationStatements, "")
+			text := strings.Join(changed.installation.statements, "")
 			if strings.Contains(text, "CREATE ") || strings.Contains(text, " SET SCHEMA ") || strings.Contains(text, "DROP EXTENSION ") || strings.Contains(text, "DROP SCHEMA ") || strings.Contains(text, "\"pg_catalog\".") {
 				t.Fatal("seed replay used stale bootstrap coordinates", text)
 			}
@@ -294,8 +294,8 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 				if !strings.Contains(text, alter) || strings.Index(out.String(), alter) <= strings.Index(out.String(), preamble[0]) {
 					t.Fatal("handler alteration did not follow authentic namespace preamble", out.String())
 				}
-			} else if text != "" || len(changed.membershipStatements) != 0 || len(changed.installationMetadata) != 0 || len(changed.preservedSeedMembership) != 4 || out.String() != preamble[0] {
-				t.Fatal("unchanged relocated seed emitted deltas", out.String(), changed.membershipStatements, changed.installationMetadata, changed.preservedSeedMembership)
+			} else if text != "" || len(changed.installation.membershipStatements) != 0 || len(changed.installation.metadata) != 0 || len(changed.installation.preservedSeedMembership) != 4 || out.String() != preamble[0] {
+				t.Fatal("unchanged relocated seed emitted deltas", out.String(), changed.installation.membershipStatements, changed.installation.metadata, changed.installation.preservedSeedMembership)
 			}
 			if source.Catalog.MustNamespace(namespace.Address()).Name() != "pg_catalog" || item.ext.TargetNamespace != namespace.Address() || handler.Origin.Installation != item.recipe {
 				t.Fatal("replay mutated authenticated source identity")
@@ -320,8 +320,8 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 			if err := changed.prepareInstallationReplay(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if len(changed.installationStatements) != 0 || len(changed.membershipStatements) != 0 || len(changed.preservedSeedMembership) != 4 || !slices.Equal(changed.installationMetadata, []string{tc.want}) {
-				t.Fatal("comment delta must replay without reconstructing genuine seed", changed.installationStatements, changed.membershipStatements, changed.installationMetadata)
+			if len(changed.installation.statements) != 0 || len(changed.installation.membershipStatements) != 0 || len(changed.installation.preservedSeedMembership) != 4 || !slices.Equal(changed.installation.metadata, []string{tc.want}) {
+				t.Fatal("comment delta must replay without reconstructing genuine seed", changed.installation.statements, changed.installation.membershipStatements, changed.installation.metadata)
 			}
 		})
 	}
@@ -405,7 +405,7 @@ func TestInstallationReplayUnchangedSeed(t *testing.T) {
 				if err := changed.prepareInstallationReplay(context.Background()); err != nil {
 					t.Fatal(err)
 				}
-				text := strings.Join(changed.installationStatements, "")
+				text := strings.Join(changed.installation.statements, "")
 				identity, err := extension.MemberSQL(source.Catalog, &current)
 				if err != nil {
 					t.Fatal(err)
@@ -431,7 +431,7 @@ func TestInstallationReplayRawCastOrdering(t *testing.T) {
 	declaration := dump.Event{OID: cast.OID}
 	consumer := dump.Event{OID: 80000}
 	graph := dump.Graph{installation: nil, declaration: {installation}, consumer: {installation}}
-	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, Graph: graph}, rawFloat4: true}
+	script := &dumpScript{Capture: &Capture{Catalog: source.Catalog, Graph: graph}, casts: dumpCasts{rawFloat4: true}}
 	if err := script.prepareCastWindows(); err != nil {
 		t.Fatal(err)
 	}

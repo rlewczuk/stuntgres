@@ -143,10 +143,7 @@ func TestProviderReplayEmissionPrerequisites(t *testing.T) {
 		Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog,
 		Views:       []OwnedStatement{{"postgres", "CREATE EXTENSION dependency;\n"}, {"postgres", "CREATE EXTENSION dependent;\n"}},
 		ViewIndices: map[ids.OID]int{10: 0, 20: 1},
-	}, eventOrder: []dump.Event{{OID: 10}, {OID: 20}, {OID: 30}},
-		extensionMetadata:      map[ids.OID]string{10: "", 20: ""},
-		installationStatements: []string{"CREATE EXTENSION dependency;\n", "CREATE EXTENSION dependent;\n", "ALTER FUNCTION public.digest(text,text) RENAME TO digest_new;\n"},
-		installationMetadata:   []string{"-- dependency owners\n", "-- dependent owners\n"}}
+	}, events: dumpEvents{order: []dump.Event{{OID: 10}, {OID: 20}, {OID: 30}}}, installation: dumpInstallation{extensionMetadata: map[ids.OID]string{10: "", 20: ""}, statements: []string{"CREATE EXTENSION dependency;\n", "CREATE EXTENSION dependent;\n", "ALTER FUNCTION public.digest(text,text) RENAME TO digest_new;\n"}, metadata: []string{"-- dependency owners\n", "-- dependent owners\n"}}}
 	w := &dumpWriter{ctx: ctx, dst: &out}
 	if err := emitDumpProviderReplay(ctx, s, w); err != nil {
 		t.Fatal(err)
@@ -166,7 +163,7 @@ func TestProviderReplayEmissionPrerequisites(t *testing.T) {
 		t.Fatalf("wrong provider prerequisite/metadata ordering: %s", text)
 	}
 	// No provider changes means this section writes no bytes at all.
-	s.installationStatements = nil
+	s.installation.statements = nil
 	out.Reset()
 	if err := emitDumpProviderReplay(ctx, s, w); err != nil || out.Len() != 0 {
 		t.Fatalf("unchanged stream affected: %q, %v", out.String(), err)
@@ -197,11 +194,7 @@ func TestProviderReplayInstalledTypeOrdering(t *testing.T) {
 				Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog,
 				Views:       []OwnedStatement{{"postgres", "CREATE EXTENSION isn SCHEMA isbn_src;\n"}},
 				ViewIndices: map[ids.OID]int{10: 0},
-			}, eventOrder: []dump.Event{{OID: 10}},
-				extensionMetadata:      map[ids.OID]string{10: ""},
-				installationStatements: []string{"CREATE EXTENSION isn SCHEMA isbn_src;\n", schedule, alter},
-				installationMetadata:   []string{"-- member owners\n"},
-			}
+			}, events: dumpEvents{order: []dump.Event{{OID: 10}}}, installation: dumpInstallation{extensionMetadata: map[ids.OID]string{10: ""}, statements: []string{"CREATE EXTENSION isn SCHEMA isbn_src;\n", schedule, alter}, metadata: []string{"-- member owners\n"}}}
 			w := &dumpWriter{ctx: ctx, dst: &out}
 			if err := emitDumpProviderReplay(ctx, s, w); err != nil {
 				t.Fatal(err)
@@ -227,7 +220,7 @@ func TestProviderReplayInstalledTypeOrdering(t *testing.T) {
 			if out.Len() != 0 {
 				t.Fatalf("ordinary event duplicated installed identities: %q", out.String())
 			}
-			s.installationStatements = nil
+			s.installation.statements = nil
 			if err := emitDumpProviderReplay(ctx, s, w); err != nil || out.Len() != 0 {
 				t.Fatal("unexpected idle replay emission", err)
 			}
@@ -537,7 +530,7 @@ func TestProviderReplayPLHandlerMetadata(t *testing.T) {
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	text := strings.Join(script.installationStatements, "")
+	text := strings.Join(script.installation.statements, "")
 	for _, kind := range []catalog.PLHandler{catalog.PLCallHandler, catalog.PLInlineHandler, catalog.PLValidator} {
 		name, signature, _ := kind.Declaration()
 		address := current.NameAddress(ids.NameKey{ClassID: ids.ProcedureClassID, Namespace: fdwUnitAddress(ids.NamespaceClassID, ids.PGCatalogNamespaceOID), Name: name, Signature: string(signature)})
@@ -564,19 +557,17 @@ func TestProviderReplayConstructorDeclarationBoundary(t *testing.T) {
 	p := replayProvider("public", "custom_range", "public", "custom_range")
 	p.cost, p.parallel, p.readyAfter = 9, 'r', 99000
 	s := &dumpScript{Capture: &Capture{Catalog: source.Catalog, OriginalCatalog: source.OriginalCatalog, DomainRoles: source.DomainRoles, Providers: []providerReplay{p},
-		Graph: dump.Graph{dump.Event{OID: 99000}: nil}},
-		eventOrder: []dump.Event{{OID: 99000}},
-	}
+		Graph: dump.Graph{dump.Event{OID: 99000}: nil}}, events: dumpEvents{order: []dump.Event{{OID: 99000}}}}
 	if err := s.prepareProviderReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.providerStatements) != 0 || len(s.providerEventStatements[99000]) != 2 {
+	if len(s.providers.statements) != 0 || len(s.providers.eventStatements[99000]) != 2 {
 		t.Fatal("constructor entered pre-install provider phase")
 	}
 	// Planning happens before declarations are rendered. The graph's actual
 	// creator event, not a render-time side effect, is the readiness proof.
-	s.declarations = map[ids.OID]dump.Statement{99000: {Owner: "postgres", SQL: "CREATE TYPE public.custom_range AS RANGE (subtype=integer);\n"}}
-	s.typeReplayEpilogues = map[ids.OID]string{99000: "ALTER FUNCTION public.custom_range(integer,integer) OWNER TO recipient;\n"}
+	s.events.declarations = map[ids.OID]dump.Statement{99000: {Owner: "postgres", SQL: "CREATE TYPE public.custom_range AS RANGE (subtype=integer);\n"}}
+	s.types.replayEpilogues = map[ids.OID]string{99000: "ALTER FUNCTION public.custom_range(integer,integer) OWNER TO recipient;\n"}
 	var out bytes.Buffer
 	w := &dumpWriter{ctx: context.Background(), dst: &out}
 	if err := emitDumpEvents(context.Background(), s, w); err != nil {

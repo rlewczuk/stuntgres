@@ -38,7 +38,7 @@ func (s *dumpScript) beforeTypeCreate(root, companion *catalog.Type) (typedef.Ty
 		return creation, nil
 	}
 	creation.Companion = catalog.DescriptorNameKey(companion)
-	p := s.installationTypeReplay
+	p := s.types.installationReplay
 	namespace, err := p.namespace()
 	if err != nil {
 		return creation, err
@@ -55,7 +55,7 @@ func (s *dumpScript) beforeTypeCreate(root, companion *catalog.Type) (typedef.Ty
 	creation.Root.Name = p.freshTypeLabel("__stuntgres_range_")
 	creation.Companion.Name = p.freshTypeLabel("__stuntgres_multirange_")
 	creation.RootSQL, creation.CompanionSQL = replayTypeSQL(schema, creation.Root.Name), replayTypeSQL(schema, creation.Companion.Name)
-	s.rangeCreations[root.Address().ObjectID] = &rangeReplayCreation{root: root, companion: companion, coordinates: creation, schema: schema}
+	s.types.rangeCreations[root.Address().ObjectID] = &rangeReplayCreation{root: root, companion: companion, coordinates: creation, schema: schema}
 	// Emit the private schema at this range's declaration, before its captured
 	// owner directive. A global prefix would consume an OID before earlier
 	// alias endpoints and could turn a dangling numeric bound into that object.
@@ -63,7 +63,7 @@ func (s *dumpScript) beforeTypeCreate(root, companion *catalog.Type) (typedef.Ty
 }
 
 func (s *dumpScript) emitRangeCreationPrelude(w *dumpWriter, oid ids.OID) error {
-	creation := s.rangeCreations[oid]
+	creation := s.types.rangeCreations[oid]
 	if creation == nil {
 		return nil
 	}
@@ -85,7 +85,7 @@ func (s *dumpScript) emitRangeCreationPrelude(w *dumpWriter, oid ids.OID) error 
 }
 
 func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCreation) error {
-	model := s.installationTypeReplay.names
+	model := s.types.installationReplay.names
 	var statements []string
 	for _, parent := range []*catalog.Type{creation.root, creation.companion} {
 		id := parent.SQLType.ID()
@@ -113,7 +113,7 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 	// All five constructors have genuine INTERNAL dependencies on the live
 	// parents. Their public labels/namespace/owner are independent SQL state;
 	// parent identity movement refreshes generations, never these labels.
-	procedures := s.installationTypeReplay.constructors[creation.root.SQLType.ID()]
+	procedures := s.types.installationReplay.constructors[creation.root.SQLType.ID()]
 	if len(procedures) != 5 {
 		return fmt.Errorf("stuntgres: incomplete generated range constructor family")
 	}
@@ -152,6 +152,6 @@ func (s *dumpScript) completeRangeCreation(oid ids.OID, creation *rangeReplayCre
 	}
 	statements = append(statements, final...)
 	statements = append(statements, "DROP SCHEMA "+catalog.QuoteIdentifier(creation.schema)+";\n")
-	s.typeReplayEpilogues[oid] += strings.Join(statements, "")
+	s.types.replayEpilogues[oid] += strings.Join(statements, "")
 	return nil
 }

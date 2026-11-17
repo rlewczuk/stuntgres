@@ -126,7 +126,7 @@ func emitDumpForeignTableCompletion(ctx context.Context, s *dumpScript, w *dumpW
 	}
 	if err := t.EmitInheritedDefaults(ctx, s.OriginalCatalog, true, func(attribute int32, text string) error {
 		site := castConsumer{Event: dump.Event{OID: event.OID}, Attribute: attribute}
-		if s.attributeSchedules[t.Descriptor.Address()] != nil {
+		if s.attributes.schedules[t.Descriptor.Address()] != nil {
 			site.Event.Phase = dump.AttributeCompletion
 		}
 		return s.emitBound(w, site, text)
@@ -136,12 +136,12 @@ func emitDumpForeignTableCompletion(ctx context.Context, s *dumpScript, w *dumpW
 	if err := t.EmitNoInheritNotNull(w.emit, w.setOwner); err != nil {
 		return err
 	}
-	return w.emit(s.declarations[event.OID].FollowingSQL)
+	return w.emit(s.events.declarations[event.OID].FollowingSQL)
 }
 
 func (s *dumpScript) foreignTableDeclaration(ctx context.Context, oid ids.OID) (string, error) {
 	t := s.table(oid)
-	if schedule := s.attributeSchedules[t.Descriptor.Address()]; schedule != nil {
+	if schedule := s.attributes.schedules[t.Descriptor.Address()]; schedule != nil {
 		return s.stagedTableCreateSQL(ctx, &t, schedule.creates[t.Descriptor.Address()])
 	}
 	return dumpTableCreateSQL(ctx, s, &t, false)

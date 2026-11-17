@@ -117,11 +117,11 @@ func TestTemplateMembershipOrdinaryReplay(t *testing.T) {
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(strings.Join(script.installationStatements, ""), "ordinary_member_template") {
+	if strings.Contains(strings.Join(script.installation.statements, ""), "ordinary_member_template") {
 		t.Fatal("canonical cohort duplicated ordinary template identity")
 	}
-	if !strings.Contains(strings.Join(script.membershipStatements, ""), `ADD TEXT SEARCH TEMPLATE "public"."ordinary_member_template"`) {
-		t.Fatal("ordinary template current membership missing", script.membershipStatements)
+	if !strings.Contains(strings.Join(script.installation.membershipStatements, ""), `ADD TEXT SEARCH TEMPLATE "public"."ordinary_member_template"`) {
+		t.Fatal("ordinary template current membership missing", script.installation.membershipStatements)
 	}
 	if template.Extension != ext.Address() || source.State.Get(template.Address()) != &template {
 		t.Fatal("replay changed captured template authority")

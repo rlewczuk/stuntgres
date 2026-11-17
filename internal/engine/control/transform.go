@@ -64,12 +64,12 @@ func (s *dumpScript) transformEvents() error {
 			}
 			sql := "ALTER FUNCTION " + catalog.QuoteIdentifier(ns.Name()) + "." + catalog.QuoteIdentifier(p.Name()) + "(pg_catalog.internal) "
 			id := p.Address().ObjectID
-			if s.transformPromises == nil {
-				s.transformPromises = make(map[ids.OID]string)
-				s.transformFinalVolatility = make(map[ids.OID]string)
+			if s.providers.transformPromises == nil {
+				s.providers.transformPromises = make(map[ids.OID]string)
+				s.providers.transformFinalVolatility = make(map[ids.OID]string)
 			}
-			s.transformPromises[id] = sql + "STABLE;\n"
-			s.transformFinalVolatility[id] = sql + "VOLATILE;\n"
+			s.providers.transformPromises[id] = sql + "STABLE;\n"
+			s.providers.transformFinalVolatility[id] = sql + "VOLATILE;\n"
 			promise := dump.Event{OID: id, Phase: dump.TransformPromise}
 			s.Graph[promise] = nil
 			s.Graph.Add(event, promise)
@@ -112,19 +112,19 @@ func (s *dumpScript) transformEvents() error {
 	return nil
 }
 func emitTransformPromise(_ context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	return w.emit(s.transformPromises[event.OID])
+	return w.emit(s.providers.transformPromises[event.OID])
 }
 func emitTransformCompletion(_ context.Context, s *dumpScript, w *dumpWriter, _ dump.Event) error {
 	// Map traversal must not make the logical stream depend on Go iteration.
 	// Providers are keyed by real OIDs; use source catalog order only through a
 	// sorted list, just like the ordinary provider identity replay planner.
-	addresses := make([]ids.OID, 0, len(s.transformFinalVolatility))
-	for id := range s.transformFinalVolatility {
+	addresses := make([]ids.OID, 0, len(s.providers.transformFinalVolatility))
+	for id := range s.providers.transformFinalVolatility {
 		addresses = append(addresses, id)
 	}
 	slices.Sort(addresses)
 	for _, id := range addresses {
-		if err := w.emit(s.transformFinalVolatility[id]); err != nil {
+		if err := w.emit(s.providers.transformFinalVolatility[id]); err != nil {
 			return err
 		}
 	}

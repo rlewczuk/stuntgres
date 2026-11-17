@@ -116,7 +116,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 		return err
 	}
 	w := &dumpWriter{ctx: ctx, dst: dst}
-	if len(script.foreignKeyModes) != 0 {
+	if len(script.storedGroups.foreignKeyModes) != 0 {
 		w.seal, w.sealBuffer = sha256.New(), make([]byte, 4096)
 	}
 	if policy := capture.Catalog.CatalogOwner().Sepgsql; policy != nil {
@@ -142,16 +142,16 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 			return err
 		}
 	}
-	if script.rawFloat4 {
+	if script.casts.rawFloat4 {
 		final, exists := capture.Catalog.Cast(sqltype.Xid, sqltype.Float4)
-		if !exists || final.Method != "b" || script.rawFinalDeferred {
+		if !exists || final.Method != "b" || script.casts.rawFinalDeferred {
 			if err := w.forceOwner("postgres"); err != nil {
 				return err
 			}
 			if err := w.emit("CREATE CAST (pg_catalog.xid AS pg_catalog.float4) WITHOUT FUNCTION;\n"); err != nil {
 				return err
 			}
-			script.rawHelper = true
+			script.casts.rawHelper = true
 		}
 	}
 	for _, section := range dumpSections {
@@ -170,7 +170,7 @@ func Dump(ctx context.Context, capture *Capture, dst io.Writer) error {
 	if w.seal != nil {
 		seal := hex.EncodeToString(w.seal.Sum(nil))
 		w.seal = nil // The terminal native footer is excluded from the SQL seal.
-		for _, record := range script.foreignKeyModes {
+		for _, record := range script.storedGroups.foreignKeyModes {
 			record.Seal = seal
 			comment, err := record.Comment()
 			if err != nil {

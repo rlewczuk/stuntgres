@@ -25,56 +25,124 @@ import (
 // the capture's graph and its deferral decision; nothing reads the engine.
 type dumpScript struct {
 	*Capture
-	rawFloat4                   bool
-	rawHelper, rawFinalDeferred bool
-	castWindows                 map[castConsumer][]castReplay
-	comparisonBindings          map[castConsumer]*dump.DefinitionBinding
-	deferredDomainChecks        map[ids.OID]map[string]bool
-	providerEventStatements     map[ids.OID][]string
 
-	policyGroups, ruleGroups, securityGroups    []dump.Group
-	triggerGroups                               []dump.Group
-	foreignKeyModes                             []stored.ForeignKeyModeReplay
-	eventTriggerReplay                          []eventTriggerReplay
-	subscriptionReplay                          []subscriptionReplay
-	publicationReplay                           []publicationReplay
-	domainNodes                                 map[ids.OID]*catalog.Type
-	collationStatements, conversionStatements   []dump.Statement
-	seedStatements, conversionSeeds             []string
-	familySeeds                                 []string
-	familySeedFinal                             map[ids.OID]dump.Statement
-	conversionSchemas                           []string
-	sequenceCreation, sequenceCompletion        []string
-	invalidReplay                               map[ids.OID]partition.InvalidReplay
-	eventOrder                                  []dump.Event
-	declarations                                map[ids.OID]dump.Statement
-	operatorLinks                               map[ids.OID]string
-	largeObjectRecords                          []largeObjectDump
-	foreignDefaultStatements                    []foreignDefaultStatement
-	lateForeignCasts                            map[ids.OID]bool
-	providerStatements                          []string
-	extensionMetadata                           map[ids.OID]string
-	installationStatements                      []string
-	languageReplayNames                         map[ids.ObjectAddress]string
-	languageStatements                          []string
-	hostProviderStatements, hostConverterDrops  []string
-	hostHandlerDrops                            []string
-	hostAbsenceComment                          string
-	transformPromises, transformFinalVolatility map[ids.OID]string
-	installationTypeReplay                      *installationTypeReplay
-	typeReplayEpilogues                         map[ids.OID]string
-	rangeCreations                              map[ids.OID]*rangeReplayCreation
-	membershipStatements                        []string
-	preservedSeedMembership                     map[ids.ObjectAddress]ids.ObjectAddress
-	installationMetadata                        []string
-	installationACLStatements                   []string
-	objectACLStatements                         []string
-	initialACLStatements                        []string
-	tablespaceStatements                        []string
-	typeACLStatements                           map[ids.OID][]string
-	attributeHistory                            *attributeHistory
-	attributeSchedules                          map[ids.ObjectAddress]*attributeSchedule
-	deferredColumnStorage                       map[ids.ObjectAddress]bool
+	eventTriggerReplay       []eventTriggerReplay
+	subscriptionReplay       []subscriptionReplay
+	publicationReplay        []publicationReplay
+	largeObjectRecords       []largeObjectDump
+	foreignDefaultStatements []foreignDefaultStatement
+	tablespaceStatements     []string
+	casts                    dumpCasts
+	storedGroups             dumpStoredGroups
+	seeds                    dumpSeeds
+	types                    dumpTypes
+	sequences                dumpSequences
+	events                   dumpEvents
+	installation             dumpInstallation
+	providers                dumpProviders
+	acls                     dumpACLs
+	attributes               dumpAttributes
+}
+
+// dumpCasts is the cast and comparison replay state of a dump script.
+type dumpCasts struct {
+	rawFloat4            bool
+	rawHelper            bool
+	rawFinalDeferred     bool
+	windows              map[castConsumer][]castReplay
+	comparisonBindings   map[castConsumer]*dump.DefinitionBinding
+	deferredDomainChecks map[ids.OID]map[string]bool
+	lateForeign          map[ids.OID]bool
+}
+
+// dumpStoredGroups holds what package stored renders for a dump script: the
+// policy, rule, row security and trigger groups and the foreign key mode
+// records.
+type dumpStoredGroups struct {
+	policies        []dump.Group
+	rules           []dump.Group
+	security        []dump.Group
+	triggers        []dump.Group
+	foreignKeyModes []stored.ForeignKeyModeReplay
+}
+
+// dumpSeeds holds the collation, conversion and operator family statements of
+// a dump script, including the seed statements, and the operator links.
+type dumpSeeds struct {
+	collationStatements  []dump.Statement
+	conversionStatements []dump.Statement
+	statements           []string
+	conversionSeeds      []string
+	familySeeds          []string
+	familySeedFinal      map[ids.OID]dump.Statement
+	conversionSchemas    []string
+	operatorLinks        map[ids.OID]string
+}
+
+// dumpTypes is the type replay state of a dump script: domain descriptors, the
+// installation type replay, and the epilogues and range creations it
+// schedules.
+type dumpTypes struct {
+	domainNodes        map[ids.OID]*catalog.Type
+	installationReplay *installationTypeReplay
+	replayEpilogues    map[ids.OID]string
+	rangeCreations     map[ids.OID]*rangeReplayCreation
+}
+
+// dumpSequences holds the sequence creation and completion statements of a
+// dump script.
+type dumpSequences struct {
+	creation   []string
+	completion []string
+}
+
+// dumpEvents is the ordered event graph of a dump script: the event order, the
+// declaration of each event and the invalid partition replays.
+type dumpEvents struct {
+	invalidReplay map[ids.OID]partition.InvalidReplay
+	order         []dump.Event
+	declarations  map[ids.OID]dump.Statement
+}
+
+// dumpInstallation holds the extension installation replay of a dump script:
+// statements, metadata and membership.
+type dumpInstallation struct {
+	extensionMetadata       map[ids.OID]string
+	statements              []string
+	membershipStatements    []string
+	preservedSeedMembership map[ids.ObjectAddress]ids.ObjectAddress
+	metadata                []string
+}
+
+// dumpProviders holds the provider replay of a dump script: provider,
+// language, host routine and transform statements.
+type dumpProviders struct {
+	eventStatements          map[ids.OID][]string
+	statements               []string
+	languageReplayNames      map[ids.ObjectAddress]string
+	languageStatements       []string
+	hostProviderStatements   []string
+	hostConverterDrops       []string
+	hostHandlerDrops         []string
+	hostAbsenceComment       string
+	transformPromises        map[ids.OID]string
+	transformFinalVolatility map[ids.OID]string
+}
+
+// dumpACLs holds the ACL statements of a dump script.
+type dumpACLs struct {
+	installation []string
+	objects      []string
+	initial      []string
+	types        map[ids.OID][]string
+}
+
+// dumpAttributes is the attribute replay state of a dump script: attribute
+// history, schedules and deferred column storage.
+type dumpAttributes struct {
+	history               *attributeHistory
+	schedules             map[ids.ObjectAddress]*attributeSchedule
+	deferredColumnStorage map[ids.ObjectAddress]bool
 }
 
 // buildDumpScript renders the captured groups and statements and orders
@@ -99,19 +167,19 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 			}
 		}
 	}
-	if s.policyGroups, err = stored.PolicyDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
+	if s.storedGroups.policies, err = stored.PolicyDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
 		return nil, err
 	}
-	if s.ruleGroups, err = stored.RuleDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
+	if s.storedGroups.rules, err = stored.RuleDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
 		return nil, err
 	}
-	if s.triggerGroups, err = stored.TriggerDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
+	if s.storedGroups.triggers, err = stored.TriggerDumpGroups(ctx, s.OriginalCatalog, s.OriginalRoles); err != nil {
 		return nil, err
 	}
-	if s.foreignKeyModes, err = stored.ForeignKeyModeRecords(ctx, s.OriginalCatalog); err != nil {
+	if s.storedGroups.foreignKeyModes, err = stored.ForeignKeyModeRecords(ctx, s.OriginalCatalog); err != nil {
 		return nil, err
 	}
-	if s.securityGroups, err = stored.RowSecurityDumpGroups(ctx, s.Catalog, s.DomainRoles); err != nil {
+	if s.storedGroups.security, err = stored.RowSecurityDumpGroups(ctx, s.Catalog, s.DomainRoles); err != nil {
 		return nil, err
 	}
 	if err := s.separateCastConsumers(); err != nil {
@@ -142,7 +210,7 @@ func buildDumpScript(ctx context.Context, capture *Capture) (*dumpScript, error)
 	if err := s.renderDeclarations(ctx, viewOrder); err != nil {
 		return nil, err
 	}
-	s.sequenceCreation, s.sequenceCompletion = sequence.DumpStatements(s.Sequences)
+	s.sequences.creation, s.sequences.completion = sequence.DumpStatements(s.Sequences)
 	if s.largeObjectRecords, err = prepareLargeObjectDump(ctx, s.Capture); err != nil {
 		return nil, err
 	}
@@ -171,7 +239,7 @@ func (s *dumpScript) renderForeignDefaults(ctx context.Context) error {
 	if len(s.ForeignDefaults) == 0 {
 		return nil
 	}
-	for _, event := range s.eventOrder {
+	for _, event := range s.events.order {
 		selected := s.ForeignDefaults[event.OID]
 		if event.Phase != dump.Declaration || len(selected) == 0 {
 			continue
@@ -200,7 +268,7 @@ func (s *dumpScript) renderForeignDefaults(ctx context.Context) error {
 // addDeclarationEdges adds the domain, operator and SQL routine declarations
 // to the graph and rewrites relation predecessors to their column sources.
 func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
-	s.domainNodes = make(map[ids.OID]*catalog.Type, len(s.Domains))
+	s.types.domainNodes = make(map[ids.OID]*catalog.Type, len(s.Domains))
 	for _, method := range s.AccessMethods {
 		event := dump.Event{OID: method.Address().ObjectID}
 		s.Graph[event] = nil
@@ -216,7 +284,7 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 	}
 	for _, d := range s.Domains {
 		id := d.Address().ObjectID
-		s.domainNodes[id] = d
+		s.types.domainNodes[id] = d
 		s.Graph[dump.Event{OID: id}] = nil
 		for _, dependency := range catalog.RangeDependencies(d) {
 			predecessor, err := (Resolver{}).Predecessor(s.Catalog, dependency, d.Address())
@@ -248,7 +316,7 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 				}
 			}
 			for _, check := range d.DomainChecks {
-				if check.NotValid || s.deferredDomainChecks[id][check.Name] {
+				if check.NotValid || s.casts.deferredDomainChecks[id][check.Name] {
 					continue
 				}
 				for _, dependency := range check.Dependencies {
@@ -338,19 +406,19 @@ func (s *dumpScript) addDeclarationEdges(ctx context.Context) error {
 // the seeded ones a changed catalog must recreate.
 func (s *dumpScript) renderTypeStatements(ctx context.Context) error {
 	var err error
-	if s.collationStatements, err = typedef.CollationDumpStatements(ctx, s.Catalog, s.DomainRoles, s.Collations); err != nil {
+	if s.seeds.collationStatements, err = typedef.CollationDumpStatements(ctx, s.Catalog, s.DomainRoles, s.Collations); err != nil {
 		return err
 	}
-	if s.seedStatements, err = typedef.CollationSeedDumpStatements(ctx, s.Catalog, s.DomainRoles); err != nil {
+	if s.seeds.statements, err = typedef.CollationSeedDumpStatements(ctx, s.Catalog, s.DomainRoles); err != nil {
 		return err
 	}
-	if s.conversionStatements, s.conversionSchemas, err = typedef.ConversionDumpStatements(ctx, s.Catalog, s.DomainRoles, s.Conversions); err != nil {
+	if s.seeds.conversionStatements, s.seeds.conversionSchemas, err = typedef.ConversionDumpStatements(ctx, s.Catalog, s.DomainRoles, s.Conversions); err != nil {
 		return err
 	}
-	if s.conversionSeeds, err = typedef.ConversionSeedDumpStatements(ctx, s.Catalog, s.DomainRoles); err != nil {
+	if s.seeds.conversionSeeds, err = typedef.ConversionSeedDumpStatements(ctx, s.Catalog, s.DomainRoles); err != nil {
 		return err
 	}
-	s.familySeeds, s.familySeedFinal, err = index.OperatorFamilySeedDumpStatements(ctx, s.Catalog, s.DomainRoles, s.OperatorFamilies)
+	s.seeds.familySeeds, s.seeds.familySeedFinal, err = index.OperatorFamilySeedDumpStatements(ctx, s.Catalog, s.DomainRoles, s.OperatorFamilies)
 	return err
 }
 
@@ -439,11 +507,11 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 	if err := s.addSeparatedCheckEvents(); err != nil {
 		return nil, err
 	}
-	s.invalidReplay, err = partition.InvalidDumpEvents(Resolver{}, s.OriginalCatalog, s.Graph, s.IndexIndices, s.Tables)
+	s.events.invalidReplay, err = partition.InvalidDumpEvents(Resolver{}, s.OriginalCatalog, s.Graph, s.IndexIndices, s.Tables)
 	if err != nil {
 		return nil, err
 	}
-	if err := regobj.DomainInvalidDumpEvents(ctx, Resolver{}, s.Catalog, s.Graph, s.domainNodes); err != nil {
+	if err := regobj.DomainInvalidDumpEvents(ctx, Resolver{}, s.Catalog, s.Graph, s.types.domainNodes); err != nil {
 		return nil, err
 	}
 	if err := s.addSeparatedDomainCheckEvents(); err != nil {
@@ -460,7 +528,7 @@ func (s *dumpScript) order(ctx context.Context) ([]ids.OID, error) {
 		return nil, err
 	}
 	routine.NormalizeOperatorDumpPredecessors(s.Catalog, s.Graph)
-	if s.eventOrder, err = dump.Order(ctx, s.Graph, priorities); err != nil {
+	if s.events.order, err = dump.Order(ctx, s.Graph, priorities); err != nil {
 		return nil, err
 	}
 	return viewOrder, nil
@@ -472,16 +540,16 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 	var err error
 	// Omit only checks with their own later real ALTER declaration. The
 	// catalog and retained runtime domain metadata remain untouched.
-	domains := make(map[ids.OID]*catalog.Type, len(s.domainNodes))
-	for oid, domain := range s.domainNodes {
+	domains := make(map[ids.OID]*catalog.Type, len(s.types.domainNodes))
+	for oid, domain := range s.types.domainNodes {
 		domains[oid] = domain
-		if len(s.deferredDomainChecks[oid]) == 0 {
+		if len(s.casts.deferredDomainChecks[oid]) == 0 {
 			continue
 		}
 		copy := *domain
 		copy.DomainChecks = nil
 		for _, check := range domain.DomainChecks {
-			if !s.deferredDomainChecks[oid][check.Name] {
+			if !s.casts.deferredDomainChecks[oid][check.Name] {
 				copy.DomainChecks = append(copy.DomainChecks, check)
 			}
 		}
@@ -489,10 +557,10 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 	}
 	// The real installation prefix and ordinary creators share one predicted
 	// namespace state; never reseed generated arrays from idealized final roots.
-	replay := s.installationTypeReplay.names
-	s.typeReplayEpilogues = make(map[ids.OID]string)
-	s.rangeCreations = make(map[ids.OID]*rangeReplayCreation)
-	if s.declarations, err = typedef.MixedDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, viewOrder, domains, s.Composites, replay, s.beforeTypeCreate, s.ordinaryTypeArrayReplay); err != nil {
+	replay := s.types.installationReplay.names
+	s.types.replayEpilogues = make(map[ids.OID]string)
+	s.types.rangeCreations = make(map[ids.OID]*rangeReplayCreation)
+	if s.events.declarations, err = typedef.MixedDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, viewOrder, domains, s.Composites, replay, s.beforeTypeCreate, s.ordinaryTypeArrayReplay); err != nil {
 		return err
 	}
 	for oid, statement := range s.ForeignDeclarations {
@@ -502,73 +570,73 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 				return err
 			}
 		}
-		s.declarations[oid] = statement
+		s.events.declarations[oid] = statement
 	}
-	for oid, statement := range s.familySeedFinal {
-		s.declarations[oid] = statement
+	for oid, statement := range s.seeds.familySeedFinal {
+		s.events.declarations[oid] = statement
 	}
 	for _, template := range s.Templates {
 		declaration, err := extension.TemplateDumpStatement(s.Catalog, template)
 		if err != nil {
 			return err
 		}
-		s.declarations[template.Address().ObjectID] = declaration
+		s.events.declarations[template.Address().ObjectID] = declaration
 	}
 	for _, dictionary := range s.Dictionaries {
 		declaration, err := extension.DictionaryDumpStatement(s.Catalog, s.DomainRoles, dictionary)
 		if err != nil {
 			return err
 		}
-		s.declarations[dictionary.Address().ObjectID] = declaration
+		s.events.declarations[dictionary.Address().ObjectID] = declaration
 	}
 	for _, statistics := range s.Statistics {
 		declaration, err := statisticsDumpStatement(s.Catalog, s.DomainRoles, statistics)
 		if err != nil {
 			return err
 		}
-		s.declarations[statistics.Address().ObjectID] = declaration
+		s.events.declarations[statistics.Address().ObjectID] = declaration
 	}
 	for _, parser := range s.Parsers {
 		declaration, err := parserDumpStatement(s.Catalog, parser)
 		if err != nil {
 			return err
 		}
-		s.declarations[parser.Address().ObjectID] = declaration
+		s.events.declarations[parser.Address().ObjectID] = declaration
 	}
 	for _, config := range s.Configurations {
 		declaration, err := configurationDumpStatement(s.Catalog, s.DomainRoles, config)
 		if err != nil {
 			return err
 		}
-		s.declarations[config.Address().ObjectID] = declaration
+		s.events.declarations[config.Address().ObjectID] = declaration
 	}
 	for _, pair := range s.Transforms {
 		declaration, err := routine.TransformDumpStatement(s.Catalog, pair, pair.Runtime != nil)
 		if err != nil {
 			return err
 		}
-		s.declarations[pair.Address().ObjectID] = declaration
+		s.events.declarations[pair.Address().ObjectID] = declaration
 	}
 	for _, d := range s.OwnedRoutines {
 		declaration, err := routine.RoutineDumpStatement(Presenter{}, s.Catalog, s.DomainRoles, d)
 		if err != nil {
 			return err
 		}
-		s.declarations[d.Address().ObjectID] = declaration
+		s.events.declarations[d.Address().ObjectID] = declaration
 	}
 	for _, method := range s.AccessMethods {
 		text, err := index.AccessMethodSQL(s.Catalog, method)
 		if err != nil {
 			return err
 		}
-		s.declarations[method.Address().ObjectID] = dump.Statement{Owner: "postgres", SQL: text + "\n"}
+		s.events.declarations[method.Address().ObjectID] = dump.Statement{Owner: "postgres", SQL: text + "\n"}
 	}
 	if err := s.castDeclarations(); err != nil {
 		return err
 	}
-	if err := index.OperatorFamilyDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.OperatorFamilies, s.declarations); err != nil {
+	if err := index.OperatorFamilyDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.OperatorFamilies, s.events.declarations); err != nil {
 		return err
 	}
-	s.operatorLinks, err = routine.OperatorDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.Operators, s.declarations)
+	s.seeds.operatorLinks, err = routine.OperatorDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.Operators, s.events.declarations)
 	return err
 }

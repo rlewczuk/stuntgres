@@ -59,7 +59,7 @@ func (s *dumpScript) parkCubeNames(item replayInstallation, baseline catalog.Rea
 		if err != nil {
 			return nil, err
 		}
-		s.installationStatements = append(s.installationStatements, statements...)
+		s.installation.statements = append(s.installation.statements, statements...)
 	}
 	return names, nil
 }

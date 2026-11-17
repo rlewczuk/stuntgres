@@ -106,10 +106,10 @@ func TestTSParserDump(t *testing.T) {
 	if err := script.prepareInstallationReplay(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(strings.Join(script.installationStatements, ""), "CREATE TEXT SEARCH PARSER") {
+	if strings.Contains(strings.Join(script.installation.statements, ""), "CREATE TEXT SEARCH PARSER") {
 		t.Fatal("installed prefix duplicated ordinary parser")
 	}
-	membership := strings.Join(script.membershipStatements, "")
+	membership := strings.Join(script.installation.membershipStatements, "")
 	for _, name := range []string{"actual_parser", "moved_default"} {
 		if !strings.Contains(membership, `ADD TEXT SEARCH PARSER "public"."`+name+`"`) {
 			t.Fatal("final parser membership missing", name, membership)

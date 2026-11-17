@@ -37,7 +37,7 @@ func attributeConsumerEvent(r *catalog.Relation) dump.Event {
 
 func (s *dumpScript) prepareAttributeHistory() error {
 	h := &attributeHistory{names: make(map[attributeSlot]string), origins: make(map[attributeSlot]attributeSlot), shared: make(map[attributeSlot][]attributeSlot)}
-	s.attributeHistory = h
+	s.attributes.history = h
 	relations := make([]*catalog.Relation, 0, len(s.Tables)+len(s.ForeignTables))
 	usedNames := make(map[string]bool)
 	for _, d := range s.OriginalCatalog.Descriptors() {
@@ -141,8 +141,8 @@ func (s *dumpScript) prepareAttributeHistory() error {
 }
 
 func (s *dumpScript) addAttributeRetirementEvents() {
-	for source, participants := range s.attributeHistory.shared {
-		if s.attributeSchedules[source.Relation] != nil {
+	for source, participants := range s.attributes.history.shared {
+		if s.attributes.schedules[source.Relation] != nil {
 			continue
 		}
 		event := dump.Event{OID: source.Relation.ObjectID, Phase: dump.AttributeRetirement}
@@ -169,14 +169,14 @@ func (s *dumpScript) emitLocalAttributeRetirements(w *dumpWriter, r *catalog.Rel
 	}
 	for number := int32(1); number <= r.ColumnMeta.HighWater; number++ {
 		slot := attributeSlot{r.Address(), number}
-		name := s.attributeHistory.names[slot]
+		name := s.attributes.history.names[slot]
 		if name == "" {
 			continue
 		}
-		if _, inherited := s.attributeHistory.origins[slot]; inherited {
+		if _, inherited := s.attributes.history.origins[slot]; inherited {
 			continue
 		}
-		if len(s.attributeHistory.shared[slot]) != 0 {
+		if len(s.attributes.history.shared[slot]) != 0 {
 			continue
 		}
 		qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
@@ -193,7 +193,7 @@ func (s *dumpScript) emitLocalAttributeRetirements(w *dumpWriter, r *catalog.Rel
 func emitDumpAttributeRetirement(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	r := s.OriginalCatalog.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID})
 	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
-	if schedule := s.attributeSchedules[r.Address()]; schedule != nil && event.Step != 0 {
+	if schedule := s.attributes.schedules[r.Address()]; schedule != nil && event.Step != 0 {
 		op := schedule.events[event]
 		model := schedule.models[op.Relation]
 		qualified = catalog.QuoteIdentifier(s.OriginalCatalog.Get(model.Namespace()).Name()) + "." + catalog.QuoteIdentifier(model.Name())
@@ -206,25 +206,25 @@ func emitDumpAttributeRetirement(ctx context.Context, s *dumpScript, w *dumpWrit
 		if len(op.Participants) > 1 {
 			only = ""
 		}
-		return w.emit("ALTER TABLE " + only + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(s.attributeHistory.names[attributeSlot{op.Relation, op.Number}]) + ";\n")
+		return w.emit("ALTER TABLE " + only + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{op.Relation, op.Number}]) + ";\n")
 	}
 	for number := int32(1); number <= r.ColumnMeta.HighWater; number++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		slot := attributeSlot{r.Address(), number}
-		if len(s.attributeHistory.shared[slot]) == 0 {
+		if len(s.attributes.history.shared[slot]) == 0 {
 			continue
 		}
 		if err := s.emitRetiredStorage(w, r, number); err != nil {
 			return err
 		}
-		for _, participant := range s.attributeHistory.shared[slot] {
+		for _, participant := range s.attributes.history.shared[slot] {
 			if err := s.emitRetiredStorage(w, s.OriginalCatalog.MustRelation(participant.Relation), participant.Number); err != nil {
 				return err
 			}
 		}
-		if err := w.emit("ALTER TABLE " + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(s.attributeHistory.names[slot]) + ";\n"); err != nil {
+		if err := w.emit("ALTER TABLE " + qualified + " DROP COLUMN " + catalog.QuoteIdentifier(s.attributes.history.names[slot]) + ";\n"); err != nil {
 			return err
 		}
 	}

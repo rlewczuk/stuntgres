@@ -26,7 +26,7 @@ func TestPgStatStatementsInstallationReplayConsumers(t *testing.T) {
 			if err := schedule.install(0); err != nil {
 				t.Fatal(err)
 			}
-			text := strings.Join(script.installationStatements, "")
+			text := strings.Join(script.installation.statements, "")
 			qualified := catalog.QuoteIdentifier(schema) + "."
 			want := "SET SESSION AUTHORIZATION \"postgres\";\n" +
 				"CREATE EXTENSION \"pg_stat_statements\" WITH SCHEMA " + catalog.QuoteIdentifier(schema) + " VERSION '1.12';\n" +
@@ -61,7 +61,7 @@ func TestPgStatStatementsInstallationReplayConsumers(t *testing.T) {
 			if err := schedule.install(0); err != nil {
 				t.Fatal(err)
 			}
-			if strings.Join(script.installationStatements, "") != want {
+			if strings.Join(script.installation.statements, "") != want {
 				t.Fatal("same cohort installed or retired consumers twice")
 			}
 		})

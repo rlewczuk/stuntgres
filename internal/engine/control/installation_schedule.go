@@ -264,16 +264,16 @@ func (p *installationSchedule) install(index int) error {
 			}
 		}
 		if !item.retainedSchema && !p.created[item.schema] {
-			p.script.installationStatements = append(p.script.installationStatements, "CREATE SCHEMA "+catalog.QuoteIdentifier(item.schema)+" AUTHORIZATION "+catalog.QuoteIdentifier(owner)+";\n")
+			p.script.installation.statements = append(p.script.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(item.schema)+" AUTHORIZATION "+catalog.QuoteIdentifier(owner)+";\n")
 			p.created[item.schema] = true
 			p.createdSchemas = append(p.createdSchemas, item.schema)
 		}
-		p.script.installationStatements = append(p.script.installationStatements, "SET SESSION AUTHORIZATION "+catalog.QuoteIdentifier(owner)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(item.recipe.Provider)+" WITH SCHEMA "+catalog.QuoteIdentifier(item.schema)+" VERSION '"+strings.ReplaceAll(initial, "'", "''")+"';\n", "SET SESSION AUTHORIZATION postgres;\n")
+		p.script.installation.statements = append(p.script.installation.statements, "SET SESSION AUTHORIZATION "+catalog.QuoteIdentifier(owner)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(item.recipe.Provider)+" WITH SCHEMA "+catalog.QuoteIdentifier(item.schema)+" VERSION '"+strings.ReplaceAll(initial, "'", "''")+"';\n", "SET SESSION AUTHORIZATION postgres;\n")
 		if initial != item.recipe.Version {
 			// Destination owner attributes need not match the source's. CREATE
 			// retains the captured owner, but genuine script UPDATE runs as the
 			// replay administrator; final owner metadata restores member owners.
-			p.script.installationStatements = append(p.script.installationStatements, "ALTER EXTENSION "+catalog.QuoteIdentifier(item.recipe.Provider)+" UPDATE TO '"+strings.ReplaceAll(item.recipe.Version, "'", "''")+"';\n")
+			p.script.installation.statements = append(p.script.installation.statements, "ALTER EXTENSION "+catalog.QuoteIdentifier(item.recipe.Provider)+" UPDATE TO '"+strings.ReplaceAll(item.recipe.Version, "'", "''")+"';\n")
 		}
 		if consumers, ok := item.recipe.Implementation.(extension.ConsumerInstaller); ok {
 			declarations, err := consumers.ConsumerViews(item.recipe.Version)
@@ -286,7 +286,7 @@ func (p *installationSchedule) install(index int) error {
 				view := declarations[i].Statement
 				name := view.Name.Parts[len(view.Name.Parts)-1].Text
 				qualified := catalog.QuoteIdentifier(item.schema) + "." + catalog.QuoteIdentifier(name)
-				p.script.installationStatements = append(p.script.installationStatements,
+				p.script.installation.statements = append(p.script.installation.statements,
 					"ALTER EXTENSION "+catalog.QuoteIdentifier(item.recipe.Provider)+" DROP VIEW "+qualified+";\n",
 					"DROP VIEW "+qualified+";\n")
 			}
@@ -313,18 +313,18 @@ func (p *installationSchedule) placePrerequisite(index int, schema string) error
 		return fmt.Errorf("stuntgres: declaration prerequisite cannot move into pg_catalog")
 	}
 	if !p.created[schema] && p.script.Catalog.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: schema}) == (ids.ObjectAddress{}) {
-		p.script.installationStatements = append(p.script.installationStatements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+		p.script.installation.statements = append(p.script.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 		p.created[schema] = true
 		p.createdSchemas = append(p.createdSchemas, schema)
 	}
-	p.script.installationStatements = append(p.script.installationStatements, "ALTER EXTENSION "+catalog.QuoteIdentifier(p.items[index].recipe.Provider)+" SET SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+	p.script.installation.statements = append(p.script.installation.statements, "ALTER EXTENSION "+catalog.QuoteIdentifier(p.items[index].recipe.Provider)+" SET SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 	p.currentSchema[index] = schema
 	return nil
 }
 
 func (p *installationSchedule) retireSchemas() {
 	for _, schema := range p.createdSchemas {
-		p.script.installationStatements = append(p.script.installationStatements, "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+		p.script.installation.statements = append(p.script.installation.statements, "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 	}
 }
 func (p *installationSchedule) installTemporary(name string) error {
@@ -347,7 +347,7 @@ func (p *installationSchedule) installTemporary(name string) error {
 		}
 	}
 	schema := p.schema("__stuntgres_prerequisite_" + name)
-	p.script.installationStatements = append(p.script.installationStatements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(name)+" WITH SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+	p.script.installation.statements = append(p.script.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n", "CREATE EXTENSION "+catalog.QuoteIdentifier(name)+" WITH SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 	p.temporaries = append(p.temporaries, temporaryInstallation{name, schema})
 	return nil
 }
@@ -363,6 +363,6 @@ func (p *installationSchedule) finish(index int) {
 func (p *installationSchedule) retireTemporary() {
 	for i := len(p.temporaries) - 1; i >= 0; i-- {
 		item := p.temporaries[i]
-		p.script.installationStatements = append(p.script.installationStatements, "DROP EXTENSION "+catalog.QuoteIdentifier(item.name)+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(item.schema)+";\n")
+		p.script.installation.statements = append(p.script.installation.statements, "DROP EXTENSION "+catalog.QuoteIdentifier(item.name)+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(item.schema)+";\n")
 	}
 }

@@ -48,7 +48,7 @@ func emitRelationColumnStorage(s *dumpScript, w *dumpWriter, r *catalog.Relation
 	if r == nil || r.SQLIndex != nil || r.RelationKind == catalog.ViewRelation {
 		return nil
 	}
-	if s.deferredColumnStorage[r.Address()] {
+	if s.attributes.deferredColumnStorage[r.Address()] {
 		return nil
 	}
 	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
@@ -71,8 +71,8 @@ func emitRelationColumnStorage(s *dumpScript, w *dumpWriter, r *catalog.Relation
 // attributes retain their separate after-consumer, before-DROP barriers.
 func emitDumpDeferredColumnStorage(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 	var relations []*catalog.Relation
-	for _, r := range s.attributeHistory.relations {
-		if s.deferredColumnStorage[r.Address()] {
+	for _, r := range s.attributes.history.relations {
+		if s.attributes.deferredColumnStorage[r.Address()] {
 			relations = append(relations, r)
 		}
 	}
@@ -105,7 +105,7 @@ func emitDumpDeferredColumnStorage(ctx context.Context, s *dumpScript, w *dumpWr
 }
 
 func (s *dumpScript) retiredAttributeType(r *catalog.Relation, number int32) string {
-	h := s.attributeHistory
+	h := s.attributes.history
 	if h.policyTypes == nil {
 		h.policyTypes = make(map[string]bool)
 		// One shared inherited placeholder must have one constructor type,
@@ -129,7 +129,7 @@ func (s *dumpScript) emitRetiredStorage(w *dumpWriter, r *catalog.Relation, numb
 		return nil
 	}
 	qualified := catalog.QuoteIdentifier(s.OriginalCatalog.Get(r.Namespace()).Name()) + "." + catalog.QuoteIdentifier(r.Name())
-	return emitColumnProperties(w, qualified, s.attributeHistory.names[attributeSlot{r.Address(), number}], catalog.ColumnStorage{Storage: fact.Facts.Storage, Compression: fact.Compression}, true, r.RelationKind != catalog.ForeignRelation)
+	return emitColumnProperties(w, qualified, s.attributes.history.names[attributeSlot{r.Address(), number}], catalog.ColumnStorage{Storage: fact.Facts.Storage, Compression: fact.Compression}, true, r.RelationKind != catalog.ForeignRelation)
 }
 
 func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error {
@@ -202,7 +202,7 @@ func emitDumpIndexStorage(_ context.Context, s *dumpScript, w *dumpWriter) error
 		}
 		for i := range r.Columns {
 			value := r.ColumnStorage(i)
-			if !s.deferredColumnStorage[parent.Address()] {
+			if !s.attributes.deferredColumnStorage[parent.Address()] {
 				predicted, err := index.ConstructorColumnStorage(s.OriginalCatalog, parent, r, i)
 				if err != nil {
 					return err

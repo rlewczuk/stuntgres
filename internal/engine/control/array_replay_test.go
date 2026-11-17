@@ -68,7 +68,7 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 			}
 			p.names.Associate(parent)
 			originalCount := len(p.names.Names)
-			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, installationTypeReplay: p}
+			script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, types: dumpTypes{installationReplay: p}}
 			var statements []string
 			if err := script.replayArrayName("public", parent, test.target, &statements); err != nil {
 				t.Fatal(err)
@@ -119,7 +119,7 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 					source.State.BindName(catalog.DescriptorNameKey(typ), typ.Address())
 				}
 				model := newInstallationTypeReplay(source.Catalog, context.Background())
-				script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, installationTypeReplay: model}
+				script := &dumpScript{Capture: &Capture{Catalog: source.Catalog}, types: dumpTypes{installationReplay: model}}
 				schedule, err := script.newInstallationSchedule(nil)
 				if err != nil {
 					t.Fatal(err)
@@ -129,7 +129,7 @@ func TestArrayIdentityReplayRealOwnerModel(t *testing.T) {
 					t.Fatal(err)
 				}
 				want := "ALTER TYPE " + replayTypeSQL(schema, "temporary_type") + " RENAME TO \"retained_type\";\n"
-				if text := strings.Join(script.installationStatements, ""); text != want || len(schedule.createdSchemas) != 0 {
+				if text := strings.Join(script.installation.statements, ""); text != want || len(schedule.createdSchemas) != 0 {
 					t.Fatal("retained initialized identity moved through scratch", text, schedule.createdSchemas)
 				}
 				if model.names.Names[domain.ID()] != catalog.DescriptorNameKey(parent) || model.names.Names[array.ID()] != catalog.DescriptorNameKey(companion) || model.names.Arrays[domain.ID()] != array.ID() {

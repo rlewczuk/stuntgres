@@ -408,7 +408,7 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 			byEvent[p.readyAfter] = append(byEvent[p.readyAfter], p)
 		}
 	}
-	s.providerEventStatements = make(map[ids.OID][]string, len(byEvent))
+	s.providers.eventStatements = make(map[ids.OID][]string, len(byEvent))
 	for oid, providers := range byEvent {
 		if _, exists := s.Graph[dump.Event{OID: oid}]; !exists {
 			return fmt.Errorf("stuntgres: missing generated provider declaration event")
@@ -417,7 +417,7 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		s.providerEventStatements[oid] = statements
+		s.providers.eventStatements[oid] = statements
 	}
 	statements, err := planProviderReplay(early)
 	if err != nil {
@@ -436,8 +436,8 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.providerStatements = append(retirements, statements...)
-	s.hostProviderStatements, err = planProviderReplay(hostProviders)
+	s.providers.statements = append(retirements, statements...)
+	s.providers.hostProviderStatements, err = planProviderReplay(hostProviders)
 	if err != nil {
 		return err
 	}
@@ -451,32 +451,32 @@ func (s *dumpScript) prepareProviderReplay(ctx context.Context) error {
 }
 
 func emitDumpProviderReplay(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	if len(s.providerStatements) == 0 && len(s.installationStatements) == 0 && len(s.languageStatements) == 0 && s.hostAbsenceComment == "" {
+	if len(s.providers.statements) == 0 && len(s.installation.statements) == 0 && len(s.providers.languageStatements) == 0 && s.providers.hostAbsenceComment == "" {
 		return nil
 	}
 	if err := w.setOwner("postgres"); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.providerStatements); err != nil {
+	if err := emitDumpLines(w, s.providers.statements); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.installationStatements); err != nil {
+	if err := emitDumpLines(w, s.installation.statements); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.hostConverterDrops); err != nil {
+	if err := emitDumpLines(w, s.providers.hostConverterDrops); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.hostProviderStatements); err != nil {
+	if err := emitDumpLines(w, s.providers.hostProviderStatements); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.languageStatements); err != nil {
+	if err := emitDumpLines(w, s.providers.languageStatements); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.hostHandlerDrops); err != nil {
+	if err := emitDumpLines(w, s.providers.hostHandlerDrops); err != nil {
 		return err
 	}
-	if s.hostAbsenceComment != "" {
-		if err := w.emit(s.hostAbsenceComment); err != nil {
+	if s.providers.hostAbsenceComment != "" {
+		if err := w.emit(s.providers.hostAbsenceComment); err != nil {
 			return err
 		}
 		// This actual administrative command is the authenticated replay
@@ -485,7 +485,7 @@ func emitDumpProviderReplay(ctx context.Context, s *dumpScript, w *dumpWriter) e
 			return err
 		}
 	}
-	if err := emitDumpLines(w, s.installationACLStatements); err != nil {
+	if err := emitDumpLines(w, s.acls.installation); err != nil {
 		return err
 	}
 	return ctx.Err()
@@ -494,7 +494,7 @@ func emitDumpProviderReplay(ctx context.Context, s *dumpScript, w *dumpWriter) e
 // emitDumpProviderEvent completes intrinsic metadata at its actual constructor
 // installation boundary, before dependent declarations or type ACL repairs.
 func emitDumpProviderEvent(s *dumpScript, w *dumpWriter, oid ids.OID) error {
-	statements := s.providerEventStatements[oid]
+	statements := s.providers.eventStatements[oid]
 	if len(statements) == 0 {
 		return nil
 	}

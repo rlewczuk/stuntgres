@@ -74,7 +74,7 @@ func (s *dumpScript) prepareHostReplay() error {
 			}
 			reserved[parked] = true
 			prefix = append(prefix, "ALTER FUNCTION "+hostQualified(original)+"() RENAME TO "+catalog.QuoteIdentifier(parked.Name)+";\n")
-			s.hostHandlerDrops = append(s.hostHandlerDrops, "DROP FUNCTION "+hostQualified(parked)+"() CASCADE;\n")
+			s.providers.hostHandlerDrops = append(s.providers.hostHandlerDrops, "DROP FUNCTION "+hostQualified(parked)+"() CASCADE;\n")
 		}
 		for _, conversion := range definition.Conversions {
 			present := directions[runtime.Conversion(conversion.ID)]
@@ -83,7 +83,7 @@ func (s *dumpScript) prepareHostReplay() error {
 				registered, present bool
 			}{{conversion.FromName, conversion.FromSQL != nil, present[0]}, {conversion.ToName, conversion.ToSQL != nil, present[1]}} {
 				if d.registered && !d.present {
-					s.hostConverterDrops = append(s.hostConverterDrops, "DROP FUNCTION IF EXISTS "+hostQualified(d.name)+"(pg_catalog.internal) CASCADE;\n")
+					s.providers.hostConverterDrops = append(s.providers.hostConverterDrops, "DROP FUNCTION IF EXISTS "+hostQualified(d.name)+"(pg_catalog.internal) CASCADE;\n")
 				}
 			}
 			if !conversion.Bootstrap {
@@ -121,7 +121,7 @@ func (s *dumpScript) prepareHostReplay() error {
 		}
 	}
 	slices.Sort(namespaceDrops)
-	s.hostHandlerDrops = append(s.hostHandlerDrops, namespaceDrops...)
+	s.providers.hostHandlerDrops = append(s.providers.hostHandlerDrops, namespaceDrops...)
 	slices.SortFunc(absences.Pairs, func(a, b hostroutine.PairAbsence) int {
 		for _, pair := range [][2]string{{a.Provider, b.Provider}, {a.Language, b.Language}, {a.SQLName.Schema, b.SQLName.Schema}, {a.SQLName.Name, b.SQLName.Name}} {
 			if n := strings.Compare(pair[0], pair[1]); n != 0 {
@@ -131,11 +131,11 @@ func (s *dumpScript) prepareHostReplay() error {
 		return 0
 	})
 	var err error
-	s.hostAbsenceComment, err = absences.Comment()
+	s.providers.hostAbsenceComment, err = absences.Comment()
 	if err != nil {
 		return err
 	}
-	s.providerStatements = append(prefix, s.providerStatements...)
+	s.providers.statements = append(prefix, s.providers.statements...)
 	return nil
 }
 func hostQualified(name hostroutine.Name) string {

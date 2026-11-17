@@ -56,7 +56,7 @@ func elementCastRoutine(node expr.Expr) *catalog.Procedure {
 	return selected
 }
 func (s *dumpScript) prepareCastWindows() error {
-	s.castWindows = make(map[castConsumer][]castReplay)
+	s.casts.windows = make(map[castConsumer][]castReplay)
 	requests := make(map[castConsumer][]catalog.Cast)
 	var failure error
 rows:
@@ -68,7 +68,7 @@ rows:
 				}
 				for i, value := range version.Values {
 					if _, generated := relation.Descriptor.ColumnMeta.Generations[relation.Attributes[i]]; !generated && regobj.NeedsFloat4RawReplay(value) {
-						s.rawFloat4 = true
+						s.casts.rawFloat4 = true
 						break rows
 					}
 				}
@@ -98,7 +98,7 @@ rows:
 		requests[site] = append(requests[site], d)
 	}
 	walkMember := func(site castConsumer, node expr.Expr) {
-		s.rawFloat4 = replayCasts(node, func(d catalog.Cast) { add(site, d) }) || s.rawFloat4
+		s.casts.rawFloat4 = replayCasts(node, func(d catalog.Cast) { add(site, d) }) || s.casts.rawFloat4
 	}
 	walk := func(event dump.Event, node expr.Expr) {
 		walkMember(castConsumer{Event: event}, node)
@@ -169,7 +169,7 @@ rows:
 			}
 			for _, check := range d.DomainChecks {
 				site := castConsumer{Event: event}
-				if check.NotValid || s.deferredDomainChecks[event.OID][check.Name] {
+				if check.NotValid || s.casts.deferredDomainChecks[event.OID][check.Name] {
 					site.Event.Phase = dump.DomainChecks
 					site.Check = check.Name
 				}
@@ -225,7 +225,7 @@ rows:
 	// DEFAULT events. Keep their authentic final rows absent until that
 	// section finishes; every earlier consumer of the pair uses this same
 	// window authority. Cast adapters follow the existing dependency graph.
-	s.lateForeignCasts = make(map[ids.OID]bool)
+	s.casts.lateForeign = make(map[ids.OID]bool)
 	for site, required := range requests {
 		if !site.ForeignDefault {
 			continue
@@ -233,19 +233,19 @@ rows:
 		for _, d := range required {
 			if postponed[pair{d.Source, d.Target}] {
 				if final, ok := s.Catalog.Cast(d.Source, d.Target); ok {
-					s.lateForeignCasts[final.OID] = true
+					s.casts.lateForeign[final.OID] = true
 				}
 			}
 		}
 	}
 	for _, descriptor := range s.Catalog.Descriptors() {
 		final, ok := descriptor.(*catalog.Cast)
-		if !ok || final.GeneratedRange != (ids.ObjectAddress{}) || final.Origin != nil || s.lateForeignCasts[final.OID] {
+		if !ok || final.GeneratedRange != (ids.ObjectAddress{}) || final.Origin != nil || s.casts.lateForeign[final.OID] {
 			continue
 		}
-		for oid := range s.lateForeignCasts {
+		for oid := range s.casts.lateForeign {
 			if s.Graph.DependsOn(dump.Event{OID: final.OID}, dump.Event{OID: oid}, make(map[dump.Event]bool)) {
-				s.lateForeignCasts[final.OID] = true
+				s.casts.lateForeign[final.OID] = true
 				postponed[pair{final.Source, final.Target}] = true
 				break
 			}
@@ -286,7 +286,7 @@ rows:
 			if d.Origin != nil {
 				return fmt.Errorf("stuntgres: unavailable installed cast replay")
 			}
-			raw := s.rawFloat4 && d.Source == sqltype.Xid && d.Target == sqltype.Float4
+			raw := s.casts.rawFloat4 && d.Source == sqltype.Xid && d.Target == sqltype.Float4
 			if raw && d.Method == "b" && d.Context == "e" {
 				continue
 			}
@@ -310,7 +310,7 @@ rows:
 			if err != nil {
 				return err
 			}
-			s.castWindows[site] = append(s.castWindows[site], castReplay{Cast: d, SQL: declaration.SQL, Drop: "DROP CAST (" + x + " AS " + y + ");\n", Raw: raw})
+			s.casts.windows[site] = append(s.casts.windows[site], castReplay{Cast: d, SQL: declaration.SQL, Drop: "DROP CAST (" + x + " AS " + y + ");\n", Raw: raw})
 			for _, dependency := range catalog.CastDependencies(&d) {
 				predecessor, err := predecessor(s.Catalog, dependency, ids.ObjectAddress{})
 				if err != nil {
@@ -325,12 +325,12 @@ rows:
 					s.Graph.Add(dump.Event{OID: final.OID}, event)
 				}
 				if raw && final.Method == "b" {
-					s.rawFinalDeferred = true
+					s.casts.rawFinalDeferred = true
 				}
 			}
 		}
 	}
-	if s.rawFloat4 && !s.rawFinalDeferred {
+	if s.casts.rawFloat4 && !s.casts.rawFinalDeferred {
 		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" {
 			for event := range s.Graph {
 				// Installation barriers are emitted in the prefix, before raw
@@ -348,12 +348,12 @@ rows:
 	return nil
 }
 func (s *dumpScript) openCastWindow(w *dumpWriter, site castConsumer) error {
-	for _, request := range s.castWindows[site] {
+	for _, request := range s.casts.windows[site] {
 		if err := w.setOwner("postgres"); err != nil {
 			return err
 		}
 		if request.Raw {
-			if !s.rawHelper {
+			if !s.casts.rawHelper {
 				return fmt.Errorf("stuntgres: frozen raw cast window has no bootstrap owner")
 			}
 			if err := w.emit("DROP CAST (pg_catalog.xid AS pg_catalog.float4);\n"); err != nil {
@@ -367,7 +367,7 @@ func (s *dumpScript) openCastWindow(w *dumpWriter, site castConsumer) error {
 	return nil
 }
 func (s *dumpScript) closeCastWindow(w *dumpWriter, site castConsumer) error {
-	requests := s.castWindows[site]
+	requests := s.casts.windows[site]
 	for i := len(requests) - 1; i >= 0; i-- {
 		request := requests[i]
 		if err := w.setOwner("postgres"); err != nil {

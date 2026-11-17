@@ -15,7 +15,7 @@ import (
 // occupy their released names. Installed languages are parked by their existing
 // recipe placement, never recreated as independent extension members.
 func (s *dumpScript) prepareLanguageReplay() error {
-	s.languageReplayNames = make(map[ids.ObjectAddress]string)
+	s.providers.languageReplayNames = make(map[ids.ObjectAddress]string)
 	reserved := map[string]bool{"internal": true, "c": true, "sql": true, "plpgsql": true}
 	var languages []*catalog.Language
 	for _, descriptor := range s.Catalog.Descriptors() {
@@ -59,11 +59,11 @@ func (s *dumpScript) prepareLanguageReplay() error {
 			}
 		}
 		reserved[name] = true
-		s.languageReplayNames[d.Address()] = name
+		s.providers.languageReplayNames[d.Address()] = name
 		if d.Origin == nil {
-			s.providerStatements = append(s.providerStatements, "ALTER LANGUAGE "+catalog.QuoteIdentifier(original)+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
+			s.providers.statements = append(s.providers.statements, "ALTER LANGUAGE "+catalog.QuoteIdentifier(original)+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
 		}
-		s.languageStatements = append(s.languageStatements, "ALTER LANGUAGE "+catalog.QuoteIdentifier(name)+" RENAME TO "+catalog.QuoteIdentifier(d.Name())+";\n")
+		s.providers.languageStatements = append(s.providers.languageStatements, "ALTER LANGUAGE "+catalog.QuoteIdentifier(name)+" RENAME TO "+catalog.QuoteIdentifier(d.Name())+";\n")
 	}
 	// Every released name has been freed before final names and aliases are
 	// installed. Handler names resolve in the destination installation domain.
@@ -85,7 +85,7 @@ func (s *dumpScript) prepareLanguageReplay() error {
 		if err != nil {
 			return err
 		}
-		s.languageStatements = append(s.languageStatements, statement)
+		s.providers.languageStatements = append(s.providers.languageStatements, statement)
 	}
 	return nil
 }

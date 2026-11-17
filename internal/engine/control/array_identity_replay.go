@@ -72,7 +72,7 @@ func replayTypeSQL(schema, name string) string {
 // retained pg_catalog identities: those normalize by same-namespace renames.
 // No public movement back into the system schema is synthesized.
 func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item replayInstallation, current *catalog.Type, temporary string) error {
-	p := s.installationTypeReplay
+	p := s.types.installationReplay
 	model := p.names
 	inPlace := item.schema == schedule.catalogSchema && current.Namespace().ObjectID == ids.PGCatalogNamespaceOID
 	namespace := current.Namespace()
@@ -94,20 +94,20 @@ func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item re
 		model.AssociateIdentity(id, current.Array)
 	}
 	if !inPlace {
-		s.installationStatements = append(s.installationStatements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n", "ALTER TYPE "+replayTypeSQL(item.schema, temporary)+" SET SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+		s.installation.statements = append(s.installation.statements, "CREATE SCHEMA "+catalog.QuoteIdentifier(schema)+";\n", "ALTER TYPE "+replayTypeSQL(item.schema, temporary)+" SET SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 	}
 	key.Name = current.Name()
 	if err := model.Relocate(id, key, false); err != nil {
 		return err
 	}
-	s.installationStatements = append(s.installationStatements, "ALTER TYPE "+replayTypeSQL(schema, temporary)+" RENAME TO "+catalog.QuoteIdentifier(key.Name)+";\n")
+	s.installation.statements = append(s.installation.statements, "ALTER TYPE "+replayTypeSQL(schema, temporary)+" RENAME TO "+catalog.QuoteIdentifier(key.Name)+";\n")
 	if current.Array != 0 {
 		array, ok := s.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(current.Array)})
 		if !ok || array.Namespace() != current.Namespace() {
 			return fmt.Errorf("stuntgres: invalid associated array replay identity")
 		}
 		if model.Names[current.Array].Name != array.Name() {
-			if err := s.replayArrayName(schema, current, array.Name(), &s.installationStatements); err != nil {
+			if err := s.replayArrayName(schema, current, array.Name(), &s.installation.statements); err != nil {
 				return err
 			}
 		}
@@ -119,7 +119,7 @@ func (s *dumpScript) replayInstalledType(schedule *installationSchedule, item re
 	if err := model.Relocate(id, destination, true); err != nil {
 		return err
 	}
-	s.installationStatements = append(s.installationStatements, "ALTER TYPE "+replayTypeSQL(schema, current.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(current.Namespace()).Name())+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
+	s.installation.statements = append(s.installation.statements, "ALTER TYPE "+replayTypeSQL(schema, current.Name())+" SET SCHEMA "+catalog.QuoteIdentifier(s.Catalog.MustNamespace(current.Namespace()).Name())+";\n", "DROP SCHEMA "+catalog.QuoteIdentifier(schema)+";\n")
 	return nil
 }
 
@@ -154,14 +154,14 @@ func (s *dumpScript) parentDDLKind(parent *catalog.Type) (string, error) {
 // array allocation is modeled. The epilogue is emitted at that SAME declaration
 // boundary, never in the earlier installation prefix or as a suffix-only CREATE.
 func (s *dumpScript) ordinaryTypeArrayReplay(oid ids.OID, parent *catalog.Type) error {
-	if creation := s.rangeCreations[oid]; creation != nil && creation.root.SQLType.ID() == parent.SQLType.ID() {
+	if creation := s.types.rangeCreations[oid]; creation != nil && creation.root.SQLType.ID() == parent.SQLType.ID() {
 		return s.completeRangeCreation(oid, creation)
 	}
 	sql, err := s.normalizeArrayInWork(parent, s.Catalog.MustNamespace(parent.Namespace()).Name())
 	if err != nil {
 		return err
 	}
-	s.typeReplayEpilogues[oid] += sql
+	s.types.replayEpilogues[oid] += sql
 	return nil
 }
 
@@ -169,7 +169,7 @@ func (s *dumpScript) normalizeArrayInWork(parent *catalog.Type, originalSchema s
 	if parent.Array == 0 {
 		return "", nil
 	}
-	p := s.installationTypeReplay
+	p := s.types.installationReplay
 	model := p.names
 	id := parent.SQLType.ID()
 	array, ok := s.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(parent.Array)})
@@ -218,7 +218,7 @@ type replayDomain struct {
 }
 
 func (s *dumpScript) createReplayDomain(schema string, key ids.NameKey, statements *[]string) (replayDomain, error) {
-	p := s.installationTypeReplay
+	p := s.types.installationReplay
 	id, err := p.temporaryID()
 	if err != nil {
 		return replayDomain{}, err
@@ -236,7 +236,7 @@ func (s *dumpScript) createReplayDomain(schema string, key ids.NameKey, statemen
 }
 func (s *dumpScript) retireReplayDomain(schema string, d replayDomain, statements *[]string) {
 	*statements = append(*statements, "DROP DOMAIN "+replayTypeSQL(schema, d.name)+";\n")
-	s.installationTypeReplay.names.RetireIdentity(d.id)
+	s.types.installationReplay.names.RetireIdentity(d.id)
 }
 
 func (s *dumpScript) replayArrayName(schema string, parent *catalog.Type, target string, statements *[]string) error {
@@ -244,7 +244,7 @@ func (s *dumpScript) replayArrayName(schema string, parent *catalog.Type, target
 	if err != nil {
 		return err
 	}
-	p := s.installationTypeReplay
+	p := s.types.installationReplay
 	model := p.names
 	id, array := parent.SQLType.ID(), parent.Array
 	if err := p.ctx.Err(); err != nil {

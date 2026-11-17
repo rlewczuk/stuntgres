@@ -21,24 +21,24 @@ import (
 // wins, then an index, a view or extension, and finally a table.
 func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	oid := event.OID
-	if _, emitted := s.extensionMetadata[oid]; emitted {
+	if _, emitted := s.installation.extensionMetadata[oid]; emitted {
 		return nil
 	}
-	if s.rawFloat4 {
+	if s.casts.rawFloat4 {
 		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method != "b" && final.OID == oid {
 			return nil
 		}
-		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" && final.OID == oid && s.rawHelper {
+		if final, ok := s.Catalog.Cast(sqltype.Xid, sqltype.Float4); ok && final.Method == "b" && final.OID == oid && s.casts.rawHelper {
 			if err := w.setOwner("postgres"); err != nil {
 				return err
 			}
 			if err := w.emit("DROP CAST (pg_catalog.xid AS pg_catalog.float4);\n"); err != nil {
 				return err
 			}
-			s.rawHelper = false
+			s.casts.rawHelper = false
 		}
 	}
-	if declaration, exists := s.declarations[oid]; exists {
+	if declaration, exists := s.events.declarations[oid]; exists {
 		r, foreign := s.OriginalCatalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
 		foreign = foreign && r.Foreign != nil
 		if foreign {
@@ -47,7 +47,7 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 		if err := emitDumpStatement(s, w, oid, declaration); err != nil {
 			return err
 		}
-		if foreign && s.attributeSchedules[r.Address()] == nil {
+		if foreign && s.attributes.schedules[r.Address()] == nil {
 			return s.emitLocalAttributeRetirements(w, r)
 		}
 		return nil
@@ -88,7 +88,7 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 // Normalization uses existing privileged SQL owners but never transfers the
 // source object's ownership. Restore the writer's exact authority boundary.
 func (s *dumpScript) emitTypeReplayEpilogue(w *dumpWriter, oid ids.OID) error {
-	sql := s.typeReplayEpilogues[oid]
+	sql := s.types.replayEpilogues[oid]
 	if sql == "" {
 		return nil
 	}
@@ -115,7 +115,7 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 	if err := s.emitRangeCreationPrelude(w, oid); err != nil {
 		return err
 	}
-	declaration.Binding = s.comparisonBindings[castConsumer{Event: dump.Event{OID: oid}}]
+	declaration.Binding = s.casts.comparisonBindings[castConsumer{Event: dump.Event{OID: oid}}]
 	if declaration.PrivilegedCreation {
 		if err := w.emit("SET SESSION AUTHORIZATION DEFAULT;\n"); err != nil {
 			return err
@@ -138,7 +138,7 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 		}
 		return nil
 	}
-	if typ := s.domainNodes[oid]; typ != nil && (typ.SQLType.IsDomain() || typ.SQLType.IsRange()) && declaration.Owner != "postgres" {
+	if typ := s.types.domainNodes[oid]; typ != nil && (typ.SQLType.IsDomain() || typ.SQLType.IsRange()) && declaration.Owner != "postgres" {
 		// Owner metadata does not imply schema CREATE/USAGE. Preserve the
 		// exact fresh-owner pair at the real CREATE coordinates; subsequent
 		// identity normalization still executes under the bootstrap actor.
@@ -155,7 +155,7 @@ func emitDumpStatement(s *dumpScript, w *dumpWriter, oid ids.OID, declaration du
 		if err != nil {
 			return err
 		}
-		if creation := s.rangeCreations[oid]; creation != nil {
+		if creation := s.types.rangeCreations[oid]; creation != nil {
 			qualified = creation.coordinates.RootSQL
 		}
 		kind := "DOMAIN"
@@ -257,7 +257,7 @@ func emitDumpTable(ctx context.Context, s *dumpScript, w *dumpWriter, t table.Du
 	attachAfterCreate := t.Descriptor.OfType != (ids.ObjectAddress{}) && (len(t.Descriptor.ColumnMeta.Dropped) != 0 || len(t.Identities) != 0 || len(t.Descriptor.ColumnMeta.Generations) != 0 || slices.ContainsFunc(t.Columns, func(column catalog.Column) bool { return column.DeclaredDimensions != 0 }))
 	var text string
 	var err error
-	schedule := s.attributeSchedules[t.Descriptor.Address()]
+	schedule := s.attributes.schedules[t.Descriptor.Address()]
 	if schedule != nil {
 		text, err = s.stagedTableCreateSQL(ctx, &t, schedule.creates[t.Descriptor.Address()])
 	} else {
@@ -309,7 +309,7 @@ func emitTableCompletion(ctx context.Context, s *dumpScript, w *dumpWriter, t ta
 	}
 	if err := t.EmitInheritedDefaults(ctx, s.OriginalCatalog, s.DeferDefaults, func(attribute int32, sql string) error {
 		site := castConsumer{Event: dump.Event{OID: t.Descriptor.Address().ObjectID}, Attribute: attribute}
-		if s.attributeSchedules[t.Descriptor.Address()] != nil {
+		if s.attributes.schedules[t.Descriptor.Address()] != nil {
 			site.Event.Phase = dump.AttributeCompletion
 		}
 		return s.emitBound(w, site, sql)
@@ -462,11 +462,11 @@ func dumpTableCreateSQL(ctx context.Context, s *dumpScript, t *table.DumpRelatio
 		emitRetiredBefore := func(until int32) {
 			for ; nextAttribute < until; nextAttribute++ {
 				slot := attributeSlot{t.Descriptor.Address(), nextAttribute}
-				name := s.attributeHistory.names[slot]
+				name := s.attributes.history.names[slot]
 				if name == "" {
 					continue
 				}
-				if _, inherited := s.attributeHistory.origins[slot]; inherited && (t.Descriptor.Membership == nil || !partition.DumpNeedsAttach(s.Catalog, t.Descriptor)) {
+				if _, inherited := s.attributes.history.origins[slot]; inherited && (t.Descriptor.Membership == nil || !partition.DumpNeedsAttach(s.Catalog, t.Descriptor)) {
 					continue
 				}
 				if localElements > 0 {

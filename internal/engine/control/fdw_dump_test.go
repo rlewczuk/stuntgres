@@ -307,7 +307,7 @@ func TestFDWDumpDefinitions(t *testing.T) {
 		t.Fatal("foreign retired STORAGE lost or unsupported compression emitted", policies.String())
 	}
 	policies.Reset()
-	script.deferredColumnStorage = map[ids.ObjectAddress]bool{relation.Address(): true}
+	script.attributes.deferredColumnStorage = map[ids.ObjectAddress]bool{relation.Address(): true}
 	if err := emitDumpDeferredColumnStorage(context.Background(), script, writer); err != nil {
 		t.Fatal(err)
 	}
@@ -315,8 +315,8 @@ func TestFDWDumpDefinitions(t *testing.T) {
 		t.Fatal("deferred foreign metadata omitted or gained compression", policies.String())
 	}
 	ordinary := &catalog.Relation{ObjectAddress: fdwUnitAddress(ids.RelationClassID, 93002), ObjectNamespace: ns.Address(), ObjectName: "ordinary", ObjectRevision: 1, Owner: source.Bootstrap, RelationKind: catalog.TableRelation, Columns: []catalog.Column{{Name: "note", Usage: text.Usage(), Nullable: true}}, Attributes: []int32{1}, ColumnMeta: catalog.ColumnMetadata{HighWater: 1, Storage: map[int32]catalog.ColumnStorage{1: {Compression: "p"}}}}
-	script.attributeHistory.relations = append(script.attributeHistory.relations, ordinary)
-	script.deferredColumnStorage[ordinary.Address()] = true
+	script.attributes.history.relations = append(script.attributes.history.relations, ordinary)
+	script.attributes.deferredColumnStorage[ordinary.Address()] = true
 	policies.Reset()
 	if err := emitDumpDeferredColumnStorage(context.Background(), script, writer); err != nil {
 		t.Fatal(err)

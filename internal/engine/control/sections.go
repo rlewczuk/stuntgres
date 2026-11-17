@@ -115,25 +115,25 @@ func emitDumpSchemas(_ context.Context, s *dumpScript, w *dumpWriter) error {
 }
 
 func emitDumpConversionSchemas(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpLines(w, s.conversionSchemas)
+	return emitDumpLines(w, s.seeds.conversionSchemas)
 }
 
 func emitDumpCollationSeeds(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpLines(w, s.seedStatements)
+	return emitDumpLines(w, s.seeds.statements)
 }
 
 func emitDumpConversionSeeds(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpLines(w, s.conversionSeeds)
+	return emitDumpLines(w, s.seeds.conversionSeeds)
 }
 
 func emitDumpOperatorFamilySeeds(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	if len(s.familySeeds) == 0 {
+	if len(s.seeds.familySeeds) == 0 {
 		return nil
 	}
 	if err := w.setOwner("postgres"); err != nil {
 		return err
 	}
-	return emitDumpLines(w, s.familySeeds)
+	return emitDumpLines(w, s.seeds.familySeeds)
 }
 
 func emitDumpSchemaComments(_ context.Context, s *dumpScript, w *dumpWriter) error {
@@ -151,11 +151,11 @@ func emitDumpSchemaComments(_ context.Context, s *dumpScript, w *dumpWriter) err
 }
 
 func emitDumpSequenceCreation(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpLines(w, s.sequenceCreation)
+	return emitDumpLines(w, s.sequences.creation)
 }
 
 func emitDumpTypeStatements(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, statements := range [2][]dump.Statement{s.collationStatements, s.conversionStatements} {
+	for _, statements := range [2][]dump.Statement{s.seeds.collationStatements, s.seeds.conversionStatements} {
 		for _, declaration := range statements {
 			if err := w.setOwner(declaration.Owner); err != nil {
 				return err
@@ -215,7 +215,7 @@ func emitDumpIndexOptions(ctx context.Context, s *dumpScript, w *dumpWriter) err
 }
 
 func emitDumpSequenceCompletion(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpLines(w, s.sequenceCompletion)
+	return emitDumpLines(w, s.sequences.completion)
 }
 
 func emitDumpMaterializedSnapshots(ctx context.Context, s *dumpScript, w *dumpWriter) error {
@@ -234,23 +234,23 @@ func emitDumpMaterializedSnapshots(ctx context.Context, s *dumpScript, w *dumpWr
 }
 
 func emitDumpPolicies(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.policyGroups)
+	return emitDumpGroups(s.Catalog, w, s.storedGroups.policies)
 }
 
 func emitDumpRowSecurity(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.securityGroups)
+	return emitDumpGroups(s.Catalog, w, s.storedGroups.security)
 }
 
 // emitDumpRules writes user rules post-data: importing ordinary INSERT rows
 // must not rewrite fixture data before every relation and original stored
 // row exists.
 func emitDumpRules(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.ruleGroups)
+	return emitDumpGroups(s.Catalog, w, s.storedGroups.rules)
 }
 
 // Trigger definitions follow saved data so Restore never transforms rows twice.
 func emitDumpTriggers(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	return emitDumpGroups(s.Catalog, w, s.triggerGroups)
+	return emitDumpGroups(s.Catalog, w, s.storedGroups.triggers)
 }
 
 func emitDumpForeignDefaults(_ context.Context, s *dumpScript, w *dumpWriter) error {
@@ -268,8 +268,8 @@ func emitDumpForeignDefaults(_ context.Context, s *dumpScript, w *dumpWriter) er
 	// The authentic final rows remain ordinary CREATE CAST declarations,
 	// ordered by their original dependency graph, exactly once after the
 	// last historical foreign DEFAULT window.
-	for _, event := range s.eventOrder {
-		if event.Phase == dump.Declaration && s.lateForeignCasts[event.OID] {
+	for _, event := range s.events.order {
+		if event.Phase == dump.Declaration && s.casts.lateForeign[event.OID] {
 			if err := emitDumpDeclaration(w.ctx, s, w, event); err != nil {
 				return err
 			}
@@ -289,7 +289,7 @@ func emitDumpForeignDefaults(_ context.Context, s *dumpScript, w *dumpWriter) er
 // authenticated administrator, not as replay comments.
 func emitDumpAttributeRanks(_ context.Context, s *dumpScript, w *dumpWriter) error {
 	rankAuthority := false
-	for _, event := range s.eventOrder {
+	for _, event := range s.events.order {
 		index, exists := s.TableIndices[event.OID]
 		if event.Phase != dump.Declaration || !exists {
 			continue
@@ -341,7 +341,7 @@ func emitDumpGroups(view catalog.Read, w *dumpWriter, groups []dump.Group) error
 }
 
 func emitDumpRawCodecCompletion(_ context.Context, s *dumpScript, w *dumpWriter) error {
-	if !s.rawFloat4 || !s.rawHelper {
+	if !s.casts.rawFloat4 || !s.casts.rawHelper {
 		return nil
 	}
 	final, exists := s.Catalog.Cast(sqltype.Xid, sqltype.Float4)
@@ -352,7 +352,7 @@ func emitDumpRawCodecCompletion(_ context.Context, s *dumpScript, w *dumpWriter)
 		return err
 	}
 	if exists && final.Method != "b" {
-		return w.emit(s.declarations[final.OID].SQL)
+		return w.emit(s.events.declarations[final.OID].SQL)
 	}
 	return nil
 }

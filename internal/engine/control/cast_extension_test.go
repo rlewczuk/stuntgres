@@ -31,7 +31,7 @@ func TestCastExtensionReplayOwnership(t *testing.T) {
 	if oid, err := predecessor(view, cast.Address(), ids.ObjectAddress{}); err != nil || oid != cast.OID {
 		t.Fatal("ordinary cast member must depend on its actual SQL creator", oid, err)
 	}
-	s := &dumpScript{Capture: &Capture{Catalog: view, Graph: make(dump.Graph)}, declarations: make(map[ids.OID]dump.Statement)}
+	s := &dumpScript{Capture: &Capture{Catalog: view, Graph: make(dump.Graph)}, events: dumpEvents{declarations: make(map[ids.OID]dump.Statement)}}
 	if err := s.castEvents(); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestCastExtensionReplayOwnership(t *testing.T) {
 	if err := s.castDeclarations(); err != nil {
 		t.Fatal(err)
 	}
-	if _, exists := s.declarations[cast.OID]; !exists {
+	if _, exists := s.events.declarations[cast.OID]; !exists {
 		t.Fatal("ordinary cast membership suppressed CREATE CAST")
 	}
 	// Consumer recipes contain semantics, not a duplicated membership assertion.

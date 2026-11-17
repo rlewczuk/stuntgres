@@ -35,7 +35,7 @@ func (s *dumpScript) sourceAttributeShape(r *catalog.Relation) bool {
 		if i := r.IndexForAttribute(n); i >= 0 {
 			return "n:" + r.Columns[i].Name
 		}
-		return "h:" + s.attributeHistory.names[attributeSlot{r.Address(), n}]
+		return "h:" + s.attributes.history.names[attributeSlot{r.Address(), n}]
 	}
 	if r.Inheritance != nil {
 		for _, edge := range r.Inheritance.Parents {
@@ -45,7 +45,7 @@ func (s *dumpScript) sourceAttributeShape(r *catalog.Relation) bool {
 					appendUnique(identity(parent, number))
 					continue
 				}
-				for slot, origin := range s.attributeHistory.origins {
+				for slot, origin := range s.attributes.history.origins {
 					if slot.Relation == r.Address() && origin == (attributeSlot{parent.Address(), number}) {
 						appendUnique(identity(parent, number))
 					}
@@ -69,11 +69,11 @@ func (s *dumpScript) sourceAttributeShape(r *catalog.Relation) bool {
 	}
 	// One source-shaped terminal root event can batch only closures that need
 	// the same child-constructor frontier. Other histories use action events.
-	for source, participants := range s.attributeHistory.shared {
+	for source, participants := range s.attributes.history.shared {
 		if source.Relation != r.Address() {
 			continue
 		}
-		for other, others := range s.attributeHistory.shared {
+		for other, others := range s.attributes.history.shared {
 			if other.Relation != r.Address() {
 				continue
 			}
@@ -90,10 +90,10 @@ func (s *dumpScript) sourceAttributeShape(r *catalog.Relation) bool {
 }
 
 func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
-	s.attributeSchedules = make(map[ids.ObjectAddress]*attributeSchedule)
-	s.deferredColumnStorage = make(map[ids.ObjectAddress]bool)
-	byAddress := make(map[ids.ObjectAddress]*catalog.Relation, len(s.attributeHistory.relations))
-	ordered := s.attributeHistory.relations
+	s.attributes.schedules = make(map[ids.ObjectAddress]*attributeSchedule)
+	s.attributes.deferredColumnStorage = make(map[ids.ObjectAddress]bool)
+	byAddress := make(map[ids.ObjectAddress]*catalog.Relation, len(s.attributes.history.relations))
+	ordered := s.attributes.history.relations
 	for _, r := range ordered {
 		byAddress[r.Address()] = r
 	}
@@ -130,7 +130,7 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 		// policies: final ONLY changes may have made their parents incompatible.
 		if len(component) > 1 {
 			for _, r := range component {
-				s.deferredColumnStorage[r.Address()] = true
+				s.attributes.deferredColumnStorage[r.Address()] = true
 			}
 		}
 		staged := false
@@ -151,7 +151,7 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 			plan.models[model.Address()] = model
 		}
 		for slot, group := range simulation.Groups {
-			s.attributeHistory.names[slot] = s.attributeHistory.names[group]
+			s.attributes.history.names[slot] = s.attributes.history.names[group]
 		}
 		for i, op := range simulation.Operations {
 			event := attributeOperationEvent(op, i)
@@ -168,7 +168,7 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 			plan.ready = event
 		}
 		for _, r := range component {
-			s.attributeSchedules[r.Address()] = plan
+			s.attributes.schedules[r.Address()] = plan
 		}
 	}
 	return nil
@@ -178,11 +178,11 @@ func (s *dumpScript) prepareAttributeSchedules(ctx context.Context) error {
 // new edges are genuine constructor/provider/consumer edges, never inferred
 // from the later stable declaration order.
 func (s *dumpScript) installAttributeScheduleGraph() {
-	if len(s.attributeSchedules) == 0 {
+	if len(s.attributes.schedules) == 0 {
 		return
 	}
 	plans := make(map[*attributeSchedule]bool)
-	for _, plan := range s.attributeSchedules {
+	for _, plan := range s.attributes.schedules {
 		plans[plan] = true
 	}
 	for plan := range plans {
@@ -191,7 +191,7 @@ func (s *dumpScript) installAttributeScheduleGraph() {
 			event := dump.Event{OID: r.Address().ObjectID}
 			for _, pred := range s.Graph[event] {
 				address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pred.OID}
-				if s.attributeSchedules[address] != plan {
+				if s.attributes.schedules[address] != plan {
 					dependencies[r.Address()] = append(dependencies[r.Address()], pred)
 				}
 			}
@@ -201,11 +201,11 @@ func (s *dumpScript) installAttributeScheduleGraph() {
 		// empty shell. Completion repairs can themselves depend on those users.
 		for event, pred := range s.Graph {
 			address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID}
-			if event.Phase == dump.Declaration && s.attributeSchedules[address] == plan {
+			if event.Phase == dump.Declaration && s.attributes.schedules[address] == plan {
 				continue
 			}
 			for i, p := range pred {
-				if p.Phase == dump.Declaration && s.attributeSchedules[ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: p.OID}] == plan {
+				if p.Phase == dump.Declaration && s.attributes.schedules[ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: p.OID}] == plan {
 					pred[i] = plan.ready
 				}
 			}
@@ -250,7 +250,7 @@ func (s *dumpScript) installAttributeScheduleGraph() {
 }
 
 func (s *dumpScript) finishAttributeScheduleGraph() {
-	for address, plan := range s.attributeSchedules {
+	for address, plan := range s.attributes.schedules {
 		completion := dump.Event{OID: address.ObjectID, Phase: dump.AttributeCompletion}
 		for _, phase := range []dump.Phase{dump.Rows, dump.TableCompletion, dump.Defaults, dump.InheritanceRecipes, dump.InheritanceChecks, dump.InvalidConstraints} {
 			event := dump.Event{OID: address.ObjectID, Phase: phase}
@@ -290,18 +290,18 @@ func (s *dumpScript) stagedTableCreateSQL(ctx context.Context, t *table.DumpRela
 				return "", err
 			}
 		} else {
-			line.WriteString(catalog.QuoteIdentifier(s.attributeHistory.names[attributeSlot{t.Descriptor.Address(), number}]) + " " + s.retiredAttributeType(t.Descriptor, number))
+			line.WriteString(catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{t.Descriptor.Address(), number}]) + " " + s.retiredAttributeType(t.Descriptor, number))
 		}
 	}
 	line.WriteString(")")
-	model := s.attributeSchedules[op.Relation].models[op.Relation]
+	model := s.attributes.schedules[op.Relation].models[op.Relation]
 	if model.Inheritance != nil && len(model.Inheritance.Parents) != 0 {
 		line.WriteString(" INHERITS (")
 		for i, edge := range model.Inheritance.Parents {
 			if i != 0 {
 				line.WriteString(", ")
 			}
-			parent := s.attributeSchedules[op.Relation].models[edge.Relation]
+			parent := s.attributes.schedules[op.Relation].models[edge.Relation]
 			line.WriteString(catalog.QuoteIdentifier(s.OriginalCatalog.Get(parent.Namespace()).Name()) + "." + catalog.QuoteIdentifier(parent.Name()))
 		}
 		line.WriteString(")")
@@ -316,7 +316,7 @@ func (s *dumpScript) stagedTableCreateSQL(ctx context.Context, t *table.DumpRela
 
 func emitDumpAttributeConstruction(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID}
-	plan := s.attributeSchedules[address]
+	plan := s.attributes.schedules[address]
 	op := plan.events[event]
 	if op.Relation.SubID != 0 || op.Kind == 'n' || op.Kind == 'x' {
 		return s.emitHelperOperation(ctx, w, plan, op, event)
@@ -330,7 +330,7 @@ func emitDumpAttributeConstruction(ctx context.Context, s *dumpScript, w *dumpWr
 			return err
 		}
 	} else {
-		line.WriteString(catalog.QuoteIdentifier(s.attributeHistory.names[attributeSlot{op.Relation, op.Number}]) + " " + s.retiredAttributeType(t.Descriptor, op.Number))
+		line.WriteString(catalog.QuoteIdentifier(s.attributes.history.names[attributeSlot{op.Relation, op.Number}]) + " " + s.retiredAttributeType(t.Descriptor, op.Number))
 	}
 	line.WriteString(";\n")
 	return s.emitBound(w, castConsumer{Event: event}, line.String())
@@ -356,7 +356,7 @@ func (s *dumpScript) attributeConsumer(site castConsumer, attribute int32, check
 		return site
 	}
 	address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: site.Event.OID}
-	plan := s.attributeSchedules[address]
+	plan := s.attributes.schedules[address]
 	if plan == nil {
 		return site
 	}

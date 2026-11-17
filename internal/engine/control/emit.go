@@ -105,8 +105,8 @@ var dumpPhaseEmitters = [...]dumpPhaseEmitter{
 
 // emitDumpEvents writes every ordered event through its phase's entry.
 func emitDumpEvents(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	for _, event := range s.eventOrder {
-		if event.Phase == dump.Declaration && s.lateForeignCasts[event.OID] {
+	for _, event := range s.events.order {
+		if event.Phase == dump.Declaration && s.casts.lateForeign[event.OID] {
 			continue
 		}
 		if err := s.openCastWindow(w, castConsumer{Event: event}); err != nil {
@@ -127,7 +127,7 @@ func emitDumpEvents(ctx context.Context, s *dumpScript, w *dumpWriter) error {
 			if err := emitDumpProviderEvent(s, w, event.OID); err != nil {
 				return err
 			}
-			if err := emitObjectACLStatements(ctx, w, s.typeACLStatements[event.OID]); err != nil {
+			if err := emitObjectACLStatements(ctx, w, s.acls.types[event.OID]); err != nil {
 				return err
 			}
 		}
@@ -187,7 +187,7 @@ func emitDumpTableAttachment(ctx context.Context, s *dumpScript, w *dumpWriter, 
 }
 
 func emitDumpInvalidIndex(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	item := s.invalidReplay[event.OID]
+	item := s.events.invalidReplay[event.OID]
 	if event.Phase == dump.InvalidIndexCompletion && item.Fresh != nil {
 		if err := emitFreshExclusionCompletion(s, w, item, item.Fresh); err != nil {
 			return err
@@ -342,9 +342,9 @@ func emitDumpRetiredConstraints(_ context.Context, s *dumpScript, w *dumpWriter,
 }
 
 func emitDumpDomainChecks(ctx context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	domain := s.domainNodes[event.OID]
+	domain := s.types.domainNodes[event.OID]
 	for _, check := range domain.DomainChecks {
-		if !check.NotValid && !s.deferredDomainChecks[event.OID][check.Name] {
+		if !check.NotValid && !s.casts.deferredDomainChecks[event.OID][check.Name] {
 			continue
 		}
 		text, err := typedef.DomainCheckDumpStatement(ctx, Presenter{}, s.Catalog, domain, check)
@@ -363,5 +363,5 @@ func emitDumpDomainChecks(ctx context.Context, s *dumpScript, w *dumpWriter, eve
 }
 
 func emitDumpOperatorLinks(_ context.Context, s *dumpScript, w *dumpWriter, event dump.Event) error {
-	return w.emit(s.operatorLinks[event.OID])
+	return w.emit(s.seeds.operatorLinks[event.OID])
 }

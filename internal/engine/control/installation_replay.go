@@ -117,8 +117,8 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.extensionMetadata = make(map[ids.OID]string)
-	s.installationTypeReplay = newInstallationTypeReplay(s.Catalog, ctx)
+	s.installation.extensionMetadata = make(map[ids.OID]string)
+	s.types.installationReplay = newInstallationTypeReplay(s.Catalog, ctx)
 	installedProviders := map[string]bool{"plpgsql": true}
 	seededPresent := false
 	for _, item := range items {
@@ -128,7 +128,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		}
 	}
 	if !seededPresent && s.Catalog.CatalogOwner().Extensions["plpgsql"] == extension.StockPLpgSQL {
-		s.installationStatements = append(s.installationStatements, "DROP EXTENSION plpgsql;\n")
+		s.installation.statements = append(s.installation.statements, "DROP EXTENSION plpgsql;\n")
 		installedProviders["plpgsql"] = false
 	}
 	var authority []string
@@ -174,19 +174,19 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		recipe := item.recipe
 		seeded := recipe.Provider == "plpgsql"
 		if seeded && s.unchangedSeedInstallation(item) {
-			s.extensionMetadata[item.ext.Address().ObjectID] = ""
+			s.installation.extensionMetadata[item.ext.Address().ObjectID] = ""
 			baselineComment := ""
 			if control := recipe.Implementation.Control(); control.Comment != nil {
 				baselineComment = *control.Comment
 			}
 			if item.ext.Comment != baselineComment {
-				s.installationMetadata = append(s.installationMetadata, extensionCommentSQL(item.ext))
+				s.installation.metadata = append(s.installation.metadata, extensionCommentSQL(item.ext))
 			}
-			if s.preservedSeedMembership == nil {
-				s.preservedSeedMembership = make(map[ids.ObjectAddress]ids.ObjectAddress)
+			if s.installation.preservedSeedMembership == nil {
+				s.installation.preservedSeedMembership = make(map[ids.ObjectAddress]ids.ObjectAddress)
 			}
 			for _, address := range item.ext.Members {
-				s.preservedSeedMembership[address] = item.ext.Address()
+				s.installation.preservedSeedMembership[address] = item.ext.Address()
 			}
 			schedule.finish(index)
 			return nil
@@ -215,7 +215,7 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			s.installationStatements = append(s.installationStatements, "ALTER EXTENSION "+extName+" DROP "+sql+";\n")
+			s.installation.statements = append(s.installation.statements, "ALTER EXTENSION "+extName+" DROP "+sql+";\n")
 			detached[d.Address()] = true
 			if typ, ok := d.(*catalog.Type); ok && typ.Array != 0 {
 				detached[ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(typ.Array)}] = true
@@ -257,13 +257,13 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			}
 			reserved[name], reserved["_"+name] = true, true
 			typeNames[d.Address()] = name
-			s.installationStatements = append(s.installationStatements, "ALTER TYPE "+catalog.QuoteIdentifier(item.schema)+"."+catalog.QuoteIdentifier(d.Name())+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
+			s.installation.statements = append(s.installation.statements, "ALTER TYPE "+catalog.QuoteIdentifier(item.schema)+"."+catalog.QuoteIdentifier(d.Name())+" RENAME TO "+catalog.QuoteIdentifier(name)+";\n")
 		}
 		// A retired prerequisite releases canonical keys now. Its one final
 		// descriptor placement runs only after all genuine producers finish.
 		headerRetired := false
 		if deferPlacement {
-			s.installationStatements = append(s.installationStatements, "DROP EXTENSION "+extName+";\n")
+			s.installation.statements = append(s.installation.statements, "DROP EXTENSION "+extName+";\n")
 			installedProviders[recipe.Provider] = false
 			schedule.completed[index] = true
 			delete(schedule.active, recipe.Provider)
@@ -294,30 +294,30 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.installationStatements = append(s.installationStatements, templateStatements...)
+	s.installation.statements = append(s.installation.statements, templateStatements...)
 	statements, err := planProviderReplay(dictionaries)
 	if err != nil {
 		return err
 	}
-	s.installationStatements = append(s.installationStatements, statements...)
+	s.installation.statements = append(s.installation.statements, statements...)
 	schedule.retireTemporary()
 	schedule.retireSchemas()
-	s.installationStatements = append(s.installationStatements, authority...)
-	s.membershipStatements, err = s.finalMembershipReplay()
+	s.installation.statements = append(s.installation.statements, authority...)
+	s.installation.membershipStatements, err = s.finalMembershipReplay()
 	return err
 }
 
 func emitDumpInstallationCompletion(ctx context.Context, s *dumpScript, w *dumpWriter) error {
-	if len(s.installationMetadata) == 0 {
+	if len(s.installation.metadata) == 0 {
 		return nil
 	}
 	if err := w.setOwner("postgres"); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.membershipStatements); err != nil {
+	if err := emitDumpLines(w, s.installation.membershipStatements); err != nil {
 		return err
 	}
-	if err := emitDumpLines(w, s.installationMetadata); err != nil {
+	if err := emitDumpLines(w, s.installation.metadata); err != nil {
 		return err
 	}
 	return ctx.Err()

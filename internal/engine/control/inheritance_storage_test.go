@@ -41,10 +41,10 @@ func TestInheritanceColumnStorageSchedule(t *testing.T) {
 	if err := script.prepareAttributeSchedules(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(script.attributeSchedules) != 0 {
+	if len(script.attributes.schedules) != 0 {
 		t.Fatal("source-shaped component forced shape scheduling")
 	}
-	if !script.deferredColumnStorage[parent.Address()] || !script.deferredColumnStorage[child.Address()] || script.deferredColumnStorage[unrelated.Address()] {
+	if !script.attributes.deferredColumnStorage[parent.Address()] || !script.attributes.deferredColumnStorage[child.Address()] || script.attributes.deferredColumnStorage[unrelated.Address()] {
 		t.Fatal("ordinary component membership lost or widened")
 	}
 	var out bytes.Buffer

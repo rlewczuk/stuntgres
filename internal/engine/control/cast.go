@@ -45,7 +45,7 @@ func (s *dumpScript) castDeclarations() error {
 		if err != nil {
 			return err
 		}
-		s.declarations[d.OID] = statement
+		s.events.declarations[d.OID] = statement
 	}
 	return nil
 }

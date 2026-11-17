@@ -142,7 +142,7 @@ func (s *dumpScript) visitBindingConsumers(visit func(castConsumer, authorizatio
 			}
 			for _, check := range d.DomainChecks {
 				site := castConsumer{Event: event}
-				if check.NotValid || s.deferredDomainChecks[event.OID][check.Name] {
+				if check.NotValid || s.casts.deferredDomainChecks[event.OID][check.Name] {
 					site.Event.Phase = dump.DomainChecks
 					site.Check = check.Name
 				}
@@ -209,16 +209,16 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 		if err := checkComparisonNamespace(ctx, s.Catalog, s.DomainRoles, owner, namespace); err != nil {
 			return err
 		}
-		if old := s.comparisonBindings[site]; old != nil {
+		if old := s.casts.comparisonBindings[site]; old != nil {
 			if old.CubeNamespace != namespace {
 				return InvalidComparisonContext()
 			}
 			return nil
 		}
-		if s.comparisonBindings == nil {
-			s.comparisonBindings = make(map[castConsumer]*dump.DefinitionBinding)
+		if s.casts.comparisonBindings == nil {
+			s.casts.comparisonBindings = make(map[castConsumer]*dump.DefinitionBinding)
 		}
-		s.comparisonBindings[site] = &dump.DefinitionBinding{CubeNamespace: namespace}
+		s.casts.comparisonBindings[site] = &dump.DefinitionBinding{CubeNamespace: namespace}
 		oid, err := predecessor(s.Catalog, namespace, ids.ObjectAddress{})
 		if err != nil {
 			return err
@@ -231,7 +231,7 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, groups := range [][]dump.Group{s.policyGroups, s.ruleGroups} {
+	for _, groups := range [][]dump.Group{s.storedGroups.policies, s.storedGroups.rules} {
 		for _, group := range groups {
 			if group.Binding == nil {
 				continue
@@ -249,5 +249,5 @@ func (s *dumpScript) prepareComparisonBindings(ctx context.Context) error {
 }
 
 func (s *dumpScript) emitBound(w *dumpWriter, site castConsumer, sql string) error {
-	return w.emitDefinition(s.Catalog, dump.Statement{SQL: sql, Binding: s.comparisonBindings[site]})
+	return w.emitDefinition(s.Catalog, dump.Statement{SQL: sql, Binding: s.casts.comparisonBindings[site]})
 }
