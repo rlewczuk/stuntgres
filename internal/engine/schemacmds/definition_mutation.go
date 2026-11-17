@@ -26,6 +26,47 @@ func acquireCollationCatalog(s *core.StatementScope, base catalog.Read) error {
 	return s.AcquireCatalogResource(lock.Resource{ObjectRef: ref}, lock.ShareRowExclusive)
 }
 
+// definitionMutation says how admitDefinitionMutation treats a schema
+// statement after its first staging.
+type definitionMutation uint8
+
+const (
+	// definitionUnadmitted: the first stage is final; nothing is locked or
+	// staged again.
+	definitionUnadmitted definitionMutation = iota
+	// definitionReplaced: the definitions the stage replaces or removes are
+	// locked, and the statement is staged again when authority moved meanwhile.
+	definitionReplaced
+	// definitionAltered: as definitionReplaced, and the definitions the
+	// statement resolved as its targets are locked and must keep their names.
+	definitionAltered
+)
+
+// definitionMutationOf classifies stmt for admitDefinitionMutation. Every
+// statement type that is admitted again is listed here once.
+func definitionMutationOf(stmt parser.Statement) definitionMutation {
+	switch s := stmt.(type) {
+	case *parser.Subscription:
+		if s.Action != "create" && s.Action != "drop" {
+			return definitionAltered
+		}
+		return definitionReplaced
+	case *parser.Publication:
+		if s.Action != parser.PublicationActionCreate && s.Action != parser.PublicationActionDrop {
+			return definitionAltered
+		}
+		return definitionReplaced
+	case *parser.AlterLanguage, *parser.AlterParser, *parser.AlterTemplate, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema,
+		*parser.AlterCollation, *parser.AlterConversion, *parser.AlterDictionary, *parser.AlterConfiguration, *parser.AlterEventTrigger:
+		return definitionAltered
+	case *parser.CreateLanguage, *parser.DropLanguage, *parser.CreateTransform, *parser.DropTransform, *parser.DropStatistics, *parser.DropParser,
+		*parser.DropTemplate, *parser.DropConfiguration, *parser.DropDictionary, *parser.DropCollation, *parser.DropConversion, *parser.DropCast,
+		*parser.DropRoutine, *parser.CreateFunction, *parser.DropEventTrigger:
+		return definitionReplaced
+	}
+	return definitionUnadmitted
+}
+
 // Capture stages are effect-free catalog candidates. Hold their original object
 // identities before dependency discovery, then construct at most one final stage
 // from current authority. This is admission recapture, not a command retry.
@@ -33,27 +74,11 @@ func admitDefinitionMutation(s *core.StatementScope, stage *core.CatalogStage, s
 	if stage == nil || stage.Owner != s.Engine() || stage.Base.Domain() != s.Engine().Catalog.Domain || stage.Base.Epoch() != s.TxRef.Epoch() {
 		return stage, ids.ErrCatalogReplaced
 	}
-	alter := false
-	switch stmt.(type) {
-	case *parser.Subscription:
-		alter = stmt.(*parser.Subscription).Action != "create" && stmt.(*parser.Subscription).Action != "drop"
-	case *parser.Publication:
-		alter = stmt.(*parser.Publication).Action != parser.PublicationActionCreate && stmt.(*parser.Publication).Action != parser.PublicationActionDrop
-	case *parser.AlterLanguage, *parser.AlterParser, *parser.AlterTemplate, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema, *parser.AlterCollation, *parser.AlterConversion, *parser.AlterDictionary, *parser.AlterConfiguration, *parser.AlterEventTrigger:
-		alter = true
-	}
-	switch stmt.(type) {
-	case *parser.Subscription, *parser.Publication:
-	case *parser.CreateLanguage, *parser.AlterLanguage, *parser.DropLanguage:
-	case *parser.CreateTransform, *parser.DropTransform:
-	case *parser.DropStatistics, *parser.AlterStatisticsTarget, *parser.AlterStatisticsRename, *parser.AlterStatisticsSchema:
-	case *parser.AlterParser, *parser.DropParser:
-	case *parser.AlterTemplate, *parser.DropTemplate, *parser.AlterConfiguration, *parser.DropConfiguration, *parser.AlterDictionary, *parser.DropDictionary, *parser.AlterCollation, *parser.DropCollation,
-		*parser.AlterConversion, *parser.DropConversion, *parser.DropCast, *parser.DropRoutine,
-		*parser.CreateFunction, *parser.AlterEventTrigger, *parser.DropEventTrigger:
-	default:
+	mutation := definitionMutationOf(stmt)
+	if mutation == definitionUnadmitted {
 		return stage, nil
 	}
+	alter := mutation == definitionAltered
 	var scratch [8]ids.ObjectAddress
 	addresses := scratch[:0]
 	var relations []ids.ObjectAddress
