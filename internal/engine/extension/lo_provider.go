@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -32,7 +31,7 @@ func (p *loProvider) Stage(stage Stage, ext *catalog.Extension, owner authorizat
 	if err != nil {
 		return err
 	}
-	if !available || typedef.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, "lo") {
+	if !available || catalog.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, "lo") {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: `type "lo" already exists`, Context: "SQL statement \"CREATE DOMAIN lo AS pg_catalog.oid\"\nextension script file \"lo--1.1.sql\", near line 10"}
 	}
 	oid, err := stage.AllocateOID()

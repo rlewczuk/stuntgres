@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -18,7 +17,7 @@ func (p *hstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	if err != nil {
 		return err
 	}
-	if !available || typedef.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, "hstore") {
+	if !available || catalog.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, "hstore") {
 		return sqlstate.New("42710", `type "hstore" already exists`)
 	}
 	ext.Members = make([]ids.ObjectAddress, HstoreMemberCount)

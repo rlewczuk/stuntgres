@@ -8,7 +8,6 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -83,7 +82,7 @@ func (*earthdistanceProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 	if err != nil {
 		return err
 	}
-	if !available || typedef.RelationTypeNameOccupied(stage.CurrentRead(), ext.TargetNamespace, "earth") {
+	if !available || catalog.RelationTypeNameOccupied(stage.CurrentRead(), ext.TargetNamespace, "earth") {
 		q := catalog.DependencyIdentifier(ns)
 		context := "SQL statement \"CREATE DOMAIN earth AS public.cube\n  CONSTRAINT not_point CHECK(public.cube_is_point(VALUE))\n  CONSTRAINT not_3d CHECK(public.cube_dim(VALUE) <= 3)\n  CONSTRAINT on_surface CHECK(abs(public.cube_distance(VALUE, '(0)'::public.cube) /\n  earth() - '1'::float8) < '10e-7'::float8)\"\nextension script file \"earthdistance--1.1.sql\", near line 30"
 		context = strings.ReplaceAll(context, "public.", q+".")

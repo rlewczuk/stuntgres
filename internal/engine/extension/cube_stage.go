@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -19,7 +18,7 @@ func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 	if err != nil {
 		return err
 	}
-	if !available || typedef.RelationTypeNameOccupied(stage.CurrentRead(), ext.TargetNamespace, "cube") {
+	if !available || catalog.RelationTypeNameOccupied(stage.CurrentRead(), ext.TargetNamespace, "cube") {
 		return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: `type "cube" already exists`, Context: CubeTypeContext}
 	}
 	ext.Members = make([]ids.ObjectAddress, CubeMemberCount)

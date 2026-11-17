@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -31,7 +30,7 @@ func (p *ltreeProvider) Stage(stage Stage, ext *catalog.Extension, owner authori
 		if err != nil {
 			return err
 		}
-		if !available || typedef.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, recipe.name) {
+		if !available || catalog.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, recipe.name) {
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`type "%s" already exists`, recipe.name), Context: ltreeTypeContext(recipe.name)}
 		}
 		ns := stage.Read().Get(ext.TargetNamespace).Name()

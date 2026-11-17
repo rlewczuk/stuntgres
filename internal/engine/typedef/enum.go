@@ -37,7 +37,7 @@ func StageCreateEnumLocked(h StageHost, auth ddl.Authority, s *parser.CreateEnum
 	if err != nil {
 		return err
 	}
-	if !available || RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
+	if !available || catalog.RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
 		return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 	}
 	oid, err := h.AllocateOID()

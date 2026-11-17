@@ -133,7 +133,7 @@ func stageTypeIdentity(h StageHost, auth ddl.Authority, source parser.ObjectName
 		if err != nil {
 			return err
 		}
-		if !available || RelationTypeNameOccupied(h.StageRead(), namespace, name) {
+		if !available || catalog.RelationTypeNameOccupied(h.StageRead(), namespace, name) {
 			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 		}
 	}
@@ -158,7 +158,7 @@ func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.
 		return fmt.Errorf("stuntgres: invalid type companion array")
 	}
 	if moving {
-		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: old.Name()}) != (ids.ObjectAddress{}) || RelationTypeNameOccupied(current, namespace, old.Name()) {
+		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: old.Name()}) != (ids.ObjectAddress{}) || catalog.RelationTypeNameOccupied(current, namespace, old.Name()) {
 			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, old.Name(), current.MustNamespace(namespace).Name()))
 		}
 		if !domainOnly {
@@ -166,7 +166,7 @@ func stageTypeIdentityReplacement(h StageHost, old *catalog.Type, namespace ids.
 				return err
 			}
 		}
-		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: array.Name()}) != (ids.ObjectAddress{}) || RelationTypeNameOccupied(current, namespace, array.Name()) {
+		if h.Stage().LookupName(ids.NameKey{ClassID: ids.TypeClassID, Namespace: namespace, Name: array.Name()}) != (ids.ObjectAddress{}) || catalog.RelationTypeNameOccupied(current, namespace, array.Name()) {
 			return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists in schema "%s"`, array.Name(), current.MustNamespace(namespace).Name()))
 		}
 	}

@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/typedef"
 )
 
 // TypeProvider validates the type class: identity, ACL baseline, installed
@@ -55,7 +54,7 @@ func (TypeProvider) Validate(view catalog.Read, descriptor catalog.Descriptor) e
 		}
 	}
 	if t.SQLType.IsUserDefined() || t.SQLType.IsArray() && t.SQLType.Element().IsUserDefined() {
-		if t.ObjectRevision == 0 || t.OwningRelation == (ids.ObjectAddress{}) && typedef.RelationTypeNameOccupied(view, t.Namespace(), t.Name()) {
+		if t.ObjectRevision == 0 || t.OwningRelation == (ids.ObjectAddress{}) && catalog.RelationTypeNameOccupied(view, t.Namespace(), t.Name()) {
 			return catalog.Conflict{}
 		}
 	}

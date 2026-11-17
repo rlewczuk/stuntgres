@@ -7,7 +7,6 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -60,7 +59,7 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 		if err != nil {
 			return err
 		}
-		if !available || typedef.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, name) {
+		if !available || catalog.RelationTypeNameOccupied(stage.Read(), ext.TargetNamespace, name) {
 			return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42710", Message: fmt.Sprintf(`type "%s" already exists`, name), Context: intarrayTypeContexts[group]}
 		}
 		slot := group * 3

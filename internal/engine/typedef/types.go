@@ -1,8 +1,6 @@
 package typedef
 
 import (
-	"stuntgres/internal/engine/catalog"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 
@@ -94,16 +92,6 @@ func UnsupportedColumnType(raw parser.TypeName) bool {
 	if !raw.Quoted {
 		switch raw.Name {
 		case "double", "precision":
-			return true
-		}
-	}
-	return false
-}
-
-// Existing row-bearing relations reserve their reciprocal type identity.
-func RelationTypeNameOccupied(view catalog.Read, namespace ids.ObjectAddress, name string) bool {
-	for _, address := range view.Lookup(ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: name}) {
-		if relation, ok := view.Relation(address); ok && (relation.RelationKind == catalog.TableRelation || relation.RelationKind == catalog.PartitionedRelation || relation.RelationKind == catalog.ViewRelation || relation.RelationKind == catalog.CompositeRelation) {
 			return true
 		}
 	}

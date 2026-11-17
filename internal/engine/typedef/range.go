@@ -55,7 +55,7 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 	if err != nil {
 		return err
 	}
-	if !available || RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
+	if !available || catalog.RelationTypeNameOccupied(view.Catalog, ns.Address, name) {
 		return sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, name))
 	}
 	var subtype sqltype.Usage
@@ -178,7 +178,7 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 	if err != nil {
 		return err
 	}
-	if !available || RelationTypeNameOccupied(view.Catalog, multiNS.Address, multiName) {
+	if !available || catalog.RelationTypeNameOccupied(view.Catalog, multiNS.Address, multiName) {
 		d := sqlstate.New("42710", fmt.Sprintf(`type "%s" already exists`, multiName))
 		if automatic {
 			d.Detail = fmt.Sprintf(`Failed while creating a multirange type for type "%s".`, name)
