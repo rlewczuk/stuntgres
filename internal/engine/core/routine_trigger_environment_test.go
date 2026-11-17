@@ -177,7 +177,7 @@ func routineTriggerAttributeEnvironment(t *testing.T, event bool) {
 				if captureErr == nil {
 					// Event DDL may own a private candidate. Do not replace
 					// its coherent caller capture with the committed root.
-					captureErr = e.CaptureElementInput(caller, op, &wantInput)
+					captureErr = core.CaptureElementInput(caller, op, &wantInput)
 					wantInput.ACLItem = e.CaptureACLItemInput(caller, op)
 					if captureErr == nil {
 						wantInput.TypeDiagnosticName, captureErr = core.CaptureTypeDiagnosticName(caller)

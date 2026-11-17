@@ -69,7 +69,7 @@ func TestAlterAddConstraintBackingRetirement(t *testing.T) {
 		t.Fatal("effective generated name or replacement identity/fences lost", added)
 	}
 	e.Mu.Lock()
-	err = e.EvolveStageIndexesLocked(stage, old.Address(), nil)
+	err = core.EvolveStageIndexesLocked(stage, old.Address(), nil)
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

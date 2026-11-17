@@ -223,7 +223,7 @@ func (h *statementHost) PublishExclusion(ref ids.ObjectRef, state *catalog.State
 		return storage.RowVersion{}, ids.ErrCatalogReplaced
 	}
 	s.BeginExclusionProjectionLocked(e)
-	row, err := s.exclusionCandidateLocked(e, &proposal, edit.Excluded, state)
+	row, err := exclusionCandidateLocked(e, &proposal, edit.Excluded, state)
 	if err != nil {
 		return storage.RowVersion{}, err
 	}

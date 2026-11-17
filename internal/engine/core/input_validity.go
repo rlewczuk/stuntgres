@@ -34,7 +34,7 @@ func (h *functionHost) CheckTypeInput(ctx expr.Context, value, typeName string) 
 	if err := h.scope().Engine().CaptureTypeDiagnosticInput(auth, h.Op, &input, usage.Type); err != nil {
 		return nil, err
 	}
-	if err := h.scope().Engine().CaptureElementInput(auth, h.Op, &input); err != nil {
+	if err := CaptureElementInput(auth, h.Op, &input); err != nil {
 		return nil, err
 	}
 	input.DomainChecks = exec.InputDomainChecks(c, domainCatalog(c))

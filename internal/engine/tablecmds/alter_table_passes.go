@@ -305,7 +305,7 @@ func (r *alterTableRun) afterPass(pass int, actions []parser.AlterTableAction) e
 		} else {
 			if err == nil {
 				r.e.Mu.Lock()
-				err = r.e.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
+				err = core.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
 				if err == nil {
 					r.attachments, err = index.CaptureUsingIndexes(NewTableHost(r.e, r.op, r.stage), r.next, actions, r.transformations)
 				}

@@ -309,7 +309,7 @@ func (e *Engine) installTemporarySessionStageLocked(s *session.Session, stage *C
 		}
 	}
 	if len(stage.RowShapes) == 0 && stage.Lifecycle == CatalogOpen {
-		if err := e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil); err != nil {
+		if err := EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil); err != nil {
 			return false, err
 		}
 	}
@@ -387,7 +387,7 @@ func (e *Engine) prepareTemporarySessionIndexes(stage *CatalogStage) (*temporary
 		return result, nil
 	}
 	if stage.Lifecycle == CatalogOpen {
-		if err := e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil); err != nil {
+		if err := EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil); err != nil {
 			e.Mu.Unlock()
 			return nil, err
 		}

@@ -335,7 +335,7 @@ func TestIndexClausesSameTypeEvolution(t *testing.T) {
 				t.Fatal(err)
 			}
 			transforms := []index.ColumnTransformation{{Attribute: tc.attribute, Rewrite: tc.rewrite}}
-			if err := e.EvolveStageIndexesLocked(stage, parent.Address(), transforms); err != nil {
+			if err := core.EvolveStageIndexesLocked(stage, parent.Address(), transforms); err != nil {
 				t.Fatal(err)
 			}
 			evolved, ok := stage.Get(idx.Address()).(*catalog.Relation)
@@ -365,7 +365,7 @@ func TestIndexClausesSameTypeEvolution(t *testing.T) {
 			if err := unrelated.Replace(parent); err != nil {
 				t.Fatal(err)
 			}
-			if err := e.EvolveStageIndexesLocked(unrelated, other, transforms); err != nil || unrelated.Get(idx.Address()) != nil {
+			if err := core.EvolveStageIndexesLocked(unrelated, other, transforms); err != nil || unrelated.Get(idx.Address()) != nil {
 				t.Fatal("TYPE attribute leaked across parent identity", err)
 			}
 		})
@@ -379,7 +379,7 @@ func TestIndexClausesUntouchedStage(t *testing.T) {
 	transforms := []index.ColumnTransformation{{Attribute: parent.Attributes[0]}}
 	var err error
 	allocations := testing.AllocsPerRun(100, func() {
-		err = e.EvolveStageIndexesLocked(stage, parent.Address(), transforms)
+		err = core.EvolveStageIndexesLocked(stage, parent.Address(), transforms)
 	})
 	if err != nil || allocations != 0 || stage.DescriptorCount() != 0 || catalog.Get(idx.Address()) != idx {
 		t.Fatal("untouched parent evolution allocated or changed descriptors", allocations, err)
@@ -546,7 +546,7 @@ func TestIndexClausesBoundDerivedEvolution(t *testing.T) {
 			if err := layout.Replace(&compacted); err != nil {
 				t.Fatal(err)
 			}
-			if err := e.EvolveStageIndexesLocked(layout, ids.ObjectAddress{}, nil); err != nil {
+			if err := core.EvolveStageIndexesLocked(layout, ids.ObjectAddress{}, nil); err != nil {
 				t.Fatal(err)
 			}
 			compactedView := e.StageRead(layout)
@@ -588,7 +588,7 @@ func TestIndexClausesBoundDerivedEvolution(t *testing.T) {
 			if err := tablecmds.RebindAlterTypeIndexes(e, scope, auth, &final, stage, queue); err != nil {
 				t.Fatal(err)
 			}
-			if err := e.EvolveStageIndexesLocked(stage, parent.Address(), []index.ColumnTransformation{{Attribute: attribute}}); err != nil {
+			if err := core.EvolveStageIndexesLocked(stage, parent.Address(), []index.ColumnTransformation{{Attribute: attribute}}); err != nil {
 				t.Fatal(err)
 			}
 			finalView := e.StageRead(stage)

@@ -168,7 +168,7 @@ func TestTemporaryTableIndexComposition(t *testing.T) {
 				t.Fatal("composition revision frontier")
 			}
 			e.Mu.Lock()
-			err = e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
+			err = core.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
 			if err == nil {
 				core.EngineStageCatalogChangesLocked(e, stage, changes)
 			}

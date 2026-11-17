@@ -80,14 +80,14 @@ func (e *Engine) executePreparedCommandAndUnlock(scope *StatementScope, stmt par
 		execution.evaluation.Context = scope.executionContext()
 		defer func() { scope.run.invocation, execution.evaluation.Context = previous, evaluation }()
 	}
-	actualTree, captureErr := e.captureExplainCommandLocked(scope, stmt, execution, observation, cteOwner, cteDefinition)
+	actualTree, captureErr := captureExplainCommandLocked(scope, stmt, execution, observation, cteOwner, cteDefinition)
 	if captureErr != nil {
 		e.Mu.Unlock()
 		return Result{}, captureErr
 	}
 	var autoTree *explain.Tree
 	if auto != nil {
-		renderer, tree, err := e.captureExecutedPlanLocked(scope, stmt, execution, observation, auto.options, cteOwner, cteDefinition)
+		renderer, tree, err := captureExecutedPlanLocked(scope, stmt, execution, observation, auto.options, cteOwner, cteDefinition)
 		if err != nil {
 			e.Mu.Unlock()
 			return Result{}, err

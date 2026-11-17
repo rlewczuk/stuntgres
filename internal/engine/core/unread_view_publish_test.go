@@ -105,7 +105,7 @@ func unreadPublicationStage(t *testing.T, e *core.Engine) (*core.CatalogStage, *
 		t.Fatal(err)
 	}
 	e.Mu.Lock()
-	err := e.EvolveStageIndexesLocked(stage, ref.Address, []index.ColumnTransformation{{Attribute: old.Attributes[1]}})
+	err := core.EvolveStageIndexesLocked(stage, ref.Address, []index.ColumnTransformation{{Attribute: old.Attributes[1]}})
 	if err == nil {
 		err = e.ReownStagedTypeGenerationsLocked(stage)
 	}

@@ -153,7 +153,7 @@ func materializedRefreshRowsAndUnlock(e *core.Engine, scope *core.StatementScope
 		candidate.TypeDiagnosticName = nil
 		core.CaptureEnumOperationSafety(op, &candidate)
 		err = stored.CaptureRetainedInput(auth.Catalog, stored.ViewOf(d),
-			func() error { return e.CaptureElementInput(auth, op, &candidate) },
+			func() error { return core.CaptureElementInput(auth, op, &candidate) },
 			func() error {
 				if candidate.RegTS != nil {
 					return nil

@@ -294,7 +294,7 @@ func aggregateParallelInvocationOutcome(t *testing.T, outcomeKind string) {
 		}
 	}
 	if err == nil {
-		err = e.CaptureElementInput(auth, op, &scope.Input)
+		err = core.CaptureElementInput(auth, op, &scope.Input)
 		scope.Input.XMLInput = session.XMLInput{Op: op}
 		scope.Input.FTS = session.FTSInput{Op: op}
 		scope.Input.ACLItem = e.CaptureACLItemInput(auth, op)

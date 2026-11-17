@@ -14,7 +14,7 @@ import (
 // The caller holds Engine.mu. Neither ordinary path changes nor maintenance
 // entry invalidate an exact declaration's first-compile signature; a cold
 // maintenance invocation captures and retains its restricted-path spelling.
-func (e *Engine) retainPLDiagnosticIdentityLocked(op *session.Operation, auth AuthorizationView, d *catalog.Procedure) (string, error) {
+func retainPLDiagnosticIdentityLocked(op *session.Operation, auth AuthorizationView, d *catalog.Procedure) (string, error) {
 	if d.Address().ObjectID == 0 {
 		return formatPLDiagnosticIdentity(auth.Catalog, auth.Definition, nil, d), nil
 	}
@@ -51,7 +51,7 @@ func (s *StatementScope) plDiagnosticIdentityFor(d *catalog.Procedure, read cata
 		return "", err
 	}
 	auth.Recapture(read)
-	return e.retainPLDiagnosticIdentityLocked(s.Op, auth, d)
+	return retainPLDiagnosticIdentityLocked(s.Op, auth, d)
 }
 
 func formatPLDiagnosticIdentity(read catalog.Read, reader catalog.DefinitionReader, path []ids.ObjectAddress, d *catalog.Procedure) string {

@@ -194,7 +194,7 @@ func (e *Engine) endAdmitted(op *session.Operation, t *session.TransactionOwner,
 			e.ReplacementMu.RUnlock()
 			chainFence = false
 		}
-		err = e.holdPrecommit(op, t, nextStart, scope)
+		err = holdPrecommit(op, t, nextStart, scope)
 		if err == nil {
 			if scope != nil {
 				err = e.checkTransactionConstraints(scope)

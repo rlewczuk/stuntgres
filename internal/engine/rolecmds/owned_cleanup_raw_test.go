@@ -89,7 +89,7 @@ func TestOwnedCleanupRawPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Mu.Lock()
-	err = e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
+	err = core.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

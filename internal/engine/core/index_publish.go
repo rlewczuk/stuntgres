@@ -15,7 +15,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (e *Engine) EvolveStageIndexesLocked(stage *CatalogStage, typeParent ids.ObjectAddress, transformations []index.ColumnTransformation) error {
+func EvolveStageIndexesLocked(stage *CatalogStage, typeParent ids.ObjectAddress, transformations []index.ColumnTransformation) error {
 	// Walk the base relations without allocating: an unrelated staged
 	// relation must not allocate an adapter/iterator/yield closure. The
 	// selector reads the stage itself, and a provider exists only for an

@@ -116,7 +116,7 @@ func stagePrivateColumnShapeMetadata(evaluation *exec.Context, stage *CatalogSta
 	}
 	e.Mu.Lock()
 	if !metadataPrepared {
-		err = e.EvolveStageIndexesLocked(stage, old.Address(), nil)
+		err = EvolveStageIndexesLocked(stage, old.Address(), nil)
 	}
 	if err == nil {
 		for address, descriptor := range stage.Descriptors() {

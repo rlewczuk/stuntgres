@@ -473,7 +473,7 @@ func (p *DropProvider) ProjectPreparedColumn(old, next *catalog.Relation) error 
 	// The batch retained AUTO index descriptors until metadata cooking.
 	// Bare stages need the same post-cook index owner as preparation and SQL.
 	e.Mu.Lock()
-	err = e.EvolveStageIndexesLocked(stage, old.Address(), nil)
+	err = EvolveStageIndexesLocked(stage, old.Address(), nil)
 	e.Mu.Unlock()
 	return err
 }

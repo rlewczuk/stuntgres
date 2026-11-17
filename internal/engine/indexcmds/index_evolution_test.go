@@ -29,7 +29,7 @@ func TestBtreeIndexUnchangedParentEvolution(t *testing.T) {
 	var evolutionErr error
 	allocations := testing.AllocsPerRun(10, func() {
 		e.Mu.Lock()
-		evolutionErr = e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
+		evolutionErr = core.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
 		e.Mu.Unlock()
 	})
 	if evolutionErr != nil || allocations != 0 {

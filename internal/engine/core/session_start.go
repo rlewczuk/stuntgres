@@ -206,7 +206,7 @@ func (e *Engine) startSessionCleanup(ctx context.Context, start session.SessionS
 	var resetRoleText string
 	if err == nil {
 		op.SnapshotNoticeThreshold()
-		resetRole, resetRoleText, err = e.initialRole(op, authenticated, start.Defaults, startRoles, captured["role"])
+		resetRole, resetRoleText, err = initialRole(op, authenticated, start.Defaults, startRoles, captured["role"])
 	}
 	if err == nil {
 		transactions := &session.TransactionOwner{Session: s, Extension: &allocation.owner}

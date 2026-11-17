@@ -96,7 +96,7 @@ func (e *Engine) PublishAlterMetadata(scope *StatementScope, stage *CatalogStage
 	return phase, nil
 }
 
-func (e *Engine) AlterPhysicalProofLocked(phase AlterMetadataPhase, current catalog.Read, parent ids.ObjectAddress) error {
+func AlterPhysicalProofLocked(phase AlterMetadataPhase, current catalog.Read, parent ids.ObjectAddress) error {
 	if current.Epoch() != phase.Catalog.Epoch() {
 		return ids.ErrCatalogReplaced
 	}
@@ -145,7 +145,7 @@ func (e *Engine) BeginAlterPhysical(scope *StatementScope, phase AlterMetadataPh
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err == nil {
-		err = e.AlterPhysicalProofLocked(phase, auth.Catalog, parent)
+		err = AlterPhysicalProofLocked(phase, auth.Catalog, parent)
 	}
 	if source == nil {
 		source = e.PrivateStorageLocked(scope.PendingCatalog(), parent)
@@ -174,7 +174,7 @@ func (e *Engine) BeginAlterPhysical(scope *StatementScope, phase AlterMetadataPh
 	defer e.Mu.Unlock()
 	auth, err = e.AuthorizationLocked(scope.Op)
 	if err == nil {
-		err = e.AlterPhysicalProofLocked(phase, auth.Catalog, parent)
+		err = AlterPhysicalProofLocked(phase, auth.Catalog, parent)
 	}
 	if err == nil && e.PrivateStorageLocked(scope.PendingCatalog(), parent) != source {
 		err = catalog.Conflict{}

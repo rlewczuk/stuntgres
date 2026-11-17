@@ -305,7 +305,7 @@ func TestTemporaryTableOrdinaryShapeOverflow(t *testing.T) {
 			err := core.StageExpressionDependencies(context.Background(), stage, []ids.ObjectAddress{provider.Address()}, parser.DropCascade, nil, nil, nil, ids.ObjectAddress{})
 			if err == nil {
 				e.Mu.Lock()
-				err = e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
+				err = core.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
 				e.Mu.Unlock()
 			}
 			want := map[string]string{"Table": "stuntgres: definition revision exhausted", "Storage": "stuntgres: storage generation exhausted", "Index": "stuntgres: index revision exhausted"}[counter]

@@ -142,7 +142,7 @@ func TestFDWSQLValidatorJournalOwnership(t *testing.T) {
 					e.Mu.Lock()
 					caller, captureErr := scope.RoutineAuthorizationLocked()
 					if captureErr == nil {
-						captureErr = e.CaptureElementInput(caller, op, &wantInput)
+						captureErr = core.CaptureElementInput(caller, op, &wantInput)
 						wantInput.ACLItem = e.CaptureACLItemInput(caller, op)
 						if captureErr == nil {
 							wantInput.TypeDiagnosticName, captureErr = core.CaptureTypeDiagnosticName(caller)

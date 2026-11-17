@@ -118,7 +118,7 @@ func (e *Engine) prepareTemporaryCommit(op *session.Operation, ref ids.TxRef, wr
 			return nil, nil, nil, err
 		}
 		e.Mu.Lock()
-		err = e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
+		err = EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
 		if err == nil {
 			for a := range stage.Descriptors() {
 				original, observed := next.Originals[a]

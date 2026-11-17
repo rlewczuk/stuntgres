@@ -18,7 +18,7 @@ func (s *StatementScope) BeginExclusionProjectionLocked(e *Engine) {
 func (s *StatementScope) InstallExclusionProjectionLocked(e *Engine, p *index.ExclusionProjection) {
 	e.Exclusions.InstallLocked(s.LockTicket, p)
 }
-func (s *StatementScope) exclusionCandidateLocked(e *Engine, proposal *index.WriteCandidate, excluded []storage.RowVersion, catalog *catalog.State) (storage.RowVersion, error) {
+func exclusionCandidateLocked(e *Engine, proposal *index.WriteCandidate, excluded []storage.RowVersion, catalog *catalog.State) (storage.RowVersion, error) {
 	if proposal.Exclusion != nil {
 		row := *proposal.Exclusion
 		row.IndexAdmission = catalog

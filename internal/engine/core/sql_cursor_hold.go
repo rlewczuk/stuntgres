@@ -30,7 +30,7 @@ func (r *cursorRegistry) hasCurrentHold(ref ids.TxRef) bool {
 
 // Admission is already held; the transaction/engine/session mutexes are not.
 // Ordinary commits avoid scope allocation and presentation capture entirely.
-func (e *Engine) holdPrecommit(op *session.Operation, owner *session.TransactionOwner, start time.Time, settlement *StatementScope) error {
+func holdPrecommit(op *session.Operation, owner *session.TransactionOwner, start time.Time, settlement *StatementScope) error {
 	if !PayloadOf(op.Session).Cursors.hasCurrentHold(owner.Ref) {
 		return nil
 	}

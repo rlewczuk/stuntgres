@@ -340,7 +340,7 @@ func validateAlterPhysical(e *core.Engine, scope *core.StatementScope, phase cor
 	e.Mu.Lock()
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err == nil {
-		err = e.AlterPhysicalProofLocked(phase, auth.Catalog, work.ref.Address)
+		err = core.AlterPhysicalProofLocked(phase, auth.Catalog, work.ref.Address)
 	}
 	if err == nil {
 		err = e.AdvanceAlterGrantsLocked(scope, phase.Targets)

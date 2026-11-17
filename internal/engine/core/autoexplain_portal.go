@@ -37,7 +37,7 @@ func (s *StatementScope) startAutoExplainPortal(p *protocolPortal) error {
 	observation.SetForeignOptions(catalog.ForeignExplainOptions{Costs: true, Verbose: f.options.Verbose}, f.options.Structured())
 	f.observation = observation
 	execution := preparedCommandExecution{binding: p.autoExplainBinding, queryRoot: p.producer.Root, expressions: p.autoExplainBinding.Expressions, auth: p.producer.routineAuth}
-	renderer, tree, err := e.captureExecutedPlanLocked(s, p.autoExp.statement, &execution, observation, f.options, nil, nil)
+	renderer, tree, err := captureExecutedPlanLocked(s, p.autoExp.statement, &execution, observation, f.options, nil, nil)
 	if err != nil {
 		s.autoExp.frame = nil
 		f.finish(nil, false)

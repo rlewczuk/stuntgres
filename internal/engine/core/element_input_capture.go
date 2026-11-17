@@ -8,7 +8,7 @@ import (
 
 // Capture recursive catalog input from one coherent authorization snapshot.
 // Frozen expressions and newly bound expressions share these same owners.
-func (e *Engine) CaptureElementInput(auth AuthorizationView, op *session.Operation, input *sqltype.InputEnvironment) error {
+func CaptureElementInput(auth AuthorizationView, op *session.Operation, input *sqltype.InputEnvironment) error {
 	var err error
 	if input.Regclass == nil {
 		input.Regclass, err = captureRegclassInput(auth)

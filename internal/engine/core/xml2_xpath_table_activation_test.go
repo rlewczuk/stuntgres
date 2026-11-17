@@ -66,7 +66,7 @@ func TestXML2XPathTableActivationCleanup(t *testing.T) {
 			e.Mu.Lock()
 			auth, err := core.ScopeWriteAuthorizationLocked(scope, e)
 			if err == nil {
-				err = e.CaptureElementInput(auth, op, &scope.Input)
+				err = core.CaptureElementInput(auth, op, &scope.Input)
 			}
 			e.Mu.Unlock()
 			if err != nil {

@@ -55,12 +55,12 @@ func (e *Engine) resolveAnnotationTypeInput(raw parser.TypeName, op *session.Ope
 		operation.Context = op.Context
 		operation.Warn = func(warning sqlstate.Error) { op.EmitNotice(session.LevelWarning, warning) }
 	}
-	return e.resolveAnnotationTypeAuthority(raw, auth, unknownNull, domainBase, jsonReturning, operation)
+	return resolveAnnotationTypeAuthority(raw, auth, unknownNull, domainBase, jsonReturning, operation)
 }
 
 // resolveAnnotationTypeAuthority is the common resolver for live operation and
 // captured native-constructor binders. Both use identical lookup/admission.
-func (e *Engine) resolveAnnotationTypeAuthority(raw parser.TypeName, auth AuthorizationView, unknownNull, domainBase, jsonReturning bool, operation analyze.TypeNameOperation) (sqltype.Usage, error) {
+func resolveAnnotationTypeAuthority(raw parser.TypeName, auth AuthorizationView, unknownNull, domainBase, jsonReturning bool, operation analyze.TypeNameOperation) (sqltype.Usage, error) {
 	name := raw.Name
 	if !raw.Quoted && raw.Schema == nil {
 		name = typedef.CanonicalDeclarationTypeName(name)

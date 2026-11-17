@@ -166,9 +166,9 @@ func SetCursorQueryStage(x *sqlCursor, v *exec.Stage) { x.queryStage = v }
 // SetCursorTx sets x.tx.
 func SetCursorTx(x *sqlCursor, v ids.TxRef) { x.tx = v }
 
-// EngineHoldPrecommit calls x.holdPrecommit.
+// EngineHoldPrecommit calls holdPrecommit.
 func EngineHoldPrecommit(x *Engine, op *session.Operation, owner *session.TransactionOwner, start time.Time, settlement *StatementScope) error {
-	return x.holdPrecommit(op, owner, start, settlement)
+	return holdPrecommit(op, owner, start, settlement)
 }
 
 // ScopeInstallSQLCursor calls x.installSQLCursor.

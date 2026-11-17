@@ -151,7 +151,7 @@ func (r *alterTableRun) rebuildConstraints() error {
 		r.next, err = index.RebuildAlterExclusions(h, r.next, r.transformations)
 	}
 	if err == nil {
-		err = r.e.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
+		err = core.EvolveStageIndexesLocked(r.stage, r.ref.Address, r.transformations)
 	}
 	if err == nil {
 		r.next, err = table.RebuildAlterForeignKeys(core.DDLHost{E: r.e, CatalogStage: r.stage}, r.next, r.transformations)

@@ -494,7 +494,7 @@ func (e *Engine) normalizeCatalogStage(ctx context.Context, s *CatalogStage) err
 	if err := s.validateIndexMaintenance(e.StageCatalogBaseLocked(s)); err != nil {
 		return err
 	}
-	if err := e.EvolveStageIndexesLocked(s, ids.ObjectAddress{}, nil); err != nil {
+	if err := EvolveStageIndexesLocked(s, ids.ObjectAddress{}, nil); err != nil {
 		return err
 	}
 	if err := s.MarkIndexHistoryLocked(e.Catalog.RevisionLocked, s.Replace); err != nil {

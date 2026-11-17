@@ -147,7 +147,7 @@ func finishTypedMetadata(e *core.Engine, scope *core.StatementScope, auth core.A
 		next, err = index.RebuildAlterExclusions(h, next, mutation.Transforms)
 	}
 	if err == nil {
-		err = e.EvolveStageIndexesLocked(stage, old.Address(), mutation.Transforms)
+		err = core.EvolveStageIndexesLocked(stage, old.Address(), mutation.Transforms)
 	}
 	e.Mu.Unlock()
 	if err != nil {

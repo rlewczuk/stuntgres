@@ -172,7 +172,7 @@ func (h *BindingHost) ResolveColumnCollation(u sqltype.Usage, raw *parser.Object
 }
 
 func (h *BindingHost) CaptureElementInput(auth analyze.Authority, input *sqltype.InputEnvironment) error {
-	return h.Engine.CaptureElementInput(h.view(auth), h.Op, input)
+	return CaptureElementInput(h.view(auth), h.Op, input)
 }
 
 func (h *BindingHost) CaptureRegTSInput(auth analyze.Authority, input *sqltype.InputEnvironment) error {

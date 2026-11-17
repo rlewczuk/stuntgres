@@ -147,6 +147,6 @@ func (e *Engine) CompilePLRoutineLocked(op *session.Operation, auth Authorizatio
 	}
 	d.SQL.PLSyntax, d.SQL.PL = raw, program
 	d.DeclarationDependencies = dependencies
-	_, err = e.retainPLDiagnosticIdentityLocked(op, auth, d)
+	_, err = retainPLDiagnosticIdentityLocked(op, auth, d)
 	return err
 }

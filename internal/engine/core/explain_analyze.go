@@ -33,12 +33,12 @@ type explainExecution struct {
 // captureExplainCommandLocked borrows the real prepared execution graph, after
 // canonical binding and preflight and before any executor startup. Presentation
 // is frozen now; rendering after execution only reads scalar measurements.
-func (e *Engine) captureExplainCommandLocked(scope *StatementScope, statement parser.Statement, execution *preparedCommandExecution, observation *exec.Observation, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (*explain.Tree, error) {
+func captureExplainCommandLocked(scope *StatementScope, statement parser.Statement, execution *preparedCommandExecution, observation *exec.Observation, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (*explain.Tree, error) {
 	owner := scope.explain
 	if owner == nil {
 		return nil, nil
 	}
-	renderer, tree, err := e.captureExecutedPlanLocked(scope, statement, execution, observation, owner.options, cteOwner, cteDefinition)
+	renderer, tree, err := captureExecutedPlanLocked(scope, statement, execution, observation, owner.options, cteOwner, cteDefinition)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (e *Engine) captureExplainCommandLocked(scope *StatementScope, statement pa
 
 // Both explicit ANALYZE and the automatic hook borrow this actual accepted
 // execution, including current expressions and provider-selection identity.
-func (e *Engine) captureExecutedPlanLocked(scope *StatementScope, statement parser.Statement, execution *preparedCommandExecution, observation *exec.Observation, options explain.Options, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (*explain.Renderer, *explain.Tree, error) {
+func captureExecutedPlanLocked(scope *StatementScope, statement parser.Statement, execution *preparedCommandExecution, observation *exec.Observation, options explain.Options, cteOwner *exec.CTEInvocation, cteDefinition *plan.CTEDefinition) (*explain.Renderer, *explain.Tree, error) {
 	binding := execution.binding
 	binding.Expressions = execution.expressions
 	if err := reserveExecutedCTEs(observation, scope.cteInvocation, binding); err != nil {

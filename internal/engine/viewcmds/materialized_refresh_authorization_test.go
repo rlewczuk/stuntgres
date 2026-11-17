@@ -94,7 +94,7 @@ func TestMaterializedRefreshOwnerContext(t *testing.T) {
 		if err == nil {
 			err = scope.CaptureIdentityLocked(original)
 			if err == nil {
-				err = e.CaptureElementInput(original, op, &scope.Input)
+				err = core.CaptureElementInput(original, op, &scope.Input)
 			}
 		}
 		e.Mu.Unlock()

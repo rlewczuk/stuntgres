@@ -188,7 +188,7 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 			return core.Result{}, err
 		}
 		e.Mu.Lock()
-		err = e.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
+		err = core.EvolveStageIndexesLocked(stage, ids.ObjectAddress{}, nil)
 		e.Mu.Unlock()
 		if err != nil {
 			return core.Result{}, err
