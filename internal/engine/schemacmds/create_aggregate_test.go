@@ -280,7 +280,17 @@ func TestCreateAggregateCollationBinding(t *testing.T) {
 				auth, bindErr := e.AuthorizationLocked(op)
 				var binding analyze.Binding
 				if bindErr == nil {
-					binding, bindErr = analyze.DescribeRoutine(op.Context(), e.AnalysisHost(op), raw, core.AuthorityOf(auth), ids.ObjectRef{}, sqltype.InputEnvironment{}, analyze.Expected{}, nil, provider.Support.SQL, provider.Support.Name(), provider.InputCollation)
+					binding, bindErr = analyze.DescribeRoutine(op.Context(), e.AnalysisHost(op), analyze.DescribeRoutineInput{
+						Stmt:           raw,
+						Auth:           core.AuthorityOf(auth),
+						RequiredRef:    ids.ObjectRef{},
+						Input:          sqltype.InputEnvironment{},
+						Expected:       analyze.Expected{},
+						Admission:      nil,
+						Definition:     provider.Support.SQL,
+						Name:           provider.Support.Name(),
+						InputCollation: provider.InputCollation,
+					})
 				}
 				e.Mu.Unlock()
 				if bindErr != nil {
@@ -363,7 +373,17 @@ func TestCreateAggregateCollationBinding(t *testing.T) {
 			auth, authErr := e.AuthorizationLocked(op)
 			var binding analyze.Binding
 			if authErr == nil {
-				binding, authErr = analyze.DescribeRoutine(op.Context(), e.AnalysisHost(op), raw, core.AuthorityOf(auth), ids.ObjectRef{}, sqltype.InputEnvironment{}, analyze.Expected{}, nil, &definition, definition.Name, input)
+				binding, authErr = analyze.DescribeRoutine(op.Context(), e.AnalysisHost(op), analyze.DescribeRoutineInput{
+					Stmt:           raw,
+					Auth:           core.AuthorityOf(auth),
+					RequiredRef:    ids.ObjectRef{},
+					Input:          sqltype.InputEnvironment{},
+					Expected:       analyze.Expected{},
+					Admission:      nil,
+					Definition:     &definition,
+					Name:           definition.Name,
+					InputCollation: input,
+				})
 			}
 			e.Mu.Unlock()
 			if authErr != nil {

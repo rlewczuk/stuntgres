@@ -349,7 +349,19 @@ func (s *StatementScope) copyProtocol(syntax *parser.Copy, source io.Reader, des
 			s.Op.CopyInput.Decoding.Store(true)
 			defer s.Op.StopCopyInput()
 		}
-		rows, err := dml.AssembleInsertRows(s.Op.Context(), b, cursor, -1, schema, s.Input, s.Output, h, len(unique.Keys) != 0 || unique.Checked, nil, nil, exec.DefaultOccurrence{})
+		rows, err := dml.AssembleInsertRows(s.Op.Context(), dml.AssembleInsertRowsInput{
+			Binding:    b,
+			Cursor:     cursor,
+			Count:      -1,
+			Schema:     schema,
+			Input:      s.Input,
+			Output:     s.Output,
+			Host:       h,
+			Unique:     len(unique.Keys) != 0 || unique.Checked,
+			Parameters: nil,
+			Query:      nil,
+			Occurrence: exec.DefaultOccurrence{},
+		})
 		if err == nil {
 			err = s.Op.PendingCopyInputError()
 		}

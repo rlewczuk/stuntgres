@@ -138,7 +138,38 @@ func snowballUnitSource(t *testing.T) Source {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.InstallSnowballLocked(source.Bootstrap, runtime, arabicRuntime, armenianRuntime, basqueRuntime, danishRuntime, dutchRuntime, estonianRuntime, germanRuntime, greekRuntime, hindiRuntime, hungarianRuntime, irishRuntime, italianRuntime, lithuanianRuntime, norwegianRuntime, portugueseRuntime, yiddishRuntime, indonesianRuntime, nepaliRuntime, romanianRuntime, spanishRuntime, swedishRuntime, tamilRuntime, turkishRuntime, serbianRuntime, finnishRuntime, catalanRuntime, frenchRuntime, russianRuntime); err != nil {
+	if err := store.InstallSnowballLocked(catalog.InstallSnowballLockedInput{
+		Owner:             source.Bootstrap,
+		EnglishRuntime:    runtime,
+		ArabicRuntime:     arabicRuntime,
+		ArmenianRuntime:   armenianRuntime,
+		BasqueRuntime:     basqueRuntime,
+		DanishRuntime:     danishRuntime,
+		DutchRuntime:      dutchRuntime,
+		EstonianRuntime:   estonianRuntime,
+		GermanRuntime:     germanRuntime,
+		GreekRuntime:      greekRuntime,
+		HindiRuntime:      hindiRuntime,
+		HungarianRuntime:  hungarianRuntime,
+		IrishRuntime:      irishRuntime,
+		ItalianRuntime:    italianRuntime,
+		LithuanianRuntime: lithuanianRuntime,
+		NorwegianRuntime:  norwegianRuntime,
+		PortugueseRuntime: portugueseRuntime,
+		YiddishRuntime:    yiddishRuntime,
+		IndonesianRuntime: indonesianRuntime,
+		NepaliRuntime:     nepaliRuntime,
+		RomanianRuntime:   romanianRuntime,
+		SpanishRuntime:    spanishRuntime,
+		SwedishRuntime:    swedishRuntime,
+		TamilRuntime:      tamilRuntime,
+		TurkishRuntime:    turkishRuntime,
+		SerbianRuntime:    serbianRuntime,
+		FinnishRuntime:    finnishRuntime,
+		CatalanRuntime:    catalanRuntime,
+		FrenchRuntime:     frenchRuntime,
+		RussianRuntime:    russianRuntime,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	// The FDW fixture already owns ACL and integer types, including their arrays.

@@ -163,35 +163,49 @@ type CreatorSelfGrant struct {
 	Set     bool
 }
 
+// AttributeCandidateInput carries the arguments of AttributeCandidate.
+type AttributeCandidateInput struct {
+	Read            Read
+	State           RoleState
+	Actor           RoleDescriptor
+	RoleDescriptor  RoleDescriptor
+	Create          *parser.CreateRole
+	SelfGrant       CreatorSelfGrant
+	Notices         []sqlstate.Error
+	NoticeEligible  bool
+	WarningEligible bool
+}
+
 // AttributeCandidate stages descriptor, creator grants and initial clauses together.
-func AttributeCandidate(ctx context.Context, r Read, state RoleState, actor, d RoleDescriptor, create *parser.CreateRole, selfGrant CreatorSelfGrant, notices []sqlstate.Error, noticeEligible, warningEligible bool) (Root, []sqlstate.Error, error) {
-	n, err := r.state.PutDescriptor(d)
+func AttributeCandidate(ctx context.Context, in AttributeCandidateInput) (Root, []sqlstate.Error, error) {
+	notices := in.Notices
+	n, err := in.Read.state.PutDescriptor(in.RoleDescriptor)
 	if err != nil {
 		return Root{}, notices, err
 	}
-	if create == nil {
+	if in.Create == nil {
 		return n, notices, nil
 	}
-	if !actor.Superuser {
-		count := len(r.state.edges) + 1
-		if selfGrant.Inherit || selfGrant.Set {
+	if !in.Actor.Superuser {
+		count := len(in.Read.state.edges) + 1
+		if in.SelfGrant.Inherit || in.SelfGrant.Set {
 			count++
 		}
 		n.edges = make([]Membership, count)
-		copy(n.edges, r.state.edges)
-		n.edges[len(r.state.edges)] = Membership{Role: d.Ref, Member: actor.Ref, Grantor: r.state.names["postgres"], Admin: true}
-		if selfGrant.Inherit || selfGrant.Set {
-			n.edges[len(r.state.edges)+1] = Membership{Role: d.Ref, Member: actor.Ref, Grantor: actor.Ref, Inherit: selfGrant.Inherit, Set: selfGrant.Set}
+		copy(n.edges, in.Read.state.edges)
+		n.edges[len(in.Read.state.edges)] = Membership{Role: in.RoleDescriptor.Ref, Member: in.Actor.Ref, Grantor: in.Read.state.names["postgres"], Admin: true}
+		if in.SelfGrant.Inherit || in.SelfGrant.Set {
+			n.edges[len(in.Read.state.edges)+1] = Membership{Role: in.RoleDescriptor.Ref, Member: in.Actor.Ref, Grantor: in.Actor.Ref, Inherit: in.SelfGrant.Inherit, Set: in.SelfGrant.Set}
 		}
 	}
-	candidate := Read{r.owner, &n, r.databaseOwner}
-	ownedEdges := !actor.Superuser
+	candidate := Read{in.Read.owner, &n, in.Read.databaseOwner}
+	ownedEdges := !in.Actor.Superuser
 	for _, kind := range [...]parser.InitialRoleMembershipKind{parser.InitialRoleMembershipKindIn, parser.InitialRoleMembershipKindRole, parser.InitialRoleMembershipKindAdmin} {
-		for _, option := range create.Options.InitialMemberships {
+		for _, option := range in.Create.Options.InitialMemberships {
 			if option.Kind != kind {
 				continue
 			}
-			newSpec := parser.RoleSpec{Name: d.Name, Pos: create.Name.Pos}
+			newSpec := parser.RoleSpec{Name: in.RoleDescriptor.Name, Pos: in.Create.Name.Pos}
 			mutation := &parser.RoleMembership{Targets: []parser.RoleSpec{newSpec}, Members: option.Members}
 			if kind == parser.InitialRoleMembershipKindIn {
 				mutation.Targets = option.Members
@@ -200,7 +214,7 @@ func AttributeCandidate(ctx context.Context, r Read, state RoleState, actor, d R
 			if kind == parser.InitialRoleMembershipKindAdmin {
 				mutation.Options = []parser.MembershipOption{{Name: "admin", Value: true}}
 			}
-			edges, updated, err := planMembership(ctx, candidate, state, mutation, ownedEdges, notices, noticeEligible, warningEligible)
+			edges, updated, err := planMembership(ctx, candidate, in.State, mutation, ownedEdges, notices, in.NoticeEligible, in.WarningEligible)
 			notices = updated
 			if err != nil {
 				return Root{}, notices, err

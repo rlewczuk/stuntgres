@@ -217,7 +217,18 @@ func (p *RulePlan) bindSelectAction(h Host, auth ddl.Authority, input sqltype.In
 	}
 	current := stored.ViewOf(old)
 	temporary := current.Temporary() != (ids.SessionToken{})
-	definition, err := FreezeDefinition(h, h.AccessView(auth).Catalog, h.TemporaryOwner(auth), query, b, current.Barrier(), current.Invoker(), current.RuleOID(), catalog.ViewRelation, temporary)
+	definition, err := FreezeDefinition(FreezeDefinitionInput{
+		Allocator:   h,
+		CatalogView: h.AccessView(auth).Catalog,
+		Owner:       h.TemporaryOwner(auth),
+		Syntax:      query,
+		Binding:     b,
+		Barrier:     current.Barrier(),
+		Invoker:     current.Invoker(),
+		Rule:        current.RuleOID(),
+		Kind:        catalog.ViewRelation,
+		Temporary:   temporary,
+	})
 	if err != nil {
 		return b, err
 	}

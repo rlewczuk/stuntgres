@@ -133,7 +133,19 @@ func TestInsertSelectDefaultOccurrencePropagation(t *testing.T) {
 					if openErr != nil {
 						t.Fatal(openErr)
 					}
-					rows, err = dml.AssembleInsertRows(context.Background(), bound, &stage, -1, "public", state.Input, state.Output, nil, false, nil, state, exec.DefaultOccurrence{})
+					rows, err = dml.AssembleInsertRows(context.Background(), dml.AssembleInsertRowsInput{
+						Binding:    bound,
+						Cursor:     &stage,
+						Count:      -1,
+						Schema:     "public",
+						Input:      state.Input,
+						Output:     state.Output,
+						Host:       nil,
+						Unique:     false,
+						Parameters: nil,
+						Query:      state,
+						Occurrence: exec.DefaultOccurrence{},
+					})
 					source.Close()
 				} else {
 					rows, err = dml.EvaluateInsertQuery(context.Background(), bound, source, nil, "public", sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, nil, occurrence)

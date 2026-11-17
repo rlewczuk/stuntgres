@@ -52,13 +52,43 @@ func evaluateInsertQuery(ctx context.Context, b analyze.Binding, state *exec.Sta
 	if err != nil {
 		return index.WriteBatch{}, err
 	}
-	return AssembleInsertRows(ctx, b, &stage, -1, schema, state.Input, state.Output, h, unique, state.Parameters, state, occurrence)
+	return AssembleInsertRows(ctx, AssembleInsertRowsInput{
+		Binding:    b,
+		Cursor:     &stage,
+		Count:      -1,
+		Schema:     schema,
+		Input:      state.Input,
+		Output:     state.Output,
+		Host:       h,
+		Unique:     unique,
+		Parameters: state.Parameters,
+		Query:      state,
+		Occurrence: occurrence,
+	})
+}
+
+// AssembleInsertRowsInput carries the arguments of AssembleInsertRows.
+type AssembleInsertRowsInput struct {
+	Binding    analyze.Binding
+	Cursor     exec.RowCursor
+	Count      int
+	Schema     string
+	Input      sqltype.InputEnvironment
+	Output     sqltype.OutputEnvironment
+	Host       Host
+	Unique     bool
+	Parameters []sqltype.Value
+	Query      *exec.State
+	Occurrence exec.DefaultOccurrence
 }
 
 // AssembleInsertRows produces, validates and admits the destination rows of
 // cursor (count rows, or until EOF when count is negative). A nil h
 // assembles without statement authority.
-func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowCursor, count int, schema string, input sqltype.InputEnvironment, output sqltype.OutputEnvironment, h Host, unique bool, parameters []sqltype.Value, query *exec.State, occurrence exec.DefaultOccurrence) (rows index.WriteBatch, err error) {
+func AssembleInsertRows(ctx context.Context, in AssembleInsertRowsInput) (rows index.WriteBatch, err error) {
+	b := in.Binding
+	cursor := in.Cursor
+	unique := in.Unique
 	// A required Close error vetoes the batch, but never hides a primary failure.
 	defer func() {
 		closeErr := cursor.Close()
@@ -76,12 +106,12 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 	var command *Command
 	var op *session.Operation
 	var runtime exec.Host
-	if h != nil {
-		command, op, runtime = h.Command(), h.Operation(), h
+	if in.Host != nil {
+		command, op, runtime = in.Host.Command(), in.Host.Operation(), in.Host
 	}
 	if command == nil || command.InsertReturning == nil {
-		if count >= 0 {
-			rows.Values = make([][]sqltype.Value, 0, count)
+		if in.Count >= 0 {
+			rows.Values = make([][]sqltype.Value, 0, in.Count)
 		} else {
 			rows.Values = make([][]sqltype.Value, 0)
 		}
@@ -93,26 +123,26 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 		copyInsert = newCopyInsertionState(producer, b)
 		unique = false // COPY admission belongs to its genuine flush, not decode.
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: parameters, Input: input, Output: output, Host: runtime}, EvalAdmission: exec.EvalAdmission{DefaultOccurrence: occurrence}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Query: query}}
+	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx, Parameters: in.Parameters, Input: in.Input, Output: in.Output, Host: runtime}, EvalAdmission: exec.EvalAdmission{DefaultOccurrence: in.Occurrence}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Query: in.Query}}
 	copyInput := op != nil && op.CopyInput.Active.Load()
-	for consumed := 0; count < 0 || consumed < count; consumed++ {
+	for consumed := 0; in.Count < 0 || consumed < in.Count; consumed++ {
 		if copyInput {
 			op.CopyInput.Decoding.Store(true)
-			ctx = h.CopyInputContext()
+			ctx = in.Host.CopyInputContext()
 		} else if err := ctx.Err(); err != nil {
 			return index.WriteBatch{}, err
 		}
 		present, err := cursor.Next(ctx, scratch)
 		if copyInput {
 			op.CopyInput.Decoding.Store(false)
-			ctx = h.CopyInputContext()
+			ctx = in.Host.CopyInputContext()
 			evaluation.Context = ctx
 		}
 		if err != nil {
 			return index.WriteBatch{}, err
 		}
 		if !present {
-			if count >= 0 {
+			if in.Count >= 0 {
 				return index.WriteBatch{}, fmt.Errorf("stuntgres: early INSERT source EOF")
 			}
 			break
@@ -151,7 +181,7 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 		}
 		candidate := index.WriteCandidate{Values: row}
 		if command != nil && command.PartitionInsert != nil {
-			proceed, failure := ValidateInsertRow(h, b, schema, row, &evaluation)
+			proceed, failure := ValidateInsertRow(in.Host, b, in.Schema, row, &evaluation)
 			if failure != nil {
 				return index.WriteBatch{}, failure
 			}
@@ -159,22 +189,22 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 				continue
 			}
 			if copyInsert != nil {
-				recordCopyInsertion(copyInsert, h, b, &candidate, len(rows.Values))
+				recordCopyInsertion(copyInsert, in.Host, b, &candidate, len(rows.Values))
 				rows.Append(candidate)
 				if copyInsert.Full() {
-					if err := flushCopyInsertion(copyInsert, h, b, &rows, &evaluation); err != nil {
+					if err := flushCopyInsertion(copyInsert, in.Host, b, &rows, &evaluation); err != nil {
 						return index.WriteBatch{}, err
 					}
 				}
 				continue
 			}
 			if command.InsertReturning != nil {
-				if _, err := AdmitInsertProducer(ctx, h, b, &candidate, index.WriteBatch{}, &evaluation); err != nil {
+				if _, err := AdmitInsertProducer(ctx, in.Host, b, &candidate, index.WriteBatch{}, &evaluation); err != nil {
 					return index.WriteBatch{}, err
 				}
 				continue
 			}
-			if err := checkInsertUniqueRow(ctx, h, b.Ref, &candidate, rows); err != nil {
+			if err := checkInsertUniqueRow(ctx, in.Host, b.Ref, &candidate, rows); err != nil {
 				return index.WriteBatch{}, err
 			}
 			rows.Append(candidate)
@@ -183,8 +213,8 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 			}
 			continue
 		}
-		if h != nil {
-			result, failure := before(h, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
+		if in.Host != nil {
+			result, failure := before(in.Host, b.Relation, BeforeRow{Relation: b.Ref, Event: BeforeInsert, New: row})
 			if failure != nil {
 				return index.WriteBatch{}, failure
 			}
@@ -198,7 +228,7 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 		}
 		if b.Relation.RelationKind == catalog.ForeignRelation {
 			if command != nil && command.ForeignTriggerInsert != nil {
-				if err := command.ForeignTriggerInsert.accept(h, row, &evaluation); err != nil {
+				if err := command.ForeignTriggerInsert.accept(in.Host, row, &evaluation); err != nil {
 					return index.WriteBatch{}, err
 				}
 				continue
@@ -223,10 +253,10 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 				return index.WriteBatch{}, err
 			}
 			if value.IsNull() {
-				if h == nil {
+				if in.Host == nil {
 					return index.WriteBatch{}, fmt.Errorf("stuntgres: NOT NULL disclosure requires statement authority")
 				}
-				return index.WriteBatch{}, RowConstraintError(h, b, schema, c.Name, "", row)
+				return index.WriteBatch{}, RowConstraintError(in.Host, b, in.Schema, c.Name, "", row)
 			}
 		}
 		if len(b.Relation.Constraints.Check) != 0 {
@@ -235,17 +265,17 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 				return index.WriteBatch{}, checkErr
 			}
 			if constraint != nil {
-				if h == nil {
+				if in.Host == nil {
 					return index.WriteBatch{}, fmt.Errorf("stuntgres: CHECK disclosure requires statement authority")
 				}
-				return index.WriteBatch{}, RowConstraintError(h, b, schema, "", constraint.Name, row)
+				return index.WriteBatch{}, RowConstraintError(in.Host, b, in.Schema, "", constraint.Name, row)
 			}
 		}
 		if unique || command != nil && command.InsertReturning != nil {
-			if h == nil {
+			if in.Host == nil {
 				return index.WriteBatch{}, fmt.Errorf("stuntgres: uniqueness requires statement authority")
 			}
-			admitted, err := AdmitInsertProducer(ctx, h, b, &candidate, rows, &evaluation)
+			admitted, err := AdmitInsertProducer(ctx, in.Host, b, &candidate, rows, &evaluation)
 			if err != nil {
 				return index.WriteBatch{}, err
 			}
@@ -254,12 +284,12 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 			}
 		}
 		if b.ViewWrite != nil {
-			if err := CheckViewRow(h, &b, row, &evaluation); err != nil {
+			if err := CheckViewRow(in.Host, &b, row, &evaluation); err != nil {
 				return index.WriteBatch{}, err
 			}
 		}
 		if copyInsert != nil {
-			recordCopyInsertion(copyInsert, h, b, &candidate, len(rows.Values))
+			recordCopyInsertion(copyInsert, in.Host, b, &candidate, len(rows.Values))
 		}
 		rows.Append(candidate)
 		// Buffered COPY owns completion at its genuine flush. Unbuffered
@@ -268,13 +298,13 @@ func AssembleInsertRows(ctx context.Context, b analyze.Binding, cursor exec.RowC
 			command.CopyFrom.completed(1)
 		}
 		if copyInsert != nil && copyInsert.Full() {
-			if err := flushCopyInsertion(copyInsert, h, b, &rows, &evaluation); err != nil {
+			if err := flushCopyInsertion(copyInsert, in.Host, b, &rows, &evaluation); err != nil {
 				return index.WriteBatch{}, err
 			}
 		}
 	}
 	if copyInsert != nil && len(copyInsert.Lines) != 0 {
-		if err := flushCopyInsertion(copyInsert, h, b, &rows, &evaluation); err != nil {
+		if err := flushCopyInsertion(copyInsert, in.Host, b, &rows, &evaluation); err != nil {
 			return index.WriteBatch{}, err
 		}
 	}

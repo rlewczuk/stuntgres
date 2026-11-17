@@ -41,7 +41,17 @@ func TestRoleAttributesDirectAuthority(t *testing.T) {
 		t.Fatal("inherited CREATEROLE shortcut")
 	}
 	changed := ApplyRoleOptions(root.roles[target], alter.Options)
-	next, _, err := AttributeCandidate(context.Background(), read, RoleState{CurrentUser: creator}, root.roles[creator], changed, nil, CreatorSelfGrant{}, nil, false, false)
+	next, _, err := AttributeCandidate(context.Background(), AttributeCandidateInput{
+		Read:            read,
+		State:           RoleState{CurrentUser: creator},
+		Actor:           root.roles[creator],
+		RoleDescriptor:  changed,
+		Create:          nil,
+		SelfGrant:       CreatorSelfGrant{},
+		Notices:         nil,
+		NoticeEligible:  false,
+		WarningEligible: false,
+	})
 	if err != nil || !next.roles[target].Login || read.state.roles[target].Login {
 		t.Fatal("prior attribute root mutated", err)
 	}

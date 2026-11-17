@@ -407,7 +407,38 @@ func NewEngine(providers []catalog.Provider, definitions []settings.Definition, 
 	if err != nil {
 		return nil, err
 	}
-	if err := e.Catalog.InstallSnowballLocked(bootstrap, snowball, arabic, armenian, basque, danish, dutch, estonian, german, greek, hindi, hungarian, irish, italian, lithuanian, norwegian, portuguese, yiddish, indonesian, nepali, romanian, spanish, swedish, tamil, turkish, serbian, finnish, catalan, french, russian); err != nil {
+	if err := e.Catalog.InstallSnowballLocked(catalog.InstallSnowballLockedInput{
+		Owner:             bootstrap,
+		EnglishRuntime:    snowball,
+		ArabicRuntime:     arabic,
+		ArmenianRuntime:   armenian,
+		BasqueRuntime:     basque,
+		DanishRuntime:     danish,
+		DutchRuntime:      dutch,
+		EstonianRuntime:   estonian,
+		GermanRuntime:     german,
+		GreekRuntime:      greek,
+		HindiRuntime:      hindi,
+		HungarianRuntime:  hungarian,
+		IrishRuntime:      irish,
+		ItalianRuntime:    italian,
+		LithuanianRuntime: lithuanian,
+		NorwegianRuntime:  norwegian,
+		PortugueseRuntime: portuguese,
+		YiddishRuntime:    yiddish,
+		IndonesianRuntime: indonesian,
+		NepaliRuntime:     nepali,
+		RomanianRuntime:   romanian,
+		SpanishRuntime:    spanish,
+		SwedishRuntime:    swedish,
+		TamilRuntime:      tamil,
+		TurkishRuntime:    turkish,
+		SerbianRuntime:    serbian,
+		FinnishRuntime:    finnish,
+		CatalanRuntime:    catalan,
+		FrenchRuntime:     french,
+		RussianRuntime:    russian,
+	}); err != nil {
 		return nil, err
 	}
 	catalog.InstallBuiltinTablespaces(e.Catalog.State, bootstrap)
@@ -672,7 +703,17 @@ func (e *Engine) describeScoped(scope *StatementScope, stmt parser.Statement, au
 		return analyze.DescribePL(scope.executionContext(), e.AnalysisHost(scope.Op), stmt, AuthorityOf(auth), scope.LockedRef, scope.Input, &scope.QueryLockAdmission, scope.sqlRoutine.lexical, scope.sqlRoutine.assignment)
 	}
 	if scope.sqlRoutine.definition != nil {
-		return analyze.DescribeRoutine(scope.executionContext(), e.AnalysisHost(scope.Op), stmt, AuthorityOf(auth), scope.LockedRef, scope.Input, expectedOf(expected), &scope.QueryLockAdmission, scope.sqlRoutine.definition, scope.sqlRoutine.name, scope.sqlRoutine.inputCollation)
+		return analyze.DescribeRoutine(scope.executionContext(), e.AnalysisHost(scope.Op), analyze.DescribeRoutineInput{
+			Stmt:           stmt,
+			Auth:           AuthorityOf(auth),
+			RequiredRef:    scope.LockedRef,
+			Input:          scope.Input,
+			Expected:       expectedOf(expected),
+			Admission:      &scope.QueryLockAdmission,
+			Definition:     scope.sqlRoutine.definition,
+			Name:           scope.sqlRoutine.name,
+			InputCollation: scope.sqlRoutine.inputCollation,
+		})
 	}
 	// Dynamic USING owns a closed positional frame, including when empty.
 	// Static PL queries returned above; ordinary public parameters infer freely.

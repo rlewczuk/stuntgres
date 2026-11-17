@@ -96,7 +96,18 @@ func TestInheritanceQueryStoredViewAdmission(t *testing.T) {
 				}
 				var definition *stored.View
 				if bindErr == nil {
-					definition, bindErr = view.FreezeDefinition(core.DDLHost{E: e}, auth.Catalog, core.CatalogSourceTemporaryOwner(auth), raw.Query, b, false, false, 0, catalog.ViewRelation, false)
+					definition, bindErr = view.FreezeDefinition(view.FreezeDefinitionInput{
+						Allocator:   core.DDLHost{E: e},
+						CatalogView: auth.Catalog,
+						Owner:       core.CatalogSourceTemporaryOwner(auth),
+						Syntax:      raw.Query,
+						Binding:     b,
+						Barrier:     false,
+						Invoker:     false,
+						Rule:        0,
+						Kind:        catalog.ViewRelation,
+						Temporary:   false,
+					})
 				}
 				var oid ids.OID
 				if bindErr == nil {

@@ -12,7 +12,17 @@ import (
 // roots. The original publication preconditions remain in shape.
 func projectColumnShape(scope *core.StatementScope, old, next *catalog.Relation, store *storage.Relation, shape session.StorageChange, snapshot visibility.Root, snapshotExists bool) (session.StorageChange, []storage.RowVersion, *visibility.PrivateDeletes, error) {
 	writes, deletes := scope.ColumnProjectionRoots(old.Address())
-	return session.ProjectColumnShapeRoots(scope.Op.Context(), scope.Owner.Isolation.Stable(), old, next, store, shape, snapshot, snapshotExists, writes, deletes)
+	return session.ProjectColumnShapeRoots(scope.Op.Context(), session.ProjectColumnShapeRootsInput{
+		Stable:         scope.Owner.Isolation.Stable(),
+		Old:            old,
+		Next:           next,
+		Store:          store,
+		Shape:          shape,
+		Snapshot:       snapshot,
+		SnapshotExists: snapshotExists,
+		Writes:         writes,
+		Deletes:        deletes,
+	})
 }
 
 func stagePreparedColumnShape(scope *core.StatementScope, stage *core.CatalogStage, changes *session.Journal, old, next *catalog.Relation) error {

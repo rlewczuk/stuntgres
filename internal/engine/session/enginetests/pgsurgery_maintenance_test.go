@@ -32,7 +32,17 @@ func TestPgsurgeryFreezeMaintenanceProjection(t *testing.T) {
 	}
 	store := &storage.Relation{Discarded: discarded, Headers: headers, Generation: 8}
 	shape := session.StorageChange{Fills: map[int32]sqltype.Value{2: sqltype.Null(integer)}}
-	projected, _, _, err := session.ProjectColumnShapeRoots(context.Background(), false, old, next, store, shape, visibility.Root{}, false, nil, nil)
+	projected, _, _, err := session.ProjectColumnShapeRoots(context.Background(), session.ProjectColumnShapeRootsInput{
+		Stable:         false,
+		Old:            old,
+		Next:           next,
+		Store:          store,
+		Shape:          shape,
+		Snapshot:       visibility.Root{},
+		SnapshotExists: false,
+		Writes:         nil,
+		Deletes:        nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

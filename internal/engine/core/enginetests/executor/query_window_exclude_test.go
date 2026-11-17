@@ -70,9 +70,31 @@ func TestQueryWindowExcludeEndpoints(t *testing.T) {
 			case parser.FrameRange:
 				spec := plan.WindowSpec{}
 				bound := plan.WindowBound{Kind: parser.FrameCurrentRow}
-				head, err = exec.WindowFrameEndpoint(ctx, spec, bound, sqltype.Value{}, exec.WindowOrderState{}, []int{0, 1, 2}, first, last, 0, false, sqltype.InputEnvironment{})
+				head, err = exec.WindowFrameEndpoint(ctx, exec.WindowFrameEndpointInput{
+					Spec:      spec,
+					Bound:     bound,
+					Offset:    sqltype.Value{},
+					Ordered:   exec.WindowOrderState{},
+					Rows:      []int{0, 1, 2},
+					PeerStart: first,
+					PeerEnd:   last,
+					Cursor:    0,
+					Upper:     false,
+					Input:     sqltype.InputEnvironment{},
+				})
 				if err == nil {
-					tail, err = exec.WindowFrameEndpoint(ctx, spec, bound, sqltype.Value{}, exec.WindowOrderState{}, []int{0, 1, 2}, first, last, 0, true, sqltype.InputEnvironment{})
+					tail, err = exec.WindowFrameEndpoint(ctx, exec.WindowFrameEndpointInput{
+						Spec:      spec,
+						Bound:     bound,
+						Offset:    sqltype.Value{},
+						Ordered:   exec.WindowOrderState{},
+						Rows:      []int{0, 1, 2},
+						PeerStart: first,
+						PeerEnd:   last,
+						Cursor:    0,
+						Upper:     true,
+						Input:     sqltype.InputEnvironment{},
+					})
 				}
 			}
 			if err != nil {

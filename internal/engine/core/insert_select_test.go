@@ -223,7 +223,19 @@ func TestInsertSelectRequiredClose(t *testing.T) {
 			cancel()
 			ctx = cancelled
 		}
-		rows, err := dml.AssembleInsertRows(ctx, b, cursor, stage.Count(), "public", sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, nil, false, nil, nil, exec.DefaultOccurrence{})
+		rows, err := dml.AssembleInsertRows(ctx, dml.AssembleInsertRowsInput{
+			Binding:    b,
+			Cursor:     cursor,
+			Count:      stage.Count(),
+			Schema:     "public",
+			Input:      sqltype.InputEnvironment{},
+			Output:     sqltype.OutputEnvironment{},
+			Host:       nil,
+			Unique:     false,
+			Parameters: nil,
+			Query:      nil,
+			Occurrence: exec.DefaultOccurrence{},
+		})
 		want := error(closeErr)
 		if primary {
 			want = context.Canceled
@@ -245,7 +257,19 @@ func TestInsertSelectCancellationOnRequiredClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	closing := &insertCloseCursor{RowCursor: &stage, cancel: cancel}
-	rows, err := dml.AssembleInsertRows(ctx, b, closing, stage.Count(), "public", sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, nil, false, nil, nil, exec.DefaultOccurrence{})
+	rows, err := dml.AssembleInsertRows(ctx, dml.AssembleInsertRowsInput{
+		Binding:    b,
+		Cursor:     closing,
+		Count:      stage.Count(),
+		Schema:     "public",
+		Input:      sqltype.InputEnvironment{},
+		Output:     sqltype.OutputEnvironment{},
+		Host:       nil,
+		Unique:     false,
+		Parameters: nil,
+		Query:      nil,
+		Occurrence: exec.DefaultOccurrence{},
+	})
 	if !errors.Is(err, context.Canceled) || rows.Values != nil || closing.closes != 1 {
 		t.Fatal(rows, err, closing.closes)
 	}

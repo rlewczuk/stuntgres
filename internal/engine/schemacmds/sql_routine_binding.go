@@ -73,7 +73,17 @@ func BindSQLRoutineLocked(e *core.Engine, op *session.Operation, auth core.Autho
 					return last, resultPlan, err
 				}
 			}
-			last, err = analyze.DescribeRoutine(op.Context(), e.AnalysisHost(op), statement, core.AuthorityOf(auth), required, input, analyze.Expected{}, nil, d.SQL, d.Name(), sqltype.CollationRef{})
+			last, err = analyze.DescribeRoutine(op.Context(), e.AnalysisHost(op), analyze.DescribeRoutineInput{
+				Stmt:           statement,
+				Auth:           core.AuthorityOf(auth),
+				RequiredRef:    required,
+				Input:          input,
+				Expected:       analyze.Expected{},
+				Admission:      nil,
+				Definition:     d.SQL,
+				Name:           d.Name(),
+				InputCollation: sqltype.CollationRef{},
+			})
 			if err != nil {
 				if d.SQL.Standard {
 					return last, resultPlan, err

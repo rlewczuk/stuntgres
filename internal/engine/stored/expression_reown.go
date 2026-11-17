@@ -381,7 +381,18 @@ func reownExpressions(view catalog.Read, next *catalog.State, mapping map[ids.Ob
 		if d.View == nil {
 			continue
 		}
-		definition, err := remapViewWithUnreadLayout(view, ViewOf(d), mapping, ref, typ, collation, nil, procedure, refresh, unreadLayout)
+		definition, err := remapViewWithUnreadLayout(remapViewWithUnreadLayoutInput{
+			View:          view,
+			Original:      ViewOf(d),
+			Mapping:       mapping,
+			Ref:           ref,
+			Typ:           typ,
+			Collation:     collation,
+			AddressMapper: nil,
+			Procedure:     procedure,
+			Refresh:       refresh,
+			UnreadLayout:  unreadLayout,
+		})
 		if err != nil {
 			return err
 		}

@@ -644,19 +644,32 @@ func WindowValueMember(mode parser.FrameExclusion, head, tail, current, peerStar
 	return 0, false
 }
 
-func evaluateWindowValue(ctx context.Context, evaluation *Context, child *Stage, call plan.WindowCall, rows []int, frame plan.WindowFrame, head, tail, current, peerStart, peerEnd int) (sqltype.Value, error) {
+// evaluateWindowValueInput carries the arguments of evaluateWindowValue.
+type evaluateWindowValueInput struct {
+	Child     *Stage
+	Call      plan.WindowCall
+	Rows      []int
+	Frame     plan.WindowFrame
+	Head      int
+	Tail      int
+	Current   int
+	PeerStart int
+	PeerEnd   int
+}
+
+func evaluateWindowValue(ctx context.Context, evaluation *Context, in evaluateWindowValueInput) (sqltype.Value, error) {
 	if err := sampleCheckpoint(ctx); err != nil {
 		return sqltype.Value{}, err
 	}
-	usage := call.Expression.ResultUsage()
+	usage := in.Call.Expression.ResultUsage()
 	ordinal := int64(0)
-	if call.Operation == plan.WindowNth {
-		evaluation.BindQueryRow(child.Source, child.Index(rows[current]))
-		value, err := call.Ordinal.Eval(evaluation)
+	if in.Call.Operation == plan.WindowNth {
+		evaluation.BindQueryRow(in.Child.Source, in.Child.Index(in.Rows[in.Current]))
+		value, err := in.Call.Ordinal.Eval(evaluation)
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		if err := ValidateProducedValue(value, call.Ordinal.ResultUsage()); err != nil {
+		if err := ValidateProducedValue(value, in.Call.Ordinal.ResultUsage()); err != nil {
 			return sqltype.Value{}, err
 		}
 		if err := sampleCheckpoint(ctx); err != nil {
@@ -674,15 +687,15 @@ func evaluateWindowValue(ctx context.Context, evaluation *Context, child *Stage,
 		}
 		ordinal--
 	}
-	member, present := WindowValueMember(frame.Exclusion, head, tail, current, peerStart, peerEnd, ordinal, call.Operation == plan.WindowLast)
+	member, present := WindowValueMember(in.Frame.Exclusion, in.Head, in.Tail, in.Current, in.PeerStart, in.PeerEnd, ordinal, in.Call.Operation == plan.WindowLast)
 	if !present {
 		return sqltype.Null(usage.Type), nil
 	}
 	if err := sampleCheckpoint(ctx); err != nil {
 		return sqltype.Value{}, err
 	}
-	evaluation.BindQueryRow(child.Source, child.Index(rows[member]))
-	value, err := call.Argument.Eval(evaluation)
+	evaluation.BindQueryRow(in.Child.Source, in.Child.Index(in.Rows[member]))
+	value, err := in.Call.Argument.Eval(evaluation)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

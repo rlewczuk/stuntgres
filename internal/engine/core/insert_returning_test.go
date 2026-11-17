@@ -188,7 +188,19 @@ func TestInsertReturningFinalAdmission(t *testing.T) {
 					}
 					return c.Row[1], nil
 				})
-				rows, err := dml.AssembleInsertRows(op.Context(), b, cursor, -1, "public", scope.Input, scope.Output, scope.WriteHost(), true, nil, nil, exec.DefaultOccurrence{})
+				rows, err := dml.AssembleInsertRows(op.Context(), dml.AssembleInsertRowsInput{
+					Binding:    b,
+					Cursor:     cursor,
+					Count:      -1,
+					Schema:     "public",
+					Input:      scope.Input,
+					Output:     scope.Output,
+					Host:       scope.WriteHost(),
+					Unique:     true,
+					Parameters: nil,
+					Query:      nil,
+					Occurrence: exec.DefaultOccurrence{},
+				})
 				if rows.Values != nil || calls != 2 || cursor.closes != 1 {
 					t.Fatal(rows, calls, cursor.closes)
 				}
@@ -285,7 +297,19 @@ func TestInsertReturningProducerClose(t *testing.T) {
 			if primary {
 				cursor.nextError = nextErr
 			}
-			rows, err := dml.AssembleInsertRows(op.Context(), b, cursor, -1, "public", scope.Input, scope.Output, scope.WriteHost(), true, nil, nil, exec.DefaultOccurrence{})
+			rows, err := dml.AssembleInsertRows(op.Context(), dml.AssembleInsertRowsInput{
+				Binding:    b,
+				Cursor:     cursor,
+				Count:      -1,
+				Schema:     "public",
+				Input:      scope.Input,
+				Output:     scope.Output,
+				Host:       scope.WriteHost(),
+				Unique:     true,
+				Parameters: nil,
+				Query:      nil,
+				Occurrence: exec.DefaultOccurrence{},
+			})
 			want, count := closeErr, 2
 			if primary {
 				want, count = nextErr, 1

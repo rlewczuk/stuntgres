@@ -38,7 +38,18 @@ func temporaryViewCandidate(t *testing.T, action parser.OnCommitAction, query st
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	definition, err := view.FreezeDefinition(core.DDLHost{E: e}, auth.Catalog, core.CatalogSourceTemporaryOwner(auth), raw.Query, b, false, false, 20008, catalog.ViewRelation, true)
+	definition, err := view.FreezeDefinition(view.FreezeDefinitionInput{
+		Allocator:   core.DDLHost{E: e},
+		CatalogView: auth.Catalog,
+		Owner:       core.CatalogSourceTemporaryOwner(auth),
+		Syntax:      raw.Query,
+		Binding:     b,
+		Barrier:     false,
+		Invoker:     false,
+		Rule:        20008,
+		Kind:        catalog.ViewRelation,
+		Temporary:   true,
+	})
 	if err != nil {
 		e.Mu.Unlock()
 		t.Fatal(err)

@@ -101,7 +101,18 @@ func TestMaterializedViewDefinition(t *testing.T) {
 		e.Mu.Unlock()
 		t.Fatal(err)
 	}
-	definition, err := view.FreezeDefinition(core.DDLHost{E: e}, auth.Catalog, core.CatalogSourceTemporaryOwner(auth), stored.ViewOf(d).Syntax(), b, false, false, 0, catalog.MaterializedViewRelation, false)
+	definition, err := view.FreezeDefinition(view.FreezeDefinitionInput{
+		Allocator:   core.DDLHost{E: e},
+		CatalogView: auth.Catalog,
+		Owner:       core.CatalogSourceTemporaryOwner(auth),
+		Syntax:      stored.ViewOf(d).Syntax(),
+		Binding:     b,
+		Barrier:     false,
+		Invoker:     false,
+		Rule:        0,
+		Kind:        catalog.MaterializedViewRelation,
+		Temporary:   false,
+	})
 	e.Mu.Unlock()
 	if err != nil {
 		t.Fatal(err)

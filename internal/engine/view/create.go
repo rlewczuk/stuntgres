@@ -165,7 +165,18 @@ func StageCreate(h CreateHost, auth ddl.Authority, s *parser.CreateView, old *ca
 	if err != nil {
 		return err
 	}
-	definition, err := FreezeDefinition(h, catalogAccess.Catalog, h.TemporaryOwner(auth), s.Query, b, options.Barrier, options.Invoker, rule, catalog.ViewRelation, temporary)
+	definition, err := FreezeDefinition(FreezeDefinitionInput{
+		Allocator:   h,
+		CatalogView: catalogAccess.Catalog,
+		Owner:       h.TemporaryOwner(auth),
+		Syntax:      s.Query,
+		Binding:     b,
+		Barrier:     options.Barrier,
+		Invoker:     options.Invoker,
+		Rule:        rule,
+		Kind:        catalog.ViewRelation,
+		Temporary:   temporary,
+	})
 	if err != nil {
 		return err
 	}

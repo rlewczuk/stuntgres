@@ -124,7 +124,18 @@ func (e *Engine) prepareQueryTableLocked(scope *StatementScope, auth Authorizati
 		return nil, nil, false, err
 	}
 	if s.Form == parser.CreateMaterializedView {
-		definition, err := view.FreezeDefinition(DDLHost{E: e}, auth.Catalog, CatalogSourceTemporaryOwner(auth), s.Query, b, false, false, 0, catalog.MaterializedViewRelation, false)
+		definition, err := view.FreezeDefinition(view.FreezeDefinitionInput{
+			Allocator:   DDLHost{E: e},
+			CatalogView: auth.Catalog,
+			Owner:       CatalogSourceTemporaryOwner(auth),
+			Syntax:      s.Query,
+			Binding:     b,
+			Barrier:     false,
+			Invoker:     false,
+			Rule:        0,
+			Kind:        catalog.MaterializedViewRelation,
+			Temporary:   false,
+		})
 		if err != nil {
 			return nil, nil, false, err
 		}

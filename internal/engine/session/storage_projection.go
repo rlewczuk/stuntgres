@@ -164,47 +164,63 @@ func ProjectPrivateSnapshotRoots(ctx context.Context, catalog *Journal, roots ma
 	return next, nil
 }
 
+// ProjectColumnShapeRootsInput carries the arguments of ProjectColumnShapeRoots.
+type ProjectColumnShapeRootsInput struct {
+	Stable         bool
+	Old            *catalog.Relation
+	Next           *catalog.Relation
+	Store          *storage.Relation
+	Shape          StorageChange
+	Snapshot       visibility.Root
+	SnapshotExists bool
+	Writes         []storage.RowVersion
+	Deletes        *visibility.PrivateDeletes
+}
+
 // ProjectColumnShapeRoots projects a column shape change through committed
 // storage, the statement's private writes and deletes and, for a stable
 // snapshot, the retained snapshot root.
-func ProjectColumnShapeRoots(ctx context.Context, stable bool, old, next *catalog.Relation, store *storage.Relation, shape StorageChange, snapshot visibility.Root, snapshotExists bool, writes []storage.RowVersion, deletes *visibility.PrivateDeletes) (StorageChange, []storage.RowVersion, *visibility.PrivateDeletes, error) {
-	if slices.Equal(old.Attributes, next.Attributes) {
-		shape.Relation = next
+func ProjectColumnShapeRoots(ctx context.Context, in ProjectColumnShapeRootsInput) (StorageChange, []storage.RowVersion, *visibility.PrivateDeletes, error) {
+	shape := in.Shape
+	writes := in.Writes
+	deletes := in.Deletes
+	if slices.Equal(in.Old.Attributes, in.Next.Attributes) {
+		shape.Relation = in.Next
 		return shape, writes, deletes, nil
 	}
-	if store.Generation == ^uint64(0) {
+	if in.Store.Generation == ^uint64(0) {
 		return shape, nil, nil, fmt.Errorf("stuntgres: storage generation exhausted")
 	}
 	shape.Fills = maps.Clone(shape.Fills)
 	for attribute := range shape.Fills {
-		if !next.HasAttribute(attribute) {
+		if !in.Next.HasAttribute(attribute) {
 			delete(shape.Fills, attribute)
 		}
 	}
-	projection, err := NewColumnProjection(old, next, shape.Fills)
+	projection, err := NewColumnProjection(in.Old, in.Next, shape.Fills)
 	if err != nil {
 		return shape, nil, nil, err
 	}
-	versions, err := projection.Versions(ctx, store.Versions)
+	versions, err := projection.Versions(ctx, in.Store.Versions)
 	if err != nil {
 		return shape, nil, nil, err
 	}
-	retained, err := projection.Predecessors(ctx, store.Retained)
+	retained, err := projection.Predecessors(ctx, in.Store.Retained)
 	if err != nil {
 		return shape, nil, nil, err
 	}
-	discarded, err := projection.Predecessors(ctx, store.Discarded)
+	discarded, err := projection.Predecessors(ctx, in.Store.Discarded)
 	if err != nil {
 		return shape, nil, nil, err
 	}
-	headers, err := storage.MapHeapHeaderRows(store.Headers, func(row storage.RowVersion) (storage.RowVersion, bool, error) {
+	headers, err := storage.MapHeapHeaderRows(in.Store.Headers, func(row storage.RowVersion) (storage.RowVersion, bool, error) {
 		mapped, err := projection.version(ctx, row)
 		return mapped, true, err
 	})
 	if err != nil {
 		return shape, nil, nil, err
 	}
-	replacement := *store
+	replacement := *in.Store
 	// Only consecutive TRUNCATE replacements share their bounded lineage.
 	// Transporting physical tuple history does not preserve that authority.
 	replacement.TruncateLineage = nil
@@ -220,17 +236,17 @@ func ProjectColumnShapeRoots(ctx context.Context, stable bool, old, next *catalo
 		return shape, nil, nil, err
 	}
 	deletes = ProjectDeletions(deletes, shape.Replacement)
-	if stable && snapshotExists && !shape.Rewritten {
-		if slices.Equal(snapshot.Relation.Attributes, old.Attributes) {
-			shape.Snapshot, err = projection.Versions(ctx, snapshot.Versions)
+	if in.Stable && in.SnapshotExists && !shape.Rewritten {
+		if slices.Equal(in.Snapshot.Relation.Attributes, in.Old.Attributes) {
+			shape.Snapshot, err = projection.Versions(ctx, in.Snapshot.Versions)
 		} else {
-			shape.Snapshot, err = ProjectVersions(ctx, snapshot.Versions, snapshot.Relation, next, shape.Fills)
+			shape.Snapshot, err = ProjectVersions(ctx, in.Snapshot.Versions, in.Snapshot.Relation, in.Next, shape.Fills)
 		}
 		if err != nil {
 			return shape, nil, nil, err
 		}
 		shape.HasSnapshot = true
 	}
-	shape.Relation = next
+	shape.Relation = in.Next
 	return shape, writes, deletes, nil
 }

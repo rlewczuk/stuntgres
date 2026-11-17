@@ -156,7 +156,17 @@ func stagePrivateColumnShapeMetadata(evaluation *exec.Context, in stagePrivateCo
 	}
 	e.Mu.Unlock()
 	sourceWrites := writes
-	shape, writes, deletes, err := session.ProjectColumnShapeRoots(ctx, in.Stable, shape.Relation, in.Next, store, shape, in.Snapshot, in.SnapshotExists, writes, deletes)
+	shape, writes, deletes, err := session.ProjectColumnShapeRoots(ctx, session.ProjectColumnShapeRootsInput{
+		Stable:         in.Stable,
+		Old:            shape.Relation,
+		Next:           in.Next,
+		Store:          store,
+		Shape:          shape,
+		Snapshot:       in.Snapshot,
+		SnapshotExists: in.SnapshotExists,
+		Writes:         writes,
+		Deletes:        deletes,
+	})
 	if err != nil {
 		return nil, nil, false, err
 	}

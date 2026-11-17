@@ -118,7 +118,17 @@ func ExecuteRoleAttributes(e *core.Engine, scope *core.StatementScope, stmt pars
 			store.Mu.Unlock()
 			selfGrant = authorization.CreatorSelfGrant{Inherit: options&settings.SelfGrantInherit != 0, Set: options&settings.SelfGrantSet != 0}
 		}
-		n, notices, err := authorization.AttributeCandidate(op.Context(), v.Roles, v.State, actor, d, create, selfGrant, op.Notices, op.NoticeThreshold <= session.LevelNotice, op.NoticeThreshold <= session.LevelWarning)
+		n, notices, err := authorization.AttributeCandidate(op.Context(), authorization.AttributeCandidateInput{
+			Read:            v.Roles,
+			State:           v.State,
+			Actor:           actor,
+			RoleDescriptor:  d,
+			Create:          create,
+			SelfGrant:       selfGrant,
+			Notices:         op.Notices,
+			NoticeEligible:  op.NoticeThreshold <= session.LevelNotice,
+			WarningEligible: op.NoticeThreshold <= session.LevelWarning,
+		})
 		if err != nil {
 			op.Notices = notices
 		}

@@ -275,7 +275,20 @@ func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *p
 		joined.Add(1)
 		go func(i int) {
 			defer joined.Done()
-			groups, failure := runAggregatePartition(workerCtx, aggregate, source, parameters, i*n/workers, (i+1)*n/workers, captures[i], admission, inheritedCTEs, methods, &scanCounts[i], &workerStatistics[i].fact, workerStatistics[i].readLease)
+			groups, failure := runAggregatePartition(workerCtx, runAggregatePartitionInput{
+				Aggregate:  aggregate,
+				Source:     source,
+				Parameters: parameters,
+				Start:      i * n / workers,
+				End:        (i + 1) * n / workers,
+				Capture:    captures[i],
+				Admission:  admission,
+				Ctes:       inheritedCTEs,
+				Methods:    methods,
+				ScanCounts: &scanCounts[i],
+				Facts:      &workerStatistics[i].fact,
+				ReadLease:  workerStatistics[i].readLease,
+			})
 			if failure != nil {
 				errorMu.Lock()
 				if first == nil {
@@ -329,36 +342,53 @@ func FinalizeParallelAggregate(ctx context.Context, root plan.Node, aggregate *p
 	return result, count, nil
 }
 
-func runAggregatePartition(ctx context.Context, aggregate *plan.AggregateNode, source *Source, parameters []sqltype.Value, start, end int, capture *EvaluationCapture, admission *parallelAggregateAdmission, ctes *CTEInvocation, methods settings.PlannerMethods, scanCounts *relationScanCounts, facts *statistics.DatabaseFact, readLease SourceReadLease) ([]QueryGroup, error) {
+// runAggregatePartitionInput carries the arguments of runAggregatePartition.
+type runAggregatePartitionInput struct {
+	Aggregate  *plan.AggregateNode
+	Source     *Source
+	Parameters []sqltype.Value
+	Start      int
+	End        int
+	Capture    *EvaluationCapture
+	Admission  *parallelAggregateAdmission
+	Ctes       *CTEInvocation
+	Methods    settings.PlannerMethods
+	ScanCounts *relationScanCounts
+	Facts      *statistics.DatabaseFact
+	ReadLease  SourceReadLease
+}
+
+func runAggregatePartition(ctx context.Context, in runAggregatePartitionInput) ([]QueryGroup, error) {
+	facts := in.Facts
 	if observer, _ := ctx.Value(observationKey{}).(*Observation); observer != nil && !observer.presentationOnly {
-		work := observer.stage(aggregate)
+		work := observer.stage(in.Aggregate)
 		work.startWork()
 		defer work.end()
 	}
-	worker, err := ParallelQuerySource(source)
+	worker, err := ParallelQuerySource(in.Source)
 	if err != nil {
 		return nil, err
 	}
 	defer worker.Close()
-	worker.ReadLease = readLease
+	worker.ReadLease = in.ReadLease
 	defer func() { *facts = worker.databaseStatistics }()
 	var groups []QueryGroup
-	state := &State{Methods: methods, methodsCaptured: true, Source: worker, Parameters: parameters, Input: capture.Input, Output: capture.Output, ClosedEvaluation: capture, ExecutionContext: ctx, ScanRange: true, ScanStart: start, scanEnd: end, aggregatePartials: &groups, aggregateAdmission: admission, Ctes: ctes, asyncCaptured: true}
-	state.scanCounts = scanCounts
+	state := &State{Methods: in.Methods, methodsCaptured: true, Source: worker, Parameters: in.Parameters, Input: in.Capture.Input, Output: in.Capture.Output, ClosedEvaluation: in.Capture, ExecutionContext: ctx, ScanRange: true, ScanStart: in.Start, scanEnd: in.End, aggregatePartials: &groups, aggregateAdmission: in.Admission, Ctes: in.Ctes, asyncCaptured: true}
+	state.scanCounts = in.ScanCounts
 	defer state.ReleaseMemberships()
 	evaluation := state.Evaluation(ctx)
-	for _, call := range aggregate.Calls {
+	for _, call := range in.Aggregate.Calls {
 		if err := AdmitAggregatePartialSupport(&evaluation, &call, true); err != nil {
 			return nil, err
 		}
 	}
-	_, err = openAggregateNode(ctx, state, aggregate)
+	_, err = openAggregateNode(ctx, state, in.Aggregate)
 	if err != nil {
 		return nil, err
 	}
 	// Cross the actual opaque codec boundary before releasing the worker pin.
 	for i := range groups {
-		for j, call := range aggregate.Calls {
+		for j, call := range in.Aggregate.Calls {
 			if codec, ok := call.Provider.(functions.AggregateStateTransport); ok {
 				data, present, err := codec.Serialize(ctx, groups[i].states[j])
 				if err != nil {

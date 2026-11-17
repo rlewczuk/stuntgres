@@ -22,9 +22,22 @@ func Describe(ctx context.Context, host Host, stmt parser.Statement, auth Author
 	return describe(ctx, host, stmt, auth, requiredRef, input, expected, admission, rule, closed, nil, "", sqltype.CollationRef{}, nil, nil, initial...)
 }
 
+// DescribeRoutineInput carries the arguments of DescribeRoutine.
+type DescribeRoutineInput struct {
+	Stmt           parser.Statement
+	Auth           Authority
+	RequiredRef    ids.ObjectRef
+	Input          sqltype.InputEnvironment
+	Expected       Expected
+	Admission      *LockAdmission
+	Definition     *proc.Definition
+	Name           string
+	InputCollation sqltype.CollationRef
+}
+
 // DescribeRoutine shares all ordinary binding with an explicit lexical frame.
-func DescribeRoutine(ctx context.Context, host Host, stmt parser.Statement, auth Authority, requiredRef ids.ObjectRef, input sqltype.InputEnvironment, expected Expected, admission *LockAdmission, definition *proc.Definition, name string, inputCollation sqltype.CollationRef) (Binding, error) {
-	return describe(ctx, host, stmt, auth, requiredRef, input, expected, admission, nil, true, definition, name, inputCollation, nil, nil, definition.Inputs)
+func DescribeRoutine(ctx context.Context, host Host, in DescribeRoutineInput) (Binding, error) {
+	return describe(ctx, host, in.Stmt, in.Auth, in.RequiredRef, in.Input, in.Expected, in.Admission, nil, true, in.Definition, in.Name, in.InputCollation, nil, nil, in.Definition.Inputs)
 }
 
 func DescribePL(ctx context.Context, host Host, stmt parser.Statement, auth Authority, requiredRef ids.ObjectRef, input sqltype.InputEnvironment, admission *LockAdmission, frame *proc.PLFrame, target *PLAssignment) (Binding, error) {

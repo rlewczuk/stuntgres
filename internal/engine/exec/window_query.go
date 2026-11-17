@@ -218,48 +218,63 @@ func prepareWindowOrder(ctx context.Context, state *State, child *Stage, spec pl
 	return ordered, sampleCheckpoint(ctx)
 }
 
+// WindowFrameEndpointInput carries the arguments of WindowFrameEndpoint.
+type WindowFrameEndpointInput struct {
+	Spec      plan.WindowSpec
+	Bound     plan.WindowBound
+	Offset    sqltype.Value
+	Ordered   WindowOrderState
+	Rows      []int
+	PeerStart int
+	PeerEnd   int
+	Cursor    int
+	Upper     bool
+	Input     sqltype.InputEnvironment
+}
+
 // A cursor advances monotonically over the half-open frame. NULL membership is
 // ordering membership, not arithmetic: strict support never receives NULL keys.
-func WindowFrameEndpoint(ctx context.Context, spec plan.WindowSpec, bound plan.WindowBound, offset sqltype.Value, ordered WindowOrderState, rows []int, peerStart, peerEnd, cursor int, upper bool, input sqltype.InputEnvironment) (int, error) {
+func WindowFrameEndpoint(ctx context.Context, in WindowFrameEndpointInput) (int, error) {
+	cursor := in.Cursor
 	if err := sampleCheckpoint(ctx); err != nil {
 		return 0, err
 	}
-	switch bound.Kind {
+	switch in.Bound.Kind {
 	case parser.FrameUnboundedPreceding:
 		return 0, nil
 	case parser.FrameUnboundedFollowing:
-		return len(rows), nil
+		return len(in.Rows), nil
 	case parser.FrameCurrentRow:
-		if upper {
-			return peerEnd, nil
+		if in.Upper {
+			return in.PeerEnd, nil
 		}
-		return peerStart, nil
+		return in.PeerStart, nil
 	}
-	key := spec.Order[0]
-	width := len(spec.Order)
-	base := ordered.values[rows[peerStart]*width]
-	sub := bound.Kind == parser.FrameOffsetPreceding
-	less := upper
+	key := in.Spec.Order[0]
+	width := len(in.Spec.Order)
+	base := in.Ordered.values[in.Rows[in.PeerStart]*width]
+	sub := in.Bound.Kind == parser.FrameOffsetPreceding
+	less := in.Upper
 	if key.Desc {
 		sub = !sub
 		less = !less
 	}
-	for cursor < len(rows) {
+	for cursor < len(in.Rows) {
 		if err := sampleCheckpoint(ctx); err != nil {
 			return 0, err
 		}
-		val := ordered.values[rows[cursor]*width]
+		val := in.Ordered.values[in.Rows[cursor]*width]
 		matches := false
 		if val.IsNull() || base.IsNull() {
 			if val.IsNull() && base.IsNull() {
 				matches = true
 			} else {
 				before := val.IsNull() == key.NullsFirst
-				matches = before == upper
+				matches = before == in.Upper
 			}
 		} else {
 			var err error
-			matches, err = bound.Support.InRange(ctx, val, base, offset, sub, less, input)
+			matches, err = in.Bound.Support.InRange(ctx, val, base, in.Offset, sub, less, in.Input)
 			if err != nil {
 				return 0, err
 			}
@@ -267,7 +282,7 @@ func WindowFrameEndpoint(ctx context.Context, spec plan.WindowSpec, bound plan.W
 		if err := sampleCheckpoint(ctx); err != nil {
 			return 0, err
 		}
-		if matches != upper {
+		if matches != in.Upper {
 			break
 		}
 		cursor++
@@ -775,7 +790,18 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 					} else if spec.Frame.Unit == parser.FrameGroups {
 						head, err = WindowGroupsEndpoint(ctx, spec.Frame.Start.Kind, offsets[specIndex].integerStart, partition.peerEnds, group, false)
 					} else {
-						head, err = WindowFrameEndpoint(ctx, spec, spec.Frame.Start, offsets[specIndex].start, *ordered, partition.rows, peerStart, peerEnd, head, false, state.Input)
+						head, err = WindowFrameEndpoint(ctx, WindowFrameEndpointInput{
+							Spec:      spec,
+							Bound:     spec.Frame.Start,
+							Offset:    offsets[specIndex].start,
+							Ordered:   *ordered,
+							Rows:      partition.rows,
+							PeerStart: peerStart,
+							PeerEnd:   peerEnd,
+							Cursor:    head,
+							Upper:     false,
+							Input:     state.Input,
+						})
 					}
 					if err != nil {
 						return Stage{}, err
@@ -785,7 +811,18 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 					} else if spec.Frame.Unit == parser.FrameGroups {
 						tail, err = WindowGroupsEndpoint(ctx, spec.Frame.End.Kind, offsets[specIndex].integerEnd, partition.peerEnds, group, true)
 					} else {
-						tail, err = WindowFrameEndpoint(ctx, spec, spec.Frame.End, offsets[specIndex].end, *ordered, partition.rows, peerStart, peerEnd, tail, true, state.Input)
+						tail, err = WindowFrameEndpoint(ctx, WindowFrameEndpointInput{
+							Spec:      spec,
+							Bound:     spec.Frame.End,
+							Offset:    offsets[specIndex].end,
+							Ordered:   *ordered,
+							Rows:      partition.rows,
+							PeerStart: peerStart,
+							PeerEnd:   peerEnd,
+							Cursor:    tail,
+							Upper:     true,
+							Input:     state.Input,
+						})
 					}
 					if err != nil {
 						return Stage{}, err
@@ -835,7 +872,17 @@ func openWindowNode(ctx context.Context, state *State, n *plan.WindowNode) (out 
 					case plan.WindowCount:
 						value, err = WindowFrameCount(ctx, call.Expression.ResultUsage(), 0, WindowMaskCount(spec.Frame.Exclusion, head, tail, i, peerStart, peerEnd))
 					case plan.WindowFirst, plan.WindowLast, plan.WindowNth:
-						value, err = evaluateWindowValue(ctx, valueEvaluation, &child, call, partition.rows, spec.Frame, head, tail, i, peerStart, peerEnd)
+						value, err = evaluateWindowValue(ctx, valueEvaluation, evaluateWindowValueInput{
+							Child:     &child,
+							Call:      call,
+							Rows:      partition.rows,
+							Frame:     spec.Frame,
+							Head:      head,
+							Tail:      tail,
+							Current:   i,
+							PeerStart: peerStart,
+							PeerEnd:   peerEnd,
+						})
 					}
 					if err != nil {
 						return Stage{}, err

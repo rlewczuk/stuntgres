@@ -432,7 +432,19 @@ func TestTriggerCoreAtomicStage(t *testing.T) {
 					}
 					return closeVeto
 				}
-				_, veto = dml.AssembleInsertRows(ctx, binding, &cursor, -1, "public", state.Input, state.Output, h, false, nil, state, exec.DefaultOccurrence{})
+				_, veto = dml.AssembleInsertRows(ctx, dml.AssembleInsertRowsInput{
+					Binding:    binding,
+					Cursor:     &cursor,
+					Count:      -1,
+					Schema:     "public",
+					Input:      state.Input,
+					Output:     state.Output,
+					Host:       h,
+					Unique:     false,
+					Parameters: nil,
+					Query:      state,
+					Occurrence: exec.DefaultOccurrence{},
+				})
 				if !errors.Is(veto, closeVeto) {
 					t.Fatal("required Close did not veto accepted trigger row", veto)
 				}

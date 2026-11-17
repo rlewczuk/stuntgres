@@ -45,7 +45,18 @@ func intaggUnitTemporaryView(t *testing.T, e *core.Engine, op *session.Operation
 		if err != nil {
 			return nil, nil, err
 		}
-		definition, err := view.FreezeDefinition(core.DDLHost{E: e}, auth.Catalog, core.CatalogSourceTemporaryOwner(auth), raw.Query, b, false, false, rule, catalog.ViewRelation, true)
+		definition, err := view.FreezeDefinition(view.FreezeDefinitionInput{
+			Allocator:   core.DDLHost{E: e},
+			CatalogView: auth.Catalog,
+			Owner:       core.CatalogSourceTemporaryOwner(auth),
+			Syntax:      raw.Query,
+			Binding:     b,
+			Barrier:     false,
+			Invoker:     false,
+			Rule:        rule,
+			Kind:        catalog.ViewRelation,
+			Temporary:   true,
+		})
 		if err != nil {
 			return nil, nil, err
 		}
