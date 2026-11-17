@@ -10,8 +10,8 @@ import (
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureShmemAllocationsLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureShmemAllocationsLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -43,11 +43,11 @@ func (e *Engine) captureShmemAllocationsLocked(c *catalogCapture) (captureFinish
 		return captureBackendMemoryFinish, nil
 	}
 	if c.oid == pgcatalog.IdentFileMappingsOID {
-		c.in.IdentFile = e.IdentFile
+		c.in.IdentFile = c.engine.IdentFile
 		c.unlockBefore = true
 	}
 	if c.oid == pgcatalog.HBAFileRulesOID {
-		c.in.HBARules = e.HBARules.Capture()
+		c.in.HBARules = c.engine.HBARules.Capture()
 		c.unlockBefore = true
 	}
 	return captureFallThrough, nil
@@ -56,7 +56,7 @@ func (e *Engine) captureShmemAllocationsLocked(c *catalogCapture) (captureFinish
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureCursorsLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureCursorsLocked() (captureFinish, error) {
 	c.runtime.Cursors = PayloadOf(c.scope.Op.Session).Cursors
 	c.unlockBefore = true
 	return captureFallThrough, nil
@@ -65,7 +65,7 @@ func (e *Engine) captureCursorsLocked(c *catalogCapture) (captureFinish, error) 
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) capturePreparedStatementsLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) capturePreparedStatementsLocked() (captureFinish, error) {
 	c.runtime.PreparedStatements = PayloadOf(c.scope.Op.Session).PreparedSQL
 	c.unlockBefore = true
 	return captureFallThrough, nil
@@ -74,7 +74,7 @@ func (e *Engine) capturePreparedStatementsLocked(c *catalogCapture) (captureFini
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureAvailableExtensionsLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureAvailableExtensionsLocked() (captureFinish, error) {
 	c.in.Catalog = c.scope.Inquiry.CommentCatalog
 	c.unlockBefore = true
 	return captureFallThrough, nil
@@ -83,7 +83,7 @@ func (e *Engine) captureAvailableExtensionsLocked(c *catalogCapture) (captureFin
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureTimezoneNamesLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureTimezoneNamesLocked() (captureFinish, error) {
 	c.runtime.Input = c.scope.Input
 	c.unlockBefore = true
 	return captureFallThrough, nil
@@ -92,7 +92,7 @@ func (e *Engine) captureTimezoneNamesLocked(c *catalogCapture) (captureFinish, e
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureRolesLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureRolesLocked() (captureFinish, error) {
 	c.in.Catalog, c.in.Roles = c.scope.Inquiry.CommentCatalog, c.scope.Inquiry.commentRoles
 	c.in.RoleSettings = catalogRoleSettings{settings: c.scope.Inquiry.deparseAuth.RoleRecord.Settings}
 	c.unlockBefore = true
@@ -102,7 +102,7 @@ func (e *Engine) captureRolesLocked(c *catalogCapture) (captureFinish, error) {
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureDBRoleSettingLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureDBRoleSettingLocked() (captureFinish, error) {
 	c.in.Catalog, c.in.Roles = c.scope.Inquiry.CommentCatalog, c.scope.Inquiry.commentRoles
 	c.in.RoleSettings = catalogRoleSettings{settings: c.scope.Inquiry.deparseAuth.RoleRecord.Settings}
 	c.unlockBefore = true
@@ -112,7 +112,7 @@ func (e *Engine) captureDBRoleSettingLocked(c *catalogCapture) (captureFinish, e
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureShdescriptionLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureShdescriptionLocked() (captureFinish, error) {
 	c.in.Roles = c.scope.Inquiry.commentRoles
 	return captureFallThrough, nil
 }
@@ -120,8 +120,8 @@ func (e *Engine) captureShdescriptionLocked(c *catalogCapture) (captureFinish, e
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureSequenceLocked(c *catalogCapture) (captureFinish, error) {
-	c.runtime.SequenceBase = e.Catalog.State
+func (c *catalogCapture) captureSequenceLocked() (captureFinish, error) {
+	c.runtime.SequenceBase = c.engine.Catalog.State
 	if c.scope.Owner.SequenceCatalog != nil {
 		c.runtime.SequenceBase = c.scope.Owner.SequenceCatalog
 	}

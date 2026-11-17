@@ -85,7 +85,8 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 		return nil, fmt.Errorf("stuntgres: unknown catalog source")
 	}
 	c := &catalogCapture{
-		scope: scope, ref: ref, source: source, keep: keep, outputUses: outputUses,
+		engine: e,
+		scope:  scope, ref: ref, source: source, keep: keep, outputUses: outputUses,
 		suppressScalarStatsRead: suppressScalarStatsRead, functionStats: functionStats, oid: oid, produce: produce,
 		in:      pgcatalog.Input{Context: scope.Op.Context(), CatalogOwner: &e.Catalog.Owner, Ref: ref, Source: source, Keep: keep},
 		runtime: CatalogRuntimeFields{Engine: e},
@@ -94,70 +95,70 @@ func (e *Engine) openCatalogSourceAndUnlock(scope *StatementScope, ref ids.Objec
 	var err error
 	switch oid {
 	case pgcatalog.StatBGWriterOID, pgcatalog.StatCheckpointerOID:
-		finish, err = e.captureStatBGWriterLocked(c)
+		finish, err = c.captureStatBGWriterLocked()
 	case pgcatalog.StatArchiverOID, pgcatalog.StatSLRUOID, pgcatalog.StatWALOID:
-		finish, err = e.captureStatArchiverLocked(c)
+		finish, err = c.captureStatArchiverLocked()
 	case pgcatalog.ReplicationOriginStatusOID, pgcatalog.ReplicationSlotsOID:
-		finish, err = e.captureReplicationOriginStatusLocked(c)
+		finish, err = c.captureReplicationOriginStatusLocked()
 	case pgcatalog.StatSubscriptionOID:
-		finish, err = e.captureStatSubscriptionLocked(c)
+		finish, err = c.captureStatSubscriptionLocked()
 	case pgcatalog.StatSubscriptionStatsOID:
-		finish, err = e.captureStatSubscriptionStatsLocked(c)
+		finish, err = c.captureStatSubscriptionStatsLocked()
 	case pgcatalog.StatRecoveryPrefetchOID:
-		finish, err = e.captureStatRecoveryPrefetchLocked(c)
+		finish, err = c.captureStatRecoveryPrefetchLocked()
 	case pgcatalog.ShdependOID:
-		finish, err = e.captureShdependLocked(c)
+		finish, err = c.captureShdependLocked()
 	case pgcatalog.ClassOID:
-		finish, err = e.captureClassLocked(c)
+		finish, err = c.captureClassLocked()
 	case pgcatalog.StatGSSAPIOID:
-		finish, err = e.captureStatGSSAPILocked(c)
+		finish, err = c.captureStatGSSAPILocked()
 	case pgcatalog.ShmemAllocationsOID, pgcatalog.ShmemAllocationsNUMAOID, pgcatalog.AIOSOID, pgcatalog.BackendMemoryContextsOID, pgcatalog.ConfigOID, pgcatalog.FileSettingsOID, pgcatalog.IdentFileMappingsOID, pgcatalog.HBAFileRulesOID:
-		finish, err = e.captureShmemAllocationsLocked(c)
+		finish, err = c.captureShmemAllocationsLocked()
 	case pgcatalog.ProgressAnalyzeOID:
 		fallthrough
 	case pgcatalog.StatReplicationSlotsOID, pgcatalog.PublicationRelationOID, pgcatalog.PublicationTablesOID, pgcatalog.ReplicationOriginOID, pgcatalog.PublicationOID, pgcatalog.PublicationNamespaceOID, pgcatalog.SubscriptionOID, pgcatalog.SubscriptionRelOID, pgcatalog.StatisticExtDataOID, pgcatalog.StatsOID, pgcatalog.StatsExtOID, pgcatalog.StatsExtExprsOID, pgcatalog.ProgressVacuumOID, pgcatalog.ProgressCopyOID, pgcatalog.ProgressCreateIndexOID, pgcatalog.ProgressClusterOID, pgcatalog.StatAllTablesOID, pgcatalog.StatSysTablesOID, pgcatalog.StatUserTablesOID, pgcatalog.StatioAllSequencesOID, pgcatalog.StatioSysSequencesOID, pgcatalog.StatioUserSequencesOID, pgcatalog.StatAllIndexesOID, pgcatalog.StatSysIndexesOID, pgcatalog.StatUserIndexesOID, pgcatalog.StatioAllIndexesOID, pgcatalog.StatioUserIndexesOID, pgcatalog.StatioAllTablesOID, pgcatalog.StatioSysTablesOID, pgcatalog.StatioUserTablesOID:
 		fallthrough
 	case pgcatalog.StatDatabaseOID, pgcatalog.StatXactAllTablesOID, pgcatalog.StatXactSysTablesOID, pgcatalog.StatXactUserTablesOID, pgcatalog.StatXactUserFunctionsOID, pgcatalog.StatUserFunctionsOID:
-		finish, err = e.captureStatDatabaseLocked(c)
+		finish, err = c.captureStatDatabaseLocked()
 	case pgcatalog.StatIOOID:
-		finish, err = e.captureStatIOLocked(c)
+		finish, err = c.captureStatIOLocked()
 	case pgcatalog.SettingsOID:
-		finish, err = e.captureSettingsLocked(c)
+		finish, err = c.captureSettingsLocked()
 	case pgcatalog.CursorsOID:
-		finish, err = e.captureCursorsLocked(c)
+		finish, err = c.captureCursorsLocked()
 	case pgcatalog.PreparedStatementsOID:
-		finish, err = e.capturePreparedStatementsLocked(c)
+		finish, err = c.capturePreparedStatementsLocked()
 	case pgcatalog.AvailableExtensionsOID, pgcatalog.AvailableExtensionVersionsOID:
-		finish, err = e.captureAvailableExtensionsLocked(c)
+		finish, err = c.captureAvailableExtensionsLocked()
 	case pgcatalog.TimezoneAbbrevsOID, pgcatalog.TimezoneNamesOID:
-		finish, err = e.captureTimezoneNamesLocked(c)
+		finish, err = c.captureTimezoneNamesLocked()
 	case ids.RoleClassID, pgcatalog.AuthMembersOID, pgcatalog.UserOID, pgcatalog.RolesOID, pgcatalog.GroupOID, pgcatalog.ShadowOID:
-		finish, err = e.captureRolesLocked(c)
+		finish, err = c.captureRolesLocked()
 	case ids.PolicyClassID, ids.TriggerClassID, pgcatalog.ShseclabelOID, pgcatalog.SeclabelsOID:
-		finish, err = e.capturePolicyDefinitionsLocked(c)
+		finish, err = c.capturePolicyDefinitionsLocked()
 	case pgcatalog.PoliciesOID:
-		finish, err = e.capturePoliciesLocked(c)
+		finish, err = c.capturePoliciesLocked()
 	case pgcatalog.InfoReferentialConstraintsOID:
-		finish, err = e.captureInfoReferentialConstraintsLocked(c)
+		finish, err = c.captureInfoReferentialConstraintsLocked()
 	case pgcatalog.InfoTriggersOID:
-		finish, err = e.captureInfoTriggersLocked(c)
+		finish, err = c.captureInfoTriggersLocked()
 	case pgcatalog.InfoTransformsOID:
-		finish, err = e.captureInfoTransformsLocked(c)
+		finish, err = c.captureInfoTransformsLocked()
 	case pgcatalog.InfoForeignDataWrapperOptionsOID, pgcatalog.InfoForeignDataWrappersOID, pgcatalog.InfoForeignServerOptionsOID, pgcatalog.InfoForeignServersOID, pgcatalog.InfoForeignTableOptionsOID, pgcatalog.InfoForeignTablesOID:
-		finish, err = e.captureInfoForeignObjectsLocked(c)
+		finish, err = c.captureInfoForeignObjectsLocked()
 	case pgcatalog.InfoColumnUdtUsageOID, pgcatalog.InfoColumnPrivilegesOID, pgcatalog.InfoAttributesOID, pgcatalog.InfoApplicableRolesOID, pgcatalog.InfoElementTypesOID, pgcatalog.InfoUdtPrivilegesOID, pgcatalog.InfoViewColumnUsageOID, pgcatalog.InfoViewRoutineUsageOID,
 		pgcatalog.InfoInformationSchemaCatalogNameOID, pgcatalog.TablePrivilegesOID, pgcatalog.DataTypePrivilegesOID, pgcatalog.InfoUserMappingsOID, pgcatalog.InfoUserMappingOptionsOID, pgcatalog.KeyColumnUsageOID, pgcatalog.InfoRoutineSequenceUsageOID, pgcatalog.InfoRoutineRoutineUsageOID, pgcatalog.InfoCheckConstraintRoutineUsageOID, pgcatalog.InfoCheckConstraintsOID, pgcatalog.InfoCharacterSetsOID, pgcatalog.InfoCollationsOID, pgcatalog.InfoSchemataOID, pgcatalog.InfoColumnOptionsOID, pgcatalog.InfoTableConstraintsOID, pgcatalog.ConstraintColumnUsageOID, pgcatalog.ConstraintTableUsageOID, pgcatalog.InfoEnabledRolesOID, pgcatalog.InfoViewTableUsageOID, pgcatalog.InfoColumnColumnUsageOID, pgcatalog.InfoColumnDomainUsageOID, pgcatalog.InfoDomainUdtUsageOID, pgcatalog.InfoDomainConstraintsOID, pgcatalog.InfoSequencesOID, pgcatalog.InfoRoleColumnGrantsOID, pgcatalog.InfoColumnsOID, pgcatalog.InfoDomainsOID, pgcatalog.InfoUserDefinedTypesOID, pgcatalog.InfoViewsOID, pgcatalog.InfoTablesOID, pgcatalog.InfoRoleTableGrantsOID, pgcatalog.InfoRoutinesOID, pgcatalog.InfoParametersOID, pgcatalog.InfoRoleRoutineGrantsOID, pgcatalog.InfoRoleUdtGrantsOID, pgcatalog.InfoSQLFeaturesOID, pgcatalog.InfoRoleUsageGrantsOID, pgcatalog.InfoSQLSizingOID, pgcatalog.InfoSQLImplementationInfoOID, pgcatalog.InfoSQLPartsOID, pgcatalog.InfoRoutinePrivilegesOID, pgcatalog.InfoUsagePrivilegesOID:
-		finish, err = e.captureInformationSchemaLocked(c)
+		finish, err = c.captureInformationSchemaLocked()
 	case ids.ForeignWrapperClassID, ids.ForeignServerClassID, ids.ForeignMappingClassID, ids.ForeignTableClassID, pgcatalog.UserMappingsOID:
-		finish, err = e.captureForeignObjectsLocked(c)
+		finish, err = c.captureForeignObjectsLocked()
 	case pgcatalog.DBRoleSettingOID:
-		finish, err = e.captureDBRoleSettingLocked(c)
+		finish, err = c.captureDBRoleSettingLocked()
 	case pgcatalog.ShdescriptionOID:
-		finish, err = e.captureShdescriptionLocked(c)
+		finish, err = c.captureShdescriptionLocked()
 	case pgcatalog.SequenceOID:
-		finish, err = e.captureSequenceLocked(c)
+		finish, err = c.captureSequenceLocked()
 	default:
-		finish, err = e.captureDefaultLocked(c)
+		finish, err = c.captureDefaultLocked()
 	}
 	if err == nil && finish == captureFallThrough {
 		c.runtime.engineLocked = !c.unlockBefore

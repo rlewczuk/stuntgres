@@ -12,8 +12,8 @@ import (
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatBGWriterLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatBGWriterLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -23,11 +23,11 @@ func (e *Engine) captureStatBGWriterLocked(c *catalogCapture) (captureFinish, er
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	if (c.outputUses == nil || len(c.outputUses) != 0) && !c.suppressScalarStatsRead {
 		reader := statsReader(c.scope.Op.Session, c.scope.Op.EffectiveSettings())
-		captureDatabaseStats(e, reader)
+		captureDatabaseStats(c.engine, reader)
 		if c.oid == pgcatalog.StatCheckpointerOID {
-			c.in.Checkpointer = reader.ReadShared(&e.Statistics, statistics.Checkpointer, time.Time{})
+			c.in.Checkpointer = reader.ReadShared(&c.engine.Statistics, statistics.Checkpointer, time.Time{})
 		} else {
-			c.in.BGWriter = reader.ReadShared(&e.Statistics, statistics.BGWriter, time.Time{})
+			c.in.BGWriter = reader.ReadShared(&c.engine.Statistics, statistics.BGWriter, time.Time{})
 		}
 	}
 	return captureUnlocked, nil
@@ -36,8 +36,8 @@ func (e *Engine) captureStatBGWriterLocked(c *catalogCapture) (captureFinish, er
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatArchiverLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatArchiverLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -54,13 +54,13 @@ func (e *Engine) captureStatArchiverLocked(c *catalogCapture) (captureFinish, er
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	reader := statsReader(c.scope.Op.Session, c.scope.Op.EffectiveSettings())
-	captureDatabaseStats(e, reader)
+	captureDatabaseStats(c.engine, reader)
 	if c.oid == pgcatalog.StatSLRUOID {
-		c.in.SLRU = reader.ReadSLRUs(&e.Statistics, time.Time{})
+		c.in.SLRU = reader.ReadSLRUs(&c.engine.Statistics, time.Time{})
 	} else if c.oid == pgcatalog.StatWALOID {
-		c.in.WAL = reader.ReadShared(&e.Statistics, statistics.SharedWAL, time.Time{})
+		c.in.WAL = reader.ReadShared(&c.engine.Statistics, statistics.SharedWAL, time.Time{})
 	} else {
-		c.in.Archiver = reader.ReadShared(&e.Statistics, statistics.Archiver, time.Time{})
+		c.in.Archiver = reader.ReadShared(&c.engine.Statistics, statistics.Archiver, time.Time{})
 	}
 	return captureUnlocked, nil
 }
@@ -68,8 +68,8 @@ func (e *Engine) captureStatArchiverLocked(c *catalogCapture) (captureFinish, er
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureReplicationOriginStatusLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureReplicationOriginStatusLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -83,9 +83,9 @@ func (e *Engine) captureReplicationOriginStatusLocked(c *catalogCapture) (captur
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	if c.oid == pgcatalog.ReplicationOriginStatusOID {
-		c.in.ReplicationOriginProgress = e.CopyReplicationOriginProgressLocked()
+		c.in.ReplicationOriginProgress = c.engine.CopyReplicationOriginProgressLocked()
 	} else {
-		c.in.ReplicationSlots = e.replicationSlotsLocked()
+		c.in.ReplicationSlots = c.engine.replicationSlotsLocked()
 	}
 	return captureUnlocked, nil
 }
@@ -93,28 +93,28 @@ func (e *Engine) captureReplicationOriginStatusLocked(c *catalogCapture) (captur
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatRecoveryPrefetchLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatRecoveryPrefetchLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	// Engine.Mu serializes reset/replacement before the leaf provider lock.
 	// Copy the current fact without constructing a cumulative snapshot.
-	c.in.RecoveryPrefetch = e.Statistics.ReadShared(statistics.RecoveryPrefetch)
+	c.in.RecoveryPrefetch = c.engine.Statistics.ReadShared(statistics.RecoveryPrefetch)
 	return captureUnlocked, nil
 }
 
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatGSSAPILocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatGSSAPILocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
-	c.in.GSSAPISessions, err = e.captureGSSAPISessionsLocked(c.scope, auth)
+	c.in.GSSAPISessions, err = c.engine.captureGSSAPISessionsLocked(c.scope, auth)
 	if err != nil {
 		return 0, err
 	}

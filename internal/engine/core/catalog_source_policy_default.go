@@ -9,8 +9,8 @@ import (
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureForeignObjectsLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureForeignObjectsLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -22,16 +22,16 @@ func (e *Engine) captureForeignObjectsLocked(c *catalogCapture) (captureFinish, 
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureDefaultLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureDefaultLocked() (captureFinish, error) {
 	var finish captureFinish
 	var err error
 	switch c.oid {
 	case pgcatalog.DescriptionOID, pgcatalog.ExtensionOID, ids.ParameterClassID:
-		finish, err = e.captureCommentCatalogLocked(c)
+		finish, err = c.captureCommentCatalogLocked()
 	case pgcatalog.LargeObjectOID:
-		finish, err = e.captureLargeObjectLocked(c)
+		finish, err = c.captureLargeObjectLocked()
 	default:
-		finish, err = e.capturePrivateCatalogLocked(c)
+		finish, err = c.capturePrivateCatalogLocked()
 	}
 	if err != nil || finish != captureFallThrough {
 		return finish, err
@@ -40,10 +40,10 @@ func (e *Engine) captureDefaultLocked(c *catalogCapture) (captureFinish, error) 
 		c.in.Roles = c.scope.Inquiry.commentRoles
 	} else {
 		c.sharedRoles = c.scope.Inquiry.deparseAuth.RoleRecord
-		c.in.Roles = e.RoleStore.Read(&e.Catalog.Owner, c.in.Catalog, c.sharedRoles)
+		c.in.Roles = c.engine.RoleStore.Read(&c.engine.Catalog.Owner, c.in.Catalog, c.sharedRoles)
 	}
 	if c.oid == pgcatalog.IndexesOID {
-		auth, err := e.AuthorizationLocked(c.scope.Op)
+		auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 		if err != nil {
 			return 0, err
 		}
@@ -61,7 +61,7 @@ func (e *Engine) captureDefaultLocked(c *catalogCapture) (captureFinish, error) 
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureCommentCatalogLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureCommentCatalogLocked() (captureFinish, error) {
 	c.in.Catalog = c.scope.Inquiry.CommentCatalog
 	return captureFallThrough, nil
 }
@@ -69,7 +69,7 @@ func (e *Engine) captureCommentCatalogLocked(c *catalogCapture) (captureFinish, 
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureLargeObjectLocked(c *catalogCapture) (captureFinish, error) {
+func (c *catalogCapture) captureLargeObjectLocked() (captureFinish, error) {
 	// Page reads share the active LO query frontier. A fresh VOLATILE
 	// body includes its argument effects; the outer inquiry stays frozen.
 	c.in.Catalog = c.scope.largeObjectRead
@@ -82,7 +82,7 @@ func (e *Engine) captureLargeObjectLocked(c *catalogCapture) (captureFinish, err
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) capturePrivateCatalogLocked(c *catalogCapture) (captureFinish, error) {
-	c.in.Catalog = e.PrivateCatalogLocked(c.scope.PendingCatalog())
+func (c *catalogCapture) capturePrivateCatalogLocked() (captureFinish, error) {
+	c.in.Catalog = c.engine.PrivateCatalogLocked(c.scope.PendingCatalog())
 	return captureFallThrough, nil
 }

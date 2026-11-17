@@ -13,8 +13,8 @@ import (
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatSubscriptionLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatSubscriptionLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -32,8 +32,8 @@ func (e *Engine) captureStatSubscriptionLocked(c *catalogCapture) (captureFinish
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatSubscriptionStatsLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatSubscriptionStatsLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -42,11 +42,11 @@ func (e *Engine) captureStatSubscriptionStatsLocked(c *catalogCapture) (captureF
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	reader := statsReader(c.scope.Op.Session, c.scope.Op.EffectiveSettings())
-	captureDatabaseStats(e, reader)
+	captureDatabaseStats(c.engine, reader)
 	c.in.SubscriptionStats = make(map[ids.ObjectAddress]statistics.Fact)
 	owners := make(map[ids.ObjectAddress]*Engine)
-	if e.Cluster != nil {
-		for _, target := range e.Cluster.Targets {
+	if c.engine.Cluster != nil {
+		for _, target := range c.engine.Cluster.Targets {
 			owners[target.Catalog.DatabaseAddress()] = target
 		}
 	}
@@ -61,9 +61,9 @@ func (e *Engine) captureStatSubscriptionStatsLocked(c *catalogCapture) (captureF
 		}) {
 			continue
 		}
-		owner := e
+		owner := c.engine
 		epoch := auth.Catalog.Epoch()
-		if subscription.Database != e.Catalog.DatabaseAddress() {
+		if subscription.Database != c.engine.Catalog.DatabaseAddress() {
 			owner = owners[subscription.Database]
 			if owner != nil {
 				epoch = owner.Catalog.Current().Epoch()

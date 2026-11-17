@@ -26,6 +26,8 @@ const (
 
 // catalogCapture carries one system-catalog source request through policy selection.
 type catalogCapture struct {
+	// engine is the engine whose Mu openCatalogSourceAndUnlock holds while the arms run.
+	engine                  *Engine
 	scope                   *StatementScope
 	ref                     ids.ObjectRef
 	source                  *catalog.Relation
@@ -46,8 +48,8 @@ type catalogCapture struct {
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureClassLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureClassLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -59,8 +61,8 @@ func (e *Engine) captureClassLocked(c *catalogCapture) (captureFinish, error) {
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatDatabaseLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -78,7 +80,7 @@ func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (captureFinish, er
 		}
 	}
 	if c.oid == pgcatalog.StatReplicationSlotsOID {
-		c.in.ReplicationSlots = e.replicationSlotsLocked()
+		c.in.ReplicationSlots = c.engine.replicationSlotsLocked()
 	}
 	if c.oid == pgcatalog.StatXactUserFunctionsOID && !c.suppressScalarStatsRead {
 		if err := admitScalarStatsGetters(auth, c.oid, nil); err != nil {
@@ -98,8 +100,8 @@ func (e *Engine) captureStatDatabaseLocked(c *catalogCapture) (captureFinish, er
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureStatIOLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureStatIOLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
@@ -113,15 +115,15 @@ func (e *Engine) captureStatIOLocked(c *catalogCapture) (captureFinish, error) {
 // Engine.Mu is held on entry and every return, and is never released here.
 // These cases select capture policy, never producers: all eligible OIDs use
 // the same immutable registry and common row wrapper.
-func (e *Engine) captureSettingsLocked(c *catalogCapture) (captureFinish, error) {
-	auth, err := e.AuthorizationLocked(c.scope.Op)
+func (c *catalogCapture) captureSettingsLocked() (captureFinish, error) {
+	auth, err := c.engine.AuthorizationLocked(c.scope.Op)
 	if err != nil {
 		return 0, err
 	}
 	c.in.Catalog, c.in.Roles = auth.Catalog, auth.Roles
 	c.runtime.Auth = auth
 	c.runtime.Settings = c.scope.Op.EffectiveSettings()
-	c.runtime.Registry = e.Settings
+	c.runtime.Registry = c.engine.Settings
 	c.unlockBefore = true
 	return captureFallThrough, nil
 }
