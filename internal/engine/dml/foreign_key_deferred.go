@@ -97,7 +97,17 @@ func CheckDeferredForeignKey(h FinishHost, event index.ConstraintEvent) error {
 			if err != nil || found {
 				return false, err
 			}
-			return false, table.ForeignKeyDiagnostic(h.Context(), auth.Access(), auth, child, parent, job.Definition, payload.Old.Values, true, false, output)
+			return false, table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+				View:                 auth.Access(),
+				Env:                  auth,
+				Child:                child,
+				Parent:               parent,
+				ForeignKeyConstraint: job.Definition,
+				Values:               payload.Old.Values,
+				ParentSide:           true,
+				Partial:              false,
+				Output:               output,
+			})
 		})
 	}
 	private := h.PrivateRows(payload.Child.Address)
@@ -111,7 +121,17 @@ func CheckDeferredForeignKey(h FinishHost, event index.ConstraintEvent) error {
 	any, all := table.ForeignKeyNullState(job.Comparisons, row.Values)
 	if any {
 		if job.Definition.Full && !all {
-			return table.ForeignKeyDiagnostic(h.Context(), auth.Access(), auth, child, parent, job.Definition, row.Values, false, true, output)
+			return table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+				View:                 auth.Access(),
+				Env:                  auth,
+				Child:                child,
+				Parent:               parent,
+				ForeignKeyConstraint: job.Definition,
+				Values:               row.Values,
+				ParentSide:           false,
+				Partial:              true,
+				Output:               output,
+			})
 		}
 		return nil
 	}
@@ -139,7 +159,17 @@ func CheckDeferredForeignKey(h FinishHost, event index.ConstraintEvent) error {
 		if err := h.CheckForeignKeySnapshot(payload.Parent, job, row.Values); err != nil {
 			return err
 		}
-		return table.ForeignKeyDiagnostic(h.Context(), auth.Access(), auth, child, parent, job.Definition, row.Values, false, false, output)
+		return table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+			View:                 auth.Access(),
+			Env:                  auth,
+			Child:                child,
+			Parent:               parent,
+			ForeignKeyConstraint: job.Definition,
+			Values:               row.Values,
+			ParentSide:           false,
+			Partial:              false,
+			Output:               output,
+		})
 	}
 	return h.Context().Err()
 }

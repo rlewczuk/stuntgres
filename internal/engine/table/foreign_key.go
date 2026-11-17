@@ -254,20 +254,33 @@ func ForeignKeyNullState(comparisons []ForeignKeyComparison, row []sqltype.Value
 	return
 }
 
-func ForeignKeyDiagnostic(ctx context.Context, view access.View, env access.Environment, child, parent *catalog.Relation, f catalog.ForeignKeyConstraint, values []sqltype.Value, parentSide, partial bool, output sqltype.OutputEnvironment) error {
-	d := sqlstate.New("23503", fmt.Sprintf(`insert or update on table "%s" violates foreign key constraint "%s"`, child.Name(), f.Name))
-	d.Schema = view.Catalog.Get(child.Namespace()).Name()
-	d.Table, d.Constraint = child.Name(), f.Name
-	if partial {
+// ForeignKeyDiagnosticInput carries the arguments of ForeignKeyDiagnostic.
+type ForeignKeyDiagnosticInput struct {
+	View                 access.View
+	Env                  access.Environment
+	Child                *catalog.Relation
+	Parent               *catalog.Relation
+	ForeignKeyConstraint catalog.ForeignKeyConstraint
+	Values               []sqltype.Value
+	ParentSide           bool
+	Partial              bool
+	Output               sqltype.OutputEnvironment
+}
+
+func ForeignKeyDiagnostic(ctx context.Context, in ForeignKeyDiagnosticInput) error {
+	d := sqlstate.New("23503", fmt.Sprintf(`insert or update on table "%s" violates foreign key constraint "%s"`, in.Child.Name(), in.ForeignKeyConstraint.Name))
+	d.Schema = in.View.Catalog.Get(in.Child.Namespace()).Name()
+	d.Table, d.Constraint = in.Child.Name(), in.ForeignKeyConstraint.Name
+	if in.Partial {
 		d.Detail = "MATCH FULL does not allow mixing of null and nonnull key values."
 		return d
 	}
-	violating, attributes, suffix := child, f.Attributes, fmt.Sprintf(` is not present in table "%s".`, parent.Name())
-	if parentSide {
-		d.Message = fmt.Sprintf(`update or delete on table "%s" violates foreign key constraint "%s" on table "%s"`, parent.Name(), f.Name, child.Name())
-		violating, attributes, suffix = parent, f.Referenced, fmt.Sprintf(` is still referenced from table "%s".`, child.Name())
+	violating, attributes, suffix := in.Child, in.ForeignKeyConstraint.Attributes, fmt.Sprintf(` is not present in table "%s".`, in.Parent.Name())
+	if in.ParentSide {
+		d.Message = fmt.Sprintf(`update or delete on table "%s" violates foreign key constraint "%s" on table "%s"`, in.Parent.Name(), in.ForeignKeyConstraint.Name, in.Child.Name())
+		violating, attributes, suffix = in.Parent, in.ForeignKeyConstraint.Referenced, fmt.Sprintf(` is still referenced from table "%s".`, in.Child.Name())
 	}
-	applies, err := access.RowSecurityApplies(view.Roles, violating, view.State.CurrentUser)
+	applies, err := access.RowSecurityApplies(in.View.Roles, violating, in.View.State.CurrentUser)
 	if err != nil {
 		return err
 	}
@@ -279,7 +292,7 @@ func ForeignKeyDiagnostic(ctx context.Context, view access.View, env access.Envi
 	for i, a := range attributes {
 		keys[i].Attribute = a
 	}
-	allowed, err := index.UniqueKeyDetailAllowed(view, env, view.Ref(violating.Address()), keys)
+	allowed, err := index.UniqueKeyDetailAllowed(in.View, in.Env, in.View.Ref(violating.Address()), keys)
 	if err != nil {
 		return err
 	}
@@ -291,7 +304,7 @@ func ForeignKeyDiagnostic(ctx context.Context, view access.View, env access.Envi
 	for i, a := range attributes {
 		slot := slices.Index(violating.Attributes, a)
 		labels[i] = violating.Columns[slot].Name
-		text[i], err = values[slot].Type().OutputWithEnvironment(ctx, values[slot], output)
+		text[i], err = in.Values[slot].Type().OutputWithEnvironment(ctx, in.Values[slot], in.Output)
 		if err != nil {
 			return err
 		}

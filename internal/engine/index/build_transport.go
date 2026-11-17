@@ -87,7 +87,17 @@ func (b *AlterIndexBuild) BaselineRoot(evaluation *exec.Context, index *catalog.
 		if !ok {
 			return nil, ids.ErrCatalogReplaced
 		}
-		root, err := bloomRoot(ctx, evaluation.Catalog, parent, index, entries, baseline, baseline.Generation, len(baseline.Versions), baseline.Ends, b.Root)
+		root, err := bloomRoot(ctx, bloomRootInput{
+			View:       evaluation.Catalog,
+			Parent:     parent,
+			Index:      index,
+			Entries:    entries,
+			Store:      baseline,
+			Generation: baseline.Generation,
+			Prefix:     len(baseline.Versions),
+			Ends:       baseline.Ends,
+			Old:        b.Root,
+		})
 		if err != nil {
 			return nil, err
 		}

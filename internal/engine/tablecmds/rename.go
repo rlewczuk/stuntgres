@@ -14,19 +14,33 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
+// RenameRelationAndUnlockInput carries the arguments of RenameRelationAndUnlock.
+type RenameRelationAndUnlockInput struct {
+	Name             parser.ObjectName
+	Column           string
+	Destination      string
+	IfExists         bool
+	ColumnRename     bool
+	AllowIndexColumn bool
+	Only             bool
+	Count            int
+}
+
 // Engine.mu and the owner-authorized AX grant are held on entry. Every
 // return releases Engine.mu; relabeling never copies or scans row storage.
-func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, name parser.ObjectName, column, destination string, ifExists, columnRename, allowIndexColumn, only bool, count int) (outcome core.Result, failure error) {
+func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, in RenameRelationAndUnlockInput) (outcome core.Result, failure error) {
+	column := in.Column
+	columnRename := in.ColumnRename
 	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-	if count != 0 {
-		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", count))
+	if in.Count != 0 {
+		return fail(fmt.Errorf("stuntgres: got %d arguments, want 0", in.Count))
 	}
-	ref, err := e.ResolveRelationReference(auth, name, true)
+	ref, err := e.ResolveRelationReference(auth, in.Name, true)
 	if err == nil && ref != scope.LockedRef {
 		return fail(ids.ErrCatalogReplaced)
 	}
-	if ifExists && table.RenameMissing(err) {
-		return SkipMissingRelationAndUnlock(e, scope, op, name.Parts[len(name.Parts)-1].Text, false)
+	if in.IfExists && table.RenameMissing(err) {
+		return SkipMissingRelationAndUnlock(e, scope, op, in.Name.Parts[len(in.Name.Parts)-1].Text, false)
 	}
 	if err != nil {
 		return fail(err)
@@ -58,7 +72,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 		}
 		scope.RecordDDLCommand(tag, address)
 	}()
-	if columnRename && old.RelationKind == catalog.IndexRelation && !allowIndexColumn {
+	if columnRename && old.RelationKind == catalog.IndexRelation && !in.AllowIndexColumn {
 		return fail(analyze.TableKindError(old, "rename"))
 	}
 	var renamed *catalog.Relation
@@ -67,13 +81,13 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 			return fail(sqlstate.New("42809", "cannot rename column of typed table"))
 		}
 		if catalog.HierarchyRelation(old) {
-			return renamePartitionColumnAndUnlock(e, scope, op, auth, old, column, destination, only)
+			return renamePartitionColumnAndUnlock(e, scope, op, auth, old, column, in.Destination, in.Only)
 		}
 		if err := table.InheritanceColumnGuard(old, column, "rename", parser.Position{}); err != nil {
 			return fail(err)
 		}
 		if catalog.InheritanceParticipant(auth.Catalog, old) {
-			return renameInheritanceColumnAndUnlock(e, scope, op, auth, old, column, destination, only)
+			return renameInheritanceColumnAndUnlock(e, scope, op, auth, old, column, in.Destination, in.Only)
 		}
 		if old.RelationKind == catalog.SequenceRelation {
 			return fail(&sqlstate.Error{
@@ -82,7 +96,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 				Detail:  "This operation is not supported for sequences.",
 			})
 		}
-		renamed, err = table.RenameColumnCandidate(old, column, destination)
+		renamed, err = table.RenameColumnCandidate(old, column, in.Destination)
 		if err != nil {
 			return fail(err)
 		}
@@ -90,8 +104,8 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 		if err = auth.CheckCreate(e.Catalog.Domain.Ref(ref.Epoch, old.Namespace())); err != nil {
 			return fail(err)
 		}
-		if _, exists := auth.Catalog.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: old.Namespace(), Name: destination}); exists {
-			return fail(sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, destination)))
+		if _, exists := auth.Catalog.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: old.Namespace(), Name: in.Destination}); exists {
+			return fail(sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, in.Destination)))
 		}
 	}
 	if old.Revision() == ids.DefinitionRevision(^uint64(0)) {
@@ -102,7 +116,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 	if columnRename {
 		next.Columns, next.Index = renamed.Columns, renamed.Index
 	} else {
-		next.ObjectName = destination
+		next.ObjectName = in.Destination
 		if old.RelationKind == catalog.SequenceRelation {
 			// Relation rename invalidates analyzed sequence source without
 			// making every descriptor revision a sequence-plan event.
@@ -126,7 +140,7 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 	if err = stage.Replace(&next); err == nil {
 		if columnRename {
 			target := next.Address()
-			target.SubID = next.Attributes[next.Index[destination]]
+			target.SubID = next.Attributes[next.Index[in.Destination]]
 			err = stage.SepgsqlPostAlter(&next, target, false)
 		} else {
 			err = stage.SepgsqlRelationNameChange(old, &next)
@@ -139,11 +153,11 @@ func RenameRelationAndUnlock(e *core.Engine, scope *core.StatementScope, op *ses
 	if _, conflict := err.(catalog.Conflict); conflict && !columnRename {
 		e.Mu.Lock()
 		current := e.StageCatalogBaseLocked(stage)
-		winner, exists := current.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: old.Namespace(), Name: destination})
+		winner, exists := current.LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: old.Namespace(), Name: in.Destination})
 		sameEpoch := current.Epoch() == ref.Epoch
 		e.Mu.Unlock()
 		if sameEpoch && exists && winner != ref.Address {
-			return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, destination))
+			return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, in.Destination))
 		}
 	}
 	if err != nil {

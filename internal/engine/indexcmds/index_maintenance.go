@@ -57,7 +57,16 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 		return core.Result{}, nil
 	}
 	if s, ok := stmt.(*parser.AlterIndex); ok && s.Action == parser.AlterIndexActionRename {
-		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, s.Name, "", s.Target.Text, s.IfExists, false, false, false, count)
+		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
+			Name:             s.Name,
+			Column:           "",
+			Destination:      s.Target.Text,
+			IfExists:         s.IfExists,
+			ColumnRename:     false,
+			AllowIndexColumn: false,
+			Only:             false,
+			Count:            count,
+		})
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 	stage.Indexes().Output = scope.Output

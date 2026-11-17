@@ -87,7 +87,19 @@ func TestAlterAddColumnGeneratedCompletedRows(t *testing.T) {
 	}}
 	additions := []table.AddedColumn{{Attribute: 4, Column: &parser.Column{Name: "operand"}, Value: integer(5)}, {Attribute: 5, Column: &parser.Column{Name: "b"}, Value: sqltype.Null(u.Type)}, {Attribute: 6, Column: &parser.Column{Name: "v"}, Value: sqltype.Null(u.Type)}}
 	writes, deletes := scope.ColumnProjectionRoots(old.Address())
-	replacement, rewritten, remaining, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), old, &next, store, 2, writes, deletes, []index.ColumnTransformation{{Attribute: 1, Expression: transform, Rewrite: true}}, additions, []int32{5}, table.NewAlterRowValidator(&next, "public"), nil)
+	replacement, rewritten, remaining, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
+		Old:         old,
+		Next:        &next,
+		Store:       store,
+		Frontier:    2,
+		Writes:      writes,
+		Deletes:     deletes,
+		Transforms:  []index.ColumnTransformation{{Attribute: 1, Expression: transform, Rewrite: true}},
+		Additions:   additions,
+		Generations: []int32{5},
+		Validator:   table.NewAlterRowValidator(&next, "public"),
+		Capture:     nil,
+	})
 	if err != nil || replacement.Generation != 8 || len(replacement.Versions) != 1 || len(rewritten) != 2 || remaining != nil {
 		t.Fatal(replacement, rewritten, remaining, err)
 	}

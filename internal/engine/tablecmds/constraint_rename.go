@@ -21,7 +21,16 @@ func RenameConstraintAndUnlock(e *core.Engine, scope *core.StatementScope, op *s
 	}
 	ref, err := e.ResolveRelationReference(auth, raw.Name, true)
 	if raw.IfExists && table.RenameMissing(err) {
-		return RenameRelationAndUnlock(e, scope, op, auth, raw.Name, "", raw.NewName.Text, true, false, false, false, count)
+		return RenameRelationAndUnlock(e, scope, op, auth, RenameRelationAndUnlockInput{
+			Name:             raw.Name,
+			Column:           "",
+			Destination:      raw.NewName.Text,
+			IfExists:         true,
+			ColumnRename:     false,
+			AllowIndexColumn: false,
+			Only:             false,
+			Count:            count,
+		})
 	}
 	if err != nil {
 		return fail(err)

@@ -246,7 +246,17 @@ func (snapshot *Snapshot) TransportRows(ctx context.Context, view catalog.Read, 
 				}
 			}
 			if index.SQLIndex.Method == catalog.BloomMethod {
-				rebuilt, err := bloomRoot(ctx, view, parent, index, entries, store, store.Generation, len(store.Versions), store.Ends, nil)
+				rebuilt, err := bloomRoot(ctx, bloomRootInput{
+					View:       view,
+					Parent:     parent,
+					Index:      index,
+					Entries:    entries,
+					Store:      store,
+					Generation: store.Generation,
+					Prefix:     len(store.Versions),
+					Ends:       store.Ends,
+					Old:        nil,
+				})
 				if err != nil {
 					return nil, err
 				}

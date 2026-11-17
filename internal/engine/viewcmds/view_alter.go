@@ -50,7 +50,16 @@ func ExecuteAlterView(e *core.Engine, scope *core.StatementScope, s *parser.Alte
 	scope.ReleaseReplacementRead()
 	switch s.Action {
 	case parser.AlterViewActionRename, parser.AlterViewActionColumn:
-		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, s.Name, s.Column.Text, s.Target.Text, s.IfExists, s.Action == parser.AlterViewActionColumn, s.Materialized && s.Action == parser.AlterViewActionColumn, false, count)
+		return tablecmds.RenameRelationAndUnlock(e, scope, scope.Op, auth, tablecmds.RenameRelationAndUnlockInput{
+			Name:             s.Name,
+			Column:           s.Column.Text,
+			Destination:      s.Target.Text,
+			IfExists:         s.IfExists,
+			ColumnRename:     s.Action == parser.AlterViewActionColumn,
+			AllowIndexColumn: s.Materialized && s.Action == parser.AlterViewActionColumn,
+			Only:             false,
+			Count:            count,
+		})
 	case parser.AlterViewActionSchema:
 		return tablecmds.AlterSchemaAndUnlock(e, scope, scope.Op, auth, &parser.AlterTableSetSchema{Name: s.Name, Schema: s.Target, IfExists: s.IfExists, Pos: s.Pos}, count)
 	}

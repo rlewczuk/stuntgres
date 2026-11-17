@@ -65,14 +65,27 @@ func BindBloomIndex(view catalog.Read, parent *catalog.Relation, d *catalog.Inde
 	return bindings, nil
 }
 
+// bloomRootInput carries the arguments of bloomRoot.
+type bloomRootInput struct {
+	View       catalog.Read
+	Parent     *catalog.Relation
+	Index      *catalog.Relation
+	Entries    []storage.IndexEntry
+	Store      *storage.Relation
+	Generation uint64
+	Prefix     int
+	Ends       *storage.DeletionRoot
+	Old        *storage.IndexRoot
+}
+
 // bloomRoot signs produced typed memberships. Existing immutable versions can
 // share their signatures; destination controls pass no predecessor and rehash.
-func bloomRoot(ctx context.Context, view catalog.Read, parent, index *catalog.Relation, entries []storage.IndexEntry, store *storage.Relation, generation uint64, prefix int, ends *storage.DeletionRoot, old *storage.IndexRoot) (*storage.IndexRoot, error) {
-	bindings, err := BindBloomIndex(view, parent, index.SQLIndex)
+func bloomRoot(ctx context.Context, in bloomRootInput) (*storage.IndexRoot, error) {
+	bindings, err := BindBloomIndex(in.View, in.Parent, in.Index.SQLIndex)
 	if err != nil {
 		return nil, err
 	}
-	return bloomRootBound(ctx, index, entries, store, generation, prefix, ends, old, bindings)
+	return bloomRootBound(ctx, in.Index, in.Entries, in.Store, in.Generation, in.Prefix, in.Ends, in.Old, bindings)
 }
 
 func bloomRootBound(ctx context.Context, index *catalog.Relation, entries []storage.IndexEntry, store *storage.Relation, generation uint64, prefix int, ends *storage.DeletionRoot, old *storage.IndexRoot, bindings []storage.BloomBinding) (*storage.IndexRoot, error) {
@@ -179,5 +192,15 @@ func MergeBloomIndexRoot(evaluation *exec.Context, parent, index *catalog.Relati
 	if p.NextEnds != nil {
 		ends = p.NextEnds
 	}
-	return bloomRoot(evaluation.Context, evaluation.Catalog, parent, index, entries, p.Store, p.Generation+1, len(p.Next), ends, old)
+	return bloomRoot(evaluation.Context, bloomRootInput{
+		View:       evaluation.Catalog,
+		Parent:     parent,
+		Index:      index,
+		Entries:    entries,
+		Store:      p.Store,
+		Generation: p.Generation + 1,
+		Prefix:     len(p.Next),
+		Ends:       ends,
+		Old:        old,
+	})
 }

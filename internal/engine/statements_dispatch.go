@@ -176,9 +176,27 @@ func (familyStatements) ExecuteLocked(e *core.Engine, scope *core.StatementScope
 	case *parser.AlterTableSetSchema:
 		return dispatched(tablecmds.AlterSchemaAndUnlock(e, scope, op, auth, s, count))
 	case *parser.AlterTableRenameColumn:
-		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, s.Name, s.Column.Text, s.NewName.Text, s.IfExists, true, false, s.Only, count))
+		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, tablecmds.RenameRelationAndUnlockInput{
+			Name:             s.Name,
+			Column:           s.Column.Text,
+			Destination:      s.NewName.Text,
+			IfExists:         s.IfExists,
+			ColumnRename:     true,
+			AllowIndexColumn: false,
+			Only:             s.Only,
+			Count:            count,
+		}))
 	case *parser.AlterTableRenameTable:
-		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, s.Name, "", s.NewName.Text, s.IfExists, false, false, false, count))
+		return dispatched(tablecmds.RenameRelationAndUnlock(e, scope, op, auth, tablecmds.RenameRelationAndUnlockInput{
+			Name:             s.Name,
+			Column:           "",
+			Destination:      s.NewName.Text,
+			IfExists:         s.IfExists,
+			ColumnRename:     false,
+			AllowIndexColumn: false,
+			Only:             false,
+			Count:            count,
+		}))
 	case *parser.DropTable:
 		return dispatched(tablecmds.DropTableAndUnlock(e, scope, op, auth, s, count))
 	case *parser.CreateTable:

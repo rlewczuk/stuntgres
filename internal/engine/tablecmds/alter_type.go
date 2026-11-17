@@ -42,12 +42,22 @@ func stageAlterIdentityTypes(e *core.Engine, scope *core.StatementScope, op *ses
 	return stage, nil
 }
 
+// AlterTypeCandidateInput carries the arguments of AlterTypeCandidate.
+type AlterTypeCandidateInput struct {
+	Stage            *core.CatalogStage
+	Original         *catalog.Relation
+	Next             *catalog.Relation
+	Ref              ids.ObjectRef
+	AlterTableAction parser.AlterTableAction
+	Prepared         table.AlterTypePreparation
+}
+
 // AlterTypeCandidate runs the TYPE candidate under Engine.mu; stage, when
 // begun, supplies the staged dependent views.
-func AlterTypeCandidate(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, stage *core.CatalogStage, original, next *catalog.Relation, ref ids.ObjectRef, a parser.AlterTableAction, prepared table.AlterTypePreparation) (*catalog.Relation, index.ColumnTransformation, error) {
+func AlterTypeCandidate(e *core.Engine, scope *core.StatementScope, op *session.Operation, auth core.AuthorizationView, in AlterTypeCandidateInput) (*catalog.Relation, index.ColumnTransformation, error) {
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
-	return table.AlterTypeCandidate(NewAlterHost(e, op, stage, scope), auth, original, next, ref, a, prepared)
+	return table.AlterTypeCandidate(NewAlterHost(e, op, in.Stage, scope), auth, in.Original, in.Next, in.Ref, in.AlterTableAction, in.Prepared)
 }
 
 // AlterRowEvaluation is the statement's evaluation template for ALTER row

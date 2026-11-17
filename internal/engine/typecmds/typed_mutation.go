@@ -93,7 +93,14 @@ func TypedMutation(e *core.Engine, scope *core.StatementScope, op *session.Opera
 					prepared.DeclaredDimensions = planned.DeclaredDimensions
 				}
 				var transform index.ColumnTransformation
-				mutation.Next, transform, err = tablecmds.AlterTypeCandidate(e, scope, op, auth, stage, old, mutation.Next, ref, planned.Action, prepared)
+				mutation.Next, transform, err = tablecmds.AlterTypeCandidate(e, scope, op, auth, tablecmds.AlterTypeCandidateInput{
+					Stage:            stage,
+					Original:         old,
+					Next:             mutation.Next,
+					Ref:              ref,
+					AlterTableAction: planned.Action,
+					Prepared:         prepared,
+				})
 				if err != nil {
 					return mutation, err
 				}
@@ -237,7 +244,19 @@ func stageTypedRows(e *core.Engine, scope *core.StatementScope, auth core.Author
 	sourceWrites, projectedDeletes := scope.ColumnProjectionRoots(old.Address())
 	projectedWrites := sourceWrites
 	if rewrite {
-		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), old, next, store, frontier, sourceWrites, projectedDeletes, mutation.Transforms, mutation.Additions, nil, validator, scope.LogicalRewriteCapture(stage))
+		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
+			Old:         old,
+			Next:        next,
+			Store:       store,
+			Frontier:    frontier,
+			Writes:      sourceWrites,
+			Deletes:     projectedDeletes,
+			Transforms:  mutation.Transforms,
+			Additions:   mutation.Additions,
+			Generations: nil,
+			Validator:   validator,
+			Capture:     scope.LogicalRewriteCapture(stage),
+		})
 	} else if !slices.Equal(old.Attributes, next.Attributes) {
 		projection, projectionErr := session.NewColumnProjection(old, next, fills)
 		if projectionErr != nil {

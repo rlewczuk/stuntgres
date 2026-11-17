@@ -20,9 +20,33 @@ type RewriteCapture interface {
 	CaptureRewriteRow(*catalog.Relation, storage.RowVersion) error
 }
 
+// RewriteTypeRowsInput carries the arguments of RewriteTypeRows.
+type RewriteTypeRowsInput struct {
+	Old         *catalog.Relation
+	Next        *catalog.Relation
+	Store       *storage.Relation
+	Frontier    ids.CommitSeq
+	Writes      []storage.RowVersion
+	Deletes     *visibility.PrivateDeletes
+	Transforms  []index.ColumnTransformation
+	Additions   []AddedColumn
+	Generations []int32
+	Validator   AlterRowValidator
+	Capture     RewriteCapture
+}
+
 // Rewrite only effective live heads. Own updates become inserts into the private
 // replacement because their committed predecessors are intentionally omitted.
-func RewriteTypeRows(evaluation exec.Context, old, next *catalog.Relation, store *storage.Relation, frontier ids.CommitSeq, writes []storage.RowVersion, deletes *visibility.PrivateDeletes, transforms []index.ColumnTransformation, additions []AddedColumn, generations []int32, validator AlterRowValidator, capture RewriteCapture) (*storage.Relation, []storage.RowVersion, *visibility.PrivateDeletes, error) {
+func RewriteTypeRows(evaluation exec.Context, in RewriteTypeRowsInput) (*storage.Relation, []storage.RowVersion, *visibility.PrivateDeletes, error) {
+	old := in.Old
+	next := in.Next
+	store := in.Store
+	frontier := in.Frontier
+	deletes := in.Deletes
+	transforms := in.Transforms
+	additions := in.Additions
+	validator := in.Validator
+	capture := in.Capture
 	if store.Generation == ^uint64(0) {
 		return nil, nil, nil, fmt.Errorf("stuntgres: storage generation exhausted")
 	}
@@ -32,14 +56,14 @@ func RewriteTypeRows(evaluation exec.Context, old, next *catalog.Relation, store
 		index  int
 		perRow bool
 	}, len(additions))
-	generatedCount := len(generations)
+	generatedCount := len(in.Generations)
 	for _, added := range additions {
 		if next.ColumnMeta.Generations[added.Attribute].Kind == catalog.GenerationVirtual {
 			generatedCount++
 		}
 	}
-	generatedSlots := make([]int, len(generations), generatedCount)
-	for i, attribute := range generations {
+	generatedSlots := make([]int, len(in.Generations), generatedCount)
+	for i, attribute := range in.Generations {
 		generatedSlots[i] = next.IndexForAttribute(attribute)
 	}
 	// ADD queues both generation kinds for a real rewrite, but virtual-only
@@ -76,7 +100,7 @@ func RewriteTypeRows(evaluation exec.Context, old, next *catalog.Relation, store
 		}
 	}
 	var replaced map[ids.VersionID]bool
-	for _, row := range writes {
+	for _, row := range in.Writes {
 		if row.Base != 0 {
 			if replaced == nil {
 				replaced = make(map[ids.VersionID]bool)
@@ -209,7 +233,7 @@ func RewriteTypeRows(evaluation exec.Context, old, next *catalog.Relation, store
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	own, err := convert(writes, false)
+	own, err := convert(in.Writes, false)
 	if err != nil {
 		return nil, nil, nil, err
 	}

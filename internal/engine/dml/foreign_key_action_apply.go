@@ -127,7 +127,17 @@ func applyForeignKeyAction(ctx context.Context, h FinishHost, auth Authority, jo
 			if err != nil || !match {
 				return false, err
 			}
-			d := table.ForeignKeyDiagnostic(h.Context(), reportAuth.Access(), reportAuth, job.Child, job.Parent, job.Definition, event.Old.Values, true, false, output)
+			d := table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+				View:                 reportAuth.Access(),
+				Env:                  reportAuth,
+				Child:                job.Child,
+				Parent:               job.Parent,
+				ForeignKeyConstraint: job.Definition,
+				Values:               event.Old.Values,
+				ParentSide:           true,
+				Partial:              false,
+				Output:               output,
+			})
 			var diagnostic *sqlstate.Error
 			if !errors.As(d, &diagnostic) {
 				return false, d
@@ -391,7 +401,17 @@ riCandidate:
 			if err != nil || found {
 				return false, err
 			}
-			return false, table.ForeignKeyDiagnostic(h.Context(), reportAuth.Access(), reportAuth, job.Child, job.Parent, job.Definition, event.Old.Values, true, false, output)
+			return false, table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+				View:                 reportAuth.Access(),
+				Env:                  reportAuth,
+				Child:                job.Child,
+				Parent:               job.Parent,
+				ForeignKeyConstraint: job.Definition,
+				Values:               event.Old.Values,
+				ParentSide:           true,
+				Partial:              false,
+				Output:               output,
+			})
 		})
 	}
 	return nil

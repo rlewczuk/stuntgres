@@ -162,7 +162,19 @@ func TestAlterAddColumnNonvolatileDemandOnce(t *testing.T) {
 				{Row: 2, Version: 2, Born: 1, Values: []sqltype.Value{value}},
 				{Row: 3, Version: 3, Born: 1, Values: []sqltype.Value{value}},
 			}, Ends: &storage.DeletionRoot{Rows: map[ids.RowID]storage.RowEnd{3: {Version: 3, End: 2}}}}
-			rewritten, own, deleted, err := table.RewriteTypeRows(evaluation, old, &next, store, 2, nil, nil, nil, additions, nil, table.NewAlterRowValidator(&next, "public"), nil)
+			rewritten, own, deleted, err := table.RewriteTypeRows(evaluation, table.RewriteTypeRowsInput{
+				Old:         old,
+				Next:        &next,
+				Store:       store,
+				Frontier:    2,
+				Writes:      nil,
+				Deletes:     nil,
+				Transforms:  nil,
+				Additions:   additions,
+				Generations: nil,
+				Validator:   table.NewAlterRowValidator(&next, "public"),
+				Capture:     nil,
+			})
 			wantCalls := 1
 			if innerDomain {
 				wantCalls += 2
@@ -250,7 +262,19 @@ func TestAlterAddColumnVolatileEffectiveLiveRewrite(t *testing.T) {
 	}}
 	transforms := []index.ColumnTransformation{{Attribute: 1, Expression: transform, Rewrite: true}}
 	ownWrites, ownDeletes := scope.ColumnProjectionRoots(old.Address())
-	replacement, own, deleted, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), old, &next, store, 2, ownWrites, ownDeletes, transforms, additions, nil, table.NewAlterRowValidator(&next, ""), nil)
+	replacement, own, deleted, err := table.RewriteTypeRows(tablecmds.AlterRowEvaluation(scope, scope.Op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
+		Old:         old,
+		Next:        &next,
+		Store:       store,
+		Frontier:    2,
+		Writes:      ownWrites,
+		Deletes:     ownDeletes,
+		Transforms:  transforms,
+		Additions:   additions,
+		Generations: nil,
+		Validator:   table.NewAlterRowValidator(&next, ""),
+		Capture:     nil,
+	})
 	if err != nil || calls != 3 || len(replacement.Versions) != 1 || len(own) != 2 || deleted != nil {
 		t.Fatal(replacement, own, calls, err)
 	}

@@ -151,5 +151,16 @@ func (v ForeignKeyScan) validate(ctx context.Context, child *catalog.Relation, f
 	if err != nil {
 		return err
 	}
-	return ValidateForeignKeyData(ctx, v.View, v.Env, child, parent, f, comparisons, children, parents, v.Input, v.Output)
+	return ValidateForeignKeyData(ctx, ValidateForeignKeyDataInput{
+		View:                 v.View,
+		Env:                  v.Env,
+		Child:                child,
+		Parent:               parent,
+		ForeignKeyConstraint: f,
+		Comparisons:          comparisons,
+		Children:             children,
+		Parents:              parents,
+		Input:                v.Input,
+		Output:               v.Output,
+	})
 }

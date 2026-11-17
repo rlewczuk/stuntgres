@@ -125,7 +125,17 @@ func TransportCapturedIndexLayouts(evaluation *exec.Context, changes *session.Jo
 					return nil, false, ids.ErrCatalogReplaced
 				}
 			}
-			next, err := bloomRoot(evaluation.Context, evaluation.Catalog, lineage.TargetParent, lineage.Target, root.Entries, targetStore, targetStore.Generation, len(targetStore.Versions), targetStore.Ends, root)
+			next, err := bloomRoot(evaluation.Context, bloomRootInput{
+				View:       evaluation.Catalog,
+				Parent:     lineage.TargetParent,
+				Index:      lineage.Target,
+				Entries:    root.Entries,
+				Store:      targetStore,
+				Generation: targetStore.Generation,
+				Prefix:     len(targetStore.Versions),
+				Ends:       targetStore.Ends,
+				Old:        root,
+			})
 			if err != nil {
 				return nil, false, err
 			}
@@ -370,7 +380,17 @@ func emptyIndexRoot(ctx context.Context, view catalog.Read, parent, index *catal
 		width, _ := BrinOptions(index)
 		return &storage.IndexRoot{Construction: newConstruction(index.SQLIndex), Brin: &storage.BrinRoot{EffectivePagesPerRange: width, Bindings: bindings, Storage: store.IndexIdentity(), Generation: store.Generation, Ends: store.Ends}}, nil
 	case catalog.BloomMethod:
-		return bloomRoot(ctx, view, parent, index, nil, store, store.Generation, 0, store.Ends, nil)
+		return bloomRoot(ctx, bloomRootInput{
+			View:       view,
+			Parent:     parent,
+			Index:      index,
+			Entries:    nil,
+			Store:      store,
+			Generation: store.Generation,
+			Prefix:     0,
+			Ends:       store.Ends,
+			Old:        nil,
+		})
 	case catalog.GinMethod:
 		return ginRoot(ctx, view, parent, index.SQLIndex, nil, newConstruction(index.SQLIndex), sqltype.InputEnvironment{})
 	default:

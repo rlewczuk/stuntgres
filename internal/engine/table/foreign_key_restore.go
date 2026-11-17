@@ -73,24 +73,57 @@ func StripRestoreForeignKeys(raw *parser.CreateTable) {
 	raw.Elements = elements
 }
 
+// ValidateForeignKeyDataInput carries the arguments of ValidateForeignKeyData.
+type ValidateForeignKeyDataInput struct {
+	View                 access.View
+	Env                  access.Environment
+	Child                *catalog.Relation
+	Parent               *catalog.Relation
+	ForeignKeyConstraint catalog.ForeignKeyConstraint
+	Comparisons          []ForeignKeyComparison
+	Children             ForeignKeyRows
+	Parents              ForeignKeyRows
+	Input                sqltype.InputEnvironment
+	Output               sqltype.OutputEnvironment
+}
+
 // ValidateForeignKeyData checks every row of children against f: each
 // complete key must find a parent through f's index in parents, and a FULL
 // key must be all or nothing NULL. The first violation is reported with the
 // diagnostic view and env allow.
-func ValidateForeignKeyData(ctx context.Context, view access.View, env access.Environment, child, parent *catalog.Relation, f catalog.ForeignKeyConstraint, comparisons []ForeignKeyComparison, children, parents ForeignKeyRows, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) error {
+func ValidateForeignKeyData(ctx context.Context, in ValidateForeignKeyDataInput) error {
+	view := in.View
+	env := in.Env
+	child := in.Child
+	parent := in.Parent
+	f := in.ForeignKeyConstraint
+	comparisons := in.Comparisons
+	parents := in.Parents
+	input := in.Input
+	output := in.Output
 	index, ok := view.Catalog.Relation(f.Index)
 	if !ok {
 		return ids.ErrCatalogReplaced
 	}
 	key := make([]sqltype.Value, len(comparisons))
-	return children.Each(func(row storage.RowVersion) (bool, error) {
+	return in.Children.Each(func(row storage.RowVersion) (bool, error) {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
 		any, all := ForeignKeyNullState(comparisons, row.Values)
 		if any {
 			if f.Full && !all {
-				return false, ForeignKeyDiagnostic(ctx, view, env, child, parent, f, row.Values, false, true, output)
+				return false, ForeignKeyDiagnostic(ctx, ForeignKeyDiagnosticInput{
+					View:                 view,
+					Env:                  env,
+					Child:                child,
+					Parent:               parent,
+					ForeignKeyConstraint: f,
+					Values:               row.Values,
+					ParentSide:           false,
+					Partial:              true,
+					Output:               output,
+				})
 			}
 			return false, nil
 		}
@@ -103,7 +136,17 @@ func ValidateForeignKeyData(ctx context.Context, view access.View, env access.En
 		}
 		found := matching.Row != 0
 		if !found {
-			return false, ForeignKeyDiagnostic(ctx, view, env, child, parent, f, row.Values, false, false, output)
+			return false, ForeignKeyDiagnostic(ctx, ForeignKeyDiagnosticInput{
+				View:                 view,
+				Env:                  env,
+				Child:                child,
+				Parent:               parent,
+				ForeignKeyConstraint: f,
+				Values:               row.Values,
+				ParentSide:           false,
+				Partial:              false,
+				Output:               output,
+			})
 		}
 		return false, nil
 	})

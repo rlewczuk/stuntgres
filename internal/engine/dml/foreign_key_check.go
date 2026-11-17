@@ -143,7 +143,17 @@ func CheckForeignKeys(h FinishHost) (err error) {
 			}
 			if any {
 				if f.Full && !all {
-					return table.ForeignKeyDiagnostic(h.Context(), childAuth.Access(), childAuth, job.Child, job.Parent, f, row.Values, false, true, output)
+					return table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+						View:                 childAuth.Access(),
+						Env:                  childAuth,
+						Child:                job.Child,
+						Parent:               job.Parent,
+						ForeignKeyConstraint: f,
+						Values:               row.Values,
+						ParentSide:           false,
+						Partial:              true,
+						Output:               output,
+					})
 				}
 				continue
 			}
@@ -204,7 +214,17 @@ func checkForeignKeyChild(h FinishHost, auth Authority, job *ForeignKeyJob, pare
 	}
 	if !found {
 		_, output := h.Environments()
-		return table.ForeignKeyDiagnostic(h.Context(), auth.Access(), auth, job.Child, job.Parent, job.Definition, row.Values, false, false, output)
+		return table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+			View:                 auth.Access(),
+			Env:                  auth,
+			Child:                job.Child,
+			Parent:               job.Parent,
+			ForeignKeyConstraint: job.Definition,
+			Values:               row.Values,
+			ParentSide:           false,
+			Partial:              false,
+			Output:               output,
+		})
 	}
 	return nil
 }
@@ -226,7 +246,17 @@ func checkForeignKeyParent(h FinishHost, auth Authority, job *ForeignKeyJob, par
 		if err != nil || found {
 			return false, err
 		}
-		return false, table.ForeignKeyDiagnostic(h.Context(), auth.Access(), auth, job.Child, job.Parent, job.Definition, old.Values, true, false, output)
+		return false, table.ForeignKeyDiagnostic(h.Context(), table.ForeignKeyDiagnosticInput{
+			View:                 auth.Access(),
+			Env:                  auth,
+			Child:                job.Child,
+			Parent:               job.Parent,
+			ForeignKeyConstraint: job.Definition,
+			Values:               old.Values,
+			ParentSide:           true,
+			Partial:              false,
+			Output:               output,
+		})
 	})
 }
 

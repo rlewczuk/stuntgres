@@ -163,7 +163,19 @@ func finishAlterPhysical(e *core.Engine, scope *core.StatementScope, phase core.
 			return core.Result{}, err
 		}
 		writes, deletes := scope.ColumnProjectionRoots(storageOwner.Address())
-		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(AlterRowEvaluation(scope, op, scope.RoutineAuth.Catalog), storageOwner, next, store, frontier, writes, deletes, transformations, additions, storedReplacements, validator, scope.LogicalRewriteCapture(stage))
+		replacement, projectedWrites, projectedDeletes, err = table.RewriteTypeRows(AlterRowEvaluation(scope, op, scope.RoutineAuth.Catalog), table.RewriteTypeRowsInput{
+			Old:         storageOwner,
+			Next:        next,
+			Store:       store,
+			Frontier:    frontier,
+			Writes:      writes,
+			Deletes:     deletes,
+			Transforms:  transformations,
+			Additions:   additions,
+			Generations: storedReplacements,
+			Validator:   validator,
+			Capture:     scope.LogicalRewriteCapture(stage),
+		})
 		if err != nil {
 			return core.Result{}, err
 		}

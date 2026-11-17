@@ -123,7 +123,14 @@ func (r *alterTableRun) candidateColumnType(actionIndex int, action parser.Alter
 	var transformation index.ColumnTransformation
 	captured := r.prepared[r.typeIndex]
 	r.typeIndex++
-	r.next, transformation, err = AlterTypeCandidate(r.e, r.scope, r.op, r.auth, r.stage, r.old, r.next, r.ref, action, captured)
+	r.next, transformation, err = AlterTypeCandidate(r.e, r.scope, r.op, r.auth, AlterTypeCandidateInput{
+		Stage:            r.stage,
+		Original:         r.old,
+		Next:             r.next,
+		Ref:              r.ref,
+		AlterTableAction: action,
+		Prepared:         captured,
+	})
 	if err == nil {
 		r.transformations = append(r.transformations, transformation)
 	}
