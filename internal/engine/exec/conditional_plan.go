@@ -21,6 +21,15 @@ func SimplifyConditional(c *Context, expression expr.Expr, decisiveDefaults bool
 	return node, changed || folded, err
 }
 
+// conditionalWalker is one simplifyConditionalNode call: the planning context, whether DEFAULT
+// calls are decisive, and the changed flag and err of its cases.
+type conditionalWalker struct {
+	c                *Context
+	decisiveDefaults bool
+	changed          bool
+	err              error
+}
+
 func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults bool) (expr.Expr, bool, error) {
 	if expression == nil {
 		return nil, false, nil
@@ -59,13 +68,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 		c = &local
 		defer func() { parent.PreparedDomainChecks = c.PreparedDomainChecks }()
 	}
-	changed := false
-	child := func(old expr.Expr) (expr.Expr, error) {
-		node, did, err := SimplifyConditional(c, old, decisiveDefaults)
-		changed = changed || did
-		return node, err
-	}
-	var err error
+	w := conditionalWalker{c: c, decisiveDefaults: decisiveDefaults}
 	switch e := expression.(type) {
 	case plan.PLAssignmentExpr:
 		next, did, failure := SimplifyConditional(c, e.Child, decisiveDefaults)
@@ -76,241 +79,72 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 		return e, did, nil
 	case plan.RowExpr:
 		var did bool
-		e, did, err = plan.MapRow(e, func(old expr.Expr) (expr.Expr, bool, error) { return SimplifyConditional(c, old, decisiveDefaults) })
-		if err != nil {
-			return nil, false, err
+		e, did, w.err = plan.MapRow(e, func(old expr.Expr) (expr.Expr, bool, error) { return SimplifyConditional(c, old, decisiveDefaults) })
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		changed = changed || did
+		w.changed = w.changed || did
 		expression = e
 	case plan.FieldExpr:
-		e.Base, err = child(e.Base)
-		if err != nil {
-			return nil, false, err
-		}
-		// Simplify every constructor child before narrowing physical demand:
-		// unused immutable failures still precede selected-field execution.
-		// Only genuine ROW constructors can discard their other children;
-		// source rows retain occurrence absence and transition semantics.
-		if row, ok := e.Base.(plan.RowExpr); ok && row.Raw != nil && e.Index >= 0 && e.Index < len(row.Fields) {
-			shape := row.ResultUsage().Type.BaseType()
-			index, valid := shape.CompositeAttributeIndex(e.Attribute)
-			source := row.FieldSourceIndex(index)
-			if valid && source == e.Index && shape.CompositeMember(index).Usage == e.ResultUsage() &&
-				row.Fields[source].ResultUsage() == e.ResultUsage() {
-				return plannedConditionalResult(e.Info, row.Fields[source]), true, nil
-			}
-		}
-		expression = e
+		return w.fieldExpr(e, expression)
 	case plan.ArrayExpr:
-		var elements []expr.Expr
-		for i, old := range e.Elements {
-			next, did, failure := SimplifyConditional(c, old, decisiveDefaults)
-			if failure != nil {
-				return nil, false, failure
-			}
-			if did {
-				changed = true
-				if elements == nil {
-					elements = append([]expr.Expr(nil), e.Elements...)
-				}
-				elements[i] = next
-			}
-		}
-		if elements != nil {
-			e.Elements = elements
-		}
-		expression = e
+		return w.arrayExpr(e, expression)
 	case plan.SubscriptExpr:
 		var did bool
-		e, did, err = plan.MapSubscript(e, func(old expr.Expr) (expr.Expr, bool, error) { return SimplifyConditional(c, old, decisiveDefaults) })
-		if err != nil {
-			return nil, false, err
+		e, did, w.err = plan.MapSubscript(e, func(old expr.Expr) (expr.Expr, bool, error) { return SimplifyConditional(c, old, decisiveDefaults) })
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		changed = changed || did
+		w.changed = w.changed || did
 		expression = e
 	case plan.CaseExpr:
-		if e.Test != nil {
-			e.Test, err = child(e.Test)
-			if err != nil {
-				return nil, false, err
-			}
-		}
-		var arms []plan.CaseBranch
-		for i, old := range e.Arms {
-			arm := old
-			if arm.Test != nil {
-				arm.Test, err = child(arm.Test)
-				if err != nil {
-					return nil, false, err
-				}
-			}
-			arm.Condition, err = child(arm.Condition)
-			if err != nil {
-				return nil, false, err
-			}
-			known, match := false, false
-			if condition, ok := arm.Condition.(plan.LiteralExpr); ok {
-				if e.Test == nil {
-					known, match, err = plan.LiteralSearchedCaseMatch(arm.Condition)
-				} else if test, ok := e.Test.(plan.LiteralExpr); ok {
-					// Only an already-retained fixed recipe is safe to execute
-					// here. User routines and IO retain their execution frontier.
-					fixed, safe := plan.FixedCaseTest(arm.Test)
-					known = safe && !fixed.ChecksDomain()
-					var view sqltype.Value
-					if known {
-						view, err = fixed.Apply(c.Context, test.Value, c.Input, c.Output)
-					}
-					if known && err == nil && !view.IsNull() && !condition.Value.IsNull() {
-						if err := admitCaseEquality(c, arm); err != nil {
-							return nil, false, err
-						}
-						source := arm.Source
-						source.RoutineReference = arm.Routine
-						source.RoutineRecipeReference = e.RoutineRecipeReference
-						arguments := [2]sqltype.Value{view, condition.Value}
-						token, failure := source.EnterRoutine(c, arguments[:])
-						if failure != nil {
-							return nil, false, failure
-						}
-						match, err = arm.Equality.EqualValues(c.Context, view, condition.Value, c.Input)
-						token.Leave()
-					}
-				}
-				if err != nil {
-					return nil, false, err
-				}
-			}
-			if known && !match {
-				if arms == nil {
-					arms = append([]plan.CaseBranch{}, e.Arms[:i]...)
-				}
-				changed = true
-				continue
-			}
-			arm.Result, err = child(arm.Result)
-			if err != nil {
-				return nil, false, err
-			}
-			if known && match {
-				if arms == nil && i == 0 {
-					return plannedConditionalResult(e.Info, arm.Result), true, nil
-				}
-				if arms == nil {
-					arms = append([]plan.CaseBranch{}, e.Arms[:i]...)
-				}
-				e.Arms = arms
-				e.Otherwise = arm.Result
-				return e, true, nil
-			}
-			if changed && arms == nil {
-				arms = append([]plan.CaseBranch{}, e.Arms[:i]...)
-			}
-			if arms != nil {
-				arms = append(arms, arm)
-			}
-		}
-		if arms != nil {
-			e.Arms = arms
-		}
-		e.Otherwise, err = child(e.Otherwise)
-		if err != nil {
-			return nil, false, err
-		}
-		if len(e.Arms) == 0 {
-			return plannedConditionalResult(e.Info, e.Otherwise), true, nil
-		}
-		if changed {
-			return e, true, nil
-		}
-		return expression, false, nil
+		return w.caseExpr(e, expression)
 	case plan.ConditionalExpr:
-		if err := e.ExtremaError(); err != nil {
-			return nil, false, err
-		}
-		var args []expr.Expr
-		for i, old := range e.Args {
-			node, err := child(old)
-			if err != nil {
-				return nil, false, err
-			}
-			if e.Kind == parser.Coalesce {
-				if literal, ok := node.(plan.LiteralExpr); ok {
-					if literal.Value.IsNull() {
-						if args == nil {
-							args = append([]expr.Expr{}, e.Args[:i]...)
-						}
-						changed = true
-						continue
-					}
-					if args == nil && i == 0 {
-						return plannedConditionalResult(e.Info, literal), true, nil
-					}
-					if args == nil {
-						args = append([]expr.Expr{}, e.Args[:i]...)
-					}
-					e.Args = append(args, node)
-					return e, true, nil
-				}
-			}
-			if changed && args == nil {
-				args = append([]expr.Expr{}, e.Args[:i]...)
-			}
-			if args != nil {
-				args = append(args, node)
-			}
-		}
-		if args != nil {
-			e.Args = args
-		}
-		if len(e.Args) == 0 {
-			return plan.LiteralExpr{Info: e.Info, Value: sqltype.Null(e.Usage.Type)}, true, nil
-		}
-		expression = e
+		return w.conditionalExpr(e, expression)
 	case plan.CollationExpr:
-		e.Child, err = child(e.Child)
+		e.Child, w.err = w.child(e.Child)
 		expression = e
 	case plan.CoercionExpr:
-		e.Child, err = child(e.Child)
-		if err == nil && e.Plan.ChecksDomain() {
-			err = prepareDomainConversion(c, e.Child.ResultUsage().Type, e.Usage.Type)
+		e.Child, w.err = w.child(e.Child)
+		if w.err == nil && e.Plan.ChecksDomain() {
+			w.err = prepareDomainConversion(c, e.Child.ResultUsage().Type, e.Usage.Type)
 		}
 		expression = e
 	case plan.BitwiseExpr:
-		e.Left, err = child(e.Left)
-		if err == nil {
-			e.Right, err = child(e.Right)
+		e.Left, w.err = w.child(e.Left)
+		if w.err == nil {
+			e.Right, w.err = w.child(e.Right)
 		}
-		if err == nil && (bitwiseConstantNull(e.Left) || bitwiseConstantNull(e.Right)) {
+		if w.err == nil && (bitwiseConstantNull(e.Left) || bitwiseConstantNull(e.Right)) {
 			return preflightValue(c, e.Info, sqltype.Null(e.Usage.Type), nil)
 		}
 		expression = e
 	case plan.SelectedOperatorExpr:
-		e.Provider, err = child(e.Provider)
+		e.Provider, w.err = w.child(e.Provider)
 		expression = e
 	case plan.ArithmeticExpr:
-		e.Left, err = child(e.Left)
-		if err == nil {
-			e.Right, err = child(e.Right)
+		e.Left, w.err = w.child(e.Left)
+		if w.err == nil {
+			e.Right, w.err = w.child(e.Right)
 		}
-		if err == nil && ArithmeticSetConstantNull(expression.(plan.ArithmeticExpr), e) {
+		if w.err == nil && ArithmeticSetConstantNull(expression.(plan.ArithmeticExpr), e) {
 			return preflightValue(c, e.Info, sqltype.Null(e.Usage.Type), nil)
 		}
 		expression = e
 	case plan.LikeExpr:
-		e.Left, err = child(e.Left)
-		if err == nil {
-			e.Right, err = child(e.Right)
+		e.Left, w.err = w.child(e.Left)
+		if w.err == nil {
+			e.Right, w.err = w.child(e.Right)
 		}
 		expression = e
 	case plan.RowComparisonExpr:
 		e.Comparisons = append([]plan.ComparisonExpr(nil), e.Comparisons...)
 		for i, pair := range e.Comparisons {
-			pair.Left, err = child(pair.Left)
-			if err == nil {
-				pair.Right, err = child(pair.Right)
+			pair.Left, w.err = w.child(pair.Left)
+			if w.err == nil {
+				pair.Right, w.err = w.child(pair.Right)
 			}
-			if err != nil {
+			if w.err != nil {
 				break
 			}
 			e.Comparisons[i] = pair
@@ -318,15 +152,15 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 		expression = e
 	case plan.ScalarArrayComparisonExpr:
 		var replaced bool
-		e, replaced, err = plan.MapScalarArrayChildren(e, func(old expr.Expr) (expr.Expr, bool, error) {
+		e, replaced, w.err = plan.MapScalarArrayChildren(e, func(old expr.Expr) (expr.Expr, bool, error) {
 			return SimplifyConditional(c, old, decisiveDefaults)
 		})
-		changed = changed || replaced
+		w.changed = w.changed || replaced
 		expression = e
 	case plan.ComparisonExpr:
-		e.Left, err = child(e.Left)
-		if err == nil {
-			e.Right, err = child(e.Right)
+		e.Left, w.err = w.child(e.Left)
+		if w.err == nil {
+			e.Right, w.err = w.child(e.Right)
 		}
 		expression = e
 	case plan.LogicalExpr:
@@ -335,21 +169,21 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 			// visiting a right child that a decisive left constant excludes.
 			return PreflightCoercionsWithPolicy(c, e, true)
 		}
-		e.Left, err = child(e.Left)
-		if err == nil {
-			e.Right, err = child(e.Right)
+		e.Left, w.err = w.child(e.Left)
+		if w.err == nil {
+			e.Right, w.err = w.child(e.Right)
 		}
 		expression = e
 	case plan.NullTestExpr:
-		e.Child, err = child(e.Child)
+		e.Child, w.err = w.child(e.Child)
 		expression = e
 	case plan.TruthTestExpr:
-		e.Child, err = child(e.Child)
+		e.Child, w.err = w.child(e.Child)
 		expression = e
 	case plan.DistinctExpr:
-		e.Left, err = child(e.Left)
-		if err == nil {
-			e.Right, err = child(e.Right)
+		e.Left, w.err = w.child(e.Left)
+		if w.err == nil {
+			e.Right, w.err = w.child(e.Right)
 		}
 		expression = e
 	case plan.ExtensionPathsExpr:
@@ -358,12 +192,228 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 			return nil, false, failure
 		}
 		e.Arg = arg
-		changed = changed || did
+		w.changed = w.changed || did
 		expression = e
+	case plan.InstalledSoundexExpr, plan.InstalledMetaphoneExpr, plan.InstalledLevenshteinExpr,
+		plan.InstalledUUIDOsspExpr, plan.InstalledCryptoExpr, plan.InstalledTextExpr:
+		return w.installedWrapper(expression)
+	case expr.Composite:
+		// InstalledCubeExpr deliberately uses this protocol path: its Rebuild
+		// preserves installed authority, including when a child simplifies.
+		// Other explicit engine wrappers above keep precedence.
+		next, did, done, failure := simplifyCompositeNode(c, e, decisiveDefaults)
+		if failure != nil {
+			return nil, false, failure
+		}
+		if done {
+			return next, w.changed || did, nil
+		}
+		w.changed = w.changed || did
+		expression = next
+	}
+	return w.fold(expression)
+}
+
+// fieldExpr is the plan.FieldExpr case of simplifyConditionalNode.
+func (w *conditionalWalker) fieldExpr(e plan.FieldExpr, expression expr.Expr) (expr.Expr, bool, error) {
+	e.Base, w.err = w.child(e.Base)
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	// Simplify every constructor child before narrowing physical demand:
+	// unused immutable failures still precede selected-field execution.
+	// Only genuine ROW constructors can discard their other children;
+	// source rows retain occurrence absence and transition semantics.
+	if row, ok := e.Base.(plan.RowExpr); ok && row.Raw != nil && e.Index >= 0 && e.Index < len(row.Fields) {
+		shape := row.ResultUsage().Type.BaseType()
+		index, valid := shape.CompositeAttributeIndex(e.Attribute)
+		source := row.FieldSourceIndex(index)
+		if valid && source == e.Index && shape.CompositeMember(index).Usage == e.ResultUsage() &&
+			row.Fields[source].ResultUsage() == e.ResultUsage() {
+			return plannedConditionalResult(e.Info, row.Fields[source]), true, nil
+		}
+	}
+	expression = e
+	return w.fold(expression)
+}
+
+// arrayExpr is the plan.ArrayExpr case of simplifyConditionalNode.
+func (w *conditionalWalker) arrayExpr(e plan.ArrayExpr, expression expr.Expr) (expr.Expr, bool, error) {
+	var elements []expr.Expr
+	for i, old := range e.Elements {
+		next, did, failure := SimplifyConditional(w.c, old, w.decisiveDefaults)
+		if failure != nil {
+			return nil, false, failure
+		}
+		if did {
+			w.changed = true
+			if elements == nil {
+				elements = append([]expr.Expr(nil), e.Elements...)
+			}
+			elements[i] = next
+		}
+	}
+	if elements != nil {
+		e.Elements = elements
+	}
+	expression = e
+	return w.fold(expression)
+}
+
+// caseExpr is the plan.CaseExpr case of simplifyConditionalNode.
+func (w *conditionalWalker) caseExpr(e plan.CaseExpr, expression expr.Expr) (expr.Expr, bool, error) {
+	if e.Test != nil {
+		e.Test, w.err = w.child(e.Test)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+	}
+	var arms []plan.CaseBranch
+	for i, old := range e.Arms {
+		arm := old
+		if arm.Test != nil {
+			arm.Test, w.err = w.child(arm.Test)
+			if w.err != nil {
+				return nil, false, w.err
+			}
+		}
+		arm.Condition, w.err = w.child(arm.Condition)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		known, match := false, false
+		if condition, ok := arm.Condition.(plan.LiteralExpr); ok {
+			if e.Test == nil {
+				known, match, w.err = plan.LiteralSearchedCaseMatch(arm.Condition)
+			} else if test, ok := e.Test.(plan.LiteralExpr); ok {
+				// Only an already-retained fixed recipe is safe to execute
+				// here. User routines and IO retain their execution frontier.
+				fixed, safe := plan.FixedCaseTest(arm.Test)
+				known = safe && !fixed.ChecksDomain()
+				var view sqltype.Value
+				if known {
+					view, w.err = fixed.Apply(w.c.Context, test.Value, w.c.Input, w.c.Output)
+				}
+				if known && w.err == nil && !view.IsNull() && !condition.Value.IsNull() {
+					if err := admitCaseEquality(w.c, arm); err != nil {
+						return nil, false, err
+					}
+					source := arm.Source
+					source.RoutineReference = arm.Routine
+					source.RoutineRecipeReference = e.RoutineRecipeReference
+					arguments := [2]sqltype.Value{view, condition.Value}
+					token, failure := source.EnterRoutine(w.c, arguments[:])
+					if failure != nil {
+						return nil, false, failure
+					}
+					match, w.err = arm.Equality.EqualValues(w.c.Context, view, condition.Value, w.c.Input)
+					token.Leave()
+				}
+			}
+			if w.err != nil {
+				return nil, false, w.err
+			}
+		}
+		if known && !match {
+			if arms == nil {
+				arms = append([]plan.CaseBranch{}, e.Arms[:i]...)
+			}
+			w.changed = true
+			continue
+		}
+		arm.Result, w.err = w.child(arm.Result)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		if known && match {
+			if arms == nil && i == 0 {
+				return plannedConditionalResult(e.Info, arm.Result), true, nil
+			}
+			if arms == nil {
+				arms = append([]plan.CaseBranch{}, e.Arms[:i]...)
+			}
+			e.Arms = arms
+			e.Otherwise = arm.Result
+			return e, true, nil
+		}
+		if w.changed && arms == nil {
+			arms = append([]plan.CaseBranch{}, e.Arms[:i]...)
+		}
+		if arms != nil {
+			arms = append(arms, arm)
+		}
+	}
+	if arms != nil {
+		e.Arms = arms
+	}
+	e.Otherwise, w.err = w.child(e.Otherwise)
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	if len(e.Arms) == 0 {
+		return plannedConditionalResult(e.Info, e.Otherwise), true, nil
+	}
+	if w.changed {
+		return e, true, nil
+	}
+	return expression, false, nil
+}
+
+// conditionalExpr is the plan.ConditionalExpr case of simplifyConditionalNode.
+func (w *conditionalWalker) conditionalExpr(e plan.ConditionalExpr, expression expr.Expr) (expr.Expr, bool, error) {
+	if err := e.ExtremaError(); err != nil {
+		return nil, false, err
+	}
+	var args []expr.Expr
+	for i, old := range e.Args {
+		node, err := w.child(old)
+		if err != nil {
+			return nil, false, err
+		}
+		if e.Kind == parser.Coalesce {
+			if literal, ok := node.(plan.LiteralExpr); ok {
+				if literal.Value.IsNull() {
+					if args == nil {
+						args = append([]expr.Expr{}, e.Args[:i]...)
+					}
+					w.changed = true
+					continue
+				}
+				if args == nil && i == 0 {
+					return plannedConditionalResult(e.Info, literal), true, nil
+				}
+				if args == nil {
+					args = append([]expr.Expr{}, e.Args[:i]...)
+				}
+				e.Args = append(args, node)
+				return e, true, nil
+			}
+		}
+		if w.changed && args == nil {
+			args = append([]expr.Expr{}, e.Args[:i]...)
+		}
+		if args != nil {
+			args = append(args, node)
+		}
+	}
+	if args != nil {
+		e.Args = args
+	}
+	if len(e.Args) == 0 {
+		return plan.LiteralExpr{Info: e.Info, Value: sqltype.Null(e.Usage.Type)}, true, nil
+	}
+	expression = e
+	return w.fold(expression)
+}
+
+// installedWrapper is the installed-wrapper cases of simplifyConditionalNode (plan.Installed...Expr
+// from fuzzystrmatch to the text search wrappers), in their host order and unchanged.
+func (w *conditionalWalker) installedWrapper(expression expr.Expr) (expr.Expr, bool, error) {
+	switch e := expression.(type) {
 	case plan.InstalledSoundexExpr:
 		var args []expr.Expr
 		for i, old := range e.Args {
-			node, did, failure := SimplifyConditional(c, old, decisiveDefaults)
+			node, did, failure := SimplifyConditional(w.c, old, w.decisiveDefaults)
 			if failure != nil {
 				return nil, false, failure
 			}
@@ -371,7 +421,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 				if args == nil {
 					args = append([]expr.Expr(nil), e.Args...)
 				}
-				args[i], changed = node, true
+				args[i], w.changed = node, true
 			}
 		}
 		if args != nil {
@@ -385,7 +435,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 	case plan.InstalledMetaphoneExpr:
 		var args []expr.Expr
 		for i, old := range e.Args {
-			node, did, failure := SimplifyConditional(c, old, decisiveDefaults)
+			node, did, failure := SimplifyConditional(w.c, old, w.decisiveDefaults)
 			if failure != nil {
 				return nil, false, failure
 			}
@@ -393,7 +443,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 				if args == nil {
 					args = append([]expr.Expr(nil), e.Args...)
 				}
-				args[i], changed = node, true
+				args[i], w.changed = node, true
 			}
 		}
 		if args != nil {
@@ -407,7 +457,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 	case plan.InstalledLevenshteinExpr:
 		var args []expr.Expr
 		for i, old := range e.Args {
-			node, did, failure := SimplifyConditional(c, old, decisiveDefaults)
+			node, did, failure := SimplifyConditional(w.c, old, w.decisiveDefaults)
 			if failure != nil {
 				return nil, false, failure
 			}
@@ -415,7 +465,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 				if args == nil {
 					args = append([]expr.Expr(nil), e.Args...)
 				}
-				args[i], changed = node, true
+				args[i], w.changed = node, true
 			}
 		}
 		if args != nil {
@@ -429,7 +479,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 	case plan.InstalledUUIDOsspExpr:
 		var args []expr.Expr
 		for i, old := range e.Args {
-			node, did, failure := SimplifyConditional(c, old, decisiveDefaults)
+			node, did, failure := SimplifyConditional(w.c, old, w.decisiveDefaults)
 			if failure != nil {
 				return nil, false, failure
 			}
@@ -437,7 +487,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 				if args == nil {
 					args = append([]expr.Expr(nil), e.Args...)
 				}
-				args[i], changed = node, true
+				args[i], w.changed = node, true
 			}
 		}
 		if args != nil {
@@ -451,7 +501,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 	case plan.InstalledCryptoExpr:
 		var args []expr.Expr
 		for i, old := range e.Args {
-			node, did, failure := SimplifyConditional(c, old, decisiveDefaults)
+			node, did, failure := SimplifyConditional(w.c, old, w.decisiveDefaults)
 			if failure != nil {
 				return nil, false, failure
 			}
@@ -460,7 +510,7 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 					args = append([]expr.Expr(nil), e.Args...)
 				}
 				args[i] = node
-				changed = true
+				w.changed = true
 			}
 		}
 		if args != nil {
@@ -473,50 +523,49 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 		expression = e
 	case plan.InstalledTextExpr:
 		if e.Dictionary != nil {
-			next, did, failure := SimplifyConditional(c, e.Dictionary, decisiveDefaults)
+			next, did, failure := SimplifyConditional(w.c, e.Dictionary, w.decisiveDefaults)
 			if failure != nil {
 				return nil, false, failure
 			}
 			e.Dictionary = next
-			changed = changed || did
+			w.changed = w.changed || did
 		}
-		next, did, failure := SimplifyConditional(c, e.Arg, decisiveDefaults)
+		next, did, failure := SimplifyConditional(w.c, e.Arg, w.decisiveDefaults)
 		if failure != nil {
 			return nil, false, failure
 		}
 		e.Arg = next
-		changed = changed || did
+		w.changed = w.changed || did
 		expression = e
-	case expr.Composite:
-		// InstalledCubeExpr deliberately uses this protocol path: its Rebuild
-		// preserves installed authority, including when a child simplifies.
-		// Other explicit engine wrappers above keep precedence.
-		next, did, done, failure := simplifyCompositeNode(c, e, decisiveDefaults)
-		if failure != nil {
-			return nil, false, failure
-		}
-		if done {
-			return next, changed || did, nil
-		}
-		changed = changed || did
-		expression = next
 	}
-	if err != nil {
-		return nil, false, err
+	return w.fold(expression)
+}
+
+// fold ends every case of simplifyConditionalNode: the case's error, else the immutable
+// constant-input expression folded to a literal, else the simplified expression.
+func (w *conditionalWalker) fold(expression expr.Expr) (expr.Expr, bool, error) {
+	if w.err != nil {
+		return nil, false, w.err
 	}
 	p := expression.Properties()
 	if _, literal := expression.(plan.LiteralExpr); !literal &&
 		p.Volatility == expr.Immutable &&
 		!p.RuntimeDomainConversion &&
 		ConditionalConstantInputs(expression) &&
-		!planningExecutionBarrier(c, expression) {
-		value, err := FoldPlanningExpression(c, expression)
+		!planningExecutionBarrier(w.c, expression) {
+		value, err := FoldPlanningExpression(w.c, expression)
 		if err != nil {
 			return nil, false, err
 		}
 		return plan.LiteralExpr{Info: foldedExpressionInfo(expression), Value: value}, true, nil
 	}
-	return expression, changed, nil
+	return expression, w.changed, nil
+}
+
+func (w *conditionalWalker) child(old expr.Expr) (expr.Expr, error) {
+	node, did, err := SimplifyConditional(w.c, old, w.decisiveDefaults)
+	w.changed = w.changed || did
+	return node, err
 }
 
 // Keep the analyzed usage, position and conservative dependence even when a

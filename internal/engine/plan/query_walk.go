@@ -6,6 +6,22 @@ import (
 	"stuntgres/internal/engine/expr"
 )
 
+// queryRewriteWalker is one RewriteQueryExpressions call: the sticky changed flag and err of the
+// children rewritten so far.
+type queryRewriteWalker struct {
+	changed bool
+	err     error
+}
+
+// queryRewriteChildren rewrites the children of one node for RewriteQueryExpressions; its closures
+// stay closures so that the caller's rewrite callbacks are not moved to the heap.
+type queryRewriteChildren struct {
+	child       func(old Node) Node
+	expression  func(old expr.Expr) expr.Expr
+	args        func(old []expr.Expr) []expr.Expr
+	stringCalls func(old []expr.Expr) []expr.Expr
+}
+
 // Copy only paths changed by an expression rewrite. Query-local frame identities
 // and analyzed schemas are preserved across outer grouping and stored replay.
 func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool, error), rewriteNode ...func(Node) (Node, error)) (Node, error) {
@@ -18,40 +34,39 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 			return next, err
 		}
 	}
-	changed := false
-	var err error
+	w := queryRewriteWalker{}
 	child := func(old Node) Node {
-		if err != nil {
+		if w.err != nil {
 			return old
 		}
 		next, failure := RewriteQueryExpressions(old, rewrite, rewriteNode...)
-		err = failure
-		changed = changed || next != old
+		w.err = failure
+		w.changed = w.changed || next != old
 		return next
 	}
 	expression := func(old expr.Expr) expr.Expr {
-		if old == nil || err != nil {
+		if old == nil || w.err != nil {
 			return old
 		}
 		next, different, failure := rewrite(old)
-		err = failure
-		changed = changed || different
+		w.err = failure
+		w.changed = w.changed || different
 		return next
 	}
 	args := func(old []expr.Expr) []expr.Expr {
 		var next []expr.Expr
 		for i, item := range old {
-			if err != nil {
+			if w.err != nil {
 				break
 			}
 			replaced, different, failure := rewrite(item)
-			err = failure
+			w.err = failure
 			if different {
 				if next == nil {
 					next = append([]expr.Expr(nil), old...)
 				}
 				next[i] = replaced
-				changed = true
+				w.changed = true
 			}
 		}
 		if next == nil {
@@ -72,8 +87,8 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 			if next == nil {
 				next = append([]expr.Expr(nil), old...)
 			}
-			if err == nil {
-				next[i], err = expr.Substitute(call.(expr.Composite), expr.InfoOf(call), arguments)
+			if w.err == nil {
+				next[i], w.err = expr.Substitute(call.(expr.Composite), expr.InfoOf(call), arguments)
 			}
 		}
 		if next == nil {
@@ -81,70 +96,40 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 		}
 		return next
 	}
+	ch := queryRewriteChildren{
+		child:       child,
+		expression:  expression,
+		args:        args,
+		stringCalls: stringCalls,
+	}
 	var out Node
 	switch n := node.(type) {
 	case *FunctionFromNode:
 		calls := stringCalls(n.Calls)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Calls = calls
 			out = &copy
 		}
 	case *SetProjectNode:
-		input := child(n.Child)
-		calls := stringCalls(n.Calls)
-		scalars := args(n.Scalars)
-		template := n.Template
-		if template != nil {
-			expressions, origins, scalars := args(template.Expressions), args(template.Origins), args(template.Scalars)
-			if len(expressions) != 0 && &expressions[0] != &template.Expressions[0] ||
-				len(origins) != 0 && &origins[0] != &template.Origins[0] ||
-				len(scalars) != 0 && &scalars[0] != &template.Scalars[0] {
-				copy := *template
-				copy.Expressions, copy.Origins, copy.Scalars = expressions, origins, scalars
-				template = &copy
-			}
-		}
-		if changed && err == nil {
-			copy := *n
-			copy.Child, copy.Calls, copy.Scalars = input, calls, scalars
-			copy.Template = template
-			out = &copy
-		}
+		return w.setProjectNode(ch, n, node)
 	case *SetNode:
 		left, right := child(n.Left), child(n.Right)
 		leftExpressions, rightExpressions := args(n.LeftExpressions), args(n.RightExpressions)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Left, copy.Right = left.(*ProjectNode), right.(*ProjectNode)
 			copy.LeftExpressions, copy.RightExpressions = leftExpressions, rightExpressions
 			out = &copy
 		}
 	case *RecursiveUnionNode:
-		left, right := child(n.Left), child(n.Right)
-		leftExpressions, rightExpressions := args(n.LeftExpressions), args(n.RightExpressions)
-		cycle := n.Cycle
-		if cycle != nil {
-			marks := args([]expr.Expr{cycle.Mark, cycle.Fallback})
-			if marks[0] != cycle.Mark || marks[1] != cycle.Fallback {
-				copy := *cycle
-				copy.Mark, copy.Fallback = marks[0], marks[1]
-				cycle = &copy
-			}
-		}
-		if changed && err == nil {
-			copy := *n
-			copy.Left, copy.Right = left.(*ProjectNode), right.(*ProjectNode)
-			copy.LeftExpressions, copy.RightExpressions = leftExpressions, rightExpressions
-			copy.Cycle = cycle
-			out = &copy
-		}
+		return w.recursiveUnionNode(ch, n, node)
 	case *WorktableScanNode:
 		return node, nil
 	case *SourceNode:
 		if n.Sample != nil {
 			count := expression(n.Sample.Argument)
-			if changed && err == nil {
+			if w.changed && w.err == nil {
 				copy, sample := *n, *n.Sample
 				sample.Argument = count
 				copy.Sample = &sample
@@ -156,35 +141,35 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 	case *ProjectNode:
 		input, expressions := child(n.Child), args(n.Expressions)
 		analysis := args(n.AnalysisExpressions)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Child, copy.Expressions, copy.AnalysisExpressions = input, expressions, analysis
 			out = &copy
 		}
 	case *DistinctNode:
 		input, expressions := child(n.Child), args(n.Expressions)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Child, copy.Expressions = input, expressions
 			out = &copy
 		}
 	case *DistinctOnNode:
 		input, expressions := child(n.Child), args(n.Expressions)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Child, copy.Expressions = input, expressions
 			out = &copy
 		}
 	case *FilterNode:
 		input, predicate := child(n.Child), expression(n.Predicate)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Child, copy.Predicate = input, predicate
 			out = &copy
 		}
 	case *RowLockNode:
 		input := child(n.Child)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Child = input
 			out = &copy
@@ -192,14 +177,14 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 	case *LimitNode:
 		input := child(n.Child)
 		offset, count := expression(n.Offset), expression(n.Count)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Child, copy.Offset, copy.Count = input, offset, count
 			out = &copy
 		}
 	case *EvaluationNode:
 		input, expressions := child(n.Child), args(n.Expressions)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Child, copy.Expressions = input, expressions
 			out = &copy
@@ -207,7 +192,7 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 	case *JoinNode:
 		left, right := child(n.Left), child(n.Right)
 		predicate, merges := expression(n.Predicate), args(n.Merges)
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			copy := *n
 			copy.Left, copy.Right, copy.Predicate, copy.Merges = left, right, predicate, merges
 			out = &copy
@@ -217,7 +202,7 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 			break
 		}
 		root := child(n.Query.Root)
-		if root != n.Query.Root && err == nil {
+		if root != n.Query.Root && w.err == nil {
 			copy := *n
 			query := *n.Query
 			query.Root = root
@@ -225,231 +210,334 @@ func RewriteQueryExpressions(node Node, rewrite func(expr.Expr) (expr.Expr, bool
 			out = &copy
 		}
 	case *SortNode:
-		input, outputs := child(n.Child), args(n.Outputs)
-		var keys []SortKey
-		for i, key := range n.Keys {
-			if err != nil {
-				break
-			}
-			next, different, failure := rewrite(key.Expression)
-			err = failure
-			if different {
-				if keys == nil {
-					keys = append([]SortKey(nil), n.Keys...)
-				}
-				keys[i].Expression = next
-				changed = true
-			}
-		}
-		if changed && err == nil {
-			copy := *n
-			copy.Child, copy.Outputs = input, outputs
-			if keys != nil {
-				copy.Keys = keys
-			}
-			out = &copy
-		}
+		return w.sortNode(ch, n, node, rewrite)
 	case *WindowNode:
-		input := child(n.Child)
-		var calls []WindowCall
-		for i, call := range n.Calls {
-			if call.AnalysisOnly {
-				continue
-			}
-			arguments := args(call.Arguments)
-			if len(arguments) > 0 && &arguments[0] != &call.Arguments[0] {
-				if calls == nil {
-					calls = append([]WindowCall(nil), n.Calls...)
-				}
-				calls[i].Arguments = arguments
-				changed = true
-			}
-			for j, expression := range [3]expr.Expr{call.Argument, call.Ordinal, call.DefaultValue} {
-				if expression == nil || err != nil {
-					continue
-				}
-				next, different, failure := rewrite(expression)
-				err = failure
-				if different {
-					if calls == nil {
-						calls = append([]WindowCall(nil), n.Calls...)
-					}
-					if j == 0 {
-						calls[i].Argument = next
-					} else if j == 1 {
-						calls[i].Ordinal = next
-					} else {
-						calls[i].DefaultValue = next
-					}
-					changed = true
-				}
-			}
-		}
-		var specs []WindowSpec
-		for i, spec := range n.Specs {
-			if !n.SpecActive(i) {
-				continue
-			}
-			partition := args(spec.Partition)
-			specChanged := len(partition) > 0 && &partition[0] != &spec.Partition[0]
-			var order []SortKey
-			for j, key := range spec.Order {
-				if err != nil {
-					break
-				}
-				next, different, failure := rewrite(key.Expression)
-				err = failure
-				if different {
-					if order == nil {
-						order = append([]SortKey(nil), spec.Order...)
-					}
-					order[j].Expression = next
-					specChanged = true
-					changed = true
-				}
-			}
-			frame := spec.Frame
-			for _, bound := range []*WindowBound{&frame.Start, &frame.End} {
-				if bound.Offset == nil || err != nil {
-					continue
-				}
-				next, different, failure := rewrite(bound.Offset)
-				err = failure
-				if different {
-					bound.Offset = next
-					specChanged = true
-					changed = true
-				}
-			}
-			if specChanged {
-				if specs == nil {
-					specs = append([]WindowSpec(nil), n.Specs...)
-				}
-				specs[i].Partition = partition
-				specs[i].Frame = frame
-				if order != nil {
-					specs[i].Order = order
-				}
-			}
-		}
-		if changed && err == nil {
-			copy := *n
-			copy.Child = input
-			if calls != nil {
-				copy.Calls = calls
-			}
-			if specs != nil {
-				copy.Specs = specs
-			}
-			out = &copy
-		}
+		return w.windowNode(ch, n, node, rewrite)
 	case *AggregateNode:
-		input, keys, dependent := child(n.Child), args(n.Keys), args(n.Dependent)
-		var calls []AggregateCall
-		for i, call := range n.Calls {
-			if err != nil {
-				break
-			}
-			nextCall := call
-			callChanged := false
-			for j := 0; j <= len(call.Arguments); j++ {
-				operand := call.Filter
-				if j < len(call.Arguments) {
-					operand = call.Arguments[j]
-				}
-				if operand == nil || err != nil {
-					continue
-				}
-				next, different, failure := rewrite(operand)
-				err = failure
-				if different {
-					if j < len(call.Arguments) {
-						if !callChanged {
-							nextCall.Arguments = append([]expr.Expr(nil), call.Arguments...)
-						}
-						nextCall.Arguments[j] = next
-					} else {
-						nextCall.Filter = next
-					}
-					callChanged = true
-				}
-			}
-			var direct []expr.Expr
-			for j, operand := range call.Direct {
-				if err != nil {
-					break
-				}
-				next, different, failure := rewrite(operand)
-				err = failure
-				if different {
-					if direct == nil {
-						direct = append([]expr.Expr(nil), call.Direct...)
-					}
-					direct[j] = next
-					callChanged = true
-				}
-			}
-			if direct != nil {
-				nextCall.Direct = direct
-			}
-			var order []SortKey
-			for k, key := range call.Order {
-				if err != nil {
-					break
-				}
-				next, different, failure := rewrite(key.Expression)
-				err = failure
-				if different {
-					if order == nil {
-						order = append([]SortKey(nil), call.Order...)
-					}
-					order[k].Expression = next
-					callChanged = true
-				}
-			}
-			if callChanged {
-				if order != nil {
-					nextCall.Order = order
-				}
-				if calls == nil {
-					calls = append([]AggregateCall(nil), n.Calls...)
-				}
-				calls[i] = nextCall
-				changed = true
-			}
-		}
-		if changed && err == nil {
-			copy := *n
-			copy.Child, copy.Keys = input, keys
-			copy.Dependent = dependent
-			if calls != nil {
-				copy.Calls = calls
-			}
-			out = &copy
-		}
+		return w.aggregateNode(ch, n, node, rewrite)
 	case *ValuesNode:
-		var rows [][]expr.Expr
-		for i, row := range n.Rows {
-			next := args(row)
-			if changed && rows == nil {
-				rows = append([][]expr.Expr(nil), n.Rows...)
-			}
-			if rows != nil {
-				rows[i] = next
-			}
-		}
-		if rows != nil {
-			copy := *n
-			copy.Rows = rows
-			out = &copy
-		}
+		return w.valuesNode(ch, n, node)
 	default:
 		return nil, fmt.Errorf("stuntgres: invalid query expression rewrite node %T", node)
 	}
-	if err != nil {
-		return nil, err
+	return w.result(node, out)
+}
+
+// setProjectNode is the *SetProjectNode case of RewriteQueryExpressions.
+func (w *queryRewriteWalker) setProjectNode(ch queryRewriteChildren, n *SetProjectNode, node Node) (Node, error) {
+	var out Node
+	input := ch.child(n.Child)
+	calls := ch.stringCalls(n.Calls)
+	scalars := ch.args(n.Scalars)
+	template := n.Template
+	if template != nil {
+		expressions, origins, scalars := ch.args(template.Expressions), ch.args(template.Origins), ch.args(template.Scalars)
+		if len(expressions) != 0 && &expressions[0] != &template.Expressions[0] ||
+			len(origins) != 0 && &origins[0] != &template.Origins[0] ||
+			len(scalars) != 0 && &scalars[0] != &template.Scalars[0] {
+			copy := *template
+			copy.Expressions, copy.Origins, copy.Scalars = expressions, origins, scalars
+			template = &copy
+		}
 	}
-	if !changed {
+	if w.changed && w.err == nil {
+		copy := *n
+		copy.Child, copy.Calls, copy.Scalars = input, calls, scalars
+		copy.Template = template
+		out = &copy
+	}
+	return w.result(node, out)
+}
+
+// recursiveUnionNode is the *RecursiveUnionNode case of RewriteQueryExpressions.
+func (w *queryRewriteWalker) recursiveUnionNode(
+	ch queryRewriteChildren,
+	n *RecursiveUnionNode,
+	node Node,
+) (Node, error) {
+	var out Node
+	left, right := ch.child(n.Left), ch.child(n.Right)
+	leftExpressions, rightExpressions := ch.args(n.LeftExpressions), ch.args(n.RightExpressions)
+	cycle := n.Cycle
+	if cycle != nil {
+		marks := ch.args([]expr.Expr{cycle.Mark, cycle.Fallback})
+		if marks[0] != cycle.Mark || marks[1] != cycle.Fallback {
+			copy := *cycle
+			copy.Mark, copy.Fallback = marks[0], marks[1]
+			cycle = &copy
+		}
+	}
+	if w.changed && w.err == nil {
+		copy := *n
+		copy.Left, copy.Right = left.(*ProjectNode), right.(*ProjectNode)
+		copy.LeftExpressions, copy.RightExpressions = leftExpressions, rightExpressions
+		copy.Cycle = cycle
+		out = &copy
+	}
+	return w.result(node, out)
+}
+
+// sortNode is the *SortNode case of RewriteQueryExpressions.
+func (w *queryRewriteWalker) sortNode(
+	ch queryRewriteChildren,
+	n *SortNode,
+	node Node,
+	rewrite func(expr.Expr) (expr.Expr, bool, error),
+) (Node, error) {
+	var out Node
+	input, outputs := ch.child(n.Child), ch.args(n.Outputs)
+	var keys []SortKey
+	for i, key := range n.Keys {
+		if w.err != nil {
+			break
+		}
+		next, different, failure := rewrite(key.Expression)
+		w.err = failure
+		if different {
+			if keys == nil {
+				keys = append([]SortKey(nil), n.Keys...)
+			}
+			keys[i].Expression = next
+			w.changed = true
+		}
+	}
+	if w.changed && w.err == nil {
+		copy := *n
+		copy.Child, copy.Outputs = input, outputs
+		if keys != nil {
+			copy.Keys = keys
+		}
+		out = &copy
+	}
+	return w.result(node, out)
+}
+
+// windowNode is the *WindowNode case of RewriteQueryExpressions.
+func (w *queryRewriteWalker) windowNode(
+	ch queryRewriteChildren,
+	n *WindowNode,
+	node Node,
+	rewrite func(expr.Expr) (expr.Expr, bool, error),
+) (Node, error) {
+	var out Node
+	input := ch.child(n.Child)
+	var calls []WindowCall
+	for i, call := range n.Calls {
+		if call.AnalysisOnly {
+			continue
+		}
+		arguments := ch.args(call.Arguments)
+		if len(arguments) > 0 && &arguments[0] != &call.Arguments[0] {
+			if calls == nil {
+				calls = append([]WindowCall(nil), n.Calls...)
+			}
+			calls[i].Arguments = arguments
+			w.changed = true
+		}
+		for j, expression := range [3]expr.Expr{call.Argument, call.Ordinal, call.DefaultValue} {
+			if expression == nil || w.err != nil {
+				continue
+			}
+			next, different, failure := rewrite(expression)
+			w.err = failure
+			if different {
+				if calls == nil {
+					calls = append([]WindowCall(nil), n.Calls...)
+				}
+				if j == 0 {
+					calls[i].Argument = next
+				} else if j == 1 {
+					calls[i].Ordinal = next
+				} else {
+					calls[i].DefaultValue = next
+				}
+				w.changed = true
+			}
+		}
+	}
+	var specs []WindowSpec
+	for i, spec := range n.Specs {
+		if !n.SpecActive(i) {
+			continue
+		}
+		partition := ch.args(spec.Partition)
+		specChanged := len(partition) > 0 && &partition[0] != &spec.Partition[0]
+		var order []SortKey
+		for j, key := range spec.Order {
+			if w.err != nil {
+				break
+			}
+			next, different, failure := rewrite(key.Expression)
+			w.err = failure
+			if different {
+				if order == nil {
+					order = append([]SortKey(nil), spec.Order...)
+				}
+				order[j].Expression = next
+				specChanged = true
+				w.changed = true
+			}
+		}
+		frame := spec.Frame
+		for _, bound := range []*WindowBound{&frame.Start, &frame.End} {
+			if bound.Offset == nil || w.err != nil {
+				continue
+			}
+			next, different, failure := rewrite(bound.Offset)
+			w.err = failure
+			if different {
+				bound.Offset = next
+				specChanged = true
+				w.changed = true
+			}
+		}
+		if specChanged {
+			if specs == nil {
+				specs = append([]WindowSpec(nil), n.Specs...)
+			}
+			specs[i].Partition = partition
+			specs[i].Frame = frame
+			if order != nil {
+				specs[i].Order = order
+			}
+		}
+	}
+	if w.changed && w.err == nil {
+		copy := *n
+		copy.Child = input
+		if calls != nil {
+			copy.Calls = calls
+		}
+		if specs != nil {
+			copy.Specs = specs
+		}
+		out = &copy
+	}
+	return w.result(node, out)
+}
+
+// aggregateNode is the *AggregateNode case of RewriteQueryExpressions.
+func (w *queryRewriteWalker) aggregateNode(
+	ch queryRewriteChildren,
+	n *AggregateNode,
+	node Node,
+	rewrite func(expr.Expr) (expr.Expr, bool, error),
+) (Node, error) {
+	var out Node
+	input, keys, dependent := ch.child(n.Child), ch.args(n.Keys), ch.args(n.Dependent)
+	var calls []AggregateCall
+	for i, call := range n.Calls {
+		if w.err != nil {
+			break
+		}
+		nextCall := call
+		callChanged := false
+		for j := 0; j <= len(call.Arguments); j++ {
+			operand := call.Filter
+			if j < len(call.Arguments) {
+				operand = call.Arguments[j]
+			}
+			if operand == nil || w.err != nil {
+				continue
+			}
+			next, different, failure := rewrite(operand)
+			w.err = failure
+			if different {
+				if j < len(call.Arguments) {
+					if !callChanged {
+						nextCall.Arguments = append([]expr.Expr(nil), call.Arguments...)
+					}
+					nextCall.Arguments[j] = next
+				} else {
+					nextCall.Filter = next
+				}
+				callChanged = true
+			}
+		}
+		var direct []expr.Expr
+		for j, operand := range call.Direct {
+			if w.err != nil {
+				break
+			}
+			next, different, failure := rewrite(operand)
+			w.err = failure
+			if different {
+				if direct == nil {
+					direct = append([]expr.Expr(nil), call.Direct...)
+				}
+				direct[j] = next
+				callChanged = true
+			}
+		}
+		if direct != nil {
+			nextCall.Direct = direct
+		}
+		var order []SortKey
+		for k, key := range call.Order {
+			if w.err != nil {
+				break
+			}
+			next, different, failure := rewrite(key.Expression)
+			w.err = failure
+			if different {
+				if order == nil {
+					order = append([]SortKey(nil), call.Order...)
+				}
+				order[k].Expression = next
+				callChanged = true
+			}
+		}
+		if callChanged {
+			if order != nil {
+				nextCall.Order = order
+			}
+			if calls == nil {
+				calls = append([]AggregateCall(nil), n.Calls...)
+			}
+			calls[i] = nextCall
+			w.changed = true
+		}
+	}
+	if w.changed && w.err == nil {
+		copy := *n
+		copy.Child, copy.Keys = input, keys
+		copy.Dependent = dependent
+		if calls != nil {
+			copy.Calls = calls
+		}
+		out = &copy
+	}
+	return w.result(node, out)
+}
+
+// valuesNode is the *ValuesNode case of RewriteQueryExpressions.
+func (w *queryRewriteWalker) valuesNode(ch queryRewriteChildren, n *ValuesNode, node Node) (Node, error) {
+	var out Node
+	var rows [][]expr.Expr
+	for i, row := range n.Rows {
+		next := ch.args(row)
+		if w.changed && rows == nil {
+			rows = append([][]expr.Expr(nil), n.Rows...)
+		}
+		if rows != nil {
+			rows[i] = next
+		}
+	}
+	if rows != nil {
+		copy := *n
+		copy.Rows = rows
+		out = &copy
+	}
+	return w.result(node, out)
+}
+
+// result ends every case of RewriteQueryExpressions: the first error, the original node when
+// nothing changed, else the copied node.
+func (w *queryRewriteWalker) result(node Node, out Node) (Node, error) {
+	if w.err != nil {
+		return nil, w.err
+	}
+	if !w.changed {
 		return node, nil
 	}
 	return out, nil
