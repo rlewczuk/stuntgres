@@ -18,6 +18,9 @@ type inquiryDemandContext struct {
 }
 
 func (c *inquiryDemandContext) FunctionPrologue() error { return c.contextErr }
+func (c *inquiryDemandContext) TransactionInquiry() TransactionInquiryRuntime {
+	return c
+}
 func (c *inquiryDemandContext) FunctionHost() any {
 	if c.scopeErr != nil {
 		return nil

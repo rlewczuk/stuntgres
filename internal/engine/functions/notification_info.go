@@ -100,7 +100,7 @@ func (n ListeningChannels) OpenSource(ctx expr.Context) (expr.SourceCursor, erro
 	if err := n.Validate(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(SessionInquiryRuntime)
+	runtime, ok := sessionInquiryRuntime(ctx)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: notification inquiry lacks statement authority")
 	}
@@ -118,7 +118,7 @@ func (n NotificationQueueUsage) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err := n.Validate(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(SessionInquiryRuntime)
+	runtime, ok := sessionInquiryRuntime(ctx)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: notification inquiry lacks statement authority")
 	}

@@ -100,7 +100,7 @@ func (n transactionIdentityExpression) Eval(ctx expr.Context) (sqltype.Value, er
 	if err := ctx.FunctionPrologue(); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, _ := ctx.FunctionHost().(TransactionInquiryRuntime)
+	runtime, _ := transactionInquiryRuntime(ctx)
 	var err error
 	var xid uint32
 	var full uint64
@@ -173,7 +173,7 @@ func (n transactionIdentityExpression) openMembers(ctx expr.Context) ([]sqltype.
 	if err := ctx.FunctionPrologue(); err != nil {
 		return nil, err
 	}
-	runtime, _ := ctx.FunctionHost().(TransactionInquiryRuntime)
+	runtime, _ := transactionInquiryRuntime(ctx)
 	value, err := n.arg.Eval(ctx)
 	if err != nil || value.IsNull() {
 		return nil, err

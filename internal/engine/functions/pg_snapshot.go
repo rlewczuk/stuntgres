@@ -167,7 +167,7 @@ func (n snapshotExpression) Eval(ctx expr.Context) (sqltype.Value, error) {
 		if err := ctx.FunctionPrologue(); err != nil {
 			return sqltype.Value{}, err
 		}
-		runtime, ok := ctx.FunctionHost().(TransactionInquiryRuntime)
+		runtime, ok := transactionInquiryRuntime(ctx)
 		if !ok {
 			return sqltype.Value{}, errors.New("stuntgres: snapshot inquiry lacks statement scope")
 		}

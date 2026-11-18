@@ -62,7 +62,7 @@ func (h *statementHost) NextvalText(text string) (int64, error) {
 // CurrentUserValue is current_user as result, captured inside the routine
 // environment the trigger body runs in.
 func (h *statementHost) CurrentUserValue(result *sqltype.Descriptor) (sqltype.Value, error) {
-	return (*functionHost)(h).IdentityValue(&exec.Context{}, functions.IdentityCurrentUser, result)
+	return (*functionHost)(h).SessionInquiry().IdentityValue(&exec.Context{}, functions.IdentityCurrentUser, result)
 }
 
 // QueueNotification validates and appends an event to the statement-local

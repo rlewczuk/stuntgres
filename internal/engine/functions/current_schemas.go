@@ -29,7 +29,7 @@ func (n currentSchemas) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.FunctionHost().(SessionInquiryRuntime)
+	runtime, ok := sessionInquiryRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: current_schemas lacks statement authority")
 	}

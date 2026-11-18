@@ -125,7 +125,7 @@ func (n NamespaceInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 	}
-	runtime, _ := c.FunctionHost().(SessionInquiryRuntime)
+	runtime, _ := sessionInquiryRuntime(c)
 	if n.Kind == MyTempNamespace {
 		if runtime == nil {
 			return sqltype.Value{}, errors.New("stuntgres: namespace inquiry lacks statement authority")

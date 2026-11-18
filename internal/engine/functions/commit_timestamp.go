@@ -93,7 +93,7 @@ func (n commitTimestampExpression) Eval(ctx expr.Context) (sqltype.Value, error)
 	var origin uint32
 	var present bool
 	if n.kind == commitTimestampLast || xid >= 3 {
-		runtime, ok := ctx.FunctionHost().(TransactionInquiryRuntime)
+		runtime, ok := transactionInquiryRuntime(ctx)
 		if !ok {
 			return sqltype.Value{}, errors.New("stuntgres: missing commit timestamp scope")
 		}

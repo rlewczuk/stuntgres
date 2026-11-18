@@ -4,39 +4,22 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/core/inquiry"
-	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
 )
 
-func (h *functionHost) CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.CurrentSchemas(h.host(), implicit, result)
-}
-
-func (h *functionHost) IdentityValue(ctx expr.Context, kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.IdentityValue(h.host(), evaluation(ctx), kind, result)
-}
-
-func (h *functionHost) MyTempNamespace() (uint32, error) {
-	return inquiry.MyTempNamespace(h.host())
-}
-
-func (h *functionHost) OtherTempNamespace(oid uint32) (bool, error) {
-	return inquiry.OtherTempNamespace(h.host(), oid)
-}
-
-func (h *functionHost) ListeningChannels(result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	return inquiry.ListeningChannels(h.host(), result)
-}
-
-func (h *functionHost) NotificationQueueUsage() (float64, error) {
-	return inquiry.NotificationQueueUsage(h.host())
-}
-
 func (h *functionHost) CatalogInquiry() functions.CatalogInquiryRuntime {
 	return inquiry.CatalogRuntime[*statementHost]{Host: h.host()}
+}
+
+func (h *functionHost) SessionInquiry() functions.SessionInquiryRuntime {
+	return inquiry.SessionRuntime[*statementHost]{Host: h.host()}
+}
+
+func (h *functionHost) TransactionInquiry() functions.TransactionInquiryRuntime {
+	return inquiry.SessionRuntime[*statementHost]{Host: h.host()}
 }
 
 func (h *functionHost) BackendMemoryContexts(result *sqltype.Descriptor) ([]sqltype.Value, error) {
@@ -75,36 +58,4 @@ func (h *functionHost) BackendMemoryContexts(result *sqltype.Descriptor) ([]sqlt
 		return nil, err
 	}
 	return values, nil
-}
-
-func (h *functionHost) TransactionAge(xid uint32) (int32, error) {
-	return inquiry.TransactionAge(h.host(), xid)
-}
-
-func (h *functionHost) MultiTransactionAge(xid uint32) (int32, error) {
-	return inquiry.MultiTransactionAge(h.host(), xid)
-}
-
-func (h *functionHost) CurrentTransactionID(assign bool) (uint64, error) {
-	return inquiry.CurrentTransactionID(h.host(), assign)
-}
-
-func (h *functionHost) CurrentSnapshot() (*sqltype.Snapshot, error) {
-	return inquiry.CurrentSnapshot(h.host())
-}
-
-func (h *functionHost) TransactionStatus(full uint64) (string, bool, error) {
-	return inquiry.TransactionStatus(h.host(), full)
-}
-
-func (h *functionHost) TransactionMembers(xid uint32, result *sqltype.Descriptor) ([]sqltype.Value, error) {
-	return inquiry.TransactionMembers(h.host(), xid, result)
-}
-
-func (h *functionHost) CommitTimestamp(xid uint32) (int64, uint32, bool, error) {
-	return inquiry.CommitTimestamp(h.host(), xid)
-}
-
-func (h *functionHost) LastCommittedTransaction() (uint32, int64, uint32, bool, error) {
-	return inquiry.LastCommittedTransaction(h.host())
 }

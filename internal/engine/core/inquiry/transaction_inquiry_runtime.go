@@ -6,7 +6,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func TransactionAge(h SessionHost, xid uint32) (int32, error) {
+func (rt SessionRuntime[H]) TransactionAge(xid uint32) (int32, error) {
+	h := rt.Host
 	h.LockEngine()
 	defer h.UnlockEngine()
 	if h.TransactionRef().Epoch() != h.CatalogEpochLocked() {
@@ -15,11 +16,13 @@ func TransactionAge(h SessionHost, xid uint32) (int32, error) {
 	return h.TransactionAgeLocked(xid)
 }
 
-func MultiTransactionAge(h SessionHost, xid uint32) (int32, error) {
+func (rt SessionRuntime[H]) MultiTransactionAge(xid uint32) (int32, error) {
+	h := rt.Host
 	return h.LockManager().MultiAge(h.Ticket(), xid)
 }
 
-func CurrentTransactionID(h SessionHost, assign bool) (uint64, error) {
+func (rt SessionRuntime[H]) CurrentTransactionID(assign bool) (uint64, error) {
+	h := rt.Host
 	h.LockEngine()
 	defer h.UnlockEngine()
 	if h.TransactionRef().Epoch() != h.CatalogEpochLocked() {
@@ -33,7 +36,8 @@ func CurrentTransactionID(h SessionHost, assign bool) (uint64, error) {
 	return h.VisibilityLocked().FullXIDLocked(h.TransactionRef()), nil
 }
 
-func CurrentSnapshot(h SessionHost) (*sqltype.Snapshot, error) {
+func (rt SessionRuntime[H]) CurrentSnapshot() (*sqltype.Snapshot, error) {
+	h := rt.Host
 	h.LockEngine()
 	defer h.UnlockEngine()
 	snapshot, err := h.CurrentSnapshotLocked()
@@ -46,7 +50,8 @@ func CurrentSnapshot(h SessionHost) (*sqltype.Snapshot, error) {
 	return snapshot, nil
 }
 
-func TransactionStatus(h SessionHost, full uint64) (string, bool, error) {
+func (rt SessionRuntime[H]) TransactionStatus(full uint64) (string, bool, error) {
+	h := rt.Host
 	h.LockEngine()
 	defer h.UnlockEngine()
 	if h.TransactionRef().Epoch() != h.CatalogEpochLocked() {
@@ -55,7 +60,8 @@ func TransactionStatus(h SessionHost, full uint64) (string, bool, error) {
 	return h.VisibilityLocked().TransactionStatusLocked(full)
 }
 
-func TransactionMembers(h SessionHost, xid uint32, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (rt SessionRuntime[H]) TransactionMembers(xid uint32, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+	h := rt.Host
 	members, err := h.LockManager().MultiXactMembers(h.CatalogDomain(), h.Ticket(), xid)
 	if err != nil {
 		return nil, err
@@ -86,7 +92,8 @@ func commitTimestampDisabled() error {
 	}
 }
 
-func CommitTimestamp(h SessionHost, xid uint32) (int64, uint32, bool, error) {
+func (rt SessionRuntime[H]) CommitTimestamp(xid uint32) (int64, uint32, bool, error) {
+	h := rt.Host
 	h.LockEngine()
 	registry := h.VisibilityLocked()
 	if !registry.TracksCommitTimestamps() {
@@ -98,7 +105,8 @@ func CommitTimestamp(h SessionHost, xid uint32) (int64, uint32, bool, error) {
 	return entry.Stamp, entry.Origin, entry.Present, nil
 }
 
-func LastCommittedTransaction(h SessionHost) (uint32, int64, uint32, bool, error) {
+func (rt SessionRuntime[H]) LastCommittedTransaction() (uint32, int64, uint32, bool, error) {
+	h := rt.Host
 	h.LockEngine()
 	registry := h.VisibilityLocked()
 	if !registry.TracksCommitTimestamps() {

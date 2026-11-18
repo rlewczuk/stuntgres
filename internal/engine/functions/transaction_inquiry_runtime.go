@@ -1,6 +1,7 @@
 package functions
 
 import (
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/sqltype"
 )
 
@@ -15,4 +16,20 @@ type TransactionInquiryRuntime interface {
 	TransactionMembers(uint32, *sqltype.Descriptor) ([]sqltype.Value, error)
 	CommitTimestamp(uint32) (int64, uint32, bool, error)
 	LastCommittedTransaction() (uint32, int64, uint32, bool, error)
+}
+
+// TransactionInquiryHost is a function host that hands out its
+// TransactionInquiryRuntime without allocating.
+type TransactionInquiryHost interface {
+	TransactionInquiry() TransactionInquiryRuntime
+}
+
+// transactionInquiryRuntime is the TransactionInquiryRuntime of c's function
+// host; false when c has no live statement.
+func transactionInquiryRuntime(c expr.Context) (TransactionInquiryRuntime, bool) {
+	host, ok := c.FunctionHost().(TransactionInquiryHost)
+	if !ok {
+		return nil, false
+	}
+	return host.TransactionInquiry(), true
 }

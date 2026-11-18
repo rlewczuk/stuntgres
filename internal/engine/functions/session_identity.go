@@ -44,7 +44,7 @@ func (n Identity) Eval(c expr.Context) (sqltype.Value, error) {
 	if _, err := evaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.FunctionHost().(SessionInquiryRuntime)
+	runtime, ok := sessionInquiryRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: identity lacks statement authority")
 	}

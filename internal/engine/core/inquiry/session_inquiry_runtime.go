@@ -2,12 +2,15 @@ package inquiry
 
 import (
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
 )
 
-func IdentityValue(h SessionHost, c *exec.Context, kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (rt SessionRuntime[H]) IdentityValue(ctx expr.Context, kind functions.IdentityKind, result *sqltype.Descriptor) (sqltype.Value, error) {
+	h := rt.Host
+	c, _ := ctx.(*exec.Context)
 	identity, err := h.ExpressionIdentity(c)
 	if err != nil {
 		return sqltype.Value{}, err
@@ -35,7 +38,8 @@ func IdentityValue(h SessionHost, c *exec.Context, kind functions.IdentityKind, 
 	return resultValue, nil
 }
 
-func CurrentSchemas(h SessionHost, implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (rt SessionRuntime[H]) CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {
+	h := rt.Host
 	cache := h.SearchPathResults()
 	results := *cache
 	if results[0].Type() == nil || !h.InquiryCacheable() {
@@ -65,7 +69,8 @@ func CurrentSchemas(h SessionHost, implicit bool, result *sqltype.Descriptor) (s
 	return results[0], nil
 }
 
-func MyTempNamespace(h SessionHost) (uint32, error) {
+func (rt SessionRuntime[H]) MyTempNamespace() (uint32, error) {
+	h := rt.Host
 	h.LockEngine()
 	defer h.UnlockEngine()
 	namespace, err := h.TemporaryNamespaceLocked()
@@ -75,7 +80,8 @@ func MyTempNamespace(h SessionHost) (uint32, error) {
 	return uint32(namespace.ObjectID), nil
 }
 
-func OtherTempNamespace(h SessionHost, oid uint32) (bool, error) {
+func (rt SessionRuntime[H]) OtherTempNamespace(oid uint32) (bool, error) {
+	h := rt.Host
 	h.LockEngine()
 	defer h.UnlockEngine()
 	read, owner, err := h.NamespaceSessionLocked()
@@ -86,7 +92,8 @@ func OtherTempNamespace(h SessionHost, oid uint32) (bool, error) {
 	return ns != nil && ns.Temporary != (ids.SessionToken{}) && ns.Temporary != owner.SessionToken, nil
 }
 
-func ListeningChannels(h SessionHost, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (rt SessionRuntime[H]) ListeningChannels(result *sqltype.Descriptor) ([]sqltype.Value, error) {
+	h := rt.Host
 	h.LockEngine()
 	channels, err := h.ListeningChannelsLocked()
 	h.UnlockEngine()
@@ -105,7 +112,8 @@ func ListeningChannels(h SessionHost, result *sqltype.Descriptor) ([]sqltype.Val
 	return values, nil
 }
 
-func NotificationQueueUsage(h SessionHost) (float64, error) {
+func (rt SessionRuntime[H]) NotificationQueueUsage() (float64, error) {
+	h := rt.Host
 	h.LockEngine()
 	defer h.UnlockEngine()
 	return h.NotificationQueueUsageLocked()
