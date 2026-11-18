@@ -212,6 +212,24 @@ func PLReturnPolicy(result sqltype.Usage, outputs int, procedure bool) parser.PL
 type plTypeResolver func(parser.PLType) (sqltype.Usage, bool, error)
 type PLCollationResolver func(sqltype.Usage, *parser.ObjectName) (sqltype.Usage, error)
 
+// plCompiler is one CompilePL call: the program being built, the definition it is compiled
+// from, the diagnostic datums recorded in source order and the next control number.
+type plCompiler struct {
+	p            *PLProgram
+	definition   *Definition
+	procedure    bool
+	returnPolicy parser.PLReturnPolicy
+	diagnostics  *plDiagnosticDatums
+	nextControl  int
+}
+
+// plResolvers are the declaration resolvers of one CompilePL call. They travel by value: stored in
+// plCompiler, whose diagnostic datums escape, they would escape with it and move the caller's closures to the heap.
+type plResolvers struct {
+	collate PLCollationResolver
+	resolve plTypeResolver
+}
+
 func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, collate PLCollationResolver, resolve plTypeResolver) (*PLProgram, error) {
 	if resolve == nil || collate == nil {
 		return nil, fmt.Errorf("stuntgres: missing PL declaration resolver")
@@ -293,417 +311,472 @@ func CompilePL(definition *Definition, syntax *parser.PLBlock, procedure bool, c
 	p.FoundSlot = len(p.Variables)
 	p.Variables = append(p.Variables, PLVariable{Name: "found", Usage: found, Role: PLFoundSlot})
 	nextControl := 2
-	var compile func(*parser.PLBlock, []*PLBlock, ...map[string]int) (*PLBlock, error)
-	var compileStatements func([]parser.PLStatement, []*PLBlock) ([]PLInstruction, error)
-	var compileConditional func(*parser.PLConditional, bool, []*PLBlock) (*plConditional, error)
-	compileConditional = func(raw *parser.PLConditional, simple bool, scopes []*PLBlock) (*plConditional, error) {
-		checked := &plConditional{SearchSlot: -1, Search: plExpressionQuery(raw.Search.Expression), HasElse: raw.HasElse, Arms: make([]plBranch, len(raw.Arms))}
-		if err := diagnostics.expression(p, definition.Source, raw.Search.Start, raw.Search.End, scopes); err != nil {
-			return nil, err
-		}
-		var operatorPosition parser.Position
-		if simple {
-			checked.SearchSlot = p.SearchCount
-			operatorPosition = plSearchOperatorPosition(definition.Source, checked.SearchSlot)
-			p.SearchCount++
-		}
-		for i, arm := range raw.Arms {
-			if len(arm.Conditions) == 0 || !simple && len(arm.Conditions) != 1 {
-				return nil, parser.PLPositionError("42601", "invalid CASE condition list", raw.Search.End)
-			}
-			for _, condition := range arm.Conditions {
-				if err := diagnostics.expression(p, definition.Source, condition.Start, condition.End, scopes); err != nil {
-					return nil, err
-				}
-			}
-			branch := plBranch{}
-			expression := arm.Conditions[0].Expression
-			if simple {
-				items := make([]parser.Expr, len(arm.Conditions))
-				for i, item := range arm.Conditions {
-					items[i] = item.Expression
-				}
-				pos := expression.SourcePosition()
-				left := parser.ColumnExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: PLSearchName(checked.SearchSlot), Pos: pos}}}, Pos: pos}
-				branch.OperatorPosition = operatorPosition
-				expression = parser.InListExpr{Left: left, Items: items, Pos: branch.OperatorPosition}
-			}
-			branch.Query = plExpressionQuery(expression)
-			branch.Query.Pos = arm.Conditions[0].Expression.SourcePosition()
-			var err error
-			branch.Statements, err = compileStatements(arm.Statements, scopes)
-			if err != nil {
-				return nil, err
-			}
-			checked.Arms[i] = branch
-		}
-		var err error
-		checked.Else, err = compileStatements(raw.Else, scopes)
-		if err != nil {
-			return nil, err
-		}
-		if simple {
-			checked.SearchName = diagnostics.finishCase(len(p.Variables) - 1) // FOUND already has a real slot.
-			prefix := "\"" + checked.SearchName + "\" IN ("
-			for i, arm := range raw.Arms {
-				branch := &checked.Arms[i]
-				start := arm.Conditions[0].Start.Offset
-				end := arm.Conditions[len(arm.Conditions)-1].End.Offset
-				branch.DiagnosticQuery = prefix + definition.Source[start:end] + ")"
-				branch.DiagnosticOperator = len(checked.SearchName) + 4
-				branch.DiagnosticItems = len(prefix) + 1
-			}
-		}
-		return checked, err
+	c := plCompiler{
+		p:            p,
+		definition:   definition,
+		procedure:    procedure,
+		returnPolicy: returnPolicy,
+		diagnostics:  &diagnostics,
+		nextControl:  nextControl,
 	}
-	compileStatements = func(raw []parser.PLStatement, scopes []*PLBlock) ([]PLInstruction, error) {
-		instructions := make([]PLInstruction, 0, len(raw))
-		for i := range raw {
-			statement := &raw[i]
-			instruction := PLInstruction{Syntax: statement, Query: plExpressionQuery(statement.Expression)}
-			if err := diagnostics.target(p, definition.Source, statement, scopes); err != nil {
-				return nil, err
-			}
-			if err := diagnostics.expression(p, definition.Source, statement.ExpressionStart, statement.ExpressionEnd, scopes); err != nil {
-				return nil, err
-			}
-			var err error
-			switch {
-			case statement.Transaction != nil:
-				value := *statement.Transaction
-				instruction.Transaction = &value
-			case statement.Dynamic != nil:
-				instruction.Dynamic, err = p.compileDynamic(definition, statement, scopes)
-				if err == nil {
-					err = diagnostics.dynamic(p, definition.Source, statement.Dynamic, instruction.Dynamic, scopes)
-				}
-			case statement.Diagnostics != nil:
-				instruction.Diagnostics, err = p.compileDiagnostics(statement.Diagnostics, scopes)
-				if err == nil {
-					err = diagnostics.diagnostics(p, definition.Source, statement.Diagnostics, scopes)
-				}
-			case statement.SQL != nil:
-				instruction.SQL = &plsql{Kind: statement.SQL.Kind, Query: statement.SQL.Query}
-				err = diagnostics.expression(p, definition.Source, statement.SQL.Start, statement.SQL.End, scopes)
-			case statement.Into != nil:
-				instruction.Into, err = p.compileInto(statement.Into, scopes)
-				if err == nil {
-					err = diagnostics.into(p, definition.Source, statement.Into, instruction.Into, scopes)
-				}
-			case statement.Raise != nil:
-				instruction.Raise, err = p.compileRaise(statement.Raise, statement.Pos)
-				if err == nil {
-					for _, operand := range statement.Raise.Arguments {
-						if err = diagnostics.expression(p, definition.Source, operand.Start, operand.End, scopes); err != nil {
-							break
-						}
-					}
-				}
-				if err == nil {
-					for _, option := range statement.Raise.Options {
-						if err = diagnostics.expression(p, definition.Source, option.Value.Start, option.Value.End, scopes); err != nil {
-							break
-						}
-					}
-				}
-			case statement.Assert != nil:
-				rawAssert := statement.Assert
-				instruction.Assert = &plAssert{Condition: plExpressionQuery(rawAssert.Condition.Expression), Message: plExpressionQuery(rawAssert.Message.Expression)}
-				err = diagnostics.expression(p, definition.Source, rawAssert.Condition.Start, rawAssert.Condition.End, scopes)
-				if err == nil {
-					err = diagnostics.expression(p, definition.Source, rawAssert.Message.Start, rawAssert.Message.End, scopes)
-				}
-			case statement.IntegerFor != nil:
-				rawLoop := statement.IntegerFor
-				name, nameErr := p.integerForTarget(rawLoop, scopes)
-				if nameErr != nil {
-					return nil, nameErr
-				}
-				if err := diagnostics.integerFor(p, definition.Source, rawLoop, scopes); err != nil {
-					return nil, err
-				}
-				usage, record, typeErr := resolve(parser.PLType{Type: parser.TypeName{Name: "int4", Schema: &parser.Identifier{Text: "pg_catalog"}}})
-				if typeErr != nil {
-					return nil, typeErr
-				}
-				if record || !usage.Valid() || usage.Type.ID() != sqltype.Int4 {
-					return nil, fmt.Errorf("stuntgres: missing integer FOR type")
-				}
-				slot := len(p.Variables)
-				p.Variables = append(p.Variables, PLVariable{Name: name, Usage: usage, Role: PLIntegerForSlot})
-				body, bodyErr := compile(rawLoop.Body, scopes, map[string]int{name: slot})
-				if bodyErr != nil {
-					return nil, bodyErr
-				}
-				instruction.IntegerFor = &plIntegerFor{
-					Lower:   plOperandQuery(rawLoop.Lower),
-					Upper:   plOperandQuery(rawLoop.Upper),
-					Step:    plOperandQuery(rawLoop.Step),
-					Counter: slot,
-					Name:    name,
-					Reverse: rawLoop.Reverse,
-					Body:    body,
-				}
-			case statement.Foreach != nil:
-				rawLoop := statement.Foreach
-				targets, targetErr := p.foreachTargets(rawLoop, scopes)
-				if targetErr != nil {
-					return nil, targetErr
-				}
-				if err := diagnostics.foreach(p, rawLoop, scopes); err != nil {
-					return nil, err
-				}
-				body, bodyErr := compile(rawLoop.Body, scopes)
-				if bodyErr != nil {
-					return nil, bodyErr
-				}
-				instruction.Foreach = &plForeach{
-					Targets:        targets,
-					Query:          plExpressionQuery(rawLoop.Source.Expression),
-					Slice:          rawLoop.Slice,
-					SliceSpecified: rawLoop.SliceSpecified,
-					SlicePos:       rawLoop.SlicePos,
-					Body:           body,
-				}
-			case statement.QueryLoop != nil:
-				rawLoop := statement.QueryLoop
-				target, targetErr := p.queryLoopTarget(rawLoop.Target, scopes)
-				if targetErr != nil {
-					return nil, targetErr
-				}
-				if err := diagnostics.expression(p, definition.Source, rawLoop.Target.SourcePosition(), rawLoop.Start, scopes); err != nil {
-					return nil, err
-				}
-				if err := diagnostics.expression(p, definition.Source, rawLoop.Start, rawLoop.End, scopes); err != nil {
-					return nil, err
-				}
-				body, bodyErr := compile(rawLoop.Body, scopes)
-				if bodyErr != nil {
-					return nil, bodyErr
-				}
-				instruction.QueryLoop = &plQueryLoop{Target: target, Query: rawLoop.Query, Body: body}
-			case statement.Cursor != nil:
-				cursor, err := p.compileCursor(statement.Cursor, scopes, statement.Pos)
-				if err != nil {
-					return nil, err
-				}
-				instruction.Cursor = cursor
-				if err := diagnostics.cursor(p, definition.Source, statement.Cursor, cursor, scopes); err != nil {
-					return nil, err
-				}
-				if statement.Cursor.Loop != nil {
-					loopSlot := len(p.Variables)
-					p.Variables = append(p.Variables, PLVariable{Name: statement.Cursor.LoopName.Text, Record: true, Role: plLoopRecordSlot})
-					loopScope := &PLBlock{Bindings: map[string]int{statement.Cursor.LoopName.Text: loopSlot}}
-					loop, err := compile(statement.Cursor.Loop, append(scopes, loopScope))
-					if err != nil {
-						return nil, err
-					}
-					loopScope.Statements = []PLInstruction{{Block: loop}}
-					cursor.Loop, cursor.LoopSlot = loopScope, loopSlot
-				}
-			case statement.Loop != nil:
-				instruction.Loop, err = compile(statement.Loop, scopes)
-			case statement.While != nil:
-				rawLoop := statement.While
-				if err := diagnostics.expression(p, definition.Source, rawLoop.Condition.Start, rawLoop.Condition.End, scopes); err != nil {
-					return nil, err
-				}
-				body, bodyErr := compile(rawLoop.Body, scopes)
-				if bodyErr != nil {
-					return nil, bodyErr
-				}
-				instruction.While = &plWhile{Condition: plOperandQuery(rawLoop.Condition), Body: body}
-			case statement.Transfer != nil:
-				instruction.Transfer, err = resolvePLControl(statement.Transfer, statement.Pos, scopes)
-				if statement.Transfer.Alias.Text != "" && instruction.Query != nil {
-					instruction.Query.Labels = []parser.Identifier{statement.Transfer.Alias}
-				}
-			case statement.Block != nil:
-				instruction.Block, err = compile(statement.Block, scopes)
-			case statement.If != nil:
-				instruction.If, err = compileConditional(statement.If, false, scopes)
-			case statement.Case != nil:
-				instruction.Case, err = compileConditional(statement.Case, statement.Case.Search.Expression != nil, scopes)
-			case statement.Rethrow:
-			case statement.ReturnNext != nil:
-				if !definition.ReturnsSet {
-					return nil, parser.PLPositionError("42804", "cannot use RETURN NEXT in a non-SETOF function", statement.Pos)
-				}
-				if len(definition.OutputFormals) != 0 {
-					return nil, parser.PLPositionError(
-						"42804",
-						"RETURN NEXT cannot have a parameter in function with OUT parameters",
-						statement.ReturnNext.Expression.SourcePosition(),
-					)
-				}
-				instruction.ReturnNext, err = p.compileReturnNext(statement.ReturnNext.Expression, scopes)
-			case statement.Return:
-				message, code := "", ""
-				if statement.Expression != nil {
-					message, code = returnPolicy.Message, returnPolicy.Code
-				} else if !definition.ReturnsSet &&
-					!procedure &&
-					!definition.Void() &&
-					definition.Invocation != EventTriggerInvocation &&
-					len(definition.OutputFormals) == 0 {
-					message, code = "missing expression at or near \";\"", "42601"
-				}
-				if message != "" {
-					pos := statement.Pos
-					if statement.Expression != nil {
-						pos = statement.Expression.SourcePosition()
-					} else {
-						pos.Offset += 6
-						pos.Character += 6
-					}
-					if definition.ReturnsSet && statement.Expression != nil {
-						return nil, &sqlstate.Error{
-							Severity:            "ERROR",
-							SeverityUnlocalized: "ERROR",
-							Code:                code,
-							Message:             message,
-							Hint:                "Use RETURN NEXT or RETURN QUERY.",
-							Position:            strconv.Itoa(pos.Character),
-						}
-					}
-					return nil, parser.PLPositionError(code, message, pos)
-				}
-			default:
-				instruction.Target, err = p.ResolveTarget(statement.Target, scopes)
-				if err != nil {
-					return nil, plUnknownTargetError(statement.Target, err)
-				} else if p.Variables[instruction.Target.Slot].Constant {
-					err = parser.PLPositionError("22005", fmt.Sprintf("variable %q is declared CONSTANT", p.Variables[instruction.Target.Slot].Name), statement.Pos)
-				}
-			}
-			if err != nil {
-				return nil, err
-			}
-			instructions = append(instructions, instruction)
-		}
-		return instructions, nil
-	}
-	compile = func(raw *parser.PLBlock, scopes []*PLBlock, initial ...map[string]int) (*PLBlock, error) {
-		block := &PLBlock{Syntax: raw, Label: raw.Label.Text, Bindings: make(map[string]int), Control: &plControl{ID: nextControl, Loop: raw.IsLoop}}
-		if len(initial) != 0 {
-			maps.Copy(block.Bindings, initial[0])
-		}
-		nextControl++
-		scopes = append(scopes, block)
-		for _, decl := range raw.Declarations {
-			if _, exists := block.Bindings[decl.Name.Text]; exists {
-				return nil, parser.PLPositionError("42601", fmt.Sprintf("duplicate declaration at or near %q", decl.Name.Text), decl.Name.Pos)
-			}
-			if decl.Cursor != nil {
-				if err := p.compileCursorDeclaration(decl, block, scopes, collate, resolve, &diagnostics); err != nil {
-					return nil, err
-				}
-				continue
-			}
-			if decl.Alias != nil {
-				target, err := p.ResolveTarget(decl.Alias, scopes)
-				if err != nil {
-					return nil, err
-				}
-				if len(target.Steps) != 0 {
-					return nil, parser.PLPositionError("42601", "alias must identify a variable", decl.Name.Pos)
-				}
-				block.Bindings[decl.Name.Text] = target.Slot
-				continue
-			}
-			usage, record, inherit, err := p.resolvePLVariableType(decl, scopes, collate, resolve)
-			if err != nil {
-				return nil, err
-			}
-			if decl.NotNull && decl.Default == nil {
-				return nil, parser.PLPositionError(
-					"22004",
-					fmt.Sprintf("variable %q must have a default value, since it's declared NOT NULL", decl.Name.Text),
-					decl.NotNullPos,
-				)
-			}
-			slot := len(p.Variables)
-			p.Variables = append(
-				p.Variables,
-				PLVariable{Name: decl.Name.Text, Usage: usage, Constant: decl.Constant, NotNull: decl.NotNull, Record: record, InheritInputCollation: inherit},
-			)
-			var initializerScope *PLBlock
-			if decl.Default != nil {
-				initializerScope = &PLBlock{Label: block.Label, Bindings: maps.Clone(block.Bindings)}
-			}
-			if err := diagnostics.expression(p, definition.Source, decl.DefaultStart, decl.DefaultEnd, scopes); err != nil {
-				return nil, err
-			}
-			block.Bindings[decl.Name.Text] = slot
-			block.Declarations = append(
-				block.Declarations,
-				plInitializer{
-					Slot:       slot,
-					Expression: decl.Default,
-					Start:      decl.DefaultStart,
-					End:        decl.DefaultEnd,
-					Delimiter:  decl.DefaultDelimiter,
-					Query:      plExpressionQuery(decl.Default),
-					Scope:      initializerScope,
-				},
-			)
-		}
-		var err error
-		block.Statements, err = compileStatements(raw.Statements, scopes)
-		if err != nil {
-			return nil, err
-		}
-		if len(raw.Handlers) != 0 {
-			usage, record, err := resolve(parser.PLType{Type: parser.TypeName{Name: "text"}})
-			if err != nil {
-				return nil, err
-			}
-			if record {
-				return nil, fmt.Errorf("stuntgres: exception intrinsic requires TEXT")
-			}
-			block.HandlerScope = &PLBlock{Bindings: make(map[string]int, 2)}
-			for _, name := range []string{"sqlstate", "sqlerrm"} {
-				block.HandlerScope.Bindings[name] = len(p.Variables)
-				p.Variables = append(p.Variables, PLVariable{Name: name, Usage: usage, Constant: true})
-			}
-			handlerScopes := append(scopes, block.HandlerScope)
-			for i := range raw.Handlers {
-				rawHandler := &raw.Handlers[i]
-				handler := PLHandler{Syntax: rawHandler}
-				for _, rawCondition := range rawHandler.Conditions {
-					condition, err := compilePLCondition(rawCondition)
-					if err != nil {
-						return nil, &sqlstate.Error{
-							Severity:            "ERROR",
-							SeverityUnlocalized: "ERROR",
-							Code:                "42704",
-							Message:             fmt.Sprintf("unrecognized exception condition %q", rawCondition.Name.Text),
-							Context: fmt.Sprintf(
-								"compilation of PL/pgSQL function %q near line %d",
-								definition.Name,
-								strings.Count(definition.Source[:rawCondition.Pos.Offset], "\n")+1,
-							),
-						}
-					}
-					handler.Conditions = append(handler.Conditions, condition)
-				}
-				handler.Statements, err = compileStatements(rawHandler.Statements, handlerScopes)
-				if err != nil {
-					return nil, err
-				}
-				block.Handlers = append(block.Handlers, handler)
-			}
-		}
-		return block, nil
-	}
-	root, err := compile(syntax, []*PLBlock{outer})
+	r := plResolvers{collate: collate, resolve: resolve}
+	root, err := c.compileBlock(r, syntax, []*PLBlock{outer})
 	if err != nil {
 		return nil, err
 	}
 	// Function formals retain their implicit outer label for expression lookup.
 	outer.Statements = []PLInstruction{{Block: root}}
 	return p, nil
+}
+
+// compileBlock compiles a block: its control, declarations, statements and exception handlers.
+func (c *plCompiler) compileBlock(r plResolvers, raw *parser.PLBlock, scopes []*PLBlock, initial ...map[string]int) (*PLBlock, error) {
+	block := &PLBlock{Syntax: raw, Label: raw.Label.Text, Bindings: make(map[string]int), Control: &plControl{ID: c.nextControl, Loop: raw.IsLoop}}
+	if len(initial) != 0 {
+		maps.Copy(block.Bindings, initial[0])
+	}
+	c.nextControl++
+	scopes = append(scopes, block)
+	if err := c.compileDeclarations(r, raw, scopes, block); err != nil {
+		return nil, err
+	}
+	var err error
+	block.Statements, err = c.compileStatements(r, raw.Statements, scopes)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw.Handlers) != 0 {
+		if err := c.compileHandlers(r, raw, scopes, block); err != nil {
+			return nil, err
+		}
+	}
+	return block, nil
+}
+
+// compileDeclarations compiles the declarations of a block into its bindings, variables and
+// initializers, in order.
+func (c *plCompiler) compileDeclarations(r plResolvers, raw *parser.PLBlock, scopes []*PLBlock, block *PLBlock) error {
+	for _, decl := range raw.Declarations {
+		if _, exists := block.Bindings[decl.Name.Text]; exists {
+			return parser.PLPositionError("42601", fmt.Sprintf("duplicate declaration at or near %q", decl.Name.Text), decl.Name.Pos)
+		}
+		if decl.Cursor != nil {
+			if err := c.p.compileCursorDeclaration(decl, block, scopes, r.collate, r.resolve, c.diagnostics); err != nil {
+				return err
+			}
+			continue
+		}
+		if decl.Alias != nil {
+			target, err := c.p.ResolveTarget(decl.Alias, scopes)
+			if err != nil {
+				return err
+			}
+			if len(target.Steps) != 0 {
+				return parser.PLPositionError("42601", "alias must identify a variable", decl.Name.Pos)
+			}
+			block.Bindings[decl.Name.Text] = target.Slot
+			continue
+		}
+		usage, record, inherit, err := c.p.resolvePLVariableType(decl, scopes, r.collate, r.resolve)
+		if err != nil {
+			return err
+		}
+		if decl.NotNull && decl.Default == nil {
+			return parser.PLPositionError(
+				"22004",
+				fmt.Sprintf("variable %q must have a default value, since it's declared NOT NULL", decl.Name.Text),
+				decl.NotNullPos,
+			)
+		}
+		slot := len(c.p.Variables)
+		c.p.Variables = append(
+			c.p.Variables,
+			PLVariable{Name: decl.Name.Text, Usage: usage, Constant: decl.Constant, NotNull: decl.NotNull, Record: record, InheritInputCollation: inherit},
+		)
+		var initializerScope *PLBlock
+		if decl.Default != nil {
+			initializerScope = &PLBlock{Label: block.Label, Bindings: maps.Clone(block.Bindings)}
+		}
+		if err := c.diagnostics.expression(c.p, c.definition.Source, decl.DefaultStart, decl.DefaultEnd, scopes); err != nil {
+			return err
+		}
+		block.Bindings[decl.Name.Text] = slot
+		block.Declarations = append(
+			block.Declarations,
+			plInitializer{
+				Slot:       slot,
+				Expression: decl.Default,
+				Start:      decl.DefaultStart,
+				End:        decl.DefaultEnd,
+				Delimiter:  decl.DefaultDelimiter,
+				Query:      plExpressionQuery(decl.Default),
+				Scope:      initializerScope,
+			},
+		)
+	}
+	return nil
+}
+
+// compileHandlers compiles the exception handlers of a block with their SQLSTATE and SQLERRM
+// variables.
+func (c *plCompiler) compileHandlers(r plResolvers, raw *parser.PLBlock, scopes []*PLBlock, block *PLBlock) error {
+	usage, record, err := r.resolve(parser.PLType{Type: parser.TypeName{Name: "text"}})
+	if err != nil {
+		return err
+	}
+	if record {
+		return fmt.Errorf("stuntgres: exception intrinsic requires TEXT")
+	}
+	block.HandlerScope = &PLBlock{Bindings: make(map[string]int, 2)}
+	for _, name := range []string{"sqlstate", "sqlerrm"} {
+		block.HandlerScope.Bindings[name] = len(c.p.Variables)
+		c.p.Variables = append(c.p.Variables, PLVariable{Name: name, Usage: usage, Constant: true})
+	}
+	handlerScopes := append(scopes, block.HandlerScope)
+	for i := range raw.Handlers {
+		rawHandler := &raw.Handlers[i]
+		handler := PLHandler{Syntax: rawHandler}
+		for _, rawCondition := range rawHandler.Conditions {
+			condition, err := compilePLCondition(rawCondition)
+			if err != nil {
+				return &sqlstate.Error{
+					Severity:            "ERROR",
+					SeverityUnlocalized: "ERROR",
+					Code:                "42704",
+					Message:             fmt.Sprintf("unrecognized exception condition %q", rawCondition.Name.Text),
+					Context: fmt.Sprintf(
+						"compilation of PL/pgSQL function %q near line %d",
+						c.definition.Name,
+						strings.Count(c.definition.Source[:rawCondition.Pos.Offset], "\n")+1,
+					),
+				}
+			}
+			handler.Conditions = append(handler.Conditions, condition)
+		}
+		handler.Statements, err = c.compileStatements(r, rawHandler.Statements, handlerScopes)
+		if err != nil {
+			return err
+		}
+		block.Handlers = append(block.Handlers, handler)
+	}
+	return nil
+}
+
+// compileStatements compiles a statement list into instructions in order.
+func (c *plCompiler) compileStatements(r plResolvers, raw []parser.PLStatement, scopes []*PLBlock) ([]PLInstruction, error) {
+	instructions := make([]PLInstruction, 0, len(raw))
+	for i := range raw {
+		statement := &raw[i]
+		instruction := PLInstruction{Syntax: statement, Query: plExpressionQuery(statement.Expression)}
+		if err := c.diagnostics.target(c.p, c.definition.Source, statement, scopes); err != nil {
+			return nil, err
+		}
+		if err := c.diagnostics.expression(c.p, c.definition.Source, statement.ExpressionStart, statement.ExpressionEnd, scopes); err != nil {
+			return nil, err
+		}
+		var err error
+		switch {
+		case statement.Transaction != nil:
+			value := *statement.Transaction
+			instruction.Transaction = &value
+		case statement.Dynamic != nil:
+			instruction.Dynamic, err = c.p.compileDynamic(c.definition, statement, scopes)
+			if err == nil {
+				err = c.diagnostics.dynamic(c.p, c.definition.Source, statement.Dynamic, instruction.Dynamic, scopes)
+			}
+		case statement.Diagnostics != nil:
+			instruction.Diagnostics, err = c.p.compileDiagnostics(statement.Diagnostics, scopes)
+			if err == nil {
+				err = c.diagnostics.diagnostics(c.p, c.definition.Source, statement.Diagnostics, scopes)
+			}
+		case statement.SQL != nil:
+			instruction.SQL = &plsql{Kind: statement.SQL.Kind, Query: statement.SQL.Query}
+			err = c.diagnostics.expression(c.p, c.definition.Source, statement.SQL.Start, statement.SQL.End, scopes)
+		case statement.Into != nil:
+			instruction.Into, err = c.p.compileInto(statement.Into, scopes)
+			if err == nil {
+				err = c.diagnostics.into(c.p, c.definition.Source, statement.Into, instruction.Into, scopes)
+			}
+		case statement.Raise != nil:
+			instruction.Raise, err = c.p.compileRaise(statement.Raise, statement.Pos)
+			if err == nil {
+				for _, operand := range statement.Raise.Arguments {
+					if err = c.diagnostics.expression(c.p, c.definition.Source, operand.Start, operand.End, scopes); err != nil {
+						break
+					}
+				}
+			}
+			if err == nil {
+				for _, option := range statement.Raise.Options {
+					if err = c.diagnostics.expression(c.p, c.definition.Source, option.Value.Start, option.Value.End, scopes); err != nil {
+						break
+					}
+				}
+			}
+		case statement.Assert != nil:
+			rawAssert := statement.Assert
+			instruction.Assert = &plAssert{Condition: plExpressionQuery(rawAssert.Condition.Expression), Message: plExpressionQuery(rawAssert.Message.Expression)}
+			err = c.diagnostics.expression(c.p, c.definition.Source, rawAssert.Condition.Start, rawAssert.Condition.End, scopes)
+			if err == nil {
+				err = c.diagnostics.expression(c.p, c.definition.Source, rawAssert.Message.Start, rawAssert.Message.End, scopes)
+			}
+		case statement.IntegerFor != nil:
+			instruction.IntegerFor, err = c.compileIntegerFor(r, statement.IntegerFor, scopes)
+		case statement.Foreach != nil:
+			instruction.Foreach, err = c.compileForeach(r, statement.Foreach, scopes)
+		case statement.QueryLoop != nil:
+			instruction.QueryLoop, err = c.compileQueryLoop(r, statement.QueryLoop, scopes)
+		case statement.Cursor != nil:
+			instruction.Cursor, err = c.compileCursorStatement(r, statement, scopes)
+		case statement.Loop != nil:
+			instruction.Loop, err = c.compileBlock(r, statement.Loop, scopes)
+		case statement.While != nil:
+			rawLoop := statement.While
+			if err := c.diagnostics.expression(c.p, c.definition.Source, rawLoop.Condition.Start, rawLoop.Condition.End, scopes); err != nil {
+				return nil, err
+			}
+			body, bodyErr := c.compileBlock(r, rawLoop.Body, scopes)
+			if bodyErr != nil {
+				return nil, bodyErr
+			}
+			instruction.While = &plWhile{Condition: plOperandQuery(rawLoop.Condition), Body: body}
+		case statement.Transfer != nil:
+			instruction.Transfer, err = resolvePLControl(statement.Transfer, statement.Pos, scopes)
+			if statement.Transfer.Alias.Text != "" && instruction.Query != nil {
+				instruction.Query.Labels = []parser.Identifier{statement.Transfer.Alias}
+			}
+		case statement.Block != nil:
+			instruction.Block, err = c.compileBlock(r, statement.Block, scopes)
+		case statement.If != nil:
+			instruction.If, err = c.compileConditional(r, statement.If, false, scopes)
+		case statement.Case != nil:
+			instruction.Case, err = c.compileConditional(r, statement.Case, statement.Case.Search.Expression != nil, scopes)
+		case statement.Rethrow:
+		case statement.ReturnNext != nil:
+			if !c.definition.ReturnsSet {
+				return nil, parser.PLPositionError("42804", "cannot use RETURN NEXT in a non-SETOF function", statement.Pos)
+			}
+			if len(c.definition.OutputFormals) != 0 {
+				return nil, parser.PLPositionError(
+					"42804",
+					"RETURN NEXT cannot have a parameter in function with OUT parameters",
+					statement.ReturnNext.Expression.SourcePosition(),
+				)
+			}
+			instruction.ReturnNext, err = c.p.compileReturnNext(statement.ReturnNext.Expression, scopes)
+		case statement.Return:
+			err = c.checkReturn(statement)
+		default:
+			instruction.Target, err = c.p.ResolveTarget(statement.Target, scopes)
+			if err != nil {
+				return nil, plUnknownTargetError(statement.Target, err)
+			} else if c.p.Variables[instruction.Target.Slot].Constant {
+				err = parser.PLPositionError("22005", fmt.Sprintf("variable %q is declared CONSTANT", c.p.Variables[instruction.Target.Slot].Name), statement.Pos)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		instructions = append(instructions, instruction)
+	}
+	return instructions, nil
+}
+
+// compileIntegerFor compiles an integer FOR loop: its counter variable, bounds and body.
+func (c *plCompiler) compileIntegerFor(r plResolvers, rawLoop *parser.PLIntegerFor, scopes []*PLBlock) (*plIntegerFor, error) {
+	name, nameErr := c.p.integerForTarget(rawLoop, scopes)
+	if nameErr != nil {
+		return nil, nameErr
+	}
+	if err := c.diagnostics.integerFor(c.p, c.definition.Source, rawLoop, scopes); err != nil {
+		return nil, err
+	}
+	usage, record, typeErr := r.resolve(parser.PLType{Type: parser.TypeName{Name: "int4", Schema: &parser.Identifier{Text: "pg_catalog"}}})
+	if typeErr != nil {
+		return nil, typeErr
+	}
+	if record || !usage.Valid() || usage.Type.ID() != sqltype.Int4 {
+		return nil, fmt.Errorf("stuntgres: missing integer FOR type")
+	}
+	slot := len(c.p.Variables)
+	c.p.Variables = append(c.p.Variables, PLVariable{Name: name, Usage: usage, Role: PLIntegerForSlot})
+	body, bodyErr := c.compileBlock(r, rawLoop.Body, scopes, map[string]int{name: slot})
+	if bodyErr != nil {
+		return nil, bodyErr
+	}
+	return &plIntegerFor{
+		Lower:   plOperandQuery(rawLoop.Lower),
+		Upper:   plOperandQuery(rawLoop.Upper),
+		Step:    plOperandQuery(rawLoop.Step),
+		Counter: slot,
+		Name:    name,
+		Reverse: rawLoop.Reverse,
+		Body:    body,
+	}, nil
+}
+
+// compileForeach compiles a FOREACH loop: its targets, array query and body.
+func (c *plCompiler) compileForeach(r plResolvers, rawLoop *parser.PLForeach, scopes []*PLBlock) (*plForeach, error) {
+	targets, targetErr := c.p.foreachTargets(rawLoop, scopes)
+	if targetErr != nil {
+		return nil, targetErr
+	}
+	if err := c.diagnostics.foreach(c.p, rawLoop, scopes); err != nil {
+		return nil, err
+	}
+	body, bodyErr := c.compileBlock(r, rawLoop.Body, scopes)
+	if bodyErr != nil {
+		return nil, bodyErr
+	}
+	return &plForeach{
+		Targets:        targets,
+		Query:          plExpressionQuery(rawLoop.Source.Expression),
+		Slice:          rawLoop.Slice,
+		SliceSpecified: rawLoop.SliceSpecified,
+		SlicePos:       rawLoop.SlicePos,
+		Body:           body,
+	}, nil
+}
+
+// compileQueryLoop compiles a FOR-over-query loop: its target, query and body.
+func (c *plCompiler) compileQueryLoop(r plResolvers, rawLoop *parser.PLQueryLoop, scopes []*PLBlock) (*plQueryLoop, error) {
+	target, targetErr := c.p.queryLoopTarget(rawLoop.Target, scopes)
+	if targetErr != nil {
+		return nil, targetErr
+	}
+	if err := c.diagnostics.expression(c.p, c.definition.Source, rawLoop.Target.SourcePosition(), rawLoop.Start, scopes); err != nil {
+		return nil, err
+	}
+	if err := c.diagnostics.expression(c.p, c.definition.Source, rawLoop.Start, rawLoop.End, scopes); err != nil {
+		return nil, err
+	}
+	body, bodyErr := c.compileBlock(r, rawLoop.Body, scopes)
+	if bodyErr != nil {
+		return nil, bodyErr
+	}
+	return &plQueryLoop{Target: target, Query: rawLoop.Query, Body: body}, nil
+}
+
+// compileCursorStatement compiles a cursor statement and, for a cursor FOR loop, its record
+// variable and body.
+func (c *plCompiler) compileCursorStatement(r plResolvers, statement *parser.PLStatement, scopes []*PLBlock) (*PLCursorInstruction, error) {
+	cursor, err := c.p.compileCursor(statement.Cursor, scopes, statement.Pos)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.diagnostics.cursor(c.p, c.definition.Source, statement.Cursor, cursor, scopes); err != nil {
+		return nil, err
+	}
+	if statement.Cursor.Loop != nil {
+		loopSlot := len(c.p.Variables)
+		c.p.Variables = append(c.p.Variables, PLVariable{Name: statement.Cursor.LoopName.Text, Record: true, Role: plLoopRecordSlot})
+		loopScope := &PLBlock{Bindings: map[string]int{statement.Cursor.LoopName.Text: loopSlot}}
+		loop, err := c.compileBlock(r, statement.Cursor.Loop, append(scopes, loopScope))
+		if err != nil {
+			return nil, err
+		}
+		loopScope.Statements = []PLInstruction{{Block: loop}}
+		cursor.Loop, cursor.LoopSlot = loopScope, loopSlot
+	}
+	return cursor, nil
+}
+
+// checkReturn reports the error of a RETURN whose expression the result policy forbids or
+// requires.
+func (c *plCompiler) checkReturn(statement *parser.PLStatement) error {
+	message, code := "", ""
+	if statement.Expression != nil {
+		message, code = c.returnPolicy.Message, c.returnPolicy.Code
+	} else if !c.definition.ReturnsSet &&
+		!c.procedure &&
+		!c.definition.Void() &&
+		c.definition.Invocation != EventTriggerInvocation &&
+		len(c.definition.OutputFormals) == 0 {
+		message, code = "missing expression at or near \";\"", "42601"
+	}
+	if message != "" {
+		pos := statement.Pos
+		if statement.Expression != nil {
+			pos = statement.Expression.SourcePosition()
+		} else {
+			pos.Offset += 6
+			pos.Character += 6
+		}
+		if c.definition.ReturnsSet && statement.Expression != nil {
+			return &sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                code,
+				Message:             message,
+				Hint:                "Use RETURN NEXT or RETURN QUERY.",
+				Position:            strconv.Itoa(pos.Character),
+			}
+		}
+		return parser.PLPositionError(code, message, pos)
+	}
+	return nil
+}
+
+// compileConditional compiles an IF or CASE statement: its search, arms and ELSE list.
+func (c *plCompiler) compileConditional(r plResolvers, raw *parser.PLConditional, simple bool, scopes []*PLBlock) (*plConditional, error) {
+	checked := &plConditional{SearchSlot: -1, Search: plExpressionQuery(raw.Search.Expression), HasElse: raw.HasElse, Arms: make([]plBranch, len(raw.Arms))}
+	if err := c.diagnostics.expression(c.p, c.definition.Source, raw.Search.Start, raw.Search.End, scopes); err != nil {
+		return nil, err
+	}
+	var operatorPosition parser.Position
+	if simple {
+		checked.SearchSlot = c.p.SearchCount
+		operatorPosition = plSearchOperatorPosition(c.definition.Source, checked.SearchSlot)
+		c.p.SearchCount++
+	}
+	for i, arm := range raw.Arms {
+		if len(arm.Conditions) == 0 || !simple && len(arm.Conditions) != 1 {
+			return nil, parser.PLPositionError("42601", "invalid CASE condition list", raw.Search.End)
+		}
+		for _, condition := range arm.Conditions {
+			if err := c.diagnostics.expression(c.p, c.definition.Source, condition.Start, condition.End, scopes); err != nil {
+				return nil, err
+			}
+		}
+		branch := plBranch{}
+		expression := arm.Conditions[0].Expression
+		if simple {
+			items := make([]parser.Expr, len(arm.Conditions))
+			for i, item := range arm.Conditions {
+				items[i] = item.Expression
+			}
+			pos := expression.SourcePosition()
+			left := parser.ColumnExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: PLSearchName(checked.SearchSlot), Pos: pos}}}, Pos: pos}
+			branch.OperatorPosition = operatorPosition
+			expression = parser.InListExpr{Left: left, Items: items, Pos: branch.OperatorPosition}
+		}
+		branch.Query = plExpressionQuery(expression)
+		branch.Query.Pos = arm.Conditions[0].Expression.SourcePosition()
+		var err error
+		branch.Statements, err = c.compileStatements(r, arm.Statements, scopes)
+		if err != nil {
+			return nil, err
+		}
+		checked.Arms[i] = branch
+	}
+	var err error
+	checked.Else, err = c.compileStatements(r, raw.Else, scopes)
+	if err != nil {
+		return nil, err
+	}
+	if simple {
+		checked.SearchName = c.diagnostics.finishCase(len(c.p.Variables) - 1) // FOUND already has a real slot.
+		prefix := "\"" + checked.SearchName + "\" IN ("
+		for i, arm := range raw.Arms {
+			branch := &checked.Arms[i]
+			start := arm.Conditions[0].Start.Offset
+			end := arm.Conditions[len(arm.Conditions)-1].End.Offset
+			branch.DiagnosticQuery = prefix + c.definition.Source[start:end] + ")"
+			branch.DiagnosticOperator = len(checked.SearchName) + 4
+			branch.DiagnosticItems = len(prefix) + 1
+		}
+	}
+	return checked, err
 }
 func plNames(name parser.ObjectName) []string {
 	parts := make([]string, len(name.Parts))
