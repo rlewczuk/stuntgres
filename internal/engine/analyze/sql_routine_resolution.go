@@ -302,90 +302,17 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 		return nil, fmt.Errorf("stuntgres: invalid restore scalar")
 	}
 	if selected.typeNameTarget.Type != nil {
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		operand, target := selected.typeNameOperand, selected.typeNameTarget
-		arg := functions.Argument{Expression: operand.Node, Raw: operand.raw}
-		if operand.descriptor() != nil {
-			arg.Usage = operand.usage()
-		}
-		return b.CoerceArgument(
-			arg,
-			functions.CoercionRequest{Intent: functions.TypeNameCastArgument, Target: target, Plan: selected.typeNamePlan, Planned: true, TypeNameCallPosition: raw.Pos},
-		)
+		return b.finishTypeNameCall(raw, selected)
 	}
 	d := selected.Procedure
 	if d != nil && (d.Implementation == extension.StockFileFDW || d.Implementation == extension.StockPostgresFDW) {
-		var err error
-		if d.Implementation == extension.StockPostgresFDW {
-			err = extension.StockPostgresFDW.ValidateProcedure(selected.auth.ReadCatalog(), d)
-		} else {
-			err = extension.StockFileFDW.ValidateProcedure(selected.auth.ReadCatalog(), d)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
-		if !ok {
-			return nil, fmt.Errorf("stuntgres: missing stock FDW namespace")
-		}
-		info := b.Info(b.Type(sqltype.ID(d.Result)).Usage(), raw.Pos, selected.properties)
-		info.RoutineReference = d
-		ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
-		b.dependency(ref, d.Revision())
-		node := plan.StockFDWExpr{Info: info, Ref: ref, Namespace: namespace.Name(), Args: selected.args}
-		return node, node.ValidateStoredProvider()
+		return b.finishStockFDWCall(raw, selected, d)
 	}
 	if d != nil && extension.StockInsertUsername.SupportsDMLTrigger(d) {
-		if err := extension.StockInsertUsername.ValidateProcedure(selected.auth.ReadCatalog(), d); err != nil {
-			return nil, err
-		}
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
-		if !ok {
-			return nil, fmt.Errorf("stuntgres: missing insert_username namespace")
-		}
-		info := b.Info(b.Type(2279).Usage(), raw.Pos, expr.Properties{Volatility: expr.Volatile})
-		info.RoutineReference = d
-		ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
-		b.dependency(ref, d.Revision())
-		return plan.InsertUsernameExpr{Info: info, Ref: ref, Namespace: namespace.Name()}, nil
+		return b.finishInsertUsernameCall(raw, selected, d)
 	}
 	if extension.ModdatetimeProviderOf(d) == extension.StockModdatetime || extension.StockLo.SupportsDMLTrigger(d) {
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if raw.Star {
-			name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
-			return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos)
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		view := selected.auth.ReadCatalog()
-		symbol, err := extension.ProcedureSymbol(view, d)
-		if err != nil {
-			return nil, err
-		}
-		info := b.Info(b.Type(2279).Usage(), raw.Pos, selected.properties)
-		info.RoutineReference = d
-		b.dependency(b.Host.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
-		return functions.TriggerBuiltin{Info: info, Name: symbol}, nil
+		return b.finishModdatetimeLoCall(raw, selected, d)
 	}
 	// Selected operator/cast dispatch passes already-bound arguments through
 	// negative binder-local slots. Only the owning written operator/cast may
@@ -427,648 +354,58 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 		}
 	}
 	if d != nil && (citextConversion || d.Builtin != nil && d.Builtin.Providers&functions.CastRoutineProvider != 0) {
-		result := castResult
-		if result == nil {
-			result = b.Type(sqltype.ID(d.Result))
-		}
-		if err := b.CaptureTypeDiagnosticInput(result); err != nil {
-			return nil, err
-		}
-		if result.ContainsCatalogIdentifier() {
-			if err := b.captureElementInput(); err != nil {
-				return nil, err
-			}
-		}
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		info, err := b.CollatedInfo(b.Info(result.Usage(), raw.Pos, selected.properties), selected.args...)
-		if err != nil {
-			return nil, err
-		}
-		if citextConversion {
-			info.RoutineReference = d
-			ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
-			b.dependency(ref, d.Revision())
-		} else {
-			var err error
-			info, err = b.selectedBuiltinRoutineInfo(info, d.Builtin)
-			if err != nil {
-				return nil, err
-			}
-		}
-		namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
-		if !ok {
-			return nil, fmt.Errorf("missing cast routine namespace")
-		}
-		return functions.NewCastRoutine(info, d.Name(), namespace.Name(), selected.args, d.Volatility)
+		return b.finishCastRoutineCall(raw, selected, d, castResult, citextConversion)
 	}
 	if d != nil && d.RangeConstructor != nil {
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		view := selected.auth.ReadCatalog()
-		if err := catalog.ValidateRangeConstructor(view, d); err != nil {
-			return nil, err
-		}
-		ref := b.Host.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
-		b.dependency(ref, d.Revision())
-		result, _ := b.authorityType(selected.auth, sqltype.ID(d.Result))
-		info := b.Info(result.Usage(), raw.Pos, selected.properties)
-		info.RoutineReference = d
-		if freezeSyntax {
-			namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
-			if !ok {
-				return nil, fmt.Errorf("missing constructor namespace")
-			}
-			frozen := parser.FunctionExpr{
-				Name:             parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: d.Name()}}},
-				Args:             raw.Args,
-				ArgNames:         raw.ArgNames,
-				Variadic:         raw.Variadic,
-				Pos:              raw.Pos,
-				StoredSQLRoutine: true,
-			}
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		node := plan.RangeConstructorExpr{Info: info, Procedure: d, Ref: ref, Args: selected.args, Variadic: raw.Variadic}
-		if err := node.ValidateStoredProvider(); err != nil {
-			return nil, err
-		}
-		return node, nil
+		return b.finishRangeConstructorCall(raw, selected, d, freezeSyntax)
 	}
 	if d != nil {
-		if operation, ok := extension.IntarraySortProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedIntarraySort(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if operation, ok := extension.IntarraySliceProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedIntarraySlice(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if operation, ok := extension.IntarraySetProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedIntarraySet(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
+		if node, handled, err := b.finishIntarrayOperationCall(raw, selected, d, freezeSyntax); handled {
 			return node, err
 		}
 	}
 	if d != nil && extension.IntarrayProviderOf(d) == extension.StockIntarray && d.Origin != nil && (d.Origin.Declaration == 4 || d.Origin.Declaration == 5) {
-		node, err := b.bindSelectedIntbigIO(raw, selected)
-		if err == nil && freezeSyntax {
-			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-			if failure != nil {
-				return nil, failure
-			}
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		return node, err
+		return b.finishIntbigIOCall(raw, selected, d, freezeSyntax)
 	}
 	if d != nil && extension.IsnProviderOf(d) == extension.StockIsn && d.Origin != nil && d.Origin.Declaration >= extension.IsnComparisonStart {
-		node, err := b.bindSelectedIsn(raw, selected)
-		if err == nil && freezeSyntax {
-			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-			if failure != nil {
-				return nil, failure
-			}
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		return node, err
+		return b.finishIsnCall(raw, selected, d, freezeSyntax)
 	}
 	if d != nil && extension.LtreeProviderOf(d) == extension.StockLtree {
-		if err := extension.StockLtree.ValidateProcedure(selected.auth.ReadCatalog(), d); err != nil {
-			return nil, err
-		}
-		if operation, ok := extension.LtreePathProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedLtreePath(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if operation, ok := extension.LtreeLqueryProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedLtreeLquery(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if operation, ok := extension.LtreeLtxtqueryProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedLtreeLtxtquery(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if operation, ok := extension.LtreeHierarchyProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedLtreeHierarchy(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if operation, ok := extension.LtreeArrayProcedure(selected.auth.ReadCatalog(), d); ok {
-			node, err := b.bindSelectedLtreeArray(raw, selected, operation)
-			if err == nil && freezeSyntax {
-				symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-				if failure != nil {
-					return nil, failure
-				}
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
+		if node, handled, err := b.finishLtreeCall(raw, selected, d, freezeSyntax); handled {
 			return node, err
 		}
 	}
 	if d != nil && extension.PgTrgmProviderOf(d) == extension.StockPgTrgm {
-		symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-		if err != nil {
-			return nil, err
-		}
-		node, err := b.bindSelectedPgTrgm(raw, selected, symbol)
-		if err == nil && freezeSyntax {
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		return node, err
+		return b.finishPgTrgmCall(raw, selected, d, freezeSyntax)
 	}
 	if d != nil && extension.HstoreProviderOf(d) == extension.StockHstore {
-		symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-		if err != nil {
-			return nil, err
-		}
-		if symbol == "hstore_to_array" ||
-			symbol == "hstore_to_matrix" ||
-			symbol == "hstore_to_json" ||
-			symbol == "hstore_to_json_loose" ||
-			symbol == "hstore_to_jsonb" ||
-			symbol == "hstore_to_jsonb_loose" ||
-			symbol == "hstore_skeys" ||
-			symbol == "hstore_svals" ||
-			symbol == "hstore_each" {
-			var node expr.Expr
-			var err error
-			if symbol == "hstore_skeys" || symbol == "hstore_svals" || symbol == "hstore_each" {
-				node, err = b.bindSelectedHstoreRows(raw, selected, symbol)
-			} else if symbol == "hstore_to_json" || symbol == "hstore_to_json_loose" || symbol == "hstore_to_jsonb" || symbol == "hstore_to_jsonb_loose" {
-				node, err = b.bindSelectedHstoreJSON(raw, selected, symbol)
-			} else {
-				node, err = b.bindSelectedHstoreArray(raw, selected, symbol)
-			}
-			if err == nil && freezeSyntax {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if symbol == "hstore_from_record" || symbol == "hstore_populate_record" {
-			node, err := b.bindSelectedHstoreRecord(raw, selected, symbol)
-			if err == nil && freezeSyntax {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if symbol == "hstore_from_text" ||
-			symbol == "hstore_from_arrays" ||
-			symbol == "hstore_from_array" ||
-			symbol == "hstore_fetchval" ||
-			symbol == "hstore_slice_to_array" ||
-			symbol == "hstore_exists" ||
-			symbol == "hstore_defined" ||
-			symbol == "hstore_exists_all" ||
-			symbol == "hstore_exists_any" ||
-			symbol == "hstore_contains" ||
-			symbol == "hstore_contained" ||
-			symbol == "hstore_akeys" ||
-			symbol == "hstore_avals" ||
-			symbol == "hstore_concat" ||
-			symbol == "hstore_delete" ||
-			symbol == "hstore_delete_array" ||
-			symbol == "hstore_delete_hstore" ||
-			symbol == "hstore_slice_to_hstore" {
-			node, err := b.bindSelectedHstoreConstruct(raw, selected, symbol)
-			if err == nil && (b.Params.NoParameters || b.Consumer.frozenDefinition) {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
+		if node, handled, err := b.finishHstoreCall(raw, selected, d, freezeSyntax); handled {
 			return node, err
 		}
 	}
 	if d != nil && extension.CitextProviderOf(d) == extension.StockCitext {
-		symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-		if err != nil {
-			return nil, err
-		}
-		if extension.CitextStringName(symbol) {
-			node, err := b.bindSelectedCitextString(raw, selected, symbol)
-			if err == nil && freezeSyntax {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if extension.CitextRegexpName(symbol) {
-			node, err := b.bindSelectedCitextRegexp(raw, selected, symbol)
-			if err == nil && freezeSyntax {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if extension.CitextComparisonName(symbol) {
-			node, err := b.bindSelectedCitextComparison(raw, selected, symbol)
-			if err == nil && freezeSyntax {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
-			return node, err
-		}
-		if extension.CitextPatternName(symbol) {
-			node, err := b.bindSelectedCitextPattern(raw, selected, symbol)
-			if err == nil && freezeSyntax {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
+		if node, handled, err := b.finishCitextCall(raw, selected, d, freezeSyntax); handled {
 			return node, err
 		}
 	}
 	if d != nil && extension.HstoreProviderOf(d) == extension.StockHstore {
-		symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-		if err != nil {
-			return nil, err
-		}
-		if extension.HstoreComparisonName(symbol) {
-			node, err := b.bindSelectedHstoreComparison(raw, selected, symbol)
-			if err == nil && freezeSyntax {
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
+		if node, handled, err := b.finishHstoreComparisonCall(raw, selected, d, freezeSyntax); handled {
 			return node, err
 		}
 	}
 	if d != nil && d.Implementation == extension.StockBtreeGin {
-		node, err := b.bindSelectedGinEnumComparison(raw, selected)
-		if err == nil && freezeSyntax {
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, "gin_enum_cmp"
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		return node, err
+		return b.finishBtreeGinCall(raw, selected, freezeSyntax)
 	}
 	if d != nil && extension.CubeProviderOf(d) == extension.StockCube {
-		symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-		if err != nil {
-			return nil, err
-		}
-		if extension.CubeComparisonName(symbol) {
-			node, err := b.bindSelectedCubeComparison(raw, selected, symbol)
-			if err == nil && freezeSyntax {
-				// Scalar comparison lowering owns the same checked source
-				// occurrence, including aggregate-shaped written identifiers.
-				frozen := raw
-				frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-				if b.Stored.Syntax == nil {
-					b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-				}
-				b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-			}
+		if node, handled, err := b.finishCubeCall(raw, selected, d, freezeSyntax); handled {
 			return node, err
-		}
-		// Diagnose the written name before the selected gateway qualifies it.
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
 		}
 	}
 	if d != nil && extension.RefintProviderOf(d) == extension.StockRefint {
-		symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-		if err != nil {
-			return nil, err
-		}
-		if err := functions.ValidateCallSyntax(b, raw); err != nil {
-			return nil, err
-		}
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
-		b.dependency(ref, d.Revision())
-		info := b.Info(b.Type(2279).Usage(), raw.Pos, selected.properties)
-		info.RoutineReference = d
-		if freezeSyntax {
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		return functions.TriggerBuiltin{Info: info, Name: symbol}, nil
+		return b.finishRefintCall(raw, selected, d, freezeSyntax)
 	}
 	if d != nil && d.RoutineDefinition() != nil {
-		if err := functions.CallDecorationError(raw); err != nil {
-			return nil, err
-		}
-		if raw.Star {
-			name := catalog.ObjectNameText(raw.Name)
-			return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos)
-		}
-		ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
-		b.dependency(ref, d.Revision())
-		resultUsage := d.RoutineDefinition().Result
-		if selected.Signature.Result.Type != nil {
-			resultUsage = selected.Signature.Result
-		}
-		if !d.RoutineDefinition().DerivedResult() && selected.Signature.Result.Type != nil {
-			id := d.RoutineDefinition().Result.Type.ID()
-			typ := resultUsage.Type
-			if id == 3500 && !typ.BaseType().IsEnum() {
-				return nil, sqlstate.New("42804", "type matched to anyenum is not an enum type: "+typ.DiagnosticName())
-			}
-			if (id == 2776 || id == 5079) && typ.BaseType().IsArray() {
-				return nil, sqlstate.New("42804", "type matched to "+d.RoutineDefinition().Result.Type.Name()+" is an array type: "+typ.DiagnosticName())
-			}
-		}
-		// The catalog RECORD identity is declaration-only. Give this call its
-		// own deferred transport, without inventing a result tuple or changing
-		// the published declaration. Same-OID foreign descriptors are not grants.
-		if resultUsage.Type.ID() == 2249 && !resultUsage.Type.IsComposite() {
-			if !resultUsage.Type.IsDeferredRecord() {
-				owned, ok := selected.auth.ReadCatalog().LookupType(2249)
-				if !ok || owned != resultUsage.Type {
-					return nil, fmt.Errorf("SQL routine call has a foreign record declaration")
-				}
-			}
-			resultUsage = sqltype.DeferredRecord().Usage()
-			if selected.Signature.Result.Type == nil {
-				selected.Signature = proc.InvocationSignature{Inputs: d.RoutineDefinition().Inputs}
-			}
-			selected.Signature.Result = resultUsage
-		}
-		info := b.Info(resultUsage, raw.Pos, selected.properties)
-		info.RoutineReference = d
-		if freezeSyntax {
-			namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
-			if !ok {
-				return nil, fmt.Errorf("missing SQL routine namespace")
-			}
-			frozen := parser.FunctionExpr{
-				Name: parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: d.Name()}}},
-				Args: raw.Args, ArgNames: raw.ArgNames, Variadic: raw.Variadic, Pos: raw.Pos, StoredSQLRoutine: true, ProcedureCall: raw.ProcedureCall,
-			}
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		args := selected.args
-		assembly := selected.InputMap
-		writtenCount := len(raw.Args)
-		argNames := raw.ArgNames
-		if raw.ProcedureCall && b.PL != nil {
-			b.capturePLCallOutputs(selected)
-		}
-		if raw.ProcedureCall && len(d.RoutineDefinition().OutputFormals) != 0 {
-			// Analysis has coerced every position. Compact only the private
-			// winning arguments; OUT nodes never become executable/fold children.
-			remap := make([]int, len(args))
-			for _, source := range assembly {
-				if source.Start >= 0 {
-					for i := source.Start; i < source.Start+source.Count; i++ {
-						remap[i] = 1
-					}
-				}
-			}
-			// CallStmt selects its analyzed OUT expressions even though they
-			// must never become execution/fold children. Retain only their
-			// scalar projection before the private argument slice is compacted.
-			var outputFrames [16]uint32
-			outputs := StatementJumble{hash: 14695981039346656037, frames: outputFrames[:0]}
-			for i, arg := range args {
-				if remap[i] == 0 {
-					outputs.expression(arg)
-				}
-			}
-			b.callOutputJumble = &statementCallJumble{
-				hash:       outputs.hash,
-				locations:  outputs.Locations,
-				lists:      outputs.Lists,
-				parameters: outputs.parameterLocations,
-				highest:    outputs.HighestParameter,
-			}
-			count := 0
-			var names []parser.Identifier
-			if len(argNames) != 0 {
-				names = make([]parser.Identifier, 0, len(args))
-			}
-			for i, arg := range args {
-				if remap[i] == 0 {
-					continue
-				}
-				remap[i] = count
-				args[count] = arg
-				if names != nil {
-					names = append(names, argNames[i])
-				}
-				count++
-			}
-			for i, source := range assembly {
-				if source.Start >= 0 {
-					assembly[i].Start = remap[source.Start]
-				}
-			}
-			clear(args[count:])
-			args, writtenCount, argNames = args[:count:count], count, names
-			info.Property = expr.Properties{Volatility: d.Volatility}
-			for _, arg := range args {
-				info.Property = expr.MergeProperties(info.Property, arg.Properties())
-			}
-		}
-		for slot, source := range assembly {
-			if source.Start >= 0 {
-				continue
-			}
-			if d.SQLDefaults == nil {
-				return nil, fmt.Errorf("missing selected routine default")
-			}
-			node, ok := d.SQLDefaults.Default(slot)
-			if !ok {
-				return nil, fmt.Errorf("missing selected routine default slot")
-			}
-			if selected.Signature.Inputs != nil && node.ResultUsage() != selected.Signature.Inputs[slot] {
-				var failure error
-				node, failure = b.CoerceSelected(node, selected.Signature.Inputs[slot], sqltype.Implicit, node.SourcePosition(), nil)
-				if failure != nil {
-					return nil, failure
-				}
-			}
-			assembly[slot] = plan.RoutineInput{Start: len(args), Count: 1}
-			args = append(args, node)
-			for _, dependency := range d.SQLDefaults.Dependencies() {
-				b.captureDependency(dependency.Ref, dependency.Revision, dependency.Purpose)
-			}
-			info.Property = expr.MergeProperties(info.Property, node.Properties())
-		}
-		if d.RoutineDefinition().ReturnsSet {
-			if err := b.AdmitSetReturning(raw.Pos); err != nil {
-				return nil, err
-			}
-		}
-		signature := selected.Signature
-		if signature.Result.Type == nil {
-			signature = proc.InvocationSignature{Inputs: d.RoutineDefinition().Inputs, Result: resultUsage}
-		}
-		node := plan.SQLRoutineExpr{
-			Info:         info,
-			Procedure:    d,
-			Ref:          ref,
-			Args:         args,
-			WrittenCount: writtenCount,
-			ArgNames:     argNames,
-			Variadic:     raw.Variadic,
-			InputMap:     assembly,
-			Signature:    signature,
-		}
-		node, err := node.Collate(b.CollatedInfo)
-		if err != nil {
-			return nil, err
-		}
-		return node.AssembleArguments()
+		return b.finishSQLRoutineCall(raw, selected, d, freezeSyntax)
 	}
 	previous, previousSyntax, previousArguments := b.Clause.SelectedOperatorArgs, b.Clause.SelectedOperatorSyntax, b.Clause.SelectedCallArguments
 	previousReentry, previousCallee := b.Clause.selectedCallReentry, b.Clause.selectedWindowCallee
@@ -1158,6 +495,871 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 	raw.Name = parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: binding}}}
 	raw.Args = args
 	return b.BindFunctionProvider(raw)
+}
+
+// finishTypeNameCall coerces the analyzed operand of a call written as a type name, such as
+// int4(x), to the selected target type.
+func (b *Binder) finishTypeNameCall(raw parser.FunctionExpr, selected sqlCallableSelection) (expr.Expr, error) {
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	operand, target := selected.typeNameOperand, selected.typeNameTarget
+	arg := functions.Argument{Expression: operand.Node, Raw: operand.raw}
+	if operand.descriptor() != nil {
+		arg.Usage = operand.usage()
+	}
+	return b.CoerceArgument(
+		arg,
+		functions.CoercionRequest{Intent: functions.TypeNameCastArgument, Target: target, Plan: selected.typeNamePlan, Planned: true, TypeNameCallPosition: raw.Pos},
+	)
+}
+
+// finishStockFDWCall finishes a call of the handler or validator routine of the stock file_fdw or
+// postgres_fdw extension.
+func (b *Binder) finishStockFDWCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+) (expr.Expr, error) {
+	var err error
+	if d.Implementation == extension.StockPostgresFDW {
+		err = extension.StockPostgresFDW.ValidateProcedure(selected.auth.ReadCatalog(), d)
+	} else {
+		err = extension.StockFileFDW.ValidateProcedure(selected.auth.ReadCatalog(), d)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
+	if !ok {
+		return nil, fmt.Errorf("stuntgres: missing stock FDW namespace")
+	}
+	info := b.Info(b.Type(sqltype.ID(d.Result)).Usage(), raw.Pos, selected.properties)
+	info.RoutineReference = d
+	ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
+	b.dependency(ref, d.Revision())
+	node := plan.StockFDWExpr{Info: info, Ref: ref, Namespace: namespace.Name(), Args: selected.args}
+	return node, node.ValidateStoredProvider()
+}
+
+// finishInsertUsernameCall finishes a call of the installed insert_username trigger routine.
+func (b *Binder) finishInsertUsernameCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+) (expr.Expr, error) {
+	if err := extension.StockInsertUsername.ValidateProcedure(selected.auth.ReadCatalog(), d); err != nil {
+		return nil, err
+	}
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
+	if !ok {
+		return nil, fmt.Errorf("stuntgres: missing insert_username namespace")
+	}
+	info := b.Info(b.Type(2279).Usage(), raw.Pos, expr.Properties{Volatility: expr.Volatile})
+	info.RoutineReference = d
+	ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
+	b.dependency(ref, d.Revision())
+	return plan.InsertUsernameExpr{Info: info, Ref: ref, Namespace: namespace.Name()}, nil
+}
+
+// finishModdatetimeLoCall finishes a call of the installed moddatetime or lo_manage trigger
+// routine.
+func (b *Binder) finishModdatetimeLoCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+) (expr.Expr, error) {
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
+	if raw.Star {
+		name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
+		return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos)
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	view := selected.auth.ReadCatalog()
+	symbol, err := extension.ProcedureSymbol(view, d)
+	if err != nil {
+		return nil, err
+	}
+	info := b.Info(b.Type(2279).Usage(), raw.Pos, selected.properties)
+	info.RoutineReference = d
+	b.dependency(b.Host.CatalogOwner().Domain.Ref(view.Epoch(), d.Address()), d.Revision())
+	return functions.TriggerBuiltin{Info: info, Name: symbol}, nil
+}
+
+// finishCastRoutineCall finishes a call of a cast routine: a built-in cast provider or an installed
+// citext conversion.
+func (b *Binder) finishCastRoutineCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	castResult *sqltype.Descriptor,
+	citextConversion bool,
+) (expr.Expr, error) {
+	result := castResult
+	if result == nil {
+		result = b.Type(sqltype.ID(d.Result))
+	}
+	if err := b.CaptureTypeDiagnosticInput(result); err != nil {
+		return nil, err
+	}
+	if result.ContainsCatalogIdentifier() {
+		if err := b.captureElementInput(); err != nil {
+			return nil, err
+		}
+	}
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	info, err := b.CollatedInfo(b.Info(result.Usage(), raw.Pos, selected.properties), selected.args...)
+	if err != nil {
+		return nil, err
+	}
+	if citextConversion {
+		info.RoutineReference = d
+		ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
+		b.dependency(ref, d.Revision())
+	} else {
+		var err error
+		info, err = b.selectedBuiltinRoutineInfo(info, d.Builtin)
+		if err != nil {
+			return nil, err
+		}
+	}
+	namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
+	if !ok {
+		return nil, fmt.Errorf("missing cast routine namespace")
+	}
+	return functions.NewCastRoutine(info, d.Name(), namespace.Name(), selected.args, d.Volatility)
+}
+
+// finishRangeConstructorCall finishes a call of a range type constructor and records its frozen
+// written syntax for a stored definition.
+func (b *Binder) finishRangeConstructorCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, error) {
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	view := selected.auth.ReadCatalog()
+	if err := catalog.ValidateRangeConstructor(view, d); err != nil {
+		return nil, err
+	}
+	ref := b.Host.CatalogOwner().Domain.Ref(view.Epoch(), d.Address())
+	b.dependency(ref, d.Revision())
+	result, _ := b.authorityType(selected.auth, sqltype.ID(d.Result))
+	info := b.Info(result.Usage(), raw.Pos, selected.properties)
+	info.RoutineReference = d
+	if freezeSyntax {
+		namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
+		if !ok {
+			return nil, fmt.Errorf("missing constructor namespace")
+		}
+		frozen := parser.FunctionExpr{
+			Name:             parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: d.Name()}}},
+			Args:             raw.Args,
+			ArgNames:         raw.ArgNames,
+			Variadic:         raw.Variadic,
+			Pos:              raw.Pos,
+			StoredSQLRoutine: true,
+		}
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	}
+	node := plan.RangeConstructorExpr{Info: info, Procedure: d, Ref: ref, Args: selected.args, Variadic: raw.Variadic}
+	if err := node.ValidateStoredProvider(); err != nil {
+		return nil, err
+	}
+	return node, nil
+}
+
+// finishIntarrayOperationCall finishes a call of an installed intarray sort, slice or set routine;
+// for any other selected routine it reports handled false.
+func (b *Binder) finishIntarrayOperationCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, bool, error) {
+	if operation, ok := extension.IntarraySortProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedIntarraySort(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if operation, ok := extension.IntarraySliceProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedIntarraySlice(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if operation, ok := extension.IntarraySetProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedIntarraySet(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	return nil, false, nil
+}
+
+// finishIntbigIOCall finishes a call of the installed intarray _intbig_in or _intbig_out routine.
+func (b *Binder) finishIntbigIOCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, error) {
+	node, err := b.bindSelectedIntbigIO(raw, selected)
+	if err == nil && freezeSyntax {
+		symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+		if failure != nil {
+			return nil, failure
+		}
+		frozen := raw
+		frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	}
+	return node, err
+}
+
+// finishIsnCall finishes a call of an installed isn comparison routine.
+func (b *Binder) finishIsnCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, error) {
+	node, err := b.bindSelectedIsn(raw, selected)
+	if err == nil && freezeSyntax {
+		symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+		if failure != nil {
+			return nil, failure
+		}
+		frozen := raw
+		frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	}
+	return node, err
+}
+
+// finishLtreeCall validates an installed ltree routine and finishes a call of its path, lquery,
+// ltxtquery, hierarchy or array routines; for the other ltree routines it reports handled false.
+func (b *Binder) finishLtreeCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, bool, error) {
+	if err := extension.StockLtree.ValidateProcedure(selected.auth.ReadCatalog(), d); err != nil {
+		return nil, true, err
+	}
+	if operation, ok := extension.LtreePathProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedLtreePath(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if operation, ok := extension.LtreeLqueryProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedLtreeLquery(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if operation, ok := extension.LtreeLtxtqueryProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedLtreeLtxtquery(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if operation, ok := extension.LtreeHierarchyProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedLtreeHierarchy(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if operation, ok := extension.LtreeArrayProcedure(selected.auth.ReadCatalog(), d); ok {
+		node, err := b.bindSelectedLtreeArray(raw, selected, operation)
+		if err == nil && freezeSyntax {
+			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+			if failure != nil {
+				return nil, true, failure
+			}
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	return nil, false, nil
+}
+
+// finishPgTrgmCall finishes a call of an installed pg_trgm routine.
+func (b *Binder) finishPgTrgmCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, error) {
+	symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+	if err != nil {
+		return nil, err
+	}
+	node, err := b.bindSelectedPgTrgm(raw, selected, symbol)
+	if err == nil && freezeSyntax {
+		frozen := raw
+		frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	}
+	return node, err
+}
+
+// finishHstoreCall finishes a call of an installed hstore conversion, record or constructor
+// routine; for the other hstore routines it reports handled false.
+func (b *Binder) finishHstoreCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, bool, error) {
+	symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+	if err != nil {
+		return nil, true, err
+	}
+	if symbol == "hstore_to_array" ||
+		symbol == "hstore_to_matrix" ||
+		symbol == "hstore_to_json" ||
+		symbol == "hstore_to_json_loose" ||
+		symbol == "hstore_to_jsonb" ||
+		symbol == "hstore_to_jsonb_loose" ||
+		symbol == "hstore_skeys" ||
+		symbol == "hstore_svals" ||
+		symbol == "hstore_each" {
+		var node expr.Expr
+		var err error
+		if symbol == "hstore_skeys" || symbol == "hstore_svals" || symbol == "hstore_each" {
+			node, err = b.bindSelectedHstoreRows(raw, selected, symbol)
+		} else if symbol == "hstore_to_json" || symbol == "hstore_to_json_loose" || symbol == "hstore_to_jsonb" || symbol == "hstore_to_jsonb_loose" {
+			node, err = b.bindSelectedHstoreJSON(raw, selected, symbol)
+		} else {
+			node, err = b.bindSelectedHstoreArray(raw, selected, symbol)
+		}
+		if err == nil && freezeSyntax {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if symbol == "hstore_from_record" || symbol == "hstore_populate_record" {
+		node, err := b.bindSelectedHstoreRecord(raw, selected, symbol)
+		if err == nil && freezeSyntax {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if symbol == "hstore_from_text" ||
+		symbol == "hstore_from_arrays" ||
+		symbol == "hstore_from_array" ||
+		symbol == "hstore_fetchval" ||
+		symbol == "hstore_slice_to_array" ||
+		symbol == "hstore_exists" ||
+		symbol == "hstore_defined" ||
+		symbol == "hstore_exists_all" ||
+		symbol == "hstore_exists_any" ||
+		symbol == "hstore_contains" ||
+		symbol == "hstore_contained" ||
+		symbol == "hstore_akeys" ||
+		symbol == "hstore_avals" ||
+		symbol == "hstore_concat" ||
+		symbol == "hstore_delete" ||
+		symbol == "hstore_delete_array" ||
+		symbol == "hstore_delete_hstore" ||
+		symbol == "hstore_slice_to_hstore" {
+		node, err := b.bindSelectedHstoreConstruct(raw, selected, symbol)
+		if err == nil && (b.Params.NoParameters || b.Consumer.frozenDefinition) {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	return nil, false, nil
+}
+
+// finishCitextCall finishes a call of an installed citext string, regexp, comparison or pattern
+// routine; for the other citext routines it reports handled false.
+func (b *Binder) finishCitextCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, bool, error) {
+	symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+	if err != nil {
+		return nil, true, err
+	}
+	if extension.CitextStringName(symbol) {
+		node, err := b.bindSelectedCitextString(raw, selected, symbol)
+		if err == nil && freezeSyntax {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if extension.CitextRegexpName(symbol) {
+		node, err := b.bindSelectedCitextRegexp(raw, selected, symbol)
+		if err == nil && freezeSyntax {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if extension.CitextComparisonName(symbol) {
+		node, err := b.bindSelectedCitextComparison(raw, selected, symbol)
+		if err == nil && freezeSyntax {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	if extension.CitextPatternName(symbol) {
+		node, err := b.bindSelectedCitextPattern(raw, selected, symbol)
+		if err == nil && freezeSyntax {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	return nil, false, nil
+}
+
+// finishHstoreComparisonCall finishes a call of an installed hstore comparison routine; for the
+// other hstore routines it reports handled false.
+func (b *Binder) finishHstoreComparisonCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, bool, error) {
+	symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+	if err != nil {
+		return nil, true, err
+	}
+	if extension.HstoreComparisonName(symbol) {
+		node, err := b.bindSelectedHstoreComparison(raw, selected, symbol)
+		if err == nil && freezeSyntax {
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	return nil, false, nil
+}
+
+// finishBtreeGinCall finishes a call of the installed btree_gin enum comparison routine.
+func (b *Binder) finishBtreeGinCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	freezeSyntax bool,
+) (expr.Expr, error) {
+	node, err := b.bindSelectedGinEnumComparison(raw, selected)
+	if err == nil && freezeSyntax {
+		frozen := raw
+		frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, "gin_enum_cmp"
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	}
+	return node, err
+}
+
+// finishCubeCall finishes a call of an installed cube comparison routine; for the other cube
+// routines it checks the written call syntax and reports handled false.
+func (b *Binder) finishCubeCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, bool, error) {
+	symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+	if err != nil {
+		return nil, true, err
+	}
+	if extension.CubeComparisonName(symbol) {
+		node, err := b.bindSelectedCubeComparison(raw, selected, symbol)
+		if err == nil && freezeSyntax {
+			// Scalar comparison lowering owns the same checked source
+			// occurrence, including aggregate-shaped written identifiers.
+			frozen := raw
+			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+			if b.Stored.Syntax == nil {
+				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+			}
+			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+		}
+		return node, true, err
+	}
+	// Diagnose the written name before the selected gateway qualifies it.
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, true, err
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, true, err
+	}
+	return nil, false, nil
+}
+
+// finishRefintCall finishes a call of an installed refint trigger routine.
+func (b *Binder) finishRefintCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, error) {
+	symbol, err := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
+	if err != nil {
+		return nil, err
+	}
+	if err := functions.ValidateCallSyntax(b, raw); err != nil {
+		return nil, err
+	}
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
+	b.dependency(ref, d.Revision())
+	info := b.Info(b.Type(2279).Usage(), raw.Pos, selected.properties)
+	info.RoutineReference = d
+	if freezeSyntax {
+		frozen := raw
+		frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	}
+	return functions.TriggerBuiltin{Info: info, Name: symbol}, nil
+}
+
+// finishSQLRoutineCall finishes a call of a SQL-language routine: its result usage, frozen written
+// syntax, compacted OUT arguments and inserted defaults.
+func (b *Binder) finishSQLRoutineCall(
+	raw parser.FunctionExpr,
+	selected sqlCallableSelection,
+	d *catalog.Procedure,
+	freezeSyntax bool,
+) (expr.Expr, error) {
+	if err := functions.CallDecorationError(raw); err != nil {
+		return nil, err
+	}
+	if raw.Star {
+		name := catalog.ObjectNameText(raw.Name)
+		return nil, expr.ErrorAt("42809", name+"(*) specified, but "+name+" is not an aggregate function", raw.Pos)
+	}
+	ref := b.Host.CatalogOwner().Domain.Ref(selected.auth.ReadCatalog().Epoch(), d.Address())
+	b.dependency(ref, d.Revision())
+	resultUsage := d.RoutineDefinition().Result
+	if selected.Signature.Result.Type != nil {
+		resultUsage = selected.Signature.Result
+	}
+	if !d.RoutineDefinition().DerivedResult() && selected.Signature.Result.Type != nil {
+		id := d.RoutineDefinition().Result.Type.ID()
+		typ := resultUsage.Type
+		if id == 3500 && !typ.BaseType().IsEnum() {
+			return nil, sqlstate.New("42804", "type matched to anyenum is not an enum type: "+typ.DiagnosticName())
+		}
+		if (id == 2776 || id == 5079) && typ.BaseType().IsArray() {
+			return nil, sqlstate.New("42804", "type matched to "+d.RoutineDefinition().Result.Type.Name()+" is an array type: "+typ.DiagnosticName())
+		}
+	}
+	// The catalog RECORD identity is declaration-only. Give this call its
+	// own deferred transport, without inventing a result tuple or changing
+	// the published declaration. Same-OID foreign descriptors are not grants.
+	if resultUsage.Type.ID() == 2249 && !resultUsage.Type.IsComposite() {
+		if !resultUsage.Type.IsDeferredRecord() {
+			owned, ok := selected.auth.ReadCatalog().LookupType(2249)
+			if !ok || owned != resultUsage.Type {
+				return nil, fmt.Errorf("SQL routine call has a foreign record declaration")
+			}
+		}
+		resultUsage = sqltype.DeferredRecord().Usage()
+		if selected.Signature.Result.Type == nil {
+			selected.Signature = proc.InvocationSignature{Inputs: d.RoutineDefinition().Inputs}
+		}
+		selected.Signature.Result = resultUsage
+	}
+	info := b.Info(resultUsage, raw.Pos, selected.properties)
+	info.RoutineReference = d
+	if freezeSyntax {
+		namespace, ok := b.authorityNamespace(selected.auth, d.Namespace())
+		if !ok {
+			return nil, fmt.Errorf("missing SQL routine namespace")
+		}
+		frozen := parser.FunctionExpr{
+			Name: parser.ObjectName{Parts: []parser.Identifier{{Text: namespace.Name()}, {Text: d.Name()}}},
+			Args: raw.Args, ArgNames: raw.ArgNames, Variadic: raw.Variadic, Pos: raw.Pos, StoredSQLRoutine: true, ProcedureCall: raw.ProcedureCall,
+		}
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	}
+	args := selected.args
+	assembly := selected.InputMap
+	writtenCount := len(raw.Args)
+	argNames := raw.ArgNames
+	if raw.ProcedureCall && b.PL != nil {
+		b.capturePLCallOutputs(selected)
+	}
+	if raw.ProcedureCall && len(d.RoutineDefinition().OutputFormals) != 0 {
+		// Analysis has coerced every position. Compact only the private
+		// winning arguments; OUT nodes never become executable/fold children.
+		remap := make([]int, len(args))
+		for _, source := range assembly {
+			if source.Start >= 0 {
+				for i := source.Start; i < source.Start+source.Count; i++ {
+					remap[i] = 1
+				}
+			}
+		}
+		// CallStmt selects its analyzed OUT expressions even though they
+		// must never become execution/fold children. Retain only their
+		// scalar projection before the private argument slice is compacted.
+		var outputFrames [16]uint32
+		outputs := StatementJumble{hash: 14695981039346656037, frames: outputFrames[:0]}
+		for i, arg := range args {
+			if remap[i] == 0 {
+				outputs.expression(arg)
+			}
+		}
+		b.callOutputJumble = &statementCallJumble{
+			hash:       outputs.hash,
+			locations:  outputs.Locations,
+			lists:      outputs.Lists,
+			parameters: outputs.parameterLocations,
+			highest:    outputs.HighestParameter,
+		}
+		count := 0
+		var names []parser.Identifier
+		if len(argNames) != 0 {
+			names = make([]parser.Identifier, 0, len(args))
+		}
+		for i, arg := range args {
+			if remap[i] == 0 {
+				continue
+			}
+			remap[i] = count
+			args[count] = arg
+			if names != nil {
+				names = append(names, argNames[i])
+			}
+			count++
+		}
+		for i, source := range assembly {
+			if source.Start >= 0 {
+				assembly[i].Start = remap[source.Start]
+			}
+		}
+		clear(args[count:])
+		args, writtenCount, argNames = args[:count:count], count, names
+		info.Property = expr.Properties{Volatility: d.Volatility}
+		for _, arg := range args {
+			info.Property = expr.MergeProperties(info.Property, arg.Properties())
+		}
+	}
+	for slot, source := range assembly {
+		if source.Start >= 0 {
+			continue
+		}
+		if d.SQLDefaults == nil {
+			return nil, fmt.Errorf("missing selected routine default")
+		}
+		node, ok := d.SQLDefaults.Default(slot)
+		if !ok {
+			return nil, fmt.Errorf("missing selected routine default slot")
+		}
+		if selected.Signature.Inputs != nil && node.ResultUsage() != selected.Signature.Inputs[slot] {
+			var failure error
+			node, failure = b.CoerceSelected(node, selected.Signature.Inputs[slot], sqltype.Implicit, node.SourcePosition(), nil)
+			if failure != nil {
+				return nil, failure
+			}
+		}
+		assembly[slot] = plan.RoutineInput{Start: len(args), Count: 1}
+		args = append(args, node)
+		for _, dependency := range d.SQLDefaults.Dependencies() {
+			b.captureDependency(dependency.Ref, dependency.Revision, dependency.Purpose)
+		}
+		info.Property = expr.MergeProperties(info.Property, node.Properties())
+	}
+	if d.RoutineDefinition().ReturnsSet {
+		if err := b.AdmitSetReturning(raw.Pos); err != nil {
+			return nil, err
+		}
+	}
+	signature := selected.Signature
+	if signature.Result.Type == nil {
+		signature = proc.InvocationSignature{Inputs: d.RoutineDefinition().Inputs, Result: resultUsage}
+	}
+	node := plan.SQLRoutineExpr{
+		Info:         info,
+		Procedure:    d,
+		Ref:          ref,
+		Args:         args,
+		WrittenCount: writtenCount,
+		ArgNames:     argNames,
+		Variadic:     raw.Variadic,
+		InputMap:     assembly,
+		Signature:    signature,
+	}
+	node, err := node.Collate(b.CollatedInfo)
+	if err != nil {
+		return nil, err
+	}
+	return node.AssembleArguments()
 }
 
 // Only supplemental written replay values acquire the constructor-only winner
