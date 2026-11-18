@@ -1,6 +1,8 @@
 package core
 
 import (
+	"context"
+
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/explain"
@@ -31,127 +33,18 @@ func (e *Engine) executePreparedCommandAndUnlock(
 		scope.authority = execution.authority
 		scope.authority.Host = HostOf(scope)
 	}
-	var auto *autoExplainFrame
-	var err error
-	plSimple := scope.sqlRoutine.lexical != nil &&
-		scope.sqlRoutine.cursor == nil &&
-		!scope.sqlRoutine.plArgumentRow &&
-		!scope.sqlRoutine.plExpressionFallback &&
-		execution.binding.Query != nil &&
-		plan.PLSimpleExpression(execution.binding.Query.Root)
-	if !plSimple {
-		auto, err = scope.beginAutoExplainLocked(stmt)
-		if err == nil {
-			err = e.captureAutoExplainParametersRelock(scope, auto, canonical)
-		}
-	}
+	var explained preparedExplain // restoration is armed before a plan capture can panic
+	defer explained.restoreContexts(scope, execution)
+	err := e.beginPreparedExplainRelock(&explained, scope, stmt, execution, canonical, cteOwner, cteDefinition)
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	var observation *exec.Observation
-	if owner := scope.explain; owner != nil || auto != nil {
-		previous := scope.run.invocation
-		timing := auto != nil && auto.options.Timing
-		if owner != nil {
-			timing = timing || owner.options.Timing
-		}
-		if auto != nil && auto.observation != nil {
-			observation = auto.observation
-			scope.run.invocation = observation.Context(scope.executionContext())
-		} else if owner == nil && !auto.options.Analyze {
-			scope.run.invocation, observation = exec.ObservePresentation(scope.executionContext())
-		} else {
-			scope.run.invocation, observation = exec.Observe(scope.executionContext(), timing)
-		}
-		options := catalog.ForeignExplainOptions{}
-		structured := false
-		if auto != nil {
-			options.Costs = true
-			options.Verbose, structured = auto.options.Verbose, auto.options.Structured()
-			auto.observation = observation
-			observation.SetLogicalMetrics(auto.buffers, auto.wal, auto.triggers)
-		}
-		if owner != nil {
-			options.Verbose = options.Verbose || owner.options.Verbose
-			options.Costs = options.Costs || owner.options.Costs
-			structured = structured || owner.options.Structured()
-		}
-		observation.SetForeignOptions(options, structured)
-		dml := reserveExecutedDML(observation, cteOwner, cteDefinition, stmt, execution.binding)
-		scope.run.invocation = dml.Context(scope.executionContext())
-		defer func() { scope.run.invocation = previous }()
-		evaluationContext := execution.evaluation.Context
-		previousEvaluationContext := evaluationContext
-		defer func() { execution.evaluation.Context = previousEvaluationContext }()
-		if evaluationContext == nil {
-			evaluationContext = scope.executionContext()
-		}
-		execution.evaluation.Context = observation.Context(evaluationContext)
-	} else if scope.stmtStats.depth != 0 && exec.HasObservation(scope.executionContext()) {
-		previous, evaluation := scope.run.invocation, execution.evaluation.Context
-		scope.run.invocation = exec.WithoutObservation(scope.executionContext())
-		execution.evaluation.Context = scope.executionContext()
-		defer func() { scope.run.invocation, execution.evaluation.Context = previous, evaluation }()
+	if explained.auto != nil {
+		defer func() { explained.finishAutoExplain(stmt, result, failure) }()
 	}
-	actualTree, captureErr := captureExplainCommandLocked(scope, stmt, execution, observation, cteOwner, cteDefinition)
-	if captureErr != nil {
-		e.Mu.Unlock()
-		return Result{}, captureErr
-	}
-	var autoTree *explain.Tree
-	if auto != nil {
-		renderer, tree, err := captureExecutedPlanLocked(scope, stmt, execution, observation, auto.options, cteOwner, cteDefinition)
-		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		renderer.Commands = &auto.renderers
-		renderer.SuppressActual = !auto.options.Analyze
-		auto.renderers = append(auto.renderers, renderer)
-		if stmt == auto.primary && len(auto.renderers) > 1 {
-			copy(auto.renderers[1:], auto.renderers[:len(auto.renderers)-1])
-			auto.renderers[0] = renderer
-		}
-		autoTree = tree
-		auto.resume()
-		autoStarted := auto.started
-		sharedRoot := actualTree != nil && autoTree != nil && actualTree.Actual == autoTree.Actual
-		defer func() {
-			auto.pause()
-			auto.failed = auto.failed || failure != nil
-			if autoTree != nil && autoTree.Actual != nil && !sharedRoot && failure == nil {
-				if auto.options.Timing {
-					autoTree.Actual.Elapsed = time.Since(autoStarted)
-				}
-				if rows, ok := result.Rows.(*exec.FinalRows); ok {
-					autoTree.Actual.Rows = int64(rows.Count)
-				} else if _, selectStatement := stmt.(*parser.Select); selectStatement {
-					autoTree.Actual = nil
-				}
-			}
-		}()
-	}
-	var actualStart time.Time
-	if actualTree != nil && (scope.explain.options.Timing || auto != nil && auto.options.Timing) {
-		actualStart = time.Now()
-	}
-	if actualTree != nil {
-		defer func() {
-			if failure == nil {
-				actual := actualTree.Actual
-				if rows, ok := result.Rows.(*exec.FinalRows); ok {
-					actual.Rows = int64(rows.Count)
-				} else if _, selectStatement := stmt.(*parser.Select); selectStatement {
-					// Streaming nested commands retain their genuine stage
-					// frontiers until the existing owner consumes/closes them.
-					actualTree.Actual = nil
-				}
-				if !actualStart.IsZero() {
-					actual.Elapsed = time.Since(actualStart)
-				}
-			}
-		}()
+	if explained.actualTree != nil {
+		defer func() { explained.finishActual(stmt, result, failure) }()
 	}
 	// Preparation provenance normally ends at this shared executor handoff,
 	// including expressions reached from EXCEPTION handlers. Imported-parameter
@@ -470,4 +363,188 @@ func (e *Engine) executePreparedCommandAndUnlock(
 	}
 	e.Mu.Unlock()
 	return Result{}, sqlstate.New("0A000", "unsupported statement")
+}
+
+// preparedExplain is what EXPLAIN ANALYZE and auto_explain observe of one
+// prepared command: the observation, the actual and auto_explain plan trees
+// with their start times, and the contexts the observation replaced.
+type preparedExplain struct {
+	auto        *autoExplainFrame
+	observation *exec.Observation
+	actualTree  *explain.Tree
+	autoTree    *explain.Tree
+	autoStarted time.Time
+	sharedRoot  bool
+	actualStart time.Time
+	// restores reports that the observation replaced the invocation and
+	// evaluation contexts; restoreContexts puts these back.
+	restores          bool
+	invocation        context.Context
+	evaluationContext context.Context
+}
+
+// beginPreparedExplainRelock begins auto_explain for the command, installs the
+// observation of EXPLAIN ANALYZE and auto_explain and captures their plan
+// trees into x. It releases Engine.Mu inside while auto_explain captures
+// parameters. x.restores is set as soon as the observation replaces a context,
+// before a plan capture can fail.
+func (e *Engine) beginPreparedExplainRelock(
+	x *preparedExplain,
+	scope *StatementScope,
+	stmt parser.Statement,
+	execution *preparedCommandExecution,
+	canonical []sqltype.Value,
+	cteOwner *exec.CTEInvocation,
+	cteDefinition *plan.CTEDefinition,
+) error {
+	var auto *autoExplainFrame
+	var err error
+	plSimple := scope.sqlRoutine.lexical != nil &&
+		scope.sqlRoutine.cursor == nil &&
+		!scope.sqlRoutine.plArgumentRow &&
+		!scope.sqlRoutine.plExpressionFallback &&
+		execution.binding.Query != nil &&
+		plan.PLSimpleExpression(execution.binding.Query.Root)
+	if !plSimple {
+		auto, err = scope.beginAutoExplainLocked(stmt)
+		if err == nil {
+			err = e.captureAutoExplainParametersRelock(scope, auto, canonical)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	x.auto = auto
+	x.observe(scope, stmt, execution, cteOwner, cteDefinition)
+	observation := x.observation
+	actualTree, captureErr := captureExplainCommandLocked(scope, stmt, execution, observation, cteOwner, cteDefinition)
+	if captureErr != nil {
+		return captureErr
+	}
+	x.actualTree = actualTree
+	if auto != nil {
+		renderer, tree, err := captureExecutedPlanLocked(scope, stmt, execution, observation, auto.options, cteOwner, cteDefinition)
+		if err != nil {
+			return err
+		}
+		renderer.Commands = &auto.renderers
+		renderer.SuppressActual = !auto.options.Analyze
+		auto.renderers = append(auto.renderers, renderer)
+		if stmt == auto.primary && len(auto.renderers) > 1 {
+			copy(auto.renderers[1:], auto.renderers[:len(auto.renderers)-1])
+			auto.renderers[0] = renderer
+		}
+		x.autoTree = tree
+		auto.resume()
+		x.autoStarted = auto.started
+		x.sharedRoot = actualTree != nil && x.autoTree != nil && actualTree.Actual == x.autoTree.Actual
+	}
+	if actualTree != nil && (scope.explain.options.Timing || auto != nil && auto.options.Timing) {
+		x.actualStart = time.Now()
+	}
+	return nil
+}
+
+// observe installs the observation of EXPLAIN ANALYZE and auto_explain as the
+// invocation and evaluation context, or hides an outer observation from a
+// nested command, and records the contexts it replaced.
+func (x *preparedExplain) observe(
+	scope *StatementScope,
+	stmt parser.Statement,
+	execution *preparedCommandExecution,
+	cteOwner *exec.CTEInvocation,
+	cteDefinition *plan.CTEDefinition,
+) {
+	auto := x.auto
+	var observation *exec.Observation
+	if owner := scope.explain; owner != nil || auto != nil {
+		previous := scope.run.invocation
+		timing := auto != nil && auto.options.Timing
+		if owner != nil {
+			timing = timing || owner.options.Timing
+		}
+		if auto != nil && auto.observation != nil {
+			observation = auto.observation
+			scope.run.invocation = observation.Context(scope.executionContext())
+		} else if owner == nil && !auto.options.Analyze {
+			scope.run.invocation, observation = exec.ObservePresentation(scope.executionContext())
+		} else {
+			scope.run.invocation, observation = exec.Observe(scope.executionContext(), timing)
+		}
+		options := catalog.ForeignExplainOptions{}
+		structured := false
+		if auto != nil {
+			options.Costs = true
+			options.Verbose, structured = auto.options.Verbose, auto.options.Structured()
+			auto.observation = observation
+			observation.SetLogicalMetrics(auto.buffers, auto.wal, auto.triggers)
+		}
+		if owner != nil {
+			options.Verbose = options.Verbose || owner.options.Verbose
+			options.Costs = options.Costs || owner.options.Costs
+			structured = structured || owner.options.Structured()
+		}
+		observation.SetForeignOptions(options, structured)
+		dml := reserveExecutedDML(observation, cteOwner, cteDefinition, stmt, execution.binding)
+		scope.run.invocation = dml.Context(scope.executionContext())
+		x.invocation = previous
+		evaluationContext := execution.evaluation.Context
+		previousEvaluationContext := evaluationContext
+		x.restores, x.evaluationContext = true, previousEvaluationContext
+		if evaluationContext == nil {
+			evaluationContext = scope.executionContext()
+		}
+		execution.evaluation.Context = observation.Context(evaluationContext)
+	} else if scope.stmtStats.depth != 0 && exec.HasObservation(scope.executionContext()) {
+		previous, evaluation := scope.run.invocation, execution.evaluation.Context
+		scope.run.invocation = exec.WithoutObservation(scope.executionContext())
+		execution.evaluation.Context = scope.executionContext()
+		x.restores, x.invocation, x.evaluationContext = true, previous, evaluation
+	}
+	x.observation = observation
+}
+
+// restoreContexts puts back the invocation and evaluation contexts that the
+// observation replaced, if it replaced them.
+func (x *preparedExplain) restoreContexts(scope *StatementScope, execution *preparedCommandExecution) {
+	if x.restores {
+		scope.run.invocation, execution.evaluation.Context = x.invocation, x.evaluationContext
+	}
+}
+
+// finishAutoExplain pauses auto_explain when the command returns and records
+// the rows and the elapsed time of a successful command in its plan tree.
+func (x *preparedExplain) finishAutoExplain(stmt parser.Statement, result Result, failure error) {
+	auto, autoTree, autoStarted, sharedRoot := x.auto, x.autoTree, x.autoStarted, x.sharedRoot
+	auto.pause()
+	auto.failed = auto.failed || failure != nil
+	if autoTree != nil && autoTree.Actual != nil && !sharedRoot && failure == nil {
+		if auto.options.Timing {
+			autoTree.Actual.Elapsed = time.Since(autoStarted)
+		}
+		if rows, ok := result.Rows.(*exec.FinalRows); ok {
+			autoTree.Actual.Rows = int64(rows.Count)
+		} else if _, selectStatement := stmt.(*parser.Select); selectStatement {
+			autoTree.Actual = nil
+		}
+	}
+}
+
+// finishActual records the rows and the elapsed time of a successful command
+// in the actual plan tree of EXPLAIN ANALYZE.
+func (x *preparedExplain) finishActual(stmt parser.Statement, result Result, failure error) {
+	actualTree, actualStart := x.actualTree, x.actualStart
+	if failure == nil {
+		actual := actualTree.Actual
+		if rows, ok := result.Rows.(*exec.FinalRows); ok {
+			actual.Rows = int64(rows.Count)
+		} else if _, selectStatement := stmt.(*parser.Select); selectStatement {
+			// Streaming nested commands retain their genuine stage
+			// frontiers until the existing owner consumes/closes them.
+			actualTree.Actual = nil
+		}
+		if !actualStart.IsZero() {
+			actual.Elapsed = time.Since(actualStart)
+		}
+	}
 }
