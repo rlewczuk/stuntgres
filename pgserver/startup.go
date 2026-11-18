@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -414,7 +415,7 @@ func (c *client) sendSettings(values []parameterValue) error {
 
 func (c *client) sendReady() error {
 	if err := c.session.Check(c.ctx); err != nil {
-		fatal := *diagnostic(err)
+		fatal := *pgsession.Diagnostic(err)
 		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
 		return &fatal
 	}

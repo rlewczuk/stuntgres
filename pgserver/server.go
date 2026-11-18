@@ -15,6 +15,7 @@ import (
 
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -244,7 +245,7 @@ func (c *client) watchSessionEnd() <-chan error {
 		if c.ctx.Err() != nil {
 			return
 		}
-		fatal := *diagnostic(c.session.Check(context.Background()))
+		fatal := *pgsession.Diagnostic(c.session.Check(context.Background()))
 		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
 		// A partial frame cannot be repaired with a FATAL. Wake a blocked
 		// socket write so its serial owner can retire and release engine leases.

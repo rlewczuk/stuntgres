@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/pgsession"
 )
 
 // serverLogs serializes both sinks, including their shared stdout mirror and
@@ -155,7 +155,7 @@ func (logs *serverLogs) query(ctx context.Context, args ...any) error {
 }
 
 func (logs *serverLogs) sqlError(ctx context.Context, query string, err error, parameters []loggedParameter, args ...any) error {
-	d := diagnostic(err)
+	d := pgsession.Diagnostic(err)
 	if d == nil {
 		return errors.New("cannot log a nil SQL error")
 	}
@@ -183,31 +183,6 @@ func (logs *serverLogs) Close() error {
 		}
 	}
 	return logs.closeErr
-}
-
-// diagnostic keeps native diagnostics intact. Foreign SQLState errors have no
-// trustworthy optional PostgreSQL fields, so only their code/message are used.
-func diagnostic(err error) *sqlstate.Error {
-	if err == nil {
-		return nil
-	}
-	var native *sqlstate.Error
-	if errors.As(err, &native) {
-		return native
-	}
-	code := "XX000"
-	var state interface {
-		error
-		SQLState() string
-	}
-	message := err.Error()
-	if errors.As(err, &state) {
-		code = state.SQLState()
-		message = state.Error()
-	} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		code = "57014"
-	}
-	return &sqlstate.Error{Code: code, Message: message}
 }
 
 type loggedParameter struct {

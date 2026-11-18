@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ func TestServerProtocolFraming(t *testing.T) {
 		_, err := w.readMessage(nil)
 		assertFramingState(t, err, "08P01")
 		// bufio may read ahead, but no body/length parsing or allocation occurs.
-		if diagnostic(err).Message != "invalid frontend message type 63" {
+		if pgsession.Diagnostic(err).Message != "invalid frontend message type 63" {
 			t.Fatal(err)
 		}
 	})
@@ -64,10 +65,10 @@ func TestServerProtocolFraming(t *testing.T) {
 		if err != nil || size != -1 {
 			t.Fatal(size, err)
 		}
-		if err := p.End(); diagnostic(err).Message != "invalid message format" {
+		if err := p.End(); pgsession.Diagnostic(err).Message != "invalid message format" {
 			t.Fatal(err)
 		}
-		if _, err := p.Bytes(2); diagnostic(err).Message != "insufficient data left in message" {
+		if _, err := p.Bytes(2); pgsession.Diagnostic(err).Message != "insufficient data left in message" {
 			t.Fatal(err)
 		}
 		if _, err := p.Bytes(-1); err == nil {
@@ -76,7 +77,7 @@ func TestServerProtocolFraming(t *testing.T) {
 		if _, err := p.Byte(); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := p.Byte(); diagnostic(err).Message != "no data left in message" {
+		if _, err := p.Byte(); pgsession.Diagnostic(err).Message != "no data left in message" {
 			t.Fatal(err)
 		}
 	})

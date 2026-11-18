@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -138,7 +139,7 @@ func (w *wireCodec) send(tag byte, body []byte) error {
 func (w *wireCodec) flush() error { return w.writer.Flush() }
 
 func (w *wireCodec) errorResponse(err error, fatal bool) error {
-	d := diagnostic(err)
+	d := pgsession.Diagnostic(err)
 	if d == nil {
 		return errors.New("cannot send a nil SQL error")
 	}
@@ -164,7 +165,7 @@ func (w *wireCodec) errorResponse(err error, fatal bool) error {
 }
 
 func replacementDiagnostic(err error, previous sqlstate.Error) sqlstate.Error {
-	next := *diagnostic(err)
+	next := *pgsession.Diagnostic(err)
 	if previous.Severity == "FATAL" || previous.Severity == "PANIC" {
 		next.Severity, next.SeverityUnlocalized = previous.Severity, previous.SeverityUnlocalized
 	}

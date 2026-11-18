@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -226,7 +227,7 @@ func TestServerFraming(t *testing.T) {
 			t.Fatalf("empty string = %q, %v, remainder %v", value, err, body)
 		}
 		_, err = consumeString(&body)
-		if d := diagnostic(err); d.Code != "08P01" || d.Severity == "FATAL" {
+		if d := pgsession.Diagnostic(err); d.Code != "08P01" || d.Severity == "FATAL" {
 			t.Fatalf("logical string error = %v", err)
 		}
 		if !bytes.Equal(body, []byte{'z'}) {
@@ -234,7 +235,7 @@ func TestServerFraming(t *testing.T) {
 		}
 		body = nil
 		_, err = consumeString(&body)
-		if d := diagnostic(err); d.Code != "08P01" || d.Severity == "FATAL" {
+		if d := pgsession.Diagnostic(err); d.Code != "08P01" || d.Severity == "FATAL" {
 			t.Fatalf("logical string error = %v", err)
 		}
 	})

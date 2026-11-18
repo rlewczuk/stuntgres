@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 )
 
 type protocolState uint8
@@ -223,7 +224,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.emitQuery()
 		}
 		if err != nil {
-			if diagnostic(err).Severity == "FATAL" {
+			if pgsession.Diagnostic(err).Severity == "FATAL" {
 				c.session.ReserveDisconnectCause(session.DisconnectFatal)
 				reason = session.Terminated
 				if !c.fatalAttempted {
@@ -235,7 +236,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 	}
 }
 func (c *client) fatal(err error) {
-	fatal := *diagnostic(c.publishedReadError(err))
+	fatal := *pgsession.Diagnostic(c.publishedReadError(err))
 	fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
 	_ = c.writeSQLError(c.ctx, "", &fatal)
 }
@@ -302,7 +303,7 @@ func (c *client) drainNotifications() (<-chan struct{}, error) {
 		}
 		if conversionErr != nil {
 			c.fatal(conversionErr)
-			fatal := *diagnostic(conversionErr)
+			fatal := *pgsession.Diagnostic(conversionErr)
 			fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
 			return nil, &fatal
 		}

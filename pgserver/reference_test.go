@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/serverref"
 	"testing"
 )
@@ -24,7 +25,7 @@ func TestServerReferenceCore(t *testing.T) {
 		}
 	})
 	t.Run("startup_error", func(t *testing.T) {
-		d := diagnostic(backendError(diagnosticBody(*referenceFailure("28P01", "password authentication failed"), "FATAL")))
+		d := pgsession.Diagnostic(backendError(diagnosticBody(*referenceFailure("28P01", "password authentication failed"), "FATAL")))
 		if d.Code != "28P01" || d.Severity != "FATAL" || d.Message != "password authentication failed" {
 			t.Fatalf("%+v", d)
 		}
