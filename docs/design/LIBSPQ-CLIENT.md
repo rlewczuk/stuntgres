@@ -1698,18 +1698,31 @@ or column numbers out of range) are specified in `LIBSPQ-CABI.md`.
 
 ### 9.1 String escaping (`escape.go`)
 
-Input ends at the first zero byte or at the given length, whichever comes first.
-"Multibyte check" for a byte with the high bit set at offset `i`:
+Input ends at the first zero byte or at the given length, whichever comes first,
+except `EscapeBytea`, which consumes every input byte.
+"Multibyte check" (`mbCheck`) for a byte with the high bit set at offset `i`:
 `n := pgencoding18.Length(encoding, rest)`; if `n` exceeds the bytes left the character
 is *incomplete*; else if `pgencoding18.Verify(encoding, rest[:n]) == -1` it is
 *invalid*; else it is a valid character of `n` bytes. (In single-byte encodings `n` is
 1 and every byte is valid.)
+The kernels take strings; adapt the byte slice without copying the remaining input.
+
+For `EscapeLiteral` and `EscapeIdentifier`, at the first high-bit character first
+check whether its nominal `Length` exceeds the remaining input: if so return
+`incomplete multibyte character`. Otherwise validate the entire remainder with
+`Verify`, character by character; any invalid or incomplete character in that
+remainder returns `invalid multibyte character`. Thus UTF8 `c2 a2 e2 82` fails with
+`invalid multibyte character`, whereas initial `e2 82` fails with
+`incomplete multibyte character`. On any validation failure return nil.
+Scan and copy valid multibyte characters whole: a quote or backslash trail byte is
+not standalone syntax. For example SJIS `81 5c` escapes as literal `27 81 5c 27`
+(no ` E` prefix), or identifier `22 81 5c 22`.
 
 | Function | Rule |
 |---|---|
 | `EscapeString(encoding, stdStrings, from)` | Bytes below 0x80: `'` is doubled; `\` is doubled only when `!stdStrings`; others are copied. Valid multibyte characters are copied whole. For an incomplete or invalid character: write the two-byte marker (0xC0 0x20 in UTF8, 0x8D 0x20 otherwise), skip one input byte, and remember the first such problem; the function still returns the whole output, plus the error `incomplete multibyte character` or `invalid multibyte character`. |
-| `EscapeLiteral(encoding, s)` | First validate: the first incomplete character fails with `incomplete multibyte character`; any invalid character fails with `invalid multibyte character`; on failure nothing is returned. Output: if `s` contains a backslash, a space and `E`; then `'`; the bytes with each `'` and each `\` doubled; then `'`. |
-| `EscapeIdentifier(encoding, s)` | Same validation. Output: `"`, the bytes with each `"` doubled (backslashes are not special), `"`. |
+| `EscapeLiteral(encoding, s)` | Validate as above. Output: if `s` contains a standalone backslash, a space and `E`; then `'`; copy valid multibyte characters whole and double each standalone `'` and `\`; then `'`. |
+| `EscapeIdentifier(encoding, s)` | Same validation. Output: `"`, copy valid multibyte characters whole and double each standalone `"` (backslashes are not special), `"`. |
 | `EscapeBytea(stdStrings, hex, from)` | `hex`: `\x` (or `\\x` when `!stdStrings`) followed by two lower-case hexadecimal digits per byte. Otherwise per byte: below 0x20 or above 0x7E: `\ooo` three octal digits (`\\ooo` when `!stdStrings`); `'`: `''`; `\`: `\\` (`\\\\` when `!stdStrings`); others copied. |
 | `UnescapeBytea(text)` | nil input: nil. Text starting with `\x`: read pairs of hexadecimal digits after it; a character that is not a hexadecimal digit in the first position of a pair is skipped; a pair whose second character is not a hexadecimal digit produces nothing. Otherwise: `\\` gives one backslash; `\` followed by three octal digits (the first 0 to 3) gives that byte; a backslash followed by anything else is dropped and the following bytes are read normally; every other byte is copied. |
 
@@ -1881,7 +1894,7 @@ notice. Part 10 implements them (append to `c.notifies` / `c.notices`).
 | 01 | `TestSPQConninfoURI`: user and password, several hosts and ports, IPv6, database, query pairs, `ssl=true`, percent decoding, and every error text of 3.2. `TestSPQConninfoResolve`: each row of 3.5 including clipping at a UTF-8 boundary and the port error. `TestSPQStartupSettings`: the three token forms, escapes, override order, the four errors of 3.6. |
 | 02 | `TestSPQMessagesFrontend`: each builder against literal byte strings, parameters null/text/binary, format-count rule. `TestSPQMessagesBackend`: each decoder on valid bodies, short bodies and trailing bytes; sign extension. `TestSPQEnumValues`: every constant of 2.1 against its number. |
 | 03 | `TestSPQErrTextExamples`: every example of 8.3 literally, all four verbosities and three visibilities. `TestSPQErrTextPosition`: 8.2 rules: `\r\n`, tab, position beyond the text, position 0, the three long-line rows, one combining mark, one Han character, a LATIN1 text. `TestSPQErrTextNoFields`: no severity field, SQLSTATE-only verbosity without a code, the `LOCATION` variants. |
-| 04 | `TestSPQEscapeString`, `TestSPQEscapeLiteral`, `TestSPQEscapeIdentifier`, `TestSPQEscapeBytea`, `TestSPQUnescapeBytea`: each rule of 9.1 with literal expectations, including zero-byte termination, both `stdStrings` values, invalid and incomplete UTF8, the marker bytes, hex and escape bytea round trips. |
+| 04 | `TestSPQEscapeString`, `TestSPQEscapeLiteral`, `TestSPQEscapeIdentifier`, `TestSPQEscapeBytea`, `TestSPQUnescapeBytea`: each rule of 9.1 with literal expectations, including zero-byte termination, both `stdStrings` values, invalid and incomplete UTF8, the marker bytes, literal/identifier UTF8 remainder-error precedence (`c2 a2 e2 82` versus initial `e2 82`), SJIS `81 5c` whole-character escaping without a literal ` E` prefix, and hex and escape bytea round trips (escape-form direct round trips exclude quotes, whose SQL-literal doubling is not undone by bytea decoding). |
 | 05 | `TestSPQEncodingNames`: ids 0, 6, 8, 41; aliases; unknown name; invalid ids -1 and 42. |
 | 07A | `TestSPQInboxInvariant`: after each of push, take, markDead, reset the descriptor's readability (checked with `syscall.Select`, zero timeout) equals `len(q) > 0 || dead`. `TestSPQInboxBackpressure`: a pusher goroutine blocks at the limit and resumes after take; `setClosing` releases it with an error. `TestSPQInboxConcurrent` (RACE=1): one pusher, one taker, 10,000 messages, none lost, order kept. |
 | 08A | `TestSPQResultAccessors`, `TestSPQResultRows` (`RowData` layout, `Value`, nulls, empty values), `TestSPQResultCmdTuples` (every prefix of 7.6, the uninterpretable cases), `TestSPQResultOidValue`, `TestSPQResultFieldNumber` (quotes, case folding, doubled quote), `TestSPQResStatus`, `TestSPQResultVerboseErrorMessage`. |
