@@ -10,7 +10,6 @@ import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/logical"
-	"stuntgres/internal/engine/remote"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/engine/visibility"
@@ -132,8 +131,6 @@ func (e *Engine) publishTransaction(
 			return err
 		}
 	}
-	remoteSettled := false
-	var postgresCleanup []remote.PostgresCleanup
 	if len(writes) == 0 && len(deletes) == 0 && c == nil {
 		return e.publishEmptyTransaction(op, ref, authority, phase, scope, actions, events, changes)
 	}
@@ -170,126 +167,129 @@ func (e *Engine) publishTransaction(
 		}
 		sourceCatalog = index.ReconcileGinJournal(sourceCatalog, ginJournal)
 	}
+	r := publishRun{
+		e: e, op: op, ref: ref, writes: writes, deletes: deletes, c: c, authority: authority, phase: phase,
+		scope: scope, materialize: materialize, actions: actions, events: events, changes: changes,
+		input: input, output: output, sourceCatalog: sourceCatalog, ginRevision: ginRevision,
+		ginInsert: ginInsert,
+	}
 	for {
+		r.publishAttempt = publishAttempt{}
 		recaptured := false
-		e.Mu.Lock()
-		revision := publishGinRevision(ref, phase)
-		if revision != ginRevision {
-			if phase != nil && !phase.Preparing {
-				writes, deletes, sourceCatalog = phase.Entry.Writes, phase.Entry.Deletes, phase.Entry.Catalog
+		r.e.Mu.Lock()
+		revision := publishGinRevision(r.ref, r.phase)
+		if revision != r.ginRevision {
+			if r.phase != nil && !r.phase.Preparing {
+				r.writes, r.deletes, r.sourceCatalog = r.phase.Entry.Writes, r.phase.Entry.Deletes, r.phase.Entry.Catalog
 			} else {
-				owner := session.TxOwnerOf(ref)
-				writes, deletes, sourceCatalog = owner.Writes, owner.Deletes, owner.Catalog
+				owner := session.TxOwnerOf(r.ref)
+				r.writes, r.deletes, r.sourceCatalog = owner.Writes, owner.Deletes, owner.Catalog
 			}
-			ginRevision = revision
+			r.ginRevision = revision
 			recaptured = true
 		}
-		e.Mu.Unlock()
-		if recaptured && phase == nil {
-			writes, deletes, sourceCatalog, err = e.prepareTemporaryCommit(op, ref, writes, deletes, sourceCatalog, scope)
+		r.e.Mu.Unlock()
+		if recaptured && r.phase == nil {
+			r.writes, r.deletes, r.sourceCatalog, err = r.e.prepareTemporaryCommit(r.op, r.ref, r.writes, r.deletes, r.sourceCatalog, r.scope)
 			if err != nil {
 				return err
 			}
 		}
-		c = sourceCatalog
-		notifications := e.prepareNotificationPublish(op.Session, actions, events)
-		var nextCatalog *catalog.State
+		r.c = r.sourceCatalog
+		r.notifications = r.e.prepareNotificationPublish(r.op.Session, r.actions, r.events)
 		var err error
-		if c != nil {
-			nextCatalog, err = e.preparePrivateCatalog(op.Context(), c, ref.Epoch())
+		if r.c != nil {
+			r.nextCatalog, err = r.e.preparePrivateCatalog(r.op.Context(), r.c, r.ref.Epoch())
 			if err != nil {
 				return err
 			}
 		}
-		prepared := make([]index.RowPublish, 0, len(writes)+len(deletes))
-		e.Mu.Lock()
-		if publishGinRevision(ref, phase) != ginRevision {
-			e.Mu.Unlock()
+		r.prepared = make([]index.RowPublish, 0, len(r.writes)+len(r.deletes))
+		r.e.Mu.Lock()
+		if publishGinRevision(r.ref, r.phase) != r.ginRevision {
+			r.e.Mu.Unlock()
 			continue
 		}
-		if scope != nil {
-			if err := scope.validateSepgsqlObservations(e.Catalog.State); err != nil {
-				e.Mu.Unlock()
+		if r.scope != nil {
+			if err := r.scope.validateSepgsqlObservations(r.e.Catalog.State); err != nil {
+				r.e.Mu.Unlock()
 				return err
 			}
 		}
-		if ref.Epoch() != e.Catalog.State.Epoch() {
-			e.Mu.Unlock()
+		if r.ref.Epoch() != r.e.Catalog.State.Epoch() {
+			r.e.Mu.Unlock()
 			return ids.ErrCatalogReplaced
 		}
-		c, err = e.publishRolesLocked(op.Context(), c)
+		r.c, err = r.e.publishRolesLocked(r.op.Context(), r.c)
 		if err != nil {
-			e.Mu.Unlock()
+			r.e.Mu.Unlock()
 			return err
 		}
-		if c != nil && !index.RoutineSourcesMatch(index.JournalIndexesOrZero(c).Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
-			e.Mu.Unlock()
+		if r.c != nil &&
+			!index.RoutineSourcesMatch(index.JournalIndexesOrZero(r.c).Candidates, r.e.Catalog.Current(), r.e.Storage.IndexRoots, r.e.Storage.Relations) {
+			r.e.Mu.Unlock()
 			return catalog.Conflict{}
 		}
-		mergedRoles := c != nil && sourceCatalog != nil && c.Roles != sourceCatalog.Roles
-		currentRoles := e.RoleStore.Published
-		current, frontier := e.Catalog.State, e.Visibility.CommitSeq()
-		var indexStores map[ids.ObjectAddress]*storage.Relation
-		if len(e.Storage.IndexRoots) != 0 || c != nil {
-			captureCatalog := current
-			if nextCatalog != nil {
-				captureCatalog = nextCatalog
+		r.mergedRoles = r.c != nil && r.sourceCatalog != nil && r.c.Roles != r.sourceCatalog.Roles
+		r.currentRoles = r.e.RoleStore.Published
+		r.current, r.frontier = r.e.Catalog.State, r.e.Visibility.CommitSeq()
+		if len(r.e.Storage.IndexRoots) != 0 || r.c != nil {
+			captureCatalog := r.current
+			if r.nextCatalog != nil {
+				captureCatalog = r.nextCatalog
 			}
-			indexStores = index.CaptureIndexStores(e.Storage.Relations, captureCatalog)
+			r.indexStores = index.CaptureIndexStores(r.e.Storage.Relations, captureCatalog)
 		}
-		indexPredecessors := e.Storage.IndexRoots
-		var nextSequences map[ids.ObjectAddress]*storage.SequenceGenerator
-		var nextStorage map[ids.ObjectAddress]*storage.Relation
-		var materializedTokens map[ids.ObjectAddress]*storage.MaterializedLineage
-		if c != nil {
-			if c.CachedBase != current {
-				e.Mu.Unlock()
+		r.indexPredecessors = r.e.Storage.IndexRoots
+		if r.c != nil {
+			if r.c.CachedBase != r.current {
+				r.e.Mu.Unlock()
 				continue
 			}
-			if err = e.CatalogPreflightLocked(c); err != nil {
-				e.Mu.Unlock()
+			if err = r.e.CatalogPreflightLocked(r.c); err != nil {
+				r.e.Mu.Unlock()
 				return err
 			}
-			if materialize {
-				if err = e.catalogVisibilityPreflightLocked(c); err != nil {
-					e.Mu.Unlock()
+			if r.materialize {
+				if err = r.e.catalogVisibilityPreflightLocked(r.c); err != nil {
+					r.e.Mu.Unlock()
 					return err
 				}
-				for address, shape := range c.Storage {
+				for address, shape := range r.c.Storage {
 					if shape.MaterializedContinuous && shape.Original != nil {
-						if materializedTokens == nil {
-							materializedTokens = make(map[ids.ObjectAddress]*storage.MaterializedLineage)
+						if r.materializedTokens == nil {
+							r.materializedTokens = make(map[ids.ObjectAddress]*storage.MaterializedLineage)
 						}
 						token := shape.Original.MaterializedLineage
 						if token == nil {
 							token = &storage.MaterializedLineage{}
 						}
-						materializedTokens[address] = token
+						r.materializedTokens[address] = token
 					}
 				}
-				nextSequences = make(map[ids.ObjectAddress]*storage.SequenceGenerator, len(e.Storage.Sequences)+len(c.Generators))
-				for a, g := range e.Storage.Sequences {
-					nextSequences[a] = g
+				r.nextSequences = make(map[ids.ObjectAddress]*storage.SequenceGenerator, len(r.e.Storage.Sequences)+len(r.c.Generators))
+				for a, g := range r.e.Storage.Sequences {
+					r.nextSequences[a] = g
 				}
-				nextStorage = make(map[ids.ObjectAddress]*storage.Relation, len(e.Storage.Relations))
-				for a, store := range e.Storage.Relations {
-					nextStorage[a] = store
+				r.nextStorage = make(map[ids.ObjectAddress]*storage.Relation, len(r.e.Storage.Relations))
+				for a, store := range r.e.Storage.Relations {
+					r.nextStorage[a] = store
 				}
 			}
 		}
 		capture := func(a ids.ObjectAddress, rows []storage.RowVersion, deletion *visibility.PrivateDeletes) error {
-			original := e.Storage.Relations[a]
-			store := e.PrivateStorageLocked(c, a)
-			originalRelation, live := e.Catalog.State.Relation(a)
+			original := r.e.Storage.Relations[a]
+			store := r.e.PrivateStorageLocked(r.c, a)
+			originalRelation, live := r.e.Catalog.State.Relation(a)
 			relation := originalRelation
-			if c != nil {
-				relation, live = nextCatalog.Relation(a)
+			if r.c != nil {
+				relation, live = r.nextCatalog.Relation(a)
 			}
 			if store == nil || !live || a.SubID != 0 {
 				return ids.ErrCatalogReplaced
 			}
-			prepared = append(
-				prepared,
+			r.prepared = append(
+				r.prepared,
 				index.RowPublish{
 					Address:          a,
 					Store:            store,
@@ -301,7 +301,7 @@ func (e *Engine) publishTransaction(
 					Ends:             store.Ends,
 					Retained:         store.Retained,
 					Headers:          store.Headers,
-					FullXID:          e.Visibility.FullXIDLocked(ref),
+					FullXID:          r.e.Visibility.FullXIDLocked(r.ref),
 					Deletion:         deletion,
 					Generation:       store.Generation,
 					SingleSlot:       -1,
@@ -309,14 +309,14 @@ func (e *Engine) publishTransaction(
 			)
 			return nil
 		}
-		for a, rows := range writes {
-			if err = capture(a, rows, deletes[a]); err != nil {
+		for a, rows := range r.writes {
+			if err = capture(a, rows, r.deletes[a]); err != nil {
 				break
 			}
 		}
 		if err == nil {
-			for a, deletion := range deletes {
-				if _, written := writes[a]; written {
+			for a, deletion := range r.deletes {
+				if _, written := r.writes[a]; written {
 					continue
 				}
 				if err = capture(a, nil, deletion); err != nil {
@@ -324,79 +324,77 @@ func (e *Engine) publishTransaction(
 				}
 			}
 		}
-		var disclosure AuthorizationView
 		if err == nil {
-			disclosure, err = e.AuthorizationLocked(op)
-			if nextCatalog != nil {
-				disclosure.Catalog = e.Catalog.Read(nextCatalog)
-				disclosure.Recapture(disclosure.Catalog)
-				if c != nil && c.Roles != nil {
-					disclosure.RoleRecord = c.Roles
-					disclosure.Recapture(disclosure.Catalog)
+			r.disclosure, err = r.e.AuthorizationLocked(r.op)
+			if r.nextCatalog != nil {
+				r.disclosure.Catalog = r.e.Catalog.Read(r.nextCatalog)
+				r.disclosure.Recapture(r.disclosure.Catalog)
+				if r.c != nil && r.c.Roles != nil {
+					r.disclosure.RoleRecord = r.c.Roles
+					r.disclosure.Recapture(r.disclosure.Catalog)
 				}
 			}
 		}
-		e.Mu.Unlock()
+		r.e.Mu.Unlock()
 		if err != nil {
 			return err
 		}
-		if scope != nil {
+		if r.scope != nil {
 			// This publication attempt captured a new coherent authority.
 			// Preserve each actually consumed original actor/recipe, including
 			// folded calls and RI-local domain calls whose exec.Context ended.
-			if err := scope.readmitPreparedPrograms(disclosure); err != nil {
+			if err := r.scope.readmitPreparedPrograms(r.disclosure); err != nil {
 				return err
 			}
 		}
-		if c != nil {
-			for a, shape := range c.Storage {
-				if materialize {
-					nextStorage[a] = shape.Replacement
+		if r.c != nil {
+			for a, shape := range r.c.Storage {
+				if r.materialize {
+					r.nextStorage[a] = shape.Replacement
 				}
 			}
-			for a, d := range c.Descriptors {
-				if d == nil && materialize {
-					delete(nextSequences, a)
-					delete(nextStorage, a)
+			for a, d := range r.c.Descriptors {
+				if d == nil && r.materialize {
+					delete(r.nextSequences, a)
+					delete(r.nextStorage, a)
 				}
-				if a.ClassID == ids.NamespaceClassID && current.Get(a) != d {
-					detached := *nextCatalog
-					nextCatalog = &detached
+				if a.ClassID == ids.NamespaceClassID && r.current.Get(a) != d {
+					detached := *r.nextCatalog
+					r.nextCatalog = &detached
 				}
 			}
-			if materialize {
-				for a, g := range c.Generators {
-					if nextCatalog.Get(a) != nil {
-						nextSequences[a] = g
+			if r.materialize {
+				for a, g := range r.c.Generators {
+					if r.nextCatalog.Get(a) != nil {
+						r.nextSequences[a] = g
 					}
 				}
 			}
-			for a, d := range c.Descriptors {
-				if a.ClassID == ids.NamespaceClassID && current.Get(a) != d {
-					if err := nextCatalog.AdvanceNamespaceGeneration(); err != nil {
+			for a, d := range r.c.Descriptors {
+				if a.ClassID == ids.NamespaceClassID && r.current.Get(a) != d {
+					if err := r.nextCatalog.AdvanceNamespaceGeneration(); err != nil {
 						return err
 					}
 					break
 				}
 			}
 		}
-		for i := range prepared {
-			if err := index.PrepareRowPublish(&prepared[i], e.Catalog.Domain, ref, materialize); err != nil {
+		for i := range r.prepared {
+			if err := index.PrepareRowPublish(&r.prepared[i], r.e.Catalog.Domain, r.ref, r.materialize); err != nil {
 				return err
 			}
 		}
 		// Refresh journals and savepoints may retain these private metadata
 		// vectors. Birth normalization needs its own vector, not new payloads.
-		var materializedVersions map[ids.ObjectAddress][]storage.RowVersion
-		if materialize && c != nil {
-			for address, shape := range c.Storage {
+		if r.materialize && r.c != nil {
+			for address, shape := range r.c.Storage {
 				if !shape.Rewritten || shape.Relation.RelationKind != catalog.MaterializedViewRelation {
 					continue
 				}
 				rows := shape.Replacement.Versions
 				preparedRows := false
-				for i := range prepared {
-					p := &prepared[i]
+				for i := range r.prepared {
+					p := &r.prepared[i]
 					if p.Store != shape.Replacement {
 						continue
 					}
@@ -413,27 +411,26 @@ func (e *Engine) publishTransaction(
 				if len(rows) == 0 {
 					continue
 				}
-				if materializedVersions == nil {
-					materializedVersions = make(map[ids.ObjectAddress][]storage.RowVersion)
+				if r.materializedVersions == nil {
+					r.materializedVersions = make(map[ids.ObjectAddress][]storage.RowVersion)
 				}
-				materializedVersions[address] = rows
+				r.materializedVersions[address] = rows
 			}
 		}
-		indexCatalog := nextCatalog
-		if indexCatalog == nil {
-			indexCatalog = current
+		r.indexCatalog = r.nextCatalog
+		if r.indexCatalog == nil {
+			r.indexCatalog = r.current
 		}
-		var indexRoots map[ids.ObjectAddress]*storage.IndexRoot
-		if len(indexPredecessors) != 0 || c != nil {
-			buildStores := indexStores
+		if len(r.indexPredecessors) != 0 || r.c != nil {
+			buildStores := r.indexStores
 			var rebuildIndexes map[ids.ObjectAddress]bool
-			if c != nil && len(c.Storage) > 0 {
-				buildStores = make(map[ids.ObjectAddress]*storage.Relation, len(indexStores))
-				for a, store := range indexStores {
+			if r.c != nil && len(r.c.Storage) > 0 {
+				buildStores = make(map[ids.ObjectAddress]*storage.Relation, len(r.indexStores))
+				for a, store := range r.indexStores {
 					buildStores[a] = store
 				}
-				rebuildIndexes = make(map[ids.ObjectAddress]bool, len(c.Storage))
-				for a, shape := range c.Storage {
+				rebuildIndexes = make(map[ids.ObjectAddress]bool, len(r.c.Storage))
+				for a, shape := range r.c.Storage {
 					buildStores[a] = shape.Replacement
 					rebuildIndexes[a] = true
 				}
@@ -441,13 +438,13 @@ func (e *Engine) publishTransaction(
 			var indexErr error
 			var rebuildIntents map[ids.ObjectAddress]*catalog.Relation
 			var indexCandidates map[ids.ObjectAddress]index.RootCandidate
-			if c != nil {
-				rebuildIntents = index.JournalIndexesOrZero(c).Rebuilds
-				indexCandidates = index.JournalIndexesOrZero(c).Candidates
+			if r.c != nil {
+				rebuildIntents = index.JournalIndexesOrZero(r.c).Rebuilds
+				indexCandidates = index.JournalIndexesOrZero(r.c).Candidates
 			}
 			var runtimeOwners map[ids.ObjectAddress]authorization.PrincipalRef
-			if c != nil {
-				for address, shape := range c.Storage {
+			if r.c != nil {
+				for address, shape := range r.c.Storage {
 					if shape.MaterializedConcurrent {
 						if runtimeOwners == nil {
 							runtimeOwners = make(map[ids.ObjectAddress]authorization.PrincipalRef)
@@ -456,27 +453,27 @@ func (e *Engine) publishTransaction(
 					}
 				}
 			}
-			ctx := op.Context()
-			if scope != nil {
-				ctx = scope.ActivateRuntime(scope.executionContext())
+			ctx := r.op.Context()
+			if r.scope != nil {
+				ctx = r.scope.ActivateRuntime(r.scope.executionContext())
 			} else {
 				ctx = util.ActivateExecutionPause(ctx)
 			}
-			indexRoots, indexErr = e.prepareIndexRoots(
+			r.indexRoots, indexErr = r.e.prepareIndexRoots(
 				&exec.Context{
-					EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(scope), Input: input, Output: output},
+					EvalStatement: exec.EvalStatement{Context: ctx, Host: HostOf(r.scope), Input: r.input, Output: r.output},
 					EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
 				},
-				current,
-				indexCatalog,
+				r.current,
+				r.indexCatalog,
 				buildStores,
-				indexPredecessors,
+				r.indexPredecessors,
 				rebuildIndexes,
 				rebuildIntents,
-				prepared,
-				materialize,
-				output,
-				&disclosure,
+				r.prepared,
+				r.materialize,
+				r.output,
+				&r.disclosure,
 				runtimeOwners,
 				indexCandidates,
 				index.ProgressBinding{},
@@ -484,7 +481,7 @@ func (e *Engine) publishTransaction(
 			if indexErr != nil {
 				return indexErr
 			}
-			for _, root := range indexRoots {
+			for _, root := range r.indexRoots {
 				if root != nil && root.Gin != nil {
 					if err := util.ExecutionCheckpoint(ctx, "gin.publication.prepared"); err != nil {
 						return err
@@ -494,43 +491,43 @@ func (e *Engine) publishTransaction(
 			}
 		}
 	publicationFence:
-		sess := op.Session
-		e.Mu.Lock()
-		if scope != nil {
-			if err := scope.validateSepgsqlObservations(e.Catalog.State); err != nil {
-				e.Mu.Unlock()
+		sess := r.op.Session
+		r.e.Mu.Lock()
+		if r.scope != nil {
+			if err := r.scope.validateSepgsqlObservations(r.e.Catalog.State); err != nil {
+				r.e.Mu.Unlock()
 				return err
 			}
 		}
-		if scope != nil {
-			if err := scope.validateInheritanceRelationshipsLocked(e); err != nil {
-				e.Mu.Unlock()
+		if r.scope != nil {
+			if err := r.scope.validateInheritanceRelationshipsLocked(r.e); err != nil {
+				r.e.Mu.Unlock()
 				return err
 			}
 		}
 		sess.Mu.Lock()
-		err = PublishOperationLocked(e, op)
-		if err == nil && ref.Epoch() != e.Catalog.State.Epoch() {
+		err = PublishOperationLocked(r.e, r.op)
+		if err == nil && r.ref.Epoch() != r.e.Catalog.State.Epoch() {
 			err = ids.ErrCatalogReplaced
 		}
 		if err == nil &&
-			publishGinRevision(ref, phase) == ginRevision &&
-			c != nil &&
-			!index.RoutineSourcesMatch(index.JournalIndexesOrZero(c).Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
+			publishGinRevision(r.ref, r.phase) == r.ginRevision &&
+			r.c != nil &&
+			!index.RoutineSourcesMatch(index.JournalIndexesOrZero(r.c).Candidates, r.e.Catalog.Current(), r.e.Storage.IndexRoots, r.e.Storage.Relations) {
 			err = catalog.Conflict{}
 		}
-		if err == nil && e.Visibility.CommitSeq() == ids.CommitSeq(^uint64(0)) {
+		if err == nil && r.e.Visibility.CommitSeq() == ids.CommitSeq(^uint64(0)) {
 			err = errors.New("stuntgres: commit sequence exhausted")
 		}
-		changed := publishGinRevision(ref, phase) != ginRevision ||
-			e.RoleStore.Published != currentRoles ||
-			!e.notificationPublishUnchangedLocked(notifications) ||
-			e.Catalog.State != current ||
-			c != nil && e.Visibility.CommitSeq() != frontier ||
-			!index.StoresUnchanged(e.Storage.Relations, indexStores, current, indexCatalog, indexRoots, indexPredecessors)
+		changed := publishGinRevision(r.ref, r.phase) != r.ginRevision ||
+			r.e.RoleStore.Published != r.currentRoles ||
+			!r.e.notificationPublishUnchangedLocked(r.notifications) ||
+			r.e.Catalog.State != r.current ||
+			r.c != nil && r.e.Visibility.CommitSeq() != r.frontier ||
+			!index.StoresUnchanged(r.e.Storage.Relations, r.indexStores, r.current, r.indexCatalog, r.indexRoots, r.indexPredecessors)
 		if err == nil {
-			for _, p := range prepared {
-				if e.Storage.Relations[p.Address] != p.Original ||
+			for _, p := range r.prepared {
+				if r.e.Storage.Relations[p.Address] != p.Original ||
 					p.Store.Generation != p.Generation ||
 					p.Store.Ends != p.Ends ||
 					p.Store.Retained != p.Retained ||
@@ -539,9 +536,9 @@ func (e *Engine) publishTransaction(
 					changed = true
 					break
 				}
-				current, ok := e.Catalog.State.Relation(p.Address)
+				current, ok := r.e.Catalog.State.Relation(p.Address)
 				if p.OriginalRelation == nil {
-					if e.Catalog.State.Get(p.Address) != nil {
+					if r.e.Catalog.State.Get(p.Address) != nil {
 						err = ids.ErrCatalogReplaced
 						break
 					}
@@ -555,121 +552,125 @@ func (e *Engine) publishTransaction(
 				}
 			}
 		}
-		if err == nil && !changed && c != nil {
-			err = e.CatalogPreflightLocked(c)
-			if err == nil && materialize {
-				err = e.catalogVisibilityPreflightLocked(c)
+		if err == nil && !changed && r.c != nil {
+			err = r.e.CatalogPreflightLocked(r.c)
+			if err == nil && r.materialize {
+				err = r.e.catalogVisibilityPreflightLocked(r.c)
 			}
 			if err == nil {
-				err = e.roleRetirementPreflightLocked(c, nextCatalog)
+				err = r.e.roleRetirementPreflightLocked(r.c, r.nextCatalog)
 			}
 		}
 		if err == nil {
-			err = e.catalogAuthorityPreflightLocked(authority, c)
+			err = r.e.catalogAuthorityPreflightLocked(r.authority, r.c)
 		}
 		if err == nil {
-			err = e.twoPhasePublishPreflightLocked(op, phase)
+			err = r.e.twoPhasePublishPreflightLocked(r.op, r.phase)
 		}
-		if err == nil && op.DiscardRoleResetPending() {
-			err = session.ValidateRoleResetLocked(op.Session.Authorization, op.DiscardRoleReset, e.RoleStore.PublishedRead(&e.Catalog.Owner, e.Catalog.Current()))
+		if err == nil && r.op.DiscardRoleResetPending() {
+			err = session.ValidateRoleResetLocked(
+				r.op.Session.Authorization,
+				r.op.DiscardRoleReset,
+				r.e.RoleStore.PublishedRead(&r.e.Catalog.Owner, r.e.Catalog.Current()),
+			)
 		}
-		if err == nil && mergedRoles {
-			c.Roles.Revision, err = e.RoleStore.RevisionCandidateLocked()
+		if err == nil && r.mergedRoles {
+			r.c.Roles.Revision, err = r.e.RoleStore.RevisionCandidateLocked()
 		}
 		if err != nil {
 			sess.Mu.Unlock()
-			e.Mu.Unlock()
+			r.e.Mu.Unlock()
 			return err
 		}
 		if changed {
 			sess.Mu.Unlock()
-			e.Mu.Unlock()
-			if remoteSettled {
+			r.e.Mu.Unlock()
+			if r.remoteSettled {
 				return catalog.Conflict{}
 			}
 			continue
 		}
-		nextRevision := e.Catalog.NextRevision()
-		if c != nil && materialize {
-			nextRevision = catalog.RevisionFrontier(nextRevision, maps.All(c.Descriptors))
+		nextRevision := r.e.Catalog.NextRevision()
+		if r.c != nil && r.materialize {
+			nextRevision = catalog.RevisionFrontier(nextRevision, maps.All(r.c.Descriptors))
 		}
-		if err := e.Visibility.SerializablePrecommitLocked(ref); err != nil {
+		if err := r.e.Visibility.SerializablePrecommitLocked(r.ref); err != nil {
 			sess.Mu.Unlock()
-			e.Mu.Unlock()
+			r.e.Mu.Unlock()
 			return err
 		}
-		if err := notificationPublishError(notifications); err != nil {
+		if err := notificationPublishError(r.notifications); err != nil {
 			sess.Mu.Unlock()
-			e.Mu.Unlock()
+			r.e.Mu.Unlock()
 			return err
 		}
-		if phase != nil && phase.Preparing {
-			phase.Entry.Writes, phase.Entry.Deletes, phase.Entry.Catalog = writes, deletes, sourceCatalog
-			phase.Entry.GinRevision = ginRevision
-			e.installTwoPhaseLocked(phase)
+		if r.phase != nil && r.phase.Preparing {
+			r.phase.Entry.Writes, r.phase.Entry.Deletes, r.phase.Entry.Catalog = r.writes, r.deletes, r.sourceCatalog
+			r.phase.Entry.GinRevision = r.ginRevision
+			r.e.installTwoPhaseLocked(r.phase)
 			sess.Mu.Unlock()
-			e.Mu.Unlock()
+			r.e.Mu.Unlock()
 			return nil
 		}
-		if phase == nil && !remoteSettled && foreignPending(session.TxOwnerOf(ref)) {
+		if r.phase == nil && !r.remoteSettled && foreignPending(session.TxOwnerOf(r.ref)) {
 			sess.Mu.Unlock()
-			e.Mu.Unlock()
-			if scope != nil {
-				if err := scope.finishForeignStatements(nil); err != nil {
+			r.e.Mu.Unlock()
+			if r.scope != nil {
+				if err := r.scope.finishForeignStatements(nil); err != nil {
 					return err
 				}
 			}
-			if err := commitForeign(session.TxOwnerOf(ref), op.Context(), ref); err != nil {
+			if err := commitForeign(session.TxOwnerOf(r.ref), r.op.Context(), r.ref); err != nil {
 				return err
 			}
-			remoteSettled = true
+			r.remoteSettled = true
 			goto publicationFence
 		}
-		rolePublication, err := e.journalRolePublishLocked(c, true)
+		rolePublication, err := r.e.journalRolePublishLocked(r.c, true)
 		if err != nil {
 			sess.Mu.Unlock()
-			e.Mu.Unlock()
+			r.e.Mu.Unlock()
 			return err
 		}
-		if c != nil {
-			nextCatalog, err = e.prepareReplacementLocatorsLocked(nextCatalog, nextStorage, func(address ids.ObjectAddress) bool {
-				return c.Storage[address].Rewritten
+		if r.c != nil {
+			r.nextCatalog, err = r.e.prepareReplacementLocatorsLocked(r.nextCatalog, r.nextStorage, func(address ids.ObjectAddress) bool {
+				return r.c.Storage[address].Rewritten
 			})
 			if err != nil {
 				sess.Mu.Unlock()
-				e.Mu.Unlock()
+				r.e.Mu.Unlock()
 				return err
 			}
 		}
 		var databasePublication DatabasePublish
-		if c != nil {
-			databasePublication, err = e.PrepareDatabasePublishLocked(nextCatalog)
+		if r.c != nil {
+			databasePublication, err = r.e.PrepareDatabasePublishLocked(r.nextCatalog)
 			if err != nil {
 				sess.Mu.Unlock()
-				e.Mu.Unlock()
+				r.e.Mu.Unlock()
 				return err
 			}
 		}
 		var relationMetadata map[ids.ObjectAddress]*storage.RelationMetadata
-		if c != nil {
-			relationMetadata = e.prepareRelationMetadataLocked(nextCatalog, c)
+		if r.c != nil {
+			relationMetadata = r.e.prepareRelationMetadataLocked(r.nextCatalog, r.c)
 		}
-		for _, p := range prepared {
+		for _, p := range r.prepared {
 			if p.NextHeaders != p.Headers {
 				for _, ended := range p.Ended {
 					header := p.NextHeaders.Header(ended.Version)
 					if header.RepairStamp != ended.RepairStamp {
 						continue
 					}
-					header.End = e.Visibility.CommitSeq() + 1
+					header.End = r.e.Visibility.CommitSeq() + 1
 					p.NextHeaders.Versions = p.NextHeaders.Versions.Set(ended.Version, header)
 				}
 			}
 		}
 		// No callback, allocation or failure remains after this point.
-		e.installNotificationPublishLocked(notifications)
-		if c != nil {
-			for _, shape := range c.Storage {
+		r.e.installNotificationPublishLocked(r.notifications)
+		if r.c != nil {
+			for _, shape := range r.c.Storage {
 				if shape.Original != nil {
 					scanned, tuples := shape.Replacement.Maintenance.Scanned, shape.Replacement.Maintenance.Tuples
 					shape.Replacement.Maintenance = shape.Original.Maintenance
@@ -696,11 +697,11 @@ func (e *Engine) publishTransaction(
 				}
 			}
 		}
-		for _, p := range prepared {
+		for _, p := range r.prepared {
 			p.Store.Headers = p.NextHeaders
 			for prior := p.NextRetained; prior != p.Retained; prior = prior.Next {
-				prior.End = e.Visibility.CommitSeq() + 1
-				prior.EndFullXID = e.Visibility.FullXIDLocked(ref)
+				prior.End = r.e.Visibility.CommitSeq() + 1
+				prior.EndFullXID = r.e.Visibility.FullXIDLocked(r.ref)
 				if prior.Version.Born == 0 && !prior.Version.ForcedFrozen {
 					prior.Version.Born = prior.End
 					prior.Version.InsertFullXID = prior.EndFullXID
@@ -721,8 +722,8 @@ func (e *Engine) publishTransaction(
 				if p.SingleSlot >= 0 {
 					slot = p.SingleSlot
 				}
-				if ginInsert != nil {
-					ginInsert.record(ref, p.Address, p.Store, row.Row, row.Version, row.Base == 0)
+				if r.ginInsert != nil {
+					r.ginInsert.record(r.ref, p.Address, p.Store, row.Row, row.Version, row.Base == 0)
 				}
 				if row.Base == 0 {
 					p.Store.Maintenance.Inserts++
@@ -732,8 +733,8 @@ func (e *Engine) publishTransaction(
 					p.Store.Maintenance.Updates++
 				}
 				p.Store.Maintenance.Modifications++
-				row.Born, row.Base = e.Visibility.CommitSeq()+1, 0
-				row.InsertFullXID = e.Visibility.FullXIDLocked(ref)
+				row.Born, row.Base = r.e.Visibility.CommitSeq()+1, 0
+				row.InsertFullXID = r.e.Visibility.FullXIDLocked(r.ref)
 				p.Store.Maintenance.RecordBirth(row.InsertFullXID)
 				row.Frozen, row.ImportFrozen = false, false
 				row.IndexAdmission = nil
@@ -756,39 +757,39 @@ func (e *Engine) publishTransaction(
 					p.Store.Maintenance.Dead++
 					p.NextEnds.Set(
 						id,
-						storage.RowEnd{Row: id, Version: candidate.Version, End: e.Visibility.CommitSeq() + 1, EndFullXID: candidate.EndFullXID, Moved: candidate.Moved},
+						storage.RowEnd{Row: id, Version: candidate.Version, End: r.e.Visibility.CommitSeq() + 1, EndFullXID: candidate.EndFullXID, Moved: candidate.Moved},
 					)
 				}
 			}
 			p.Store.Ends = p.NextEnds
 			p.Store.Versions = p.Next
 			p.Store.Generation++
-			e.Visibility.InitializeMaintenanceLocked(p.Store)
+			r.e.Visibility.InitializeMaintenanceLocked(p.Store)
 		}
-		if c != nil {
-			for address, shape := range c.Storage {
+		if r.c != nil {
+			for address, shape := range r.c.Storage {
 				if shape.Truncated && shape.Original != nil {
 					shape.Replacement.RetainedOrigin = shape.Original.RetainedOrigin
 					if shape.Replacement.RetainedOrigin == 0 {
-						shape.Replacement.RetainedOrigin = current.MustRelation(address).EffectiveStorageLocator(e.Catalog.Current())
+						shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
 					}
-					shape.Replacement.TruncateBoundary = e.Visibility.CommitSeq() + 1
+					shape.Replacement.TruncateBoundary = r.e.Visibility.CommitSeq() + 1
 					shape.Original.TruncateLineage = shape.Replacement.TruncateLineage
 				}
-				if token := materializedTokens[address]; token != nil {
+				if token := r.materializedTokens[address]; token != nil {
 					shape.Replacement.RetainedOrigin = shape.Original.RetainedOrigin
 					if shape.Replacement.RetainedOrigin == 0 {
-						shape.Replacement.RetainedOrigin = current.MustRelation(address).EffectiveStorageLocator(e.Catalog.Current())
+						shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
 					}
 					shape.Replacement.TruncateBoundary = shape.Original.TruncateBoundary
 					shape.Original.MaterializedLineage = token
 					shape.Replacement.MaterializedLineage = token
 				}
 				if shape.Rewritten && shape.Relation.RelationKind == catalog.MaterializedViewRelation {
-					shape.Replacement.Versions = materializedVersions[address]
+					shape.Replacement.Versions = r.materializedVersions[address]
 					for i := range shape.Replacement.Versions {
-						shape.Replacement.Versions[i].Born = e.Visibility.CommitSeq() + 1
-						shape.Replacement.Versions[i].InsertFullXID = e.Visibility.FullXIDLocked(ref)
+						shape.Replacement.Versions[i].Born = r.e.Visibility.CommitSeq() + 1
+						shape.Replacement.Versions[i].InsertFullXID = r.e.Visibility.FullXIDLocked(r.ref)
 						shape.Replacement.Maintenance.RecordBirth(shape.Replacement.Versions[i].InsertFullXID)
 						shape.Replacement.Versions[i].Frozen = false
 						shape.Replacement.Versions[i].ImportFrozen = false
@@ -800,48 +801,48 @@ func (e *Engine) publishTransaction(
 					shape.Replacement.Maintenance.Live = n
 				}
 				if shape.Relation.RelationKind.Stored() {
-					e.Visibility.InitializeMaintenanceLocked(shape.Replacement)
+					r.e.Visibility.InitializeMaintenanceLocked(shape.Replacement)
 				}
 			}
-			e.Storage.ReplaceSequencesLocked(nextSequences)
-			if cleanup := e.installCatalogLocked(
+			r.e.Storage.ReplaceSequencesLocked(r.nextSequences)
+			if cleanup := r.e.installCatalogLocked(
 				catalogInstall{
-					next:      nextCatalog,
-					relations: nextStorage,
+					next:      r.nextCatalog,
+					relations: r.nextStorage,
 					metadata:  relationMetadata,
 					database:  databasePublication,
-					postgres:  postgresFDWJournalChanged(e.Catalog.Read(current), e.Catalog.Read(nextCatalog), c),
+					postgres:  postgresFDWJournalChanged(r.e.Catalog.Read(r.current), r.e.Catalog.Read(r.nextCatalog), r.c),
 					locked:    sess,
 				},
 			); cleanup != nil {
-				postgresCleanup = cleanup
+				r.postgresCleanup = cleanup
 			}
-			e.Catalog.InstallRevisionFrontierLocked(nextRevision)
-			if c.Roles != nil {
-				e.RoleStore.PublishLocked(rolePublication)
-				e.RoleStore.AdvanceRevisionFrontierLocked(rolePublication.Revision)
+			r.e.Catalog.InstallRevisionFrontierLocked(nextRevision)
+			if r.c.Roles != nil {
+				r.e.RoleStore.PublishLocked(rolePublication)
+				r.e.RoleStore.AdvanceRevisionFrontierLocked(rolePublication.Revision)
 			}
-			for a, d := range c.Descriptors {
+			for a, d := range r.c.Descriptors {
 				if ns, ok := d.(*catalog.Namespace); ok && !ns.TemporaryToast && ns.Temporary == sess.SessionToken {
 					sess.TemporaryNamespace = a
 				}
 			}
 		}
-		index.PreserveUnchangedIndexRoots(indexRoots, indexPredecessors, e.Storage.IndexRoots)
-		e.Storage.ReplaceIndexRootsLocked(indexRoots)
-		publishTransactionStats(e, sess, ref, phase, scope)
-		e.Visibility.AdvanceCommitSeqLocked()
-		commit, _ := e.recordOriginCommitLocked(ref, op.Session)
-		e.recordLogicalCommitLocked(commit, phase, changes, c)
-		e.Visibility.SerializableCommittedLocked(ref, e.Visibility.CommitSeq())
-		e.finishTwoPhaseLocked(phase)
-		op.FinishDiscardRoleResetLocked()
+		index.PreserveUnchangedIndexRoots(r.indexRoots, r.indexPredecessors, r.e.Storage.IndexRoots)
+		r.e.Storage.ReplaceIndexRootsLocked(r.indexRoots)
+		publishTransactionStats(r.e, sess, r.ref, r.phase, r.scope)
+		r.e.Visibility.AdvanceCommitSeqLocked()
+		commit, _ := r.e.recordOriginCommitLocked(r.ref, r.op.Session)
+		r.e.recordLogicalCommitLocked(commit, r.phase, r.changes, r.c)
+		r.e.Visibility.SerializableCommittedLocked(r.ref, r.e.Visibility.CommitSeq())
+		r.e.finishTwoPhaseLocked(r.phase)
+		r.op.FinishDiscardRoleResetLocked()
 		sess.Mu.Unlock()
-		e.Mu.Unlock()
-		if scope != nil && len(postgresCleanup) != 0 {
-			scope.ReleaseReplacementRead()
+		r.e.Mu.Unlock()
+		if r.scope != nil && len(r.postgresCleanup) != 0 {
+			r.scope.ReleaseReplacementRead()
 		}
-		return closePostgresCleanup(postgresCleanup)
+		return closePostgresCleanup(r.postgresCleanup)
 	}
 }
 
