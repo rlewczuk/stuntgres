@@ -92,53 +92,7 @@ func (e *Engine) executeBoundCommandAndUnlock(
 			return Result{}, err
 		}
 	}
-	if creation, ok := stmt.(*parser.CreateQueryTable); ok {
-		if err = checkQueryTableOnCommit(creation, creationDescriptor); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-	}
-	if prepared == nil {
-		scope.stmtStats.statementStatsPlanBuilt()
-	}
-	// Preserve effect-free planning errors before catalog mutation admission,
-	// using refreshed role authority before table/source access or row effects.
-	if analyze.GuardedCatalogRelation(b.Relation) {
-		switch stmt.(type) {
-		case *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
-			err := dml.GuardedCatalogMutationError(auth.View, b.Relation, false)
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-	}
-	switch stmt.(type) {
-	case *parser.Insert, *parser.Update, *parser.Delete:
-		if b.ViewWrite == nil && b.Relation.RelationKind != catalog.MaterializedViewRelation && b.Relation.RelationKind != catalog.ForeignRelation {
-			if err := analyze.TableKindError(b.Relation, "change"); err != nil {
-				e.Mu.Unlock()
-				return Result{}, err
-			}
-		}
-	}
-	// Released MERGE checks read-only after analysis/planning conversions, but
-	// before executor column/source ACLs. Other statements keep their ordering.
-	if b.Merge != nil && scope.Op.EffectiveReadOnly() && !temporaryDataTarget(auth, &b, stmt) {
-		e.Mu.Unlock()
-		tag := "MERGE"
-		if prepared != nil && prepared.primaryTag != "" {
-			tag = prepared.primaryTag
-		}
-		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
-	}
-	if err = admitBindingRelations(auth, b); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	if err = view.CheckRowSecurityBinding(scope.RowSecurity, auth.View, b); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	if err = analyze.CheckBinding(auth, b, stmt); err != nil {
+	if err = e.admitLogicalBindingLocked(scope, stmt, b, auth, creationDescriptor, prepared); err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
@@ -159,6 +113,119 @@ func (e *Engine) executeBoundCommandAndUnlock(
 	}
 	scope.FoldCaptures = foldCaptures
 	b = view.PhysicalBinding(b)
+	err = e.admitTargetWriteLocked(scope, stmt, b, auth, prepared)
+	if err == nil {
+		err = e.captureCommandSnapshotsLocked(scope, stmt, &b, queryRoot)
+	}
+	if err == nil {
+		err = admitForeignWriteLocked(op, stmt, b, auth)
+	}
+	if err == nil {
+		// Whole-query metadata admission precedes source capture. Supply its
+		// already-preflighted occurrence proof here, not only at materialization.
+		previousKeep := scope.catalogKeep
+		scope.catalogKeep = &catalogrt.KeepQuery{Root: queryRoot, Leaves: b.QuerySources, Parameters: canonical}
+		err = e.configureRowSecurityRelock(scope, b, stmt)
+		scope.catalogKeep = previousKeep
+	}
+	if err != nil {
+		e.Mu.Unlock()
+		return Result{}, err
+	}
+	// Static operator planning belongs to preparation, never to a later row,
+	// derived provider, or runtime conditional invocation.
+	evaluation.PlanStaticOperators = false
+	evaluation.SpecializeRuleParameters = false
+	if scope.authority != nil {
+		// Preparation owns this command's source admission slot. Publish the
+		// same parameter-demand policy used by preflight before any source
+		// evaluator is reconstructed or retained by a portal.
+		scope.authority.PreserveParameterDemand = evaluation.PreserveParameterDemand
+		scope.authority.RoutineInitialization = evaluation.RoutineInitialization
+		scope.authority.RoutineCatalog = evaluation.Catalog
+	}
+	execution.evaluation, execution.queryRoot, execution.expressions = evaluation, queryRoot, expressions
+	if prepared != nil {
+		execution.primaryTag = prepared.primaryTag
+		*prepared = execution
+		e.Mu.Unlock()
+		return Result{}, nil
+	}
+	return e.executePreparedCommandAndUnlock(scope, stmt, &execution, canonical, creationStage, creationDescriptor, nil, nil)
+}
+
+// admitLogicalBindingLocked runs the checks of the original logical binding
+// before its physical lowering: the ON COMMIT action of CREATE TABLE AS, the
+// guarded catalog relation, the target's table kind, MERGE in a read-only
+// transaction, the restricted relations, row security and the ACLs.
+func (e *Engine) admitLogicalBindingLocked(
+	scope *StatementScope,
+	stmt parser.Statement,
+	b analyze.Binding,
+	auth AuthorizationView,
+	creationDescriptor *catalog.Relation,
+	prepared *preparedCommandExecution,
+) error {
+	var err error
+	if creation, ok := stmt.(*parser.CreateQueryTable); ok {
+		if err = checkQueryTableOnCommit(creation, creationDescriptor); err != nil {
+			return err
+		}
+	}
+	if prepared == nil {
+		scope.stmtStats.statementStatsPlanBuilt()
+	}
+	// Preserve effect-free planning errors before catalog mutation admission,
+	// using refreshed role authority before table/source access or row effects.
+	if analyze.GuardedCatalogRelation(b.Relation) {
+		switch stmt.(type) {
+		case *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
+			err := dml.GuardedCatalogMutationError(auth.View, b.Relation, false)
+			return err
+		}
+	}
+	switch stmt.(type) {
+	case *parser.Insert, *parser.Update, *parser.Delete:
+		if b.ViewWrite == nil && b.Relation.RelationKind != catalog.MaterializedViewRelation && b.Relation.RelationKind != catalog.ForeignRelation {
+			if err := analyze.TableKindError(b.Relation, "change"); err != nil {
+				return err
+			}
+		}
+	}
+	// Released MERGE checks read-only after analysis/planning conversions, but
+	// before executor column/source ACLs. Other statements keep their ordering.
+	if b.Merge != nil && scope.Op.EffectiveReadOnly() && !temporaryDataTarget(auth, &b, stmt) {
+		tag := "MERGE"
+		if prepared != nil && prepared.primaryTag != "" {
+			tag = prepared.primaryTag
+		}
+		return sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
+	}
+	if err = admitBindingRelations(auth, b); err != nil {
+		return err
+	}
+	if err = view.CheckRowSecurityBinding(scope.RowSecurity, auth.View, b); err != nil {
+		return err
+	}
+	if err = analyze.CheckBinding(auth, b, stmt); err != nil {
+		return err
+	}
+	return nil
+}
+
+// admitTargetWriteLocked runs the write admission of the physical target:
+// publication (replica identity), the partition extension boundary, the
+// read-only transaction (including row-marked SELECT), materialized views and
+// temporary storage of another session.
+func (e *Engine) admitTargetWriteLocked(
+	scope *StatementScope,
+	stmt parser.Statement,
+	b analyze.Binding,
+	auth AuthorizationView,
+	prepared *preparedCommandExecution,
+) error {
+	op := scope.Op
+	var err error
 	if actions := publicationActions(stmt); b.Relation != nil && (actions.Update || actions.Delete) {
 		read := partition.CaptureCatalog(auth.Catalog, scope.PartitionRelations, scope.PendingDetachSnapshot())
 		// Locked-relation validation already admitted compatible metadata
@@ -166,17 +233,14 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		// changing the original binding's row layout or retained authority.
 		target, ok := read.Relation(b.Relation.Address())
 		if !ok {
-			e.Mu.Unlock()
-			return Result{}, ids.ErrCatalogReplaced
+			return ids.ErrCatalogReplaced
 		}
 		if err := CheckPublicationAdmission(read, target, stmt); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return err
 		}
 	}
 	if err = partition.WriteExtensionBoundary(stmt, b.Relation); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return err
 	}
 	tag := session.StatementTraits(stmt).ModifyingTag()
 	if prepared != nil && prepared.primaryTag != "" {
@@ -203,38 +267,41 @@ func (e *Engine) executeBoundCommandAndUnlock(
 	if selecting && tag == "" && scope.Op.EffectiveReadOnly() && b.Query != nil {
 		mode, modeErr := view.FirstQueryRowMode(e.PrivateCatalogLocked(scope.PendingCatalog()), b.Query.Root, b.QuerySources)
 		if modeErr != nil {
-			e.Mu.Unlock()
-			return Result{}, modeErr
+			return modeErr
 		}
 		if mode != 0 {
 			tag = "SELECT"
 		}
 	}
 	if scope.Op.EffectiveReadOnly() && tag != "" && !temporaryDataTarget(auth, &b, stmt) {
-		e.Mu.Unlock()
-		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
+		return sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
 	}
 	if b.Relation != nil && b.Relation.RelationKind == catalog.MaterializedViewRelation {
 		switch stmt.(type) {
 		case *parser.Insert, *parser.Update, *parser.Delete:
-			e.Mu.Unlock()
-			return Result{}, analyze.TableKindError(b.Relation, "change")
+			return analyze.TableKindError(b.Relation, "change")
 		}
 	}
 	switch stmt.(type) {
 	case *parser.Insert, *parser.Update, *parser.Delete, *parser.Merge:
 		if err := access.CheckTemporaryStorageAccess(auth.Catalog, b.Relation, op.Session.SessionToken); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return err
 		}
 	}
+	return nil
+}
+
+// captureCommandSnapshotsLocked initializes the query locks of the command's
+// sources, installs its export demand and captures the visibility, check and
+// comment snapshots it reads.
+func (e *Engine) captureCommandSnapshotsLocked(scope *StatementScope, stmt parser.Statement, b *analyze.Binding, queryRoot plan.Node) error {
+	var err error
 	if b.Query != nil || b.SubqueryDemand || len(b.QuerySources) != 0 {
 		if err = e.initializeQueryLocksLocked(scope, queryRoot, b.QuerySources); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return err
 		}
 	}
-	scope.installExportDemandFor(&b, stmt)
+	scope.installExportDemandFor(b, stmt)
 	scope.Inquiry.visibilityDemand = scope.Inquiry.visibilityDemand || b.VisibilitySnapshot
 	if b.Query != nil {
 		scope.Inquiry.visibilityDemand = scope.Inquiry.visibilityDemand || b.Query.VisibilitySnapshot
@@ -249,15 +316,20 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		err = e.CaptureCheckVisibilitySnapshotLocked(scope, b.Relation)
 	}
 	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return err
 	}
 	if b.Prepared.RegclassConcat && b.Query == nil {
 		if err = e.CaptureCommentSnapshotLocked(scope); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			return err
 		}
 	}
+	return nil
+}
+
+// admitForeignWriteLocked runs the admission of a write to a foreign table:
+// Restore and ON CONFLICT are refused, then the restore effect and the
+// wrapper's modification capability are checked.
+func admitForeignWriteLocked(op *session.Operation, stmt parser.Statement, b analyze.Binding, auth AuthorizationView) error {
 	if b.Relation != nil && b.Relation.RelationKind == catalog.ForeignRelation {
 		operation, modifying := catalog.ForeignInsert, true
 		switch stmt.(type) {
@@ -267,12 +339,10 @@ func (e *Engine) executeBoundCommandAndUnlock(
 			// foreign target before capability admission or provider capture,
 			// without a second lookup or changes to ordinary diagnostics.
 			if OperationReplayOrZero(op).Ambient.InsertAuthority {
-				e.Mu.Unlock()
-				return Result{}, sqlstate.New("0A000", "restore cannot write foreign tables")
+				return sqlstate.New("0A000", "restore cannot write foreign tables")
 			}
 			if b.Insert.Conflict != nil {
-				e.Mu.Unlock()
-				return Result{}, sqlstate.New("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
+				return sqlstate.New("0A000", "ON CONFLICT on foreign tables is unsupported in embedded mode")
 			}
 		case *parser.Update:
 			operation = catalog.ForeignUpdate
@@ -283,45 +353,14 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		}
 		if modifying {
 			if err := CheckRestoreEffect(op); err != nil {
-				e.Mu.Unlock()
-				return Result{}, err
+				return err
 			}
 			if err := fdw.ModifyAdmission(auth.Catalog, b.Relation, operation, auth.RestrictedRelations()); err != nil {
-				e.Mu.Unlock()
-				return Result{}, err
+				return err
 			}
 		}
 	}
-	// Whole-query metadata admission precedes source capture. Supply its
-	// already-preflighted occurrence proof here, not only at materialization.
-	previousKeep := scope.catalogKeep
-	scope.catalogKeep = &catalogrt.KeepQuery{Root: queryRoot, Leaves: b.QuerySources, Parameters: canonical}
-	err = e.configureRowSecurityRelock(scope, b, stmt)
-	scope.catalogKeep = previousKeep
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	// Static operator planning belongs to preparation, never to a later row,
-	// derived provider, or runtime conditional invocation.
-	evaluation.PlanStaticOperators = false
-	evaluation.SpecializeRuleParameters = false
-	if scope.authority != nil {
-		// Preparation owns this command's source admission slot. Publish the
-		// same parameter-demand policy used by preflight before any source
-		// evaluator is reconstructed or retained by a portal.
-		scope.authority.PreserveParameterDemand = evaluation.PreserveParameterDemand
-		scope.authority.RoutineInitialization = evaluation.RoutineInitialization
-		scope.authority.RoutineCatalog = evaluation.Catalog
-	}
-	execution.evaluation, execution.queryRoot, execution.expressions = evaluation, queryRoot, expressions
-	if prepared != nil {
-		execution.primaryTag = prepared.primaryTag
-		*prepared = execution
-		e.Mu.Unlock()
-		return Result{}, nil
-	}
-	return e.executePreparedCommandAndUnlock(scope, stmt, &execution, canonical, creationStage, creationDescriptor, nil, nil)
+	return nil
 }
 
 // plansStaticOperators reports whether the command plans its closed immutable
