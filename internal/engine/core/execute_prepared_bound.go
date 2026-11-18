@@ -69,7 +69,6 @@ func (e *Engine) executePreparedCommandAndUnlock(
 	previousRLSCommand := scope.rlsCommand
 	scope.rlsCommand = execution
 	defer func() { scope.rlsCommand = previousRLSCommand }()
-	op := scope.Op
 	ctx := scope.executionContext()
 	b, auth := view.PhysicalBinding(execution.binding), execution.auth
 	scope.installExportDemandFor(&b, stmt)
@@ -110,44 +109,219 @@ func (e *Engine) executePreparedCommandAndUnlock(
 	}
 	switch s := stmt.(type) {
 	case *parser.Call:
-		e.Mu.Unlock()
-		evaluationContext := scope.ActivateRuntime(ctx)
-		evaluation := execution.evaluation
-		evaluation.Context = evaluationContext
-		value, err := execution.expressions[0][0].Eval(&evaluation)
-		if err != nil {
-			return Result{}, err
-		}
-		schema := analyze.RoutineCallSchema(b)
-		if len(schema) == 0 {
-			return Result{CommandTag: "CALL"}, nil
-		}
-		if value.IsNull() {
-			return Result{}, sqlstate.New("XX000", "procedure returned null record")
-		}
-		fields := make([]sqltype.Value, len(schema))
-		for i := range fields {
-			fields[i] = value.CompositeField(i)
-		}
-		result, err := anonymousResult(schema, [][]sqltype.Value{fields}, 0)
-		result.CommandTag = "CALL"
-		return result, err
+		return e.executeCallAndUnlock(scope, execution, b, ctx)
 	case *parser.Merge:
-		err := e.CaptureCheckCommentSnapshotLocked(scope, b.Relation)
-		if err == nil && b.Returning != nil {
-			err = e.CaptureCommentSnapshotLocked(scope)
-		}
+		return e.executeMergeAndUnlock(scope, b, auth, canonical, ctx)
+	case *parser.Update:
+		return e.executeUpdateAndUnlock(scope, execution, b, auth, canonical, ctx)
+	case *parser.Insert:
+		return e.executeInsertAndUnlock(scope, execution, canonical)
+	case *parser.Delete:
+		return e.executeDeleteAndUnlock(scope, b, auth, canonical)
+	case *parser.CreateQueryTable:
+		return e.executeQueryTableAndUnlock(scope, s, b, queryRoot, canonical, creationStage, creationDescriptor)
+	case *parser.DeclareCursor:
+		return e.executeDeclareCursorAndUnlock(scope, s, b, queryRoot, canonical, ctx)
+	case *parser.Select:
+		return e.executeSelectAndUnlock(scope, s, execution, b, canonical, ctx)
+	}
+	e.Mu.Unlock()
+	return Result{}, sqlstate.New("0A000", "unsupported statement")
+}
+
+// executeCallAndUnlock releases Engine.Mu and runs CALL: it evaluates the
+// procedure call and returns its output arguments as one row.
+func (e *Engine) executeCallAndUnlock(scope *StatementScope, execution *preparedCommandExecution, b analyze.Binding, ctx context.Context) (Result, error) {
+	e.Mu.Unlock()
+	evaluationContext := scope.ActivateRuntime(ctx)
+	evaluation := execution.evaluation
+	evaluation.Context = evaluationContext
+	value, err := execution.expressions[0][0].Eval(&evaluation)
+	if err != nil {
+		return Result{}, err
+	}
+	schema := analyze.RoutineCallSchema(b)
+	if len(schema) == 0 {
+		return Result{CommandTag: "CALL"}, nil
+	}
+	if value.IsNull() {
+		return Result{}, sqlstate.New("XX000", "procedure returned null record")
+	}
+	fields := make([]sqltype.Value, len(schema))
+	for i := range fields {
+		fields[i] = value.CompositeField(i)
+	}
+	result, err := anonymousResult(schema, [][]sqltype.Value{fields}, 0)
+	result.CommandTag = "CALL"
+	return result, err
+}
+
+// executeMergeAndUnlock captures the sources of MERGE, releases Engine.Mu and
+// runs it.
+func (e *Engine) executeMergeAndUnlock(
+	scope *StatementScope,
+	b analyze.Binding,
+	auth AuthorizationView,
+	canonical []sqltype.Value,
+	ctx context.Context,
+) (Result, error) {
+	target, inputs, schema, err := e.captureMergeSourcesRelock(scope, b, auth, ctx)
+	e.Mu.Unlock()
+	if err != nil {
+		return Result{}, err
+	}
+	ctx = scope.ActivateRuntime(ctx)
+	return executeMerge(ctx, scope, b, target, inputs, canonical, schema)
+}
+
+// captureMergeSourcesRelock captures the comment snapshots, the data views,
+// the target and the input sources of MERGE and the target's schema name.
+func (e *Engine) captureMergeSourcesRelock(
+	scope *StatementScope,
+	b analyze.Binding,
+	auth AuthorizationView,
+	ctx context.Context,
+) (target, inputs *exec.Source, schema string, err error) {
+	err = e.CaptureCheckCommentSnapshotLocked(scope, b.Relation)
+	if err == nil && b.Returning != nil {
+		err = e.CaptureCommentSnapshotLocked(scope)
+	}
+	if err != nil {
+		return nil, nil, "", err
+	}
+	collectAuth := auth
+	collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
+	refs, err := e.QueryTableRefsLocked(
+		collectAuth,
+		auth.State.CurrentUser,
+		b.QuerySources,
+		[]ids.ObjectRef{b.Ref},
+		scope.Op.Session.SessionToken,
+		plan.RowMark{},
+	)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	dataView, err := scope.AcquireDataViewsLocked(e, refs)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	if scope.RLS.TargetDenied {
+		target, err = view.CaptureDeniedQuerySource(dataView, b.Ref)
+	} else {
+		target, err = exec.CaptureSource(ctx, dataView, b.Ref)
+	}
+	if err != nil {
+		return nil, nil, "", err
+	}
+	e.initializeTemporarySourceLocked(scope, target)
+	e.captureReadSourcesLocked(scope, target)
+	inputs, err = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
+	if err != nil {
+		target.Close()
+		return nil, nil, "", err
+	}
+	schema = auth.Catalog.Get(b.Relation.Namespace()).Name()
+	return target, inputs, schema, nil
+}
+
+// executeUpdateAndUnlock captures the sources of UPDATE, releases Engine.Mu and
+// runs it.
+func (e *Engine) executeUpdateAndUnlock(
+	scope *StatementScope,
+	execution *preparedCommandExecution,
+	b analyze.Binding,
+	auth AuthorizationView,
+	canonical []sqltype.Value,
+	ctx context.Context,
+) (Result, error) {
+	source, from, schema, err := e.captureUpdateSourcesRelock(scope, b, auth, ctx)
+	e.Mu.Unlock()
+	if err != nil {
+		return Result{}, err
+	}
+	ctx = scope.ActivateRuntime(ctx)
+	return executeUpdate(ctx, scope, b, source, from, canonical, schema, execution.evaluation.DefaultOccurrence)
+}
+
+// captureUpdateSourcesRelock captures the partition insert state, the check and
+// comment snapshots, the data views, the target and FROM sources of UPDATE and
+// the target's schema name.
+func (e *Engine) captureUpdateSourcesRelock(
+	scope *StatementScope,
+	b analyze.Binding,
+	auth AuthorizationView,
+	ctx context.Context,
+) (source, from *exec.Source, schema string, err error) {
+	if err = scope.capturePartitionInsertLocked(e, auth, b.Relation); err != nil {
+		return nil, nil, "", err
+	}
+	err = e.CaptureCheckCommentSnapshotLocked(scope, b.Relation)
+	for _, target := range scope.InheritedTargets {
 		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
+			break
 		}
+		err = e.CaptureCheckCommentSnapshotLocked(scope, target.Relation)
+	}
+	if err == nil && b.Returning != nil {
+		err = e.CaptureCommentSnapshotLocked(scope)
+	}
+	if err != nil {
+		return nil, nil, "", err
+	}
+	var view *visibility.View
+	if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 || b.Relation.Partition != nil {
+		collectAuth := auth
+		collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
+		refs, collectErr := e.QueryTableRefsLocked(
+			collectAuth,
+			auth.State.CurrentUser,
+			b.QuerySources,
+			scope.Command.TargetRefs(b.Ref),
+			scope.Op.Session.SessionToken,
+			plan.RowMark{},
+		)
+		if collectErr != nil {
+			return nil, nil, "", collectErr
+		}
+		view, err = scope.AcquireDataViewsLocked(e, refs)
+	} else {
+		view, err = scope.acquireDataViewLocked(e, b.Ref)
+	}
+	if err != nil {
+		return nil, nil, "", err
+	}
+	source, err = scope.Command.CaptureSource(ctx, view, b)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	borrowQueryAuthority(source, scope)
+	e.initializeTemporarySourceLocked(scope, source)
+	e.captureReadSourcesLocked(scope, source)
+	if b.Update.From != nil || b.SubqueryDemand {
+		from, err = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
+		if err != nil {
+			source.Close()
+			return nil, nil, "", err
+		}
+	}
+	schema = auth.Catalog.Get(b.Relation.Namespace()).Name()
+	return source, from, schema, nil
+}
+
+// executeDeleteAndUnlock captures the data views and the USING sources of
+// DELETE, releases Engine.Mu and runs it.
+func (e *Engine) executeDeleteAndUnlock(scope *StatementScope, b analyze.Binding, auth AuthorizationView, canonical []sqltype.Value) (Result, error) {
+	var view *visibility.View
+	var viewErr error
+	if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 {
 		collectAuth := auth
 		collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
 		refs, err := e.QueryTableRefsLocked(
 			collectAuth,
 			auth.State.CurrentUser,
 			b.QuerySources,
-			[]ids.ObjectRef{b.Ref},
+			scope.Command.TargetRefs(b.Ref),
 			scope.Op.Session.SessionToken,
 			plan.RowMark{},
 		)
@@ -155,214 +329,123 @@ func (e *Engine) executePreparedCommandAndUnlock(
 			e.Mu.Unlock()
 			return Result{}, err
 		}
-		dataView, err := scope.AcquireDataViewsLocked(e, refs)
-		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		var target *exec.Source
-		if scope.RLS.TargetDenied {
-			target, err = view.CaptureDeniedQuerySource(dataView, b.Ref)
-		} else {
-			target, err = exec.CaptureSource(ctx, dataView, b.Ref)
-		}
-		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		e.initializeTemporarySourceLocked(scope, target)
-		e.captureReadSourcesLocked(scope, target)
-		inputs, err := e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
-		if err != nil {
-			target.Close()
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		schema := auth.Catalog.Get(b.Relation.Namespace()).Name()
-		e.Mu.Unlock()
-		ctx = scope.ActivateRuntime(ctx)
-		return executeMerge(ctx, scope, b, target, inputs, canonical, schema)
-	case *parser.Update:
-		if err = scope.capturePartitionInsertLocked(e, auth, b.Relation); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		err = e.CaptureCheckCommentSnapshotLocked(scope, b.Relation)
-		for _, target := range scope.InheritedTargets {
-			if err != nil {
-				break
-			}
-			err = e.CaptureCheckCommentSnapshotLocked(scope, target.Relation)
-		}
-		if err == nil && b.Returning != nil {
-			err = e.CaptureCommentSnapshotLocked(scope)
-		}
-		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		var view *visibility.View
-		if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 || b.Relation.Partition != nil {
-			collectAuth := auth
-			collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
-			refs, collectErr := e.QueryTableRefsLocked(
-				collectAuth,
-				auth.State.CurrentUser,
-				b.QuerySources,
-				scope.Command.TargetRefs(b.Ref),
-				scope.Op.Session.SessionToken,
-				plan.RowMark{},
-			)
-			if collectErr != nil {
-				e.Mu.Unlock()
-				return Result{}, collectErr
-			}
-			view, err = scope.AcquireDataViewsLocked(e, refs)
-		} else {
-			view, err = scope.acquireDataViewLocked(e, b.Ref)
-		}
-		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		source, err := scope.Command.CaptureSource(ctx, view, b)
-		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		borrowQueryAuthority(source, scope)
-		e.initializeTemporarySourceLocked(scope, source)
-		e.captureReadSourcesLocked(scope, source)
-		var from *exec.Source
-		if b.Update.From != nil || b.SubqueryDemand {
-			from, err = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
-			if err != nil {
-				source.Close()
-				e.Mu.Unlock()
-				return Result{}, err
-			}
-		}
-		schema := auth.Catalog.Get(b.Relation.Namespace()).Name()
-		e.Mu.Unlock()
-		ctx = scope.ActivateRuntime(ctx)
-		return executeUpdate(ctx, scope, b, source, from, canonical, schema, execution.evaluation.DefaultOccurrence)
-	case *parser.Insert:
-		return e.executeInsertAndUnlock(scope, execution, canonical)
-	case *parser.Delete:
-		var view *visibility.View
-		var viewErr error
-		if len(b.QuerySources) != 0 || len(scope.InheritedTargets) != 0 {
-			collectAuth := auth
-			collectAuth.Recapture(scope.inheritanceRead(auth.Catalog))
-			refs, err := e.QueryTableRefsLocked(
-				collectAuth,
-				auth.State.CurrentUser,
-				b.QuerySources,
-				scope.Command.TargetRefs(b.Ref),
-				scope.Op.Session.SessionToken,
-				plan.RowMark{},
-			)
-			if err != nil {
-				e.Mu.Unlock()
-				return Result{}, err
-			}
-			view, viewErr = scope.AcquireDataViewsLocked(e, refs)
-		} else {
-			view, viewErr = scope.acquireDataViewLocked(e, b.Ref)
-		}
-		var inputs *exec.Source
-		if viewErr == nil && (b.Delete.Using != nil || b.SubqueryDemand) {
-			inputs, viewErr = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
-		} else if viewErr == nil && b.Returning != nil {
-			viewErr = e.CaptureCommentSnapshotLocked(scope)
-		}
-		e.Mu.Unlock()
-		if viewErr != nil {
-			view.Release()
-			return Result{}, viewErr
-		}
-		return executeDelete(scope, b, view, inputs, canonical)
-	case *parser.CreateQueryTable:
-		return e.executeQueryTableAndUnlock(scope, s, b, queryRoot, canonical, creationStage, creationDescriptor)
-	case *parser.DeclareCursor:
-		// Even an unlocked cursor retains physical lineage through derived/view
-		// projections. Zero-mode entries capture identity, never row grants.
-		if scope.QueryLockContext == nil {
-			scope.QueryLockContext = &exec.LockContext{IdentityOnly: true}
-		}
-		source, sourceErr := e.captureSelectSourcesRelock(scope, queryRoot, b.QuerySources, canonical, s.Query.From == nil && s.Query.Values == nil)
-		e.Mu.Unlock()
-		ctx = scope.ActivateRuntime(ctx)
-		if sourceErr != nil {
-			return Result{}, sourceErr
-		}
-		if err := exec.SelectQuerySources(ctx, source); err != nil {
-			source.Close()
-			return Result{}, err
-		}
-		return scope.installSQLCursor(s, queryRoot, source, canonical)
-	case *parser.Select:
-		if scope.sqlRoutine.cursor != nil && scope.QueryLockContext == nil {
-			scope.QueryLockContext = &exec.LockContext{IdentityOnly: true}
-		}
-		source, sourceErr := e.captureSelectSourcesRelock(scope, queryRoot, b.QuerySources, canonical, s.From == nil && s.Values == nil)
-		e.Mu.Unlock()
-		ctx = scope.ActivateRuntime(ctx)
-		if sourceErr != nil {
-			return Result{}, sourceErr
-		}
-		if err := exec.SelectQuerySources(ctx, source); err != nil {
-			source.Close()
-			return Result{}, err
-		}
-		if cursor := scope.sqlRoutine.cursor; cursor != nil {
-			scroll := cursor.Scroll == parser.CursorScrollEnabled
-			if source.Locks.RowMarked() {
-				if scroll {
-					source.Close()
-					err := sqlstate.New("0A000", "DECLARE SCROLL CURSOR ... FOR UPDATE/SHARE is not supported")
-					err.Detail = "Scrollable cursors must be READ ONLY."
-					return Result{}, err
-				}
-			} else if cursor.Scroll == parser.CursorScrollDefault {
-				scroll = exec.SupportsBackwardCursor(queryRoot, source)
-			}
-			installed, name, err := scope.installCursor(cursor, scope.sqlRoutine.cursorName, queryRoot, source, canonical, scroll)
-			scope.sqlRoutine.openedCursor, scope.sqlRoutine.openedCursorName = installed, name
-			return Result{}, err
-		}
-		source = view.FreezeWriteSources(source, b.QuerySources, scope.authority, HostOf(scope))
-		if scope.protocolOrZero().bind != nil && scope.explain == nil {
-			bind := scope.protocolOrZero().bind
-			bind.autoExplainBinding = execution.binding
-			bind.autoExplainBinding.Expressions = execution.expressions
-			bind.autoExp.statement = stmt
-			return scope.installProtocolProducer(queryRoot, source, canonical)
-		}
-		if scope.sqlRoutine.plCapture || scope.sqlRoutine.nestedCursor || scope.sqlRoutine.rows && !parser.HasModifyingCTE(stmt) {
-			rows, err := exec.OpenNestedQueryRows(ctx, queryRoot, source, canonical)
-			return Result{Rows: rows}, err
-		}
-		if scope.sqlRoutine.scalar || scope.sqlRoutine.plArgumentRow {
-			scalar := !scope.sqlRoutine.plArgumentRow &&
-				(scope.sqlRoutine.result.Type == nil || scope.sqlRoutine.result.Type.ID() != 2249 && !scope.sqlRoutine.result.Type.BaseType().IsComposite())
-			rows, count, err := finalizeSQLRoutineQuery(ctx, queryRoot, source, canonical, scalar)
-			return Result{Count: int64(count), Rows: rows}, err
-		}
-		rows, count, queryErr := exec.FinalizeSelect(ctx, queryRoot, source, canonical, op.ParallelWorkers)
-		if queryErr != nil {
-			return Result{}, queryErr
-		}
-		if b.Query.RegclassOutput && count != 0 {
-			if err := e.captureRegclassOutput(op, rows.(*exec.FinalRows)); err != nil {
-				rows.Close()
-				return Result{}, err
-			}
-		}
-		return Result{Count: int64(count), Rows: rows}, nil
+		view, viewErr = scope.AcquireDataViewsLocked(e, refs)
+	} else {
+		view, viewErr = scope.acquireDataViewLocked(e, b.Ref)
+	}
+	var inputs *exec.Source
+	if viewErr == nil && (b.Delete.Using != nil || b.SubqueryDemand) {
+		inputs, viewErr = e.CaptureQuerySourcesRelock(scope, b.QuerySources, false)
+	} else if viewErr == nil && b.Returning != nil {
+		viewErr = e.CaptureCommentSnapshotLocked(scope)
 	}
 	e.Mu.Unlock()
-	return Result{}, sqlstate.New("0A000", "unsupported statement")
+	if viewErr != nil {
+		view.Release()
+		return Result{}, viewErr
+	}
+	return executeDelete(scope, b, view, inputs, canonical)
+}
+
+// executeDeclareCursorAndUnlock captures the sources of DECLARE CURSOR,
+// releases Engine.Mu and installs the SQL cursor.
+func (e *Engine) executeDeclareCursorAndUnlock(
+	scope *StatementScope,
+	s *parser.DeclareCursor,
+	b analyze.Binding,
+	queryRoot plan.Node,
+	canonical []sqltype.Value,
+	ctx context.Context,
+) (Result, error) {
+	// Even an unlocked cursor retains physical lineage through derived/view
+	// projections. Zero-mode entries capture identity, never row grants.
+	if scope.QueryLockContext == nil {
+		scope.QueryLockContext = &exec.LockContext{IdentityOnly: true}
+	}
+	source, sourceErr := e.captureSelectSourcesRelock(scope, queryRoot, b.QuerySources, canonical, s.Query.From == nil && s.Query.Values == nil)
+	e.Mu.Unlock()
+	ctx = scope.ActivateRuntime(ctx)
+	if sourceErr != nil {
+		return Result{}, sourceErr
+	}
+	if err := exec.SelectQuerySources(ctx, source); err != nil {
+		source.Close()
+		return Result{}, err
+	}
+	return scope.installSQLCursor(s, queryRoot, source, canonical)
+}
+
+// executeSelectAndUnlock captures the sources of SELECT, releases Engine.Mu and
+// opens a PL/pgSQL cursor, a protocol producer or nested rows, or finalizes
+// the query.
+func (e *Engine) executeSelectAndUnlock(
+	scope *StatementScope,
+	s *parser.Select,
+	execution *preparedCommandExecution,
+	b analyze.Binding,
+	canonical []sqltype.Value,
+	ctx context.Context,
+) (Result, error) {
+	op := scope.Op
+	queryRoot := execution.queryRoot
+	if scope.sqlRoutine.cursor != nil && scope.QueryLockContext == nil {
+		scope.QueryLockContext = &exec.LockContext{IdentityOnly: true}
+	}
+	source, sourceErr := e.captureSelectSourcesRelock(scope, queryRoot, b.QuerySources, canonical, s.From == nil && s.Values == nil)
+	e.Mu.Unlock()
+	ctx = scope.ActivateRuntime(ctx)
+	if sourceErr != nil {
+		return Result{}, sourceErr
+	}
+	if err := exec.SelectQuerySources(ctx, source); err != nil {
+		source.Close()
+		return Result{}, err
+	}
+	if cursor := scope.sqlRoutine.cursor; cursor != nil {
+		scroll := cursor.Scroll == parser.CursorScrollEnabled
+		if source.Locks.RowMarked() {
+			if scroll {
+				source.Close()
+				err := sqlstate.New("0A000", "DECLARE SCROLL CURSOR ... FOR UPDATE/SHARE is not supported")
+				err.Detail = "Scrollable cursors must be READ ONLY."
+				return Result{}, err
+			}
+		} else if cursor.Scroll == parser.CursorScrollDefault {
+			scroll = exec.SupportsBackwardCursor(queryRoot, source)
+		}
+		installed, name, err := scope.installCursor(cursor, scope.sqlRoutine.cursorName, queryRoot, source, canonical, scroll)
+		scope.sqlRoutine.openedCursor, scope.sqlRoutine.openedCursorName = installed, name
+		return Result{}, err
+	}
+	source = view.FreezeWriteSources(source, b.QuerySources, scope.authority, HostOf(scope))
+	if scope.protocolOrZero().bind != nil && scope.explain == nil {
+		bind := scope.protocolOrZero().bind
+		bind.autoExplainBinding = execution.binding
+		bind.autoExplainBinding.Expressions = execution.expressions
+		bind.autoExp.statement = s
+		return scope.installProtocolProducer(queryRoot, source, canonical)
+	}
+	if scope.sqlRoutine.plCapture || scope.sqlRoutine.nestedCursor || scope.sqlRoutine.rows && !parser.HasModifyingCTE(s) {
+		rows, err := exec.OpenNestedQueryRows(ctx, queryRoot, source, canonical)
+		return Result{Rows: rows}, err
+	}
+	if scope.sqlRoutine.scalar || scope.sqlRoutine.plArgumentRow {
+		scalar := !scope.sqlRoutine.plArgumentRow &&
+			(scope.sqlRoutine.result.Type == nil || scope.sqlRoutine.result.Type.ID() != 2249 && !scope.sqlRoutine.result.Type.BaseType().IsComposite())
+		rows, count, err := finalizeSQLRoutineQuery(ctx, queryRoot, source, canonical, scalar)
+		return Result{Count: int64(count), Rows: rows}, err
+	}
+	rows, count, queryErr := exec.FinalizeSelect(ctx, queryRoot, source, canonical, op.ParallelWorkers)
+	if queryErr != nil {
+		return Result{}, queryErr
+	}
+	if b.Query.RegclassOutput && count != 0 {
+		if err := e.captureRegclassOutput(op, rows.(*exec.FinalRows)); err != nil {
+			rows.Close()
+			return Result{}, err
+		}
+	}
+	return Result{Count: int64(count), Rows: rows}, nil
 }
 
 // preparedExplain is what EXPLAIN ANALYZE and auto_explain observe of one
