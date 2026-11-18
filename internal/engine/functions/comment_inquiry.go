@@ -161,7 +161,7 @@ func (e CommentInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing comment snapshot")
 	}

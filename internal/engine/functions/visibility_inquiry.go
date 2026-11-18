@@ -269,7 +269,7 @@ func (e VisibilityInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if value.IsNull() {
 		return sqltype.Null(e.Usage.Type), nil
 	}
-	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing statement authority")
 	}

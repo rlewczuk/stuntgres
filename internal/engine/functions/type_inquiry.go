@@ -62,7 +62,7 @@ func (n TypeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if values[0].IsNull() {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, _ := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, _ := catalogInquiryRuntime(ctx)
 	if n.Kind == baseTypeInquiry {
 		id, err := values[0].TypeOID()
 		if err != nil {

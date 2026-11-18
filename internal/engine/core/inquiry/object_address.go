@@ -4,13 +4,16 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/sqltype"
 )
 
-func LookupObjectAddress(h CatalogHost, c *exec.Context, values [3]sqltype.Value) (ids.ObjectAddress, error) {
+func (rt CatalogRuntime[H]) LookupObjectAddress(ctx expr.Context, values [3]sqltype.Value) (ids.ObjectAddress, error) {
+	h := rt.Host
+	c, _ := ctx.(*exec.Context)
 	if read, _ := h.CommentSnapshot(); read.State() == nil {
 		return ids.ObjectAddress{}, fmt.Errorf("stuntgres: missing object address snapshot")
 	}
@@ -18,16 +21,16 @@ func LookupObjectAddress(h CatalogHost, c *exec.Context, values [3]sqltype.Value
 	return lookup.Lookup(c.Context, values)
 }
 
-func IdentifyObject(h CatalogHost, c *exec.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return identifyObjectValues(h, values, result, functions.IdentifyObject)
+func (rt CatalogRuntime[H]) IdentifyObject(_ expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return identifyObjectValues(rt.Host, values, result, functions.IdentifyObject)
 }
 
-func IdentifyObjectAddress(h CatalogHost, c *exec.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return identifyObjectValues(h, values, result, functions.IdentifyObjectAddress)
+func (rt CatalogRuntime[H]) IdentifyObjectAddress(_ expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return identifyObjectValues(rt.Host, values, result, functions.IdentifyObjectAddress)
 }
 
-func DescribeObject(h CatalogHost, c *exec.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return identifyObjectValues(h, values, result, functions.DescribeObject)
+func (rt CatalogRuntime[H]) DescribeObject(_ expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	return identifyObjectValues(rt.Host, values, result, functions.DescribeObject)
 }
 func identifyObjectValues(
 	h CatalogHost,

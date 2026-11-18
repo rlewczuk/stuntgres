@@ -189,7 +189,7 @@ func (n DatabaseFilesInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(ctx)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing database files inquiry snapshot")
 	}

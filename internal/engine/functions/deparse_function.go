@@ -280,7 +280,7 @@ func (e Deparse) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(e.Usage.Type), nil
 	}
-	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing deparse catalog snapshot")
 	}

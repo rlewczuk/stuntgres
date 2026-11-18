@@ -190,7 +190,7 @@ func (n SizeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 		}
 		defer body.Leave()
 	}
-	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(ctx)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing size inquiry snapshot")
 	}

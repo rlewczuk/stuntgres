@@ -6,9 +6,14 @@ The leaf depends only on lower packages and `core/catalogrt`, never core.
 
 ## Contract
 
-- One exported function per runtime method, named like it, taking the host
-  first: `FormatType`, `SizeInquiry`, `PublicationTables`, `DeparseInquiry`,
-  `IdentityValue`, `CurrentSnapshot`, … Each is that method's body.
+- `CatalogRuntime[H]` carries the statement host into the bodies of
+  `functions.CatalogInquiryRuntime` (`FormatType`, `SizeInquiry`,
+  `PublicationTables`, `DeparseInquiry`, …), which are its methods; core's
+  `functionHost.CatalogInquiry` returns it. With H a pointer type it is one
+  pointer wide, so the accessor does not allocate.
+- The session and transaction inquiries are exported functions named like
+  their runtime methods, taking the host first: `IdentityValue`,
+  `CurrentSnapshot`, … Each is that method's body.
 - Catalog-object inquiry reads only the statement's retained snapshots: the
   comment catalog and its roles, the visibility catalog and paths, and the
   deparse path and authority. It never consults live settings, and it rejects

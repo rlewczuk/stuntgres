@@ -237,7 +237,7 @@ func (n ObjectAddress) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if null {
 		return sqltype.Null(n.Usage.Type), nil
 	}
-	runtime, _ := c.FunctionHost().(CatalogInquiryRuntime)
+	runtime, _ := catalogInquiryRuntime(c)
 	if n.op == getObjectAddress {
 		if runtime == nil {
 			return sqltype.Value{}, errors.New("stuntgres: missing object address snapshot")

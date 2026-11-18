@@ -66,17 +66,31 @@ func TestRelationSizeInvocationAuthority(t *testing.T) {
 		name, label string
 	}{
 		{functions.DatabaseSize, database.Address(), authorization.ConnectPrivilege, database.Name(), "database"},
-		{functions.TablespaceSize, ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: catalog.GlobalTablespaceOID}, authorization.CreatePrivilege, "pg_global", "tablespace"},
+		{
+			functions.TablespaceSize,
+			ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: catalog.GlobalTablespaceOID},
+			authorization.CreatePrivilege,
+			"pg_global",
+			"tablespace",
+		},
 	} {
 		for _, grant := range []authorization.PrincipalRef{invoker.Ref, rule.Ref, ri.Ref, restricted.Ref} {
-			acl := authorization.ACLValue{Explicit: true, Entries: []authorization.ACLEntry{{Grantor: bootstrap, Grantee: authorization.ACLGrantee{Role: grant}, Privileges: target.privilege}}}
+			acl := authorization.ACLValue{
+				Explicit: true,
+				Entries:  []authorization.ACLEntry{{Grantor: bootstrap, Grantee: authorization.ACLGrantee{Role: grant}, Privileges: target.privilege}},
+			}
 			ref := e.Catalog.Domain.Ref(e.Catalog.State.Epoch(), target.address)
 			if err := enginetest.SetObjectACL(e, context.Background(), ref, acl); err != nil {
 				t.Fatal(err)
 			}
 			check := func(want bool) {
 				t.Helper()
-				value, err := host.FunctionHost().(functions.CatalogInquiryRuntime).SizeInquiry(target.kind, sqltype.String(nameType, target.name), "main", resultType)
+				value, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().SizeInquiry(
+					target.kind,
+					sqltype.String(nameType, target.name),
+					"main",
+					resultType,
+				)
 				if want {
 					if err != nil {
 						t.Fatal("invocation actor refused", target.name, grant, err)
@@ -106,7 +120,10 @@ func TestRelationSizeInvocationAuthority(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if scope.Op.Restricted != nil || scope.Op.RoleState() != beforeRole || scope.ForeignKeyActionAuth != &riAuth || core.ScopeRuleAction(scope).Auth != &ruleAuth {
+			if scope.Op.Restricted != nil ||
+				scope.Op.RoleState() != beforeRole ||
+				scope.ForeignKeyActionAuth != &riAuth ||
+				core.ScopeRuleAction(scope).Auth != &ruleAuth {
 				t.Fatal("size inquiry changed enclosing authority lifetime")
 			}
 		}

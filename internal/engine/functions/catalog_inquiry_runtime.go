@@ -30,3 +30,17 @@ type CatalogInquiryRuntime interface {
 	LookupObjectAddress(expr.Context, [3]sqltype.Value) (ids.ObjectAddress, error)
 	DescribeObject(expr.Context, [3]sqltype.Value, *sqltype.Descriptor) (sqltype.Value, error)
 }
+
+// CatalogInquiryHost is a function host that hands out its
+// CatalogInquiryRuntime without allocating.
+type CatalogInquiryHost interface{ CatalogInquiry() CatalogInquiryRuntime }
+
+// catalogInquiryRuntime is the CatalogInquiryRuntime of c's function host;
+// false when c has no live statement.
+func catalogInquiryRuntime(c expr.Context) (CatalogInquiryRuntime, bool) {
+	host, ok := c.FunctionHost().(CatalogInquiryHost)
+	if !ok {
+		return nil, false
+	}
+	return host.CatalogInquiry(), true
+}

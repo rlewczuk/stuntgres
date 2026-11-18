@@ -184,7 +184,7 @@ func (n publicationInfo) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(ctx)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing publication inquiry snapshot")
 	}
@@ -205,7 +205,7 @@ func (n publicationInfo) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 	if value.IsNull() {
 		return expr.NewSourceCursor(expr.SourceCursor{Type: n.Usage.Type, Exhausted: true}), nil
 	}
-	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(ctx)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: missing publication inquiry snapshot")
 	}

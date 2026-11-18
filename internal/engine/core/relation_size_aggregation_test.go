@@ -23,7 +23,7 @@ func TestRelationSizeRuntimeAggregation(t *testing.T) {
 	database := e.CatalogRead().MustDatabase(e.Catalog.DatabaseAddress())
 	measure := func(kind functions.SizeKind, target string) int64 {
 		t.Helper()
-		value, err := host.FunctionHost().(functions.CatalogInquiryRuntime).SizeInquiry(kind, sqltype.String(name, target), "main", int8)
+		value, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().SizeInquiry(kind, sqltype.String(name, target), "main", int8)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,7 +91,7 @@ func TestRelationSizeConcurrentCapture(t *testing.T) {
 	}()
 	close(start)
 	for range 128 {
-		got, err := host.FunctionHost().(functions.CatalogInquiryRuntime).SizeInquiry(functions.TableSize, arg, "main", int8)
+		got, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().SizeInquiry(functions.TableSize, arg, "main", int8)
 		if err != nil {
 			wg.Wait()
 			t.Fatal(err)

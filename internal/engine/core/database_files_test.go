@@ -133,8 +133,16 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 		catalogView bool
 		stored      bool
 	}{
-		{catalog.TableRelation, false, true}, {catalog.IndexRelation, false, true}, {catalog.SequenceRelation, false, true}, {catalog.MaterializedViewRelation, false, true}, {catalog.CatalogRelation, false, true},
-		{catalog.ViewRelation, false, false}, {catalog.CatalogRelation, true, false}, {catalog.CompositeRelation, false, false}, {catalog.ForeignRelation, false, false}, {catalog.PartitionedRelation, false, false},
+		{catalog.TableRelation, false, true},
+		{catalog.IndexRelation, false, true},
+		{catalog.SequenceRelation, false, true},
+		{catalog.MaterializedViewRelation, false, true},
+		{catalog.CatalogRelation, false, true},
+		{catalog.ViewRelation, false, false},
+		{catalog.CatalogRelation, true, false},
+		{catalog.CompositeRelation, false, false},
+		{catalog.ForeignRelation, false, false},
+		{catalog.PartitionedRelation, false, false},
 	} {
 		// Publish an isolated descriptor copy, preserving retained snapshot immutability.
 		next := *r
@@ -152,7 +160,7 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 			if kind == functions.RelationFilepath {
 				result = text
 			}
-			got, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(kind, arg, unused, result)
+			got, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(kind, arg, unused, result)
 			if tc.stored {
 				var state interface{ SQLState() string }
 				message := "pg_relation_filenode is not supported: the embedded engine has no physical PostgreSQL relation filenode mapping"
@@ -171,14 +179,14 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 		}
 	}
 	missing := sqltype.String(regclass, "0")
-	got, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilenode, missing, unused, oid)
+	got, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(functions.RelationFilenode, missing, unused, oid)
 	if err != nil || !got.IsNull() || got.Type() != oid {
 		t.Fatal(got, err)
 	}
 	for _, pair := range [][2]uint32{{0, 0}, {1663, 0}, {4294967295, 123}, {0, 20000}} {
 		space, _ := sqltype.OIDValue(oid, pair[0])
 		node, _ := sqltype.OIDValue(oid, pair[1])
-		got, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.FilenodeRelation, space, node, regclass)
+		got, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(functions.FilenodeRelation, space, node, regclass)
 		if err != nil || !got.IsNull() || got.Type() != regclass {
 			t.Fatal(got, err)
 		}
@@ -190,11 +198,16 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 	private.RelationKind = catalog.TableRelation
 	privateArg := sqltype.String(regclass, "20001")
 	s.Catalog = &session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{private.Address(): &private}}
-	if _, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilenode, privateArg, unused, oid); err == nil {
+	if _, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(
+		functions.RelationFilenode,
+		privateArg,
+		unused,
+		oid,
+	); err == nil {
 		t.Fatal("private stored descriptor was missed")
 	}
 	s.Catalog = nil
-	got, err = host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilenode, privateArg, unused, oid)
+	got, err = host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(functions.RelationFilenode, privateArg, unused, oid)
 	if err != nil || !got.IsNull() {
 		t.Fatal("rollback published private descriptor", got, err)
 	}
@@ -206,7 +219,7 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 	idx.RelationKind = catalog.IndexRelation
 	idx.SQLIndex = &catalog.IndexDefinition{Parent: parent.Address()}
 	s.Catalog = &session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{parent.Address(): &parent, idx.Address(): &idx}}
-	got, err = host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilenode, arg, unused, oid)
+	got, err = host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(functions.RelationFilenode, arg, unused, oid)
 	if err != nil || !got.IsNull() {
 		t.Fatal("partitioned index has no storage", got, err)
 	}
@@ -216,7 +229,12 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 		temporary.Persistence = persistence
 		temporary.RelationKind = catalog.TableRelation
 		s.Catalog = &session.Journal{Descriptors: map[ids.ObjectAddress]catalog.Descriptor{temporary.Address(): &temporary}}
-		if _, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilepath, arg, unused, text); err == nil {
+		if _, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(
+			functions.RelationFilepath,
+			arg,
+			unused,
+			text,
+		); err == nil {
 			t.Fatal("persistence hid stored class", persistence)
 		}
 	}
@@ -225,14 +243,24 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 	cancelRuntime()
 	originalContext := s.Op.Ctx
 	s.Op.Ctx = canceledRuntime
-	if _, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilenode, missing, unused, oid); !errors.Is(err, context.Canceled) {
+	if _, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(
+		functions.RelationFilenode,
+		missing,
+		unused,
+		oid,
+	); !errors.Is(err, context.Canceled) {
 		t.Fatal("runtime cancellation", err)
 	}
 	s.Op.Ctx = originalContext
 	retained := s.Inquiry.CommentCatalog
 	for _, foreign := range []catalog.Read{{}, engine.New().CatalogRead()} {
 		s.Inquiry.CommentCatalog = foreign
-		if _, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilenode, missing, unused, oid); err == nil {
+		if _, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(
+			functions.RelationFilenode,
+			missing,
+			unused,
+			oid,
+		); err == nil {
 			t.Fatal("invalid authority")
 		}
 	}
@@ -242,7 +270,12 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 	replacement.SetEpoch(retained.Epoch() + 1)
 	e.Catalog.PublishLocked(replacement)
 	e.Mu.Unlock()
-	if _, err := host.FunctionHost().(functions.CatalogInquiryRuntime).DatabaseFilesInquiry(functions.RelationFilenode, missing, unused, oid); !errors.Is(err, ids.ErrCatalogReplaced) {
+	if _, err := host.FunctionHost().(functions.CatalogInquiryHost).CatalogInquiry().DatabaseFilesInquiry(
+		functions.RelationFilenode,
+		missing,
+		unused,
+		oid,
+	); !errors.Is(err, ids.ErrCatalogReplaced) {
 		t.Fatal(err)
 	}
 	c := &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}}
@@ -257,7 +290,12 @@ func TestDatabaseFilesRuntimeBoundary(t *testing.T) {
 		}
 	}
 	sentinel := errors.New("operand failure")
-	n := functions.DatabaseFilesInquiry{Info: expr.Info{Usage: regclass.Usage()}, Kind: functions.FilenodeRelation, Arg: null, Second: databaseFilesErrorArg{LiteralExpr: nonnull, err: sentinel}}
+	n := functions.DatabaseFilesInquiry{
+		Info:   expr.Info{Usage: regclass.Usage()},
+		Kind:   functions.FilenodeRelation,
+		Arg:    null,
+		Second: databaseFilesErrorArg{LiteralExpr: nonnull, err: sentinel},
+	}
 	if _, err := n.Eval(c); !errors.Is(err, sentinel) {
 		t.Fatal("NULL swallowed second operand error", err)
 	}

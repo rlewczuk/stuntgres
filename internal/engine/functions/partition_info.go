@@ -176,7 +176,7 @@ func (n PartitionRoot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(ctx)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing partition inquiry snapshot")
 	}
@@ -206,7 +206,7 @@ func openPartitionInfo(ctx expr.Context, arg expr.Expr, result *sqltype.Descript
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, _ := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, _ := catalogInquiryRuntime(ctx)
 	if tree {
 		if runtime == nil {
 			return expr.SourceCursor{}, errors.New("stuntgres: missing partition inquiry snapshot")

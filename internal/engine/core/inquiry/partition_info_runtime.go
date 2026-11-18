@@ -20,8 +20,8 @@ func partitionInquiry(h CatalogHost) (context.Context, catalog.Read, error) {
 	return ctx, view, err
 }
 
-func PartitionTree(h CatalogHost, oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	ctx, view, err := partitionInquiry(h)
+func (rt CatalogRuntime[H]) PartitionTree(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
+	ctx, view, err := partitionInquiry(rt.Host)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -32,8 +32,8 @@ func PartitionTree(h CatalogHost, oid uint32, result *sqltype.Descriptor) (expr.
 	return expr.OwnedSource(result, values), nil
 }
 
-func PartitionAncestors(h CatalogHost, oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	ctx, view, err := partitionInquiry(h)
+func (rt CatalogRuntime[H]) PartitionAncestors(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
+	ctx, view, err := partitionInquiry(rt.Host)
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
@@ -44,8 +44,8 @@ func PartitionAncestors(h CatalogHost, oid uint32, result *sqltype.Descriptor) (
 	return expr.OwnedSource(result, values), nil
 }
 
-func PartitionRoot(h CatalogHost, oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
-	ctx, view, err := partitionInquiry(h)
+func (rt CatalogRuntime[H]) PartitionRoot(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+	ctx, view, err := partitionInquiry(rt.Host)
 	if err != nil {
 		return sqltype.Value{}, err
 	}

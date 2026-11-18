@@ -136,7 +136,7 @@ func (n TablespaceLocation) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(ctx)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing tablespace inquiry snapshot")
 	}
@@ -162,7 +162,7 @@ func (n TablespaceDatabases) OpenSource(ctx expr.Context) (expr.SourceCursor, er
 	if err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(ctx)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: missing tablespace inquiry snapshot")
 	}

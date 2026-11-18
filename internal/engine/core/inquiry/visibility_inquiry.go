@@ -8,7 +8,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func VisibilityInquiry(h CatalogHost, kind functions.VisibilityInquiryKind, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (rt CatalogRuntime[H]) VisibilityInquiry(kind functions.VisibilityInquiryKind, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+	h := rt.Host
 	var oid uint32
 	var err error
 	if kind == functions.ImportSystemCollationsInquiry {

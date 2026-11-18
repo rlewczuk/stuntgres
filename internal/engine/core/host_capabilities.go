@@ -59,7 +59,7 @@ var (
 	_ functions.DictionaryRuntime              = (*functionHost)(nil)
 	_ functions.FTSInspectionRuntime           = (*functionHost)(nil)
 	_ functions.FTSParserRuntime               = (*functionHost)(nil)
-	_ functions.CatalogInquiryRuntime          = (*functionHost)(nil)
+	_ functions.CatalogInquiryHost             = (*functionHost)(nil)
 	_ functions.BlockingRuntime                = (*functionHost)(nil)
 	_ functions.TransactionInquiryRuntime      = (*functionHost)(nil)
 	_ functions.SessionInquiryRuntime          = (*functionHost)(nil)

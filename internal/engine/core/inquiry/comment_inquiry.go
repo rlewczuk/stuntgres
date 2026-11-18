@@ -10,14 +10,15 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func CommentInquiry(
-	h CatalogHost,
-	c *exec.Context,
+func (rt CatalogRuntime[H]) CommentInquiry(
+	ctx expr.Context,
 	kind functions.CommentInquiryKind,
 	values [2]sqltype.Value,
 	provenance expr.Info,
 	result *sqltype.Descriptor,
 ) (sqltype.Value, error) {
+	h := rt.Host
+	c, _ := ctx.(*exec.Context)
 	if err := h.AdmitInquiryBody(c, provenance); err != nil {
 		return sqltype.Value{}, err
 	}

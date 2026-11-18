@@ -6,104 +6,10 @@ import (
 	"stuntgres/internal/engine/core/inquiry"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
 )
-
-// The function host enters core/inquiry with the statement host.
-
-func (h *functionHost) FormatType(oid uint32, typmod int32, specified bool, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.FormatType(h.host(), oid, typmod, specified, result)
-}
-
-func (h *functionHost) BaseType(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.BaseType(h.host(), oid, result)
-}
-
-func (h *functionHost) CatalogUserName(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.CatalogUserName(h.host(), oid, result)
-}
-
-func (h *functionHost) TablespaceLocation(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.TablespaceLocation(h.host(), oid, result)
-}
-
-func (h *functionHost) TablespaceDatabase(oid uint32, result *sqltype.Descriptor) (sqltype.Value, bool, error) {
-	return inquiry.TablespaceDatabase(h.host(), oid, result)
-}
-
-func (h *functionHost) SizeInquiry(kind functions.SizeKind, arg sqltype.Value, fork string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.SizeInquiry(h.host(), kind, arg, fork, result)
-}
-
-func (h *functionHost) DatabaseFilesInquiry(kind functions.DatabaseFilesKind, arg, second sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.DatabaseFilesInquiry(h.host(), kind, arg, second, result)
-}
-
-func (h *functionHost) PartitionTree(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	return inquiry.PartitionTree(h.host(), oid, result)
-}
-
-func (h *functionHost) PartitionAncestors(oid uint32, result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	return inquiry.PartitionAncestors(h.host(), oid, result)
-}
-
-func (h *functionHost) PartitionRoot(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.PartitionRoot(h.host(), oid, result)
-}
-
-func (h *functionHost) RelationIsPublishable(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.RelationIsPublishable(h.host(), oid, result)
-}
-
-func (h *functionHost) PublicationTables(names sqltype.Value, result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	return inquiry.PublicationTables(h.host(), names, result)
-}
-
-func (h *functionHost) CommentInquiry(
-	ctx expr.Context,
-	kind functions.CommentInquiryKind,
-	values [2]sqltype.Value,
-	provenance expr.Info,
-	result *sqltype.Descriptor,
-) (sqltype.Value, error) {
-	return inquiry.CommentInquiry(h.host(), evaluation(ctx), kind, values, provenance, result)
-}
-
-func (h *functionHost) DeparseInquiry(
-	ctx expr.Context,
-	signature functions.DeparseSignature,
-	values [3]sqltype.Value,
-	result *sqltype.Descriptor,
-) (sqltype.Value, error) {
-	return inquiry.DeparseInquiry(h.host(), evaluation(ctx), signature, values, result)
-}
-
-func (h *functionHost) DescribeObject(ctx expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.DescribeObject(h.host(), evaluation(ctx), values, result)
-}
-
-func (h *functionHost) IdentifyObject(ctx expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.IdentifyObject(h.host(), evaluation(ctx), values, result)
-}
-
-func (h *functionHost) IdentifyObjectAddress(ctx expr.Context, values [3]sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.IdentifyObjectAddress(h.host(), evaluation(ctx), values, result)
-}
-
-func (h *functionHost) IndexProperty(kind functions.IndexPropertyKind, oid uint32, ordinalValue sqltype.Value, property string) (value, known bool, err error) {
-	return inquiry.IndexProperty(h.host(), kind, oid, ordinalValue, property)
-}
-
-func (h *functionHost) LookupObjectAddress(ctx expr.Context, values [3]sqltype.Value) (ids.ObjectAddress, error) {
-	return inquiry.LookupObjectAddress(h.host(), evaluation(ctx), values)
-}
-
-func (h *functionHost) VisibilityInquiry(kind functions.VisibilityInquiryKind, value sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return inquiry.VisibilityInquiry(h.host(), kind, value, result)
-}
 
 func (h *functionHost) CurrentSchemas(implicit bool, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return inquiry.CurrentSchemas(h.host(), implicit, result)
@@ -127,6 +33,10 @@ func (h *functionHost) ListeningChannels(result *sqltype.Descriptor) ([]sqltype.
 
 func (h *functionHost) NotificationQueueUsage() (float64, error) {
 	return inquiry.NotificationQueueUsage(h.host())
+}
+
+func (h *functionHost) CatalogInquiry() functions.CatalogInquiryRuntime {
+	return inquiry.CatalogRuntime[*statementHost]{Host: h.host()}
 }
 
 func (h *functionHost) BackendMemoryContexts(result *sqltype.Descriptor) ([]sqltype.Value, error) {

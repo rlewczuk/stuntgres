@@ -268,7 +268,7 @@ func (e indexProperty) Eval(ctx expr.Context) (sqltype.Value, error) {
 	}
 	// ASCII names only; Unicode case folding must not invent builtin aliases.
 	property = indexPropertyName(property)
-	runtime, _ := c.FunctionHost().(CatalogInquiryRuntime)
+	runtime, _ := catalogInquiryRuntime(c)
 	var ordinal sqltype.Value
 	if e.Kind == indexColumnProperty {
 		ordinal = values[1]

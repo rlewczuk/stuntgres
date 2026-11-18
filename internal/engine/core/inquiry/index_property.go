@@ -8,7 +8,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func IndexProperty(h CatalogHost, kind functions.IndexPropertyKind, oid uint32, ordinalValue sqltype.Value, property string) (value, known bool, err error) {
+func (rt CatalogRuntime[H]) IndexProperty(
+	kind functions.IndexPropertyKind,
+	oid uint32,
+	ordinalValue sqltype.Value,
+	property string,
+) (value, known bool, err error) {
+	h := rt.Host
 	read, _ := h.CommentSnapshot()
 	if read.State() == nil {
 		return false, false, fmt.Errorf("stuntgres: missing index property catalog snapshot")

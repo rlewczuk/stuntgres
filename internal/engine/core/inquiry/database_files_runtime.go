@@ -11,7 +11,12 @@ import (
 )
 
 // DatabaseFilesInquiry answers catalog-only absence, never inventing physical storage.
-func DatabaseFilesInquiry(h CatalogHost, kind functions.DatabaseFilesKind, arg, second sqltype.Value, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (rt CatalogRuntime[H]) DatabaseFilesInquiry(
+	kind functions.DatabaseFilesKind,
+	arg, second sqltype.Value,
+	result *sqltype.Descriptor,
+) (sqltype.Value, error) {
+	h := rt.Host
 	if err := h.Operation().Context().Err(); err != nil {
 		return sqltype.Value{}, err
 	}

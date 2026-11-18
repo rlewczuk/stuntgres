@@ -10,7 +10,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func CatalogUserName(h CatalogHost, oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (rt CatalogRuntime[H]) CatalogUserName(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+	h := rt.Host
 	read, roles := h.CommentSnapshot()
 	if read.State() == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing catalog role-name snapshot")
@@ -26,15 +27,16 @@ func CatalogUserName(h CatalogHost, oid uint32, result *sqltype.Descriptor) (sql
 	return sqltype.String(result, "unknown (OID="+strconv.FormatUint(uint64(oid), 10)+")"), nil
 }
 
-func TablespaceLocation(h CatalogHost, oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
-	view, err := h.InquiryCatalog()
+func (rt CatalogRuntime[H]) TablespaceLocation(oid uint32, result *sqltype.Descriptor) (sqltype.Value, error) {
+	view, err := rt.Host.InquiryCatalog()
 	if err != nil {
 		return sqltype.Value{}, err
 	}
 	return schemadef.TablespaceLocation(view, oid, result)
 }
 
-func TablespaceDatabase(h CatalogHost, oid uint32, result *sqltype.Descriptor) (sqltype.Value, bool, error) {
+func (rt CatalogRuntime[H]) TablespaceDatabase(oid uint32, result *sqltype.Descriptor) (sqltype.Value, bool, error) {
+	h := rt.Host
 	view, err := h.InquiryCatalog()
 	if err != nil {
 		return sqltype.Value{}, false, err

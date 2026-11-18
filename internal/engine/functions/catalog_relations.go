@@ -159,7 +159,7 @@ func (n CatalogUserName) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.FunctionHost().(CatalogInquiryRuntime)
+	runtime, ok := catalogInquiryRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing catalog role-name snapshot")
 	}

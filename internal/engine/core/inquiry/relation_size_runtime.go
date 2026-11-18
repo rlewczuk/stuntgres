@@ -11,7 +11,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func SizeInquiry(h CatalogHost, kind functions.SizeKind, arg sqltype.Value, fork string, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (rt CatalogRuntime[H]) SizeInquiry(kind functions.SizeKind, arg sqltype.Value, fork string, result *sqltype.Descriptor) (sqltype.Value, error) {
+	h := rt.Host
 	ctx := h.Operation().Context()
 	if err := ctx.Err(); err != nil {
 		return sqltype.Value{}, err

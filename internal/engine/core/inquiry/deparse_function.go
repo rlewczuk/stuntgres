@@ -4,19 +4,21 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/partition"
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/sqltype"
 )
 
-func DeparseInquiry(
-	h CatalogHost,
-	c *exec.Context,
+func (rt CatalogRuntime[H]) DeparseInquiry(
+	ctx expr.Context,
 	signature functions.DeparseSignature,
 	values [3]sqltype.Value,
 	result *sqltype.Descriptor,
 ) (sqltype.Value, error) {
+	h := rt.Host
+	c, _ := ctx.(*exec.Context)
 	if read, _ := h.CommentSnapshot(); read.State() == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing deparse catalog snapshot")
 	}
