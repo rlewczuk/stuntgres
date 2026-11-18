@@ -72,20 +72,8 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 	if err := catalog.ValidateRelationTableMethod(v, r); err != nil {
 		return err
 	}
-	if len(r.AutoExtensions) != 0 && r.RelationKind != catalog.MaterializedViewRelation {
-		return fmt.Errorf("stuntgres: extension dependency requires a materialized view")
-	}
-	for i, address := range r.AutoExtensions {
-		if address.ClassID != ids.ExtensionClassID || address.ObjectID == 0 || address.SubID != 0 || i > 0 && r.AutoExtensions[i-1].ObjectID >= address.ObjectID {
-			return fmt.Errorf("stuntgres: invalid materialized extension dependency")
-		}
-		ext, ok := v.Extension(address)
-		if !ok {
-			return fmt.Errorf("stuntgres: missing materialized extension provider")
-		}
-		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(v, ext); err != nil {
-			return err
-		}
+	if err := validateAutoExtensions(v, r); err != nil {
+		return err
 	}
 	if r.RelationKind.Stored() ||
 		r.RelationKind == catalog.PartitionedRelation ||
@@ -111,6 +99,140 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 	} else if r.Foreign != nil {
 		return fmt.Errorf("stuntgres: foreign definition on a local relation")
 	}
+	if err := validateColumnMetadata(r); err != nil {
+		return err
+	}
+	if err := validateColumnTypes(v, r); err != nil {
+		return err
+	}
+	if (r.Security.RLSEnabled || r.Security.RLSForced) && r.RelationKind != catalog.TableRelation && r.RelationKind != catalog.PartitionedRelation {
+		return fmt.Errorf("stuntgres: row-security flags require a table")
+	}
+	if err := p.Validators.Policies(v, r); err != nil {
+		return err
+	}
+	if err := stored.ValidateRules(v, r); err != nil {
+		return err
+	}
+	if err := stored.ValidateTriggers(v, r); err != nil {
+		return err
+	}
+	if err := typedef.ValidateTypedAttachment(v, r); err != nil {
+		return err
+	}
+	if err := ValidateInheritance(v, r); err != nil {
+		return err
+	}
+	if r.RelationKind == catalog.CompositeRelation {
+		return validateCompositeBacking(r)
+	}
+	if r.SQLIndex != nil && r.RelationKind != catalog.IndexRelation {
+		return fmt.Errorf("stuntgres: index definition requires an index relation")
+	}
+	if r.RelationKind == catalog.IndexRelation {
+		return index.ValidateIndexDefinition(v, r)
+	}
+	if r.RelationKind != catalog.TableRelation &&
+		r.RelationKind != catalog.PartitionedRelation &&
+		r.RelationKind != catalog.ForeignRelation &&
+		len(r.Constraints.Check) != 0 {
+		return fmt.Errorf("stuntgres: CHECK requires a table descriptor")
+	}
+	if err := p.Validators.Partition(v, r); err != nil {
+		return err
+	}
+	if r.RelationKind == catalog.SequenceRelation {
+		return validateSequenceRelation(v, r)
+	}
+	if r.RelationKind == catalog.ViewRelation || r.RelationKind == catalog.MaterializedViewRelation {
+		return p.Validators.Definition(v, r)
+	}
+	names := make(map[string]bool, len(r.Constraints.NotNull))
+	attrs := make(map[int32]bool, len(r.Constraints.NotNull))
+	for _, c := range r.Constraints.NotNull {
+		if c.OID == 0 ||
+			c.Name == "" ||
+			len(c.Name) > 63 ||
+			!utf8.ValidString(c.Name) ||
+			strings.IndexByte(c.Name, 0) >= 0 ||
+			names[c.Name] ||
+			attrs[c.Attribute] ||
+			!r.HasAttribute(c.Attribute) {
+			return fmt.Errorf("stuntgres: invalid not-null constraint identity")
+		}
+		names[c.Name], attrs[c.Attribute] = true, true
+	}
+	if err := ValidatePhysicalNotNull(v, r, attrs); err != nil {
+		return err
+	}
+	for i, c := range r.Columns {
+		// Virtual sources declare result nullability without physical table
+		// constraint identities. Existing constraint records still validate above.
+		_, physical := r.Constraints.PhysicalNotNull[r.Attributes[i]]
+		if r.RelationKind != catalog.CatalogRelation && (attrs[r.Attributes[i]] || physical) != (c.NullabilityKnown && !c.Nullable) {
+			return fmt.Errorf("stuntgres: inconsistent not-null projection")
+		}
+	}
+	if err := ValidateChecks(v, r, names); err != nil {
+		return err
+	}
+	if err := index.ValidateUniques(v, r, names); err != nil {
+		return err
+	}
+	if err := index.ValidateExclusions(v, r, names); err != nil {
+		return err
+	}
+	if err := ValidateForeignKeys(v, r, names); err != nil {
+		return err
+	}
+	if err := validateColumnIdentities(v, r); err != nil {
+		return err
+	}
+	if err := validateColumnDefaults(v, r); err != nil {
+		return err
+	}
+	if err := validateColumnGenerations(v, r); err != nil {
+		return err
+	}
+	// Check source plans before provider authority, and both before rendering literals.
+	if err := ValidateGenerationProviders(v, r); err != nil {
+		return err
+	}
+	if err := validateGenerationExpressions(v, r); err != nil {
+		return err
+	}
+	for sub, text := range r.ColumnMeta.Comments {
+		if !r.HasAttribute(sub) || text == "" {
+			return fmt.Errorf("stuntgres: invalid relation column comment")
+		}
+	}
+	return nil
+}
+
+// validateAutoExtensions checks the extension dependencies of a materialized view and their
+// extension descriptors.
+func validateAutoExtensions(v catalog.Read, r *catalog.Relation) error {
+	if len(r.AutoExtensions) != 0 && r.RelationKind != catalog.MaterializedViewRelation {
+		return fmt.Errorf("stuntgres: extension dependency requires a materialized view")
+	}
+	for i, address := range r.AutoExtensions {
+		if address.ClassID != ids.ExtensionClassID || address.ObjectID == 0 || address.SubID != 0 || i > 0 && r.AutoExtensions[i-1].ObjectID >= address.ObjectID {
+			return fmt.Errorf("stuntgres: invalid materialized extension dependency")
+		}
+		ext, ok := v.Extension(address)
+		if !ok {
+			return fmt.Errorf("stuntgres: missing materialized extension provider")
+		}
+		if err := (extension.CatalogProvider{Class: ids.ExtensionClassID}).Validate(v, ext); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateColumnMetadata checks the attribute high-water mark and the catalog, dropped, storage
+// and statistics metadata of the relation's attributes.
+func validateColumnMetadata(r *catalog.Relation) error {
 	if r.ColumnMeta.HighWater < 0 {
 		return fmt.Errorf("stuntgres: invalid relation attribute high-water")
 	}
@@ -143,6 +265,12 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 			return fmt.Errorf("stuntgres: invalid column statistics metadata")
 		}
 	}
+	return nil
+}
+
+// validateColumnTypes checks the identity, type and collation of every column, admitting
+// ANYARRAY only for the released statistics-view columns.
+func validateColumnTypes(v catalog.Read, r *catalog.Relation) error {
 	for i, c := range r.Columns {
 		offset, exists := r.Index[c.Name]
 		ordered := i == 0 || r.Attributes[i] > r.Attributes[i-1]
@@ -203,140 +331,76 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 			return err
 		}
 	}
-	if (r.Security.RLSEnabled || r.Security.RLSForced) && r.RelationKind != catalog.TableRelation && r.RelationKind != catalog.PartitionedRelation {
-		return fmt.Errorf("stuntgres: row-security flags require a table")
+	return nil
+}
+
+// validateCompositeBacking checks that a composite type's backing relation has no storage
+// behavior and no table constraints.
+func validateCompositeBacking(r *catalog.Relation) error {
+	if r.RowType == 0 ||
+		r.Sequence != nil ||
+		r.View != nil ||
+		r.SQLIndex != nil ||
+		len(r.ColumnMeta.Defaults) != 0 ||
+		len(r.ColumnMeta.Identities) != 0 ||
+		len(r.Constraints.NotNull) != 0 ||
+		len(r.Constraints.Check) != 0 ||
+		len(r.ColumnMeta.Generations) != 0 ||
+		len(r.Constraints.Unique) != 0 ||
+		len(r.Constraints.Exclusion) != 0 ||
+		len(r.Constraints.ForeignKeys) != 0 {
+		return fmt.Errorf("stuntgres: composite backing relation has storage behavior")
 	}
-	if err := p.Validators.Policies(v, r); err != nil {
-		return err
-	}
-	if err := stored.ValidateRules(v, r); err != nil {
-		return err
-	}
-	if err := stored.ValidateTriggers(v, r); err != nil {
-		return err
-	}
-	if err := typedef.ValidateTypedAttachment(v, r); err != nil {
-		return err
-	}
-	if err := ValidateInheritance(v, r); err != nil {
-		return err
-	}
-	if r.RelationKind == catalog.CompositeRelation {
-		if r.RowType == 0 ||
-			r.Sequence != nil ||
-			r.View != nil ||
-			r.SQLIndex != nil ||
-			len(r.ColumnMeta.Defaults) != 0 ||
-			len(r.ColumnMeta.Identities) != 0 ||
-			len(r.Constraints.NotNull) != 0 ||
-			len(r.Constraints.Check) != 0 ||
-			len(r.ColumnMeta.Generations) != 0 ||
-			len(r.Constraints.Unique) != 0 ||
-			len(r.Constraints.Exclusion) != 0 ||
-			len(r.Constraints.ForeignKeys) != 0 {
-			return fmt.Errorf("stuntgres: composite backing relation has storage behavior")
+	for _, c := range r.Columns {
+		if !c.Nullable {
+			return fmt.Errorf("stuntgres: composite member has table constraints")
 		}
-		for _, c := range r.Columns {
-			if !c.Nullable {
-				return fmt.Errorf("stuntgres: composite member has table constraints")
+	}
+	return nil
+}
+
+// validateSequenceRelation checks a sequence's columns, options and owning column.
+func validateSequenceRelation(v catalog.Read, r *catalog.Relation) error {
+	if r.SequencePlanStamp == 0 ||
+		r.Sequence == nil ||
+		len(r.Columns) != 3 ||
+		r.Columns[0].Name != "last_value" ||
+		r.Columns[1].Name != "log_cnt" ||
+		r.Columns[2].Name != "is_called" ||
+		r.Columns[0].Usage.Type.ID() != sqltype.Int8 ||
+		r.Columns[1].Usage.Type.ID() != sqltype.Int8 ||
+		r.Columns[2].Usage.Type.ID() != sqltype.Bool {
+		return fmt.Errorf("stuntgres: invalid sequence descriptor")
+	}
+	if _, _, err := sequence.BindOptions(r.Sequence, storage.SequenceGenerator{Last: r.Sequence.Start}, nil); err != nil {
+		return err
+	}
+	if r.Sequence.Identity && r.Sequence.Owned == (ids.ObjectAddress{}) {
+		return fmt.Errorf("stuntgres: identity sequence lacks ownership")
+	}
+	if owned := r.Sequence.Owned; owned != (ids.ObjectAddress{}) {
+		tableAddress := owned
+		tableAddress.SubID = 0
+		table, ok := v.Relation(tableAddress)
+		if !ok ||
+			table.RelationKind != catalog.TableRelation && table.RelationKind != catalog.PartitionedRelation && table.RelationKind != catalog.ForeignRelation ||
+			!table.HasAttribute(owned.SubID) ||
+			table.Owner != r.Owner ||
+			table.Namespace() != r.Namespace() {
+			return fmt.Errorf("stuntgres: invalid sequence ownership dependency")
+		}
+		if r.Sequence.Identity {
+			identity, exists := table.ColumnMeta.Identities[owned.SubID]
+			if !exists || identity.Sequence != r.Address() {
+				return fmt.Errorf("stuntgres: inconsistent identity sequence ownership")
 			}
 		}
-		return nil
 	}
-	if r.SQLIndex != nil && r.RelationKind != catalog.IndexRelation {
-		return fmt.Errorf("stuntgres: index definition requires an index relation")
-	}
-	if r.RelationKind == catalog.IndexRelation {
-		return index.ValidateIndexDefinition(v, r)
-	}
-	if r.RelationKind != catalog.TableRelation &&
-		r.RelationKind != catalog.PartitionedRelation &&
-		r.RelationKind != catalog.ForeignRelation &&
-		len(r.Constraints.Check) != 0 {
-		return fmt.Errorf("stuntgres: CHECK requires a table descriptor")
-	}
-	if err := p.Validators.Partition(v, r); err != nil {
-		return err
-	}
-	if r.RelationKind == catalog.SequenceRelation {
-		if r.SequencePlanStamp == 0 ||
-			r.Sequence == nil ||
-			len(r.Columns) != 3 ||
-			r.Columns[0].Name != "last_value" ||
-			r.Columns[1].Name != "log_cnt" ||
-			r.Columns[2].Name != "is_called" ||
-			r.Columns[0].Usage.Type.ID() != sqltype.Int8 ||
-			r.Columns[1].Usage.Type.ID() != sqltype.Int8 ||
-			r.Columns[2].Usage.Type.ID() != sqltype.Bool {
-			return fmt.Errorf("stuntgres: invalid sequence descriptor")
-		}
-		if _, _, err := sequence.BindOptions(r.Sequence, storage.SequenceGenerator{Last: r.Sequence.Start}, nil); err != nil {
-			return err
-		}
-		if r.Sequence.Identity && r.Sequence.Owned == (ids.ObjectAddress{}) {
-			return fmt.Errorf("stuntgres: identity sequence lacks ownership")
-		}
-		if owned := r.Sequence.Owned; owned != (ids.ObjectAddress{}) {
-			tableAddress := owned
-			tableAddress.SubID = 0
-			table, ok := v.Relation(tableAddress)
-			if !ok ||
-				table.RelationKind != catalog.TableRelation && table.RelationKind != catalog.PartitionedRelation && table.RelationKind != catalog.ForeignRelation ||
-				!table.HasAttribute(owned.SubID) ||
-				table.Owner != r.Owner ||
-				table.Namespace() != r.Namespace() {
-				return fmt.Errorf("stuntgres: invalid sequence ownership dependency")
-			}
-			if r.Sequence.Identity {
-				identity, exists := table.ColumnMeta.Identities[owned.SubID]
-				if !exists || identity.Sequence != r.Address() {
-					return fmt.Errorf("stuntgres: inconsistent identity sequence ownership")
-				}
-			}
-		}
-		return nil
-	}
-	if r.RelationKind == catalog.ViewRelation || r.RelationKind == catalog.MaterializedViewRelation {
-		return p.Validators.Definition(v, r)
-	}
-	names := make(map[string]bool, len(r.Constraints.NotNull))
-	attrs := make(map[int32]bool, len(r.Constraints.NotNull))
-	for _, c := range r.Constraints.NotNull {
-		if c.OID == 0 ||
-			c.Name == "" ||
-			len(c.Name) > 63 ||
-			!utf8.ValidString(c.Name) ||
-			strings.IndexByte(c.Name, 0) >= 0 ||
-			names[c.Name] ||
-			attrs[c.Attribute] ||
-			!r.HasAttribute(c.Attribute) {
-			return fmt.Errorf("stuntgres: invalid not-null constraint identity")
-		}
-		names[c.Name], attrs[c.Attribute] = true, true
-	}
-	if err := ValidatePhysicalNotNull(v, r, attrs); err != nil {
-		return err
-	}
-	for i, c := range r.Columns {
-		// Virtual sources declare result nullability without physical table
-		// constraint identities. Existing constraint records still validate above.
-		_, physical := r.Constraints.PhysicalNotNull[r.Attributes[i]]
-		if r.RelationKind != catalog.CatalogRelation && (attrs[r.Attributes[i]] || physical) != (c.NullabilityKnown && !c.Nullable) {
-			return fmt.Errorf("stuntgres: inconsistent not-null projection")
-		}
-	}
-	if err := ValidateChecks(v, r, names); err != nil {
-		return err
-	}
-	if err := index.ValidateUniques(v, r, names); err != nil {
-		return err
-	}
-	if err := index.ValidateExclusions(v, r, names); err != nil {
-		return err
-	}
-	if err := ValidateForeignKeys(v, r, names); err != nil {
-		return err
-	}
+	return nil
+}
+
+// validateColumnIdentities checks every identity column and its owned identity sequence.
+func validateColumnIdentities(v catalog.Read, r *catalog.Relation) error {
 	for attribute, identity := range r.ColumnMeta.Identities {
 		slot := -1
 		for i, live := range r.Attributes {
@@ -368,6 +432,12 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 			return fmt.Errorf("stuntgres: invalid column identity sequence")
 		}
 	}
+	return nil
+}
+
+// validateColumnDefaults checks every column default's destination and that its stored
+// expression renders with the captured dependencies.
+func validateColumnDefaults(v catalog.Read, r *catalog.Relation) error {
 	for attribute, definition := range r.ColumnMeta.Defaults {
 		slot := -1
 		for i, live := range r.Attributes {
@@ -399,6 +469,12 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 			return fmt.Errorf("stuntgres: invalid column default expression")
 		}
 	}
+	return nil
+}
+
+// validateColumnGenerations checks every generated column's destination, kind, virtual
+// security and plan.
+func validateColumnGenerations(v catalog.Read, r *catalog.Relation) error {
 	for attribute, definition := range r.ColumnMeta.Generations {
 		slot := -1
 		for i, live := range r.Attributes {
@@ -438,10 +514,12 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 			return err
 		}
 	}
-	// Check source plans before provider authority, and both before rendering literals.
-	if err := ValidateGenerationProviders(v, r); err != nil {
-		return err
-	}
+	return nil
+}
+
+// validateGenerationExpressions checks that every generation expression renders with its
+// captured dependencies.
+func validateGenerationExpressions(v catalog.Read, r *catalog.Relation) error {
 	for _, definition := range r.ColumnMeta.Generations {
 		var dependencies []ids.ObjectRef
 		catalogSnapshot := false
@@ -458,11 +536,6 @@ func (p RelationProvider) Validate(v catalog.Read, d catalog.Descriptor) error {
 		)
 		if err != nil || !slices.Equal(dependencies, definition.Dependencies) || catalogSnapshot != definition.CatalogSnapshot {
 			return fmt.Errorf("stuntgres: invalid column generation expression")
-		}
-	}
-	for sub, text := range r.ColumnMeta.Comments {
-		if !r.HasAttribute(sub) || text == "" {
-			return fmt.Errorf("stuntgres: invalid relation column comment")
 		}
 	}
 	return nil
