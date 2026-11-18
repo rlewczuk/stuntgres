@@ -275,13 +275,13 @@ func TestTablespaceLifecycleSharedNameExchange(t *testing.T) {
 		}
 	}
 	for _, image := range []*State{seed, state, retainedPeer, root, origin.State, peer.State, attached} {
-		if image.shared.Len() != len(BuiltinTablespaces) {
+		if image.derived.shared.Len() != len(BuiltinTablespaces) {
 			t.Fatal("canonical mutation lost persistent shared entries")
 		}
 		for _, builtin := range BuiltinTablespaces {
 			address := ids.ObjectAddress{ClassID: ids.TablespaceClassID, ObjectID: builtin.OID}
 			descriptor := image.Get(address)
-			if shared, found := image.shared.Get(address); !found || shared != descriptor {
+			if shared, found := image.derived.shared.Get(address); !found || shared != descriptor {
 				t.Fatal("shared index diverged from authoritative descriptor", address)
 			}
 			if err := (TablespaceProvider{}).Validate(Read{state: image}, descriptor); err != nil {

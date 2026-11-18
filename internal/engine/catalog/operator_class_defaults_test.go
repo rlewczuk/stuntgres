@@ -60,7 +60,7 @@ func TestOperatorClassDefaultMultiplicity(t *testing.T) {
 	checkMultiple := func(s *State) {
 		t.Helper()
 		read := NewRead(nil, s)
-		bucket, _ := s.defaultClasses.Get(defaultClassPair{97000, 23})
+		bucket, _ := s.derived.defaultClasses.Get(defaultClassPair{97000, 23})
 		if !slices.Equal(bucket, []ids.OID{97003, 97002}) {
 			t.Fatal("default diagnostic order", bucket)
 		}
@@ -110,11 +110,11 @@ func TestOperatorClassDefaultMultiplicity(t *testing.T) {
 	}
 	checkMultiple(joined.State())
 	clone := CloneState(published)
-	captured, _ := published.defaultClasses.Get(defaultClassPair{97000, 23})
+	captured, _ := published.derived.defaultClasses.Get(defaultClassPair{97000, 23})
 	other := *family
 	other.ObjectRevision++
 	clone.SetDescriptor(other.Address(), &other)
-	unchanged, _ := clone.defaultClasses.Get(defaultClassPair{97000, 23})
+	unchanged, _ := clone.derived.defaultClasses.Get(defaultClassPair{97000, 23})
 	if &captured[0] != &unchanged[0] {
 		t.Fatal("unrelated descriptor copied default bucket")
 	}
@@ -122,7 +122,7 @@ func TestOperatorClassDefaultMultiplicity(t *testing.T) {
 	renamed.ObjectName = "0_default"
 	renamed.ObjectRevision++
 	clone.SetDescriptor(renamed.Address(), &renamed)
-	ordered, _ := clone.defaultClasses.Get(defaultClassPair{97000, 23})
+	ordered, _ := clone.derived.defaultClasses.Get(defaultClassPair{97000, 23})
 	if !slices.Equal(ordered, []ids.OID{97002, 97003}) {
 		t.Fatal("rename did not reorder bucket", ordered)
 	}
@@ -186,7 +186,7 @@ func TestOperatorClassDefaultMultiplicity(t *testing.T) {
 		remapped.SetDescriptor(d.Address(), d)
 	}
 	remapped.EndBulkLoad()
-	bucket, _ := remapped.defaultClasses.Get(defaultClassPair{98000, 23})
+	bucket, _ := remapped.derived.defaultClasses.Get(defaultClassPair{98000, 23})
 	if !slices.Equal(bucket, []ids.OID{98003, 98002}) || remapped.defaultClassCountForTest(97000, 23) != 0 {
 		t.Fatal("remap did not rebuild exact method bucket", bucket)
 	}
@@ -194,6 +194,6 @@ func TestOperatorClassDefaultMultiplicity(t *testing.T) {
 }
 
 func (s *State) defaultClassCountForTest(method, input ids.OID) int {
-	bucket, _ := s.defaultClasses.Get(defaultClassPair{method, input})
+	bucket, _ := s.derived.defaultClasses.Get(defaultClassPair{method, input})
 	return len(bucket)
 }

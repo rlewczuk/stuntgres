@@ -41,7 +41,7 @@ func (s *State) updateForeignKeyActionOwners(old, next Descriptor) {
 			if !foreignKeyActionTarget(f) || b != nil && a.Address() == b.Address() && hasForeignKeyActionTarget(b, f.Target) {
 				continue
 			}
-			owners, ok := s.foreignKeyActionOwners.Get(f.Target)
+			owners, ok := s.derived.foreignKeyActionOwners.Get(f.Target)
 			if !ok {
 				continue
 			}
@@ -50,9 +50,9 @@ func (s *State) updateForeignKeyActionOwners(old, next Descriptor) {
 			}
 			owners = owners.Delete(a.Address())
 			if owners.Len() == 0 {
-				s.foreignKeyActionOwners = s.foreignKeyActionOwners.Delete(f.Target)
+				s.derived.foreignKeyActionOwners = s.derived.foreignKeyActionOwners.Delete(f.Target)
 			} else {
-				s.foreignKeyActionOwners = s.foreignKeyActionOwners.Set(f.Target, owners)
+				s.derived.foreignKeyActionOwners = s.derived.foreignKeyActionOwners.Set(f.Target, owners)
 			}
 		}
 	}
@@ -61,11 +61,11 @@ func (s *State) updateForeignKeyActionOwners(old, next Descriptor) {
 			if !foreignKeyActionTarget(f) {
 				continue
 			}
-			owners, _ := s.foreignKeyActionOwners.Get(f.Target)
+			owners, _ := s.derived.foreignKeyActionOwners.Get(f.Target)
 			if current, found := owners.Get(b.Address()); found && current == b {
 				continue
 			}
-			s.foreignKeyActionOwners = s.foreignKeyActionOwners.Set(f.Target, owners.Set(b.Address(), b))
+			s.derived.foreignKeyActionOwners = s.derived.foreignKeyActionOwners.Set(f.Target, owners.Set(b.Address(), b))
 		}
 	}
 }
@@ -76,7 +76,7 @@ func (r Read) HasIncomingForeignKeyActionOwners(target ids.ObjectAddress) bool {
 	if r.state == nil {
 		return false
 	}
-	owners, found := r.state.foreignKeyActionOwners.Get(target)
+	owners, found := r.state.derived.foreignKeyActionOwners.Get(target)
 	return found && owners.Len() != 0
 }
 
@@ -87,6 +87,6 @@ func (r Read) IncomingForeignKeyActionOwners(target ids.ObjectAddress) iter.Seq2
 	if r.state == nil {
 		return func(func(ids.ObjectAddress, *Relation) bool) {}
 	}
-	owners, _ := r.state.foreignKeyActionOwners.Get(target)
+	owners, _ := r.state.derived.foreignKeyActionOwners.Get(target)
 	return owners.All()
 }

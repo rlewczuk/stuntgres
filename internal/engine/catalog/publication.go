@@ -214,37 +214,37 @@ func (v Read) Publications() iter.Seq2[ids.ObjectAddress, *Publication] {
 	if v.state == nil {
 		return func(func(ids.ObjectAddress, *Publication) bool) {}
 	}
-	return v.state.publications.All()
+	return v.state.derived.publications.All()
 }
 func (v Read) PublicationRelations() iter.Seq2[ids.ObjectAddress, *PublicationRelation] {
 	if v.state == nil {
 		return func(func(ids.ObjectAddress, *PublicationRelation) bool) {}
 	}
-	return v.state.publicationRelations.All()
+	return v.state.derived.publicationRelations.All()
 }
 func (v Read) PublicationNamespaces() iter.Seq2[ids.ObjectAddress, *PublicationNamespace] {
 	if v.state == nil {
 		return func(func(ids.ObjectAddress, *PublicationNamespace) bool) {}
 	}
-	return v.state.publicationNamespaces.All()
+	return v.state.derived.publicationNamespaces.All()
 }
 func (s *State) updatePublications(old, next Descriptor) {
 	if d, ok := old.(*Publication); ok {
-		s.publications = s.publications.Delete(d.Address())
+		s.derived.publications = s.derived.publications.Delete(d.Address())
 	}
 	if d, ok := old.(*PublicationRelation); ok {
-		s.publicationRelations = s.publicationRelations.Delete(d.Address())
+		s.derived.publicationRelations = s.derived.publicationRelations.Delete(d.Address())
 	}
 	if d, ok := old.(*PublicationNamespace); ok {
-		s.publicationNamespaces = s.publicationNamespaces.Delete(d.Address())
+		s.derived.publicationNamespaces = s.derived.publicationNamespaces.Delete(d.Address())
 	}
 	if d, ok := next.(*Publication); ok {
-		s.publications = s.publications.Set(d.Address(), d)
+		s.derived.publications = s.derived.publications.Set(d.Address(), d)
 	}
 	if d, ok := next.(*PublicationRelation); ok {
-		s.publicationRelations = s.publicationRelations.Set(d.Address(), d)
+		s.derived.publicationRelations = s.derived.publicationRelations.Set(d.Address(), d)
 	}
 	if d, ok := next.(*PublicationNamespace); ok {
-		s.publicationNamespaces = s.publicationNamespaces.Set(d.Address(), d)
+		s.derived.publicationNamespaces = s.derived.publicationNamespaces.Set(d.Address(), d)
 	}
 }

@@ -104,15 +104,15 @@ func (r Read) Subscriptions() iter.Seq2[ids.ObjectAddress, *Subscription] {
 	if r.state == nil {
 		return func(func(ids.ObjectAddress, *Subscription) bool) {}
 	}
-	return r.state.subscriptions.All()
+	return r.state.derived.subscriptions.All()
 }
 func (s *State) updateSubscriptions(old, next Descriptor) {
 	a, was := old.(*Subscription)
 	b, is := next.(*Subscription)
 	if was && (!is || a.Address() != b.Address()) {
-		s.subscriptions = s.subscriptions.Delete(a.Address())
+		s.derived.subscriptions = s.derived.subscriptions.Delete(a.Address())
 	}
 	if is {
-		s.subscriptions = s.subscriptions.Set(b.Address(), b)
+		s.derived.subscriptions = s.derived.subscriptions.Set(b.Address(), b)
 	}
 }

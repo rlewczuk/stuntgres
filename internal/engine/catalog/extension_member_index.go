@@ -22,12 +22,12 @@ func (s *State) updateExtensionMembers(a ids.ObjectAddress, old, next Descriptor
 	was, is := ExtensionMembership(old), ExtensionMembership(next)
 	if is == (ids.ObjectAddress{}) {
 		if was != (ids.ObjectAddress{}) {
-			s.extensionMembers = s.extensionMembers.Delete(a)
+			s.derived.extensionMembers = s.derived.extensionMembers.Delete(a)
 		}
 		return
 	}
-	if current, found := s.extensionMembers.Get(a); !found || current != is {
-		s.extensionMembers = s.extensionMembers.Set(a, is)
+	if current, found := s.derived.extensionMembers.Get(a); !found || current != is {
+		s.derived.extensionMembers = s.derived.extensionMembers.Set(a, is)
 	}
 }
 
@@ -37,5 +37,5 @@ func (r Read) extensionClaims() iter.Seq2[ids.ObjectAddress, ids.ObjectAddress] 
 	if r.state == nil {
 		return func(func(ids.ObjectAddress, ids.ObjectAddress) bool) {}
 	}
-	return r.state.extensionMembers.All()
+	return r.state.derived.extensionMembers.All()
 }

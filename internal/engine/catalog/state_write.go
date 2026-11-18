@@ -42,33 +42,32 @@ func (s *State) replaceDescriptor(a ids.ObjectAddress, old, d Descriptor) {
 	s.putDescriptor(a, d)
 	s.updateRelations(a, old, d)
 	s.updateUnseeded(a, d)
-	s.updateDefaultClasses(old, d)
-	s.updateEventTriggers(old, d)
-	s.updateSubscriptions(old, d)
-	s.updateReplicationOrigins(old, d)
-	s.updatePublications(old, d)
-	s.updateForeignKeyActionOwners(old, d)
-	s.updateExtensionMembers(a, old, d)
-	s.updateTemporaryNamespaces(old, d)
-	s.updateShared(a, d)
+	s.updateDerivedIndexes(a, old, d)
 	s.raiseOIDCeiling(a, d)
+}
+
+// updateDerivedIndexes maintains the derived indexes after the descriptor at a
+// changed from old to next (either may be nil). The descriptor map already
+// holds next: the default operator class index sorts by descriptor names.
+func (s *State) updateDerivedIndexes(a ids.ObjectAddress, old, next Descriptor) {
+	s.updateDefaultClasses(old, next)
+	s.updateEventTriggers(old, next)
+	s.updateSubscriptions(old, next)
+	s.updateReplicationOrigins(old, next)
+	s.updatePublications(old, next)
+	s.updateForeignKeyActionOwners(old, next)
+	s.updateExtensionMembers(a, old, next)
+	s.updateTemporaryNamespaces(old, next)
+	s.updateShared(a, next)
 }
 
 // RemoveDescriptor deletes the descriptor at a.
 func (s *State) RemoveDescriptor(a ids.ObjectAddress) {
 	old, _ := s.findDescriptor(a)
 	s.updateCastIndex(old, nil)
-	s.updateDefaultClasses(old, nil)
 	s.updateRelations(a, old, nil)
 	s.updateUnseeded(a, nil)
-	s.updateEventTriggers(old, nil)
-	s.updateSubscriptions(old, nil)
-	s.updateReplicationOrigins(old, nil)
-	s.updatePublications(old, nil)
-	s.updateForeignKeyActionOwners(old, nil)
-	s.updateExtensionMembers(a, old, nil)
-	s.updateTemporaryNamespaces(old, nil)
-	s.updateShared(a, nil)
+	s.updateDerivedIndexes(a, old, nil)
 	s.dropDescriptor(a)
 }
 
@@ -86,17 +85,7 @@ func (s *State) ResetDescriptors() {
 	s.unseeded, s.unseededAll = util.PersistentMap[ids.ObjectAddress, Descriptor]{}, false
 	s.procedureNames = nil
 	s.castPairs = nil
-	s.defaultClasses = util.PersistentMap[defaultClassPair, []ids.OID]{}
-	s.eventTriggers = util.PersistentMap[ids.ObjectAddress, *EventTrigger]{}
-	s.subscriptions = util.PersistentMap[ids.ObjectAddress, *Subscription]{}
-	s.replicationOrigins = util.PersistentMap[ids.ObjectAddress, *ReplicationOrigin]{}
-	s.publications = util.PersistentMap[ids.ObjectAddress, *Publication]{}
-	s.publicationRelations = util.PersistentMap[ids.ObjectAddress, *PublicationRelation]{}
-	s.publicationNamespaces = util.PersistentMap[ids.ObjectAddress, *PublicationNamespace]{}
-	s.foreignKeyActionOwners = foreignKeyActionIndex{}
-	s.extensionMembers = util.PersistentMap[ids.ObjectAddress, ids.ObjectAddress]{}
-	s.temporaryNamespaces = util.PersistentMap[ids.ObjectAddress, *Namespace]{}
-	s.shared = util.PersistentMap[ids.ObjectAddress, Descriptor]{}
+	s.derived = derivedIndexes{}
 	s.oidCeiling = 0
 }
 
@@ -111,17 +100,7 @@ func (s *State) ResetMaps() iter.Seq2[ids.ObjectAddress, Descriptor] {
 	s.names = util.PersistentMap[ids.NameKey, ids.ObjectAddress]{}
 	s.procedureNames = nil
 	s.castPairs = nil
-	s.defaultClasses = util.PersistentMap[defaultClassPair, []ids.OID]{}
-	s.eventTriggers = util.PersistentMap[ids.ObjectAddress, *EventTrigger]{}
-	s.subscriptions = util.PersistentMap[ids.ObjectAddress, *Subscription]{}
-	s.replicationOrigins = util.PersistentMap[ids.ObjectAddress, *ReplicationOrigin]{}
-	s.publications = util.PersistentMap[ids.ObjectAddress, *Publication]{}
-	s.publicationRelations = util.PersistentMap[ids.ObjectAddress, *PublicationRelation]{}
-	s.publicationNamespaces = util.PersistentMap[ids.ObjectAddress, *PublicationNamespace]{}
-	s.foreignKeyActionOwners = foreignKeyActionIndex{}
-	s.extensionMembers = util.PersistentMap[ids.ObjectAddress, ids.ObjectAddress]{}
-	s.temporaryNamespaces = util.PersistentMap[ids.ObjectAddress, *Namespace]{}
-	s.shared = util.PersistentMap[ids.ObjectAddress, Descriptor]{}
+	s.derived = derivedIndexes{}
 	s.oidCeiling = 0
 	return previous.All()
 }

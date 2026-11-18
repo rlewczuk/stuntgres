@@ -103,10 +103,10 @@ func (EventTriggerProvider) Validate(v Read, descriptor Descriptor) error {
 // EventTriggers iterates the descriptor-derived class index, not a separate
 // name or execution registry. A retained read retains the same immutable root.
 func (r Read) EventTriggers() iter.Seq2[ids.ObjectAddress, *EventTrigger] {
-	if r.state == nil || r.state.eventTriggers.Len() == 0 {
+	if r.state == nil || r.state.derived.eventTriggers.Len() == 0 {
 		return func(func(ids.ObjectAddress, *EventTrigger) bool) {}
 	}
-	return r.state.eventTriggers.All()
+	return r.state.derived.eventTriggers.All()
 }
 
 func (s *State) updateEventTriggers(old, next Descriptor) {
@@ -116,11 +116,11 @@ func (s *State) updateEventTriggers(old, next Descriptor) {
 		return
 	}
 	if was && (!is || a.Address() != b.Address()) {
-		s.eventTriggers = s.eventTriggers.Delete(a.Address())
+		s.derived.eventTriggers = s.derived.eventTriggers.Delete(a.Address())
 	}
 	if is {
-		if current, found := s.eventTriggers.Get(b.Address()); !found || current != b {
-			s.eventTriggers = s.eventTriggers.Set(b.Address(), b)
+		if current, found := s.derived.eventTriggers.Get(b.Address()); !found || current != b {
+			s.derived.eventTriggers = s.derived.eventTriggers.Set(b.Address(), b)
 		}
 	}
 }

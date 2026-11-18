@@ -178,16 +178,40 @@ type NotNullConstraint struct {
 }
 
 type State struct {
-	epoch                  ids.CatalogEpoch
-	namespaceGeneration    uint64
-	parameterIncarnation   uint64
-	descriptors            util.PersistentMap[ids.ObjectAddress, Descriptor]
-	names                  util.PersistentMap[ids.NameKey, ids.ObjectAddress]
-	relations              util.PersistentMap[ids.ObjectAddress, *Relation]
-	bulk                   *stateBulk
-	operatorNames          *OperatorNameIndex
-	procedureNames         *ProcedureNameIndex
-	castPairs              map[CastPair]*Cast
+	epoch                ids.CatalogEpoch
+	namespaceGeneration  uint64
+	parameterIncarnation uint64
+	descriptors          util.PersistentMap[ids.ObjectAddress, Descriptor]
+	names                util.PersistentMap[ids.NameKey, ids.ObjectAddress]
+	relations            util.PersistentMap[ids.ObjectAddress, *Relation]
+	bulk                 *stateBulk
+	operatorNames        *OperatorNameIndex
+	procedureNames       *ProcedureNameIndex
+	castPairs            map[CastPair]*Cast
+	oidCeiling           ids.OID                                           // See oid_ceiling.go.
+	unseeded             util.PersistentMap[ids.ObjectAddress, Descriptor] // See unseeded_index.go.
+	unseededAll          bool                                              // Every entry is unseeded.
+	seedCeiling          ids.OID                                           // oidCeiling when the seed ended.
+	defaultACLs          map[DefaultACLKey]*DefaultACLRecord
+	initialPrivileges    map[ids.ObjectAddress]*InitialPrivilegeRecord
+	securityLabels       util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]
+	// Immutable seed comparison provenance, never live inventory/dependency data.
+	initialPrivilegeBaseline map[ids.ObjectAddress]*InitialPrivilegeRecord
+	// Sparse replay identity provenance for collision-remapped declarations.
+	// Absent entries use their current OID; dependencies remain the order authority.
+	dumpPriorities map[ids.ObjectAddress]ids.OID
+	// Replacement-candidate-only translation, cleared before publication.
+	// Keys are exact source codecs, never numeric identity coincidences.
+	scalarImports map[*sqltype.Descriptor]*sqltype.Descriptor
+	aclItemImport func(sqltype.Value) (sqltype.Value, error)
+	derived       derivedIndexes
+}
+
+// derivedIndexes are the lookup maps a State derives from its descriptors.
+// updateDerivedIndexes maintains every one of them on each descriptor change;
+// CloneState, Candidate.State and the resets copy or clear them as one value.
+// Every map is persistent, so a copy shares its backing.
+type derivedIndexes struct {
 	defaultClasses         util.PersistentMap[defaultClassPair, []ids.OID]
 	eventTriggers          util.PersistentMap[ids.ObjectAddress, *EventTrigger]
 	subscriptions          util.PersistentMap[ids.ObjectAddress, *Subscription]
@@ -199,22 +223,6 @@ type State struct {
 	extensionMembers       util.PersistentMap[ids.ObjectAddress, ids.ObjectAddress] // See extension_member_index.go.
 	temporaryNamespaces    util.PersistentMap[ids.ObjectAddress, *Namespace]
 	shared                 util.PersistentMap[ids.ObjectAddress, Descriptor] // See shared_projection.go.
-	oidCeiling             ids.OID                                           // See oid_ceiling.go.
-	unseeded               util.PersistentMap[ids.ObjectAddress, Descriptor] // See unseeded_index.go.
-	unseededAll            bool                                              // Every entry is unseeded.
-	seedCeiling            ids.OID                                           // oidCeiling when the seed ended.
-	defaultACLs            map[DefaultACLKey]*DefaultACLRecord
-	initialPrivileges      map[ids.ObjectAddress]*InitialPrivilegeRecord
-	securityLabels         util.PersistentMap[SecurityLabelKey, *SecurityLabelRecord]
-	// Immutable seed comparison provenance, never live inventory/dependency data.
-	initialPrivilegeBaseline map[ids.ObjectAddress]*InitialPrivilegeRecord
-	// Sparse replay identity provenance for collision-remapped declarations.
-	// Absent entries use their current OID; dependencies remain the order authority.
-	dumpPriorities map[ids.ObjectAddress]ids.OID
-	// Replacement-candidate-only translation, cleared before publication.
-	// Keys are exact source codecs, never numeric identity coincidences.
-	scalarImports map[*sqltype.Descriptor]*sqltype.Descriptor
-	aclItemImport func(sqltype.Value) (sqltype.Value, error)
 }
 
 type Read struct {
@@ -316,17 +324,7 @@ func CloneState(s *State) *State {
 	n.operatorNames = s.operatorNames
 	n.procedureNames = s.procedureNames
 	n.castPairs = s.castPairs
-	n.defaultClasses = s.defaultClasses
-	n.eventTriggers = s.eventTriggers
-	n.subscriptions = s.subscriptions
-	n.replicationOrigins = s.replicationOrigins
-	n.publications = s.publications
-	n.publicationRelations = s.publicationRelations
-	n.publicationNamespaces = s.publicationNamespaces
-	n.foreignKeyActionOwners = s.foreignKeyActionOwners
-	n.extensionMembers = s.extensionMembers
-	n.temporaryNamespaces = s.temporaryNamespaces
-	n.shared = s.shared
+	n.derived = s.derived
 	n.oidCeiling = s.oidCeiling
 	n.unseeded, n.unseededAll, n.seedCeiling = s.unseeded, s.unseededAll, s.seedCeiling
 	if len(s.dumpPriorities) != 0 {

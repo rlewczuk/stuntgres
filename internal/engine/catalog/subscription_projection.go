@@ -6,7 +6,7 @@ import "stuntgres/internal/engine/ids"
 // The selected database is replaced; every other database retains its actual
 // immutable definitions and principal authority, including concurrent commits.
 func (s *Store) RetainOtherSubscriptionsLocked(next *State) {
-	for address, d := range s.State.subscriptions.All() {
+	for address, d := range s.State.derived.subscriptions.All() {
 		if d.Database == s.DatabaseAddress() {
 			continue
 		}
@@ -15,7 +15,7 @@ func (s *Store) RetainOtherSubscriptionsLocked(next *State) {
 		}
 		next.SetDescriptor(address, d)
 		next.BindName(DescriptorNameKey(d), address)
-		for originAddress, origin := range s.State.replicationOrigins.All() {
+		for originAddress, origin := range s.State.derived.replicationOrigins.All() {
 			if origin.Subscription != address {
 				continue
 			}
@@ -37,11 +37,11 @@ func (s *Store) InheritSubscriptionsLocked(next *State) {
 			next.RemoveDescriptor(address)
 		}
 	}
-	for address, d := range s.State.subscriptions.All() {
+	for address, d := range s.State.derived.subscriptions.All() {
 		next.SetDescriptor(address, d)
 		next.BindName(DescriptorNameKey(d), address)
 	}
-	for address, d := range s.State.replicationOrigins.All() {
+	for address, d := range s.State.derived.replicationOrigins.All() {
 		next.SetDescriptor(address, d)
 		next.BindName(DescriptorNameKey(d), address)
 	}

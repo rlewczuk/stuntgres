@@ -84,9 +84,9 @@ func (s *State) updateShared(a ids.ObjectAddress, d Descriptor) {
 		return
 	}
 	if d == nil {
-		s.shared = s.shared.Delete(a)
-	} else if current, found := s.shared.Get(a); !found || current != d {
-		s.shared = s.shared.Set(a, d)
+		s.derived.shared = s.derived.shared.Delete(a)
+	} else if current, found := s.derived.shared.Get(a); !found || current != d {
+		s.derived.shared = s.derived.shared.Set(a, d)
 	}
 }
 
@@ -110,9 +110,11 @@ func (s *Store) ProjectSharedLocked(next *State, stores iter.Seq[*Store]) Shared
 	}
 	// The shared maps hold only database, subscription, origin, parameter and
 	// tablespace entries, so a local-only publication visits none of the others.
-	if next.sharedLabelsEqual(s.State) && next.ParameterIncarnation() == s.State.ParameterIncarnation() && next.shared.Len() == s.State.shared.Len() &&
-		next.shared.Every(func(address ids.ObjectAddress, descriptor Descriptor) bool {
-			current, _ := s.State.shared.Get(address)
+	if next.sharedLabelsEqual(s.State) &&
+		next.ParameterIncarnation() == s.State.ParameterIncarnation() &&
+		next.derived.shared.Len() == s.State.derived.shared.Len() &&
+		next.derived.shared.Every(func(address ids.ObjectAddress, descriptor Descriptor) bool {
+			current, _ := s.State.derived.shared.Get(address)
 			return current == descriptor
 		}) {
 		return nil
@@ -120,14 +122,14 @@ func (s *Store) ProjectSharedLocked(next *State, stores iter.Seq[*Store]) Shared
 	var changed []Descriptor
 	var frontier ids.DefinitionRevision
 	var removed []Descriptor
-	for address, descriptor := range next.shared.All() {
-		if current, _ := s.State.shared.Get(address); current != descriptor {
+	for address, descriptor := range next.derived.shared.All() {
+		if current, _ := s.State.derived.shared.Get(address); current != descriptor {
 			changed = append(changed, descriptor)
 			frontier, _ = AdvanceRevisionFrontier(frontier, descriptor)
 		}
 	}
-	for address, descriptor := range s.State.shared.All() {
-		if _, found := next.shared.Get(address); !found {
+	for address, descriptor := range s.State.derived.shared.All() {
+		if _, found := next.derived.shared.Get(address); !found {
 			removed = append(removed, descriptor)
 		}
 	}
@@ -168,7 +170,7 @@ func (s *Store) ProjectSharedLocked(next *State, stores iter.Seq[*Store]) Shared
 func SharedOnlyState(source *State, epoch ids.CatalogEpoch) *State {
 	next := NewState(epoch)
 	next.SetParameterIncarnation(source.ParameterIncarnation())
-	for address, descriptor := range source.shared.All() {
+	for address, descriptor := range source.derived.shared.All() {
 		next.SetDescriptor(address, descriptor)
 		next.BindName(DescriptorNameKey(descriptor), address)
 	}

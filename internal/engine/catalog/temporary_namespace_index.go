@@ -25,11 +25,11 @@ func (s *State) updateTemporaryNamespaces(old, next Descriptor) {
 		return
 	}
 	if was && (!is || a.Address() != b.Address()) {
-		s.temporaryNamespaces = s.temporaryNamespaces.Delete(a.Address())
+		s.derived.temporaryNamespaces = s.derived.temporaryNamespaces.Delete(a.Address())
 	}
 	if is {
-		if current, found := s.temporaryNamespaces.Get(b.Address()); !found || current != b {
-			s.temporaryNamespaces = s.temporaryNamespaces.Set(b.Address(), b)
+		if current, found := s.derived.temporaryNamespaces.Get(b.Address()); !found || current != b {
+			s.derived.temporaryNamespaces = s.derived.temporaryNamespaces.Set(b.Address(), b)
 		}
 	}
 }
@@ -40,5 +40,5 @@ func (r Read) TemporaryNamespaces() iter.Seq2[ids.ObjectAddress, *Namespace] {
 	if r.state == nil {
 		return func(func(ids.ObjectAddress, *Namespace) bool) {}
 	}
-	return r.state.temporaryNamespaces.All()
+	return r.state.derived.temporaryNamespaces.All()
 }

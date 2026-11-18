@@ -20,7 +20,7 @@ type DropProvenance struct{ Original, Normal bool }
 // CollectDroppedObjects is the allocation-free session-independent superset:
 // origin, replica and always may fire; command scope applies the effective role.
 func CollectDroppedObjects(view Read) bool {
-	if view.state == nil || view.state.eventTriggers.Len() == 0 {
+	if view.state == nil || view.state.derived.eventTriggers.Len() == 0 {
 		return false
 	}
 	return collectIndexedDroppedObjects(view)

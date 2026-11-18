@@ -26,38 +26,38 @@ func (s *State) updateDefaultClasses(old, next Descriptor) {
 	}
 	if was && is && a.Address() == b.Address() && a.Method == b.Method && a.InputType == b.InputType {
 		key := defaultClassPair{b.Method, b.InputType}
-		bucket, _ := s.defaultClasses.Get(key)
+		bucket, _ := s.derived.defaultClasses.Get(key)
 		if len(bucket) < 2 {
 			return
 		}
 		copy := slices.Clone(bucket)
 		s.sortDefaultClasses(copy)
-		s.defaultClasses = s.defaultClasses.Set(key, copy)
+		s.derived.defaultClasses = s.derived.defaultClasses.Set(key, copy)
 		return
 	}
 	if was {
 		key := defaultClassPair{a.Method, a.InputType}
-		bucket, _ := s.defaultClasses.Get(key)
+		bucket, _ := s.derived.defaultClasses.Get(key)
 		at := slices.Index(bucket, a.Address().ObjectID)
 		if at >= 0 {
 			if len(bucket) == 1 {
-				s.defaultClasses = s.defaultClasses.Delete(key)
+				s.derived.defaultClasses = s.derived.defaultClasses.Delete(key)
 			} else {
 				copy := make([]ids.OID, len(bucket)-1)
 				copy = append(copy[:0], bucket[:at]...)
 				copy = append(copy, bucket[at+1:]...)
-				s.defaultClasses = s.defaultClasses.Set(key, copy)
+				s.derived.defaultClasses = s.derived.defaultClasses.Set(key, copy)
 			}
 		}
 	}
 	if is {
 		key := defaultClassPair{b.Method, b.InputType}
-		bucket, _ := s.defaultClasses.Get(key)
+		bucket, _ := s.derived.defaultClasses.Get(key)
 		copy := make([]ids.OID, 0, len(bucket)+1)
 		copy = append(copy, bucket...)
 		copy = append(copy, b.Address().ObjectID)
 		s.sortDefaultClasses(copy)
-		s.defaultClasses = s.defaultClasses.Set(key, copy)
+		s.derived.defaultClasses = s.derived.defaultClasses.Set(key, copy)
 	}
 }
 
@@ -81,7 +81,7 @@ func (r Read) AnyDefaultOperatorClass(method, input ids.OID) (*OperatorClass, bo
 	if r.state == nil {
 		return nil, false
 	}
-	bucket, _ := r.state.defaultClasses.Get(defaultClassPair{method, input})
+	bucket, _ := r.state.derived.defaultClasses.Get(defaultClassPair{method, input})
 	if len(bucket) == 0 {
 		return nil, false
 	}
@@ -92,7 +92,7 @@ func (r Read) defaultClassCount(method, input ids.OID) int {
 	if r.state == nil {
 		return 0
 	}
-	bucket, _ := r.state.defaultClasses.Get(defaultClassPair{method, input})
+	bucket, _ := r.state.derived.defaultClasses.Get(defaultClassPair{method, input})
 	return len(bucket)
 }
 
@@ -102,7 +102,7 @@ func (r Read) HasMultiplePersistentDefaults() bool {
 	if r.state == nil {
 		return false
 	}
-	for _, bucket := range r.state.defaultClasses.All() {
+	for _, bucket := range r.state.derived.defaultClasses.All() {
 		if len(bucket) < 2 {
 			continue
 		}

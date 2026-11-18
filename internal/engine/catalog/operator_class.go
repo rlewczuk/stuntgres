@@ -174,7 +174,7 @@ func (OperatorClassProvider) Validate(v Read, d Descriptor) error {
 		return fmt.Errorf("stuntgres: invalid operator class family/input")
 	}
 	if c.Default {
-		bucket, _ := v.state.defaultClasses.Get(defaultClassPair{c.Method, c.InputType})
+		bucket, _ := v.state.derived.defaultClasses.Get(defaultClassPair{c.Method, c.InputType})
 		found := false
 		for _, oid := range bucket {
 			if oid == c.Address().ObjectID {

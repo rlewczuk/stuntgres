@@ -60,16 +60,16 @@ func (r Read) ReplicationOrigins() iter.Seq2[ids.ObjectAddress, *ReplicationOrig
 	if r.state == nil {
 		return func(func(ids.ObjectAddress, *ReplicationOrigin) bool) {}
 	}
-	return r.state.replicationOrigins.All()
+	return r.state.derived.replicationOrigins.All()
 }
 func (s *State) updateReplicationOrigins(old, next Descriptor) {
 	a, was := old.(*ReplicationOrigin)
 	b, is := next.(*ReplicationOrigin)
 	if was && (!is || a.Address() != b.Address()) {
-		s.replicationOrigins = s.replicationOrigins.Delete(a.Address())
+		s.derived.replicationOrigins = s.derived.replicationOrigins.Delete(a.Address())
 	}
 	if is {
-		s.replicationOrigins = s.replicationOrigins.Set(b.Address(), b)
+		s.derived.replicationOrigins = s.derived.replicationOrigins.Set(b.Address(), b)
 	}
 }
 
@@ -93,12 +93,12 @@ func (s *State) StandaloneOriginsUnchanged(previous *State) bool {
 	if s == nil || previous == nil {
 		return false
 	}
-	for address, d := range s.replicationOrigins.All() {
+	for address, d := range s.derived.replicationOrigins.All() {
 		if d.Subscription == (ids.ObjectAddress{}) && previous.Get(address) != d {
 			return false
 		}
 	}
-	for address, d := range previous.replicationOrigins.All() {
+	for address, d := range previous.derived.replicationOrigins.All() {
 		if d.Subscription == (ids.ObjectAddress{}) && s.Get(address) != d {
 			return false
 		}
