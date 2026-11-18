@@ -145,18 +145,11 @@ func (h *statementHost) queueAfter(
 		return fmt.Errorf("stuntgres: transition capture requires the admitted named write target")
 	}
 	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
+	auth, relation, definitions, err := captureAfterTriggersLocked(ref, s)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	relation, ok := auth.Catalog.Relation(ref.Address)
-	if !ok || auth.Ref(ref.Address) != ref {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	definitions := stored.TriggersOf(relation)
-	e.Mu.Unlock()
 
 	// Collection belongs to the accepted event, not to an invocation or WHEN.
 	// A statement-only transition definition still demands row ingestion.
@@ -262,6 +255,21 @@ func (h *statementHost) queueAfter(
 		}
 	}
 	return nil
+}
+
+// captureAfterTriggersLocked is the lock window of queueAfter.
+// Engine.Mu is held on entry and on every return.
+func captureAfterTriggersLocked(ref ids.ObjectRef, s *StatementScope) (AuthorizationView, *catalog.Relation, []stored.Trigger, error) {
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return AuthorizationView{}, nil, nil, err
+	}
+	relation, ok := auth.Catalog.Relation(ref.Address)
+	if !ok || auth.Ref(ref.Address) != ref {
+		return AuthorizationView{}, nil, nil, ids.ErrCatalogReplaced
+	}
+	definitions := stored.TriggersOf(relation)
+	return auth, relation, definitions, nil
 }
 
 func (s *StatementScope) afterWhen(event afterTriggerEvent, auth AuthorizationView) (bool, error) {

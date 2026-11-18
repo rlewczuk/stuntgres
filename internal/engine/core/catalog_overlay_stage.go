@@ -17,30 +17,7 @@ import (
 // New stores use committed absence as their honest fence.
 func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage, changes *session.Journal) error {
 	e.Mu.Lock()
-	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	if stage.InitialTx != (ids.TxRef{}) && stage.InitialTx != scope.TxRef {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	if err := scope.CheckPendingRelationDrops(stage); err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	prior := scope.Catalog
-	if prior == nil {
-		prior = scope.Owner.Catalog
-	}
-	if !index.RoutineSourcesMatch(stage.IndexesOrZero().Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
-		e.Mu.Unlock()
-		return catalog.Conflict{}
-	}
-	err := e.captureCatalogStageLocked(stage, changes, e.PrivateCatalogLocked(prior).State(), scope.CatalogAuthority)
-	if err == nil {
-		e.stageCatalogChangesLocked(stage, changes)
-	}
+	prior, err := e.captureCatalogOverlayLocked(scope, stage, changes)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -178,6 +155,32 @@ func (e *Engine) StageCatalogOverlay(scope *StatementScope, stage *CatalogStage,
 	scope.Op.Session.Mu.Unlock()
 	e.Mu.Unlock()
 	return err
+}
+
+// captureCatalogOverlayLocked is the lock window of StageCatalogOverlay.
+// Engine.Mu is held on entry and on every return.
+func (e *Engine) captureCatalogOverlayLocked(scope *StatementScope, stage *CatalogStage, changes *session.Journal) (*session.Journal, error) {
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return nil, ids.ErrCatalogReplaced
+	}
+	if stage.InitialTx != (ids.TxRef{}) && stage.InitialTx != scope.TxRef {
+		return nil, ids.ErrCatalogReplaced
+	}
+	if err := scope.CheckPendingRelationDrops(stage); err != nil {
+		return nil, err
+	}
+	prior := scope.Catalog
+	if prior == nil {
+		prior = scope.Owner.Catalog
+	}
+	if !index.RoutineSourcesMatch(stage.IndexesOrZero().Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
+		return nil, catalog.Conflict{}
+	}
+	err := e.captureCatalogStageLocked(stage, changes, e.PrivateCatalogLocked(prior).State(), scope.CatalogAuthority)
+	if err == nil {
+		e.stageCatalogChangesLocked(stage, changes)
+	}
+	return prior, err
 }
 
 func (e *Engine) stageCatalogChangesLocked(stage *CatalogStage, changes *session.Journal) {

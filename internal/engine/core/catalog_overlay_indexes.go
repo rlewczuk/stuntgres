@@ -16,32 +16,7 @@ import (
 // build diagnostics, rather than incorrectly delaying errors until COMMIT.
 func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *CatalogStage, c *session.Journal) error {
 	e.Mu.Lock()
-	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	view := e.PrivateCatalogLocked(c)
-	var auth AuthorizationView
-	var err error
-	if scope.Op.Restricted != nil {
-		auth, err = scope.RoutineAuthorizationLocked()
-	} else {
-		auth, err = e.AuthorizationLocked(scope.Op)
-	}
-	if err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	auth.Catalog = view
-	auth.Recapture(auth.Catalog)
-	captures, err := index.SelectOverlayCapturesLocked(&e.Storage, view, &stage.Candidate, stage.IndexesOrZero(), scope.PendingCatalog(), c)
-	for _, capture := range captures {
-		if capture.GinSource != nil {
-			scope.indexes().GinSourceCaptured = true
-			scope.indexes().GinSourceRevision = scope.Owner.GinRevision
-			break
-		}
-	}
+	view, auth, captures, err := e.captureOverlayIndexSourcesLocked(scope, stage, c)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
@@ -193,4 +168,38 @@ func (e *Engine) prepareCatalogOverlayIndexes(scope *StatementScope, stage *Cata
 		}
 	}
 	return scope.Op.Context().Err()
+}
+
+// captureOverlayIndexSourcesLocked is the lock window of prepareCatalogOverlayIndexes.
+// Engine.Mu is held on entry and on every return.
+func (e *Engine) captureOverlayIndexSourcesLocked(
+	scope *StatementScope,
+	stage *CatalogStage,
+	c *session.Journal,
+) (catalog.Read, AuthorizationView, []index.OverlayCapture, error) {
+	if scope.TxRef.Epoch() != e.Catalog.State.Epoch() {
+		return catalog.Read{}, AuthorizationView{}, nil, ids.ErrCatalogReplaced
+	}
+	view := e.PrivateCatalogLocked(c)
+	var auth AuthorizationView
+	var err error
+	if scope.Op.Restricted != nil {
+		auth, err = scope.RoutineAuthorizationLocked()
+	} else {
+		auth, err = e.AuthorizationLocked(scope.Op)
+	}
+	if err != nil {
+		return catalog.Read{}, AuthorizationView{}, nil, err
+	}
+	auth.Catalog = view
+	auth.Recapture(auth.Catalog)
+	captures, err := index.SelectOverlayCapturesLocked(&e.Storage, view, &stage.Candidate, stage.IndexesOrZero(), scope.PendingCatalog(), c)
+	for _, capture := range captures {
+		if capture.GinSource != nil {
+			scope.indexes().GinSourceCaptured = true
+			scope.indexes().GinSourceRevision = scope.Owner.GinRevision
+			break
+		}
+	}
+	return view, auth, captures, err
 }

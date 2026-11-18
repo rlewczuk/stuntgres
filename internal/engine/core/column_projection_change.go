@@ -145,33 +145,13 @@ func stagePrivateColumnShapeMetadata(
 	ctx := evaluation.Context
 	e := in.Stage.Owner
 	e.Mu.Lock()
-	original := e.Storage.Relations[in.Old.Address()]
-	store := e.PrivateStorageLocked(in.Changes, in.Old.Address())
-	shape, exists := in.Changes.Storage[in.Old.Address()]
-	if store == nil || original == nil && !exists {
-		e.Mu.Unlock()
-		return nil, nil, false, fmt.Errorf("stuntgres: relation storage is missing")
-	}
-	if !exists {
-		storageOwner, ok := in.Stage.Base.Relation(in.Old.Address())
-		if !ok {
-			e.Mu.Unlock()
-			return nil, nil, false, fmt.Errorf("stuntgres: relation storage descriptor is missing")
-		}
-		shape = session.StorageChange{
-			Original:           original,
-			Root:               original.Versions,
-			Ends:               original.Ends,
-			ObservedVisibility: original.Visibility,
-			ObservedAuxiliary:  original.Auxiliary,
-			Generation:         original.Generation,
-			Replacement:        store,
-			Relation:           storageOwner,
-		}
-	}
+	store, shape, err := captureColumnShapeStorageLocked(in, e)
 	e.Mu.Unlock()
+	if err != nil {
+		return nil, nil, false, err
+	}
 	sourceWrites := writes
-	shape, writes, deletes, err := session.ProjectColumnShapeRoots(ctx, session.ProjectColumnShapeRootsInput{
+	shape, writes, deletes, err = session.ProjectColumnShapeRoots(ctx, session.ProjectColumnShapeRootsInput{
 		Stable:         in.Stable,
 		Old:            shape.Relation,
 		Next:           in.Next,
@@ -223,6 +203,34 @@ func stagePrivateColumnShapeMetadata(
 		return nil, nil, false, err
 	}
 	return writes, deletes, shape.Replacement != store || transported, nil
+}
+
+// captureColumnShapeStorageLocked is the lock window of stagePrivateColumnShapeMetadata.
+// Engine.Mu is held on entry and on every return.
+func captureColumnShapeStorageLocked(in stagePrivateColumnShapeMetadataInput, e *Engine) (*storage.Relation, session.StorageChange, error) {
+	original := e.Storage.Relations[in.Old.Address()]
+	store := e.PrivateStorageLocked(in.Changes, in.Old.Address())
+	shape, exists := in.Changes.Storage[in.Old.Address()]
+	if store == nil || original == nil && !exists {
+		return nil, session.StorageChange{}, fmt.Errorf("stuntgres: relation storage is missing")
+	}
+	if !exists {
+		storageOwner, ok := in.Stage.Base.Relation(in.Old.Address())
+		if !ok {
+			return nil, session.StorageChange{}, fmt.Errorf("stuntgres: relation storage descriptor is missing")
+		}
+		shape = session.StorageChange{
+			Original:           original,
+			Root:               original.Versions,
+			Ends:               original.Ends,
+			ObservedVisibility: original.Visibility,
+			ObservedAuxiliary:  original.Auxiliary,
+			Generation:         original.Generation,
+			Replacement:        store,
+			Relation:           storageOwner,
+		}
+	}
+	return store, shape, nil
 }
 
 // Generic utility stages already project their baseline storage. Reuse the

@@ -45,6 +45,22 @@ func (s *StatementScope) invokePLRoutineSpecialized(
 	}
 	e := s.Engine()
 	e.Mu.Lock()
+	current, err := s.specializePLRoutineLocked(d, collation, signature, e)
+	e.Mu.Unlock()
+	if err != nil {
+		return sqltype.Value{}, err
+	}
+	return s.invokePLRoutine(current, input, read, collation, values)
+}
+
+// specializePLRoutineLocked is the lock window of invokePLRoutineSpecialized.
+// Engine.Mu is held on entry and on every return.
+func (s *StatementScope) specializePLRoutineLocked(
+	d *catalog.Procedure,
+	collation sqltype.CollationRef,
+	signature proc.InvocationSignature,
+	e *Engine,
+) (*catalog.Procedure, error) {
 	payload := PayloadOf(s.Op.Session)
 	retained := payload.sqlRoutines[d.Address()]
 	current := retained.plSpecialized
@@ -55,8 +71,7 @@ func (s *StatementScope) invokePLRoutineSpecialized(
 		retained.name != d.Name() {
 		definition, err := d.SQL.Specialize(signature)
 		if err != nil {
-			e.Mu.Unlock()
-			return sqltype.Value{}, err
+			return nil, err
 		}
 		// Compilation replaces PL and may normalize unshaped OUT transport.
 		// Specialize deliberately returns the declaration for unchanged usages.
@@ -87,8 +102,7 @@ func (s *StatementScope) invokePLRoutineSpecialized(
 			}
 		}
 		if err != nil {
-			e.Mu.Unlock()
-			return sqltype.Value{}, err
+			return nil, err
 		}
 		current = &private
 		retained = payload.sqlRoutines[d.Address()]
@@ -96,6 +110,5 @@ func (s *StatementScope) invokePLRoutineSpecialized(
 		retained.plSpecialized = current
 		payload.sqlRoutines[d.Address()] = retained
 	}
-	e.Mu.Unlock()
-	return s.invokePLRoutine(current, input, read, collation, values)
+	return current, nil
 }

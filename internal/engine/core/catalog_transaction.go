@@ -48,39 +48,11 @@ func (e *Engine) SequenceGeneratorLocked(s *StatementScope, a ids.ObjectAddress)
 }
 func (e *Engine) preparePrivateCatalog(ctx context.Context, c *session.Journal, epoch ids.CatalogEpoch) (*catalog.State, error) {
 	e.Mu.Lock()
-	// Bind the overlay only to its owning incarnation. Replacement types must
-	// never validate old descriptors before the publication epoch fence.
-	if e.Catalog.State.Epoch() != epoch {
-		e.Mu.Unlock()
-		return nil, ids.ErrCatalogReplaced
-	}
-	// Extension CREATE owns the public duplicate-name diagnostic. Check its
-	// authority before the generic predecessor fence, just as final
-	// publication does, without constructing a mixed private graph.
-	if err := e.catalogFencesCurrentLocked(c, FenceExtensionAuthority); err != nil {
-		e.Mu.Unlock()
-		return nil, err
-	}
-	// Shared parameter replacement can leave this database's epoch unchanged.
-	// Reject its old authority before removed parameter descriptors look like
-	// ordinary stale predecessors, matching final publication's incarnation fence.
-	if c.ParameterWritten && c.ParameterIncarnation != e.Catalog.State.ParameterIncarnation() {
-		e.Mu.Unlock()
-		return nil, ids.ErrCatalogReplaced
-	}
-	// Reject stale committed predecessors before overlaying them with private
-	// descriptors. Otherwise provider validation sees a graph that never
-	// existed (for example, an old extension plus a winner's new members).
-	if err := e.catalogJournalPredecessorsCurrentLocked(c); err != nil {
-		e.Mu.Unlock()
-		return nil, err
-	}
-	view := e.PrivateCatalogLocked(c)
-	if err := catalogDependencyPreflight(e.Catalog.Current(), view, c.Dependencies, c.Originals); err != nil {
-		e.Mu.Unlock()
-		return nil, err
-	}
+	view, err := e.fencePrivateCatalogLocked(c, epoch)
 	e.Mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	descriptors := maps.All(c.Descriptors)
 	if c.DomainChanged {
 		descriptors = view.Descriptors()
@@ -113,6 +85,39 @@ func (e *Engine) preparePrivateCatalog(ctx context.Context, c *session.Journal, 
 		return nil, err
 	}
 	return view.State(), ctx.Err()
+}
+
+// fencePrivateCatalogLocked is the lock window of preparePrivateCatalog.
+// Engine.Mu is held on entry and on every return.
+func (e *Engine) fencePrivateCatalogLocked(c *session.Journal, epoch ids.CatalogEpoch) (catalog.Read, error) {
+	// Bind the overlay only to its owning incarnation. Replacement types must
+	// never validate old descriptors before the publication epoch fence.
+	if e.Catalog.State.Epoch() != epoch {
+		return catalog.Read{}, ids.ErrCatalogReplaced
+	}
+	// Extension CREATE owns the public duplicate-name diagnostic. Check its
+	// authority before the generic predecessor fence, just as final
+	// publication does, without constructing a mixed private graph.
+	if err := e.catalogFencesCurrentLocked(c, FenceExtensionAuthority); err != nil {
+		return catalog.Read{}, err
+	}
+	// Shared parameter replacement can leave this database's epoch unchanged.
+	// Reject its old authority before removed parameter descriptors look like
+	// ordinary stale predecessors, matching final publication's incarnation fence.
+	if c.ParameterWritten && c.ParameterIncarnation != e.Catalog.State.ParameterIncarnation() {
+		return catalog.Read{}, ids.ErrCatalogReplaced
+	}
+	// Reject stale committed predecessors before overlaying them with private
+	// descriptors. Otherwise provider validation sees a graph that never
+	// existed (for example, an old extension plus a winner's new members).
+	if err := e.catalogJournalPredecessorsCurrentLocked(c); err != nil {
+		return catalog.Read{}, err
+	}
+	view := e.PrivateCatalogLocked(c)
+	if err := catalogDependencyPreflight(e.Catalog.Current(), view, c.Dependencies, c.Originals); err != nil {
+		return catalog.Read{}, err
+	}
+	return view, nil
 }
 func (e *Engine) CatalogPreflightLocked(c *session.Journal) error {
 	if c.ParameterWritten && c.ParameterIncarnation != e.Catalog.State.ParameterIncarnation() {

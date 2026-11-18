@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"stuntgres/internal/engine/catalog"
 
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/ids"
@@ -39,18 +40,11 @@ func (h *statementHost) BeforeStatement(ref ids.ObjectRef, event stored.TriggerE
 		f.before[key] = struct{}{}
 	}
 	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
+	relation, read, definitions, err := captureBeforeTriggersLocked(ref, s)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	relation, ok := auth.Catalog.Relation(ref.Address)
-	if !ok || auth.Ref(ref.Address) != ref {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	read, definitions := auth.Catalog, stored.TriggersOf(relation)
-	e.Mu.Unlock()
 	for _, definition := range definitions {
 		p := definition.Parts()
 		if p.Timing != stored.TriggerBefore || p.Level != stored.TriggerStatement {
@@ -83,6 +77,21 @@ func (h *statementHost) BeforeStatement(ref ids.ObjectRef, event stored.TriggerE
 		}
 	}
 	return nil
+}
+
+// captureBeforeTriggersLocked is the lock window of BeforeStatement.
+// Engine.Mu is held on entry and on every return.
+func captureBeforeTriggersLocked(ref ids.ObjectRef, s *StatementScope) (*catalog.Relation, catalog.Read, []stored.Trigger, error) {
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return nil, catalog.Read{}, nil, err
+	}
+	relation, ok := auth.Catalog.Relation(ref.Address)
+	if !ok || auth.Ref(ref.Address) != ref {
+		return nil, catalog.Read{}, nil, ids.ErrCatalogReplaced
+	}
+	read, definitions := auth.Catalog, stored.TriggersOf(relation)
+	return relation, read, definitions, nil
 }
 
 // PL handlers have already discarded composite statement results. Native tuple

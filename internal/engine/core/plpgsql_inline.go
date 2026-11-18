@@ -16,30 +16,47 @@ func (e *Engine) executeDO(s *StatementScope, raw *parser.Do, count int) (Result
 		return Result{}, sqlstate.New("42P02", "there is no parameter $1")
 	}
 	e.Mu.Lock()
+	d, read, err := e.compileInlineCodeLocked(s, raw)
+	e.Mu.Unlock()
+	if err != nil {
+		return Result{}, err
+	}
+	if err = s.invocation.enter(); err != nil {
+		return Result{}, err
+	}
+	defer s.invocation.leave()
+	previousStream := s.invocation.noticeStream
+	s.invocation.noticeStream = s.invocation.depth == 1
+	defer func() { s.invocation.noticeStream = previousStream }()
+	previousAtomic := s.invocation.atomic
+	s.invocation.atomic = previousAtomic || s.plSubtransactionActive()
+	defer func() { s.invocation.atomic = previousAtomic }()
+	_, err = s.invokePLRoutine(d, &proc.Frame{}, read, sqltype.CollationRef{}, nil)
+	return Result{}, err
+}
+
+// compileInlineCodeLocked is the lock window of executeDO.
+// Engine.Mu is held on entry and on every return.
+func (e *Engine) compileInlineCodeLocked(s *StatementScope, raw *parser.Do) (*catalog.Procedure, catalog.Read, error) {
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return nil, catalog.Read{}, err
 	}
 	language, err := routine.AdmitLanguage(auth.View, auth, raw.Language.Text)
 	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return nil, catalog.Read{}, err
 	}
 	handler, ok := auth.Catalog.Get(language.Inline).(*catalog.Procedure)
 	if !ok || handler.PLHandler != catalog.PLInlineHandler {
-		e.Mu.Unlock()
-		return Result{}, sqlstate.New("0A000", fmt.Sprintf("language %q does not support inline code execution", language.Name()))
+		return nil, catalog.Read{}, sqlstate.New("0A000", fmt.Sprintf("language %q does not support inline code execution", language.Name()))
 	}
 	if err = catalog.ValidatePLHandler(auth.Catalog, handler); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+		return nil, catalog.Read{}, err
 	}
 	void, _ := auth.Catalog.LookupType(sqltype.Void)
 	syntax, err := parser.ParsePLpgSQL(raw.Body, proc.PLReturnPolicy(void.Usage(), 0, false))
 	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, parser.PLBodyError(err, raw.BodyPos)
+		return nil, catalog.Read{}, parser.PLBodyError(err, raw.BodyPos)
 	}
 	definition := &proc.Definition{
 		Kind:     proc.PLpgSQLBody,
@@ -58,20 +75,5 @@ func (e *Engine) executeDO(s *StatementScope, raw *parser.Do, count int) (Result
 	}
 	err = e.CompilePLRoutineLocked(s.Op, auth, d)
 	read := auth.Catalog
-	e.Mu.Unlock()
-	if err != nil {
-		return Result{}, err
-	}
-	if err = s.invocation.enter(); err != nil {
-		return Result{}, err
-	}
-	defer s.invocation.leave()
-	previousStream := s.invocation.noticeStream
-	s.invocation.noticeStream = s.invocation.depth == 1
-	defer func() { s.invocation.noticeStream = previousStream }()
-	previousAtomic := s.invocation.atomic
-	s.invocation.atomic = previousAtomic || s.plSubtransactionActive()
-	defer func() { s.invocation.atomic = previousAtomic }()
-	_, err = s.invokePLRoutine(d, &proc.Frame{}, read, sqltype.CollationRef{}, nil)
-	return Result{}, err
+	return d, read, err
 }

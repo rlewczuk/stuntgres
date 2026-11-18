@@ -80,6 +80,30 @@ func (s *StatementScope) drainConstraintTriggers(all bool, selected map[ids.OID]
 func (s *StatementScope) fireConstraintTrigger(event afterTriggerEvent) error {
 	e := s.Engine()
 	e.Mu.Lock()
+	live, err := s.captureLiveConstraintTriggerLocked(event, e)
+	e.Mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if live.OID() == 0 {
+		return nil
+	}
+	event.definition = live
+	// This is call ancestry, not pending vector membership or query progress.
+	// Exception rollback must never rewind it while these calls are still live.
+	// Sequential events reuse backing; only a deeper nesting level may grow it.
+	depth := len(s.triggers.constraints)
+	s.triggers.constraints = append(s.triggers.constraints, event.relation.Address())
+	defer func() {
+		clear(s.triggers.constraints[depth:])
+		s.triggers.constraints = s.triggers.constraints[:depth]
+	}()
+	return s.fireTrigger(event)
+}
+
+// captureLiveConstraintTriggerLocked is the lock window of fireConstraintTrigger.
+// Engine.Mu is held on entry and on every return.
+func (s *StatementScope) captureLiveConstraintTriggerLocked(event afterTriggerEvent, e *Engine) (stored.Trigger, error) {
 	view := e.PrivateCatalogLocked(s.PendingCatalog())
 	parent, exists := view.Relation(event.definition.Parts().Relation.Address)
 	var live stored.Trigger
@@ -97,24 +121,9 @@ func (s *StatementScope) fireConstraintTrigger(event afterTriggerEvent) error {
 		// ALTER stages do; it stays with the one outer terminal publisher.
 		auth, err := s.RoutineAuthorizationLocked()
 		if err != nil {
-			e.Mu.Unlock()
-			return err
+			return stored.Trigger{}, err
 		}
 		s.CatalogAuthority = auth.CatalogAuthorityLocked(ids.ObjectRef{}, nil)
 	}
-	e.Mu.Unlock()
-	if live.OID() == 0 {
-		return nil
-	}
-	event.definition = live
-	// This is call ancestry, not pending vector membership or query progress.
-	// Exception rollback must never rewind it while these calls are still live.
-	// Sequential events reuse backing; only a deeper nesting level may grow it.
-	depth := len(s.triggers.constraints)
-	s.triggers.constraints = append(s.triggers.constraints, event.relation.Address())
-	defer func() {
-		clear(s.triggers.constraints[depth:])
-		s.triggers.constraints = s.triggers.constraints[:depth]
-	}()
-	return s.fireTrigger(event)
+	return live, nil
 }

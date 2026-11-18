@@ -137,9 +137,33 @@ func (s *StatementScope) validatePrivateIndexExpressions(changes *session.Journa
 	}
 	e := s.Engine()
 	e.Mu.Lock()
+	view, input, programmeAuth, err := s.captureIndexExpressionInputLocked(changes, e)
+	e.Mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if programmeAuth.live() {
+		if err := s.readmitPreparedPrograms(programmeAuth); err != nil {
+			return err
+		}
+	}
+	evaluation := exec.Context{
+		EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: HostOf(s), Input: input, Output: s.Output, Catalog: view},
+		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
+	}
+	return index.ValidatePrivateExpressions(&evaluation, view, s.Stage.Rows, deletes)
+}
+
+// captureIndexExpressionInputLocked is the lock window of validatePrivateIndexExpressions.
+// Engine.Mu is held on entry and on every return.
+func (s *StatementScope) captureIndexExpressionInputLocked(changes *session.Journal, e *Engine) (
+	catalog.Read,
+	sqltype.InputEnvironment,
+	AuthorizationView,
+	error,
+) {
 	if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
+		return catalog.Read{}, sqltype.InputEnvironment{}, AuthorizationView{}, ids.ErrCatalogReplaced
 	}
 	view := e.PrivateCatalogLocked(changes)
 	input := s.Input
@@ -148,8 +172,7 @@ func (s *StatementScope) validatePrivateIndexExpressions(changes *session.Journa
 		var err error
 		programmeAuth, err = s.writeAuthorizationLocked(e)
 		if err != nil {
-			e.Mu.Unlock()
-			return err
+			return catalog.Read{}, sqltype.InputEnvironment{}, AuthorizationView{}, err
 		}
 		programmeAuth.Recapture(view)
 	}
@@ -174,20 +197,9 @@ func (s *StatementScope) validatePrivateIndexExpressions(changes *session.Journa
 			input.TypeDiagnosticName, err = CaptureTypeDiagnosticName(auth)
 		}
 		if err != nil {
-			e.Mu.Unlock()
-			return err
+			return catalog.Read{}, sqltype.InputEnvironment{}, AuthorizationView{}, err
 		}
 		break
 	}
-	e.Mu.Unlock()
-	if programmeAuth.live() {
-		if err := s.readmitPreparedPrograms(programmeAuth); err != nil {
-			return err
-		}
-	}
-	evaluation := exec.Context{
-		EvalStatement: exec.EvalStatement{Context: s.ActivateRuntime(s.executionContext()), Host: HostOf(s), Input: input, Output: s.Output, Catalog: view},
-		EvalFrame:     exec.EvalFrame{Scope: 1, Frame: 1},
-	}
-	return index.ValidatePrivateExpressions(&evaluation, view, s.Stage.Rows, deletes)
+	return view, input, programmeAuth, nil
 }
