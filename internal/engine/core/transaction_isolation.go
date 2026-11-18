@@ -3,10 +3,12 @@ package core
 import (
 	"errors"
 	"fmt"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/settings"
+	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
@@ -174,30 +176,70 @@ func (s *StatementScope) snapshotDataPhaseForUtility(statement parser.Statement)
 	}
 	s.installUtilityEventExportDemandLocked(statement)
 	sess.Mu.Lock()
-	check := func() error {
-		if err := PublishOperationLocked(e, s.Op); err != nil {
-			return err
-		}
-		if t.Ref != s.TxRef || t.Ref.Epoch() != e.Catalog.State.Epoch() {
-			return ids.ErrCatalogReplaced
-		}
-		return nil
-	}
-	if err := check(); err != nil {
-		sess.Mu.Unlock()
-		e.Mu.Unlock()
+	pending, done, err := s.captureUtilitySnapshotLocked()
+	sess.Mu.Unlock()
+	e.Mu.Unlock()
+	if err != nil || done {
 		return err
+	}
+	// Raw roots remain the committed authority. Dense private projections are
+	// prepared outside metadata locks and attached only after final admission.
+	projected, err := session.ProjectPrivateSnapshotRoots(s.Op.Context(), pending.catalog, pending.roots)
+	if err != nil {
+		return err
+	}
+	e.Mu.Lock()
+	sess.Mu.Lock()
+	err = s.utilitySnapshotCurrentLocked()
+	if err == nil {
+		t.Catalog = projected
+		t.Roots, t.Frontier = pending.roots, pending.frontier
+		t.SequenceCatalog = pending.sequenceCatalog
+		t.SnapshotSet = true
+		err = e.captureStatementSnapshotLocked(s)
+	}
+	sess.Mu.Unlock()
+	e.Mu.Unlock()
+	return err
+}
+
+// utilitySnapshot is the committed snapshot of a utility statement that still
+// needs its dense private projection, prepared outside metadata locks.
+type utilitySnapshot struct {
+	roots           map[ids.ObjectAddress]visibility.Root
+	frontier        ids.CommitSeq
+	sequenceCatalog *catalog.State
+	catalog         *session.Journal
+}
+
+// utilitySnapshotCurrentLocked publishes the operation and fences the
+// transaction's incarnation. Engine.Mu and the session mutex are held.
+func (s *StatementScope) utilitySnapshotCurrentLocked() error {
+	t, e := s.Owner, s.Engine()
+	if err := PublishOperationLocked(e, s.Op); err != nil {
+		return err
+	}
+	if t.Ref != s.TxRef || t.Ref.Epoch() != e.Catalog.State.Epoch() {
+		return ids.ErrCatalogReplaced
+	}
+	return nil
+}
+
+// captureUtilitySnapshotLocked takes the transaction snapshot of a utility
+// statement. done reports that the snapshot needed no projection and is set;
+// otherwise the caller projects the returned roots. Engine.Mu and the session
+// mutex are held.
+func (s *StatementScope) captureUtilitySnapshotLocked() (utilitySnapshot, bool, error) {
+	t, e := s.Owner, s.Engine()
+	if err := s.utilitySnapshotCurrentLocked(); err != nil {
+		return utilitySnapshot{}, false, err
 	}
 	if !t.SnapshotSet && t.Isolation.Stable() {
 		if _, err := e.VisibilitySnapshotLocked(t.Ref, false); err != nil {
-			sess.Mu.Unlock()
-			e.Mu.Unlock()
-			return err
+			return utilitySnapshot{}, false, err
 		}
 		if err := e.retainTransactionSnapshotLocked(t); err != nil {
-			sess.Mu.Unlock()
-			e.Mu.Unlock()
-			return err
+			return utilitySnapshot{}, false, err
 		}
 	}
 	roots, frontier := t.Roots, t.Frontier
@@ -206,33 +248,9 @@ func (s *StatementScope) snapshotDataPhaseForUtility(statement parser.Statement)
 		t.Roots, t.Frontier = roots, frontier
 		t.SequenceCatalog = sequenceCatalog
 		t.SnapshotSet = true
-		err := e.captureStatementSnapshotLocked(s)
-		sess.Mu.Unlock()
-		e.Mu.Unlock()
-		return err
+		return utilitySnapshot{}, true, e.captureStatementSnapshotLocked(s)
 	}
-	catalog := t.Catalog
-	sess.Mu.Unlock()
-	e.Mu.Unlock()
-	// Raw roots remain the committed authority. Dense private projections are
-	// prepared outside metadata locks and attached only after final admission.
-	projected, err := session.ProjectPrivateSnapshotRoots(s.Op.Context(), catalog, roots)
-	if err != nil {
-		return err
-	}
-	e.Mu.Lock()
-	sess.Mu.Lock()
-	err = check()
-	if err == nil {
-		t.Catalog = projected
-		t.Roots, t.Frontier = roots, frontier
-		t.SequenceCatalog = sequenceCatalog
-		t.SnapshotSet = true
-		err = e.captureStatementSnapshotLocked(s)
-	}
-	sess.Mu.Unlock()
-	e.Mu.Unlock()
-	return err
+	return utilitySnapshot{roots: roots, frontier: frontier, sequenceCatalog: sequenceCatalog, catalog: t.Catalog}, false, nil
 }
 
 // captureStatementSnapshotLocked installs the command's immutable public value

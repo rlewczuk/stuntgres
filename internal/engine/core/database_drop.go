@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -128,19 +129,12 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 		}
 	}
 	e.Mu.Lock()
-	lockedTarget := e.Cluster.Targets[statement.Name]
-	// Another DROP can remove the target while this issuer waits for AX.
-	// Absence has the ordinary missing/IF EXISTS result; a replacement is
-	// still a conflict because this grant protects only the old incarnation.
-	if lockedTarget != nil && lockedTarget != target {
-		e.Mu.Unlock()
-		return Result{}, catalog.Conflict{}
+	drop, err := e.beginDatabaseDropLocked(ctx, scope, statement, target)
+	e.Mu.Unlock()
+	if err != nil {
+		return Result{}, err
 	}
-	if lockedTarget == nil {
-		e.Mu.Unlock()
-		if !statement.IfExists {
-			return Result{}, sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, statement.Name))
-		}
+	if drop.missing {
 		scope.Op.EmitNotice(
 			session.LevelNotice,
 			sqlstate.Error{
@@ -153,97 +147,7 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 		scope.CompleteUtility()
 		return Result{CommandTag: "DROP DATABASE"}, nil
 	}
-	force := len(statement.Options) != 0
-	err := e.authorizeDatabaseDropLocked(scope, target)
-	if err == nil {
-		err = target.CheckDatabaseLiveLocked()
-	}
-	if err == nil {
-		err = target.dropRestrictionsLocked(force)
-	}
-	if err == nil && !force {
-		err = target.DatabaseBusyLocked(nil, false)
-	}
-	if err == nil && target.Catalog.State.Epoch() == ^ids.CatalogEpoch(0) {
-		err = errors.New("stuntgres: database epoch exhausted")
-	}
-	if err == nil {
-		_, err = e.RoleStore.RevisionCandidateLocked()
-	}
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	auth, err := e.AuthorizationLocked(scope.Op)
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	var owners []*session.Session
-	var abandoned []*DatabaseAdmission
-	e.Cluster.Admission.Mu.Lock()
-	for a := e.Cluster.Admission.head; a != nil; a = a.next {
-		if a.target != target {
-			continue
-		}
-		if force {
-			err = sessionSignalPermission(auth.Roles, auth.State.CurrentUser, a.principal, functions.SignalTerminate)
-			if err != nil {
-				break
-			}
-		}
-		if a.owner != nil {
-			owners = append(owners, a.owner)
-		} else {
-			abandoned = append(abandoned, a)
-		}
-	}
-	// All authenticated victims have passed before changing any reservation.
-	if err == nil {
-		err = ctx.Err()
-	}
-	attempt := &databaseDropAttempt{target: target}
-	var tickets []*lock.Ticket
-	if err == nil {
-		target.dropAttempt = attempt
-		for _, a := range abandoned {
-			a.state = 2
-			a.revoked = true
-			a.unlinkLocked()
-			e.Cluster.Admission.entries[target]--
-			e.Cluster.Admission.principals[a.principal]--
-			if e.Cluster.Admission.principals[a.principal] == 0 {
-				delete(e.Cluster.Admission.principals, a.principal)
-			}
-			if a.ticket != nil {
-				tickets = append(tickets, a.ticket)
-				a.ticket = nil
-			}
-		}
-		if e.Cluster.Admission.entries[target] == 0 {
-			delete(e.Cluster.Admission.entries, target)
-		}
-	}
-	e.Cluster.Admission.Mu.Unlock()
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	// Private initialization is registered before callbacks. Causally owned TEMP
-	// cleanup is joined by its public parent's completion, never killed separately.
-	target.sess.mu.Lock()
-	for token, s := range target.sess.byToken {
-		if token.Private() != nil && PayloadOf(s).cleanupSource == nil {
-			owners = append(owners, s)
-		}
-	}
-	for s := range target.sess.privateStarts {
-		if PayloadOf(s).cleanupSource == nil {
-			owners = append(owners, s)
-		}
-	}
-	target.sess.mu.Unlock()
-	e.Mu.Unlock()
+	force, attempt, tickets, owners := drop.force, drop.attempt, drop.tickets, drop.owners
 	defer func() {
 		e.Mu.Lock()
 		if target.dropAttempt == attempt {
@@ -300,6 +204,125 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 	}
 	scope.CompleteUtility()
 	return Result{CommandTag: "DROP DATABASE"}, nil
+}
+
+// databaseDrop is what the admission window of DROP DATABASE leaves for the
+// unlocked drain: the drop attempt, the abandoned admissions' tickets and the
+// sessions to terminate. missing reports an absent target under IF EXISTS.
+type databaseDrop struct {
+	missing bool
+	force   bool
+	attempt *databaseDropAttempt
+	tickets []*lock.Ticket
+	owners  []*session.Session
+}
+
+// beginDatabaseDropLocked rechecks the target after the database lock wait,
+// authorizes the drop, revokes the abandoned admissions and registers the
+// drop attempt. Engine.Mu is held; the cluster admission and session-registry
+// mutexes are taken and released inside.
+func (e *Engine) beginDatabaseDropLocked(ctx context.Context, scope *StatementScope, statement *parser.DropDatabaseStmt, target *Engine) (databaseDrop, error) {
+	lockedTarget := e.Cluster.Targets[statement.Name]
+	// Another DROP can remove the target while this issuer waits for AX.
+	// Absence has the ordinary missing/IF EXISTS result; a replacement is
+	// still a conflict because this grant protects only the old incarnation.
+	if lockedTarget != nil && lockedTarget != target {
+		return databaseDrop{}, catalog.Conflict{}
+	}
+	if lockedTarget == nil {
+		if !statement.IfExists {
+			return databaseDrop{}, sqlstate.New("3D000", fmt.Sprintf(`database "%s" does not exist`, statement.Name))
+		}
+		return databaseDrop{missing: true}, nil
+	}
+	force := len(statement.Options) != 0
+	err := e.authorizeDatabaseDropLocked(scope, target)
+	if err == nil {
+		err = target.CheckDatabaseLiveLocked()
+	}
+	if err == nil {
+		err = target.dropRestrictionsLocked(force)
+	}
+	if err == nil && !force {
+		err = target.DatabaseBusyLocked(nil, false)
+	}
+	if err == nil && target.Catalog.State.Epoch() == ^ids.CatalogEpoch(0) {
+		err = errors.New("stuntgres: database epoch exhausted")
+	}
+	if err == nil {
+		_, err = e.RoleStore.RevisionCandidateLocked()
+	}
+	if err != nil {
+		return databaseDrop{}, err
+	}
+	auth, err := e.AuthorizationLocked(scope.Op)
+	if err != nil {
+		return databaseDrop{}, err
+	}
+	var owners []*session.Session
+	var abandoned []*DatabaseAdmission
+	e.Cluster.Admission.Mu.Lock()
+	for a := e.Cluster.Admission.head; a != nil; a = a.next {
+		if a.target != target {
+			continue
+		}
+		if force {
+			err = sessionSignalPermission(auth.Roles, auth.State.CurrentUser, a.principal, functions.SignalTerminate)
+			if err != nil {
+				break
+			}
+		}
+		if a.owner != nil {
+			owners = append(owners, a.owner)
+		} else {
+			abandoned = append(abandoned, a)
+		}
+	}
+	// All authenticated victims have passed before changing any reservation.
+	if err == nil {
+		err = ctx.Err()
+	}
+	attempt := &databaseDropAttempt{target: target}
+	var tickets []*lock.Ticket
+	if err == nil {
+		target.dropAttempt = attempt
+		for _, a := range abandoned {
+			a.state = 2
+			a.revoked = true
+			a.unlinkLocked()
+			e.Cluster.Admission.entries[target]--
+			e.Cluster.Admission.principals[a.principal]--
+			if e.Cluster.Admission.principals[a.principal] == 0 {
+				delete(e.Cluster.Admission.principals, a.principal)
+			}
+			if a.ticket != nil {
+				tickets = append(tickets, a.ticket)
+				a.ticket = nil
+			}
+		}
+		if e.Cluster.Admission.entries[target] == 0 {
+			delete(e.Cluster.Admission.entries, target)
+		}
+	}
+	e.Cluster.Admission.Mu.Unlock()
+	if err != nil {
+		return databaseDrop{}, err
+	}
+	// Private initialization is registered before callbacks. Causally owned TEMP
+	// cleanup is joined by its public parent's completion, never killed separately.
+	target.sess.mu.Lock()
+	for token, s := range target.sess.byToken {
+		if token.Private() != nil && PayloadOf(s).cleanupSource == nil {
+			owners = append(owners, s)
+		}
+	}
+	for s := range target.sess.privateStarts {
+		if PayloadOf(s).cleanupSource == nil {
+			owners = append(owners, s)
+		}
+	}
+	target.sess.mu.Unlock()
+	return databaseDrop{force: force, attempt: attempt, tickets: tickets, owners: owners}, nil
 }
 
 // The only publisher authorized to omit a registered database descriptor.
