@@ -40,14 +40,11 @@ func stageTriggerMode(
 		}
 	}
 	e.Mu.Lock()
-	current := e.PrivateCatalogLocked(scope.PendingCatalog())
-	for _, next := range candidates {
-		if current.Get(next.Address()) != stage.Base.Get(next.Address()) {
-			e.Mu.Unlock()
-			return nil, ids.ErrCatalogReplaced
-		}
-	}
+	err = stageTriggerModeLocked(e, scope, stage, candidates)
 	e.Mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	for _, next := range candidates {
 		before, ok := stage.Base.Relation(next.Address())
 		if !ok {
@@ -67,6 +64,18 @@ func stageTriggerMode(
 		return nil, err
 	}
 	return target, scope.Op.Context().Err()
+}
+
+// stageTriggerModeLocked is the lock window of stageTriggerMode.
+// Engine.Mu is held on entry and on every return.
+func stageTriggerModeLocked(e *core.Engine, scope *core.StatementScope, stage *core.CatalogStage, candidates []*catalog.Relation) error {
+	current := e.PrivateCatalogLocked(scope.PendingCatalog())
+	for _, next := range candidates {
+		if current.Get(next.Address()) != stage.Base.Get(next.Address()) {
+			return ids.ErrCatalogReplaced
+		}
+	}
+	return nil
 }
 
 // Called with Engine.Mu held. Only metadata enters the statement journal;

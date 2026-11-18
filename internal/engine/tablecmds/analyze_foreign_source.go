@@ -31,47 +31,11 @@ type analyzeForeignSource struct {
 
 func captureAnalyzeForeign(e *core.Engine, s *core.StatementScope, auth core.AuthorizationView, relation *catalog.Relation) (*analyzeForeignSource, error) {
 	e.Mu.Lock()
-	current, err := e.AuthorizationLocked(s.Op)
-	if err == nil && (current.Catalog.State() != auth.Catalog.State() || current.Roles != auth.Roles) {
-		err = ids.ErrCatalogReplaced
-	}
-	if err == nil {
-		err = s.Op.Context().Err()
-	}
-	if err != nil {
-		e.Mu.Unlock()
-		return nil, err
-	}
-	server, ok := current.Catalog.Foreign(relation.Foreign.Server)
-	if !ok {
-		e.Mu.Unlock()
-		return nil, ids.ErrCatalogReplaced
-	}
-	wrapper, ok := current.Catalog.Foreign(server.Wrapper)
-	if !ok {
-		e.Mu.Unlock()
-		return nil, ids.ErrCatalogReplaced
-	}
-	handler, err := fdw.HandlerFor(current.Catalog, wrapper, current.RestrictedRelations())
-	if err != nil {
-		e.Mu.Unlock()
-		return nil, err
-	}
-	selection := exec.SelectForeignHandler(current.Catalog, wrapper.Handler)
-	var request catalog.ForeignRequest
-	if _, registeredAnalyze := handler.Wrapper.(catalog.ForeignAnalyzeProvider); registeredAnalyze {
-		if err := core.CheckRestoreEffect(s.Op); err != nil {
-			e.Mu.Unlock()
-			return nil, err
-		}
-		// Negotiation needs owner metadata, not an acquisition mapping.
-		_, request, err = fdw.AnalyzeRequest(current.View, relation.Owner, relation, current.RestrictedRelations())
-		if err != nil {
-			e.Mu.Unlock()
-			return nil, err
-		}
-	}
+	current, selection, request, err := captureAnalyzeForeignLocked(e, s, auth, relation)
 	e.Mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	s.ReleaseReplacementRead()
 	// Invoke the genuine handler before testing its optional analysis methods;
 	// its trusted entry unwinds before any provider callback.
@@ -104,6 +68,51 @@ func captureAnalyzeForeign(e *core.Engine, s *core.StatementScope, auth core.Aut
 		return nil, fmt.Errorf("stuntgres: invalid foreign ANALYZE capability")
 	}
 	return &analyzeForeignSource{relation: relation, wrapper: methods, info: info, qualified: request.Schema + "." + request.Table}, nil
+}
+
+// captureAnalyzeForeignLocked is the lock window of captureAnalyzeForeign.
+// Engine.Mu is held on entry and on every return.
+func captureAnalyzeForeignLocked(
+	e *core.Engine,
+	s *core.StatementScope,
+	auth core.AuthorizationView,
+	relation *catalog.Relation,
+) (core.AuthorizationView, exec.ForeignHandlerSelection, catalog.ForeignRequest, error) {
+	current, err := e.AuthorizationLocked(s.Op)
+	if err == nil && (current.Catalog.State() != auth.Catalog.State() || current.Roles != auth.Roles) {
+		err = ids.ErrCatalogReplaced
+	}
+	if err == nil {
+		err = s.Op.Context().Err()
+	}
+	if err != nil {
+		return core.AuthorizationView{}, exec.ForeignHandlerSelection{}, catalog.ForeignRequest{}, err
+	}
+	server, ok := current.Catalog.Foreign(relation.Foreign.Server)
+	if !ok {
+		return core.AuthorizationView{}, exec.ForeignHandlerSelection{}, catalog.ForeignRequest{}, ids.ErrCatalogReplaced
+	}
+	wrapper, ok := current.Catalog.Foreign(server.Wrapper)
+	if !ok {
+		return core.AuthorizationView{}, exec.ForeignHandlerSelection{}, catalog.ForeignRequest{}, ids.ErrCatalogReplaced
+	}
+	handler, err := fdw.HandlerFor(current.Catalog, wrapper, current.RestrictedRelations())
+	if err != nil {
+		return core.AuthorizationView{}, exec.ForeignHandlerSelection{}, catalog.ForeignRequest{}, err
+	}
+	selection := exec.SelectForeignHandler(current.Catalog, wrapper.Handler)
+	var request catalog.ForeignRequest
+	if _, registeredAnalyze := handler.Wrapper.(catalog.ForeignAnalyzeProvider); registeredAnalyze {
+		if err := core.CheckRestoreEffect(s.Op); err != nil {
+			return core.AuthorizationView{}, exec.ForeignHandlerSelection{}, catalog.ForeignRequest{}, err
+		}
+		// Negotiation needs owner metadata, not an acquisition mapping.
+		_, request, err = fdw.AnalyzeRequest(current.View, relation.Owner, relation, current.RestrictedRelations())
+		if err != nil {
+			return core.AuthorizationView{}, exec.ForeignHandlerSelection{}, catalog.ForeignRequest{}, err
+		}
+	}
+	return current, selection, request, nil
 }
 
 type analyzeForeignSample struct {

@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/table"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 )
 
 // Called with e.mu held; every return releases it. Preflight the whole group
@@ -64,50 +65,12 @@ func DropTableAndUnlock(
 		}
 	}
 	e.Mu.Lock()
-	auth, err = e.AuthorizationLocked(op)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	for _, ref := range refs {
-		if auth.Catalog.Get(ref.Address) == nil {
-			e.Mu.Unlock()
-			return core.Result{}, ids.ErrCatalogReplaced
-		}
-	}
-	fresh, freshNotices, err := table.DropTargets(NewTableHost(e, op, nil), auth, s)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	if len(fresh) != len(refs) {
-		e.Mu.Unlock()
-		return core.Result{}, ids.ErrCatalogReplaced
-	}
-	slices.SortFunc(fresh, ids.CompareRefObjectID)
-	for i := range refs {
-		if fresh[i] != refs[i] {
-			e.Mu.Unlock()
-			return core.Result{}, ids.ErrCatalogReplaced
-		}
-	}
-	notices = freshNotices
-	base := auth.Catalog
-	var changes *session.Journal
-	if temporary {
-		changes = scope.PendingCatalog().Clone()
-	}
-	stage := e.BeginCatalogStage(base)
-	stage.AuthorizeLocked(auth, op.Session)
-	path, err := core.ReferencePath(auth)
-	if err != nil {
-		e.Mu.Unlock()
-		e.DiscardCatalogStage(stage)
-		return core.Result{}, err
-	}
-	stage.Drop.DependencyPath = path
+	stage, base, changes, notices, err := restageTableDropLocked(e, scope, op, s, refs, temporary)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
+	if err != nil {
+		return core.Result{}, err
+	}
 	for _, ref := range refs {
 		stage.MarkDrop(ref.Address, catalog.DropProvenance{Original: true})
 		if err := scope.AcquirePartitionDropLocks(ref); err != nil {
@@ -162,4 +125,55 @@ func DropTableAndUnlock(
 		op.EmitNotice(session.LevelNotice, notice)
 	}
 	return core.Result{}, nil
+}
+
+// restageTableDropLocked reauthorizes DROP TABLE after its lock waits, checks
+// that the targets resolve to the same relations and begins the drop stage.
+// It returns the catalog the stage began from, the private journal of a
+// temporary-only drop and the fresh notices. A stage that began before a
+// failed check is returned with the error, so that the caller discards it.
+// Engine.Mu is held on entry and on every return.
+func restageTableDropLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	s *parser.DropTable,
+	refs []ids.ObjectRef,
+	temporary bool,
+) (*core.CatalogStage, catalog.Read, *session.Journal, []sqlstate.Error, error) {
+	auth, err := e.AuthorizationLocked(op)
+	if err != nil {
+		return nil, catalog.Read{}, nil, nil, err
+	}
+	for _, ref := range refs {
+		if auth.Catalog.Get(ref.Address) == nil {
+			return nil, catalog.Read{}, nil, nil, ids.ErrCatalogReplaced
+		}
+	}
+	fresh, notices, err := table.DropTargets(NewTableHost(e, op, nil), auth, s)
+	if err != nil {
+		return nil, catalog.Read{}, nil, nil, err
+	}
+	if len(fresh) != len(refs) {
+		return nil, catalog.Read{}, nil, nil, ids.ErrCatalogReplaced
+	}
+	slices.SortFunc(fresh, ids.CompareRefObjectID)
+	for i := range refs {
+		if fresh[i] != refs[i] {
+			return nil, catalog.Read{}, nil, nil, ids.ErrCatalogReplaced
+		}
+	}
+	base := auth.Catalog
+	var changes *session.Journal
+	if temporary {
+		changes = scope.PendingCatalog().Clone()
+	}
+	stage := e.BeginCatalogStage(base)
+	stage.AuthorizeLocked(auth, op.Session)
+	path, err := core.ReferencePath(auth)
+	if err != nil {
+		return stage, catalog.Read{}, nil, nil, err
+	}
+	stage.Drop.DependencyPath = path
+	return stage, base, changes, notices, nil
 }

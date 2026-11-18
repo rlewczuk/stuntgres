@@ -265,33 +265,28 @@ func vacuumFullCompletion(s *core.StatementScope) error {
 	return s.Op.Context().Err()
 }
 
+// rewriteReplacement is one relation of a VACUUM FULL rewrite and the new
+// storage locator allocated for it.
+type rewriteReplacement struct {
+	descriptor *catalog.Relation
+	locator    ids.OID
+}
+
 // Catalog candidates and descriptor copies are built detached. Only reservation
 // of new identities uses Engine.mu; allocator gaps on rejected work are harmless.
 func prepareFullRewriteCatalog(e *core.Engine, s *core.StatementScope, c table.VacuumCapture) (*catalog.State, error) {
-	type replacement struct {
-		descriptor *catalog.Relation
-		locator    ids.OID
-	}
-	replacements := make([]replacement, 0, c.Attached+1)
+	replacements := make([]rewriteReplacement, 0, c.Attached+1)
 	for address, d := range c.Catalog.Relations() {
 		if address == c.Relation.Address() || d.SQLIndex != nil && d.SQLIndex.Parent == c.Relation.Address() {
-			replacements = append(replacements, replacement{descriptor: d})
+			replacements = append(replacements, rewriteReplacement{descriptor: d})
 		}
 	}
 	e.Mu.Lock()
-	if err := vacuumDatabasePreflightLocked(e, s); err != nil {
-		e.Mu.Unlock()
+	err := allocateRewriteLocatorsLocked(e, s, replacements)
+	e.Mu.Unlock()
+	if err != nil {
 		return nil, err
 	}
-	for i := range replacements {
-		var err error
-		replacements[i].locator, err = e.Catalog.AllocateOIDLocked()
-		if err != nil {
-			e.Mu.Unlock()
-			return nil, err
-		}
-	}
-	e.Mu.Unlock()
 	next := catalog.CloneState(c.Catalog)
 	for _, r := range replacements {
 		d := *r.descriptor
@@ -302,4 +297,20 @@ func prepareFullRewriteCatalog(e *core.Engine, s *core.StatementScope, c table.V
 		next.SetDescriptor(d.Address(), &d)
 	}
 	return next, nil
+}
+
+// allocateRewriteLocatorsLocked is the lock window of prepareFullRewriteCatalog.
+// Engine.Mu is held on entry and on every return.
+func allocateRewriteLocatorsLocked(e *core.Engine, s *core.StatementScope, replacements []rewriteReplacement) error {
+	if err := vacuumDatabasePreflightLocked(e, s); err != nil {
+		return err
+	}
+	for i := range replacements {
+		var err error
+		replacements[i].locator, err = e.Catalog.AllocateOIDLocked()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

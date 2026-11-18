@@ -38,39 +38,20 @@ type analyzeRun struct {
 
 func analyzeRelation(e *core.Engine, s *core.StatementScope, target analyzeTarget, options table.AnalyzeOptions) error {
 	e.Mu.Lock()
-	auth, err := e.AuthorizationLocked(s.Op)
-	if err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	relation, ok := auth.Catalog.Relation(target.ref.Address)
-	if !ok || target.ref.Epoch != auth.Catalog.Epoch() {
-		e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	allowed, err := table.VacuumAllowed(s.Op.Context(), auth.View, auth, relation)
-	if err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	if !allowed {
-		e.Mu.Unlock()
-		analyzeWarning(s, "01000", fmt.Sprintf(`permission denied to analyze "%s", skipping it`, relation.Name()))
-		return nil
-	}
-	if table.VacuumForeignTemp(auth.Catalog, s.Op.Session.SessionToken, relation) {
-		e.Mu.Unlock()
-		return nil
-	}
-	if relation.Foreign == nil && !table.VacuumHeap(relation) && relation.Partition == nil {
-		e.Mu.Unlock()
-		analyzeWarning(s, "01000", fmt.Sprintf(`skipping "%s" --- cannot analyze non-tables or special system tables`, relation.Name()))
-		return nil
-	}
-	closure, err := analyzeClosure(auth.Catalog, relation, s.Op.Session.SessionToken)
+	auth, relation, closure, skip, err := captureAnalyzeTargetLocked(e, s, target)
 	e.Mu.Unlock()
 	if err != nil {
 		return err
+	}
+	switch skip {
+	case analyzeSkipDenied:
+		analyzeWarning(s, "01000", fmt.Sprintf(`permission denied to analyze "%s", skipping it`, relation.Name()))
+		return nil
+	case analyzeSkipForeignTemp:
+		return nil
+	case analyzeSkipUnsupported:
+		analyzeWarning(s, "01000", fmt.Sprintf(`skipping "%s" --- cannot analyze non-tables or special system tables`, relation.Name()))
+		return nil
 	}
 	r := &analyzeRun{
 		e:             e,
@@ -212,6 +193,50 @@ func analyzeRelation(e *core.Engine, s *core.StatementScope, target analyzeTarge
 		}
 	}
 	return r.publishFinal(population)
+}
+
+// analyzeSkip says why ANALYZE leaves a relation out. The caller reports it
+// after Engine.Mu is released.
+type analyzeSkip int
+
+const (
+	analyzeNoSkip analyzeSkip = iota
+	analyzeSkipDenied
+	analyzeSkipForeignTemp
+	analyzeSkipUnsupported
+)
+
+// captureAnalyzeTargetLocked authorizes ANALYZE of one target, decides whether
+// the relation is skipped and captures its inheritance closure.
+// Engine.Mu is held on entry and on every return.
+func captureAnalyzeTargetLocked(
+	e *core.Engine,
+	s *core.StatementScope,
+	target analyzeTarget,
+) (core.AuthorizationView, *catalog.Relation, []*catalog.Relation, analyzeSkip, error) {
+	auth, err := e.AuthorizationLocked(s.Op)
+	if err != nil {
+		return core.AuthorizationView{}, nil, nil, analyzeNoSkip, err
+	}
+	relation, ok := auth.Catalog.Relation(target.ref.Address)
+	if !ok || target.ref.Epoch != auth.Catalog.Epoch() {
+		return core.AuthorizationView{}, nil, nil, analyzeNoSkip, ids.ErrCatalogReplaced
+	}
+	allowed, err := table.VacuumAllowed(s.Op.Context(), auth.View, auth, relation)
+	if err != nil {
+		return core.AuthorizationView{}, nil, nil, analyzeNoSkip, err
+	}
+	if !allowed {
+		return auth, relation, nil, analyzeSkipDenied, nil
+	}
+	if table.VacuumForeignTemp(auth.Catalog, s.Op.Session.SessionToken, relation) {
+		return auth, relation, nil, analyzeSkipForeignTemp, nil
+	}
+	if relation.Foreign == nil && !table.VacuumHeap(relation) && relation.Partition == nil {
+		return auth, relation, nil, analyzeSkipUnsupported, nil
+	}
+	closure, err := analyzeClosure(auth.Catalog, relation, s.Op.Session.SessionToken)
+	return auth, relation, closure, analyzeNoSkip, err
 }
 
 func (r *analyzeRun) notice() {

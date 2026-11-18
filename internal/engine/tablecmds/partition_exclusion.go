@@ -24,21 +24,7 @@ func executePartitionExclusionAddAndUnlock(
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	auth, err := e.StatementAuthorizationLocked(op, raw)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	if auth.Catalog.Get(table.Address()) != table {
-		e.Mu.Unlock()
-		return core.Result{}, ids.ErrCatalogReplaced
-	}
-	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
-	stage.Indexes().Output = scope.Output
-	for _, descriptor := range scope.PartitionRelations {
-		stage.DomainBases = append(stage.DomainBases, descriptor)
-	}
-	err = partition.StageExclusions(NewTableHost(e, op, stage), auth, scope.Input, table, raw)
+	stage, err := stagePartitionExclusionsLocked(e, scope, op, raw, table)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -48,4 +34,29 @@ func executePartitionExclusionAddAndUnlock(
 		return core.Result{}, err
 	}
 	return core.Result{}, e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
+}
+
+// stagePartitionExclusionsLocked is the lock window of executePartitionExclusionAddAndUnlock.
+// Engine.Mu is held on entry and on every return.
+func stagePartitionExclusionsLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	raw *parser.AlterTable,
+	table *catalog.Relation,
+) (*core.CatalogStage, error) {
+	auth, err := e.StatementAuthorizationLocked(op, raw)
+	if err != nil {
+		return nil, err
+	}
+	if auth.Catalog.Get(table.Address()) != table {
+		return nil, ids.ErrCatalogReplaced
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
+	stage.Indexes().Output = scope.Output
+	for _, descriptor := range scope.PartitionRelations {
+		stage.DomainBases = append(stage.DomainBases, descriptor)
+	}
+	err = partition.StageExclusions(NewTableHost(e, op, stage), auth, scope.Input, table, raw)
+	return stage, err
 }

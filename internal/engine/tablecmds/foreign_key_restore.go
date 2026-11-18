@@ -67,50 +67,11 @@ func BindRestoredForeignKeys(
 	base := e.CatalogRead()
 	stage := e.BeginCatalogStage(base)
 	e.Mu.Lock()
-	for _, declaration := range pending {
-		if declaration.Child.Domain() != e.Catalog.Domain || declaration.Child.Epoch != base.Epoch() {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
-		}
-		child, ok := stage.Get(declaration.Child.Address).(*catalog.Relation)
-		if !ok {
-			old, ok := base.Relation(declaration.Child.Address)
-			if !ok {
-				e.Mu.Unlock()
-				return ids.ErrCatalogReplaced
-			}
-			copy := *old
-			copy.Constraints.ForeignKeys = slices.Clone(old.Constraints.ForeignKeys)
-			child = &copy
-			stage.UpdateDescriptor(child)
-		}
-		for i := range declaration.Definitions {
-			definition := &declaration.Definitions[i]
-			if definition.Inherited != nil {
-				if err := validateRestoredInheritedForeignKey(e, definition.Inherited, op, declaration, base); err != nil {
-					e.Mu.Unlock()
-					return err
-				}
-			}
-			target, err := definition.ResolveTarget(base)
-			if err != nil {
-				e.Mu.Unlock()
-				return err
-			}
-			if err := table.StageForeignKey(NewTableHost(e, op, stage), declaration.Auth, child, definition.Raw, target, definition.Supporting); err != nil {
-				e.Mu.Unlock()
-				return err
-			}
-			definition.BoundSlot = len(child.Constraints.ForeignKeys) - 1
-			bound := &child.Constraints.ForeignKeys[definition.BoundSlot]
-			definition.BoundOID = bound.OID
-			if definition.Inherited != nil && !definition.Inherited.Accepts(bound) {
-				e.Mu.Unlock()
-				return ids.ErrCatalogReplaced
-			}
-		}
-	}
+	err := stageRestoredForeignKeysLocked(e, op, pending, base, stage)
 	e.Mu.Unlock()
+	if err != nil {
+		return err
+	}
 	unvalidated, err := applyRestoredForeignKeyModes(e, stage, modes)
 	if err != nil {
 		return err
@@ -203,4 +164,53 @@ func BindRestoredForeignKeys(
 	}
 	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: base.Epoch()})
 	return err
+}
+
+// stageRestoredForeignKeysLocked is the lock window of BindRestoredForeignKeys.
+// Engine.Mu is held on entry and on every return.
+func stageRestoredForeignKeysLocked(
+	e *core.Engine,
+	op *session.Operation,
+	pending []table.RestoredForeignKeys,
+	base catalog.Read,
+	stage *core.CatalogStage,
+) error {
+	for _, declaration := range pending {
+		if declaration.Child.Domain() != e.Catalog.Domain || declaration.Child.Epoch != base.Epoch() {
+			return ids.ErrCatalogReplaced
+		}
+		child, ok := stage.Get(declaration.Child.Address).(*catalog.Relation)
+		if !ok {
+			old, ok := base.Relation(declaration.Child.Address)
+			if !ok {
+				return ids.ErrCatalogReplaced
+			}
+			copy := *old
+			copy.Constraints.ForeignKeys = slices.Clone(old.Constraints.ForeignKeys)
+			child = &copy
+			stage.UpdateDescriptor(child)
+		}
+		for i := range declaration.Definitions {
+			definition := &declaration.Definitions[i]
+			if definition.Inherited != nil {
+				if err := validateRestoredInheritedForeignKey(e, definition.Inherited, op, declaration, base); err != nil {
+					return err
+				}
+			}
+			target, err := definition.ResolveTarget(base)
+			if err != nil {
+				return err
+			}
+			if err := table.StageForeignKey(NewTableHost(e, op, stage), declaration.Auth, child, definition.Raw, target, definition.Supporting); err != nil {
+				return err
+			}
+			definition.BoundSlot = len(child.Constraints.ForeignKeys) - 1
+			bound := &child.Constraints.ForeignKeys[definition.BoundSlot]
+			definition.BoundOID = bound.OID
+			if definition.Inherited != nil && !definition.Inherited.Accepts(bound) {
+				return ids.ErrCatalogReplaced
+			}
+		}
+	}
+	return nil
 }
