@@ -2,7 +2,6 @@ package pgserver
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -230,16 +229,4 @@ func appendInt32(body []byte, value uint32) []byte {
 func appendString(body []byte, value string) []byte {
 	body = append(body, value...)
 	return append(body, 0)
-}
-
-// consumeString consumes one complete C string only. Its caller validates the
-// string's meaning and checks for unexpected trailing bytes in the payload.
-func consumeString(body *[]byte) (string, error) {
-	end := bytes.IndexByte(*body, 0)
-	if end < 0 {
-		return "", protocolError("invalid string in message")
-	}
-	value := string((*body)[:end])
-	*body = (*body)[end+1:]
-	return value, nil
 }

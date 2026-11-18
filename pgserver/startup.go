@@ -128,7 +128,7 @@ func (c *client) startup() (bool, error) {
 	if message.tag != 'p' {
 		return false, startupError("08P01", "expected password response")
 	}
-	password, err := consumeString(&message.body)
+	password, err := pgsession.ConsumeString(&message.body)
 	if err != nil {
 		return false, err
 	}
@@ -224,7 +224,7 @@ func parseStartupParameters(body []byte) (map[string]string, []string, error) {
 	latest := make(map[string]string)
 	var unsupported []string
 	for {
-		name, err := consumeString(&body)
+		name, err := pgsession.ConsumeString(&body)
 		if err != nil {
 			return nil, nil, startupError("08P01", "invalid startup packet layout: expected terminator as last byte")
 		}
@@ -234,7 +234,7 @@ func parseStartupParameters(body []byte) (map[string]string, []string, error) {
 			}
 			return pairs, unsupported, nil
 		}
-		value, err := consumeString(&body)
+		value, err := pgsession.ConsumeString(&body)
 		if err != nil {
 			return nil, nil, startupError("08P01", "invalid startup packet layout: expected terminator as last byte")
 		}

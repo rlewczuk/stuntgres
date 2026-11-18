@@ -15,6 +15,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
+	"stuntgres/internal/pgsession"
 )
 
 // Observe a real socket Write while the peer deliberately reads nothing. This
@@ -96,7 +97,7 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			}()
 			go func() {
 				if route == "function" {
-					done <- c.functionCommand(ctx, &protocolInput{body: functionBody, encoding: c.wire.encoding, ctx: ctx})
+					done <- c.functionCommand(ctx, &pgsession.Input{Body: functionBody, Encoding: c.wire.encoding, Ctx: ctx})
 				} else if route == "extended" {
 					done <- c.extendedCommand(ctx, frontendMessage{tag: 'E', body: appendInt32(appendString(nil, "p"), 0)})
 				} else {

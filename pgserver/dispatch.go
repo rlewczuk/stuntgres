@@ -150,7 +150,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 		c.refreshEncoding()
 		switch m.tag {
 		case 'Q':
-			input := protocolInput{body: m.body, encoding: c.wire.encoding, ctx: ctx}
+			input := pgsession.Input{Body: m.body, Encoding: c.wire.encoding, Ctx: ctx}
 			source, e := input.String()
 			if e == nil {
 				e = input.End()
@@ -171,7 +171,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			err = c.extendedCommand(ctx, m)
 		case 'S':
 			c.protocolState = protocolNormal
-			input := protocolInput{body: m.body}
+			input := pgsession.Input{Body: m.body}
 			e := input.End()
 			op, _, admitErr := c.session.AcquireCommand(ctx)
 			if admitErr != nil {
@@ -197,7 +197,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 				err = c.readyBoundary()
 			}
 		case 'H':
-			input := protocolInput{body: m.body}
+			input := pgsession.Input{Body: m.body}
 			e := input.End()
 			c.releaseMessage(m)
 			if e != nil {
@@ -209,7 +209,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 				err = c.wire.flush()
 			}
 		case 'F':
-			err = c.functionCommand(ctx, &protocolInput{body: m.body, encoding: c.wire.encoding, ctx: ctx})
+			err = c.functionCommand(ctx, &pgsession.Input{Body: m.body, Encoding: c.wire.encoding, Ctx: ctx})
 			c.releaseMessage(m)
 		case 'd', 'c', 'f':
 			c.releaseMessage(m)

@@ -7,6 +7,7 @@ import (
 	"io"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -154,7 +155,7 @@ func (p *protocolCopy) Read(dst []byte) (int, error) {
 			p.release()
 			return 0, io.EOF
 		case 'f':
-			input := protocolInput{body: m.body, encoding: p.client.session.Settings.ClientEncoding(), ctx: p.ctx}
+			input := pgsession.Input{Body: m.body, Encoding: p.client.session.Settings.ClientEncoding(), Ctx: p.ctx}
 			message, err := input.String()
 			if err == nil {
 				err = input.End()
@@ -169,7 +170,7 @@ func (p *protocolCopy) Read(dst []byte) (int, error) {
 			continue
 		default:
 			p.release()
-			return 0, protocolError(fmt.Sprintf("unexpected message type 0x%02X during COPY from stdin", m.tag))
+			return 0, pgsession.ProtocolError(fmt.Sprintf("unexpected message type 0x%02X during COPY from stdin", m.tag))
 		}
 	}
 }

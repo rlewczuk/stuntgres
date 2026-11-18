@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 )
 
 func TestSessionActivityWireTransport(t *testing.T) {
@@ -63,7 +64,7 @@ func TestSessionActivityWireTransport(t *testing.T) {
 				continue
 			}
 			seen++
-			input := protocolInput{body: body}
+			input := pgsession.Input{Body: body}
 			n, err := input.Uint16()
 			if err != nil || n != 2 {
 				t.Fatal("field count", n, err)

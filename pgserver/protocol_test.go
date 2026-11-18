@@ -55,32 +55,6 @@ func TestServerProtocolFraming(t *testing.T) {
 			}
 		}
 	})
-	t.Run("bounded primitives and full consumption", func(t *testing.T) {
-		p := protocolInput{body: []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 'x'}}
-		n, err := p.Uint16()
-		if err != nil || n != 65535 {
-			t.Fatal(n, err)
-		}
-		size, err := p.Int32()
-		if err != nil || size != -1 {
-			t.Fatal(size, err)
-		}
-		if err := p.End(); pgsession.Diagnostic(err).Message != "invalid message format" {
-			t.Fatal(err)
-		}
-		if _, err := p.Bytes(2); pgsession.Diagnostic(err).Message != "insufficient data left in message" {
-			t.Fatal(err)
-		}
-		if _, err := p.Bytes(-1); err == nil {
-			t.Fatal("negative byte count accepted")
-		}
-		if _, err := p.Byte(); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := p.Byte(); pgsession.Diagnostic(err).Message != "no data left in message" {
-			t.Fatal(err)
-		}
-	})
 	t.Run("encoded fields preserve null empty and buffer ownership", func(t *testing.T) {
 		conn := framingInput(nil)
 		c := &client{wire: newWire(conn)}

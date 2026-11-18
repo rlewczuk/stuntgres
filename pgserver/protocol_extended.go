@@ -6,6 +6,7 @@ import (
 	"math"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 )
 
 func (c *client) rejectProtocolCommand(ctx context.Context, err error) error {
@@ -29,7 +30,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		}
 	}
 	defer release()
-	input := protocolInput{body: message.body, encoding: c.wire.encoding, ctx: ctx}
+	input := pgsession.Input{Body: message.body, Encoding: c.wire.encoding, Ctx: ctx}
 	op, _, err := c.session.AcquireCommand(ctx)
 	if err != nil {
 		c.protocolState = protocolRecovery
@@ -61,8 +62,8 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		var hints []uint32
 		if err == nil {
 			// Count never controls a capacity until all its bytes are present.
-			if int(count) > len(input.body)/4 {
-				err = protocolError("insufficient data left in message")
+			if int(count) > len(input.Body)/4 {
+				err = pgsession.ProtocolError("insufficient data left in message")
 			} else {
 				hints = make([]uint32, int(count))
 				for i := range hints {
@@ -152,7 +153,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				if message.tag == 'C' {
 					command = "CLOSE"
 				}
-				err = protocolError(fmt.Sprintf("invalid %s message subtype %d", command, subtype))
+				err = pgsession.ProtocolError(fmt.Sprintf("invalid %s message subtype %d", command, subtype))
 			}
 		}
 		if message.tag == 'C' {
@@ -253,7 +254,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 	}
 	return nil
 }
-func (c *client) functionCommand(ctx context.Context, input *protocolInput) error {
+func (c *client) functionCommand(ctx context.Context, input *pgsession.Input) error {
 	op, _, err := c.session.AcquireCommand(ctx)
 	if err != nil {
 		if e := c.writeSQLError(ctx, "", err); e != nil {
@@ -306,7 +307,3 @@ func (c *client) functionCommand(ctx context.Context, input *protocolInput) erro
 	}
 	return c.readyBoundary()
 }
-
-// Ensure the receiver contract stays mechanical, without importing transport
-// ownership into engine or introducing a second parameter conversion registry.
-var _ session.ProtocolInput = (*protocolInput)(nil)

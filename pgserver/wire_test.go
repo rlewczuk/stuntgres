@@ -80,7 +80,7 @@ func framingFields(t *testing.T, body []byte) map[byte]string {
 	for len(body) > 0 && body[0] != 0 {
 		tag := body[0]
 		body = body[1:]
-		value, err := consumeString(&body)
+		value, err := pgsession.ConsumeString(&body)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -213,30 +213,6 @@ func TestServerFraming(t *testing.T) {
 					t.Fatalf("truncation = %v", err)
 				}
 			})
-		}
-	})
-
-	t.Run("cstring exact consumption", func(t *testing.T) {
-		body := []byte{'a', 0, 0, 'z'}
-		value, err := consumeString(&body)
-		if err != nil || value != "a" || !bytes.Equal(body, []byte{0, 'z'}) {
-			t.Fatalf("first string = %q, %v, remainder %v", value, err, body)
-		}
-		value, err = consumeString(&body)
-		if err != nil || value != "" || !bytes.Equal(body, []byte{'z'}) {
-			t.Fatalf("empty string = %q, %v, remainder %v", value, err, body)
-		}
-		_, err = consumeString(&body)
-		if d := pgsession.Diagnostic(err); d.Code != "08P01" || d.Severity == "FATAL" {
-			t.Fatalf("logical string error = %v", err)
-		}
-		if !bytes.Equal(body, []byte{'z'}) {
-			t.Fatal("failed consume changed the input")
-		}
-		body = nil
-		_, err = consumeString(&body)
-		if d := pgsession.Diagnostic(err); d.Code != "08P01" || d.Severity == "FATAL" {
-			t.Fatalf("logical string error = %v", err)
 		}
 	})
 
