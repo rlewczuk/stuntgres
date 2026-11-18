@@ -595,365 +595,396 @@ func (v *QueryRenderer) renderFromSQL(ctx context.Context, catalogView catalog.R
 	case *parser.ValuesQuery:
 		return v.renderValuesSourceSQL(ctx, catalogView, n, ns, rangeName)
 	case *parser.TableReference:
-		if root := ViewCTETable(analyze.ViewFromRoot(v.query.Root), n); root != nil {
-			name := catalog.QuoteIdentifier(n.Name.Parts[0].Text)
-			if v.logicalSourceNames() {
-				name = v.Presentation.identifier(n.Name.Parts[0].Text)
-			}
-			from := viewRenderFrom{text: name, relation: name, root: root}
-			for i, column := range root.Schema() {
-				from.columns = append(from.columns, viewRenderColumn{name: column.Name, slot: i})
-			}
-			if v.logicalSourceNames() {
-				return v.ruleCTESource(from, n.Name.Parts[0].Text, rangeName), nil
-			}
-			if v.Presentation.Deparse {
-				from.slots = make(map[int]string, len(from.columns))
-				for _, column := range from.columns {
-					from.slots[column.slot] = v.Presentation.identifier(n.Name.Parts[0].Text) + "." + v.Presentation.identifier(column.name)
-				}
-				from.text = v.Presentation.identifier(n.Name.Parts[0].Text)
-				from.relation = from.text
-				from.alias = n.Name.Parts[0].Text
-				v.Slots[root] = from.slots
-				return from, nil
-			}
-			aliased := v.aliasFrom(from, ns, v.namespaceAlias(ns))
-			aliased.relation = name
-			return aliased, nil
+		return v.renderTableReferenceSQL(catalogView, n, ns, rangeName)
+	case *parser.AliasReference:
+		return v.renderAliasReferenceSQL(ctx, catalogView, n, ns)
+	case *parser.JoinReference:
+		return v.renderJoinReferenceSQL(ctx, catalogView, n, ns, rangeName)
+	}
+	return viewRenderFrom{}, fmt.Errorf("stuntgres: unsupported view FROM syntax %T", item)
+}
+
+// renderTableReferenceSQL is the *parser.TableReference case of QueryRenderer.renderFromSQL.
+func (v *QueryRenderer) renderTableReferenceSQL(
+	catalogView catalog.Read,
+	n *parser.TableReference,
+	ns analyze.ViewNamespace,
+	rangeName ruleRangeName,
+) (viewRenderFrom, error) {
+	if root := ViewCTETable(analyze.ViewFromRoot(v.query.Root), n); root != nil {
+		name := catalog.QuoteIdentifier(n.Name.Parts[0].Text)
+		if v.logicalSourceNames() {
+			name = v.Presentation.identifier(n.Name.Parts[0].Text)
 		}
-		occurrence := ns.Ordinal
-		if occurrence < 0 || occurrence >= len(v.sources) {
-			return viewRenderFrom{}, fmt.Errorf("stuntgres: invalid view source occurrence")
+		from := viewRenderFrom{text: name, relation: name, root: root}
+		for i, column := range root.Schema() {
+			from.columns = append(from.columns, viewRenderColumn{name: column.Name, slot: i})
 		}
-		leaf := v.sources[occurrence]
-		d, ok := catalogView.Relation(leaf.Ref.Address)
-		if !ok {
-			return viewRenderFrom{}, ids.ErrCatalogReplaced
+		if v.logicalSourceNames() {
+			return v.ruleCTESource(from, n.Name.Parts[0].Text, rangeName), nil
 		}
-		root := viewSourceAt(analyze.ViewFromRoot(v.query.Root), occurrence)
-		if root == nil {
-			return viewRenderFrom{}, fmt.Errorf("stuntgres: missing view source node")
-		}
-		frozen := make(map[int32]analyze.ViewNamespaceColumn, len(ns.Columns))
-		for _, c := range ns.Columns {
-			frozen[c.Attribute] = c
-		}
-		if v.simple {
-			name, err := v.Presentation.sourceRelationName(catalogView, d)
-			if err != nil {
-				return viewRenderFrom{}, err
+		if v.Presentation.Deparse {
+			from.slots = make(map[int]string, len(from.columns))
+			for _, column := range from.columns {
+				from.slots[column.slot] = v.Presentation.identifier(n.Name.Parts[0].Text) + "." + v.Presentation.identifier(column.name)
 			}
-			if leaf.Only {
-				name = "ONLY " + name
-			}
-			from := viewRenderFrom{text: name, root: root, slots: make(map[int]string)}
-			from.wholeSQL = catalog.Identifier(d.Name())
-			v.simpleQualifier = v.Presentation.identifier(d.Name())
-			v.setSourceQualifier(root, v.simpleQualifier)
-			if v.rowTargets != nil {
-				key := n.Name.Parts[len(n.Name.Parts)-1].Text
-				from.rowTarget, from.rowSource = key, true
-				from.rowTargetSQL = v.Presentation.identifier(d.Name())
-			}
-			for i, attribute := range d.Attributes {
-				if c, ok := frozen[attribute]; ok {
-					from.slots[c.Slot] = v.Presentation.identifier(d.Columns[i].Name)
-					from.columns = append(from.columns, viewRenderColumn{name: d.Columns[i].Name, slot: c.Slot})
-				}
-			}
+			from.text = v.Presentation.identifier(n.Name.Parts[0].Text)
+			from.relation = from.text
+			from.alias = n.Name.Parts[0].Text
 			v.Slots[root] = from.slots
 			return from, nil
 		}
-		from := viewRenderFrom{root: root}
-		from.rowTarget, from.rowSource = n.Name.Parts[len(n.Name.Parts)-1].Text, true
-		if v.Presentation.Deparse || v.policyReplaySources {
-			if v.policyReplaySources {
-				from.relation = catalog.QuoteIdentifier(catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
-			} else {
-				var err error
-				from.relation, err = v.Presentation.sourceRelationName(catalogView, d)
-				if err != nil {
-					return viewRenderFrom{}, err
-				}
-			}
-			if leaf.Only {
-				from.relation = "ONLY " + from.relation
-			}
-			from.alias = d.Name()
-			v.setSourceQualifier(root, v.Presentation.identifier(d.Name()))
-			for i, attribute := range d.Attributes {
-				column := viewRenderColumn{name: d.Columns[i].Name, slot: -1}
-				if captured, ok := frozen[attribute]; ok {
-					column.slot = captured.Slot
-				}
-				from.columns = append(from.columns, column)
-			}
-			if v.logicalSourceNames() {
-				relation := from.relation
-				from = v.sourceAlias(from, rangeName.name, rangeName.columns, rangeName.explicit || rangeName.name != d.Name() || len(rangeName.columns) != 0)
-				from.relation = relation
-			} else {
-				from.text = from.relation
-				from.slots = make(map[int]string, len(frozen))
-				qualifier := v.Presentation.identifier(d.Name())
-				from.rowTargetSQL = qualifier
-				for _, column := range from.columns {
-					if column.slot >= 0 {
-						from.slots[column.slot] = qualifier + "." + v.Presentation.identifier(column.name)
-					}
-				}
-				v.Slots[root] = from.slots
-			}
-			return from, nil
+		aliased := v.aliasFrom(from, ns, v.namespaceAlias(ns))
+		aliased.relation = name
+		return aliased, nil
+	}
+	occurrence := ns.Ordinal
+	if occurrence < 0 || occurrence >= len(v.sources) {
+		return viewRenderFrom{}, fmt.Errorf("stuntgres: invalid view source occurrence")
+	}
+	leaf := v.sources[occurrence]
+	d, ok := catalogView.Relation(leaf.Ref.Address)
+	if !ok {
+		return viewRenderFrom{}, ids.ErrCatalogReplaced
+	}
+	root := viewSourceAt(analyze.ViewFromRoot(v.query.Root), occurrence)
+	if root == nil {
+		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing view source node")
+	}
+	frozen := make(map[int32]analyze.ViewNamespaceColumn, len(ns.Columns))
+	for _, c := range ns.Columns {
+		frozen[c.Attribute] = c
+	}
+	if v.simple {
+		name, err := v.Presentation.sourceRelationName(catalogView, d)
+		if err != nil {
+			return viewRenderFrom{}, err
 		}
-		from.relation = catalog.QuoteIdentifier(catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
+		if leaf.Only {
+			name = "ONLY " + name
+		}
+		from := viewRenderFrom{text: name, root: root, slots: make(map[int]string)}
+		from.wholeSQL = catalog.Identifier(d.Name())
+		v.simpleQualifier = v.Presentation.identifier(d.Name())
+		v.setSourceQualifier(root, v.simpleQualifier)
+		if v.rowTargets != nil {
+			key := n.Name.Parts[len(n.Name.Parts)-1].Text
+			from.rowTarget, from.rowSource = key, true
+			from.rowTargetSQL = v.Presentation.identifier(d.Name())
+		}
+		for i, attribute := range d.Attributes {
+			if c, ok := frozen[attribute]; ok {
+				from.slots[c.Slot] = v.Presentation.identifier(d.Columns[i].Name)
+				from.columns = append(from.columns, viewRenderColumn{name: d.Columns[i].Name, slot: c.Slot})
+			}
+		}
+		v.Slots[root] = from.slots
+		return from, nil
+	}
+	from := viewRenderFrom{root: root}
+	from.rowTarget, from.rowSource = n.Name.Parts[len(n.Name.Parts)-1].Text, true
+	if v.Presentation.Deparse || v.policyReplaySources {
+		if v.policyReplaySources {
+			from.relation = catalog.QuoteIdentifier(catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
+		} else {
+			var err error
+			from.relation, err = v.Presentation.sourceRelationName(catalogView, d)
+			if err != nil {
+				return viewRenderFrom{}, err
+			}
+		}
 		if leaf.Only {
 			from.relation = "ONLY " + from.relation
 		}
-		for _, attribute := range d.Attributes {
-			column := viewRenderColumn{slot: -1}
-			if c, ok := frozen[attribute]; ok {
-				column.name, column.slot = c.Name, c.Slot
-			} else {
-				column.name = v.freshLabel(ns, attribute, true)
+		from.alias = d.Name()
+		v.setSourceQualifier(root, v.Presentation.identifier(d.Name()))
+		for i, attribute := range d.Attributes {
+			column := viewRenderColumn{name: d.Columns[i].Name, slot: -1}
+			if captured, ok := frozen[attribute]; ok {
+				column.slot = captured.Slot
 			}
 			from.columns = append(from.columns, column)
 		}
-		from.text = from.relation
-		alias := v.namespaceAlias(ns)
-		aliased := v.aliasFrom(from, ns, alias)
-		if v.rowTargets != nil {
-			aliased.rowTargetSQL = catalog.QuoteIdentifier(alias)
-		}
-		// A surrounding table alias replaces this default, not nests it.
-		aliased.relation = from.relation
-		return aliased, nil
-	case *parser.AliasReference:
-		from, err := v.renderFromSQL(ctx, catalogView, n.Input)
-		if err != nil {
-			return viewRenderFrom{}, err
-		}
-		if raw := sampleSyntax(n.Input); raw != nil {
-			source, ok := from.root.(*plan.SourceNode)
-			if !ok {
-				return viewRenderFrom{}, fmt.Errorf("stuntgres: missing aliased sampling source")
-			}
-			suffix, err := v.sampleSQL(ctx, catalogView, source, raw)
-			if err != nil {
-				return viewRenderFrom{}, err
-			}
-			from.text = strings.TrimSuffix(from.text, suffix)
-		}
-		if v.logicalSourceNames() && !(v.RewriteInquiry && v.simple) {
-			// The underlying occurrence already has its final name/columns.
-			// Alias wrappers never allocate a phantom default or a second RTE.
-			if v.rowTargets != nil && from.rowSource && n.Name.Text != "" {
-				from.rowTarget = n.Name.Text
-			}
-			return from, nil
-		}
-		if v.simple && v.Presentation.Deparse {
-			// PostgreSQL keeps a sole table's alias but suppresses redundant
-			// column aliases and qualification, including replay's bridge.
-			identifier := v.Presentation.identifier
-			labels := make([]string, len(n.Columns))
-			renamed := false
-			for i, column := range n.Columns {
-				labels[i] = identifier(column.Text)
-				if i < len(from.columns) {
-					renamed = renamed || column.Text != from.columns[i].name
-					from.columns[i].name = column.Text
-					from.slots[from.columns[i].slot] = labels[i]
-				}
-			}
-			if n.Name.Text != "" {
-				alias := identifier(n.Name.Text)
-				v.simpleQualifier = alias
-				from.text += " " + alias
-				v.setSourceQualifier(from.root, alias)
-				from.wholeSQL = alias
-				if from.rowSource {
-					from.rowTarget, from.rowTargetSQL = n.Name.Text, alias
-				}
-			}
-			if renamed {
-				from.text += "(" + strings.Join(labels, ", ") + ")"
-			}
-			return from, nil
-		}
-		if n.Name.Text == "" {
-			alias := v.namespaceAlias(ns)
-			if v.Presentation.Deparse {
-				return v.presentationAlias(from, ns, alias, nil, v.soleSourceUnqualified(n, from.root)), nil
-			}
-			return v.aliasFrom(from, ns, alias), nil
-		}
-		if v.rowTargets != nil && from.rowSource {
-			from.rowTarget = n.Name.Text
-			from.rowTargetSQL = catalog.QuoteIdentifier(n.Name.Text)
-		}
-		aliasName := n.Name.Text
-		if aliasName == "" {
-			aliasName = v.namespaceAlias(ns)
-		}
-		if v.Presentation.Deparse {
-			return v.presentationAlias(from, ns, aliasName, n.Columns, v.soleSourceUnqualified(n, from.root)), nil
-		}
-		return v.aliasFrom(from, ns, aliasName), nil
-	case *parser.JoinReference:
-		ordinal := ns.Ordinal
-		bound := viewJoinAt(analyze.ViewFromRoot(v.query.Root), ordinal)
-		if bound == nil {
-			return viewRenderFrom{}, fmt.Errorf("stuntgres: missing view join occurrence")
-		}
-		usingAlias := ""
-		if n.UsingAlias != nil {
-			usingAlias = n.UsingAlias.Text
-		} else if !v.Presentation.Deparse && !v.policyReplaySources || !v.logicalSourceNames() && v.usingOrderAliasNeeded(bound, ns) {
-			for i := range ns.Keys {
-				if ns.Columns[i].Slot >= bound.LeftWidth+bound.RightWidth {
-					// Reserve before rendering descendants. This qualifies the
-					// exact merged usage without hiding either physical input.
-					usingAlias = v.namespaceAlias(ns)
-					break
-				}
-			}
-		}
-		left, err := v.fromSQL(ctx, catalogView, n.Left)
-		if err != nil {
-			return viewRenderFrom{}, err
-		}
-		if (v.Presentation.Deparse && !v.Presentation.Rule || v.policyReplaySources) && len(ns.Keys) != 0 {
-			left = v.usingOperand(left, ns.Keys)
-		}
-		// Function arguments reference the owner's full FROM frame before the
-		// right source exists. Publish only finalized legal predecessor slots.
-		owner := analyze.ViewFromRoot(v.query.Root)
-		offset, found := viewJoinOffset(owner, bound)
-		if !found {
-			return viewRenderFrom{}, fmt.Errorf("stuntgres: missing view join predecessor frame")
-		}
-		if v.Slots[owner] == nil {
-			v.Slots[owner] = make(map[int]string, len(owner.Schema()))
-		}
-		for slot, text := range left.slots {
-			v.Slots[owner][offset+slot] = text
-		}
-		// Frozen column occurrences retain their original full FROM-frame slots.
-		// Execution-only P/L normalization must not replace that public mapping.
-		right, err := v.fromSQL(ctx, catalogView, n.Right)
-		if err != nil {
-			return viewRenderFrom{}, err
-		}
-		if (v.Presentation.Deparse && !v.Presentation.Rule || v.policyReplaySources) && len(ns.Keys) != 0 {
-			right = v.usingOperand(right, ns.Keys)
-		}
-		from := viewRenderFrom{root: bound, slots: make(map[int]string, len(left.slots)+len(right.slots)+len(bound.Merges))}
-		for slot, text := range left.slots {
-			from.slots[slot] = text
-		}
-		for slot, text := range right.slots {
-			from.slots[slot+bound.LeftWidth] = text
-		}
-		for i := range right.columns {
-			if right.columns[i].slot >= 0 {
-				right.columns[i].slot += bound.LeftWidth
-			}
-		}
-		v.Slots[bound] = from.slots
-		joinText := " JOIN "
-		switch bound.Kind {
-		case parser.JoinLeft:
-			joinText = " LEFT JOIN "
-		case parser.JoinRight:
-			joinText = " RIGHT JOIN "
-		case parser.JoinFull:
-			joinText = " FULL JOIN "
-		}
-		pretty := v.Presentation.Deparse && v.Presentation.Pretty
-		rightText := right.text
-		if v.Presentation.Deparse {
-			joinText = v.Presentation.line(5) + strings.TrimSpace(joinText) + " "
-			if _, nested := n.Right.(*parser.JoinReference); nested && pretty {
-				rightText = "(" + rightText + ")"
-			}
-		}
-		if n.On != nil {
-			on, err := v.ExpressionSQL(ctx, catalogView, n.On, analyze.ViewLiteralPath{Clause: analyze.ViewJoinLiteral, Target: ordinal})
-			if err != nil {
-				return viewRenderFrom{}, err
-			}
-			if v.Presentation.Deparse && !v.Presentation.Pretty {
-				on = "(" + on + ")"
-			}
-			from.text = left.text + joinText + rightText + " ON " + on
-			if !pretty {
-				from.text = "(" + from.text + ")"
-			}
-		} else if len(ns.Keys) > 0 {
-			keys := make([]string, len(ns.Keys))
-			for i, key := range ns.Keys {
-				keys[i] = v.Presentation.identifier(key)
-				c := ns.Columns[i]
-				from.columns = append(from.columns, viewRenderColumn{name: key, slot: c.Slot})
-				// A synthetic merged value is recreated by USING's implicit
-				// common-type binder, never an unsupported explicit cast.
-				if c.Slot >= bound.LeftWidth+bound.RightWidth {
-					from.slots[c.Slot] = v.Presentation.identifier(key)
-					if usingAlias != "" {
-						from.slots[c.Slot] = v.Presentation.identifier(usingAlias) + "." + v.Presentation.identifier(key)
-					}
-				}
-			}
-			from.text = "(" + left.text + joinText + right.text + " USING (" + strings.Join(keys, ", ") + ")"
-			if usingAlias != "" {
-				from.text += " AS " + v.Presentation.identifier(usingAlias)
-			}
-			from.text += ")"
+		if v.logicalSourceNames() {
+			relation := from.relation
+			from = v.sourceAlias(from, rangeName.name, rangeName.columns, rangeName.explicit || rangeName.name != d.Name() || len(rangeName.columns) != 0)
+			from.relation = relation
 		} else {
-			if bound.Kind == parser.JoinInner {
-				separator := " CROSS JOIN "
-				if v.Presentation.Deparse {
-					separator = v.Presentation.line(5) + "CROSS JOIN "
-					if n.Comma {
-						separator = "," + v.Presentation.line(4)
-					}
-				}
-				from.text = left.text + separator + rightText
-			} else {
-				condition := "TRUE"
-				if v.Presentation.Deparse {
-					condition = "true"
-					if !v.Presentation.Pretty {
-						condition = "(" + condition + ")"
-					}
-				}
-				from.text = left.text + joinText + rightText + " ON " + condition
-			}
-			if !pretty && !(v.Presentation.Deparse && n.Comma) {
-				from.text = "(" + from.text + ")"
-			}
-		}
-		for _, columns := range [][]viewRenderColumn{left.columns, right.columns} {
-			for _, c := range columns {
-				key := false
-				for _, name := range ns.Keys {
-					if c.name == name {
-						key = true
-						break
-					}
-				}
-				if !key {
-					from.columns = append(from.columns, c)
+			from.text = from.relation
+			from.slots = make(map[int]string, len(frozen))
+			qualifier := v.Presentation.identifier(d.Name())
+			from.rowTargetSQL = qualifier
+			for _, column := range from.columns {
+				if column.slot >= 0 {
+					from.slots[column.slot] = qualifier + "." + v.Presentation.identifier(column.name)
 				}
 			}
-		}
-		if v.logicalSourceNames() && rangeName.name != "" {
-			from.relation = from.text
-			from = v.sourceAlias(from, rangeName.name, rangeName.columns, true)
+			v.Slots[root] = from.slots
 		}
 		return from, nil
 	}
-	return viewRenderFrom{}, fmt.Errorf("stuntgres: unsupported view FROM syntax %T", item)
+	from.relation = catalog.QuoteIdentifier(catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
+	if leaf.Only {
+		from.relation = "ONLY " + from.relation
+	}
+	for _, attribute := range d.Attributes {
+		column := viewRenderColumn{slot: -1}
+		if c, ok := frozen[attribute]; ok {
+			column.name, column.slot = c.Name, c.Slot
+		} else {
+			column.name = v.freshLabel(ns, attribute, true)
+		}
+		from.columns = append(from.columns, column)
+	}
+	from.text = from.relation
+	alias := v.namespaceAlias(ns)
+	aliased := v.aliasFrom(from, ns, alias)
+	if v.rowTargets != nil {
+		aliased.rowTargetSQL = catalog.QuoteIdentifier(alias)
+	}
+	// A surrounding table alias replaces this default, not nests it.
+	aliased.relation = from.relation
+	return aliased, nil
+}
+
+// renderAliasReferenceSQL is the *parser.AliasReference case of QueryRenderer.renderFromSQL.
+func (v *QueryRenderer) renderAliasReferenceSQL(
+	ctx context.Context,
+	catalogView catalog.Read,
+	n *parser.AliasReference,
+	ns analyze.ViewNamespace,
+) (viewRenderFrom, error) {
+	from, err := v.renderFromSQL(ctx, catalogView, n.Input)
+	if err != nil {
+		return viewRenderFrom{}, err
+	}
+	if raw := sampleSyntax(n.Input); raw != nil {
+		source, ok := from.root.(*plan.SourceNode)
+		if !ok {
+			return viewRenderFrom{}, fmt.Errorf("stuntgres: missing aliased sampling source")
+		}
+		suffix, err := v.sampleSQL(ctx, catalogView, source, raw)
+		if err != nil {
+			return viewRenderFrom{}, err
+		}
+		from.text = strings.TrimSuffix(from.text, suffix)
+	}
+	if v.logicalSourceNames() && !(v.RewriteInquiry && v.simple) {
+		// The underlying occurrence already has its final name/columns.
+		// Alias wrappers never allocate a phantom default or a second RTE.
+		if v.rowTargets != nil && from.rowSource && n.Name.Text != "" {
+			from.rowTarget = n.Name.Text
+		}
+		return from, nil
+	}
+	if v.simple && v.Presentation.Deparse {
+		// PostgreSQL keeps a sole table's alias but suppresses redundant
+		// column aliases and qualification, including replay's bridge.
+		identifier := v.Presentation.identifier
+		labels := make([]string, len(n.Columns))
+		renamed := false
+		for i, column := range n.Columns {
+			labels[i] = identifier(column.Text)
+			if i < len(from.columns) {
+				renamed = renamed || column.Text != from.columns[i].name
+				from.columns[i].name = column.Text
+				from.slots[from.columns[i].slot] = labels[i]
+			}
+		}
+		if n.Name.Text != "" {
+			alias := identifier(n.Name.Text)
+			v.simpleQualifier = alias
+			from.text += " " + alias
+			v.setSourceQualifier(from.root, alias)
+			from.wholeSQL = alias
+			if from.rowSource {
+				from.rowTarget, from.rowTargetSQL = n.Name.Text, alias
+			}
+		}
+		if renamed {
+			from.text += "(" + strings.Join(labels, ", ") + ")"
+		}
+		return from, nil
+	}
+	if n.Name.Text == "" {
+		alias := v.namespaceAlias(ns)
+		if v.Presentation.Deparse {
+			return v.presentationAlias(from, ns, alias, nil, v.soleSourceUnqualified(n, from.root)), nil
+		}
+		return v.aliasFrom(from, ns, alias), nil
+	}
+	if v.rowTargets != nil && from.rowSource {
+		from.rowTarget = n.Name.Text
+		from.rowTargetSQL = catalog.QuoteIdentifier(n.Name.Text)
+	}
+	aliasName := n.Name.Text
+	if aliasName == "" {
+		aliasName = v.namespaceAlias(ns)
+	}
+	if v.Presentation.Deparse {
+		return v.presentationAlias(from, ns, aliasName, n.Columns, v.soleSourceUnqualified(n, from.root)), nil
+	}
+	return v.aliasFrom(from, ns, aliasName), nil
+}
+
+// renderJoinReferenceSQL is the *parser.JoinReference case of QueryRenderer.renderFromSQL.
+func (v *QueryRenderer) renderJoinReferenceSQL(
+	ctx context.Context,
+	catalogView catalog.Read,
+	n *parser.JoinReference,
+	ns analyze.ViewNamespace,
+	rangeName ruleRangeName,
+) (viewRenderFrom, error) {
+	ordinal := ns.Ordinal
+	bound := viewJoinAt(analyze.ViewFromRoot(v.query.Root), ordinal)
+	if bound == nil {
+		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing view join occurrence")
+	}
+	usingAlias := ""
+	if n.UsingAlias != nil {
+		usingAlias = n.UsingAlias.Text
+	} else if !v.Presentation.Deparse && !v.policyReplaySources || !v.logicalSourceNames() && v.usingOrderAliasNeeded(bound, ns) {
+		for i := range ns.Keys {
+			if ns.Columns[i].Slot >= bound.LeftWidth+bound.RightWidth {
+				// Reserve before rendering descendants. This qualifies the
+				// exact merged usage without hiding either physical input.
+				usingAlias = v.namespaceAlias(ns)
+				break
+			}
+		}
+	}
+	left, err := v.fromSQL(ctx, catalogView, n.Left)
+	if err != nil {
+		return viewRenderFrom{}, err
+	}
+	if (v.Presentation.Deparse && !v.Presentation.Rule || v.policyReplaySources) && len(ns.Keys) != 0 {
+		left = v.usingOperand(left, ns.Keys)
+	}
+	// Function arguments reference the owner's full FROM frame before the
+	// right source exists. Publish only finalized legal predecessor slots.
+	owner := analyze.ViewFromRoot(v.query.Root)
+	offset, found := viewJoinOffset(owner, bound)
+	if !found {
+		return viewRenderFrom{}, fmt.Errorf("stuntgres: missing view join predecessor frame")
+	}
+	if v.Slots[owner] == nil {
+		v.Slots[owner] = make(map[int]string, len(owner.Schema()))
+	}
+	for slot, text := range left.slots {
+		v.Slots[owner][offset+slot] = text
+	}
+	// Frozen column occurrences retain their original full FROM-frame slots.
+	// Execution-only P/L normalization must not replace that public mapping.
+	right, err := v.fromSQL(ctx, catalogView, n.Right)
+	if err != nil {
+		return viewRenderFrom{}, err
+	}
+	if (v.Presentation.Deparse && !v.Presentation.Rule || v.policyReplaySources) && len(ns.Keys) != 0 {
+		right = v.usingOperand(right, ns.Keys)
+	}
+	from := viewRenderFrom{root: bound, slots: make(map[int]string, len(left.slots)+len(right.slots)+len(bound.Merges))}
+	for slot, text := range left.slots {
+		from.slots[slot] = text
+	}
+	for slot, text := range right.slots {
+		from.slots[slot+bound.LeftWidth] = text
+	}
+	for i := range right.columns {
+		if right.columns[i].slot >= 0 {
+			right.columns[i].slot += bound.LeftWidth
+		}
+	}
+	v.Slots[bound] = from.slots
+	joinText := " JOIN "
+	switch bound.Kind {
+	case parser.JoinLeft:
+		joinText = " LEFT JOIN "
+	case parser.JoinRight:
+		joinText = " RIGHT JOIN "
+	case parser.JoinFull:
+		joinText = " FULL JOIN "
+	}
+	pretty := v.Presentation.Deparse && v.Presentation.Pretty
+	rightText := right.text
+	if v.Presentation.Deparse {
+		joinText = v.Presentation.line(5) + strings.TrimSpace(joinText) + " "
+		if _, nested := n.Right.(*parser.JoinReference); nested && pretty {
+			rightText = "(" + rightText + ")"
+		}
+	}
+	if n.On != nil {
+		on, err := v.ExpressionSQL(ctx, catalogView, n.On, analyze.ViewLiteralPath{Clause: analyze.ViewJoinLiteral, Target: ordinal})
+		if err != nil {
+			return viewRenderFrom{}, err
+		}
+		if v.Presentation.Deparse && !v.Presentation.Pretty {
+			on = "(" + on + ")"
+		}
+		from.text = left.text + joinText + rightText + " ON " + on
+		if !pretty {
+			from.text = "(" + from.text + ")"
+		}
+	} else if len(ns.Keys) > 0 {
+		keys := make([]string, len(ns.Keys))
+		for i, key := range ns.Keys {
+			keys[i] = v.Presentation.identifier(key)
+			c := ns.Columns[i]
+			from.columns = append(from.columns, viewRenderColumn{name: key, slot: c.Slot})
+			// A synthetic merged value is recreated by USING's implicit
+			// common-type binder, never an unsupported explicit cast.
+			if c.Slot >= bound.LeftWidth+bound.RightWidth {
+				from.slots[c.Slot] = v.Presentation.identifier(key)
+				if usingAlias != "" {
+					from.slots[c.Slot] = v.Presentation.identifier(usingAlias) + "." + v.Presentation.identifier(key)
+				}
+			}
+		}
+		from.text = "(" + left.text + joinText + right.text + " USING (" + strings.Join(keys, ", ") + ")"
+		if usingAlias != "" {
+			from.text += " AS " + v.Presentation.identifier(usingAlias)
+		}
+		from.text += ")"
+	} else {
+		if bound.Kind == parser.JoinInner {
+			separator := " CROSS JOIN "
+			if v.Presentation.Deparse {
+				separator = v.Presentation.line(5) + "CROSS JOIN "
+				if n.Comma {
+					separator = "," + v.Presentation.line(4)
+				}
+			}
+			from.text = left.text + separator + rightText
+		} else {
+			condition := "TRUE"
+			if v.Presentation.Deparse {
+				condition = "true"
+				if !v.Presentation.Pretty {
+					condition = "(" + condition + ")"
+				}
+			}
+			from.text = left.text + joinText + rightText + " ON " + condition
+		}
+		if !pretty && !(v.Presentation.Deparse && n.Comma) {
+			from.text = "(" + from.text + ")"
+		}
+	}
+	for _, columns := range [][]viewRenderColumn{left.columns, right.columns} {
+		for _, c := range columns {
+			key := false
+			for _, name := range ns.Keys {
+				if c.name == name {
+					key = true
+					break
+				}
+			}
+			if !key {
+				from.columns = append(from.columns, c)
+			}
+		}
+	}
+	if v.logicalSourceNames() && rangeName.name != "" {
+		from.relation = from.text
+		from = v.sourceAlias(from, rangeName.name, rangeName.columns, true)
+	}
+	return from, nil
 }

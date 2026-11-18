@@ -673,168 +673,18 @@ func (v *viewLiteralValidator) validateLiteralTree(
 	case parser.CurrentDateTimeExpr:
 		return nil
 	case parser.LiteralExpr, parser.TypedLiteralExpr:
-		if literal, ok := v.literals[path]; ok {
-			if err := literal.UnknownInput.Validate(literal.Usage, literal.Value); err != nil {
-				return err
-			}
-			if source := literal.UnknownInput; source != nil {
-				if !source.MatchesLiteral(raw) {
-					return fmt.Errorf("stuntgres: mismatched frozen unknown literal source")
-				}
-				if source.CastType != nil {
-					current, ok := catalog.LookupType(source.CastType.ID())
-					if !ok || current != source.CastType {
-						return fmt.Errorf("stuntgres: foreign unknown cast target")
-					}
-				}
-			}
-			if err := analyze.ValidateRegroleStoredLiteral(literal.Value); err != nil {
-				return err
-			}
-			usage := literal.ResultUsage()
-			if !usage.Valid() || literal.Value.Type() != usage.Type {
-				return fmt.Errorf("stuntgres: invalid view literal usage")
-			}
-			if err := ValidateUsageCollation(catalog, usage); err != nil {
-				return err
-			}
-			// Contextual RECORD literals own occurrence layouts, not the
-			// catalog's lookup-only RECORD. Concrete leaves still must match.
-			if !ValidExpressionUsage(catalog, usage) {
-				return fmt.Errorf("stuntgres: foreign view literal type")
-			}
-			if ref := literal.RegclassRef; ref != (ids.ObjectRef{}) {
-				consumer, _ := catalog.Relation(v.consumer)
-				if !ViewReferenceValid(catalog, consumer, ref) ||
-					ref.Address.ClassID != ids.RelationClassID ||
-					ref.Address.SubID != 0 ||
-					usage.Type.ID() != sqltype.Regclass ||
-					literal.Value.IsNull() {
-					return fmt.Errorf("stuntgres: invalid view regclass literal authority")
-				}
-			}
-			(*count)++
-			return nil
-		}
-		if integer, ok := raw.(parser.LiteralExpr); ok &&
-			path.Clause == analyze.ViewValuesOrderLiteral &&
-			path.Node == 0 &&
-			integer.Value.Kind == parser.IntegerValue {
-			root := viewValuesAt(v.frames[path.Query], path.Source)
-			if root == nil {
-				return fmt.Errorf("stuntgres: missing VALUES order frame")
-			}
-			_, _, err := analyze.OrderOrdinal(raw, len(root.Schema()), "ORDER BY")
-			return err
-		}
-		if integer, ok := raw.(parser.LiteralExpr); ok &&
-			(path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewDistinctOnLiteral) &&
-			path.Node == 0 &&
-			integer.Value.Kind == parser.IntegerValue {
-			if path.Clause != analyze.ViewGroupLiteral {
-				clause := "ORDER BY"
-				if path.Clause == analyze.ViewDistinctOnLiteral {
-					clause = "DISTINCT ON"
-				}
-				_, _, err := analyze.OrderOrdinal(raw, len(v.frames[path.Query].Schema()), clause)
-				return err
-			}
-			_, _, err := analyze.GroupOrdinal(raw, len(v.frames[path.Query].Schema()))
-			return err
-		}
-		return fmt.Errorf("stuntgres: missing view literal occurrence")
+		return v.validateLiteralExpr(catalog, raw, path, count)
 	case parser.ParameterExpr:
 		if r.Number <= 0 || r.Number > len(v.routineInputs) || !ValidExpressionUsage(catalog, v.routineInputs[r.Number-1]) {
 			return fmt.Errorf("stuntgres: invalid frozen routine parameter")
 		}
 		return nil
 	case parser.ColumnExpr:
-		if captured, whole := v.composites[path]; whole {
-			if captured.Kind != analyze.CompositeWholeRow {
-				return fmt.Errorf("stuntgres: invalid frozen scalar whole row")
-			}
-			if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
-				return err
-			}
-			if err := v.ValidateCompositeSource(captured); err != nil {
-				return err
-			}
-			if v.namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Name.Parts[len(r.Name.Parts)-1].Text {
-				return fmt.Errorf("stuntgres: mismatched frozen whole row qualifier")
-			}
-			(*compositeCount)++
-			return nil
-		}
-		if captured, ok := v.columns[path]; ok && captured.SystemAttribute != 0 {
-			if err := v.validateSystemAttributeOccurrence(path, r.Pos); err != nil {
-				return err
-			}
-			(*columnCount)++
-			return nil
-		}
-		if err := v.validateColumnOccurrence(path); err != nil {
-			return err
-		}
-		(*columnCount)++
-		return nil
+		return v.validateColumnExpr(catalog, r, path, columnCount, compositeCount)
 	case parser.StarExpr:
-		if _, scalar := v.columns[path]; scalar {
-			if err := v.validateColumnOccurrence(path); err != nil {
-				return err
-			}
-			(*columnCount)++
-			return nil
-		}
-		if _, relationStar := v.stars[path]; !relationStar {
-			captured, ok := v.composites[path]
-			if !ok || captured.Kind != analyze.CompositeExpansion && captured.Kind != analyze.CompositeWholeRow {
-				return fmt.Errorf("stuntgres: missing frozen whole row interpretation")
-			}
-			if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
-				return err
-			}
-			if err := v.ValidateCompositeSource(captured); err != nil {
-				return err
-			}
-			if captured.Source.Namespace == 0 ||
-				v.namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
-				return fmt.Errorf("stuntgres: mismatched frozen whole row star")
-			}
-			(*compositeCount)++
-		}
-		return nil
+		return v.validateStarExpr(catalog, r, path, columnCount, compositeCount)
 	case parser.AggregateExpr:
-		for _, arg := range r.Args {
-			if err := child(arg); err != nil {
-				return err
-			}
-		}
-		for _, key := range r.Order {
-			if err := child(key.Expr); err != nil {
-				return err
-			}
-		}
-		if r.Window != nil {
-			for _, key := range r.Window.Partition {
-				if err := child(key); err != nil {
-					return err
-				}
-			}
-			for _, key := range r.Window.Order {
-				if err := child(key.Expr); err != nil {
-					return err
-				}
-			}
-			for _, offset := range r.Window.Offsets() {
-				if err := child(offset); err != nil {
-					return err
-				}
-			}
-		}
-		if r.Filter != nil {
-			return child(r.Filter)
-		}
-		return nil
+		return v.validateAggregateExpr(r, child)
 	case parser.TimeZoneExpr:
 		if err := child(r.Value); err != nil {
 			return err
@@ -926,4 +776,191 @@ func (v *viewLiteralValidator) validateLiteralTree(
 		return args(r.Args)
 	}
 	return fmt.Errorf("stuntgres: invalid view literal syntax %T", raw)
+}
+
+// validateLiteralExpr is the parser.LiteralExpr, parser.TypedLiteralExpr case of viewLiteralValidator.validateLiteralTree.
+func (v *viewLiteralValidator) validateLiteralExpr(
+	catalog catalog.Read,
+	raw parser.Expr,
+	path analyze.ViewLiteralPath,
+	count *int,
+) error {
+	if literal, ok := v.literals[path]; ok {
+		if err := literal.UnknownInput.Validate(literal.Usage, literal.Value); err != nil {
+			return err
+		}
+		if source := literal.UnknownInput; source != nil {
+			if !source.MatchesLiteral(raw) {
+				return fmt.Errorf("stuntgres: mismatched frozen unknown literal source")
+			}
+			if source.CastType != nil {
+				current, ok := catalog.LookupType(source.CastType.ID())
+				if !ok || current != source.CastType {
+					return fmt.Errorf("stuntgres: foreign unknown cast target")
+				}
+			}
+		}
+		if err := analyze.ValidateRegroleStoredLiteral(literal.Value); err != nil {
+			return err
+		}
+		usage := literal.ResultUsage()
+		if !usage.Valid() || literal.Value.Type() != usage.Type {
+			return fmt.Errorf("stuntgres: invalid view literal usage")
+		}
+		if err := ValidateUsageCollation(catalog, usage); err != nil {
+			return err
+		}
+		// Contextual RECORD literals own occurrence layouts, not the
+		// catalog's lookup-only RECORD. Concrete leaves still must match.
+		if !ValidExpressionUsage(catalog, usage) {
+			return fmt.Errorf("stuntgres: foreign view literal type")
+		}
+		if ref := literal.RegclassRef; ref != (ids.ObjectRef{}) {
+			consumer, _ := catalog.Relation(v.consumer)
+			if !ViewReferenceValid(catalog, consumer, ref) ||
+				ref.Address.ClassID != ids.RelationClassID ||
+				ref.Address.SubID != 0 ||
+				usage.Type.ID() != sqltype.Regclass ||
+				literal.Value.IsNull() {
+				return fmt.Errorf("stuntgres: invalid view regclass literal authority")
+			}
+		}
+		(*count)++
+		return nil
+	}
+	if integer, ok := raw.(parser.LiteralExpr); ok &&
+		path.Clause == analyze.ViewValuesOrderLiteral &&
+		path.Node == 0 &&
+		integer.Value.Kind == parser.IntegerValue {
+		root := viewValuesAt(v.frames[path.Query], path.Source)
+		if root == nil {
+			return fmt.Errorf("stuntgres: missing VALUES order frame")
+		}
+		_, _, err := analyze.OrderOrdinal(raw, len(root.Schema()), "ORDER BY")
+		return err
+	}
+	if integer, ok := raw.(parser.LiteralExpr); ok &&
+		(path.Clause == analyze.ViewGroupLiteral || path.Clause == analyze.ViewOrderLiteral || path.Clause == analyze.ViewDistinctOnLiteral) &&
+		path.Node == 0 &&
+		integer.Value.Kind == parser.IntegerValue {
+		if path.Clause != analyze.ViewGroupLiteral {
+			clause := "ORDER BY"
+			if path.Clause == analyze.ViewDistinctOnLiteral {
+				clause = "DISTINCT ON"
+			}
+			_, _, err := analyze.OrderOrdinal(raw, len(v.frames[path.Query].Schema()), clause)
+			return err
+		}
+		_, _, err := analyze.GroupOrdinal(raw, len(v.frames[path.Query].Schema()))
+		return err
+	}
+	return fmt.Errorf("stuntgres: missing view literal occurrence")
+}
+
+// validateColumnExpr is the parser.ColumnExpr case of viewLiteralValidator.validateLiteralTree.
+func (v *viewLiteralValidator) validateColumnExpr(
+	catalog catalog.Read,
+	r parser.ColumnExpr,
+	path analyze.ViewLiteralPath,
+	columnCount *int,
+	compositeCount *int,
+) error {
+	if captured, whole := v.composites[path]; whole {
+		if captured.Kind != analyze.CompositeWholeRow {
+			return fmt.Errorf("stuntgres: invalid frozen scalar whole row")
+		}
+		if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
+			return err
+		}
+		if err := v.ValidateCompositeSource(captured); err != nil {
+			return err
+		}
+		if v.namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Name.Parts[len(r.Name.Parts)-1].Text {
+			return fmt.Errorf("stuntgres: mismatched frozen whole row qualifier")
+		}
+		(*compositeCount)++
+		return nil
+	}
+	if captured, ok := v.columns[path]; ok && captured.SystemAttribute != 0 {
+		if err := v.validateSystemAttributeOccurrence(path, r.Pos); err != nil {
+			return err
+		}
+		(*columnCount)++
+		return nil
+	}
+	if err := v.validateColumnOccurrence(path); err != nil {
+		return err
+	}
+	(*columnCount)++
+	return nil
+}
+
+// validateStarExpr is the parser.StarExpr case of viewLiteralValidator.validateLiteralTree.
+func (v *viewLiteralValidator) validateStarExpr(
+	catalog catalog.Read,
+	r parser.StarExpr,
+	path analyze.ViewLiteralPath,
+	columnCount *int,
+	compositeCount *int,
+) error {
+	if _, scalar := v.columns[path]; scalar {
+		if err := v.validateColumnOccurrence(path); err != nil {
+			return err
+		}
+		(*columnCount)++
+		return nil
+	}
+	if _, relationStar := v.stars[path]; !relationStar {
+		captured, ok := v.composites[path]
+		if !ok || captured.Kind != analyze.CompositeExpansion && captured.Kind != analyze.CompositeWholeRow {
+			return fmt.Errorf("stuntgres: missing frozen whole row interpretation")
+		}
+		if err := ValidateCompositeOccurrence(captured, catalog); err != nil {
+			return err
+		}
+		if err := v.ValidateCompositeSource(captured); err != nil {
+			return err
+		}
+		if captured.Source.Namespace == 0 ||
+			v.namespaces[captured.Source.Namespace-1].Qualifiers[captured.Source.Qualifier].Name != r.Qualifier.Parts[len(r.Qualifier.Parts)-1].Text {
+			return fmt.Errorf("stuntgres: mismatched frozen whole row star")
+		}
+		(*compositeCount)++
+	}
+	return nil
+}
+
+// validateAggregateExpr is the parser.AggregateExpr case of viewLiteralValidator.validateLiteralTree.
+func (v *viewLiteralValidator) validateAggregateExpr(r parser.AggregateExpr, child func(raw parser.Expr) error) error {
+	for _, arg := range r.Args {
+		if err := child(arg); err != nil {
+			return err
+		}
+	}
+	for _, key := range r.Order {
+		if err := child(key.Expr); err != nil {
+			return err
+		}
+	}
+	if r.Window != nil {
+		for _, key := range r.Window.Partition {
+			if err := child(key); err != nil {
+				return err
+			}
+		}
+		for _, key := range r.Window.Order {
+			if err := child(key.Expr); err != nil {
+				return err
+			}
+		}
+		for _, offset := range r.Window.Offsets() {
+			if err := child(offset); err != nil {
+				return err
+			}
+		}
+	}
+	if r.Filter != nil {
+		return child(r.Filter)
+	}
+	return nil
 }
