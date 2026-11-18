@@ -91,17 +91,13 @@ func (s *StatementScope) dblinkConnection(
 	}
 	defer func() { err = leave(err) }()
 	e.Mu.Lock()
-	auth, err = s.RoutineAuthorizationLocked()
+	call, err := s.admitDblinkCallLocked(ctx, n, values)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return sqltype.Value{}, err
 	}
-	physical := s.Op.Session
-	physical.Mu.Lock()
-	owner := PayloadOf(physical).externalSQL
-	physical.Mu.Unlock()
+	owner, name, named := call.owner, call.name, call.named
 	if n.Operation == functions.DblinkConnections {
-		e.Mu.Unlock()
 		if owner == nil {
 			return sqltype.Null(n.Usage.Type), nil
 		}
@@ -115,19 +111,7 @@ func (s *StatementScope) dblinkConnection(
 		}
 		return sqltype.OwnedArrayValue(n.Usage.Type, []sqltype.ArrayDimension{{Lower: 1, Length: int32(len(names))}}, elements)
 	}
-	name, named := "", n.Count == 2
 	if n.Operation == functions.DblinkDisconnect {
-		named = n.Count == 1
-	}
-	if named {
-		name, err = values[0].Text()
-		if err != nil {
-			e.Mu.Unlock()
-			return sqltype.Value{}, err
-		}
-	}
-	if n.Operation == functions.DblinkDisconnect {
-		e.Mu.Unlock()
 		if owner == nil {
 			message := "connection not available"
 			if named {
@@ -140,54 +124,7 @@ func (s *StatementScope) dblinkConnection(
 		}
 		return sqltype.String(n.Usage.Type, "OK"), nil
 	}
-	conninfo, err := values[n.Count-1].Text()
-	if err != nil {
-		e.Mu.Unlock()
-		return sqltype.Value{}, err
-	}
-	provider, request, err := s.dblinkRequestLocked(auth, conninfo)
-	if err != nil {
-		e.Mu.Unlock()
-		return sqltype.Value{}, err
-	}
-	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
-	if err != nil {
-		e.Mu.Unlock()
-		return sqltype.Value{}, err
-	}
-	var parsed remote.Conninfo
-	if !actor.Superuser {
-		parsed, err = remote.ParseConninfo(request.Conninfo)
-		if err != nil || !parsed.PasswordPresent {
-			e.Mu.Unlock()
-			return sqltype.Value{}, dblinkPasswordError(false)
-		}
-	}
-	if named {
-		if clipped := remote.DblinkName(name); clipped != name {
-			s.Op.EmitNotice(
-				session.LevelNotice,
-				sqlstate.Error{
-					Severity:            "NOTICE",
-					SeverityUnlocalized: "NOTICE",
-					Code:                "42622",
-					Message:             fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", name, clipped),
-				},
-			)
-		}
-	}
-	if owner == nil {
-		owner, err = s.externalSQLHolder()
-	}
-	if err != nil {
-		e.Mu.Unlock()
-		return sqltype.Value{}, err
-	}
-	pending, err := owner.BeginDblink(ctx, s.Op, provider, request, name, named)
-	e.Mu.Unlock()
-	if err != nil {
-		return sqltype.Value{}, err
-	}
+	actor, request, parsed, pending := call.actor, call.request, call.parsed, call.pending
 	defer pending.Finish()
 	if actor.Superuser {
 		parsed, err = remote.ParseConninfo(request.Conninfo)
@@ -231,6 +168,93 @@ func (s *StatementScope) dblinkConnection(
 		}
 	}
 	return sqltype.String(n.Usage.Type, "OK"), nil
+}
+
+// dblinkCall is what the admission window of a dblink call leaves for the
+// unlocked work after it: the session's external SQL holder, the connection
+// name and, for dblink_connect, the acting role, the request and the reserved
+// connection.
+type dblinkCall struct {
+	owner   *remote.Holder
+	name    string
+	named   bool
+	actor   authorization.RoleDescriptor
+	request catalog.ExternalSQLConnectRequest
+	parsed  remote.Conninfo
+	pending *remote.DblinkOpen
+}
+
+// admitDblinkCallLocked reauthorizes the call inside its routine environment
+// and reads the session's holder; for dblink_connect it also validates the
+// request and reserves the connection.
+func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.InstalledDblinkConnectionExpr, values [2]sqltype.Value) (dblinkCall, error) {
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return dblinkCall{}, err
+	}
+	physical := s.Op.Session
+	physical.Mu.Lock()
+	owner := PayloadOf(physical).externalSQL
+	physical.Mu.Unlock()
+	if n.Operation == functions.DblinkConnections {
+		return dblinkCall{owner: owner}, nil
+	}
+	name, named := "", n.Count == 2
+	if n.Operation == functions.DblinkDisconnect {
+		named = n.Count == 1
+	}
+	if named {
+		name, err = values[0].Text()
+		if err != nil {
+			return dblinkCall{}, err
+		}
+	}
+	if n.Operation == functions.DblinkDisconnect {
+		return dblinkCall{owner: owner, name: name, named: named}, nil
+	}
+	conninfo, err := values[n.Count-1].Text()
+	if err != nil {
+		return dblinkCall{}, err
+	}
+	provider, request, err := s.dblinkRequestLocked(auth, conninfo)
+	if err != nil {
+		return dblinkCall{}, err
+	}
+	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
+	if err != nil {
+		return dblinkCall{}, err
+	}
+	var parsed remote.Conninfo
+	if !actor.Superuser {
+		parsed, err = remote.ParseConninfo(request.Conninfo)
+		if err != nil || !parsed.PasswordPresent {
+			return dblinkCall{}, dblinkPasswordError(false)
+		}
+	}
+	if named {
+		if clipped := remote.DblinkName(name); clipped != name {
+			s.Op.EmitNotice(
+				session.LevelNotice,
+				sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "42622",
+					Message:             fmt.Sprintf("identifier \"%s\" will be truncated to \"%s\"", name, clipped),
+				},
+			)
+		}
+	}
+	if owner == nil {
+		owner, err = s.externalSQLHolder()
+	}
+	if err != nil {
+		return dblinkCall{}, err
+	}
+	pending, err := owner.BeginDblink(ctx, s.Op, provider, request, name, named)
+	if err != nil {
+		return dblinkCall{}, err
+	}
+	return dblinkCall{owner: owner, name: name, named: named, actor: actor, request: request, parsed: parsed, pending: pending}, nil
 }
 
 // Resolution observes effective-body mapping before server USAGE. An alias

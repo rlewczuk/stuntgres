@@ -41,55 +41,18 @@ func (e *Engine) executeRuleProgramAndUnlock(
 	candidate Description,
 ) (Result, error) {
 	scope.stmtStats.statementStatsPlanStart()
-	program := view.RuleProgram{Count: -1, Returning: -1}
-	count, err := view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, stmt, b, nil, &program)
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+	program, err := e.expandRuleProgramLocked(scope, stmt, b, auth)
+	var refs []ids.ObjectRef
+	if err == nil {
+		refs, err = e.AdmitRuleCommandsRelock(scope, stmt, &program)
 	}
-	program.Count = count
-	if tag := session.StatementTraits(stmt).ModifyingTag(); scope.Op.EffectiveReadOnly() && tag != "" && !temporaryDataTarget(auth, &b, stmt) {
-		e.Mu.Unlock()
-		return Result{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
-	}
-	for i := range program.Commands {
-		command := &program.Commands[i]
-		if err := view.NormalizeRuleCTEsLocked(&e.Catalog.Owner, command.Auth, command.Syntax, &command.Binding); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-	}
-	if err := view.CheckRowSecurityRuleProgram(scope.RowSecurity, auth.View, b, program); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	// Empty suppression has no executor. Nonempty actions retain caller ACL
-	// obligations, after every original/action row-security rewrite guard.
-	if len(program.Commands) != 0 {
-		if err := analyze.CheckBinding(auth, b, stmt); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-	}
-	for i := range program.Commands {
-		command := &program.Commands[i]
-		if err := analyze.CheckBinding(ruleAuthorizationOf(command.Auth), command.Binding, command.Syntax); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-	}
-	refs, err := e.AdmitRuleCommandsRelock(scope, stmt, &program)
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	if len(refs) != 0 {
-		if _, err := scope.AcquireDataViewsLocked(e, refs); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
+	if err == nil && len(refs) != 0 {
+		_, err = scope.AcquireDataViewsLocked(e, refs)
 	}
 	e.Mu.Unlock()
+	if err != nil {
+		return Result{}, err
+	}
 	scope.RoutineAuth = auth
 	original := scope.ruleScratch()
 	captureOwner := program.Returning
@@ -241,4 +204,42 @@ func (e *Engine) executeRuleProgramAndUnlock(
 	}
 	failed = false
 	return result, nil
+}
+
+// expandRuleProgramLocked rewrites the statement through its rules and checks
+// the resulting program: read-only transaction, CTE normalization, row
+// security and the ACLs of the statement and of every rule action.
+func (e *Engine) expandRuleProgramLocked(scope *StatementScope, stmt parser.Statement, b analyze.Binding, auth AuthorizationView) (view.RuleProgram, error) {
+	program := view.RuleProgram{Count: -1, Returning: -1}
+	count, err := view.RuleRewriter{CatalogOwner: &e.Catalog.Owner}.ExpandLocked(auth, stmt, b, nil, &program)
+	if err != nil {
+		return view.RuleProgram{}, err
+	}
+	program.Count = count
+	if tag := session.StatementTraits(stmt).ModifyingTag(); scope.Op.EffectiveReadOnly() && tag != "" && !temporaryDataTarget(auth, &b, stmt) {
+		return view.RuleProgram{}, sqlstate.New("25006", "cannot execute "+tag+" in a read-only transaction")
+	}
+	for i := range program.Commands {
+		command := &program.Commands[i]
+		if err := view.NormalizeRuleCTEsLocked(&e.Catalog.Owner, command.Auth, command.Syntax, &command.Binding); err != nil {
+			return view.RuleProgram{}, err
+		}
+	}
+	if err := view.CheckRowSecurityRuleProgram(scope.RowSecurity, auth.View, b, program); err != nil {
+		return view.RuleProgram{}, err
+	}
+	// Empty suppression has no executor. Nonempty actions retain caller ACL
+	// obligations, after every original/action row-security rewrite guard.
+	if len(program.Commands) != 0 {
+		if err := analyze.CheckBinding(auth, b, stmt); err != nil {
+			return view.RuleProgram{}, err
+		}
+	}
+	for i := range program.Commands {
+		command := &program.Commands[i]
+		if err := analyze.CheckBinding(ruleAuthorizationOf(command.Auth), command.Binding, command.Syntax); err != nil {
+			return view.RuleProgram{}, err
+		}
+	}
+	return program, nil
 }

@@ -605,78 +605,84 @@ func (s *StatementScope) executeSQLRoutineCommand(
 func (s *StatementScope) admitSQLRoutineCommand(d *catalog.Procedure, program *stored.RoutineProgram, index int) error {
 	e := s.Engine()
 	e.Mu.Lock()
+	action, auth, b, err := s.captureSQLRoutineCommandLocked(d, program, index)
+	var commands view.RuleProgram
+	if err == nil {
+		commands = view.RuleProgram{Commands: []view.RuleCommand{{Syntax: action.Syntax(), Binding: b, Auth: auth}}}
+		err = stored.VisitRuleModifiers(b, func(definition *plan.CTEDefinition, mutation *analyze.Binding) error {
+			commands.Commands = append(commands.Commands, view.RuleCommand{Syntax: definition.Statement, Binding: *mutation, Auth: auth})
+			return nil
+		})
+	}
+	var refs []ids.ObjectRef
+	if err == nil {
+		refs, err = e.AdmitRuleCommandsRelock(s, action.Syntax(), &commands)
+	}
+	if err == nil && len(commands.Commands) > 1 {
+		refs, err = s.admitSQLRoutineCTETargetsRelock(&commands, refs)
+	}
+	if err == nil && len(refs) != 0 {
+		_, err = s.AcquireDataViewsLocked(e, refs)
+	}
+	if err == nil {
+		s.installSQLRoutineCommandLocked(action, commands)
+	}
+	e.Mu.Unlock()
+	return err
+}
+
+// captureSQLRoutineCommandLocked checks that the frozen command still matches
+// the routine body, authorizes it and refreshes its binding and rule sources
+// against the current catalog.
+func (s *StatementScope) captureSQLRoutineCommandLocked(
+	d *catalog.Procedure,
+	program *stored.RoutineProgram,
+	index int,
+) (stored.RuleAction, AuthorizationView, analyze.Binding, error) {
 	if index < 0 || index >= program.Len() || index >= len(d.SQL.Statements) || program.Action(index).Syntax() != d.SQL.Statements[index] {
-		e.Mu.Unlock()
-		return fmt.Errorf("stuntgres: mismatched SQL-standard command capture")
+		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, fmt.Errorf("stuntgres: mismatched SQL-standard command capture")
 	}
 	auth, err := s.statementAuthorizationLocked(program.Action(index).Syntax())
 	if err != nil {
-		e.Mu.Unlock()
-		return err
+		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 	}
 	if err = program.ValidateAction(auth.Catalog, index); err != nil {
-		e.Mu.Unlock()
-		return err
+		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 	}
 	action := program.Action(index)
 	b := action.Binding()
 	if b.Relation != nil {
 		current, ok := auth.Catalog.Relation(b.Ref.Address)
 		if !ok {
-			e.Mu.Unlock()
-			return ids.ErrCatalogReplaced
+			return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, ids.ErrCatalogReplaced
 		}
 		b, err = stored.RefreshRuleBinding(auth.Catalog, b, current)
 		if err != nil {
-			e.Mu.Unlock()
-			return err
+			return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 		}
 		b.Storage = auth.StorageLocked(b.Ref.Address)
 	}
 	err = stored.ValidateRoutineCallIdentities(auth.Catalog, b)
 	if err != nil {
-		e.Mu.Unlock()
-		return err
+		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 	}
 	b, err = view.RefreshRuleSources(auth, b)
 	if err == nil {
 		b, err = view.RefreshRuleActionCTEs(auth, b)
 	}
 	if err != nil {
-		e.Mu.Unlock()
-		return err
+		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 	}
 	if err := s.routineReadOnlyEligibility(action.Syntax(), auth.Catalog, b.QuerySources, b.Query); err != nil {
-		e.Mu.Unlock()
-		return err
+		return stored.RuleAction{}, AuthorizationView{}, analyze.Binding{}, err
 	}
-	commands := view.RuleProgram{Commands: []view.RuleCommand{{Syntax: action.Syntax(), Binding: b, Auth: auth}}}
-	if err := stored.VisitRuleModifiers(b, func(definition *plan.CTEDefinition, mutation *analyze.Binding) error {
-		commands.Commands = append(commands.Commands, view.RuleCommand{Syntax: definition.Statement, Binding: *mutation, Auth: auth})
-		return nil
-	}); err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	refs, err := e.AdmitRuleCommandsRelock(s, action.Syntax(), &commands)
-	if err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	if len(commands.Commands) > 1 {
-		refs, err = s.admitSQLRoutineCTETargetsRelock(&commands, refs)
-		if err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-	}
-	if len(refs) != 0 {
-		if _, err = s.AcquireDataViewsLocked(e, refs); err != nil {
-			e.Mu.Unlock()
-			return err
-		}
-	}
-	b = commands.Commands[0].Binding
+	return action, auth, b, nil
+}
+
+// installSQLRoutineCommandLocked installs the admitted command's scratch (a
+// single command only) and its binding for the routine body.
+func (s *StatementScope) installSQLRoutineCommandLocked(action stored.RuleAction, commands view.RuleProgram) {
+	b := commands.Commands[0].Binding
 	if len(commands.Commands) == 1 {
 		physical := view.PhysicalBinding(b)
 		s.installRuleScratch(
@@ -691,8 +697,6 @@ func (s *StatementScope) admitSQLRoutineCommand(d *catalog.Procedure, program *s
 		)
 	}
 	s.sqlRoutine.binding = &b
-	e.Mu.Unlock()
-	return nil
 }
 
 // Query demand is selected before opening producers. Sort/aggregate semantics
