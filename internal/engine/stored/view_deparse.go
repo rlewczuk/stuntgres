@@ -807,70 +807,13 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 	}
 	currentOrderedSetDirect := parent.orderedSetDirect
-	operand := func(expr parser.Expr, parent DeparseParent) (string, error) {
-		parent.orderedSetDirect = parent.orderedSetDirect || currentOrderedSetDirect
-		childPath := path
-		childPath.Argument = 0
-		return v.ExpressionSQLAt(ctx, catalogView, expr, childPath, ordinal, parent)
-	}
-	child := func(expr parser.Expr) (string, error) { return operand(expr, DeparseParent{}) }
-	args := func(expressions []parser.Expr) (string, error) {
-		parts := make([]string, 0, len(expressions))
-		for _, expr := range expressions {
-			text, err := operand(expr, DeparseParent{functionArgument: true})
-			if err != nil {
-				return "", err
-			}
-			if text != "" {
-				parts = append(parts, text)
-			}
-		}
-		return strings.Join(parts, ", "), nil
-	}
-	selectedOperand := func(index int, expr parser.Expr, parent DeparseParent) (string, error) {
-		argumentPath := path
-		argumentPath.Argument = 0
-		argumentPath.Node = *ordinal
-		text, err := operand(expr, parent)
-		if err != nil {
-			return "", err
-		}
-		key := path
-		key.Argument = index + 1
-		usage, captured := v.castUsages[key]
-		if !captured {
-			return text, nil
-		}
-		if _, explicitCast := expr.(parser.CastExpr); explicitCast && !v.Presentation.Deparse {
-			// Replayed selected arguments already carry this formal annotation.
-			// Preserve different usages and conversions, but do not nest the same
-			// transport cast on every Dump/Restore cycle.
-			if written, captured := v.castUsages[argumentPath]; captured && written == usage {
-				return text, nil
-			}
-		}
-		if v.Presentation.Deparse {
-			r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
-			simple := false
-			switch expr.(type) {
-			case parser.ColumnExpr, parser.LiteralExpr, parser.TypedLiteralExpr:
-				simple = true
-			case parser.CastExpr:
-				simple = v.Presentation.Pretty && parent.functionArgument
-			case parser.FunctionExpr:
-				call := expr.(parser.FunctionExpr)
-				simple = len(call.Name.Parts) != 0 &&
-					(parser.ArrayTransformFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) ||
-						parser.ArraySearchFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) ||
-						parser.ArrayInspectFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text))
-			}
-			return r.cast(text, usage, simple)
-		}
-		declaration, err := regobj.TypeDeclaration(catalogView, usage)
-		if err != nil {
-			return "", err
-		}
-		return "CAST(" + text + " AS " + declaration + ")", nil
+	f := expressionSQLFrame{
+		v:                       v,
+		ctx:                     ctx,
+		catalogView:             catalogView,
+		path:                    path,
+		ordinal:                 ordinal,
+		currentOrderedSetDirect: currentOrderedSetDirect,
 	}
 	// Provider provenance is checked for every occurrence, but an unchanged
 	// builtin still owns its established SQL syntax and canonical presentation.
@@ -906,7 +849,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		parts := make([]string, len(call.Args))
 		for i, arg := range call.Args {
-			parts[i], err = selectedOperand(i, arg, DeparseParent{functionArgument: true})
+			parts[i], err = f.selectedOperand(i, arg, DeparseParent{functionArgument: true})
 			if err != nil {
 				return "", err
 			}
@@ -921,56 +864,20 @@ func (v *QueryRenderer) ExpressionSQLAt(
 	}
 	switch e := raw.(type) {
 	case parser.GroupingExpr:
-		text, err := args(e.Args)
+		text, err := f.args(e.Args)
 		if err != nil {
 			return "", err
 		}
 		return "GROUPING(" + text + ")", nil
 	case parser.StarExpr:
-		if _, scalar := v.columns[path]; scalar {
-			return v.columnSQL(ctx, catalogView, path)
-		}
-		captured, ok := v.composites[path]
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing frozen scalar star")
-		}
-		base, err := v.wholeRowSQL(captured, false)
-		if err != nil {
-			return "", err
-		}
-		if captured.Kind == analyze.CompositeWholeRow {
-			return base, nil
-		}
-		if captured.Kind != analyze.CompositeExpansion {
-			return "", fmt.Errorf("stuntgres: invalid frozen scalar star interpretation")
-		}
-		fields, err := v.frozenCompositeFields(ctx, catalogView, captured, base)
-		if err != nil {
-			return "", err
-		}
-		return v.quantifiedFieldsSQL(ctx, catalogView, path, fields)
+		return f.starExprSQL()
 	case parser.FieldExpr:
-		captured, ok := v.composites[path]
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing frozen field interpretation")
-		}
-		text, err := child(e.Base)
-		if err != nil {
-			return "", err
-		}
-		if captured.Kind == analyze.CompositeDotBuiltin {
-			return frozenDotBuiltinSQL(captured, text)
-		}
-		fields, err := v.frozenCompositeFields(ctx, catalogView, captured, text)
-		if err != nil {
-			return "", err
-		}
-		return v.quantifiedFieldsSQL(ctx, catalogView, path, fields)
+		return f.fieldExprSQL(e)
 	case parser.RowExpr:
 		parts := make([]string, len(e.Fields))
 		for i, field := range e.Fields {
 			var err error
-			parts[i], err = selectedOperand(i, field, DeparseParent{functionArgument: true})
+			parts[i], err = f.selectedOperand(i, field, DeparseParent{functionArgument: true})
 			if err != nil {
 				return "", err
 			}
@@ -981,11 +888,11 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return "(" + text + ")", nil
 	case parser.InListExpr:
-		left, err := operand(e.Left, DeparseParent{Precedence: 5})
+		left, err := f.operand(e.Left, DeparseParent{Precedence: 5})
 		if err != nil {
 			return "", err
 		}
-		items, err := args(e.Items)
+		items, err := f.args(e.Items)
 		if err != nil {
 			return "", err
 		}
@@ -995,78 +902,9 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return "(" + left + " " + op + " (" + items + "))", nil
 	case parser.ArrayComparisonExpr:
-		left, err := operand(e.Left, DeparseParent{Precedence: 5})
-		if err != nil {
-			return "", err
-		}
-		right, err := child(e.Right)
-		if err != nil {
-			return "", err
-		}
-		op := e.Name.Parts[len(e.Name.Parts)-1].Text
-		if len(e.Name.Parts) == 2 {
-			op = "OPERATOR(" + catalog.QuoteIdentifier(e.Name.Parts[0].Text) + "." + op + ")"
-		}
-		quantifier := "ANY"
-		if e.All {
-			quantifier = "ALL"
-		}
-		return "(" + left + " " + op + " " + quantifier + " (" + right + "))", nil
+		return f.arrayComparisonExprSQL(e)
 	case parser.SubqueryExpr:
-		left := ""
-		var err error
-		if e.Left != nil {
-			operand := e.Left
-			if row, ok := operand.(parser.RowExpr); v.Presentation.Rule && ok {
-				// SubLink test tuples are not ROW constructors, even when
-				// explicit ROW syntax originally supplied their fields.
-				row.Explicit = false
-				operand = row
-			}
-			left, err = child(operand)
-			if err != nil {
-				return "", err
-			}
-		}
-		previousPresentation := v.Presentation
-		v.Presentation = previousPresentation.nestedQueryPresentation(false)
-		query, err := v.SelectQuerySQL(ctx, catalogView, e.Query, v.queries[e.Query])
-		v.Presentation = previousPresentation
-		if err != nil {
-			return "", err
-		}
-		if v.Presentation.Rule {
-			operator := ""
-			if len(e.Operator.Parts) != 0 {
-				operator = e.Operator.Parts[len(e.Operator.Parts)-1].Text
-				if len(e.Operator.Parts) == 2 {
-					operator = "OPERATOR(" + catalog.QuoteIdentifier(e.Operator.Parts[0].Text) + "." + operator + ")"
-				}
-			}
-			return ruleSublinkSQL(e.Kind, operator, left, query, e.Negate), nil
-		}
-		if e.Kind == parser.SubqueryScalar {
-			return "(" + query + ")", nil
-		}
-		if e.Kind == parser.SubqueryArray {
-			return "ARRAY(" + query + ")", nil
-		}
-		if e.Kind == parser.SubqueryExists {
-			return "EXISTS (" + query + ")", nil
-		}
-		op := e.Operator.Parts[len(e.Operator.Parts)-1].Text
-		if len(e.Operator.Parts) == 2 {
-			op = "OPERATOR(" + catalog.QuoteIdentifier(e.Operator.Parts[0].Text) + "." + op + ")"
-		}
-		quantifier := "ANY"
-		if e.Kind == parser.SubqueryAll {
-			quantifier = "ALL"
-		}
-		text := "(" + left + " " + op + " " + quantifier + " (" + query + "))"
-		if e.Negate {
-			text = "(NOT " + text + ")"
-		}
-		return text, nil
+		return f.subqueryExprSQL(e)
 	case parser.IdentityExpr:
 		if v.Presentation.Policy {
 			return strings.ToUpper(e.Name), nil
@@ -1082,23 +920,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return name, nil
 	case parser.LiteralExpr:
-		if ref, ok := v.sequenceRefs[e.Value.Pos.Offset]; ok {
-			d, exists := catalogView.Relation(ref.Address)
-			if !exists {
-				return "'" + strconv.FormatUint(uint64(ref.Address.ObjectID), 10) + "'", nil
-			}
-			name := catalog.QuoteIdentifier(catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
-			return sqltype.QuoteLiteral(name), nil
-		}
-		if (path.Clause == analyze.ViewGroupLiteral ||
-			path.Clause == analyze.ViewOrderLiteral ||
-			path.Clause == analyze.ViewDistinctOnLiteral ||
-			path.Clause == analyze.ViewValuesOrderLiteral) &&
-			path.Node == 0 &&
-			e.Value.Kind == parser.IntegerValue {
-			return strconv.FormatInt(e.Value.Integer, 10), nil
-		}
-		return "", fmt.Errorf("stuntgres: missing analyzed view literal")
+		return f.literalExprSQL(e)
 	case parser.ParameterExpr:
 		if e.Number <= 0 || e.Number > len(v.routineInputs) {
 			return "", fmt.Errorf("stuntgres: invalid frozen routine parameter")
@@ -1120,20 +942,20 @@ func (v *QueryRenderer) ExpressionSQLAt(
 	case parser.TypedLiteralExpr:
 		return "", fmt.Errorf("stuntgres: missing analyzed typed view literal")
 	case parser.TimeZoneExpr:
-		value, err := child(e.Value)
+		value, err := f.child(e.Value)
 		if err != nil {
 			return "", err
 		}
 		if e.Local {
 			return "((" + value + ") AT LOCAL)", nil
 		}
-		zone, err := child(e.Zone)
+		zone, err := f.child(e.Zone)
 		if err != nil {
 			return "", err
 		}
 		return "((" + value + ") AT TIME ZONE (" + zone + "))", nil
 	case parser.CollateExpr:
-		text, err := child(e.Child)
+		text, err := f.child(e.Child)
 		if err != nil {
 			return "", err
 		}
@@ -1147,323 +969,13 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return "(" + text + " COLLATE " + name + ")", nil
 	case parser.CastExpr:
-		literalPath := path
-		literalPath.Node = *ordinal
-		text, err := operand(e.Child, DeparseParent{orderedSetDirect: parent.orderedSetDirect})
-		if err != nil {
-			return "", err
-		}
-		if marker, target := v.capturedUnknownLiteralCast(path); marker != nil {
-			if marker.CastTarget(e) != target || v.castUsages[path] != target.Usage() {
-				return "", fmt.Errorf("stuntgres: mismatched frozen unknown cast source")
-			}
-			return text, nil
-		}
-		if rawLiteral, ok := e.Child.(parser.LiteralExpr); ok && (rawLiteral.Value.Kind == parser.NullValue || rawLiteral.Value.Kind == parser.StringValue) {
-			if literal, ok := v.literals[literalPath]; ok && literal.UnknownInput != nil && literal.UnknownInput.MatchesCast(e) {
-				if err := literal.UnknownInput.Validate(literal.Usage, literal.Value); err != nil {
-					return "", err
-				}
-				return text, nil
-			}
-			if literal, ok := v.literals[literalPath]; ok && sqltype.IsSnapshot(literal.ResultUsage().Type.ID()) {
-				return text, nil
-			}
-			if literal, ok := v.literals[literalPath]; ok &&
-				(sqltype.IsOperatorAlias(literal.ResultUsage().Type.ID()) ||
-					sqltype.IsRegTS(literal.ResultUsage().Type.ID()) ||
-					sqltype.IsTransactionIdentifier(literal.ResultUsage().Type.ID()) ||
-					literal.ResultUsage().Type.ID() == sqltype.Oid ||
-					literal.ResultUsage().Type.ID() == sqltype.Name ||
-					literal.ResultUsage().Type.ID() == sqltype.Money ||
-					(literal.ResultUsage().Type.ID() == sqltype.Regtype || sqltype.IsRegObjectAlias(literal.ResultUsage().Type.ID())) &&
-						rawLiteral.Value.Kind == parser.StringValue) {
-				// Operator and text-search aliases own their NULL/string casts.
-				// REGTYPE and collation/namespace aliases need the source cast for NULL.
-				return text, nil
-			}
-		}
-		usage, ok := v.castUsages[path]
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing analyzed view cast usage")
-		}
-		if usage.Type != nil && usage.Type.ID() != sqltype.Unknown && expr.TransparentUnknownTarget(usage.Type) {
-			next := path
-			next.Node++
-			if incoming, ok := v.castUsages[next]; ok && expr.TransparentUnknownTarget(incoming.Type) && v.validCapturedCastUsage(catalogView, path, usage) {
-				return text, nil
-			}
-		}
-		if usage.Type != nil && usage.Type.ID() == sqltype.Unknown {
-			declaration, err := regobj.UnknownInputDeclaration(catalogView, nil, usage)
-			if err != nil {
-				return "", err
-			}
-			return "CAST(" + text + " AS " + declaration + ")", nil
-		}
-		if v.Presentation.Deparse {
-			switch e.Child.(type) {
-			case parser.LiteralExpr, parser.TypedLiteralExpr:
-				if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage && !pgLiteralSimple(literal, text) {
-					// The captured constant already owns this exact annotation.
-					// Keep outer casts and conversions to different usages.
-					return text, nil
-				}
-			}
-		}
-		if !v.Presentation.Deparse &&
-			(usage.Type.BaseType().ID() == sqltype.Path ||
-				usage.Type.BaseType().ID() == sqltype.Point ||
-				usage.Type.BaseType().ID() == sqltype.Line ||
-				usage.Type.BaseType().ID() == sqltype.Lseg ||
-				usage.Type.BaseType().ID() == sqltype.Polygon ||
-				usage.Type.BaseType().ID() == sqltype.Box ||
-				usage.Type.BaseType().ID() == sqltype.Circle) {
-			switch e.Child.(type) {
-			case parser.LiteralExpr, parser.TypedLiteralExpr:
-				if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage {
-					// Captured geometric literals already own this leaf's annotation,
-					// including a domain's own cast. Preserve all outer casts,
-					// conversions and different domain/typmod usages.
-					return text, nil
-				}
-			}
-		}
-		if !v.Presentation.Deparse &&
-			!usage.Type.IsDomain() &&
-			(usage.Type.IsArray() ||
-				usage.Type.IsEnum() ||
-				usage.Type.IsComposite() ||
-				usage.Type.IsCube() ||
-				usage.Type.IsHstore() ||
-				usage.Type.IsLtree() ||
-				usage.Type.IsLquery() ||
-				usage.Type.IsLtxtquery() ||
-				usage.Type.IsISN() ||
-				usage.Type.ID() == sqltype.Macaddr ||
-				usage.Type.ID() == sqltype.Macaddr8 ||
-				usage.Type.ID() == sqltype.JSON ||
-				usage.Type.ID() == sqltype.JSONB ||
-				usage.Type.ID() == sqltype.JSONPath ||
-				usage.Type.ID() == sqltype.PgLSN ||
-				sqltype.IsFTS(usage.Type.ID())) {
-			switch e.Child.(type) {
-			case parser.LiteralExpr, parser.TypedLiteralExpr:
-				if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage {
-					// These captured typed datums already own their exact leaf cast.
-					// Elide only this exact leaf annotation, not outer casts,
-					// domain checks, typmod changes or actual conversions.
-					return text, nil
-				}
-			}
-		}
-		if parent.orderedSetDirect && (usage.Type.IsArray() || usage.Type.IsEnum()) {
-			if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage {
-				// Like retained registry-array constants, this captured datum
-				// already renders its exact owning typed annotation. Elide only
-				// that duplicated leaf annotation; outer casts, conversions and
-				// domain annotations remain in the original cast chain.
-				return text, nil
-			}
-		}
-		if !v.Presentation.Deparse &&
-			(usage.Type.IsArray() || usage.Type.IsDomain()) &&
-			(usage.Type.ContainsRegclass() || usage.Type.ContainsRegrole() || usage.Type.ContainsRegObject()) {
-			if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage {
-				// The captured datum already supplies its exact owning typed cast.
-				// Rewrapping it would add another source cast on every replay.
-				return text, nil
-			}
-		}
-		if usage.Type.ContainsACLItem() {
-			if literal, captured := v.literals[literalPath]; captured && literal.ResultUsage() == usage &&
-				(v.Presentation.Deparse || !literal.Value.IsNull() || usage.Type.IsArray() || usage.Type.IsDomain() || usage.Type.IsComposite()) {
-				// Public typed constants already own their annotation, including
-				// NULL. Replay scalar NULL is untyped and retains its source cast.
-				return text, nil
-			}
-		}
-		if v.Presentation.Deparse {
-			r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
-			_, simpleColumn := e.Child.(parser.ColumnExpr)
-			literal, capturedLiteral := v.literals[literalPath]
-			simpleLiteral := capturedLiteral && pgLiteralSimple(literal, text)
-			_, castChild := e.Child.(parser.CastExpr)
-			nestedCast := castChild || capturedLiteral && !simpleLiteral
-			simpleSleepCall := false
-			if call, ok := e.Child.(parser.FunctionExpr); ok {
-				name := call.Name.Parts[len(call.Name.Parts)-1].Text
-				simpleSleepCall = name == "pg_sleep" ||
-					name == "pg_sleep_for" ||
-					name == "pg_sleep_until" ||
-					parser.ArrayTransformFunctionName(name) ||
-					parser.ArraySearchFunctionName(name) ||
-					parser.ArrayInspectFunctionName(name)
-			}
-			return r.cast(text, usage, simpleColumn || simpleLiteral || simpleSleepCall || v.Presentation.Pretty && parent.functionArgument && nestedCast)
-		}
-		declaration, err := regobj.TypeDeclaration(catalogView, usage)
-		if err != nil {
-			return "", err
-		}
-		if _, constructor := e.Child.(parser.ArrayExpr); constructor {
-			return text + "::" + declaration, nil
-		}
-		return "CAST(" + text + " AS " + declaration + ")", nil
+		return f.castExprSQL(e, parent)
 	case parser.OperatorExpr:
-		if ref, selected := v.operatorRefs[path]; selected {
-			d, ok := catalogView.Operator(ref.Address)
-			if !ok {
-				return "", fmt.Errorf("stuntgres: missing frozen selected operator")
-			}
-			ns := catalogView.Get(d.Namespace()).Name()
-			e.Name = parser.ObjectName{Parts: []parser.Identifier{{Text: ns}, {Text: d.Name()}}}
-		}
-		spelling := e.Name.Parts[len(e.Name.Parts)-1].Text
-		op := spelling
-		if len(e.Name.Parts) == 2 {
-			op = "OPERATOR(" + catalog.QuoteIdentifier(e.Name.Parts[0].Text) + "." + op + ")"
-		} else if op == "^@" {
-			op = "OPERATOR(pg_catalog.^@)"
-		} else if e.SQLSimilar && !v.Presentation.Deparse {
-			op = "SIMILAR TO"
-			if spelling == "!~" {
-				op = "NOT SIMILAR TO"
-			}
-		}
-		precedence := 4
-		if e.SQLSimilar || pgOperatorPriority(spelling) != 0 || len(e.Args) == 1 {
-			precedence = 5
-		}
-		leftParent := DeparseParent{Precedence: precedence, Operator: spelling}
-		if precedence == 4 {
-			// Comparisons are nonassociative; predicate-valued operands retain
-			// their grouping rather than becoming an unsupported comparison chain.
-			leftParent = DeparseParent{Precedence: 5}
-		}
-		if len(e.Name.Parts) == 2 {
-			// OPERATOR(schema.op) has generic SQL precedence, even for a
-			// familiar arithmetic spelling. Keep operand groups conservatively.
-			leftParent = DeparseParent{Precedence: 5}
-		}
-		leftParent.unary = len(e.Args) == 1
-		// The parser retains row comparisons with scalar subqueries as an
-		// operator over a tuple and a subquery, not as SubqueryExpr.Left.
-		// PostgreSQL displays that test tuple without ROW and retains the
-		// enclosing sublink parentheses even in reduced-parenthesis mode.
-		rowSublink := false
-		if v.Presentation.Rule && len(e.Args) == 2 {
-			_, row := e.Args[0].(parser.RowExpr)
-			query, subquery := e.Args[1].(parser.SubqueryExpr)
-			rowSublink = row && subquery && (query.Kind == parser.SubqueryScalar || query.Kind == parser.SubqueryRow)
-		}
-		operatorOperand := func(index int, parent DeparseParent) (string, error) {
-			if rowSublink && index == 0 {
-				row := e.Args[0].(parser.RowExpr)
-				row.Explicit = false
-				return operand(row, parent)
-			}
-			if analyze.ArrayMembershipName(spelling) || spelling == "||" {
-				return selectedOperand(index, e.Args[index], parent)
-			}
-			return operand(e.Args[index], parent)
-		}
-		left, err := operatorOperand(0, leftParent)
-		if err != nil {
-			return "", err
-		}
-		if len(e.Args) == 1 {
-			text := op + " " + left
-			if !v.Presentation.Pretty || OperatorGrouped(spelling, false, parent) {
-				text = "(" + text + ")"
-			}
-			return text, nil
-		}
-		rightParent := leftParent
-		rightParent.Right = true
-		right, err := operatorOperand(1, rightParent)
-		if err != nil {
-			return "", err
-		}
-		text := left + " " + op + " " + right
-		grouped := rowSublink || !v.Presentation.Pretty || parent.Precedence > precedence
-		if v.Presentation.Pretty && precedence == 5 {
-			grouped = OperatorGrouped(spelling, true, parent)
-		}
-		if v.Presentation.Pretty && len(e.Name.Parts) == 2 && parent.Precedence != 0 {
-			grouped = true
-		}
-		if grouped {
-			text = "(" + text + ")"
-		}
-		return text, nil
+		return f.operatorExprSQL(e, parent)
 	case parser.LogicalExpr:
-		op, precedence := "AND", 2
-		if e.Op == parser.LogicalOr {
-			op, precedence = "OR", 1
-		} else if e.Op == parser.LogicalNot {
-			op, precedence = "NOT", 3
-		}
-		left, err := operand(e.Left, DeparseParent{Precedence: precedence, Operator: op})
-		if err != nil {
-			return "", err
-		}
-		text := op + " " + left
-		if e.Op != parser.LogicalNot {
-			right, err := operand(e.Right, DeparseParent{Precedence: precedence, Operator: op, Right: true})
-			if err != nil {
-				return "", err
-			}
-			text = left + " " + op + " " + right
-		}
-		if !v.Presentation.Pretty || parent.Precedence > precedence || e.Op == parser.LogicalNot && parent.Operator == "NOT" {
-			text = "(" + text + ")"
-		}
-		return text, nil
+		return f.logicalExprSQL(e, parent)
 	case parser.PredicateExpr:
-		// DISTINCT from a bare NULL lowers to NullTestExpr. Capture retains
-		// only its non-NULL operand, so the syntax-owned NULL consumes no
-		// bound occurrence ordinal (including the NULL-on-left spelling).
-		nullOperand := func(raw parser.Expr) bool {
-			literal, ok := raw.(parser.LiteralExpr)
-			return ok && literal.Value.Kind == parser.NullValue
-		}
-		distinctNull := (e.Kind == parser.IsDistinct || e.Kind == parser.IsNotDistinct) && (nullOperand(e.Left) || nullOperand(e.Right))
-		left := "NULL"
-		var err error
-		if !distinctNull || !nullOperand(e.Left) {
-			left, err = operand(e.Left, DeparseParent{Precedence: 5})
-			if err != nil {
-				return "", err
-			}
-		}
-		operators := []string{
-			"IS NULL",
-			"IS NOT NULL",
-			"IS TRUE",
-			"IS NOT TRUE",
-			"IS FALSE",
-			"IS NOT FALSE",
-			"IS UNKNOWN",
-			"IS NOT UNKNOWN",
-			"IS DISTINCT FROM",
-			"IS NOT DISTINCT FROM",
-		}
-		text := left + " " + operators[e.Kind]
-		if e.Right != nil {
-			right := "NULL"
-			if !distinctNull || !nullOperand(e.Right) {
-				right, err = operand(e.Right, DeparseParent{Precedence: 5})
-				if err != nil {
-					return "", err
-				}
-			}
-			text += " " + right
-		}
-		if !v.Presentation.Pretty || parent.Precedence > 4 {
-			text = "(" + text + ")"
-		}
-		return text, nil
+		return f.predicateExprSQL(e, parent)
 	case parser.XMLConstructExpr:
 		captured, err := v.capturedXML(path, e)
 		if err != nil {
@@ -1471,7 +983,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		texts := make([]string, 0, len(e.Named)+len(e.Args)+1)
 		for _, operand := range e.Children() {
-			text, err := child(operand)
+			text, err := f.child(operand)
 			if err != nil {
 				return "", err
 			}
@@ -1479,7 +991,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return xmlConstructRecipe(e, texts, captured)
 	case parser.XMLDocumentPredicateExpr:
-		text, err := child(e.Child)
+		text, err := f.child(e.Child)
 		if err != nil {
 			return "", err
 		}
@@ -1489,7 +1001,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return "(" + text + suffix, nil
 	case parser.XMLParseExpr:
-		text, err := child(e.Child)
+		text, err := f.child(e.Child)
 		if err != nil {
 			return "", err
 		}
@@ -1503,778 +1015,1420 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return "XMLPARSE(" + mode + " " + text + suffix, nil
 	case parser.XMLSerializeExpr:
-		text, err := child(e.Child)
-		if err != nil {
-			return "", err
-		}
-		usage, ok := v.castUsages[path]
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing XMLSERIALIZE target usage")
-		}
-		declaration, err := regobj.TypeDeclaration(catalogView, usage)
-		if err != nil {
-			return "", err
-		}
-		mode := "CONTENT"
-		if e.Document {
-			mode = "DOCUMENT"
-		}
-		suffix := ")"
-		if e.Indent != "" {
-			suffix = " " + strings.ToUpper(e.Indent) + ")"
-		}
-		return "XMLSERIALIZE(" + mode + " " + text + " AS " + declaration + suffix, nil
+		return f.xmlSerializeExprSQL(e)
 	case parser.JSONPredicateExpr:
-		text, err := child(e.Child)
+		text, err := f.child(e.Child)
 		if err != nil {
 			return "", err
 		}
 		return jsonPredicateRecipe(text, string(e.Kind), e.Unique, e.Not), nil
 	case parser.SQLJSONQueryExpr:
-		children := e.Children()
-		parts := make([]string, len(children))
-		for i, arg := range children {
-			text, err := child(arg)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = text
-		}
-		declaration := ""
-		if e.Returning != nil {
-			usage, ok := v.castUsages[path]
-			if !ok {
-				return "", fmt.Errorf("stuntgres: missing SQL/JSON query returning usage")
-			}
-			var err error
-			declaration, err = regobj.TypeDeclaration(catalogView, usage)
-			if err != nil {
-				return "", err
-			}
-		}
-		return templateSQL(functions.SQLJSONQueryPieces(e), parts, declaration, func(piece expr.Piece) (string, error) {
-			if piece.Identifier {
-				return catalog.Identifier(piece.Text), nil
-			}
-			return rawSyntaxWord(piece)
-		})
+		return f.sqlJSONQueryExprSQL(e)
 	case parser.SQLJSONExpr:
-		parts := make([]string, len(e.Args))
-		for i, arg := range e.Args {
-			text, err := child(arg)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = text
-		}
-		if e.Query != nil {
-			query, err := v.SelectQuerySQL(ctx, catalogView, e.Query, v.queries[e.Query])
-			if err != nil {
-				return "", err
-			}
-			parts = []string{query}
-		}
-		declaration := ""
-		if e.Returning != nil {
-			usage, ok := v.castUsages[path]
-			if !ok {
-				return "", fmt.Errorf("stuntgres: missing SQL/JSON returning usage")
-			}
-			var err error
-			declaration, err = regobj.TypeDeclaration(catalogView, usage)
-			if err != nil {
-				return "", err
-			}
-		}
-		return templateSQL(functions.SQLJSONPieces(e, len(parts)), parts, declaration, rawSyntaxWord)
+		return f.sqlJSONExprSQL(e)
 	case parser.AggregateExpr:
-		name := e.Name
-		// Ordinary aggregate/window calls name routines; SQL/JSON aggregate
-		// forms are grammar syntax, not identifiers. Replay keeps its existing
-		// unqualified-call spelling independently of display settings.
-		if v.Presentation.Deparse && e.JSON == nil {
-			name = v.Presentation.identifier(e.Name)
-		}
-		if e.Schema != nil {
-			name = catalog.QuoteIdentifier(e.Schema.Text) + "." + catalog.QuoteIdentifier(e.Name)
-		}
-		if e.StoredProviderRoutine {
-			procedure, err := v.ProviderRecipeProcedure(catalogView, path, e)
-			if err != nil {
-				return "", err
-			}
-			// SQL/JSON constructors retain their grammar independently of the
-			// checked implementation's mutable name. Ordinary aggregate calls
-			// still follow the current qualified callable name.
-			if e.JSON == nil &&
-				(procedure.Builtin == nil ||
-					procedure.Name() != procedure.Builtin.Identity.Name ||
-					procedure.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
-					e.Name != e.StoredProviderSymbol ||
-					e.Schema != nil && e.Schema.Text != "pg_catalog") {
-				name, err = v.providerProcedureName(catalogView, procedure)
-				if err != nil {
-					return "", err
-				}
-			}
-		} else if e.StoredAggregate {
-			var err error
-			name, err = v.aggregateRecipeName(catalogView, path, e)
-			if err != nil {
-				return "", err
-			}
-		}
-		if e.JSON != nil && v.Presentation.Deparse {
-			switch e.Name {
-			case "json_arrayagg":
-				name = "JSON_ARRAYAGG"
-			case "json_objectagg":
-				name = "JSON_OBJECTAGG"
-			}
-		}
-		var text string
-		var err error
-		if e.Star {
-			text = "*"
-		} else {
-			if e.Name == "json_objectagg" && e.JSON != nil {
-				key, keyErr := operand(e.Args[0], DeparseParent{functionArgument: true})
-				if keyErr != nil {
-					return "", keyErr
-				}
-				value, valueErr := operand(e.Args[1], DeparseParent{functionArgument: true})
-				if valueErr != nil {
-					return "", valueErr
-				}
-				if v.Presentation.Deparse {
-					text = key + " : " + value
-				} else {
-					text = "(" + key + ") VALUE " + value
-				}
-			} else if e.Within {
-				for i, arg := range e.Args {
-					part, failure := operand(arg, DeparseParent{functionArgument: true, orderedSetDirect: true})
-					if failure != nil {
-						return "", failure
-					}
-					if i > 0 {
-						text += ", "
-					}
-					text += part
-				}
-			} else {
-				text, err = args(e.Args)
-			}
-			if err != nil {
-				return "", err
-			}
-			if e.Distinct {
-				text = "DISTINCT " + text
-			}
-		}
-		if e.JSON != nil {
-			text += functions.JSONFormatSQL(e.JSON.Input)
-		}
-		if len(e.Order) > 0 {
-			if e.Within {
-				text += ") WITHIN GROUP ("
-			}
-			text += " ORDER BY "
-			for i, key := range e.Order {
-				if i > 0 {
-					text += ", "
-				}
-				part, err := child(key.Expr)
-				if err != nil {
-					return "", err
-				}
-				text += part
-				if key.Desc {
-					text += " DESC"
-				} else if e.JSON == nil || !v.Presentation.Deparse {
-					text += " ASC"
-				}
-				if key.Nulls == parser.NullsFirst {
-					text += " NULLS FIRST"
-				} else if key.Nulls == parser.NullsLast {
-					text += " NULLS LAST"
-				}
-			}
-		}
-		if e.JSON != nil {
-			emitNullPolicy := e.JSON.NullPos.Character > 0
-			if v.Presentation.Deparse {
-				emitNullPolicy = e.Name == "json_arrayagg" && !e.JSON.Absent || e.Name == "json_objectagg" && e.JSON.Absent
-			}
-			if emitNullPolicy {
-				if e.JSON.Absent {
-					text += " ABSENT ON NULL"
-				} else {
-					text += " NULL ON NULL"
-				}
-			}
-			if e.JSON.UniquePos.Character > 0 && (!v.Presentation.Deparse || e.JSON.Unique) {
-				if e.JSON.Unique {
-					text += " WITH UNIQUE KEYS"
-				} else {
-					text += " WITHOUT UNIQUE KEYS"
-				}
-			}
-			if e.JSON.Returning != nil {
-				usage, ok := v.castUsages[path]
-				if !ok {
-					return "", fmt.Errorf("stuntgres: missing SQL/JSON returning usage")
-				}
-				var declaration string
-				if v.Presentation.Deparse {
-					r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty, Output: v.Presentation.Output}
-					declaration, err = r.typeSQL(usage)
-				} else {
-					declaration, err = regobj.TypeDeclaration(catalogView, usage)
-				}
-				if err != nil {
-					return "", err
-				}
-				text += " RETURNING " + declaration
-				if !v.Presentation.Deparse {
-					text += functions.JSONFormatSQL(e.JSON.Output)
-				}
-			}
-		}
-		text = name + "(" + text + ")"
-		if e.Filter != nil {
-			filter, err := child(e.Filter)
-			if err != nil {
-				return "", err
-			}
-			text += " FILTER (WHERE " + filter + ")"
-		}
-		if e.Window != nil {
-			spec, err := windowSpecSQL(*e.Window, child, v.Presentation)
-			if err != nil {
-				return "", err
-			}
-			if e.Window.Bare {
-				text += " OVER " + spec
-			} else {
-				text += " OVER (" + spec + ")"
-			}
-		}
-		return text, nil
+		return f.aggregateExprSQL(e)
 	case parser.ConditionalExpr:
-		text, err := args(e.Args)
+		text, err := f.args(e.Args)
 		return e.Kind.String() + "(" + text + ")", err
 	case parser.CaseExpr:
-		text := "CASE"
-		separator, ending := " ", " END"
-		if v.Presentation.Deparse {
-			// Match the existing PG CASE layout without losing the frozen AST
-			// of undemanded extraction branches.
-			text, separator, ending = "    CASE", "\n            ", "\n        END"
-		}
-		if e.Test != nil {
-			part, err := child(e.Test)
-			if err != nil {
-				return "", err
-			}
-			text += " " + part
-		}
-		for _, arm := range e.Arms {
-			condition, err := child(arm.Condition)
-			if err != nil {
-				return "", err
-			}
-			result, err := child(arm.Result)
-			if err != nil {
-				return "", err
-			}
-			text += separator + "WHEN " + condition + " THEN " + result
-		}
-		if e.Else != nil {
-			part, err := child(e.Else)
-			if err != nil {
-				return "", err
-			}
-			text += separator + "ELSE " + part
-		}
-		return text + ending, nil
+		return f.caseExprSQL(e)
 	case parser.FunctionExpr:
-		if captured, projected := v.composites[path]; projected {
-			if captured.Kind != analyze.CompositeSelection || len(e.Args) != 1 {
-				return "", fmt.Errorf("stuntgres: invalid frozen functional projection")
-			}
-			base, err := child(e.Args[0])
-			if err != nil {
-				return "", err
-			}
-			fields, err := v.frozenCompositeFields(ctx, catalogView, captured, base)
-			if err != nil {
-				return "", err
-			}
-			return fields[0], nil
-		}
-		name := e.Name.Parts[len(e.Name.Parts)-1].Text
-		if member, selected := functions.UUIDOsspLookup(name); selected && member.Signature != "" {
-			// Captured arguments retain lexical order. Preserve formal labels
-			// instead of replaying a reordered named call as positional input.
-			// Rendering operands in that same order also preserves capture ordinals.
-			parts := make([]string, len(e.Args))
-			identifier := catalog.QuoteIdentifier
-			if v.Presentation.Deparse {
-				identifier = v.Presentation.identifier
-			}
-			for i, arg := range e.Args {
-				text, err := operand(arg, DeparseParent{functionArgument: true})
-				if err != nil {
-					return "", err
-				}
-				if i < len(e.ArgNames) && e.ArgNames[i].Text != "" {
-					text = identifier(e.ArgNames[i].Text) + " => " + text
-				}
-				parts[i] = text
-			}
-			return catalog.ObjectNameText(e.Name) + "(" + strings.Join(parts, ", ") + ")", nil
-		}
-		if tablefuncCrosstabRecipe(e) {
-			qualified, err := v.tablefuncCrosstabRecipeName(catalogView, path)
-			if err != nil {
-				return "", err
-			}
-			text, err := args(e.Args)
-			return qualified + "(" + text + ")", err
-		}
-		if name == "pgrowlocks" {
-			qualified, err := v.pgrowlocksRecipeName(catalogView, path)
-			if err != nil {
-				return "", err
-			}
-			text, err := args(e.Args)
-			return qualified + "(" + text + ")", err
-		}
-		if pgStatStatementsRecipe(e) {
-			qualified, err := v.pgStatStatementsRecipeName(catalogView, path)
-			if err != nil {
-				return "", err
-			}
-			text, err := args(e.Args)
-			return qualified + "(" + text + ")", err
-		}
-		if name == "generate_subscripts" && !v.Presentation.Deparse {
-			parts := make([]string, len(e.Args))
-			for i, arg := range e.Args {
-				var text string
-				var err error
-				if i == 0 {
-					argumentPath := path
-					argumentPath.Argument = 0
-					text, err = v.subscriptsArraySQLAt(ctx, catalogView, arg, argumentPath, ordinal)
-				} else {
-					text, err = operand(arg, DeparseParent{functionArgument: true})
-				}
-				if err != nil {
-					return "", err
-				}
-				parts[i] = text
-			}
-			return "pg_catalog.generate_subscripts(" + strings.Join(parts, ", ") + ")", nil
-		}
-		if name == "parse_ident" || parser.ArrayTransformFunctionName(name) || parser.ArraySearchFunctionName(name) || parser.ArrayInspectFunctionName(name) {
-			parts := make([]string, len(e.Args))
-			for i, arg := range e.Args {
-				text, err := selectedOperand(i, arg, DeparseParent{functionArgument: true})
-				if err != nil {
-					return "", err
-				}
-				if len(e.ArgNames) != 0 && e.ArgNames[i].Text != "" {
-					text = catalog.QuoteIdentifier(e.ArgNames[i].Text) + " => " + text
-				}
-				parts[i] = text
-			}
-			functionName := "pg_catalog." + name
-			if v.Presentation.Deparse {
-				functionName = v.Presentation.identifier(name)
-			}
-			return functionName + "(" + strings.Join(parts, ", ") + ")", nil
-		}
-		if e.Syntax == parser.SimilarEscapeFunctionSyntax {
-			if len(e.Args) < 1 || len(e.Args) > 2 {
-				return "", fmt.Errorf("stuntgres: invalid stored SIMILAR normalizer arity")
-			}
-			pattern, err := child(e.Args[0])
-			if err != nil {
-				return "", err
-			}
-			if v.Presentation.Deparse {
-				if len(e.Args) == 1 {
-					return "similar_to_escape(" + pattern + ")", nil
-				}
-				escape, err := child(e.Args[1])
-				if err != nil {
-					return "", err
-				}
-				return "similar_to_escape(" + pattern + ", " + escape + ")", nil
-			}
-			if len(e.Args) == 1 {
-				return pattern, nil
-			}
-			escape, err := child(e.Args[1])
-			if err != nil {
-				return "", err
-			}
-			return pattern + " ESCAPE " + escape, nil
-		}
-		if v.similarSubstrings[path] {
-			if name != "substring" || len(e.Args) != 3 {
-				return "", fmt.Errorf("stuntgres: invalid stored SIMILAR substring occurrence")
-			}
-			source, err := child(e.Args[0])
-			if err != nil {
-				return "", err
-			}
-			pattern, err := child(e.Args[1])
-			if err != nil {
-				return "", err
-			}
-			escape, err := child(e.Args[2])
-			if err != nil {
-				return "", err
-			}
-			if e.Syntax == parser.SQLFunctionSyntax {
-				return "SUBSTRING(" + source + " SIMILAR " + pattern + " ESCAPE " + escape + ")", nil
-			}
-			functionName := `pg_catalog."substring"`
-			if v.Presentation.Deparse {
-				functionName = `"substring"`
-			}
-			return functionName + "(" + source + ", " + pattern + ", " + escape + ")", nil
-		}
-		if v.posixSubstrings[path] {
-			if name != "substring" || len(e.Args) != 2 {
-				return "", fmt.Errorf("stuntgres: invalid stored POSIX substring occurrence")
-			}
-			source, err := child(e.Args[0])
-			if err != nil {
-				return "", err
-			}
-			pattern, err := child(e.Args[1])
-			if err != nil {
-				return "", err
-			}
-			if e.Syntax == parser.SQLFunctionSyntax && !v.Presentation.Deparse {
-				return "SUBSTRING(" + source + " FROM " + pattern + ")", nil
-			}
-			functionName := `pg_catalog."substring"`
-			if v.Presentation.Deparse {
-				functionName = `"substring"`
-			}
-			return functionName + "(" + source + ", " + pattern + ")", nil
-		}
-		if name == "overlaps" {
-			ordinary := "pg_catalog.overlaps"
-			if v.Presentation.Deparse {
-				ordinary = catalog.QuoteIdentifier(name)
-			}
-			return RenderOverlapsCall(e.Syntax, e.Args, ordinary, func(_ int, arg parser.Expr) (string, error) { return child(arg) })
-		}
-		if parser.IdentityFunctionName(name) && len(e.Args) == 0 {
-			// A bound identity call is a pg_catalog builtin. In particular,
-			// decoded quoted keyword names cannot be replayed unqualified.
-			return "pg_catalog." + name + "()", nil
-		}
-		if functions.VersionInformationKindForName(name) != 0 && len(e.Args) == 0 {
-			if v.Presentation.Deparse {
-				return name + "()", nil
-			}
-			return "pg_catalog." + name + "()", nil
-		}
-		if functions.TransactionTimeKindForName(name) != 0 && len(e.Args) == 0 {
-			if v.Presentation.Deparse {
-				return name + "()", nil
-			}
-			return "pg_catalog." + name + "()", nil
-		}
-		if e.StringSyntax == parser.TrimStringSyntax {
-			if len(e.Args) < 1 || len(e.Args) > 2 {
-				return "", fmt.Errorf("stuntgres: invalid stored TRIM arity")
-			}
-			source, err := child(e.Args[0])
-			if err != nil {
-				return "", err
-			}
-			set := ""
-			if len(e.Args) == 2 {
-				set, err = child(e.Args[1])
-				if err != nil {
-					return "", err
-				}
-			}
-			pieces, err := functions.TrimPieces(name, len(e.Args))
-			if err != nil {
-				return "", err
-			}
-			return templateSQL(pieces, []string{source, set}, "", rawSyntaxWord)
-		}
-		if e.Syntax == parser.SQLFunctionSyntax && name == "extract" {
-			if len(e.Args) != 2 {
-				return "", fmt.Errorf("stuntgres: invalid stored EXTRACT arity")
-			}
-			field, err := child(e.Args[0])
-			if err != nil {
-				return "", err
-			}
-			if v.Presentation.Deparse {
-				literal, ok := e.Args[0].(parser.LiteralExpr)
-				if !ok {
-					return "", fmt.Errorf("stuntgres: invalid stored EXTRACT field")
-				}
-				// PG's catalog renderer quotes the field as an identifier. The
-				// child call above still advances literal capture.
-				field = v.Presentation.identifier(literal.Value.Text)
-			}
-			source, err := child(e.Args[1])
-			if err != nil {
-				return "", err
-			}
-			return "EXTRACT(" + field + " FROM " + source + ")", nil
-		}
-		if e.Syntax == parser.SQLFunctionSyntax {
-			// Render every argument in order before the keyword spelling.
-			parts := make([]string, len(e.Args))
-			for i, arg := range e.Args {
-				text, err := child(arg)
-				if err != nil {
-					return "", err
-				}
-				parts[i] = text
-			}
-			pieces, err := functions.SyntaxPieces(name, len(parts))
-			if err != nil {
-				return "", err
-			}
-			return templateSQL(pieces, parts, "", rawSyntaxWord)
-		}
-		if name == "position" {
-			text, err := args(e.Args)
-			return "pg_catalog.position(" + text + ")", err
-		}
-		if (name == "format" || functions.StringVariadicFunctionName(name) || functions.JSONCreateKind(name) != 0) && e.Variadic {
-			parts := make([]string, len(e.Args))
-			for i, arg := range e.Args {
-				text, err := child(arg)
-				if err != nil {
-					return "", err
-				}
-				if i == len(e.Args)-1 {
-					text = "VARIADIC " + text
-				}
-				parts[i] = text
-			}
-			functionName := catalog.ObjectNameText(e.Name)
-			if functions.JSONCreateKind(name) != 0 {
-				functionName = "pg_catalog." + name
-			}
-			if v.Presentation.Deparse {
-				functionName = v.Presentation.identifier(name)
-			}
-			return functionName + "(" + strings.Join(parts, ", ") + ")", nil
-		}
-		if name == "pg_wal_lsn_diff" ||
-			name == "pg_logical_emit_message" ||
-			name == "pg_promote" ||
-			name == "pg_backup_start" ||
-			name == "pg_backup_stop" ||
-			name == "pg_restore_relation_stats" ||
-			name == "pg_clear_relation_stats" ||
-			name == "pg_restore_attribute_stats" ||
-			name == "pg_clear_attribute_stats" ||
-			name == "pg_create_physical_replication_slot" ||
-			name == "pg_create_logical_replication_slot" ||
-			name == "pg_drop_replication_slot" ||
-			name == "pg_copy_physical_replication_slot" ||
-			name == "pg_copy_logical_replication_slot" ||
-			name == "pg_replication_slot_advance" ||
-			name == "pg_wal_summary_contents" ||
-			parser.ACLValueFunctionName(name) ||
-			parser.ObjectAddressFunctionName(name) ||
-			parser.RegexpFunctionName(name) ||
-			name == "pg_get_acl" ||
-			name == "make_date" ||
-			name == "make_time" ||
-			name == "make_timestamp" ||
-			name == "make_timestamptz" ||
-			name == "make_interval" ||
-			name == "json_strip_nulls" ||
-			name == "jsonb_strip_nulls" ||
-			parser.JSONBSetFunctionName(name) ||
-			parser.JSONBPathQueryFunctionName(name) ||
-			name == "json_extract_path" ||
-			name == "json_extract_path_text" ||
-			name == "jsonb_extract_path" ||
-			name == "jsonb_extract_path_text" {
-			functionName, identifier := "pg_catalog."+name, catalog.QuoteIdentifier
-			if v.Presentation.Deparse {
-				functionName, identifier = v.Presentation.identifier(name), v.Presentation.identifier
-			}
-			parts := make([]string, len(e.Args))
-			for i, arg := range e.Args {
-				text, err := operand(arg, DeparseParent{functionArgument: true})
-				if err != nil {
-					return "", err
-				}
-				if len(e.ArgNames) > i && e.ArgNames[i].Text != "" {
-					text = identifier(e.ArgNames[i].Text) + " => " + text
-				}
-				if (name == "pg_restore_relation_stats" ||
-					name == "pg_restore_attribute_stats" ||
-					parser.JSONBSetFunctionName(name) ||
-					parser.JSONBPathQueryFunctionName(name) ||
-					name == "json_strip_nulls" ||
-					name == "jsonb_strip_nulls" ||
-					name == "json_extract_path" ||
-					name == "json_extract_path_text" ||
-					name == "jsonb_extract_path" ||
-					name == "jsonb_extract_path_text") &&
-					e.Variadic &&
-					i == len(e.Args)-1 {
-					text = "VARIADIC " + text
-				}
-				parts[i] = text
-			}
-			return functionName + "(" + strings.Join(parts, ", ") + ")", nil
-		}
-		text, err := args(e.Args)
-		switch name {
-		case "pg_sleep", "pg_sleep_for", "pg_sleep_until":
-			if err != nil {
-				return "", err
-			}
-			if v.Presentation.Deparse {
-				if usage, ok := v.castUsages[path]; ok {
-					r := Deparser{Catalog: catalogView, Path: v.Presentation.Path, Pretty: v.Presentation.Pretty}
-					simple := false
-					switch e.Args[0].(type) {
-					case parser.LiteralExpr, parser.TypedLiteralExpr, parser.ColumnExpr, parser.CastExpr:
-						simple = true
-					}
-					text, err = r.cast(text, usage, simple)
-				}
-				return name + "(" + text + ")", err
-			}
-			return "pg_catalog." + name + "(" + text + ")", err
-		case "left", "right", "substring", "substr":
-			functionName := "pg_catalog." + catalog.QuoteIdentifier(name)
-			if v.Presentation.Deparse {
-				functionName = v.Presentation.identifier(name)
-			}
-			return functionName + "(" + text + ")", err
-		case "num_nulls",
-			"num_nonnulls",
-			"convert",
-			"convert_from",
-			"convert_to",
-			"encode",
-			"decode",
-			"lpad",
-			"rpad",
-			"repeat",
-			"reverse",
-			"ascii",
-			"chr",
-			"to_ascii",
-			"unistr",
-			"unicode_assigned",
-			"bit_count",
-			"get_bit",
-			"get_byte",
-			"set_bit",
-			"set_byte":
-			if v.Presentation.Deparse {
-				return name + "(" + text + ")", err
-			}
-			return "pg_catalog." + name + "(" + text + ")", err
-		case "btrim",
-			"ltrim",
-			"rtrim",
-			"normalize",
-			"is_normalized",
-			"lower",
-			"upper",
-			"casefold",
-			"initcap",
-			"bit_length",
-			"char_length",
-			"character_length",
-			"length",
-			"octet_length",
-			"strpos",
-			"overlay",
-			"replace",
-			"translate",
-			"starts_with":
-			return "pg_catalog." + name + "(" + text + ")", err
-		case "isempty", "lower_inc", "upper_inc", "lower_inf", "upper_inf", "range_merge":
-			return "pg_catalog." + name + "(" + text + ")", err
-		}
-		if name == "generate_series" ||
-			name == "generate_subscripts" ||
-			functions.StringVariadicFunctionName(name) ||
-			name == "format" ||
-			name == "json_object" ||
-			name == "jsonb_object" ||
-			parser.JSONFunctionName(name) ||
-			functions.JSONCreateKind(name) != 0 {
-			functionName := "pg_catalog." + name
-			if v.Presentation.Deparse {
-				functionName = v.Presentation.identifier(name)
-			}
-			return functionName + "(" + text + ")", err
-		}
-		return catalog.ObjectNameText(e.Name) + "(" + text + ")", err
+		return f.functionExprSQL(e)
 	case parser.CallExpr:
-		text, err := args(e.Args)
+		text, err := f.args(e.Args)
 		return catalog.ObjectNameText(e.Name) + "(" + text + ")", err
 	case parser.ArrayExpr:
-		text, err := args(e.Elements)
+		text, err := f.args(e.Elements)
 		return "ARRAY[" + text + "]", err
 	case parser.SubscriptExpr:
-		text, err := child(e.Base)
-		if err != nil {
-			return "", err
-		}
-		// Display parenthesizes the base unless it is a plain column or a
-		// field selection, as PostgreSQL's ruleutils does.
-		if _, column := e.Base.(parser.ColumnExpr); !v.Presentation.Deparse || !column {
-			if _, field := e.Base.(parser.FieldExpr); !v.Presentation.Deparse || !field {
-				text = "(" + text + ")"
-			}
-		}
-		for _, s := range e.Subscripts {
-			text += "["
-			if s.Lower != nil {
-				part, err := child(s.Lower)
-				if err != nil {
-					return "", err
-				}
-				text += part
-			}
-			if s.Slice {
-				text += ":"
-			}
-			if s.Upper != nil {
-				part, err := child(s.Upper)
-				if err != nil {
-					return "", err
-				}
-				text += part
-			}
-			text += "]"
-		}
-		return text, nil
+		return f.subscriptExprSQL(e)
 	case parser.RegclassExpr:
-		text, err := child(e.Child)
+		text, err := f.child(e.Child)
 		return "CAST(" + text + " AS regclass)", err
 	}
 	return "", fmt.Errorf("stuntgres: unsupported view deparser expression %T", raw)
+}
+
+// starExprSQL is the parser.StarExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) starExprSQL() (string, error) {
+	if _, scalar := f.v.columns[f.path]; scalar {
+		return f.v.columnSQL(f.ctx, f.catalogView, f.path)
+	}
+	captured, ok := f.v.composites[f.path]
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing frozen scalar star")
+	}
+	base, err := f.v.wholeRowSQL(captured, false)
+	if err != nil {
+		return "", err
+	}
+	if captured.Kind == analyze.CompositeWholeRow {
+		return base, nil
+	}
+	if captured.Kind != analyze.CompositeExpansion {
+		return "", fmt.Errorf("stuntgres: invalid frozen scalar star interpretation")
+	}
+	fields, err := f.v.frozenCompositeFields(f.ctx, f.catalogView, captured, base)
+	if err != nil {
+		return "", err
+	}
+	return f.v.quantifiedFieldsSQL(f.ctx, f.catalogView, f.path, fields)
+}
+
+// fieldExprSQL is the parser.FieldExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) fieldExprSQL(e parser.FieldExpr) (string, error) {
+	captured, ok := f.v.composites[f.path]
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing frozen field interpretation")
+	}
+	text, err := f.child(e.Base)
+	if err != nil {
+		return "", err
+	}
+	if captured.Kind == analyze.CompositeDotBuiltin {
+		return frozenDotBuiltinSQL(captured, text)
+	}
+	fields, err := f.v.frozenCompositeFields(f.ctx, f.catalogView, captured, text)
+	if err != nil {
+		return "", err
+	}
+	return f.v.quantifiedFieldsSQL(f.ctx, f.catalogView, f.path, fields)
+}
+
+// arrayComparisonExprSQL is the parser.ArrayComparisonExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) arrayComparisonExprSQL(e parser.ArrayComparisonExpr) (string, error) {
+	left, err := f.operand(e.Left, DeparseParent{Precedence: 5})
+	if err != nil {
+		return "", err
+	}
+	right, err := f.child(e.Right)
+	if err != nil {
+		return "", err
+	}
+	op := e.Name.Parts[len(e.Name.Parts)-1].Text
+	if len(e.Name.Parts) == 2 {
+		op = "OPERATOR(" + catalog.QuoteIdentifier(e.Name.Parts[0].Text) + "." + op + ")"
+	}
+	quantifier := "ANY"
+	if e.All {
+		quantifier = "ALL"
+	}
+	return "(" + left + " " + op + " " + quantifier + " (" + right + "))", nil
+}
+
+// subqueryExprSQL is the parser.SubqueryExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) subqueryExprSQL(e parser.SubqueryExpr) (string, error) {
+	left := ""
+	var err error
+	if e.Left != nil {
+		operand := e.Left
+		if row, ok := operand.(parser.RowExpr); f.v.Presentation.Rule && ok {
+			// SubLink test tuples are not ROW constructors, even when
+			// explicit ROW syntax originally supplied their fields.
+			row.Explicit = false
+			operand = row
+		}
+		left, err = f.child(operand)
+		if err != nil {
+			return "", err
+		}
+	}
+	previousPresentation := f.v.Presentation
+	f.v.Presentation = previousPresentation.nestedQueryPresentation(false)
+	query, err := f.v.SelectQuerySQL(f.ctx, f.catalogView, e.Query, f.v.queries[e.Query])
+	f.v.Presentation = previousPresentation
+	if err != nil {
+		return "", err
+	}
+	if f.v.Presentation.Rule {
+		operator := ""
+		if len(e.Operator.Parts) != 0 {
+			operator = e.Operator.Parts[len(e.Operator.Parts)-1].Text
+			if len(e.Operator.Parts) == 2 {
+				operator = "OPERATOR(" + catalog.QuoteIdentifier(e.Operator.Parts[0].Text) + "." + operator + ")"
+			}
+		}
+		return ruleSublinkSQL(e.Kind, operator, left, query, e.Negate), nil
+	}
+	if e.Kind == parser.SubqueryScalar {
+		return "(" + query + ")", nil
+	}
+	if e.Kind == parser.SubqueryArray {
+		return "ARRAY(" + query + ")", nil
+	}
+	if e.Kind == parser.SubqueryExists {
+		return "EXISTS (" + query + ")", nil
+	}
+	op := e.Operator.Parts[len(e.Operator.Parts)-1].Text
+	if len(e.Operator.Parts) == 2 {
+		op = "OPERATOR(" + catalog.QuoteIdentifier(e.Operator.Parts[0].Text) + "." + op + ")"
+	}
+	quantifier := "ANY"
+	if e.Kind == parser.SubqueryAll {
+		quantifier = "ALL"
+	}
+	text := "(" + left + " " + op + " " + quantifier + " (" + query + "))"
+	if e.Negate {
+		text = "(NOT " + text + ")"
+	}
+	return text, nil
+}
+
+// literalExprSQL is the parser.LiteralExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) literalExprSQL(e parser.LiteralExpr) (string, error) {
+	if ref, ok := f.v.sequenceRefs[e.Value.Pos.Offset]; ok {
+		d, exists := f.catalogView.Relation(ref.Address)
+		if !exists {
+			return "'" + strconv.FormatUint(uint64(ref.Address.ObjectID), 10) + "'", nil
+		}
+		name := catalog.QuoteIdentifier(f.catalogView.Get(d.Namespace()).Name()) + "." + catalog.QuoteIdentifier(d.Name())
+		return sqltype.QuoteLiteral(name), nil
+	}
+	if (f.path.Clause == analyze.ViewGroupLiteral ||
+		f.path.Clause == analyze.ViewOrderLiteral ||
+		f.path.Clause == analyze.ViewDistinctOnLiteral ||
+		f.path.Clause == analyze.ViewValuesOrderLiteral) &&
+		f.path.Node == 0 &&
+		e.Value.Kind == parser.IntegerValue {
+		return strconv.FormatInt(e.Value.Integer, 10), nil
+	}
+	return "", fmt.Errorf("stuntgres: missing analyzed view literal")
+}
+
+// castExprSQL is the parser.CastExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent) (string, error) {
+	literalPath := f.path
+	literalPath.Node = *f.ordinal
+	text, err := f.operand(e.Child, DeparseParent{orderedSetDirect: parent.orderedSetDirect})
+	if err != nil {
+		return "", err
+	}
+	if marker, target := f.v.capturedUnknownLiteralCast(f.path); marker != nil {
+		if marker.CastTarget(e) != target || f.v.castUsages[f.path] != target.Usage() {
+			return "", fmt.Errorf("stuntgres: mismatched frozen unknown cast source")
+		}
+		return text, nil
+	}
+	if rawLiteral, ok := e.Child.(parser.LiteralExpr); ok && (rawLiteral.Value.Kind == parser.NullValue || rawLiteral.Value.Kind == parser.StringValue) {
+		if literal, ok := f.v.literals[literalPath]; ok && literal.UnknownInput != nil && literal.UnknownInput.MatchesCast(e) {
+			if err := literal.UnknownInput.Validate(literal.Usage, literal.Value); err != nil {
+				return "", err
+			}
+			return text, nil
+		}
+		if literal, ok := f.v.literals[literalPath]; ok && sqltype.IsSnapshot(literal.ResultUsage().Type.ID()) {
+			return text, nil
+		}
+		if literal, ok := f.v.literals[literalPath]; ok &&
+			(sqltype.IsOperatorAlias(literal.ResultUsage().Type.ID()) ||
+				sqltype.IsRegTS(literal.ResultUsage().Type.ID()) ||
+				sqltype.IsTransactionIdentifier(literal.ResultUsage().Type.ID()) ||
+				literal.ResultUsage().Type.ID() == sqltype.Oid ||
+				literal.ResultUsage().Type.ID() == sqltype.Name ||
+				literal.ResultUsage().Type.ID() == sqltype.Money ||
+				(literal.ResultUsage().Type.ID() == sqltype.Regtype || sqltype.IsRegObjectAlias(literal.ResultUsage().Type.ID())) &&
+					rawLiteral.Value.Kind == parser.StringValue) {
+			// Operator and text-search aliases own their NULL/string casts.
+			// REGTYPE and collation/namespace aliases need the source cast for NULL.
+			return text, nil
+		}
+	}
+	usage, ok := f.v.castUsages[f.path]
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing analyzed view cast usage")
+	}
+	if usage.Type != nil && usage.Type.ID() != sqltype.Unknown && expr.TransparentUnknownTarget(usage.Type) {
+		next := f.path
+		next.Node++
+		if incoming, ok := f.v.castUsages[next]; ok && expr.TransparentUnknownTarget(incoming.Type) && f.v.validCapturedCastUsage(f.catalogView, f.path, usage) {
+			return text, nil
+		}
+	}
+	if usage.Type != nil && usage.Type.ID() == sqltype.Unknown {
+		declaration, err := regobj.UnknownInputDeclaration(f.catalogView, nil, usage)
+		if err != nil {
+			return "", err
+		}
+		return "CAST(" + text + " AS " + declaration + ")", nil
+	}
+	if f.v.Presentation.Deparse {
+		switch e.Child.(type) {
+		case parser.LiteralExpr, parser.TypedLiteralExpr:
+			if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage && !pgLiteralSimple(literal, text) {
+				// The captured constant already owns this exact annotation.
+				// Keep outer casts and conversions to different usages.
+				return text, nil
+			}
+		}
+	}
+	if !f.v.Presentation.Deparse &&
+		(usage.Type.BaseType().ID() == sqltype.Path ||
+			usage.Type.BaseType().ID() == sqltype.Point ||
+			usage.Type.BaseType().ID() == sqltype.Line ||
+			usage.Type.BaseType().ID() == sqltype.Lseg ||
+			usage.Type.BaseType().ID() == sqltype.Polygon ||
+			usage.Type.BaseType().ID() == sqltype.Box ||
+			usage.Type.BaseType().ID() == sqltype.Circle) {
+		switch e.Child.(type) {
+		case parser.LiteralExpr, parser.TypedLiteralExpr:
+			if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+				// Captured geometric literals already own this leaf's annotation,
+				// including a domain's own cast. Preserve all outer casts,
+				// conversions and different domain/typmod usages.
+				return text, nil
+			}
+		}
+	}
+	if !f.v.Presentation.Deparse &&
+		!usage.Type.IsDomain() &&
+		(usage.Type.IsArray() ||
+			usage.Type.IsEnum() ||
+			usage.Type.IsComposite() ||
+			usage.Type.IsCube() ||
+			usage.Type.IsHstore() ||
+			usage.Type.IsLtree() ||
+			usage.Type.IsLquery() ||
+			usage.Type.IsLtxtquery() ||
+			usage.Type.IsISN() ||
+			usage.Type.ID() == sqltype.Macaddr ||
+			usage.Type.ID() == sqltype.Macaddr8 ||
+			usage.Type.ID() == sqltype.JSON ||
+			usage.Type.ID() == sqltype.JSONB ||
+			usage.Type.ID() == sqltype.JSONPath ||
+			usage.Type.ID() == sqltype.PgLSN ||
+			sqltype.IsFTS(usage.Type.ID())) {
+		switch e.Child.(type) {
+		case parser.LiteralExpr, parser.TypedLiteralExpr:
+			if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+				// These captured typed datums already own their exact leaf cast.
+				// Elide only this exact leaf annotation, not outer casts,
+				// domain checks, typmod changes or actual conversions.
+				return text, nil
+			}
+		}
+	}
+	if parent.orderedSetDirect && (usage.Type.IsArray() || usage.Type.IsEnum()) {
+		if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+			// Like retained registry-array constants, this captured datum
+			// already renders its exact owning typed annotation. Elide only
+			// that duplicated leaf annotation; outer casts, conversions and
+			// domain annotations remain in the original cast chain.
+			return text, nil
+		}
+	}
+	if !f.v.Presentation.Deparse &&
+		(usage.Type.IsArray() || usage.Type.IsDomain()) &&
+		(usage.Type.ContainsRegclass() || usage.Type.ContainsRegrole() || usage.Type.ContainsRegObject()) {
+		if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+			// The captured datum already supplies its exact owning typed cast.
+			// Rewrapping it would add another source cast on every replay.
+			return text, nil
+		}
+	}
+	if usage.Type.ContainsACLItem() {
+		if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage &&
+			(f.v.Presentation.Deparse || !literal.Value.IsNull() || usage.Type.IsArray() || usage.Type.IsDomain() || usage.Type.IsComposite()) {
+			// Public typed constants already own their annotation, including
+			// NULL. Replay scalar NULL is untyped and retains its source cast.
+			return text, nil
+		}
+	}
+	if f.v.Presentation.Deparse {
+		r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty, Output: f.v.Presentation.Output}
+		_, simpleColumn := e.Child.(parser.ColumnExpr)
+		literal, capturedLiteral := f.v.literals[literalPath]
+		simpleLiteral := capturedLiteral && pgLiteralSimple(literal, text)
+		_, castChild := e.Child.(parser.CastExpr)
+		nestedCast := castChild || capturedLiteral && !simpleLiteral
+		simpleSleepCall := false
+		if call, ok := e.Child.(parser.FunctionExpr); ok {
+			name := call.Name.Parts[len(call.Name.Parts)-1].Text
+			simpleSleepCall = name == "pg_sleep" ||
+				name == "pg_sleep_for" ||
+				name == "pg_sleep_until" ||
+				parser.ArrayTransformFunctionName(name) ||
+				parser.ArraySearchFunctionName(name) ||
+				parser.ArrayInspectFunctionName(name)
+		}
+		return r.cast(text, usage, simpleColumn || simpleLiteral || simpleSleepCall || f.v.Presentation.Pretty && parent.functionArgument && nestedCast)
+	}
+	declaration, err := regobj.TypeDeclaration(f.catalogView, usage)
+	if err != nil {
+		return "", err
+	}
+	if _, constructor := e.Child.(parser.ArrayExpr); constructor {
+		return text + "::" + declaration, nil
+	}
+	return "CAST(" + text + " AS " + declaration + ")", nil
+}
+
+// operatorExprSQL is the parser.OperatorExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) operatorExprSQL(e parser.OperatorExpr, parent DeparseParent) (string, error) {
+	if ref, selected := f.v.operatorRefs[f.path]; selected {
+		d, ok := f.catalogView.Operator(ref.Address)
+		if !ok {
+			return "", fmt.Errorf("stuntgres: missing frozen selected operator")
+		}
+		ns := f.catalogView.Get(d.Namespace()).Name()
+		e.Name = parser.ObjectName{Parts: []parser.Identifier{{Text: ns}, {Text: d.Name()}}}
+	}
+	spelling := e.Name.Parts[len(e.Name.Parts)-1].Text
+	op := spelling
+	if len(e.Name.Parts) == 2 {
+		op = "OPERATOR(" + catalog.QuoteIdentifier(e.Name.Parts[0].Text) + "." + op + ")"
+	} else if op == "^@" {
+		op = "OPERATOR(pg_catalog.^@)"
+	} else if e.SQLSimilar && !f.v.Presentation.Deparse {
+		op = "SIMILAR TO"
+		if spelling == "!~" {
+			op = "NOT SIMILAR TO"
+		}
+	}
+	precedence := 4
+	if e.SQLSimilar || pgOperatorPriority(spelling) != 0 || len(e.Args) == 1 {
+		precedence = 5
+	}
+	leftParent := DeparseParent{Precedence: precedence, Operator: spelling}
+	if precedence == 4 {
+		// Comparisons are nonassociative; predicate-valued operands retain
+		// their grouping rather than becoming an unsupported comparison chain.
+		leftParent = DeparseParent{Precedence: 5}
+	}
+	if len(e.Name.Parts) == 2 {
+		// OPERATOR(schema.op) has generic SQL precedence, even for a
+		// familiar arithmetic spelling. Keep operand groups conservatively.
+		leftParent = DeparseParent{Precedence: 5}
+	}
+	leftParent.unary = len(e.Args) == 1
+	// The parser retains row comparisons with scalar subqueries as an
+	// operator over a tuple and a subquery, not as SubqueryExpr.Left.
+	// PostgreSQL displays that test tuple without ROW and retains the
+	// enclosing sublink parentheses even in reduced-parenthesis mode.
+	rowSublink := false
+	if f.v.Presentation.Rule && len(e.Args) == 2 {
+		_, row := e.Args[0].(parser.RowExpr)
+		query, subquery := e.Args[1].(parser.SubqueryExpr)
+		rowSublink = row && subquery && (query.Kind == parser.SubqueryScalar || query.Kind == parser.SubqueryRow)
+	}
+	operatorOperand := func(index int, parent DeparseParent) (string, error) {
+		if rowSublink && index == 0 {
+			row := e.Args[0].(parser.RowExpr)
+			row.Explicit = false
+			return f.operand(row, parent)
+		}
+		if analyze.ArrayMembershipName(spelling) || spelling == "||" {
+			return f.selectedOperand(index, e.Args[index], parent)
+		}
+		return f.operand(e.Args[index], parent)
+	}
+	left, err := operatorOperand(0, leftParent)
+	if err != nil {
+		return "", err
+	}
+	if len(e.Args) == 1 {
+		text := op + " " + left
+		if !f.v.Presentation.Pretty || OperatorGrouped(spelling, false, parent) {
+			text = "(" + text + ")"
+		}
+		return text, nil
+	}
+	rightParent := leftParent
+	rightParent.Right = true
+	right, err := operatorOperand(1, rightParent)
+	if err != nil {
+		return "", err
+	}
+	text := left + " " + op + " " + right
+	grouped := rowSublink || !f.v.Presentation.Pretty || parent.Precedence > precedence
+	if f.v.Presentation.Pretty && precedence == 5 {
+		grouped = OperatorGrouped(spelling, true, parent)
+	}
+	if f.v.Presentation.Pretty && len(e.Name.Parts) == 2 && parent.Precedence != 0 {
+		grouped = true
+	}
+	if grouped {
+		text = "(" + text + ")"
+	}
+	return text, nil
+}
+
+// logicalExprSQL is the parser.LogicalExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) logicalExprSQL(e parser.LogicalExpr, parent DeparseParent) (string, error) {
+	op, precedence := "AND", 2
+	if e.Op == parser.LogicalOr {
+		op, precedence = "OR", 1
+	} else if e.Op == parser.LogicalNot {
+		op, precedence = "NOT", 3
+	}
+	left, err := f.operand(e.Left, DeparseParent{Precedence: precedence, Operator: op})
+	if err != nil {
+		return "", err
+	}
+	text := op + " " + left
+	if e.Op != parser.LogicalNot {
+		right, err := f.operand(e.Right, DeparseParent{Precedence: precedence, Operator: op, Right: true})
+		if err != nil {
+			return "", err
+		}
+		text = left + " " + op + " " + right
+	}
+	if !f.v.Presentation.Pretty || parent.Precedence > precedence || e.Op == parser.LogicalNot && parent.Operator == "NOT" {
+		text = "(" + text + ")"
+	}
+	return text, nil
+}
+
+// predicateExprSQL is the parser.PredicateExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) predicateExprSQL(e parser.PredicateExpr, parent DeparseParent) (string, error) {
+	// DISTINCT from a bare NULL lowers to NullTestExpr. Capture retains
+	// only its non-NULL operand, so the syntax-owned NULL consumes no
+	// bound occurrence ordinal (including the NULL-on-left spelling).
+	nullOperand := func(raw parser.Expr) bool {
+		literal, ok := raw.(parser.LiteralExpr)
+		return ok && literal.Value.Kind == parser.NullValue
+	}
+	distinctNull := (e.Kind == parser.IsDistinct || e.Kind == parser.IsNotDistinct) && (nullOperand(e.Left) || nullOperand(e.Right))
+	left := "NULL"
+	var err error
+	if !distinctNull || !nullOperand(e.Left) {
+		left, err = f.operand(e.Left, DeparseParent{Precedence: 5})
+		if err != nil {
+			return "", err
+		}
+	}
+	operators := []string{
+		"IS NULL",
+		"IS NOT NULL",
+		"IS TRUE",
+		"IS NOT TRUE",
+		"IS FALSE",
+		"IS NOT FALSE",
+		"IS UNKNOWN",
+		"IS NOT UNKNOWN",
+		"IS DISTINCT FROM",
+		"IS NOT DISTINCT FROM",
+	}
+	text := left + " " + operators[e.Kind]
+	if e.Right != nil {
+		right := "NULL"
+		if !distinctNull || !nullOperand(e.Right) {
+			right, err = f.operand(e.Right, DeparseParent{Precedence: 5})
+			if err != nil {
+				return "", err
+			}
+		}
+		text += " " + right
+	}
+	if !f.v.Presentation.Pretty || parent.Precedence > 4 {
+		text = "(" + text + ")"
+	}
+	return text, nil
+}
+
+// xmlSerializeExprSQL is the parser.XMLSerializeExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) xmlSerializeExprSQL(e parser.XMLSerializeExpr) (string, error) {
+	text, err := f.child(e.Child)
+	if err != nil {
+		return "", err
+	}
+	usage, ok := f.v.castUsages[f.path]
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing XMLSERIALIZE target usage")
+	}
+	declaration, err := regobj.TypeDeclaration(f.catalogView, usage)
+	if err != nil {
+		return "", err
+	}
+	mode := "CONTENT"
+	if e.Document {
+		mode = "DOCUMENT"
+	}
+	suffix := ")"
+	if e.Indent != "" {
+		suffix = " " + strings.ToUpper(e.Indent) + ")"
+	}
+	return "XMLSERIALIZE(" + mode + " " + text + " AS " + declaration + suffix, nil
+}
+
+// sqlJSONQueryExprSQL is the parser.SQLJSONQueryExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) sqlJSONQueryExprSQL(e parser.SQLJSONQueryExpr) (string, error) {
+	children := e.Children()
+	parts := make([]string, len(children))
+	for i, arg := range children {
+		text, err := f.child(arg)
+		if err != nil {
+			return "", err
+		}
+		parts[i] = text
+	}
+	declaration := ""
+	if e.Returning != nil {
+		usage, ok := f.v.castUsages[f.path]
+		if !ok {
+			return "", fmt.Errorf("stuntgres: missing SQL/JSON query returning usage")
+		}
+		var err error
+		declaration, err = regobj.TypeDeclaration(f.catalogView, usage)
+		if err != nil {
+			return "", err
+		}
+	}
+	return templateSQL(functions.SQLJSONQueryPieces(e), parts, declaration, func(piece expr.Piece) (string, error) {
+		if piece.Identifier {
+			return catalog.Identifier(piece.Text), nil
+		}
+		return rawSyntaxWord(piece)
+	})
+}
+
+// sqlJSONExprSQL is the parser.SQLJSONExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) sqlJSONExprSQL(e parser.SQLJSONExpr) (string, error) {
+	parts := make([]string, len(e.Args))
+	for i, arg := range e.Args {
+		text, err := f.child(arg)
+		if err != nil {
+			return "", err
+		}
+		parts[i] = text
+	}
+	if e.Query != nil {
+		query, err := f.v.SelectQuerySQL(f.ctx, f.catalogView, e.Query, f.v.queries[e.Query])
+		if err != nil {
+			return "", err
+		}
+		parts = []string{query}
+	}
+	declaration := ""
+	if e.Returning != nil {
+		usage, ok := f.v.castUsages[f.path]
+		if !ok {
+			return "", fmt.Errorf("stuntgres: missing SQL/JSON returning usage")
+		}
+		var err error
+		declaration, err = regobj.TypeDeclaration(f.catalogView, usage)
+		if err != nil {
+			return "", err
+		}
+	}
+	return templateSQL(functions.SQLJSONPieces(e, len(parts)), parts, declaration, rawSyntaxWord)
+}
+
+// aggregateExprSQL is the parser.AggregateExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) aggregateExprSQL(e parser.AggregateExpr) (string, error) {
+	name := e.Name
+	// Ordinary aggregate/window calls name routines; SQL/JSON aggregate
+	// forms are grammar syntax, not identifiers. Replay keeps its existing
+	// unqualified-call spelling independently of display settings.
+	if f.v.Presentation.Deparse && e.JSON == nil {
+		name = f.v.Presentation.identifier(e.Name)
+	}
+	if e.Schema != nil {
+		name = catalog.QuoteIdentifier(e.Schema.Text) + "." + catalog.QuoteIdentifier(e.Name)
+	}
+	if e.StoredProviderRoutine {
+		procedure, err := f.v.ProviderRecipeProcedure(f.catalogView, f.path, e)
+		if err != nil {
+			return "", err
+		}
+		// SQL/JSON constructors retain their grammar independently of the
+		// checked implementation's mutable name. Ordinary aggregate calls
+		// still follow the current qualified callable name.
+		if e.JSON == nil &&
+			(procedure.Builtin == nil ||
+				procedure.Name() != procedure.Builtin.Identity.Name ||
+				procedure.Namespace() != (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) ||
+				e.Name != e.StoredProviderSymbol ||
+				e.Schema != nil && e.Schema.Text != "pg_catalog") {
+			name, err = f.v.providerProcedureName(f.catalogView, procedure)
+			if err != nil {
+				return "", err
+			}
+		}
+	} else if e.StoredAggregate {
+		var err error
+		name, err = f.v.aggregateRecipeName(f.catalogView, f.path, e)
+		if err != nil {
+			return "", err
+		}
+	}
+	if e.JSON != nil && f.v.Presentation.Deparse {
+		switch e.Name {
+		case "json_arrayagg":
+			name = "JSON_ARRAYAGG"
+		case "json_objectagg":
+			name = "JSON_OBJECTAGG"
+		}
+	}
+	var text string
+	var err error
+	if e.Star {
+		text = "*"
+	} else {
+		if e.Name == "json_objectagg" && e.JSON != nil {
+			key, keyErr := f.operand(e.Args[0], DeparseParent{functionArgument: true})
+			if keyErr != nil {
+				return "", keyErr
+			}
+			value, valueErr := f.operand(e.Args[1], DeparseParent{functionArgument: true})
+			if valueErr != nil {
+				return "", valueErr
+			}
+			if f.v.Presentation.Deparse {
+				text = key + " : " + value
+			} else {
+				text = "(" + key + ") VALUE " + value
+			}
+		} else if e.Within {
+			for i, arg := range e.Args {
+				part, failure := f.operand(arg, DeparseParent{functionArgument: true, orderedSetDirect: true})
+				if failure != nil {
+					return "", failure
+				}
+				if i > 0 {
+					text += ", "
+				}
+				text += part
+			}
+		} else {
+			text, err = f.args(e.Args)
+		}
+		if err != nil {
+			return "", err
+		}
+		if e.Distinct {
+			text = "DISTINCT " + text
+		}
+	}
+	if e.JSON != nil {
+		text += functions.JSONFormatSQL(e.JSON.Input)
+	}
+	if len(e.Order) > 0 {
+		if e.Within {
+			text += ") WITHIN GROUP ("
+		}
+		text += " ORDER BY "
+		for i, key := range e.Order {
+			if i > 0 {
+				text += ", "
+			}
+			part, err := f.child(key.Expr)
+			if err != nil {
+				return "", err
+			}
+			text += part
+			if key.Desc {
+				text += " DESC"
+			} else if e.JSON == nil || !f.v.Presentation.Deparse {
+				text += " ASC"
+			}
+			if key.Nulls == parser.NullsFirst {
+				text += " NULLS FIRST"
+			} else if key.Nulls == parser.NullsLast {
+				text += " NULLS LAST"
+			}
+		}
+	}
+	if e.JSON != nil {
+		emitNullPolicy := e.JSON.NullPos.Character > 0
+		if f.v.Presentation.Deparse {
+			emitNullPolicy = e.Name == "json_arrayagg" && !e.JSON.Absent || e.Name == "json_objectagg" && e.JSON.Absent
+		}
+		if emitNullPolicy {
+			if e.JSON.Absent {
+				text += " ABSENT ON NULL"
+			} else {
+				text += " NULL ON NULL"
+			}
+		}
+		if e.JSON.UniquePos.Character > 0 && (!f.v.Presentation.Deparse || e.JSON.Unique) {
+			if e.JSON.Unique {
+				text += " WITH UNIQUE KEYS"
+			} else {
+				text += " WITHOUT UNIQUE KEYS"
+			}
+		}
+		if e.JSON.Returning != nil {
+			usage, ok := f.v.castUsages[f.path]
+			if !ok {
+				return "", fmt.Errorf("stuntgres: missing SQL/JSON returning usage")
+			}
+			var declaration string
+			if f.v.Presentation.Deparse {
+				r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty, Output: f.v.Presentation.Output}
+				declaration, err = r.typeSQL(usage)
+			} else {
+				declaration, err = regobj.TypeDeclaration(f.catalogView, usage)
+			}
+			if err != nil {
+				return "", err
+			}
+			text += " RETURNING " + declaration
+			if !f.v.Presentation.Deparse {
+				text += functions.JSONFormatSQL(e.JSON.Output)
+			}
+		}
+	}
+	text = name + "(" + text + ")"
+	if e.Filter != nil {
+		filter, err := f.child(e.Filter)
+		if err != nil {
+			return "", err
+		}
+		text += " FILTER (WHERE " + filter + ")"
+	}
+	if e.Window != nil {
+		spec, err := windowSpecSQL(*e.Window, f.child, f.v.Presentation)
+		if err != nil {
+			return "", err
+		}
+		if e.Window.Bare {
+			text += " OVER " + spec
+		} else {
+			text += " OVER (" + spec + ")"
+		}
+	}
+	return text, nil
+}
+
+// caseExprSQL is the parser.CaseExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) caseExprSQL(e parser.CaseExpr) (string, error) {
+	text := "CASE"
+	separator, ending := " ", " END"
+	if f.v.Presentation.Deparse {
+		// Match the existing PG CASE layout without losing the frozen AST
+		// of undemanded extraction branches.
+		text, separator, ending = "    CASE", "\n            ", "\n        END"
+	}
+	if e.Test != nil {
+		part, err := f.child(e.Test)
+		if err != nil {
+			return "", err
+		}
+		text += " " + part
+	}
+	for _, arm := range e.Arms {
+		condition, err := f.child(arm.Condition)
+		if err != nil {
+			return "", err
+		}
+		result, err := f.child(arm.Result)
+		if err != nil {
+			return "", err
+		}
+		text += separator + "WHEN " + condition + " THEN " + result
+	}
+	if e.Else != nil {
+		part, err := f.child(e.Else)
+		if err != nil {
+			return "", err
+		}
+		text += separator + "ELSE " + part
+	}
+	return text + ending, nil
+}
+
+// functionExprSQL is the parser.FunctionExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) functionExprSQL(e parser.FunctionExpr) (string, error) {
+	if captured, projected := f.v.composites[f.path]; projected {
+		if captured.Kind != analyze.CompositeSelection || len(e.Args) != 1 {
+			return "", fmt.Errorf("stuntgres: invalid frozen functional projection")
+		}
+		base, err := f.child(e.Args[0])
+		if err != nil {
+			return "", err
+		}
+		fields, err := f.v.frozenCompositeFields(f.ctx, f.catalogView, captured, base)
+		if err != nil {
+			return "", err
+		}
+		return fields[0], nil
+	}
+	name := e.Name.Parts[len(e.Name.Parts)-1].Text
+	if member, selected := functions.UUIDOsspLookup(name); selected && member.Signature != "" {
+		return f.uuidOsspCallSQL(e)
+	}
+	if tablefuncCrosstabRecipe(e) {
+		qualified, err := f.v.tablefuncCrosstabRecipeName(f.catalogView, f.path)
+		if err != nil {
+			return "", err
+		}
+		text, err := f.args(e.Args)
+		return qualified + "(" + text + ")", err
+	}
+	if name == "pgrowlocks" {
+		qualified, err := f.v.pgrowlocksRecipeName(f.catalogView, f.path)
+		if err != nil {
+			return "", err
+		}
+		text, err := f.args(e.Args)
+		return qualified + "(" + text + ")", err
+	}
+	if pgStatStatementsRecipe(e) {
+		qualified, err := f.v.pgStatStatementsRecipeName(f.catalogView, f.path)
+		if err != nil {
+			return "", err
+		}
+		text, err := f.args(e.Args)
+		return qualified + "(" + text + ")", err
+	}
+	if name == "generate_subscripts" && !f.v.Presentation.Deparse {
+		return f.generateSubscriptsSQL(e)
+	}
+	if name == "parse_ident" || parser.ArrayTransformFunctionName(name) || parser.ArraySearchFunctionName(name) || parser.ArrayInspectFunctionName(name) {
+		return f.selectedArgumentsCallSQL(e, name)
+	}
+	if e.Syntax == parser.SimilarEscapeFunctionSyntax {
+		return f.similarEscapeSQL(e)
+	}
+	if f.v.similarSubstrings[f.path] {
+		return f.similarSubstringSQL(e, name)
+	}
+	if f.v.posixSubstrings[f.path] {
+		return f.posixSubstringSQL(e, name)
+	}
+	if name == "overlaps" {
+		ordinary := "pg_catalog.overlaps"
+		if f.v.Presentation.Deparse {
+			ordinary = catalog.QuoteIdentifier(name)
+		}
+		return RenderOverlapsCall(e.Syntax, e.Args, ordinary, func(_ int, arg parser.Expr) (string, error) { return f.child(arg) })
+	}
+	if parser.IdentityFunctionName(name) && len(e.Args) == 0 {
+		// A bound identity call is a pg_catalog builtin. In particular,
+		// decoded quoted keyword names cannot be replayed unqualified.
+		return "pg_catalog." + name + "()", nil
+	}
+	if functions.VersionInformationKindForName(name) != 0 && len(e.Args) == 0 {
+		if f.v.Presentation.Deparse {
+			return name + "()", nil
+		}
+		return "pg_catalog." + name + "()", nil
+	}
+	if functions.TransactionTimeKindForName(name) != 0 && len(e.Args) == 0 {
+		if f.v.Presentation.Deparse {
+			return name + "()", nil
+		}
+		return "pg_catalog." + name + "()", nil
+	}
+	if e.StringSyntax == parser.TrimStringSyntax {
+		return f.trimSyntaxSQL(e, name)
+	}
+	if e.Syntax == parser.SQLFunctionSyntax && name == "extract" {
+		return f.extractSyntaxSQL(e)
+	}
+	if e.Syntax == parser.SQLFunctionSyntax {
+		// Render every argument in order before the keyword spelling.
+		parts := make([]string, len(e.Args))
+		for i, arg := range e.Args {
+			text, err := f.child(arg)
+			if err != nil {
+				return "", err
+			}
+			parts[i] = text
+		}
+		pieces, err := functions.SyntaxPieces(name, len(parts))
+		if err != nil {
+			return "", err
+		}
+		return templateSQL(pieces, parts, "", rawSyntaxWord)
+	}
+	if name == "position" {
+		text, err := f.args(e.Args)
+		return "pg_catalog.position(" + text + ")", err
+	}
+	if (name == "format" || functions.StringVariadicFunctionName(name) || functions.JSONCreateKind(name) != 0) && e.Variadic {
+		return f.variadicCallSQL(e, name)
+	}
+	if name == "pg_wal_lsn_diff" ||
+		name == "pg_logical_emit_message" ||
+		name == "pg_promote" ||
+		name == "pg_backup_start" ||
+		name == "pg_backup_stop" ||
+		name == "pg_restore_relation_stats" ||
+		name == "pg_clear_relation_stats" ||
+		name == "pg_restore_attribute_stats" ||
+		name == "pg_clear_attribute_stats" ||
+		name == "pg_create_physical_replication_slot" ||
+		name == "pg_create_logical_replication_slot" ||
+		name == "pg_drop_replication_slot" ||
+		name == "pg_copy_physical_replication_slot" ||
+		name == "pg_copy_logical_replication_slot" ||
+		name == "pg_replication_slot_advance" ||
+		name == "pg_wal_summary_contents" ||
+		parser.ACLValueFunctionName(name) ||
+		parser.ObjectAddressFunctionName(name) ||
+		parser.RegexpFunctionName(name) ||
+		name == "pg_get_acl" ||
+		name == "make_date" ||
+		name == "make_time" ||
+		name == "make_timestamp" ||
+		name == "make_timestamptz" ||
+		name == "make_interval" ||
+		name == "json_strip_nulls" ||
+		name == "jsonb_strip_nulls" ||
+		parser.JSONBSetFunctionName(name) ||
+		parser.JSONBPathQueryFunctionName(name) ||
+		name == "json_extract_path" ||
+		name == "json_extract_path_text" ||
+		name == "jsonb_extract_path" ||
+		name == "jsonb_extract_path_text" {
+		return f.catalogQualifiedCallSQL(e, name)
+	}
+	text, err := f.args(e.Args)
+	switch name {
+	case "pg_sleep", "pg_sleep_for", "pg_sleep_until":
+		if err != nil {
+			return "", err
+		}
+		if f.v.Presentation.Deparse {
+			if usage, ok := f.v.castUsages[f.path]; ok {
+				r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty}
+				simple := false
+				switch e.Args[0].(type) {
+				case parser.LiteralExpr, parser.TypedLiteralExpr, parser.ColumnExpr, parser.CastExpr:
+					simple = true
+				}
+				text, err = r.cast(text, usage, simple)
+			}
+			return name + "(" + text + ")", err
+		}
+		return "pg_catalog." + name + "(" + text + ")", err
+	case "left", "right", "substring", "substr":
+		functionName := "pg_catalog." + catalog.QuoteIdentifier(name)
+		if f.v.Presentation.Deparse {
+			functionName = f.v.Presentation.identifier(name)
+		}
+		return functionName + "(" + text + ")", err
+	case "num_nulls",
+		"num_nonnulls",
+		"convert",
+		"convert_from",
+		"convert_to",
+		"encode",
+		"decode",
+		"lpad",
+		"rpad",
+		"repeat",
+		"reverse",
+		"ascii",
+		"chr",
+		"to_ascii",
+		"unistr",
+		"unicode_assigned",
+		"bit_count",
+		"get_bit",
+		"get_byte",
+		"set_bit",
+		"set_byte":
+		if f.v.Presentation.Deparse {
+			return name + "(" + text + ")", err
+		}
+		return "pg_catalog." + name + "(" + text + ")", err
+	case "btrim",
+		"ltrim",
+		"rtrim",
+		"normalize",
+		"is_normalized",
+		"lower",
+		"upper",
+		"casefold",
+		"initcap",
+		"bit_length",
+		"char_length",
+		"character_length",
+		"length",
+		"octet_length",
+		"strpos",
+		"overlay",
+		"replace",
+		"translate",
+		"starts_with":
+		return "pg_catalog." + name + "(" + text + ")", err
+	case "isempty", "lower_inc", "upper_inc", "lower_inf", "upper_inf", "range_merge":
+		return "pg_catalog." + name + "(" + text + ")", err
+	}
+	if name == "generate_series" ||
+		name == "generate_subscripts" ||
+		functions.StringVariadicFunctionName(name) ||
+		name == "format" ||
+		name == "json_object" ||
+		name == "jsonb_object" ||
+		parser.JSONFunctionName(name) ||
+		functions.JSONCreateKind(name) != 0 {
+		functionName := "pg_catalog." + name
+		if f.v.Presentation.Deparse {
+			functionName = f.v.Presentation.identifier(name)
+		}
+		return functionName + "(" + text + ")", err
+	}
+	return catalog.ObjectNameText(e.Name) + "(" + text + ")", err
+}
+
+// uuidOsspCallSQL renders a call of a uuid-ossp member with the formal labels of its captured arguments.
+func (f *expressionSQLFrame) uuidOsspCallSQL(e parser.FunctionExpr) (string, error) {
+	// Captured arguments retain lexical order. Preserve formal labels
+	// instead of replaying a reordered named call as positional input.
+	// Rendering operands in that same order also preserves capture ordinals.
+	parts := make([]string, len(e.Args))
+	identifier := catalog.QuoteIdentifier
+	if f.v.Presentation.Deparse {
+		identifier = f.v.Presentation.identifier
+	}
+	for i, arg := range e.Args {
+		text, err := f.operand(arg, DeparseParent{functionArgument: true})
+		if err != nil {
+			return "", err
+		}
+		if i < len(e.ArgNames) && e.ArgNames[i].Text != "" {
+			text = identifier(e.ArgNames[i].Text) + " => " + text
+		}
+		parts[i] = text
+	}
+	return catalog.ObjectNameText(e.Name) + "(" + strings.Join(parts, ", ") + ")", nil
+}
+
+// generateSubscriptsSQL renders a generate_subscripts call for Dump, keeping the captured array argument.
+func (f *expressionSQLFrame) generateSubscriptsSQL(e parser.FunctionExpr) (string, error) {
+	parts := make([]string, len(e.Args))
+	for i, arg := range e.Args {
+		var text string
+		var err error
+		if i == 0 {
+			argumentPath := f.path
+			argumentPath.Argument = 0
+			text, err = f.v.subscriptsArraySQLAt(f.ctx, f.catalogView, arg, argumentPath, f.ordinal)
+		} else {
+			text, err = f.operand(arg, DeparseParent{functionArgument: true})
+		}
+		if err != nil {
+			return "", err
+		}
+		parts[i] = text
+	}
+	return "pg_catalog.generate_subscripts(" + strings.Join(parts, ", ") + ")", nil
+}
+
+// selectedArgumentsCallSQL renders parse_ident and the array functions with the casts of their selected arguments.
+func (f *expressionSQLFrame) selectedArgumentsCallSQL(e parser.FunctionExpr, name string) (string, error) {
+	parts := make([]string, len(e.Args))
+	for i, arg := range e.Args {
+		text, err := f.selectedOperand(i, arg, DeparseParent{functionArgument: true})
+		if err != nil {
+			return "", err
+		}
+		if len(e.ArgNames) != 0 && e.ArgNames[i].Text != "" {
+			text = catalog.QuoteIdentifier(e.ArgNames[i].Text) + " => " + text
+		}
+		parts[i] = text
+	}
+	functionName := "pg_catalog." + name
+	if f.v.Presentation.Deparse {
+		functionName = f.v.Presentation.identifier(name)
+	}
+	return functionName + "(" + strings.Join(parts, ", ") + ")", nil
+}
+
+// similarEscapeSQL renders the SIMILAR ... ESCAPE function syntax.
+func (f *expressionSQLFrame) similarEscapeSQL(e parser.FunctionExpr) (string, error) {
+	if len(e.Args) < 1 || len(e.Args) > 2 {
+		return "", fmt.Errorf("stuntgres: invalid stored SIMILAR normalizer arity")
+	}
+	pattern, err := f.child(e.Args[0])
+	if err != nil {
+		return "", err
+	}
+	if f.v.Presentation.Deparse {
+		if len(e.Args) == 1 {
+			return "similar_to_escape(" + pattern + ")", nil
+		}
+		escape, err := f.child(e.Args[1])
+		if err != nil {
+			return "", err
+		}
+		return "similar_to_escape(" + pattern + ", " + escape + ")", nil
+	}
+	if len(e.Args) == 1 {
+		return pattern, nil
+	}
+	escape, err := f.child(e.Args[1])
+	if err != nil {
+		return "", err
+	}
+	return pattern + " ESCAPE " + escape, nil
+}
+
+// similarSubstringSQL renders SUBSTRING ... SIMILAR ... ESCAPE.
+func (f *expressionSQLFrame) similarSubstringSQL(e parser.FunctionExpr, name string) (string, error) {
+	if name != "substring" || len(e.Args) != 3 {
+		return "", fmt.Errorf("stuntgres: invalid stored SIMILAR substring occurrence")
+	}
+	source, err := f.child(e.Args[0])
+	if err != nil {
+		return "", err
+	}
+	pattern, err := f.child(e.Args[1])
+	if err != nil {
+		return "", err
+	}
+	escape, err := f.child(e.Args[2])
+	if err != nil {
+		return "", err
+	}
+	if e.Syntax == parser.SQLFunctionSyntax {
+		return "SUBSTRING(" + source + " SIMILAR " + pattern + " ESCAPE " + escape + ")", nil
+	}
+	functionName := `pg_catalog."substring"`
+	if f.v.Presentation.Deparse {
+		functionName = `"substring"`
+	}
+	return functionName + "(" + source + ", " + pattern + ", " + escape + ")", nil
+}
+
+// posixSubstringSQL renders the POSIX regular-expression form of SUBSTRING.
+func (f *expressionSQLFrame) posixSubstringSQL(e parser.FunctionExpr, name string) (string, error) {
+	if name != "substring" || len(e.Args) != 2 {
+		return "", fmt.Errorf("stuntgres: invalid stored POSIX substring occurrence")
+	}
+	source, err := f.child(e.Args[0])
+	if err != nil {
+		return "", err
+	}
+	pattern, err := f.child(e.Args[1])
+	if err != nil {
+		return "", err
+	}
+	if e.Syntax == parser.SQLFunctionSyntax && !f.v.Presentation.Deparse {
+		return "SUBSTRING(" + source + " FROM " + pattern + ")", nil
+	}
+	functionName := `pg_catalog."substring"`
+	if f.v.Presentation.Deparse {
+		functionName = `"substring"`
+	}
+	return functionName + "(" + source + ", " + pattern + ")", nil
+}
+
+// trimSyntaxSQL renders the TRIM syntax.
+func (f *expressionSQLFrame) trimSyntaxSQL(e parser.FunctionExpr, name string) (string, error) {
+	if len(e.Args) < 1 || len(e.Args) > 2 {
+		return "", fmt.Errorf("stuntgres: invalid stored TRIM arity")
+	}
+	source, err := f.child(e.Args[0])
+	if err != nil {
+		return "", err
+	}
+	set := ""
+	if len(e.Args) == 2 {
+		set, err = f.child(e.Args[1])
+		if err != nil {
+			return "", err
+		}
+	}
+	pieces, err := functions.TrimPieces(name, len(e.Args))
+	if err != nil {
+		return "", err
+	}
+	return templateSQL(pieces, []string{source, set}, "", rawSyntaxWord)
+}
+
+// extractSyntaxSQL renders the EXTRACT syntax.
+func (f *expressionSQLFrame) extractSyntaxSQL(e parser.FunctionExpr) (string, error) {
+	if len(e.Args) != 2 {
+		return "", fmt.Errorf("stuntgres: invalid stored EXTRACT arity")
+	}
+	field, err := f.child(e.Args[0])
+	if err != nil {
+		return "", err
+	}
+	if f.v.Presentation.Deparse {
+		literal, ok := e.Args[0].(parser.LiteralExpr)
+		if !ok {
+			return "", fmt.Errorf("stuntgres: invalid stored EXTRACT field")
+		}
+		// PG's catalog renderer quotes the field as an identifier. The
+		// child call above still advances literal capture.
+		field = f.v.Presentation.identifier(literal.Value.Text)
+	}
+	source, err := f.child(e.Args[1])
+	if err != nil {
+		return "", err
+	}
+	return "EXTRACT(" + field + " FROM " + source + ")", nil
+}
+
+// variadicCallSQL renders a VARIADIC call of format and the variadic string and JSON constructors.
+func (f *expressionSQLFrame) variadicCallSQL(e parser.FunctionExpr, name string) (string, error) {
+	parts := make([]string, len(e.Args))
+	for i, arg := range e.Args {
+		text, err := f.child(arg)
+		if err != nil {
+			return "", err
+		}
+		if i == len(e.Args)-1 {
+			text = "VARIADIC " + text
+		}
+		parts[i] = text
+	}
+	functionName := catalog.ObjectNameText(e.Name)
+	if functions.JSONCreateKind(name) != 0 {
+		functionName = "pg_catalog." + name
+	}
+	if f.v.Presentation.Deparse {
+		functionName = f.v.Presentation.identifier(name)
+	}
+	return functionName + "(" + strings.Join(parts, ", ") + ")", nil
+}
+
+// catalogQualifiedCallSQL renders the functions that keep a pg_catalog-qualified name and named arguments.
+func (f *expressionSQLFrame) catalogQualifiedCallSQL(e parser.FunctionExpr, name string) (string, error) {
+	functionName, identifier := "pg_catalog."+name, catalog.QuoteIdentifier
+	if f.v.Presentation.Deparse {
+		functionName, identifier = f.v.Presentation.identifier(name), f.v.Presentation.identifier
+	}
+	parts := make([]string, len(e.Args))
+	for i, arg := range e.Args {
+		text, err := f.operand(arg, DeparseParent{functionArgument: true})
+		if err != nil {
+			return "", err
+		}
+		if len(e.ArgNames) > i && e.ArgNames[i].Text != "" {
+			text = identifier(e.ArgNames[i].Text) + " => " + text
+		}
+		if (name == "pg_restore_relation_stats" ||
+			name == "pg_restore_attribute_stats" ||
+			parser.JSONBSetFunctionName(name) ||
+			parser.JSONBPathQueryFunctionName(name) ||
+			name == "json_strip_nulls" ||
+			name == "jsonb_strip_nulls" ||
+			name == "json_extract_path" ||
+			name == "json_extract_path_text" ||
+			name == "jsonb_extract_path" ||
+			name == "jsonb_extract_path_text") &&
+			e.Variadic &&
+			i == len(e.Args)-1 {
+			text = "VARIADIC " + text
+		}
+		parts[i] = text
+	}
+	return functionName + "(" + strings.Join(parts, ", ") + ")", nil
+}
+
+// subscriptExprSQL is the parser.SubscriptExpr case of QueryRenderer.ExpressionSQLAt.
+func (f *expressionSQLFrame) subscriptExprSQL(e parser.SubscriptExpr) (string, error) {
+	text, err := f.child(e.Base)
+	if err != nil {
+		return "", err
+	}
+	// Display parenthesizes the base unless it is a plain column or a
+	// field selection, as PostgreSQL's ruleutils does.
+	if _, column := e.Base.(parser.ColumnExpr); !f.v.Presentation.Deparse || !column {
+		if _, field := e.Base.(parser.FieldExpr); !f.v.Presentation.Deparse || !field {
+			text = "(" + text + ")"
+		}
+	}
+	for _, s := range e.Subscripts {
+		text += "["
+		if s.Lower != nil {
+			part, err := f.child(s.Lower)
+			if err != nil {
+				return "", err
+			}
+			text += part
+		}
+		if s.Slice {
+			text += ":"
+		}
+		if s.Upper != nil {
+			part, err := f.child(s.Upper)
+			if err != nil {
+				return "", err
+			}
+			text += part
+		}
+		text += "]"
+	}
+	return text, nil
+}
+
+// expressionSQLFrame is one ExpressionSQLAt occurrence: the renderer, catalog, path and node ordinal its operands are rendered with.
+type expressionSQLFrame struct {
+	v                       *QueryRenderer
+	ctx                     context.Context
+	catalogView             catalog.Read
+	path                    analyze.ViewLiteralPath
+	ordinal                 *int
+	currentOrderedSetDirect bool
+}
+
+func (f *expressionSQLFrame) operand(expr parser.Expr, parent DeparseParent) (string, error) {
+	parent.orderedSetDirect = parent.orderedSetDirect || f.currentOrderedSetDirect
+	childPath := f.path
+	childPath.Argument = 0
+	return f.v.ExpressionSQLAt(f.ctx, f.catalogView, expr, childPath, f.ordinal, parent)
+}
+
+func (f *expressionSQLFrame) child(expr parser.Expr) (string, error) {
+	return f.operand(expr, DeparseParent{})
+}
+
+func (f *expressionSQLFrame) args(expressions []parser.Expr) (string, error) {
+	parts := make([]string, 0, len(expressions))
+	for _, expr := range expressions {
+		text, err := f.operand(expr, DeparseParent{functionArgument: true})
+		if err != nil {
+			return "", err
+		}
+		if text != "" {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, ", "), nil
+}
+
+func (f *expressionSQLFrame) selectedOperand(index int, expr parser.Expr, parent DeparseParent) (string, error) {
+	argumentPath := f.path
+	argumentPath.Argument = 0
+	argumentPath.Node = *f.ordinal
+	text, err := f.operand(expr, parent)
+	if err != nil {
+		return "", err
+	}
+	key := f.path
+	key.Argument = index + 1
+	usage, captured := f.v.castUsages[key]
+	if !captured {
+		return text, nil
+	}
+	if _, explicitCast := expr.(parser.CastExpr); explicitCast && !f.v.Presentation.Deparse {
+		// Replayed selected arguments already carry this formal annotation.
+		// Preserve different usages and conversions, but do not nest the same
+		// transport cast on every Dump/Restore cycle.
+		if written, captured := f.v.castUsages[argumentPath]; captured && written == usage {
+			return text, nil
+		}
+	}
+	if f.v.Presentation.Deparse {
+		r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty, Output: f.v.Presentation.Output}
+		simple := false
+		switch expr.(type) {
+		case parser.ColumnExpr, parser.LiteralExpr, parser.TypedLiteralExpr:
+			simple = true
+		case parser.CastExpr:
+			simple = f.v.Presentation.Pretty && parent.functionArgument
+		case parser.FunctionExpr:
+			call := expr.(parser.FunctionExpr)
+			simple = len(call.Name.Parts) != 0 &&
+				(parser.ArrayTransformFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) ||
+					parser.ArraySearchFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text) ||
+					parser.ArrayInspectFunctionName(call.Name.Parts[len(call.Name.Parts)-1].Text))
+		}
+		return r.cast(text, usage, simple)
+	}
+	declaration, err := regobj.TypeDeclaration(f.catalogView, usage)
+	if err != nil {
+		return "", err
+	}
+	return "CAST(" + text + " AS " + declaration + ")", nil
 }
 
 func windowSpecSQL(spec parser.WindowSpec, child func(parser.Expr) (string, error), policy Presentation) (string, error) {
