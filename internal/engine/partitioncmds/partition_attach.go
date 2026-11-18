@@ -79,20 +79,7 @@ func AttachPartitionAndUnlock(
 		}
 	}
 	e.Mu.Lock()
-	auth, err = e.StatementAuthorizationLocked(op, raw)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	lookupAuth, err = e.PartitionAttachAuthorization(op, auth)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	candidate, err := e.ResolveRelationReference(lookupAuth, raw.Partition, true)
-	if err == nil {
-		err = lookupAuth.Check(access.Requirement{Object: candidate, OwnerOnly: true, OwnerNoun: "table"})
-	}
+	candidate, auth, err := resolveAttachCandidateLocked(e, op, raw)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -114,43 +101,11 @@ func AttachPartitionAndUnlock(
 	// Capture the actual grant-time catalog, not the pre-wait index/provider set.
 	// Evaluated datums survive this refresh and are never transformed twice.
 	e.Mu.Lock()
-	auth, err = e.StatementAuthorizationLocked(op, raw)
-	if err == nil {
-		lookupAuth, err = e.PartitionAttachAuthorization(op, auth)
-	}
-	if err == nil {
-		err = partitionAttachName(e, lookupAuth, raw.Name, scope.LockedRef)
-	}
-	if err == nil {
-		err = partitionAttachName(e, lookupAuth, raw.Partition, candidate)
-	}
-	if err == nil {
-		err = lookupAuth.Check(access.Requirement{Object: scope.LockedRef, OwnerOnly: true, OwnerNoun: "table"})
-	}
-	if err == nil {
-		err = lookupAuth.Check(access.Requirement{Object: candidate, OwnerOnly: true, OwnerNoun: "table"})
-	}
-	if err == nil {
-		err = scope.ValidateLockedRelation(e)
-	}
+	auth, stage, child, err = restageAttachLocked(e, scope, op, raw, parent, candidate, pending)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return core.Result{}, err
 	}
-	if auth.Catalog.Get(parent.Address()) != parent {
-		e.Mu.Unlock()
-		return core.Result{}, ids.ErrCatalogReplaced
-	}
-	child = auth.Catalog.MustRelation(candidate.Address)
-	e.DiscardCatalogStage(pending.Stage)
-	stage = e.BeginAuthorizedCatalogStage(auth, op.Session)
-	stage.Indexes().Output = scope.Output
-	pending.Stage, pending.Auth, pending.Child = stage, auth, child
-	for address := range scope.PartitionRelations {
-		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(address))
-	}
-	stage.DomainBases = append(stage.DomainBases, parent, child)
-	e.Mu.Unlock()
 	if err = partition.AttachEligibility(auth.Catalog, parent, child); err != nil {
 		return core.Result{}, err
 	}
@@ -207,6 +162,78 @@ func AttachPartitionAndUnlock(
 	// implicit Finish and explicit COMMIT/savepoints own their publication.
 	err = e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
 	return core.Result{}, err
+}
+
+// resolveAttachCandidateLocked is the lock window of AttachPartitionAndUnlock.
+// Engine.Mu is held on entry and on every return.
+func resolveAttachCandidateLocked(e *core.Engine, op *session.Operation, raw *parser.AlterTableAttachPartition) (ids.ObjectRef, core.AuthorizationView, error) {
+	var auth core.AuthorizationView
+	var lookupAuth core.AuthorizationView
+	var err error
+	auth, err = e.StatementAuthorizationLocked(op, raw)
+	if err != nil {
+		return ids.ObjectRef{}, auth, err
+	}
+	lookupAuth, err = e.PartitionAttachAuthorization(op, auth)
+	if err != nil {
+		return ids.ObjectRef{}, auth, err
+	}
+	candidate, err := e.ResolveRelationReference(lookupAuth, raw.Partition, true)
+	if err == nil {
+		err = lookupAuth.Check(access.Requirement{Object: candidate, OwnerOnly: true, OwnerNoun: "table"})
+	}
+	return candidate, auth, err
+}
+
+// restageAttachLocked reauthorizes ATTACH PARTITION at grant time, rechecks
+// both names, ownership and the parent, and replaces the pending definition's
+// stage with one begun on the current catalog, which it returns.
+// Engine.Mu is held on entry and on every return.
+func restageAttachLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	raw *parser.AlterTableAttachPartition,
+	parent *catalog.Relation,
+	candidate ids.ObjectRef,
+	pending *tablecmds.PendingPartitionDefinition,
+) (core.AuthorizationView, *core.CatalogStage, *catalog.Relation, error) {
+	auth, err := e.StatementAuthorizationLocked(op, raw)
+	var lookupAuth core.AuthorizationView
+	if err == nil {
+		lookupAuth, err = e.PartitionAttachAuthorization(op, auth)
+	}
+	if err == nil {
+		err = partitionAttachName(e, lookupAuth, raw.Name, scope.LockedRef)
+	}
+	if err == nil {
+		err = partitionAttachName(e, lookupAuth, raw.Partition, candidate)
+	}
+	if err == nil {
+		err = lookupAuth.Check(access.Requirement{Object: scope.LockedRef, OwnerOnly: true, OwnerNoun: "table"})
+	}
+	if err == nil {
+		err = lookupAuth.Check(access.Requirement{Object: candidate, OwnerOnly: true, OwnerNoun: "table"})
+	}
+	if err == nil {
+		err = scope.ValidateLockedRelation(e)
+	}
+	if err != nil {
+		return core.AuthorizationView{}, nil, nil, err
+	}
+	if auth.Catalog.Get(parent.Address()) != parent {
+		return core.AuthorizationView{}, nil, nil, ids.ErrCatalogReplaced
+	}
+	child := auth.Catalog.MustRelation(candidate.Address)
+	e.DiscardCatalogStage(pending.Stage)
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
+	stage.Indexes().Output = scope.Output
+	pending.Stage, pending.Auth, pending.Child = stage, auth, child
+	for address := range scope.PartitionRelations {
+		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(address))
+	}
+	stage.DomainBases = append(stage.DomainBases, parent, child)
+	return auth, stage, child, nil
 }
 
 func partitionAttachName(e *core.Engine, auth core.AuthorizationView, name parser.ObjectName, held ids.ObjectRef) error {

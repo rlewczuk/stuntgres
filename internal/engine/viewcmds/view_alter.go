@@ -13,6 +13,7 @@ import (
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/engine/view"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 )
 
 // ExecuteAlterView runs ALTER [MATERIALIZED] VIEW other than OWNER TO,
@@ -110,22 +111,15 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	refs, notices, epoch, err := resolveDropViewTargetsLocked(e, scope, s)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	refs, notices, err := view.DropTargets(newViewHost(e, scope.Op, nil), auth, s)
-	if err != nil {
-		e.Mu.Unlock()
 		return core.Result{}, err
 	}
 	seen := make(map[ids.ObjectAddress]bool, len(refs))
 	for _, ref := range refs {
 		seen[ref.Address] = true
 	}
-	epoch := auth.Catalog.Epoch()
-	e.Mu.Unlock()
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Address.ObjectID < refs[j].Address.ObjectID })
 	policy := lock.Policy{
 		TimeoutSlot:       &scope.Op.LockWait,
@@ -145,28 +139,12 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 	}
 	scope.ReleaseReplacementRead()
 	e.Mu.Lock()
-	auth, err = e.StatementAuthorizationLocked(scope.Op, s)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	if epoch != auth.Catalog.Epoch() {
-		e.Mu.Unlock()
-		return core.Result{}, ids.ErrCatalogReplaced
-	}
-	if err := view.RecheckDropTargets(auth.View, auth, refs); err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-	stage.Drop.DependencyPath, err = core.ReferencePath(auth)
-	if err != nil {
-		e.Mu.Unlock()
-		e.DiscardCatalogStage(stage)
-		return core.Result{}, err
-	}
+	stage, err := stageDropViewLocked(e, scope, s, refs, epoch)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
+	if err != nil {
+		return core.Result{}, err
+	}
 	targets := make([]ids.ObjectAddress, len(refs))
 	for i, ref := range refs {
 		targets[i] = ref.Address
@@ -215,4 +193,49 @@ func ExecuteDropView(e *core.Engine, scope *core.StatementScope, s *parser.DropV
 		scope.Op.EmitNotice(session.LevelNotice, notice)
 	}
 	return core.Result{}, nil
+}
+
+// resolveDropViewTargetsLocked authorizes DROP VIEW and resolves its targets
+// and the notices for missing ones in the current catalog epoch.
+// Engine.Mu is held on entry and on every return.
+func resolveDropViewTargetsLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	s *parser.DropView,
+) ([]ids.ObjectRef, []sqlstate.Error, ids.CatalogEpoch, error) {
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	refs, notices, err := view.DropTargets(newViewHost(e, scope.Op, nil), auth, s)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	return refs, notices, auth.Catalog.Epoch(), nil
+}
+
+// stageDropViewLocked reauthorizes DROP VIEW after its lock waits, rechecks
+// the targets in the same catalog epoch and begins the drop stage. The stage
+// is nil when a check fails before it begins.
+// Engine.Mu is held on entry and on every return.
+func stageDropViewLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	s *parser.DropView,
+	refs []ids.ObjectRef,
+	epoch ids.CatalogEpoch,
+) (*core.CatalogStage, error) {
+	auth, err := e.StatementAuthorizationLocked(scope.Op, s)
+	if err != nil {
+		return nil, err
+	}
+	if epoch != auth.Catalog.Epoch() {
+		return nil, ids.ErrCatalogReplaced
+	}
+	if err := view.RecheckDropTargets(auth.View, auth, refs); err != nil {
+		return nil, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
+	stage.Drop.DependencyPath, err = core.ReferencePath(auth)
+	return stage, err
 }

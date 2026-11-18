@@ -78,7 +78,7 @@ func DetachPartitionAndUnlock(
 	if err = scope.AcquirePartitionLock(candidate, lock.AccessExclusive); err != nil {
 		return core.Result{}, err
 	}
-	catalog, child, err := partitionAttachRelation(e, scope, candidate)
+	_, child, err := partitionAttachRelation(e, scope, candidate)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -92,7 +92,35 @@ func DetachPartitionAndUnlock(
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	auth, err = e.StatementAuthorizationLocked(op, raw)
+	stage, child, err := restageDetachLocked(e, scope, op, raw, parent, candidate)
+	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
+	}
+	defer e.DiscardCatalogStage(stage)
+	if err = partition.StageDetach(stage, stage.Base, parent, child); err != nil {
+		return core.Result{}, err
+	}
+	if _, err = e.ValidateCatalogStage(op.Context(), stage); err != nil {
+		return core.Result{}, err
+	}
+	stage.RecordDDLCommand("ALTER TABLE", parent.Address())
+	return core.Result{}, e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
+}
+
+// restageDetachLocked reauthorizes DETACH PARTITION after its partition locks
+// were granted, rechecks both names and the parent, and begins the detach
+// stage on the current catalog.
+// Engine.Mu is held on entry and on every return.
+func restageDetachLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	op *session.Operation,
+	raw *parser.AlterTableDetachPartition,
+	parent *catalog.Relation,
+	candidate ids.ObjectRef,
+) (*core.CatalogStage, *catalog.Relation, error) {
+	auth, err := e.StatementAuthorizationLocked(op, raw)
 	if err == nil {
 		err = partitionAttachName(e, auth, raw.Name, scope.LockedRef)
 	}
@@ -109,25 +137,14 @@ func DetachPartitionAndUnlock(
 		err = ids.ErrCatalogReplaced
 	}
 	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
+		return nil, nil, err
 	}
-	catalog = auth.Catalog
-	child = catalog.MustRelation(candidate.Address)
-	stage := e.BeginCatalogStage(catalog)
+	child := auth.Catalog.MustRelation(candidate.Address)
+	stage := e.BeginCatalogStage(auth.Catalog)
 	stage.AuthorizeLocked(auth, op.Session)
 	stage.Indexes().Output = scope.Output
 	for address := range scope.PartitionRelations {
-		stage.DomainBases = append(stage.DomainBases, catalog.Get(address))
+		stage.DomainBases = append(stage.DomainBases, auth.Catalog.Get(address))
 	}
-	e.Mu.Unlock()
-	defer e.DiscardCatalogStage(stage)
-	if err = partition.StageDetach(stage, stage.Base, parent, child); err != nil {
-		return core.Result{}, err
-	}
-	if _, err = e.ValidateCatalogStage(op.Context(), stage); err != nil {
-		return core.Result{}, err
-	}
-	stage.RecordDDLCommand("ALTER TABLE", parent.Address())
-	return core.Result{}, e.StageCatalogOverlay(scope, stage, scope.PendingCatalog().Clone())
+	return stage, child, nil
 }

@@ -22,47 +22,11 @@ func detachConcurrentAndUnlock(
 	raw *parser.AlterTableDetachPartition,
 	parent *catalog.Relation,
 ) (core.Result, error) {
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-	if parent.Partition == nil {
-		err := partition.DetachKindError(auth.Catalog, parent, false)
-		if raw.Mode == parser.DetachFinalize {
-			d := *err.(*sqlstate.Error)
-			d.Message = strings.Replace(d.Message, "DETACH PARTITION", "DETACH PARTITION ... FINALIZE", 1)
-			err = &d
-		}
-		return fail(err)
-	}
-	if err := partitionAttachName(e, auth, raw.Name, s.LockedRef); err != nil {
-		return fail(err)
-	}
-	if raw.Mode == parser.DetachConcurrent {
-		if parent.Partition.DefaultChild != (ids.ObjectAddress{}) {
-			return fail(sqlstate.New("55000", "cannot detach partitions concurrently when a default partition exists"))
-		}
-		if pending := partition.PendingChild(auth.Catalog, parent); pending != nil {
-			return fail(partition.ConcurrentPendingError(auth.Catalog, parent, pending))
-		}
-	}
-	childRef, err := e.ResolveRelationReference(auth, raw.Partition, true)
-	if err != nil {
-		return fail(err)
-	}
-	child := auth.Catalog.MustRelation(childRef.Address)
-	if child.RelationKind == catalog.IndexRelation || child.RelationKind == catalog.CompositeRelation {
-		return fail(partition.DetachKindError(auth.Catalog, child, true))
-	}
-	if err = partition.DetachMembership(parent, child); err != nil {
-		return fail(err)
-	}
-	if raw.Mode == parser.DetachFinalize {
-		if err = partition.RequirePending(parent, child); err != nil {
-			return fail(err)
-		}
-	}
-	if err = s.ObservePartitionRelationLocked(e, childRef); err != nil {
-		return fail(err)
-	}
+	childRef, err := resolveDetachChildLocked(e, s, auth, raw, parent)
 	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
+	}
 	mode := lock.AccessExclusive
 	if raw.Mode == parser.DetachConcurrent {
 		mode = lock.ShareUpdateExclusive
@@ -121,6 +85,59 @@ func detachConcurrentAndUnlock(
 		s.RecordDDLCommand("ALTER TABLE", parent.Address())
 	}
 	return core.Result{}, nil
+}
+
+// resolveDetachChildLocked checks DETACH PARTITION [CONCURRENTLY | FINALIZE]
+// against the partitioned parent, resolves the partition and records it as a
+// partition relation of the statement.
+// Engine.Mu is held on entry and on every return.
+func resolveDetachChildLocked(
+	e *core.Engine,
+	s *core.StatementScope,
+	auth core.AuthorizationView,
+	raw *parser.AlterTableDetachPartition,
+	parent *catalog.Relation,
+) (ids.ObjectRef, error) {
+	if parent.Partition == nil {
+		err := partition.DetachKindError(auth.Catalog, parent, false)
+		if raw.Mode == parser.DetachFinalize {
+			d := *err.(*sqlstate.Error)
+			d.Message = strings.Replace(d.Message, "DETACH PARTITION", "DETACH PARTITION ... FINALIZE", 1)
+			err = &d
+		}
+		return ids.ObjectRef{}, err
+	}
+	if err := partitionAttachName(e, auth, raw.Name, s.LockedRef); err != nil {
+		return ids.ObjectRef{}, err
+	}
+	if raw.Mode == parser.DetachConcurrent {
+		if parent.Partition.DefaultChild != (ids.ObjectAddress{}) {
+			return ids.ObjectRef{}, sqlstate.New("55000", "cannot detach partitions concurrently when a default partition exists")
+		}
+		if pending := partition.PendingChild(auth.Catalog, parent); pending != nil {
+			return ids.ObjectRef{}, partition.ConcurrentPendingError(auth.Catalog, parent, pending)
+		}
+	}
+	childRef, err := e.ResolveRelationReference(auth, raw.Partition, true)
+	if err != nil {
+		return ids.ObjectRef{}, err
+	}
+	child := auth.Catalog.MustRelation(childRef.Address)
+	if child.RelationKind == catalog.IndexRelation || child.RelationKind == catalog.CompositeRelation {
+		return ids.ObjectRef{}, partition.DetachKindError(auth.Catalog, child, true)
+	}
+	if err = partition.DetachMembership(parent, child); err != nil {
+		return ids.ObjectRef{}, err
+	}
+	if raw.Mode == parser.DetachFinalize {
+		if err = partition.RequirePending(parent, child); err != nil {
+			return ids.ObjectRef{}, err
+		}
+	}
+	if err = s.ObservePartitionRelationLocked(e, childRef); err != nil {
+		return ids.ObjectRef{}, err
+	}
+	return childRef, nil
 }
 
 func detachPhaseAuthorityLocked(

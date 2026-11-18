@@ -83,15 +83,37 @@ func ImportTriggerCloneLinks(e *core.Engine, ctx context.Context, op *session.Op
 		return nil
 	}
 	e.Mu.Lock()
+	stage, epoch, err := stageTriggerCloneLinksLocked(e, ctx, op, records)
+	e.Mu.Unlock()
+	defer e.DiscardCatalogStage(stage)
+	if err != nil {
+		return err
+	}
+	prepared, err := e.ValidateCatalogStage(ctx, stage)
+	if err != nil {
+		return err
+	}
+	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: epoch})
+	return err
+}
+
+// stageTriggerCloneLinksLocked checks the trusted restore authority and stages
+// the retained trigger clone links of Restore. On a failure after the stage
+// began it returns the stage with the error, so that the caller discards it.
+// Engine.Mu is held on entry and on every return.
+func stageTriggerCloneLinksLocked(
+	e *core.Engine,
+	ctx context.Context,
+	op *session.Operation,
+	records []RestoredTriggerClone,
+) (*core.CatalogStage, ids.CatalogEpoch, error) {
 	auth, err := e.AuthorizationLocked(op)
 	if err != nil {
-		e.Mu.Unlock()
-		return err
+		return nil, 0, err
 	}
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
 	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
-		e.Mu.Unlock()
-		return fmt.Errorf("stuntgres: invalid trigger clone import authority")
+		return nil, 0, fmt.Errorf("stuntgres: invalid trigger clone import authority")
 	}
 	auth.State.CurrentUser = bootstrap.Ref
 	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
@@ -168,15 +190,5 @@ func ImportTriggerCloneLinks(e *core.Engine, ctx context.Context, op *session.Op
 			}
 		}
 	}
-	e.Mu.Unlock()
-	defer e.DiscardCatalogStage(stage)
-	if err != nil {
-		return err
-	}
-	prepared, err := e.ValidateCatalogStage(ctx, stage)
-	if err != nil {
-		return err
-	}
-	_, err = e.PublishCatalogOperation(op, nil, prepared, core.PublishToken{Epoch: auth.Catalog.Epoch()})
-	return err
+	return stage, auth.Catalog.Epoch(), err
 }
