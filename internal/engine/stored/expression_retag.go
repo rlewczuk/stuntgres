@@ -90,6 +90,22 @@ func MapExpressionReader(
 	return mapExpressionWithProcedure(view, reader, node, retainedType, queryMapper, recipe, substituteSources, leaf, retain, nil, collations...)
 }
 
+// retagWalker is one mapExpressionWithProcedure call: the catalog read and type and procedure maps
+// it applies, the node's info being rebuilt, and the sticky err and changed flag its children
+// share.
+type retagWalker struct {
+	view              catalog.Read
+	reader            catalog.DefinitionReader
+	retainedType      func(*sqltype.Descriptor) *sqltype.Descriptor
+	recipe            expr.RoutineRecipeReference
+	substituteSources bool
+	procedure         catalog.ProcedureRemapper
+	info              expr.Info
+	typ               *sqltype.Descriptor
+	changed           bool
+	err               error
+}
+
 func mapExpressionWithProcedure(
 	view catalog.Read,
 	reader catalog.DefinitionReader,
@@ -123,29 +139,8 @@ func mapExpressionWithProcedure(
 	}
 	info := expr.InfoOf(node)
 	if call, ok := node.(functions.StatisticsMCVItems); ok {
-		if err := call.ValidateStoredProvider(); err != nil {
+		if err := checkMCVItemsDeclaration(view, reader, call); err != nil {
 			return nil, false, err
-		}
-		captured, err := routine.ExpressionRoutineDescriptor(call)
-		if err != nil {
-			return nil, false, err
-		}
-		if captured == nil ||
-			captured.Address().ObjectID != 3427 ||
-			captured.Builtin == nil ||
-			captured.Builtin.Identity.ID != 3427 ||
-			captured.Builtin.Identity.Namespace != ids.PGCatalogNamespaceOID ||
-			captured.Builtin.Providers&functions.EmbeddedRoutineProvider == 0 {
-			return nil, false, fmt.Errorf("stuntgres: invalid MCV item routine declaration")
-		}
-		if view.State() != nil {
-			// Authenticate the original even for an identity rewrite, before
-			// any mapper can replace its declaration or type generations.
-			descriptor, _ := catalog.DescriptorAt(view, reader, captured.Address())
-			current, _ := descriptor.(*catalog.Procedure)
-			if !routine.SameRoutineDeclaration(current, captured) {
-				return nil, false, fmt.Errorf("stuntgres: stale MCV item routine declaration")
-			}
 		}
 	}
 	if leaf != nil || directChild != nil {
@@ -164,222 +159,34 @@ func mapExpressionWithProcedure(
 		info.RoutineRecipeReference = recipe
 		changed = true
 	}
-	var err error
-	originalProcedure := func(original *catalog.Procedure) (*catalog.Procedure, bool) {
-		var next *catalog.Procedure
-		next, err = procedure(original)
-		return next, err == nil && next != nil
+	w := retagWalker{
+		view:              view,
+		reader:            reader,
+		retainedType:      retainedType,
+		recipe:            recipe,
+		substituteSources: substituteSources,
+		procedure:         procedure,
+		info:              info,
+		typ:               typ,
+		changed:           changed,
 	}
-	if info.RoutineReference != nil {
-		captured, failure := routine.ExpressionRoutineDescriptor(node)
-		if failure != nil {
-			return nil, false, failure
+	if w.info.RoutineReference != nil {
+		if err := w.remapRoutineReference(node, collations); err != nil {
+			return nil, false, err
 		}
-		if view.State() != nil {
-			current, ok := originalProcedure(captured)
-			if err != nil {
-				return nil, false, err
-			}
-			if capture, installed := isnCaptureOf(node); ok && installed {
-				if failure := remapIsnRoutine(view, reader, captured, current, capture, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if capture, installed := hstoreComparisonCaptureOf(node); ok && installed {
-				if failure := remapHstoreComparisonRoutine(view, reader, captured, current, capture, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if capture, installed := ltreeComparisonCaptureOf(node); ok && installed {
-				if failure := remapLtreeComparisonRoutine(view, reader, captured, current, capture, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if capture, isCube := cubeComparisonCaptureOf(node); ok && isCube {
-				if failure := remapCubeComparisonRoutine(view, reader, captured, current, capture, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, installed := node.(plan.GinEnumCompareExpr); installed && ok {
-				if failure := remapGinEnumCompare(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if capture, isCitext := citextComparisonCaptureOf(node); isCitext {
-				if failure := remapCitextComparisonRoutine(view, reader, captured, current, capture, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if capture, isCitext := citextPatternCaptureOf(node); isCitext {
-				if failure := remapCitextPatternRoutine(view, reader, captured, current, capture, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isCitext := citextRegexpCallOf(node); isCitext {
-				if failure := remapCitextRegexpRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isHstore := node.(functions.HstoreRecord); isHstore {
-				if failure := remapHstoreRecordRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isHstore := node.(functions.HstoreConstruct); isHstore {
-				if failure := remapHstoreConstructRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isHstore := node.(functions.HstoreRows); isHstore {
-				if failure := remapHstoreRowsRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, installed := node.(functions.PgTrgm); installed {
-				if failure := remapPgTrgmRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isHstore := node.(functions.HstoreArray); isHstore {
-				if failure := remapHstoreArrayRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, installed := node.(functions.IntarraySort); installed {
-				if failure := remapIntarraySortRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, installed := node.(functions.IntarraySlice); installed {
-				if failure := remapIntarraySliceRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, installed := node.(functions.IntarraySet); installed {
-				if failure := remapIntarraySetRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isLtree := node.(functions.LtreeArray); isLtree {
-				if failure := remapLtreeArrayRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isLtree := node.(functions.LtreeLtxtquery); isLtree {
-				if failure := remapLtreeLtxtqueryRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isLtree := node.(functions.LtreeHierarchy); isLtree {
-				if failure := remapLtreeHierarchyRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isLtree := node.(functions.LtreePath); isLtree {
-				if failure := remapLtreePathRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isLtree := node.(functions.LtreeLquery); isLtree {
-				if failure := remapLtreeLqueryRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isHstore := node.(functions.HstoreJSON); isHstore {
-				if failure := remapHstoreJSONRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			if call, isCitext := citextStringCallOf(node); isCitext {
-				if failure := remapCitextStringRoutine(view, reader, captured, current, call, retainedType); failure != nil {
-					return nil, false, failure
-				}
-			}
-			sameSignature := ok && current.Signature == captured.Signature
-			if captured.RangeConstructor != nil {
-				sameSignature = ok &&
-					current.RangeConstructor != nil &&
-					current.RangeConstructor.Form == captured.RangeConstructor.Form &&
-					current.RangeConstructor.Type == retainedType(captured.RangeConstructor.Type)
-			}
-			if ok && captured.SQL != nil {
-				var collation typedef.CollationRemapper
-				if len(collations) != 0 {
-					collation = collations[0]
-				}
-				sameSignature, err = sameMappedSQLRoutine(current, captured, retainedType, collation)
-				if err != nil {
-					return nil, false, err
-				}
-			} else if ok && !sameSignature {
-				// Symbolic type-address mapping may change a provider's numeric
-				// signature. Validate the mapped ORIGINAL against the target;
-				// do not replace it with the target's newer descriptor.
-				descriptor, _ := catalog.DescriptorAt(view, reader, current.Address())
-				target, _ := descriptor.(*catalog.Procedure)
-				sameSignature = routine.SameRoutineDeclaration(target, current)
-			}
-			if cube, cubeCall := node.(plan.InstalledCubeExpr); cubeCall {
-				sameSignature = ok && sameMappedCubeSignature(cube, current, retainedType)
-			} else if earth, earthCall := node.(plan.InstalledEarthExpr); earthCall {
-				sameSignature = ok && sameMappedEarthSignature(earth, current, retainedType)
-			} else if installed, spatialCall := node.(plan.InstalledCubeSpatialExpr); spatialCall {
-				mapped := retainedType(installed.Args[0].ResultUsage().Type)
-				sameSignature = ok &&
-					extension.CubeProviderOf(current) == extension.StockCube &&
-					extension.CubeProviderOf(captured) == extension.StockCube &&
-					mapped != nil &&
-					mapped.IsCube() &&
-					current.Signature == extension.CubeBinarySignature(mapped.ID())
-			} else if installed, intervalCall := node.(plan.InstalledSegIntervalExpr); intervalCall {
-				mapped := retainedType(installed.Args[0].ResultUsage().Type)
-				sameSignature = ok &&
-					extension.SegProviderOf(current) == extension.StockSeg &&
-					extension.SegProviderOf(captured) == extension.StockSeg &&
-					mapped != nil &&
-					mapped.IsSeg() &&
-					current.Signature == extension.SegBinarySignature(mapped.ID())
-			}
-			if !ok ||
-				!sameSignature ||
-				current.RoutineKind != captured.RoutineKind ||
-				current.Builtin != captured.Builtin ||
-				current.Implementation != captured.Implementation ||
-				current.AccessMethod != captured.AccessMethod ||
-				current.Conversion != captured.Conversion ||
-				current.Foreign != captured.Foreign {
-				return nil, false, fmt.Errorf("stuntgres: missing remapped routine declaration")
-			}
-			changed = changed || current != captured
-			info.RoutineReference = current
-		}
-		// A catalog-free structural rewrite preserves this already-owned
-		// identity. It neither relocates the callable nor admits its execution.
 	}
 	if len(collations) != 0 && collations[0] != nil {
-		info.Usage.Collation, err = collations[0](info.Usage.Collation)
-		if err != nil {
+		if err := w.remapInfoCollations(node, collations); err != nil {
 			return nil, false, err
 		}
-		changed = changed || info.Usage.Collation != node.ResultUsage().Collation
-		info.CollationLeft, err = collations[0](info.CollationLeft)
-		if err != nil {
-			return nil, false, err
-		}
-		info.CollationRight, err = collations[0](info.CollationRight)
-		if err != nil {
-			return nil, false, err
-		}
-		oldInfo := expr.InfoOf(node)
-		changed = changed || info.CollationLeft != oldInfo.CollationLeft || info.CollationRight != oldInfo.CollationRight
 	}
 	comparisonCollation := func(ref sqltype.CollationRef) sqltype.CollationRef {
-		if err != nil || len(collations) == 0 || collations[0] == nil {
+		if w.err != nil || len(collations) == 0 || collations[0] == nil {
 			return ref
 		}
 		next, failure := collations[0](ref)
-		err = failure
-		changed = changed || next != ref
+		w.err = failure
+		w.changed = w.changed || next != ref
 		return next
 	}
 	mapChild := func(old expr.Expr) (expr.Expr, bool, error) {
@@ -403,18 +210,18 @@ func mapExpressionWithProcedure(
 				collations...,
 			)
 		}
-		changed = changed || replaced
+		w.changed = w.changed || replaced
 		if next != nil && (leaf != nil || directChild != nil || replaced) {
-			info.Property = expr.MergeProperties(info.Property, next.Properties())
+			w.info.Property = expr.MergeProperties(w.info.Property, next.Properties())
 		}
 		return next, replaced, failure
 	}
 	child := func(old expr.Expr) expr.Expr {
-		if err != nil {
+		if w.err != nil {
 			return old
 		}
 		var next expr.Expr
-		next, _, err = mapChild(old)
+		next, _, w.err = mapChild(old)
 		return next
 	}
 	children := func(old []expr.Expr) []expr.Expr {
@@ -422,7 +229,7 @@ func mapExpressionWithProcedure(
 		for i, arg := range old {
 			next, replaced, failure := mapChild(arg)
 			if failure != nil {
-				err = failure
+				w.err = failure
 				return old
 			}
 			if replaced {
@@ -446,43 +253,43 @@ func mapExpressionWithProcedure(
 			inputs[i] = usage
 			inputs[i].Type = retainedType(usage.Type)
 			inputs[i].Collation = comparisonCollation(usage.Collation)
-			changed = changed || inputs[i] != usage
+			w.changed = w.changed || inputs[i] != usage
 		}
-		n.Signature.Inputs, n.Signature.Result = inputs, info.Usage
+		n.Signature.Inputs, n.Signature.Result = inputs, w.info.Usage
 		n.InputCollation = comparisonCollation(n.InputCollation)
-		if err != nil {
-			return nil, false, err
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		rebound, err = n.Rebuild(info, n.Args)
+		rebound, w.err = n.Rebuild(w.info, n.Args)
 	case plan.AssignmentValueExpr:
 		n.Base, n.Value = child(n.Base), child(n.Value)
 		targets, failure := MapRuleAssignmentTargets([]*plan.ArrayAssignmentTarget{n.Target}, mapChild, func(usage sqltype.Usage) (sqltype.Usage, error) {
 			usage.Type = retainedType(usage.Type)
 			usage.Collation = comparisonCollation(usage.Collation)
-			return usage, err
+			return usage, w.err
 		})
 		if failure != nil {
 			return nil, false, failure
 		}
-		changed = changed || targets[0] != n.Target
+		w.changed = w.changed || targets[0] != n.Target
 		n.Target = targets[0]
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.UnnestExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		n.Info = info
+		n.Info = w.info
 		if n.Procedure != nil {
-			proc, ok := originalProcedure(n.Procedure)
-			if err != nil {
-				return nil, false, err
+			proc, ok := w.originalProcedure(n.Procedure)
+			if w.err != nil {
+				return nil, false, w.err
 			}
 			if !ok || extension.IntaggProviderOf(proc) != extension.StockIntagg {
 				return nil, false, fmt.Errorf("stuntgres: missing remapped intagg enumerator")
 			}
-			changed = changed || n.Procedure != proc
+			w.changed = w.changed || n.Procedure != proc
 			n.Procedure = proc
 			if _, err := currentIntaggEnumerator(view, n); err != nil {
 				return nil, false, err
@@ -491,10 +298,10 @@ func mapExpressionWithProcedure(
 		rebound = n
 	case plan.InstalledEarthExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.EarthdistanceProviderOf(proc) != extension.StockEarthdistance {
 			return nil, false, fmt.Errorf("missing remapped earth function")
 		}
@@ -502,10 +309,10 @@ func mapExpressionWithProcedure(
 		if earth != nil {
 			earth = retainedType(earth)
 		}
-		changed = changed || proc != n.Procedure || earth != n.Plan.Earth()
-		n.EarthCoordinate, err = functions.NewEarthCoordinate(info, n.Plan.Operation(), earth, n.Args)
-		if err != nil {
-			return nil, false, err
+		w.changed = w.changed || proc != n.Procedure || earth != n.Plan.Earth()
+		n.EarthCoordinate, w.err = functions.NewEarthCoordinate(w.info, n.Plan.Operation(), earth, n.Args)
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		n.Procedure = proc
 		if err := ValidateInstalledEarth(n, view); err != nil {
@@ -514,31 +321,31 @@ func mapExpressionWithProcedure(
 		rebound = n
 	case plan.InstalledCubeExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
-		if err != nil {
-			return nil, false, err
+		proc, ok := w.originalProcedure(n.Procedure)
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		if !ok || extension.CubeProviderOf(proc) != extension.StockCube {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped cube function")
 		}
-		changed = changed || n.Procedure != proc || n.CubeType != retainedType(n.CubeType)
+		w.changed = w.changed || n.Procedure != proc || n.CubeType != retainedType(n.CubeType)
 		n.Procedure, n.CubeType = proc, retainedType(n.CubeType)
-		n.Info = info
-		if err = ValidateInstalledCube(n, view); err != nil {
-			return nil, false, err
+		n.Info = w.info
+		if w.err = ValidateInstalledCube(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InsertUsernameExpr:
-		n.Info = info
-		if p, ok := info.RoutineReference.(*catalog.Procedure); ok && view.State() != nil {
+		n.Info = w.info
+		if p, ok := w.info.RoutineReference.(*catalog.Procedure); ok && view.State() != nil {
 			namespace, found := view.Namespace(p.Namespace())
 			if !found {
 				return nil, false, fmt.Errorf("stuntgres: missing remapped insert_username namespace")
 			}
-			changed = changed || n.Namespace != namespace.Name()
+			w.changed = w.changed || n.Namespace != namespace.Name()
 			n.Namespace = namespace.Name()
 		}
 		if err := n.ValidateStoredProvider(); err != nil {
@@ -552,38 +359,38 @@ func mapExpressionWithProcedure(
 		rebound = n
 	case plan.CitextComparisonExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
 		if len(collations) != 0 && collations[0] != nil && n.Collation.ID != 0 {
 			mapped, failure := collations[0](n.Collation)
 			if failure != nil {
 				return nil, false, failure
 			}
-			changed = changed || mapped != n.Collation
+			w.changed = w.changed || mapped != n.Collation
 			n.Collation = mapped
 		}
-		if changed {
-			rebound, err = n.Rebuild(info, n.Args[:])
+		if w.changed {
+			rebound, w.err = n.Rebuild(w.info, n.Args[:])
 		}
 	case plan.CitextPatternExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
 		if len(collations) != 0 && collations[0] != nil && n.Collation.ID != 0 {
 			mapped, failure := collations[0](n.Collation)
 			if failure != nil {
 				return nil, false, failure
 			}
-			changed = changed || mapped != n.Collation
+			w.changed = w.changed || mapped != n.Collation
 			n.Collation = mapped
 		}
 		text := retainedType(n.Text.Type)
-		changed = changed || text != n.Text.Type
+		w.changed = w.changed || text != n.Text.Type
 		n.Text.Type = text
-		if changed {
-			rebound, err = n.Rebuild(info, n.Args[:])
+		if w.changed {
+			rebound, w.err = n.Rebuild(w.info, n.Args[:])
 		}
 	case plan.HstoreComparisonExpr:
 		source := n
@@ -596,446 +403,446 @@ func mapExpressionWithProcedure(
 		}
 		capture, _ := hstoreComparisonCaptureOf(n)
 		result, ok := view.LookupType(capture.result)
-		if !ok || info.Usage.Type != result {
+		if !ok || w.info.Usage.Type != result {
 			return node, false, fmt.Errorf("stuntgres: foreign hstore comparison result")
 		}
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		if changed {
-			rebound, err = n.Rebuild(info, n.Args)
+		if w.changed {
+			rebound, w.err = n.Rebuild(w.info, n.Args)
 		}
 	case plan.CubeComparisonExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		if changed {
-			rebound, err = n.Rebuild(info, n.Args[:])
+		if w.changed {
+			rebound, w.err = n.Rebuild(w.info, n.Args[:])
 		}
 	case plan.GinEnumCompareExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		if changed {
-			rebound, err = n.Rebuild(info, n.Args[:])
+		if w.changed {
+			rebound, w.err = n.Rebuild(w.info, n.Args[:])
 		}
 	case plan.InstalledPgPrewarmExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgPrewarmProviderOf(proc) != extension.StockPgPrewarm {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_prewarm function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgPrewarm(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgPrewarm(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgFreespaceExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgFreespaceProviderOf(proc) != extension.StockPgFreespace {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_freespace function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgFreespace(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgFreespace(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgBuffercacheEvictionExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgBuffercacheProviderOf(proc) != extension.StockPgBuffercache {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_buffercache eviction function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgBuffercacheEviction(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgBuffercacheEviction(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgBuffercacheAggregateExpr:
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgBuffercacheProviderOf(proc) != extension.StockPgBuffercache {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_buffercache aggregate function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgBuffercacheAggregate(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgBuffercacheAggregate(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgvisibilityExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgvisibilityProviderOf(proc) != extension.StockPgvisibility {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_visibility function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgvisibility(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgvisibility(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgsurgeryExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgsurgeryProviderOf(proc) != extension.StockPgsurgery {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_surgery function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgsurgery(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgsurgery(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkConnectionExpr:
 		for i, arg := range n.Children() {
 			n.Args[i] = child(arg)
 		}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledDblinkConnection(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledDblinkConnection(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkBuildSQLDeleteExpr:
 		for i, arg := range n.Args {
 			n.Args[i] = child(arg)
 		}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledDblinkBuildSQLDelete(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledDblinkBuildSQLDelete(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkBuildSQLInsertExpr:
 		for i, arg := range n.Args {
 			n.Args[i] = child(arg)
 		}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledDblinkBuildSQLInsert(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledDblinkBuildSQLInsert(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkBuildSQLUpdateExpr:
 		for i, arg := range n.Args {
 			n.Args[i] = child(arg)
 		}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledDblinkBuildSQLUpdate(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledDblinkBuildSQLUpdate(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgstattupleExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgstattupleProviderOf(proc) != extension.StockPgstattuple {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pgstattuple function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgstattuple(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgstattuple(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgstattupleStatsExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgstattupleProviderOf(proc) != extension.StockPgstattuple {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pgstatindex function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPgstattupleStats(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPgstattupleStats(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPageinspectExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PageinspectProviderOf(proc) != extension.StockPageinspect {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pageinspect function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledPageinspect(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledPageinspect(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledAmcheckExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.AmcheckProviderOf(proc) != extension.StockAmcheck {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped amcheck function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, info.RoutineReference = proc, proc
-		n.Info = info
-		if err = ValidateInstalledAmcheck(n, view); err != nil {
-			return nil, false, err
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledAmcheck(n, view); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledSoundexExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped Soundex function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.Soundex, err = n.Reconstruct(info, n.Args)
-		if err == nil {
-			err = ValidateInstalledSoundex(n, view)
+		n.Soundex, w.err = n.Reconstruct(w.info, n.Args)
+		if w.err == nil {
+			w.err = ValidateInstalledSoundex(n, view)
 		}
 		rebound = n
 	case plan.InstalledMetaphoneExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped Metaphone function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.Metaphone, err = n.Reconstruct(info, n.Args)
-		if err == nil {
-			err = ValidateInstalledMetaphone(n, view)
+		n.Metaphone, w.err = n.Reconstruct(w.info, n.Args)
+		if w.err == nil {
+			w.err = ValidateInstalledMetaphone(n, view)
 		}
 		rebound = n
 	case plan.InstalledLevenshteinExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.FuzzystrmatchProviderOf(proc) != extension.StockFuzzystrmatch {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped Levenshtein function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.Levenshtein, err = n.Reconstruct(info, n.Args)
-		if err == nil {
-			err = ValidateInstalledLevenshtein(n, view)
+		n.Levenshtein, w.err = n.Reconstruct(w.info, n.Args)
+		if w.err == nil {
+			w.err = ValidateInstalledLevenshtein(n, view)
 		}
 		rebound = n
 	case plan.InstalledAutoincExpr:
-		proc, ok := info.RoutineReference.(*catalog.Procedure)
+		proc, ok := w.info.RoutineReference.(*catalog.Procedure)
 		if !ok || proc == nil {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped autoinc declaration")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
 		if view.State() != nil {
-			if err = ValidateInstalledAutoinc(n, view); err != nil {
-				return nil, false, err
+			if w.err = ValidateInstalledAutoinc(n, view); w.err != nil {
+				return nil, false, w.err
 			}
-		} else if err = n.ValidateStoredProvider(); err != nil {
-			return nil, false, err
+		} else if w.err = n.ValidateStoredProvider(); w.err != nil {
+			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledXML2Expr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.XML2ProviderOf(proc) != extension.StockXML2 {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped xml2 function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
 		if n.Kernel != nil {
-			kernel, ok := originalProcedure(n.Kernel)
+			kernel, ok := w.originalProcedure(n.Kernel)
 			if !ok || extension.XML2ProviderOf(kernel) != extension.StockXML2 {
 				return nil, false, fmt.Errorf("stuntgres: missing remapped xml2 kernel")
 			}
-			changed = changed || n.Kernel != kernel
+			w.changed = w.changed || n.Kernel != kernel
 			n.Kernel = kernel
 		}
-		err = ValidateInstalledXML2(n, view)
+		w.err = ValidateInstalledXML2(n, view)
 		rebound = n
 	case plan.InstalledSSLInfoExpr:
 		if n.Arg != nil {
 			n.Arg = child(n.Arg)
 		}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.SSLInfoProviderOf(proc) != extension.StockSSLInfo {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped sslinfo function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledSSLInfo(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledSSLInfo(n, view)
 		rebound = n
 	case plan.InstalledUUIDOsspExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.UUIDOsspProviderOf(proc) != extension.StockUUIDOssp {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped uuid-ossp function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.UUIDGeneration, err = n.Reconstruct(info, n.Args, nil)
-		if err == nil {
-			err = ValidateInstalledUUIDOssp(n, view)
+		n.UUIDGeneration, w.err = n.Reconstruct(w.info, n.Args, nil)
+		if w.err == nil {
+			w.err = ValidateInstalledUUIDOssp(n, view)
 		}
 		rebound = n
 	case plan.InstalledCryptoExpr:
 		n.Args = children(n.Args)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok || extension.PgcryptoProviderOf(proc) != extension.StockPgcrypto {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped crypto function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.Pgcrypto, err = n.Reconstruct(info, n.Args)
-		if err == nil {
-			err = ValidateInstalledCrypto(n, view)
+		n.Pgcrypto, w.err = n.Reconstruct(w.info, n.Args)
+		if w.err == nil {
+			w.err = ValidateInstalledCrypto(n, view)
 		}
 		rebound = n
 	case plan.InstalledEarthPointExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
-		if err != nil {
-			return nil, false, err
+		proc, ok := w.originalProcedure(n.Procedure)
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		if !ok || extension.EarthdistanceProviderOf(proc) != extension.StockEarthdistance {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped earth point function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.EarthPoint, err = functions.NewEarthPoint(info, n.Args)
-		if err == nil {
-			err = ValidateInstalledEarthPoint(n, view)
+		n.EarthPoint, w.err = functions.NewEarthPoint(w.info, n.Args)
+		if w.err == nil {
+			w.err = ValidateInstalledEarthPoint(n, view)
 		}
 		rebound = n
 	case plan.InstalledCubeSpatialExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
-		if err != nil {
-			return nil, false, err
+		proc, ok := w.originalProcedure(n.Procedure)
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		if !ok || extension.CubeProviderOf(proc) != extension.StockCube {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped cube spatial function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.CubeSpatial, err = functions.NewCubeSpatial(info, n.Plan.Operation(), n.Args)
-		if err == nil {
-			err = ValidateInstalledCubeSpatial(n, view)
+		n.CubeSpatial, w.err = functions.NewCubeSpatial(w.info, n.Plan.Operation(), n.Args)
+		if w.err == nil {
+			w.err = ValidateInstalledCubeSpatial(n, view)
 		}
 		rebound = n
 	case plan.InstalledSegIntervalExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		proc, ok := originalProcedure(n.Procedure)
-		if err != nil {
-			return nil, false, err
+		proc, ok := w.originalProcedure(n.Procedure)
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		if !ok || extension.SegProviderOf(proc) != extension.StockSeg {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped seg interval function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.SegInterval, err = functions.NewSegInterval(info, n.Plan.Operation(), n.Args)
-		if err == nil {
-			err = ValidateInstalledSegInterval(n, view)
+		n.SegInterval, w.err = functions.NewSegInterval(w.info, n.Plan.Operation(), n.Args)
+		if w.err == nil {
+			w.err = ValidateInstalledSegInterval(n, view)
 		}
 		rebound = n
 	case plan.InstalledTextExpr:
@@ -1046,13 +853,13 @@ func mapExpressionWithProcedure(
 			n.Dictionary = child(n.Dictionary)
 		}
 		n.Arg = child(n.Arg)
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped installed function")
 		}
-		changed = changed || n.Procedure != proc
+		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
-		n.Info = info
+		n.Info = w.info
 		n = n.CaptureTypes(view)
 		if ValidateInstalledText(n, view) != nil {
 			return nil, false, fmt.Errorf("stuntgres: invalid remapped installed function")
@@ -1064,57 +871,57 @@ func mapExpressionWithProcedure(
 			args[i] = child(arg)
 		}
 		n.Args = args
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped connectby function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledConnectby(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledConnectby(n, view)
 		rebound = n
 	case plan.InstalledTablefuncNormalExpr:
 		for i, arg := range n.Args {
 			n.Args[i] = child(arg)
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped normal_rand function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledTablefuncNormal(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledTablefuncNormal(n, view)
 		rebound = n
 	case plan.InstalledPgrowlocksExpr:
 		n.Arg = child(n.Arg)
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pgrowlocks function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledPgrowlocks(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledPgrowlocks(n, view)
 		rebound = n
 	case plan.InstalledDblinkGetPkeyExpr:
 		n.Arg = child(n.Arg)
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink_get_pkey function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledDblinkGetPkey(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledDblinkGetPkey(n, view)
 		rebound = n
 	case plan.InstalledPgStatStatementsExpr:
 		if n.ShowText != nil {
 			n.ShowText = child(n.ShowText)
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped statement statistics function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledPgStatStatements(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledPgStatStatements(n, view)
 		rebound = n
 	case plan.InstalledPgStatStatementsResetExpr:
 		if n.Procedure == nil || n.RoutineReference != n.Procedure {
@@ -1125,95 +932,95 @@ func mapExpressionWithProcedure(
 		}
 		// The shared Info traversal already mapped the captured declaration.
 		// Reuse that exact immutable result: a remapper need not intern copies.
-		proc, ok := info.RoutineReference.(*catalog.Procedure)
+		proc, ok := w.info.RoutineReference.(*catalog.Procedure)
 		if !ok || proc == nil {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped statement statistics reset function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledPgStatStatementsReset(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledPgStatStatementsReset(n, view)
 		rebound = n
 	case plan.InstalledPgpArmorHeadersExpr:
 		n.Arg = child(n.Arg)
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pgp_armor_headers function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledPgpArmorHeaders(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledPgpArmorHeaders(n, view)
 		rebound = n
 	case plan.InstalledTablefuncCrosstabExpr:
 		n.Args = append([]expr.Expr(nil), n.Args...)
 		for i, arg := range n.Args {
 			n.Args[i] = child(arg)
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped crosstab function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledTablefuncCrosstab(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledTablefuncCrosstab(n, view)
 		rebound = n
 	case plan.InstalledXML2XPathTableExpr:
 		n.Args = append([]expr.Expr(nil), n.Args...)
 		for i, arg := range n.Args {
 			n.Args[i] = child(arg)
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("missing remapped xpath_table function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledXML2XPathTable(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledXML2XPathTable(n, view)
 		rebound = n
 	case plan.InstalledPgBuffercacheExpr:
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pg_buffercache function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledPgBuffercache(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledPgBuffercache(n, view)
 		rebound = n
 	case plan.InstalledVerifyHeapamExpr:
 		for i, arg := range n.Args {
 			n.Args[i] = child(arg)
 		}
-		proc, ok := originalProcedure(n.Procedure)
+		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped verify_heapam function")
 		}
-		changed = changed || n.Procedure != proc
-		n.Procedure, n.Info = proc, info
-		err = ValidateInstalledVerifyHeapam(n, view)
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, n.Info = proc, w.info
+		w.err = ValidateInstalledVerifyHeapam(n, view)
 		rebound = n
 	case plan.ViewQualificationExpr:
 		mapped, replaced, failure := exec.MapViewQualification(n, mapChild)
 		if failure != nil {
 			return nil, false, failure
 		}
-		changed = changed || replaced
+		w.changed = w.changed || replaced
 		n = mapped.(plan.ViewQualificationExpr)
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.RowExpr:
 		var replaced bool
-		n, replaced, err = plan.MapRowAnalysis(n, mapChild)
-		changed = changed || replaced
-		if err == nil {
+		n, replaced, w.err = plan.MapRowAnalysis(n, mapChild)
+		w.changed = w.changed || replaced
+		if w.err == nil {
 			var projected bool
-			n, projected, err = n.RetagFieldProjection(info.Usage.Type.BaseType())
-			changed = changed || projected
+			n, projected, w.err = n.RetagFieldProjection(w.info.Usage.Type.BaseType())
+			w.changed = w.changed || projected
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.FieldExpr:
 		n.Base = child(n.Base)
-		if err != nil {
-			return nil, false, err
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		index, ok := n.Base.ResultUsage().Type.BaseType().CompositeAttributeIndex(n.Attribute)
 		if !ok {
@@ -1225,9 +1032,9 @@ func mapExpressionWithProcedure(
 				return nil, false, fmt.Errorf("stuntgres: missing retained row field")
 			}
 		}
-		changed = changed || index != n.Index
+		w.changed = w.changed || index != n.Index
 		n.Index = index
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ArrayExpr:
 		var elements []expr.Expr
@@ -1237,32 +1044,32 @@ func mapExpressionWithProcedure(
 				return nil, false, failure
 			}
 			if replaced {
-				changed = true
+				w.changed = true
 				if elements == nil {
 					elements = append([]expr.Expr(nil), n.Elements...)
 				}
 				elements[i] = next
 			}
 		}
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
 		if elements != nil {
 			n.Elements = elements
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.SubscriptExpr:
 		var replaced bool
-		n, replaced, err = plan.MapSubscript(n, mapChild)
-		if err != nil {
-			return nil, false, err
+		n, replaced, w.err = plan.MapSubscript(n, mapChild)
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		changed = changed || replaced
-		n.Info = info
+		w.changed = w.changed || replaced
+		n.Info = w.info
 		rebound = n
 	case plan.SystemAttributeExpr:
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.SubqueryExpr:
 		if queryMapper != nil {
@@ -1274,25 +1081,29 @@ func mapExpressionWithProcedure(
 				copy := *n.QueryPlan
 				copy.Root = root
 				n.QueryPlan = &copy
-				changed = true
+				w.changed = true
 				if leaf != nil {
+					// The visit is synchronous: collect into a local so that the
+					// escaping callback does not capture the node's info.
+					property := w.info.Property
 					plan.VisitCTEQuery(root, func(plan.Node) {}, func(expr expr.Expr) {
 						properties := expr.Properties()
-						info.Property.Volatility = max(info.Property.Volatility, properties.Volatility)
-						info.Property.ParameterDependent = info.Property.ParameterDependent || properties.ParameterDependent
-						info.Property.DomainDependent = info.Property.DomainDependent || properties.DomainDependent
-						info.Property.RuntimeDomainConversion = info.Property.RuntimeDomainConversion || properties.RuntimeDomainConversion
+						property.Volatility = max(property.Volatility, properties.Volatility)
+						property.ParameterDependent = property.ParameterDependent || properties.ParameterDependent
+						property.DomainDependent = property.DomainDependent || properties.DomainDependent
+						property.RuntimeDomainConversion = property.RuntimeDomainConversion || properties.RuntimeDomainConversion
 					}, true)
+					w.info.Property = property
 				}
 			}
 		}
 		var comparisons []plan.ComparisonExpr
 		for i, old := range n.Comparisons {
 			next := child(old)
-			if err != nil {
-				return nil, false, err
+			if w.err != nil {
+				return nil, false, w.err
 			}
-			if changed && comparisons == nil {
+			if w.changed && comparisons == nil {
 				comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
 			}
 			if comparisons != nil {
@@ -1300,40 +1111,40 @@ func mapExpressionWithProcedure(
 			}
 		}
 		var expansionChanged bool
-		n.LeftExpansions, expansionChanged, err = plan.MapRowComparisonExpansions(n.LeftExpansions, mapChild)
-		if err != nil {
-			return nil, false, err
+		n.LeftExpansions, expansionChanged, w.err = plan.MapRowComparisonExpansions(n.LeftExpansions, mapChild)
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		changed = changed || expansionChanged
+		w.changed = w.changed || expansionChanged
 		if n.LeftConstructor != nil {
 			n.LeftConstructor = child(n.LeftConstructor)
-			if err != nil {
-				return nil, false, err
+			if w.err != nil {
+				return nil, false, w.err
 			}
 		}
 		if n.JSONArray != nil {
 			copy := *n.JSONArray
 			copy.Input = child(copy.Input)
-			if err != nil {
-				return nil, false, err
+			if w.err != nil {
+				return nil, false, w.err
 			}
-			copy.Plan, err = sqltype.BindJSONArrayAggregate(copy.Input.ResultUsage(), info.Usage, true)
-			if err != nil {
-				return nil, false, err
+			copy.Plan, w.err = sqltype.BindJSONArrayAggregate(copy.Input.ResultUsage(), w.info.Usage, true)
+			if w.err != nil {
+				return nil, false, w.err
 			}
 			n.JSONArray = &copy
 		}
 		if n.Array != nil {
-			rebuilt, failure := n.RebindArrayProvider(info.Usage)
+			rebuilt, failure := n.RebindArrayProvider(w.info.Usage)
 			if failure != nil {
 				return nil, false, failure
 			}
 			if rebuilt.Array.Plan.ArgumentType() != n.Array.Plan.ArgumentType() || rebuilt.Array.Plan.ResultUsage() != n.Array.Plan.ResultUsage() {
-				changed = true
+				w.changed = true
 				n = rebuilt
 			}
 		}
-		if !changed {
+		if !w.changed {
 			return node, false, nil
 		}
 		if comparisons != nil {
@@ -1343,9 +1154,9 @@ func mapExpressionWithProcedure(
 			n.Ordering = make([]sqltype.Comparison, len(n.Comparisons))
 			for i, c := range n.Comparisons {
 				ref, conflict := c.Predicate.InputCollation()
-				n.Ordering[i], err = sqltype.BindComparison(c.Left.ResultUsage().Type, c.Right.ResultUsage().Type, ref, conflict)
-				if err != nil {
-					return nil, false, err
+				n.Ordering[i], w.err = sqltype.BindComparison(c.Left.ResultUsage().Type, c.Right.ResultUsage().Type, ref, conflict)
+				if w.err != nil {
+					return nil, false, w.err
 				}
 			}
 		}
@@ -1357,9 +1168,9 @@ func mapExpressionWithProcedure(
 				n.Membership[i] = old[i]
 				n.Membership[i].Source.Usage = pair.Left.ResultUsage()
 				if old[i].Procedure != nil {
-					n.Membership[i].Procedure, err = procedure(old[i].Procedure)
-					if err != nil {
-						return nil, false, err
+					n.Membership[i].Procedure, w.err = procedure(old[i].Procedure)
+					if w.err != nil {
+						return nil, false, w.err
 					}
 				}
 				if recipe != nil {
@@ -1369,31 +1180,31 @@ func mapExpressionWithProcedure(
 				if failure != nil {
 					return nil, false, failure
 				}
-				n.Membership[i].Grouping, err = mapper.remapSelectedGroupingKernel(kernel, old[i].Grouping)
-				if err != nil {
-					return nil, false, err
+				n.Membership[i].Grouping, w.err = mapper.remapSelectedGroupingKernel(kernel, old[i].Grouping)
+				if w.err != nil {
+					return nil, false, w.err
 				}
 			}
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.UpdateOutputExpr:
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ParameterExpr:
-		if !changed {
+		if !w.changed {
 			return node, false, nil
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ColumnExpr:
 		n.Virtual = child(n.Virtual)
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ReturningColumnExpr:
 		if n.Value != nil {
 			n.Value = child(n.Value)
-			n.Info = info
+			n.Info = w.info
 			rebound = n
 			break
 		}
@@ -1408,7 +1219,7 @@ func mapExpressionWithProcedure(
 		var members []expr.Expr
 		for i, member := range n.Members {
 			next := child(member)
-			if changed && members == nil {
+			if w.changed && members == nil {
 				members = append([]expr.Expr(nil), n.Members...)
 			}
 			if members != nil {
@@ -1418,16 +1229,16 @@ func mapExpressionWithProcedure(
 		if members != nil {
 			n.Members = members
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.MergeActionExpr:
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.GroupExpr:
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.AggregateExpr:
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.GroupingExpr:
 		var args []expr.Expr
@@ -1437,7 +1248,7 @@ func mapExpressionWithProcedure(
 				return nil, false, failure
 			}
 			if replaced {
-				changed = true
+				w.changed = true
 				if args == nil {
 					args = append([]expr.Expr(nil), n.Args...)
 				}
@@ -1447,27 +1258,27 @@ func mapExpressionWithProcedure(
 		if args != nil {
 			n.Args = args
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case *plan.WindowExpr:
-		if !changed {
+		if !w.changed {
 			return node, false, nil
 		}
 		copy := *n
-		copy.Info = info
+		copy.Info = w.info
 		rebound = &copy
 	case plan.CachedOrderExpr:
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ExtensionPathsExpr:
 		n.Arg = child(n.Arg)
-		if err != nil {
-			return node, false, err
+		if w.err != nil {
+			return node, false, w.err
 		}
-		if !changed {
+		if !w.changed {
 			return node, false, nil
 		}
-		n.Info = info
+		n.Info = w.info
 		if err := n.Validate(); err != nil {
 			return node, false, err
 		}
@@ -1480,9 +1291,9 @@ func mapExpressionWithProcedure(
 			arm.Test = child(arm.Test)
 			arm.Condition, arm.Result = child(arm.Condition), child(arm.Result)
 			if arm.Routine != nil && view.State() != nil {
-				current, ok := originalProcedure(arm.Routine)
-				if err != nil {
-					return nil, false, err
+				current, ok := w.originalProcedure(arm.Routine)
+				if w.err != nil {
+					return nil, false, w.err
 				}
 				if !ok {
 					return nil, false, fmt.Errorf("stuntgres: missing remapped CASE equality declaration")
@@ -1532,35 +1343,35 @@ func mapExpressionWithProcedure(
 						return nil, false, failure
 					}
 				}
-				changed = changed || arm.Routine != current
+				w.changed = w.changed || arm.Routine != current
 				arm.Routine = current
 			}
 			ref, conflict := arm.Equality.InputCollation()
 			ref = comparisonCollation(ref)
-			if n.Test != nil && err == nil {
+			if n.Test != nil && w.err == nil {
 				arm.TestUsage.Type = retainedType(arm.TestUsage.Type)
 				if len(collations) != 0 && collations[0] != nil {
-					arm.TestUsage.Collation, err = collations[0](arm.TestUsage.Collation)
-					if err != nil {
-						return nil, false, err
+					arm.TestUsage.Collation, w.err = collations[0](arm.TestUsage.Collation)
+					if w.err != nil {
+						return nil, false, w.err
 					}
 				}
-				arm.Equality, err = sqltype.BindComparison(arm.TestUsage.Type, arm.Condition.ResultUsage().Type, ref, conflict)
+				arm.Equality, w.err = sqltype.BindComparison(arm.TestUsage.Type, arm.Condition.ResultUsage().Type, ref, conflict)
 			}
-			if changed && arms == nil {
+			if w.changed && arms == nil {
 				arms = append([]plan.CaseBranch(nil), n.Arms...)
 			}
 			if arms != nil {
 				arms[i] = arm
 			}
 		}
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
 		if arms != nil {
 			n.Arms = arms
 		}
-		n.Info = info
+		n.Info = w.info
 		if err := n.ValidateStoredProvider(); err != nil {
 			return nil, false, err
 		}
@@ -1571,39 +1382,39 @@ func mapExpressionWithProcedure(
 		var args []expr.Expr
 		for i, old := range n.Args {
 			next := child(old)
-			if changed && args == nil {
+			if w.changed && args == nil {
 				args = append([]expr.Expr(nil), n.Args...)
 			}
 			if args != nil {
 				args[i] = next
 			}
 		}
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
 		if args != nil {
 			n.Args = args
 		}
-		if err == nil && n.Kind != parser.Coalesce {
+		if w.err == nil && n.Kind != parser.Coalesce {
 			left, right := typ, typ
 			if n.Kind == parser.NullIf {
 				left, right = n.Args[0].ResultUsage().Type, n.Args[1].ResultUsage().Type
 			}
 			if n.Kind == parser.Greatest || n.Kind == parser.Least {
-				n.Comparison, n.MissingOrdering, err = analyze.BindExtremaComparison(info.Usage, conflict)
+				n.Comparison, n.MissingOrdering, w.err = analyze.BindExtremaComparison(w.info.Usage, conflict)
 			} else {
-				n.Comparison, err = sqltype.BindComparison(left, right, ref, conflict)
+				n.Comparison, w.err = sqltype.BindComparison(left, right, ref, conflict)
 			}
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.EarthCheckExpr:
 		if !n.Valid() {
 			return nil, false, fmt.Errorf("stuntgres: invalid retagged earth CHECK")
 		}
 		mapped := child(n.Value)
-		if err != nil {
-			return nil, false, err
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		value, ok := mapped.(plan.DomainValueExpr)
 		if !ok {
@@ -1612,8 +1423,8 @@ func mapExpressionWithProcedure(
 		n.Value = value
 		if n.Kind == sqltype.EarthOnSurface {
 			mapped := child(n.Origin)
-			if err != nil {
-				return nil, false, err
+			if w.err != nil {
+				return nil, false, w.err
 			}
 			origin, ok := mapped.(plan.LiteralExpr)
 			if !ok {
@@ -1621,10 +1432,10 @@ func mapExpressionWithProcedure(
 			}
 			n.Origin = origin
 		}
-		if !changed {
+		if !w.changed {
 			return node, false, nil
 		}
-		n.Info = info
+		n.Info = w.info
 		if !n.Valid() {
 			return nil, false, fmt.Errorf("stuntgres: invalid earth CHECK generation")
 		}
@@ -1633,14 +1444,14 @@ func mapExpressionWithProcedure(
 		}
 		rebound = n
 	case plan.DomainValueExpr:
-		if !changed {
+		if !w.changed {
 			return node, false, nil
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.LiteralExpr:
-		info.UnknownNull = n.UnknownNull
-		info.RegclassRef = n.RegclassRef
+		w.info.UnknownNull = n.UnknownNull
+		w.info.RegclassRef = n.RegclassRef
 		if n.UnknownInput != nil {
 			if err := n.UnknownInput.Validate(n.Usage, n.Value); err != nil {
 				return nil, false, err
@@ -1653,7 +1464,7 @@ func mapExpressionWithProcedure(
 				marker := *n.UnknownInput
 				marker.Chain = chain
 				n.UnknownInput = &marker
-				changed = true
+				w.changed = true
 			}
 			if n.UnknownInput.CastType != nil {
 				target := retainedType(n.UnknownInput.CastType)
@@ -1664,11 +1475,11 @@ func mapExpressionWithProcedure(
 					marker := *n.UnknownInput
 					marker.CastType = target
 					n.UnknownInput = &marker
-					changed = true
+					w.changed = true
 				}
 			}
 		}
-		if !changed && (view.State() == nil || view.State().ACLItemImport() == nil || !n.Value.Type().ContainsACLItem()) {
+		if !w.changed && (view.State() == nil || view.State().ACLItemImport() == nil || !n.Value.Type().ContainsACLItem()) {
 			return node, false, nil
 		}
 		var collation typedef.CollationRemapper
@@ -1676,22 +1487,22 @@ func mapExpressionWithProcedure(
 			collation = collations[0]
 		}
 		previous := n.Value
-		n.Value, err = typedef.ReownDomainDatum(n.Value, typ, collation, view.State().ScalarImports(), view.State().ACLItemImport())
-		if err != nil {
-			return nil, false, err
+		n.Value, w.err = typedef.ReownDomainDatum(n.Value, typ, collation, view.State().ScalarImports(), view.State().ACLItemImport())
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		changed = changed || n.Value != previous
-		if !changed {
+		w.changed = w.changed || n.Value != previous
+		if !w.changed {
 			return node, false, nil
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.CollationExpr:
 		n.Child = child(n.Child)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.CoercionExpr:
 		if n.XMLSerializeResult {
@@ -1712,7 +1523,7 @@ func mapExpressionWithProcedure(
 				marker := *n.UnknownInputCast
 				marker.Transparent = chain
 				n.UnknownInputCast = &marker
-				changed = true
+				w.changed = true
 			}
 			target := retainedType(n.UnknownInputCast.Target)
 			if target == nil {
@@ -1722,104 +1533,104 @@ func mapExpressionWithProcedure(
 				marker := *n.UnknownInputCast
 				marker.Target, marker.Source = target, n.Child.ResultUsage()
 				n.UnknownInputCast = &marker
-				changed = true
+				w.changed = true
 			}
 		}
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
 		// The bound expression already distinguishes semantic authority from
 		// storage/formal destinations. Map that captured Usage and structure;
 		// rederiving from the child would erase the destination contract.
-		if changed && err == nil {
-			n.Plan, err = n.Plan.Rebind(n.Child.ResultUsage(), info.Usage, n.Mode)
+		if w.changed && w.err == nil {
+			n.Plan, w.err = n.Plan.Rebind(n.Child.ResultUsage(), w.info.Usage, n.Mode)
 		}
-		n.Info = info
-		if err == nil {
-			_, err = n.LogicalInputCast()
+		n.Info = w.info
+		if w.err == nil {
+			_, w.err = n.LogicalInputCast()
 		}
-		if err == nil && n.XMLSerializeResult {
-			_, _, err = plan.XMLSerialization(n)
+		if w.err == nil && n.XMLSerializeResult {
+			_, _, w.err = plan.XMLSerialization(n)
 		}
 		rebound = n
 	case plan.BitwiseExpr:
 		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		if err == nil {
+		if w.err == nil {
 			var rt *sqltype.Descriptor
 			if n.Right != nil {
 				rt = n.Right.ResultUsage().Type
 			}
 			n.Provider, n.Bits, n.Network, n.MAC = sqltype.Bitwise{}, sqltype.BitStringBitwise{}, sqltype.NetworkBitwise{}, sqltype.MACBitwise{}
-			if info.Usage.Type.ID() == sqltype.Macaddr || info.Usage.Type.ID() == sqltype.Macaddr8 {
-				n.MAC, err = sqltype.BindMACBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
-			} else if info.Usage.Type.ID() == sqltype.Inet {
-				n.Network, err = sqltype.BindNetworkBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
-			} else if info.Usage.Type.ID() == sqltype.Bit {
-				n.Bits, err = sqltype.BindBitStringBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+			if w.info.Usage.Type.ID() == sqltype.Macaddr || w.info.Usage.Type.ID() == sqltype.Macaddr8 {
+				n.MAC, w.err = sqltype.BindMACBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+			} else if w.info.Usage.Type.ID() == sqltype.Inet {
+				n.Network, w.err = sqltype.BindNetworkBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+			} else if w.info.Usage.Type.ID() == sqltype.Bit {
+				n.Bits, w.err = sqltype.BindBitStringBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
 			} else {
-				n.Provider, err = sqltype.BindBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+				n.Provider, w.err = sqltype.BindBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
 			}
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.SelectedOperatorExpr:
 		n.Provider = child(n.Provider)
-		if err != nil {
-			return nil, false, err
+		if w.err != nil {
+			return nil, false, w.err
 		}
 		if view.State() != nil {
 			if current, ok := view.Operator(n.Ref.Address); ok {
 				if failure := catalog.ValidateInstalledClassOrigin(view, current); failure != nil {
 					return nil, false, failure
 				}
-				changed = changed || current != n.Operator
+				w.changed = w.changed || current != n.Operator
 				n.Operator = current
 			}
 		}
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ArithmeticExpr:
 		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		if err == nil {
+		if w.err == nil {
 			var rightType *sqltype.Descriptor
 			if n.Right != nil {
 				rightType = n.Right.ResultUsage().Type
 			}
-			n.Provider, err = sqltype.BindArithmetic(n.Operator, n.Left.ResultUsage().Type, rightType, info.Usage.Type)
+			n.Provider, w.err = sqltype.BindArithmetic(n.Operator, n.Left.ResultUsage().Type, rightType, w.info.Usage.Type)
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.LikeExpr:
 		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		if err == nil {
+		if w.err == nil {
 			var collation expr.Info
-			collation, err = analyze.CollatedInfo(view, expr.Info{Usage: n.Left.ResultUsage(), Pos: info.Pos}, n.Left, n.Right)
-			if err == nil {
-				n.Provider, err = sqltype.BindLike(n.Operator, n.Left.ResultUsage(), n.Right.ResultUsage(), info.Usage, collation.CollationConflict)
+			collation, w.err = analyze.CollatedInfo(view, expr.Info{Usage: n.Left.ResultUsage(), Pos: w.info.Pos}, n.Left, n.Right)
+			if w.err == nil {
+				n.Provider, w.err = sqltype.BindLike(n.Operator, n.Left.ResultUsage(), n.Right.ResultUsage(), w.info.Usage, collation.CollationConflict)
 			}
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.RowComparisonExpr:
 		var pairs []plan.ComparisonExpr
 		for i, pair := range n.Comparisons {
 			next := child(pair)
-			if err != nil {
-				return nil, false, err
+			if w.err != nil {
+				return nil, false, w.err
 			}
-			if changed && pairs == nil {
+			if w.changed && pairs == nil {
 				pairs = append([]plan.ComparisonExpr(nil), n.Comparisons...)
 			}
 			if pairs != nil {
@@ -1828,13 +1639,13 @@ func mapExpressionWithProcedure(
 		}
 		for side, expansions := range n.Expansions {
 			var replaced bool
-			n.Expansions[side], replaced, err = plan.MapRowComparisonExpansions(expansions, mapChild)
-			if err != nil {
-				return nil, false, err
+			n.Expansions[side], replaced, w.err = plan.MapRowComparisonExpansions(expansions, mapChild)
+			if w.err != nil {
+				return nil, false, w.err
 			}
-			changed = changed || replaced
+			w.changed = w.changed || replaced
 		}
-		if !changed {
+		if !w.changed {
 			return node, false, nil
 		}
 		if pairs != nil {
@@ -1844,40 +1655,40 @@ func mapExpressionWithProcedure(
 			n.Ordering = make([]sqltype.Comparison, len(n.Comparisons))
 			for i, pair := range n.Comparisons {
 				ref, conflict := pair.Predicate.InputCollation()
-				n.Ordering[i], err = sqltype.BindComparison(pair.Left.ResultUsage().Type, pair.Right.ResultUsage().Type, ref, conflict)
-				if err != nil {
-					return nil, false, err
+				n.Ordering[i], w.err = sqltype.BindComparison(pair.Left.ResultUsage().Type, pair.Right.ResultUsage().Type, ref, conflict)
+				if w.err != nil {
+					return nil, false, w.err
 				}
 			}
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ScalarArrayComparisonExpr:
 		ref, conflict := n.Predicate.InputCollation()
 		ref = comparisonCollation(ref)
 		var replaced bool
-		n, replaced, err = plan.MapScalarArrayChildren(n, mapChild)
-		changed = changed || replaced
-		if !changed {
-			return node, false, err
+		n, replaced, w.err = plan.MapScalarArrayChildren(n, mapChild)
+		w.changed = w.changed || replaced
+		if !w.changed {
+			return node, false, w.err
 		}
-		if err == nil {
+		if w.err == nil {
 			operator, ok := analyze.ComparisonOperator(n.Operator)
 			if !ok {
 				return nil, false, fmt.Errorf("stuntgres: invalid array comparison operator")
 			}
-			n.Predicate, err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.ElementType(), typ, ref, conflict)
+			n.Predicate, w.err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.ElementType(), typ, ref, conflict)
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.ComparisonExpr:
 		ref, conflict := n.Predicate.InputCollation()
 		ref = comparisonCollation(ref)
 		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		if changed && err == nil {
+		if w.changed && w.err == nil {
 			var operator sqltype.ComparisonOperator
 			switch n.Operator {
 			case "=":
@@ -1895,89 +1706,345 @@ func mapExpressionWithProcedure(
 			default:
 				return nil, false, fmt.Errorf("stuntgres: invalid default comparison")
 			}
-			n.Predicate, err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, typ, ref, conflict)
+			n.Predicate, w.err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, typ, ref, conflict)
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.NullTestExpr:
 		n.Child = child(n.Child)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.TruthTestExpr:
 		n.Child = child(n.Child)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.DistinctExpr:
 		ref, conflict := n.Equality.InputCollation()
 		ref = comparisonCollation(ref)
 		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		if changed && err == nil {
-			n.Equality, err = sqltype.BindComparisonPredicate(sqltype.CompareEqual, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, typ, ref, conflict)
+		if w.changed && w.err == nil {
+			n.Equality, w.err = sqltype.BindComparisonPredicate(sqltype.CompareEqual, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, typ, ref, conflict)
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case plan.LogicalExpr:
 		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !changed {
-			return node, false, err
+		if !w.changed {
+			return node, false, w.err
 		}
-		n.Info = info
+		n.Info = w.info
 		rebound = n
 	case functions.IsnValidation:
 		mapped := children(n.Children())
-		if err != nil {
-			return nil, false, err
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		if changed {
-			rebound, err = functions.NewIsnValidation(info, n.Operation, n.Name, n.Namespace, n.RoutineRef, mapped)
+		if w.changed {
+			rebound, w.err = functions.NewIsnValidation(w.info, n.Operation, n.Name, n.Namespace, n.RoutineRef, mapped)
 		}
 	case functions.CastRoutine:
 		mapped := children(n.Children())
-		if err != nil {
-			return nil, false, err
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		if changed {
-			if n.Usage.Type.IsISN() && info.Usage.Type.IsISN() {
-				rebound, err = functions.NewCastRoutine(info, n.Name, n.Namespace, mapped, n.Volatility)
+		if w.changed {
+			if n.Usage.Type.IsISN() && w.info.Usage.Type.IsISN() {
+				rebound, w.err = functions.NewCastRoutine(w.info, n.Name, n.Namespace, mapped, n.Volatility)
 			} else {
-				rebound, err = n.Rebuild(info, mapped)
+				rebound, w.err = n.Rebuild(w.info, mapped)
 			}
 		}
 	case expr.Composite:
 		// Last, so the explicit engine wrappers above keep precedence.
 		var mapped []expr.Expr
-		mapped, err = mapCompositeChildren(n, mapChild)
-		if err != nil {
-			return node, false, err
+		mapped, w.err = mapCompositeChildren(n, mapChild)
+		if w.err != nil {
+			return node, false, w.err
 		}
 		if _, source := n.(expr.Source); substituteSources && source {
-			if changed {
-				rebound, err = expr.Substitute(n, info, mapped)
+			if w.changed {
+				rebound, w.err = expr.Substitute(n, w.info, mapped)
 			}
 		} else if hook, ok := n.(expr.Retaggable); ok {
-			rebound, changed, err = hook.Retag(info, mapped, changed, retagEnvironment(view, retainedType, collations))
-		} else if changed {
-			rebound, err = n.Rebuild(info, mapped)
+			rebound, w.changed, w.err = hook.Retag(w.info, mapped, w.changed, retagEnvironment(view, retainedType, collations))
+		} else if w.changed {
+			rebound, w.err = n.Rebuild(w.info, mapped)
 		}
 	default:
 		return nil, false, fmt.Errorf("stuntgres: unsupported stored default node")
 	}
-	if err != nil {
-		return nil, false, err
+	return w.result(node, rebound)
+}
+
+// checkMCVItemsDeclaration authenticates the captured routine declaration of a pg_mcv_list_items
+// call before any mapper replaces it.
+func checkMCVItemsDeclaration(
+	view catalog.Read,
+	reader catalog.DefinitionReader,
+	call functions.StatisticsMCVItems,
+) error {
+	if err := call.ValidateStoredProvider(); err != nil {
+		return err
 	}
-	if !changed {
+	captured, err := routine.ExpressionRoutineDescriptor(call)
+	if err != nil {
+		return err
+	}
+	if captured == nil ||
+		captured.Address().ObjectID != 3427 ||
+		captured.Builtin == nil ||
+		captured.Builtin.Identity.ID != 3427 ||
+		captured.Builtin.Identity.Namespace != ids.PGCatalogNamespaceOID ||
+		captured.Builtin.Providers&functions.EmbeddedRoutineProvider == 0 {
+		return fmt.Errorf("stuntgres: invalid MCV item routine declaration")
+	}
+	if view.State() != nil {
+		// Authenticate the original even for an identity rewrite, before
+		// any mapper can replace its declaration or type generations.
+		descriptor, _ := catalog.DescriptorAt(view, reader, captured.Address())
+		current, _ := descriptor.(*catalog.Procedure)
+		if !routine.SameRoutineDeclaration(current, captured) {
+			return fmt.Errorf("stuntgres: stale MCV item routine declaration")
+		}
+	}
+	return nil
+}
+
+// remapRoutineReference replaces the node's captured routine by its remapped original and checks
+// that the declaration still matches.
+func (w *retagWalker) remapRoutineReference(node expr.Expr, collations []typedef.CollationRemapper) error {
+	captured, failure := routine.ExpressionRoutineDescriptor(node)
+	if failure != nil {
+		return failure
+	}
+	if w.view.State() != nil {
+		current, ok := w.originalProcedure(captured)
+		if w.err != nil {
+			return w.err
+		}
+		if capture, installed := isnCaptureOf(node); ok && installed {
+			if failure := remapIsnRoutine(w.view, w.reader, captured, current, capture, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if capture, installed := hstoreComparisonCaptureOf(node); ok && installed {
+			if failure := remapHstoreComparisonRoutine(w.view, w.reader, captured, current, capture, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if capture, installed := ltreeComparisonCaptureOf(node); ok && installed {
+			if failure := remapLtreeComparisonRoutine(w.view, w.reader, captured, current, capture, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if capture, isCube := cubeComparisonCaptureOf(node); ok && isCube {
+			if failure := remapCubeComparisonRoutine(w.view, w.reader, captured, current, capture, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, installed := node.(plan.GinEnumCompareExpr); installed && ok {
+			if failure := remapGinEnumCompare(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if capture, isCitext := citextComparisonCaptureOf(node); isCitext {
+			if failure := remapCitextComparisonRoutine(w.view, w.reader, captured, current, capture, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if capture, isCitext := citextPatternCaptureOf(node); isCitext {
+			if failure := remapCitextPatternRoutine(w.view, w.reader, captured, current, capture, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isCitext := citextRegexpCallOf(node); isCitext {
+			if failure := remapCitextRegexpRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isHstore := node.(functions.HstoreRecord); isHstore {
+			if failure := remapHstoreRecordRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isHstore := node.(functions.HstoreConstruct); isHstore {
+			if failure := remapHstoreConstructRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isHstore := node.(functions.HstoreRows); isHstore {
+			if failure := remapHstoreRowsRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, installed := node.(functions.PgTrgm); installed {
+			if failure := remapPgTrgmRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isHstore := node.(functions.HstoreArray); isHstore {
+			if failure := remapHstoreArrayRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, installed := node.(functions.IntarraySort); installed {
+			if failure := remapIntarraySortRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, installed := node.(functions.IntarraySlice); installed {
+			if failure := remapIntarraySliceRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, installed := node.(functions.IntarraySet); installed {
+			if failure := remapIntarraySetRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isLtree := node.(functions.LtreeArray); isLtree {
+			if failure := remapLtreeArrayRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isLtree := node.(functions.LtreeLtxtquery); isLtree {
+			if failure := remapLtreeLtxtqueryRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isLtree := node.(functions.LtreeHierarchy); isLtree {
+			if failure := remapLtreeHierarchyRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isLtree := node.(functions.LtreePath); isLtree {
+			if failure := remapLtreePathRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isLtree := node.(functions.LtreeLquery); isLtree {
+			if failure := remapLtreeLqueryRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isHstore := node.(functions.HstoreJSON); isHstore {
+			if failure := remapHstoreJSONRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		if call, isCitext := citextStringCallOf(node); isCitext {
+			if failure := remapCitextStringRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
+		sameSignature := ok && current.Signature == captured.Signature
+		if captured.RangeConstructor != nil {
+			sameSignature = ok &&
+				current.RangeConstructor != nil &&
+				current.RangeConstructor.Form == captured.RangeConstructor.Form &&
+				current.RangeConstructor.Type == w.retainedType(captured.RangeConstructor.Type)
+		}
+		if ok && captured.SQL != nil {
+			var collation typedef.CollationRemapper
+			if len(collations) != 0 {
+				collation = collations[0]
+			}
+			sameSignature, w.err = sameMappedSQLRoutine(current, captured, w.retainedType, collation)
+			if w.err != nil {
+				return w.err
+			}
+		} else if ok && !sameSignature {
+			// Symbolic type-address mapping may change a provider's numeric
+			// signature. Validate the mapped ORIGINAL against the target;
+			// do not replace it with the target's newer descriptor.
+			descriptor, _ := catalog.DescriptorAt(w.view, w.reader, current.Address())
+			target, _ := descriptor.(*catalog.Procedure)
+			sameSignature = routine.SameRoutineDeclaration(target, current)
+		}
+		if cube, cubeCall := node.(plan.InstalledCubeExpr); cubeCall {
+			sameSignature = ok && sameMappedCubeSignature(cube, current, w.retainedType)
+		} else if earth, earthCall := node.(plan.InstalledEarthExpr); earthCall {
+			sameSignature = ok && sameMappedEarthSignature(earth, current, w.retainedType)
+		} else if installed, spatialCall := node.(plan.InstalledCubeSpatialExpr); spatialCall {
+			mapped := w.retainedType(installed.Args[0].ResultUsage().Type)
+			sameSignature = ok &&
+				extension.CubeProviderOf(current) == extension.StockCube &&
+				extension.CubeProviderOf(captured) == extension.StockCube &&
+				mapped != nil &&
+				mapped.IsCube() &&
+				current.Signature == extension.CubeBinarySignature(mapped.ID())
+		} else if installed, intervalCall := node.(plan.InstalledSegIntervalExpr); intervalCall {
+			mapped := w.retainedType(installed.Args[0].ResultUsage().Type)
+			sameSignature = ok &&
+				extension.SegProviderOf(current) == extension.StockSeg &&
+				extension.SegProviderOf(captured) == extension.StockSeg &&
+				mapped != nil &&
+				mapped.IsSeg() &&
+				current.Signature == extension.SegBinarySignature(mapped.ID())
+		}
+		if !ok ||
+			!sameSignature ||
+			current.RoutineKind != captured.RoutineKind ||
+			current.Builtin != captured.Builtin ||
+			current.Implementation != captured.Implementation ||
+			current.AccessMethod != captured.AccessMethod ||
+			current.Conversion != captured.Conversion ||
+			current.Foreign != captured.Foreign {
+			return fmt.Errorf("stuntgres: missing remapped routine declaration")
+		}
+		w.changed = w.changed || current != captured
+		w.info.RoutineReference = current
+	}
+	// A catalog-free structural rewrite preserves this already-owned
+	// identity. It neither relocates the callable nor admits its execution.
+	return nil
+}
+
+// remapInfoCollations remaps the result, left and right collations of the node's info.
+func (w *retagWalker) remapInfoCollations(node expr.Expr, collations []typedef.CollationRemapper) error {
+	w.info.Usage.Collation, w.err = collations[0](w.info.Usage.Collation)
+	if w.err != nil {
+		return w.err
+	}
+	w.changed = w.changed || w.info.Usage.Collation != node.ResultUsage().Collation
+	w.info.CollationLeft, w.err = collations[0](w.info.CollationLeft)
+	if w.err != nil {
+		return w.err
+	}
+	w.info.CollationRight, w.err = collations[0](w.info.CollationRight)
+	if w.err != nil {
+		return w.err
+	}
+	oldInfo := expr.InfoOf(node)
+	w.changed = w.changed || w.info.CollationLeft != oldInfo.CollationLeft || w.info.CollationRight != oldInfo.CollationRight
+	return nil
+}
+
+// result ends every case of mapExpressionWithProcedure: the first error, the original node when
+// nothing changed, else the rebound node.
+func (w *retagWalker) result(node expr.Expr, rebound expr.Expr) (expr.Expr, bool, error) {
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	if !w.changed {
 		return node, false, nil
 	}
 	return rebound, true, nil
+}
+
+func (w *retagWalker) originalProcedure(original *catalog.Procedure) (*catalog.Procedure, bool) {
+	var next *catalog.Procedure
+	next, w.err = w.procedure(original)
+	return next, w.err == nil && next != nil
 }
 
 // mapCompositeChildren maps a protocol node's children, copying the slice only
