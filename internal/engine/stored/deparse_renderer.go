@@ -392,95 +392,6 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 	showImplicit := r.ShowImplicit
 	r.ShowImplicit = false
 	child := func(n expr.Expr) (string, error) { return r.SQL(ctx, n, DeparseParent{}) }
-	function := func(name string, args []expr.Expr, implicit bool) (string, error) {
-		if r.Output.QuoteAllIdentifiers && !strings.HasPrefix(name, "\"") {
-			name = r.Identifier(name)
-		}
-		parts := make([]string, len(args))
-		for i, arg := range args {
-			argRenderer := r
-			argRenderer.ShowImplicit = implicit
-			text, err := argRenderer.SQL(ctx, arg, DeparseParent{})
-			if err != nil {
-				return "", err
-			}
-			parts[i] = text
-		}
-		return name + "(" + strings.Join(parts, ", ") + ")", nil
-	}
-	unary := func(n expr.Expr, suffix string) (string, error) {
-		text, err := r.SQL(ctx, n, DeparseParent{Precedence: 5})
-		if err != nil {
-			return "", err
-		}
-		text += suffix
-		if !r.Pretty || parent.Precedence > 4 {
-			text = "(" + text + ")"
-		}
-		return text, nil
-	}
-	// Numeric comparison providers accept mixed scalar types without storing
-	// coercion nodes. Reconstruct the contextual Const cast that PostgreSQL
-	// records for integer operands of numeric/floating comparisons.
-	comparisonChild := func(node, other expr.Expr) (string, error) {
-		text, err := r.SQL(ctx, node, DeparseParent{Precedence: 5})
-		if err != nil {
-			return "", err
-		}
-		if _, constant := node.(plan.LiteralExpr); constant {
-			id, target := node.ResultUsage().Type.ID(), other.ResultUsage().Type.Usage()
-			if (id == sqltype.Int2 || id == sqltype.Int4 || id == sqltype.Int8) &&
-				(target.Type.ID() == sqltype.Numeric || target.Type.ID() == sqltype.Float8) {
-				return r.cast(text, target, true)
-			}
-		}
-		return text, nil
-	}
-	binary := func(left, right expr.Expr, op string, precedence int, enclosing DeparseParent) (string, error) {
-		var a, b string
-		var err error
-		if precedence == 4 {
-			a, err = comparisonChild(left, right)
-		} else {
-			a, err = r.SQL(ctx, left, DeparseParent{Precedence: precedence, Operator: op})
-		}
-		if err != nil {
-			return "", err
-		}
-		if precedence == 4 {
-			b, err = comparisonChild(right, left)
-		} else {
-			b, err = r.SQL(ctx, right, DeparseParent{Precedence: precedence, Operator: op, Right: true})
-		}
-		if err != nil {
-			return "", err
-		}
-		text := a + " " + op + " " + b
-		grouped := !r.Pretty
-		// PostgreSQL presents associative boolean chains as one BoolExpr,
-		// even though the retained executable tree is binary. Keep each
-		// operand's grouping, but not an inner group for the same connective.
-		if (op == "AND" || op == "OR") && enclosing.Operator == op && enclosing.Precedence == precedence {
-			grouped = false
-		}
-		if r.Pretty {
-			grouped = enclosing.Precedence > precedence
-			if precedence == 5 {
-				grouped = OperatorGrouped(op, true, enclosing)
-			}
-		}
-		if grouped {
-			text = "(" + text + ")"
-		}
-		return text, nil
-	}
-	logicalNot := func(text string) string {
-		text = "NOT " + text
-		if !r.Pretty || parent.Precedence > 3 || parent.Operator == "NOT" {
-			text = "(" + text + ")"
-		}
-		return text
-	}
 	operator := r.operatorSpelling
 	if form := installedFormOf(node); form != nil {
 		identifier := catalog.Identifier
@@ -517,25 +428,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return "tableoid", nil
 	case plan.RowExpr:
-		parts := make([]string, len(n.Fields))
-		for i, field := range n.Fields {
-			text, err := child(field)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = text
-		}
-		text := "ROW(" + strings.Join(parts, ", ") + ")"
-		if n.Usage.Type.ID() != 2249 {
-			typ, err := r.typeSQL(n.Usage)
-			if err != nil {
-				return "", err
-			}
-			// ROW(...) already delimits its arguments and is a simple cast
-			// operand, including in non-pretty catalog expressions.
-			return text + "::" + typ, nil
-		}
-		return text, nil
+		return r.rowExprSQL(n, child)
 	case plan.FieldExpr:
 		text, err := child(n.Base)
 		if err != nil {
@@ -561,33 +454,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return text, nil
 	case plan.SubscriptExpr:
-		text, err := child(n.Base)
-		if err != nil {
-			return "", err
-		}
-		text = "(" + text + ")"
-		for _, s := range n.Subscripts {
-			text += "["
-			if s.Lower != nil {
-				part, err := child(s.Lower)
-				if err != nil {
-					return "", err
-				}
-				text += part
-			}
-			if s.Slice {
-				text += ":"
-			}
-			if s.Upper != nil {
-				part, err := child(s.Upper)
-				if err != nil {
-					return "", err
-				}
-				text += part
-			}
-			text += "]"
-		}
-		return text, nil
+		return r.subscriptExprSQL(n, child)
 	case plan.CollationExpr:
 		text, err := child(n.Child)
 		if err != nil {
@@ -599,107 +466,9 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		return "(" + text + ")", nil
 	case plan.CoercionExpr:
-		if n.XMLSerializeResult {
-			spec, err := plan.XMLSerializationRendering(n)
-			if err != nil {
-				return "", err
-			}
-			return r.rendering(ctx, n, spec, parent)
-		}
-		logical, err := n.LogicalInputCast()
-		if err != nil {
-			return "", err
-		}
-		if logical.Target.Type != nil {
-			if err := regobj.ValidateUnknownInputTargets(r.Catalog, nil, logical.Target.Type, logical.Transparent); err != nil {
-				return "", err
-			}
-			text, err := child(logical.Source)
-			if err != nil {
-				return "", err
-			}
-			declaration, err := regobj.UnknownInputDeclaration(r.Catalog, nil, logical.Target)
-			if err != nil {
-				return "", err
-			}
-			return "CAST(" + text + " AS " + declaration + ")", nil
-		}
-		if n.Plan.IsJSONReturning() {
-			spec, supported, err := jsonReturningRendering(n.Child)
-			if err != nil {
-				return "", err
-			}
-			if supported {
-				return r.renderingWithReturning(ctx, n.Child, spec, parent, n.Usage)
-			}
-		}
-		// Identifier leaves already retain their scalar annotation. A transparent
-		// relabel must not duplicate it around a genuine enclosing conversion.
-		if n.Child != nil &&
-			(sqltype.IsTransactionIdentifier(n.Usage.Type.ID()) || sqltype.IsSnapshot(n.Usage.Type.ID()) || n.Usage.Type.IsISN()) &&
-			n.Child.ResultUsage() == n.Usage {
-			return r.SQL(ctx, n.Child, parent)
-		}
-		if literal, ok := n.Child.(plan.LiteralExpr); ok && n.Mode == sqltype.Explicit &&
-			literal.Usage.Type == n.Usage.Type && n.Usage.Typmod >= 0 {
-			literal.Usage = n.Usage
-			return r.Literal(ctx, literal)
-		}
-		if n.Mode == sqltype.Implicit && !showImplicit {
-			// Const coercions have type-owned annotations; casts of Vars for operator
-			// resolution are invisible in PostgreSQL presentation.
-			if _, ok := n.Child.(plan.LiteralExpr); !ok {
-				return r.SQL(ctx, n.Child, parent)
-			}
-			if n.Child.ResultUsage().Type.ID() == n.ResultUsage().Type.ID() {
-				return r.SQL(ctx, n.Child, parent)
-			}
-		}
-		if n.Mode == sqltype.Assignment && !sqlJSONResult(n.Child) {
-			return r.SQL(ctx, n.Child, parent)
-		}
-		text, err := child(n.Child)
-		if err != nil {
-			return "", err
-		}
-		_, simpleColumn := n.Child.(plan.ColumnExpr)
-		_, simpleLiteral := n.Child.(plan.LiteralExpr)
-		_, castChild := n.Child.(plan.CoercionExpr)
-		simpleFunctionCall := false
-		if call, ok := n.Child.(expr.Renderable); ok {
-			spec, err := call.Render()
-			simpleFunctionCall = err == nil && spec.SimpleCast
-		}
-		return r.cast(text, n.ResultUsage(), simpleColumn || simpleLiteral || simpleFunctionCall || r.Pretty && parent.functionArgument && castChild)
+		return r.coercionExprSQL(ctx, n, parent, showImplicit, child)
 	case plan.SelectedOperatorExpr:
-		d, ok := r.Catalog.Operator(n.Ref.Address)
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing selected operator during deparse")
-		}
-		namespace, ok := r.Catalog.Namespace(d.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing selected operator namespace")
-		}
-		op := "OPERATOR(" + catalog.QuoteIdentifier(namespace.Name()) + "." + d.Name() + ")"
-		var operands [2]expr.Expr
-		count := 0
-		plan.ExpressionChildren(n.Provider, func(arg expr.Expr) {
-			if arg != nil && count < len(operands) {
-				operands[count] = arg
-				count++
-			}
-		})
-		if d.Left == 0 {
-			if count != 1 {
-				return "", fmt.Errorf("stuntgres: invalid selected prefix operands")
-			}
-			text, err := child(operands[0])
-			return "(" + op + " " + text + ")", err
-		}
-		if count != 2 {
-			return "", fmt.Errorf("stuntgres: invalid selected binary operands")
-		}
-		return binary(operands[0], operands[1], op, 5, parent)
+		return r.selectedOperatorExprSQL(ctx, n, parent, child)
 	case plan.ArithmeticExpr:
 		ops := [...]string{"+", "-", "*", "/", "%", "^"}
 		if int(n.Operator) >= len(ops) {
@@ -714,7 +483,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			}
 			return text, err
 		}
-		return binary(n.Left, n.Right, op, 5, parent)
+		return r.binarySQL(ctx, n.Left, n.Right, op, 5, parent)
 	case plan.BitwiseExpr:
 		ops := [...]string{"&", "|", "#", "~", "<<", ">>"}
 		if int(n.Operator) >= len(ops) {
@@ -729,9 +498,9 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			}
 			return text, err
 		}
-		return binary(n.Left, n.Right, op, 5, parent)
+		return r.binarySQL(ctx, n.Left, n.Right, op, 5, parent)
 	case plan.LikeExpr:
-		return binary(n.Left, n.Right, operator(n.Namespace, n.Operator), 5, parent)
+		return r.binarySQL(ctx, n.Left, n.Right, operator(n.Namespace, n.Operator), 5, parent)
 	case plan.RowComparisonExpr:
 		spelling := n.Operator
 		if !n.Distinct() {
@@ -750,37 +519,12 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			return r.scalarArrayItems(ctx, items)
 		})
 	case plan.UnnestExpr:
-		if n.Procedure == nil {
-			spec, err := n.Render()
-			if err != nil {
-				return "", err
-			}
-			return r.rendering(ctx, node, spec, parent)
-		}
-		argRenderer := r
-		argRenderer.ShowImplicit = true
-		arg, err := argRenderer.SQL(ctx, n.Args[0], DeparseParent{})
-		if err != nil {
-			return "", err
-		}
-		name := catalog.Identifier("unnest")
-		if n.Procedure != nil {
-			current, err := currentIntaggEnumerator(r.Catalog, n)
-			if err != nil {
-				return "", err
-			}
-			namespace, ok := r.Catalog.Namespace(current.Namespace())
-			if !ok {
-				return "", fmt.Errorf("stuntgres: missing intagg namespace")
-			}
-			name = catalog.Identifier(namespace.Name()) + "." + catalog.Identifier(current.Name())
-		}
-		return name + "(" + arg + ")", nil
+		return r.unnestExprSQL(ctx, n, node, parent)
 	case plan.ComparisonExpr:
 		if n.Named {
 			return isnNamedComparisonSQL(r.Catalog, n, func(child expr.Expr) (string, error) { return r.SQL(ctx, child, DeparseParent{}) })
 		}
-		return binary(n.Left, n.Right, operator(n.Namespace, n.Operator), 4, parent)
+		return r.binarySQL(ctx, n.Left, n.Right, operator(n.Namespace, n.Operator), 4, parent)
 	case plan.NullTestExpr:
 		suffix := " IS NULL"
 		if n.Not {
@@ -792,7 +536,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 				suffix = " IS DISTINCT FROM NULL"
 			}
 		}
-		return unary(n.Child, suffix)
+		return r.unarySQL(ctx, parent, n.Child, suffix)
 	case plan.TruthTestExpr:
 		truth := [...]string{"FALSE", "TRUE", "UNKNOWN"}
 		if int(n.Truth) >= len(truth) {
@@ -802,15 +546,15 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		if n.Not {
 			suffix += "NOT "
 		}
-		return unary(n.Child, suffix+truth[n.Truth])
+		return r.unarySQL(ctx, parent, n.Child, suffix+truth[n.Truth])
 	case plan.DistinctExpr:
 		enclosing := parent
 		if n.Not {
 			enclosing = DeparseParent{Precedence: 3, Operator: "NOT"}
 		}
-		text, err := binary(n.Left, n.Right, "IS DISTINCT FROM", 4, enclosing)
+		text, err := r.binarySQL(ctx, n.Left, n.Right, "IS DISTINCT FROM", 4, enclosing)
 		if n.Not && err == nil {
-			text = logicalNot(text)
+			text = r.logicalNotSQL(parent, text)
 		}
 		return text, err
 	case plan.LogicalExpr:
@@ -819,48 +563,21 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			if err != nil {
 				return "", err
 			}
-			return logicalNot(text), nil
+			return r.logicalNotSQL(parent, text), nil
 		}
 		op, precedence := "AND", 2
 		if n.Op == parser.LogicalOr {
 			op, precedence = "OR", 1
 		}
-		return binary(n.Left, n.Right, op, precedence, parent)
+		return r.binarySQL(ctx, n.Left, n.Right, op, precedence, parent)
 	case plan.ConditionalExpr:
 		names := [...]string{"COALESCE", "NULLIF", "GREATEST", "LEAST"}
 		if int(n.Kind) >= len(names) {
 			return "", fmt.Errorf("stuntgres: invalid deparse conditional")
 		}
-		return function(names[n.Kind], n.Args, false)
+		return r.callSQL(ctx, names[n.Kind], n.Args, false)
 	case plan.CaseExpr:
-		var text strings.Builder
-		text.WriteString("\nCASE")
-		if n.Test != nil {
-			test, err := child(n.Test)
-			if err != nil {
-				return "", err
-			}
-			text.WriteByte(' ')
-			text.WriteString(test)
-		}
-		for _, arm := range n.Arms {
-			condition, err := child(arm.Condition)
-			if err != nil {
-				return "", err
-			}
-			result, err := child(arm.Result)
-			if err != nil {
-				return "", err
-			}
-			text.WriteString("\n    WHEN " + condition + " THEN " + result)
-		}
-		otherwise, err := child(n.Otherwise)
-		if err != nil {
-			return "", err
-		}
-		text.WriteString("\n    ELSE " + otherwise)
-		text.WriteString("\nEND")
-		return text.String(), nil
+		return r.caseExprSQL(n, child)
 	case plan.RangeConstructorExpr:
 		namespace, ok := r.Catalog.Namespace(n.Procedure.Namespace())
 		if !ok {
@@ -872,34 +589,10 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 			return argRenderer.SQL(ctx, arg, DeparseParent{})
 		})
 	case plan.SQLRoutineExpr:
-		if err := n.ValidateStoredProvider(); err != nil {
-			return "", err
-		}
-		if n.Ref.Address.SubID != 0 || !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
-			return "", fmt.Errorf("stuntgres: invalid stored SQL routine reference")
-		}
-		var procedure *catalog.Procedure
-		var err error
-		if r.RoutineDeclaration {
-			procedure, err = routineMetadataProcedure(r.Catalog, n.Procedure)
-		} else {
-			procedure, err = routine.ValidateStoredRoutineDescriptor(r.Catalog, n.Procedure)
-		}
-		if err != nil {
-			return "", err
-		}
-		name, err := r.sqlRoutineName(procedure)
-		if err != nil {
-			return "", err
-		}
-		return routineCallSQL(n, name, r.Identifier, func(arg expr.Expr) (string, error) {
-			argRenderer := r
-			argRenderer.ShowImplicit = true
-			return argRenderer.SQL(ctx, arg, DeparseParent{})
-		})
+		return r.sqlRoutineExprSQL(ctx, n)
 	case plan.ExtensionPathsExpr:
 		args := [1]expr.Expr{n.Arg}
-		return function("pg_extension_update_paths", args[:], true)
+		return r.callSQL(ctx, "pg_extension_update_paths", args[:], true)
 	case plan.InstalledXML2Expr:
 		if err := ValidateInstalledXML2(n, r.Catalog); err != nil {
 			return "", err
@@ -909,7 +602,7 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing xml2 function namespace")
 		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
+		return r.callSQL(ctx, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), n.Args, true)
 	case plan.InsertUsernameExpr:
 		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
 			return "", fmt.Errorf("stuntgres: invalid stored insert_username reference")
@@ -919,109 +612,19 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 		}
 		current := r.Catalog.MustProcedure(n.Ref.Address)
 		namespace := r.Catalog.MustNamespace(current.Namespace())
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(current.Name()), nil, true)
+		return r.callSQL(ctx, r.Identifier(namespace.Name())+"."+r.Identifier(current.Name()), nil, true)
 	case plan.CitextComparisonExpr:
-		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
-			return "", fmt.Errorf("stuntgres: invalid stored citext comparison reference")
-		}
-		procedure, err := currentCitextComparison(n, r.Catalog)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing citext comparison namespace")
-		}
-		spec, err := citextComparisonRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
-		if err != nil {
-			return "", err
-		}
-		return r.rendering(ctx, n, spec, parent)
+		return r.citextComparisonExprSQL(ctx, n, parent)
 	case plan.CitextPatternExpr:
-		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
-			return "", fmt.Errorf("stuntgres: invalid stored citext pattern reference")
-		}
-		procedure, err := currentCitextPattern(n, r.Catalog)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing citext pattern namespace")
-		}
-		spec, err := citextPatternRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
-		if err != nil {
-			return "", err
-		}
-		return r.rendering(ctx, n, spec, parent)
+		return r.citextPatternExprSQL(ctx, n, parent)
 	case plan.HstoreComparisonExpr:
-		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
-			return "", fmt.Errorf("stuntgres: invalid stored hstore comparison reference")
-		}
-		procedure, err := currentHstoreComparison(n, r.Catalog)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing hstore comparison namespace")
-		}
-		spec, err := hstoreComparisonRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
-		if err != nil {
-			return "", err
-		}
-		return r.rendering(ctx, n, spec, parent)
+		return r.hstoreComparisonExprSQL(ctx, n, parent)
 	case plan.CubeComparisonExpr:
-		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
-			return "", fmt.Errorf("stuntgres: invalid stored cube comparison reference")
-		}
-		procedure, err := currentCubeComparison(n, r.Catalog)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing cube comparison namespace")
-		}
-		spec, err := cubeComparisonRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
-		if err != nil {
-			return "", err
-		}
-		return r.rendering(ctx, n, spec, parent)
+		return r.cubeComparisonExprSQL(ctx, n, parent)
 	case plan.GinEnumCompareExpr:
-		if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
-			return "", fmt.Errorf("stuntgres: invalid stored enum comparator reference")
-		}
-		procedure, err := currentGinEnumCompare(n, r.Catalog)
-		if err != nil {
-			return "", err
-		}
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing enum comparator namespace")
-		}
-		spec, err := ginEnumCompareRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
-		if err != nil {
-			return "", err
-		}
-		return r.rendering(ctx, n, spec, parent)
+		return r.ginEnumCompareExprSQL(ctx, n, parent)
 	case plan.InstalledTextExpr:
-		if err := ValidateInstalledText(n, r.Catalog); err != nil {
-			return "", err
-		}
-		procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
-		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("stuntgres: missing installed function namespace")
-		}
-		var operands [2]expr.Expr
-		args := operands[:1]
-		args[0] = n.Arg
-		if n.Dictionary != nil {
-			args = operands[:]
-			args[0], args[1] = n.Dictionary, n.Arg
-		}
-		return function(r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), args, true)
+		return r.installedTextExprSQL(ctx, n)
 	case expr.Renderable:
 		// Function nodes describe themselves; engine wrappers that embed one
 		// keep their explicit cases above.
@@ -1033,6 +636,512 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 	default:
 		return "", fmt.Errorf("stuntgres: unsupported deparse node %T", node)
 	}
+}
+
+// rowExprSQL is the plan.RowExpr case of Deparser.SQL.
+func (r Deparser) rowExprSQL(n plan.RowExpr, child func(n expr.Expr) (string, error)) (string, error) {
+	parts := make([]string, len(n.Fields))
+	for i, field := range n.Fields {
+		text, err := child(field)
+		if err != nil {
+			return "", err
+		}
+		parts[i] = text
+	}
+	text := "ROW(" + strings.Join(parts, ", ") + ")"
+	if n.Usage.Type.ID() != 2249 {
+		typ, err := r.typeSQL(n.Usage)
+		if err != nil {
+			return "", err
+		}
+		// ROW(...) already delimits its arguments and is a simple cast
+		// operand, including in non-pretty catalog expressions.
+		return text + "::" + typ, nil
+	}
+	return text, nil
+}
+
+// subscriptExprSQL is the plan.SubscriptExpr case of Deparser.SQL.
+func (r Deparser) subscriptExprSQL(n plan.SubscriptExpr, child func(n expr.Expr) (string, error)) (string, error) {
+	text, err := child(n.Base)
+	if err != nil {
+		return "", err
+	}
+	text = "(" + text + ")"
+	for _, s := range n.Subscripts {
+		text += "["
+		if s.Lower != nil {
+			part, err := child(s.Lower)
+			if err != nil {
+				return "", err
+			}
+			text += part
+		}
+		if s.Slice {
+			text += ":"
+		}
+		if s.Upper != nil {
+			part, err := child(s.Upper)
+			if err != nil {
+				return "", err
+			}
+			text += part
+		}
+		text += "]"
+	}
+	return text, nil
+}
+
+// coercionExprSQL is the plan.CoercionExpr case of Deparser.SQL.
+func (r Deparser) coercionExprSQL(
+	ctx context.Context,
+	n plan.CoercionExpr,
+	parent DeparseParent,
+	showImplicit bool,
+	child func(n expr.Expr) (string, error),
+) (string, error) {
+	if n.XMLSerializeResult {
+		spec, err := plan.XMLSerializationRendering(n)
+		if err != nil {
+			return "", err
+		}
+		return r.rendering(ctx, n, spec, parent)
+	}
+	logical, err := n.LogicalInputCast()
+	if err != nil {
+		return "", err
+	}
+	if logical.Target.Type != nil {
+		if err := regobj.ValidateUnknownInputTargets(r.Catalog, nil, logical.Target.Type, logical.Transparent); err != nil {
+			return "", err
+		}
+		text, err := child(logical.Source)
+		if err != nil {
+			return "", err
+		}
+		declaration, err := regobj.UnknownInputDeclaration(r.Catalog, nil, logical.Target)
+		if err != nil {
+			return "", err
+		}
+		return "CAST(" + text + " AS " + declaration + ")", nil
+	}
+	if n.Plan.IsJSONReturning() {
+		spec, supported, err := jsonReturningRendering(n.Child)
+		if err != nil {
+			return "", err
+		}
+		if supported {
+			return r.renderingWithReturning(ctx, n.Child, spec, parent, n.Usage)
+		}
+	}
+	// Identifier leaves already retain their scalar annotation. A transparent
+	// relabel must not duplicate it around a genuine enclosing conversion.
+	if n.Child != nil &&
+		(sqltype.IsTransactionIdentifier(n.Usage.Type.ID()) || sqltype.IsSnapshot(n.Usage.Type.ID()) || n.Usage.Type.IsISN()) &&
+		n.Child.ResultUsage() == n.Usage {
+		return r.SQL(ctx, n.Child, parent)
+	}
+	if literal, ok := n.Child.(plan.LiteralExpr); ok && n.Mode == sqltype.Explicit &&
+		literal.Usage.Type == n.Usage.Type && n.Usage.Typmod >= 0 {
+		literal.Usage = n.Usage
+		return r.Literal(ctx, literal)
+	}
+	if n.Mode == sqltype.Implicit && !showImplicit {
+		// Const coercions have type-owned annotations; casts of Vars for operator
+		// resolution are invisible in PostgreSQL presentation.
+		if _, ok := n.Child.(plan.LiteralExpr); !ok {
+			return r.SQL(ctx, n.Child, parent)
+		}
+		if n.Child.ResultUsage().Type.ID() == n.ResultUsage().Type.ID() {
+			return r.SQL(ctx, n.Child, parent)
+		}
+	}
+	if n.Mode == sqltype.Assignment && !sqlJSONResult(n.Child) {
+		return r.SQL(ctx, n.Child, parent)
+	}
+	text, err := child(n.Child)
+	if err != nil {
+		return "", err
+	}
+	_, simpleColumn := n.Child.(plan.ColumnExpr)
+	_, simpleLiteral := n.Child.(plan.LiteralExpr)
+	_, castChild := n.Child.(plan.CoercionExpr)
+	simpleFunctionCall := false
+	if call, ok := n.Child.(expr.Renderable); ok {
+		spec, err := call.Render()
+		simpleFunctionCall = err == nil && spec.SimpleCast
+	}
+	return r.cast(text, n.ResultUsage(), simpleColumn || simpleLiteral || simpleFunctionCall || r.Pretty && parent.functionArgument && castChild)
+}
+
+// selectedOperatorExprSQL is the plan.SelectedOperatorExpr case of Deparser.SQL.
+func (r Deparser) selectedOperatorExprSQL(
+	ctx context.Context,
+	n plan.SelectedOperatorExpr,
+	parent DeparseParent,
+	child func(n expr.Expr) (string, error),
+) (string, error) {
+	d, ok := r.Catalog.Operator(n.Ref.Address)
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing selected operator during deparse")
+	}
+	namespace, ok := r.Catalog.Namespace(d.Namespace())
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing selected operator namespace")
+	}
+	op := "OPERATOR(" + catalog.QuoteIdentifier(namespace.Name()) + "." + d.Name() + ")"
+	var operands [2]expr.Expr
+	count := 0
+	plan.ExpressionChildren(n.Provider, func(arg expr.Expr) {
+		if arg != nil && count < len(operands) {
+			operands[count] = arg
+			count++
+		}
+	})
+	if d.Left == 0 {
+		if count != 1 {
+			return "", fmt.Errorf("stuntgres: invalid selected prefix operands")
+		}
+		text, err := child(operands[0])
+		return "(" + op + " " + text + ")", err
+	}
+	if count != 2 {
+		return "", fmt.Errorf("stuntgres: invalid selected binary operands")
+	}
+	return r.binarySQL(ctx, operands[0], operands[1], op, 5, parent)
+}
+
+// unnestExprSQL is the plan.UnnestExpr case of Deparser.SQL.
+func (r Deparser) unnestExprSQL(
+	ctx context.Context,
+	n plan.UnnestExpr,
+	node expr.Expr,
+	parent DeparseParent,
+) (string, error) {
+	if n.Procedure == nil {
+		spec, err := n.Render()
+		if err != nil {
+			return "", err
+		}
+		return r.rendering(ctx, node, spec, parent)
+	}
+	argRenderer := r
+	argRenderer.ShowImplicit = true
+	arg, err := argRenderer.SQL(ctx, n.Args[0], DeparseParent{})
+	if err != nil {
+		return "", err
+	}
+	name := catalog.Identifier("unnest")
+	if n.Procedure != nil {
+		current, err := currentIntaggEnumerator(r.Catalog, n)
+		if err != nil {
+			return "", err
+		}
+		namespace, ok := r.Catalog.Namespace(current.Namespace())
+		if !ok {
+			return "", fmt.Errorf("stuntgres: missing intagg namespace")
+		}
+		name = catalog.Identifier(namespace.Name()) + "." + catalog.Identifier(current.Name())
+	}
+	return name + "(" + arg + ")", nil
+}
+
+// caseExprSQL is the plan.CaseExpr case of Deparser.SQL.
+func (r Deparser) caseExprSQL(n plan.CaseExpr, child func(n expr.Expr) (string, error)) (string, error) {
+	var text strings.Builder
+	text.WriteString("\nCASE")
+	if n.Test != nil {
+		test, err := child(n.Test)
+		if err != nil {
+			return "", err
+		}
+		text.WriteByte(' ')
+		text.WriteString(test)
+	}
+	for _, arm := range n.Arms {
+		condition, err := child(arm.Condition)
+		if err != nil {
+			return "", err
+		}
+		result, err := child(arm.Result)
+		if err != nil {
+			return "", err
+		}
+		text.WriteString("\n    WHEN " + condition + " THEN " + result)
+	}
+	otherwise, err := child(n.Otherwise)
+	if err != nil {
+		return "", err
+	}
+	text.WriteString("\n    ELSE " + otherwise)
+	text.WriteString("\nEND")
+	return text.String(), nil
+}
+
+// sqlRoutineExprSQL is the plan.SQLRoutineExpr case of Deparser.SQL.
+func (r Deparser) sqlRoutineExprSQL(ctx context.Context, n plan.SQLRoutineExpr) (string, error) {
+	if err := n.ValidateStoredProvider(); err != nil {
+		return "", err
+	}
+	if n.Ref.Address.SubID != 0 || !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
+		return "", fmt.Errorf("stuntgres: invalid stored SQL routine reference")
+	}
+	var procedure *catalog.Procedure
+	var err error
+	if r.RoutineDeclaration {
+		procedure, err = routineMetadataProcedure(r.Catalog, n.Procedure)
+	} else {
+		procedure, err = routine.ValidateStoredRoutineDescriptor(r.Catalog, n.Procedure)
+	}
+	if err != nil {
+		return "", err
+	}
+	name, err := r.sqlRoutineName(procedure)
+	if err != nil {
+		return "", err
+	}
+	return routineCallSQL(n, name, r.Identifier, func(arg expr.Expr) (string, error) {
+		argRenderer := r
+		argRenderer.ShowImplicit = true
+		return argRenderer.SQL(ctx, arg, DeparseParent{})
+	})
+}
+
+// citextComparisonExprSQL is the plan.CitextComparisonExpr case of Deparser.SQL.
+func (r Deparser) citextComparisonExprSQL(
+	ctx context.Context,
+	n plan.CitextComparisonExpr,
+	parent DeparseParent,
+) (string, error) {
+	if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
+		return "", fmt.Errorf("stuntgres: invalid stored citext comparison reference")
+	}
+	procedure, err := currentCitextComparison(n, r.Catalog)
+	if err != nil {
+		return "", err
+	}
+	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing citext comparison namespace")
+	}
+	spec, err := citextComparisonRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
+	if err != nil {
+		return "", err
+	}
+	return r.rendering(ctx, n, spec, parent)
+}
+
+// citextPatternExprSQL is the plan.CitextPatternExpr case of Deparser.SQL.
+func (r Deparser) citextPatternExprSQL(
+	ctx context.Context,
+	n plan.CitextPatternExpr,
+	parent DeparseParent,
+) (string, error) {
+	if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
+		return "", fmt.Errorf("stuntgres: invalid stored citext pattern reference")
+	}
+	procedure, err := currentCitextPattern(n, r.Catalog)
+	if err != nil {
+		return "", err
+	}
+	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing citext pattern namespace")
+	}
+	spec, err := citextPatternRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
+	if err != nil {
+		return "", err
+	}
+	return r.rendering(ctx, n, spec, parent)
+}
+
+// hstoreComparisonExprSQL is the plan.HstoreComparisonExpr case of Deparser.SQL.
+func (r Deparser) hstoreComparisonExprSQL(
+	ctx context.Context,
+	n plan.HstoreComparisonExpr,
+	parent DeparseParent,
+) (string, error) {
+	if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
+		return "", fmt.Errorf("stuntgres: invalid stored hstore comparison reference")
+	}
+	procedure, err := currentHstoreComparison(n, r.Catalog)
+	if err != nil {
+		return "", err
+	}
+	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing hstore comparison namespace")
+	}
+	spec, err := hstoreComparisonRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
+	if err != nil {
+		return "", err
+	}
+	return r.rendering(ctx, n, spec, parent)
+}
+
+// cubeComparisonExprSQL is the plan.CubeComparisonExpr case of Deparser.SQL.
+func (r Deparser) cubeComparisonExprSQL(
+	ctx context.Context,
+	n plan.CubeComparisonExpr,
+	parent DeparseParent,
+) (string, error) {
+	if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
+		return "", fmt.Errorf("stuntgres: invalid stored cube comparison reference")
+	}
+	procedure, err := currentCubeComparison(n, r.Catalog)
+	if err != nil {
+		return "", err
+	}
+	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing cube comparison namespace")
+	}
+	spec, err := cubeComparisonRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
+	if err != nil {
+		return "", err
+	}
+	return r.rendering(ctx, n, spec, parent)
+}
+
+// ginEnumCompareExprSQL is the plan.GinEnumCompareExpr case of Deparser.SQL.
+func (r Deparser) ginEnumCompareExprSQL(
+	ctx context.Context,
+	n plan.GinEnumCompareExpr,
+	parent DeparseParent,
+) (string, error) {
+	if !ReferenceEpochValid(r.Catalog, r.Relation, n.Ref) {
+		return "", fmt.Errorf("stuntgres: invalid stored enum comparator reference")
+	}
+	procedure, err := currentGinEnumCompare(n, r.Catalog)
+	if err != nil {
+		return "", err
+	}
+	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing enum comparator namespace")
+	}
+	spec, err := ginEnumCompareRendering(n, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()))
+	if err != nil {
+		return "", err
+	}
+	return r.rendering(ctx, n, spec, parent)
+}
+
+// installedTextExprSQL is the plan.InstalledTextExpr case of Deparser.SQL.
+func (r Deparser) installedTextExprSQL(ctx context.Context, n plan.InstalledTextExpr) (string, error) {
+	if err := ValidateInstalledText(n, r.Catalog); err != nil {
+		return "", err
+	}
+	procedure, _ := r.Catalog.Procedure(n.Procedure.Address())
+	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+	if !ok {
+		return "", fmt.Errorf("stuntgres: missing installed function namespace")
+	}
+	var operands [2]expr.Expr
+	args := operands[:1]
+	args[0] = n.Arg
+	if n.Dictionary != nil {
+		args = operands[:]
+		args[0], args[1] = n.Dictionary, n.Arg
+	}
+	return r.callSQL(ctx, r.Identifier(namespace.Name())+"."+r.Identifier(procedure.Name()), args, true)
+}
+
+func (r Deparser) callSQL(ctx context.Context, name string, args []expr.Expr, implicit bool) (string, error) {
+	if r.Output.QuoteAllIdentifiers && !strings.HasPrefix(name, "\"") {
+		name = r.Identifier(name)
+	}
+	parts := make([]string, len(args))
+	for i, arg := range args {
+		argRenderer := r
+		argRenderer.ShowImplicit = implicit
+		text, err := argRenderer.SQL(ctx, arg, DeparseParent{})
+		if err != nil {
+			return "", err
+		}
+		parts[i] = text
+	}
+	return name + "(" + strings.Join(parts, ", ") + ")", nil
+}
+
+func (r Deparser) unarySQL(ctx context.Context, parent DeparseParent, n expr.Expr, suffix string) (string, error) {
+	text, err := r.SQL(ctx, n, DeparseParent{Precedence: 5})
+	if err != nil {
+		return "", err
+	}
+	text += suffix
+	if !r.Pretty || parent.Precedence > 4 {
+		text = "(" + text + ")"
+	}
+	return text, nil
+}
+
+// Numeric comparison providers accept mixed scalar types without storing
+// coercion nodes. Reconstruct the contextual Const cast that PostgreSQL
+// records for integer operands of numeric/floating comparisons.
+func (r Deparser) comparisonOperandSQL(ctx context.Context, node, other expr.Expr) (string, error) {
+	text, err := r.SQL(ctx, node, DeparseParent{Precedence: 5})
+	if err != nil {
+		return "", err
+	}
+	if _, constant := node.(plan.LiteralExpr); constant {
+		id, target := node.ResultUsage().Type.ID(), other.ResultUsage().Type.Usage()
+		if (id == sqltype.Int2 || id == sqltype.Int4 || id == sqltype.Int8) &&
+			(target.Type.ID() == sqltype.Numeric || target.Type.ID() == sqltype.Float8) {
+			return r.cast(text, target, true)
+		}
+	}
+	return text, nil
+}
+
+func (r Deparser) binarySQL(
+	ctx context.Context,
+	left, right expr.Expr, op string, precedence int, enclosing DeparseParent,
+) (string, error) {
+	var a, b string
+	var err error
+	if precedence == 4 {
+		a, err = r.comparisonOperandSQL(ctx, left, right)
+	} else {
+		a, err = r.SQL(ctx, left, DeparseParent{Precedence: precedence, Operator: op})
+	}
+	if err != nil {
+		return "", err
+	}
+	if precedence == 4 {
+		b, err = r.comparisonOperandSQL(ctx, right, left)
+	} else {
+		b, err = r.SQL(ctx, right, DeparseParent{Precedence: precedence, Operator: op, Right: true})
+	}
+	if err != nil {
+		return "", err
+	}
+	text := a + " " + op + " " + b
+	grouped := !r.Pretty
+	// PostgreSQL presents associative boolean chains as one BoolExpr,
+	// even though the retained executable tree is binary. Keep each
+	// operand's grouping, but not an inner group for the same connective.
+	if (op == "AND" || op == "OR") && enclosing.Operator == op && enclosing.Precedence == precedence {
+		grouped = false
+	}
+	if r.Pretty {
+		grouped = enclosing.Precedence > precedence
+		if precedence == 5 {
+			grouped = OperatorGrouped(op, true, enclosing)
+		}
+	}
+	if grouped {
+		text = "(" + text + ")"
+	}
+	return text, nil
+}
+
+func (r Deparser) logicalNotSQL(parent DeparseParent, text string) string {
+	text = "NOT " + text
+	if !r.Pretty || parent.Precedence > 3 || parent.Operator == "NOT" {
+		text = "(" + text + ")"
+	}
+	return text
 }
 
 func renderScalarArrayComparison(
