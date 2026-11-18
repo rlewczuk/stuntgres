@@ -1,0 +1,74 @@
+package pgsession
+
+import (
+	"context"
+
+	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/session"
+)
+
+// Message is one frontend message without its length word. Body is borrowed
+// from the transport until the session calls Transport.Release for it.
+type Message struct {
+	Tag  byte
+	Body []byte
+}
+
+// Transport is the consumer's side of one connection. All methods are called
+// on the goroutine that calls the Session, never concurrently. No engine mutex
+// is held during a call, but the command's operation lease usually is, and
+// Send may run inside the engine's lock-releasing statement I/O (rows, COPY,
+// notices, ProtocolOutput). A Transport method must not call back into the
+// Session or the engine. A blocked Send or Flush keeps the statement open, so
+// a transport that can block must become interruptible when the session ends.
+type Transport interface {
+	// Send delivers one backend message. body is valid only during the call.
+	// Any error ends the connection. Return *sqlstate.Error only for a
+	// message-size violation: in description, notice and COPY-notice paths
+	// that type is treated as a statement error, every other error as a
+	// transport failure.
+	Send(tag byte, body []byte) error
+	Flush() error
+}
+
+// Observer receives the hooks pgserver needs for error.log, query.log and
+// reference forwarding. A nil Observer disables all of them.
+type Observer interface{}
+
+type Config struct {
+	Session   *session.Session // required; the engine is core.EngineOf(Session)
+	Context   context.Context  // physical connection lifetime
+	Transport Transport        // required
+	Observer  Observer         // optional
+}
+
+// Session orchestrates the protocol for one engine session. It is confined to
+// one goroutine. It does not end the engine session; its owner does
+// (session.RequestEnd, then WaitEnd).
+type Session struct {
+	engine    *core.Engine
+	session   *session.Session
+	cycle     *session.ProtocolCycle
+	ctx       context.Context
+	transport Transport
+	observer  Observer
+	codec     TextCodec
+}
+
+func New(cfg Config) *Session {
+	s := &Session{engine: core.EngineOf(cfg.Session), session: cfg.Session, cycle: cfg.Session.NewProtocolCycle(),
+		ctx: cfg.Context, transport: cfg.Transport, observer: cfg.Observer}
+	s.RefreshEncoding()
+	return s
+}
+
+// Codec is the session's client-encoding text codec, for a transport that
+// must encode its own diagnostics identically.
+func (s *Session) Codec() *TextCodec { return &s.codec }
+
+// RefreshEncoding is a temporary export, unexported in step 16.
+func (s *Session) RefreshEncoding() {
+	if s.session != nil {
+		s.codec.Set(s.session.Settings.ClientEncoding())
+	}
+}

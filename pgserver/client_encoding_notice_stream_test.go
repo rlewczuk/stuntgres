@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
+	"stuntgres/internal/pgsession"
 )
 
 // A top-level DO block sends each RAISE's notice while it still runs, as
@@ -28,6 +29,7 @@ func TestClientEncodingNoticeStreaming(t *testing.T) {
 			defer cancel()
 			logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(io.Discard, false)}
 			c := &client{server: &server{logs: logs}, db: &database{engine: e}, session: s, ctx: ctx, cycle: s.NewProtocolCycle(), wire: newWire(framingInput(nil)), freeBuffers: make(chan []byte, 4), lastSettings: make(map[string]string)}
+			c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
 			c.copyStream.client = c
 			c.copyHooks = core.CopyProtocolHooks{Start: c.copyStream.start, FinishInput: c.copyStream.finishInput, Notices: c.copyStream.notices}
 			c.refreshEncoding()

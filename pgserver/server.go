@@ -57,6 +57,7 @@ type client struct {
 	ctx            context.Context
 	cancel         context.CancelFunc
 	session        *session.Session
+	ps             *pgsession.Session
 	db             *database
 	database, user string
 	id             uint32
@@ -82,6 +83,9 @@ type client struct {
 	capture        *queryCapture       // Serial dispatcher only; nil unless query.log is enabled.
 	reference      *referenceForwarder // Set before register; nil unless the database has a reference.
 }
+
+func (c *client) Send(tag byte, body []byte) error { return c.wire.send(tag, body) }
+func (c *client) Flush() error                     { return c.wire.flush() }
 
 func newServer(ctx context.Context, users serverauth.Accounts, databases map[string]*database, logs *serverLogs) (*server, error) {
 	ctx, cancel := context.WithCancel(ctx)

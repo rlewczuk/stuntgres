@@ -38,6 +38,7 @@ func TestSessionActivityWireTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
 	c.freeBuffers = make(chan []byte, 16)
 	readRows := func(want string, count int) {
 		t.Helper()

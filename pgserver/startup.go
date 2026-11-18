@@ -183,7 +183,8 @@ func (c *client) startup() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	c.refreshEncoding()
+	c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
+	c.wire.text = c.ps.Codec()
 	if db.reference != nil {
 		c.startReference(db.reference, pairs, negotiated)
 	}

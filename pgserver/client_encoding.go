@@ -9,8 +9,9 @@ import (
 )
 
 func (c *client) refreshEncoding() {
-	if c.session != nil {
-		c.wire.text.Set(c.session.Settings.ClientEncoding())
+	if c.ps != nil {
+		c.ps.RefreshEncoding()
+		c.wire.text = c.ps.Codec()
 	}
 }
 func (c *client) writeNotices(op *session.Operation) (logical, transport error) {

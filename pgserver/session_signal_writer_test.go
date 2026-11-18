@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/pgsession"
 	"sync"
 	"testing"
 	"time"
@@ -37,6 +38,7 @@ func signalWriterClient(t *testing.T, socket net.Conn) *client {
 	s := enginetest.StartSession(t, engine.New(), nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &client{socket: socket, wire: newWire(socket), ctx: ctx, session: s, server: &server{logs: &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(io.Discard, false)}}}
+	c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
 	c.sessionEnded = c.watchSessionEnd()
 	t.Cleanup(func() { cancel(); <-c.sessionDone })
 	return c
