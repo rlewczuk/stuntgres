@@ -11,6 +11,7 @@ import (
 	"stuntgres/internal/serverref"
 	"time"
 
+	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
@@ -173,7 +174,7 @@ func (c *client) startup() (bool, error) {
 	}
 	c.db = db
 	var applicationNotice *sqlstate.Error
-	c.session, applicationNotice, err = db.startSession(c.ctx, c.id, c.user, defaults)
+	c.session, applicationNotice, err = pgsession.Start(c.ctx, pgsession.StartConfig{Engine: db.engine, ID: ids.SessionID(c.id), Role: c.user, Defaults: defaults, Known: db.settings})
 	if applicationNotice != nil {
 		if writeErr := c.wire.notice(*applicationNotice); writeErr != nil {
 			return false, writeErr

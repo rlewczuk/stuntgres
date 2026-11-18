@@ -1,4 +1,4 @@
-package pgserver
+package pgsession
 
 import (
 	"context"
@@ -11,12 +11,11 @@ import (
 	"stuntgres/internal/engine/session"
 )
 
-func TestClientEncodingStartupNameCapture(t *testing.T) {
+func TestPGSessionStartNameCapture(t *testing.T) {
 	for _, raw := range []string{strings.Repeat("\xe9", 16), strings.Repeat("\xe9", 63), strings.Repeat("\xe9", 64), strings.Repeat("a", 62) + "\xe9tail"} {
 		t.Run(fmt.Sprintf("%x", raw), func(t *testing.T) {
 			e := engine.New()
-			d := database{engine: e, settings: map[string]struct{}{"application_name": {}, "client_encoding": {}}}
-			s, notice, err := d.startSession(context.Background(), 1, "postgres", startupDefaults{"application_name": raw, "client_encoding": "LATIN1"})
+			s, notice, err := Start(context.Background(), StartConfig{Engine: e, ID: 1, Role: "postgres", Defaults: map[string]string{"application_name": raw, "client_encoding": "LATIN1"}, Known: map[string]struct{}{"application_name": {}, "client_encoding": {}}})
 			if err != nil {
 				t.Fatal(err)
 			}
