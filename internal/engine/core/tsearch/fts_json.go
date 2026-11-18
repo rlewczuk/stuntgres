@@ -6,16 +6,16 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// ConvertJSON resolves an omitted default after flag validation and
+// ConvertJSONTextSearch resolves an omitted default after flag validation and
 // before traversal. Parser/dictionary acquisition remains lazy for both forms.
-func ConvertJSON[A Authority[A]](
-	h Host[A],
+func (rt Runtime[A, H]) ConvertJSONTextSearch(
 	ctx context.Context,
 	explicit bool,
 	config, document, filter sqltype.Value,
 	filtered bool,
 	result *sqltype.Descriptor,
 ) (out sqltype.Value, err error) {
+	h := rt.Host
 	mark := h.MarkDictionaryInitialization()
 	defer func() {
 		if err != nil {

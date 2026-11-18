@@ -12,8 +12,9 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// ResolveParser is the parser a ts_parse or ts_token_type argument names.
-func ResolveParser[A Authority[A]](h Host[A], value sqltype.Value) (fts.ParserRuntime, error) {
+// ResolveFTSParser is the parser a ts_parse or ts_token_type argument names.
+func (rt Runtime[A, H]) ResolveFTSParser(value sqltype.Value) (fts.ParserRuntime, error) {
+	h := rt.Host
 	if value.Type().ID() != sqltype.Oid {
 		text, err := value.Text()
 		if err != nil {

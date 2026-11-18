@@ -6,10 +6,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/tsearch"
 	"stuntgres/internal/engine/extension"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/regobj"
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/fts"
 	"stuntgres/internal/sqltype"
 )
 
@@ -59,60 +59,15 @@ func (v AuthorizationView) Recaptured(view catalog.Read) AuthorizationView {
 	return v
 }
 
-// functionHost serves the functions text-search runtime interfaces. Text
-// search keeps no state of its own, so each method enters the runtime with
-// the statement host.
-
-func (h *functionHost) ConvertTextSearch(
-	ctx context.Context,
-	kind fts.ConversionKind,
-	explicit bool,
-	value sqltype.Value,
-	text string,
-	result *sqltype.Descriptor,
-) (sqltype.Value, error) {
-	return tsearch.Convert(h.host(), ctx, kind, explicit, value, text, result)
-}
-
-func (h *functionHost) ConvertJSONTextSearch(
-	ctx context.Context,
-	explicit bool,
-	config, document, filter sqltype.Value,
-	filtered bool,
-	result *sqltype.Descriptor,
-) (sqltype.Value, error) {
-	return tsearch.ConvertJSON(h.host(), ctx, explicit, config, document, filter, filtered, result)
-}
-
-func (h *functionHost) CurrentTextSearchConfig(ctx context.Context, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.CurrentConfig(h.host(), ctx, result)
-}
-
-func (h *functionHost) HeadlineTextSearch(
-	ctx context.Context,
-	explicit bool,
-	config, document, query, options sqltype.Value,
-	result *sqltype.Descriptor,
-) (sqltype.Value, error) {
-	return tsearch.Headline(h.host(), ctx, explicit, config, document, query, options, result)
-}
+// TextSearch is the text-search runtime over the statement host; ts_stat
+// (StatTextSearch) and ts_debug stay on the function host with
+// functions.FTSInspectionRuntime.
+func (h *functionHost) TextSearch() functions.TextSearchRuntime { return tsearch.RuntimeOf(h.host()) }
 
 func (h *functionHost) StatTextSearch(ctx context.Context, text, weights string, result *sqltype.Descriptor) ([]sqltype.Value, error) {
 	return tsearch.Stat(h.host(), ctx, text, weights, result)
 }
 
-func (h *functionHost) RewriteQuerySQL(query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.Rewrite(h.host(), query, text, result)
-}
-
-func (h *functionHost) LexizeDictionary(value sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
-	return tsearch.Lexize(h.host(), value, text, result)
-}
-
 func (h *functionHost) UnaccentText(procedure ids.ObjectRef, dictionary sqltype.Value, input string, result *sqltype.Descriptor) (sqltype.Value, error) {
 	return tsearch.Unaccent(h.host(), procedure, dictionary, input, result)
-}
-
-func (h *functionHost) ResolveFTSParser(value sqltype.Value) (fts.ParserRuntime, error) {
-	return tsearch.ResolveParser(h.host(), value)
 }

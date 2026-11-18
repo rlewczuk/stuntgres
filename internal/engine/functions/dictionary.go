@@ -119,7 +119,7 @@ func (e dictionaryLexize) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.FunctionHost().(DictionaryRuntime)
+	runtime, ok := textSearchRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: ts_lexize lacks statement authority")
 	}

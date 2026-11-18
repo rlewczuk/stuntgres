@@ -195,7 +195,7 @@ func TestFTSArrayConfigStatementJumble(t *testing.T) {
 			}
 			// The actual resolver must also see the changed setting, independently
 			// of the canonical identity. No allocated OID is a fingerprint golden.
-			value, err := core.HostOf(scope).FunctionHost().(functions.FTSConversionRuntime).CurrentTextSearchConfig(op.Context(), current.ResultUsage().Type)
+			value, err := core.HostOf(scope).FunctionHost().(functions.TextSearchHost).TextSearch().CurrentTextSearchConfig(op.Context(), current.ResultUsage().Type)
 			if err != nil {
 				t.Fatal(err)
 			}

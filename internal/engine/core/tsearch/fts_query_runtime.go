@@ -10,8 +10,9 @@ import (
 	"stuntgres/internal/sqlstate"
 )
 
-// Rewrite is ts_rewrite with its rules from text's query.
-func Rewrite[A Authority[A]](h Host[A], query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
+// RewriteQuerySQL is ts_rewrite with its rules from text's query.
+func (rt Runtime[A, H]) RewriteQuerySQL(query sqltype.Value, text string, result *sqltype.Descriptor) (sqltype.Value, error) {
+	h := rt.Host
 	ctx := h.Operation().Context()
 	accumulator, err := sqltype.NewFTSRewriteRules(ctx, query, result)
 	if err != nil {

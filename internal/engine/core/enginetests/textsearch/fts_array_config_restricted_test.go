@@ -45,7 +45,7 @@ func TestFTSArrayConfigRestrictedSettings(t *testing.T) {
 	if !ok {
 		t.Fatal("missing real REGCONFIG descriptor")
 	}
-	runtime := core.HostOf(scope).FunctionHost().(functions.FTSConversionRuntime)
+	runtime := core.HostOf(scope).FunctionHost().(functions.TextSearchHost).TextSearch()
 	check := func(want uint32) {
 		t.Helper()
 		v, err := runtime.CurrentTextSearchConfig(t.Context(), result)

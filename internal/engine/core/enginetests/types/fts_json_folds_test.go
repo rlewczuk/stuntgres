@@ -19,7 +19,10 @@ import (
 func TestFTSJSONPreparedOwnership(t *testing.T) {
 	for _, tc := range []struct{ constant, runtime string }{
 		{`to_tsvector('public.json_fold'::regconfig,'"The"'::json)`, `to_tsvector('public.json_fold'::regconfig,$1::json)`},
-		{`jsonb_to_tsvector('public.json_fold'::regconfig,'"The"'::jsonb,'"string"'::jsonb)`, `jsonb_to_tsvector('public.json_fold'::regconfig,$1::jsonb,'"string"'::jsonb)`},
+		{
+			`jsonb_to_tsvector('public.json_fold'::regconfig,'"The"'::jsonb,'"string"'::jsonb)`,
+			`jsonb_to_tsvector('public.json_fold'::regconfig,$1::jsonb,'"string"'::jsonb)`,
+		},
 	} {
 		e := engine.New()
 		s := enginetest.StartSession(t, e, nil)
@@ -54,7 +57,9 @@ func TestFTSJSONPreparedOwnership(t *testing.T) {
 		if d.Analysis == analysis || enginetest.DictionaryFoldDependency(t, d, dictionary).Revision != e.CatalogRead().Get(dictionary).Revision() {
 			t.Fatal("missing operand reanalysis")
 		}
-		if after.Generation != before.Accepted.Generation || &after.Entries[0] != &before.Accepted.Entries[0] || !enginetest.SamePublishedFold(entry, enginetest.PreparedFoldEntry(t, d, sqltype.TSVector, "")) {
+		if after.Generation != before.Accepted.Generation ||
+			&after.Entries[0] != &before.Accepted.Entries[0] ||
+			!enginetest.SamePublishedFold(entry, enginetest.PreparedFoldEntry(t, d, sqltype.TSVector, "")) {
 			t.Fatal("accepted vector replaced")
 		}
 		freshAST, fresh := enginetest.PreparedDescription(t, e, s, query)
@@ -149,7 +154,15 @@ func TestFTSJSONCancellation(t *testing.T) {
 			}
 			return nil
 		}))
-		value, err := core.HostOf(scope).FunctionHost().(functions.FTSConversionRuntime).ConvertJSONTextSearch(ctx, true, config, document, sqltype.Value{}, false, vectorType)
+		value, err := core.HostOf(scope).FunctionHost().(functions.TextSearchHost).TextSearch().ConvertJSONTextSearch(
+			ctx,
+			true,
+			config,
+			document,
+			sqltype.Value{},
+			false,
+			vectorType,
+		)
 		cancel()
 		want := refusal
 		if cancelMode {
@@ -162,11 +175,21 @@ func TestFTSJSONCancellation(t *testing.T) {
 			t.Fatal("rejected conversion published partial receipts")
 		}
 		current := saved.Folds.Current()
-		if current.Generation != accepted.Generation || &current.Entries[0] != &accepted.Entries[0] || !enginetest.SamePublishedFold(savedEntry, enginetest.PreparedFoldEntry(t, saved, sqltype.TSVector, "'saved':1")) {
+		if current.Generation != accepted.Generation ||
+			&current.Entries[0] != &accepted.Entries[0] ||
+			!enginetest.SamePublishedFold(savedEntry, enginetest.PreparedFoldEntry(t, saved, sqltype.TSVector, "'saved':1")) {
 			t.Fatal("failed conversion mutated accepted fold")
 		}
 	}
-	value, err := core.HostOf(scope).FunctionHost().(functions.FTSConversionRuntime).ConvertJSONTextSearch(context.Background(), true, config, document, sqltype.Value{}, false, vectorType)
+	value, err := core.HostOf(scope).FunctionHost().(functions.TextSearchHost).TextSearch().ConvertJSONTextSearch(
+		context.Background(),
+		true,
+		config,
+		document,
+		sqltype.Value{},
+		false,
+		vectorType,
+	)
 	// The shipped thesaurus maps each item independently (one:*1, two:*2);
 	// its "one two":*12 phrase must not cross the JSON item boundary.
 	thesaurusUnitVector(t, value, err, "'1':1 '2':3")
@@ -176,7 +199,9 @@ func TestFTSJSONCancellation(t *testing.T) {
 }
 
 func thesaurusUnitAddress(e *core.Engine, class ids.OID, name string) ids.ObjectAddress {
-	return e.CatalogRead().NameAddress(ids.NameKey{ClassID: class, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: name})
+	return e.CatalogRead().NameAddress(
+		ids.NameKey{ClassID: class, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: name},
+	)
 }
 
 func thesaurusCoreSetup(t *testing.T) (*core.Engine, *session.Session) {

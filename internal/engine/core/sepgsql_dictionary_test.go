@@ -365,7 +365,7 @@ func TestSepgsqlSimulationDictionaries(t *testing.T) {
 			}
 			array, _ := read.LookupType(1009)
 			finished := make(chan error, 1)
-			go func() { _, err := tsearch.Lexize(barrier, selector, input, array); finished <- err }()
+			go func() { _, err := tsearch.RuntimeOf(barrier).LexizeDictionary(selector, input, array); finished <- err }()
 			var release sync.Once
 			unblock := func() { release.Do(func() { close(barrier.release) }) }
 			joined := false

@@ -89,7 +89,7 @@ func (h *functionHost) DebugTextSearch(
 	if getter == nil || innerInfo.RoutineReference == nil {
 		return nil, fmt.Errorf("stuntgres: missing actual debug body occurrence")
 	}
-	value, err = h.CurrentTextSearchConfig(ctx, configType)
+	value, err = h.TextSearch().CurrentTextSearchConfig(ctx, configType)
 	if err != nil {
 		return nil, err
 	}

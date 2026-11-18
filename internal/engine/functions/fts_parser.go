@@ -130,7 +130,7 @@ func (e FTSParser) OpenSource(c expr.Context) (expr.SourceCursor, error) {
 			return expr.OwnedSource(e.Usage.Type, nil), nil
 		}
 	}
-	runtime, ok := c.FunctionHost().(FTSParserRuntime)
+	runtime, ok := textSearchRuntime(c)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: missing text parser statement authority")
 	}

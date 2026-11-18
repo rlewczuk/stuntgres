@@ -60,7 +60,7 @@ func (e FTS) Eval(c expr.Context) (sqltype.Value, error) {
 		if null {
 			return sqltype.Null(e.Usage.Type), nil
 		}
-		runtime, _ := c.FunctionHost().(FTSConversionRuntime)
+		runtime, _ := textSearchRuntime(c)
 		target, err := e.Plan.MatchConversionTarget(0)
 		if err != nil {
 			return sqltype.Value{}, err

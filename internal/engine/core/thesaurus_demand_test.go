@@ -34,10 +34,19 @@ func thesaurusReceiptBacking(s *session.Session, address ids.ObjectAddress) (uin
 }
 
 func thesaurusUnitAddress(e *core.Engine, class ids.OID, name string) ids.ObjectAddress {
-	return e.CatalogRead().NameAddress(ids.NameKey{ClassID: class, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: name})
+	return e.CatalogRead().NameAddress(
+		ids.NameKey{ClassID: class, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: name},
+	)
 }
 
-func thesaurusUnitConvert(t *testing.T, e *core.Engine, s *session.Session, ctx context.Context, input string, gate func(workadmission.Class) error) (sqltype.Value, error) {
+func thesaurusUnitConvert(
+	t *testing.T,
+	e *core.Engine,
+	s *session.Session,
+	ctx context.Context,
+	input string,
+	gate func(workadmission.Class) error,
+) (sqltype.Value, error) {
 	t.Helper()
 	op, err := s.Acquire(context.Background())
 	if err != nil {
@@ -69,7 +78,7 @@ func thesaurusUnitConvert(t *testing.T, e *core.Engine, s *session.Session, ctx 
 			return gate(class)
 		}))
 	}
-	return core.HostOf(scope).FunctionHost().(functions.FTSConversionRuntime).ConvertTextSearch(ctx, fts.VectorConversion, true, config, input, vectorType)
+	return core.HostOf(scope).FunctionHost().(functions.TextSearchHost).TextSearch().ConvertTextSearch(ctx, fts.VectorConversion, true, config, input, vectorType)
 }
 
 func thesaurusUnitVector(t *testing.T, value sqltype.Value, err error, want string) {
@@ -113,7 +122,11 @@ func TestThesaurusDemand(t *testing.T) {
 	enginetest.SessionSQL(t, s, "ALTER TEXT SEARCH CONFIGURATION public.thes_unit_cfg ALTER MAPPING FOR asciiword WITH public.thes_unit,public.thes_unit_sub")
 	value, err := thesaurusUnitConvert(t, e, s, context.Background(), "one", nil)
 	var diagnostic *sqlstate.Error
-	if value.Type() != nil || !errors.As(err, &diagnostic) || diagnostic.Code != "F0000" || diagnostic.Message != `thesaurus sample word "one" isn't recognized by subdictionary (rule 1)` || thesaurusReceipts(s).Len() != 0 {
+	if value.Type() != nil ||
+		!errors.As(err, &diagnostic) ||
+		diagnostic.Code != "F0000" ||
+		diagnostic.Message != `thesaurus sample word "one" isn't recognized by subdictionary (rule 1)` ||
+		thesaurusReceipts(s).Len() != 0 {
 		t.Fatal("demanded failure suppressed or installed receipt", value, err)
 	}
 	enginetest.SessionSQL(t, s, "ALTER TEXT SEARCH DICTIONARY public.thes_unit_sub (Accept=true)")
@@ -171,7 +184,11 @@ func TestThesaurusDemand(t *testing.T) {
 		}
 		value, err := thesaurusUnitConvert(t, e, s, context.Background(), "one café", nil)
 		var diagnostic *sqlstate.Error
-		if value.Type() != nil || !errors.As(err, &diagnostic) || diagnostic.Code != "F0000" || diagnostic.Message != `thesaurus sample word "one" isn't recognized by subdictionary (rule 1)` || thesaurusReceipts(s).Len() != 0 {
+		if value.Type() != nil ||
+			!errors.As(err, &diagnostic) ||
+			diagnostic.Code != "F0000" ||
+			diagnostic.Message != `thesaurus sample word "one" isn't recognized by subdictionary (rule 1)` ||
+			thesaurusReceipts(s).Len() != 0 {
 			t.Fatal("late demanded failure installed prefix initialization", value, err)
 		}
 		value, err = thesaurusUnitConvert(t, e, s, context.Background(), "one", nil)
@@ -301,7 +318,14 @@ func TestFTSConvertNormalizationOwner(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
 		{"indices", "'index':*"}, {"indices:AB", "'index':*AB"}, {"indices:*AB", "'index':*AB"},
 	} {
-		value, err := core.HostOf(scope).FunctionHost().(functions.FTSConversionRuntime).ConvertTextSearch(context.Background(), fts.StrictConversion, true, config, tc.input, queryType)
+		value, err := core.HostOf(scope).FunctionHost().(functions.TextSearchHost).TextSearch().ConvertTextSearch(
+			context.Background(),
+			fts.StrictConversion,
+			true,
+			config,
+			tc.input,
+			queryType,
+		)
 		if err != nil {
 			t.Fatal(err)
 		}

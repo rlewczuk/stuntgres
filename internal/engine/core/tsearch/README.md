@@ -6,13 +6,15 @@ belongs to `fts`, and core supplies statement/session adapters.
 
 ## Contract
 
-- `Convert` (to_tsvector, to_tsquery and its plain, phrase and websearch
-  forms), `ConvertJSON`, `Headline`, `CurrentConfig`, `Debug`, `Stat`, `Rewrite`,
-  `Lexize` and `ResolveParser` are the bodies of the functions consumer runtime
-  interfaces implemented by core's function host: `functions.FTSConversionRuntime`,
-  `functions.FTSHeadlineRuntime`, `functions.FTSQueryRuntime`,
-  `functions.DictionaryRuntime`, `functions.FTSInspectionRuntime` and
-  `functions.FTSParserRuntime`. `Unaccent` is the executor-owned `UnaccentText` entry.
+- `Runtime[A, H]` carries the statement host into the bodies of
+  `functions.TextSearchRuntime`, which are its methods: `ConvertTextSearch`
+  (to_tsvector, to_tsquery and its plain, phrase and websearch forms),
+  `ConvertJSONTextSearch`, `HeadlineTextSearch`, `CurrentTextSearchConfig`,
+  `RewriteQuerySQL`, `LexizeDictionary` and `ResolveFTSParser`. Core's
+  `functionHost.TextSearch` returns it; with H a pointer type it is one pointer
+  wide, so the accessor does not allocate. `Debug` and `Stat` are the bodies
+  behind `functions.FTSInspectionRuntime`, and `Unaccent` is the executor-owned
+  `UnaccentText` entry; they take the host first.
 - `CaptureConfiguration` captures one configuration and its parser from an
   immutable catalog read; `Capture.Walk` tokenizes and lexizes a text,
   acquiring each consulted dictionary on demand; `Capture.Accept` is the final

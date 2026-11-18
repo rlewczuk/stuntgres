@@ -204,7 +204,7 @@ func (e ftsConversion) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(e.Usage.Type), nil
 		}
 	}
-	runtime, _ := c.FunctionHost().(FTSConversionRuntime)
+	runtime, _ := textSearchRuntime(c)
 	var config sqltype.Value
 	if e.Explicit {
 		config = values[0]

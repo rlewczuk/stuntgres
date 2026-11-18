@@ -25,10 +25,16 @@ func TestFTSHeadlineRichWalk(t *testing.T) {
 		positions                     []fts.LexicalPosition
 	}{
 		{"english", "The fat cats ran", "cat", "The fat <b>cats</b> ran", []fts.LexicalPosition{
-			{Position: 1, Lexemes: []fts.Lexeme{}}, {Position: 2, Lexemes: []fts.Lexeme{{Text: "fat"}}}, {Position: 3, Lexemes: []fts.Lexeme{{Text: "cat"}}}, {Position: 4, Lexemes: []fts.Lexeme{{Text: "ran"}}},
+			{Position: 1, Lexemes: []fts.Lexeme{}},
+			{Position: 2, Lexemes: []fts.Lexeme{{Text: "fat"}}},
+			{Position: 3, Lexemes: []fts.Lexeme{{Text: "cat"}}},
+			{Position: 4, Lexemes: []fts.Lexeme{{Text: "ran"}}},
 		}},
 		{"simple", "The fat cats ran", "cat", "The fat cats ran", []fts.LexicalPosition{
-			{Position: 1, Lexemes: []fts.Lexeme{{Text: "the"}}}, {Position: 2, Lexemes: []fts.Lexeme{{Text: "fat"}}}, {Position: 3, Lexemes: []fts.Lexeme{{Text: "cats"}}}, {Position: 4, Lexemes: []fts.Lexeme{{Text: "ran"}}},
+			{Position: 1, Lexemes: []fts.Lexeme{{Text: "the"}}},
+			{Position: 2, Lexemes: []fts.Lexeme{{Text: "fat"}}},
+			{Position: 3, Lexemes: []fts.Lexeme{{Text: "cats"}}},
+			{Position: 4, Lexemes: []fts.Lexeme{{Text: "ran"}}},
 		}},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
@@ -46,7 +52,13 @@ func TestFTSHeadlineRichWalk(t *testing.T) {
 			defer scope.Finish(nil)
 			h := core.HostOf(scope).(tsearch.Host[core.AuthorizationView])
 			read := e.CatalogRead()
-			address := read.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, Name: tc.config})
+			address := read.NameAddress(
+				ids.NameKey{
+					ClassID:   ids.TSConfigurationClassID,
+					Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID},
+					Name:      tc.config,
+				},
+			)
 			capture, err := tsearch.CaptureConfiguration[core.AuthorizationView](t.Context(), read, uint32(address.ObjectID))
 			if err != nil {
 				t.Fatal(err)
@@ -99,19 +111,38 @@ func TestFTSHeadlineRichWalk(t *testing.T) {
 			var setup []string
 			switch mode {
 			case "synonym":
-				setup = []string{"CREATE TEXT SEARCH DICTIONARY public.unit_rich_dict (TEMPLATE=pg_catalog.synonym,Synonyms=synonym_sample)", "CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)", "ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH public.unit_rich_dict,pg_catalog.simple"}
+				setup = []string{
+					"CREATE TEXT SEARCH DICTIONARY public.unit_rich_dict (TEMPLATE=pg_catalog.synonym,Synonyms=synonym_sample)",
+					"CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)",
+					"ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH public.unit_rich_dict,pg_catalog.simple",
+				}
 			case "filter":
 				document, query, want, vector = "Hôtel plain", "hotel", "<b>Hôtel</b> plain", "'hotel':1 'plain':2"
-				setup = []string{"CREATE EXTENSION unaccent", "CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)", "ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR word,asciiword WITH public.unaccent,pg_catalog.simple"}
+				setup = []string{
+					"CREATE EXTENSION unaccent",
+					"CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)",
+					"ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR word,asciiword WITH public.unaccent,pg_catalog.simple",
+				}
 			case "phrase", "replacement_positions":
 				document, query, want, vector = "ONE TWO THREE", "123", "<b>ONE</b><b> </b><b>TWO</b><b> </b><b>THREE</b>", "'123':1"
 				if mode == "replacement_positions" {
 					document, query, want, vector = "BOOKING THE TICKETS", "order & invitation & cards", "<b>BOOKING</b><b> </b><b>THE</b><b> </b><b>TICKETS</b>", "'cards':3 'invitation':2 'order':1"
 				}
-				setup = []string{"CREATE TEXT SEARCH DICTIONARY public.unit_rich_sub (TEMPLATE=pg_catalog.simple,StopWords=english)", "CREATE TEXT SEARCH DICTIONARY public.unit_rich_dict (TEMPLATE=pg_catalog.thesaurus,DictFile=thesaurus_sample,Dictionary=public.unit_rich_sub)", "CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)", "ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH public.unit_rich_dict,pg_catalog.simple"}
+				setup = []string{
+					"CREATE TEXT SEARCH DICTIONARY public.unit_rich_sub (TEMPLATE=pg_catalog.simple,StopWords=english)",
+					"CREATE TEXT SEARCH DICTIONARY public.unit_rich_dict (TEMPLATE=pg_catalog.thesaurus,DictFile=thesaurus_sample,Dictionary=public.unit_rich_sub)",
+					"CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)",
+					"ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH public.unit_rich_dict,pg_catalog.simple",
+				}
 			case "unreached_dictionary":
 				document, query, want, vector = "ONE", "1", "ONE", "'one':1"
-				setup = []string{"CREATE TEXT SEARCH DICTIONARY public.unit_rich_sub (TEMPLATE=pg_catalog.simple)", "CREATE TEXT SEARCH DICTIONARY public.unit_rich_dict (TEMPLATE=pg_catalog.thesaurus,DictFile=thesaurus_sample,Dictionary=public.unit_rich_sub)", "ALTER TEXT SEARCH DICTIONARY public.unit_rich_sub RENAME TO unit_rich_sub_renamed", "CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)", "ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH pg_catalog.simple,public.unit_rich_dict"}
+				setup = []string{
+					"CREATE TEXT SEARCH DICTIONARY public.unit_rich_sub (TEMPLATE=pg_catalog.simple)",
+					"CREATE TEXT SEARCH DICTIONARY public.unit_rich_dict (TEMPLATE=pg_catalog.thesaurus,DictFile=thesaurus_sample,Dictionary=public.unit_rich_sub)",
+					"ALTER TEXT SEARCH DICTIONARY public.unit_rich_sub RENAME TO unit_rich_sub_renamed",
+					"CREATE TEXT SEARCH CONFIGURATION public.unit_rich_cfg (COPY=pg_catalog.simple)",
+					"ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH pg_catalog.simple,public.unit_rich_dict",
+				}
 			case "long_token":
 				config, document, query, want, vector = "simple", strings.Repeat("x", 2047)+" Cat", "cat", " <b>Cat</b>", "'cat':1"
 			}
@@ -134,7 +165,9 @@ func TestFTSHeadlineRichWalk(t *testing.T) {
 			if mode == "long_token" {
 				namespace = ids.PGCatalogNamespaceOID
 			}
-			address := read.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: namespace}, Name: config})
+			address := read.NameAddress(
+				ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: namespace}, Name: config},
+			)
 			context := &headlineDetachedContext{Context: t.Context(), engine: e, t: t}
 			capture, err := tsearch.CaptureConfiguration[core.AuthorizationView](context, read, uint32(address.ObjectID))
 			if err != nil {
@@ -188,7 +221,11 @@ func TestFTSHeadlineRichWalk(t *testing.T) {
 				// dictionary's logical source absent. Simple-first must not demand
 				// it; moving the same dictionary first must now consult and fail.
 				other := enginetest.StartSession(t, e, nil)
-				enginetest.SessionSQL(t, other, "ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH public.unit_rich_dict,pg_catalog.simple")
+				enginetest.SessionSQL(
+					t,
+					other,
+					"ALTER TEXT SEARCH CONFIGURATION public.unit_rich_cfg ALTER MAPPING FOR asciiword WITH public.unit_rich_dict,pg_catalog.simple",
+				)
 				current := e.CatalogRead()
 				demanded, err := tsearch.CaptureConfiguration[core.AuthorizationView](context, current, uint32(address.ObjectID))
 				if err != nil {
@@ -196,12 +233,22 @@ func TestFTSHeadlineRichWalk(t *testing.T) {
 				}
 				partial, err := demanded.WalkDocument(ctx, h, document)
 				var diagnostic *sqlstate.Error
-				if partial != nil || !errors.As(err, &diagnostic) || diagnostic.Code != "42704" || diagnostic.Message != `text search dictionary "public.unit_rich_sub" does not exist` || len(*h.DictionaryMemos()) != 0 {
+				if partial != nil ||
+					!errors.As(err, &diagnostic) ||
+					diagnostic.Code != "42704" ||
+					diagnostic.Message != `text search dictionary "public.unit_rich_sub" does not exist` ||
+					len(*h.DictionaryMemos()) != 0 {
 					t.Fatal("consulted missing source escaped or published receipts", partial, err)
 				}
 			}
 			if mode == "long_token" {
-				wantNotice := sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "54000", Message: "word is too long to be indexed", Detail: "Words longer than 2047 characters are ignored."}
+				wantNotice := sqlstate.Error{
+					Severity:            "NOTICE",
+					SeverityUnlocalized: "NOTICE",
+					Code:                "54000",
+					Message:             "word is too long to be indexed",
+					Detail:              "Words longer than 2047 characters are ignored.",
+				}
 				if notices := op.DetachNotices(); !reflect.DeepEqual(notices, []sqlstate.Error{wantNotice, wantNotice}) {
 					t.Fatal("scalar/rich notice count or fields", notices)
 				}
@@ -215,9 +262,17 @@ func TestFTSHeadlineAcquisition(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			e := engine.New()
 			s := enginetest.StartSession(t, e, nil)
-			enginetest.SessionSQL(t, s, "CREATE TEXT SEARCH DICTIONARY public.unit_headline_dict (TEMPLATE=pg_catalog.thesaurus,DictFile=thesaurus_sample,Dictionary=pg_catalog.english_stem)")
+			enginetest.SessionSQL(
+				t,
+				s,
+				"CREATE TEXT SEARCH DICTIONARY public.unit_headline_dict (TEMPLATE=pg_catalog.thesaurus,DictFile=thesaurus_sample,Dictionary=pg_catalog.english_stem)",
+			)
 			enginetest.SessionSQL(t, s, "CREATE TEXT SEARCH CONFIGURATION public.unit_headline_cfg (COPY=pg_catalog.simple)")
-			enginetest.SessionSQL(t, s, "ALTER TEXT SEARCH CONFIGURATION public.unit_headline_cfg ALTER MAPPING FOR asciiword WITH public.unit_headline_dict,pg_catalog.english_stem")
+			enginetest.SessionSQL(
+				t,
+				s,
+				"ALTER TEXT SEARCH CONFIGURATION public.unit_headline_cfg ALTER MAPPING FOR asciiword WITH public.unit_headline_dict,pg_catalog.english_stem",
+			)
 			other := enginetest.StartSession(t, e, nil)
 			op, err := s.Acquire(t.Context())
 			if err != nil {
@@ -231,7 +286,13 @@ func TestFTSHeadlineAcquisition(t *testing.T) {
 			defer scope.Finish(nil)
 			h := core.HostOf(scope).(tsearch.Host[core.AuthorizationView])
 			read := e.CatalogRead()
-			address := read.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "unit_headline_cfg"})
+			address := read.NameAddress(
+				ids.NameKey{
+					ClassID:   ids.TSConfigurationClassID,
+					Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID},
+					Name:      "unit_headline_cfg",
+				},
+			)
 			typeOf := func(id sqltype.ID) *sqltype.Descriptor {
 				return read.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(id)}).SQLType
 			}
@@ -251,7 +312,15 @@ func TestFTSHeadlineAcquisition(t *testing.T) {
 				if mode == "options_failure" {
 					options = "Bad=1"
 				}
-				value, err := core.HostOf(scope).FunctionHost().(functions.FTSHeadlineRuntime).HeadlineTextSearch(t.Context(), true, configuration, sqltype.String(typeOf(sqltype.Text), "ONE TWO THREE"), query, sqltype.String(typeOf(sqltype.Text), options), typeOf(sqltype.Text))
+				value, err := core.HostOf(scope).FunctionHost().(functions.TextSearchHost).TextSearch().HeadlineTextSearch(
+					t.Context(),
+					true,
+					configuration,
+					sqltype.String(typeOf(sqltype.Text), "ONE TWO THREE"),
+					query,
+					sqltype.String(typeOf(sqltype.Text), options),
+					typeOf(sqltype.Text),
+				)
 				if mode == "options_failure" {
 					if err == nil || len(*h.DictionaryMemos()) != 0 {
 						t.Fatal("failed headline published receipts", err)

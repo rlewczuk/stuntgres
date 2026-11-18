@@ -59,7 +59,7 @@ func (e FTSHeadline) Eval(c expr.Context) (sqltype.Value, error) {
 			return sqltype.Null(e.Usage.Type), ctx.Err()
 		}
 	}
-	runtime, _ := c.FunctionHost().(FTSHeadlineRuntime)
+	runtime, _ := textSearchRuntime(c)
 	index := 0
 	var config sqltype.Value
 	if e.Plan.Operation().Explicit {

@@ -14,12 +14,11 @@ import (
 	"stuntgres/internal/workadmission"
 )
 
-// Convert captures immutable metadata, including the live default
+// ConvertTextSearch captures immutable metadata, including the live default
 // when omitted. Engine.Mu precedes the effective settings mutex. Parser,
 // dictionary and notice callbacks run detached; runtime demand follows the
 // actual ordered chain, never every mapping or a category prewarm.
-func Convert[A Authority[A]](
-	h Host[A],
+func (rt Runtime[A, H]) ConvertTextSearch(
 	ctx context.Context,
 	kind fts.ConversionKind,
 	explicit bool,
@@ -27,6 +26,7 @@ func Convert[A Authority[A]](
 	text string,
 	result *sqltype.Descriptor,
 ) (out sqltype.Value, err error) {
+	h := rt.Host
 	mark := h.MarkDictionaryInitialization()
 	defer func() {
 		if err != nil {

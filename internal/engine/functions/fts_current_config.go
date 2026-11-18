@@ -76,7 +76,7 @@ func (n FTSCurrentConfig) Eval(c expr.Context) (sqltype.Value, error) {
 		return sqltype.Value{}, err
 	}
 	defer body.Leave()
-	runtime, ok := c.FunctionHost().(FTSConversionRuntime)
+	runtime, ok := textSearchRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: current text search configuration lacks statement authority")
 	}

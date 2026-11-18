@@ -41,7 +41,10 @@ func thesaurusCreateAST(name string) *parser.CreateDictionary {
 	option := func(name, value string) parser.DictionaryOption {
 		return parser.DictionaryOption{CollationOption: parser.CollationOption{Name: parser.Identifier{Text: name}, Value: value}, Supplied: true}
 	}
-	return &parser.CreateDictionary{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: name}}}, Options: []parser.DictionaryOption{option("template", "thesaurus"), option("dictfile", "thesaurus_sample"), option("dictionary", "public.thes_unit_sub")}}
+	return &parser.CreateDictionary{
+		Name:    parser.ObjectName{Parts: []parser.Identifier{{Text: "public"}, {Text: name}}},
+		Options: []parser.DictionaryOption{option("template", "thesaurus"), option("dictfile", "thesaurus_sample"), option("dictionary", "public.thes_unit_sub")},
+	}
 }
 
 func TestThesaurusCallbackCapability(t *testing.T) {
@@ -60,7 +63,11 @@ func TestThesaurusCallbackCapability(t *testing.T) {
 	// A renamed/moved genuine template keeps execution capability.
 	enginetest.SessionSQL(t, s, "CREATE TEXT SEARCH TEMPLATE public.thes_callbacks (INIT=pg_catalog.thesaurus_init,LEXIZE=pg_catalog.thesaurus_lexize)")
 	enginetest.SessionSQL(t, s, "ALTER TEXT SEARCH TEMPLATE public.thes_callbacks RENAME TO thes_callbacks_renamed")
-	enginetest.SessionSQL(t, s, "CREATE TEXT SEARCH DICTIONARY public.thes_other_unit (TEMPLATE=public.thes_callbacks_renamed,DictFile=thesaurus_sample,Dictionary='public.thes_unit_sub')")
+	enginetest.SessionSQL(
+		t,
+		s,
+		"CREATE TEXT SEARCH DICTIONARY public.thes_other_unit (TEMPLATE=public.thes_callbacks_renamed,DictFile=thesaurus_sample,Dictionary='public.thes_unit_sub')",
+	)
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	defer done()
 	e.Mu.Lock()
@@ -128,7 +135,13 @@ func TestThesaurusPreparationCurrentness(t *testing.T) {
 	}
 	t.Run("CurrentSourceAuthority", func(t *testing.T) {
 		engine, session := thesaurusCoreSetup(t)
-		for _, query := range []string{"CREATE ROLE thes_unit_creator LOGIN", "GRANT USAGE,CREATE ON SCHEMA public TO thes_unit_creator", "CREATE SCHEMA thes_unit_private", "CREATE TEXT SEARCH DICTIONARY thes_unit_private.sub (TEMPLATE=pg_catalog.simple,STOPWORDS=english)", "GRANT USAGE ON SCHEMA thes_unit_private TO thes_unit_creator"} {
+		for _, query := range []string{
+			"CREATE ROLE thes_unit_creator LOGIN",
+			"GRANT USAGE,CREATE ON SCHEMA public TO thes_unit_creator",
+			"CREATE SCHEMA thes_unit_private",
+			"CREATE TEXT SEARCH DICTIONARY thes_unit_private.sub (TEMPLATE=pg_catalog.simple,STOPWORDS=english)",
+			"GRANT USAGE ON SCHEMA thes_unit_private TO thes_unit_creator",
+		} {
 			enginetest.SessionSQL(t, session, query)
 		}
 		operation, release := enginetest.RoleOperation(t, engine, "thes_unit_creator")
@@ -189,15 +202,34 @@ func TestThesaurusChain(t *testing.T) {
 	view := e.CatalogRead()
 	configType, _ := view.LookupType(sqltype.Regconfig)
 	vectorType, _ := view.LookupType(sqltype.TSVector)
-	address := view.NameAddress(ids.NameKey{ClassID: ids.TSConfigurationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "thes_unit_cfg"})
+	address := view.NameAddress(
+		ids.NameKey{
+			ClassID:   ids.TSConfigurationClassID,
+			Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID},
+			Name:      "thes_unit_cfg",
+		},
+	)
 	value, err := sqltype.RegTSValue(configType, uint32(address.ObjectID))
 	if err != nil {
 		t.Fatal(err)
 	}
 	runtime := core.HostOf(scope)
 	for range 2 {
-		for _, tc := range []struct{ input, want string }{{"one two three", "'123':1"}, {"one two extra", "'12':1 'extra':2"}, {"one 7 two", "'2':3 '7':2 'one':1"}, {"booking the tickets", "'cards':3 'invitation':2 'order':1"}, {"booking", "'booking':1"}} {
-			vector, err := runtime.FunctionHost().(functions.FTSConversionRuntime).ConvertTextSearch(context.Background(), fts.VectorConversion, true, value, tc.input, vectorType)
+		for _, tc := range []struct{ input, want string }{
+			{"one two three", "'123':1"},
+			{"one two extra", "'12':1 'extra':2"},
+			{"one 7 two", "'2':3 '7':2 'one':1"},
+			{"booking the tickets", "'cards':3 'invitation':2 'order':1"},
+			{"booking", "'booking':1"},
+		} {
+			vector, err := runtime.FunctionHost().(functions.TextSearchHost).TextSearch().ConvertTextSearch(
+				context.Background(),
+				fts.VectorConversion,
+				true,
+				value,
+				tc.input,
+				vectorType,
+			)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -212,12 +244,25 @@ func TestThesaurusChain(t *testing.T) {
 func TestThesaurusRemap(t *testing.T) {
 	e, _ := thesaurusCoreSetup(t)
 	view := e.CatalogRead()
-	address := view.NameAddress(ids.NameKey{ClassID: ids.TSDictionaryClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "thes_unit"})
+	address := view.NameAddress(
+		ids.NameKey{
+			ClassID:   ids.TSDictionaryClassID,
+			Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID},
+			Name:      "thes_unit",
+		},
+	)
 	d := view.MustTSDictionary(address)
 	mappedAddress := ids.ObjectAddress{ClassID: ids.TSDictionaryClassID, ObjectID: 92001}
 	mappedNamespace := ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 92002}
-	mapped := extension.RemapDescriptor(d, map[ids.ObjectAddress]ids.ObjectAddress{address: mappedAddress, d.NormalizerNamespace: mappedNamespace}).(*catalog.TSDictionary)
-	if mapped == d || mapped.Address() != mappedAddress || mapped.NormalizerNamespace != mappedNamespace || !reflect.DeepEqual(mapped.Options, d.Options) || d.NormalizerNamespace == mappedNamespace {
+	mapped := extension.RemapDescriptor(
+		d,
+		map[ids.ObjectAddress]ids.ObjectAddress{address: mappedAddress, d.NormalizerNamespace: mappedNamespace},
+	).(*catalog.TSDictionary)
+	if mapped == d ||
+		mapped.Address() != mappedAddress ||
+		mapped.NormalizerNamespace != mappedNamespace ||
+		!reflect.DeepEqual(mapped.Options, d.Options) ||
+		d.NormalizerNamespace == mappedNamespace {
 		t.Fatal("replay provenance remap", mapped, d)
 	}
 }

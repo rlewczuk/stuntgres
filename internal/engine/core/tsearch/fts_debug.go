@@ -47,14 +47,14 @@ func resolveTextSearchInput[A Authority[A]](h Host[A], ctx context.Context, expl
 	return textSearchInput{read: read, oid: oid}, nil
 }
 
-// CurrentConfig resolves only identity, with the operation-effective setting
+// CurrentTextSearchConfig resolves only identity, with the operation-effective setting
 // and catalog generation captured under the existing engine/settings lock order.
 // It neither acquires dictionaries nor retains a configuration across calls.
-func CurrentConfig[A Authority[A]](h Host[A], ctx context.Context, result *sqltype.Descriptor) (sqltype.Value, error) {
+func (rt Runtime[A, H]) CurrentTextSearchConfig(ctx context.Context, result *sqltype.Descriptor) (sqltype.Value, error) {
 	if result == nil || result.ID() != sqltype.Regconfig || !result.Concrete() {
 		return sqltype.Value{}, fmt.Errorf("invalid current text search configuration result")
 	}
-	input, err := resolveTextSearchInput(h, ctx, false, sqltype.Value{})
+	input, err := resolveTextSearchInput(rt.Host, ctx, false, sqltype.Value{})
 	if err != nil {
 		return sqltype.Value{}, err
 	}

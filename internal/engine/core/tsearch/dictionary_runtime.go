@@ -5,8 +5,9 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Lexize is ts_lexize: one dictionary's lexemes for text.
-func Lexize[A Authority[A]](h Host[A], value sqltype.Value, text string, result *sqltype.Descriptor) (out sqltype.Value, err error) {
+// LexizeDictionary is ts_lexize: one dictionary's lexemes for text.
+func (rt Runtime[A, H]) LexizeDictionary(value sqltype.Value, text string, result *sqltype.Descriptor) (out sqltype.Value, err error) {
+	h := rt.Host
 	mark := h.MarkDictionaryInitialization()
 	defer func() {
 		if err != nil {

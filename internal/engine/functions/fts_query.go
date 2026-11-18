@@ -75,7 +75,7 @@ func (e ftsQuery) Eval(c expr.Context) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	runtime, ok := c.FunctionHost().(FTSQueryRuntime)
+	runtime, ok := textSearchRuntime(c)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: ts_rewrite lacks statement authority")
 	}
