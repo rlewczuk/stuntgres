@@ -106,6 +106,17 @@ type retagWalker struct {
 	err               error
 }
 
+// retagChildren maps the children of one node for mapExpressionWithProcedure; its closures stay
+// closures so that the caller's leaf, child and query callbacks are not moved to the heap.
+type retagChildren struct {
+	comparisonCollation func(ref sqltype.CollationRef) sqltype.CollationRef
+	mapChild            func(old expr.Expr) (expr.Expr, bool, error)
+	child               func(old expr.Expr) expr.Expr
+	children            func(old []expr.Expr) []expr.Expr
+	leaf                func(expr.Expr) (expr.Expr, bool, error)
+	queryMapper         func(plan.Node) (plan.Node, error)
+}
+
 func mapExpressionWithProcedure(
 	view catalog.Read,
 	reader catalog.DefinitionReader,
@@ -244,58 +255,22 @@ func mapExpressionWithProcedure(
 		}
 		return old
 	}
+	ch := retagChildren{
+		comparisonCollation: comparisonCollation,
+		mapChild:            mapChild,
+		child:               child,
+		children:            children,
+		leaf:                leaf,
+		queryMapper:         queryMapper,
+	}
 	var rebound expr.Expr
 	switch n := node.(type) {
 	case plan.SQLRoutineExpr:
-		n.Args = children(n.Args)
-		inputs := make([]sqltype.Usage, len(n.Signature.Inputs))
-		for i, usage := range n.Signature.Inputs {
-			inputs[i] = usage
-			inputs[i].Type = retainedType(usage.Type)
-			inputs[i].Collation = comparisonCollation(usage.Collation)
-			w.changed = w.changed || inputs[i] != usage
-		}
-		n.Signature.Inputs, n.Signature.Result = inputs, w.info.Usage
-		n.InputCollation = comparisonCollation(n.InputCollation)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		rebound, w.err = n.Rebuild(w.info, n.Args)
+		return w.sqlRoutineExpr(ch, n, node)
 	case plan.AssignmentValueExpr:
-		n.Base, n.Value = child(n.Base), child(n.Value)
-		targets, failure := MapRuleAssignmentTargets([]*plan.ArrayAssignmentTarget{n.Target}, mapChild, func(usage sqltype.Usage) (sqltype.Usage, error) {
-			usage.Type = retainedType(usage.Type)
-			usage.Collation = comparisonCollation(usage.Collation)
-			return usage, w.err
-		})
-		if failure != nil {
-			return nil, false, failure
-		}
-		w.changed = w.changed || targets[0] != n.Target
-		n.Target = targets[0]
-		n.Info = w.info
-		rebound = n
+		return w.assignmentValueExpr(ch, n, node)
 	case plan.UnnestExpr:
-		n.Args = children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		n.Info = w.info
-		if n.Procedure != nil {
-			proc, ok := w.originalProcedure(n.Procedure)
-			if w.err != nil {
-				return nil, false, w.err
-			}
-			if !ok || extension.IntaggProviderOf(proc) != extension.StockIntagg {
-				return nil, false, fmt.Errorf("stuntgres: missing remapped intagg enumerator")
-			}
-			w.changed = w.changed || n.Procedure != proc
-			n.Procedure = proc
-			if _, err := currentIntaggEnumerator(view, n); err != nil {
-				return nil, false, err
-			}
-		}
-		rebound = n
+		return w.unnestExpr(ch, n, node)
 	case plan.InstalledEarthExpr:
 		n.Args = children(n.Args)
 		if w.err != nil {
@@ -339,80 +314,13 @@ func mapExpressionWithProcedure(
 		}
 		rebound = n
 	case plan.InsertUsernameExpr:
-		n.Info = w.info
-		if p, ok := w.info.RoutineReference.(*catalog.Procedure); ok && view.State() != nil {
-			namespace, found := view.Namespace(p.Namespace())
-			if !found {
-				return nil, false, fmt.Errorf("stuntgres: missing remapped insert_username namespace")
-			}
-			w.changed = w.changed || n.Namespace != namespace.Name()
-			n.Namespace = namespace.Name()
-		}
-		if err := n.ValidateStoredProvider(); err != nil {
-			return nil, false, err
-		}
-		if view.State() != nil {
-			if err := ValidateInsertUsername(n, view); err != nil {
-				return nil, false, err
-			}
-		}
-		rebound = n
+		return w.insertUsernameExpr(n, node)
 	case plan.CitextComparisonExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		if len(collations) != 0 && collations[0] != nil && n.Collation.ID != 0 {
-			mapped, failure := collations[0](n.Collation)
-			if failure != nil {
-				return nil, false, failure
-			}
-			w.changed = w.changed || mapped != n.Collation
-			n.Collation = mapped
-		}
-		if w.changed {
-			rebound, w.err = n.Rebuild(w.info, n.Args[:])
-		}
+		return w.citextComparisonExpr(ch, n, node, collations)
 	case plan.CitextPatternExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
-		if w.err != nil {
-			return node, false, w.err
-		}
-		if len(collations) != 0 && collations[0] != nil && n.Collation.ID != 0 {
-			mapped, failure := collations[0](n.Collation)
-			if failure != nil {
-				return nil, false, failure
-			}
-			w.changed = w.changed || mapped != n.Collation
-			n.Collation = mapped
-		}
-		text := retainedType(n.Text.Type)
-		w.changed = w.changed || text != n.Text.Type
-		n.Text.Type = text
-		if w.changed {
-			rebound, w.err = n.Rebuild(w.info, n.Args[:])
-		}
+		return w.citextPatternExpr(ch, n, node, collations)
 	case plan.HstoreComparisonExpr:
-		source := n
-		if captured, ok := n.RoutineReference.(*catalog.Procedure); ok && captured != nil {
-			// Reference relocation precedes declaration/type remapping.
-			source.Ref.Address = captured.Address()
-		}
-		if err := source.ValidateStoredProvider(); err != nil {
-			return node, false, err
-		}
-		capture, _ := hstoreComparisonCaptureOf(n)
-		result, ok := view.LookupType(capture.result)
-		if !ok || w.info.Usage.Type != result {
-			return node, false, fmt.Errorf("stuntgres: foreign hstore comparison result")
-		}
-		n.Args = children(n.Args)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		if w.changed {
-			rebound, w.err = n.Rebuild(w.info, n.Args)
-		}
+		return w.hstoreComparisonExpr(ch, n, node)
 	case plan.CubeComparisonExpr:
 		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
 		if w.err != nil {
@@ -429,8 +337,351 @@ func mapExpressionWithProcedure(
 		if w.changed {
 			rebound, w.err = n.Rebuild(w.info, n.Args[:])
 		}
+	case plan.InstalledPgPrewarmExpr, plan.InstalledPgFreespaceExpr, plan.InstalledPgBuffercacheEvictionExpr,
+		plan.InstalledPgBuffercacheAggregateExpr, plan.InstalledPgvisibilityExpr, plan.InstalledPgsurgeryExpr,
+		plan.InstalledDblinkConnectionExpr, plan.InstalledDblinkBuildSQLDeleteExpr, plan.InstalledDblinkBuildSQLInsertExpr,
+		plan.InstalledDblinkBuildSQLUpdateExpr, plan.InstalledPgstattupleExpr, plan.InstalledPgstattupleStatsExpr,
+		plan.InstalledPageinspectExpr, plan.InstalledAmcheckExpr, plan.InstalledSoundexExpr, plan.InstalledMetaphoneExpr,
+		plan.InstalledLevenshteinExpr, plan.InstalledAutoincExpr, plan.InstalledXML2Expr, plan.InstalledSSLInfoExpr,
+		plan.InstalledUUIDOsspExpr, plan.InstalledCryptoExpr, plan.InstalledEarthPointExpr, plan.InstalledCubeSpatialExpr,
+		plan.InstalledSegIntervalExpr, plan.InstalledTextExpr, plan.InstalledConnectbyExpr,
+		plan.InstalledTablefuncNormalExpr, plan.InstalledPgrowlocksExpr, plan.InstalledDblinkGetPkeyExpr,
+		plan.InstalledPgStatStatementsExpr, plan.InstalledPgStatStatementsResetExpr, plan.InstalledPgpArmorHeadersExpr,
+		plan.InstalledTablefuncCrosstabExpr, plan.InstalledXML2XPathTableExpr, plan.InstalledPgBuffercacheExpr,
+		plan.InstalledVerifyHeapamExpr:
+		return w.installedWrapper(ch, node)
+	case plan.ViewQualificationExpr:
+		mapped, replaced, failure := exec.MapViewQualification(n, mapChild)
+		if failure != nil {
+			return nil, false, failure
+		}
+		w.changed = w.changed || replaced
+		n = mapped.(plan.ViewQualificationExpr)
+		n.Info = w.info
+		rebound = n
+	case plan.RowExpr:
+		return w.rowExpr(ch, n, node)
+	case plan.FieldExpr:
+		return w.fieldExpr(ch, n, node)
+	case plan.ArrayExpr:
+		return w.arrayExpr(ch, n, node)
+	case plan.SubscriptExpr:
+		var replaced bool
+		n, replaced, w.err = plan.MapSubscript(n, mapChild)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		w.changed = w.changed || replaced
+		n.Info = w.info
+		rebound = n
+	case plan.SystemAttributeExpr:
+		n.Info = w.info
+		rebound = n
+	case plan.SubqueryExpr:
+		return w.subqueryExpr(ch, n, node)
+	case plan.UpdateOutputExpr:
+		n.Info = w.info
+		rebound = n
+	case plan.ParameterExpr:
+		if !w.changed {
+			return node, false, nil
+		}
+		n.Info = w.info
+		rebound = n
+	case plan.ColumnExpr:
+		n.Virtual = child(n.Virtual)
+		n.Info = w.info
+		rebound = n
+	case plan.ReturningColumnExpr:
+		return w.returningColumnExpr(ch, n, node)
+	case plan.ReturningWholeRowExpr:
+		return w.returningWholeRowExpr(ch, n, node)
+	case plan.MergeActionExpr:
+		n.Info = w.info
+		rebound = n
+	case plan.GroupExpr:
+		n.Info = w.info
+		rebound = n
+	case plan.AggregateExpr:
+		n.Info = w.info
+		rebound = n
+	case plan.GroupingExpr:
+		return w.groupingExpr(ch, n, node)
+	case *plan.WindowExpr:
+		if !w.changed {
+			return node, false, nil
+		}
+		copy := *n
+		copy.Info = w.info
+		rebound = &copy
+	case plan.CachedOrderExpr:
+		n.Info = w.info
+		rebound = n
+	case plan.ExtensionPathsExpr:
+		return w.extensionPathsExpr(ch, n, node)
+	case plan.CaseExpr:
+		return w.caseExpr(ch, n, node, collations)
+	case plan.ConditionalExpr:
+		return w.conditionalExpr(ch, n, node)
+	case plan.EarthCheckExpr:
+		return w.earthCheckExpr(ch, n, node)
+	case plan.DomainValueExpr:
+		if !w.changed {
+			return node, false, nil
+		}
+		n.Info = w.info
+		rebound = n
+	case plan.LiteralExpr:
+		return w.literalExpr(n, node, collations)
+	case plan.CollationExpr:
+		n.Child = child(n.Child)
+		if !w.changed {
+			return node, false, w.err
+		}
+		n.Info = w.info
+		rebound = n
+	case plan.CoercionExpr:
+		return w.coercionExpr(ch, n, node)
+	case plan.BitwiseExpr:
+		return w.bitwiseExpr(ch, n, node)
+	case plan.SelectedOperatorExpr:
+		return w.selectedOperatorExpr(ch, n, node)
+	case plan.ArithmeticExpr:
+		return w.arithmeticExpr(ch, n, node)
+	case plan.LikeExpr:
+		return w.likeExpr(ch, n, node)
+	case plan.RowComparisonExpr:
+		return w.rowComparisonExpr(ch, n, node)
+	case plan.ScalarArrayComparisonExpr:
+		return w.scalarArrayComparisonExpr(ch, n, node)
+	case plan.ComparisonExpr:
+		return w.comparisonExpr(ch, n, node)
+	case plan.NullTestExpr:
+		n.Child = child(n.Child)
+		if !w.changed {
+			return node, false, w.err
+		}
+		n.Info = w.info
+		rebound = n
+	case plan.TruthTestExpr:
+		n.Child = child(n.Child)
+		if !w.changed {
+			return node, false, w.err
+		}
+		n.Info = w.info
+		rebound = n
+	case plan.DistinctExpr:
+		return w.distinctExpr(ch, n, node)
+	case plan.LogicalExpr:
+		n.Left, n.Right = child(n.Left), child(n.Right)
+		if !w.changed {
+			return node, false, w.err
+		}
+		n.Info = w.info
+		rebound = n
+	case functions.IsnValidation:
+		mapped := children(n.Children())
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		if w.changed {
+			rebound, w.err = functions.NewIsnValidation(w.info, n.Operation, n.Name, n.Namespace, n.RoutineRef, mapped)
+		}
+	case functions.CastRoutine:
+		return w.castRoutine(ch, n, node)
+	case expr.Composite:
+		return w.callNode(ch, n, node, collations)
+	default:
+		return nil, false, fmt.Errorf("stuntgres: unsupported stored default node")
+	}
+	return w.result(node, rebound)
+}
+
+// sqlRoutineExpr is the plan.SQLRoutineExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) sqlRoutineExpr(ch retagChildren, n plan.SQLRoutineExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Args = ch.children(n.Args)
+	inputs := make([]sqltype.Usage, len(n.Signature.Inputs))
+	for i, usage := range n.Signature.Inputs {
+		inputs[i] = usage
+		inputs[i].Type = w.retainedType(usage.Type)
+		inputs[i].Collation = ch.comparisonCollation(usage.Collation)
+		w.changed = w.changed || inputs[i] != usage
+	}
+	n.Signature.Inputs, n.Signature.Result = inputs, w.info.Usage
+	n.InputCollation = ch.comparisonCollation(n.InputCollation)
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	rebound, w.err = n.Rebuild(w.info, n.Args)
+	return w.result(node, rebound)
+}
+
+// assignmentValueExpr is the plan.AssignmentValueExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) assignmentValueExpr(
+	ch retagChildren,
+	n plan.AssignmentValueExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Base, n.Value = ch.child(n.Base), ch.child(n.Value)
+	targets, failure := MapRuleAssignmentTargets([]*plan.ArrayAssignmentTarget{n.Target}, ch.mapChild, func(usage sqltype.Usage) (sqltype.Usage, error) {
+		usage.Type = w.retainedType(usage.Type)
+		usage.Collation = ch.comparisonCollation(usage.Collation)
+		return usage, w.err
+	})
+	if failure != nil {
+		return nil, false, failure
+	}
+	w.changed = w.changed || targets[0] != n.Target
+	n.Target = targets[0]
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// unnestExpr is the plan.UnnestExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) unnestExpr(ch retagChildren, n plan.UnnestExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Args = ch.children(n.Args)
+	if w.err != nil {
+		return node, false, w.err
+	}
+	n.Info = w.info
+	if n.Procedure != nil {
+		proc, ok := w.originalProcedure(n.Procedure)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		if !ok || extension.IntaggProviderOf(proc) != extension.StockIntagg {
+			return nil, false, fmt.Errorf("stuntgres: missing remapped intagg enumerator")
+		}
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure = proc
+		if _, err := currentIntaggEnumerator(w.view, n); err != nil {
+			return nil, false, err
+		}
+	}
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// insertUsernameExpr is the plan.InsertUsernameExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) insertUsernameExpr(n plan.InsertUsernameExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Info = w.info
+	if p, ok := w.info.RoutineReference.(*catalog.Procedure); ok && w.view.State() != nil {
+		namespace, found := w.view.Namespace(p.Namespace())
+		if !found {
+			return nil, false, fmt.Errorf("stuntgres: missing remapped insert_username namespace")
+		}
+		w.changed = w.changed || n.Namespace != namespace.Name()
+		n.Namespace = namespace.Name()
+	}
+	if err := n.ValidateStoredProvider(); err != nil {
+		return nil, false, err
+	}
+	if w.view.State() != nil {
+		if err := ValidateInsertUsername(n, w.view); err != nil {
+			return nil, false, err
+		}
+	}
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// citextComparisonExpr is the plan.CitextComparisonExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) citextComparisonExpr(
+	ch retagChildren,
+	n plan.CitextComparisonExpr,
+	node expr.Expr,
+	collations []typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
+	if w.err != nil {
+		return node, false, w.err
+	}
+	if len(collations) != 0 && collations[0] != nil && n.Collation.ID != 0 {
+		mapped, failure := collations[0](n.Collation)
+		if failure != nil {
+			return nil, false, failure
+		}
+		w.changed = w.changed || mapped != n.Collation
+		n.Collation = mapped
+	}
+	if w.changed {
+		rebound, w.err = n.Rebuild(w.info, n.Args[:])
+	}
+	return w.result(node, rebound)
+}
+
+// citextPatternExpr is the plan.CitextPatternExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) citextPatternExpr(
+	ch retagChildren,
+	n plan.CitextPatternExpr,
+	node expr.Expr,
+	collations []typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
+	if w.err != nil {
+		return node, false, w.err
+	}
+	if len(collations) != 0 && collations[0] != nil && n.Collation.ID != 0 {
+		mapped, failure := collations[0](n.Collation)
+		if failure != nil {
+			return nil, false, failure
+		}
+		w.changed = w.changed || mapped != n.Collation
+		n.Collation = mapped
+	}
+	text := w.retainedType(n.Text.Type)
+	w.changed = w.changed || text != n.Text.Type
+	n.Text.Type = text
+	if w.changed {
+		rebound, w.err = n.Rebuild(w.info, n.Args[:])
+	}
+	return w.result(node, rebound)
+}
+
+// hstoreComparisonExpr is the plan.HstoreComparisonExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) hstoreComparisonExpr(
+	ch retagChildren,
+	n plan.HstoreComparisonExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	source := n
+	if captured, ok := n.RoutineReference.(*catalog.Procedure); ok && captured != nil {
+		// Reference relocation precedes declaration/type remapping.
+		source.Ref.Address = captured.Address()
+	}
+	if err := source.ValidateStoredProvider(); err != nil {
+		return node, false, err
+	}
+	capture, _ := hstoreComparisonCaptureOf(n)
+	result, ok := w.view.LookupType(capture.result)
+	if !ok || w.info.Usage.Type != result {
+		return node, false, fmt.Errorf("stuntgres: foreign hstore comparison result")
+	}
+	n.Args = ch.children(n.Args)
+	if w.err != nil {
+		return node, false, w.err
+	}
+	if w.changed {
+		rebound, w.err = n.Rebuild(w.info, n.Args)
+	}
+	return w.result(node, rebound)
+}
+
+// installedWrapper is the installed-wrapper cases of mapExpressionWithProcedure
+// (plan.Installed...Expr from pg_prewarm to verify_heapam), in their host order and unchanged.
+func (w *retagWalker) installedWrapper(ch retagChildren, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	switch n := node.(type) {
 	case plan.InstalledPgPrewarmExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -441,12 +692,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgPrewarm(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgPrewarm(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgFreespaceExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -457,12 +708,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgFreespace(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgFreespace(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgBuffercacheEvictionExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -473,7 +724,7 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgBuffercacheEviction(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgBuffercacheEviction(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
@@ -485,12 +736,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgBuffercacheAggregate(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgBuffercacheAggregate(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgvisibilityExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -501,12 +752,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgvisibility(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgvisibility(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgsurgeryExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -517,13 +768,13 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgsurgery(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgsurgery(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkConnectionExpr:
 		for i, arg := range n.Children() {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		if w.err != nil {
 			return node, false, w.err
@@ -535,13 +786,13 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledDblinkConnection(n, view); w.err != nil {
+		if w.err = ValidateInstalledDblinkConnection(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkBuildSQLDeleteExpr:
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		if w.err != nil {
 			return node, false, w.err
@@ -553,13 +804,13 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledDblinkBuildSQLDelete(n, view); w.err != nil {
+		if w.err = ValidateInstalledDblinkBuildSQLDelete(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkBuildSQLInsertExpr:
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		if w.err != nil {
 			return node, false, w.err
@@ -571,13 +822,13 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledDblinkBuildSQLInsert(n, view); w.err != nil {
+		if w.err = ValidateInstalledDblinkBuildSQLInsert(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledDblinkBuildSQLUpdateExpr:
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		if w.err != nil {
 			return node, false, w.err
@@ -589,12 +840,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledDblinkBuildSQLUpdate(n, view); w.err != nil {
+		if w.err = ValidateInstalledDblinkBuildSQLUpdate(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgstattupleExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -605,12 +856,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgstattuple(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgstattuple(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPgstattupleStatsExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -621,12 +872,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPgstattupleStats(n, view); w.err != nil {
+		if w.err = ValidateInstalledPgstattupleStats(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledPageinspectExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -637,12 +888,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledPageinspect(n, view); w.err != nil {
+		if w.err = ValidateInstalledPageinspect(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledAmcheckExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -653,12 +904,12 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
-		if w.err = ValidateInstalledAmcheck(n, view); w.err != nil {
+		if w.err = ValidateInstalledAmcheck(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n
 	case plan.InstalledSoundexExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -670,11 +921,11 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.Soundex, w.err = n.Reconstruct(w.info, n.Args)
 		if w.err == nil {
-			w.err = ValidateInstalledSoundex(n, view)
+			w.err = ValidateInstalledSoundex(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledMetaphoneExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -686,11 +937,11 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.Metaphone, w.err = n.Reconstruct(w.info, n.Args)
 		if w.err == nil {
-			w.err = ValidateInstalledMetaphone(n, view)
+			w.err = ValidateInstalledMetaphone(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledLevenshteinExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -702,7 +953,7 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.Levenshtein, w.err = n.Reconstruct(w.info, n.Args)
 		if w.err == nil {
-			w.err = ValidateInstalledLevenshtein(n, view)
+			w.err = ValidateInstalledLevenshtein(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledAutoincExpr:
@@ -712,8 +963,8 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		if view.State() != nil {
-			if w.err = ValidateInstalledAutoinc(n, view); w.err != nil {
+		if w.view.State() != nil {
+			if w.err = ValidateInstalledAutoinc(n, w.view); w.err != nil {
 				return nil, false, w.err
 			}
 		} else if w.err = n.ValidateStoredProvider(); w.err != nil {
@@ -721,7 +972,7 @@ func mapExpressionWithProcedure(
 		}
 		rebound = n
 	case plan.InstalledXML2Expr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -739,11 +990,11 @@ func mapExpressionWithProcedure(
 			w.changed = w.changed || n.Kernel != kernel
 			n.Kernel = kernel
 		}
-		w.err = ValidateInstalledXML2(n, view)
+		w.err = ValidateInstalledXML2(n, w.view)
 		rebound = n
 	case plan.InstalledSSLInfoExpr:
 		if n.Arg != nil {
-			n.Arg = child(n.Arg)
+			n.Arg = ch.child(n.Arg)
 		}
 		if w.err != nil {
 			return node, false, w.err
@@ -754,10 +1005,10 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledSSLInfo(n, view)
+		w.err = ValidateInstalledSSLInfo(n, w.view)
 		rebound = n
 	case plan.InstalledUUIDOsspExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -769,11 +1020,11 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.UUIDGeneration, w.err = n.Reconstruct(w.info, n.Args, nil)
 		if w.err == nil {
-			w.err = ValidateInstalledUUIDOssp(n, view)
+			w.err = ValidateInstalledUUIDOssp(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledCryptoExpr:
-		n.Args = children(n.Args)
+		n.Args = ch.children(n.Args)
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -785,11 +1036,11 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.Pgcrypto, w.err = n.Reconstruct(w.info, n.Args)
 		if w.err == nil {
-			w.err = ValidateInstalledCrypto(n, view)
+			w.err = ValidateInstalledCrypto(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledEarthPointExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
+		n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -804,11 +1055,11 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.EarthPoint, w.err = functions.NewEarthPoint(w.info, n.Args)
 		if w.err == nil {
-			w.err = ValidateInstalledEarthPoint(n, view)
+			w.err = ValidateInstalledEarthPoint(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledCubeSpatialExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
+		n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -823,11 +1074,11 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.CubeSpatial, w.err = functions.NewCubeSpatial(w.info, n.Plan.Operation(), n.Args)
 		if w.err == nil {
-			w.err = ValidateInstalledCubeSpatial(n, view)
+			w.err = ValidateInstalledCubeSpatial(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledSegIntervalExpr:
-		n.Args = [2]expr.Expr{child(n.Args[0]), child(n.Args[1])}
+		n.Args = [2]expr.Expr{ch.child(n.Args[0]), ch.child(n.Args[1])}
 		if w.err != nil {
 			return node, false, w.err
 		}
@@ -842,7 +1093,7 @@ func mapExpressionWithProcedure(
 		n.Procedure = proc
 		n.SegInterval, w.err = functions.NewSegInterval(w.info, n.Plan.Operation(), n.Args)
 		if w.err == nil {
-			w.err = ValidateInstalledSegInterval(n, view)
+			w.err = ValidateInstalledSegInterval(n, w.view)
 		}
 		rebound = n
 	case plan.InstalledTextExpr:
@@ -850,9 +1101,9 @@ func mapExpressionWithProcedure(
 			return nil, false, fmt.Errorf("stuntgres: invalid installed function type capture")
 		}
 		if n.Dictionary != nil {
-			n.Dictionary = child(n.Dictionary)
+			n.Dictionary = ch.child(n.Dictionary)
 		}
-		n.Arg = child(n.Arg)
+		n.Arg = ch.child(n.Arg)
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped installed function")
@@ -860,15 +1111,15 @@ func mapExpressionWithProcedure(
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure = proc
 		n.Info = w.info
-		n = n.CaptureTypes(view)
-		if ValidateInstalledText(n, view) != nil {
+		n = n.CaptureTypes(w.view)
+		if ValidateInstalledText(n, w.view) != nil {
 			return nil, false, fmt.Errorf("stuntgres: invalid remapped installed function")
 		}
 		rebound = n
 	case plan.InstalledConnectbyExpr:
 		args := make([]expr.Expr, len(n.Args))
 		for i, arg := range n.Args {
-			args[i] = child(arg)
+			args[i] = ch.child(arg)
 		}
 		n.Args = args
 		proc, ok := w.originalProcedure(n.Procedure)
@@ -877,11 +1128,11 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledConnectby(n, view)
+		w.err = ValidateInstalledConnectby(n, w.view)
 		rebound = n
 	case plan.InstalledTablefuncNormalExpr:
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
@@ -889,31 +1140,31 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledTablefuncNormal(n, view)
+		w.err = ValidateInstalledTablefuncNormal(n, w.view)
 		rebound = n
 	case plan.InstalledPgrowlocksExpr:
-		n.Arg = child(n.Arg)
+		n.Arg = ch.child(n.Arg)
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pgrowlocks function")
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgrowlocks(n, view)
+		w.err = ValidateInstalledPgrowlocks(n, w.view)
 		rebound = n
 	case plan.InstalledDblinkGetPkeyExpr:
-		n.Arg = child(n.Arg)
+		n.Arg = ch.child(n.Arg)
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink_get_pkey function")
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledDblinkGetPkey(n, view)
+		w.err = ValidateInstalledDblinkGetPkey(n, w.view)
 		rebound = n
 	case plan.InstalledPgStatStatementsExpr:
 		if n.ShowText != nil {
-			n.ShowText = child(n.ShowText)
+			n.ShowText = ch.child(n.ShowText)
 		}
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
@@ -921,14 +1172,14 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgStatStatements(n, view)
+		w.err = ValidateInstalledPgStatStatements(n, w.view)
 		rebound = n
 	case plan.InstalledPgStatStatementsResetExpr:
 		if n.Procedure == nil || n.RoutineReference != n.Procedure {
 			return nil, false, fmt.Errorf("stuntgres: invalid statement statistics reset expression")
 		}
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		// The shared Info traversal already mapped the captured declaration.
 		// Reuse that exact immutable result: a remapper need not intern copies.
@@ -938,22 +1189,22 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgStatStatementsReset(n, view)
+		w.err = ValidateInstalledPgStatStatementsReset(n, w.view)
 		rebound = n
 	case plan.InstalledPgpArmorHeadersExpr:
-		n.Arg = child(n.Arg)
+		n.Arg = ch.child(n.Arg)
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
 			return nil, false, fmt.Errorf("stuntgres: missing remapped pgp_armor_headers function")
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgpArmorHeaders(n, view)
+		w.err = ValidateInstalledPgpArmorHeaders(n, w.view)
 		rebound = n
 	case plan.InstalledTablefuncCrosstabExpr:
 		n.Args = append([]expr.Expr(nil), n.Args...)
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
@@ -961,12 +1212,12 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledTablefuncCrosstab(n, view)
+		w.err = ValidateInstalledTablefuncCrosstab(n, w.view)
 		rebound = n
 	case plan.InstalledXML2XPathTableExpr:
 		n.Args = append([]expr.Expr(nil), n.Args...)
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
@@ -974,7 +1225,7 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledXML2XPathTable(n, view)
+		w.err = ValidateInstalledXML2XPathTable(n, w.view)
 		rebound = n
 	case plan.InstalledPgBuffercacheExpr:
 		proc, ok := w.originalProcedure(n.Procedure)
@@ -983,11 +1234,11 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledPgBuffercache(n, view)
+		w.err = ValidateInstalledPgBuffercache(n, w.view)
 		rebound = n
 	case plan.InstalledVerifyHeapamExpr:
 		for i, arg := range n.Args {
-			n.Args[i] = child(arg)
+			n.Args[i] = ch.child(arg)
 		}
 		proc, ok := w.originalProcedure(n.Procedure)
 		if !ok {
@@ -995,792 +1246,853 @@ func mapExpressionWithProcedure(
 		}
 		w.changed = w.changed || n.Procedure != proc
 		n.Procedure, n.Info = proc, w.info
-		w.err = ValidateInstalledVerifyHeapam(n, view)
+		w.err = ValidateInstalledVerifyHeapam(n, w.view)
 		rebound = n
-	case plan.ViewQualificationExpr:
-		mapped, replaced, failure := exec.MapViewQualification(n, mapChild)
+	}
+	return w.result(node, rebound)
+}
+
+// rowExpr is the plan.RowExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) rowExpr(ch retagChildren, n plan.RowExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	var replaced bool
+	n, replaced, w.err = plan.MapRowAnalysis(n, ch.mapChild)
+	w.changed = w.changed || replaced
+	if w.err == nil {
+		var projected bool
+		n, projected, w.err = n.RetagFieldProjection(w.info.Usage.Type.BaseType())
+		w.changed = w.changed || projected
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// fieldExpr is the plan.FieldExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) fieldExpr(ch retagChildren, n plan.FieldExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Base = ch.child(n.Base)
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	index, ok := n.Base.ResultUsage().Type.BaseType().CompositeAttributeIndex(n.Attribute)
+	if !ok {
+		return nil, false, fmt.Errorf("stuntgres: retired remapped field")
+	}
+	if row, constructor := n.Base.(plan.RowExpr); constructor {
+		index = row.FieldSourceIndex(index)
+		if index < 0 {
+			return nil, false, fmt.Errorf("stuntgres: missing retained row field")
+		}
+	}
+	w.changed = w.changed || index != n.Index
+	n.Index = index
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// arrayExpr is the plan.ArrayExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) arrayExpr(ch retagChildren, n plan.ArrayExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	var elements []expr.Expr
+	for i, old := range n.Elements {
+		next, replaced, failure := ch.mapChild(old)
 		if failure != nil {
 			return nil, false, failure
 		}
-		w.changed = w.changed || replaced
-		n = mapped.(plan.ViewQualificationExpr)
-		n.Info = w.info
-		rebound = n
-	case plan.RowExpr:
-		var replaced bool
-		n, replaced, w.err = plan.MapRowAnalysis(n, mapChild)
-		w.changed = w.changed || replaced
-		if w.err == nil {
-			var projected bool
-			n, projected, w.err = n.RetagFieldProjection(w.info.Usage.Type.BaseType())
-			w.changed = w.changed || projected
+		if replaced {
+			w.changed = true
+			if elements == nil {
+				elements = append([]expr.Expr(nil), n.Elements...)
+			}
+			elements[i] = next
 		}
-		n.Info = w.info
-		rebound = n
-	case plan.FieldExpr:
-		n.Base = child(n.Base)
+	}
+	if !w.changed {
+		return node, false, w.err
+	}
+	if elements != nil {
+		n.Elements = elements
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// subqueryExpr is the plan.SubqueryExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) subqueryExpr(ch retagChildren, n plan.SubqueryExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	if ch.queryMapper != nil {
+		root, failure := ch.queryMapper(n.QueryPlan.Root)
+		if failure != nil {
+			return nil, false, failure
+		}
+		if root != n.QueryPlan.Root {
+			copy := *n.QueryPlan
+			copy.Root = root
+			n.QueryPlan = &copy
+			w.changed = true
+			if ch.leaf != nil {
+				// The visit is synchronous: collect into a local so that the
+				// escaping callback does not capture the node's info.
+				property := w.info.Property
+				plan.VisitCTEQuery(root, func(plan.Node) {}, func(expr expr.Expr) {
+					properties := expr.Properties()
+					property.Volatility = max(property.Volatility, properties.Volatility)
+					property.ParameterDependent = property.ParameterDependent || properties.ParameterDependent
+					property.DomainDependent = property.DomainDependent || properties.DomainDependent
+					property.RuntimeDomainConversion = property.RuntimeDomainConversion || properties.RuntimeDomainConversion
+				}, true)
+				w.info.Property = property
+			}
+		}
+	}
+	var comparisons []plan.ComparisonExpr
+	for i, old := range n.Comparisons {
+		next := ch.child(old)
 		if w.err != nil {
 			return nil, false, w.err
 		}
-		index, ok := n.Base.ResultUsage().Type.BaseType().CompositeAttributeIndex(n.Attribute)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: retired remapped field")
-		}
-		if row, constructor := n.Base.(plan.RowExpr); constructor {
-			index = row.FieldSourceIndex(index)
-			if index < 0 {
-				return nil, false, fmt.Errorf("stuntgres: missing retained row field")
-			}
-		}
-		w.changed = w.changed || index != n.Index
-		n.Index = index
-		n.Info = w.info
-		rebound = n
-	case plan.ArrayExpr:
-		var elements []expr.Expr
-		for i, old := range n.Elements {
-			next, replaced, failure := mapChild(old)
-			if failure != nil {
-				return nil, false, failure
-			}
-			if replaced {
-				w.changed = true
-				if elements == nil {
-					elements = append([]expr.Expr(nil), n.Elements...)
-				}
-				elements[i] = next
-			}
-		}
-		if !w.changed {
-			return node, false, w.err
-		}
-		if elements != nil {
-			n.Elements = elements
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.SubscriptExpr:
-		var replaced bool
-		n, replaced, w.err = plan.MapSubscript(n, mapChild)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		w.changed = w.changed || replaced
-		n.Info = w.info
-		rebound = n
-	case plan.SystemAttributeExpr:
-		n.Info = w.info
-		rebound = n
-	case plan.SubqueryExpr:
-		if queryMapper != nil {
-			root, failure := queryMapper(n.QueryPlan.Root)
-			if failure != nil {
-				return nil, false, failure
-			}
-			if root != n.QueryPlan.Root {
-				copy := *n.QueryPlan
-				copy.Root = root
-				n.QueryPlan = &copy
-				w.changed = true
-				if leaf != nil {
-					// The visit is synchronous: collect into a local so that the
-					// escaping callback does not capture the node's info.
-					property := w.info.Property
-					plan.VisitCTEQuery(root, func(plan.Node) {}, func(expr expr.Expr) {
-						properties := expr.Properties()
-						property.Volatility = max(property.Volatility, properties.Volatility)
-						property.ParameterDependent = property.ParameterDependent || properties.ParameterDependent
-						property.DomainDependent = property.DomainDependent || properties.DomainDependent
-						property.RuntimeDomainConversion = property.RuntimeDomainConversion || properties.RuntimeDomainConversion
-					}, true)
-					w.info.Property = property
-				}
-			}
-		}
-		var comparisons []plan.ComparisonExpr
-		for i, old := range n.Comparisons {
-			next := child(old)
-			if w.err != nil {
-				return nil, false, w.err
-			}
-			if w.changed && comparisons == nil {
-				comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
-			}
-			if comparisons != nil {
-				comparisons[i] = next.(plan.ComparisonExpr)
-			}
-		}
-		var expansionChanged bool
-		n.LeftExpansions, expansionChanged, w.err = plan.MapRowComparisonExpansions(n.LeftExpansions, mapChild)
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		w.changed = w.changed || expansionChanged
-		if n.LeftConstructor != nil {
-			n.LeftConstructor = child(n.LeftConstructor)
-			if w.err != nil {
-				return nil, false, w.err
-			}
-		}
-		if n.JSONArray != nil {
-			copy := *n.JSONArray
-			copy.Input = child(copy.Input)
-			if w.err != nil {
-				return nil, false, w.err
-			}
-			copy.Plan, w.err = sqltype.BindJSONArrayAggregate(copy.Input.ResultUsage(), w.info.Usage, true)
-			if w.err != nil {
-				return nil, false, w.err
-			}
-			n.JSONArray = &copy
-		}
-		if n.Array != nil {
-			rebuilt, failure := n.RebindArrayProvider(w.info.Usage)
-			if failure != nil {
-				return nil, false, failure
-			}
-			if rebuilt.Array.Plan.ArgumentType() != n.Array.Plan.ArgumentType() || rebuilt.Array.Plan.ResultUsage() != n.Array.Plan.ResultUsage() {
-				w.changed = true
-				n = rebuilt
-			}
-		}
-		if !w.changed {
-			return node, false, nil
+		if w.changed && comparisons == nil {
+			comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
 		}
 		if comparisons != nil {
-			n.Comparisons = comparisons
+			comparisons[i] = next.(plan.ComparisonExpr)
 		}
-		if len(n.Ordering) != 0 {
-			n.Ordering = make([]sqltype.Comparison, len(n.Comparisons))
-			for i, c := range n.Comparisons {
-				ref, conflict := c.Predicate.InputCollation()
-				n.Ordering[i], w.err = sqltype.BindComparison(c.Left.ResultUsage().Type, c.Right.ResultUsage().Type, ref, conflict)
-				if w.err != nil {
-					return nil, false, w.err
-				}
-			}
-		}
-		if len(n.Membership) != 0 {
-			old := n.Membership
-			n.Membership = make([]plan.Grouping, len(n.Comparisons))
-			mapper := ViewQueryRemapper{Catalog: view, Type: retainedType, Ref: func(ref ids.ObjectRef) ids.ObjectRef { return ref }, Procedure: procedure}
-			for i, pair := range n.Comparisons {
-				n.Membership[i] = old[i]
-				n.Membership[i].Source.Usage = pair.Left.ResultUsage()
-				if old[i].Procedure != nil {
-					n.Membership[i].Procedure, w.err = procedure(old[i].Procedure)
-					if w.err != nil {
-						return nil, false, w.err
-					}
-				}
-				if recipe != nil {
-					n.Membership[i].RoutineRecipe = recipe
-				}
-				kernel, failure := pair.Predicate.EqualityGrouping()
-				if failure != nil {
-					return nil, false, failure
-				}
-				n.Membership[i].Grouping, w.err = mapper.remapSelectedGroupingKernel(kernel, old[i].Grouping)
-				if w.err != nil {
-					return nil, false, w.err
-				}
-			}
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.UpdateOutputExpr:
-		n.Info = w.info
-		rebound = n
-	case plan.ParameterExpr:
-		if !w.changed {
-			return node, false, nil
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.ColumnExpr:
-		n.Virtual = child(n.Virtual)
-		n.Info = w.info
-		rebound = n
-	case plan.ReturningColumnExpr:
-		if n.Value != nil {
-			n.Value = child(n.Value)
-			n.Info = w.info
-			rebound = n
-			break
-		}
-		next := child(n.ColumnExpr)
-		column, ok := next.(plan.ColumnExpr)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: invalid RETURNING column remap")
-		}
-		n.ColumnExpr = column
-		rebound = n
-	case plan.ReturningWholeRowExpr:
-		var members []expr.Expr
-		for i, member := range n.Members {
-			next := child(member)
-			if w.changed && members == nil {
-				members = append([]expr.Expr(nil), n.Members...)
-			}
-			if members != nil {
-				members[i] = next
-			}
-		}
-		if members != nil {
-			n.Members = members
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.MergeActionExpr:
-		n.Info = w.info
-		rebound = n
-	case plan.GroupExpr:
-		n.Info = w.info
-		rebound = n
-	case plan.AggregateExpr:
-		n.Info = w.info
-		rebound = n
-	case plan.GroupingExpr:
-		var args []expr.Expr
-		for i, arg := range n.Args {
-			next, replaced, failure := mapChild(arg)
-			if failure != nil {
-				return nil, false, failure
-			}
-			if replaced {
-				w.changed = true
-				if args == nil {
-					args = append([]expr.Expr(nil), n.Args...)
-				}
-				args[i] = next
-			}
-		}
-		if args != nil {
-			n.Args = args
-		}
-		n.Info = w.info
-		rebound = n
-	case *plan.WindowExpr:
-		if !w.changed {
-			return node, false, nil
-		}
-		copy := *n
-		copy.Info = w.info
-		rebound = &copy
-	case plan.CachedOrderExpr:
-		n.Info = w.info
-		rebound = n
-	case plan.ExtensionPathsExpr:
-		n.Arg = child(n.Arg)
-		if w.err != nil {
-			return node, false, w.err
-		}
-		if !w.changed {
-			return node, false, nil
-		}
-		n.Info = w.info
-		if err := n.Validate(); err != nil {
-			return node, false, err
-		}
-		rebound = n
-	case plan.CaseExpr:
-		n.Test, n.Otherwise = child(n.Test), child(n.Otherwise)
-		var arms []plan.CaseBranch
-		for i, old := range n.Arms {
-			arm := old
-			arm.Test = child(arm.Test)
-			arm.Condition, arm.Result = child(arm.Condition), child(arm.Result)
-			if arm.Routine != nil && view.State() != nil {
-				current, ok := w.originalProcedure(arm.Routine)
-				if w.err != nil {
-					return nil, false, w.err
-				}
-				if !ok {
-					return nil, false, fmt.Errorf("stuntgres: missing remapped CASE equality declaration")
-				}
-				if old.TestUsage.Type.IsISN() || old.Condition.ResultUsage().Type.IsISN() {
-					if failure := remapIsnRoutine(
-						view,
-						reader,
-						old.Routine,
-						current,
-						isnCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, op: "=", result: sqltype.Bool},
-						retainedType,
-					); failure != nil {
-						return nil, false, failure
-					}
-				} else if old.TestUsage.Type.IsLtree() || old.Condition.ResultUsage().Type.IsLtree() {
-					if failure := remapLtreeComparisonRoutine(
-						view,
-						reader,
-						old.Routine,
-						current,
-						ltreeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "ltree_eq", result: sqltype.Bool},
-						retainedType,
-					); failure != nil {
-						return nil, false, failure
-					}
-				} else if old.TestUsage.Type.IsHstore() || old.Condition.ResultUsage().Type.IsHstore() {
-					if failure := remapHstoreComparisonRoutine(
-						view,
-						reader,
-						old.Routine,
-						current,
-						hstoreComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "hstore_eq", result: sqltype.Bool},
-						retainedType,
-					); failure != nil {
-						return nil, false, failure
-					}
-				} else if old.TestUsage.Type.IsCube() || old.Condition.ResultUsage().Type.IsCube() || old.RoutineRef != (ids.ObjectRef{}) {
-					if failure := remapCubeComparisonRoutine(
-						view,
-						reader,
-						old.Routine,
-						current,
-						cubeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "cube_eq", result: sqltype.Bool},
-						retainedType,
-					); failure != nil {
-						return nil, false, failure
-					}
-				}
-				w.changed = w.changed || arm.Routine != current
-				arm.Routine = current
-			}
-			ref, conflict := arm.Equality.InputCollation()
-			ref = comparisonCollation(ref)
-			if n.Test != nil && w.err == nil {
-				arm.TestUsage.Type = retainedType(arm.TestUsage.Type)
-				if len(collations) != 0 && collations[0] != nil {
-					arm.TestUsage.Collation, w.err = collations[0](arm.TestUsage.Collation)
-					if w.err != nil {
-						return nil, false, w.err
-					}
-				}
-				arm.Equality, w.err = sqltype.BindComparison(arm.TestUsage.Type, arm.Condition.ResultUsage().Type, ref, conflict)
-			}
-			if w.changed && arms == nil {
-				arms = append([]plan.CaseBranch(nil), n.Arms...)
-			}
-			if arms != nil {
-				arms[i] = arm
-			}
-		}
-		if !w.changed {
-			return node, false, w.err
-		}
-		if arms != nil {
-			n.Arms = arms
-		}
-		n.Info = w.info
-		if err := n.ValidateStoredProvider(); err != nil {
-			return nil, false, err
-		}
-		rebound = n
-	case plan.ConditionalExpr:
-		ref, conflict := n.Comparison.InputCollation()
-		ref = comparisonCollation(ref)
-		var args []expr.Expr
-		for i, old := range n.Args {
-			next := child(old)
-			if w.changed && args == nil {
-				args = append([]expr.Expr(nil), n.Args...)
-			}
-			if args != nil {
-				args[i] = next
-			}
-		}
-		if !w.changed {
-			return node, false, w.err
-		}
-		if args != nil {
-			n.Args = args
-		}
-		if w.err == nil && n.Kind != parser.Coalesce {
-			left, right := typ, typ
-			if n.Kind == parser.NullIf {
-				left, right = n.Args[0].ResultUsage().Type, n.Args[1].ResultUsage().Type
-			}
-			if n.Kind == parser.Greatest || n.Kind == parser.Least {
-				n.Comparison, n.MissingOrdering, w.err = analyze.BindExtremaComparison(w.info.Usage, conflict)
-			} else {
-				n.Comparison, w.err = sqltype.BindComparison(left, right, ref, conflict)
-			}
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.EarthCheckExpr:
-		if !n.Valid() {
-			return nil, false, fmt.Errorf("stuntgres: invalid retagged earth CHECK")
-		}
-		mapped := child(n.Value)
+	}
+	var expansionChanged bool
+	n.LeftExpansions, expansionChanged, w.err = plan.MapRowComparisonExpansions(n.LeftExpansions, ch.mapChild)
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	w.changed = w.changed || expansionChanged
+	if n.LeftConstructor != nil {
+		n.LeftConstructor = ch.child(n.LeftConstructor)
 		if w.err != nil {
 			return nil, false, w.err
 		}
-		value, ok := mapped.(plan.DomainValueExpr)
-		if !ok {
-			return nil, false, fmt.Errorf("stuntgres: foreign earth CHECK child")
+	}
+	if n.JSONArray != nil {
+		copy := *n.JSONArray
+		copy.Input = ch.child(copy.Input)
+		if w.err != nil {
+			return nil, false, w.err
 		}
-		n.Value = value
-		if n.Kind == sqltype.EarthOnSurface {
-			mapped := child(n.Origin)
+		copy.Plan, w.err = sqltype.BindJSONArrayAggregate(copy.Input.ResultUsage(), w.info.Usage, true)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		n.JSONArray = &copy
+	}
+	if n.Array != nil {
+		rebuilt, failure := n.RebindArrayProvider(w.info.Usage)
+		if failure != nil {
+			return nil, false, failure
+		}
+		if rebuilt.Array.Plan.ArgumentType() != n.Array.Plan.ArgumentType() || rebuilt.Array.Plan.ResultUsage() != n.Array.Plan.ResultUsage() {
+			w.changed = true
+			n = rebuilt
+		}
+	}
+	if !w.changed {
+		return node, false, nil
+	}
+	if comparisons != nil {
+		n.Comparisons = comparisons
+	}
+	if len(n.Ordering) != 0 {
+		n.Ordering = make([]sqltype.Comparison, len(n.Comparisons))
+		for i, c := range n.Comparisons {
+			ref, conflict := c.Predicate.InputCollation()
+			n.Ordering[i], w.err = sqltype.BindComparison(c.Left.ResultUsage().Type, c.Right.ResultUsage().Type, ref, conflict)
 			if w.err != nil {
 				return nil, false, w.err
 			}
-			origin, ok := mapped.(plan.LiteralExpr)
-			if !ok {
-				return nil, false, fmt.Errorf("stuntgres: foreign earth CHECK origin")
+		}
+	}
+	if len(n.Membership) != 0 {
+		old := n.Membership
+		n.Membership = make([]plan.Grouping, len(n.Comparisons))
+		mapper := ViewQueryRemapper{Catalog: w.view, Type: w.retainedType, Ref: func(ref ids.ObjectRef) ids.ObjectRef { return ref }, Procedure: w.procedure}
+		for i, pair := range n.Comparisons {
+			n.Membership[i] = old[i]
+			n.Membership[i].Source.Usage = pair.Left.ResultUsage()
+			if old[i].Procedure != nil {
+				n.Membership[i].Procedure, w.err = w.procedure(old[i].Procedure)
+				if w.err != nil {
+					return nil, false, w.err
+				}
 			}
-			n.Origin = origin
-		}
-		if !w.changed {
-			return node, false, nil
-		}
-		n.Info = w.info
-		if !n.Valid() {
-			return nil, false, fmt.Errorf("stuntgres: invalid earth CHECK generation")
-		}
-		if _, err := earthCheckSQL(view, n); err != nil {
-			return nil, false, err
-		}
-		rebound = n
-	case plan.DomainValueExpr:
-		if !w.changed {
-			return node, false, nil
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.LiteralExpr:
-		w.info.UnknownNull = n.UnknownNull
-		w.info.RegclassRef = n.RegclassRef
-		if n.UnknownInput != nil {
-			if err := n.UnknownInput.Validate(n.Usage, n.Value); err != nil {
-				return nil, false, err
+			if w.recipe != nil {
+				n.Membership[i].RoutineRecipe = w.recipe
 			}
-			chain, chainChanged, failure := expr.RetagTransparentInputCasts(n.UnknownInput.Chain, retainedType)
+			kernel, failure := pair.Predicate.EqualityGrouping()
 			if failure != nil {
 				return nil, false, failure
 			}
-			if chainChanged {
+			n.Membership[i].Grouping, w.err = mapper.remapSelectedGroupingKernel(kernel, old[i].Grouping)
+			if w.err != nil {
+				return nil, false, w.err
+			}
+		}
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// returningColumnExpr is the plan.ReturningColumnExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) returningColumnExpr(
+	ch retagChildren,
+	n plan.ReturningColumnExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	if n.Value != nil {
+		n.Value = ch.child(n.Value)
+		n.Info = w.info
+		rebound = n
+		return w.result(node, rebound)
+	}
+	next := ch.child(n.ColumnExpr)
+	column, ok := next.(plan.ColumnExpr)
+	if !ok {
+		return nil, false, fmt.Errorf("stuntgres: invalid RETURNING column remap")
+	}
+	n.ColumnExpr = column
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// returningWholeRowExpr is the plan.ReturningWholeRowExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) returningWholeRowExpr(
+	ch retagChildren,
+	n plan.ReturningWholeRowExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	var members []expr.Expr
+	for i, member := range n.Members {
+		next := ch.child(member)
+		if w.changed && members == nil {
+			members = append([]expr.Expr(nil), n.Members...)
+		}
+		if members != nil {
+			members[i] = next
+		}
+	}
+	if members != nil {
+		n.Members = members
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// groupingExpr is the plan.GroupingExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) groupingExpr(ch retagChildren, n plan.GroupingExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	var args []expr.Expr
+	for i, arg := range n.Args {
+		next, replaced, failure := ch.mapChild(arg)
+		if failure != nil {
+			return nil, false, failure
+		}
+		if replaced {
+			w.changed = true
+			if args == nil {
+				args = append([]expr.Expr(nil), n.Args...)
+			}
+			args[i] = next
+		}
+	}
+	if args != nil {
+		n.Args = args
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// extensionPathsExpr is the plan.ExtensionPathsExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) extensionPathsExpr(
+	ch retagChildren,
+	n plan.ExtensionPathsExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Arg = ch.child(n.Arg)
+	if w.err != nil {
+		return node, false, w.err
+	}
+	if !w.changed {
+		return node, false, nil
+	}
+	n.Info = w.info
+	if err := n.Validate(); err != nil {
+		return node, false, err
+	}
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// caseExpr is the plan.CaseExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) caseExpr(
+	ch retagChildren,
+	n plan.CaseExpr,
+	node expr.Expr,
+	collations []typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Test, n.Otherwise = ch.child(n.Test), ch.child(n.Otherwise)
+	var arms []plan.CaseBranch
+	for i, old := range n.Arms {
+		arm := old
+		arm.Test = ch.child(arm.Test)
+		arm.Condition, arm.Result = ch.child(arm.Condition), ch.child(arm.Result)
+		if arm.Routine != nil && w.view.State() != nil {
+			current, ok := w.originalProcedure(arm.Routine)
+			if w.err != nil {
+				return nil, false, w.err
+			}
+			if !ok {
+				return nil, false, fmt.Errorf("stuntgres: missing remapped CASE equality declaration")
+			}
+			if old.TestUsage.Type.IsISN() || old.Condition.ResultUsage().Type.IsISN() {
+				if failure := remapIsnRoutine(
+					w.view,
+					w.reader,
+					old.Routine,
+					current,
+					isnCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, op: "=", result: sqltype.Bool},
+					w.retainedType,
+				); failure != nil {
+					return nil, false, failure
+				}
+			} else if old.TestUsage.Type.IsLtree() || old.Condition.ResultUsage().Type.IsLtree() {
+				if failure := remapLtreeComparisonRoutine(
+					w.view,
+					w.reader,
+					old.Routine,
+					current,
+					ltreeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "ltree_eq", result: sqltype.Bool},
+					w.retainedType,
+				); failure != nil {
+					return nil, false, failure
+				}
+			} else if old.TestUsage.Type.IsHstore() || old.Condition.ResultUsage().Type.IsHstore() {
+				if failure := remapHstoreComparisonRoutine(
+					w.view,
+					w.reader,
+					old.Routine,
+					current,
+					hstoreComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "hstore_eq", result: sqltype.Bool},
+					w.retainedType,
+				); failure != nil {
+					return nil, false, failure
+				}
+			} else if old.TestUsage.Type.IsCube() || old.Condition.ResultUsage().Type.IsCube() || old.RoutineRef != (ids.ObjectRef{}) {
+				if failure := remapCubeComparisonRoutine(
+					w.view,
+					w.reader,
+					old.Routine,
+					current,
+					cubeComparisonCapture{ref: old.RoutineRef, left: old.TestUsage.Type, right: old.Condition.ResultUsage().Type, name: "cube_eq", result: sqltype.Bool},
+					w.retainedType,
+				); failure != nil {
+					return nil, false, failure
+				}
+			}
+			w.changed = w.changed || arm.Routine != current
+			arm.Routine = current
+		}
+		ref, conflict := arm.Equality.InputCollation()
+		ref = ch.comparisonCollation(ref)
+		if n.Test != nil && w.err == nil {
+			arm.TestUsage.Type = w.retainedType(arm.TestUsage.Type)
+			if len(collations) != 0 && collations[0] != nil {
+				arm.TestUsage.Collation, w.err = collations[0](arm.TestUsage.Collation)
+				if w.err != nil {
+					return nil, false, w.err
+				}
+			}
+			arm.Equality, w.err = sqltype.BindComparison(arm.TestUsage.Type, arm.Condition.ResultUsage().Type, ref, conflict)
+		}
+		if w.changed && arms == nil {
+			arms = append([]plan.CaseBranch(nil), n.Arms...)
+		}
+		if arms != nil {
+			arms[i] = arm
+		}
+	}
+	if !w.changed {
+		return node, false, w.err
+	}
+	if arms != nil {
+		n.Arms = arms
+	}
+	n.Info = w.info
+	if err := n.ValidateStoredProvider(); err != nil {
+		return nil, false, err
+	}
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// conditionalExpr is the plan.ConditionalExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) conditionalExpr(
+	ch retagChildren,
+	n plan.ConditionalExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	ref, conflict := n.Comparison.InputCollation()
+	ref = ch.comparisonCollation(ref)
+	var args []expr.Expr
+	for i, old := range n.Args {
+		next := ch.child(old)
+		if w.changed && args == nil {
+			args = append([]expr.Expr(nil), n.Args...)
+		}
+		if args != nil {
+			args[i] = next
+		}
+	}
+	if !w.changed {
+		return node, false, w.err
+	}
+	if args != nil {
+		n.Args = args
+	}
+	if w.err == nil && n.Kind != parser.Coalesce {
+		left, right := w.typ, w.typ
+		if n.Kind == parser.NullIf {
+			left, right = n.Args[0].ResultUsage().Type, n.Args[1].ResultUsage().Type
+		}
+		if n.Kind == parser.Greatest || n.Kind == parser.Least {
+			n.Comparison, n.MissingOrdering, w.err = analyze.BindExtremaComparison(w.info.Usage, conflict)
+		} else {
+			n.Comparison, w.err = sqltype.BindComparison(left, right, ref, conflict)
+		}
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// earthCheckExpr is the plan.EarthCheckExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) earthCheckExpr(ch retagChildren, n plan.EarthCheckExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	if !n.Valid() {
+		return nil, false, fmt.Errorf("stuntgres: invalid retagged earth CHECK")
+	}
+	mapped := ch.child(n.Value)
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	value, ok := mapped.(plan.DomainValueExpr)
+	if !ok {
+		return nil, false, fmt.Errorf("stuntgres: foreign earth CHECK child")
+	}
+	n.Value = value
+	if n.Kind == sqltype.EarthOnSurface {
+		mapped := ch.child(n.Origin)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		origin, ok := mapped.(plan.LiteralExpr)
+		if !ok {
+			return nil, false, fmt.Errorf("stuntgres: foreign earth CHECK origin")
+		}
+		n.Origin = origin
+	}
+	if !w.changed {
+		return node, false, nil
+	}
+	n.Info = w.info
+	if !n.Valid() {
+		return nil, false, fmt.Errorf("stuntgres: invalid earth CHECK generation")
+	}
+	if _, err := earthCheckSQL(w.view, n); err != nil {
+		return nil, false, err
+	}
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// literalExpr is the plan.LiteralExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) literalExpr(
+	n plan.LiteralExpr,
+	node expr.Expr,
+	collations []typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	w.info.UnknownNull = n.UnknownNull
+	w.info.RegclassRef = n.RegclassRef
+	if n.UnknownInput != nil {
+		if err := n.UnknownInput.Validate(n.Usage, n.Value); err != nil {
+			return nil, false, err
+		}
+		chain, chainChanged, failure := expr.RetagTransparentInputCasts(n.UnknownInput.Chain, w.retainedType)
+		if failure != nil {
+			return nil, false, failure
+		}
+		if chainChanged {
+			marker := *n.UnknownInput
+			marker.Chain = chain
+			n.UnknownInput = &marker
+			w.changed = true
+		}
+		if n.UnknownInput.CastType != nil {
+			target := w.retainedType(n.UnknownInput.CastType)
+			if target == nil {
+				return nil, false, fmt.Errorf("stuntgres: missing remapped unknown cast target")
+			}
+			if target != n.UnknownInput.CastType {
 				marker := *n.UnknownInput
-				marker.Chain = chain
+				marker.CastType = target
 				n.UnknownInput = &marker
 				w.changed = true
 			}
-			if n.UnknownInput.CastType != nil {
-				target := retainedType(n.UnknownInput.CastType)
-				if target == nil {
-					return nil, false, fmt.Errorf("stuntgres: missing remapped unknown cast target")
-				}
-				if target != n.UnknownInput.CastType {
-					marker := *n.UnknownInput
-					marker.CastType = target
-					n.UnknownInput = &marker
-					w.changed = true
-				}
-			}
 		}
-		if !w.changed && (view.State() == nil || view.State().ACLItemImport() == nil || !n.Value.Type().ContainsACLItem()) {
-			return node, false, nil
-		}
-		var collation typedef.CollationRemapper
-		if len(collations) != 0 {
-			collation = collations[0]
-		}
-		previous := n.Value
-		n.Value, w.err = typedef.ReownDomainDatum(n.Value, typ, collation, view.State().ScalarImports(), view.State().ACLItemImport())
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		w.changed = w.changed || n.Value != previous
-		if !w.changed {
-			return node, false, nil
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.CollationExpr:
-		n.Child = child(n.Child)
-		if !w.changed {
-			return node, false, w.err
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.CoercionExpr:
-		if n.XMLSerializeResult {
-			if _, _, failure := plan.XMLSerialization(n); failure != nil {
-				return nil, false, failure
-			}
-		}
-		if _, failure := n.LogicalInputCast(); failure != nil {
+	}
+	if !w.changed && (w.view.State() == nil || w.view.State().ACLItemImport() == nil || !n.Value.Type().ContainsACLItem()) {
+		return node, false, nil
+	}
+	var collation typedef.CollationRemapper
+	if len(collations) != 0 {
+		collation = collations[0]
+	}
+	previous := n.Value
+	n.Value, w.err = typedef.ReownDomainDatum(n.Value, w.typ, collation, w.view.State().ScalarImports(), w.view.State().ACLItemImport())
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	w.changed = w.changed || n.Value != previous
+	if !w.changed {
+		return node, false, nil
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// coercionExpr is the plan.CoercionExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) coercionExpr(ch retagChildren, n plan.CoercionExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	if n.XMLSerializeResult {
+		if _, _, failure := plan.XMLSerialization(n); failure != nil {
 			return nil, false, failure
 		}
-		n.Child = child(n.Child)
-		if n.UnknownInputCast != nil {
-			chain, chainChanged, failure := expr.RetagTransparentInputCasts(n.UnknownInputCast.Transparent, retainedType)
-			if failure != nil {
+	}
+	if _, failure := n.LogicalInputCast(); failure != nil {
+		return nil, false, failure
+	}
+	n.Child = ch.child(n.Child)
+	if n.UnknownInputCast != nil {
+		chain, chainChanged, failure := expr.RetagTransparentInputCasts(n.UnknownInputCast.Transparent, w.retainedType)
+		if failure != nil {
+			return nil, false, failure
+		}
+		if chainChanged {
+			marker := *n.UnknownInputCast
+			marker.Transparent = chain
+			n.UnknownInputCast = &marker
+			w.changed = true
+		}
+		target := w.retainedType(n.UnknownInputCast.Target)
+		if target == nil {
+			return nil, false, fmt.Errorf("stuntgres: missing remapped logical input cast target")
+		}
+		if target != n.UnknownInputCast.Target || n.Child.ResultUsage() != n.UnknownInputCast.Source {
+			marker := *n.UnknownInputCast
+			marker.Target, marker.Source = target, n.Child.ResultUsage()
+			n.UnknownInputCast = &marker
+			w.changed = true
+		}
+	}
+	if !w.changed {
+		return node, false, w.err
+	}
+	// The bound expression already distinguishes semantic authority from
+	// storage/formal destinations. Map that captured Usage and structure;
+	// rederiving from the child would erase the destination contract.
+	if w.changed && w.err == nil {
+		n.Plan, w.err = n.Plan.Rebind(n.Child.ResultUsage(), w.info.Usage, n.Mode)
+	}
+	n.Info = w.info
+	if w.err == nil {
+		_, w.err = n.LogicalInputCast()
+	}
+	if w.err == nil && n.XMLSerializeResult {
+		_, _, w.err = plan.XMLSerialization(n)
+	}
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// bitwiseExpr is the plan.BitwiseExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) bitwiseExpr(ch retagChildren, n plan.BitwiseExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Left, n.Right = ch.child(n.Left), ch.child(n.Right)
+	if !w.changed {
+		return node, false, w.err
+	}
+	if w.err == nil {
+		var rt *sqltype.Descriptor
+		if n.Right != nil {
+			rt = n.Right.ResultUsage().Type
+		}
+		n.Provider, n.Bits, n.Network, n.MAC = sqltype.Bitwise{}, sqltype.BitStringBitwise{}, sqltype.NetworkBitwise{}, sqltype.MACBitwise{}
+		if w.info.Usage.Type.ID() == sqltype.Macaddr || w.info.Usage.Type.ID() == sqltype.Macaddr8 {
+			n.MAC, w.err = sqltype.BindMACBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+		} else if w.info.Usage.Type.ID() == sqltype.Inet {
+			n.Network, w.err = sqltype.BindNetworkBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+		} else if w.info.Usage.Type.ID() == sqltype.Bit {
+			n.Bits, w.err = sqltype.BindBitStringBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+		} else {
+			n.Provider, w.err = sqltype.BindBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
+		}
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// selectedOperatorExpr is the plan.SelectedOperatorExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) selectedOperatorExpr(
+	ch retagChildren,
+	n plan.SelectedOperatorExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Provider = ch.child(n.Provider)
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	if w.view.State() != nil {
+		if current, ok := w.view.Operator(n.Ref.Address); ok {
+			if failure := catalog.ValidateInstalledClassOrigin(w.view, current); failure != nil {
 				return nil, false, failure
 			}
-			if chainChanged {
-				marker := *n.UnknownInputCast
-				marker.Transparent = chain
-				n.UnknownInputCast = &marker
-				w.changed = true
-			}
-			target := retainedType(n.UnknownInputCast.Target)
-			if target == nil {
-				return nil, false, fmt.Errorf("stuntgres: missing remapped logical input cast target")
-			}
-			if target != n.UnknownInputCast.Target || n.Child.ResultUsage() != n.UnknownInputCast.Source {
-				marker := *n.UnknownInputCast
-				marker.Target, marker.Source = target, n.Child.ResultUsage()
-				n.UnknownInputCast = &marker
-				w.changed = true
-			}
+			w.changed = w.changed || current != n.Operator
+			n.Operator = current
 		}
-		if !w.changed {
-			return node, false, w.err
+	}
+	if !w.changed {
+		return node, false, w.err
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// arithmeticExpr is the plan.ArithmeticExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) arithmeticExpr(ch retagChildren, n plan.ArithmeticExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Left, n.Right = ch.child(n.Left), ch.child(n.Right)
+	if !w.changed {
+		return node, false, w.err
+	}
+	if w.err == nil {
+		var rightType *sqltype.Descriptor
+		if n.Right != nil {
+			rightType = n.Right.ResultUsage().Type
 		}
-		// The bound expression already distinguishes semantic authority from
-		// storage/formal destinations. Map that captured Usage and structure;
-		// rederiving from the child would erase the destination contract.
-		if w.changed && w.err == nil {
-			n.Plan, w.err = n.Plan.Rebind(n.Child.ResultUsage(), w.info.Usage, n.Mode)
-		}
-		n.Info = w.info
+		n.Provider, w.err = sqltype.BindArithmetic(n.Operator, n.Left.ResultUsage().Type, rightType, w.info.Usage.Type)
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// likeExpr is the plan.LikeExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) likeExpr(ch retagChildren, n plan.LikeExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	n.Left, n.Right = ch.child(n.Left), ch.child(n.Right)
+	if !w.changed {
+		return node, false, w.err
+	}
+	if w.err == nil {
+		var collation expr.Info
+		collation, w.err = analyze.CollatedInfo(w.view, expr.Info{Usage: n.Left.ResultUsage(), Pos: w.info.Pos}, n.Left, n.Right)
 		if w.err == nil {
-			_, w.err = n.LogicalInputCast()
+			n.Provider, w.err = sqltype.BindLike(n.Operator, n.Left.ResultUsage(), n.Right.ResultUsage(), w.info.Usage, collation.CollationConflict)
 		}
-		if w.err == nil && n.XMLSerializeResult {
-			_, _, w.err = plan.XMLSerialization(n)
-		}
-		rebound = n
-	case plan.BitwiseExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !w.changed {
-			return node, false, w.err
-		}
-		if w.err == nil {
-			var rt *sqltype.Descriptor
-			if n.Right != nil {
-				rt = n.Right.ResultUsage().Type
-			}
-			n.Provider, n.Bits, n.Network, n.MAC = sqltype.Bitwise{}, sqltype.BitStringBitwise{}, sqltype.NetworkBitwise{}, sqltype.MACBitwise{}
-			if w.info.Usage.Type.ID() == sqltype.Macaddr || w.info.Usage.Type.ID() == sqltype.Macaddr8 {
-				n.MAC, w.err = sqltype.BindMACBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
-			} else if w.info.Usage.Type.ID() == sqltype.Inet {
-				n.Network, w.err = sqltype.BindNetworkBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
-			} else if w.info.Usage.Type.ID() == sqltype.Bit {
-				n.Bits, w.err = sqltype.BindBitStringBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
-			} else {
-				n.Provider, w.err = sqltype.BindBitwise(n.Operator, n.Left.ResultUsage().Type, rt)
-			}
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.SelectedOperatorExpr:
-		n.Provider = child(n.Provider)
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// rowComparisonExpr is the plan.RowComparisonExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) rowComparisonExpr(
+	ch retagChildren,
+	n plan.RowComparisonExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	var pairs []plan.ComparisonExpr
+	for i, pair := range n.Comparisons {
+		next := ch.child(pair)
 		if w.err != nil {
 			return nil, false, w.err
 		}
-		if view.State() != nil {
-			if current, ok := view.Operator(n.Ref.Address); ok {
-				if failure := catalog.ValidateInstalledClassOrigin(view, current); failure != nil {
-					return nil, false, failure
-				}
-				w.changed = w.changed || current != n.Operator
-				n.Operator = current
-			}
-		}
-		if !w.changed {
-			return node, false, w.err
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.ArithmeticExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !w.changed {
-			return node, false, w.err
-		}
-		if w.err == nil {
-			var rightType *sqltype.Descriptor
-			if n.Right != nil {
-				rightType = n.Right.ResultUsage().Type
-			}
-			n.Provider, w.err = sqltype.BindArithmetic(n.Operator, n.Left.ResultUsage().Type, rightType, w.info.Usage.Type)
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.LikeExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !w.changed {
-			return node, false, w.err
-		}
-		if w.err == nil {
-			var collation expr.Info
-			collation, w.err = analyze.CollatedInfo(view, expr.Info{Usage: n.Left.ResultUsage(), Pos: w.info.Pos}, n.Left, n.Right)
-			if w.err == nil {
-				n.Provider, w.err = sqltype.BindLike(n.Operator, n.Left.ResultUsage(), n.Right.ResultUsage(), w.info.Usage, collation.CollationConflict)
-			}
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.RowComparisonExpr:
-		var pairs []plan.ComparisonExpr
-		for i, pair := range n.Comparisons {
-			next := child(pair)
-			if w.err != nil {
-				return nil, false, w.err
-			}
-			if w.changed && pairs == nil {
-				pairs = append([]plan.ComparisonExpr(nil), n.Comparisons...)
-			}
-			if pairs != nil {
-				pairs[i] = next.(plan.ComparisonExpr)
-			}
-		}
-		for side, expansions := range n.Expansions {
-			var replaced bool
-			n.Expansions[side], replaced, w.err = plan.MapRowComparisonExpansions(expansions, mapChild)
-			if w.err != nil {
-				return nil, false, w.err
-			}
-			w.changed = w.changed || replaced
-		}
-		if !w.changed {
-			return node, false, nil
+		if w.changed && pairs == nil {
+			pairs = append([]plan.ComparisonExpr(nil), n.Comparisons...)
 		}
 		if pairs != nil {
-			n.Comparisons = pairs
+			pairs[i] = next.(plan.ComparisonExpr)
 		}
-		if len(n.Ordering) != 0 {
-			n.Ordering = make([]sqltype.Comparison, len(n.Comparisons))
-			for i, pair := range n.Comparisons {
-				ref, conflict := pair.Predicate.InputCollation()
-				n.Ordering[i], w.err = sqltype.BindComparison(pair.Left.ResultUsage().Type, pair.Right.ResultUsage().Type, ref, conflict)
-				if w.err != nil {
-					return nil, false, w.err
-				}
-			}
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.ScalarArrayComparisonExpr:
-		ref, conflict := n.Predicate.InputCollation()
-		ref = comparisonCollation(ref)
+	}
+	for side, expansions := range n.Expansions {
 		var replaced bool
-		n, replaced, w.err = plan.MapScalarArrayChildren(n, mapChild)
+		n.Expansions[side], replaced, w.err = plan.MapRowComparisonExpansions(expansions, ch.mapChild)
+		if w.err != nil {
+			return nil, false, w.err
+		}
 		w.changed = w.changed || replaced
-		if !w.changed {
-			return node, false, w.err
-		}
-		if w.err == nil {
-			operator, ok := analyze.ComparisonOperator(n.Operator)
-			if !ok {
-				return nil, false, fmt.Errorf("stuntgres: invalid array comparison operator")
-			}
-			n.Predicate, w.err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.ElementType(), typ, ref, conflict)
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.ComparisonExpr:
-		ref, conflict := n.Predicate.InputCollation()
-		ref = comparisonCollation(ref)
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !w.changed {
-			return node, false, w.err
-		}
-		if w.changed && w.err == nil {
-			var operator sqltype.ComparisonOperator
-			switch n.Operator {
-			case "=":
-				operator = sqltype.CompareEqual
-			case "<>":
-				operator = sqltype.CompareNotEqual
-			case "<":
-				operator = sqltype.CompareLess
-			case "<=":
-				operator = sqltype.CompareLessEqual
-			case ">":
-				operator = sqltype.CompareGreater
-			case ">=":
-				operator = sqltype.CompareGreaterEqual
-			default:
-				return nil, false, fmt.Errorf("stuntgres: invalid default comparison")
-			}
-			n.Predicate, w.err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, typ, ref, conflict)
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.NullTestExpr:
-		n.Child = child(n.Child)
-		if !w.changed {
-			return node, false, w.err
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.TruthTestExpr:
-		n.Child = child(n.Child)
-		if !w.changed {
-			return node, false, w.err
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.DistinctExpr:
-		ref, conflict := n.Equality.InputCollation()
-		ref = comparisonCollation(ref)
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !w.changed {
-			return node, false, w.err
-		}
-		if w.changed && w.err == nil {
-			n.Equality, w.err = sqltype.BindComparisonPredicate(sqltype.CompareEqual, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, typ, ref, conflict)
-		}
-		n.Info = w.info
-		rebound = n
-	case plan.LogicalExpr:
-		n.Left, n.Right = child(n.Left), child(n.Right)
-		if !w.changed {
-			return node, false, w.err
-		}
-		n.Info = w.info
-		rebound = n
-	case functions.IsnValidation:
-		mapped := children(n.Children())
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		if w.changed {
-			rebound, w.err = functions.NewIsnValidation(w.info, n.Operation, n.Name, n.Namespace, n.RoutineRef, mapped)
-		}
-	case functions.CastRoutine:
-		mapped := children(n.Children())
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		if w.changed {
-			if n.Usage.Type.IsISN() && w.info.Usage.Type.IsISN() {
-				rebound, w.err = functions.NewCastRoutine(w.info, n.Name, n.Namespace, mapped, n.Volatility)
-			} else {
-				rebound, w.err = n.Rebuild(w.info, mapped)
+	}
+	if !w.changed {
+		return node, false, nil
+	}
+	if pairs != nil {
+		n.Comparisons = pairs
+	}
+	if len(n.Ordering) != 0 {
+		n.Ordering = make([]sqltype.Comparison, len(n.Comparisons))
+		for i, pair := range n.Comparisons {
+			ref, conflict := pair.Predicate.InputCollation()
+			n.Ordering[i], w.err = sqltype.BindComparison(pair.Left.ResultUsage().Type, pair.Right.ResultUsage().Type, ref, conflict)
+			if w.err != nil {
+				return nil, false, w.err
 			}
 		}
-	case expr.Composite:
-		// Last, so the explicit engine wrappers above keep precedence.
-		var mapped []expr.Expr
-		mapped, w.err = mapCompositeChildren(n, mapChild)
-		if w.err != nil {
-			return node, false, w.err
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// scalarArrayComparisonExpr is the plan.ScalarArrayComparisonExpr case of
+// mapExpressionWithProcedure.
+func (w *retagWalker) scalarArrayComparisonExpr(
+	ch retagChildren,
+	n plan.ScalarArrayComparisonExpr,
+	node expr.Expr,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	ref, conflict := n.Predicate.InputCollation()
+	ref = ch.comparisonCollation(ref)
+	var replaced bool
+	n, replaced, w.err = plan.MapScalarArrayChildren(n, ch.mapChild)
+	w.changed = w.changed || replaced
+	if !w.changed {
+		return node, false, w.err
+	}
+	if w.err == nil {
+		operator, ok := analyze.ComparisonOperator(n.Operator)
+		if !ok {
+			return nil, false, fmt.Errorf("stuntgres: invalid array comparison operator")
 		}
-		if _, source := n.(expr.Source); substituteSources && source {
-			if w.changed {
-				rebound, w.err = expr.Substitute(n, w.info, mapped)
-			}
-		} else if hook, ok := n.(expr.Retaggable); ok {
-			rebound, w.changed, w.err = hook.Retag(w.info, mapped, w.changed, retagEnvironment(view, retainedType, collations))
-		} else if w.changed {
+		n.Predicate, w.err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.ElementType(), w.typ, ref, conflict)
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// comparisonExpr is the plan.ComparisonExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) comparisonExpr(ch retagChildren, n plan.ComparisonExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	ref, conflict := n.Predicate.InputCollation()
+	ref = ch.comparisonCollation(ref)
+	n.Left, n.Right = ch.child(n.Left), ch.child(n.Right)
+	if !w.changed {
+		return node, false, w.err
+	}
+	if w.changed && w.err == nil {
+		var operator sqltype.ComparisonOperator
+		switch n.Operator {
+		case "=":
+			operator = sqltype.CompareEqual
+		case "<>":
+			operator = sqltype.CompareNotEqual
+		case "<":
+			operator = sqltype.CompareLess
+		case "<=":
+			operator = sqltype.CompareLessEqual
+		case ">":
+			operator = sqltype.CompareGreater
+		case ">=":
+			operator = sqltype.CompareGreaterEqual
+		default:
+			return nil, false, fmt.Errorf("stuntgres: invalid default comparison")
+		}
+		n.Predicate, w.err = sqltype.BindComparisonPredicate(operator, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, w.typ, ref, conflict)
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// distinctExpr is the plan.DistinctExpr case of mapExpressionWithProcedure.
+func (w *retagWalker) distinctExpr(ch retagChildren, n plan.DistinctExpr, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	ref, conflict := n.Equality.InputCollation()
+	ref = ch.comparisonCollation(ref)
+	n.Left, n.Right = ch.child(n.Left), ch.child(n.Right)
+	if !w.changed {
+		return node, false, w.err
+	}
+	if w.changed && w.err == nil {
+		n.Equality, w.err = sqltype.BindComparisonPredicate(sqltype.CompareEqual, n.Left.ResultUsage().Type, n.Right.ResultUsage().Type, w.typ, ref, conflict)
+	}
+	n.Info = w.info
+	rebound = n
+	return w.result(node, rebound)
+}
+
+// castRoutine is the functions.CastRoutine case of mapExpressionWithProcedure.
+func (w *retagWalker) castRoutine(ch retagChildren, n functions.CastRoutine, node expr.Expr) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	mapped := ch.children(n.Children())
+	if w.err != nil {
+		return nil, false, w.err
+	}
+	if w.changed {
+		if n.Usage.Type.IsISN() && w.info.Usage.Type.IsISN() {
+			rebound, w.err = functions.NewCastRoutine(w.info, n.Name, n.Namespace, mapped, n.Volatility)
+		} else {
 			rebound, w.err = n.Rebuild(w.info, mapped)
 		}
-	default:
-		return nil, false, fmt.Errorf("stuntgres: unsupported stored default node")
+	}
+	return w.result(node, rebound)
+}
+
+// callNode is the expr.Composite case of mapExpressionWithProcedure.
+func (w *retagWalker) callNode(
+	ch retagChildren,
+	n expr.Composite,
+	node expr.Expr,
+	collations []typedef.CollationRemapper,
+) (expr.Expr, bool, error) {
+	var rebound expr.Expr
+	// Last, so the explicit engine wrappers above keep precedence.
+	var mapped []expr.Expr
+	mapped, w.err = mapCompositeChildren(n, ch.mapChild)
+	if w.err != nil {
+		return node, false, w.err
+	}
+	if _, source := n.(expr.Source); w.substituteSources && source {
+		if w.changed {
+			rebound, w.err = expr.Substitute(n, w.info, mapped)
+		}
+	} else if hook, ok := n.(expr.Retaggable); ok {
+		rebound, w.changed, w.err = hook.Retag(w.info, mapped, w.changed, retagEnvironment(w.view, w.retainedType, collations))
+	} else if w.changed {
+		rebound, w.err = n.Rebuild(w.info, mapped)
 	}
 	return w.result(node, rebound)
 }
