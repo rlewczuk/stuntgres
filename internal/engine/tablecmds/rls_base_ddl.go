@@ -22,22 +22,14 @@ func stageRowSecurityFlagsAndUnlock(
 	old, next *catalog.Relation,
 	actions []parser.AlterTableAction,
 ) (core.Result, error) {
-	scope.CatalogAuthority = auth.CatalogAuthorityLocked(scope.LockedRef, e.Catalog.State.Get(old.Address()))
-	for _, action := range actions {
-		if table.RelationOptionsAction(action.Action) && len(action.Options) == 0 {
-			continue
-		}
-		if err := auth.View.SepgsqlRelationPostAlter(next); err != nil {
-			e.Mu.Unlock()
-			return core.Result{}, err
-		}
+	changes, err := captureRowSecurityFlagsLocked(e, scope, auth, old, next, actions)
+	e.Mu.Unlock()
+	if err != nil {
+		return core.Result{}, err
 	}
 	if next == old {
-		e.Mu.Unlock()
 		return core.Result{}, op.Context().Err()
 	}
-	changes := scope.PendingCatalog().Clone()
-	e.Mu.Unlock()
 	if old.Revision() == ids.DefinitionRevision(^uint64(0)) {
 		return core.Result{}, fmt.Errorf("stuntgres: definition revision exhausted")
 	}
@@ -51,11 +43,37 @@ func stageRowSecurityFlagsAndUnlock(
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	err := scope.ValidateLockedRelation(e)
+	err = scope.ValidateLockedRelation(e)
 	if err == nil {
 		e.CatalogChangeLocked(changes, old.Address(), next)
 		scope.Catalog = changes
 	}
 	e.Mu.Unlock()
 	return core.Result{}, err
+}
+
+// captureRowSecurityFlagsLocked records the catalog authority of the ALTER,
+// runs the sepgsql post-alter checks of the flag actions and captures the
+// statement's pending catalog. It captures nothing when next is old.
+// Engine.Mu is held on entry and on every return.
+func captureRowSecurityFlagsLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	auth core.AuthorizationView,
+	old, next *catalog.Relation,
+	actions []parser.AlterTableAction,
+) (*session.Journal, error) {
+	scope.CatalogAuthority = auth.CatalogAuthorityLocked(scope.LockedRef, e.Catalog.State.Get(old.Address()))
+	for _, action := range actions {
+		if table.RelationOptionsAction(action.Action) && len(action.Options) == 0 {
+			continue
+		}
+		if err := auth.View.SepgsqlRelationPostAlter(next); err != nil {
+			return nil, err
+		}
+	}
+	if next == old {
+		return nil, nil
+	}
+	return scope.PendingCatalog().Clone(), nil
 }

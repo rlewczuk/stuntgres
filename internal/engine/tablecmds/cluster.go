@@ -39,10 +39,29 @@ func clusterRemembered(view catalog.Read, parent *catalog.Relation) *catalog.Rel
 
 func clusterTargets(e *core.Engine, s *core.StatementScope, raw *parser.Cluster) ([]clusterTarget, error) {
 	e.Mu.Lock()
+	targets, warnings, err := captureClusterTargetsLocked(e, s, raw)
+	e.Mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if len(raw.Table.Parts) != 0 {
+		return targets, nil
+	}
+	for _, name := range warnings {
+		analyzeWarning(s, "01000", fmt.Sprintf(`permission denied to cluster "%s", skipping it`, name))
+	}
+	sort.Slice(targets, func(i, j int) bool { return targets[i].ref.Address.ObjectID < targets[j].ref.Address.ObjectID })
+	return targets, nil
+}
+
+// captureClusterTargetsLocked resolves the named CLUSTER table, or else
+// selects every clustered table the current user may maintain and returns the
+// names of the others for the skip warnings.
+// Engine.Mu is held on entry and on every return.
+func captureClusterTargetsLocked(e *core.Engine, s *core.StatementScope, raw *parser.Cluster) ([]clusterTarget, []string, error) {
 	auth, err := e.AuthorizationLocked(s.Op)
 	if err != nil {
-		e.Mu.Unlock()
-		return nil, err
+		return nil, nil, err
 	}
 	if len(raw.Table.Parts) != 0 {
 		ref, err := resolveVacuumReference(e, auth, raw.Table)
@@ -56,11 +75,10 @@ func clusterTargets(e *core.Engine, s *core.StatementScope, raw *parser.Cluster)
 				err = clusterPermission(auth, ref)
 			}
 		}
-		e.Mu.Unlock()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return []clusterTarget{{ref: ref, named: true}}, nil
+		return []clusterTarget{{ref: ref, named: true}}, nil, nil
 	}
 	var targets []clusterTarget
 	var warnings []string
@@ -75,8 +93,7 @@ func clusterTargets(e *core.Engine, s *core.StatementScope, raw *parser.Cluster)
 		ref := auth.Ref(parent.Address())
 		rights, checkErr := auth.Effective(ref, false)
 		if checkErr != nil {
-			e.Mu.Unlock()
-			return nil, checkErr
+			return nil, nil, checkErr
 		}
 		if rights&authorization.MaintainPrivilege == 0 {
 			warnings = append(warnings, parent.Name())
@@ -84,12 +101,7 @@ func clusterTargets(e *core.Engine, s *core.StatementScope, raw *parser.Cluster)
 		}
 		targets = append(targets, clusterTarget{ref: ref, index: auth.Ref(selected.Address())})
 	}
-	e.Mu.Unlock()
-	for _, name := range warnings {
-		analyzeWarning(s, "01000", fmt.Sprintf(`permission denied to cluster "%s", skipping it`, name))
-	}
-	sort.Slice(targets, func(i, j int) bool { return targets[i].ref.Address.ObjectID < targets[j].ref.Address.ObjectID })
-	return targets, nil
+	return targets, warnings, nil
 }
 
 // Heap AX uses the ordinary captured operation policy. Index recipes are only

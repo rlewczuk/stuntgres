@@ -88,19 +88,11 @@ func (r *alterTableRun) installCandidate() error {
 	// its exact staged metadata/generators for the ordinary validated transfer
 	// before rewrite callbacks and volatile DEFAULT/USING execution.
 	r.e.Mu.Lock()
-	if r.ref.Epoch != r.e.Catalog.State.Epoch() {
-		r.e.Mu.Unlock()
-		return ids.ErrCatalogReplaced
-	}
-	if r.stage != nil {
-		if err := validateAlterSequenceOriginalsLocked(r.e, r.stage, r.grantCatalog); err != nil {
-			r.e.Mu.Unlock()
-			return err
-		}
-	}
-	r.previousCatalog = r.scope.Catalog
-	r.scope.Catalog = r.changes
+	err = r.adoptChangesLocked()
 	r.e.Mu.Unlock()
+	if err != nil {
+		return err
+	}
 	if r.next != r.old {
 		r.next.ColumnMeta.Defaults = maps.Clone(r.next.ColumnMeta.Defaults)
 		r.next.Constraints.Check = slices.Clone(r.next.Constraints.Check)
@@ -135,6 +127,24 @@ func (r *alterTableRun) installCandidate() error {
 	if err := r.stage.Replace(r.next); err != nil {
 		return err
 	}
+	return nil
+}
+
+// adoptChangesLocked checks the catalog epoch and the staged sequence
+// originals, then makes the run's journal the statement's pending catalog and
+// keeps the previous one, which a failed run restores.
+// Engine.Mu is held on entry and on every return.
+func (r *alterTableRun) adoptChangesLocked() error {
+	if r.ref.Epoch != r.e.Catalog.State.Epoch() {
+		return ids.ErrCatalogReplaced
+	}
+	if r.stage != nil {
+		if err := validateAlterSequenceOriginalsLocked(r.e, r.stage, r.grantCatalog); err != nil {
+			return err
+		}
+	}
+	r.previousCatalog = r.scope.Catalog
+	r.scope.Catalog = r.changes
 	return nil
 }
 
