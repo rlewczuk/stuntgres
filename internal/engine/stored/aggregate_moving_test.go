@@ -30,7 +30,7 @@ func TestAggregateMovingFrameRemap(t *testing.T) {
 			t.Fatal("invalid stored window DISTINCT admitted")
 		}
 		raw.Distinct = false
-		view.routineRefs = nil
+		view.parts.RoutineRefs = nil
 		if _, err := view.AggregateRecipeProcedure(read, path, raw); err == nil {
 			t.Fatal("owned window admitted without captured identity")
 		}

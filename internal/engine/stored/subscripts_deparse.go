@@ -26,7 +26,7 @@ func (v *QueryRenderer) subscriptsArraySQLAt(
 	}
 	path.Node = *ordinal
 	cast, isCast := raw.(parser.CastExpr)
-	usage, captured := v.castUsages[path]
+	usage, captured := v.parts.CastUsages[path]
 	if !isCast || !captured || !usage.Type.BaseType().IsArray() {
 		return v.ExpressionSQLAt(ctx, catalog, raw, path, ordinal, DeparseParent{functionArgument: true})
 	}
@@ -37,7 +37,7 @@ func (v *QueryRenderer) subscriptsArraySQLAt(
 	if err != nil {
 		return "", err
 	}
-	if literal, ok := v.literals[literalPath]; ok && literal.ResultUsage() == usage {
+	if literal, ok := v.parts.Literals[literalPath]; ok && literal.ResultUsage() == usage {
 		return text, nil
 	}
 	declaration, err := regobj.TypeDeclaration(catalog, usage)

@@ -99,7 +99,7 @@ func validateGroupDependencyNode(view catalog.Read, definition *View, n *plan.Ag
 			}
 		}
 	}
-	project := definition.frames[frame]
+	project := definition.parts.Frames[frame]
 	if project == nil || project.Syntax == nil || project.Syntax.GroupBy == nil {
 		return fmt.Errorf("stuntgres: missing ordinary grouping dependency clause")
 	}
@@ -114,8 +114,8 @@ func validateGroupDependencyNode(view catalog.Read, definition *View, n *plan.Ag
 		if proof.Frame != frame ||
 			frame == 0 ||
 			proof.Occurrence < 0 ||
-			proof.Occurrence >= len(definition.sources) ||
-			definition.sources[proof.Occurrence].Ref != proof.Parent {
+			proof.Occurrence >= len(definition.parts.Sources) ||
+			definition.parts.Sources[proof.Occurrence].Ref != proof.Parent {
 			return fmt.Errorf("stuntgres: invalid grouping dependency occurrence")
 		}
 		for _, prior := range n.Dependencies[:i] {
@@ -127,7 +127,7 @@ func validateGroupDependencyNode(view catalog.Read, definition *View, n *plan.Ag
 		if source == nil || source.Ref != proof.Parent {
 			return fmt.Errorf("stuntgres: missing grouping dependency source")
 		}
-		attributes := definition.sources[proof.Occurrence].Attributes
+		attributes := definition.parts.Sources[proof.Occurrence].Attributes
 		for _, attribute := range proof.Attributes {
 			physical := slices.Index(attributes, attribute)
 			found := false
@@ -147,7 +147,7 @@ func validateGroupDependencyNode(view catalog.Read, definition *View, n *plan.Ag
 	admits := func(bound expr.Expr) bool {
 		for i, proof := range n.Dependencies {
 			source, start := groupDependencySource(n.Child, proof.Occurrence, 0)
-			attributes := definition.sources[proof.Occurrence].Attributes
+			attributes := definition.parts.Sources[proof.Occurrence].Attributes
 			valid := false
 			switch e := bound.(type) {
 			case plan.ColumnExpr:

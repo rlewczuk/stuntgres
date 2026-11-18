@@ -65,19 +65,19 @@ func TestCreateAggregateFrozenRecipeAuthority(t *testing.T) {
 			case "missing-marker":
 				raw.StoredAggregate = false
 			case "missing-reference":
-				view.routineRefs = nil
+				view.parts.RoutineRefs = nil
 			case "foreign-reference":
-				view.routineRefs[path] = new(ids.Domain).Ref(read.Epoch(), aggregate.Address())
+				view.parts.RoutineRefs[path] = new(ids.Domain).Ref(read.Epoch(), aggregate.Address())
 			case "stale-epoch":
-				view.routineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch()+1, aggregate.Address())
+				view.parts.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch()+1, aggregate.Address())
 			case "subobject-reference":
 				address := aggregate.Address()
 				address.SubID = 1
-				view.routineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), address)
+				view.parts.RoutineRefs[path] = read.CatalogOwner().Domain.Ref(read.Epoch(), address)
 			case "missing-dependency":
-				view.dependencies = nil
+				view.parts.Dependencies = nil
 			case "zero-revision":
-				view.dependencies[0].Revision = 0
+				view.parts.Dependencies[0].Revision = 0
 			case "wrong-kind":
 				changed := *aggregate
 				changed.RoutineKind = catalog.FunctionRoutine
@@ -91,13 +91,13 @@ func TestCreateAggregateFrozenRecipeAuthority(t *testing.T) {
 			case "wrong-shape":
 				raw.Args, raw.Star = nil, true
 			case "missing-literal":
-				view.literals = nil
+				view.parts.Literals = nil
 			case "extra-reference":
 				extra := path
 				extra.Node = 99
-				view.routineRefs[extra] = view.routineRefs[path]
+				view.parts.RoutineRefs[extra] = view.parts.RoutineRefs[path]
 			}
-			view.expressionSyntax = raw
+			view.parts.ExpressionSyntax = raw
 			err := view.ValidateLiterals(read)
 			if (err == nil) != (kind == "valid") {
 				t.Fatalf("%s detached validation=%v", kind, err)

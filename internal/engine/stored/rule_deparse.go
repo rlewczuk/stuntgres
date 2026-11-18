@@ -55,16 +55,16 @@ func (a *ruleRendering) renderer(v *View) *QueryRenderer {
 		r.ruleExcluded = a.binding.Insert.Conflict != nil && a.binding.Insert.Conflict.Update != nil
 	}
 	if a.names != nil && v != nil {
-		frame := v.query.Root.(*plan.ProjectNode).Frame
+		frame := v.parts.Query.Root.(*plan.ProjectNode).Frame
 		r.ruleRootNames = a.names
 		r.ruleTables = map[uint32]ruleRangeTable{frame: *a.names}
 	}
-	if v != nil && v.frames[1] != nil {
-		for occurrence, leaf := range v.sources {
+	if v != nil && v.parts.Frames[1] != nil {
+		for occurrence, leaf := range v.parts.Sources {
 			if !leaf.SystemAttributeRead {
 				continue
 			}
-			source := viewSourceAt(analyze.ViewFromRoot(v.frames[1]), occurrence)
+			source := viewSourceAt(analyze.ViewFromRoot(v.parts.Frames[1]), occurrence)
 			if source == nil {
 				continue
 			}

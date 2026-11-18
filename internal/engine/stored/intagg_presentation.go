@@ -43,8 +43,8 @@ func currentIntaggEnumerator(read catalog.Read, node plan.UnnestExpr) (*catalog.
 }
 
 func (v *View) IntaggRecipeProcedure(catalog catalog.Read, path analyze.ViewLiteralPath, name string) (*catalog.Procedure, error) {
-	ref, exists := v.routineRefs[path]
-	consumer, _ := catalog.Relation(v.consumer)
+	ref, exists := v.parts.RoutineRefs[path]
+	consumer, _ := catalog.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||
 		ref.Address.SubID != 0 ||
@@ -70,8 +70,8 @@ func (v *View) IntaggRecipeProcedure(catalog catalog.Read, path analyze.ViewLite
 // internal syntax carries the released provider symbol, never a public alias
 // that could be re-resolved after rename or schema movement.
 func (v *View) ProviderRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.Expr) (*catalog.Procedure, error) {
-	ref, exists := v.routineRefs[path]
-	consumer, _ := read.Relation(v.consumer)
+	ref, exists := v.parts.RoutineRefs[path]
+	consumer, _ := read.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||
 		ref.Address.SubID != 0 ||
@@ -135,7 +135,7 @@ func (v *View) ProviderRecipeProcedure(read catalog.Read, path analyze.ViewLiter
 	if !valid {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen provider call shape")
 	}
-	for _, dependency := range v.dependencies {
+	for _, dependency := range v.parts.Dependencies {
 		if dependency.Ref == ref && dependency.Revision != 0 && dependency.Purpose == catalog.DefinitionDependency {
 			return p, nil
 		}

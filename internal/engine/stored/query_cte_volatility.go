@@ -45,8 +45,8 @@ func ViewVolatile(view catalog.Read, root plan.Node) (bool, error) {
 		if volatile, ok := memo[relation.Address()]; ok {
 			return volatile
 		}
-		volatile := analyze.CTEVolatile(ViewOf(relation).query.Root)
-		for _, source := range ViewOf(relation).sources {
+		volatile := analyze.CTEVolatile(ViewOf(relation).parts.Query.Root)
+		for _, source := range ViewOf(relation).parts.Sources {
 			if volatile {
 				break
 			}

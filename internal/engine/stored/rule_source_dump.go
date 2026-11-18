@@ -89,11 +89,11 @@ func ruleValuesFromSQL(ctx context.Context, view catalog.Read, root plan.Node, a
 		return "", fmt.Errorf("stuntgres: missing checked rule VALUES presentation")
 	}
 	presentation := action.presentation
-	query := presentation.syntax
+	query := presentation.parts.Syntax
 	if query == nil {
 		return "", fmt.Errorf("stuntgres: missing rule source syntax")
 	}
-	project := presentation.queries[query]
+	project := presentation.parts.Queries[query]
 	if project == nil {
 		return "", fmt.Errorf("stuntgres: missing rule source frame")
 	}

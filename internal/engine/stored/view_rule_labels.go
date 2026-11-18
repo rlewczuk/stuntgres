@@ -19,9 +19,9 @@ func (v *QueryRenderer) ruleAnchorColumns(s *parser.Select, project *plan.Projec
 		path := analyze.ViewLiteralPath{Query: project.Frame, Clause: analyze.ViewTargetLiteral, Target: target}
 		var names []string
 		if _, star := raw.(parser.StarExpr); star {
-			names = v.composites[path].Names
+			names = v.parts.Composites[path].Names
 			if names == nil {
-				for _, column := range v.stars[path] {
+				for _, column := range v.parts.Stars[path] {
 					name := v.ruleFrozenColumnName(column)
 					if name == "" {
 						return nil, fmt.Errorf("stuntgres: missing frozen recursive star label")
@@ -30,7 +30,7 @@ func (v *QueryRenderer) ruleAnchorColumns(s *parser.Select, project *plan.Projec
 				}
 			}
 		} else if field, expansion := raw.(parser.FieldExpr); expansion && field.Expansion {
-			captured := v.composites[path]
+			captured := v.parts.Composites[path]
 			for _, attribute := range captured.Attributes {
 				for i := 0; i < captured.Base.Type.CompositeLen(); i++ {
 					member := captured.Base.Type.CompositeMember(i)
@@ -67,7 +67,7 @@ func (v *QueryRenderer) ruleAnchorColumns(s *parser.Select, project *plan.Projec
 
 func (v *QueryRenderer) ruleFrozenColumnName(column analyze.ViewColumn) string {
 	if column.RuleSide == 0 {
-		for _, namespace := range v.namespaces {
+		for _, namespace := range v.parts.Namespaces {
 			if namespace.Frame == column.Frame {
 				for _, candidate := range namespace.Columns {
 					if candidate.Slot == column.Slot {
@@ -81,7 +81,7 @@ func (v *QueryRenderer) ruleFrozenColumnName(column analyze.ViewColumn) string {
 	address := column.RuleRef.Address
 	attribute := address.SubID
 	address.SubID = 0
-	for ref, descriptor := range v.references {
+	for ref, descriptor := range v.parts.References {
 		if ref.Address != address {
 			continue
 		}

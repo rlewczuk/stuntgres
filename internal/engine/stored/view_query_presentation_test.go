@@ -45,8 +45,11 @@ func TestRuleCTEOriginalBodyLabels(t *testing.T) {
 			definition := parser.CommonTableExpression{Name: parser.Identifier{Text: "q"}, Columns: []parser.Identifier{{Text: "declared"}}, Query: selection}
 			root := &plan.ProjectNode{Syntax: &parser.Select{With: []parser.CommonTableExpression{definition}}, Frame: 1, Child: &plan.SingletonNode{}}
 			view := &View{
-				query: &plan.Query{Root: root}, queries: map[*parser.Select]*plan.ProjectNode{selection: child},
-				literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{path: literal},
+				parts: ViewParts{
+					Query:    &plan.Query{Root: root},
+					Queries:  map[*parser.Select]*plan.ProjectNode{selection: child},
+					Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{path: literal},
+				},
 			}
 			renderer := NewQueryRenderer(view)
 			policy := Presentation{Deparse: true, Rule: true, HideLabels: true, Indent: 8, Columns: []catalog.Column{{Name: "outer"}}}

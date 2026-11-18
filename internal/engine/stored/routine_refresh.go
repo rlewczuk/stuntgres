@@ -522,23 +522,23 @@ func routineExpressionChanged(view catalog.Read, node expr.Expr, typ func(*sqlty
 }
 
 func routinePresentationChanged(view catalog.Read, presentation *View, typ func(*sqltype.Descriptor) *sqltype.Descriptor) bool {
-	if presentation == nil || presentation.query == nil {
+	if presentation == nil || presentation.parts.Query == nil {
 		return true
 	}
-	if analyze.QueryDescriptorsChanged(presentation.query.Root, typ) || analyze.QueryRoutineDeclarationsChanged(view, presentation.query.Root) {
+	if analyze.QueryDescriptorsChanged(presentation.parts.Query.Root, typ) || analyze.QueryRoutineDeclarationsChanged(view, presentation.parts.Query.Root) {
 		return true
 	}
-	for _, usage := range presentation.routineInputs {
+	for _, usage := range presentation.parts.RoutineInputs {
 		if usage.Type != typ(usage.Type) {
 			return true
 		}
 	}
-	for _, usage := range presentation.castUsages {
+	for _, usage := range presentation.parts.CastUsages {
 		if usage.Type != typ(usage.Type) {
 			return true
 		}
 	}
-	for _, composite := range presentation.composites {
+	for _, composite := range presentation.parts.Composites {
 		if composite.Base.Type != typ(composite.Base.Type) {
 			return true
 		}

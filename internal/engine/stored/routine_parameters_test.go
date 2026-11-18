@@ -296,7 +296,7 @@ func TestSQLRoutineDomainRecipeTypeGeneration(t *testing.T) {
 					t.Fatal(err)
 				}
 				presentation := *action.presentation
-				presentation.routineInputs = definition.Inputs
+				presentation.parts.RoutineInputs = definition.Inputs
 				action.presentation = &presentation
 				program := NewRoutineProgram([]RuleAction{action})
 				literal := action.binding.Query.Root.(*plan.ProjectNode).Expressions[0]
@@ -364,7 +364,7 @@ func TestSQLRoutineDomainRecipeTypeGeneration(t *testing.T) {
 					nextDefinition.Statements = []parser.Statement{replacementAction.Syntax()}
 					current.SQL = &nextDefinition
 					presentation := *replacementAction.presentation
-					presentation.routineInputs = definition.Inputs
+					presentation.parts.RoutineInputs = definition.Inputs
 					replacementAction.presentation = &presentation
 					current.SQLBody = NewRoutineProgram([]RuleAction{replacementAction})
 					current.ObjectRevision++

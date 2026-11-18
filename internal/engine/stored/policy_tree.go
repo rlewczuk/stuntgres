@@ -97,8 +97,8 @@ func PolicyDisplay(ctx context.Context, view catalog.Read, relation *catalog.Rel
 	r.Presentation = presentation
 	r.CurrentNames = true
 	r.Frame = 1
-	source := analyze.ViewFromRoot(r.frames[1])
-	leaf := r.sources[0]
+	source := analyze.ViewFromRoot(r.parts.Frames[1])
+	leaf := r.parts.Sources[0]
 	if relation == nil {
 		relation, _ = view.Relation(leaf.Ref.Address)
 	}
@@ -112,8 +112,8 @@ func PolicyDisplay(ctx context.Context, view catalog.Read, relation *catalog.Rel
 	// range-table reservation inherited by every retained subquery. Install
 	// that context before the ordinary renderer visits the subquery's own
 	// captured SELECT frames; never synthesize a query or rebind its names.
-	root, ok := policy.presentation.query.Root.(*plan.ProjectNode)
-	if !ok || root != r.frames[1] || root.Syntax != nil || analyze.ViewFromRoot(root) != source {
+	root, ok := policy.presentation.parts.Query.Root.(*plan.ProjectNode)
+	if !ok || root != r.parts.Frames[1] || root.Syntax != nil || analyze.ViewFromRoot(root) != source {
 		return "", fmt.Errorf("stuntgres: invalid policy presentation frame")
 	}
 	owner, ok := source.(*plan.SourceNode)

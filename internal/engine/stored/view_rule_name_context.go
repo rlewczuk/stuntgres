@@ -98,7 +98,7 @@ func (v *QueryRenderer) ruleNameFacts(outer bool) *ruleRangeTable {
 	table := v.ruleRootNames
 	if len(v.ruleScopes) != 0 && v.View != nil {
 		frame := v.ruleScopes[len(v.ruleScopes)-1]
-		if frame != v.View.query.Root.(*plan.ProjectNode).Frame {
+		if frame != v.View.parts.Query.Root.(*plan.ProjectNode).Frame {
 			current := v.ruleTables[frame]
 			table = &current
 		}

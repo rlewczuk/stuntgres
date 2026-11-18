@@ -59,7 +59,7 @@ func (p Presentation) sourceRelationName(view catalog.Read, relation *catalog.Re
 func (v *View) SelectSQL(ctx context.Context, catalog catalog.Read, presentation Presentation) (string, error) {
 	renderer := NewQueryRenderer(v)
 	renderer.Presentation = presentation
-	return renderer.SelectQuerySQL(ctx, catalog, v.syntax, v.queries[v.syntax])
+	return renderer.SelectQuerySQL(ctx, catalog, v.parts.Syntax, v.parts.Queries[v.parts.Syntax])
 }
 
 // ViewDefinitionSQL renders relation's stored query as pg_get_viewdef does:
@@ -70,12 +70,12 @@ func ViewDefinitionSQL(ctx context.Context, view catalog.Read, relation *catalog
 	renderer := NewQueryRenderer(definition)
 	renderer.Presentation = presentation
 	renderer.CurrentNames = true
-	return renderer.SelectQuerySQL(ctx, view, definition.syntax, definition.queries[definition.syntax])
+	return renderer.SelectQuerySQL(ctx, view, definition.parts.Syntax, definition.parts.Queries[definition.parts.Syntax])
 }
 
 func (renderer *QueryRenderer) SelectQuerySQL(ctx context.Context, view catalog.Read, s *parser.Select, project *plan.ProjectNode) (string, error) {
 	var columns []catalog.Column
-	if s == renderer.View.syntax {
+	if s == renderer.View.parts.Syntax {
 		columns = renderer.Presentation.Columns
 	}
 	return renderer.selectQueryColumnsSQL(ctx, view, s, project, columns, false)
@@ -95,7 +95,7 @@ func (renderer *QueryRenderer) selectQueryBodyColumnsSQL(
 	previous, previousFrame, previousSimple, previousNamespace := renderer.query, renderer.Frame, renderer.simple, renderer.namespace
 	previousSimpleQualifier := renderer.simpleQualifier
 	renderer.query, renderer.Frame = &plan.Query{Root: project}, project.Frame
-	renderer.namespace = len(renderer.namespaces)
+	renderer.namespace = len(renderer.parts.Namespaces)
 	if frame, ok := renderer.renderFrames[project.Frame]; ok {
 		renderer.namespace = frame.namespace
 	}
@@ -286,8 +286,8 @@ func (renderer *QueryRenderer) selectQueryBodyColumnsSQL(
 	var targets []string
 	for i, expr := range s.Targets {
 		if _, star := expr.(parser.StarExpr); star {
-			for _, column := range v.stars[analyze.ViewLiteralPath{Query: project.Frame, Clause: analyze.ViewTargetLiteral, Target: i}] {
-				owner := v.frames[column.Frame]
+			for _, column := range v.parts.Stars[analyze.ViewLiteralPath{Query: project.Frame, Clause: analyze.ViewTargetLiteral, Target: i}] {
+				owner := v.parts.Frames[column.Frame]
 				if owner == nil {
 					return "", fmt.Errorf("stuntgres: missing frozen star frame")
 				}
@@ -606,10 +606,10 @@ func (renderer *QueryRenderer) selectOutputSQL(ctx context.Context, catalog cata
 	for target, raw := range project.Syntax.Targets {
 		path := analyze.ViewLiteralPath{Query: project.Frame, Clause: analyze.ViewTargetLiteral, Target: target}
 		if _, star := raw.(parser.StarExpr); star {
-			columns := renderer.stars[path]
+			columns := renderer.parts.Stars[path]
 			if slot < len(columns) {
 				column := columns[slot]
-				owner := renderer.frames[column.Frame]
+				owner := renderer.parts.Frames[column.Frame]
 				if owner == nil {
 					return "", fmt.Errorf("stuntgres: missing frozen star frame")
 				}
@@ -681,7 +681,7 @@ func (v *QueryRenderer) ExpressionSQL(ctx context.Context, catalog catalog.Read,
 // Scalar alias names and non-expanding scalar stars retain the same analyzed
 // frame/slot authority as ordinary columns.
 func (v *QueryRenderer) columnSQL(ctx context.Context, catalog catalog.Read, path analyze.ViewLiteralPath) (string, error) {
-	column, ok := v.columns[path]
+	column, ok := v.parts.Columns[path]
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing view column occurrence")
 	}
@@ -697,7 +697,7 @@ func (v *QueryRenderer) columnSQL(ctx context.Context, catalog catalog.Read, pat
 			if err != nil {
 				return "", err
 			}
-			if path.Query == v.View.query.Root.(*plan.ProjectNode).Frame {
+			if path.Query == v.View.parts.Query.Root.(*plan.ProjectNode).Frame {
 				return name, nil
 			}
 			return v.Presentation.identifier(v.RewriteRelation.Name()) + "." + name, nil
@@ -730,13 +730,13 @@ func (v *QueryRenderer) columnSQL(ctx context.Context, catalog catalog.Read, pat
 		}
 		return side + "." + name, nil
 	}
-	owner := v.frames[column.Frame]
+	owner := v.parts.Frames[column.Frame]
 	if owner == nil {
 		return "", fmt.Errorf("stuntgres: missing view column frame")
 	}
 	root := analyze.ViewFromRoot(owner)
 	if v.Presentation.Policy && !v.RewriteInquiry && column.Frame == 1 && path.Query == 1 {
-		leaf := v.sources[0]
+		leaf := v.parts.Sources[0]
 		return (Deparser{Output: v.Presentation.Output}).Attribute(v.PolicyRelation, leaf.Attributes[column.Slot])
 	}
 	if path.Clause == analyze.ViewJoinLiteral && column.Frame == path.Query {
@@ -776,7 +776,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 	}
 	path.Node = *ordinal
 	(*ordinal)++
-	if _, captured := v.routineRefs[path]; captured && !pgrowlocksRecipe(raw) && !pgStatStatementsRecipe(raw) && !tablefuncCrosstabRecipe(raw) {
+	if _, captured := v.parts.RoutineRefs[path]; captured && !pgrowlocksRecipe(raw) && !pgStatStatementsRecipe(raw) && !tablefuncCrosstabRecipe(raw) {
 		switch call := raw.(type) {
 		case parser.FunctionExpr:
 			if !call.StoredSQLRoutine && !call.StoredProviderRoutine {
@@ -790,8 +790,8 @@ func (v *QueryRenderer) ExpressionSQLAt(
 			return "", fmt.Errorf("stuntgres: mismatched frozen routine occurrence")
 		}
 	}
-	if literal, ok := v.literals[path]; ok {
-		_, identity := v.sequenceRefs[raw.SourcePosition().Offset]
+	if literal, ok := v.parts.Literals[path]; ok {
+		_, identity := v.parts.SequenceRefs[raw.SourcePosition().Offset]
 		if v.Presentation.Deparse || literal.ResultUsage().Type.BaseType().ID() != sqltype.Regclass || !identity {
 			if v.Presentation.Deparse {
 				r := Deparser{
@@ -922,7 +922,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 	case parser.LiteralExpr:
 		return f.literalExprSQL(e)
 	case parser.ParameterExpr:
-		if e.Number <= 0 || e.Number > len(v.routineInputs) {
+		if e.Number <= 0 || e.Number > len(v.parts.RoutineInputs) {
 			return "", fmt.Errorf("stuntgres: invalid frozen routine parameter")
 		}
 		if v.Presentation.RoutineDeclaration && e.Number <= len(v.Presentation.RoutineInputNames) {
@@ -932,7 +932,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		}
 		return "$" + strconv.Itoa(e.Number), nil
 	case parser.ColumnExpr:
-		if captured, whole := v.composites[path]; whole {
+		if captured, whole := v.parts.Composites[path]; whole {
 			if captured.Kind != analyze.CompositeWholeRow {
 				return "", fmt.Errorf("stuntgres: invalid frozen scalar whole row")
 			}
@@ -959,7 +959,7 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		if err != nil {
 			return "", err
 		}
-		id, ok := v.collations[path]
+		id, ok := v.parts.Collations[path]
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing analyzed view collation")
 		}
@@ -1052,10 +1052,10 @@ func (v *QueryRenderer) ExpressionSQLAt(
 
 // starExprSQL is the parser.StarExpr case of QueryRenderer.ExpressionSQLAt.
 func (f *expressionSQLFrame) starExprSQL() (string, error) {
-	if _, scalar := f.v.columns[f.path]; scalar {
+	if _, scalar := f.v.parts.Columns[f.path]; scalar {
 		return f.v.columnSQL(f.ctx, f.catalogView, f.path)
 	}
-	captured, ok := f.v.composites[f.path]
+	captured, ok := f.v.parts.Composites[f.path]
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing frozen scalar star")
 	}
@@ -1078,7 +1078,7 @@ func (f *expressionSQLFrame) starExprSQL() (string, error) {
 
 // fieldExprSQL is the parser.FieldExpr case of QueryRenderer.ExpressionSQLAt.
 func (f *expressionSQLFrame) fieldExprSQL(e parser.FieldExpr) (string, error) {
-	captured, ok := f.v.composites[f.path]
+	captured, ok := f.v.parts.Composites[f.path]
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing frozen field interpretation")
 	}
@@ -1136,7 +1136,7 @@ func (f *expressionSQLFrame) subqueryExprSQL(e parser.SubqueryExpr) (string, err
 	}
 	previousPresentation := f.v.Presentation
 	f.v.Presentation = previousPresentation.nestedQueryPresentation(false)
-	query, err := f.v.SelectQuerySQL(f.ctx, f.catalogView, e.Query, f.v.queries[e.Query])
+	query, err := f.v.SelectQuerySQL(f.ctx, f.catalogView, e.Query, f.v.parts.Queries[e.Query])
 	f.v.Presentation = previousPresentation
 	if err != nil {
 		return "", err
@@ -1177,7 +1177,7 @@ func (f *expressionSQLFrame) subqueryExprSQL(e parser.SubqueryExpr) (string, err
 
 // literalExprSQL is the parser.LiteralExpr case of QueryRenderer.ExpressionSQLAt.
 func (f *expressionSQLFrame) literalExprSQL(e parser.LiteralExpr) (string, error) {
-	if ref, ok := f.v.sequenceRefs[e.Value.Pos.Offset]; ok {
+	if ref, ok := f.v.parts.SequenceRefs[e.Value.Pos.Offset]; ok {
 		d, exists := f.catalogView.Relation(ref.Address)
 		if !exists {
 			return "'" + strconv.FormatUint(uint64(ref.Address.ObjectID), 10) + "'", nil
@@ -1205,22 +1205,22 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 		return "", err
 	}
 	if marker, target := f.v.capturedUnknownLiteralCast(f.path); marker != nil {
-		if marker.CastTarget(e) != target || f.v.castUsages[f.path] != target.Usage() {
+		if marker.CastTarget(e) != target || f.v.parts.CastUsages[f.path] != target.Usage() {
 			return "", fmt.Errorf("stuntgres: mismatched frozen unknown cast source")
 		}
 		return text, nil
 	}
 	if rawLiteral, ok := e.Child.(parser.LiteralExpr); ok && (rawLiteral.Value.Kind == parser.NullValue || rawLiteral.Value.Kind == parser.StringValue) {
-		if literal, ok := f.v.literals[literalPath]; ok && literal.UnknownInput != nil && literal.UnknownInput.MatchesCast(e) {
+		if literal, ok := f.v.parts.Literals[literalPath]; ok && literal.UnknownInput != nil && literal.UnknownInput.MatchesCast(e) {
 			if err := literal.UnknownInput.Validate(literal.Usage, literal.Value); err != nil {
 				return "", err
 			}
 			return text, nil
 		}
-		if literal, ok := f.v.literals[literalPath]; ok && sqltype.IsSnapshot(literal.ResultUsage().Type.ID()) {
+		if literal, ok := f.v.parts.Literals[literalPath]; ok && sqltype.IsSnapshot(literal.ResultUsage().Type.ID()) {
 			return text, nil
 		}
-		if literal, ok := f.v.literals[literalPath]; ok &&
+		if literal, ok := f.v.parts.Literals[literalPath]; ok &&
 			(sqltype.IsOperatorAlias(literal.ResultUsage().Type.ID()) ||
 				sqltype.IsRegTS(literal.ResultUsage().Type.ID()) ||
 				sqltype.IsTransactionIdentifier(literal.ResultUsage().Type.ID()) ||
@@ -1234,14 +1234,16 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 			return text, nil
 		}
 	}
-	usage, ok := f.v.castUsages[f.path]
+	usage, ok := f.v.parts.CastUsages[f.path]
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing analyzed view cast usage")
 	}
 	if usage.Type != nil && usage.Type.ID() != sqltype.Unknown && expr.TransparentUnknownTarget(usage.Type) {
 		next := f.path
 		next.Node++
-		if incoming, ok := f.v.castUsages[next]; ok && expr.TransparentUnknownTarget(incoming.Type) && f.v.validCapturedCastUsage(f.catalogView, f.path, usage) {
+		if incoming, ok := f.v.parts.CastUsages[next]; ok &&
+			expr.TransparentUnknownTarget(incoming.Type) &&
+			f.v.validCapturedCastUsage(f.catalogView, f.path, usage) {
 			return text, nil
 		}
 	}
@@ -1255,7 +1257,7 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 	if f.v.Presentation.Deparse {
 		switch e.Child.(type) {
 		case parser.LiteralExpr, parser.TypedLiteralExpr:
-			if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage && !pgLiteralSimple(literal, text) {
+			if literal, captured := f.v.parts.Literals[literalPath]; captured && literal.ResultUsage() == usage && !pgLiteralSimple(literal, text) {
 				// The captured constant already owns this exact annotation.
 				// Keep outer casts and conversions to different usages.
 				return text, nil
@@ -1272,7 +1274,7 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 			usage.Type.BaseType().ID() == sqltype.Circle) {
 		switch e.Child.(type) {
 		case parser.LiteralExpr, parser.TypedLiteralExpr:
-			if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+			if literal, captured := f.v.parts.Literals[literalPath]; captured && literal.ResultUsage() == usage {
 				// Captured geometric literals already own this leaf's annotation,
 				// including a domain's own cast. Preserve all outer casts,
 				// conversions and different domain/typmod usages.
@@ -1300,7 +1302,7 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 			sqltype.IsFTS(usage.Type.ID())) {
 		switch e.Child.(type) {
 		case parser.LiteralExpr, parser.TypedLiteralExpr:
-			if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+			if literal, captured := f.v.parts.Literals[literalPath]; captured && literal.ResultUsage() == usage {
 				// These captured typed datums already own their exact leaf cast.
 				// Elide only this exact leaf annotation, not outer casts,
 				// domain checks, typmod changes or actual conversions.
@@ -1309,7 +1311,7 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 		}
 	}
 	if parent.orderedSetDirect && (usage.Type.IsArray() || usage.Type.IsEnum()) {
-		if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+		if literal, captured := f.v.parts.Literals[literalPath]; captured && literal.ResultUsage() == usage {
 			// Like retained registry-array constants, this captured datum
 			// already renders its exact owning typed annotation. Elide only
 			// that duplicated leaf annotation; outer casts, conversions and
@@ -1320,14 +1322,14 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 	if !f.v.Presentation.Deparse &&
 		(usage.Type.IsArray() || usage.Type.IsDomain()) &&
 		(usage.Type.ContainsRegclass() || usage.Type.ContainsRegrole() || usage.Type.ContainsRegObject()) {
-		if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage {
+		if literal, captured := f.v.parts.Literals[literalPath]; captured && literal.ResultUsage() == usage {
 			// The captured datum already supplies its exact owning typed cast.
 			// Rewrapping it would add another source cast on every replay.
 			return text, nil
 		}
 	}
 	if usage.Type.ContainsACLItem() {
-		if literal, captured := f.v.literals[literalPath]; captured && literal.ResultUsage() == usage &&
+		if literal, captured := f.v.parts.Literals[literalPath]; captured && literal.ResultUsage() == usage &&
 			(f.v.Presentation.Deparse || !literal.Value.IsNull() || usage.Type.IsArray() || usage.Type.IsDomain() || usage.Type.IsComposite()) {
 			// Public typed constants already own their annotation, including
 			// NULL. Replay scalar NULL is untyped and retains its source cast.
@@ -1337,7 +1339,7 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 	if f.v.Presentation.Deparse {
 		r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty, Output: f.v.Presentation.Output}
 		_, simpleColumn := e.Child.(parser.ColumnExpr)
-		literal, capturedLiteral := f.v.literals[literalPath]
+		literal, capturedLiteral := f.v.parts.Literals[literalPath]
 		simpleLiteral := capturedLiteral && pgLiteralSimple(literal, text)
 		_, castChild := e.Child.(parser.CastExpr)
 		nestedCast := castChild || capturedLiteral && !simpleLiteral
@@ -1365,7 +1367,7 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 
 // operatorExprSQL is the parser.OperatorExpr case of QueryRenderer.ExpressionSQLAt.
 func (f *expressionSQLFrame) operatorExprSQL(e parser.OperatorExpr, parent DeparseParent) (string, error) {
-	if ref, selected := f.v.operatorRefs[f.path]; selected {
+	if ref, selected := f.v.parts.OperatorRefs[f.path]; selected {
 		d, ok := f.catalogView.Operator(ref.Address)
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing frozen selected operator")
@@ -1532,7 +1534,7 @@ func (f *expressionSQLFrame) xmlSerializeExprSQL(e parser.XMLSerializeExpr) (str
 	if err != nil {
 		return "", err
 	}
-	usage, ok := f.v.castUsages[f.path]
+	usage, ok := f.v.parts.CastUsages[f.path]
 	if !ok {
 		return "", fmt.Errorf("stuntgres: missing XMLSERIALIZE target usage")
 	}
@@ -1564,7 +1566,7 @@ func (f *expressionSQLFrame) sqlJSONQueryExprSQL(e parser.SQLJSONQueryExpr) (str
 	}
 	declaration := ""
 	if e.Returning != nil {
-		usage, ok := f.v.castUsages[f.path]
+		usage, ok := f.v.parts.CastUsages[f.path]
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing SQL/JSON query returning usage")
 		}
@@ -1593,7 +1595,7 @@ func (f *expressionSQLFrame) sqlJSONExprSQL(e parser.SQLJSONExpr) (string, error
 		parts[i] = text
 	}
 	if e.Query != nil {
-		query, err := f.v.SelectQuerySQL(f.ctx, f.catalogView, e.Query, f.v.queries[e.Query])
+		query, err := f.v.SelectQuerySQL(f.ctx, f.catalogView, e.Query, f.v.parts.Queries[e.Query])
 		if err != nil {
 			return "", err
 		}
@@ -1601,7 +1603,7 @@ func (f *expressionSQLFrame) sqlJSONExprSQL(e parser.SQLJSONExpr) (string, error
 	}
 	declaration := ""
 	if e.Returning != nil {
-		usage, ok := f.v.castUsages[f.path]
+		usage, ok := f.v.parts.CastUsages[f.path]
 		if !ok {
 			return "", fmt.Errorf("stuntgres: missing SQL/JSON returning usage")
 		}
@@ -1749,7 +1751,7 @@ func (f *expressionSQLFrame) aggregateExprSQL(e parser.AggregateExpr) (string, e
 			}
 		}
 		if e.JSON.Returning != nil {
-			usage, ok := f.v.castUsages[f.path]
+			usage, ok := f.v.parts.CastUsages[f.path]
 			if !ok {
 				return "", fmt.Errorf("stuntgres: missing SQL/JSON returning usage")
 			}
@@ -1830,7 +1832,7 @@ func (f *expressionSQLFrame) caseExprSQL(e parser.CaseExpr) (string, error) {
 
 // functionExprSQL is the parser.FunctionExpr case of QueryRenderer.ExpressionSQLAt.
 func (f *expressionSQLFrame) functionExprSQL(e parser.FunctionExpr) (string, error) {
-	if captured, projected := f.v.composites[f.path]; projected {
+	if captured, projected := f.v.parts.Composites[f.path]; projected {
 		if captured.Kind != analyze.CompositeSelection || len(e.Args) != 1 {
 			return "", fmt.Errorf("stuntgres: invalid frozen functional projection")
 		}
@@ -1881,10 +1883,10 @@ func (f *expressionSQLFrame) functionExprSQL(e parser.FunctionExpr) (string, err
 	if e.Syntax == parser.SimilarEscapeFunctionSyntax {
 		return f.similarEscapeSQL(e)
 	}
-	if f.v.similarSubstrings[f.path] {
+	if f.v.parts.SimilarSubstrings[f.path] {
 		return f.similarSubstringSQL(e, name)
 	}
-	if f.v.posixSubstrings[f.path] {
+	if f.v.parts.PosixSubstrings[f.path] {
 		return f.posixSubstringSQL(e, name)
 	}
 	if name == "overlaps" {
@@ -1982,7 +1984,7 @@ func (f *expressionSQLFrame) functionExprSQL(e parser.FunctionExpr) (string, err
 			return "", err
 		}
 		if f.v.Presentation.Deparse {
-			if usage, ok := f.v.castUsages[f.path]; ok {
+			if usage, ok := f.v.parts.CastUsages[f.path]; ok {
 				r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty}
 				simple := false
 				switch e.Args[0].(type) {
@@ -2395,7 +2397,7 @@ func (f *expressionSQLFrame) selectedOperand(index int, expr parser.Expr, parent
 	}
 	key := f.path
 	key.Argument = index + 1
-	usage, captured := f.v.castUsages[key]
+	usage, captured := f.v.parts.CastUsages[key]
 	if !captured {
 		return text, nil
 	}
@@ -2403,7 +2405,7 @@ func (f *expressionSQLFrame) selectedOperand(index int, expr parser.Expr, parent
 		// Replayed selected arguments already carry this formal annotation.
 		// Preserve different usages and conversions, but do not nest the same
 		// transport cast on every Dump/Restore cycle.
-		if written, captured := f.v.castUsages[argumentPath]; captured && written == usage {
+		if written, captured := f.v.parts.CastUsages[argumentPath]; captured && written == usage {
 			return text, nil
 		}
 	}
@@ -2517,7 +2519,7 @@ func (v *QueryRenderer) quantifiedFieldsSQL(ctx context.Context, catalog catalog
 	for i, text := range fields {
 		key := path
 		key.Argument = i + 1
-		usage, captured := v.castUsages[key]
+		usage, captured := v.parts.CastUsages[key]
 		if !captured {
 			continue
 		}

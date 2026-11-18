@@ -34,7 +34,14 @@ func routineCaptureFixture(t *testing.T) (catalog.Read, *catalog.Relation, *sqlt
 		t.Fatal("missing builtin fixture types")
 	}
 	ns := &catalog.Namespace{ObjectAddress: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: 900}, ObjectName: "capture", ObjectRevision: 1}
-	relation := &catalog.Relation{ObjectAddress: ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 901}, ObjectNamespace: ns.Address(), ObjectName: "target", ObjectRevision: 1, Columns: []catalog.Column{{Name: "v", Usage: integer.Usage()}}, Attributes: []int32{1}}
+	relation := &catalog.Relation{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 901},
+		ObjectNamespace: ns.Address(),
+		ObjectName:      "target",
+		ObjectRevision:  1,
+		Columns:         []catalog.Column{{Name: "v", Usage: integer.Usage()}},
+		Attributes:      []int32{1},
+	}
 	state.SetDescriptor(ns.Address(), ns)
 	state.SetDescriptor(relation.Address(), relation)
 	return catalog.NewRead(&catalog.Owner{Domain: new(ids.Domain), Principals: new(authorization.Domain)}, state), relation, integer, boolean
@@ -53,9 +60,23 @@ func routineValueAction(t *testing.T, typ *sqltype.Descriptor, number int64) Rul
 	raw := parser.LiteralExpr{Value: parser.Value{Kind: parser.IntegerValue, Integer: number}}
 	syntax := &parser.Select{Targets: []parser.Expr{raw}}
 	literal := plan.LiteralExpr{Info: expr.Info{Usage: typ.Usage()}, Value: value}
-	root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: typ.Usage()}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{literal}, Syntax: syntax, Frame: 1}
+	root := &plan.ProjectNode{
+		QuerySchema: plan.QuerySchema{{Name: "v", Usage: typ.Usage()}},
+		Child:       &plan.SingletonNode{},
+		Expressions: []expr.Expr{literal},
+		Syntax:      syntax,
+		Frame:       1,
+	}
 	query := &plan.Query{Root: root}
-	presentation := NewView(ViewParts{Query: query, Syntax: syntax, Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal}})
+	presentation := NewView(
+		ViewParts{
+			Query:    query,
+			Syntax:   syntax,
+			Frames:   map[uint32]*plan.ProjectNode{1: root},
+			Queries:  map[*parser.Select]*plan.ProjectNode{syntax: root},
+			Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 1, Clause: analyze.ViewTargetLiteral}: literal},
+		},
+	)
 	return NewRuleAction(RuleActionParts{Syntax: syntax, Binding: analyze.Binding{Query: query}, Presentation: presentation})
 }
 
@@ -66,9 +87,15 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 		replaced bool
 	}{
 		{"missing-presentation", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) { p.actions[0].presentation = nil }, false},
-		{"missing-literal", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) { p.actions[0].presentation.literals = nil }, false},
+		{"missing-literal", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) {
+			p.actions[0].presentation.parts.Literals = nil
+		}, false},
 		{"extra-literal", func(_ catalog.Read, p *RoutineProgram, _ *catalog.Relation) {
-			p.actions[0].presentation.literals[analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral, Node: 99}] = p.actions[0].presentation.literals[analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral}]
+			p.actions[0].presentation.parts.Literals[analyze.ViewLiteralPath{
+				Query:  1,
+				Clause: analyze.ViewTargetLiteral,
+				Node:   99,
+			}] = p.actions[0].presentation.parts.Literals[analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral}]
 		}, false},
 		{"foreign-domain", func(read catalog.Read, p *RoutineProgram, relation *catalog.Relation) {
 			p.actionDependencies[0] = []catalog.ExpressionDependency{{Ref: new(ids.Domain).Ref(read.Epoch(), relation.Address())}}
@@ -146,7 +173,28 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 			}
 		}
 	})
-	for _, kind := range []string{"valid", "scan-alias", "definition-alias", "absent-mutation", "opaque-mutation", "missing-returning", "scan-width", "scan-usage", "output-width", "output-usage", "returning-usage", "unsupported-statement", "inconsistent-statement", "missing-modifier", "extra-modifier", "swapped-modifier", "wrong-association", "orphan-scan", "recursive-mutation", "query-mutation"} {
+	for _, kind := range []string{
+		"valid",
+		"scan-alias",
+		"definition-alias",
+		"absent-mutation",
+		"opaque-mutation",
+		"missing-returning",
+		"scan-width",
+		"scan-usage",
+		"output-width",
+		"output-usage",
+		"returning-usage",
+		"unsupported-statement",
+		"inconsistent-statement",
+		"missing-modifier",
+		"extra-modifier",
+		"swapped-modifier",
+		"wrong-association",
+		"orphan-scan",
+		"recursive-mutation",
+		"query-mutation",
+	} {
 		t.Run("mutation-scan/"+kind, func(t *testing.T) {
 			read, p, scan, definition, modifier, boolean := routineMutationCaptureFixture(t)
 			if err := p.Validate(read); err != nil {
@@ -205,7 +253,7 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 				p.actions[0].modifierPresentations[other] = modifier.With(func(parts *ViewParts) { parts.ActionSyntax = other })
 				p.actions[0].modifierPresentations[definition.Statement], p.actions[0].modifierPresentations[other] = p.actions[0].modifierPresentations[other], modifier
 			case "wrong-association":
-				modifier.actionSyntax = &parser.Update{}
+				modifier.parts.ActionSyntax = &parser.Update{}
 			case "orphan-scan":
 				copy := *definition
 				copy.Statement = &parser.Update{}
@@ -231,7 +279,7 @@ func TestRoutineProgramCaptureValidation(t *testing.T) {
 func TestRoutineActionValidationBoundary(t *testing.T) {
 	read, _, integer, _ := routineCaptureFixture(t)
 	valid, invalid := routineLiteralAction(t, integer), routineLiteralAction(t, integer)
-	invalid.presentation.literals = nil
+	invalid.presentation.parts.Literals = nil
 	for _, actions := range [][]RuleAction{{valid, invalid}, {invalid, valid}} {
 		p := NewRoutineProgram(actions)
 		for i, action := range actions {
@@ -262,32 +310,93 @@ func TestRoutineActionValidationBoundary(t *testing.T) {
 func routineMergeCaptureFixture(t *testing.T) (catalog.Read, *RoutineProgram, *catalog.Procedure) {
 	t.Helper()
 	read, relation, integer, boolean := routineCaptureFixture(t)
-	callee := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 902}, ObjectNamespace: relation.Namespace(), ObjectRevision: 1, ObjectName: "dormant", RoutineKind: catalog.FunctionRoutine, Result: ids.OID(integer.ID()), Volatility: expr.Volatile, Parallel: 'u', Cost: 100, SQL: &proc.Definition{Result: integer.Usage(), Source: "SELECT 1"}}
+	callee := &catalog.Procedure{
+		ObjectAddress:   ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 902},
+		ObjectNamespace: relation.Namespace(),
+		ObjectRevision:  1,
+		ObjectName:      "dormant",
+		RoutineKind:     catalog.FunctionRoutine,
+		Result:          ids.OID(integer.ID()),
+		Volatility:      expr.Volatile,
+		Parallel:        'u',
+		Cost:            100,
+		SQL:             &proc.Definition{Result: integer.Usage(), Source: "SELECT 1"},
+	}
 	callee.Owner = read.CatalogOwner().Principals.Principal(10)
 	read.State().SetDescriptor(callee.Address(), callee)
 	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), callee.Address())
-	call := plan.SQLRoutineExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: callee, Property: expr.Properties{Volatility: expr.Volatile}}, Ref: ref, Procedure: callee}
+	call := plan.SQLRoutineExpr{
+		Info:      expr.Info{Usage: integer.Usage(), RoutineReference: callee, Property: expr.Properties{Volatility: expr.Volatile}},
+		Ref:       ref,
+		Procedure: callee,
+	}
 	call.Signature = proc.InvocationSignature{Inputs: callee.SQL.Inputs, Result: integer.Usage()}
 	condition := plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}
 	syntax := &parser.Merge{Arms: []parser.MergeArm{{Match: parser.MergeMatched, Action: parser.MergeUpdateAction}}}
-	binding := analyze.Binding{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Relation: relation, Dependencies: []catalog.ExpressionDependency{{Ref: ref, Revision: 1}}, Merge: &analyze.MergeBinding{Source: &plan.SingletonNode{}, On: condition, Arms: []analyze.MergeArm{{Match: parser.MergeMatched, Action: parser.MergeUpdateAction, Condition: condition, Input: analyze.Binding{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()), Relation: relation, Targets: []int{0}, Update: &analyze.UpdateBinding{Assignments: []expr.Expr{call}}}}}}}
+	binding := analyze.Binding{
+		Ref:          read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()),
+		Relation:     relation,
+		Dependencies: []catalog.ExpressionDependency{{Ref: ref, Revision: 1}},
+		Merge: &analyze.MergeBinding{
+			Source: &plan.SingletonNode{},
+			On:     condition,
+			Arms: []analyze.MergeArm{
+				{
+					Match:     parser.MergeMatched,
+					Action:    parser.MergeUpdateAction,
+					Condition: condition,
+					Input: analyze.Binding{
+						Ref:      read.CatalogOwner().Domain.Ref(read.Epoch(), relation.Address()),
+						Relation: relation,
+						Targets:  []int{0},
+						Update:   &analyze.UpdateBinding{Assignments: []expr.Expr{call}},
+					},
+				},
+			},
+		},
+	}
 	// The synthetic presentation owns the false predicate and the selected call
 	// in the unreachable UPDATE action, just like FreezeRoutineAction.
 	querySyntax := &parser.Select{}
-	root := &plan.ProjectNode{Child: &plan.SingletonNode{QuerySchema: relation.Columns}, Expressions: []expr.Expr{condition, condition, call}, Syntax: querySyntax, Frame: 1}
-	presentation := NewView(ViewParts{Query: &plan.Query{Root: root}, Syntax: querySyntax, Dependencies: binding.Dependencies, Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{querySyntax: root}})
+	root := &plan.ProjectNode{
+		Child:       &plan.SingletonNode{QuerySchema: relation.Columns},
+		Expressions: []expr.Expr{condition, condition, call},
+		Syntax:      querySyntax,
+		Frame:       1,
+	}
+	presentation := NewView(
+		ViewParts{
+			Query:        &plan.Query{Root: root},
+			Syntax:       querySyntax,
+			Dependencies: binding.Dependencies,
+			Frames:       map[uint32]*plan.ProjectNode{1: root},
+			Queries:      map[*parser.Select]*plan.ProjectNode{querySyntax: root},
+		},
+	)
 	return read, NewRoutineProgram([]RuleAction{NewRuleAction(RuleActionParts{Syntax: syntax, Binding: binding, Presentation: presentation})}), callee
 }
 
 func TestRoutineMergeCaptureValidation(t *testing.T) {
-	for _, kind := range []string{"missing-arm", "extra-arm", "wrong-arm", "missing-call", "foreign-call", "stale-call-epoch", "stale-callee", "missing-callee", "missing-scalar", "extra-scalar", "extra-capture"} {
+	for _, kind := range []string{
+		"missing-arm",
+		"extra-arm",
+		"wrong-arm",
+		"missing-call",
+		"foreign-call",
+		"stale-call-epoch",
+		"stale-callee",
+		"missing-callee",
+		"missing-scalar",
+		"extra-scalar",
+		"extra-capture",
+	} {
 		t.Run(kind, func(t *testing.T) {
 			read, p, callee := routineMergeCaptureFixture(t)
 			if err := p.Validate(read); err != nil {
 				t.Fatal("valid unreachable-arm control", err)
 			}
 			action := &p.actions[0]
-			root := action.presentation.query.Root.(*plan.ProjectNode)
+			root := action.presentation.parts.Query.Root.(*plan.ProjectNode)
 			call := root.Expressions[2].(plan.SQLRoutineExpr)
 			switch kind {
 			case "missing-arm":
@@ -315,7 +424,7 @@ func TestRoutineMergeCaptureValidation(t *testing.T) {
 			case "extra-scalar":
 				root.Expressions = append(root.Expressions, call)
 			case "extra-capture":
-				action.presentation.routineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{{Query: 1, Clause: analyze.ViewTargetLiteral, Node: 99}: call.Ref}
+				action.presentation.parts.RoutineRefs = map[analyze.ViewLiteralPath]ids.ObjectRef{{Query: 1, Clause: analyze.ViewTargetLiteral, Node: 99}: call.Ref}
 			}
 			if len(root.Expressions) > 2 {
 				root.Expressions[2] = call
@@ -343,7 +452,10 @@ func TestRoutineMergeCaptureValidation(t *testing.T) {
 		}
 		next := rebound.(*RoutineProgram)
 		call := next.Action(0).Binding().Merge.Arms[0].Input.Update.Assignments[0].(plan.SQLRoutineExpr)
-		if call.Ref.Address != copy.Address() || call.Procedure.Address() != copy.Address() || call.Procedure.SQL != callee.SQL || call.Procedure.Revision() != callee.Revision() {
+		if call.Ref.Address != copy.Address() ||
+			call.Procedure.Address() != copy.Address() ||
+			call.Procedure.SQL != callee.SQL ||
+			call.Procedure.Revision() != callee.Revision() {
 			t.Fatal("unexecuted-arm selected callee not remapped", call.Ref)
 		}
 		original := p.Action(0).Binding().Merge.Arms[0].Input.Update.Assignments[0].(plan.SQLRoutineExpr)
@@ -361,7 +473,7 @@ func routineMutationCaptureFixture(t *testing.T) (catalog.Read, *RoutineProgram,
 	t.Helper()
 	read, relation, integer, boolean := routineCaptureFixture(t)
 	action := routineLiteralAction(t, integer)
-	project := action.presentation.query.Root.(*plan.ProjectNode)
+	project := action.presentation.parts.Query.Root.(*plan.ProjectNode)
 	literal := project.Expressions[0]
 	statement := &parser.Update{}
 	mutation := &analyze.Binding{
@@ -373,11 +485,16 @@ func routineMutationCaptureFixture(t *testing.T) (catalog.Read, *RoutineProgram,
 	table := &parser.TableReference{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "m"}}}}
 	scan := &plan.DerivedNode{QuerySchema: relation.Columns, CTE: definition, Table: table, Ordinal: -1, ScanFrame: 2}
 	project.Child, project.Frame, project.Syntax.From = scan, 2, table
-	action.presentation.frames = map[uint32]*plan.ProjectNode{2: project}
-	action.presentation.literals = map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 2, Clause: analyze.ViewTargetLiteral}: literal.(plan.LiteralExpr)}
+	action.presentation.parts.Frames = map[uint32]*plan.ProjectNode{2: project}
+	action.presentation.parts.Literals = map[analyze.ViewLiteralPath]plan.LiteralExpr{{Query: 2, Clause: analyze.ViewTargetLiteral}: literal.(plan.LiteralExpr)}
 	action.binding.CTEs = []*plan.CTEDefinition{definition}
 	syntax := &parser.Select{}
-	modifierRoot := &plan.ProjectNode{Child: &plan.SingletonNode{QuerySchema: relation.Columns}, Expressions: []expr.Expr{literal, literal}, Syntax: syntax, Frame: 1}
+	modifierRoot := &plan.ProjectNode{
+		Child:       &plan.SingletonNode{QuerySchema: relation.Columns},
+		Expressions: []expr.Expr{literal, literal},
+		Syntax:      syntax,
+		Frame:       1,
+	}
 	modifier := NewView(ViewParts{
 		Query: &plan.Query{Root: modifierRoot}, Syntax: syntax, ActionSyntax: statement, MutationFrame: true,
 		Frames: map[uint32]*plan.ProjectNode{1: modifierRoot}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: modifierRoot},

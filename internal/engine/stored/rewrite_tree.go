@@ -187,10 +187,10 @@ func (t RewriteActionCarrier) StructuralOutput(ctx context.Context) (string, err
 	var out strings.Builder
 	out.WriteString("{RewriteActions")
 	if t.view != nil {
-		if err := parser.AppendStructuralSyntax(ctx, &out, t.view.syntax); err != nil {
+		if err := parser.AppendStructuralSyntax(ctx, &out, t.view.parts.Syntax); err != nil {
 			return "", err
 		}
-		if err := plan.AppendQueryTree(ctx, &out, t.view.query.Root); err != nil {
+		if err := plan.AppendQueryTree(ctx, &out, t.view.parts.Query.Root); err != nil {
 			return "", err
 		}
 	} else if t.rule != nil {
@@ -443,10 +443,10 @@ func RewriteQualDisplay(ctx context.Context, t RewriteQualCarrier, renderer Depa
 		return "", false, err
 	}
 	presentation := t.rule.conditionPresentation
-	if presentation == nil || presentation.query == nil || presentation.syntax == nil || len(presentation.syntax.Targets) != 1 {
+	if presentation == nil || presentation.parts.Query == nil || presentation.parts.Syntax == nil || len(presentation.parts.Syntax.Targets) != 1 {
 		return "", false, fmt.Errorf("stuntgres: missing rewrite qualification presentation")
 	}
-	root, ok := presentation.query.Root.(*plan.ProjectNode)
+	root, ok := presentation.parts.Query.Root.(*plan.ProjectNode)
 	if !ok || root == nil {
 		return "", false, fmt.Errorf("stuntgres: invalid rewrite qualification frame")
 	}
@@ -471,6 +471,6 @@ func RewriteQualDisplay(ctx context.Context, t RewriteQualCarrier, renderer Depa
 	}
 	r.ruleTables = map[uint32]ruleRangeTable{root.Frame: names}
 	r.ruleRootNames = &names
-	text, err := r.ExpressionSQL(ctx, renderer.Catalog, presentation.syntax.Targets[0], analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
+	text, err := r.ExpressionSQL(ctx, renderer.Catalog, presentation.parts.Syntax.Targets[0], analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 	return strings.TrimSpace(text), false, err
 }

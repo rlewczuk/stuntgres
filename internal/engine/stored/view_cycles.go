@@ -53,8 +53,8 @@ func ValidateViewReadGraph(view catalog.Read, leaves []exec.Leaf, restricted set
 			return sqlstate.New("42P17", fmt.Sprintf(`infinite recursion detected in rules for relation "%s"`, d.Name()))
 		}
 		active[d.Address()] = true
-		visibilityDemand = visibilityDemand || ViewOf(d).query.VisibilitySnapshot
-		for _, leaf := range ViewOf(d).sources {
+		visibilityDemand = visibilityDemand || ViewOf(d).parts.Query.VisibilitySnapshot
+		for _, leaf := range ViewOf(d).parts.Sources {
 			if leaf.AnalysisOnly {
 				continue
 			}

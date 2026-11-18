@@ -25,7 +25,7 @@ func (v *View) xmlSourceOccurrenceAt(path analyze.ViewLiteralPath, raw parser.Ex
 		if !ok || cast.FrozenMethod != "" {
 			return false
 		}
-		if usage, captured := v.castUsages[path]; !captured || usage != bound.ResultUsage() {
+		if usage, captured := v.parts.CastUsages[path]; !captured || usage != bound.ResultUsage() {
 			return false
 		}
 		raw = cast.Child
@@ -128,7 +128,7 @@ func (v *View) capturedXML(path analyze.ViewLiteralPath, raw parser.Expr) (xmlCa
 		walk(left)
 		walk(right)
 	}
-	walk(v.frames[path.Query])
+	walk(v.parts.Frames[path.Query])
 	if failure != nil {
 		return xmlCapture{}, failure
 	}

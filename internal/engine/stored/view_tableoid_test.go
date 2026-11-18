@@ -46,14 +46,14 @@ func TestStoredTableOIDCaptureValidation(t *testing.T) {
 				t.Fatal("valid tableoid capture", err)
 			}
 			v := p.actions[0].presentation
-			c := v.columns[path]
+			c := v.parts.Columns[path]
 			switch kind {
 			case "missing":
-				delete(v.columns, path)
+				delete(v.parts.Columns, path)
 			case "extra":
 				extra := path
 				extra.Node = 99
-				v.columns[extra] = c
+				v.parts.Columns[extra] = c
 			case "mode":
 				c.SystemAttribute = 0
 			case "scope":
@@ -69,14 +69,14 @@ func TestStoredTableOIDCaptureValidation(t *testing.T) {
 			case "stale":
 				c.Owner = read.Domain().Ref(c.Owner.Epoch+1, c.Owner.Address)
 			case "admission":
-				v.sources[0].SystemAttributeRead = false
+				v.parts.Sources[0].SystemAttributeRead = false
 			case "missing-system-demand":
-				v.sources[0].SystemColumns = nil
+				v.parts.Sources[0].SystemColumns = nil
 			case "wrong-system-demand":
-				v.sources[0].SystemColumns = []int32{-2}
+				v.parts.Sources[0].SystemColumns = []int32{-2}
 			}
 			if kind != "missing" && kind != "extra" {
-				v.columns[path] = c
+				v.parts.Columns[path] = c
 			}
 			if err := p.Validate(read); err == nil {
 				t.Fatal("corrupt capture published")
@@ -159,7 +159,7 @@ func TestStoredTableOIDRemap(t *testing.T) {
 			}
 			mapped := next.(*RoutineProgram).actions[0]
 			n := mapped.binding.Query.Root.(*plan.ProjectNode).Expressions[0].(plan.SystemAttributeExpr)
-			capture := mapped.presentation.columns[path]
+			capture := mapped.presentation.parts.Columns[path]
 			if n.Owner.Address != b || capture.Owner != n.Owner || n.Frame != 1 || n.QueryOccurrence != 1 || capture.Occurrence != 1 {
 				t.Fatal("reference remapped more than once or coordinates lost", n, capture)
 			}

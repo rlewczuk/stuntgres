@@ -5,47 +5,16 @@ import (
 	"strings"
 
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
-	"stuntgres/internal/sqltype"
 )
 
 // A definition owns an immutable analyzed query and its creation-time source layout.
 // Runtime source opening uses identities, never the retained deparser syntax.
 type View struct {
-	query              *plan.Query
-	syntax             *parser.Select
-	actionSyntax       parser.Statement // Exact owning routine command, not its synthetic SELECT.
-	expressionSyntax   parser.Expr      // Lexical outer frame for a frozen Boolean definition.
-	mutationFrame      bool             // Synthetic frame 1 includes a mutation target row.
-	sources            []ViewLeaf
-	dependencies       []catalog.ExpressionDependency
-	sequenceRefs       map[int]ids.ObjectRef
-	literals           map[analyze.ViewLiteralPath]plan.LiteralExpr
-	castUsages         map[analyze.ViewLiteralPath]sqltype.Usage
-	routineInputs      []sqltype.Usage // Non-nil only for a routine command presentation.
-	routineRefs        map[analyze.ViewLiteralPath]ids.ObjectRef
-	operatorRefs       map[analyze.ViewLiteralPath]ids.ObjectRef
-	composites         map[analyze.ViewLiteralPath]analyze.TypeOccurrence
-	similarSubstrings  map[analyze.ViewLiteralPath]bool
-	posixSubstrings    map[analyze.ViewLiteralPath]bool
-	columns            map[analyze.ViewLiteralPath]analyze.ViewColumn
-	stars              map[analyze.ViewLiteralPath][]analyze.ViewColumn
-	frames             map[uint32]*plan.ProjectNode
-	queries            map[*parser.Select]*plan.ProjectNode
-	namespaces         []analyze.ViewNamespace
-	barrier, invoker   bool
-	checkOption        CheckMode
-	options            []string // Immutable ordered installed name=value facts, including explicit false.
-	rule               ids.OID
-	consumer           ids.ObjectAddress
-	temporary          ids.SessionToken
-	references         map[ids.ObjectRef]catalog.Descriptor
-	collations         map[analyze.ViewLiteralPath]uint32
-	definitionRevision ids.DefinitionRevision // frozen defining revision, not later relation renames
+	parts ViewParts
 }
 
 // Stored leaves contain identities and frozen layout, never live storage or
@@ -69,7 +38,7 @@ func (v *View) fromRoot(project *plan.ProjectNode) (plan.Node, error) {
 		return nil, fmt.Errorf("stuntgres: missing stored source frame")
 	}
 	root := analyze.ViewFromRoot(project)
-	if !v.mutationFrame || project.Frame != 1 || project.Syntax.From == nil {
+	if !v.parts.MutationFrame || project.Frame != 1 || project.Syntax.From == nil {
 		return root, nil
 	}
 	join, ok := root.(*plan.JoinNode)
@@ -160,16 +129,16 @@ func (v *View) validateNamespaces() error {
 			countFrom(n.Right)
 		}
 	}
-	for _, project := range v.frames {
+	for _, project := range v.parts.Frames {
 		if project.Syntax != nil {
 			countFrom(project.Syntax.From)
 		}
 	}
-	if expected != len(v.namespaces) {
+	if expected != len(v.parts.Namespaces) {
 		return fmt.Errorf("stuntgres: invalid view namespace count")
 	}
-	for _, ns := range v.namespaces {
-		project := v.frames[ns.Frame]
+	for _, ns := range v.parts.Namespaces {
+		project := v.parts.Frames[ns.Frame]
 		if project == nil {
 			return fmt.Errorf("stuntgres: missing view namespace frame")
 		}
@@ -186,11 +155,11 @@ func (v *View) validateNamespaces() error {
 					return fmt.Errorf("stuntgres: invalid view namespace slot")
 				}
 				if column.Leaf >= 0 {
-					if column.Leaf >= len(v.sources) {
+					if column.Leaf >= len(v.parts.Sources) {
 						return fmt.Errorf("stuntgres: invalid view namespace occurrence")
 					}
 					found := false
-					for _, attribute := range v.sources[column.Leaf].Attributes {
+					for _, attribute := range v.parts.Sources[column.Leaf].Attributes {
 						found = found || attribute == column.Attribute
 					}
 					if !found {
@@ -223,7 +192,7 @@ func (v *View) validateNamespaces() error {
 }
 
 func (v *View) namespaceRoot(ns analyze.ViewNamespace) plan.Node {
-	project := v.frames[ns.Frame]
+	project := v.parts.Frames[ns.Frame]
 	if project == nil {
 		return nil
 	}
@@ -243,7 +212,7 @@ func (v *View) namespaceRoot(ns analyze.ViewNamespace) plan.Node {
 		if ns.Ordinal < 0 {
 			return ViewCTEOrdinal(from, ns.Ordinal)
 		}
-		if child := v.frames[uint32(ns.Ordinal)]; child != nil {
+		if child := v.parts.Frames[uint32(ns.Ordinal)]; child != nil {
 			return viewDerivedAt(from, child.Syntax)
 		}
 	}

@@ -30,15 +30,15 @@ func ViewPayload(v *View) catalog.ViewPayload {
 type ViewParts struct {
 	Query              *plan.Query
 	Syntax             *parser.Select
-	ActionSyntax       parser.Statement
-	ExpressionSyntax   parser.Expr
-	MutationFrame      bool
+	ActionSyntax       parser.Statement // Exact owning routine command, not its synthetic SELECT.
+	ExpressionSyntax   parser.Expr      // Lexical outer frame for a frozen Boolean definition.
+	MutationFrame      bool             // Synthetic frame 1 includes a mutation target row.
 	Sources            []ViewLeaf
 	Dependencies       []catalog.ExpressionDependency
 	SequenceRefs       map[int]ids.ObjectRef
 	Literals           map[analyze.ViewLiteralPath]plan.LiteralExpr
 	CastUsages         map[analyze.ViewLiteralPath]sqltype.Usage
-	RoutineInputs      []sqltype.Usage
+	RoutineInputs      []sqltype.Usage // Non-nil only for a routine command presentation.
 	RoutineRefs        map[analyze.ViewLiteralPath]ids.ObjectRef
 	OperatorRefs       map[analyze.ViewLiteralPath]ids.ObjectRef
 	Composites         map[analyze.ViewLiteralPath]analyze.TypeOccurrence
@@ -52,87 +52,23 @@ type ViewParts struct {
 	Barrier            bool
 	Invoker            bool
 	CheckOption        CheckMode
-	Options            []string
+	Options            []string // Immutable ordered installed name=value facts, including explicit false.
 	Rule               ids.OID
 	Consumer           ids.ObjectAddress
 	Temporary          ids.SessionToken
 	References         map[ids.ObjectRef]catalog.Descriptor
 	Collations         map[analyze.ViewLiteralPath]uint32
-	DefinitionRevision ids.DefinitionRevision
+	DefinitionRevision ids.DefinitionRevision // frozen defining revision, not later relation renames
 }
 
 // NewView builds a definition from p.
 func NewView(p ViewParts) *View {
-	return &View{
-		query:              p.Query,
-		syntax:             p.Syntax,
-		actionSyntax:       p.ActionSyntax,
-		expressionSyntax:   p.ExpressionSyntax,
-		mutationFrame:      p.MutationFrame,
-		sources:            p.Sources,
-		dependencies:       p.Dependencies,
-		sequenceRefs:       p.SequenceRefs,
-		literals:           p.Literals,
-		castUsages:         p.CastUsages,
-		routineInputs:      p.RoutineInputs,
-		routineRefs:        p.RoutineRefs,
-		operatorRefs:       p.OperatorRefs,
-		composites:         p.Composites,
-		similarSubstrings:  p.SimilarSubstrings,
-		posixSubstrings:    p.PosixSubstrings,
-		columns:            p.Columns,
-		stars:              p.Stars,
-		frames:             p.Frames,
-		queries:            p.Queries,
-		namespaces:         p.Namespaces,
-		barrier:            p.Barrier,
-		invoker:            p.Invoker,
-		checkOption:        p.CheckOption,
-		options:            p.Options,
-		rule:               p.Rule,
-		consumer:           p.Consumer,
-		temporary:          p.Temporary,
-		references:         p.References,
-		collations:         p.Collations,
-		definitionRevision: p.DefinitionRevision,
-	}
+	return &View{parts: p}
 }
 
 // Parts returns v's fields; the definition itself is not changed.
 func (v *View) Parts() ViewParts {
-	return ViewParts{
-		Query:              v.query,
-		Syntax:             v.syntax,
-		ActionSyntax:       v.actionSyntax,
-		ExpressionSyntax:   v.expressionSyntax,
-		MutationFrame:      v.mutationFrame,
-		Sources:            v.sources,
-		Dependencies:       v.dependencies,
-		SequenceRefs:       v.sequenceRefs,
-		Literals:           v.literals,
-		CastUsages:         v.castUsages,
-		RoutineInputs:      v.routineInputs,
-		RoutineRefs:        v.routineRefs,
-		OperatorRefs:       v.operatorRefs,
-		Composites:         v.composites,
-		SimilarSubstrings:  v.similarSubstrings,
-		PosixSubstrings:    v.posixSubstrings,
-		Columns:            v.columns,
-		Stars:              v.stars,
-		Frames:             v.frames,
-		Queries:            v.queries,
-		Namespaces:         v.namespaces,
-		Barrier:            v.barrier,
-		Invoker:            v.invoker,
-		CheckOption:        v.checkOption,
-		Options:            v.options,
-		Rule:               v.rule,
-		Consumer:           v.consumer,
-		Temporary:          v.temporary,
-		References:         v.references,
-		Collations:         v.collations,
-		DefinitionRevision: v.definitionRevision,
-	}
+	return v.parts
 }
 
 // With returns a new definition: v's parts after edit. It never changes v,
@@ -149,80 +85,80 @@ func (v *View) RuleOID() ids.OID {
 	if v == nil {
 		return 0
 	}
-	return v.rule
+	return v.parts.Rule
 }
 
 // The accessors below read a frozen definition for code outside the stored
 // presentation. Results share the published payload; callers never mutate them.
 
 // Sources returns the stored source leaves in SQL occurrence order.
-func (v *View) Sources() []ViewLeaf { return v.sources }
+func (v *View) Sources() []ViewLeaf { return v.parts.Sources }
 
 // Dependencies returns the frozen expression dependencies.
-func (v *View) Dependencies() []catalog.ExpressionDependency { return v.dependencies }
+func (v *View) Dependencies() []catalog.ExpressionDependency { return v.parts.Dependencies }
 
 // Invoker reports whether the view runs with the invoker's permissions.
-func (v *View) Invoker() bool { return v.invoker }
+func (v *View) Invoker() bool { return v.parts.Invoker }
 
 // Options returns the view's reloptions as "name=value" strings.
-func (v *View) Options() []string { return v.options }
+func (v *View) Options() []string { return v.parts.Options }
 
 // References returns the descriptors a TEMP consumer captured, by reference.
-func (v *View) References() map[ids.ObjectRef]catalog.Descriptor { return v.references }
+func (v *View) References() map[ids.ObjectRef]catalog.Descriptor { return v.parts.References }
 
 // Literals returns the captured literals by view literal path.
-func (v *View) Literals() map[analyze.ViewLiteralPath]plan.LiteralExpr { return v.literals }
+func (v *View) Literals() map[analyze.ViewLiteralPath]plan.LiteralExpr { return v.parts.Literals }
 
 // Query returns the analyzed query.
-func (v *View) Query() *plan.Query { return v.query }
+func (v *View) Query() *plan.Query { return v.parts.Query }
 
 // Syntax returns the frozen SELECT syntax.
-func (v *View) Syntax() *parser.Select { return v.syntax }
+func (v *View) Syntax() *parser.Select { return v.parts.Syntax }
 
 // CastUsages returns the captured cast usages by view literal path.
-func (v *View) CastUsages() map[analyze.ViewLiteralPath]sqltype.Usage { return v.castUsages }
+func (v *View) CastUsages() map[analyze.ViewLiteralPath]sqltype.Usage { return v.parts.CastUsages }
 
 // RoutineRefs returns the captured routine references by view literal path.
 func (v *View) RoutineRefs() map[analyze.ViewLiteralPath]ids.ObjectRef {
-	return v.routineRefs
+	return v.parts.RoutineRefs
 }
 
 // Columns returns the captured column occurrences by view literal path.
-func (v *View) Columns() map[analyze.ViewLiteralPath]analyze.ViewColumn { return v.columns }
+func (v *View) Columns() map[analyze.ViewLiteralPath]analyze.ViewColumn { return v.parts.Columns }
 
 // Frames returns the analyzed projection of each lexical frame.
-func (v *View) Frames() map[uint32]*plan.ProjectNode { return v.frames }
+func (v *View) Frames() map[uint32]*plan.ProjectNode { return v.parts.Frames }
 
 // Queries returns the analyzed projection of each nested SELECT.
-func (v *View) Queries() map[*parser.Select]*plan.ProjectNode { return v.queries }
+func (v *View) Queries() map[*parser.Select]*plan.ProjectNode { return v.parts.Queries }
 
 // Namespaces returns the captured namespaces.
-func (v *View) Namespaces() []analyze.ViewNamespace { return v.namespaces }
+func (v *View) Namespaces() []analyze.ViewNamespace { return v.parts.Namespaces }
 
 // Barrier returns whether the view is a security barrier.
-func (v *View) Barrier() bool { return v.barrier }
+func (v *View) Barrier() bool { return v.parts.Barrier }
 
 // CheckOption returns the WITH CHECK OPTION mode.
-func (v *View) CheckOption() CheckMode { return v.checkOption }
+func (v *View) CheckOption() CheckMode { return v.parts.CheckOption }
 
 // Consumer returns the TEMP consumer that owns the definition.
-func (v *View) Consumer() ids.ObjectAddress { return v.consumer }
+func (v *View) Consumer() ids.ObjectAddress { return v.parts.Consumer }
 
 // Temporary returns the TEMP owner session token.
-func (v *View) Temporary() ids.SessionToken { return v.temporary }
+func (v *View) Temporary() ids.SessionToken { return v.parts.Temporary }
 
 // DefinitionRevision returns the frozen defining revision for stored expansion provenance.
-func (v *View) DefinitionRevision() ids.DefinitionRevision { return v.definitionRevision }
+func (v *View) DefinitionRevision() ids.DefinitionRevision { return v.parts.DefinitionRevision }
 
 // DependsOn projects written definition and operand edges without discarding the
 // complete execution manifest. A written support call has its own direct capture.
 func (v *View) DependsOn(target ids.ObjectAddress) bool {
-	for _, leaf := range v.sources {
+	for _, leaf := range v.parts.Sources {
 		if target.SubID == 0 && leaf.Ref.Address == target {
 			return true
 		}
 	}
-	for _, dependency := range v.dependencies {
+	for _, dependency := range v.parts.Dependencies {
 		if dependency.Purpose == catalog.AggregateSupportDependency {
 			continue
 		}
@@ -231,9 +167,9 @@ func (v *View) DependsOn(target ids.ObjectAddress) bool {
 			return true
 		}
 	}
-	if v.query != nil {
+	if v.parts.Query != nil {
 		found := false
-		groupDependencyAddresses(v.query.Root, func(address ids.ObjectAddress) {
+		groupDependencyAddresses(v.parts.Query.Root, func(address ids.ObjectAddress) {
 			found = found || address == target
 		})
 		if found {
@@ -244,10 +180,10 @@ func (v *View) DependsOn(target ids.ObjectAddress) bool {
 }
 
 func (v *View) TemporaryConsumer() (ids.ObjectAddress, ids.SessionToken) {
-	return v.consumer, v.temporary
+	return v.parts.Consumer, v.parts.Temporary
 }
 
 func (v *View) CapturedReference(ref ids.ObjectRef) (catalog.Descriptor, bool) {
-	d, ok := v.references[ref]
+	d, ok := v.parts.References[ref]
 	return d, ok
 }

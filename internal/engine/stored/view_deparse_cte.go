@@ -84,7 +84,7 @@ func (r *QueryRenderer) cteBodySQL(
 		r.ruleEntryFrame, r.ruleEntryParent = entryFrame, entryParent
 	}()
 	if selection, ok := statement.(*parser.Select); r.Presentation.Rule && ok {
-		if project := r.queries[selection]; project != nil {
+		if project := r.parts.Queries[selection]; project != nil {
 			r.ruleEntryFrame, r.ruleEntryParent = project.Frame, parent
 		}
 	}
@@ -98,7 +98,7 @@ func (r *QueryRenderer) cteBodySQL(
 		}
 		return "", fmt.Errorf("stuntgres: modifying WITH cannot be stored")
 	}
-	child := r.queries[selection]
+	child := r.parts.Queries[selection]
 	if child == nil {
 		return "", fmt.Errorf("stuntgres: missing retained WITH body")
 	}
@@ -164,7 +164,7 @@ func (r *QueryRenderer) WithClauseSQL(
 			}
 			suffix += " CYCLE " + strings.Join(keys, ", ") + " SET " + identifier(cycle.Mark.Text)
 			if cycle.Value != nil {
-				project := r.queries[definition.Query.(*parser.Select)]
+				project := r.parts.Queries[definition.Query.(*parser.Select)]
 				union, ok := analyze.ViewFromRoot(project).(*plan.RecursiveUnionNode)
 				if !ok || union.Cycle == nil {
 					return "", fmt.Errorf("stuntgres: missing stored cycle recipe")

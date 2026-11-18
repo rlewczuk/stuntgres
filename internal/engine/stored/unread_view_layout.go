@@ -19,14 +19,14 @@ type unreadViewLayout map[plan.Node]map[int]sqltype.Usage
 
 func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unreadViewLayout, error) {
 	definition := ViewOf(owner)
-	if definition == nil || definition.temporary != (ids.SessionToken{}) || definition.query == nil {
+	if definition == nil || definition.parts.Temporary != (ids.SessionToken{}) || definition.parts.Query == nil {
 		return nil, nil
 	}
 	var changes unreadViewLayout
 	var failure error
 	var seen map[int]*plan.SourceNode
 	invalid := func() { failure = fmt.Errorf("stuntgres: invalid unread view source layout") }
-	plan.VisitCTEQuery(definition.query.Root, func(node plan.Node) {
+	plan.VisitCTEQuery(definition.parts.Query.Root, func(node plan.Node) {
 		if failure != nil {
 			return
 		}
@@ -34,11 +34,11 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 		if !ok {
 			return
 		}
-		if n.Occurrence < 0 || n.Occurrence >= len(definition.sources) {
+		if n.Occurrence < 0 || n.Occurrence >= len(definition.parts.Sources) {
 			invalid()
 			return
 		}
-		leaf := definition.sources[n.Occurrence]
+		leaf := definition.parts.Sources[n.Occurrence]
 		source, exists := current.Relation(leaf.Ref.Address)
 		if !exists ||
 			leaf.Ref.Address.ClassID != ids.RelationClassID ||
@@ -78,7 +78,7 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 		// separate self aliases. This compares retained presentation metadata;
 		// it never resolves a destination relation or attribute by name.
 		associated := false
-		for _, namespace := range definition.namespaces {
+		for _, namespace := range definition.parts.Namespaces {
 			if namespace.Node != analyze.ViewSourceNamespace || namespace.Ordinal != n.Occurrence || definition.namespaceRoot(namespace) != n {
 				continue
 			}
@@ -148,7 +148,7 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 	}
 	// Reads are the normal demand authority. Also refuse an executable column
 	// capture of a changed attribute, rather than trusting a damaged Reads list.
-	plan.VisitCTEQuery(definition.query.Root, func(plan.Node) {}, func(bound expr.Expr) {
+	plan.VisitCTEQuery(definition.parts.Query.Root, func(plan.Node) {}, func(bound expr.Expr) {
 		plan.WalkExpression(bound, func(bound expr.Expr) {
 			column, ok := bound.(plan.ColumnExpr)
 			if !ok {
@@ -159,7 +159,7 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 				if !ok {
 					continue
 				}
-				leaf := definition.sources[source.Occurrence]
+				leaf := definition.parts.Sources[source.Occurrence]
 				for slot := range slots {
 					if column.Origin.Domain() == leaf.Ref.Domain() &&
 						column.Origin.Epoch == leaf.Ref.Epoch &&
@@ -240,7 +240,7 @@ func analyzeUnreadViewLayout(current catalog.Read, owner *catalog.Relation) (unr
 		}
 		return nil
 	}
-	if err := transport(definition.query.Root); err != nil {
+	if err := transport(definition.parts.Query.Root); err != nil {
 		return nil, err
 	}
 	return changes, nil

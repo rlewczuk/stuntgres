@@ -19,7 +19,7 @@ func testRoutineAggregateMovingCaptures(t *testing.T) {
 		inverseCall := provider.Call.(plan.ArithmeticExpr)
 		inverseCall.RoutineReference = &inverse
 		provider.InverseCall = inverseCall
-		root := p.actions[0].presentation.query.Root.(*plan.ProjectNode)
+		root := p.actions[0].presentation.parts.Query.Root.(*plan.ProjectNode)
 		if window {
 			call := root.Child.(*plan.AggregateNode).Calls[0]
 			root.Child = &plan.WindowNode{Child: &plan.SingletonNode{}, Calls: []plan.WindowCall{{Provider: provider, Procedure: call.Procedure, Routine: call.Ref, Arguments: call.Arguments}}}

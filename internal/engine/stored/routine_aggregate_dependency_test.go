@@ -38,7 +38,14 @@ func routineAggregateCaptureFixture(t *testing.T, mixed, directFirst bool) (cata
 	parameter := func(n int) expr.Expr {
 		return plan.ParameterExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{ParameterDependent: true}}, Number: n}
 	}
-	call := plan.ArithmeticExpr{Info: expr.Info{Usage: integer.Usage(), RoutineReference: support}, Left: parameter(1), Right: parameter(2), Provider: arithmetic, Operator: sqltype.ArithmeticAdd, Namespace: "pg_catalog"}
+	call := plan.ArithmeticExpr{
+		Info:      expr.Info{Usage: integer.Usage(), RoutineReference: support},
+		Left:      parameter(1),
+		Right:     parameter(2),
+		Provider:  arithmetic,
+		Operator:  sqltype.ArithmeticAdd,
+		Namespace: "pg_catalog",
+	}
 	// Selected providers retain the declaration's execution recipe as well as
 	// its identities. Remap validates that seed/final mode before copying it.
 	provider := &exec.TransitionAggregate{
@@ -53,21 +60,37 @@ func routineAggregateCaptureFixture(t *testing.T, mixed, directFirst bool) (cata
 		t.Fatal("invalid original selected-provider fixture", err)
 	}
 	var literal plan.LiteralExpr
-	for _, value := range presentation.literals {
+	for _, value := range presentation.parts.Literals {
 		literal = value
 	}
 	ref := read.CatalogOwner().Domain.Ref(read.Epoch(), aggregate.Address())
 	aggregateNode := &plan.AggregateNode{
 		QuerySchema: plan.QuerySchema{{Usage: provider.ResultUsage()}, {Usage: integer.Usage()}},
 		Child:       &plan.SingletonNode{},
-		Calls:       []plan.AggregateCall{{Provider: provider, Procedure: aggregate, Ref: ref, Routine: ref, Operation: functions.AggregateTransition, Arguments: []expr.Expr{literal}, IncludeNulls: true}},
+		Calls: []plan.AggregateCall{
+			{
+				Provider:     provider,
+				Procedure:    aggregate,
+				Ref:          ref,
+				Routine:      ref,
+				Operation:    functions.AggregateTransition,
+				Arguments:    []expr.Expr{literal},
+				IncludeNulls: true,
+			},
+		},
 	}
 	syntax := &parser.Select{Targets: []parser.Expr{raw}}
-	root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: integer.Usage()}}, Child: aggregateNode, Expressions: []expr.Expr{plan.GroupExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{StageDependent: true}}, Frame: 1, Slot: 0}}, Frame: 1, Syntax: syntax}
-	presentation.expressionSyntax = nil
-	presentation.syntax, presentation.query = syntax, &plan.Query{Root: root}
-	presentation.frames = map[uint32]*plan.ProjectNode{1: root}
-	presentation.queries = map[*parser.Select]*plan.ProjectNode{syntax: root}
+	root := &plan.ProjectNode{
+		QuerySchema: plan.QuerySchema{{Name: "v", Usage: integer.Usage()}},
+		Child:       aggregateNode,
+		Expressions: []expr.Expr{plan.GroupExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{StageDependent: true}}, Frame: 1, Slot: 0}},
+		Frame:       1,
+		Syntax:      syntax,
+	}
+	presentation.parts.ExpressionSyntax = nil
+	presentation.parts.Syntax, presentation.parts.Query = syntax, &plan.Query{Root: root}
+	presentation.parts.Frames = map[uint32]*plan.ProjectNode{1: root}
+	presentation.parts.Queries = map[*parser.Select]*plan.ProjectNode{syntax: root}
 	supportRef := read.CatalogOwner().Domain.Ref(read.Epoch(), support.Address())
 	supportCapture := catalog.ExpressionDependency{Ref: supportRef, Revision: support.Revision(), Purpose: catalog.AggregateSupportDependency}
 	dependencies := []catalog.ExpressionDependency{{Ref: ref, Revision: aggregate.Revision()}, supportCapture}
@@ -84,8 +107,8 @@ func routineAggregateCaptureFixture(t *testing.T, mixed, directFirst bool) (cata
 			dependencies = append(dependencies, directCapture)
 		}
 	}
-	presentation.dependencies = slices.Clone(dependencies)
-	binding := analyze.Binding{Query: presentation.query, Dependencies: slices.Clone(dependencies)}
+	presentation.parts.Dependencies = slices.Clone(dependencies)
+	binding := analyze.Binding{Query: presentation.parts.Query, Dependencies: slices.Clone(dependencies)}
 	action := NewRuleAction(RuleActionParts{Syntax: syntax, Binding: binding, Presentation: presentation})
 	return read, NewRoutineProgram([]RuleAction{action}), provider
 }
@@ -103,14 +126,14 @@ func routineAggregateLiteralFixture(t *testing.T, id sqltype.ID) (catalog.Read, 
 	}
 	literal := plan.LiteralExpr{Info: expr.Info{Usage: typ.Usage()}, Value: value}
 	presentation := p.actions[0].presentation
-	root := presentation.query.Root.(*plan.ProjectNode)
+	root := presentation.parts.Query.Root.(*plan.ProjectNode)
 	path := analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral, Target: 1}
 	root.Syntax.Targets = append(root.Syntax.Targets, parser.LiteralExpr{Value: parser.Value{Kind: parser.StringValue, Text: "pg_catalog.int4pl"}})
 	root.Expressions = append(root.Expressions, literal)
 	root.QuerySchema = append(root.QuerySchema, catalog.Column{Name: "routine", Usage: typ.Usage()})
-	presentation.literals[path] = literal
+	presentation.parts.Literals[path] = literal
 	direct := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
-	presentation.dependencies = append(presentation.dependencies, direct)
+	presentation.parts.Dependencies = append(presentation.parts.Dependencies, direct)
 	p.actions[0].binding.Dependencies = append(p.actions[0].binding.Dependencies, direct)
 	return read, NewRoutineProgram(p.actions), provider, path
 }
@@ -152,7 +175,11 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 			}
 			// The separate defaults recording pass must not be globally deduplicated.
 			if mixed {
-				d.SQLDefaults = &RoutineDefaults{dependencies: []catalog.ExpressionDependency{{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}}}
+				d.SQLDefaults = &RoutineDefaults{
+					dependencies: []catalog.ExpressionDependency{
+						{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()},
+					},
+				}
 				n := 0
 				complete := catalog.VisitProcedureDefinitionDependencies(read, read, d, func(a ids.ObjectAddress) bool {
 					if a == provider.Support.Address() {
@@ -208,11 +235,14 @@ func TestRoutineAggregateDependencyPurpose(t *testing.T) {
 		read, mixed, provider := routineAggregateCaptureFixture(t, true, false)
 		integer, _ := read.LookupType(sqltype.Int4)
 		action := routineLiteralAction(t, integer)
-		direct := mixed.actions[0].presentation.query.Root.(*plan.ProjectNode).AnalysisExpressions[0]
-		action.presentation.query.Root.(*plan.ProjectNode).AnalysisExpressions = []expr.Expr{direct}
-		dependency := catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()), Revision: provider.Support.Revision()}
+		direct := mixed.actions[0].presentation.parts.Query.Root.(*plan.ProjectNode).AnalysisExpressions[0]
+		action.presentation.parts.Query.Root.(*plan.ProjectNode).AnalysisExpressions = []expr.Expr{direct}
+		dependency := catalog.ExpressionDependency{
+			Ref:      read.CatalogOwner().Domain.Ref(read.Epoch(), provider.Support.Address()),
+			Revision: provider.Support.Revision(),
+		}
 		action.binding.Dependencies = []catalog.ExpressionDependency{dependency}
-		action.presentation.dependencies = []catalog.ExpressionDependency{dependency}
+		action.presentation.parts.Dependencies = []catalog.ExpressionDependency{dependency}
 		p := NewRoutineProgram([]RuleAction{action})
 		if err := p.Validate(read); err != nil {
 			t.Fatal("direct-only recipe", err)
@@ -227,7 +257,28 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 	t.Run("moving-provider-carriers", testRoutineAggregateMovingCaptures)
 	for _, id := range []sqltype.ID{sqltype.Regproc, sqltype.Regprocedure} {
 		t.Run(sqltypeNameForAggregateLiteral(id), func(t *testing.T) {
-			for _, kind := range []string{"valid", "missing-literal", "extra-literal", "null-literal", "wrong-datum", "wrong-type", "missing-definition", "missing-action-literal", "missing-all-action-literals", "extra-action-literal", "wrong-purpose", "zero-revision", "wrong-revision", "nil-domain", "foreign-domain", "stale-epoch", "wrong-class", "subobject", "mutable-current-revision", "historical-definition-revision"} {
+			for _, kind := range []string{
+				"valid",
+				"missing-literal",
+				"extra-literal",
+				"null-literal",
+				"wrong-datum",
+				"wrong-type",
+				"missing-definition",
+				"missing-action-literal",
+				"missing-all-action-literals",
+				"extra-action-literal",
+				"wrong-purpose",
+				"zero-revision",
+				"wrong-revision",
+				"nil-domain",
+				"foreign-domain",
+				"stale-epoch",
+				"wrong-class",
+				"subobject",
+				"mutable-current-revision",
+				"historical-definition-revision",
+			} {
 				t.Run(kind, func(t *testing.T) {
 					read, p, provider, path := routineAggregateLiteralFixture(t, id)
 					if err := p.Validate(read); err != nil {
@@ -235,7 +286,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 					}
 					presentation := p.actions[0].presentation
 					original := slices.Clone(p.dependencies)
-					literal := presentation.literals[path]
+					literal := presentation.parts.Literals[path]
 					switch kind {
 					case "missing-all-action-literals":
 						p.actionDependencies[0] = slices.DeleteFunc(p.actionDependencies[0], func(dependency catalog.ExpressionDependency) bool {
@@ -256,27 +307,27 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 							}
 						}
 					case "missing-literal":
-						delete(presentation.literals, path)
+						delete(presentation.parts.Literals, path)
 					case "extra-literal":
 						extra := path
 						extra.Node = 999
-						presentation.literals[extra] = literal
+						presentation.parts.Literals[extra] = literal
 					case "null-literal":
 						literal.Value = sqltype.Null(literal.Value.Type())
-						presentation.literals[path] = literal
+						presentation.parts.Literals[path] = literal
 					case "wrong-datum":
 						value, err := sqltype.RegprocValue(literal.Value.Type(), uint32(provider.Aggregate.Address().ObjectID))
 						if err != nil {
 							t.Fatal(err)
 						}
 						literal.Value = value
-						presentation.literals[path] = literal
+						presentation.parts.Literals[path] = literal
 					case "wrong-type":
 						integer, _ := read.LookupType(sqltype.Int4)
 						literal.Info.Usage = integer.Usage()
-						presentation.literals[path] = literal
+						presentation.parts.Literals[path] = literal
 					case "historical-definition-revision":
-						for _, captures := range [][]catalog.ExpressionDependency{presentation.dependencies, p.actions[0].binding.Dependencies} {
+						for _, captures := range [][]catalog.ExpressionDependency{presentation.parts.Dependencies, p.actions[0].binding.Dependencies} {
 							for i := range captures {
 								if captures[i].Ref.Address == provider.Support.Address() && captures[i].Purpose == catalog.DefinitionDependency {
 									captures[i].Revision += 3
@@ -295,7 +346,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 						current.ObjectRevision += 10
 						read.State().SetDescriptor(current.Address(), &current)
 					case "missing-definition":
-						presentation.dependencies = presentation.dependencies[:len(presentation.dependencies)-1]
+						presentation.parts.Dependencies = presentation.parts.Dependencies[:len(presentation.parts.Dependencies)-1]
 						p.actions[0].binding.Dependencies = p.actions[0].binding.Dependencies[:len(p.actions[0].binding.Dependencies)-1]
 						p = NewRoutineProgram(p.actions)
 						// Retain the forged lane only in the binding. A datum alone
@@ -354,7 +405,27 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 			}
 		})
 	}
-	for _, kind := range []string{"missing-support", "missing-support-only", "missing-direct", "unknown-purpose", "forged-origin", "swapped-origin", "extra-lane", "extra-direct-lane", "duplicate-slot", "missing-action", "extra-action", "zero-revision", "wrong-revision", "nil-domain", "foreign-domain", "stale-epoch", "wrong-class", "subobject", "foreign-descriptor"} {
+	for _, kind := range []string{
+		"missing-support",
+		"missing-support-only",
+		"missing-direct",
+		"unknown-purpose",
+		"forged-origin",
+		"swapped-origin",
+		"extra-lane",
+		"extra-direct-lane",
+		"duplicate-slot",
+		"missing-action",
+		"extra-action",
+		"zero-revision",
+		"wrong-revision",
+		"nil-domain",
+		"foreign-domain",
+		"stale-epoch",
+		"wrong-class",
+		"subobject",
+		"foreign-descriptor",
+	} {
 		t.Run(kind, func(t *testing.T) {
 			read, p, provider := routineAggregateCaptureFixture(t, kind != "missing-support-only" && kind != "extra-direct-lane", false)
 			if err := p.Validate(read); err != nil {
@@ -411,14 +482,14 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 				extra := p.dependencies[0]
 				extra.Purpose = catalog.AggregateSupportDependency
 				p.actions[0].binding.Dependencies = append(p.actions[0].binding.Dependencies, extra)
-				p.actions[0].presentation.dependencies = append(p.actions[0].presentation.dependencies, extra)
+				p.actions[0].presentation.parts.Dependencies = append(p.actions[0].presentation.parts.Dependencies, extra)
 				rebuilt := NewRoutineProgram(p.actions)
 				p.actionDependencies, p.dependencies = rebuilt.actionDependencies, rebuilt.dependencies
 			case "extra-direct-lane":
 				extra := p.dependencies[1]
 				extra.Purpose = catalog.DefinitionDependency
 				p.actions[0].binding.Dependencies = append(p.actions[0].binding.Dependencies, extra)
-				p.actions[0].presentation.dependencies = append(p.actions[0].presentation.dependencies, extra)
+				p.actions[0].presentation.parts.Dependencies = append(p.actions[0].presentation.parts.Dependencies, extra)
 				rebuilt := NewRoutineProgram(p.actions)
 				p.actionDependencies, p.dependencies = rebuilt.actionDependencies, rebuilt.dependencies
 			case "duplicate-slot":
@@ -434,10 +505,10 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 				provider.Support = &foreign
 			default:
 				p.actions[0].binding.Dependencies = mutate(p.actions[0].binding.Dependencies)
-				p.actions[0].presentation.dependencies = mutate(p.actions[0].presentation.dependencies)
+				p.actions[0].presentation.parts.Dependencies = mutate(p.actions[0].presentation.parts.Dependencies)
 				if kind == "swapped-origin" { // Preserve a plausible projected set but alter its actual origin stamps.
 					p.actions[0].binding.Dependencies[1].Revision++
-					p.actions[0].presentation.dependencies[1].Revision++
+					p.actions[0].presentation.parts.Dependencies[1].Revision++
 				}
 				rebuilt := NewRoutineProgram(p.actions)
 				p.actionDependencies, p.dependencies = rebuilt.actionDependencies, rebuilt.dependencies
@@ -509,7 +580,7 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 		for _, purpose := range []catalog.DependencyPurpose{catalog.AggregateSupportDependency, 255} {
 			read, _, integer, _ := routineCaptureFixture(t)
 			action := routineLiteralAction(t, integer)
-			literal := action.presentation.query.Root.(*plan.ProjectNode).Expressions[0]
+			literal := action.presentation.parts.Query.Root.(*plan.ProjectNode).Expressions[0]
 			defaults, err := NewRoutineDefaults(context.Background(), read, nil, []expr.Expr{literal})
 			if err != nil {
 				t.Fatal("valid default control", err)
@@ -517,7 +588,14 @@ func TestRoutineAggregateManifestValidation(t *testing.T) {
 			if err := defaults.Validate(read); err != nil {
 				t.Fatal("valid default manifest", err)
 			}
-			defaults.dependencies = append(defaults.dependencies, catalog.ExpressionDependency{Ref: read.CatalogOwner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(integer.ID())}), Revision: 1, Purpose: purpose})
+			defaults.dependencies = append(
+				defaults.dependencies,
+				catalog.ExpressionDependency{
+					Ref:      read.CatalogOwner().Domain.Ref(read.Epoch(), ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(integer.ID())}),
+					Revision: 1,
+					Purpose:  purpose,
+				},
+			)
 			if err := defaults.Validate(read); err == nil {
 				t.Fatal("declaration default borrowed support/unknown purpose")
 			}
@@ -535,7 +613,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 	for _, id := range []sqltype.ID{sqltype.Regproc, sqltype.Regprocedure} {
 		t.Run(sqltypeNameForAggregateLiteral(id), func(t *testing.T) {
 			read, source, provider, path := routineAggregateLiteralFixture(t, id)
-			for _, captures := range [][]catalog.ExpressionDependency{source.actions[0].presentation.dependencies, source.actions[0].binding.Dependencies} {
+			for _, captures := range [][]catalog.ExpressionDependency{source.actions[0].presentation.parts.Dependencies, source.actions[0].binding.Dependencies} {
 				for i := range captures {
 					if captures[i].Ref.Address == provider.Support.Address() && captures[i].Purpose == catalog.DefinitionDependency {
 						captures[i].Revision += 3
@@ -544,7 +622,7 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			}
 			source = NewRoutineProgram(source.actions)
 			original := slices.Clone(source.dependencies)
-			literal := source.actions[0].presentation.literals[path]
+			literal := source.actions[0].presentation.parts.Literals[path]
 			target, _, _ := routineAggregateCaptureFixture(t, false, false)
 			target.CatalogOwner().Principals = read.CatalogOwner().Principals
 			target.State().SetEpoch(read.Epoch() + 7)
@@ -578,12 +656,14 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			if lanes[catalog.DefinitionDependency] != 1 || lanes[catalog.AggregateSupportDependency] != 1 {
 				t.Fatal("literal and support lanes collapsed", lanes)
 			}
-			mapped := next.actions[0].presentation.literals[path]
+			mapped := next.actions[0].presentation.parts.Literals[path]
 			oid, err := mapped.Value.ProcedureOID()
 			if err != nil || ids.OID(oid) != provider.Support.Address().ObjectID {
 				t.Fatal("fixed builtin literal identity lost", oid, err)
 			}
-			if !slices.Equal(source.dependencies, original) || source.actions[0].presentation.literals[path].Value != literal.Value || source.actions[0].presentation.literals[path].ResultUsage() != literal.ResultUsage() {
+			if !slices.Equal(source.dependencies, original) ||
+				source.actions[0].presentation.parts.Literals[path].Value != literal.Value ||
+				source.actions[0].presentation.parts.Literals[path].ResultUsage() != literal.ResultUsage() {
 				t.Fatal("replacement mutated source literal authority")
 			}
 			if err := source.Validate(read); err != nil {
@@ -616,8 +696,11 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 		if err := next.Validate(destination); err != nil {
 			t.Fatal(err)
 		}
-		mappedProvider := next.actions[0].presentation.query.Root.(*plan.ProjectNode).Child.(*plan.AggregateNode).Calls[0].Provider.(*exec.TransitionAggregate)
-		if mappedProvider == provider || mappedProvider.Support.Builtin != provider.Support.Builtin || mappedProvider.Support.Revision() != provider.Support.Revision() || mappedProvider.Aggregate.Address() != replacement.Address() {
+		mappedProvider := next.actions[0].presentation.parts.Query.Root.(*plan.ProjectNode).Child.(*plan.AggregateNode).Calls[0].Provider.(*exec.TransitionAggregate)
+		if mappedProvider == provider ||
+			mappedProvider.Support.Builtin != provider.Support.Builtin ||
+			mappedProvider.Support.Revision() != provider.Support.Revision() ||
+			mappedProvider.Aggregate.Address() != replacement.Address() {
 			t.Fatal("mapped original provider association lost")
 		}
 		if captured, err := routine.ExpressionRoutineDescriptor(mappedProvider.Call); err != nil || captured != mappedProvider.Support {
@@ -670,11 +753,11 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 			direct := *provider.Support
 			direct.ObjectRevision++
 			read.State().SetDescriptor(direct.Address(), &direct)
-			root := p.actions[0].presentation.query.Root.(*plan.ProjectNode)
+			root := p.actions[0].presentation.parts.Query.Root.(*plan.ProjectNode)
 			call := root.AnalysisExpressions[0].(plan.ArithmeticExpr)
 			call.Info.RoutineReference = &direct
 			root.AnalysisExpressions[0] = call
-			for _, dependencies := range [][]catalog.ExpressionDependency{p.actions[0].binding.Dependencies, p.actions[0].presentation.dependencies} {
+			for _, dependencies := range [][]catalog.ExpressionDependency{p.actions[0].binding.Dependencies, p.actions[0].presentation.parts.Dependencies} {
 				for i := range dependencies {
 					if dependencies[i].Ref.Address == direct.Address() && dependencies[i].Purpose == catalog.DefinitionDependency {
 						dependencies[i].Revision = direct.Revision()
@@ -698,7 +781,11 @@ func TestRoutineAggregatePurposeRemap(t *testing.T) {
 	t.Run("type-refresh-support-only", func(t *testing.T) {
 		for _, mixed := range []bool{false, true} {
 			read, p, provider := routineAggregateCaptureFixture(t, mixed, false)
-			caller := &catalog.Procedure{ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 99001}, SQL: &proc.Definition{Standard: true}, SQLBody: p}
+			caller := &catalog.Procedure{
+				ObjectAddress: ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: 99001},
+				SQL:           &proc.Definition{Standard: true},
+				SQLBody:       p,
+			}
 			read.State().SetDescriptor(caller.Address(), caller)
 			reverse := routineTypeDependents(read.State())
 			edges := reverse[provider.Support.Address()]

@@ -84,12 +84,12 @@ func routineReturnSQL(ctx context.Context, view catalog.Read, render ruleRenderi
 	}
 	// Like ruleActionSQL's SELECT path, render the normalized captured root,
 	// not the original command spelling (which carries no occurrence authority).
-	selecting = action.presentation.syntax
+	selecting = action.presentation.parts.Syntax
 	if selecting == nil || len(selecting.Targets) != 1 || selecting.From != nil {
 		return "", fmt.Errorf("stuntgres: invalid frozen RETURN projection")
 	}
 	r := render.renderer(action.presentation)
-	r.Frame = action.presentation.query.Root.(*plan.ProjectNode).Frame
+	r.Frame = action.presentation.parts.Query.Root.(*plan.ProjectNode).Frame
 	text, err := r.ExpressionSQL(ctx, view, selecting.Targets[0], analyze.ViewLiteralPath{Clause: analyze.ViewTargetLiteral})
 	if err != nil {
 		return "", err

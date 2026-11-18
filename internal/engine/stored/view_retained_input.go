@@ -17,7 +17,7 @@ func CaptureRetainedInput(view catalog.Read, definition *View, element, parserIn
 		}
 		seen[definition] = true
 		var failure error
-		analyze.WalkQueryArgumentNode(definition.query.Root, func(node expr.Expr) {
+		analyze.WalkQueryArgumentNode(definition.parts.Query.Root, func(node expr.Expr) {
 			if failure == nil {
 				failure = analyze.CaptureRetainedExpressionInput(node, element, parserInput, diagnostic)
 			}
@@ -25,7 +25,7 @@ func CaptureRetainedInput(view catalog.Read, definition *View, element, parserIn
 		if failure != nil {
 			return failure
 		}
-		for _, source := range definition.sources {
+		for _, source := range definition.parts.Sources {
 			relation, ok := view.Relation(source.Ref.Address)
 			if ok && relation.RelationKind == catalog.ViewRelation {
 				if err := capture(ViewOf(relation)); err != nil {

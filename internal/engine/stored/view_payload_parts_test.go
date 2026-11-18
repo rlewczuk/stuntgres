@@ -2,7 +2,6 @@ package stored
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 
 	"stuntgres/internal/engine/catalog"
@@ -11,20 +10,13 @@ import (
 	"stuntgres/internal/parser"
 )
 
-// ViewParts must mirror every View field, and NewView and Parts
-// must copy each one into its own twin: a field set alone round-trips alone.
+// A View holds exactly its ViewParts, and NewView and Parts must copy each
+// field: a field set alone round-trips alone.
 func TestViewPartsRoundTrip(t *testing.T) {
 	definition := reflect.TypeFor[View]()
 	parts := reflect.TypeFor[ViewParts]()
-	if definition.NumField() != parts.NumField() {
-		t.Fatalf("ViewParts has %d fields, View %d", parts.NumField(), definition.NumField())
-	}
-	for i := range definition.NumField() {
-		field := definition.Field(i)
-		twin, ok := parts.FieldByName(strings.ToUpper(field.Name[:1]) + field.Name[1:])
-		if !ok || twin.Type != field.Type {
-			t.Fatalf("View.%s has no ViewParts twin of type %s", field.Name, field.Type)
-		}
+	if definition.NumField() != 1 || definition.Field(0).Type != parts {
+		t.Fatalf("View has %d fields; it must hold exactly one ViewParts", definition.NumField())
 	}
 	for i := range parts.NumField() {
 		var p ViewParts

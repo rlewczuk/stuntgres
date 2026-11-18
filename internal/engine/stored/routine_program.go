@@ -212,7 +212,7 @@ func (p *RoutineProgram) Rebind(
 		if err := validateRoutineModifiers(*a, catalog.Read{}); err != nil {
 			return nil, err
 		}
-		a.binding, err = remapRuleBinding(view, a.binding, ref, typ, collation, len(a.presentation.routineInputs), addressMapper, procedure, refresh)
+		a.binding, err = remapRuleBinding(view, a.binding, ref, typ, collation, len(a.presentation.parts.RoutineInputs), addressMapper, procedure, refresh)
 		if invalidReference {
 			return nil, ids.ErrCatalogReplaced
 		}

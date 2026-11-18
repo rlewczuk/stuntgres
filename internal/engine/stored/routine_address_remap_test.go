@@ -35,10 +35,10 @@ func TestRoutineAddressProjectionRemapBoundary(t *testing.T) {
 			action.binding.Merge.Source = leaf
 			action.binding.Merge.SourceWidth = 1
 			action.binding.Merge.TargetWidth = len(action.binding.Relation.Columns)
-			project := action.presentation.query.Root.(*plan.ProjectNode)
+			project := action.presentation.parts.Query.Root.(*plan.ProjectNode)
 			target := project.Child
 			project.Child = &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema(nil), target.Schema()...), leaf.Schema()...), Left: target, Right: leaf, LeftWidth: len(target.Schema()), RightWidth: len(leaf.Schema())}
-			action.presentation.sources = []ViewLeaf{{Ref: ref, Attributes: source.Attributes, Reads: []int32{1}}}
+			action.presentation.parts.Sources = []ViewLeaf{{Ref: ref, Attributes: source.Attributes, Reads: []int32{1}}}
 			program := NewRoutineProgram([]RuleAction{action})
 			if err := program.Validate(read); err != nil {
 				t.Fatal("valid source/origin control", err)

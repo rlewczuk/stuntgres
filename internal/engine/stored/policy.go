@@ -62,8 +62,8 @@ func PublicationFilterSQL(ctx context.Context, view catalog.Read, expression *Po
 func retainedPredicateSQL(ctx context.Context, view catalog.Read, expression *Policy, qualified bool) (string, error) {
 	r := NewQueryRenderer(expression.presentation)
 	r.Frame = 1
-	source := analyze.ViewFromRoot(r.frames[1])
-	leaf := r.sources[0]
+	source := analyze.ViewFromRoot(r.parts.Frames[1])
+	leaf := r.parts.Sources[0]
 	d, ok := view.Relation(leaf.Ref.Address)
 	if !ok {
 		return "", fmt.Errorf("stuntgres: policy owner is missing")
@@ -73,7 +73,7 @@ func retainedPredicateSQL(ctx context.Context, view catalog.Read, expression *Po
 	// would become user-visible aliases when Restore binds this definition.
 	// Expression/literal rendering remains in the ordinary replay mode.
 	r.policyReplaySources = true
-	root := expression.presentation.query.Root.(*plan.ProjectNode)
+	root := expression.presentation.parts.Query.Root.(*plan.ProjectNode)
 	names := ruleRangeTable{used: map[string]int{d.Name(): 0}}
 	r.ruleTables = map[uint32]ruleRangeTable{root.Frame: names}
 	r.ruleRootNames = &names

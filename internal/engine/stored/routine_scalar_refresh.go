@@ -391,7 +391,7 @@ func (r *scalarRoutineRefresh) expression(
 // transition. Source captures authenticate both actual declaration lanes before
 // the selected wrapper stamp changes; its original kernel is never replaced.
 func (r *scalarRoutineRefresh) xml2View(original *View) (*View, error) {
-	if err := validateRoutineCapture(RuleAction{presentation: original}, original.dependencies, r.source); err != nil {
+	if err := validateRoutineCapture(RuleAction{presentation: original}, original.parts.Dependencies, r.source); err != nil {
 		return nil, err
 	}
 	procedure := func(captured *catalog.Procedure) (*catalog.Procedure, error) {
@@ -428,13 +428,13 @@ func (r *scalarRoutineRefresh) xml2View(original *View) (*View, error) {
 		return nil, err
 	}
 	referencesCopied := false
-	for ref, descriptor := range original.references {
+	for ref, descriptor := range original.parts.References {
 		if descriptor.Address() == r.before.Address() {
 			if !referencesCopied {
-				mapped.references = maps.Clone(original.references)
+				mapped.parts.References = maps.Clone(original.parts.References)
 				referencesCopied = true
 			}
-			mapped.references[ref] = r.after
+			mapped.parts.References[ref] = r.after
 		}
 	}
 	return mapped, nil
@@ -443,7 +443,7 @@ func (r *scalarRoutineRefresh) xml2View(original *View) (*View, error) {
 // A manifest is a discovery hint, never proof that an executable occurrence is
 // absent. A missing shared SFUNC/COMBINE capture must still reach validation.
 func (r *scalarRoutineRefresh) xml2ViewUses(original *View) bool {
-	for _, dependency := range original.dependencies {
+	for _, dependency := range original.parts.Dependencies {
 		if dependency.Ref.Address == r.before.Address() {
 			switch dependency.Purpose {
 			case catalog.DefinitionDependency, catalog.AggregateSupportDependency:
@@ -479,8 +479,8 @@ func (r *scalarRoutineRefresh) xml2ViewUses(original *View) bool {
 			}
 		}
 	}
-	if original.query != nil {
-		plan.VisitCTEQuery(original.query.Root, func(node plan.Node) {
+	if original.parts.Query != nil {
+		plan.VisitCTEQuery(original.parts.Query.Root, func(node plan.Node) {
 			switch node := node.(type) {
 			case *plan.AggregateNode:
 				for _, call := range node.Calls {

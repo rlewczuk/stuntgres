@@ -69,13 +69,13 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 		// The frozen query supplies the actual retained executable manifest.
 		// Check its original lanes/stamps before any authorized stamp change;
 		// the operation's Procedure mapper separately checks source ownership.
-		if err := validateRoutineCapture(RuleAction{presentation: in.Original}, in.Original.dependencies, catalog.Read{}); err != nil {
+		if err := validateRoutineCapture(RuleAction{presentation: in.Original}, in.Original.parts.Dependencies, catalog.Read{}); err != nil {
 			return nil, err
 		}
 	}
 	definition := *in.Original
-	definition.routineInputs = slices.Clone(in.Original.routineInputs)
-	for i, usage := range definition.routineInputs {
+	definition.parts.RoutineInputs = slices.Clone(in.Original.parts.RoutineInputs)
+	for i, usage := range definition.parts.RoutineInputs {
 		usage.Type = in.Typ(usage.Type)
 		if in.Collation != nil {
 			var err error
@@ -84,11 +84,11 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 				return nil, err
 			}
 		}
-		definition.routineInputs[i] = usage
+		definition.parts.RoutineInputs[i] = usage
 	}
-	if len(in.Original.columns) != 0 {
-		definition.columns = make(map[analyze.ViewLiteralPath]analyze.ViewColumn, len(in.Original.columns))
-		for path, column := range in.Original.columns {
+	if len(in.Original.parts.Columns) != 0 {
+		definition.parts.Columns = make(map[analyze.ViewLiteralPath]analyze.ViewColumn, len(in.Original.parts.Columns))
+		for path, column := range in.Original.parts.Columns {
 			if column.SystemAttribute != 0 {
 				column.Owner = in.Ref(column.Owner)
 			}
@@ -98,37 +98,37 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 					column.Slot = relation.IndexForAttribute(column.RuleRef.Address.SubID)
 				}
 			}
-			definition.columns[path] = column
+			definition.parts.Columns[path] = column
 		}
 	}
-	if len(in.Original.routineRefs) != 0 {
-		definition.routineRefs = make(map[analyze.ViewLiteralPath]ids.ObjectRef, len(in.Original.routineRefs))
-		for path, old := range in.Original.routineRefs {
-			definition.routineRefs[path] = in.Ref(old)
+	if len(in.Original.parts.RoutineRefs) != 0 {
+		definition.parts.RoutineRefs = make(map[analyze.ViewLiteralPath]ids.ObjectRef, len(in.Original.parts.RoutineRefs))
+		for path, old := range in.Original.parts.RoutineRefs {
+			definition.parts.RoutineRefs[path] = in.Ref(old)
 		}
 	}
-	if len(in.Original.operatorRefs) != 0 {
-		definition.operatorRefs = make(map[analyze.ViewLiteralPath]ids.ObjectRef, len(in.Original.operatorRefs))
-		for path, old := range in.Original.operatorRefs {
-			definition.operatorRefs[path] = in.Ref(old)
+	if len(in.Original.parts.OperatorRefs) != 0 {
+		definition.parts.OperatorRefs = make(map[analyze.ViewLiteralPath]ids.ObjectRef, len(in.Original.parts.OperatorRefs))
+		for path, old := range in.Original.parts.OperatorRefs {
+			definition.parts.OperatorRefs[path] = in.Ref(old)
 		}
 	}
-	if in.Collation != nil && len(in.Original.collations) != 0 {
-		definition.collations = make(map[analyze.ViewLiteralPath]uint32, len(in.Original.collations))
-		for path, id := range in.Original.collations {
+	if in.Collation != nil && len(in.Original.parts.Collations) != 0 {
+		definition.parts.Collations = make(map[analyze.ViewLiteralPath]uint32, len(in.Original.parts.Collations))
+		for path, id := range in.Original.parts.Collations {
 			if target, ok := in.Mapping[ids.ObjectAddress{ClassID: ids.CollationClassID, ObjectID: ids.OID(id)}]; ok {
 				id = uint32(target.ObjectID)
 			}
-			definition.collations[path] = id
+			definition.parts.Collations[path] = id
 		}
 	}
-	definition.sources = append([]ViewLeaf(nil), in.Original.sources...)
-	for i := range definition.sources {
-		definition.sources[i].Ref = in.Ref(definition.sources[i].Ref)
+	definition.parts.Sources = append([]ViewLeaf(nil), in.Original.parts.Sources...)
+	for i := range definition.parts.Sources {
+		definition.parts.Sources[i].Ref = in.Ref(definition.parts.Sources[i].Ref)
 	}
-	if len(in.Original.literals) != 0 {
-		definition.literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(in.Original.literals))
-		for path, literal := range in.Original.literals {
+	if len(in.Original.parts.Literals) != 0 {
+		definition.parts.Literals = make(map[analyze.ViewLiteralPath]plan.LiteralExpr, len(in.Original.parts.Literals))
+		for path, literal := range in.Original.parts.Literals {
 			mapper := &ViewQueryRemapper{Catalog: in.View, Type: in.Typ, Collation: in.Collation, Procedure: in.Procedure}
 			node, _, err := mapper.retag(literal, in.Typ)
 			if err != nil {
@@ -138,12 +138,12 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 			if err != nil {
 				return nil, err
 			}
-			definition.literals[path] = node.(plan.LiteralExpr)
+			definition.parts.Literals[path] = node.(plan.LiteralExpr)
 		}
 	}
-	if len(in.Original.castUsages) != 0 {
-		definition.castUsages = make(map[analyze.ViewLiteralPath]sqltype.Usage, len(in.Original.castUsages))
-		for path, usage := range in.Original.castUsages {
+	if len(in.Original.parts.CastUsages) != 0 {
+		definition.parts.CastUsages = make(map[analyze.ViewLiteralPath]sqltype.Usage, len(in.Original.parts.CastUsages))
+		for path, usage := range in.Original.parts.CastUsages {
 			usage.Type = in.Typ(usage.Type)
 			if in.Collation != nil {
 				var err error
@@ -152,12 +152,12 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 					return nil, err
 				}
 			}
-			definition.castUsages[path] = usage
+			definition.parts.CastUsages[path] = usage
 		}
 	}
-	if len(in.Original.composites) != 0 {
-		definition.composites = make(map[analyze.ViewLiteralPath]analyze.TypeOccurrence, len(in.Original.composites))
-		for path, captured := range in.Original.composites {
+	if len(in.Original.parts.Composites) != 0 {
+		definition.parts.Composites = make(map[analyze.ViewLiteralPath]analyze.TypeOccurrence, len(in.Original.parts.Composites))
+		for path, captured := range in.Original.parts.Composites {
 			captured.Base.Type = in.Typ(captured.Base.Type)
 			if in.Collation != nil {
 				var err error
@@ -166,18 +166,18 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 					return nil, err
 				}
 			}
-			definition.composites[path] = captured
+			definition.parts.Composites[path] = captured
 		}
 	}
-	definition.sequenceRefs = make(map[int]ids.ObjectRef, len(in.Original.sequenceRefs))
-	for offset, old := range in.Original.sequenceRefs {
-		definition.sequenceRefs[offset] = in.Ref(old)
+	definition.parts.SequenceRefs = make(map[int]ids.ObjectRef, len(in.Original.parts.SequenceRefs))
+	for offset, old := range in.Original.parts.SequenceRefs {
+		definition.parts.SequenceRefs[offset] = in.Ref(old)
 	}
-	definition.dependencies = append([]catalog.ExpressionDependency(nil), in.Original.dependencies...)
-	for i := range definition.dependencies {
-		definition.dependencies[i].Ref = in.Ref(definition.dependencies[i].Ref)
+	definition.parts.Dependencies = append([]catalog.ExpressionDependency(nil), in.Original.parts.Dependencies...)
+	for i := range definition.parts.Dependencies {
+		definition.parts.Dependencies[i].Ref = in.Ref(definition.parts.Dependencies[i].Ref)
 	}
-	if err := in.Refresh.apply(definition.dependencies); err != nil {
+	if err := in.Refresh.apply(definition.parts.Dependencies); err != nil {
 		return nil, err
 	}
 	mapper := &ViewQueryRemapper{
@@ -186,27 +186,27 @@ func remapViewWithUnreadLayout(in remapViewWithUnreadLayoutInput) (*View, error)
 		Type:              in.Typ,
 		Collation:         in.Collation,
 		Procedure:         originalProcedureMapper(in.View, in.Mapping, in.Procedure),
-		routineFormals:    len(in.Original.routineInputs),
+		routineFormals:    len(in.Original.parts.RoutineInputs),
 		addressMapper:     in.AddressMapper,
 		refreshDependency: in.Refresh,
 		unreadLayout:      in.UnreadLayout,
 	}
 	var root plan.Node
 	var err error
-	if _, project := in.Original.query.Root.(*plan.ProjectNode); project {
-		root, err = mapper.Nested(in.Original.query.Root)
+	if _, project := in.Original.parts.Query.Root.(*plan.ProjectNode); project {
+		root, err = mapper.Nested(in.Original.parts.Query.Root)
 	} else {
-		root, err = mapper.Query(in.Original.query.Root)
+		root, err = mapper.Query(in.Original.parts.Query.Root)
 	}
 	if err != nil {
 		return nil, err
 	}
-	query := *in.Original.query
+	query := *in.Original.parts.Query
 	query.Root = root
-	definition.query = &query
-	definition.frames, definition.queries = analyze.CollectQueryFrames(root)
+	definition.parts.Query = &query
+	definition.parts.Frames, definition.parts.Queries = analyze.CollectQueryFrames(root)
 	if project, ok := root.(*plan.ProjectNode); ok && project.Syntax == nil && project.Frame != 0 {
-		definition.frames[project.Frame] = project
+		definition.parts.Frames[project.Frame] = project
 	}
 	return &definition, nil
 }

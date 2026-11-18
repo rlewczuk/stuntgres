@@ -15,8 +15,8 @@ import (
 )
 
 func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.FunctionExpr) (*catalog.Procedure, error) {
-	ref, exists := v.routineRefs[path]
-	consumer, _ := read.Relation(v.consumer)
+	ref, exists := v.parts.RoutineRefs[path]
+	consumer, _ := read.Relation(v.parts.Consumer)
 	if !raw.StoredSQLRoutine ||
 		!exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||
@@ -35,7 +35,7 @@ func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLit
 	if _, err := routine.ValidateStoredRoutineDescriptor(read, d); err != nil {
 		return nil, err
 	}
-	for _, dependency := range v.dependencies {
+	for _, dependency := range v.parts.Dependencies {
 		if dependency.Ref == ref && dependency.Revision != 0 && dependency.Purpose == catalog.DefinitionDependency {
 			return d, nil
 		}
@@ -45,7 +45,7 @@ func (v *View) SQLRoutineRecipeProcedure(read catalog.Read, path analyze.ViewLit
 
 func (v *QueryRenderer) sqlRoutineRecipeName(read catalog.Read, path analyze.ViewLiteralPath, raw parser.FunctionExpr) (string, error) {
 	if v.Presentation.RoutineDeclaration {
-		ref, ok := v.routineRefs[path]
+		ref, ok := v.parts.RoutineRefs[path]
 		if !ok || !raw.StoredSQLRoutine || ref.Domain() != read.CatalogOwner().Domain || ref.Epoch != read.Epoch() {
 			return "", ids.ErrCatalogReplaced
 		}
@@ -157,8 +157,8 @@ func (r Deparser) VariadicRoutineName(
 }
 
 func (v *View) AggregateRecipeProcedure(read catalog.Read, path analyze.ViewLiteralPath, raw parser.AggregateExpr) (*catalog.Procedure, error) {
-	ref, exists := v.routineRefs[path]
-	consumer, _ := read.Relation(v.consumer)
+	ref, exists := v.parts.RoutineRefs[path]
+	consumer, _ := read.Relation(v.parts.Consumer)
 	if !raw.StoredAggregate ||
 		!exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||
@@ -201,7 +201,7 @@ func (v *View) AggregateRecipeProcedure(read catalog.Read, path analyze.ViewLite
 	if err := routine.ValidateAggregateDefinition(read, d); err != nil {
 		return nil, err
 	}
-	for _, dependency := range v.dependencies {
+	for _, dependency := range v.parts.Dependencies {
 		if dependency.Ref == ref && dependency.Revision != 0 && dependency.Purpose == catalog.DefinitionDependency {
 			return d, nil
 		}

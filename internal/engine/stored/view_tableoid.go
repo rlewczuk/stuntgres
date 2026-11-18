@@ -26,7 +26,11 @@ func (v *View) systemAttributeSource(read catalog.Read, column analyze.ViewColum
 	}
 	if column.Occurrence == 0 {
 		relation, ok := read.Relation(column.Owner.Address)
-		if !v.mutationFrame || column.Frame != 1 || !ok || !relation.HasSupportedAttribute(column.SystemAttribute) || !ViewReferenceValid(read, nil, column.Owner) {
+		if !v.parts.MutationFrame ||
+			column.Frame != 1 ||
+			!ok ||
+			!relation.HasSupportedAttribute(column.SystemAttribute) ||
+			!ViewReferenceValid(read, nil, column.Owner) {
 			return nil, fmt.Errorf("stuntgres: invalid frozen mutation system attribute")
 		}
 		return nil, nil
@@ -34,19 +38,19 @@ func (v *View) systemAttributeSource(read catalog.Read, column analyze.ViewColum
 	if column.SystemOld || column.SystemAbsent || column.SystemMerge || column.SystemSide != 0 {
 		return nil, fmt.Errorf("stuntgres: source system attribute has a mutation side")
 	}
-	owner := v.frames[column.Frame]
+	owner := v.parts.Frames[column.Frame]
 	if owner == nil {
 		return nil, fmt.Errorf("stuntgres: missing frozen tableoid frame")
 	}
 	source := viewSourceAt(analyze.ViewFromRoot(owner), column.Occurrence-1)
-	if source == nil || source.Occurrence >= len(v.sources) || source.Ref != column.Owner {
+	if source == nil || source.Occurrence >= len(v.parts.Sources) || source.Ref != column.Owner {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen tableoid occurrence")
 	}
-	leaf := v.sources[source.Occurrence]
+	leaf := v.parts.Sources[source.Occurrence]
 	relation, ok := read.Relation(column.Owner.Address)
 	var consumer *catalog.Relation
-	if v.consumer != (ids.ObjectAddress{}) {
-		consumer, _ = read.Relation(v.consumer)
+	if v.parts.Consumer != (ids.ObjectAddress{}) {
+		consumer, _ = read.Relation(v.parts.Consumer)
 	}
 	if !ok ||
 		leaf.Ref != column.Owner ||
@@ -60,7 +64,7 @@ func (v *View) systemAttributeSource(read catalog.Read, column analyze.ViewColum
 }
 
 func (v *viewLiteralValidator) validateSystemAttributeOccurrence(path analyze.ViewLiteralPath, pos parser.Position) error {
-	column := v.columns[path]
+	column := v.parts.Columns[path]
 	if _, err := v.systemAttributeSource(v.read, column); err != nil {
 		return err
 	}
@@ -100,12 +104,12 @@ func (v *viewLiteralValidator) validateSystemAttributeOccurrence(path analyze.Vi
 		left, right := plan.QueryInputs(root)
 		return grouped(left, slot) || grouped(right, slot)
 	}
-	plan.VisitCTEQuery(v.query.Root, func(plan.Node) {}, func(bound expr.Expr) {
+	plan.VisitCTEQuery(v.parts.Query.Root, func(plan.Node) {}, func(bound expr.Expr) {
 		plan.WalkExpression(bound, func(node expr.Expr) {
 			if n, ok := node.(plan.SystemAttributeExpr); ok && n.SourcePosition() == pos && matches(n) {
 				found = true
 			}
-			if n, ok := node.(plan.GroupExpr); ok && n.Frame == column.Frame && n.SourcePosition() == pos && grouped(v.frames[column.Frame], n.Slot) {
+			if n, ok := node.(plan.GroupExpr); ok && n.Frame == column.Frame && n.SourcePosition() == pos && grouped(v.parts.Frames[column.Frame], n.Slot) {
 				found = true
 			}
 		})
@@ -118,7 +122,7 @@ func (v *viewLiteralValidator) validateSystemAttributeOccurrence(path analyze.Vi
 
 func (v *QueryRenderer) setSourceQualifier(node plan.Node, qualifier string) {
 	source, ok := node.(*plan.SourceNode)
-	if !ok || source.Occurrence < 0 || source.Occurrence >= len(v.sources) || !v.sources[source.Occurrence].SystemAttributeRead {
+	if !ok || source.Occurrence < 0 || source.Occurrence >= len(v.parts.Sources) || !v.parts.Sources[source.Occurrence].SystemAttributeRead {
 		return
 	}
 	if v.sourceQualifiers == nil {

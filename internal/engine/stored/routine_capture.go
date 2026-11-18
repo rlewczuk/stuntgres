@@ -135,14 +135,14 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 		}
 	}
 	visit := func(presentation *View) {
-		if presentation == nil || presentation.query == nil {
+		if presentation == nil || presentation.parts.Query == nil {
 			failure = fmt.Errorf("stuntgres: missing routine capture presentation")
 			return
 		}
 		// Alias datums are definition references, not invocations. The retained
 		// presentation owns their original stamps; current descriptors and names
 		// cannot supply that authority (including during zero-read remap).
-		for _, literal := range presentation.literals {
+		for _, literal := range presentation.parts.Literals {
 			usage := literal.ResultUsage()
 			if !usage.Valid() || literal.Value.Type() != usage.Type {
 				failure = fmt.Errorf("stuntgres: invalid routine literal capture")
@@ -151,7 +151,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 			_, err := regobj.RemapRoutineDatum(literal.Value, func(oid ids.OID) ids.OID {
 				address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: oid}
 				captured := false
-				for _, original := range presentation.dependencies {
+				for _, original := range presentation.parts.Dependencies {
 					if original.Ref.Address != address || original.Purpose != catalog.DefinitionDependency && original.Purpose != catalog.OperandDependency {
 						continue
 					}
@@ -181,7 +181,7 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 				return
 			}
 		}
-		plan.VisitCTEQuery(presentation.query.Root, func(node plan.Node) {
+		plan.VisitCTEQuery(presentation.parts.Query.Root, func(node plan.Node) {
 			switch node := node.(type) {
 			case *plan.AggregateNode:
 				for _, call := range node.Calls {

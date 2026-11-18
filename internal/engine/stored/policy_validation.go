@@ -37,7 +37,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 		return fmt.Errorf("stuntgres: parameter in policy definition")
 	}
 	frozen := expression.presentation
-	if frozen.query == nil || frozen.query.Root == nil || len(frozen.sources) == 0 || frozen.sources[0].Ref.Address != owner.Address() {
+	if frozen.parts.Query == nil || frozen.parts.Query.Root == nil || len(frozen.parts.Sources) == 0 || frozen.parts.Sources[0].Ref.Address != owner.Address() {
 		return fmt.Errorf("stuntgres: invalid policy owner frame")
 	}
 	if err := ValidateViewLeaves(view, frozen); err != nil {
@@ -49,7 +49,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 	if err := frozen.validateNamespaces(); err != nil {
 		return err
 	}
-	for path, usage := range frozen.castUsages {
+	for path, usage := range frozen.parts.CastUsages {
 		if !frozen.validCapturedCastUsage(view, path, usage) {
 			return fmt.Errorf("stuntgres: invalid policy cast authority")
 		}
@@ -57,7 +57,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 			return err
 		}
 	}
-	for _, leaf := range frozen.sources {
+	for _, leaf := range frozen.parts.Sources {
 		source, ok := view.Relation(leaf.Ref.Address)
 		if !ok || leaf.Ref.Domain() != view.CatalogOwner().Domain || leaf.Ref.Address.SubID != 0 {
 			return fmt.Errorf("stuntgres: invalid policy source identity")
@@ -68,7 +68,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 			}
 		}
 	}
-	for _, dep := range frozen.dependencies {
+	for _, dep := range frozen.parts.Dependencies {
 		a := dep.Ref.Address
 		whole := a
 		whole.SubID = 0
@@ -92,7 +92,7 @@ func ValidatePolicy(view catalog.Read, owner *catalog.Relation, expression *Poli
 	// every semantic expression edge below must remain represented.
 	for _, address := range references {
 		found := false
-		for _, dependency := range frozen.dependencies {
+		for _, dependency := range frozen.parts.Dependencies {
 			if dependency.Ref.Address == address {
 				found = true
 				break

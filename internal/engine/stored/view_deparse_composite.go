@@ -51,7 +51,7 @@ func (v *QueryRenderer) frozenCompositeFields(ctx context.Context, catalogView c
 			return nil, fmt.Errorf("stuntgres: missing rendered whole-row field namespace")
 		}
 		exposed = rendered.names
-		namespace := v.namespaces[captured.Source.Namespace-1]
+		namespace := v.parts.Namespaces[captured.Source.Namespace-1]
 		root := v.namespaceRoot(namespace)
 		if function, ok := root.(*plan.FunctionFromNode); ok &&
 			len(function.Calls) == 1 &&
@@ -95,7 +95,7 @@ func (v *QueryRenderer) frozenCompositeFields(ctx context.Context, catalogView c
 func (v *QueryRenderer) compositeExpansionSQL(ctx context.Context, catalog catalog.Read, raw parser.FieldExpr, path analyze.ViewLiteralPath) ([]string, error) {
 	path.Query = v.Frame
 	path.Node = 0
-	captured, ok := v.composites[path]
+	captured, ok := v.parts.Composites[path]
 	if !ok || captured.Kind != analyze.CompositeExpansion {
 		return nil, fmt.Errorf("stuntgres: missing frozen composite expansion")
 	}

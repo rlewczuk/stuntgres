@@ -55,7 +55,7 @@ func (v *QueryRenderer) renderDerivedQuerySQL(
 	}
 	policy := v.Presentation
 	v.Presentation = policy.nestedQueryPresentation(true)
-	text, err := v.SelectQuerySQL(ctx, catalogView, n.Query, v.queries[n.Query])
+	text, err := v.SelectQuerySQL(ctx, catalogView, n.Query, v.parts.Queries[n.Query])
 	v.Presentation = policy
 	if err != nil {
 		return viewRenderFrom{}, err

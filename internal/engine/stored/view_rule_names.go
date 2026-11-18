@@ -89,7 +89,7 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	root := v.View.query.Root.(*plan.ProjectNode)
+	root := v.View.parts.Query.Root.(*plan.ProjectNode)
 	if project.Frame != root.Frame {
 		if err := v.prepareRuleRangeTable(ctx, read, root); err != nil {
 			return err
@@ -128,13 +128,13 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		for cursor < len(v.namespaces) && v.namespaces[cursor].Frame != project.Frame {
+		for cursor < len(v.parts.Namespaces) && v.parts.Namespaces[cursor].Frame != project.Frame {
 			cursor++
 		}
-		if cursor == len(v.namespaces) {
+		if cursor == len(v.parts.Namespaces) {
 			return fmt.Errorf("stuntgres: missing rule range-table occurrence")
 		}
-		namespace := v.namespaces[cursor]
+		namespace := v.parts.Namespaces[cursor]
 		cursor++
 		key := ruleRenderAlias{namespace.Frame, namespace.Node, namespace.Ordinal}
 		preferred := ""
@@ -165,10 +165,10 @@ func (v *QueryRenderer) prepareRuleRangeTable(ctx context.Context, read catalog.
 				if ViewCTETable(from, raw) != nil {
 					preferred = raw.Name.Parts[0].Text
 				} else {
-					if namespace.Ordinal < 0 || namespace.Ordinal >= len(v.sources) {
+					if namespace.Ordinal < 0 || namespace.Ordinal >= len(v.parts.Sources) {
 						return fmt.Errorf("stuntgres: invalid rule range-table source")
 					}
-					relation, ok := read.Relation(v.sources[namespace.Ordinal].Ref.Address)
+					relation, ok := read.Relation(v.parts.Sources[namespace.Ordinal].Ref.Address)
 					if !ok {
 						return ids.ErrCatalogReplaced
 					}

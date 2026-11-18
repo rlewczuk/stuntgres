@@ -448,7 +448,7 @@ func ruleActionSQL(ctx context.Context, view catalog.Read, action ruleRendering)
 	b := action.binding
 	if _, selecting := action.syntax.(*parser.Select); selecting {
 		renderer := action.renderer(action.presentation)
-		return renderer.SelectQuerySQL(ctx, view, action.presentation.syntax, action.presentation.queries[action.presentation.syntax])
+		return renderer.SelectQuerySQL(ctx, view, action.presentation.parts.Syntax, action.presentation.parts.Queries[action.presentation.parts.Syntax])
 	}
 	if _, calling := action.syntax.(*parser.Call); calling {
 		if len(b.Expressions) != 1 || len(b.Expressions[0]) != 1 {
@@ -525,7 +525,7 @@ func ruleActionSQL(ctx context.Context, view catalog.Read, action ruleRendering)
 			source := action
 			source.policy = policy
 			renderer := source.renderer(action.presentation)
-			text, err := renderer.SelectQuerySQL(ctx, view, action.presentation.syntax, action.presentation.queries[action.presentation.syntax])
+			text, err := renderer.SelectQuerySQL(ctx, view, action.presentation.parts.Syntax, action.presentation.parts.Queries[action.presentation.parts.Syntax])
 			if err != nil {
 				return "", err
 			}

@@ -44,26 +44,26 @@ func FreezeQueryPresentation(
 	if err != nil {
 		return nil, err
 	}
-	definition := &View{query: b.Query, syntax: syntax, dependencies: dependencies, barrier: barrier, invoker: invoker, rule: rule}
-	definition.literals, definition.castUsages = b.Capture.Literals, b.Capture.CastUsages
-	definition.routineRefs = b.Capture.RoutineRefs
-	definition.operatorRefs = b.Capture.OperatorRefs
-	definition.composites = b.Capture.Composites
-	definition.similarSubstrings = b.Capture.SimilarSubstrings
-	definition.posixSubstrings = b.Capture.PosixSubstrings
-	definition.collations = b.Capture.Collations
-	definition.columns, definition.stars = b.Capture.Columns, b.Capture.Stars
-	definition.frames, definition.queries = analyze.CollectQueryFrames(b.Query.Root)
-	definition.namespaces = b.Capture.Namespaces
-	definition.sequenceRefs = make(map[int]ids.ObjectRef, len(b.Prepared.SequenceConstants))
+	definition := &View{parts: ViewParts{Query: b.Query, Syntax: syntax, Dependencies: dependencies, Barrier: barrier, Invoker: invoker, Rule: rule}}
+	definition.parts.Literals, definition.parts.CastUsages = b.Capture.Literals, b.Capture.CastUsages
+	definition.parts.RoutineRefs = b.Capture.RoutineRefs
+	definition.parts.OperatorRefs = b.Capture.OperatorRefs
+	definition.parts.Composites = b.Capture.Composites
+	definition.parts.SimilarSubstrings = b.Capture.SimilarSubstrings
+	definition.parts.PosixSubstrings = b.Capture.PosixSubstrings
+	definition.parts.Collations = b.Capture.Collations
+	definition.parts.Columns, definition.parts.Stars = b.Capture.Columns, b.Capture.Stars
+	definition.parts.Frames, definition.parts.Queries = analyze.CollectQueryFrames(b.Query.Root)
+	definition.parts.Namespaces = b.Capture.Namespaces
+	definition.parts.SequenceRefs = make(map[int]ids.ObjectRef, len(b.Prepared.SequenceConstants))
 	for _, constant := range b.Prepared.SequenceConstants {
 		if constant.Temporary != (ids.SessionToken{}) && temporaryMessage != "" && (!temporaryConsumer || constant.Temporary != session) {
 			return nil, sqlstate.New("0A000", temporaryMessage)
 		}
-		definition.sequenceRefs[constant.Offset] = constant.Ref
+		definition.parts.SequenceRefs[constant.Offset] = constant.Ref
 		if _, exists := view.Find(constant.Ref.Address); exists {
-			definition.dependencies = append(
-				definition.dependencies,
+			definition.parts.Dependencies = append(
+				definition.parts.Dependencies,
 				catalog.ExpressionDependency{Ref: constant.Ref, Revision: constant.Stamp, Purpose: catalog.OperandDependency},
 			)
 		}
@@ -78,8 +78,8 @@ func FreezeQueryPresentation(
 				return nil, err
 			}
 			for _, ref := range references {
-				definition.dependencies = append(
-					definition.dependencies,
+				definition.parts.Dependencies = append(
+					definition.parts.Dependencies,
 					catalog.ExpressionDependency{Ref: ref, Revision: view.Get(ref.Address).Revision(), Purpose: catalog.OperandDependency},
 				)
 			}
@@ -89,15 +89,15 @@ func FreezeQueryPresentation(
 			address.ClassID = ids.OperatorClassID
 		}
 		if d, exists := view.Find(address); exists {
-			definition.dependencies = append(
-				definition.dependencies,
+			definition.parts.Dependencies = append(
+				definition.parts.Dependencies,
 				catalog.ExpressionDependency{Ref: view.CatalogOwner().Domain.Ref(view.Epoch(), address), Revision: d.Revision(), Purpose: catalog.OperandDependency},
 			)
 		}
 	}
-	definition.sources = make([]ViewLeaf, len(b.QuerySources))
+	definition.parts.Sources = make([]ViewLeaf, len(b.QuerySources))
 	for occurrence, source := range b.QuerySources {
-		leaf := &definition.sources[occurrence]
+		leaf := &definition.parts.Sources[occurrence]
 		leaf.Ref, leaf.Mark, leaf.Only = source.Ref, source.Mark, source.Only
 		leaf.AnalysisOnly = source.AnalysisOnly
 		leaf.SystemAttributeRead = source.SystemAttributeRead
@@ -114,17 +114,17 @@ func FreezeQueryPresentation(
 		}
 	}
 	if temporaryConsumer {
-		definition.temporary = session
-		definition.references = make(map[ids.ObjectRef]catalog.Descriptor, len(definition.sources)+len(definition.dependencies))
+		definition.parts.Temporary = session
+		definition.parts.References = make(map[ids.ObjectRef]catalog.Descriptor, len(definition.parts.Sources)+len(definition.parts.Dependencies))
 		capture := func(ref ids.ObjectRef) {
 			address := ref.Address
 			address.SubID = 0
-			definition.references[ref] = view.Get(address)
+			definition.parts.References[ref] = view.Get(address)
 		}
-		for _, leaf := range definition.sources {
+		for _, leaf := range definition.parts.Sources {
 			capture(leaf.Ref)
 		}
-		for _, dependency := range definition.dependencies {
+		for _, dependency := range definition.parts.Dependencies {
 			capture(dependency.Ref)
 		}
 	}

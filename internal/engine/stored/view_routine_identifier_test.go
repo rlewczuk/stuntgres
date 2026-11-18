@@ -66,7 +66,7 @@ func TestPGLSNDiffFrozenCallRendering(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := statements[0].(*parser.Select).Targets[0]
-	view := &View{routineInputs: []sqltype.Usage{usage, usage}}
+	view := &View{parts: ViewParts{RoutineInputs: []sqltype.Usage{usage, usage}}}
 	for _, mode := range []struct {
 		name   string
 		policy Presentation

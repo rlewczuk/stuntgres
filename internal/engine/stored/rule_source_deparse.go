@@ -61,12 +61,12 @@ func (a *ruleRendering) prepareNamespaces(ctx context.Context, view catalog.Read
 	if a.sourceRoot == nil {
 		return nil
 	}
-	if a.presentation == nil || a.presentation.syntax == nil || a.presentation.syntax.From == nil {
+	if a.presentation == nil || a.presentation.parts.Syntax == nil || a.presentation.parts.Syntax.From == nil {
 		return fmt.Errorf("stuntgres: missing retained mutation source presentation")
 	}
 	r.Frame = project.Frame
 	r.namespace = r.renderFrames[r.Frame].namespace
-	from, err := r.fromSQL(ctx, view, a.presentation.syntax.From)
+	from, err := r.fromSQL(ctx, view, a.presentation.parts.Syntax.From)
 	if err != nil {
 		return err
 	}

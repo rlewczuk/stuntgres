@@ -19,11 +19,11 @@ import (
 // its owning relation d in catalog v.
 func (definition *View) Validate(v catalog.Read, d *catalog.Relation) error {
 	if definition == nil ||
-		definition.syntax == nil ||
-		definition.query == nil ||
-		definition.query.Root == nil ||
-		definition.rule == 0 ||
-		len(definition.query.Root.Schema()) != len(d.Columns) {
+		definition.parts.Syntax == nil ||
+		definition.parts.Query == nil ||
+		definition.parts.Query.Root == nil ||
+		definition.parts.Rule == 0 ||
+		len(definition.parts.Query.Root.Schema()) != len(d.Columns) {
 		return fmt.Errorf("stuntgres: invalid view definition")
 	}
 	// Authenticate original cast occurrences before accepting their descriptor
@@ -31,7 +31,7 @@ func (definition *View) Validate(v catalog.Read, d *catalog.Relation) error {
 	if err := definition.ValidateLiterals(v); err != nil {
 		return err
 	}
-	for path, usage := range definition.castUsages {
+	for path, usage := range definition.parts.CastUsages {
 		if usage.Type == nil {
 			return fmt.Errorf("stuntgres: missing view cast type")
 		}
@@ -48,7 +48,7 @@ func (definition *View) Validate(v catalog.Read, d *catalog.Relation) error {
 	if err := definition.validateNamespaces(); err != nil {
 		return err
 	}
-	for _, leaf := range definition.sources {
+	for _, leaf := range definition.parts.Sources {
 		source, ok := v.Relation(leaf.Ref.Address)
 		if !ok || !ViewReferenceValid(v, d, leaf.Ref) || leaf.Ref.Address.SubID != 0 {
 			return fmt.Errorf("stuntgres: invalid view source identity")
@@ -82,7 +82,7 @@ func (definition *View) Validate(v catalog.Read, d *catalog.Relation) error {
 			}
 		}
 	}
-	for _, dependency := range definition.dependencies {
+	for _, dependency := range definition.parts.Dependencies {
 		ref := dependency.Ref
 		address := ref.Address
 		address.SubID = 0
@@ -123,17 +123,17 @@ func sameViewLeaf(a, b ViewLeaf) bool {
 
 func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*plan.CTEDefinition) error, coverage *viewSourceCoverage) error {
 	if coverage != nil {
-		if len(definition.sources) > len(coverage.leaves) {
+		if len(definition.parts.Sources) > len(coverage.leaves) {
 			return fmt.Errorf("stuntgres: extra routine source manifest")
 		}
-		for occurrence, leaf := range definition.sources {
+		for occurrence, leaf := range definition.parts.Sources {
 			if !sameViewLeaf(leaf, coverage.leaves[occurrence]) {
 				return fmt.Errorf("stuntgres: inconsistent routine source manifest")
 			}
 		}
 	}
-	seen := make([]*plan.SourceNode, len(definition.sources))
-	projects := make(map[uint32]*plan.ProjectNode, len(definition.frames))
+	seen := make([]*plan.SourceNode, len(definition.parts.Sources))
+	projects := make(map[uint32]*plan.ProjectNode, len(definition.parts.Frames))
 	marked := make(map[uint32]bool)
 	checkUsage := func(usage sqltype.Usage) error {
 		if !usage.Valid() && !usage.CatalogNullUsage() {
@@ -157,9 +157,9 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 				return err
 			}
 		}
-		if project, ok := node.(*plan.ProjectNode); ok && (project.Syntax != nil || definition.frames[project.Frame] == project) {
+		if project, ok := node.(*plan.ProjectNode); ok && (project.Syntax != nil || definition.parts.Frames[project.Frame] == project) {
 			frame = project.Frame
-			frozen := definition.frames[frame]
+			frozen := definition.parts.Frames[frame]
 			if frozen == nil || frozen.Syntax != project.Syntax {
 				return fmt.Errorf("stuntgres: invalid stored query frame")
 			}
@@ -328,7 +328,7 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 					return err
 				}
 			}
-			leaf := definition.sources[n.Occurrence]
+			leaf := definition.parts.Sources[n.Occurrence]
 			source, ok := catalog.Relation(leaf.Ref.Address)
 			if !ok || n.Ref != leaf.Ref || len(n.Schema()) != len(leaf.Attributes) {
 				return fmt.Errorf("stuntgres: invalid view source layout")
@@ -358,12 +358,12 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 				}
 			}
 		case *plan.RowLockNode:
-			project := definition.frames[frame]
+			project := definition.parts.Frames[frame]
 			if marked[frame] ||
 				project == nil ||
 				len(project.Syntax.Locking) == 0 ||
 				analyze.RowLockClause(n.FirstMode) != string(project.Syntax.Locking[0].Mode) ||
-				len(n.Marks) > len(definition.sources) {
+				len(n.Marks) > len(definition.parts.Sources) {
 				return fmt.Errorf("stuntgres: invalid stored view rowmark")
 			}
 			for _, mark := range n.Marks {
@@ -521,7 +521,7 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 		}
 		return nil
 	}
-	if err := visit(definition.query.Root, 0); err != nil {
+	if err := visit(definition.parts.Query.Root, 0); err != nil {
 		return err
 	}
 	for occurrence, source := range seen {
@@ -533,7 +533,7 @@ func validateViewLeaves(catalog catalog.Read, definition *View, modifier func(*p
 			coverage.seen[occurrence] = true
 		}
 	}
-	if len(projects) != len(definition.frames) {
+	if len(projects) != len(definition.parts.Frames) {
 		return fmt.Errorf("stuntgres: invalid view query frame manifest")
 	}
 	for frame, project := range projects {

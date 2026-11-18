@@ -32,7 +32,7 @@ func (p *RoutineProgram) ValidateDefinition(d *catalog.Procedure) error {
 		if p.actions[i].syntax != statement || p.actions[i].presentation == nil {
 			return fmt.Errorf("stuntgres: mismatched SQL-standard command capture")
 		}
-		if inputs := p.actions[i].presentation.routineInputs; len(inputs) != len(d.SQL.Inputs) {
+		if inputs := p.actions[i].presentation.parts.RoutineInputs; len(inputs) != len(d.SQL.Inputs) {
 			return fmt.Errorf("stuntgres: mismatched frozen routine formal namespace")
 		} else {
 			for j, input := range inputs {
@@ -88,7 +88,7 @@ func validateRoutineModifiers(action RuleAction, read catalog.Read) error {
 	var statements map[parser.Statement]bool
 	err := VisitRuleModifiers(action.binding, func(definition *plan.CTEDefinition, mutation *analyze.Binding) error {
 		presentation := action.modifierPresentations[definition.Statement]
-		if presentation == nil || presentation.actionSyntax != definition.Statement || statements[definition.Statement] {
+		if presentation == nil || presentation.parts.ActionSyntax != definition.Statement || statements[definition.Statement] {
 			return fmt.Errorf("stuntgres: mismatched routine modifier presentation")
 		}
 		if statements == nil {
@@ -118,7 +118,7 @@ func validateRoutineModifiers(action RuleAction, read catalog.Read) error {
 		if err := validateRoutineSourceManifest(action); err != nil {
 			return err
 		}
-		coverage = &viewSourceCoverage{leaves: action.presentation.sources, seen: make([]bool, len(action.presentation.sources))}
+		coverage = &viewSourceCoverage{leaves: action.presentation.parts.Sources, seen: make([]bool, len(action.presentation.parts.Sources))}
 	}
 	modifier := func(definition *plan.CTEDefinition) error {
 		if !statements[definition.Statement] {
@@ -151,19 +151,19 @@ func validateRoutineModifiers(action RuleAction, read catalog.Read) error {
 }
 
 func validateRoutineActionScalars(action RuleAction, read catalog.Read) error {
-	if action.presentation == nil || action.presentation.query == nil {
+	if action.presentation == nil || action.presentation.parts.Query == nil {
 		return fmt.Errorf("stuntgres: missing routine command presentation")
 	}
 	if _, selecting := action.syntax.(*parser.Select); selecting {
 		if action.binding.Query == nil {
 			return fmt.Errorf("stuntgres: missing routine SELECT capture")
 		}
-		return validateRoutineQueryScalars(action.binding.Query.Root, action.presentation.routineInputs, read)
+		return validateRoutineQueryScalars(action.binding.Query.Root, action.presentation.parts.RoutineInputs, read)
 	}
 	if insert, ok := action.syntax.(*parser.Insert); ok && insert.Source != nil && action.binding.Query != nil {
-		return validateRoutineQueryScalars(action.binding.Query.Root, action.presentation.routineInputs, read)
+		return validateRoutineQueryScalars(action.binding.Query.Root, action.presentation.parts.RoutineInputs, read)
 	}
-	project, ok := action.presentation.query.Root.(*plan.ProjectNode)
+	project, ok := action.presentation.parts.Query.Root.(*plan.ProjectNode)
 	if !ok {
 		return fmt.Errorf("stuntgres: missing routine mutation frame")
 	}
@@ -178,7 +178,7 @@ func validateRoutineActionScalars(action RuleAction, read catalog.Read) error {
 			return
 		}
 		count++
-		failure = validateRoutineScalar(bound, action.presentation.routineInputs, read)
+		failure = validateRoutineScalar(bound, action.presentation.parts.RoutineInputs, read)
 	})
 	if failure != nil {
 		return failure
@@ -190,7 +190,7 @@ func validateRoutineActionScalars(action RuleAction, read catalog.Read) error {
 }
 
 func validateRoutinePresentation(read catalog.Read, presentation *View, modifier func(*plan.CTEDefinition) error, coverage *viewSourceCoverage) error {
-	if presentation == nil || presentation.query == nil || presentation.query.Root == nil {
+	if presentation == nil || presentation.parts.Query == nil || presentation.parts.Query.Root == nil {
 		return fmt.Errorf("stuntgres: missing routine query capture")
 	}
 	if err := presentation.ValidateLiterals(read); err != nil {
@@ -203,11 +203,11 @@ func validateRoutinePresentation(read catalog.Read, presentation *View, modifier
 }
 
 func validateRoutineSourceManifest(action RuleAction) error {
-	if len(action.presentation.sources) != len(action.binding.QuerySources) {
+	if len(action.presentation.parts.Sources) != len(action.binding.QuerySources) {
 		return fmt.Errorf("stuntgres: mismatched routine source manifest")
 	}
 	for occurrence, source := range action.binding.QuerySources {
-		leaf := action.presentation.sources[occurrence]
+		leaf := action.presentation.parts.Sources[occurrence]
 		if source.Relation == nil {
 			return fmt.Errorf("stuntgres: missing routine source descriptor")
 		}
@@ -233,10 +233,10 @@ func validateRoutineSourceManifest(action RuleAction) error {
 // Rebind uses the zero read only for pre-remap structural validation: original
 // captures belong to the old catalog. Current identity is checked after remap.
 func validateRoutineScalars(presentation *View, read catalog.Read) error {
-	if presentation == nil || presentation.query == nil {
+	if presentation == nil || presentation.parts.Query == nil {
 		return fmt.Errorf("stuntgres: missing routine query capture")
 	}
-	return validateRoutineQueryScalars(presentation.query.Root, presentation.routineInputs, read)
+	return validateRoutineQueryScalars(presentation.parts.Query.Root, presentation.parts.RoutineInputs, read)
 }
 
 func validateRoutineQueryScalars(root plan.Node, inputs []sqltype.Usage, read catalog.Read) error {

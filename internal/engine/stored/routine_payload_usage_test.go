@@ -41,7 +41,10 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 			literal := plan.LiteralExpr{Info: expr.Info{Usage: leaf}, Value: sqltype.Null(leaf.Type)}
 			collated := plan.CollationExpr{Info: expr.Info{Usage: leaf}, Child: literal}
 			var node expr.Expr = collated
-			var raw parser.Expr = parser.CollateExpr{Child: parser.LiteralExpr{Value: parser.Value{Kind: parser.NullValue}}, Name: parser.ObjectName{Parts: []parser.Identifier{{Text: collations[0].Name()}}}}
+			var raw parser.Expr = parser.CollateExpr{
+				Child: parser.LiteralExpr{Value: parser.Value{Kind: parser.NullValue}},
+				Name:  parser.ObjectName{Parts: []parser.Identifier{{Text: collations[0].Name()}}},
+			}
 			collationPath := analyze.ViewLiteralPath{Query: 1, Clause: analyze.ViewTargetLiteral}
 			path := collationPath
 			path.Node = 1
@@ -56,9 +59,32 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 				t.Fatal("source default", err)
 			}
 			syntax := &parser.Select{Targets: []parser.Expr{raw}}
-			root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "v", Usage: usage}}, Child: &plan.SingletonNode{}, Expressions: []expr.Expr{node}, Syntax: syntax, Frame: 1}
-			presentation := NewView(ViewParts{Query: &plan.Query{Root: root}, Syntax: syntax, RoutineInputs: []sqltype.Usage{usage}, Frames: map[uint32]*plan.ProjectNode{1: root}, Queries: map[*parser.Select]*plan.ProjectNode{syntax: root}, Literals: map[analyze.ViewLiteralPath]plan.LiteralExpr{path: literal}, Dependencies: defaults.Dependencies(), Collations: map[analyze.ViewLiteralPath]uint32{collationPath: uint32(collations[0].OID)}})
-			action := NewRuleAction(RuleActionParts{Syntax: syntax, Binding: analyze.Binding{Query: &plan.Query{Root: root}, Dependencies: defaults.Dependencies()}, Presentation: presentation})
+			root := &plan.ProjectNode{
+				QuerySchema: plan.QuerySchema{{Name: "v", Usage: usage}},
+				Child:       &plan.SingletonNode{},
+				Expressions: []expr.Expr{node},
+				Syntax:      syntax,
+				Frame:       1,
+			}
+			presentation := NewView(
+				ViewParts{
+					Query:         &plan.Query{Root: root},
+					Syntax:        syntax,
+					RoutineInputs: []sqltype.Usage{usage},
+					Frames:        map[uint32]*plan.ProjectNode{1: root},
+					Queries:       map[*parser.Select]*plan.ProjectNode{syntax: root},
+					Literals:      map[analyze.ViewLiteralPath]plan.LiteralExpr{path: literal},
+					Dependencies:  defaults.Dependencies(),
+					Collations:    map[analyze.ViewLiteralPath]uint32{collationPath: uint32(collations[0].OID)},
+				},
+			)
+			action := NewRuleAction(
+				RuleActionParts{
+					Syntax:       syntax,
+					Binding:      analyze.Binding{Query: &plan.Query{Root: root}, Dependencies: defaults.Dependencies()},
+					Presentation: presentation,
+				},
+			)
 			body := NewRoutineProgram([]RuleAction{action})
 			definition := &proc.Definition{Standard: true, Name: "usage_payload", Result: usage, Statements: []parser.Statement{syntax}}
 			if err := definition.SetFormals([]proc.Formal{{Mode: "i", Name: "value", Usage: usage, HasDefault: true}}); err != nil {
@@ -100,7 +126,12 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 				t.Fatal(err)
 			}
 			published, _ := read.Procedure(current.Address())
-			if captured.Revision() != 2 || published.Revision() != 7 || !routine.SameRoutineDeclaration(published, captured) || captured.SQL != published.SQL || captured.SQLBody != published.SQLBody || captured.SQLDefaults != published.SQLDefaults {
+			if captured.Revision() != 2 ||
+				published.Revision() != 7 ||
+				!routine.SameRoutineDeclaration(published, captured) ||
+				captured.SQL != published.SQL ||
+				captured.SQLBody != published.SQLBody ||
+				captured.SQLDefaults != published.SQLDefaults {
 				t.Fatal("current and historical declarations lost original shared payload authority")
 			}
 			wantLeaf := leaf
@@ -120,16 +151,33 @@ func TestRoutinePayloadUsageRemap(t *testing.T) {
 			mappedAction := captured.SQLBody.(*RoutineProgram).Action(0)
 			mappedRoot := mappedAction.Binding().Query.Root.(*plan.ProjectNode)
 			mappedView := mappedAction.presentation
-			usages := []sqltype.Usage{captured.SQL.Result, captured.SQL.Formals[0].Usage, captured.SQL.Inputs[0], mappedDefault.ResultUsage(), mappedRoot.Expressions[0].ResultUsage(), mappedRoot.QuerySchema[0].Usage, mappedView.query.Root.(*plan.ProjectNode).Expressions[0].ResultUsage(), mappedView.routineInputs[0]}
+			usages := []sqltype.Usage{
+				captured.SQL.Result,
+				captured.SQL.Formals[0].Usage,
+				captured.SQL.Inputs[0],
+				mappedDefault.ResultUsage(),
+				mappedRoot.Expressions[0].ResultUsage(),
+				mappedRoot.QuerySchema[0].Usage,
+				mappedView.parts.Query.Root.(*plan.ProjectNode).Expressions[0].ResultUsage(),
+				mappedView.parts.RoutineInputs[0],
+			}
 			for i, got := range usages {
 				if got != want {
 					t.Fatalf("payload usage %d = %#v, want one coherent occurrence %#v", i, got, want)
 				}
 			}
-			if mappedView.literals[path].ResultUsage() != wantLeaf || mappedView.collations[collationPath] != uint32(collations[1].OID) {
+			if mappedView.parts.Literals[path].ResultUsage() != wantLeaf || mappedView.parts.Collations[collationPath] != uint32(collations[1].OID) {
 				t.Fatal("frozen presentation retained source collation identity")
 			}
-			if captured.Body[0].Routine != captured || captured.Body[1].Routine != captured || original.Body[0].Routine != &original || original.SQL != definition || original.SQLBody != body || original.SQLDefaults != defaults || definition.Result != usage || root.Expressions[0].ResultUsage() != usage || presentation.collations[collationPath] != uint32(collations[0].OID) {
+			if captured.Body[0].Routine != captured ||
+				captured.Body[1].Routine != captured ||
+				original.Body[0].Routine != &original ||
+				original.SQL != definition ||
+				original.SQLBody != body ||
+				original.SQLDefaults != defaults ||
+				definition.Result != usage ||
+				root.Expressions[0].ResultUsage() != usage ||
+				presentation.parts.Collations[collationPath] != uint32(collations[0].OID) {
 				t.Fatal("mapping mutated source payload/graph or lost shared historical edges")
 			}
 			if err := captured.SQLDefaults.ValidateDefinition(captured); err != nil {
@@ -190,17 +238,23 @@ func TestRoutinePayloadPLRecordUsageRemap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	definition.PL, err = proc.CompilePL(&definition, definition.PLSyntax, false, plpgsqlUnitCollation(t, read), func(raw parser.PLType) (sqltype.Usage, bool, error) {
-		if raw.Type.Name == "bool" || raw.Type.Name == "boolean" {
-			boolean, ok := read.LookupType(sqltype.Bool)
-			if !ok {
-				t.Fatal("missing implicit FOUND type")
+	definition.PL, err = proc.CompilePL(
+		&definition,
+		definition.PLSyntax,
+		false,
+		plpgsqlUnitCollation(t, read),
+		func(raw parser.PLType) (sqltype.Usage, bool, error) {
+			if raw.Type.Name == "bool" || raw.Type.Name == "boolean" {
+				boolean, ok := read.LookupType(sqltype.Bool)
+				if !ok {
+					t.Fatal("missing implicit FOUND type")
+				}
+				return boolean.Usage(), false, nil
 			}
-			return boolean.Usage(), false, nil
-		}
-		t.Fatalf("unexpected declaration type %v", raw)
-		return sqltype.Usage{}, false, nil
-	})
+			t.Fatalf("unexpected declaration type %v", raw)
+			return sqltype.Usage{}, false, nil
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +285,11 @@ func TestRoutinePayloadPLRecordUsageRemap(t *testing.T) {
 	}
 	published, _ := read.Procedure(current.Address())
 	got := captured.SQL.PL.Variables[0].Usage
-	if got.Type == nested || got != captured.SQL.Formals[0].Usage || got != captured.SQL.Inputs[0] || captured.SQL != published.SQL || captured.SQL.PL != published.SQL.PL {
+	if got.Type == nested ||
+		got != captured.SQL.Formals[0].Usage ||
+		got != captured.SQL.Inputs[0] ||
+		captured.SQL != published.SQL ||
+		captured.SQL.PL != published.SQL.PL {
 		t.Fatal("PL and declaration lost their shared nested record occurrence")
 	}
 	mappedLeaf := got.Type.CompositeMember(0).Usage.Type.CompositeMember(0).Usage
@@ -241,7 +299,10 @@ func TestRoutinePayloadPLRecordUsageRemap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mappedLeaf != want || original.SQL.PL.Variables[0].Usage.Type != nested || nested.CompositeMember(0).Usage.Type != shape || shape.CompositeMember(0).Usage != leaf {
+	if mappedLeaf != want ||
+		original.SQL.PL.Variables[0].Usage.Type != nested ||
+		nested.CompositeMember(0).Usage.Type != shape ||
+		shape.CompositeMember(0).Usage != leaf {
 		t.Fatal("nested PL record usage incoherent or source mutated")
 	}
 }

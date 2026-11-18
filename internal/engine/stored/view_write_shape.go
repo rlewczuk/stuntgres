@@ -22,7 +22,7 @@ func ViewUpdatabilityShape(d *catalog.Relation) (*plan.ProjectNode, *plan.Source
 }
 
 func viewWriteShape(d *catalog.Relation, collectPredicates bool) (*plan.ProjectNode, *plan.SourceNode, []expr.Expr, string) {
-	q := ViewOf(d).syntax
+	q := ViewOf(d).parts.Syntax
 	if q.Distinct != nil {
 		return nil, nil, nil, "Views containing DISTINCT are not automatically updatable."
 	}
@@ -41,7 +41,7 @@ func viewWriteShape(d *catalog.Relation, collectPredicates bool) (*plan.ProjectN
 	if len(q.With) != 0 {
 		return nil, nil, nil, "Views containing WITH are not automatically updatable."
 	}
-	p, ok := ViewOf(d).query.Root.(*plan.ProjectNode)
+	p, ok := ViewOf(d).parts.Query.Root.(*plan.ProjectNode)
 	if !ok {
 		return nil, nil, nil, "Views that do not select from a single table or view are not automatically updatable."
 	}

@@ -91,7 +91,7 @@ func (p *RoutineProgram) VisitGroupingConstraintDependencies(view catalog.Read, 
 			if presentation == nil {
 				return false
 			}
-			for frame, project := range presentation.frames {
+			for frame, project := range presentation.parts.Frames {
 				aggregate := routineGroupingAggregate(project)
 				if aggregate == nil {
 					continue
@@ -136,7 +136,7 @@ func (p *RoutineProgram) VisitGroupingConstraintDependencies(view catalog.Read, 
 // This focused check never re-admits retained callee metadata.
 func validateRoutineGrouping(action RuleAction, dependencies []catalog.ExpressionDependency, view catalog.Read) error {
 	check := func(presentation *View, root plan.Node, inventory bool) error {
-		if presentation == nil || presentation.query == nil {
+		if presentation == nil || presentation.parts.Query == nil {
 			return fmt.Errorf("stuntgres: missing routine grouping presentation")
 		}
 		var failure error
@@ -155,7 +155,7 @@ func validateRoutineGrouping(action RuleAction, dependencies []catalog.Expressio
 				return
 			}
 			var frame uint32
-			for id, project := range presentation.frames {
+			for id, project := range presentation.parts.Frames {
 				if routineGroupingAggregate(project) == aggregate {
 					frame = id
 					break
@@ -169,7 +169,7 @@ func validateRoutineGrouping(action RuleAction, dependencies []catalog.Expressio
 			if frame == 0 && len(aggregate.Dependencies) == 0 && len(aggregate.Dependent) == 0 {
 				return
 			}
-			project := presentation.frames[frame]
+			project := presentation.parts.Frames[frame]
 			frozen := routineGroupingAggregate(project)
 			if frame == 0 || project == nil || project.Frame != frame || !sameRoutineGrouping(aggregate, frozen) {
 				failure = fmt.Errorf("stuntgres: missing routine grouping frame association")
@@ -189,7 +189,7 @@ func validateRoutineGrouping(action RuleAction, dependencies []catalog.Expressio
 			}
 		}, func(expr.Expr) {}, true)
 		if failure == nil && inventory {
-			for frame, project := range presentation.frames {
+			for frame, project := range presentation.parts.Frames {
 				aggregate := routineGroupingAggregate(project)
 				if aggregate != nil && (len(aggregate.Dependent) != 0 || len(aggregate.Dependencies) != 0) && !retained[frame] {
 					return fmt.Errorf("stuntgres: orphan routine grouping frame")
@@ -198,17 +198,17 @@ func validateRoutineGrouping(action RuleAction, dependencies []catalog.Expressio
 		}
 		return failure
 	}
-	if action.presentation == nil || action.presentation.query == nil {
+	if action.presentation == nil || action.presentation.parts.Query == nil {
 		return fmt.Errorf("stuntgres: missing routine grouping presentation")
 	}
-	if err := check(action.presentation, action.presentation.query.Root, true); err != nil {
+	if err := check(action.presentation, action.presentation.parts.Query.Root, true); err != nil {
 		return err
 	}
 	for _, presentation := range action.modifierPresentations {
-		if presentation == nil || presentation.query == nil {
+		if presentation == nil || presentation.parts.Query == nil {
 			return fmt.Errorf("stuntgres: missing routine modifier grouping presentation")
 		}
-		if err := check(presentation, presentation.query.Root, true); err != nil {
+		if err := check(presentation, presentation.parts.Query.Root, true); err != nil {
 			return err
 		}
 	}
@@ -261,8 +261,8 @@ func validateRoutineGroupingAggregate(
 	for _, proof := range aggregate.Dependencies {
 		if proof.Frame != frame ||
 			proof.Occurrence < 0 ||
-			proof.Occurrence >= len(presentation.sources) ||
-			presentation.sources[proof.Occurrence].Ref != proof.Parent {
+			proof.Occurrence >= len(presentation.parts.Sources) ||
+			presentation.parts.Sources[proof.Occurrence].Ref != proof.Parent {
 			return fmt.Errorf("stuntgres: invalid original routine grouping association")
 		}
 		source, _ := groupDependencySource(aggregate.Child, proof.Occurrence, 0)

@@ -14,7 +14,7 @@ import (
 )
 
 func (v *View) sampleProcedure(read catalog.Read, path analyze.ViewLiteralPath) (*catalog.Procedure, error) {
-	project := v.frames[path.Query]
+	project := v.parts.Frames[path.Query]
 	if project == nil {
 		return nil, fmt.Errorf("stuntgres: missing sampling frame")
 	}
@@ -25,8 +25,8 @@ func (v *View) sampleProcedure(read catalog.Read, path analyze.ViewLiteralPath) 
 // Validate executable leaves as well as retained presentation frames: a query
 // rewrite can replace the former without replacing the latter.
 func (v *View) sampleSourceProcedure(read catalog.Read, path analyze.ViewLiteralPath, source *plan.SourceNode) (*catalog.Procedure, error) {
-	ref, exists := v.routineRefs[path]
-	consumer, _ := read.Relation(v.consumer)
+	ref, exists := v.parts.RoutineRefs[path]
+	consumer, _ := read.Relation(v.parts.Consumer)
 	if !exists ||
 		ref.Address.ClassID != ids.ProcedureClassID ||
 		ref.Address.SubID != 0 ||
@@ -52,7 +52,7 @@ func (v *View) sampleSourceProcedure(read catalog.Read, path analyze.ViewLiteral
 	if source.Sample.Argument == nil || source.Sample.Argument.ResultUsage().Type == nil || source.Sample.Argument.ResultUsage().Type.ID() != argumentType {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen sampling argument")
 	}
-	for _, dependency := range v.dependencies {
+	for _, dependency := range v.parts.Dependencies {
 		if dependency.Ref == ref && dependency.Revision != 0 && dependency.Purpose == catalog.DefinitionDependency {
 			return procedure, nil
 		}
