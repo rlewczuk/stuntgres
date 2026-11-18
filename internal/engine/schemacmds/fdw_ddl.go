@@ -7,6 +7,7 @@ import (
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/tablecmds"
 	"stuntgres/internal/parser"
 )
@@ -27,25 +28,7 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 	}
 	op := scope.Op
 	e.Mu.Lock()
-	auth, err := e.AuthorizationLocked(op)
-	if err != nil {
-		e.Mu.Unlock()
-		return core.Result{}, err
-	}
-	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
-	var pending *tablecmds.PendingPartitionDefinition
-	var jobs []fdw.Validation
-	var roots []ids.ObjectAddress
-	if s.Action == "create" && s.Kind == "table" && s.Table.PartitionOf != nil {
-		host := tablecmds.NewTableHost(e, op, stage)
-		jobs, roots, err = fdw.StageTableUsing(host, auth, s, scope.Input, func(syntax *parser.CreateTable, namespace ids.ObjectAddress) error {
-			var createErr error
-			pending, createErr = tablecmds.SchemaPartitionTableLocked(e, scope, auth, stage, syntax, namespace, catalog.ForeignRelation)
-			return createErr
-		})
-	} else {
-		jobs, roots, err = stageForeignLocked(e, scope, auth, stage, s)
-	}
+	stage, pending, jobs, roots, err := stageForeignDDLLocked(e, scope, s, op)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
@@ -83,6 +66,36 @@ func ExecuteForeignDDL(e *core.Engine, scope *core.StatementScope, s *parser.For
 	}
 	err = e.ValidateAndPublishCatalogStage(scope, stage, stage.Base.Epoch())
 	return core.Result{}, err
+}
+
+// stageForeignDDLLocked is the lock window of ExecuteForeignDDL.
+// Engine.Mu is held on entry and on every return.
+func stageForeignDDLLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL, op *session.Operation) (
+	*core.CatalogStage,
+	*tablecmds.PendingPartitionDefinition,
+	[]fdw.Validation,
+	[]ids.ObjectAddress,
+	error,
+) {
+	auth, err := e.AuthorizationLocked(op)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
+	var pending *tablecmds.PendingPartitionDefinition
+	var jobs []fdw.Validation
+	var roots []ids.ObjectAddress
+	if s.Action == "create" && s.Kind == "table" && s.Table.PartitionOf != nil {
+		host := tablecmds.NewTableHost(e, op, stage)
+		jobs, roots, err = fdw.StageTableUsing(host, auth, s, scope.Input, func(syntax *parser.CreateTable, namespace ids.ObjectAddress) error {
+			var createErr error
+			pending, createErr = tablecmds.SchemaPartitionTableLocked(e, scope, auth, stage, syntax, namespace, catalog.ForeignRelation)
+			return createErr
+		})
+	} else {
+		jobs, roots, err = stageForeignLocked(e, scope, auth, stage, s)
+	}
+	return stage, pending, jobs, roots, err
 }
 
 // stageForeignLocked stages WRAPPER, SERVER, USER MAPPING and CREATE or

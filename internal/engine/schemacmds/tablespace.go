@@ -35,29 +35,11 @@ func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *p
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-	auth, err := e.AuthorizationLocked(scope.Op)
+	auth, old, err := checkTablespaceRenameLocked(e, scope, stmt)
 	if err != nil {
-		return fail(err)
+		e.Mu.Unlock()
+		return core.Result{}, err
 	}
-	ref, err := schemadef.TablespaceRef(auth.View, stmt.Name.Text)
-	if err != nil {
-		return fail(err)
-	}
-	if err := auth.View.Check(auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
-		var diagnostic *sqlstate.Error
-		if errors.As(err, &diagnostic) && diagnostic.Code == "42501" {
-			err = sqlstate.New("42501", "permission denied for tablespace "+stmt.Name.Text)
-		}
-		return fail(err)
-	}
-	if err := catalog.ValidateTablespaceName(
-		stmt.NewName.Text,
-		auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: stmt.NewName.Text}) != (ids.ObjectAddress{}),
-	); err != nil {
-		return fail(err)
-	}
-	old := auth.Catalog.Get(ref.Address).(*catalog.Tablespace)
 	stage := core.OwnershipStage(e, auth, scope.Op)
 	next := *old
 	next.ObjectName = stmt.NewName.Text
@@ -72,6 +54,39 @@ func ExecuteRenameTablespace(e *core.Engine, scope *core.StatementScope, stmt *p
 		return core.Result{}, err
 	}
 	return core.PublishOwnership(e, scope, stage)
+}
+
+// checkTablespaceRenameLocked resolves the tablespace of ALTER TABLESPACE
+// RENAME, checks that the current user owns it and that the new name is free,
+// and returns its descriptor.
+// Engine.Mu is held on entry and on every return.
+func checkTablespaceRenameLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	stmt *parser.AlterTablespaceRename,
+) (core.AuthorizationView, *catalog.Tablespace, error) {
+	auth, err := e.AuthorizationLocked(scope.Op)
+	if err != nil {
+		return core.AuthorizationView{}, nil, err
+	}
+	ref, err := schemadef.TablespaceRef(auth.View, stmt.Name.Text)
+	if err != nil {
+		return core.AuthorizationView{}, nil, err
+	}
+	if err := auth.View.Check(auth, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
+		var diagnostic *sqlstate.Error
+		if errors.As(err, &diagnostic) && diagnostic.Code == "42501" {
+			err = sqlstate.New("42501", "permission denied for tablespace "+stmt.Name.Text)
+		}
+		return core.AuthorizationView{}, nil, err
+	}
+	if err := catalog.ValidateTablespaceName(
+		stmt.NewName.Text,
+		auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.TablespaceClassID, Name: stmt.NewName.Text}) != (ids.ObjectAddress{}),
+	); err != nil {
+		return core.AuthorizationView{}, nil, err
+	}
+	return auth, auth.Catalog.Get(ref.Address).(*catalog.Tablespace), nil
 }
 
 // ExecuteDropTablespace handles the reachable native identities. Both fixed

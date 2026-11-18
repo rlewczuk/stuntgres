@@ -16,13 +16,7 @@ var _ extension.DictionaryHost = SchemaHost{}
 // The caller holds no engine mutex; the returned candidate is not published.
 func StageDictionaryDetached(e *core.Engine, op *session.Operation, stmt parser.Statement) (*core.CatalogStage, error) {
 	e.Mu.Lock()
-	auth, err := schemaAuthorizationLocked(e, op)
-	if err != nil {
-		e.Mu.Unlock()
-		return nil, err
-	}
-	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
-	preparation, err := extension.PrepareDictionary(newSchemaHost(e, op, stage), auth, stmt)
+	stage, preparation, err := prepareDictionaryLocked(e, op, stmt)
 	e.Mu.Unlock()
 	if err == nil {
 		err = preparation.Compile(op.Context(), newSchemaHost(e, op, stage))
@@ -34,6 +28,20 @@ func StageDictionaryDetached(e *core.Engine, op *session.Operation, stmt parser.
 	e.Mu.Lock()
 	defer e.Mu.Unlock()
 	return CompleteDictionaryLocked(e, op, stmt, stage, &preparation)
+}
+
+// prepareDictionaryLocked authorizes the dictionary statement, begins its
+// catalog stage and captures the semantic inputs of the compile step. The
+// stage is nil only when authorization fails.
+// Engine.Mu is held on entry and on every return.
+func prepareDictionaryLocked(e *core.Engine, op *session.Operation, stmt parser.Statement) (*core.CatalogStage, extension.DictionaryPreparation, error) {
+	auth, err := schemaAuthorizationLocked(e, op)
+	if err != nil {
+		return nil, extension.DictionaryPreparation{}, err
+	}
+	stage := e.BeginAuthorizedCatalogStage(auth, op.Session)
+	preparation, err := extension.PrepareDictionary(newSchemaHost(e, op, stage), auth, stmt)
+	return stage, preparation, err
 }
 
 // CompleteDictionaryLocked fences the compiled semantic inputs and applies the

@@ -23,32 +23,16 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
 	e.Mu.Lock()
-	fail := func(err error) (core.Result, error) { e.Mu.Unlock(); return core.Result{}, err }
-	auth, err := e.AuthorizationLocked(scope.Op)
+	auth, plan, stage, err := stageOwnedLocked(e, scope, stmt)
+	e.Mu.Unlock()
 	if err != nil {
-		return fail(err)
-	}
-	plan, err := role.PlanOwned(auth.View, stmt, func(address ids.ObjectAddress) string {
-		path, _ := auth.ReferencePath()
-		return stored.DependencyObject(auth.Catalog, address, path)
-	})
-	if err != nil {
-		return fail(err)
+		return core.Result{}, err
 	}
 	if plan.Noop {
-		e.Mu.Unlock()
 		scope.CompleteUtility()
 		return core.Result{}, scope.Op.Context().Err()
 	}
 	reassign, sources, mode, roots, primaryRoot := plan.Reassign, plan.Sources, plan.Mode, plan.Roots, plan.PrimaryRoot
-	stage := core.OwnershipStage(e, auth, scope.Op)
-	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
-	if !reassign {
-		for _, address := range roots {
-			stage.MarkDrop(address, catalog.DropProvenance{Original: true})
-		}
-	}
-	e.Mu.Unlock()
 	defer func() { e.DiscardCatalogStage(stage) }()
 	// Pin roots/associations and actual policy-deletion survivors in one
 	// canonical order before producing private candidates.
@@ -81,43 +65,7 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 		}
 	}
 	e.Mu.Lock()
-	if objectLocked {
-		// Admission may have waited for a peer ALTER. Reauthorize the same
-		// root set before staging; language definitions retain their captured
-		// predecessors rather than silently adopting changed execution routes.
-		fresh, failure := e.AuthorizationLocked(scope.Op)
-		if failure != nil {
-			return fail(failure)
-		}
-		if fresh.Catalog.Epoch() != stage.Base.Epoch() {
-			return fail(ids.ErrCatalogReplaced)
-		}
-		for _, address := range roots {
-			if address.ClassID == ids.LanguageClassID && fresh.Catalog.Get(address) != stage.Base.Get(address) {
-				return fail(ids.ErrCatalogReplaced)
-			}
-		}
-		current, failure := role.PlanOwned(fresh.View, stmt, func(address ids.ObjectAddress) string {
-			path, _ := fresh.ReferencePath()
-			return stored.DependencyObject(fresh.Catalog, address, path)
-		})
-		if failure != nil {
-			return fail(failure)
-		}
-		if current.Target != plan.Target || !maps.Equal(current.Sources, sources) || !slices.Equal(current.Roots, roots) {
-			return fail(catalog.Conflict{})
-		}
-		e.DiscardCatalogStage(stage)
-		auth, plan = fresh, current
-		stage = core.OwnershipStage(e, auth, scope.Op)
-		stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
-		if !reassign {
-			for _, address := range roots {
-				stage.MarkDrop(address, catalog.DropProvenance{Original: true})
-			}
-		}
-	}
-	err = role.StageOwned(newRoleHost(e, scope.Op, stage), auth, plan)
+	auth, stage, err = stageOwnedObjectsLocked(e, scope, stmt, auth, plan, stage, objectLocked)
 	e.Mu.Unlock()
 	if err != nil {
 		return core.Result{}, err
@@ -228,4 +176,93 @@ func ExecuteOwned(e *core.Engine, scope *core.StatementScope, stmt parser.Statem
 		scope.Op.EmitNotice(session.LevelNotice, sqlstate.Error{Severity: "NOTICE", SeverityUnlocalized: "NOTICE", Code: "00000", Message: message, Detail: detail})
 	}
 	return result, err
+}
+
+// stageOwnedLocked plans REASSIGN OWNED or DROP OWNED and begins its ownership
+// stage with the drop roots marked. It begins no stage for a plan that changes
+// nothing.
+// Engine.Mu is held on entry and on every return.
+func stageOwnedLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	stmt parser.Statement,
+) (core.AuthorizationView, role.OwnedPlan, *core.CatalogStage, error) {
+	auth, err := e.AuthorizationLocked(scope.Op)
+	if err != nil {
+		return core.AuthorizationView{}, role.OwnedPlan{}, nil, err
+	}
+	plan, err := role.PlanOwned(auth.View, stmt, func(address ids.ObjectAddress) string {
+		path, _ := auth.ReferencePath()
+		return stored.DependencyObject(auth.Catalog, address, path)
+	})
+	if err != nil {
+		return core.AuthorizationView{}, role.OwnedPlan{}, nil, err
+	}
+	if plan.Noop {
+		return auth, plan, nil, nil
+	}
+	stage := core.OwnershipStage(e, auth, scope.Op)
+	stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
+	if !plan.Reassign {
+		for _, address := range plan.Roots {
+			stage.MarkDrop(address, catalog.DropProvenance{Original: true})
+		}
+	}
+	return auth, plan, stage, nil
+}
+
+// stageOwnedObjectsLocked stages the ownership or drop changes of the owned
+// objects. When a lock wait on global objects preceded it, it first
+// reauthorizes, checks that the plan still selects the same roots and begins a
+// new stage in place of stage. On a failed check it returns stage unchanged,
+// so that the caller still discards it.
+// Engine.Mu is held on entry and on every return.
+func stageOwnedObjectsLocked(
+	e *core.Engine,
+	scope *core.StatementScope,
+	stmt parser.Statement,
+	auth core.AuthorizationView,
+	plan role.OwnedPlan,
+	stage *core.CatalogStage,
+	objectLocked bool,
+) (core.AuthorizationView, *core.CatalogStage, error) {
+	if objectLocked {
+		// Admission may have waited for a peer ALTER. Reauthorize the same
+		// root set before staging; language definitions retain their captured
+		// predecessors rather than silently adopting changed execution routes.
+		fresh, failure := e.AuthorizationLocked(scope.Op)
+		if failure != nil {
+			return auth, stage, failure
+		}
+		if fresh.Catalog.Epoch() != stage.Base.Epoch() {
+			return auth, stage, ids.ErrCatalogReplaced
+		}
+		for _, address := range plan.Roots {
+			if address.ClassID == ids.LanguageClassID && fresh.Catalog.Get(address) != stage.Base.Get(address) {
+				return auth, stage, ids.ErrCatalogReplaced
+			}
+		}
+		current, failure := role.PlanOwned(fresh.View, stmt, func(address ids.ObjectAddress) string {
+			path, _ := fresh.ReferencePath()
+			return stored.DependencyObject(fresh.Catalog, address, path)
+		})
+		if failure != nil {
+			return auth, stage, failure
+		}
+		if current.Target != plan.Target || !maps.Equal(current.Sources, plan.Sources) || !slices.Equal(current.Roots, plan.Roots) {
+			return auth, stage, catalog.Conflict{}
+		}
+		e.DiscardCatalogStage(stage)
+		auth = fresh
+		stage = core.OwnershipStage(e, auth, scope.Op)
+		stage.Drop.DependencyPath, _ = core.ReferencePath(auth)
+		if !plan.Reassign {
+			for _, address := range plan.Roots {
+				stage.MarkDrop(address, catalog.DropProvenance{Original: true})
+			}
+		}
+		plan = current
+	}
+	err := role.StageOwned(newRoleHost(e, scope.Op, stage), auth, plan)
+	return auth, stage, err
 }
