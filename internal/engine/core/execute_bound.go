@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"errors"
 
 	"stuntgres/internal/engine/access"
@@ -54,277 +55,30 @@ func (e *Engine) executeBoundCommandAndUnlock(
 	ctx := scope.executionContext()
 	var err error
 	expressions := b.Expressions
-	expressionsChanged := false
 	foldCaptures := evaluation.FoldCaptures
 	store := op.EffectiveSettings()
 	store.Mu.Lock()
 	evaluation.PreserveParameterDemand = store.Value("plan_cache_mode") == "force_generic_plan"
 	store.Mu.Unlock()
-	_, inserting := stmt.(*parser.Insert)
-	_, calling := stmt.(*parser.Call)
 	var queryRoot plan.Node
-	_, deleting := stmt.(*parser.Delete)
-	if scope.protocolOrZero().bind != nil ||
-		scope.protocolOrZero().execute != nil ||
-		((scope.protocolOrZero().command || scope.protocolOrZero().simple) && session.ProtocolPlainSelect(stmt)) ||
-		scope.sqlRoutine.nestedCursor ||
-		scope.sqlRoutine.lexical != nil ||
-		scope.sqlRoutine.cursor != nil ||
-		scope.sqlRoutine.assignment != nil ||
-		scope.sqlRoutine.assignmentPlanning {
+	if plansStaticOperators(scope, stmt) {
 		// Plan closed immutable recipes before executor startup, retaining
 		// imported-parameter, PL-local, row, domain and volatile demand barriers.
 		// The private folded graph is also the graph retained by live portals.
 		evaluation.PlanStaticOperators = true
 	}
-	routineAuth := auth
-	if scope.ruleAction.Auth != nil {
-		routineAuth.State.CurrentUser = scope.RoutineAuth.State.CurrentUser
-		if err := routineAuth.Roles.ValidatePrincipal(routineAuth.State.CurrentUser); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-	}
-	scope.RoutineAuth = routineAuth
-	scope.RoutineDependencies = b.Dependencies
-	evaluation.DefaultOccurrence = exec.DefaultOccurrence{Statement: stmt, Expansion: scope.ActiveMutation}
-	evaluation.RoutineInitialization, err = scope.newRoutineInitializationLocked(routineAuth)
+	routineAuth, err := e.installRoutineAuthorizationLocked(scope, stmt, b.Dependencies, auth, &evaluation)
 	if err != nil {
 		e.Mu.Unlock()
 		return Result{}, err
 	}
-	if e.Sepgsql != nil {
-		authority := &exec.Authority{
-			Host:                    HostOf(scope),
-			RoutineInitialization:   evaluation.RoutineInitialization,
-			RoutineCatalog:          evaluation.Catalog,
-			PreserveParameterDemand: evaluation.PreserveParameterDemand,
-		}
-		if scope.authority != nil {
-			authority.Expression = scope.authority.Expression
-		}
-		scope.authority = authority
-	}
-	if calling ||
-		inserting ||
-		b.Merge != nil ||
-		b.Update != nil ||
-		b.Query != nil ||
-		(deleting && (b.Delete.Using != nil || b.Predicate != nil || b.Returning != nil)) ||
-		len(b.Insert.Defaults) != 0 {
+	if needsPlanningPreflight(stmt, &b) {
 		// Planning-owned conversions precede executor ACLs, without retaining
 		// Engine.mu or acquiring a data view. Analysis/namespace checks remain
 		// earlier, and only this execution's imported frame is materialized.
 		e.Mu.Unlock()
 		evaluation.Context = scope.ActivateRuntime(ctx)
-		if err := scope.readmitPreparedPrograms(routineAuth); err != nil {
-			return Result{}, err
-		}
-		if calling {
-			node, _, failure := exec.PreflightCoercionsWithPolicy(&evaluation, expressions[0][0], true)
-			if failure != nil {
-				return Result{}, failure
-			}
-			if failure = view.ValidateExpressionJoinExecution(&evaluation, node, auth.Catalog); failure != nil {
-				return Result{}, failure
-			}
-			expressions = [][]expr.Expr{{node}}
-		}
-		if evaluation.PlanStaticOperators && deleting {
-			b, err = view.RuleMutationProducerDemand(b)
-			if err != nil {
-				return Result{}, err
-			}
-		}
-		if conflict := dml.NewInsertConflictState(b.Insert.Conflict); conflict != nil {
-			if conflict.Predicate != nil {
-				conflict.Predicate, err = dml.NormalizeConflictPredicate(&evaluation, conflict.Predicate)
-				if err != nil {
-					return Result{}, err
-				}
-			}
-			if err := conflict.SelectArbiters(&evaluation, view.PhysicalBinding(b).Relation, auth.Catalog); err != nil {
-				return Result{}, err
-			}
-			scope.InsertConflict = conflict
-			if err := dml.PreflightConflictUpdate(conflict, &evaluation); err != nil {
-				return Result{}, err
-			}
-		}
-		if inserting {
-			b.ArrayTargets, err = exec.PreflightArrayTargets(&evaluation, b.ArrayTargets)
-			if err != nil {
-				return Result{}, err
-			}
-			// Supplied values retain priority over defaults and executor ACLs.
-			// Constant planning and frame conversions both run unlocked; only
-			// changed rows and the outer slice need execution-private copies.
-			destination, destinationTargets := b.Relation, b.Targets
-			if b.ViewWrite != nil {
-				destination, destinationTargets = view.ViewWriteOf(b.ViewWrite).Logical.Relation, view.ViewWriteOf(b.ViewWrite).Logical.Targets
-			}
-			for i, row := range b.Expressions {
-				var privateRow []expr.Expr
-				for j, expression := range row {
-					if len(b.Expressions) == 1 && len(b.Insert.IdentityDiscard) != 0 && b.Insert.IdentityDiscard[b.Targets[j]] {
-						continue
-					}
-					folded, changed, foldErr := exec.PreflightCoercions(&evaluation, expression)
-					if foldErr != nil {
-						return Result{}, analyze.InsertValueError(auth.Catalog, foldErr, destination.Columns[destinationTargets[j]], b.Insert.Rows[i][j], nil)
-					}
-					if changed {
-						if privateRow == nil {
-							privateRow = append([]expr.Expr(nil), row...)
-						}
-						privateRow[j] = folded
-					}
-				}
-				if privateRow != nil {
-					if !expressionsChanged {
-						expressions = append([][]expr.Expr(nil), b.Expressions...)
-						expressionsChanged = true
-					}
-					expressions[i] = privateRow
-				}
-			}
-		}
-		if b.Merge != nil {
-			err = dml.PreflightMerge(&evaluation, b.Merge, auth.Catalog)
-		} else if b.Update != nil {
-			if evaluation.PlanStaticOperators {
-				b.Update, err = dml.PreflightUpdate(&evaluation, b.Update, func(prepared *analyze.UpdateBinding) (plan.Node, error) {
-					demandBinding := b
-					demandBinding.Update = prepared
-					demanded, err := view.RuleMutationProducerDemand(demandBinding)
-					if err != nil {
-						return nil, err
-					}
-					return demanded.Update.From, nil
-				})
-			} else {
-				b.Update, err = dml.PreflightUpdate(&evaluation, b.Update)
-			}
-			if err == nil && b.Update.From != nil {
-				err = view.ValidateQueryJoinExecution(&evaluation, b.Update.From, auth.Catalog, 0)
-			}
-		} else if b.Query != nil {
-			root := b.Query.Root
-			if scope.sqlRoutine.assignmentPlanning {
-				root, err = plan.PLAssignmentProjection(root)
-			}
-			if err == nil {
-				if scope.sqlRoutine.lexical != nil && scope.sqlRoutine.cursor == nil {
-					preflight := evaluation
-					preflight.PLPreflightOrigin = true
-					queryRoot, err = view.PreflightQuery(&preflight, root)
-					evaluation.PreparedDomainChecks = preflight.PreparedDomainChecks
-					evaluation.RoutineInitialization = preflight.RoutineInitialization
-					if err != nil {
-						var origin interface{ PreflightParameterEvaluation() bool }
-						if errors.As(err, &origin) && origin.PreflightParameterEvaluation() {
-							// Imported-parameter computation is execution even when a
-							// coercion reaches it during query preflight. Constants
-							// and admission failures retain their planning callback.
-							scope.sqlRoutine.plPlanning = false
-							err = &proc.PLExpressionExecutionError{Err: err, Simple: !scope.sqlRoutine.plArgumentRow && plan.PLSimpleExpression(b.Query.Root)}
-						}
-					}
-				} else {
-					queryRoot, err = view.PreflightQuery(&evaluation, root)
-				}
-			}
-			if err == nil {
-				err = view.ValidateQueryJoinExecution(&evaluation, queryRoot, auth.Catalog, 0)
-			}
-		} else if deleting {
-			if b.Delete.Using != nil {
-				b.Delete.Using, err = view.PreflightQuery(&evaluation, b.Delete.Using)
-				if err == nil {
-					err = view.ValidateQueryJoinExecution(&evaluation, b.Delete.Using, auth.Catalog, 0)
-				}
-			}
-			if err == nil && b.Predicate != nil {
-				b.Predicate, _, err = exec.PreflightCoercions(&evaluation, b.Predicate)
-			}
-		}
-		if err == nil && b.Returning != nil {
-			b.Returning, err = dml.PreflightReturning(&evaluation, b.Returning)
-		}
-		if err == nil && (inserting || b.Update != nil || deleting || b.Merge != nil) {
-			err = view.ValidateMutationJoinExecution(&evaluation, &b, expressions, auth.Catalog)
-		}
-		if err != nil {
-			return Result{}, err
-		}
-		if b.ViewWrite != nil {
-			var checks []view.CheckGroup
-			for i, group := range view.ViewWriteOf(b.ViewWrite).Checks {
-				var predicates []expr.Expr
-				for j, expression := range group.Predicates {
-					folded, changed, foldErr := exec.PreflightCoercions(&evaluation, expression)
-					if foldErr != nil {
-						return Result{}, foldErr
-					}
-					if changed {
-						if predicates == nil {
-							predicates = append([]expr.Expr(nil), group.Predicates...)
-						}
-						predicates[j] = folded
-					}
-				}
-				if predicates != nil {
-					if checks == nil {
-						checks = append([]view.CheckGroup(nil), view.ViewWriteOf(b.ViewWrite).Checks...)
-					}
-					checks[i].Predicates = predicates
-				}
-			}
-			if checks != nil {
-				view.ViewWriteOf(b.ViewWrite).Checks = checks
-			}
-		}
-		// Both INSERT paths plan only defaults this binding actually consumes.
-		// Demand immutable conversions even for an empty query source, while
-		// keeping the stored definition and any runtime-only producer unfolded.
-		var privateDefaults []expr.Expr
-		var privateOrigins []analyze.DefaultOrigin
-		for i, expression := range b.Insert.Defaults {
-			if expression == nil {
-				continue
-			}
-			defaultEvaluation := evaluation
-			folded, origin, changed, foldErr := analyze.PrepareDefault(&defaultEvaluation, expression, view.BindingDefaultOrigin(&b, i), exec.DefaultPreparationPolicy{})
-			if foldErr != nil {
-				return Result{}, foldErr
-			}
-			if err := view.ValidateExpressionJoinExecution(&defaultEvaluation, folded, auth.Catalog); err != nil {
-				return Result{}, err
-			}
-			if origin.Accepted != nil {
-				if privateOrigins == nil {
-					privateOrigins = make([]analyze.DefaultOrigin, len(b.Insert.Defaults))
-					for slot := range privateOrigins {
-						privateOrigins[slot] = view.BindingDefaultOrigin(&b, slot)
-					}
-				}
-				privateOrigins[i] = origin
-				changed = true
-			}
-			if changed {
-				if privateDefaults == nil {
-					privateDefaults = append([]expr.Expr(nil), b.Insert.Defaults...)
-				}
-				privateDefaults[i] = folded
-			}
-		}
-		if privateDefaults != nil {
-			b.Insert.Defaults = privateDefaults
-		}
-		if privateOrigins != nil {
-			b.Insert.DefaultOrigins = privateOrigins
-		}
-		b, queryRoot, err = view.PreflightRuleInsertDefaults(&evaluation, b, queryRoot)
+		b, queryRoot, expressions, err = e.preflightBoundCommand(scope, stmt, b, auth, routineAuth, &evaluation)
 		if err != nil {
 			return Result{}, err
 		}
@@ -332,37 +86,10 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		// retained prepared execution. Runtime owners activate their own copies.
 		evaluation.Context = ctx
 		e.Mu.Lock()
-		if err = ctx.Err(); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		if err = scope.ValidateLockedRelation(e); err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		// Do not authorize source capture with the pre-unlock authority view.
-		// Keep the original binding's actual-column manifest and exact ref.
-		// A nested SQL body still belongs to the active RI owner after
-		// provider evaluation; refreshing roles must not restore the initiator.
-		auth, err = scope.statementAuthorizationLocked(stmt)
+		auth, err = e.reauthorizePreflightedCommandRelock(scope, stmt, ctx)
 		if err != nil {
 			e.Mu.Unlock()
 			return Result{}, err
-		}
-		scope.RoutineAuth = auth
-		e.Mu.Unlock()
-		err = scope.readmitPreparedPrograms(scope.RoutineAuth)
-		e.Mu.Lock()
-		if err != nil {
-			e.Mu.Unlock()
-			return Result{}, err
-		}
-		if scope.ruleAction.Auth != nil {
-			auth.State.CurrentUser = scope.ruleAction.Auth.State.CurrentUser
-			if err = auth.Roles.ValidatePrincipal(auth.State.CurrentUser); err != nil {
-				e.Mu.Unlock()
-				return Result{}, err
-			}
 		}
 	}
 	if creation, ok := stmt.(*parser.CreateQueryTable); ok {
@@ -595,4 +322,380 @@ func (e *Engine) executeBoundCommandAndUnlock(
 		return Result{}, nil
 	}
 	return e.executePreparedCommandAndUnlock(scope, stmt, &execution, canonical, creationStage, creationDescriptor, nil, nil)
+}
+
+// plansStaticOperators reports whether the command plans its closed immutable
+// recipes before executor startup: protocol Bind and Execute, a plain protocol
+// SELECT and the statements of SQL routine bodies, cursors and assignments.
+func plansStaticOperators(scope *StatementScope, stmt parser.Statement) bool {
+	return scope.protocolOrZero().bind != nil ||
+		scope.protocolOrZero().execute != nil ||
+		((scope.protocolOrZero().command || scope.protocolOrZero().simple) && session.ProtocolPlainSelect(stmt)) ||
+		scope.sqlRoutine.nestedCursor ||
+		scope.sqlRoutine.lexical != nil ||
+		scope.sqlRoutine.cursor != nil ||
+		scope.sqlRoutine.assignment != nil ||
+		scope.sqlRoutine.assignmentPlanning
+}
+
+// installRoutineAuthorizationLocked installs the authorization view, the
+// dependencies and the routine initialization that routines called by the
+// command run with, and the command's source authority when sepgsql is
+// loaded. It returns the routine authorization view.
+func (e *Engine) installRoutineAuthorizationLocked(
+	scope *StatementScope,
+	stmt parser.Statement,
+	dependencies []catalog.ExpressionDependency,
+	auth AuthorizationView,
+	evaluation *exec.Context,
+) (AuthorizationView, error) {
+	routineAuth := auth
+	if scope.ruleAction.Auth != nil {
+		routineAuth.State.CurrentUser = scope.RoutineAuth.State.CurrentUser
+		if err := routineAuth.Roles.ValidatePrincipal(routineAuth.State.CurrentUser); err != nil {
+			return AuthorizationView{}, err
+		}
+	}
+	scope.RoutineAuth = routineAuth
+	scope.RoutineDependencies = dependencies
+	evaluation.DefaultOccurrence = exec.DefaultOccurrence{Statement: stmt, Expansion: scope.ActiveMutation}
+	var err error
+	evaluation.RoutineInitialization, err = scope.newRoutineInitializationLocked(routineAuth)
+	if err != nil {
+		return AuthorizationView{}, err
+	}
+	if e.Sepgsql != nil {
+		authority := &exec.Authority{
+			Host:                    HostOf(scope),
+			RoutineInitialization:   evaluation.RoutineInitialization,
+			RoutineCatalog:          evaluation.Catalog,
+			PreserveParameterDemand: evaluation.PreserveParameterDemand,
+		}
+		if scope.authority != nil {
+			authority.Expression = scope.authority.Expression
+		}
+		scope.authority = authority
+	}
+	return routineAuth, nil
+}
+
+// needsPlanningPreflight reports whether the bound command has planning-owned
+// conversions that run before executor ACLs, with Engine.Mu released.
+func needsPlanningPreflight(stmt parser.Statement, b *analyze.Binding) bool {
+	_, inserting := stmt.(*parser.Insert)
+	_, calling := stmt.(*parser.Call)
+	_, deleting := stmt.(*parser.Delete)
+	return calling ||
+		inserting ||
+		b.Merge != nil ||
+		b.Update != nil ||
+		b.Query != nil ||
+		(deleting && (b.Delete.Using != nil || b.Predicate != nil || b.Returning != nil)) ||
+		len(b.Insert.Defaults) != 0
+}
+
+// preflightBoundCommand runs the planning-owned conversions of a bound
+// command with Engine.Mu released: it readmits the prepared programs and
+// preflights the call, conflict, insert values, MERGE, UPDATE, query, DELETE,
+// RETURNING, view-write checks and defaults. It returns the binding with its
+// private preflighted copies, the preflighted query root and the expressions.
+func (e *Engine) preflightBoundCommand(
+	scope *StatementScope,
+	stmt parser.Statement,
+	b analyze.Binding,
+	auth, routineAuth AuthorizationView,
+	evaluation *exec.Context,
+) (analyze.Binding, plan.Node, [][]expr.Expr, error) {
+	var err error
+	var queryRoot plan.Node
+	expressions := b.Expressions
+	_, inserting := stmt.(*parser.Insert)
+	_, calling := stmt.(*parser.Call)
+	_, deleting := stmt.(*parser.Delete)
+	if err := scope.readmitPreparedPrograms(routineAuth); err != nil {
+		return b, nil, nil, err
+	}
+	if calling {
+		node, _, failure := exec.PreflightCoercionsWithPolicy(evaluation, expressions[0][0], true)
+		if failure != nil {
+			return b, nil, nil, failure
+		}
+		if failure = view.ValidateExpressionJoinExecution(evaluation, node, auth.Catalog); failure != nil {
+			return b, nil, nil, failure
+		}
+		expressions = [][]expr.Expr{{node}}
+	}
+	if evaluation.PlanStaticOperators && deleting {
+		b, err = view.RuleMutationProducerDemand(b)
+		if err != nil {
+			return b, nil, nil, err
+		}
+	}
+	if conflict := dml.NewInsertConflictState(b.Insert.Conflict); conflict != nil {
+		if conflict.Predicate != nil {
+			conflict.Predicate, err = dml.NormalizeConflictPredicate(evaluation, conflict.Predicate)
+			if err != nil {
+				return b, nil, nil, err
+			}
+		}
+		if err := conflict.SelectArbiters(evaluation, view.PhysicalBinding(b).Relation, auth.Catalog); err != nil {
+			return b, nil, nil, err
+		}
+		scope.InsertConflict = conflict
+		if err := dml.PreflightConflictUpdate(conflict, evaluation); err != nil {
+			return b, nil, nil, err
+		}
+	}
+	if inserting {
+		b.ArrayTargets, err = exec.PreflightArrayTargets(evaluation, b.ArrayTargets)
+		if err != nil {
+			return b, nil, nil, err
+		}
+		expressions, err = preflightInsertValues(evaluation, &b, auth, expressions)
+		if err != nil {
+			return b, nil, nil, err
+		}
+	}
+	if b.Merge != nil {
+		err = dml.PreflightMerge(evaluation, b.Merge, auth.Catalog)
+	} else if b.Update != nil {
+		if evaluation.PlanStaticOperators {
+			b.Update, err = dml.PreflightUpdate(evaluation, b.Update, func(prepared *analyze.UpdateBinding) (plan.Node, error) {
+				demandBinding := b
+				demandBinding.Update = prepared
+				demanded, err := view.RuleMutationProducerDemand(demandBinding)
+				if err != nil {
+					return nil, err
+				}
+				return demanded.Update.From, nil
+			})
+		} else {
+			b.Update, err = dml.PreflightUpdate(evaluation, b.Update)
+		}
+		if err == nil && b.Update.From != nil {
+			err = view.ValidateQueryJoinExecution(evaluation, b.Update.From, auth.Catalog, 0)
+		}
+	} else if b.Query != nil {
+		root := b.Query.Root
+		if scope.sqlRoutine.assignmentPlanning {
+			root, err = plan.PLAssignmentProjection(root)
+		}
+		if err == nil {
+			if scope.sqlRoutine.lexical != nil && scope.sqlRoutine.cursor == nil {
+				preflight := *evaluation
+				preflight.PLPreflightOrigin = true
+				queryRoot, err = view.PreflightQuery(&preflight, root)
+				evaluation.PreparedDomainChecks = preflight.PreparedDomainChecks
+				evaluation.RoutineInitialization = preflight.RoutineInitialization
+				if err != nil {
+					var origin interface{ PreflightParameterEvaluation() bool }
+					if errors.As(err, &origin) && origin.PreflightParameterEvaluation() {
+						// Imported-parameter computation is execution even when a
+						// coercion reaches it during query preflight. Constants
+						// and admission failures retain their planning callback.
+						scope.sqlRoutine.plPlanning = false
+						err = &proc.PLExpressionExecutionError{Err: err, Simple: !scope.sqlRoutine.plArgumentRow && plan.PLSimpleExpression(b.Query.Root)}
+					}
+				}
+			} else {
+				queryRoot, err = view.PreflightQuery(evaluation, root)
+			}
+		}
+		if err == nil {
+			err = view.ValidateQueryJoinExecution(evaluation, queryRoot, auth.Catalog, 0)
+		}
+	} else if deleting {
+		if b.Delete.Using != nil {
+			b.Delete.Using, err = view.PreflightQuery(evaluation, b.Delete.Using)
+			if err == nil {
+				err = view.ValidateQueryJoinExecution(evaluation, b.Delete.Using, auth.Catalog, 0)
+			}
+		}
+		if err == nil && b.Predicate != nil {
+			b.Predicate, _, err = exec.PreflightCoercions(evaluation, b.Predicate)
+		}
+	}
+	if err == nil && b.Returning != nil {
+		b.Returning, err = dml.PreflightReturning(evaluation, b.Returning)
+	}
+	if err == nil && (inserting || b.Update != nil || deleting || b.Merge != nil) {
+		err = view.ValidateMutationJoinExecution(evaluation, &b, expressions, auth.Catalog)
+	}
+	if err != nil {
+		return b, nil, nil, err
+	}
+	if err := preflightViewWriteChecks(evaluation, &b); err != nil {
+		return b, nil, nil, err
+	}
+	if err := preflightInsertDefaults(evaluation, &b, auth); err != nil {
+		return b, nil, nil, err
+	}
+	b, queryRoot, err = view.PreflightRuleInsertDefaults(evaluation, b, queryRoot)
+	if err != nil {
+		return b, nil, nil, err
+	}
+	return b, queryRoot, expressions, nil
+}
+
+// preflightInsertValues folds the supplied INSERT values and returns the
+// expressions, copied only where a row changed.
+func preflightInsertValues(
+	evaluation *exec.Context,
+	b *analyze.Binding,
+	auth AuthorizationView,
+	expressions [][]expr.Expr,
+) ([][]expr.Expr, error) {
+	expressionsChanged := false
+	// Supplied values retain priority over defaults and executor ACLs.
+	// Constant planning and frame conversions both run unlocked; only
+	// changed rows and the outer slice need execution-private copies.
+	destination, destinationTargets := b.Relation, b.Targets
+	if b.ViewWrite != nil {
+		destination, destinationTargets = view.ViewWriteOf(b.ViewWrite).Logical.Relation, view.ViewWriteOf(b.ViewWrite).Logical.Targets
+	}
+	for i, row := range b.Expressions {
+		var privateRow []expr.Expr
+		for j, expression := range row {
+			if len(b.Expressions) == 1 && len(b.Insert.IdentityDiscard) != 0 && b.Insert.IdentityDiscard[b.Targets[j]] {
+				continue
+			}
+			folded, changed, foldErr := exec.PreflightCoercions(evaluation, expression)
+			if foldErr != nil {
+				return nil, analyze.InsertValueError(auth.Catalog, foldErr, destination.Columns[destinationTargets[j]], b.Insert.Rows[i][j], nil)
+			}
+			if changed {
+				if privateRow == nil {
+					privateRow = append([]expr.Expr(nil), row...)
+				}
+				privateRow[j] = folded
+			}
+		}
+		if privateRow != nil {
+			if !expressionsChanged {
+				expressions = append([][]expr.Expr(nil), b.Expressions...)
+				expressionsChanged = true
+			}
+			expressions[i] = privateRow
+		}
+	}
+	return expressions, nil
+}
+
+// preflightViewWriteChecks folds the check predicates of a view write,
+// copying only the changed groups.
+func preflightViewWriteChecks(evaluation *exec.Context, b *analyze.Binding) error {
+	if b.ViewWrite != nil {
+		var checks []view.CheckGroup
+		for i, group := range view.ViewWriteOf(b.ViewWrite).Checks {
+			var predicates []expr.Expr
+			for j, expression := range group.Predicates {
+				folded, changed, foldErr := exec.PreflightCoercions(evaluation, expression)
+				if foldErr != nil {
+					return foldErr
+				}
+				if changed {
+					if predicates == nil {
+						predicates = append([]expr.Expr(nil), group.Predicates...)
+					}
+					predicates[j] = folded
+				}
+			}
+			if predicates != nil {
+				if checks == nil {
+					checks = append([]view.CheckGroup(nil), view.ViewWriteOf(b.ViewWrite).Checks...)
+				}
+				checks[i].Predicates = predicates
+			}
+		}
+		if checks != nil {
+			view.ViewWriteOf(b.ViewWrite).Checks = checks
+		}
+	}
+	return nil
+}
+
+// preflightInsertDefaults plans the defaults the binding consumes and
+// installs their private copies and accepted origins in the binding.
+func preflightInsertDefaults(evaluation *exec.Context, b *analyze.Binding, auth AuthorizationView) error {
+	// Both INSERT paths plan only defaults this binding actually consumes.
+	// Demand immutable conversions even for an empty query source, while
+	// keeping the stored definition and any runtime-only producer unfolded.
+	var privateDefaults []expr.Expr
+	var privateOrigins []analyze.DefaultOrigin
+	for i, expression := range b.Insert.Defaults {
+		if expression == nil {
+			continue
+		}
+		defaultEvaluation := *evaluation
+		folded, origin, changed, foldErr := analyze.PrepareDefault(&defaultEvaluation, expression, view.BindingDefaultOrigin(b, i), exec.DefaultPreparationPolicy{})
+		if foldErr != nil {
+			return foldErr
+		}
+		if err := view.ValidateExpressionJoinExecution(&defaultEvaluation, folded, auth.Catalog); err != nil {
+			return err
+		}
+		if origin.Accepted != nil {
+			if privateOrigins == nil {
+				privateOrigins = make([]analyze.DefaultOrigin, len(b.Insert.Defaults))
+				for slot := range privateOrigins {
+					privateOrigins[slot] = view.BindingDefaultOrigin(b, slot)
+				}
+			}
+			privateOrigins[i] = origin
+			changed = true
+		}
+		if changed {
+			if privateDefaults == nil {
+				privateDefaults = append([]expr.Expr(nil), b.Insert.Defaults...)
+			}
+			privateDefaults[i] = folded
+		}
+	}
+	if privateDefaults != nil {
+		b.Insert.Defaults = privateDefaults
+	}
+	if privateOrigins != nil {
+		b.Insert.DefaultOrigins = privateOrigins
+	}
+	return nil
+}
+
+// reauthorizePreflightedCommandRelock rechecks cancellation and the locked
+// relation after the unlocked preflight, refreshes the command's authorization
+// view and readmits its prepared programs, with Engine.Mu released around the
+// readmission. It returns the refreshed authorization view.
+func (e *Engine) reauthorizePreflightedCommandRelock(
+	scope *StatementScope,
+	stmt parser.Statement,
+	ctx context.Context,
+) (AuthorizationView, error) {
+	var err error
+	if err = ctx.Err(); err != nil {
+		return AuthorizationView{}, err
+	}
+	if err = scope.ValidateLockedRelation(e); err != nil {
+		return AuthorizationView{}, err
+	}
+	// Do not authorize source capture with the pre-unlock authority view.
+	// Keep the original binding's actual-column manifest and exact ref.
+	// A nested SQL body still belongs to the active RI owner after
+	// provider evaluation; refreshing roles must not restore the initiator.
+	auth, err := scope.statementAuthorizationLocked(stmt)
+	if err != nil {
+		return AuthorizationView{}, err
+	}
+	scope.RoutineAuth = auth
+	e.Mu.Unlock()
+	err = scope.readmitPreparedPrograms(scope.RoutineAuth)
+	e.Mu.Lock()
+	if err != nil {
+		return AuthorizationView{}, err
+	}
+	if scope.ruleAction.Auth != nil {
+		auth.State.CurrentUser = scope.ruleAction.Auth.State.CurrentUser
+		if err = auth.Roles.ValidatePrincipal(auth.State.CurrentUser); err != nil {
+			return AuthorizationView{}, err
+		}
+	}
+	return auth, nil
 }
