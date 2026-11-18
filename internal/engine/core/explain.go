@@ -8,6 +8,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/explain"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqltype"
 )
@@ -98,41 +99,32 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 		planningStart = time.Now()
 	}
 	e.Mu.Lock()
-	if err := scope.RefreshRelationGrantsLocked(e); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	auth, err := scope.statementAuthorizationLocked(child)
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+	err := scope.RefreshRelationGrantsLocked(e)
+	var auth AuthorizationView
+	if err == nil {
+		auth, err = scope.statementAuthorizationLocked(child)
 	}
 	var bound explain.Bound
-	description, err := e.describeBoundOperationRelock(scope, child, auth, &bound)
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+	var description Description
+	if err == nil {
+		description, err = e.describeBoundOperationRelock(scope, child, auth, &bound)
 	}
-	scope.beginStatementStatsLocked(statement, &bound.Binding, uint32(auth.State.CurrentUser.ID()))
-	if optionErr != nil {
-		e.Mu.Unlock()
-		return Result{}, optionErr
+	if err == nil {
+		scope.beginStatementStatsLocked(statement, &bound.Binding, uint32(auth.State.CurrentUser.ID()))
+		err = optionErr
 	}
-	if count != description.Parameters.Count {
-		e.Mu.Unlock()
-		return Result{}, fmt.Errorf("stuntgres: got %d arguments, want %d", count, description.Parameters.Count)
+	if err == nil && count != description.Parameters.Count {
+		err = fmt.Errorf("stuntgres: got %d arguments, want %d", count, description.Parameters.Count)
 	}
-	schema := e.explainSchemaLocked(options.Format)
-	// Rendering holds the catalog ownership window, but never captures rows or
-	// invokes expression providers, defaults, triggers, or fold publication.
-	renderer, err := newExplainRenderer(scope, auth, options)
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+	var rendering explainRendering
+	if err == nil {
+		rendering, err = e.beginExplainRenderingLocked(scope, auth, options)
 	}
-	captured := auth.Catalog.State()
-	_, exportValue, _ := e.Foreign.Codecs()
 	e.Mu.Unlock()
+	if err != nil {
+		return Result{}, err
+	}
+	schema, renderer, captured, exportValue := rendering.schema, rendering.renderer, rendering.captured, rendering.exportValue
 	scope.ReleaseReplacementRead()
 	// Import arguments before provider planning, without evaluating expressions.
 	frame := make([]sqltype.Value, description.Parameters.Count)
@@ -160,11 +152,11 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 	}
 	renderer.SetForeignParameters(exportValue, frame, values)
 	e.Mu.Lock()
-	if err := renderer.ForeignFence(captured); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+	err = renderer.ForeignFence(captured)
+	var lines []string
+	if err == nil {
+		lines, err = renderer.Command(child, bound)
 	}
-	lines, err := renderer.Command(child, bound)
 	if err == nil {
 		err = renderer.ForeignFence(captured)
 	}
@@ -179,28 +171,48 @@ func (e *Engine) executeExplain(scope *StatementScope, statement *parser.Explain
 			_, err = e.describeBoundOperationRelock(scope, child, current, &finalBound)
 		}
 	}
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+	var rows [][]sqltype.Value
+	if err == nil {
+		var summaries explain.Summaries
+		if options.Summary {
+			planning := time.Since(planningStart)
+			summaries.Planning = &planning
+		}
+		rows, err = explain.Output(scope.executionContext(), schema, options, []*explain.Renderer{renderer}, lines, summaries)
 	}
-	var summaries explain.Summaries
-	if options.Summary {
-		planning := time.Since(planningStart)
-		summaries.Planning = &planning
-	}
-	rows, err := explain.Output(scope.executionContext(), schema, options, []*explain.Renderer{renderer}, lines, summaries)
-	if err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
-	}
-	if err := renderer.ForeignFence(captured); err != nil {
-		e.Mu.Unlock()
-		return Result{}, err
+	if err == nil {
+		err = renderer.ForeignFence(captured)
 	}
 	e.Mu.Unlock()
+	if err != nil {
+		return Result{}, err
+	}
 	if err := scope.beginProtocolSimplePortal(); err != nil {
 		return Result{}, err
 	}
 	scope.CompleteUtility()
 	return anonymousResult(schema, rows, 0)
+}
+
+// explainRendering is what the planning window of EXPLAIN leaves for the
+// unlocked parameter import and the rendering window.
+type explainRendering struct {
+	schema      []catalog.Column
+	renderer    *explain.Renderer
+	captured    *catalog.State
+	exportValue exec.ForeignValueExporter
+}
+
+// beginExplainRenderingLocked builds the renderer. Rendering holds the catalog
+// ownership window, but never captures rows or invokes expression providers,
+// defaults, triggers, or fold publication.
+func (e *Engine) beginExplainRenderingLocked(scope *StatementScope, auth AuthorizationView, options explain.Options) (explainRendering, error) {
+	schema := e.explainSchemaLocked(options.Format)
+	renderer, err := newExplainRenderer(scope, auth, options)
+	if err != nil {
+		return explainRendering{}, err
+	}
+	captured := auth.Catalog.State()
+	_, exportValue, _ := e.Foreign.Codecs()
+	return explainRendering{schema: schema, renderer: renderer, captured: captured, exportValue: exportValue}, nil
 }
