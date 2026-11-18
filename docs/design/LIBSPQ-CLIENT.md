@@ -157,11 +157,11 @@ const (
 	ShowContextAlways
 )
 
-// Ping has libpq's PGPing values.
-type Ping int
+// PingStatus has libpq's PGPing values.
+type PingStatus int
 
 const (
-	PingOK Ping = iota
+	PingOK PingStatus = iota
 	PingReject
 	PingNoResponse
 	PingNoAttempt
@@ -278,8 +278,8 @@ func ConnectParams(keywords, values []string, expandDbname bool) *Conn          
 func ConnectStart(conninfo string) *Conn                                         // connect.go
 func ConnectStartParams(keywords, values []string, expandDbname bool) *Conn      // connect.go
 func (c *Conn) ConnectPoll() PollingStatus                                       // connect.go
-func Ping(conninfo string) Ping                                                  // connect.go
-func PingParams(keywords, values []string, expandDbname bool) Ping               // connect.go
+func Ping(conninfo string) PingStatus                                            // connect.go
+func PingParams(keywords, values []string, expandDbname bool) PingStatus          // connect.go
 
 // Close ends the session and releases the descriptors (SPQfinish). It cancels a
 // running statement and does not wait for it to finish by itself. Idempotent.
