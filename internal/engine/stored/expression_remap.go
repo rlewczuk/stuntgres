@@ -45,6 +45,25 @@ func RemapScalar(
 	return remapScalar(node, ref, rowRef, slots, queryMapper, 0, nil)
 }
 
+// scalarRemapWalker is one remapScalar call: the reference map, the routine formals and the sticky
+// err of the children remapped so far.
+type scalarRemapWalker struct {
+	ref            func(ids.ObjectRef) ids.ObjectRef
+	routineFormals int
+	err            error
+}
+
+// scalarRemapChildren remaps the children of one node for remapScalar; its closures stay closures
+// so that the caller's row, slot, query and address maps are not moved to the heap.
+type scalarRemapChildren struct {
+	child         func(old expr.Expr) expr.Expr
+	args          func(old []expr.Expr) []expr.Expr
+	rowRef        func(ids.ObjectRef) ids.ObjectRef
+	slots         map[int32]int
+	queryMapper   func(plan.Node) (plan.Node, error)
+	addressMapper func(ids.ObjectAddress) ids.ObjectAddress
+}
+
 // Only immutable routine presentations supply a closed formal namespace.
 // Ordinary persisted expressions must continue to reject runtime parameters.
 func remapScalar(
@@ -58,13 +77,13 @@ func remapScalar(
 	if node == nil {
 		return nil, nil
 	}
-	var err error
+	w := scalarRemapWalker{ref: ref, routineFormals: routineFormals}
 	child := func(old expr.Expr) expr.Expr {
-		if err != nil {
+		if w.err != nil {
 			return old
 		}
 		var next expr.Expr
-		next, err = remapScalar(old, ref, rowRef, slots, queryMapper, routineFormals, addressMapper)
+		next, w.err = remapScalar(old, ref, rowRef, slots, queryMapper, routineFormals, addressMapper)
 		return next
 	}
 	args := func(old []expr.Expr) []expr.Expr {
@@ -73,6 +92,14 @@ func remapScalar(
 			next[i] = child(n)
 		}
 		return next
+	}
+	ch := scalarRemapChildren{
+		child:         child,
+		args:          args,
+		rowRef:        rowRef,
+		slots:         slots,
+		queryMapper:   queryMapper,
+		addressMapper: addressMapper,
 	}
 	var next expr.Expr
 	switch n := node.(type) {
@@ -107,7 +134,7 @@ func remapScalar(
 			if expr == nil {
 				return nil, false, nil
 			}
-			return child(expr), true, err
+			return child(expr), true, w.err
 		}, func(usage sqltype.Usage) (sqltype.Usage, error) { return usage, nil })
 		if failure != nil {
 			return nil, failure
@@ -123,7 +150,7 @@ func remapScalar(
 		}
 		next = n
 	case plan.RowExpr:
-		n, _, err = plan.MapRowAnalysis(n, func(old expr.Expr) (expr.Expr, bool, error) { next := child(old); return next, true, err })
+		n, _, w.err = plan.MapRowAnalysis(n, func(old expr.Expr) (expr.Expr, bool, error) { next := child(old); return next, true, w.err })
 		next = n
 	case plan.FieldExpr:
 		n.Base = child(n.Base)
@@ -132,147 +159,30 @@ func remapScalar(
 		n.Elements = args(n.Elements)
 		next = n
 	case plan.SubscriptExpr:
-		n, _, err = plan.MapSubscript(n, func(old expr.Expr) (expr.Expr, bool, error) {
+		n, _, w.err = plan.MapSubscript(n, func(old expr.Expr) (expr.Expr, bool, error) {
 			if old == nil {
 				return nil, false, nil
 			}
 			next := child(old)
-			return next, true, err
+			return next, true, w.err
 		})
 		next = n
 	case plan.SubqueryExpr:
-		if queryMapper != nil {
-			root, failure := queryMapper(n.QueryPlan.Root)
-			if failure != nil {
-				return nil, failure
-			}
-			copy := *n.QueryPlan
-			copy.Root = root
-			n.QueryPlan = &copy
-		}
-		n.Comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
-		for i, c := range n.Comparisons {
-			mapped := child(c)
-			if err != nil {
-				return nil, err
-			}
-			n.Comparisons[i] = mapped.(plan.ComparisonExpr)
-		}
-		if len(n.Membership) != 0 {
-			groups := make([]plan.Grouping, len(n.Membership))
-			mapper := ViewQueryRemapper{Ref: ref, Type: func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, referencesOnly: true}
-			for i, group := range n.Membership {
-				groups[i], err = mapper.remapRecipeGrouping(group, n.Comparisons[i].Left.ResultUsage())
-				if err != nil {
-					return nil, err
-				}
-			}
-			n.Membership = groups
-		}
-		n.LeftExpansions, _, err = plan.MapRowComparisonExpansions(n.LeftExpansions, func(old expr.Expr) (expr.Expr, bool, error) {
-			next := child(old)
-			return next, true, err
-		})
-		if n.LeftConstructor != nil {
-			n.LeftConstructor = child(n.LeftConstructor)
-		}
-		if n.Array != nil {
-			rebuilt, failure := n.RebindArrayProvider(n.ResultUsage())
-			if failure != nil {
-				return nil, failure
-			}
-			n = rebuilt
-		}
-		next = n
+		return w.subqueryExpr(ch, n)
 	case plan.UpdateOutputExpr, plan.DomainValueExpr, plan.MergeActionExpr, plan.GroupExpr, plan.AggregateExpr, plan.CachedOrderExpr:
 		// Leaves without references. A cache slot belongs to this immutable query plan.
 		next = node
 	case plan.EarthCheckExpr:
-		if !n.Valid() {
-			return nil, fmt.Errorf("stuntgres: invalid remapped earth CHECK")
-		}
-		mapped := child(n.Value)
-		if err != nil {
-			return nil, err
-		}
-		value, ok := mapped.(plan.DomainValueExpr)
-		if !ok {
-			return nil, fmt.Errorf("stuntgres: foreign earth CHECK child")
-		}
-		n.Value = value
-		if n.Kind == sqltype.EarthOnSurface {
-			mapped := child(n.Origin)
-			if err != nil {
-				return nil, err
-			}
-			origin, ok := mapped.(plan.LiteralExpr)
-			if !ok {
-				return nil, fmt.Errorf("stuntgres: foreign earth CHECK origin")
-			}
-			n.Origin = origin
-		}
-		next = n
+		return w.earthCheckExpr(ch, n)
 	case plan.LiteralExpr:
-		if ref == nil {
-			next = n
-			break
-		}
-		if n.RegclassRef != (ids.ObjectRef{}) {
-			n.RegclassRef = ref(n.RegclassRef)
-		}
-		if n.Usage.Type.ContainsRegclass() && !n.Value.IsNull() {
-			var failure error
-			n.Value, failure = regobj.RemapClassDatum(n.Value, func(id ids.OID) ids.OID {
-				return remapAddress(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id}, ref, addressMapper).ObjectID
-			})
-			if failure != nil {
-				return nil, failure
-			}
-		}
-		if (n.Usage.Type.ContainsRegtype() || n.Usage.Type.ContainsRegObject()) && !n.Value.IsNull() {
-			var failure error
-			n.Value, failure = regobj.RemapAliasDatum(n.Value, func(address ids.ObjectAddress) ids.ObjectAddress {
-				return remapAddress(address, ref, addressMapper)
-			})
-			if failure != nil {
-				return nil, failure
-			}
-		}
-		if n.Usage.Type.ContainsRegproc() && !n.Value.IsNull() {
-			var failure error
-			n.Value, failure = regobj.RemapRoutineDatum(n.Value, func(id ids.OID) ids.OID {
-				return remapAddress(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: id}, ref, addressMapper).ObjectID
-			})
-			if failure != nil {
-				return nil, failure
-			}
-		}
-		if n.Usage.Type.ContainsOperatorAlias() && !n.Value.IsNull() {
-			var failure error
-			n.Value, failure = regobj.RemapOperatorDatum(n.Value, func(id ids.OID) ids.OID {
-				return remapAddress(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: id}, ref, addressMapper).ObjectID
-			})
-			if failure != nil {
-				return nil, failure
-			}
-		}
-		if n.Usage.Type.ContainsRegTS() && !n.Value.IsNull() {
-			var failure error
-			n.Value, failure = regobj.RemapTextSearchDatum(n.Value, func(address ids.ObjectAddress) ids.ObjectAddress {
-				return remapAddress(address, ref, addressMapper)
-			})
-			if failure != nil {
-				return nil, failure
-			}
-		}
-		next = n
+		return w.literalExpr(ch, n)
 	case plan.SystemAttributeExpr:
 		n.Owner = rowRef(n.Owner)
 		next = n
 	case plan.ReturningColumnExpr:
 		mapped := child(n.ColumnExpr)
-		if err != nil {
-			return nil, err
+		if w.err != nil {
+			return nil, w.err
 		}
 		column, ok := mapped.(plan.ColumnExpr)
 		if !ok {
@@ -285,27 +195,7 @@ func remapScalar(
 		n.Members = args(n.Members)
 		next = n
 	case plan.ColumnExpr:
-		n.Origin = rowRef(n.Origin)
-		if ref == nil && slots != nil {
-			// Owner-row copies carry attribute identity only. CREATE attaches
-			// the completed destination's recipe and full layout afterward.
-			n.Virtual = nil
-			n.RowStart, n.RowWidth, n.QueryOccurrence = 0, 0, 0
-		} else {
-			n.Virtual = child(n.Virtual)
-		}
-		if slots != nil {
-			slot, ok := slots[n.Origin.Address.SubID]
-			if !ok {
-				return nil, fmt.Errorf("stuntgres: missing remapped row attribute")
-			}
-			n.Slot = slot
-			if n.Virtual != nil {
-				n.RowStart = 0
-				n.RowWidth = len(slots)
-			}
-		}
-		next = n
+		return w.columnExpr(ch, n)
 	case plan.GroupingExpr:
 		n.Args = args(n.Args)
 		next = n
@@ -350,23 +240,7 @@ func remapScalar(
 		n.Left, n.Right = child(n.Left), child(n.Right)
 		next = n
 	case plan.RowComparisonExpr:
-		n.Comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
-		for i, pair := range n.Comparisons {
-			n.Comparisons[i] = child(pair).(plan.ComparisonExpr)
-		}
-		if err != nil {
-			return nil, err
-		}
-		for side, expansions := range n.Expansions {
-			n.Expansions[side], _, err = plan.MapRowComparisonExpansions(expansions, func(old expr.Expr) (expr.Expr, bool, error) {
-				next := child(old)
-				return next, true, err
-			})
-			if err != nil {
-				return nil, err
-			}
-		}
-		next = n
+		return w.rowComparisonExpr(ch, n)
 	case plan.ScalarArrayComparisonExpr:
 		n.Left = child(n.Left)
 		if ref != nil && n.RoutineRef != (ids.ObjectRef{}) {
@@ -439,40 +313,235 @@ func remapScalar(
 		}
 		next = n
 	case expr.Referencing:
-		operands := n.ReferenceOperands()
-		var reference ids.ObjectRef
-		if operands.ReferenceFirst {
-			reference = n.ObjectReference()
-			if ref != nil {
-				reference = ref(reference)
-			}
-		}
-		if operands.Variadic {
-			operands.Args = expr.MapEach(operands.Args, child)
-		} else {
-			for i := range operands.Count {
-				operands.Inline[i] = child(operands.Inline[i])
-			}
-		}
-		if !operands.ReferenceFirst {
-			reference = n.ObjectReference()
-			if ref != nil {
-				reference = ref(reference)
-			}
-		}
-		next, err = n.Rereference(operands, reference, err)
+		return w.referencingNode(ch, n)
 	case expr.Composite:
 		// Last, so the explicit engine wrappers above keep precedence. Remap
 		// copies the whole tree, so every child counts as replaced.
-		next, _, err = expr.Map(n, func(old expr.Expr) (expr.Expr, bool, error) {
+		next, _, w.err = expr.Map(n, func(old expr.Expr) (expr.Expr, bool, error) {
 			next, failure := remapScalar(old, ref, rowRef, slots, queryMapper, routineFormals, addressMapper)
 			return next, true, failure
 		})
-		if err == nil && ref != nil {
+		if w.err == nil && ref != nil {
 			next = remapFoldOwner(next, ref)
 		}
 	default:
 		return nil, fmt.Errorf("stuntgres: unpersistable scalar expression %T", node)
 	}
-	return next, err
+	return next, w.err
+}
+
+// subqueryExpr is the plan.SubqueryExpr case of remapScalar.
+func (w *scalarRemapWalker) subqueryExpr(ch scalarRemapChildren, n plan.SubqueryExpr) (expr.Expr, error) {
+	var next expr.Expr
+	if ch.queryMapper != nil {
+		root, failure := ch.queryMapper(n.QueryPlan.Root)
+		if failure != nil {
+			return nil, failure
+		}
+		copy := *n.QueryPlan
+		copy.Root = root
+		n.QueryPlan = &copy
+	}
+	n.Comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
+	for i, c := range n.Comparisons {
+		mapped := ch.child(c)
+		if w.err != nil {
+			return nil, w.err
+		}
+		n.Comparisons[i] = mapped.(plan.ComparisonExpr)
+	}
+	if len(n.Membership) != 0 {
+		groups := make([]plan.Grouping, len(n.Membership))
+		mapper := ViewQueryRemapper{Ref: w.ref, Type: func(typ *sqltype.Descriptor) *sqltype.Descriptor { return typ }, referencesOnly: true}
+		for i, group := range n.Membership {
+			groups[i], w.err = mapper.remapRecipeGrouping(group, n.Comparisons[i].Left.ResultUsage())
+			if w.err != nil {
+				return nil, w.err
+			}
+		}
+		n.Membership = groups
+	}
+	n.LeftExpansions, _, w.err = plan.MapRowComparisonExpansions(n.LeftExpansions, func(old expr.Expr) (expr.Expr, bool, error) {
+		next := ch.child(old)
+		return next, true, w.err
+	})
+	if n.LeftConstructor != nil {
+		n.LeftConstructor = ch.child(n.LeftConstructor)
+	}
+	if n.Array != nil {
+		rebuilt, failure := n.RebindArrayProvider(n.ResultUsage())
+		if failure != nil {
+			return nil, failure
+		}
+		n = rebuilt
+	}
+	next = n
+	return next, w.err
+}
+
+// earthCheckExpr is the plan.EarthCheckExpr case of remapScalar.
+func (w *scalarRemapWalker) earthCheckExpr(ch scalarRemapChildren, n plan.EarthCheckExpr) (expr.Expr, error) {
+	var next expr.Expr
+	if !n.Valid() {
+		return nil, fmt.Errorf("stuntgres: invalid remapped earth CHECK")
+	}
+	mapped := ch.child(n.Value)
+	if w.err != nil {
+		return nil, w.err
+	}
+	value, ok := mapped.(plan.DomainValueExpr)
+	if !ok {
+		return nil, fmt.Errorf("stuntgres: foreign earth CHECK child")
+	}
+	n.Value = value
+	if n.Kind == sqltype.EarthOnSurface {
+		mapped := ch.child(n.Origin)
+		if w.err != nil {
+			return nil, w.err
+		}
+		origin, ok := mapped.(plan.LiteralExpr)
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: foreign earth CHECK origin")
+		}
+		n.Origin = origin
+	}
+	next = n
+	return next, w.err
+}
+
+// literalExpr is the plan.LiteralExpr case of remapScalar.
+func (w *scalarRemapWalker) literalExpr(ch scalarRemapChildren, n plan.LiteralExpr) (expr.Expr, error) {
+	var next expr.Expr
+	if w.ref == nil {
+		next = n
+		return next, w.err
+	}
+	if n.RegclassRef != (ids.ObjectRef{}) {
+		n.RegclassRef = w.ref(n.RegclassRef)
+	}
+	if n.Usage.Type.ContainsRegclass() && !n.Value.IsNull() {
+		var failure error
+		n.Value, failure = regobj.RemapClassDatum(n.Value, func(id ids.OID) ids.OID {
+			return remapAddress(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: id}, w.ref, ch.addressMapper).ObjectID
+		})
+		if failure != nil {
+			return nil, failure
+		}
+	}
+	if (n.Usage.Type.ContainsRegtype() || n.Usage.Type.ContainsRegObject()) && !n.Value.IsNull() {
+		var failure error
+		n.Value, failure = regobj.RemapAliasDatum(n.Value, func(address ids.ObjectAddress) ids.ObjectAddress {
+			return remapAddress(address, w.ref, ch.addressMapper)
+		})
+		if failure != nil {
+			return nil, failure
+		}
+	}
+	if n.Usage.Type.ContainsRegproc() && !n.Value.IsNull() {
+		var failure error
+		n.Value, failure = regobj.RemapRoutineDatum(n.Value, func(id ids.OID) ids.OID {
+			return remapAddress(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: id}, w.ref, ch.addressMapper).ObjectID
+		})
+		if failure != nil {
+			return nil, failure
+		}
+	}
+	if n.Usage.Type.ContainsOperatorAlias() && !n.Value.IsNull() {
+		var failure error
+		n.Value, failure = regobj.RemapOperatorDatum(n.Value, func(id ids.OID) ids.OID {
+			return remapAddress(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: id}, w.ref, ch.addressMapper).ObjectID
+		})
+		if failure != nil {
+			return nil, failure
+		}
+	}
+	if n.Usage.Type.ContainsRegTS() && !n.Value.IsNull() {
+		var failure error
+		n.Value, failure = regobj.RemapTextSearchDatum(n.Value, func(address ids.ObjectAddress) ids.ObjectAddress {
+			return remapAddress(address, w.ref, ch.addressMapper)
+		})
+		if failure != nil {
+			return nil, failure
+		}
+	}
+	next = n
+	return next, w.err
+}
+
+// columnExpr is the plan.ColumnExpr case of remapScalar.
+func (w *scalarRemapWalker) columnExpr(ch scalarRemapChildren, n plan.ColumnExpr) (expr.Expr, error) {
+	var next expr.Expr
+	n.Origin = ch.rowRef(n.Origin)
+	if w.ref == nil && ch.slots != nil {
+		// Owner-row copies carry attribute identity only. CREATE attaches
+		// the completed destination's recipe and full layout afterward.
+		n.Virtual = nil
+		n.RowStart, n.RowWidth, n.QueryOccurrence = 0, 0, 0
+	} else {
+		n.Virtual = ch.child(n.Virtual)
+	}
+	if ch.slots != nil {
+		slot, ok := ch.slots[n.Origin.Address.SubID]
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: missing remapped row attribute")
+		}
+		n.Slot = slot
+		if n.Virtual != nil {
+			n.RowStart = 0
+			n.RowWidth = len(ch.slots)
+		}
+	}
+	next = n
+	return next, w.err
+}
+
+// rowComparisonExpr is the plan.RowComparisonExpr case of remapScalar.
+func (w *scalarRemapWalker) rowComparisonExpr(ch scalarRemapChildren, n plan.RowComparisonExpr) (expr.Expr, error) {
+	var next expr.Expr
+	n.Comparisons = append([]plan.ComparisonExpr(nil), n.Comparisons...)
+	for i, pair := range n.Comparisons {
+		n.Comparisons[i] = ch.child(pair).(plan.ComparisonExpr)
+	}
+	if w.err != nil {
+		return nil, w.err
+	}
+	for side, expansions := range n.Expansions {
+		n.Expansions[side], _, w.err = plan.MapRowComparisonExpansions(expansions, func(old expr.Expr) (expr.Expr, bool, error) {
+			next := ch.child(old)
+			return next, true, w.err
+		})
+		if w.err != nil {
+			return nil, w.err
+		}
+	}
+	next = n
+	return next, w.err
+}
+
+// referencingNode is the expr.Referencing case of remapScalar.
+func (w *scalarRemapWalker) referencingNode(ch scalarRemapChildren, n expr.Referencing) (expr.Expr, error) {
+	var next expr.Expr
+	operands := n.ReferenceOperands()
+	var reference ids.ObjectRef
+	if operands.ReferenceFirst {
+		reference = n.ObjectReference()
+		if w.ref != nil {
+			reference = w.ref(reference)
+		}
+	}
+	if operands.Variadic {
+		operands.Args = expr.MapEach(operands.Args, ch.child)
+	} else {
+		for i := range operands.Count {
+			operands.Inline[i] = ch.child(operands.Inline[i])
+		}
+	}
+	if !operands.ReferenceFirst {
+		reference = n.ObjectReference()
+		if w.ref != nil {
+			reference = w.ref(reference)
+		}
+	}
+	next, w.err = n.Rereference(operands, reference, w.err)
+	return next, w.err
 }

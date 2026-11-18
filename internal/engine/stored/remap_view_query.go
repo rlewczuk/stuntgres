@@ -117,11 +117,24 @@ func (m *ViewQueryRemapper) Nested(node plan.Node) (result plan.Node, err error)
 	return &copy, nil
 }
 
+// queryRemapWalker is one ViewQueryRemapper.Query call: the remapper, its reference and type maps,
+// and the sticky err of the children remapped so far.
+type queryRemapWalker struct {
+	m   *ViewQueryRemapper
+	err error
+	ref func(ids.ObjectRef) ids.ObjectRef
+	typ func(*sqltype.Descriptor) *sqltype.Descriptor
+}
+
 func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) {
 	m.queryDepth++
+	// walkerErr points at the walker's sticky err once the walker exists: a
+	// panic after a child failure leaves the named err unset, and the cleanup
+	// must still drop the memoized caches.
+	var walkerErr *error
 	defer func() {
 		m.queryDepth--
-		if m.queryDepth == 0 && err != nil {
+		if m.queryDepth == 0 && (err != nil || walkerErr != nil && *walkerErr != nil) {
 			m.queries = nil
 			m.ctes = nil
 			m.unreadLayout = nil
@@ -147,59 +160,8 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 			schema[i].OriginTable = uint32(origin.ObjectID)
 		}
 	}
-	child := func(old plan.Node) plan.Node {
-		if err != nil {
-			return old
-		}
-		var next plan.Node
-		next, err = m.Query(old)
-		return next
-	}
-	expression := func(old expr.Expr) expr.Expr {
-		if err != nil {
-			return old
-		}
-		next, failure := remapScalar(old, ref, ref, nil, m.Nested, m.routineFormals, m.addressMapper)
-		if failure != nil {
-			err = failure
-			return old
-		}
-		if !m.referencesOnly {
-			// Nested owns both reference and type replacement. Its output is
-			// opaque to this scalar-only type pass, even for routine formals.
-			next, _, failure = m.retag(next, typ)
-			if failure != nil {
-				err = failure
-				return old
-			}
-		}
-		return next
-	}
-	expressions := func(old []expr.Expr) []expr.Expr {
-		next := make([]expr.Expr, len(old))
-		for i, n := range old {
-			next[i] = expression(n)
-		}
-		return next
-	}
-	grouping := func(old plan.Grouping) plan.Grouping {
-		if err != nil {
-			return old
-		}
-		next := old
-		next.Routine = ref(old.Routine)
-		next.Procedure, err = m.procedure(old.Procedure)
-		return next
-	}
-	equality := func(old plan.SortKey) plan.SortKey {
-		if err != nil || old.EqualityRoutine == (ids.ObjectRef{}) {
-			return old
-		}
-		next := old
-		next.EqualityRoutine = ref(old.EqualityRoutine)
-		next.EqualityProcedure, err = m.procedure(old.EqualityProcedure)
-		return next
-	}
+	w := queryRemapWalker{m: m, ref: ref, typ: typ}
+	walkerErr = &w.err
 	var next plan.Node
 	switch n := node.(type) {
 	case *plan.FunctionFromNode:
@@ -207,36 +169,18 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		copy.QuerySchema = schema
 		copy.Calls = append([]expr.Expr(nil), n.Calls...)
 		for i, call := range copy.Calls {
-			next := expression(call)
-			if err == nil {
+			next := w.expression(call)
+			if w.err == nil {
 				copy.Calls[i] = next
 			}
 		}
 		next = &copy
 	case *plan.SetProjectNode:
-		copy := *n
-		copy.QuerySchema = schema
-		copy.Child = child(n.Child)
-		copy.Scalars = expressions(n.Scalars)
-		if n.Template != nil {
-			template := *n.Template
-			template.Expressions, template.Origins, template.Scalars = expressions(
-				n.Template.Expressions,
-			), expressions(n.Template.Origins), expressions(n.Template.Scalars)
-			copy.Template = &template
-		}
-		copy.Calls = append([]expr.Expr(nil), n.Calls...)
-		for i, call := range copy.Calls {
-			next := expression(call)
-			if err == nil {
-				copy.Calls[i] = next
-			}
-		}
-		next = &copy
+		return w.setProjectNode(n, schema)
 	case *plan.ValuesNode:
 		rows := make([][]expr.Expr, len(n.Rows))
 		for i, row := range n.Rows {
-			rows[i] = expressions(row)
+			rows[i] = w.expressions(row)
 		}
 		next = &plan.ValuesNode{
 			QuerySchema:         schema,
@@ -248,28 +192,28 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 	case *plan.LimitNode:
 		copy := &plan.LimitNode{
 			QuerySchema:  schema,
-			Child:        child(n.Child),
-			Offset:       expression(n.Offset),
-			Count:        expression(n.Count),
+			Child:        w.child(n.Child),
+			Offset:       w.expression(n.Offset),
+			Count:        w.expression(n.Count),
 			WithTies:     n.WithTies,
 			PresenceOnly: n.PresenceOnly,
 		}
-		if err == nil {
+		if w.err == nil {
 			copy.FinishTies(copy.Child)
 		}
 		next = copy
 	case *plan.EvaluationNode:
-		next = &plan.EvaluationNode{QuerySchema: schema, Child: child(n.Child), Expressions: expressions(n.Expressions), Base: n.Base}
+		next = &plan.EvaluationNode{QuerySchema: schema, Child: w.child(n.Child), Expressions: w.expressions(n.Expressions), Base: n.Base}
 	case *plan.RowLockNode:
-		next = &plan.RowLockNode{QuerySchema: schema, Child: child(n.Child), Marks: n.Marks, FirstMode: n.FirstMode}
+		next = &plan.RowLockNode{QuerySchema: schema, Child: w.child(n.Child), Marks: n.Marks, FirstMode: n.FirstMode}
 	case *plan.SourceNode:
 		copy := *n
 		copy.QuerySchema, copy.Ref = schema, ref(n.Ref)
 		if n.Sample != nil {
 			sample := *n.Sample
-			sample.Handler, sample.Argument = ref(sample.Handler), expression(sample.Argument)
-			if err == nil {
-				sample.Procedure, err = m.procedure(sample.Procedure)
+			sample.Handler, sample.Argument = ref(sample.Handler), w.expression(sample.Argument)
+			if w.err == nil {
+				sample.Procedure, w.err = m.procedure(sample.Procedure)
 			}
 			copy.Sample = &sample
 		}
@@ -279,51 +223,32 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 		copy.QuerySchema = schema
 		next = &copy
 	case *plan.JoinNode:
-		next = &plan.JoinNode{
-			QuerySchema:               schema,
-			RangeName:                 n.RangeName,
-			ColumnAliases:             n.ColumnAliases,
-			Kind:                      n.Kind,
-			Comma:                     n.Comma,
-			Left:                      child(n.Left),
-			Right:                     child(n.Right),
-			Predicate:                 expression(n.Predicate),
-			LeftWidth:                 n.LeftWidth,
-			RightWidth:                n.RightWidth,
-			Merges:                    expressions(n.Merges),
-			ViewOrdinal:               n.ViewOrdinal,
-			CorrelatedRight:           n.CorrelatedRight,
-			Frame:                     n.Frame,
-			CorrelationPrefix:         n.CorrelationPrefix,
-			CorrelationIdentityPrefix: n.CorrelationIdentityPrefix,
-			Correlations:              n.Correlations,
-			PresenceSlot:              n.PresenceSlot,
-		}
+		return w.joinNode(n, schema)
 	case *plan.SingletonNode:
 		next = &plan.SingletonNode{QuerySchema: schema}
 	case *plan.WorktableScanNode:
 		copy := *n
 		copy.QuerySchema = schema
-		copy.CTE, err = m.CTE(n.CTE)
+		copy.CTE, w.err = m.CTE(n.CTE)
 		next = &copy
 	case *plan.DerivedNode:
 		copy := *n
 		copy.QuerySchema = schema
 		if n.CTE != nil {
-			copy.CTE, err = m.CTE(n.CTE)
+			copy.CTE, w.err = m.CTE(n.CTE)
 		}
-		if err == nil && n.Query != nil {
+		if w.err == nil && n.Query != nil {
 			query := *n.Query
-			query.Root, err = m.Nested(query.Root)
+			query.Root, w.err = m.Nested(query.Root)
 			copy.Query = &query
 		}
 		next = &copy
 	case *plan.ProjectNode:
 		next = &plan.ProjectNode{
 			QuerySchema:         schema,
-			Child:               child(n.Child),
-			Expressions:         expressions(n.Expressions),
-			AnalysisExpressions: expressions(n.AnalysisExpressions),
+			Child:               w.child(n.Child),
+			Expressions:         w.expressions(n.Expressions),
+			AnalysisExpressions: w.expressions(n.AnalysisExpressions),
 			FrozenValues:        n.FrozenValues,
 			Frame:               n.Frame,
 			Syntax:              n.Syntax,
@@ -333,260 +258,390 @@ func (m *ViewQueryRemapper) Query(node plan.Node) (result plan.Node, err error) 
 			ColumnAliases:       n.ColumnAliases,
 		}
 	case *plan.SetNode, *plan.RecursiveUnionNode:
-		set := QuerySetNode(node)
-		copy := *set
-		copy.QuerySchema = schema
-		var definition *plan.CTEDefinition
-		if recursive, ok := node.(*plan.RecursiveUnionNode); ok {
-			definition, err = m.CTE(recursive.Definition)
-		}
-		if err == nil {
-			var left plan.Node
-			left, err = m.Nested(set.Left)
-			if err == nil {
-				copy.Left = left.(*plan.ProjectNode)
-			}
-		}
-		if err == nil {
-			var right plan.Node
-			right, err = m.Nested(set.Right)
-			if err == nil {
-				copy.Right = right.(*plan.ProjectNode)
-			}
-		}
-		copy.LeftExpressions = expressions(set.LeftExpressions)
-		copy.RightExpressions = expressions(set.RightExpressions)
-		copy.Grouping = nil
-		if !(copy.Operation == "union" && copy.All) {
-			width := len(set.Grouping)
-			copy.Grouping = make([]plan.Grouping, width)
-			for i := range copy.Grouping {
-				slot := i
-				if definition != nil && definition.Cycle != nil && i == definition.UserWidth {
-					slot = definition.Cycle.MarkSlot
-				}
-				copy.Grouping[i] = grouping(set.Grouping[i])
-				if err == nil {
-					copy.Grouping[i].Grouping, err = m.remapGroupingKernel(set.Grouping[i].Grouping, schema[slot].Usage)
-				}
-			}
-		}
-		if definition != nil {
-			cycle := definition.Cycle
-			if original := node.(*plan.RecursiveUnionNode).Cycle; original != nil && original != node.(*plan.RecursiveUnionNode).Definition.Cycle {
-				cycle, err = m.cycle(original)
-			}
-			next = &plan.RecursiveUnionNode{SetNode: copy, Definition: definition, Search: definition.Search, Cycle: cycle}
-		} else {
-			next = &copy
-		}
+		return w.setNode(node, schema)
 	case *plan.DistinctNode:
 		copy := *n
 		copy.QuerySchema = schema
-		copy.Child = child(n.Child)
-		copy.Expressions = expressions(n.Expressions)
+		copy.Child = w.child(n.Child)
+		copy.Expressions = w.expressions(n.Expressions)
 		copy.Grouping = make([]plan.Grouping, len(copy.Expressions))
 		for i, expression := range copy.Expressions {
-			copy.Grouping[i] = grouping(n.Grouping[i])
-			if err == nil {
-				copy.Grouping[i].Grouping, err = m.remapGroupingKernel(n.Grouping[i].Grouping, expression.ResultUsage())
+			copy.Grouping[i] = w.grouping(n.Grouping[i])
+			if w.err == nil {
+				copy.Grouping[i].Grouping, w.err = m.remapGroupingKernel(n.Grouping[i].Grouping, expression.ResultUsage())
 			}
 		}
 		next = &copy
 	case *plan.DistinctOnNode:
 		copy := *n
 		copy.QuerySchema = schema
-		copy.Child = child(n.Child)
-		copy.Expressions = expressions(n.Expressions)
+		copy.Child = w.child(n.Child)
+		copy.Expressions = w.expressions(n.Expressions)
 		copy.Grouping = make([]plan.Grouping, len(copy.Expressions))
 		for i, expression := range copy.Expressions {
-			copy.Grouping[i] = grouping(n.Grouping[i])
-			if err == nil {
-				copy.Grouping[i].Grouping, err = m.remapGroupingKernel(n.Grouping[i].Grouping, expression.ResultUsage())
+			copy.Grouping[i] = w.grouping(n.Grouping[i])
+			if w.err == nil {
+				copy.Grouping[i].Grouping, w.err = m.remapGroupingKernel(n.Grouping[i].Grouping, expression.ResultUsage())
 			}
 		}
 		next = &copy
 	case *plan.FilterNode:
-		next = &plan.FilterNode{QuerySchema: schema, Child: child(n.Child), Predicate: expression(n.Predicate)}
+		next = &plan.FilterNode{QuerySchema: schema, Child: w.child(n.Child), Predicate: w.expression(n.Predicate)}
 	case *plan.SortNode:
 		copy := *n
 		copy.QuerySchema = schema
-		copy.Child = child(n.Child)
+		copy.Child = w.child(n.Child)
 		copy.Keys = append([]plan.SortKey(nil), n.Keys...)
-		copy.Outputs = expressions(n.Outputs)
+		copy.Outputs = w.expressions(n.Outputs)
 		for i, key := range copy.Keys {
-			copy.Keys[i] = equality(key)
-			copy.Keys[i].Expression = expression(key.Expression)
-			if err == nil && !copy.Keys[i].Expression.CollationIndeterminate() {
-				copy.Keys[i].Comparison, copy.Keys[i].Ordering, err = m.ordering(key, copy.Keys[i].Expression.ResultUsage())
+			copy.Keys[i] = w.equality(key)
+			copy.Keys[i].Expression = w.expression(key.Expression)
+			if w.err == nil && !copy.Keys[i].Expression.CollationIndeterminate() {
+				copy.Keys[i].Comparison, copy.Keys[i].Ordering, w.err = m.ordering(key, copy.Keys[i].Expression.ResultUsage())
 			}
 		}
 		next = &copy
 	case *plan.WindowNode:
-		copy := *n
-		copy.QuerySchema = schema
-		copy.Child = child(n.Child)
-		copy.Specs = append([]plan.WindowSpec(nil), n.Specs...)
-		for i, spec := range copy.Specs {
-			spec.Partition = expressions(spec.Partition)
-			spec.Grouping = make([]plan.Grouping, len(spec.Partition))
-			for j, key := range spec.Partition {
-				spec.Grouping[j] = grouping(n.Specs[i].Grouping[j])
-				if err == nil {
-					spec.Grouping[j].Grouping, err = m.remapGroupingKernel(n.Specs[i].Grouping[j].Grouping, key.ResultUsage())
-				}
-			}
-			spec.Order = append([]plan.SortKey(nil), spec.Order...)
-			for j, key := range spec.Order {
-				spec.Order[j] = equality(key)
-				spec.Order[j].Expression = expression(key.Expression)
-				if err == nil {
-					spec.Order[j].Comparison, spec.Order[j].Ordering, err = m.ordering(key, spec.Order[j].Expression.ResultUsage())
-				}
-			}
-			for _, bound := range []*plan.WindowBound{&spec.Frame.Start, &spec.Frame.End} {
-				bound.Offset = expression(bound.Offset)
-				if err == nil && spec.Frame.Unit == parser.FrameRange {
-					bound.Support, err = bound.Support.Remap(m.Type)
-				}
-			}
-			copy.Specs[i] = spec
-		}
-		copy.Calls = append([]plan.WindowCall(nil), n.Calls...)
-		for i, call := range copy.Calls {
-			copy.Calls[i].Routine = ref(call.Routine)
-			if err == nil {
-				copy.Calls[i].Procedure, err = m.procedure(call.Procedure)
-			}
-			copy.Calls[i].Expression = expression(call.Expression).(*plan.WindowExpr)
-			copy.Calls[i].Argument = expression(call.Argument)
-			copy.Calls[i].Arguments = expressions(call.Arguments)
-			copy.Calls[i].Ordinal = expression(call.Ordinal)
-			copy.Calls[i].DefaultValue = expression(call.DefaultValue)
-			if provider, ok := call.Provider.(functions.RemappableProvider); ok && err == nil {
-				err = m.provider(&copy.Calls[i].Provider, provider, nil)
-			}
-			if selected, ok := copy.Calls[i].Provider.(*exec.TransitionAggregate); ok && err == nil {
-				if i >= len(copy.SpecIndices) || copy.SpecIndices[i] < 0 || copy.SpecIndices[i] >= len(copy.Specs) {
-					err = fmt.Errorf("stuntgres: invalid owned window specification")
-				} else if selected.Moving != analyze.MovingAggregateSelected(
-					selected.Aggregate.Aggregate.Definition,
-					copy.Specs[copy.SpecIndices[i]].Frame,
-					copy.Calls[i].Arguments,
-				) ||
-					len(selected.Inputs) != len(copy.Calls[i].Arguments)+1 ||
-					!routine.SameRoutineDeclaration(selected.Aggregate, copy.Calls[i].Procedure) ||
-					selected.Result != copy.Calls[i].Expression.ResultUsage() {
-					err = fmt.Errorf("stuntgres: mismatched owned window implementation")
-				} else {
-					for j, argument := range copy.Calls[i].Arguments {
-						if argument.ResultUsage().Type != selected.Inputs[j+1].Type {
-							err = fmt.Errorf("stuntgres: mismatched owned window argument")
-							break
-						}
-					}
-				}
-			}
-		}
-		next = &copy
+		return w.windowNode(n, schema)
 	case *plan.AggregateNode:
-		copy := *n
-		copy.QuerySchema = schema
-		copy.Child = child(n.Child)
-		copy.Keys = expressions(n.Keys)
-		for i, old := range n.Dependent {
-			next := expression(old)
-			if !analyze.SameGroupExpression(old, next) {
-				if len(copy.Dependent) != 0 && &copy.Dependent[0] == &n.Dependent[0] {
-					copy.Dependent = append([]expr.Expr(nil), n.Dependent...)
-				}
-				copy.Dependent[i] = next
-			}
-		}
-		for i, proof := range n.Dependencies {
-			next := proof
-			next.Parent = ref(proof.Parent)
-			next.Constraint = remapAddress(proof.Constraint, ref, m.addressMapper)
-			if err == nil && (next.Parent.Epoch != m.Catalog.Epoch() || next.Parent.Domain() != m.Catalog.Domain()) {
-				err = fmt.Errorf("stuntgres: foreign remapped grouping parent")
-			}
-			if err == nil {
-				err = validateGroupConstraint(m.Catalog, next)
-			}
-			if next.Parent != proof.Parent || next.Constraint != proof.Constraint {
-				if &copy.Dependencies[0] == &n.Dependencies[0] {
-					copy.Dependencies = append([]plan.GroupDependency(nil), n.Dependencies...)
-				}
-				copy.Dependencies[i] = next
-			}
-		}
-		copy.Grouping = make([]plan.Grouping, len(copy.Keys))
-		for i, key := range copy.Keys {
-			copy.Grouping[i] = grouping(n.Grouping[i])
-			if err == nil {
-				copy.Grouping[i].Grouping, err = m.remapGroupingKernel(n.Grouping[i].Grouping, key.ResultUsage())
-			}
-		}
-		copy.Calls = make([]plan.AggregateCall, len(n.Calls))
-		for i, call := range n.Calls {
-			copy.Calls[i] = call
-			if call.Ref != (ids.ObjectRef{}) && ref != nil {
-				copy.Calls[i].Ref = ref(call.Ref)
-			}
-			if err == nil {
-				copy.Calls[i].Procedure, err = m.procedure(call.Procedure)
-			}
-			for slot, support := range call.PrimaryStringSupport {
-				if err == nil {
-					copy.Calls[i].PrimaryStringSupport[slot], err = m.procedure(support)
-				}
-			}
-			copy.Calls[i].Routine = ref(call.Routine)
-			provider, ok := call.Provider.(functions.RemappableProvider)
-			if !ok {
-				return nil, fmt.Errorf("stuntgres: unpersistable view aggregate")
-			}
-			if err == nil {
-				var first expr.Expr
-				if len(call.Arguments) > 0 {
-					first = call.Arguments[0]
-				}
-				err = m.provider(&copy.Calls[i].Provider, provider, first)
-			}
-			copy.Calls[i].Arguments = expressions(call.Arguments)
-			copy.Calls[i].Direct = expressions(call.Direct)
-			if call.Filter != nil {
-				copy.Calls[i].Filter = expression(call.Filter)
-			}
-			copy.Calls[i].Distinct = make([]plan.Grouping, len(call.Distinct))
-			for k := range call.Distinct {
-				copy.Calls[i].Distinct[k] = grouping(call.Distinct[k])
-				arg := copy.Calls[i].Arguments[k]
-				if err == nil {
-					copy.Calls[i].Distinct[k].Grouping, err = m.remapGroupingKernel(n.Calls[i].Distinct[k].Grouping, arg.ResultUsage())
-				}
-				if err == nil {
-					_, err = functions.AggregateOrdering(arg.ResultUsage(), arg.SourcePosition(), true)
-				}
-			}
-			copy.Calls[i].Order = append([]plan.SortKey(nil), call.Order...)
-			for k, key := range call.Order {
-				copy.Calls[i].Order[k] = equality(key)
-				copy.Calls[i].Order[k].Expression = expression(key.Expression)
-				if err == nil {
-					usage := copy.Calls[i].Order[k].Expression.ResultUsage()
-					if key.Slot >= 0 && key.Slot < len(call.Arguments) {
-						usage = copy.Calls[i].Arguments[key.Slot].ResultUsage()
-					} else if key.Slot >= len(call.Arguments) {
-						usage = copy.Calls[i].Order[key.Slot-len(call.Arguments)].Expression.ResultUsage()
-					}
-					copy.Calls[i].Order[k].Comparison, err = functions.AggregateOrdering(usage, key.Expression.SourcePosition(), false)
-				}
-			}
-		}
-		next = &copy
+		return w.aggregateNode(n, schema)
 	default:
 		return nil, fmt.Errorf("stuntgres: unpersistable view query %T", node)
 	}
-	return next, err
+	return next, w.err
+}
+
+// setProjectNode is the *plan.SetProjectNode case of ViewQueryRemapper.Query.
+func (w *queryRemapWalker) setProjectNode(n *plan.SetProjectNode, schema plan.QuerySchema) (plan.Node, error) {
+	var next plan.Node
+	copy := *n
+	copy.QuerySchema = schema
+	copy.Child = w.child(n.Child)
+	copy.Scalars = w.expressions(n.Scalars)
+	if n.Template != nil {
+		template := *n.Template
+		template.Expressions, template.Origins, template.Scalars = w.expressions(
+			n.Template.Expressions,
+		), w.expressions(n.Template.Origins), w.expressions(n.Template.Scalars)
+		copy.Template = &template
+	}
+	copy.Calls = append([]expr.Expr(nil), n.Calls...)
+	for i, call := range copy.Calls {
+		next := w.expression(call)
+		if w.err == nil {
+			copy.Calls[i] = next
+		}
+	}
+	next = &copy
+	return next, w.err
+}
+
+// joinNode is the *plan.JoinNode case of ViewQueryRemapper.Query.
+func (w *queryRemapWalker) joinNode(n *plan.JoinNode, schema plan.QuerySchema) (plan.Node, error) {
+	var next plan.Node
+	next = &plan.JoinNode{
+		QuerySchema:               schema,
+		RangeName:                 n.RangeName,
+		ColumnAliases:             n.ColumnAliases,
+		Kind:                      n.Kind,
+		Comma:                     n.Comma,
+		Left:                      w.child(n.Left),
+		Right:                     w.child(n.Right),
+		Predicate:                 w.expression(n.Predicate),
+		LeftWidth:                 n.LeftWidth,
+		RightWidth:                n.RightWidth,
+		Merges:                    w.expressions(n.Merges),
+		ViewOrdinal:               n.ViewOrdinal,
+		CorrelatedRight:           n.CorrelatedRight,
+		Frame:                     n.Frame,
+		CorrelationPrefix:         n.CorrelationPrefix,
+		CorrelationIdentityPrefix: n.CorrelationIdentityPrefix,
+		Correlations:              n.Correlations,
+		PresenceSlot:              n.PresenceSlot,
+	}
+	return next, w.err
+}
+
+// setNode is the *plan.SetNode, *plan.RecursiveUnionNode case of ViewQueryRemapper.Query.
+func (w *queryRemapWalker) setNode(node plan.Node, schema plan.QuerySchema) (plan.Node, error) {
+	var next plan.Node
+	set := QuerySetNode(node)
+	copy := *set
+	copy.QuerySchema = schema
+	var definition *plan.CTEDefinition
+	if recursive, ok := node.(*plan.RecursiveUnionNode); ok {
+		definition, w.err = w.m.CTE(recursive.Definition)
+	}
+	if w.err == nil {
+		var left plan.Node
+		left, w.err = w.m.Nested(set.Left)
+		if w.err == nil {
+			copy.Left = left.(*plan.ProjectNode)
+		}
+	}
+	if w.err == nil {
+		var right plan.Node
+		right, w.err = w.m.Nested(set.Right)
+		if w.err == nil {
+			copy.Right = right.(*plan.ProjectNode)
+		}
+	}
+	copy.LeftExpressions = w.expressions(set.LeftExpressions)
+	copy.RightExpressions = w.expressions(set.RightExpressions)
+	copy.Grouping = nil
+	if !(copy.Operation == "union" && copy.All) {
+		width := len(set.Grouping)
+		copy.Grouping = make([]plan.Grouping, width)
+		for i := range copy.Grouping {
+			slot := i
+			if definition != nil && definition.Cycle != nil && i == definition.UserWidth {
+				slot = definition.Cycle.MarkSlot
+			}
+			copy.Grouping[i] = w.grouping(set.Grouping[i])
+			if w.err == nil {
+				copy.Grouping[i].Grouping, w.err = w.m.remapGroupingKernel(set.Grouping[i].Grouping, schema[slot].Usage)
+			}
+		}
+	}
+	if definition != nil {
+		cycle := definition.Cycle
+		if original := node.(*plan.RecursiveUnionNode).Cycle; original != nil && original != node.(*plan.RecursiveUnionNode).Definition.Cycle {
+			cycle, w.err = w.m.cycle(original)
+		}
+		next = &plan.RecursiveUnionNode{SetNode: copy, Definition: definition, Search: definition.Search, Cycle: cycle}
+	} else {
+		next = &copy
+	}
+	return next, w.err
+}
+
+// windowNode is the *plan.WindowNode case of ViewQueryRemapper.Query.
+func (w *queryRemapWalker) windowNode(n *plan.WindowNode, schema plan.QuerySchema) (plan.Node, error) {
+	var next plan.Node
+	copy := *n
+	copy.QuerySchema = schema
+	copy.Child = w.child(n.Child)
+	copy.Specs = append([]plan.WindowSpec(nil), n.Specs...)
+	for i, spec := range copy.Specs {
+		spec.Partition = w.expressions(spec.Partition)
+		spec.Grouping = make([]plan.Grouping, len(spec.Partition))
+		for j, key := range spec.Partition {
+			spec.Grouping[j] = w.grouping(n.Specs[i].Grouping[j])
+			if w.err == nil {
+				spec.Grouping[j].Grouping, w.err = w.m.remapGroupingKernel(n.Specs[i].Grouping[j].Grouping, key.ResultUsage())
+			}
+		}
+		spec.Order = append([]plan.SortKey(nil), spec.Order...)
+		for j, key := range spec.Order {
+			spec.Order[j] = w.equality(key)
+			spec.Order[j].Expression = w.expression(key.Expression)
+			if w.err == nil {
+				spec.Order[j].Comparison, spec.Order[j].Ordering, w.err = w.m.ordering(key, spec.Order[j].Expression.ResultUsage())
+			}
+		}
+		for _, bound := range []*plan.WindowBound{&spec.Frame.Start, &spec.Frame.End} {
+			bound.Offset = w.expression(bound.Offset)
+			if w.err == nil && spec.Frame.Unit == parser.FrameRange {
+				bound.Support, w.err = bound.Support.Remap(w.m.Type)
+			}
+		}
+		copy.Specs[i] = spec
+	}
+	copy.Calls = append([]plan.WindowCall(nil), n.Calls...)
+	for i, call := range copy.Calls {
+		copy.Calls[i].Routine = w.ref(call.Routine)
+		if w.err == nil {
+			copy.Calls[i].Procedure, w.err = w.m.procedure(call.Procedure)
+		}
+		copy.Calls[i].Expression = w.expression(call.Expression).(*plan.WindowExpr)
+		copy.Calls[i].Argument = w.expression(call.Argument)
+		copy.Calls[i].Arguments = w.expressions(call.Arguments)
+		copy.Calls[i].Ordinal = w.expression(call.Ordinal)
+		copy.Calls[i].DefaultValue = w.expression(call.DefaultValue)
+		if provider, ok := call.Provider.(functions.RemappableProvider); ok && w.err == nil {
+			w.err = w.m.provider(&copy.Calls[i].Provider, provider, nil)
+		}
+		if selected, ok := copy.Calls[i].Provider.(*exec.TransitionAggregate); ok && w.err == nil {
+			if i >= len(copy.SpecIndices) || copy.SpecIndices[i] < 0 || copy.SpecIndices[i] >= len(copy.Specs) {
+				w.err = fmt.Errorf("stuntgres: invalid owned window specification")
+			} else if selected.Moving != analyze.MovingAggregateSelected(
+				selected.Aggregate.Aggregate.Definition,
+				copy.Specs[copy.SpecIndices[i]].Frame,
+				copy.Calls[i].Arguments,
+			) ||
+				len(selected.Inputs) != len(copy.Calls[i].Arguments)+1 ||
+				!routine.SameRoutineDeclaration(selected.Aggregate, copy.Calls[i].Procedure) ||
+				selected.Result != copy.Calls[i].Expression.ResultUsage() {
+				w.err = fmt.Errorf("stuntgres: mismatched owned window implementation")
+			} else {
+				for j, argument := range copy.Calls[i].Arguments {
+					if argument.ResultUsage().Type != selected.Inputs[j+1].Type {
+						w.err = fmt.Errorf("stuntgres: mismatched owned window argument")
+						break
+					}
+				}
+			}
+		}
+	}
+	next = &copy
+	return next, w.err
+}
+
+// aggregateNode is the *plan.AggregateNode case of ViewQueryRemapper.Query.
+func (w *queryRemapWalker) aggregateNode(n *plan.AggregateNode, schema plan.QuerySchema) (plan.Node, error) {
+	var next plan.Node
+	copy := *n
+	copy.QuerySchema = schema
+	copy.Child = w.child(n.Child)
+	copy.Keys = w.expressions(n.Keys)
+	for i, old := range n.Dependent {
+		next := w.expression(old)
+		if !analyze.SameGroupExpression(old, next) {
+			if len(copy.Dependent) != 0 && &copy.Dependent[0] == &n.Dependent[0] {
+				copy.Dependent = append([]expr.Expr(nil), n.Dependent...)
+			}
+			copy.Dependent[i] = next
+		}
+	}
+	for i, proof := range n.Dependencies {
+		next := proof
+		next.Parent = w.ref(proof.Parent)
+		next.Constraint = remapAddress(proof.Constraint, w.ref, w.m.addressMapper)
+		if w.err == nil && (next.Parent.Epoch != w.m.Catalog.Epoch() || next.Parent.Domain() != w.m.Catalog.Domain()) {
+			w.err = fmt.Errorf("stuntgres: foreign remapped grouping parent")
+		}
+		if w.err == nil {
+			w.err = validateGroupConstraint(w.m.Catalog, next)
+		}
+		if next.Parent != proof.Parent || next.Constraint != proof.Constraint {
+			if &copy.Dependencies[0] == &n.Dependencies[0] {
+				copy.Dependencies = append([]plan.GroupDependency(nil), n.Dependencies...)
+			}
+			copy.Dependencies[i] = next
+		}
+	}
+	copy.Grouping = make([]plan.Grouping, len(copy.Keys))
+	for i, key := range copy.Keys {
+		copy.Grouping[i] = w.grouping(n.Grouping[i])
+		if w.err == nil {
+			copy.Grouping[i].Grouping, w.err = w.m.remapGroupingKernel(n.Grouping[i].Grouping, key.ResultUsage())
+		}
+	}
+	copy.Calls = make([]plan.AggregateCall, len(n.Calls))
+	for i, call := range n.Calls {
+		copy.Calls[i] = call
+		if call.Ref != (ids.ObjectRef{}) && w.ref != nil {
+			copy.Calls[i].Ref = w.ref(call.Ref)
+		}
+		if w.err == nil {
+			copy.Calls[i].Procedure, w.err = w.m.procedure(call.Procedure)
+		}
+		for slot, support := range call.PrimaryStringSupport {
+			if w.err == nil {
+				copy.Calls[i].PrimaryStringSupport[slot], w.err = w.m.procedure(support)
+			}
+		}
+		copy.Calls[i].Routine = w.ref(call.Routine)
+		provider, ok := call.Provider.(functions.RemappableProvider)
+		if !ok {
+			return nil, fmt.Errorf("stuntgres: unpersistable view aggregate")
+		}
+		if w.err == nil {
+			var first expr.Expr
+			if len(call.Arguments) > 0 {
+				first = call.Arguments[0]
+			}
+			w.err = w.m.provider(&copy.Calls[i].Provider, provider, first)
+		}
+		copy.Calls[i].Arguments = w.expressions(call.Arguments)
+		copy.Calls[i].Direct = w.expressions(call.Direct)
+		if call.Filter != nil {
+			copy.Calls[i].Filter = w.expression(call.Filter)
+		}
+		copy.Calls[i].Distinct = make([]plan.Grouping, len(call.Distinct))
+		for k := range call.Distinct {
+			copy.Calls[i].Distinct[k] = w.grouping(call.Distinct[k])
+			arg := copy.Calls[i].Arguments[k]
+			if w.err == nil {
+				copy.Calls[i].Distinct[k].Grouping, w.err = w.m.remapGroupingKernel(n.Calls[i].Distinct[k].Grouping, arg.ResultUsage())
+			}
+			if w.err == nil {
+				_, w.err = functions.AggregateOrdering(arg.ResultUsage(), arg.SourcePosition(), true)
+			}
+		}
+		copy.Calls[i].Order = append([]plan.SortKey(nil), call.Order...)
+		for k, key := range call.Order {
+			copy.Calls[i].Order[k] = w.equality(key)
+			copy.Calls[i].Order[k].Expression = w.expression(key.Expression)
+			if w.err == nil {
+				usage := copy.Calls[i].Order[k].Expression.ResultUsage()
+				if key.Slot >= 0 && key.Slot < len(call.Arguments) {
+					usage = copy.Calls[i].Arguments[key.Slot].ResultUsage()
+				} else if key.Slot >= len(call.Arguments) {
+					usage = copy.Calls[i].Order[key.Slot-len(call.Arguments)].Expression.ResultUsage()
+				}
+				copy.Calls[i].Order[k].Comparison, w.err = functions.AggregateOrdering(usage, key.Expression.SourcePosition(), false)
+			}
+		}
+	}
+	next = &copy
+	return next, w.err
+}
+
+func (w *queryRemapWalker) child(old plan.Node) plan.Node {
+	if w.err != nil {
+		return old
+	}
+	var next plan.Node
+	next, w.err = w.m.Query(old)
+	return next
+}
+
+func (w *queryRemapWalker) expression(old expr.Expr) expr.Expr {
+	if w.err != nil {
+		return old
+	}
+	next, failure := remapScalar(old, w.ref, w.ref, nil, w.m.Nested, w.m.routineFormals, w.m.addressMapper)
+	if failure != nil {
+		w.err = failure
+		return old
+	}
+	if !w.m.referencesOnly {
+		// Nested owns both reference and type replacement. Its output is
+		// opaque to this scalar-only type pass, even for routine formals.
+		next, _, failure = w.m.retag(next, w.typ)
+		if failure != nil {
+			w.err = failure
+			return old
+		}
+	}
+	return next
+}
+
+func (w *queryRemapWalker) expressions(old []expr.Expr) []expr.Expr {
+	next := make([]expr.Expr, len(old))
+	for i, n := range old {
+		next[i] = w.expression(n)
+	}
+	return next
+}
+
+func (w *queryRemapWalker) grouping(old plan.Grouping) plan.Grouping {
+	if w.err != nil {
+		return old
+	}
+	next := old
+	next.Routine = w.ref(old.Routine)
+	next.Procedure, w.err = w.m.procedure(old.Procedure)
+	return next
+}
+
+func (w *queryRemapWalker) equality(old plan.SortKey) plan.SortKey {
+	if w.err != nil || old.EqualityRoutine == (ids.ObjectRef{}) {
+		return old
+	}
+	next := old
+	next.EqualityRoutine = w.ref(old.EqualityRoutine)
+	next.EqualityProcedure, w.err = w.m.procedure(old.EqualityProcedure)
+	return next
 }
