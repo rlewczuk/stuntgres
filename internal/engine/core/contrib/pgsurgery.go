@@ -67,7 +67,8 @@ type surgeryTID struct {
 
 // Pgsurgery publishes physical headers outside the ordinary statement journal.
 // Completed blocks survive subsequent statement failure or owner rollback.
-func Pgsurgery[A Authority](h Host[A], n plan.InstalledPgsurgeryExpr, oid uint32, input sqltype.Value) error {
+func (rt Runtime[A, H]) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, input sqltype.Value) error {
+	h := rt.Host
 	if err := h.Active(); err != nil {
 		return err
 	}

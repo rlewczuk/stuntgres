@@ -31,8 +31,8 @@ func (c *logicalBufferCache) aggregate() functions.PgBuffercacheCounts {
 
 // Engine/session authority precedes the cache leaf. Revalidate after acquiring
 // current authority, reconcile genuine cluster owners, then detach only counts.
-func (h *contribHost) PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (result functions.PgBuffercacheCounts, err error) {
-	host := h.host()
+func (r contribRuntime) PgBuffercacheAggregate(n plan.InstalledPgBuffercacheAggregateExpr) (result functions.PgBuffercacheCounts, err error) {
+	host := r.Host
 	if err = host.Active(); err != nil {
 		return
 	}

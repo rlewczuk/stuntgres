@@ -7,8 +7,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (h *contribHost) PgBuffercacheNUMA(result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	host := h.host()
+func (r contribRuntime) PgBuffercacheNUMA(result *sqltype.Descriptor) (expr.SourceCursor, error) {
+	host := r.Host
 	if err := host.Active(); err != nil {
 		return expr.SourceCursor{}, err
 	}

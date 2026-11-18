@@ -14,7 +14,8 @@ import (
 // changes tuple headers/MVCC nor retains its AccessExclusive contribution until
 // transaction end. Current routine/schema/EXECUTE and target lifetime are checked
 // again after the real lock wait; every failure precedes the sole publication.
-func PgvisibilityTruncate[A Authority](h Host[A], n plan.InstalledPgvisibilityExpr, oid uint32) error {
+func (rt Runtime[A, H]) PgvisibilityTruncate(n plan.InstalledPgvisibilityExpr, oid uint32) error {
+	h := rt.Host
 	if n.Kind != functions.VisibilityTruncateMap {
 		return fmt.Errorf("stuntgres: invalid pg_visibility truncate operation")
 	}

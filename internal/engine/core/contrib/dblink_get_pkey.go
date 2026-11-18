@@ -10,7 +10,8 @@ import (
 )
 
 // ValidateDblinkGetPkey admits the current routine even for a strict NULL call.
-func ValidateDblinkGetPkey[A Authority](h Host[A], n plan.InstalledDblinkGetPkeyExpr) error {
+func (rt Runtime[A, H]) ValidateDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) error {
+	h := rt.Host
 	if err := h.Active(); err != nil {
 		return err
 	}
@@ -26,7 +27,8 @@ func ValidateDblinkGetPkey[A Authority](h Host[A], n plan.InstalledDblinkGetPkey
 	return stored.ValidateInstalledDblinkGetPkey(n, auth.Access().Catalog)
 }
 
-func DblinkGetPkey[A Authority](h Host[A], n plan.InstalledDblinkGetPkeyExpr, name string) ([]string, error) {
+func (rt Runtime[A, H]) DblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, name string) ([]string, error) {
+	h := rt.Host
 	relation, _, _, release, err := dblinkRelation(h, n.Procedure, n.Ref, name)
 	if err != nil {
 		return nil, err
@@ -34,7 +36,7 @@ func DblinkGetPkey[A Authority](h Host[A], n plan.InstalledDblinkGetPkeyExpr, na
 	defer release()
 	// The relation wait can also cross publication of the nominal result type.
 	// Never emit values using a retired result generation after waking.
-	if err := ValidateDblinkGetPkey(h, n); err != nil {
+	if err := rt.ValidateDblinkGetPkey(n); err != nil {
 		return nil, err
 	}
 	return dblinkPkeyNames(h.Operation().Context(), relation)

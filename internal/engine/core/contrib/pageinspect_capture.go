@@ -17,14 +17,14 @@ import (
 
 // Pageinspect captures only immutable catalog descriptors. No physical state or
 // table rows are consulted. Engine.Mu protects admission, never byte decoding.
-func Pageinspect[A Authority](h Host[A], n plan.InstalledPageinspectExpr, oid uint32) ([]sqltype.BrinStoredColumn, error) {
-	return capturePageinspect(h, n, oid, nil)
+func (rt Runtime[A, H]) Pageinspect(n plan.InstalledPageinspectExpr, oid uint32) ([]sqltype.BrinStoredColumn, error) {
+	return capturePageinspect(rt.Host, n, oid, nil)
 }
 
 // PageinspectHeap captures the physical heap attribute facts of relation oid.
-func PageinspectHeap[A Authority](h Host[A], n plan.InstalledPageinspectExpr, oid uint32) ([]sqltype.HeapStoredColumn, error) {
+func (rt Runtime[A, H]) PageinspectHeap(n plan.InstalledPageinspectExpr, oid uint32) ([]sqltype.HeapStoredColumn, error) {
 	var columns []sqltype.HeapStoredColumn
-	_, err := capturePageinspect(h, n, oid, &columns)
+	_, err := capturePageinspect(rt.Host, n, oid, &columns)
 	return columns, err
 }
 

@@ -8,9 +8,11 @@ owners. This package never imports core or calls the root engine.
 
 Core's `functionHost` implements the eight host-backed contrib function Runtime
 interfaces in `functions` and the installed plan wrappers' declared validation
-interfaces; `contribHost` implements executor-owned evaluators in
-`exec.ContribRuntime`. Both enter these runtime bodies through the supplied
-statement host.
+interfaces; they enter functions that take the statement host first.
+`Runtime[A, H]` carries the statement host into the bodies behind
+`exec.ContribRuntime`, which are its methods; core's `contribRuntime` embeds it.
+With H a pointer type it is one pointer wide, so returning it in an interface
+does not allocate.
 Declaration validators authenticate current owner, epoch, provider,
 formal/result generations and routine authority at the defined demand boundary.
 Public names and extension membership alone never select executable capability.

@@ -114,7 +114,8 @@ func PgstattupleTargetCheckable(v catalog.Read, target *catalog.Relation, token 
 }
 
 // Pgstattuple is the exact and approximate tuple and page inquiries.
-func Pgstattuple[A Authority](h Host[A], n plan.InstalledPgstattupleExpr, input sqltype.Value) (storage.HeapStatistics, error) {
+func (rt Runtime[A, H]) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqltype.Value) (storage.HeapStatistics, error) {
+	h := rt.Host
 	if err := h.Active(); err != nil {
 		return storage.HeapStatistics{}, err
 	}

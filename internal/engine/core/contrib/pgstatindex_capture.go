@@ -21,7 +21,8 @@ import (
 // PgstattupleStats captures installed B-tree, hash and GIN statistics. Only the
 // supplied index is locked. Root identity is captured under Owner.Mu then
 // Engine.Mu, without owner switching or recipe callbacks.
-func PgstattupleStats[A Authority](h Host[A], n plan.InstalledPgstattupleStatsExpr, input sqltype.Value) (integers [8]int64, floats [2]float64, err error) {
+func (rt Runtime[A, H]) PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, input sqltype.Value) (integers [8]int64, floats [2]float64, err error) {
+	h := rt.Host
 	if err = h.Active(); err != nil {
 		return
 	}

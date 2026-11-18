@@ -85,19 +85,19 @@ func pgvisibilityTargetCheckable(v catalog.Read, target *catalog.Relation) error
 	}
 }
 
-func Pgvisibility[A Authority](h Host[A], n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, error) {
+func (rt Runtime[A, H]) Pgvisibility(n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, error) {
 	if n.Kind.Check() || n.Kind == functions.VisibilityTruncateMap {
 		return storage.VisibilityMap{}, fmt.Errorf("stuntgres: invalid pg_visibility READ operation")
 	}
-	result, _, err := capturePgvisibility(h, n, oid, block)
+	result, _, err := capturePgvisibility(rt.Host, n, oid, block)
 	return result, err
 }
 
-func PgvisibilityCheck[A Authority](h Host[A], n plan.InstalledPgvisibilityExpr, oid uint32) ([]ids.VersionID, error) {
+func (rt Runtime[A, H]) PgvisibilityCheck(n plan.InstalledPgvisibilityExpr, oid uint32) ([]ids.VersionID, error) {
 	if !n.Kind.Check() {
 		return nil, fmt.Errorf("stuntgres: invalid pg_visibility check operation")
 	}
-	_, findings, err := capturePgvisibility(h, n, oid, 0)
+	_, findings, err := capturePgvisibility(rt.Host, n, oid, 0)
 	return findings, err
 }
 

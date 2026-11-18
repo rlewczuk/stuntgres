@@ -449,7 +449,7 @@ func TestPgvisibilityCaptureLifecycle(t *testing.T) {
 			case installed.Kind == functions.VisibilityTruncateMap:
 				err = core.HostOf(scope).Contrib().PgvisibilityTruncate(installed, uint32(index.Address.ObjectID))
 			default:
-				capture, err = contrib.Pgvisibility(visibilityHost(scope), installed, uint32(index.Address.ObjectID), -1)
+				capture, err = contrib.RuntimeOf(visibilityHost(scope)).Pgvisibility(installed, uint32(index.Address.ObjectID), -1)
 			}
 			err = finish(err)
 			want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: `relation "visibility_index" is of wrong relation kind`, Detail: "This operation is not supported for partitioned indexes."}

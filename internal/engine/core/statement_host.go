@@ -181,9 +181,9 @@ func (h *statementHost) PgcryptoNotice(notice sqlstate.Error) {
 	h.Op.EmitNotice(session.LevelNotice, notice)
 }
 
-func (h *contribHost) PageinspectNotice(notice sqlstate.Error) {
-	if h != nil && h.Op != nil {
-		h.Op.EmitNotice(session.LevelNotice, notice)
+func (r contribRuntime) PageinspectNotice(notice sqlstate.Error) {
+	if r.Host != nil && r.Host.Op != nil {
+		r.Host.Op.EmitNotice(session.LevelNotice, notice)
 	}
 }
 

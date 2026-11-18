@@ -15,7 +15,8 @@ import (
 // DblinkBuildSQLUpdate admits a runtime-named relation, then uses the ordinary
 // SQL executor for conversion, equality, RLS, inheritance and tuple visibility.
 // The temporary admission lock outlives both source execution and formatting.
-func DblinkBuildSQLUpdate[A Authority](h Host[A], n plan.InstalledDblinkBuildSQLUpdateExpr, values [5]sqltype.Value) (string, error) {
+func (rt Runtime[A, H]) DblinkBuildSQLUpdate(n plan.InstalledDblinkBuildSQLUpdateExpr, values [5]sqltype.Value) (string, error) {
+	h := rt.Host
 	text, err := values[0].Text()
 	if err != nil {
 		return "", err

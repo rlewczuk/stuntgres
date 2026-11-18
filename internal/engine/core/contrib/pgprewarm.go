@@ -59,7 +59,8 @@ func pgPrewarmSelect[A Authority](auth A, target, parent *catalog.Relation) erro
 // computes logical geometry unlocked, then readmits each real block. No range
 // sized allocation, retained cache lease, alternate store or arithmetic-only
 // success path is used; ineligible private/TEMP reads still process their range.
-func PgPrewarm[A Authority](h Host[A], n plan.InstalledPgPrewarmExpr, oid uint32, request storage.PrewarmRequest) (int64, error) {
+func (rt Runtime[A, H]) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, request storage.PrewarmRequest) (int64, error) {
+	h := rt.Host
 	if err := h.Active(); err != nil {
 		return 0, err
 	}

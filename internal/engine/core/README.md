@@ -65,7 +65,8 @@ ownership rather than importing sessions, handles or runtime monitoring history.
   `functions.TablefuncCrosstabRuntime`, `functions.VerifyHeapamRuntime`,
   `functions.XML2XPathTableRuntime`, `functions.IsnRuntime`,
   `functions.PgTrgmRuntime`.
-- `contribHost`: `exec.ContribRuntime`.
+- `contribRuntime`: `exec.ContribRuntime`; it embeds `contrib.Runtime` over the
+  statement host and adds the contrib bodies that stay in core.
 - `statisticsSnapshotHost`: `stats.SnapshotHost`.
 - `statisticsSnapshotBindingHost`: `analyze.Host`.
 

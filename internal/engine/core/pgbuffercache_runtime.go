@@ -14,8 +14,8 @@ type logicalBufferSnapshot struct {
 	rows     map[int64]logicalBufferRow
 }
 
-func (h *contribHost) PgBuffercache(result *sqltype.Descriptor) (expr.SourceCursor, error) {
-	host := h.host()
+func (r contribRuntime) PgBuffercache(result *sqltype.Descriptor) (expr.SourceCursor, error) {
+	host := r.Host
 	if err := host.Active(); err != nil {
 		return expr.SourceCursor{}, err
 	}

@@ -15,7 +15,8 @@ import (
 
 // DblinkBuildSQLDelete captures only the invocation's catalog metadata. It never
 // opens relation storage or retains authority, locks, hosts or physical handles.
-func DblinkBuildSQLDelete[A Authority](h Host[A], n plan.InstalledDblinkBuildSQLDeleteExpr, values [4]sqltype.Value) (string, error) {
+func (rt Runtime[A, H]) DblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteExpr, values [4]sqltype.Value) (string, error) {
+	h := rt.Host
 	text, err := values[0].Text()
 	if err != nil {
 		return "", err

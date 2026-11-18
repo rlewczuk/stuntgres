@@ -83,7 +83,8 @@ func amcheckTargetCheckable(view catalog.Read, d, parent *catalog.Relation, toke
 }
 
 // Amcheck runs the selected installed index checker on the index oid.
-func Amcheck[A Authority](h Host[A], n plan.InstalledAmcheckExpr, oid uint32, flags [3]bool) (err error) {
+func (rt Runtime[A, H]) Amcheck(n plan.InstalledAmcheckExpr, oid uint32, flags [3]bool) (err error) {
+	h := rt.Host
 	if err := h.Active(); err != nil {
 		return err
 	}

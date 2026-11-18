@@ -7,24 +7,13 @@ import (
 	"stuntgres/internal/engine/plan"
 )
 
-// functionHost provides host-backed function Runtime entry points;
-// contribHost implements exec.ContribRuntime. Like statementHost, each is a
-// defined type over StatementScope, so an accessor is a free pointer conversion:
-// the one-word interface it returns never allocates. Shared state stays on
+// functionHost implements the host-backed Runtime interfaces of package
+// functions. Like statementHost, it is a defined type over StatementScope, so
+// FunctionHost is a free pointer conversion: the one-word interface it returns
+// never allocates. Its methods are entry points only: each enters a leaf
+// package or statement code with the statement host. Shared state stays on
 // the scope.
-type (
-	// functionHost implements host-backed Runtime interfaces of package functions.
-	// Its methods are entry points only: each enters a leaf package or
-	// statement code with the statement host.
-	functionHost StatementScope
-	contribHost  StatementScope
-)
-
-var (
-	_ exec.ContribRuntime = (*contribHost)(nil)
-)
-
-func (h *statementHost) Contrib() exec.ContribRuntime { return (*contribHost)(h) }
+type functionHost StatementScope
 
 func (h *statementHost) FunctionHost() any     { return (*functionHost)(h) }
 func (h *functionHost) host() *statementHost   { return (*statementHost)(h) }
@@ -88,10 +77,6 @@ var (
 	_ functions.IsnRuntime                     = (*functionHost)(nil)
 	_ functions.PgTrgmRuntime                  = (*functionHost)(nil)
 )
-
-// host is the statement host behind a group, for the shared host methods
-// (environments, notices) a group body calls.
-func (h *contribHost) host() *statementHost { return (*statementHost)(h) }
 
 // QueueNotification and LargeObject are shared with nativetrig.Host.
 func (h *functionHost) QueueNotification(channel, payload string) error {

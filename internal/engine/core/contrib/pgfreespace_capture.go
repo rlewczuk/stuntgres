@@ -101,15 +101,15 @@ func pgFreespaceStorageKind(v catalog.Read, target *catalog.Relation) (string, e
 // PgFreespace captures only the caller's visible population, never the physical
 // statistics owner cohort. Entry and exit are unlocked; owner precedes Engine
 // when borrowing a view. Sizing and producer iteration run outside both locks.
-func PgFreespace[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr, oid uint32, block int64) (storage.FreespaceLayout, error) {
-	layout, _, err := capturePgFreespace(h, n, oid, block, pgFreespaceScalarProbe)
+func (rt Runtime[A, H]) PgFreespace(n plan.InstalledPgFreespaceExpr, oid uint32, block int64) (storage.FreespaceLayout, error) {
+	layout, _, err := capturePgFreespace(rt.Host, n, oid, block, pgFreespaceScalarProbe)
 	return layout, err
 }
 
 // PgFreespaceExtent borrows the same logical layout for the entered SQL
 // wrapper's relation-size child. It is not a scalar C2 invocation or admission.
-func PgFreespaceExtent[A Authority](h Host[A], n plan.InstalledPgFreespaceExpr, oid uint32) (storage.FreespaceLayout, bool, error) {
-	return capturePgFreespace(h, n, oid, 0, pgFreespaceWrapperExtent)
+func (rt Runtime[A, H]) PgFreespaceExtent(n plan.InstalledPgFreespaceExpr, oid uint32) (storage.FreespaceLayout, bool, error) {
+	return capturePgFreespace(rt.Host, n, oid, 0, pgFreespaceWrapperExtent)
 }
 
 func capturePgFreespace[A Authority](

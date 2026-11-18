@@ -79,7 +79,7 @@ func TestPgPrewarmForkDirectedCapture(t *testing.T) {
 				parentRef.Address = address
 				parentBaseline := prewarmAdmissionLock(host, parentRef)
 				host.afterRelease = func() { prewarmUnlocked(t, e, scope) }
-				count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), tc.request)
+				count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), tc.request)
 				if tc.message != "" {
 					prewarmAdmissionDiagnostic(t, count, err, "22023", tc.message)
 					if host.completed != 0 {
@@ -239,7 +239,7 @@ func TestPgPrewarmForkDirectedCapture(t *testing.T) {
 					// rejected prewarm must add nothing after that operation.
 					before = prewarmAdmissionCache(t, e, observer)
 				}
-				count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), request)
+				count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), request)
 				if action == "routine" {
 					prewarmAdmissionDiagnostic(t, count, err, "42501", "permission denied for function pg_prewarm")
 				} else {
@@ -279,7 +279,7 @@ func TestPgPrewarmForkDirectedCapture(t *testing.T) {
 		scope, finish := prewarmOwnerScope(t, ctx, e, actor)
 		host := &prewarmAdmissionHost{prewarmCountingHost: &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView]), cancel: cancel, cancelAfter: 1}}
 		baseline := prewarmAdmissionLock(host, ref)
-		count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 2, First: 0, Last: 0})
+		count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 2, First: 0, Last: 0})
 		// Terminal cancellation retains completed internal progress, but its
 		// error prevents the evaluator from publishing any SQL success value.
 		if !errors.Is(err, context.Canceled) || count != 1 || host.completed != 1 {

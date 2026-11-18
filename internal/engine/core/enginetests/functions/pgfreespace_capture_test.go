@@ -143,7 +143,7 @@ func TestPgFreespaceCapture(t *testing.T) {
 			t.Fatal("source lost actual visible version")
 		}
 		source.Close()
-		oldLayout, err := contrib.PgFreespace(h, n, uint32(ref.Address.ObjectID), 0)
+		oldLayout, err := contrib.RuntimeOf(h).PgFreespace(n, uint32(ref.Address.ObjectID), 0)
 		if err != nil || oldLayout != (storage.FreespaceLayout{Blocks: 1, LastAvail: 8096}) {
 			t.Fatal(oldLayout, err)
 		}
@@ -200,11 +200,11 @@ func TestPgFreespaceCapture(t *testing.T) {
 		if !genuine {
 			t.Fatal("capture manufactured index/generator identity")
 		}
-		result, err := contrib.PgFreespace(h, n, uint32(indexRef.Address.ObjectID), 0)
+		result, err := contrib.RuntimeOf(h).PgFreespace(n, uint32(indexRef.Address.ObjectID), 0)
 		if err != nil || result.Blocks != 1 || result.LastAvail != 0 {
 			t.Fatal("index within-page slack was exposed", result, err)
 		}
-		result, err = contrib.PgFreespace(h, n, uint32(sequenceRef.Address.ObjectID), 0)
+		result, err = contrib.RuntimeOf(h).PgFreespace(n, uint32(sequenceRef.Address.ObjectID), 0)
 		h.LockOwnerEngine()
 		unchanged := h.SequenceGeneratorLocked(sequenceRef.Address) == generator && reflect.DeepEqual(before, *generator)
 		h.UnlockOwnerEngine()
@@ -212,7 +212,7 @@ func TestPgFreespaceCapture(t *testing.T) {
 			t.Fatal("sequence inquiry changed generator", result, err)
 		}
 		catalogRef := enginetest.RoleTableRef(t, e, "pg_catalog.pg_class")
-		result, err = contrib.PgFreespace(h, n, uint32(catalogRef.Address.ObjectID), 0)
+		result, err = contrib.RuntimeOf(h).PgFreespace(n, uint32(catalogRef.Address.ObjectID), 0)
 		if err != nil || result.Blocks == 0 {
 			t.Fatal("genuine catalog producer missing", result, err)
 		}
@@ -240,7 +240,7 @@ func TestPgFreespaceCapture(t *testing.T) {
 		e.Catalog.PublishLocked(state)
 		e.Mu.Unlock()
 		scope, finish := visibilityScope(t, e, enginetest.StartSession(t, e, nil))
-		_, err := contrib.PgFreespace(visibilityHost(scope), n, uint32(indexRef.Address.ObjectID), -1)
+		_, err := contrib.RuntimeOf(visibilityHost(scope)).PgFreespace(n, uint32(indexRef.Address.ObjectID), -1)
 		var diagnostic *sqlstate.Error
 		want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "relation \"freespace_index\" does not have storage", Detail: "This operation is not supported for partitioned indexes."}
 		if !errors.As(err, &diagnostic) || !reflect.DeepEqual(*diagnostic, want) {

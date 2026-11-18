@@ -153,7 +153,7 @@ func TestPgPrewarmCapture(t *testing.T) {
 	host := &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView])}
 	store := e.Storage.Relations[ref.Address]
 	rows, ends, generation := store.Versions, store.Ends, store.Generation
-	count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
+	count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
 	if err != nil || count != 4 || host.completed != 4 {
 		t.Fatal("real range processing", count, host.completed, err)
 	}
@@ -192,12 +192,24 @@ func TestPgPrewarmCapture(t *testing.T) {
 		role string
 		want sqlstate.Error
 	}{
-		{"postgres", sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42809", Message: "relation \"prewarm_parent_idx\" does not have storage", Detail: "This operation is not supported for partitioned indexes."}},
-		{"prewarm_kind_reader", sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for index prewarm_parent_idx"}},
+		{
+			"postgres",
+			sqlstate.Error{
+				Severity:            "ERROR",
+				SeverityUnlocalized: "ERROR",
+				Code:                "42809",
+				Message:             "relation \"prewarm_parent_idx\" does not have storage",
+				Detail:              "This operation is not supported for partitioned indexes.",
+			},
+		},
+		{
+			"prewarm_kind_reader",
+			sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42501", Message: "permission denied for index prewarm_parent_idx"},
+		},
 	} {
 		enginetest.SessionSQL(t, actor, "SET SESSION AUTHORIZATION "+current.role)
 		scope, finish = prewarmOwnerScope(t, t.Context(), e, actor)
-		count, err = contrib.PgPrewarm(core.HostOf(scope).(contrib.Host[core.AuthorizationView]), n, uint32(indexRef.Address.ObjectID), request)
+		count, err = contrib.RuntimeOf(core.HostOf(scope).(contrib.Host[core.AuthorizationView])).PgPrewarm(n, uint32(indexRef.Address.ObjectID), request)
 		var diagnostic *sqlstate.Error
 		if count != 0 || !errors.As(err, &diagnostic) || !reflect.DeepEqual(*diagnostic, current.want) {
 			t.Fatal("genuine descriptor ACL/kind/fork/range precedence", current.role, diagnostic, err)
@@ -227,7 +239,7 @@ func TestPgPrewarmOwnership(t *testing.T) {
 			// replacing its heap or requiring an exclusive relation lock.
 			enginetest.Run(t, e, "GRANT SELECT ON prewarm_heap TO PUBLIC")
 		}}
-		count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
+		count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
 		if !called || !errors.Is(err, ids.ErrCatalogReplaced) || count != 0 || counting.completed != 0 {
 			t.Fatal("stale unlocked capture reached admission", called, count, counting.completed, err)
 		}
@@ -243,7 +255,7 @@ func TestPgPrewarmOwnership(t *testing.T) {
 		defer cancel()
 		scope, finish := prewarmOwnerScope(t, ctx, e, actor)
 		host := &prewarmCountingHost{Host: core.HostOf(scope).(contrib.Host[core.AuthorizationView]), cancel: cancel, cancelAfter: 2}
-		count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
+		count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 0, Last: 3})
 		if !errors.Is(err, context.Canceled) || count != 0 || host.completed != 2 {
 			t.Fatal("canceled prefix fabricated success", count, host.completed, err)
 		}
@@ -263,11 +275,20 @@ func TestPgPrewarmOwnership(t *testing.T) {
 		host := core.HostOf(scope).(contrib.Host[core.AuthorizationView])
 		host.LockOwnerEngine()
 		view := host.PrivateCatalogLocked(scope.PendingCatalog())
-		private := view.CatalogOwner().Domain.Ref(view.Epoch(), view.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID}, Name: "prewarm_private"}))
+		private := view.CatalogOwner().Domain.Ref(
+			view.Epoch(),
+			view.NameAddress(
+				ids.NameKey{
+					ClassID:   ids.RelationClassID,
+					Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PublicNamespaceOID},
+					Name:      "prewarm_private",
+				},
+			),
+		)
 		target := view.MustRelation(private.Address)
 		node := target.EffectiveStorageLocator(view)
 		host.UnlockOwnerEngine()
-		count, err := contrib.PgPrewarm(host, n, uint32(private.Address.ObjectID), storage.PrewarmRequest{DefaultFirst: true, DefaultLast: true})
+		count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(private.Address.ObjectID), storage.PrewarmRequest{DefaultFirst: true, DefaultLast: true})
 		if err != nil || count != 1 {
 			t.Fatal("private geometry", count, err)
 		}
@@ -284,14 +305,22 @@ func TestPgPrewarmPublication(t *testing.T) {
 	enginetest.Run(t, e, "VACUUM (FREEZE) prewarm_heap")
 	actor, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 	scope, finish := prewarmOwnerScope(t, t.Context(), e, actor)
-	count, err := contrib.PgPrewarm(core.HostOf(scope).(contrib.Host[core.AuthorizationView]), n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: 0, First: 1, Last: 2})
+	count, err := contrib.RuntimeOf(core.HostOf(scope).(contrib.Host[core.AuthorizationView])).PgPrewarm(
+		n,
+		uint32(ref.Address.ObjectID),
+		storage.PrewarmRequest{Fork: 0, First: 1, Last: 2},
+	)
 	if err != nil || count != 2 {
 		t.Fatal(count, err)
 	}
 	finish(err)
 	for _, fork := range []int16{1, 2} {
 		scope, finish = prewarmOwnerScope(t, t.Context(), e, actor)
-		count, err = contrib.PgPrewarm(core.HostOf(scope).(contrib.Host[core.AuthorizationView]), n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: fork, First: 0, Last: 0})
+		count, err = contrib.RuntimeOf(core.HostOf(scope).(contrib.Host[core.AuthorizationView])).PgPrewarm(
+			n,
+			uint32(ref.Address.ObjectID),
+			storage.PrewarmRequest{Fork: fork, First: 0, Last: 0},
+		)
 		if err != nil || count != 1 {
 			t.Fatal("actual maintained auxiliary preload", fork, count, err)
 		}
@@ -321,7 +350,11 @@ func TestPgPrewarmPublication(t *testing.T) {
 	if !reflect.DeepEqual(before, prewarmOwnerCoordinates(t, e, observer, node)) {
 		t.Fatal("canceled publication retired coordinates")
 	}
-	for _, ddl := range []string{"ALTER TABLE prewarm_heap RENAME TO prewarm_kept", "GRANT SELECT ON prewarm_kept TO PUBLIC", "REVOKE SELECT ON prewarm_kept FROM PUBLIC"} {
+	for _, ddl := range []string{
+		"ALTER TABLE prewarm_heap RENAME TO prewarm_kept",
+		"GRANT SELECT ON prewarm_kept TO PUBLIC",
+		"REVOKE SELECT ON prewarm_kept FROM PUBLIC",
+	} {
 		enginetest.Run(t, e, ddl)
 		if !reflect.DeepEqual(before, prewarmOwnerCoordinates(t, e, observer, node)) {
 			t.Fatal("presentation/ACL retired nonzero coordinates", ddl)

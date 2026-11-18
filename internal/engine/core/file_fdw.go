@@ -65,8 +65,8 @@ func (s *StatementScope) fileFDWPrivileges(d *catalog.Procedure, kind catalog.Fo
 	return privileges, nil
 }
 
-func (h *contribHost) StockFDWValidate(n plan.StockFDWExpr, values [2]sqltype.Value) error {
-	s := h.host().scope()
+func (r contribRuntime) StockFDWValidate(n plan.StockFDWExpr, values [2]sqltype.Value) error {
+	s := r.Host.scope()
 	d, ok := n.RoutineReference.(*catalog.Procedure)
 	if !ok {
 		return fmt.Errorf("stuntgres: missing stock FDW procedure")

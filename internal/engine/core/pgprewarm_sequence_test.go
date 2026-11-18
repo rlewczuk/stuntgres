@@ -37,7 +37,7 @@ func TestPgPrewarmSequence(t *testing.T) {
 	original := *generator
 	host.UnlockOwnerEngine()
 	for _, fork := range []int16{0, 3} {
-		count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: fork, DefaultFirst: true, DefaultLast: true})
+		count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{Fork: fork, DefaultFirst: true, DefaultLast: true})
 		if err != nil || count != 1 {
 			t.Fatal("genuine sequence/init preload", fork, count, err)
 		}
@@ -56,7 +56,12 @@ func TestPgPrewarmSequence(t *testing.T) {
 		t.Fatal("sequence count-only preload or leaked pins", got, want)
 	}
 	// Name/ACL and real counter mutations retain the allocated storage family.
-	for _, query := range []string{"ALTER SEQUENCE prewarm_sequence RENAME TO prewarm_sequence_kept", "GRANT SELECT ON SEQUENCE prewarm_sequence_kept TO PUBLIC", "SELECT nextval('prewarm_sequence_kept')", "SELECT setval('prewarm_sequence_kept',17,false)"} {
+	for _, query := range []string{
+		"ALTER SEQUENCE prewarm_sequence RENAME TO prewarm_sequence_kept",
+		"GRANT SELECT ON SEQUENCE prewarm_sequence_kept TO PUBLIC",
+		"SELECT nextval('prewarm_sequence_kept')",
+		"SELECT setval('prewarm_sequence_kept',17,false)",
+	} {
 		enginetest.SessionSQL(t, actor, query)
 		if current := bufferUnitNode(t, e, "prewarm_sequence_kept"); current != node {
 			t.Fatal("metadata/counter reminted locator", query, current, node)
@@ -141,7 +146,9 @@ func TestPgPrewarmSequence(t *testing.T) {
 	enginetest.SessionSQL(t, actor, "ROLLBACK TO before_sequence_restart")
 	actor.Transactions.Mu.Lock()
 	e.Mu.Lock()
-	rolledBack := e.PrivateCatalogLocked(actor.Transactions.Catalog).MustRelation(ref.Address).EffectiveStorageLocator(e.PrivateCatalogLocked(actor.Transactions.Catalog))
+	rolledBack := e.PrivateCatalogLocked(actor.Transactions.Catalog).MustRelation(ref.Address).EffectiveStorageLocator(
+		e.PrivateCatalogLocked(actor.Transactions.Catalog),
+	)
 	e.Mu.Unlock()
 	actor.Transactions.Mu.Unlock()
 	if rolledBack != node {
@@ -218,7 +225,11 @@ func TestPgPrewarmSequence(t *testing.T) {
 			changed = true
 			enginetest.Run(t, current, "ALTER SEQUENCE prewarm_capture_sequence RESTART WITH 11")
 		}}
-		count, err := contrib.PgPrewarm(captured, call, uint32(target.Address.ObjectID), storage.PrewarmRequest{Fork: 0, DefaultFirst: true, DefaultLast: true})
+		count, err := contrib.RuntimeOf(captured).PgPrewarm(
+			call,
+			uint32(target.Address.ObjectID),
+			storage.PrewarmRequest{Fork: 0, DefaultFirst: true, DefaultLast: true},
+		)
 		if !changed || count != 0 || counting.completed != 0 || !errors.Is(err, ids.ErrCatalogReplaced) {
 			t.Fatal("stale real generator admitted a coordinate", changed, count, counting.completed, err)
 		}

@@ -178,7 +178,7 @@ func TestPgPrewarmStorageAdmission(t *testing.T) {
 			actor.Mu.Lock()
 			resources := actor.Resources
 			actor.Mu.Unlock()
-			count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), request)
+			count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), request)
 			switch request.Fork {
 			case 1, 2, 3:
 				prewarmAdmissionDiagnostic(t, count, err, "22023", fmt.Sprintf("fork %q does not exist for this relation", []string{"main", "fsm", "vm", "init"}[request.Fork]))
@@ -229,7 +229,7 @@ func TestPgPrewarmStorageAdmission(t *testing.T) {
 				}
 				before = prewarmAdmissionCache(t, e, observer)
 			}
-			count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{DefaultFirst: true, DefaultLast: true})
+			count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{DefaultFirst: true, DefaultLast: true})
 			want := ids.ErrCatalogReplaced
 			if action == "cancel" {
 				want = context.Canceled
@@ -291,7 +291,7 @@ func TestPgPrewarmStorageAdmission(t *testing.T) {
 				// effects. Only subsequent stale-prewarm work must be absent.
 				before = prewarmAdmissionCache(t, e, observer)
 			}
-			count, err := contrib.PgPrewarm(host, n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{DefaultFirst: true, DefaultLast: true})
+			count, err := contrib.RuntimeOf(host).PgPrewarm(n, uint32(ref.Address.ObjectID), storage.PrewarmRequest{DefaultFirst: true, DefaultLast: true})
 			if action == "success" {
 				if err != nil || count != 2 || host.completed != 2 {
 					t.Fatal("121 independent 68-byte rows must process two blocks", count, host.completed, err)

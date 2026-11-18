@@ -6,17 +6,24 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/contrib"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
-	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/engine/storage"
 	"stuntgres/internal/sqltype"
 )
 
-// contribHost serves exec.ContribRuntime, the methods the executor's contrib
-// evaluators call. Its name is matched as a stack frame by
-// pgbuffercache_evict_cancellation_test.go and must not change.
+// contribRuntime implements exec.ContribRuntime: the contrib leaf's runtime
+// over the statement host, plus the contrib bodies that stay in core
+// (pg_buffercache, the stock FDW validator, dblink connections and pageinspect
+// notices). It is one pointer wide, so Contrib returns it without allocating.
+type contribRuntime struct {
+	contrib.Runtime[AuthorizationView, *statementHost]
+}
+
+var _ exec.ContribRuntime = contribRuntime{}
+
+func (h *statementHost) Contrib() exec.ContribRuntime { return contribRuntime{contrib.RuntimeOf(h)} }
 
 func (h *functionHost) GenericFileList(kind functions.GenericFileListKind, dirname string) error {
 	return contrib.GenericFileList(h.host(), kind, dirname)
@@ -36,14 +43,6 @@ func (h *functionHost) Pgrowlocks(text string, result *sqltype.Descriptor) ([]sq
 
 func (h *functionHost) ValidatePgrowlocks(n plan.InstalledPgrowlocksExpr) error {
 	return contrib.ValidatePgrowlocks(h.host(), n)
-}
-
-func (h *contribHost) ValidateDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) error {
-	return contrib.ValidateDblinkGetPkey(h.host(), n)
-}
-
-func (h *contribHost) DblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, name string) ([]string, error) {
-	return contrib.DblinkGetPkey(h.host(), n, name)
 }
 
 func (h *functionHost) ValidatePgpArmorHeaders(n plan.InstalledPgpArmorHeadersExpr) error {
@@ -90,62 +89,10 @@ func (h *functionHost) ValidateVerifyHeapam(n plan.InstalledVerifyHeapamExpr) er
 	return contrib.ValidateVerifyHeapam(h.host(), n)
 }
 
-func (h *contribHost) Amcheck(n plan.InstalledAmcheckExpr, oid uint32, flags [3]bool) error {
-	return contrib.Amcheck(h.host(), n, oid, flags)
-}
-
-func (h *contribHost) PgstattupleStats(n plan.InstalledPgstattupleStatsExpr, input sqltype.Value) ([8]int64, [2]float64, error) {
-	return contrib.PgstattupleStats(h.host(), n, input)
-}
-
-func (h *contribHost) Pgstattuple(n plan.InstalledPgstattupleExpr, input sqltype.Value) (storage.HeapStatistics, error) {
-	return contrib.Pgstattuple(h.host(), n, input)
-}
-
-func (h *contribHost) DblinkConnection(
+func (r contribRuntime) DblinkConnection(
 	n plan.InstalledDblinkConnectionExpr,
 	values [2]sqltype.Value,
 	caller authorization.PrincipalRef,
 ) (sqltype.Value, error) {
-	return h.host().scope().dblinkConnection(n, values, caller)
-}
-
-func (h *contribHost) DblinkBuildSQLDelete(n plan.InstalledDblinkBuildSQLDeleteExpr, values [4]sqltype.Value) (string, error) {
-	return contrib.DblinkBuildSQLDelete(h.host(), n, values)
-}
-func (h *contribHost) DblinkBuildSQLInsert(n plan.InstalledDblinkBuildSQLInsertExpr, values [5]sqltype.Value) (string, error) {
-	return contrib.DblinkBuildSQLInsert(h.host(), n, values)
-}
-func (h *contribHost) DblinkBuildSQLUpdate(n plan.InstalledDblinkBuildSQLUpdateExpr, values [5]sqltype.Value) (string, error) {
-	return contrib.DblinkBuildSQLUpdate(h.host(), n, values)
-}
-
-func (h *contribHost) PgPrewarm(n plan.InstalledPgPrewarmExpr, oid uint32, request storage.PrewarmRequest) (int64, error) {
-	return contrib.PgPrewarm(h.host(), n, oid, request)
-}
-func (h *contribHost) PgFreespace(n plan.InstalledPgFreespaceExpr, oid uint32, block int64) (storage.FreespaceLayout, error) {
-	return contrib.PgFreespace(h.host(), n, oid, block)
-}
-func (h *contribHost) PgFreespaceExtent(n plan.InstalledPgFreespaceExpr, oid uint32) (storage.FreespaceLayout, bool, error) {
-	return contrib.PgFreespaceExtent(h.host(), n, oid)
-}
-func (h *contribHost) Pgvisibility(n plan.InstalledPgvisibilityExpr, oid uint32, block int64) (storage.VisibilityMap, error) {
-	return contrib.Pgvisibility(h.host(), n, oid, block)
-}
-func (h *contribHost) PgvisibilityCheck(n plan.InstalledPgvisibilityExpr, oid uint32) ([]ids.VersionID, error) {
-	return contrib.PgvisibilityCheck(h.host(), n, oid)
-}
-func (h *contribHost) PgvisibilityTruncate(n plan.InstalledPgvisibilityExpr, oid uint32) error {
-	return contrib.PgvisibilityTruncate(h.host(), n, oid)
-}
-func (h *contribHost) Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, tids sqltype.Value) error {
-	return contrib.Pgsurgery(h.host(), n, oid, tids)
-}
-
-func (h *contribHost) Pageinspect(n plan.InstalledPageinspectExpr, oid uint32) ([]sqltype.BrinStoredColumn, error) {
-	return contrib.Pageinspect(h.host(), n, oid)
-}
-
-func (h *contribHost) PageinspectHeap(n plan.InstalledPageinspectExpr, oid uint32) ([]sqltype.HeapStoredColumn, error) {
-	return contrib.PageinspectHeap(h.host(), n, oid)
+	return r.Host.scope().dblinkConnection(n, values, caller)
 }
