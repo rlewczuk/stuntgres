@@ -1,0 +1,7 @@
+{
+	global:
+		SPQ*;
+		spg_*;
+	local:
+		*;
+};

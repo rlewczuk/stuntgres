@@ -1,4 +1,4 @@
-.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps
+.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps libspq libspq-check
 
 # Library packages (including pgserver) may list only stuntgres/... paths;
 # cmd/stuntgres may also use cobra, viper and their dependencies.
@@ -40,7 +40,8 @@ finalcheck:
 	go generate ./internal/parser
 	go run ./internal/sqltype/unicode16/generate -source ./internal/sqltype/unicode16/data -output ./internal/sqltype/unicode16/tables_generated.go -case-output ./internal/sqltype/unicode16/case_tables_generated.go -assigned-output ./internal/sqltype/unicode16/assigned_tables_generated.go -regex-output ./internal/sqltype/unicode16/regex_tables_generated.go
 	go test -timeout=0 -run '^$$' -bench '^BenchmarkOpenDatabase$$' -benchmem -count=5 .
-	$(LIST_DEPS) . ./dual ./pgserver/... ./internal/...
+	$(LIST_DEPS) . ./dual ./pgserver/... ./internal/... ./bindings/...
+	$(LIST_DEPS) -tags libspq ./bindings/...
 	$(LIST_DEPS) ./cmd/... | grep -v '^stuntgres'
 
 # Race check suite. This is very slow test, DO NOT run it unless explicitly instructed to do so.
@@ -72,5 +73,36 @@ bench:
 # List non-standard production dependencies of the library and of cmd/stuntgres,
 # excluding reference test support.
 deps:
-	$(LIST_DEPS) . ./dual ./pgserver/... ./internal/...
+	$(LIST_DEPS) . ./dual ./pgserver/... ./internal/... ./bindings/...
+	$(LIST_DEPS) -tags libspq ./bindings/...
 	$(LIST_DEPS) ./cmd/... | grep -v '^stuntgres'
+
+# libspq: C bindings over the embedded engine (docs/LIBSPQ.md). These targets need
+# cgo and a C compiler; libspq-check also needs g++. They are not part of quickcheck.
+LIBSPQ_OUT = build/libspq
+LIBSPQ_SRC = bindings/libspq
+LIBSPQ_TESTS = $(LIBSPQ_SRC)/tests
+LIBSPQ_LDFLAGS = -extldflags=-Wl,--version-script=$(CURDIR)/$(LIBSPQ_SRC)/exports.map,-soname,libspq.so
+LIBSPQ_TEST_OBJS = $(patsubst $(LIBSPQ_TESTS)/%.cpp,$(LIBSPQ_OUT)/obj/%.o,$(wildcard $(LIBSPQ_TESTS)/*.cpp))
+
+# Build the shared library, the static archive and the public headers.
+libspq:
+	mkdir -p $(LIBSPQ_OUT)/lib $(LIBSPQ_OUT)/include
+	CGO_ENABLED=1 go build -tags libspq -buildmode=c-shared -ldflags='$(LIBSPQ_LDFLAGS)' -o $(LIBSPQ_OUT)/lib/libspq.so ./$(LIBSPQ_SRC)
+	CGO_ENABLED=1 go build -tags libspq -buildmode=c-archive -o $(LIBSPQ_OUT)/lib/libspq.a ./$(LIBSPQ_SRC)
+	rm -f $(LIBSPQ_OUT)/lib/libspq.h
+	cp $(LIBSPQ_SRC)/include/*.h $(LIBSPQ_OUT)/include/
+
+$(LIBSPQ_OUT)/obj/%.o: $(LIBSPQ_TESTS)/%.cpp $(wildcard $(LIBSPQ_TESTS)/*.h) $(wildcard $(LIBSPQ_SRC)/include/*.h)
+	mkdir -p $(LIBSPQ_OUT)/obj
+	g++ -std=c++17 -Wall -Wextra -Werror -I $(LIBSPQ_SRC)/include -I $(LIBSPQ_TESTS) -I $(LIBSPQ_TESTS)/third_party -c $< -o $@
+
+# Build the library and run its C and C++ tests.
+libspq-check: libspq $(LIBSPQ_TEST_OBJS)
+	sh $(LIBSPQ_TESTS)/check_symbols.sh $(LIBSPQ_OUT)/lib/libspq.so $(LIBSPQ_OUT)/include
+	for f in $(LIBSPQ_TESTS)/syntax/*.c; do cc -std=c11 -pedantic -Wall -Wextra -Werror -I $(LIBSPQ_OUT)/include -fsyntax-only $$f || exit 1; done
+	cc -shared -fPIC -o $(LIBSPQ_OUT)/obj/libpqstub.so $(LIBSPQ_TESTS)/coexist/pqstub.c
+	cc -std=c11 -Wall -Wextra -Werror -I $(LIBSPQ_OUT)/include $(LIBSPQ_TESTS)/coexist/coexist.c -L $(LIBSPQ_OUT)/obj -lpqstub -L $(LIBSPQ_OUT)/lib -lspq -Wl,-rpath,$(CURDIR)/$(LIBSPQ_OUT)/obj -Wl,-rpath,$(CURDIR)/$(LIBSPQ_OUT)/lib -o $(LIBSPQ_OUT)/obj/coexist
+	$(LIBSPQ_OUT)/obj/coexist
+	g++ $(LIBSPQ_TEST_OBJS) -L $(LIBSPQ_OUT)/lib -lspq -lpthread -Wl,-rpath,$(CURDIR)/$(LIBSPQ_OUT)/lib -o $(LIBSPQ_OUT)/spq_tests
+	$(LIBSPQ_OUT)/spq_tests

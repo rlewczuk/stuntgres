@@ -3,3 +3,4 @@ _*.sh
 .omp
 .claude
 CLAUDE.md
+/build/
