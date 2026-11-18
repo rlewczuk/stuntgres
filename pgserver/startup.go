@@ -398,9 +398,9 @@ func (c *client) sendSettings(values []parameterValue) error {
 		if previous, exists := c.lastSettings[value.name]; exists && previous == value.value {
 			continue
 		}
-		body, err := c.wire.appendText(c.ctx, nil, value.name)
+		body, err := c.wire.text.AppendText(c.ctx, nil, value.name)
 		if err == nil {
-			body, err = c.wire.appendText(c.ctx, body, value.value)
+			body, err = c.wire.text.AppendText(c.ctx, body, value.value)
 		}
 		if err != nil {
 			return err

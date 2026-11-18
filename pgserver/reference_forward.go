@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -228,7 +229,7 @@ func (f *referenceForwarder) partialLocked() []queryMessage {
 	out := f.batch
 	f.batch, f.open = nil, false
 	if f.failure != nil {
-		body := diagnosticBody(*f.failure, "FATAL")
+		body := pgsession.DiagnosticBody(*f.failure, "FATAL")
 		out = append(out, queryMessage{Type: "E", Name: "ErrorResponse", Data: base64.StdEncoding.EncodeToString(body), Decoded: errorFields(body)})
 	}
 	return out

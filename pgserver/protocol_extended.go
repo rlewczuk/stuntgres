@@ -30,7 +30,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		}
 	}
 	defer release()
-	input := pgsession.Input{Body: message.body, Encoding: c.wire.encoding, Ctx: ctx}
+	input := pgsession.Input{Body: message.body, Encoding: c.wire.text.Encoding(), Ctx: ctx}
 	op, _, err := c.session.AcquireCommand(ctx)
 	if err != nil {
 		c.protocolState = protocolRecovery
@@ -208,7 +208,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				if execution.Suspended {
 					return c.wire.send('s', nil)
 				}
-				body, err := c.wire.appendText(ctx, nil, execution.CommandTag)
+				body, err := c.wire.text.AppendText(ctx, nil, execution.CommandTag)
 				if err != nil {
 					return err
 				}

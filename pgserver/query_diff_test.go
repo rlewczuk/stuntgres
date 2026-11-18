@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -46,7 +47,7 @@ func (r *diffResponse) row(values ...string) *diffResponse {
 func (r *diffResponse) complete(tag string) *diffResponse { return r.add('C', appendString(nil, tag)) }
 func (r *diffResponse) ready() *diffResponse              { return r.add('Z', []byte{'I'}) }
 func (r *diffResponse) diagnostic(tag byte, d sqlstate.Error) *diffResponse {
-	return r.add(tag, diagnosticBody(d, "ERROR"))
+	return r.add(tag, pgsession.DiagnosticBody(d, "ERROR"))
 }
 func (r *diffResponse) notification(pid uint32, channel, payload string) *diffResponse {
 	return r.add('A', appendString(appendString(appendInt32(nil, pid), channel), payload))

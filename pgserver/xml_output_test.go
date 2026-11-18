@@ -68,7 +68,7 @@ func TestXMLServerActiveOutput(t *testing.T) {
 			op := &session.Operation{NoticeThreshold: tc.threshold}
 			conn := framingInput(nil)
 			client := &client{wire: newWire(conn)}
-			client.wire.encoding, client.wire.encodingReady = policy, true
+			client.wire.text.Set(policy)
 			// Attach only to this send's copy, not retained presentation. The
 			// admitted threshold belongs to the operation, not later settings.
 			output := rows.OutputEnvironment()

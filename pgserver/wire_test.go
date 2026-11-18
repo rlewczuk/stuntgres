@@ -325,7 +325,7 @@ func TestServerFraming(t *testing.T) {
 			{"ERROR", sqlstate.Error{Code: "XX000", Message: "error"}},
 			{"NOTICE", sqlstate.Error{Code: "00000", Message: "notice"}},
 		} {
-			got := framingFields(t, diagnosticBody(tc.d, tc.severity))
+			got := framingFields(t, pgsession.DiagnosticBody(tc.d, tc.severity))
 			want := map[byte]string{'S': tc.severity, 'V': tc.severity, 'C': tc.d.Code, 'M': tc.d.Message}
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("default diagnostic = %#v, want %#v", got, want)

@@ -19,7 +19,7 @@ func (c *client) descriptionBody(schema []catalog.Column, formats []int16) ([]by
 	body := appendInt16(nil, int16(len(schema)))
 	for i, column := range schema {
 		var err error
-		body, err = c.wire.appendText(c.ctx, body, column.Name)
+		body, err = c.wire.text.AppendText(c.ctx, body, column.Name)
 		if err != nil {
 			return nil, err
 		}

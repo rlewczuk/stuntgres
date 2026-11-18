@@ -149,7 +149,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			if e := stream.complete(); e != nil {
 				return e
 			}
-			body, encodeErr := c.wire.appendText(ctx, buffer[:0], result.CommandTag)
+			body, encodeErr := c.wire.text.AppendText(ctx, buffer[:0], result.CommandTag)
 			if encodeErr != nil {
 				return encodeErr
 			}

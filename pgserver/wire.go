@@ -10,12 +10,11 @@ import (
 
 	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
-	"stuntgres/internal/sqltype"
 )
 
 const (
 	maxStartupLength      = 10000 + 4 // Released limit excludes the startup length word.
-	maxMessageLength      = (1 << 30) - 2
+	maxMessageLength      = pgsession.MaxMessageLength
 	maxSmallMessageLength = 10000
 )
 
@@ -31,14 +30,13 @@ type wireCodec struct {
 	writer        *bufio.Writer
 	startup       []byte
 	authenticated bool
-	capture       *queryCapture // nil unless query.log is enabled
-	readScratch   [8192]byte    // Sole reader's fulfilled-byte growth scratch.
-	encoding      sqltype.ClientEncodingPolicy
-	encodingReady bool
+	capture       *queryCapture        // nil unless query.log is enabled
+	readScratch   [8192]byte           // Sole reader's fulfilled-byte growth scratch.
+	text          *pgsession.TextCodec // set by newWire; replaced by the session's codec after start
 }
 
 func newWire(conn net.Conn) *wireCodec {
-	return &wireCodec{reader: bufio.NewReader(conn), writer: bufio.NewWriter(conn)}
+	return &wireCodec{reader: bufio.NewReader(conn), writer: bufio.NewWriter(conn), text: new(pgsession.TextCodec)}
 }
 
 func framingError(code, message string) error {
@@ -138,84 +136,19 @@ func (w *wireCodec) send(tag byte, body []byte) error {
 func (w *wireCodec) flush() error { return w.writer.Flush() }
 
 func (w *wireCodec) errorResponse(err error, fatal bool) error {
-	d := pgsession.Diagnostic(err)
-	if d == nil {
-		return errors.New("cannot send a nil SQL error")
+	body, e := w.text.ErrorBody(err, fatal)
+	if e != nil {
+		return e
 	}
-	copy := *d
-	if fatal {
-		copy.Severity = "FATAL"
-		copy.SeverityUnlocalized = "FATAL"
-	}
-	body, conversionErr := w.encodedDiagnostic(copy, "ERROR")
-	if conversionErr == nil {
-		return w.send('E', body)
-	}
-	// Discard the unsent original and report its conversion failure. This is
-	// SQL diagnostic replacement, not a lossy serialization retry loop.
-	replacement := replacementDiagnostic(conversionErr, copy)
-	body, recursiveErr := w.encodedDiagnostic(replacement, "ERROR")
-	if recursiveErr == nil {
-		return w.send('E', body)
-	}
-	// A second failure while reporting a failure is actual depth-three error
-	// recursion trouble. Only that mode may use per-high-byte ASCII fallback.
-	return w.send('E', asciiDiagnostic(replacementDiagnostic(recursiveErr, replacement), "ERROR"))
-}
-
-func replacementDiagnostic(err error, previous sqlstate.Error) sqlstate.Error {
-	next := *pgsession.Diagnostic(err)
-	if previous.Severity == "FATAL" || previous.Severity == "PANIC" {
-		next.Severity, next.SeverityUnlocalized = previous.Severity, previous.SeverityUnlocalized
-	}
-	return next
+	return w.send('E', body)
 }
 
 func (w *wireCodec) notice(d sqlstate.Error) error {
-	body, err := w.encodedDiagnostic(d, "NOTICE")
+	body, err := w.text.NoticeBody(d)
 	if err != nil {
 		return err
 	}
 	return w.send('N', body)
-}
-
-type diagnosticField struct {
-	tag   byte
-	value string
-}
-
-func diagnosticFields(d sqlstate.Error, defaultSeverity string) [18]diagnosticField {
-	if d.Severity == "" {
-		d.Severity = defaultSeverity
-	}
-	if d.SeverityUnlocalized == "" {
-		d.SeverityUnlocalized = d.Severity
-	}
-	return [...]diagnosticField{
-		{'S', d.Severity}, {'V', d.SeverityUnlocalized}, {'C', d.Code}, {'M', d.Message},
-		{'D', d.Detail}, {'H', d.Hint}, {'P', d.Position}, {'p', d.InternalPosition},
-		{'q', d.InternalQuery}, {'W', d.Context}, {'s', d.Schema}, {'t', d.Table},
-		{'c', d.Column}, {'d', d.DataType}, {'n', d.Constraint}, {'F', d.File},
-		{'L', d.Line}, {'R', d.Routine},
-	}
-}
-
-func diagnosticBody(d sqlstate.Error, defaultSeverity string) []byte {
-	fields := diagnosticFields(d, defaultSeverity)
-	size := 1
-	for _, field := range fields {
-		if field.value != "" {
-			size += len(field.value) + 2
-		}
-	}
-	body := make([]byte, 0, size)
-	for _, field := range fields {
-		if field.value != "" {
-			body = append(body, field.tag)
-			body = appendString(body, field.value)
-		}
-	}
-	return append(body, 0)
 }
 
 func appendInt16(body []byte, value int16) []byte {
