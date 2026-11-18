@@ -256,8 +256,8 @@ func DefaultOptions() []Option
 func ParseConninfo(conninfo string) ([]Option, error)
 
 // ParseParams merges keyword/value arrays (SPQconnectdbParams semantics). Entries with
-// an empty value are ignored. With expandDbname, the first "dbname" value that is
-// itself a connection string is expanded.
+// an empty value are ignored. With expandDbname, the first "dbname" entry is
+// expanded if its value is itself a connection string; later entries are plain names.
 func ParseParams(keywords, values []string, expandDbname bool) ([]Option, error)
 
 // StartupSettings returns the session defaults a connection asks for: the settings in
@@ -514,8 +514,9 @@ else is a sequence of `keyword = value` items:
    `missing "=" after "<keyword>" in connection info string`.
 3. Skip white space after `=`.
 4. An unquoted value runs to the next white space; inside it a backslash makes the
-   following byte literal. An empty unquoted value is allowed (`a= b=1` sets `a` to the
-   empty string).
+   following byte literal. An empty unquoted value is allowed at the end (`host=`).
+   Whitespace after `=` is skipped: `host= user=alice` sets `host` to `user=alice`;
+   use `host='' user=alice` to set an empty host before another item.
 5. A value that starts with `'` runs to the next unescaped `'`; inside it a backslash
    makes the following byte literal (so `\'` and `\\`). A missing closing quote fails
    with `unterminated quoted string in connection info string`.
@@ -557,7 +558,9 @@ else is a sequence of `keyword = value` items:
 
 ### 3.3 Arrays (`ParseParams`)
 
-- Entries whose value is empty are skipped. An unknown keyword fails as in 3.1 item 6.
+- Entries whose value is empty are skipped. An unknown keyword fails with
+  `invalid connection option "<keyword>"`. Raw array entries do not accept the
+  `requiressl` alias; an expanded keyword/value string accepts it under 3.1.
 - With `expandDbname`, the value of the first `dbname` entry is examined before
   anything is stored: if it starts with a URI prefix or contains `=`, it is parsed by
   3.1/3.2 without defaults. When the loop reaches that entry, every option set by that
