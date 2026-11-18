@@ -91,35 +91,7 @@ func PreflightQuery(c *exec.Context, node plan.Node) (plan.Node, error) {
 		}
 		return n, nil
 	case *plan.EvaluationNode:
-		child, err := PreflightQuery(c, n.Child)
-		if err != nil {
-			return nil, err
-		}
-		var expressions []expr.Expr
-		for i, operand := range n.Expressions {
-			folded, changed, err := exec.PreflightCoercions(c, operand)
-			if err != nil {
-				return nil, err
-			}
-			if owned, did := analyze.QueryScalarOwner(child, folded); did {
-				folded, changed = owned, true
-			}
-			if changed {
-				if expressions == nil {
-					expressions = append([]expr.Expr(nil), n.Expressions...)
-				}
-				expressions[i] = folded
-			}
-		}
-		if child != n.Child || expressions != nil {
-			copy := *n
-			copy.Child = child
-			if expressions != nil {
-				copy.Expressions = expressions
-			}
-			return &copy, nil
-		}
-		return n, nil
+		return preflightEvaluationNode(c, n)
 	case *plan.RowLockNode:
 		child, err := PreflightQuery(c, n.Child)
 		if err != nil {
@@ -141,142 +113,9 @@ func PreflightQuery(c *exec.Context, node plan.Node) (plan.Node, error) {
 	case *plan.SingletonNode, *plan.NamedRelationScanNode:
 		return n, nil
 	case *plan.ValuesNode:
-		var rows [][]expr.Expr
-		for i, row := range n.Rows {
-			var expressions []expr.Expr
-			for j, expression := range row {
-				folded, changed, err := exec.PreflightCoercions(c, expression)
-				if err != nil {
-					return nil, err
-				}
-				if changed {
-					if expressions == nil {
-						expressions = append([]expr.Expr(nil), row...)
-					}
-					expressions[j] = folded
-				}
-			}
-			if expressions != nil {
-				if rows == nil {
-					rows = append([][]expr.Expr(nil), n.Rows...)
-				}
-				rows[i] = expressions
-			}
-		}
-		if rows != nil {
-			copy := *n
-			copy.Rows = rows
-			return &copy, nil
-		}
+		return preflightValuesNode(c, n, node)
 	case *plan.AggregateNode:
-		if n.PresenceOnly {
-			child, err := PreflightQuery(c, n.Child)
-			if err != nil {
-				return nil, err
-			}
-			if child == n.Child {
-				return n, nil
-			}
-			copy := *n
-			copy.Child = child
-			return &copy, nil
-		}
-		var keys []expr.Expr
-		for i, key := range n.Keys {
-			folded, replacement, err := exec.PreflightCoercions(c, key)
-			if err != nil {
-				return nil, err
-			}
-			if replacement {
-				if keys == nil {
-					keys = append([]expr.Expr(nil), n.Keys...)
-				}
-				keys[i] = folded
-			}
-		}
-		var dependent []expr.Expr
-		for i, expression := range n.Dependent {
-			folded, replacement, err := exec.PreflightCoercions(c, expression)
-			if err != nil {
-				return nil, err
-			}
-			if replacement {
-				if dependent == nil {
-					dependent = append([]expr.Expr(nil), n.Dependent...)
-				}
-				dependent[i] = folded
-			}
-		}
-		var calls []plan.AggregateCall
-		for i, call := range n.Calls {
-			// Ordered-set direct expressions remain group-finalization owned:
-			// preflight must not evaluate them for absent keyed groups.
-			argumentsCopied := false
-			for j := 0; j <= len(call.Arguments); j++ {
-				expression := call.Filter
-				if j < len(call.Arguments) {
-					expression = call.Arguments[j]
-				}
-				if expression == nil {
-					continue
-				}
-				folded, replacement, err := exec.PreflightCoercions(c, expression)
-				if err != nil {
-					return nil, err
-				}
-				if replacement {
-					if calls == nil {
-						calls = append([]plan.AggregateCall(nil), n.Calls...)
-					}
-					if j < len(call.Arguments) {
-						if !argumentsCopied {
-							calls[i].Arguments = append([]expr.Expr(nil), call.Arguments...)
-							argumentsCopied = true
-						}
-						calls[i].Arguments[j] = folded
-					} else {
-						calls[i].Filter = folded
-					}
-				}
-			}
-			var order []plan.SortKey
-			for k, key := range call.Order {
-				folded, replacement, err := exec.PreflightCoercions(c, key.Expression)
-				if err != nil {
-					return nil, err
-				}
-				if replacement {
-					if order == nil {
-						order = append([]plan.SortKey(nil), call.Order...)
-					}
-					order[k].Expression = folded
-				}
-			}
-			if order != nil {
-				if calls == nil {
-					calls = append([]plan.AggregateCall(nil), n.Calls...)
-				}
-				calls[i].Order = order
-			}
-		}
-		child, err := PreflightQuery(c, n.Child)
-		if err != nil {
-			return nil, err
-		}
-		if keys != nil || dependent != nil || calls != nil || child != n.Child {
-			copy := *n
-			copy.Child = child
-			if keys != nil {
-				copy.Keys = keys
-			}
-			if dependent != nil {
-				copy.Dependent = dependent
-			}
-			if calls != nil {
-				copy.Calls = calls
-			}
-			return &copy, nil
-		}
+		return preflightAggregateNode(c, n, node)
 	case *plan.FilterNode:
 		predicate, changed, err := exec.PreflightCoercions(c, n.Predicate)
 		if err != nil {
@@ -292,62 +131,7 @@ func PreflightQuery(c *exec.Context, node plan.Node) (plan.Node, error) {
 			return &copy, nil
 		}
 	case *plan.SortNode:
-		if n.PresenceOnly {
-			child, err := PreflightQuery(c, n.Child)
-			if err != nil {
-				return nil, err
-			}
-			if child == n.Child {
-				return n, nil
-			}
-			copy := *n
-			copy.Child = child
-			return &copy, nil
-		}
-		var keys []plan.SortKey
-		for i, key := range n.Keys {
-			if key.Expression.CollationIndeterminate() {
-				return nil, analyze.SetOrderCollationError()
-			}
-			folded, changed, err := exec.PreflightCoercions(c, key.Expression)
-			if err != nil {
-				return nil, err
-			}
-			if changed {
-				if keys == nil {
-					keys = append([]plan.SortKey(nil), n.Keys...)
-				}
-				keys[i].Expression = folded
-			}
-		}
-		var outputs []expr.Expr
-		for i, operand := range n.Outputs {
-			folded, changed, err := exec.PreflightCoercions(c, operand)
-			if err != nil {
-				return nil, err
-			}
-			if changed {
-				if outputs == nil {
-					outputs = append([]expr.Expr(nil), n.Outputs...)
-				}
-				outputs[i] = folded
-			}
-		}
-		child, err := PreflightQuery(c, n.Child)
-		if err != nil {
-			return nil, err
-		}
-		if child != n.Child || keys != nil || outputs != nil {
-			copy := *n
-			copy.Child = child
-			if keys != nil {
-				copy.Keys = keys
-			}
-			if outputs != nil {
-				copy.Outputs = outputs
-			}
-			return &copy, nil
-		}
+		return preflightSortNode(c, n, node)
 	case *plan.ProjectNode:
 		// Projection initialization precedes opening its child. CHECK recipes
 		// may fail here, but checked conversion truth stays in each runtime row.
@@ -429,6 +213,245 @@ func PreflightQuery(c *exec.Context, node plan.Node) (plan.Node, error) {
 		}
 	default:
 		return nil, fmt.Errorf("stuntgres: invalid logical query node")
+	}
+	return node, nil
+}
+
+// preflightEvaluationNode is the *plan.EvaluationNode case of PreflightQuery.
+func preflightEvaluationNode(c *exec.Context, n *plan.EvaluationNode) (plan.Node, error) {
+	child, err := PreflightQuery(c, n.Child)
+	if err != nil {
+		return nil, err
+	}
+	var expressions []expr.Expr
+	for i, operand := range n.Expressions {
+		folded, changed, err := exec.PreflightCoercions(c, operand)
+		if err != nil {
+			return nil, err
+		}
+		if owned, did := analyze.QueryScalarOwner(child, folded); did {
+			folded, changed = owned, true
+		}
+		if changed {
+			if expressions == nil {
+				expressions = append([]expr.Expr(nil), n.Expressions...)
+			}
+			expressions[i] = folded
+		}
+	}
+	if child != n.Child || expressions != nil {
+		copy := *n
+		copy.Child = child
+		if expressions != nil {
+			copy.Expressions = expressions
+		}
+		return &copy, nil
+	}
+	return n, nil
+}
+
+// preflightValuesNode is the *plan.ValuesNode case of PreflightQuery.
+func preflightValuesNode(c *exec.Context, n *plan.ValuesNode, node plan.Node) (plan.Node, error) {
+	var rows [][]expr.Expr
+	for i, row := range n.Rows {
+		var expressions []expr.Expr
+		for j, expression := range row {
+			folded, changed, err := exec.PreflightCoercions(c, expression)
+			if err != nil {
+				return nil, err
+			}
+			if changed {
+				if expressions == nil {
+					expressions = append([]expr.Expr(nil), row...)
+				}
+				expressions[j] = folded
+			}
+		}
+		if expressions != nil {
+			if rows == nil {
+				rows = append([][]expr.Expr(nil), n.Rows...)
+			}
+			rows[i] = expressions
+		}
+	}
+	if rows != nil {
+		copy := *n
+		copy.Rows = rows
+		return &copy, nil
+	}
+	return node, nil
+}
+
+// preflightAggregateNode is the *plan.AggregateNode case of PreflightQuery.
+func preflightAggregateNode(c *exec.Context, n *plan.AggregateNode, node plan.Node) (plan.Node, error) {
+	if n.PresenceOnly {
+		child, err := PreflightQuery(c, n.Child)
+		if err != nil {
+			return nil, err
+		}
+		if child == n.Child {
+			return n, nil
+		}
+		copy := *n
+		copy.Child = child
+		return &copy, nil
+	}
+	var keys []expr.Expr
+	for i, key := range n.Keys {
+		folded, replacement, err := exec.PreflightCoercions(c, key)
+		if err != nil {
+			return nil, err
+		}
+		if replacement {
+			if keys == nil {
+				keys = append([]expr.Expr(nil), n.Keys...)
+			}
+			keys[i] = folded
+		}
+	}
+	var dependent []expr.Expr
+	for i, expression := range n.Dependent {
+		folded, replacement, err := exec.PreflightCoercions(c, expression)
+		if err != nil {
+			return nil, err
+		}
+		if replacement {
+			if dependent == nil {
+				dependent = append([]expr.Expr(nil), n.Dependent...)
+			}
+			dependent[i] = folded
+		}
+	}
+	var calls []plan.AggregateCall
+	for i, call := range n.Calls {
+		// Ordered-set direct expressions remain group-finalization owned:
+		// preflight must not evaluate them for absent keyed groups.
+		argumentsCopied := false
+		for j := 0; j <= len(call.Arguments); j++ {
+			expression := call.Filter
+			if j < len(call.Arguments) {
+				expression = call.Arguments[j]
+			}
+			if expression == nil {
+				continue
+			}
+			folded, replacement, err := exec.PreflightCoercions(c, expression)
+			if err != nil {
+				return nil, err
+			}
+			if replacement {
+				if calls == nil {
+					calls = append([]plan.AggregateCall(nil), n.Calls...)
+				}
+				if j < len(call.Arguments) {
+					if !argumentsCopied {
+						calls[i].Arguments = append([]expr.Expr(nil), call.Arguments...)
+						argumentsCopied = true
+					}
+					calls[i].Arguments[j] = folded
+				} else {
+					calls[i].Filter = folded
+				}
+			}
+		}
+		var order []plan.SortKey
+		for k, key := range call.Order {
+			folded, replacement, err := exec.PreflightCoercions(c, key.Expression)
+			if err != nil {
+				return nil, err
+			}
+			if replacement {
+				if order == nil {
+					order = append([]plan.SortKey(nil), call.Order...)
+				}
+				order[k].Expression = folded
+			}
+		}
+		if order != nil {
+			if calls == nil {
+				calls = append([]plan.AggregateCall(nil), n.Calls...)
+			}
+			calls[i].Order = order
+		}
+	}
+	child, err := PreflightQuery(c, n.Child)
+	if err != nil {
+		return nil, err
+	}
+	if keys != nil || dependent != nil || calls != nil || child != n.Child {
+		copy := *n
+		copy.Child = child
+		if keys != nil {
+			copy.Keys = keys
+		}
+		if dependent != nil {
+			copy.Dependent = dependent
+		}
+		if calls != nil {
+			copy.Calls = calls
+		}
+		return &copy, nil
+	}
+	return node, nil
+}
+
+// preflightSortNode is the *plan.SortNode case of PreflightQuery.
+func preflightSortNode(c *exec.Context, n *plan.SortNode, node plan.Node) (plan.Node, error) {
+	if n.PresenceOnly {
+		child, err := PreflightQuery(c, n.Child)
+		if err != nil {
+			return nil, err
+		}
+		if child == n.Child {
+			return n, nil
+		}
+		copy := *n
+		copy.Child = child
+		return &copy, nil
+	}
+	var keys []plan.SortKey
+	for i, key := range n.Keys {
+		if key.Expression.CollationIndeterminate() {
+			return nil, analyze.SetOrderCollationError()
+		}
+		folded, changed, err := exec.PreflightCoercions(c, key.Expression)
+		if err != nil {
+			return nil, err
+		}
+		if changed {
+			if keys == nil {
+				keys = append([]plan.SortKey(nil), n.Keys...)
+			}
+			keys[i].Expression = folded
+		}
+	}
+	var outputs []expr.Expr
+	for i, operand := range n.Outputs {
+		folded, changed, err := exec.PreflightCoercions(c, operand)
+		if err != nil {
+			return nil, err
+		}
+		if changed {
+			if outputs == nil {
+				outputs = append([]expr.Expr(nil), n.Outputs...)
+			}
+			outputs[i] = folded
+		}
+	}
+	child, err := PreflightQuery(c, n.Child)
+	if err != nil {
+		return nil, err
+	}
+	if child != n.Child || keys != nil || outputs != nil {
+		copy := *n
+		copy.Child = child
+		if keys != nil {
+			copy.Keys = keys
+		}
+		if outputs != nil {
+			copy.Outputs = outputs
+		}
+		return &copy, nil
 	}
 	return node, nil
 }

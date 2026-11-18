@@ -393,527 +393,547 @@ func (b *Binder) bindFromWithDefinitions(
 		}
 		return root, QueryNamespace{Columns: columns, Frame: schema}, nil
 	case *parser.ValuesQuery:
-		var query *plan.Query
-		var err error
-		if n.Lateral {
-			oldClause, oldForbidden := b.Clause.AggregateClause, b.Clause.stringFromForbidden
-			b.Clause.AggregateClause, b.Clause.stringFromForbidden = "FROM", false
-			query, err = b.bindLateralValues(n)
-			b.Clause.AggregateClause, b.Clause.stringFromForbidden = oldClause, oldForbidden
-		} else {
-			query, err = b.BindValues(n, false)
-		}
-		if err != nil {
-			return nil, QueryNamespace{}, err
-		}
-		schema := query.Root.Schema()
-		columns := make([]QueryColumn, len(schema))
-		for i, column := range schema {
-			columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: -1}
-		}
-		b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
-		if n.Lateral {
-			return &plan.DerivedNode{
-				QuerySchema:  schema,
-				Query:        query,
-				ScanFrame:    b.Query.FrameID(),
-				Lateral:      true,
-				Correlations: b.Query.derivedCorrelations(query.Root),
-			}, QueryNamespace{
-				Columns: columns,
-				Frame:   schema,
-			}, nil
-		}
-		return query.Root, QueryNamespace{Columns: columns, Frame: schema}, nil
+		return b.bindValuesQueryFrom(n)
 	case *parser.TableReference:
-		if len(n.Name.Parts) == 1 {
-			for i := len(b.cte.bindings) - 1; i >= 0; i-- {
-				binding := b.cte.bindings[i]
-				if binding.name == n.Name.Parts[0].Text {
-					if n.Sample != nil {
-						return nil, QueryNamespace{}, sampleRelationError(n.Name)
-					}
-					return b.bindCTEScan(n, binding)
-				}
-			}
-			if named, ok := b.Host.LookupNamedRelation(n.Name.Parts[0].Text); ok {
+		return b.bindTableReferenceFrom(n)
+	case *parser.AliasReference:
+		return b.bindAliasReferenceFrom(n)
+	case *parser.JoinReference:
+		return b.bindJoinReferenceFrom(n, ordinal)
+	}
+	return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM item")
+}
+
+// bindValuesQueryFrom is the *parser.ValuesQuery case of Binder.bindFromWithDefinitions.
+func (b *Binder) bindValuesQueryFrom(n *parser.ValuesQuery) (plan.Node, QueryNamespace, error) {
+	var query *plan.Query
+	var err error
+	if n.Lateral {
+		oldClause, oldForbidden := b.Clause.AggregateClause, b.Clause.stringFromForbidden
+		b.Clause.AggregateClause, b.Clause.stringFromForbidden = "FROM", false
+		query, err = b.bindLateralValues(n)
+		b.Clause.AggregateClause, b.Clause.stringFromForbidden = oldClause, oldForbidden
+	} else {
+		query, err = b.BindValues(n, false)
+	}
+	if err != nil {
+		return nil, QueryNamespace{}, err
+	}
+	schema := query.Root.Schema()
+	columns := make([]QueryColumn, len(schema))
+	for i, column := range schema {
+		columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: -1}
+	}
+	b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
+	if n.Lateral {
+		return &plan.DerivedNode{
+			QuerySchema:  schema,
+			Query:        query,
+			ScanFrame:    b.Query.FrameID(),
+			Lateral:      true,
+			Correlations: b.Query.derivedCorrelations(query.Root),
+		}, QueryNamespace{
+			Columns: columns,
+			Frame:   schema,
+		}, nil
+	}
+	return query.Root, QueryNamespace{Columns: columns, Frame: schema}, nil
+}
+
+// bindTableReferenceFrom is the *parser.TableReference case of Binder.bindFromWithDefinitions.
+func (b *Binder) bindTableReferenceFrom(n *parser.TableReference) (plan.Node, QueryNamespace, error) {
+	if len(n.Name.Parts) == 1 {
+		for i := len(b.cte.bindings) - 1; i >= 0; i-- {
+			binding := b.cte.bindings[i]
+			if binding.name == n.Name.Parts[0].Text {
 				if n.Sample != nil {
 					return nil, QueryNamespace{}, sampleRelationError(n.Name)
 				}
-				columns := make([]QueryColumn, len(named.Schema))
-				for i, column := range named.Schema {
-					columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: -1}
-				}
-				q := QueryQualifier{Name: named.Name, Original: named.Name, Columns: columns}
-				b.Query.Hidden = append(b.Query.Hidden, q)
-				scan := &plan.NamedRelationScanNode{QuerySchema: named.Schema, Name: named.Name, RangeName: named.Name}
-				return scan, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: named.Schema}, nil
+				return b.bindCTEScan(n, binding)
 			}
 		}
-		ref, err := b.Host.AdmittedReference(b.Query.Auth, n.Name, b.Query.lockAdmission.TableQueries[n].Ref)
-		if err != nil {
-			return nil, QueryNamespace{}, FutureCTEError(err, b.Query.lockAdmission.FutureCTE[n])
-		}
-		relation, _ := b.authorityRelation(b.Query.Auth, ref.Address)
-		if n.Sample != nil &&
-			relation.RelationKind != catalog.TableRelation &&
-			relation.RelationKind != catalog.MaterializedViewRelation &&
-			relation.RelationKind != catalog.PartitionedRelation {
-			return nil, QueryNamespace{}, sampleRelationError(n.Name)
-		}
-		if relation.RelationKind == catalog.CompositeRelation {
-			return nil, QueryNamespace{}, typedef.CompositeOpenError(relation, n.Name.Parts[0].Pos)
-		}
-		if relation.RelationKind == catalog.IndexRelation {
-			if b.Target.deleteUsingSources {
-				err := expr.ErrorAt("42809", fmt.Sprintf(`cannot open relation "%s"`, relation.Name()), n.Name.Parts[0].Pos).(*sqlstate.Error)
-				err.Detail = "This operation is not supported for indexes."
-				return nil, QueryNamespace{}, err
+		if named, ok := b.Host.LookupNamedRelation(n.Name.Parts[0].Text); ok {
+			if n.Sample != nil {
+				return nil, QueryNamespace{}, sampleRelationError(n.Name)
 			}
-			return nil, QueryNamespace{}, sqlstate.New("42809", fmt.Sprintf(`cannot read from index "%s"`, relation.Name()))
-		}
-		if relation.RelationKind == catalog.ViewRelation {
-			if err := b.captureRetainedViewInput(relation); err != nil {
-				return nil, QueryNamespace{}, err
+			columns := make([]QueryColumn, len(named.Schema))
+			for i, column := range named.Schema {
+				columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: -1}
 			}
+			q := QueryQualifier{Name: named.Name, Original: named.Name, Columns: columns}
+			b.Query.Hidden = append(b.Query.Hidden, q)
+			scan := &plan.NamedRelationScanNode{QuerySchema: named.Schema, Name: named.Name, RangeName: named.Name}
+			return scan, QueryNamespace{Columns: columns, Qualifiers: []QueryQualifier{q}, Frame: named.Schema}, nil
 		}
-		leaf := len(b.Query.Sources)
-		sample, err := b.bindTableSample(n.Sample, leaf)
-		if err != nil {
+	}
+	ref, err := b.Host.AdmittedReference(b.Query.Auth, n.Name, b.Query.lockAdmission.TableQueries[n].Ref)
+	if err != nil {
+		return nil, QueryNamespace{}, FutureCTEError(err, b.Query.lockAdmission.FutureCTE[n])
+	}
+	relation, _ := b.authorityRelation(b.Query.Auth, ref.Address)
+	if n.Sample != nil &&
+		relation.RelationKind != catalog.TableRelation &&
+		relation.RelationKind != catalog.MaterializedViewRelation &&
+		relation.RelationKind != catalog.PartitionedRelation {
+		return nil, QueryNamespace{}, sampleRelationError(n.Name)
+	}
+	if relation.RelationKind == catalog.CompositeRelation {
+		return nil, QueryNamespace{}, typedef.CompositeOpenError(relation, n.Name.Parts[0].Pos)
+	}
+	if relation.RelationKind == catalog.IndexRelation {
+		if b.Target.deleteUsingSources {
+			err := expr.ErrorAt("42809", fmt.Sprintf(`cannot open relation "%s"`, relation.Name()), n.Name.Parts[0].Pos).(*sqlstate.Error)
+			err.Detail = "This operation is not supported for indexes."
 			return nil, QueryNamespace{}, err
 		}
-		b.Query.Sources = append(
-			b.Query.Sources,
-			exec.Leaf{
-				Ref:             ref,
-				Relation:        relation,
-				Only:            n.Only,
-				Storage:         b.Host.AuthorizationStorage(b.Query.Auth, ref.Address),
-				Mark:            b.Query.lockAdmission.TableMark(n),
-				Table:           n,
-				Query:           b.Query.lockAdmission.TableQueries[n].Query,
-				DeleteReference: b.Target.deleteUsingSources && len(b.Query.Scopes) == 0,
-			},
-		)
-		columns := make([]QueryColumn, len(relation.Columns))
-		for i, c := range relation.Columns {
-			columns[i] = QueryColumn{Descriptor: c, Slot: i, Leaf: leaf, Physical: i}
-		}
-		namespace, _ := b.authorityDescriptor(b.Query.Auth, relation.Namespace())
-		q := QueryQualifier{Name: relation.Name(), Original: relation.Name(), Schema: namespace.Name(), Ref: ref, Columns: columns}
-		if relation.HasSystemAttributes() {
-			q.SystemOccurrence = leaf + 1
-		}
-		b.Query.Hidden = append(b.Query.Hidden, q)
-		return &plan.SourceNode{QuerySchema: relation.Columns, Ref: ref, Occurrence: leaf, RangeName: relation.Name(), Sample: sample}, QueryNamespace{
-			Columns:    columns,
-			Qualifiers: []QueryQualifier{q},
-			Frame:      relation.Columns,
-		}, nil
-	case *parser.AliasReference:
-		root, ns, err := b.bindFromWithDefinitions(n.Input, n.ColumnDefinitions)
-		if err != nil {
+		return nil, QueryNamespace{}, sqlstate.New("42809", fmt.Sprintf(`cannot read from index "%s"`, relation.Name()))
+	}
+	if relation.RelationKind == catalog.ViewRelation {
+		if err := b.captureRetainedViewInput(relation); err != nil {
 			return nil, QueryNamespace{}, err
 		}
-		if n.Name.Text == "" {
-			return root, ns, nil
+	}
+	leaf := len(b.Query.Sources)
+	sample, err := b.bindTableSample(n.Sample, leaf)
+	if err != nil {
+		return nil, QueryNamespace{}, err
+	}
+	b.Query.Sources = append(
+		b.Query.Sources,
+		exec.Leaf{
+			Ref:             ref,
+			Relation:        relation,
+			Only:            n.Only,
+			Storage:         b.Host.AuthorizationStorage(b.Query.Auth, ref.Address),
+			Mark:            b.Query.lockAdmission.TableMark(n),
+			Table:           n,
+			Query:           b.Query.lockAdmission.TableQueries[n].Query,
+			DeleteReference: b.Target.deleteUsingSources && len(b.Query.Scopes) == 0,
+		},
+	)
+	columns := make([]QueryColumn, len(relation.Columns))
+	for i, c := range relation.Columns {
+		columns[i] = QueryColumn{Descriptor: c, Slot: i, Leaf: leaf, Physical: i}
+	}
+	namespace, _ := b.authorityDescriptor(b.Query.Auth, relation.Namespace())
+	q := QueryQualifier{Name: relation.Name(), Original: relation.Name(), Schema: namespace.Name(), Ref: ref, Columns: columns}
+	if relation.HasSystemAttributes() {
+		q.SystemOccurrence = leaf + 1
+	}
+	b.Query.Hidden = append(b.Query.Hidden, q)
+	return &plan.SourceNode{QuerySchema: relation.Columns, Ref: ref, Occurrence: leaf, RangeName: relation.Name(), Sample: sample}, QueryNamespace{
+		Columns:    columns,
+		Qualifiers: []QueryQualifier{q},
+		Frame:      relation.Columns,
+	}, nil
+}
+
+// bindAliasReferenceFrom is the *parser.AliasReference case of Binder.bindFromWithDefinitions.
+func (b *Binder) bindAliasReferenceFrom(n *parser.AliasReference) (plan.Node, QueryNamespace, error) {
+	root, ns, err := b.bindFromWithDefinitions(n.Input, n.ColumnDefinitions)
+	if err != nil {
+		return nil, QueryNamespace{}, err
+	}
+	if n.Name.Text == "" {
+		return root, ns, nil
+	}
+	aliasWidth := len(ns.Columns)
+	switch scan := root.(type) {
+	case *plan.WorktableScanNode:
+		if scan.CTE.Search != nil || scan.CTE.Cycle != nil {
+			aliasWidth = scan.CTE.UserWidth
 		}
-		aliasWidth := len(ns.Columns)
-		switch scan := root.(type) {
-		case *plan.WorktableScanNode:
-			if scan.CTE.Search != nil || scan.CTE.Cycle != nil {
-				aliasWidth = scan.CTE.UserWidth
-			}
-		case *plan.DerivedNode:
-			if scan.CTE != nil && (scan.CTE.Search != nil || scan.CTE.Cycle != nil) {
-				aliasWidth = scan.CTE.UserWidth
-			}
+	case *plan.DerivedNode:
+		if scan.CTE != nil && (scan.CTE.Search != nil || scan.CTE.Cycle != nil) {
+			aliasWidth = scan.CTE.UserWidth
 		}
-		if len(n.Columns) > aliasWidth {
-			if _, ok := n.Input.(*parser.JSONTable); ok {
-				return nil, QueryNamespace{}, sqlstate.New(
-					"42P10",
-					fmt.Sprintf("JSON_TABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)),
-				)
-			}
-			if _, ok := n.Input.(*parser.XMLTable); ok {
-				return nil, QueryNamespace{}, sqlstate.New(
-					"42P10",
-					fmt.Sprintf("XMLTABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)),
-				)
-			}
-			kind := "join expression"
-			switch n.Input.(type) {
-			case *parser.TableReference, *parser.ValuesQuery, *parser.DerivedQuery, *parser.FunctionTable, *parser.FunctionFrom:
-				kind = "table"
-			}
+	}
+	if len(n.Columns) > aliasWidth {
+		if _, ok := n.Input.(*parser.JSONTable); ok {
 			return nil, QueryNamespace{}, sqlstate.New(
 				"42P10",
-				fmt.Sprintf(`%s "%s" has %d columns available but %d columns specified`, kind, n.Name.Text, aliasWidth, len(n.Columns)),
+				fmt.Sprintf("JSON_TABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)),
 			)
 		}
-		ns.Columns = append([]QueryColumn(nil), ns.Columns...)
-		for i, name := range n.Columns {
-			ns.Columns[i].Descriptor.Name = name.Text
+		if _, ok := n.Input.(*parser.XMLTable); ok {
+			return nil, QueryNamespace{}, sqlstate.New(
+				"42P10",
+				fmt.Sprintf("XMLTABLE function has %d columns available but %d columns specified", aliasWidth, len(n.Columns)),
+			)
 		}
-		if source, ok := root.(*plan.SourceNode); ok {
-			source.RangeName = n.Name.Text
-			if len(n.Columns) != 0 {
-				source.ColumnAliases = make([]string, len(n.Columns))
-				for i, column := range n.Columns {
-					source.ColumnAliases[i] = column.Text
-				}
+		kind := "join expression"
+		switch n.Input.(type) {
+		case *parser.TableReference, *parser.ValuesQuery, *parser.DerivedQuery, *parser.FunctionTable, *parser.FunctionFrom:
+			kind = "table"
+		}
+		return nil, QueryNamespace{}, sqlstate.New(
+			"42P10",
+			fmt.Sprintf(`%s "%s" has %d columns available but %d columns specified`, kind, n.Name.Text, aliasWidth, len(n.Columns)),
+		)
+	}
+	ns.Columns = append([]QueryColumn(nil), ns.Columns...)
+	for i, name := range n.Columns {
+		ns.Columns[i].Descriptor.Name = name.Text
+	}
+	if source, ok := root.(*plan.SourceNode); ok {
+		source.RangeName = n.Name.Text
+		if len(n.Columns) != 0 {
+			source.ColumnAliases = make([]string, len(n.Columns))
+			for i, column := range n.Columns {
+				source.ColumnAliases[i] = column.Text
 			}
 		}
-		if len(n.Columns) == 0 {
-			calls := 0
-			switch function := n.Input.(type) {
-			case *parser.FunctionTable:
-				calls = len(parser.NormalizedFunctionCalls(function))
-			case *parser.FunctionFrom:
-				calls = len(function.Calls)
-			}
-			function, composite := root.(*plan.FunctionFromNode)
-			composite = composite && len(function.Calls) == 1 && function.Calls[0].ResultUsage().Type.BaseType().IsComposite()
-			// A selected scalar OUT name controls the column label, not the range alias.
-			hasScalarOut := function != nil && len(function.Calls) == 1 && expr.SourceOutName(function.Calls[0]) != ""
-			if calls == 1 && !composite && !hasScalarOut {
-				ns.Columns[0].Descriptor.Name = n.Name.Text
-			}
+	}
+	if len(n.Columns) == 0 {
+		calls := 0
+		switch function := n.Input.(type) {
+		case *parser.FunctionTable:
+			calls = len(parser.NormalizedFunctionCalls(function))
+		case *parser.FunctionFrom:
+			calls = len(function.Calls)
 		}
-		// Retain the accepted range occurrence and final namespace labels for
-		// nonexecuting presentation. No output schema or frame is rewritten.
-		aliases := func() []string {
-			names := make([]string, len(ns.Columns))
-			for i, column := range ns.Columns {
-				names[i] = column.Descriptor.Name
-			}
-			return names
+		function, composite := root.(*plan.FunctionFromNode)
+		composite = composite && len(function.Calls) == 1 && function.Calls[0].ResultUsage().Type.BaseType().IsComposite()
+		// A selected scalar OUT name controls the column label, not the range alias.
+		hasScalarOut := function != nil && len(function.Calls) == 1 && expr.SourceOutName(function.Calls[0]) != ""
+		if calls == 1 && !composite && !hasScalarOut {
+			ns.Columns[0].Descriptor.Name = n.Name.Text
 		}
-		switch source := root.(type) {
-		case *plan.JoinNode:
-			source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
-		case *plan.NamedRelationScanNode:
-			source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
-		case *plan.DerivedNode:
-			source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
-		case *plan.WorktableScanNode:
-			source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
-		case *plan.FunctionFromNode:
-			source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
-		case *plan.ProjectNode:
-			source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
+	}
+	// Retain the accepted range occurrence and final namespace labels for
+	// nonexecuting presentation. No output schema or frame is rewritten.
+	aliases := func() []string {
+		names := make([]string, len(ns.Columns))
+		for i, column := range ns.Columns {
+			names[i] = column.Descriptor.Name
 		}
-		q := QueryQualifier{Name: n.Name.Text, Alias: n.Name.Text, Columns: ns.Columns}
-		if _, table := n.Input.(*parser.TableReference); table {
-			q.Ref, q.Schema, q.Original = ns.Qualifiers[0].Ref, ns.Qualifiers[0].Schema, ns.Qualifiers[0].Original
-			q.SystemOccurrence = ns.Qualifiers[0].SystemOccurrence
-			b.Query.Hidden[len(b.Query.Hidden)-1] = q
-		} else if _, values := n.Input.(*parser.ValuesQuery); values {
-			b.Query.Hidden[len(b.Query.Hidden)-1] = q
-		} else if _, derived := n.Input.(*parser.DerivedQuery); derived {
-			b.Query.Hidden[len(b.Query.Hidden)-1] = q
-		} else if _, function := n.Input.(*parser.FunctionTable); function {
-			q.ScalarAlias = ns.Qualifiers[0].ScalarAlias
-			q.RowType = ns.Qualifiers[0].RowType
-			b.Query.Hidden[len(b.Query.Hidden)-1] = q
-		} else if _, function := n.Input.(*parser.FunctionFrom); function {
-			q.ScalarAlias = ns.Qualifiers[0].ScalarAlias
-			q.RowType = ns.Qualifiers[0].RowType
-			b.Query.Hidden[len(b.Query.Hidden)-1] = q
-		} else if _, table := n.Input.(*parser.JSONTable); table {
-			b.Query.Hidden[len(b.Query.Hidden)-1] = q
-		} else if _, table := n.Input.(*parser.XMLTable); table {
-			b.Query.Hidden[len(b.Query.Hidden)-1] = q
-		} else {
-			q.ExcludeColumnDiagnostics = true
-			b.Query.Hidden = append(b.Query.Hidden, q)
-		}
-		ns.Qualifiers = []QueryQualifier{q}
-		return root, ns, nil
-	case *parser.JoinReference:
-		joinOrdinal := b.Stored.joinCount
-		inherited := b.Query.Namespace
-		b.Stored.joinCount++
-		left, lns, err := b.BindFrom(n.Left)
+		return names
+	}
+	switch source := root.(type) {
+	case *plan.JoinNode:
+		source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
+	case *plan.NamedRelationScanNode:
+		source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
+	case *plan.DerivedNode:
+		source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
+	case *plan.WorktableScanNode:
+		source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
+	case *plan.FunctionFromNode:
+		source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
+	case *plan.ProjectNode:
+		source.RangeName, source.ColumnAliases = n.Name.Text, aliases()
+	}
+	q := QueryQualifier{Name: n.Name.Text, Alias: n.Name.Text, Columns: ns.Columns}
+	if _, table := n.Input.(*parser.TableReference); table {
+		q.Ref, q.Schema, q.Original = ns.Qualifiers[0].Ref, ns.Qualifiers[0].Schema, ns.Qualifiers[0].Original
+		q.SystemOccurrence = ns.Qualifiers[0].SystemOccurrence
+		b.Query.Hidden[len(b.Query.Hidden)-1] = q
+	} else if _, values := n.Input.(*parser.ValuesQuery); values {
+		b.Query.Hidden[len(b.Query.Hidden)-1] = q
+	} else if _, derived := n.Input.(*parser.DerivedQuery); derived {
+		b.Query.Hidden[len(b.Query.Hidden)-1] = q
+	} else if _, function := n.Input.(*parser.FunctionTable); function {
+		q.ScalarAlias = ns.Qualifiers[0].ScalarAlias
+		q.RowType = ns.Qualifiers[0].RowType
+		b.Query.Hidden[len(b.Query.Hidden)-1] = q
+	} else if _, function := n.Input.(*parser.FunctionFrom); function {
+		q.ScalarAlias = ns.Qualifiers[0].ScalarAlias
+		q.RowType = ns.Qualifiers[0].RowType
+		b.Query.Hidden[len(b.Query.Hidden)-1] = q
+	} else if _, table := n.Input.(*parser.JSONTable); table {
+		b.Query.Hidden[len(b.Query.Hidden)-1] = q
+	} else if _, table := n.Input.(*parser.XMLTable); table {
+		b.Query.Hidden[len(b.Query.Hidden)-1] = q
+	} else {
+		q.ExcludeColumnDiagnostics = true
+		b.Query.Hidden = append(b.Query.Hidden, q)
+	}
+	ns.Qualifiers = []QueryQualifier{q}
+	return root, ns, nil
+}
+
+// bindJoinReferenceFrom is the *parser.JoinReference case of Binder.bindFromWithDefinitions.
+func (b *Binder) bindJoinReferenceFrom(n *parser.JoinReference, ordinal int) (plan.Node, QueryNamespace, error) {
+	joinOrdinal := b.Stored.joinCount
+	inherited := b.Query.Namespace
+	b.Stored.joinCount++
+	left, lns, err := b.BindFrom(n.Left)
+	if err != nil {
+		return nil, QueryNamespace{}, err
+	}
+	oldStringForbidden := b.Clause.stringFromForbidden
+	oldNamespace := b.Query.Namespace
+	rightNamespace := lns
+	prefix := 0
+	if inherited != nil {
+		prefix = len(inherited.Frame)
+		rightNamespace, err = combineQueryNamespace(*inherited, rebaseQueryNamespace(lns, prefix))
 		if err != nil {
 			return nil, QueryNamespace{}, err
 		}
-		oldStringForbidden := b.Clause.stringFromForbidden
-		oldNamespace := b.Query.Namespace
-		rightNamespace := lns
-		prefix := 0
-		if inherited != nil {
-			prefix = len(inherited.Frame)
-			rightNamespace, err = combineQueryNamespace(*inherited, rebaseQueryNamespace(lns, prefix))
-			if err != nil {
-				return nil, QueryNamespace{}, err
-			}
-		}
-		b.Clause.stringFromForbidden = oldStringForbidden || n.Kind == parser.JoinRight || n.Kind == parser.JoinFull
-		b.Query.Namespace = &rightNamespace
-		right, rns, err := b.BindFrom(n.Right)
-		b.Query.Namespace = oldNamespace
-		b.Clause.stringFromForbidden = oldStringForbidden
-		if err != nil {
-			return nil, QueryNamespace{}, err
-		}
-		rns = rebaseQueryNamespace(rns, len(lns.Frame))
-		ns, err := combineQueryNamespace(lns, rns)
-		if err != nil {
-			return nil, QueryNamespace{}, err
-		}
-		// Only captures of this join's local left operand forbid RIGHT/FULL.
-		// Ancestor-prefix captures remain free for an enclosing boundary; a
-		// descendant's internally satisfied correlation is not exported here.
-		dependent, inheritedDemand, inheritedIdentity := false, false, false
-		var forbidden plan.FunctionCorrelation
-		captures := append([]plan.FunctionCorrelation(nil), fromCorrelations(left)...)
-		for _, capture := range fromCorrelations(right) {
-			if (capture.QueryOccurrence != 0 || capture.PresenceSlot != 0) && capture.Frame == b.Query.FrameID() {
-				if !fromCorrelationInNamespace(&lns, capture) {
-					if !fromCorrelationInNamespace(inherited, capture) {
-						return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM correlation occurrence")
-					}
-					captures = append(captures, capture)
-					inheritedDemand, inheritedIdentity = true, true
-					continue
+	}
+	b.Clause.stringFromForbidden = oldStringForbidden || n.Kind == parser.JoinRight || n.Kind == parser.JoinFull
+	b.Query.Namespace = &rightNamespace
+	right, rns, err := b.BindFrom(n.Right)
+	b.Query.Namespace = oldNamespace
+	b.Clause.stringFromForbidden = oldStringForbidden
+	if err != nil {
+		return nil, QueryNamespace{}, err
+	}
+	rns = rebaseQueryNamespace(rns, len(lns.Frame))
+	ns, err := combineQueryNamespace(lns, rns)
+	if err != nil {
+		return nil, QueryNamespace{}, err
+	}
+	// Only captures of this join's local left operand forbid RIGHT/FULL.
+	// Ancestor-prefix captures remain free for an enclosing boundary; a
+	// descendant's internally satisfied correlation is not exported here.
+	dependent, inheritedDemand, inheritedIdentity := false, false, false
+	var forbidden plan.FunctionCorrelation
+	captures := append([]plan.FunctionCorrelation(nil), fromCorrelations(left)...)
+	for _, capture := range fromCorrelations(right) {
+		if (capture.QueryOccurrence != 0 || capture.PresenceSlot != 0) && capture.Frame == b.Query.FrameID() {
+			if !fromCorrelationInNamespace(&lns, capture) {
+				if !fromCorrelationInNamespace(inherited, capture) {
+					return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM correlation occurrence")
 				}
-				if !dependent || capture.Pos.Offset < forbidden.Pos.Offset {
-					forbidden = capture
-				}
-				dependent = true
-				continue
-			}
-			if capture.Frame != b.Query.FrameID() || capture.Slot < prefix {
 				captures = append(captures, capture)
-				inheritedDemand = inheritedDemand || capture.Frame == b.Query.FrameID()
+				inheritedDemand, inheritedIdentity = true, true
 				continue
-			}
-			if capture.Slot >= prefix+len(lns.Frame) {
-				return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM correlation slot")
 			}
 			if !dependent || capture.Pos.Offset < forbidden.Pos.Offset {
 				forbidden = capture
 			}
 			dependent = true
+			continue
 		}
-		if dependent && (n.Kind == parser.JoinRight || n.Kind == parser.JoinFull) {
-			e := expr.ErrorAt("42P10", "invalid reference to FROM-clause entry for table "+catalog.QuoteIdentifier(forbidden.Name), forbidden.Pos).(*sqlstate.Error)
-			e.Detail = "The combining JOIN type must be INNER or LEFT for a LATERAL reference."
-			return nil, QueryNamespace{}, e
+		if capture.Frame != b.Query.FrameID() || capture.Slot < prefix {
+			captures = append(captures, capture)
+			inheritedDemand = inheritedDemand || capture.Frame == b.Query.FrameID()
+			continue
 		}
-		if prefix != 0 && !inheritedDemand {
-			previous := right
-			right, err = RebaseFromCorrelation(b.Host, b.BindingCatalog(), right, b.Query.FrameID(), prefix)
-			if err != nil {
-				return nil, QueryNamespace{}, err
-			}
-			rebindFromNamespace(&ns, previous, right)
-			prefix = 0
+		if capture.Slot >= prefix+len(lns.Frame) {
+			return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM correlation slot")
 		}
-		join := &plan.JoinNode{
-			QuerySchema:               ns.Frame,
-			Kind:                      n.Kind,
-			Comma:                     n.Comma,
-			Left:                      left,
-			Right:                     right,
-			LeftWidth:                 len(lns.Frame),
-			RightWidth:                len(rns.Frame),
-			ViewOrdinal:               joinOrdinal,
-			CorrelatedRight:           dependent,
-			Frame:                     b.Query.FrameID(),
-			CorrelationPrefix:         prefix,
-			CorrelationIdentityPrefix: inheritedIdentity,
-			Correlations:              captures,
+		if !dependent || capture.Pos.Offset < forbidden.Pos.Offset {
+			forbidden = capture
 		}
-		old := b.Query.Namespace
-		b.Query.Namespace = &ns
-		defer func() { b.Query.Namespace = old }()
-		if n.On != nil {
-			b.Clause.AggregateClause = "JOIN conditions"
-			join.Predicate, err = b.BindBoolean(n.On, FilterContext, "JOIN/ON")
-			if err != nil {
-				return nil, QueryNamespace{}, err
-			}
-			if b.Params.NoParameters || b.Consumer.frozenDefinition {
-				if err := b.CaptureViewLiterals(n.On, join.Predicate, ViewJoinLiteral, joinOrdinal); err != nil {
-					return nil, QueryNamespace{}, err
-				}
-			}
-		}
-		keys := n.Using
-		if n.Natural {
-			for _, l := range lns.Columns {
-				for _, r := range rns.Columns {
-					if l.Descriptor.Name == r.Descriptor.Name {
-						keys = append(keys, parser.Identifier{Text: l.Descriptor.Name})
-						break
-					}
-				}
-			}
-		}
-		if ordinal >= 0 {
-			for _, key := range keys {
-				b.Capture.Namespaces[ordinal].Keys = append(b.Capture.Namespaces[ordinal].Keys, key.Text)
-			}
-		}
-		if len(keys) > 0 {
-			merged := make([]QueryColumn, 0, len(ns.Columns))
-			for i, key := range keys {
-				for _, prior := range keys[:i] {
-					if prior.Text == key.Text {
-						return nil, QueryNamespace{}, sqlstate.New("42701", fmt.Sprintf(`column name "%s" appears more than once in USING clause`, key.Text))
-					}
-				}
-				l, err := usingQueryColumn(lns.Columns, key.Text, "left")
-				if err != nil {
-					return nil, QueryNamespace{}, err
-				}
-				r, err := usingQueryColumn(rns.Columns, key.Text, "right")
-				if err != nil {
-					return nil, QueryNamespace{}, err
-				}
-				pos := parser.Position{Offset: -1}
-				le, re := b.QueryColumnAt(l, pos), b.QueryColumnAt(r, pos)
-				raw := parser.OperatorExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "="}}}, Pos: pos}
-				eq, err := b.BindComparisonOperands(raw, sqltype.CompareEqual, ComparisonOperand{Node: le}, ComparisonOperand{Node: re})
-				if err != nil {
-					return nil, QueryNamespace{}, err
-				}
-				if join.Predicate == nil {
-					join.Predicate = eq
-				} else {
-					join.Predicate = plan.LogicalExpr{
-						Info:  b.Info(b.Type(sqltype.Bool).Usage(), pos, expr.Properties{RowDependent: true}),
-						Op:    parser.LogicalAnd,
-						Left:  join.Predicate,
-						Right: eq,
-					}
-				}
-				operands := []ComparisonOperand{{Node: le}, {Node: re}}
-				usage, err := CommonExpressionUsage(b.BindingCatalog(), operands, b.Type(sqltype.Text).Usage(), "JOIN/USING")
-				if err != nil {
-					return nil, QueryNamespace{}, err
-				}
-				column := l
-				if n.Kind == parser.JoinRight || n.Kind == parser.JoinInner && l.Descriptor.Usage != usage && r.Descriptor.Usage == usage {
-					column = r
-				}
-				chosen := le
-				if column.Slot == r.Slot {
-					chosen = re
-				}
-				if n.Kind == parser.JoinFull || column.Descriptor.Usage != usage {
-					var value expr.Expr
-					if n.Kind == parser.JoinFull {
-						lv, err := b.CoerceConditional(ComparisonOperand{Node: le}, usage, "JOIN/USING")
-						if err != nil {
-							return nil, QueryNamespace{}, err
-						}
-						rv, err := b.CoerceConditional(ComparisonOperand{Node: re}, usage, "JOIN/USING")
-						if err != nil {
-							return nil, QueryNamespace{}, err
-						}
-						value = plan.ConditionalExpr{Info: b.Info(usage, pos, expr.Properties{RowDependent: true}), Kind: parser.Coalesce, Args: []expr.Expr{lv, rv}}
-					} else {
-						value, err = b.CoerceConditional(ComparisonOperand{Node: chosen}, usage, "JOIN/USING")
-						if err != nil {
-							return nil, QueryNamespace{}, err
-						}
-					}
-					if value.ResultUsage() != usage {
-						// A same-type common key can still lose its typmod.
-						// Publish that relabel in the recipe as well as the slot.
-						input, annotations := DomainCoercionInput(value, usage)
-						info, err := b.coercionInfo(b.Info(usage, pos, input.Properties()), input)
-						if err != nil {
-							return nil, QueryNamespace{}, err
-						}
-						coercionPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Implicit)
-						if err != nil {
-							return nil, QueryNamespace{}, err
-						}
-						info.Property = CoercionProperties(input, coercionPlan)
-						value = RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Implicit})
-					}
-					column = QueryColumn{Descriptor: catalog.Column{Name: key.Text, Usage: usage}, Slot: len(ns.Frame), Leaf: -1, Physical: -1, HideStar: column.HideStar}
-					join.Merges = append(join.Merges, value)
-					ns.Frame = append(ns.Frame, column.Descriptor)
-				}
-				column.Descriptor.Name = key.Text
-				merged = append(merged, column)
-			}
-			if n.UsingAlias != nil {
-				q := QueryQualifier{Name: n.UsingAlias.Text, Alias: n.UsingAlias.Text, Columns: append([]QueryColumn(nil), merged...), ExcludeColumnDiagnostics: true}
-				for _, prior := range ns.Qualifiers {
-					if prior.Name == q.Name {
-						return nil, QueryNamespace{}, sqlstate.New("42712", fmt.Sprintf(`table name "%s" specified more than once`, q.Name))
-					}
-				}
-				ns.Qualifiers = append(ns.Qualifiers, q)
-			}
-			for _, c := range ns.Columns {
-				key := false
-				for _, k := range keys {
-					if k.Text == c.Descriptor.Name {
-						key = true
-						break
-					}
-				}
-				if !key {
-					merged = append(merged, c)
-				}
-			}
-			ns.Columns = merged
-		}
-		if n.Kind != parser.JoinInner {
-			// ON and USING bind against the original operands. Only the outward
-			// namespace acquires nullable proofs; child/catalog descriptors stay immutable.
-			nullable := func(slot int) bool {
-				return n.Kind == parser.JoinFull && slot < join.LeftWidth+join.RightWidth ||
-					n.Kind == parser.JoinLeft && slot >= join.LeftWidth && slot < join.LeftWidth+join.RightWidth ||
-					n.Kind == parser.JoinRight && slot < join.LeftWidth
-			}
-			for i := range ns.Frame {
-				if nullable(i) {
-					ns.Frame[i].Nullable, ns.Frame[i].NullabilityKnown = true, true
-				}
-			}
-			for i := range ns.Columns {
-				c := &ns.Columns[i]
-				if nullable(c.Slot) {
-					c.Descriptor.Nullable, c.Descriptor.NullabilityKnown = true, true
-				}
-			}
-			for i := range ns.Qualifiers {
-				if i < len(lns.Qualifiers) && (n.Kind == parser.JoinRight || n.Kind == parser.JoinFull) ||
-					i >= len(lns.Qualifiers) && i < len(lns.Qualifiers)+len(rns.Qualifiers) && (n.Kind == parser.JoinLeft || n.Kind == parser.JoinFull) {
-					ns.Qualifiers[i].NullExtended = true
-				}
-				copied := false
-				for j, column := range ns.Qualifiers[i].Columns {
-					if !nullable(column.Slot) {
-						continue
-					}
-					if !copied {
-						ns.Qualifiers[i].Columns = append([]QueryColumn(nil), ns.Qualifiers[i].Columns...)
-						copied = true
-					}
-					c := &ns.Qualifiers[i].Columns[j]
-					c.Descriptor.Nullable, c.Descriptor.NullabilityKnown = true, true
-				}
-			}
-		}
-		if !n.Comma {
-			for i := range ns.Qualifiers {
-				ns.Qualifiers[i].SystemColumnsHidden = true
-			}
-		}
-		join.QuerySchema = ns.Frame
-		return join, ns, nil
+		dependent = true
 	}
-	return nil, QueryNamespace{}, fmt.Errorf("stuntgres: invalid FROM item")
+	if dependent && (n.Kind == parser.JoinRight || n.Kind == parser.JoinFull) {
+		e := expr.ErrorAt("42P10", "invalid reference to FROM-clause entry for table "+catalog.QuoteIdentifier(forbidden.Name), forbidden.Pos).(*sqlstate.Error)
+		e.Detail = "The combining JOIN type must be INNER or LEFT for a LATERAL reference."
+		return nil, QueryNamespace{}, e
+	}
+	if prefix != 0 && !inheritedDemand {
+		previous := right
+		right, err = RebaseFromCorrelation(b.Host, b.BindingCatalog(), right, b.Query.FrameID(), prefix)
+		if err != nil {
+			return nil, QueryNamespace{}, err
+		}
+		rebindFromNamespace(&ns, previous, right)
+		prefix = 0
+	}
+	join := &plan.JoinNode{
+		QuerySchema:               ns.Frame,
+		Kind:                      n.Kind,
+		Comma:                     n.Comma,
+		Left:                      left,
+		Right:                     right,
+		LeftWidth:                 len(lns.Frame),
+		RightWidth:                len(rns.Frame),
+		ViewOrdinal:               joinOrdinal,
+		CorrelatedRight:           dependent,
+		Frame:                     b.Query.FrameID(),
+		CorrelationPrefix:         prefix,
+		CorrelationIdentityPrefix: inheritedIdentity,
+		Correlations:              captures,
+	}
+	old := b.Query.Namespace
+	b.Query.Namespace = &ns
+	defer func() { b.Query.Namespace = old }()
+	if n.On != nil {
+		b.Clause.AggregateClause = "JOIN conditions"
+		join.Predicate, err = b.BindBoolean(n.On, FilterContext, "JOIN/ON")
+		if err != nil {
+			return nil, QueryNamespace{}, err
+		}
+		if b.Params.NoParameters || b.Consumer.frozenDefinition {
+			if err := b.CaptureViewLiterals(n.On, join.Predicate, ViewJoinLiteral, joinOrdinal); err != nil {
+				return nil, QueryNamespace{}, err
+			}
+		}
+	}
+	keys := n.Using
+	if n.Natural {
+		for _, l := range lns.Columns {
+			for _, r := range rns.Columns {
+				if l.Descriptor.Name == r.Descriptor.Name {
+					keys = append(keys, parser.Identifier{Text: l.Descriptor.Name})
+					break
+				}
+			}
+		}
+	}
+	if ordinal >= 0 {
+		for _, key := range keys {
+			b.Capture.Namespaces[ordinal].Keys = append(b.Capture.Namespaces[ordinal].Keys, key.Text)
+		}
+	}
+	if len(keys) > 0 {
+		merged := make([]QueryColumn, 0, len(ns.Columns))
+		for i, key := range keys {
+			for _, prior := range keys[:i] {
+				if prior.Text == key.Text {
+					return nil, QueryNamespace{}, sqlstate.New("42701", fmt.Sprintf(`column name "%s" appears more than once in USING clause`, key.Text))
+				}
+			}
+			l, err := usingQueryColumn(lns.Columns, key.Text, "left")
+			if err != nil {
+				return nil, QueryNamespace{}, err
+			}
+			r, err := usingQueryColumn(rns.Columns, key.Text, "right")
+			if err != nil {
+				return nil, QueryNamespace{}, err
+			}
+			pos := parser.Position{Offset: -1}
+			le, re := b.QueryColumnAt(l, pos), b.QueryColumnAt(r, pos)
+			raw := parser.OperatorExpr{Name: parser.ObjectName{Parts: []parser.Identifier{{Text: "="}}}, Pos: pos}
+			eq, err := b.BindComparisonOperands(raw, sqltype.CompareEqual, ComparisonOperand{Node: le}, ComparisonOperand{Node: re})
+			if err != nil {
+				return nil, QueryNamespace{}, err
+			}
+			if join.Predicate == nil {
+				join.Predicate = eq
+			} else {
+				join.Predicate = plan.LogicalExpr{
+					Info:  b.Info(b.Type(sqltype.Bool).Usage(), pos, expr.Properties{RowDependent: true}),
+					Op:    parser.LogicalAnd,
+					Left:  join.Predicate,
+					Right: eq,
+				}
+			}
+			operands := []ComparisonOperand{{Node: le}, {Node: re}}
+			usage, err := CommonExpressionUsage(b.BindingCatalog(), operands, b.Type(sqltype.Text).Usage(), "JOIN/USING")
+			if err != nil {
+				return nil, QueryNamespace{}, err
+			}
+			column := l
+			if n.Kind == parser.JoinRight || n.Kind == parser.JoinInner && l.Descriptor.Usage != usage && r.Descriptor.Usage == usage {
+				column = r
+			}
+			chosen := le
+			if column.Slot == r.Slot {
+				chosen = re
+			}
+			if n.Kind == parser.JoinFull || column.Descriptor.Usage != usage {
+				var value expr.Expr
+				if n.Kind == parser.JoinFull {
+					lv, err := b.CoerceConditional(ComparisonOperand{Node: le}, usage, "JOIN/USING")
+					if err != nil {
+						return nil, QueryNamespace{}, err
+					}
+					rv, err := b.CoerceConditional(ComparisonOperand{Node: re}, usage, "JOIN/USING")
+					if err != nil {
+						return nil, QueryNamespace{}, err
+					}
+					value = plan.ConditionalExpr{Info: b.Info(usage, pos, expr.Properties{RowDependent: true}), Kind: parser.Coalesce, Args: []expr.Expr{lv, rv}}
+				} else {
+					value, err = b.CoerceConditional(ComparisonOperand{Node: chosen}, usage, "JOIN/USING")
+					if err != nil {
+						return nil, QueryNamespace{}, err
+					}
+				}
+				if value.ResultUsage() != usage {
+					// A same-type common key can still lose its typmod.
+					// Publish that relabel in the recipe as well as the slot.
+					input, annotations := DomainCoercionInput(value, usage)
+					info, err := b.coercionInfo(b.Info(usage, pos, input.Properties()), input)
+					if err != nil {
+						return nil, QueryNamespace{}, err
+					}
+					coercionPlan, err := sqltype.PlanCoercion(input.ResultUsage(), info.Usage, sqltype.Implicit)
+					if err != nil {
+						return nil, QueryNamespace{}, err
+					}
+					info.Property = CoercionProperties(input, coercionPlan)
+					value = RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Implicit})
+				}
+				column = QueryColumn{Descriptor: catalog.Column{Name: key.Text, Usage: usage}, Slot: len(ns.Frame), Leaf: -1, Physical: -1, HideStar: column.HideStar}
+				join.Merges = append(join.Merges, value)
+				ns.Frame = append(ns.Frame, column.Descriptor)
+			}
+			column.Descriptor.Name = key.Text
+			merged = append(merged, column)
+		}
+		if n.UsingAlias != nil {
+			q := QueryQualifier{Name: n.UsingAlias.Text, Alias: n.UsingAlias.Text, Columns: append([]QueryColumn(nil), merged...), ExcludeColumnDiagnostics: true}
+			for _, prior := range ns.Qualifiers {
+				if prior.Name == q.Name {
+					return nil, QueryNamespace{}, sqlstate.New("42712", fmt.Sprintf(`table name "%s" specified more than once`, q.Name))
+				}
+			}
+			ns.Qualifiers = append(ns.Qualifiers, q)
+		}
+		for _, c := range ns.Columns {
+			key := false
+			for _, k := range keys {
+				if k.Text == c.Descriptor.Name {
+					key = true
+					break
+				}
+			}
+			if !key {
+				merged = append(merged, c)
+			}
+		}
+		ns.Columns = merged
+	}
+	if n.Kind != parser.JoinInner {
+		// ON and USING bind against the original operands. Only the outward
+		// namespace acquires nullable proofs; child/catalog descriptors stay immutable.
+		nullable := func(slot int) bool {
+			return n.Kind == parser.JoinFull && slot < join.LeftWidth+join.RightWidth ||
+				n.Kind == parser.JoinLeft && slot >= join.LeftWidth && slot < join.LeftWidth+join.RightWidth ||
+				n.Kind == parser.JoinRight && slot < join.LeftWidth
+		}
+		for i := range ns.Frame {
+			if nullable(i) {
+				ns.Frame[i].Nullable, ns.Frame[i].NullabilityKnown = true, true
+			}
+		}
+		for i := range ns.Columns {
+			c := &ns.Columns[i]
+			if nullable(c.Slot) {
+				c.Descriptor.Nullable, c.Descriptor.NullabilityKnown = true, true
+			}
+		}
+		for i := range ns.Qualifiers {
+			if i < len(lns.Qualifiers) && (n.Kind == parser.JoinRight || n.Kind == parser.JoinFull) ||
+				i >= len(lns.Qualifiers) && i < len(lns.Qualifiers)+len(rns.Qualifiers) && (n.Kind == parser.JoinLeft || n.Kind == parser.JoinFull) {
+				ns.Qualifiers[i].NullExtended = true
+			}
+			copied := false
+			for j, column := range ns.Qualifiers[i].Columns {
+				if !nullable(column.Slot) {
+					continue
+				}
+				if !copied {
+					ns.Qualifiers[i].Columns = append([]QueryColumn(nil), ns.Qualifiers[i].Columns...)
+					copied = true
+				}
+				c := &ns.Qualifiers[i].Columns[j]
+				c.Descriptor.Nullable, c.Descriptor.NullabilityKnown = true, true
+			}
+		}
+	}
+	if !n.Comma {
+		for i := range ns.Qualifiers {
+			ns.Qualifiers[i].SystemColumnsHidden = true
+		}
+	}
+	join.QuerySchema = ns.Frame
+	return join, ns, nil
 }
 
 func usingQueryColumn(columns []QueryColumn, name, side string) (QueryColumn, error) {
