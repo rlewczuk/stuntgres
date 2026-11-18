@@ -1,6 +1,8 @@
 package core
 
 import (
+	"errors"
+	"maps"
 	"slices"
 
 	"stuntgres/internal/engine/access"
@@ -410,4 +412,384 @@ func (r *publishRun) preparePublish() error {
 		}
 	}
 	return nil
+}
+
+// publishAtFence takes Engine.Mu and the session's Mu, rechecks the fences of
+// the attempt and installs it (fenceLocked). When foreign transactions must
+// commit first, it commits them without the locks and takes the fence again.
+// It returns publishRetry when a fence failed and a new attempt must start;
+// otherwise publishDone with the error of the publish. Engine.Mu is not held
+// on entry or on return.
+func (r *publishRun) publishAtFence() (publishVerdict, error) {
+	for {
+		sess := r.op.Session
+		r.e.Mu.Lock()
+		if r.scope != nil {
+			if err := r.scope.validateSepgsqlObservations(r.e.Catalog.State); err != nil {
+				r.e.Mu.Unlock()
+				return publishDone, err
+			}
+		}
+		if r.scope != nil {
+			if err := r.scope.validateInheritanceRelationshipsLocked(r.e); err != nil {
+				r.e.Mu.Unlock()
+				return publishDone, err
+			}
+		}
+		sess.Mu.Lock()
+		verdict, err := r.fenceLocked(sess)
+		sess.Mu.Unlock()
+		r.e.Mu.Unlock()
+		if err != nil {
+			return publishDone, err
+		}
+		switch verdict {
+		case publishRetry:
+			if r.remoteSettled {
+				return publishDone, catalog.Conflict{}
+			}
+			return publishRetry, nil
+		case publishSettleForeign:
+			if r.scope != nil {
+				if err := r.scope.finishForeignStatements(nil); err != nil {
+					return publishDone, err
+				}
+			}
+			if err := commitForeign(session.TxOwnerOf(r.ref), r.op.Context(), r.ref); err != nil {
+				return publishDone, err
+			}
+			r.remoteSettled = true
+			continue
+		}
+		if r.scope != nil && len(r.postgresCleanup) != 0 {
+			r.scope.ReleaseReplacementRead()
+		}
+		return publishDone, closePostgresCleanup(r.postgresCleanup)
+	}
+}
+
+// fenceLocked rechecks every fence of the attempt and, when they all hold,
+// prepares what the install needs under the lock and installs the attempt: as
+// a two-phase entry for PREPARE TRANSACTION, otherwise through installLocked.
+// It returns publishRetry when something the attempt captured changed, and
+// publishSettleForeign when foreign transactions must commit before the
+// install. It runs under Engine.Mu and the session's Mu and releases neither.
+func (r *publishRun) fenceLocked(sess *session.Session) (publishVerdict, error) {
+	err := PublishOperationLocked(r.e, r.op)
+	if err == nil && r.ref.Epoch() != r.e.Catalog.State.Epoch() {
+		err = ids.ErrCatalogReplaced
+	}
+	if err == nil &&
+		publishGinRevision(r.ref, r.phase) == r.ginRevision &&
+		r.c != nil &&
+		!index.RoutineSourcesMatch(index.JournalIndexesOrZero(r.c).Candidates, r.e.Catalog.Current(), r.e.Storage.IndexRoots, r.e.Storage.Relations) {
+		err = catalog.Conflict{}
+	}
+	if err == nil && r.e.Visibility.CommitSeq() == ids.CommitSeq(^uint64(0)) {
+		err = errors.New("stuntgres: commit sequence exhausted")
+	}
+	changed := publishGinRevision(r.ref, r.phase) != r.ginRevision ||
+		r.e.RoleStore.Published != r.currentRoles ||
+		!r.e.notificationPublishUnchangedLocked(r.notifications) ||
+		r.e.Catalog.State != r.current ||
+		r.c != nil && r.e.Visibility.CommitSeq() != r.frontier ||
+		!index.StoresUnchanged(r.e.Storage.Relations, r.indexStores, r.current, r.indexCatalog, r.indexRoots, r.indexPredecessors)
+	if err == nil {
+		for _, p := range r.prepared {
+			if r.e.Storage.Relations[p.Address] != p.Original ||
+				p.Store.Generation != p.Generation ||
+				p.Store.Ends != p.Ends ||
+				p.Store.Retained != p.Retained ||
+				p.Store.Headers != p.Headers ||
+				!storage.SameVersionRoot(p.Store.Versions, p.Root) {
+				changed = true
+				break
+			}
+			current, ok := r.e.Catalog.State.Relation(p.Address)
+			if p.OriginalRelation == nil {
+				if r.e.Catalog.State.Get(p.Address) != nil {
+					err = ids.ErrCatalogReplaced
+					break
+				}
+			} else if !ok || !index.SameRelationRowShape(p.OriginalRelation, current) {
+				err = ids.ErrCatalogReplaced
+				break
+			}
+			if p.Store.Generation == ^uint64(0) {
+				err = errors.New("stuntgres: storage generation exhausted")
+				break
+			}
+		}
+	}
+	if err == nil && !changed && r.c != nil {
+		err = r.e.CatalogPreflightLocked(r.c)
+		if err == nil && r.materialize {
+			err = r.e.catalogVisibilityPreflightLocked(r.c)
+		}
+		if err == nil {
+			err = r.e.roleRetirementPreflightLocked(r.c, r.nextCatalog)
+		}
+	}
+	if err == nil {
+		err = r.e.catalogAuthorityPreflightLocked(r.authority, r.c)
+	}
+	if err == nil {
+		err = r.e.twoPhasePublishPreflightLocked(r.op, r.phase)
+	}
+	if err == nil && r.op.DiscardRoleResetPending() {
+		err = session.ValidateRoleResetLocked(
+			r.op.Session.Authorization,
+			r.op.DiscardRoleReset,
+			r.e.RoleStore.PublishedRead(&r.e.Catalog.Owner, r.e.Catalog.Current()),
+		)
+	}
+	if err == nil && r.mergedRoles {
+		r.c.Roles.Revision, err = r.e.RoleStore.RevisionCandidateLocked()
+	}
+	if err != nil {
+		return publishDone, err
+	}
+	if changed {
+		return publishRetry, nil
+	}
+	nextRevision := r.e.Catalog.NextRevision()
+	if r.c != nil && r.materialize {
+		nextRevision = catalog.RevisionFrontier(nextRevision, maps.All(r.c.Descriptors))
+	}
+	if err := r.e.Visibility.SerializablePrecommitLocked(r.ref); err != nil {
+		return publishDone, err
+	}
+	if err := notificationPublishError(r.notifications); err != nil {
+		return publishDone, err
+	}
+	if r.phase != nil && r.phase.Preparing {
+		r.phase.Entry.Writes, r.phase.Entry.Deletes, r.phase.Entry.Catalog = r.writes, r.deletes, r.sourceCatalog
+		r.phase.Entry.GinRevision = r.ginRevision
+		r.e.installTwoPhaseLocked(r.phase)
+		return publishDone, nil
+	}
+	if r.phase == nil && !r.remoteSettled && foreignPending(session.TxOwnerOf(r.ref)) {
+		return publishSettleForeign, nil
+	}
+	rolePublication, err := r.e.journalRolePublishLocked(r.c, true)
+	if err != nil {
+		return publishDone, err
+	}
+	if r.c != nil {
+		r.nextCatalog, err = r.e.prepareReplacementLocatorsLocked(r.nextCatalog, r.nextStorage, func(address ids.ObjectAddress) bool {
+			return r.c.Storage[address].Rewritten
+		})
+		if err != nil {
+			return publishDone, err
+		}
+	}
+	var databasePublication DatabasePublish
+	if r.c != nil {
+		databasePublication, err = r.e.PrepareDatabasePublishLocked(r.nextCatalog)
+		if err != nil {
+			return publishDone, err
+		}
+	}
+	var relationMetadata map[ids.ObjectAddress]*storage.RelationMetadata
+	if r.c != nil {
+		relationMetadata = r.e.prepareRelationMetadataLocked(r.nextCatalog, r.c)
+	}
+	for _, p := range r.prepared {
+		if p.NextHeaders != p.Headers {
+			for _, ended := range p.Ended {
+				header := p.NextHeaders.Header(ended.Version)
+				if header.RepairStamp != ended.RepairStamp {
+					continue
+				}
+				header.End = r.e.Visibility.CommitSeq() + 1
+				p.NextHeaders.Versions = p.NextHeaders.Versions.Set(ended.Version, header)
+			}
+		}
+	}
+	r.installLocked(sess, nextRevision, rolePublication, databasePublication, relationMetadata)
+	return publishDone, nil
+}
+
+// installLocked publishes the attempt: notifications, storage maintenance
+// counters, row versions, replaced storage, sequences, the catalog, roles,
+// index roots, statistics, the commit sequence, origin progress and logical
+// changes. Nothing in it can fail. It runs under Engine.Mu and the session's
+// Mu and releases neither.
+func (r *publishRun) installLocked(
+	sess *session.Session,
+	nextRevision ids.DefinitionRevision,
+	rolePublication *access.RoleRecord,
+	databasePublication DatabasePublish,
+	relationMetadata map[ids.ObjectAddress]*storage.RelationMetadata,
+) {
+	// No callback, allocation or failure remains after this point.
+	r.e.installNotificationPublishLocked(r.notifications)
+	if r.c != nil {
+		for _, shape := range r.c.Storage {
+			if shape.Original != nil {
+				scanned, tuples := shape.Replacement.Maintenance.Scanned, shape.Replacement.Maintenance.Tuples
+				shape.Replacement.Maintenance = shape.Original.Maintenance
+				if shape.Truncated {
+					shape.Replacement.Maintenance.FrozenXID = 0
+					shape.Replacement.Maintenance.Live = 0
+					shape.Replacement.Maintenance.Dead = 0
+					shape.Replacement.Maintenance.InsertsSince = 0
+					shape.Replacement.Maintenance.Scanned = false
+					shape.Replacement.Maintenance.Tuples = 0
+				}
+				if shape.TruncateScanReset {
+					shape.Replacement.Maintenance.Scanned = scanned
+					shape.Replacement.Maintenance.Tuples = 0
+					if scanned {
+						shape.Replacement.Maintenance.Tuples = tuples
+					}
+				}
+				if shape.Rewritten && shape.Relation.RelationKind == catalog.MaterializedViewRelation {
+					shape.Replacement.Maintenance.FrozenXID = 0
+					shape.Replacement.Maintenance.Live = 0
+					shape.Replacement.Maintenance.Dead = 0
+				}
+			}
+		}
+	}
+	for _, p := range r.prepared {
+		p.Store.Headers = p.NextHeaders
+		for prior := p.NextRetained; prior != p.Retained; prior = prior.Next {
+			prior.End = r.e.Visibility.CommitSeq() + 1
+			prior.EndFullXID = r.e.Visibility.FullXIDLocked(r.ref)
+			if prior.Version.Born == 0 && !prior.Version.ForcedFrozen {
+				prior.Version.Born = prior.End
+				prior.Version.InsertFullXID = prior.EndFullXID
+				prior.Version.Base = 0
+				prior.Version.Frozen, prior.Version.ImportFrozen = false, false
+				if prior.Version.PendingKeyChange {
+					prior.Version.KeyChangedAt = prior.Version.Born
+					prior.Version.PendingKeyChange = false
+				}
+			}
+		}
+		p.Store.Retained = p.NextRetained
+		for i, row := range p.Writes {
+			slot := len(p.Root) + i
+			if p.Slots != nil {
+				slot = p.Slots[i]
+			}
+			if p.SingleSlot >= 0 {
+				slot = p.SingleSlot
+			}
+			if r.ginInsert != nil {
+				r.ginInsert.record(r.ref, p.Address, p.Store, row.Row, row.Version, row.Base == 0)
+			}
+			if row.Base == 0 {
+				p.Store.Maintenance.Inserts++
+				p.Store.Maintenance.InsertsSince++
+				p.Store.Maintenance.Live++
+			} else {
+				p.Store.Maintenance.Updates++
+			}
+			p.Store.Maintenance.Modifications++
+			row.Born, row.Base = r.e.Visibility.CommitSeq()+1, 0
+			row.InsertFullXID = r.e.Visibility.FullXIDLocked(r.ref)
+			p.Store.Maintenance.RecordBirth(row.InsertFullXID)
+			row.Frozen, row.ImportFrozen = false, false
+			row.IndexAdmission = nil
+			row.IndexOutputs = nil
+			row.PrivateHistory = nil
+			if row.PendingKeyChange {
+				row.KeyChangedAt = row.Born
+				row.PendingKeyChange = false
+			}
+			p.Next[slot] = row
+		}
+		if p.Deletion != nil {
+			for id, candidate := range p.Deletion.All() {
+				if candidate.RepairStamp != p.Headers.Header(candidate.Version).RepairStamp {
+					continue
+				}
+				p.Store.Maintenance.Deletes++
+				p.Store.Maintenance.Modifications++
+				p.Store.Maintenance.Live--
+				p.Store.Maintenance.Dead++
+				p.NextEnds.Set(
+					id,
+					storage.RowEnd{Row: id, Version: candidate.Version, End: r.e.Visibility.CommitSeq() + 1, EndFullXID: candidate.EndFullXID, Moved: candidate.Moved},
+				)
+			}
+		}
+		p.Store.Ends = p.NextEnds
+		p.Store.Versions = p.Next
+		p.Store.Generation++
+		r.e.Visibility.InitializeMaintenanceLocked(p.Store)
+	}
+	if r.c != nil {
+		for address, shape := range r.c.Storage {
+			if shape.Truncated && shape.Original != nil {
+				shape.Replacement.RetainedOrigin = shape.Original.RetainedOrigin
+				if shape.Replacement.RetainedOrigin == 0 {
+					shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
+				}
+				shape.Replacement.TruncateBoundary = r.e.Visibility.CommitSeq() + 1
+				shape.Original.TruncateLineage = shape.Replacement.TruncateLineage
+			}
+			if token := r.materializedTokens[address]; token != nil {
+				shape.Replacement.RetainedOrigin = shape.Original.RetainedOrigin
+				if shape.Replacement.RetainedOrigin == 0 {
+					shape.Replacement.RetainedOrigin = r.current.MustRelation(address).EffectiveStorageLocator(r.e.Catalog.Current())
+				}
+				shape.Replacement.TruncateBoundary = shape.Original.TruncateBoundary
+				shape.Original.MaterializedLineage = token
+				shape.Replacement.MaterializedLineage = token
+			}
+			if shape.Rewritten && shape.Relation.RelationKind == catalog.MaterializedViewRelation {
+				shape.Replacement.Versions = r.materializedVersions[address]
+				for i := range shape.Replacement.Versions {
+					shape.Replacement.Versions[i].Born = r.e.Visibility.CommitSeq() + 1
+					shape.Replacement.Versions[i].InsertFullXID = r.e.Visibility.FullXIDLocked(r.ref)
+					shape.Replacement.Maintenance.RecordBirth(shape.Replacement.Versions[i].InsertFullXID)
+					shape.Replacement.Versions[i].Frozen = false
+					shape.Replacement.Versions[i].ImportFrozen = false
+				}
+				n := int64(len(shape.Replacement.Versions))
+				shape.Replacement.Maintenance.Inserts += n
+				shape.Replacement.Maintenance.InsertsSince += n
+				shape.Replacement.Maintenance.Modifications += n
+				shape.Replacement.Maintenance.Live = n
+			}
+			if shape.Relation.RelationKind.Stored() {
+				r.e.Visibility.InitializeMaintenanceLocked(shape.Replacement)
+			}
+		}
+		r.e.Storage.ReplaceSequencesLocked(r.nextSequences)
+		if cleanup := r.e.installCatalogLocked(
+			catalogInstall{
+				next:      r.nextCatalog,
+				relations: r.nextStorage,
+				metadata:  relationMetadata,
+				database:  databasePublication,
+				postgres:  postgresFDWJournalChanged(r.e.Catalog.Read(r.current), r.e.Catalog.Read(r.nextCatalog), r.c),
+				locked:    sess,
+			},
+		); cleanup != nil {
+			r.postgresCleanup = cleanup
+		}
+		r.e.Catalog.InstallRevisionFrontierLocked(nextRevision)
+		if r.c.Roles != nil {
+			r.e.RoleStore.PublishLocked(rolePublication)
+			r.e.RoleStore.AdvanceRevisionFrontierLocked(rolePublication.Revision)
+		}
+		for a, d := range r.c.Descriptors {
+			if ns, ok := d.(*catalog.Namespace); ok && !ns.TemporaryToast && ns.Temporary == sess.SessionToken {
+				sess.TemporaryNamespace = a
+			}
+		}
+	}
+	index.PreserveUnchangedIndexRoots(r.indexRoots, r.indexPredecessors, r.e.Storage.IndexRoots)
+	r.e.Storage.ReplaceIndexRootsLocked(r.indexRoots)
+	publishTransactionStats(r.e, sess, r.ref, r.phase, r.scope)
+	r.e.Visibility.AdvanceCommitSeqLocked()
+	commit, _ := r.e.recordOriginCommitLocked(r.ref, r.op.Session)
+	r.e.recordLogicalCommitLocked(commit, r.phase, r.changes, r.c)
+	r.e.Visibility.SerializableCommittedLocked(r.ref, r.e.Visibility.CommitSeq())
+	r.e.finishTwoPhaseLocked(r.phase)
+	r.op.FinishDiscardRoleResetLocked()
 }
