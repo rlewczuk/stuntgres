@@ -35,7 +35,8 @@ func ValidateTablefuncCrosstab[A Authority](h Host[A], n plan.InstalledTablefunc
 
 // TablefuncCrosstab executes each SQL string under its own nested activation.
 // Category loading and validation precede even preparation of source SQL.
-func TablefuncCrosstab[A Authority](h Host[A], text, categorySQL string, hash bool, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (rt Runtime[A, H]) TablefuncCrosstab(text, categorySQL string, hash bool, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+	h := rt.Host
 	command := &crosstabCommand[A]{host: h, text: text, result: result, hash: hash}
 	if hash {
 		if err := exec.ValidateCrosstabCategoriesResult(result); err != nil {

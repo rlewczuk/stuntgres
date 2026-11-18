@@ -149,7 +149,7 @@ func (n TablefuncCrosstab) OpenSource(ctx expr.Context) (expr.SourceCursor, erro
 	if err := ctx.FunctionPrologue(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(TablefuncCrosstabRuntime)
+	runtime, ok := contribRuntime(ctx)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: crosstab lacks statement scope")
 	}

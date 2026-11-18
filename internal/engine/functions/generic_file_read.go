@@ -264,7 +264,7 @@ func (n GenericFileRead) Eval(ctx expr.Context) (sqltype.Value, error) {
 			return sqltype.Value{}, err
 		}
 	}
-	runtime, ok := ctx.FunctionHost().(GenericFileReadRuntime)
+	runtime, ok := contribRuntime(ctx)
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: missing generic file read host")
 	}

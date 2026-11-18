@@ -17,7 +17,8 @@ import (
 
 // VerifyHeapam pins exact regclass/storage authority, borrows a temporary
 // AccessShare contribution, and scans retained unfiltered roots outside locks.
-func VerifyHeapam[A Authority](h Host[A], args [6]sqltype.Value, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+func (rt Runtime[A, H]) VerifyHeapam(args [6]sqltype.Value, result *sqltype.Descriptor) ([]sqltype.Value, error) {
+	h := rt.Host
 	if err := h.Active(); err != nil {
 		return nil, err
 	}

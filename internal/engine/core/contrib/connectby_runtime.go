@@ -96,7 +96,8 @@ type connectbyFrame struct {
 }
 
 // Connectby walks the hierarchy depth first, one nested child query per key.
-func Connectby[A Authority](h Host[A], r functions.ConnectbyRequest) ([]sqltype.Value, error) {
+func (rt Runtime[A, H]) Connectby(r functions.ConnectbyRequest) ([]sqltype.Value, error) {
+	h := rt.Host
 	ctx := h.Context()
 	if err := ctx.Err(); err != nil {
 		return nil, err

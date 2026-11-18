@@ -59,7 +59,10 @@ resource or cached authorization. Missing runtime is an error, not a fake value.
 
 A new builtin using this statement-state seam declares its Runtime in `functions`
 and implements it on core's `functionHost`; it adds no forwarding method to
-`exec.Host` or `exec.Context`. Host lookup does not run `FunctionPrologue`; nodes
+`exec.Host` or `exec.Context`. A Runtime whose bodies live in one core leaf is a
+capability: the node calls the capability's helper (`contribRuntime(c)`), which
+asserts the function host to the capability's accessor interface
+(`ContribHost`) and returns the leaf's runtime; the accessor does not allocate. Host lookup does not run `FunctionPrologue`; nodes
 keep family-specific argument demand, prologue placement and diagnostic order.
 For example, after evaluating arguments and handling strict NULLs, `Setting.Eval`
 asserts and invokes its runtime:

@@ -92,7 +92,7 @@ func (c *connectbyPhaseContext) Err() error {
 	if statement {
 		c.admitted = c.queries
 	}
-	if c.cancel != nil && (c.sort && sorting || c.traversal && c.admitted >= 2 && strings.HasSuffix(direct, ".Connectby[...]")) {
+	if c.cancel != nil && (c.sort && sorting || c.traversal && c.admitted >= 2 && strings.HasSuffix(direct, ".Runtime[...].Connectby")) {
 		c.entered = true
 		c.cancel()
 	}

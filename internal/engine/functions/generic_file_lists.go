@@ -259,7 +259,7 @@ func (n GenericFileList) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 				return expr.SourceCursor{}, err
 			}
 		}
-		runtime, ok := ctx.FunctionHost().(GenericFileTmpdirRuntime)
+		runtime, ok := contribRuntime(ctx)
 		if !ok {
 			return expr.SourceCursor{}, errors.New("stuntgres: missing temporary file listing host")
 		}
@@ -273,7 +273,7 @@ func (n GenericFileList) OpenSource(ctx expr.Context) (expr.SourceCursor, error)
 			return expr.SourceCursor{}, err
 		}
 	}
-	runtime, ok := ctx.FunctionHost().(GenericFileListRuntime)
+	runtime, ok := contribRuntime(ctx)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: missing generic file listing host")
 	}

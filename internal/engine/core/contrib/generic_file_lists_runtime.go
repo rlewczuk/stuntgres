@@ -8,14 +8,14 @@ import (
 
 // GenericFileList uses the executing expression principal, not the preparing
 // session. Lock order is Engine -> Settings -> Session, matching setting reads.
-func GenericFileList[A Authority](h Host[A], kind functions.GenericFileListKind, dirname string) error {
+func (rt Runtime[A, H]) GenericFileList(kind functions.GenericFileListKind, dirname string) error {
 	if kind.Name() == "" {
 		return fmt.Errorf("stuntgres: invalid generic file listing kind")
 	}
 	if kind != functions.GenericFileDir {
 		return functions.GenericFileListUnsupported(kind)
 	}
-	if err := checkGenericFilePath(h, dirname); err != nil {
+	if err := checkGenericFilePath(rt.Host, dirname); err != nil {
 		return err
 	}
 	return functions.GenericFileListUnsupported(kind)

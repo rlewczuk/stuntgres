@@ -114,7 +114,7 @@ func (n Pgrowlocks) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(PgrowlocksRuntime)
+	runtime, ok := contribRuntime(ctx)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: pgrowlocks lacks statement scope")
 	}

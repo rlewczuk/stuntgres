@@ -52,7 +52,7 @@ func TestPgrowlocksRelationIdentity(t *testing.T) {
 					t.Fatal(request, err)
 				}
 			}
-			rows, err := scope.WriteHost().FunctionHost().(functions.PgrowlocksRuntime).Pgrowlocks("typed", n.Usage.Type)
+			rows, err := scope.WriteHost().FunctionHost().(functions.ContribHost).Contrib().Pgrowlocks("typed", n.Usage.Type)
 			if err != nil || len(rows) != 0 {
 				t.Fatal(rows, err)
 			}

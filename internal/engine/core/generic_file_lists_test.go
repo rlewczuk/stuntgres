@@ -35,7 +35,14 @@ func TestGenericFileListDeclarations(t *testing.T) {
 			t.Fatal("missing declaration", oid)
 		}
 		q, _ := other.CatalogRead().Procedure(address)
-		if p.Builtin == nil || !p.Strict || p.Volatility != expr.Volatile || !p.Builtin.ReturnsSet || p.Builtin.Parallel != 's' || p.Builtin.Defaults != 0 || p.Builtin.Variadic != 0 || p.Builtin.Providers != functions.CatalogRoutineProvider {
+		if p.Builtin == nil ||
+			!p.Strict ||
+			p.Volatility != expr.Volatile ||
+			!p.Builtin.ReturnsSet ||
+			p.Builtin.Parallel != 's' ||
+			p.Builtin.Defaults != 0 ||
+			p.Builtin.Variadic != 0 ||
+			p.Builtin.Providers != functions.CatalogRoutineProvider {
 			t.Fatal("wrong declaration", oid, p.Builtin)
 		}
 		want := 2
@@ -99,12 +106,23 @@ func TestGenericFileListBinding(t *testing.T) {
 }
 func TestGenericFileListPaths(t *testing.T) {
 	for _, tc := range []struct{ input, canonical, log, code string }{
-		{"", "", "log", ""}, {".", ".", "log", ""}, {"a/..", ".", "log", ""}, {"a//./b/../", "a", "log", ""},
-		{"a/../../x", "../x", "log", "42501"}, {"../", "..", "log", "42501"}, {"../../x", "../../x", "log", "42501"},
-		{"/stuntgres/simulated/data", "/stuntgres/simulated/data", "log", ""}, {"/stuntgres/simulated/data/a/../b", "/stuntgres/simulated/data/b", "log", ""},
-		{"/stuntgres/simulated/database", "/stuntgres/simulated/database", "log", "42501"}, {"/stuntgres/simulated/data-sibling/x", "/stuntgres/simulated/data-sibling/x", "log", "42501"},
-		{"/stuntgres/simulated/data/../outside", "/stuntgres/simulated/outside", "log", "42501"}, {"/etc", "/etc", "log", "42501"},
-		{`a\..\b`, `a\..\b`, "log", ""}, {"/logs/server", "/logs/server", "/logs/server", ""}, {"/logs/server/a/../b", "/logs/server/b", "/logs/server", ""}, {"/logs/server-old", "/logs/server-old", "/logs/server", "42501"},
+		{"", "", "log", ""},
+		{".", ".", "log", ""},
+		{"a/..", ".", "log", ""},
+		{"a//./b/../", "a", "log", ""},
+		{"a/../../x", "../x", "log", "42501"},
+		{"../", "..", "log", "42501"},
+		{"../../x", "../../x", "log", "42501"},
+		{"/stuntgres/simulated/data", "/stuntgres/simulated/data", "log", ""},
+		{"/stuntgres/simulated/data/a/../b", "/stuntgres/simulated/data/b", "log", ""},
+		{"/stuntgres/simulated/database", "/stuntgres/simulated/database", "log", "42501"},
+		{"/stuntgres/simulated/data-sibling/x", "/stuntgres/simulated/data-sibling/x", "log", "42501"},
+		{"/stuntgres/simulated/data/../outside", "/stuntgres/simulated/outside", "log", "42501"},
+		{"/etc", "/etc", "log", "42501"},
+		{`a\..\b`, `a\..\b`, "log", ""},
+		{"/logs/server", "/logs/server", "/logs/server", ""},
+		{"/logs/server/a/../b", "/logs/server/b", "/logs/server", ""},
+		{"/logs/server-old", "/logs/server-old", "/logs/server", "42501"},
 	} {
 		got, err := functions.CheckGenericFileListPath(tc.input, "/stuntgres/simulated/data", tc.log, false)
 		if got != tc.canonical {
@@ -151,9 +169,15 @@ func TestGenericFileListPaths(t *testing.T) {
 	}
 	defer scope.Finish(context.Canceled)
 	host := core.HostOf(scope)
-	for _, tc := range []struct{ dirname, code string }{{"/logs/server", "0A000"}, {"/logs/server/a/../b", "0A000"}, {"/logs/server-old", "42501"}, {"/tmp/../etc", "42501"}} {
+	for _, tc := range []struct{ dirname, code string }{
+		{"/logs/server", "0A000"},
+		{"/logs/server/a/../b", "0A000"},
+		{"/logs/server-old", "42501"},
+		{"/tmp/../etc", "42501"},
+	} {
 		var diagnostic *sqlstate.Error
-		if err := host.FunctionHost().(functions.GenericFileListRuntime).GenericFileList(functions.GenericFileDir, tc.dirname); !errors.As(err, &diagnostic) || diagnostic.Code != tc.code {
+		if err := host.FunctionHost().(functions.ContribHost).Contrib().GenericFileList(functions.GenericFileDir, tc.dirname); !errors.As(err, &diagnostic) ||
+			diagnostic.Code != tc.code {
 			t.Fatal("live absolute log root", tc, err)
 		}
 	}
@@ -170,7 +194,11 @@ func TestGenericFileListPaths(t *testing.T) {
 	}
 	defer relativeScope.Finish(context.Canceled)
 	var diagnostic *sqlstate.Error
-	if err := core.HostOf(relativeScope).FunctionHost().(functions.GenericFileListRuntime).GenericFileList(functions.GenericFileDir, "/logs/server"); !errors.As(err, &diagnostic) || diagnostic.Code != "42501" {
+	if err := core.HostOf(relativeScope).FunctionHost().(functions.ContribHost).Contrib().GenericFileList(
+		functions.GenericFileDir,
+		"/logs/server",
+	); !errors.As(err, &diagnostic) ||
+		diagnostic.Code != "42501" {
 		t.Fatal("relative log root whitelisted absolute path", err)
 	}
 }
@@ -215,9 +243,12 @@ func TestGenericFileListOwnership(t *testing.T) {
 		t.Fatal("argument order", order)
 	}
 	before := e.CatalogRead().State()
-	err := core.HostOf(scope).FunctionHost().(functions.GenericFileListRuntime).GenericFileList(functions.GenericFileDir, "/etc")
+	err := core.HostOf(scope).FunctionHost().(functions.ContribHost).Contrib().GenericFileList(functions.GenericFileDir, "/etc")
 	var d *sqlstate.Error
-	if !errors.As(err, &d) || d.Code != "0A000" || d.Message != "pg_ls_dir physical directory listing is unsupported in embedded mode" || before != e.CatalogRead().State() {
+	if !errors.As(err, &d) ||
+		d.Code != "0A000" ||
+		d.Message != "pg_ls_dir physical directory listing is unsupported in embedded mode" ||
+		before != e.CatalogRead().State() {
 		t.Fatal("physical boundary", err)
 	}
 	canceled, cancel := context.WithCancel(context.Background())
@@ -234,7 +265,14 @@ func TestGenericFileListACLPersistence(t *testing.T) {
 		t.Fatal("untouched seed must not add dump repairs", baseline.String(), err)
 	}
 	s := enginetest.StartSession(t, e, nil)
-	for _, q := range []string{"CREATE ROLE gfl_grantor", "CREATE ROLE gfl_reader", "GRANT EXECUTE ON FUNCTION pg_ls_dir(text) TO gfl_grantor WITH GRANT OPTION", "SET ROLE gfl_grantor", "GRANT EXECUTE ON FUNCTION pg_ls_dir(text) TO gfl_reader", "RESET ROLE"} {
+	for _, q := range []string{
+		"CREATE ROLE gfl_grantor",
+		"CREATE ROLE gfl_reader",
+		"GRANT EXECUTE ON FUNCTION pg_ls_dir(text) TO gfl_grantor WITH GRANT OPTION",
+		"SET ROLE gfl_grantor",
+		"GRANT EXECUTE ON FUNCTION pg_ls_dir(text) TO gfl_reader",
+		"RESET ROLE",
+	} {
 		enginetest.SessionSQL(t, s, q)
 	}
 	owner := e.Roles().LookupRef("postgres")
@@ -285,7 +323,10 @@ func TestGenericFileListACLPersistence(t *testing.T) {
 		for i, x := range a.ACL.Entries {
 			y := b.ACL.Entries[i]
 			grantor, _ := e.Roles().Descriptor(x.Grantor)
-			if x.Grantee.Public != y.Grantee.Public || y.Grantor != target.Roles().LookupRef(grantor.Name) || x.Privileges != y.Privileges || x.GrantOptions != y.GrantOptions {
+			if x.Grantee.Public != y.Grantee.Public ||
+				y.Grantor != target.Roles().LookupRef(grantor.Name) ||
+				x.Privileges != y.Privileges ||
+				x.GrantOptions != y.GrantOptions {
 				t.Fatal("remapped ACL", oid, x, y)
 			}
 			if !x.Grantee.Public {

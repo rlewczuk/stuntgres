@@ -12,14 +12,14 @@ import (
 
 // GenericFileRead checks a pg_read_file or pg_stat_file request, then rejects
 // its physical mechanism.
-func GenericFileRead[A Authority](h Host[A], kind functions.GenericFileReadKind, filename string, length int64, hasLength bool) error {
+func (rt Runtime[A, H]) GenericFileRead(kind functions.GenericFileReadKind, filename string, length int64, hasLength bool) error {
 	if kind.Name() == "" || kind == functions.GenericFileStat && hasLength {
 		return fmt.Errorf("stuntgres: invalid generic file read request")
 	}
 	if hasLength && length < 0 {
 		return sqlstate.New("22023", "requested length cannot be negative")
 	}
-	if err := checkGenericFilePath(h, filename); err != nil {
+	if err := checkGenericFilePath(rt.Host, filename); err != nil {
 		return err
 	}
 	if hasLength && length > 1073741819 {
@@ -34,8 +34,8 @@ func GenericFileRead[A Authority](h Host[A], kind functions.GenericFileReadKind,
 
 // GenericFileTmpdir checks the tablespace of pg_ls_tmpdir, then rejects
 // physical listing.
-func GenericFileTmpdir[A Authority](h Host[A], oid uint32) error {
-	view, err := h.InquiryCatalog()
+func (rt Runtime[A, H]) GenericFileTmpdir(oid uint32) error {
+	view, err := rt.Host.InquiryCatalog()
 	if err != nil {
 		return err
 	}

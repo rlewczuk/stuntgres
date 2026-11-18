@@ -70,7 +70,7 @@ func TestTablefuncCrosstabCategoriesActivationCleanup(t *testing.T) {
 	categories := "SELECT category AS category_probe FROM ct_hash_categories"
 	check := func(source, categories string) {
 		t.Helper()
-		values, err := scope.WriteHost().FunctionHost().(functions.TablefuncCrosstabRuntime).TablefuncCrosstab(source, categories, true, n.Usage.Type)
+		values, err := scope.WriteHost().FunctionHost().(functions.ContribHost).Contrib().TablefuncCrosstab(source, categories, true, n.Usage.Type)
 		if err != nil || len(values) != 1 {
 			t.Fatal("nested hash source", values, err)
 		}
@@ -91,7 +91,7 @@ func TestTablefuncCrosstabCategoriesActivationCleanup(t *testing.T) {
 		{"SELECT 1,2", categories, "22023", ""},
 		{"SELECT k,category,'bad'::text FROM ct_hash_activation", categories, "22P02", ""},
 	} {
-		values, err := scope.WriteHost().FunctionHost().(functions.TablefuncCrosstabRuntime).TablefuncCrosstab(tc.source, tc.categories, true, n.Usage.Type)
+		values, err := scope.WriteHost().FunctionHost().(functions.ContribHost).Contrib().TablefuncCrosstab(tc.source, tc.categories, true, n.Usage.Type)
 		var d *sqlstate.Error
 		if values != nil || !errors.As(err, &d) || d.Code != tc.code || d.InternalQuery != tc.internal {
 			t.Fatal("per-string diagnostic/atomic publication", values, err)
@@ -104,7 +104,7 @@ func TestTablefuncCrosstabCategoriesActivationCleanup(t *testing.T) {
 		probe := &categoriesActivationCancelContext{Context: base, scope: scope, column: column, cancel: cancel}
 		original := scope.Op.Ctx
 		scope.Op.Ctx = probe
-		values, err := scope.WriteHost().FunctionHost().(functions.TablefuncCrosstabRuntime).TablefuncCrosstab(source, categories, true, n.Usage.Type)
+		values, err := scope.WriteHost().FunctionHost().(functions.ContribHost).Contrib().TablefuncCrosstab(source, categories, true, n.Usage.Type)
 		scope.Op.Ctx = original
 		cancel()
 		if !probe.entered || !errors.Is(err, context.Canceled) || values != nil {

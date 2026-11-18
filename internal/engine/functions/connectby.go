@@ -188,7 +188,7 @@ func (n Connectby) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	if err := ctx.FunctionPrologue(); err != nil {
 		return expr.SourceCursor{}, err
 	}
-	runtime, ok := ctx.FunctionHost().(ConnectbyRuntime)
+	runtime, ok := contribRuntime(ctx)
 	if !ok {
 		return expr.SourceCursor{}, errors.New("stuntgres: connectby lacks statement scope")
 	}
