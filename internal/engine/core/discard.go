@@ -132,37 +132,13 @@ func (s *StatementScope) discardAllPreflight(raw *parser.Discard) (reset authori
 }
 
 func (s *StatementScope) stageDiscardTemporary(closeCursors bool) error {
-	e, session := s.Engine(), s.Op.Session
+	e := s.Engine()
 	e.Mu.Lock()
-	auth, err := e.AuthorizationLocked(s.Op)
-	if err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	base := auth.Catalog
-	owned := make(map[ids.ObjectAddress]bool)
-	for address, d := range base.Descriptors() {
-		if ns, ok := d.(*catalog.Namespace); ok && ns.Temporary == session.SessionToken {
-			owned[address] = true
-		}
-	}
-	children, err := catalog.NamespaceChildren(base, owned)
-	if err != nil {
-		e.Mu.Unlock()
-		return err
-	}
-	if len(children) == 0 {
-		e.Mu.Unlock()
-		return nil
-	}
-	changes := s.PendingCatalog().Clone()
-	stage := e.BeginCatalogStage(base)
-	stage.AuthorizeLocked(auth, session)
-	stage.Drop.closesCursors = closeCursors
-	for address := range owned {
-		stage.DomainBases = append(stage.DomainBases, base.MustNamespace(address))
-	}
+	stage, base, children, changes, err := s.beginDiscardTemporaryLocked(closeCursors)
 	e.Mu.Unlock()
+	if err != nil || stage == nil {
+		return err
+	}
 	defer e.DiscardCatalogStage(stage)
 	drop := StageDropProvider(s.Op.Context(), stage, s, changes, nil)
 	dependencies, err := drop.PrepareExpressionDependencies(children, parser.DropCascade, ids.ObjectAddress{})
@@ -227,6 +203,39 @@ func (s *StatementScope) stageDiscardTemporary(closeCursors bool) error {
 	}
 	s.Owner.AccessedTemporary = true
 	return nil
+}
+
+// beginDiscardTemporaryLocked finds the objects of the session's temporary
+// namespaces and begins the drop stage for them. A nil stage means there is
+// nothing to drop.
+func (s *StatementScope) beginDiscardTemporaryLocked(closeCursors bool) (*CatalogStage, catalog.Read, []ids.ObjectAddress, *session.Journal, error) {
+	e, session := s.Engine(), s.Op.Session
+	auth, err := e.AuthorizationLocked(s.Op)
+	if err != nil {
+		return nil, catalog.Read{}, nil, nil, err
+	}
+	base := auth.Catalog
+	owned := make(map[ids.ObjectAddress]bool)
+	for address, d := range base.Descriptors() {
+		if ns, ok := d.(*catalog.Namespace); ok && ns.Temporary == session.SessionToken {
+			owned[address] = true
+		}
+	}
+	children, err := catalog.NamespaceChildren(base, owned)
+	if err != nil {
+		return nil, catalog.Read{}, nil, nil, err
+	}
+	if len(children) == 0 {
+		return nil, catalog.Read{}, nil, nil, nil
+	}
+	changes := s.PendingCatalog().Clone()
+	stage := e.BeginCatalogStage(base)
+	stage.AuthorizeLocked(auth, session)
+	stage.Drop.closesCursors = closeCursors
+	for address := range owned {
+		stage.DomainBases = append(stage.DomainBases, base.MustNamespace(address))
+	}
+	return stage, base, children, changes, nil
 }
 
 // Both destructive utilities check the actual selected closure. Exhausted

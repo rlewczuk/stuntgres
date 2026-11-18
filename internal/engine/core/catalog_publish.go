@@ -195,46 +195,17 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 		if op != nil {
 			op.Session.Mu.Lock()
 		}
-		if e.Catalog.State != current {
+		retry, err := e.catalogPublishFenceLocked(s, current, next, indexStores, indexRoots, indexPredecessors)
+		if retry {
 			if op != nil {
 				op.Session.Mu.Unlock()
 			}
 			e.Mu.Unlock()
 			continue
 		}
-		if !e.Storage.IndexRootsCurrent(indexPredecessors) || !index.StoresUnchanged(e.Storage.Relations, indexStores, current, next, indexRoots, indexPredecessors) {
-			if op != nil {
-				op.Session.Mu.Unlock()
-			}
-			e.Mu.Unlock()
-			continue
+		if err == nil {
+			err = p.ctx.Err()
 		}
-		if !e.storageReadsValidLocked(s) {
-			if op != nil {
-				op.Session.Mu.Unlock()
-			}
-			e.Mu.Unlock()
-			return ChangeSet{}, catalog.Conflict{}
-		}
-		for a, shape := range s.RowShapes {
-			if !shape.MatchesWithEnds(e.Storage.Relations[a]) {
-				if op != nil {
-					op.Session.Mu.Unlock()
-				}
-				e.Mu.Unlock()
-				return ChangeSet{}, catalog.Conflict{}
-			}
-		}
-		if r := s.MaterializedOrZero().Replacement; r != nil {
-			if err := s.materializedReplacementCurrent(e.Catalog.State, e.Storage.Relations[r.Original.Address()]); err != nil {
-				if op != nil {
-					op.Session.Mu.Unlock()
-				}
-				e.Mu.Unlock()
-				return ChangeSet{}, err
-			}
-		}
-		err := p.ctx.Err()
 		if err == nil && !index.RoutineSourcesMatch(stageIndexes.Candidates, e.Catalog.Current(), e.Storage.IndexRoots, e.Storage.Relations) {
 			err = catalog.Conflict{}
 		}
@@ -466,6 +437,39 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 		}
 		return changes, nil
 	}
+}
+
+// catalogPublishFenceLocked rechecks what the publication was prepared
+// against. retry reports that the catalog root or the index roots moved, so
+// the caller prepares again; an error reports a conflict with the storage
+// reads, row shapes or materialized replacement of the stage. Engine.Mu (and
+// the operation's session mutex, when there is an operation) are held.
+func (e *Engine) catalogPublishFenceLocked(
+	s *CatalogStage,
+	current, next *catalog.State,
+	indexStores map[ids.ObjectAddress]*storage.Relation,
+	indexRoots, indexPredecessors map[ids.ObjectAddress]*storage.IndexRoot,
+) (bool, error) {
+	if e.Catalog.State != current {
+		return true, nil
+	}
+	if !e.Storage.IndexRootsCurrent(indexPredecessors) || !index.StoresUnchanged(e.Storage.Relations, indexStores, current, next, indexRoots, indexPredecessors) {
+		return true, nil
+	}
+	if !e.storageReadsValidLocked(s) {
+		return false, catalog.Conflict{}
+	}
+	for a, shape := range s.RowShapes {
+		if !shape.MatchesWithEnds(e.Storage.Relations[a]) {
+			return false, catalog.Conflict{}
+		}
+	}
+	if r := s.MaterializedOrZero().Replacement; r != nil {
+		if err := s.materializedReplacementCurrent(e.Catalog.State, e.Storage.Relations[r.Original.Address()]); err != nil {
+			return false, err
+		}
+	}
+	return false, nil
 }
 
 // catalogPublishInputs is what the first publication window captures for the

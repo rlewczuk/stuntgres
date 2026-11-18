@@ -114,6 +114,30 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 		return err
 	}
 	e.Mu.Lock()
+	targets, refs, exists, err := s.resolveForeignKeyTargetsLocked(raw, declarations, auth)
+	e.Mu.Unlock()
+	if err != nil || exists {
+		return err
+	}
+	s.foreignKeys().KeyTargets = targets
+	slices.SortFunc(refs, ids.CompareRefObjectID)
+	for _, ref := range refs {
+		if err := s.ForeignKeyGrant(ref, storage.RowVersion{}, lock.ShareRowExclusive, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resolveForeignKeyTargetsLocked resolves the referenced tables of the new
+// table's foreign keys in the private catalog, skipping self references.
+// exists reports CREATE TABLE IF NOT EXISTS of a table that already exists.
+func (s *StatementScope) resolveForeignKeyTargetsLocked(
+	raw *parser.CreateTable,
+	declarations []parser.ForeignKeyConstraint,
+	auth AuthorizationView,
+) ([]ids.ObjectRef, []ids.ObjectRef, bool, error) {
+	e := s.Engine()
 	auth.Catalog = e.PrivateCatalogLocked(s.PendingCatalog())
 	auth.Recapture(auth.Catalog)
 	temporary := raw.Persistence == parser.PersistenceTemporary || len(raw.Name.Parts) == 2 && raw.Name.Parts[0].Text == "pg_temp"
@@ -123,8 +147,7 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 	} else {
 		ns, err := e.CreationNamespace(auth, raw.Name)
 		if err != nil {
-			e.Mu.Unlock()
-			return err
+			return nil, nil, false, err
 		}
 		destination = ns.Address
 	}
@@ -132,8 +155,7 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 	if raw.IfNotExists &&
 		destination != (ids.ObjectAddress{}) &&
 		auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: destination, Name: name}) != (ids.ObjectAddress{}) {
-		e.Mu.Unlock()
-		return nil
+		return nil, nil, true, nil
 	}
 	var refs []ids.ObjectRef
 	targets := make([]ids.ObjectRef, len(declarations))
@@ -147,8 +169,7 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 			} else {
 				path, pathErr := LookupNamespacesSnapshot(auth, f.Target, analyze.RelationLookup)
 				if pathErr != nil {
-					e.Mu.Unlock()
-					return pathErr
+					return nil, nil, false, pathErr
 				}
 				for i := range path.Count() {
 					namespace := path.At(i)
@@ -167,23 +188,14 @@ func (s *StatementScope) acquireForeignKeyCreation(raw *parser.CreateTable) erro
 		}
 		ref, resolveErr := e.ResolveReference(auth, f.Target)
 		if resolveErr != nil {
-			e.Mu.Unlock()
-			return resolveErr
+			return nil, nil, false, resolveErr
 		}
 		targets[i] = ref
 		if !slices.Contains(refs, ref) {
 			refs = append(refs, ref)
 		}
 	}
-	e.Mu.Unlock()
-	s.foreignKeys().KeyTargets = targets
-	slices.SortFunc(refs, ids.CompareRefObjectID)
-	for _, ref := range refs {
-		if err := s.ForeignKeyGrant(ref, storage.RowVersion{}, lock.ShareRowExclusive, nil); err != nil {
-			return err
-		}
-	}
-	return nil
+	return targets, refs, false, nil
 }
 
 func (s *StatementScope) refreshForeignKeyRows(ref ids.ObjectRef, rows *table.ForeignKeyRows) error {

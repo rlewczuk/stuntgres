@@ -50,22 +50,11 @@ func (s *StatementScope) BeginEventCommand(tag string) (*EventCommand, error) {
 	previous := s.EventCommand
 	e := s.Engine()
 	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
+	matched, collectDDL, err := s.matchEventTriggersLocked(tag)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return nil, err
 	}
-	replica := auth.RuleReplica()
-	matched, collectDDL := false, false
-	for _, trigger := range auth.Catalog.EventTriggers() {
-		if trigger.Event != "ddl_command_start" && trigger.FiringMode.Valid() && trigger.FiringMode.Fires(replica) {
-			collectDDL = true
-		}
-		if trigger.Matches(trigger.Event, tag, replica) {
-			matched = true
-		}
-	}
-	e.Mu.Unlock()
 	if previous == nil && !matched && !collectDDL {
 		return nil, nil
 	}
@@ -82,6 +71,26 @@ func (s *StatementScope) BeginEventCommand(tag string) (*EventCommand, error) {
 		return nil, err
 	}
 	return previous, nil
+}
+
+// matchEventTriggersLocked is the lock window of BeginEventCommand.
+// Engine.Mu is held on entry and on every return.
+func (s *StatementScope) matchEventTriggersLocked(tag string) (bool, bool, error) {
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return false, false, err
+	}
+	replica := auth.RuleReplica()
+	matched, collectDDL := false, false
+	for _, trigger := range auth.Catalog.EventTriggers() {
+		if trigger.Event != "ddl_command_start" && trigger.FiringMode.Valid() && trigger.FiringMode.Fires(replica) {
+			collectDDL = true
+		}
+		if trigger.Matches(trigger.Event, tag, replica) {
+			matched = true
+		}
+	}
+	return matched, collectDDL, nil
 }
 
 // FinishEventCommand completes eligible phases and restores the exact enclosing
@@ -178,27 +187,11 @@ func (s *StatementScope) fireEventTrigger(event string) error {
 	}
 	e := s.Engine()
 	e.Mu.Lock()
-	auth, err := s.RoutineAuthorizationLocked()
+	list, err := s.listFiringEventTriggersLocked(event)
+	e.Mu.Unlock()
 	if err != nil {
-		e.Mu.Unlock()
 		return err
 	}
-	currentSettings := s.Op.EffectiveSettings()
-	currentSettings.Mu.Lock()
-	enabled := currentSettings.TypedValue("event_triggers").Boolean
-	currentSettings.Mu.Unlock()
-	if !enabled {
-		e.Mu.Unlock()
-		return nil
-	}
-	var list []*catalog.EventTrigger
-	replica := auth.RuleReplica()
-	for _, d := range auth.Catalog.EventTriggers() {
-		if d.Matches(event, s.EventCommand.Tag, replica) {
-			list = append(list, d)
-		}
-	}
-	e.Mu.Unlock()
 	if len(list) == 0 {
 		return nil
 	}
@@ -254,6 +247,29 @@ func (s *StatementScope) fireEventTrigger(event string) error {
 		}
 	}
 	return s.Op.Context().Err()
+}
+
+// listFiringEventTriggersLocked is the lock window of fireEventTrigger.
+// Engine.Mu is held on entry and on every return.
+func (s *StatementScope) listFiringEventTriggersLocked(event string) ([]*catalog.EventTrigger, error) {
+	auth, err := s.RoutineAuthorizationLocked()
+	if err != nil {
+		return nil, err
+	}
+	currentSettings := s.Op.EffectiveSettings()
+	currentSettings.Mu.Lock()
+	enabled := currentSettings.TypedValue("event_triggers").Boolean
+	currentSettings.Mu.Unlock()
+	var list []*catalog.EventTrigger
+	if enabled {
+		replica := auth.RuleReplica()
+		for _, d := range auth.Catalog.EventTriggers() {
+			if d.Matches(event, s.EventCommand.Tag, replica) {
+				list = append(list, d)
+			}
+		}
+	}
+	return list, nil
 }
 
 func (s *StatementScope) invokePLEventTrigger(d *catalog.Procedure, frame *proc.PLFrame, read catalog.Read) (err error) {
