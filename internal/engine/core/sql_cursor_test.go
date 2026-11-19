@@ -95,6 +95,120 @@ func TestSQLCursorDetachedBatchesAndLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSQLCursorAbortedDescriptorLifetime(t *testing.T) {
+	for _, terminal := range []string{"rollback", "protocolClose", "sessionEnd"} {
+		t.Run(terminal, func(t *testing.T) {
+			s := cursorUnitSetup(t)
+			enginetest.SessionSQL(t, s, "DECLARE active SCROLL CURSOR FOR SELECT i FROM unit_rows ORDER BY i")
+			enginetest.SessionSQL(t, s, "DECLARE dormant NO SCROLL CURSOR FOR SELECT i FROM unit_rows ORDER BY i")
+			cursorUnitBatch(t, s, "FETCH 1 FROM active", [][]driver.Value{{int64(1)}})
+			registry := core.PayloadOf(s).Cursors
+			active, dormant := registry.Entries["active"], registry.Entries["dormant"]
+			if core.CursorQueryStage(active) == nil || core.CursorQueryStage(dormant) != nil || active.Place != exec.CursorOn || active.OrdinalPosition != 1 || active.AtEnd {
+				t.Fatal("test needs a partially consumed live stage and an undemanded producer")
+			}
+
+			var checks []func(bool)
+			for _, name := range []string{"active", "dormant"} {
+				cursor := registry.Entries[name]
+				if cursor.Source == nil || cursor.Source.View == nil || core.CursorAuthority(cursor) == nil {
+					t.Fatalf("%s has no captured producer ownership", name)
+				}
+				pin, authority := cursor.Source.View, core.CursorAuthority(cursor)
+				schema := core.CursorSchema(cursor)
+				if len(schema) == 0 || pin.Load() == nil {
+					t.Fatalf("%s has no live source or immutable descriptor", name)
+				}
+				backing := &schema[0]
+				savedSchema := append(schema[:0:0], schema...)
+				shape := core.CursorRecordShape(cursor)
+				checks = append(checks, func(terminal bool) {
+					t.Helper()
+					gotSchema := core.CursorSchema(cursor)
+					if terminal {
+						if registry.Entries[name] != nil || gotSchema != nil || core.CursorRecordShape(cursor) != nil {
+							t.Fatalf("%s terminal cleanup retained identity or descriptor", name)
+						}
+					} else {
+						if registry.Entries[name] != cursor {
+							t.Fatalf("%s aborted transaction lost exact registry identity", name)
+						}
+						if len(gotSchema) == 0 || &gotSchema[0] != backing || !reflect.DeepEqual(gotSchema, savedSchema) || core.CursorRecordShape(cursor) != shape {
+							t.Fatalf("%s aborted transaction changed descriptor backing or content", name)
+						}
+					}
+					state := core.CursorState(cursor)
+					if cursor.Place != exec.CursorFailed || core.CursorPinned(cursor) || cursor.Source != nil || core.CursorQueryStage(cursor) != nil || core.CursorRoot(cursor) != nil || cursor.CurrentSource != nil || cursor.CurrentIndex != 0 ||
+						state.Source != nil || len(state.Parameters) != 0 || core.CursorForeignHolder(cursor) != nil || len(core.CursorLeaves(cursor)) != 0 || core.CursorLocks(cursor) != nil ||
+						len(core.CursorValues(cursor)) != 0 || core.CursorCount(cursor) != 0 || core.CursorStoreOffset(cursor) != 0 || len(core.CursorRLSPrograms(cursor)) != 0 {
+						t.Fatalf("%s retained failed producer runtime ownership", name)
+					}
+					if pin.Load() != nil || authority.Host != nil || authority.Expression != nil || core.CursorAuthority(cursor) != authority {
+						t.Fatalf("%s retained source pin or authority after failure", name)
+					}
+				})
+			}
+			check := func(terminal bool) {
+				t.Helper()
+				for _, check := range checks {
+					check(terminal)
+				}
+			}
+
+			cursorUnitError(t, s, "SELECT missing_column", "42703", `column "missing_column" does not exist`)
+			check(false)
+			cursorUnitError(t, s, "SELECT 1", "25P02", "current transaction is aborted, commands ignored until end of transaction block")
+			check(false)
+
+			switch terminal {
+			case "rollback":
+				enginetest.SessionSQL(t, s, "ROLLBACK")
+			case "protocolClose":
+				cycle := s.NewProtocolCycle()
+				for _, name := range []string{"active", "dormant"} {
+					op, _, err := s.AcquireCommand(context.Background())
+					if err != nil {
+						t.Fatal(err)
+					}
+					scope, err := core.EngineOf(s).StartProtocolCommand(op, cycle)
+					if err != nil {
+						op.Done()
+						t.Fatal(err)
+					}
+					err = scope.Finish(scope.CloseProtocolPortal(name))
+					op.Done()
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				op, _, err := s.AcquireCommand(context.Background())
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = core.EngineOf(s).SyncProtocolCycle(op, cycle)
+				op.Done()
+				if err != nil {
+					t.Fatal(err)
+				}
+			case "sessionEnd":
+				s.RequestEnd(session.CleanClose)
+				if err := s.WaitEnd(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			check(true)
+			if len(registry.Entries) != 0 {
+				t.Fatal("terminal cleanup retained cursor entries")
+			}
+			if terminal == "protocolClose" {
+				enginetest.SessionSQL(t, s, "ROLLBACK")
+				check(true)
+			}
+		})
+	}
+}
+
 func TestSQLCursorZeroWidthAndForwardStates(t *testing.T) {
 	s := cursorUnitSetup(t)
 	enginetest.SessionSQL(t, s, "DECLARE c NO SCROLL CURSOR FOR SELECT FROM unit_rows")

@@ -10,12 +10,13 @@ import (
 
 // ownerExtension is the root-owned part of a transaction owner (13c decision
 // 3): foreign transaction participants and cleanup, exclusion constraint modes
-// and the SQL cursors detached for cleanup. startSession allocates it with the
-// session; its fields keep the owner's admission and owner-lock rules.
+// and SQL cursor cleanup. startSession allocates it with the session; its fields
+// keep the owner's admission and owner-lock rules.
 type ownerExtension struct {
 	foreign         fdw.Transaction
 	constraintModes index.ConstraintModes
 	cursorCleanup   []*sqlCursor // Detached under owner lock; drained unlocked.
+	cursorFailure   []*sqlCursor // Registered producers; drained unlocked.
 	largeObjects    largeObjectDescriptors
 	largeObjectBase *catalog.State
 	// Snapshot token association is guarded by Engine.mu, not owner.mu:

@@ -9,8 +9,10 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/session"
+	"stuntgres/internal/sqlstate"
 )
 
 func TestStatementTimeoutAdmissionFullCleanup(t *testing.T) {
@@ -32,6 +34,13 @@ func TestStatementTimeoutAdmissionFullCleanup(t *testing.T) {
 	enginetest.SessionSQL(t, sess, "DECLARE timeout_admission_cursor NO SCROLL CURSOR WITHOUT HOLD FOR SELECT v FROM timeout_admission_rows")
 	cursor := core.PayloadOf(sess).Cursors.Entries["timeout_admission_cursor"]
 	pin := cursor.Source.View
+	authority := core.CursorAuthority(cursor)
+	schema := core.CursorSchema(cursor)
+	if len(schema) != 1 || authority == nil {
+		t.Fatal("cursor has no immutable descriptor or producer authority")
+	}
+	backing := &schema[0]
+	savedSchema := append(schema[:0:0], schema...)
 	if pin.Load() == nil {
 		t.Fatal("cursor did not retain real view authority")
 	}
@@ -93,9 +102,32 @@ func TestStatementTimeoutAdmissionFullCleanup(t *testing.T) {
 	if failed != nil || err != context.Canceled || sess.TransactionState() != session.TxAborted {
 		t.Fatal("full cleanup did not synchronously fail block", failed, err)
 	}
-	if pin.Load() != nil || core.PayloadOf(sess).Cursors.Entries["timeout_admission_cursor"] != nil {
+	if pin.Load() != nil || cursor.Source != nil || core.CursorQueryStage(cursor) != nil || core.CursorRoot(cursor) != nil ||
+		authority.Host != nil || authority.Expression != nil || len(core.CursorValues(cursor)) != 0 {
 		t.Fatal("pre-scope failure retained cursor producer/view")
 	}
+	if core.PayloadOf(sess).Cursors.Entries["timeout_admission_cursor"] != cursor || cursor.Place != exec.CursorFailed ||
+		len(core.CursorSchema(cursor)) != 1 || &core.CursorSchema(cursor)[0] != backing || !reflect.DeepEqual(core.CursorSchema(cursor), savedSchema) {
+		t.Fatal("pre-scope failure lost cursor identity or immutable descriptor")
+	}
+	describeCode := func(name, code, message string) {
+		t.Helper()
+		next := enginetest.TransactionOperation(t, sess)
+		scope, err := e.StartStatement(next)
+		if err != nil {
+			next.Done()
+			t.Fatal(err)
+		}
+		_, err = scope.DescribeProtocolPortal(name)
+		err = scope.Finish(err)
+		next.Done()
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || diagnostic.Code != code || diagnostic.Message != message {
+			t.Fatalf("Describe %q: error=%v diagnostic=%+v", name, err, diagnostic)
+		}
+	}
+	describeCode("absent", "34000", `portal "absent" does not exist`)
+	describeCode("timeout_admission_cursor", "25P02", "current transaction is aborted, commands ignored until end of transaction block")
 	if !reflect.DeepEqual(provider.tx.calls, []string{"begin-statement", "statement-success", "rollback"}) {
 		t.Fatal("foreign participant not retired exactly once", provider.tx.calls)
 	}
@@ -120,6 +152,9 @@ func TestStatementTimeoutAdmissionFullCleanup(t *testing.T) {
 	// Shared outcome asserts all private roots/journals/events/settings cleared,
 	// immediate 25P02, rollback and unchanged committed rows, then healthy commit.
 	statementTimeoutAdmissionOutcome(t, e, sess, ref, op, failed, err)
+	if core.PayloadOf(sess).Cursors.Entries["timeout_admission_cursor"] != nil || core.CursorSchema(cursor) != nil || core.CursorRecordShape(cursor) != nil || pin.Load() != nil {
+		t.Fatal("actual rollback retained cursor identity, descriptor or view")
+	}
 	if _, published := e.CatalogRead().Descriptor(private.Address); published {
 		t.Fatal("failed private TEMP catalog change was published")
 	}

@@ -1377,6 +1377,17 @@ does: `dropResult()`; `partial, singleRow, maxChunk = false, false, 0`; set `cmd
 empty otherwise. The `LengthMissing` failure happens while building `B`; nothing is
 sent and the state is unchanged.
 
+`SendDescribePortal` also describes a live SQL `DECLARE` cursor: its existing
+descriptor produces a metadata-only `CommandOK` result with zero rows, without
+executing or fetching the cursor or advancing its position. `SendClosePortal`
+releases that existing cursor. The trailing Sync does not commit an explicit
+transaction: a successful describe or close leaves it `TransInTrans`, and an
+error leaves a failed explicit transaction `TransInError` until rollback.
+Failed explicit transactions retain the same DECLARE portal identity and immutable
+descriptor until protocol Close or actual transaction/session retirement, while
+producer resources are released at failure. Missing portal lookup precedes
+aborted-transaction rejection of a row descriptor.
+
 | Call | Behavior |
 |---|---|
 | `ConsumeInput()` | `n, dead := pull()`. If `n == 0 && dead`: `connectionLost()`. Return `status == ConnectionOK`. It does not parse. |

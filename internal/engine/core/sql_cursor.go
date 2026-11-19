@@ -63,7 +63,7 @@ type sqlCursor struct {
 	deparse             deparseCapture
 }
 
-// All cursor cleanup is detached from registries before application callbacks.
+// Cursor cleanup runs outside owner locks; only terminal cleanup detaches identity.
 // cleanupError makes repeated disposal idempotent without hiding End failures.
 
 // Producer teardown is distinct from disposing an exported result. Typed values
@@ -180,6 +180,21 @@ func (r *cursorRegistry) detach(match func(*sqlCursor) bool) []*sqlCursor {
 func (r *cursorRegistry) endTransaction(ref ids.TxRef) []*sqlCursor {
 	return r.detach(func(c *sqlCursor) bool { return !c.promoted && c.tx == ref })
 }
+func (r *cursorRegistry) failTransaction(ref ids.TxRef) []*sqlCursor {
+	if r == nil {
+		return nil
+	}
+	var failed []*sqlCursor
+	for _, c := range r.Entries {
+		if !c.promoted && c.tx == ref && c.Place != exec.CursorFailed {
+			failed = append(failed, c)
+		}
+	}
+	if len(failed) > 1 {
+		sort.Slice(failed, func(i, j int) bool { return failed[i].ordinal < failed[j].ordinal })
+	}
+	return failed
+}
 func (r *cursorRegistry) clear() []*sqlCursor {
 	return r.detach(func(*sqlCursor) bool { return true })
 }
@@ -198,6 +213,10 @@ func (r *cursorRegistry) rollback(mark uint64) []*sqlCursor {
 	})
 }
 func disposeSQLCursors(ctx context.Context, cursors []*sqlCursor, scope *StatementScope) error {
+	return cleanupSQLCursors(ctx, cursors, scope, false)
+}
+
+func cleanupSQLCursors(ctx context.Context, cursors []*sqlCursor, scope *StatementScope, producerFailure bool) error {
 	var failure error
 	for _, cursor := range cursors {
 		if scope != nil {
@@ -208,7 +227,13 @@ func disposeSQLCursors(ctx context.Context, cursors []*sqlCursor, scope *Stateme
 			}
 		}
 		alreadyFailed := cursor.Place == exec.CursorFailed
-		if err := cursor.dispose(ctx); failure == nil && !alreadyFailed {
+		var err error
+		if producerFailure {
+			err = cursor.failProducer(ctx)
+		} else {
+			err = cursor.dispose(ctx)
+		}
+		if failure == nil && !alreadyFailed {
 			failure = err
 		}
 	}

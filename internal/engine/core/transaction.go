@@ -733,15 +733,22 @@ func drainCursorCleanup(t *session.TransactionOwner, ctx context.Context, scope 
 	}
 	t.Mu.Lock()
 	x := ownerExtensionOf(t)
-	cursors, participants := x.cursorCleanup, x.foreign.TakeCleanup()
-	x.cursorCleanup = nil
+	cursors, failures, participants := x.cursorCleanup, x.cursorFailure, x.foreign.TakeCleanup()
+	x.cursorCleanup, x.cursorFailure = nil, nil
 	t.Mu.Unlock()
 	wire := scope != nil && (scope.protocolOrZero().command || scope.protocolOrZero().simple)
 	var err error
-	if wire && len(cursors) != 0 {
-		err = scope.protocolTerminalIO(func() error { return disposeSQLCursors(ctx, cursors, scope) })
+	cleanup := func() error {
+		failure := disposeSQLCursors(ctx, cursors, scope)
+		if producerErr := cleanupSQLCursors(ctx, failures, scope, true); failure == nil {
+			failure = producerErr
+		}
+		return failure
+	}
+	if wire && (len(cursors) != 0 || len(failures) != 0) {
+		err = scope.protocolTerminalIO(cleanup)
 	} else {
-		err = disposeSQLCursors(ctx, cursors, scope)
+		err = cleanup()
 	}
 	if failure := fdw.Rollback(ctx, participants); err == nil {
 		err = failure

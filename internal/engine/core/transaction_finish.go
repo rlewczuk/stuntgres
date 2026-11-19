@@ -377,7 +377,10 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 	statsTransactionStopped(t)
 	endedTicket := t.Abort()
 	syncCharacteristics(t)
-	ownerExtensionOf(t).detachCursors(PayloadOf(t.Session).Cursors.endTransaction(t.Ref))
+	x := ownerExtensionOf(t)
+	if len(x.cursorFailure) == 0 {
+		x.cursorFailure = PayloadOf(t.Session).Cursors.failTransaction(t.Ref)
+	}
 	return endedTicket
 }
 

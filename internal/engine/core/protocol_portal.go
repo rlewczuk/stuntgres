@@ -324,6 +324,12 @@ func (s *StatementScope) DescribeProtocolPortal(name string) (ProtocolPortalDesc
 	}
 	p := protocolPortalOf(PayloadOf(s.Op.Session).PreparedSQL.Binding(name))
 	if p == nil || p.Retired {
+		if c := PayloadOf(s.Op.Session).Cursors.Entries[name]; c != nil {
+			if s.Op.Session.TransactionState() == session.TxAborted {
+				return ProtocolPortalDescription{}, session.AbortedError()
+			}
+			return ProtocolPortalDescription{Columns: c.schema, HasRows: true}, nil
+		}
 		return ProtocolPortalDescription{}, missingProtocolPortal(name)
 	}
 	if session.ProtocolHasRows(p.Entry.Body, p.columns) && s.Op.Session.TransactionState() == session.TxAborted {
