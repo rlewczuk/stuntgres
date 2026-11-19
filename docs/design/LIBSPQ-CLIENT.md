@@ -1412,7 +1412,7 @@ it is not an error.
 encoding; row data and row count (5.3); error fields; message; error query.
 
 - `ErrorMessage()` is the stored message, `""` for results that are not errors or
-  notices. `ErrorField` returns the first field with that code.
+  notices. `ErrorField` returns the last field in arrival order with that code.
 - `VerboseErrorMessage(v, cv)`: for a result whose status is neither `FatalError` nor
   `NonfatalError`: `PGresult is not an error result\n`. Otherwise `FormatError` of the
   stored fields; a result without fields returns its stored message, or
@@ -1489,7 +1489,7 @@ Consequences, which are libpq's observable behavior and must be reproduced exact
 
 ### 8.1 Layout rules of `FormatError`
 
-Input: the fields in arrival order (the first field with a code counts), the query text
+Input: the fields in arrival order (the last field with a code counts), the query text
 kept for position display, the client encoding, whether the message is an error, the
 verbosity and the context visibility. Output, built in this order:
 
@@ -1523,11 +1523,12 @@ Given a text and a 1-based character position `pos`:
 1. `loc = pos - 1`. Split the text into characters: in UTF8, runes (an invalid byte is
    one character); in a single-byte encoding, bytes; in any other encoding,
    `pgencoding18.Length` bytes per character, at least 1 and at most the rest.
-2. Each character has a display width: 0 for Unicode combining marks (categories Mn
-   and Me) in UTF8, 2 for characters of the Han, Hangul, Hiragana and Katakana scripts
-   and for U+FF00 to U+FF60 and U+FFE0 to U+FFE6 in UTF8, otherwise 1. This is an
-   approximation of PostgreSQL's width table; exact parity outside these classes is
-   not required.
+2. Each character has an effective display width: 1 for Unicode combining marks
+   (categories Mn and Me) in UTF8, because libpq position rendering clamps
+   nonpositive widths to 1; 2 for characters of the Han, Hangul, Hiragana and
+   Katakana scripts and for U+FF00 to U+FF60 and U+FFE0 to U+FFE6 in UTF8;
+   otherwise 1. This approximates PostgreSQL's width table; exact parity outside
+   these classes is not required.
 3. Find the line that contains `loc`. Lines end at `\n` or `\r`; `\r\n` counts as one
    line end. The line number is 1 plus the number of line ends before `loc`. If `loc`
    is greater than the number of characters, display nothing.
