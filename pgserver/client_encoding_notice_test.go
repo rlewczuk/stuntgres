@@ -98,7 +98,7 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			}()
 			go func() {
 				if route == "function" {
-					done <- c.functionCommand(ctx, &pgsession.Input{Body: functionBody, Encoding: c.wire.text.Encoding(), Ctx: ctx})
+					done <- c.ps.FunctionCall(ctx, &pgsession.Input{Body: functionBody, Encoding: c.wire.text.Encoding(), Ctx: ctx})
 				} else if route == "extended" {
 					done <- c.extendedCommand(ctx, frontendMessage{tag: 'E', body: appendInt32(appendString(nil, "p"), 0)})
 				} else {

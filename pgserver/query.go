@@ -169,7 +169,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 				return e
 			}
 			if outputFailed {
-				err = c.rejectCommand(err)
+				err = c.ps.RejectCommand(err)
 			}
 		}
 		if err != nil {

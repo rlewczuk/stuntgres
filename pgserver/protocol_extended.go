@@ -3,24 +3,11 @@ package pgserver
 import (
 	"context"
 	"fmt"
-	"math"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/pgsession"
 )
 
-func (c *client) rejectProtocolCommand(ctx context.Context, err error) error {
-	op, _, e := c.session.AcquireCommand(ctx)
-	if e != nil {
-		return e
-	}
-	defer op.Done()
-	scope, e := c.db.engine.StartProtocolCommand(op, c.cycle)
-	if e != nil {
-		return op.CommandError(e)
-	}
-	return op.CommandError(scope.Finish(err))
-}
 func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (transportErr error) {
 	released := false
 	release := func() {
@@ -253,57 +240,4 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		return response()
 	}
 	return nil
-}
-func (c *client) functionCommand(ctx context.Context, input *pgsession.Input) error {
-	op, _, err := c.session.AcquireCommand(ctx)
-	if err != nil {
-		if e := c.ps.WriteSQLError(ctx, "", err); e != nil {
-			return e
-		}
-		return c.ps.ReadyBoundary()
-	}
-	defer op.Done()
-	scope, err := c.db.engine.StartStatement(op)
-	var field session.ProtocolField
-	var transportErr error
-	if err == nil {
-		field, err = scope.CallProtocolFunction(input)
-		if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
-			transportErr = socketErr
-			if err == nil {
-				err = socketErr
-			}
-		} else if err == nil {
-			err = logical
-		}
-		c.refreshEncoding()
-		err = scope.Finish(err)
-	}
-	err = op.CommandError(err)
-	if transportErr != nil {
-		return transportErr
-	}
-	for _, notice := range op.DetachNotices() {
-		if e := c.wire.notice(notice); e != nil {
-			return e
-		}
-	}
-	if c.ctx.Err() != nil {
-		return nil
-	}
-	if err != nil {
-		if e := c.ps.WriteSQLError(ctx, "", err); e != nil {
-			return e
-		}
-	} else {
-		body := appendInt32(nil, math.MaxUint32)
-		if !field.Null {
-			body = appendInt32(body[:0], uint32(len(field.Bytes)))
-			body = append(body, field.Bytes...)
-		}
-		if e := c.wire.send('V', body); e != nil {
-			return e
-		}
-	}
-	return c.ps.ReadyBoundary()
 }

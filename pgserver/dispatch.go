@@ -158,7 +158,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.capture.detail(m.tag, 0, "", session.ProtocolContext{Source: source})
 			c.releaseMessage(m)
 			if e != nil {
-				e = c.rejectCommand(e)
+				e = c.ps.RejectCommand(e)
 				err = c.ps.WriteSQLError(ctx, source, e)
 				if err == nil {
 					err = c.ps.ReadyBoundary()
@@ -201,7 +201,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			e := input.End()
 			c.releaseMessage(m)
 			if e != nil {
-				e = c.rejectProtocolCommand(ctx, e)
+				e = c.ps.RejectProtocolCommand(ctx, e)
 				err = c.ps.WriteSQLError(ctx, "", e)
 				c.protocolState = protocolRecovery
 			}
@@ -209,7 +209,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 				err = c.wire.flush()
 			}
 		case 'F':
-			err = c.functionCommand(ctx, &pgsession.Input{Body: m.body, Encoding: c.wire.text.Encoding(), Ctx: ctx})
+			err = c.ps.FunctionCall(ctx, &pgsession.Input{Body: m.body, Encoding: c.wire.text.Encoding(), Ctx: ctx})
 			c.releaseMessage(m)
 		case 'd', 'c', 'f':
 			c.releaseMessage(m)
@@ -234,18 +234,6 @@ func (c *client) dispatch() (reason session.EndReason) {
 			return
 		}
 	}
-}
-func (c *client) rejectCommand(err error) error {
-	op, _, e := c.session.AcquireCommand(c.ctx)
-	if e != nil {
-		return e
-	}
-	defer op.Done()
-	scope, e := c.db.engine.StartStatement(op)
-	if e != nil {
-		return op.CommandError(e)
-	}
-	return op.CommandError(scope.Finish(err))
 }
 func knownFrontendTag(tag byte) bool {
 	switch tag {
