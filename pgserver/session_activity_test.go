@@ -115,14 +115,14 @@ func TestSessionActivityWireTransport(t *testing.T) {
 	bind := appendString(appendString(nil, "portal"), "activity")
 	bind = append(bind, 0, 0, 0, 0, 0, 0)
 	for _, message := range []frontendMessage{{Tag: 'P', Body: parse}, {Tag: 'B', Body: bind}} {
-		if err := c.extendedCommand(c.ctx, message); err != nil {
+		if err := c.ps.Extended(c.ctx, message); err != nil {
 			t.Fatal(err)
 		}
 		readRows("", 0)
 	}
 	for range 2 {
 		execute := appendInt32(appendString(nil, "portal"), 1)
-		if err := c.extendedCommand(c.ctx, frontendMessage{Tag: 'E', Body: execute}); err != nil {
+		if err := c.ps.Extended(c.ctx, frontendMessage{Tag: 'E', Body: execute}); err != nil {
 			t.Fatal(err)
 		}
 		readRows(query, 1)

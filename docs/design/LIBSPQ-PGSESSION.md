@@ -364,7 +364,7 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except steps 07 and 11's owning design corrections in this document.
+  touched, except steps 07, 11 and 13's owning design corrections in this document.
   Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
@@ -1240,6 +1240,8 @@ Verify: gate; unit set; `make check RUN='^(TestReferenceServerQueries|TestRefere
 Files: `git mv pgserver/protocol_extended.go internal/pgsession/extended.go` (after
 step 09 the file holds only `extendedCommand`); `internal/pgsession/session.go`;
 `pgserver/server.go`, `dispatch.go`, the two notice tests, `session_activity_test.go`.
+Also edit `internal/pgsession/sqlerror_test.go`: its `sqlErrorObserver` must gain
+`Step` to continue implementing `Observer`; keep every existing assertion.
 
 `Observer` gains `Step(tag, target byte, name string, context session.ProtocolContext)`.
 `(*client).extendedCommand` becomes
@@ -1254,6 +1256,9 @@ step 09 the file holds only `extendedCommand`); `internal/pgsession/session.go`;
 | `c.cycle` | `s.cycle` |
 | `c.ps.WriteContextError(` | `s.WriteContextError(` |
 | `pgsession.Input{...}`, `pgsession.ProtocolError(` | `Input{...}`, `ProtocolError(` |
+| `c.wire.text.Encoding()` | `s.codec.Encoding()` |
+| `*pgsession.ProtocolCopy` | `*ProtocolCopy` |
+| `c.wire.flush()` | `s.transport.Flush()` |
 | `core.ProtocolStatement` etc. | unchanged |
 
 Add to `session.go`:
@@ -1274,7 +1279,7 @@ func (s *Session) SetRecovery(on bool) {
 pgserver:
 
 - add `func (c *client) Step(tag, target byte, name string, context session.ProtocolContext) { c.capture.detail(tag, target, name, context) }`;
-- in `run`: the check `c.protocolState == protocolRecovery && m.Tag != 'S'` becomes
+- in `dispatch`: the check `c.protocolState == protocolRecovery && m.Tag != 'S'` becomes
   `c.ps.Recovering() && m.Tag != 'S'`; in the `'P','B','D','E','C'` case
   `c.protocolState = protocolExtended` becomes `c.ps.SetRecovery(false)` and
   `c.extendedCommand(ctx, m)` becomes `c.ps.Extended(ctx, m)`; in the `'S'` case

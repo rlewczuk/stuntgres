@@ -1,39 +1,38 @@
-package pgserver
+package pgsession
 
 import (
 	"context"
 	"fmt"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/session"
-	"stuntgres/internal/pgsession"
 )
 
-func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (transportErr error) {
+func (s *Session) Extended(ctx context.Context, message Message) (transportErr error) {
 	released := false
 	release := func() {
 		if !released {
-			c.releaseMessage(message)
+			s.transport.Release(message)
 			released = true
 		}
 	}
 	defer release()
-	input := pgsession.Input{Body: message.Body, Encoding: c.wire.text.Encoding(), Ctx: ctx}
-	op, _, err := c.session.AcquireCommand(ctx)
+	input := Input{Body: message.Body, Encoding: s.codec.Encoding(), Ctx: ctx}
+	op, _, err := s.session.AcquireCommand(ctx)
 	if err != nil {
-		c.protocolState = protocolRecovery
-		return c.ps.WriteSQLError(ctx, "", err)
+		s.state = protocolRecovery
+		return s.WriteSQLError(ctx, "", err)
 	}
 	defer op.Done()
-	scope, err := c.db.engine.StartProtocolCommand(op, c.cycle)
+	scope, err := s.engine.StartProtocolCommand(op, s.cycle)
 	if err != nil {
-		c.protocolState = protocolRecovery
-		return c.ps.WriteSQLError(ctx, "", op.CommandError(err))
+		s.state = protocolRecovery
+		return s.WriteSQLError(ctx, "", op.CommandError(err))
 	}
 	var provenance session.ProtocolContext
 	var stepName string // statement or portal name, for query.log
 	var stepTarget byte // Describe/Close subtype, for query.log
 	var response func() error
-	var stream *pgsession.ProtocolCopy
+	var stream *ProtocolCopy
 	switch message.Tag {
 	case 'P':
 		var name, source string
@@ -50,7 +49,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		if err == nil {
 			// Count never controls a capacity until all its bytes are present.
 			if int(count) > len(input.Body)/4 {
-				err = pgsession.ProtocolError("insufficient data left in message")
+				err = ProtocolError("insufficient data left in message")
 			} else {
 				hints = make([]uint32, int(count))
 				for i := range hints {
@@ -63,7 +62,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		if err == nil {
 			_, err = scope.ParseProtocol(name, source, hints)
 		}
-		response = func() error { return c.wire.send('1', nil) }
+		response = func() error { return s.transport.Send('1', nil) }
 	case 'B':
 		var portal, statement string
 		portal, err = input.String()
@@ -74,7 +73,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 			provenance, err = scope.BindProtocolPortal(portal, statement, &input)
 		}
 		stepName = portal
-		response = func() error { return c.wire.send('2', nil) }
+		response = func() error { return s.transport.Send('2', nil) }
 	case 'D', 'C':
 		var subtype byte
 		var name string
@@ -97,7 +96,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 					statement, err = scope.DescribeProtocolStatement(name)
 					var description []byte
 					if err == nil && statement.HasRows {
-						description, err = c.ps.DescriptionBody(statement.Description.Results, nil)
+						description, err = s.DescriptionBody(statement.Description.Results, nil)
 					}
 					if err == nil {
 						response = func() error {
@@ -105,13 +104,13 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 							for _, oid := range statement.ParameterOIDs {
 								body = appendInt32(body, oid)
 							}
-							if e := c.wire.send('t', body); e != nil {
+							if e := s.transport.Send('t', body); e != nil {
 								return e
 							}
 							if !statement.HasRows {
-								return c.wire.send('n', nil)
+								return s.transport.Send('n', nil)
 							}
-							return c.wire.send('T', description)
+							return s.transport.Send('T', description)
 						}
 					}
 				}
@@ -124,14 +123,14 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 					portal, err = scope.DescribeProtocolPortal(name)
 					var description []byte
 					if err == nil && portal.HasRows {
-						description, err = c.ps.DescriptionBody(portal.Columns, portal.Formats)
+						description, err = s.DescriptionBody(portal.Columns, portal.Formats)
 					}
 					if err == nil {
 						response = func() error {
 							if !portal.HasRows {
-								return c.wire.send('n', nil)
+								return s.transport.Send('n', nil)
 							}
-							return c.wire.send('T', description)
+							return s.transport.Send('T', description)
 						}
 					}
 				}
@@ -140,11 +139,11 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				if message.Tag == 'C' {
 					command = "CLOSE"
 				}
-				err = pgsession.ProtocolError(fmt.Sprintf("invalid %s message subtype %d", command, subtype))
+				err = ProtocolError(fmt.Sprintf("invalid %s message subtype %d", command, subtype))
 			}
 		}
 		if message.Tag == 'C' {
-			response = func() error { return c.wire.send('3', nil) }
+			response = func() error { return s.transport.Send('3', nil) }
 		}
 	case 'E':
 		var name string
@@ -160,21 +159,21 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		if err == nil {
 			provenance = scope.ProtocolPortalContext(name)
 			release() // COPY must have both bounded reader buffers available.
-			stream = c.ps.Copy()
-			stream.Begin(op.Context())
-			defer stream.CloseCommand()
+			stream = &s.copyStream
+			stream.ctx = op.Context()
+			defer stream.closeCommand()
 			var body []byte
 			sink := func(fields []session.ProtocolField) error {
 				if e := op.Context().Err(); e != nil {
 					return e
 				}
-				if logical, socketErr := c.ps.WriteNotices(op); logical != nil {
+				if logical, socketErr := s.WriteNotices(op); logical != nil {
 					return logical
 				} else if socketErr != nil {
 					transportErr = socketErr
 					return socketErr
 				}
-				logicalErr, socketErr := c.ps.WriteFields(fields, &body)
+				logicalErr, socketErr := s.WriteFields(fields, &body)
 				if socketErr != nil {
 					transportErr = socketErr
 				}
@@ -184,27 +183,29 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				return socketErr
 			}
 			var execution core.ProtocolExecution
-			execution, err = scope.ExecuteProtocolPortal(name, uint32(max(limit, 0)), sink, stream, stream, c.ps.CopyHooks())
+			execution, err = scope.ExecuteProtocolPortal(name, uint32(max(limit, 0)), sink, stream, stream, s.copyHooks)
 			response = func() error {
-				if e := stream.Complete(); e != nil {
+				if e := stream.complete(); e != nil {
 					return e
 				}
 				if execution.Empty {
-					return c.wire.send('I', nil)
+					return s.transport.Send('I', nil)
 				}
 				if execution.Suspended {
-					return c.wire.send('s', nil)
+					return s.transport.Send('s', nil)
 				}
-				body, err := c.wire.text.AppendText(ctx, nil, execution.CommandTag)
+				body, err := s.codec.AppendText(ctx, nil, execution.CommandTag)
 				if err != nil {
 					return err
 				}
-				return c.wire.send('C', body)
+				return s.transport.Send('C', body)
 			}
 		}
 	}
-	c.capture.detail(message.Tag, stepTarget, stepName, provenance)
-	if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
+	if s.observer != nil {
+		s.observer.Step(message.Tag, stepTarget, stepName, provenance)
+	}
+	if logical, socketErr := s.WriteActiveNotices(scope); socketErr != nil {
 		transportErr = socketErr
 		if err == nil {
 			err = socketErr
@@ -212,30 +213,30 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 	} else if err == nil {
 		err = logical
 	}
-	c.refreshEncoding()
+	s.RefreshEncoding()
 	err = op.CommandError(scope.Finish(err))
-	if stream != nil && stream.TransportErr() != nil {
-		return stream.TransportErr()
+	if stream != nil && stream.transportErr != nil {
+		return stream.transportErr
 	}
 	if transportErr != nil {
 		return transportErr
 	}
-	if c.ctx.Err() != nil {
+	if s.ctx.Err() != nil {
 		return nil
 	}
 	for _, notice := range op.DetachNotices() {
-		if e := c.wire.notice(notice); e != nil {
+		if e := s.notice(notice); e != nil {
 			return e
 		}
 	}
 	if err != nil {
-		c.protocolState = protocolRecovery
-		if e := c.ps.WriteContextError(ctx, provenance, err); e != nil {
+		s.state = protocolRecovery
+		if e := s.WriteContextError(ctx, provenance, err); e != nil {
 			return e
 		}
-		return c.wire.flush()
+		return s.transport.Flush()
 	}
-	c.protocolState = protocolExtended
+	s.state = protocolExtended
 	if response != nil {
 		return response()
 	}

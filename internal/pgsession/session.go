@@ -39,6 +39,11 @@ type Transport interface {
 // Observer receives the hooks pgserver needs for error.log, query.log and
 // reference forwarding. A nil Observer disables all of them.
 type Observer interface {
+	// Step reports the decoded statement or portal name, Describe/Close
+	// target and SQL context of the message being dispatched. It may run
+	// while the statement admission is held: it must not block or enter the
+	// engine.
+	Step(tag, target byte, name string, context session.ProtocolContext)
 	// SelectSQLError selects a published read failure after cause normalization.
 	// It must not join a live reader, perform socket I/O or reenter Session.
 	// The physical owner may consult EndRequested-gated native Check authority.
@@ -97,6 +102,17 @@ func (s *Session) Codec() *TextCodec { return &s.codec }
 func (s *Session) RefreshEncoding() {
 	if s.session != nil {
 		s.codec.Set(s.session.Settings.ClientEncoding())
+	}
+}
+
+func (s *Session) Recovering() bool { return s.state == protocolRecovery }
+
+// SetRecovery is a temporary export, removed in step 16.
+func (s *Session) SetRecovery(on bool) {
+	if on {
+		s.state = protocolRecovery
+	} else {
+		s.state = protocolNormal
 	}
 }
 

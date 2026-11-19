@@ -65,7 +65,6 @@ type client struct {
 	cycle          *session.ProtocolCycle
 	messages       <-chan frontendMessage
 	sessionEnded   <-chan error
-	protocolState  protocolState
 	commandCancel  context.CancelCauseFunc // server.mu
 	terminalWake   sync.Once               // Socket deadline only; the serial writer owns all bytes.
 	readDone       chan struct{}
@@ -82,6 +81,10 @@ func (c *client) Flush() error                       { return c.wire.flush() }
 func (c *client) Messages() <-chan pgsession.Message { return c.messages }
 func (c *client) Release(m pgsession.Message)        { c.releaseMessage(m) }
 func (c *client) Ended() <-chan error                { return c.sessionEnded }
+
+func (c *client) Step(tag, target byte, name string, context session.ProtocolContext) {
+	c.capture.detail(tag, target, name, context)
+}
 
 func (c *client) CopyInput(m pgsession.Message) {
 	c.capture.copyInput(m)

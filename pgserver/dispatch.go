@@ -8,16 +8,6 @@ import (
 	"stuntgres/internal/pgsession"
 )
 
-type protocolState uint8
-
-const (
-	protocolNormal protocolState = iota
-	protocolExtended
-	protocolCopyIn
-	protocolCopyOut
-	protocolRecovery
-)
-
 func (s *server) serve() error {
 	for {
 		socket, err := s.listener.Accept()
@@ -142,7 +132,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			}
 			c.capture.begin(m.Tag)
 		}
-		if c.protocolState == protocolRecovery && m.Tag != 'S' {
+		if c.ps.Recovering() && m.Tag != 'S' {
 			c.releaseMessage(m)
 			continue
 		}
@@ -167,10 +157,10 @@ func (c *client) dispatch() (reason session.EndReason) {
 				err = c.ps.SimpleQuery(ctx, source)
 			}
 		case 'P', 'B', 'D', 'E', 'C':
-			c.protocolState = protocolExtended
-			err = c.extendedCommand(ctx, m)
+			c.ps.SetRecovery(false)
+			err = c.ps.Extended(ctx, m)
 		case 'S':
-			c.protocolState = protocolNormal
+			c.ps.SetRecovery(false)
 			input := pgsession.Input{Body: m.Body}
 			e := input.End()
 			op, _, admitErr := c.session.AcquireCommand(ctx)
@@ -203,7 +193,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			if e != nil {
 				e = c.ps.RejectProtocolCommand(ctx, e)
 				err = c.ps.WriteSQLError(ctx, "", e)
-				c.protocolState = protocolRecovery
+				c.ps.SetRecovery(true)
 			}
 			if err == nil {
 				err = c.wire.flush()
