@@ -33,7 +33,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 	var stepName string // statement or portal name, for query.log
 	var stepTarget byte // Describe/Close subtype, for query.log
 	var response func() error
-	var stream *protocolCopy
+	var stream *pgsession.ProtocolCopy
 	switch message.Tag {
 	case 'P':
 		var name, source string
@@ -160,9 +160,9 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		if err == nil {
 			provenance = scope.ProtocolPortalContext(name)
 			release() // COPY must have both bounded reader buffers available.
-			stream = &c.copyStream
-			stream.ctx = op.Context()
-			defer stream.closeCommand()
+			stream = c.ps.Copy()
+			stream.Begin(op.Context())
+			defer stream.CloseCommand()
 			var body []byte
 			sink := func(fields []session.ProtocolField) error {
 				if e := op.Context().Err(); e != nil {
@@ -184,9 +184,9 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				return socketErr
 			}
 			var execution core.ProtocolExecution
-			execution, err = scope.ExecuteProtocolPortal(name, uint32(max(limit, 0)), sink, stream, stream, c.copyHooks)
+			execution, err = scope.ExecuteProtocolPortal(name, uint32(max(limit, 0)), sink, stream, stream, c.ps.CopyHooks())
 			response = func() error {
-				if e := stream.complete(); e != nil {
+				if e := stream.Complete(); e != nil {
 					return e
 				}
 				if execution.Empty {
@@ -214,8 +214,8 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 	}
 	c.refreshEncoding()
 	err = op.CommandError(scope.Finish(err))
-	if stream != nil && stream.transportErr != nil {
-		return stream.transportErr
+	if stream != nil && stream.TransportErr() != nil {
+		return stream.TransportErr()
 	}
 	if transportErr != nil {
 		return transportErr

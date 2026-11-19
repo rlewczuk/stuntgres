@@ -31,6 +31,9 @@ type Transport interface {
 	Flush() error
 	// BeginFatal bounds the terminal write. Any error ends the connection.
 	BeginFatal() error
+	Messages() <-chan Message
+	Release(m Message)
+	Ended() <-chan error
 }
 
 // Observer receives the hooks pgserver needs for error.log, query.log and
@@ -45,6 +48,9 @@ type Observer interface {
 	// BeforeReady runs at each ready boundary before notifications,
 	// ParameterStatus and ReadyForQuery are produced.
 	BeforeReady(ctx context.Context)
+	// CopyInput observes each COPY frame synchronously before interpretation.
+	// Body is borrowed and valid only during the call.
+	CopyInput(m Message)
 }
 
 type Config struct {
@@ -68,12 +74,18 @@ type Session struct {
 	fatalAttempted bool
 	fatalSent      bool
 	lastSettings   map[string]string
+	state          protocolState
+	copyStream     ProtocolCopy
+	copyHooks      core.CopyProtocolHooks
+	copyDrain      [8192]byte
 }
 
 func New(cfg Config) *Session {
 	s := &Session{engine: core.EngineOf(cfg.Session), session: cfg.Session, cycle: cfg.Session.NewProtocolCycle(),
 		ctx: cfg.Context, transport: cfg.Transport, observer: cfg.Observer, lastSettings: make(map[string]string)}
 	s.RefreshEncoding()
+	s.copyStream.session = s
+	s.copyHooks = core.CopyProtocolHooks{Start: s.copyStream.start, FinishInput: s.copyStream.finishInput, Notices: s.copyStream.notices}
 	return s
 }
 
@@ -87,3 +99,13 @@ func (s *Session) RefreshEncoding() {
 		s.codec.Set(s.session.Settings.ClientEncoding())
 	}
 }
+
+type protocolState uint8
+
+const (
+	protocolNormal protocolState = iota
+	protocolExtended
+	protocolCopyIn
+	protocolCopyOut
+	protocolRecovery
+)

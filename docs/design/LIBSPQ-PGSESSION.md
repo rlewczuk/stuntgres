@@ -364,8 +364,8 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except step 07's owning design correction in this document. Nothing
-  under `internal/engine` changes.
+  touched, except steps 07 and 11's owning design corrections in this document.
+  Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
   name; the lists below were complete at commit `c698641e5f`.
@@ -1087,12 +1087,18 @@ The step is mechanical but large, and production code and its tests must move in
 commit because the tests build `protocolCopy` literals.
 
 Files: `git mv pgserver/protocol_copy.go internal/pgsession/copy.go`; new
-`internal/pgsession/copy_test.go`; `internal/pgsession/session.go`;
+`internal/pgsession/copy_test.go`; `internal/pgsession/session.go`,
+`internal/pgsession/sqlerror_test.go`;
 `pgserver/server.go`, `query.go`, `protocol_extended.go`, `protocol_test.go`,
 `client_encoding_notice_test.go`, `client_encoding_notice_stream_test.go`.
 
 Interfaces grow: `Transport` gains `Messages() <-chan Message`, `Release(m Message)`,
 `Ended() <-chan error`; `Observer` gains `CopyInput(m Message)`.
+
+The existing `sqlErrorObserver` fixture in `sqlerror_test.go` implements `Observer`
+for SQL-error tests. Add `func (*sqlErrorObserver) CopyInput(Message) {}` there
+when widening the interface; retain every existing assertion. The original Step 11
+file list omitted this required fixture migration.
 
 `Session` gains `state protocolState`, `copyStream ProtocolCopy`,
 `copyHooks core.CopyProtocolHooks`, `copyDrain [8192]byte`. Copy the type

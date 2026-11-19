@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
@@ -67,9 +66,6 @@ type client struct {
 	messages       <-chan frontendMessage
 	sessionEnded   <-chan error
 	protocolState  protocolState
-	copyStream     protocolCopy           // Serial dispatcher only; never retained by engine.
-	copyHooks      core.CopyProtocolHooks // Bound methods cached once per physical connection.
-	copyDrain      [8192]byte
 	commandCancel  context.CancelCauseFunc // server.mu
 	terminalWake   sync.Once               // Socket deadline only; the serial writer owns all bytes.
 	readDone       chan struct{}
@@ -81,8 +77,18 @@ type client struct {
 	reference      *referenceForwarder // Set before register; nil unless the database has a reference.
 }
 
-func (c *client) Send(tag byte, body []byte) error { return c.wire.send(tag, body) }
-func (c *client) Flush() error                     { return c.wire.flush() }
+func (c *client) Send(tag byte, body []byte) error   { return c.wire.send(tag, body) }
+func (c *client) Flush() error                       { return c.wire.flush() }
+func (c *client) Messages() <-chan pgsession.Message { return c.messages }
+func (c *client) Release(m pgsession.Message)        { c.releaseMessage(m) }
+func (c *client) Ended() <-chan error                { return c.sessionEnded }
+
+func (c *client) CopyInput(m pgsession.Message) {
+	c.capture.copyInput(m)
+	if c.reference != nil {
+		c.reference.forward(m)
+	}
+}
 
 func (c *client) BeginFatal() error {
 	if c.socket == nil {
@@ -136,8 +142,6 @@ func (s *server) newClient(socket net.Conn) (*client, error) {
 	s.nextID++
 	ctx, cancel := context.WithCancel(s.ctx)
 	c := &client{server: s, socket: socket, wire: newWire(socket), ctx: ctx, cancel: cancel, id: s.nextID, key: secret, keyLength: 4}
-	c.copyStream.client = c
-	c.copyHooks = core.CopyProtocolHooks{Start: c.copyStream.start, FinishInput: c.copyStream.finishInput, Notices: c.copyStream.notices}
 	s.clients[c] = struct{}{}
 	s.workers.Add(1)
 	return c, nil

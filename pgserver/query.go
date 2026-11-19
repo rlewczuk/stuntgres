@@ -52,9 +52,9 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		batch = err == nil
 	}
 	var buffer []byte
-	stream := &c.copyStream
-	stream.ctx = op.Context()
-	defer stream.closeCommand()
+	stream := c.ps.Copy()
+	stream.Begin(op.Context())
+	defer stream.CloseCommand()
 	for i, statement := range statements {
 		if err != nil {
 			break
@@ -106,8 +106,8 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			}
 			return socketErr
 		}
-		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, c.copyHooks)
-		stream.release()
+		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, c.ps.CopyHooks())
+		stream.ReleaseFrame()
 		if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
 			transportErr = socketErr
 			if err == nil {
@@ -121,8 +121,8 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		if !batch {
 			finished = true
 		}
-		if stream.transportErr != nil {
-			return stream.transportErr
+		if stream.TransportErr() != nil {
+			return stream.TransportErr()
 		}
 		if transportErr != nil {
 			return transportErr
@@ -146,7 +146,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 				outputFailed = true
 				return nil
 			}
-			if e := stream.complete(); e != nil {
+			if e := stream.Complete(); e != nil {
 				return e
 			}
 			body, encodeErr := c.wire.text.AppendText(ctx, buffer[:0], result.CommandTag)

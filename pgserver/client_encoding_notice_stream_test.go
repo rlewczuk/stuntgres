@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"stuntgres/internal/engine"
-	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/pgsession"
 )
@@ -30,8 +29,6 @@ func TestClientEncodingNoticeStreaming(t *testing.T) {
 			logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(io.Discard, false)}
 			c := &client{server: &server{logs: logs}, db: &database{engine: e}, session: s, ctx: ctx, cycle: s.NewProtocolCycle(), wire: newWire(framingInput(nil)), freeBuffers: make(chan []byte, 4)}
 			c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
-			c.copyStream.client = c
-			c.copyHooks = core.CopyProtocolHooks{Start: c.copyStream.start, FinishInput: c.copyStream.finishInput, Notices: c.copyStream.notices}
 			c.refreshEncoding()
 			source := "DO $$ BEGIN INSERT INTO ce_notice_stream VALUES(1); RAISE NOTICE USING MESSAGE='" + strings.Repeat("é", 1<<16) + "'; PERFORM pg_sleep(600); END $$"
 			if route == "extended" {

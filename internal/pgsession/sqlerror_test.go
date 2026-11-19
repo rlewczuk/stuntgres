@@ -33,6 +33,7 @@ func (o *sqlErrorObserver) SQLError(ctx context.Context, source session.Protocol
 }
 
 func (*sqlErrorObserver) BeforeReady(context.Context) {}
+func (*sqlErrorObserver) CopyInput(Message)           {}
 
 func TestPGSessionSQLErrorCancellation(t *testing.T) {
 	original := *session.UserCancelCause
