@@ -124,7 +124,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.releaseMessage(m)
 			continue
 		}
-		if m.tag == 'X' {
+		if m.Tag == 'X' {
 			c.session.ReserveDisconnectCause(session.DisconnectNormal)
 			if c.reference != nil {
 				c.reference.forward(m)
@@ -133,29 +133,29 @@ func (c *client) dispatch() (reason session.EndReason) {
 			reason = session.CleanClose
 			return
 		}
-		if m.tag != 'd' && m.tag != 'c' && m.tag != 'f' {
+		if m.Tag != 'd' && m.Tag != 'c' && m.Tag != 'f' {
 			if c.reference != nil {
 				if c.capture != nil && !c.capture.open {
 					c.emitQuery() // reference output received while idle
 				}
 				c.reference.forward(m)
 			}
-			c.capture.begin(m.tag)
+			c.capture.begin(m.Tag)
 		}
-		if c.protocolState == protocolRecovery && m.tag != 'S' {
+		if c.protocolState == protocolRecovery && m.Tag != 'S' {
 			c.releaseMessage(m)
 			continue
 		}
 		ctx, done := c.beginCommand()
 		c.refreshEncoding()
-		switch m.tag {
+		switch m.Tag {
 		case 'Q':
-			input := pgsession.Input{Body: m.body, Encoding: c.wire.text.Encoding(), Ctx: ctx}
+			input := pgsession.Input{Body: m.Body, Encoding: c.wire.text.Encoding(), Ctx: ctx}
 			source, e := input.String()
 			if e == nil {
 				e = input.End()
 			}
-			c.capture.detail(m.tag, 0, "", session.ProtocolContext{Source: source})
+			c.capture.detail(m.Tag, 0, "", session.ProtocolContext{Source: source})
 			c.releaseMessage(m)
 			if e != nil {
 				e = c.ps.RejectCommand(e)
@@ -171,7 +171,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			err = c.extendedCommand(ctx, m)
 		case 'S':
 			c.protocolState = protocolNormal
-			input := pgsession.Input{Body: m.body}
+			input := pgsession.Input{Body: m.Body}
 			e := input.End()
 			op, _, admitErr := c.session.AcquireCommand(ctx)
 			if admitErr != nil {
@@ -197,7 +197,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 				err = c.ps.ReadyBoundary()
 			}
 		case 'H':
-			input := pgsession.Input{Body: m.body}
+			input := pgsession.Input{Body: m.Body}
 			e := input.End()
 			c.releaseMessage(m)
 			if e != nil {
@@ -209,7 +209,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 				err = c.wire.flush()
 			}
 		case 'F':
-			err = c.ps.FunctionCall(ctx, &pgsession.Input{Body: m.body, Encoding: c.wire.text.Encoding(), Ctx: ctx})
+			err = c.ps.FunctionCall(ctx, &pgsession.Input{Body: m.Body, Encoding: c.wire.text.Encoding(), Ctx: ctx})
 			c.releaseMessage(m)
 		case 'd', 'c', 'f':
 			c.releaseMessage(m)

@@ -117,8 +117,8 @@ func (p *protocolCopy) Read(dst []byte) (int, error) {
 			// consume that pending cause; this adapter never examines row bytes.
 			operationDone = nil
 		}
-		if p.borrowed && p.offset < len(p.current.body) {
-			n := copy(dst, p.current.body[p.offset:])
+		if p.borrowed && p.offset < len(p.current.Body) {
+			n := copy(dst, p.current.Body[p.offset:])
 			p.offset += n
 			return n, nil
 		}
@@ -147,7 +147,7 @@ func (p *protocolCopy) Read(dst []byte) (int, error) {
 		if p.client.reference != nil {
 			p.client.reference.forward(m)
 		}
-		switch m.tag {
+		switch m.Tag {
 		case 'd':
 			continue
 		case 'c':
@@ -155,7 +155,7 @@ func (p *protocolCopy) Read(dst []byte) (int, error) {
 			p.release()
 			return 0, io.EOF
 		case 'f':
-			input := pgsession.Input{Body: m.body, Encoding: p.client.session.Settings.ClientEncoding(), Ctx: p.ctx}
+			input := pgsession.Input{Body: m.Body, Encoding: p.client.session.Settings.ClientEncoding(), Ctx: p.ctx}
 			message, err := input.String()
 			if err == nil {
 				err = input.End()
@@ -170,7 +170,7 @@ func (p *protocolCopy) Read(dst []byte) (int, error) {
 			continue
 		default:
 			p.release()
-			return 0, pgsession.ProtocolError(fmt.Sprintf("unexpected message type 0x%02X during COPY from stdin", m.tag))
+			return 0, pgsession.ProtocolError(fmt.Sprintf("unexpected message type 0x%02X during COPY from stdin", m.Tag))
 		}
 	}
 }

@@ -113,21 +113,21 @@ func TestServerFraming(t *testing.T) {
 		buffer := make([]byte, 0, 16)
 		original := buffer[:cap(buffer)]
 		message, err := w.readMessage(buffer)
-		if err != nil || message.tag != 'Q' || !bytes.Equal(message.body, []byte{'x', 'y', 0}) {
+		if err != nil || message.Tag != 'Q' || !bytes.Equal(message.Body, []byte{'x', 'y', 0}) {
 			t.Fatalf("message = %#v, %v", message, err)
 		}
-		if &message.body[0] != &original[0] {
+		if &message.Body[0] != &original[0] {
 			t.Fatal("reader allocated despite sufficient buffer capacity")
 		}
-		message, err = w.readMessage(message.body)
-		if err != nil || message.tag != 'S' || len(message.body) != 0 || cap(message.body) != cap(buffer) {
+		message, err = w.readMessage(message.Body)
+		if err != nil || message.Tag != 'S' || len(message.Body) != 0 || cap(message.Body) != cap(buffer) {
 			t.Fatalf("empty message = %#v, %v", message, err)
 		}
-		message, err = w.readMessage(message.body)
-		if err != nil || &message.body[0] != &original[0] || !bytes.Equal(message.body, []byte{'z', 0}) {
+		message, err = w.readMessage(message.Body)
+		if err != nil || &message.Body[0] != &original[0] || !bytes.Equal(message.Body, []byte{'z', 0}) {
 			t.Fatalf("reused message = %#v, %v", message, err)
 		}
-		if _, err = w.readMessage(message.body); !errors.Is(err, io.EOF) {
+		if _, err = w.readMessage(message.Body); !errors.Is(err, io.EOF) {
 			t.Fatalf("end of stream = %v", err)
 		}
 	})
@@ -182,7 +182,7 @@ func TestServerFraming(t *testing.T) {
 			} else {
 				var message frontendMessage
 				message, err = w.readMessage(nil)
-				got = message.body
+				got = message.Body
 			}
 			if err != nil || !bytes.Equal(got, body) {
 				t.Fatalf("maximum %d frame: len=%d, err=%v", tc.max, len(got), err)
@@ -303,12 +303,12 @@ func TestServerFraming(t *testing.T) {
 				t.Fatalf("diagnostic frame = %v", encoded)
 			}
 			size := int(binary.BigEndian.Uint32(encoded[1:5])) - 4
-			message := frontendMessage{tag: encoded[0], body: encoded[5 : 5+size]}
+			message := frontendMessage{Tag: encoded[0], Body: encoded[5 : 5+size]}
 			encoded = encoded[5+size:]
 			if i == 2 {
 				want['S'], want['V'] = "FATAL", "FATAL"
 			}
-			if got := framingFields(t, message.body); !reflect.DeepEqual(got, want) {
+			if got := framingFields(t, message.Body); !reflect.DeepEqual(got, want) {
 				t.Fatalf("diagnostic fields = %#v, want %#v", got, want)
 			}
 		}

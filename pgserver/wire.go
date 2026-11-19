@@ -18,10 +18,7 @@ const (
 	maxSmallMessageLength = 10000
 )
 
-type frontendMessage struct {
-	tag  byte
-	body []byte
-}
+type frontendMessage = pgsession.Message
 
 // wireCodec has one reader and one serial writer. It never owns engine leases;
 // callers must release them before writing results to the socket.
@@ -115,7 +112,7 @@ func (w *wireCodec) readMessage(buffer []byte) (frontendMessage, error) {
 	if err != nil {
 		return frontendMessage{}, err
 	}
-	return frontendMessage{tag: tag, body: buffer}, nil
+	return frontendMessage{Tag: tag, Body: buffer}, nil
 }
 
 func (w *wireCodec) send(tag byte, body []byte) error {

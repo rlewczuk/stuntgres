@@ -105,8 +105,8 @@ func TestServerProtocolFraming(t *testing.T) {
 		for range 2 {
 			p.ctx = context.Background()
 			messages := make(chan frontendMessage, 2)
-			messages <- frontendMessage{tag: 'd', body: []byte("next")}
-			messages <- frontendMessage{tag: 'c'}
+			messages <- frontendMessage{Tag: 'd', Body: []byte("next")}
+			messages <- frontendMessage{Tag: 'c'}
 			c.messages = messages
 			c.freeBuffers = make(chan []byte, 2)
 			if err := c.copyHooks.Start(core.CopyProtocolMetadata{From: true, Format: 1, ColumnFormats: []int16{1}}); err != nil {
@@ -124,7 +124,7 @@ func TestServerProtocolFraming(t *testing.T) {
 				t.Fatal(err)
 			}
 			p.closeCommand()
-			if p.ctx != nil || p.borrowed || p.current.body != nil {
+			if p.ctx != nil || p.borrowed || p.current.Body != nil {
 				t.Fatal("completed stream retained operation/frame")
 			}
 			want = append(want, framingPacket('G', 9, []byte{1, 0, 1, 0, 1})...)
@@ -138,7 +138,7 @@ func TestServerProtocolFraming(t *testing.T) {
 		// Error cleanup must relinquish an only partially consumed frame.
 		p.ctx = context.Background()
 		messages := make(chan frontendMessage, 1)
-		messages <- frontendMessage{tag: 'd', body: []byte("tail")}
+		messages <- frontendMessage{Tag: 'd', Body: []byte("tail")}
 		c.messages = messages
 		c.freeBuffers = make(chan []byte, 2)
 		if err := c.copyHooks.Start(core.CopyProtocolMetadata{From: true}); err != nil {
@@ -150,7 +150,7 @@ func TestServerProtocolFraming(t *testing.T) {
 		}
 		p.closeCommand()
 		p.closeCommand()
-		if p.ctx != nil || p.borrowed || p.current.body != nil {
+		if p.ctx != nil || p.borrowed || p.current.Body != nil {
 			t.Fatal("error cleanup pinned a borrowed frame")
 		}
 		select {
@@ -256,7 +256,7 @@ func TestServerProtocolCancellation(t *testing.T) {
 				cancel(tc.cause)
 				messages := make(chan frontendMessage, 2)
 				for _, body := range tc.packets {
-					messages <- frontendMessage{tag: 'd', body: body}
+					messages <- frontendMessage{Tag: 'd', Body: body}
 				}
 				close(messages)
 				c := &client{ctx: context.Background(), messages: messages, freeBuffers: make(chan []byte, 2)}
@@ -290,7 +290,7 @@ func TestServerProtocolCancellation(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(physical)
 		cancel(session.UserCancelCause)
 		messages := make(chan frontendMessage, 1)
-		messages <- frontendMessage{tag: 'd', body: []byte("1\n")}
+		messages <- frontendMessage{Tag: 'd', Body: []byte("1\n")}
 		c := &client{ctx: physical, messages: messages, freeBuffers: make(chan []byte, 2)}
 		p := protocolCopy{client: c, ctx: ctx}
 		defer p.release()
@@ -332,7 +332,7 @@ func TestServerProtocolCancellation(t *testing.T) {
 		})
 		// Receiving and releasing Flush establishes actual frame-read progress.
 		select {
-		case messages <- frontendMessage{tag: 'H'}:
+		case messages <- frontendMessage{Tag: 'H'}:
 		case <-time.After(testLiveness):
 			t.Fatal("COPY reader did not receive Flush")
 		}
@@ -343,7 +343,7 @@ func TestServerProtocolCancellation(t *testing.T) {
 		}
 		cancel(session.UserCancelCause)
 		select {
-		case messages <- frontendMessage{tag: 'd', body: []byte("1\n")}:
+		case messages <- frontendMessage{Tag: 'd', Body: []byte("1\n")}:
 		case out := <-result:
 			t.Fatalf("logical cancel ended physical frame read: %+v", out)
 		case <-time.After(testLiveness):
@@ -385,7 +385,7 @@ func TestServerProtocolCancellation(t *testing.T) {
 			}
 		})
 		select {
-		case messages <- frontendMessage{tag: 'H'}:
+		case messages <- frontendMessage{Tag: 'H'}:
 		case <-time.After(testLiveness):
 			t.Fatal("COPY reader did not receive Flush")
 		}

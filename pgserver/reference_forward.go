@@ -88,14 +88,14 @@ func (f *referenceForwarder) forward(m frontendMessage) {
 	if !f.open {
 		f.open, f.copyStarts, f.copyEnds, f.simple = true, 0, 0, false
 	}
-	if m.tag == 'c' || m.tag == 'f' {
+	if m.Tag == 'c' || m.Tag == 'f' {
 		f.copyEnds++
 	}
 	f.mu.Unlock()
-	if m.tag == 'Q' {
+	if m.Tag == 'Q' {
 		f.simple = true
 	}
-	f.write(m.tag, m.body, flushesReference(m.tag))
+	f.write(m.Tag, m.Body, flushesReference(m.Tag))
 }
 
 func (f *referenceForwarder) write(tag byte, body []byte, flush bool) {

@@ -88,16 +88,16 @@ func (q *queryCapture) copyInput(m frontendMessage) {
 	if q == nil {
 		return
 	}
-	q.add(m.tag)
+	q.add(m.Tag)
 	step := &q.steps[len(q.steps)-1]
-	if len(m.body) != 0 {
-		step.Data = base64.StdEncoding.EncodeToString(m.body)
+	if len(m.Body) != 0 {
+		step.Data = base64.StdEncoding.EncodeToString(m.Body)
 	}
-	switch m.tag {
+	switch m.Tag {
 	case 'd':
-		step.Decoded = map[string]any{"data": readableValue(m.body, false)}
+		step.Decoded = map[string]any{"data": readableValue(m.Body, false)}
 	case 'f':
-		step.Decoded = map[string]any{"message": readableValue(trimCString(m.body), false)}
+		step.Decoded = map[string]any{"message": readableValue(trimCString(m.Body), false)}
 	}
 }
 

@@ -212,7 +212,7 @@ func (c *client) startReader() <-chan frontendMessage {
 				c.cancel()
 				return
 			}
-			if message.tag == 'X' {
+			if message.Tag == 'X' {
 				c.session.ReserveDisconnectCause(session.DisconnectNormal)
 			}
 			select {
@@ -220,7 +220,7 @@ func (c *client) startReader() <-chan frontendMessage {
 			case <-c.ctx.Done():
 				return
 			}
-			if message.tag == 'X' {
+			if message.Tag == 'X' {
 				return
 			}
 		}
@@ -229,7 +229,7 @@ func (c *client) startReader() <-chan frontendMessage {
 }
 func (c *client) releaseMessage(message frontendMessage) {
 	select {
-	case c.freeBuffers <- message.body:
+	case c.freeBuffers <- message.Body:
 	case <-c.ctx.Done():
 	}
 }

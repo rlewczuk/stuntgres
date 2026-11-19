@@ -123,14 +123,14 @@ func (c *client) startup() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if message.tag != 'p' {
+	if message.Tag != 'p' {
 		return false, startupError("08P01", "expected password response")
 	}
-	password, err := pgsession.ConsumeString(&message.body)
+	password, err := pgsession.ConsumeString(&message.Body)
 	if err != nil {
 		return false, err
 	}
-	if len(message.body) != 0 {
+	if len(message.Body) != 0 {
 		return false, startupError("08P01", "trailing bytes in password response")
 	}
 	a, exists := c.server.users[c.user]

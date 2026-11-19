@@ -68,12 +68,12 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			if route == "extended" {
 				body := appendString(appendString(nil, "s"), prefix+strings.Repeat("\xe9", 1<<18)+suffix)
 				body = appendInt16(body, 0)
-				if err := c.extendedCommand(ctx, frontendMessage{tag: 'P', body: body}); err != nil {
+				if err := c.extendedCommand(ctx, frontendMessage{Tag: 'P', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 				body = appendString(appendString(nil, "p"), "s")
 				body = append(body, make([]byte, 6)...)
-				if err := c.extendedCommand(ctx, frontendMessage{tag: 'B', body: body}); err != nil {
+				if err := c.extendedCommand(ctx, frontendMessage{Tag: 'B', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -100,7 +100,7 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 				if route == "function" {
 					done <- c.ps.FunctionCall(ctx, &pgsession.Input{Body: functionBody, Encoding: c.wire.text.Encoding(), Ctx: ctx})
 				} else if route == "extended" {
-					done <- c.extendedCommand(ctx, frontendMessage{tag: 'E', body: appendInt32(appendString(nil, "p"), 0)})
+					done <- c.extendedCommand(ctx, frontendMessage{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
 				} else {
 					done <- c.executeSimple(ctx, source)
 				}

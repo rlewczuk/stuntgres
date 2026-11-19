@@ -114,7 +114,7 @@ func TestSessionActivityWireTransport(t *testing.T) {
 	parse = append(parse, 0, 0)
 	bind := appendString(appendString(nil, "portal"), "activity")
 	bind = append(bind, 0, 0, 0, 0, 0, 0)
-	for _, message := range []frontendMessage{{tag: 'P', body: parse}, {tag: 'B', body: bind}} {
+	for _, message := range []frontendMessage{{Tag: 'P', Body: parse}, {Tag: 'B', Body: bind}} {
 		if err := c.extendedCommand(c.ctx, message); err != nil {
 			t.Fatal(err)
 		}
@@ -122,7 +122,7 @@ func TestSessionActivityWireTransport(t *testing.T) {
 	}
 	for range 2 {
 		execute := appendInt32(appendString(nil, "portal"), 1)
-		if err := c.extendedCommand(c.ctx, frontendMessage{tag: 'E', body: execute}); err != nil {
+		if err := c.extendedCommand(c.ctx, frontendMessage{Tag: 'E', Body: execute}); err != nil {
 			t.Fatal(err)
 		}
 		readRows(query, 1)

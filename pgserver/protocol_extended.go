@@ -17,7 +17,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		}
 	}
 	defer release()
-	input := pgsession.Input{Body: message.body, Encoding: c.wire.text.Encoding(), Ctx: ctx}
+	input := pgsession.Input{Body: message.Body, Encoding: c.wire.text.Encoding(), Ctx: ctx}
 	op, _, err := c.session.AcquireCommand(ctx)
 	if err != nil {
 		c.protocolState = protocolRecovery
@@ -34,7 +34,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 	var stepTarget byte // Describe/Close subtype, for query.log
 	var response func() error
 	var stream *protocolCopy
-	switch message.tag {
+	switch message.Tag {
 	case 'P':
 		var name, source string
 		name, err = input.String()
@@ -90,7 +90,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 			switch subtype {
 			case 'S':
 				provenance = scope.ProtocolStatementContext(name)
-				if message.tag == 'C' {
+				if message.Tag == 'C' {
 					err = scope.CloseProtocolStatement(name)
 				} else {
 					var statement core.ProtocolStatement
@@ -117,7 +117,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				}
 			case 'P':
 				provenance = scope.ProtocolPortalContext(name)
-				if message.tag == 'C' {
+				if message.Tag == 'C' {
 					err = scope.CloseProtocolPortal(name)
 				} else {
 					var portal core.ProtocolPortalDescription
@@ -137,13 +137,13 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				}
 			default:
 				command := "DESCRIBE"
-				if message.tag == 'C' {
+				if message.Tag == 'C' {
 					command = "CLOSE"
 				}
 				err = pgsession.ProtocolError(fmt.Sprintf("invalid %s message subtype %d", command, subtype))
 			}
 		}
-		if message.tag == 'C' {
+		if message.Tag == 'C' {
 			response = func() error { return c.wire.send('3', nil) }
 		}
 	case 'E':
@@ -203,7 +203,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 			}
 		}
 	}
-	c.capture.detail(message.tag, stepTarget, stepName, provenance)
+	c.capture.detail(message.Tag, stepTarget, stepName, provenance)
 	if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
 		transportErr = socketErr
 		if err == nil {

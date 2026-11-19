@@ -37,12 +37,12 @@ func TestClientEncodingNoticeStreaming(t *testing.T) {
 			if route == "extended" {
 				body := appendString(appendString(nil, "s"), strings.ReplaceAll(source, "é", "\xe9"))
 				body = appendInt16(body, 0)
-				if err := c.extendedCommand(ctx, frontendMessage{tag: 'P', body: body}); err != nil {
+				if err := c.extendedCommand(ctx, frontendMessage{Tag: 'P', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 				body = appendString(appendString(nil, "p"), "s")
 				body = append(body, make([]byte, 6)...)
-				if err := c.extendedCommand(ctx, frontendMessage{tag: 'B', body: body}); err != nil {
+				if err := c.extendedCommand(ctx, frontendMessage{Tag: 'B', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -67,7 +67,7 @@ func TestClientEncodingNoticeStreaming(t *testing.T) {
 			}()
 			go func() {
 				if route == "extended" {
-					done <- c.extendedCommand(ctx, frontendMessage{tag: 'E', body: appendInt32(appendString(nil, "p"), 0)})
+					done <- c.extendedCommand(ctx, frontendMessage{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
 				} else {
 					done <- c.executeSimple(ctx, source)
 				}
