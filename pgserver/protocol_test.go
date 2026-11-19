@@ -62,9 +62,12 @@ func TestServerProtocolCancellation(t *testing.T) {
 		c.key[i] = byte(i + 1)
 	}
 	s.backends[c.id] = c
-	first, cancel := context.WithCancelCause(context.Background())
-	defer cancel(nil)
-	c.commandCancel = cancel
+	first, done := c.commands.Begin(context.Background())
+	t.Cleanup(func() {
+		if done != nil {
+			done()
+		}
+	})
 	for _, key := range [][]byte{nil, c.key[:4], append(append([]byte{}, c.key[:]...), 0), bytes.Repeat([]byte{1}, 32)} {
 		s.cancelCommand(c.id, key)
 		if first.Err() != nil {
@@ -79,14 +82,14 @@ func TestServerProtocolCancellation(t *testing.T) {
 	if context.Cause(first) != session.UserCancelCause {
 		t.Fatal(context.Cause(first))
 	}
-	c.commandCancel = nil
+	done()
+	done = nil
 	s.cancelCommand(c.id, c.key[:])
-	second, cancelSecond := context.WithCancelCause(context.Background())
-	defer cancelSecond(nil)
+	second, doneSecond := c.commands.Begin(context.Background())
+	done = doneSecond
 	if second.Err() != nil {
 		t.Fatal("idle cancel leaked")
 	}
-	c.commandCancel = cancelSecond
 	c.key[31]++
 	stale := append([]byte{}, c.key[:]...)
 	stale[31]--
@@ -98,10 +101,11 @@ func TestServerProtocolCancellation(t *testing.T) {
 	if context.Cause(second) != session.UserCancelCause {
 		t.Fatal("current command not canceled")
 	}
+	done()
+	done = nil
 	c.keyLength = 4
-	third, cancelThird := context.WithCancelCause(context.Background())
-	defer cancelThird(nil)
-	c.commandCancel = cancelThird
+	third, doneThird := c.commands.Begin(context.Background())
+	done = doneThird
 	s.cancelCommand(c.id, c.key[:])
 	if third.Err() != nil {
 		t.Fatal("long key matched 3.0")
@@ -110,6 +114,8 @@ func TestServerProtocolCancellation(t *testing.T) {
 	if context.Cause(third) != session.UserCancelCause {
 		t.Fatal("3.0 key not matched")
 	}
+	done()
+	done = nil
 	t.Run("sql error observer writes the error log record", func(t *testing.T) {
 		var log bytes.Buffer
 		logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(&log, false)}

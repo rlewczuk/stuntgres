@@ -572,16 +572,12 @@ func TestServerProtocolFatalRetirement(t *testing.T) {
 			if idle {
 				enginetest.SessionSQL(t, c.session, "SET idle_session_timeout = '1ms'")
 			}
-			_, commandDone := c.beginCommand()
-			t.Cleanup(commandDone)
-			delivered := make(chan error, 1)
-			c.server.mu.Lock()
-			original := c.commandCancel
-			c.commandCancel = func(err error) {
-				delivered <- err
-				original(err)
-			}
-			c.server.mu.Unlock()
+			commandCtx, commandDone := c.commands.Begin(context.WithoutCancel(c.ctx))
+			t.Cleanup(func() {
+				if commandDone != nil {
+					commandDone()
+				}
+			})
 			gate := make(chan struct{})
 			var once sync.Once
 			release := func() { once.Do(func() { close(gate) }) }
@@ -613,12 +609,13 @@ func TestServerProtocolFatalRetirement(t *testing.T) {
 			}
 			release()
 			embeddedWait(t, c.sessionDone)
-			actual := embeddedResult(t, delivered)
+			actual := context.Cause(commandCtx)
 			var native *sqlstate.Error
 			if !errors.As(actual, &native) || native.Severity != "FATAL" || native.SeverityUnlocalized != "FATAL" || native.Code != code || native.Message != message {
 				t.Fatalf("watcher replaced genuine native fatal before serial selection: %#v", actual)
 			}
 			commandDone()
+			commandDone = nil
 			held.Done()
 			h.start()
 			h.readTerminal(t, code, message)

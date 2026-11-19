@@ -364,7 +364,7 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except steps 07, 11, 13, 14, 15, 16 and 17's owning design corrections in this document.
+  touched, except steps 07, 11, 13, 14, 15, 16, 17 and 18's owning design corrections in this document.
   Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
@@ -1606,7 +1606,8 @@ Verify: gate; `make check RACE=1 RUN='^(TestServerProtocolCancellation|TestSessi
 ### Step 18: `CommandSlot` (about 90 lines)
 
 Files: new `internal/pgsession/command.go`, `command_test.go`; `pgserver/server.go`,
-`protocol_test.go`.
+`protocol_test.go`, `protocol_fatal_retirement_test.go`; this step's owning design
+correction in this document.
 
 ```go
 type CommandSlot struct {
@@ -1663,6 +1664,18 @@ each `X, cancel := context.WithCancelCause(context.Background())` followed by
 each `c.commandCancel = nil` becomes a call of the matching done function. Call every
 done function exactly once and before the next `Begin`: a late call would clear the
 newer command's slot.
+
+`TestServerProtocolFatalRetirement` also wraps `c.commandCancel` in its
+`administrator_cancel_window` and `idle_timeout_cancel_window` witnesses. Migrate
+that private-field interception to the real slot: begin with
+`c.commands.Begin(context.WithoutCancel(c.ctx))` and inspect `context.Cause` after
+the watcher joins. The detached test parent preserves observation of the native
+FATAL delivered to the slot after the separately asserted physical cancellation;
+using the physical parent would mask that cause. Retain every existing diagnostic,
+physical-cancellation, serial-output and retirement assertion. Call the command's
+done function exactly once before the harness starts another command; failure
+cleanup must also release it without a late second call. No production hook or
+compatibility field is added.
 
 Verify: gate; `make check RACE=1 RUN='^(TestServerProtocolCancellation|TestEmbeddedServerPipe|TestPGSession)'`;
 `make check RUN='^(TestReferenceServerCancellation|TestReferenceServerVersionCancellation|TestReferenceServerCopyCancelInput|TestReferenceServerCopyCancellation|TestReferenceServerComparisonCancellation|TestReferenceEmbeddedServerCancellation)$'`.

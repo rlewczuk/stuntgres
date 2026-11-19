@@ -28,8 +28,8 @@ type server struct {
 	ctx       context.Context
 	cancel    context.CancelFunc
 	listener  net.Listener
-	// mu owns physical sockets, authenticated backend registrations and their
-	// current-command cancellation functions. No engine or socket I/O under mu.
+	// mu owns physical sockets and authenticated backend registrations.
+	// Command-slot cancellation takes its leaf mutex under mu; no engine or socket I/O.
 	mu              sync.Mutex
 	admissionClosed bool // mu; fences every workers.Add before shutdown Wait
 	nextID          uint32
@@ -64,8 +64,8 @@ type client struct {
 	keyLength      int
 	messages       <-chan frontendMessage
 	sessionEnded   <-chan error
-	commandCancel  context.CancelCauseFunc // server.mu
-	terminalWake   sync.Once               // Socket deadline only; the serial writer owns all bytes.
+	commands       pgsession.CommandSlot
+	terminalWake   sync.Once // Socket deadline only; the serial writer owns all bytes.
 	readDone       chan struct{}
 	freeBuffers    chan []byte
 	readFailure    error // Reader-owned; published by closing messages/readDone.
@@ -160,10 +160,9 @@ func (s *server) register(c *client) error {
 func (s *server) cancelCommand(id uint32, key []byte) {
 	var reference *referenceForwarder
 	s.mu.Lock()
-	if c := s.backends[id]; c != nil && len(key) == c.keyLength && subtle.ConstantTimeCompare(c.key[:c.keyLength], key) == 1 && c.commandCancel != nil {
-		// context cancellation has no engine callback or external I/O. Holding mu
-		// fences this exact registration against a later command replacing it.
-		c.commandCancel(session.UserCancelCause)
+	if c := s.backends[id]; c != nil && len(key) == c.keyLength && subtle.ConstantTimeCompare(c.key[:c.keyLength], key) == 1 && c.commands.Cancel(session.UserCancelCause) {
+		// The leaf slot mutex fences cancellation of the current command;
+		// mu preserves the authenticated physical registration during lookup.
 		reference = c.reference
 	}
 	s.mu.Unlock()
@@ -174,11 +173,7 @@ func (s *server) cancelCommand(id uint32, key []byte) {
 	}
 }
 func (c *client) beginCommand() (context.Context, func()) {
-	ctx, cancel := context.WithCancelCause(c.ctx)
-	c.server.mu.Lock()
-	c.commandCancel = cancel
-	c.server.mu.Unlock()
-	return ctx, func() { c.server.mu.Lock(); c.commandCancel = nil; c.server.mu.Unlock(); cancel(nil) }
+	return c.commands.Begin(c.ctx)
 }
 
 // startReader provides two owned reusable buffers: the executing message and
@@ -262,11 +257,7 @@ func (c *client) watchSessionEnd() <-chan error {
 			// socket write so its serial owner can retire and release engine leases.
 			// The intact serial writer replaces this with a bounded FATAL budget.
 			c.interruptTerminalWrite()
-			c.server.mu.Lock()
-			if c.commandCancel != nil {
-				c.commandCancel(fatal)
-			}
-			c.server.mu.Unlock()
+			c.commands.Cancel(fatal)
 		},
 	})
 	c.sessionDone = done
@@ -313,7 +304,6 @@ func (c *client) finish(reason session.EndReason) {
 	c.server.mu.Lock()
 	delete(c.server.backends, c.id)
 	delete(c.server.clients, c)
-	c.commandCancel = nil
 	c.server.mu.Unlock()
 	if c.session != nil {
 		if err := c.session.WaitEnd(context.Background()); err != nil {
