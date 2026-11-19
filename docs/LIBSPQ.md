@@ -198,8 +198,8 @@ an asyncio reader. It must never read from it, write to it, or close it.
 
 ### 5.4 Execution
 
-- All `SPQsend…` functions queue the command and return at once. `SPQflush` always
-  returns 0. `SPQsetnonblocking` is accepted and remembered; it changes nothing else.
+- All `SPQsend…` functions queue the command and return at once. `SPQflush`
+  returns 0 for a live connection and -1 for a bad connection. `SPQsetnonblocking` is accepted and remembered; it changes nothing else.
 - `SPQgetResult` blocks until the next result is complete. `SPQisBusy` tells whether
   it would block. The blocking functions (`SPQexec` …) are the same machinery driven
   to completion inside the library.
