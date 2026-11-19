@@ -93,6 +93,8 @@ func TestSPQConninfoKeywordValue(t *testing.T) {
 	}{
 		{"empty", "", nil},
 		{"whitespace", " \t\n\v\f\r", nil},
+		{"long_uri", "postgresql://x", map[string]string{"host": "x"}},
+		{"short_uri", "postgres://x", map[string]string{"host": "x"}},
 		{"plain", "host=h1 user=u1", map[string]string{"host": "h1", "user": "u1"}},
 		{"around_equals", "host \t=\n h1", map[string]string{"host": "h1"}},
 		{"all_separators", " \thost\v=\fh1\ruser\n=\tu1\n", map[string]string{"host": "h1", "user": "u1"}},
@@ -124,8 +126,6 @@ func TestSPQConninfoKeywordValue(t *testing.T) {
 		{"host", `missing "=" after "host" in connection info string`},
 		{"host='x", "unterminated quoted string in connection info string"},
 		{"bogus=x", `invalid connection option "bogus"`},
-		{"postgresql://x", "URI connection strings are not supported yet"},
-		{"postgres://x", "URI connection strings are not supported yet"},
 		{"POSTGRES://x", `missing "=" after "POSTGRES://x" in connection info string`},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
@@ -160,8 +160,8 @@ func TestSPQConninfoParams(t *testing.T) {
 		{name: "raw_alias_rejected", keys: []string{"requiressl"}, values: []string{"1"}, errorText: `invalid connection option "requiressl"`},
 		{name: "empty_alias_skipped", keys: []string{"requiressl"}, values: []string{""}},
 		{name: "expanded_alias", keys: []string{"dbname"}, values: []string{"requiressl=1"}, expand: true, want: map[string]string{"sslmode": "require"}},
-		{name: "expanded_long_uri", keys: []string{"dbname"}, values: []string{"postgresql://x"}, expand: true, errorText: "URI connection strings are not supported yet"},
-		{name: "expanded_short_uri", keys: []string{"dbname"}, values: []string{"postgres://x"}, expand: true, errorText: "URI connection strings are not supported yet"},
+		{name: "expanded_long_uri", keys: []string{"dbname"}, values: []string{"postgresql://x"}, expand: true, want: map[string]string{"host": "x"}},
+		{name: "expanded_short_uri", keys: []string{"dbname"}, values: []string{"postgres://x"}, expand: true, want: map[string]string{"host": "x"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
