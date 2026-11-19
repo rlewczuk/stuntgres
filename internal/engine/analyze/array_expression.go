@@ -244,6 +244,13 @@ func (b *Binder) BindSubscript(raw parser.SubscriptExpr) (expr.Expr, error) {
 		return nil, err
 	}
 	usage := base.ResultUsage().BaseUsage()
+	if usage.Type == nil {
+		return nil, expr.ErrorAt(
+			"42804",
+			fmt.Sprintf("cannot subscript type %s because it does not support subscripting", b.DiagnosticTypeName(usage.Type)),
+			parser.ExpressionStart(raw.Base),
+		)
+	}
 	if usage.Type.IsCatalogVector() {
 		lowered := b.Type(usage.Type.Element().AssociatedArray()).Usage()
 		conversion, err := sqltype.PlanCoercion(usage, lowered, sqltype.Implicit)
