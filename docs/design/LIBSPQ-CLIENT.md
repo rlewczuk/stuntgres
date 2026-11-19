@@ -978,7 +978,7 @@ type Conn struct {
 	status      ConnStatus
 	async       asyncStatus
 	cmd         cmdClass
-	cmdActive   bool    // a command was sent and its ReadyForQuery was not parsed yet
+	cmdActive   bool    // command active until ReadyForQuery is parsed or terminal death retires it
 	cmdQuery    string  // text of the active command, for LINE display
 	result      *Result // result under construction
 	saved       *Result // base result while a partial result is being filled (row modes)
@@ -1393,7 +1393,7 @@ aborted-transaction rejection of a row descriptor.
 |---|---|
 | `ConsumeInput()` | `n, dead := pull()`. If `n == 0 && dead`: `connectionLost()`. Return `status == ConnectionOK`. It does not parse. |
 | `IsBusy()` | `parse()`; return `async == asyncBusy && status != ConnectionBad`. |
-| `GetResult()` | `parse()`. While `async == asyncBusy`: `n, dead := pull()`; if `n > 0`: `parse()` and continue; if `dead`: `connectionLost()`, `saveErrorResult()`, `async = asyncIdle`, return `prepareResult(), false`; otherwise return `nil, true`. Then by state: `asyncIdle`: `nil, false`. `asyncReady`: `res := prepareResult()`; if `result == nil`, `async = asyncBusy`; return `res, false`. `asyncReadyMore`: `res := prepareResult()`; `async = asyncBusy`; return `res, false`. `asyncCopyIn` / `asyncCopyOut`: if `status != ConnectionOK`: `saveErrorResult()`, `async = asyncIdle`, return `prepareResult(), false`; if `result` has that COPY status return `prepareResult(), false`; else return a new empty result with that COPY status. |
+| `GetResult()` | `parse()`. While `async == asyncBusy`: `n, dead := pull()`; if `n > 0`: `parse()` and continue; if `dead`: `connectionLost()`, `saveErrorResult()`, retire the command (`cmdActive = false`, `cmd = cmdNone`, `cmdQuery = ""`, `async = asyncIdle`) without clearing the current cycle's error, return `prepareResult(), false`; otherwise return `nil, true`. Then by state: `asyncIdle`: `nil, false`. `asyncReady`: `res := prepareResult()`; if `result == nil`, `async = asyncBusy`; return `res, false`. `asyncReadyMore`: `res := prepareResult()`; `async = asyncBusy`; return `res, false`. `asyncCopyIn` / `asyncCopyOut`: if `status != ConnectionOK`: `saveErrorResult()`, retire the command as above without clearing the current cycle's error, return `prepareResult(), false`; if `result` has that COPY status return `prepareResult(), false`; else return a new empty result with that COPY status. |
 | `ExecStart()` | First call of a cycle: `clearError()`, `execStarted = true`. Loop: `res, wb := GetResult()`; `wb`: return `false, true`. `res == nil`: `execStarted = false`, return `true, false`. Status `CopyIn`: `PutCopyEnd` with the text `COPY terminated by new PQexec`; on -1: `execStarted = false`, return `false, false`. Status `CopyOut`: `async = asyncBusy` (the rest of the data is skipped by 7.4). Then if `status == ConnectionBad`: `execStarted = false`, return `false, false`. |
 | `ExecFinish()` | Loop: `res, wb := GetResult()`; `wb`: return `nil, true`. `res == nil`: return `execLast` (clearing it), `false`. Otherwise `execLast = res`; if its status is `CopyIn`, `CopyOut` or `CopyBoth`, or `status == ConnectionBad`: return `execLast` (clearing it), `false`. |
 | `TransactionStatus()` | `status != ConnectionOK`: `TransUnknown`; `async != asyncIdle`: `TransActive`; else `xact`. |

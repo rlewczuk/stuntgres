@@ -481,6 +481,11 @@ func TestSPQSimpleConnectionLoss(t *testing.T) {
 			if r.Status() != TuplesOK || null || string(value) != "t" {
 				t.Fatalf("terminate result %q", value)
 			}
+			var retained []struct {
+				result  *Result
+				message string
+				fields  []ErrorField
+			}
 			if busy {
 				rs := collect(t, victim)
 				if len(rs) != 2 || rs[0].Status() != FatalError || rs[1].Status() != FatalError {
@@ -496,6 +501,13 @@ func TestSPQSimpleConnectionLoss(t *testing.T) {
 				text := victim.ErrorMessage()
 				if text != rs[0].ErrorMessage()+rs[1].ErrorMessage() {
 					t.Fatalf("loss text order %q", text)
+				}
+				for _, result := range rs {
+					retained = append(retained, struct {
+						result  *Result
+						message string
+						fields  []ErrorField
+					}{result, result.ErrorMessage(), append([]ErrorField(nil), result.ErrorFields()...)})
 				}
 			} else {
 				waitReadable(t, victim)
@@ -516,8 +528,22 @@ func TestSPQSimpleConnectionLoss(t *testing.T) {
 			if r, wb := victim.GetResult(); r != nil || wb {
 				t.Fatal("loss terminal")
 			}
-			if !busy && (victim.SendQuery(nil) || victim.ErrorMessage() != "no connection to the server\n") {
+			if victim.SendQuery(nil) || victim.ErrorMessage() != "no connection to the server\n" {
 				t.Fatalf("dead send %q", victim.ErrorMessage())
+			}
+			for i, saved := range retained {
+				if saved.result.Status() != FatalError || saved.result.ErrorMessage() != saved.message {
+					t.Fatalf("retained result %d changed: %q", i, saved.result.ErrorMessage())
+				}
+				fields := saved.result.ErrorFields()
+				if len(fields) != len(saved.fields) {
+					t.Fatalf("retained result %d field count changed: %d", i, len(fields))
+				}
+				for j, field := range fields {
+					if field != saved.fields[j] {
+						t.Fatalf("retained result %d field %d changed: %+v", i, j, field)
+					}
+				}
 			}
 		})
 	}

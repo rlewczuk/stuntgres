@@ -69,7 +69,7 @@ func (c *Conn) GetResult() (res *Result, wouldBlock bool) {
 		if dead {
 			c.connectionLost()
 			c.saveErrorResult()
-			c.async = asyncIdle
+			c.cmdActive, c.cmd, c.cmdQuery, c.async = false, cmdNone, "", asyncIdle
 			return c.prepareResult(), false
 		}
 		return nil, true
@@ -90,7 +90,7 @@ func (c *Conn) GetResult() (res *Result, wouldBlock bool) {
 	case asyncCopyIn, asyncCopyOut:
 		if c.status != ConnectionOK {
 			c.saveErrorResult()
-			c.async = asyncIdle
+			c.cmdActive, c.cmd, c.cmdQuery, c.async = false, cmdNone, "", asyncIdle
 			return c.prepareResult(), false
 		}
 		status := CopyIn

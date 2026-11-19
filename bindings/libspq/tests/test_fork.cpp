@@ -107,3 +107,45 @@ TEST_CASE("fork: results in the child") {
     CHECK(std::strcmp(value, "2") == 0);
     CHECK(SPQgetResult(parent) == nullptr);
 }
+
+TEST_CASE("fork: exec in the child") {
+    spqtest::Cluster cluster("fork-exec-child");
+    spqtest::Conn parent(cluster);
+    REQUIRE(parent.c != nullptr);
+    REQUIRE(SPQstatus(parent) == SPQ_CONNECTION_OK);
+    const int socket = SPQsocket(parent);
+    REQUIRE(socket >= 0);
+    const pid_t pid = fork();
+    if (pid == 0) {
+        child_stage = 30;
+        alarm(10);
+        if (signal(SIGALRM, child_timeout) == SIG_ERR) _exit(31);
+        if (SPQexec(parent, "SELECT 1") != nullptr) _exit(32);
+        _exit(0);
+    }
+    REQUIRE(pid >= 0);
+    int status = 0;
+    pid_t waited;
+    do {
+        waited = waitpid(pid, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+    REQUIRE(waited == pid);
+    REQUIRE(WIFEXITED(status));
+    REQUIRE(WEXITSTATUS(status) == 0);
+    CHECK(SPQstatus(parent) == SPQ_CONNECTION_OK);
+    CHECK(SPQsocket(parent) == socket);
+    CHECK(SPQsocket(parent) >= 0);
+    spqtest::Result resumed(SPQexec(parent, "SELECT 42"));
+    REQUIRE(resumed.r != nullptr);
+    REQUIRE(SPQresultStatus(resumed) == SPGRES_TUPLES_OK);
+    REQUIRE(SPQntuples(resumed) == 1);
+    REQUIRE(SPQnfields(resumed) == 1);
+    REQUIRE(SPQgetisnull(resumed, 0, 0) == 0);
+    const char *value = SPQgetvalue(resumed, 0, 0);
+    REQUIRE(value != nullptr);
+    CHECK(std::strcmp(value, "42") == 0);
+    spqtest::Result extra(SPQgetResult(parent));
+    CHECK(extra.r == nullptr);
+    CHECK(SPQsocket(parent) == socket);
+    CHECK(SPQsocket(parent) >= 0);
+}
