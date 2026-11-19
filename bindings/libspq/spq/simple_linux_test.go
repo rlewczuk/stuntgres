@@ -181,18 +181,71 @@ func TestSPQSimpleSendChecks(t *testing.T) {
 		if c.SendQuery(nil) || c.ErrorMessage() != "prefix\nno connection to the server\n" {
 			t.Fatal("connection must precede busy and null")
 		}
-		for _, state := range []asyncStatus{asyncIdle, asyncCopyIn, asyncCopyOut} {
-			c := &Conn{status: ConnectionOK, async: state}
-			if c.PutCopyData(nil) != -1 || c.ErrorMessage() != "no COPY in progress\n" {
-				t.Fatal("PutCopyData stub")
+		c = &Conn{status: ConnectionOK, async: asyncIdle}
+		if c.PutCopyData(nil) != -1 || c.ErrorMessage() != "no COPY in progress\n" {
+			t.Fatal("idle PutCopyData")
+		}
+		if c.PutCopyEnd(nil) != -1 || c.ErrorMessage() != "no COPY in progress\nno COPY in progress\n" {
+			t.Fatal("idle PutCopyEnd must append")
+		}
+		data, n := c.GetCopyData()
+		if data != nil || n != -2 || c.ErrorMessage() != "no COPY in progress\nno COPY in progress\nno COPY in progress\n" {
+			t.Fatal("idle GetCopyData must append")
+		}
+		c = &Conn{status: ConnectionOK, async: asyncCopyOut}
+		if c.PutCopyData(nil) != -1 || c.ErrorMessage() != "no COPY in progress\n" {
+			t.Fatal("COPY OUT rejects input data")
+		}
+		if c.PutCopyEnd(nil) != -1 || c.ErrorMessage() != "no COPY in progress\nno COPY in progress\n" {
+			t.Fatal("COPY OUT rejects input end")
+		}
+		c = &Conn{status: ConnectionOK, async: asyncCopyIn}
+		if data, n = c.GetCopyData(); data != nil || n != -2 || c.ErrorMessage() != "no COPY in progress\n" {
+			t.Fatal("COPY IN rejects output reads")
+		}
+
+		c = copyOpen(t)
+		copyStart(t, c, "copy t from stdin", false, CopyIn)
+		if c.PutCopyData(nil) != 1 || c.async != asyncCopyIn || c.ErrorMessage() != "" {
+			t.Fatal("empty COPY input must succeed without changing state")
+		}
+		if c.PutCopyData([]byte("1\tone\n")) != 1 || c.PutCopyEnd(nil) != 1 {
+			t.Fatal(c.ErrorMessage())
+		}
+		copyFinal(t, c, CommandOK, "COPY 1")
+		if c.ErrorMessage() != "" {
+			t.Fatalf("valid COPY input diagnostic: %q", c.ErrorMessage())
+		}
+		extendedValues(t, extendedExec(t, c, "select a,b from t order by a", TuplesOK, TransIdle), "1", "one")
+		copyStart(t, c, "copy t to stdout", false, CopyOut)
+		deadline := time.Now().Add(10 * time.Second)
+		received := false
+		for {
+			if time.Now().After(deadline) {
+				t.Fatal("COPY output deadline")
 			}
-			if c.PutCopyEnd(nil) != -1 || c.ErrorMessage() != "no COPY in progress\nno COPY in progress\n" {
-				t.Fatal("PutCopyEnd stub")
+			data, n = c.GetCopyData()
+			if n == 0 {
+				if data != nil {
+					t.Fatal("unavailable COPY row must be nil")
+				}
+				waitReadable(t, c)
+				continue
 			}
-			data, n := c.GetCopyData()
-			if data != nil || n != -2 || c.ErrorMessage() != "no COPY in progress\nno COPY in progress\nno COPY in progress\n" {
-				t.Fatal("GetCopyData stub")
+			if n == -1 {
+				if data != nil || !received {
+					t.Fatal("COPY output terminal result")
+				}
+				break
 			}
+			if received || n != 6 || string(data) != "1\tone\n" {
+				t.Fatalf("COPY output data=%q length=%d", data, n)
+			}
+			received = true
+		}
+		copyFinal(t, c, CommandOK, "COPY 1")
+		if c.ErrorMessage() != "" {
+			t.Fatalf("valid COPY output diagnostic: %q", c.ErrorMessage())
 		}
 	})
 }
@@ -238,9 +291,43 @@ func TestSPQSimpleExec(t *testing.T) {
 	})
 	t.Run("COPY and bad exits", func(t *testing.T) {
 		c := &Conn{status: ConnectionOK, async: asyncCopyIn}
-		if ready, wb := c.ExecStart(); ready || wb || c.execStarted || c.ErrorMessage() != "no COPY in progress\n" {
-			t.Fatal("COPY IN start stub failure")
+		if ready, wb := c.ExecStart(); ready || wb || c.execStarted || c.status != ConnectionBad || !c.lost || c.async != asyncCopyIn || c.ErrorMessage() != "server closed the connection unexpectedly\n\tThis probably means the server terminated abnormally\n\tbefore or while processing the request.\n" {
+			t.Fatal("COPY IN start must report failed send")
 		}
+		r, wb := c.GetResult()
+		if wb || r == nil || r.Status() != FatalError || r.ErrorMessage() != "server closed the connection unexpectedly\n\tThis probably means the server terminated abnormally\n\tbefore or while processing the request.\n" || c.async != asyncIdle {
+			t.Fatal("failed COPY send must expose fatal result")
+		}
+		if r, wb = c.GetResult(); r != nil || wb || c.async != asyncIdle {
+			t.Fatal("failed COPY send terminal result")
+		}
+
+		live := copyOpen(t)
+		copyStart(t, live, "copy t from stdin", false, CopyIn)
+		if live.PutCopyData([]byte("1\tone\n")) != 1 {
+			t.Fatal(live.ErrorMessage())
+		}
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			if time.Now().After(deadline) {
+				t.Fatal("COPY ExecStart deadline")
+			}
+			ready, wb := live.ExecStart()
+			if wb {
+				waitReadable(t, live)
+				continue
+			}
+			if !ready || live.execStarted {
+				t.Fatal("live COPY ExecStart did not complete")
+			}
+			break
+		}
+		extendedIdle(t, live, TransIdle)
+		if !strings.Contains(live.ErrorMessage(), "COPY from stdin failed: COPY terminated by new PQexec") || strings.Contains(live.ErrorMessage(), "no COPY in progress") {
+			t.Fatalf("COPY abort diagnostic before new command: %q", live.ErrorMessage())
+		}
+		extendedValues(t, extendedExec(t, live, "select 1", TuplesOK, TransIdle), "1")
+		copyCount(t, live, "t", "0")
 		c = &Conn{status: ConnectionOK, async: asyncCopyOut, rbuf: []message{{tag: 'c'}, {tag: 'C', body: tCommandComplete("COPY 0")}, {tag: 'Z', body: tReady('I')}}}
 		if ready, wb := c.ExecStart(); !ready || wb || c.execStarted || c.async != asyncIdle {
 			t.Fatal("COPY OUT not drained")

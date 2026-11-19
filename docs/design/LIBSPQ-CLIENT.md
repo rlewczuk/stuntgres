@@ -1947,7 +1947,7 @@ later. No part edits a file it does not own.
 | `LIBSPQ-CLIENT-08-SIMPLE` | `simple.go`, `simple_linux_test.go`; `copy.go` (stub) | the functions assigned to `simple.go` in section 2; 7.2 for them | 08B | 250 + 350 |
 | `LIBSPQ-CLIENT-09-EXTENDED` | `extended.go`, `extended_linux_test.go` | the eight `Send…` functions of `extended.go`; 7.2 | 08 | 200 + 300 |
 | `LIBSPQ-CLIENT-10-NOTICES` | `notices.go`, `notices_linux_test.go` | 8.4, `TakeNotices`, `Notifies` | 08 | 120 + 220 |
-| `LIBSPQ-CLIENT-11-COPY` | `copy.go`, `copy_linux_test.go` | `PutCopyData`, `PutCopyEnd`, `GetCopyData`; 6.3, 7.2, 7.5 | 09 | 150 + 300 |
+| `LIBSPQ-CLIENT-11-COPY` | `copy.go`, `copy_linux_test.go`; obsolete COPY-stub assertion regions in `simple_linux_test.go`'s `TestSPQSimpleSendChecks` and `TestSPQSimpleExec`; owning scope/test-transition corrections in this design | `PutCopyData`, `PutCopyEnd`, `GetCopyData`; 6.3, 7.2, 7.5 | 09 | 150 + 300 |
 | `LIBSPQ-CLIENT-12-ROWMODES` | `rowmodes.go`, `rowmodes_linux_test.go` | `SetSingleRowMode`, `SetChunkedRowsMode`; 7.7 | 11 | 40 + 250 |
 | `LIBSPQ-CLIENT-13-CANCEL` | `cancel.go`, `cancel_linux_test.go`; narrow `conn.go` writer guard/retirement; `transport.go` run/stopSession teardown; `helpers_linux_test.go` deterministic transportCount replacement; `transport_linux_test.go` failed-Connect, partial-reader and idle-Close witness regions; owning design corrections | 6.8; 2.4 CancelFD; 2.5 RequestCancel; serial Dispatch/native teardown and resource witnesses | 08 | 90 + 260 |
 | `LIBSPQ-CLIENT-14-CONNECT` | `connect.go`, `connect_linux_test.go` | `ConnectParams`, `ConnectStart`, `ConnectStartParams`, `ConnectPoll`, `Ping`, `PingParams`, `Reset` | 08 | 150 + 220 |
@@ -1973,6 +1973,11 @@ as one function); a stronger model is advisable for it. Everything it needs is i
 | `notices.go` | 07 | `func (c *Conn) noticeArrived(fields []ErrorField) {}`, `func (c *Conn) notificationArrived(n Notification) {}`, `func (c *Conn) internalNotice(text string) {}` | 10 |
 | `cancel.go` | 07 | `cancelLoop` of 6.8 without the `slot.Cancel` call; initial unguarded `CancelFD` snapshot, without the part-13 writer-lifetime guarantee | 13 |
 | `copy.go` | 08 | `PutCopyData` and `PutCopyEnd` that `appendError("no COPY in progress")` and return -1; `GetCopyData` that does the same and returns `nil, -2` | 11 |
+
+Part 08 creates the `copy.go` stub only until part 11 replaces it. Rejection remains
+the contract in wrong COPY states, not in valid COPY states. Part 11 owns migration
+of only the obsolete COPY-stub assertion regions in `TestSPQSimpleSendChecks` and
+`TestSPQSimpleExec` in `simple_linux_test.go`.
 
 Rows 1, 2, 4 and 6 of table 7.4 call `notificationArrived`, `noticeArrived` and
 `internalNotice`; `startSession` step 5 calls `noticeArrived` with the decoded startup
@@ -2003,6 +2008,11 @@ notice. Part 10 implements them (append to `c.notifies` / `c.notices`).
 | 15 | `TestSPQClientEncoding` (`SET client_encoding` changes `ClientEncoding()`; LATIN1 bytes arrive), `TestSPQClientEncodingStatement` (`auto`, too long). |
 | 16 | `TestSPQDropCluster` (4.6 table; a new connection gets an empty cluster), `TestSPQResetDatabase` (the measured effects of section 10), `TestSPQResetDatabasePreconditions` (the three errors). |
 | 17 | `TestSPQDumpRestore` (round trip into the same and into another cluster), `TestSPQRestoreInvalid` (`false`, message, content unchanged), `TestSPQDumpPreconditions`. |
+
+With part 11, `TestSPQSimpleSendChecks` retains accumulated wrong-state diagnostics
+and exercises valid COPY completion. `TestSPQSimpleExec` retains a deterministic
+failed-send `ExecStart` exit and exercises live CopyFail recovery. All part-08
+coverage and the eight part-11 tests above remain mandatory.
 
 ## 13. Experiments behind this design
 
