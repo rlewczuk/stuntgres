@@ -70,7 +70,6 @@ type client struct {
 	copyStream     protocolCopy           // Serial dispatcher only; never retained by engine.
 	copyHooks      core.CopyProtocolHooks // Bound methods cached once per physical connection.
 	copyDrain      [8192]byte
-	lastSettings   map[string]string
 	commandCancel  context.CancelCauseFunc // server.mu
 	terminalWake   sync.Once               // Socket deadline only; the serial writer owns all bytes.
 	readDone       chan struct{}
@@ -101,6 +100,11 @@ func (c *client) SQLError(ctx context.Context, source session.ProtocolContext, e
 	return nil
 }
 
+func (c *client) BeforeReady(ctx context.Context) {
+	if c.reference != nil {
+		c.reference.await(ctx)
+	}
+}
 func newServer(ctx context.Context, users serverauth.Accounts, databases map[string]*database, logs *serverLogs) (*server, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	s := &server{users: users, databases: databases, logs: logs, ctx: ctx, cancel: cancel, nextID: 1, clients: make(map[*client]struct{}), backends: make(map[uint32]*client),
@@ -131,7 +135,7 @@ func (s *server) newClient(socket net.Conn) (*client, error) {
 	}
 	s.nextID++
 	ctx, cancel := context.WithCancel(s.ctx)
-	c := &client{server: s, socket: socket, wire: newWire(socket), ctx: ctx, cancel: cancel, id: s.nextID, key: secret, keyLength: 4, lastSettings: make(map[string]string)}
+	c := &client{server: s, socket: socket, wire: newWire(socket), ctx: ctx, cancel: cancel, id: s.nextID, key: secret, keyLength: 4}
 	c.copyStream.client = c
 	c.copyHooks = core.CopyProtocolHooks{Start: c.copyStream.start, FinishInput: c.copyStream.finishInput, Notices: c.copyStream.notices}
 	s.clients[c] = struct{}{}

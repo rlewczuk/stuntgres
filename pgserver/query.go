@@ -18,7 +18,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		if e := c.ps.WriteSQLError(ctx, source, err); e != nil {
 			return e
 		}
-		return c.readyBoundary()
+		return c.ps.ReadyBoundary()
 	}
 	defer op.Done()
 	op.OriginalSQL, op.SQLAvailable = source, true
@@ -27,7 +27,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		if e := c.ps.WriteSQLError(ctx, source, op.CommandError(err)); e != nil {
 			return e
 		}
-		return c.readyBoundary()
+		return c.ps.ReadyBoundary()
 	}
 	batch, finished := false, false
 	defer func() {
@@ -202,5 +202,5 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			return e
 		}
 	}
-	return c.readyBoundary()
+	return c.ps.ReadyBoundary()
 }

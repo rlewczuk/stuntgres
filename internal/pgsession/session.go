@@ -42,6 +42,9 @@ type Observer interface {
 	SelectSQLError(err error) error
 	// SQLError runs before ErrorResponse; an error ends the connection.
 	SQLError(ctx context.Context, source session.ProtocolContext, err error) error
+	// BeforeReady runs at each ready boundary before notifications,
+	// ParameterStatus and ReadyForQuery are produced.
+	BeforeReady(ctx context.Context)
 }
 
 type Config struct {
@@ -64,11 +67,12 @@ type Session struct {
 	codec          TextCodec
 	fatalAttempted bool
 	fatalSent      bool
+	lastSettings   map[string]string
 }
 
 func New(cfg Config) *Session {
 	s := &Session{engine: core.EngineOf(cfg.Session), session: cfg.Session, cycle: cfg.Session.NewProtocolCycle(),
-		ctx: cfg.Context, transport: cfg.Transport, observer: cfg.Observer}
+		ctx: cfg.Context, transport: cfg.Transport, observer: cfg.Observer, lastSettings: make(map[string]string)}
 	s.RefreshEncoding()
 	return s
 }

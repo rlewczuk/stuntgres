@@ -260,7 +260,7 @@ func (c *client) functionCommand(ctx context.Context, input *pgsession.Input) er
 		if e := c.ps.WriteSQLError(ctx, "", err); e != nil {
 			return e
 		}
-		return c.readyBoundary()
+		return c.ps.ReadyBoundary()
 	}
 	defer op.Done()
 	scope, err := c.db.engine.StartStatement(op)
@@ -305,5 +305,5 @@ func (c *client) functionCommand(ctx context.Context, input *pgsession.Input) er
 			return e
 		}
 	}
-	return c.readyBoundary()
+	return c.ps.ReadyBoundary()
 }

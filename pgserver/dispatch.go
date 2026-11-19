@@ -88,7 +88,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 		}
 	}()
 	for {
-		wake, err := c.drainNotifications()
+		wake, err := c.ps.DrainNotifications()
 		if c.capture != nil && !c.capture.open {
 			c.emitQuery() // idle notifications sent outside any cycle
 		}
@@ -161,7 +161,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 				e = c.rejectCommand(e)
 				err = c.ps.WriteSQLError(ctx, source, e)
 				if err == nil {
-					err = c.readyBoundary()
+					err = c.ps.ReadyBoundary()
 				}
 			} else {
 				err = c.executeSimple(ctx, source)
@@ -194,7 +194,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 				err = c.ps.WriteSQLError(ctx, "", e)
 			}
 			if err == nil {
-				err = c.readyBoundary()
+				err = c.ps.ReadyBoundary()
 			}
 		case 'H':
 			input := pgsession.Input{Body: m.body}
@@ -253,60 +253,4 @@ func knownFrontendTag(tag byte) bool {
 		return true
 	}
 	return false
-}
-func (c *client) readyBoundary() error {
-	if c.ctx.Err() != nil {
-		return nil
-	}
-	if c.reference != nil {
-		c.reference.await(c.ctx)
-	}
-	c.refreshEncoding()
-	if _, err := c.drainNotifications(); err != nil {
-		return err
-	}
-	values, err := c.settingsSnapshot()
-	if err != nil {
-		return err
-	}
-	if err := c.sendSettings(values); err != nil {
-		return err
-	}
-	if err := c.sendReady(); err != nil {
-		return err
-	}
-	return c.wire.flush()
-}
-func (c *client) drainNotifications() (<-chan struct{}, error) {
-	if c.ctx.Err() != nil || c.session.TransactionState() != session.TxIdle {
-		return nil, nil
-	}
-	for {
-		event, available, wake, err := c.db.engine.PollProtocolNotification(c.session)
-		if err != nil {
-			return nil, err
-		}
-		if !available {
-			return wake, nil
-		}
-		body := appendInt32(nil, uint32(event.PID))
-		c.refreshEncoding()
-		var conversionErr error
-		body, conversionErr = c.wire.text.AppendText(c.ctx, body, event.Channel)
-		if conversionErr == nil {
-			body, conversionErr = c.wire.text.AppendText(c.ctx, body, event.Payload)
-		}
-		if conversionErr != nil {
-			c.ps.Fatal(conversionErr)
-			fatal := *pgsession.Diagnostic(conversionErr)
-			fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
-			return nil, &fatal
-		}
-		if err := c.wire.send('A', body); err != nil {
-			return nil, err
-		}
-		if err := c.wire.flush(); err != nil {
-			return nil, err
-		}
-	}
 }

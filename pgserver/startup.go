@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
@@ -24,8 +23,6 @@ const (
 	sslRequestCode        = 80877103
 	gssRequestCode        = 80877104
 )
-
-type parameterValue struct{ name, value string }
 
 func startupError(code, message string) error {
 	return &sqlstate.Error{Severity: "FATAL", SeverityUnlocalized: "FATAL", Code: code, Message: message}
@@ -194,11 +191,7 @@ func (c *client) startup() (bool, error) {
 	if err := c.wire.send('R', appendInt32(nil, 0)); err != nil {
 		return false, err
 	}
-	values, err := c.settingsSnapshot()
-	if err != nil {
-		return false, err
-	}
-	if err := c.sendSettings(values); err != nil {
+	if err := c.ps.ReportSettings(); err != nil {
 		return false, err
 	}
 	body := appendInt32(nil, c.id)
@@ -206,7 +199,7 @@ func (c *client) startup() (bool, error) {
 	if err := c.wire.send('K', body); err != nil {
 		return false, err
 	}
-	if err := c.sendReady(); err != nil {
+	if err := c.ps.SendReady(); err != nil {
 		return false, err
 	}
 	if err := c.wire.flush(); err != nil {
@@ -366,71 +359,4 @@ func (c *client) startReference(config *serverref.Config, pairs map[string]strin
 	if err != nil {
 		warn("reference connection failed", "reference", config.Display(), "error", err.Error())
 	}
-}
-
-func (c *client) settingsSnapshot() ([]parameterValue, error) {
-	var values []parameterValue
-	for _, name := range []string{"server_version", "integer_datetimes", "application_name", "client_encoding", "server_encoding", "DateStyle", "IntervalStyle", "TimeZone", "standard_conforming_strings", "search_path"} {
-		if value, ok := c.session.Setting(name); ok {
-			values = append(values, parameterValue{name, value})
-		}
-	}
-	name, superuser, retired, err := c.db.engine.ProtocolAuthorizationStatus(c.session)
-	if err != nil {
-		return nil, err
-	}
-	if !retired {
-		privilege := "off"
-		if superuser {
-			privilege = "on"
-		}
-		values = append(values, parameterValue{"session_authorization", name}, parameterValue{"is_superuser", privilege})
-	}
-	return values, nil
-}
-
-// Startup and readyBoundary are the only report boundaries. Final current
-// values coalesce intra-message changes and reflect rollback before reporting;
-// Flush and individual extended commands must not publish transient settings.
-func (c *client) sendSettings(values []parameterValue) error {
-	if c.lastSettings == nil {
-		c.lastSettings = make(map[string]string, len(values))
-	}
-	for _, value := range values {
-		if previous, exists := c.lastSettings[value.name]; exists && previous == value.value {
-			continue
-		}
-		body, err := c.wire.text.AppendText(c.ctx, nil, value.name)
-		if err == nil {
-			body, err = c.wire.text.AppendText(c.ctx, body, value.value)
-		}
-		if err != nil {
-			return err
-		}
-		if err := c.wire.send('S', body); err != nil {
-			return err
-		}
-		c.lastSettings[value.name] = value.value
-	}
-	return nil
-}
-
-func (c *client) sendReady() error {
-	if err := c.session.Check(c.ctx); err != nil {
-		fatal := *pgsession.Diagnostic(err)
-		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
-		return &fatal
-	}
-	var state byte
-	switch c.session.TransactionState() {
-	case session.TxIdle:
-		state = 'I'
-	case session.TxActive, session.TxImplicit:
-		state = 'T'
-	case session.TxAborted:
-		state = 'E'
-	default:
-		return errors.New("stuntgres: unfinished implicit transaction at ReadyForQuery")
-	}
-	return c.wire.send('Z', []byte{state})
 }

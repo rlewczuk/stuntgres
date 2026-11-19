@@ -995,6 +995,7 @@ Verify: gate; unit set; `make check RUN='^TestPGSessionSQLErrorCancellation$'`;
 ### Step 08: ready boundary and notifications (about 240 lines)
 
 Files: new `internal/pgsession/ready.go`; `internal/pgsession/session.go`;
+`internal/pgsession/sqlerror_test.go` (only the empty `func (*sqlErrorObserver) BeforeReady(context.Context) {}` fixture hook);
 `pgserver/startup.go`, `dispatch.go`, `query.go`, `protocol_extended.go`,
 `server.go`, `client_encoding_notice_test.go`, `client_encoding_notice_stream_test.go`.
 
@@ -1036,7 +1037,7 @@ In `startup`, the `settingsSnapshot`/`sendSettings` pair becomes
 `if err := c.ps.ReportSettings(); err != nil { return false, err }` and
 `c.sendReady()` becomes `c.ps.SendReady()`. `c.readyBoundary()` →
 `c.ps.ReadyBoundary()` (`dispatch.go` two, `query.go` three, `protocol_extended.go`
-two); `c.drainNotifications()` in `run` → `c.ps.DrainNotifications()`. Remove the
+two); `c.drainNotifications()` in `dispatch` → `c.ps.DrainNotifications()`. Remove the
 field `lastSettings`, its initialisation in `newClient`, and the
 `lastSettings: make(map[string]string)` element of the two notice-test literals.
 
