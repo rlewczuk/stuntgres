@@ -55,3 +55,55 @@ TEST_CASE("fork: child is refused") {
     CHECK(SPQsocket(parent) == socket);
     CHECK(SPQsocket(parent) >= 0);
 }
+
+TEST_CASE("fork: results in the child") {
+    spqtest::Cluster cluster("fork-results-child");
+    spqtest::Conn parent(cluster);
+    REQUIRE(parent.c != nullptr);
+    REQUIRE(SPQstatus(parent) == SPQ_CONNECTION_OK);
+    REQUIRE(SPQsendQuery(parent, "SELECT 'inherited result'") == 1);
+    spqtest::Result result(SPQgetResult(parent));
+    REQUIRE(result.r != nullptr);
+    REQUIRE(SPQresultStatus(result) == SPGRES_TUPLES_OK);
+    REQUIRE(SPQntuples(result) == 1);
+    REQUIRE(SPQnfields(result) == 1);
+    REQUIRE(SPQgetResult(parent) == nullptr);
+    const pid_t pid = fork();
+    if (pid == 0) {
+        alarm(10);
+        child_stage = 20;
+        if (signal(SIGALRM, child_timeout) == SIG_ERR) _exit(21);
+        const char *value = SPQgetvalue(result, 0, 0);
+        if (value == nullptr || std::strcmp(value, "inherited result") != 0) _exit(22);
+        if (SPQgetlength(result, 0, 0) != 16) _exit(23);
+        child_stage = 24;
+        SPQclear(result);
+        child_stage = 25;
+        if (SPQsendQuery(parent, "SELECT 1") != 0) _exit(26);
+        _exit(0);
+    }
+    REQUIRE(pid >= 0);
+    int status = 0;
+    pid_t waited;
+    do {
+        waited = waitpid(pid, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+    REQUIRE(waited == pid);
+    REQUIRE(WIFEXITED(status));
+    REQUIRE(WEXITSTATUS(status) == 0);
+    CHECK(SPQresultStatus(result) == SPGRES_TUPLES_OK);
+    CHECK(SPQgetlength(result, 0, 0) == 16);
+    const char *value = SPQgetvalue(result, 0, 0);
+    REQUIRE(value != nullptr);
+    CHECK(std::strcmp(value, "inherited result") == 0);
+    CHECK(SPQstatus(parent) == SPQ_CONNECTION_OK);
+    REQUIRE(SPQsendQuery(parent, "SELECT 2") == 1);
+    spqtest::Result resumed(SPQgetResult(parent));
+    REQUIRE(resumed.r != nullptr);
+    CHECK(SPQresultStatus(resumed) == SPGRES_TUPLES_OK);
+    REQUIRE(SPQntuples(resumed) == 1);
+    value = SPQgetvalue(resumed, 0, 0);
+    REQUIRE(value != nullptr);
+    CHECK(std::strcmp(value, "2") == 0);
+    CHECK(SPQgetResult(parent) == nullptr);
+}

@@ -924,7 +924,8 @@ is an unexpected message (7.4).
 A result stores its rows as the concatenation of the DataRow bodies in arrival order
 (`Result.RowData`), after `CheckDataRow` validated each: the field count equals the
 result's and every length fits the body. `Result.Value` walks this layout. The C shim
-makes one pass to count value bytes and a second to build its cell index.
+copies the row bytes once and builds its cell index in one pass, NUL-terminating
+values in place as specified in CABI 4.5.
 
 ### 5.4 Limits
 
