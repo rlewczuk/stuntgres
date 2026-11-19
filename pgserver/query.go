@@ -72,13 +72,13 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			if e := op.Context().Err(); e != nil {
 				return e
 			}
-			if logical, socketErr := c.writeNotices(op); logical != nil {
+			if logical, socketErr := c.ps.WriteNotices(op); logical != nil {
 				return logical
 			} else if socketErr != nil {
 				transportErr = socketErr
 				return socketErr
 			}
-			e := c.writeDescription(columns, nil)
+			e := c.ps.WriteDescription(columns, nil)
 			if e != nil {
 				var logical *sqlstate.Error
 				if !errors.As(e, &logical) {
@@ -91,13 +91,13 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			if e := op.Context().Err(); e != nil {
 				return e
 			}
-			if logical, socketErr := c.writeNotices(op); logical != nil {
+			if logical, socketErr := c.ps.WriteNotices(op); logical != nil {
 				return logical
 			} else if socketErr != nil {
 				transportErr = socketErr
 				return socketErr
 			}
-			logicalErr, socketErr := c.writeFields(fields, &buffer)
+			logicalErr, socketErr := c.ps.WriteFields(fields, &buffer)
 			if socketErr != nil {
 				transportErr = socketErr
 			}
@@ -108,7 +108,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		}
 		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, c.copyHooks)
 		stream.release()
-		if logical, socketErr := c.writeActiveNotices(scope); socketErr != nil {
+		if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
 			transportErr = socketErr
 			if err == nil {
 				err = socketErr

@@ -1,9 +1,8 @@
-package pgserver
+package pgsession
 
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"errors"
 	"testing"
 
@@ -16,7 +15,7 @@ import (
 
 // Exercises the active codec/notice/framing mechanics used by simple and portal
 // sends. Reservation ownership is covered by TestClientEncodingNoticeOwnership.
-func TestXMLServerActiveOutput(t *testing.T) {
+func TestPGSessionXMLActiveOutput(t *testing.T) {
 	var d *sqltype.Descriptor
 	for _, candidate := range sqltype.Builtins() {
 		if candidate.ID() == sqltype.XML {
@@ -66,21 +65,21 @@ func TestXMLServerActiveOutput(t *testing.T) {
 			}
 			rows.Output.Transport = policy
 			op := &session.Operation{NoticeThreshold: tc.threshold}
-			conn := framingInput(nil)
-			client := &client{wire: newWire(conn)}
-			client.wire.text.Set(policy)
+			tr := &testTransport{}
+			s := &Session{transport: tr}
+			s.codec.Set(policy)
 			// Attach only to this send's copy, not retained presentation. The
 			// admitted threshold belongs to the operation, not later settings.
 			output := rows.OutputEnvironment()
 			output.XMLNotice = func(d sqlstate.Error) { op.EmitNotice(session.LevelWarning, d) }
 			fields, _, logical := session.EncodeProtocolRow(context.Background(), rows.Values, nil, output, nil, nil)
-			noticeErr, transport := client.writeNotices(op)
+			noticeErr, transport := s.WriteNotices(op)
 			if noticeErr != nil {
 				t.Fatal(noticeErr)
 			}
 			if logical == nil && transport == nil {
 				var buffer []byte
-				logical, transport = client.writeFields(fields, &buffer)
+				logical, transport = s.WriteFields(fields, &buffer)
 			}
 			if transport != nil {
 				t.Fatal(transport)
@@ -102,24 +101,15 @@ func TestXMLServerActiveOutput(t *testing.T) {
 			if err := rows.Close(); err != nil {
 				t.Fatal(err)
 			}
-			if err := client.wire.flush(); err != nil {
+			if err := tr.Flush(); err != nil {
 				t.Fatal(err)
 			}
-			data := conn.output.Bytes()
 			var tags []byte
-			for len(data) != 0 {
-				if len(data) < 5 {
-					t.Fatal("short frame")
+			for _, message := range tr.sent {
+				tags = append(tags, message.tag)
+				if message.tag == 'N' && (!bytes.Contains(message.body, []byte("XX001")) || !bytes.Contains(message.body, []byte("Space required."))) {
+					t.Fatalf("notice payload=%q", message.body)
 				}
-				n := int(binary.BigEndian.Uint32(data[1:5])) + 1
-				if n < 5 || n > len(data) {
-					t.Fatal("invalid frame length")
-				}
-				tags = append(tags, data[0])
-				if data[0] == 'N' && (!bytes.Contains(data[:n], []byte("XX001")) || !bytes.Contains(data[:n], []byte("Space required."))) {
-					t.Fatalf("notice payload=%q", data[:n])
-				}
-				data = data[n:]
 			}
 			if string(tags) != tc.tags {
 				t.Fatalf("frame order=%q want=%q", tags, tc.tags)

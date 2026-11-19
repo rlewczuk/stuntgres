@@ -1,0 +1,109 @@
+package pgsession
+
+import (
+	"errors"
+	"math"
+
+	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/session"
+	"stuntgres/internal/sqlstate"
+)
+
+func (s *Session) DescriptionBody(schema []catalog.Column, formats []int16) ([]byte, error) {
+	s.RefreshEncoding()
+	if len(schema) > math.MaxInt16 {
+		return nil, &sqlstate.Error{Code: "54000", Message: "too many result columns"}
+	}
+	body := appendInt16(nil, int16(len(schema)))
+	for i, column := range schema {
+		var err error
+		body, err = s.codec.AppendText(s.ctx, body, column.Name)
+		if err != nil {
+			return nil, err
+		}
+		body = appendInt32(body, column.OriginTable)
+		body = appendInt16(body, column.OriginAttribute)
+		usage := column.Usage.BaseUsage()
+		body = appendInt32(body, uint32(usage.Type.ID()))
+		body = appendInt16(body, usage.Type.PostgreSQLTypeLength())
+		body = appendInt32(body, uint32(usage.Typmod))
+		var format int16
+		if len(formats) == 1 {
+			format = formats[0]
+		} else if len(formats) > 1 {
+			format = formats[i]
+		}
+		body = appendInt16(body, format)
+	}
+	return body, nil
+}
+
+func (s *Session) WriteDescription(schema []catalog.Column, formats []int16) error {
+	body, err := s.DescriptionBody(schema, formats)
+	if err != nil {
+		return err
+	}
+	return s.transport.Send('T', body)
+}
+
+// WriteFields frames already encoded values from the engine's shared codecs.
+// It never retains the borrowed fields after this synchronous write.
+func (s *Session) WriteFields(fields []session.ProtocolField, buffer *[]byte) (logicalErr, transportErr error) {
+	if len(fields) > math.MaxInt16 {
+		return &sqlstate.Error{Code: "54000", Message: "too many result columns"}, nil
+	}
+	body := appendInt16((*buffer)[:0], int16(len(fields)))
+	defer func() { *buffer = body }()
+	for _, field := range fields {
+		if field.Null {
+			body = appendInt32(body, math.MaxUint32)
+			continue
+		}
+		if len(field.Bytes) > MaxMessageLength-8-len(body) {
+			return &sqlstate.Error{Code: "54000", Message: "data row exceeds maximum allowed length"}, nil
+		}
+		body = appendInt32(body, uint32(len(field.Bytes)))
+		body = append(body, field.Bytes...)
+	}
+	return nil, s.transport.Send('D', body)
+}
+
+func (s *Session) WriteNotices(op *session.Operation) (logical, transport error) {
+	s.RefreshEncoding()
+	for _, notice := range op.DetachNotices() {
+		if err := s.notice(notice); err != nil {
+			var diagnostic *sqlstate.Error
+			if errors.As(err, &diagnostic) {
+				return err, nil
+			}
+			return nil, err
+		}
+	}
+	return nil, nil
+}
+
+func (s *Session) WriteActiveNotices(scope *core.StatementScope) (logical, transport error) {
+	if len(scope.Op.Notices) == 0 {
+		return nil, nil
+	}
+	err := scope.ProtocolNotices(func() error {
+		logical, transport = s.WriteNotices(scope.Op)
+		if logical != nil {
+			return logical
+		}
+		return transport
+	})
+	if transport != nil {
+		return nil, transport
+	}
+	return err, nil
+}
+
+func (s *Session) notice(d sqlstate.Error) error {
+	body, err := s.codec.NoticeBody(d)
+	if err != nil {
+		return err
+	}
+	return s.transport.Send('N', body)
+}

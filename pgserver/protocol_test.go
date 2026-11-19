@@ -55,37 +55,6 @@ func TestServerProtocolFraming(t *testing.T) {
 			}
 		}
 	})
-	t.Run("encoded fields preserve null empty and buffer ownership", func(t *testing.T) {
-		conn := framingInput(nil)
-		c := &client{wire: newWire(conn)}
-		fields := []session.ProtocolField{{Null: true}, {Bytes: []byte{}}, {Bytes: []byte{0, 255}}}
-		buffer := make([]byte, 0, 64)
-		original := buffer[:cap(buffer)]
-		logical, transport := c.writeFields(fields, &buffer)
-		if logical != nil || transport != nil {
-			t.Fatal(logical, transport)
-		}
-		if &buffer[0] != &original[0] {
-			t.Fatal("encoded row discarded sufficient buffer capacity")
-		}
-		// Borrowed engine fields can change after the synchronous frame write.
-		fields[2].Bytes[0] = 42
-		if err := c.wire.flush(); err != nil {
-			t.Fatal(err)
-		}
-		wantBody := []byte{0, 3, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 2, 0, 255}
-		if want := framingPacket('D', 20, wantBody); !bytes.Equal(conn.output.Bytes(), want) {
-			t.Fatalf("encoded row %x want %x", conn.output.Bytes(), want)
-		}
-		failure := errors.New("socket failed")
-		conn = framingInput(nil)
-		conn.writeErr = failure
-		c.wire = newWire(conn)
-		logical, transport = c.writeFields([]session.ProtocolField{{Bytes: make([]byte, 5000)}}, &buffer)
-		if logical != nil || !errors.Is(transport, failure) {
-			t.Fatalf("socket failure misclassified: %v / %v", logical, transport)
-		}
-	})
 	t.Run("connection COPY hooks reuse actual stream state", func(t *testing.T) {
 		logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(io.Discard, false)}
 		s, err := newServer(context.Background(), nil, nil, logs)

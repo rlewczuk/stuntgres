@@ -110,7 +110,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 					statement, err = scope.DescribeProtocolStatement(name)
 					var description []byte
 					if err == nil && statement.HasRows {
-						description, err = c.descriptionBody(statement.Description.Results, nil)
+						description, err = c.ps.DescriptionBody(statement.Description.Results, nil)
 					}
 					if err == nil {
 						response = func() error {
@@ -137,7 +137,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 					portal, err = scope.DescribeProtocolPortal(name)
 					var description []byte
 					if err == nil && portal.HasRows {
-						description, err = c.descriptionBody(portal.Columns, portal.Formats)
+						description, err = c.ps.DescriptionBody(portal.Columns, portal.Formats)
 					}
 					if err == nil {
 						response = func() error {
@@ -181,13 +181,13 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 				if e := op.Context().Err(); e != nil {
 					return e
 				}
-				if logical, socketErr := c.writeNotices(op); logical != nil {
+				if logical, socketErr := c.ps.WriteNotices(op); logical != nil {
 					return logical
 				} else if socketErr != nil {
 					transportErr = socketErr
 					return socketErr
 				}
-				logicalErr, socketErr := c.writeFields(fields, &body)
+				logicalErr, socketErr := c.ps.WriteFields(fields, &body)
 				if socketErr != nil {
 					transportErr = socketErr
 				}
@@ -217,7 +217,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 		}
 	}
 	c.capture.detail(message.tag, stepTarget, stepName, provenance)
-	if logical, socketErr := c.writeActiveNotices(scope); socketErr != nil {
+	if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
 		transportErr = socketErr
 		if err == nil {
 			err = socketErr
@@ -268,7 +268,7 @@ func (c *client) functionCommand(ctx context.Context, input *pgsession.Input) er
 	var transportErr error
 	if err == nil {
 		field, err = scope.CallProtocolFunction(input)
-		if logical, socketErr := c.writeActiveNotices(scope); socketErr != nil {
+		if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
 			transportErr = socketErr
 			if err == nil {
 				err = socketErr

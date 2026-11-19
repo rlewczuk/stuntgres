@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/statistics"
+	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 )
 
@@ -131,6 +132,7 @@ func newProtocolFatalHarness(t *testing.T) *protocolFatalHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
 	c.db = &database{engine: e}
 	c.database, c.user = c.session.DatabaseName, "postgres"
 	c.cycle = c.session.NewProtocolCycle()

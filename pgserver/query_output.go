@@ -3,72 +3,11 @@ package pgserver
 import (
 	"context"
 	"errors"
-	"math"
-	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/pgsession"
 	"stuntgres/internal/sqlstate"
 	"time"
 )
-
-func (c *client) descriptionBody(schema []catalog.Column, formats []int16) ([]byte, error) {
-	c.refreshEncoding()
-	if len(schema) > math.MaxInt16 {
-		return nil, &sqlstate.Error{Code: "54000", Message: "too many result columns"}
-	}
-	body := appendInt16(nil, int16(len(schema)))
-	for i, column := range schema {
-		var err error
-		body, err = c.wire.text.AppendText(c.ctx, body, column.Name)
-		if err != nil {
-			return nil, err
-		}
-		body = appendInt32(body, column.OriginTable)
-		body = appendInt16(body, column.OriginAttribute)
-		usage := column.Usage.BaseUsage()
-		body = appendInt32(body, uint32(usage.Type.ID()))
-		body = appendInt16(body, usage.Type.PostgreSQLTypeLength())
-		body = appendInt32(body, uint32(usage.Typmod))
-		var format int16
-		if len(formats) == 1 {
-			format = formats[0]
-		} else if len(formats) > 1 {
-			format = formats[i]
-		}
-		body = appendInt16(body, format)
-	}
-	return body, nil
-}
-
-func (c *client) writeDescription(schema []catalog.Column, formats []int16) error {
-	body, err := c.descriptionBody(schema, formats)
-	if err != nil {
-		return err
-	}
-	return c.wire.send('T', body)
-}
-
-// writeFields frames already encoded values from the engine's shared codecs.
-// It never retains the borrowed fields after this synchronous write.
-func (c *client) writeFields(fields []session.ProtocolField, buffer *[]byte) (logicalErr, transportErr error) {
-	if len(fields) > math.MaxInt16 {
-		return &sqlstate.Error{Code: "54000", Message: "too many result columns"}, nil
-	}
-	body := appendInt16((*buffer)[:0], int16(len(fields)))
-	defer func() { *buffer = body }()
-	for _, field := range fields {
-		if field.Null {
-			body = appendInt32(body, math.MaxUint32)
-			continue
-		}
-		if len(field.Bytes) > maxMessageLength-8-len(body) {
-			return &sqlstate.Error{Code: "54000", Message: "data row exceeds maximum allowed length"}, nil
-		}
-		body = appendInt32(body, uint32(len(field.Bytes)))
-		body = append(body, field.Bytes...)
-	}
-	return nil, c.wire.send('D', body)
-}
 
 func (c *client) writeSQLError(ctx context.Context, source string, err error) error {
 	return c.writeContextError(ctx, session.ProtocolContext{Source: source}, err)
