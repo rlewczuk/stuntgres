@@ -1446,6 +1446,7 @@ Unexported constructors used by the state machine:
 func newResult(status ExecStatus, encoding int) *Result
 func (r *Result) setFields(fields []FieldDesc)
 func (r *Result) setParamTypes(types []uint32)
+func (r *Result) setBinary(binary bool)
 func (r *Result) setCmdStatus(tag string)            // keeps at most 63 bytes
 func (r *Result) setError(fields []ErrorField, message, query string)
 func (r *Result) appendRow(body []byte)              // caller ran CheckDataRow
@@ -1810,10 +1811,10 @@ parser's error (`42601`) and leaves the content as it was.
   rules and examples, never computed by the code under test.
 - **State machine without an engine**: tests build a `Conn` literal, append backend
   messages to `rbuf` with the test encoders of `backend_test.go`
-  (`tRowDescription`, `tDataRow`, `tCommandComplete`, `tError`, `tNotice`,
-  `tParameterStatus`, `tReady`, `tNotification`, `tParameterDescription`,
-  `tCopyResponse`), and call `parse`/`GetResult`. Every row of table 7.4 has at least
-  one case.
+  (`tRowDescription`, `tDataRow`, `tCommandComplete`, `tError` for both error and
+  notice bodies, `tParameterStatus`, `tReady`, `tNotification`,
+  `tParameterDescription`, `tCopyResponse`), and call `parse`/`GetResult`. Every row
+  of table 7.4 has at least one case.
 - **Engine-backed tests** (transport onward) are in `*_linux_test.go` files and use
   `helpers_linux_test.go` (part 07): `testHost(t)` returns a cluster host name unique
   to the test and registers a cleanup that closes its connections and drops the
