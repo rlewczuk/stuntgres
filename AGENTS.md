@@ -34,6 +34,7 @@
 - `internal/util`: SQL-independent data structures (e.g. `PersistentMap`); stdlib only.
 - `internal/sqlstate`: shared SQL errors; root `Error` aliases it. Tests assert the
   SQLState interface, not `*pq.Error`.
+- `internal/pgsession`: transport-neutral protocol sessions; read its [contract](internal/pgsession/README.md) for protocol orchestration work.
 - `pgserver`: importable wire server; read its [API and lifecycle contract](pgserver/README.md)
   for TCP/pipe transport, admission, cancellation, logging and shutdown work.
 - `cmd/stuntgres`: thin CLI/process/PID/TTY adapter over `pgserver`.

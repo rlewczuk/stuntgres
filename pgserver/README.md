@@ -126,12 +126,15 @@ active dump cancellation and stable completion publication. One lifecycle worker
 serializes explicit dumps and terminal finalization; it does not hold that mutex
 over engine work, hashing, file/network/log I/O or user callbacks.
 
-Private `server.mu` owns physical clients, backend registrations, identity allocation,
-admission and command-cancel slots. Closing admission uses the same lock as
-`workers.Add`; accept is stopped/joined before workers.Wait, so no zero-count
-Wait races later Add. Lifecycle may acquire core.mu only to fence admission; core
-never acquires lifecycle.mu. Context cancellation fences exact command slots under
-core.mu, without engine/socket I/O; release it before reference cancel socket work.
+Private `server.mu` owns physical clients, backend registrations, identity allocation
+and admission. Closing admission uses the same lock as `workers.Add`; accept is
+stopped/joined before workers.Wait, so no zero-count Wait races later Add.
+Lifecycle may acquire core.mu only to fence admission; core never acquires
+lifecycle.mu. Each per-command `CommandSlot` has its own leaf mutex, ordered
+`server.mu -> CommandSlot mutex`. Only context cancellation runs under the slot
+mutex, with no engine/socket work. Begin and completion belong to the serial
+owner; completion runs exactly once before a later Begin, while Cancel may run
+concurrently. Release both locks before reference cancellation socket work.
 Shutdown cancels all command descendants before allowing any session to end.
 
 The log mutex serializes complete records across operational/SQL/query sinks and
@@ -146,15 +149,11 @@ also joins accept, parent/core watcher and lifecycle completion before Done.
 - Protocol 3.0, 3.1 and 3.2 share one session authority; newer 3.x minors
   negotiate 3.2. Cancel keys are opaque and instance-local; cancellation targets
   an active command, never a later one.
-- One dispatcher owns serialized output and normal/extended/COPY/recovery state.
-  The reader has bounded reusable buffering; announced message lengths never
-  cause body-sized allocations.
-- Engine operations are fresh per extended command and are not retained over
-  idle frontend waits. Prepared names, portals, codecs and transaction
-  publication are engine-owned.
-- COPY streams through unlocked engine callbacks. Input publication waits for
-  the terminal protocol outcome; notification delivery waits for an idle
-  transaction boundary.
+- One physical dispatcher owns serialized output; Session owns
+  normal/extended/COPY/recovery state. The reader has bounded reusable buffering;
+  announced message lengths never cause body-sized allocations.
+- See the [pgsession contract](../internal/pgsession/README.md) for command-local
+  operations, COPY/notification timing, encoding authority and retained SQL context.
 - CancelRequest and SQL cancellation share the engine's cancellation cause.
   Physical termination independently wakes frontend/COPY waits before lease
   cleanup. Only the serial writer emits terminal frames; partial/failed writes
@@ -164,14 +163,6 @@ also joins accept, parent/core watcher and lifecycle completion before Done.
   the published primary independently of that cleanup. Every terminal
   attempt is latched before deadline installation, logging or frame output and
   uses the existing bounded write budget; failed attempts are never repeated.
-- Client encodings use captured engine conversion authority and shared typed
-  codecs, not a transport-only registry. Decode before name lookup or mutation;
-  encode textual output before publishing lengths. Binary framing and opaque
-  payloads remain bytes. Startup diagnostics precede session admission and do
-  not borrow later runtime authority.
-- The admitted operation retains original frontend SQL and typed parameter
-  context for diagnostics/logging. Nested execution does not substitute a
-  different frontend source.
 - Dual-backend forwarding has one dispatcher-owned write side and one reference
   reader per connection. Failures close the reference so late responses cannot
   be attributed to a later cycle.

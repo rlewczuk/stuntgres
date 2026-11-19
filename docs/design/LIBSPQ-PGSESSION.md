@@ -134,10 +134,11 @@ func New(cfg Config) *Session
 // when the session is being terminated. While skipping to Sync after an
 // extended-protocol error, non-Sync messages are released and ignored.
 // A nil result means the connection continues. A FATAL *sqlstate.Error means
-// the connection must end: if FatalSent reports false the caller reports it
-// with WriteSQLError, otherwise it was already sent. ErrUnknownMessage means
-// the tag is not a frontend message. Any other error is a transport failure:
-// stop without further output.
+// the connection must end: if FatalAttempted reports false the caller reports it
+// with WriteSQLError; otherwise a terminal write was already attempted and must
+// not be retried, whether it succeeded or failed. ErrUnknownMessage means the tag
+// is not a frontend message. Any other error is a transport failure: stop without
+// further output.
 func (s *Session) Dispatch(ctx context.Context, m Message) error
 
 var ErrUnknownMessage = errors.New("pgsession: unknown frontend message type")
@@ -364,7 +365,7 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except steps 07, 11, 13, 14, 15, 16, 17 and 18's owning design corrections in this document.
+  touched, except steps 07, 11, 13, 14, 15, 16, 17, 18 and 19's owning design corrections in this document.
   Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
