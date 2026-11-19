@@ -31,15 +31,22 @@ deadlines: 900 s for `check`, `racecheck` and `bench`; 1800 s for `quickcheck` a
 | --- | --- |
 | `make generate` | Regenerate `internal/parser/grammar_gen.go` and `internal/sqltype/unicode16` tables. |
 | `make build` | Compile all packages. |
+| `make libspq` | Build the C shared library, static archive and public headers under `build/libspq/`. |
+| `make libspq-check` | Build libspq, validate exports and C11 headers, check libpq-name coexistence, and run the C++ ABI suite. |
 | `make fmtcheck` | Check existing tracked production Go formatting (Python 3), excluding tests and files under `reference/` or `smoke/`; deleted files are skipped, inventory and formatter errors fail. |
 | `make check RUN='...'` | Selected tests only (`RUN` required). `RACE=1` adds `-race`; `REFERENCE=1` also runs the pinned PostgreSQL backend. |
 | `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. |
 | `make racecheck` | Full Docker-free suite with `-race`. |
 | `make bench` | `BenchmarkOpenDatabase`: fresh engine, connector, pool, Ping and Close; five runs with allocations. Target: under 1 ms/op. |
 | `make finalcheck` | Generation, the startup benchmark and the dependency list. |
-| `make deps` | Non-standard dependencies of the libraries (`. ./dual ./pgserver/... ./internal/...`) and third-party ones of `./cmd/...`. |
+| `make deps` | Non-standard library dependencies (`. ./dual ./pgserver/... ./internal/... ./bindings/...`), a separate `-tags libspq ./bindings/...` listing, and third-party dependencies of `./cmd/...`. |
 | `make race` | Very slow full race suite with `noservertests`. Run only when explicitly asked. |
 | `make refcheck` | Complete real-PostgreSQL suite. **Human-only; agents never run it.** |
+
+The standalone `libspq` targets need Linux, cgo and a C11 compiler;
+`libspq-check` also needs `g++` with C++17 support. Neither target is part of
+`quickcheck`; the ordinary Go client tests are. Artifacts stay under the
+git-ignored `build/libspq/` directory.
 
 Timings on the shared development machine inflate two to three times while other
 sessions run suites. Check `uptime` and compare allocation counts before
@@ -63,12 +70,17 @@ in tests.
 
 ## Dependencies
 
-- Library code (`.`, `dual`, `pgserver/...` and `internal/...`, the first `make deps` list) may depend
-  only on the standard library and `stuntgres/...` packages. `cmd/stuntgres` may
-  also use cobra and viper with their dependencies (the second list); library
-  packages never import them. goyacc is a generation tool.
+- Library code (`.`, `dual`, `pgserver/...`, `internal/...` and `bindings/...`)
+  may depend only on the standard library (including `runtime/cgo`) and
+  `stuntgres/...` packages. `make deps` lists these first without build tags,
+  then separately lists `-tags libspq ./bindings/...` to include the cgo shim.
+  `cmd/stuntgres` may also use cobra and viper with their dependencies in the
+  command dependency list; library packages never import them. goyacc is a
+  generation tool.
 - lib/pq, pgx, sqlmw and testcontainers are test-only. `reference/fixture` is test
   support and must never be imported by production code.
+- The vendored doctest header at `bindings/libspq/tests/third_party/doctest.h`
+  is test-only C++; its MIT licence is beside it in `LICENSE.doctest.txt`.
 
 ## Code statistics
 

@@ -10,10 +10,16 @@ package's `README.md` under `## Testing`.
   in `reference/` as **dual-mode reference tests**. This covers direct and prepared
   execution, rows, metadata, diagnostics, cancellation and SQL witnesses around
   native controls. Root, `smoke/` (legacy; only `smoke/catalog_test.go` remains),
-  `internal/` and other directories are forbidden for them.
+  `internal/` and other directories are forbidden for them, except for the bounded
+  C ABI suite below.
 - When working in an area with offending tests, migrate them to `reference/`.
   Keep the complete assertion set and execution routes, merge with existing
   coverage, and delete the originals; leave no native-only copies.
+- `bindings/libspq/tests` is the sole sanctioned native-only C++ suite issuing SQL
+  through a public API. It tests C ABI states, ownership and lifetime, ordering,
+  errors, descriptors, threads and fork. SQL only produces protocol shapes;
+  SQL behavior remains covered in `reference/`. The Go tests beside
+  `bindings/libspq/spq` are internal package unit tests, not a second SQL suite.
 - Files tagged `//go:build reference` hold legacy PostgreSQL-only tests that run
   only with `REFERENCE=1` (a quick-mode run never covers them). Migrate them to
   untagged dual-mode tests when working in their area.

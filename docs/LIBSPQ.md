@@ -6,10 +6,12 @@ exists so that language bindings (Python, Ruby, Node.js, Java) can be written on
 one C ABI and let application unit tests run against the embedded engine instead of a
 PostgreSQL server.
 
-**Status.** This document is the consumer contract that the implementation must meet.
-The library is being built by the `LIBSPQ-*` catalog parts; until they are done, treat
-every statement here as the specification, not as shipped behavior. Internal design
-lives in `docs/design/LIBSPQ-PGSESSION.md`, `LIBSPQ-CLIENT.md` and `LIBSPQ-CABI.md`.
+**Status.** libspq is implemented, with all 116 public functions declared in
+`libspq-fe.h` and `libspq-ext.h` exported by the built shared library: none are
+missing, including the portal and notice-queue extensions. This establishes API
+availability, not blanket semantic or PostgreSQL-oracle compatibility. This document
+remains the consumer contract; internal design lives in `docs/design/LIBSPQ-PGSESSION.md`,
+`LIBSPQ-CLIENT.md` and `LIBSPQ-CABI.md`.
 
 libspq is not a general replacement for libpq. It has no network, no authentication, no
 TLS, and only the functions the bindings need.

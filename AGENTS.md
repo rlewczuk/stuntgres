@@ -9,6 +9,7 @@
 - **MANDATORY for any test work:** read and follow [docs/TESTING.md](docs/TESTING.md)
   before adding, changing or migrating a test.
 - [docs/DRIVER.md](docs/DRIVER.md) and [docs/FIXTURES.md](docs/FIXTURES.md): public Go API contracts.
+- For C ABI or binding work, read [docs/LIBSPQ.md](docs/LIBSPQ.md): the libspq consumer contract.
 - Each package's `README.md`: its contract, layer, imports and `## Testing` instructions.
 - [docs/GLOSSARY.md](docs/GLOSSARY.md): the engine's vocabulary; use its terms.
 - `docs/design/`: design notes; `.cswd/`: catalog-part workflow.
@@ -37,6 +38,9 @@
 - `internal/pgsession`: transport-neutral protocol sessions; read its [contract](internal/pgsession/README.md) for protocol orchestration work.
 - `pgserver`: importable wire server; read its [API and lifecycle contract](pgserver/README.md)
   for TCP/pipe transport, admission, cancellation, logging and shutdown work.
+- `bindings/libspq`: tagged Linux cgo package `main` over ordinary pure-Go
+  `bindings/libspq/spq`; see [consumer contract](docs/LIBSPQ.md). Build/native tests:
+  `make libspq` / `make libspq-check`; client tests run with ordinary Go tests.
 - `cmd/stuntgres`: thin CLI/process/PID/TTY adapter over `pgserver`.
 - `internal/serverauth` and `internal/serverref`: shared account/userfile and
   reference-option owners used by the embedded server and CLI.
@@ -119,6 +123,8 @@ Run from the repository root (Go ≥ 1.26; `REFERENCE=1` also needs Docker):
 ```sh
 make generate                     # regenerate parser and Unicode tables
 make build                        # compile production packages
+make libspq                       # C shared library, static archive and headers
+make libspq-check                 # native C ABI checks and C++ suite
 make check RUN='^TestName$'       # selected tests only; RACE=1, REFERENCE=1 optional
 make quickcheck                   # full Docker-free suite before review/merge
 make racecheck                    # full quick suite with -race

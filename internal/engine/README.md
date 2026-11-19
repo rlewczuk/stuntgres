@@ -6,9 +6,9 @@ the publish step and transaction lifecycle belong to [`core`](core/README.md).
 Statement families own their `*cmds` executors and hosts; lower packages own the
 decisions those executors orchestrate.
 
-No production package imports the root except the driver and the wire server
-`pgserver`. Both use only its constructors and controls and name core types for
-everything else. Tests compose engines here and use
+No production package imports the root except the driver, the wire server
+`pgserver` and the libspq client `bindings/libspq/spq`. These adapters use only its
+constructors and controls and name core types for everything else. Tests compose engines here and use
 [`enginetest`](enginetest/README.md).
 
 ## Composition

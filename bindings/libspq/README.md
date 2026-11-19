@@ -5,20 +5,19 @@ a subset of the libpq API under `SPQ…` / `spg_…` names. The consumer contrac
 [docs/LIBSPQ.md](../../docs/LIBSPQ.md); the design of this directory is
 [docs/design/LIBSPQ-CABI.md](../../docs/design/LIBSPQ-CABI.md).
 
-This skeleton implements only the three version functions. The layers and invariants
-below are the architectural contract for the remaining binding families.
-
 ## Layers
 
 - `include/`: the public headers. `libspq-fe.h` is the libpq subset, `libspq-ext.h` the
   `SPQX` extensions, `libspq-compat.h` optional macros for the libpq names.
 - C files: every public function, the immutable result blocks and their accessors, the
   wait loops, the fork guard, cancel, and callback delivery.
-- Go files of this directory (package `main`): marshalling between C and package `spq`
-  through hidden `spqgo_*` exports. They carry the build tag `libspq`, so `go build ./...`
-  and `go test ./...` never compile this directory and never need a C compiler.
-- `spq/`: the pure-Go client that implements the behavior
-  ([docs/design/LIBSPQ-CLIENT.md](../../docs/design/LIBSPQ-CLIENT.md)).
+- Go files of this directory (package `main`): the Linux cgo shim, marshalling
+  between C and package `spq` through hidden `spqgo_*` exports. Production files
+  require `libspq && cgo && linux`; ordinary `go build ./...` and `go test ./...`
+  exclude the shim and do not need a C compiler for it.
+- `spq/`: the ordinary pure-Go client that implements the protocol behavior
+  ([docs/design/LIBSPQ-CLIENT.md](../../docs/design/LIBSPQ-CLIENT.md)); it is included
+  in ordinary Go builds and tests.
 
 ## Invariants
 
@@ -28,8 +27,9 @@ below are the architectural contract for the remaining binding families.
 - Nothing enters Go in a process forked after the library was loaded.
 - `SPQcancel` is async-signal-safe C.
 - Notice callbacks run in C on the calling thread after the Go call has returned.
-- One C file, one Go file and one test file per function family; `spq_int.h` is the
-  only shared private header.
+- Files are organized by function-family ownership, not a one-to-one C/Go/test
+  triplet: C-only families, shared helpers and test-tagged Go bridges also exist.
+  `spq_int.h` is the shared private header.
 
 ## Building
 
@@ -43,10 +43,9 @@ make libspq         # build/libspq/lib/libspq.so, libspq.a, build/libspq/include
 make libspq-check   # the same, then the symbol check and the C and C++ tests
 ```
 
-The C++ tests in `tests/` use the vendored doctest header (`tests/third_party/`). They
-check the C API, not SQL features. The skeleton checks the three version functions;
-later families cover states, ownership, ordering, error reporting, descriptors,
-threads and fork. Select the implemented build family with:
+The C++ tests in `tests/` use the vendored doctest header (`tests/third_party/`)
+to exercise the C ABI. See [test placement policy](../../docs/TESTING.md#placement-policy)
+for the boundary with SQL reference coverage. Select a test family with:
 
 ```sh
 build/libspq/spq_tests --test-case='build:*'
