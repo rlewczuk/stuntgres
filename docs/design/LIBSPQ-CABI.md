@@ -38,9 +38,9 @@ package bindings/libspq/spq                all libpq behavior
   accessors, `SPQclear` and `SPQfreemem` never enter Go. A result survives
   `SPQfinish` and may be read from any thread.
 - **F3 The connection object is a C struct** holding the `runtime/cgo.Handle` of the
-  `*spq.Conn`, the readiness and cancel descriptors, the notice hooks, the queue of
-  notices waiting for delivery, and C-owned copies of the strings connection
-  accessors return.
+  `*spq.Conn`, the notice hooks, the queue of notices waiting for delivery, and
+  C-owned copies of the strings connection accessors return. Connection descriptors
+  remain Go-owned and are read on demand, never cached in C.
 - **F4 Blocking functions wait in C.** Every `spq` method is nonblocking and reports
   "would block" (CLIENT R2). The shim loop is: call; when it reports would-block,
   `poll()` the readiness descriptor (retry on `EINTR`) and call again. The rules of
@@ -577,7 +577,9 @@ enum spq_int
 	SPQ_INT_TRANSACTION_STATUS,
 	SPQ_INT_PROTOCOL_VERSION,
 	SPQ_INT_SERVER_VERSION,
-	SPQ_INT_BACKEND_PID
+	SPQ_INT_BACKEND_PID,
+	SPQ_INT_SOCKET,
+	SPQ_INT_CANCEL_FD
 };
 
 /* Notice hooks of a connection; a result keeps the copy it was created with. */
@@ -601,9 +603,6 @@ struct spg_conn
 {
 	uintptr_t	handle;			/* runtime/cgo.Handle of the *spq.Conn; 0 when
 								 * the object was built without entering Go */
-	int			sock;			/* readiness descriptor, -1 when none */
-	int			cancel_fd;		/* write end of the cancel socketpair, -1 when
-								 * none; owned by Go */
 	struct spq_hooks hooks;
 	int			notice_queue;	/* 1: notices stay queued (LIBSPQ-EXT-02) */
 	SPGresult  *notices_head;	/* notices handed over by Go, oldest first */
@@ -664,7 +663,7 @@ struct spg_result
 
 struct spg_cancel
 {
-	int			fd;				/* duplicate of spg_conn.cancel_fd */
+	int			fd;				/* owned duplicate of the current Go cancel writer */
 };
 
 /* guard.c */
@@ -718,13 +717,18 @@ extern SPGnotify *spq_notify_new(const char *relname, int be_pid, const char *ex
 
 ### 4.2 Connection object
 
-- Allocated by `spq_conn_alloc` with `calloc`; `sock` and `cancel_fd` start at -1 and
-  `hooks` is set by `spq_default_hooks`. Freed only by `SPQfinish`.
+- Allocated by `spq_conn_alloc` with `calloc`; `hooks` is set by
+  `spq_default_hooks`. Freed only by `SPQfinish`.
 - `handle` is written by the Go connect functions (`spqgo_connect` and the variants of
-  the connect-async part) together with `sock` and `cancel_fd`:
-  `conn.handle = C.uintptr_t(cgo.NewHandle(c))`, `conn.sock = C.int(c.Socket())`,
-  `conn.cancel_fd = C.int(c.CancelFD())`. The descriptor numbers never change
-  afterwards (CLIENT 6.7); `SPQsocket` returns the cached number without entering Go.
+  the connect-async part): `conn.handle = C.uintptr_t(cgo.NewHandle(c))`.
+- Readiness and cancellation descriptors belong to Go. Normal reset retains their
+  numbers, but failed startup, recovered application failure and Close retire them
+  (CLIENT 6.7). The C handle may outlive that retirement, so C never caches borrowed
+  numbers: `SPQsocket` obtains the current `Socket()` through `spqgo_conn_int`.
+  `SPQgetCancel` obtains the current `CancelFD()` and immediately duplicates it in
+  the same serialized connection call. Autonomous worker teardown does not close
+  descriptors; only the serialized application calls do. A current -1 must never
+  be replaced with an earlier number that the operating system may have reused.
 - A connection is **usable** when `spq_conn_usable(conn)` holds:
   `conn != NULL && conn->handle != 0 && !spq_in_child()`. Every function that enters Go
   checks it first.
@@ -923,9 +927,10 @@ result without fields `ntups` is 0 and `len` is 0.
 
 ### 4.6 Other objects
 
-- `SPGcancel`: `malloc`; `fd` is `fcntl(conn->cancel_fd, F_DUPFD_CLOEXEC, 0)`, so it
-  stays valid after `SPQfinish` closes the original. `SPQfreeCancel` closes it and
-  frees.
+- `SPGcancel`: `malloc`; `fd` is an owned `F_DUPFD_CLOEXEC` duplicate of the
+  current Go `CancelFD()`, obtained and duplicated during one serialized connection
+  call. It stays valid after Go closes the original, including during recovery.
+  `SPQfreeCancel` closes the duplicate and frees the object.
 - `SPGnotify`: one `malloc` block holding the struct followed by the two strings;
   `relname` and `extra` point into the block; `next` is NULL. Released with
   `SPQfreemem`.
@@ -989,7 +994,7 @@ definitions in the preamble of a file that uses `//export`.
 | Helper | File | Definition |
 |---|---|---|
 | `lookup(h C.uintptr_t) *spq.Conn` | `conn.go` | `cgo.Handle(h).Value().(*spq.Conn)` |
-| `attach(conn *C.SPGconn, c *spq.Conn)` | `conn.go` | writes `handle`, `sock`, `cancel_fd` (4.2) |
+| `attach(conn *C.SPGconn, c *spq.Conn)` | `conn.go` | writes only `handle` (4.2); never caches borrowed descriptors |
 | `goString(s *C.char) string` | `conn.go` | `""` for NULL, else `C.GoString(s)` |
 | `optString(s *C.char) *string` | `conn.go` | nil for NULL, else pointer to `C.GoString(s)` |
 | `boolInt(b bool) C.int` | `conn.go` | 1 or 0 |
@@ -1115,9 +1120,9 @@ notices. "Fail" is the value returned after a recovered panic.
 
 | Export (C prototype as generated) | Go signature | Wraps (CLIENT 2) | Pointers and results | Fail | File |
 |---|---|---|---|---|---|
-| `void spqgo_connect(SPGconn* conn, char* conninfo)` ◆ | `(conn *C.SPGconn, conninfo *C.char)` | `Connect(goString(conninfo))`, `attach` | `conninfo` borrowed; writes `conn` fields | fields stay 0 / -1 | `conn.go` |
+| `void spqgo_connect(SPGconn* conn, char* conninfo)` ◆ | `(conn *C.SPGconn, conninfo *C.char)` | `Connect(goString(conninfo))`, `attach` | `conninfo` borrowed; writes `conn.handle` | handle stays 0 | `conn.go` |
 | `void spqgo_finish(uintptr_t h)` | `(h C.uintptr_t)` | `Close()`, then `cgo.Handle(h).Delete()` | — | — | `conn.go` |
-| `int spqgo_conn_int(uintptr_t h, int which)` | `(h C.uintptr_t, which C.int) (rc C.int)` | `Status`, `TransactionStatus`, `ProtocolVersion`, `ServerVersion`, `BackendPID` by `enum spq_int` | — | `SPQ_CONNECTION_BAD` for `SPQ_INT_STATUS`, `SPQTRANS_UNKNOWN` for the transaction status, 0 otherwise | `conn.go` |
+| `int spqgo_conn_int(uintptr_t h, int which)` | `(h C.uintptr_t, which C.int) (rc C.int)` | `Status`, `TransactionStatus`, `ProtocolVersion`, `ServerVersion`, `BackendPID`, `Socket`, `CancelFD` by `enum spq_int` | descriptor results are borrowed snapshots within the serialized call | `SPQ_CONNECTION_BAD` for `SPQ_INT_STATUS`, `SPQTRANS_UNKNOWN` for transaction status, -1 for `SPQ_INT_SOCKET` and `SPQ_INT_CANCEL_FD`, 0 otherwise | `conn.go` |
 | `char* spqgo_conn_string(uintptr_t h, int which)` | `(h C.uintptr_t, which C.int) (s *C.char)` | `ErrorMessage`, `DB`, `User`, `Password`, `Host`, `Port`, `Options` by `enum spq_str` | result: `malloc` string, C owns | NULL | `conn.go` |
 | `char* spqgo_parameter_status(uintptr_t h, char* name)` | `(h C.uintptr_t, name *C.char) (s *C.char)` | `ParameterStatus` | result: `malloc` string or NULL when unknown | NULL | `conn.go` |
 | `int spqgo_send_query(uintptr_t h, char* query)` | `(h C.uintptr_t, query *C.char) (rc C.int)` | `SendQuery(optString(query))` | borrowed | 0 | `query.go` |
@@ -1184,9 +1189,9 @@ spq_wait_readable(SPGconn *conn)
 {
 	struct pollfd pfd;
 
-	if (conn->sock < 0)
+	pfd.fd = SPQsocket(conn);
+	if (pfd.fd < 0)
 		return 0;
-	pfd.fd = conn->sock;
 	pfd.events = POLLIN;
 	for (;;)
 	{
@@ -1307,7 +1312,7 @@ SPQconnectdb(const char *conninfo)
 | `SPQdb`, `SPQuser`, `SPQpass`, `SPQhost`, `SPQport`, `SPQoptions` | NULL | cached string of the matching `enum spq_str` |
 | `SPQparameterStatus` | NULL; also NULL when `paramName` is NULL | `spqgo_parameter_status`; store in the `params` list (4.2); NULL when the parameter is unknown |
 | `SPQprotocolVersion`, `SPQserverVersion`, `SPQbackendPID` | 0 | `spqgo_conn_int` |
-| `SPQsocket` | -1 | `conn->sock` (no Go call) |
+| `SPQsocket` | -1 | `spqgo_conn_int(h, SPQ_INT_SOCKET)` after the usability/fork guard; never returns a retired cached number |
 | `SPQlibVersion` | — | returns 180006 |
 | `SPQisthreadsafe` | — | returns 1 |
 | `SPQXversion` | — | returns `"0.1.0"` |
@@ -1449,20 +1454,26 @@ counts the terminating NUL, as in libpq.
 
 ### 6.9 Cancel (`cancel.c`)
 
-Pure C; the file includes no Go header.
+`SPQgetCancel` enters Go only to obtain the current borrowed cancel writer after
+the usability/fork guard. The C file includes `"spq_int.h"` then
+`"_cgo_export.h"`. `SPQcancel` and `SPQfreeCancel` remain pure C.
 
 ```c
 SPGcancel *
 SPQgetCancel(SPGconn *conn)
 {
 	SPGcancel  *cancel;
+	int			fd;
 
-	if (conn == NULL || conn->cancel_fd < 0 || spq_in_child())
+	if (!spq_conn_usable(conn))
+		return NULL;
+	fd = spqgo_conn_int(conn->handle, SPQ_INT_CANCEL_FD);
+	if (fd < 0)
 		return NULL;
 	cancel = malloc(sizeof(*cancel));
 	if (cancel == NULL)
 		return NULL;
-	cancel->fd = fcntl(conn->cancel_fd, F_DUPFD_CLOEXEC, 0);
+	cancel->fd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
 	if (cancel->fd < 0)
 	{
 		free(cancel);
@@ -1650,7 +1661,10 @@ The parent is unaffected by anything the child does.
   on their own connections)**.
 - `SPQcancel` may run concurrently with anything, on any thread or in a signal handler.
   It touches only its own `SPGcancel` object.
-- `SPQsocket` reads one `int` that never changes after connect.
+- `SPQsocket` reads the current Go-owned descriptor after the fork guard. The
+  one-caller rule also covers `SPQgetCancel` through its immediate descriptor
+  duplication; no other application call may retire that borrowed descriptor in
+  between. Autonomous worker teardown never closes connection descriptors.
 - Results are immutable; any number of threads may read one. `SPQclear` must not race
   with readers.
 - A connection has no thread affinity: consecutive calls may come from different
