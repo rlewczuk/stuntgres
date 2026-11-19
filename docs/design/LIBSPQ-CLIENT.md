@@ -696,8 +696,15 @@ them, `application_name` (3.5) and `client_encoding` (3.5) when set.
 ```go
 // registry holds the clusters of the process.
 var registry struct {
-	mu       sync.Mutex
-	clusters map[string]*cluster // key: cluster name "<host>:<port>"
+	mu           sync.Mutex
+	clusters     map[string]*cluster // key: cluster name "<host>:<port>"
+	initializing map[string]*clusterInit
+}
+
+type clusterInit struct {
+	done chan struct{}
+	cl   *cluster
+	err  error
 }
 
 type cluster struct {
@@ -724,27 +731,38 @@ func (cl *cluster) bootstrap(ctx context.Context, statement string) error
 Lock order: `registry.mu` before `cluster.mu`; `cluster.provision` is taken with
 neither held. No lock is held while the engine runs, except `cluster.provision`
 around a bootstrap session.
+Pending initialization is represented by one per-key completion record. Waiters
+release `registry.mu` before receiving from `done`; closing it publishes the fully
+initialized cluster or the failed attempt's error to those waiters.
 
 ### 4.2 Creating a cluster
 
-`clusterFor` creates the engine under `registry.mu` (creation is in-memory and takes
-under a millisecond). It then collects the known setting names with one bootstrap
-session, exactly as `pgserver/database.go` `provision` does:
+`clusterFor` checks the published map under `registry.mu`. An existing pending
+record is retained, then awaited outside the lock; its cluster/error is returned
+directly, including failures. Otherwise the caller reserves the name with one new
+completion record and releases the lock before constructing
+`engine.NewWithSettings(nil, "postgres", false)`. Only the reservation owner builds
+an engine, while other names can initialize independently.
 
-```go
-known := pgsession.SettingNames{}
-principal, err := e.ResolveLogin("postgres")
-admission, err := e.AdmitDatabase(ctx, principal, 1, core.DatabaseSelector{})
-boot, err := admission.Target().StartSession(ctx, admission,
-	session.SessionStart{ID: 1, Defaults: known})
-admission.Release()
-boot.RequestEnd(session.CleanClose)
-err = boot.WaitEnd(context.Background())
-```
+Before publication, the owner collects known setting names using
+`context.Background()`: resolve login `postgres`, admit id 1 with
+`core.DatabaseSelector{}`, and start on `admission.Target()` with
+`session.SessionStart{ID: 1, Defaults: pgsession.SettingNames(cl.known)}`.
+Check every error and release admission even if startup fails. Any started session
+must receive `RequestEnd(session.CleanClose)` and a checked
+`WaitEnd(context.Background())`; cleanup errors also fail initialization.
+No engine work or terminal join holds the registry or cluster mutex.
 
-**(measured)** A fresh engine has exactly one database, `postgres`, and the provider
-sees 397 definition names, among them `application_name`, `client_encoding` and
-`search_path`.
+Only after successful cleanup does the owner publish the completed cluster under
+`registry.mu`. It records the result, removes the pending entry and closes `done`
+under that lock. Failure publishes no cluster and returns no partial pointer.
+Existing waiters receive that attempt's error; later callers may reserve a retry.
+The registry retains no completed initialization record. The published known-name
+map is immutable and includes `application_name`, `client_encoding`, `search_path`.
+
+`dropCluster` waits outside both mutexes for pending initialization, then rechecks
+the registry and applies §4.6, including after initialization failure. It neither
+deletes pending reservations nor returns their initialization errors.
 
 ### 4.3 Session ids
 
@@ -783,16 +801,26 @@ SQLSTATE (`stuntgres: authenticated role "x" does not exist`), so the role is lo
 first instead of interpreting that error. `AdmitDatabase` reports a missing database as
 `*sqlstate.Error` FATAL `3D000` `database "x" does not exist`. `CREATE DATABASE` works
 while other sessions are connected to `postgres`. A second `CREATE ROLE` fails with
-`42710`, a second `CREATE DATABASE` with `42P04`; `bootstrap` treats both as success,
-which settles the race between two connections that provision the same name.
+`42710`, a second `CREATE DATABASE` with `42P04`. Only `admit` forgives duplicates:
+`42710` for its role creation and `42P04` for its database creation. Existing roles
+are never altered. Other errors propagate.
 
-`bootstrap` takes `cl.provision`, opens a session of role `postgres` with id 1 in the
-default database (the three engine calls of 4.2 with a nil `Defaults`), wraps it in
-`pgsession.New` with a transport that records the backend messages, dispatches one
-`Q` message with the statement, ends the session (`RequestEnd(CleanClose)`,
-`WaitEnd`), and returns nil unless the recording contains an `E` message; then it
-returns the decoded fields as `*sqlstate.Error` (code from field `C`, message from
-`M`). The session core of the selected database is `core.EngineOf(es)`; it differs
+`bootstrap` takes `cl.provision` through startup, dispatch, error decoding and
+checked terminal cleanup, preventing overlapping id-1 sessions. It opens a session
+of role `postgres` in the default database (the checked admission/start sequence
+of §4.2 with nil `Defaults`), wraps it in `pgsession.New`, and dispatches exactly
+one `Q` message with `AppendQuery(nil, statement)`. The recording transport copies
+each borrowed backend body into owned storage; its Flush/BeginFatal succeed,
+Messages/Ended are nil channels and Release does nothing.
+
+A nonnil Dispatch error remains the primary error, unchanged when cleanup succeeds.
+Nil Dispatch is not SQL success: a recorded `E` is decoded with `DecodeErrorFields`
+and returned as `*sqlstate.Error` with code `C`, message `M` and severity `S`;
+decode failures propagate too. Bootstrap does not forgive duplicate diagnostics.
+Always call `RequestEnd(CleanClose)` and check `WaitEnd(context.Background())`,
+even after cancellation or dispatch failure. Combine simultaneous cleanup and
+operation errors with `errors.Join`. The session core of the selected database is
+`core.EngineOf(es)`; it differs
 from `cl.engine` for every database other than `postgres` **(measured)**.
 
 ### 4.5 Connection failures
@@ -1850,7 +1878,7 @@ later. No part edits a file it does not own.
 | `LIBSPQ-CLIENT-05-ENCODING` | `encoding.go`, `encoding_test.go` | `EncodingToChar`, `CharToEncoding` | design | 20 + 60 |
 | `LIBSPQ-CLIENT-07A-INBOX` | `inbox.go`, `wake_linux.go`, `wake_other.go`, `inbox_linux_test.go` | 6.2, `message` | design | 180 + 200 |
 | `LIBSPQ-CLIENT-08A-RESULT` | `result.go`, `result_test.go` | 2.6, 5.3, 7.6 | 02, 03 | 300 + 250 |
-| `LIBSPQ-CLIENT-06-CLUSTER` | `cluster.go`, `cluster_test.go` | section 4 (`dropCluster` unexported) | LIBSPQ-PGSESSION-19-DOCS, 01, 02 | 300 + 250 |
+| `LIBSPQ-CLIENT-06-CLUSTER` | `cluster.go`, `cluster_test.go`; limited owning corrections in this design | 4.1, 4.2, 4.3, 4.4, 4.6 (`dropCluster` unexported); owning initialization reservation and operation-specific duplicate corrections only, not public `DropCluster` or 4.5 | LIBSPQ-PGSESSION-19-DOCS, 01, 02 | 300 + 250 |
 | `LIBSPQ-CLIENT-07-TRANSPORT` | `conn.go`, `transport.go`, `transport_linux_test.go`, `helpers_linux_test.go`; `state.go`, `notices.go`, `cancel.go` (stubs) | 6.1, 6.3 to 6.7, `Connect`, `Close`, the accessors and escape methods assigned to `conn.go` in section 2, `clearError`, `appendError`, `recoverCall`, 9.2, 9.3 | 06, 07A, 08A, 04 | 450 + 300 |
 | `LIBSPQ-CLIENT-08B-STATE` | `state.go`, `state_test.go` | 7.1, 7.3, 7.4, 7.7 `addRow` | 07, 03, 05 | 350 + 400 |
 | `LIBSPQ-CLIENT-08-SIMPLE` | `simple.go`, `simple_linux_test.go`; `copy.go` (stub) | the functions assigned to `simple.go` in section 2; 7.2 for them | 08B | 250 + 350 |
