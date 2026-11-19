@@ -952,10 +952,6 @@ const (
 	cmdClose    // SendClosePrepared, SendClosePortal
 )
 
-type message struct {
-	tag  byte
-	body []byte // owned
-}
 
 // Conn: every field is application-side (R4) unless marked otherwise.
 type Conn struct {
@@ -1000,7 +996,8 @@ type Conn struct {
 	closed      bool
 }
 
-// link is one session of a Conn. Reset replaces it.
+// link is one session of a Conn. Reset replaces it. Startup then the worker
+// serially own protocol state; the watcher only uses the inbox and command slot.
 type link struct {
 	c          *Conn
 	es         *session.Session
@@ -1013,11 +1010,13 @@ type link struct {
 	watchDone  <-chan struct{}
 	workerDone chan struct{}
 	closing    atomic.Bool
+	starting      bool // serial protocol owner; true only before startup handover
+	workerStarted bool // application owner; distinguishes an unstarted worker
+	terminal      bool // serial protocol writer; BeginFatal accepted
 }
 
 const (
 	outboxCap  = 64      // frontend messages
-	inboxLimit = 1 << 20 // bytes of backend message bodies
 )
 ```
 
@@ -1104,157 +1103,128 @@ commands from it, and `pgsession` reads COPY data from it while `Dispatch` is in
 
 ### 6.4 Session start
 
-`startSession` (`transport.go`), called by the connect functions and by `Reset` on the
-application goroutine:
+`startSession` runs `StartupSettings`, `clusterFor`, then `cl.admit` with the
+resolved identity and settings, using `context.Background()`. Admission attaches
+no connection. Native startup already releases its admission on failure; a
+returned native session, even alongside an error, must be ended and joined.
 
-```
-0. settings, err := StartupSettings(c.options)                  // 3.6
-1. cl, err := clusterFor(c.target.cluster)                      // 4.2
-2. es, id, notice, err := cl.admit(ctx, c.target.user, c.target.database, settings)   // 4.4
-3. cl.attach(); c.cl = cl; c.backendPID = int(id)
-4. l := &link{c: c, es: es, outbox: make(chan pgsession.Message, outboxCap), workerDone: make(chan struct{})}
-   l.ctx, l.stop = context.WithCancel(context.Background())
-   l.sess = pgsession.New(pgsession.Config{Session: es, Context: l.ctx, Transport: transport{l}})
-   l.ended, l.watchDone = pgsession.WatchEnd(l.ctx, es, pgsession.EndHooks{
-       Terminate: func(fatal *sqlstate.Error) { l.slot.Cancel(fatal) }})
-5. c.async, c.cmd, c.cmdActive = asyncBusy, cmdStartup, true
-   if notice != nil: append a NonfatalError result built from it to c.notices
-6. err = l.sess.ReportSettings(); if err == nil { err = l.sess.SendReady() }   // pushes S..., Z
-7. c.link.Store(l); go l.run()
-8. c.pull(); c.parse()                                           // section 7
-9. c.async must now be asyncIdle; then c.status = ConnectionOK and errMsg is cleared
-```
+Immediately after successful admission, `ownSession(cl, es, id)` constructs the
+link with an outbox of capacity 64, `workerDone`, and `starting = true`. It attaches
+once, stores `c.cl` and the backend identity, and publishes `c.link` before
+constructing the protocol session or emitting output. It establishes the physical
+context/cancel owner, constructs `pgsession.New` with `transport{l}` and no observer,
+then starts `WatchEnd`. Partial setup is thus visible to the recovering owner.
 
-Any error in steps 0, 1, 2, 6 or 9 is a connection failure (first format of 4.5);
-after step 3 it also runs `stopSession`. `ctx` in steps 1 and 2 is `context.Background()`.
+The watcher only uses synchronized inbox/command-slot operations. Its Terminate
+hook broadcasts inbox closing and cancels the active slot with the native FATAL;
+Abandon also broadcasts closing. Neither calls the protocol session or waits for
+worker/native cleanup. Application `l.closing` is distinct from inbox closing:
+native termination must still permit the single terminal diagnostic.
 
-The transport handed to `pgsession`:
+`startLink(l, notice)` owns startup and the sequential protocol handover:
 
-```go
-type transport struct{ l *link }
+1. Set `asyncBusy`, `cmdStartup`, and `cmdActive`.
+2. For a notice, use `DiagnosticBody(*notice, "NOTICE")`, decode with
+   `DecodeErrorFields`, then call the existing empty `noticeArrived` stub.
+3. Call `ReportSettings`, then `SendReady`. During startup, Send copies retained
+   bodies once and transfers them through `pushNow`; startup cannot wait for a
+   consumer that does not exist yet, even with reports larger than the inbox limit.
+4. Clear `starting`, set `workerStarted` immediately before launching `run`, then
+   `pull` and run the exact startup parser stub. Require `asyncIdle`.
+5. Derive `clientEnc` from the actual `params["client_encoding"]` using
+   `CharToEncoding` (fallback 0), and `stdStrings` from the actual
+   `standard_conforming_strings == "on"` report. Store the corresponding static
+   atomics, set `ConnectionOK`, and clear the startup error.
 
-func (t transport) Send(tag byte, body []byte) error      { return t.l.c.in.push(tag, body) }
-func (t transport) Flush() error                          { return nil }
-func (t transport) BeginFatal() error                     { return nil }
-func (t transport) Messages() <-chan pgsession.Message    { return t.l.outbox }
-func (t transport) Release(pgsession.Message)             {}
-func (t transport) Ended() <-chan error                   { return t.l.ended }
-```
+Any returned startup error runs `stopSession`; a panic reaches the application
+recovery owner, which already sees the published link. `startSession` errors are
+formatted by the connection failure path in §4.5. Failed Connect also releases
+descriptors and the cancel reader before returning its still-closable bad object.
+Parse/resolve failures retain their bare messages and acquire no descriptors.
 
-No `Observer` is installed.
+The transport has the six `pgsession.Transport` methods. Send rejects application
+closing, copies startup bodies for `pushNow`, and otherwise uses bounded
+`in.push` without a redundant pre-copy. `BeginFatal` rejects application closing or
+physical-context cancellation; otherwise it sets serial `terminal`. Only that
+terminal E uses an owned copy and `pushNow`, bypassing ordinary closing/capacity.
+The protocol's fatal-attempt latch bounds this exception to one attempt. Flush
+returns nil, Messages returns the outbox, Release does nothing, and Ended returns
+the watcher event channel. Callbacks never reenter native/protocol APIs.
 
 ### 6.5 Worker loop
 
-```go
-func (l *link) run() {
-	defer close(l.workerDone)
-	defer func() {
-		if r := recover(); r != nil {
-			l.c.in.pushPanic(r) // 6.6
-		}
-		reason := session.Terminated
-		if l.closing.Load() {
-			reason = session.CleanClose
-		}
-		l.es.RequestEnd(reason)
-		l.c.in.markDead()
-	}()
-	for {
-		wake, err := l.sess.DrainNotifications()
-		if err != nil {
-			l.fatal(err)
-			return
-		}
-		select {
-		case <-l.ctx.Done():
-			return
-		case terminal := <-l.ended:
-			l.fatal(terminal)
-			return
-		case <-wake:
-		case m := <-l.outbox:
-			ctx, done := l.slot.Begin(l.ctx)
-			err := l.sess.Dispatch(ctx, m)
-			done()
-			if err != nil {
-				l.fatal(err)
-				return
-			}
-		}
-	}
-}
+`run` drains notifications before each select over physical cancellation,
+`ended`, notification wake, and outbox. Each Dispatch has its own small scope:
+`ctx, done := slot.Begin(l.ctx); defer done(); return sess.Dispatch(ctx, m)`.
+Completion therefore clears the command slot even when Dispatch panics, without
+accumulating defers over the worker lifetime.
 
-// fatal reports a connection-ending error unless the application is closing or
-// pgsession already sent it. Errors that are not FATAL diagnostics are transport
-// failures and produce no output.
-func (l *link) fatal(err error) {
-	if l.closing.Load() || l.ctx.Err() != nil {
-		return
-	}
-	if pgsession.Diagnostic(err).Severity == "FATAL" && !l.sess.FatalSent() {
-		_ = l.sess.WriteSQLError(l.ctx, "", err)
-	}
-}
-```
+`fatal(err)` suppresses application Close and canceled physical lifetimes. It
+checks `es.EndRequested()` nonblockingly before classifying an incidental
+transport error. If native ending was selected, an owned copy of
+`pgsession.Diagnostic(es.Check(context.Background()))`, with both severities
+forced to FATAL, is authoritative. The watcher broadcasts closing before sending
+its event, so a blocked Send may return `errClosing` first; this canonicalization
+must not depend on select fairness or event readiness. A live session's ordinary
+transport error produces no fabricated diagnostic.
 
-This is the loop of `pgserver/dispatch.go` `run` without socket, capture and reference
-forwarding. Notifications reach the application because `DrainNotifications` runs
-before every wait and when the engine's wake channel fires.
+Write only a FATAL and only when `!sess.FatalAttempted()`, never based solely on
+`FatalSent()`. A failed BeginFatal/Send/Flush attempt is not retried. Before
+self-requesting native end on normal return, inspect any already-selected native
+end by the same rule. Never inspect the self-requested end to manufacture FATAL.
+
+Every worker exit calls `finish(reason)` before closing `workerDone`. Finish
+broadcasts ordinary output closing, requests CleanClose for application shutdown
+or Terminated otherwise, then cancels the physical lifetime. An existing native
+end reason wins. Join nonnil `watchDone` and native
+`WaitEnd(context.Background())`, then mark the inbox dead. No lock spans native
+calls or joins, and no reaper goroutine is needed. Worker completion proves that
+native operations, admission and registration have retired. Application attachment
+and descriptors remain owned by Conn until `stopSession`/Close.
 
 ### 6.6 Panics
 
-`inbox.pushPanic(r)` (defined in `transport.go` on top of `pushNow`) appends, without
-waiting for space, one `E` message built with
-`pgsession.DiagnosticBody` from
-`sqlstate.Error{Severity: "FATAL", SeverityUnlocalized: "FATAL", Code: "XX000",
-Message: fmt.Sprintf("libspq: internal error: %v", r)}`. The deferred function then
-marks the inbox dead, so the application sees a FATAL error result and a broken
-connection.
+`inbox.pushPanic(r)` uses `DiagnosticBody` and `pushNow` for exactly one owned E:
+FATAL/FATAL, XX000, `libspq: internal error: <panic>`. On a Dispatch panic, command
+completion runs first. Unless application closing or a fatal was already
+attempted, the worker uses this recovery output path once, then joins physical
+ownership and marks the inbox dead. It must not additionally report its own
+native termination as another FATAL.
 
-Every exported function of the package that can run engine or parsing code starts with
-`defer c.recoverCall()` (for functions returning a value, with a named result set to
-the failure value). `recoverCall` recovers, sets `status = ConnectionBad`, `lost =
-true`, and appends `libspq: internal error: <panic>` to `ErrorMessage`.
+Application entry points running parsing/engine/escape work directly defer
+`c.recoverCall()`, with named failure results. Recovery sets ConnectionBad/lost,
+appends `libspq: internal error: <panic>\n`, retires any published native/link
+owner, and independently releases descriptors/cancel-reader ownership. A recovered
+setup panic returns the actual initialized failed Conn, not nil. Connect's parser
+boundary has direct deferred recovery and constructs a failed object only when
+that boundary panics. No panic-only production hooks or alternative sessions exist.
 
 ### 6.7 Close and Reset
 
-```go
-func (c *Conn) stopSession() {
-	l := c.link.Load()
-	if l == nil {
-		return
-	}
-	l.closing.Store(true)
-	c.in.setClosing(true)                   // unblocks a worker waiting in push
-	l.es.RequestEnd(session.CleanClose)     // cancels a running statement
-	l.stop()
-	<-l.workerDone
-	<-l.watchDone
-	_ = l.es.WaitEnd(context.Background())
-	c.link.Store(nil)
-	c.cl.detach()
-}
-```
+`stopSession` returns for no published link. Otherwise it marks application
+closing, broadcasts inbox closing and selects native CleanClose before physical
+cancellation. For a started worker it joins `workerDone`, whose finish already
+joined watcher/native completion. For an unstarted worker it calls the same finish
+directly, never waiting on unstarted `workerDone`. Partial protocol/watch/context
+owners are nil-guarded. Only after physical retirement does it clear `c.link` and
+`c.cl`, detaching exactly once. Never hold a lock across these calls or joins.
 
-**(measured)** `RequestEnd(CleanClose)` during `SELECT pg_sleep(30)` makes the
-statement return after 0.3 ms and `WaitEnd` return right after, so `Close` does not
-wait for a statement to finish by itself.
+`releaseDescriptors` separately owns raw cancel-write closure, File.Close of the
+wrapped cancel-read descriptor, joining a present cancel reader, clearing its
+pointer/channel, and finally closing the wake pair after workers have quiesced.
+It handles absent resources and is shared by failed Connect, recovery and Close.
+A failed returned object need not be marked closed to ensure resources retired.
 
-`Close`: if `closed` return; `stopSession`; close the cancel descriptors and wait for
-`cancelDone`; close both wake descriptors; `status = ConnectionBad`; `closed = true`.
-`Socket()` and `CancelFD()` return -1 afterwards.
+Close directly defers recovery; if already closed it returns. Otherwise it
+stops the session, releases descriptors, sets ConnectionBad and marks closed.
+Socket and CancelFD then return -1. Repeated Close and failed-object Close are
+safe; running SQL is canceled and joined rather than waited out.
 
-`Reset`: `stopSession`; `c.in.reset()`; reset the application-side state to its
-initial values (everything from `status` to `execLast` in 6.1 except `nonblocking`,
-`verbosity`, `showContext`; `notifies` is cleared; `errMsg` is cleared);
-`startSession`. The descriptors are untouched. A `Conn` whose option resolution failed
-stays as it is.
-
-Engine-initiated end (`pg_terminate_backend`, a session timeout): `WatchEnd` cancels
-the running command with the FATAL as cause and yields it on `ended`; the worker
-writes the FATAL through `WriteSQLError` unless `Dispatch` already did, then exits and
-marks the inbox dead. **(measured)** the victim statement returns `57P01`
-`terminating connection due to administrator command`.
+Reset, owned by its later part, uses stopSession but retains descriptors,
+resets inbox/application state as specified for that part, then starts a session.
+Autonomous native/transport worker exit does not detach or close application
+descriptors. Engine termination preserves the single native FATAL and persistent
+dead readiness; application Close suppresses FATAL output.
 
 ### 6.8 Cancel descriptor (`cancel.go`)
 
@@ -1286,8 +1256,14 @@ command finished cancels whatever runs when it is read; libpq has the same race.
 During `COPY FROM STDIN` a cancel takes effect when the engine next reads a record
 (pgsession's rule): the application must keep sending data or end the COPY.
 
-`Close` closes `cancelW` and `cancelR`; a duplicate of `cancelW` held by C stays valid
-and writing to it fails harmlessly.
+The File exclusively owns the raw cancel-read descriptor after `os.NewFile`.
+Close the raw writer and call `cancelR.Close()` before joining a present
+`cancelDone`; only then clear the reader pointer/channel. Never raw-close that
+read fd again or mutate the pointer while its loop can read it. File.Close
+interrupts a parked Read even with a duplicated writer still open, so cleanup
+does not depend on EOF or a sentinel byte. Absent reader/completion resources
+must not be joined. The part-07 stub omits logical slot cancellation; its later
+owner adds that action and RequestCancel without changing descriptor ownership.
 
 ## 7. Connection state machine (`state.go`, `simple.go`, `extended.go`, `copy.go`, `rowmodes.go`, `notices.go`)
 
@@ -1879,7 +1855,7 @@ later. No part edits a file it does not own.
 | `LIBSPQ-CLIENT-07A-INBOX` | `inbox.go`, `wake_linux.go`, `wake_other.go`, `inbox_linux_test.go` | 6.2, `message` | design | 180 + 200 |
 | `LIBSPQ-CLIENT-08A-RESULT` | `result.go`, `result_test.go` | 2.6, 5.3, 7.6 | 02, 03 | 300 + 250 |
 | `LIBSPQ-CLIENT-06-CLUSTER` | `cluster.go`, `cluster_test.go`; limited owning corrections in this design | 4.1, 4.2, 4.3, 4.4, 4.6 (`dropCluster` unexported); owning initialization reservation and operation-specific duplicate corrections only, not public `DropCluster` or 4.5 | LIBSPQ-PGSESSION-19-DOCS, 01, 02 | 300 + 250 |
-| `LIBSPQ-CLIENT-07-TRANSPORT` | `conn.go`, `transport.go`, `transport_linux_test.go`, `helpers_linux_test.go`; `state.go`, `notices.go`, `cancel.go` (stubs) | 6.1, 6.3 to 6.7, `Connect`, `Close`, the accessors and escape methods assigned to `conn.go` in section 2, `clearError`, `appendError`, `recoverCall`, 9.2, 9.3 | 06, 07A, 08A, 04 | 450 + 300 |
+| `LIBSPQ-CLIENT-07-TRANSPORT` | `conn.go`, `transport.go`, `transport_linux_test.go`, `helpers_linux_test.go`; `state.go`, `notices.go`, `cancel.go` (stubs); owning lifecycle corrections in this design | 6.1, 6.3 to 6.8, `Connect`, `Close`, the accessors and escape methods assigned to `conn.go` in section 2, `clearError`, `appendError`, `recoverCall`, startup-derived escaping state, 9.2, 9.3; immediate native ownership and joined cleanup | 06, 07A, 08A, 04 | 450 + 300 |
 | `LIBSPQ-CLIENT-08B-STATE` | `state.go`, `state_test.go` | 7.1, 7.3, 7.4, 7.7 `addRow` | 07, 03, 05 | 350 + 400 |
 | `LIBSPQ-CLIENT-08-SIMPLE` | `simple.go`, `simple_linux_test.go`; `copy.go` (stub) | the functions assigned to `simple.go` in section 2; 7.2 for them | 08B | 250 + 350 |
 | `LIBSPQ-CLIENT-09-EXTENDED` | `extended.go`, `extended_linux_test.go` | the eight `Send…` functions of `extended.go`; 7.2 | 08 | 200 + 300 |
@@ -1960,8 +1936,7 @@ with `systemd-run --user --scope -q -p MemoryMax=24G -p MemorySwapMax=0 go test
 | garbage collection | engine collected after its sessions ended; no goroutine left, with or without live sessions |
 | encodings | `sqltype.EncodingID` / `EncodingName` values of 9.4 |
 
-Not measured, to be confirmed by the part that first needs it: that `os.NewFile` on the
-nonblocking cancel descriptor gives a pollable file whose blocked `Read` returns when
-the file is closed (part 07 `TestSPQTransportClose` proves it), and everything about
-`internal/pgsession`, which did not exist when this was written (the API of
-`LIBSPQ-PGSESSION.md` section 2 is assumed).
+`internal/pgsession` now supplies the concrete serial protocol, WatchEnd and
+fatal-attempt contracts used in §§6.4–6.8. The transport's native-session and
+nonblocking cancel-reader lifecycle is covered by the part-07 ownership tests;
+source-level API evidence is not a substitute for executing those tests.
