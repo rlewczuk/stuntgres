@@ -281,6 +281,8 @@ int SPQXclusterDrop(const char *host, const char *port, char *errbuf, int errbuf
 int SPQXreset(SPGconn *conn);
 int SPQXdump(SPGconn *conn, char **buffer, size_t *length);
 int SPQXrestore(SPGconn *conn, const char *buffer, size_t length);
+int SPQXsetNoticeQueue(SPGconn *conn, int enable);
+SPGresult *SPQXnextNotice(SPGconn *conn);
 ```
 
 The control and send functions returning `int` return 1 on success and 0 on failure;
@@ -298,13 +300,26 @@ a failure of a function that takes a connection leaves its message in `SPQerrorM
 | `SPQXbindPortal(conn, portalName, stmtName, …)` | Blocking form of `SPQXsendBindPortal`; returns a caller-owned result. |
 | `SPQXexecutePortal(conn, portalName, maxRows)` | Blocking form of `SPQXsendExecutePortal`; returns a caller-owned result. Calling again resumes the same portal. |
 | `SPQXresultSuspended(res)` | 1 if execution stopped at the row limit with PortalSuspended, otherwise 0 (also for NULL). A suspended result has an empty command status. Reaching the exact final row can suspend; the next execution then completes with zero rows. |
+| `SPQXsetNoticeQueue(conn, enable)` | Set queue mode to 1 for any nonzero `enable`, or 0 otherwise; return the previous mode. A new connection starts at 0. A NULL connection returns 0. |
+| `SPQXnextNotice(conn)` | Remove the oldest queued notice in arrival order as an `SPGRES_NONFATAL_ERROR` result owned by the caller; release it with `SPQclear`. Return NULL for a NULL connection or an empty queue. |
 
 A portal lives until the end of its transaction. Bind and execute in an explicit
 transaction block: outside one, the Bind command's Sync retires the portal before
 a subsequent execute. Missing portals return an error result with SQLSTATE `34000`.
 
-A notice queue remains planned with low priority: `SPQXsetNoticeQueue` and
-`SPQXnextNotice` let callers pull notices instead of receiving a callback.
+Queue mode retains connection-queued notices instead of delivering them to callbacks.
+It does not suppress internal notices produced directly by result accessors.
+`SPQXnextNotice` consumes no input: call a consuming function first to make incoming
+notices available. Turning queue mode off delivers nothing immediately; the next
+consuming call delivers the notices still queued, in order, using each notice's
+captured receiver and processor hooks. Pulled notices are never delivered again.
+Pulled results remain valid after `SPQfinish`; notices left queued are freed by
+`SPQfinish` without callbacks.
+
+Both queue functions operate only on C memory and do not enter the engine runtime.
+Unlike runtime operations prohibited by section 7, they may access an inherited
+connection's C queue in a forked child; `SPQclear` and `SPQfinish` may release that
+inherited C memory. This does not permit any engine or Go-runtime call in the child.
 
 ## 7. Rules for binding authors
 
