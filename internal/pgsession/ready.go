@@ -19,7 +19,7 @@ func (s *Session) ReportSettings() error {
 
 func (s *Session) settingsSnapshot() ([]parameterValue, error) {
 	var values []parameterValue
-	for _, name := range []string{"server_version", "integer_datetimes", "application_name", "client_encoding", "server_encoding", "DateStyle", "IntervalStyle", "TimeZone", "standard_conforming_strings", "search_path"} {
+	for _, name := range []string{"server_version", "integer_datetimes", "application_name", "client_encoding", "server_encoding", "DateStyle", "IntervalStyle", "TimeZone", "standard_conforming_strings", "search_path", "default_transaction_read_only", "in_hot_standby", "scram_iterations"} {
 		if value, ok := s.session.Setting(name); ok {
 			values = append(values, parameterValue{name, value})
 		}

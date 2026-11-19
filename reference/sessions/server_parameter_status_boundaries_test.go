@@ -3,6 +3,7 @@
 package reference_test
 
 import (
+	"strings"
 	"testing"
 
 	"stuntgres/reference/fixture"
@@ -115,6 +116,70 @@ func TestReferenceServerParameterStatusBoundaries(t *testing.T) {
 				serverScalar(t, w, "SHOW DateStyle", "ISO, MDY")
 				serverScalar(t, w, "SELECT 42", "42")
 			})
+		})
+	}
+}
+
+func TestReferenceServerParameterStatusReported(t *testing.T) {
+	f := fixture.NewServerFixture(t)
+	for _, b := range f.Backends() {
+		t.Run(b.Name, func(t *testing.T) {
+			dsn := f.DSNFor(b)
+			w := serverDial(t, dsn)
+			frames := w.login(t, dsn, 196608)
+			serverWantCode(t, frames, "")
+			serverWantReady(t, frames, 'I')
+			for _, setting := range []struct {
+				name  string
+				value string
+			}{
+				{"default_transaction_read_only", "off"},
+				{"in_hot_standby", "off"},
+				{"scram_iterations", "4096"},
+			} {
+				count := 0
+				for _, frame := range frames {
+					if frame.tag == 'Z' {
+						break
+					}
+					if frame.tag == 'S' && strings.HasPrefix(string(frame.body), setting.name+"\x00") {
+						count++
+						if got, want := string(frame.body), setting.name+"\x00"+setting.value+"\x00"; got != want {
+							t.Fatalf("startup ParameterStatus body %q want %q", got, want)
+						}
+					}
+				}
+				if count != 1 {
+					t.Fatalf("startup ParameterStatus %s count %d want 1 before ReadyForQuery", setting.name, count)
+				}
+				serverWantStatus(t, frames, setting.name, setting.value)
+			}
+
+			for _, change := range []struct {
+				query string
+				name  string
+				value string
+			}{
+				{"SET default_transaction_read_only = on", "default_transaction_read_only", "on"},
+				{"SET scram_iterations = 5000", "scram_iterations", "5000"},
+			} {
+				frames = w.query(t, change.query)
+				serverWantTags(t, frames, "CSZ")
+				serverWantCode(t, frames, "")
+				serverWantCompletions(t, frames, "SET")
+				serverWantReady(t, frames, 'I')
+				serverWantStatus(t, frames, change.name, change.value)
+				if got, want := string(frames[1].body), change.name+"\x00"+change.value+"\x00"; got != want {
+					t.Fatalf("%s: ParameterStatus body %q want %q", change.query, got, want)
+				}
+			}
+
+			frames = w.query(t, "BEGIN; SET LOCAL default_transaction_read_only=off; COMMIT")
+			serverWantTags(t, frames, "CCCZ")
+			serverWantCode(t, frames, "")
+			serverWantCompletions(t, frames, "BEGIN", "SET", "COMMIT")
+			serverWantReady(t, frames, 'I')
+			serverScalar(t, w, "SHOW default_transaction_read_only", "on")
 		})
 	}
 }
