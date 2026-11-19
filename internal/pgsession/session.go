@@ -29,11 +29,20 @@ type Transport interface {
 	// transport failure.
 	Send(tag byte, body []byte) error
 	Flush() error
+	// BeginFatal bounds the terminal write. Any error ends the connection.
+	BeginFatal() error
 }
 
 // Observer receives the hooks pgserver needs for error.log, query.log and
 // reference forwarding. A nil Observer disables all of them.
-type Observer interface{}
+type Observer interface {
+	// SelectSQLError selects a published read failure after cause normalization.
+	// It must not join a live reader, perform socket I/O or reenter Session.
+	// The physical owner may consult EndRequested-gated native Check authority.
+	SelectSQLError(err error) error
+	// SQLError runs before ErrorResponse; an error ends the connection.
+	SQLError(ctx context.Context, source session.ProtocolContext, err error) error
+}
 
 type Config struct {
 	Session   *session.Session // required; the engine is core.EngineOf(Session)
@@ -46,13 +55,15 @@ type Config struct {
 // one goroutine. It does not end the engine session; its owner does
 // (session.RequestEnd, then WaitEnd).
 type Session struct {
-	engine    *core.Engine
-	session   *session.Session
-	cycle     *session.ProtocolCycle
-	ctx       context.Context
-	transport Transport
-	observer  Observer
-	codec     TextCodec
+	engine         *core.Engine
+	session        *session.Session
+	cycle          *session.ProtocolCycle
+	ctx            context.Context
+	transport      Transport
+	observer       Observer
+	codec          TextCodec
+	fatalAttempted bool
+	fatalSent      bool
 }
 
 func New(cfg Config) *Session {

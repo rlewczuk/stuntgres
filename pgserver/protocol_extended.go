@@ -34,13 +34,13 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 	op, _, err := c.session.AcquireCommand(ctx)
 	if err != nil {
 		c.protocolState = protocolRecovery
-		return c.writeSQLError(ctx, "", err)
+		return c.ps.WriteSQLError(ctx, "", err)
 	}
 	defer op.Done()
 	scope, err := c.db.engine.StartProtocolCommand(op, c.cycle)
 	if err != nil {
 		c.protocolState = protocolRecovery
-		return c.writeSQLError(ctx, "", op.CommandError(err))
+		return c.ps.WriteSQLError(ctx, "", op.CommandError(err))
 	}
 	var provenance session.ProtocolContext
 	var stepName string // statement or portal name, for query.log
@@ -243,7 +243,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 	}
 	if err != nil {
 		c.protocolState = protocolRecovery
-		if e := c.writeContextError(ctx, provenance, err); e != nil {
+		if e := c.ps.WriteContextError(ctx, provenance, err); e != nil {
 			return e
 		}
 		return c.wire.flush()
@@ -257,7 +257,7 @@ func (c *client) extendedCommand(ctx context.Context, message frontendMessage) (
 func (c *client) functionCommand(ctx context.Context, input *pgsession.Input) error {
 	op, _, err := c.session.AcquireCommand(ctx)
 	if err != nil {
-		if e := c.writeSQLError(ctx, "", err); e != nil {
+		if e := c.ps.WriteSQLError(ctx, "", err); e != nil {
 			return e
 		}
 		return c.readyBoundary()
@@ -292,7 +292,7 @@ func (c *client) functionCommand(ctx context.Context, input *pgsession.Input) er
 		return nil
 	}
 	if err != nil {
-		if e := c.writeSQLError(ctx, "", err); e != nil {
+		if e := c.ps.WriteSQLError(ctx, "", err); e != nil {
 			return e
 		}
 	} else {

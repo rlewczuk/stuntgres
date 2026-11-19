@@ -327,8 +327,8 @@ func TestServerProtocolFatalRetirement(t *testing.T) {
 		if writes := h.socket.writes.Load(); writes != 1 {
 			t.Fatalf("unread protocol terminal attempted %d physical writes", writes)
 		}
-		if !h.client.fatalAttempted || h.client.fatalSent {
-			t.Fatalf("unread terminal attempt: attempted=%v sent=%v", h.client.fatalAttempted, h.client.fatalSent)
+		if !h.client.ps.FatalAttempted() || h.client.ps.FatalSent() {
+			t.Fatalf("unread terminal attempt: attempted=%v sent=%v", h.client.ps.FatalAttempted(), h.client.ps.FatalSent())
 		}
 		if err := h.client.wire.flush(); err == nil || h.socket.writes.Load() != 1 {
 			t.Fatal("unread protocol writer was resurrected:", err)
@@ -365,11 +365,11 @@ func TestServerProtocolFatalRetirement(t *testing.T) {
 		if err := h.client.wire.flush(); err != writeErr {
 			t.Fatalf("clearing deadline replaced latched bufio failure: %v / %v", writeErr, err)
 		}
-		if !h.client.fatalAttempted || h.client.fatalSent {
-			t.Fatalf("partial terminal attempt: attempted=%v sent=%v", h.client.fatalAttempted, h.client.fatalSent)
+		if !h.client.ps.FatalAttempted() || h.client.ps.FatalSent() {
+			t.Fatalf("partial terminal attempt: attempted=%v sent=%v", h.client.ps.FatalAttempted(), h.client.ps.FatalSent())
 		}
 		deadlines := h.socket.deadlines.Load()
-		h.client.fatal(h.client.readFailure) // Same genuine primary cannot be retried.
+		h.client.ps.Fatal(h.client.readFailure) // Same genuine primary cannot be retried.
 		if again := h.socket.deadlines.Load(); again != deadlines {
 			t.Fatalf("partial terminal retried deadline installation: %d -> %d", deadlines, again)
 		}
@@ -391,14 +391,14 @@ func TestServerProtocolFatalRetirement(t *testing.T) {
 		}
 		h.start()
 		embeddedWait(t, h.dispatched)
-		if !h.client.fatalAttempted || h.client.fatalSent || h.socket.writes.Load() != 0 {
-			t.Fatalf("deadline failure disposition: attempted=%v sent=%v writes=%d", h.client.fatalAttempted, h.client.fatalSent, h.socket.writes.Load())
+		if !h.client.ps.FatalAttempted() || h.client.ps.FatalSent() || h.socket.writes.Load() != 0 {
+			t.Fatalf("deadline failure disposition: attempted=%v sent=%v writes=%d", h.client.ps.FatalAttempted(), h.client.ps.FatalSent(), h.socket.writes.Load())
 		}
 		deadlines := h.socket.deadlines.Load()
 		if deadlines != 2 {
 			t.Fatalf("terminal must use one wake and one failed bounded budget: %d", deadlines)
 		}
-		h.client.fatal(h.client.readFailure)
+		h.client.ps.Fatal(h.client.readFailure)
 		if again := h.socket.deadlines.Load(); again != deadlines {
 			t.Fatalf("failed deadline installation was attempted again: %d -> %d", deadlines, again)
 		}
@@ -429,8 +429,8 @@ func TestServerProtocolFatalRetirement(t *testing.T) {
 			// or COPY owns a blocked real write. Only the watcher may wake it.
 			h.publishProtocolFailure(t)
 			embeddedWait(t, h.dispatched)
-			if !h.client.fatalAttempted || h.client.fatalSent {
-				t.Fatalf("active-output return skipped terminal decision: attempted=%v sent=%v", h.client.fatalAttempted, h.client.fatalSent)
+			if !h.client.ps.FatalAttempted() || h.client.ps.FatalSent() {
+				t.Fatalf("active-output return skipped terminal decision: attempted=%v sent=%v", h.client.ps.FatalAttempted(), h.client.ps.FatalSent())
 			}
 			writeErr := h.client.wire.flush()
 			if writeErr == nil {
@@ -440,7 +440,7 @@ func TestServerProtocolFatalRetirement(t *testing.T) {
 				t.Fatal(err)
 			}
 			deadlines := h.socket.deadlines.Load()
-			h.client.fatal(h.client.readFailure)
+			h.client.ps.Fatal(h.client.readFailure)
 			if err := h.client.wire.flush(); err != writeErr || h.socket.writes.Load() != 1 || h.socket.deadlines.Load() != deadlines {
 				t.Fatalf("active frame was resurrected or terminal retried: %v / %v, writes=%d", writeErr, err, h.socket.writes.Load())
 			}

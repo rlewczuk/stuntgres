@@ -9,7 +9,6 @@ import (
 	"net"
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/engine/session"
 	"stuntgres/internal/pgsession"
 	"sync"
 	"testing"
@@ -126,7 +125,7 @@ func TestSessionSignalTerminalWriter(t *testing.T) {
 			defer local.Close()
 			signalWriterTerminate(c)
 			fatal := <-c.sessionEnded
-			reply <- c.writeContextError(context.Background(), session.ProtocolContext{}, fatal)
+			reply <- c.ps.WriteSQLError(context.Background(), "", fatal)
 		}()
 		peer.SetReadDeadline(time.Now().Add(testLiveness))
 		var header [5]byte
@@ -172,7 +171,7 @@ func TestSessionSignalTerminalWriter(t *testing.T) {
 		go func() {
 			signalWriterTerminate(c)
 			fatal := <-c.sessionEnded
-			done <- c.writeContextError(context.Background(), session.ProtocolContext{}, fatal)
+			done <- c.ps.WriteSQLError(context.Background(), "", fatal)
 		}()
 		select {
 		case err := <-done:

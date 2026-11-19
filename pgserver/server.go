@@ -78,14 +78,28 @@ type client struct {
 	readFailure    error // Reader-owned; published by closing messages/readDone.
 	stopPeerWatch  func()
 	sessionDone    chan struct{}
-	fatalAttempted bool                // Serial writer only; latched before any fallible terminal operation.
-	fatalSent      bool                // Serial writer only; a complete terminal frame was flushed.
 	capture        *queryCapture       // Serial dispatcher only; nil unless query.log is enabled.
 	reference      *referenceForwarder // Set before register; nil unless the database has a reference.
 }
 
 func (c *client) Send(tag byte, body []byte) error { return c.wire.send(tag, body) }
 func (c *client) Flush() error                     { return c.wire.flush() }
+
+func (c *client) BeginFatal() error {
+	if c.socket == nil {
+		return nil
+	}
+	c.interruptTerminalWrite()
+	return c.socket.SetWriteDeadline(time.Now().Add(time.Second))
+}
+
+func (c *client) SQLError(ctx context.Context, source session.ProtocolContext, err error) error {
+	if logErr := c.server.logs.sqlError(ctx, source.Source, err, logParameters(source.Parameters), "connection_id", c.id, "database", c.database, "user", c.user); logErr != nil {
+		c.server.fail(logErr)
+		return logErr
+	}
+	return nil
+}
 
 func newServer(ctx context.Context, users serverauth.Accounts, databases map[string]*database, logs *serverLogs) (*server, error) {
 	ctx, cancel := context.WithCancel(ctx)

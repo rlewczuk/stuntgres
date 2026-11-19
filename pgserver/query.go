@@ -15,7 +15,7 @@ import (
 func (c *client) executeSimple(ctx context.Context, source string) (transportErr error) {
 	op, options, err := c.session.AcquireCommand(ctx)
 	if err != nil {
-		if e := c.writeSQLError(ctx, source, err); e != nil {
+		if e := c.ps.WriteSQLError(ctx, source, err); e != nil {
 			return e
 		}
 		return c.readyBoundary()
@@ -24,7 +24,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 	op.OriginalSQL, op.SQLAvailable = source, true
 	scope, err := c.db.engine.StartStatement(op)
 	if err != nil {
-		if e := c.writeSQLError(ctx, source, op.CommandError(err)); e != nil {
+		if e := c.ps.WriteSQLError(ctx, source, op.CommandError(err)); e != nil {
 			return e
 		}
 		return c.readyBoundary()
@@ -194,7 +194,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		return nil
 	}
 	if err != nil {
-		if e := c.writeSQLError(ctx, source, err); e != nil {
+		if e := c.ps.WriteSQLError(ctx, source, err); e != nil {
 			return e
 		}
 	} else if len(statements) == 0 {

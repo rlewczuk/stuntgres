@@ -223,73 +223,19 @@ func TestServerProtocolCancellation(t *testing.T) {
 	if context.Cause(third) != session.UserCancelCause {
 		t.Fatal("3.0 key not matched")
 	}
-	t.Run("typed cancellation diagnostics preserve owned context", func(t *testing.T) {
-		original := *session.UserCancelCause
-		enriched := original
-		enriched.Context = "COPY server_failed_identity, line 1: \"1\""
-		conversion := &sqlstate.Error{Code: "22P02", Message: "conversion remains primary", Context: "owned conversion context"}
-		terminal := &sqlstate.Error{Severity: "FATAL", SeverityUnlocalized: "FATAL", Code: "57P01", Message: "terminal session", Context: "owned fatal context"}
-		foreign := original
-		foreign.Context = "not the registered cause"
-		for _, tc := range []struct {
-			name                 string
-			cause, input         error
-			code, message, where string
-			fatal                bool
-		}{
-			{"registered cause", session.UserCancelCause, context.Canceled, "57014", original.Message, "", false},
-			{"enriched primary with cleanup cancellation", session.UserCancelCause, errors.Join(context.Canceled, &enriched), "57014", original.Message, enriched.Context, false},
-			{"conversion before cancellation", session.UserCancelCause, errors.Join(conversion, context.Canceled), "22P02", conversion.Message, conversion.Context, false},
-			{"unknown plain cause", errors.New(original.Message), context.Canceled, "57014", context.Canceled.Error(), "", false},
-			{"unknown typed cause identity", &foreign, context.Canceled, "57014", context.Canceled.Error(), "", false},
-			{"terminal cause", terminal, context.Canceled, "57P01", terminal.Message, terminal.Context, true},
-			{"later terminal primary after user cause", session.UserCancelCause, errors.Join(context.Canceled, terminal), "57P01", terminal.Message, terminal.Context, true},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				ctx, cancel := context.WithCancelCause(context.Background())
-				cancel(tc.cause)
-				var log bytes.Buffer
-				logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(&log, false)}
-				conn := framingInput(nil)
-				c := &client{server: &server{logs: logs}, wire: newWire(conn)}
-				err := c.writeContextError(ctx, session.ProtocolContext{Source: "exact source"}, tc.input)
-				if tc.fatal {
-					var d *sqlstate.Error
-					if !errors.As(err, &d) || d.Code != tc.code || !c.fatalSent {
-						t.Fatalf("terminal disposition: %v / %v", err, c.fatalSent)
-					}
-				} else if err != nil || c.fatalSent {
-					t.Fatalf("ordinary disposition: %v / %v", err, c.fatalSent)
-				}
-				if err := c.wire.flush(); err != nil {
-					t.Fatal(err)
-				}
-				packet := conn.output.Bytes()
-				if len(packet) < 5 || packet[0] != 'E' {
-					t.Fatalf("error frame: %x", packet)
-				}
-				fields := framingFields(t, packet[5:])
-				if fields['C'] != tc.code || fields['M'] != tc.message || fields['W'] != tc.where {
-					t.Fatalf("diagnostic: %#v", fields)
-				}
-				severity := "ERROR"
-				if tc.fatal {
-					severity = "FATAL"
-				}
-				if fields['S'] != severity || fields['V'] != severity {
-					t.Fatalf("severity: %#v", fields)
-				}
-				var record map[string]any
-				if err := json.Unmarshal(log.Bytes(), &record); err != nil {
-					t.Fatal(err)
-				}
-				if record["error"] != tc.code || record["errmsg"] != tc.message || record["query"] != "exact source" {
-					t.Fatal(record)
-				}
-				if *session.UserCancelCause != original {
-					t.Fatal("shared cancellation cause was mutated")
-				}
-			})
+	t.Run("sql error observer writes the error log record", func(t *testing.T) {
+		var log bytes.Buffer
+		logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(&log, false)}
+		c := &client{server: &server{logs: logs}}
+		if err := c.SQLError(context.Background(), session.ProtocolContext{Source: "exact source"}, &sqlstate.Error{Code: "57014", Message: "m"}); err != nil {
+			t.Fatal(err)
+		}
+		var record map[string]any
+		if err := json.Unmarshal(log.Bytes(), &record); err != nil {
+			t.Fatal(err)
+		}
+		if record["error"] != "57014" || record["errmsg"] != "m" || record["query"] != "exact source" {
+			t.Fatal(record)
 		}
 	})
 	t.Run("copy frame bytes defer only registered user cancel", func(t *testing.T) {

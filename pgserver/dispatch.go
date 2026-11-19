@@ -65,7 +65,7 @@ func (c *client) run() {
 	})
 	if err != nil {
 		if !errors.Is(err, errPeerWatchUnsupported) {
-			c.fatal(err)
+			c.ps.Fatal(err)
 			return
 		}
 		c.server.log(slog.LevelWarn, "passive peer shutdown monitor unavailable", "error", err.Error())
@@ -80,10 +80,10 @@ func (c *client) dispatch() (reason session.EndReason) {
 		// Active query/COPY output may return a transport error without
 		// reaching the closed-message branch. Decide its published primary
 		// before finish; a failed bufio frame remains failed, never retried.
-		if !c.fatalAttempted {
-			if primary := c.publishedReadError(nil); primary != nil {
+		if !c.ps.FatalAttempted() {
+			if primary := c.SelectSQLError(nil); primary != nil {
 				reason = session.Terminated
-				c.fatal(primary)
+				c.ps.Fatal(primary)
 			}
 		}
 	}()
@@ -93,8 +93,8 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.emitQuery() // idle notifications sent outside any cycle
 		}
 		if err != nil {
-			if !c.fatalAttempted {
-				_ = c.writeSQLError(c.ctx, "", err)
+			if !c.ps.FatalAttempted() {
+				_ = c.ps.WriteSQLError(c.ctx, "", err)
 			}
 			return
 		}
@@ -102,8 +102,8 @@ func (c *client) dispatch() (reason session.EndReason) {
 		select {
 		case terminal := <-c.sessionEnded:
 			reason = session.Terminated
-			if !c.fatalAttempted {
-				_ = c.writeSQLError(c.ctx, "", terminal)
+			if !c.ps.FatalAttempted() {
+				_ = c.ps.WriteSQLError(c.ctx, "", terminal)
 			}
 			return
 		case <-wake:
@@ -114,7 +114,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 		case current, open := <-c.messages:
 			if !open {
 				if c.readFailure != nil {
-					c.fatal(c.readFailure)
+					c.ps.Fatal(c.readFailure)
 				}
 				return
 			}
@@ -159,7 +159,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.releaseMessage(m)
 			if e != nil {
 				e = c.rejectCommand(e)
-				err = c.writeSQLError(ctx, source, e)
+				err = c.ps.WriteSQLError(ctx, source, e)
 				if err == nil {
 					err = c.readyBoundary()
 				}
@@ -191,7 +191,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			}
 			c.releaseMessage(m)
 			if e != nil {
-				err = c.writeSQLError(ctx, "", e)
+				err = c.ps.WriteSQLError(ctx, "", e)
 			}
 			if err == nil {
 				err = c.readyBoundary()
@@ -202,7 +202,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.releaseMessage(m)
 			if e != nil {
 				e = c.rejectProtocolCommand(ctx, e)
-				err = c.writeSQLError(ctx, "", e)
+				err = c.ps.WriteSQLError(ctx, "", e)
 				c.protocolState = protocolRecovery
 			}
 			if err == nil {
@@ -215,7 +215,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 			c.releaseMessage(m)
 		default:
 			c.releaseMessage(m)
-			c.fatal(framingError("08P01", "invalid frontend message type"))
+			c.ps.Fatal(framingError("08P01", "invalid frontend message type"))
 			done()
 			return
 		}
@@ -227,18 +227,13 @@ func (c *client) dispatch() (reason session.EndReason) {
 			if pgsession.Diagnostic(err).Severity == "FATAL" {
 				c.session.ReserveDisconnectCause(session.DisconnectFatal)
 				reason = session.Terminated
-				if !c.fatalAttempted {
-					_ = c.writeSQLError(c.ctx, "", err)
+				if !c.ps.FatalAttempted() {
+					_ = c.ps.WriteSQLError(c.ctx, "", err)
 				}
 			}
 			return
 		}
 	}
-}
-func (c *client) fatal(err error) {
-	fatal := *pgsession.Diagnostic(c.publishedReadError(err))
-	fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
-	_ = c.writeSQLError(c.ctx, "", &fatal)
 }
 func (c *client) rejectCommand(err error) error {
 	op, _, e := c.session.AcquireCommand(c.ctx)
@@ -302,7 +297,7 @@ func (c *client) drainNotifications() (<-chan struct{}, error) {
 			body, conversionErr = c.wire.text.AppendText(c.ctx, body, event.Payload)
 		}
 		if conversionErr != nil {
-			c.fatal(conversionErr)
+			c.ps.Fatal(conversionErr)
 			fatal := *pgsession.Diagnostic(conversionErr)
 			fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
 			return nil, &fatal

@@ -100,6 +100,12 @@ type Observer interface {
 	// CopyInput reports each frontend message consumed by COPY FROM STDIN,
 	// before it is interpreted. m.Body is borrowed for the call.
 	CopyInput(m Message)
+	// SelectSQLError arbitrates a published transport read failure against err.
+	// It runs on the serial owner after cancellation-cause normalization.
+	// A nil Observer leaves err unchanged. The pgserver observer may consult
+	// the session's existing EndRequested/Check authority without admitting a
+	// new command; it never joins a live reader.
+	SelectSQLError(err error) error
 	// SQLError runs before each ErrorResponse. A non-nil result is returned
 	// to the caller of the Session as a connection-ending error.
 	SQLError(ctx context.Context, context session.ProtocolContext, err error) error
@@ -143,8 +149,12 @@ func (s *Session) Recovering() bool
 // FATAL it flushes, marks FatalSent and returns the diagnostic.
 func (s *Session) WriteSQLError(ctx context.Context, source string, err error) error
 
-// Fatal sends err as FATAL without an Observer record and flushes, once.
+// Fatal selects the terminal diagnostic, forces FATAL on an owned copy, then
+// uses WriteSQLError with the connection context and empty source.
 func (s *Session) Fatal(err error)
+// FatalAttempted is latched before any fallible terminal operation.
+func (s *Session) FatalAttempted() bool
+// FatalSent reports that a complete terminal frame was successfully flushed.
 func (s *Session) FatalSent() bool
 
 // ReportSettings sends ParameterStatus for every reported setting whose value
@@ -232,9 +242,9 @@ func (c *CommandSlot) Cancel(cause error) bool // false when no command is in fl
 
 Unexported state of `Session` after step 14: `engine *core.Engine`, `session
 *session.Session`, `cycle *session.ProtocolCycle`, `ctx context.Context`, `transport
-Transport`, `observer Observer`, `codec TextCodec`, `fatalSent bool`, `lastSettings
-map[string]string`, `state protocolState`, `copyStream protocolCopy`, `copyHooks
-core.CopyProtocolHooks`, `copyDrain [8192]byte`.
+Transport`, `observer Observer`, `codec TextCodec`, `fatalAttempted bool`, `fatalSent
+bool`, `lastSettings map[string]string`, `state protocolState`, `copyStream
+protocolCopy`, `copyHooks core.CopyProtocolHooks`, `copyDrain [8192]byte`.
 
 ## 3. Invariants every step keeps
 
@@ -258,8 +268,10 @@ Each is visible in the current code; a step that would change one is wrong.
    case an output attempt that finds the operation canceled calls `rejectCommand`.
    All output of a command happens before its deferred `op.Done()`.
 3. **FATAL order** in `writeContextError`: replace a bare `context.Canceled` by the
-   context cause (only `session.UserCancelCause` or a FATAL); `ReserveDisconnectCause`;
-   bound the terminal write; error-log record; ErrorResponse; flush; `fatalSent`.
+   context cause (only `session.UserCancelCause` or a FATAL); select the published
+   read-error primary; `ReserveDisconnectCause`; return if already attempted;
+   latch `fatalAttempted`; bound the terminal write; error-log record;
+   ErrorResponse; flush; `fatalSent`. A failed terminal attempt is never retried.
 4. **COPY.** The engine blocks in `protocolCopy.Read` on the dispatcher goroutine and
    pulls frames itself. A user cancel does not interrupt the frame wait (the engine
    consumes it at its record boundary); a FATAL from the end watcher and the physical
@@ -352,7 +364,8 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched. Nothing under `internal/engine` changes.
+  touched, except step 07's owning design correction in this document. Nothing
+  under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
   name; the lists below were complete at commit `c698641e5f`.
@@ -814,16 +827,26 @@ Tests:
 
 Verify: gate; unit set; `make check RUN='^(TestReferenceServerQueries|TestReferenceServerExtendedMetadata|TestReferenceServerExtendedCodecs|TestReferenceServerDomainMetadata|TestReferenceServerPortalPresentation)$'`.
 
-### Step 07: `WriteSQLError` and `Fatal` (about 260 lines)
+### Step 07: `WriteSQLError` and `Fatal` (about 400 lines)
 
 Files: new `internal/pgsession/sqlerror.go`, `sqlerror_test.go`;
 `internal/pgsession/session.go`; `pgserver/query_output.go` (deleted when empty),
 `dispatch.go`, `query.go`, `protocol_extended.go`, `server.go`, `protocol_test.go`,
-`session_signal_writer_test.go`.
+`session_signal_writer_test.go`, `protocol_fatal_retirement_test.go`;
+`docs/design/LIBSPQ-PGSESSION.md` for the owning contract correction.
 
 Interfaces grow: `Transport` gains `BeginFatal() error`; `Observer` gains
+`SelectSQLError(err error) error` and
 `SQLError(ctx context.Context, context session.ProtocolContext, err error) error`.
-`Session` gains `fatalSent bool`.
+`Session` gains `fatalAttempted bool` and `fatalSent bool`, with `FatalAttempted`
+and `FatalSent` accessors.
+
+The extraction preserves the current published-reader arbitration and terminal
+attempt guard. They are distinct from successful terminal delivery: neither a
+deadline-install failure nor a partial/failed write may retry or mark `FatalSent`.
+The reader remains owned by pgserver. Its observer selection hook retains the
+existing `readDone` publication barrier and `EndRequested`-gated native diagnostic
+authority; the transport's no-engine-callback rule does not change.
 
 `sqlerror.go` (complete):
 
@@ -845,10 +868,18 @@ func (s *Session) WriteContextError(ctx context.Context, source session.Protocol
 			err = cause
 		}
 	}
-	if Diagnostic(err).Severity == "FATAL" && s.session != nil {
-		s.session.ReserveDisconnectCause(session.DisconnectFatal)
+	if s.observer != nil {
+		err = s.observer.SelectSQLError(err)
 	}
-	if Diagnostic(err).Severity == "FATAL" {
+	fatal := Diagnostic(err)
+	if fatal.Severity == "FATAL" {
+		if s.session != nil {
+			s.session.ReserveDisconnectCause(session.DisconnectFatal)
+		}
+		if s.fatalAttempted {
+			return fatal
+		}
+		s.fatalAttempted = true
 		if e := s.transport.BeginFatal(); e != nil {
 			return e
 		}
@@ -865,7 +896,7 @@ func (s *Session) WriteContextError(ctx context.Context, source session.Protocol
 	if e := s.transport.Send('E', body); e != nil {
 		return e
 	}
-	if fatal := Diagnostic(err); fatal.Severity == "FATAL" {
+	if fatal.Severity == "FATAL" {
 		if e := s.transport.Flush(); e != nil {
 			return e
 		}
@@ -876,18 +907,15 @@ func (s *Session) WriteContextError(ctx context.Context, source session.Protocol
 }
 
 func (s *Session) Fatal(err error) {
-	if s.session != nil {
-		s.session.ReserveDisconnectCause(session.DisconnectFatal)
+	if s.observer != nil {
+		err = s.observer.SelectSQLError(err)
 	}
-	if !s.fatalSent {
-		if body, e := s.codec.ErrorBody(err, true); e == nil {
-			_ = s.transport.Send('E', body)
-		}
-		_ = s.transport.Flush()
-		s.fatalSent = true
-	}
+	fatal := *Diagnostic(err)
+	fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
+	_ = s.WriteSQLError(s.ctx, "", &fatal)
 }
 
+func (s *Session) FatalAttempted() bool { return s.fatalAttempted }
 func (s *Session) FatalSent() bool { return s.fatalSent }
 ```
 
@@ -911,21 +939,29 @@ func (c *client) SQLError(ctx context.Context, source session.ProtocolContext, e
 }
 ```
 
+Rename `(*client).publishedReadError` to `SelectSQLError`, preserving its complete
+body and serial-reader publication contract. Keep it in `pgserver/query_output.go`.
 Delete `(*client).writeSQLError`, `(*client).writeContextError`, `(*client).fatal`
-and the field `fatalSent`.
+and the client fields `fatalAttempted`, `fatalSent`.
 
-Call sites: `c.writeSQLError(` → `c.ps.WriteSQLError(` (`dispatch.go` six, `query.go`
-three, `protocol_extended.go` four); `c.writeContextError(` →
-`c.ps.WriteContextError(` (`protocol_extended.go` one, `session_signal_writer_test.go`
-two: there use `c.ps.WriteSQLError(ctx, "", fatal)` when the context argument is the
-empty `session.ProtocolContext{}`); `c.fatal(` → `c.ps.Fatal(` (`dispatch.go` four);
-`c.fatalSent` → `c.ps.FatalSent()` (`dispatch.go` three reads).
+Call sites: `c.writeSQLError(` → `c.ps.WriteSQLError(` (`dispatch.go`, `query.go`,
+`protocol_extended.go`); `c.writeContextError(` → `c.ps.WriteContextError(`
+(`protocol_extended.go`, `session_signal_writer_test.go`: there use
+`c.ps.WriteSQLError(ctx, "", fatal)` when the context argument is empty).
+`c.fatal(` → `c.ps.Fatal(` (`dispatch.go`, `protocol_fatal_retirement_test.go`);
+all reads of `c.fatalAttempted` → `c.ps.FatalAttempted()` and of `c.fatalSent` →
+`c.ps.FatalSent()`. The dispatch deferred primary check uses `c.SelectSQLError(nil)`
+and still runs after active output returns a transport error.
 
-One caller needs care: in `run`, the startup-failure path and the code before
-`startup` succeeded may run while `c.ps` is nil. `c.fatal` is called there only after
-`startup` returned `admitted == true` (peer-watch failure, read failure, unknown tag),
-so `c.ps` is set; the startup failure itself uses `c.wire.errorResponse` directly and
-does not change.
+The startup-failure path uses `c.wire.errorResponse` directly and stays unchanged.
+Calls to `Fatal` after admitted startup have `c.ps` set. Tests retaining direct
+client construction must initialize `c.ps` before invoking its output methods.
+
+`protocol_fatal_retirement_test.go` stays in pgserver: its reader, sockets, framing,
+retirement harness and engine fixtures stay with that owner. Migrate only its
+terminal-state reads and fatal invocations to `client.ps`; keep every assertion,
+including physical-write counts, deadline counts, latched bufio failures, primary
+diagnostic identity, log contents, and retired engine-session evidence.
 
 Tests:
 
@@ -946,8 +982,14 @@ Tests:
   call `c.SQLError(context.Background(), session.ProtocolContext{Source: "exact source"}, &sqlstate.Error{Code: "57014", Message: "m"})`,
   expect nil, and assert the JSON record has `error == "57014"`, `errmsg == "m"`,
   `query == "exact source"`.
+- Add internal SQL-error unit coverage for `Fatal` selection/forced severity,
+  connection-context logging, and the distinction between attempted and sent after
+  BeginFatal, observer, Send or Flush failure. Verify duplicate fatal attempts
+  produce no further deadline, log or write; nil observer is identity selection.
+  Keep test helpers local to `sqlerror_test.go`.
 
-Verify: gate; unit set; `make check RACE=1 RUN='^(TestSessionSignalTerminalWriter|TestPGSession)'`;
+Verify: gate; unit set; `make check RUN='^TestPGSessionSQLErrorCancellation$'`;
+`make check RACE=1 RUN='^(TestSessionSignalTerminalWriter|TestPGSession|TestServerProtocolFatal)'`;
 `make check RUN='^(TestReferenceServerFatalSession|TestReferenceServerSignalBoundary|TestReferenceServerSignalDiagnostics|TestReferenceServerSignalSmoke|TestReferenceServerLogs|TestReferenceServerPreparedLogs)$'`.
 
 ### Step 08: ready boundary and notifications (about 240 lines)
