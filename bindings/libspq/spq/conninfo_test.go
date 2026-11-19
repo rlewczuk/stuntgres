@@ -2,6 +2,7 @@ package spq_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"stuntgres/bindings/libspq/spq"
@@ -287,4 +288,71 @@ func TestSPQConninfoOptionTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertOptions(t, empty, nil)
+}
+
+func TestSPQConninfoEffective(t *testing.T) {
+	long := strings.Repeat("a", 62) + "éz"
+	clipped := strings.Repeat("a", 62)
+	for _, tc := range []struct{ name, input, user, db string }{
+		{"defaults", "", "postgres", "postgres"},
+		{"empty", "user='' dbname=''", "postgres", "postgres"},
+		{"explicit", "user=alice dbname=app", "alice", "app"},
+		{"database_defaults_to_user", "user=alice", "alice", "alice"},
+		{"clipped_user", "user=" + long, clipped, clipped},
+		{"clipped_database", "user=alice dbname=" + long, "alice", clipped},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host := "conninfo-effective-" + tc.name
+			t.Cleanup(func() {
+				if err := spq.DropCluster(host, "5432"); err != nil {
+					t.Error(err)
+				}
+			})
+			input := "host=" + host + " " + tc.input
+			raw, err := spq.ParseConninfo(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			conn := spq.Connect(input)
+			t.Cleanup(conn.Close)
+			if conn.Status() != spq.ConnectionOK {
+				t.Fatal(conn.ErrorMessage())
+			}
+			want := defaultValues()
+			want["host"], want["user"], want["dbname"] = host, tc.user, tc.db
+			first, second := conn.Conninfo(), conn.Conninfo()
+			assertOptions(t, first, want)
+			assertOptions(t, second, want)
+			for i := range first {
+				for _, p := range []*string{first[i].EnvVar, first[i].Compiled, first[i].Val} {
+					if p != nil {
+						*p = "mutated"
+					}
+				}
+				first[i].Keyword = "mutated"
+			}
+			assertOptions(t, second, want)
+			assertOptions(t, conn.Conninfo(), want)
+			again, err := spq.ParseConninfo(input)
+			if err != nil || !reflect.DeepEqual(raw, again) {
+				t.Fatalf("raw parsing changed: %v, %v", again, err)
+			}
+			rawValues := map[string]string{"host": host}
+			switch tc.name {
+			case "empty":
+				rawValues["user"], rawValues["dbname"] = "", ""
+			case "explicit":
+				rawValues["user"], rawValues["dbname"] = "alice", "app"
+			case "database_defaults_to_user":
+				rawValues["user"] = "alice"
+			case "clipped_user":
+				rawValues["user"] = long
+			case "clipped_database":
+				rawValues["user"], rawValues["dbname"] = "alice", long
+			}
+			assertOptions(t, raw, rawValues)
+			conn.Close()
+			assertOptions(t, second, want)
+		})
+	}
 }

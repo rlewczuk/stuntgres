@@ -179,6 +179,12 @@ func (c *Conn) Conninfo() []Option {
 				break
 			}
 		}
+		if o.Keyword == "user" {
+			o.Val = new(c.target.user)
+		}
+		if o.Keyword == "dbname" {
+			o.Val = new(c.target.database)
+		}
 		if o.Keyword == "host" {
 			o.Val = new(c.target.host)
 		}

@@ -667,9 +667,10 @@ func resolve(options []Option) (target, error)
 ```
 
 `DefaultOptions` sets `Val` to the compiled default where there is one, `user` to
-`postgres` and `dbname` to `postgres`. `Conn.Conninfo` sets `Val` to the value in
-effect for options given or resolved above (`host` and `port` as resolved) and to the
-compiled default otherwise.
+`postgres` and `dbname` to `postgres`. `Conn.Conninfo` sets `Val` to the effective
+resolved `user`, `dbname`, `host` and `port`, including defaulted or empty names
+and UTF-8-safe name clipping. Other options retain their given values, or their
+compiled defaults when omitted; `ParseConninfo` continues to report raw values.
 
 Every other option is stored and reported back but neither validated nor used.
 
