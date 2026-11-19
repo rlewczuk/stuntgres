@@ -164,7 +164,7 @@ func (c *client) dispatch() (reason session.EndReason) {
 					err = c.ps.ReadyBoundary()
 				}
 			} else {
-				err = c.executeSimple(ctx, source)
+				err = c.ps.SimpleQuery(ctx, source)
 			}
 		case 'P', 'B', 'D', 'E', 'C':
 			c.protocolState = protocolExtended

@@ -66,7 +66,7 @@ func TestClientEncodingNoticeStreaming(t *testing.T) {
 				if route == "extended" {
 					done <- c.extendedCommand(ctx, frontendMessage{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
 				} else {
-					done <- c.executeSimple(ctx, source)
+					done <- c.ps.SimpleQuery(ctx, source)
 				}
 			}()
 			select {

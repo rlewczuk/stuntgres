@@ -1,4 +1,4 @@
-package pgserver
+package pgsession
 
 import (
 	"context"
@@ -12,22 +12,22 @@ import (
 
 // Simple batches retain the existing engine message clock/transaction owner.
 // Only detached output or canonical unlocked callbacks may touch the socket.
-func (c *client) executeSimple(ctx context.Context, source string) (transportErr error) {
-	op, options, err := c.session.AcquireCommand(ctx)
+func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr error) {
+	op, options, err := s.session.AcquireCommand(ctx)
 	if err != nil {
-		if e := c.ps.WriteSQLError(ctx, source, err); e != nil {
+		if e := s.WriteSQLError(ctx, source, err); e != nil {
 			return e
 		}
-		return c.ps.ReadyBoundary()
+		return s.ReadyBoundary()
 	}
 	defer op.Done()
 	op.OriginalSQL, op.SQLAvailable = source, true
-	scope, err := c.db.engine.StartStatement(op)
+	scope, err := s.engine.StartStatement(op)
 	if err != nil {
-		if e := c.ps.WriteSQLError(ctx, source, op.CommandError(err)); e != nil {
+		if e := s.WriteSQLError(ctx, source, op.CommandError(err)); e != nil {
 			return e
 		}
-		return c.ps.ReadyBoundary()
+		return s.ReadyBoundary()
 	}
 	batch, finished := false, false
 	defer func() {
@@ -52,9 +52,9 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		batch = err == nil
 	}
 	var buffer []byte
-	stream := c.ps.Copy()
-	stream.Begin(op.Context())
-	defer stream.CloseCommand()
+	stream := &s.copyStream
+	stream.ctx = op.Context()
+	defer stream.closeCommand()
 	for i, statement := range statements {
 		if err != nil {
 			break
@@ -72,13 +72,13 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			if e := op.Context().Err(); e != nil {
 				return e
 			}
-			if logical, socketErr := c.ps.WriteNotices(op); logical != nil {
+			if logical, socketErr := s.WriteNotices(op); logical != nil {
 				return logical
 			} else if socketErr != nil {
 				transportErr = socketErr
 				return socketErr
 			}
-			e := c.ps.WriteDescription(columns, nil)
+			e := s.WriteDescription(columns, nil)
 			if e != nil {
 				var logical *sqlstate.Error
 				if !errors.As(e, &logical) {
@@ -91,13 +91,13 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			if e := op.Context().Err(); e != nil {
 				return e
 			}
-			if logical, socketErr := c.ps.WriteNotices(op); logical != nil {
+			if logical, socketErr := s.WriteNotices(op); logical != nil {
 				return logical
 			} else if socketErr != nil {
 				transportErr = socketErr
 				return socketErr
 			}
-			logicalErr, socketErr := c.ps.WriteFields(fields, &buffer)
+			logicalErr, socketErr := s.WriteFields(fields, &buffer)
 			if socketErr != nil {
 				transportErr = socketErr
 			}
@@ -106,9 +106,9 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 			}
 			return socketErr
 		}
-		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, c.ps.CopyHooks())
-		stream.ReleaseFrame()
-		if logical, socketErr := c.ps.WriteActiveNotices(scope); socketErr != nil {
+		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, s.copyHooks)
+		stream.release()
+		if logical, socketErr := s.WriteActiveNotices(scope); socketErr != nil {
 			transportErr = socketErr
 			if err == nil {
 				err = socketErr
@@ -116,25 +116,25 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		} else if err == nil {
 			err = logical
 		}
-		c.refreshEncoding()
+		s.RefreshEncoding()
 		err = op.CommandError(scope.Finish(err))
 		if !batch {
 			finished = true
 		}
-		if stream.TransportErr() != nil {
-			return stream.TransportErr()
+		if stream.transportErr != nil {
+			return stream.transportErr
 		}
 		if transportErr != nil {
 			return transportErr
 		}
-		if c.ctx.Err() != nil {
+		if s.ctx.Err() != nil {
 			return nil
 		}
 		notices := op.DetachNotices()
 		outputFailed := false
 		output := func() error {
 			for _, notice := range notices {
-				if e := c.wire.notice(notice); e != nil {
+				if e := s.notice(notice); e != nil {
 					return e
 				}
 			}
@@ -146,14 +146,14 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 				outputFailed = true
 				return nil
 			}
-			if e := stream.Complete(); e != nil {
+			if e := stream.complete(); e != nil {
 				return e
 			}
-			body, encodeErr := c.wire.text.AppendText(ctx, buffer[:0], result.CommandTag)
+			body, encodeErr := s.codec.AppendText(ctx, buffer[:0], result.CommandTag)
 			if encodeErr != nil {
 				return encodeErr
 			}
-			return c.wire.send('C', body)
+			return s.transport.Send('C', body)
 		}
 		if batch {
 			var callbackErr error
@@ -169,7 +169,7 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 				return e
 			}
 			if outputFailed {
-				err = c.ps.RejectCommand(err)
+				err = s.RejectCommand(err)
 			}
 		}
 		if err != nil {
@@ -184,23 +184,23 @@ func (c *client) executeSimple(ctx context.Context, source string) (transportErr
 		finished = true
 	}
 	err = op.CommandError(err)
-	c.protocolState = protocolNormal
+	s.state = protocolNormal
 	for _, notice := range op.DetachNotices() {
-		if e := c.wire.notice(notice); e != nil {
+		if e := s.notice(notice); e != nil {
 			return e
 		}
 	}
-	if c.ctx.Err() != nil {
+	if s.ctx.Err() != nil {
 		return nil
 	}
 	if err != nil {
-		if e := c.ps.WriteSQLError(ctx, source, err); e != nil {
+		if e := s.WriteSQLError(ctx, source, err); e != nil {
 			return e
 		}
 	} else if len(statements) == 0 {
-		if e := c.wire.send('I', nil); e != nil {
+		if e := s.transport.Send('I', nil); e != nil {
 			return e
 		}
 	}
-	return c.ps.ReadyBoundary()
+	return s.ReadyBoundary()
 }

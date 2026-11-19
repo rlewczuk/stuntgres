@@ -100,11 +100,11 @@ func TestSessionActivityWireTransport(t *testing.T) {
 		socket.output.Reset()
 	}
 	query := " /*λ*/ SELECT current_query(), pg_backend_pid(); SELECT current_query(), pg_backend_pid(); -- tail\n"
-	if err := c.executeSimple(c.ctx, query); err != nil {
+	if err := c.ps.SimpleQuery(c.ctx, query); err != nil {
 		t.Fatal(err)
 	}
 	readRows(query, 2)
-	if err := c.executeSimple(c.ctx, "BEGIN"); err != nil {
+	if err := c.ps.SimpleQuery(c.ctx, "BEGIN"); err != nil {
 		t.Fatal(err)
 	}
 	readRows("", 0)
@@ -127,12 +127,12 @@ func TestSessionActivityWireTransport(t *testing.T) {
 		}
 		readRows(query, 1)
 	}
-	if err := c.executeSimple(c.ctx, "ROLLBACK"); err != nil {
+	if err := c.ps.SimpleQuery(c.ctx, "ROLLBACK"); err != nil {
 		t.Fatal(err)
 	}
 	readRows("", 0)
 	query = "SELECT current_query(), pg_backend_pid()"
-	if err := c.executeSimple(c.ctx, query); err != nil {
+	if err := c.ps.SimpleQuery(c.ctx, query); err != nil {
 		t.Fatal(err)
 	}
 	readRows(query, 1)
