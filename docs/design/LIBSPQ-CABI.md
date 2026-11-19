@@ -1592,8 +1592,10 @@ returns: positive when the condition holds, 0 on timeout, -1 on error including
 of 64 `char *` slots, all NULL at start: load the slot with
 `__atomic_load_n(&slot, __ATOMIC_ACQUIRE)`; when NULL, get the name from
 `spqgo_encoding_to_char(encoding)` (a `malloc` string, `""` for an id without a name)
-and install it with `__atomic_compare_exchange_n`; if another thread won the race,
-free the new string and use the installed one. A NULL from Go (out of memory) returns
+and install it with `__atomic_compare_exchange_n` using `__ATOMIC_ACQ_REL` on success
+and `__ATOMIC_ACQUIRE` on failure. This valid ordering pair publishes the new string
+and acquires a competing winner. If another thread won the race, free the new string
+and use the installed one. A NULL from Go (out of memory) returns
 `""` without caching.
 
 ### 6.13 Extensions (`control.c`, `dump.c`)
