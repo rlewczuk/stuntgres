@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+/stuntgres/_lib/
+/dist/
+/build/
