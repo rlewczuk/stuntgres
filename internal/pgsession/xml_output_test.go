@@ -67,19 +67,19 @@ func TestPGSessionXMLActiveOutput(t *testing.T) {
 			op := &session.Operation{NoticeThreshold: tc.threshold}
 			tr := &testTransport{}
 			s := &Session{transport: tr}
-			s.codec.Set(policy)
+			s.codec.set(policy)
 			// Attach only to this send's copy, not retained presentation. The
 			// admitted threshold belongs to the operation, not later settings.
 			output := rows.OutputEnvironment()
 			output.XMLNotice = func(d sqlstate.Error) { op.EmitNotice(session.LevelWarning, d) }
 			fields, _, logical := session.EncodeProtocolRow(context.Background(), rows.Values, nil, output, nil, nil)
-			noticeErr, transport := s.WriteNotices(op)
+			noticeErr, transport := s.writeNotices(op)
 			if noticeErr != nil {
 				t.Fatal(noticeErr)
 			}
 			if logical == nil && transport == nil {
 				var buffer []byte
-				logical, transport = s.WriteFields(fields, &buffer)
+				logical, transport = s.writeFields(fields, &buffer)
 			}
 			if transport != nil {
 				t.Fatal(transport)

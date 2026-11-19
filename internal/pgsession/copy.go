@@ -12,7 +12,7 @@ import (
 
 // The serial executor itself is the COPY stream. It borrows at most one reader
 // buffer and returns it before receiving the next; no stream worker or queue.
-type ProtocolCopy struct {
+type protocolCopy struct {
 	session      *Session
 	ctx          context.Context
 	current      Message
@@ -24,7 +24,7 @@ type ProtocolCopy struct {
 	transportErr error
 }
 
-func (p *ProtocolCopy) release() {
+func (p *protocolCopy) release() {
 	if p.borrowed {
 		p.session.transport.Release(p.current)
 		p.borrowed = false
@@ -36,7 +36,7 @@ func (p *ProtocolCopy) release() {
 // closeCommand releases operation/frame references on every exit. Inactive
 // ordinary SQL only clears the borrowed operation context; COPY flags are
 // initialized when the engine actually starts a new stream.
-func (p *ProtocolCopy) closeCommand() {
+func (p *protocolCopy) closeCommand() {
 	p.ctx = nil
 	if !p.started && !p.borrowed && p.transportErr == nil {
 		return
@@ -49,8 +49,8 @@ func (p *ProtocolCopy) closeCommand() {
 // notices sends notices raised while a top-level DO block runs and flushes
 // them, as PostgreSQL flushes each NoticeResponse. A socket failure is the
 // command's transport error; a conversion failure fails the RAISE.
-func (p *ProtocolCopy) notices(notices []sqlstate.Error) error {
-	p.session.RefreshEncoding()
+func (p *protocolCopy) notices(notices []sqlstate.Error) error {
+	p.session.refreshEncoding()
 	for _, notice := range notices {
 		if err := p.session.notice(notice); err != nil {
 			var diagnostic *sqlstate.Error
@@ -66,7 +66,7 @@ func (p *ProtocolCopy) notices(notices []sqlstate.Error) error {
 	}
 	return nil
 }
-func (p *ProtocolCopy) start(metadata core.CopyProtocolMetadata) error {
+func (p *protocolCopy) start(metadata core.CopyProtocolMetadata) error {
 	p.release()
 	p.ended = false
 	p.transportErr = nil
@@ -93,7 +93,7 @@ func (p *ProtocolCopy) start(metadata core.CopyProtocolMetadata) error {
 	}
 	return nil
 }
-func (p *ProtocolCopy) Read(dst []byte) (int, error) {
+func (p *protocolCopy) Read(dst []byte) (int, error) {
 	if len(dst) == 0 {
 		return 0, nil
 	}
@@ -172,7 +172,7 @@ func (p *ProtocolCopy) Read(dst []byte) (int, error) {
 		}
 	}
 }
-func (p *ProtocolCopy) finishInput() error {
+func (p *protocolCopy) finishInput() error {
 	// Text may stop on its in-stream marker. Its buffered suffix is deliberately
 	// discarded; the actual protocol terminator still has final veto authority.
 	for {
@@ -185,7 +185,7 @@ func (p *ProtocolCopy) finishInput() error {
 		}
 	}
 }
-func (p *ProtocolCopy) Write(body []byte) (int, error) {
+func (p *protocolCopy) Write(body []byte) (int, error) {
 	if err := p.ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -195,7 +195,7 @@ func (p *ProtocolCopy) Write(body []byte) (int, error) {
 	}
 	return len(body), nil
 }
-func (p *ProtocolCopy) complete() error {
+func (p *protocolCopy) complete() error {
 	if !p.started {
 		return nil
 	}
@@ -208,11 +208,3 @@ func (p *ProtocolCopy) complete() error {
 	}
 	return nil
 }
-
-func (s *Session) Copy() *ProtocolCopy               { return &s.copyStream }
-func (s *Session) CopyHooks() core.CopyProtocolHooks { return s.copyHooks }
-func (p *ProtocolCopy) Begin(ctx context.Context)    { p.ctx = ctx }
-func (p *ProtocolCopy) CloseCommand()                { p.closeCommand() }
-func (p *ProtocolCopy) ReleaseFrame()                { p.release() }
-func (p *ProtocolCopy) TransportErr() error          { return p.transportErr }
-func (p *ProtocolCopy) Complete() error              { return p.complete() }

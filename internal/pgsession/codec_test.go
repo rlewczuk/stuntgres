@@ -32,7 +32,7 @@ func TestPGSessionCodec(t *testing.T) {
 	if rawErr != nil || diagnosticFieldMap(t, rawBody)['M'] != "raw \xff\xe9" {
 		t.Fatal("preinit raw bytes were decoded or scrubbed", rawErr, rawBody)
 	}
-	w.Set(policy)
+	w.set(policy)
 	body, err = w.encodedDiagnostic(d, "ERROR")
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestPGSessionCodec(t *testing.T) {
 	}
 	for _, fatal := range []bool{false, true} {
 		var w TextCodec
-		w.Set(policy)
+		w.set(policy)
 		d := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "P0001", Message: "€", Context: "original context"}
 		raw, err := w.ErrorBody(&d, fatal)
 		if err != nil {

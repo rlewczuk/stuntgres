@@ -80,7 +80,7 @@ type Session struct {
 	fatalSent      bool
 	lastSettings   map[string]string
 	state          protocolState
-	copyStream     ProtocolCopy
+	copyStream     protocolCopy
 	copyHooks      core.CopyProtocolHooks
 	copyDrain      [8192]byte
 }
@@ -88,7 +88,7 @@ type Session struct {
 func New(cfg Config) *Session {
 	s := &Session{engine: core.EngineOf(cfg.Session), session: cfg.Session, cycle: cfg.Session.NewProtocolCycle(),
 		ctx: cfg.Context, transport: cfg.Transport, observer: cfg.Observer, lastSettings: make(map[string]string)}
-	s.RefreshEncoding()
+	s.refreshEncoding()
 	s.copyStream.session = s
 	s.copyHooks = core.CopyProtocolHooks{Start: s.copyStream.start, FinishInput: s.copyStream.finishInput, Notices: s.copyStream.notices}
 	return s
@@ -98,23 +98,13 @@ func New(cfg Config) *Session {
 // must encode its own diagnostics identically.
 func (s *Session) Codec() *TextCodec { return &s.codec }
 
-// RefreshEncoding is a temporary export, unexported in step 16.
-func (s *Session) RefreshEncoding() {
+func (s *Session) refreshEncoding() {
 	if s.session != nil {
-		s.codec.Set(s.session.Settings.ClientEncoding())
+		s.codec.set(s.session.Settings.ClientEncoding())
 	}
 }
 
 func (s *Session) Recovering() bool { return s.state == protocolRecovery }
-
-// SetRecovery is a temporary export, removed in step 16.
-func (s *Session) SetRecovery(on bool) {
-	if on {
-		s.state = protocolRecovery
-	} else {
-		s.state = protocolNormal
-	}
-}
 
 type protocolState uint8
 

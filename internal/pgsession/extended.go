@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine/session"
 )
 
-func (s *Session) Extended(ctx context.Context, message Message) (transportErr error) {
+func (s *Session) extendedCommand(ctx context.Context, message Message) (transportErr error) {
 	released := false
 	release := func() {
 		if !released {
@@ -16,7 +16,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 		}
 	}
 	defer release()
-	input := Input{Body: message.Body, Encoding: s.codec.Encoding(), Ctx: ctx}
+	input := Input{Body: message.Body, Encoding: s.codec.policy(), Ctx: ctx}
 	op, _, err := s.session.AcquireCommand(ctx)
 	if err != nil {
 		s.state = protocolRecovery
@@ -32,7 +32,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 	var stepName string // statement or portal name, for query.log
 	var stepTarget byte // Describe/Close subtype, for query.log
 	var response func() error
-	var stream *ProtocolCopy
+	var stream *protocolCopy
 	switch message.Tag {
 	case 'P':
 		var name, source string
@@ -96,7 +96,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 					statement, err = scope.DescribeProtocolStatement(name)
 					var description []byte
 					if err == nil && statement.HasRows {
-						description, err = s.DescriptionBody(statement.Description.Results, nil)
+						description, err = s.descriptionBody(statement.Description.Results, nil)
 					}
 					if err == nil {
 						response = func() error {
@@ -123,7 +123,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 					portal, err = scope.DescribeProtocolPortal(name)
 					var description []byte
 					if err == nil && portal.HasRows {
-						description, err = s.DescriptionBody(portal.Columns, portal.Formats)
+						description, err = s.descriptionBody(portal.Columns, portal.Formats)
 					}
 					if err == nil {
 						response = func() error {
@@ -167,13 +167,13 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 				if e := op.Context().Err(); e != nil {
 					return e
 				}
-				if logical, socketErr := s.WriteNotices(op); logical != nil {
+				if logical, socketErr := s.writeNotices(op); logical != nil {
 					return logical
 				} else if socketErr != nil {
 					transportErr = socketErr
 					return socketErr
 				}
-				logicalErr, socketErr := s.WriteFields(fields, &body)
+				logicalErr, socketErr := s.writeFields(fields, &body)
 				if socketErr != nil {
 					transportErr = socketErr
 				}
@@ -194,7 +194,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 				if execution.Suspended {
 					return s.transport.Send('s', nil)
 				}
-				body, err := s.codec.AppendText(ctx, nil, execution.CommandTag)
+				body, err := s.codec.appendText(ctx, nil, execution.CommandTag)
 				if err != nil {
 					return err
 				}
@@ -205,7 +205,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 	if s.observer != nil {
 		s.observer.Step(message.Tag, stepTarget, stepName, provenance)
 	}
-	if logical, socketErr := s.WriteActiveNotices(scope); socketErr != nil {
+	if logical, socketErr := s.writeActiveNotices(scope); socketErr != nil {
 		transportErr = socketErr
 		if err == nil {
 			err = socketErr
@@ -213,7 +213,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 	} else if err == nil {
 		err = logical
 	}
-	s.RefreshEncoding()
+	s.refreshEncoding()
 	err = op.CommandError(scope.Finish(err))
 	if stream != nil && stream.transportErr != nil {
 		return stream.transportErr
@@ -231,7 +231,7 @@ func (s *Session) Extended(ctx context.Context, message Message) (transportErr e
 	}
 	if err != nil {
 		s.state = protocolRecovery
-		if e := s.WriteContextError(ctx, provenance, err); e != nil {
+		if e := s.writeContextError(ctx, provenance, err); e != nil {
 			return e
 		}
 		return s.transport.Flush()

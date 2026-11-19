@@ -26,7 +26,7 @@ func TestPGSessionNoticeOwnership(t *testing.T) {
 			defer cancel()
 			tr := &testTransport{}
 			ps := New(Config{Session: engineSession, Context: ctx, Transport: tr})
-			ps.RefreshEncoding()
+			ps.refreshEncoding()
 			prefix := "DO $$ BEGIN INSERT INTO ce_notice_owner VALUES(1); RAISE NOTICE USING MESSAGE='"
 			suffix := "'; END $$"
 			source := prefix + strings.Repeat("é", 1<<18) + suffix
@@ -49,19 +49,19 @@ func TestPGSessionNoticeOwnership(t *testing.T) {
 			if route == "extended" {
 				body := appendString(appendString(nil, "s"), prefix+strings.Repeat("\xe9", 1<<18)+suffix)
 				body = appendInt16(body, 0)
-				if err := ps.Extended(ctx, Message{Tag: 'P', Body: body}); err != nil {
+				if err := ps.extendedCommand(ctx, Message{Tag: 'P', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 				body = appendString(appendString(nil, "p"), "s")
 				body = append(body, make([]byte, 6)...)
-				if err := ps.Extended(ctx, Message{Tag: 'B', Body: body}); err != nil {
+				if err := ps.extendedCommand(ctx, Message{Tag: 'B', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			server, peer := net.Pipe()
 			tr.conn = server
 			tr.entered = make(chan struct{})
-			ps.RefreshEncoding()
+			ps.refreshEncoding()
 			done := make(chan error, 1)
 			joined := false
 			defer func() {
@@ -78,11 +78,11 @@ func TestPGSessionNoticeOwnership(t *testing.T) {
 			}()
 			go func() {
 				if route == "function" {
-					done <- ps.FunctionCall(ctx, &Input{Body: functionBody, Encoding: ps.Codec().Encoding(), Ctx: ctx})
+					done <- ps.functionCommand(ctx, &Input{Body: functionBody, Encoding: ps.Codec().policy(), Ctx: ctx})
 				} else if route == "extended" {
-					done <- ps.Extended(ctx, Message{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
+					done <- ps.extendedCommand(ctx, Message{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
 				} else {
-					done <- ps.SimpleQuery(ctx, source)
+					done <- ps.executeSimple(ctx, source)
 				}
 			}()
 			select {

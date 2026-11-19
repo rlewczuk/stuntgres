@@ -8,11 +8,10 @@ import (
 )
 
 func (s *Session) WriteSQLError(ctx context.Context, source string, err error) error {
-	return s.WriteContextError(ctx, session.ProtocolContext{Source: source}, err)
+	return s.writeContextError(ctx, session.ProtocolContext{Source: source}, err)
 }
 
-// WriteContextError is a temporary export, unexported in step 16.
-func (s *Session) WriteContextError(ctx context.Context, source session.ProtocolContext, err error) error {
+func (s *Session) writeContextError(ctx context.Context, source session.ProtocolContext, err error) error {
 	// An execution owner may already have enriched the typed diagnostic (COPY
 	// line context, for example). Never replace that primary error with a
 	// context cause just because cleanup also returned context.Canceled.

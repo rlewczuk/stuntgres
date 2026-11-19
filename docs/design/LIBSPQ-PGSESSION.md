@@ -364,7 +364,7 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except steps 07, 11, 13, 14 and 15's owning design corrections in this document.
+  touched, except steps 07, 11, 13, 14, 15 and 16's owning design corrections in this document.
   Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
@@ -1477,8 +1477,21 @@ unit set.
 
 ### Step 16: unexport the temporary surface (about 120 lines)
 
-Files: `internal/pgsession/*.go` only. pgserver must compile unchanged; if it does
-not, a call site was missed in step 14 or 15: stop and report.
+Files: `internal/pgsession/*.go`; only the invocation in
+`pgserver/session_activity_test.go:TestSessionActivityWireTransport`; and the
+owning corrections in this design document. Production pgserver must compile
+unchanged. Step 15 deliberately retains the genuine adapter witness, which still
+calls the temporary `SimpleQuery` method (`pgserver/session_activity_test.go:103`).
+Replace only `c.ps.SimpleQuery(c.ctx, query)` with
+`c.ps.Dispatch(c.ctx, pgsession.Message{Tag: 'Q', Body: appendString(nil, query)})`,
+using the existing context, Message and NUL-terminating helper.
+Preserve successful setup/flush, five-byte framing and length checks,
+ErrorResponse rejection, field/body bounds, exact source, backend/client/session
+identity, trailing-body rejection and exact row count. Keep the identity-capacity
+test unchanged. No other pgserver file changes; do not delete or duplicate the
+proof. This exception follows Step 15's explicit retention of that adapter proof;
+any other external call site or required scope change remains a stop-and-report
+condition.
 
 Rename (declarations and all uses inside the package): `RefreshEncoding` →
 `refreshEncoding`; `DescriptionBody`, `WriteDescription`, `WriteFields`,

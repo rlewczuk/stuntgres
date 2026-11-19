@@ -139,7 +139,7 @@ func TestPGSessionCopyFrameBytesDeferOnlyRegisteredUserCancel(t *testing.T) {
 			close(messages)
 			tr := &testTransport{messages: messages, released: make(chan []byte, 2)}
 			s := &Session{ctx: context.Background(), transport: tr}
-			p := ProtocolCopy{session: s, ctx: ctx}
+			p := protocolCopy{session: s, ctx: ctx}
 			defer p.release()
 			var got []byte
 			var scratch [2]byte
@@ -173,7 +173,7 @@ func TestPGSessionCopyPhysicalCloseInterruptsBorrowedData(t *testing.T) {
 	messages <- Message{Tag: 'd', Body: []byte("1\n")}
 	tr := &testTransport{messages: messages, released: make(chan []byte, 2)}
 	s := &Session{ctx: physical, transport: tr}
-	p := ProtocolCopy{session: s, ctx: ctx}
+	p := protocolCopy{session: s, ctx: ctx}
 	defer p.release()
 	var scratch [1]byte
 	if n, err := p.Read(scratch[:]); n != 1 || err != nil {
@@ -191,7 +191,7 @@ func TestPGSessionCopyLogicalCancelWakesThenAwaitsPhysicalFrame(t *testing.T) {
 	messages := make(chan Message)
 	tr := &testTransport{messages: messages, released: make(chan []byte, 2)}
 	s := &Session{ctx: physical, transport: tr}
-	p := ProtocolCopy{session: s, ctx: ctx}
+	p := protocolCopy{session: s, ctx: ctx}
 	type outcome struct {
 		data string
 		err  error
@@ -251,7 +251,7 @@ func TestPGSessionCopyLaterFatalInterruptsWaitAfterUserCancel(t *testing.T) {
 	fatal := &sqlstate.Error{Severity: "FATAL", SeverityUnlocalized: "FATAL", Code: "57P01", Message: "canonical terminal"}
 	tr := &testTransport{messages: messages, ended: terminal, released: make(chan []byte, 2)}
 	s := &Session{ctx: physical, transport: tr}
-	p := ProtocolCopy{session: s, ctx: ctx}
+	p := protocolCopy{session: s, ctx: ctx}
 	result := make(chan error, 1)
 	done := make(chan struct{})
 	go func() {

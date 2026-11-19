@@ -100,7 +100,7 @@ func TestSessionActivityWireTransport(t *testing.T) {
 		socket.output.Reset()
 	}
 	query := "SELECT current_query(), pg_backend_pid()"
-	if err := c.ps.SimpleQuery(c.ctx, query); err != nil {
+	if err := c.ps.Dispatch(c.ctx, pgsession.Message{Tag: 'Q', Body: appendString(nil, query)}); err != nil {
 		t.Fatal(err)
 	}
 	readRows(query, 1)

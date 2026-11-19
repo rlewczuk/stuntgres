@@ -12,13 +12,13 @@ import (
 
 // Simple batches retain the existing engine message clock/transaction owner.
 // Only detached output or canonical unlocked callbacks may touch the socket.
-func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr error) {
+func (s *Session) executeSimple(ctx context.Context, source string) (transportErr error) {
 	op, options, err := s.session.AcquireCommand(ctx)
 	if err != nil {
 		if e := s.WriteSQLError(ctx, source, err); e != nil {
 			return e
 		}
-		return s.ReadyBoundary()
+		return s.readyBoundary()
 	}
 	defer op.Done()
 	op.OriginalSQL, op.SQLAvailable = source, true
@@ -27,7 +27,7 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 		if e := s.WriteSQLError(ctx, source, op.CommandError(err)); e != nil {
 			return e
 		}
-		return s.ReadyBoundary()
+		return s.readyBoundary()
 	}
 	batch, finished := false, false
 	defer func() {
@@ -72,13 +72,13 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 			if e := op.Context().Err(); e != nil {
 				return e
 			}
-			if logical, socketErr := s.WriteNotices(op); logical != nil {
+			if logical, socketErr := s.writeNotices(op); logical != nil {
 				return logical
 			} else if socketErr != nil {
 				transportErr = socketErr
 				return socketErr
 			}
-			e := s.WriteDescription(columns, nil)
+			e := s.writeDescription(columns, nil)
 			if e != nil {
 				var logical *sqlstate.Error
 				if !errors.As(e, &logical) {
@@ -91,13 +91,13 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 			if e := op.Context().Err(); e != nil {
 				return e
 			}
-			if logical, socketErr := s.WriteNotices(op); logical != nil {
+			if logical, socketErr := s.writeNotices(op); logical != nil {
 				return logical
 			} else if socketErr != nil {
 				transportErr = socketErr
 				return socketErr
 			}
-			logicalErr, socketErr := s.WriteFields(fields, &buffer)
+			logicalErr, socketErr := s.writeFields(fields, &buffer)
 			if socketErr != nil {
 				transportErr = socketErr
 			}
@@ -108,7 +108,7 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 		}
 		result, err = scope.ExecuteProtocolSimple(statement, describe, row, stream, stream, s.copyHooks)
 		stream.release()
-		if logical, socketErr := s.WriteActiveNotices(scope); socketErr != nil {
+		if logical, socketErr := s.writeActiveNotices(scope); socketErr != nil {
 			transportErr = socketErr
 			if err == nil {
 				err = socketErr
@@ -116,7 +116,7 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 		} else if err == nil {
 			err = logical
 		}
-		s.RefreshEncoding()
+		s.refreshEncoding()
 		err = op.CommandError(scope.Finish(err))
 		if !batch {
 			finished = true
@@ -149,7 +149,7 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 			if e := stream.complete(); e != nil {
 				return e
 			}
-			body, encodeErr := s.codec.AppendText(ctx, buffer[:0], result.CommandTag)
+			body, encodeErr := s.codec.appendText(ctx, buffer[:0], result.CommandTag)
 			if encodeErr != nil {
 				return encodeErr
 			}
@@ -169,7 +169,7 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 				return e
 			}
 			if outputFailed {
-				err = s.RejectCommand(err)
+				err = s.rejectCommand(err)
 			}
 		}
 		if err != nil {
@@ -202,5 +202,5 @@ func (s *Session) SimpleQuery(ctx context.Context, source string) (transportErr 
 			return e
 		}
 	}
-	return s.ReadyBoundary()
+	return s.readyBoundary()
 }

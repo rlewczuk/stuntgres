@@ -7,7 +7,7 @@ import (
 	"stuntgres/internal/engine/session"
 )
 
-func (s *Session) RejectCommand(err error) error {
+func (s *Session) rejectCommand(err error) error {
 	op, _, e := s.session.AcquireCommand(s.ctx)
 	if e != nil {
 		return e
@@ -20,7 +20,7 @@ func (s *Session) RejectCommand(err error) error {
 	return op.CommandError(scope.Finish(err))
 }
 
-func (s *Session) RejectProtocolCommand(ctx context.Context, err error) error {
+func (s *Session) rejectProtocolCommand(ctx context.Context, err error) error {
 	op, _, e := s.session.AcquireCommand(ctx)
 	if e != nil {
 		return e
@@ -33,13 +33,13 @@ func (s *Session) RejectProtocolCommand(ctx context.Context, err error) error {
 	return op.CommandError(scope.Finish(err))
 }
 
-func (s *Session) FunctionCall(ctx context.Context, input *Input) error {
+func (s *Session) functionCommand(ctx context.Context, input *Input) error {
 	op, _, err := s.session.AcquireCommand(ctx)
 	if err != nil {
 		if e := s.WriteSQLError(ctx, "", err); e != nil {
 			return e
 		}
-		return s.ReadyBoundary()
+		return s.readyBoundary()
 	}
 	defer op.Done()
 	scope, err := s.engine.StartStatement(op)
@@ -47,7 +47,7 @@ func (s *Session) FunctionCall(ctx context.Context, input *Input) error {
 	var transportErr error
 	if err == nil {
 		field, err = scope.CallProtocolFunction(input)
-		if logical, socketErr := s.WriteActiveNotices(scope); socketErr != nil {
+		if logical, socketErr := s.writeActiveNotices(scope); socketErr != nil {
 			transportErr = socketErr
 			if err == nil {
 				err = socketErr
@@ -55,7 +55,7 @@ func (s *Session) FunctionCall(ctx context.Context, input *Input) error {
 		} else if err == nil {
 			err = logical
 		}
-		s.RefreshEncoding()
+		s.refreshEncoding()
 		err = scope.Finish(err)
 	}
 	err = op.CommandError(err)
@@ -84,5 +84,5 @@ func (s *Session) FunctionCall(ctx context.Context, input *Input) error {
 			return e
 		}
 	}
-	return s.ReadyBoundary()
+	return s.readyBoundary()
 }

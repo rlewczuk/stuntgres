@@ -16,11 +16,10 @@ type TextCodec struct {
 	ready    bool
 }
 
-// Temporary exports, unexported in step 16.
-func (c *TextCodec) Set(policy sqltype.ClientEncodingPolicy) { c.encoding, c.ready = policy, true }
-func (c *TextCodec) Encoding() sqltype.ClientEncodingPolicy  { return c.encoding }
+func (c *TextCodec) set(policy sqltype.ClientEncodingPolicy) { c.encoding, c.ready = policy, true }
+func (c *TextCodec) policy() sqltype.ClientEncodingPolicy    { return c.encoding }
 
-func (c *TextCodec) AppendText(ctx context.Context, body []byte, value string) ([]byte, error) {
+func (c *TextCodec) appendText(ctx context.Context, body []byte, value string) ([]byte, error) {
 	if !c.ready {
 		return appendString(body, value), nil
 	}
@@ -79,7 +78,7 @@ func (c *TextCodec) encodedDiagnostic(d sqlstate.Error, severity string) ([]byte
 		}
 		body = append(body, field.tag)
 		var err error
-		body, err = c.AppendText(context.Background(), body, field.value)
+		body, err = c.appendText(context.Background(), body, field.value)
 		if err != nil {
 			return nil, err
 		}

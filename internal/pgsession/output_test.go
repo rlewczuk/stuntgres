@@ -14,7 +14,7 @@ func TestPGSessionWriteFields(t *testing.T) {
 	fields := []session.ProtocolField{{Null: true}, {Bytes: []byte{}}, {Bytes: []byte{0, 255}}}
 	buffer := make([]byte, 0, 64)
 	original := buffer[:cap(buffer)]
-	logical, transport := s.WriteFields(fields, &buffer)
+	logical, transport := s.writeFields(fields, &buffer)
 	if logical != nil || transport != nil {
 		t.Fatal(logical, transport)
 	}
@@ -32,7 +32,7 @@ func TestPGSessionWriteFields(t *testing.T) {
 	}
 	failure := errors.New("socket failed")
 	tr.sendErr = failure
-	logical, transport = s.WriteFields([]session.ProtocolField{{Bytes: make([]byte, 5000)}}, &buffer)
+	logical, transport = s.writeFields([]session.ProtocolField{{Bytes: make([]byte, 5000)}}, &buffer)
 	if logical != nil || !errors.Is(transport, failure) {
 		t.Fatalf("socket failure misclassified: %v / %v", logical, transport)
 	}

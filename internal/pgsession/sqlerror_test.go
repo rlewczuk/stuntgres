@@ -63,7 +63,7 @@ func TestPGSessionSQLErrorCancellation(t *testing.T) {
 			cancel(tc.cause)
 			tr, obs := &testTransport{}, &sqlErrorObserver{}
 			s := &Session{transport: tr, observer: obs}
-			err := s.WriteContextError(ctx, session.ProtocolContext{Source: "exact source"}, tc.input)
+			err := s.writeContextError(ctx, session.ProtocolContext{Source: "exact source"}, tc.input)
 			if tc.fatal {
 				var d *sqlstate.Error
 				if !errors.As(err, &d) || d.Code != tc.code || !s.FatalSent() {

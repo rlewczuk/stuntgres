@@ -64,11 +64,11 @@ func TestPGSessionActivityTransport(t *testing.T) {
 		tr.sent = nil
 	}
 	query := " /*λ*/ SELECT current_query(), pg_backend_pid(); SELECT current_query(), pg_backend_pid(); -- tail\n"
-	if err := ps.SimpleQuery(ctx, query); err != nil {
+	if err := ps.executeSimple(ctx, query); err != nil {
 		t.Fatal(err)
 	}
 	readRows(query, 2)
-	if err := ps.SimpleQuery(ctx, "BEGIN"); err != nil {
+	if err := ps.executeSimple(ctx, "BEGIN"); err != nil {
 		t.Fatal(err)
 	}
 	readRows("", 0)
@@ -78,24 +78,24 @@ func TestPGSessionActivityTransport(t *testing.T) {
 	bind := appendString(appendString(nil, "portal"), "activity")
 	bind = append(bind, 0, 0, 0, 0, 0, 0)
 	for _, message := range []Message{{Tag: 'P', Body: parse}, {Tag: 'B', Body: bind}} {
-		if err := ps.Extended(ctx, message); err != nil {
+		if err := ps.extendedCommand(ctx, message); err != nil {
 			t.Fatal(err)
 		}
 		readRows("", 0)
 	}
 	for range 2 {
 		execute := appendInt32(appendString(nil, "portal"), 1)
-		if err := ps.Extended(ctx, Message{Tag: 'E', Body: execute}); err != nil {
+		if err := ps.extendedCommand(ctx, Message{Tag: 'E', Body: execute}); err != nil {
 			t.Fatal(err)
 		}
 		readRows(query, 1)
 	}
-	if err := ps.SimpleQuery(ctx, "ROLLBACK"); err != nil {
+	if err := ps.executeSimple(ctx, "ROLLBACK"); err != nil {
 		t.Fatal(err)
 	}
 	readRows("", 0)
 	query = "SELECT current_query(), pg_backend_pid()"
-	if err := ps.SimpleQuery(ctx, query); err != nil {
+	if err := ps.executeSimple(ctx, query); err != nil {
 		t.Fatal(err)
 	}
 	readRows(query, 1)

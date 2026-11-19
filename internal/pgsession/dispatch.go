@@ -14,10 +14,10 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 		s.transport.Release(m)
 		return nil
 	}
-	s.RefreshEncoding()
+	s.refreshEncoding()
 	switch m.Tag {
 	case 'Q':
-		input := Input{Body: m.Body, Encoding: s.codec.Encoding(), Ctx: ctx}
+		input := Input{Body: m.Body, Encoding: s.codec.policy(), Ctx: ctx}
 		source, e := input.String()
 		if e == nil {
 			e = input.End()
@@ -27,17 +27,17 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 		}
 		s.transport.Release(m)
 		if e != nil {
-			e = s.RejectCommand(e)
+			e = s.rejectCommand(e)
 			err = s.WriteSQLError(ctx, source, e)
 			if err == nil {
-				err = s.ReadyBoundary()
+				err = s.readyBoundary()
 			}
 		} else {
-			err = s.SimpleQuery(ctx, source)
+			err = s.executeSimple(ctx, source)
 		}
 	case 'P', 'B', 'D', 'E', 'C':
 		s.state = protocolExtended
-		err = s.Extended(ctx, m)
+		err = s.extendedCommand(ctx, m)
 	case 'S':
 		s.state = protocolNormal
 		input := Input{Body: m.Body}
@@ -63,14 +63,14 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 			err = s.WriteSQLError(ctx, "", e)
 		}
 		if err == nil {
-			err = s.ReadyBoundary()
+			err = s.readyBoundary()
 		}
 	case 'H':
 		input := Input{Body: m.Body}
 		e := input.End()
 		s.transport.Release(m)
 		if e != nil {
-			e = s.RejectProtocolCommand(ctx, e)
+			e = s.rejectProtocolCommand(ctx, e)
 			err = s.WriteSQLError(ctx, "", e)
 			s.state = protocolRecovery
 		}
@@ -78,7 +78,7 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 			err = s.transport.Flush()
 		}
 	case 'F':
-		err = s.FunctionCall(ctx, &Input{Body: m.Body, Encoding: s.codec.Encoding(), Ctx: ctx})
+		err = s.functionCommand(ctx, &Input{Body: m.Body, Encoding: s.codec.policy(), Ctx: ctx})
 		s.transport.Release(m)
 	case 'd', 'c', 'f':
 		s.transport.Release(m)

@@ -49,9 +49,9 @@ func (s *Session) sendSettings(values []parameterValue) error {
 		if previous, exists := s.lastSettings[value.name]; exists && previous == value.value {
 			continue
 		}
-		body, err := s.codec.AppendText(s.ctx, nil, value.name)
+		body, err := s.codec.appendText(s.ctx, nil, value.name)
 		if err == nil {
-			body, err = s.codec.AppendText(s.ctx, body, value.value)
+			body, err = s.codec.appendText(s.ctx, body, value.value)
 		}
 		if err != nil {
 			return err
@@ -84,14 +84,14 @@ func (s *Session) SendReady() error {
 	return s.transport.Send('Z', []byte{state})
 }
 
-func (s *Session) ReadyBoundary() error {
+func (s *Session) readyBoundary() error {
 	if s.ctx.Err() != nil {
 		return nil
 	}
 	if s.observer != nil {
 		s.observer.BeforeReady(s.ctx)
 	}
-	s.RefreshEncoding()
+	s.refreshEncoding()
 	if _, err := s.DrainNotifications(); err != nil {
 		return err
 	}
@@ -120,11 +120,11 @@ func (s *Session) DrainNotifications() (<-chan struct{}, error) {
 			return wake, nil
 		}
 		body := appendInt32(nil, uint32(event.PID))
-		s.RefreshEncoding()
+		s.refreshEncoding()
 		var conversionErr error
-		body, conversionErr = s.codec.AppendText(s.ctx, body, event.Channel)
+		body, conversionErr = s.codec.appendText(s.ctx, body, event.Channel)
 		if conversionErr == nil {
-			body, conversionErr = s.codec.AppendText(s.ctx, body, event.Payload)
+			body, conversionErr = s.codec.appendText(s.ctx, body, event.Payload)
 		}
 		if conversionErr != nil {
 			s.Fatal(conversionErr)
