@@ -44,9 +44,10 @@ Rules that every file of the package obeys:
   runs on the connecting goroutine before the worker exists; that is a sequential
   hand-over, not concurrent use.
 - **R4 One thread at a time per connection** on the application side, as in libpq.
-  Application-side state is not locked. The only state shared with other goroutines is
-  the inbox (mutex `link.mu`), the current `*link` (atomic pointer) and the command
-  slot (its own mutex).
+  Application-side state is not locked. Shared state is limited to the inbox
+  (mutex `link.mu`), the current `*link` (atomic pointer), the command slot (its
+  own mutex), and the cancellation writer (leaf mutex `cancelMu`). Cancellation
+  writer access alone may overlap the serial caller, including Close.
 - **R5 No panic leaves the package.** Every exported function and every goroutine
   recovers; a panic turns into a broken connection with SQLSTATE `XX000`
   (section 6.6).
@@ -303,7 +304,7 @@ func (c *Conn) ProtocolVersion() int                     // conn.go: 3, or 0 whe
 func (c *Conn) ServerVersion() int                       // simple.go: 0 when Bad
 func (c *Conn) BackendPID() int                          // conn.go: 0 unless OK
 func (c *Conn) Socket() int                              // conn.go: readiness descriptor or -1
-func (c *Conn) CancelFD() int                            // cancel.go: descriptor C writes to, or -1
+func (c *Conn) CancelFD() int                            // cancel.go: borrowed synchronized writer snapshot, or -1
 func (c *Conn) ClientEncoding() int                      // clientenc.go: -1 unless OK
 func (c *Conn) SetNonblocking(on bool) int               // simple.go: always 0
 func (c *Conn) IsNonblocking() bool                      // simple.go
@@ -311,6 +312,11 @@ func (c *Conn) Flush() int                               // simple.go: 0, or -1 
 func (c *Conn) SetErrorVerbosity(v Verbosity) Verbosity  // simple.go: returns the old value
 func (c *Conn) SetErrorContextVisibility(v ContextVisibility) ContextVisibility // simple.go
 ```
+
+`CancelFD` returns `-1` when the writer is absent or retired. Its synchronized
+snapshot is not a descriptor lifetime lease: obtaining, duplicating or using the
+borrowed descriptor must be serialized with Close. A duplicate is independently
+owned and remains an object the caller must close, even after connection Close.
 
 ### 2.5 Commands, results, COPY, notices, cancel
 
@@ -362,7 +368,9 @@ func (c *Conn) TakeNotices() []*Result                                          
 func (c *Conn) Notifies() *Notification                                                        // notices.go
 
 // RequestCancel asks for cancellation of the running command exactly as a byte written
-// to CancelFD does. It may be called from any goroutine.
+// to CancelFD does. It may be called from any goroutine, including during Close.
+// It returns false after writer retirement; an attempted write before retirement
+// may return true without causing effective cancellation.
 func (c *Conn) RequestCancel() bool                                                            // cancel.go
 ```
 
@@ -961,8 +969,9 @@ type Conn struct {
 
 	in         inbox                // shared with the worker, section 6.2
 	link       atomic.Pointer[link] // current session; nil when none
-	cancelW    int                  // descriptor C writes cancel bytes to; -1 when absent
-	cancelR    *os.File             // read side, owned by cancelLoop
+	cancelMu   sync.Mutex           // leaf guard for cancelW after publication
+	cancelW    int                  // guarded writer; -1 when absent or retired
+	cancelR    *os.File             // File owns read fd; stable until cancelDone joins
 	cancelDone chan struct{}
 
 	status      ConnStatus
@@ -1091,6 +1100,17 @@ and during `COPY TO STDOUT`.
 commands from it, and `pgsession` reads COPY data from it while `Dispatch` is inside a
 `COPY FROM STDIN`.
 
+The serial application caller is the sole sender; worker/pgsession only receive.
+`stopSession` is the sole closer: it publishes closing with `closing.Swap(true)`
+and closes a nonnil outbox only on the false-to-true transition. The nil guard
+covers partial startup; Swap prevents duplicate closure on recovery/reentry.
+Ordinary command/COPY sends never overlap Close or Reset under R4.
+`RequestCancel` uses only its guarded writer fd, never this channel, so its
+permitted concurrency introduces no send-after-close path. Closing wakes an idle
+worker; existing COPY input handling treats a closed Messages channel as
+`io.ErrUnexpectedEOF`, while logical slot cancellation and inbox closing interrupt
+command/output waits.
+
 - A command is at most five messages and is only sent when the connection is idle,
   which means the worker has consumed everything sent before. Sends of command
   messages therefore never block; they use a plain channel send.
@@ -1154,10 +1174,19 @@ the watcher event channel. Callbacks never reenter native/protocol APIs.
 ### 6.5 Worker loop
 
 `run` drains notifications before each select over physical cancellation,
-`ended`, notification wake, and outbox. Each Dispatch has its own small scope:
-`ctx, done := slot.Begin(l.ctx); defer done(); return sess.Dispatch(ctx, m)`.
-Completion therefore clears the command slot even when Dispatch panics, without
+`ended`, notification wake, and outbox. Receiving a closed outbox or observing
+application closing returns without Dispatch. Each Dispatch has its own small
+scope: `ctx, done := slot.Begin(l.ctx); defer done()`, then a second closing check
+before `sess.Dispatch(ctx, m)`. If closing is set, return `context.Canceled` from
+that scope instead. Completion clears the slot even when Dispatch panics, without
 accumulating defers over the worker lifetime.
+
+`stopSession` cancels the registered slot with ordinary `context.Canceled`, not
+`session.UserCancelCause`: retirement is not a user query-cancel request. Its slot
+cancellation and the post-Begin closing check close the cancel-before-registration
+gap. Only after this serial Dispatch scope exits may worker finish request native
+end and stop the physical context; ending native ownership during active command
+entry could turn application Close into an attempted FATAL.
 
 `fatal(err)` suppresses application Close and canceled physical lifetimes. It
 checks `es.EndRequested()` nonblockingly before classifying an incidental
@@ -1173,10 +1202,11 @@ Write only a FATAL and only when `!sess.FatalAttempted()`, never based solely on
 self-requesting native end on normal return, inspect any already-selected native
 end by the same rule. Never inspect the self-requested end to manufacture FATAL.
 
-Every worker exit calls `finish(reason)` before closing `workerDone`. Finish
-broadcasts ordinary output closing, requests CleanClose for application shutdown
-or Terminated otherwise, then cancels the physical lifetime. An existing native
-end reason wins. Join nonnil `watchDone` and native
+Every worker exit calls `finish(reason)` after Dispatch has unwound and its slot
+has cleared, before closing `workerDone`. Finish broadcasts ordinary output
+closing, requests CleanClose for application shutdown or Terminated otherwise,
+then cancels the physical lifetime. An existing native end reason wins, preserving
+autonomous termination. Join nonnil `watchDone` and native
 `WaitEnd(context.Background())`, then mark the inbox dead. No lock spans native
 calls or joins, and no reaper goroutine is needed. Worker completion proves that
 native operations, admission and registration have retired. Application attachment
@@ -1201,27 +1231,34 @@ that boundary panics. No panic-only production hooks or alternative sessions exi
 
 ### 6.7 Close and Reset
 
-`stopSession` returns for no published link. Otherwise it marks application
-closing, broadcasts inbox closing and selects native CleanClose before physical
-cancellation. For a started worker it joins `workerDone`, whose finish already
-joined watcher/native completion. For an unstarted worker it calls the same finish
-directly, never waiting on unstarted `workerDone`. Partial protocol/watch/context
-owners are nil-guarded. Only after physical retirement does it clear `c.link` and
-`c.cl`, detaching exactly once. Never hold a lock across these calls or joins.
+`stopSession` returns for no published link. Otherwise `closing.Swap(true)`
+publishes application closing and, on its first transition, closes a nonnil
+serial-application-owned outbox. It broadcasts inbox closing to release output
+waits and calls `slot.Cancel(context.Canceled)` to interrupt logical command work.
+For a started worker it joins `workerDone`; it neither requests native end nor
+stops the physical context itself. The worker's existing finish selects native
+CleanClose and stops that context only after Dispatch has exited, then joins
+watcher/native completion. For an unstarted worker stopSession calls the same
+finish directly, never waiting on unstarted `workerDone`. Partial
+protocol/watch/context owners are nil-guarded. Only after physical retirement
+does it clear `c.link` and `c.cl`, detaching exactly once. Never hold a lock across
+these calls or joins. Prior engine-selected end reasons retain precedence.
 
-`releaseDescriptors` separately owns raw cancel-write closure, File.Close of the
-wrapped cancel-read descriptor, joining a present cancel reader, clearing its
-pointer/channel, and finally closing the wake pair after workers have quiesced.
-It handles absent resources and is shared by failed Connect, recovery and Close.
-A failed returned object need not be marked closed to ensure resources retired.
+`releaseDescriptors` separately owns writer retirement. Under `cancelMu` it saves
+the writer and publishes `cancelW = -1`, then releases the guard before raw-closing
+the saved writer. It next File-closes the wrapped cancel-read descriptor, joins a
+present cancel reader, clears its pointer/channel, and finally closes the wake pair
+after workers have quiesced. It handles absent resources and is shared by failed
+Connect, recovery and Close. A failed returned object need not be marked closed to
+ensure resources retired. No close syscall, File.Close or join holds `cancelMu`.
 
 Close directly defers recovery; if already closed it returns. Otherwise it
 stops the session, releases descriptors, sets ConnectionBad and marks closed.
 Socket and CancelFD then return -1. Repeated Close and failed-object Close are
 safe; running SQL is canceled and joined rather than waited out.
 
-Reset, owned by its later part, uses stopSession but retains descriptors,
-resets inbox/application state as specified for that part, then starts a session.
+Reset uses stopSession but retains descriptors, resets inbox/application state,
+then starts a session with a fresh link/outbox; the retired channel is not reused.
 Autonomous native/transport worker exit does not detach or close application
 descriptors. Engine termination preserves the single native FATAL and persistent
 dead readiness; application Close suppresses FATAL output.
@@ -1229,8 +1266,10 @@ dead readiness; application Close suppresses FATAL output.
 ### 6.8 Cancel descriptor (`cancel.go`)
 
 A second socketpair, created with the wake pair. `cancelW` is handed to C
-(`CancelFD()`); `cancelR` is wrapped with `os.NewFile` (the descriptor is nonblocking,
-so reads park the goroutine without holding a thread).
+through the borrowed `CancelFD()` snapshot; `cancelR` is wrapped with `os.NewFile`
+(the descriptor is nonblocking, so reads park the goroutine without holding a
+thread). The writer alone is protected by `cancelMu` after Conn publication;
+Connect initializes it before publication.
 
 ```go
 func (c *Conn) cancelLoop() {
@@ -1246,9 +1285,40 @@ func (c *Conn) cancelLoop() {
 	}
 }
 
-func (c *Conn) CancelFD() int        // cancelW, or -1 when absent or closed
-func (c *Conn) RequestCancel() bool  // writes one byte to cancelW; false when absent
+func (c *Conn) CancelFD() int {
+	c.cancelMu.Lock()
+	w := c.cancelW
+	c.cancelMu.Unlock()
+	return w
+}
+
+func (c *Conn) RequestCancel() bool {
+	c.cancelMu.Lock()
+	if c.cancelW < 0 {
+		c.cancelMu.Unlock()
+		return false
+	}
+	writeByte(c.cancelW)
+	c.cancelMu.Unlock()
+	return true
+}
 ```
+
+`RequestCancel` keeps the guard across the existing single nonblocking byte write.
+It reports a live-writer write attempt, not delivery or effective SQL cancellation;
+write errors remain ignored by `writeByte`. Retirement acquires the same guard,
+saves the writer and publishes `-1`, then unlocks before closing the saved fd.
+Earlier requests finish their writes before retirement; later requests see `-1`.
+There is no load/unlock/write window in which Close could recycle the descriptor.
+`CancelFD` is only a synchronized borrowed snapshot, not a post-return lease.
+
+`cancelMu` is a separate leaf ownership guard, never nested with inbox, command-slot,
+session, cluster or other mutexes. Only writer inspection, its nonblocking byte
+write, or save-and-retire publication runs under it. No close syscall, File.Read,
+File.Close, callbacks, SQL, native/session operations or joins run under the guard.
+The reader does not acquire it: it uses its stable File and atomic link, then the
+slot's independent mutex. Ordinary Conn state remains serial caller-owned;
+cross-goroutine cancellation accessors do not inspect closed/status/reader fields.
 
 `CommandSlot.Cancel` does nothing when no command is being dispatched, so a cancel
 that arrives while the connection is idle has no effect. A byte that arrives after its
@@ -1262,8 +1332,9 @@ Close the raw writer and call `cancelR.Close()` before joining a present
 read fd again or mutate the pointer while its loop can read it. File.Close
 interrupts a parked Read even with a duplicated writer still open, so cleanup
 does not depend on EOF or a sentinel byte. Absent reader/completion resources
-must not be joined. The part-07 stub omits logical slot cancellation; its later
-owner adds that action and RequestCancel without changing descriptor ownership.
+must not be joined. The part-07 stub omits logical slot cancellation; part 13 adds
+that action, RequestCancel and the narrow writer guard/retirement correction while
+preserving the reader's File ownership.
 
 ## 7. Connection state machine (`state.go`, `simple.go`, `extended.go`, `copy.go`, `rowmodes.go`, `notices.go`)
 
@@ -1834,10 +1905,14 @@ parser's error (`42601`) and leaves the content as it was.
   is the business of the reference tests.
 - **Race detector**: parts 07A, 07, 08, 11, 13 and 16 run
   `make check RACE=1 RUN='<their selector>'`.
-- **Leaks**: `TestSPQTransportClose` and `TestSPQClusterDrop` compare
-  `runtime.NumGoroutine()` before and after (after joining what `Close` joins), and
-  the cluster test checks collection with `runtime.AddCleanup` and `runtime.GC()` in a
-  bounded loop.
+- **Leaks**: transport tests assert immediate retirement of actual saved
+  worker/watcher/cancel/native completion channels, an inactive command slot,
+  cleared application link/cluster ownership, retired descriptor fields and EBADF
+  for saved descriptors. Failed setup and partial cancellation readers retain
+  their applicable immediate resource/completion assertions. Transport teardown
+  uses no whole-process goroutine total, polling or timing heuristic as a leak
+  oracle. `TestSPQClusterDrop` retains its independent goroutine-count and
+  collection checks with `runtime.AddCleanup`/`runtime.GC()` in a bounded loop.
 
 ## 12. Steps
 
@@ -1863,7 +1938,7 @@ later. No part edits a file it does not own.
 | `LIBSPQ-CLIENT-10-NOTICES` | `notices.go`, `notices_linux_test.go` | 8.4, `TakeNotices`, `Notifies` | 08 | 120 + 220 |
 | `LIBSPQ-CLIENT-11-COPY` | `copy.go`, `copy_linux_test.go` | `PutCopyData`, `PutCopyEnd`, `GetCopyData`; 6.3, 7.2, 7.5 | 09 | 150 + 300 |
 | `LIBSPQ-CLIENT-12-ROWMODES` | `rowmodes.go`, `rowmodes_linux_test.go` | `SetSingleRowMode`, `SetChunkedRowsMode`; 7.7 | 11 | 40 + 250 |
-| `LIBSPQ-CLIENT-13-CANCEL` | `cancel.go`, `cancel_linux_test.go` | 6.8 | 08 | 60 + 180 |
+| `LIBSPQ-CLIENT-13-CANCEL` | `cancel.go`, `cancel_linux_test.go`; narrow `conn.go` writer guard/retirement; `transport.go` run/stopSession teardown; `helpers_linux_test.go` deterministic transportCount replacement; `transport_linux_test.go` failed-Connect, partial-reader and idle-Close witness regions; owning design corrections | 6.8; 2.4 CancelFD; 2.5 RequestCancel; serial Dispatch/native teardown and resource witnesses | 08 | 90 + 260 |
 | `LIBSPQ-CLIENT-14-CONNECT` | `connect.go`, `connect_linux_test.go` | `ConnectParams`, `ConnectStart`, `ConnectStartParams`, `ConnectPoll`, `Ping`, `PingParams`, `Reset` | 08 | 150 + 220 |
 | `LIBSPQ-CLIENT-15-SETENCODING` | `clientenc.go`, `clientenc_linux_test.go` | `ClientEncoding`, `ClientEncodingStatement`; 9.4 | 08, 05 | 40 + 120 |
 | `LIBSPQ-CLIENT-16-CONTROL` | `control.go`, `control_linux_test.go` | `DropCluster`, `ResetDatabase`; section 10 | 08 | 80 + 180 |
@@ -1885,7 +1960,7 @@ as one function); a stronger model is advisable for it. Everything it needs is i
 | `uri.go` | 01A | `func parseURI(uri string) ([]Option, error)` returning the error `URI connection strings are not supported yet` | 01 |
 | `state.go` | 07 | `func (c *Conn) parse()`: for each message in `rbuf`: `S`: `params[name] = value`; `Z`: `xact` from the body, `cmdActive = false`, `cmd = cmdNone`, `async = asyncIdle`; anything else: dropped. Also `func (c *Conn) pull() (int, bool)` as in 7.1. | 08B |
 | `notices.go` | 07 | `func (c *Conn) noticeArrived(fields []ErrorField) {}`, `func (c *Conn) notificationArrived(n Notification) {}`, `func (c *Conn) internalNotice(text string) {}` | 10 |
-| `cancel.go` | 07 | `cancelLoop` of 6.8 without the `slot.Cancel` call; `CancelFD` complete | 13 |
+| `cancel.go` | 07 | `cancelLoop` of 6.8 without the `slot.Cancel` call; initial unguarded `CancelFD` snapshot, without the part-13 writer-lifetime guarantee | 13 |
 | `copy.go` | 08 | `PutCopyData` and `PutCopyEnd` that `appendError("no COPY in progress")` and return -1; `GetCopyData` that does the same and returns `nil, -2` | 11 |
 
 Rows 1, 2, 4 and 6 of table 7.4 call `notificationArrived`, `noticeArrived` and
@@ -1905,14 +1980,14 @@ notice. Part 10 implements them (append to `c.notifies` / `c.notices`).
 | 07A | `TestSPQInboxInvariant`: after each of push, take, markDead, reset the descriptor's readability (checked with `syscall.Select`, zero timeout) equals `len(q) > 0 || dead`. `TestSPQInboxBackpressure`: a pusher goroutine blocks at the limit and resumes after take; `setClosing` releases it with an error. `TestSPQInboxConcurrent` (RACE=1): one pusher, one taker, 10,000 messages, none lost, order kept. |
 | 08A | `TestSPQResultAccessors`, `TestSPQResultRows` (`RowData` layout, `Value`, nulls, empty values), `TestSPQResultCmdTuples` (every prefix of 7.6, the uninterpretable cases), `TestSPQResultOidValue`, `TestSPQResultFieldNumber` (quotes, case folding, doubled quote), `TestSPQResStatus`, `TestSPQResultVerboseErrorMessage`. |
 | 06 | `TestSPQClusterCreate` (known names contain `application_name`, `client_encoding`, `search_path`), `TestSPQClusterAdmit` (missing role and database are created; names with `"` and spaces; existing ones reused; a role without LOGIN fails), `TestSPQClusterAdmitRace` (16 goroutines admit the same new user and database; all succeed), `TestSPQClusterSessionIDs`, `TestSPQClusterDrop` (refused while attached; collected afterwards; goroutine count restored). |
-| 07 | `TestSPQTransportConnect` (status, accessors, parameter status map filled, backend pid ≥ 2, `Socket()` ≥ 0 and not readable when idle), `TestSPQTransportConnectFailure` (bad conninfo, bad option value, role without LOGIN: status, message format of 4.5, `Socket()`), `TestSPQTransportClose` (idempotent; while `pg_sleep(30)` runs it returns within the ten-second test limit; goroutines restored; descriptors closed), `TestSPQTransportRawQuery` (put a `Q` message on the outbox, read `T D C Z` from `rbuf` after waiting on the descriptor), `TestSPQConnEscape` (9.2, 9.3). |
+| 07 | `TestSPQTransportConnect` (status, accessors, parameter status map filled, backend pid ≥ 2, `Socket()` ≥ 0 and not readable when idle), `TestSPQTransportConnectFailure` (bad conninfo, bad option value, role without LOGIN: status, message format of 4.5, `Socket()`; deterministic failed/partial ownership retirement), `TestSPQTransportClose` (idempotent; while `pg_sleep(30)` runs it returns within the ten-second test limit; actual owned worker/watcher/cancel/native completions, inactive slot, no application-Close FATAL, cleared owners and descriptors closed), `TestSPQTransportRawQuery` (put a `Q` message on the outbox, read `T D C Z` from `rbuf` after waiting on the descriptor), `TestSPQConnEscape` (9.2, 9.3). |
 | 08B | `TestSPQStateTable`: one subtest per row of 7.4 plus decoder-error handling. `TestSPQStateResults`: `prepareResult` and error accumulation. `TestSPQStateRows`: 7.7 including the three chunk outcomes. `TestSPQStateParameterStatus`: 7.3 including version forms `18.0`, `9.6.3`, `17`. `TestSPQStateReady`: ReadyForQuery and the idle rows after it. |
 | 08 | `TestSPQSimpleQuery` (one result per statement, empty query, error stops the batch, `GetResult` nil exactly once), `TestSPQSimpleSendChecks` (every message of 7.2 for `SendQuery`), `TestSPQSimpleExec` (`ExecStart`/`ExecFinish` last-result rule; discards pending results; accumulated `ErrorMessage`), `TestSPQSimpleStatus` (`TransactionStatus` in every state, `ParameterStatus` after `SET`, `ServerVersion`), `TestSPQSimpleConnectionLoss` (7.2 sequence after `pg_terminate_backend` from a second connection, busy and idle), `TestSPQSimpleBackpressure` (a large result is not fully in memory before the application consumes: the worker is blocked in `push`). |
 | 09 | `TestSPQExtendedParams` (text and binary parameters and results, NULL, type OIDs given and inferred), `TestSPQExtendedPrepared` (prepare, execute twice, describe: parameter types and fields with status `CommandOK`, close), `TestSPQExtendedPortal` (describe portal of a cursor), `TestSPQExtendedSendChecks` (every message of 7.2), `TestSPQExtendedError` (an error skips to Sync and the connection is idle and usable afterwards; several statements in one command are rejected by the engine). |
 | 10 | `TestSPQNotices` (a `RAISE NOTICE` is handed out by `TakeNotices` as `NonfatalError` with fields and message; order with results; taken once), `TestSPQNotifications` (LISTEN/NOTIFY across two connections: descriptor becomes readable while idle, `Notifies` returns channel, payload and the sender's pid; delivery waits for the end of a transaction), `TestSPQInternalNotice`, `TestSPQStateTableHooks` (rows 1, 2 and 4 of 7.4 fill the queues). |
 | 11 | `TestSPQCopyIn` (status `CopyIn` with column formats; data in several pieces; end; final `CommandOK` with `COPY n`), `TestSPQCopyInFail` (`PutCopyEnd` with a message: error result `57014`), `TestSPQCopyInServerError` (bad data: `22P02`, idle afterwards), `TestSPQCopyOut` (rows, `-1`, final result; `0` when nothing is ready), `TestSPQCopyExtended` (COPY through `SendQueryParams` needs the extra Sync), `TestSPQCopyExecStart` (a new exec during COPY IN and COPY OUT recovers), `TestSPQCopyWrongState`, `TestSPQCopyBackpressure` (RACE=1; more than 64 pieces). |
 | 12 | `TestSPQSingleRowMode`, `TestSPQChunkedRowsMode` (the three outcomes of 7.7 with literal row counts and command statuses), `TestSPQRowModeConditions`, `TestSPQRowModeError` (error after some rows), `TestSPQRowModeMultiStatement`. |
-| 13 | `TestSPQCancelRunning` (`57014`, connection usable), `TestSPQCancelIdle` (no effect on the next command), `TestSPQCancelFD` (a byte written with `syscall.Write` to `CancelFD()` cancels), `TestSPQCancelInTransaction`, `TestSPQCancelAfterClose`. |
+| 13 | `TestSPQCancelRunning` (`57014`, canonical message, connection usable), `TestSPQCancelIdle` (up to three initial attempts until first success, allowing delayed-byte cancellation; ordered byte acknowledgement followed by two mandatory successes), `TestSPQCancelFD` (a byte written with `syscall.Write` to `CancelFD()` cancels), `TestSPQCancelInTransaction` (aborted until rollback), `TestSPQCancelAfterClose` (duplicate writer stays open throughout Close; deterministic guard-gated `concurrent_close`; `admission_close` holds real Dispatch encoding-refresh entry, witnesses Close worker join and no early native end, then requires no FATAL and completed reader/writer retirement). |
 | 14 | `TestSPQConnectStartPoll`, `TestSPQConnectParams`, `TestSPQPing` (well-formed: `PingOK` and no cluster created; malformed: `PingNoAttempt`), `TestSPQReset` (new backend pid, same descriptors, session state gone, data kept, pending results dropped). |
 | 15 | `TestSPQClientEncoding` (`SET client_encoding` changes `ClientEncoding()`; LATIN1 bytes arrive), `TestSPQClientEncodingStatement` (`auto`, too long). |
 | 16 | `TestSPQDropCluster` (4.6 table; a new connection gets an empty cluster), `TestSPQResetDatabase` (the measured effects of section 10), `TestSPQResetDatabasePreconditions` (the three errors). |

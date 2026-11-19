@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"sync/atomic"
 
 	"stuntgres/internal/engine/session"
@@ -33,15 +34,17 @@ const (
 	cmdClose
 )
 
-// Conn fields belong to the serial application caller except the inbox and link.
+// Conn fields belong to the serial application caller except the inbox, link,
+// and cancellation writer guarded by the leaf mutex cancelMu.
 type Conn struct {
 	options                         []Option
 	target                          target
 	cl                              *cluster
 	in                              inbox
 	link                            atomic.Pointer[link]
-	cancelW                         int
-	cancelR                         *os.File
+	cancelMu                        sync.Mutex // Never nested; guards cancelW after publication.
+	cancelW                         int        // -1 when absent or retired.
+	cancelR                         *os.File   // File owns the read fd; stable until cancelDone joins.
 	cancelDone                      chan struct{}
 	status                          ConnStatus
 	async                           asyncStatus
@@ -215,9 +218,12 @@ func (c *Conn) recoverCall() {
 	}
 }
 func (c *Conn) releaseDescriptors() {
-	if c.cancelW >= 0 {
-		closeFD(c.cancelW)
-		c.cancelW = -1
+	c.cancelMu.Lock()
+	w := c.cancelW
+	c.cancelW = -1
+	c.cancelMu.Unlock()
+	if w >= 0 {
+		closeFD(w)
 	}
 	if c.cancelR != nil {
 		_ = c.cancelR.Close()

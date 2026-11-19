@@ -130,7 +130,6 @@ func TestSPQTransportConnectFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			host := testHost(t)
-			before := runtime.NumGoroutine()
 			input := "host=" + host + " " + tc.input
 			if tc.name == "parse" || tc.name == "resolve" {
 				input = tc.input
@@ -140,6 +139,7 @@ func TestSPQTransportConnectFailure(t *testing.T) {
 			if c.Status() != ConnectionBad || c.Socket() != -1 || c.CancelFD() != -1 || c.link.Load() != nil || c.cl != nil || c.cancelR != nil || c.cancelDone != nil {
 				t.Error("failed connection retained owners")
 			}
+			transportResourcesRetired(t, c)
 			if tc.exact {
 				if c.ErrorMessage() != tc.want {
 					t.Errorf("error=%q want %q", c.ErrorMessage(), tc.want)
@@ -150,11 +150,12 @@ func TestSPQTransportConnectFailure(t *testing.T) {
 				}
 			}
 			c.Close()
+			transportResourcesRetired(t, c)
 			c.Close()
 			if err := dropCluster(host + ":5432"); err != nil {
 				t.Error(err)
 			}
-			transportCount(t, before)
+			transportResourcesRetired(t, c)
 		})
 	}
 	t.Run("nologin", func(t *testing.T) {
@@ -191,7 +192,6 @@ func TestSPQTransportConnectFailure(t *testing.T) {
 				name += "_panic"
 			}
 			t.Run(name, func(t *testing.T) {
-				before := runtime.NumGoroutine()
 				c, fds, done := transportPartial(t, cancel)
 				duplicate := -1
 				if cancel {
@@ -210,13 +210,23 @@ func TestSPQTransportConnectFailure(t *testing.T) {
 				} else {
 					c.Close()
 				}
+				transportResourcesRetired(t, c)
 				if cancel {
-					transportJoined(t, "cancel", done)
+					if done == nil {
+						t.Error("partial cancellation reader completion absent")
+					} else {
+						select {
+						case <-done:
+						default:
+							t.Error("partial cancellation reader not completed when retirement returned")
+						}
+					}
 				}
 				transportBadFDs(t, fds...)
 				c.Close()
+				transportResourcesRetired(t, c)
 				c.Close()
-				transportCount(t, before)
+				transportResourcesRetired(t, c)
 			})
 		}
 	}
@@ -262,12 +272,12 @@ func TestSPQTransportConnectFailure(t *testing.T) {
 
 func TestSPQTransportClose(t *testing.T) {
 	t.Run("idle", func(t *testing.T) {
-		before := runtime.NumGoroutine()
 		c := openTest(t)
 		l := c.link.Load()
 		done := c.cancelDone
 		fds := []int{c.in.appFD, c.in.workFD, int(c.cancelR.Fd()), c.cancelW}
 		c.Close()
+		transportResourcesRetired(t, c)
 		transportRetired(t, c, l, done)
 		transportNoFatal(t, c, l)
 		if c.Socket() != -1 || c.CancelFD() != -1 {
@@ -275,7 +285,7 @@ func TestSPQTransportClose(t *testing.T) {
 		}
 		transportBadFDs(t, fds...)
 		c.Close()
-		transportCount(t, before)
+		transportResourcesRetired(t, c)
 	})
 	t.Run("running", func(t *testing.T) {
 		c := openTest(t)

@@ -143,10 +143,16 @@ func (l *link) run() {
 			l.fatal(terminal)
 			return
 		case <-wake:
-		case m := <-l.outbox:
+		case m, open := <-l.outbox:
+			if !open || l.closing.Load() {
+				return
+			}
 			err := func() error {
 				ctx, done := l.slot.Begin(l.ctx)
 				defer done()
+				if l.closing.Load() {
+					return context.Canceled
+				}
 				return l.sess.Dispatch(ctx, m)
 			}()
 			if err != nil {
@@ -200,14 +206,11 @@ func (c *Conn) stopSession() {
 	if l == nil {
 		return
 	}
-	l.closing.Store(true)
+	if !l.closing.Swap(true) && l.outbox != nil {
+		close(l.outbox)
+	}
 	c.in.setClosing(true)
-	if l.es != nil {
-		l.es.RequestEnd(session.CleanClose)
-	}
-	if l.stop != nil {
-		l.stop()
-	}
+	l.slot.Cancel(context.Canceled)
 	if l.workerStarted {
 		<-l.workerDone
 	} else {

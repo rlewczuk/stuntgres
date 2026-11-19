@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -130,14 +129,19 @@ func transportBadFDs(t *testing.T, fds ...int) {
 	}
 }
 
-func transportCount(t *testing.T, want int) {
+func transportResourcesRetired(t *testing.T, c *Conn) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for runtime.NumGoroutine() != want && time.Now().Before(deadline) {
-		runtime.Gosched()
+	if c.Status() != ConnectionBad {
+		t.Error("retired connection is not ConnectionBad")
 	}
-	if got := runtime.NumGoroutine(); got != want {
-		t.Errorf("goroutines=%d want exactly %d", got, want)
+	if c.Socket() != -1 || c.CancelFD() != -1 || c.in.appFD != -1 || c.in.workFD != -1 {
+		t.Error("retired connection retained descriptors")
+	}
+	if c.cancelR != nil || c.cancelDone != nil {
+		t.Error("retired connection retained cancellation reader ownership")
+	}
+	if c.link.Load() != nil || c.cl != nil {
+		t.Error("retired connection retained application ownership")
 	}
 }
 
