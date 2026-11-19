@@ -1,14 +1,19 @@
 package pgsession
 
-import "bytes"
+import (
+	"bytes"
+	"encoding/binary"
+	"net"
+	"sync"
+)
 
 type sentMessage struct {
 	tag  byte
 	body []byte
 }
 
-// testTransport records backend messages. A non-nil conn makes Send write the
-// framed message to it instead (step 15).
+// testTransport records backend bodies or writes real frames to conn.
+// entered observes the first actual connection write while the peer reads nothing.
 type testTransport struct {
 	sent     []sentMessage
 	sendErr  error
@@ -17,9 +22,23 @@ type testTransport struct {
 	messages chan Message
 	released chan []byte
 	ended    chan error
+	conn     net.Conn
+	entered  chan struct{}
+	once     sync.Once
 }
 
 func (t *testTransport) Send(tag byte, body []byte) error {
+	if t.conn != nil {
+		var header [5]byte
+		header[0] = tag
+		binary.BigEndian.PutUint32(header[1:], uint32(len(body)+4))
+		t.once.Do(func() { close(t.entered) })
+		if _, err := t.conn.Write(header[:]); err != nil {
+			return err
+		}
+		_, err := t.conn.Write(body)
+		return err
+	}
 	if t.sendErr != nil {
 		return t.sendErr
 	}

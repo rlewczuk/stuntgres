@@ -364,7 +364,7 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except steps 07, 11, 13 and 14's owning design corrections in this document.
+  touched, except steps 07, 11, 13, 14 and 15's owning design corrections in this document.
   Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
@@ -1425,43 +1425,52 @@ remove only the redundant assignment; preserve its `c.ps` initialization and eve
 Verify: gate; unit set; `make check RUN='^(TestReferenceServerProtocol|TestReferenceServerMixedCycles|TestReferenceServerExtendedPipeline|TestReferenceServerCancellation|TestReferenceServerVersionCancellation)$'`;
 `make check RUN='^TestReferenceEmbeddedServer'`.
 
-### Step 15: move the orchestration tests (about 420 lines; needs a stronger model)
+### Step 15: migrate orchestration tests while retaining adapter witnesses (about 420 lines)
 
 Files: `git mv` of `pgserver/client_encoding_notice_test.go` and
 `pgserver/client_encoding_notice_stream_test.go` to `internal/pgsession/`; new
 `internal/pgsession/activity_test.go`; `internal/pgsession/transport_test.go`;
-`pgserver/session_activity_test.go`, `pgserver/client_encoding.go`.
+`pgserver/session_activity_test.go`, `pgserver/client_encoding.go`; owning
+corrections in `docs/design/LIBSPQ-PGSESSION.md` only.
 
-Move `TestClientEncodingNoticeOwnership`, `TestClientEncodingNoticeStreaming` and
-`TestSessionActivityWireTransport`, renamed `TestPGSessionNoticeOwnership`,
-`TestPGSessionNoticeStreaming` and `TestPGSessionActivityTransport`.
-`TestSessionActivityWireIdentityCapacity` stays in pgserver. Then delete
-`(*client).refreshEncoding` and `client_encoding.go` if it is empty.
+Move `TestClientEncodingNoticeOwnership` and `TestClientEncodingNoticeStreaming`,
+renamed `TestPGSessionNoticeOwnership` and `TestPGSessionNoticeStreaming`.
+Move the complete simple/multi-statement, BEGIN, Parse, Bind, two limited Execute,
+ROLLBACK and final simple-query orchestration phases and all body assertions of
+`TestSessionActivityWireTransport` to `TestPGSessionActivityTransport`.
+Retain `TestSessionActivityWireTransport` in pgserver as a single-query genuine
+adapter witness: keep successful setup/flush, actual five-byte frame and outer-length
+validation, ErrorResponse rejection, two-field decoding and payload bounds,
+exact source, backend/client/session identity equality, trailing-body rejection
+and exact row count. Do not duplicate the complete orchestration scenario.
+`TestSessionActivityWireIdentityCapacity` stays unchanged in pgserver; the file
+therefore retains two test definitions. Delete `(*client).refreshEncoding` and
+`client_encoding.go` when empty.
 
-The judgement call: the two notice tests observe a statement while its output write
-is blocked on a real `net.Pipe`. Extend `testTransport` with
+Extend `testTransport` with `conn net.Conn`, `entered chan struct{}` and
+`once sync.Once`. In connection mode, Send closes entered once immediately before
+the actual net.Pipe write, writes the five-byte tag/length header and body,
+returns the actual write error and records nothing. Parse/Bind setup remains in
+recording mode, before attaching the unread pipe. Build sessions with
+`New(Config{Session: engineSession, Context: ctx, Transport: tr})` and keep its
+installed hooks, including Notices; do not restore obsolete hooks without Notices.
+Use protocol-session SimpleQuery, Extended, FunctionCall and RefreshEncoding
+methods directly and the codec's encoding for Input. Activity orchestration reads
+recorded DataRow bodies and compares PID with the engine session ID.
 
-```go
-	conn    net.Conn      // when set, Send writes tag, length word and body to it
-	entered chan struct{} // closed by the first Send that reaches conn
-	once    sync.Once
-```
+Every original assertion survives in its owning layer: all notice execution routes,
+engine locks free during an actual blocked write, io.ErrClosedPipe, released operation
+leases/reservations, unpublished rows; every activity phase/body expectation; and
+genuine adapter frame/client-identity proof. Existing unread-pipe tests do not inspect
+notice payload bytes: retain LATIN1 setup/encoded inputs and exact diagnostic-byte
+assertions in TestPGSessionCodec, without falsely claiming unread bytes were observed.
 
-so that `Send` with a non-nil `conn` closes `entered` once and then writes the
-5-byte header and the body with `conn.Write` (returning its error), and records
-nothing. Each test builds its session with
-`New(Config{Session: s, Context: ctx, Transport: tr})` where the old test built a
-`client`; for the ownership test restore the original hooks after `New` with
-`c.copyHooks = core.CopyProtocolHooks{Start: c.copyStream.start, FinishInput: c.copyStream.finishInput}`.
-Calls map as: `c.executeSimple`/`c.ps.SimpleQuery` → `s.SimpleQuery`,
-`c.ps.Extended` → `s.Extended`, `c.ps.FunctionCall` → `s.FunctionCall`,
-`c.refreshEncoding()` → `s.RefreshEncoding()`. The activity test reads rows from the
-recorded `'D'` bodies and compares the backend PID with the engine session's ID.
-
-Every assertion must survive: engine locks free while the write is blocked,
-`io.ErrClosedPipe` returned as the transport error, no operation lease left, rows not
-published, the LATIN1 bytes of converted notices. If an assertion cannot be expressed
-through the transport, stop and report it.
+Evidence for this authorized correction: current notice constructors already call New
+(pgserver/client_encoding_notice_test.go:43-45 and client_encoding_notice_stream_test.go:30-32),
+and New installs Notices (internal/pgsession/session.go:88-94). Body-only Transport
+cannot expose the genuine adapter's frame or client identity (session_activity_test.go:43-100).
+The original three tests passed before migration (tests-1.md). No production behavior,
+wire output, log record or existing test assertion may be changed or weakened.
 
 Verify: gate; `make check RUN='^TestPGSession'`; `make check RACE=1 RUN='^TestPGSession'`;
 unit set.
@@ -1695,7 +1704,7 @@ set, never loosened.
 | Risk | Mitigation |
 |---|---|
 | Other agents rename engine entry points the moved files call (about 30 of them) | Moves are `git mv` with minimal edits; rebase before merge and rerun the gate and the step's selectors. |
-| Interim coverage shift of `TestClientEncodingNoticeOwnership` between steps 11 and 15 | Expected to pass on both notice paths; a failure is reported, not patched. Step 15 restores the original hooks. |
+| Interim coverage shift of `TestClientEncodingNoticeOwnership` between steps 11 and 15 | Expected to pass on both notice paths; a failure is reported, not patched. Step 15 preserves New-installed hooks, including Notices, while migrating every original assertion. |
 | A temporary export leaks into the final API | Step 16 lists every one; its `go doc` check is the gate. |
 | Steps 11 and 15 exceed what a small model does reliably | Flagged in their parts as needing a stronger model; step 11 is volume, step 15 needs the pipe-backed transport. |
 | Reference server tests need `psql` and build a subprocess | Confirm `psql` on the implementer's host before starting. |

@@ -1,4 +1,4 @@
-package pgserver
+package pgsession
 
 import (
 	"context"
@@ -8,48 +8,32 @@ import (
 	"net"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/enginetest"
-	"stuntgres/internal/pgsession"
 )
 
-// Observe a real socket Write while the peer deliberately reads nothing. This
-// is an I/O barrier, not an alternate notice sender or production test hook.
-type clientEncodingNoticeSocket struct {
-	net.Conn
-	entered chan struct{}
-	once    sync.Once
-}
-
-func (c *clientEncodingNoticeSocket) Write(p []byte) (int, error) {
-	c.once.Do(func() { close(c.entered) })
-	return c.Conn.Write(p)
-}
-
-func TestClientEncodingNoticeOwnership(t *testing.T) {
+func TestPGSessionNoticeOwnership(t *testing.T) {
 	for _, route := range []string{"simple", "extended", "function"} {
 		t.Run(route, func(t *testing.T) {
 			e := engine.New()
-			s := enginetest.StartSession(t, e, nil)
-			enginetest.SessionSQL(t, s, "CREATE TABLE ce_notice_owner(v int)")
-			enginetest.SessionSQL(t, s, "SET client_encoding='LATIN1'")
+			engineSession := enginetest.StartSession(t, e, nil)
+			enginetest.SessionSQL(t, engineSession, "CREATE TABLE ce_notice_owner(v int)")
+			enginetest.SessionSQL(t, engineSession, "SET client_encoding='LATIN1'")
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(io.Discard, false)}
-			c := &client{server: &server{logs: logs}, db: &database{engine: e}, session: s, ctx: ctx, wire: newWire(framingInput(nil)), freeBuffers: make(chan []byte, 4)}
-			c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
-			c.refreshEncoding()
+			tr := &testTransport{}
+			ps := New(Config{Session: engineSession, Context: ctx, Transport: tr})
+			ps.RefreshEncoding()
 			prefix := "DO $$ BEGIN INSERT INTO ce_notice_owner VALUES(1); RAISE NOTICE USING MESSAGE='"
 			suffix := "'; END $$"
 			source := prefix + strings.Repeat("é", 1<<18) + suffix
 			var functionBody []byte
 			if route == "function" {
-				enginetest.SessionSQL(t, s, "CREATE FUNCTION ce_notice_owner_function() RETURNS integer LANGUAGE plpgsql AS $$ BEGIN INSERT INTO ce_notice_owner VALUES(1); RAISE NOTICE USING MESSAGE='"+strings.Repeat("é", 1<<18)+"'; RETURN 1; END $$")
-				values := enginetest.Tuples(enginetest.SessionSQL(t, s, "SELECT 'ce_notice_owner_function()'::regprocedure::oid::text"))
+				enginetest.SessionSQL(t, engineSession, "CREATE FUNCTION ce_notice_owner_function() RETURNS integer LANGUAGE plpgsql AS $$ BEGIN INSERT INTO ce_notice_owner VALUES(1); RAISE NOTICE USING MESSAGE='"+strings.Repeat("é", 1<<18)+"'; RETURN 1; END $$")
+				values := enginetest.Tuples(enginetest.SessionSQL(t, engineSession, "SELECT 'ce_notice_owner_function()'::regprocedure::oid::text"))
 				if len(values) != 1 || len(values[0]) != 1 {
 					t.Fatal("function OID rows", values)
 				}
@@ -65,20 +49,19 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			if route == "extended" {
 				body := appendString(appendString(nil, "s"), prefix+strings.Repeat("\xe9", 1<<18)+suffix)
 				body = appendInt16(body, 0)
-				if err := c.ps.Extended(ctx, frontendMessage{Tag: 'P', Body: body}); err != nil {
+				if err := ps.Extended(ctx, Message{Tag: 'P', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 				body = appendString(appendString(nil, "p"), "s")
 				body = append(body, make([]byte, 6)...)
-				if err := c.ps.Extended(ctx, frontendMessage{Tag: 'B', Body: body}); err != nil {
+				if err := ps.Extended(ctx, Message{Tag: 'B', Body: body}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			server, peer := net.Pipe()
-			barrier := &clientEncodingNoticeSocket{Conn: server, entered: make(chan struct{})}
-			c.socket = barrier
-			c.wire = newWire(barrier)
-			c.refreshEncoding()
+			tr.conn = server
+			tr.entered = make(chan struct{})
+			ps.RefreshEncoding()
 			done := make(chan error, 1)
 			joined := false
 			defer func() {
@@ -95,15 +78,15 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			}()
 			go func() {
 				if route == "function" {
-					done <- c.ps.FunctionCall(ctx, &pgsession.Input{Body: functionBody, Encoding: c.wire.text.Encoding(), Ctx: ctx})
+					done <- ps.FunctionCall(ctx, &Input{Body: functionBody, Encoding: ps.Codec().Encoding(), Ctx: ctx})
 				} else if route == "extended" {
-					done <- c.ps.Extended(ctx, frontendMessage{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
+					done <- ps.Extended(ctx, Message{Tag: 'E', Body: appendInt32(appendString(nil, "p"), 0)})
 				} else {
-					done <- c.ps.SimpleQuery(ctx, source)
+					done <- ps.SimpleQuery(ctx, source)
 				}
 			}()
 			select {
-			case <-barrier.entered:
+			case <-tr.entered:
 			case err := <-done:
 				joined = true
 				t.Fatal("notice did not reach actual socket Write", err)
@@ -112,9 +95,9 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			}
 			// Capture each result before disconnecting. Releasing after a failure
 			// still joins the worker and prevents cleanup from hiding the finding.
-			admissionFree := s.Transactions.Admission.TryLock()
+			admissionFree := engineSession.Transactions.Admission.TryLock()
 			if admissionFree {
-				s.Transactions.Admission.Unlock()
+				engineSession.Transactions.Admission.Unlock()
 			}
 			replacementFree := e.ReplacementMu.TryLock()
 			if replacementFree {
@@ -138,14 +121,14 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			if !admissionFree || !replacementFree || !engineFree {
 				t.Errorf("actual notice Write retained locks: admissionFree=%t replacementFree=%t engineFree=%t", admissionFree, replacementFree, engineFree)
 			}
-			if !s.Transactions.Admission.TryLock() {
+			if !engineSession.Transactions.Admission.TryLock() {
 				t.Fatal("terminal notice retained statement admission")
 			}
-			s.Transactions.Admission.Unlock()
-			s.Mu.Lock()
-			leases, operations := s.Leases, len(s.Operations)
-			s.Mu.Unlock()
-			if leases != 0 || operations != 0 || s.Transactions.CopyLease != nil || s.Transactions.CopyDone != nil {
+			engineSession.Transactions.Admission.Unlock()
+			engineSession.Mu.Lock()
+			leases, operations := engineSession.Leases, len(engineSession.Operations)
+			engineSession.Mu.Unlock()
+			if leases != 0 || operations != 0 || engineSession.Transactions.CopyLease != nil || engineSession.Transactions.CopyDone != nil {
 				t.Fatal("terminal notice retained operation/reservation", leases, operations)
 			}
 		})

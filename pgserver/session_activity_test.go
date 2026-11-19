@@ -99,38 +99,7 @@ func TestSessionActivityWireTransport(t *testing.T) {
 		}
 		socket.output.Reset()
 	}
-	query := " /*λ*/ SELECT current_query(), pg_backend_pid(); SELECT current_query(), pg_backend_pid(); -- tail\n"
-	if err := c.ps.SimpleQuery(c.ctx, query); err != nil {
-		t.Fatal(err)
-	}
-	readRows(query, 2)
-	if err := c.ps.SimpleQuery(c.ctx, "BEGIN"); err != nil {
-		t.Fatal(err)
-	}
-	readRows("", 0)
-	query = "/* extended λ */ SELECT current_query(), pg_backend_pid() FROM generate_series(1,2)"
-	parse := appendString(appendString(nil, "activity"), query)
-	parse = append(parse, 0, 0)
-	bind := appendString(appendString(nil, "portal"), "activity")
-	bind = append(bind, 0, 0, 0, 0, 0, 0)
-	for _, message := range []frontendMessage{{Tag: 'P', Body: parse}, {Tag: 'B', Body: bind}} {
-		if err := c.ps.Extended(c.ctx, message); err != nil {
-			t.Fatal(err)
-		}
-		readRows("", 0)
-	}
-	for range 2 {
-		execute := appendInt32(appendString(nil, "portal"), 1)
-		if err := c.ps.Extended(c.ctx, frontendMessage{Tag: 'E', Body: execute}); err != nil {
-			t.Fatal(err)
-		}
-		readRows(query, 1)
-	}
-	if err := c.ps.SimpleQuery(c.ctx, "ROLLBACK"); err != nil {
-		t.Fatal(err)
-	}
-	readRows("", 0)
-	query = "SELECT current_query(), pg_backend_pid()"
+	query := "SELECT current_query(), pg_backend_pid()"
 	if err := c.ps.SimpleQuery(c.ctx, query); err != nil {
 		t.Fatal(err)
 	}
