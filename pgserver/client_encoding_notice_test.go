@@ -40,7 +40,7 @@ func TestClientEncodingNoticeOwnership(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			logs := &serverLogs{ops: logHandler(io.Discard, false), sql: logHandler(io.Discard, false)}
-			c := &client{server: &server{logs: logs}, db: &database{engine: e}, session: s, ctx: ctx, cycle: s.NewProtocolCycle(), wire: newWire(framingInput(nil)), freeBuffers: make(chan []byte, 4)}
+			c := &client{server: &server{logs: logs}, db: &database{engine: e}, session: s, ctx: ctx, wire: newWire(framingInput(nil)), freeBuffers: make(chan []byte, 4)}
 			c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
 			c.refreshEncoding()
 			prefix := "DO $$ BEGIN INSERT INTO ce_notice_owner VALUES(1); RAISE NOTICE USING MESSAGE='"

@@ -62,7 +62,6 @@ type client struct {
 	id             uint32
 	key            [32]byte
 	keyLength      int
-	cycle          *session.ProtocolCycle
 	messages       <-chan frontendMessage
 	sessionEnded   <-chan error
 	commandCancel  context.CancelCauseFunc // server.mu

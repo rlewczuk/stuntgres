@@ -364,7 +364,7 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except steps 07, 11 and 13's owning design corrections in this document.
+  touched, except steps 07, 11, 13 and 14's owning design corrections in this document.
   Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
@@ -1297,7 +1297,7 @@ Verify: gate; unit set; `make check RUN='^TestReferenceServerExtended'`;
 ### Step 14: `Dispatch` (about 200 lines)
 
 Files: new `internal/pgsession/dispatch.go`; `pgserver/dispatch.go`, `server.go`,
-the two notice tests, `session_activity_test.go`.
+the two notice tests, `session_activity_test.go`, `protocol_fatal_retirement_test.go`.
 
 `dispatch.go` in pgsession (complete):
 
@@ -1385,12 +1385,13 @@ func (s *Session) Dispatch(ctx context.Context, m Message) (err error) {
 }
 ```
 
-Before writing it, compare case by case with the switch in `run`: the body above must
-equal the current switch after the substitutions of the earlier steps. If the switch
-differs (another part changed it), port the difference and report it.
+Before writing it, compare case by case with the switch in `(*client).dispatch`,
+called by `run`: the body above must equal the current switch after the substitutions
+of the earlier steps. If the switch differs (another part changed it), port the
+difference and report it.
 
-pgserver `run`: the block from the recovery check through the end of the switch
-(ending with the `done()` call that follows the switch) becomes
+pgserver `(*client).dispatch`, called by `run`: the block from the recovery check
+through the end of the switch (ending with the `done()` call that follows the switch) becomes
 
 ```go
 		if c.ps.Recovering() && m.Tag != 'S' {
@@ -1416,7 +1417,9 @@ order of effects.
 
 Also: delete the field `cycle` of `client`, its assignment in `run`, the
 `cycle: s.NewProtocolCycle()` element of the two notice-test literals and the line
-`c.cycle = c.session.NewProtocolCycle()` in `TestSessionActivityWireTransport`.
+`c.cycle = c.session.NewProtocolCycle()` in `TestSessionActivityWireTransport` and
+`newProtocolFatalHarness` in `protocol_fatal_retirement_test.go`. In that fatal harness,
+remove only the redundant assignment; preserve its `c.ps` initialization and every assertion.
 `(*client).refreshEncoding` stays (the tests still call it) until step 15.
 
 Verify: gate; unit set; `make check RUN='^(TestReferenceServerProtocol|TestReferenceServerMixedCycles|TestReferenceServerExtendedPipeline|TestReferenceServerCancellation|TestReferenceServerVersionCancellation)$'`;

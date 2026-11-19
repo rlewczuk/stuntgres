@@ -135,7 +135,6 @@ func newProtocolFatalHarness(t *testing.T) *protocolFatalHarness {
 	c.ps = pgsession.New(pgsession.Config{Session: c.session, Context: c.ctx, Transport: c, Observer: c})
 	c.db = &database{engine: e}
 	c.database, c.user = c.session.DatabaseName, "postgres"
-	c.cycle = c.session.NewProtocolCycle()
 	if err := s.register(c); err != nil {
 		t.Fatal(err)
 	}

@@ -108,7 +108,6 @@ func TestSessionActivityWireTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	readRows("", 0)
-	c.cycle = c.session.NewProtocolCycle()
 	query = "/* extended λ */ SELECT current_query(), pg_backend_pid() FROM generate_series(1,2)"
 	parse := appendString(appendString(nil, "activity"), query)
 	parse = append(parse, 0, 0)

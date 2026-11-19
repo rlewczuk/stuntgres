@@ -45,7 +45,6 @@ func (c *client) run() {
 		reason = session.CleanClose
 		return
 	}
-	c.cycle = c.session.NewProtocolCycle()
 	if c.server.logs.queries != nil {
 		c.capture = &queryCapture{}
 		c.wire.capture = c.capture
@@ -137,74 +136,8 @@ func (c *client) dispatch() (reason session.EndReason) {
 			continue
 		}
 		ctx, done := c.beginCommand()
-		c.refreshEncoding()
-		switch m.Tag {
-		case 'Q':
-			input := pgsession.Input{Body: m.Body, Encoding: c.wire.text.Encoding(), Ctx: ctx}
-			source, e := input.String()
-			if e == nil {
-				e = input.End()
-			}
-			c.capture.detail(m.Tag, 0, "", session.ProtocolContext{Source: source})
-			c.releaseMessage(m)
-			if e != nil {
-				e = c.ps.RejectCommand(e)
-				err = c.ps.WriteSQLError(ctx, source, e)
-				if err == nil {
-					err = c.ps.ReadyBoundary()
-				}
-			} else {
-				err = c.ps.SimpleQuery(ctx, source)
-			}
-		case 'P', 'B', 'D', 'E', 'C':
-			c.ps.SetRecovery(false)
-			err = c.ps.Extended(ctx, m)
-		case 'S':
-			c.ps.SetRecovery(false)
-			input := pgsession.Input{Body: m.Body}
-			e := input.End()
-			op, _, admitErr := c.session.AcquireCommand(ctx)
-			if admitErr != nil {
-				e = admitErr
-			} else {
-				if e != nil {
-					scope, se := c.db.engine.StartProtocolCommand(op, c.cycle)
-					if se == nil {
-						e = scope.Finish(e)
-					} else {
-						e = se
-					}
-				}
-				syncErr := c.db.engine.SyncProtocolCycle(op, c.cycle)
-				e = op.CommandError(errors.Join(e, syncErr))
-				op.Done()
-			}
-			c.releaseMessage(m)
-			if e != nil {
-				err = c.ps.WriteSQLError(ctx, "", e)
-			}
-			if err == nil {
-				err = c.ps.ReadyBoundary()
-			}
-		case 'H':
-			input := pgsession.Input{Body: m.Body}
-			e := input.End()
-			c.releaseMessage(m)
-			if e != nil {
-				e = c.ps.RejectProtocolCommand(ctx, e)
-				err = c.ps.WriteSQLError(ctx, "", e)
-				c.ps.SetRecovery(true)
-			}
-			if err == nil {
-				err = c.wire.flush()
-			}
-		case 'F':
-			err = c.ps.FunctionCall(ctx, &pgsession.Input{Body: m.Body, Encoding: c.wire.text.Encoding(), Ctx: ctx})
-			c.releaseMessage(m)
-		case 'd', 'c', 'f':
-			c.releaseMessage(m)
-		default:
-			c.releaseMessage(m)
+		err = c.ps.Dispatch(ctx, m)
+		if errors.Is(err, pgsession.ErrUnknownMessage) {
 			c.ps.Fatal(framingError("08P01", "invalid frontend message type"))
 			done()
 			return
