@@ -283,8 +283,8 @@ int SPQXdump(SPGconn *conn, char **buffer, size_t *length);
 int SPQXrestore(SPGconn *conn, const char *buffer, size_t length);
 ```
 
-The `int` functions return 1 on success and 0 on failure; a failure of a function that
-takes a connection leaves its message in `SPQerrorMessage`.
+The control and send functions returning `int` return 1 on success and 0 on failure;
+a failure of a function that takes a connection leaves its message in `SPQerrorMessage`.
 
 | Function | Contract |
 |---|---|
@@ -293,12 +293,18 @@ takes a connection leaves its message in `SPQerrorMessage`.
 | `SPQXreset(conn)` | Remove all persistent objects and data of the connected database through the engine's Reset, keeping the cluster and the connection. Roles and other databases of the cluster are untouched. Temporary tables and prepared statements of open sessions survive. Another session that is inside a transaction gets an error until it rolls back. |
 | `SPQXdump(conn, …)` | Serialize the connected database to a caller-owned buffer (the engine's native dump). |
 | `SPQXrestore(conn, …)` | Replace the connected database with the content of a dump. |
+| `SPQXsendBindPortal(conn, portalName, stmtName, …)` | Bind parameters and result format to a prepared statement without executing it. Retrieve one `SPGRES_COMMAND_OK` result, then drain to NULL. |
+| `SPQXsendExecutePortal(conn, portalName, maxRows)` | Describe and execute the existing portal, returning at most `maxRows` rows; 0 means all rows. Retrieve the result, then drain to NULL before the next command. |
+| `SPQXbindPortal(conn, portalName, stmtName, …)` | Blocking form of `SPQXsendBindPortal`; returns a caller-owned result. |
+| `SPQXexecutePortal(conn, portalName, maxRows)` | Blocking form of `SPQXsendExecutePortal`; returns a caller-owned result. Calling again resumes the same portal. |
+| `SPQXresultSuspended(res)` | 1 if execution stopped at the row limit with PortalSuspended, otherwise 0 (also for NULL). A suspended result has an empty command status. Reaching the exact final row can suspend; the next execution then completes with zero rows. |
 
-Two further extensions are planned with low priority and are not required by a first
-binding: executing a portal with a row limit (`SPQXsendBindPortal`,
-`SPQXsendExecutePortal`, their blocking forms and `SPQXresultSuspended`), and a queue
-from which notices can be pulled instead of receiving them through a callback
-(`SPQXsetNoticeQueue`, `SPQXnextNotice`).
+A portal lives until the end of its transaction. Bind and execute in an explicit
+transaction block: outside one, the Bind command's Sync retires the portal before
+a subsequent execute. Missing portals return an error result with SQLSTATE `34000`.
+
+A notice queue remains planned with low priority: `SPQXsetNoticeQueue` and
+`SPQXnextNotice` let callers pull notices instead of receiving a callback.
 
 ## 7. Rules for binding authors
 

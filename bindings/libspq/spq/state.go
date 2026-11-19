@@ -187,6 +187,17 @@ func (c *Conn) parse() {
 				c.async = asyncReady
 			}
 		case m.tag == '2':
+			if c.cmd == cmdBind {
+				if !c.pending() {
+					c.result = newResult(CommandOK, c.clientEnc)
+				}
+				c.async = asyncReady
+			}
+		case m.tag == 's':
+			if c.result != nil {
+				c.result.setSuspended()
+			}
+			c.async = asyncReady
 		case m.tag == '3':
 			if c.cmd == cmdClose {
 				if !c.pending() {

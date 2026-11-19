@@ -32,6 +32,7 @@ const (
 	cmdPrepare
 	cmdDescribe
 	cmdClose
+	cmdBind
 )
 
 // Conn fields belong to the serial application caller except the inbox, link,

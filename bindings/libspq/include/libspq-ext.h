@@ -18,6 +18,16 @@ SPQ_API extern int SPQXreset(SPGconn *conn);
 SPQ_API extern int SPQXdump(SPGconn *conn, char **buffer, size_t *length);
 SPQ_API extern int SPQXrestore(SPGconn *conn, const char *buffer, size_t length);
 
+SPQ_API extern int SPQXsendBindPortal(SPGconn *conn, const char *portalName, const char *stmtName,
+									  int nParams, const char *const *paramValues,
+									  const int *paramLengths, const int *paramFormats, int resultFormat);
+SPQ_API extern int SPQXsendExecutePortal(SPGconn *conn, const char *portalName, int maxRows);
+SPQ_API extern SPGresult *SPQXbindPortal(SPGconn *conn, const char *portalName, const char *stmtName,
+										 int nParams, const char *const *paramValues,
+										 const int *paramLengths, const int *paramFormats, int resultFormat);
+SPQ_API extern SPGresult *SPQXexecutePortal(SPGconn *conn, const char *portalName, int maxRows);
+SPQ_API extern int SPQXresultSuspended(const SPGresult *res);
+
 #ifdef __cplusplus
 }
 #endif

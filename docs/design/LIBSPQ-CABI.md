@@ -473,10 +473,11 @@ Portal execution with a row limit (EXT-01):
 - `SPQXsendExecutePortal` sends Describe (portal), Execute with `maxRows` (0 means all
   rows) and Sync. The command yields one result: `SPGRES_TUPLES_OK` with at most
   `maxRows` rows (or `SPGRES_COMMAND_OK` for a portal without rows), then NULL.
-  `SPQXresultSuspended(res)` is 1 when the portal has more rows (the engine answered
-  PortalSuspended; `SPQcmdStatus` is then empty) and 0 when it ran to completion.
-  Calling it again fetches the next slice. An unknown portal gives an error result
-  with SQLSTATE `34000`.
+  `SPQXresultSuspended(res)` is 1 when the engine answered PortalSuspended after
+  reaching the row limit (`SPQcmdStatus` is then empty) and 0 on completion. No
+  lookahead is implied: an exact final slice can be suspended, with completion on
+  the next, empty Execute. Calling it again fetches the next slice. An unknown
+  portal gives an error result with SQLSTATE `34000`.
 - `SPQXbindPortal` and `SPQXexecutePortal` are the blocking forms (the `SPQexec`
   sequence with the corresponding send function).
 - Go side (new file `spq/portal.go`, plus the edits the part lists):
@@ -486,6 +487,10 @@ Portal execution with a row limit (EXT-01):
   completes a `CommandOK` result (it is ignored for the other classes, CLIENT 7.4
   row 12); a new row in CLIENT table 7.4: state busy, message `s`: if a result is
   pending mark it suspended; `async = asyncReady`.
+  `SendExecutePortal` rejects negative `maxRows` with `number of rows must not be
+  negative` and values above 2147483647 with `number of rows must be between 0 and
+  2147483647`, before encoding the signed 32-bit Execute field. Rejection queues
+  nothing and preserves command/result state; values are never clamped or truncated.
 
 Notice queue (EXT-02), pure C on the queue of section 4.3:
 

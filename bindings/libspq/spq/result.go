@@ -13,6 +13,7 @@ type Result struct {
 	paramTypes []uint32
 	cmdStatus  string
 	binary     bool
+	suspended  bool
 	encoding   int
 	rows       []byte
 	ntuples    int
@@ -38,6 +39,7 @@ func (r *Result) setFields(fields []FieldDesc) {
 
 func (r *Result) setParamTypes(types []uint32) { r.paramTypes = types }
 func (r *Result) setBinary(b bool)             { r.binary = b }
+func (r *Result) setSuspended()                { r.suspended = true }
 
 func (r *Result) setCmdStatus(tag string) {
 	if len(tag) > 63 {
@@ -89,9 +91,13 @@ func (r *Result) VerboseErrorMessage(v Verbosity, cv ContextVisibility) string {
 	return "no error message available\n"
 }
 
-func (r *Result) NTuples() int         { return r.ntuples }
-func (r *Result) NFields() int         { return len(r.fields) }
-func (r *Result) Binary() bool         { return r.binary }
+func (r *Result) NTuples() int { return r.ntuples }
+func (r *Result) NFields() int { return len(r.fields) }
+func (r *Result) Binary() bool { return r.binary }
+
+// Suspended reports whether execution stopped at its requested row limit.
+func (r *Result) Suspended() bool { return r.suspended }
+
 func (r *Result) Fields() []FieldDesc  { return r.fields }
 func (r *Result) ParamTypes() []uint32 { return r.paramTypes }
 func (r *Result) CmdStatus() string    { return r.cmdStatus }

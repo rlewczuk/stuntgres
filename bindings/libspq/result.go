@@ -65,5 +65,6 @@ func newCResult(hooks *C.struct_spq_hooks, r *spq.Result) *C.SPGresult {
 		C.SPQclear(res)
 		return nil
 	}
+	res.suspended = boolInt(r.Suspended())
 	return res
 }
