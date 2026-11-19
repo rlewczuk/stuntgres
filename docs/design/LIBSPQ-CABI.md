@@ -1142,11 +1142,11 @@ notices. "Fail" is the value returned after a recovered panic.
 | `char* spqgo_format_error(SPGresult* res, int verbosity, int show_context)` | `(res *C.SPGresult, verbosity, showContext C.int) (s *C.char)` | `spq.FormatError(fields, query, int(res.client_encoding), res.status == SPGRES_FATAL_ERROR, ...)` with the fields and `errQuery` read from the C block | reads `res`; result: `malloc` string | NULL | `errors.go` |
 | `int spqgo_set_error_verbosity(uintptr_t h, int verbosity)` | `(h, v C.int) (old C.int)` | `SetErrorVerbosity` | — | `SPQERRORS_DEFAULT` | `errors.go` |
 | `int spqgo_set_error_context_visibility(uintptr_t h, int show_context)` | `(h, v C.int) (old C.int)` | `SetErrorContextVisibility` | — | `SPQSHOW_CONTEXT_ERRORS` | `errors.go` |
-| `size_t spqgo_escape_string_conn(uintptr_t h, char* to, char* from, size_t length, int* error)` | `(h, to, from *C.char, length C.size_t, errp *C.int) (n C.size_t)` | `EscapeStringConn(C.GoBytes(from, length))`; copies the output and a NUL into `to`; `*error` = 0 or 1 | `to` is caller memory of at least `2*length+1` bytes; `error` may be NULL | 0, `to[0] = 0`, `*error = 1` | `escape.go` |
-| `size_t spqgo_escape_string(char* to, char* from, size_t length)` | `(to, from *C.char, length C.size_t) (n C.size_t)` | `EscapeStringStatic` | as above | 0, `to[0] = 0` | `escape.go` |
-| `char* spqgo_escape_literal(uintptr_t h, char* str, size_t len, int identifier)` | `(h, str *C.char, n C.size_t, identifier C.int) (s *C.char)` | `EscapeLiteral` or `EscapeIdentifier` on `C.GoBytes(str, n)`; NUL appended | result: `malloc` or NULL when the method reports failure | NULL | `escape.go` |
-| `unsigned char* spqgo_escape_bytea(uintptr_t h, unsigned char* from, size_t from_length, size_t* to_length)` | `(h, from *C.uchar, n C.size_t, toLength *C.size_t) (p *C.uchar)` | `h != 0`: `EscapeByteaConn`; `h == 0`: `EscapeByteaStatic`; NUL appended; `*to_length` = output length + 1 | result: `malloc` | NULL | `escape.go` |
-| `unsigned char* spqgo_unescape_bytea(unsigned char* strtext, size_t* retbuflen)` | `(text *C.uchar, n *C.size_t) (p *C.uchar)` | `UnescapeBytea(C.GoBytes(text, strlen))`; one extra NUL byte allocated; `*retbuflen` = output length | result: `malloc` | NULL | `escape.go` |
+| `size_t spqgo_escape_string_conn(uintptr_t h, char* to, char* from, size_t length, int* error)` | `(h C.uintptr_t, to, from *C.char, length C.size_t, errp *C.int) (n C.size_t)` | `EscapeStringConn` on a synchronous borrowed read-only C input view; copies the output and a NUL into `to`; `*error` = 0 or 1 | `to` is caller memory of at least `2*length+1` bytes; `error` may be NULL | 0, `to[0] = 0`, `*error = 1` | `escape.go` |
+| `size_t spqgo_escape_string(char* to, char* from, size_t length)` | `(to, from *C.char, length C.size_t) (n C.size_t)` | `EscapeStringStatic` on the same borrowed input view | as above | 0, `to[0] = 0` | `escape.go` |
+| `char* spqgo_escape_literal(uintptr_t h, char* str, size_t len, int identifier)` | `(h C.uintptr_t, str *C.char, n C.size_t, identifier C.int) (s *C.char)` | `EscapeLiteral` or `EscapeIdentifier` on the same borrowed input view; NUL appended | result: `malloc` or NULL when the method reports failure | NULL | `escape.go` |
+| `unsigned char* spqgo_escape_bytea(uintptr_t h, unsigned char* from, size_t from_length, size_t* to_length)` | `(h C.uintptr_t, from *C.uchar, n C.size_t, toLength *C.size_t) (p *C.uchar)` | `h != 0`: `EscapeByteaConn`; `h == 0`: `EscapeByteaStatic`, on the same borrowed input view; NUL appended; `*to_length` = output length + 1 | result: `malloc` | NULL | `escape.go` |
+| `unsigned char* spqgo_unescape_bytea(unsigned char* strtext, size_t* retbuflen)` | `(text *C.uchar, n *C.size_t) (p *C.uchar)` | `UnescapeBytea` on a borrowed input view bounded by `strlen`; one extra NUL byte allocated; `*retbuflen` = output length | result: `malloc` | NULL | `escape.go` |
 | `SPQconninfoOption* spqgo_conninfo_parse(char* conninfo, char** errmsg)` | `(conninfo *C.char, errmsg **C.char) (o *C.SPQconninfoOption)` | `ParseConninfo`; on error `*errmsg = C.CString(err.Error() + "\n")` when `errmsg` is not NULL | result owned by caller (`SPQconninfoFree`) | NULL | `conninfo.go` |
 | `SPQconninfoOption* spqgo_conndefaults(void)` | `() (o *C.SPQconninfoOption)` | `DefaultOptions` | owned by caller | NULL | `conninfo.go` |
 | `SPQconninfoOption* spqgo_conninfo(uintptr_t h)` | `(h) (o *C.SPQconninfoOption)` | `Conn.Conninfo` | owned by caller | NULL | `conninfo.go` |
@@ -1170,6 +1170,13 @@ notices. "Fail" is the value returned after a recovered panic.
 | `int spqgo_reset_database(uintptr_t h)` | `(h) (rc C.int)` | `ResetDatabase` | — | 0 | `control.go` |
 | `int spqgo_dump(uintptr_t h, char** buffer, size_t* length)` | `(h, buffer **C.char, length *C.size_t) (rc C.int)` | `Dump`; `*buffer` = `malloc(len + 1)` with a NUL after the bytes; `*length` = len when `length` is not NULL | owned by caller | 0 | `dump.go` |
 | `int spqgo_restore(uintptr_t h, char* buffer, size_t length)` | `(h, buffer *C.char, length C.size_t) (rc C.int)` | `Restore(C.GoBytes(buffer, length))` | borrowed | 0 | `dump.go` |
+
+The escape exports borrow C input with `unsafe.Slice` only during the synchronous
+owner call. Existing `spq` escape owners neither mutate nor retain that input and
+return independent output. The C caller keeps the input valid through the call;
+no input pointer or view escapes it. Preserve nil/zero-length input and reject
+lengths above `INT_MAX` before creating a view. Returned buffers remain owned C
+allocations, independent of input and connection lifetime.
 
 Lengths passed to `C.GoBytes` are `C.int`; a value above `INT_MAX` is rejected by the C
 wrapper before the call (the function fails as for out of memory).
@@ -1656,9 +1663,11 @@ The parent is unaffected by anything the child does.
 ### 7.2 Threads
 
 - One thread at a time per connection (docs/LIBSPQ.md rule 5). The C object is not
-  locked. Different connections are independent: they share only the cluster registry
-  inside `spq`, which has its own locks **(measured: four threads, 20,000 calls each
-  on their own connections)**.
+  locked. Different connections share the cluster registry inside `spq`, which has
+  its own locks **(measured: four threads, 20,000 calls each on their own
+  connections)**, and the existing process-static escaping-setting atomics
+  (CLIENT 9.3). Connection-bound escaping uses its own connection settings;
+  connectionless escaping uses the last reported process-static settings.
 - `SPQcancel` may run concurrently with anything, on any thread or in a signal handler.
   It touches only its own `SPGcancel` object.
 - `SPQsocket` reads the current Go-owned descriptor after the fork guard. The
