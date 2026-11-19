@@ -70,7 +70,7 @@ type client struct {
 	freeBuffers    chan []byte
 	readFailure    error // Reader-owned; published by closing messages/readDone.
 	stopPeerWatch  func()
-	sessionDone    chan struct{}
+	sessionDone    <-chan struct{}
 	capture        *queryCapture       // Serial dispatcher only; nil unless query.log is enabled.
 	reference      *referenceForwarder // Set before register; nil unless the database has a reference.
 }
@@ -240,20 +240,9 @@ func (c *client) releaseMessage(message frontendMessage) {
 	}
 }
 
-// Native session expiry owns its timers and teardown. Observe the end request,
-// not cleanup completion: an active COPY lease must be interruptible before
-// WaitEnd can finish. The serial writer still owns the canonical FATAL reply.
 func (c *client) watchSessionEnd() <-chan error {
-	events := make(chan error, 1)
-	c.sessionDone = make(chan struct{})
-	go func() {
-		defer close(c.sessionDone)
-		select {
-		case <-c.session.EndRequested():
-		case <-c.ctx.Done():
-			// A held COPY codec may already have the user-cancel cause.
-			// Publish physical retirement through the independent session
-			// authority now, before waiting for its operation lease to drain.
+	events, done := pgsession.WatchEnd(c.ctx, c.session, pgsession.EndHooks{
+		Abandon: func() {
 			c.server.awaitCancellation()
 			// A passive FIN is provisional: the actual decoder decides whether
 			// a complete Terminate or a protocol failure preceded transport loss.
@@ -267,28 +256,20 @@ func (c *client) watchSessionEnd() <-chan error {
 				// an already-pending user cancellation.
 				c.interruptTerminalWrite()
 			}
-			c.session.RequestEnd(session.InvalidConnection)
-			return
-		}
-		if c.ctx.Err() != nil {
-			return
-		}
-		fatal := *pgsession.Diagnostic(c.session.Check(context.Background()))
-		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
-		// A partial frame cannot be repaired with a FATAL. Wake a blocked
-		// socket write so its serial owner can retire and release engine leases.
-		// The intact serial writer replaces this with a bounded FATAL budget.
-		c.interruptTerminalWrite()
-		c.server.mu.Lock()
-		if c.commandCancel != nil {
-			c.commandCancel(&fatal)
-		}
-		c.server.mu.Unlock()
-		select {
-		case events <- &fatal:
-		case <-c.ctx.Done():
-		}
-	}()
+		},
+		Terminate: func(fatal *sqlstate.Error) {
+			// A partial frame cannot be repaired with a FATAL. Wake a blocked
+			// socket write so its serial owner can retire and release engine leases.
+			// The intact serial writer replaces this with a bounded FATAL budget.
+			c.interruptTerminalWrite()
+			c.server.mu.Lock()
+			if c.commandCancel != nil {
+				c.commandCancel(fatal)
+			}
+			c.server.mu.Unlock()
+		},
+	})
+	c.sessionDone = done
 	return events
 }
 

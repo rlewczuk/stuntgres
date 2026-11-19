@@ -364,7 +364,7 @@ func (c *conn) step(tag byte, body []byte) error {
 ### Rules for all steps
 
 - Files outside `pgserver/`, `internal/pgsession/`, and (step 19) `AGENTS.md` are not
-  touched, except steps 07, 11, 13, 14, 15 and 16's owning design corrections in this document.
+  touched, except steps 07, 11, 13, 14, 15, 16 and 17's owning design corrections in this document.
   Nothing under `internal/engine` changes.
 - A whole-file move uses `git mv`, then edits.
 - Substitutions apply to the moved code. "Call sites" are found with `git grep` on the
@@ -1510,7 +1510,8 @@ Verify: gate; `make check RUN='^TestPGSession'`; unit set.
 
 ### Step 17: `WatchEnd` (about 90 lines)
 
-Files: new `internal/pgsession/end.go`; `pgserver/server.go`.
+Files: new `internal/pgsession/end.go`; `pgserver/server.go`; the owning Step 17
+correction in `docs/design/LIBSPQ-PGSESSION.md`.
 
 ```go
 type EndHooks struct {
@@ -1535,7 +1536,7 @@ func WatchEnd(ctx context.Context, s *session.Session, hooks EndHooks) (<-chan e
 		if ctx.Err() != nil {
 			return
 		}
-		fatal := *Diagnostic(s.Check(ctx))
+		fatal := *Diagnostic(s.Check(context.Background()))
 		fatal.Severity, fatal.SeverityUnlocalized = "FATAL", "FATAL"
 		if hooks.Terminate != nil {
 			hooks.Terminate(&fatal)
@@ -1559,6 +1560,13 @@ func (c *client) watchSessionEnd() <-chan error {
 			if c.readDone != nil {
 				<-c.readDone
 			}
+			var protocol *sqlstate.Error
+			if errors.As(c.readFailure, &protocol) && protocol.Code == "08P01" && protocol.Severity == "FATAL" {
+				// Wake active output without surrendering the published primary.
+				// RequestEnd also cancels held COPY decoding independently of
+				// an already-pending user cancellation.
+				c.interruptTerminalWrite()
+			}
 		},
 		Terminate: func(fatal *sqlstate.Error) {
 			c.interruptTerminalWrite()
@@ -1578,6 +1586,19 @@ The field `sessionDone` changes type to `<-chan struct{}`. pgserver tests stay
 unchanged (`TestServerProtocolCancellation` subtest
 `"physical watcher requests end before held lease drains"`,
 `TestSessionSignalTerminalWriter`, `TestEmbeddedServerPipe`).
+
+The owning correction preserves two existing behaviors at baseline
+`d00ebc27fafe9a615a775f2d5612a55366031644`. The complete Abandon block from
+`pgserver/server.go:254-269` joins reader publication and wakes active output for
+a published protocol FATAL before the helper requests InvalidConnection; it must
+not surrender that primary or leave query/COPY output blocked. Diagnostic selection
+retains `Check(context.Background())` from `pgserver/server.go:276`, because
+`internal/engine/session/timeout.go:225-239` checks context cancellation before
+native state. Using the physical context could replace the native administrator
+or idle-timeout FATAL with cancellation. The unchanged witnesses in
+`pgserver/protocol_fatal_retirement_test.go:409-450` and `:563-630` require these
+output-wake and canonical-diagnostic behaviors respectively. This correction
+changes neither production behavior nor test assertions.
 
 Verify: gate; `make check RACE=1 RUN='^(TestServerProtocolCancellation|TestSessionSignalTerminalWriter|TestEmbeddedServerPipe|TestEmbeddedServerLifecycle)$'`;
 `make check RUN='^(TestReferenceServerFatalSession|TestReferenceServerSignalSmoke|TestReferenceServerCopyCancelTerminal|TestReferenceEmbeddedServerShutdown)$'`.
