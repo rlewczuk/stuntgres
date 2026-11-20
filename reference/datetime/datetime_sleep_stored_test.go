@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+// The volatile inner call returns non-NULL, so invocation divides by zero.
+// Binding the stored declaration must not run that call or fold its CASE.
+const datetimeSleepStoredTripwire = "pg_sleep(1 / CASE WHEN pg_sleep(0) IS NULL THEN 1 ELSE 0 END)"
+
 func datetimeSleepStoredExecution(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 	t.Helper()
 	run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }
@@ -69,6 +73,14 @@ func datetimeSleepStoredExecution(t *testing.T, p *fixture.Pair, b fixture.Backe
 	} {
 		run(fixture.Exec(q, 0))
 	}
+	// A volatile argument prevents planning-time evaluation. If a control runs
+	// either stored declaration, division by zero fails immediately, without
+	// confusing legitimate pg_sleep(0) CHECK evaluation during data replay with
+	// execution of a dormant view or default. Keep the 600-second view above as
+	// an independent witness that the actual sleep call is not executed.
+	run(fixture.Exec("CREATE VIEW sleep_unevaluated_view AS SELECT "+datetimeSleepStoredTripwire+" IS NULL AS v", 0))
+	run(fixture.Exec("CREATE TABLE sleep_unevaluated_default(v text DEFAULT "+datetimeSleepStoredTripwire+"::text)", 0))
+	run(fixture.Exec("CREATE TABLE sleep_evaluated_check(v integer CHECK ("+datetimeSleepStoredTripwire+" IS NOT NULL))", 0))
 	checkDefinitions := func() {
 		for _, oracle := range []struct{ view, definition string }{
 			{"sleep_composed", " SELECT pg_sleep(0::double precision)::text AS v;"},
@@ -98,6 +110,7 @@ func datetimeSleepStoredExecution(t *testing.T, p *fixture.Pair, b fixture.Backe
 		run(fixture.Select("SELECT v FROM sleep_default_bool", []string{"v"}, []string{"BOOL"}, [][]any{{false}}))
 		run(fixture.Select("SELECT v FROM sleep_check", []string{"v"}, []string{"INT4"}, [][]any{{int64(1)}}))
 		run(fixture.Select("SELECT id,delay FROM sleep_inputs ORDER BY id", []string{"id", "delay"}, []string{"INT4", "FLOAT8"}, [][]any{{int64(1), float64(0)}, {int64(2), -0.1}}))
+		run(fixture.Select("SELECT v FROM sleep_unevaluated_default", []string{"v"}, []string{"TEXT"}, nil))
 	}
 	check := func() {
 		checkState()
@@ -127,6 +140,19 @@ func datetimeSleepStoredExecution(t *testing.T, p *fixture.Pair, b fixture.Backe
 		run(fixture.Select("SELECT v FROM sleep_default_null", []string{"v"}, []string{"TEXT"}, [][]any{{nil}, {nil}}))
 		run(fixture.Exec("INSERT INTO sleep_assignment_default DEFAULT VALUES", 1))
 		run(fixture.Select("SELECT v,n FROM sleep_assignment_default", []string{"v", "n"}, []string{"TEXT", "TEXT"}, [][]any{{"", nil}, {"", nil}}))
+	}
+	// The tripwires must still execute, rather than having been folded away or
+	// lost during replacement. Both consumer routes reject with the real error
+	// and leave the default-bearing table empty.
+	for _, prepared := range []bool{false, true} {
+		for _, query := range []string{"SELECT v FROM sleep_unevaluated_view", "INSERT INTO sleep_unevaluated_default DEFAULT VALUES", "INSERT INTO sleep_evaluated_check VALUES(1)"} {
+			s := fixture.ErrorDiagnostic(query, datetimeSleepError("22012", "division by zero"))
+			s.Prepared = prepared
+			run(s)
+		}
+		run(fixture.Select("SELECT v FROM sleep_unevaluated_default", []string{"v"}, []string{"TEXT"}, nil))
+		run(fixture.Select("SELECT v FROM sleep_evaluated_check", []string{"v"}, []string{"INT4"}, nil))
+		run(fixture.Select("SELECT 1 AS healthy", []string{"healthy"}, []string{"INT4"}, [][]any{{int64(1)}}))
 	}
 }
 
