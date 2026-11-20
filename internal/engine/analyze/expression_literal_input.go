@@ -98,7 +98,7 @@ func ExpressionName(raw parser.Expr, usage sqltype.Usage, bound expr.Expr) (stri
 		}
 		return "regclass", false
 	case parser.ArrayExpr:
-		return "array", false
+		return "array", true
 	case parser.SubscriptExpr:
 		// A non-array handler's result type is not the container's element.
 		if subscript, ok := bound.(plan.SubscriptExpr); ok && subscript.Handler != plan.ArraySubscripts {
@@ -122,6 +122,9 @@ func ExpressionName(raw parser.Expr, usage sqltype.Usage, bound expr.Expr) (stri
 		if usage.Type == nil {
 			// UNKNOWN-preserving casts can precede parameter finalization.
 			return r.TypeName.Name, false
+		}
+		if len(r.TypeName.ArrayBounds) != 0 && usage.Type.IsArray() {
+			return usage.Type.Element().Name(), false
 		}
 		return usage.Type.Name(), false
 	case parser.TypedLiteralExpr:
