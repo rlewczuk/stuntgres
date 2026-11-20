@@ -22,9 +22,9 @@ func (s *StatementScope) borrowTerminalOperation() func() {
 	}
 }
 
-// A native terminal operation borrows a scope without owning statement
-// admission. Dispose its evaluator resources without Finish or a second publish.
-// The caller holds no owner/engine/session mutex.
+// Dispose terminal evaluator resources without ordinary segment completion or
+// another publication. Admitted controls call this before releasing admission;
+// native Commit calls it for its borrowed scope. No owner/engine mutex is held.
 func (s *StatementScope) releaseTerminalScope() {
 	for _, program := range s.rls.programs {
 		program.Close()

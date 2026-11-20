@@ -215,6 +215,9 @@ Wire messages reuse session, transaction, prepared-analysis and typed-frame owne
 Each message acquires its current command context; protocol cycles retain work,
 not admission locks. Portals/cursors own producer lifetime across demand, and
 COPY releases admission around I/O while preserving final cancellation fences.
+Terminal constraint evaluation joins the private segment before its one
+transaction publisher. Successful terminal completion disposes evaluator resources
+and admission without settling the ended incarnation as another statement.
 Physical session cleanup joins outstanding work outside engine/session locks.
 
 ## Testing

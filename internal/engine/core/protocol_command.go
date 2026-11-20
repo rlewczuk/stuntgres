@@ -57,6 +57,11 @@ func (e *Engine) SyncProtocolCycle(op *session.Operation, cycle *session.Protoco
 	t.Mu.Unlock()
 	if state == session.TxImplicit {
 		_, err = e.endAdmitted(op, t, ref, true, restartNone, true, s.statementStart, s)
+		if err == nil {
+			// Deferred checks can mark this terminal scope worked, but its
+			// segment is already published. Finish only the control lifecycle.
+			s.outcome.control = controlExecuted
+		}
 	}
 	return s.Finish(err)
 }

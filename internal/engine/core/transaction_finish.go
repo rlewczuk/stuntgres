@@ -102,7 +102,9 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, true)
 	}
 	if s.outcome.control == controlExecuted || (s.outcome.control == controlDescribed && err == nil) {
-		// A control has no stage/view. In particular, do not advance or recheck
+		// A completed control has already settled its segment and transaction.
+		// Release terminal resources without advancing or rechecking the
+		// incarnation installed by CHAIN after its linearization.
 		if s.ReplacementRead {
 			s.Engine().ReplacementMu.RUnlock()
 			s.ReplacementRead = false
@@ -113,8 +115,7 @@ func (s *StatementScope) Finish(err error) (result error) {
 		s.Owner.Mu.Lock()
 		finishNotificationBoundary(s.Owner)
 		s.Owner.Mu.Unlock()
-		// the new incarnation installed by CHAIN after its linearization.
-		s.Finished = true
+		s.releaseTerminalScope()
 		s.outcome.result = err
 		s.Op.Session.FinishScopeTimeout(&s.lease, s.Op, s.outcome.message, s.TxRef, err != nil)
 		s.releaseCopyReservation()
