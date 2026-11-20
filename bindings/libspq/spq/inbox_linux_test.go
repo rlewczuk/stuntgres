@@ -15,16 +15,105 @@ import (
 // fdReadable deliberately panics on select errors: an invalid descriptor must
 // fail the test, rather than masquerade as an empty inbox.
 func fdReadable(fd int) bool {
-	var set syscall.FdSet
-	if fd < 0 || fd/64 >= len(set.Bits) {
-		panic(fmt.Sprintf("descriptor outside select range: %d", fd))
-	}
-	set.Bits[fd/64] |= 1 << uint(fd%64)
-	n, err := syscall.Select(fd+1, &set, nil, nil, &syscall.Timeval{})
+	n, err := selectInboxFD(fd, false, 0, syscall.Select)
 	if err != nil {
 		panic(fmt.Sprintf("select(%d): %v", fd, err))
 	}
 	return n == 1
+}
+
+// selectInboxFD rebuilds select's in/out arguments after EINTR. A timed wait
+// keeps its original deadline; a zero wait remains a nonblocking probe.
+func selectInboxFD(fd int, writable bool, wait time.Duration, selectFn func(int, *syscall.FdSet, *syscall.FdSet, *syscall.FdSet, *syscall.Timeval) (int, error)) (int, error) {
+	var set syscall.FdSet
+	if fd < 0 || fd/64 >= len(set.Bits) {
+		panic(fmt.Sprintf("descriptor outside select range: %d", fd))
+	}
+	var deadline time.Time
+	if wait > 0 {
+		deadline = time.Now().Add(wait)
+	}
+	for {
+		set = syscall.FdSet{}
+		set.Bits[fd/64] |= 1 << uint(fd%64)
+		read, write := &set, (*syscall.FdSet)(nil)
+		if writable {
+			read, write = nil, &set
+		}
+		left := wait
+		if wait > 0 {
+			left = time.Until(deadline)
+			if left <= 0 {
+				return 0, nil
+			}
+		}
+		tv := syscall.NsecToTimeval(left.Nanoseconds())
+		n, err := selectFn(fd+1, read, write, nil, &tv)
+		if err != syscall.EINTR {
+			return n, err
+		}
+	}
+}
+
+func TestSPQInboxSelectInterrupted(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		queued   bool
+		writable bool
+		closed   bool
+		wait     time.Duration
+		want     int
+		err      error
+	}{
+		{name: "idle"},
+		{name: "readable", queued: true, want: 1},
+		{name: "writable", writable: true, want: 1},
+		{name: "timed readable", queued: true, wait: 10 * time.Second, want: 1},
+		{name: "closed", closed: true, want: -1, err: syscall.EBADF},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			in := newInboxTest(t)
+			fd := in.appFD
+			if tt.queued {
+				pushInboxTest(t, in, 'Q', []byte("q"))
+			}
+			if tt.closed {
+				in.close()
+			}
+			interrupts := 2
+			previous := tt.wait
+			selectFn := func(nfd int, read, write, except *syscall.FdSet, tv *syscall.Timeval) (int, error) {
+				set := read
+				if tt.writable {
+					set = write
+				}
+				if nfd != fd+1 || set == nil || except != nil || (read != nil) == tt.writable || (write != nil) != tt.writable {
+					t.Fatal("select arguments lost descriptor or direction")
+				}
+				var want syscall.FdSet
+				want.Bits[fd/64] |= 1 << uint(fd%64)
+				if *set != want {
+					t.Fatal("select descriptor set was not rebuilt")
+				}
+				left := time.Duration(tv.Sec)*time.Second + time.Duration(tv.Usec)*time.Microsecond
+				if left < 0 || left > previous || (tt.wait == 0 && left != 0) {
+					t.Fatalf("select timeout=%v after %v, original wait %v", left, previous, tt.wait)
+				}
+				previous = left
+				if interrupts > 0 {
+					interrupts--
+					*set = syscall.FdSet{}
+					*tv = syscall.Timeval{Sec: 3600}
+					return -1, syscall.EINTR
+				}
+				return syscall.Select(nfd, read, write, except, tv)
+			}
+			n, err := selectInboxFD(fd, tt.writable, tt.wait, selectFn)
+			if n != tt.want || err != tt.err {
+				t.Fatalf("select after EINTR=%d %v, want %d %v", n, err, tt.want, tt.err)
+			}
+		})
+	}
 }
 
 func newInboxTest(t *testing.T) *inbox {
@@ -198,9 +287,7 @@ func TestSPQInboxInvariant(t *testing.T) {
 		}
 		writable := func() {
 			t.Helper()
-			var set syscall.FdSet
-			set.Bits[a/64] |= 1 << uint(a%64)
-			n, err := syscall.Select(a+1, nil, &set, nil, &syscall.Timeval{})
+			n, err := selectInboxFD(a, true, 0, syscall.Select)
 			if err != nil || n != 1 {
 				t.Fatalf("writable select=%d %v", n, err)
 			}
@@ -377,14 +464,7 @@ func TestSPQInboxConcurrent(t *testing.T) {
 	})
 	next := 0
 	for next < 10000 {
-		var set syscall.FdSet
-		fd := in.appFD
-		if fd/64 >= len(set.Bits) {
-			t.Fatal("descriptor outside select range")
-		}
-		set.Bits[fd/64] |= 1 << uint(fd%64)
-		timeout := syscall.Timeval{Sec: 10}
-		n, err := syscall.Select(fd+1, &set, nil, nil, &timeout)
+		n, err := selectInboxFD(in.appFD, false, 10*time.Second, syscall.Select)
 		if err != nil || n != 1 {
 			t.Fatalf("wait readable: %d %v (received %d)", n, err, next)
 		}
