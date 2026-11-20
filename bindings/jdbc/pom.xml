@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Build of the stuntgres JDBC driver. Run it through the Makefile next to this file
+     (make check MODE=...); the Makefile builds the native shim between the compile and
+     the test phase. Every plugin version is pinned; the build works offline (mvn -o). -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>org.stuntgres</groupId>
+  <artifactId>stuntgres-jdbc</artifactId>
+  <version>0.1.0</version>
+  <packaging>jar</packaging>
+  <name>stuntgres JDBC driver</name>
+  <description>JDBC driver that runs the stuntgres engine in-process through libspq.</description>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <maven.compiler.release>17</maven.compiler.release>
+    <junit.version>5.12.2</junit.version>
+    <pgjdbc.version>42.7.13</pgjdbc.version>
+    <!-- Test mode; set by the Makefile (MODE=...). The profiles below derive the tag
+         expression and the JVM arguments of the forked test JVM from it. -->
+    <stuntgres.test.mode>unit</stuntgres.test.mode>
+    <stuntgres.test.groups>unit</stuntgres.test.groups>
+    <stuntgres.test.jvmArgs></stuntgres.test.jvmArgs>
+    <!-- The JDK that compiles and runs the tests; the Makefile passes its JAVA_HOME.
+         Maven itself may run on another JDK. -->
+    <stuntgres.jdk.home>${java.home}</stuntgres.jdk.home>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <version>${pgjdbc.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.checkerframework</groupId>
+          <artifactId>checker-qual</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <resources>
+      <!-- Copied as they are: META-INF/services, fixed data files. -->
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- Copied with ${...} replaced: files that need the project version. -->
+      <resource>
+        <directory>src/main/resources-filtered</directory>
+        <filtering>true</filtering>
+      </resource>
+      <!-- Native files staged by "make jar": META-INF/native/linux-<arch>/... -->
+      <resource>
+        <directory>${project.build.directory}/native-resources</directory>
+      </resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>3.3.1</version>
+        <configuration>
+          <propertiesEncoding>UTF-8</propertiesEncoding>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.14.1</version>
+        <configuration>
+          <fork>true</fork>
+          <executable>${stuntgres.jdk.home}/bin/javac</executable>
+          <showWarnings>true</showWarnings>
+          <proc>none</proc>
+          <compilerArgs>
+            <arg>-Xlint:all</arg>
+            <arg>-Werror</arg>
+          </compilerArgs>
+        </configuration>
+        <executions>
+          <execution>
+            <id>default-compile</id>
+            <configuration>
+              <compilerArgs>
+                <arg>-Xlint:all</arg>
+                <arg>-Werror</arg>
+                <arg>-h</arg>
+                <arg>${project.build.directory}/jni</arg>
+              </compilerArgs>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+        <configuration>
+          <jvm>${stuntgres.jdk.home}/bin/java</jvm>
+          <groups>${stuntgres.test.groups}</groups>
+          <argLine>--enable-native-access=ALL-UNNAMED ${stuntgres.test.jvmArgs}</argLine>
+          <forkCount>1</forkCount>
+          <reuseForks>true</reuseForks>
+          <trimStackTrace>false</trimStackTrace>
+          <redirectTestOutputToFile>false</redirectTestOutputToFile>
+          <failIfNoSpecifiedTests>true</failIfNoSpecifiedTests>
+          <systemPropertyVariables>
+            <stuntgres.test.basedir>${project.basedir}</stuntgres.test.basedir>
+            <stuntgres.test.builddir>${project.build.directory}</stuntgres.test.builddir>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Automatic-Module-Name>org.stuntgres.jdbc</Automatic-Module-Name>
+              <Implementation-Title>${project.name}</Implementation-Title>
+              <Implementation-Version>${project.version}</Implementation-Version>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>mode-reference</id>
+      <activation>
+        <property><name>stuntgres.test.mode</name><value>reference</value></property>
+      </activation>
+      <properties>
+        <stuntgres.test.groups>reference</stuntgres.test.groups>
+      </properties>
+    </profile>
+    <profile>
+      <id>mode-oracle</id>
+      <activation>
+        <property><name>stuntgres.test.mode</name><value>oracle</value></property>
+      </activation>
+      <properties>
+        <stuntgres.test.groups>db &amp; !native-only</stuntgres.test.groups>
+        <stuntgres.test.jvmArgs>-Xcheck:jni</stuntgres.test.jvmArgs>
+      </properties>
+    </profile>
+    <profile>
+      <id>mode-server</id>
+      <activation>
+        <property><name>stuntgres.test.mode</name><value>server</value></property>
+      </activation>
+      <properties>
+        <stuntgres.test.groups>db &amp; !native-only</stuntgres.test.groups>
+        <stuntgres.test.jvmArgs>-Xcheck:jni</stuntgres.test.jvmArgs>
+      </properties>
+    </profile>
+    <profile>
+      <id>mode-native</id>
+      <activation>
+        <property><name>stuntgres.test.mode</name><value>native</value></property>
+      </activation>
+      <properties>
+        <stuntgres.test.groups>db</stuntgres.test.groups>
+      </properties>
+    </profile>
+  </profiles>
+</project>
