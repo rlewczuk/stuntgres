@@ -33,6 +33,8 @@ from `routine`.
 - **Default preparation** retains the source-bound typed recipe, original
   consumer and occurrence. Evaluation installs that origin only for the selected
   artifact; it cannot replace current write, body or constraint authority.
+  Volatile default leaves remain execution recipes: definition and preparation
+  never demand them, and each selected row evaluates them in its current session.
 - **Statement jumbling** projects typed discriminators and selected fields before
   folding. Fingerprints and replacement spans are separate from runtime values;
   unknown families fail classification rather than receiving a fallback identity.

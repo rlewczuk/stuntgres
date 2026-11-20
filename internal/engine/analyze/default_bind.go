@@ -5,6 +5,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
@@ -27,6 +28,7 @@ func (b *Binder) BindDefault(raw parser.Expr, column catalog.Column) (expr.Expr,
 	}
 	if node.Properties().Volatility > expr.Stable &&
 		!ClosedSequenceDefault(node) &&
+		!closedRandomDefault(node) &&
 		!ClosedUUIDDefault(node) &&
 		!ClosedTransactionTimeDefault(node) &&
 		!ClosedPgcryptoDefault(node) &&
@@ -69,4 +71,43 @@ func (b *Binder) BindDefault(raw parser.Expr, column catalog.Column) (expr.Expr,
 		node = RestoreDomainCastCollations(annotations, plan.CoercionExpr{Info: info, Child: input, Plan: coercionPlan, Mode: sqltype.Assignment})
 	}
 	return StorageDestination(node, column.Usage, parser.Position{})
+}
+
+// Random defaults retain their volatile recipe, including ordinary fixed
+// nextval arguments. Other volatile families keep their own admission rules.
+func closedRandomDefault(node expr.Expr) bool {
+	if node == nil {
+		return true
+	}
+	p := node.Properties()
+	if p.RowDependent || p.ParameterDependent || p.StageDependent {
+		return false
+	}
+	switch n := node.(type) {
+	case functions.Random:
+		if n.Name != "random" {
+			return false
+		}
+		for _, arg := range n.Args {
+			if !closedRandomDefault(arg) && !ClosedSequenceDefault(arg) {
+				return false
+			}
+		}
+		return true
+	case plan.CoercionExpr, plan.CollationExpr, plan.RowExpr, plan.FieldExpr,
+		plan.ArrayExpr, plan.SubscriptExpr, plan.ComparisonExpr,
+		plan.ArithmeticExpr, plan.BitwiseExpr, plan.LikeExpr, plan.NullTestExpr,
+		plan.TruthTestExpr, plan.LogicalExpr, plan.DistinctExpr,
+		plan.ConditionalExpr, plan.CaseExpr, plan.ScalarArrayComparisonExpr:
+	case expr.ConditionalClosure:
+		return n.ClosedDefault(closedRandomDefault)
+	case expr.ClosureTransparent:
+	default:
+		return p.Volatility <= expr.Stable
+	}
+	valid := true
+	plan.ExpressionChildren(node, func(child expr.Expr) {
+		valid = valid && closedRandomDefault(child)
+	})
+	return valid
 }

@@ -13,10 +13,10 @@ func bindRandom(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b.DefaultConsumer() {
+	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
+	if b.DefaultConsumer() && name != "random" {
 		return nil, expr.ErrorAt("0A000", "functions are unsupported", raw.Pos)
 	}
-	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	args, unknown, err := analyzeDirectArguments(b, raw.Args)
 	if err != nil {
 		return nil, err
