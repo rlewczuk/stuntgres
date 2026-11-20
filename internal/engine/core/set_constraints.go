@@ -173,7 +173,7 @@ func (s *StatementScope) executeSetConstraints(raw *parser.SetConstraints, count
 		}
 	}
 	retain := s.Owner.InBlock() || s.invocation.depth != 0
-	if !retain {
+	if !s.Owner.InTransactionBlock() && s.invocation.depth == 0 {
 		s.Op.EmitNotice(
 			session.LevelWarning,
 			sqlstate.Error{Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "25P01", Message: "SET CONSTRAINTS can only be used in transaction blocks"},

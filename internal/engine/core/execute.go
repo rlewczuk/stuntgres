@@ -100,7 +100,7 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 		// A modifying WITH is an analysis error, before cursor installation
 		// checks. Ordinary declarations keep their existing execution order.
 		if !parser.HasModifyingCTE(declaration.Query) {
-			if !scope.Owner.InBlock() && !declaration.Hold {
+			if !scope.Owner.InTransactionBlock() && !declaration.Hold {
 				return Result{}, sqlstate.New("25P01", "DECLARE CURSOR can only be used in transaction blocks")
 			}
 			name := declaration.Name.Text
@@ -111,7 +111,7 @@ func (e *Engine) executeStatement(scope *StatementScope, stmt parser.Statement, 
 	case *parser.TransactionCharacteristics:
 		return scope.executeCharacteristics(stmt.(*parser.TransactionCharacteristics), count)
 	case *parser.Set, *parser.Show, *parser.Reset:
-		result, err := e.executeSetting(ctx, op, stmt, count, !scope.Owner.InBlock())
+		result, err := e.executeSetting(ctx, op, stmt, count, !scope.Owner.InTransactionBlock())
 		if err == nil {
 			scope.CompleteUtility()
 		}

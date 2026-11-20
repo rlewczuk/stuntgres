@@ -143,3 +143,9 @@ func (t *TransactionOwner) AcquireAdmission(ctx context.Context, op *Operation) 
 func (t *TransactionOwner) InBlock() bool {
 	return t.State == TxActive || t.State == TxImplicit && t.RetainsTransaction()
 }
+
+// InTransactionBlock excludes retention solely for an extended-protocol cycle.
+// Caller holds the transaction mutex where required by existing gates.
+func (t *TransactionOwner) InTransactionBlock() bool {
+	return t.State == TxActive || t.State == TxImplicit && t.RetainedMessage
+}
