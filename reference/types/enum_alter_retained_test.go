@@ -2,14 +2,12 @@ package reference_test
 
 import (
 	"database/sql"
-	"strconv"
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 )
 
 func TestReferenceEnumAlterRetainedSafety(t *testing.T) {
-	enumAlterScenario(t, func(t *testing.T, f fixture.ControlsReferenceFixture, pg bool) {
+	enumAlterScenario(t, func(t *testing.T, f fixture.ControlsReferenceFixture, _ bool) {
 		for _, q := range []string{
 			"CREATE TYPE review_mood AS ENUM ('z','q')",
 			"CREATE TABLE review_default(id integer,m review_mood DEFAULT enum_last(NULL::review_mood))",
@@ -32,14 +30,6 @@ func TestReferenceEnumAlterRetainedSafety(t *testing.T) {
 		// Analyze real retained write handles before the enum has a new member.
 		var held []*sql.Stmt
 		for _, q := range []string{"INSERT INTO review_default(id) VALUES (10)", "INSERT INTO review_default(id) SELECT 11", "INSERT INTO review_default DEFAULT VALUES", "UPDATE review_default SET m=DEFAULT WHERE id=0", "INSERT INTO review_nested(id) VALUES (10)", "INSERT INTO review_integer_check VALUES (10)", "UPDATE review_integer_check SET id=0 WHERE id=0", "INSERT INTO review_conditional VALUES (7)", "INSERT INTO review_range(id) VALUES (10)"} {
-			if !pg && strings.Contains(q, "SET m=DEFAULT") {
-				// Existing native capability boundary, not an enum producer path.
-				boundary := enumAlterDiagnostic("0A000", "UPDATE DEFAULT is unsupported")
-				boundary.Position = strconv.Itoa(strings.Index(q, "DEFAULT") + 1)
-				enumAlterError(t, f, f.A, q, false, false, "execute", boundary)
-				enumAlterError(t, f, f.A, q, true, false, "prepare", boundary)
-				continue
-			}
 			stmt, err := f.A.PrepareContext(f.Pair.Ctx, q)
 			if err != nil {
 				t.Fatal(err)
@@ -67,9 +57,6 @@ func TestReferenceEnumAlterRetainedSafety(t *testing.T) {
 			"UPDATE review_integer_check SET id=1 WHERE id=0",
 			"UPDATE review_conditional SET id=7 WHERE id=0",
 		} {
-			if !pg && strings.Contains(q, "SET m=DEFAULT") {
-				continue
-			} // Boundary asserted before BEGIN.
 			for _, prepared := range []bool{false, true} {
 				enumAlterExec(t, f, f.A, "SAVEPOINT producer")
 				enumAlterError(t, f, f.A, q, prepared, false, "execute", want)
@@ -122,19 +109,12 @@ func TestReferenceEnumAlterRetainedSafety(t *testing.T) {
 		}
 		for _, prepared := range []bool{false, true} {
 			for _, q := range []string{"INSERT INTO review_default(id) VALUES (8)", "INSERT INTO review_default(id) SELECT 9", "INSERT INTO review_nested(id) VALUES (8)", "UPDATE review_default SET m=DEFAULT WHERE id=0", "UPDATE review_check SET id=0 WHERE id=0", "UPDATE review_conditional SET id=0 WHERE id=0"} {
-				if !pg && strings.Contains(q, "SET m=DEFAULT") {
-					continue
-				}
 				s := fixture.Exec(q, 1)
 				s.Prepared = prepared
 				fixture.RunStep(t, f.Pair.Ctx, f.A, f.Recorder, s)
 			}
 		}
-		oldDefault := "q"
-		if pg {
-			oldDefault = "pending"
-		} // Native excludes UPDATE DEFAULT.
-		fixture.RunStep(t, f.Pair.Ctx, f.A, f.Recorder, fixture.Select("SELECT m::text AS v FROM review_default WHERE id=0", []string{"v"}, []string{"TEXT"}, [][]any{{oldDefault}}))
+		fixture.RunStep(t, f.Pair.Ctx, f.A, f.Recorder, fixture.Select("SELECT m::text AS v FROM review_default WHERE id=0", []string{"v"}, []string{"TEXT"}, [][]any{{"pending"}}))
 		fixture.RunStep(t, f.Pair.Ctx, f.A, f.Recorder, fixture.Select("SELECT m::text AS v FROM review_nested ORDER BY id", []string{"v"}, []string{"TEXT"}, [][]any{{"pending"}, {"pending"}, {"pending"}}))
 		fixture.RunStep(t, f.Pair.Ctx, f.A, f.Recorder, fixture.Select("SELECT m::text AS v FROM review_default WHERE id=10 OR id=11 ORDER BY id", []string{"v"}, []string{"TEXT"}, [][]any{{"pending"}, {"pending"}}))
 		fixture.RunStep(t, f.Pair.Ctx, f.A, f.Recorder, fixture.Select("SELECT v FROM review_range", []string{"v"}, []string{"TEXT"}, [][]any{{"{z,q,pending}"}}))

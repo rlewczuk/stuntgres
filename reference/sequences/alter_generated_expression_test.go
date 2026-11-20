@@ -3,7 +3,6 @@ package reference_test
 import (
 	"database/sql"
 	"fmt"
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 )
@@ -39,13 +38,8 @@ func TestReferenceAlterGeneratedExpressionDrop(t *testing.T) {
 		run(alterGeneratedRows(`SELECT * FROM g`, []any{int64(9), int64(4)}))
 		run(fixture.Prepared(fixture.Exec(`UPDATE g SET b=66`, 1)))
 		run(alterGeneratedRows(`SELECT * FROM g`, []any{int64(9), int64(66)}))
-		if b.PG {
-			run(fixture.Exec(`UPDATE g SET b=DEFAULT`, 1))
-		} else {
-			q := `UPDATE g SET b=DEFAULT`
-			run(fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "UPDATE DEFAULT is unsupported", Position: fixture.Position(strings.Index(q, "DEFAULT") + 1)}))
-			run(alterGeneratedRows(`SELECT * FROM g`, []any{int64(9), int64(66)}))
-		}
+		run(fixture.Exec(`UPDATE g SET b=DEFAULT`, 1))
+		run(alterGeneratedRows(`SELECT * FROM g`, []any{int64(9), nil}))
 		run(fixture.Prepared(fixture.Exec(`UPDATE g SET b=NULL`, 1)))
 		run(fixture.Exec(`INSERT INTO g(a) VALUES(5)`, 1))
 		run(alterGeneratedRows(`SELECT * FROM g ORDER BY a`, []any{int64(5), nil}, []any{int64(9), nil}))
@@ -170,17 +164,10 @@ func TestReferenceAlterGeneratedExpressionPrepared(t *testing.T) {
 					}
 					check([][]any{{int64(4), int64(6)}, {int64(5), nil}, {int64(9), int64(10)}})
 					_, err := defaultWrite.ExecContext(p.Ctx, 9)
-					if b.PG {
-						if err != nil {
-							t.Fatal(err)
-						}
-						check([][]any{{int64(4), int64(6)}, {int64(5), nil}, {int64(9), nil}})
-					} else {
-						want := fixture.ControlsReferenceDiagnostic("0A000", "UPDATE DEFAULT is unsupported")
-						want.Position = fixture.Position(strings.Index(`UPDATE g SET b=DEFAULT WHERE a=$1`, "DEFAULT") + 1)
-						fixture.AssertDiagnostic(t, err, &want)
-						check([][]any{{int64(4), int64(6)}, {int64(5), nil}, {int64(9), int64(10)}})
+					if err != nil {
+						t.Fatal(err)
 					}
+					check([][]any{{int64(4), int64(6)}, {int64(5), nil}, {int64(9), nil}})
 					run(fixture.Prepared(fixture.Exec(`UPDATE g SET b=66 WHERE a=9`, 1)))
 					check([][]any{{int64(4), int64(6)}, {int64(5), nil}, {int64(9), int64(66)}})
 				}
