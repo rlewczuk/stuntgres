@@ -60,10 +60,12 @@ func bindUpdateAssignments(b *Binding, binder *Binder, assignments []parser.Upda
 			continue
 		}
 		if identity, ok := b.Relation.ColumnMeta.Identities[b.Relation.Attributes[slot]]; ok && identity.Mode == parser.IdentityAlways {
-			diagnostic := sequence.IdentityInsertError(a.Target.Text).(*sqlstate.Error)
-			diagnostic.Message = fmt.Sprintf(`column "%s" can only be updated to DEFAULT`, a.Target.Text)
-			diagnostic.Hint = ""
-			return diagnostic
+			if _, requested := a.Value.(parser.DefaultExpr); !requested {
+				diagnostic := sequence.IdentityInsertError(a.Target.Text).(*sqlstate.Error)
+				diagnostic.Message = fmt.Sprintf(`column "%s" can only be updated to DEFAULT`, a.Target.Text)
+				diagnostic.Hint = ""
+				return diagnostic
+			}
 		}
 		b.Targets = append(b.Targets, slot)
 		source := u.Assignments[i]

@@ -51,13 +51,8 @@ func TestReferenceUpdateRowBoundaries(t *testing.T) {
 			run(fixture.Exec("CREATE TABLE t(id INT,a INT DEFAULT 7,b INT)", 0))
 			run(fixture.Exec("INSERT INTO t VALUES(1,10,20)", 1))
 			q := "UPDATE t SET (a,b)=ROW(DEFAULT,a)"
-			if b.PG {
-				run(fixture.Exec(q, 1))
-				run(updateRowSnapshot([][]any{{int64(1), int64(7), int64(10)}}))
-			} else {
-				run(fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "UPDATE DEFAULT is unsupported", Position: updateRowPosition(q, "DEFAULT")}))
-				run(updateRowSnapshot([][]any{{int64(1), int64(10), int64(20)}}))
-			}
+			run(fixture.Exec(q, 1))
+			run(updateRowSnapshot([][]any{{int64(1), int64(7), int64(10)}}))
 		})
 	})
 	t.Run("generated_default", func(t *testing.T) {

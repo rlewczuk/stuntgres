@@ -133,22 +133,29 @@ func bindUpdateAssignmentSource(b *Binding, binder *Binder, a parser.UpdateAssig
 		}
 	}
 	if _, requested := a.Value.(parser.DefaultExpr); requested {
-		if slot, ok := b.Relation.Index[a.Target.Text]; ok && b.Relation.Columns[slot].Usage.Type.IsDomain() {
-			node, origin := ColumnDefault(binder.BindingCatalog(), b.Relation, slot)
-			if node == nil {
-				node = DomainNullInputExpression(b.Relation.Columns[slot].Usage)
-			}
-			if u.DefaultOrigins == nil {
-				u.DefaultOrigins = make([]DefaultOrigin, width)
-			}
-			origin.Requested = true
-			u.DefaultOrigins[index] = origin
-			return node, nil
-		}
-		if b.Relation.RelationKind == catalog.ViewRelation {
+		slot, ok := b.Relation.Index[a.Target.Text]
+		if !ok || b.Relation.RelationKind == catalog.ViewRelation && !b.Relation.Columns[slot].Usage.Type.IsDomain() {
 			return nil, nil
 		}
-		return nil, expr.ErrorAt("0A000", "UPDATE DEFAULT is unsupported", a.Value.SourcePosition())
+		node, origin := ColumnDefault(binder.BindingCatalog(), b.Relation, slot)
+		if _, identity := b.Relation.ColumnMeta.Identities[b.Relation.Attributes[slot]]; identity {
+			view := binder.BindingCatalog()
+			node = identityDefault(view.CatalogOwner(), view, b.Relation, slot)
+		}
+		if node == nil {
+			usage := b.Relation.Columns[slot].Usage
+			if usage.Type.IsDomain() {
+				node = DomainNullInputExpression(usage)
+			} else {
+				node = plan.LiteralExpr{Info: expr.Info{Usage: usage, Pos: a.Value.SourcePosition()}, Value: sqltype.Null(usage.Type)}
+			}
+		}
+		if u.DefaultOrigins == nil {
+			u.DefaultOrigins = make([]DefaultOrigin, width)
+		}
+		origin.Requested = true
+		u.DefaultOrigins[index] = origin
+		return node, nil
 	}
 	if bound != nil {
 		return bound, nil

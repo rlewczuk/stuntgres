@@ -5,7 +5,6 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
-	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/typedef"
@@ -294,13 +293,8 @@ func BindInsertDefaults(owner *catalog.Owner, b *Binding, view catalog.Read, ove
 		if b.Insert.DefaultOrigins != nil {
 			b.Insert.DefaultOrigins[i] = origin
 		}
-		if identity, ok := b.Relation.ColumnMeta.Identities[attribute]; ok {
-			b.Insert.Defaults[i] = functions.SequenceCall{
-				Info:     expr.Info{Usage: b.Relation.Columns[i].Usage, Property: expr.Properties{Volatility: expr.Volatile}},
-				Name:     "nextval",
-				Ref:      owner.Domain.Ref(view.Epoch(), identity.Sequence),
-				Identity: true,
-			}
+		if _, ok := b.Relation.ColumnMeta.Identities[attribute]; ok {
+			b.Insert.Defaults[i] = identityDefault(owner, view, b.Relation, i)
 		}
 	}
 	if override == parser.OverrideUser {

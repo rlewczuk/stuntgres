@@ -70,9 +70,9 @@ func TestReferenceMergeUpdateAssignmentBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		name, ddl, seed, set, token string
 		d                           fixture.Diagnostic
-		pgDefault                   bool
+		defaultAllowed              bool
 	}{
-		{"ordinaryDefault", "CREATE TABLE t(id INT,a INT DEFAULT 7)", "INSERT INTO t VALUES(1,10)", "a=DEFAULT", "DEFAULT", fixture.Diagnostic{Code: "0A000", Message: "UPDATE DEFAULT is unsupported"}, true},
+		{"ordinaryDefault", "CREATE TABLE t(id INT,a INT DEFAULT 7)", "INSERT INTO t VALUES(1,10)", "a=DEFAULT", "", fixture.Diagnostic{}, true},
 		{"arrayDefault", "CREATE TABLE t(id INT,a INT[])", "INSERT INTO t VALUES(1,ARRAY[10])", "a[1]=DEFAULT", "a[1]", fixture.Diagnostic{Code: "0A000", Message: "cannot set an array element to DEFAULT"}, false},
 		{"generated", "CREATE TABLE t(id INT,a INT GENERATED ALWAYS AS(id+1) STORED)", "INSERT INTO t(id) VALUES(1)", "a=7", "", fixture.Diagnostic{Code: "428C9", Message: `column "a" can only be updated to DEFAULT`, Detail: `Column "a" is a generated column.`}, false},
 		{"identity", "CREATE TABLE t(id INT GENERATED ALWAYS AS IDENTITY,a INT)", "INSERT INTO t(a) VALUES(10)", "id=7", "", fixture.Diagnostic{Code: "428C9", Message: `column "id" can only be updated to DEFAULT`, Detail: `Column "id" is an identity column defined as GENERATED ALWAYS.`}, false},
@@ -83,7 +83,7 @@ func TestReferenceMergeUpdateAssignmentBoundaries(t *testing.T) {
 				run(fixture.Exec(tc.ddl, 0))
 				run(fixture.Exec(tc.seed, 1))
 				q := "MERGE INTO t USING (VALUES(1)) s(id) ON t.id=s.id WHEN MATCHED THEN UPDATE SET " + tc.set
-				if tc.pgDefault && b.PG {
+				if tc.defaultAllowed {
 					run(fixture.Exec(q, 1))
 					run(fixture.Select("SELECT a FROM t", []string{"a"}, []string{"INT4"}, [][]any{{int64(7)}}))
 					return

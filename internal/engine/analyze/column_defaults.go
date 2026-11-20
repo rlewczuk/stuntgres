@@ -4,6 +4,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/typedef"
@@ -51,6 +52,16 @@ func ColumnDefault(view catalog.Read, d *catalog.Relation, slot int) (expr.Expr,
 		return DomainNullInputExpression(usage), DefaultOrigin{}
 	}
 	return nil, DefaultOrigin{}
+}
+
+func identityDefault(owner *catalog.Owner, view catalog.Read, d *catalog.Relation, slot int) expr.Expr {
+	identity := d.ColumnMeta.Identities[d.Attributes[slot]]
+	return functions.SequenceCall{
+		Info:     expr.Info{Usage: d.Columns[slot].Usage, Property: expr.Properties{Volatility: expr.Volatile}},
+		Name:     "nextval",
+		Ref:      owner.Domain.Ref(view.Epoch(), identity.Sequence),
+		Identity: true,
+	}
 }
 
 // DomainNullInputExpression is a NULL of target's base type coerced to target,
