@@ -58,13 +58,23 @@ refcheck:
 
 # Development ONLY: individual tests or small selected sets, never broad/package
 # checks. RUN is required; REFERENCE=1 enables real PostgreSQL, RACE=1 enables race.
-# Real mode discovers tagged test names without execution and serializes selected
-# package/container lifecycles; subtest selectors conservatively retain all packages.
+# Real mode discovers tagged test names without execution and gives each serial
+# package its own go-test parent/session; subtest selectors retain all packages.
 check:
 	$(if $(strip $(RUN)),,$(error check requires RUN selecting individual tests or a small test set))
 	go generate ./internal/parser
 	go run ./internal/sqltype/unicode16/generate -source ./internal/sqltype/unicode16/data -output ./internal/sqltype/unicode16/tables_generated.go -case-output ./internal/sqltype/unicode16/case_tables_generated.go -assigned-output ./internal/sqltype/unicode16/assigned_tables_generated.go -regex-output ./internal/sqltype/unicode16/regex_tables_generated.go
-	$(if $(filter 1,$(REFERENCE)),packages=$$(go run ./reference/cmd/checkpackages '$(RUN)') && )go test -count=1 -timeout=0 -run '$(RUN)' $(if $(filter 1,$(RACE)),-race) $(if $(filter 1,$(REFERENCE)),-p 1 -tags reference) $(if $(filter 1,$(REFERENCE)),$$packages,./...) $(if $(filter 1,$(REFERENCE)),-args -reference=true)
+ifeq ($(REFERENCE),1)
+	packages=$$(go run ./reference/cmd/checkpackages '$(RUN)') && { \
+		status=0; \
+		for package in $$packages; do \
+			go test -count=1 -timeout=0 -run '$(RUN)' $(if $(filter 1,$(RACE)),-race) -p 1 -tags reference "$$package" -args -reference=true || status=$$?; \
+		done; \
+		exit $$status; \
+	}
+else
+	go test -count=1 -timeout=0 -run '$(RUN)' $(if $(filter 1,$(RACE)),-race) ./...
+endif
 
 # Measure fresh-engine Ping/Close startup: five runs with allocation counts.
 bench:

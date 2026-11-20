@@ -224,8 +224,12 @@ connection failures to08001. Context/callback/Execute/Close errors stay ordinary
   the race detector. Targets impose no deadline (`-timeout=0`); agents use 900 s
   for `check` and 1800 s for `quickcheck`. `refcheck` is human-only.
 - `REFERENCE=1` adds the `reference` build tag and `-reference=true`, runs **both**
-  native and PostgreSQL backends, and serializes packages with `-p 1` (each package
-  owns one container). `reference/cmd/checkpackages` selects packages with
+  native and PostgreSQL backends, and runs packages serially with a separate
+  `go test -p 1` invocation per package (each owns one container). Separate parent
+  processes give each package its own Testcontainers session, so startup cannot
+  reuse the preceding package's retiring reaper. A failed package still allows
+  the remaining selected packages to run, and the command fails if any fail.
+  `reference/cmd/checkpackages` selects packages with
   matching top-level test names; selectors containing `/` keep every package, and
   a selector that matches nothing still starts the fixture package's oracle.
   Startup failures fail visibly; they are never skipped.
