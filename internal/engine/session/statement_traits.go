@@ -686,6 +686,9 @@ func StatementTraits(stmt parser.Statement) (t Traits) {
 		switch s.Kind {
 		case parser.KindStart:
 			t.tag = "BEGIN"
+			if s.StartKeyword {
+				t.tag = "START TRANSACTION"
+			}
 		case parser.KindCommit:
 			t.tag, t.AbortedTag = "COMMIT", "ROLLBACK"
 		case parser.KindRollback:
