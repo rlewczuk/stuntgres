@@ -43,9 +43,10 @@ func TestPolicySelectedScalarContextDoesNotLeak(t *testing.T) {
 		} {
 			t.Run(head+suffix, func(t *testing.T) {
 				statements, err := Parse(head + suffix)
-				if err == nil || statements != nil {
-					t.Fatal("policy context escaped its closing parenthesis", statements, err)
+				if err != nil || len(statements) != 2 {
+					t.Fatal("DEFAULT call lost after policy", statements, err)
 				}
+				checkDefaultCallAST(t, statements[1], "abs", 1)
 			})
 		}
 	}

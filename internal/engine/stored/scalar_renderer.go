@@ -94,6 +94,7 @@ func (r ScalarRenderer) SQL(ctx context.Context, view catalog.Read, node expr.Ex
 				!r.RoutineDefault &&
 				p.Volatility > expr.Stable &&
 				!analyze.ClosedSequenceDefault(node) &&
+				!analyze.ClosedRandomDefault(node) &&
 				!analyze.ClosedUUIDDefault(node) &&
 				!analyze.ClosedTransactionTimeDefault(node) &&
 				!analyze.ClosedPgcryptoDefault(node) &&

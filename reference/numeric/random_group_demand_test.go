@@ -82,15 +82,9 @@ func TestReferenceRandomPreflight(t *testing.T) {
 			}
 			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Select("SELECT random(CASE WHEN TRUE THEN 7 ELSE 1/0 END,7) FROM t WHERE id=1", []string{"random"}, []string{"INT4"}, [][]any{{int64(7)}}))
 			q := "CREATE TABLE defaults(v INT DEFAULT random(NULL,1))"
-			if b.PG {
-				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec(q, 0))
-				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("INSERT INTO defaults DEFAULT VALUES", 1))
-				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Select("SELECT v FROM defaults", []string{"v"}, []string{"INT4"}, [][]any{{nil}}))
-			} else {
-				if _, e := c.ExecContext(p.Ctx, q); e == nil {
-					t.Fatal("DEFAULT exclusion bypassed")
-				}
-			}
+			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec(q, 0))
+			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Exec("INSERT INTO defaults DEFAULT VALUES", 1))
+			fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Select("SELECT v FROM defaults", []string{"v"}, []string{"INT4"}, [][]any{{nil}}))
 		})
 	}
 }

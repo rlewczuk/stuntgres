@@ -3260,7 +3260,7 @@ scalar: scalar_atom { $$=$1 }
  | scalar qualified_operator quantifier '(' scalar_projection ')' %prec OPERATOR { $$=ArrayComparisonExpr{Left:$1,Right:$5,Name:$2,All:$3.text=="all",Pos:$2.Parts[0].Pos} }
  | qualified_operator scalar %prec OPERATOR { $$=OperatorExpr{Name:$1,Args:[]Expr{$2},Pos:$1.Parts[0].Pos} } ;
 /* All grouped expressions reduce through one primary before any postfix. */
-grouped_primary: '(' scalar_projection ')' { expr:=$2;if call,ok:=expr.(FunctionExpr);ok {call.directSelectedCall=false;expr=call};$$=groupedPrimary{Expr:expr,Pos:$1.pos} } ;
+grouped_primary: '(' scalar_projection ')' { $$=groupedPrimary{Expr:$2,Pos:$1.pos} } ;
 field_value: grouped_primary '.' col_label { $$=FieldExpr{Base:$1.Expr,Field:Identifier{Text:$3.text,Pos:$3.pos},Pos:$1.Expr.SourcePosition(),OpenPos:$1.Pos} }
  | grouped_primary '.' '*' { $$=FieldExpr{Base:$1.Expr,Expansion:true,Pos:$1.Expr.SourcePosition(),OpenPos:$1.Pos} }
  | PARAM '.' col_label { $$=FieldExpr{Base:ParameterExpr{Number:sqllex.(*lexer).parameter($1.text),Pos:$1.pos},Field:Identifier{Text:$3.text,Pos:$3.pos},Pos:$1.pos} }
@@ -3283,7 +3283,7 @@ scalar_atom: value %prec NAME_LIST { $$=LiteralExpr{Value:$1} }
  | column_reference array_subscripts { $$=SubscriptExpr{Base:$1,Subscripts:$2,Pos:$1.SourcePosition()} }
  | PARAM array_subscripts { $$=SubscriptExpr{Base:ParameterExpr{Number:sqllex.(*lexer).parameter($1.text),Pos:$1.pos},Subscripts:$2,Pos:$1.pos} }
  | string_function { $$=$1 }
- | function { call:=$1.(FunctionExpr);call.directSelectedCall=true;$$=call }
+ | function { $$=$1 }
  | MERGE_ACTION '(' ')' { $$=MergeActionExpr{Pos:$1.pos} }
  | CURRENT_CATALOG { $$=IdentityExpr{Name:$1.text,Pos:$1.pos} }
  | CURRENT_ROLE { $$=IdentityExpr{Name:$1.text,Pos:$1.pos} }
@@ -3505,10 +3505,8 @@ operand: scalar %prec NAME_LIST { $$=$1 } ;
 comparison_operator: '=' | '<' | '>' | LESS_EQUAL | GREATER_EQUAL | NOT_EQUAL ;
 qualified_operator: QUALIFIED_OPERATOR '(' name '.' operator_symbol ')' { $$=ObjectName{Parts:[]Identifier{{Text:$3.text,Pos:$1.pos},{Text:$5.text,Pos:$5.pos}}} } ;
 operator_symbol: '+' | '-' | '*' | '/' | '%' | '^' | SYMBOLIC_OPERATOR | comparison_operator ;
-/* Actual CREATE DEFAULT retains its existing direct selected-call boundary.
- * BETWEEN's lower b_expr is not a DEFAULT consumer. Nested ordinary scalar
- * providers and grouped expressions keep their existing consumer policies. */
-create_default_target: operand %prec NAME_LIST { if call,ok:=$1.(FunctionExpr);ok && call.directSelectedCall {sqllex.(*lexer).failAt("0A000","functions are unsupported",call.Pos.Offset);return 1};$$=$1 }
+/* DEFAULT preserves ordinary scalar syntax; binders own consumer admission. */
+create_default_target: operand %prec NAME_LIST { $$=$1 }
  | operand comparison_operator operand { $$=OperatorExpr{Name:ObjectName{Parts:[]Identifier{{Text:$2.text,Pos:$2.pos}}},Args:[]Expr{$1,$3},Pos:$2.pos} }
  | create_default_target IS DISTINCT FROM create_default_target %prec IS { $$=PredicateExpr{Kind:IsDistinct,Left:$1,Right:$5,Pos:$2.pos} }
  | create_default_target IS NOT DISTINCT FROM create_default_target %prec IS { $$=PredicateExpr{Kind:IsNotDistinct,Left:$1,Right:$6,Pos:$2.pos} } ;

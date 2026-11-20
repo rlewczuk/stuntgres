@@ -99,9 +99,15 @@ func TestMathTrigBoundaries(t *testing.T) {
 	}
 	for _, query := range []string{
 		"CREATE TABLE t(n DOUBLE PRECISION DEFAULT asind(1))",
+		"CREATE TABLE t(n DOUBLE PRECISION DEFAULT sind(30))",
+	} {
+		if statements, err := Parse(query); err != nil || len(statements) != 1 {
+			t.Fatal("lost DEFAULT call syntax", query, statements, err)
+		}
+	}
+	for _, query := range []string{
 		"SELECT atan2d(1,)", "SELECT asind(1) garbage garbage",
 		"INSERT INTO t VALUES(1); SELECT atan2d(1,)",
-		"CREATE TABLE t(n DOUBLE PRECISION DEFAULT sind(30))",
 		"SELECT sind(30,)", "SELECT sind(30) garbage garbage",
 		"INSERT INTO t VALUES(1); SELECT sind(30,)",
 	} {

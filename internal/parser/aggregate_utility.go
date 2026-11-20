@@ -261,7 +261,7 @@ func aggregateUtilitySyntaxProvenance(node reflect.Type, field string) bool {
 		return field == "Parenthesized" // Operand grouping is already in Set.
 	case reflect.TypeFor[FunctionExpr]():
 		switch field {
-		case "directSelectedCall", "ResolutionOnly", "CompositeCandidate",
+		case "ResolutionOnly", "CompositeCandidate",
 			"StoredSQLRoutine", "StoredProviderRoutine", "StoredProviderSymbol",
 			"All": // Explicit ALL is the default, not agg_distinct.
 			return true

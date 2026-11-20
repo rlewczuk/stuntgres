@@ -41,7 +41,7 @@ func TestReferenceTransactionalRoutinesDependencies(t *testing.T) {
 			if b.PG {
 				routineExec(t, p, b, c, q)
 			} else {
-				d = fixture.ControlsReferenceDiagnostic("0A000", "functions are unsupported")
+				d = fixture.ControlsReferenceDiagnostic("0A000", "unsupported volatile DEFAULT expression")
 				d.Position = "55"
 				fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.ErrorDiagnostic(q, d))
 				transactionalRoutineCount(t, p, b, c, "SELECT count(*) AS v FROM pg_class WHERE relnamespace='public'::regnamespace AND relname='routine_unit_unclosed'", 0)

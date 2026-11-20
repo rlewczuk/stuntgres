@@ -34,9 +34,10 @@ func TestCheckSelectedScalarContextDoesNotLeak(t *testing.T) {
 		t.Run(suffix, func(t *testing.T) {
 			t.Parallel()
 			statements, err := Parse(query)
-			if err == nil || statements != nil {
-				t.Fatal("CHECK context escaped its closing parenthesis", statements, err)
+			if err != nil || len(statements) != 2 {
+				t.Fatal("DEFAULT call lost after CHECK", statements, err)
 			}
+			checkDefaultCallAST(t, statements[1], "abs", 1)
 		})
 	}
 	// Selected calls share operands independently of CHECK lexer state.
@@ -78,24 +79,32 @@ func TestCheckSelectedScalarContextDoesNotLeak(t *testing.T) {
 		"CREATE TABLE t(a INT CHECK(abs(a)=1) NO INHERIT CHECK(abs(a)=2) DEFAULT abs(1))",
 	} {
 		statements, err := Parse(query)
-		if err == nil || statements != nil {
-			t.Fatal("quoted name or trailing DEFAULT activated CHECK context", query, statements, err)
+		if err != nil || len(statements) != 1 {
+			t.Fatal("DEFAULT call lost beside CHECK syntax", query, statements, err)
 		}
+		checkDefaultCallAST(t, statements[0], "abs", 1)
 	}
 }
 
-func TestStringCoreDefaultSelectedFunctionBoundary(t *testing.T) {
+func TestDefaultSelectedFunctionAST(t *testing.T) {
 	for _, name := range []string{
 		"pg_table_is_visible", "pg_type_is_visible", "pg_collation_is_visible", "pg_conversion_is_visible", "pg_ts_config_is_visible", "pg_ts_dict_is_visible", "pg_ts_parser_is_visible", "pg_ts_template_is_visible", "pg_statistics_obj_is_visible",
-		"abs", "num_nulls",
+		"abs", "num_nulls", "random",
 	} {
 		for _, prefix := range []string{"", "pg_catalog."} {
-			query := "CREATE TABLE default_boundary(id BOOL DEFAULT " + prefix + name + "(23))"
-			keywordDiagnostic(t, query, "0A000", "functions are unsupported", "47")
+			for _, grouped := range []bool{false, true} {
+				call := prefix + name + "(23)"
+				if grouped {
+					call = "(" + call + ")"
+				}
+				statements, err := Parse("CREATE TABLE default_syntax(id BOOL DEFAULT " + call + ")")
+				if err != nil || len(statements) != 1 {
+					t.Fatal(call, statements, err)
+				}
+				checkDefaultCallAST(t, statements[0], name, 1)
+			}
 		}
 	}
-	// String calls have their own admitted scalar productions. The legacy
-	// selected-function rejection must not capture their DEFAULT route.
 	for _, query := range []string{
 		"CREATE TABLE t(v TEXT DEFAULT btrim(' x '))",
 		"CREATE TABLE t(v TEXT DEFAULT normalize('é',NFC))",
@@ -106,6 +115,22 @@ func TestStringCoreDefaultSelectedFunctionBoundary(t *testing.T) {
 			t.Fatal(query, statements, err)
 		}
 	}
+}
+
+func checkDefaultCallAST(t *testing.T, statement Statement, name string, argc int) {
+	t.Helper()
+	column := statement.(*CreateTable).Elements[0].Column
+	for _, constraint := range column.Constraints {
+		if constraint.Default == nil {
+			continue
+		}
+		call, ok := constraint.Default.(FunctionExpr)
+		if !ok || call.Name.Parts[len(call.Name.Parts)-1].Text != name || len(call.Args) != argc || call.Pos.Character == 0 {
+			t.Fatal("lost DEFAULT call syntax", constraint.Default)
+		}
+		return
+	}
+	t.Fatal("lost DEFAULT constraint", column)
 }
 
 func TestCheckASTIdentityAndModifiers(t *testing.T) {

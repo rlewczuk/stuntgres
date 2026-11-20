@@ -441,7 +441,7 @@ func TestSecurityLabelModifierSyntaxProvenance(t *testing.T) {
 	// regressions above. None of this metadata authorizes utility execution.
 	for _, pair := range [][2]any{
 		{FunctionExpr{}, FunctionExpr{
-			directSelectedCall: true, ResolutionOnly: true, CompositeCandidate: true,
+			ResolutionOnly: true, CompositeCandidate: true,
 			StoredSQLRoutine: true, StoredProviderRoutine: true, StoredProviderSymbol: "native",
 			All: true,
 		}},

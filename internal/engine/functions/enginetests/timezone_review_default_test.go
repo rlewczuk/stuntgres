@@ -65,7 +65,7 @@ func TestTimezoneReviewDefaultDependencyRejection(t *testing.T) {
 			t.Fatalf("accepted forbidden properties %+v", properties)
 		}
 	}
-	for _, expression := range []string{"id", "$1", "random()", "nextval('s')"} {
+	for _, expression := range []string{"id", "$1", "nextval('s')"} {
 		binder := enginetest.ExpressionBinder(t, ctx, e, sqltype.InputEnvironment{}, nil)
 		typ, ok := e.CatalogRead().LookupType(sqltype.Int4)
 		if !ok {
@@ -75,6 +75,15 @@ func TestTimezoneReviewDefaultDependencyRejection(t *testing.T) {
 		if _, err := binder.BindDefault(castTarget(t, "SELECT "+expression+" FROM t"), column); err == nil {
 			t.Fatalf("accepted unsupported default %s", expression)
 		}
+	}
+	binder := enginetest.ExpressionBinder(t, ctx, e, sqltype.InputEnvironment{}, nil)
+	typ, _ := e.CatalogRead().LookupType(sqltype.Int4)
+	node, err := binder.BindDefault(castTarget(t, "SELECT random() FROM t"), catalog.Column{Name: "v", Usage: typ.Usage()})
+	if err != nil {
+		t.Fatal("random default lost its runtime recipe", err)
+	}
+	if properties := node.Properties(); properties.Volatility != expr.Volatile || properties.RowDependent || properties.ParameterDependent || properties.StageDependent {
+		t.Fatal("random default lost its closed volatile properties", properties)
 	}
 }
 

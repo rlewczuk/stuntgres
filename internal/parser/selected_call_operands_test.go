@@ -197,9 +197,13 @@ func TestSelectedCallOperandsGrammar(t *testing.T) {
 			t.Fatal("lost selected RETURNING expressions", returning)
 		}
 	}
-	// This cutover does not extend positional arguments to arbitrary Boolean
-	// expressions or promote DEFAULT to executable selected-provider authority.
-	for _, source := range []string{"SELECT abs(TRUE AND FALSE)", "SELECT abs(1=1)", "CREATE TABLE t(v int DEFAULT abs(1))", "SELECT random()[1]"} {
+	statements, err := Parse("CREATE TABLE t(v int DEFAULT abs(1))")
+	if err != nil || len(statements) != 1 {
+		t.Fatal("lost DEFAULT call syntax", statements, err)
+	}
+	checkDefaultCallAST(t, statements[0], "abs", 1)
+	// Positional arguments still exclude arbitrary Boolean expressions.
+	for _, source := range []string{"SELECT abs(TRUE AND FALSE)", "SELECT abs(1=1)", "SELECT random()[1]"} {
 		if statements, err := Parse(source); err == nil || len(statements) != 0 {
 			t.Fatal("unrelated consumer boundary widened", source, statements, err)
 		}

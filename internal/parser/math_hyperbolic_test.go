@@ -13,6 +13,7 @@ func TestMathHyperbolicAdmission(t *testing.T) {
 		"INSERT INTO t SELECT id,acosh(d) FROM source ORDER BY id",
 		"UPDATE t SET d=asinh(d)",
 		"CREATE VIEW v AS SELECT sinh(d),cosh(d),tanh(d),asinh(d),acosh(d),atanh(d) FROM t",
+		"CREATE TABLE t(d DOUBLE PRECISION DEFAULT cosh(0))",
 	} {
 		statements, err := Parse(query)
 		if err != nil || len(statements) != 1 {
@@ -50,7 +51,6 @@ func TestMathHyperbolicBoundaries(t *testing.T) {
 		t.Fatal("selected INSERT cell lost call", call)
 	}
 	for _, query := range []string{
-		"CREATE TABLE t(d DOUBLE PRECISION DEFAULT cosh(0))",
 		"SELECT asinh(1,)",
 		"SELECT acosh(1) garbage garbage",
 		"INSERT INTO t VALUES(1); SELECT atanh(1,)",

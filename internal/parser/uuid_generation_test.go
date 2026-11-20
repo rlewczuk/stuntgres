@@ -32,7 +32,9 @@ func TestUUIDGenerationCallAdmission(t *testing.T) {
 			t.Fatal("function spelling ceased being column identifier", name, statements)
 		}
 	}
-	if _, err := Parse("CREATE TABLE u(v float8 DEFAULT random())"); err == nil {
-		t.Fatal("UUID admission widened unrelated volatile defaults")
+	statements, err = Parse("CREATE TABLE u(v float8 DEFAULT random())")
+	if err != nil || len(statements) != 1 {
+		t.Fatal("lost DEFAULT call syntax", statements, err)
 	}
+	checkDefaultCallAST(t, statements[0], "random", 0)
 }

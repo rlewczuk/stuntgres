@@ -104,14 +104,13 @@ func TestReferenceSelectedCallOperandsBoundaries(t *testing.T) {
 		for i, tc := range []struct {
 			expression, typ, function string
 			want                      any
-			direct                    bool
 		}{
-			{"abs(-2)", "integer", "abs", int64(2), true},
-			{"(abs(-2))", "integer", "abs", int64(2), false},
-			{"abs(-2)::text", "text", "abs", "2", false},
-			{"1+abs(-1)", "integer", "abs", int64(2), false},
-			{"CAST(abs(-2) AS text)", "text", "abs", "2", false},
-			{"(trunc(1.9))", "numeric", "trunc", "1", false},
+			{"abs(-2)", "integer", "abs", int64(2)},
+			{"(abs(-2))", "integer", "abs", int64(2)},
+			{"abs(-2)::text", "text", "abs", "2"},
+			{"1+abs(-1)", "integer", "abs", int64(2)},
+			{"CAST(abs(-2) AS text)", "text", "abs", "2"},
+			{"(trunc(1.9))", "numeric", "trunc", "1"},
 		} {
 			for _, prepared := range []bool{false, true} {
 				name := fmt.Sprintf("selected_default_%d_%v", i, prepared)
@@ -134,9 +133,6 @@ func TestReferenceSelectedCallOperandsBoundaries(t *testing.T) {
 					s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "functions are unsupported", Position: selectedCallPosition(q, tc.function)})
 					s.Prepared = prepared
 					s.ErrorStage = "execute"
-					if prepared && tc.direct {
-						s.ErrorStage = "prepare"
-					}
 					selectedCallRun(t, p, b, c, s)
 					selectedCallRun(t, p, b, c, fixture.Select("SELECT count(*) FROM pg_class WHERE relname=$1 AND relnamespace='public'::regnamespace", []string{"count"}, []string{"INT8"}, [][]any{{int64(0)}}, name))
 				}

@@ -33515,12 +33515,7 @@ sqldefault:
 	case 2322:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			expr := sqlDollar[2].expr
-			if call, ok := expr.(FunctionExpr); ok {
-				call.directSelectedCall = false
-				expr = call
-			}
-			sqlVAL.groupedPrimary = groupedPrimary{Expr: expr, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.groupedPrimary = groupedPrimary{Expr: sqlDollar[2].expr, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2323:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -33639,9 +33634,7 @@ sqldefault:
 	case 2345:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			call := sqlDollar[1].expr.(FunctionExpr)
-			call.directSelectedCall = true
-			sqlVAL.expr = call
+			sqlVAL.expr = sqlDollar[1].expr
 		}
 	case 2346:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
@@ -34976,10 +34969,6 @@ sqldefault:
 	case 2606:
 		sqlDollar = sqlS[sqlpt-1 : sqlpt+1]
 		{
-			if call, ok := sqlDollar[1].expr.(FunctionExpr); ok && call.directSelectedCall {
-				sqllex.(*lexer).failAt("0A000", "functions are unsupported", call.Pos.Offset)
-				return 1
-			}
 			sqlVAL.expr = sqlDollar[1].expr
 		}
 	case 2607:

@@ -17,8 +17,8 @@ func TestMathConstantsSignatures(t *testing.T) {
 	}
 	for _, query := range []string{"CREATE TABLE t(d DOUBLE PRECISION DEFAULT pi())", "CREATE TABLE t(d DOUBLE PRECISION DEFAULT gamma(1))"} {
 		statements, err := Parse(query)
-		if err == nil || len(statements) != 0 {
-			t.Fatal("widened default boundary", query, statements, err)
+		if err != nil || len(statements) != 1 {
+			t.Fatal("lost DEFAULT call syntax", query, statements, err)
 		}
 	}
 }

@@ -294,9 +294,9 @@ func TestRenderReplayFaults(t *testing.T) {
 			t.Errorf("%s: fault %v", c.name, fault)
 		}
 	}
-	// random() replays only in relation-owned expressions.
+	// random() retains signature validation without requiring a relation owner.
 	random := Random{Info: expr.Info{Usage: d[sqltype.Float8].Usage()}, Name: "random"}
-	if spec := renderOf(t, random); replayFault(spec) != nil || !spec.Replay.RelationOnly {
+	if spec := renderOf(t, random); replayFault(spec) != nil || spec.Replay.RelationOnly {
 		t.Errorf("random: %+v", spec.Replay)
 	}
 	// pg_sleep carries its clock type for the catalog check.

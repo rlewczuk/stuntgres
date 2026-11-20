@@ -212,11 +212,7 @@ func TestReferenceVisibilityInquiryBoundaries(t *testing.T) {
 							s := fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "functions are unsupported", Position: strconv.Itoa(strings.Index(q, "pg_type_is_visible") + 1)})
 							s.SelectRows = true
 							s.Prepared = prepared
-							if prepared {
-								s.ErrorStage = "prepare"
-							} else {
-								s.ErrorStage = "execute"
-							}
+							s.ErrorStage = "execute"
 							run(s)
 						}
 					}

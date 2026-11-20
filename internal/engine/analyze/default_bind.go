@@ -28,7 +28,7 @@ func (b *Binder) BindDefault(raw parser.Expr, column catalog.Column) (expr.Expr,
 	}
 	if node.Properties().Volatility > expr.Stable &&
 		!ClosedSequenceDefault(node) &&
-		!closedRandomDefault(node) &&
+		!ClosedRandomDefault(node) &&
 		!ClosedUUIDDefault(node) &&
 		!ClosedTransactionTimeDefault(node) &&
 		!ClosedPgcryptoDefault(node) &&
@@ -73,9 +73,9 @@ func (b *Binder) BindDefault(raw parser.Expr, column catalog.Column) (expr.Expr,
 	return StorageDestination(node, column.Usage, parser.Position{})
 }
 
-// Random defaults retain their volatile recipe, including ordinary fixed
-// nextval arguments. Other volatile families keep their own admission rules.
-func closedRandomDefault(node expr.Expr) bool {
+// ClosedRandomDefault admits random recipes, including ordinary fixed nextval
+// arguments. Other volatile families keep their own admission rules.
+func ClosedRandomDefault(node expr.Expr) bool {
 	if node == nil {
 		return true
 	}
@@ -89,7 +89,7 @@ func closedRandomDefault(node expr.Expr) bool {
 			return false
 		}
 		for _, arg := range n.Args {
-			if !closedRandomDefault(arg) && !ClosedSequenceDefault(arg) {
+			if !ClosedRandomDefault(arg) && !ClosedSequenceDefault(arg) {
 				return false
 			}
 		}
@@ -99,15 +99,12 @@ func closedRandomDefault(node expr.Expr) bool {
 		plan.ArithmeticExpr, plan.BitwiseExpr, plan.LikeExpr, plan.NullTestExpr,
 		plan.TruthTestExpr, plan.LogicalExpr, plan.DistinctExpr,
 		plan.ConditionalExpr, plan.CaseExpr, plan.ScalarArrayComparisonExpr:
-	case expr.ConditionalClosure:
-		return n.ClosedDefault(closedRandomDefault)
-	case expr.ClosureTransparent:
 	default:
 		return p.Volatility <= expr.Stable
 	}
 	valid := true
 	plan.ExpressionChildren(node, func(child expr.Expr) {
-		valid = valid && closedRandomDefault(child)
+		valid = valid && ClosedRandomDefault(child)
 	})
 	return valid
 }

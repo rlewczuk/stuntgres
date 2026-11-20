@@ -257,7 +257,7 @@ var _ expr.Renderable = Random{}
 // Render implements expr.Renderable.
 func (e Random) Render() (expr.Rendering, error) {
 	spec := callRendering("Random "+e.Name, e.Args, e.Name, e.Args)
-	spec.Replay.RelationOnly = true
+	spec.Replay.RelationOnly = e.Name != "random"
 	spec.Replay.Validate = e.replayFault
 	return spec, nil
 }
