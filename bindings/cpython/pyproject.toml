@@ -3,3 +3,8 @@ name = "stuntgres"
 version = "0.1.0"
 description = "PEP 249 driver for the embedded stuntgres engine"
 requires-python = ">=3.10"
+
+[build-system]
+requires = []
+build-backend = "build_wheel"
+backend-path = ["tools"]
