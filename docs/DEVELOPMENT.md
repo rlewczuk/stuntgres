@@ -48,10 +48,30 @@ The standalone `libspq` targets need Linux, cgo and a C11 compiler;
 `quickcheck`; the ordinary Go client tests are. Artifacts stay under the
 git-ignored `build/libspq/` directory.
 
-Timings on the shared development machine inflate two to three times while other
-sessions run suites. Check `uptime` and compare allocation counts before
-attributing a timing change to code; report measurements, never assert timings
-in tests.
+Full Go suites on one shared host need a single verification admission slot across
+worktrees. Acquire it before starting the external deadline; waiting for another
+suite is not test execution. The lock belongs to the shared Git directory, not a
+worktree or the integration lifecycle lock:
+
+```sh
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+flock "$common/verification.lock" \
+  timeout -k 10s 1800s systemd-run --user --scope \
+  -p MemoryMax=48G -p MemorySwapMax=0 make quickcheck
+```
+
+Use the same lock for other full Go verification runs, with their required
+deadlines. Release it when the command returns; never remove the lock file, which
+could give waiting callers different lock inodes. Admission only coordinates
+participating callers; do not stop other sessions' processes or containers.
+
+Leave Go's host-aware concurrency defaults intact unless an actual CPU allocation
+requires a limit. Exporting `GOMAXPROCS` for a whole command also limits `go test`'s
+default package concurrency (`-p`), not just each test binary, and can serialize
+the suite's long package tail. Use the memory scope to bound memory rather than
+an arbitrary CPU cap. Timings still depend on unrelated host load: check `uptime`
+and compare allocation counts before attributing a timing change to code; report
+measurements, never assert timings in tests.
 
 ## Generated code and data
 
