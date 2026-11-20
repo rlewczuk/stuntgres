@@ -92,6 +92,14 @@ func TestReferenceServerTransactionBlockGates(t *testing.T) {
 					serverWantReady(t, frames, 'I')
 				})
 			}
+			t.Run("nested_lock", func(t *testing.T) {
+				w := serverAuthenticated(t, f.DSNFor(b))
+				clientEncodingCommand(t, w, "CREATE TEMP TABLE declare_nested_lock (id integer)", "CREATE TABLE")
+				frames := declareExecutingSync(t, w, "DO $$BEGIN LOCK TABLE declare_nested_lock IN ACCESS SHARE MODE; END$$")
+				serverWantCode(t, frames, "")
+				serverWantCompletions(t, frames, "DO")
+				serverWantReady(t, frames, 'I')
+			})
 			t.Run("constraint_mode_lifetime", func(t *testing.T) {
 				w := serverAuthenticated(t, f.DSNFor(b))
 				clientEncodingCommand(t, w, "CREATE TEMP TABLE declare_parent (id integer PRIMARY KEY)", "CREATE TABLE")

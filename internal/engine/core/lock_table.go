@@ -18,7 +18,7 @@ import (
 
 func (s *StatementScope) acquireExplicitLocks(stmt *parser.LockTable) error {
 	s.Owner.Mu.Lock()
-	active := s.Owner.InTransactionBlock()
+	active := s.Owner.InTransactionBlock() || s.invocation.depth != 0
 	s.Owner.Mu.Unlock()
 	if !active {
 		return sqlstate.New("25P01", "LOCK TABLE can only be used in transaction blocks")
