@@ -11,7 +11,7 @@ import java.util.TimeZone;
 /**
  * The conversions behind ResultSet.getDate, getTime and getTimestamp, with and without a
  * Calendar (design section 7.5). The value is the column text and is never null. A
- * Calendar argument only gives its time zone; it is not changed.
+ * Calendar is copied for short dates; other conversions use its zone without changing it.
  */
 public final class DateTimeGetters {
     private static final long DAY = 86400000L;
