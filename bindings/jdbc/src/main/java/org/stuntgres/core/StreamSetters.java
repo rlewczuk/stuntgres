@@ -1,6 +1,5 @@
 package org.stuntgres.core;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -52,6 +51,7 @@ public final class StreamSetters {
      *
      * @param stream the stream, or null
      * @param length the number of characters to read at most
+     * @param context the conversion context
      * @return a varchar with the characters read as US-ASCII; SQL NULL for null
      * @throws SQLException with SQLState 22023 for a negative length
      */
@@ -68,6 +68,7 @@ public final class StreamSetters {
      *
      * @param stream the stream, or null
      * @param length the number of characters to read at most
+     * @param context the conversion context
      * @return a varchar with the characters read as UTF-8; SQL NULL for null
      * @throws SQLException with SQLState 22023 for a negative length
      */
@@ -141,25 +142,16 @@ public final class StreamSetters {
         if (length < -1 || length > Integer.MAX_VALUE) {
             throw badLength(length);
         }
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
         try {
-            long left = length < 0 ? Long.MAX_VALUE : length;
-            while (left > 0) {
-                int n = stream.read(buffer, 0, (int) Math.min(buffer.length, left));
-                if (n < 0) {
-                    break;
-                }
-                bytes.write(buffer, 0, n);
-                left -= n;
-            }
-            if (length >= 0 && left > 0) {
+            byte[] bytes = length == -1 ? stream.readAllBytes()
+                    : stream.readNBytes((int) length);
+            if (length >= 0 && bytes.length != length) {
                 throw badLength(length);
             }
+            return BasicSetters.setBytes(bytes);
         } catch (IOException e) {
             throw new PSQLException("The stream of a parameter cannot be read.",
                     PSQLState.UNEXPECTED_ERROR, e);
         }
-        return BasicSetters.setBytes(bytes.toByteArray());
     }
 }
