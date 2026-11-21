@@ -104,7 +104,8 @@ public class PGInterval extends PGobject {
                 parts[3] = sign * Integer.parseInt(token.substring(sign < 0 ? 1 : 0, colon));
                 parts[4] = sign * Integer.parseInt(token.substring(colon + 1, colon + 3));
                 int second = token.indexOf(':', colon + 1);
-                seconds = second < 0 ? seconds : sign * Double.parseDouble(token.substring(second + 1));
+                seconds = second < 0 ? seconds
+                        : sign * Double.parseDouble(token.substring(second + 1));
                 number = null;
             } else if (token.startsWith("sec")) {
                 seconds = number == null ? 0 : Double.parseDouble(number);
@@ -423,6 +424,12 @@ public class PGInterval extends PGobject {
                 factor * minutes, factor * getSeconds());
     }
 
+    /**
+     * Compares the seven fields and SQL NULL state, ignoring the type name.
+     *
+     * @param obj the object to compare
+     * @return true for equal fields or two SQL NULL intervals
+     */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGInterval)) {
@@ -437,6 +444,11 @@ public class PGInterval extends PGobject {
                 && other.wholeSeconds == wholeSeconds && other.microSeconds == microSeconds;
     }
 
+    /**
+     * Returns a hash of the seven fields, or zero for SQL NULL.
+     *
+     * @return the field hash, or zero for SQL NULL
+     */
     @Override
     public int hashCode() {
         if (isNull) {
@@ -449,6 +461,12 @@ public class PGInterval extends PGobject {
         return hash * 31;
     }
 
+    /**
+     * Copies this interval with independent primitive fields and SQL NULL state.
+     *
+     * @return a distinct copy with the same type, fields and SQL NULL state
+     * @throws CloneNotSupportedException if cloning is unsupported
+     */
     @Override
     public Object clone() throws CloneNotSupportedException {
         return super.clone();
