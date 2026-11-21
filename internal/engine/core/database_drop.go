@@ -158,11 +158,16 @@ func (e *Engine) DropDatabase(scope *StatementScope, statement *parser.DropDatab
 	for _, ticket := range tickets {
 		e.Locks.End(ticket)
 	}
+	// Fence transaction publication until the entire victim cohort is marked.
+	// Otherwise an early victim can release a lock and let a still-live blocked
+	// peer commit before its termination is requested.
+	e.Mu.Lock()
 	for _, owner := range owners {
 		owner.Mu.Lock()
 		owner.TerminateLocked()
 		owner.Mu.Unlock()
 	}
+	e.Mu.Unlock()
 	for _, owner := range owners {
 		if err := owner.WaitEnd(ctx); err != nil {
 			return Result{}, err

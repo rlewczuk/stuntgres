@@ -126,6 +126,12 @@ revalidates the cohort. It never acquires peer admission or waits for completion
 while holding those locks. Cluster `Admission.Mu` protects reservation/count state
 only and is released before startup, cleanup or other lock domains.
 
+Database retirement marks its complete captured victim cohort terminal under
+`Engine.Mu`, taking one `Session.Mu` at a time, before releasing the publication
+fence. Releasing one victim's locks cannot let another captured victim publish a
+transaction before its termination is marked. Completion joins remain outside
+both locks.
+
 Workload policies and cooperative-pause requests attach inertly to contexts.
 Known-unlocked runtime owners activate the current invocation's local child after
 capture, never the retained operation or definition. Callback readmission still
