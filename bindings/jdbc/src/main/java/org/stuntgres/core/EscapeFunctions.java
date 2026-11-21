@@ -13,6 +13,11 @@ import org.stuntgres.util.PSQLState;
  */
 final class EscapeFunctions {
     private static final String UNIT_PREFIX = "SQL_TSI_";
+    private static final String[] ARITIES = {"no arguments", "exactly one argument",
+        "exactly two arguments", "exactly three arguments", "exactly four arguments"};
+    private static final String[] INTERVAL_UNITS = {"day", "second", "hour", "minute",
+        "month", "week", "year"};
+    private static final String[] DATE_PART_UNITS = {"day", "second", "hour", "minute"};
 
     private EscapeFunctions() {
     }
@@ -83,12 +88,12 @@ final class EscapeFunctions {
             case "timestampadd":
                 check(key, args, 3);
                 out.append('(');
-                interval(out, args.get(0).toString(), args.get(1).toString());
+                interval(out, args.get(0), args.get(1));
                 out.append('+').append(args.get(2)).append(')');
                 return true;
             case "timestampdiff":
                 check(key, args, 3);
-                out.append("extract( ").append(datePart(args.get(0).toString())).append(" from (")
+                out.append("extract( ").append(datePart(args.get(0))).append(" from (")
                         .append(args.get(2)).append('-').append(args.get(1)).append("))");
                 return true;
             default:
@@ -114,9 +119,7 @@ final class EscapeFunctions {
     private static void check(String name, List<? extends CharSequence> args, int count)
             throws SQLException {
         if (args.size() != count) {
-            String[] words = {"no arguments", "exactly one argument", "exactly two arguments",
-                "exactly three arguments", "exactly four arguments"};
-            throw arity(name, words[count]);
+            throw arity(name, ARITIES[count]);
         }
     }
 
@@ -131,10 +134,11 @@ final class EscapeFunctions {
             out.append("position(").append(args.get(0)).append(" in ").append(args.get(1))
                     .append(')');
         } else if (args.size() == 3) {
-            String position = "position(" + args.get(0) + " in substring(" + args.get(1)
-                    + " from " + args.get(2) + "))";
-            out.append('(').append(args.get(2)).append("*sign(").append(position).append(")+")
-                    .append(position).append(')');
+            out.append('(').append(args.get(2)).append("*sign(position(")
+                    .append(args.get(0)).append(" in substring(").append(args.get(1))
+                    .append(" from ").append(args.get(2)).append(")))+position(")
+                    .append(args.get(0)).append(" in substring(").append(args.get(1))
+                    .append(" from ").append(args.get(2)).append(")))");
         } else {
             throw arity("locate", "two or three arguments");
         }
@@ -142,23 +146,36 @@ final class EscapeFunctions {
     }
 
     /** Tells whether {@code unit} is SQL_TSI_ followed by {@code suffix}, in any case. */
-    private static boolean isUnit(String unit, String suffix) {
+    private static boolean isUnit(CharSequence unit, String suffix) {
         return unit.length() == UNIT_PREFIX.length() + suffix.length()
-                && unit.regionMatches(true, UNIT_PREFIX.length(), suffix, 0, suffix.length());
+                && matches(unit, UNIT_PREFIX.length(), suffix);
     }
 
-    private static PSQLException badUnit(String unit, String function, PSQLState state) {
+    private static boolean matches(CharSequence unit, int offset, String text) {
+        if (unit.length() - offset < text.length()) return false;
+        for (int i = 0; i < text.length(); i++) {
+            char a = unit.charAt(offset + i), b = text.charAt(i);
+            if (a == b) continue;
+            a = Character.toUpperCase(a);
+            b = Character.toUpperCase(b);
+            if (a != b && Character.toLowerCase(a) != Character.toLowerCase(b)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static PSQLException badUnit(CharSequence unit, String function, PSQLState state) {
         return new PSQLException("The interval unit " + unit
                 + " is not supported by the function escape " + function + ".", state);
     }
 
-    private static void interval(StringBuilder out, String unit, String value)
+    private static void interval(StringBuilder out, CharSequence unit, CharSequence value)
             throws SQLException {
-        if (!unit.regionMatches(true, 0, UNIT_PREFIX, 0, UNIT_PREFIX.length())) {
+        if (!matches(unit, 0, UNIT_PREFIX)) {
             throw badUnit(unit, "timestampadd", PSQLState.SYNTAX_ERROR);
         }
-        for (String name : new String[] {"day", "second", "hour", "minute", "month", "week",
-            "year"}) {
+        for (String name : INTERVAL_UNITS) {
             if (isUnit(unit, name)) {
                 out.append("CAST(").append(value).append("||' ").append(name)
                         .append("' as interval)");
@@ -172,9 +189,9 @@ final class EscapeFunctions {
         throw badUnit(unit, "timestampadd", PSQLState.NOT_IMPLEMENTED);
     }
 
-    private static String datePart(String unit) throws SQLException {
-        if (unit.regionMatches(true, 0, UNIT_PREFIX, 0, UNIT_PREFIX.length())) {
-            for (String name : new String[] {"day", "second", "hour", "minute"}) {
+    private static String datePart(CharSequence unit) throws SQLException {
+        if (matches(unit, 0, UNIT_PREFIX)) {
+            for (String name : DATE_PART_UNITS) {
                 if (isUnit(unit, name)) {
                     return name;
                 }
