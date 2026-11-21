@@ -2,13 +2,11 @@ package org.stuntgres.util;
 
 import java.sql.SQLException;
 
-/**
- * The exception the driver raises. This is the first form of the class: it carries a
- * message and a SQLState. The part of JDBC-DESIGN-CORE that maps server errors replaces
- * this file with the complete class (server error fields).
- */
+/** A driver exception with an optional immutable server diagnostic snapshot. */
 public class PSQLException extends SQLException {
     private static final long serialVersionUID = 1L;
+
+    private final ServerErrorMessage serverError;
 
     /**
      * Creates an exception raised by the driver itself.
@@ -18,6 +16,7 @@ public class PSQLException extends SQLException {
      */
     public PSQLException(String msg, PSQLState state) {
         super(msg, state == null ? null : state.getState());
+        serverError = null;
     }
 
     /**
@@ -29,5 +28,32 @@ public class PSQLException extends SQLException {
      */
     public PSQLException(String msg, PSQLState state, Throwable cause) {
         super(msg, state == null ? null : state.getState(), cause);
+        serverError = null;
+    }
+
+    /**
+     * Creates an exception with the complete server diagnostic message.
+     *
+     * @param serverError the server error snapshot
+     */
+    public PSQLException(ServerErrorMessage serverError) {
+        this(serverError, true);
+    }
+
+    /**
+     * Creates an exception with either the full or primary-only server message.
+     *
+     * @param serverError the server error snapshot
+     * @param detail whether to include diagnostic detail lines
+     */
+    public PSQLException(ServerErrorMessage serverError, boolean detail) {
+        super(detail ? serverError.toString() : serverError.getNonSensitiveErrorMessage(),
+                serverError.getSQLState());
+        this.serverError = serverError;
+    }
+
+    /** Returns the server snapshot, or null for an exception raised by the driver itself. */
+    public ServerErrorMessage getServerErrorMessage() {
+        return serverError;
     }
 }
