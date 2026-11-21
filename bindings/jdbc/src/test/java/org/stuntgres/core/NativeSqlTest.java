@@ -61,8 +61,8 @@ class NativeSqlTest {
 
     @Test
     void placeholders() throws SQLException {
-        NativeStatement s = NativeSql.parse("SELECT ?, '?', \"?\", $$?$$ -- ?\n, ?? , ?", true, true,
-                NONE, true).get(0);
+        NativeStatement s = NativeSql.parse(
+                "SELECT ?, '?', \"?\", $$?$$ -- ?\n, ?? , ?", true, true, NONE, true).get(0);
         assertEquals("SELECT $1, '?', \"?\", $$?$$ -- ?\n, ? , $2", s.sql());
         assertEquals(2, s.parameterCount());
         assertEquals(CommandKind.SELECT, s.kind());
@@ -95,7 +95,8 @@ class NativeSqlTest {
         assertEquals("INSERT INTO t(a) VALUES ($1)\nRETURNING *", s.sql());
         assertTrue(s.returning());
         assertEquals("UPDATE t SET a = 1\nRETURNING \"id\", \"Na\"\"me\"", NativeSql.parse(
-                "UPDATE t SET a = 1", true, true, new String[] {"id", "Na\"me"}, true).get(0).sql());
+                "UPDATE t SET a = 1", true, true, new String[] {"id", "Na\"me"}, true)
+                .get(0).sql());
         assertEquals("DELETE FROM t RETURNING a", NativeSql.parse("DELETE FROM t RETURNING a", true,
                 true, new String[] {"*"}, true).get(0).sql());
         assertEquals("SELECT 1",
@@ -104,5 +105,10 @@ class NativeSqlTest {
                 true, true, new String[] {"a\0b"}, true));
         assertEquals("22023", e.getSQLState());
         assertEquals("A column name must not contain a NUL character.", e.getMessage());
+        assertEquals("!PSQLException|22023", Repr.error(e));
+        SQLException raw = assertThrows(SQLException.class, () -> NativeSql.parse("DELETE FROM t",
+                true, true, new String[] {"a\0b"}, false));
+        assertEquals("!PSQLException|22023", Repr.error(raw));
+        assertEquals("A column name must not contain a NUL character.", raw.getMessage());
     }
 }

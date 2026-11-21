@@ -54,7 +54,7 @@ public final class NativeSql {
      *        none, one name starting with an asterisk for all columns, else column names
      * @param quoteReturningIdentifiers whether the column names are quoted when added
      * @return the statements in order; empty when the text holds none
-     * @throws SQLException with SQLState 22023 when a column name to quote holds a NUL
+     * @throws SQLException with SQLState 22023 when a column name holds a NUL
      */
     public static List<NativeStatement> parse(String sql, boolean standardConformingStrings,
             boolean withParameters, String[] returningColumns,
@@ -274,13 +274,13 @@ public final class NativeSql {
             if (i > 0) {
                 text.append(", ");
             }
-            if (!quoteReturningIdentifiers) {
-                text.append(name);
-                continue;
-            }
             if (name.indexOf('\0') >= 0) {
                 throw new PSQLException("A column name must not contain a NUL character.",
                         PSQLState.INVALID_PARAMETER_VALUE);
+            }
+            if (!quoteReturningIdentifiers) {
+                text.append(name);
+                continue;
             }
             text.append('"').append(name.replace("\"", "\"\"")).append('"');
         }
