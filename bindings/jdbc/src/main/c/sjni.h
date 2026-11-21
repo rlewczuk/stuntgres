@@ -6,9 +6,10 @@
  * the shim uses (docs/design/LIBSPQ-CABI.md sections 2 and 3). A real libpq 18 has
  * the same ABI under the symbol prefix "PQ" instead of "SPQ".
  *
- * This file is complete: parts add C files that implement what it declares and
- * never edit it. A later family that needs another library function resolves it
- * with sjni_symbol().
+ * PQ-02A supplied the complete header. JDBC-PQ-00-JNI-ERROR-CONTRACT repairs
+ * only its private failure contract and adds the existing CONNECT_FAILED kind.
+ * Later families implement these declarations; additional library functions are
+ * resolved with sjni_symbol(), not by editing the header.
  */
 #ifndef SJNI_H
 #define SJNI_H
@@ -215,7 +216,8 @@ enum
 	SJNI_KIND_CLOSED = 5,
 	SJNI_KIND_BAD_ARGUMENT = 6,
 	SJNI_KIND_TOO_LARGE = 7,
-	SJNI_KIND_CALL_FAILED = 8
+	SJNI_KIND_CALL_FAILED = 8,
+	SJNI_KIND_CONNECT_FAILED = 9
 };
 
 /* Largest Java array the shim allocates (bytes or elements). */
@@ -247,7 +249,7 @@ typedef struct sjni_conn
 /* 1 when a library is loaded. */
 int			sjni_is_loaded(void);
 
-/* 1 when loaded; otherwise raises PqException NOT_LOADED and returns 0. */
+/* 1 when loaded and no exception pending; otherwise 0. Best-effort NOT_LOADED. */
 int			sjni_require_loaded(JNIEnv *env);
 
 /* dlsym of <prefix><name> in the loaded library, NULL when absent or not loaded. */
@@ -255,26 +257,31 @@ void	   *sjni_symbol(const char *name);
 
 /* ---- helpers: sjni_util.c ---- */
 
-/* Raise PqException(kind, message). Call only when no exception is pending. */
+/* Best-effort PqException(kind, message); preserves an existing pending throwable.
+ * Reporting may fail without a pending exception: callers must return failure. */
 void		sjni_throw(JNIEnv *env, int kind, const char *fmt,...)
 			__attribute__((format(printf, 3, 4)));
 
-/* Raise PqException CALL_FAILED with the connection's error message. */
+/* Best-effort CALL_FAILED with the connection's message; preserves pending identity. */
 void		sjni_throw_conn(JNIEnv *env, sjni_conn *conn, const char *what);
 
-/* malloc that raises PqException OUT_OF_MEMORY and returns NULL on failure. */
+/* malloc (at least one byte); NULL on pending entry or failure, with or without
+ * a pending exception. Allocation failure attempts OUT_OF_MEMORY reporting. */
 void	   *sjni_alloc(JNIEnv *env, size_t size);
 
 /*
  * NUL-terminated malloc copy of a Java byte[] (never NULL here); *len gets the
- * length when len is not NULL. NULL with an exception pending on failure.
+ * length only on success when len is not NULL. NULL means failure, with or without
+ * a pending exception; a failed region copy frees the provisional copy.
  */
 char	   *sjni_dup_bytes(JNIEnv *env, jbyteArray array, jsize *len);
 
-/* New Java byte[] with a copy of data; NULL with an exception pending on failure. */
+/* New byte[] copy (empty success is nonnull); NULL means failure, with or without
+ * a pending exception. Preserves pending identity; never publishes a partial copy. */
 jbyteArray	sjni_new_bytes(JNIEnv *env, const char *data, size_t len);
 
-/* The wrapper behind a handle; handle 0 raises PqException CLOSED and returns NULL. */
+/* Borrow the wrapper; NULL on pending entry or handle 0 (best-effort CLOSED).
+ * NULL means failure even without a pending exception; never releases the handle. */
 sjni_conn  *sjni_conn_of(JNIEnv *env, jlong handle);
 
 /*
@@ -287,9 +294,9 @@ size_t		sjni_pack_fields(const sjni_pgresult *res, char *out);
 /* ---- helpers: sjni_result.c ---- */
 
 /*
- * Turn res into an org.stuntgres.pq.PqResult and clear it. A NULL res raises
- * PqException CALL_FAILED with the connection's message. Returns NULL with an
- * exception pending on failure; res is cleared on every path.
+ * Own res at entry and clear every nonnull res exactly once, including pending entry.
+ * NULL res attempts CALL_FAILED with the connection's message unless already pending.
+ * Return a complete PqResult or NULL failure, with or without a pending exception.
  */
 jobject		sjni_result_to_java(JNIEnv *env, sjni_conn *conn, sjni_pgresult *res);
 
@@ -305,9 +312,9 @@ void		sjni_notice_discard(sjni_conn *conn);
 
 /*
  * Parameter arrays of execParams and execPrepared. sjni_params_load fills p from
- * the Java arrays (types and formats may be NULL); it returns 0 with an exception
- * pending on failure. sjni_params_free releases what load allocated and is safe on
- * a struct that load left half filled.
+ * the Java arrays (types and formats may be NULL). It zeroes p before any failure;
+ * 0 means failure with or without a pending exception. The caller must always call
+ * sjni_params_free after failure; it safely releases a half-filled struct.
  */
 typedef struct sjni_params
 {

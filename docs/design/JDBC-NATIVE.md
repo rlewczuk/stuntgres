@@ -10,8 +10,16 @@ this document says "CABI n.n" it means that section of LIBSPQ-CABI.md.
 Statements marked **(measured)** were observed in scratch code on 2026-11-11 on the tree
 at commit `0c704a82ce` with JDK 17.0.13 and 21.0.6 (Temurin), gcc 13.3, go 1.27.1,
 Maven 3.9.9, PostgreSQL 18.6 from the pinned image and pgjdbc 42.7.13 (section 12).
-Every code block that shows a complete file is the file that ran in those experiments,
-unless the block's introduction says "not run".
+Unchanged complete-file blocks are the files that ran in those experiments unless
+their introduction says "not run". **JDBC-PQ-00-JNI-ERROR-CONTRACT** subsequently
+corrects the failure contracts and complete templates in sections 4–7 and 9, the
+caller in 11.3 and the affected owning instructions. Those corrected templates are
+design/prototype source, not production implementations or the source measured on
+2026-11-11. Original measured observations and section 12 provenance remain historical;
+this repair's separate candidate proof does not retroactively certify them. JNI 17
+[Functions, chapter 4](https://docs.oracle.com/en/java/javase/17/docs/specs/jni/functions.html)
+permits applicable NULL returns without an exception; no spontaneous VM failure was
+observed. Completed DESIGN-NATIVE and HEADER statuses/history are not reopened.
 
 The owner's decisions J1 to J12 and the architecture points B1 to B15 of the approved
 plan are fixed and are not repeated here. The code, the scripts and the tests of this
@@ -684,11 +692,22 @@ Conventions of the C code (they apply to every file of the shim):
 - Only `JNIEXPORT` functions are visible; helpers shared between files are declared in
   `sjni.h` (hidden visibility), everything else is `static`.
 - A native method that takes a connection handle starts with `sjni_conn_of(env, handle)`
-  and returns its failure value when that returns `NULL` (handle 0: `PqException`
-  CLOSED is pending).
-- After a helper has raised an exception (it returned `NULL` or 0), the function frees
-  what it allocated and returns at once: no JNI call is made while an exception is
-  pending. The return value in that case is `0`, `NULL` or `JNI_FALSE`.
+  and immediately unwinds when it returns NULL, whether or not reporting established
+  an exception. Handle 0 attempts the original CLOSED diagnostic.
+- Helper NULL/0 always means failure, independently of pending state. Preserve any
+  pending throwable by identity; never clear, describe, replace or remap it. After
+  failure only `ExceptionCheck` and necessary `DeleteLocalRef`/documented JNI release
+  operations for already-owned resources are permitted. Native free/clear/freemem,
+  finish/freeCancel, queue disposal, unlock and signal-mask restoration remain safe.
+  No unsafe lookup, allocation, accessor, setter or Java call may follow failure.
+- Native reporting is bounded best effort, not the correctness channel. Java observes
+  the disjoint return domain before interpreting success (5.1, 9.4). Required objects
+  fail with NULL; handles with 0; nonnegative/tri-state ints with -1; COPY input and
+  encoding with -2; load with false. The seven Object entries use their implicit
+  declaring `jclass cls` as a FAILURE token, never an added argument or allocation.
+  Java compares against the exact declaring class literal before casting or treating
+  null as absence/end/library outcome. No carrier, cache, mutable global/TLS error
+  authority, retry or native fallback loop is introduced.
 - Text arrives as a Java `byte[]` and is copied with `sjni_dup_bytes` (NUL-terminated
   `malloc` copy); text returns as a new `byte[]` made by `sjni_new_bytes`. JNI string
   functions (`NewStringUTF`, `GetStringUTFChars`) and critical regions are never used.
@@ -702,7 +721,8 @@ Conventions of the C code (they apply to every file of the shim):
 
 ### 4.1 The private header `sjni.h`
 
-The complete file (PQ-02A writes it; no later part edits it):
+The complete header originally owned by PQ-02A, with the narrowly attributed
+JDBC-PQ-00-JNI-ERROR-CONTRACT private failure repair below:
 
 ```c
 /*
@@ -713,9 +733,10 @@ The complete file (PQ-02A writes it; no later part edits it):
  * the shim uses (docs/design/LIBSPQ-CABI.md sections 2 and 3). A real libpq 18 has
  * the same ABI under the symbol prefix "PQ" instead of "SPQ".
  *
- * This file is complete: parts add C files that implement what it declares and
- * never edit it. A later family that needs another library function resolves it
- * with sjni_symbol().
+ * PQ-02A supplied the complete header. JDBC-PQ-00-JNI-ERROR-CONTRACT repairs
+ * only its private failure contract and adds the existing CONNECT_FAILED kind.
+ * Later families implement these declarations; additional library functions are
+ * resolved with sjni_symbol(), not by editing the header.
  */
 #ifndef SJNI_H
 #define SJNI_H
@@ -922,7 +943,8 @@ enum
 	SJNI_KIND_CLOSED = 5,
 	SJNI_KIND_BAD_ARGUMENT = 6,
 	SJNI_KIND_TOO_LARGE = 7,
-	SJNI_KIND_CALL_FAILED = 8
+	SJNI_KIND_CALL_FAILED = 8,
+	SJNI_KIND_CONNECT_FAILED = 9
 };
 
 /* Largest Java array the shim allocates (bytes or elements). */
@@ -954,7 +976,7 @@ typedef struct sjni_conn
 /* 1 when a library is loaded. */
 int			sjni_is_loaded(void);
 
-/* 1 when loaded; otherwise raises PqException NOT_LOADED and returns 0. */
+/* 1 when loaded and no exception pending; otherwise 0. Best-effort NOT_LOADED. */
 int			sjni_require_loaded(JNIEnv *env);
 
 /* dlsym of <prefix><name> in the loaded library, NULL when absent or not loaded. */
@@ -962,26 +984,31 @@ void	   *sjni_symbol(const char *name);
 
 /* ---- helpers: sjni_util.c ---- */
 
-/* Raise PqException(kind, message). Call only when no exception is pending. */
+/* Best-effort PqException(kind, message); preserves an existing pending throwable.
+ * Reporting may fail without a pending exception: callers must return failure. */
 void		sjni_throw(JNIEnv *env, int kind, const char *fmt,...)
 			__attribute__((format(printf, 3, 4)));
 
-/* Raise PqException CALL_FAILED with the connection's error message. */
+/* Best-effort CALL_FAILED with the connection's message; preserves pending identity. */
 void		sjni_throw_conn(JNIEnv *env, sjni_conn *conn, const char *what);
 
-/* malloc that raises PqException OUT_OF_MEMORY and returns NULL on failure. */
+/* malloc (at least one byte); NULL on pending entry or failure, with or without
+ * a pending exception. Allocation failure attempts OUT_OF_MEMORY reporting. */
 void	   *sjni_alloc(JNIEnv *env, size_t size);
 
 /*
  * NUL-terminated malloc copy of a Java byte[] (never NULL here); *len gets the
- * length when len is not NULL. NULL with an exception pending on failure.
+ * length only on success when len is not NULL. NULL means failure, with or without
+ * a pending exception; a failed region copy frees the provisional copy.
  */
 char	   *sjni_dup_bytes(JNIEnv *env, jbyteArray array, jsize *len);
 
-/* New Java byte[] with a copy of data; NULL with an exception pending on failure. */
+/* New byte[] copy (empty success is nonnull); NULL means failure, with or without
+ * a pending exception. Preserves pending identity; never publishes a partial copy. */
 jbyteArray	sjni_new_bytes(JNIEnv *env, const char *data, size_t len);
 
-/* The wrapper behind a handle; handle 0 raises PqException CLOSED and returns NULL. */
+/* Borrow the wrapper; NULL on pending entry or handle 0 (best-effort CLOSED).
+ * NULL means failure even without a pending exception; never releases the handle. */
 sjni_conn  *sjni_conn_of(JNIEnv *env, jlong handle);
 
 /*
@@ -994,9 +1021,9 @@ size_t		sjni_pack_fields(const sjni_pgresult *res, char *out);
 /* ---- helpers: sjni_result.c ---- */
 
 /*
- * Turn res into an org.stuntgres.pq.PqResult and clear it. A NULL res raises
- * PqException CALL_FAILED with the connection's message. Returns NULL with an
- * exception pending on failure; res is cleared on every path.
+ * Own res at entry and clear every nonnull res exactly once, including pending entry.
+ * NULL res attempts CALL_FAILED with the connection's message unless already pending.
+ * Return a complete PqResult or NULL failure, with or without a pending exception.
  */
 jobject		sjni_result_to_java(JNIEnv *env, sjni_conn *conn, sjni_pgresult *res);
 
@@ -1012,9 +1039,9 @@ void		sjni_notice_discard(sjni_conn *conn);
 
 /*
  * Parameter arrays of execParams and execPrepared. sjni_params_load fills p from
- * the Java arrays (types and formats may be NULL); it returns 0 with an exception
- * pending on failure. sjni_params_free releases what load allocated and is safe on
- * a struct that load left half filled.
+ * the Java arrays (types and formats may be NULL). It zeroes p before any failure;
+ * 0 means failure with or without a pending exception. The caller must always call
+ * sjni_params_free after failure; it safely releases a half-filled struct.
  */
 typedef struct sjni_params
 {
@@ -1041,9 +1068,10 @@ process. Its C side, `sjni_load.c`, as a numbered algorithm:
 1. Copy the arguments: `deps[]` (absolute paths of libraries to open first, may be
    empty), `path` (absolute path of the target library) and `prefix` (`"SPQ"` or `"PQ"`).
 2. Lock the shim's mutex. The remaining steps run under it; every failure below unlocks,
-   frees the copies and raises `PqException` LOAD_FAILED with the given text.
+   frees the copies and attempts `PqException` LOAD_FAILED with the given text.
+   A helper/input-copy failure also stops immediately, even without an exception.
 3. If a library is already loaded by this copy of the shim: when `path` and `prefix`
-   equal the loaded ones, return without doing anything; otherwise fail with
+   equal the loaded ones, return true without doing anything; otherwise fail with
    `cannot load <path>: the native library <loaded path> is already loaded`.
 4. `path` must start with `/`: else `cannot load <path>: the path is not absolute`.
    `stat(path)` must succeed: else `cannot load <path>: no such file`.
@@ -1065,8 +1093,14 @@ process. Its C side, `sjni_load.c`, as a numbered algorithm:
 11. If a required symbol is missing: `dlclose(handle)` and fail with
     `cannot use <path>: <n> required symbols are missing: <prefix><member>, ...`
     (the list is cut at 1023 bytes).
-12. Publish: copy the local table to `sjni_pq`, remember handle, path, prefix and the
-    feature bits, then set the atomic flag that `sjni_is_loaded` reads.
+12. Copy path/prefix provisionally; on either strdup failure free both provisional
+    copies and fail. Only after both succeed publish table, handle, both copies and
+    feature bits, then set the atomic flag that `sjni_is_loaded` reads. Existing
+    dependency residency/no-unload policy is unchanged.
+13. Unlock before reporting, free every copied dependency/path/prefix and return a
+    boolean: true only on success, false on failure with or without pending exception.
+    Dependency array elements are required nonnull; reject NULL before copying.
+    Accessors return -1 on shim failure, not valid zero features/version.
 
 `sjni_symbol(name)` is the door for later families: it returns `dlsym(handle, prefix +
 name)` of the loaded library, so a C file added by a later design can use a library
@@ -1104,6 +1138,8 @@ sjni_is_loaded(void)
 int
 sjni_require_loaded(JNIEnv *env)
 {
+	if ((*env)->ExceptionCheck(env))
+		return 0;
 	if (atomic_load(&loaded))
 		return 1;
 	sjni_throw(env, SJNI_KIND_NOT_LOADED, "the native library is not loaded");
@@ -1201,6 +1237,8 @@ load_locked(char **deps, int ndeps, const char *path, const char *prefix,
 	char		reason[512] = "";
 	char		missing[1024];
 	void	   *handle = NULL;
+	char	   *path_copy;
+	char	   *prefix_copy;
 	int			features;
 	int			nmissing;
 
@@ -1259,13 +1297,17 @@ load_locked(char **deps, int ndeps, const char *path, const char *prefix,
 				 path, nmissing, missing);
 		return 0;
 	}
-	loaded_path = strdup(path);
-	loaded_prefix = strdup(prefix);
-	if (loaded_path == NULL || loaded_prefix == NULL)
+	path_copy = strdup(path);
+	prefix_copy = strdup(prefix);
+	if (path_copy == NULL || prefix_copy == NULL)
 	{
+		free(path_copy);
+		free(prefix_copy);
 		snprintf(err, errsize, "cannot load %s: out of memory", path);
 		return 0;
 	}
+	loaded_path = path_copy;
+	loaded_prefix = prefix_copy;
 	sjni_pq = api;
 	feature_bits = features;
 	library = handle;
@@ -1273,7 +1315,7 @@ load_locked(char **deps, int ndeps, const char *path, const char *prefix,
 	return 1;
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_org_stuntgres_pq_PqLibrary_load0(JNIEnv *env, jclass cls, jobjectArray jdeps,
 									  jbyteArray jpath, jbyteArray jprefix)
 {
@@ -1281,20 +1323,25 @@ Java_org_stuntgres_pq_PqLibrary_load0(JNIEnv *env, jclass cls, jobjectArray jdep
 	char	   *path = NULL;
 	char	   *prefix = NULL;
 	char	  **deps = NULL;
-	int			ndeps = (*env)->GetArrayLength(env, jdeps);
+	int			ndeps;
 	int			ok = 0;
 
 	(void) cls;
+	if ((*env)->ExceptionCheck(env))
+		return JNI_FALSE;
+	ndeps = (*env)->GetArrayLength(env, jdeps);
 	deps = calloc((size_t) ndeps + 1, sizeof *deps);
 	if (deps == NULL)
 	{
 		sjni_throw(env, SJNI_KIND_OUT_OF_MEMORY, "out of memory in the native shim");
-		return;
+		return JNI_FALSE;
 	}
 	for (int i = 0; i < ndeps; i++)
 	{
 		jbyteArray	item = (jbyteArray) (*env)->GetObjectArrayElement(env, jdeps, i);
 
+		if (item == NULL)
+			goto done;
 		deps[i] = sjni_dup_bytes(env, item, NULL);
 		(*env)->DeleteLocalRef(env, item);
 		if (deps[i] == NULL)
@@ -1317,6 +1364,7 @@ done:
 	free(deps);
 	free(path);
 	free(prefix);
+	return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL
@@ -1324,7 +1372,7 @@ Java_org_stuntgres_pq_PqLibrary_features0(JNIEnv *env, jclass cls)
 {
 	(void) cls;
 	if (!sjni_require_loaded(env))
-		return 0;
+		return -1;
 	return feature_bits;
 }
 
@@ -1333,7 +1381,7 @@ Java_org_stuntgres_pq_PqLibrary_libVersion0(JNIEnv *env, jclass cls)
 {
 	(void) cls;
 	if (!sjni_require_loaded(env))
-		return 0;
+		return -1;
 	return sjni_pq.libVersion();
 }
 
@@ -1401,12 +1449,14 @@ sjni_throw(JNIEnv *env, int kind, const char *fmt,...)
 {
 	char		text[2048];
 	va_list		ap;
-	jclass		cls;
+	jclass		cls = NULL;
 	jmethodID	ctor;
-	jbyteArray	bytes;
-	jobject		exc;
+	jbyteArray	bytes = NULL;
+	jobject		exc = NULL;
 	int			n;
 
+	if ((*env)->ExceptionCheck(env))
+		return;
 	va_start(ap, fmt);
 	n = vsnprintf(text, sizeof text, fmt, ap);
 	va_end(ap);
@@ -1419,24 +1469,42 @@ sjni_throw(JNIEnv *env, int kind, const char *fmt,...)
 
 	cls = (*env)->FindClass(env, "org/stuntgres/pq/PqException");
 	if (cls == NULL)
-		return;
+		goto done;
 	ctor = (*env)->GetMethodID(env, cls, "<init>", "(I[B)V");
 	if (ctor == NULL)
-		return;
+		goto done;
 	bytes = (*env)->NewByteArray(env, n);
 	if (bytes == NULL)
-		return;
-	(*env)->SetByteArrayRegion(env, bytes, 0, n, (const jbyte *) text);
+		goto done;
+	if (n > 0)
+	{
+		(*env)->SetByteArrayRegion(env, bytes, 0, n, (const jbyte *) text);
+		if ((*env)->ExceptionCheck(env))
+			goto done;
+	}
 	exc = (*env)->NewObject(env, cls, ctor, (jint) kind, bytes);
+	if ((*env)->ExceptionCheck(env) || exc == NULL)
+		goto done;
+	if ((*env)->Throw(env, (jthrowable) exc) != JNI_OK)
+		goto done;
+
+done:
 	if (exc != NULL)
-		(*env)->Throw(env, (jthrowable) exc);
+		(*env)->DeleteLocalRef(env, exc);
+	if (bytes != NULL)
+		(*env)->DeleteLocalRef(env, bytes);
+	if (cls != NULL)
+		(*env)->DeleteLocalRef(env, cls);
 }
 
 void
 sjni_throw_conn(JNIEnv *env, sjni_conn *conn, const char *what)
 {
-	const char *message = sjni_pq.errorMessage(conn->pg);
+	const char *message;
 
+	if ((*env)->ExceptionCheck(env))
+		return;
+	message = sjni_pq.errorMessage(conn->pg);
 	if (message == NULL || message[0] == '\0')
 		message = "no error message";
 	sjni_throw(env, SJNI_KIND_CALL_FAILED, "%s failed: %s", what, message);
@@ -1445,8 +1513,11 @@ sjni_throw_conn(JNIEnv *env, sjni_conn *conn, const char *what)
 void *
 sjni_alloc(JNIEnv *env, size_t size)
 {
-	void	   *p = malloc(size ? size : 1);
+	void	   *p;
 
+	if ((*env)->ExceptionCheck(env))
+		return NULL;
+	p = malloc(size ? size : 1);
 	if (p == NULL)
 		sjni_throw(env, SJNI_KIND_OUT_OF_MEMORY,
 				   "out of memory in the native shim (%zu bytes)", size);
@@ -1456,12 +1527,24 @@ sjni_alloc(JNIEnv *env, size_t size)
 char *
 sjni_dup_bytes(JNIEnv *env, jbyteArray array, jsize *len)
 {
-	jsize		n = (*env)->GetArrayLength(env, array);
-	char	   *copy = sjni_alloc(env, (size_t) n + 1);
+	jsize		n;
+	char	   *copy;
 
+	if ((*env)->ExceptionCheck(env))
+		return NULL;
+	n = (*env)->GetArrayLength(env, array);
+	copy = sjni_alloc(env, (size_t) n + 1);
 	if (copy == NULL)
 		return NULL;
-	(*env)->GetByteArrayRegion(env, array, 0, n, (jbyte *) copy);
+	if (n > 0)
+	{
+		(*env)->GetByteArrayRegion(env, array, 0, n, (jbyte *) copy);
+		if ((*env)->ExceptionCheck(env))
+		{
+			free(copy);
+			return NULL;
+		}
+	}
 	copy[n] = '\0';
 	if (len != NULL)
 		*len = n;
@@ -1473,6 +1556,8 @@ sjni_new_bytes(JNIEnv *env, const char *data, size_t len)
 {
 	jbyteArray	array;
 
+	if ((*env)->ExceptionCheck(env))
+		return NULL;
 	if (len > SJNI_MAX_ARRAY)
 	{
 		sjni_throw(env, SJNI_KIND_TOO_LARGE,
@@ -1483,13 +1568,22 @@ sjni_new_bytes(JNIEnv *env, const char *data, size_t len)
 	if (array == NULL)
 		return NULL;
 	if (len > 0)
+	{
 		(*env)->SetByteArrayRegion(env, array, 0, (jsize) len, (const jbyte *) data);
+		if ((*env)->ExceptionCheck(env))
+		{
+			(*env)->DeleteLocalRef(env, array);
+			return NULL;
+		}
+	}
 	return array;
 }
 
 sjni_conn *
 sjni_conn_of(JNIEnv *env, jlong handle)
 {
+	if ((*env)->ExceptionCheck(env))
+		return NULL;
 	if (handle == 0)
 	{
 		sjni_throw(env, SJNI_KIND_CLOSED, "the connection is closed");
@@ -1630,10 +1724,12 @@ the reasons in 5.9.
 
 ## 5. Native methods
 
-There are 35 native methods, all `private static native` (or package-private where a
-second class of the package calls them) in classes of `org.stuntgres.pq`. Their names
+There are 35 native methods, all `private static native` in classes of
+`org.stuntgres.pq`. Package callers use checked Java seams, not bypassable natives. Their names
 end in `0`. The C function of `Class.method0` is `Java_org_stuntgres_pq_Class_method0`
-with the parameters `(JNIEnv *env, jclass cls, ...)`; `jclass cls` is unused.
+with the parameters `(JNIEnv *env, jclass cls, ...)`. The implicit declaring class
+`cls` is the allocation-free FAILURE token in the seven Object entries; otherwise
+it is unused. No additional marker parameter is passed.
 
 Rules that hold for every row of the tables below:
 
@@ -1641,15 +1737,16 @@ Rules that hold for every row of the tables below:
   `GetByteArrayRegion`). Text arguments are UTF-8 without a zero byte (Java checks,
   9.3). `long handle` is the address of the shim's `sjni_conn` (7.1); `long cancel` is
   the library's cancel object.
-- **Results.** Every returned object or array is new and owned by the caller. Memory
+- **Results.** Every successful payload object or array is new and owned by the caller;
+  the immutable declaring-class failure token is not a payload. Memory
   obtained from the library is released before the function returns, on every path
   (`clear` for results, `freemem` for buffers).
-- **Handle 0.** `sjni_conn_of` raises `PqException` CLOSED, text
+- **Handle 0.** `sjni_conn_of` attempts `PqException` CLOSED, text
   `the connection is closed`, and the function returns its failure value. Java never
   passes 0 (`ConnBase.handle()` raises the same exception first); the C check is the
   second line of defence.
 - **Library not loaded.** Functions without a handle call `sjni_require_loaded`, which
-  raises `PqException` NOT_LOADED, text `the native library is not loaded`. A handle
+  attempts `PqException` NOT_LOADED, text `the native library is not loaded`. A handle
   cannot exist without a loaded library.
 - **Bad connection** (the session was lost or ended). The library function fails. A
   function that returns a result then gets `NULL` and raises CALL_FAILED with the
@@ -1660,9 +1757,14 @@ Rules that hold for every row of the tables below:
   status became BAD; the second raised CALL_FAILED `the command failed: no connection to
   the server`; `sendQuery` raised CALL_FAILED `sending the statement failed: no
   connection to the server`.)**
-- **Exceptions.** A native method returns with at most one pending exception and has
-  made no JNI call after raising it. The exceptions are `PqException` (kinds in 9.3) and
-  the `OutOfMemoryError` the JVM raises when it cannot allocate an array or object.
+- **Exceptions.** Pending throwable identity wins; after failure only the narrow
+  cleanup operations of section 4 are allowed. Reporting can fail without pending
+  exception. Every failure therefore returns its disjoint sentinel, which Java checks
+  before any public return, dereference, cast or success interpretation. The exact
+  residual is `PqException(CALL_FAILED, "the native shim failed without an exception")`
+  (9.4); Java allocation of that exception may itself complete abruptly, never normally.
+  Successful JNI lookup/array allocation returns need no redundant pending check;
+  constructors and void array accessors require explicit checks before continuing.
 - **Threads.** A connection handle is used by one thread at a time; `PqCancel.cancel0`
   is the only function that may run while another call on the same connection is in
   progress (it touches only the cancel object).
@@ -1673,41 +1775,41 @@ Rules that hold for every row of the tables below:
 
 | # | Java declaration | Library functions | Returns | Failure value; exceptions |
 |---|---|---|---|---|
-| 1 | `PqLibrary`: `private static native void load0(byte[][] dependencies, byte[] path, byte[] prefix) throws PqException` | `dlopen`, `dlsym` (4.2) | nothing | LOAD_FAILED, OUT_OF_MEMORY |
-| 2 | `PqLibrary`: `private static native int features0() throws PqException` | none | the feature bits (4.3) | 0; NOT_LOADED |
-| 3 | `PqLibrary`: `private static native int libVersion0() throws PqException` | `libVersion` | its value | 0; NOT_LOADED |
-| 4 | `ConnBase`: `private static native long connect0(byte[] conninfo, long timeoutMillis) throws PqException` | `connectStart`, `setNoticeReceiver`, `status`, `connectPoll`, `socket`, `finish` | a handle; the connection may have status BAD (Java checks) | 0; NOT_LOADED, OUT_OF_MEMORY, CALL_FAILED `timeout expired` |
+| 1 | `PqLibrary`: `private static native boolean load0(byte[][] dependencies, byte[] path, byte[] prefix) throws PqException` | `dlopen`, `dlsym` (4.2) | true | false; LOAD_FAILED, OUT_OF_MEMORY |
+| 2 | `PqLibrary`: `private static native int features0() throws PqException` | none | the feature bits (4.3) | -1; NOT_LOADED |
+| 3 | `PqLibrary`: `private static native int libVersion0() throws PqException` | `libVersion` | its value | -1; NOT_LOADED |
+| 4 | `ConnBase`: `private static native long connect0(byte[] conninfo, long timeoutMillis) throws PqException` | `connectStart`, `setNoticeReceiver`, `status`, `connectPoll`, `socket`, `finish` | a handle; the connection may have status BAD (Java checks) | 0; NOT_LOADED, OUT_OF_MEMORY, CONNECT_FAILED `timeout expired` |
 | 5 | `ConnBase`: `private static native void finish0(long handle)` | `finish` | nothing; frees the queue and the wrapper; handle 0 is ignored | none |
-| 6 | `ConnBase`: `private static native int status0(long handle) throws PqException` | `status` | `ConnStatus` value | 1 (BAD); CLOSED |
+| 6 | `ConnBase`: `private static native int status0(long handle) throws PqException` | `status` | `ConnStatus` value | -1; CLOSED |
 | 7 | `ConnBase`: `private static native byte[] errorMessage0(long handle) throws PqException` | `errorMessage` | the message bytes, possibly empty | null; CLOSED |
-| 8 | `ConnSession`: `private static native int transactionStatus0(long handle) throws PqException` | `transactionStatus` | `TransactionStatus` value | 4 (UNKNOWN); CLOSED |
-| 9 | `ConnSession`: `private static native byte[] parameterStatus0(long handle, byte[] name) throws PqException` | `parameterStatus` | the value bytes, or null when the server reports no such parameter | null; CLOSED |
-| 10 | `ConnSession`: `private static native int serverVersion0(long handle) throws PqException` | `serverVersion` | for example 180006 | 0; CLOSED |
-| 11 | `ConnSession`: `private static native int backendPid0(long handle) throws PqException` | `backendPID` | the pid | 0; CLOSED |
-| 12 | `ResultCopy`: `static native PqResult exec0(long handle, byte[] sql) throws PqException` | `exec`, the result accessors, `clear` | the last result of the string (6.2) | null; CLOSED, CALL_FAILED, TOO_LARGE, OUT_OF_MEMORY |
-| 13 | `ConnExec`: `private static native boolean sendQuery0(long handle, byte[] sql) throws PqException` | `sendQuery` | true when the library accepted the command | false; CLOSED |
-| 14 | `ConnExec`: `private static native PqResult getResult0(long handle) throws PqException` | `getResult`, the result accessors, `clear` | the next result, or null when the command is complete | null; CLOSED, TOO_LARGE, OUT_OF_MEMORY |
+| 8 | `ConnSession`: `private static native int transactionStatus0(long handle) throws PqException` | `transactionStatus` | `TransactionStatus` value | -1; CLOSED |
+| 9 | `ConnSession`: `private static native Object parameterStatus0(long handle, byte[] name) throws PqException` | `parameterStatus` | the value bytes, or null when the server reports no such parameter | ConnSession.class token; CLOSED |
+| 10 | `ConnSession`: `private static native int serverVersion0(long handle) throws PqException` | `serverVersion` | for example 180006 | -1; CLOSED |
+| 11 | `ConnSession`: `private static native int backendPid0(long handle) throws PqException` | `backendPID` | the pid | -1; CLOSED |
+| 12 | `ResultCopy`: `private static native PqResult exec0(long handle, byte[] sql) throws PqException` | `exec`, the result accessors, `clear` | the last result of the string (6.2) | null; CLOSED, CALL_FAILED, TOO_LARGE, OUT_OF_MEMORY |
+| 13 | `ConnExec`: `private static native int sendQuery0(long handle, byte[] sql) throws PqException` | `sendQuery` | 1 accepted, 0 library refusal | -1; CLOSED |
+| 14 | `ConnExec`: `private static native Object getResult0(long handle) throws PqException` | `getResult`, the result accessors, `clear` | the next result, or null when the command is complete | ConnExec.class token; CLOSED, TOO_LARGE, OUT_OF_MEMORY |
 | 15 | `ConnParams`: `private static native PqResult execParams0(long handle, byte[] sql, int[] paramTypes, byte[][] paramValues, int[] paramFormats) throws PqException` | `execParams` (result format 0), accessors, `clear` | the result | as 12 |
 | 16 | `ConnPrepared`: `private static native PqResult prepare0(long handle, byte[] name, byte[] sql, int[] paramTypes) throws PqException` | `prepare`, accessors, `clear` | COMMAND_OK or an error result | as 12 |
 | 17 | `ConnPrepared`: `private static native PqResult execPrepared0(long handle, byte[] name, byte[][] paramValues, int[] paramFormats) throws PqException` | `execPrepared` (result format 0), accessors, `clear` | the result | as 12 |
 | 18 | `ConnPrepared`: `private static native PqResult describePrepared0(long handle, byte[] name) throws PqException` | `describePrepared`, accessors, `clear` | a result with fields and parameter types, no rows | as 12 |
 | 19 | `ConnPrepared`: `private static native PqResult closePrepared0(long handle, byte[] name) throws PqException` | `closePrepared` (optional), accessors, `clear` | COMMAND_OK | as 12; CALL_FAILED `the loaded library has no closePrepared` (Java checks the feature first) |
-| 20 | `ConnNotices`: `private static native byte[][] drainNotices0(long handle) throws PqException` | none (reads the queue of 7.2) | null when the queue is empty; else an array of 2n elements: packed fields and message of each notice, oldest first | null; CLOSED |
+| 20 | `ConnNotices`: `private static native Object drainNotices0(long handle) throws PqException` | none (reads the queue of 7.2) | null when the queue is empty; else an array of 2n elements: packed fields and message of each notice, oldest first | ConnNotices.class token; CLOSED |
 | 21 | `PqCancel`: `private static native long getCancel0(long connection) throws PqException` | `getCancel` | the cancel object | 0; CLOSED, CALL_FAILED |
-| 22 | `PqCancel`: `private static native byte[] cancel0(long cancel)` | `cancel` | null on success; else the bytes of the library's error buffer | none |
+| 22 | `PqCancel`: `private static native Object cancel0(long cancel)` | `cancel` | null on success; else the bytes of the library's error buffer | PqCancel.class token |
 | 23 | `PqCancel`: `private static native void freeCancel0(long cancel)` | `freeCancel` | nothing; 0 is ignored | none |
 | 24 | `ConnNotify`: `private static native PqNotification[] notifies0(long handle, long timeoutMillis) throws PqException` | `consumeInput`, `notifies`, `socket`, `freemem` | the notifications that arrived, possibly an empty array | null; CLOSED, CALL_FAILED |
-| 25 | `ConnCopy`: `private static native int putCopyData0(long handle, byte[] buffer, int offset, int length) throws PqException` | `putCopyData` | the library's value: 1 queued, -1 error | -1; CLOSED, OUT_OF_MEMORY |
-| 26 | `ConnCopy`: `private static native int putCopyEnd0(long handle, byte[] errorMessage) throws PqException` | `putCopyEnd` | 1 or -1; `errorMessage` null completes the copy | -1; CLOSED |
-| 27 | `ConnCopy`: `private static native byte[] getCopyData0(long handle) throws PqException` | `getCopyData` (blocking), `freemem` | one row; null when the copy is done | null; CLOSED, CALL_FAILED |
+| 25 | `ConnCopy`: `private static native int putCopyData0(long handle, byte[] buffer, int offset, int length) throws PqException` | `putCopyData` | the library's value: 1 queued, -1 error | -2; CLOSED, OUT_OF_MEMORY |
+| 26 | `ConnCopy`: `private static native int putCopyEnd0(long handle, byte[] errorMessage) throws PqException` | `putCopyEnd` | 1 or -1; `errorMessage` null completes the copy | -2; CLOSED |
+| 27 | `ConnCopy`: `private static native Object getCopyData0(long handle) throws PqException` | `getCopyData` (blocking), `freemem` | one row; null when the copy is done | ConnCopy.class token; CLOSED, CALL_FAILED |
 | 28 | `ConnEscape`: `private static native byte[] escapeLiteral0(long handle, byte[] text) throws PqException` | `escapeLiteral`, `freemem` | the literal with quotes | null; CLOSED, CALL_FAILED |
 | 29 | `ConnEscape`: `private static native byte[] escapeIdentifier0(long handle, byte[] text) throws PqException` | `escapeIdentifier`, `freemem` | the identifier with quotes | null; CLOSED, CALL_FAILED |
-| 30 | `ConnEscape`: `private static native int setClientEncoding0(long handle, byte[] name) throws PqException` | `setClientEncoding` | 0 on success, -1 on failure | -1; CLOSED |
+| 30 | `ConnEscape`: `private static native int setClientEncoding0(long handle, byte[] name) throws PqException` | `setClientEncoding` | 0 on success, -1 on failure | -2; CLOSED |
 | 31 | `PqCluster`: `private static native byte[] version0() throws PqException` | `Xversion` | the version bytes | null; NOT_LOADED |
-| 32 | `PqCluster`: `private static native byte[] clusterDrop0(byte[] host, byte[] port) throws PqException` | `XclusterDrop` | null on success; else the error text | null; NOT_LOADED |
-| 33 | `PqExt`: `private static native boolean reset0(long handle) throws PqException` | `Xreset` | true on success | false; CLOSED |
-| 34 | `PqExt`: `private static native byte[] dump0(long handle) throws PqException` | `Xdump`, `freemem` | the dump; null on failure | null; CLOSED, TOO_LARGE |
-| 35 | `PqExt`: `private static native boolean restore0(long handle, byte[] dump) throws PqException` | `Xrestore` | true on success | false; CLOSED |
+| 32 | `PqCluster`: `private static native Object clusterDrop0(byte[] host, byte[] port) throws PqException` | `XclusterDrop` | null on success; else the error text | PqCluster.class token; NOT_LOADED |
+| 33 | `PqExt`: `private static native int reset0(long handle) throws PqException` | `Xreset` | 1 library true, 0 library false | -1; CLOSED |
+| 34 | `PqExt`: `private static native Object dump0(long handle) throws PqException` | `Xdump`, `freemem` | the dump (possibly empty); null on library failure | PqExt.class token; CLOSED, TOO_LARGE |
+| 35 | `PqExt`: `private static native int restore0(long handle, byte[] dump) throws PqException` | `Xrestore` | 1 library true, 0 library false | -1; CLOSED |
 
 Rows 31 to 35 call optional functions without a C-side check: their Java callers call
 `PqLibrary.require(feature)` first (9.4), which raises UNSUPPORTED.
@@ -1723,7 +1825,13 @@ Java_org_stuntgres_pq_ConnParams_execParams0(JNIEnv *env, jclass cls, jlong hand
 
 Type mapping: `long` → `jlong`, `int` → `jint`, `boolean` → `jboolean`, `byte[]` →
 `jbyteArray`, `int[]` → `jintArray`, `byte[][]` and `PqNotification[]` → `jobjectArray`,
-`PqResult` → `jobject`. Each complete C file below shows the exact prototypes.
+`PqResult` and `Object` → `jobject`. Each complete C file below shows the exact prototypes.
+The seven Object rows (9, 14, 20, 22, 27, 32, 34) return `(jobject) cls` on shim
+failure; Java uses ConnSession.class, ConnExec.class, ConnNotices.class, PqCancel.class,
+ConnCopy.class, PqCluster.class and PqExt.class respectively, before any cast/null test.
+All typed required objects use checkedRequired; nonnegative scalars and tri-state ints
+use checkedNonnegative; -2-coded integers use checkedCode; handles use checkedHandle
+(9.4). Legitimate library NULL/0/false meanings and public signatures are unchanged.
 
 ### 5.2 Connect, finish, status (`sjni_conn.c`, PQ-04A)
 
@@ -1743,8 +1851,9 @@ Type mapping: `long` → `jlong`, `int` → `jint`, `boolean` → `jboolean`, `b
    descriptor ready** (measured: called on a descriptor that is not ready, libpq takes a
    TCP connect still in progress for an established one and blocks in `send` for the
    kernel's connect time-out, 130 s).
-5. Gave up: `finish`, free queue and wrapper, raise CALL_FAILED `timeout expired`
-   (`ConnBase.open` turns it into CONNECT_FAILED).
+5. Gave up: `finish`, free queue and wrapper, attempt CONNECT_FAILED `timeout expired`
+   at this native origin. Java never catches/remaps CALL_FAILED, so an already-pending
+   throwable, including CALL_FAILED, retains identity.
 6. Return the wrapper's address. A failed attempt (status BAD) returns a handle too:
    Java reads the message, calls `finish0` and raises CONNECT_FAILED (9.5).
 
@@ -1844,7 +1953,7 @@ Java_org_stuntgres_pq_ConnBase_connect0(JNIEnv *env, jclass cls, jbyteArray jcon
 		sjni_pq.finish(conn->pg);
 		sjni_notice_discard(conn);
 		free(conn);
-		sjni_throw(env, SJNI_KIND_CALL_FAILED, "timeout expired");
+		sjni_throw(env, SJNI_KIND_CONNECT_FAILED, "timeout expired");
 		return 0;
 	}
 	return (jlong) (intptr_t) conn;
@@ -1870,7 +1979,7 @@ Java_org_stuntgres_pq_ConnBase_status0(JNIEnv *env, jclass cls, jlong handle)
 	sjni_conn  *conn = sjni_conn_of(env, handle);
 
 	(void) cls;
-	return conn == NULL ? SJNI_CONNECTION_BAD : sjni_pq.status(conn->pg);
+	return conn == NULL ? -1 : sjni_pq.status(conn->pg);
 }
 
 JNIEXPORT jbyteArray JNICALL
@@ -1910,27 +2019,28 @@ Java_org_stuntgres_pq_ConnSession_transactionStatus0(JNIEnv *env, jclass cls, jl
 	sjni_conn  *conn = sjni_conn_of(env, handle);
 
 	(void) cls;
-	return conn == NULL ? SJNI_TRANS_UNKNOWN : sjni_pq.transactionStatus(conn->pg);
+	return conn == NULL ? -1 : sjni_pq.transactionStatus(conn->pg);
 }
 
-JNIEXPORT jbyteArray JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_stuntgres_pq_ConnSession_parameterStatus0(JNIEnv *env, jclass cls, jlong handle,
 												jbyteArray jname)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
 	char	   *name;
 	const char *value;
+	jbyteArray out;
 
-	(void) cls;
 	if (conn == NULL)
-		return NULL;
+		return (jobject) cls;
 	if ((name = sjni_dup_bytes(env, jname, NULL)) == NULL)
-		return NULL;
+		return (jobject) cls;
 	value = sjni_pq.parameterStatus(conn->pg, name);
 	free(name);
 	if (value == NULL)
 		return NULL;
-	return sjni_new_bytes(env, value, strlen(value));
+	out = sjni_new_bytes(env, value, strlen(value));
+	return out == NULL ? (jobject) cls : (jobject) out;
 }
 
 JNIEXPORT jint JNICALL
@@ -1939,7 +2049,7 @@ Java_org_stuntgres_pq_ConnSession_serverVersion0(JNIEnv *env, jclass cls, jlong 
 	sjni_conn  *conn = sjni_conn_of(env, handle);
 
 	(void) cls;
-	return conn == NULL ? 0 : sjni_pq.serverVersion(conn->pg);
+	return conn == NULL ? -1 : sjni_pq.serverVersion(conn->pg);
 }
 
 JNIEXPORT jint JNICALL
@@ -1948,16 +2058,17 @@ Java_org_stuntgres_pq_ConnSession_backendPid0(JNIEnv *env, jclass cls, jlong han
 	sjni_conn  *conn = sjni_conn_of(env, handle);
 
 	(void) cls;
-	return conn == NULL ? 0 : sjni_pq.backendPID(conn->pg);
+	return conn == NULL ? -1 : sjni_pq.backendPID(conn->pg);
 }
 ```
 
 ### 5.4 Simple execution (`sjni_exec.c`, PQ-06A)
 
 `sendQuery0(handle, sql)`: copy `sql`; `ok = sendQuery(conn, sql)`; free; return it as
-a boolean. `getResult0(handle)`: `res = getResult(conn)` (blocks until the next result
+an int (1 accepted, 0 library refusal; -1 shim failure). `getResult0(handle)`: `res = getResult(conn)` (blocks until the next result
 is complete); `NULL` → return null (the command is complete; this is not an error);
-else `sjni_result_to_java(env, conn, res)`. The loop over the results of a statement
+else convert with `sjni_result_to_java`, mapping a failed NULL conversion to cls.
+A failed handle check also returns cls, not normal end. The loop over the results of a statement
 string and its stop rule for COPY are in Java (`ConnExec.execAll`, 9.5). `exec0` (the
 blocking form that returns the last result) is in `sjni_result.c` (6.2). The complete
 file:
@@ -1969,7 +2080,7 @@ file:
 #include "sjni.h"
 #include "org_stuntgres_pq_ConnExec.h"
 
-JNIEXPORT jboolean JNICALL
+JNIEXPORT jint JNICALL
 Java_org_stuntgres_pq_ConnExec_sendQuery0(JNIEnv *env, jclass cls, jlong handle, jbyteArray jsql)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
@@ -1978,12 +2089,12 @@ Java_org_stuntgres_pq_ConnExec_sendQuery0(JNIEnv *env, jclass cls, jlong handle,
 
 	(void) cls;
 	if (conn == NULL)
-		return JNI_FALSE;
+		return -1;
 	if ((sql = sjni_dup_bytes(env, jsql, NULL)) == NULL)
-		return JNI_FALSE;
+		return -1;
 	ok = sjni_pq.sendQuery(conn->pg, sql);
 	free(sql);
-	return ok ? JNI_TRUE : JNI_FALSE;
+	return ok;
 }
 
 JNIEXPORT jobject JNICALL
@@ -1991,14 +2102,15 @@ Java_org_stuntgres_pq_ConnExec_getResult0(JNIEnv *env, jclass cls, jlong handle)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
 	sjni_pgresult *res;
+	jobject		out;
 
-	(void) cls;
 	if (conn == NULL)
-		return NULL;
+		return (jobject) cls;
 	res = sjni_pq.getResult(conn->pg);
 	if (res == NULL)
 		return NULL;
-	return sjni_result_to_java(env, conn, res);
+	out = sjni_result_to_java(env, conn, res);
+	return out == NULL ? (jobject) cls : out;
 }
 ```
 
@@ -2017,8 +2129,10 @@ Java_org_stuntgres_pq_ConnExec_getResult0(JNIEnv *env, jclass cls, jlong handle)
    loop, so 65535 parameters do not overflow the local frame.
 5. When `types` is not null: allocate and copy `count` OIDs. When `formats` is not
    null: allocate and copy `count` formats.
-6. Any failed allocation returns 0 with OUT_OF_MEMORY pending; the caller calls
-   `sjni_params_free`, which frees whatever was allocated.
+6. Any failure returns 0 with or without pending exception; the caller always calls
+   `sjni_params_free`, which frees whatever was allocated. Check NULL element retrieval
+   for pending exception before interpreting SQL NULL; check each void byte/int region
+   copy before any subsequent JNI/library call. Zero p before even pending-entry failure.
 
 `execParams0(handle, sql, types, values, formats)`: copy `sql`; load the parameters;
 `res = execParams(conn, sql, count, types, values, lengths, formats, 0)`; free; return
@@ -2049,9 +2163,12 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 {
 	size_t		total = 0;
 	size_t		used = 0;
-	int			count = (*env)->GetArrayLength(env, values);
+	int			count;
 
 	memset(p, 0, sizeof *p);
+	if ((*env)->ExceptionCheck(env))
+		return 0;
+	count = (*env)->GetArrayLength(env, values);
 	p->count = count;
 	if (count == 0)
 		return 1;
@@ -2065,6 +2182,8 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 	{
 		jbyteArray	item = (jbyteArray) (*env)->GetObjectArrayElement(env, values, i);
 
+		if (item == NULL && (*env)->ExceptionCheck(env))
+			return 0;
 		p->lengths[i] = 0;
 		if (item != NULL)
 		{
@@ -2082,11 +2201,16 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 
 		if (item == NULL)
 		{
+			if ((*env)->ExceptionCheck(env))
+				return 0;
 			p->values[i] = NULL;
 			continue;
 		}
-		(*env)->GetByteArrayRegion(env, item, 0, p->lengths[i], (jbyte *) p->arena + used);
+		if (p->lengths[i] > 0)
+			(*env)->GetByteArrayRegion(env, item, 0, p->lengths[i], (jbyte *) p->arena + used);
 		(*env)->DeleteLocalRef(env, item);
+		if ((*env)->ExceptionCheck(env))
+			return 0;
 		p->arena[used + (size_t) p->lengths[i]] = '\0';
 		p->values[i] = p->arena + used;
 		used += (size_t) p->lengths[i] + 1;
@@ -2097,6 +2221,8 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 		if (p->types == NULL)
 			return 0;
 		(*env)->GetIntArrayRegion(env, types, 0, count, (jint *) p->types);
+		if ((*env)->ExceptionCheck(env))
+			return 0;
 	}
 	if (formats != NULL)
 	{
@@ -2104,6 +2230,8 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 		if (p->formats == NULL)
 			return 0;
 		(*env)->GetIntArrayRegion(env, formats, 0, count, (jint *) p->formats);
+		if ((*env)->ExceptionCheck(env))
+			return 0;
 	}
 	return 1;
 }
@@ -2187,6 +2315,8 @@ Java_org_stuntgres_pq_ConnPrepared_prepare0(JNIEnv *env, jclass cls, jlong handl
 		if ((types = sjni_alloc(env, (size_t) count * sizeof *types)) == NULL)
 			goto fail;
 		(*env)->GetIntArrayRegion(env, jtypes, 0, count, (jint *) types);
+		if ((*env)->ExceptionCheck(env))
+			goto fail;
 	}
 	res = sjni_pq.prepare(conn->pg, name, sql, count, types);
 	free(name);
@@ -2195,6 +2325,7 @@ Java_org_stuntgres_pq_ConnPrepared_prepare0(JNIEnv *env, jclass cls, jlong handl
 	return sjni_result_to_java(env, conn, res);
 
 fail:
+	free(types);
 	free(name);
 	free(sql);
 	return NULL;
@@ -2340,9 +2471,9 @@ Java_org_stuntgres_pq_ConnEscape_setClientEncoding0(JNIEnv *env, jclass cls, jlo
 
 	(void) cls;
 	if (conn == NULL)
-		return -1;
+		return -2;
 	if ((name = sjni_dup_bytes(env, jname, NULL)) == NULL)
-		return -1;
+		return -2;
 	rc = sjni_pq.setClientEncoding(conn->pg, name);
 	free(name);
 	return rc;
@@ -2354,8 +2485,9 @@ Java_org_stuntgres_pq_ConnEscape_setClientEncoding0(JNIEnv *env, jclass cls, jlo
 `version0()`: `sjni_require_loaded`; a new array with the bytes of `Xversion()`.
 `clusterDrop0(host, port)`: copy both; `errbuf[1024]`; `ok = XclusterDrop(host, port,
 errbuf, 1024)`; free; return null when `ok`, else the bytes of `errbuf`. The complete
-file `sjni_cluster.c` (ran against the stand-in library of 10.9, not against libspq,
-which does not exist yet):
+file `sjni_cluster.c` (corrected design/prototype; its pre-repair version ran against
+the stand-in library of 10.9, not against libspq). Drop uses cls on copy/conversion
+failure and preserves null only for library success:
 
 ```c
 /* sjni_cluster.c - the SPQX extensions without a connection: version, cluster drop. */
@@ -2377,7 +2509,7 @@ Java_org_stuntgres_pq_PqCluster_version0(JNIEnv *env, jclass cls)
 	return sjni_new_bytes(env, version, strlen(version));
 }
 
-JNIEXPORT jbyteArray JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_stuntgres_pq_PqCluster_clusterDrop0(JNIEnv *env, jclass cls, jbyteArray jhost,
 										 jbyteArray jport)
 {
@@ -2385,16 +2517,16 @@ Java_org_stuntgres_pq_PqCluster_clusterDrop0(JNIEnv *env, jclass cls, jbyteArray
 	char	   *host;
 	char	   *port;
 	int			ok;
+	jbyteArray out;
 
-	(void) cls;
 	if (!sjni_require_loaded(env))
-		return NULL;
+		return (jobject) cls;
 	if ((host = sjni_dup_bytes(env, jhost, NULL)) == NULL)
-		return NULL;
+		return (jobject) cls;
 	if ((port = sjni_dup_bytes(env, jport, NULL)) == NULL)
 	{
 		free(host);
-		return NULL;
+		return (jobject) cls;
 	}
 	errbuf[0] = '\0';
 	ok = sjni_pq.XclusterDrop(host, port, errbuf, (int) sizeof errbuf);
@@ -2402,15 +2534,18 @@ Java_org_stuntgres_pq_PqCluster_clusterDrop0(JNIEnv *env, jclass cls, jbyteArray
 	free(port);
 	if (ok)
 		return NULL;
-	return sjni_new_bytes(env, errbuf, strlen(errbuf));
+	out = sjni_new_bytes(env, errbuf, strlen(errbuf));
+	return out == NULL ? (jobject) cls : (jobject) out;
 }
 ```
 
-`reset0(handle)`: `Xreset(conn)` as a boolean. `dump0(handle)`: `Xdump(conn, &buffer,
+`reset0(handle)`: `Xreset(conn)` as int 1/0 (library true/false), -1 for shim failure. `dump0(handle)`: `Xdump(conn, &buffer,
 &length)`; 0 → return null; else a new array of `length` bytes and `freemem(buffer)`.
 `restore0(handle, dump)`: copy the array with its length; `Xrestore(conn, copy,
-length)`; free. The complete file `sjni_ext.c` (**not run**: it compiles and links in
-the scratch shim; its functions need libspq):
+length)`; free; return 1/0 library outcome, -1 shim failure. Dump returns Object:
+null remains library failure; cls is helper/conversion failure, never a dump.
+The complete corrected file `sjni_ext.c` (**not run** against libspq; the original
+pre-repair version compiled and linked in the historical scratch shim):
 
 ```c
 /* sjni_ext.c - the SPQX extensions on a connection: reset, dump, restore. */
@@ -2419,18 +2554,18 @@ the scratch shim; its functions need libspq):
 #include "sjni.h"
 #include "org_stuntgres_pq_PqExt.h"
 
-JNIEXPORT jboolean JNICALL
+JNIEXPORT jint JNICALL
 Java_org_stuntgres_pq_PqExt_reset0(JNIEnv *env, jclass cls, jlong handle)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
 
 	(void) cls;
 	if (conn == NULL)
-		return JNI_FALSE;
-	return sjni_pq.Xreset(conn->pg) ? JNI_TRUE : JNI_FALSE;
+		return -1;
+	return sjni_pq.Xreset(conn->pg) ? 1 : 0;
 }
 
-JNIEXPORT jbyteArray JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_stuntgres_pq_PqExt_dump0(JNIEnv *env, jclass cls, jlong handle)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
@@ -2438,17 +2573,16 @@ Java_org_stuntgres_pq_PqExt_dump0(JNIEnv *env, jclass cls, jlong handle)
 	size_t		length = 0;
 	jbyteArray	out;
 
-	(void) cls;
 	if (conn == NULL)
-		return NULL;
+		return (jobject) cls;
 	if (!sjni_pq.Xdump(conn->pg, &buffer, &length))
 		return NULL;
 	out = sjni_new_bytes(env, buffer, length);
 	sjni_pq.freemem(buffer);
-	return out;
+	return out == NULL ? (jobject) cls : (jobject) out;
 }
 
-JNIEXPORT jboolean JNICALL
+JNIEXPORT jint JNICALL
 Java_org_stuntgres_pq_PqExt_restore0(JNIEnv *env, jclass cls, jlong handle, jbyteArray jdump)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
@@ -2458,12 +2592,12 @@ Java_org_stuntgres_pq_PqExt_restore0(JNIEnv *env, jclass cls, jlong handle, jbyt
 
 	(void) cls;
 	if (conn == NULL)
-		return JNI_FALSE;
+		return -1;
 	if ((dump = sjni_dup_bytes(env, jdump, &length)) == NULL)
-		return JNI_FALSE;
+		return -1;
 	ok = sjni_pq.Xrestore(conn->pg, dump, (size_t) length);
 	free(dump);
-	return ok ? JNI_TRUE : JNI_FALSE;
+	return ok ? 1 : 0;
 }
 ```
 
@@ -2884,10 +3018,12 @@ public final class PqResult {
 
 `jobject sjni_result_to_java(JNIEnv *env, sjni_conn *conn, sjni_pgresult *res)`:
 
-1. `res` is `NULL`: raise CALL_FAILED `the command failed: <errorMessage of the
-   connection>` and return `NULL`.
-2. `result = build(env, res)`; `clear(res)`; return `result`. `clear` runs whether
-   `build` succeeded or left an exception pending.
+1. Own res at entry. If already pending, skip assembly/reporting and go directly to
+   cleanup. Otherwise NULL res attempts CALL_FAILED `the command failed:
+   <errorMessage of the connection>` and returns NULL.
+2. `result = build(env, res)`; clear every owned nonnull res exactly once, even on
+   pending entry or assembly failure. NULL always means helper failure, even without
+   pending exception; callers must return their own failure domain.
 
 `build`:
 
@@ -2918,13 +3054,18 @@ public final class PqResult {
    array, free. `errorMessage` from `resultErrorMessage`.
 9. `FindClass("org/stuntgres/pq/PqResult")`, `GetMethodID("<init>", ...)`, `NewObject`
    with the thirteen arguments.
-10. Any step that fails (an array could not be made: `OutOfMemoryError` pending; a C
-    allocation failed: OUT_OF_MEMORY) returns `NULL` at once; local references are
-    released by the JVM when the native method returns.
+10. Check each lookup/allocation for NULL, each constructor for NULL and pending,
+    and every byte/int region write for pending before continuing. A non-error JNI
+    lookup/array-allocation return needs no redundant pending check. Failed local
+    capacity is failure even without pending. Free native stage/index/name/meta/packed
+    storage on all exits, return NULL (never a partial object). Locals remain bounded
+    by the enclosing native frame and `EnsureLocalCapacity(16)`; no marker allocation
+    or additional marker local is needed. Native failure need not have pending exception.
 
-`ResultCopy.exec0(handle, sql)` (the entry the tests of this part use, and
-`ConnExec.exec` later): copy `sql`; `res = exec(conn, sql)`; free; return
-`sjni_result_to_java`.
+Private `ResultCopy.exec0(handle, sql)`: copy `sql`; `res = exec(conn, sql)`; free;
+return `sjni_result_to_java`. Package callers, including the direct tests, use only
+`ResultCopy.exec`, which applies checkedRequired. `ConnExec.exec` retains the caller
+fence for the borrowed handle; the static seam needs no extra fence object.
 
 The complete files `sjni_result.c` and `ResultCopy.java`:
 
@@ -2983,6 +3124,8 @@ copy_cells(JNIEnv *env, const sjni_pgresult *res, int rows, int cols,
 				if (staged > 0)
 				{
 					(*env)->SetByteArrayRegion(env, data, flushed, staged, (const jbyte *) stage);
+					if ((*env)->ExceptionCheck(env))
+						goto fail;
 					flushed += staged;
 					staged = 0;
 				}
@@ -2990,6 +3133,8 @@ copy_cells(JNIEnv *env, const sjni_pgresult *res, int rows, int cols,
 				{
 					(*env)->SetByteArrayRegion(env, data, flushed, len,
 											   (const jbyte *) sjni_pq.getvalue(res, r, c));
+					if ((*env)->ExceptionCheck(env))
+						goto fail;
 					flushed += len;
 					len = 0;
 				}
@@ -3003,12 +3148,25 @@ copy_cells(JNIEnv *env, const sjni_pgresult *res, int rows, int cols,
 		}
 	}
 	if (staged > 0)
+	{
 		(*env)->SetByteArrayRegion(env, data, flushed, staged, (const jbyte *) stage);
+		if ((*env)->ExceptionCheck(env))
+			goto fail;
+	}
 	if (ncells > 0)
+	{
 		(*env)->SetIntArrayRegion(env, ends, 0, (jsize) ncells, index);
+		if ((*env)->ExceptionCheck(env))
+			goto fail;
+	}
 	free(stage);
 	free(index);
 	return 1;
+
+fail:
+	free(stage);
+	free(index);
+	return 0;
 }
 
 /* Build the field arrays: names concatenated, META_INTS ints per field. */
@@ -3020,6 +3178,7 @@ copy_fields(JNIEnv *env, const sjni_pgresult *res, int cols,
 	char	   *names;
 	jint	   *meta;
 	size_t		used = 0;
+	int			ok = 0;
 
 	for (int c = 0; c < cols; c++)
 		total += strlen(text(sjni_pq.fname(res, c)));
@@ -3049,15 +3208,22 @@ copy_fields(JNIEnv *env, const sjni_pgresult *res, int cols,
 		m[6] = sjni_pq.fformat(res, c);
 	}
 	*names_out = sjni_new_bytes(env, names, total);
-	if (*names_out != NULL)
+	if (*names_out == NULL)
+		goto done;
+	*meta_out = (*env)->NewIntArray(env, cols * META_INTS);
+	if (*meta_out == NULL)
+		goto done;
+	if (cols > 0)
 	{
-		*meta_out = (*env)->NewIntArray(env, cols * META_INTS);
-		if (*meta_out != NULL && cols > 0)
-			(*env)->SetIntArrayRegion(env, *meta_out, 0, cols * META_INTS, meta);
+		(*env)->SetIntArrayRegion(env, *meta_out, 0, cols * META_INTS, meta);
+		if ((*env)->ExceptionCheck(env))
+			goto done;
 	}
+	ok = 1;
+done:
 	free(names);
 	free(meta);
-	return *names_out != NULL && *meta_out != NULL;
+	return ok;
 }
 
 static jobject
@@ -3073,6 +3239,7 @@ build(JNIEnv *env, sjni_pgresult *res)
 	size_t		packed_len;
 	jclass		cls;
 	jmethodID	ctor;
+	jobject		result;
 	jbyteArray	command_status,
 				command_tuples,
 				names = NULL,
@@ -3126,6 +3293,8 @@ build(JNIEnv *env, sjni_pgresult *res)
 		jint		oid = (jint) sjni_pq.paramtype(res, i);
 
 		(*env)->SetIntArrayRegion(env, param_types, i, 1, &oid);
+		if ((*env)->ExceptionCheck(env))
+			return NULL;
 	}
 
 	packed_len = sjni_pack_fields(res, NULL);
@@ -3145,24 +3314,31 @@ build(JNIEnv *env, sjni_pgresult *res)
 	ctor = (*env)->GetMethodID(env, cls, "<init>", "(I[B[BIII[B[I[B[I[I[B[B)V");
 	if (ctor == NULL)
 		return NULL;
-	return (*env)->NewObject(env, cls, ctor,
+	result = (*env)->NewObject(env, cls, ctor,
 							 (jint) sjni_pq.resultStatus(res), command_status, command_tuples,
 							 (jint) sjni_pq.oidValue(res), (jint) cols, (jint) rows,
 							 names, meta, data, ends, param_types, error_fields, error_message);
+	if ((*env)->ExceptionCheck(env))
+		return NULL;
+	return result;
 }
 
 jobject
 sjni_result_to_java(JNIEnv *env, sjni_conn *conn, sjni_pgresult *res)
 {
-	jobject		result;
+	jobject		result = NULL;
 
+	if ((*env)->ExceptionCheck(env))
+		goto done;
 	if (res == NULL)
 	{
 		sjni_throw_conn(env, conn, "the command");
 		return NULL;
 	}
 	result = build(env, res);
-	sjni_pq.clear(res);
+done:
+	if (res != NULL)
+		sjni_pq.clear(res);
 	return result;
 }
 
@@ -3200,7 +3376,11 @@ final class ResultCopy {
      * @return the last result, or the first error result
      * @throws PqException kind TOO_LARGE, OUT_OF_MEMORY or CALL_FAILED
      */
-    static native PqResult exec0(long handle, byte[] sql) throws PqException;
+    static PqResult exec(long handle, byte[] sql) throws PqException {
+        return PqLibrary.checkedRequired(exec0(handle, sql));
+    }
+
+    private static native PqResult exec0(long handle, byte[] sql) throws PqException;
 }
 ```
 
@@ -3211,7 +3391,7 @@ final class ResultCopy {
 | values of one result | 2,147,483,639 bytes (`SJNI_MAX_ARRAY`) | `PqException` TOO_LARGE (text in 6.2); the result is cleared; the connection stays usable. |
 | cells of one result | 2,147,483,639 | the same, with the other text. |
 | one value | the same as all values | follows from the first row. |
-| Java heap too small for the arrays | — | the JVM's `OutOfMemoryError`; the result is cleared. |
+| Java heap too small for the arrays | — | allocation failure; preserve the JVM's throwable if present, otherwise Java observes NULL and throws the residual CALL_FAILED; result cleared. |
 
 Not exercised: a result beyond 2 GiB (the checks are plain 64-bit comparisons before
 any allocation). Exercised **(measured)**: a 10 MiB value in a result (30 ms on
@@ -3274,8 +3454,10 @@ Receiver `receive(void *arg, const sjni_pgresult *res)`:
 2. `FindClass("[B")`; `NewObjectArray(2 * count, ...)`.
 3. For each node from the head: make a `byte[]` of the packed fields and one of the
    message, store them at `2i` and `2i + 1`, delete the two local references, unlink
-   and free the node. If an array cannot be made, return null with the exception
-   pending; the nodes not yet handed over stay queued.
+   and free the node only after both stores succeed. Check each store before the
+   next JNI operation. Any helper/lookup/allocation/store failure returns cls; the
+   current/unprocessed remainder stays queued, earlier committed nodes stay consumed.
+   No partial list is published and no transactional replay is promised.
 4. Return the array. `ConnNotices.takeNotices` turns each pair into a `PqNotice`.
 
 The queue is not bounded: a caller that never drains keeps every notice until the
@@ -3360,7 +3542,7 @@ sjni_notice_discard(sjni_conn *conn)
 	conn->notice_count = 0;
 }
 
-JNIEXPORT jobjectArray JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_stuntgres_pq_ConnNotices_drainNotices0(JNIEnv *env, jclass cls, jlong handle)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
@@ -3368,28 +3550,33 @@ Java_org_stuntgres_pq_ConnNotices_drainNotices0(JNIEnv *env, jclass cls, jlong h
 	jclass		bytes_class;
 	int			count;
 
-	(void) cls;
-	if (conn == NULL || conn->notice_count == 0)
+	if (conn == NULL)
+		return (jobject) cls;
+	if (conn->notice_count == 0)
 		return NULL;
 	count = conn->notice_count;
 	if ((bytes_class = (*env)->FindClass(env, "[B")) == NULL)
-		return NULL;
+		return (jobject) cls;
 	if ((out = (*env)->NewObjectArray(env, 2 * count, bytes_class, NULL)) == NULL)
-		return NULL;
+		return (jobject) cls;
 	for (int i = 0; i < count; i++)
 	{
 		sjni_notice *notice = conn->notice_head;
 		jbyteArray	fields = sjni_new_bytes(env, notice->data, (size_t) notice->fields_len);
-		jbyteArray	message;
+		jbyteArray	message = NULL;
 
 		if (fields == NULL)
-			return NULL;
+			return (jobject) cls;
 		message = sjni_new_bytes(env, notice->data + notice->fields_len,
 								 (size_t) notice->message_len);
 		if (message == NULL)
-			return NULL;
+			goto item_fail;
 		(*env)->SetObjectArrayElement(env, out, 2 * i, fields);
+		if ((*env)->ExceptionCheck(env))
+			goto item_fail;
 		(*env)->SetObjectArrayElement(env, out, 2 * i + 1, message);
+		if ((*env)->ExceptionCheck(env))
+			goto item_fail;
 		(*env)->DeleteLocalRef(env, fields);
 		(*env)->DeleteLocalRef(env, message);
 		conn->notice_head = notice->next;
@@ -3397,6 +3584,13 @@ Java_org_stuntgres_pq_ConnNotices_drainNotices0(JNIEnv *env, jclass cls, jlong h
 			conn->notice_tail = NULL;
 		conn->notice_count--;
 		free(notice);
+		continue;
+
+item_fail:
+		(*env)->DeleteLocalRef(env, fields);
+		if (message != NULL)
+			(*env)->DeleteLocalRef(env, message);
+		return (jobject) cls;
 	}
 	return out;
 }
@@ -3407,9 +3601,10 @@ Java_org_stuntgres_pq_ConnNotices_drainNotices0(JNIEnv *env, jclass cls, jlong h
 `getCancel0(connection)`: `getCancel(conn)`; a null pointer raises CALL_FAILED
 `creating the cancel handle failed: <message>`. `cancel0(cancel)`: `errbuf[256]`;
 `cancel(cancel, errbuf, 256)` returns 1 → return null; else return the bytes of
-`errbuf`. It takes no connection handle, raises nothing and is the one function that may
+`errbuf`. It takes no connection handle and is the one function that may
 run while another thread is inside a call for the same connection. `freeCancel0`: ignore
-0, else `freeCancel`.
+0, else `freeCancel`. Pending entry returns cls before the library call; failed error
+conversion also returns cls. Java checks this before null-success interpretation.
 
 Behavior **(measured in oracle and server mode)**: a cancel sent while `SELECT
 pg_sleep(30)` runs ends that statement with a FATAL_ERROR result, SQLSTATE `57014`,
@@ -3440,19 +3635,22 @@ Java_org_stuntgres_pq_PqCancel_getCancel0(JNIEnv *env, jclass cls, jlong handle)
 	return (jlong) (intptr_t) cancel;
 }
 
-JNIEXPORT jbyteArray JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_stuntgres_pq_PqCancel_cancel0(JNIEnv *env, jclass cls, jlong cancel)
 {
 	char		errbuf[256];
 	size_t		n = 0;
+	jbyteArray out;
 
-	(void) cls;
+	if ((*env)->ExceptionCheck(env))
+		return (jobject) cls;
 	errbuf[0] = '\0';
 	if (sjni_pq.cancel((sjni_pgcancel *) (intptr_t) cancel, errbuf, (int) sizeof errbuf))
 		return NULL;
 	while (errbuf[n] != '\0')
 		n++;
-	return sjni_new_bytes(env, errbuf, n);
+	out = sjni_new_bytes(env, errbuf, n);
+	return out == NULL ? (jobject) cls : (jobject) out;
 }
 
 JNIEXPORT void JNICALL
@@ -3481,7 +3679,9 @@ most that long for the first notification, a negative value waits without limit.
    for notifications failed: <strerror>`. Go round the loop once more.
 4. Build a `PqNotification[]`: for each list element `new PqNotification(be_pid,
    bytes(relname), bytes(extra))` (constructor signature `(I[B[B)V`).
-5. On every path free each list element with `freemem`.
+5. Check each constructor and object-array store before any subsequent JNI operation.
+   Never return a partial array. On every path free each detached list element with
+   `freemem`; failure returns required NULL, empty success a real zero-length array.
 
 The shim polls the descriptor itself and does not need `socketPoll`. A thread inside a
 wait cannot be woken by another thread; callers pass a bound. Behavior **(measured)**:
@@ -3592,19 +3792,31 @@ Java_org_stuntgres_pq_ConnNotify_notifies0(JNIEnv *env, jclass cls, jlong handle
 	for (int i = 0; i < count; i++, n = n->next)
 	{
 		jbyteArray	channel = sjni_new_bytes(env, n->relname, strlen(n->relname));
-		jbyteArray	payload;
-		jobject		item;
+		jbyteArray	payload = NULL;
+		jobject		item = NULL;
 
 		if (channel == NULL)
 			goto fail;
 		if ((payload = sjni_new_bytes(env, n->extra, strlen(n->extra))) == NULL)
-			goto fail;
-		if ((item = (*env)->NewObject(env, ncls, ctor, (jint) n->be_pid, channel, payload)) == NULL)
-			goto fail;
+			goto item_fail;
+		item = (*env)->NewObject(env, ncls, ctor, (jint) n->be_pid, channel, payload);
+		if ((*env)->ExceptionCheck(env) || item == NULL)
+			goto item_fail;
 		(*env)->SetObjectArrayElement(env, out, i, item);
+		if ((*env)->ExceptionCheck(env))
+			goto item_fail;
 		(*env)->DeleteLocalRef(env, channel);
 		(*env)->DeleteLocalRef(env, payload);
 		(*env)->DeleteLocalRef(env, item);
+		continue;
+
+item_fail:
+		(*env)->DeleteLocalRef(env, channel);
+		if (payload != NULL)
+			(*env)->DeleteLocalRef(env, payload);
+		if (item != NULL)
+			(*env)->DeleteLocalRef(env, item);
+		goto fail;
 	}
 	goto done;
 
@@ -3625,12 +3837,14 @@ done:
 
 `putCopyData0(handle, buffer, offset, length)`: allocate `length` bytes, copy the region
 (an index outside the array leaves `ArrayIndexOutOfBoundsException` pending: free and
-return -1), `putCopyData(conn, copy, length)`, free, return the library's value.
+return -2), `putCopyData(conn, copy, length)`, free, return the library's value.
+Shim failures use -2; original library values including -1 remain verbatim.
 `putCopyEnd0(handle, errorMessage)`: copy the text unless it is null,
 `putCopyEnd(conn, text or NULL)`, free, return the value. `getCopyData0(handle)`:
 `n = getCopyData(conn, &buffer, 0)` (blocking); -1 → return null (the copy is done);
--2 or a null buffer → CALL_FAILED `reading COPY data failed: <message>`; else a new
-array of `n` bytes and `freemem(buffer)`.
+-2 or a null buffer → best-effort CALL_FAILED `reading COPY data failed: <message>`
+then cls; else a new array of `n` bytes and `freemem(buffer)` exactly once, mapping
+failed conversion to cls. Only the genuine EOF branch returns ordinary null.
 
 The sequence at this level **(measured)**:
 
@@ -3662,14 +3876,14 @@ Java_org_stuntgres_pq_ConnCopy_putCopyData0(JNIEnv *env, jclass cls, jlong handl
 
 	(void) cls;
 	if (conn == NULL)
-		return -1;
+		return -2;
 	if ((buffer = sjni_alloc(env, (size_t) length)) == NULL)
-		return -1;
+		return -2;
 	(*env)->GetByteArrayRegion(env, jbuffer, offset, length, (jbyte *) buffer);
 	if ((*env)->ExceptionCheck(env))
 	{
 		free(buffer);
-		return -1;
+		return -2;
 	}
 	rc = sjni_pq.putCopyData(conn->pg, buffer, length);
 	free(buffer);
@@ -3686,15 +3900,15 @@ Java_org_stuntgres_pq_ConnCopy_putCopyEnd0(JNIEnv *env, jclass cls, jlong handle
 
 	(void) cls;
 	if (conn == NULL)
-		return -1;
+		return -2;
 	if (jerror != NULL && (error = sjni_dup_bytes(env, jerror, NULL)) == NULL)
-		return -1;
+		return -2;
 	rc = sjni_pq.putCopyEnd(conn->pg, error);
 	free(error);
 	return rc;
 }
 
-JNIEXPORT jbyteArray JNICALL
+JNIEXPORT jobject JNICALL
 Java_org_stuntgres_pq_ConnCopy_getCopyData0(JNIEnv *env, jclass cls, jlong handle)
 {
 	sjni_conn  *conn = sjni_conn_of(env, handle);
@@ -3702,20 +3916,19 @@ Java_org_stuntgres_pq_ConnCopy_getCopyData0(JNIEnv *env, jclass cls, jlong handl
 	jbyteArray	row;
 	int			n;
 
-	(void) cls;
 	if (conn == NULL)
-		return NULL;
+		return (jobject) cls;
 	n = sjni_pq.getCopyData(conn->pg, &buffer, 0);
 	if (n == -1)
 		return NULL;
 	if (n < 0 || buffer == NULL)
 	{
 		sjni_throw_conn(env, conn, "reading COPY data");
-		return NULL;
+		return (jobject) cls;
 	}
 	row = sjni_new_bytes(env, buffer, (size_t) n);
 	sjni_pq.freemem(buffer);
-	return row;
+	return row == NULL ? (jobject) cls : (jobject) row;
 }
 ```
 
@@ -4871,7 +5084,15 @@ public final class PqNotification {
 | `public static String path()`, `public static String prefix()` | Path and prefix of the loaded library, null when nothing is loaded. |
 | `static void require(int feature) throws PqException` (package-private) | NOT_LOADED when nothing is loaded; UNSUPPORTED `the loaded library does not provide <prefix><Feature.name(feature)>` when the bit is clear. |
 
-The complete file:
+The complete corrected PqLibrary template below owns the package-private observers.
+They are plain comparison/return success paths: no boxing, varargs, reflection, lookup,
+copy or allocation. JVM pending dispatch precedes Java observation, so these methods
+never catch/remap an existing throwable. Residual Java exception construction may
+itself fail abruptly (JLS 17 §15.9.4); it must not be caught to return success.
+`load` checks boolean completion, then reads checked features/version into locals
+before publishing any fields; valid zero features/version is retained. A failed first
+load leaves all publication fields absent and permits retry; a failed different-load
+attempt preserves an already-loaded state. NativeLoader.shimLoaded can remain true.
 
 ```java
 package org.stuntgres.pq;
@@ -4910,11 +5131,15 @@ public final class PqLibrary {
             for (int i = 0; i < deps.length; i++) {
                 deps[i] = PqText.cstring(dependencies.get(i), "a library path");
             }
-            load0(deps, PqText.cstring(libraryPath, "the library path"),
-                symbolPrefix.getBytes(StandardCharsets.US_ASCII));
+            if (!load0(deps, PqText.cstring(libraryPath, "the library path"),
+                    symbolPrefix.getBytes(StandardCharsets.US_ASCII))) {
+                throw nativeFailure();
+            }
             if (!loaded) {
-                features = features0();
-                libVersion = libVersion0();
+                int loadedFeatures = checkedNonnegative(features0());
+                int loadedVersion = checkedNonnegative(libVersion0());
+                features = loadedFeatures;
+                libVersion = loadedVersion;
                 path = libraryPath;
                 prefix = symbolPrefix;
                 loaded = true;
@@ -4986,7 +5211,47 @@ public final class PqLibrary {
         }
     }
 
-    private static native void load0(byte[][] dependencies, byte[] path, byte[] prefix)
+    static PqException nativeFailure() {
+        return new PqException(PqException.CALL_FAILED,
+            "the native shim failed without an exception");
+    }
+
+    static <T> T checkedRequired(T value) throws PqException {
+        if (value == null) {
+            throw nativeFailure();
+        }
+        return value;
+    }
+
+    static Object checkedNullable(Object value, Class<?> failure) throws PqException {
+        if (value == failure) {
+            throw nativeFailure();
+        }
+        return value;
+    }
+
+    static int checkedNonnegative(int value) throws PqException {
+        if (value < 0) {
+            throw nativeFailure();
+        }
+        return value;
+    }
+
+    static int checkedCode(int value) throws PqException {
+        if (value == -2) {
+            throw nativeFailure();
+        }
+        return value;
+    }
+
+    static long checkedHandle(long value) throws PqException {
+        if (value == 0) {
+            throw nativeFailure();
+        }
+        return value;
+    }
+
+    private static native boolean load0(byte[][] dependencies, byte[] path, byte[] prefix)
         throws PqException;
 
     private static native int features0() throws PqException;
@@ -5021,18 +5286,18 @@ beyond letting a class call the methods above it.
 
 | Method | Behavior | Raises |
 |---|---|---|
-| `PqConnection.connect(String conninfo)`; `connect(String conninfo, long timeoutMillis)` | `ConnBase.open`: `NativeLoader.ensureLoaded()`; `connect0`; when `status0` is not OK read `errorMessage0`, `finish0` and raise CONNECT_FAILED with the trimmed message; else wrap the handle. A CALL_FAILED of `connect0` (`timeout expired`) is re-raised as CONNECT_FAILED. `timeoutMillis` 0 or negative: no limit. | CONNECT_FAILED, BAD_ARGUMENT, loader kinds |
+| `PqConnection.connect(String conninfo)`; `connect(String conninfo, long timeoutMillis)` | `ConnBase.open`: `NativeLoader.ensureLoaded()`; checked nonzero `connect0`; checked status and required message inside the cleanup try/finally; when status is not OK, finish once and raise CONNECT_FAILED with trimmed message. Native timeout is CONNECT_FAILED at origin; no Java catch/remap. Any failed observation finishes once; pending throwable identity is preserved. `timeoutMillis` 0 or negative: no limit. | CONNECT_FAILED, BAD_ARGUMENT, loader/shim kinds |
 | `close()` | Runs the release action (9.1): `finish0` once. Never raises. | |
 | `isClosed()` | True after `close()`. | |
 | `status()` | `ConnStatus` value. | CLOSED |
 | `errorMessage()` | The connection's last message, trailing line feeds removed; empty when none. | CLOSED |
 | `transactionStatus()` | `TransactionStatus` value. | CLOSED |
-| `parameterStatus(String name)` | The reported value or null. | CLOSED, BAD_ARGUMENT |
+| `parameterStatus(String name)` | Observe ConnSession.class before casting; the reported value or genuine absent null. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
 | `serverVersion()`, `backendPid()` | The library's numbers. | CLOSED |
-| `takeNotices()` | The queued notices, oldest first, in a new list; the immutable empty list when there are none. Each notice is returned once. | CLOSED |
-| `exec(String sql)` | `ResultCopy.exec0`: the last result of the string, or the first error result. | CLOSED, BAD_ARGUMENT, TOO_LARGE, CALL_FAILED `the command failed: ...` |
-| `sendQuery(String sql)` | `sendQuery0`; false → CALL_FAILED `sending the statement failed: <errorMessage()>`. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
-| `getResult()` | The next result or null. | CLOSED, TOO_LARGE |
+| `takeNotices()` | Observe ConnNotices.class before null-to-empty-list interpretation; queued notices oldest first, each returned once. Failed drain retains current/remainder; already committed prefix stays consumed. | CLOSED, CALL_FAILED |
+| `exec(String sql)` | `ResultCopy.exec` checked seam: the last result of the string, or the first error result. | CLOSED, BAD_ARGUMENT, TOO_LARGE, CALL_FAILED `the command failed: ...` |
+| `sendQuery(String sql)` | checked nonnegative `sendQuery0`; 0 → CALL_FAILED `sending the statement failed: <errorMessage()>`. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
+| `getResult()` | Observe ConnExec.class before casting; next result or genuine completion null, never conversion failure as end. | CLOSED, TOO_LARGE, CALL_FAILED |
 | `execAll(String sql)` | `sendQuery`, then `getResult` until null, collecting; **stop rule:** after adding a result whose status is COPY_IN, COPY_OUT or COPY_BOTH return at once (the library would return that result again and again until the copy is done); the caller performs the copy and then calls `getResult()` for the rest. | as the two above |
 | `execParams(String sql, int[] paramTypes, byte[][] paramValues, int[] paramFormats)` | `checkParams` (below), `execParams0`. `paramTypes` null: the server decides every type; `paramFormats` null: all text. | CLOSED, BAD_ARGUMENT, TOO_LARGE, CALL_FAILED |
 | `ConnParams.checkParams(int[] types, byte[][] values, int[] formats)` (static, package-private) | More than 65535 values; `types` or `formats` not null and of another length than `values`; a format other than 0 or 1; a zero byte in a text-format value: each BAD_ARGUMENT with the texts of 9.3. A null value is SQL NULL, an empty array the empty string. | BAD_ARGUMENT |
@@ -5041,12 +5306,12 @@ beyond letting a class call the methods above it.
 | `describePrepared(String name)` | `describePrepared0`. | as `exec` |
 | `closePrepared(String name)` | `PqLibrary.require(Feature.CLOSE_PREPARED)`, `closePrepared0`. | UNSUPPORTED, and as `exec` |
 | `notifies(long timeoutMillis)` | `notifies0` as a list (7.4). | CLOSED, CALL_FAILED |
-| `putCopyData(byte[] buffer, int offset, int length)` | `Objects.checkFromIndexSize`; nothing is sent for length 0; a value other than 1 from `putCopyData0` → CALL_FAILED `sending COPY data failed: <errorMessage()>`. | CLOSED, CALL_FAILED |
-| `putCopyEnd(String errorMessage)` | Other than 1 → CALL_FAILED `ending COPY failed: <errorMessage()>`. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
-| `getCopyData()` | One row or null at the end (7.5). | CLOSED, CALL_FAILED `reading COPY data failed: ...` |
+| `putCopyData(byte[] buffer, int offset, int length)` | `Objects.checkFromIndexSize`; nothing is sent for length 0; checkedCode rejects -2 first; a library value other than 1 from `putCopyData0` → CALL_FAILED `sending COPY data failed: <errorMessage()>`. | CLOSED, CALL_FAILED |
+| `putCopyEnd(String errorMessage)` | checkedCode rejects -2 first; library value other than 1 → CALL_FAILED `ending COPY failed: <errorMessage()>`. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
+| `getCopyData()` | Observe ConnCopy.class before casting; one row or genuine EOF null (7.5). | CLOSED, CALL_FAILED `reading COPY data failed: ...` |
 | `escapeLiteral(String text)`, `escapeIdentifier(String text)` | The quoted form as the library returns it (measured values below). | CLOSED, BAD_ARGUMENT, CALL_FAILED `escaping a literal failed: ...` (`escaping an identifier failed: ...`) |
 | `clientEncoding()` | `parameterStatus("client_encoding")`. | CLOSED |
-| `setClientEncoding(String name)` | Nonzero from the library → CALL_FAILED `setting the client encoding failed: <errorMessage()>`. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
+| `setClientEncoding(String name)` | checkedCode rejects -2 first; nonzero from the library → CALL_FAILED `setting the client encoding failed: <errorMessage()>`. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
 
 Measured values of the two escape methods (oracle and server mode agree). In Java
 source notation: `escapeLiteral("it's a \\ test")` returns `" E'it''s a \\\\ test'"`
@@ -5054,7 +5319,15 @@ source notation: `escapeLiteral("it's a \\ test")` returns `" E'it''s a \\\\ tes
 `escapeLiteral("")` returns `"''"`; `escapeLiteral("\uD83D\uDE00")` returns the emoji
 between single quotes; `escapeIdentifier("a\"b")` returns `"\"a\"\"b\""`.
 
-The complete files, in chain order:
+Every native call below is observed in its disjoint domain before public return,
+decode, list construction or library-failure diagnostics. Required arrays/results
+use checkedRequired; scalar BAD=1, UNKNOWN=4 and version/PID zero remain legitimate.
+If fetching a library diagnostic fails, that failure propagates, not invented text.
+The exact residual of 9.4 is additive to the normal kinds listed in this table.
+All original public signatures, finally reachability fences, checkParams validation,
+constructors and the unlocked single-thread-per-connection chain remain unchanged.
+
+The complete corrected files, in chain order:
 
 ```java
 package org.stuntgres.pq;
@@ -5099,24 +5372,18 @@ public abstract class ConnBase implements AutoCloseable {
      * @param timeoutMillis the longest time the attempt may take; 0 for no limit
      * @return the handle of a connection with status OK
      * @throws PqException kind CONNECT_FAILED with the library's message (or
-     *         {@code "timeout expired"}), or a load failure
+     *         {@code "timeout expired"}), a load failure or a shim failure; pending
+     *         throwables propagate unchanged, never remapped by kind
      */
     static long open(String conninfo, long timeoutMillis) throws PqException {
         NativeLoader.ensureLoaded();
-        long handle;
-        try {
-            handle = connect0(PqText.cstring(conninfo, "the connection string"),
-                Math.max(timeoutMillis, 0));
-        } catch (PqException e) {
-            if (e.kind() == PqException.CALL_FAILED) {
-                throw new PqException(PqException.CONNECT_FAILED, e.getMessage());
-            }
-            throw e;
-        }
+        long handle = PqLibrary.checkedHandle(
+            connect0(PqText.cstring(conninfo, "the connection string"),
+                Math.max(timeoutMillis, 0)));
         boolean ok = false;
         try {
-            if (status0(handle) != ConnStatus.OK) {
-                byte[] message = errorMessage0(handle);
+            if (PqLibrary.checkedNonnegative(status0(handle)) != ConnStatus.OK) {
+                byte[] message = PqLibrary.checkedRequired(errorMessage0(handle));
                 throw new PqException(PqException.CONNECT_FAILED,
                     PqText.trimNewlines(PqText.decode(message, 0, message.length)));
             }
@@ -5166,7 +5433,7 @@ public abstract class ConnBase implements AutoCloseable {
      */
     public final int status() throws PqException {
         try {
-            return status0(handle());
+            return PqLibrary.checkedNonnegative(status0(handle()));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5180,7 +5447,7 @@ public abstract class ConnBase implements AutoCloseable {
      */
     public final String errorMessage() throws PqException {
         try {
-            byte[] message = errorMessage0(handle());
+            byte[] message = PqLibrary.checkedRequired(errorMessage0(handle()));
             return PqText.trimNewlines(PqText.decode(message, 0, message.length));
         } finally {
             Reference.reachabilityFence(this);
@@ -5217,7 +5484,7 @@ public abstract class ConnSession extends ConnBase {
      */
     public final int transactionStatus() throws PqException {
         try {
-            return transactionStatus0(handle());
+            return PqLibrary.checkedNonnegative(transactionStatus0(handle()));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5232,7 +5499,9 @@ public abstract class ConnSession extends ConnBase {
      */
     public final String parameterStatus(String name) throws PqException {
         try {
-            byte[] value = parameterStatus0(handle(), PqText.cstring(name, "the parameter name"));
+            byte[] value = (byte[]) PqLibrary.checkedNullable(
+                parameterStatus0(handle(), PqText.cstring(name, "the parameter name")),
+                ConnSession.class);
             return value == null ? null : PqText.decode(value, 0, value.length);
         } finally {
             Reference.reachabilityFence(this);
@@ -5247,7 +5516,7 @@ public abstract class ConnSession extends ConnBase {
      */
     public final int serverVersion() throws PqException {
         try {
-            return serverVersion0(handle());
+            return PqLibrary.checkedNonnegative(serverVersion0(handle()));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5261,7 +5530,7 @@ public abstract class ConnSession extends ConnBase {
      */
     public final int backendPid() throws PqException {
         try {
-            return backendPid0(handle());
+            return PqLibrary.checkedNonnegative(backendPid0(handle()));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5269,7 +5538,7 @@ public abstract class ConnSession extends ConnBase {
 
     private static native int transactionStatus0(long handle) throws PqException;
 
-    private static native byte[] parameterStatus0(long handle, byte[] name) throws PqException;
+    private static native Object parameterStatus0(long handle, byte[] name) throws PqException;
 
     private static native int serverVersion0(long handle) throws PqException;
 
@@ -5300,7 +5569,8 @@ public abstract class ConnNotices extends ConnSession {
      */
     public final List<PqNotice> takeNotices() throws PqException {
         try {
-            byte[][] raw = drainNotices0(handle());
+            byte[][] raw = (byte[][]) PqLibrary.checkedNullable(
+                drainNotices0(handle()), ConnNotices.class);
             if (raw == null) {
                 return Collections.emptyList();
             }
@@ -5314,7 +5584,7 @@ public abstract class ConnNotices extends ConnSession {
         }
     }
 
-    private static native byte[][] drainNotices0(long handle) throws PqException;
+    private static native Object drainNotices0(long handle) throws PqException;
 }
 ```
 
@@ -5340,7 +5610,7 @@ public abstract class ConnExec extends ConnNotices {
      */
     public final PqResult exec(String sql) throws PqException {
         try {
-            return ResultCopy.exec0(handle(), PqText.cstring(sql, "the statement"));
+            return ResultCopy.exec(handle(), PqText.cstring(sql, "the statement"));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5356,7 +5626,8 @@ public abstract class ConnExec extends ConnNotices {
     public final void sendQuery(String sql) throws PqException {
         try {
             long h = handle();
-            if (!sendQuery0(h, PqText.cstring(sql, "the statement"))) {
+            if (PqLibrary.checkedNonnegative(
+                    sendQuery0(h, PqText.cstring(sql, "the statement"))) == 0) {
                 throw new PqException(PqException.CALL_FAILED,
                     "sending the statement failed: " + errorMessage());
             }
@@ -5373,7 +5644,7 @@ public abstract class ConnExec extends ConnNotices {
      */
     public final PqResult getResult() throws PqException {
         try {
-            return getResult0(handle());
+            return (PqResult) PqLibrary.checkedNullable(getResult0(handle()), ConnExec.class);
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5405,9 +5676,9 @@ public abstract class ConnExec extends ConnNotices {
         }
     }
 
-    private static native boolean sendQuery0(long handle, byte[] sql) throws PqException;
+    private static native int sendQuery0(long handle, byte[] sql) throws PqException;
 
-    private static native PqResult getResult0(long handle) throws PqException;
+    private static native Object getResult0(long handle) throws PqException;
 }
 ```
 
@@ -5440,8 +5711,8 @@ public abstract class ConnParams extends ConnExec {
             int[] paramFormats) throws PqException {
         try {
             checkParams(paramTypes, paramValues, paramFormats);
-            return execParams0(handle(), PqText.cstring(sql, "the statement"), paramTypes,
-                paramValues, paramFormats);
+            return PqLibrary.checkedRequired(execParams0(handle(),
+                PqText.cstring(sql, "the statement"), paramTypes, paramValues, paramFormats));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5507,8 +5778,9 @@ public abstract class ConnPrepared extends ConnParams {
                 throw new PqException(PqException.BAD_ARGUMENT,
                     "too many parameters: " + paramTypes.length + " (the limit is 65535)");
             }
-            return prepare0(handle(), PqText.cstring(name, "the statement name"),
-                PqText.cstring(sql, "the statement"), paramTypes);
+            return PqLibrary.checkedRequired(prepare0(handle(),
+                PqText.cstring(name, "the statement name"),
+                PqText.cstring(sql, "the statement"), paramTypes));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5528,8 +5800,8 @@ public abstract class ConnPrepared extends ConnParams {
             throws PqException {
         try {
             ConnParams.checkParams(null, paramValues, paramFormats);
-            return execPrepared0(handle(), PqText.cstring(name, "the statement name"),
-                paramValues, paramFormats);
+            return PqLibrary.checkedRequired(execPrepared0(handle(),
+                PqText.cstring(name, "the statement name"), paramValues, paramFormats));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5544,7 +5816,8 @@ public abstract class ConnPrepared extends ConnParams {
      */
     public final PqResult describePrepared(String name) throws PqException {
         try {
-            return describePrepared0(handle(), PqText.cstring(name, "the statement name"));
+            return PqLibrary.checkedRequired(
+                describePrepared0(handle(), PqText.cstring(name, "the statement name")));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5560,7 +5833,8 @@ public abstract class ConnPrepared extends ConnParams {
     public final PqResult closePrepared(String name) throws PqException {
         try {
             PqLibrary.require(Feature.CLOSE_PREPARED);
-            return closePrepared0(handle(), PqText.cstring(name, "the statement name"));
+            return PqLibrary.checkedRequired(
+                closePrepared0(handle(), PqText.cstring(name, "the statement name")));
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5604,7 +5878,7 @@ public abstract class ConnNotify extends ConnPrepared {
      */
     public final List<PqNotification> notifies(long timeoutMillis) throws PqException {
         try {
-            PqNotification[] found = notifies0(handle(), timeoutMillis);
+            PqNotification[] found = PqLibrary.checkedRequired(notifies0(handle(), timeoutMillis));
             return found.length == 0 ? Collections.emptyList() : Arrays.asList(found);
         } finally {
             Reference.reachabilityFence(this);
@@ -5640,7 +5914,8 @@ public abstract class ConnCopy extends ConnNotify {
         try {
             Objects.checkFromIndexSize(offset, length, buffer.length);
             long h = handle();
-            if (length > 0 && putCopyData0(h, buffer, offset, length) != 1) {
+            if (length > 0
+                    && PqLibrary.checkedCode(putCopyData0(h, buffer, offset, length)) != 1) {
                 throw new PqException(PqException.CALL_FAILED,
                     "sending COPY data failed: " + errorMessage());
             }
@@ -5659,7 +5934,7 @@ public abstract class ConnCopy extends ConnNotify {
         try {
             byte[] error = errorMessage == null ? null
                 : PqText.cstring(errorMessage, "the error message");
-            if (putCopyEnd0(handle(), error) != 1) {
+            if (PqLibrary.checkedCode(putCopyEnd0(handle(), error)) != 1) {
                 throw new PqException(PqException.CALL_FAILED,
                     "ending COPY failed: " + errorMessage());
             }
@@ -5676,7 +5951,7 @@ public abstract class ConnCopy extends ConnNotify {
      */
     public final byte[] getCopyData() throws PqException {
         try {
-            return getCopyData0(handle());
+            return (byte[]) PqLibrary.checkedNullable(getCopyData0(handle()), ConnCopy.class);
         } finally {
             Reference.reachabilityFence(this);
         }
@@ -5687,7 +5962,7 @@ public abstract class ConnCopy extends ConnNotify {
 
     private static native int putCopyEnd0(long handle, byte[] errorMessage) throws PqException;
 
-    private static native byte[] getCopyData0(long handle) throws PqException;
+    private static native Object getCopyData0(long handle) throws PqException;
 }
 ```
 
@@ -5711,7 +5986,8 @@ public abstract class ConnEscape extends ConnCopy {
      */
     public final String escapeLiteral(String text) throws PqException {
         try {
-            byte[] out = escapeLiteral0(handle(), PqText.cstring(text, "the text"));
+            byte[] out = PqLibrary.checkedRequired(
+                escapeLiteral0(handle(), PqText.cstring(text, "the text")));
             return PqText.decode(out, 0, out.length);
         } finally {
             Reference.reachabilityFence(this);
@@ -5727,7 +6003,8 @@ public abstract class ConnEscape extends ConnCopy {
      */
     public final String escapeIdentifier(String text) throws PqException {
         try {
-            byte[] out = escapeIdentifier0(handle(), PqText.cstring(text, "the identifier"));
+            byte[] out = PqLibrary.checkedRequired(
+                escapeIdentifier0(handle(), PqText.cstring(text, "the identifier")));
             return PqText.decode(out, 0, out.length);
         } finally {
             Reference.reachabilityFence(this);
@@ -5752,7 +6029,8 @@ public abstract class ConnEscape extends ConnCopy {
      */
     public final void setClientEncoding(String name) throws PqException {
         try {
-            if (setClientEncoding0(handle(), PqText.cstring(name, "the encoding name")) != 0) {
+            if (PqLibrary.checkedCode(
+                    setClientEncoding0(handle(), PqText.cstring(name, "the encoding name"))) != 0) {
                 throw new PqException(PqException.CALL_FAILED,
                     "setting the client encoding failed: " + errorMessage());
             }
@@ -5861,8 +6139,8 @@ final class HandleRelease {
 
 | Member | Behavior | Raises |
 |---|---|---|
-| `public static PqCancel of(ConnBase connection)` | `getCancel0(connection.handle())`, fence on the connection. A call on the connection like any other: not while another thread uses it. | CLOSED, CALL_FAILED |
-| `public synchronized void cancel()` | Handle 0 → CLOSED `the cancel handle is closed`; `cancel0`; a non-null answer → CALL_FAILED `the cancel request failed: <text>`. May be called from any thread at any time, also after the connection was closed. | CLOSED, CALL_FAILED |
+| `public static PqCancel of(ConnBase connection)` | checkedHandle rejects zero from `getCancel0(connection.handle())` before constructing a wrapper; fence on the connection. A call on the connection like any other: not while another thread uses it. | CLOSED, CALL_FAILED |
+| `public synchronized void cancel()` | Handle 0 → CLOSED `the cancel handle is closed`; observe PqCancel.class from `cancel0` before interpreting null success; a non-null error payload → CALL_FAILED `the cancel request failed: <text>`. May be called from any thread at any time, also after the connection was closed. | CLOSED, CALL_FAILED |
 | `public synchronized void close()` | Runs the release action. | |
 
 `cancel()` and `close()` synchronize on the cancel object, never on the connection, so a
@@ -5913,7 +6191,7 @@ public final class PqCancel implements AutoCloseable {
      */
     public static PqCancel of(ConnBase connection) throws PqException {
         try {
-            return new PqCancel(getCancel0(connection.handle()));
+            return new PqCancel(PqLibrary.checkedHandle(getCancel0(connection.handle())));
         } finally {
             Reference.reachabilityFence(connection);
         }
@@ -5931,7 +6209,7 @@ public final class PqCancel implements AutoCloseable {
         if (h == 0) {
             throw new PqException(PqException.CLOSED, "the cancel handle is closed");
         }
-        byte[] error = cancel0(h);
+        byte[] error = (byte[]) PqLibrary.checkedNullable(cancel0(h), PqCancel.class);
         if (error != null) {
             throw new PqException(PqException.CALL_FAILED, "the cancel request failed: "
                 + PqText.trimNewlines(PqText.decode(error, 0, error.length)));
@@ -5946,7 +6224,7 @@ public final class PqCancel implements AutoCloseable {
 
     private static native long getCancel0(long connection) throws PqException;
 
-    private static native byte[] cancel0(long cancel);
+    private static native Object cancel0(long cancel);
 
     private static native void freeCancel0(long cancel);
 }
@@ -5958,11 +6236,11 @@ Both exist only for libspq; with a real libpq every method raises UNSUPPORTED.
 
 | Method | Behavior | Raises |
 |---|---|---|
-| `PqCluster.version()` | `ensureLoaded`, `require(EXT_VERSION)`, `version0`. | UNSUPPORTED, loader kinds |
-| `PqCluster.drop(String host, String port)` | `ensureLoaded`, `require(EXT_CLUSTER_DROP)`, `clusterDrop0`; an answer → CALL_FAILED `dropping the cluster failed: <text>`. | UNSUPPORTED, BAD_ARGUMENT, CALL_FAILED |
-| `PqExt.reset(ConnBase connection)` | `require(EXT_RESET)`; false → CALL_FAILED `resetting the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED |
-| `PqExt.dump(ConnBase connection)` | `require(EXT_DUMP)`; null → CALL_FAILED `dumping the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED, TOO_LARGE |
-| `PqExt.restore(ConnBase connection, byte[] dump)` | `require(EXT_RESTORE)`; false → CALL_FAILED `restoring the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED |
+| `PqCluster.version()` | `ensureLoaded`, `require(EXT_VERSION)`, checkedRequired `version0`. | UNSUPPORTED, loader kinds |
+| `PqCluster.drop(String host, String port)` | `ensureLoaded`, `require(EXT_CLUSTER_DROP)`, observe PqCluster.class before null success/cast of `clusterDrop0`; an error payload → CALL_FAILED `dropping the cluster failed: <text>`. | UNSUPPORTED, BAD_ARGUMENT, CALL_FAILED |
+| `PqExt.reset(ConnBase connection)` | `require(EXT_RESET)`; checkedNonnegative rejects -1; library 0 → CALL_FAILED `resetting the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED |
+| `PqExt.dump(ConnBase connection)` | `require(EXT_DUMP)`; observe PqExt.class before casting; library null → CALL_FAILED `dumping the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED, TOO_LARGE |
+| `PqExt.restore(ConnBase connection, byte[] dump)` | `require(EXT_RESTORE)`; checkedNonnegative rejects -1; library 0 → CALL_FAILED `restoring the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED |
 
 ```java
 package org.stuntgres.pq;
@@ -5981,7 +6259,7 @@ public final class PqCluster {
     public static String version() throws PqException {
         NativeLoader.ensureLoaded();
         PqLibrary.require(Feature.EXT_VERSION);
-        byte[] text = version0();
+        byte[] text = PqLibrary.checkedRequired(version0());
         return PqText.decode(text, 0, text.length);
     }
 
@@ -5996,8 +6274,9 @@ public final class PqCluster {
     public static void drop(String host, String port) throws PqException {
         NativeLoader.ensureLoaded();
         PqLibrary.require(Feature.EXT_CLUSTER_DROP);
-        byte[] error = clusterDrop0(PqText.cstring(host, "the host"),
-            PqText.cstring(port, "the port"));
+        byte[] error = (byte[]) PqLibrary.checkedNullable(
+            clusterDrop0(PqText.cstring(host, "the host"), PqText.cstring(port, "the port")),
+            PqCluster.class);
         if (error != null) {
             throw new PqException(PqException.CALL_FAILED,
                 "dropping the cluster failed: " + PqText.decode(error, 0, error.length));
@@ -6006,11 +6285,12 @@ public final class PqCluster {
 
     private static native byte[] version0() throws PqException;
 
-    private static native byte[] clusterDrop0(byte[] host, byte[] port) throws PqException;
+    private static native Object clusterDrop0(byte[] host, byte[] port) throws PqException;
 }
 ```
 
-`PqExt.java` (**not run**: it compiles; its methods need libspq):
+`PqExt.java` (corrected design/prototype, **not run** against libspq; only the
+pre-repair version compiled in the original experiments):
 
 ```java
 package org.stuntgres.pq;
@@ -6031,7 +6311,7 @@ public final class PqExt {
     public static void reset(ConnBase connection) throws PqException {
         try {
             PqLibrary.require(Feature.EXT_RESET);
-            if (!reset0(connection.handle())) {
+            if (PqLibrary.checkedNonnegative(reset0(connection.handle())) == 0) {
                 throw new PqException(PqException.CALL_FAILED,
                     "resetting the database failed: " + connection.errorMessage());
             }
@@ -6050,7 +6330,8 @@ public final class PqExt {
     public static byte[] dump(ConnBase connection) throws PqException {
         try {
             PqLibrary.require(Feature.EXT_DUMP);
-            byte[] dump = dump0(connection.handle());
+            byte[] dump = (byte[]) PqLibrary.checkedNullable(
+                dump0(connection.handle()), PqExt.class);
             if (dump == null) {
                 throw new PqException(PqException.CALL_FAILED,
                     "dumping the database failed: " + connection.errorMessage());
@@ -6071,7 +6352,7 @@ public final class PqExt {
     public static void restore(ConnBase connection, byte[] dump) throws PqException {
         try {
             PqLibrary.require(Feature.EXT_RESTORE);
-            if (!restore0(connection.handle(), dump)) {
+            if (PqLibrary.checkedNonnegative(restore0(connection.handle(), dump)) == 0) {
                 throw new PqException(PqException.CALL_FAILED,
                     "restoring the database failed: " + connection.errorMessage());
             }
@@ -6080,11 +6361,11 @@ public final class PqExt {
         }
     }
 
-    private static native boolean reset0(long handle) throws PqException;
+    private static native int reset0(long handle) throws PqException;
 
-    private static native byte[] dump0(long handle) throws PqException;
+    private static native Object dump0(long handle) throws PqException;
 
-    private static native boolean restore0(long handle, byte[] dump) throws PqException;
+    private static native int restore0(long handle, byte[] dump) throws PqException;
 }
 ```
 
@@ -7925,6 +8206,11 @@ Rules, in addition to R7 of the implementation parts:
 ### 11.1 Parts
 
 Every part lists `JDBC-DESIGN-NATIVE` as a prerequisite; the table shows the others.
+JDBC-PQ-00-JNI-ERROR-CONTRACT is the bounded design/header repair, depending only on
+completed DESIGN-NATIVE and HEADER, not UTIL or any consumer. The sixteen affected
+unfinished owners below also depend on it **directly**, retaining every existing
+capability edge. Their native production features remain unimplemented by this repair;
+completed owner statuses, original plans/summaries and measured provenance stay intact.
 "Size" is code + tests in lines. IDs are prefixed `JDBC-`.
 
 | Part | Outcome | Prerequisites | Size |
@@ -7934,31 +8220,31 @@ Every part lists `JDBC-DESIGN-NATIVE` as a prerequisite; the table shows the oth
 | `PQ-01A-CONSTANTS` | `ConnStatus`, `ExecStatus`, `TransactionStatus`, `DiagField`, `Feature` | BUILD-02 | 215 + 80 |
 | `PQ-01B-VALUES` | `PqException`, `PqText`, `Conninfo`, `PqNotice`, `PqNotification` | BUILD-02 | 285 + 130 |
 | `PQ-02A-HEADER` | `sjni.h`, `sjni_check.c`; the shim builds | PQ-01A, PQ-01B | 385 + 0 |
-| `PQ-02B-UTIL` | `sjni_util.c`, stand-in library sources and their build script | PQ-02A | 210 + 0 |
-| `PQ-02C-LOAD` | `sjni_load.c`, `PqLibrary` | PQ-02B | 390 + 0 |
-| `PQ-03A-LOADER` | `NativeLoader` (platform, test seam, directory property), stub `NativeExtractor` | PQ-02C | 240 + 150 |
+| `PQ-00-JNI-ERROR-CONTRACT` | Corrected design/header failure prerequisite only; no native-family implementation | PQ-02A | bounded repair |
+| `PQ-02B-UTIL` | `sjni_util.c`, stand-in library sources and their build script | PQ-02A, PQ-00-JNI-ERROR-CONTRACT | 210 + 0 |
+| `PQ-02C-LOAD` | `sjni_load.c`, `PqLibrary` | PQ-02B, PQ-00-JNI-ERROR-CONTRACT | 390 + 0 |
+| `PQ-03A-LOADER` | `NativeLoader` (platform, test seam, directory property), stub `NativeExtractor` | PQ-02C, PQ-00-JNI-ERROR-CONTRACT | 240 + 150 |
 | `PQ-03B-EXTRACT` | `NativeExtractor`: extraction from the class path | PQ-03A | 205 + 110 |
 | `TEST-01A-SUPPORT` | `DatabaseTest`, `ReferenceToo`, `NativeOnly`, `DatabaseExtension`, `Backend`, `Props`, `TestDatabase` | PQ-01B | 345 + 70 |
 | `TEST-01G-GATES` | `Modes`, `RequiresFeature`, `GateCondition`, tag audit | PQ-03A, TEST-01A | 90 + 95 |
 | `TEST-01B-CONTAINER` | Reference and oracle mode: scripts, libpq 18, `ContainerBackend` | TEST-01G | 195 + 110 |
 | `TEST-01C-SERVER` | Server mode: script, `ServerBackend` | TEST-01B | 165 + 90 |
-| `PQ-04A-CONN-BASE` | `sjni_conn.c`, `ConnBase`, stubs `HandleRelease` and `sjni_notice.c` | TEST-01C | 310 + 110 |
-| `PQ-04B-SESSION` | `sjni_session.c`, `ConnSession`, `PqConnection`, seven stub classes | PQ-04A | 225 + 110 |
+| `PQ-04A-CONN-BASE` | `sjni_conn.c`, `ConnBase`, stubs `HandleRelease` and `sjni_notice.c` | TEST-01C, PQ-00-JNI-ERROR-CONTRACT | 310 + 110 |
+| `PQ-04B-SESSION` | `sjni_session.c`, `ConnSession`, `PqConnection`, seven stub classes | PQ-04A, PQ-00-JNI-ERROR-CONTRACT | 225 + 110 |
 | `PQ-05A-RESULT-CLASS` | `PqResult` | PQ-01A, PQ-01B | 326 + 90 |
-| `PQ-05B-RESULT-COPY` | `sjni_result.c`, `ResultCopy` | PQ-05A, PQ-04B | 270 + 150 |
-| `PQ-06A-EXEC` | `sjni_exec.c`, `ConnExec` | PQ-05B | 130 + 170 |
-| `PQ-06B-PARAMS` | `sjni_params.c`, `ConnParams` | PQ-06A | 180 + 160 |
-| `PQ-07-PREPARED` | `sjni_prepared.c`, `ConnPrepared` | PQ-06B | 205 + 170 |
-| `PQ-08-NOTICES` | `sjni_notice.c`, `ConnNotices` | PQ-06A | 135 + 120 |
-| `PQ-09-CANCEL` | `sjni_cancel.c`, `PqCancel` | PQ-06A | 125 + 130 |
-| `PQ-10-NOTIFY` | `sjni_notify.c`, `ConnNotify` | PQ-06A | 165 + 120 |
-| `PQ-11-COPY` | `sjni_copy.c`, `ConnCopy` | PQ-06A | 145 + 150 |
-| `PQ-12-ESCAPE` | `sjni_escape.c`, `ConnEscape` | PQ-04B | 145 + 110 |
+| `PQ-05B-RESULT-COPY` | `sjni_result.c`, `ResultCopy` | PQ-05A, PQ-04B, PQ-00-JNI-ERROR-CONTRACT | 270 + 150 |
+| `PQ-06A-EXEC` | `sjni_exec.c`, `ConnExec` | PQ-05B, PQ-00-JNI-ERROR-CONTRACT | 130 + 170 |
+| `PQ-06B-PARAMS` | `sjni_params.c`, `ConnParams` | PQ-06A, PQ-00-JNI-ERROR-CONTRACT | 180 + 160 |
+| `PQ-07-PREPARED` | `sjni_prepared.c`, `ConnPrepared` | PQ-06B, PQ-00-JNI-ERROR-CONTRACT | 205 + 170 |
+| `PQ-08-NOTICES` | `sjni_notice.c`, `ConnNotices` | PQ-06A, PQ-00-JNI-ERROR-CONTRACT | 135 + 120 |
+| `PQ-09-CANCEL` | `sjni_cancel.c`, `PqCancel` | PQ-06A, PQ-00-JNI-ERROR-CONTRACT | 125 + 130 |
+| `PQ-10-NOTIFY` | `sjni_notify.c`, `ConnNotify` | PQ-06A, PQ-00-JNI-ERROR-CONTRACT | 165 + 120 |
+| `PQ-11-COPY` | `sjni_copy.c`, `ConnCopy` | PQ-06A, PQ-00-JNI-ERROR-CONTRACT | 145 + 150 |
+| `PQ-12-ESCAPE` | `sjni_escape.c`, `ConnEscape` | PQ-04B, PQ-00-JNI-ERROR-CONTRACT | 145 + 110 |
 | `PQ-13-CLEANER` | `HandleRelease` with a `Cleaner` | PQ-06A | 25 + 160 |
-| `PQ-14A-CLUSTER` | `sjni_cluster.c`, `PqCluster`, `fake_cluster.c` | PQ-03A | 125 + 70 |
+| `PQ-14A-CLUSTER` | `sjni_cluster.c`, `PqCluster`, `fake_cluster.c` | PQ-03A, PQ-00-JNI-ERROR-CONTRACT | 125 + 70 |
 | `TEST-02-NATIVE` | Native mode: `mode_native.sh`, `NativeBackend` | TEST-01A, PQ-04B, PQ-14A, LIBSPQ-CABI-03-BLOCKING, LIBSPQ-CABI-14-CONTROL | 50 + 80 |
-| `PQ-14B-EXT` | `sjni_ext.c`, `PqExt`; native mode only | PQ-06A, TEST-02, LIBSPQ-CABI-15-DUMP | 125 + 110 |
-
+| `PQ-14B-EXT` | `sjni_ext.c`, `PqExt`; native mode only | PQ-06A, TEST-02, LIBSPQ-CABI-15-DUMP, PQ-00-JNI-ERROR-CONTRACT | 125 + 110 |
 Changes against the list of the part record, all made for the size limit and for
 one-owner-per-file: BUILD-01 split in two (the build files; the runner and its support
 classes); PQ-01 split in two (constants; value classes); PQ-02 split in three (header and
@@ -7968,7 +8254,9 @@ PQ-04 split in two; PQ-05 split in two (the pure Java class, testable in unit mo
 copy); PQ-06 split in two (simple; parameterized); PQ-14 split in two with native mode
 between them, because the cluster drop that native mode's isolation needs is itself an
 extension wrapper: PQ-14A is unit-tested against a stand-in library and needs no libspq.
-No part exceeds about 420 lines; none needs a stronger model. LIBSPQ prerequisites appear
+The original size estimates above predate the bounded failure-path corrections; they
+are not permission to redesign, expand owner scope or waive selected-record size
+discipline. LIBSPQ prerequisites appear
 only on TEST-02 and PQ-14B (plan J4, B15).
 
 Parallelism: after BUILD-02 the two PQ-01 parts run in parallel; PQ-05A can start as soon
@@ -8166,6 +8454,43 @@ Conventions for all parts:
   not exist yet` (exit status 3 of the script), and `MODE=server` does until TEST-01C is
   merged. For a part that is merged before them that outcome satisfies the rule "run
   every mode"; the commit body records it.
+
+
+JDBC-PQ-00-JNI-ERROR-CONTRACT changes only the full authoritative blocks identified
+in sections 4–7 and 9 and the direct ResultCopy test caller below. Future owners copy
+those corrected blocks exactly; no alternative templates, neighboring-stub edits,
+new loader policy or global R8/R9/family(b) waiver is authorized. After failure the
+only JNI work is ExceptionCheck plus necessary DeleteLocalRef/documented release
+operations for already-owned resources, then return; no clear/describe/rethrow, new
+Java calls, caches, critical regions or descriptor access. Native cleanup is unchanged.
+
+The sixteen directly dependent owners add the narrow regressions stated below to
+their existing family tests/seams, retaining **every** original literal case, independent
+expected value, capability gate and bound. Each distinct failure mechanism pairs its
+real successful/library-null/zero/false witness with NULL-only failure, identical
+pre-existing throwable (including PqException CALL_FAILED), failed native reporting,
+exact residual CALL_FAILED `the native shim failed without an exception`, cleanup
+ledger and subsequent independent success in the same JVM. Check constructors and
+void region/store failures before further unsafe JNI; -Xcheck:jni must be warning-free
+where the existing mode requires it. Java exception-allocation failure remains abrupt,
+never a normal return. No spontaneous VM failure or full native parity is claimed.
+
+Permanent tests use the existing binding Makefile/authorized NativeLoader and the
+concrete test-only LoaderProbe fault-agent support owned by PQ-03A below. Each later
+family adds a nested public static probe-main and assertions inside its existing
+named test source, calls LoaderProbe.runWithFaultAgent with that class and actual
+database properties, uses ordinary NativeLoader/real-library setup, arms around the
+actual family boundary, disarms in finally and then demonstrates subsequent success.
+No later owner edits LoaderProbe or duplicates its interceptor; existing transitive
+loader capability prerequisites supply this support without a later-family edge.
+Only this repair's isolated disposable candidate child JVM proof may load a temporary
+shim directly from its proof main before the future loader exists. That exception
+does not authorize production fake database calls, fault switches, global/TLS error
+authority or retained proof programs. Existing loader symbol-only fixtures stay
+loader-only; fake_cluster remains its original unit extension seam. Missing real
+extension resources must be reported, not replaced by a stand-in database. Original
+mode admission remains owner-specific, never a database pass. Consumers remain
+blocked until this repair is integrated/published.
 
 #### JDBC-BUILD-01-SKELETON
 
@@ -8377,6 +8702,15 @@ assertion that names `org_stuntgres_pq_ExecStatus_TUPLES_OK` (undo the change);
 Files: `src/main/c/sjni_util.c`, `src/test/c/fakepq.c`, `tools/build_test_natives.sh`.
 Design sections: 4.3 (`sjni_util.c`), 10.9.
 
+Failure-contract step: copy the corrected helpers of 4.3: NULL/0 is failure even
+without pending, reporting preserves pending identity and is bounded best effort;
+failed region copies unwind owned storage. Its first permanent helper-failure tests
+belong to PQ-03A's existing NativeLoaderTest/LoaderProbe, using the concrete support
+below; UTIL adds no own JUnit file, database fake or new test family. Preserve the four
+full/noopt/broken/other fixtures, weak 62/52 and broken 0 inventories, resource copies
+and manifest, distinct inode copies, freshness/idempotence/no recompilation and the
+existing staged allowance. Their unchanged source/build rules remain authoritative.
+
 Step. Write the three files as in 4.3 and 10.9 (the script executable). `make
 test-natives` then builds the stand-in libraries.
 
@@ -8395,6 +8729,17 @@ members of the function table, all weak);
 Files: `src/main/c/sjni_load.c`, `src/main/java/org/stuntgres/pq/PqLibrary.java`.
 Design sections: 4.2, 9.4, 5.1 rows 1 to 3.
 
+Failure-contract step: implement boolean load0 and the exact 9.4 observers in
+PqLibrary.java. Return false on any helper/native-load failure, publish path/prefix
+only after both provisional native strdup copies succeed, free partial copies, and
+check accessor values before any Java publication. Zero feature mask remains valid.
+PQ-03A's existing NativeLoaderTest/LoaderProbe first exercise load/observer failure
+through the authorized loader and concrete fault-agent support below: first failure
+leaves publication absent (or prior loaded state intact), then retry succeeds;
+provisional allocation cleanup and accessor failure cannot latch a partial success.
+PQ-02C adds no own JUnit file. Preserve three JNI exports plus JNI_OnLoad, ldd inventory
+and whole unit pass.
+
 Step. Write both files as in 4.2 and 9.4.
 
 No JUnit test of its own: only `NativeLoader` may call `System.load` (rule R9), so the
@@ -8412,6 +8757,119 @@ Files: `src/main/java/org/stuntgres/pq/NativeLoader.java`,
 `src/test/java/org/stuntgres/pq/LoaderProbe.java`,
 `src/test/java/org/stuntgres/pq/NativeLoaderTest.java`. Design sections: 8.1, 8.2, 4.2
 (measured behavior), 10.9.
+
+Failure-contract step: consume corrected PqLibrary.load without adding a production
+loading route. Extend the existing NativeLoaderTest/LoaderProbe with helper/observer
+and load-failure child scenarios using the support below: failed target load has
+isLoaded false and null path/prefix, then a valid load in the same child succeeds;
+shimLoaded may remain true. This is also the first permanent exercise of UTIL's
+helper mechanisms and PQ-02C's load/observer mechanisms, not an out-of-scope test-file
+obligation on either owner. Retain all ten original cases, output/property/platform
+gates and NativeLoader-only System.load; NativeExtractor's stub is unchanged.
+
+**Concrete permanent fault-test support (owned only here).** In the already-listed
+LoaderProbe.java, embed the independently exercised JVMTI fault engine as a Java 17
+text-block constant and add the bounded compiler/child-launch support below. The
+prototype is the normative fault-engine reference, **not a byte-identical permanent
+adapter**: its libcandidate.so filter and NativeFailureProof controls are disposable.
+Only these test-only adaptations are authorized:
+
+- Bind the existing arming/disarming logic to LoaderProbe.armFault/disarmFault with
+  the signatures below, registered by ClassPrepare on that exact class. Do not
+  retain NativeFailureProof control exports or a test System.load requirement.
+- Replace the prototype-only library filter with the actual libstuntgres_jni.so
+  identity and the supplied declaring class/native method. targetClass is the
+  slash-separated binary name; targetMethod is the exact native method name.
+  Resolve/filter with JVMTI method metadata only before a pending exception; never
+  consume a fault on a different target or inspect unsafe JNI while pending.
+- Map operation/occurrence to the prototype's one-shot primary slot; a nonempty
+  reportingOperation is its first-occurrence NULL/error reporting slot. A supplied
+  original Throwable selects pending injection; `operation:after` selects the
+  existing after-forwarding mode and requires that Throwable. NULL-only injection
+  is restricted to applicable reference/error-return operations, never a fabricated
+  successful scalar/void result. Preserve EntryPending and real saved forwarding.
+- Keep VMInit installation and bounded owner/reference cleanup. disarmFault
+  restores the original table and releases the supplied Throwable; a later armFault
+  reinstalls the saved forwarding table for its next interval. Immutable saved
+  pointers remain valid for in-flight hooks; free JVMTI copies once after use.
+- Escape the adapted C source for the Java text block without changing emitted C
+  bytes. No other fault-engine, payload, production API or success oracle changes.
+
+The 03A fault tests must exercise ClassPrepare registration, correct-target versus
+wrong-target eligibility, repeated arm/disarm/restoration and the existing exact
+failure/recovery outcomes on both JDKs. These adapter paths are future 03A work,
+not paths claimed executed by this repair's disposable proof. Record the bounded
+adapter diff from its preserved source transcript. No new C/Java source path,
+shared harness part, Makefile/POM/build-script change, production hook, public driver
+API, dynamic attach or per-family duplicate is allowed; original size limits remain.
+
+The package-private support members nested in the existing LoaderProbe type have
+exactly this contract (signatures, not a replacement complete-file template):
+
+```java
+record FailureOutcome(int exitCode, String output) { }
+
+static FailureOutcome runWithFaultAgent(Class<?> mainClass,
+        java.util.Map<String, String> properties, String... arguments)
+        throws java.io.IOException;
+
+static native void armFault(String targetClass, String targetMethod,
+        String operation, int occurrence, Throwable original,
+        String reportingOperation);
+
+static native void disarmFault();
+```
+
+Only fault tests invoke runWithFaultAgent. Its concrete algorithm:
+
+1. Create a fresh temporary directory; write the embedded C source there. Compile
+   with CC or cc and the current java.home include and include/linux directories,
+   using `-std=c11 -D_GNU_SOURCE -O2 -g -Wall -Wextra -Werror -fPIC -shared`.
+   Apply a bounded compiler deadline; propagate compiler failure, never run a fake
+   fallback. The generated agent is temporary test output, not a source deliverable.
+2. Start the requested probe main with the same current JDK, classpath, property
+   encoding, captured-output and 60-second completion/interrupt-handling pattern as
+   existing ChildJvm, adding `-Xcheck:jni` and `-agentpath:<temporary-agent>`.
+   ChildJvm has no JVM-options parameter: do not edit its completed owner or abuse a
+   property/classpath argument to inject an option. This narrow launcher is needed
+   only for the agent option; ordinary probes keep using ChildJvm unchanged.
+3. Redirect compiler/child output to temporary files to avoid pipe deadlocks; capture
+   the actual exit code/output in FailureOutcome. Propagate failure/interrupt, force
+   cleanup when necessary, and wait for the owned process to exit. Finally delete
+   all source/object/library/output temporary artifacts, on every path. These
+   processes start only under existing `make -C bindings/jdbc check MODE=... TEST=...`;
+   no second user-facing runner command is introduced.
+
+Agent_OnLoad obtains JVMTI and registers VMInit/ClassPrepare callbacks; it does not
+call Get/SetJNIFunctionTable in the OnLoad phase. VMInit installs the real forwarding
+table in the live phase, where those functions are permitted. ClassPrepare
+registers only armFault/disarmFault on the exact org/stuntgres/pq/LoaderProbe class:
+no production native declaration or System.load is needed for test control. Select
+the exact declaring class/native method, operation and occurrence, not arbitrary VM
+startup calls. NULL-only fault modes verify no pending exception through the saved
+real ExceptionCheck; pending modes preserve the supplied original Throwable identity.
+Forward unselected calls using the real JNIEnv, handle variadic NewObject correctly,
+and check no unsafe JNI follows pending failure. disarm/agent cleanup releases the
+proof-owned original Throwable reference. The first arm publishes one immutable
+control-thread identity; other threads check it before reading owner-only fault
+state. Keep saved function pointers in immutable storage so restoring the table
+cannot invalidate in-flight hooks; free JVMTI-allocated table copies exactly once
+after use. Completion restores the table. Test authority is isolated to this child
+JVM, not a production error channel. No self-attach, Attach
+API dependency/module, custom bootstrap loader, shared-JVM mutation or environment
+variable injection is authorized. Candidate allocation/library-release instrumentation
+must observe real ownership, not substitute preselected success/failure outcomes.
+
+Later families use the common nested-probe contract above; only the specified
+failure-test additions inside existing named tests/probes are new. Family(b) still
+freezes the exact supplied production blocks. Preserve R8/size discipline: the
+original 03A estimate is 240+150=390 lines, so total code/tests including embedded C,
+support and fault assertions must stay within its existing twice-estimate bound,
+780 lines. Do not compress opaque source or quietly waive the bound; a measured
+inability to fit is an R8 stop/report requiring owner approval, not permission for a
+new infrastructure file/part. All original functional tests/literals stay intact;
+ordinary LoaderProbe operations neither build nor load an agent, preserving their
+exact original output.
 
 Step. Write `NativeLoader.java` as in 8.2 and the stub as in 11.2.
 
@@ -8627,6 +9085,13 @@ Files: `src/main/c/sjni_conn.c`, `src/main/java/org/stuntgres/pq/ConnBase.java`,
 `src/test/java/org/stuntgres/pq/ConnBaseTest.java`. Design sections: 5.1 rows 4 to 7,
 5.2, 7.1, 9.1, 9.5 (`ConnBase`), 9.6 (first paragraph).
 
+Failure-contract step: reject zero connect handle before status; checked status and
+required message run within the existing once-only finish finally. Timeout reports
+CONNECT_FAILED=9 `timeout expired` at native origin; no blanket CALL_FAILED remap.
+Add ConnBaseTest faults for zero, status/message failure, timeout origin and identical
+pending CALL_FAILED; reject/finish acquired connections exactly once. Keep all seven
+oracle/server cases and their <10 s bound/diagnostics; both stubs remain unchanged.
+
 Step. Write `sjni_conn.c` as in 5.2, `ConnBase.java` as in 9.5 and the two stubs as in
 11.2.
 
@@ -8663,6 +9128,12 @@ Files: `src/main/c/sjni_session.c`, `src/main/java/org/stuntgres/pq/ConnSession.
 `ConnParams.java`, `ConnPrepared.java`, `ConnNotify.java`, `ConnCopy.java`,
 `ConnEscape.java`), `src/test/java/org/stuntgres/pq/PqConnectionTest.java`. Design
 sections: 5.1 rows 8 to 11, 5.3, 9.5.
+
+Failure-contract step: parameterStatus0 returns Object; observe ConnSession.class
+before absent-null/cast. Scalars fail with -1, not BAD=1, UNKNOWN=4 or valid zero.
+Add PqConnectionTest paired absent/known-value conversion-failure witnesses and valid
+scalar-domain checks. Keep all six original cases/closed checks/parameters/version/PID;
+PqConnection constructors and all seven stub blocks remain unchanged.
 
 Step. Write `sjni_session.c` as in 5.3, `ConnSession.java` and `PqConnection.java` as
 in 9.5 and the seven stubs as in 11.2.
@@ -8732,10 +9203,19 @@ Files: `src/main/c/sjni_result.c`, `src/main/java/org/stuntgres/pq/ResultCopy.ja
 `src/test/java/org/stuntgres/pq/ResultCopyTest.java`. Design sections: 5.1 row 12, 6.2,
 6.3, 6.1 ("Things to know").
 
+Failure-contract step: converter owns/clears every nonnull result exactly once,
+including pending entry; check every required allocation/lookup/constructor and void
+region write, free all native temporary buffers, never return partial objects.
+ResultCopy.exec is the checked package seam, exec0 is private; direct tests cannot
+bypass checking. Add ResultCopyTest lookup/byte/int-array/region/NewObject faults,
+NULL versus empty, one-clear ownership and recovery; retain all nine original
+oracle/server cases, cells/fields/metadata/Unicode/large/many values and warning-free
+-Xcheck:jni.
+
 Step. Write both files as in 6.2.
 
 Tests to write first (`ResultCopyTest`, `@DatabaseTest`; `x(sql)` is
-`ResultCopy.exec0(conn.handle(), utf8(sql))` on a `PqConnection`):
+`ResultCopy.exec(conn.handle(), utf8(sql))` on a `PqConnection`):
 - `rowsAndFields`: `x("SELECT 1 AS a")`: status TUPLES_OK, command status `SELECT 1`,
   command tuples `1`, 1 column, 1 row, `fieldName(0)` `a`, `typeOid(0)` 23,
   `typeSize(0)` 4, `typeModifier(0)` -1, `format(0)` 0, `tableOid(0)` 0,
@@ -8778,6 +9258,13 @@ Files: `src/main/c/sjni_exec.c`, `src/main/java/org/stuntgres/pq/ConnExec.java`
 (replaces the stub), `src/test/java/org/stuntgres/pq/ConnExecTest.java`. Design
 sections: 5.1 rows 13 and 14, 5.4, 9.5 (`exec`, `sendQuery`, `getResult`, `execAll`).
 
+Failure-contract step: ResultCopy.exec checks blocking results; sendQuery0 uses
+1/0/-1 and getResult0 returns Object with ConnExec.class failure token. Add
+ConnExecTest library-refusal versus shim-failure diagnostics and result-two conversion
+fault: execAll must throw, never return one-item success. Normal two results and
+repeated end null stay positive witnesses; all ten original COPY-stop/error-middle/
+lost/closed cases and exact diagnostics remain unchanged.
+
 Step. Write `sjni_exec.c` as in 5.4 and `ConnExec.java` as in 9.5.
 
 Tests to write first (`ConnExecTest`, `@DatabaseTest`):
@@ -8816,6 +9303,13 @@ Run in oracle and server mode.
 Files: `src/main/c/sjni_params.c`, `src/main/java/org/stuntgres/pq/ConnParams.java`
 (replaces the stub), `src/test/java/org/stuntgres/pq/ConnParamsTest.java`. Design
 sections: 5.1 row 15, 5.5, 9.5 (`execParams`, `checkParams`).
+
+Failure-contract step: zero params before failure; a NULL element is SQL NULL only
+without pending; check void byte/int regions and free partially loaded params before
+return, never call library after input-copy failure. Required execParams result is
+checked. Add ConnParamsTest element/region faults, no-library-call and partial-cleanup
+ownership plus recovery; retain all twelve original typed/untyped/binary/NULL/empty/
+validation/large/many/server-error cases and exact messages.
 
 Step. Write `sjni_params.c` as in 5.5 and `ConnParams.java` as in 9.5.
 
@@ -8864,6 +9358,12 @@ Files: `src/main/c/sjni_prepared.c`, `src/main/java/org/stuntgres/pq/ConnPrepare
 (replaces the stub), `src/test/java/org/stuntgres/pq/ConnPreparedTest.java`. Design
 sections: 5.1 rows 16 to 19, 5.6, 9.5.
 
+Failure-contract step: all four Java results use checkedRequired. Types-region
+failure frees types/name/SQL once; execPrepared frees partial params before return.
+Add ConnPreparedTest required-result faults for each entry and types/params cleanup;
+keep all seven original describe/unknown-close/unnamed/syntax/duplicate/binary/
+argument cases and feature gates; server errors remain PqResult.
+
 Step. Write `sjni_prepared.c` as in 5.6 and `ConnPrepared.java` as in 9.5.
 
 Tests to write first (`ConnPreparedTest`, `@DatabaseTest`; setup per test: `CREATE TEMP
@@ -8899,6 +9399,14 @@ Files: `src/main/c/sjni_notice.c` (replaces the stub),
 `src/test/java/org/stuntgres/pq/ConnNoticesTest.java`,
 `src/test/java/org/stuntgres/pq/NoticeProbe.java`. Design sections: 5.1 row 20, 7.2,
 9.5 (`takeNotices`).
+
+Failure-contract step: drainNotices0 uses ConnNotices.class for failure, ordinary
+null only for a truly empty queue. Check both stores before unlink/free. Add
+ConnNoticesTest empty positive witness paired with class/array/field/message/store
+faults, including second item: throw rather than publish partial/empty success;
+already committed prefix stays consumed, current/remainder stays queued. Receiver
+allocation-loss policy is unchanged. Retain seven oracle cases/one existing server
+skip, full fields/order/isolation/startup warning and no extra stderr.
 
 Step. Write `sjni_notice.c` as in 7.2 and `ConnNotices.java` as in 9.5.
 
@@ -8939,6 +9447,13 @@ Files: `src/main/c/sjni_cancel.c`, `src/main/java/org/stuntgres/pq/PqCancel.java
 `src/test/java/org/stuntgres/pq/PqCancelTest.java`. Design sections: 5.1 rows 21 to 23,
 7.3, 9.6 (`PqCancel`).
 
+Failure-contract step: guard zero acquisition before new PqCancel; observe
+PqCancel.class before null success or library error decoding, preserving original
+trimmed diagnostic. Add PqCancelTest idle/post-close positive success versus failed
+error-conversion and zero-acquisition faults. Retain six bounded oracle/server cases,
+exact 57014 diagnostic, idempotence, two handles and independent cancel-object locking;
+freeCancel0 remains infallible/allocation-free.
+
 Step. Write both files as in 7.3 and 9.6.
 
 Tests to write first (`PqCancelTest`, `@DatabaseTest`):
@@ -8968,6 +9483,13 @@ Files: `src/main/c/sjni_notify.c`, `src/main/java/org/stuntgres/pq/ConnNotify.ja
 (replaces the stub), `src/test/java/org/stuntgres/pq/ConnNotifyTest.java`. Design
 sections: 5.1 row 24, 7.4, 9.5 (`notifies`).
 
+Failure-contract step: check the required notification array before length/list
+conversion; check constructors/stores before another JNI call, release every detached
+notification on failure, never publish a partial array. Add ConnNotifyTest empty-array
+positive witness against allocation/construction/store faults and ownership/recovery.
+All six ordering/channel/payload/PID/timeout/cross-session/wait/not-listening/closed
+cases and their original literals/bounds remain.
+
 Step. Write `sjni_notify.c` as in 7.4 and `ConnNotify.java` as in 9.5.
 
 Tests to write first (`ConnNotifyTest`, `@DatabaseTest`):
@@ -8995,6 +9517,12 @@ Run in oracle and server mode.
 Files: `src/main/c/sjni_copy.c`, `src/main/java/org/stuntgres/pq/ConnCopy.java`
 (replaces the stub), `src/test/java/org/stuntgres/pq/ConnCopyTest.java`. Design
 sections: 5.1 rows 25 to 27, 7.5, 9.5.
+
+Failure-contract step: -2-coded shim input failure is checked before original
+library outcomes; output observes ConnCopy.class before EOF. Add ConnCopyTest EOF
+against row-copy/reporting failure, input -2 against original library -1, immediate
+region cleanup and acquired-row freemem exactly once plus recovery. Retain all seven
+original exact bytes/counts/NULLs/errors/zero-input/subsequent-SQL/argument/closed cases.
 
 Step. Write `sjni_copy.c` as in 7.5 and `ConnCopy.java` as in 9.5.
 
@@ -9030,6 +9558,12 @@ Run in oracle and server mode.
 Files: `src/main/c/sjni_escape.c`, `src/main/java/org/stuntgres/pq/ConnEscape.java`
 (replaces the stub), `src/test/java/org/stuntgres/pq/ConnEscapeTest.java`. Design
 sections: 5.1 rows 28 to 30, 5.7, 9.5.
+
+Failure-contract step: required quote conversion is checked before decode; escaped
+buffers are freemem'd even when conversion fails. Encoding -2 shim failure is observed
+before library -1/0. Add ConnEscapeTest quote conversion/cleanup, encoding domains
+and recovery; keep all six exact quotes/Unicode/NUL/encoding/closed cases. This family
+remains runnable before ConnExec; tests use no statement.
 
 Step. Write `sjni_escape.c` as in 5.7 and `ConnEscape.java` as in 9.5.
 
@@ -9097,6 +9631,13 @@ Files: `src/main/c/sjni_cluster.c`, `src/main/java/org/stuntgres/pq/PqCluster.ja
 `src/test/java/org/stuntgres/pq/ClusterProbe.java`. Design sections: 5.1 rows 31 and
 32, 5.8, 9.7, 10.9.
 
+Failure-contract step: version is required; drop observes PqCluster.class before
+null success/library-error decode. Add PqClusterTest pre-call host/port copy and
+failed-error conversion faults versus success, with cleanup and exact ordinary error.
+Preserve both original unit cases/exact probe output/unsupported text and the two
+strong SPQXversion/SPQXclusterDrop symbols. fake_cluster.c is unchanged and is only the
+existing extension unit seam, never a stand-in database implementation.
+
 Step. Write `sjni_cluster.c` as in 5.8, `PqCluster.java` as in 9.7 and
 `fake_cluster.c` as in 10.9. `tools/build_test_natives.sh` picks the new C file up by
 itself.
@@ -9157,8 +9698,16 @@ Files: `src/main/c/sjni_ext.c`, `src/main/java/org/stuntgres/pq/PqExt.java`,
 `src/test/java/org/stuntgres/pq/PqExtTest.java`. Design sections: 5.1 rows 33 to 35,
 5.8, 9.7.
 
-Step. Write both files as in 5.8 and 9.7 (they compiled in the design's scratch tree and
-were not run).
+Failure-contract step: reset/restore private ints distinguish library 1/0 from shim
+-1; dump Object distinguishes library-failure null from PqExt.class failure. Add
+PqExtTest tri-state/domain and dump conversion faults, binary input cleanup and
+subsequent recovery, retaining original library diagnostics. Keep four native cases
+and oracle/server one-run/four-skipped outcomes. Real native-family execution belongs
+to this future owner, not the repair's representative candidate proof.
+
+Step. Write the corrected templates as in 5.8 and 9.7 (design/prototype, not
+production runtime; only the pre-repair versions compiled in the original scratch
+tree, without native execution).
 
 Tests to write first (`PqExtTest`, `@DatabaseTest`):
 - `withoutTheExtensions` (`@Modes({Mode.ORACLE, Mode.SERVER})`): `PqExt.reset(conn)`,
