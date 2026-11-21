@@ -59,19 +59,24 @@ class ClassGettersTest {
                 Integer.class, Long.class, BigInteger.class));
         Matrix.check("get-decimal.tsv",
                 getters(Float.class, Double.class, BigDecimal.class, Number.class));
-        Matrix.check("get-bytes.tsv", getters(byte[].class, java.io.InputStream.class));
+        Matrix.check("get-bytes.tsv",
+                getters(byte[].class, java.io.InputStream.class, java.io.Reader.class));
     }
 
     @Test
     void recordedDatesAndTimes() {
         Matrix.check("get-datetime.tsv", getters(java.sql.Date.class, Time.class, Timestamp.class,
                 java.util.Date.class, Calendar.class, GregorianCalendar.class));
-        Matrix.check("get-javatime.tsv", getters(java.time.ZonedDateTime.class));
+        Matrix.check("get-javatime.tsv", getters(LocalDate.class, java.time.LocalTime.class,
+                java.time.LocalDateTime.class, java.time.OffsetDateTime.class,
+                java.time.OffsetTime.class, java.time.ZonedDateTime.class, java.time.Instant.class,
+                java.time.Duration.class));
     }
 
     @Test
     void recordedOtherClasses() {
-        Matrix.check("get-object.tsv", getters(Object.class, UUID.class, InetAddress.class,
+        Matrix.check("get-object.tsv", getters(Object.class, Character.class, int.class, Map.class,
+                java.net.URL.class, String[].class, UUID.class, InetAddress.class,
                 PGobject.class, PGInterval.class, PGmoney.class, PGpoint.class, PGbox.class,
                 PGcircle.class, PGline.class, PGlseg.class, PGpath.class, PGpolygon.class));
     }
@@ -110,5 +115,11 @@ class ClassGettersTest {
                 TypeTable.byOid(Oid.POINT), PGbox.class, UTC)).getSQLState());
         assertEquals("22023", assertThrows(SQLException.class, () -> ClassGetters.getObject(
                 "example.com", TypeTable.byOid(Oid.TEXT), InetAddress.class, UTC)).getSQLState());
+        for (String value : new String[] {".", "..", ".1", "1.", "1..2", "1.2.3.4.5",
+                "256.1.1.1", "4294967296", "9999999999999999", "1:2:3", ".::", "\u0661::"}) {
+            assertEquals("22023", assertThrows(org.stuntgres.util.PSQLException.class,
+                    () -> ClassGetters.getObject(value, TypeTable.byOid(Oid.TEXT),
+                            InetAddress.class, UTC)).getSQLState());
+        }
     }
 }

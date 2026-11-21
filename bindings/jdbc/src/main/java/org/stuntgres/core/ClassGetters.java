@@ -155,12 +155,30 @@ public final class ClassGetters {
     private static InetAddress inetAddress(String value) throws SQLException {
         int slash = value.indexOf('/');
         String address = slash < 0 ? value : value.substring(0, slash);
-        boolean numeric = true;
         boolean colon = address.indexOf(':') >= 0;
+        // Admit numeric forms before calling the hostname-capable JDK parser.
+        boolean numeric = colon ? address.charAt(0) != '.' : address.length() <= 15;
+        long component = 0;
+        int dots = 0;
+        boolean hasDigit = false;
         for (int i = 0; numeric && i < address.length(); i++) {
             char c = address.charAt(i);
-            numeric = (c >= '0' && c <= '9') || c == '.'
-                    || (colon && (c == ':' || Character.digit(c, 16) >= 0));
+            if (colon) {
+                numeric = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+                        || (c >= 'A' && c <= 'F') || c == ':' || c == '.';
+            } else if (c >= '0' && c <= '9') {
+                component = component * 10 + c - '0';
+                hasDigit = true;
+            } else if (c == '.' && hasDigit && component <= 255 && dots < 3) {
+                dots++;
+                component = 0;
+                hasDigit = false;
+            } else {
+                numeric = false;
+            }
+        }
+        if (!colon && !address.isEmpty()) {
+            numeric = numeric && hasDigit && component < (1L << (32 - 8 * dots));
         }
         try {
             if (numeric) {
