@@ -87,8 +87,11 @@ class Transformer:
                 )
         return cls(oid, self)
 
-    def _capture_result_settings(self) -> None:
-        """Capture owned decoding settings under the caller's execution lock."""
+    def _capture_result_settings(self, results: Sequence[PGresult]) -> None:
+        """Capture row-decoding settings under the caller's execution lock."""
+        self._result_settings = None
+        if not any(result.nfields for result in results):
+            return
         settings = _ResultSettings(
             context_encoding(self),
             context_parameter(self, b"DateStyle"),
