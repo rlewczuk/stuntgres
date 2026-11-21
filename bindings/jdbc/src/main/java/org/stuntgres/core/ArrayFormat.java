@@ -12,14 +12,17 @@ public final class ArrayFormat {
 
     /**
      * Formats a Java array, of objects or of primitives, of any number of dimensions.
-     * An element is written in double quotes with backslash and quote escaped by a
-     * backslash; a null element as NULL; a boolean as 1 or 0; a byte array as a quoted
-     * bytea in hex form; any other element with its toString text.
+     * Arrays are nested recursively; null elements are written as NULL. Elements of
+     * boolean[] and Boolean[] are written as 1 or 0; elements of byte[][] as quoted hex
+     * bytea. Other scalar elements use quoted toString text, including Booleans in
+     * generic Object[] arrays. Quotes and backslashes are escaped with a backslash.
+     * Nested typed arrays retain their own element formatting.
      *
      * @param array the array
      * @param delimiter the element delimiter of the element type
      * @return the text, for example <code>{"1",NULL,"a b"}</code>
-     * @throws SQLException with SQLState 07006 when the value is not an array
+     * @throws SQLException with SQLState 07006 for null, a non-array or a top-level byte[]
+     * @throws UnsupportedOperationException for a direct byte[] element in a generic Object[]
      */
     public static String format(Object array, char delimiter) throws SQLException {
         if (array == null || !array.getClass().isArray() || array instanceof byte[]) {
@@ -34,6 +37,8 @@ public final class ArrayFormat {
     private static void append(StringBuilder out, Object array, char delimiter) {
         out.append('{');
         int length = Array.getLength(array);
+        boolean booleans = array instanceof boolean[] || array instanceof Boolean[];
+        boolean bytea = array instanceof byte[][];
         for (int i = 0; i < length; i++) {
             if (i > 0) {
                 out.append(delimiter);
@@ -42,10 +47,13 @@ public final class ArrayFormat {
             if (element == null) {
                 out.append("NULL");
             } else if (element instanceof byte[]) {
+                if (!bytea) {
+                    throw new UnsupportedOperationException("byte[] nested inside Object[]");
+                }
                 quote(out, ByteaText.encode((byte[]) element));
             } else if (element.getClass().isArray()) {
                 append(out, element, delimiter);
-            } else if (element instanceof Boolean) {
+            } else if (booleans) {
                 out.append((Boolean) element ? '1' : '0');
             } else {
                 quote(out, element.toString());
