@@ -496,6 +496,11 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 		execute = nextExecute
 	}
 	base, counted, insert, ok := session.StatementTraits(stmt).Completion(before)
+	if control, ok := stmt.(*parser.TransactionControl); ok && control.Kind == parser.KindPrepareTransaction {
+		if state := s.prepareTransactionState(before); state == session.TxIdle || state == session.TxAborted {
+			base = "ROLLBACK"
+		}
+	}
 	if !ok {
 		return Result{}, sqlstate.New("0A000", "statement command tag is not supported")
 	}

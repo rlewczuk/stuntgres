@@ -340,6 +340,15 @@ func (e *Engine) endAdmitted(
 	return EndResult{Committed: committed}, nil
 }
 
+// prepareTransactionState excludes an extended command's initial physical
+// transaction, without changing genuinely retained or previously executed work.
+func (s *StatementScope) prepareTransactionState(state session.TxState) session.TxState {
+	if state == session.TxImplicit && s.protocolOrZero().command && !s.invocation.atomic {
+		return session.TxIdle
+	}
+	return state
+}
+
 func (s *StatementScope) executeControl(control *parser.TransactionControl, count int) (Result, error) {
 	if count != 0 {
 		return Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
@@ -360,7 +369,11 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 	t.Mu.Lock()
 	state, ref := t.State, t.Ref
 	t.Mu.Unlock()
-	step := session.ClassifyControl(control.Kind, control.Chain, state)
+	controlState := state
+	if control.Kind == parser.KindPrepareTransaction {
+		controlState = s.prepareTransactionState(state)
+	}
+	step := session.ClassifyControl(control.Kind, control.Chain, controlState)
 	var err error
 	if control.Kind == parser.KindPrepareTransaction || control.Kind == parser.KindCommitPrepared || control.Kind == parser.KindRollbackPrepared {
 		err = s.executeTwoPhase(control, step, state, ref)
