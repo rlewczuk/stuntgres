@@ -146,6 +146,7 @@ public class PGline extends PGobject {
         }
     }
 
+    /** Compares runtime class, value text and coefficients using {@link Double#compare}. */
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -162,6 +163,7 @@ public class PGline extends PGobject {
                 && Double.compare(other.c, c) == 0;
     }
 
+    /** Combines the superclass text hash and coefficient-bit hashes, or zero for SQL NULL. */
     @Override
     public int hashCode() {
         if (isNull) {
@@ -179,6 +181,7 @@ public class PGline extends PGobject {
         return isNull ? null : "{" + a + "," + b + "," + c + "}";
     }
 
+    /** Returns an independent primitive-field copy, preserving SQL NULL and type state. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         return super.clone();

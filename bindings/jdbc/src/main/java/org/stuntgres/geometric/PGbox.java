@@ -79,6 +79,7 @@ public class PGbox extends PGobject {
         point[1] = second;
     }
 
+    /** Compares corners in either order or across the other diagonal; null boxes are equal. */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGbox)) {
@@ -99,11 +100,13 @@ public class PGbox extends PGobject {
                 && other[1].x == point[0].x && other[1].y == point[1].y);
     }
 
+    /** Returns the endpoint hashes combined with XOR, or zero for SQL NULL. */
     @Override
     public int hashCode() {
         return point == null ? 0 : point[0].hashCode() ^ point[1].hashCode();
     }
 
+    /** Copies the endpoint array and its points independently, preserving SQL NULL. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         PGbox copy = (PGbox) super.clone();

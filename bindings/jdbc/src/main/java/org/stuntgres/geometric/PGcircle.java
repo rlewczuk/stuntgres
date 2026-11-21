@@ -81,6 +81,7 @@ public class PGcircle extends PGobject {
         }
     }
 
+    /** Compares center and radius; circles with corresponding null centers are equal. */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGcircle)) {
@@ -93,11 +94,13 @@ public class PGcircle extends PGobject {
         return other.radius == radius && other.center.equals(center);
     }
 
+    /** Combines the radius-bit and center hashes, or returns zero for SQL NULL. */
     @Override
     public int hashCode() {
         return center == null ? 0 : GeometryText.hash(radius) * 31 + center.hashCode();
     }
 
+    /** Copies the center independently, preserving the radius and SQL NULL. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         PGcircle copy = (PGcircle) super.clone();
