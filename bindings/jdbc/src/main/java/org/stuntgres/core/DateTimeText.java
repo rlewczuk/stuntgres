@@ -20,25 +20,21 @@ public final class DateTimeText {
     /** A second value of milliseconds that is sent as "infinity". */
     public static final long POSITIVE_SMALLER_INFINITY = 185543533774800000L;
 
-    boolean hasDate;
-    boolean hasTime;
-    boolean hasOffset;
-    boolean beforeChrist;
-    int year = 1970;
-    int month = 1;
-    int day = 1;
-    int hour;
-    int minute;
-    int second;
-    int nanos;
-    ZoneOffset offset = ZoneOffset.UTC;
+    final boolean hasDate;
+    final boolean hasTime;
+    final boolean hasOffset;
+    final boolean beforeChrist;
+    final int year;
+    final int month;
+    final int day;
+    final int hour;
+    final int minute;
+    final int second;
+    final int nanos;
+    final ZoneOffset offset;
 
     private final String text;
     private int position;
-
-    private DateTimeText(String text) {
-        this.text = text;
-    }
 
     /**
      * Parses date, time and timestamp text: an optional date "y-m-d", an optional time
@@ -51,20 +47,19 @@ public final class DateTimeText {
      * @throws SQLException with SQLState 22007 when the text has another form
      */
     static DateTimeText parse(String text) throws SQLException {
-        DateTimeText fields = new DateTimeText(text);
         try {
-            fields.read();
+            return new DateTimeText(text);
         } catch (NumberFormatException | DateTimeException e) {
             throw ConversionErrors.badDateTime("a date, time or timestamp", text);
         }
-        return fields;
     }
 
-    private void read() {
+    private DateTimeText(String text) {
+        this.text = text;
         skipSpace();
         int end = digitsEnd(position);
-        if (charAt(end) == '-') {
-            hasDate = true;
+        hasDate = charAt(end) == '-';
+        if (hasDate) {
             year = number(end);
             position = end + 1;
             month = number(digitsEnd(position));
@@ -74,9 +69,14 @@ public final class DateTimeText {
             position++;
             day = number(digitsEnd(position));
             skipSpace();
+        } else {
+            year = 1970;
+            month = 1;
+            day = 1;
         }
-        if (isDigit(charAt(position))) {
-            hasTime = true;
+        hasTime = isDigit(charAt(position));
+        int fraction = 0;
+        if (hasTime) {
             hour = number(digitsEnd(position));
             if (position < text.length()) {
                 expect(':');
@@ -90,30 +90,44 @@ public final class DateTimeText {
             second = number(digitsEnd(position));
             if (charAt(position) == '.') {
                 int start = ++position;
-                nanos = number(digitsEnd(position));
+                fraction = number(digitsEnd(position));
                 for (int digits = position - start; digits < 9; digits++) {
-                    nanos *= 10;
+                    fraction *= 10;
                 }
             }
             skipSpace();
+        } else {
+            hour = 0;
+            minute = 0;
+            second = 0;
         }
+        nanos = fraction;
         char sign = charAt(position);
-        if (sign == '-' || sign == '+') {
-            hasOffset = true;
-            int[] parts = new int[3];
-            for (int i = 0; i < 3 && (i == 0 || charAt(position) == ':'); i++) {
+        hasOffset = sign == '-' || sign == '+';
+        if (hasOffset) {
+            position++;
+            int offsetHour = number(digitsEnd(position));
+            int offsetMinute = 0;
+            int offsetSecond = 0;
+            if (charAt(position) == ':') {
                 position++;
-                parts[i] = number(digitsEnd(position));
+                offsetMinute = number(digitsEnd(position));
+                if (charAt(position) == ':') {
+                    position++;
+                    offsetSecond = number(digitsEnd(position));
+                }
             }
             int direction = sign == '-' ? -1 : 1;
-            offset = ZoneOffset.ofHoursMinutesSeconds(direction * parts[0], direction * parts[1],
-                    direction * parts[2]);
+            offset = ZoneOffset.ofHoursMinutesSeconds(direction * offsetHour,
+                    direction * offsetMinute, direction * offsetSecond);
             skipSpace();
+        } else {
+            offset = ZoneOffset.UTC;
         }
+        beforeChrist = hasDate && text.startsWith("BC", position);
         if (hasDate && text.startsWith("AD", position)) {
             position += 2;
-        } else if (hasDate && text.startsWith("BC", position)) {
-            beforeChrist = true;
+        } else if (beforeChrist) {
             position += 2;
         }
         if (position < text.length() || (!hasDate && !hasTime)) {
