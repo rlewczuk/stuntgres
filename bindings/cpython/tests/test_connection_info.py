@@ -33,8 +33,17 @@ class ConnectionInfoTest(support.DatabaseTestCase):
 
     def test_parameters_and_dsn(self) -> None:
         params = self.info.get_parameters()
-        for keyword in ("host", "port", "dbname", "user"):
+        for keyword in ("host", "dbname", "user"):
             self.assertEqual(params[keyword], self.given[keyword], keyword)
+        port = next(
+            option for option in pq.Conninfo.get_defaults()
+            if option.keyword == b"port"
+        )
+        # Defaults are omitted; a mapped nondefault fixture port must be retained.
+        if self.given["port"].encode() == port.compiled:
+            self.assertNotIn("port", params)
+        else:
+            self.assertEqual(params["port"], self.given["port"])
         self.assertEqual(params["options"], "-c geqo=off")
         self.assertEqual(params["application_name"], "my app")
         self.assertNotIn("password", params)
