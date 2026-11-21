@@ -4,13 +4,11 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"encoding/binary"
 	"errors"
 	"io"
 	"net"
-	"net/url"
-	"sync"
+	"strconv"
 	"testing"
 	"time"
 
@@ -18,62 +16,30 @@ import (
 	"stuntgres/reference/fixture"
 )
 
-// pq performs real authentication and normal wire execution. The public Dialer
-// seam retains only the physical transport for genuine EOF/protocol witnesses.
-type statDatabaseWireDialer struct {
-	mu     sync.Mutex
-	socket net.Conn
-}
-
-func (d *statDatabaseWireDialer) keep(c net.Conn, err error) (net.Conn, error) {
-	if err == nil {
-		d.mu.Lock()
-		d.socket = c
-		d.mu.Unlock()
-	}
-	return c, err
-}
-func (d *statDatabaseWireDialer) Dial(network, address string) (net.Conn, error) {
-	return d.keep(net.Dial(network, address))
-}
-func (d *statDatabaseWireDialer) DialTimeout(network, address string, timeout time.Duration) (net.Conn, error) {
-	return d.keep(net.DialTimeout(network, address, timeout))
-}
-func (d *statDatabaseWireDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
-	var dialer net.Dialer
-	return d.keep(dialer.DialContext(ctx, network, address))
-}
-func (d *statDatabaseWireDialer) transport() net.Conn {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.socket
-}
-func statDatabaseWireClient(t *testing.T, f *fixture.ServerFixture, b fixture.Backend) (*sql.Conn, *sql.DB, net.Conn) {
+// The healthy observer retains pq's authenticated SQL and parameterized reads.
+// Disposable terminal witnesses use serverWire from authentication through EOF.
+func statDatabaseWireClient(t *testing.T, f *fixture.ServerFixture, b fixture.Backend) *sql.Conn {
 	t.Helper()
-	u, err := url.Parse(f.DSNFor(b))
+	connector, err := pq.NewConnector(f.DSNForDatabase(b, fixture.ServerSecondDatabase))
 	if err != nil {
 		t.Fatal(err)
 	}
-	u.Path = "/" + fixture.ServerSecondDatabase
-	u.RawPath = ""
-	connector, err := pq.NewConnector(u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	dialer := &statDatabaseWireDialer{}
-	connector.Dialer(dialer)
 	pool := sql.OpenDB(connector)
-	t.Cleanup(func() { pool.Close() })
+	t.Cleanup(func() {
+		if err := pool.Close(); err != nil {
+			t.Errorf("close wire observer pool: %v", err)
+		}
+	})
 	c, err := pool.Conn(f.Ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { c.Close() })
-	socket := dialer.transport()
-	if socket == nil {
-		t.Fatal("missing real transport")
-	}
-	return c, pool, socket
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Errorf("return wire observer: %v", err)
+		}
+	})
+	return c
 }
 
 type statDatabaseWireVector struct{ sessions, abandoned, fatal, killed, backends int64 }
@@ -146,14 +112,9 @@ func statDatabaseWireFatal(t *testing.T, socket net.Conn, code, message string) 
 	if _, err := io.ReadFull(socket, body); err != nil {
 		t.Fatal(err)
 	}
-	fields := map[byte]string{}
-	for len(body) > 1 && body[0] != 0 {
-		end := bytes.IndexByte(body[1:], 0)
-		if end < 0 {
-			t.Fatal("unterminated error field")
-		}
-		fields[body[0]] = string(body[1 : end+1])
-		body = body[end+2:]
+	fields, err := statDatabaseBufferedFields(body)
+	if err != nil {
+		t.Fatal("terminal diagnostic fields", err)
 	}
 	if fields['S'] != "FATAL" || fields['V'] != "FATAL" || fields['C'] != code || fields['M'] != message {
 		t.Fatal("terminal diagnostic", fields)
@@ -169,23 +130,21 @@ func TestReferenceStatDatabaseWire(t *testing.T) {
 		t.Run(b.Name, func(t *testing.T) {
 			// Managed server databases own independent engines/catalogs. Observe
 			// the target engine, not an unrelated primary engine's inventory.
-			observer, observerPool, _ := statDatabaseWireClient(t, f, b)
-			defer observerPool.Close()
-			defer observer.Close()
+			observer := statDatabaseWireClient(t, f, b)
 			statDatabaseWireIdentity(t, f.Ctx, observer)
 			if _, err := observer.ExecContext(f.Ctx, "SET stats_fetch_consistency=none"); err != nil {
 				t.Fatal(err)
 			}
 			// Settle a real setup client outside measured wire deltas. The
 			// baseline includes the observer and native provisioning client.
-			setup, setupPool, setupSocket := statDatabaseWireClient(t, f, b)
-			statDatabaseWireIdentity(t, f.Ctx, setup)
-			statDatabaseWireTerminate(t, setupSocket)
-			if err := setup.Raw(func(any) error { return driver.ErrBadConn }); !errors.Is(err, driver.ErrBadConn) {
+			dsn := f.DSNForDatabase(b, fixture.ServerSecondDatabase)
+			setup := serverDial(t, dsn)
+			setup.login(t, dsn, 196608)
+			statDatabaseBufferedWireIdentity(t, setup)
+			statDatabaseWireTerminate(t, setup)
+			if err := setup.Close(); err != nil {
 				t.Fatal(err)
 			}
-			setup.Close()
-			setupPool.Close()
 			setupSessions := int64(2) // Observer plus the retired setup client.
 			if !b.PG {
 				// database.provision uses one genuine public bootstrap session.
@@ -195,50 +154,59 @@ func TestReferenceStatDatabaseWire(t *testing.T) {
 			before := statDatabaseWireRead(t, f.Ctx, observer)
 			for _, kind := range []string{"terminate", "eof", "protocol", "timeout", "administrator"} {
 				t.Run(kind, func(t *testing.T) {
-					c, pool, socket := statDatabaseWireClient(t, f, b)
-					statDatabaseWireIdentity(t, f.Ctx, c)
+					w := serverDial(t, dsn)
+					w.login(t, dsn, 196608)
+					statDatabaseBufferedWireIdentity(t, w)
 					want := before
 					want.sessions++
-					if live := statDatabaseWireRead(t, f.Ctx, observer); live.backends != before.backends+1 {
-						t.Fatal("live backend absent", live, before)
-					}
+					live := want
+					live.backends++
+					statDatabaseWireAwait(t, f, observer, live)
+					closed := false
 					switch kind {
 					case "terminate":
-						statDatabaseWireTerminate(t, socket)
-						if err := c.Raw(func(any) error { return driver.ErrBadConn }); !errors.Is(err, driver.ErrBadConn) {
-							t.Fatal(err)
-						}
+						statDatabaseWireTerminate(t, w)
 					case "eof":
 						want.abandoned++
-						if err := socket.Close(); err != nil {
+						if err := w.Close(); err != nil {
 							t.Fatal(err)
 						}
+						closed = true
 					case "protocol":
 						want.fatal++
-						if _, err := socket.Write([]byte{'?'}); err != nil {
-							t.Fatal(err)
-						}
-						statDatabaseWireFatal(t, socket, "08P01", "invalid frontend message type 63")
+						w.send(t, []byte{'?'})
+						statDatabaseWireFatal(t, w, "08P01", "invalid frontend message type 63")
 					case "timeout":
 						want.fatal++
-						if _, err := c.ExecContext(f.Ctx, "SET idle_session_timeout='10ms'"); err != nil {
-							t.Fatal(err)
+						frames := w.query(t, "SET idle_session_timeout='10ms'")
+						serverWantCode(t, frames, "")
+						if len(frames) != 2 || frames[0].tag != 'C' || !bytes.Equal(frames[0].body, []byte("SET\x00")) || frames[1].tag != 'Z' || !bytes.Equal(frames[1].body, []byte{'I'}) {
+							t.Fatal("timeout SET completion/idle ReadyForQuery", frames)
 						}
-						statDatabaseWireFatal(t, socket, "57P05", "terminating connection due to idle-session timeout")
+						statDatabaseWireFatal(t, w, "57P05", "terminating connection due to idle-session timeout")
 					case "administrator":
 						want.killed++
-						var pid int
-						var signaled bool
-						if err := c.QueryRowContext(f.Ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
-							t.Fatal(err)
+						frames := w.query(t, "SELECT pg_backend_pid()")
+						serverWantCode(t, frames, "")
+						rows := serverValues(t, frames)
+						if len(rows) != 1 || len(rows[0]) != 1 {
+							t.Fatal("administrator victim PID row", rows)
 						}
+						pid, err := strconv.ParseInt(rows[0][0], 10, 64)
+						if err != nil || pid <= 0 {
+							t.Fatal("administrator victim positive PID", rows, err)
+						}
+						var signaled bool
 						if err := observer.QueryRowContext(f.Ctx, "SELECT pg_terminate_backend($1,1000)", pid).Scan(&signaled); err != nil || !signaled {
 							t.Fatal(signaled, err)
 						}
-						statDatabaseWireFatal(t, socket, "57P01", "terminating connection due to administrator command")
+						statDatabaseWireFatal(t, w, "57P01", "terminating connection due to administrator command")
 					}
-					c.Close()
-					pool.Close()
+					if !closed {
+						if err := w.Close(); err != nil {
+							t.Fatal(err)
+						}
+					}
 					statDatabaseWireAwait(t, f, observer, want)
 					before = want
 				})

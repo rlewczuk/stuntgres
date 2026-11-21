@@ -108,3 +108,6 @@ Run a family with `make check RUN='...'`; add `REFERENCE=1` for the oracle.
 Protocol statistics witnesses observe actual frontend/session retirement, not
 synthetic end requests. For normal Terminate, keep transport open until server
 EOF before retiring the client handle; a client FIN race does not prove decoding.
+An authenticated buffered reader remains the sole read authority through terminal
+diagnostics and EOF: pass `serverWire`, never `w.Conn`, to terminal consumers, and
+never hand off pq's authenticated raw socket to another reader.
