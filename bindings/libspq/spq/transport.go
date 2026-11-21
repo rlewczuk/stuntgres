@@ -94,6 +94,9 @@ func (t transport) Send(tag byte, body []byte) error {
 	if t.l.closing.Load() {
 		return errClosing
 	}
+	if tag == 'E' || tag == 'Z' {
+		t.l.c.finishCancelCommand(t.l)
+	}
 	if t.l.starting || t.l.terminal && tag == 'E' {
 		t.l.c.in.pushNow(message{tag: tag, body: append([]byte(nil), body...)})
 		return nil
@@ -148,8 +151,22 @@ func (l *link) run() {
 				return
 			}
 			err := func() error {
+				c := l.c
+				c.cancelStateMu.Lock()
 				ctx, done := l.slot.Begin(l.ctx)
-				defer done()
+				c.cancelActiveGeneration = c.cancelGeneration
+				c.cancelTarget = l
+				if c.cancelCycle && c.cancelRequested {
+					l.slot.Cancel(session.UserCancelCause)
+				}
+				c.cancelStateMu.Unlock()
+				defer func() {
+					c.cancelStateMu.Lock()
+					c.cancelTarget = nil
+					c.cancelActiveGeneration = 0
+					done()
+					c.cancelStateMu.Unlock()
+				}()
 				if l.closing.Load() {
 					return context.Canceled
 				}
@@ -186,6 +203,9 @@ func (in *inbox) pushPanic(r any) {
 // No lock is held across cancellation or joins. Native reason is selected before
 // physical cancellation; a prior engine end reason always retains precedence.
 func (l *link) finish(reason session.EndReason) {
+	l.c.cancelStateMu.Lock()
+	l.c.cancelCycle, l.c.cancelRequested = false, false
+	l.c.cancelStateMu.Unlock()
 	l.c.in.setClosing(true)
 	if l.es != nil {
 		l.es.RequestEnd(reason)

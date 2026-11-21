@@ -195,7 +195,7 @@ func TestSPQPortalSendChecks(t *testing.T) {
 	live := openTest(t)
 	for _, tc := range checks {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, c := range []*Conn{live, extendedFixture(ConnectionOK, asyncIdle, false)} {
+			for _, c := range []*Conn{live, extendedFixture(t, ConnectionOK, asyncIdle, false)} {
 				before := extendedState(c)
 				if tc.send(c) || c.ErrorMessage() != tc.want || extendedState(c) != before {
 					t.Fatalf("error=%q want=%q state=%+v before=%+v", c.ErrorMessage(), tc.want, extendedState(c), before)
@@ -209,7 +209,7 @@ func TestSPQPortalSendChecks(t *testing.T) {
 		func(c *Conn) bool { return c.SendExecutePortal(nil, -1) },
 	} {
 		for _, status := range []ConnStatus{ConnectionBad, ConnectionOK} {
-			c := extendedFixture(status, asyncBusy, true)
+			c := extendedFixture(t, status, asyncBusy, true)
 			before := extendedState(c)
 			want := "prior\nanother command is already in progress\n"
 			if status == ConnectionBad {
@@ -237,7 +237,7 @@ func TestSPQPortalSendChecks(t *testing.T) {
 		{"empty bind", func(c *Conn) bool { return c.SendBindPortal(&empty, &empty, 0, nil, 0) }, cmdBind, []wire{{'B', "\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00"}, {'S', ""}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c := extendedFixture(ConnectionOK, asyncIdle, false)
+			c := extendedFixture(t, ConnectionOK, asyncIdle, false)
 			if !tc.send(c) {
 				t.Fatal(c.ErrorMessage())
 			}

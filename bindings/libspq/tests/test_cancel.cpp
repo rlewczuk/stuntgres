@@ -163,11 +163,14 @@ TEST_CASE("cancel: running statement") {
     REQUIRE(cancel != nullptr);
     for (int repeat = 0; repeat < 2; ++repeat) {
         const auto deadline = sleeping(victim, observer);
-        bool ok = false;
+        bool ok = false, other_ok = false;
         Joined sender{std::thread([&] { ok = send_cancel(cancel.get()); })};
-        canceled(victim, deadline);
+        Joined other{std::thread([&] { other_ok = send_cancel(cancel.get()); })};
         sender.thread.join();
+        other.thread.join();
+        canceled(victim, deadline);
         CHECK(ok);
+        CHECK(other_ok);
     }
 }
 
@@ -194,18 +197,6 @@ TEST_CASE("cancel: idle has no effect") {
     REQUIRE(cancel != nullptr);
     REQUIRE(SPQtransactionStatus(conn) == SPQTRANS_IDLE);
     REQUIRE(send_cancel(cancel.get()));
-    // A delayed byte may arrive during the first statement; libpq has the same race.
-    bool success = false;
-    for (int attempt = 0; attempt < 3 && !success; ++attempt) {
-        const auto deadline = Clock::now() + std::chrono::seconds(3);
-        REQUIRE(SPQsendQuery(conn, "SELECT 1") == 1);
-        spqtest::Result r(next(conn, deadline));
-        REQUIRE(r.r != nullptr);
-        success = SPQresultStatus(r) == SPGRES_TUPLES_OK;
-        if (success) one(r); else fatal(r);
-        drained(conn, deadline);
-    }
-    REQUIRE(success);
     healthy(conn);
     healthy(conn);
 }

@@ -227,10 +227,11 @@ an asyncio reader. It must never read from it, write to it, or close it.
 ### 5.5 Cancel
 
 `SPQcancel` may be called from any thread and from a signal handler. It never blocks.
-It cancels the command that is running when the request is processed; when nothing is
-running it has no effect. A cancelled command ends with SQLSTATE `57014`. An
-`SPGcancel` object stays usable after `SPQfinish` of its connection (the call then does
-nothing and reports success) and must be released with `SPQfreeCancel`.
+It targets the current command, including work accepted by a send call but still
+queued for execution; when idle it has no effect. A delayed request never cancels a
+later command. A cancelled command ends with SQLSTATE `57014`. An `SPGcancel` object
+stays usable after `SPQfinish` of its connection (the call then does nothing and reports
+success) and must be released with `SPQfreeCancel`.
 
 ### 5.6 Notices and notifications
 

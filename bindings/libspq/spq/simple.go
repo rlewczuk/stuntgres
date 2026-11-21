@@ -16,6 +16,7 @@ func (c *Conn) sendStart() bool {
 }
 
 func (c *Conn) beginCommand(class cmdClass, query string, messages ...pgsession.Message) {
+	c.acceptCancelCommand()
 	c.dropResult()
 	c.partial, c.singleRow, c.maxChunk = false, false, 0
 	c.cmd, c.cmdQuery, c.cmdActive, c.async = class, query, true, asyncBusy

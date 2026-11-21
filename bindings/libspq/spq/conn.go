@@ -36,7 +36,7 @@ const (
 )
 
 // Conn fields belong to the serial application caller except the inbox, link,
-// and cancellation writer guarded by the leaf mutex cancelMu.
+// cancellation writer (cancelMu), and command identity (cancelStateMu).
 type Conn struct {
 	options                         []Option
 	target                          target
@@ -47,6 +47,11 @@ type Conn struct {
 	cancelW                         int        // -1 when absent or retired.
 	cancelR                         *os.File   // File owns the read fd; stable until cancelDone joins.
 	cancelDone                      chan struct{}
+	cancelStateMu                   sync.Mutex // Ordered before slot.mu; never held across socket I/O.
+	cancelGeneration                uint64     // Conn lifetime identity; retained across Reset.
+	cancelActiveGeneration          uint64     // Current slot identity, zero between Dispatch calls.
+	cancelCycle, cancelRequested    bool       // Accepted command and pending request; guarded by cancelStateMu.
+	cancelTarget                    *link      // Guarded by cancelStateMu, nil between commands.
 	status                          ConnStatus
 	async                           asyncStatus
 	cmd                             cmdClass
@@ -128,7 +133,7 @@ func connect(options []Option, perr error) (c *Conn) {
 		c.appendError(err.Error())
 		return c
 	}
-	r, w, err := socketpair()
+	r, w, err := cancelSocketpair()
 	if err != nil {
 		c.appendError(err.Error())
 		return c

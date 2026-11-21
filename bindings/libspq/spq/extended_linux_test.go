@@ -4,6 +4,7 @@ package spq
 
 import (
 	"bytes"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -176,8 +177,18 @@ func extendedState(c *Conn) extendedSnapshot {
 	return extendedSnapshot{c.async, c.cmd, c.cmdActive, c.cmdQuery, c.result, c.saved, c.errorResult, c.partial, c.singleRow, c.maxChunk, len(c.link.Load().outbox)}
 }
 
-func extendedFixture(status ConnStatus, async asyncStatus, active bool) *Conn {
+func extendedFixture(t *testing.T, status ConnStatus, async asyncStatus, active bool) *Conn {
+	t.Helper()
 	c := &Conn{status: status, async: async, cmd: cmdSimple, cmdActive: active, cmdQuery: "old query", result: &Result{}, saved: &Result{}, errorResult: true, partial: true, singleRow: true, maxChunk: 7, errMsg: []byte("prior\n")}
+	r, w, err := cancelSocketpair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.cancelR, c.cancelW = os.NewFile(uintptr(r), "libspq-cancel-fixture"), w
+	t.Cleanup(func() {
+		_ = c.cancelR.Close()
+		closeFD(w)
+	})
 	c.link.Store(&link{outbox: make(chan pgsession.Message, 5)})
 	return c
 }
@@ -219,7 +230,7 @@ func TestSPQExtendedSendChecks(t *testing.T) {
 			}
 			extendedIdle(t, live, TransIdle)
 			extendedReuse(t, live)
-			c := extendedFixture(ConnectionOK, asyncIdle, false)
+			c := extendedFixture(t, ConnectionOK, asyncIdle, false)
 			before = extendedState(c)
 			if tc.send(c) || c.ErrorMessage() != tc.want || extendedState(c) != before {
 				t.Fatalf("fixture failure error=%q state=%+v before=%+v", c.ErrorMessage(), extendedState(c), before)
@@ -241,7 +252,7 @@ func TestSPQExtendedSendChecks(t *testing.T) {
 	for _, tc := range public {
 		for _, status := range []ConnStatus{ConnectionBad, ConnectionOK} {
 			t.Run(tc.name+" common "+string(rune('0'+status)), func(t *testing.T) {
-				c := extendedFixture(status, asyncBusy, true)
+				c := extendedFixture(t, status, asyncBusy, true)
 				before := extendedState(c)
 				want := "prior\nanother command is already in progress\n"
 				if status == ConnectionBad {
@@ -299,7 +310,7 @@ func TestSPQExtendedSendChecks(t *testing.T) {
 	}
 	for _, tc := range fixtures {
 		t.Run(tc.name, func(t *testing.T) {
-			c := extendedFixture(ConnectionOK, asyncIdle, false)
+			c := extendedFixture(t, ConnectionOK, asyncIdle, false)
 			if !tc.send(c) {
 				t.Fatal(c.ErrorMessage())
 			}

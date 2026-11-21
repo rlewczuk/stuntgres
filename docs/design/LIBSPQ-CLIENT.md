@@ -45,9 +45,10 @@ Rules that every file of the package obeys:
   hand-over, not concurrent use.
 - **R4 One thread at a time per connection** on the application side, as in libpq.
   Application-side state is not locked. Shared state is limited to the inbox
-  (mutex `link.mu`), the current `*link` (atomic pointer), the command slot (its
-  own mutex), and the cancellation writer (leaf mutex `cancelMu`). Cancellation
-  writer access alone may overlap the serial caller, including Close.
+  (its own mutex), the current `*link` (atomic pointer), the command slot (its
+  own mutex), the command identity (`cancelStateMu`), and the cancellation writer
+  (leaf mutex `cancelMu`). Cancellation access alone may overlap the serial caller,
+  including Close.
 - **R5 No panic leaves the package.** Every exported function and every goroutine
   recovers; a panic turns into a broken connection with SQLSTATE `XX000`
   (section 6.6).
@@ -317,6 +318,8 @@ func (c *Conn) SetErrorContextVisibility(v ContextVisibility) ContextVisibility 
 snapshot is not a descriptor lifetime lease: obtaining, duplicating or using the
 borrowed descriptor must be serialized with Close. A duplicate is independently
 owned and remains an object the caller must close, even after connection Close.
+The descriptor carries the private C-shim cancellation protocol in section 6.8,
+not raw cancellation bytes.
 
 ### 2.5 Commands, results, COPY, notices, cancel
 
@@ -367,10 +370,10 @@ func (c *Conn) TakeNotices() []*Result                                          
 // Notifies returns the next pending notification or nil (SPQnotifies).
 func (c *Conn) Notifies() *Notification                                                        // notices.go
 
-// RequestCancel asks for cancellation of the running command exactly as a byte written
-// to CancelFD does. It may be called from any goroutine, including during Close.
-// It returns false after writer retirement; an attempted write before retirement
-// may return true without causing effective cancellation.
+// RequestCancel samples the running command's identity and requests its cancellation.
+// It may be called from any goroutine, including during Close.
+// It returns false after writer retirement; a live-writer request may return true
+// without delivery or effective cancellation.
 func (c *Conn) RequestCancel() bool                                                            // cancel.go
 ```
 
@@ -1267,64 +1270,54 @@ dead readiness; application Close suppresses FATAL output.
 
 ### 6.8 Cancel descriptor (`cancel.go`)
 
-A second socketpair, created with the wake pair. `cancelW` is handed to C
-through the borrowed `CancelFD()` snapshot; `cancelR` is wrapped with `os.NewFile`
-(the descriptor is nonblocking, so reads park the goroutine without holding a
-thread). The writer alone is protected by `cancelMu` after Conn publication;
-Connect initializes it before publication.
+The cancellation pair uses nonblocking close-on-exec `SOCK_SEQPACKET`; the readiness
+pair remains a stream. `cancelW` is handed to C through the borrowed `CancelFD()`
+snapshot; `cancelR` is wrapped with `os.NewFile`, so reads park without holding a
+thread. Connect initializes both endpoints before publication.
 
-```go
-func (c *Conn) cancelLoop() {
-	defer close(c.cancelDone)
-	var b [1]byte
-	for {
-		if _, err := c.cancelR.Read(b[:]); err != nil {
-			return
-		}
-		if l := c.link.Load(); l != nil {
-			l.slot.Cancel(session.UserCancelCause)
-		}
-	}
-}
+After validation, the serial caller assigns a new connection-lifetime generation
+in `beginCommand` and publishes its eight-byte little-endian identity before queueing
+any frames or returning from Send. All frames of an accepted command share that
+identity, including the final Sync of extended commands. Rejected admissions do not
+change it; COPY input does not admit a new command. Generations survive Reset.
+The reverse direction is a mailbox containing at most one immutable identity record;
+only serial command admission consumes/replaces it. Senders peek with
+`MSG_PEEK | MSG_DONTWAIT` and echo the complete record in the request direction.
+Concurrent senders never consume or mutate the mailbox. Packet framing prevents a
+peek from combining different generations. A peek during replacement can observe
+the old identity or no record; admission has not yet returned or queued new work,
+so either case cannot cancel the new command. An idle mailbox can retain the prior
+identity, but has no active command.
 
-func (c *Conn) CancelFD() int {
-	c.cancelMu.Lock()
-	w := c.cancelW
-	c.cancelMu.Unlock()
-	return w
-}
+The reader validates each complete request against the accepted active generation
+under `cancelStateMu` and remembers the request even if the worker has not yet
+activated its slot. If the matching slot is active, it calls the existing
+`CommandSlot.Cancel` immediately. Each Dispatch registers the current slot identity
+under that same guard and honors the pending request. An older slot finishing while
+its successor is admitted cannot receive the successor's cancellation. ErrorResponse
+and ReadyForQuery clear the active-command/pending state before exposing their
+output; link finish clears it on native failure, Reset and Close. Slot completion
+only clears its own slot identity, not a newly admitted command's pending request.
+Thus a delayed request cannot affect a successor, even across Reset.
 
-func (c *Conn) RequestCancel() bool {
-	c.cancelMu.Lock()
-	if c.cancelW < 0 {
-		c.cancelMu.Unlock()
-		return false
-	}
-	writeByte(c.cancelW)
-	c.cancelMu.Unlock()
-	return true
-}
-```
+The only nested lock is `cancelStateMu` -> command-slot mutex; only registration,
+completion and stdlib context cancellation run there. No socket I/O, SQL, user
+callbacks or joins run under the guard. Mailbox replacement and the blocking reader
+operate outside it.
 
-`RequestCancel` keeps the guard across the existing single nonblocking byte write.
-It reports a live-writer write attempt, not delivery or effective SQL cancellation;
-write errors remain ignored by `writeByte`. Retirement acquires the same guard,
-saves the writer and publishes `-1`, then unlocks before closing the saved fd.
-Earlier requests finish their writes before retirement; later requests see `-1`.
-There is no load/unlock/write window in which Close could recycle the descriptor.
-`CancelFD` is only a synchronized borrowed snapshot, not a post-return lease.
+`RequestCancel` keeps the independent writer guard `cancelMu` across the nonblocking
+peek/send. It reports a live-writer request attempt, not delivery or effective SQL
+cancellation; absent mailbox records and syscall errors do not change that result.
+Retirement takes the same guard, saves the writer and publishes `-1`, then unlocks
+before closing it. Earlier requests finish before retirement; later ones see `-1`.
+The worker is joined before writer retirement. Serial admission replaces the
+mailbox without acquiring `cancelMu`. This leaf guard is never nested with
+inbox, command-state, slot, session or cluster mutexes. No close, File.Read,
+File.Close, callbacks, native/session operations or joins run under it.
+`CancelFD` is a synchronized borrowed snapshot, not a post-return lease. Ordinary
+Conn state remains serial caller-owned; cancellation accessors do not inspect
+closed/status/reader fields.
 
-`cancelMu` is a separate leaf ownership guard, never nested with inbox, command-slot,
-session, cluster or other mutexes. Only writer inspection, its nonblocking byte
-write, or save-and-retire publication runs under it. No close syscall, File.Read,
-File.Close, callbacks, SQL, native/session operations or joins run under the guard.
-The reader does not acquire it: it uses its stable File and atomic link, then the
-slot's independent mutex. Ordinary Conn state remains serial caller-owned;
-cross-goroutine cancellation accessors do not inspect closed/status/reader fields.
-
-`CommandSlot.Cancel` does nothing when no command is being dispatched, so a cancel
-that arrives while the connection is idle has no effect. A byte that arrives after its
-command finished cancels whatever runs when it is read; libpq has the same race.
 During `COPY FROM STDIN` a cancel takes effect when the engine next reads a record
 (pgsession's rule): the application must keep sending data or end the COPY.
 

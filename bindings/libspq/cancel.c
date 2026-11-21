@@ -36,6 +36,7 @@ SPQcancel(SPGcancel *cancel, char *errbuf, int errbufsize)
 {
 	static const char no_object[] = "PQcancel() -- no cancel object supplied";
 	int			saved_errno = errno;
+	unsigned char token[8];
 
 	if (cancel == NULL)
 	{
@@ -50,8 +51,10 @@ SPQcancel(SPGcancel *cancel, char *errbuf, int errbufsize)
 		}
 		return 0;
 	}
-	if (!spq_in_child())
-		(void) send(cancel->fd, "c", 1, MSG_NOSIGNAL | MSG_DONTWAIT);
+	/* Echo one immutable command identity without consuming its mailbox record. */
+	if (!spq_in_child() &&
+		recv(cancel->fd, token, sizeof(token), MSG_PEEK | MSG_DONTWAIT) == (ssize_t) sizeof(token))
+		(void) send(cancel->fd, token, sizeof(token), MSG_NOSIGNAL | MSG_DONTWAIT);
 	errno = saved_errno;
 	return 1;
 }

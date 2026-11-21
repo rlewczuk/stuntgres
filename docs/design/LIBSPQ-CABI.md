@@ -48,8 +48,8 @@ package bindings/libspq/spq                all libpq behavior
   in Go by `ExecStart` / `ExecFinish` (CLIENT 7.2); the shim only drives them. This
   replaces the sentence of the part record that allowed specifying those rules in C.
   The one call that may wait inside Go is `PutCopyData` (CLIENT 6.3).
-- **F5 `SPQcancel` is pure C**: one `send()` on a descriptor the `SPGcancel` object
-  owns. It is async-signal-safe and never enters Go.
+- **F5 `SPQcancel` is pure C**: a nonblocking `recv(MSG_PEEK)` and `send()` on the
+  descriptor its `SPGcancel` object owns. It is async-signal-safe and never enters Go.
 - **F6 Fork guard.** A constructor records that the library was loaded and registers a
   `pthread_atfork` child handler. Every function that would enter Go first checks the
   flag that handler sets. In a forked child nothing enters Go (section 7.1).
@@ -1466,75 +1466,25 @@ counts the terminating NUL, as in libpq.
 
 ### 6.9 Cancel (`cancel.c`)
 
-`SPQgetCancel` enters Go only to obtain the current borrowed cancel writer after
-the usability/fork guard. The C file includes `"spq_int.h"` then
-`"_cgo_export.h"`. `SPQcancel` and `SPQfreeCancel` remain pure C.
+`SPQgetCancel` enters Go only to obtain the current borrowed cancel endpoint after
+the usability/fork guard, then owns an `F_DUPFD_CLOEXEC` duplicate. Allocation or
+duplication failure returns NULL without leaking resources. The opaque cancel
+object still contains only that independently owned descriptor.
 
-```c
-SPGcancel *
-SPQgetCancel(SPGconn *conn)
-{
-	SPGcancel  *cancel;
-	int			fd;
+`SPQcancel` and `SPQfreeCancel` remain pure C. A request peeks the complete eight-byte
+command identity from the endpoint's reverse-direction mailbox with
+`MSG_PEEK | MSG_DONTWAIT`, then sends that immutable identity with
+`MSG_NOSIGNAL | MSG_DONTWAIT`. It never consumes the mailbox, so concurrent requests
+and long-lived cancel objects share it safely. CLIENT section 6.8 specifies packet
+framing, command publication and receiver validation; stale requests cannot target
+successor commands. This is private C-shim plumbing, not an application protocol.
 
-	if (!spq_conn_usable(conn))
-		return NULL;
-	fd = spqgo_conn_int(conn->handle, SPQ_INT_CANCEL_FD);
-	if (fd < 0)
-		return NULL;
-	cancel = malloc(sizeof(*cancel));
-	if (cancel == NULL)
-		return NULL;
-	cancel->fd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
-	if (cancel->fd < 0)
-	{
-		free(cancel);
-		return NULL;
-	}
-	return cancel;
-}
-
-int
-SPQcancel(SPGcancel *cancel, char *errbuf, int errbufsize)
-{
-	static const char no_object[] = "PQcancel() -- no cancel object supplied";
-	int			saved_errno = errno;
-
-	if (cancel == NULL)
-	{
-		if (errbuf != NULL && errbufsize > 0)
-		{
-			size_t		n = sizeof(no_object) - 1;
-
-			if (n > (size_t) errbufsize - 1)
-				n = (size_t) errbufsize - 1;
-			memcpy(errbuf, no_object, n);
-			errbuf[n] = '\0';
-		}
-		return 0;
-	}
-	if (!spq_in_child())
-		(void) send(cancel->fd, "c", 1, MSG_NOSIGNAL | MSG_DONTWAIT);
-	errno = saved_errno;
-	return 1;
-}
-
-void
-SPQfreeCancel(SPGcancel *cancel)
-{
-	if (cancel != NULL)
-	{
-		close(cancel->fd);
-		free(cancel);
-	}
-}
-```
-
-`SPQcancel` calls only `send`, `memcpy` and reads one `sig_atomic_t`; it is
-async-signal-safe and restores `errno`. It returns 1 whether or not anything was
-running and also after `SPQfinish` (the peer is closed; `MSG_NOSIGNAL` prevents
-`SIGPIPE`) **(measured)**. In a forked child it sends nothing, so a child cannot cancel
-its parent's command **(measured)**. The message text is libpq's.
+`SPQcancel` uses only async-signal-safe `recv`, `send`, `memcpy` and the fork guard's
+`sig_atomic_t`. It restores `errno`, leaves the success buffer untouched, and returns
+1 even when idle, delivery fails, or the connection has finished. `MSG_NOSIGNAL`
+prevents `SIGPIPE`. A NULL object returns 0 and the size-bounded, NUL-terminated
+libpq text `PQcancel() -- no cancel object supplied`. In a forked child it sends
+nothing. Free closes only the duplicate and releases its allocation; NULL is safe.
 
 ### 6.10 COPY (`copy.c`)
 

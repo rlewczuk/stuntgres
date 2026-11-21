@@ -123,6 +123,35 @@ func cancelReaderID(t *testing.T, before map[string]string) string {
 	}
 }
 
+func cancelToken(t *testing.T, fd int) [8]byte {
+	t.Helper()
+	var token [8]byte
+	if n, _, err := syscall.Recvfrom(fd, token[:], syscall.MSG_PEEK|syscall.MSG_DONTWAIT); err != nil || n != len(token) {
+		t.Fatalf("cancel identity snapshot: n=%d err=%v", n, err)
+	}
+	return token
+}
+
+func cancelAdmissionBlocked(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		for _, stack := range cancelStacks() {
+			header, _, _ := strings.Cut(stack, "\n")
+			waiting := strings.Contains(header, "[sync.Mutex.Lock") || strings.Contains(header, "[semacquire")
+			refreshing := strings.Contains(stack, "(*Session).refreshEncoding(") ||
+				strings.Contains(stack, "(*SettingsStore).ClientEncoding(")
+			if waiting && refreshing && strings.Contains(stack, "internal/pgsession.(*Session).Dispatch(") {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("Dispatch did not block in encoding refresh at the settings gate")
+		}
+		runtime.Gosched()
+	}
+}
+
 func cancelIdleAcknowledged(t *testing.T, c *Conn, readerID string) {
 	t.Helper()
 	raw, err := c.cancelR.SyscallConn()
@@ -133,7 +162,7 @@ func cancelIdleAcknowledged(t *testing.T, c *Conn, readerID string) {
 	for {
 		var n int
 		var peekErr error
-		var b [1]byte
+		var b [8]byte
 		if err := raw.Control(func(fd uintptr) {
 			n, _, peekErr = syscall.Recvfrom(int(fd), b[:], syscall.MSG_PEEK|syscall.MSG_DONTWAIT)
 		}); err != nil {
@@ -153,7 +182,7 @@ func cancelIdleAcknowledged(t *testing.T, c *Conn, readerID string) {
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("reader %s did not acknowledge idle byte", readerID)
+			t.Fatalf("reader %s did not acknowledge cancellation request", readerID)
 		}
 		runtime.Gosched()
 	}
@@ -208,20 +237,7 @@ func TestSPQCancelIdle(t *testing.T) {
 	if !c.RequestCancel() {
 		t.Fatal("idle RequestCancel returned false")
 	}
-	// A delayed byte can cancel the next command; libpq has the same race.
-	succeeded := false
-	for range 3 {
-		r := exec(t, c, "select 1")
-		if r != nil && r.Status() == TuplesOK {
-			cancelOne(t, r)
-			succeeded = true
-			break
-		}
-		cancelError(t, r)
-	}
-	if !succeeded {
-		t.Fatal("no successful select 1 in three initial attempts")
-	}
+	cancelOne(t, exec(t, c, "select 1"))
 	cancelState(t, c, TransIdle)
 	cancelIdleAcknowledged(t, c, readerID)
 	for range 2 {
@@ -238,11 +254,65 @@ func TestSPQCancelFD(t *testing.T) {
 		t.Fatal("live cancellation fd absent")
 	}
 	started := time.Now()
-	if n, err := syscall.Write(c.CancelFD(), []byte{1}); n != 1 || err != nil {
+	token := cancelToken(t, c.CancelFD())
+	if n, err := syscall.Write(c.CancelFD(), token[:]); n != len(token) || err != nil {
 		t.Fatalf("cancel fd write: n=%d err=%v", n, err)
 	}
 	cancelCollect(t, c, started)
 	cancelState(t, c, TransIdle)
+}
+
+func TestSPQCancelStaleFD(t *testing.T) {
+	for _, reset := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reset=%v", reset), func(t *testing.T) {
+			before := cancelStacks()
+			c := openTest(t)
+			readerID := cancelReaderID(t, before)
+			cancelOne(t, exec(t, c, "select 1"))
+			fd, err := syscall.Dup(c.CancelFD())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { syscall.Close(fd) })
+			// Snapshot a genuine prior command, but delay its request until the
+			// successor has entered Dispatch with a different command identity.
+			stale := cancelToken(t, fd)
+			if reset {
+				c.Reset()
+				if c.Status() != ConnectionOK {
+					t.Fatal(c.ErrorMessage())
+				}
+			}
+			l := c.link.Load()
+			l.es.Settings.Mu.Lock()
+			held := true
+			t.Cleanup(func() {
+				if held {
+					l.es.Settings.Mu.Unlock()
+				}
+			})
+			query := "select 1"
+			if !c.SendQuery(&query) {
+				t.Fatal(c.ErrorMessage())
+			}
+			cancelAdmissionBlocked(t)
+			if n, err := syscall.Write(fd, stale[:]); err != nil || n != len(stale) {
+				t.Fatalf("delayed cancel write: n=%d err=%v", n, err)
+			}
+			// A drained queue plus the reader back in IO wait proves the stale
+			// request was processed while successor execution remained gated.
+			cancelIdleAcknowledged(t, c, readerID)
+			l.es.Settings.Mu.Unlock()
+			held = false
+			rs := collect(t, c)
+			if len(rs) != 1 {
+				t.Fatalf("successor returned %d results, want one", len(rs))
+			}
+			cancelOne(t, rs[0])
+			cancelState(t, c, TransIdle)
+			cancelOne(t, exec(t, c, "select 1"))
+		})
+	}
 }
 
 func TestSPQCancelInTransaction(t *testing.T) {
@@ -291,8 +361,8 @@ func TestSPQCancelAfterClose(t *testing.T) {
 			t.Fatal("Close exceeded ten seconds with duplicate writer open")
 		}
 		cancelClosed(t, c, readerDone)
-		// The independently owned duplicate remains open throughout Close and this write.
-		_, _ = syscall.Write(dup, []byte{1}) // Either success or an error is permitted.
+		// The independently owned duplicate remains open throughout Close and this request.
+		requestCancelFD(dup)
 	})
 	t.Run("concurrent_close", func(t *testing.T) {
 		c := openTest(t)
@@ -370,30 +440,10 @@ func TestSPQCancelAfterClose(t *testing.T) {
 		if !c.SendQuery(&query) {
 			t.Fatal(c.ErrorMessage())
 		}
-		deadline := time.Now().Add(10 * time.Second)
-		for {
-			admissionBlocked := false
-			for _, stack := range cancelStacks() {
-				header, _, _ := strings.Cut(stack, "\n")
-				waiting := strings.Contains(header, "[sync.Mutex.Lock") || strings.Contains(header, "[semacquire")
-				refreshing := strings.Contains(stack, "(*Session).refreshEncoding(") ||
-					strings.Contains(stack, "(*SettingsStore).ClientEncoding(")
-				if waiting && refreshing && strings.Contains(stack, "internal/pgsession.(*Session).Dispatch(") {
-					admissionBlocked = true
-					break
-				}
-			}
-			if admissionBlocked {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("Dispatch did not block in encoding refresh at the settings gate")
-			}
-			runtime.Gosched()
-		}
+		cancelAdmissionBlocked(t)
 		closeDone = make(chan struct{})
 		go func() { c.Close(); close(closeDone) }()
-		deadline = time.Now().Add(10 * time.Second)
+		deadline := time.Now().Add(10 * time.Second)
 		for {
 			joiningWorker := false
 			for _, stack := range cancelStacks() {
