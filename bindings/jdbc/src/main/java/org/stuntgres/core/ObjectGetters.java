@@ -228,7 +228,7 @@ public final class ObjectGetters {
             ConversionContext context) throws SQLException {
         Class<?> component = elementClass(element);
         for (int i = 1; i < dimensions; i++) {
-            component = Array.newInstance(component, 0).getClass();
+            component = component.arrayType();
         }
         Object result = Array.newInstance(component, parsed.length);
         for (int i = 0; i < parsed.length; i++) {

@@ -46,14 +46,16 @@ class ObjectGettersTest {
         assertEquals(5L, ObjectGetters.getObject("5", TypeTable.byOid(Oid.OID), -1, UTC));
         assertEquals(new BigDecimal("1.50"),
                 ObjectGetters.getObject("1.5", TypeTable.byOid(Oid.NUMERIC), 655366, UTC));
-        assertEquals(Double.NaN, ObjectGetters.getObject("NaN", TypeTable.byOid(Oid.NUMERIC), -1, UTC));
+        assertEquals(Double.NaN,
+                ObjectGetters.getObject("NaN", TypeTable.byOid(Oid.NUMERIC), -1, UTC));
         assertEquals(Boolean.TRUE, ObjectGetters.getObject("1", TypeTable.byOid(Oid.BIT), 1, UTC));
         Object bits = ObjectGetters.getObject("101", TypeTable.byOid(Oid.BIT), 3, UTC);
         assertEquals(PGobject.class, bits.getClass());
         assertEquals("bit", ((PGobject) bits).getType());
         assertEquals("101", ((PGobject) bits).getValue());
-        assertEquals(UUID.fromString("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"), ObjectGetters.getObject(
-                "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", TypeTable.byOid(Oid.UUID), -1, UTC));
+        assertEquals(UUID.fromString("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"),
+                ObjectGetters.getObject("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+                        TypeTable.byOid(Oid.UUID), -1, UTC));
         assertEquals(new PGInterval(1, 2, 3, 4, 5, 6.789), ObjectGetters.getObject(
                 "1 year 2 mons 3 days 04:05:06.789", TypeTable.byOid(Oid.INTERVAL), -1, UTC));
         assertEquals(new PGpoint(1, 2),
@@ -95,7 +97,8 @@ class ObjectGettersTest {
     void arrays() throws SQLException {
         assertArrayEquals(new Object[] {"1", null, "a b", "NULL", ""},
                 ArrayText.parse("{1,NULL,\"a b\",\"NULL\",\"\"}", ','));
-        assertArrayEquals(new Object[] {"e\"f", "g\\h"}, ArrayText.parse("{\"e\\\"f\",\"g\\\\h\"}", ','));
+        assertArrayEquals(new Object[] {"e\"f", "g\\h"},
+                ArrayText.parse("{\"e\\\"f\",\"g\\\\h\"}", ','));
         assertArrayEquals(new Object[0], ArrayText.parse("{}", ','));
         Object[] nested = ArrayText.parse("[2:3][0:1]={{1,2},{3,4}}", ',');
         assertEquals(2, ArrayText.dimensions(nested));
