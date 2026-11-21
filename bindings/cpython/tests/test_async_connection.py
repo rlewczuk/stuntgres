@@ -159,8 +159,9 @@ class AsyncConnectionTest(AsyncConnTestCase):
         self.assertIs(conn.closed, True)
         self.assertEqual(await arun(other, "select count(*) from t"), [(b"0",)])
 
-    async def test_named_cursor_is_not_available(self) -> None:
+    async def test_named_cursor_comes_from_the_factory_attribute(self) -> None:
         conn = await self.connect()
-        with self.assertRaises(e.NotSupportedError) as caught:
-            conn.cursor("big")
-        self.assertEqual(str(caught.exception), "named cursors are not available")
+        factory = type(conn).server_cursor_factory  # type: ignore[attr-defined]
+        made = conn.cursor("big")
+        self.assertIs(type(made), factory)
+        self.assertEqual(made.name, "big")  # type: ignore[attr-defined]
