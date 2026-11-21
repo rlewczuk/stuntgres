@@ -1,17 +1,21 @@
 package org.stuntgres.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
+import org.stuntgres.core.Repr;
 import org.stuntgres.core.TestData;
 import org.stuntgres.testing.UnitTest;
 
@@ -156,22 +160,26 @@ class ValueClassesTest {
     @Test
     void recordedCases() {
         List<String> failures = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         int count = 0;
         for (String[] row : TestData.rows("value-classes-util.tsv")) {
-            C c = CASES.get(TestData.unescape(row[0]));
+            String id = TestData.unescape(row[0]);
+            assertTrue(seen.add(id), "duplicate case: " + id);
+            C c = CASES.get(id);
+            assertNotNull(c, "missing case: " + id);
             String got;
             try {
                 got = TestData.escape(String.valueOf(c.run()));
-            } catch (SQLException e) {
-                got = "!" + e.getClass().getSimpleName() + "|" + e.getSQLState();
             } catch (Exception e) {
-                got = "!" + e.getClass().getSimpleName() + "|-";
+                got = Repr.error(e);
             }
             count++;
             if (!got.equals(row[1]) && failures.size() < 20) {
                 failures.add(row[0] + ": expected " + row[1] + " but was " + got);
             }
         }
+        assertEquals(CASES.keySet(), seen);
+        assertEquals(188, count);
         assertEquals(CASES.size(), count);
         assertTrue(count > 100, "cases: " + count);
         assertEquals("", String.join("\n", failures));
