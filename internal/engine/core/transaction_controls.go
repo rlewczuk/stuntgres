@@ -343,6 +343,9 @@ func (e *Engine) endAdmitted(
 // prepareTransactionState excludes an extended command's initial physical
 // transaction, without changing genuinely retained or previously executed work.
 func (s *StatementScope) prepareTransactionState(state session.TxState) session.TxState {
+	if state == session.TxIdle && s.outcome.message {
+		return session.TxImplicit
+	}
 	if state == session.TxImplicit && s.protocolOrZero().command && !s.invocation.atomic {
 		return session.TxIdle
 	}

@@ -132,6 +132,16 @@ func TestReferencePrepareTransactionWireTags(t *testing.T) {
 				command(prepareSQL, "ROLLBACK", 'I', held, warning)
 				count("0")
 			}
+			results, err := conn.Exec(f.Ctx, prepareSQL+"; select 1").ReadAll()
+			if err != nil || len(results) != 2 {
+				t.Fatalf("first-position prepare: %+v, %v", results, err)
+			}
+			if prepared, selected := results[0], results[1]; prepared.Err != nil || prepared.CommandTag.String() != "PREPARE TRANSACTION" || len(prepared.Rows) != 0 || len(prepared.FieldDescriptions) != 0 ||
+				selected.Err != nil || selected.CommandTag.String() != "SELECT 1" || !reflect.DeepEqual(selected.Rows, [][][]byte{{[]byte("1")}}) || len(selected.FieldDescriptions) != 1 || selected.FieldDescriptions[0].DataTypeOID != 23 || selected.FieldDescriptions[0].Format != 0 {
+				t.Errorf("first-position prepare/results: %+v / %+v", results[0], results[1])
+			}
+			state('I', warning)
+			count("1")
 		})
 	}
 }
