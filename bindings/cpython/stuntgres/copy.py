@@ -124,12 +124,15 @@ class BaseCopy:
             )
         self._nfields = result.nfields
         self._binary = bool(result.binary_tuples)
+        try:
+            tx._capture_result_settings(results)
+            tx.set_loader_types([0] * self._nfields)
+        finally:
+            for result in results:
+                result.clear()
         self._tx = tx
-        tx.set_loader_types([0] * self._nfields)
         self._state = _IN if status == ExecStatus.COPY_IN else _OUT
         self._direction = self._state
-        for result in results:
-            result.clear()
         return None
 
     def _to_bytes(self, buffer: Buffer | str) -> bytes:
@@ -191,7 +194,13 @@ class BaseCopy:
         """The COPY is over: raise its error or hand its result to the cursor."""
         self._state = _DONE
         yield from check_results(self._conn.pgconn, results)
-        self.cursor._set_results(results, self._tx)
+        tx = self._tx
+        assert tx is not None
+        settings = tx._result_settings
+        try:
+            self.cursor._set_results(results, tx)
+        finally:
+            tx._result_settings = settings
 
     def _finish_gen(self, exc: BaseException | None) -> PQGen[None]:
         """Leave the block: end the COPY, or abort it when `exc` is given."""
