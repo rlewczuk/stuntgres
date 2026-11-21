@@ -58,7 +58,8 @@ class JavaTimeGettersTest {
                 JavaTimeGetters.getOffsetDateTime("10:11:12+05:30", type(Oid.TIMETZ)));
         assertEquals(OffsetTime.parse("10:11:12.5+01:02:03"),
                 JavaTimeGetters.getOffsetTime("10:11:12.5+01:02:03", type(Oid.TIMETZ)));
-        assertEquals(OffsetTime.MAX, JavaTimeGetters.getOffsetTime("24:00:00+00", type(Oid.TIMETZ)));
+        assertEquals(OffsetTime.MAX,
+                JavaTimeGetters.getOffsetTime("24:00:00+00", type(Oid.TIMETZ)));
     }
 
     @Test
