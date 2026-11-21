@@ -313,5 +313,5 @@ func (s *StatementScope) plRuntimeQueryError(
 	action string,
 	query proc.PLDiagnosticQuery,
 ) error {
-	return proc.PLRuntimeQueryError(err, d.SQL, s.plIdentity(read, d), origin, action, query)
+	return proc.PLRuntimeQueryError(s.Op.CommandError(err), d.SQL, s.plIdentity(read, d), origin, action, query)
 }

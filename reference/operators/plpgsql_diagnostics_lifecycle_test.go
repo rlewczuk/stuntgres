@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -288,6 +289,138 @@ func TestReferencePLpgSQLDiagnosticsLifecycle(t *testing.T) {
 				fixture.RunStep(t, p.Ctx, executor, b.Recorder, s)
 				sqlExecutionCount(t, p, b, c, "dg_cancel_marks", 1)
 			})
+		})
+	}
+}
+
+func diagnosticsCancelSleeping(t *testing.T, ctx context.Context, observer *sql.Conn, pid int64, query string, finished <-chan struct{}) {
+	t.Helper()
+	wait, stop := context.WithTimeout(ctx, fixture.Liveness)
+	defer stop()
+	for {
+		select {
+		case <-finished:
+			t.Fatal("operation completed before PgSleep admission")
+		default:
+		}
+		var state, event, kind string
+		var activeQuery sql.NullString
+		err := observer.QueryRowContext(wait, "SELECT state, query, COALESCE(wait_event, ''), COALESCE(wait_event_type, '') FROM pg_stat_activity WHERE pid = $1::integer", pid).Scan(&state, &activeQuery, &event, &kind)
+		if err != nil && err != sql.ErrNoRows {
+			t.Fatal(err)
+		}
+		if err == nil && state == "active" && (!activeQuery.Valid || activeQuery.String != query) {
+			t.Fatalf("pid %d has active query %q, want %q", pid, activeQuery.String, query)
+		}
+		if err == nil && state == "active" && activeQuery.Valid && activeQuery.String == query && event == "PgSleep" && kind == "Timeout" {
+			break
+		}
+		if wait.Err() != nil {
+			t.Fatalf("no PgSleep admission for pid %d: %v", pid, wait.Err())
+		}
+		runtime.Gosched()
+	}
+	var canceled bool
+	if err := observer.QueryRowContext(wait, "SELECT pg_cancel_backend($1)", pid).Scan(&canceled); err != nil {
+		t.Fatal(err)
+	}
+	if !canceled {
+		t.Fatal("pg_cancel_backend returned false")
+	}
+}
+
+func TestReferencePLpgSQLCancelContext(t *testing.T) {
+	for _, route := range []struct {
+		name     string
+		prepared bool
+		function bool
+	}{
+		{name: "direct_do"},
+		{name: "prepared_do", prepared: true},
+		{name: "direct_function", function: true},
+		{name: "prepared_function", prepared: true, function: true},
+	} {
+		t.Run(route.name, func(t *testing.T) {
+			p := fixture.NewScenario(t)
+			for _, b := range p.Backends() {
+				t.Run(b.Name, func(t *testing.T) {
+					victim, err := b.DB.Conn(p.Ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() { victim.Close() })
+					observer, err := b.DB.Conn(p.Ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() { observer.Close() })
+					query := "DO $$ BEGIN PERFORM pg_sleep(30); END $$"
+					wantContext := "SQL statement \"SELECT pg_sleep(30)\"\nPL/pgSQL function inline_code_block line 1 at PERFORM"
+					if route.function {
+						userOperatorExec(t, p, b, victim, "CREATE FUNCTION dg_cancel(slow boolean) RETURNS integer LANGUAGE plpgsql AS $$BEGIN IF slow THEN PERFORM pg_sleep(30); END IF; RETURN 7; END$$")
+						query = "SELECT dg_cancel($1::boolean) AS v"
+						wantContext = "SQL statement \"SELECT pg_sleep(30)\"\nPL/pgSQL function dg_cancel(boolean) line 1 at PERFORM"
+					}
+					var stmt *sql.Stmt
+					if route.prepared {
+						stmt, err = victim.PrepareContext(p.Ctx, query)
+						if err != nil {
+							t.Fatal(err)
+						}
+						t.Cleanup(func() { stmt.Close() })
+					}
+					var pid int64
+					if err := victim.QueryRowContext(p.Ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
+						t.Fatal(err)
+					}
+					finished := make(chan struct{})
+					// Registered last: cancel/join precedes statement and connection cleanup.
+					join := fixture.LockOperation(t, p.Ctx, func(ctx context.Context) fixture.RelationOutcome {
+						defer close(finished)
+						var out fixture.RelationOutcome
+						if route.function {
+							if stmt != nil {
+								out.Rows, out.Err = stmt.QueryContext(ctx, true)
+							} else {
+								out.Rows, out.Err = victim.QueryContext(ctx, query, true)
+							}
+						} else if stmt != nil {
+							out.Result, out.Err = stmt.ExecContext(ctx)
+						} else {
+							out.Result, out.Err = victim.ExecContext(ctx, query)
+						}
+						return out
+					})
+					diagnosticsCancelSleeping(t, p.Ctx, observer, pid, query, finished)
+					out := join()
+					if out.Rows != nil {
+						out.Rows.Close()
+						t.Fatal("canceled SELECT exposed rows")
+					}
+					if out.Result != nil {
+						t.Fatal("canceled DO exposed a result")
+					}
+					if out.Err == nil {
+						t.Fatal("canceled operation succeeded")
+					}
+					want := fixture.Diagnostic{
+						Severity: "ERROR", SeverityUnlocalized: "ERROR",
+						Code: "57014", Message: "canceling statement due to user request",
+						Context: wantContext,
+					}
+					fixture.State(t, out.Err, want.Code)
+					fixture.AssertDiagnostic(t, out.Err, &want)
+					step := sqlExecutionStep(b, "SELECT 42 AS v", []string{"v"}, []string{"INT4"}, [][]any{{int64(42)}})
+					fixture.RunStep(t, p.Ctx, victim, b.Recorder, step)
+					var recoveredPID int64
+					if err := victim.QueryRowContext(p.Ctx, "SELECT pg_backend_pid()").Scan(&recoveredPID); err != nil {
+						t.Fatal(err)
+					}
+					if recoveredPID != pid {
+						t.Fatalf("recovery changed physical backend: %d != %d", recoveredPID, pid)
+					}
+				})
+			}
 		})
 	}
 }
