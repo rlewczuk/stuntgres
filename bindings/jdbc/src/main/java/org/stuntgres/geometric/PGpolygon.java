@@ -64,6 +64,7 @@ public class PGpolygon extends PGobject {
         }
     }
 
+    /** Compares ordered corners; two SQL NULL polygons are equal. */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGpolygon)) {
@@ -84,6 +85,7 @@ public class PGpolygon extends PGobject {
         return true;
     }
 
+    /** Returns a hash of up to five corners, or zero for SQL NULL. */
     @Override
     public int hashCode() {
         int hash = 0;
@@ -95,6 +97,7 @@ public class PGpolygon extends PGobject {
         return hash;
     }
 
+    /** Returns a copy with an independent corner array and independent corners. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         PGpolygon copy = (PGpolygon) super.clone();

@@ -75,6 +75,7 @@ public class PGpath extends PGobject {
         }
     }
 
+    /** Compares ordered points and openness; two SQL NULL paths are equal. */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGpath)) {
@@ -95,6 +96,7 @@ public class PGpath extends PGobject {
         return true;
     }
 
+    /** Returns a hash of openness and up to five points, or zero for SQL NULL. */
     @Override
     public int hashCode() {
         if (points == null) {
@@ -107,6 +109,7 @@ public class PGpath extends PGobject {
         return hash;
     }
 
+    /** Returns a copy with an independent point array and independent points. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         PGpath copy = (PGpath) super.clone();
