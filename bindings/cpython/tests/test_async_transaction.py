@@ -26,6 +26,8 @@ async def _cancel_and_join(
 ) -> None:
     """Join owned tasks without hiding the test's failure or unconsumed errors."""
     primary = sys.exc_info()[1]
+    primary_traceback = primary.__traceback__ if primary is not None else None
+    interruption: BaseException | None = None
     cancelled = {task for task in tasks if not task.done()}
     for task in cancelled:
         task.cancel()
@@ -39,7 +41,10 @@ async def _cancel_and_join(
         try:
             _, pending = await asyncio.wait(pending, timeout=remaining)
         except BaseException as exc:
-            if exc is not primary:
+            if primary is None:
+                primary = interruption = exc
+                primary_traceback = exc.__traceback__
+            elif exc is not primary:
                 failures.append(exc)
             pending = {task for task in pending if not task.done()}
     if pending:
@@ -70,8 +75,10 @@ async def _cancel_and_join(
         )
         cleanup.__cause__ = failures[0]
         if primary is not None:
-            raise primary.with_traceback(primary.__traceback__) from cleanup
+            raise primary.with_traceback(primary_traceback) from cleanup
         raise cleanup from failures[0]
+    if interruption is not None:
+        raise interruption.with_traceback(primary_traceback)
 
 
 class AsyncTransactionTest(AsyncConnTestCase):
