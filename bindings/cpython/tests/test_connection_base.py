@@ -33,8 +33,7 @@ class CompositionTest(unittest.TestCase):
         self.assertIs(IsolationLevel, _conn_core.IsolationLevel)
         self.assertIs(Notify, _conn_core.Notify)
 
-    def test_features_stub(self) -> None:
-        self.assertEqual(_features.__all__, [])
+    def test_feature_classes(self) -> None:
         for name in (
             "BaseConnectionFeatures", "ConnectionFeatures", "AsyncConnectionFeatures",
             "BaseCursorFeatures", "CursorFeatures", "AsyncCursorFeatures",

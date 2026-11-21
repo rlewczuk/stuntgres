@@ -8,6 +8,7 @@ import sys
 import unittest
 
 import stuntgres
+from stuntgres import _features
 from stuntgres import errors as e
 from tests import support
 
@@ -43,7 +44,9 @@ class ModuleTest(unittest.TestCase):
         self.assertEqual(stuntgres.__version__, "0.1.0")
 
     def test_all(self) -> None:
-        self.assertEqual(stuntgres.__all__, EXPECTED)
+        # The names of COPY, named cursors, two-phase commit and cluster control
+        # follow the 42 names of this module (tests/test_features.py).
+        self.assertEqual(stuntgres.__all__, EXPECTED + _features.__all__)
         for name in EXPECTED:
             self.assertTrue(hasattr(stuntgres, name), name)
         with self.assertRaises(AttributeError) as caught:
