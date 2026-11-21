@@ -181,11 +181,12 @@ class ConnectionTest(support.DatabaseTestCase):
         self.assertEqual(outcome, [(pq.ExecStatus.FATAL_ERROR, b"57014")])
         self.assertIs(conn.closed, True)
 
-    def test_named_cursor_is_not_available(self) -> None:
+    def test_named_cursor_comes_from_the_factory_attribute(self) -> None:
         conn = self.connect()
-        with self.assertRaises(e.NotSupportedError) as caught:
-            conn.cursor("big")
-        self.assertEqual(str(caught.exception), "named cursors are not available")
+        factory = type(conn).server_cursor_factory  # type: ignore[attr-defined]
+        made = conn.cursor("big")
+        self.assertIs(type(made), factory)
+        self.assertEqual(made.name, "big")  # type: ignore[attr-defined]
 
     def test_named_cursor_goes_to_the_feature_hook(self) -> None:
         calls: list[Any] = []
