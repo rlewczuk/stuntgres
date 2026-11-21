@@ -72,6 +72,7 @@ public class PGmoney extends PGobject {
         }
     }
 
+    /** Combines the value text and amount hashes, or returns zero for SQL NULL. */
     @Override
     public int hashCode() {
         if (isNull) {
@@ -81,6 +82,7 @@ public class PGmoney extends PGobject {
         return 31 * super.hashCode() + (int) (bits ^ (bits >>> 32));
     }
 
+    /** Compares amounts and null states with another money value. */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGmoney)) {
@@ -102,6 +104,7 @@ public class PGmoney extends PGobject {
         return val < 0 ? "-$" + (-val) : "$" + val;
     }
 
+    /** Returns an independent shallow copy of this money value. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         return super.clone();

@@ -51,11 +51,13 @@ public class PGTime extends Time {
         return calendar;
     }
 
+    /** Combines the superclass hash with the calendar hash, using zero for no calendar. */
     @Override
     public int hashCode() {
         return 31 * super.hashCode() + (calendar == null ? 0 : calendar.hashCode());
     }
 
+    /** Requires the exact same class, equal superclass values and equal calendars. */
     @Override
     public boolean equals(Object o) {
         if (this == o) {

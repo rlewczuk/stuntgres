@@ -76,6 +76,7 @@ public class PGobject implements Serializable, Cloneable {
         return other == null ? getValue() == null : other.equals(getValue());
     }
 
+    /** Returns a shallow copy of this object. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         return super.clone();
@@ -87,6 +88,7 @@ public class PGobject implements Serializable, Cloneable {
         return getValue();
     }
 
+    /** Returns the value text's hash, or zero for a null value. */
     @Override
     public int hashCode() {
         String text = getValue();

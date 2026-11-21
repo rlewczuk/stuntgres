@@ -51,11 +51,13 @@ public class PGTimestamp extends Timestamp {
         return calendar;
     }
 
+    /** Combines the superclass hash with the calendar hash, using zero for no calendar. */
     @Override
     public int hashCode() {
         return 31 * super.hashCode() + (calendar == null ? 0 : calendar.hashCode());
     }
 
+    /** For an Object argument, requires the exact class, equal values and equal calendars. */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
