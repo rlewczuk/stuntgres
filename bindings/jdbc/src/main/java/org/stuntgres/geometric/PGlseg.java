@@ -79,6 +79,10 @@ public class PGlseg extends PGobject {
         point[1] = second;
     }
 
+    /**
+     * Compares endpoints in either order, or matches two SQL-null segments.
+     * Objects that are not segments are unequal.
+     */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGlseg)) {
@@ -95,11 +99,13 @@ public class PGlseg extends PGobject {
         return false;
     }
 
+    /** Returns the XOR of the endpoint hashes, or zero for SQL NULL. */
     @Override
     public int hashCode() {
         return point == null ? 0 : point[0].hashCode() ^ point[1].hashCode();
     }
 
+    /** Returns a copy of the endpoint array and both points; a null array stays null. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         PGlseg copy = (PGlseg) super.clone();

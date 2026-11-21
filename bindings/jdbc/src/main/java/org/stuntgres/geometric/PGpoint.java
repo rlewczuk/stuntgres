@@ -73,6 +73,10 @@ public class PGpoint extends PGobject {
         }
     }
 
+    /**
+     * Compares point coordinates with ==, or matches two SQL-null points.
+     * Objects that are not points are unequal.
+     */
     @Override
     public boolean equals(Object obj) {
         if (!(obj instanceof PGpoint)) {
@@ -85,6 +89,7 @@ public class PGpoint extends PGobject {
         return x == other.x && y == other.y;
     }
 
+    /** Returns the coordinate-bit hash, or zero for SQL NULL. */
     @Override
     public int hashCode() {
         if (isNull) {
@@ -155,6 +160,7 @@ public class PGpoint extends PGobject {
         move((double) x, (double) y);
     }
 
+    /** Returns an independent point copy preserving coordinates, null state and type. */
     @Override
     public Object clone() throws CloneNotSupportedException {
         return super.clone();
