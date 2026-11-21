@@ -41,7 +41,8 @@ public final class TypeTable {
         add("timetz", Oid.TIMETZ, Oid.TIMETZ_ARRAY, 92, "java.sql.Time", ',');
         add("timestamp", Oid.TIMESTAMP, Oid.TIMESTAMP_ARRAY, 93, "java.sql.Timestamp", ',');
         add("timestamptz", Oid.TIMESTAMPTZ, Oid.TIMESTAMPTZ_ARRAY, 93, "java.sql.Timestamp", ',');
-        add("interval", Oid.INTERVAL, Oid.INTERVAL_ARRAY, 1111, "org.stuntgres.util.PGInterval", ',');
+        add("interval", Oid.INTERVAL, Oid.INTERVAL_ARRAY, 1111,
+                "org.stuntgres.util.PGInterval", ',');
         add("uuid", Oid.UUID, Oid.UUID_ARRAY, 1111, "java.util.UUID", ',');
         add("json", Oid.JSON, Oid.JSON_ARRAY, 1111, "org.stuntgres.util.PGobject", ',');
         add("jsonb", Oid.JSONB, Oid.JSONB_ARRAY, 1111, "org.stuntgres.util.PGobject", ',');
@@ -58,7 +59,8 @@ public final class TypeTable {
         add("line", Oid.LINE, Oid.LINE_ARRAY, 1111, "org.stuntgres.geometric.PGline", ',');
         add("lseg", Oid.LSEG, Oid.LSEG_ARRAY, 1111, "org.stuntgres.geometric.PGlseg", ',');
         add("path", Oid.PATH, Oid.PATH_ARRAY, 1111, "org.stuntgres.geometric.PGpath", ',');
-        add("polygon", Oid.POLYGON, Oid.POLYGON_ARRAY, 1111, "org.stuntgres.geometric.PGpolygon", ',');
+        add("polygon", Oid.POLYGON, Oid.POLYGON_ARRAY, 1111,
+                "org.stuntgres.geometric.PGpolygon", ',');
         add("tsvector", Oid.TSVECTOR, Oid.TSVECTOR_ARRAY, 1111, "java.lang.String", ',');
         add("tsquery", Oid.TSQUERY, Oid.TSQUERY_ARRAY, 1111, "java.lang.String", ',');
         add("refcursor", Oid.REFCURSOR, Oid.REFCURSOR_ARRAY, 2012, "java.sql.ResultSet", ',');
@@ -79,7 +81,8 @@ public final class TypeTable {
         add("int2vector", Oid.INT2VECTOR, Oid.INT2VECTOR_ARRAY, 1111, "java.lang.String", ',');
         add("oidvector", Oid.OIDVECTOR, Oid.OIDVECTOR_ARRAY, 1111, "java.lang.String", ',');
         add("aclitem", Oid.ACLITEM, Oid.ACLITEM_ARRAY, 1111, "java.lang.String", ',');
-        add("int4multirange", Oid.INT4MULTIRANGE, Oid.INT4MULTIRANGE_ARRAY, 1111, "java.lang.String", ',');
+        add("int4multirange", Oid.INT4MULTIRANGE, Oid.INT4MULTIRANGE_ARRAY, 1111,
+                "java.lang.String", ',');
         String[] aliases = {"smallint", "int2", "int", "int4", "integer", "int4", "long", "int8",
             "bigint", "int8", "boolean", "bool", "float", "float8", "real", "float4",
             "double precision", "float8", "decimal", "numeric", "character varying", "varchar",
