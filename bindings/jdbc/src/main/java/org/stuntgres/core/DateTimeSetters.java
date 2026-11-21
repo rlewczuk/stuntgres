@@ -30,6 +30,10 @@ public final class DateTimeSetters {
     private static final LocalDateTime LAST_TIMESTAMP =
             LocalDateTime.MAX.minus(Duration.ofMillis(500));
     private static final LocalTime LAST_TIME = LocalTime.MAX.minusNanos(500);
+    private static final OffsetDateTime FIRST_OFFSET_TIMESTAMP =
+            FIRST_TIMESTAMP.atOffset(ZoneOffset.UTC);
+    private static final OffsetDateTime LAST_OFFSET_TIMESTAMP =
+            OffsetDateTime.MAX.minus(Duration.ofMillis(500));
 
     private DateTimeSetters() {
     }
@@ -260,10 +264,10 @@ public final class DateTimeSetters {
      *         4713 BC
      */
     public static ParamValue setOffsetDateTime(OffsetDateTime x) {
-        if (x.isAfter(OffsetDateTime.MAX.minus(Duration.ofMillis(500)))) {
+        if (x.isAfter(LAST_OFFSET_TIMESTAMP)) {
             return new ParamValue(Oid.TIMESTAMPTZ, "infinity");
         }
-        if (x.isBefore(FIRST_TIMESTAMP.atOffset(ZoneOffset.UTC))) {
+        if (x.isBefore(FIRST_OFFSET_TIMESTAMP)) {
             return new ParamValue(Oid.TIMESTAMPTZ, "-infinity");
         }
         OffsetDateTime rounded = x.getNano() % 1000 > 499 ? x.plusNanos(1000) : x;
