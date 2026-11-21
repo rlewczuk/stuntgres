@@ -42,7 +42,8 @@ class TypeTableTest {
         for (String[] row : TestData.rows("types-typmod.tsv")) {
             int oid = Integer.parseInt(row[1]);
             int typmod = Integer.parseInt(row[2]);
-            assertEquals(row[3] + "/" + row[4] + "/" + row[5], TypeTable.precision(oid, typmod) + "/"
+            assertEquals(row[3] + "/" + row[4] + "/" + row[5],
+                    TypeTable.precision(oid, typmod) + "/"
                     + TypeTable.scale(oid, typmod) + "/" + TypeTable.displaySize(oid, typmod),
                     row[0] + " with modifier " + typmod);
         }

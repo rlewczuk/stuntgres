@@ -48,7 +48,7 @@ public final class Matrix {
             return type == null ? 0 : type.arrayOid();
         }
 
-        /** As the server resolves a name: user types without quotes, built-in in any case. */
+        /** Matches fixture user names without stored quotes and built-in names in any case. */
         private PgType named(String name) {
             for (PgType type : types.values()) {
                 if (type.name().replace("\"", "").equals(name)) {
@@ -139,19 +139,22 @@ public final class Matrix {
     public static void check(String resource, Map<String, Getter> getters) {
         Map<String, Value> values = values();
         String[] header = TestData.header(resource);
-        Getter[] byColumn = new Getter[header.length];
-        String[] names = new String[header.length];
+        Getter[] selected = new Getter[getters.size()];
+        String[] names = new String[getters.size()];
+        int[] columns = new int[getters.size()];
         int found = 0;
         for (int c = 3; c < header.length; c++) {
             for (String name : header[c].split("\\|")) {
                 if (getters.containsKey(name)) {
-                    byColumn[c] = getters.get(name);
-                    names[c] = name;
+                    selected[found] = getters.get(name);
+                    names[found] = name;
+                    columns[found] = c;
                     found++;
                 }
             }
         }
-        assertEquals(getters.size(), found, "getters of " + resource + ": " + Arrays.toString(header));
+        assertEquals(getters.size(), found,
+                "getters of " + resource + ": " + Arrays.toString(header));
         List<String> failures = new ArrayList<>();
         int cells = 0;
         for (String[] row : TestData.rows(resource)) {
@@ -167,13 +170,13 @@ public final class Matrix {
                     }
                     ConversionContext context = new ConversionContext(TimeZone.getTimeZone(jvm),
                             LOOKUP, false, false);
-                    for (int c = 3; c < header.length; c++) {
-                        if (byColumn[c] == null) {
+                    for (int i = 0; i < found; i++) {
+                        if (selected[i] == null) {
                             continue;
                         }
                         String actual;
                         try {
-                            Object result = byColumn[c].get(value, value.texts[z], context);
+                            Object result = selected[i].get(value, value.texts[z], context);
                             if (result == SKIP) {
                                 continue;
                             }
@@ -182,11 +185,12 @@ public final class Matrix {
                             actual = Repr.error(e);
                         }
                         cells++;
-                        String want = expected(row[c]);
+                        String want = expected(row[columns[i]]);
                         if (!want.equals(actual) && failures.size() < 20) {
-                            failures.add(names[c] + " of " + value.id + " (" + value.type + " '"
-                                    + TestData.escape(value.texts[z]) + "', jvm " + jvm + ", session "
-                                    + SESSION_ZONES[z] + "): expected " + want + " but was " + actual);
+                            failures.add(names[i] + " of " + value.id + " (" + value.type + " '"
+                                    + TestData.escape(value.texts[z]) + "', jvm " + jvm
+                                    + ", session " + SESSION_ZONES[z] + "): expected " + want
+                                    + " but was " + actual);
                         }
                     }
                 }
