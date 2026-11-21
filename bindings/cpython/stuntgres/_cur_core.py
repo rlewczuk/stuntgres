@@ -154,6 +154,8 @@ class CurCore:
         self._results = results
         self._tx = tx
         try:
+            # Execute still owns the connection lock; later selections need none.
+            tx._capture_result_settings()
             self._select_result(0)
         except BaseException:
             self._reset()

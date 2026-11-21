@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from . import errors as e
 
@@ -11,6 +11,15 @@ if TYPE_CHECKING:
 
 TEXT = 0
 BINARY = 1
+
+
+class _ResultSettings(NamedTuple):
+    """Owned decoding settings shared by all results of one execution."""
+
+    encoding: str
+    date_style: bytes | None
+    interval_style: bytes | None
+    time_zone: bytes | None
 
 
 class AdaptContext(Protocol):
@@ -160,3 +169,26 @@ def context_parameter(context: AdaptContext | None, name: bytes) -> bytes | None
     """Return a parameter status of the connection, None when unknown."""
     pgconn = context_pgconn(context)
     return pgconn.parameter_status(name) if pgconn is not None else None
+
+
+def _loader_encoding(context: AdaptContext | None) -> str:
+    """Use retained result settings; standalone contexts keep live defaults."""
+    settings = getattr(context, "_result_settings", None)
+    if settings is not None:
+        return settings.encoding
+    return context_encoding(context)
+
+
+def _loader_parameter(context: AdaptContext | None, name: bytes) -> bytes | None:
+    """Read captured loader settings, including None, without touching PGconn."""
+    settings = getattr(context, "_result_settings", None)
+    if settings is None:
+        # Standalone adaptation retains the public helper's live behavior.
+        return context_parameter(context, name)
+    if name == b"DateStyle":
+        return settings.date_style
+    if name == b"IntervalStyle":
+        return settings.interval_style
+    if name == b"TimeZone":
+        return settings.time_zone
+    return None

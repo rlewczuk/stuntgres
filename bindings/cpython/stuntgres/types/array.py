@@ -8,7 +8,7 @@ from typing import Any, Callable
 from .. import _oids
 from .. import errors as e
 from ..adapt import AdaptContext, AdaptersMap, Loader
-from ..adapt import context_adapters, context_encoding
+from ..adapt import _loader_encoding, context_adapters
 
 _UNESCAPE = re.compile(r"\\(.)", re.DOTALL)
 
@@ -93,7 +93,7 @@ class ArrayLoader(Loader):
                 f"no loader for the array element type with OID {self.base_oid}"
             )
         self._load_element = cls(self.base_oid, context).load
-        self._encoding = context_encoding(context)
+        self._encoding = _loader_encoding(context)
 
     def load(self, data: bytes) -> list[Any]:
         """Return the array as nested lists; lower bounds are dropped."""

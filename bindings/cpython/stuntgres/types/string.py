@@ -8,6 +8,7 @@ from typing import Any
 from .. import _oids
 from .. import errors as e
 from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader, context_encoding
+from ..adapt import _loader_encoding
 
 _ESCAPED = re.compile(rb"\\(\\|[0-7]{3})")
 
@@ -55,7 +56,7 @@ class TextLoader(Loader):
 
     def __init__(self, oid: int, context: AdaptContext | None = None) -> None:
         super().__init__(oid, context)
-        self._encoding = context_encoding(context)
+        self._encoding = _loader_encoding(context)
 
     def load(self, data: bytes) -> str:
         """Return the text decoded from the client encoding."""

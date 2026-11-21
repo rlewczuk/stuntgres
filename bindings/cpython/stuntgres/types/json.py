@@ -6,7 +6,7 @@ from typing import Any, Callable, Union
 
 from .. import _oids
 from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader
-from ..adapt import context_adapters, context_encoding
+from ..adapt import _loader_encoding, context_adapters, context_encoding
 
 JsonDumps = Callable[[Any], Union[str, bytes]]
 JsonLoads = Callable[[str], Any]
@@ -63,7 +63,7 @@ class JsonLoader(Loader):
 
     def __init__(self, oid: int, context: AdaptContext | None = None) -> None:
         super().__init__(oid, context)
-        self._encoding = context_encoding(context)
+        self._encoding = _loader_encoding(context)
 
     def load(self, data: bytes) -> Any:
         """Parse the JSON text."""

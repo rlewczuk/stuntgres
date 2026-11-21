@@ -7,7 +7,7 @@ from typing import Any
 
 from .. import _oids
 from .. import errors as e
-from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader, context_parameter
+from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader, _loader_parameter
 
 _DATE = re.compile(rb"^(\d{4,})-(\d\d)-(\d\d)( BC)?$")
 _TIME = re.compile(rb"^(\d\d):(\d\d):(\d\d)(?:\.(\d{1,6}))?$")
@@ -25,7 +25,7 @@ def _out_of_range(kind: str, data: bytes) -> e.DataError:
 
 def _unparsable(kind: str, data: bytes, context: AdaptContext | None) -> e.DataError:
     text = data.decode("ascii", "replace")
-    style = context_parameter(context, b"DateStyle")
+    style = _loader_parameter(context, b"DateStyle")
     if style is not None and style != b"ISO" and not style.startswith(b"ISO,"):
         shown = style.decode("ascii", "replace")
         return e.DataError(

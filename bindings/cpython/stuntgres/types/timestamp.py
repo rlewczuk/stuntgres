@@ -9,7 +9,7 @@ from typing import Any
 
 from .. import _oids
 from .. import errors as e
-from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader, context_parameter
+from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader, _loader_parameter
 
 _STAMP = rb"^(\d{4,})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)(?:\.(\d{1,6}))?"
 _TIMESTAMP = re.compile(_STAMP + rb"( BC)?$")
@@ -28,7 +28,7 @@ def _out_of_range(kind: str, data: bytes) -> e.DataError:
 
 def _unparsable(kind: str, data: bytes, context: AdaptContext | None) -> e.DataError:
     text = data.decode("ascii", "replace")
-    style = context_parameter(context, b"DateStyle")
+    style = _loader_parameter(context, b"DateStyle")
     if style is not None and style != b"ISO" and not style.startswith(b"ISO,"):
         shown = style.decode("ascii", "replace")
         return e.DataError(
@@ -97,7 +97,7 @@ class TimestamptzLoader(Loader):
 
     def __init__(self, oid: int, context: AdaptContext | None = None) -> None:
         super().__init__(oid, context)
-        self._zone = session_zone(context_parameter(context, b"TimeZone"))
+        self._zone = session_zone(_loader_parameter(context, b"TimeZone"))
 
     def load(self, data: bytes) -> dt.datetime:
         """Return the datetime; BC, years above 9999 and infinity fail."""

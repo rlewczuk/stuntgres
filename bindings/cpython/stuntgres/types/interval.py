@@ -7,7 +7,7 @@ from typing import Any
 
 from .. import _oids
 from .. import errors as e
-from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader, context_parameter
+from ..adapt import AdaptContext, AdaptersMap, Dumper, Loader, _loader_parameter
 
 _INTERVAL = re.compile(
     rb"^(?:([-+]?\d+) years? ?)?(?:([-+]?\d+) mons? ?)?(?:([-+]?\d+) days? ?)?"
@@ -25,7 +25,7 @@ def _out_of_range(data: bytes) -> e.DataError:
 
 def _unparsable(data: bytes, context: AdaptContext | None) -> e.DataError:
     text = data.decode("ascii", "replace")
-    style = context_parameter(context, b"IntervalStyle")
+    style = _loader_parameter(context, b"IntervalStyle")
     if style is not None and style != b"postgres":
         shown = style.decode("ascii", "replace")
         return e.DataError(

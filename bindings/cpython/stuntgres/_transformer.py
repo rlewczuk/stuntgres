@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, Callable, Sequence
 
 from . import errors as e
 from .adapt import TEXT, AdaptContext, AdaptersMap, Dumper, Loader
-from .adapt import context_adapters, context_encoding
+from .adapt import _ResultSettings, context_adapters, context_encoding, context_parameter
 
 if TYPE_CHECKING:
     from .pq import PGresult
@@ -20,6 +20,7 @@ class Transformer:
         self._adapters = context_adapters(context)
         self._connection = context.connection if context is not None else None
         self.encoding = context_encoding(context)
+        self._result_settings: _ResultSettings | None = None
         self._dumpers: dict[tuple[type, int], Dumper] = {}
         self._pgresult: PGresult | None = None
         self._row_loaders: list[Callable[[bytes], Any]] = []
@@ -85,6 +86,17 @@ class Transformer:
                     f"no loader for the type with OID {oid} and no fallback loader"
                 )
         return cls(oid, self)
+
+    def _capture_result_settings(self) -> None:
+        """Capture owned decoding settings under the caller's execution lock."""
+        settings = _ResultSettings(
+            context_encoding(self),
+            context_parameter(self, b"DateStyle"),
+            context_parameter(self, b"IntervalStyle"),
+            context_parameter(self, b"TimeZone"),
+        )
+        self.encoding = settings.encoding
+        self._result_settings = settings
 
     def set_pgresult(self, result: PGresult | None) -> None:
         """Choose one loader per column of `result`; None forgets the result."""
