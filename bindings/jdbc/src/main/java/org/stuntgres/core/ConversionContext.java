@@ -3,9 +3,8 @@ package org.stuntgres.core;
 import java.util.TimeZone;
 
 /**
- * What a conversion needs to know besides the value: the default time zone, the access to
- * the server's types and the connection properties that change conversions. Objects of
- * this class are immutable.
+ * Immutable per-conversion settings: the default time zone, type lookup and connection
+ * properties. The zone is defensively copied; the lookup service remains shared by identity.
  */
 public final class ConversionContext {
     private final TimeZone defaultZone;
@@ -14,11 +13,11 @@ public final class ConversionContext {
     private final boolean convertBooleanToNumeric;
 
     /**
-     * Creates a context.
+     * Creates a context, snapshotting a non-null zone and retaining the supplied lookup.
      *
      * @param defaultZone the zone used for java.sql.Date, Time and Timestamp when no
-     *        Calendar is given; the caller passes TimeZone.getDefault()
-     * @param types the access to the server's types
+     *        Calendar is given; the caller passes TimeZone.getDefault(); null is preserved
+     * @param types the shared access to the server's types, or null
      * @param stringTypeUnspecified true for the connection property stringtype=unspecified:
      *        string parameters are sent without a type
      * @param convertBooleanToNumeric true for the connection property
@@ -26,25 +25,25 @@ public final class ConversionContext {
      */
     public ConversionContext(TimeZone defaultZone, TypeLookup types,
             boolean stringTypeUnspecified, boolean convertBooleanToNumeric) {
-        this.defaultZone = defaultZone;
+        this.defaultZone = defaultZone == null ? null : (TimeZone) defaultZone.clone();
         this.types = types;
         this.stringTypeUnspecified = stringTypeUnspecified;
         this.convertBooleanToNumeric = convertBooleanToNumeric;
     }
 
     /**
-     * Returns the default time zone.
+     * Returns a defensive copy of the default time zone.
      *
-     * @return the zone given to the constructor
+     * @return a fresh copy of the constructor's zone snapshot, or null if none was supplied
      */
     public TimeZone defaultZone() {
-        return defaultZone;
+        return defaultZone == null ? null : (TimeZone) defaultZone.clone();
     }
 
     /**
-     * Returns the access to the server's types.
+     * Returns the shared access to the server's types without copying it.
      *
-     * @return the lookup given to the constructor
+     * @return the exact lookup given to the constructor, including null
      */
     public TypeLookup types() {
         return types;
