@@ -50,12 +50,16 @@ class DecimalGettersTest {
 
     @Test
     void decimals() throws SQLException {
-        assertEquals(new BigDecimal("1.50"), DecimalGetters.getBigDecimal("1.50", Oid.NUMERIC, PLAIN));
+        assertEquals(new BigDecimal("1.50"),
+                DecimalGetters.getBigDecimal("1.50", Oid.NUMERIC, PLAIN));
         assertEquals(new BigDecimal("1E+2"), DecimalGetters.getBigDecimal("1e2", Oid.TEXT, PLAIN));
-        assertEquals(new BigDecimal("2"), DecimalGetters.getBigDecimal("2.5", Oid.NUMERIC, 0, PLAIN));
-        assertEquals(new BigDecimal("4"), DecimalGetters.getBigDecimal("3.5", Oid.NUMERIC, 0, PLAIN));
+        assertEquals(new BigDecimal("2"),
+                DecimalGetters.getBigDecimal("2.5", Oid.NUMERIC, 0, PLAIN));
+        assertEquals(new BigDecimal("4"),
+                DecimalGetters.getBigDecimal("3.5", Oid.NUMERIC, 0, PLAIN));
         assertEquals(new BigDecimal("1.00"), DecimalGetters.getBigDecimal("1", Oid.INT4, 2, PLAIN));
-        assertEquals(new BigDecimal("1"), DecimalGetters.getBigDecimal("t", Oid.BOOL, BOOLEAN_NUMBERS));
+        assertEquals(new BigDecimal("1"),
+                DecimalGetters.getBigDecimal("t", Oid.BOOL, BOOLEAN_NUMBERS));
         SQLException e = assertThrows(SQLException.class,
                 () -> DecimalGetters.getBigDecimal("NaN", Oid.NUMERIC, PLAIN));
         assertEquals("22003", e.getSQLState());
