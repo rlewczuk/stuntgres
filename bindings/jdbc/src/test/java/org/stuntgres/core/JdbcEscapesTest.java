@@ -1,14 +1,14 @@
 package org.stuntgres.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.stuntgres.testing.UnitTest;
+import org.stuntgres.util.PSQLException;
 
 @UnitTest
 class JdbcEscapesTest {
@@ -26,12 +26,13 @@ class JdbcEscapesTest {
             }
             return out.toString();
         } catch (SQLException e) {
+            assertEquals(PSQLException.class, e.getClass());
             return "!" + e.getSQLState();
         }
     }
 
     /** Checks the rows of a table whose last two columns are the SQL and the result. */
-    static void check(String resource, int scsColumn, int sqlColumn) {
+    static void check(String resource, int scsColumn, int sqlColumn, int expectedRows) {
         List<String> failures = new ArrayList<>();
         int count = 0;
         for (String[] row : TestData.rows(resource)) {
@@ -43,13 +44,13 @@ class JdbcEscapesTest {
                         + " but was " + TestData.escape(got));
             }
         }
-        assertTrue(count > 100, resource + ": " + count);
+        assertEquals(expectedRows, count, resource);
         assertEquals("", String.join("\n", failures));
     }
 
     @Test
     void recordedEscapes() {
-        check("sql-escapes.tsv", 1, 2);
+        check("sql-escapes.tsv", 1, 2, 388);
     }
 
     @Test
@@ -70,19 +71,19 @@ class JdbcEscapesTest {
 
     @Test
     void unterminated() {
-        SQLException e = assertThrows(SQLException.class,
+        SQLException e = assertThrowsExactly(PSQLException.class,
                 () -> JdbcEscapes.replace("SELECT 'abc", true));
         assertEquals("42601", e.getSQLState());
         assertEquals("The string literal that starts at position 7 of the statement is not"
                 + " terminated.", e.getMessage());
         assertEquals("The quoted identifier that starts at position 7 of the statement is not"
-                + " terminated.", assertThrows(SQLException.class,
+                + " terminated.", assertThrowsExactly(PSQLException.class,
                     () -> JdbcEscapes.replace("SELECT \"abc", true)).getMessage());
         assertEquals("The block comment that starts at position 7 of the statement is not"
-                + " terminated.", assertThrows(SQLException.class,
+                + " terminated.", assertThrowsExactly(PSQLException.class,
                     () -> JdbcEscapes.replace("SELECT /* abc", true)).getMessage());
         assertEquals("The dollar-quoted string that starts at position 7 of the statement is not"
-                + " terminated.", assertThrows(SQLException.class,
+                + " terminated.", assertThrowsExactly(PSQLException.class,
                     () -> JdbcEscapes.replace("SELECT $$abc", true)).getMessage());
     }
 }
