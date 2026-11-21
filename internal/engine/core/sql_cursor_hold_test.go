@@ -65,7 +65,7 @@ func TestSQLCursorHoldDemand(t *testing.T) {
 	for _, fetched := range []int{0, 1, 3, 4} {
 		t.Run(fmt.Sprint(fetched), func(t *testing.T) {
 			s := cursorUnitSetup(t)
-			enginetest.SessionSQL(t, s, "DECLARE h CURSOR WITH HOLD FOR SELECT i FROM unit_rows ORDER BY i")
+			enginetest.SessionSQL(t, s, "DECLARE h NO SCROLL CURSOR WITH HOLD FOR SELECT i FROM unit_rows ORDER BY i")
 			c := core.PayloadOf(s).Cursors.Entries["h"]
 			original := core.CursorRoot(c).Expressions[0]
 			calls := 0
@@ -231,7 +231,7 @@ func TestSQLCursorHoldAuthority(t *testing.T) {
 		for _, before := range []bool{false, true} {
 			t.Run(fmt.Sprintf("native=%t/prior=%t", native, before), func(t *testing.T) {
 				s := cursorUnitSetup(t)
-				enginetest.SessionSQL(t, s, "DECLARE h CURSOR WITH HOLD FOR SELECT i FROM unit_rows ORDER BY i")
+				enginetest.SessionSQL(t, s, "DECLARE h NO SCROLL CURSOR WITH HOLD FOR SELECT i FROM unit_rows ORDER BY i")
 				c, ref := core.PayloadOf(s).Cursors.Entries["h"], s.Transactions.Ref
 				cell := core.CursorAuthority(c)
 				original := core.CursorRoot(c).Expressions[0]

@@ -250,7 +250,11 @@ func missingSQLCursor(name string) error {
 }
 
 func (s *StatementScope) installSQLCursor(declaration *parser.DeclareCursor, root plan.Node, source *exec.Source, parameters []sqltype.Value) (Result, error) {
-	_, _, err := s.installCursor(declaration, &declaration.Name.Text, root, source, parameters, declaration.Scroll == parser.CursorScrollEnabled)
+	scroll := declaration.Scroll == parser.CursorScrollEnabled
+	if declaration.Scroll == parser.CursorScrollDefault && !source.Locks.RowMarked() {
+		scroll = exec.SupportsBackwardCursor(root, source)
+	}
+	_, _, err := s.installCursor(declaration, &declaration.Name.Text, root, source, parameters, scroll)
 	if err == nil {
 		s.Completed, s.sessionCompleted = !(declaration.Hold && s.implicit), true
 	}

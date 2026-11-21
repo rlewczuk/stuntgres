@@ -27,10 +27,8 @@ func TestReferencePGCursorsMetadata(t *testing.T) {
 		pgcOne(t, p, b, held, "pgc_plain", plain, false, false)
 		pgcOne(t, p, b, c, "pgc_hold", hold, true, true)
 		omitted := "DECLARE pgc_omitted CURSOR FOR SELECT i FROM cursor_rows ORDER BY i"
-		// The sort plan supports backward scan on PostgreSQL; native omitted
-		// SCROLL intentionally remains forward-only, unlike explicit SCROLL.
 		sqlCursorStep(t, p, b, c, fixture.Exec(omitted, 0))
-		pgcOne(t, p, b, c, "pgc_omitted", omitted, false, b.PG)
+		pgcOne(t, p, b, c, "pgc_omitted", omitted, false, true)
 		sqlCursorStep(t, p, b, c, fixture.Select("SELECT relkind,relnatts FROM pg_catalog.pg_class WHERE relnamespace=11 AND relname='pg_cursors'", []string{"relkind", "relnatts"}, []string{"CHAR", "INT2"}, [][]any{{"v", int64(6)}}))
 		sqlCursorStep(t, p, b, c, fixture.Select("SELECT t.typrelid=c.oid AS row_link,a.typelem=t.oid AS array_link FROM pg_catalog.pg_class c JOIN pg_catalog.pg_type t ON t.oid=c.reltype JOIN pg_catalog.pg_type a ON a.oid=t.typarray WHERE c.relnamespace=11 AND c.relname='pg_cursors'", []string{"row_link", "array_link"}, []string{"BOOL", "BOOL"}, [][]any{{true, true}}))
 		sqlCursorStep(t, p, b, c, fixture.Exec("CLOSE pgc_plain", 0))
