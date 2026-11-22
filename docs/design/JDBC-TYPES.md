@@ -219,7 +219,7 @@ backslash-t, -n, -r, a doubled backslash and backslash-u with four hex digits; t
 | `get-object.tsv` | 795 | Getter table: getObject, getObject with a non-empty type map, getObject(Object, Character, int, Map, URL, String[], UUID, InetAddress, PGobject and the nine value classes). | GET-06-OBJECT |
 | `get-other.tsv` | 734 | Getter table of the getters this layer does not implement (7.10): getArray, getObject(Array), getURL, getRef, getRowId, getNClob, getBlob, getClob, getSQLXML, getObject(Blob, Clob, NClob, SQLXML). Hand-over to JDBC-DESIGN-CORE and -FEATURES. | TYPE-99-DRAFT-REMOVE |
 | `get-errors.tsv` | 290 | Every distinct error of the getter tables: getter; exception class; SQLState; message pattern of pgjdbc; number of cells; an example value id. | TYPE-99-DRAFT-REMOVE |
-| `set.tsv` | 4088 | Setter table (8.9): case id (the call); stringtype (`default`, `unspecified`, `*`); JVM default zone or `*`; parameter OID; parameter text. A rejected value has `!class|SQLState` in the OID column and `setter` or `server` in the text column; a text that starts with `?` was not observable. | SET-05-TABLE |
+| `set.tsv` | 4088 | Setter table (8.9): case id (the call); stringtype (`default`, `unspecified`, `*`); JVM default zone or `*`; parameter OID; parameter text. A rejected value has `!class|SQLState` in the OID column and `setter` or `server` in the text column; a text that starts with `?` was not observable. | SET-05-TABLE promotes the whole immutable resource and proves 4087 connection-free rows; LOB-03C-JDBC proves only original physical line 995 through real JDBC runtime (8.9; JDBC-FEATURES 5.5). |
 | `sql-statements.tsv` | 3470 | Statement parser (3.5): id; SQL; variant (`ps`, `st`, `gkall`, `gknames`, `gkraw`); standard_conforming_strings; number of statements; index; native SQL; parameter count; kind; RETURNING flag. One row per resulting statement. | SQL-03-STATEMENTS |
 | `sql-escapes.tsv` | 388 | Escape processing (4.2): id; standard_conforming_strings; SQL; the text Connection.nativeSQL returns, or `!SQLState`. | SQL-05-ESCAPES |
 | `sql-functions.tsv` | 481 | Function escapes (4.3): id (`name/argument count`, or the interval unit); SQL; nativeSQL text or `!SQLState`. | SQL-05-ESCAPES |
@@ -234,6 +234,13 @@ backslash-t, -n, -r, a doubled backslash and backslash-u with four hex digits; t
 | `value-classes-geometric.tsv` | 177 | Geometric value classes (10.4): case id; result text or `!class|SQLState`. | PGOBJ-02C-PATHS |
 | `array-format.tsv` | 51 | Connection.createArrayOf of pgjdbc (9.3): case (type name and Java elements); `Array:` element type name, JDBC type, the elements read back, `toString=` the array text. | TYPE-99-DRAFT-REMOVE |
 | `array-access.tsv` | 260 | java.sql.Array of pgjdbc (9.4): SQL expression; call (getArray with index and count, getResultSet, getBaseTypeName, free, ...); result. Hand-over. | TYPE-99-DRAFT-REMOVE |
+
+For `set.tsv`, promotion/custody is not all-row unit execution: SET-05-TABLE retains
+all 4088 original rows byte for byte, including the sole runtime-owned
+`setBlob(InputStream)` row. Its 4087 assigned rows include the actual null Blob and
+Clob overloads. Section 8.9 defines the exhaustive disjoint row/ID/execution
+reconciliation and the explicitly pending runtime handover; JDBC-FEATURES 5.5 names
+the consumer of that same promoted resource. No fixture is split or regenerated.
 
 ## 2. Scanner
 
@@ -1394,15 +1401,105 @@ JVM's real default zone, not `context.defaultZone()`; `set.tsv` marks these text
 
 ### 8.9 The setter table and its test
 
-`set.tsv` (1.4) has 3299 cases: every setter with edge values; `setObject` for every
-source class of 8.7; 61 source values x the 39 constants of `java.sql.Types`; scale
-variants; streams with every length form; arrays; value classes. `SettersTest` (draft,
-part SET-05) runs each row for both JVM zones and both `stringtype` settings it holds for.
-Its support classes: `SetterCases` builds the call of every case id (a generated table);
-`SetterCalls` has one method per `PreparedStatement` setter that calls the function named
-in this section — it is the mapping JDBC-DESIGN-CORE's `PreparedStatement` implements. A
-row whose error is marked `server` must give a parameter; a text that starts with `?` is
-not compared; float4 and float8 texts are compared as numbers.
+`set.tsv` (1.4) has 3299 decoded case IDs in 4088 data rows: every setter with edge
+values; `setObject` for every source class of 8.7; **60 source values (59 source-map
+keys plus null) x the 39 constants of `java.sql.Types` = 2340 typed-target IDs**;
+scale variants; streams with every length form; arrays; value classes. The source
+dimension is established by the original
+`.cswd/tmp/JDBC-DESIGN-TYPES/ref/src/Exp5.java:272-295,303-310` and draft
+`SetterCases.java:354-394`; it does not add a source family or any new cases.
+
+There is one immutable oracle, promoted by SET-05 from the draft to
+`bindings/jdbc/src/test/resources/org/stuntgres/core/set.tsv`. Its original 294269
+bytes, 4089 physical lines including the header, and SHA-256
+`8c020c06e7aab837bac164c3b692408aa74a5c88bc704abac80fdf3ac3a69852`
+must match the retained authoritative
+`.cswd/tmp/JDBC-DESIGN-TYPES/tsv/set.tsv` directly, not just a newly computed hash.
+All five raw cells, expected types/values/SQLStates and original row positions stay
+unchanged. No split fixture, replacement expectation, re-recording or mutable golden.
+
+Let A be all 4088 original data rows. R is **only original physical line 995**:
+
+```text
+setBlob(InputStream)\t*\t*\t!PSQLException|25P01\tsetter
+```
+
+S = A minus R belongs to connection-free SET-05. R belongs to LOB-03C-JDBC's real
+runtime proof (JDBC-FEATURES 5.5), not to `SetterCalls`. These are independently
+specified applicability totals, not assertions that any future test has passed:
+
+| Owner | Rows | Decoded IDs | UTC/default | UTC/unspecified | Europe/Warsaw/default | Europe/Warsaw/unspecified | Invocations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Full immutable A | 4088 | 3299 | 3299 | 3299 | 3299 | 3025 | 12922 |
+| SET-05 S | 4087 | 3298 | 3298 | 3298 | 3298 | 3024 | 12918 |
+| LOB-03C R | 1 | 1 | 1 | 1 | 1 | 1 | 4 |
+
+Preserve the original applicability for row r, actual JVM default zone z and
+stringtype t:
+
+```text
+(r.stringtype == '*' or r.stringtype == t)
+and (r.jvm == '*' or r.jvm == z)
+and not (t == 'unspecified' and r.jvm != '*' and z != 'UTC')
+```
+
+The independent selector inventory is 2784 `*/*`, 241 `default/*`, 241
+`unspecified/*`, 274 `default/UTC`, 274 `default/Europe/Warsaw`, 274
+`unspecified/UTC` rows. The paired 241 groups share their decoded IDs; the three
+274 groups share theirs; those sets and the 2784 wildcard IDs are pairwise
+disjoint. Thus 4088 = 2784 + 2 x 241 + 3 x 274 rows, 3299 = 2784 + 241 + 274
+IDs, and 12922 = 4 x 2784 + 4 x 241 + 3 x 274 invocations. Do not invent the
+274 absent nonwildcard unspecified/Warsaw combinations or assume 3299 x 4.
+
+`SettersTest` must positively check every applicable S row/combination;
+`SetterCases` builds every assigned connection-free case ID (a generated table).
+`SetterCalls` remains the adapter to the genuine production conversion functions,
+not a connection, transaction authority or a fabricated autocommit guard.
+Restore the original `setBlob(null Blob)` and `setClob(null Clob)` registrations
+through the actual `setBlob(int, Blob)` and `setClob(int, Clob)` overloads with
+`(Blob) null` and `(Clob) null`, not replacement bare `setNull` calls. Those null
+adapters delegate to real `BasicSetters.setNull(Types.BLOB/CLOB, context)` (8.2),
+each producing OID 26/SQLNULL in all four combinations, without manager access or
+a transaction. Original physical lines 998-999 remain S (`*`, `*`, `26`, `\N`);
+lines 996-997 `setClob(Reader)` and `setNClob(Reader)` also remain S with their
+original `SQLFeatureNotSupportedException/0A000`. No Blob/Clob-name exclusion.
+
+Independently reconcile R and S against A, proving disjointness and exhaustive
+union separately for original physical rows (position plus all raw cells),
+decoded ID sets, and expanded execution keys (row identity, decoded ID, JVM zone,
+stringtype). Also prove `(decoded ID, zone, stringtype)` uniqueness, so duplicated
+rows cannot hide behind set cardinality. Reconcile the independently specified
+expected ID sets with the actual registries, not expectations learned from the
+registered calls. Fail closed on malformed schema/selectors, zero-applicability
+rows, duplicate row/execution identities, unexpected registry IDs, unknown,
+missing or unassigned IDs/rows/applicable combinations, wrong runtime assignment,
+changed outcomes, or any total/per-combination mismatch. A generic missing-call
+`continue` or loose minimum-count threshold is not coverage proof.
+
+Only the exact R row is designated non-unit: verify its entire immutable row and
+four required invocations structurally, without registering a synthetic 25P01
+throw. Report this as **structural assignment, real-runtime observation pending**,
+never a unit check, pass, skip or waiver. SET-05 may report 12918 observed S
+invocations only after its actual tests pass; it cannot claim 12922 unit
+observations. LOB-03C must independently observe all four R invocations in each
+required real mode against this same resource; an absent/mismatching runtime
+witness fails that consumer, regardless of earlier handover. No SET-05 dependency
+on LOB-03C, its manager or runtime chain is introduced; both consumers take the
+JDBC-SET-00-TABLE-OWNERSHIP foundation.
+All registration, adapter and test requirements here are future consumer work;
+this design foundation implements none of them and claims no observed execution.
+
+Preserve failure aggregation and all original comparison assertions: a `server`
+error row must yield an accepted actual parameter, not a synthesized server error;
+other setter errors compare recorded simple exception class and SQLState. The
+original unchecked DATE `ArrayIndexOutOfBoundsException|-` maps to checked
+`PSQLException|22007`. Text beginning `?` waives only text comparison, never OID;
+ordinary outcomes compare exact OID/text including SQLNULL. Nonnull float4/float8
+texts are parsed and compared with `Float.compare`/`Double.compare`, retaining
+only the original JDK representation tolerance. Keep every non-table literal
+assertion and caller-owned parameter/source lifetime behavior: this partition
+adds no free/close/dispose or ownership transfer, and SQLXML/Array test values
+do not substitute for runtime lifecycle proof.
 
 ## 9. Arrays
 
@@ -2522,7 +2619,9 @@ Every row of the recorded table set.tsv for this class is checked by SettersTest
 
 #### JDBC-SET-05-TABLE
 
-The table test of the setters: every recorded case of set.tsv.
+The table test of the setters: every assigned connection-free case of set.tsv,
+plus complete structural handover of its sole real-runtime case (8.9). Consume
+prerequisite JDBC-SET-00-TABLE-OWNERSHIP; retain all existing prerequisites.
 
 Files to move with `git mv` (draft → destination):
 
@@ -2533,7 +2632,20 @@ Files to move with `git mv` (draft → destination):
 
 Design sections: 8.9 The setter table and its test.
 
-Test classes (draft, already written; they must pass): `SettersTest`. Their table tests run one check per row of the resources above; their other cases hold literal expectations.
+Test classes (draft, already written; they must pass): `SettersTest`. Positively
+check every applicable S row/combination of 8.9: 4087 rows, 3298 decoded IDs,
+12918 invocations, including both actual null Blob/Clob overloads delegated to
+`BasicSetters.setNull`; assert per-combination 3298/3298/3298/3024. Independently
+prove the immutable full A = S union R and disjointness for rows, IDs and
+execution keys, fail closed on every other missing/unknown/duplicate/misassigned
+case, and identify exact line 995/four invocations as structurally assigned with
+real-runtime observation pending at LOB-03C. This is not 12922 observed unit
+checks. Preserve the four moves above, all non-table literal expectations and
+8.9's original comparison/failure aggregation and caller-owned lifetime semantics.
+Retain unit-only selected and whole-unit acceptance under JDK 17 and 21 with
+strict `--release 17 -Xlint:all -Werror`, Go build and quickcheck. The existing
+SET-05 nonunit baseline (pass, or exact missing mode-script diagnostic only when
+that harness has not merged) remains unchanged; it is no LOB-03C runtime waiver.
 
 #### JDBC-TYPE-99-DRAFT-REMOVE
 

@@ -694,7 +694,73 @@ the connection and the OID; nothing is opened until first use **(pgjdbc source,
   UTF-8 bytes of `clob.getCharacterStream()`.
 - `setObject`: a `Blob` value → `setBlob`; a `Clob` → `setClob`; an `InputStream` with
   target `Types.BLOB` → `setBlob(i, stream)`; everything else `super` (TYPES 8.7, 8.8).
-- All of these need a transaction (5.2).
+- Actual large-object manipulation and descriptor use need a transaction (5.2);
+  descriptors live only for that transaction. Binding a null Blob/Clob delegates
+  to `BasicSetters.setNull(Types.BLOB/CLOB, context)` and gives OID 26/SQLNULL
+  without a manager or transaction. Merely constructing a lazy Blob/Clob does
+  not itself open a descriptor. This does not change the manager's autocommit guard.
+
+**Shared immutable setter-table proof (JDBC-SET-00-TABLE-OWNERSHIP).** TYPES 1.4,
+8.9 and its SET-05 step define one unchanged `set.tsv`, promoted in full by SET-05
+to `bindings/jdbc/src/test/resources/org/stuntgres/core/set.tsv`. LOB-03C consumes
+it read-only through the existing public `org.stuntgres.core.TestData.rows("set.tsv")`;
+it owns no additional resource/helper file. Its sole assigned row is original
+physical line 995, all five cells exactly:
+
+```text
+setBlob(InputStream)\t*\t*\t!PSQLException|25P01\tsetter
+```
+
+The full oracle has 4088 rows/3299 decoded IDs/12922 applicable invocations;
+SET-05 positively proves the other 4087 rows/3298 IDs/12918 invocations, including
+the actual cast-null Blob/Clob overloads (lines 998-999), each with OID 26/SQLNULL
+in all four combinations. Unsupported Reader Clob/NClob rows 996-997 remain there
+with `SQLFeatureNotSupportedException/0A000`. In ordered combinations UTC/default,
+UTC/unspecified, Europe/Warsaw/default, Europe/Warsaw/unspecified, the full counts
+are 3299/3299/3299/3025, SET-05 counts 3298/3298/3298/3024, and LOB-03C 1/1/1/1.
+Preserve TYPES 8.9's original applicability, immutable cells, independent
+row/decoded-ID/execution disjointness and exhaustive union, uniqueness and
+fail-closed assignment checks; no broad Blob/Clob exclusion or unknown-call skip.
+
+Extend the existing `LobJdbcTest.autocommit` case: independently assert the unique
+exact row, its selectors/outcome and fixed one-row/one-ID/four-invocation
+assignment against the sole immutable fixture. With actual JVM default zone UTC
+and Europe/Warsaw and harness `TestDatabase.connect(Properties)` connections for
+`stringtype=default` and `unspecified`, explicitly enable autocommit and invoke
+real public `PreparedStatement.setBlob(1, InputStream)` with UTF-8 `abc` once in
+each of the four combinations. Observe rejection **at the setter, before execute**:
+simple exception class `PSQLException` and exact SQLState `25P01` compared to the
+unchanged row, not this driver's message text or a provider package name.
+This-driver modes must reach production PreparedStatement -> PsLobs -> real
+LargeObjectManager autocommit guard; reference mode must exercise actual pgjdbc
+through the existing harness. Restore the global JVM zone and close harness
+resources. No connection URL, `org.postgresql` import, mock, injected guard
+exception, generated expectation, duplicate fixture or runtime conversion adapter.
+
+Require all four observed setter failures **per selected reference, oracle and
+server mode** (native later), retaining whole unit/reference/oracle/server suites,
+tags/gates, strict JDK 17/21 compilation, JDK 17 acceptance and whole unit again
+under JDK 21, 16G/no-swap/900s JDBC run caps, Go build and 48G/no-swap/1800s
+quickcheck. A missing/Docker-failed harness, absent invocation or mismatch fails
+LOB-03C; SET-05's existing nonunit baseline exception does not apply. Earlier
+SET-05 structural assignment is **real-runtime observation pending**, never a
+runtime pass, skip, waiver or substitute for these actual observations. All new
+registrations and runtime checks described here are future consumer work, not
+implementation or an observed result of this design foundation.
+
+Keep every original LOB test/value/state/lifetime assertion: autocommit-off stream
+bytes, length/short-stream behavior, new OID with same bytes, Clob/getSubString,
+null/wasNull, getObject class rules and NClob `22023`, setObject dispatch, bytea
+`22003`, autocommit and label forms. Preserve caller-owned parameter/source
+lifetimes; this partition adds no free/close/dispose or ownership transfer.
+The literal `25P01` comes from retained pinned PostgreSQL 18.6/pgjdbc 42.7.13
+evidence (`.cswd/tmp/JDBC-DESIGN-TYPES/ref/src/Exp5.java:214-218,340-355`,
+`ref/out/setters-UTC-UTC-default.tsv:8348-8349`), not a new runtime run.
+Transaction/descriptor lifetime is also documented in the official
+[REL_18_6 large-object interface source](https://raw.githubusercontent.com/postgres/postgres/REL_18_6/doc/src/sgml/lobj.sgml);
+the [current PostgreSQL 18 documentation](https://www.postgresql.org/docs/18/lo-interfaces.html#LO-INTERFACES)
+now identifies 18.7 and is neither fresh 18.6 evidence nor the source of pgjdbc's
+client exception.
 
 ## 6. SQLXML
 
@@ -1340,7 +1406,7 @@ Priority is P1 unless the Part column says otherwise.
 | `LOB-02-STREAMS` | Large-object streams: BlobInputStream and BlobOutputStream | `largeobject/BlobInputStream.java` (replaces the stub of LOB-01A-OBJECT), `largeobject/BlobOutputStream.java` (replaces the stub of LOB-01A-OBJECT), `test: largeobject/LargeObjectStreamsTest.java` | LOB-01B-MANAGER | 190 + 190 |  |
 | `LOB-03A-BLOB` | java.sql.Blob over a large object: LobBase and PgBlob | `jdbc/LobBase.java`, `jdbc/PgBlob.java`, `test: jdbc/PgBlobTest.java` | LOB-02-STREAMS | 230 + 200 |  |
 | `LOB-03B-CLOB` | java.sql.Clob over a large object: PgClob | `jdbc/PgClob.java`, `test: jdbc/PgClobTest.java` | LOB-03A-BLOB | 80 + 140 |  |
-| `LOB-03C-JDBC` | Blob and Clob in result sets and prepared statements: getBlob, getClob, setBlob, setClob | `jdbc/RsLobs.java` (replaces the stub of FEAT-00B-STMT-RS-SKELETON), `jdbc/PsLobs.java` (replaces the stub of FEAT-00B-STMT-RS-SKELETON), `test: jdbc/LobJdbcTest.java` | LOB-03B-CLOB, FEAT-00B-STMT-RS-SKELETON, PSTMT-05-OBJECT-SETTERS, RS-06-OBJECT-GETTERS | 160 + 210 |  |
+| `LOB-03C-JDBC` | Blob and Clob in result sets and prepared statements: getBlob, getClob, setBlob, setClob | `jdbc/RsLobs.java` (replaces the stub of FEAT-00B-STMT-RS-SKELETON), `jdbc/PsLobs.java` (replaces the stub of FEAT-00B-STMT-RS-SKELETON), `test: jdbc/LobJdbcTest.java` | LOB-03B-CLOB, FEAT-00B-STMT-RS-SKELETON, PSTMT-05-OBJECT-SETTERS, RS-06-OBJECT-GETTERS, JDBC-SET-00-TABLE-OWNERSHIP | 160 + 210 | `LobJdbcTest.autocommit` consumes only original immutable `set.tsv` line 995/one ID and observes four real public-JDBC setter `PSQLException/25P01` failures per required reference/oracle/server mode (native later), as 5.5 specifies; structural SET-05 handover alone is pending, not runtime proof. Retain all other LOB cases and acceptance. |
 | `XML-01-FACTORY` (P2) | XML factories with secure defaults: PGXmlFactoryFactory, its two implementations, Connection.createSQLXML | `xml/PGXmlFactoryFactory.java`, `xml/DefaultPGXmlFactoryFactory.java`, `xml/LegacyInsecurePGXmlFactoryFactory.java`, `jdbc/ConnXml.java` (replaces the stub of FEAT-00A-CONN-SKELETON), `jdbc/PgSQLXML.java` (stub; owner XML-02A-SQLXML), `test: xml/XmlFactoryTest.java` | FEAT-00A-CONN-SKELETON, DRIVER-01-PROPERTIES, CONN-01A-OPEN-CLOSE | 250 + 160 |  |
 | `XML-02A-SQLXML` (P2) | PgSQLXML: text and stream access, states | `jdbc/PgSQLXML.java` (replaces the stub of XML-01-FACTORY), `jdbc/XmlSources.java` (stub; owner XML-02B-SOURCES), `jdbc/XmlResults.java` (stub; owner XML-02C-RESULTS), `test: jdbc/PgSqlXmlTest.java` | XML-01-FACTORY, CONN-07-FACTORIES | 180 + 170 |  |
 | `XML-02B-SOURCES` (P2) | SQLXML.getSource: DOM, SAX, StAX and stream sources | `jdbc/XmlSources.java` (replaces the stub of XML-02A-SQLXML), `test: jdbc/XmlSourcesTest.java` | XML-02A-SQLXML | 110 + 140 |  |
