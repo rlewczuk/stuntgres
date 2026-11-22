@@ -46,7 +46,7 @@ libspq.so ("SPQ")      |      libpq.so.5 of PostgreSQL 18 ("PQ", tests only)
 | F2 | **Layout.** `bindings/jdbc` holds `README.md`, `pom.xml`, `Makefile`, `.gitignore`, `src/main/java`, `src/main/c`, `src/main/resources`, `src/test/java`, `src/test/resources`, `tools`; no Go file; all output under `bindings/jdbc/target`. | Kept. Added: `src/main/resources-filtered` (the one filtered resource) and `src/test/c` (stand-in libraries of the loader tests). Directories without a file yet (`src/main/resources`, `src/test/resources`) are created by the first part that puts a file there; nothing depends on their existence **(measured: Maven skips a missing resource directory)**. |
 | F3 | **pom.xml** written once, completely. | Kept; one finding changed its content: the JDK that compiles and runs the tests is named by the property `stuntgres.jdk.home`, because the `mvn` launcher of a host may pin its own JDK (3.3). No later part edits `pom.xml`. |
 | F4 | **Makefile** written once, completely, targets `shim`, `compile`, `check`, `clean`. | Kept; added target `jar` (the jar with the native files, used later by `make jdbc`) and the internal targets `jdk` and `test-natives`. No later part edits it. |
-| F5 | **Shim loading** by `dlopen` and `dlsym` with a prefix, signals blocked, once per process. | Confirmed (section 4). Flags `RTLD_NOW` and `RTLD_LOCAL`. Two additions: dependencies can be opened first (libpq 18 from the image needs two libraries the host lacks), and a process-wide check refuses a second copy of the target library. Only one prefix is passed: the shim binds no `spg_` function. |
+| F5 | **Shim loading** by `dlopen` and `dlsym` with a prefix, signals blocked, one selected target identity per cooperative process. | The original experiments measured sequential loading and same-name refusal, not concurrent or renamed-copy exclusion. Section 4.2 defines binding-owned single-flight admission across compatible classloaders, with all external work physically unlocked. Flags remain `RTLD_NOW` and `RTLD_LOCAL`; dependencies may be opened first. Only one prefix is passed: the shim binds no `spg_` function. |
 | F6 | **JNI surface**: blocking functions only, no critical regions, no upcalls except constructors. | Kept. **Redesigned:** connect uses `connectStart`, installs the notice receiver, then drives `connectPoll` itself (7.1, experiment 10): with the blocking connect function a notice raised while the session starts is printed to `stderr`. **Extended:** parameters carry a format (text or binary) and a length, because pgjdbc's observable answer to a NUL character in a string parameter can only be reproduced with a binary-format value (5.6, experiment 7). |
 | F7 | **Result copy**: one native call, one Java object, `clear` on every path. | Confirmed: 0.6 ms for 100,000 values against 3.9 to 5.1 ms with a JNI call per value (section 6). |
 | F8 | **Notices** queued in C, drained by Java. | Kept; the receiver is installed before the session starts (see F6). |
@@ -82,9 +82,10 @@ marked *stub* is created by one part and replaced as a whole by its owner (11.2)
 | `src/main/c/sjni_check.c` | Compile-time ties between the header and the Java constants. | PQ-02A |
 | `src/main/c/sjni_util.c` | Helpers of every C file; defines the function table. | PQ-02B |
 | `src/test/c/fakepq.c`, `tools/build_test_natives.sh` | Stand-in target libraries of the unit tests. | PQ-02B |
-| `src/main/c/sjni_load.c`, `src/main/java/org/stuntgres/pq/PqLibrary.java` | Loading the target library; feature flags. | PQ-02C |
+| `src/main/c/sjni_load.c`, `sjni_load_broker.c`, private `sjni_load_broker.h`, `src/main/java/org/stuntgres/pq/PqLibrary.java` | Cooperative target admission and per-shim immutable publication (4.2,9.4); four-file owner cap1114. | PQ-02C |
 | `src/main/java/org/stuntgres/pq/NativeLoader.java` | The loader (section 8). | PQ-03A |
 | `src/main/java/org/stuntgres/pq/NativeExtractor.java` | Extraction of the native files of the class path. | *stub* PQ-03A, PQ-03B |
+| `src/test/resources/org/stuntgres/pq/loader-fault-agent.c`, `loader-version-fixture.c` | Readable fault-agent/typed-version test sources; copied only into owned temporary compiler directories (11.3), counted as code. | PQ-03A |
 | `src/test/java/org/stuntgres/testing/DatabaseTest.java`, `ReferenceToo.java`, `NativeOnly.java`, `DatabaseExtension.java`, `Backend.java`, `Props.java`, `TestDatabase.java` | Support API of database tests (10.6). | TEST-01A |
 | `src/test/java/org/stuntgres/testing/Modes.java`, `RequiresFeature.java`, `GateCondition.java` | The two gates (10.7). | TEST-01G |
 | `tools/oracle-image.txt`, `tools/oracle_container.sh`, `tools/libpq18.sh`, `tools/mode_reference.sh`, `tools/mode_oracle.sh`, `src/test/java/org/stuntgres/testing/ContainerBackend.java` | Reference and oracle mode (10.3, 10.4). | TEST-01B |
@@ -210,13 +211,24 @@ action. A real libpq causes none of them, which is why oracle and server mode ru
 
 For the shim (section 4.2):
 
-1. Load the target library once per process, by absolute path, with every signal blocked
-   on the loading thread around `dlopen`.
-2. Never unload it (`dlclose` is only called for a library that failed the symbol check;
-   for a Go library it has no effect).
+1. Admit one selected target identity per cooperative process, by absolute path, with
+   every signal blocked on the loading thread around dependency and target `dlopen`.
+   Compatible classloaders participate automatically in the broker protocol (4.2).
+2. Never unload a successfully initialized target. A failed symbol check attempts
+   `dlclose`; clear the selected identity only after proving actual unmapping.
+   Resident or uncertain failed targets retain identity without reusing released handles.
 3. Call only functions that wait in C. A thread inside a blocking call is in native
    state, does not delay a safepoint and shows up in thread dumps as `RUNNABLE` in the
    native method.
+
+The host must not bypass compatible admission with direct engine preloads, old
+uncoordinated shims or `dlmopen`, nor introduce another engine through dependencies.
+Initial target/dependency pathname bindings and contents must remain stable. Arbitrary
+unregistered renamed preloads are not detected: this is not an unconditional
+process-wide guard against outside loading or hostile loader/memory interposition.
+Constructors, audit hooks and IFUNC resolvers must not reenter admission. Java waiting
+preserves interruption; external `pthread_cancel` of JVM-owned threads is unsupported,
+not equivalent to `Thread.interrupt`.
 
 For consumers (text for `docs/JDBC.md`, which JDBC-DESIGN-CORE writes):
 
@@ -619,15 +631,21 @@ fi
 
 ```sh
 #!/bin/bash
-# check_jni.sh HEADER_DIR SHIM: every native method that javac declared (the generated
-# headers) is defined by the shim, and the shim exports nothing else.
+# check_jni.sh HEADER_DIR SHIM: declared JNI methods and, only with PqLibrary.load0,
+# the exact private ordinary-C loader broker are the only permitted exports.
 set -eu
+export LC_ALL=C
 headers=$1
 shim=$2
 declared=$(cat "$headers"/*.h 2>/dev/null | grep -oE 'JNICALL Java_[A-Za-z0-9_]+' | awk '{print $2}' | sort -u)
 defined=$(nm -D --defined-only "$shim" | awk '{print $3}' | sort -u)
-missing=$(comm -23 <(echo "$declared") <(echo "$defined") | grep -v '^$' || true)
-extra=$(comm -13 <(printf '%s\nJNI_OnLoad\n' "$declared" | sort -u) <(echo "$defined") | grep -v '^$' || true)
+broker=stuntgres_jni_load_broker_v1
+required=$declared
+if printf '%s\n' "$declared" | grep -qx Java_org_stuntgres_pq_PqLibrary_load0; then
+    required=$(printf '%s\n%s\n' "$declared" "$broker" | sort -u)
+fi
+missing=$(comm -23 <(echo "$required") <(echo "$defined") | grep -v '^$' || true)
+extra=$(comm -13 <(printf '%s\nJNI_OnLoad\n' "$required" | sort -u) <(echo "$defined") | grep -v '^$' || true)
 status=0
 if [ -n "$missing" ]; then
     echo "check_jni: native methods without a C function in $shim:" >&2
@@ -638,6 +656,14 @@ if [ -n "$extra" ]; then
     echo "check_jni: symbols exported by $shim that no Java class declares:" >&2
     echo "$extra" | sed 's/^/  /' >&2
     status=1
+fi
+if printf '%s\n' "$required" | grep -qx "$broker"; then
+    kind=$(readelf --dyn-syms --wide "$shim" |
+        awk -v name="$broker" '$8 == name && $7 != "UND" { print $4, $5, $6 }')
+    if [ "$kind" != "FUNC GLOBAL DEFAULT" ]; then
+        echo "check_jni: $broker must be one ordinary GLOBAL DEFAULT FUNC in $shim" >&2
+        status=1
+    fi
 fi
 exit $status
 ```
@@ -689,8 +715,11 @@ Conventions of the C code (they apply to every file of the shim):
 - C11, `-Wall -Wextra -Werror`. Each file starts with a one-line comment that names the
   file and its job, includes the C library headers it needs, then `"sjni.h"`, then the
   generated header of the class whose native methods it defines.
-- Only `JNIEXPORT` functions are visible; helpers shared between files are declared in
-  `sjni.h` (hidden visibility), everything else is `static`.
+- Visible functions are declared JNI exports and the single private ordinary-C
+  `stuntgres_jni_load_broker_v1` getter of 4.2. The checker conditionally requires that
+  exact GLOBAL DEFAULT FUNC only with PqLibrary.load0; weak/data/UNIQUE/IFUNC and
+  unrelated exports are forbidden. Shared helpers in `sjni.h` remain hidden;
+  all other definitions are static.
 - A native method that takes a connection handle starts with `sjni_conn_of(env, handle)`
   and immediately unwinds when it returns NULL, whether or not reporting established
   an exception. Handle 0 attempts the original CLOSED diagnostic.
@@ -1062,339 +1091,1055 @@ void		sjni_params_free(sjni_params *p);
 
 ### 4.2 Loading
 
-`PqLibrary.load0` (declared in 9.4) is the only way a target library gets into the
-process. Its C side, `sjni_load.c`, as a numbered algorithm:
+`PqLibrary.load0` is the cooperative binding's target-admission entry point. The host
+boundary is §2.2: compatible ordinary classloaders participate automatically; direct
+engine preloads, old uncoordinated shims, dlmopen, admission reentry and hostile native
+interposition are unsupported. Arbitrary unregistered renamed preloads are not detected.
+Initial target/dependency pathname bindings and contents remain stable. Unrelated
+application-owned libpq does not claim this binding-selected slot.
 
-1. Copy the arguments: `deps[]` (absolute paths of libraries to open first, may be
-   empty), `path` (absolute path of the target library) and `prefix` (`"SPQ"` or `"PQ"`).
-2. Lock the shim's mutex. The remaining steps run under it; every failure below unlocks,
-   frees the copies and attempts `PqException` LOAD_FAILED with the given text.
-   A helper/input-copy failure also stops immediately, even without an exception.
-3. If a library is already loaded by this copy of the shim: when `path` and `prefix`
-   equal the loaded ones, return true without doing anything; otherwise fail with
-   `cannot load <path>: the native library <loaded path> is already loaded`.
-4. `path` must start with `/`: else `cannot load <path>: the path is not absolute`.
-   `stat(path)` must succeed: else `cannot load <path>: no such file`.
-5. Process-wide check for a second copy: walk the loaded objects with `dl_iterate_phdr`;
-   an object whose file name (the part after the last `/`) equals that of `path` but
-   whose device and inode differ from `path`'s (or which cannot be `stat`ed) is another
-   copy: fail with
-   `cannot load <path>: another copy is already loaded in this process from <its path>`.
-   The same file loaded through another copy of the shim passes this check.
-6. Block every signal on the calling thread: `sigfillset`, `pthread_sigmask(SIG_SETMASK)`.
-7. `dlopen(dep, RTLD_NOW | RTLD_LOCAL)` for each dependency in order, then
-   `dlopen(path, RTLD_NOW | RTLD_LOCAL)`; stop at the first failure and keep
-   `dlerror()`'s text.
-8. Restore the signal mask.
-9. On a failure of step 7: `cannot load <the file that failed>: <dlerror text>`.
-10. Resolve every member of `SJNI_REQUIRED_FUNCTIONS` with `dlsym(handle, prefix +
-    member)` into a local table. Collect the names of missing ones. Resolve every member
-    of `SJNI_OPTIONAL_FUNCTIONS`; a present one sets bit `SJNI_FEATURE_<member>`.
-11. If a required symbol is missing: `dlclose(handle)` and fail with
-    `cannot use <path>: <n> required symbols are missing: <prefix><member>, ...`
-    (the list is cut at 1023 bytes).
-12. Copy path/prefix provisionally; on either strdup failure free both provisional
-    copies and fail. Only after both succeed publish table, handle, both copies and
-    feature bits, then set the atomic flag that `sjni_is_loaded` reads. Existing
-    dependency residency/no-unload policy is unchanged.
-13. Unlock before reporting, free every copied dependency/path/prefix and return a
-    boolean: true only on success, false on failure with or without pending exception.
-    Dependency array elements are required nonnull; reject NULL before copying.
-    Accessors return -1 on shim failure, not valid zero features/version.
+The complete implementation has two C responsibilities and one private header:
+`sjni_load_broker.c` owns ordinary-C discovery/election/flight bookkeeping;
+`sjni_load.c` owns JNI input ownership, target work and per-shim publication.
+`sjni_load_broker.h` is shared only by those files, never installed or added to sjni.h.
+All eight inter-file declarations are hidden. The one new visible ordinary function
+is exactly `void *stuntgres_jni_load_broker_v1(void)`; it returns hidden static storage
+without allocation, locking, mutation, JNI or callbacks. The three original JNI
+methods and JNI_OnLoad remain byte-compatible; the exact inventory has five exports.
 
-`sjni_symbol(name)` is the door for later families: it returns `dlsym(handle, prefix +
-name)` of the loaded library, so a C file added by a later design can use a library
-function that is not in the table without editing `sjni.h`.
+1. Copy required JNI inputs outside locks. Helper NULL/0 stops with false regardless
+   of pending state; preserve existing Throwable identity and unwind owned resources.
+2. Count ordered object/name/PT_LOAD storage with an overflow-checked metadata-only
+   callback, allocate one aligned arena outside the callback, then fill it. Require
+   dlpi_subs coverage. No callback allocates, stats, invokes loader/JNI or reports.
+   Truncation, exhausted capacity, invalid metadata or removal refuses admission.
+3. Pin every named object with NOLOAD|LAZY|LOCAL outside callbacks. Verify pinned
+   mapping/name identity. Continuously retain ALL pins and validate removal generation
+   BEFORE any getter/descriptor read against copied bounds. This rejects removal/ABA,
+   including a replacement with smaller mapped extents. Additions append and may be
+   accepted; fill-capacity exhaustion fails rather than silently omitting an object.
+4. Probe getters only after that barrier. A dependency-inherited definition is not a
+   direct participant. Validate ordinary GLOBAL DEFAULT FUNC/executable provenance,
+   then independently validate returned storage's defining object, alignment and
+   overflow-safe readable header extent before reading it. Require exact v1/full size,
+   reserved zero and readable/writable extent for the COMPLETE synchronization suffix.
+   Validate removal again after complete pin/probe. Prefix-only participants reject.
+5. Scan ALL participants. Incompatibility/multiple elected markers fail closed.
+   Adopt one verified elected provider even when an earlier descriptor is empty;
+   otherwise strong-CAS the first participant's atomic pin from NULL to its retained
+   handle, acq_rel/acquire. Winner transfers one reference obligation forever; loser
+   adopts the acquire-observed winner and closes its own obligation even when handle
+   pointers compare equal. Never copy/clear markers. Close other pins unlocked.
+6. Reserve one logical native flight under the provider mutex; predicate-loop waits
+   use its condition and same mutex. Waiting releases/reacquires physically. Release
+   the mutex before all external work; there is no whole-operation shim load_lock.
+7. Preserve per-shim repeated textual path/prefix behavior. Validate absolute target
+   path/stat, compare broker device/inode/prefix, and refuse a different identity
+   before target dlopen/constructors, including renamed copies. Same identity may
+   initialize another shim or recover. Retain the conservative basename guard, with
+   stat outside callbacks; it is not arbitrary renamed-preload detection.
+8. Stage path then prefix ownership before opens; first strdup failure skips second.
+   Per-shim immutable publication owns separate staged strings. Check sigfillset and
+   initial pthread_sigmask before dependency/target opens; never restore unsaved state.
+9. Open dependencies in order and the target once, signals blocked. Record actual
+   target residency/reference/strings in short bookkeeping before later fallible work.
+   Restore an acquired mask once. Failure is false/no NEW native or Java publication,
+   retaining real residency. Combined open/restore errors retain both diagnostics.
+10. Capture a real mapping witness and resolve52 required/10 optional functions into
+    locals, preserving missing order/count/1023-byte list. Missing symbols attempt the
+    original close of THIS reference obligation; equal handle tokens do not merge
+    ownership. A released handle becomes unusable. Clear identity/free metadata only
+    after positively proving actual unmapping; NODELETE/uncertain residency retains
+    identity and blocks different targets, but permits same-identity reopen/revalidation.
+11. Stage the complete per-shim table/fields, retain broker reference ownership, then
+    clear/broadcast/complete the flight and successfully release the broker BEFORE
+    any NEW native loaded publication. The actual PqLibrary per-class logical flight
+    remains reserved through load0/accessors, excluding supported same-shim writers;
+    distinct classloaders have distinct shim/JNI associations. Publish immutable fields
+    and release-store native loaded only after completion succeeds; Java publication
+    is independently checked. Private-native/reflective bypass is not the supported
+    PqLibrary loading route and supplies none of its reservation guarantees.
+12. Every normal valid-domain post-reservation exit uses native-only completion,
+    including pending JNI failure. Free/close/format/report only unlocked, and return
+    false/-1 independently of exception reporting. There is no JNI monitor lookup,
+    sticky error authority, retry/abort or new thread/ownership framework.
 
-The complete file `sjni_load.c` (PQ-02C):
+The private LP64 v1 prefix is unchanged through byte87:
+
+| Offset | Field |
+|---:|---|
+|0|uint64 magic0x534A4E494C4F4144|
+|8/12|uint32 ABI1/complete descriptor size|
+|16|actually atomic provider pin|
+|24/28|uint32 residency/reserved zero|
+|32/40|uint64 normalized device/inode|
+|48|target handle/reference record|
+|56/64|owned diagnostic path/prefix|
+|72/80|mapping bias/PT_LOAD witness|
+
+The statically initialized process-private nonrobust NORMAL pthread mutex begins88,
+followed by condition/inflight. Assertions require LP64, always-lock-free pointer
+atomics, all offsets/alignment and complete suffix: x86-64 condition128/inflight176/
+size184; AArch64 condition136/inflight184/size192. These calculations/assertions are
+not claims that both architectures have actually compiled or run. No live mutex or
+condition is copied, reset or reinitialized. Prove the identical pinned receiver,
+current-thread ownership and one-acquire/one-release on CAS/ABA/condition paths.
+
+POSIX permits spurious condition wakeups, releases/reacquires the predicate mutex,
+and never returns EINTR; external pthread cancellation is unsupported, not Java
+Thread.interrupt. Under the valid initialized owned NORMAL/glibc preconditions,
+ordinary unlock returns0. Raw unknown-ownership nonzero release takes exceptional
+STOP to JNI_FALSE without speculative reacquire, cleanup, reporting or publication;
+there is NO recovery, liveness, mask-restoration or leak-free guarantee outside the
+proved domain. It is not an ordinary recoverable target-load failure. Known-owned
+cleanup stays checked. AFTER-real0 status perturbation, if tested, is explicitly
+KNOWNRELEASED mediation; any separate proof cleanup is not production recovery.
+Never infer released ownership from a raw nonzero report or certify false success.
+
+Primary synchronization/discovery basis: glibc2.39 `elf/dl-iteratephdr.c`,
+`elf/dl-object.c` (append under loader-list lock), `nptl/pthread_mutex_unlock.c`
+(normal branch returns0); POSIX pthread_cond_wait/pthread_mutex_unlock; C11 strong
+CAS rules. The contender argument assumes one ordinary namespace, continuous pins,
+append ordering and finite nonwrapping generation counters, not generic ELF magic.
+
+`sjni_symbol` retains its hidden ABI and resolves through published per-shim handle/
+prefix. Diagnostics retain existing exact path/already-loaded/other-copy/missing
+symbol messages. New LOAD_FAILED stage texts are `cannot load <path>: cannot inspect
+loaded native objects: <reason>`, `incompatible native loader coordination ABI from
+<shim path>`, `multiple native loader coordinators are already elected`, and `cannot
+prepare/block/restore signal mask: <actual reason>`, with the same cannot-load prefix.
+A combined failure appends `; cannot restore signal mask: <actual reason>`.
+
+The complete private header and two C translation units (PQ-02C) follow. The approved
+whole-owner cap1114 includes header82 + broker467 + JNI362 + PqLibrary203; each file
+remains<=500. Counts and compilation/runtime results are separate evidence.
+
+Complete `sjni_load_broker.h`:
 
 ```c
-/* sjni_load.c - loading the target library and the function table. */
-#include <dlfcn.h>
-#include <link.h>
+/* sjni_load_broker.h - private cooperative-admission interface, never installed. */
+#ifndef SJNI_LOAD_BROKER_H
+#define SJNI_LOAD_BROKER_H
+
 #include <pthread.h>
+#include <stdatomic.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/stat.h>
+
+struct broker {
+    uint64_t magic;
+    uint32_t abi, size;
+    _Atomic(void *) provider;
+    uint32_t resident, reserved;
+    uint64_t dev, ino;
+    void *target;
+    char *path, *prefix;
+    uintptr_t bias, witness;
+    pthread_mutex_t mutex;
+    pthread_cond_t condition;
+    uint32_t inflight;
+};
+#define OFFSET(field, value) \
+    _Static_assert(offsetof(struct broker, field) == (value), #field " offset")
+_Static_assert(sizeof(void *) == 8 && sizeof(uintptr_t) == 8, "LP64 pointers");
+_Static_assert(sizeof(long) == 8 && ATOMIC_POINTER_LOCK_FREE == 2, "LP64 atomic ABI");
+_Static_assert(sizeof(_Atomic(void *)) == 8, "provider atomic size");
+_Static_assert(_Alignof(_Atomic(void *)) == 8, "provider atomic alignment");
+_Static_assert(_Alignof(struct broker) == 8, "broker alignment");
+OFFSET(magic, 0);
+OFFSET(abi, 8);
+OFFSET(size, 12);
+OFFSET(provider, 16);
+OFFSET(resident, 24);
+OFFSET(reserved, 28);
+OFFSET(dev, 32);
+OFFSET(ino, 40);
+OFFSET(target, 48);
+OFFSET(path, 56);
+OFFSET(prefix, 64);
+OFFSET(bias, 72);
+OFFSET(witness, 80);
+OFFSET(mutex, 88);
+#if defined(__x86_64__)
+_Static_assert(sizeof(pthread_mutex_t) == 40, "x86-64 mutex ABI");
+OFFSET(condition, 128);
+OFFSET(inflight, 176);
+_Static_assert(sizeof(struct broker) == 184, "x86-64 full broker ABI");
+#elif defined(__aarch64__)
+_Static_assert(sizeof(pthread_mutex_t) == 48, "AArch64 mutex ABI");
+OFFSET(condition, 136);
+OFFSET(inflight, 184);
+_Static_assert(sizeof(struct broker) == 192, "AArch64 full broker ABI");
+#else
+#error Unsupported broker architecture
+#endif
+_Static_assert(sizeof(pthread_cond_t) == 48, "condition ABI");
+_Static_assert(_Alignof(pthread_mutex_t) == 8, "mutex alignment");
+_Static_assert(_Alignof(pthread_cond_t) == 8, "condition alignment");
+#undef OFFSET
+
+/* STOP means unknown ownership: propagate without cleanup, reporting or retry. */
+enum sjni_broker_result { SJNI_BROKER_STOP = -1, SJNI_BROKER_FAILED, SJNI_BROKER_OK };
+__attribute__((visibility("hidden"))) struct broker *
+sjni_broker_discover(const char *path, char *err, size_t errsize);
+__attribute__((visibility("hidden"))) int
+sjni_broker_reserve(struct broker *b, const char *path, char *err, size_t errsize);
+__attribute__((visibility("hidden"))) int
+sjni_broker_release(struct broker *b);
+__attribute__((visibility("hidden"))) int
+sjni_broker_complete(struct broker *b, int *failure);
+__attribute__((visibility("hidden"))) int
+sjni_broker_legacy_guard(const char *path, const struct stat *st, char *err, size_t errsize);
+__attribute__((visibility("hidden"))) int
+sjni_broker_target_witness(void *handle, uintptr_t *bias, uintptr_t *witness);
+__attribute__((visibility("hidden"))) int
+sjni_broker_mapping_gone(uintptr_t bias, uintptr_t witness);
+__attribute__((visibility("hidden"))) const char *
+sjni_broker_loader_error(void);
+
+#endif
+```
+
+Complete `sjni_load_broker.c`:
+
+```c
+/* sjni_load_broker.c - ordinary-C discovery, election and logical-flight control. */
+#include <dlfcn.h>
+#include <elf.h>
+#include <link.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "sjni_load_broker.h"
+
+#define BROKER_MAGIC UINT64_C(0x534A4E494C4F4144)
+#define BROKER_GETTER "stuntgres_jni_load_broker_v1"
+static struct broker own_broker = {
+    .magic = BROKER_MAGIC, .abi = 1, .size = sizeof(struct broker),
+    .provider = ATOMIC_VAR_INIT(NULL),
+    .mutex = PTHREAD_MUTEX_INITIALIZER, .condition = PTHREAD_COND_INITIALIZER
+};
+static _Atomic(struct broker *) broker_cache;
+
+__attribute__((visibility("default"))) void *
+stuntgres_jni_load_broker_v1(void)
+{
+    return &own_broker;
+}
+
+/* All record/name/segment storage is in one malloc-aligned owned arena. */
+struct segment {
+    uintptr_t lo, hi;
+    uint32_t flags;
+};
+struct object {
+    struct object *next;
+    char *name;
+    struct segment *segments;
+    size_t nsegments;
+    uintptr_t bias, witness;
+    void *pin;
+    struct link_map *map;
+    struct broker *descriptor;
+};
+struct snapshot {
+    void *arena;
+    size_t capacity, used;
+    struct object *first, *last;
+    unsigned long long adds, subs;
+    int mode, seen;
+    const char *failure;
+};
+
+static int
+snapshot_callback(struct dl_phdr_info *info, size_t supplied, void *data)
+{
+    struct snapshot *s = data;
+    size_t count = 0, bytes, namesize, alignment = _Alignof(max_align_t);
+    struct object *o = NULL;
+    if (supplied < offsetof(struct dl_phdr_info, dlpi_subs) + sizeof info->dlpi_subs) {
+        s->failure = "loaded-object metadata lacks removal generation";
+        return 1;
+    }
+    if (!s->seen) {
+        s->adds = info->dlpi_adds;
+        s->subs = info->dlpi_subs;
+        s->seen = 1;
+    } else if (s->subs != info->dlpi_subs) {
+        s->failure = "removal generation changed inside snapshot";
+        return 1;
+    }
+    if (s->mode == 2)
+        return 1;
+    if (info->dlpi_name == NULL || (info->dlpi_phnum && info->dlpi_phdr == NULL)) {
+        s->failure = "invalid loaded-object metadata";
+        return 1;
+    }
+    for (size_t i = 0; i < info->dlpi_phnum; i++) {
+        const ElfW(Phdr) *p = &info->dlpi_phdr[i];
+        if (p->p_type != PT_LOAD)
+            continue;
+        if (p->p_vaddr > UINTPTR_MAX - info->dlpi_addr ||
+            p->p_memsz > UINTPTR_MAX - (info->dlpi_addr + p->p_vaddr)) {
+            s->failure = "loaded-object segment extent overflow";
+            return 1;
+        }
+        count++;
+    }
+    namesize = strlen(info->dlpi_name);
+    if (namesize == SIZE_MAX || count > (SIZE_MAX - sizeof(struct object)) /
+                                              sizeof(struct segment)) {
+        s->failure = "loaded-object snapshot size overflow";
+        return 1;
+    }
+    bytes = sizeof(struct object) + count * sizeof(struct segment);
+    if (++namesize > SIZE_MAX - bytes ||
+        bytes + namesize > SIZE_MAX - (alignment - 1)) {
+        s->failure = "loaded-object snapshot size overflow";
+        return 1;
+    }
+    bytes = (bytes + namesize + alignment - 1) & ~(alignment - 1);
+    if (bytes > SIZE_MAX - s->used ||
+        (s->mode == 1 && bytes > s->capacity - s->used)) {
+        s->failure = "loaded-object snapshot capacity exhausted";
+        return 1;
+    }
+    if (s->mode == 1) {
+        o = (struct object *) ((char *) s->arena + s->used);
+        o->segments = (struct segment *) (o + 1);
+        o->name = (char *) (o->segments + count);
+        memcpy(o->name, info->dlpi_name, namesize);
+        o->bias = info->dlpi_addr;
+        for (size_t i = 0; i < info->dlpi_phnum; i++) {
+            const ElfW(Phdr) *p = &info->dlpi_phdr[i];
+            if (p->p_type == PT_LOAD) {
+                struct segment *segment = &o->segments[o->nsegments++];
+                segment->lo = info->dlpi_addr + p->p_vaddr;
+                segment->hi = segment->lo + p->p_memsz;
+                segment->flags = p->p_flags;
+                if (o->nsegments == 1)
+                    o->witness = segment->lo;
+            }
+        }
+        if (s->last != NULL)
+            s->last->next = o;
+        else
+            s->first = o;
+        s->last = o;
+    }
+    s->used += bytes;
+    return 0;
+}
+
+static int
+snapshot_take(struct snapshot *s)
+{
+    unsigned long long subs;
+    memset(s, 0, sizeof *s);
+    dl_iterate_phdr(snapshot_callback, s);
+    if (s->failure != NULL || !s->seen)
+        return 0;
+    subs = s->subs;
+    s->capacity = s->used;
+    s->arena = calloc(1, s->capacity ? s->capacity : 1);
+    if (s->arena == NULL) {
+        s->failure = "out of memory for loaded-object snapshot";
+        return 0;
+    }
+    s->mode = 1;
+    s->used = 0;
+    s->seen = 0;
+    dl_iterate_phdr(snapshot_callback, s);
+    if (!s->seen || s->subs != subs)
+        s->failure = "loaded objects were removed during snapshot";
+    return s->failure == NULL;
+}
+
+static int
+generation_matches(unsigned long long subs)
+{
+    struct snapshot generation = {.mode = 2};
+    dl_iterate_phdr(snapshot_callback, &generation);
+    return generation.seen && generation.failure == NULL && generation.subs == subs;
+}
+
+static int
+contains(const struct object *o, uintptr_t address, size_t bytes, uint32_t flags)
+{
+    if (bytes > UINTPTR_MAX - address)
+        return 0;
+    for (size_t i = 0; i < o->nsegments; i++) {
+        const struct segment *segment = &o->segments[i];
+        if ((segment->flags & flags) == flags && address >= segment->lo &&
+            address + bytes <= segment->hi)
+            return 1;
+    }
+    return 0;
+}
+
+const char *
+sjni_broker_loader_error(void)
+{
+    const char *text = dlerror();
+    return text != NULL ? text : "native loader supplied no error detail";
+}
+
+/* Pin all named maps first; copied bounds are not trusted until generation validation. */
+static int
+pin_object(struct object *o, char *reason, size_t reason_size)
+{
+    o->pin = dlopen(o->name, RTLD_NOLOAD | RTLD_LAZY | RTLD_LOCAL);
+    if (o->pin == NULL) {
+        snprintf(reason, reason_size, "cannot pin %s: %s", o->name, sjni_broker_loader_error());
+        return 0;
+    }
+    if (dlinfo(o->pin, RTLD_DI_LINKMAP, &o->map) != 0) {
+        snprintf(reason, reason_size, "cannot identify %s: %s", o->name, sjni_broker_loader_error());
+        return 0;
+    }
+    if (o->map == NULL || (uintptr_t) o->map->l_addr != o->bias ||
+        o->map->l_name == NULL || strcmp(o->map->l_name, o->name) != 0 ||
+        o->nsegments == 0) {
+        snprintf(reason, reason_size, "pinned mapping differs from snapshot for %s", o->name);
+        return 0;
+    }
+    return 1;
+}
+
+/* Every named map is now pinned and its copied bounds removal-validated. */
+static int
+probe_object(struct object *o)
+{
+    Dl_info address;
+    struct link_map *defining = NULL;
+    const ElfW(Sym) *symbol = NULL;
+    struct broker *descriptor;
+    void *entry;
+    void *(*getter)(void);
+    dlerror();
+    entry = dlsym(o->pin, BROKER_GETTER);
+    if (entry == NULL)
+        return dlerror() != NULL ? 1 : 0;
+    if (!dladdr1(entry, &address, (void **) &defining, RTLD_DL_LINKMAP))
+        return 0;
+    if (defining != o->map)
+        return 1; /* Dependency-inherited getter: not this object's participant. */
+    if (!contains(o, (uintptr_t) entry, 1, PF_R | PF_X) ||
+        !dladdr1(entry, &address, (void **) &symbol, RTLD_DL_SYMENT) ||
+        symbol == NULL || !contains(o, (uintptr_t) symbol, sizeof *symbol, PF_R))
+        return -1;
+    if (ELF64_ST_BIND(symbol->st_info) != STB_GLOBAL ||
+        ELF64_ST_TYPE(symbol->st_info) != STT_FUNC ||
+        ELF64_ST_VISIBILITY(symbol->st_other) != STV_DEFAULT ||
+        symbol->st_shndx == SHN_UNDEF || address.dli_sname == NULL ||
+        strcmp(address.dli_sname, BROKER_GETTER) != 0 || symbol->st_size == 0 ||
+        symbol->st_value > UINTPTR_MAX - o->bias ||
+        o->bias + symbol->st_value != (uintptr_t) entry ||
+        !contains(o, (uintptr_t) entry, symbol->st_size, PF_R | PF_X))
+        return -1;
+    *(void **) &getter = entry;
+    descriptor = getter();
+    if (descriptor == NULL || (uintptr_t) descriptor % _Alignof(struct broker) ||
+        !dladdr1(descriptor, &address, (void **) &defining, RTLD_DL_LINKMAP) ||
+        defining != o->map ||
+        !contains(o, (uintptr_t) descriptor, offsetof(struct broker, dev), PF_R))
+        return -1;
+    if (descriptor->magic != BROKER_MAGIC || descriptor->abi != 1 ||
+        descriptor->size != sizeof(struct broker) ||
+        !contains(o, (uintptr_t) descriptor, sizeof *descriptor, PF_R | PF_W))
+        return -1;
+    if (descriptor->reserved != 0)
+        return -1;
+    o->descriptor = descriptor;
+    return 1;
+}
+
+struct broker *
+sjni_broker_discover(const char *path, char *err, size_t errsize)
+{
+    struct snapshot s;
+    struct object *first = NULL, *elected = NULL;
+    struct broker *result = NULL;
+    const char *reason = NULL;
+    char inspection[512] = "cannot identify getter's defining object";
+    if (!snapshot_take(&s)) {
+        reason = s.failure != NULL ? s.failure : "empty loaded-object inspection";
+        goto done;
+    }
+    for (struct object *o = s.first; o != NULL; o = o->next) {
+        if (o->name[0] != '\0' && !pin_object(o, inspection, sizeof inspection)) {
+            reason = inspection;
+            goto done;
+        }
+    }
+    /* No symbol/header/storage access may precede this ABA/removal barrier. */
+    if (!generation_matches(s.subs)) {
+        reason = "loaded objects removed before completed pinning";
+        goto done;
+    }
+    for (struct object *o = s.first; o != NULL; o = o->next) {
+        int status;
+        void *marker;
+        if (o->name[0] == '\0')
+            continue;
+        status = probe_object(o);
+        if (status < 0) {
+            snprintf(err, errsize,
+                     "cannot load %s: incompatible native loader coordination ABI from %s",
+                     path, o->name);
+            goto done;
+        }
+        if (status == 0) {
+            reason = inspection;
+            goto done;
+        }
+        if (o->descriptor == NULL)
+            continue;
+        if (first == NULL)
+            first = o;
+        marker = atomic_load_explicit(&o->descriptor->provider, memory_order_acquire);
+        if (marker != NULL) {
+            if (marker != o->pin) {
+                reason = "elected provider marker does not identify its pinned object";
+                goto done;
+            }
+            if (elected != NULL) {
+                snprintf(err, errsize,
+                         "cannot load %s: multiple native loader coordinators are already elected",
+                         path);
+                goto done;
+            }
+            elected = o;
+        }
+    }
+    if (first == NULL || !generation_matches(s.subs)) {
+        reason = "participant missing or loaded objects removed before completed pinning";
+        goto done;
+    }
+    if (elected == NULL) {
+        void *expected = NULL;
+        elected = first;
+        if (atomic_compare_exchange_strong_explicit(&first->descriptor->provider,
+                &expected, first->pin, memory_order_acq_rel, memory_order_acquire)) {
+            first->pin = NULL; /* Exactly this NOLOAD reference transfers forever. */
+        } else if (expected != first->pin) {
+            reason = "elected provider marker changed to an invalid handle";
+            goto done;
+        }
+        /* On loss, keep and close our temporary obligation even for equal handles. */
+    }
+    result = elected->descriptor;
+    {
+        struct broker *cached = atomic_load_explicit(&broker_cache, memory_order_acquire);
+        if (cached != NULL && cached != result) {
+            reason = "elected provider differs from this shim's verified provider";
+            result = NULL;
+            goto done;
+        }
+    }
+    atomic_store_explicit(&broker_cache, result, memory_order_release);
+ done:
+    for (struct object *o = s.first; o != NULL; o = o->next)
+        if (o->pin != NULL)
+            dlclose(o->pin);
+    free(s.arena);
+    if (reason != NULL)
+        snprintf(err, errsize, "cannot load %s: cannot inspect loaded native objects: %s",
+                 path, reason);
+    return result;
+}
+
+int
+sjni_broker_legacy_guard(const char *path, const struct stat *selected, char *err, size_t errsize)
+{
+    struct snapshot s;
+    const char *base = strrchr(path, '/') + 1;
+    int ok = 0;
+    if (!snapshot_take(&s)) {
+        snprintf(err, errsize, "cannot load %s: cannot inspect loaded native objects: %s",
+                 path, s.failure != NULL ? s.failure : "empty loaded-object inspection");
+        goto done;
+    }
+    for (struct object *o = s.first; o != NULL; o = o->next) {
+        const char *slash = strrchr(o->name, '/');
+        struct stat st;
+        if (o->name[0] == '\0' || strcmp(slash ? slash + 1 : o->name, base) != 0)
+            continue;
+        if (stat(o->name, &st) == 0 && st.st_dev == selected->st_dev &&
+            st.st_ino == selected->st_ino)
+            continue;
+        snprintf(err, errsize,
+                 "cannot load %s: another copy is already loaded in this process from %s",
+                 path, o->name);
+        goto done;
+    }
+    if (!generation_matches(s.subs)) {
+        snprintf(err, errsize,
+                 "cannot load %s: cannot inspect loaded native objects: removal during legacy check",
+                 path);
+        goto done;
+    }
+    ok = 1;
+ done:
+    free(s.arena);
+    return ok;
+}
+
+/* Called unlocked while a live target reference keeps its map readable. */
+int
+sjni_broker_target_witness(void *handle, uintptr_t *bias, uintptr_t *witness)
+{
+    struct link_map *map = NULL;
+    struct snapshot s;
+    int found = 0;
+    if (dlinfo(handle, RTLD_DI_LINKMAP, &map) != 0 || map == NULL || map->l_name == NULL)
+        return 0;
+    if (!snapshot_take(&s)) {
+        free(s.arena);
+        return 0;
+    }
+    for (struct object *o = s.first; o != NULL; o = o->next)
+        if (o->bias == (uintptr_t) map->l_addr && strcmp(o->name, map->l_name) == 0 &&
+            o->nsegments != 0) {
+            *bias = o->bias;
+            *witness = o->witness;
+            found++;
+        }
+    found = found == 1 && generation_matches(s.subs);
+    free(s.arena);
+    return found;
+}
+
+/* Unknown/surviving mappings stay resident; no released handle is inspected. */
+int
+sjni_broker_mapping_gone(uintptr_t bias, uintptr_t witness)
+{
+    struct snapshot s;
+    int gone = 1;
+    if (!snapshot_take(&s)) {
+        free(s.arena);
+        return 0;
+    }
+    for (struct object *o = s.first; o != NULL; o = o->next) {
+        if (o->bias == bias || contains(o, witness, 1, 0))
+            gone = 0;
+    }
+    gone = gone && generation_matches(s.subs);
+    free(s.arena);
+    return gone;
+}
+
+/* A raw nonzero return proves neither held nor released; never infer ownership. */
+int
+sjni_broker_release(struct broker *b)
+{
+    return pthread_mutex_unlock(&b->mutex) == 0 ? SJNI_BROKER_OK : SJNI_BROKER_STOP;
+}
+
+int
+sjni_broker_reserve(struct broker *b, const char *path, char *err, size_t errsize)
+{
+    int rc = pthread_mutex_lock(&b->mutex);
+    if (rc != 0)
+        return SJNI_BROKER_STOP;
+    while (b->inflight) {
+        rc = pthread_cond_wait(&b->condition, &b->mutex);
+        if (rc != 0) {
+            /* Conforming nonrobust wait errors leave this mutex owned. */
+            if (sjni_broker_release(b) == SJNI_BROKER_STOP)
+                return SJNI_BROKER_STOP;
+            snprintf(err, errsize, "cannot load %s: cannot inspect loaded native objects: %s",
+                     path, strerror(rc));
+            return SJNI_BROKER_FAILED;
+        }
+    }
+    b->inflight = 1;
+    return sjni_broker_release(b);
+}
+
+/* Broadcast failure does not revoke established ownership: still release once. */
+int
+sjni_broker_complete(struct broker *b, int *failure)
+{
+    int rc = pthread_mutex_lock(&b->mutex);
+    if (rc != 0)
+        return SJNI_BROKER_STOP;
+    b->inflight = 0;
+    rc = pthread_cond_broadcast(&b->condition);
+    if (rc != 0 && *failure == 0)
+        *failure = rc;
+    return sjni_broker_release(b);
+}
+```
+
+Complete `sjni_load.c`:
+
+```c
+/* sjni_load.c - JNI target admission and immutable per-shim publication. */
+#include <dlfcn.h>
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-
 #include "sjni.h"
+#include "sjni_load_broker.h"
 #include "org_stuntgres_pq_PqLibrary.h"
 
-static pthread_mutex_t load_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int loaded;
 static void *library;
-static char *loaded_path;
-static char *loaded_prefix;
-static int	feature_bits;
+static char *loaded_path, *loaded_prefix;
+static int feature_bits;
 
 int
 sjni_is_loaded(void)
 {
-	return atomic_load(&loaded);
+    return atomic_load_explicit(&loaded, memory_order_acquire);
 }
 
 int
 sjni_require_loaded(JNIEnv *env)
 {
-	if ((*env)->ExceptionCheck(env))
-		return 0;
-	if (atomic_load(&loaded))
-		return 1;
-	sjni_throw(env, SJNI_KIND_NOT_LOADED, "the native library is not loaded");
-	return 0;
+    if ((*env)->ExceptionCheck(env))
+        return 0;
+    if (sjni_is_loaded())
+        return 1;
+    sjni_throw(env, SJNI_KIND_NOT_LOADED, "the native library is not loaded");
+    return 0;
 }
 
 static void *
 lookup(void *handle, const char *prefix, const char *name)
 {
-	char		symbol[128];
-
-	snprintf(symbol, sizeof symbol, "%s%s", prefix, name);
-	return dlsym(handle, symbol);
+    char symbol[128];
+    snprintf(symbol, sizeof symbol, "%s%s", prefix, name);
+    return dlsym(handle, symbol);
 }
 
 void *
 sjni_symbol(const char *name)
 {
-	if (!atomic_load(&loaded))
-		return NULL;
-	return lookup(library, loaded_prefix, name);
+    return sjni_is_loaded() ? lookup(library, loaded_prefix, name) : NULL;
 }
 
-/* dl_iterate_phdr callback: finds a loaded object with the wanted file name. */
-struct same_name
-{
-	const char *base;			/* file name looked for */
-	dev_t		dev;			/* identity of the file about to be loaded */
-	ino_t		ino;
-	char		other[512];		/* out: path of a different file with that name */
-};
-
-static int
-find_other_copy(struct dl_phdr_info *info, size_t size, void *data)
-{
-	struct same_name *q = data;
-	const char *name = info->dlpi_name;
-	const char *slash;
-	struct stat st;
-
-	(void) size;
-	if (name == NULL || name[0] == '\0')
-		return 0;
-	slash = strrchr(name, '/');
-	if (strcmp(slash ? slash + 1 : name, q->base) != 0)
-		return 0;
-	if (stat(name, &st) == 0 && st.st_dev == q->dev && st.st_ino == q->ino)
-		return 0;
-	snprintf(q->other, sizeof q->other, "%s", name);
-	return 1;
-}
-
-/* Fill api from handle; returns the number of missing required symbols. */
 static int
 resolve(void *handle, const char *prefix, struct sjni_api *api, int *features,
-		char *missing, size_t missing_size)
+        char *missing, size_t missing_size)
 {
-	int			count = 0;
-	size_t		used = 0;
-
-	missing[0] = '\0';
-	*features = 0;
+    int count = 0;
+    size_t used = 0;
+    missing[0] = '\0';
+    *features = 0;
 #define X(name, ret, args) \
-	*(void **) &api->name = lookup(handle, prefix, #name); \
-	if (api->name == NULL) \
-	{ \
-		if (used < missing_size) \
-			used += (size_t) snprintf(missing + used, missing_size - used, "%s%s%s", \
-									  count ? ", " : "", prefix, #name); \
-		count++; \
-	}
-	SJNI_REQUIRED_FUNCTIONS(X)
+    *(void **) &api->name = lookup(handle, prefix, #name); \
+    if (api->name == NULL) { \
+        if (used < missing_size) \
+            used += (size_t) snprintf(missing + used, missing_size - used, \
+                                     "%s%s%s", count ? ", " : "", prefix, #name); \
+        count++; \
+    }
+    SJNI_REQUIRED_FUNCTIONS(X)
 #undef X
 #define X(name, ret, args) \
-	*(void **) &api->name = lookup(handle, prefix, #name); \
-	if (api->name != NULL) \
-		*features |= 1 << SJNI_FEATURE_##name;
-	SJNI_OPTIONAL_FUNCTIONS(X)
+    *(void **) &api->name = lookup(handle, prefix, #name); \
+    if (api->name != NULL) \
+        *features |= 1 << SJNI_FEATURE_##name;
+    SJNI_OPTIONAL_FUNCTIONS(X)
 #undef X
-	return count;
+    return count;
 }
 
-/* The load itself; called with load_lock held. On failure fills err and returns 0. */
+/* The logical flight owns mutable payload; all external work is physically unlocked. */
 static int
-load_locked(char **deps, int ndeps, const char *path, const char *prefix,
-			char *err, size_t errsize)
+load_flight(JNIEnv *env, struct broker *b, char **deps, int ndeps,
+            const char *path, const char *prefix, char *err, size_t errsize)
 {
-	sigset_t	all,
-				old;
-	struct stat st;
-	struct same_name query;
-	struct sjni_api api;
-	const char *slash;
-	const char *failed = NULL;
-	char		reason[512] = "";
-	char		missing[1024];
-	void	   *handle = NULL;
-	char	   *path_copy;
-	char	   *prefix_copy;
-	int			features;
-	int			nmissing;
-
-	if (atomic_load(&loaded))
-	{
-		if (strcmp(path, loaded_path) == 0 && strcmp(prefix, loaded_prefix) == 0)
-			return 1;
-		snprintf(err, errsize, "cannot load %s: the native library %s is already loaded",
-				 path, loaded_path);
-		return 0;
-	}
-	if (path[0] != '/')
-	{
-		snprintf(err, errsize, "cannot load %s: the path is not absolute", path);
-		return 0;
-	}
-	if (stat(path, &st) != 0)
-	{
-		snprintf(err, errsize, "cannot load %s: no such file", path);
-		return 0;
-	}
-	slash = strrchr(path, '/');
-	query.base = slash + 1;
-	query.dev = st.st_dev;
-	query.ino = st.st_ino;
-	query.other[0] = '\0';
-	if (dl_iterate_phdr(find_other_copy, &query))
-	{
-		snprintf(err, errsize,
-				 "cannot load %s: another copy is already loaded in this process from %s",
-				 path, query.other);
-		return 0;
-	}
-
-	sigfillset(&all);
-	pthread_sigmask(SIG_SETMASK, &all, &old);
-	for (int i = 0; i < ndeps && failed == NULL; i++)
-		if (dlopen(deps[i], RTLD_NOW | RTLD_LOCAL) == NULL)
-			failed = deps[i];
-	if (failed == NULL && (handle = dlopen(path, RTLD_NOW | RTLD_LOCAL)) == NULL)
-		failed = path;
-	if (failed != NULL)
-		snprintf(reason, sizeof reason, "%s", dlerror());
-	pthread_sigmask(SIG_SETMASK, &old, NULL);
-	if (failed != NULL)
-	{
-		snprintf(err, errsize, "cannot load %s: %s", failed, reason);
-		return 0;
-	}
-
-	nmissing = resolve(handle, prefix, &api, &features, missing, sizeof missing);
-	if (nmissing > 0)
-	{
-		dlclose(handle);
-		snprintf(err, errsize, "cannot use %s: %d required symbols are missing: %s",
-				 path, nmissing, missing);
-		return 0;
-	}
-	path_copy = strdup(path);
-	prefix_copy = strdup(prefix);
-	if (path_copy == NULL || prefix_copy == NULL)
-	{
-		free(path_copy);
-		free(prefix_copy);
-		snprintf(err, errsize, "cannot load %s: out of memory", path);
-		return 0;
-	}
-	loaded_path = path_copy;
-	loaded_prefix = prefix_copy;
-	sjni_pq = api;
-	feature_bits = features;
-	library = handle;
-	atomic_store(&loaded, 1);
-	return 1;
+    struct stat st;
+    struct sjni_api api;
+    sigset_t all, old;
+    char missing[1024];
+    char *path_copy = NULL, *prefix_copy = NULL;
+    char *shim_path = NULL, *shim_prefix = NULL;
+    char *discard_path = NULL, *discard_prefix = NULL;
+    void *handle = NULL, *previous = NULL;
+    uintptr_t bias = 0, witness = 0;
+    int ok = 0, features = 0, nmissing, rc, have_witness = 0;
+    int sync_failure = 0, publish = 0;
+    if ((*env)->ExceptionCheck(env))
+        goto complete;
+    if (sjni_is_loaded()) {
+        if (strcmp(path, loaded_path) == 0 && strcmp(prefix, loaded_prefix) == 0)
+            ok = 1;
+        else
+            snprintf(err, errsize, "cannot load %s: the native library %s is already loaded",
+                     path, loaded_path);
+        goto complete;
+    }
+    if (path[0] != '/') {
+        snprintf(err, errsize, "cannot load %s: the path is not absolute", path);
+        goto complete;
+    }
+    if (stat(path, &st) != 0) {
+        snprintf(err, errsize, "cannot load %s: no such file", path);
+        goto complete;
+    }
+    if (b->resident && (b->dev != (uint64_t) st.st_dev ||
+                       b->ino != (uint64_t) st.st_ino || strcmp(b->prefix, prefix) != 0)) {
+        snprintf(err, errsize,
+                 "cannot load %s: another copy is already loaded in this process from %s",
+                 path, b->path);
+        goto complete;
+    }
+    if (!sjni_broker_legacy_guard(path, &st, err, errsize))
+        goto complete;
+    path_copy = strdup(path);
+    if (path_copy == NULL)
+        goto out_of_memory;
+    prefix_copy = strdup(prefix);
+    if (prefix_copy == NULL)
+        goto out_of_memory;
+    /* Per-shim publication owns separate strings from mutable broker metadata. */
+    shim_path = strdup(path);
+    if (shim_path == NULL)
+        goto out_of_memory;
+    shim_prefix = strdup(prefix);
+    if (shim_prefix == NULL)
+        goto out_of_memory;
+    if (sigfillset(&all) != 0) {
+        snprintf(err, errsize, "cannot load %s: cannot prepare signal mask: %s",
+                 path, strerror(errno));
+        goto complete;
+    }
+    rc = pthread_sigmask(SIG_SETMASK, &all, &old);
+    if (rc != 0) {
+        snprintf(err, errsize, "cannot load %s: cannot block signals: %s", path, strerror(rc));
+        goto complete;
+    }
+    for (int i = 0; i < ndeps; i++) {
+        if (dlopen(deps[i], RTLD_NOW | RTLD_LOCAL) == NULL) {
+            snprintf(err, errsize / 2, "cannot load %s: %s", deps[i], sjni_broker_loader_error());
+            break;
+        }
+    }
+    if (err[0] == '\0') {
+        handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+        if (handle == NULL)
+            snprintf(err, errsize / 2, "cannot load %s: %s", path, sjni_broker_loader_error());
+        else {
+            if (pthread_mutex_lock(&b->mutex) != 0)
+                return SJNI_BROKER_STOP;
+            previous = b->target;
+            if (!b->resident) {
+                b->resident = 1;
+                b->dev = (uint64_t) st.st_dev;
+                b->ino = (uint64_t) st.st_ino;
+                b->path = path_copy;
+                b->prefix = prefix_copy;
+                path_copy = NULL;
+                prefix_copy = NULL;
+            }
+            b->target = handle;
+            if (sjni_broker_release(b) == SJNI_BROKER_STOP)
+                return SJNI_BROKER_STOP;
+        }
+    }
+    rc = pthread_sigmask(SIG_SETMASK, &old, NULL); /* One acquired-mask restore. */
+    if (rc != 0) {
+        size_t used = strlen(err);
+        if (used != 0)
+            snprintf(err + used, errsize - used, "; cannot restore signal mask: %s", strerror(rc));
+        else
+            snprintf(err, errsize, "cannot load %s: cannot restore signal mask: %s",
+                     path, strerror(rc));
+    }
+    if (handle == NULL)
+        goto complete;
+    have_witness = sjni_broker_target_witness(handle, &bias, &witness);
+    if (have_witness) {
+        if (pthread_mutex_lock(&b->mutex) != 0)
+            return SJNI_BROKER_STOP;
+        b->bias = bias;
+        b->witness = witness;
+        if (sjni_broker_release(b) == SJNI_BROKER_STOP)
+            return SJNI_BROKER_STOP;
+    } else if (err[0] == '\0') {
+        snprintf(err, errsize,
+                 "cannot load %s: cannot inspect loaded native objects: cannot identify target mapping",
+                 path);
+    }
+    if (err[0] != '\0')
+        goto retain;
+    nmissing = resolve(handle, prefix, &api, &features, missing, sizeof missing);
+    if (nmissing > 0) {
+        int disappeared;
+        snprintf(err, errsize, "cannot use %s: %d required symbols are missing: %s",
+                 path, nmissing, missing);
+        /* Close our obligation once, regardless of numerical handle equality. */
+        dlclose(handle);
+        handle = NULL;
+        disappeared = previous == NULL && have_witness && sjni_broker_mapping_gone(bias, witness);
+        if (pthread_mutex_lock(&b->mutex) != 0)
+            return SJNI_BROKER_STOP;
+        b->target = previous;
+        if (disappeared) {
+            discard_path = b->path;
+            discard_prefix = b->prefix;
+            b->path = NULL;
+            b->prefix = NULL;
+            b->resident = 0;
+            b->dev = b->ino = 0;
+            b->bias = b->witness = 0;
+        }
+        if (sjni_broker_release(b) == SJNI_BROKER_STOP)
+            return SJNI_BROKER_STOP;
+        goto complete;
+    }
+    if ((*env)->ExceptionCheck(env))
+        goto retain;
+    /* A prior broker obligation protects the table; release only our extra one. */
+    if (previous != NULL) {
+        dlclose(handle);
+        handle = previous;
+    }
+    if (pthread_mutex_lock(&b->mutex) != 0)
+        return SJNI_BROKER_STOP;
+    b->target = handle;
+    if (sjni_broker_release(b) == SJNI_BROKER_STOP)
+        return SJNI_BROKER_STOP;
+    publish = 1;
+    ok = 1;
+    goto complete;
+ retain:
+    if (previous != NULL) {
+        dlclose(handle);
+        if (pthread_mutex_lock(&b->mutex) != 0)
+            return SJNI_BROKER_STOP;
+        b->target = previous;
+        if (sjni_broker_release(b) == SJNI_BROKER_STOP)
+            return SJNI_BROKER_STOP;
+    }
+    /* Otherwise broker owns handle even though neither success flag was published. */
+    goto complete;
+ out_of_memory:
+    snprintf(err, errsize, "cannot load %s: out of memory", path);
+ complete:
+    if (sjni_broker_complete(b, &sync_failure) == SJNI_BROKER_STOP)
+        return SJNI_BROKER_STOP;
+    if (sync_failure != 0) {
+        ok = 0;
+        if (err[0] == '\0')
+            snprintf(err, errsize,
+                     "cannot load %s: cannot inspect loaded native objects: %s",
+                     path, strerror(sync_failure));
+    }
+    if (ok && publish) {
+        /* PqLibrary's per-class flight excludes another writer to this shim. */
+        sjni_pq = api;
+        feature_bits = features;
+        library = handle; /* Borrowed from the broker's retained successful pin. */
+        loaded_path = shim_path;
+        loaded_prefix = shim_prefix;
+        shim_path = NULL;
+        shim_prefix = NULL;
+        atomic_store_explicit(&loaded, 1, memory_order_release);
+    }
+    free(path_copy);
+    free(prefix_copy);
+    free(shim_path);
+    free(shim_prefix);
+    free(discard_path);
+    free(discard_prefix);
+    return ok;
 }
 
 JNIEXPORT jboolean JNICALL
 Java_org_stuntgres_pq_PqLibrary_load0(JNIEnv *env, jclass cls, jobjectArray jdeps,
-									  jbyteArray jpath, jbyteArray jprefix)
+                                    jbyteArray jpath, jbyteArray jprefix)
 {
-	char		err[2048] = "";
-	char	   *path = NULL;
-	char	   *prefix = NULL;
-	char	  **deps = NULL;
-	int			ndeps;
-	int			ok = 0;
-
-	(void) cls;
-	if ((*env)->ExceptionCheck(env))
-		return JNI_FALSE;
-	ndeps = (*env)->GetArrayLength(env, jdeps);
-	deps = calloc((size_t) ndeps + 1, sizeof *deps);
-	if (deps == NULL)
-	{
-		sjni_throw(env, SJNI_KIND_OUT_OF_MEMORY, "out of memory in the native shim");
-		return JNI_FALSE;
-	}
-	for (int i = 0; i < ndeps; i++)
-	{
-		jbyteArray	item = (jbyteArray) (*env)->GetObjectArrayElement(env, jdeps, i);
-
-		if (item == NULL)
-			goto done;
-		deps[i] = sjni_dup_bytes(env, item, NULL);
-		(*env)->DeleteLocalRef(env, item);
-		if (deps[i] == NULL)
-			goto done;
-	}
-	if ((path = sjni_dup_bytes(env, jpath, NULL)) == NULL)
-		goto done;
-	if ((prefix = sjni_dup_bytes(env, jprefix, NULL)) == NULL)
-		goto done;
-
-	pthread_mutex_lock(&load_lock);
-	ok = load_locked(deps, ndeps, path, prefix, err, sizeof err);
-	pthread_mutex_unlock(&load_lock);
-	if (!ok)
-		sjni_throw(env, SJNI_KIND_LOAD_FAILED, "%s", err);
-
-done:
-	for (int i = 0; i < ndeps; i++)
-		free(deps[i]);
-	free(deps);
-	free(path);
-	free(prefix);
-	return ok ? JNI_TRUE : JNI_FALSE;
+    char err[2048] = "";
+    char *path = NULL, *prefix = NULL;
+    char **deps = NULL;
+    int ndeps = 0, ok = 0;
+    struct broker *b;
+    (void) cls;
+    if ((*env)->ExceptionCheck(env))
+        return JNI_FALSE;
+    ndeps = (*env)->GetArrayLength(env, jdeps);
+    if (ndeps < 0 || (*env)->ExceptionCheck(env))
+        return JNI_FALSE;
+    deps = calloc((size_t) ndeps + 1, sizeof *deps);
+    if (deps == NULL) {
+        sjni_throw(env, SJNI_KIND_OUT_OF_MEMORY, "out of memory in the native shim");
+        return JNI_FALSE;
+    }
+    for (int i = 0; i < ndeps; i++) {
+        jbyteArray item = (jbyteArray) (*env)->GetObjectArrayElement(env, jdeps, i);
+        if (item == NULL)
+            goto done;
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->DeleteLocalRef(env, item);
+            goto done;
+        }
+        deps[i] = sjni_dup_bytes(env, item, NULL);
+        (*env)->DeleteLocalRef(env, item);
+        if (deps[i] == NULL || (*env)->ExceptionCheck(env))
+            goto done;
+    }
+    path = sjni_dup_bytes(env, jpath, NULL);
+    if (path == NULL || (*env)->ExceptionCheck(env))
+        goto done;
+    prefix = sjni_dup_bytes(env, jprefix, NULL);
+    if (prefix == NULL || (*env)->ExceptionCheck(env))
+        goto done;
+    b = sjni_broker_discover(path, err, sizeof err);
+    if (b != NULL) {
+        int reservation = sjni_broker_reserve(b, path, err, sizeof err);
+        if (reservation == SJNI_BROKER_STOP)
+            return JNI_FALSE;
+        if (reservation == SJNI_BROKER_OK)
+            ok = load_flight(env, b, deps, ndeps, path, prefix, err, sizeof err);
+        if (ok == SJNI_BROKER_STOP)
+            return JNI_FALSE;
+    }
+    if (!ok && err[0] != '\0')
+        sjni_throw(env, SJNI_KIND_LOAD_FAILED, "%s", err);
+ done:
+    for (int i = 0; i < ndeps; i++)
+        free(deps[i]);
+    free(deps);
+    free(path);
+    free(prefix);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL
 Java_org_stuntgres_pq_PqLibrary_features0(JNIEnv *env, jclass cls)
 {
-	(void) cls;
-	if (!sjni_require_loaded(env))
-		return -1;
-	return feature_bits;
+    (void) cls;
+    if (!sjni_require_loaded(env))
+        return -1;
+    return feature_bits;
 }
 
 JNIEXPORT jint JNICALL
 Java_org_stuntgres_pq_PqLibrary_libVersion0(JNIEnv *env, jclass cls)
 {
-	(void) cls;
-	if (!sjni_require_loaded(env))
-		return -1;
-	return sjni_pq.libVersion();
+    (void) cls;
+    if (!sjni_require_loaded(env))
+        return -1;
+    return sjni_pq.libVersion();
 }
 
 JNIEXPORT jint JNICALL
 JNI_OnLoad(JavaVM *vm, void *reserved)
 {
-	(void) vm;
-	(void) reserved;
-	return JNI_VERSION_1_8;
+    (void) vm;
+    (void) reserved;
+    return JNI_VERSION_1_8;
 }
 ```
-
-Measured behavior of this design **(experiment 2, both JDKs, under `-Xcheck:jni`)**:
+Original experiment2 observations, retained as historical provenance (both JDKs, `-Xcheck:jni`); these do not certify the new coordinator, concurrency, renamed-copy or retained-failure-residency contract:
 
 | Case | Observation |
 |---|---|
@@ -1423,8 +2168,8 @@ loader a private copy of the shim file (8.2). Each copy has its own function tab
 calls `dlopen` for the same target path; the dynamic linker returns the object that is
 already mapped, so the target library exists once **(measured: two class loaders, both
 loaded, `/proc/self/maps` shows one `libpq.so.5.18` and two shims)**. A second class
-loader that asks for a different file of the same name is refused by step 5
-**(measured)**. Two copies of a Go library in one JVM did not crash in a 20 s run
+loader asking for a different file of the same name was refused by the original
+algorithm's sequential basename step5 **(measured)**. Two copies of a Go library in one JVM did not crash in a20s run
 **(measured)**; the check exists because docs/LIBSPQ.md section 7 rule 2 demands one
 copy: a second copy would have its own clusters.
 
@@ -3957,33 +4702,35 @@ not documented outside this file. Native mode of the harness uses them too (10.8
 
 ### 8.2 `ensureLoaded()`
 
-1. If `PqLibrary.isLoaded()`, return. Otherwise take the loader's lock and check again.
-   A call after a successful load never looks at the properties again.
-2. `platform()`: `os.name` must start with `linux` (case-insensitive) and `os.arch`
-   must be `amd64` or `x86_64` (→ `x86_64`) or `aarch64` or `arm64` (→ `aarch64`);
-   otherwise raise UNSUPPORTED_PLATFORM `stuntgres supports Linux with glibc on x86_64
-   and aarch64 only; this JVM runs on <os.name> <os.arch>`. Then read
-   `/proc/self/maps`: a mapped file whose name starts with `ld-musl-` or `libc.musl-`
-   means the JVM runs on musl: UNSUPPORTED_PLATFORM `... only; this JVM runs on musl
-   libc`. An unreadable map counts as glibc.
-3. Choose the files:
-   - test seam set: the shim is that path; the libraries are the list (empty: LOAD_FAILED
-     `... stuntgres.test.native.library is not set`); the prefix is the property or `SPQ`;
-   - else `stuntgres.native.dir` set: it must be absolute (LOAD_FAILED `...
-     stuntgres.native.dir=<dir>: the path is not absolute`) and hold both files
-     (LOAD_FAILED `... stuntgres.native.dir=<dir>: <file name> not found`);
-   - else `NativeExtractor.extract(arch)` (8.3) returns the directory that holds both.
-4. Load the shim once per class loader: `System.load(shim)`. On `UnsatisfiedLinkError`
-   whose message contains `already loaded in another classloader`: copy the shim to a
-   new temporary file (`Files.createTempFile("stuntgres-jni-", ".so")`), `System.load`
-   the copy, delete the copy (the mapping survives). Any other link error, or a failure
-   of the copy: LOAD_FAILED `cannot load the stuntgres native libraries: <reason>`.
-5. `PqLibrary.load(dependencies, library, prefix)` (9.4). Its `PqException` passes
-   through with the texts of 4.2.
+1. If `PqLibrary.isLoaded()`, return without consulting properties. Otherwise reserve
+   this class's flight under its own short metadata monitor. Predicate-loop waiting
+   releases that monitor; remember interruptions and restore status outside monitors
+   on every exit. Same-thread reentry refuses outside the monitor without clearing
+   the outer reservation. This defensive refusal does not support constructor,
+   audit or IFUNC admission reentry.
+2. Outside every binding-owned monitor, recheck `PqLibrary.isLoaded()`, then run
+   `platform()`: Linux (case-insensitive prefix), amd64/x86_64 or aarch64/arm64 only;
+   reject a mapped ld-musl-/libc.musl- file. Unreadable maps count as glibc. Preserve
+   the exact UNSUPPORTED_PLATFORM texts in the complete file below.
+3. Choose files outside the monitor, retaining the 8.1 property precedence and
+   exact diagnostics: private test seam, otherwise absolute complete native.dir,
+   otherwise the unchanged NativeExtractor stub (11.2; extraction belongs to 03B).
+4. If the shim has not been loaded, run `loadShim(shim)` unlocked. Its two
+   `System.load` sites remain the only production loading route: first the selected
+   file, then only on the existing another-classloader diagnostic a temporary copy.
+   Commit `shimLoaded` in a short metadata section immediately after success,
+   independently of the target outcome. Never forget a successfully loaded shim.
+5. Call `PqLibrary.load(dependencies, library, prefix)` unlocked. Its existing
+   throwable passes through unchanged. Finally release only this invocation's
+   reservation and notify waiters under the monitor; restore any remembered
+   interruption after leaving it, including return and failure paths.
 
 Every LOAD_FAILED text raised by the loader itself starts with `cannot load the
-stuntgres native libraries: `. A failed attempt leaves nothing latched: the next call
-tries again with the properties as they are then **(measured)**.
+stuntgres native libraries: `. A failed target attempt permits another call using
+current properties, but a previously successful shim load stays remembered. No
+loading occurs during class initialization. Logical flights serialize work; no
+binding-owned physical monitor spans platform/property/file/extraction work,
+System.load, target loading, checked observations or exception construction.
 
 The complete file `NativeLoader.java` (PQ-03A):
 
@@ -4027,6 +4774,7 @@ public final class NativeLoader {
 
     private static final Object LOCK = new Object();
     private static boolean shimLoaded;
+    private static Thread flightOwner;
 
     private NativeLoader() {
     }
@@ -4040,7 +4788,31 @@ public final class NativeLoader {
         if (PqLibrary.isLoaded()) {
             return;
         }
-        synchronized (LOCK) {
+        Thread current = Thread.currentThread();
+        boolean interrupted = false;
+        boolean ownsFlight = false;
+        boolean reentry = false;
+        try {
+            synchronized (LOCK) {
+                while (flightOwner != null) {
+                    if (flightOwner == current) {
+                        reentry = true;
+                        break;
+                    }
+                    try {
+                        LOCK.wait();
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+                if (!reentry) {
+                    flightOwner = current;
+                    ownsFlight = true;
+                }
+            }
+            if (reentry) {
+                throw failed("recursive native library loading");
+            }
             if (PqLibrary.isLoaded()) {
                 return;
             }
@@ -4079,10 +4851,22 @@ public final class NativeLoader {
             }
             if (!shimLoaded) {
                 loadShim(shim);
-                shimLoaded = true;
+                synchronized (LOCK) {
+                    shimLoaded = true;
+                }
             }
             int last = libraries.size() - 1;
             PqLibrary.load(libraries.subList(0, last), libraries.get(last), prefix);
+        } finally {
+            if (ownsFlight) {
+                synchronized (LOCK) {
+                    flightOwner = null;
+                    LOCK.notifyAll();
+                }
+            }
+            if (interrupted) {
+                current.interrupt();
+            }
         }
     }
 
@@ -5077,7 +5861,7 @@ public final class PqNotification {
 
 | Member | Behavior |
 |---|---|
-| `static void load(List<String> dependencies, String libraryPath, String symbolPrefix) throws PqException` (package-private) | Under the class's lock: encode the paths, call `load0`; on the first success read `features0()` and `libVersion0()` once and remember path and prefix. Called by `NativeLoader` after `System.load` of the shim. |
+| `static void load(List<String> dependencies, String libraryPath, String symbolPrefix) throws PqException` (package-private) | Reserve a per-class logical flight using the canonical short metadata monitor; encode paths and call `load0` unlocked; on first success read checked `features0()` and `libVersion0()` once unlocked, then commit fields with volatile loaded last. Called by `NativeLoader` after `System.load` of the shim. |
 | `public static boolean isLoaded()` | True after a successful `load`. |
 | `public static boolean hasFeature(int feature)` | Bit `feature` of the feature mask; false when nothing is loaded. |
 | `public static int libVersion()` | What the library's `libVersion` returned (180006 for libpq 18.6 and for libspq); 0 when nothing is loaded. For diagnostics only. |
@@ -5094,6 +5878,17 @@ before publishing any fields; valid zero features/version is retained. A failed 
 load leaves all publication fields absent and permits retry; a failed different-load
 attempt preserves an already-loaded state. NativeLoader.shimLoaded can remain true.
 
+The private LOCK is the canonical literal
+`org.stuntgres.pq.PqLibrary/process-target-load`, shared across supported classloaders;
+flightOwner is per-class, not process state. No encoding/list access, diagnostic
+construction, JNI or getter occurs inside its short sections. The reservation spans
+unlocked work and both first-success checked observations. Same-thread refusal is
+constructed unlocked and does not release the outer owner's flight. Waiting releases
+the monitor; remembered interruption is restored outside it on every exit. Finally
+clears/notifies on all owner exits, without catching/remapping any throwable. A
+rejected later attempt preserves all previously published fields. The native broker,
+not this Java monitor, serializes cooperative process admission (4.2).
+
 ```java
 package org.stuntgres.pq;
 
@@ -5105,7 +5900,8 @@ import java.util.List;
  * is loaded per process, by {@link NativeLoader}; this class answers questions about it.
  */
 public final class PqLibrary {
-    private static final Object LOCK = new Object();
+    private static final Object LOCK = "org.stuntgres.pq.PqLibrary/process-target-load";
+    private static Thread flightOwner;
     private static volatile boolean loaded;
     private static int features;
     private static int libVersion;
@@ -5126,7 +5922,34 @@ public final class PqLibrary {
      */
     static void load(List<String> dependencies, String libraryPath, String symbolPrefix)
             throws PqException {
-        synchronized (LOCK) {
+        Thread current = Thread.currentThread();
+        boolean interrupted = false;
+        boolean ownsFlight = false;
+        boolean reentry = false;
+        boolean publish = false;
+        try {
+            synchronized (LOCK) {
+                while (flightOwner != null) {
+                    if (flightOwner == current) {
+                        reentry = true;
+                        break;
+                    }
+                    try {
+                        LOCK.wait();
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+                if (!reentry) {
+                    flightOwner = current;
+                    ownsFlight = true;
+                    publish = !loaded;
+                }
+            }
+            if (reentry) {
+                throw new PqException(PqException.LOAD_FAILED,
+                    "cannot load " + libraryPath + ": recursive target library loading");
+            }
             byte[][] deps = new byte[dependencies.size()][];
             for (int i = 0; i < deps.length; i++) {
                 deps[i] = PqText.cstring(dependencies.get(i), "a library path");
@@ -5135,14 +5958,26 @@ public final class PqLibrary {
                     symbolPrefix.getBytes(StandardCharsets.US_ASCII))) {
                 throw nativeFailure();
             }
-            if (!loaded) {
+            if (publish) {
                 int loadedFeatures = checkedNonnegative(features0());
                 int loadedVersion = checkedNonnegative(libVersion0());
-                features = loadedFeatures;
-                libVersion = loadedVersion;
-                path = libraryPath;
-                prefix = symbolPrefix;
-                loaded = true;
+                synchronized (LOCK) {
+                    features = loadedFeatures;
+                    libVersion = loadedVersion;
+                    path = libraryPath;
+                    prefix = symbolPrefix;
+                    loaded = true;
+                }
+            }
+        } finally {
+            if (ownsFlight) {
+                synchronized (LOCK) {
+                    flightOwner = null;
+                    LOCK.notifyAll();
+                }
+            }
+            if (interrupted) {
+                current.interrupt();
             }
         }
     }
@@ -8047,6 +8882,13 @@ has no real target library. Their tests therefore run small main classes in chil
 
 No test calls a database function of a stand-in.
 
+The generic weak bodies are `void *(void)` and are resolution-only, including
+libVersion: never call them through the typed table.03A's loader/publication tests
+instead prepare fresh owned temporary targets by separately compiling the unchanged
+generic source with only its SPQlibVersion token renamed, then linking a separately
+compiled correctly typed int(void) companion (11.3). No shared fixture/builder is
+changed; intentionally missing-version/required/optional symbols remain missing.
+
 `src/test/c/fakepq.c`:
 
 ```c
@@ -8222,8 +9064,9 @@ completed owner statuses, original plans/summaries and measured provenance stay 
 | `PQ-02A-HEADER` | `sjni.h`, `sjni_check.c`; the shim builds | PQ-01A, PQ-01B | 385 + 0 |
 | `PQ-00-JNI-ERROR-CONTRACT` | Corrected design/header failure prerequisite only; no native-family implementation | PQ-02A | bounded repair |
 | `PQ-02B-UTIL` | `sjni_util.c`, stand-in library sources and their build script | PQ-02A, PQ-00-JNI-ERROR-CONTRACT | 210 + 0 |
-| `PQ-02C-LOAD` | `sjni_load.c`, `PqLibrary` | PQ-02B, PQ-00-JNI-ERROR-CONTRACT | 390 + 0 |
-| `PQ-03A-LOADER` | `NativeLoader` (platform, test seam, directory property), stub `NativeExtractor` | PQ-02C, PQ-00-JNI-ERROR-CONTRACT | 240 + 150 |
+| `PQ-00-TARGET-LOAD-CONTRACT` | Owning design/checker coordination contract and complete future-owner templates only; no production02C/03A implementation | DESIGN-NATIVE, PQ-00-JNI-ERROR-CONTRACT, PQ-02B-UTIL | bounded foundation; exact future-owner caps1114/1450 |
+| `PQ-02C-LOAD` | `sjni_load.c`, private broker C/header, `PqLibrary` | PQ-02B, PQ-00-JNI-ERROR-CONTRACT, PQ-00-TARGET-LOAD-CONTRACT | complete payload1114; cap1114 |
+| `PQ-03A-LOADER` | `NativeLoader`, future extraction stub, existing probe/tests and two readable C test resources | PQ-02C, PQ-00-JNI-ERROR-CONTRACT | complete payload1447; cap1450 |
 | `PQ-03B-EXTRACT` | `NativeExtractor`: extraction from the class path | PQ-03A | 205 + 110 |
 | `TEST-01A-SUPPORT` | `DatabaseTest`, `ReferenceToo`, `NativeOnly`, `DatabaseExtension`, `Backend`, `Props`, `TestDatabase` | PQ-01B | 345 + 70 |
 | `TEST-01G-GATES` | `Modes`, `RequiresFeature`, `GateCondition`, tag audit | PQ-03A, TEST-01A | 90 + 95 |
@@ -8726,8 +9569,9 @@ members of the function table, all weak);
 
 #### JDBC-PQ-02C-LOAD
 
-Files: `src/main/c/sjni_load.c`, `src/main/java/org/stuntgres/pq/PqLibrary.java`.
-Design sections: 4.2, 9.4, 5.1 rows 1 to 3.
+Files: `src/main/c/sjni_load.c`, `src/main/c/sjni_load_broker.c`,
+`src/main/c/sjni_load_broker.h`, `src/main/java/org/stuntgres/pq/PqLibrary.java`.
+Design sections:4.2,9.4,5.1 rows1–3. The private header is not sjni.h/public ABI.
 
 Failure-contract step: implement boolean load0 and the exact 9.4 observers in
 PqLibrary.java. Return false on any helper/native-load failure, publish path/prefix
@@ -8737,74 +9581,63 @@ PQ-03A's existing NativeLoaderTest/LoaderProbe first exercise load/observer fail
 through the authorized loader and concrete fault-agent support below: first failure
 leaves publication absent (or prior loaded state intact), then retry succeeds;
 provisional allocation cleanup and accessor failure cannot latch a partial success.
-PQ-02C adds no own JUnit file. Preserve three JNI exports plus JNI_OnLoad, ldd inventory
-and whole unit pass.
+PQ-02C adds no own JUnit file. Preserve three JNI exports plus JNI_OnLoad and the one
+ordinary private broker getter, unchanged ldd inventory and whole unit pass.
 
-Step. Write both files as in 4.2 and 9.4.
+Step. Write all four complete owner payloads as in4.2/9.4. Aggregate1114 includes
+the private header; every production file remains<=500. Consume the reviewed
+JDBC-PQ-00-TARGET-LOAD-CONTRACT prerequisite, not the superseded whole-lock blocks.
 
 No JUnit test of its own: only `NativeLoader` may call `System.load` (rule R9), so the
 load is first exercised by the tests of PQ-03A, which is the next part. Checks: `make
 shim` exits 0 and `check_jni.sh` passes; `nm -D --defined-only
 target/native/libstuntgres_jni.so | awk '{print $3}'` prints exactly
-`Java_org_stuntgres_pq_PqLibrary_features0`, `..._libVersion0`, `..._load0` and
-`JNI_OnLoad`; `ldd target/native/libstuntgres_jni.so` lists only `linux-vdso`, `libc.so.6`
-and the dynamic linker; `make check MODE=unit` still passes.
+`Java_org_stuntgres_pq_PqLibrary_features0`, `..._libVersion0`, `..._load0`,
+`JNI_OnLoad` and `stuntgres_jni_load_broker_v1`; the getter is one ordinary GLOBAL
+DEFAULT FUNC, not weak/data/UNIQUE/IFUNC. `ldd target/native/libstuntgres_jni.so`
+lists only `linux-vdso`, `libc.so.6` and the dynamic linker;
+`make check MODE=unit` still passes.
 
 #### JDBC-PQ-03A-LOADER
 
 Files: `src/main/java/org/stuntgres/pq/NativeLoader.java`,
-`src/main/java/org/stuntgres/pq/NativeExtractor.java` (the stub of 11.2),
+`src/main/java/org/stuntgres/pq/NativeExtractor.java` (the original future stub of11.2),
 `src/test/java/org/stuntgres/pq/LoaderProbe.java`,
-`src/test/java/org/stuntgres/pq/NativeLoaderTest.java`. Design sections: 8.1, 8.2, 4.2
-(measured behavior), 10.9.
+`src/test/java/org/stuntgres/pq/NativeLoaderTest.java`,
+`src/test/resources/org/stuntgres/pq/loader-fault-agent.c`,
+`src/test/resources/org/stuntgres/pq/loader-version-fixture.c`.
+Design sections8.1/8.2/4.2/10.9 and the exact contracts below. No additional source,
+shared generator, UTIL/header/build/harness/ChildJvm edit or prerequisite is added.
 
-Failure-contract step: consume corrected PqLibrary.load without adding a production
-loading route. Extend the existing NativeLoaderTest/LoaderProbe with helper/observer
-and load-failure child scenarios using the support below: failed target load has
-isLoaded false and null path/prefix, then a valid load in the same child succeeds;
-shimLoaded may remain true. This is also the first permanent exercise of UTIL's
-helper mechanisms and PQ-02C's load/observer mechanisms, not an out-of-scope test-file
-obligation on either owner. Retain all ten original cases, output/property/platform
-gates and NativeLoader-only System.load; NativeExtractor's stub is unchanged.
+The complete future owner payload measures1447 physical code/test/resource lines:
+NativeLoader216 + extraction stub22 + LoaderProbe595 + NativeLoaderTest200 +
+agent C405 + typed fixture C9. Aggregate cap1450 includes the approved44-line
+permanent actual-wait regression; production files<=500 and
+individual tests/probes<=750 remain binding. Readable C resources count as source,
+not generated data or encoded Java text. No assertion or scenario is dropped to fit.
 
-**Concrete permanent fault-test support (owned only here).** In the already-listed
-LoaderProbe.java, embed the independently exercised JVMTI fault engine as a Java 17
-text-block constant and add the bounded compiler/child-launch support below. The
-prototype is the normative fault-engine reference, **not a byte-identical permanent
-adapter**: its libcandidate.so filter and NativeFailureProof controls are disposable.
-Only these test-only adaptations are authorized:
+Step: consume the complete corrected NativeLoader/PqLibrary and broker protocol.
+Use short per-class reserve/work/publication/finally sections, preserve interruption
+outside monitors, keep shimLoaded independently after target failure, and retain all
+original properties/platform/literals/ten functional tests. Failure leaves first Java
+publication wholly absent or preserves previous publication; same-child recovery,
+valid zero, silent native false/-1 and exact pending Throwable identity remain required.
+The original future NativeExtractor22 is an intentional03A extraction stub/interface
+until03B, not an already-existing complete executable owner or proof of extraction.
+This foundation compiles/reviews its source as such; it does NOT execute an invented
+stub as working extraction runtime. Provided-target observations are prototype-only;
+no-resource/extraction runtime requiring unavailable actual owners is a real dependency,
+not a mockable pass. Retain those future-owner cases and their literal expectations.
 
-- Bind the existing arming/disarming logic to LoaderProbe.armFault/disarmFault with
-  the signatures below, registered by ClassPrepare on that exact class. Do not
-  retain NativeFailureProof control exports or a test System.load requirement.
-- Replace the prototype-only library filter with the actual libstuntgres_jni.so
-  identity and the supplied declaring class/native method. targetClass is the
-  slash-separated binary name; targetMethod is the exact native method name.
-  Resolve/filter with JVMTI method metadata only before a pending exception; never
-  consume a fault on a different target or inspect unsafe JNI while pending.
-- Map operation/occurrence to the prototype's one-shot primary slot; a nonempty
-  reportingOperation is its first-occurrence NULL/error reporting slot. A supplied
-  original Throwable selects pending injection; `operation:after` selects the
-  existing after-forwarding mode and requires that Throwable. NULL-only injection
-  is restricted to applicable reference/error-return operations, never a fabricated
-  successful scalar/void result. Preserve EntryPending and real saved forwarding.
-- Keep VMInit installation and bounded owner/reference cleanup. disarmFault
-  restores the original table and releases the supplied Throwable; a later armFault
-  reinstalls the saved forwarding table for its next interval. Immutable saved
-  pointers remain valid for in-flight hooks; free JVMTI copies once after use.
-- Escape the adapted C source for the Java text block without changing emitted C
-  bytes. No other fault-engine, payload, production API or success oracle changes.
+The agent is the byte-identical405-line emitted C from the retained full prototype,
+now stored as `loader-fault-agent.c` (SHA256
+61ca45c1714da009bc2a60e3d0c52d606911d5c3dce4d002e0b4c2a867501b87).
+LoaderProbe resolves its same-package resource with getResourceAsStream and copies
+exact bytes to fresh owned compiler storage; missing resource fails, no fallback.
+Standard unfiltered Maven test-resource copying is sufficient. No source string,
+base64, generated encoding, fifth Java helper or permanent alternate runner exists.
 
-The 03A fault tests must exercise ClassPrepare registration, correct-target versus
-wrong-target eligibility, repeated arm/disarm/restoration and the existing exact
-failure/recovery outcomes on both JDKs. These adapter paths are future 03A work,
-not paths claimed executed by this repair's disposable proof. Record the bounded
-adapter diff from its preserved source transcript. No new C/Java source path,
-shared harness part, Makefile/POM/build-script change, production hook, public driver
-API, dynamic attach or per-family duplicate is allowed; original size limits remain.
-
-The package-private support members nested in the existing LoaderProbe type have
-exactly this contract (signatures, not a replacement complete-file template):
+Preserve these nested LoaderProbe support interfaces:
 
 ```java
 record FailureOutcome(int exitCode, String output) { }
@@ -8820,58 +9653,68 @@ static native void armFault(String targetClass, String targetMethod,
 static native void disarmFault();
 ```
 
-Only fault tests invoke runWithFaultAgent. Its concrete algorithm:
+Only fault tests invoke the agent launcher. It copies resource bytes, compiles with
+CC-or-cc/current java.home includes, C11/GNU/O2/g/Wall/Wextra/Werror/fPIC/shared and
+120-second compiler deadline; child is current JDK/classpath/properties, -Xcheck:jni,
+-agentpath and60-second completion bound. Capture output through files, propagate
+actual failures/interruption, terminate/reap only owned processes, and delete owned
+source/object/library/output artifacts on every exit, preserving primary failure.
+Ordinary probes use unchanged ChildJvm and neither build nor load an agent.
 
-1. Create a fresh temporary directory; write the embedded C source there. Compile
-   with CC or cc and the current java.home include and include/linux directories,
-   using `-std=c11 -D_GNU_SOURCE -O2 -g -Wall -Wextra -Werror -fPIC -shared`.
-   Apply a bounded compiler deadline; propagate compiler failure, never run a fake
-   fallback. The generated agent is temporary test output, not a source deliverable.
-2. Start the requested probe main with the same current JDK, classpath, property
-   encoding, captured-output and 60-second completion/interrupt-handling pattern as
-   existing ChildJvm, adding `-Xcheck:jni` and `-agentpath:<temporary-agent>`.
-   ChildJvm has no JVM-options parameter: do not edit its completed owner or abuse a
-   property/classpath argument to inject an option. This narrow launcher is needed
-   only for the agent option; ordinary probes keep using ChildJvm unchanged.
-3. Redirect compiler/child output to temporary files to avoid pipe deadlocks; capture
-   the actual exit code/output in FailureOutcome. Propagate failure/interrupt, force
-   cleanup when necessary, and wait for the owned process to exit. Finally delete
-   all source/object/library/output temporary artifacts, on every path. These
-   processes start only under existing `make -C bindings/jdbc check MODE=... TEST=...`;
-   no second user-facing runner command is introduced.
+The permanent ordinary loader-flight scenario has dedicated owner AND waiter
+`ensureLoaded` calls. Its coordinator holds the existing target monitor until
+ThreadMXBean observes the owner blocked entering PqLibrary.load, the loader's
+flightOwner equals that owner, and the interrupted waiter actually waits on the
+loader monitor. Require the matching monitor class/identity, Object.wait/wait0
+and NativeLoader.ensureLoaded frames, and consumed interruption before release.
+Observe under that real monitor; no started-only or Thread.State-only oracle.
+The separate PqLibrary success/error flights retain their slow encoding rendezvous,
+real target-monitor wait acknowledgement and distinct same-target success versus
+different-target PqException outcomes. One nested loader wait proves neither domain
+for the other. All retain final interruption, publication and flight-cleanup checks.
+These scenarios use ordinary ChildJvm without an agent or production inspection hook.
 
-Agent_OnLoad obtains JVMTI and registers VMInit/ClassPrepare callbacks; it does not
-call Get/SetJNIFunctionTable in the OnLoad phase. VMInit installs the real forwarding
-table in the live phase, where those functions are permitted. ClassPrepare
-registers only armFault/disarmFault on the exact org/stuntgres/pq/LoaderProbe class:
-no production native declaration or System.load is needed for test control. Select
-the exact declaring class/native method, operation and occurrence, not arbitrary VM
-startup calls. NULL-only fault modes verify no pending exception through the saved
-real ExceptionCheck; pending modes preserve the supplied original Throwable identity.
-Forward unselected calls using the real JNIEnv, handle variadic NewObject correctly,
-and check no unsafe JNI follows pending failure. disarm/agent cleanup releases the
-proof-owned original Throwable reference. The first arm publishes one immutable
-control-thread identity; other threads check it before reading owner-only fault
-state. Keep saved function pointers in immutable storage so restoring the table
-cannot invalidate in-flight hooks; free JVMTI-allocated table copies exactly once
-after use. Completion restores the table. Test authority is isolated to this child
-JVM, not a production error channel. No self-attach, Attach
-API dependency/module, custom bootstrap loader, shared-JVM mutation or environment
-variable injection is authorized. Candidate allocation/library-release instrumentation
-must observe real ownership, not substitute preselected success/failure outcomes.
+Agent_OnLoad registers VMInit/ClassPrepare only; JNI-table installation is live-phase
+VMInit, not OnLoad. ClassPrepare registers only actual LoaderProbe controls. Filter
+actual shim map and exact declaring class/native method before pending injection;
+never use filename-substring/inherited-getter confusion or unsafe metadata while
+pending. Preserve operation/occurrence, reportingOperation first occurrence,
+EntryPending, supplied original Throwable, :after, safe variadic forwarding,
+immutable saved pointers and one-shot/unsafe-pending assertions. Disarm restores the
+original table and releases original global ownership; later arm reinstalls it.
+Prove correct/wrong-target eligibility, ClassPrepare registration and repeated
+arm/disarm/restoration/rearm on JDK17/21. No shared/user/JDT mutation or attach.
+Historical helper-ledger scratch entries are not permanent03A symbols; actual UTIL
+helper instrumentation witnesses stay separately compiled and honestly scoped.
 
-Later families use the common nested-probe contract above; only the specified
-failure-test additions inside existing named tests/probes are new. Family(b) still
-freezes the exact supplied production blocks. Preserve R8/size discipline: the
-original 03A estimate is 240+150=390 lines, so total code/tests including embedded C,
-support and fault assertions must stay within its existing twice-estimate bound,
-780 lines. Do not compress opaque source or quietly waive the bound; a measured
-inability to fit is an R8 stop/report requiring owner approval, not permission for a
-new infrastructure file/part. All original functional tests/literals stay intact;
-ordinary LoaderProbe operations neither build nor load an agent, preserving their
-exact original output.
+Typed temporary targets use unchanged canonical fakepq.c/sjni.h symbol lists, NOT
+its generic function bodies. Compile the generic TU SEPARATELY with ONLY
+`-DSPQlibVersion=SPQresolutionOnlyLibVersion`; compile the int(void) companion TU
+without that macro, then link actual objects. The unused renamed weak version is
+resolution-only; no incompatible external declarations of SPQlibVersion remain.
+The companion can be omitted for an intentionally missing-version case. Preserve
+required/optional/broken omissions, source/type/symbol provenance and exact literals.
+Direct typed call AND typed dynamic lookup must independently observe expected
+version, with actual nm/readelf definition selection. These harmless targets prove
+loader protocol, not database/backend behavior. Real callable libpq remains pinned
+18.6 (180006/features31) for its independent positive witness.
 
-Step. Write `NativeLoader.java` as in 8.2 and the stub as in 11.2.
+NativeLoaderTest owns fixture preparation/cleanup around the whole class: fresh
+full/noopt/broken/other directories, CC/current java.home includes, captured output,
+120s per compiler, actual separate generic/typed objects, full-only actual shim copy,
+noopt deliberately lacking shim, distinct other inode. No classpath META-INF/native
+files are created; no-resource expectations stay intact. Failure propagates without
+skip and deletes only its owned root after children exit. Ordinary probes remain
+no-agent. Never mutate UTIL's permanent stand-in sources or shared builder outputs.
+
+All source/hash/argv/results and bounded instrumentation must be retained before
+removing own runnable scratch. Original whole-unit/mode checks and JNI-error-domain
+requirements remain. The process protocol requires independent actual provider/CAS/
+removal/refcount/provenance/full-suffix/condition/unlocked-constructor/identity/
+residency/failure/publication/interruption evidence described in4.2; source wiring,
+Java Thread.State or a model/echo is not runtime proof. Arbitrary unknown physical
+unlock ownership is outside managed recovery, as defined in4.2, never a liveness pass.
+No x86-64 result certifies AArch64 runtime. Finalcheck waiver is not a pass.
 
 `LoaderProbe` (public final class with `main`): for each argument in order: an argument
 that contains `=` sets that system property; `maps` prints `mapped shims=<a>
@@ -8882,7 +9725,7 @@ characters 0 or 1, feature 0 first> file=<file name of PqLibrary.path()>`, or, o
 `PqException`, `failed kind=<kind> message=<message>`.
 
 Tests to write first (`NativeLoaderTest`, `@UnitTest`). `N` is
-`<stuntgres.test.builddir>/test-native`; `run(properties, classPath, steps...)` calls
+the fresh owned temporary typed-fixture root prepared by LoaderProbe; `run(properties, classPath, steps...)` calls
 `ChildJvm.run(LoaderProbe.class, ...)`, asserts exit code 0 and returns the output;
 `ALL` is `loaded prefix=SPQ features=1111111111 file=libspq.so\n`.
 - `nothingIsMappedBeforeTheFirstLoad`: property `stuntgres.native.dir` = `N/full`, steps
@@ -8920,6 +9763,1238 @@ Tests to write first (`NativeLoaderTest`, `@UnitTest`). `N` is
   with `.../libc.so.6` and `/home/musl/libjvm.so` gives false; a missing file gives
   false.
 
+
+The complete test/probe/resource payloads below are future-owner contracts, not
+currently available production03A or an extraction-runtime implementation.
+
+Complete future03A `LoaderProbe.java`:
+
+```java
+package org.stuntgres.pq;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.management.ManagementFactory;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.AbstractList;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** Child-only ordinary loader observations and native-contract assertions. */
+public final class LoaderProbe {
+    private static final String RESIDUAL = "the native shim failed without an exception";
+    private static final String TARGET = "org/stuntgres/pq/PqLibrary";
+
+    private LoaderProbe() {
+    }
+
+    record FailureOutcome(int exitCode, String output) { }
+
+    static native void armFault(String targetClass, String targetMethod,
+        String operation, int occurrence, Throwable original, String reportingOperation);
+
+    static native void disarmFault();
+
+    public static void main(String[] arguments) throws Exception {
+        for (String argument : arguments) {
+            int equals = argument.indexOf('=');
+            if (equals >= 0) {
+                System.setProperty(argument.substring(0, equals), argument.substring(equals + 1));
+            } else if (argument.equals("maps")) {
+                int shims = 0;
+                int targets = 0;
+                for (String line : Files.readAllLines(Path.of("/proc/self/maps"))) {
+                    if (line.contains(" r-xp ")) {
+                        if (line.contains("libstuntgres_jni")) shims++;
+                        if (line.endsWith("/libspq.so")) targets++;
+                    }
+                }
+                System.out.println("mapped shims=" + shims + " targets=" + targets);
+            } else if (argument.equals("load")) {
+                try {
+                    NativeLoader.ensureLoaded();
+                    StringBuilder bits = new StringBuilder();
+                    for (int i = 0; i < 10; i++) {
+                        bits.append(PqLibrary.hasFeature(i) ? '1' : '0');
+                    }
+                    System.out.println("loaded prefix=" + PqLibrary.prefix() + " features="
+                        + bits + " file=" + Path.of(PqLibrary.path()).getFileName());
+                } catch (PqException e) {
+                    System.out.println("failed kind=" + e.kind() + " message=" + e.getMessage());
+                }
+            } else if (argument.startsWith("protocol:")) {
+                String scenario = argument.substring("protocol:".length());
+                protocol(scenario);
+                System.out.println("protocol " + scenario + " ok");
+            } else {
+                throw new IllegalArgumentException("unknown loader step: " + argument);
+            }
+        }
+    }
+
+    static FailureOutcome runWithFaultAgent(Class<?> mainClass,
+            Map<String, String> properties, String... arguments) throws IOException {
+        Path directory = Files.createTempDirectory("stuntgres-fault-agent-");
+        Throwable failure = null;
+        try {
+            Path source = directory.resolve("fault-agent.c");
+            Path agent = directory.resolve("fault-agent.so");
+            copyResource("loader-fault-agent.c", source);
+            Path home = Path.of(System.getProperty("java.home"));
+            String cc = System.getenv("CC");
+            if (cc == null || cc.isEmpty()) cc = "cc";
+            List<String> compiler = List.of(cc, "-std=c11", "-D_GNU_SOURCE", "-O2", "-g",
+                "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared",
+                "-I" + home.resolve("include"), "-I" + home.resolve("include/linux"),
+                source.toString(), "-o", agent.toString(), "-ldl", "-lpthread");
+            FailureOutcome compiled = execute(compiler, directory.resolve("compiler.out"), 120);
+            if (compiled.exitCode() != 0) {
+                throw new IOException("fault-agent compiler exited " + compiled.exitCode()
+                    + ":\n" + compiled.output());
+            }
+            List<String> command = new ArrayList<>();
+            command.add(home.resolve("bin/java").toString());
+            command.add("--enable-native-access=ALL-UNNAMED");
+            command.add("-Xcheck:jni");
+            command.add("-agentpath:" + agent);
+            command.add("-cp");
+            command.add(System.getProperty("surefire.test.class.path",
+                System.getProperty("java.class.path")));
+            for (Map.Entry<String, String> property : properties.entrySet()) {
+                command.add("-D" + property.getKey() + "=" + property.getValue());
+            }
+            command.add(mainClass.getName());
+            command.addAll(List.of(arguments));
+            return execute(command, directory.resolve("child.out"), 60);
+        } catch (IOException | RuntimeException | Error error) {
+            failure = error;
+            throw error;
+        } finally {
+            try {
+                deleteTree(directory);
+            } catch (IOException cleanup) {
+                if (failure != null) failure.addSuppressed(cleanup);
+                else throw cleanup;
+            }
+        }
+    }
+
+    /** Builds only loader-test targets; the ordinary child never builds or loads an agent. */
+    static Path prepareFixtures() throws IOException {
+        Path directory = Files.createTempDirectory("stuntgres-loader-fixtures-");
+        try {
+            Path base = Path.of(System.getProperty("stuntgres.test.basedir")).toAbsolutePath();
+            Path build = Path.of(System.getProperty("stuntgres.test.builddir")).toAbsolutePath();
+            Path source = base.resolve("src/test/c/fakepq.c");
+            Path version = directory.resolve("loader-version-fixture.c");
+            copyResource("loader-version-fixture.c", version);
+            Path home = Path.of(System.getProperty("java.home"));
+            String cc = System.getenv("CC");
+            if (cc == null || cc.isEmpty()) cc = "cc";
+            for (String variant : List.of("full", "noopt", "broken", "other")) {
+                Path output = Files.createDirectory(directory.resolve(variant));
+                Path genericObject = output.resolve("fakepq.o");
+                Path versionObject = output.resolve("loader-version-fixture.o");
+                List<String> flags = List.of(cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    "-fPIC", "-fvisibility=hidden", "-I" + base.resolve("src/main/c"),
+                    "-I" + home.resolve("include"), "-I" + home.resolve("include/linux"));
+                List<String> generic = new ArrayList<>(flags);
+                generic.add("-DFAKE_PREFIX=SPQ");
+                generic.add("-DSPQlibVersion=SPQresolutionOnlyLibVersion");
+                if (!variant.equals("noopt")) generic.add("-DFAKE_OPTIONAL");
+                if (variant.equals("broken")) generic.add("-DFAKE_BROKEN");
+                if (variant.equals("other")) generic.add("-DFAKE_OTHER");
+                generic.addAll(List.of("-c", source.toString(), "-o", genericObject.toString()));
+                compileFixture(generic, output.resolve("generic.compiler.out"));
+                List<String> typed = new ArrayList<>(flags);
+                typed.addAll(List.of("-c", version.toString(), "-o", versionObject.toString()));
+                compileFixture(typed, output.resolve("version.compiler.out"));
+                compileFixture(List.of(cc, "-shared", "-Wl,--no-undefined",
+                    genericObject.toString(), versionObject.toString(), "-o",
+                    output.resolve("libspq.so").toString()), output.resolve("linker.out"));
+            }
+            Files.copy(build.resolve("native/libstuntgres_jni.so"),
+                directory.resolve("full/libstuntgres_jni.so"));
+            return directory;
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                deleteTree(directory);
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+    }
+
+    private static void compileFixture(List<String> command, Path output) throws IOException {
+        FailureOutcome compiled = execute(command, output, 120);
+        if (compiled.exitCode() != 0) {
+            throw new IOException("loader fixture compiler/linker exited " + compiled.exitCode()
+                + ":\n" + compiled.output());
+        }
+    }
+
+    /** Copies a checked-in C resource verbatim; no Java text-block escape processing. */
+    private static void copyResource(String name, Path target) throws IOException {
+        try (InputStream source = LoaderProbe.class.getResourceAsStream(name)) {
+            if (source == null) throw new IOException("missing loader test resource: " + name);
+            Files.copy(source, target);
+        }
+    }
+
+    static void deleteTree(Path directory) throws IOException {
+        IOException cleanup = null;
+        try (var files = Files.walk(directory)) {
+            for (Path file : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException error) {
+                    if (cleanup == null) cleanup = error;
+                    else cleanup.addSuppressed(error);
+                }
+            }
+        } catch (IOException error) {
+            if (cleanup == null) cleanup = error;
+            else cleanup.addSuppressed(error);
+        }
+        if (cleanup != null) throw cleanup;
+    }
+
+    private static FailureOutcome execute(List<String> command, Path output, int seconds)
+            throws IOException {
+        Process process = new ProcessBuilder(command).redirectErrorStream(true)
+            .redirectOutput(output.toFile()).start();
+        boolean interrupted = false;
+        try {
+            try {
+                if (!process.waitFor(seconds, TimeUnit.SECONDS)) {
+                    throw new IOException("owned process did not end in " + seconds + " s");
+                }
+            } catch (InterruptedException e) {
+                interrupted = true;
+                throw new IOException("interrupted while waiting for owned process", e);
+            }
+            return new FailureOutcome(process.exitValue(), Files.readString(output));
+        } finally {
+            if (process.isAlive()) process.destroyForcibly();
+            for (;;) {
+                try {
+                    process.waitFor();
+                    break;
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted) Thread.currentThread().interrupt();
+        }
+    }
+
+    @FunctionalInterface
+    private interface Action {
+        void run() throws Throwable;
+    }
+
+    private static Throwable capture(Action action) {
+        try {
+            action.run();
+            return null;
+        } catch (Throwable error) {
+            return error;
+        }
+    }
+
+    private static void check(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+
+    private static Object field(Class<?> owner, String name) throws Exception {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(null);
+    }
+
+    private static String library() {
+        return System.getProperty(NativeLoader.TEST_LIBRARY_PROPERTY);
+    }
+
+    private static boolean unpublished() {
+        if (PqLibrary.isLoaded() || PqLibrary.path() != null || PqLibrary.prefix() != null
+                || PqLibrary.libVersion() != 0) return false;
+        for (int i = 0; i < 10; i++) if (PqLibrary.hasFeature(i)) return false;
+        return true;
+    }
+
+    private static void absent() {
+        check(!PqLibrary.isLoaded(), "failed first attempt published loaded");
+        check(PqLibrary.path() == null && PqLibrary.prefix() == null, "partial path/prefix");
+        check(PqLibrary.libVersion() == 0, "partial version");
+        for (int i = 0; i < 10; i++) check(!PqLibrary.hasFeature(i), "partial feature " + i);
+    }
+
+    private static void published() {
+        check(PqLibrary.isLoaded(), "recovery did not publish loaded");
+        check(library().equals(PqLibrary.path()), "wrong published path");
+        check("SPQ".equals(PqLibrary.prefix()), "wrong published prefix");
+        int expectedVersion = Integer.parseInt(System.getProperty("contract.version", "0"));
+        int expectedFeatures = Integer.parseInt(System.getProperty("contract.features", "1023"));
+        check(PqLibrary.libVersion() == expectedVersion, "wrong checked version");
+        for (int i = 0; i < 10; i++) {
+            check(PqLibrary.hasFeature(i) == ((expectedFeatures & (1 << i)) != 0),
+                "wrong checked feature " + i);
+        }
+    }
+
+    private static void establishShim() throws Exception {
+        String target = library();
+        System.setProperty(NativeLoader.TEST_LIBRARY_PROPERTY, "/nonexistent/libspq.so");
+        Throwable failure = capture(NativeLoader::ensureLoaded);
+        System.setProperty(NativeLoader.TEST_LIBRARY_PROPERTY, target);
+        check(failure instanceof PqException, "missing target did not fail");
+        check(((PqException) failure).kind() == PqException.LOAD_FAILED, "wrong load kind");
+        absent();
+        check(Boolean.TRUE.equals(field(NativeLoader.class, "shimLoaded")), "shim forgotten");
+        check(field(NativeLoader.class, "flightOwner") == null, "loader flight leaked");
+        check(field(PqLibrary.class, "flightOwner") == null, "target flight leaked");
+    }
+
+    private static void recover() throws Exception {
+        PqLibrary.load(List.of(), library(), "SPQ");
+        published();
+        check(field(PqLibrary.class, "flightOwner") == null, "recovery flight leaked");
+    }
+
+    private static void observers() throws Exception {
+        Object value = new Object();
+        check(PqLibrary.checkedRequired(value) == value, "required copied identity");
+        check(PqLibrary.checkedNullable(null, PqLibrary.class) == null, "SQL null rejected");
+        check(PqLibrary.checkedNullable(value, PqLibrary.class) == value, "nullable copied");
+        check(PqLibrary.checkedNonnegative(0) == 0, "zero features/version rejected");
+        check(PqLibrary.checkedCode(-1) == -1, "ordinary -1 code rejected");
+        check(PqLibrary.checkedCode(0) == 0, "zero code rejected");
+        check(PqLibrary.checkedHandle(7) == 7, "valid handle changed");
+        List<Action> failures = List.of(() -> PqLibrary.checkedRequired(null),
+            () -> PqLibrary.checkedNullable(PqLibrary.class, PqLibrary.class),
+            () -> PqLibrary.checkedNonnegative(-1), () -> PqLibrary.checkedCode(-2),
+            () -> PqLibrary.checkedHandle(0));
+        for (Action action : failures) {
+            Throwable error = capture(action);
+            check(error instanceof PqException, "observer returned success");
+            check(((PqException) error).kind() == PqException.CALL_FAILED, "observer kind");
+            check(RESIDUAL.equals(error.getMessage()), "observer residual diagnostic");
+        }
+    }
+
+    private static void fault(String method, String operation, boolean pending,
+            boolean callFailedOriginal, boolean reportFailure) throws Exception {
+        establishShim();
+        Throwable original = pending ? callFailedOriginal
+            ? new PqException(PqException.CALL_FAILED, "original-call-failed")
+            : new IllegalStateException("original-runtime") : null;
+        String path = reportFailure ? "/nonexistent/libspq.so" : library();
+        List<String> dependencies = operation.startsWith("GetObjectArrayElement")
+            ? List.of(System.getProperty(NativeLoader.TEST_SHIM_PROPERTY)) : List.of();
+        armFault(TARGET, method, operation, 1, original, "");
+        Throwable error;
+        try {
+            error = capture(() -> PqLibrary.load(dependencies, path, "SPQ"));
+        } finally {
+            disarmFault();
+        }
+        boolean remainedAbsent = unpublished();
+        Object remainingOwner = field(PqLibrary.class, "flightOwner");
+        recover();
+        check(remainedAbsent, "fault partially published Java state");
+        check(remainingOwner == null, "fault leaked flight");
+        check(error != null, "fault returned success");
+        if (pending) {
+            check(error == original, "original throwable identity lost");
+        } else {
+            check(error instanceof PqException, "silent failure was not residual");
+            check(((PqException) error).kind() == PqException.CALL_FAILED, "residual kind");
+            check(RESIDUAL.equals(error.getMessage()), "residual message");
+        }
+        for (int i = 0; i < 256; i++) PqLibrary.load(List.of(), library(), "SPQ");
+        published();
+    }
+
+    private static void eligibility() throws Exception {
+        establishShim();
+        Throwable original = new IllegalStateException("selected-original");
+        armFault("org/stuntgres/pq/NotPqLibrary", "load0", "EntryPending", 1, original, "");
+        try {
+            PqLibrary.load(List.of(), library(), "SPQ");
+        } finally {
+            disarmFault();
+        }
+        published();
+        armFault(TARGET, "notLoad0", "EntryPending", 1, original, "");
+        try {
+            PqLibrary.load(List.of(), library(), "SPQ");
+        } finally {
+            disarmFault();
+        }
+        for (int i = 0; i < 3; i++) {
+            armFault(TARGET, "load0", "EntryPending", 1, original, "");
+            Throwable error;
+            try {
+                error = capture(() -> PqLibrary.load(List.of(), library(), "SPQ"));
+            } finally {
+                disarmFault();
+            }
+            check(error == original, "rearmed selected method did not preserve identity");
+            recover();
+        }
+        for (String accessor : List.of("features0", "libVersion0")) {
+            armFault(TARGET, accessor, "EntryPending", 1, original, "");
+            Throwable observed;
+            try {
+                PqLibrary.load(List.of(), library(), "SPQ");
+                PqLibrary.load(List.of(), library(), "SPQ");
+                var method = PqLibrary.class.getDeclaredMethod(accessor);
+                method.setAccessible(true);
+                observed = capture(() -> {
+                    try {
+                        method.invoke(null);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+            } finally {
+                disarmFault();
+            }
+            check(observed == original, "published load duplicated checked " + accessor);
+            recover();
+        }
+        String path = PqLibrary.path();
+        int version = PqLibrary.libVersion();
+        Throwable rejected = capture(() -> PqLibrary.load(List.of(), "/different/libspq.so", "SPQ"));
+        check(rejected instanceof PqException, "different target accepted");
+        check(path.equals(PqLibrary.path()) && version == PqLibrary.libVersion(),
+            "later rejection changed publication");
+        published();
+    }
+
+    private static void encodingAndReentry() throws Exception {
+        establishShim();
+        Object lock = field(PqLibrary.class, "LOCK");
+        check(lock == "org.stuntgres.pq.PqLibrary/process-target-load", "noncanonical lock");
+        RuntimeException original = new IllegalStateException("encoding-original");
+        List<String> bad = new AbstractList<>() {
+            @Override public int size() {
+                check(!Thread.holdsLock(lock), "list access under Java monitor");
+                throw original;
+            }
+            @Override public String get(int index) {
+                throw new AssertionError("unexpected element access");
+            }
+        };
+        check(capture(() -> PqLibrary.load(bad, library(), "SPQ")) == original,
+            "encoding throwable identity changed");
+        absent();
+        check(field(PqLibrary.class, "flightOwner") == null, "encoding leaked flight");
+        List<String> recursive = new AbstractList<>() {
+            @Override public int size() {
+                check(!Thread.holdsLock(lock), "reentry list access under monitor");
+                Throwable refused = capture(() -> PqLibrary.load(List.of(), library(), "SPQ"));
+                check(refused instanceof PqException, "same-thread reentry not refused");
+                try {
+                    check(field(PqLibrary.class, "flightOwner") == Thread.currentThread(),
+                        "inner refusal cleared outer flight");
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+                return 0;
+            }
+            @Override public String get(int index) {
+                throw new AssertionError("unexpected element access");
+            }
+        };
+        PqLibrary.load(recursive, library(), "SPQ");
+        published();
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            check(latch.await(10, TimeUnit.SECONDS), "protocol latch timed out");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Observe the real monitor and owning method, not merely a thread state. */
+    private static void awaitMonitor(Thread thread, Object lock, Thread.State state,
+            Class<?> caller) {
+        var threads = ManagementFactory.getThreadMXBean();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        do {
+            synchronized (lock) {
+                var info = threads.getThreadInfo(thread.getId(), 32);
+                var monitor = info == null ? null : info.getLockInfo();
+                boolean inCaller = false;
+                boolean inWait = false;
+                String method = caller == NativeLoader.class ? "ensureLoaded" : "load";
+                if (info != null) {
+                    for (StackTraceElement frame : info.getStackTrace()) {
+                        inCaller |= frame.getClassName().equals(caller.getName())
+                            && frame.getMethodName().equals(method);
+                        inWait |= frame.getClassName().equals("java.lang.Object")
+                            && (frame.getMethodName().equals("wait")
+                                || frame.getMethodName().equals("wait0"));
+                    }
+                }
+                if (info != null && info.getThreadState() == state && monitor != null
+                        && monitor.getIdentityHashCode() == System.identityHashCode(lock)
+                        && monitor.getClassName().equals(lock.getClass().getName()) && inCaller
+                        && (state != Thread.State.WAITING || inWait && !thread.isInterrupted())) return;
+            }
+            Thread.yield();
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("did not observe " + thread.getName() + " in " + caller.getName());
+    }
+
+    private static void flights(boolean waiterFails, boolean loaderWaiter) throws Exception {
+        establishShim();
+        Object targetLock = field(PqLibrary.class, "LOCK");
+        Object loaderLock = field(NativeLoader.class, "LOCK");
+        CountDownLatch encoding = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicReference<Throwable> ownerError = new AtomicReference<>();
+        AtomicReference<Throwable> waiterError = new AtomicReference<>();
+        List<String> slow = new AbstractList<>() {
+            @Override public int size() {
+                check(!Thread.holdsLock(targetLock), "encoding under monitor");
+                encoding.countDown();
+                await(release);
+                return 0;
+            }
+            @Override public String get(int index) {
+                throw new AssertionError("unexpected slow element access");
+            }
+        };
+        Thread owner = new Thread(() -> ownerError.set(capture(() -> {
+            if (loaderWaiter) NativeLoader.ensureLoaded();
+            else PqLibrary.load(slow, library(), "SPQ");
+        })), "load-owner");
+        Thread waiter = new Thread("load-waiter") {
+            @Override public void interrupt() {
+                if (Thread.currentThread() == this) {
+                    check(!Thread.holdsLock(targetLock) && !Thread.holdsLock(loaderLock),
+                        "interruption restored under monitor");
+                }
+                super.interrupt();
+            }
+            @Override public void run() {
+                interrupt();
+                Throwable error = capture(() -> {
+                    if (loaderWaiter) NativeLoader.ensureLoaded();
+                    else PqLibrary.load(List.of(), waiterFails ? "/different/libspq.so" : library(), "SPQ");
+                });
+                if (!isInterrupted()) error = new AssertionError("waiter interrupt status lost");
+                waiterError.set(error);
+            }
+        };
+        try {
+            if (loaderWaiter) {
+                // Hold only the target gate: the loader owner must release its own monitor.
+                synchronized (targetLock) {
+                    owner.start();
+                    awaitMonitor(owner, targetLock, Thread.State.BLOCKED, PqLibrary.class);
+                    synchronized (loaderLock) {
+                        check(field(NativeLoader.class, "flightOwner") == owner, "loader owner not reserved");
+                    }
+                    waiter.start();
+                    awaitMonitor(waiter, loaderLock, Thread.State.WAITING, NativeLoader.class);
+                }
+            } else {
+                owner.start();
+                await(encoding);
+                synchronized (targetLock) {
+                    check(field(PqLibrary.class, "flightOwner") == owner, "owner not reserved");
+                }
+                synchronized (loaderLock) {
+                    check(field(NativeLoader.class, "flightOwner") == null, "unexpected loader owner");
+                }
+                waiter.start();
+                awaitMonitor(waiter, targetLock, Thread.State.WAITING, PqLibrary.class);
+            }
+        } finally {
+            release.countDown();
+            owner.join(10000);
+            waiter.join(10000);
+        }
+        check(!owner.isAlive() && !waiter.isAlive(), "flight did not complete");
+        check(ownerError.get() == null, "owner failed: " + ownerError.get());
+        if (waiterFails) check(waiterError.get() instanceof PqException, "waiter did not reject");
+        else check(waiterError.get() == null, "waiter failed: " + waiterError.get());
+        check(field(PqLibrary.class, "flightOwner") == null, "target flight remains");
+        check(field(NativeLoader.class, "flightOwner") == null, "loader flight remains");
+        published();
+    }
+
+    private static void shimRecovery() throws Exception {
+        establishShim();
+        System.setProperty(NativeLoader.TEST_SHIM_PROPERTY, "/nonexistent/shim.so");
+        NativeLoader.ensureLoaded();
+        published();
+        check(Boolean.TRUE.equals(field(NativeLoader.class, "shimLoaded")), "shim success lost");
+    }
+
+    private static void protocol(String scenario) throws Exception {
+        switch (scenario) {
+            case "observers" -> observers();
+            case "eligibility" -> eligibility();
+            case "encoding-reentry" -> encodingAndReentry();
+            case "flights-success" -> flights(false, false);
+            case "flights-error" -> flights(true, false);
+            case "loader-flight" -> flights(false, true);
+            case "shim-recovery" -> shimRecovery();
+            default -> {
+                String[] fields = scenario.split("/", -1);
+                check(fields.length == 5 && fields[0].equals("fault"), "unknown protocol");
+                fault(fields[1], fields[2], fields[3].startsWith("pending"),
+                    fields[3].equals("pending-call"), fields[4].equals("report"));
+            }
+        }
+    }
+
+}
+```
+
+Complete future03A `NativeLoaderTest.java`:
+
+```java
+package org.stuntgres.pq;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.stuntgres.testing.ChildJvm;
+import org.stuntgres.testing.UnitTest;
+
+@UnitTest
+class NativeLoaderTest {
+    private static Path N;
+    private static final String ALL = "loaded prefix=SPQ features=1111111111 file=libspq.so\n";
+    private static final String FAILED = "failed kind=2 message=";
+    private static final String LOAD = "cannot load the stuntgres native libraries: ";
+    @TempDir Path temporary;
+
+    @BeforeAll
+    static void prepareFixtures() throws Exception {
+        N = LoaderProbe.prepareFixtures();
+    }
+
+    @AfterAll
+    static void removeFixtures() throws Exception {
+        if (N != null) LoaderProbe.deleteTree(N);
+    }
+
+    private String run(Map<String, String> properties, List<String> classPath,
+            String... steps) throws Exception {
+        ChildJvm.Outcome outcome = ChildJvm.run(LoaderProbe.class, properties, classPath, steps);
+        assertEquals(0, outcome.exitCode(), outcome.output());
+        return outcome.output();
+    }
+
+    private Map<String, String> directory(String name) {
+        return Map.of(NativeLoader.DIR_PROPERTY, N.resolve(name).toString());
+    }
+
+    private Map<String, String> seam(String target) {
+        return Map.of(NativeLoader.TEST_SHIM_PROPERTY, N.resolve("full/libstuntgres_jni.so").toString(),
+            NativeLoader.TEST_LIBRARY_PROPERTY, target);
+    }
+
+    @Test
+    void nothingIsMappedBeforeTheFirstLoad() throws Exception {
+        assertEquals("mapped shims=0 targets=0\n" + ALL + "mapped shims=1 targets=1\n",
+            run(directory("full"), List.of(), "maps", "load", "maps"));
+    }
+
+    @Test
+    void directoryProperty() throws Exception {
+        assertEquals(ALL + ALL, run(directory("full"), List.of(), "load", "load"));
+    }
+
+    @Test
+    void directoryPropertyMustBeAbsoluteAndComplete() throws Exception {
+        assertEquals(FAILED + LOAD + "stuntgres.native.dir=relative/dir: the path is not absolute\n",
+            run(Map.of(NativeLoader.DIR_PROPERTY, "relative/dir"), List.of(), "load"));
+        assertEquals(FAILED + LOAD + "stuntgres.native.dir=" + N
+            + "/noopt: libstuntgres_jni.so not found\n",
+            run(directory("noopt"), List.of(), "load"));
+    }
+
+    @Test
+    void optionalFunctionsBecomeFeatureFlags() throws Exception {
+        assertEquals("loaded prefix=SPQ features=0000000000 file=libspq.so\n",
+            run(seam(N.resolve("noopt/libspq.so").toString()), List.of(), "load"));
+    }
+
+    @Test
+    void missingRequiredFunctionsAreNamedAndALaterLoadSucceedsAndStays() throws Exception {
+        String broken = N.resolve("broken/libspq.so").toString();
+        assertEquals(FAILED + "cannot use " + broken + ": 2 required symbols are missing: "
+            + "SPQgetCopyData, SPQnotifies\n" + ALL + ALL,
+            run(seam(broken), List.of(), "load",
+                NativeLoader.TEST_LIBRARY_PROPERTY + "=" + N.resolve("full/libspq.so"), "load",
+                NativeLoader.TEST_LIBRARY_PROPERTY + "=" + N.resolve("other/libspq.so"), "load"));
+    }
+
+    @Test
+    void testSeamNeedsALibrary() throws Exception {
+        assertEquals(FAILED + LOAD + "stuntgres.test.native.library is not set\n",
+            run(Map.of(NativeLoader.TEST_SHIM_PROPERTY,
+                N.resolve("full/libstuntgres_jni.so").toString()), List.of(), "load"));
+    }
+
+    @Test
+    void missingFile() throws Exception {
+        assertEquals(FAILED + "cannot load /nonexistent/libspq.so: no such file\n",
+            run(seam("/nonexistent/libspq.so"), List.of(), "load"));
+    }
+
+    @Test
+    void noNativeFilesAnywhere() throws Exception {
+        String cpu = System.getProperty("os.arch");
+        String arch = cpu.equals("amd64") ? "x86_64" : cpu;
+        assertEquals(FAILED + LOAD + "no native files for linux-" + arch + " on the class path "
+            + "(META-INF/native/linux-" + arch + "/natives.sha256) and stuntgres.native.dir is not set\n",
+            run(Map.of(), List.of(), "load"));
+    }
+
+    @Test
+    void unsupportedPlatforms() throws Exception {
+        String text = "failed kind=3 message=stuntgres supports Linux with glibc on x86_64 "
+            + "and aarch64 only; this JVM runs on ";
+        assertEquals(text + "Mac OS X aarch64\n",
+            run(Map.of("os.name", "Mac OS X", "os.arch", "aarch64"), List.of(), "load"));
+        assertEquals(text + "Linux riscv64\n",
+            run(Map.of("os.name", "Linux", "os.arch", "riscv64"), List.of(), "load"));
+    }
+
+    @Test
+    void muslIsRecognisedInAMemoryMap() throws Exception {
+        Path maps = temporary.resolve("maps");
+        Files.writeString(maps, "7f00-7f10 r-xp 00000000 fd:01 1 /lib/ld-musl-x86_64.so.1\n"
+            + "7f20-7f30 r-xp 00000000 fd:01 2 /usr/lib/jvm/lib/server/libjvm.so\n");
+        assertTrue(NativeLoader.usesMusl(maps));
+        Files.writeString(maps, "7f00-7f10 r-xp 00000000 fd:01 1 /lib/libc.so.6\n"
+            + "7f20-7f30 r-xp 00000000 fd:01 2 /home/musl/libjvm.so\n");
+        assertFalse(NativeLoader.usesMusl(maps));
+        assertFalse(NativeLoader.usesMusl(temporary.resolve("missing")));
+    }
+
+    private void ordinaryProtocol(String scenario) throws Exception {
+        assertEquals("protocol " + scenario + " ok\n",
+            run(seam(N.resolve("full/libspq.so").toString()), List.of(), "protocol:" + scenario));
+    }
+
+    private void faultProtocol(String scenario) throws Exception {
+        LoaderProbe.FailureOutcome outcome = LoaderProbe.runWithFaultAgent(LoaderProbe.class,
+            seam(N.resolve("full/libspq.so").toString()), "protocol:" + scenario);
+        assertEquals(0, outcome.exitCode(), outcome.output());
+        assertEquals("protocol " + scenario + " ok\n", outcome.output());
+    }
+
+    @Test
+    void exactObserverDomainsAndValidZero() throws Exception {
+        ordinaryProtocol("observers");
+    }
+
+    @Test
+    void encodingFailureReleasesAndSameThreadRefusalKeepsOuterFlight() throws Exception {
+        ordinaryProtocol("encoding-reentry");
+    }
+
+    @Test
+    void successfulShimSurvivesTargetFailure() throws Exception {
+        ordinaryProtocol("shim-recovery");
+    }
+
+    @Test
+    void concurrentPublicationAndInterruptRestorationOnEveryOutcome() throws Exception {
+        ordinaryProtocol("flights-success");
+        ordinaryProtocol("flights-error");
+        ordinaryProtocol("loader-flight");
+    }
+
+    @Test
+    void classPrepareRegistrationMethodFilterRestorationAndRearm() throws Exception {
+        faultProtocol("eligibility");
+    }
+
+    @Test
+    void nullOnlyInputAndAccessorFailuresDoNotPublishAndRecover() throws Exception {
+        faultProtocol("fault/load0/GetObjectArrayElement/silent/input");
+        for (String method : List.of("load0", "features0", "libVersion0")) {
+            faultProtocol("fault/" + method + "/EntryPending/pending/input");
+            faultProtocol("fault/" + method + "/EntryPending/pending-call/input");
+        }
+    }
+
+    @Test
+    void pendingInputHelpersPreserveOriginalAndReleaseBeforeRecovery() throws Exception {
+        for (String operation : List.of("GetArrayLength", "GetArrayLength:after",
+                "GetByteArrayRegion", "GetByteArrayRegion:after",
+                "GetObjectArrayElement", "GetObjectArrayElement:after")) {
+            faultProtocol("fault/load0/" + operation + "/pending/input");
+        }
+    }
+
+    @Test
+    void reportingFailureIsResidualOrPreservesExactPendingOriginal() throws Exception {
+        for (String operation : List.of("FindClass", "GetMethodID", "NewByteArray",
+                "NewObject", "Throw")) {
+            faultProtocol("fault/load0/" + operation + "/silent/report");
+        }
+        for (String operation : List.of("SetByteArrayRegion", "SetByteArrayRegion:after",
+                "NewObject:after")) {
+            faultProtocol("fault/load0/" + operation + "/pending/report");
+        }
+    }
+}
+```
+
+Complete future03A `loader-fault-agent.c`:
+
+```c
+/* Embedded child-only fault agent. Never linked into a production shim. */
+#include <jni.h>
+#include <jvmti.h>
+#include <dlfcn.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+
+static jvmtiEnv *ti;
+/* Immutable process-lifetime function pointers keep in-flight hooks safe even
+ * after table restoration. JVMTI-allocated copies are freed during install. */
+static jniNativeInterface base_functions;
+static const jniNativeInterface *original = &base_functions;
+static atomic_int ready;
+static pthread_t owner;
+static int armed;
+static jthrowable throwable;
+struct fault { char op[64]; int nth, mode, seen, hits; };
+static struct fault slots[2];
+static jlong null_only, pending_injected, unsafe_pending, checks;
+static jniNativeInterface forwarding;
+static int table_installed;
+static char target_class[256], target_method[128];
+static int selected;
+static void *selected_map;
+
+static void assertion(JNIEnv *env, const char *message)
+{
+    if (original->ExceptionCheck(env)) return;
+    jclass cls = original->FindClass(env, "java/lang/AssertionError");
+    if (cls != NULL) {
+        (void) original->ThrowNew(env, cls, message);
+        original->DeleteLocalRef(env, cls);
+    }
+}
+
+static int candidate(JNIEnv *env, void *pc)
+{
+    Dl_info info;
+    if (!atomic_load_explicit(&ready, memory_order_acquire)
+        || !pthread_equal(owner, pthread_self()) || !armed || !dladdr(pc, &info)
+        || info.dli_fname == NULL) return 0;
+    /* Never invoke JVMTI metadata inspection with a pending exception. A pending
+     * hook can only continue the selected native invocation that injected it. */
+    if (original->ExceptionCheck(env)) return selected && info.dli_fbase == selected_map;
+    selected = 0;
+    selected_map = NULL;
+    jvmtiFrameInfo frame;
+    jint count = 0;
+    if ((*ti)->GetStackTrace(ti, NULL, 0, 1, &frame, &count) != JVMTI_ERROR_NONE
+        || count != 1) {
+        assertion(env, "cannot inspect current native method");
+        return -1;
+    }
+    jclass declaring = NULL;
+    char *signature = NULL, *method = NULL;
+    jvmtiError a = (*ti)->GetMethodDeclaringClass(ti, frame.method, &declaring);
+    jvmtiError b = a == JVMTI_ERROR_NONE
+        ? (*ti)->GetClassSignature(ti, declaring, &signature, NULL) : a;
+    jvmtiError c = b == JVMTI_ERROR_NONE
+        ? (*ti)->GetMethodName(ti, frame.method, &method, NULL, NULL) : b;
+    if (c == JVMTI_ERROR_NONE) {
+        size_t n = strlen(target_class);
+        selected = signature != NULL && strlen(signature) == n + 2
+            && signature[0] == 'L' && signature[n + 1] == ';'
+            && memcmp(signature + 1, target_class, n) == 0
+            && method != NULL && strcmp(method, target_method) == 0;
+    }
+    if (signature != NULL) (void) (*ti)->Deallocate(ti, (unsigned char *) signature);
+    if (method != NULL) (void) (*ti)->Deallocate(ti, (unsigned char *) method);
+    if (declaring != NULL) original->DeleteLocalRef(env, declaring);
+    if (c != JVMTI_ERROR_NONE) {
+        assertion(env, "cannot inspect declaring native method");
+        return -1;
+    }
+    if (selected) {
+        /* Validate the actual shim object, including NativeLoader's private copy,
+         * rather than accepting a filename substring or an inherited JNI symbol. */
+        void *pin = dlopen(info.dli_fname, RTLD_NOW | RTLD_NOLOAD);
+        Dl_info defining;
+        void *entry = pin == NULL ? NULL
+            : dlsym(pin, "Java_org_stuntgres_pq_PqLibrary_load0");
+        selected = entry != NULL && dladdr(entry, &defining)
+            && defining.dli_fbase == info.dli_fbase;
+        if (pin != NULL) (void) dlclose(pin);
+        if (selected) selected_map = info.dli_fbase;
+    }
+    return selected;
+}
+static int fire(JNIEnv *env, const char *op, void *pc)
+{
+    int eligible = candidate(env, pc);
+    if (eligible < 0) return 2;
+    if (!eligible) return 0;
+    if (original->ExceptionCheck(env)) {
+        unsafe_pending++;
+        return 2; /* Fail the proof, but do not execute an unsafe real JNI call. */
+    }
+    for (int i = 0; i < 2; i++) {
+        struct fault *f = &slots[i];
+        if (strcmp(op, f->op) != 0 || ++f->seen != f->nth) continue;
+        f->hits++;
+        if (f->mode == 1) {
+            if (!original->ExceptionCheck(env)) null_only++;
+            return 1;
+        }
+        if (f->mode == 2 || f->mode == 3) {
+            /* Mode 3 is injected AFTER a genuine successful operation. */
+            if (f->mode == 2) {
+                (void) original->Throw(env, throwable);
+                if (original->ExceptionCheck(env)) pending_injected++;
+            }
+            return f->mode;
+        }
+    }
+    return 0;
+}
+static void after(JNIEnv *env, int mode)
+{
+    if (mode == 3 && !original->ExceptionCheck(env)) {
+        (void) original->Throw(env, throwable);
+        if (original->ExceptionCheck(env)) pending_injected++;
+    }
+}
+#define PC __builtin_return_address(0)
+#define REF_HOOK(name, type, params, args) \
+static type JNICALL hook_##name params { \
+    int mode = fire(env, #name, PC); \
+    if (mode == 1 || mode == 2) return NULL; \
+    type result = original->name args; after(env, mode); return result; \
+}
+REF_HOOK(FindClass, jclass, (JNIEnv *env, const char *name), (env, name))
+REF_HOOK(GetMethodID, jmethodID, (JNIEnv *env, jclass cls, const char *name, const char *sig),
+         (env, cls, name, sig))
+REF_HOOK(NewByteArray, jbyteArray, (JNIEnv *env, jsize n), (env, n))
+REF_HOOK(NewIntArray, jintArray, (JNIEnv *env, jsize n), (env, n))
+REF_HOOK(NewObjectArray, jobjectArray, (JNIEnv *env, jsize n, jclass cls, jobject init),
+         (env, n, cls, init))
+REF_HOOK(GetObjectArrayElement, jobject, (JNIEnv *env, jobjectArray a, jsize i), (env, a, i))
+
+/* Ellipsis must be converted to a va_list and forwarded to the saved V variant. */
+static jobject JNICALL hook_NewObject(JNIEnv *env, jclass cls, jmethodID ctor, ...)
+{
+    int mode = fire(env, "NewObject", PC);
+    if (mode == 1 || mode == 2) return NULL;
+    va_list ap;
+    va_start(ap, ctor);
+    jobject result = original->NewObjectV(env, cls, ctor, ap);
+    va_end(ap);
+    after(env, mode);
+    return result;
+}
+static jobject JNICALL hook_NewObjectV(JNIEnv *env, jclass cls, jmethodID ctor, va_list ap)
+{
+    int mode = fire(env, "NewObject", PC);
+    if (mode == 1 || mode == 2) return NULL;
+    jobject result = original->NewObjectV(env, cls, ctor, ap);
+    after(env, mode);
+    return result;
+}
+static jobject JNICALL hook_NewObjectA(JNIEnv *env, jclass cls, jmethodID ctor, const jvalue *ap)
+{
+    int mode = fire(env, "NewObject", PC);
+    if (mode == 1 || mode == 2) return NULL;
+    jobject result = original->NewObjectA(env, cls, ctor, ap);
+    after(env, mode);
+    return result;
+}
+#define REGION_HOOK(name, arraytype, ctype) \
+static void JNICALL hook_##name(JNIEnv *env, arraytype a, jsize start, jsize n, ctype *buf) { \
+    int mode = fire(env, #name, PC); \
+    if (mode == 1 || mode == 2) return; \
+    original->name(env, a, start, n, buf); after(env, mode); \
+}
+REGION_HOOK(GetByteArrayRegion, jbyteArray, jbyte)
+REGION_HOOK(GetIntArrayRegion, jintArray, jint)
+REGION_HOOK(SetByteArrayRegion, jbyteArray, const jbyte)
+REGION_HOOK(SetIntArrayRegion, jintArray, const jint)
+static void JNICALL hook_SetObjectArrayElement(JNIEnv *env, jobjectArray a, jsize i, jobject obj)
+{
+    int mode = fire(env, "SetObjectArrayElement", PC);
+    if (mode == 1 || mode == 2) return;
+    original->SetObjectArrayElement(env, a, i, obj);
+    after(env, mode);
+}
+static jsize JNICALL hook_GetArrayLength(JNIEnv *env, jarray a)
+{
+    int mode = fire(env, "GetArrayLength", PC);
+    if (mode == 1 || mode == 2) return 0;
+    jsize result = original->GetArrayLength(env, a);
+    after(env, mode);
+    return result;
+}
+static jint JNICALL hook_EnsureLocalCapacity(JNIEnv *env, jint n)
+{
+    int mode = fire(env, "EnsureLocalCapacity", PC);
+    if (mode == 1 || mode == 2) return JNI_ERR;
+    jint result = original->EnsureLocalCapacity(env, n);
+    after(env, mode);
+    return result;
+}
+static jint JNICALL hook_Throw(JNIEnv *env, jthrowable obj)
+{
+    int mode = fire(env, "Throw", PC);
+    if (mode == 1 || mode == 2) return JNI_ERR;
+    jint result = original->Throw(env, obj);
+    after(env, mode);
+    return result;
+}
+/* Inject before the candidate's first pending-entry check, not by replacing a
+ * function outcome. ExceptionCheck itself is allowed while pending. */
+static jboolean JNICALL hook_ExceptionCheck(JNIEnv *env)
+{
+    if (candidate(env, PC)) checks++;
+    if (candidate(env, PC) && !original->ExceptionCheck(env)) {
+        for (int i = 0; i < 2; i++) {
+            struct fault *f = &slots[i];
+            if (strcmp(f->op, "EntryPending") == 0 && ++f->seen == f->nth) {
+                f->hits++;
+                (void) original->Throw(env, throwable);
+                if (original->ExceptionCheck(env)) pending_injected++;
+                break;
+            }
+        }
+    }
+    return original->ExceptionCheck(env);
+}
+static void JNICALL on_vm_init(jvmtiEnv *jvmti, JNIEnv *env, jthread thread)
+{
+    (void) jvmti; (void) thread;
+    jniNativeInterface *snapshot = NULL, *installed = NULL;
+    if ((*ti)->GetJNIFunctionTable(ti, &snapshot) != JVMTI_ERROR_NONE ||
+        (*ti)->GetJNIFunctionTable(ti, &installed) != JVMTI_ERROR_NONE) {
+        if (snapshot != NULL) (void) (*ti)->Deallocate(ti, (unsigned char *) snapshot);
+        if (installed != NULL) (void) (*ti)->Deallocate(ti, (unsigned char *) installed);
+        jclass e = (*env)->FindClass(env, "java/lang/AssertionError");
+        if (e != NULL) (*env)->ThrowNew(env, e, "GetJNIFunctionTable failed");
+        return;
+    }
+    base_functions = *snapshot;
+    if ((*ti)->Deallocate(ti, (unsigned char *) snapshot) != JVMTI_ERROR_NONE) {
+        (void) (*ti)->Deallocate(ti, (unsigned char *) installed);
+        jclass e = (*env)->FindClass(env, "java/lang/AssertionError");
+        if (e != NULL) (*env)->ThrowNew(env, e, "Deallocate JNI snapshot failed");
+        return;
+    }
+#define SET(name) installed->name = hook_##name
+    SET(FindClass); SET(GetMethodID); SET(NewByteArray); SET(NewIntArray);
+    SET(NewObjectArray); SET(GetObjectArrayElement); SET(NewObject); SET(NewObjectV);
+    SET(NewObjectA); SET(GetByteArrayRegion); SET(GetIntArrayRegion);
+    SET(SetByteArrayRegion); SET(SetIntArrayRegion); SET(SetObjectArrayElement);
+    SET(GetArrayLength); SET(EnsureLocalCapacity); SET(Throw);
+    SET(ExceptionCheck);
+#undef SET
+    forwarding = *installed;
+    jvmtiError set = (*ti)->SetJNIFunctionTable(ti, &forwarding);
+    if ((*ti)->Deallocate(ti, (unsigned char *) installed) != JVMTI_ERROR_NONE) {
+        assertion(env, "Deallocate redirected JNI table failed");
+        return;
+    }
+    if (set != JVMTI_ERROR_NONE) {
+        assertion(env, "SetJNIFunctionTable failed");
+        return;
+    }
+    table_installed = 1;
+}
+
+static int copy_control(JNIEnv *env, jstring value, char *out, size_t capacity)
+{
+    if (value == NULL) {
+        assertion(env, "null fault control");
+        return 0;
+    }
+    const char *text = original->GetStringUTFChars(env, value, NULL);
+    if (text == NULL) return 0;
+    size_t n = strlen(text);
+    if (n < capacity) memcpy(out, text, n + 1);
+    original->ReleaseStringUTFChars(env, value, text);
+    if (n >= capacity) assertion(env, "fault control is too long");
+    return n < capacity;
+}
+
+static void JNICALL arm_fault(JNIEnv *env, jclass cls, jstring target,
+    jstring method, jstring operation, jint occurrence, jthrowable obj, jstring reporter)
+{
+    (void) cls;
+    if (atomic_load_explicit(&ready, memory_order_acquire)
+        && !pthread_equal(owner, pthread_self())) {
+        assertion(env, "fault control changed threads");
+        return;
+    }
+    if (armed || occurrence < 1) {
+        assertion(env, "invalid or already armed fault interval");
+        return;
+    }
+    memset(slots, 0, sizeof slots);
+    if (!copy_control(env, target, target_class, sizeof target_class)
+        || !copy_control(env, method, target_method, sizeof target_method)
+        || !copy_control(env, operation, slots[0].op, sizeof slots[0].op)
+        || !copy_control(env, reporter, slots[1].op, sizeof slots[1].op)) return;
+    size_t n = strlen(slots[0].op);
+    int after_mode = n >= 6 && strcmp(slots[0].op + n - 6, ":after") == 0;
+    if (after_mode) slots[0].op[n - 6] = '\0';
+    const char *op = slots[0].op;
+    int entry = strcmp(op, "EntryPending") == 0;
+    int reference = strcmp(op, "FindClass") == 0 || strcmp(op, "GetMethodID") == 0
+        || strcmp(op, "NewByteArray") == 0 || strcmp(op, "NewIntArray") == 0
+        || strcmp(op, "NewObjectArray") == 0 || strcmp(op, "GetObjectArrayElement") == 0
+        || strcmp(op, "NewObject") == 0;
+    int error = strcmp(op, "EnsureLocalCapacity") == 0 || strcmp(op, "Throw") == 0;
+    int region = strcmp(op, "GetByteArrayRegion") == 0
+        || strcmp(op, "GetIntArrayRegion") == 0 || strcmp(op, "SetByteArrayRegion") == 0
+        || strcmp(op, "SetIntArrayRegion") == 0 || strcmp(op, "SetObjectArrayElement") == 0;
+    if ((!reference && !error && !region && !entry && strcmp(op, "GetArrayLength") != 0)
+        || ((after_mode || entry || region || strcmp(op, "GetArrayLength") == 0)
+            && obj == NULL)) {
+        assertion(env, "operation requires pending injection or is unknown");
+        return;
+    }
+    const char *report = slots[1].op;
+    if (*report != '\0' && strcmp(report, "FindClass") != 0
+        && strcmp(report, "GetMethodID") != 0 && strcmp(report, "NewByteArray") != 0
+        && strcmp(report, "NewObject") != 0 && strcmp(report, "Throw") != 0) {
+        assertion(env, "invalid NULL/error reporting operation");
+        return;
+    }
+    throwable = obj == NULL ? NULL : original->NewGlobalRef(env, obj);
+    if (obj != NULL && throwable == NULL) return;
+    if (!table_installed) {
+        if ((*ti)->SetJNIFunctionTable(ti, &forwarding) != JVMTI_ERROR_NONE) {
+            if (throwable != NULL) original->DeleteGlobalRef(env, throwable);
+            throwable = NULL;
+            assertion(env, "cannot reinstall forwarding table");
+            return;
+        }
+        table_installed = 1;
+    }
+    slots[0].nth = occurrence;
+    slots[0].mode = after_mode ? 3 : obj == NULL ? 1 : 2;
+    slots[1].nth = 1;
+    slots[1].mode = 1;
+    null_only = pending_injected = unsafe_pending = checks = 0;
+    selected = 0;
+    armed = 1;
+    if (!atomic_load_explicit(&ready, memory_order_acquire)) {
+        owner = pthread_self();
+        atomic_store_explicit(&ready, 1, memory_order_release);
+    }
+}
+
+static void JNICALL disarm_fault(JNIEnv *env, jclass cls)
+{
+    (void) cls;
+    if (atomic_load_explicit(&ready, memory_order_acquire)
+        && !pthread_equal(owner, pthread_self())) {
+        assertion(env, "fault control changed threads");
+        return;
+    }
+    armed = 0;
+    int ok = !table_installed || (*ti)->SetJNIFunctionTable(ti, original) == JVMTI_ERROR_NONE;
+    if (ok) table_installed = 0;
+    if (throwable != NULL) original->DeleteGlobalRef(env, throwable);
+    throwable = NULL;
+    selected = 0;
+    if (!ok) assertion(env, "cannot restore JNI forwarding table");
+    else if (unsafe_pending != 0) assertion(env, "unsafe JNI call after pending failure");
+    else if (slots[0].hits > 1 || slots[1].hits > 1)
+        assertion(env, "fault interval was not one-shot");
+}
+
+static void JNICALL on_class_prepare(jvmtiEnv *jvmti, JNIEnv *env,
+    jthread thread, jclass cls)
+{
+    (void) jvmti;
+    (void) thread;
+    char *signature = NULL;
+    if ((*ti)->GetClassSignature(ti, cls, &signature, NULL) != JVMTI_ERROR_NONE) return;
+    int probe = strcmp(signature, "Lorg/stuntgres/pq/LoaderProbe;") == 0;
+    (void) (*ti)->Deallocate(ti, (unsigned char *) signature);
+    if (!probe) return;
+    JNINativeMethod methods[] = {
+        {"armFault", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;Ljava/lang/String;)V", (void *) arm_fault},
+        {"disarmFault", "()V", (void *) disarm_fault}
+    };
+    if (original->RegisterNatives(env, cls, methods, 2) != JNI_OK)
+        assertion(env, "cannot register LoaderProbe fault controls");
+}
+
+JNIEXPORT jint JNICALL Agent_OnLoad(JavaVM *vm, char *options, void *reserved)
+{
+    (void) options;
+    (void) reserved;
+    if ((*vm)->GetEnv(vm, (void **) &ti, JVMTI_VERSION_1_2) != JNI_OK) return JNI_ERR;
+    jvmtiEventCallbacks callbacks = {0};
+    callbacks.VMInit = on_vm_init;
+    callbacks.ClassPrepare = on_class_prepare;
+    if ((*ti)->SetEventCallbacks(ti, &callbacks, sizeof callbacks) != JVMTI_ERROR_NONE
+        || (*ti)->SetEventNotificationMode(ti, JVMTI_ENABLE, JVMTI_EVENT_VM_INIT, NULL)
+            != JVMTI_ERROR_NONE
+        || (*ti)->SetEventNotificationMode(ti, JVMTI_ENABLE, JVMTI_EVENT_CLASS_PREPARE, NULL)
+            != JVMTI_ERROR_NONE) return JNI_ERR;
+    return JNI_OK;
+}
+```
+
+Complete future03A `loader-version-fixture.c`:
+
+```c
+/* Typed loader-only companion; every generic fakepq body remains resolution-only. */
+#ifdef SPQlibVersion
+#error "Compile this companion without the generic fixture symbol rename"
+#endif
+__attribute__((visibility("default")))
+int SPQlibVersion(void)
+{
+    return 0;
+}
+```
 #### JDBC-PQ-03B-EXTRACT
 
 Files: `src/main/java/org/stuntgres/pq/NativeExtractor.java` (replaces the stub),
@@ -8927,9 +11002,27 @@ Files: `src/main/java/org/stuntgres/pq/NativeExtractor.java` (replaces the stub)
 
 Step. Replace the stub with the file of 8.3.
 
-Tests to write first (`NativeExtractorTest`, `@UnitTest`; `run`, `N`, `ALL` and
-`LoaderProbe` as in PQ-03A; `R` = `N/resources`; `@TempDir Path cache`; property
-`stuntgres.native.cache` = `cache`):
+Tests to write first (`NativeExtractorTest`, `@UnitTest`; `run`, `ALL` and
+`LoaderProbe` as in PQ-03A; `@TempDir Path cache`; property
+`stuntgres.native.cache` = `cache`). This test class prepares its own `N` with
+`LoaderProbe.prepareFixtures()`; it never borrows `NativeLoaderTest`'s static state.
+It also creates and owns a separate fresh temporary class-path root `R`, not an
+assumed `N/resources`. Before any child starts, create
+`R/META-INF/native/linux-<arch>/`, with `<arch>` = `x86_64` for `os.arch=amd64`,
+otherwise `os.arch` (`x86_64` or `aarch64` on supported hosts). Copy the typed
+`N/full/libspq.so` and actual `N/full/libstuntgres_jni.so` there under those names.
+Write `natives.sha256` as US-ASCII: first the shim, then the target, each line
+containing the lower-case SHA-256 of that copied file's bytes, two spaces, its
+basename and `\n`. Use JDK `MessageDigest`, not `NativeExtractor` or its helpers.
+For the existing jar smoke, keep this typed fixture root alive and pass
+`LIBSPQ="$N/full/libspq.so"` to the unchanged jar target; do not use the shared
+resolution-only `target/test-native/full/libspq.so` or overwrite builder output.
+Pass `R` only to resource-bearing children; leave `stuntgres.native.dir` and the
+private native test-seam properties unset so these children exercise extraction.
+Neither this preparation nor the loader tests install resources on the shared
+class path. After all owned children finish, delete owned `R` and `N` with
+`LoaderProbe.deleteTree`; setup failure also cleans both, retaining the primary
+failure and suppressed cleanup errors. Keep every test and assertion below:
 - `resourcesAreExtractedOnceAndReused`: class path `[R]`, step `load`: `ALL`. Then:
   `cache` contains exactly one directory, its name has 32 characters; `libspq.so` in it
   has the permissions `r-x------`; `cache` has `rwx------`; the inode
