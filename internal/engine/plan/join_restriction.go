@@ -19,7 +19,7 @@ import (
 // original join's foreign-scan identity. Nil declines.
 func JoinRestriction(root Node, predicate expr.Expr) Node {
 	join, ok := root.(*JoinNode)
-	if !ok || join.Kind != parser.JoinInner && join.Kind != parser.JoinLeft || len(join.Merges) != 0 {
+	if !ok || join.OutputSlots != nil || join.Kind != parser.JoinInner && join.Kind != parser.JoinLeft || len(join.Merges) != 0 {
 		return nil
 	}
 	before, after := PartitionJoinConjuncts(join, predicate)
@@ -30,17 +30,20 @@ func JoinRestriction(root Node, predicate expr.Expr) Node {
 	if copy.ScanOwner == nil {
 		copy.ScanOwner = join
 	}
-	copy.Left = &FilterNode{QuerySchema: join.Left.Schema(), Child: join.Left, Predicate: before}
+	copy.Left = &FilterNode{QuerySchema: join.Left.Schema(), Child: join.Left, Predicate: before, NoJoinAssociation: true}
 	if after == nil {
 		return &copy
 	}
-	return &FilterNode{QuerySchema: join.Schema(), Child: &copy, Predicate: after}
+	return &FilterNode{QuerySchema: join.Schema(), Child: &copy, Predicate: after, NoJoinAssociation: true}
 }
 
 // PartitionJoinConjuncts splits a top-level conjunction into the conjuncts
 // JoinLeftRestriction admits and the rest; any other expression moves or stays
 // whole. Ordinary Boolean evaluation of each part is unchanged.
 func PartitionJoinConjuncts(join *JoinNode, predicate expr.Expr) (before, after expr.Expr) {
+	if join.OutputSlots != nil {
+		return nil, predicate
+	}
 	if logical, ok := predicate.(LogicalExpr); ok && logical.Op == parser.LogicalAnd && !logical.QueryRight {
 		leftBefore, leftAfter := PartitionJoinConjuncts(join, logical.Left)
 		rightBefore, rightAfter := PartitionJoinConjuncts(join, logical.Right)
@@ -68,6 +71,9 @@ func PartitionJoinConjuncts(join *JoinNode, predicate expr.Expr) (before, after 
 // input instead of on joined rows: it reads only left columns of the join's own
 // frame, and its evaluation properties do not depend on where it runs.
 func JoinLeftRestriction(join *JoinNode, predicate expr.Expr) bool {
+	if join.OutputSlots != nil {
+		return false
+	}
 	if logical, ok := predicate.(LogicalExpr); ok && logical.QueryRight {
 		return false
 	}

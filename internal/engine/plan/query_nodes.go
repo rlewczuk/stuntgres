@@ -100,7 +100,8 @@ type JoinNode struct {
 	Correlations              []FunctionCorrelation
 	// ScanOwner is the canonical join of an execution-private copy, so foreign
 	// scans below the copy keep the canonical owner identity. Nil otherwise.
-	ScanOwner *JoinNode
+	ScanOwner   *JoinNode
+	OutputSlots []int // Immutable outward-slot to child-concat permutation; nil is concatenation.
 }
 
 // Captures retain their binding namespace and written origin while an enclosing

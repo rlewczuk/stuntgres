@@ -37,6 +37,8 @@ type State struct {
 	routineSource          routineSourceBinding  // Existing live attachment shared by retained state copies.
 	Locking                bool
 	IdentityReads          bool
+	associationAdmission   uint8
+	associationRoot        *plan.ProjectNode
 	inherited              plan.RowMark
 	Frame                  uint32
 	Outer                  *Context

@@ -61,8 +61,9 @@ type ValuesNode struct {
 
 type FilterNode struct {
 	QuerySchema
-	Child     Node
-	Predicate expr.Expr
+	Child             Node
+	Predicate         expr.Expr
+	NoJoinAssociation bool // Execution-private synthetic filters cannot mint a new proof.
 }
 
 type SortKey struct {

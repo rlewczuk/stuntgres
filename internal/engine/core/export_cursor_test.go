@@ -222,3 +222,23 @@ func CursorQueryStage(x *sqlCursor) *exec.Stage { return x.queryStage }
 
 // CursorExecutionState borrows the cursor's actual retained executor owner.
 func CursorExecutionState(c *sqlCursor) *exec.State { return &c.state }
+
+// ScopeEnterProtocolProducer lends the actual current protocol owner.
+func ScopeEnterProtocolProducer(s *StatementScope, c *sqlCursor) {
+	s.enterProtocolProducer(c)
+}
+
+// ScopeAuthorizeSQLCursor performs the normal current-source admission.
+func ScopeAuthorizeSQLCursor(s *StatementScope, c *sqlCursor) error {
+	return s.authorizeSQLCursor(c)
+}
+
+// CursorOpenProducer opens the actual retained producer through its normal owner.
+func CursorOpenProducer(c *sqlCursor, s *StatementScope) error {
+	return c.openProducer(s)
+}
+
+// ScopeLeaveProtocolProducer ends the normal host and initializer attachment.
+func ScopeLeaveProtocolProducer(s *StatementScope, c *sqlCursor) {
+	s.leaveProtocolProducer(c)
+}

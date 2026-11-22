@@ -37,6 +37,12 @@ Hot paths pass scalar arguments rather than copying whole nodes per row.
   Lexical child traversal and selected conversion wrappers preserve those rules.
 - Rebuild/substitution preserve provider identity, input assembly, Usage and
   original occurrence without importing live authority or cached values.
+- Association is execution-private: accepted trees keep nil output maps and false
+  synthetic-filter prohibitions. Every synthetic filter retains that prohibition.
+- Predicates and hash keys read child-concatenation scratch; only a certified
+  boundary emits its full outward-to-scratch permutation, including unused slots.
+- Scalar slot mapping preserves selected providers, all Info and occurrence/origin
+  provenance; changed subsets have fresh owners, unchanged suffixes retain theirs.
 - Lexical temporary frames save/restore across nested evaluation and failure;
   they are not SQL parameters or reusable callback state.
 - Opaque upper-layer mutation payloads are tested for presence and recovered by

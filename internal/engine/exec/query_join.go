@@ -3,6 +3,7 @@ package exec
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
@@ -11,6 +12,9 @@ import (
 )
 
 func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, error) {
+	if err := validateAssociationOutput(state, n); err != nil {
+		return Stage{}, err
+	}
 	foreignOwner := n // Private coercion rewrites must not create new scan owners.
 	if n.ScanOwner != nil {
 		foreignOwner = n.ScanOwner
@@ -192,7 +196,15 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		if source.FlatCount == maxInt || len(source.Flat) > maxInt-width || len(source.presenceFlat) > maxInt-len(presence) {
 			return false, fmt.Errorf("stuntgres: join result is too large")
 		}
-		source.Flat = append(source.Flat, frame...)
+		if n.OutputSlots == nil {
+			source.Flat = append(source.Flat, frame...)
+		} else {
+			base := len(source.Flat)
+			source.Flat = slices.Grow(source.Flat, width)[:base+width]
+			for i, slot := range n.OutputSlots {
+				source.Flat[base+i] = frame[slot]
+			}
+		}
 		source.presenceFlat = append(source.presenceFlat, presence...)
 		if identity {
 			source.Provenance = append(source.Provenance, evaluation.QueryProvenance...)

@@ -125,6 +125,13 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 	case *plan.SortNode:
 		return openRetainedSortNode(ctx, state, n)
 	case *plan.ProjectNode:
+		// Admission belongs to this synchronous root opening, not the caller lifetime.
+		caller := state
+		admission, root := state.associationAdmission, state.associationRoot
+		defer func() {
+			caller.associationAdmission, caller.associationRoot = admission, root
+		}()
+		state.admitAssociation(n)
 		if n.RuleInvocation {
 			local := *state
 			local.Outer = state.Invocation
@@ -265,6 +272,12 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 		return Stage{Source: source, Columns: n.Schema()}, nil
 	}
 	if join, ok := n.Child.(*plan.JoinNode); ok && !queryHasMandatoryPhysicalFrontier(n.Child, state.Source) {
+		if state.associationFilter(n) {
+			proof := plan.JoinAssociationProof{Plain: state.associationPlain, AdmittedCall: state.associationCall}
+			if associated := plan.AssociateJoinPrefix(join, n.Predicate, proof); associated != nil {
+				return OpenNode(ctx, state, associated)
+			}
+		}
 		// A function right input always admits its predecessor rows
 		// first. Other inputs do so only in plain reads: locking and
 		// identity reads keep the post-join filter order.
