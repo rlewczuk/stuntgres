@@ -49,7 +49,9 @@ func catalogVectorRows(t *testing.T, p *fixture.Pair, b fixture.Backend, executo
 			if a, z, ok := columns[i].DecimalSize(); a != 0 || z != 0 || ok { t.Fatalf("vector precision=%d/%d/%t", a, z, ok) }
 		}
 	}
+	previousRaw := s.CheckRaw
 	s.CheckRaw = func(t *testing.T, i, row int, v any) bool {
+		if previousRaw != nil && previousRaw(t, i, row, v) { return true }
 		typ := s.Types[i]
 		if typ != "INT2VECTOR" && typ != "OIDVECTOR" { return false }
 		if v != nil {

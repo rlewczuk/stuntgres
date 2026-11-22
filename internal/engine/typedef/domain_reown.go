@@ -611,6 +611,11 @@ func (w *domainReowner) reownDomainOrArray(address ids.ObjectAddress, d *catalog
 		} else if d.SQLType.IsArray() {
 			if !d.SQLType.Concrete() {
 				typ = sqltype.LookupArray(sqltype.ID(target.ObjectID), d.Name(), base.Type)
+			} else if d.SQLType.IsBuiltin() && d.SQLType.Element().IsCatalogVector() {
+				if target != address || namespace != d.Namespace() || associated != d.Array {
+					return fmt.Errorf("stuntgres: builtin vector companion identity cannot be remapped")
+				}
+				typ, err = d.SQLType.RebindCatalogVectorArray(base.Type)
 			} else {
 				typ, err = sqltype.Array(sqltype.ID(target.ObjectID), d.Name(), base.Type)
 			}

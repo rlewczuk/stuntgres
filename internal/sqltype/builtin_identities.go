@@ -727,9 +727,6 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 				d.element.ID() == Polygon {
 				d.lookupOnly = true
 			}
-			if d.element.IsCatalogVector() {
-				d.lookupOnly = true
-			}
 		}
 	}
 	installStatisticDescriptors(byID)

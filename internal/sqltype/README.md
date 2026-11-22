@@ -26,6 +26,8 @@ The pgcrypto family lives in [pgcrypto](pgcrypto/README.md), which imports this 
   arrays, composites and other shared payloads never mutate after construction.
   Constructors either copy borrowed input or explicitly take exclusive ownership.
   NULL is framing, not empty text, empty bytes or the zero `Value`.
+  Array publication and mapping check nested catalog-vector leaves against their
+  captured numeric generation and shape; valid immutable nested payloads share.
 - `SameDatum` and `SamePayload` describe representation identity independently of
   SQL equality. Sharing a representation does not grant operators or casts.
 - Capabilities come from captured descriptor providers, not an OID, spelling or

@@ -120,42 +120,79 @@ func EmptyACLArrayValue(d *Descriptor) (Value, error) {
 	return Value{typ: d, array: &arrayPayload{dimensions: []ArrayDimension{{Lower: 1, Length: 0}}}}, nil
 }
 func ownedArray(d *Descriptor, dimensions []ArrayDimension, elements []Value) (Value, error) {
-	if !d.Concrete() || !d.IsArray() || len(dimensions) > 6 {
-		return Value{}, fmt.Errorf("invalid array payload descriptor or rank")
+	if err := checkArrayShape(d, dimensions, len(elements)); err != nil {
+		return Value{}, err
 	}
 	if d.IsCatalogVector() {
-		if len(dimensions) != 1 || dimensions[0].Lower != 0 || dimensions[0].Length != int32(len(elements)) {
-			return Value{}, fmt.Errorf("invalid catalog vector dimensions")
-		}
 		for _, element := range elements {
 			if element.typ != d.element || element.null {
 				return Value{}, fmt.Errorf("invalid catalog vector element")
 			}
 		}
-		return Value{typ: d, array: &arrayPayload{dimensions: dimensions, elements: elements}}, nil
+	} else {
+		for _, element := range elements {
+			if element.typ != d.element {
+				return Value{}, fmt.Errorf("foreign array element generation")
+			}
+			if !validCatalogVectorArrayElement(element, d.element) {
+				return Value{}, fmt.Errorf("invalid catalog vector array element")
+			}
+		}
+	}
+	return Value{typ: d, array: &arrayPayload{dimensions: dimensions, elements: elements}}, nil
+}
+
+// checkArrayShape is shared by checked construction and mapping, whose element
+// loop has already checked every transformed leaf before publishing its buffer.
+func checkArrayShape(d *Descriptor, dimensions []ArrayDimension, count int) error {
+	if !d.Concrete() || !d.IsArray() || len(dimensions) > 6 {
+		return fmt.Errorf("invalid array payload descriptor or rank")
+	}
+	if d.IsCatalogVector() {
+		if len(dimensions) != 1 || dimensions[0].Lower != 0 || dimensions[0].Length != int32(count) {
+			return fmt.Errorf("invalid catalog vector dimensions")
+		}
+		return nil
 	}
 	product := int64(1)
 	for _, dim := range dimensions {
 		if dim.Length <= 0 || int64(dim.Lower)+int64(dim.Length)-1 >= math.MaxInt32 {
-			return Value{}, fmt.Errorf("invalid array dimension")
+			return fmt.Errorf("invalid array dimension")
 		}
 		if product > int64(math.MaxInt32)/int64(dim.Length) {
-			return Value{}, sqlstate.New("54000", "array size exceeds the maximum allowed")
+			return sqlstate.New("54000", "array size exceeds the maximum allowed")
 		}
 		product *= int64(dim.Length)
 	}
 	if len(dimensions) == 0 {
 		product = 0
 	}
-	if product != int64(len(elements)) {
-		return Value{}, fmt.Errorf("array shape does not match elements")
+	if product != int64(count) {
+		return fmt.Errorf("array shape does not match elements")
 	}
-	for _, element := range elements {
-		if element.typ != d.element {
-			return Value{}, fmt.Errorf("foreign array element generation")
+	return nil
+}
+
+// Only genuine catalog-vector leaves need nested validation here. Their scalar
+// payloads are immutable and can be shared once their captured numeric authority
+// and representation have been checked.
+func validCatalogVectorArrayElement(v Value, expected *Descriptor) bool {
+	if !expected.IsCatalogVector() {
+		return true
+	}
+	if v.null {
+		return v == (Value{typ: expected, null: true})
+	}
+	if !v.validCatalogVectorPayload() {
+		return false
+	}
+	for _, number := range v.array.elements {
+		if number.typ != expected.element || number.null ||
+			expected.id == Int2Vector && (number.integer < math.MinInt16 || number.integer > math.MaxInt16) {
+			return false
 		}
 	}
-	return Value{typ: d, array: &arrayPayload{dimensions: dimensions, elements: elements}}, nil
+	return true
 }
 func (v Value) ArrayLen() int {
 	if v.null || v.array == nil {
@@ -235,6 +272,9 @@ func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value
 		if next.typ != d.BaseType().element || d.BaseType().IsCatalogVector() && next.null {
 			return Value{}, fmt.Errorf("invalid mapped element generation")
 		}
+		if !validCatalogVectorArrayElement(next, d.BaseType().element) {
+			return Value{}, fmt.Errorf("invalid mapped catalog vector element")
+		}
 		if next != old && (next.typ != old.typ || !SameDatum(next, old)) && elements == nil {
 			elements = slices.Clone(v.array.elements)
 		}
@@ -246,12 +286,10 @@ func (v Value) MapArray(d *Descriptor, transform func(Value, *Descriptor) (Value
 		v.typ = d
 		return v, nil
 	}
-	result, err := ownedArray(d.BaseType(), v.array.dimensions, elements)
-	if err != nil {
+	if err := checkArrayShape(d.BaseType(), v.array.dimensions, len(elements)); err != nil {
 		return Value{}, err
 	}
-	result.typ = d
-	return result, nil
+	return Value{typ: d, array: &arrayPayload{dimensions: v.array.dimensions, elements: elements}}, nil
 }
 
 // arrayElementRelabel classifies the selected SQL operation, not whether mapping

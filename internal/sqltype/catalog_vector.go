@@ -16,10 +16,27 @@ func (d *Descriptor) IsCatalogVector() bool {
 }
 
 // RebindCatalogVector retains builtin identity while reowning the element
-// generation during catalog import. Ordinary arrays keep their own constructor.
+// generation during catalog import.
 func (d *Descriptor) RebindCatalogVector(element *Descriptor) (*Descriptor, error) {
 	if !d.IsCatalogVector() || !element.Concrete() || element.id != d.element.id || !element.IsBuiltin() {
 		return nil, fmt.Errorf("invalid catalog vector element authority")
+	}
+	if element == d.element {
+		return d, nil
+	}
+	copy := *d
+	copy.element = element
+	return &copy, nil
+}
+
+// RebindCatalogVectorArray preserves a genuine companion's builtin metadata
+// while replacing only its captured vector element generation.
+func (d *Descriptor) RebindCatalogVectorArray(element *Descriptor) (*Descriptor, error) {
+	if !d.Concrete() || !d.IsBuiltin() || d.element == nil ||
+		!(d.id == 1006 && d.element.id == Int2Vector || d.id == 1013 && d.element.id == OidVector) ||
+		!d.element.IsCatalogVector() || !element.IsCatalogVector() ||
+		!element.Concrete() || element.id != d.element.id {
+		return nil, fmt.Errorf("invalid catalog vector companion element authority")
 	}
 	if element == d.element {
 		return d, nil

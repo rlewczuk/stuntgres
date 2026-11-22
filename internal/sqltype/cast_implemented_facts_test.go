@@ -51,10 +51,13 @@ func castUnitUniverse(t *testing.T) []castUnitFact {
 		id, _ := strconv.Atoi(p[1])
 		add(types[ID(id)], p[0], "R", "", "", p[2])
 	}
+	// Category A does not make a scalar vector an ordinary array fact.
+	add(types[22], "int2vector", "A", "", "", "")
+	add(types[30], "oidvector", "A", "", "", "")
 	add(types[1002], "char[]", "A", "", "char", "")
 	add(types[XML], "xml", "U", "", "", "")
 	add(types[143], "xml[]", "A", "", "xml", "")
-	for _, item := range strings.Fields("bool:1000 bytea:1001 name:1003 int2:1005 int4:1007 int8:1016 text:1009 oid:1028 json:199 jsonb:3807 jsonpath:4073 bpchar:1014 varchar:1015 float4:1021 float8:1022 date:1182 time:1183 timetz:1270 timestamp:1115 timestamptz:1185 interval:1187 numeric:1231 uuid:2951 regclass:2210 regtype:2211 regproc:1008 regprocedure:2207 regrole:4097 regcollation:4192 regnamespace:4090 regconfig:3735 regdictionary:3770 aclitem:1034 xid:1011") {
+	for _, item := range strings.Fields("bool:1000 bytea:1001 name:1003 int2:1005 int2vector:1006 int4:1007 int8:1016 text:1009 oid:1028 oidvector:1013 json:199 jsonb:3807 jsonpath:4073 bpchar:1014 varchar:1015 float4:1021 float8:1022 date:1182 time:1183 timetz:1270 timestamp:1115 timestamptz:1185 interval:1187 numeric:1231 uuid:2951 regclass:2210 regtype:2211 regproc:1008 regprocedure:2207 regrole:4097 regcollation:4192 regnamespace:4090 regconfig:3735 regdictionary:3770 aclitem:1034 xid:1011") {
 		name, id, _ := strings.Cut(item, ":")
 		n, _ := strconv.Atoi(id)
 		add(types[ID(n)], name+"[]", "A", "", name, "")
@@ -292,13 +295,89 @@ func castUnitExpected(source, target castUnitFact, context CoercionContext, all 
 	}
 	// Type-only RECORD values have no RowExpr permission, and concrete target
 	// shapes are not syntax's generic RECORD passthrough alias.
-	if source.element != "" && target.element != "" {
-		return castUnitExpected(all[source.element], all[target.element], context, all, edges)
+	sourceElement := castUnitArrayElement(source)
+	if sourceElement != "" && (target.name == "int2vector" || target.name == "oidvector") {
+		return false
+	}
+	if sourceElement != "" && target.element != "" {
+		return castUnitExpected(all[sourceElement], all[target.element], context, all, edges)
 	}
 	// parse_coerce.c's CoerceViaIO fallback uses category S, not pseudo kind:
 	// explicit string input can reach real CSTRING/VOID codecs, while their
 	// result carriers do not acquire implicit string conversion or storage.
 	return target.category == "S" && context != Implicit || source.category == "S" && context == Explicit
+}
+
+// REL_18_6 find_coercion_pathway lowers vector sources through their numeric
+// leaves, but excludes vector destinations from generic array coercion.
+func castUnitArrayElement(f castUnitFact) string {
+	switch f.name {
+	case "int2vector":
+		return "int2"
+	case "oidvector":
+		return "oid"
+	default:
+		return f.element
+	}
+}
+
+func castUnitVectorRejection(source, target castUnitFact, all map[string]castUnitFact) (string, bool) {
+	for source.base != "" {
+		source = all[source.base]
+	}
+	for target.base != "" {
+		target = all[target.base]
+	}
+	element := castUnitArrayElement(source)
+	if element == "" {
+		return "", false
+	}
+	if target.name == "int2vector" || target.name == "oidvector" {
+		return "cannot cast type " + castUnitDiagnosticName(source, all) + " to " + target.name, true
+	}
+	if target.element != "" {
+		return castUnitVectorRejection(all[element], all[target.element], all)
+	}
+	return "", false
+}
+
+// Diagnostic spellings are independent SQL type names, not descriptor output.
+func castUnitDiagnosticName(f castUnitFact, all map[string]castUnitFact) string {
+	if f.element != "" {
+		return castUnitDiagnosticName(all[f.element], all) + "[]"
+	}
+	switch f.name {
+	case "bool":
+		return "boolean"
+	case "char":
+		return `"char"`
+	case "int2":
+		return "smallint"
+	case "int4":
+		return "integer"
+	case "int8":
+		return "bigint"
+	case "float4":
+		return "real"
+	case "float8":
+		return "double precision"
+	case "bpchar":
+		return "character"
+	case "varchar":
+		return "character varying"
+	case "time":
+		return "time without time zone"
+	case "timetz":
+		return "time with time zone"
+	case "timestamp":
+		return "timestamp without time zone"
+	case "timestamptz":
+		return "timestamp with time zone"
+	case "record-shape", "record-null":
+		return "record"
+	default:
+		return f.name
+	}
 }
 func castUnitLabel(source, target castUnitFact, c CoercionContext) string {
 	return fmt.Sprintf("%s/%s/%d", source.name, target.name, c)

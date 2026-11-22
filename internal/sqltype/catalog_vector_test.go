@@ -96,8 +96,9 @@ func TestCatalogVectorRepresentation(t *testing.T) {
 		if !d.IsArray() || !d.IsCatalogVector() || !d.Concrete() || d.Element() != types[tc.element] || d.AssociatedArray() != tc.array || d.DiagnosticName() != tc.name {
 			t.Fatal("vector identity", tc, d)
 		}
-		if types[tc.array].Concrete() {
-			t.Fatal("vector companion unexpectedly executable")
+		companion, err := ConstructArray(context.Background(), types[tc.array], []Value{vectorUnitInput(t, d, "1 2")}, false)
+		if err != nil || companion.ArrayLen() != 1 || companion.ArrayElement(0).Type() != d || companion.ArrayElement(0).ArrayDimension(0) != (ArrayDimension{Lower: 0, Length: 2}) {
+			t.Fatal("checked vector companion element", companion, err)
 		}
 		facts, ok := d.PGTypeMetadata()
 		if !ok || facts.Element != tc.element || facts.Length != -1 || facts.ByValue || facts.Alignment != "i" || facts.Storage != "p" || facts.Category != "A" || facts.Subscript != 6179 {

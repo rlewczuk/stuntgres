@@ -75,6 +75,10 @@ func TestCastImplementedAdmission(t *testing.T) {
 					if !errors.As(err, &diagnostic) {
 						t.Fatal("missing owned SQL diagnostic", err)
 					}
+					if message, vectorTarget := castUnitVectorRejection(source, target, byName); vectorTarget {
+						castUnitError(t, err, "42846", message)
+						return
+					}
 					if diagnostic.Code != "42804" {
 						t.Fatalf("kernel classification=%s want 42804: %v", diagnostic.Code, err)
 					}

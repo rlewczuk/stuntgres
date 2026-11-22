@@ -63,6 +63,23 @@ func TestBuiltinsCopyTemplate(t *testing.T) {
 	for _, d := range first {
 		byID[d.id] = d
 	}
+	nextByID := make(map[ID]*Descriptor, len(second))
+	for _, d := range second {
+		nextByID[d.id] = d
+	}
+	for _, chain := range [][3]ID{{1006, Int2Vector, Int2}, {1013, OidVector, Oid}} {
+		for _, generation := range []map[ID]*Descriptor{byID, nextByID} {
+			outer, vector, number := generation[chain[0]], generation[chain[1]], generation[chain[2]]
+			if outer.element != vector || vector.element != number || vector.associatedArray != outer.id || !vector.IsCatalogVector() {
+				t.Fatal("catalog vector chain escaped generation", chain)
+			}
+		}
+		for _, id := range chain {
+			if byID[id] == nextByID[id] {
+				t.Fatal("catalog vector chain shares a descriptor", id)
+			}
+		}
+	}
 	vector := byID[TSVector]
 	if vector.ftsReal != byID[Float4] || vector.ftsRealArray != byID[1021] || vector.ftsConfig != byID[Regconfig] || vector.ftsRealArray.element != byID[Float4] || byID[Regconfig].ftsVector != vector || byID[1021].ftsVector != vector {
 		t.Fatal("ranking/headline companions escaped the cloned generation")
@@ -91,12 +108,17 @@ func TestBuiltinGenerationPeers(t *testing.T) {
 			}
 		}
 	}
-	for _, pair := range [][2]ID{{TSVector, TSQuery}, {TSVector, Text}, {TSQuery, Bool}, {Bool, Point}, {Int4Range, Bool}, {Int4, 1007}} {
+	for _, pair := range [][2]ID{{TSVector, TSQuery}, {TSVector, Text}, {TSQuery, Bool}, {Bool, Point}, {Int4Range, Bool}, {Int4, 1007}, {1006, Int2Vector}, {Int2Vector, Int2}, {1013, OidVector}, {OidVector, Oid}} {
 		if !linked(pair[0], pair[1]) {
 			t.Fatal("missing generation peer", pair)
 		}
 	}
 	if linked(TSVector, Int8) {
 		t.Fatal("unlinked builtins became peers")
+	}
+	for _, pair := range [][2]ID{{1006, OidVector}, {1013, Int2Vector}, {Int2Vector, Oid}, {OidVector, Int2}, {1006, Int2}, {1013, Oid}} {
+		if linked(pair[0], pair[1]) || linked(pair[1], pair[0]) {
+			t.Fatal("unlinked vector family descriptors became peers", pair)
+		}
 	}
 }
