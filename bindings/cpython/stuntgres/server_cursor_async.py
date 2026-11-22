@@ -63,7 +63,8 @@ class AsyncServerCursor(ServerCursorBase):
         if size is None:
             size = self.arraysize
         if size <= 0:
-            self._check_declared()
+            async with self._conn.lock:
+                self._check_declared()
             return []
         return await self._fetch(size)
 

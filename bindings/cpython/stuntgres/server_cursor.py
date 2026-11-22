@@ -61,7 +61,8 @@ class ServerCursor(ServerCursorBase):
         if size is None:
             size = self.arraysize
         if size <= 0:
-            self._check_declared()
+            with self._conn.lock:
+                self._check_declared()
             return []
         return self._fetch(size)
 
