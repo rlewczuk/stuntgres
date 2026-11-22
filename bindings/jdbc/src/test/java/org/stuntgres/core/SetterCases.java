@@ -7,6 +7,8 @@ import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.sql.Blob;
+import java.sql.Clob;
 import java.sql.Date;
 import java.sql.JDBCType;
 import java.sql.SQLException;
@@ -297,7 +299,9 @@ final class SetterCases {
         c("setObject(SQLXML)", (ps, i, c) -> { SQLXML x = c.createSQLXML(); x.setString("<a>1</a>"); ps.setObject(i, x); });
         c("setObject(Integer 5, JDBCType.INTEGER)", (ps, i, c) -> ps.setObject(i, 5, JDBCType.INTEGER));
         c("setObject(Integer 5, JDBCType.INTEGER, 0)", (ps, i, c) -> ps.setObject(i, 5, JDBCType.INTEGER, 0));
-                c("setClob(Reader)", (ps, i, c) -> ps.setClob(i, new StringReader("abc")));
+        c("setBlob(null Blob)", (ps, i, c) -> ps.setBlob(i, (Blob) null));
+        c("setClob(null Clob)", (ps, i, c) -> ps.setClob(i, (Clob) null));
+        c("setClob(Reader)", (ps, i, c) -> ps.setClob(i, new StringReader("abc")));
         c("setNClob(Reader)", (ps, i, c) -> ps.setNClob(i, new StringReader("abc")));
         family = "string";
         for (String m : new String[] {"Ascii", "Unicode", "Binary"}) {

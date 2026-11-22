@@ -1,10 +1,14 @@
 package org.stuntgres.core;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
+
 import java.io.InputStream;
 import java.io.Reader;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.sql.Array;
+import java.sql.Blob;
+import java.sql.Clob;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.sql.SQLType;
@@ -143,6 +147,16 @@ final class SetterCalls {
 
     void setRowId(int i, java.sql.RowId x) throws SQLException {
         throw ConversionErrors.notImplemented("setRowId(int, RowId)");
+    }
+
+    void setBlob(int i, Blob x) throws SQLException {
+        assertNull(x, "connection-free setBlob adapter accepts only null Blob");
+        value = BasicSetters.setNull(Types.BLOB, context);
+    }
+
+    void setClob(int i, Clob x) throws SQLException {
+        assertNull(x, "connection-free setClob adapter accepts only null Clob");
+        value = BasicSetters.setNull(Types.CLOB, context);
     }
 
     void setClob(int i, Reader x) throws SQLException {
