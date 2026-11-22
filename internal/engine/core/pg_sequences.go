@@ -43,7 +43,7 @@ func (e *Engine) capturePGSequencesLocked(scope *StatementScope, ref ids.ObjectR
 	if err != nil {
 		return nil, err
 	}
-	provider := &exec.PGSequencesSource{Host: HostOf(scope)}
+	provider := &exec.PGSequencesSource{}
 	for _, address := range addresses {
 		provider.Refs = append(provider.Refs, e.Catalog.Domain.Ref(base.Epoch(), address))
 	}

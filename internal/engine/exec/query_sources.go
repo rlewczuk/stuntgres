@@ -284,7 +284,6 @@ func (s *Source) PhysicalRef(index int) ids.ObjectRef {
 
 // Definitions are snapshot-owned; completion uses the exact current incarnation.
 type PGSequencesSource struct {
-	Host       Host
 	Refs       []ids.ObjectRef
 	Predicates []expr.Expr
 }
@@ -320,7 +319,11 @@ func openPGSequencesStage(state *State, source *Source, schema []catalog.Column)
 			if !admitted {
 				continue
 			}
-			if err := p.Host.CompletePGSequence(ctx, p.Refs[i], source.Anonymous[i]); err != nil {
+			host := source.LiveHost()
+			if host == nil {
+				return false, fmt.Errorf("stuntgres: missing pg_sequences invocation")
+			}
+			if err := host.CompletePGSequence(ctx, p.Refs[i], source.Anonymous[i]); err != nil {
 				return false, err
 			}
 			out.Selection = append(out.Selection, i)
