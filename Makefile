@@ -1,4 +1,4 @@
-.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps libspq libspq-check
+.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps libspq libspq-check cpython cpython-check
 
 # Library packages (including pgserver) may list only stuntgres/... paths;
 # cmd/stuntgres may also use cobra, viper and their dependencies.
@@ -116,3 +116,28 @@ libspq-check: libspq $(LIBSPQ_TEST_OBJS)
 	$(LIBSPQ_OUT)/obj/coexist
 	g++ $(LIBSPQ_TEST_OBJS) -L $(LIBSPQ_OUT)/lib -lspq -lpthread -Wl,-rpath,$(CURDIR)/$(LIBSPQ_OUT)/lib -o $(LIBSPQ_OUT)/spq_tests
 	$(LIBSPQ_OUT)/spq_tests
+
+# cpython: the Python DB-API binding (docs/CPYTHON.md). These targets need python3
+# (3.10 or newer) and what libspq needs. They are not part of quickcheck.
+# cpython-check also takes REFERENCE=1 (adds oracle mode; needs Docker) and SERVER=1
+# (adds server mode; builds cmd/stuntgres).
+PYTHON ?= python3
+SERVER ?= 0
+CPYTHON_SRC = bindings/cpython
+CPYTHON_OUT = build/cpython
+CPYTHON_SITE = $(CPYTHON_OUT)/site
+CPYTHON_RUN = $(PYTHON) -W error $(CPYTHON_SRC)/tools/runinstalled.py $(CPYTHON_SITE)
+
+# Build the wheel that carries libspq.so.
+cpython: libspq
+	$(PYTHON) $(CPYTHON_SRC)/tools/build_wheel.py --libspq $(LIBSPQ_OUT)/lib/libspq.so --out $(CPYTHON_OUT)/dist
+
+# Build the wheel, unpack it into a scratch directory and test the unpacked package.
+cpython-check: cpython
+	rm -rf $(CPYTHON_SITE)
+	$(PYTHON) -m zipfile -e $(CPYTHON_OUT)/dist/stuntgres-*.whl $(CPYTHON_SITE)
+	$(CPYTHON_RUN) --mode unit
+	$(CPYTHON_RUN) --mode native
+	$(PYTHON) -I -W error $(CPYTHON_SRC)/tools/wheel_smoke.py $(CPYTHON_SITE)
+	$(if $(filter 1,$(REFERENCE)),$(CPYTHON_RUN) --mode oracle)
+	$(if $(filter 1,$(SERVER)),$(CPYTHON_RUN) --mode server)
