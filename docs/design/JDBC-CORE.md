@@ -244,8 +244,38 @@ prefix are below `src/main/java/org/stuntgres/`, those starting with `test:` bel
    for the interface on JDK 17: one method per abstract method of the interface, the two
    it inherits from `java.sql.Wrapper` included (the concrete class must compile from the
    skeleton part on; the part named in section 2 overrides them), and per default method
-   that section 2 does not mark "JDK default", each with the body
+   that section 2 does not mark "JDK default", ordinarily with the body
    `throw Errors.notImplemented(<concrete class>.class, "<name>(<parameter types>)");`.
+   The only exceptions are these two `ConnectionRoot` methods, whose JDK declarations
+   require `SQLClientInfoException`; their diagnostic owner remains `PgConnection.class`:
+
+   ```java
+   @Override
+   public void setClientInfo(String name, String value) throws SQLClientInfoException {
+       SQLFeatureNotSupportedException failure =
+               Errors.notImplemented(PgConnection.class, "setClientInfo(String, String)");
+       throw new SQLClientInfoException(
+               failure.getMessage(), failure.getSQLState(), null, failure);
+   }
+
+   @Override
+   public void setClientInfo(Properties properties) throws SQLClientInfoException {
+       SQLFeatureNotSupportedException failure =
+               Errors.notImplemented(PgConnection.class, "setClientInfo(Properties)");
+       throw new SQLClientInfoException(
+               failure.getMessage(), failure.getSQLState(), null, failure);
+   }
+   ```
+
+   Each wrapper retains the actual factory-returned `SQLFeatureNotSupportedException`
+   object as its cause and copies that object's message and SQLState (`0A000`) unchanged.
+   Exactly the remaining 52 `ConnectionRoot` methods throw the original factory exception
+   directly; all other roots retain their existing rules. These two JDK-required outer
+   types refine the generic unsupported-root summary in 1.3: the same unsupported factory
+   exception remains the cause, not the directly thrown outer exception. The `null`
+   constructor argument adds no failed-property classification, map-content behavior or
+   map assertion requirement; the future real client-info behavior in 5.4 is unchanged.
+
    These files are data tables in the sense of rule R6 and are exempt from the 500-line
    limit; they carry a class comment that says how they were generated and are never
    edited by hand afterwards. A method of the interface that is deprecated (`getUnicodeStream`,
