@@ -10,6 +10,8 @@
   before adding, changing or migrating a test.
 - [docs/DRIVER.md](docs/DRIVER.md) and [docs/FIXTURES.md](docs/FIXTURES.md): public Go API contracts.
 - For C ABI or binding work, read [docs/LIBSPQ.md](docs/LIBSPQ.md): the libspq consumer contract.
+- For Python-driver work, read [docs/CPYTHON.md](docs/CPYTHON.md): the consumer
+  contract for `bindings/cpython`.
 - Each package's `README.md`: its contract, layer, imports and `## Testing` instructions.
 - [docs/GLOSSARY.md](docs/GLOSSARY.md): the engine's vocabulary; use its terms.
 - `docs/design/`: design notes; `.cswd/`: catalog-part workflow.
@@ -41,6 +43,11 @@
 - `bindings/libspq`: tagged Linux cgo package `main` over ordinary pure-Go
   `bindings/libspq/spq`; see [consumer contract](docs/LIBSPQ.md). Build/native tests:
   `make libspq` / `make libspq-check`; client tests run with ordinary Go tests.
+- `bindings/cpython`: the Python DB-API driver, package `stuntgres`: pure Python over
+  `ctypes` and libspq, standard library only. Not Go code or part of `make quickcheck`;
+  built by `make cpython`, tested by `make cpython-check` and
+  `python3 bindings/cpython/tools/runtests.py --mode <unit|oracle|server|native>`.
+  Read its [README](bindings/cpython/README.md) before editing it.
 - `cmd/stuntgres`: thin CLI/process/PID/TTY adapter over `pgserver`.
 - `internal/serverauth` and `internal/serverref`: shared account/userfile and
   reference-option owners used by the embedded server and CLI.
@@ -125,6 +132,8 @@ make generate                     # regenerate parser and Unicode tables
 make build                        # compile production packages
 make libspq                       # C shared library, static archive and headers
 make libspq-check                 # native C ABI checks and C++ suite
+make cpython                      # Python wheel with libspq.so; CPython >= 3.10
+make cpython-check                # Python unit/native + wheel smoke; REFERENCE=1, SERVER=1 add modes
 make check RUN='^TestName$'       # selected tests only; RACE=1, REFERENCE=1 optional
 make quickcheck                   # full Docker-free suite before review/merge
 make racecheck                    # full quick suite with -race

@@ -33,6 +33,8 @@ deadlines: 900 s for `check`, `racecheck` and `bench`; 1800 s for `quickcheck` a
 | `make build` | Compile all packages. |
 | `make libspq` | Build the C shared library, static archive and public headers under `build/libspq/`. |
 | `make libspq-check` | Build libspq, validate exports and C11 headers, check libpq-name coexistence, and run the C++ ABI suite. |
+| `make cpython` | Build `build/cpython/dist/stuntgres-<version>-py3-none-manylinux_<glibc>_<arch>.whl` from `bindings/cpython/stuntgres` plus `libspq.so`. Depends on `make libspq`; needs Linux/glibc, Go >=1.26 with cgo, a C compiler and Python (declared CPython >=3.10 compatibility), no pip or network. `PYTHON=` selects the interpreter. |
+| `make cpython-check` | Build the wheel, unpack it into `build/cpython/site`, run installed Python unit/native suites, then a separate isolated bundled-library smoke test. The native backend overrides `STUNTGRES_LIBSPQ` with checkout `build/libspq/lib/libspq.so`. `REFERENCE=1` adds oracle mode (Docker), `SERVER=1` adds server mode (builds `cmd/stuntgres`). Not part of `quickcheck`. Callers set an external deadline of 1800 s, plus 900 s per added mode; the target enforces no deadline. |
 | `make fmtcheck` | Check existing tracked production Go formatting (Python 3), excluding tests and files under `reference/` or `smoke/`; deleted files are skipped, inventory and formatter errors fail. |
 | `make check RUN='...'` | Selected tests only (`RUN` required). `RACE=1` adds `-race`; `REFERENCE=1` also runs the pinned PostgreSQL backend. |
 | `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. |
@@ -101,6 +103,14 @@ measurements, never assert timings in tests.
   support and must never be imported by production code.
 - The vendored doctest header at `bindings/libspq/tests/third_party/doctest.h`
   is test-only C++; its MIT licence is beside it in `LICENSE.doctest.txt`.
+- `bindings/cpython` runtime Python, tests and build tools use only the CPython
+  standard library (declared compatibility >=3.10) and are outside Go `make deps`.
+  The runtime also needs the wheel-bundled native library; building it needs the
+  native prerequisites listed above. The one vendored public-domain compliance
+  file, `bindings/cpython/tests/third_party/dbapi20.py`, is test-only and never
+  edited. Oracle/server modes extract libpq 18.6 and its native dependencies from
+  the pinned PostgreSQL 18.6 image, not third-party Python packages; the extracted
+  libraries are not installed system-wide or committed.
 
 ## Code statistics
 

@@ -5,10 +5,8 @@ process and exposes it through the Python Database API 2.0 (PEP 249). It exists 
 the unit tests of applications written for PostgreSQL can run against the embedded
 engine instead of a PostgreSQL server.
 
-**Status.** This document is the consumer contract that the implementation must meet.
-The package is being built by the `CPYTHON-*` catalog parts on top of libspq
-(`docs/LIBSPQ.md`); until they are done, treat every statement here as the
-specification, not as shipped behavior. Internal design lives in
+**Status.** Implemented as specified here. Build the package with `make cpython`;
+use `make cpython-check` for verification (section 11). Internal design lives in
 `docs/design/CPYTHON-PQ.md`, `CPYTHON-ADAPT.md`, `CPYTHON-DBAPI.md` and
 `CPYTHON-FEATURES.md`.
 
@@ -52,9 +50,10 @@ python3 -m pip install build/cpython/dist/stuntgres-*.whl
 - `pip install bindings/cpython` (from a checkout, after `make libspq`) builds and
   installs the same wheel without downloading anything.
 - `import stuntgres` loads no native library; the library is loaded by the first
-  connection. `stuntgres.libspq_version()` tells its version.
+  native operation, which may precede connecting. `stuntgres.libspq_version()` tells
+  its version.
 - To use another build of the library, set the environment variable `STUNTGRES_LIBSPQ`
-  to the absolute path of a `libspq.so` before the first connection.
+  to the absolute path of a `libspq.so` before the first native operation.
 
 ## 3. Connecting
 
@@ -462,6 +461,11 @@ Both need Go with cgo and a C compiler (for libspq, `docs/LIBSPQ.md` section 9) 
 pip or a network, and neither is part of `make quickcheck`. `make cpython-check
 REFERENCE=1` also runs the suite against real PostgreSQL (needs Docker), `SERVER=1`
 against the stuntgres wire server.
+
+The unit and native suites run against the Python package unpacked into
+`build/cpython/site`. The native backend explicitly sets `STUNTGRES_LIBSPQ` to the
+checkout's `build/libspq/lib/libspq.so`; it does not prove bundled-library loading.
+The separate isolated wheel smoke test verifies loading the wheel's bundled library.
 
 The test suite of the binding is run with
 `python3 bindings/cpython/tools/runtests.py --mode <unit|oracle|server|native>`

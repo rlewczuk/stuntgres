@@ -360,14 +360,19 @@ not advice.
 
 These are starting points for the binding designs, not decisions.
 
-**Python.** The natural shape is an implementation of psycopg 3's `pq` abstraction
-(`psycopg/pq/abc.py`) over libspq with `ctypes` or Cython, which lets psycopg,
-SQLAlchemy and Django run unchanged in sync and asyncio mode. psycopg drives only the
-nonblocking functions and waits on the descriptor. `ctypes` releases the GIL around
-calls and re-acquires it for callbacks. Fork-based runners (`multiprocessing` fork
-start method, `pytest-forked`, preloading servers) need rule 3; `pytest-xdist` workers
-are separate processes and each gets its own engine. psycopg's optional pipeline mode
-must be reported as unsupported.
+**Python.** `bindings/cpython` is a self-contained PEP 249 driver, package `stuntgres`
+([CPYTHON.md](CPYTHON.md)). Its `ctypes` declarations and `pq` layer provide the
+reusable native-handle seam; base generators drive nonblocking functions, while
+synchronous and asyncio wrappers own Python readiness waits. The loader loads
+libspq lazily at the first native operation, with signals blocked, and rejects
+reuse in a fork descendant after loading. The driver calls native cancellation on
+Ctrl-C or task cancellation and collects the interrupted operation's outcome.
+`ctypes` releases the GIL around native calls and re-acquires it for callbacks;
+callback wrappers contain Python exceptions. psycopg itself cannot select a
+third-party `pq` implementation; a psycopg adapter or SQLAlchemy/Django integration
+is outside this driver's contract, though it can reuse the `pq` seam. Fork-based
+runners need rule 3; separately started processes, including `pytest-xdist`
+workers, each own their engine rather than inheriting a loaded runtime.
 
 **Ruby.** A C extension with the `PG` namespace of the `pg` gem lets ActiveRecord and
 Sequel work. Use the `send…` functions with `rb_io_wait` on the descriptor so the

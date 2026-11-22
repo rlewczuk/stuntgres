@@ -20,6 +20,18 @@ package's `README.md` under `## Testing`.
   errors, descriptors, threads and fork. SQL only produces protocol shapes;
   SQL behavior remains covered in `reference/`. The Go tests beside
   `bindings/libspq/spq` are internal package unit tests, not a second SQL suite.
+- `bindings/cpython/tests` is a sanctioned Python binding suite outside `reference/`.
+  SQL supplies input/output for driver adaptation, lifecycle and protocol
+  contracts; SQL semantics still belong in `reference/`. It uses one set of
+  literal PostgreSQL 18.6 expectations across **oracle** (libpq 18.6 against the
+  pinned PostgreSQL 18.6 image), **server** (that libpq against `cmd/stuntgres`) and
+  **native** (libspq), plus **unit** mode without a native library. Existing class
+  mode and feature gates apply. An oracle pass with a native/server mismatch not
+  caused by the binding is engine/libspq work: add dual-mode reference coverage
+  and fix the owning layer, never weaken the Python expectation. Use
+  `python3 bindings/cpython/tools/runtests.py --mode <unit|oracle|server|native>`
+  or `make cpython-check`; package helpers are in the
+  [binding README](../bindings/cpython/README.md#testing).
 - Files tagged `//go:build reference` hold legacy PostgreSQL-only tests that run
   only with `REFERENCE=1` (a quick-mode run never covers them). Migrate them to
   untagged dual-mode tests when working in their area.
