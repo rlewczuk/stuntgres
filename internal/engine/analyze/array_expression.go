@@ -58,7 +58,7 @@ func (b *Binder) bindArray(raw parser.ArrayExpr, target sqltype.Usage, lookupUsa
 			}
 			operands[i] = o
 		}
-		if d := operands[i].descriptor(); d != nil && d.IsArray() {
+		if d := operands[i].descriptor(); d != nil && d.IsArray() && !d.IsCatalogVector() {
 			multidimensional = true
 		}
 	}
