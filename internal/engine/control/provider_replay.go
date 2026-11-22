@@ -106,7 +106,13 @@ func (c *dumpCollection) collectProvider(p *catalog.Procedure) error {
 	} else if p.Foreign != nil {
 		r.original = providerKey{p.Foreign.Name.Schema, p.Foreign.Name.Name, p.Signature}
 	} else {
-		identity, ok := catalog.BuiltinRoutineIdentityByOID(p.Address().ObjectID)
+		var identity catalog.RoutineIdentity
+		var ok bool
+		if p.Builtin != nil && routine.BuiltinRoutine(p.Address().ObjectID) == p.Builtin {
+			identity, ok = p.Builtin.Identity, true
+		} else {
+			identity, ok = catalog.BuiltinRoutineIdentityByOID(p.Address().ObjectID)
+		}
 		if !ok {
 			return fmt.Errorf("stuntgres: missing released provider identity")
 		}

@@ -314,21 +314,25 @@ func TestReferencePGProcBuiltinInventory(t *testing.T) {
 	facts := pgProcInventoryFacts(t)
 	t.Run("membership", func(t *testing.T) {
 		p := fixture.NewScenario(t)
-		want := make([][]any, len(facts))
+		want := make([][]any, len(facts)+1)
 		for i, fact := range facts {
 			want[i] = []any{fact[0]}
 		}
+		// The installed information-schema declaration is not a pg_proc.dat OID.
+		want[len(facts)] = []any{int64(13230)}
 		for _, b := range p.Backends() {
 			t.Run(b.Name, func(t *testing.T) {
 				// Native must expose the complete fixed-owned bag and nothing
 				// lookup-only. PostgreSQL has many additional executable owners;
 				// compare its exact supported-ID subset, never its total count.
 				where := "oid < 16384"
+				rows := want
 				if b.PG {
 					where = "oid IN (" + pgProcInventoryIDs(facts) + ")"
+					rows = want[:len(facts)]
 				}
 				step := fixture.Select("SELECT oid::bigint AS oid FROM pg_catalog.pg_proc WHERE "+where,
-					[]string{"oid"}, []string{"INT8"}, want)
+					[]string{"oid"}, []string{"INT8"}, rows)
 				step.Bag = true
 				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, step)
 				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Prepared(step))

@@ -74,6 +74,7 @@ func pgDependUnitBootstrap(t *testing.T, view catalog.Read) []pgcatalog.DependEd
 	extensionAddress := pgDependUnitAddress(3079, extension.ObjectID, 0)
 	languageAddress := pgDependUnitAddress(2612, language.ObjectID, 0)
 	want := []pgcatalog.DependEdge{
+		pgDependUnitEdge(1255, 13230, 0, 2615, 13229, 0, 'n'),
 		{languageAddress, extensionAddress, 'e'},
 		pgDependUnitEdge(2618, pgcatalog.ProgressCopyRuleOID, 0, 1259, pgcatalog.ProgressCopyOID, 0, 'i'),
 		pgDependUnitEdge(2618, pgcatalog.ProgressCreateIndexRuleOID, 0, 1259, pgcatalog.ProgressCreateIndexOID, 0, 'i'),

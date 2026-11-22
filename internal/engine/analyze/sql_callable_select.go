@@ -76,6 +76,9 @@ func (r *sqlCallableSelect) nameCanSelect(cast *parser.CastExpr) bool {
 		r.name == "is_valid" ||
 		r.name == "make_valid" ||
 		r.name == "isn_weak"
+	if definition, ok := functions.Lookup(r.name); ok && definition.CatalogSelect {
+		r.providerOverride = true
+	}
 	if r.name == "file_fdw_handler" || r.name == "file_fdw_validator" || r.name == "postgres_fdw_handler" || r.name == "postgres_fdw_validator" {
 		r.providerOverride = true
 	}

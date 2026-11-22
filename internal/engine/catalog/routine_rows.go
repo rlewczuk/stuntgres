@@ -5,6 +5,8 @@ package catalog
 // Source: https://raw.githubusercontent.com/postgres/postgres/REL_18_6/src/include/catalog/pg_proc.dat
 func builtinRoutineRows(d *BuiltinRoutineDeclaration) float32 {
 	switch d.Identity.ID {
+	case 13230: // information_schema._pg_expandarray(anyarray)
+		return 100
 	case 3689, 3690: // ts_stat
 		return 10000
 	case 6386: // current backend IO capabilities

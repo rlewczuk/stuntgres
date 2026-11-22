@@ -18,6 +18,8 @@ type builtinDisplayFacts struct {
 }
 
 var builtinRoutineDisplay = map[ids.OID]builtinDisplayFacts{
+	13230: {Language: catalog.SQLRoutineLanguage, Source: "SELECT * FROM pg_catalog.unnest($1) WITH ORDINALITY", Cost: 100},
+
 	2851: {Language: catalog.InternalRoutineLanguage, Source: "pg_walfile_name"},
 	2850: {Language: catalog.InternalRoutineLanguage, Source: "pg_walfile_name_offset"},
 	6213: {Language: catalog.InternalRoutineLanguage, Source: "pg_split_walfile_name"},

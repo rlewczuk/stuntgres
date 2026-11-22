@@ -12,6 +12,8 @@ var builtinRoutineProperties = map[ids.OID]struct {
 	support   ids.OID
 	leakproof bool
 }{
+	13230: {support: 3996},
+
 	56:   {support: 0, leakproof: true},
 	57:   {support: 0, leakproof: true},
 	60:   {support: 0, leakproof: true},

@@ -191,6 +191,9 @@ func TestRoutineInputNameDeclarations(t *testing.T) {
 		6430: {"shift"},
 		4566: {"oid"},
 		6119: {"pubname", "pubid", "relid", "attrs", "qual"},
+
+		// Installed information-schema declarations are separate from pg_proc.dat.
+		13230: {"", "x", "n"},
 	}
 	seen := 0
 	for _, d := range BuiltinProcedures(authorization.PrincipalRef{}) {

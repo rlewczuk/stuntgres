@@ -2104,6 +2104,7 @@ var BuiltinRoutineDeclarations = completeCastRoutines([]catalog.BuiltinRoutineDe
 	{catalog.RoutineIdentity{3033, ids.PGCatalogNamespaceOID, "set_bit", "1560,23,23"}, catalog.FunctionRoutine, 1560, true, expr.Immutable, 's', false, 0, 0, functions.BinaryRoutineProvider, nil},
 	{catalog.RoutineIdentity{4549, ids.PGCatalogNamespaceOID, "unicode_version", ""}, catalog.FunctionRoutine, 25, true, expr.Immutable, 's', false, 0, 0, functions.CatalogRoutineProvider, nil},
 	{catalog.RoutineIdentity{6099, ids.PGCatalogNamespaceOID, "icu_unicode_version", ""}, catalog.FunctionRoutine, 25, true, expr.Immutable, 's', false, 0, 0, functions.CatalogRoutineProvider, nil},
+	{catalog.RoutineIdentity{13230, 13229, "_pg_expandarray", "2277"}, catalog.FunctionRoutine, 2249, true, expr.Immutable, 's', true, 0, 0, functions.ArrayRoutineProvider, catalog.NewRoutineOutputs([]ids.OID{2283, 23}, "", "x", "n")},
 })
 
 var builtinRoutineByOID = indexBuiltinRoutineDeclarations()
