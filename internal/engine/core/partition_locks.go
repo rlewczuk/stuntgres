@@ -11,10 +11,12 @@ import (
 )
 
 // partitionReplayAllowed is the trust callback of partition.ConsumerBoundary:
-// the three Restore ALTER TABLE replays and the DEFAULT replay.
+// canonical index reconstruction and the ALTER TABLE/DEFAULT replays.
 func partitionReplayAllowed(op *session.Operation, auth AuthorizationView) func(parser.Statement, *catalog.Relation) bool {
 	return func(statement parser.Statement, d *catalog.Relation) bool {
 		switch s := statement.(type) {
+		case *parser.CreateIndex, *parser.AlterIndex:
+			return PartitionIndexReplayAllowed(op, auth, s, d)
 		case *parser.AlterTable:
 			return partitionCheckReplayAllowed(op, auth, s, d) || partitionUsingIndexReplayAllowed(op, auth, s, d) || PartitionUniqueReplayAllowed(op, auth, s, d)
 		case *parser.AlterTableDefault:

@@ -32,7 +32,7 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 			return fail(err)
 		}
 	}
-	if err := g.CollectGroup(auth.View, auth, auth.Catalog, stmt); err != nil {
+	if err := g.CollectGroup(auth.View, auth, auth.Catalog, stmt, partitionReplayAllowed(s.Op, auth)); err != nil {
 		return fail(err)
 	}
 	if v, ok := g.NeedsAttach(stmt); ok {
@@ -72,7 +72,7 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 		if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
 			return ids.ErrCatalogReplaced
 		}
-		if err := g.Check(auth.View, auth, stmt, false); err != nil {
+		if err := g.Check(auth.View, auth, stmt, false, partitionReplayAllowed(s.Op, auth)); err != nil {
 			return err
 		}
 		for address, observed := range g.Descriptors {

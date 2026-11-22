@@ -91,6 +91,7 @@ func exclusionTeardownFixture(t *testing.T, invalid bool, method string) (*core.
 }
 
 func TestPartitionExclusionReplayTeardown(t *testing.T) {
+	queuedEmptyReplayTeardown(t)
 	exclusionGuardTeardown(t)
 	exclusionPromotionTeardown(t)
 	for _, private := range []bool{false, true} {
@@ -364,6 +365,129 @@ func exclusionPromotionTeardown(t *testing.T) {
 			idx := e.CatalogRead().MustRelation(parent.Constraints.Exclusion[0].Index)
 			if idx.SQLIndex.Valid || c.Parent != idx.SQLIndex.Constraint.OID || !c.NoInherit || c.IsLocal || e.CatalogRead().MustRelation(c.Index).SQLIndex.PartitionParent != idx.Address() {
 				t.Fatal("ordinary gap DROP changed intended edge or healed parent")
+			}
+		})
+	}
+}
+
+func queuedEmptyReplayTeardown(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"__1_stuntgres_partition_replay", "__a_stuntgres_partition_replay", "__10_stuntgres_partition_replay"} {
+		if !partition.QueuedEmptyReplayName(name) {
+			t.Fatal("generated queued spelling rejected", name)
+		}
+	}
+	for _, name := range []string{"ordinary", "__stuntgres_partition_replay_1", "__0_stuntgres_partition_replay", "__01_stuntgres_partition_replay", "__A_stuntgres_partition_replay", "__g_stuntgres_partition_replay", "___1_stuntgres_partition_replay", "__1_stuntgres_partition_replay_extra", "__8000000000000000_stuntgres_partition_replay"} {
+		if partition.QueuedEmptyReplayName(name) {
+			t.Fatal("nongenerated queued spelling accepted", name)
+		}
+	}
+	for _, mutation := range []string{"ok", "hex", "next_window", "unpaired", "incomplete", "populated", "partial_bound", "target_revision", "peer_revision", "target_owner", "replacement", "foreign_engine", "public_engine"} {
+		t.Run("queued_"+mutation, func(t *testing.T) {
+			e := engine.New()
+			if mutation != "public_engine" {
+				stage, err := e.RestoreStage()
+				if err != nil {
+					t.Fatal(err)
+				}
+				e = stage
+			}
+			var op *session.Operation
+			var done func()
+			if mutation == "public_engine" {
+				op, done = roleOperation(t, e, "postgres")
+			} else {
+				op, done = enginetest.RestoreOperation(t, e, "postgres")
+			}
+			defer done()
+			name := "__1_stuntgres_partition_replay"
+			if mutation == "hex" {
+				name = "__a_stuntgres_partition_replay"
+			}
+			if mutation == "next_window" {
+				name = "__10_stuntgres_partition_replay"
+			}
+			bound := "DEFAULT"
+			if mutation == "partial_bound" {
+				bound = "FOR VALUES FROM(0) TO(10)"
+			}
+			for _, q := range []string{
+				"CREATE TABLE public.retained_parent(k INT) PARTITION BY RANGE(k)",
+				"CREATE TABLE public." + name + " PARTITION OF public.retained_parent " + bound,
+				"ALTER TABLE ONLY public.retained_parent ADD CONSTRAINT __stuntgres_partition_key_1 EXCLUDE USING btree(k WITH =)",
+			} {
+				roleExecute(t, e, op, q)
+			}
+			if mutation == "populated" {
+				roleExecute(t, e, op, "INSERT INTO public."+name+" VALUES(1)")
+			}
+			q := "ALTER TABLE public.retained_parent DETACH PARTITION public." + name
+			raw := enginetest.Statement(t, q).(*parser.AlterTableDetachPartition)
+			before := e.Catalog.State
+			record, err := partitioncmds.CapturePartitionReplayTeardown(e, op, raw)
+			if mutation == "public_engine" || mutation == "populated" || mutation == "partial_bound" {
+				if record.Target.Domain() != nil || mutation == "public_engine" && err == nil || e.Catalog.State != before {
+					t.Fatal("name acquired ineligible capture or capture changed catalog", record, err)
+				}
+				return
+			}
+			if err != nil || record.Kind != partition.ReplayDetachedGap || record.Complete {
+				t.Fatal("missing authentic queued pre-detach capture", record, err)
+			}
+			records := map[ids.ObjectAddress]partition.ReplayTeardown{record.Target.Address: record}
+			if mutation != "incomplete" {
+				roleExecute(t, e, op, q)
+				if err := partitioncmds.CapturePartitionReplayAfter(e, op, raw, records); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch mutation {
+			case "unpaired":
+				records = nil
+			case "target_revision":
+				roleExecute(t, e, op, "ALTER TABLE public."+name+" ADD COLUMN extra INT")
+			case "peer_revision":
+				roleExecute(t, e, op, "COMMENT ON TABLE public.retained_parent IS 'changed'")
+			case "target_owner":
+				roleExecute(t, e, op, "CREATE ROLE queued_actor")
+				roleExecute(t, e, op, "GRANT CREATE ON SCHEMA public TO queued_actor")
+				roleExecute(t, e, op, "ALTER TABLE public."+name+" OWNER TO queued_actor")
+			case "replacement":
+				roleExecute(t, e, op, "DROP TABLE public."+name)
+				roleExecute(t, e, op, "CREATE TABLE public."+name+"(k INT)")
+			case "foreign_engine":
+				other, err := engine.New().RestoreStage()
+				if err != nil {
+					t.Fatal(err)
+				}
+				otherOp, otherDone := enginetest.RestoreOperation(t, other, "postgres")
+				defer otherDone()
+				roleExecute(t, other, otherOp, "CREATE TABLE public."+name+"(k INT)")
+				e, op = other, otherOp
+			}
+			before = e.Catalog.State
+			count := len(records)
+			err = partitioncmds.ValidatePartitionReplayTeardown(e, op, raw.Partition, records)
+			accepted := mutation == "ok" || mutation == "hex" || mutation == "next_window"
+			if (err == nil) != accepted || e.Catalog.State != before || !accepted && len(records) != count {
+				t.Fatal("queued teardown authority/atomicity", mutation, err)
+			}
+			if !accepted {
+				return
+			}
+			if len(records) != 0 {
+				t.Fatal("completed capture not consumed")
+			}
+			roleExecute(t, e, op, "DROP TABLE public."+name)
+			parent := exclusionTeardownRelation(t, e, "retained_parent")
+			if len(parent.Partition.Children) != 0 || e.CatalogRead().MustRelation(parent.Constraints.Exclusion[0].Index).SQLIndex.Valid {
+				t.Fatal("queued cleanup healed invalidity or kept scratch membership")
+			}
+			if _, ok := e.CatalogRead().Relation(record.Target.Address); ok || e.Storage.Relations[record.Target.Address] != nil {
+				t.Fatal("queued cleanup retained captured relation/storage")
+			}
+			if err := partitioncmds.ValidatePartitionReplayTeardown(e, op, raw.Partition, records); err == nil {
+				t.Fatal("consumed capture reused")
 			}
 		})
 	}

@@ -51,6 +51,7 @@ type ReplayExecution struct {
 	LargeObjectAuthority bool // Only exact generated private-stage byte replay.
 	DefaultReplay        bool
 	PartitionAttach      bool
+	PartitionIndex       parser.Statement            // Exact canonical private reconstruction statement.
 	PartitionCheck       *catalog.Relation           // Exact leased private-import physical CHECK target.
 	PartitionUsingIndex  *partition.UsingIndexReplay // Exact leased private-import physical target/index.
 	PartitionUnique      *partition.UniqueReplay     // Exact private virtual definition/subtree lease.

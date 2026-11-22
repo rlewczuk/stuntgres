@@ -34,8 +34,8 @@ func WriteExtensionBoundary(statement parser.Statement, d *catalog.Relation) err
 
 // ConsumerBoundary rejects the statements partition hierarchies do not
 // support, with their 0A000/42P16 diagnostics. replayAllowed is the caller's
-// Restore trust check for the ALTER TABLE and ALTER ... DEFAULT replays; it is
-// consulted only for those statements, at the same point as before the move.
+// Restore trust check for supported reconstruction statements; ordinary ONLY
+// index construction consults it only after the concurrent-index boundary.
 // GiST CREATE admission uses only the captured method's native authority;
 // method and option diagnostics remain the ordinary index binder's responsibility.
 // Option-only foreign commands arrive as their original ForeignDDL through the
@@ -70,8 +70,21 @@ func ConsumerBoundary(read catalog.Read, statement parser.Statement, d *catalog.
 	case *parser.CreateIndex:
 		if d.Partition != nil && !s.Unique {
 			method, ok := read.LookupAccessMethod(s.Method)
-			if !ok || method.Native != catalog.GistAccessMethod && method.Native != catalog.SpgistAccessMethod && method.Native != catalog.BloomAccessMethod {
+			if !ok {
 				message = "partitioned indexes are unsupported"
+			} else {
+				switch method.Native {
+				case catalog.BtreeAccessMethod, catalog.HashAccessMethod:
+					if s.Concurrent.Character != 0 {
+						return sqlstate.New("0A000", fmt.Sprintf(`cannot create index on partitioned table "%s" concurrently`, d.Name()))
+					}
+					if s.Only && (replayAllowed == nil || !replayAllowed(s, d)) {
+						message = "partitioned indexes are unsupported"
+					}
+				case catalog.GistAccessMethod, catalog.SpgistAccessMethod, catalog.BloomAccessMethod:
+				default:
+					message = "partitioned indexes are unsupported"
+				}
 			}
 		}
 	case *parser.Reindex:

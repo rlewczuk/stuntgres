@@ -214,22 +214,20 @@ func TestReferencePGAttributeSystem(t *testing.T) {
 func TestReferencePGAttributeKinds(t *testing.T) {
 	pgAttributeScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		fixture.PGClassExec(t, p, b, b.DB, "CREATE TABLE pa18_kinds(id integer NOT NULL,label varchar(7) COLLATE \"C\",matrix integer[][])", "CREATE VIEW pa18_kinds_view AS SELECT id,label,matrix FROM pa18_kinds", "CREATE TABLE pa18_kinds_ctas AS SELECT id,label,matrix FROM pa18_kinds", "CREATE MATERIALIZED VIEW pa18_kinds_mv AS SELECT id,label,matrix FROM pa18_kinds", "CREATE INDEX pa18_kinds_idx ON pa18_kinds(id) INCLUDE(label)", "CREATE INDEX pa18_kinds_expr ON pa18_kinds((id+1))", "CREATE TYPE pa18_kinds_composite AS(id integer)", "CREATE SEQUENCE pa18_kinds_seq", "CREATE TABLE pa18_kinds_root(id integer) PARTITION BY RANGE(id)")
-		partitionIndexDDL := "CREATE INDEX pa18_kinds_pidx ON pa18_kinds_root(id)"
-		if b.PG {
-			fixture.PGClassExec(t, p, b, b.DB, partitionIndexDDL)
-			partitionIndexID := pgAttributeID(t, p, b.DB, "pa18_kinds_pidx")
+		rootID := pgAttributeID(t, p, b.DB, "pa18_kinds_root")
+		rootRows := append(pgAttributeSystemRows(rootID), pgAttributeRow(rootID, "id", 23, 4, 1, -1, 0, true, "i", "p", false, 0))
+		for _, prepared := range []bool{false, true} {
+			name := "pa18_kinds_pidx"
+			if prepared { name += "_prepared" }
+			s := fixture.Exec("CREATE INDEX "+name+" ON pa18_kinds_root(id)", 0)
+			s.Prepared = prepared
+			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
+			partitionIndexID := pgAttributeID(t, p, b.DB, name)
 			pgAttributeRead(t, p, b, b.DB, partitionIndexID, " AND attnum<0", nil)
 			pgAttributeRead(t, p, b, b.DB, partitionIndexID, " AND attnum>0", [][]any{pgAttributeRow(partitionIndexID, "id", 23, 4, 1, -1, 0, true, "i", "p", false, 0)})
-		} else {
-			rootID := pgAttributeID(t, p, b.DB, "pa18_kinds_root")
-			rootRows := append(pgAttributeSystemRows(rootID), pgAttributeRow(rootID, "id", 23, 4, 1, -1, 0, true, "i", "p", false, 0))
-			for _, prepared := range []bool{false, true} {
-				boundary := fixture.ImplicitError(partitionIndexDDL, fixture.Diagnostic{Code: "0A000", Message: "partitioned indexes are unsupported"})
-				boundary.Prepared, boundary.ErrorStage = prepared, "execute"
-				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, boundary)
-				pgAttributeRead(t, p, b, b.DB, rootID, "", rootRows)
-				fixture.PGAttributeCheck(t, p, b, b.DB, fixture.Select("SELECT c.relname,a.attname FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid WHERE c.relname='pa18_kinds_pidx'", []string{"relname", "attname"}, []string{"NAME", "NAME"}, nil))
-			}
+			fixture.PGAttributeCheck(t, p, b, b.DB, fixture.Select("SELECT relkind,i.indisvalid FROM pg_class c JOIN pg_index i ON i.indexrelid=c.oid WHERE c.oid=$1::oid", []string{"relkind", "indisvalid"}, []string{"CHAR", "BOOL"}, [][]any{{"I", true}}, partitionIndexID))
+			pgAttributeRead(t, p, b, b.DB, rootID, "", rootRows)
+			if got := pgAttributeID(t, p, b.DB, "pa18_kinds_root"); got != rootID { t.Fatal("root identity changed", got, rootID) }
 		}
 		for _, name := range []string{"pa18_kinds_view", "pa18_kinds_composite", "pa18_kinds_idx", "pa18_kinds_expr"} {
 			pgAttributeRead(t, p, b, b.DB, pgAttributeID(t, p, b.DB, name), " AND attnum<0", nil)

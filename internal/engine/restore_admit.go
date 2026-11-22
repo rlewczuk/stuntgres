@@ -336,7 +336,8 @@ func admitRestoreDropTable(r *restoreRun, op *session.Operation, s *parser.DropT
 		s.Mode != parser.DropRestrict ||
 		len(s.Names) != 1 ||
 		len(s.Names[0].Parts) != 2 ||
-		!strings.HasPrefix(s.Names[0].Parts[1].Text, partition.ReplayStem) {
+		(!strings.HasPrefix(s.Names[0].Parts[1].Text, partition.ReplayStem) &&
+			!partition.QueuedEmptyReplayName(s.Names[0].Parts[1].Text)) {
 		return sqlstate.New("0A000", "restore accepts only generated empty partition replay teardown")
 	}
 	return partitioncmds.ValidatePartitionReplayTeardown(r.stage, op, s.Names[0], r.partitions.teardowns)

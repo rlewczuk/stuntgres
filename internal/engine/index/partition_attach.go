@@ -43,6 +43,11 @@ func coverageComplete(r coverageReader, index *catalog.Relation) bool {
 		return index.SQLIndex.Valid
 	}
 	for _, child := range table.Partition.Children {
+		if relation, ok := r.LiveDescriptor(child).(*catalog.Relation); ok &&
+			relation.RelationKind == catalog.ForeignRelation &&
+			!index.SQLIndex.Unique && !index.SQLIndex.IsExclusion() {
+			continue
+		}
 		found := false
 		for address := range r.Descriptors() {
 			if r.Removed(address) {
@@ -224,6 +229,72 @@ func ValidatePartitionIndex(view catalog.Read, index, table *catalog.Relation) e
 		}
 	}
 	return nil
+}
+
+// FinalizePartitionIndexReplay completes only ordinary virtual indexes whose
+// actual attached backings validate. The captured source remains immutable.
+func FinalizePartitionIndexReplay(ctx context.Context, source catalog.Read) (catalog.Read, error) {
+	candidate := source
+	for range source.DescriptorCount() + 1 {
+		if err := ctx.Err(); err != nil {
+			return source, err
+		}
+		incomplete, changed := false, false
+		for _, descriptor := range candidate.Descriptors() {
+			index, ok := descriptor.(*catalog.Relation)
+			if !ok || index.SQLIndex == nil || index.SQLIndex.Unique || index.SQLIndex.Constraint != nil ||
+				index.SQLIndex.IsExclusion() || (index.SQLIndex.Method != catalog.BtreeMethod && index.SQLIndex.Method != catalog.HashMethod) {
+				continue
+			}
+			table, ok := candidate.Relation(index.SQLIndex.Parent)
+			if !ok {
+				return source, fmt.Errorf("stuntgres: invalid index parent")
+			}
+			if table.Partition == nil {
+				continue
+			}
+			if err := ValidateIndexDefinition(candidate, index); err != nil {
+				return source, err
+			}
+			for _, backing := range candidate.Descriptors() {
+				child, ok := backing.(*catalog.Relation)
+				if ok && child.SQLIndex != nil && child.SQLIndex.PartitionParent == index.Address() {
+					if err := ValidateIndexDefinition(candidate, child); err != nil {
+						return source, err
+					}
+				}
+			}
+			if !index.SQLIndex.Ready || !index.SQLIndex.Live {
+				return source, fmt.Errorf("stuntgres: invalid index publication state")
+			}
+			if !partitionIndexCoverageComplete(candidate, index) {
+				incomplete = true
+				continue
+			}
+			if index.SQLIndex.Valid {
+				continue
+			}
+			if index.Revision() == ids.DefinitionRevision(^uint64(0)) {
+				return source, fmt.Errorf("stuntgres: definition revision exhausted")
+			}
+			if candidate.State() == source.State() {
+				candidate = source.WithState(catalog.CloneState(source.State()))
+			}
+			next, definition := *index, *index.SQLIndex
+			definition.Valid = true
+			next.SQLIndex = &definition
+			next.ObjectRevision++
+			candidate.State().SetDescriptor(next.Address(), &next)
+			changed = true
+		}
+		if !incomplete {
+			return candidate, nil
+		}
+		if !changed {
+			break
+		}
+	}
+	return source, fmt.Errorf("stuntgres: incomplete ordinary partition index hierarchy")
 }
 
 // PartitionIndexValidity recomputes the validity of every partitioned index

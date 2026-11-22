@@ -373,6 +373,28 @@ func PartitionIndexDeclarationOrder(view catalog.Read, table *catalog.Relation) 
 	return indexes
 }
 
+// PartitionIndexChildNameParts supplies the native automatic child-index labels.
+// Included columns participate just as they do in PostgreSQL's cloned indexes.
+func PartitionIndexChildNameParts(parentIndex *catalog.Relation) (addition, suffix string) {
+	labels := make([]string, len(parentIndex.Columns))
+	for i, c := range parentIndex.Columns {
+		labels[i] = c.Name
+	}
+	suffix = "idx"
+	addition = strings.Join(labels, "_")
+	if parentIndex.SQLIndex.Constraint != nil {
+		suffix = "key"
+		if parentIndex.SQLIndex.IsExclusion() {
+			suffix = "excl"
+		}
+		if parentIndex.SQLIndex.Constraint.Primary {
+			suffix = "pkey"
+			addition = ""
+		}
+	}
+	return addition, suffix
+}
+
 // StagePartitionIndexChild attaches or creates the index of partition child
 // that corresponds to parentIndex of table, with its backing constraint, and
 // recurses into a partitioned child.
@@ -479,28 +501,13 @@ func StagePartitionIndexChild(h Host, auth ddl.Authority, table, parentIndex, ch
 	if err := h.CheckClonedIndexTablespaceCreation(auth, view, child.Persistence, child.Partition != nil); err != nil {
 		return nil, err
 	}
-	labels := make([]string, len(parentIndex.Columns))
-	for i, c := range parentIndex.Columns {
-		labels[i] = c.Name
-	}
-	suffix := "idx"
-	addition := strings.Join(labels, "_")
 	used := catalog.ConstraintNames(view, child.Namespace(), child)
 	for key := range view.Names() {
 		if key.ClassID == ids.RelationClassID && key.Namespace == child.Namespace() {
 			used[key.Name] = true
 		}
 	}
-	if parentIndex.SQLIndex.Constraint != nil {
-		suffix = "key"
-		if parentIndex.SQLIndex.IsExclusion() {
-			suffix = "excl"
-		}
-		if parentIndex.SQLIndex.Constraint.Primary {
-			suffix = "pkey"
-			addition = ""
-		}
-	}
+	addition, suffix := PartitionIndexChildNameParts(parentIndex)
 	name := catalog.GeneratedConstraintName(child.Name(), addition, suffix, used)
 	oid, err := h.AllocateOID()
 	if err != nil {
@@ -603,6 +610,10 @@ func StagePartitionIndexChildren(h Host, auth ddl.Authority, table, idx *catalog
 	}
 	for _, address := range table.Partition.Children {
 		child := h.StageRead().MustRelation(address)
+		if child.RelationKind == catalog.ForeignRelation &&
+			!idx.SQLIndex.Unique && !idx.SQLIndex.IsExclusion() {
+			continue
+		}
 		if _, err := StagePartitionIndexChild(h, auth, table, idx, child, allowIncompleteVirtual); err != nil {
 			return err
 		}

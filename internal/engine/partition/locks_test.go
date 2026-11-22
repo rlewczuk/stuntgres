@@ -40,7 +40,9 @@ func TestConsumerBoundaryCapturedGiSTIdentity(t *testing.T) {
 		{"spgist_alias", &catalog.AccessMethod{ObjectName: "spgist_alias", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 90002}, Native: catalog.SpgistAccessMethod}, true},
 		{"bloom", &catalog.AccessMethod{ObjectName: "bloom", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 90003}, Native: catalog.BloomAccessMethod}, true},
 		{"bloom_alias", &catalog.AccessMethod{ObjectName: "bloom_alias", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 90004}, Native: catalog.BloomAccessMethod}, true},
-		{"name_and_oid_spoof", &catalog.AccessMethod{ObjectName: "gist", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 783}, Native: catalog.BtreeAccessMethod}, false},
+		{"btree", &catalog.AccessMethod{ObjectName: "btree", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 403}, Native: catalog.BtreeAccessMethod}, true},
+		{"hash", &catalog.AccessMethod{ObjectName: "hash", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 405}, Native: catalog.HashAccessMethod}, true},
+		{"name_and_oid_spoof", &catalog.AccessMethod{ObjectName: "gist", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 783}, Native: catalog.BrinAccessMethod}, false},
 		{"brin", &catalog.AccessMethod{ObjectName: "brin", ObjectAddress: ids.ObjectAddress{ClassID: ids.AccessMethodClassID, ObjectID: 3580}, Native: catalog.BrinAccessMethod}, false},
 		{"missing", nil, false},
 	} {
@@ -64,8 +66,8 @@ func TestConsumerBoundaryCapturedGiSTIdentity(t *testing.T) {
 		captured    catalog.NativeAccessMethod
 		replacement catalog.NativeAccessMethod
 	}{
-		{"retained_gist_later_btree", catalog.GistAccessMethod, catalog.BtreeAccessMethod},
-		{"retained_btree_later_gist", catalog.BtreeAccessMethod, catalog.GistAccessMethod},
+		{"retained_gist_later_brin", catalog.GistAccessMethod, catalog.BrinAccessMethod},
+		{"retained_brin_later_gist", catalog.BrinAccessMethod, catalog.GistAccessMethod},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			method := &catalog.AccessMethod{

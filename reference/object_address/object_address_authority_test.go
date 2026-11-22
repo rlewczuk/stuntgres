@@ -22,24 +22,11 @@ func TestReferenceObjectAddressAuthorityRelations(t *testing.T) {
 		} {
 			objectAddressRun(t, p, b, c, fixture.Exec(q, 0))
 		}
-		partitionIndexSQL := "CREATE INDEX addr_part_idx ON addr_part(a)"
-		if b.PG {
-			objectAddressRun(t, p, b, c, fixture.Exec(partitionIndexSQL, 0))
-		} else {
-			// The address owner supports existing indexes; partitioned-index
-			// creation is a separate, explicitly unsupported native DDL route.
-			s := fixture.ImplicitError(partitionIndexSQL, fixture.Diagnostic{Code: "0A000", Message: "partitioned indexes are unsupported"})
-			s.ErrorStage = "execute"
-			objectAddressRun(t, p, b, c, s)
-			objectAddressRun(t, p, b, c, fixture.Select("SELECT count(*) AS n FROM pg_class WHERE relname='addr_part_idx'", []string{"n"}, []string{"INT8"}, [][]any{{int64(0)}}))
-		}
+		objectAddressRun(t, p, b, c, fixture.Exec("CREATE INDEX addr_part_idx ON addr_part(a)", 0))
 		for _, tc := range []struct{ name, kind string }{
 			{"addr_rel", "table"}, {"addr_part", "table"}, {"addr_child", "table"}, {"addr_idx", "index"}, {"addr_part_idx", "index"}, {"addr_seq", "sequence"}, {"addr_view", "view"}, {"addr_mat", "materialized view"}, {"addr_composite", "composite type"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				if tc.name == "addr_part_idx" && !b.PG {
-					return // Native capability/atomicity is asserted above.
-				}
 				// Composite relations use output-only kind text; inverse type is
 				// tested separately in AuthorityTypes, not faked as table lookup.
 				if tc.kind == "composite type" {

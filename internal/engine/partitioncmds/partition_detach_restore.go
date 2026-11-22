@@ -18,7 +18,9 @@ import (
 func CapturePartitionReplayTeardown(e *core.Engine, op *session.Operation, s *parser.AlterTableDetachPartition) (partition.ReplayTeardown, error) {
 	if len(s.Name.Parts) != 2 ||
 		len(s.Partition.Parts) != 2 ||
-		!strings.HasPrefix(s.Name.Parts[1].Text, partition.ReplayStem) && !strings.HasPrefix(s.Partition.Parts[1].Text, partition.ReplayStem) {
+		!strings.HasPrefix(s.Name.Parts[1].Text, partition.ReplayStem) &&
+			!strings.HasPrefix(s.Partition.Parts[1].Text, partition.ReplayStem) &&
+			!partition.QueuedEmptyReplayName(s.Partition.Parts[1].Text) {
 		return partition.ReplayTeardown{}, nil
 	}
 	e.Mu.Lock()
@@ -49,7 +51,8 @@ func CapturePartitionReplayTeardown(e *core.Engine, op *session.Operation, s *pa
 	if promotionReplayGap(auth.Catalog, p, c) {
 		kind = partition.ReplayPromotionGap
 	}
-	if !strings.HasPrefix(c.Name(), partition.ReplayStem) ||
+	queued := kind == partition.ReplayDetachedGap && partition.QueuedEmptyReplayName(c.Name())
+	if (!strings.HasPrefix(c.Name(), partition.ReplayStem) && !queued) ||
 		p.Partition == nil ||
 		kind == partition.ReplayDetachedGap && (len(p.Partition.Children) != 1 || !wholeReplayMember(p, c)) ||
 		c.Partition != nil {

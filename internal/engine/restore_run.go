@@ -253,11 +253,25 @@ func (h *restoreHost) Publish(ctx context.Context, op *session.Operation) error 
 	if err := h.run.controlOrigin.validate(h.target, h.run.sepgsql.authority); err != nil {
 		return err
 	}
-	if h.run.controlOrigin == detachedPublicControl {
-		_, err := h.target.ReplaceCatalogWithControl(ctx, h.run.stage, h.run.stage.CatalogRead(), op, h.run.sepgsql.authority)
+	stage := h.run.stage
+	stage.Mu.Lock()
+	source := stage.Catalog.Current()
+	stage.Mu.Unlock()
+	candidate, err := index.FinalizePartitionIndexReplay(ctx, source)
+	if err != nil {
 		return err
 	}
-	_, err := h.target.ReplaceCatalogInOperation(ctx, h.run.stage, h.run.stage.CatalogRead(), op)
+	stage.Mu.Lock()
+	current := stage.Catalog.Current() == source
+	stage.Mu.Unlock()
+	if !current || candidate.CatalogOwner() != source.CatalogOwner() || candidate.Epoch() != source.Epoch() {
+		return ids.ErrCatalogReplaced
+	}
+	if h.run.controlOrigin == detachedPublicControl {
+		_, err := h.target.ReplaceCatalogWithControl(ctx, stage, candidate, op, h.run.sepgsql.authority)
+		return err
+	}
+	_, err = h.target.ReplaceCatalogInOperation(ctx, stage, candidate, op)
 	return err
 }
 

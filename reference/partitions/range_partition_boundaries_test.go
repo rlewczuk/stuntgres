@@ -20,7 +20,7 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 		{"alter_default", "ALTER TABLE rp_boundary ALTER payload SET DEFAULT 'fresh'", "altering partition hierarchies is unsupported", 0, false},
 		{"alter_rename", "ALTER TABLE rp_boundary RENAME COLUMN payload TO label", "", 0, false},
 		{"alter_type", "ALTER TABLE rp_boundary ALTER payload TYPE VARCHAR(20)", "altering partition hierarchies is unsupported", 0, false},
-		{"index", "CREATE INDEX rp_boundary_index ON rp_boundary(payload)", "partitioned indexes are unsupported", 0, false},
+		{"index", "CREATE INDEX rp_boundary_index ON rp_boundary(payload)", "", 0, false},
 		{"reindex", "REINDEX TABLE rp_boundary", "partitioned indexes are unsupported", 0, false},
 	}
 	for _, c := range cases {
@@ -31,7 +31,7 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 				run(fixture.Exec("CREATE TABLE rp_boundary_a PARTITION OF rp_boundary FOR VALUES FROM(1) TO(3)", 0))
 				run(fixture.Exec("CREATE TABLE rp_boundary_b PARTITION OF rp_boundary FOR VALUES FROM(3) TO(5)", 0))
 				run(fixture.Exec("INSERT INTO rp_boundary VALUES(1,'a'),(3,'b')", 2))
-				if b.PG || c.name == "update_parent" || c.name == "update_leaf" || c.name == "alter_rename" || c.name == "row_lock" {
+				if b.PG || c.name == "update_parent" || c.name == "update_leaf" || c.name == "alter_rename" || c.name == "row_lock" || c.name == "index" {
 					if c.name == "lock" {
 						tx, err := b.DB.BeginTx(p.Ctx, nil)
 						if err != nil {
@@ -65,6 +65,10 @@ func TestReferenceRangePartitionBoundaries(t *testing.T) {
 						types[1] = "VARCHAR"
 					}
 					run(fixture.Select("SELECT * FROM rp_boundary ORDER BY k", names, types, rows))
+					if c.name == "index" {
+						run(fixture.Select("SELECT c.relkind,count(*) AS n FROM pg_class c JOIN pg_index i ON i.indexrelid=c.oid WHERE i.indrelid IN ('rp_boundary'::regclass,'rp_boundary_a'::regclass,'rp_boundary_b'::regclass) GROUP BY c.relkind ORDER BY c.relkind", []string{"relkind", "n"}, []string{"CHAR", "INT8"}, [][]any{{"I", int64(1)}, {"i", int64(2)}}))
+						run(fixture.Select("SELECT count(*) AS n FROM pg_inherits h JOIN pg_index i ON i.indexrelid=h.inhrelid WHERE h.inhparent='rp_boundary_index'::regclass AND h.inhseqno=1 AND NOT h.inhdetachpending", []string{"n"}, []string{"INT8"}, [][]any{{int64(2)}}))
+					}
 					if c.name == "alter_rename" {
 						run(fixture.Select("SELECT * FROM rp_boundary_a", names, types, rows[:1]))
 						run(fixture.Prepared(fixture.Select("SELECT * FROM rp_boundary_b", names, types, rows[1:])))

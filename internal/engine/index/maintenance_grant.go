@@ -23,7 +23,7 @@ type MaintenanceGrant struct {
 	Partition   bool
 }
 
-func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt parser.Statement, strict bool) error {
+func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt parser.Statement, strict bool, replayAllowed func(parser.Statement, *catalog.Relation) bool) error {
 	for address, observed := range g.Descriptors {
 		current, ok := view.Catalog.Relation(address)
 		if !ok || strict && current != observed {
@@ -66,6 +66,12 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 			}
 			if err := view.Check(env, access.Requirement{Object: ref, OwnerOnly: true}); err != nil {
 				return err
+			}
+			if s.Action == parser.AlterIndexActionAttach && !d.SQLIndex.Unique && d.SQLIndex.Constraint == nil &&
+				(d.SQLIndex.Method == catalog.BtreeMethod || d.SQLIndex.Method == catalog.HashMethod) &&
+				view.Catalog.MustRelation(d.SQLIndex.Parent).Partition != nil &&
+				(replayAllowed == nil || !replayAllowed(s, d)) {
+				return sqlstate.New("0A000", "partitioned indexes are unsupported")
 			}
 			if s.Action == parser.AlterIndexActionRename {
 				if err := view.CheckCreate(env, ref.Domain().Ref(ref.Epoch, d.Namespace())); err != nil {

@@ -32,7 +32,9 @@ func ExecuteIndexMaintenance(e *core.Engine, scope *core.StatementScope, stmt pa
 	if g == nil {
 		return fail(fmt.Errorf("stuntgres: index utility has no relation admission"))
 	}
-	if err := g.Check(auth.View, auth, stmt, true); err != nil {
+	if err := g.Check(auth.View, auth, stmt, true, func(raw parser.Statement, d *catalog.Relation) bool {
+		return core.PartitionIndexReplayAllowed(scope.Op, auth, raw, d)
+	}); err != nil {
 		return fail(err)
 	}
 	if err := scope.CaptureIdentityLocked(auth); err != nil {

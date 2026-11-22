@@ -38,6 +38,42 @@ func TestBtreeIndexSyntaxAndOptions(t *testing.T) {
 		t.Fatal("lost positions", index)
 	}
 }
+
+func TestBtreeIndexOnlySyntax(t *testing.T) {
+	position := func(character int) Position {
+		if character == 0 { return Position{} }
+		return Position{Offset: character-1, Character: character}
+	}
+	for _, tc := range []struct {
+		query, name string
+		skip bool
+		namePos, schemaPos, tablePos, keyPos int
+	}{
+		{"CREATE INDEX ON ONLY public.t(v)", "", false, 0, 22, 29, 31},
+		{"CREATE INDEX i ON ONLY public.t(v)", "i", false, 14, 24, 31, 33},
+		{"CREATE INDEX IF NOT EXISTS i ON ONLY public.t(v)", "i", true, 28, 38, 45, 47},
+	} {
+		statements, err := Parse(tc.query)
+		if err != nil || len(statements) != 1 { t.Fatal(tc.query, statements, err) }
+		index, ok := statements[0].(*CreateIndex)
+		if !ok { t.Fatalf("%s: unexpected statement %T", tc.query, statements[0]) }
+		want := CreateIndex{
+			Name: Identifier{Text: tc.name, Pos: position(tc.namePos)}, Only: true, IfNotExists: tc.skip,
+			Table: ObjectName{Parts: []Identifier{{Text: "public", Pos: position(tc.schemaPos)}, {Text: "t", Pos: position(tc.tablePos)}}},
+			Method: "btree", Keys: []IndexKey{{Column: Identifier{Text: "v", Pos: position(tc.keyPos)}, Pos: position(tc.keyPos), Nulls: NullsDefault}},
+			Pos: position(1),
+		}
+		if !reflect.DeepEqual(*index, want) { t.Fatalf("%s: got %#v want %#v", tc.query, *index, want) }
+	}
+	for _, query := range []string{
+		"CREATE INDEX ON ONLY", "CREATE INDEX i ON ONLY public.t()",
+		"CREATE INDEX IF NOT EXISTS ON ONLY public.t(v)", "CREATE INDEX ON ONLY public.t(v) junk",
+	} {
+		statements, err := Parse(query)
+		var diagnostic *sqlstate.Error
+		if statements != nil || !errors.As(err, &diagnostic) || diagnostic.Code != "42601" { t.Fatal(query, statements, diagnostic, err) }
+	}
+}
 func TestBtreeIndexSyntaxDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ query, message, position string }{
 		{"CREATE INDEX s.i ON t(n)", `syntax error at or near "."`, "15"},

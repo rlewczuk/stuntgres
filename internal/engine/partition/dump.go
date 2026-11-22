@@ -142,6 +142,35 @@ func KeySQL(ctx context.Context, catalogView catalog.Read, d *catalog.Relation) 
 	return text.String(), nil
 }
 
+func dumpOrdinaryIndexReplay(idx *catalog.Relation) bool {
+	d := idx.SQLIndex
+	return d != nil && d.Valid && !d.Unique && d.Constraint == nil && !d.IsExclusion()
+}
+
+func dumpForeignIndexReplay(idx *catalog.Relation) bool {
+	d := idx.SQLIndex
+	return dumpOrdinaryIndexReplay(idx) && (d.Method == catalog.BtreeMethod || d.Method == catalog.HashMethod)
+}
+
+func dumpForeignIndexTable(view catalog.Read, parent *catalog.Relation) bool {
+	if parent.Partition == nil {
+		return false
+	}
+	for _, child := range parent.Partition.Children {
+		if view.MustRelation(child).RelationKind != catalog.ForeignRelation {
+			continue
+		}
+		for _, descriptor := range view.Descriptors() {
+			idx, ok := descriptor.(*catalog.Relation)
+			if ok && dumpForeignIndexReplay(idx) && idx.SQLIndex.Parent == parent.Address() {
+				return true
+			}
+		}
+		break
+	}
+	return false
+}
+
 // PARTITION OF copies rank zero and inherits order, defaults and NOT NULL names.
 // Existing-table attachment need not have any of those properties. Decide from
 // captured definitions, not a historical CREATE/ATTACH flag, so logical replay
@@ -160,6 +189,9 @@ func DumpNeedsAttach(view catalog.Read, d *catalog.Relation) bool {
 		}
 	}
 	parent := view.MustRelation(d.Membership.Parent)
+	if (d.RelationKind == catalog.ForeignRelation || d.Membership.DefaultBound) && dumpForeignIndexTable(view, parent) {
+		return true
+	}
 	if len(d.ColumnMeta.Dropped) != 0 || !slices.Equal(d.Attributes, parent.Attributes) || d.ColumnMeta.HighWater != parent.ColumnMeta.HighWater {
 		return true
 	}

@@ -19,6 +19,17 @@ func prepareRestoreReplayFlags(r *restoreRun, op *session.Operation, stmt parser
 	_, replay.CommentAuthority = stmt.(*parser.Comment)
 	_, replay.Execution.DefaultReplay = stmt.(*parser.AlterTableDefault)
 	_, replay.Execution.PartitionAttach = stmt.(*parser.AlterTableAttachPartition)
+	replay.Execution.PartitionIndex = nil
+	switch s := stmt.(type) {
+	case *parser.CreateIndex:
+		if s.Only && !s.Unique && !s.IfNotExists && s.Concurrent.Character == 0 {
+			replay.Execution.PartitionIndex = s
+		}
+	case *parser.AlterIndex:
+		if s.Action == parser.AlterIndexActionAttach && !s.IfExists {
+			replay.Execution.PartitionIndex = s
+		}
+	}
 	replay.Execution.LargeObjectAuthority = false
 	if selected, ok := stmt.(*parser.Select); ok {
 		replay.Execution.LargeObjectAuthority = largeobject.RestoresBytes(selected)

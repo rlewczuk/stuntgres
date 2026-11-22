@@ -120,7 +120,17 @@ func PartitionDumpIndexBacking(view catalog.Read, index, table ids.ObjectAddress
 
 func PartitionIndexPreservedInvalid(view catalog.Read, index *catalog.Relation) bool {
 	table, ok := view.Relation(index.SQLIndex.Parent)
-	return ok && table.Partition != nil && !index.SQLIndex.Valid && partitionIndexCoverageComplete(view, index)
+	if !ok || table.Partition == nil || index.SQLIndex.Valid || !partitionIndexCoverageComplete(view, index) {
+		return false
+	}
+	// Foreign coverage supplies no backing to detach and reattach.
+	// Empty legacy trees still require their existing scratch-gap recipe.
+	for _, address := range table.Partition.Children {
+		if view.MustRelation(address).RelationKind != catalog.ForeignRelation {
+			return true
+		}
+	}
+	return len(table.Partition.Children) == 0
 }
 
 func PartitionReplayNameCompare(view catalog.Read, a, b *catalog.Relation) int {
@@ -134,6 +144,9 @@ func PartitionPreservedReplayChild(view catalog.Read, table *catalog.Relation) *
 	var chosen *catalog.Relation
 	for _, address := range table.Partition.Children {
 		child := view.MustRelation(address)
+		if child.RelationKind == catalog.ForeignRelation {
+			continue
+		}
 		if chosen == nil || PartitionReplayNameCompare(view, child, chosen) < 0 {
 			chosen = child
 		}

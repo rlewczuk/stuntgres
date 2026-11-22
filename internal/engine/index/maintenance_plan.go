@@ -80,8 +80,8 @@ func (g *MaintenanceGrant) AddTarget(view catalog.Read, name parser.ObjectName, 
 // CollectGroup checks the whole requested group, then collects the parents
 // and indexes the statement locks. Wrong-kind targets fail the check and so
 // never reach an index dereference.
-func (g *MaintenanceGrant) CollectGroup(view access.View, env access.Environment, current catalog.Read, stmt parser.Statement) error {
-	if err := g.Check(view, env, stmt, false); err != nil {
+func (g *MaintenanceGrant) CollectGroup(view access.View, env access.Environment, current catalog.Read, stmt parser.Statement, replayAllowed func(parser.Statement, *catalog.Relation) bool) error {
+	if err := g.Check(view, env, stmt, false, replayAllowed); err != nil {
 		return err
 	}
 	for _, ref := range g.Targets {

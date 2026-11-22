@@ -51,10 +51,6 @@ func TestReferenceAlterTablespaceKinds(t *testing.T) {
 	alterTablespaceScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		atsSeed(t, p, b, c)
 		for _, q := range []string{"CREATE TEMP TABLE ats_temp(a INT)", "CREATE TABLE ats_parent(a INT) PARTITION BY RANGE(a)", "CREATE TABLE ats_child PARTITION OF ats_parent FOR VALUES FROM(0) TO(10)", "CREATE INDEX ats_parent_idx ON ats_parent(a)", "CREATE MATERIALIZED VIEW ats_mv AS SELECT id FROM t", "CREATE VIEW ats_view AS SELECT id FROM t", "CREATE SEQUENCE ats_seq", "CREATE TYPE ats_composite AS(a INT)", "INSERT INTO ats_parent VALUES(7)"} {
-			if q == "CREATE INDEX ats_parent_idx ON ats_parent(a)" && !b.PG {
-				atsError(t, p, b, c, q, atsDiagnostic("0A000", "partitioned indexes are unsupported"))
-				continue
-			}
 			n := int64(0)
 			if q == "INSERT INTO ats_parent VALUES(7)" || q == "CREATE MATERIALIZED VIEW ats_mv AS SELECT id FROM t" {
 				n = 1
@@ -69,9 +65,6 @@ func TestReferenceAlterTablespaceKinds(t *testing.T) {
 		foreign.Detail = "This operation is not supported for foreign tables."
 		atsError(t, p, b, c, "ALTER TABLE ats_foreign SET TABLESPACE pg_default", foreign)
 		for _, name := range []string{"t", "ats_temp", "ats_parent", "ats_idx", "ats_parent_idx", "ats_mv"} {
-			if name == "ats_parent_idx" && !b.PG {
-				continue // Creation's explicit native prerequisite boundary was asserted above.
-			}
 			for _, prepared := range []bool{false, true} {
 				s := fixture.Exec("ALTER TABLE "+name+" SET TABLESPACE pg_default", 0)
 				s.Prepared = prepared

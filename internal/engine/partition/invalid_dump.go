@@ -4,15 +4,40 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/dump"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/table"
+	"stuntgres/internal/engine/typedef"
 )
 
 const ReplayStem = "__stuntgres_partition_replay_"
+
+const queuedEmptyReplaySuffix = "_stuntgres_partition_replay"
+
+// QueuedEmptyReplayName screens the emitted empty-window spelling, not authority.
+func QueuedEmptyReplayName(name string) bool {
+	digits, ok := strings.CutSuffix(name, queuedEmptyReplaySuffix)
+	if !ok || !strings.HasPrefix(digits, "__") {
+		return false
+	}
+	digits = digits[2:]
+	if len(digits) == 0 || digits[0] == '0' {
+		return false
+	}
+	for i := range len(digits) {
+		c := digits[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	_, err := strconv.ParseUint(digits, 16, strconv.IntSize-1)
+	return err == nil
+}
 
 type InvalidReplay struct {
 	Table        *catalog.Relation
@@ -20,6 +45,14 @@ type InvalidReplay struct {
 	Scratch      string
 	Fresh        *FreshReplay
 	PromotionGap bool
+	empty        *emptyInvalidWindow
+}
+
+type emptyInvalidWindow struct {
+	after   dump.Event
+	prepare dump.Event
+	finish  dump.Event
+	step    uint32
 }
 
 func preservedReplayBacking(view catalog.Read, idx *catalog.Relation) bool {
@@ -37,8 +70,14 @@ func preservedReplayBacking(view catalog.Read, idx *catalog.Relation) bool {
 
 // An index subtree, not all table-local providers/rows, is required before the
 // reattachment. Deferred local origins and their data consumers follow it.
-func replayIndexReady(view catalog.Read, graph dump.Graph, event dump.Event, idx *catalog.Relation) {
+func replayIndexReady(view catalog.Read, graph dump.Graph, event dump.Event, idx *catalog.Relation) error {
+	if idx == nil {
+		return fmt.Errorf("stuntgres: missing preserved replay index backing")
+	}
 	table := view.MustRelation(idx.SQLIndex.Parent)
+	if err := index.ValidatePartitionIndex(view, idx, table); err != nil {
+		return err
+	}
 	if idx.SQLIndex.Constraint != nil && !index.PartitionReplayUsingIndex(view, idx) {
 		graph.Add(event, dump.Event{OID: table.Address().ObjectID})
 	} else {
@@ -52,15 +91,21 @@ func replayIndexReady(view catalog.Read, graph dump.Graph, event dump.Event, idx
 		graph.Add(event, member)
 	}
 	if table.Partition == nil {
-		return
+		return nil
 	}
 	for _, address := range table.Partition.Children {
+		if view.MustRelation(address).RelationKind == catalog.ForeignRelation {
+			continue
+		}
 		child := index.PartitionDumpIndexBacking(view, idx.Address(), address)
-		replayIndexReady(view, graph, event, child)
+		if err := replayIndexReady(view, graph, event, child); err != nil {
+			return err
+		}
 		if idx.SQLIndex.Constraint == nil {
 			graph.Add(event, dump.Event{OID: child.Address().ObjectID, Phase: dump.IndexAttachment})
 		}
 	}
+	return nil
 }
 
 // Existing declaration/data/attachment events remain the single replay scheduler.
@@ -109,6 +154,9 @@ func InvalidDumpEvents(
 		item := InvalidReplay{Table: table, Child: index.PartitionPreservedReplayChild(view, table)}
 		for _, idx := range groups[table.Address()] {
 			for _, address := range table.Partition.Children {
+				if view.MustRelation(address).RelationKind == catalog.ForeignRelation {
+					continue
+				}
 				if child := index.PartitionDumpIndexBacking(view, idx.Address(), address); child != nil && index.PartitionReplayCompetingExclusion(view, child) {
 					item.PromotionGap = true
 					member := dump.Event{OID: address.ObjectID}
@@ -138,15 +186,47 @@ func InvalidDumpEvents(
 			}
 		}
 		if item.Child == nil {
+			if len(table.Partition.Children) == 0 {
+				for indexOID := range indexIndices {
+					sibling := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: indexOID})
+					if sibling.SQLIndex.Parent == table.Address() && dumpOrdinaryIndexReplay(sibling) {
+						item.empty = &emptyInvalidWindow{}
+						break
+					}
+				}
+			}
 			for {
 				ordinal++
 				name := fmt.Sprintf("%s%d", ReplayStem, ordinal)
-				key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: table.Namespace(), Name: name}
-				if !reserved[key] {
-					reserved[key] = true
-					item.Scratch = name
-					break
+				if item.empty != nil {
+					// Keep the ordinal ahead of labels that name truncation can drop.
+					name = fmt.Sprintf("__%x%s", ordinal, queuedEmptyReplaySuffix)
 				}
+				key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: table.Namespace(), Name: name}
+				if reserved[key] {
+					continue
+				}
+				if item.empty != nil {
+					arrayName := typedef.AssociatedArrayNameCandidate(name, 0)
+					if reserved[ids.NameKey{ClassID: ids.TypeClassID, Namespace: table.Namespace(), Name: name}] ||
+						reserved[ids.NameKey{ClassID: ids.TypeClassID, Namespace: table.Namespace(), Name: arrayName}] {
+						continue
+					}
+					names := emptyInvalidScratchNames(view, table, name, reserved)
+					if names == nil {
+						continue
+					}
+					for generated := range names {
+						reserved[ids.NameKey{ClassID: ids.RelationClassID, Namespace: table.Namespace(), Name: generated}] = true
+					}
+				}
+				reserved[key] = true
+				item.Scratch = name
+				break
+			}
+			if item.empty != nil {
+				result[oid] = item
+				continue
 			}
 			graph.Add(prepare, dump.Event{OID: oid})
 			graph.Add(finish, prepare)
@@ -157,7 +237,7 @@ func InvalidDumpEvents(
 			}
 			for _, address := range table.Partition.Children {
 				child := view.MustRelation(address)
-				if item.PromotionGap {
+				if item.PromotionGap && child.RelationKind != catalog.ForeignRelation {
 					chosen := false
 					for _, idx := range groups[table.Address()] {
 						backing := index.PartitionDumpIndexBacking(view, idx.Address(), address)
@@ -192,6 +272,9 @@ func InvalidDumpEvents(
 				}
 				graph.Add(prepare, dump.Event{OID: idx.Address().ObjectID})
 				backing := index.PartitionDumpIndexBacking(view, idx.Address(), item.Child.Address())
+				if backing == nil {
+					return nil, fmt.Errorf("stuntgres: missing preserved replay index backing")
+				}
 				attachment := dump.Event{OID: backing.Address().ObjectID, Phase: dump.IndexAttachment}
 				if preservedReplayBacking(view, backing) {
 					declaration := dump.Event{OID: backing.Address().ObjectID}
@@ -200,7 +283,11 @@ func InvalidDumpEvents(
 						graph.Add(declaration, previousBacking)
 					}
 					previousBacking = declaration
-					replayIndexReady(view, graph, finish, backing)
+					if err := replayIndexReady(view, graph, finish, backing); err != nil {
+						return nil, err
+					}
+				} else if err := index.ValidatePartitionIndex(view, backing, item.Child); err != nil {
+					return nil, err
 				}
 				// Table reattachment, not explicit index completion, must supply
 				// this one real final edge to retain the parent's invalid flag.
@@ -209,10 +296,16 @@ func InvalidDumpEvents(
 					graph[event] = slices.DeleteFunc(predecessors, func(p dump.Event) bool { return p == attachment })
 				}
 				for _, address := range table.Partition.Children {
-					if address == item.Child.Address() {
+					if address == item.Child.Address() || view.MustRelation(address).RelationKind == catalog.ForeignRelation {
 						continue
 					}
 					other := index.PartitionDumpIndexBacking(view, idx.Address(), address)
+					if other == nil {
+						return nil, fmt.Errorf("stuntgres: missing preserved replay index backing")
+					}
+					if err := index.ValidatePartitionIndex(view, other, view.MustRelation(address)); err != nil {
+						return nil, err
+					}
 					graph.Add(prepare, dump.Event{OID: other.Address().ObjectID, Phase: dump.IndexAttachment})
 				}
 			}
@@ -328,6 +421,99 @@ func InvalidDumpEvents(
 		}
 	}
 	return result, nil
+}
+
+// Reject a scratch stem if any possible automatic backing could take a captured
+// name. Captured future names are forbidden outputs, not fictitious occupancy.
+func emptyInvalidScratchNames(view catalog.Read, table *catalog.Relation, scratch string, reserved map[ids.NameKey]bool) map[string]bool {
+	indexes := index.PartitionIndexDeclarationOrder(view, table)
+	constraints := catalog.ConstraintNames(view, table.Namespace(), table)
+	names := make(map[string]bool)
+	for _, idx := range indexes {
+		addition, suffix := index.PartitionIndexChildNameParts(idx)
+		for i := range indexes {
+			label := suffix
+			if i != 0 {
+				label += strconv.Itoa(i)
+			}
+			name := catalog.GeneratedConstraintName(scratch, addition, label, nil)
+			key := ids.NameKey{ClassID: ids.RelationClassID, Namespace: table.Namespace(), Name: name}
+			if reserved[key] || constraints[name] || name == scratch {
+				return nil
+			}
+			names[name] = true
+		}
+	}
+	return names
+}
+
+// CompleteEmptyInvalidDumpEvents places empty scratch windows in the complete
+// canonical graph. Nonempty, fresh and no-ordinary recipes keep their old path.
+func CompleteEmptyInvalidDumpEvents(ctx context.Context, view catalog.Read, graph dump.Graph, priorities map[ids.OID]ids.OID, indexIndices map[ids.OID]int, replay map[ids.OID]InvalidReplay) error {
+	pending := false
+	for _, item := range replay {
+		if item.empty != nil {
+			pending = true
+			break
+		}
+	}
+	if !pending {
+		return nil
+	}
+	canonical, err := dump.Order(ctx, graph, priorities)
+	if err != nil {
+		return err
+	}
+	for _, event := range canonical {
+		if event.Phase != dump.Declaration {
+			continue
+		}
+		if _, ok := indexIndices[event.OID]; !ok {
+			continue
+		}
+		idx := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID})
+		item := replay[idx.SQLIndex.Parent.ObjectID]
+		window := item.empty
+		if window == nil {
+			continue
+		}
+		if !idx.SQLIndex.Valid {
+			if window.prepare.OID == 0 {
+				window.step++
+				prepare := dump.Event{OID: item.Table.Address().ObjectID, Phase: dump.InvalidIndexPreparation, Step: window.step}
+				graph.Add(prepare, dump.Event{OID: prepare.OID})
+				if window.after.OID != 0 {
+					graph.Add(prepare, window.after)
+				}
+				if window.finish.OID != 0 {
+					graph.Add(prepare, window.finish)
+				}
+				window.prepare = prepare
+				window.finish = dump.Event{OID: prepare.OID, Phase: dump.InvalidIndexCompletion, Step: window.step}
+				graph.Add(window.finish, prepare)
+			}
+			graph.Add(event, window.prepare)
+			graph.Add(window.finish, event)
+			continue
+		}
+		if !dumpOrdinaryIndexReplay(idx) {
+			continue
+		}
+		if window.finish.OID != 0 {
+			graph.Add(event, window.finish)
+			window.prepare = dump.Event{}
+		}
+		if window.after.OID != 0 {
+			graph.Add(event, window.after)
+		}
+		window.after = event
+	}
+	for oid, item := range replay {
+		if item.empty != nil {
+			graph.Add(dump.Event{OID: oid, Phase: dump.TableCompletion}, item.empty.finish)
+		}
+	}
+	return nil
 }
 
 func (r InvalidReplay) SQL(ctx context.Context, view catalog.Read, phase dump.Phase) (string, error) {

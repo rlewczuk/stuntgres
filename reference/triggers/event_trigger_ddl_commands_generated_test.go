@@ -39,9 +39,6 @@ func ddlCommandsLikeIndexes(t *testing.T) {
 	})
 }
 
-// Preserve the existing admission boundary rather than making recursive index
-// execution a prerequisite of command inspection. Both routes retain rollback,
-// exact receipts (or their absence) and catalog atomicity.
 func ddlCommandsPartitionIndexBoundary(t *testing.T) {
 	ddlCommandScenario(t, func(d ddlCommandCase) {
 		d.exec("CREATE TABLE et_dc_boundary_parent(i integer) PARTITION BY RANGE(i)",
@@ -52,22 +49,10 @@ func ddlCommandsPartitionIndexBoundary(t *testing.T) {
 			d.exec("BEGIN")
 			query := "CREATE INDEX et_dc_boundary_idx ON et_dc_boundary_parent(i)"
 			s := fixture.Exec(query, 0)
-			if !d.b.PG {
-				s = fixture.ErrorDiagnostic(query, eventTriggerDiagnostic("0A000", "partitioned indexes are unsupported"))
-				s.ErrorStage = "execute"
-				d.exec("SAVEPOINT et_dc_boundary")
-			}
 			s.Prepared = prepared
 			d.run(s)
-			if d.b.PG {
-				d.rows(ddlCommandRows("1259", "CREATE INDEX", "index", "public", "public.et_dc_boundary_idx"))
-				d.run(eventTriggerCount("SELECT count(*) AS n FROM et_dc_audit a JOIN pg_class c ON a.objid=c.oid WHERE c.relname='et_dc_boundary_idx' AND c.relkind='I' AND a.classid='pg_class'::regclass", 2))
-			} else {
-				d.exec("ROLLBACK TO SAVEPOINT et_dc_boundary")
-				d.rows(nil)
-				d.run(eventTriggerCount("SELECT count(*) AS n FROM pg_class WHERE relname='et_dc_boundary_idx'", 0))
-				d.run(eventTriggerCount("SELECT count(*) AS n FROM pg_index WHERE indrelid IN ('et_dc_boundary_parent'::regclass,'et_dc_boundary_child'::regclass)", 0))
-			}
+			d.rows(ddlCommandRows("1259", "CREATE INDEX", "index", "public", "public.et_dc_boundary_idx"))
+			d.run(eventTriggerCount("SELECT count(*) AS n FROM et_dc_audit a JOIN pg_class c ON a.objid=c.oid WHERE c.relname='et_dc_boundary_idx' AND c.relkind='I' AND a.classid='pg_class'::regclass", 2))
 			d.run(fixture.Select("SELECT i FROM et_dc_boundary_parent", []string{"i"}, []string{"INT4"}, [][]any{{int64(7)}}))
 			d.exec("ROLLBACK")
 			d.rows(nil)

@@ -89,6 +89,85 @@ func DumpEvents(
 		}
 		return dump.Event{OID: table.Address().ObjectID}
 	}
+	protected := make(map[ids.ObjectAddress]bool)
+	for oid := range indexIndices {
+		idx := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
+		if !dumpForeignIndexReplay(idx) {
+			continue
+		}
+		parent := view.MustRelation(idx.SQLIndex.Parent)
+		if parent.Partition != nil {
+			for _, child := range parent.Partition.Children {
+				if view.MustRelation(child).RelationKind == catalog.ForeignRelation {
+					protected[parent.Address()] = true
+				}
+			}
+		}
+	}
+	autoBackings := make(map[ids.OID]bool)
+	deferredCreators := make(map[ids.OID]bool)
+	for address := range protected {
+		parent := view.MustRelation(address)
+		parents := index.PartitionIndexDeclarationOrder(view, parent)
+		var previous dump.Event
+		for _, idx := range parents {
+			if dumpOrdinaryIndexReplay(idx) {
+				event := dump.Event{OID: idx.Address().ObjectID}
+				if previous != (dump.Event{}) {
+					graph.Add(event, previous)
+				}
+				previous = event
+			}
+		}
+		for _, address := range parent.Partition.Children {
+			child := view.MustRelation(address)
+			if child.RelationKind == catalog.ForeignRelation || !DumpNeedsAttach(view, child) ||
+				!child.Membership.DefaultBound && lateTables[parent.Address()] {
+				continue
+			}
+			required := make([]*catalog.Relation, 0, len(parents))
+			previous = dump.Event{}
+			for _, idx := range parents {
+				if !dumpOrdinaryIndexReplay(idx) || !child.Membership.DefaultBound && lateIndexes[idx.Address().ObjectID] {
+					continue
+				}
+				backing := index.PartitionDumpIndexBacking(view, idx.Address(), child.Address())
+				if backing == nil || !backing.SQLIndex.Ready || !backing.SQLIndex.Live {
+					return fmt.Errorf("stuntgres: missing automatic replay index backing")
+				}
+				if err := index.ValidatePartitionIndex(view, backing, child); err != nil {
+					return err
+				}
+				event := dump.Event{OID: backing.Address().ObjectID}
+				autoBackings[event.OID], deferredCreators[event.OID] = true, true
+				if previous != (dump.Event{}) {
+					graph.Add(event, previous)
+				}
+				previous = event
+				required = append(required, backing)
+			}
+			// Actual replay OIDs follow these declarations, not source OIDs:
+			// each parent consumes its captured backing before detached rivals.
+			for _, descriptor := range view.Descriptors() {
+				candidate, ok := descriptor.(*catalog.Relation)
+				if !ok || !dumpOrdinaryIndexReplay(candidate) || candidate.SQLIndex.Parent != child.Address() ||
+					!candidate.SQLIndex.Ready || !candidate.SQLIndex.Live || autoBackings[candidate.Address().ObjectID] {
+					continue
+				}
+				for _, backing := range required {
+					match, err := index.PartitionIndexEquivalent(ctx, view, child, backing.SQLIndex, candidate.SQLIndex)
+					if err != nil {
+						return err
+					}
+					if match {
+						deferredCreators[candidate.Address().ObjectID] = true
+						graph.Add(dump.Event{OID: candidate.Address().ObjectID}, previous)
+						break
+					}
+				}
+			}
+		}
+	}
 	// Foreign members participate in the same membership/completion graph,
 	// without physical row or validation events. Their complete logical
 	// definition is installed by CREATE FOREIGN TABLE and its following SQL.
@@ -145,15 +224,20 @@ func DumpEvents(
 			continue
 		}
 		for _, child := range table.Partition.Children {
+			candidate := view.MustRelation(child)
+			if protected[table.Address()] && dumpOrdinaryIndexReplay(idx) &&
+				(candidate.RelationKind == catalog.ForeignRelation || candidate.Membership.DefaultBound) {
+				continue
+			}
 			backing := index.PartitionDumpIndexBacking(view, idx.Address(), child)
 			if idx.SQLIndex.Valid || index.PartitionIndexPreservedInvalid(view, idx) || backing == nil || !backing.SQLIndex.Valid {
-				graph.Add(dump.Event{OID: oid}, membership(view.MustRelation(child)))
+				graph.Add(dump.Event{OID: oid}, membership(candidate))
 			}
 		}
 	}
 	lateDeclarations := make(map[ids.OID]bool)
 	for _, event := range declarations {
-		lateDeclarations[event.OID] = lateIndexes[event.OID]
+		lateDeclarations[event.OID] = lateIndexes[event.OID] || deferredCreators[event.OID]
 		if _, exists := indexIndices[event.OID]; exists {
 			idx := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: event.OID})
 			if index.PartitionReplayOnlyExclusion(view, idx) {
@@ -512,7 +596,8 @@ func DumpEvents(
 			for indexOID := range indexIndices {
 				idx := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: indexOID})
 				backing := index.PartitionDumpIndexBacking(view, idx.Address(), t.Descriptor.Address())
-				before := !lateIndexes[indexOID] || !idx.SQLIndex.Valid && !index.PartitionIndexPreservedInvalid(view, idx) && backing != nil && backing.SQLIndex.Valid
+				before := !lateIndexes[indexOID] || backing != nil && autoBackings[backing.Address().ObjectID] ||
+					!idx.SQLIndex.Valid && !index.PartitionIndexPreservedInvalid(view, idx) && backing != nil && backing.SQLIndex.Valid
 				if index.PartitionReplayOnlyExclusion(view, idx) && backing == nil {
 					before = false
 				}
@@ -559,6 +644,7 @@ func DumpEvents(
 		table := view.MustRelation(index.SQLIndex.Parent)
 		graph.Add(dump.Event{OID: table.Address().ObjectID, Phase: dump.TableCompletion}, dump.Event{OID: indexOID})
 	}
+	explicitAttachments := make(map[ids.OID]bool)
 	for _, descriptor := range view.Descriptors() {
 		idx, ok := descriptor.(*catalog.Relation)
 		if !ok || idx.SQLIndex == nil || idx.SQLIndex.PartitionParent == (ids.ObjectAddress{}) {
@@ -567,10 +653,11 @@ func DumpEvents(
 		parent := view.MustRelation(idx.SQLIndex.PartitionParent)
 		table := view.MustRelation(idx.SQLIndex.Parent)
 		explicit := index.PartitionReplayExplicitExclusion(view, idx)
-		if !explicit && (parent.SQLIndex.Constraint != nil || DumpNeedsAttach(view, table) && !lateIndexes[parent.Address().ObjectID]) {
+		if !explicit && (autoBackings[idx.Address().ObjectID] || parent.SQLIndex.Constraint != nil || DumpNeedsAttach(view, table) && !lateIndexes[parent.Address().ObjectID]) {
 			continue // Ordinary ATTACH links this captured backing itself.
 		}
 		event := dump.Event{OID: idx.Address().ObjectID, Phase: dump.IndexAttachment}
+		explicitAttachments[idx.Address().ObjectID] = true
 		graph[event] = []dump.Event{membership(table)}
 		for _, address := range []ids.ObjectAddress{idx.Address(), parent.Address()} {
 			source, exists, err := nameReady(address)
@@ -585,6 +672,52 @@ func DumpEvents(
 			graph.Add(event, dump.Event{OID: table.Address().ObjectID, Phase: dump.TableCompletion})
 		}
 		graph.Add(dump.Event{OID: parent.SQLIndex.Parent.ObjectID, Phase: dump.TableCompletion}, event)
+	}
+	// Reconstruct ordinary backings before foreign membership can inhibit validity.
+	for oid := range indexIndices {
+		idx := view.MustRelation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: oid})
+		if !protected[idx.SQLIndex.Parent] || !dumpOrdinaryIndexReplay(idx) {
+			continue
+		}
+		parent := view.MustRelation(idx.SQLIndex.Parent)
+		if parent.Partition == nil {
+			continue
+		}
+		for _, address := range parent.Partition.Children {
+			foreign := view.MustRelation(address)
+			if foreign.RelationKind != catalog.ForeignRelation {
+				continue
+			}
+			event := membership(foreign)
+			graph.Add(event, dump.Event{OID: oid})
+			for _, child := range parent.Partition.Children {
+				table := view.MustRelation(child)
+				if table.RelationKind == catalog.ForeignRelation {
+					continue
+				}
+				backing := index.PartitionDumpIndexBacking(view, idx.Address(), child)
+				if backing == nil || !backing.SQLIndex.Valid {
+					return fmt.Errorf("stuntgres: missing foreign replay index backing")
+				}
+				if err := index.ValidatePartitionIndex(view, backing, table); err != nil {
+					return err
+				}
+				dependency := dump.Event{OID: backing.Address().ObjectID, Phase: dump.IndexAttachment}
+				if autoBackings[backing.Address().ObjectID] {
+					if table.Membership.DefaultBound {
+						dependency = dump.Event{OID: backing.Address().ObjectID}
+						if table.Partition != nil {
+							graph.Add(membership(table), dump.Event{OID: table.Address().ObjectID, Phase: dump.TableCompletion})
+						}
+					} else {
+						dependency = membership(table)
+					}
+				} else if !explicitAttachments[backing.Address().ObjectID] {
+					return fmt.Errorf("stuntgres: missing foreign replay index attachment")
+				}
+				graph.Add(event, dependency)
+			}
+		}
 	}
 	// Apply ONLY topology edges after membership events have their final
 	// predecessors; earlier attachment graph initialization is provisional.
