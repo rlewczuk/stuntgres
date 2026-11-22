@@ -107,6 +107,7 @@ func (j *StatementJumble) utilityRoleStatementFields(node any, anchor *int) bool
 		if utilityNode(j, n, "DropRole") {
 			j.utilityPosition(n.Pos, anchor)
 			utilitySlice(j, n.Names, anchor)
+			j.flag(n.IfExists)
 		}
 	case *parser.AlterDefaultPrivileges:
 		if utilityNode(j, n, "AlterDefaultPrivileges") {

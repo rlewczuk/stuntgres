@@ -3050,8 +3050,9 @@ func (*AlterRole) statement() {}
 func (*CreateRole) statement() {}
 
 type DropRole struct {
-	Names []string
-	Pos   Position
+	Names    []string
+	Pos      Position
+	IfExists bool
 }
 
 func (*DropRole) statement() {}

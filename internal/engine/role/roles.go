@@ -109,15 +109,19 @@ func CheckDropRoleIdentity(view access.View, ref authorization.PrincipalRef) err
 
 // DropRoleTarget resolves one operand in SQL order, then rejects protected
 // session identities before the caller may wait for that target's locks.
-func DropRoleTarget(view access.View, name string) (authorization.RoleDescriptor, error) {
+// Conditional absence returns false without an error or notice.
+func DropRoleTarget(view access.View, name string, ifExists bool) (authorization.RoleDescriptor, bool, error) {
 	d, exists := view.Roles.Lookup(name)
 	if !exists {
-		return authorization.RoleDescriptor{}, sqlstate.New("42704", fmt.Sprintf("role \"%s\" does not exist", name))
+		if ifExists {
+			return authorization.RoleDescriptor{}, false, nil
+		}
+		return authorization.RoleDescriptor{}, false, sqlstate.New("42704", fmt.Sprintf("role \"%s\" does not exist", name))
 	}
 	if err := CheckDropRoleIdentity(view, d.Ref); err != nil {
-		return authorization.RoleDescriptor{}, err
+		return authorization.RoleDescriptor{}, true, err
 	}
-	return d, nil
+	return d, true, nil
 }
 
 // PlanDropRoles decides DROP ROLE: the superuser gate, missing, current and
@@ -131,9 +135,12 @@ func PlanDropRoles(h Host, auth ddl.Authority, s *parser.DropRole) (DropRolesPla
 	targets := make(map[authorization.PrincipalRef]authorization.RoleDescriptor, len(s.Names))
 	ordered := make([]authorization.PrincipalRef, 0, len(s.Names))
 	for _, name := range s.Names {
-		d, err := DropRoleTarget(view, name)
+		d, exists, err := DropRoleTarget(view, name, s.IfExists)
 		if err != nil {
 			return DropRolesPlan{}, err
+		}
+		if !exists {
+			continue
 		}
 		if _, ok := targets[d.Ref]; !ok {
 			ordered = append(ordered, d.Ref)

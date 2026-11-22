@@ -4440,9 +4440,9 @@ role_setting_action: SET setting_name setting_assignment setting_values {$$=&Alt
  | RESET TIME ZONE {$$=&AlterRoleSettings{Reset:&Reset{Name:Identifier{Text:"timezone",Pos:$2.pos},Pos:$1.pos}}}
  | RESET ALL {$$=&AlterRoleSettings{Reset:&Reset{All:true,Pos:$1.pos}}} ;
 /* IF remains a name unless followed by EXISTS; that lookahead cannot continue
- * an ordinary comma-list. Defer exclusion so malformed suffixes stay 42601. */
+ * an ordinary comma-list. */
 drop_role: DROP role_kind names { $$=&DropRole{Names:$3,Pos:$1.pos} }
- | DROP role_kind IF EXISTS names { sqllex.(*lexer).deferUnsupported($3,"DROP ROLE IF EXISTS is unsupported"); $$=nil } ;
+ | DROP role_kind IF EXISTS names { $$=&DropRole{Names:$5,IfExists:true,Pos:$1.pos} } ;
 session_authorization: SET SESSION AUTHORIZATION name { $$=&SessionAuthorization{Name:$4.text,OwnerDirective:true,Pos:$1.pos,ValuePosition:$4.pos} }
  | SET SESSION AUTHORIZATION STRING { $$=&SessionAuthorization{Name:$4.text,OwnerDirective:true,Pos:$1.pos,ValuePosition:$4.pos} }
  | SET SESSION AUTHORIZATION DEFAULT { $$=&SessionAuthorization{Default:true,Pos:$1.pos} }

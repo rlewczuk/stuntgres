@@ -1,6 +1,8 @@
 package rolecmds
 
 import (
+	"fmt"
+
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/ids"
@@ -68,43 +70,68 @@ func acquireRoleAttributeLocks(s *core.StatementScope, stmt parser.Statement, ta
 	return roleTupleUnchanged(s, target)
 }
 
-// AcquireRoleRetirementLocks takes the DROP ROLE principal locks before
-// ExecuteRole, rechecking each target after its waits.
-func AcquireRoleRetirementLocks(s *core.StatementScope, statement *parser.DropRole) error {
-	if s.Owner.State != session.TxActive && s.Owner.RetainsTransaction() {
-		return nil
+// AcquireRoleRetirementLocks locks and rechecks existing operands, returning
+// only their occurrences for this execution. Missing notices run outside Engine.Mu.
+func AcquireRoleRetirementLocks(s *core.StatementScope, statement *parser.DropRole) ([]string, error) {
+	if s.Owner.State == session.TxAborted {
+		return statement.Names, nil
 	}
-	for _, name := range statement.Names {
+	names := statement.Names
+	filtered := false
+	for i, name := range statement.Names {
 		e := s.Engine()
 		e.Mu.Lock()
 		v, err := e.AuthorizationLocked(s.Op)
 		if err != nil {
 			e.Mu.Unlock()
-			return err
+			return nil, err
 		}
 		err = role.CheckDropRoleActor(v.View)
 		var d authorization.RoleDescriptor
+		var exists bool
 		if err == nil {
-			d, err = role.DropRoleTarget(v.View, name)
+			d, exists, err = role.DropRoleTarget(v.View, name, statement.IfExists)
 		}
 		e.Mu.Unlock()
 		if err != nil {
-			return err
+			return nil, err
+		}
+		if !exists {
+			if !filtered {
+				// Own the filtered backing; never append into the parsed AST.
+				names = make([]string, i, len(statement.Names)-1)
+				copy(names, statement.Names[:i])
+				filtered = true
+			}
+			s.Op.EmitNotice(session.LevelNotice, sqlstate.Error{
+				Severity:            "NOTICE",
+				SeverityUnlocalized: "NOTICE",
+				Code:                "00000",
+				Message:             fmt.Sprintf(`role "%s" does not exist, skipping`, name),
+			})
+			continue
+		}
+		if filtered {
+			names = append(names, name)
+		}
+		// Retained driver batches use the final optimistic retirement fence.
+		if s.Owner.State != session.TxActive && s.Owner.RetainedMessage {
+			continue
 		}
 		if err := s.AcquireRolePrincipal(d.Ref, lock.AccessExclusive, false); err != nil {
-			return err
+			return nil, err
 		}
 		if err := roleRetirementUnchanged(s, d); err != nil {
-			return err
+			return nil, err
 		}
 		if err := s.AcquireRolePrincipal(d.Ref, lock.AccessExclusive, true); err != nil {
-			return err
+			return nil, err
 		}
 		if err := roleRetirementUnchanged(s, d); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return names, nil
 }
 
 func roleRetirementUnchanged(s *core.StatementScope, captured authorization.RoleDescriptor) error {

@@ -191,22 +191,47 @@ func TestRoleKeywordNames(t *testing.T) {
 	}
 }
 
-// Conditional role removal is valid PostgreSQL syntax, but is only recognized
-// here to reject it. Invalid conditional syntax must not acquire that category.
+// Conditional removal preserves operand order, decoded names and DROP positions;
+// malformed conditional syntax remains an ordinary syntax error.
 func TestRoleDropConditionalBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		sql    string
+		names  []string
+		pos    Position
+		prefix Statement
+	}{
+		{"DROP ROLE IF EXISTS reader", []string{"reader"}, Position{0, 1}, nil},
+		{"DROP USER IF EXISTS reader", []string{"reader"}, Position{0, 1}, nil},
+		{"DROP GROUP IF EXISTS reader", []string{"reader"}, Position{0, 1}, nil},
+		{`DROP ROLE IF EXISTS if,exists,"if","exists","Reader"`, []string{"if", "exists", "if", "exists", "Reader"}, Position{0, 1}, nil},
+		{`DROP USER IF EXISTS "if",exists`, []string{"if", "exists"}, Position{0, 1}, nil},
+		{`DROP GROUP IF EXISTS if,"exists"`, []string{"if", "exists"}, Position{0, 1}, nil},
+		{"DROP ROLE IF EXISTS absent", []string{"absent"}, Position{0, 1}, nil},
+		{"/* é */ DROP ROLE IF EXISTS reader", []string{"reader"}, Position{9, 9}, nil},
+		{"INSERT INTO sentinel VALUES(9); DROP ROLE IF EXISTS reader", []string{"reader"}, Position{32, 33}, &Insert{}},
+		{"INSERT INTO sentinel VALUES(9); DROP USER IF EXISTS reader", []string{"reader"}, Position{32, 33}, &Insert{}},
+		{"INSERT INTO sentinel VALUES(9); DROP GROUP IF EXISTS reader", []string{"reader"}, Position{32, 33}, &Insert{}},
+		{"CREATE ROLE leaked; DROP USER IF EXISTS reader", []string{"reader"}, Position{20, 21}, &CreateRole{}},
+	} {
+		t.Run(tc.sql, func(t *testing.T) {
+			stmts, err := Parse(tc.sql)
+			count := 1
+			if tc.prefix != nil {
+				count++
+			}
+			if err != nil || len(stmts) != count {
+				t.Fatalf("statements=%#v error=%v", stmts, err)
+			}
+			if tc.prefix != nil && reflect.TypeOf(stmts[0]) != reflect.TypeOf(tc.prefix) {
+				t.Fatalf("script prefix=%#v want %T", stmts[0], tc.prefix)
+			}
+			drop, ok := stmts[count-1].(*DropRole)
+			if !ok || !drop.IfExists || drop.Pos != tc.pos || !reflect.DeepEqual(drop.Names, tc.names) {
+				t.Fatalf("drop=%#v want names=%#v position=%#v", stmts[count-1], tc.names, tc.pos)
+			}
+		})
+	}
 	for _, tc := range []struct{ sql, code, message, position string }{
-		{"DROP ROLE IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "11"},
-		{"DROP USER IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "11"},
-		{"DROP GROUP IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "12"},
-		{`DROP ROLE IF EXISTS if,exists,"if","exists","Reader"`, "0A000", "DROP ROLE IF EXISTS is unsupported", "11"},
-		{`DROP USER IF EXISTS "if",exists`, "0A000", "DROP ROLE IF EXISTS is unsupported", "11"},
-		{`DROP GROUP IF EXISTS if,"exists"`, "0A000", "DROP ROLE IF EXISTS is unsupported", "12"},
-		{"DROP ROLE IF EXISTS absent", "0A000", "DROP ROLE IF EXISTS is unsupported", "11"},
-		{"/* é */ DROP ROLE IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "19"},
-		{"INSERT INTO sentinel VALUES(9); DROP ROLE IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "43"},
-		{"INSERT INTO sentinel VALUES(9); DROP USER IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "43"},
-		{"INSERT INTO sentinel VALUES(9); DROP GROUP IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "44"},
-		{"CREATE ROLE leaked; DROP USER IF EXISTS reader", "0A000", "DROP ROLE IF EXISTS is unsupported", "31"},
 		{"DROP ROLE IF EXISTS", "42601", "syntax error at end of input", "20"},
 		{"DROP USER IF EXISTS", "42601", "syntax error at end of input", "20"},
 		{"DROP GROUP IF EXISTS", "42601", "syntax error at end of input", "21"},
@@ -240,14 +265,20 @@ func TestRoleDropConditionalBoundary(t *testing.T) {
 			{`"exists"`, []string{"exists"}},
 			{`if,exists,"if","exists","IF","EXISTS"`, []string{"if", "exists", "if", "exists", "IF", "EXISTS"}},
 		} {
-			query := "DROP " + kind + " " + tc.targets
-			stmts, err := Parse(query)
-			if err != nil || len(stmts) != 1 {
-				t.Fatalf("%s: statements=%#v error=%v", query, stmts, err)
-			}
-			drop, ok := stmts[0].(*DropRole)
-			if !ok || !reflect.DeepEqual(drop.Names, tc.names) {
-				t.Fatalf("%s: %#v", query, stmts[0])
+			for _, conditional := range []bool{false, true} {
+				query := "DROP " + kind + " "
+				if conditional {
+					query += "IF EXISTS "
+				}
+				query += tc.targets
+				stmts, err := Parse(query)
+				if err != nil || len(stmts) != 1 {
+					t.Fatalf("%s: statements=%#v error=%v", query, stmts, err)
+				}
+				drop, ok := stmts[0].(*DropRole)
+				if !ok || drop.IfExists != conditional || drop.Pos != (Position{0, 1}) || !reflect.DeepEqual(drop.Names, tc.names) {
+					t.Fatalf("%s: %#v", query, stmts[0])
+				}
 			}
 		}
 	}

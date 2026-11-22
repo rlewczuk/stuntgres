@@ -38969,8 +38969,7 @@ sqldefault:
 	case 4074:
 		sqlDollar = sqlS[sqlpt-5 : sqlpt+1]
 		{
-			sqllex.(*lexer).deferUnsupported(sqlDollar[3].tok, "DROP ROLE IF EXISTS is unsupported")
-			sqlVAL.stmt = nil
+			sqlVAL.stmt = &DropRole{Names: sqlDollar[5].names, IfExists: true, Pos: sqlDollar[1].tok.pos}
 		}
 	case 4075:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]

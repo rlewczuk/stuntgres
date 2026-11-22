@@ -191,9 +191,13 @@ func (familyStatements) Execute(e *core.Engine, scope *core.StatementScope, stmt
 		return dispatched(rolecmds.ExecuteDefaultPrivileges(e, scope, stmt.(*parser.AlterDefaultPrivileges), count))
 	case *parser.DropRole, *parser.SessionAuthorization, *parser.RoleSelection, *parser.RoleMembership:
 		if drop, ok := stmt.(*parser.DropRole); ok && count == 0 {
-			if err := rolecmds.AcquireRoleRetirementLocks(scope, drop); err != nil {
+			names, err := rolecmds.AcquireRoleRetirementLocks(scope, drop)
+			if err != nil {
 				return core.Result{}, true, err
 			}
+			execution := *drop
+			execution.Names = names
+			stmt = &execution
 		}
 		result, err := rolecmds.ExecuteRole(e, op, stmt, count, !scope.Owner.InBlock())
 		return completed(scope, result, err)
