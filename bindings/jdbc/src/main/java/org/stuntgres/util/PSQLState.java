@@ -1,9 +1,10 @@
 package org.stuntgres.util;
 
 /**
- * SQLState values the driver raises itself. The constant names and codes are those of the
- * PostgreSQL JDBC driver's class of the same name, so that code written against it compiles
- * after a change of the package name.
+ * SQLState values available for driver-raised errors. The original 56 constants preserve the
+ * names, codes and order of PostgreSQL JDBC 42.7.13's class of the same name.
+ * The authorized project addition {@link #INVALID_CATALOG_NAME} is appended for 57 total
+ * constants; it is not part of that mirrored class.
  */
 public enum PSQLState {
     UNKNOWN_STATE(""),
@@ -61,7 +62,8 @@ public enum PSQLState {
     QUERY_CANCELED("57014"),
     SYSTEM_ERROR("60000"),
     IO_ERROR("58030"),
-    UNEXPECTED_ERROR("99999");
+    UNEXPECTED_ERROR("99999"),
+    INVALID_CATALOG_NAME("3D000");
 
     private final String state;
 

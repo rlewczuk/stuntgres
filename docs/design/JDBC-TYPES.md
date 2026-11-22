@@ -1159,9 +1159,12 @@ public class PSQLException extends SQLException
     public PSQLException(String msg, PSQLState state, Throwable cause);
 ```
 
-`PSQLState` (part TYPE-00A) is the complete enum of the mirrored class: 56 constants with
-`getState()` and `static isConnectionError(String)`; the names and codes are listed in
-`.cswd/tmp/JDBC/research/pgjdbc-map.md` section 1 and in the draft file.
+`PSQLState` preserves the original 56 constants mirrored from pgjdbc 42.7.13 (part
+TYPE-00A), including their names, codes and order. Those original constants are listed in
+`.cswd/tmp/JDBC/research/pgjdbc-map.md` section 1 and in the draft file. The authorized
+project addition `INVALID_CATALOG_NAME("3D000")` is appended at ordinal 56, giving 57
+constants in total; it is not part of the recorded pgjdbc enum. `getState()` and
+`static isConnectionError(String)` are unchanged: `3D000` is not a connection error.
 
 ```java
 public enum PSQLState
@@ -1847,7 +1850,10 @@ Interfaces this layer offers:
    `java.sql.Array`, `Connection.createArrayOf` and `PGConnection.createArrayOf` (9).
 6. `PSQLException` here is the first form (message, SQLState, cause). CORE's error part
    replaces the file with the complete class (server error fields, `ServerErrorMessage`)
-   and takes an ordering edge on JDBC-TYPE-00A-ERRORS. `PSQLState` is complete.
+   and takes an ordering edge on JDBC-TYPE-00A-ERRORS, preserving the existing client
+   constructors. `PSQLState` is complete as the preserved original 56 mirrored pgjdbc
+   42.7.13 constants plus the appended project addition `INVALID_CATALOG_NAME("3D000")`
+   at ordinal 56 (57 total); this does not implement ERR-02 connection-error mapping.
 7. `DateTimeText.POSITIVE_INFINITY`, `NEGATIVE_INFINITY`, `POSITIVE_SMALLER_INFINITY` must
    equal `PGStatement.DATE_POSITIVE_INFINITY`, `DATE_NEGATIVE_INFINITY`,
    `DATE_POSITIVE_SMALLER_INFINITY` of CORE's `PGStatement`.
@@ -1958,7 +1964,15 @@ Names to provide: the non-private members listed for `PSQLState`, `PSQLException
 Test to write (contract only: the draft has no test file for it; the expected values below were recorded or follow the cited rules; where one is wrong, rule R11 applies).
 
 Write `src/test/java/org/stuntgres/core/ConversionErrorsTest.java` (`@UnitTest`, package `org.stuntgres.core`) with these cases:
-- `states`: `PSQLState.NUMERIC_VALUE_OUT_OF_RANGE.getState()` is `22003`; `UNKNOWN_STATE.getState()` is the empty string; `PSQLState.values().length` is 56; `PSQLState.isConnectionError("08006")` is true, `isConnectionError("57014")` and `isConnectionError(null)` are false.
+- `states`: `PSQLState.NUMERIC_VALUE_OUT_OF_RANGE.getState()` is `22003`;
+  `UNKNOWN_STATE.getState()` is the empty string; `PSQLState.values().length` is 57.
+  Preserve all original 56 mirrored pgjdbc 42.7.13 names, codes and ordinals 0–55,
+  including `valueOf` identity. The appended project addition has name
+  `INVALID_CATALOG_NAME`, code `3D000`, ordinal 56, and identical results from
+  `values()[56]` and `valueOf("INVALID_CATALOG_NAME")`. Classification is unchanged:
+  `isConnectionError` is true for `08001`, `08003`, `08004`, `08006` and `08007`;
+  it is false for `3D000` (both literal and the new member's `getState()`), `08P01`,
+  `08S01`, `57014` and null.
 - `exception`: `new PSQLException("m", PSQLState.SYNTAX_ERROR)` has message `m`, SQLState `42601`, no cause; with a cause the cause is returned; with state `null` the SQLState is null.
 - `messages`: `ConversionErrors.badValue("int", "x")` has SQLState `22003` and message `Cannot read the value "x" as int.`; `notBoolean("2")`: `42846`, `Cannot convert the value "2" to boolean.`; `badDateTime("a date", "x")`: `22007`, `Cannot read the value "x" as a date.`; `unsupportedClass(String.class, "int4")`: `22023`, `A column of type int4 cannot be read as java.lang.String.`; `wrongColumnType(java.time.LocalDate.class, "text")`: `42821`, `A column of type text cannot be read as java.time.LocalDate.`; `badParameter(new Object(), "int")`: `07006`, `Cannot send a value of class java.lang.Object as int.`; `notImplemented("getRef(int)")` is a `java.sql.SQLFeatureNotSupportedException` with SQLState `0A000` and message `The method getRef(int) is not implemented.`
 
