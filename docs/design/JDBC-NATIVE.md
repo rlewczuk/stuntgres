@@ -8940,8 +8940,13 @@ The generic weak bodies are `void *(void)` and are resolution-only, including
 libVersion: never call them through the typed table.03A's loader/publication tests
 instead prepare fresh owned temporary targets by separately compiling the unchanged
 generic source with only its SPQlibVersion token renamed, then linking a separately
-compiled correctly typed int(void) companion (11.3). No shared fixture/builder is
-changed; intentionally missing-version/required/optional symbols remain missing.
+compiled correctly typed int(void) companion (11.3). CLUSTER's `PqClusterTest.java`
+likewise owns fresh typed temporary full/noopt targets for its ordinary and permanent
+fault children, following its separate-TU recipe in 11.3: unchanged generic source,
+the existing unchanged typed-version resource and the exact unchanged cluster source.
+Shared `target/test-native` outputs remain symbol evidence, not callable version
+fixtures. No shared fixture/builder or canonical source is changed; intentionally
+missing-version/required/optional symbols remain missing.
 
 `src/test/c/fakepq.c`:
 
@@ -11802,14 +11807,89 @@ existing extension unit seam, never a stand-in database implementation.
 
 Step. Write `sjni_cluster.c` as in 5.8, `PqCluster.java` as in 9.7 and
 `fake_cluster.c` as in 10.9. `tools/build_test_natives.sh` picks the new C file up by
-itself.
+itself. Its shared `target/test-native/full/libspq.so` retains the original two-strong-
+symbol `nm` acceptance; shared outputs are symbol evidence only, not callable version
+fixtures. Do not load their generic libVersion bodies or rewrite those shared bytes.
 
 `ClusterProbe` (main class): prints `version=<PqCluster.version()>` or `version failed
 kind=<kind> message=<message>`; then for each argument calls `PqCluster.drop(argument,
 "5432")` and prints `dropped <argument>` or `drop failed kind=<kind> message=<message>`.
 
 Tests to write first (`PqClusterTest`, `@UnitTest`; child JVMs with the test seam: shim
-`N/full/libstuntgres_jni.so`, library as named):
+`N/full/libstuntgres_jni.so`, library as named). `N` is a fresh absolute owned temporary
+root prepared inside the already-owned `PqClusterTest.java`, with `full/` and `noopt/`
+directories. Both original `ChildJvm` cases below and all permanent fault children use
+these typed targets, not the shared `target/test-native` libraries. No new permanent
+source, resource, helper, framework or loader API is authorized.
+
+Let `B` be the absolute `bindings/jdbc` directory, `J` the current child's `java.home`,
+`V` either `full` or `noopt`, and `CC` the nonempty `CC` environment value or `cc`.
+Copy the existing `B/src/test/resources/org/stuntgres/pq/loader-version-fixture.c`
+resource bytes verbatim into `N`, retaining its comment and literal return value;
+never generate a Java-escaped C text block. For each variant use three separate
+compiler processes and actual object files, never one compilation whose rename
+options reach multiple inputs. Each compilation uses `CC -std=c11 -Wall -Wextra
+-Werror -fPIC -fvisibility=hidden` and `-I<B>/src/main/c -I<J>/include
+-I<J>/include/linux`, with paths substituted as individual arguments:
+
+1. Compile unchanged `B/src/test/c/fakepq.c` with `-DFAKE_PREFIX=SPQ` and
+   `-DSPQlibVersion=SPQresolutionOnlyLibVersion`, adding `-DFAKE_OPTIONAL` only for
+   `full`, then `-c SOURCE -o N/V/fakepq.o`. The rename reaches only this generic TU;
+   its weak `SPQresolutionOnlyLibVersion` and all other generic bodies are never
+   called. Do not add `FAKE_BROKEN` or `FAKE_OTHER`.
+2. Compile the copied unchanged typed-version resource with `-c SOURCE -o
+   N/V/loader-version-fixture.o`, without the `SPQlibVersion` rename or any generic
+   prefix/optional flags. It alone supplies strong default-visible
+   `int SPQlibVersion(void)`, returning literal **0** in both variants. This is a test
+   fixture value, never actual libspq/runtime version provenance; no incompatible
+   companion declaration is authorized.
+3. Compile the exact unchanged `B/src/test/c/fake_cluster.c` with `-DFAKE_PREFIX=SPQ`,
+   adding `-DFAKE_OPTIONAL` only for `full`, then `-c SOURCE -o N/V/fake_cluster.o`.
+   Only this TU supplies full's strong default-visible
+   `const char *SPQXversion(void)` and
+   `int SPQXclusterDrop(const char *, const char *, char *, int)` bodies; noopt defines
+   neither extension. No version rename is applied to this TU.
+
+Link those actual three objects with `CC -shared -Wl,--no-undefined N/V/fakepq.o
+N/V/loader-version-fixture.o N/V/fake_cluster.o -o N/V/libspq.so`. No inline shared-
+source patch, generic-function invocation, wrong-body `dlsym` fallback or replacement
+typed implementation is permitted. Completed `LoaderProbe.prepareFixtures()` remains
+loader-only, unchanged and insufficient for cluster behavior; reuse only its compiler
+pattern, existing resource bytes and authorized fault API, not prior source/evidence.
+
+Copy the actual built `B/target/native/libstuntgres_jni.so` into
+`N/full/libstuntgres_jni.so`, never a substitute shim. Both ordinary and fault
+children use `-Dstuntgres.test.native.shim=N/full/libstuntgres_jni.so`,
+`-Dstuntgres.test.native.library=N/V/libspq.so` and
+`-Dstuntgres.test.native.prefix=SPQ`. Only `NativeLoader` calls `System.load`;
+`PqLibrary` retains typed publication and the existing declaring-Class,
+`checkedRequired` and `checkedNullable` observer domains. Ordinary probes remain
+agent-free; fault probes use existing `LoaderProbe.runWithFaultAgent`,
+`armFault`/`disarmFault`, current JDK/classpath, `-Xcheck:jni` and unchanged deadlines/API.
+
+Preparation failure cleans partial owned output. Keep `N` and all required objects,
+libraries and the actual shim alive until every ordinary/fault child has finished
+and been reaped, including failed/timed-out children. Bound compiler/linker processes
+to 120 seconds and retain the existing 60-second fault-child bound. On every exit
+remove only owned temporary resources, suppress cleanup failures onto the primary
+failure and preserve interrupt status. Never delete shared outputs, caches, foreign
+files or previous evidence. Deleting fixture files afterward neither unloads nor
+declares freed any process-resident target/loader resource.
+
+After the five owning sources exist, CLUSTER's normal proof must independently
+observe a direct typed `int SPQlibVersion(void)` call and a `dlsym` call through
+`int (*)(void)` for both full/noopt, each expecting fixture **0**. Retain actual
+compile/link argv, unchanged source/resource hashes, separate-object linkage and
+`nm -D --defined-only`/`readelf -Ws` definition evidence for objects and final
+libraries: the strong typed version comes from the companion, the renamed weak
+generic body is never invoked, full's strong typed extensions come solely from
+`fake_cluster.o`, and noopt exports neither extension. A zero result, successful
+load, symbol name, header or old loader pass alone is insufficient ABI provenance.
+This admission correction executes or claims no future runtime/native proof; all
+original output, permanent fault/ownership/recovery and JDK17/21 gates remain.
+
+The two original cases retain exit status 0 and exact whole captured output,
+including terminal LF; passing JUnit runs do not print the captured child output:
 - `versionAndDropAgainstTheStandIn`: library `N/full/libspq.so`, arguments `c1 busy`:
   output `version=0.0.0-fake\ndropped c1\ndrop failed kind=8 message=dropping the
   cluster failed: cluster "busy" (port 5432) has open connections\n`.
