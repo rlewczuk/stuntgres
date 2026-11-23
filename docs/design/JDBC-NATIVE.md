@@ -8492,6 +8492,173 @@ public final class ChildJvm {
     private ChildJvm() {
     }
 
+    /** Single-invocation ownership, including failures after a successful start. */
+    static class Completion {
+        private final long timeout;
+        private final TimeUnit unit;
+        private Path output;
+        private Process process;
+        private boolean observed;
+        private boolean interrupted;
+        private boolean cleaned;
+        private List<Throwable> failures;
+
+        Completion(long timeout, TimeUnit unit) {
+            this.timeout = timeout;
+            this.unit = unit;
+        }
+
+        void started(Process child, Path capture) throws IOException {
+        }
+
+        void terminate(Process child) {
+            child.destroyForcibly();
+        }
+
+        int await(Process child) throws InterruptedException {
+            return child.waitFor();
+        }
+
+        void deleteOutput(Path capture) throws IOException {
+            Files.deleteIfExists(capture);
+        }
+
+        final Throwable cleanup(Throwable primary) {
+            interrupted |= Thread.interrupted();
+            try {
+                if (!cleaned) {
+                    if (process != null && !observed) {
+                        retire();
+                    }
+                    if (process == null || observed) {
+                        cleaned = true;
+                        if (output != null) {
+                            try {
+                                deleteOutput(output);
+                            } catch (IOException | RuntimeException | Error failure) {
+                                remember(failure);
+                            }
+                        }
+                    }
+                }
+                return result(primary);
+            } finally {
+                interrupted |= Thread.interrupted();
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+
+        private void retire() {
+            try {
+                if (process.isAlive()) {
+                    terminate(process);
+                }
+            } catch (RuntimeException | Error failure) {
+                remember(failure);
+                try {
+                    process.destroyForcibly();
+                } catch (RuntimeException | Error fallback) {
+                    remember(fallback);
+                    confirmAfterFailedTermination();
+                    return;
+                }
+            }
+            boolean direct = false;
+            for (;;) {
+                interrupted |= Thread.interrupted();
+                try {
+                    if (direct) {
+                        process.waitFor();
+                    } else {
+                        await(process);
+                    }
+                    if (!process.isAlive()) {
+                        observed = true;
+                        return;
+                    }
+                    remember(new IOException("waiting did not confirm child JVM completion"));
+                    if (direct) {
+                        unconfirmed();
+                        return;
+                    }
+                    direct = true;
+                    process.destroyForcibly();
+                } catch (InterruptedException failure) {
+                    interrupted = true;
+                    remember(failure);
+                } catch (RuntimeException | Error failure) {
+                    remember(failure);
+                    if (direct) {
+                        unconfirmed();
+                        return;
+                    }
+                    direct = true;
+                }
+            }
+        }
+
+        private void confirmAfterFailedTermination() {
+            for (;;) {
+                interrupted |= Thread.interrupted();
+                try {
+                    // A failed termination request cannot justify an unbounded live wait.
+                    observed = process.waitFor(0, TimeUnit.NANOSECONDS) && !process.isAlive();
+                    break;
+                } catch (InterruptedException failure) {
+                    interrupted = true;
+                    remember(failure);
+                } catch (RuntimeException | Error failure) {
+                    remember(failure);
+                    break;
+                }
+            }
+            if (!observed) {
+                unconfirmed();
+            }
+        }
+
+        private void unconfirmed() {
+            remember(new IOException("child JVM completion is unconfirmed; capture retained"));
+        }
+
+        private void remember(Throwable failure) {
+            if (failures == null) {
+                failures = new ArrayList<>();
+            }
+            for (Throwable previous : failures) {
+                if (previous == failure) {
+                    return;
+                }
+            }
+            failures.add(failure);
+        }
+
+        private Throwable result(Throwable primary) {
+            Throwable result = primary;
+            if (failures != null) {
+                for (Throwable failure : failures) {
+                    if (result == null) {
+                        result = failure;
+                    } else if (result != failure && !containsSuppressed(result, failure)) {
+                        result.addSuppressed(failure);
+                    }
+                }
+            }
+            return result;
+        }
+
+        private static boolean containsSuppressed(Throwable primary, Throwable failure) {
+            for (Throwable suppressed : primary.getSuppressed()) {
+                if (suppressed == failure) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     /**
      * Runs {@code mainClass} with the class path of the test JVM.
      *
@@ -8504,6 +8671,13 @@ public final class ChildJvm {
      */
     public static Outcome run(Class<?> mainClass, Map<String, String> properties,
             List<String> extraClassPath, String... arguments) throws IOException {
+        return run(mainClass, properties, extraClassPath,
+            new Completion(60, TimeUnit.SECONDS), arguments);
+    }
+
+    static Outcome run(Class<?> mainClass, Map<String, String> properties,
+            List<String> extraClassPath, Completion completion, String... arguments)
+            throws IOException {
         List<String> command = new ArrayList<>();
         command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
         command.add("--enable-native-access=ALL-UNNAMED");
@@ -8524,25 +8698,43 @@ public final class ChildJvm {
             command.add(argument);
         }
         Path output = Files.createTempFile("stuntgres-child-", ".out");
+        completion.output = output;
+        Throwable primary = null;
         try {
             ProcessBuilder builder = new ProcessBuilder(command);
             builder.redirectErrorStream(true);
             builder.redirectOutput(output.toFile());
             Process process = builder.start();
+            completion.process = process;
+            completion.started(process, output);
             try {
-                if (!process.waitFor(60, TimeUnit.SECONDS)) {
-                    process.destroyForcibly();
+                if (!process.waitFor(completion.timeout, completion.unit)) {
                     throw new IOException("the child JVM did not end in 60 s");
                 }
+                completion.observed = true;
             } catch (InterruptedException e) {
-                process.destroyForcibly();
-                Thread.currentThread().interrupt();
+                completion.interrupted = true;
                 throw new IOException("interrupted while waiting for the child JVM", e);
             }
             return new Outcome(process.exitValue(),
                 new String(Files.readAllBytes(output), StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException | Error failure) {
+            primary = failure;
+            throw failure;
         } finally {
-            Files.deleteIfExists(output);
+            Throwable failure = completion.cleanup(primary);
+            if (primary == null && failure != null) {
+                if (failure instanceof IOException checked) {
+                    throw checked;
+                }
+                if (failure instanceof RuntimeException unchecked) {
+                    throw unchecked;
+                }
+                if (failure instanceof Error error) {
+                    throw error;
+                }
+                throw new IOException("could not complete child JVM cleanup", failure);
+            }
         }
     }
 }
@@ -9814,6 +10006,34 @@ Acceptance commands: `make -C bindings/jdbc check MODE=unit` prints
 `MODE=bogus` exits non-zero with the usage line of `run_mode.sh`; `MODE=oracle` prints
 `run_mode: cannot start oracle mode: tools/mode_oracle.sh does not exist yet`;
 `MODE=unit TEST=NoSuchTest` fails (Surefire: no tests matching the pattern).
+
+Ordinary-child lifecycle regressions remain in `ChildJvmTest`; preserve both original
+tests and `EchoProbe` unchanged. The package-private per-invocation `Completion` seam
+varies only the test completion bound and observes or fails cleanup operations; the
+public launcher retains its 60-second bound, command, diagnostics and Outcome API.
+Retain the original Process before any post-start callback. A genuine timed wait
+timeout or interruption and every post-start failure must terminate that owned child
+as needed and actually await its terminal completion before capture or caller fixture
+release. Destroy requests and liveness observations alone do not establish completion.
+
+Use nested real-child probes with bounded loopback readiness rendezvous, independently
+matched child PID/direct handle and an owned fixture. Exercise the actual short timed
+Process wait and external interruption of the actual normal wait, repeated cleanup
+interruptions, checked/unchecked/Error post-start primaries, termination/await hook
+failures with direct original-Process recovery, and output deletion failures. Observe
+actual waiting and terminal-before-output/fixture-release ordering, exact primary and
+suppressed throwable identities/order, original interruption cause and restored status.
+Also cover zero exit, invalid-NUL pre-start failure without child ownership, already
+exited children, idempotent cleanup and successful independent public-launch recovery
+after each exceptional scenario. Process cleanup failures precede output failures;
+a deletion failure without an earlier primary fails the invocation rather than
+returning an Outcome. Unconfirmed direct process cleanup reports failure and retains
+the capture/owner, never claims safe release or a finite OS-termination guarantee.
+
+Run selected `MODE=unit TEST=ChildJvmTest` and whole `MODE=unit` through the binding
+Makefile on JDK 17 and 21; the original nine-test acceptance above is historical, not
+the expanded suite count. Author regressions before the helper repair, but do not run
+exceptional proofs against the old non-reaping helper merely to obtain a red result.
 
 #### JDBC-PQ-01A-CONSTANTS
 
