@@ -252,12 +252,18 @@ func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) b
 }
 
 func (s *State) associationCall(e expr.Expr) bool {
+	return s.associationRoot != nil && s.Frame == s.associationRoot.Frame && s.joinRestrictionCall(e)
+}
+
+// Restriction shares current-call admission, not association's root/prefix proof.
+// It is evaluated during synchronous opening and is never retained on a plan.
+func (s *State) joinRestrictionCall(e expr.Expr) bool {
 	n, ok := e.(plan.ComparisonExpr)
-	if !ok || n.Left == nil || n.Right == nil || n.RoutineRecipeReference != nil || !s.associationContext() || s.associationRoot == nil {
+	if !ok || n.Left == nil || n.Right == nil || n.RoutineRecipeReference != nil || !s.associationContext() {
 		return false
 	}
 	c, current := s.associationEvaluation()
-	if !current || c.Frame != s.associationRoot.Frame || n.Source.Frame != s.associationRoot.Frame || n.Occurrence == 0 {
+	if !current || c.Frame != s.Frame || n.Source.Frame != s.Frame || n.Occurrence == 0 {
 		return false
 	}
 	formal := func(t *sqltype.Descriptor) ids.OID {

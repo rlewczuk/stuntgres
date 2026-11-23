@@ -212,6 +212,206 @@ func TestJSONElementsPredecessorConjunctBarriers(t *testing.T) {
 	}
 }
 
+// These units use only unwrapped scalar kernels; real admission is observed
+// separately at the actual normal portal boundary, never manufactured here.
+func restrictionUnwrapped(root plan.Node, predicate expr.Expr) plan.Node {
+	proof := plan.JoinAssociationProof{AdmittedCall: func(e expr.Expr) bool {
+		info := expr.InfoOf(e)
+		return info.RoutineReference == nil && info.RoutineRecipeReference == nil
+	}}
+	return proof.Restrict(root, predicate)
+}
+
+func TestJoinRestrictionRightCoordinates(t *testing.T) {
+	types := jsonObjectUnitTypes()
+	integer, boolean := types[sqltype.Int4], types[sqltype.Bool]
+	array := types[integer.AssociatedArray()]
+	value := func(n int64) sqltype.Value {
+		v, err := sqltype.Integer(integer, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	column := func(slot int, typ *sqltype.Descriptor) plan.ColumnExpr {
+		return plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage(), Occurrence: 17, Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 7, Slot: slot}
+	}
+	compare := func(operator sqltype.ComparisonOperator, a, b expr.Expr) plan.ComparisonExpr {
+		provider, err := sqltype.BindComparisonPredicate(operator, a.ResultUsage().Type, b.ResultUsage().Type, boolean, sqltype.CollationRef{}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		symbol := map[sqltype.ComparisonOperator]string{sqltype.CompareEqual: "=", sqltype.CompareLess: "<"}[operator]
+		return plan.ComparisonExpr{Info: expr.Info{Usage: boolean.Usage(), Property: expr.Properties{RowDependent: true}}, Left: a, Right: b, Operator: symbol, Predicate: provider}
+	}
+	equal := func(a, b expr.Expr) plan.ComparisonExpr { return compare(sqltype.CompareEqual, a, b) }
+	left := &plan.ValuesNode{QuerySchema: plan.QuerySchema{{Usage: integer.Usage()}, {Usage: integer.Usage()}, {Usage: integer.Usage()}}}
+	right := &plan.ValuesNode{QuerySchema: plan.QuerySchema{{Usage: array.Usage()}, {Usage: integer.Usage()}}}
+	join := &plan.JoinNode{Left: left, Right: right, LeftWidth: 3, RightWidth: 2, Frame: 7, Kind: parser.JoinInner}
+	join.QuerySchema = append(append(plan.QuerySchema(nil), left.Schema()...), right.Schema()...)
+	base, bound := column(3, array), column(4, integer)
+	base.Origin.Address.SubID = 1
+	sub := plan.SubscriptExpr{Info: expr.Info{Usage: integer.Usage()}, Base: base, Subscripts: []plan.BoundArraySubscript{{Upper: bound}}}
+	parameter := plan.ParameterExpr{Info: expr.Info{Usage: integer.Usage()}, Number: 1}
+	predicate := equal(sub, parameter)
+	local := plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalOr, Left: predicate, Right: equal(bound, parameter)}
+	key := equal(column(0, integer), bound)
+	where := plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: key, Right: local}
+	if plan.JoinRestriction(join, predicate) != nil {
+		t.Fatal("legacy entry minted a right-input proof")
+	}
+	denied := plan.JoinAssociationProof{AdmittedCall: func(e expr.Expr) bool {
+		if expr.InfoOf(e) != predicate.Info {
+			t.Fatal("call proof did not receive original metadata")
+		}
+		return false
+	}}
+	if denied.Restrict(join, predicate) != nil {
+		t.Fatal("refused current call moved")
+	}
+	moved := restrictionUnwrapped(join, where).(*plan.JoinNode)
+	filter := moved.Right.(*plan.FilterNode)
+	mapped := filter.Predicate.(plan.LogicalExpr).Left.(plan.ComparisonExpr)
+	mappedSub := mapped.Left.(plan.SubscriptExpr)
+	wantBase, wantBound := base, bound
+	wantBase.Slot, wantBound.Slot = 0, 1
+	if mappedSub.Base != wantBase || mappedSub.Subscripts[0].Upper != wantBound || mapped.Info != predicate.Info || !mapped.Predicate.Equal(predicate.Predicate) ||
+		&mappedSub.Subscripts[0] == &sub.Subscripts[0] || join.Right != right || join.Predicate != nil || join.ScanOwner != nil ||
+		moved.ScanOwner != join || !HashJoinEligible(moved, 7) {
+		t.Fatal("mapping, immutable backing, canonical owner or complete hash predicate lost")
+	}
+	a, err := sqltype.ArrayValue(array, []sqltype.ArrayDimension{{Lower: 1, Length: 2}}, []sqltype.Value{value(7), sqltype.Null(integer)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		index, parameter sqltype.Value
+		want             plan.Truth
+	}{
+		{value(1), value(7), plan.True}, {value(1), value(9), plan.False},
+		{value(2), value(7), plan.Unknown}, {value(3), value(3), plan.True},
+		{sqltype.Null(integer), value(7), plan.Unknown}, {value(1), sqltype.Null(integer), plan.Unknown},
+	} {
+		for _, original := range []bool{true, false} {
+			row, p := []sqltype.Value{a, tc.index}, filter.Predicate
+			if original {
+				row, p = append([]sqltype.Value{value(0), value(0), value(0)}, row...), local
+			}
+			ctx := &Context{EvalStatement: EvalStatement{Context: context.Background(), Parameters: []sqltype.Value{tc.parameter}}, EvalFrame: EvalFrame{Scope: 1, Frame: 7, Row: row}}
+			v, err := p.Eval(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if truth, err := plan.TruthOf(v); err != nil || truth != tc.want {
+				t.Fatalf("original=%v truth=%v error=%v want=%v", original, truth, err, tc.want)
+			}
+		}
+	}
+	// A non-key connecting conjunct stays directly above a hashable ON, moved or
+	// existing; a residual right-only conjunct keeps every connecting one there.
+	less := compare(sqltype.CompareLess, column(1, integer), bound)
+	keyed := *join
+	keyed.Predicate = key
+	above := restrictionUnwrapped(join, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: less, Right: where}).(*plan.FilterNode)
+	if above.Predicate.(plan.ComparisonExpr).Operator != "<" || !HashJoinEligible(above.Child.(*plan.JoinNode), 7) ||
+		restrictionUnwrapped(&keyed, less) != nil || restrictionUnwrapped(join, less) == nil {
+		t.Fatal("non-key connecting conjunct entered a hashable ON")
+	}
+	volatile := equal(bound, parameter)
+	volatile.Property.Volatility = expr.Volatile
+	above = restrictionUnwrapped(join, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: where, Right: volatile}).(*plan.FilterNode)
+	if below := above.Child.(*plan.JoinNode); below.Predicate != nil || below.Right == right {
+		t.Fatal("connecting conjunct filtered a residual right-only conjunct")
+	}
+	mappedSub.Subscripts[0].Upper = parameter
+	if sub.Subscripts[0].Upper != bound || restrictionUnwrapped(moved, where).(*plan.JoinNode).ScanOwner != join {
+		t.Fatal("repeat restriction mutated accepted backing or canonical owner")
+	}
+	// A folded NULL literal residual cannot raise, so it does not block the key.
+	null := plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Null(boolean)}
+	if above, ok := restrictionUnwrapped(join, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: key, Right: null}).(*plan.FilterNode); !ok || !HashJoinEligible(above.Child.(*plan.JoinNode), 7) {
+		t.Fatal("literal residual blocked the hash key")
+	} else if _, literal := above.Predicate.(plan.LiteralExpr); !literal {
+		t.Fatal("literal residual moved")
+	}
+	// An OID-alias key relabelled to oid is a hash key too (exec's joinKey).
+	regproc, oid := types[sqltype.Regproc], types[sqltype.Oid]
+	relabel, err := sqltype.PlanCoercion(regproc.Usage(), oid.Usage(), sqltype.Implicit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aliasLeft, aliasRight := &plan.ValuesNode{QuerySchema: plan.QuerySchema{{Usage: regproc.Usage()}, {Usage: oid.Usage()}}}, &plan.ValuesNode{QuerySchema: plan.QuerySchema{{Usage: oid.Usage()}}}
+	alias := &plan.JoinNode{Left: aliasLeft, Right: aliasRight, LeftWidth: 2, RightWidth: 1, Frame: 7, Kind: parser.JoinInner}
+	alias.QuerySchema = append(append(plan.QuerySchema(nil), aliasLeft.Schema()...), aliasRight.Schema()...)
+	cast := plan.CoercionExpr{Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Child: column(0, regproc), Plan: relabel, Mode: sqltype.Implicit}
+	aliasKey, aliasLess := equal(cast, column(2, oid)), compare(sqltype.CompareLess, column(1, oid), column(2, oid))
+	aliasON := *alias
+	aliasON.Predicate = aliasKey
+	above, ok := restrictionUnwrapped(alias, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: aliasKey, Right: aliasLess}).(*plan.FilterNode)
+	if !HashJoinEligible(&aliasON, 7) || restrictionUnwrapped(&aliasON, aliasLess) != nil || !ok ||
+		above.Predicate.(plan.ComparisonExpr).Operator != "<" || !HashJoinEligible(above.Child.(*plan.JoinNode), 7) {
+		t.Fatal("non-key connecting conjunct entered an OID-alias hash ON")
+	}
+}
+
+func TestJoinRestrictionNewMovementAuthority(t *testing.T) {
+	usage := jsonObjectUnitTypes()[sqltype.Bool].Usage()
+	left := &plan.ValuesNode{QuerySchema: plan.QuerySchema{{Usage: usage}}}
+	right := &plan.ValuesNode{QuerySchema: plan.QuerySchema{{Usage: usage}}}
+	join := &plan.JoinNode{Left: left, Right: right, LeftWidth: 1, RightWidth: 1, Frame: 7, Kind: parser.JoinInner}
+	rhs := plan.ColumnExpr{Info: expr.Info{Usage: usage, Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 7, Slot: 1}
+	var barriers []expr.Expr
+	for _, property := range []expr.Properties{{Volatility: expr.Volatile}, {StageDependent: true}, {DomainDependent: true}, {RuntimeDomainConversion: true}} {
+		copy := rhs
+		copy.Property = property
+		barriers = append(barriers, copy)
+	}
+	for _, change := range []func(*plan.ColumnExpr){
+		func(c *plan.ColumnExpr) { c.Scope = 2 },
+		func(c *plan.ColumnExpr) { c.Frame = 8 },
+		func(c *plan.ColumnExpr) { c.MergeSource = true },
+		func(c *plan.ColumnExpr) { c.RowWidth = 1 },
+		func(c *plan.ColumnExpr) { c.Slot = -1 },
+		func(c *plan.ColumnExpr) { c.Origin.Address.SubID = -1 },
+		func(c *plan.ColumnExpr) { c.Virtual = rhs },
+	} {
+		copy := rhs
+		change(&copy)
+		barriers = append(barriers, copy)
+	}
+	probe := &queryProbeExpression{Info: rhs.Info, eval: func(*Context) (sqltype.Value, error) {
+		t.Fatal("placement executed provider authority")
+		return sqltype.Value{}, nil
+	}}
+	barriers = append(barriers, probe, plan.LogicalExpr{Info: rhs.Info, Op: parser.LogicalOr, Left: rhs, Right: rhs, QueryRight: true})
+	for _, barrier := range barriers {
+		// Deliberately omit descendant properties from the wrapper's metadata.
+		wrapped := plan.LogicalExpr{Info: rhs.Info, Op: parser.LogicalOr, Left: rhs, Right: barrier}
+		if restrictionUnwrapped(join, wrapped) != nil {
+			t.Fatalf("descendant barrier moved: %T", barrier)
+		}
+	}
+	lhs := rhs
+	lhs.Slot = 0
+	connecting := plan.LogicalExpr{Info: rhs.Info, Op: parser.LogicalOr, Left: lhs, Right: rhs}
+	for _, guarded := range []plan.JoinNode{
+		{}, {CorrelatedRight: true}, {CorrelationPrefix: 1}, {CorrelationIdentityPrefix: true}, {Correlations: []plan.FunctionCorrelation{{Frame: 8}}},
+	} {
+		guarded.Left, guarded.Right, guarded.LeftWidth, guarded.RightWidth, guarded.Frame, guarded.Kind = left, right, 1, 1, 7, parser.JoinInner
+		ordinary := guarded.CorrelationPrefix == 0 && !guarded.CorrelatedRight && !guarded.CorrelationIdentityPrefix && guarded.Correlations == nil
+		for _, movable := range []expr.Expr{rhs, connecting} {
+			if moved := restrictionUnwrapped(&guarded, movable) != nil; moved != ordinary {
+				t.Fatalf("correlation authority: moved=%v ordinary=%v", moved, ordinary)
+			}
+		}
+	}
+	unsafeON := *join
+	unsafeON.Predicate = probe
+	if restrictionUnwrapped(&unsafeON, rhs) != nil || restrictionUnwrapped(&unsafeON, lhs) == nil || unsafeON.Predicate != probe {
+		t.Fatal("unsafe ON demand or legacy left authority changed")
+	}
+}
+
 func jsonObjectUnitTypes() map[sqltype.ID]*sqltype.Descriptor {
 	types := make(map[sqltype.ID]*sqltype.Descriptor)
 	for _, d := range sqltype.Builtins() {

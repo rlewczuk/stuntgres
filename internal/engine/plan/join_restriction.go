@@ -5,36 +5,155 @@ import (
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqltype"
 )
 
-// JoinRestriction moves the WHERE conditions that read only the left input
-// of an inner or LEFT join below the join, as PostgreSQL evaluates a condition
-// on one relation at that relation's scan: rows it rejects are never paired,
-// and a correlated right input never runs for them. A LEFT join never
-// NULL-extends its left columns, so each output row passes such a condition
-// exactly when its left row does. Conditions that are volatile, read the
-// right input or another frame, or have an unsupported form stay in a
-// residual filter above the join. The result is an execution-private copy:
-// the canonical and view trees are unchanged, and ScanOwner keeps the
-// original join's foreign-scan identity. Nil declines.
+// JoinRestriction retains the legacy left-input operation without call proofs.
+// Its proof-bearing counterpart also places total right/connecting conjuncts.
+// Both preserve canonical ownership and return execution-private copies.
 func JoinRestriction(root Node, predicate expr.Expr) Node {
+	return (JoinAssociationProof{}).Restrict(root, predicate)
+}
+
+// Restrict places conjuncts using the existing selected-call proof when present.
+// Plain is association-only; restriction never reorders or recaptures sources.
+// A missing AdmittedCall keeps the legacy left-only behavior.
+func (proof JoinAssociationProof) Restrict(root Node, predicate expr.Expr) Node {
 	join, ok := root.(*JoinNode)
 	if !ok || join.OutputSlots != nil || join.Kind != parser.JoinInner && join.Kind != parser.JoinLeft || len(join.Merges) != 0 {
 		return nil
 	}
-	before, after := PartitionJoinConjuncts(join, predicate)
-	if before == nil {
+	ordinary := proof.AdmittedCall != nil && join.Kind == parser.JoinInner && !join.CorrelatedRight &&
+		join.CorrelationPrefix == 0 && !join.CorrelationIdentityPrefix && len(join.Correlations) == 0
+	scalar := func(node expr.Expr, shift int) (expr.Expr, bool, bool) {
+		return mapAssociationScalar(node, join.Frame, func(c ColumnExpr) (ColumnExpr, bool) {
+			if c.Slot < shift || c.Slot >= join.LeftWidth+join.RightWidth {
+				return c, false
+			}
+			schema, slot := join.Left.Schema(), c.Slot
+			if slot >= join.LeftWidth {
+				schema, slot = join.Right.Schema(), slot-join.LeftWidth
+			}
+			if slot < 0 || slot >= len(schema) || schema[slot].Usage != c.Usage {
+				return c, false
+			}
+			c.Slot -= shift
+			return c, true
+		}, proof.AdmittedCall)
+	}
+	if ordinary && join.Predicate != nil {
+		_, _, ordinary = scalar(join.Predicate, 0)
+	}
+	// The first pass observes the conjuncts; the second keeps connecting ones in
+	// the residual when a non-literal residual reads one input or none, so its errors are
+	// not filtered by the ON, and keeps non-keys there when the ON has a key.
+	keyed, blocked, final := ordinary && joinRestrictionKeyed(join, join.Predicate), false, false
+	var partition func(expr.Expr) [4]expr.Expr
+	partition = func(predicate expr.Expr) (parts [4]expr.Expr) {
+		if logical, ok := predicate.(LogicalExpr); ok && logical.Op == parser.LogicalAnd && !logical.QueryRight {
+			left, right := partition(logical.Left), partition(logical.Right)
+			for i := range parts {
+				parts[i] = joinRestrictionAnd(logical, left[i], right[i])
+			}
+			return parts
+		}
+		place := 3
+		if JoinLeftRestriction(join, predicate) {
+			place = 0
+		} else if ordinary {
+			sides, err := JoinExpressionSides(predicate, join.LeftWidth, join.RightWidth)
+			shift := 0
+			if sides == 2 {
+				shift = join.LeftWidth
+			}
+			if err == nil && (sides == 2 || sides == 3) {
+				if mapped, _, safe := scalar(predicate, shift); safe {
+					key := sides == 3 && joinRestrictionKeyed(join, predicate)
+					keyed = keyed || key
+					if sides == 2 || !final || !blocked && (key || !keyed) {
+						predicate, place = mapped, int(sides)-1
+					}
+				}
+			}
+			// A literal (a parameter comparison folded to NULL) cannot raise an error.
+			_, literal := predicate.(LiteralExpr)
+			blocked = blocked || place == 3 && sides != 3 && !literal
+		}
+		parts[place] = predicate
+		return parts
+	}
+	partition(predicate)
+	final = true
+	parts := partition(predicate)
+	if parts[0] == nil && parts[1] == nil && parts[2] == nil {
 		return nil
 	}
 	copy := *join
 	if copy.ScanOwner == nil {
 		copy.ScanOwner = join
 	}
-	copy.Left = &FilterNode{QuerySchema: join.Left.Schema(), Child: join.Left, Predicate: before, NoJoinAssociation: true}
-	if after == nil {
+	if parts[0] != nil {
+		copy.Left = &FilterNode{QuerySchema: join.Left.Schema(), Child: join.Left, Predicate: parts[0], NoJoinAssociation: true}
+	}
+	if parts[1] != nil {
+		copy.Right = &FilterNode{QuerySchema: join.Right.Schema(), Child: join.Right, Predicate: parts[1], NoJoinAssociation: true}
+	}
+	if parts[2] != nil {
+		copy.Predicate = joinRestrictionAnd(LogicalExpr{Info: expr.InfoOf(parts[2]), Op: parser.LogicalAnd}, join.Predicate, parts[2])
+	}
+	if parts[3] == nil {
 		return &copy
 	}
-	return &FilterNode{QuerySchema: join.Schema(), Child: &copy, Predicate: after, NoJoinAssociation: true}
+	return &FilterNode{QuerySchema: join.Schema(), Child: &copy, Predicate: parts[3], NoJoinAssociation: true}
+}
+
+func joinRestrictionAnd(template LogicalExpr, left, right expr.Expr) expr.Expr {
+	if left == nil {
+		return right
+	}
+	if right == nil {
+		return left
+	}
+	template.Left, template.Right = left, right
+	template.Property = expr.MergeProperties(left.Properties(), right.Properties())
+	return template
+}
+
+// joinRestrictionKeyed reports whether a conjunct of e is a builtin-shaped
+// key = key equality between the join's inputs, a hash join key
+// candidate. Without one, no ON can hash, so any connecting conjunct may join it.
+func joinRestrictionKeyed(join *JoinNode, e expr.Expr) bool {
+	if logical, ok := e.(LogicalExpr); ok && logical.Op == parser.LogicalAnd && !logical.QueryRight {
+		return joinRestrictionKeyed(join, logical.Left) || joinRestrictionKeyed(join, logical.Right)
+	}
+	c, ok := e.(ComparisonExpr)
+	if !ok || c.Operator != "=" || !joinRestrictionKey(join, c.Left) || !joinRestrictionKey(join, c.Right) {
+		return false
+	}
+	sides, err := JoinExpressionSides(c, join.LeftWidth, join.RightWidth)
+	_, groupingErr := c.Predicate.EqualityGrouping()
+	return err == nil && sides == 3 && groupingErr == nil
+}
+
+// joinRestrictionKey mirrors exec's joinKey: a plain column of the join's own
+// frame, maybe under casts between OID types, which only relabel it.
+func joinRestrictionKey(join *JoinNode, e expr.Expr) bool {
+	oid := func(t *sqltype.Descriptor) bool {
+		id := sqltype.ID(0)
+		if t != nil {
+			id = t.ID()
+		}
+		return id == sqltype.Oid || id == sqltype.Regclass || id == sqltype.Regtype || id == sqltype.Regrole ||
+			sqltype.IsOperatorAlias(id) || sqltype.IsRoutineAlias(id) || sqltype.IsRegObjectAlias(id) || sqltype.IsRegTS(id)
+	}
+	for coercion, ok := e.(CoercionExpr); ok; coercion, ok = e.(CoercionExpr) {
+		if !oid(coercion.ResultUsage().Type) || !oid(coercion.Child.ResultUsage().Type) {
+			return false
+		}
+		e = coercion.Child
+	}
+	c, ok := e.(ColumnExpr)
+	return ok && c.Virtual == nil && !c.MergeSource && c.Scope == 1 && c.Frame == join.Frame
 }
 
 // PartitionJoinConjuncts splits a top-level conjunction into the conjuncts

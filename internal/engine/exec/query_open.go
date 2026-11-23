@@ -283,7 +283,11 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 		// identity reads keep the post-join filter order.
 		_, function := join.Right.(*plan.FunctionFromNode)
 		if function || !retainsQueryIdentity(state) {
-			if restricted := plan.JoinRestriction(join, n.Predicate); restricted != nil {
+			proof := plan.JoinAssociationProof{}
+			if state.associationContext() {
+				proof.AdmittedCall = state.joinRestrictionCall
+			}
+			if restricted := proof.Restrict(join, n.Predicate); restricted != nil {
 				// Keep canonical/view literal paths intact. Only this
 				// execution filters left rows before the join. EPQ instead
 				// retains its captured, identity-keyed topology even after
