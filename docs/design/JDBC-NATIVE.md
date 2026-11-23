@@ -7476,26 +7476,61 @@ when the two strings differ.
 
 Life cycle, as `tools/oracle_container.sh` drives it:
 
-1. **Sweep.** List containers with the label `stuntgres.jdbc.pid`; remove each whose
-   label value is the pid of a process that no longer exists.
-2. **Start.**
-   ```sh
-   docker run -d --rm --name stuntgres-jdbc-<pid> --label stuntgres.jdbc.pid=<pid> \
-     -e POSTGRES_DB=stuntgres_reference -e POSTGRES_USER=stuntgres \
-     -e POSTGRES_PASSWORD=stuntgres -e 'POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF8' \
-     -p 127.0.0.1::5432 <image> \
-     -c max_prepared_transactions=100 -c 'log_line_prefix=timeout-oracle|%p|%c|%e|' \
-     -c track_commit_timestamp=off
-   ```
-   `<pid>` is the pid of `run_mode.sh`.
-3. **Readiness**, a bounded poll: `docker exec <name> pg_isready -q -h 127.0.0.1 -U
+1. **Prepare a private intent, not a sweep.** Neither a PID, label, mutable name nor
+   another process's death authorizes deletion. There is no cross-invocation scan.
+   The two script-global associative slots `ORACLE` and `LIBPQ18` retain their own
+   private random directory/nonce, expected image/name/purpose/configuration, receipt,
+   authenticated full ID, causal-resolution flag and anonymous-volume evidence.
+   The existing pinned-image acquisition on a cache miss precedes metadata capture;
+   it is not a new preinstalled-image prerequisite. Before submitting anything,
+   write the exact single-create argv and expected metadata as data, never shell code.
+2. **Create, authenticate, then start.** Submit exactly one foreground `docker create
+   --cidfile ...` without `--rm`, labelled with the fresh nonce and purpose. Database
+   name remains `stuntgres-jdbc-<pid>`; an extraction name includes its random nonce.
+   Authenticate a complete private receipt even after a nonzero client exit.
+   Without a receipt, discover candidates by nonce and authenticate exactly one
+   against the private intent, pinned immutable image ID and full expected metadata.
+   A mismatching receipt, partial ID, multiple/inconsistent candidates or failed
+   lookup grants no authority. Publish the actual 64-hex ID before `docker start`.
+   All start, exec, port, copy and container removal calls use that ID, never a name.
+3. **Readiness**, a bounded poll: `docker exec <full-id> pg_isready -q -h 127.0.0.1 -U
    stuntgres -d stuntgres_reference` every 0.1 s, at most 120 s. The image's first-run
    server listens on a Unix socket only, so readiness over TCP means the final server.
-4. **Verify.** `docker exec <name> psql -X -At ... -c "<facts query>"` must print
+4. **Verify.** `docker exec <full-id> psql -X -At ... -c "<facts query>"` must print
    `180006|UTF8|C|C|100` (version number, server encoding, collation, character type,
    `max_prepared_transactions`).
-5. **Port.** `docker port <name> 5432/tcp`, first line, the number after the last colon.
-6. **Stop.** `docker rm -f -v <name>`.
+5. **Port.** `docker port <full-id> 5432/tcp`, first line, number after the last colon.
+6. **Retire.** `docker rm -f -v <full-id>` owns both the authenticated container and
+   its freshly allocated image-declared anonymous volumes. Confirm exact-ID and
+   recorded-volume absence before clearing the slot/private record. A residual
+   volume is retained evidence and failed cleanup, not permission to delete a
+   replacement by its reusable name. No global volume enumeration/pruning occurs.
+
+Both purposes explicitly declare `--network bridge`. Docker's
+[bridge contract](https://docs.docker.com/engine/network/drivers/bridge/) names the
+automatically created default Linux network `bridge`; this preserves the original
+implicit network choice. The expected HostConfig network is fixed to `bridge`
+before submission, never copied from inspection. No network is created/configured.
+Database publication remains `-p 127.0.0.1::5432`; stopped extraction publishes none.
+
+The states are `EMPTY` (no submission), `PREPARED` (private intent only), `SUBMITTED`
+(the one create may exist), `OWNED` (joint authentication resolved that create),
+`UNCERTAIN` (creation/removal unresolved), and `RETIRED` (all own resources absent,
+local record removal pending). `resolved=1` and the authenticated ID survive removal
+uncertainty; only then can a successful exact-ID absence query establish terminal
+container absence. Before authentication, an empty nonce query proves **nothing**
+about a delayed daemon create. Keep that intent and fail, including on name collision;
+a later stop may reconcile the same intent, but never submits another create.
+
+Parent INT/TERM handling is deferred from submission through foreground return,
+reconciliation and global adoption, then restored to the existing `interrupted`
+handler. Docker can cancel on a process-group signal; inherited ignored signals do
+not protect it. A pending interruption cannot proceed to start/copy another resource.
+Aggregate stop defers signals through **both** slots and attempts each despite errors.
+Startup failure stays 3; interruption is 130 only when cleanup succeeds. Cleanup
+uncertainty/failure emits a bounded diagnostic and exits 3 even though the runner
+ignores `mode_stop`'s return. A zero-failure consumer summary alone is not a pass.
+No finite-retirement or daemon/OS durability guarantee is asserted on unknown state.
 
 **(measured)** Start to verified: about 0.9 s; removal 0.2 to 0.5 s; a whole reference
 run with the scratch tests 2.4 s. pgjdbc connects with password authentication
@@ -7529,10 +7564,7 @@ postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2
 `tools/oracle_container.sh`:
 
 ```sh
-# oracle_container.sh - sourced by mode_reference.sh and mode_oracle.sh.
-# The pinned PostgreSQL image in a container with the settings of the Go fixture
-# (reference/fixture/lifecycle.go, function referenceStart).
-
+# oracle_container.sh - sourced; two invocation-local ownership slots, no sweeping.
 ORACLE_IMAGE=$(cat "$TOOLS/oracle-image.txt")
 ORACLE_LABEL=stuntgres.jdbc.pid
 ORACLE_DB=stuntgres_reference
@@ -7541,48 +7573,287 @@ ORACLE_PASSWORD=stuntgres
 ORACLE_START_SECONDS=120
 ORACLE_FACTS='180006|UTF8|C|C|100'
 ORACLE_FACTS_SQL="SELECT current_setting('server_version_num'), current_setting('server_encoding'), datcollate, datctype, current_setting('max_prepared_transactions') FROM pg_database WHERE datname = current_database()"
-ORACLE_CONTAINER=
+if ! declare -F owned_prepare >/dev/null; then
+    declare -A ORACLE=([state]=EMPTY [resolved]=0) LIBPQ18=([state]=EMPTY [resolved]=0)
+fi
+OWNED_SHARED='{{json .Config.Entrypoint}}|{{json .Config.User}}|'
+OWNED_SHARED+='{{json .Config.WorkingDir}}|{{json .Config.ExposedPorts}}|'
+OWNED_SHARED+='{{json .Config.Volumes}}'
+OWNED_ENV='{{range .Config.Env}}{{println .}}{{end}}'
+# Optional-key index requires Docker inspect's raw JSON map fallback.
+# JSON arrays there are []interface {}; no other non-nil type is a collection.
+OWNED_HOST='{{define "owned_optional_count"}}'
+OWNED_HOST+='{{if eq (printf "%T" .) "<nil>"}}0'
+OWNED_HOST+='{{else if eq (printf "%T" .) "[]interface {}"}}{{len .}}'
+OWNED_HOST+='{{else}}invalid{{end}}{{end}}'
+OWNED_HOST+='{{.HostConfig.AutoRemove}}|'
+OWNED_HOST+='{{template "owned_optional_count" (index .HostConfig "Binds")}}|'
+OWNED_HOST+='{{template "owned_optional_count" (index .HostConfig "Mounts")}}|'
+OWNED_HOST+='{{template "owned_optional_count" (index .HostConfig "VolumesFrom")}}|'
+OWNED_HOST+='{{.HostConfig.NetworkMode}}|{{.HostConfig.Privileged}}'
+OWNED_PORTS='{{range $p, $b := .HostConfig.PortBindings}}{{$p}}:'
+OWNED_PORTS+='{{range $b}}{{.HostIp}}:{{.HostPort}};{{end}}{{end}}'
 
-# Remove containers left by runs whose process no longer exists.
-container_sweep() {
-    local name pid
-    docker ps -a --filter "label=$ORACLE_LABEL" \
-        --format "{{.Names}} {{.Label \"$ORACLE_LABEL\"}}" 2>/dev/null |
-        while read -r name pid; do
-            if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
-                docker rm -f -v "$name" >/dev/null 2>&1
-            fi
-        done
+owned_slot() {
+    case ${1-} in ORACLE|LIBPQ18) return 0 ;; *) return 1 ;; esac
 }
 
-# Start the container, wait until it accepts connections, verify its settings and
-# append the connection facts to PROPS.
+owned_prepare() {
+    owned_slot "$1" || return 1
+    local -n record=$1
+    local purpose=$2 image=$3 dir image_id value paths
+    local -a args
+    [ "${record[state]}" = EMPTY ] && [ "$image" = "$ORACLE_IMAGE" ] || return 1
+    case $1:$purpose in ORACLE:database|LIBPQ18:libpq18) ;; *) return 1 ;; esac
+    dir=$(umask 077; mktemp -d "$TARGET_DIR/jdbc-owned-$$.XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX") ||
+        return 1
+    record[dir]=$dir
+    record[state]=PREPARED
+    record[nonce]=${dir##*/}
+    record[purpose]=$purpose
+    record[image]=$image
+    record[cid]=$dir/cid
+    record[id]=
+    record[volumes]=
+    record[name]=stuntgres-jdbc-$$
+    [ "$purpose" = database ] || record[name]=stuntgres-jdbc-libpq18-${record[nonce]}
+    if ! image_id=$(docker image inspect --format '{{.Id}}' "$image" 2>"$dir/prepare.err"); then
+        docker image pull "$image" >"$dir/pull.out" 2>>"$dir/prepare.err" || return 1
+        image_id=$(docker image inspect --format '{{.Id}}' "$image" 2>>"$dir/prepare.err") ||
+            return 1
+    fi
+    [[ $image_id =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+    record[image_id]=$image_id
+    printf '%s\n' "$image_id" "$image" "/${record[name]}" "${record[nonce]}" "$purpose" \
+        >"$dir/config" || return 1
+    docker image inspect --format "$OWNED_SHARED" "$image" >>"$dir/config" \
+        2>>"$dir/prepare.err" || return 1
+    docker image inspect --format "$OWNED_ENV" "$image" >"$dir/image.env" \
+        2>>"$dir/prepare.err" || return 1
+    paths=$(docker image inspect --format \
+        '{{range $p, $_ := .Config.Volumes}}{{println $p}}{{end}}' "$image" \
+        2>>"$dir/prepare.err") || return 1
+    printf '%s' "$paths" >"$dir/volume.paths" || return 1
+    args=(container create --cidfile "${record[cid]}" --name "${record[name]}"
+        --label "$ORACLE_LABEL=$$" --label "stuntgres.jdbc.intent=${record[nonce]}"
+        --label "stuntgres.jdbc.kind=$purpose" --network bridge)
+    if [ "$purpose" = database ]; then
+        value='["-c","max_prepared_transactions=100","-c",'
+        value+='"log_line_prefix=timeout-oracle|%p|%c|%e|","-c","track_commit_timestamp=off"]'
+        printf '%s\n' "$value" >>"$dir/config" || return 1
+        while IFS= read -r value; do
+            case $value in
+                POSTGRES_DB=*|POSTGRES_USER=*|POSTGRES_PASSWORD=*|POSTGRES_INITDB_ARGS=*)
+                    continue ;;
+            esac
+            printf '%s\n' "$value" || return 1
+        done <"$dir/image.env" >"$dir/expected.env" || return 1
+        printf '%s\n' 'POSTGRES_DB=stuntgres_reference' 'POSTGRES_USER=stuntgres' \
+            'POSTGRES_PASSWORD=stuntgres' 'POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF8' \
+            >>"$dir/expected.env" || return 1
+        args+=(-e POSTGRES_DB=stuntgres_reference -e POSTGRES_USER=stuntgres
+            -e POSTGRES_PASSWORD=stuntgres -e 'POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF8'
+            -p 127.0.0.1::5432 "$image" -c max_prepared_transactions=100
+            -c 'log_line_prefix=timeout-oracle|%p|%c|%e|' -c track_commit_timestamp=off)
+    else
+        docker image inspect --format '{{json .Config.Cmd}}' "$image" >>"$dir/config" \
+            2>>"$dir/prepare.err" || return 1
+        cp "$dir/image.env" "$dir/expected.env" || return 1
+        args+=("$image")
+    fi
+    printf '%s\n' 'false|0|0|0|bridge|false' >>"$dir/config" || return 1
+    if [ "$purpose" = database ]; then
+        printf '%s\n' '5432/tcp:127.0.0.1:;' >>"$dir/config" || return 1
+    else
+        printf '\n' >>"$dir/config" || return 1
+    fi
+    LC_ALL=C sort -o "$dir/expected.env" "$dir/expected.env" || return 1
+    printf '%s\0' "${args[@]}" >"$dir/argv" || return 1
+    printf '%s\n' "nonce=${record[nonce]}" "purpose=$purpose" "image=$image" \
+        "image_id=$image_id" "name=${record[name]}" 'submissions=1' >"$dir/intent" || return 1
+}
+
+owned_authenticate() {
+    owned_slot "$1" || return 1
+    local -n record=$1
+    local id=$2 dir=${record[dir]} format current paths= volumes=
+    local path type volume rw driver mode
+    [[ $id =~ ^[0-9a-f]{64}$ ]] || return 1
+    current=$(docker image inspect --format '{{.Id}}' "${record[image]}" \
+        2>>"$dir/auth.err") || return 1
+    [ "$current" = "${record[image_id]}" ] || return 1
+    format='{{.Id}}{{println}}{{.Image}}{{println}}{{.Config.Image}}{{println}}{{.Name}}'
+    format+='{{println}}{{index .Config.Labels "stuntgres.jdbc.intent"}}'
+    format+='{{println}}{{index .Config.Labels "stuntgres.jdbc.kind"}}{{println}}'
+    format+="$OWNED_SHARED"'{{println}}{{json .Config.Cmd}}{{println}}'
+    format+="$OWNED_HOST"'{{println}}'"$OWNED_PORTS"
+    docker container inspect --format "$format" "$id" >"$dir/observed.config" \
+        2>>"$dir/auth.err" || return 1
+    { printf '%s\n' "$id" && cat "$dir/config"; } >"$dir/expected.config" || return 1
+    cmp -s "$dir/expected.config" "$dir/observed.config" || return 1
+    docker container inspect --format "$OWNED_ENV" "$id" >"$dir/observed.env" \
+        2>>"$dir/auth.err" || return 1
+    LC_ALL=C sort -o "$dir/observed.env" "$dir/observed.env" || return 1
+    cmp -s "$dir/expected.env" "$dir/observed.env" || return 1
+    format='{{range .Mounts}}{{.Destination}}|{{.Type}}|{{.Name}}|{{.RW}}|'
+    format+='{{.Driver}}|{{.Mode}}{{println}}{{end}}'
+    docker container inspect --format "$format" "$id" >"$dir/observed.mounts" \
+        2>>"$dir/auth.err" || return 1
+    while IFS='|' read -r path type volume rw driver mode; do
+        [ -n "$path" ] || continue
+        [ "$type|$rw|$driver|$mode" = 'volume|true|local|' ] || return 1
+        [[ $volume =~ ^[0-9a-f]{64}$ ]] || return 1
+        docker volume inspect "$volume" >"$dir/volume-$volume.json" \
+            2>>"$dir/auth.err" || return 1
+        paths+="${paths:+$'\n'}$path"
+        volumes+="${volumes:+$'\n'}$volume"
+    done <"$dir/observed.mounts"
+    printf '%s' "$paths" >"$dir/observed.paths" || return 1
+    LC_ALL=C sort -o "$dir/observed.paths" "$dir/observed.paths" || return 1
+    LC_ALL=C sort -o "$dir/volume.paths" "$dir/volume.paths" || return 1
+    cmp -s "$dir/volume.paths" "$dir/observed.paths" || return 1
+    record[id]=$id
+    record[volumes]=$volumes
+    record[resolved]=1
+    record[state]=OWNED
+    printf '%s\n' "$id" >"$dir/authenticated.id" &&
+        printf '%s' "$volumes" >"$dir/authenticated.volumes"
+}
+
+owned_reconcile() {
+    owned_slot "$1" || return 1
+    local -n record=$1
+    local id= dir=${record[dir]} bytes
+    [ "${record[resolved]}" = 0 ] || return 0
+    record[state]=UNCERTAIN
+    if [ -s "${record[cid]}" ]; then
+        IFS= read -r -d '' id <"${record[cid]}" || :
+        bytes=$(wc -c <"${record[cid]}") || return 1
+        [ "$bytes" -eq "${#id}" ] || return 1
+        id=${id%$'\n'}
+        [[ $id =~ ^[0-9a-f]{64}$ ]] || return 1
+    else
+        docker container ls -aq --no-trunc \
+            --filter "label=stuntgres.jdbc.intent=${record[nonce]}" \
+            >"$dir/candidates" 2>>"$dir/auth.err" || return 1
+        id=$(cat "$dir/candidates") || return 1
+        [[ $id =~ ^[0-9a-f]{64}$ ]] || return 1
+    fi
+    owned_authenticate "$1" "$id"
+}
+
+owned_create() {
+    owned_slot "$1" || return 1
+    local -n record=$1
+    local pending=0 rc resolved=0
+    local -a args
+    [ "${record[state]}" = PREPARED ] || return 1
+    mapfile -d '' -t args <"${record[dir]}/argv" || return 1
+    trap 'pending=1' INT TERM
+    if ! printf '%s\n' SUBMITTED >"${record[dir]}/state"; then
+        trap interrupted INT TERM
+        [ "$pending" = 0 ] || interrupted
+        return 1
+    fi
+    if [ "$pending" != 0 ]; then
+        trap interrupted INT TERM
+        interrupted
+    fi
+    record[state]=SUBMITTED
+    if docker "${args[@]}" >"${record[dir]}/create.out" 2>"$TARGET_DIR/docker.err"; then
+        rc=0
+    else
+        rc=$?
+    fi
+    record[create_status]=$rc
+    printf '%s\n' "$rc" >"${record[dir]}/create.status" || rc=1
+    cp "$TARGET_DIR/docker.err" "${record[dir]}/create.err" || rc=1
+    owned_reconcile "$1" && resolved=1
+    trap interrupted INT TERM
+    [ "$pending" = 0 ] || interrupted
+    [ "$rc" = 0 ] && [ "$resolved" = 1 ]
+}
+
+owned_stop() {
+    owned_slot "$1" || return 1
+    local -n record=$1
+    local dir=${record[dir]-} remaining= volume failed=0
+    [ "${record[state]}" != EMPTY ] || return 0
+    if [ "${record[state]}" != PREPARED ] && [ "${record[state]}" != RETIRED ]; then
+        if ! owned_reconcile "$1"; then
+            echo "run_mode: cleanup uncertain: $1 intent=$dir id=${record[id]-unknown}" >&2
+            return 1
+        fi
+        record[state]=UNCERTAIN
+        if ! remaining=$(docker container ls -aq --no-trunc --filter "id=${record[id]}" \
+            2>>"$dir/remove.err"); then
+            failed=1
+        elif [ "$remaining" = "${record[id]}" ]; then
+            if ! docker container rm -f -v "${record[id]}" >"$dir/remove.out" \
+                2>>"$dir/remove.err"; then
+                echo "run_mode: removal error; reconciling $1 id=${record[id]} intent=$dir" >&2
+            fi
+            remaining=$(docker container ls -aq --no-trunc --filter "id=${record[id]}" \
+                2>>"$dir/remove.err") || failed=1
+            [ -z "$remaining" ] || failed=1
+        elif [ -n "$remaining" ]; then
+            failed=1
+        fi
+        while IFS= read -r volume; do
+            [ -n "$volume" ] || continue
+            remaining=$(docker volume ls --format '{{.Name}}' --filter "name=^$volume$" \
+                2>>"$dir/remove.err") || failed=1
+            [ -z "$remaining" ] || failed=1
+        done <<<"${record[volumes]}"
+        if [ "$failed" != 0 ]; then
+            echo "run_mode: cleanup failed: $1 intent=$dir id=${record[id]}" >&2
+            return 1
+        fi
+    fi
+    record[state]=RETIRED
+    if ! rm -rf -- "$dir"; then
+        echo "run_mode: cleanup failed: $1 private record=$dir" >&2
+        return 1
+    fi
+    record=([state]=EMPTY [resolved]=0)
+}
+
+owned_stop_all() {
+    local slot pending=0 failed=0
+    trap 'pending=1' INT TERM
+    for slot in "$@"; do
+        owned_stop "$slot" || failed=1
+    done
+    trap interrupted INT TERM
+    if [ "$failed" != 0 ]; then
+        [ "$pending" = 0 ] || echo 'run_mode: interrupted during failed cleanup' >&2
+        return 1
+    fi
+    [ "$pending" = 0 ] || interrupted
+}
+
 container_start() {
     local err=$TARGET_DIR/docker.err deadline facts port
     command -v docker >/dev/null 2>&1 || fail_start "docker is not installed"
-    container_sweep
-    ORACLE_CONTAINER=stuntgres-jdbc-$$
-    docker run -d --rm --name "$ORACLE_CONTAINER" --label "$ORACLE_LABEL=$$" \
-        -e "POSTGRES_DB=$ORACLE_DB" -e "POSTGRES_USER=$ORACLE_USER" \
-        -e "POSTGRES_PASSWORD=$ORACLE_PASSWORD" \
-        -e 'POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF8' \
-        -p 127.0.0.1::5432 "$ORACLE_IMAGE" \
-        -c max_prepared_transactions=100 -c 'log_line_prefix=timeout-oracle|%p|%c|%e|' \
-        -c track_commit_timestamp=off >/dev/null 2>"$err" ||
+    owned_prepare ORACLE database "$ORACLE_IMAGE" || fail_start \
+        "docker run failed: cannot prepare ownership $(cat \
+            "${ORACLE[dir]-$TARGET_DIR}/prepare.err" 2>/dev/null)"
+    owned_create ORACLE || fail_start "docker run failed: $(tr '\n' ' ' <"$err")"
+    docker start "${ORACLE[id]}" >/dev/null 2>"$err" ||
         fail_start "docker run failed: $(tr '\n' ' ' <"$err")"
     deadline=$((SECONDS + ORACLE_START_SECONDS))
-    until docker exec "$ORACLE_CONTAINER" pg_isready -q -h 127.0.0.1 -U "$ORACLE_USER" \
+    until docker exec "${ORACLE[id]}" pg_isready -q -h 127.0.0.1 -U "$ORACLE_USER" \
         -d "$ORACLE_DB" >/dev/null 2>&1; do
         [ "$SECONDS" -lt "$deadline" ] ||
             fail_start "the PostgreSQL container was not ready in $ORACLE_START_SECONDS s"
         sleep 0.1
     done
-    facts=$(docker exec "$ORACLE_CONTAINER" psql -X -At -h 127.0.0.1 -U "$ORACLE_USER" \
+    facts=$(docker exec "${ORACLE[id]}" psql -X -At -h 127.0.0.1 -U "$ORACLE_USER" \
         -d "$ORACLE_DB" -c "$ORACLE_FACTS_SQL" 2>"$err") ||
         fail_start "cannot query the container: $(tr '\n' ' ' <"$err")"
     [ "$facts" = "$ORACLE_FACTS" ] ||
         fail_start "the container reports $facts, expected $ORACLE_FACTS"
-    port=$(docker port "$ORACLE_CONTAINER" 5432/tcp | head -n 1 | sed 's/.*://')
+    port=$(docker port "${ORACLE[id]}" 5432/tcp | head -n 1 | sed 's/.*://')
     [ -n "$port" ] || fail_start "the container publishes no port"
     PROPS+=("-Dstuntgres.test.host=127.0.0.1" "-Dstuntgres.test.port=$port"
         "-Dstuntgres.test.user=$ORACLE_USER" "-Dstuntgres.test.password=$ORACLE_PASSWORD"
@@ -7590,11 +7861,7 @@ container_start() {
 }
 
 container_stop() {
-    if [ -n "$ORACLE_CONTAINER" ]; then
-        docker rm -f -v "$ORACLE_CONTAINER" >/dev/null 2>&1
-        ORACLE_CONTAINER=
-    fi
-    return 0
+    owned_stop_all ORACLE
 }
 ```
 
@@ -7609,7 +7876,7 @@ mode_start() {
 }
 
 mode_stop() {
-    container_stop
+    owned_stop_all ORACLE || exit 3
 }
 ```
 
@@ -7627,7 +7894,7 @@ mode_start() {
 }
 
 mode_stop() {
-    container_stop
+    owned_stop_all ORACLE LIBPQ18 || exit 3
 }
 ```
 
@@ -7714,13 +7981,22 @@ already loaded under the same soname. Nothing is installed and no search path is
 changed. That is what the dependency list of the loader's test seam is for.
 
 `tools/libpq18.sh` copies the three files to `target/libpq18` unless
-`target/libpq18/image.txt` already names the pinned image:
+`target/libpq18/image.txt` already names the pinned image. It sources the existing
+ownership helper only if absent, so sourcing oracle mode twice cannot reset a slot,
+and future server mode needs no additional file or §10.5 change. Extraction uses
+`owned_prepare LIBPQ18 libpq18 <image>` then the single `owned_create LIBPQ18`;
+it never starts the container. Each `docker cp -L <full-id>:/usr/lib/<triplet>/<file>
+target/libpq18/<file>` uses the globally authenticated extraction ID. The stamp is
+published only after the three actual copies and successful shared retirement.
 
-```sh
-docker create <image>                                      # prints the container id
-docker cp -L <id>:/usr/lib/<triplet>/<file> target/libpq18/<file>     # three times
-docker rm -f <id>
-```
+The libpq EXIT handler deliberately composes the known runner contract: capture
+incoming status, disable its own EXIT trap, attempt extraction stop **first**, then
+invoke existing runner `cleanup` even on extraction failure. Database cleanup may
+itself exit 3, so the reverse ordering would lose extraction. Remembered extraction
+failure also exits 3 even if runner cleanup is already `STOPPED`; otherwise preserve
+the incoming status. Oracle's aggregate `mode_stop` covers direct normal/interrupt
+cleanup, and this idempotent EXIT fallback also covers future server startup errors.
+No permanent INT/TERM replacement or evaluation of arbitrary trap strings is used.
 
 `<triplet>` is `x86_64-linux-gnu` or `aarch64-linux-gnu` by `uname -m` (`x86_64` was
 run). It then creates the empty file `target/pgpass` with mode 0600, exports
@@ -7734,12 +8010,29 @@ permissions) and appends the three test-seam properties. The complete file:
 # target/libpq18. Nothing is installed and no search path is changed: the loader
 # opens the three files by absolute path, dependencies first.
 
+if ! declare -F owned_prepare >/dev/null; then
+    . "$TOOLS/oracle_container.sh"
+fi
 LIBPQ18_FILES="liblber-2.5.so.0 libldap-2.5.so.0 libpq.so.5.18"
+
+libpq18_stop() {
+    owned_stop_all LIBPQ18
+}
+
+libpq18_exit() {
+    local incoming=$? failed=0
+    trap - EXIT
+    libpq18_stop || failed=1
+    cleanup || failed=1
+    [ "$failed" = 0 ] || exit 3
+    exit "$incoming"
+}
+trap libpq18_exit EXIT
 
 # Copy the files unless target/libpq18/image.txt names the pinned image already,
 # then append the loader's test-seam properties to PROPS.
 libpq18_ensure() {
-    local image dest stamp triplet container file list=""
+    local image dest stamp triplet file list=""
     image=$(cat "$TOOLS/oracle-image.txt")
     dest=$TARGET_DIR/libpq18
     stamp=$dest/image.txt
@@ -7751,15 +8044,16 @@ libpq18_ensure() {
     if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$image" ]; then
         command -v docker >/dev/null 2>&1 || fail_start "docker is not installed"
         mkdir -p "$dest"
-        container=$(docker create "$image" 2>"$TARGET_DIR/docker.err") ||
+        owned_prepare LIBPQ18 libpq18 "$image" || fail_start \
+            "docker create failed: cannot prepare ownership $(cat \
+                "${LIBPQ18[dir]-$TARGET_DIR}/prepare.err" 2>/dev/null)"
+        owned_create LIBPQ18 ||
             fail_start "docker create failed: $(tr '\n' ' ' <"$TARGET_DIR/docker.err")"
         for file in $LIBPQ18_FILES; do
-            docker cp -L "$container:/usr/lib/$triplet/$file" "$dest/$file" >/dev/null 2>&1 || {
-                docker rm -f "$container" >/dev/null 2>&1
-                fail_start "cannot copy $file out of the image"
-            }
+            docker cp -L "${LIBPQ18[id]}:/usr/lib/$triplet/$file" "$dest/$file" \
+                >/dev/null 2>&1 || fail_start "cannot copy $file out of the image"
         done
-        docker rm -f "$container" >/dev/null 2>&1
+        libpq18_stop || fail_start "cannot remove the libpq 18 extraction container"
         printf '%s' "$image" >"$stamp"
     fi
     for file in $LIBPQ18_FILES; do
@@ -11210,11 +11504,88 @@ Mode.ORACLE})`). It talks to the database through `java.sql.DriverManager` and a
 
 Acceptance commands: `MODE=reference` ends with `tests=4 failures=0 errors=0 skipped=1`
 (three cases run, the oracle-only case is skipped), `MODE=oracle` with the same numbers
-(the reference-only case is skipped); after each run `docker ps -a --filter
-label=stuntgres.jdbc.pid --format '{{.Names}}'` prints nothing; `MODE=unit` passes with
-the image test; `MODE=reference TEST=ImageTest` exits non-zero with `run_mode: no test of
-reference mode matches TEST=ImageTest`; a Docker failure is a failure of the part, not a
-skip.
+(the reference-only case is skipped); `MODE=unit` passes with the image test;
+`MODE=reference TEST=ImageTest` exits 4 with `run_mode: no test of reference mode
+matches TEST=ImageTest`; a Docker failure is a failure of the part, not a skip.
+After each fully reconciled run, require every invocation-owned full container ID
+and anonymous volume absent, no unresolved intent, and all foreign fixtures unchanged.
+Concurrent legitimate labelled containers are allowed; global label emptiness is
+not an ownership assertion. Cleanup failure overrides a successful consumer summary.
+
+The following independent lifecycle matrix is mandatory future acceptance, not
+a claim that this design repair ran JDBC or Docker. The proof owner creates and
+records its own foreign fixtures: live, dead-PID-labelled, name-resembling and exact
+name-collision containers, with their volumes. Compare exact full IDs, configuration,
+state and volume identities before/after every case, not label counts. Never use an
+unrelated user's resource as a fixture.
+
+| Case | Independently required result |
+| --- | --- |
+| Missing Docker or private-record setup failure before submit | Cannot-start diagnostic/nonzero; no owned Docker ID, no deletion by name/label/PID; foreign fixtures unchanged. |
+| Live/dead-PID-labelled/name-resembling foreign containers | No sweep or adoption; their IDs, state/configuration and volumes remain unchanged. |
+| Exact `stuntgres-jdbc-<runner-pid>` name collision | Original `run_mode: cannot start <mode> mode: docker run failed: ...`, exit 3; never publish/remove the occupant's ID; retain submitted uncertainty rather than claiming empty-query success. |
+| Successful create, before start | Private single-create intent and full expected metadata authenticate the actual 64-hex ID; publish it globally before any start/exec/port/copy/removal. |
+| Failed create with authentic complete receipt | Authenticate despite nonzero status, retire that exact own container/volumes, preserve startup failure 3; never forget authority because the client failed. |
+| Failed create, lost receipt, exactly one authentic nonce candidate | Jointly authenticate with private intent, expected pin/name/purpose/configuration, adopt actual ID and retire it; startup still fails 3. |
+| Lost receipt and one empty nonce lookup | Fail cleanup visibly with retained UNCERTAIN intent; a delayed daemon create may still appear. Later same-intent stop can authenticate/retire it without another create; no finite empty-query window establishes cancellation. |
+| Partial/extra receipt data, mismatching metadata, multiple candidates or failed lookup | No guessed adoption or deletion; retain uncertainty and fail. Labels alone are candidate discovery, never authority. |
+| INT/TERM before submission | Existing runner interruption path; no new create after an observed interruption; retire any earlier own resources, exit 130 if cleanup succeeds. |
+| Shell-only or process-group INT/TERM during create/reconciliation/adoption | Parent defers through foreground return/global adoption, then dispatches interruption before start/copy/another resource. Docker may cancel; either all own resources are reconciled absent or cleanup visibly fails 3 with retained intent. |
+| Start failure | Original docker-run-failed startup diagnostic; retire the own stopped container and volumes, never a name occupant. |
+| Readiness timeout | Original 120 s / 0.1 s poll and not-ready diagnostic, exit 3; own container/volumes absent after successful cleanup. |
+| Facts query failure or mismatch | Preserve cannot-query/reported-facts diagnostics and exact expected `180006|UTF8|C|C|100`; fail and retire own resources, never fabricate facts. |
+| No published port | Original no-port diagnostic/nonzero; own resources retired, no invented port/fallback. |
+| Extraction cache miss | Stopped extraction container has a global authenticated ID; actual copies of all three libraries use it; stamp follows successful retirement only. |
+| Each library copy failure, consumer failure or INT/TERM during copy | Preserve original failure/interrupt; extraction-first EXIT retains and retires the ID even before database startup; no cache-success stamp on failed copy. |
+| Oracle failure before/after database readiness | Attempt both slots even if one stop fails; extraction cannot be skipped by an exiting database cleanup. |
+| Future server error/interrupt during libpq startup | Unchanged server sourcing uses §10.4 extraction-first EXIT, then existing runner cleanup; no §10.5/runner edit or extra prerequisite. |
+| Normal exit or command failure after startup | All own IDs/volumes absent, no unresolved intent, all foreign fixtures unchanged; preserve 0/original failure when cleanup succeeds. |
+| Repeated container/extraction/mode stop | Safe after successful retirement; known full ID survives removal uncertainty, unresolved intent remains nonzero until genuinely reconciled; never resubmit the nonce. |
+| Removal denied, daemon unavailable or interrupted removal | Visible bounded error and exit 3 unless positive exact-ID/recorded-volume absence genuinely resolves the response; retain failed/unknown ID/volume/intent evidence and attempt the other slot. Failed queries never prove absence. |
+| Partial removal leaves an anonymous volume | Retain its recorded name/metadata and fail; no direct volume deletion by reusable name or success while residue remains. |
+| Own ID disappears and its name is reused | Resolve only the authenticated original full ID and own volumes; preserve the replacement foreign container. |
+
+Run the later shipping witnesses through the existing Makefile, each with the
+external 900 s deadline:
+
+```sh
+timeout -k 10s 900s make -C bindings/jdbc check MODE=unit TEST=ImageTest
+timeout -k 10s 900s make -C bindings/jdbc check MODE=reference TEST=ContainerModeTest
+timeout -k 10s 900s make -C bindings/jdbc check MODE=oracle TEST=ContainerModeTest
+timeout -k 10s 900s make -C bindings/jdbc check MODE=reference TEST=ImageTest
+```
+
+The two backend runs must actually connect with pgjdbc to pinned PostgreSQL 18.6;
+the oracle-only case must actually load pinned libpq 18.6 through the production
+shim's existing explicit loader seam, with every literal version/feature/conninfo
+assertion above. This bypasses classpath extraction and requires no EXTRACT or
+downstream native-connect prerequisite. These are real backend and library witnesses,
+**not native libpq SQL-connection proof**. Missing launchers, fake Docker/PqLibrary,
+mode output, unit-only success or gated-away required assertions are not substitutes.
+Retain the whole unit/reference/oracle suites and the original named absent-server
+allowance; that allowance is not a backend pass. Existing runtime/admission gates
+remain unchanged.
+
+Supplement, without changing the original four assertions/test counts, a separate
+real two-lease `ContainerBackend` proof in the owning allowed test file or temporary
+proof source: require distinct database names; create a marker in A and observe its
+absence in B; release A while a pgjdbc session is open; require A absent from
+`pg_database` and that session unusable while B stays writable; release B, require
+its absence, then close backend twice. Use real autocommit CREATE/DROP through
+`stuntgres_reference`, not a schema reset. Prepared transactions, logical slots or
+subscriptions created by a test remain that test's obligations; FORCE is not an
+unconditional cleanup theorem.
+
+For lifecycle/error/signal smoke use real Docker, the actual runner (or separately
+labelled extracted complete-template design proof), proof-owned sentinels and
+deterministic phase barriers. Exercise the matrix including missing receipt with
+one authentic candidate, ambiguous/mismatching candidates, failed lookup and empty
+lookup followed by late real creation. Record actual phase, argv, immutable IDs,
+volume evidence and exit status; do not mock successful Docker responses or invent
+a project target that does not exist. Arrange exact-name collision only for the
+proof-owned child PID. Review unreachable transport boundaries as source-grounded
+design obligations, not fabricated runtime observations. An UNCERTAIN outcome is
+failed acceptance, never a narrowed all-owned cleanup PASS.
 
 #### JDBC-TEST-01C-SERVER
 
