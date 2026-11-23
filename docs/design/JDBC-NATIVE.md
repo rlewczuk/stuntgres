@@ -4979,13 +4979,19 @@ the stand-in of 10.9, and JDBC-DESIGN-FEATURES builds the real jar.
    stuntgres.native.dir`.
 3. The directory of this version is `<base>/<first 32 hexadecimal digits of the SHA-256
    of the bytes of natives.sha256>`: a name derived from the content of both files.
-4. For each of the two files: if it exists there as a regular file, use it. Otherwise
-   copy the resource to a temporary file in the same directory while computing its
-   SHA-256; a mismatch with the list: LOAD_FAILED `... META-INF/native/linux-<arch>/<name>
-   does not match its checksum`; set the mode `r-x------`; publish it with a hard link
-   under the final name (`Files.createLink`), which fails when the name exists and never
-   replaces a file; delete the temporary file. Losing the race to another thread or JVM
-   is success: the file that is there has the same content.
+4. Reuse each existing regular final file without opening its resource, changing its
+   permissions or replacing its inode. For each missing final, create a same-directory
+   temporary and immediately register it in one two-slot `AutoCloseable` owner. Stage
+   the resource once with a bounded 64KiB buffer, computing SHA-256 from those same
+   bytes. A mismatch: LOAD_FAILED `... META-INF/native/linux-<arch>/<name> does not match
+   its checksum`. Compare inside the stream try-with-resources body, close the streams,
+   then set the temporary's mode `r-x------`. Only after **all** needed resources pass
+   these steps, publish each staged file using `Files.createLink` under its final name.
+   This never replaces a file; losing `FileAlreadyExistsException` to another thread
+   or JVM is success and preserves that peer's inode. On every exit the owner attempts
+   deletion of both owned temporaries, even if the first deletion fails. Keep the first
+   cleanup failure and suppress later ones; try-with-resources preserves a body failure
+   as primary. IOException translation retains the cause and its suppressed failures.
 5. Set the directory's modification time to now. When the directory was created by this
    call, remove sibling directories whose modification time is older than 30 days (their
    files first); errors while removing are ignored.
@@ -4994,6 +5000,16 @@ the stand-in of 10.9, and JDBC-DESIGN-FEATURES builds the real jar.
 Why a link and never a replace: all class loaders of one JVM must open the same inode of
 `libspq.so`, otherwise the process would hold two copies of the engine (4.2 step 5
 would refuse the second).
+
+Checksum rejection of any resource this invocation needs to extract occurs before
+it publishes any new final native name. With ordinary successful filesystem cleanup,
+no owned temporary remains. Already cached files and concurrent peer publications
+are not this invocation's new publication and are never removed or replaced.
+Deletion errors remain observable, with every owned path attempted; the OS cannot
+be required to delete a path it refuses to delete. This is not two-file atomicity
+for unrelated link, timestamp or other OS failures after validation: finals already
+linked remain intact. The timing table below is historical, not a measurement of
+the revised staging algorithm.
 
 Measured **(experiments 2 and 8)**:
 
@@ -5121,10 +5137,13 @@ final class NativeExtractor {
             index = in.readAllBytes();
             sums = readIndex(new ByteArrayInputStream(index));
         } catch (IOException e) {
-            throw NativeLoader.failed("reading " + NativeLoader.INDEX_NAME + ": "
-                + e.getMessage());
+            PqException failure = NativeLoader.failed("reading " + NativeLoader.INDEX_NAME
+                + ": " + e.getMessage());
+            failure.initCause(e);
+            throw failure;
         }
-        for (String name : new String[] {NativeLoader.SHIM_NAME, NativeLoader.LIBRARY_NAME}) {
+        String[] names = {NativeLoader.SHIM_NAME, NativeLoader.LIBRARY_NAME};
+        for (String name : names) {
             if (!sums.containsKey(name)) {
                 throw NativeLoader.failed(NativeLoader.INDEX_NAME + " does not list " + name);
             }
@@ -5134,53 +5153,88 @@ final class NativeExtractor {
         try {
             boolean fresh = !Files.isDirectory(dir);
             Files.createDirectories(dir);
-            for (String name : new String[] {NativeLoader.SHIM_NAME, NativeLoader.LIBRARY_NAME}) {
-                extractFile(prefix + name, dir.resolve(name), sums.get(name));
+            try (TemporaryFiles staged = new TemporaryFiles()) {
+                for (int i = 0; i < names.length; i++) {
+                    if (!Files.isRegularFile(dir.resolve(names[i]))) {
+                        staged.paths[i] = Files.createTempFile(dir, names[i], ".tmp");
+                        extractFile(prefix + names[i], staged.paths[i], sums.get(names[i]));
+                    }
+                }
+                for (int i = 0; i < names.length; i++) {
+                    if (staged.paths[i] != null) {
+                        try {
+                            Files.createLink(dir.resolve(names[i]), staged.paths[i]);
+                        } catch (FileAlreadyExistsException e) {
+                            // A peer's final inode wins; never replace or roll it back.
+                        }
+                    }
+                }
             }
             Files.setLastModifiedTime(dir, FileTime.fromMillis(System.currentTimeMillis()));
             if (fresh) {
                 sweep(base, dir);
             }
         } catch (IOException e) {
-            throw NativeLoader.failed("extracting to " + dir + ": " + e);
+            PqException failure = NativeLoader.failed("extracting to " + dir + ": " + e);
+            failure.initCause(e);
+            throw failure;
         }
         return dir;
     }
 
-    /** Writes one resource to target unless target exists; never replaces a file. */
-    private static void extractFile(String resource, Path target, String sum)
+    /** Stages and validates one resource in an already-owned temporary; never publishes. */
+    private static void extractFile(String resource, Path tmp, String sum)
             throws IOException, PqException {
-        if (Files.isRegularFile(target)) {
-            return;
-        }
-        Path tmp = Files.createTempFile(target.getParent(), target.getFileName().toString(),
-            ".tmp");
-        try {
-            MessageDigest digest = sha256();
-            try (InputStream in = NativeExtractor.class.getResourceAsStream(resource);
-                    OutputStream out = Files.newOutputStream(tmp)) {
-                if (in == null) {
-                    throw NativeLoader.failed(resource.substring(1)
-                        + " is not on the class path");
-                }
-                byte[] buffer = new byte[1 << 16];
-                for (int n = in.read(buffer); n > 0; n = in.read(buffer)) {
-                    digest.update(buffer, 0, n);
-                    out.write(buffer, 0, n);
-                }
+        MessageDigest digest = sha256();
+        try (InputStream in = NativeExtractor.class.getResourceAsStream(resource);
+                OutputStream out = Files.newOutputStream(tmp)) {
+            if (in == null) {
+                throw NativeLoader.failed(resource.substring(1)
+                    + " is not on the class path");
+            }
+            byte[] buffer = new byte[1 << 16];
+            for (int n = in.read(buffer); n > 0; n = in.read(buffer)) {
+                digest.update(buffer, 0, n);
+                out.write(buffer, 0, n);
             }
             if (!hex(digest.digest()).equals(sum)) {
                 throw NativeLoader.failed(resource.substring(1)
                     + " does not match its checksum");
             }
-            Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("r-x------"));
-            try {
-                Files.createLink(target, tmp);
-            } catch (FileAlreadyExistsException e) {
-                // Another thread or JVM extracted the same file first; use that one.
+        }
+        Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("r-x------"));
+    }
+
+    /** Owns at most the shim and target temporaries, in that order. */
+    private static final class TemporaryFiles implements AutoCloseable {
+        private final Path[] paths = new Path[2];
+
+        /** Deletes every owned temporary, preserving the first cleanup failure. */
+        @Override
+        public void close() throws IOException {
+            Throwable first = null;
+            for (Path path : paths) {
+                if (path != null) {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException | RuntimeException | Error e) {
+                        if (first == null) {
+                            first = e;
+                        } else {
+                            first.addSuppressed(e);
+                        }
+                    }
+                }
             }
-        } finally {
-            Files.deleteIfExists(tmp);
+            if (first instanceof IOException) {
+                throw (IOException) first;
+            }
+            if (first instanceof RuntimeException) {
+                throw (RuntimeException) first;
+            }
+            if (first != null) {
+                throw (Error) first;
+            }
         }
     }
 
@@ -11035,6 +11089,21 @@ failure and suppressed cleanup errors. Keep every test and assertion below:
   `libstuntgres_jni.so` from `R` and a file `libspq.so` with the bytes `not a library`:
   `failed kind=2 message=cannot load the stuntgres native libraries:
   META-INF/native/linux-<arch>/libspq.so does not match its checksum\n`.
+  Keep this target case and repeat with a separate fresh empty cache and only the shim
+  bytes corrupted (unchanged valid manifest and target); require the analogous exact
+  `META-INF/native/linux-<arch>/libstuntgres_jni.so does not match its checksum\n`
+  diagnostic with the same kind and prefix. For **each** orientation assert neither
+  final name exists and no temporary/other owned entry remains in the version
+  directory (the empty directory may remain). Run `maps load maps`: zero shim/target
+  mappings both before and after rejection. Also cover both preseed orientations:
+  valid cached shim with corrupt missing target, and valid cached target with corrupt
+  missing shim; rejection retains the cached file's bytes, permissions and device/inode,
+  creates no other final and leaves no owned temporary. Deterministically pause a
+  failing extraction after staging its valid shim but before reading its corrupt
+  target, let a valid peer using the identical manifest finish publication, then
+  release the failing reader; require target checksum rejection, unchanged peer
+  bytes/permissions/device/inodes and no owned temporary residue. Never remove cached
+  or peer finals as rollback; a full cache intentionally skips resource verification.
 - `incompleteIndexIsRejected`: the same root with a `natives.sha256` that has only the
   line of `libstuntgres_jni.so`: `... natives.sha256 does not list libspq.so\n`.
 - `cacheMustBePrivate`: `cache` given the permissions `rwxrwxr-x` before the run:
