@@ -9533,7 +9533,7 @@ touch "$stamp"
 
 #ifdef FAKE_OPTIONAL
 EXPORT const char *FAKE(Xversion)(void);
-EXPORT int	FAKE(XclusterDrop)(const char *host, const char *port, char *errbuf, int errbufsize);
+EXPORT int FAKE(XclusterDrop)(const char *host, const char *port, char *errbuf, int errbufsize);
 
 const char *
 FAKE(Xversion)(void)
