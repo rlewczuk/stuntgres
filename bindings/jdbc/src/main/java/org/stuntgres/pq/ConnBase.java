@@ -29,8 +29,30 @@ public abstract class ConnBase implements AutoCloseable {
     private final Runnable release;
 
     ConnBase(long handle) {
-        this.state = new State(handle);
-        this.release = HandleRelease.register(this, state);
+        this(handle, null);
+    }
+
+    ConnBase(long handle, OutOfMemoryError stateAllocationFailure) {
+        State next = null;
+        try {
+            if (stateAllocationFailure != null) {
+                throw stateAllocationFailure;
+            }
+            next = new State(handle);
+            this.state = next;
+            this.release = HandleRelease.register(this, next);
+        } catch (Throwable failure) {
+            try {
+                if (next == null) {
+                    finish0(handle);
+                } else {
+                    next.run();
+                }
+            } catch (Throwable ignored) {
+                // An unexpected cleanup failure must not replace the initiating failure.
+            }
+            throw failure;
+        }
     }
 
     /**

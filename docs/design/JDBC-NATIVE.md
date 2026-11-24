@@ -6261,7 +6261,18 @@ use checkedRequired; scalar BAD=1, UNKNOWN=4 and version/PID zero remain legitim
 If fetching a library diagnostic fails, that failure propagates, not invented text.
 The exact residual of 9.4 is additive to the normal kinds listed in this table.
 All original public signatures, finally reachability fences, checkParams validation,
-constructors and the unlocked single-thread-per-connection chain remain unchanged.
+the original constructor signatures with their forwarding chain, and the unlocked
+single-thread-per-connection chain remain unchanged.
+
+Each factory allocates its receiver before checked `ConnBase.open` returns an OK
+handle. On entering the owner constructor the handle is its responsibility. If
+construction fails before `State` is complete, finish the raw handle synchronously;
+once `State` exists, run that same action so atomic zeroing prevents a competing
+release even if registration had already installed the action. This covers state and
+atomic allocation through release registration. Rethrow the initiating object unchanged;
+do not retry or allocate to record a secondary cleanup failure. On success the existing
+action owns the handle, with no early finish or extra allocation. The package-local
+overload injects a prebuilt allocation error immediately before `new State` for proof.
 
 The complete corrected files, in chain order:
 
@@ -6297,8 +6308,30 @@ public abstract class ConnBase implements AutoCloseable {
     private final Runnable release;
 
     ConnBase(long handle) {
-        this.state = new State(handle);
-        this.release = HandleRelease.register(this, state);
+        this(handle, null);
+    }
+
+    ConnBase(long handle, OutOfMemoryError stateAllocationFailure) {
+        State next = null;
+        try {
+            if (stateAllocationFailure != null) {
+                throw stateAllocationFailure;
+            }
+            next = new State(handle);
+            this.state = next;
+            this.release = HandleRelease.register(this, next);
+        } catch (Throwable failure) {
+            try {
+                if (next == null) {
+                    finish0(handle);
+                } else {
+                    next.run();
+                }
+            } catch (Throwable ignored) {
+                // An unexpected cleanup failure must not replace the initiating failure.
+            }
+            throw failure;
+        }
     }
 
     /**
@@ -12853,6 +12886,30 @@ offset and sample length, never captured bytes, argv or lease inputs. Normal
 retirement still removes the private tree on mismatch. The lease-free synthetic
 case requires rejection of extra stderr after the exact marker, reports
 `synthetic: mismatch byte 29, sample 30`, and checks private tree removal.
+
+#### JDBC-PQ-00-CONN-BASE-OWNER-HANDOFF
+
+Write `ConnBaseConstructionTest` first (`@DatabaseTest`, `org.stuntgres.pq`;
+Oracle and Server), with only the package-local §9.5 allocation-error seam before
+red. In each isolated real lease, call the existing `LoaderProbe` connection owner
+fixture directly, using its per-process bounded waits. Pass only the private 0600
+lease path under a 0700 directory; the child reads and unlinks it before normal
+loading. Require prefix `PQ`, version `180006` and quiet `-Xcheck:jni`.
+
+In one unarmed interval, require genuine nonzero checked OK acquisition, no owner
+return and the exact prebuilt error object. Before teardown, require an exact typed
+matched FINISH receipt: provider finish, same-wrapper notice discard and wrapper
+free once in that order. A separate fresh unarmed interval in the same child uses
+the ordinary `(long)` constructor: OK and empty diagnostic before close, closed
+after close, one matched finish despite a second close. Validate both complete
+ordered traces, not aggregate counts. Before the guard, only the exact invalid
+healthy CONNECT/STATUS trace missing all FINISH rows, with the same error/no-return
+and successful ordinary control, permits `connection construction missing FINISH\n`
+(fixed JUnit failure `connection construction: checked handle was not finished`).
+Accept only `connection construction checked\n` after a zero exit; both have a
+literal final LF. Reject extra output without echoing it.
+Preserve `ConnBaseTest` and its separate launch supervision unchanged. Run both
+tests on JDK 17 and 21 in Oracle and Server through the binding Makefile.
 
 #### JDBC-PQ-04B-SESSION
 
