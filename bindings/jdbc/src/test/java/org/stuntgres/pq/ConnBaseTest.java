@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -421,11 +422,23 @@ class ConnBaseTest {
         runProbe(db, "launch", OWNER_OK);
     }
 
+    @Test
+    void rejectsExtraLaunchEvidence() throws Exception {
+        var run = new RunDirectory();
+        try (run) {
+            var failure = assertThrows(AssertionError.class, () -> run.execute("synthetic",
+                OWNER_OK, List.of("/bin/bash", "-p", "-c", "echo 'connection ownership checked'"
+                    + " && echo 'password=synthetic-secret' >&2")));
+            assertTrue("synthetic: mismatch byte 29, sample 30".equals(failure.getMessage()),
+                "expected bounded synthetic mismatch");
+        }
+        assertTrue(Files.notExists(run.dir), "synthetic private directory was not removed");
+    }
+
     private static void runProbe(TestDatabase db, String mode, String expected) throws Exception {
         try (var run = new RunDirectory()) {
-            var permissions = PosixFilePermissions.fromString("rw-------");
             Path input = Files.createFile(run.dir.resolve("lease"),
-                PosixFilePermissions.asFileAttribute(permissions));
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.write(input, List.of(db.conninfo(), db.name(), Integer.toString(db.port())));
             var command = new ArrayList<>(List.of(javaHome().resolve("bin/java").toString(),
                 "-Djava.io.tmpdir=" + run.dir, "-cp", System.getProperty("surefire.test.class.path",
@@ -434,7 +447,7 @@ class ConnBaseTest {
                 command.add("-D" + key + "=" + System.getProperty(key));
             }
             command.addAll(List.of(OwnershipProbe.class.getName(), mode, input.toString()));
-            assertTrue(expected.equals(run.execute(mode, command)), "missing clean " + mode);
+            run.execute(mode, expected, command);
         }
     }
 
@@ -454,7 +467,7 @@ class ConnBaseTest {
             Path source = Files.writeString(run.dir.resolve("poll-driver.c"), POLL_DRIVER);
             Path binary = run.dir.resolve("poll-driver");
             String cc = System.getenv("CC");
-            String output = run.execute("isolated owner link", List.of(
+            run.execute("isolated owner link", "", List.of(
                 cc == null || cc.isEmpty() ? "cc" : cc,
                 "-std=c11", "-D_GNU_SOURCE", "-O2", "-g", "-Wall", "-Wextra", "-Werror",
                 "-fPIC", "-fvisibility=hidden",
@@ -462,10 +475,8 @@ class ConnBaseTest {
                 "-I" + ownerSource().getParent(), "-I" + jniHeaders(),
                 "-Wl,--wrap=poll,--wrap=__poll_chk,--wrap=free", ownerSource().toString(),
                 source.toString(), "-o", binary.toString()));
-            assertTrue(output.isEmpty(), "isolated owner link was not quiet");
             for (String fault : List.of("EIO", "NVAL")) {
-                output = run.execute(fault, List.of(binary.toString(), fault));
-                assertTrue(output.isEmpty(), fault + " component was not quiet");
+                run.execute(fault, "", List.of(binary.toString(), fault));
             }
         }
     }
@@ -502,16 +513,11 @@ class ConnBaseTest {
         trap 'kill -KILL 0' EXIT
         trap 'exit 125' TERM
         exec 3<&0
-        (
-            trap - EXIT TERM
-            read -r -t "$1" -u 3
-            kill -KILL 0
-        ) &
+        (trap - EXIT TERM; read -r -t "$1" -u 3; kill -KILL 0) &
         shift
         "$@" </dev/null 3<&- &
         wait "$!" || exit "$?"
-        kill -KILL %1 || exit "$?"
-        wait %1 2>/dev/null || :
+        kill -KILL %1 || exit "$?"; wait %1 2>/dev/null; [[ $? == 137 ]] || exit 125
         trap - EXIT
         """;
 
@@ -521,18 +527,18 @@ class ConnBaseTest {
         private boolean retired = true;
 
         RunDirectory() throws IOException {
-            var permissions = PosixFilePermissions.fromString("rwx------");
             dir = Files.createTempDirectory("conn-base-",
-                PosixFilePermissions.asFileAttribute(permissions));
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         }
 
-        String execute(String what, List<String> argv) throws IOException, InterruptedException {
+        void execute(String phase, String expected, List<String> argv)
+            throws IOException, InterruptedException {
             checkWork();
             String seconds = BigDecimal.valueOf(remaining(work), 9).toPlainString();
             var command = new ArrayList<>(List.of("setsid", "--wait", "/bin/bash", "--noprofile",
                 "--norc", "-p", "-c", GROUP_GUARD, "conn-base", seconds));
             command.addAll(argv);
-            Path output = dir.resolve(what.replace(' ', '-') + ".out");
+            Path output = dir.resolve(phase.replace(' ', '-') + ".out");
             var builder = new ProcessBuilder(command).redirectErrorStream(true)
                 .redirectOutput(output.toFile());
             builder.environment().put("TMPDIR", dir.toString());
@@ -545,15 +551,18 @@ class ConnBaseTest {
                 gate.write((supervisor.pid() + "\n").getBytes(StandardCharsets.US_ASCII));
                 gate.flush();
                 if (!supervisor.waitFor(remaining(work), NANOSECONDS)) {
-                    throw new IOException(what + ": execution deadline expired");
+                    throw new IOException(phase + ": execution deadline expired");
                 }
                 int exit = supervisor.exitValue();
-                if (exit != 0) {
-                    throw new IOException(what + " guard exited " + exit);
-                }
+                if (exit != 0) throw new IOException(phase + " guard exited " + exit);
                 retired = true;
+                byte[] marker = expected.getBytes(StandardCharsets.US_ASCII), sample;
+                try (var capture = Files.newInputStream(output)) {
+                    sample = capture.readNBytes(marker.length + 1);
+                }
                 checkWork();
-                return Files.readString(output);
+                int at = Arrays.mismatch(marker, sample);
+                if (at >= 0) fail(phase + ": mismatch byte " + at + ", sample " + sample.length);
             } catch (IOException | InterruptedException | RuntimeException | Error failure) {
                 if (!retired) abort(supervisor, failure);
                 throw failure;
@@ -561,9 +570,8 @@ class ConnBaseTest {
         }
 
         private void checkWork() throws InterruptedException {
-            if (Thread.currentThread().isInterrupted()) {
+            if (Thread.currentThread().isInterrupted())
                 throw new InterruptedException("connection test process interrupted");
-            }
             assertTrue(remaining(work) > 0, "test process execution deadline expired");
         }
 

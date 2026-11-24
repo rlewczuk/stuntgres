@@ -12826,6 +12826,34 @@ case's peer. Keep all diagnostics, proof cases, JDK/backend modes and checks.
 If the exact bytes or approved supervision do not work, stop under R8; do not
 change the binding, widen the exception or substitute an unverified proof.
 
+Later disposition (JDBC-PQ-00-CONN-BASE-CLEAN-LAUNCH): the historical approval
+above remains unchanged. For the test-local clean-launch repair, approve only
+the exact measured `ConnBaseTest.java` capture (SHA-256
+`cbe6e7c9783c1686efdcd9079eb9b990de5fa942e5587b24f57114f4bc918dfa`):
+30267 bytes, 750 physical test rows (+33/−25, net +8) and 1081 total with
+the same 331 frozen production rows. The longest changed row is 100 columns.
+This is not a general allowance; any further test byte change requires a new
+measured disposition. The five paths, other limits, proofs and checks are unchanged.
+
+After a zero payload exit, kill and join the owned watcher `%1` in one Bash
+parsed input unit: `kill -KILL %1 || exit "$?"; wait %1 2>/dev/null; [[ $? == 137 ]] || exit 125`.
+Only the watcher wait's stderr is redirected. Keeping kill and wait in one unit
+prevents job notification or cleanup at a parse boundary between them. Require
+the literal Linux wait status 137 before clearing the EXIT trap. The identity
+gate, lifetime pipe, deadlines and abort policy above are unchanged; an aborted
+run with unconfirmed retirement retains its private artifacts. The historical
+failure's capture bytes and cause remain unknown.
+
+Only after the guard returns zero, sample the private merged stdout/stderr up
+to the expected ASCII marker length plus one byte (one byte for component
+silence). Check the work deadline after sampling and compare exact bytes, with
+no filtering. A short prefix mismatches at its end; extras after an exact marker
+mismatch at the marker length. Report only the fixed phase, zero-based mismatch
+offset and sample length, never captured bytes, argv or lease inputs. Normal
+retirement still removes the private tree on mismatch. The lease-free synthetic
+case requires rejection of extra stderr after the exact marker, reports
+`synthetic: mismatch byte 29, sample 30`, and checks private tree removal.
+
 #### JDBC-PQ-04B-SESSION
 
 Files: `src/main/c/sjni_session.c`, `src/main/java/org/stuntgres/pq/ConnSession.java`,
