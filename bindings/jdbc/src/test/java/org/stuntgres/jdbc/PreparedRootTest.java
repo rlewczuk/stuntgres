@@ -14,8 +14,10 @@ import java.nio.file.Path;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -48,14 +50,26 @@ class PreparedRootTest {
 
     @Test
     void chainOrder() throws NoSuchMethodException {
-        Class<?>[] chain = {PgPreparedStatement.class, PsFeatures.class, PsMetaData.class,
-            PsBatch.class, PsObjectSetters.class, PsStreamSetters.class, PsDateTimeSetters.class,
-            PsBasicSetters.class, PsCore.class, PreparedRoot.class, PgStatement.class};
+        List<Class<?>> chain = new ArrayList<>(List.of(PgPreparedStatement.class, PsFeatures.class));
+        List<String> features = new ArrayList<>();
+        Class<?> parent = PsFeatures.class.getSuperclass();
+        while (parent != null && parent != PsMetaData.class) {
+            chain.add(parent);
+            features.add(parent.getName());
+            parent = parent.getSuperclass();
+        }
+        assertEquals(PsMetaData.class, parent, "PsFeatures must extend the CORE chain");
+        if (!features.isEmpty()) {
+            assertEquals(List.of("org.stuntgres.jdbc.PsXml", "org.stuntgres.jdbc.PsLobs"), features);
+        }
+        chain.addAll(List.of(PsMetaData.class, PsBatch.class, PsObjectSetters.class,
+                PsStreamSetters.class, PsDateTimeSetters.class, PsBasicSetters.class,
+                PsCore.class, PreparedRoot.class, PgStatement.class));
         int visibility = Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE;
         int kind = visibility | Modifier.ABSTRACT | Modifier.FINAL;
-        for (int i = 0; i < chain.length - 1; i++) {
-            Class<?> stage = chain[i];
-            assertEquals(chain[i + 1], stage.getSuperclass(), stage::getName);
+        for (int i = 0; i < chain.size() - 1; i++) {
+            Class<?> stage = chain.get(i);
+            assertEquals(chain.get(i + 1), stage.getSuperclass(), stage::getName);
             assertEquals(i == 0 ? Modifier.PUBLIC : Modifier.ABSTRACT,
                     stage.getModifiers() & kind, stage::getName);
             Class<?>[] interfaces = i == 0 || stage == PreparedRoot.class
