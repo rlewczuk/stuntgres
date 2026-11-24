@@ -10497,8 +10497,8 @@ named test source, calls LoaderProbe.runWithFaultAgent with that class and actua
 database properties, uses ordinary NativeLoader/real-library setup, arms around the
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
-supplies the ordinary support. Only CONN-BASE and SESSION also use their own
-admitted private child companions and typed controls (see their respective
+supplies the ordinary support. Only CONN-BASE, SESSION and ESCAPE also use their
+own admitted private child companions and typed controls (see their respective
 ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
@@ -13426,6 +13426,32 @@ buffers are freemem'd even when conversion fails. Encoding -2 shim failure is ob
 before library -1/0. Add ConnEscapeTest quote conversion/cleanup, encoding domains
 and recovery; keep all six exact quotes/Unicode/NUL/encoding/closed cases. This family
 remains runnable before ConnExec; tests use no statement.
+
+##### ESCAPE ownership proof (JDBC-PQ-00-ESCAPE-OWNERSHIP-FIXTURE)
+
+After the fixture is reviewed, integrated and published, the nested probe in
+`ConnEscapeTest` uses `EscapeFaultFixture.run` on the actual class lease. It builds
+the private child link from the actual ESCAPE and utility translation units and
+generated declarations. It uses the unchanged `LoaderProbe.runWithFaultAgent`,
+ordinary `NativeLoader`, and admitted libpq 18.6 (`PQ`, `180006`) in Oracle and
+Server mode. The probe calls `EscapeFaultFixture.readLease` to unlink the private
+lease file before loading. No shipping hook or alternate provider is admitted.
+
+On the probe's platform thread, `begin` and `end` bracket one actual quote or
+encoding invocation; retire in `finally` without replacing an original failure.
+Use `validate` against the expected typed order and next generation. For each
+quote, the provider receives the live input copy, whose exact C free completes
+before conversion; the exact provider output goes to one completed `PQfreemem`
+before native return, including silent conversion NULL and pending store faults.
+A pending input copy exception keeps its identity and retires that same copy
+through the helper without provider dispatch. Real encoding returns `0`/`-1`
+with matching input retirement; a refused encoding-name allocation exercises
+actual shim reporting and `-2`, without provider dispatch or a fictitious free.
+Keep genuine provider NULL, entry pending and native zero-handle defenses
+distinct. After each injected failure independently succeed on the same live
+connection, unarmed. No addresses, provider payloads or credentials enter the
+receipt. Fixture qualification from the frozen source blocks is not the owning
+test, runtime or gates of this part.
 
 Step. Write `sjni_escape.c` as in 5.7 and `ConnEscape.java` as in 9.5.
 
