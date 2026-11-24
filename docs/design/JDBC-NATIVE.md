@@ -12802,6 +12802,29 @@ existing diagnostics, and the separate JNI failure/ownership proofs unchanged.
   does not replace either. Retain no new file/resource, production hook or shared
   fault-agent change; apply the existing R6 limits and R8 stop/report rule.
 
+Connection-base proof footprint (JDBC-PQ-00-CONN-BASE-PROOF-FOOTPRINT):
+For JDBC-PQ-04A-CONN-BASE alone, the R8 limit is 742 physical rows in
+`ConnBaseTest.java` and 1073 total with the 331 rows of the four frozen blocks.
+This exception applies only to the exact reviewed test bytes, including the
+embedded component and guard (SHA-256
+`0c68ad6f859dfa5fe9682aa3f2da2da9bf5f681773afe5efc9f172dc5f793a0a`).
+R6, the five paths and all other limits are unchanged. This test alone may use
+Linux util-linux `setsid --wait` and the binding's Bash to supervise its own
+foreground JVM, compiler and component processes. Check the direct guard's
+identity before starting a payload. Guard the test JVM's lifetime pipe and use
+a relative timeout backstop; use one monotonic case clock for the 7.5 s work
+cutoff and the 9.5 s direct-retirement cutoff. On EOF, expiry or failure,
+signal only the owned group, preserve interruption and report unconfirmed
+retirement with private artifacts retained. A signal or direct guard exit
+on abort does not prove group-wide reaping. Measure each passing case below
+10 s including cleanup. Run the standalone quiet case under the ordinary
+shim, separate from the actual-owner fixture. On return, verify the queued
+loopback startup frame and same-stream EOF before closing the peer or exiting
+the child; validate the complete ownership receipt before closing the owner
+case's peer. Keep all diagnostics, proof cases, JDK/backend modes and checks.
+If the exact bytes or approved supervision do not work, stop under R8; do not
+change the binding, widen the exception or substitute an unverified proof.
+
 #### JDBC-PQ-04B-SESSION
 
 Files: `src/main/c/sjni_session.c`, `src/main/java/org/stuntgres/pq/ConnSession.java`,
