@@ -2523,7 +2523,7 @@ Rules that hold for every row of the tables below:
 | 1 | `PqLibrary`: `private static native boolean load0(byte[][] dependencies, byte[] path, byte[] prefix) throws PqException` | `dlopen`, `dlsym` (4.2) | true | false; LOAD_FAILED, OUT_OF_MEMORY |
 | 2 | `PqLibrary`: `private static native int features0() throws PqException` | none | the feature bits (4.3) | -1; NOT_LOADED |
 | 3 | `PqLibrary`: `private static native int libVersion0() throws PqException` | `libVersion` | its value | -1; NOT_LOADED |
-| 4 | `ConnBase`: `private static native long connect0(byte[] conninfo, long timeoutMillis) throws PqException` | `connectStart`, `setNoticeReceiver`, `status`, `connectPoll`, `socket`, `finish` | a handle; the connection may have status BAD (Java checks) | 0; NOT_LOADED, OUT_OF_MEMORY, CONNECT_FAILED `timeout expired` |
+| 4 | `ConnBase`: `private static native long connect0(byte[] conninfo, long timeoutMillis) throws PqException` | `connectStart`, `setNoticeReceiver`, `status`, `connectPoll`, `socket`, `finish` | a handle; the connection may have status BAD (Java checks) | 0; NOT_LOADED, OUT_OF_MEMORY, CONNECT_FAILED `timeout expired` or `connection poll failed` |
 | 5 | `ConnBase`: `private static native void finish0(long handle)` | `finish` | nothing; frees the queue and the wrapper; handle 0 is ignored | none |
 | 6 | `ConnBase`: `private static native int status0(long handle) throws PqException` | `status` | `ConnStatus` value | -1; CLOSED |
 | 7 | `ConnBase`: `private static native byte[] errorMessage0(long handle) throws PqException` | `errorMessage` | the message bytes, possibly empty | null; CLOSED |
@@ -2583,27 +2583,45 @@ use checkedNonnegative; -2-coded integers use checkedCode; handles use checkedHa
 `connect0(conninfo, timeoutMillis)`:
 
 1. `sjni_require_loaded`; copy `conninfo`; allocate a zeroed `sjni_conn`.
-2. `conn->pg = connectStart(conninfo)`. `NULL`: free the wrapper, raise OUT_OF_MEMORY
-   `out of memory: the library returned no connection object`.
+2. `conn->pg = connectStart(conninfo)`; free the copied conninfo. `NULL`: free the
+   wrapper, raise OUT_OF_MEMORY `out of memory: the library returned no connection object`.
 3. `sjni_notice_install(conn)`: the receiver is in place before any message of the
    server is read.
-4. If `status(conn->pg)` is not BAD, drive the connection (`finish_connect`): start as
-   if the last poll had asked for writing; loop: compute the time left (when a limit is
-   given; none left: give up); `poll()` the descriptor of `socket(conn->pg)` for writing
-   or reading as the last poll asked; on a time-out or `EINTR` go round again;
-   otherwise `state = connectPoll(conn->pg)`; stop when it is `SJNI_POLLING_OK` or
-   `SJNI_POLLING_FAILED`. **`connectPoll` is called only after `poll()` reported the
-   descriptor ready** (measured: called on a descriptor that is not ready, libpq takes a
-   TCP connect still in progress for an established one and blocks in `send` for the
-   kernel's connect time-out, 130 s).
-5. Gave up: `finish`, free queue and wrapper, attempt CONNECT_FAILED `timeout expired`
-   at this native origin. Java never catches/remaps CALL_FAILED, so an already-pending
-   throwable, including CALL_FAILED, retains identity.
-6. Return the wrapper's address. A failed attempt (status BAD) returns a handle too:
-   Java reads the message, calls `finish0` and raises CONNECT_FAILED (9.5).
+4. If `status(conn->pg)` is not BAD, drive the connection (`finish_connect`). For a
+   positive `timeoutMillis`, take one monotonic start sample after `connectStart`;
+   for zero or negative, use an unlimited `poll()` interval (`-1`) and do not read the
+   clock. Before each wait, including the first, subtract elapsed time from that one
+   budget. Normalize elapsed seconds and nanoseconds; bound the seconds against the
+   budget before scaling, floor the elapsed milliseconds (rounding the remaining
+   wait up), and cap each positive interval at `INT_MAX`. An exhausted budget gives
+   `timeout expired`. Begin by waiting for writes; re-read `socket(conn->pg)` on every
+   wait and request the last `connectPoll` direction thereafter. Retry only a zero
+   result from `poll()` or `-1` with `EINTR`, using the original start when limited.
+   A failed clock read, negative descriptor, other `poll()` failure, `POLLNVAL` (even
+   with ready bits), or positive result without the requested bit, `POLLERR` or
+   `POLLHUP` gives `connection poll failed`; none advances libpq. A valid result
+   advances `connectPoll` exactly once without another clock read: libpq owns the
+   transport diagnosis on error/hangup. The shim does not read, write or close the
+   borrowed descriptor. `SJNI_POLLING_OK` and `SJNI_POLLING_FAILED` end polling;
+   `SJNI_POLLING_READING` and `SJNI_POLLING_WRITING` select the next wait; any other
+   state gives `connection poll failed`.
+5. On expiry or polling infrastructure failure, `finish`, discard the notice queue,
+   and free the wrapper, once and before handoff. Attempt CONNECT_FAILED (=9) with the
+   exact failure message above and return 0. The reporter preserves any pending
+   throwable by identity. If reporting leaves no exception, Java's `checkedHandle`
+   rejects 0 with the residual CALL_FAILED (9.4); there is no Java catch/remap.
+6. On initial BAD or a terminal library result, return the wrapper's address. Java
+   checks status and, if not OK, checks and trims the original library message and
+   raises CONNECT_FAILED. It runs `finish0` once on any failed observation (9.5).
 
-With libspq `connectStart` completes the connection and `connectPoll` reports OK at
-once; the descriptor is always writable (docs/LIBSPQ.md 5.1), so the same loop works.
+The budget covers only the polling phase. A valid wait result may be processed after
+the budget would otherwise expire because of poll granularity or scheduling; a
+terminal library result is not discarded on that account. The shim cannot preempt
+already-blocking library work. With libpq the manual's nonblocking restrictions still
+apply (e.g. use `hostaddr` to avoid DNS); `connect_timeout` does not govern this loop.
+With libspq `connectStart` completes the connection synchronously before the budget
+starts; for a non-BAD connection the descriptor is writable and `connectPoll` reports
+OK at once (docs/LIBSPQ.md 5.1 and 5.3).
 
 `finish0(handle)`: ignore 0; `finish(conn->pg)`; `sjni_notice_discard(conn)`; free the
 wrapper. `status0`, `errorMessage0`: one accessor call each; a `NULL` message becomes an
@@ -2614,7 +2632,9 @@ The complete file:
 ```c
 /* sjni_conn.c - connect, finish and the session accessors. */
 #include <errno.h>
+#include <limits.h>
 #include <poll.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -2622,45 +2642,66 @@ The complete file:
 #include "sjni.h"
 #include "org_stuntgres_pq_ConnBase.h"
 
-static int64_t
-now_ms(void)
+/* NULL means library terminal; otherwise return the native failure diagnostic. */
+static const char *
+finish_connect(sjni_conn *conn, jlong timeout_ms)
 {
-	struct timespec ts;
-
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (int64_t) ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-}
-
-/*
- * Drive a started connection to its end, as the libpq manual prescribes: wait until
- * the socket is ready for what the last poll asked for (writing at first), then
- * poll again. connectPoll is never called on a socket that is not ready: libpq
- * would take a connect still in progress for an established one and block.
- * Returns 0 when the time ran out.
- */
-static int
-finish_connect(sjni_conn *conn, int64_t timeout_ms)
-{
-	int64_t		deadline = timeout_ms > 0 ? now_ms() + timeout_ms : 0;
+	const char *poll_failed = "connection poll failed";
+	struct timespec start;
 	int			state = SJNI_POLLING_WRITING;
+
+	if (timeout_ms > 0 && clock_gettime(CLOCK_MONOTONIC, &start) != 0)
+		return poll_failed;
 
 	for (;;)
 	{
 		struct pollfd p;
-		int64_t		left = -1;
+		int			wait_ms = -1;
 		int			rc;
 
-		if (timeout_ms > 0 && (left = deadline - now_ms()) <= 0)
-			return 0;
+		if (timeout_ms > 0)
+		{
+			struct timespec now;
+			uintmax_t	seconds;
+			long		nanos;
+			long		millis;
+			jlong		left;
+
+			if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+				return poll_failed;
+			/* Ordered samples: unsigned subtraction avoids signed overflow. */
+			seconds = (uintmax_t) now.tv_sec - (uintmax_t) start.tv_sec;
+			nanos = now.tv_nsec - start.tv_nsec;
+			if (nanos < 0)
+			{
+				seconds--;
+				nanos += 1000000000L;
+			}
+			if (seconds > (uintmax_t) (timeout_ms / 1000))
+				return "timeout expired";
+			left = timeout_ms - (jlong) seconds * 1000;
+			millis = nanos / 1000000;
+			if (left <= millis)
+				return "timeout expired";
+			left -= millis;
+			wait_ms = left > INT_MAX ? INT_MAX : (int) left;
+		}
 		p.fd = sjni_pq.socket(conn->pg);
+		if (p.fd < 0)
+			return poll_failed;
 		p.events = state == SJNI_POLLING_READING ? POLLIN : POLLOUT;
 		p.revents = 0;
-		rc = poll(&p, 1, left > 0x7FFFFFFF ? 0x7FFFFFFF : (int) left);
+		rc = poll(&p, 1, wait_ms);
 		if (rc == 0 || (rc < 0 && errno == EINTR))
 			continue;
+		if (rc < 0 || (p.revents & POLLNVAL) ||
+			!(p.revents & (p.events | POLLERR | POLLHUP)))
+			return poll_failed;
 		state = sjni_pq.connectPoll(conn->pg);
 		if (state == SJNI_POLLING_OK || state == SJNI_POLLING_FAILED)
-			return 1;
+			return NULL;
+		if (state != SJNI_POLLING_READING && state != SJNI_POLLING_WRITING)
+			return poll_failed;
 	}
 }
 
@@ -2670,6 +2711,7 @@ Java_org_stuntgres_pq_ConnBase_connect0(JNIEnv *env, jclass cls, jbyteArray jcon
 {
 	char	   *conninfo;
 	sjni_conn  *conn;
+	const char *failure = NULL;
 
 	(void) cls;
 	if (!sjni_require_loaded(env))
@@ -2693,12 +2735,14 @@ Java_org_stuntgres_pq_ConnBase_connect0(JNIEnv *env, jclass cls, jbyteArray jcon
 		return 0;
 	}
 	sjni_notice_install(conn);
-	if (sjni_pq.status(conn->pg) != SJNI_CONNECTION_BAD && !finish_connect(conn, timeout_ms))
+	if (sjni_pq.status(conn->pg) != SJNI_CONNECTION_BAD)
+		failure = finish_connect(conn, timeout_ms);
+	if (failure != NULL)
 	{
 		sjni_pq.finish(conn->pg);
 		sjni_notice_discard(conn);
 		free(conn);
-		sjni_throw(env, SJNI_KIND_CONNECT_FAILED, "timeout expired");
+		sjni_throw(env, SJNI_KIND_CONNECT_FAILED, "%s", failure);
 		return 0;
 	}
 	return (jlong) (intptr_t) conn;
@@ -4167,9 +4211,12 @@ object graph of five arrays instead of 100,000 small ones. The fixed point stand
 ### 7.1 The C wrapper of a connection
 
 A Java connection handle is the address of an `sjni_conn` (declared in `sjni.h`): the
-library's connection pointer and the notice queue. `connect0` allocates it, `finish0`
-frees it; nothing else does. It has no lock: one thread at a time uses a connection
-(docs/LIBSPQ.md section 7 rule 5), and Java guarantees it (9.1).
+library's connection pointer and the notice queue. `connect0` owns the wrapper until
+it returns a nonzero handle. It retires any acquired connection on pre-handoff
+failure (library `finish`, notice discard, wrapper free). After handoff `finish0`
+alone retires it, on failed Java observation or normal release. The wrapper has no
+lock: one thread at a time uses a connection (docs/LIBSPQ.md section 7 rule 5), and
+Java guarantees it (9.1).
 
 ### 7.2 Notices (`sjni_notice.c`: stub in PQ-04A, final in PQ-08)
 
@@ -6175,7 +6222,7 @@ beyond letting a class call the methods above it.
 
 | Method | Behavior | Raises |
 |---|---|---|
-| `PqConnection.connect(String conninfo)`; `connect(String conninfo, long timeoutMillis)` | `ConnBase.open`: `NativeLoader.ensureLoaded()`; checked nonzero `connect0`; checked status and required message inside the cleanup try/finally; when status is not OK, finish once and raise CONNECT_FAILED with trimmed message. Native timeout is CONNECT_FAILED at origin; no Java catch/remap. Any failed observation finishes once; pending throwable identity is preserved. `timeoutMillis` 0 or negative: no limit. | CONNECT_FAILED, BAD_ARGUMENT, loader/shim kinds |
+| `PqConnection.connect(String conninfo)`; `connect(String conninfo, long timeoutMillis)` | `ConnBase.open`: `NativeLoader.ensureLoaded()`; checked nonzero `connect0`; checked status and required message inside the cleanup try/finally; when status is not OK, finish once and raise CONNECT_FAILED with trimmed message. A positive timeout limits polling after `connectStart`, not already-blocking work; 0 or negative means unlimited polling. A valid wait result may be processed after the budget because of poll granularity or scheduling. Expiry or polling failure retires the connection in `connect0`, which attempts CONNECT_FAILED (`timeout expired` or `connection poll failed`) and returns 0. Any failed observation after handoff finishes once; no Java catch/remap, and pending throwable identity is preserved. | CONNECT_FAILED, BAD_ARGUMENT, loader/shim kinds |
 | `close()` | Runs the release action (9.1): `finish0` once. Never raises. | |
 | `isClosed()` | True after `close()`. | |
 | `status()` | `ConnStatus` value. | CLOSED |
@@ -6256,13 +6303,17 @@ public abstract class ConnBase implements AutoCloseable {
 
     /**
      * Opens a native connection and returns its handle.
+     * A valid wait result may be processed after the polling budget because of poll
+     * granularity or scheduling. The budget does not preempt blocking library work.
      *
      * @param conninfo the libpq connection string
-     * @param timeoutMillis the longest time the attempt may take; 0 for no limit
+     * @param timeoutMillis a positive polling budget in milliseconds after
+     *        {@code connectStart}; zero or negative means no polling limit
      * @return the handle of a connection with status OK
-     * @throws PqException kind CONNECT_FAILED with the library's message (or
-     *         {@code "timeout expired"}), a load failure or a shim failure; pending
-     *         throwables propagate unchanged, never remapped by kind
+     * @throws PqException kind CONNECT_FAILED with the library's message,
+     *         {@code "timeout expired"} or {@code "connection poll failed"}; also a
+     *         load failure or a shim failure. Pending throwables propagate unchanged,
+     *         never remapped by kind.
      */
     static long open(String conninfo, long timeoutMillis) throws PqException {
         NativeLoader.ensureLoaded();
@@ -6951,24 +7002,30 @@ public final class PqConnection extends ConnEscape {
 
     /**
      * Opens a session. The native libraries are loaded by the first call.
+     * There is no polling time limit.
      *
      * @param conninfo a libpq connection string
      * @return a connection with status OK
      * @throws PqException kind CONNECT_FAILED with the library's message when the
-     *         attempt fails; the kinds of {@link NativeLoader#ensureLoaded()} otherwise
+     *         attempt fails, or {@code "connection poll failed"} on a polling
+     *         infrastructure failure; the kinds of {@link NativeLoader#ensureLoaded()}
+     *         otherwise
      */
     public static PqConnection connect(String conninfo) throws PqException {
         return new PqConnection(ConnBase.open(conninfo, 0));
     }
 
     /**
-     * Opens a session, giving up after a time limit.
+     * Opens a session with an optional polling budget. A valid wait result may be
+     * processed after the budget because of poll granularity or scheduling. The
+     * budget does not preempt blocking library work.
      *
      * @param conninfo a libpq connection string
-     * @param timeoutMillis the longest time the attempt may take; 0 for no limit
+     * @param timeoutMillis a positive polling budget in milliseconds after
+     *        {@code connectStart}; zero or negative means no polling limit
      * @return a connection with status OK
      * @throws PqException as {@link #connect(String)}; kind CONNECT_FAILED with the
-     *         message {@code "timeout expired"} when the limit is reached
+     *         message {@code "timeout expired"} when the polling budget is exhausted
      */
     public static PqConnection connect(String conninfo, long timeoutMillis) throws PqException {
         return new PqConnection(ConnBase.open(conninfo, timeoutMillis));
@@ -12685,6 +12742,33 @@ opens with `new Conn(ConnBase.open(db.conninfo(), 0))`.
 - `nothingIsPrintedForAStartupNotice` is not tested here (it needs `takeNotices`, PQ-08).
 
 Run in oracle and server mode.
+
+Additive polling-contract cases in the same `ConnBaseTest`, in both oracle and
+server modes; each case, including subprocess cleanup, must take less than 10 s.
+Keep the original seven cases (including the external `timeLimit` case), all
+existing diagnostics, and the separate JNI failure/ownership proofs unchanged.
+
+- `Long.MAX_VALUE`: use `new Conn(ConnBase.open(db.conninfo(), Long.MAX_VALUE))` on
+  the actual isolated `TestDatabase` lease. Require prompt success with
+  `ConnStatus.OK` and normal close.
+- Quiet startup peer: open through `ConnBase.open` with a 300 ms polling budget,
+  numeric loopback and an ephemeral port, with `sslmode=disable gssencmode=disable`.
+  Require the peer to accept and consume a real PostgreSQL startup request, send no
+  response and withhold close. Require exact kind 9 `timeout expired`, no handle,
+  not earlier than 300 ms and within 5 s (measure with `System.nanoTime`). Observe
+  client EOF on the same accepted stream before peer close or client process exit.
+  Bound accept, read and join; no sleeps or external route dependence. A refusal
+  or EOF due to teardown does not count. Also require an independent successful
+  connection to the real lease; the quiet peer is not a replacement for a backend.
+- Controlled native component check: from the same test file, compile and link the
+  actual shipping `sjni_conn.c` and generated JNI declarations in isolation in a
+  temporary directory. Use only test-executable interposition/observation for wait
+  faults; induce a non-`EINTR` poll failure and an invalid descriptor (`POLLNVAL`,
+  even with a ready bit). Assert no `connectPoll` advancement, exactly one native
+  cleanup, the exact kind 9 `connection poll failed` reporting attempt and zero
+  return. This is not an actual JNI propagation proof or a real backend run, and
+  does not replace either. Retain no new file/resource, production hook or shared
+  fault-agent change; apply the existing R6 limits and R8 stop/report rule.
 
 #### JDBC-PQ-04B-SESSION
 
