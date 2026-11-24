@@ -10497,9 +10497,9 @@ named test source, calls LoaderProbe.runWithFaultAgent with that class and actua
 database properties, uses ordinary NativeLoader/real-library setup, arms around the
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
-supplies the ordinary support. Only CONN-BASE, SESSION and ESCAPE also use their
-own admitted private child companions and typed controls (see their respective
-ownership proof subsections below).
+supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE and RESULT-COPY also
+use their own admitted private child companions and typed controls (see their
+respective ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
 does not authorize production fake database calls, fault switches, global/TLS error
@@ -13072,7 +13072,44 @@ ResultCopy.exec is the checked package seam, exec0 is private; direct tests cann
 bypass checking. Add ResultCopyTest lookup/byte/int-array/region/NewObject faults,
 NULL versus empty, one-clear ownership and recovery; retain all nine original
 oracle/server cases, cells/fields/metadata/Unicode/large/many values and warning-free
--Xcheck:jni.
+-Xcheck:jni. Prove one-clear and temporary ownership with the ownership proof below
+in one added ownership case only, not in the nine ordinary tests.
+
+##### RESULT-COPY ownership proof (JDBC-PQ-00-RESULT-COPY-OWNERSHIP-FIXTURE)
+
+The fixture owns only `src/test/java/org/stuntgres/pq/ResultCopyFaultFixture.java` and
+`src/test/resources/org/stuntgres/pq/result-copy-fault-fixture.c`. The ownership case
+calls `ResultCopyFaultFixture.run(Probe.class, db.conninfo())` on its real Oracle or
+Server class lease. `run` builds a private 0700 child link from the actual
+`sjni_result.c`, `sjni_util.c` and generated `ResultCopy` header (forced-include
+mappings only; no source, provider table, allocator or JVMTI change), writes a 0600
+one-shot lease and uses unchanged `LoaderProbe.runWithFaultAgent`, ordinary
+`NativeLoader`, current-JDK `-Xcheck:jni` and admitted libpq 18.6 (`PQ`, `180006`).
+The probe passes its only argument to `readLease`, which unlinks it; no conninfo enters
+argv or output. A failed or uncertain compiler or launcher retirement keeps the
+workspace.
+
+On the probe's platform thread `begin(Scenario, handle, original)` and `end()` bracket
+exactly one checked `ResultCopy.exec(handle, sql)`; keep the owner reachable through
+`end`. `end` disarms, then returns a detached receipt; `validate(receipt, scenario,
+previous)` requires that scenario, generation `previous + 1` and one invocation, and
+compares the exact ordered facts: entry, SQL copy acquisition, helper or owner free,
+genuine exec result or NULL, converter guard clean or pending, first assembly access,
+names/meta, stage/index and packed-diagnostic acquisition and completed matching
+frees, pending regions, constructor NULL or nonnull, completed matching clear and the
+return/pending state. Symbolic tokens replace addresses. Check the Java result or the
+caught throwable separately: the same prebuilt original by identity, exact residual
+CALL_FAILED for silent faults, and `the command failed: no connection to the server`
+for the real refusal on the genuine BAD connection from `openBad` (close it).
+`EntryPending` 5 on nonempty SQL is the acquired-result case (SQL freed, pending guard,
+one clear, no assembly); occurrence 1 is not a substitute. A wrong-method arm must
+leave the full clean ledger. The closed `Scenario` table names every fault: input,
+capacity, lookups, byte/int arrays, byte/int regions, packed diagnostic, constructor
+and the reporter operations. After each fault the probe validates an unarmed `ROWS`
+receipt on a freshly opened connection, and rejects mutated copies of actual receipts
+(missing, duplicate or mismatched retirement, wrong phase or scenario, replayed or
+future generation). Pre-parent qualification with disposable §6.2 copies is not the
+owner's test, runtime pass or acceptance.
 
 Step. Write both files as in 6.2.
 
