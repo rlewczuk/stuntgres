@@ -10463,8 +10463,9 @@ family adds a nested public static probe-main and assertions inside its existing
 named test source, calls LoaderProbe.runWithFaultAgent with that class and actual
 database properties, uses ordinary NativeLoader/real-library setup, arms around the
 actual family boundary, disarms in finally and then demonstrates subsequent success.
-No later owner edits LoaderProbe or duplicates its interceptor; existing transitive
-loader capability prerequisites supply this support without a later-family edge.
+No consuming family edits LoaderProbe or duplicates its interceptor. The loader
+supplies the ordinary support; the connection base alone also uses the admitted
+JDBC-PQ-00-CONN-OWNERSHIP-FIXTURE companion and typed controls below.
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
 does not authorize production fake database calls, fault switches, global/TLS error
@@ -10796,8 +10797,8 @@ stub as working extraction runtime. Provided-target observations are prototype-o
 no-resource/extraction runtime requiring unavailable actual owners is a real dependency,
 not a mockable pass. Retain those future-owner cases and their literal expectations.
 
-The agent is the byte-identical405-line emitted C from the retained full prototype,
-now stored as `loader-fault-agent.c` (SHA256
+The loader baseline agent is the byte-identical405-line emitted C from the retained
+full prototype, stored as `loader-fault-agent.c` (baseline SHA256
 61ca45c1714da009bc2a60e3d0c52d606911d5c3dce4d002e0b4c2a867501b87).
 LoaderProbe resolves its same-package resource with getResourceAsStream and copies
 exact bytes to fresh owned compiler storage; missing resource fails, no fallback.
@@ -12699,6 +12700,30 @@ The single-package CLI build inside mode_start stays plain Go without a new runt
 lock/systemd dependency. Do not run racecheck/refcheck/make race/finalcheck; instructed
 finalcheck WAIVED is not PASS. No native SQL, CLUSTER or EXTRACT prerequisite is added.
 
+#### JDBC-PQ-00-CONN-OWNERSHIP-FIXTURE
+
+This prerequisite owns only the child-only extension to `LoaderProbe.java`, the exact-hit
+disarm check in `loader-fault-agent.c`, and the test resource `conn-base-fault-fixture.c`.
+Only the connection-base owner uses `LoaderProbe.runWithConnOwnershipFixture` with its
+actual `sjni_conn.c` and generated-header directory. The child uses ordinary
+`NativeLoader.ensureLoaded` and the admitted provider/backend properties; only the
+private test-shim path changes. No production edits, direct loading from the proof,
+stand-in provider, additional agent or interception in the ordinary shim is admitted.
+
+Call `beginConnOwnership` and `endConnOwnership` on one platform thread, around one
+connection lifecycle or the separate zero-status control; close a successful handle
+and always end in `finally`. Do not overlap with raw fault arming. Use the fixed
+connection fault selectors, prebuild the original pending throwable when required,
+and assert its identity. `validateConnOwnership` checks exact ordered acquisition
+and retirement; assert each scenario's remaining typed rows independently before
+child/peer/lease teardown. Tokens identify the actual acquired conninfo copy,
+wrapper and PGconn in that generation; release rows follow the real calls on those
+objects. The receipt contains no raw identities or payloads. A missing, duplicate
+or mismatched release invalidates the proof; the seam does not manufacture cleanup.
+Notice discard records the actual invocation and return, not notice resources
+the stub does not own. Require one selected hit and a
+fresh unarmed successful interval in the same JVM after each fault.
+
 #### JDBC-PQ-04A-CONN-BASE
 
 Files: `src/main/c/sjni_conn.c`, `src/main/java/org/stuntgres/pq/ConnBase.java`,
@@ -12713,6 +12738,13 @@ CONNECT_FAILED=9 `timeout expired` at native origin; no blanket CALL_FAILED rema
 Add ConnBaseTest faults for zero, status/message failure, timeout origin and identical
 pending CALL_FAILED; reject/finish acquired connections exactly once. Keep all seven
 oracle/server cases and their <10 s bound/diagnostics; both stubs remain unchanged.
+Use the connection ownership fixture above for these faults: require acquired
+status failure (silent and pending) distinct from the zero-handle control, real
+BAD diagnostics with required conversion faults, and the quiet-peer timeout at
+the native reporter. Validate matching releases in CONNECT on native unwind and
+in FINISH after a Java handoff, including socketless BAD and close twice with no
+second JNI finish. This proof does not replace the separate controlled wait
+component check below or any oracle/server case.
 
 Step. Write `sjni_conn.c` as in 5.2, `ConnBase.java` as in 9.5 and the two stubs as in
 11.2.

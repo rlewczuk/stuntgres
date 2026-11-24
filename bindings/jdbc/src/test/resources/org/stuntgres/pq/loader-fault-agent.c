@@ -350,14 +350,14 @@ static void JNICALL arm_fault(JNIEnv *env, jclass cls, jstring target,
     }
 }
 
-static void JNICALL disarm_fault(JNIEnv *env, jclass cls)
+static void disarm(JNIEnv *env, int required)
 {
-    (void) cls;
     if (atomic_load_explicit(&ready, memory_order_acquire)
         && !pthread_equal(owner, pthread_self())) {
         assertion(env, "fault control changed threads");
         return;
     }
+    int exact = armed && slots[0].hits == 1 && slots[1].hits == 0;
     armed = 0;
     int ok = !table_installed || (*ti)->SetJNIFunctionTable(ti, original) == JVMTI_ERROR_NONE;
     if (ok) table_installed = 0;
@@ -368,6 +368,20 @@ static void JNICALL disarm_fault(JNIEnv *env, jclass cls)
     else if (unsafe_pending != 0) assertion(env, "unsafe JNI call after pending failure");
     else if (slots[0].hits > 1 || slots[1].hits > 1)
         assertion(env, "fault interval was not one-shot");
+    else if (required && !exact)
+        assertion(env, "connection fault did not hit exactly once");
+}
+
+static void JNICALL disarm_fault(JNIEnv *env, jclass cls)
+{
+    (void) cls;
+    disarm(env, 0);
+}
+
+static void JNICALL disarm_required_conn_fault(JNIEnv *env, jclass cls)
+{
+    (void) cls;
+    disarm(env, 1);
 }
 
 static void JNICALL on_class_prepare(jvmtiEnv *jvmti, JNIEnv *env,
@@ -382,9 +396,10 @@ static void JNICALL on_class_prepare(jvmtiEnv *jvmti, JNIEnv *env,
     if (!probe) return;
     JNINativeMethod methods[] = {
         {"armFault", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;Ljava/lang/String;)V", (void *) arm_fault},
-        {"disarmFault", "()V", (void *) disarm_fault}
+        {"disarmFault", "()V", (void *) disarm_fault},
+        {"disarmRequiredConnFault", "()V", (void *) disarm_required_conn_fault}
     };
-    if (original->RegisterNatives(env, cls, methods, 2) != JNI_OK)
+    if (original->RegisterNatives(env, cls, methods, sizeof methods / sizeof methods[0]) != JNI_OK)
         assertion(env, "cannot register LoaderProbe fault controls");
 }
 

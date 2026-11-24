@@ -1,5 +1,9 @@
 package org.stuntgres.pq;
 
+import static org.stuntgres.pq.LoaderProbe.ConnAction.*;
+import static org.stuntgres.pq.LoaderProbe.ConnObject.*;
+import static org.stuntgres.pq.LoaderProbe.ConnStage.*;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
@@ -18,6 +22,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class LoaderProbe {
     private static final String RESIDUAL = "the native shim failed without an exception";
     private static final String TARGET = "org/stuntgres/pq/PqLibrary";
+    private static final ThreadLocal<ConnFault> CONN_FAULT = new ThreadLocal<>();
+    private static final int CONN_ROWS = 128, CONN_HEADER = 4, CONN_WIDTH = 7;
 
     private LoaderProbe() {
     }
@@ -28,6 +34,113 @@ public final class LoaderProbe {
         String operation, int occurrence, Throwable original, String reportingOperation);
 
     static native void disarmFault();
+    private static native void disarmRequiredConnFault();
+
+    enum ConnFault {
+        NONE(null, null), STATUS_SILENT(null, null), STATUS_PENDING("status0", "EntryPending"),
+        MESSAGE_NULL("errorMessage0", "NewByteArray"),
+        MESSAGE_PENDING("errorMessage0", "SetByteArrayRegion:after"),
+        TIMEOUT_THROW("connect0", "Throw"), TIMEOUT_PENDING("connect0", "Throw"),
+        ZERO_STATUS_THROW("status0", "Throw");
+        private final String method, op;
+        ConnFault(String method, String op) {
+            this.method = method;
+            this.op = op;
+        }
+    }
+    enum ConnExit { HEALTHY, BAD, STATUS_FAILED, MESSAGE_FAILED, NATIVE_TIMEOUT, ZERO_STATUS }
+    enum ConnStage { CONNECT, STATUS, MESSAGE, FINISH }
+    enum ConnObject { NONE, CONNINFO, WRAPPER, PGCONN }
+    enum ConnAction {
+        ENTER, ACQUIRE, CONNECT_INPUT, FREE, NOTICE_INSTALL, PROVIDER_STATUS, EARLY_BAD_SOCKET,
+        GUARD_OK, GUARD_NULL, GUARD_SILENT, PROVIDER_MESSAGE, MESSAGE_COPY, PQFINISH,
+        NOTICE_DISCARD, REPORT, RETURN
+    }
+    record ConnEvent(long generation, int invocation, ConnStage stage, ConnAction action,
+                     ConnObject object, int token, int detail) { }
+    record ConnReceipt(long generation, ConnFault fault, int hits, boolean invalid,
+                       List<ConnEvent> events) {
+        ConnReceipt { events = List.copyOf(events); }
+    }
+    private static final class ConnNative {
+        private static final List<ConnAction> ACTIONS =
+            List.of(ACQUIRE, ACQUIRE, ACQUIRE, FREE, PQFINISH, NOTICE_DISCARD, FREE);
+        private static final List<ConnObject> OBJECTS =
+            List.of(CONNINFO, WRAPPER, PGCONN, CONNINFO, PGCONN, WRAPPER, WRAPPER);
+        private static native void begin0(int fault);
+        private static native long[] end0();
+    }
+    private interface ConnDisarm extends AutoCloseable {
+        @Override void close();
+    }
+
+    static void beginConnOwnership(ConnFault fault, Throwable original) {
+        check(fault != null && (original != null) == fault.name().endsWith("_PENDING"),
+            "invalid connection ownership control");
+        ConnNative.begin0(fault.ordinal());
+        try {
+            CONN_FAULT.set(fault);
+            if (fault.method != null)
+                armFault("org/stuntgres/pq/ConnBase", fault.method, fault.op, 1, original, "");
+        } catch (RuntimeException | Error failure) {
+            CONN_FAULT.remove();
+            Throwable cleanup = capture(ConnNative::end0);
+            if (cleanup != null) failure.addSuppressed(cleanup);
+            throw failure;
+        }
+    }
+    static ConnReceipt endConnOwnership() {
+        ConnFault fault = CONN_FAULT.get();
+        check(fault != null, "no connection ownership interval on this thread");
+        boolean armed = fault.method != null;
+        ConnDisarm disarm = armed ? LoaderProbe::disarmRequiredConnFault : null;
+        long[] wire;
+        try (disarm) {
+            wire = ConnNative.end0();
+        } finally {
+            CONN_FAULT.remove();
+        }
+        check(wire != null && wire.length >= CONN_HEADER
+            && wire.length <= CONN_HEADER + CONN_ROWS * CONN_WIDTH
+            && (wire.length - CONN_HEADER) % CONN_WIDTH == 0 && wire[0] > 0
+            && wire[1] == fault.ordinal() && (wire[3] == 0 || wire[3] == 1)
+            && (wire[2] == 0 || wire[2] == 1 && fault == ConnFault.STATUS_SILENT),
+            "invalid connection ownership framing");
+        var events = new ArrayList<ConnEvent>((wire.length - CONN_HEADER) / CONN_WIDTH);
+        var stages = ConnStage.values();
+        var actions = ConnAction.values();
+        var objects = ConnObject.values();
+        for (int i = CONN_HEADER; i < wire.length; i += CONN_WIDTH)
+            events.add(new ConnEvent(wire[i], Math.toIntExact(wire[i + 1]),
+                stages[Math.toIntExact(wire[i + 2])], actions[Math.toIntExact(wire[i + 3])],
+                objects[Math.toIntExact(wire[i + 4])], Math.toIntExact(wire[i + 5]),
+                Math.toIntExact(wire[i + 6])));
+        return new ConnReceipt(wire[0], fault, armed ? 1 : (int) wire[2], wire[3] != 0, events);
+    }
+
+    /** Validates the ordered, same-object retirement; callers assert the scenario's other rows. */
+    static void validateConnOwnership(ConnReceipt receipt, ConnExit expected) {
+        var events = receipt.events();
+        check(receipt.fault() != null && receipt.generation() > 0 && !receipt.invalid()
+            && !events.isEmpty() && events.size() <= CONN_ROWS
+            && receipt.hits() == (receipt.fault() == ConnFault.NONE ? 0 : 1),
+            "invalid connection ownership receipt");
+        boolean zero = expected == ConnExit.ZERO_STATUS;
+        int finish = events.get(events.size() - 1).invocation(), step = 0;
+        for (ConnEvent row : events) {
+            check(row.generation() == receipt.generation() && row.token() == row.object().ordinal(),
+                "wrong connection ownership identity");
+            if (!ConnNative.ACTIONS.contains(row.action())) continue;
+            boolean connect = step < 4 || expected == ConnExit.NATIVE_TIMEOUT;
+            check(!zero && step < ConnNative.ACTIONS.size()
+                && row.stage() == (connect ? CONNECT : FINISH)
+                && row.invocation() == (connect ? 1 : finish) && row.detail() == 0
+                && row.action() == ConnNative.ACTIONS.get(step)
+                && row.object() == ConnNative.OBJECTS.get(step), "wrong retirement order");
+            step++;
+        }
+        check(step == (zero ? 0 : ConnNative.ACTIONS.size()), "incomplete retirement");
+    }
 
     public static void main(String[] arguments) throws Exception {
         for (String argument : arguments) {
@@ -68,6 +181,17 @@ public final class LoaderProbe {
 
     static FailureOutcome runWithFaultAgent(Class<?> mainClass,
             Map<String, String> properties, String... arguments) throws IOException {
+        return runWithFaultAgent(mainClass, properties, null, null, arguments);
+    }
+
+    static FailureOutcome runWithConnOwnershipFixture(Class<?> mainClass, Map<String, String> props,
+            Path ownerSource, Path ownerHeaders, String... arguments) throws IOException {
+        return runWithFaultAgent(mainClass, props, ownerSource.toAbsolutePath(),
+            ownerHeaders.toAbsolutePath(), arguments);
+    }
+
+    private static FailureOutcome runWithFaultAgent(Class<?> mainClass, Map<String, String> props,
+            Path ownerSource, Path ownerHeaders, String... arguments) throws IOException {
         Path directory = Files.createTempDirectory("stuntgres-fault-agent-");
         Throwable failure = null;
         try {
@@ -94,8 +218,14 @@ public final class LoaderProbe {
             command.add("-cp");
             command.add(System.getProperty("surefire.test.class.path",
                 System.getProperty("java.class.path")));
-            for (Map.Entry<String, String> property : properties.entrySet()) {
-                command.add("-D" + property.getKey() + "=" + property.getValue());
+            for (var prop : props.entrySet()) {
+                if (ownerSource == null || !prop.getKey().equals(NativeLoader.TEST_SHIM_PROPERTY))
+                    command.add("-D" + prop.getKey() + "=" + prop.getValue());
+            }
+            if (ownerSource != null) {
+                Path shim = directory.resolve("libstuntgres_jni.so");
+                buildConnFixture(cc, home, shim, ownerSource, ownerHeaders);
+                command.add("-D" + NativeLoader.TEST_SHIM_PROPERTY + "=" + shim);
             }
             command.add(mainClass.getName());
             command.addAll(List.of(arguments));
@@ -111,6 +241,30 @@ public final class LoaderProbe {
                 else throw cleanup;
             }
         }
+    }
+
+    private static void buildConnFixture(String cc, Path home, Path shim, Path owner, Path headers)
+            throws IOException {
+        Path nativeSource = Path.of(System.getProperty("stuntgres.test.basedir"), "src/main/c");
+        Path generated = Path.of(System.getProperty("stuntgres.test.builddir"), "jni");
+        Path dir = shim.getParent(), companion = dir.resolve("conn-base-fault-fixture.c");
+        Path object = dir.resolve("owner.o");
+        copyResource("conn-base-fault-fixture.c", companion);
+        var command = new ArrayList<>(List.of(cc, "-std=c11", "-D_GNU_SOURCE", "-O2", "-g",
+            "-Wall", "-Wextra", "-Werror", "-fPIC", "-fvisibility=hidden",
+            "-I" + home.resolve("include"), "-I" + home.resolve("include/linux"),
+            "-I" + headers, "-I" + generated, "-I" + nativeSource));
+        var compile = new ArrayList<>(command);
+        compile.addAll(List.of("-DCONN_FIXTURE_OWNER", "-include", companion.toString(),
+            "-c", owner.toString(), "-o", object.toString()));
+        compileFixture(compile, dir.resolve("owner.out"));
+        command.addAll(List.of("-shared", "-Wl,--no-undefined", "-Wl,-soname,libstuntgres_jni.so",
+            object.toString(), companion.toString(), nativeSource.resolve("sjni_load.c").toString(),
+            nativeSource.resolve("sjni_load_broker.c").toString(),
+            nativeSource.resolve("sjni_util.c").toString(),
+            owner.resolveSibling("sjni_notice.c").toString(), "-o", shim.toString(),
+            "-ldl", "-lpthread"));
+        compileFixture(command, dir.resolve("shim.out"));
     }
 
     /** Builds only loader-test targets; the ordinary child never builds or loads an agent. */
