@@ -89,7 +89,7 @@ marked *stub* is created by one part and replaced as a whole by its owner (11.2)
 | `src/test/java/org/stuntgres/testing/DatabaseTest.java`, `ReferenceToo.java`, `NativeOnly.java`, `DatabaseExtension.java`, `Backend.java`, `Props.java`, `TestDatabase.java` | Support API of database tests (10.6). | TEST-01A |
 | `src/test/java/org/stuntgres/testing/Modes.java`, `RequiresFeature.java`, `GateCondition.java` | The two gates (10.7). | TEST-01G |
 | `tools/oracle-image.txt`, `tools/oracle_container.sh`, `tools/libpq18.sh`, `tools/mode_reference.sh`, `tools/mode_oracle.sh`, `src/test/java/org/stuntgres/testing/ContainerBackend.java` | Reference and oracle mode (10.3, 10.4). | TEST-01B |
-| `tools/mode_server.sh`, `src/test/java/org/stuntgres/testing/ServerBackend.java` | Server mode (10.5). | TEST-01C |
+| `tools/mode_server.sh`, `src/test/java/org/stuntgres/testing/ServerBackend.java`, `src/test/java/org/stuntgres/testing/ServerModeTest.java` | Server mode (10.5, 11.3); exact code597/tests81, tmp proof1019, TOTAL1697 not doubled; sole SHA-bound nonshipping769 cap (11.3). | TEST-01C |
 | `src/main/c/sjni_conn.c`, `src/main/java/org/stuntgres/pq/ConnBase.java` | Connect, finish, status, error message. | PQ-04A |
 | `src/main/java/org/stuntgres/pq/HandleRelease.java` | Release of a handle; with a `Cleaner` after PQ-13. | *stub* PQ-04A, PQ-13 |
 | `src/main/c/sjni_notice.c` | Notice receiver and queue. | *stub* PQ-04A, PQ-08 |
@@ -8094,8 +8094,9 @@ function `Load`, `internal/serverauth/password_cost_reduced.go`):
 
 Decision: **a rolling pool of 64 databases.** The user file grants `t000` to `t063`.
 A test class gets the next unused one; when all are used the server is replaced by a
-new process (same user file, new port, 64 fresh engines). Memory stays at a quarter of
-a gigabyte however many test classes the suite has. `release` does nothing.
+new process (same user file, 64 fresh engines; the numeric ephemeral port may repeat).
+Memory stays at a quarter of a gigabyte however many test classes the suite has.
+`release` does nothing: it never returns a database to the pool or resets its engine.
 
 | **(measured, 200 rounds)** | Server mode |
 |---|---|
@@ -8103,96 +8104,279 @@ a gigabyte however many test classes the suite has. `release` does nothing.
 | connect, create a table, insert a row, close | 1.6 ms |
 | whole round | 5.2 ms |
 
-Who does what: `tools/mode_server.sh` builds the server, removes what dead runs left,
-creates the work directory `target/server-<pid>` with the user file and names it to the
-test JVM; `ServerBackend` (in the test JVM) starts and replaces server processes and
-writes each process id to `<workdir>/server.pid`; `mode_stop` kills the process recorded
-there (if its command line contains the work directory) and removes the directory.
-**(measured)** After a pass, a failure, SIGINT and SIGTERM nothing is left; after SIGKILL
-of everything the work directory stays and the next run's sweep removes it.
+Who does what: `tools/mode_server.sh` builds the server and publishes one fresh,
+invocation-private directory and its retained device/inode/descriptor identity.
+`ServerBackend` alone launches and retires actual foreground `Process` generations.
+Each generation has its own log, prelaunch intent and CLI JSON pidfile; only a positive
+wait on that exact Java child permits its completion receipt. The shell is a bounded,
+authenticated fallback, not another process owner. It never adopts another invocation's
+resources. Unknown completion or launch authority retains private evidence and exits 3;
+there is no promise to recover resources after abrupt loss of every owner.
 
 ```sh
-go build -tags stuntgres_reduced_kdf -o bindings/jdbc/target/stuntgres ./cmd/stuntgres   # cwd: repository root
-target/stuntgres serve -l 127.0.0.1:0 -u <workdir>/users -p <workdir>/stuntgres-<n>.pidfile \
-    > <workdir>/server-<n>.log 2>&1
+# cwd: repository root
+go build -tags stuntgres_reduced_kdf -o bindings/jdbc/target/stuntgres \
+    ./cmd/stuntgres
+target/stuntgres serve -l 127.0.0.1:0 -u <workdir>/users \
+    -p <workdir>/stuntgres-<n>.pidfile > <workdir>/server-<n>.log 2>&1
 ```
 
 **(measured)** The build takes about 50 s cold and well under a second when nothing
 changed; a server-mode run with the scratch tests 1.8 s.
 
-Decided by experiment (the part record left open whether a script or the test JVM starts
-the backends): the container is started by the script (one process for the whole run, removal
-guaranteed by the shell's traps); the server processes are started by the test JVM
-because they must be replaced during the run, with the script as the safety net.
+The shell prepares the account; the JVM starts servers because generations must turn
+over during the run. Source unchanged `libpq18.sh` first: its EXIT composition retires
+extraction before runner/server cleanup and preserves extraction failure as status 3.
+There is one backend, not a helper registry, separate supervisor or second pool.
+
+Ownership and handoff:
+
+- Checked `umask 077; mktemp -d` creates the private 0700 directory, publishes the exact
+  pathname immediately, then records device/inode and opens its directory descriptor.
+  Both pathname and descriptor must still identify the original inode; symlinks and
+  replacements are refused. Checked users creation/chmod grants only t000 through t063
+  with mode 0600. Preparation failure retains the slot; it never adopts a collision.
+- INT/TERM are deferred across preparation/publication. Before properties can reach a
+  JVM, write backend.intent, prearm backend.retiring and arm the shell slot. Install
+  the current-function-aware handler before consuming pending. Disarm in the actual
+  pending-consumption and preparation-error branches before interrupted/fail_start.
+  While the current function is mode_start, its trap also disarms: it has not returned
+  and no consumer received authority. After return the same trap must NEVER disarm
+  potentially live JVM authority. Confirmed private cleanup preserves130 for signals
+  and3 for preparation error; cleanup uncertainty remains3.
+- After handoff, a missing backend or pidfile does not prove no launch. The unique
+  backend creates `backend.claim` and registers a JVM shutdown hook using the same
+  nonthrowing `close` as JUnit. No second constructor or owner may launch. Failed hook
+  registration, SIGKILL or abrupt owner loss cannot manufacture terminal closure.
+- The ownership monitor protects only busy/launch-permission/terminal metadata. All
+  Process operations, waits, probes, database/socket/log/filesystem I/O and reporting
+  run unlocked. A competing acquire fails; its owner releases the brief metadata claim
+  in finally. Close publishes volatile cancellation first, then polls for the claim
+  outside the monitor with a monotonic bound. It never waits under the monitor.
+- Launch permission reserved before close can still cross `ProcessBuilder.start`.
+  Its prelaunch intent remains outstanding until that same owner retires or retains
+  the child. No permission is granted after close. There is no atomic OS-start theorem.
+  Startup and pre-lease checkpoints observe cancellation before exposing an endpoint.
+
+Readiness and rolling generations:
+
+- Retain exactly the actual `Process` returned by foreground `builder.start`, assigning
+  it immediately. Create the fresh log and numbered intent before start. Failed start
+  retains intent/diagnostics and failure status, never a counterfeit completion receipt.
+  The single outer acquire catch retires this retained child on postlaunch checked,
+  unchecked and Error failures, preserving the original primary and suppressed errors.
+- Remove inherited `STUNTGRES_READY_FD` from the launch environment; the existing runner
+  also sanitizes PG*/STUNTGRES_* before sourcing. No detached `start` or FD3 protocol.
+  Recognize only the complete anchored INFO/server-started JSON record from this fresh
+  generation's log, with loopback endpoint and the exact 64-database list. Partial,
+  SQL-embedded, stale-generation or dead-process text cannot alone admit a lease.
+- Use a monotonic 60-second admission budget and explicit cancellation/liveness checks.
+  Reserve remaining budget for the actual authenticated pgjdbc TCP probe of t000:
+  `SELECT current_database(), current_user` must return exactly t000/stuntgres, one row.
+  Connection/login/socket/query/cancel timeouts are nonzero and bounded. Check current
+  Process liveness, cancellation and deadline again after the probe before publishing
+  ready/port. Library metadata is not connection health; no future-availability claim.
+- Give t000 through t063 once each. A probe consumes no lease, release grants no reuse,
+  and a dead/unready current generation fails rather than silently losing its state by
+  replacement. Grant 65 follows confirmed old-child retirement and starts at fresh t000
+  on a new actual generation; no assertion requires numeric port inequality.
+
+Retirement, receipts and visible failure:
+
+- Invalidate ready before retirement. Request graceful destroy/TERM and bounded wait
+  against monotonic time; if unobserved, classify forced termination as failed abort,
+  attempt force and bounded wait again. Only `waitFor` returning true is completion.
+  `isAlive`, vanished PID/lock, CLI stop success and elapsed time are not substitutes.
+  Publish `generation-N.complete` only after that wait. Retain the Process/capture and
+  prohibit replacement if completion or receipt publication remains unconfirmed.
+- One interruption history belongs to each close caller, spanning ownership waiting
+  and actual retirement; unrelated callers never share/reset it. Temporarily clear
+  interruption for bounded retirement, continue after InterruptedException, and restore
+  status at every normal/error/early caller exit. Combined observations greater than
+  one are sticky failure3 even when later wait confirms completion. Destroy/force/wait
+  errors, nonzero exit, forced abort and log/receipt/reporting failures likewise block
+  terminal closure, preserving original primary/suppressed failures and actual Process.
+  Per-caller history allocation occurs inside close's nonthrowing Throwable boundary.
+  Retain incoming interruption in a primitive so allocation/reporting failure cannot
+  bypass status restoration; mark closing uncertainty before attempting diagnostics.
+- Close is permanent, nonthrowing and idempotent. Repeated close can retry retained
+  retirement, never erase the first failure. Ownership-wait timeout/repeated interrupts
+  remain uncertain. The exclusive owner writes and atomically moves `backend.closed`
+  outside the monitor, then commits terminal metadata while still busy; no duplicate
+  close can observe terminal publication as finished while publication remains busy.
+- The shell-prearmed `backend.retiring` guard blocks release until removed after actual
+  failure-free closure and relinquishing busy. A concurrent close timeout keeps guard
+  and diagnostic sticky, even if reporting fails. The guard only blocks release; its
+  presence or absence NEVER proves retirement. Failed/abrupt final guard removal keeps
+  uncertainty visible. Terminal receipt plus every actual-wait receipt are still needed.
+- For unresolved invocation-local intents only, fallback calls this built binary's
+  supported `stop -p stuntgres-N.pidfile`, capturing diagnostics. The CLI authenticates
+  JSON pid/executable/start_time and lifetime lock, pins the incarnation and stops it.
+  It does not reap Java's child or revoke Java launch authority. Missing, stale,
+  malformed or inaccessible identity is uncertainty; fallback success alone can never
+  authorize deletion. Never parse raw PID bytes or signal command-name matches.
+- Armed release requires genuine `backend.closed`, every numbered intent's completion
+  receipt, absent retiring guard and no `backend.failed`. Before handoff only the known
+  unarmed shell state proves no backend received authority. Failed failure-marker I/O
+  cannot convert missing terminal evidence or a retained guard into successful closure.
+- Delete only the exact owned inode, through its retained directory FD; recheck pathname
+  identity before rmdir. Clear the shell slot only after successful private retirement.
+  Failed/partial deletion retains slot/diagnostic and exits 3; failed filesystem work is
+  not promised to preserve every byte. Successful repeat stop is harmless. `mode_stop`
+  must exit 3 on uncertainty, not return an ignored error through the existing runner.
+- Consumer 0/19 survive only successful cleanup. INT and TERM independently yield 130
+  only after confirmed cleanup; uncertainty or repeated cleanup interruption yields 3.
+  Normal JUnit, consumer failure, JVM shutdown and group INT/TERM remain independent
+  lifecycle obligations. No finite OS/I/O/daemon termination guarantee is asserted.
 
 `tools/mode_server.sh`:
 
 ```sh
-# mode_server.sh - server mode: this driver through libpq 18 against cmd/stuntgres.
-# This script builds the server and prepares its account file; the test JVM starts
-# and restarts server processes (org.stuntgres.testing.ServerBackend) and records
-# every process in the work directory, which mode_stop clears.
+# mode_server.sh - invocation-owned server mode, sourced by run_mode.sh.
 . "$TOOLS/libpq18.sh"
 
 SERVER_POOL=64
 SERVER_WORKDIR=
-# The account stuntgres with password stuntgres: PBKDF2-HMAC-SHA256, 4096 iterations
-# (the cost of the build tag stuntgres_reduced_kdf), salt "stuntgres-jdbc-0".
-SERVER_VERIFIER='$pbkdf2-sha256$i=4096$c3R1bnRncmVzLWpkYmMtMA$UpbRp90l4rST2l0vzUE9y9lS6F5yUM1/kPUl1yF19zQ'
+SERVER_ID=
+SERVER_FD=
+SERVER_ARMED=0
+SERVER_VERIFIER='$pbkdf2-sha256$i=4096$c3R1bnRncmVzLWpkYmMtMA$'
+SERVER_VERIFIER+='UpbRp90l4rST2l0vzUE9y9lS6F5yUM1/kPUl1yF19zQ'
 
-# Kill the servers recorded in a work directory and remove it.
-server_clear() {
-    local dir=$1 file pid
-    for file in "$dir"/*.pid; do
-        [ -f "$file" ] || continue
-        pid=$(tr -cd '0-9' <"$file")
-        if [ -n "$pid" ] && grep -qa -- "$dir" "/proc/$pid/cmdline" 2>/dev/null; then
-            kill -9 "$pid" 2>/dev/null
-        fi
-    done
-    rm -rf -- "$dir"
+server_identity() {
+    [ -n "$SERVER_WORKDIR" ] && [ ! -L "$SERVER_WORKDIR" ] &&
+        [ -d "$SERVER_WORKDIR" ] &&
+        [ "$(stat -Lc '%d:%i' -- "$SERVER_WORKDIR")" = "$SERVER_ID" ] &&
+        [ "$(stat -Lc '%d:%i' -- "/proc/$$/fd/$SERVER_FD")" = "$SERVER_ID" ]
 }
 
-# Clear the work directories of runs whose process no longer exists.
-server_sweep() {
-    local dir pid
-    for dir in "$TARGET_DIR"/server-*; do
-        [ -d "$dir" ] || continue
-        pid=${dir##*-}
-        case $pid in
-            '' | *[!0-9]*) continue ;;
-        esac
-        kill -0 "$pid" 2>/dev/null || server_clear "$dir"
-    done
-}
-
-mode_start() {
-    local names i
-    libpq18_ensure
-    command -v go >/dev/null 2>&1 || fail_start "go is not installed"
-    (cd "$REPO_ROOT" && go build -tags stuntgres_reduced_kdf -o "$TARGET_DIR/stuntgres" \
-        ./cmd/stuntgres) >"$TARGET_DIR/go-build.err" 2>&1 ||
-        fail_start "go build ./cmd/stuntgres failed: $(tail -n 5 "$TARGET_DIR/go-build.err" | tr '\n' ' ')"
-    server_sweep
-    SERVER_WORKDIR=$TARGET_DIR/server-$$
-    mkdir -p "$SERVER_WORKDIR"
-    names=t000
+# Called with INT/TERM deferred until the slot and descriptor are published.
+server_prepare() {
+    local names=t000 i
+    SERVER_WORKDIR=$(umask 077; mktemp -d "$TARGET_DIR/server-XXXXXXXXXXXXXXXXXXXXXXXX") ||
+        return 1
+    SERVER_ID=$(stat -Lc '%d:%i' -- "$SERVER_WORKDIR") || return 1
+    exec {SERVER_FD}<"$SERVER_WORKDIR" || return 1
+    server_identity || return 1
     for ((i = 1; i < SERVER_POOL; i++)); do
         names=$names,$(printf 't%03d' "$i")
     done
-    (umask 077 && printf 'stuntgres:%s:%s\n' "$SERVER_VERIFIER" "$names" >"$SERVER_WORKDIR/users")
-    PROPS+=("-Dstuntgres.test.server.binary=$TARGET_DIR/stuntgres"
-        "-Dstuntgres.test.server.workdir=$SERVER_WORKDIR"
-        "-Dstuntgres.test.server.pool=$SERVER_POOL"
-        "-Dstuntgres.test.host=127.0.0.1"
-        "-Dstuntgres.test.user=stuntgres" "-Dstuntgres.test.password=stuntgres")
+    (umask 077; printf 'stuntgres:%s:%s\n' "$SERVER_VERIFIER" "$names" \
+        >"$SERVER_WORKDIR/users") || return 1
+    chmod 600 "$SERVER_WORKDIR/users" || return 1
+}
+
+# No PID parsing or raw signalling: this is only the CLI's authenticated fallback.
+server_fallback() {
+    local intent number failed=0
+    for intent in "$SERVER_WORKDIR"/generation-*.intent; do
+        [ -e "$intent" ] || continue
+        number=${intent##*/generation-}
+        number=${number%.intent}
+        case $number in ''|*[!0-9]*) failed=1; continue ;; esac
+        [ ! -L "$intent" ] && [ -f "$intent" ] || { failed=1; continue; }
+        [ ! -e "$SERVER_WORKDIR/generation-$number.complete" ] || continue
+        "$TARGET_DIR/stuntgres" stop -p "$SERVER_WORKDIR/stuntgres-$number.pidfile" \
+            >>"$SERVER_WORKDIR/fallback.log" 2>&1 || failed=1
+        # Stop success is not Java wait completion or terminal launch authority.
+        failed=1
+    done
+    [ "$failed" = 0 ]
+}
+
+# The terminal receipt promises no future launch; each intent needs its own receipt.
+server_resolved() {
+    local intent number count=0 terminal
+    [ ! -e "$SERVER_WORKDIR/backend.retiring" ] &&
+        [ ! -L "$SERVER_WORKDIR/backend.retiring" ] || return 1
+    [ ! -L "$SERVER_WORKDIR/backend.closed" ] &&
+        [ -f "$SERVER_WORKDIR/backend.closed" ] || return 1
+    IFS= read -r terminal <"$SERVER_WORKDIR/backend.closed" || return 1
+    [[ $terminal =~ ^(0|[1-9][0-9]*)$ ]] || return 1
+    for intent in "$SERVER_WORKDIR"/generation-*.intent; do
+        [ -e "$intent" ] || continue
+        number=${intent##*/generation-}
+        number=${number%.intent}
+        [[ $number =~ ^[1-9][0-9]*$ ]] || return 1
+        [ "$number" -le "$terminal" ] || return 1
+        [ ! -L "$intent" ] && [ -f "$intent" ] || return 1
+        [ ! -L "$SERVER_WORKDIR/generation-$number.complete" ] &&
+            [ -f "$SERVER_WORKDIR/generation-$number.complete" ] || return 1
+        count=$((count + 1))
+    done
+    [ "$count" = "$terminal" ] && [ ! -e "$SERVER_WORKDIR/backend.failed" ]
+}
+
+server_clear() {
+    local anchor
+    [ -n "$SERVER_WORKDIR" ] || return 0
+    server_identity || return 1
+    if [ "$SERVER_ARMED" = 1 ]; then
+        server_resolved || { server_fallback; return 1; }
+    fi
+    server_identity || return 1
+    anchor=/proc/$$/fd/$SERVER_FD
+    # Delete contents through the retained directory inode, never a replaced path.
+    (shopt -s dotglob nullglob; local -a entries=("$anchor"/*)
+        [ "${#entries[@]}" = 0 ] || rm -rf -- "${entries[@]}") || return 1
+    server_identity || return 1
+    rmdir -- "$SERVER_WORKDIR" || return 1
+    exec {SERVER_FD}<&- || return 1
+    SERVER_WORKDIR=
+    SERVER_ID=
+    SERVER_FD=
+    SERVER_ARMED=0
+}
+
+mode_start() {
+    local pending=0 rc=0 err
+    libpq18_ensure
+    command -v go >/dev/null 2>&1 || fail_start "go is not installed"
+    (cd "$REPO_ROOT" && go build -tags stuntgres_reduced_kdf \
+        -o "$TARGET_DIR/stuntgres" ./cmd/stuntgres) \
+        >"$TARGET_DIR/go-build.err" 2>&1 || {
+            err=$(tail -n 5 "$TARGET_DIR/go-build.err" | tr '\n' ' ')
+            fail_start "go build ./cmd/stuntgres failed: $err"
+        }
+    trap 'pending=1' INT TERM
+    server_prepare || rc=1
+    if [ "$rc" = 0 ]; then
+        # Arm before any JVM can receive the directory property, even before launch.
+        (umask 077; printf 'armed\n' >"$SERVER_WORKDIR/backend.intent") || rc=1
+        (umask 077; printf 'closing\n' >"$SERVER_WORKDIR/backend.retiring") || rc=1
+        if [ "$rc" = 0 ]; then
+            SERVER_ARMED=1
+            PROPS+=("-Dstuntgres.test.server.binary=$TARGET_DIR/stuntgres"
+                "-Dstuntgres.test.server.workdir=$SERVER_WORKDIR"
+                "-Dstuntgres.test.server.pool=$SERVER_POOL"
+                "-Dstuntgres.test.host=127.0.0.1"
+                "-Dstuntgres.test.user=stuntgres" "-Dstuntgres.test.password=stuntgres")
+        fi
+    fi
+    # A trap still running inside mode_start has not handed authority to a consumer.
+    trap 'if [ "${FUNCNAME[0]-}" = mode_start ]; then SERVER_ARMED=0; fi; interrupted' INT TERM
+    if [ "$pending" != 0 ]; then
+        SERVER_ARMED=0
+        interrupted
+    fi
+    if [ "$rc" != 0 ]; then
+        SERVER_ARMED=0
+        fail_start "cannot prepare private server evidence: $SERVER_WORKDIR"
+    fi
 }
 
 mode_stop() {
-    if [ -n "$SERVER_WORKDIR" ]; then
-        server_clear "$SERVER_WORKDIR"
-        SERVER_WORKDIR=
+    local pending=0 failed=0
+    trap 'pending=$((pending + 1))' INT TERM
+    server_clear || failed=1
+    trap interrupted INT TERM
+    [ "$pending" -lt 2 ] || failed=1
+    if [ "$failed" != 0 ]; then
+        echo "run_mode: server cleanup uncertain; retained $SERVER_WORKDIR" >&2
+        [ "$pending" = 0 ] || echo 'run_mode: interrupted during failed server cleanup' >&2
+        exit 3
     fi
+    [ "$pending" = 0 ] || interrupted
     return 0
 }
 ```
@@ -8204,23 +8388,33 @@ package org.stuntgres.testing;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Server mode: the stuntgres wire server that tools/mode_server.sh built. The account
- * file grants a fixed pool of databases, each an engine of its own; a test class gets
- * the next unused one, and when the pool is used up the server is replaced by a new
- * process with fresh engines.
- */
+/** Owns the foreground server and gives each class one of 64 fresh database engines. */
 final class ServerBackend implements Backend {
-    private static final Pattern STARTED =
-        Pattern.compile("\"server started\",\"address\":\"127\\.0\\.0\\.1:(\\d+)\"");
-    private static final long START_MILLIS = 60_000;
+    private static final long START_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static final long STOP_NANOS = TimeUnit.SECONDS.toNanos(30);
+    private static final long ABORT_NANOS = TimeUnit.SECONDS.toNanos(5);
+    private static final Pattern STARTED = Pattern.compile(
+        "(?m)^\\{\\\"tstamp\\\":\\\"[^\\\"\\r\\n]+\\\",\\\"severity\\\":\\\"INFO\\\","
+        + "\\\"message\\\":\\\"server started\\\","
+        + "\\\"address\\\":\\\"127\\.0\\.0\\.1:(\\d{1,5})\\\","
+        + "\\\"databases\\\":(\\[[^\\r\\n]*\\])\\}\\n");
 
     private final String binary = Props.require("stuntgres.test.server.binary");
     private final Path workdir = Paths.get(Props.require("stuntgres.test.server.workdir"));
@@ -8228,73 +8422,416 @@ final class ServerBackend implements Backend {
     private final String host = Props.require("stuntgres.test.host");
     private final String user = Props.require("stuntgres.test.user");
     private final String password = Props.require("stuntgres.test.password");
+    private final String databases;
     private Process process;
-    private int port;
-    private int used;
+    private Path log;
+    private Path complete;
+    private boolean observed;
+    private boolean ready;
+    private final Object ownership = new Object();
+    private boolean busy;
+    private volatile boolean closed;
+    private volatile boolean closeUncertain;
+    private volatile boolean terminal;
+    private Throwable failure;
     private int generation;
+    private int used;
+    private int port;
 
-    ServerBackend() {
+    ServerBackend() throws IOException {
+        if (pool != 64 || !"127.0.0.1".equals(host)) {
+            throw new IOException("server mode requires the loopback rolling64 contract");
+        }
+        Files.createFile(workdir.resolve("backend.claim"));
+        StringBuilder names = new StringBuilder("[");
+        for (int i = 0; i < pool; i++) {
+            if (i != 0) {
+                names.append(',');
+            }
+            names.append('"').append(String.format("t%03d", i)).append('"');
+        }
+        databases = names.append(']').toString();
+        Runtime.getRuntime().addShutdownHook(
+            new Thread(this::close, "jdbc-server-retirement"));
+    }
+
+    // Only claim/publication fields use this monitor; no external work runs inside it.
+    private boolean claim() {
+        synchronized (ownership) {
+            if (busy || closed) {
+                return false;
+            }
+            busy = true;
+            return true;
+        }
+    }
+
+    private void relinquish() {
+        synchronized (ownership) {
+            busy = false;
+        }
+    }
+
+    private void reserveLaunch() throws IOException {
+        boolean allowed;
+        synchronized (ownership) {
+            allowed = !closed;
+        }
+        if (!allowed) {
+            throw new InterruptedIOException("server launch cancelled by close");
+        }
+    }
+
+    private static Throwable merge(Throwable primary, Throwable extra) {
+        if (primary == null) {
+            return extra;
+        }
+        if (primary != extra) {
+            primary.addSuppressed(extra);
+        }
+        return primary;
+    }
+
+    private void remember(Throwable cause) {
+        failure = merge(failure, cause);
+        try {
+            Files.writeString(workdir.resolve("backend.failed"), failure.toString() + "\n",
+                StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException | RuntimeException | Error reporting) {
+            failure = merge(failure, reporting);
+        }
+        // An absent terminal receipt is the fallback even when reporting itself fails.
+    }
+
+    private void checkpoint(long deadline) throws IOException {
+        if (closed || Thread.currentThread().isInterrupted()) {
+            throw new InterruptedIOException("server startup cancelled; capture: " + log);
+        }
+        if (!process.isAlive()) {
+            throw new IOException("server exited before admission; capture: " + log);
+        }
+        if (System.nanoTime() >= deadline) {
+            throw new IOException("server admission timed out; capture: " + log);
+        }
+    }
+
+    private int awaitReady() throws IOException {
+        long deadline = System.nanoTime() + START_NANOS;
+        SQLException lastProbe = null;
+        for (;;) {
+            try {
+                checkpoint(deadline);
+                String text = Files.readString(log, StandardCharsets.UTF_8);
+                Matcher match = STARTED.matcher(text);
+                while (match.find()) {
+                    if (!databases.equals(match.group(2))) {
+                        continue;
+                    }
+                    int candidate = Integer.parseInt(match.group(1));
+                    if (candidate < 1 || candidate > 65535) {
+                        throw new IOException("invalid server address; capture: " + log);
+                    }
+                    checkpoint(deadline);
+                    // Reserve four seconds for bounded login, socket/query and close work.
+                    if (deadline - System.nanoTime() < TimeUnit.SECONDS.toNanos(4)) {
+                        throw new IOException("server admission budget exhausted; capture: " + log);
+                    }
+                    try {
+                        probe(candidate);
+                        checkpoint(deadline);
+                        return candidate;
+                    } catch (SQLException unavailable) {
+                        lastProbe = unavailable;
+                    }
+                }
+                checkpoint(deadline);
+                Waits.pause(5);
+            } catch (IOException startup) {
+                if (lastProbe != null) {
+                    startup.addSuppressed(lastProbe);
+                }
+                throw startup;
+            }
+        }
+    }
+
+    private void probe(int candidate) throws SQLException {
+        Properties properties = new Properties();
+        properties.setProperty("user", user);
+        properties.setProperty("password", password);
+        properties.setProperty("connectTimeout", "1");
+        properties.setProperty("loginTimeout", "1");
+        properties.setProperty("socketTimeout", "1");
+        properties.setProperty("cancelSignalTimeout", "1");
+        properties.setProperty("sslmode", "disable");
+        properties.setProperty("gssEncMode", "disable");
+        String url = "jdbc:postgresql://127.0.0.1:" + candidate + "/t000";
+        try (Connection connection = DriverManager.getConnection(url, properties);
+                Statement statement = connection.createStatement()) {
+            statement.setQueryTimeout(1);
+            try (ResultSet result = statement.executeQuery(
+                    "SELECT current_database(), current_user")) {
+                if (!result.next() || !"t000".equals(result.getString(1))
+                        || !user.equals(result.getString(2)) || result.next()) {
+                    throw new SQLException("server admission returned unexpected connection facts");
+                }
+            }
+        }
     }
 
     private void spawn() throws IOException {
-        kill();
+        Throwable retirement = retire(null);
+        if (retirement != null || process != null || failure != null) {
+            throw new IOException("previous server retirement failed; retained " + workdir,
+                retirement == null ? failure : retirement);
+        }
         generation++;
-        Path log = workdir.resolve("server-" + generation + ".log");
+        log = workdir.resolve("server-" + generation + ".log");
+        complete = workdir.resolve("generation-" + generation + ".complete");
+        observed = false;
+        Files.createFile(log);
+        Files.createFile(workdir.resolve("generation-" + generation + ".intent"));
         ProcessBuilder builder = new ProcessBuilder(binary, "serve", "-l", "127.0.0.1:0",
             "-u", workdir.resolve("users").toString(),
             "-p", workdir.resolve("stuntgres-" + generation + ".pidfile").toString());
+        builder.environment().remove("STUNTGRES_READY_FD");
         builder.redirectErrorStream(true);
-        builder.redirectOutput(log.toFile());
+        builder.redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()));
         builder.redirectInput(new File("/dev/null"));
+        reserveLaunch();
         process = builder.start();
-        Files.write(workdir.resolve("server.pid"),
-            Long.toString(process.pid()).getBytes(StandardCharsets.US_ASCII));
-        long deadline = System.currentTimeMillis() + START_MILLIS;
-        for (;;) {
-            String text = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
-            Matcher matcher = STARTED.matcher(text);
-            if (matcher.find()) {
-                port = Integer.parseInt(matcher.group(1));
-                used = 0;
-                return;
-            }
-            if (!process.isAlive() || System.currentTimeMillis() > deadline) {
-                kill();
-                throw new IOException("the stuntgres server did not start: " + text.trim());
-            }
-            Waits.pause(5);
-        }
+        port = awaitReady();
+        used = 0;
+        ready = true;
     }
 
-    private void kill() {
-        if (process != null) {
-            process.destroyForcibly();
+    // Only waitFor returning true establishes completion, never isAlive or a PID file.
+    private Throwable awaitCompletion(long deadline, Throwable primary, int[] interrupts) {
+        while (!observed && System.nanoTime() < deadline) {
             try {
-                process.waitFor();
-            } catch (InterruptedException e) {
+                long remaining = Math.max(1, deadline - System.nanoTime());
+                observed = process.waitFor(remaining, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException interrupted) {
+                interrupts[0]++;
+                if (interrupts[0] > 1) {
+                    primary = merge(primary, interrupted);
+                }
+            } catch (RuntimeException | Error waitFailure) {
+                primary = merge(primary, waitFailure);
+                break;
+            }
+        }
+        return primary;
+    }
+
+    private Throwable retire(Throwable primary) {
+        if (process == null) {
+            ready = false;
+            return primary;
+        }
+        int[] interrupts = {0};
+        try {
+            return retire(primary, interrupts);
+        } finally {
+            if (interrupts[0] != 0) {
                 Thread.currentThread().interrupt();
             }
-            process = null;
         }
     }
 
+    // One caller owns this history across ownership waiting and actual retirement.
+    private Throwable retire(Throwable primary, int[] interrupts) {
+        ready = false;
+        if (Thread.interrupted()) {
+            interrupts[0]++;
+        }
+        Throwable cleanup = null;
+        try {
+            if (process != null && !observed) {
+                try {
+                    process.destroy();
+                } catch (RuntimeException | Error termination) {
+                    cleanup = merge(cleanup, termination);
+                }
+                cleanup = awaitCompletion(System.nanoTime() + STOP_NANOS, cleanup, interrupts);
+                if (!observed) {
+                    cleanup = merge(cleanup,
+                        new IOException("server required forced abort: " + log));
+                    try {
+                        process.destroyForcibly();
+                    } catch (RuntimeException | Error abort) {
+                        cleanup = merge(cleanup, abort);
+                    }
+                    cleanup = awaitCompletion(System.nanoTime() + ABORT_NANOS, cleanup, interrupts);
+                }
+            }
+            if (process != null && observed) {
+                if (process.exitValue() != 0) {
+                    cleanup = merge(cleanup,
+                        new IOException("server exited unsuccessfully: " + log));
+                }
+                // This receipt is permitted only after waitFor confirmed this exact Process.
+                if (!Files.exists(complete)) {
+                    Files.createFile(complete);
+                }
+                process = null;
+            } else if (process != null) {
+                cleanup = merge(cleanup, new IOException("server completion unconfirmed: " + log));
+            }
+        } catch (IOException | RuntimeException | Error unexpected) {
+            cleanup = merge(cleanup, unexpected);
+        } finally {
+            if (Thread.interrupted()) {
+                interrupts[0]++;
+            }
+            if (interrupts[0] > 1) {
+                cleanup = merge(cleanup, new IOException("repeated interruption retiring " + log));
+            }
+        }
+        if (cleanup != null) {
+            remember(cleanup);
+        }
+        return cleanup == null ? primary : merge(primary, cleanup);
+    }
+
+    /**
+     * Grants the next unused engine; the 65th grant follows completed retirement.
+     *
+     * @return one database reserved for the calling class
+     * @throws IOException if startup, cancellation or ownership retirement fails
+     */
     @Override
-    public synchronized TestDatabase acquire() throws IOException {
-        if (process == null || used == pool) {
-            spawn();
+    public TestDatabase acquire() throws IOException {
+        if (!claim()) {
+            throw new IOException("server backend is closed or already owned");
         }
-        String name = String.format("t%03d", used++);
-        return new TestDatabase(Mode.SERVER, host, port, name, user, password);
+        try {
+            if (closed || failure != null) {
+                throw new IOException("server backend unavailable; retained " + workdir, failure);
+            }
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedIOException("server acquisition cancelled");
+            }
+            if (process != null && (!ready || !process.isAlive())) {
+                throw new IOException("current server generation died; capture: " + log);
+            }
+            if (process == null || used == pool) {
+                spawn();
+            }
+            if (closed) {
+                throw new InterruptedIOException("server acquisition cancelled by close");
+            }
+            return new TestDatabase(Mode.SERVER, host, port, String.format("t%03d", used++),
+                user, password);
+        } catch (IOException | RuntimeException | Error primary) {
+            remember(primary);
+            retire(primary);
+            throw primary;
+        } finally {
+            relinquish();
+        }
     }
 
+    /**
+     * Does not reuse a database: its engine belongs to its first class until retirement.
+     *
+     * @param database the class's completed lease
+     */
     @Override
     public void release(TestDatabase database) {
-        // Nothing to do: a database is never handed out twice.
+        // Intentionally no pool return or reset.
     }
 
+    /** Permanently revokes launch authority; cleanup failure is retained, never thrown. */
     @Override
-    public synchronized void close() {
-        kill();
+    public void close() {
+        closed = true;
+        int incoming = Thread.interrupted() ? 1 : 0;
+        int[] interrupts = null;
+        boolean owned = false;
+        long deadline = System.nanoTime() + START_NANOS + STOP_NANOS + ABORT_NANOS;
+        try {
+            interrupts = new int[] {incoming};
+            while (!owned) {
+                synchronized (ownership) {
+                    if (terminal && !busy) {
+                        return;
+                    }
+                    if (!busy) {
+                        busy = true;
+                        owned = true;
+                    } else if (System.nanoTime() >= deadline) {
+                        closeUncertain = true;
+                        return;
+                    }
+                }
+                if (!owned) {
+                    if (Thread.interrupted()) {
+                        interrupts[0]++;
+                    }
+                    Waits.pause(5);
+                }
+            }
+            if (interrupts[0] > 1 || closeUncertain) {
+                remember(new IOException("server close ownership wait failed: " + workdir));
+            }
+            retire(null, interrupts);
+            if (process == null && failure == null) {
+                Path pending = workdir.resolve("backend.closed.pending");
+                Files.writeString(pending, generation + "\n", StandardCharsets.US_ASCII,
+                    StandardOpenOption.CREATE_NEW);
+                Files.move(pending, workdir.resolve("backend.closed"),
+                    StandardCopyOption.ATOMIC_MOVE);
+                synchronized (ownership) {
+                    terminal = true;
+                }
+            }
+        } catch (Throwable closing) {
+            closeUncertain = true;
+            synchronized (ownership) {
+                terminal = false;
+            }
+            if (owned) {
+                try {
+                    remember(closing);
+                } catch (Throwable reporting) {
+                    // Prearmed intent and absent terminal receipt retain uncertainty.
+                }
+            }
+        } finally {
+            int observedInterrupts = interrupts == null ? incoming : interrupts[0];
+            if (Thread.interrupted()) {
+                observedInterrupts++;
+            }
+            if (observedInterrupts > 1) {
+                closeUncertain = true;
+            }
+            if (owned) {
+                if (closeUncertain) {
+                    try {
+                        remember(new IOException(
+                            "concurrent close remained uncertain: " + workdir));
+                    } catch (Throwable reporting) {
+                        // The shell-prearmed retiring guard remains authoritative.
+                    }
+                }
+                relinquish();
+                if (terminal && !closeUncertain && failure == null) {
+                    try {
+                        Files.deleteIfExists(workdir.resolve("backend.retiring"));
+                    } catch (Throwable reporting) {
+                        try {
+                            remember(reporting);
+                        } catch (Throwable unavailable) {
+                            // A retained guard blocks deletion even if reporting fails.
+                        }
+                    }
+                }
+            }
+            if (observedInterrupts != 0) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 }
 ```
@@ -9616,7 +10153,7 @@ completed owner statuses, original plans/summaries and measured provenance stay 
 | `TEST-01A-SUPPORT` | `DatabaseTest`, `ReferenceToo`, `NativeOnly`, `DatabaseExtension`, `Backend`, `Props`, `TestDatabase` | PQ-01B | 345 + 70 |
 | `TEST-01G-GATES` | `Modes`, `RequiresFeature`, `GateCondition`, tag audit | PQ-03A, TEST-01A | 90 + 95 |
 | `TEST-01B-CONTAINER` | Reference and oracle mode: scripts, libpq 18, `ContainerBackend` | TEST-01G | 195 + 110 |
-| `TEST-01C-SERVER` | Server mode: script, `ServerBackend` | TEST-01B | 165 + 90 |
+| `TEST-01C-SERVER` | Server mode: script, `ServerBackend`, four-case `ServerModeTest` | TEST-01B | exact code597 + tests81; tmp proof1019 (164+86+769); TOTAL1697 not doubled; sole SHA-bound nonshipping769 cap (11.3) |
 | `PQ-04A-CONN-BASE` | `sjni_conn.c`, `ConnBase`, stubs `HandleRelease` and `sjni_notice.c` | TEST-01C, PQ-00-JNI-ERROR-CONTRACT | 310 + 110 |
 | `PQ-04B-SESSION` | `sjni_session.c`, `ConnSession`, `PqConnection`, seven stub classes | PQ-04A, PQ-00-JNI-ERROR-CONTRACT | 225 + 110 |
 | `PQ-05A-RESULT-CLASS` | `PqResult` | PQ-01A, PQ-01B | 326 + 90 |
@@ -11814,26 +12351,296 @@ Files: `tools/mode_server.sh`, `src/test/java/org/stuntgres/testing/ServerBacken
 Uses, without editing, `tools/libpq18.sh` of TEST-01B. Changes nothing under `cmd/`,
 `pgserver/` or `internal/`: it only builds and starts the server.
 
-Step. Write the two files as in 10.5.
+Step. Write the four-case test first and observe its preimplementation failure; copy
+both complete 10.5 files exactly, without redesign/reordering or a second implementation.
+No runner, helper, support API, loader, ChildJvm, build or native SQL prerequisite is added.
+Existing test-placement/password-file discrepancies are outside this narrow repair;
+these connection-facts witnesses do not grant a new general test-placement exception.
 
-Tests to write first (`ServerModeTest`, `@DatabaseTest @Modes(Mode.SERVER)`; database
-access through `DriverManager` and `jdbc:postgresql://` as in TEST-01B: pgjdbc connects
-to the stuntgres server):
-- `theClassHasItsOwnDatabase`: `SELECT current_database(), current_user` returns
-  `db.name()` (matches `t\d{3}`) and `stuntgres`.
-- `serverModeLoadsLibpq18`: as `oracleModeLoadsLibpq18` of TEST-01B.
-- `databasesAreSeparateEngines`: create table `only_here (a int4)` in `db`; open a JDBC
-  connection to another database of the pool on the same server (`t063`, or `t062` when
-  `db.name()` is `t063`; same host, port, user and password): `SELECT count(*) FROM
-  pg_class WHERE relname = 'only_here'` is 0.
-- `databaseOutsideThePoolIsRefused`: a JDBC connection to database `not_granted` on the
-  same server fails with an `SQLException`.
+Tests (`ServerModeTest`, `@DatabaseTest @Modes(Mode.SERVER)`; actual database access
+through `DriverManager` and `jdbc:postgresql://` as in TEST-01B, not db.connect or an
+unavailable native JDBC API):
+- `theClassHasItsOwnDatabase`: `SELECT current_database(), current_user` returns exactly
+  one row, `db.name()` (matches `t\d{3}`) and `stuntgres`.
+- `serverModeLoadsLibpq18`: real prefix `PQ`, libVersion 180006; CLOSE_PREPARED,
+  CLOSE_PORTAL, SOCKET_POLL, CURRENT_TIME_USEC and CHUNKED_ROWS true; EXT_VERSION and
+  EXT_RESTORE false. Exact conninfo is shown below; this is metadata, not TCP health.
+- `databasesAreSeparateEngines`: `CREATE TABLE only_here (a int4)` in db; connect to
+  t063 (t062 if db.name() is t063) with the same host/port/user/password. Exactly one
+  row from `SELECT count(*) FROM pg_class WHERE relname = 'only_here'` contains 0.
+- `databaseOutsideThePoolIsRefused`: actual connection to not_granted throws SQLException.
 
-Acceptance commands: `MODE=server` runs the tests of this part and passes (the classes
-of TEST-01B are skipped by their `@Modes` gate and show as skipped); afterwards
-`pgrep -f 'bindings/jdbc/target/stuntgres serve'` finds nothing and `ls
-bindings/jdbc/target | grep -c '^server-'` prints 0; `git status --short` lists nothing
-under `bindings/jdbc/target`.
+`src/test/java/org/stuntgres/testing/ServerModeTest.java` (complete):
+
+```java
+package org.stuntgres.testing;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import org.junit.jupiter.api.Test;
+import org.stuntgres.pq.Feature;
+import org.stuntgres.pq.NativeLoader;
+import org.stuntgres.pq.PqLibrary;
+
+@DatabaseTest
+@Modes(Mode.SERVER)
+class ServerModeTest {
+    @Test
+    void theClassHasItsOwnDatabase(TestDatabase db) throws Exception {
+        String url = "jdbc:postgresql://" + db.host() + ":" + db.port() + "/" + db.name();
+        try (Connection connection = DriverManager.getConnection(url, db.user(), db.password());
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery(
+                    "SELECT current_database(), current_user")) {
+            assertTrue(result.next());
+            assertEquals(db.name(), result.getString(1));
+            assertEquals("stuntgres", result.getString(2));
+            assertFalse(result.next());
+        }
+        assertTrue(db.name().matches("t\\d{3}"));
+    }
+
+    @Test
+    void serverModeLoadsLibpq18(TestDatabase db) throws Exception {
+        NativeLoader.ensureLoaded();
+        assertEquals("PQ", PqLibrary.prefix());
+        assertEquals(180006, PqLibrary.libVersion());
+        assertTrue(PqLibrary.hasFeature(Feature.CLOSE_PREPARED));
+        assertTrue(PqLibrary.hasFeature(Feature.CLOSE_PORTAL));
+        assertTrue(PqLibrary.hasFeature(Feature.SOCKET_POLL));
+        assertTrue(PqLibrary.hasFeature(Feature.CURRENT_TIME_USEC));
+        assertTrue(PqLibrary.hasFeature(Feature.CHUNKED_ROWS));
+        assertFalse(PqLibrary.hasFeature(Feature.EXT_VERSION));
+        assertFalse(PqLibrary.hasFeature(Feature.EXT_RESTORE));
+        assertEquals("host='127.0.0.1' port='" + db.port() + "' dbname='" + db.name()
+            + "' user='stuntgres' password='stuntgres' sslmode='disable'", db.conninfo());
+    }
+
+    @Test
+    void databasesAreSeparateEngines(TestDatabase db) throws Exception {
+        String own = "jdbc:postgresql://" + db.host() + ":" + db.port() + "/" + db.name();
+        try (Connection connection = DriverManager.getConnection(own, db.user(), db.password());
+                Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE only_here (a int4)");
+        }
+        String other = "t063".equals(db.name()) ? "t062" : "t063";
+        String url = "jdbc:postgresql://" + db.host() + ":" + db.port() + "/" + other;
+        try (Connection connection = DriverManager.getConnection(url, db.user(), db.password());
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery(
+                    "SELECT count(*) FROM pg_class WHERE relname = 'only_here'")) {
+            assertTrue(result.next());
+            assertEquals(0, result.getInt(1));
+            assertFalse(result.next());
+        }
+    }
+
+    @Test
+    void databaseOutsideThePoolIsRefused(TestDatabase db) {
+        String url = "jdbc:postgresql://" + db.host() + ":" + db.port() + "/not_granted";
+        assertThrows(SQLException.class, () -> {
+            try (Connection connection = DriverManager.getConnection(
+                    url, db.user(), db.password())) {
+                throw new AssertionError("ungranted database accepted: " + connection.getCatalog());
+            }
+        });
+    }
+}
+```
+
+Independent lifecycle/conservation/failure witnesses are additional obligations, not
+replacements for these four cases. Exercise the actual backend and existing runner;
+record full argv, exact owned directory/inode, retained child completion/receipts,
+foreign before/after identity and observed status for each scenario separately:
+
+- O01–O03: fresh 0700 preparation, checked 0600 users and all 64 grants; collision,
+  symlink, mktemp/stat/open/users/chmod and partial preparation failures expose no JVM
+  authority or child. Safe private cleanup or retained uncertainty yields 3. Conserved
+  proof-owned live/dead-PID/name-resembling directories, symlinks and foreign processes
+  remain byte-for-byte/incarnation unchanged; no cross-invocation target scan.
+- O04–O08: consumer 0 and 19 preserved after successful cleanup, failure overrides with
+  3; extraction EXIT runs first without hiding its failure. Preconsumer INT and TERM
+  independently disarm and clean before 130; error gives 3. Armed/no-backend refuses
+  deletion. Duplicate backend refuses launch. Prelaunch intents precede start; actual
+  start/publication/log-read checked/unchecked/Error failures retain the genuine child,
+  primary/suppressed errors and capture, expose no endpoint and retire or retain 3.
+- O09–O11: partial/substrings, stale generation, started-then-failed and dead-before-ready
+  logs never alone publish readiness. Use actual bounded authenticated t000/stuntgres
+  query and cancellation/deadline/liveness checks before and after it. Killing the owned
+  current child before pool exhaustion fails acquire without automatic replacement.
+- O12–O13: actual backend grants exactly t000–t063 once; release cannot reuse them.
+  Keep an old session and a table in generation 1. Grant 65 requires that exact child's
+  positive wait receipt; fresh t000 has no old table and the old session fails. A new
+  process/fresh engines is required, not a different numeric ephemeral port.
+- O14–O17: graceful completion is distinct from forced abort/nonzero exit (failure 3).
+  Incoming/single interrupt is restored; repeated interruption is sticky, never loses
+  the child or resets the wait deadline. Destroy/force/wait and log/receipt I/O failures
+  preserve ownership and diagnostics. Only an actual wait allows a completion receipt;
+  failed publication or unconfirmed completion prevents terminal closure/replacement.
+- O18–O21: nonthrowing permanent close, successful repeat, failed-repeat first-error
+  retention and unlocked lifecycle I/O. Missing/malformed/stale/inaccessible/reused CLI
+  identity never allows raw signalling/deletion; authenticated stop alone cannot reap
+  or revoke launch authority. Armed resolution requires every actual receipt, terminal
+  publication, absent guard and no failure marker. The guard never proves retirement.
+  Replaced path/symlink survives; partial/delete failure retains exact slot and exits 3;
+  repeated successful private retirement is harmless. Reporting failure is not success.
+- O22: normal JUnit and consumer failure, JVM-only INT, JVM-only TERM, group INT and
+  group TERM are distinct actual-child cases, with a genuine signal-ready barrier.
+  Separately exercise actual runner INT and TERM: 130 only after confirmed cleanup,
+  otherwise 3; repeated cleanup interruption gives 3. Signal only a proof-owned child
+  or session/group whose authority was retained from creation, never a discovered PID.
+- O23–O27: all four foundation cases and their exact metadata/SQL/conninfo assertions
+  above, plus the whole unit/reference/oracle/server suites below, remain mandatory.
+- O28–O29: canonical sections and the four allowed parent fields agree; original parent
+  ID/status/prerequisites, common/family rules and unrelated assertions remain intact,
+  with an acyclic graph and exact authorized physical allocation/style/file limits.
+
+Use safe proof-owned denied/unwritable paths for preparation/log/receipt/delete failures,
+nonexistent owned binary for start failure, actual child termination for dead generation,
+and actual thread cancellation/repeated interrupts. Keep captures/original exceptions.
+For OS termination/wait exception branches that cannot safely be induced, independently
+review exact source conservation and say source-only, not runtime covered; no fabricated
+Process or finite OS theorem. Safely reachable runtime obligations are not waived.
+
+The THREE inherited CONTAINER L18 duties each remain real later SERVER runtime work:
+
+- L18-E: actual SERVER startup error **before libpq startup completes**. Authenticate
+  the owned extraction and full container ID; retire that full ID and recorded volumes.
+  After successful cleanup retain incoming status 3; cleanup uncertainty is also 3.
+  Failed copy must publish no cache-success stamp; foreign resources remain unchanged.
+- L18-I: actual SERVER INT **during libpq startup**, independently. Authenticate owned
+  extraction/full container ID and retire that ID plus recorded volumes. Return 130
+  only after confirmed cleanup, otherwise 3. No cache-success stamp from interrupted
+  copy and no change to foreign containers, volumes, processes or directories.
+- L18-T: actual SERVER TERM **during libpq startup**, independently of INT. Authenticate
+  owned extraction/full container ID and retire that ID plus recorded volumes. Return
+  130 only after confirmed cleanup, otherwise 3; no interrupted-copy cache-success
+  stamp and foreign containers/volumes/processes/directories remain unchanged.
+
+Use the actual SERVER launcher/runner with actual owned extraction active for all three,
+not helper-only/template preconsumer fixtures or the historical unavailable-owner
+allowance. Preserve extraction-first cleanup; record full authenticated IDs, volumes,
+status, stamp absence and foreign before/after conservation for each duty independently.
+
+Temporary template evidence is never shipping SERVER PASS. The sole final entrypoint
+remains prospective-backend-proof.py.txt under
+.cswd/tmp/JDBC-TEST-01C-SERVER-OWNERSHIP-CONTRACT/.
+Correction2's frozen correction-2-draft-decision-measurement-copy-map.txt and
+correction-2-poststop-closure.json in that directory bind canonical147/450, unchanged
+foundation81, semantic164 and basewitness86, and complete orchestration769, with qualified
+decoded Backend486/witness213. Normal six use byte-exact450/86. Targeted component observers
+retain actual original caught Throwable references and read actual private failure;
+complete identity/type/cause/suppressed/shared/cyclic edge snapshots before/after actual
+repeatclose require the same InterruptedException primary and preserved diagnostics.
+Retain every actual root/node/ordered edge, including unexpected records, shared/repeated
+references and cycles; stable observer-only identity IDs are not process authority.
+The genuinely present suppressed IOException is observed in both snapshots; no incidental
+exact graph topology/count or public graph-reporting format becomes a product contract.
+This is private component evidence, not public marker graph serialization. Independently
+require restored caller interruption, original destroy/wait/catch, real completion,
+absent terminal, retained guard/failure/directory, successful witness JVM0 and actual
+owner received incoming0 overridden by real cleanup3. The owner records its actual
+received clear0, and Python records actual owner.wait status; the unchanged real
+libpq18_exit/STOPPED/mode_stop composition supplies cleanup3, not a wrapper or status flag.
+Prior exceptional-finalizer clear3 custody is not incoming0 override evidence.
+
+Preserve all22 cases: semantic5 normal/idempotent/primary19/armed/replacement failures;
+backend8 normal/consumer19/JVM INT/TERM/group INT/TERM/single/combined interruption;
+preconsumer9 early INT/TERM/error and late-pending/late-handler/late-error INT/TERM.
+The semantic caller performs real idempotent mode_stop through real extraction-first
+libpq18_exit. Failed roots retain sources/capture/first traceback and ownership;
+genuine foreign-child custody is independent and never substitutes product cleanup.
+Actual mode_start boundaries use real helper/libpq/Go/signals/failure operations.
+Pin pidfd BEFORE joint private actual Process marker/CLI/proc incarnation/direct owned-JVM
+parent/fdinfo authentication. STOP/CONT uses only that authenticated descriptor; always
+resume the same fd in finally, preserving control provenance, descriptor closure and
+secondary errors. Keep original destroy, real Thread.interrupt and original wait/catch;
+no extra product wait or fabricated Process/result. Unsupported capability is NOT_PROVEN,
+without numeric-PID/name fallback or shipping dependency. Backend alone owns/reaps its
+actual child; pidfd readiness and graph IDs never establish completion.
+No product-format fix, graph/product-state mutation, mocked operation, hidden helper,
+module or dependency is permitted. All observer/import/capture/serialization/parser/
+assertion/receipt/injection/finalizer rows and copies are charged once in769.
+Decoded Backend486/witness213 contain net36/127 inserted rows already charged there.
+No installed SERVER files or additional active helper exists. Keep expected failure
+evidence even after successful proof; no destructive destructor.
+Fresh full proof and independent complete review remain required; original first/second
+failures, failed sources/logs/reviews/workspaces and three distinct future actual
+SERVER/L18 duties stay intact. The old failed JVM's graph was not observed; neither old
+quickcheck/unit success nor old exceptional cleanup3 is corrected-proof PASS.
+Timing-altered instrumentation is qualified component evidence, not uninstrumented race
+or SERVER acceptance. These fixtures/source-only assessment do not discharge actual
+runner/extraction-active L18-E/L18-I/L18-T or unobserved exceptional/interruption duties.
+
+Authorized unique physical allocation:
+
+| Source under owning tmp | Lines | Maximum width |
+| --- | ---: | ---: |
+| prospective-mode_server.sh.txt | 147 | 95 |
+| prospective-ServerBackend.java.txt | 450 | 100 |
+| prospective-ServerModeTest.java.txt | 81 | 100 |
+| prospective-template-proof.py.txt | 164 | 94 |
+| prospective-TemplateServerWitness.java.txt | 86 | 98 |
+| prospective-backend-proof.py.txt | 769 | 99 |
+
+Code597 (shell147 + Backend450), tests81, shipping678, separate temporary proof1019
+(semantic164 + witness86 + orchestration769), TOTAL1697 INCLUDING proof, not doubled:
++154 proof-only versus1543. Main's exact authorization is
+.cswd/runs/parts-20261123-181736/inbox/server-ownership-footprint-1697-disposition.md.
+The SPECIFIC769-line cap applies ONLY to the sole NONSHIPPING active source
+.cswd/tmp/JDBC-TEST-01C-SERVER-OWNERSHIP-CONTRACT/prospective-backend-proof.py.txt
+with full body SHA256
+05599d9baf88f2b43fce1036379d997a691e9bd109f77695ac9f19f5b28b72ef
+and disclosed byte-exact execution copies of that body. The inert correction2 draft is
+not another entrypoint. Five product/base-source hashes remain byte-exact per the frozen
+map. This explicit19-line exception is not a blanket R6 waiver: all other Java/C500,
+test750 and repository reference-test hard750 limits remain unchanged, as do <=100
+columns, zero TABs, four spaces and relevant Javadocs. Canonical Java450/futuretest81 and
+decoded486/213 fit their unchanged applicable caps. Historical1070/1397/1543 allocations
+are history, not active authority. No compression, relocation/split, assertion/case
+deletion, hidden module, source-only allowance, native SQL/EXTRACT prerequisite,
+shipping implementation/CLI shim or finite OS/memory theorem supplies acceptance.
+Any actual further readable need requires prospective disposition before overrun.
+
+Acceptance commands (later SERVER owner; whole suites must not be narrowed):
+
+```sh
+timeout -k 10s 900s make -C bindings/jdbc check MODE=server TEST=ServerModeTest
+for mode in unit reference oracle server; do
+    timeout -k 10s 900s make -C bindings/jdbc check MODE="$mode" || exit
+done
+```
+
+Each exits 0 with `stuntgres-jdbc: mode=<mode> tests=<n> failures=0 errors=0 skipped=<n>`;
+all four SERVER methods run, while ContainerModeTest is skipped by its existing gate,
+not disabled. Actual `tools/run_mode.sh server '' -- COMMAND` lifecycle runs preserve
+consumer 0/19 only after successful exact private retirement; uncertain cleanup exits 3.
+Confirm actual-child retirement, terminal/completion receipts and exact owned inode
+removal, plus foreign conservation. Global process or directory emptiness is not proof.
+
+Go build/full-suite admission follows docs/DEVELOPMENT: acquire the common lock before
+starting each deadline, release per command, never remove it; keep normal Go defaults:
+
+```sh
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+flock "$common/verification.lock" timeout -k 10s 900s \
+    systemd-run --user --scope -p MemoryMax=48G -p MemorySwapMax=0 go build ./...
+flock "$common/verification.lock" timeout -k 10s 1800s \
+    systemd-run --user --scope -p MemoryMax=48G -p MemorySwapMax=0 make quickcheck
+```
+
+Build exits 0; quickcheck shows no new failure against the captured starting baseline.
+The single-package CLI build inside mode_start stays plain Go without a new runtime
+lock/systemd dependency. Do not run racecheck/refcheck/make race/finalcheck; instructed
+finalcheck WAIVED is not PASS. No native SQL, CLUSTER or EXTRACT prerequisite is added.
 
 #### JDBC-PQ-04A-CONN-BASE
 
