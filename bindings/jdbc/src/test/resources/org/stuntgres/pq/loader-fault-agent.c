@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -25,6 +26,12 @@ static int table_installed;
 static char target_class[256], target_method[128];
 static int selected;
 static void *selected_map;
+enum { CREATED = 1, STORED = 2, DELETED = 4 };
+static int session, tracking, ref_facts, ref_bad;
+static uintptr_t local_ref;
+static jsize local_length;
+#define READY_OWNER (atomic_load_explicit(&ready, memory_order_acquire) \
+    && pthread_equal(owner, pthread_self()))
 
 static void assertion(JNIEnv *env, const char *message)
 {
@@ -39,9 +46,9 @@ static void assertion(JNIEnv *env, const char *message)
 static int candidate(JNIEnv *env, void *pc)
 {
     Dl_info info;
-    if (!atomic_load_explicit(&ready, memory_order_acquire)
-        || !pthread_equal(owner, pthread_self()) || !armed || !dladdr(pc, &info)
-        || info.dli_fname == NULL) return 0;
+    if (!READY_OWNER || !armed) return 0;
+    if (session && original->ExceptionCheck(env)) return selected;
+    if (!dladdr(pc, &info) || info.dli_fname == NULL) return 0;
     /* Never invoke JVMTI metadata inspection with a pending exception. A pending
      * hook can only continue the selected native invocation that injected it. */
     if (original->ExceptionCheck(env)) return selected && info.dli_fbase == selected_map;
@@ -89,9 +96,8 @@ static int candidate(JNIEnv *env, void *pc)
     }
     return selected;
 }
-static int fire(JNIEnv *env, const char *op, void *pc)
+static int fire_selected(JNIEnv *env, const char *op, int eligible)
 {
-    int eligible = candidate(env, pc);
     if (eligible < 0) return 2;
     if (!eligible) return 0;
     if (original->ExceptionCheck(env)) {
@@ -117,6 +123,10 @@ static int fire(JNIEnv *env, const char *op, void *pc)
     }
     return 0;
 }
+static int fire(JNIEnv *env, const char *op, void *pc)
+{
+    return fire_selected(env, op, candidate(env, pc));
+}
 static void after(JNIEnv *env, int mode)
 {
     if (mode == 3 && !original->ExceptionCheck(env)) {
@@ -134,7 +144,20 @@ static type JNICALL hook_##name params { \
 REF_HOOK(FindClass, jclass, (JNIEnv *env, const char *name), (env, name))
 REF_HOOK(GetMethodID, jmethodID, (JNIEnv *env, jclass cls, const char *name, const char *sig),
          (env, cls, name, sig))
-REF_HOOK(NewByteArray, jbyteArray, (JNIEnv *env, jsize n), (env, n))
+static jbyteArray JNICALL hook_NewByteArray(JNIEnv *env, jsize n)
+{
+    int eligible = candidate(env, PC), mode = fire_selected(env, "NewByteArray", eligible);
+    if (mode == 1 || mode == 2) return NULL;
+    jbyteArray result = original->NewByteArray(env, n);
+    if (eligible > 0 && tracking) {
+        if (ref_facts || result == NULL || n <= 0 || original->ExceptionCheck(env)) ref_bad = 1;
+        else {
+            local_ref = (uintptr_t) result; local_length = n; ref_facts = CREATED;
+        }
+    }
+    after(env, mode);
+    return result;
+}
 REF_HOOK(NewIntArray, jintArray, (JNIEnv *env, jsize n), (env, n))
 REF_HOOK(NewObjectArray, jobjectArray, (JNIEnv *env, jsize n, jclass cls, jobject init),
          (env, n, cls, init))
@@ -176,7 +199,31 @@ static void JNICALL hook_##name(JNIEnv *env, arraytype a, jsize start, jsize n, 
 }
 REGION_HOOK(GetByteArrayRegion, jbyteArray, jbyte)
 REGION_HOOK(GetIntArrayRegion, jintArray, jint)
-REGION_HOOK(SetByteArrayRegion, jbyteArray, const jbyte)
+static void JNICALL hook_SetByteArrayRegion(JNIEnv *env, jbyteArray a, jsize start, jsize n,
+                                            const jbyte *buf)
+{
+    int eligible = candidate(env, PC), mode = fire_selected(env, "SetByteArrayRegion", eligible);
+    if (mode == 1 || mode == 2) return;
+    int observe = eligible > 0 && tracking;
+    if (observe && (mode != 3 || ref_facts != CREATED || (uintptr_t) a != local_ref
+        || start != 0 || n != local_length || buf == NULL)) {
+        ref_bad = 1;
+        return;
+    }
+    original->SetByteArrayRegion(env, a, start, n, buf);
+    if (observe && !(ref_bad |= original->ExceptionCheck(env))) ref_facts |= STORED;
+    after(env, mode);
+}
+static void JNICALL hook_DeleteLocalRef(JNIEnv *env, jobject ref)
+{
+    int observe = READY_OWNER && (ref_facts & STORED) && original->ExceptionCheck(env);
+    if (observe && ((uintptr_t) ref != local_ref || (ref_facts & DELETED))) {
+        ref_bad = 1;
+        return;
+    }
+    original->DeleteLocalRef(env, ref);
+    if (observe) ref_facts |= DELETED;
+}
 REGION_HOOK(SetIntArrayRegion, jintArray, const jint)
 static void JNICALL hook_SetObjectArrayElement(JNIEnv *env, jobjectArray a, jsize i, jobject obj)
 {
@@ -252,7 +299,7 @@ static void JNICALL on_vm_init(jvmtiEnv *jvmti, JNIEnv *env, jthread thread)
     SET(NewObjectA); SET(GetByteArrayRegion); SET(GetIntArrayRegion);
     SET(SetByteArrayRegion); SET(SetIntArrayRegion); SET(SetObjectArrayElement);
     SET(GetArrayLength); SET(EnsureLocalCapacity); SET(Throw);
-    SET(ExceptionCheck);
+    SET(ExceptionCheck); SET(DeleteLocalRef);
 #undef SET
     forwarding = *installed;
     jvmtiError set = (*ti)->SetJNIFunctionTable(ti, &forwarding);
@@ -341,6 +388,10 @@ static void JNICALL arm_fault(JNIEnv *env, jclass cls, jstring target,
     slots[0].mode = after_mode ? 3 : obj == NULL ? 1 : 2;
     slots[1].nth = 1;
     slots[1].mode = 1;
+    session = strcmp(target_class, "org/stuntgres/pq/ConnSession") != 0 ? 0
+        : strcmp(target_method, "parameterStatus0") == 0 ? 1
+        : strcmp(target_method, "transactionStatus0") == 0 ? 2 : 0;
+    tracking = session == 1 && after_mode && strcmp(op, "SetByteArrayRegion") == 0;
     null_only = pending_injected = unsafe_pending = checks = 0;
     selected = 0;
     armed = 1;
@@ -364,6 +415,7 @@ static void disarm(JNIEnv *env, int required)
     if (throwable != NULL) original->DeleteGlobalRef(env, throwable);
     throwable = NULL;
     selected = 0;
+    session = tracking = ref_facts = ref_bad = 0; local_ref = 0; local_length = 0;
     if (!ok) assertion(env, "cannot restore JNI forwarding table");
     else if (unsafe_pending != 0) assertion(env, "unsafe JNI call after pending failure");
     else if (slots[0].hits > 1 || slots[1].hits > 1)
@@ -384,6 +436,28 @@ static void JNICALL disarm_required_conn_fault(JNIEnv *env, jclass cls)
     disarm(env, 1);
 }
 
+static jint JNICALL disarm_session_fault(JNIEnv *env, jclass cls)
+{
+    (void) cls;
+    if (!READY_OWNER) {
+        assertion(env, "SESSION fault control changed threads");
+        return 0;
+    }
+    const char *op = slots[0].op, *trap = slots[1].op;
+    int mode = slots[0].mode, facts = ref_facts;
+    int permitted = mode == 3 && session == 1
+        ? tracking ? strcmp(trap, "FindClass") == 0
+            : strcmp(op, "GetByteArrayRegion") == 0 && strcmp(trap, "NewByteArray") == 0
+        : mode == 1 && session && ((strcmp(op, "Throw") == 0 && *trap == '\0')
+            || (session == 1 && strcmp(op, "NewByteArray") == 0 && strcmp(trap, "FindClass") == 0));
+    int valid = armed && permitted && slots[0].nth == 1 && slots[0].hits == 1
+        && slots[1].hits == 0 && !ref_bad && unsafe_pending == 0 && null_only == (mode == 1)
+        && pending_injected == (mode == 3) && facts == (tracking ? CREATED | STORED | DELETED : 0);
+    disarm(env, 0);
+    if (!valid) assertion(env, "invalid SESSION fault or JNI reference receipt");
+    return facts;
+}
+
 static void JNICALL on_class_prepare(jvmtiEnv *jvmti, JNIEnv *env,
     jthread thread, jclass cls)
 {
@@ -392,7 +466,13 @@ static void JNICALL on_class_prepare(jvmtiEnv *jvmti, JNIEnv *env,
     char *signature = NULL;
     if ((*ti)->GetClassSignature(ti, cls, &signature, NULL) != JVMTI_ERROR_NONE) return;
     int probe = strcmp(signature, "Lorg/stuntgres/pq/LoaderProbe;") == 0;
+    int fixture = strcmp(signature, "Lorg/stuntgres/pq/SessionFaultFixture;") == 0;
     (void) (*ti)->Deallocate(ti, (unsigned char *) signature);
+    if (fixture) {
+        JNINativeMethod method = {"disarmSessionFault0", "()I", (void *) disarm_session_fault};
+        if (original->RegisterNatives(env, cls, &method, 1) != JNI_OK)
+            assertion(env, "cannot register SESSION fault control");
+    }
     if (!probe) return;
     JNINativeMethod methods[] = {
         {"armFault", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Throwable;Ljava/lang/String;)V", (void *) arm_fault},

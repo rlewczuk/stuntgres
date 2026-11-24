@@ -10464,8 +10464,9 @@ named test source, calls LoaderProbe.runWithFaultAgent with that class and actua
 database properties, uses ordinary NativeLoader/real-library setup, arms around the
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
-supplies the ordinary support; the connection base alone also uses the admitted
-JDBC-PQ-00-CONN-OWNERSHIP-FIXTURE companion and typed controls below.
+supplies the ordinary support. Only CONN-BASE and SESSION also use their own
+admitted private child companions and typed controls (see their respective
+ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
 does not authorize production fake database calls, fault switches, global/TLS error
@@ -12858,6 +12859,78 @@ Tests to write first (`PqConnectionTest`, `@DatabaseTest`):
 - `connectFailure`: as `unknownDatabase` of PQ-04A through `PqConnection.connect`.
 
 Run in oracle and server mode.
+
+##### SESSION ownership proof (JDBC-PQ-00-SESSION-OWNERSHIP-FIXTURE)
+
+Use the nested `PqConnectionTest` probe main and the actual class lease.
+`SessionFaultFixture.run` builds a private child shim from the actual SESSION
+and utility translation units and the generated JNI declarations. Only that
+link observes the parameter-name allocation, the provider call and conversion.
+It uses the ordinary `NativeLoader` and unchanged `LoaderProbe.runWithFaultAgent`.
+Pass only the private shim and the admitted libpq 18.6 (`PQ`, `180006`) properties
+to the child, and hand off the lease through a private file unlinked before loading.
+No production interception, alternate provider or additional family scope is admitted.
+
+The synchronous compiler command has a 120-second execution wait. A reaped,
+zero-status exit permits normal workspace deletion. On timeout, interruption or
+nonzero exit, request termination of the direct compiler and its sampled
+descendants, and observe direct reap and sampled exits separately within one
+five-second monotonic cleanup budget. Preserve the primary diagnosis and cause,
+suppress cleanup diagnostics, and restore any interrupt. A descendant snapshot
+cannot account for late forks or reparented processes; even confirmed exits for
+the whole sample do not authorize deletion after abort or abnormal exit. Report
+and retain the absolute private compiler workspace, including its compiler log.
+No lease file or proof child is created in that case.
+
+On the probe platform thread, bracket exactly one real parameter invocation with
+`begin` and `end`; the separate scalar reporter bracket has zero parameter calls.
+End in `finally` after return or catch; suppress cleanup errors on a primary
+failure rather than replacing it. The receipt captures the scenario from the
+thread's successful `begin`; it is not inferred from the recorded facts.
+Validate that exact scenario before checking the next generation and the
+sequences. The name ledger records these ordered facts:
+
+| Scenario | Ordered name ledger | Ordered JNI reference facts |
+| --- | --- | --- |
+| `KNOWN`, `OUTPUT_NULL` | `ENTER ACQUIRE PRESENT OWNER_FREE CONVERT RETURN` | None |
+| `ABSENT` | `ENTER ACQUIRE ABSENT OWNER_FREE RETURN` | None |
+| `INPUT_PENDING` | `ENTER ACQUIRE HELPER_FREE RETURN` | None |
+| `OUTPUT_PENDING` | `ENTER ACQUIRE PRESENT OWNER_FREE CONVERT RETURN` | `CREATE STORE DELETE` |
+| `ZERO_REPORT`, `ZERO_THROW` | `ENTER RETURN` | None |
+| `ZERO_SCALAR_THROW` | None | None |
+
+`ACQUIRE`, `HELPER_FREE` and `OWNER_FREE` carry `NAME`; other actions carry `NONE`.
+The helper retirement follows the failed real input copy. Owner retirement follows
+the real provider call and finishes before converting its borrowed result. A free
+row means the actual matching `free` returned, not merely that a free was attempted.
+For output pending, the agent matches the genuine local array and store, records
+store only after it succeeds, injects the original throwable, and records deletion
+only after forwarding the exact pending `DeleteLocalRef`. It makes no metadata
+lookup or unsafe JNI call while pending. No address, provider payload or credential
+appears in the receipt.
+
+Prove `UTF8` and genuine absence independently; a silent `NewByteArray` failure
+is exact residual kind 8, not absence and not a reporter call. Use
+`GetByteArrayRegion:after` for input and `SetByteArrayRegion:after` for output;
+the input tripwire is `NewByteArray`, and both output tripwires are `FindClass`.
+Check pending throwable identity for input and independently for both an ordinary
+output throwable and a prebuilt `CALL_FAILED` with a distinct message.
+Exercise the actual private zero-handle native entries (not the public closed
+guard): require CLOSED without a fault, then suppress their real `Throw`.
+Require the raw parameter class token or scalar `-1`, respectively, and the
+exact kind-8 residual via `checkedNullable` or `checkedNonnegative`. Contrast
+that with real pre-startup BAD (`BAD=1`, `UNKNOWN=4`, version and PID zero).
+Each injected failure requires exactly one selected hit, no unexpected secondary
+hit, and a fresh independent unarmed success in the same child on the real lease.
+Reject missing, duplicate, mismatched, reordered or replayed evidence against the
+same validator using corruptions of actual captured receipts.
+Also reject a genuine `KNOWN` receipt as `OUTPUT_NULL` and a genuine `ZERO_REPORT`
+receipt as `ZERO_THROW`, even though each pair has identical counts and facts.
+
+Qualify in both Oracle (pinned PostgreSQL 18.6) and real Server leases, under
+JDK 17 and 21 with warning-free `-Xcheck:jni`. Before the SESSION owner ships,
+qualification may extract only the byte-exact authoritative SESSION sources in
+disposable storage, with provenance and cleanup; it is not an owner test pass.
 
 #### JDBC-PQ-05A-RESULT-CLASS
 
