@@ -688,6 +688,12 @@ The bean accessors mirror pgjdbc's name for name, so that a pool configured with
 numbers (default `{0}`, meaning 5432), database name, user, password and a `Properties`
 object for everything else.
 
+In DRIVER-04A, `DsHonoured`, `DsIgnoredTransport`, `DsIgnoredTuning` and
+`BaseDataSource` each declare a `private static final long serialVersionUID` and no
+other members. Default Java serialization preserves the raw bean state, including
+zero ports, dedicated credentials and the `Properties` object; converting through
+a URL does not preserve all of that state.
+
 ```java
 abstract class DsStore implements CommonDataSource, Serializable
     public Connection getConnection() throws SQLException;                    // getConnection(user, password)
@@ -711,19 +717,33 @@ abstract class DsStore implements CommonDataSource, Serializable
     public abstract String getDescription();
 ```
 
-- `getUrl()` builds `jdbc:stuntgres://host[:port][,host[:port]...]/database` (a port of 0
-  is left out; the database is percent-encoded) followed by `?name=value&...` for every
-  stored property, values percent-encoded.
-- `setUrl(url)` parses with `DriverUrl.parse`; an unparsable URL raises
-  `IllegalArgumentException`; the parsed entries replace the stored state.
-- `getConnection(user, password)` is `DriverManager.getConnection(getUrl(), properties)`
-  with `user` and `password` added when not null. A failure is the driver's exception.
+- `getUrl()` (`getURL()` is an alias) builds
+  `jdbc:stuntgres://host[:port][,host[:port]...]/database`. It omits a port of 0
+  but emits an explicit 5432. It appends `?name=value&...` for the stored properties,
+  with no query when there are none. The database and property values use UTF-8
+  URL encoding with spaces encoded as `+`. The URL never includes `user` or
+  `password`, even if either was set by `setUrl`.
+- `setUrl(url)` (`setURL(url)` is an alias) calls `DriverUrl.parse(url, null)` and
+  replaces the stored state with the result, not a merge with the existing bean
+  state. The parser's query precedence is unchanged. It normalizes omitted ports
+  to 5432, which a subsequent `getUrl()` emits explicitly. Only explicit `user`
+  and `password` query entries populate the dedicated credential fields; an absent
+  entry clears the corresponding field. An unparsable URL raises
+  `IllegalArgumentException` without disclosing the input URL or any of its values.
+- `getConnection()` uses the bean's credentials. `getConnection(user, password)`
+  uses its arguments, passing the non-null credentials in a separate `Properties`
+  to `DriverManager.getConnection(getUrl(), properties)` without changing the bean.
+  A failure is the driver's exception.
 - `getProperty(String)` / `setProperty(String, String)`: an unknown name raises
-  `PSQLException` `22023`; `user`, `password`, `PGHOST`, `PGPORT`, `PGDBNAME` go to the
-  dedicated fields. `setLoginTimeout`/`getLoginTimeout` are the bean pair of `loginTimeout`.
+  `PSQLException` `22023` without disclosing any property value; `user`, `password`,
+  `PGHOST`, `PGPORT`, `PGDBNAME` go to the dedicated fields.
+  `setLoginTimeout`/`getLoginTimeout` are the bean pair of `loginTimeout`.
 - `PGSimpleDataSource`: `getDescription()` returns `Non-Pooling DataSource from stuntgres
-  JDBC Driver`; `unwrap`/`isWrapperFor` answer for the interfaces it implements
-  (`cannotUnwrap` of 4.4 otherwise); `createConnectionBuilder` is the JDK default.
+  JDBC Driver`. `isWrapperFor(iface)` returns `iface.isInstance(this)`; for the same
+  assignability check, `unwrap(iface)` returns `this` on success. Otherwise it locally
+  constructs a plain `SQLException` (null SQLState) with the exact text
+  `Cannot unwrap to {0}` (4.4), where `{0}` is only `iface.getName()`.
+  `createConnectionBuilder` is the JDK default.
 
 The typed bean accessors, one pair per property, each a one-line call of
 `getProperty`/`setProperty` with the `PGProperty` (boolean pairs read with
@@ -878,7 +898,7 @@ section whose part writes the `new PSQLException(text, PSQLState.X)` itself.
 | column index | `22023` | `The column index is out of range: {0}, number of columns: {1}.` | `Errors.columnIndex` |
 | parameter index | `22023` | `The parameter index is out of range: {0}, number of parameters: {1}.` | `Errors.parameterIndex` |
 | invalid argument of a setter such as `setMaxRows(-1)`, `setFetchSize(-1)`, `setQueryTimeout(-1)`, a bad fetch direction, holdability, generated-keys constant, `isValid(-1)`, `setNetworkTimeout(-1)` | `22023` | `Invalid value for {0}: {1}.` | `Errors.invalidValue` |
-| unwrap to a foreign interface | none, `SQLException` | `Cannot unwrap to {0}` | `Errors.cannotUnwrap` |
+| unwrap to a foreign interface | none, `SQLException` | `Cannot unwrap to {0}` | `Errors.cannotUnwrap` in the connection layer; `PGSimpleDataSource` locally (3.6) |
 | non-String value in `Driver.connect` properties | `99999` | `Connection property values must be strings.` | 3.5 |
 | NUL in statement text | `08P01` | `The statement text contains a NUL character.` | 7.2 |
 | COPY through a statement | `0A000` | `COPY commands are only supported using the CopyManager API.` | 7.2 |
