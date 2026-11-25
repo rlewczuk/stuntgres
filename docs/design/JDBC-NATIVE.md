@@ -7413,7 +7413,7 @@ Both exist only for libspq; with a real libpq every method raises UNSUPPORTED.
 | `PqCluster.drop(String host, String port)` | `ensureLoaded`, `require(EXT_CLUSTER_DROP)`, observe PqCluster.class before null success/cast of `clusterDrop0`; an error payload → CALL_FAILED `dropping the cluster failed: <text>`. | UNSUPPORTED, BAD_ARGUMENT, CALL_FAILED |
 | `PqExt.reset(ConnBase connection)` | `require(EXT_RESET)`; checkedNonnegative rejects -1; library 0 → CALL_FAILED `resetting the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED |
 | `PqExt.dump(ConnBase connection)` | `require(EXT_DUMP)`; observe PqExt.class before casting; library null → CALL_FAILED `dumping the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED, TOO_LARGE |
-| `PqExt.restore(ConnBase connection, byte[] dump)` | `require(EXT_RESTORE)`; checkedNonnegative rejects -1; library 0 → CALL_FAILED `restoring the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, CALL_FAILED |
+| `PqExt.restore(ConnBase connection, byte[] dump)` | `require(EXT_RESTORE)`, then validate the live handle, then reject null before `restore0` with BAD_ARGUMENT `the dump is null`; a nonnull empty array is a valid zero-length input. checkedNonnegative rejects -1; library 0 → CALL_FAILED `restoring the database failed: <errorMessage()>`. | UNSUPPORTED, CLOSED, BAD_ARGUMENT, CALL_FAILED |
 
 ```java
 package org.stuntgres.pq;
@@ -7462,8 +7462,7 @@ public final class PqCluster {
 }
 ```
 
-`PqExt.java` (corrected design/prototype, **not run** against libspq; only the
-pre-repair version compiled in the original experiments):
+`PqExt.java` (complete design template):
 
 ```java
 package org.stuntgres.pq;
@@ -7519,13 +7518,19 @@ public final class PqExt {
      * Replaces the connected database with the content of a dump.
      *
      * @param connection an open connection
-     * @param dump a dump made by {@link #dump(ConnBase)}
+     * @param dump a nonnull dump made by {@link #dump(ConnBase)}
+     * @throws PqException kind BAD_ARGUMENT with {@code the dump is null} for null
+     *         after feature and live handle admission
      * @throws PqException kind CALL_FAILED with the connection's message
      */
     public static void restore(ConnBase connection, byte[] dump) throws PqException {
         try {
             PqLibrary.require(Feature.EXT_RESTORE);
-            if (PqLibrary.checkedNonnegative(restore0(connection.handle(), dump)) == 0) {
+            long handle = connection.handle();
+            if (dump == null) {
+                throw new PqException(PqException.BAD_ARGUMENT, "the dump is null");
+            }
+            if (PqLibrary.checkedNonnegative(restore0(handle, dump)) == 0) {
                 throw new PqException(PqException.CALL_FAILED,
                     "restoring the database failed: " + connection.errorMessage());
             }
@@ -14254,26 +14259,31 @@ subsequent recovery, retaining original library diagnostics. Keep four native ca
 and oracle/server one-run/four-skipped outcomes. Real native-family execution belongs
 to this future owner, not the repair's representative candidate proof.
 
-Step. Write the corrected templates as in 5.8 and 9.7 (design/prototype, not
-production runtime; only the pre-repair versions compiled in the original scratch
-tree, without native execution).
+Step. Write the complete templates as in 5.8 and 9.7. Feature and live handle checks
+precede the Java null check; null never enters `restore0`, acquires a native copy
+or calls the provider. The nonnull empty and binary paths in 5.8 are unchanged.
+Run null-input assertions only with the corrected template, never with an older
+candidate. Design qualification does not replace the owning runtime checks.
 
 Tests to write first (`PqExtTest`, `@DatabaseTest`):
 - `withoutTheExtensions` (`@Modes({Mode.ORACLE, Mode.SERVER})`): `PqExt.reset(conn)`,
   `PqExt.dump(conn)` and `PqExt.restore(conn, new byte[0])` each throw kind 10 with the
   messages `the loaded library does not provide PQXreset`, `... PQXdump`, `...
-  PQXrestore`.
+  PQXrestore`. Passing null to restore gives the same exact kind 10 and message.
 - `resetRemovesData` (`@Modes(Mode.NATIVE)`): create a table and a row; `PqExt.reset`;
   `SELECT count(*) FROM pg_class WHERE relname = '<table>'` is `0`; the connection is
   still usable.
 - `dumpAndRestore` (`@Modes(Mode.NATIVE)`): create table `d (a int4)` with rows 1 and 2;
-  `byte[] dump = PqExt.dump(conn)` is not empty; `DROP TABLE d`; `PqExt.restore(conn,
-  dump)`; `SELECT sum(a) FROM d` is `3`.
+  `byte[] dump = PqExt.dump(conn)` is not empty. On that same live EXT-capable
+  connection, `PqExt.restore(conn, null)` throws kind 6 with `the dump is null`;
+  `SELECT sum(a) FROM d` still gives `3`. Then `DROP TABLE d`, restore the saved
+  nonnull dump and require `SELECT sum(a) FROM d` to give `3` again.
 - `restoreOfGarbageFails` (`@Modes(Mode.NATIVE)`): `PqExt.restore(conn, utf8("not a
   dump"))` throws kind 8 whose message starts with `restoring the database failed: `;
   the connection stays usable.
 - `closedConnection` (`@Modes(Mode.NATIVE)`): the three methods on a closed connection
-  throw kind 5.
+  throw kind 5. Restore with either an empty array or null gives the exact
+  `the connection is closed` message.
 
 Acceptance commands: `MODE=native TEST=PqExtTest` passes; `MODE=oracle TEST=PqExtTest`
 and `MODE=server TEST=PqExtTest` pass with the native-only cases skipped.
