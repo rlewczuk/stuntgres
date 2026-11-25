@@ -13717,8 +13717,16 @@ stale generations and spurious dispatch in guarded entries.
 #### JDBC-PQ-10-NOTIFY
 
 Files: `src/main/c/sjni_notify.c`, `src/main/java/org/stuntgres/pq/ConnNotify.java`
-(replaces the stub), `src/test/java/org/stuntgres/pq/ConnNotifyTest.java`. Design
-sections: 5.1 row 24, 7.4, 9.5 (`notifies`).
+(replaces the stub), `src/test/java/org/stuntgres/pq/ConnNotifyTest.java`, and
+`bindings/jdbc/pom.xml` solely to remove the ten-line temporary
+`default-testCompile` execution introduced to exclude
+`org/stuntgres/pq/NotifyFaultFixture.java`. Remove that entire `<execution>`,
+including its comment, `<testExclude>`, and enclosing `<testExcludes>` and
+`<configuration>`; keep the ordinary Maven `testCompile` binding with no
+replacement execution or configuration. This is a local exception to the
+later-part POM freeze in §1.1 F3 and the BUILD-01 complete-POM instruction in
+§3.1, not a transfer of BUILD-01 ownership (§1.2). No other POM or Makefile
+change is authorized. Design sections: 5.1 row 24, 7.4, 9.5 (`notifies`).
 
 Failure-contract step: check the required notification array before length/list
 conversion; check constructors/stores before another JNI call, release every detached
@@ -13777,8 +13785,30 @@ Only this fixture prerequisite owns `src/test/java/org/stuntgres/pq/NotifyFaultF
 and `src/test/resources/org/stuntgres/pq/notify-fault-fixture.c`. The parent's existing
 `ConnNotifyTest` supplies the public nested probe and invokes `NotifyFaultFixture.run`
 with its actual Oracle or Server class lease. The six ordinary cases use the ordinary
-shim and keep their original literals and bounds. Do not add a parent file, production
-hook, general-purpose observer, alternate provider, or loading authority.
+shim and keep their original literals and bounds. Do not add any other parent file,
+production hook, general-purpose observer, alternate provider, or loading authority.
+Keep the exclusion while the stub is integrated. The parent removes exactly that
+exclusion-only execution in the same integrated commit as the standard
+`ConnNotify.notifies(long)` (§9.5), the `ConnNotify.notifies0` JNI entry in
+`src/main/c/sjni_notify.c` (§5.1 row 24 and §7.4), and the authorized
+`ConnNotifyTest` that directly consumes the fixture. Keep the tests-first
+missing-owner failure separate from the passing cutover runs. Clean separately
+before each Oracle/Server × JDK 17/21 run. In each cell retain the command,
+working directory, exit status, selected JDK, and fresh ordinary Maven
+`testCompile` input and output records for `NotifyFaultFixture.java` and
+`ConnNotifyTest.java` and their newly generated test classes; the main and JNI
+outputs must also come from that clean build. Require strict-warning success
+and fresh Surefire XML identifying all six ordinary cases and the actual
+fixture-consuming case, each passed and not skipped, with the mode, actual
+fork and child JDK, and backend identity recorded separately. The fixture case
+must check the returned child exit and complete outcome of the existing
+`LoaderProbe` `-Xcheck:jni` child, including its sealed receipts, independently
+checked Java result and absence of warnings. Retain corroborating child evidence
+without logging private lease contents. No reflection, compiler filter, stale
+output, fixture bypass or relaxed gate; prerequisite qualification, private
+`javac` alone, alternate runners, and reference/native runs do not count for
+these cells. This gate is additive; all timing, ownership, recovery, descriptor
+and other existing acceptance gates still apply.
 
 The private link force-includes the companion only for the actual `sjni_notify.c`
 against the generated JNI declarations. The renamed exact body remains local; the link
