@@ -10627,8 +10627,8 @@ named test source, calls LoaderProbe.runWithFaultAgent with that class and actua
 database properties, uses ordinary NativeLoader/real-library setup, arms around the
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
-supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY and EXEC
-also use their own admitted private child companions and typed controls (see their
+supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY, EXEC and
+CANCEL also use their own admitted private child companions and typed controls (see their
 respective ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
@@ -13588,6 +13588,80 @@ Tests to write first (`PqCancelTest`, `@DatabaseTest`):
 - `twoHandlesOfOneConnection`: both can cancel; closing one leaves the other usable.
 
 Run in oracle and server mode.
+
+##### CANCEL ownership proof (JDBC-PQ-00-CANCEL-OWNERSHIP-FIXTURE)
+
+Keep the six ordinary `PqCancelTest` cases on the ordinary shim. A separate case of that
+same test class uses `CancelFaultFixture.run(Probe.class, db)` with its nested public
+static probe main, running only in Oracle and Server mode on both supported JDKs. This is
+the permanent owner's fault regression; the prerequisite's disposable qualification
+does not replace it or prove the six cases, cancellation of an active query, or native
+libspq parity. The only companion files are `src/test/java/org/stuntgres/pq/CancelFaultFixture.java`
+and `src/test/resources/org/stuntgres/pq/cancel-fault-fixture.c`.
+
+`run` accepts the owned `TestDatabase` lease of the matching binding mode, prefix `PQ`
+and the canonical absolute `target/libpq18` chain `liblber-2.5.so.0`, `libldap-2.5.so.0`,
+`libpq.so.5.18` whose `image.txt` matches `tools/oracle-image.txt`. It builds a private
+0700 shim workspace using current-JDK generated JNI headers (`--release 17 -Xlint:all
+-Werror`). Only actual `sjni_cancel.c` is compiled with `-DCANCEL_FIXTURE_OWNER` and
+the preincluded companion: its three JNI bodies are renamed and kept local in the
+private link, and its three provider entries use typed local wrappers. The genuine
+loader and dependencies, `sjni_throw_conn` and `sjni_new_bytes` are linked unchanged.
+No mutation of the shipping shim's function table, provider replacement, libc hook
+or second JNI interceptor. Build C11 with warnings as errors and no unresolved
+symbols. A failed or unconfirmed compiler/child retirement retains its workspace.
+
+Pass only a path to the private 0600 one-shot connection lease to unchanged
+`LoaderProbe.runWithFaultAgent`, with the ordinary shim/provider properties and mode;
+no credentials in argv, properties or output. The child must unlink the lease through
+`readLease` before reading and before ordinary `NativeLoader.ensureLoaded()`, call
+`requireProvider()` to check loaded path, `PQ` and `180006`, and open one owned
+session. This checks client provenance, not the server version. Keep that session
+reachable across each interval; close it only in the final post-connection-close leg
+(or on failure outside the interval). No foreign or alternate session, substitute
+protocol traffic, production fault switch or resource exhaustion.
+
+On the child platform thread `begin(Scenario, conn.handle(), original)` binds the
+fixed bounded interval to that session. The original throwable is supplied only in
+the indicated pending cases. The existing agent arms only the listed JNI fault at
+occurrence 1. Always call `end()` in cleanup, which disarms and detaches the receipt;
+a failed arm or disarm abandons the interval rather than yielding evidence. The
+boundary requires an exact connection and actual acquired pointer, admits at most one
+live cancel handle per interval and never forwards wrong or duplicate releases. A
+release event is recorded only after the matching genuine provider call returns.
+No sweeping or late forwarding can turn incorrect ownership into a receipt.
+
+`validate(Receipt, Scenario, previousGeneration)` requires exactly the next positive
+generation, exact owner-entry count and ordered symbolic events: genuine get and
+returned pointer, refused get and zero, genuine dispatch and actual return, typed
+dispatch refusal, and matching completed release. The recoveries must each have their
+own fresh receipt, not a repeated release from a preceding interval. Native cancel
+returns have four disjoint observations: NULL, bytes, declaring-class token without
+pending, and that token with pending. Native get returns distinguish real acquisition
+from zero, with or without pending. No native address is a receipt token.
+
+| Scenario | Checked path and expected result |
+| --- | --- |
+| `IDLE` | Owned genuine get, genuine idle cancel (native NULL), close, repeated close with no extra release. |
+| `POST_CONNECTION_CLOSE` | Acquire before closing the connection; genuine cancel still returns native NULL, and free occurs once. `of` on the closed connection is CLOSED `the connection is closed` and never enters native get. Use last. |
+| `CLOSED` | Genuine get/cancel/close, repeat close, then `cancel()` is CLOSED `the cancel handle is closed`; no late native invocation. |
+| `DISPATCH_ERROR` | One typed refusal fills the ordinary buffer with `fixture cancel dispatch refused` plus two line feeds and NUL; real conversion yields CALL_FAILED `the cancel request failed: fixture cancel dispatch refused`. |
+| `DISPATCH_NULL` | Same refusal, `cancel0` `NewByteArray` NULL-only; exact residual CALL_FAILED `the native shim failed without an exception`, never NULL success. |
+| `DISPATCH_REGION` | Same refusal, `cancel0` `SetByteArrayRegion:after`; caller gets the identical prebuilt throwable, including a CALL_FAILED original. |
+| `CANCEL_ENTRY` | `cancel0` `EntryPending`; same original by identity, no provider dispatch on that entry. |
+| `GET_REFUSE` | Typed get returns NULL without acquiring; real reporting yields CALL_FAILED `creating the cancel handle failed: no error message` on the healthy connection. |
+| `GET_REFUSE_NULL` | Same get refusal, `getCancel0` `NewByteArray` NULL-only in real reporting; exact residual CALL_FAILED. |
+| `GET_REFUSE_REGION` | Same get refusal, `getCancel0` `SetByteArrayRegion:after` in real reporting; original identity. |
+| `GET_ENTRY` | `getCancel0` `EntryPending`; original identity and no provider get. |
+
+In each cancel failure interval, use the *same* handle for a subsequent genuine
+cancel and free it exactly once; that distinguishes retaining ownership from failure
+that consumes it. No get failure publishes a wrapper or releases a handle. After
+each refusal or injection, independently acquire, cancel and release a new handle in
+an `IDLE` interval on the same session, and assert usability. Separate Java behavior
+from the receipts and verify the child's entire output is free of JNI warnings.
+Qualification also rejects missing, duplicate and wrong-token release evidence,
+stale generations and spurious dispatch in guarded entries.
 
 #### JDBC-PQ-10-NOTIFY
 
