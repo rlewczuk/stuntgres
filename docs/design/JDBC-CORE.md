@@ -723,6 +723,44 @@ abstract class DsStore implements CommonDataSource, Serializable
   with no query when there are none. The database and property values use UTF-8
   URL encoding with spaces encoded as `+`. The URL never includes `user` or
   `password`, even if either was set by `setUrl`.
+
+  Run the existing host/port pairing check first, with its behavior and failure
+  precedence unchanged. Before serializing the authority, check that each effective
+  host is representable as exactly one host token in its original slot, paired with
+  its existing port or port omission. Check the effective hosts regardless of source:
+  the single or array server-name setter, either `PGHOST` property setter overload,
+  `setUrl`/`setURL` replacement, defaults, or raw deserialization.
+
+  - A nonempty unbracketed token may contain only ASCII letters, digits, `- . _ ~`,
+    `! $ & ' ( ) * + ; =`, `%HH` escapes (`%` followed by two ASCII hex digits),
+    and non-ASCII Unicode scalar values not classified by `Character.isWhitespace`,
+    `Character.isSpaceChar` or `Character.isISOControl`. Reject unpaired UTF-16
+    surrogates. Commas separate host slots. Dotted labels need not satisfy DNS or
+    IPv4 syntax.
+  - A bracketed token must be a single outer bracket pair around an RFC 3986
+    `IPv6address`: eight 16-bit groups of 1–4 ASCII hex digits each, unless a single
+    `::` supplies at least one omitted group. A final IPv4 dotted quad counts as
+    two groups; its four decimal octets are 0–255 with no multi-digit leading zeros.
+    Before the closing bracket, allow an optional literal `%25` followed by a
+    nonempty zone identifier consisting only of RFC 3986 `unreserved` characters
+    or `%HH` escapes. Reject bare IPv6, unmatched or extra brackets, brackets
+    around non-IPv6 text, and any suffix after the closing bracket in the host token.
+  - An omitted singleton host keeps its existing omission/default semantics.
+    An empty host slot is also representable when followed by another emitted
+    entry or when its own port is emitted. Reject a final empty slot without an
+    emitted port after another entry: `DriverUrl.logicalEnd` would discard it.
+    Do not drop, insert, reorder or replace slots. Port validation and normalization
+    are unchanged.
+
+  Emit accepted tokens verbatim, including case, `+`, Unicode and the exact escape
+  and zone spelling. Do not encode, decode, trim, apply IDNA, or otherwise normalize
+  them. This is a local lexical check, not a second URL parser, a URL round trip,
+  address resolution, scope interpretation, interface lookup, or a new public
+  helper. It does not change any setter, null or empty-array handling, the URL
+  parser, or raw deserialization. A nonrepresentable host raises
+  `IllegalArgumentException("Invalid DataSource host")` with a null cause and
+  no input values, host text or credentials. No URL is returned and the raw bean
+  state remains unchanged for getters and serialization.
 - `setUrl(url)` (`setURL(url)` is an alias) calls `DriverUrl.parse(url, null)` and
   replaces the stored state with the result, not a merge with the existing bean
   state. The parser's query precedence is unchanged. It normalizes omitted ports
@@ -733,7 +771,9 @@ abstract class DsStore implements CommonDataSource, Serializable
 - `getConnection()` uses the bean's credentials. `getConnection(user, password)`
   uses its arguments, passing the non-null credentials in a separate `Properties`
   to `DriverManager.getConnection(getUrl(), properties)` without changing the bean.
-  A failure is the driver's exception.
+  Both overloads must complete URL generation before calling the driver. A host
+  generation failure propagates the same exception without delegation; a delegated
+  failure remains the driver's exception.
 - `getProperty(String)` / `setProperty(String, String)`: an unknown name raises
   `PSQLException` `22023` without disclosing any property value; `user`, `password`,
   `PGHOST`, `PGPORT`, `PGDBNAME` go to the dedicated fields.
