@@ -4457,26 +4457,52 @@ Java_org_stuntgres_pq_PqCancel_freeCancel0(JNIEnv *env, jclass cls, jlong cancel
 
 ### 7.4 Notifications (`sjni_notify.c`, PQ-10)
 
-`notifies0(handle, timeoutMillis)`: 0 returns what is there, a positive value waits at
-most that long for the first notification, a negative value waits without limit.
+`notifies0(handle, timeoutMillis)` consumes and drains once before considering a
+wait. Zero returns that batch (possibly empty) immediately. A positive value budgets
+waiting for the first notification starting just after the initial empty intake; any
+negative value, including `Long.MIN_VALUE`, waits without limit.
 
-1. Loop: `consumeInput(conn)`; 0 → CALL_FAILED `reading notifications failed:
-   <message>`. Then take every pending notification with `notifies(conn)` and chain
-   them in a C list (the struct's own `next` member).
-2. If the list is not empty, or `timeoutMillis` is 0, or the wait already happened:
-   leave the loop.
-3. Otherwise wait once: `poll()` the descriptor of `socket(conn)` for reading until it
-   is readable or the time is over (restart after `EINTR` with the time that is left,
-   measured with `CLOCK_MONOTONIC`); an error other than `EINTR` → CALL_FAILED `waiting
-   for notifications failed: <strerror>`. Go round the loop once more.
+1. After validating the borrowed handle, call `consumeInput(conn)`; 0 → CALL_FAILED
+   `reading notifications failed: <provider message>`. Then take every pending
+   notification with `notifies(conn)` and chain them FIFO using the struct's own `next`.
+2. If the list is not empty or the timeout is zero, convert immediately, with no
+   clock sample or descriptor lookup. Otherwise, for a positive timeout, take one
+   checked `CLOCK_MONOTONIC` start sample. Before each prospective poll, subtract
+   that original start from a checked current sample, normalizing the nanosecond
+   difference before flooring elapsed milliseconds. Compare unsigned elapsed seconds
+   before scaling, so even `Long.MAX_VALUE` is safe. Round the remaining interval
+   up to whole milliseconds and cap it at `INT_MAX`; at expiry do not poll or
+   perform another intake. A negative timeout always passes `-1` without sampling
+   the clock.
+3. Wait for `POLLIN` on the provider's existing SQL-readable descriptor from
+   `socket(conn)`. A zero poll result or `EINTR` retries without intake or another
+   descriptor lookup, checking the same budget. A nonempty readiness mask containing
+   only `POLLIN`, `POLLERR`, and/or `POLLHUP` goes immediately back to step 1, without
+   checking the clock first. If that intake succeeds but finds no notification, wait
+   again using the original start, fetching the descriptor again only if still
+   waiting. Thus unrelated or partial input does not end the wait. A valid event
+   already returned by `poll` is processed even if the budget has since elapsed.
+   Clock and syscall granularity and the final intake and conversion mean this is
+   not a hard method-duration ceiling.
+
+   Wait infrastructure failures report CALL_FAILED `waiting for notifications failed:
+   <detail>` and return required NULL. The suffix is `monotonic clock failed` for
+   either clock sample, `invalid socket descriptor` for a negative descriptor, or
+   the saved `strerror(errno)` for a poll syscall failure other than `EINTR`. For a
+   positive poll result `POLLNVAL` takes precedence (`poll reported POLLNVAL`);
+   an empty mask or any unexpected bit, even mixed with an allowed bit, is
+   `unexpected poll events`. Valid `POLLERR`/`POLLHUP` do not supply the diagnostic:
+   if the provider's subsequent consume fails, step 1 reports the reading error.
 4. Build a `PqNotification[]`: for each list element `new PqNotification(be_pid,
    bytes(relname), bytes(extra))` (constructor signature `(I[B[B)V`).
 5. Check each constructor and object-array store before any subsequent JNI operation.
    Never return a partial array. On every path free each detached list element with
    `freemem`; failure returns required NULL, empty success a real zero-length array.
 
-The shim polls the descriptor itself and does not need `socketPoll`. A thread inside a
-wait cannot be woken by another thread; callers pass a bound. Behavior **(measured)**:
+The shim uses the existing descriptor only with `poll`, not `socketPoll`; it never
+reads, writes or closes the descriptor directly. Do not use the same connection
+concurrently to interrupt the wait; another owned session can wake it by delivering
+a notification. Historical behavior **(measured)**:
 `LISTEN ch`, then `NOTIFY ch, 'p1'; NOTIFY ch` on the same connection: `notifies(0)`
 returns two notifications, channel `ch`, payloads `p1` and the empty string, pid equal
 to `backendPid()`; `notifies(200)` with nothing pending returns an empty list after at
@@ -4486,47 +4512,91 @@ the other connection's pid. The complete file:
 ```c
 /* sjni_notify.c - notifications with a timed wait. */
 #include <errno.h>
+#include <limits.h>
 #include <poll.h>
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
 
 #include "sjni.h"
 #include "org_stuntgres_pq_ConnNotify.h"
 
-static int64_t
-now_ms(void)
-{
-	struct timespec ts;
-
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (int64_t) ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-}
-
-/* Wait until fd is readable; 1 readable, 0 timed out, -1 error. timeout < 0: no limit. */
+/* Return 1 for eligible readiness, 0 for expiry, -1 with a waiting diagnostic. */
 static int
-wait_readable(int fd, int64_t timeout_ms)
+wait_notification(sjni_conn *conn, jlong timeout_ms, const struct timespec *start,
+				  const char **failure)
 {
-	int64_t		deadline = timeout_ms < 0 ? 0 : now_ms() + timeout_ms;
+	struct pollfd p = {-1, POLLIN, 0};
 
 	for (;;)
 	{
-		struct pollfd p = {fd, POLLIN, 0};
-		int64_t		left = timeout_ms < 0 ? -1 : deadline - now_ms();
+		int			wait_ms = -1;
 		int			rc;
 
-		if (timeout_ms >= 0 && left < 0)
-			left = 0;
-		rc = poll(&p, 1, left > 0x7FFFFFFF ? 0x7FFFFFFF : (int) left);
-		if (rc > 0)
-			return 1;
-		if (rc == 0)
+		if (timeout_ms > 0)
 		{
-			if (timeout_ms >= 0 && now_ms() >= deadline)
+			struct timespec now;
+			uintmax_t	seconds;
+			long		nanos;
+			long		millis;
+			jlong		left;
+
+			if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+			{
+				*failure = "monotonic clock failed";
+				return -1;
+			}
+			/* Ordered samples: unsigned subtraction avoids signed overflow. */
+			seconds = (uintmax_t) now.tv_sec - (uintmax_t) start->tv_sec;
+			nanos = now.tv_nsec - start->tv_nsec;
+			if (nanos < 0)
+			{
+				seconds--;
+				nanos += 1000000000L;
+			}
+			if (seconds > (uintmax_t) (timeout_ms / 1000))
 				return 0;
-			continue;
+			left = timeout_ms - (jlong) seconds * 1000;
+			millis = nanos / 1000000;
+			if (left <= millis)
+				return 0;
+			/* Subtract the elapsed floor to round the remainder up. */
+			left -= millis;
+			wait_ms = left > INT_MAX ? INT_MAX : (int) left;
 		}
-		if (errno != EINTR)
+		if (p.fd < 0)
+		{
+			p.fd = sjni_pq.socket(conn->pg);
+			if (p.fd < 0)
+			{
+				*failure = "invalid socket descriptor";
+				return -1;
+			}
+		}
+		p.revents = 0;
+		rc = poll(&p, 1, wait_ms);
+		if (rc < 0)
+		{
+			int			saved_errno = errno;
+
+			if (saved_errno == EINTR)
+				continue;
+			*failure = strerror(saved_errno);
 			return -1;
+		}
+		if (rc == 0)
+			continue;
+		if (p.revents & POLLNVAL)
+		{
+			*failure = "poll reported POLLNVAL";
+			return -1;
+		}
+		if (p.revents == 0 || (p.revents & ~(POLLIN | POLLERR | POLLHUP)))
+		{
+			*failure = "unexpected poll events";
+			return -1;
+		}
+		return 1;
 	}
 }
 
@@ -4542,7 +4612,9 @@ Java_org_stuntgres_pq_ConnNotify_notifies0(JNIEnv *env, jclass cls, jlong handle
 	jclass		ncls;
 	jmethodID	ctor;
 	int			count = 0;
-	int			waited = 0;
+	struct timespec start;
+	int			started = 0;
+	const char *wait_failure = NULL;
 
 	(void) cls;
 	if (conn == NULL)
@@ -4564,15 +4636,25 @@ Java_org_stuntgres_pq_ConnNotify_notifies0(JNIEnv *env, jclass cls, jlong handle
 			last = n;
 			count++;
 		}
-		if (count > 0 || timeout_ms == 0 || waited)
+		if (count > 0 || timeout_ms == 0)
 			break;
-		if (wait_readable(sjni_pq.socket(conn->pg), timeout_ms) < 0)
+		if (timeout_ms > 0 && !started)
 		{
-			sjni_throw(env, SJNI_KIND_CALL_FAILED, "waiting for notifications failed: %s",
-					   strerror(errno));
-			goto done;
+			if (clock_gettime(CLOCK_MONOTONIC, &start) != 0)
+			{
+				wait_failure = "monotonic clock failed";
+				break;
+			}
+			started = 1;
 		}
-		waited = 1;
+		if (wait_notification(conn, timeout_ms, &start, &wait_failure) <= 0)
+			break;
+	}
+	if (wait_failure != NULL)
+	{
+		sjni_throw(env, SJNI_KIND_CALL_FAILED, "waiting for notifications failed: %s",
+				   wait_failure);
+		goto done;
 	}
 	if ((ncls = (*env)->FindClass(env, "org/stuntgres/pq/PqNotification")) == NULL)
 		goto done;
@@ -6241,7 +6323,7 @@ beyond letting a class call the methods above it.
 | `execPrepared(String name, byte[][] paramValues, int[] paramFormats)` | `checkParams(null, values, formats)`, `execPrepared0`. | as `execParams` |
 | `describePrepared(String name)` | `describePrepared0`. | as `exec` |
 | `closePrepared(String name)` | `PqLibrary.require(Feature.CLOSE_PREPARED)`, `closePrepared0`. | UNSUPPORTED, and as `exec` |
-| `notifies(long timeoutMillis)` | `notifies0` as a list (7.4). | CLOSED, CALL_FAILED |
+| `notifies(long timeoutMillis)` | Consume and drain with `notifies0` (7.4). If initially empty, zero returns immediately, positive budgets the wait for the first notification, and negative waits without limit. A valid event already returned is processed; clock and syscall granularity also make the budget not a hard method-duration ceiling. Empty means an immediate miss or positive-budget expiry, not unrelated readiness or failure. | CLOSED, CALL_FAILED |
 | `putCopyData(byte[] buffer, int offset, int length)` | `Objects.checkFromIndexSize`; nothing is sent for length 0; checkedCode rejects -2 first; a library value other than 1 from `putCopyData0` → CALL_FAILED `sending COPY data failed: <errorMessage()>`. | CLOSED, CALL_FAILED |
 | `putCopyEnd(String errorMessage)` | checkedCode rejects -2 first; library value other than 1 → CALL_FAILED `ending COPY failed: <errorMessage()>`. | CLOSED, BAD_ARGUMENT, CALL_FAILED |
 | `getCopyData()` | Observe ConnCopy.class before casting; one row or genuine EOF null (7.5). | CLOSED, CALL_FAILED `reading COPY data failed: ...` |
@@ -6841,13 +6923,18 @@ public abstract class ConnNotify extends ConnPrepared {
     }
 
     /**
-     * Returns the notifications that have arrived, waiting for the first one when
-     * none is pending.
+     * Consumes input and returns the notifications that have arrived. If that first
+     * intake finds none, waits for the first notification unless the timeout is zero.
+     * The wait is subject to clock and syscall granularity. A valid readiness event
+     * already returned by the wait is processed even if the budget has elapsed, so
+     * the timeout is not a hard limit on the duration of this method.
      *
-     * @param timeoutMillis 0 to return at once, a positive number to wait at most that
-     *        long, a negative number to wait without limit
-     * @return the notifications in arrival order; empty when the time ran out
-     * @throws PqException kind CLOSED or CALL_FAILED (the connection is lost)
+     * @param timeoutMillis 0 to return after the initial intake, a positive number
+     *        to budget that many milliseconds after an empty initial intake, or a
+     *        negative number to wait without limit
+     * @return the notifications in arrival order; empty only on a zero-timeout miss
+     *         or expiry of a positive wait, not on unrelated readiness or failure
+     * @throws PqException kind CLOSED or CALL_FAILED
      */
     public final List<PqNotification> notifies(long timeoutMillis) throws PqException {
         try {
@@ -13491,6 +13578,30 @@ Tests to write first (`ConnNotifyTest`, `@DatabaseTest`):
 - `notListening`: `other.exec("NOTIFY nobody, 'x'")` for a channel `conn` does not
   listen to: `conn.notifies(100)` is empty.
 - `closedConnection`: `notifies(0)` after `close()` throws kind 5.
+
+Timing witnesses (in addition to the six cases):
+
+- In each Oracle/Server × JDK 17/21 cell, use the separately authorized permanent
+  fixture to observe real descriptor wait entry with `Long.MAX_VALUE` before a second
+  owned session sends and commits a distinct notification. Assert exact channel,
+  payload and sender PID, one matching real retirement, and completion within the
+  bounded 15 s join rather than waiting out the first `INT_MAX` chunk. Do not use
+  sleep, concurrent close or a new hook to arrange wait entry.
+- In separate controlled full-entry checks, verify zero does not sample the clock,
+  fetch a descriptor or poll, `Long.MIN_VALUE` always polls with `-1` and no clock,
+  and `Long.MAX_VALUE` first clamps to `INT_MAX`. For a 200 ms timeout starting at
+  100.999 ms, a sample at 101.001 ms must request 200 ms; at 300.001 ms the wait must
+  still have 1 ms left, and at 300.999 ms it must expire without another poll.
+- Demonstrate that a capped chunk, repeated `EINTR`, and eligible readiness followed
+  by empty intake all retain the original budget; distinguish later delivery from
+  expiry without repolling at expiry. An eligible event already returned at expiry
+  must reach the provider before another clock check.
+- Distinguish start and elapsed clock failures, non-EINTR poll failure, negative
+  descriptor, `POLLNVAL` (including mixed masks), and empty or unexpected masks from
+  valid `POLLERR`/`POLLHUP` that reach provider intake. Assert the waiting versus
+  reading diagnostics and zero or once-only matching retirements as appropriate.
+  These checks do not replace the required-array, fault, pending-exception and
+  recovery witnesses or the existing mode and JDK admissions.
 
 Run in oracle and server mode.
 
