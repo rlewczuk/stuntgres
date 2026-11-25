@@ -10497,8 +10497,8 @@ named test source, calls LoaderProbe.runWithFaultAgent with that class and actua
 database properties, uses ordinary NativeLoader/real-library setup, arms around the
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
-supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE and RESULT-COPY also
-use their own admitted private child companions and typed controls (see their
+supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY and EXEC
+also use their own admitted private child companions and typed controls (see their
 respective ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
@@ -13163,6 +13163,89 @@ ConnExecTest library-refusal versus shim-failure diagnostics and result-two conv
 fault: execAll must throw, never return one-item success. Normal two results and
 repeated end null stay positive witnesses; all ten original COPY-stop/error-middle/
 lost/closed cases and exact diagnostics remain unchanged.
+
+##### EXEC ownership proof (JDBC-PQ-00-EXEC-OWNERSHIP-FIXTURE)
+
+The fixture owns only `src/test/java/org/stuntgres/pq/ExecFaultFixture.java` and
+`src/test/resources/org/stuntgres/pq/exec-fault-fixture.c`. One added case of
+`ConnExecTest` calls `ExecFaultFixture.run(Probe.class, db.conninfo())` from its nested
+public static probe on the real Oracle or Server class lease; the ten ordinary tests stay
+on the ordinary shim. `run` admits only `stuntgres.test.mode` `oracle` or `server`, the
+binding's base and build directories, prefix `PQ` and the exact absolute
+`target/libpq18` chain `liblber-2.5.so.0`, `libldap-2.5.so.0`, `libpq.so.5.18` whose
+`image.txt` matches `tools/oracle-image.txt`. It builds a private 0700 child link: the
+actual `sjni_exec.c`, `sjni_result.c` and `sjni_util.c` are each compiled with
+`-include exec-fault-fixture.c` and only their mode `EXEC_FIXTURE_EXEC`,
+`EXEC_FIXTURE_RESULT` or `EXEC_FIXTURE_UTIL` (macro mappings of the existing call sites;
+no source, provider, allocator, loader or JVMTI change), against the generated
+`ConnExec`/`ResultCopy` headers and a `javac --release 17 -Xlint:all -Werror -h` fixture
+header, then linked once with the companion and the actual load, broker, conn, notice
+and session sources (C11, `-Wall -Wextra -Werror`, `-fvisibility=hidden`,
+`--no-undefined`); a version map keeps the renamed bodies `exec_fixture_send_body` and
+`exec_fixture_get_body` local, so only the original JNI names, `load0` and the fixture's
+`begin0`/`end0` are exported. Ordinary `ResultCopy.exec0` is unchanged and can never
+populate an EXEC receipt (inside an interval it invalidates it). `run` writes a 0600
+one-shot lease and calls unchanged `LoaderProbe.runWithFaultAgent` with the ordinary
+shim/provider/prefix properties plus the mode, and the lease path as the only argument;
+the probe passes it to `readLease`, which unlinks it before reading and before ordinary
+`NativeLoader.ensureLoaded()`. No conninfo enters argv, properties or output. The probe
+checks `PqLibrary.prefix()` `PQ`, `libVersion()` `180006` and `path()` the admitted
+`libpq.so.5.18` (provider facts, not server provenance). A failed or uncertain compiler
+or launcher retirement keeps the workspace.
+
+On the probe's platform thread `begin(Scenario, handle, original)` binds the live
+borrowed handle and its real `PGconn`, then arms only the scenario's fault through
+`LoaderProbe.armFault("org/stuntgres/pq/ConnExec", method, operation, occurrence,
+original, "")`; `end()` disarms in the caller's `finally` and returns a detached
+`Receipt(scenario, generation, invocations, events)` of `Event(Action, Resource, token,
+detail)`; a failed arm or disarm abandons the interval (no receipt) and keeps the primary
+failure. Keep the connection reachable through `end()`; open and close it outside the
+interval. The wire is `generation, scenario, invocations`, then `action, resource,
+token, detail` per event, at most 64 events and 5 actual JNI invocations. Tokens number
+real acquisitions (SQL copy, provider result, names/meta, stage/index, packed) from 1
+across the interval; no address leaves native code. Native state is sticky invalid on a
+foreign thread or handle, an unrelated converter/provider call, a mismatched, duplicate,
+late or unowned free or clear (never forwarded), overflow or unretired exit; nothing is
+swept. `validate(receipt, scenario, previous)` requires that scenario, generation
+`previous + 1`, the scenario's invocation count and the exact ordered facts composed
+independently in Java. With `S(n,d)` = send entry, SQL acquisition of n bytes, provider
+send d on that token, completed caller free, return d; `N` = get entry, actual provider
+NULL, return 0; `R(q)` = get entry, provider result, clean guard, first accessor
+assembly, names 1/meta 28 then their frees, stage 65536/index 4 then their frees, packed
+1 and its free, constructor q, clean clear, return 1 (q = 1) or the exact declaring
+class token 2 (q = 0):
+
+| Scenario | Checked calls (fault) | Receipt |
+| --- | --- | --- |
+| `SEND_ACCEPT` | `sendQuery("SELECT 1")` | 1; `S(9,1)` |
+| `SEND_REFUSE` | `sendQuery("SELECT 2")` with SELECT 1 outstanding | 1; `S(9,0)` |
+| `SEND_ENTRY` | `sendQuery("SELECT 1")` (`sendQuery0` `EntryPending` 1) | 1; entry, pending, return -1 |
+| `SEND_REGION` | same (`GetByteArrayRegion:after` 1) | 1; entry, SQL 9, copied-pending, helper free (pending), pending, -1 |
+| `SEND_OOM` | same; the scoped SQL shim malloc fails | 1; entry, failed SQL 9 (token 0), report 1, pending, -1 |
+| `SEND_REPORT_NULL` | same plus `FindClass` 1 silent | 1; entry, failed SQL 9, report 0, -1 |
+| `TWO_ROWS` | `execAll("SELECT 11 AS a; SELECT 22 AS b")`, `getResult()` | 5; `S(31,1)`, `R(1)`, `R(1)`, `N`, `N` |
+| `EMPTY` | `execAll("")` | 3; `S(1,1)`, `R(1)`, `N` |
+| `RESULT_PENDING` | `sendQuery("SELECT 11 AS a")`, `getResult()` (`getResult0` `EntryPending` 2) | 2; `S(15,1)`, entry, result, pending guard, pending clear, pending, 2 |
+| `RESULT_TWO_NULL` | `execAll` of TWO_ROWS (`NewObject` 2 silent) | 3; `S(31,1)`, `R(1)`, `R(0)` |
+| `RESULT_REGION` | as RESULT_PENDING (`SetIntArrayRegion:after` 2) | 2; `S(15,1)`, entry, result, guard, assembly, names/meta, stage/index, index region pending, pending stage/index frees, pending clear, pending, 2 |
+| `END` | one `getResult()` on an idle connection | 1; `N` |
+
+Occurrence 2 is the acquired-result guard (occurrence 1 is the handle check) and the ends
+store (1 is metadata). Check the Java outcome separately: normal return, exact
+`CALL_FAILED` `sending the statement failed: another command is already in progress`
+(then drain the original value `1` outside the interval), the same prebuilt original by
+identity (including a `PqException` CALL_FAILED original for `SEND_REGION`), exact
+`OUT_OF_MEMORY` `out of memory in the native shim (9 bytes)`, exact residual CALL_FAILED
+`the native shim failed without an exception` for silent faults (never a one-item list),
+two TUPLES_OK rows `a` 11 and `b` 22 then null, one nonnull EMPTY_QUERY, and null. Run
+`SEND_ACCEPT`, `SEND_REFUSE`, `END`, `TWO_ROWS`, `EMPTY`, then each fault on a fresh
+connection followed by an unarmed `TWO_ROWS` on another fresh connection in the same
+child, and reject mutated copies of actual receipts (missing, duplicate or mismatched SQL
+free, swapped, missing or early clears, temporary retirement, guard or return detail,
+count, scenario, an appended third get, replayed or future generation). The parent's
+`pg_terminate_backend` refusal stays an ordinary independent test. Pre-parent
+qualification with disposable 5.4/9.5 copies is not the owner's test, runtime pass or
+acceptance.
 
 Step. Write `sjni_exec.c` as in 5.4 and `ConnExec.java` as in 9.5.
 
