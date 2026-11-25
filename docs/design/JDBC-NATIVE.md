@@ -13646,6 +13646,64 @@ Timing witnesses (in addition to the six cases):
   These checks do not replace the required-array, fault, pending-exception and
   recovery witnesses or the existing mode and JDK admissions.
 
+##### NOTIFY ownership and wait proof (JDBC-PQ-00-NOTIFY-OWNERSHIP-FIXTURE)
+
+Only this fixture prerequisite owns `src/test/java/org/stuntgres/pq/NotifyFaultFixture.java`
+and `src/test/resources/org/stuntgres/pq/notify-fault-fixture.c`. The parent's existing
+`ConnNotifyTest` supplies the public nested probe and invokes `NotifyFaultFixture.run`
+with its actual Oracle or Server class lease. The six ordinary cases use the ordinary
+shim and keep their original literals and bounds. Do not add a parent file, production
+hook, general-purpose observer, alternate provider, or loading authority.
+
+The private link force-includes the companion only for the actual `sjni_notify.c`
+against the generated JNI declarations. The renamed exact body remains local; the link
+uses the unchanged loader, broker, connection, session, notice, ResultCopy and utility
+sources and the binding's warning-as-error flags. The existing `LoaderProbe` launches
+the current JDK with `-Xcheck:jni`. The probe uses `openLease` to unlink its private,
+one-shot lease before loading through ordinary `NativeLoader`, and verifies the exact
+admitted `PQ` chain and version `180006`. A fixture receipt is not server provenance;
+Oracle is pinned PostgreSQL 18.6 and Server is actual `cmd/stuntgres`.
+
+On one platform thread, `invoke` brackets one checked `listener.notifies` call,
+with a typed expected flow, raw disposition and detached count. It restores controls
+before checking outcomes or recovering. The native entry binds the borrowed listener
+and its actual provider connection. Each real nonnull `PQnotifies` return gets a
+distinct FIFO token backed by the live address; only a matching completed real
+`PQfreemem` retires that token before native return. Reject a missing, foreign, duplicate
+or late release; never sweep a leak. A dequeue miss or a Java assertion does not prove
+retirement. Independently check the sealed trace and the checked Java list or failure;
+an invalid receipt never approves an otherwise correct result. The unarmed path goes
+straight through to the same provider and OS.
+
+Pair a nonnull empty result with exact residual CALL_FAILED for silent array, byte
+array and constructor failures. With two distinct real deliveries, both nodes retire
+on success and on conversion failure, which cannot return a partial array. Entry
+pending leaves the original batch drainable; pending constructor and store failures
+preserve the supplied object, including after a later genuine operation. Prove actual
+provider read failure separately from suppressed native reporting. Preserve the
+provider's reading diagnostic and trailing-LF trim; suppressed clean reporting gives
+the exact residual and a supplied pending throwable keeps its identity. After each
+fault, verify fresh delivery and retirement on the same healthy listener or, after
+irrecoverable read failure, a separate healthy owned listener.
+
+`awaitPoll` gates the separate owned sender on the generation's real poll call boundary
+after the empty intake and genuine descriptor lookup. Require the actual poll result,
+intake and matching release for real positive-max delivery; separately measure a
+genuine quiet timeout. The handoff does not claim when the kernel scheduled the thread.
+Use only the finite typed clock/poll inputs for controlled retries, budgets, masks and
+wait failures. Controlled delivery can require genuinely readable SQL data before
+returning a scripted mask; neither that mask nor a controlled clock is real OS
+evidence. No same-listener concurrent use or descriptor reads, writes or closes.
+
+The parent's negative-descriptor full-entry check remains a separate mandatory gate:
+successful empty intake followed by a negative descriptor must report
+`waiting for notifications failed: invalid socket descriptor` before poll, with no
+retirements. This fixture forwards `PQsocket` unchanged and admits no descriptor
+override. The earlier controlled design probe that supplied a negative descriptor is
+component evidence only. Failure of consume on an already-closed socket proves the
+reading path, not this check. Neither substitutes for the parent gate; fixture
+qualification in Oracle/Server on JDK 17 and 21 is not parent runtime acceptance.
+
 Run in oracle and server mode.
 
 #### JDBC-PQ-11-COPY
