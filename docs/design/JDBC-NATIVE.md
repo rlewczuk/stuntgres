@@ -2907,27 +2907,57 @@ Java_org_stuntgres_pq_ConnExec_getResult0(JNIEnv *env, jclass cls, jlong handle)
 
 `sjni_params_load(env, types, values, formats, p)`, used by rows 15 and 17:
 
-1. Zero `*p`; `count = length(values)`; with 0 parameters return 1 (all pointers stay
-   `NULL`, which the library accepts for `nParams` 0).
-2. Allocate `values[count]` and `lengths[count]`.
-3. First pass over `values`: `lengths[i]` = length of element `i` (0 for a null
-   element); `total` += length + 1 for each non-null element.
-4. Allocate `arena[total]`. Second pass: a null element gives `values[i] = NULL` (SQL
-   NULL); otherwise copy the element into the arena with `GetByteArrayRegion`, write a
-   zero byte after it, point `values[i]` at it. Local references are deleted in the
-   loop, so 65535 parameters do not overflow the local frame.
-5. When `types` is not null: allocate and copy `count` OIDs. When `formats` is not
-   null: allocate and copy `count` formats.
-6. Any failure returns 0 with or without pending exception; the caller always calls
-   `sjni_params_free`, which frees whatever was allocated. Check NULL element retrieval
-   for pending exception before interpreting SQL NULL; check each void byte/int region
-   copy before any subsequent JNI/library call. Zero p before even pending-entry failure.
+1. Zero `*p` before checking for a pending exception. Get `count = length(values)`;
+   with 0 parameters return 1 (all pointers stay `NULL`, which the library accepts
+   for `nParams` 0).
+2. Allocate `values[count]` and `lengths[count]`. Before allocating any vector,
+   require its `count * sizeof(element)` to fit in `size_t`.
+3. First pass: acquire each slot once. A NULL retrieval must pass the pending
+   exception check before staging `-1` in `lengths[i]` for SQL NULL. Otherwise
+   measure the acquired array, delete its local reference, and stage its length.
+   `total` is the sum of `length + 1` for staged nonnull slots; require
+   `length < SIZE_MAX - total` before each addition, including the terminator.
+4. Allocate the arena with logical capacity `total`, even if the allocator
+   reserves a courtesy byte when `total` is zero. In the second pass, `used`
+   starts at zero and counts the bytes consumed by matching slots. After
+   checking for a pending exception, a NULL retrieval must match staged `-1`;
+   publish a NULL pointer and length zero without consuming any bytes. For a
+   nonnull slot, require a nonnegative staged length equal to the length of the
+   same local that will be copied. Require `used <= total` before subtracting,
+   then `length < total - used` before forming the destination. This bounds
+   both the payload and its terminator and leaves the next cursor at most
+   `total`. A successful second pass consumes exactly `total` bytes; it never
+   forms a destination at the end of the arena.
+5. Copy positive lengths once with `GetByteArrayRegion`. Delete the local
+   reference before the pending check, even on a region fault; keep the check
+   for empty arrays too. Only if clean, write the terminator at `used + length`,
+   publish the slice pointer, and advance `used` by `length + 1`. The stored
+   length excludes that byte, and an empty array publishes a nonnull pointer.
+   Each pass holds at most one element local. These checks rely on the immutable
+   length of an acquired array, not on a stable outer array or a snapshot of
+   byte contents.
+6. When supplied, allocate and copy `count` OIDs, then `count` formats; check
+   for a pending exception immediately after each region copy. Absent vectors
+   stay `NULL`.
+7. Unrepresentable sizes attempt `TOO_LARGE`; a shape or capacity disagreement
+   retires any acquired element local and attempts `CALL_FAILED`. Allocation
+   refusal retains the allocator's own reporting. All failures return 0 even
+   if reporting leaves no exception pending. The caller frees all acquired
+   inputs and never dispatches with partial vectors; pending exceptions are
+   preserved, and clean native NULL is handled by `checkedRequired` (§9.5).
 
-`execParams0(handle, sql, types, values, formats)`: copy `sql`; load the parameters;
-`res = execParams(conn, sql, count, types, values, lengths, formats, 0)`; free; return
-`sjni_result_to_java`. The lengths are always passed: the library ignores them for
-text-format values and needs them for binary ones. Results are always requested in text
-format (plan B6).
+`execParams0(handle, sql, types, values, formats)` borrows the connection, copies
+`sql` once, and loads the parameters. On load failure it frees the partial params
+and then the SQL copy, and returns NULL without dispatch or conversion. On
+success it calls `execParams(conn, sql, count, types, values, lengths, formats, 0)`
+once, frees params and then SQL, and hands the result to `sjni_result_to_java`,
+which consumes and clears each nonnull result even if conversion fails. The
+lengths are always passed: the library ignores them for text-format values and
+needs them for binary ones. Results are always requested in text format (plan B6).
+Row 17 uses the same load gate before dispatch.
+
+In both cases, `sjni_params_free` retires any allocated `types`, `values`,
+`lengths`, `formats`, and `arena`, in that order, and zeroes the struct.
 
 Why formats exist at this level **(measured, experiment 7)**: through pgjdbc a
 `setString` value with a NUL character gives the server error SQLSTATE `22021`,
@@ -2961,6 +2991,9 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 	p->count = count;
 	if (count == 0)
 		return 1;
+	if ((size_t) count > SIZE_MAX / sizeof *p->values ||
+		(size_t) count > SIZE_MAX / sizeof *p->lengths)
+		goto too_large;
 	p->values = sjni_alloc(env, (size_t) count * sizeof *p->values);
 	if (p->values == NULL)
 		return 0;
@@ -2970,16 +3003,21 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 	for (int i = 0; i < count; i++)
 	{
 		jbyteArray	item = (jbyteArray) (*env)->GetObjectArrayElement(env, values, i);
+		jsize		length;
 
-		if (item == NULL && (*env)->ExceptionCheck(env))
-			return 0;
-		p->lengths[i] = 0;
-		if (item != NULL)
+		if (item == NULL)
 		{
-			p->lengths[i] = (*env)->GetArrayLength(env, item);
-			total += (size_t) p->lengths[i] + 1;
-			(*env)->DeleteLocalRef(env, item);
+			if ((*env)->ExceptionCheck(env))
+				return 0;
+			p->lengths[i] = -1;
+			continue;
 		}
+		length = (*env)->GetArrayLength(env, item);
+		(*env)->DeleteLocalRef(env, item);
+		p->lengths[i] = length;
+		if ((size_t) length >= SIZE_MAX - total)
+			goto too_large;
+		total += (size_t) length + 1;
 	}
 	p->arena = sjni_alloc(env, total);
 	if (p->arena == NULL)
@@ -2987,25 +3025,40 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 	for (int i = 0; i < count; i++)
 	{
 		jbyteArray	item = (jbyteArray) (*env)->GetObjectArrayElement(env, values, i);
+		jsize		length;
+		char	   *dest;
 
 		if (item == NULL)
 		{
 			if ((*env)->ExceptionCheck(env))
 				return 0;
+			if (p->lengths[i] != -1)
+				goto shape_mismatch;
 			p->values[i] = NULL;
+			p->lengths[i] = 0;
 			continue;
 		}
-		if (p->lengths[i] > 0)
-			(*env)->GetByteArrayRegion(env, item, 0, p->lengths[i], (jbyte *) p->arena + used);
+		length = (*env)->GetArrayLength(env, item);
+		if (p->lengths[i] < 0 || p->lengths[i] != length ||
+			used > total || (size_t) length >= total - used)
+		{
+			(*env)->DeleteLocalRef(env, item);
+			goto shape_mismatch;
+		}
+		dest = p->arena + used;
+		if (length > 0)
+			(*env)->GetByteArrayRegion(env, item, 0, length, (jbyte *) dest);
 		(*env)->DeleteLocalRef(env, item);
 		if ((*env)->ExceptionCheck(env))
 			return 0;
-		p->arena[used + (size_t) p->lengths[i]] = '\0';
-		p->values[i] = p->arena + used;
-		used += (size_t) p->lengths[i] + 1;
+		dest[length] = '\0';
+		p->values[i] = dest;
+		used += (size_t) length + 1;
 	}
 	if (types != NULL)
 	{
+		if ((size_t) count > SIZE_MAX / sizeof *p->types)
+			goto too_large;
 		p->types = sjni_alloc(env, (size_t) count * sizeof *p->types);
 		if (p->types == NULL)
 			return 0;
@@ -3015,6 +3068,8 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 	}
 	if (formats != NULL)
 	{
+		if ((size_t) count > SIZE_MAX / sizeof *p->formats)
+			goto too_large;
 		p->formats = sjni_alloc(env, (size_t) count * sizeof *p->formats);
 		if (p->formats == NULL)
 			return 0;
@@ -3023,6 +3078,15 @@ sjni_params_load(JNIEnv *env, jintArray types, jobjectArray values, jintArray fo
 			return 0;
 	}
 	return 1;
+
+too_large:
+	sjni_throw(env, SJNI_KIND_TOO_LARGE, "the parameter arrays are too large");
+	return 0;
+
+shape_mismatch:
+	sjni_throw(env, SJNI_KIND_CALL_FAILED,
+			   "parameter shape or arena capacity disagrees with measurement");
+	return 0;
 }
 
 void
