@@ -10627,9 +10627,9 @@ named test source, calls LoaderProbe.runWithFaultAgent with that class and actua
 database properties, uses ordinary NativeLoader/real-library setup, arms around the
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
-supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY, EXEC and
-CANCEL also use their own admitted private child companions and typed controls (see their
-respective ownership proof subsections below).
+supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY, EXEC,
+CANCEL and EXT also use their own admitted private child companions and typed controls
+(see their respective ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
 does not authorize production fake database calls, fault switches, global/TLS error
@@ -14097,6 +14097,50 @@ Tests to write first (`PqExtTest`, `@DatabaseTest`):
 
 Acceptance commands: `MODE=native TEST=PqExtTest` passes; `MODE=oracle TEST=PqExtTest`
 and `MODE=server TEST=PqExtTest` pass with the native-only cases skipped.
+
+##### EXT ownership proof (JDBC-PQ-00-EXT-OWNERSHIP-FIXTURE)
+
+`ExtFaultFixture.java` and `ext-fault-fixture.c` are the private EXT companion,
+not the EXT implementation. Build the original `sjni_ext.c` and `sjni_util.c`
+as separate objects with the companion's source-local controls; include only
+the ordinary same-link loader and support needed by the probe. The child uses
+`LoaderProbe.runWithFaultAgent`, `NativeLoader` and the actual absolute worktree
+libspq admitted as `SPQ` by Native Harness. No provider or production hook is
+replaced. Only the child consumes the private one-shot lease; close its last
+connection and drop its own cluster before exit.
+
+Each receipt is for one JNI entry on the current platform thread and a borrowed
+live connection. Pair the actual provider result with the raw shim exit, not
+just the exception caught by Java. A real dump refusal has null/zero outputs
+and no conversion or retirement. A success, including a pristine zero-length
+dump, has a live buffer and exactly one completed `SPQfreemem` on that pointer.
+Check completion after empty/nonempty materialization, silent `NewByteArray`,
+and the genuine `SetByteArrayRegion:after` fault. On the last path the actual
+JNI array local is created, written and deleted before the provider buffer is
+freed. The shim failure token is the exact incoming declaring-class reference,
+not the provider's null. Preserve the original busy diagnostic separately.
+
+On restore, capture all real copy bytes under a fixed bound, including embedded
+zero and high bytes. Check the delivered length, matching acquired pointer and
+one completed caller free after genuine provider `1` and `0`, separately from
+the real refusal diagnostic. A completed `GetByteArrayRegion:after` fault frees
+that same copy in the helper and never calls `SPQXrestore`; the selected allocation
+denial and separately silent reporter lookup also never dispatch or free an
+unacquired copy. Restore's empty input still owns a one-byte terminator allocation
+and passes length zero. Reset success/refusal and pending entry distinguish
+native `1`, `0` and `-1`. Check pending throwable identity, including a prebuilt
+`CALL_FAILED`, exact residual fallback, and an independent healthy operation
+after every fault. Use `ExceptionOccurred` only to observe pending without
+triggering the agent's entry check; immediately delete its temporary local.
+Receipts contain symbolic identities, not addresses. Validate the complete
+ordered receipt and reject mutations; no cleanup sweep can turn a leak into proof.
+
+Qualify the companion separately with the exact 5.8/9.7 templates in an owned
+disposable native-mode binding on JDK 17 and 21. Record actual retirement and
+non-dispatch, raw outcomes and independent state/error assertions, and
+`-Xcheck:jni` output without suppressing the Go-runtime signal diagnostics
+(section 2.1). This evidence does not implement or accept the parent's three
+files or replace any of its four native cases or Oracle/Server skip checks.
 
 
 ## 12. Experiments behind this design
