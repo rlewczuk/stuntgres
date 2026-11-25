@@ -6,15 +6,26 @@ import java.util.Properties;
 
 /** Parses stuntgres JDBC URLs without resolving hosts or consulting external configuration. */
 public final class DriverUrl {
-    /** The exact, case-sensitive URL prefix owned by this driver. */
+    /** The canonical, case-sensitive URL prefix. */
     public static final String PREFIX = "jdbc:stuntgres:";
+
+    private static final String POSTGRESQL_PREFIX = "jdbc:postgresql:";
 
     private DriverUrl() {
     }
 
-    /** Returns whether the URL has this driver's prefix, independently of its grammar. */
+    /** Returns whether the URL starts with a currently owned prefix, regardless of grammar. */
     public static boolean hasPrefix(String url) {
-        return url.startsWith(PREFIX);
+        return prefixLength(url) != 0;
+    }
+
+    private static int prefixLength(String url) {
+        if (url.startsWith(PREFIX)) {
+            return PREFIX.length();
+        }
+        return url.startsWith(POSTGRESQL_PREFIX)
+                && Boolean.getBoolean("stuntgres.jdbc.acceptPostgresqlUrls")
+                ? POSTGRESQL_PREFIX.length() : 0;
     }
 
     /**
@@ -24,11 +35,12 @@ public final class DriverUrl {
      * @throws NullPointerException when url is null
      */
     public static Properties parse(String url, Properties defaults) {
-        if (!hasPrefix(url) || !validPercents(url)) {
+        int prefixLength = prefixLength(url);
+        if (prefixLength == 0 || !validPercents(url, prefixLength)) {
             return null;
         }
         int question = url.indexOf('?');
-        String location = url.substring(PREFIX.length(), question < 0 ? url.length() : question);
+        String location = url.substring(prefixLength, question < 0 ? url.length() : question);
         Properties result = new Properties(defaults);
         try {
             if (!location.startsWith("//") || location.equals("//") || location.equals("///")) {
@@ -163,8 +175,8 @@ public final class DriverUrl {
         return URLDecoder.decode(text, StandardCharsets.UTF_8);
     }
 
-    private static boolean validPercents(String url) {
-        for (int i = PREFIX.length(); i < url.length(); i++) {
+    private static boolean validPercents(String url, int prefixLength) {
+        for (int i = prefixLength; i < url.length(); i++) {
             if (url.charAt(i) == '%') {
                 if (i + 2 >= url.length() || !hex(url.charAt(i + 1)) || !hex(url.charAt(i + 2))) {
                     return false;
