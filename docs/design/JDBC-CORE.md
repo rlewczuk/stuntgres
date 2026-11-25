@@ -879,6 +879,7 @@ section whose part writes the `new PSQLException(text, PSQLState.X)` itself.
 | parameter index | `22023` | `The parameter index is out of range: {0}, number of parameters: {1}.` | `Errors.parameterIndex` |
 | invalid argument of a setter such as `setMaxRows(-1)`, `setFetchSize(-1)`, `setQueryTimeout(-1)`, a bad fetch direction, holdability, generated-keys constant, `isValid(-1)`, `setNetworkTimeout(-1)` | `22023` | `Invalid value for {0}: {1}.` | `Errors.invalidValue` |
 | unwrap to a foreign interface | none, `SQLException` | `Cannot unwrap to {0}` | `Errors.cannotUnwrap` |
+| non-String value in `Driver.connect` properties | `99999` | `Connection property values must be strings.` | 3.5 |
 | NUL in statement text | `08P01` | `The statement text contains a NUL character.` | 7.2 |
 | COPY through a statement | `0A000` | `COPY commands are only supported using the CopyManager API.` | 7.2 |
 | `executeQuery` without a result set | `02000` | `No results were returned by the query.` | 7.3 |
