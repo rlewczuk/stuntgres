@@ -7205,12 +7205,36 @@ final class HandleRelease {
 
 | Member | Behavior | Raises |
 |---|---|---|
-| `public static PqCancel of(ConnBase connection)` | checkedHandle rejects zero from `getCancel0(connection.handle())` before constructing a wrapper; fence on the connection. A call on the connection like any other: not while another thread uses it. | CLOSED, CALL_FAILED |
-| `public synchronized void cancel()` | Handle 0 → CLOSED `the cancel handle is closed`; observe PqCancel.class from `cancel0` before interpreting null success; a non-null error payload → CALL_FAILED `the cancel request failed: <text>`. May be called from any thread at any time, also after the connection was closed. | CLOSED, CALL_FAILED |
-| `public synchronized void close()` | Runs the release action. | |
+| `public static PqCancel of(ConnBase connection)` | Borrows the connection only for acquisition, with a fence in `finally`. The caller excludes concurrent use or close of that connection. Preallocates empty release state; rejects zero and installs the checked handle before wrapper allocation or registration. If either completes abruptly, retires through the same state and rethrows the caught failure unchanged. | CLOSED, CALL_FAILED |
+| `public synchronized void cancel()` | Handle 0 → CLOSED `the cancel handle is closed`; observe `PqCancel.class` from `cancel0` before the cast or null-success check; a non-null error payload → CALL_FAILED `the cancel request failed: <text>`. Fences the cancel object in `finally`. May be called from any thread, including while the connection is in use or after it was closed. | CLOSED, CALL_FAILED |
+| `public synchronized void close()` | Runs the registered release action; repeated close does not free again. | |
+
+`of()` allocates a `State` and its zeroed `AtomicLong` before borrowing the connection
+handle. It captures the native result in a guarded primitive local, fences the
+connection, then passes the result through `checkedHandle` before storing it. A zero
+result cannot publish a wrapper or be freed. The next statement clears the local,
+before allocation of the wrapper or registration can expose the state.
+
+`State.retire` is the only path to `freeCancel0`. If failure leaves a nonzero local,
+the state has not been shared and retirement uses that local. Otherwise retirement
+atomically swaps the state handle to zero and frees only a nonzero value. This
+arbitrates rollback with any Cleaner action if registration took effect before
+throwing, even if no release runnable was returned. On success, explicit close and
+later cleaning use that same state, which retains neither the wrapper nor the
+connection.
+
+This covers synchronous failures once Java captures the native result and can run
+the cleanup route; it does not guarantee cleanup for a result lost before assignment,
+arbitrary fatal or asynchronous VM failure, or failure to enter native cleanup.
+Rollback rethrows the caught object unchanged even if retirement itself fails,
+without retrying or claiming the free completed. Normal Java `finally` precedence
+still applies if the borrowed-connection fence also throws.
 
 `cancel()` and `close()` synchronize on the cancel object, never on the connection, so a
-cancel cannot be delayed by the call it is meant to interrupt.
+cancel cannot be delayed by the call it is meant to interrupt. The monitor excludes
+explicit close during `cancel()` but does not protect against Cleaner release. The
+receiver fence in `finally` keeps the cancel object reachable through the handle
+check, native call and result processing on both normal and exceptional paths.
 
 ```java
 package org.stuntgres.pq;
@@ -7224,15 +7248,16 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class PqCancel implements AutoCloseable {
     private static final class State implements Runnable {
-        private final AtomicLong handle;
-
-        State(long handle) {
-            this.handle = new AtomicLong(handle);
-        }
+        private final AtomicLong handle = new AtomicLong();
 
         @Override
         public void run() {
-            long h = handle.getAndSet(0);
+            retire(0);
+        }
+
+        private void retire(long uninstalled) {
+            // A nonzero local can reach here only before the state is shared.
+            long h = uninstalled != 0 ? uninstalled : handle.getAndSet(0);
             if (h != 0) {
                 freeCancel0(h);
             }
@@ -7242,8 +7267,8 @@ public final class PqCancel implements AutoCloseable {
     private final State state;
     private final Runnable release;
 
-    private PqCancel(long handle) {
-        this.state = new State(handle);
+    private PqCancel(State state) {
+        this.state = state;
         this.release = HandleRelease.register(this, state);
     }
 
@@ -7256,10 +7281,24 @@ public final class PqCancel implements AutoCloseable {
      * @throws PqException kind CLOSED or CALL_FAILED
      */
     public static PqCancel of(ConnBase connection) throws PqException {
+        State state = new State();
+        long uninstalled = 0;
         try {
-            return new PqCancel(PqLibrary.checkedHandle(getCancel0(connection.handle())));
-        } finally {
-            Reference.reachabilityFence(connection);
+            try {
+                uninstalled = getCancel0(connection.handle());
+            } finally {
+                Reference.reachabilityFence(connection);
+            }
+            state.handle.set(PqLibrary.checkedHandle(uninstalled));
+            uninstalled = 0;
+            return new PqCancel(state);
+        } catch (Throwable failure) {
+            try {
+                state.retire(uninstalled);
+            } catch (Throwable ignored) {
+                // An unexpected cleanup failure must not replace the initiating failure.
+            }
+            throw failure;
         }
     }
 
@@ -7271,14 +7310,18 @@ public final class PqCancel implements AutoCloseable {
      *         request could not be sent
      */
     public synchronized void cancel() throws PqException {
-        long h = state.handle.get();
-        if (h == 0) {
-            throw new PqException(PqException.CLOSED, "the cancel handle is closed");
-        }
-        byte[] error = (byte[]) PqLibrary.checkedNullable(cancel0(h), PqCancel.class);
-        if (error != null) {
-            throw new PqException(PqException.CALL_FAILED, "the cancel request failed: "
-                + PqText.trimNewlines(PqText.decode(error, 0, error.length)));
+        try {
+            long h = state.handle.get();
+            if (h == 0) {
+                throw new PqException(PqException.CLOSED, "the cancel handle is closed");
+            }
+            byte[] error = (byte[]) PqLibrary.checkedNullable(cancel0(h), PqCancel.class);
+            if (error != null) {
+                throw new PqException(PqException.CALL_FAILED, "the cancel request failed: "
+                    + PqText.trimNewlines(PqText.decode(error, 0, error.length)));
+            }
+        } finally {
+            Reference.reachabilityFence(this);
         }
     }
 
@@ -13514,7 +13557,7 @@ Run in oracle and server mode.
 
 Files: `src/main/c/sjni_cancel.c`, `src/main/java/org/stuntgres/pq/PqCancel.java`,
 `src/test/java/org/stuntgres/pq/PqCancelTest.java`. Design sections: 5.1 rows 21 to 23,
-7.3, 9.6 (`PqCancel`).
+7.3, 9.6 (`PqCancel`) as corrected by `JDBC-PQ-00-CANCEL-LIFETIME-CONTRACT`.
 
 Failure-contract step: guard zero acquisition before new PqCancel; observe
 PqCancel.class before null success or library error decoding, preserving original
