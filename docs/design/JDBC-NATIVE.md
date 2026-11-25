@@ -10628,8 +10628,8 @@ database properties, uses ordinary NativeLoader/real-library setup, arms around 
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
 supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY, EXEC,
-CANCEL and EXT also use their own admitted private child companions and typed controls
-(see their respective ownership proof subsections below).
+CANCEL, EXT and COPY also use their own admitted private child companions and typed
+controls (see their respective ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
 does not authorize production fake database calls, fault switches, global/TLS error
@@ -13820,6 +13820,41 @@ int4, y text)`):
 - `closedConnection`: the three methods after `close()` throw kind 5.
 
 Run in oracle and server mode.
+
+##### COPY ownership proof (JDBC-PQ-00-COPY-OWNERSHIP-FIXTURE)
+
+After the fixture is published, `ConnCopyTest` launches its nested probe with
+`CopyFaultFixture.run(Probe.class, db.conninfo())` on its class lease. The probe
+opens and unlinks the one-shot lease via `readLease` and uses ordinary
+`NativeLoader` with pinned libpq 18.6 (`PQ`, `180006`). The COPY-only private
+companion (`src/test/java/org/stuntgres/pq/CopyFaultFixture.java` and
+`src/test/resources/org/stuntgres/pq/copy-fault-fixture.c`) is force-included
+into private builds of the actual `sjni_copy.c` and live `sjni_util.c`,
+observing their call sites without changing those sources or the existing
+`LoaderProbe` fault agent. Matched calls reach the real provider unchanged; a
+mismatched call is not forwarded and invalidates the interval. Run this proof in
+Oracle and Server on both JDK 17 and 21 with clean `-Xcheck:jni`.
+
+On one platform thread with a live borrowed handle, bracket each single actual
+call with `begin` and `end`, retiring the interval in `finally` without replacing
+an original failure. Validate the bounded detached receipt against the expected
+operation, fault, phase, and next generation. Match the actual input allocation
+through the region read to the completed helper or owner free, before return.
+Distinguish real input refusals (-1) from shim failures (-2), post-read pending
+identity, and actual native OOM reporting or silent lookup failure. Check that
+null completion owns no buffer and an open zero-length slice never enters JNI.
+
+For real COPY OUT, match the actual positive blocking provider row and length
+through conversion to exactly one completed provider `freemem` before return,
+including silent row-array allocation failure and pending after the real store.
+Require separate genuine EOF and idle refusal receipts with no owned row, and
+observe the actual reporter operation and `ConnCopy.class` marker on refusal,
+including silent lookup failure. Assert the exact residual CALL_FAILED or
+original throwable, terminal results, and independent healthy recovery alongside
+the receipts. Reject wrong, missing, duplicated, late, or stale detached
+receipts without simulating provider results. Qualification with the frozen
+templates in a disposable binding admits only this test support; it does not
+replace or pass any of the parent's seven permanent cases.
 
 #### JDBC-PQ-12-ESCAPE
 
