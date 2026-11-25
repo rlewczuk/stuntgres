@@ -10628,8 +10628,8 @@ database properties, uses ordinary NativeLoader/real-library setup, arms around 
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
 supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY, EXEC,
-CANCEL, EXT and COPY also use their own admitted private child companions and typed
-controls (see their respective ownership proof subsections below).
+CANCEL, EXT, COPY and PARAMS also use their own admitted private child companions and
+typed controls (see their respective ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
 does not authorize production fake database calls, fault switches, global/TLS error
@@ -13422,6 +13422,57 @@ return, never call library after input-copy failure. Required execParams result 
 checked. Add ConnParamsTest element/region faults, no-library-call and partial-cleanup
 ownership plus recovery; retain all twelve original typed/untyped/binary/NULL/empty/
 validation/large/many/server-error cases and exact messages.
+
+##### PARAMS ownership proof (JDBC-PQ-00-PARAMS-OWNERSHIP-FIXTURE)
+
+Add one Oracle/Server case to `ConnParamsTest` without moving its twelve ordinary
+cases to the fixture. Its nested public static `Probe.main` calls
+`ParamsFaultFixture.probe(args, PqConnection::execParams)`; the case calls
+`ParamsFaultFixture.verify(ParamsFaultFixture.run(Probe.class, db.conninfo()))` on
+the actual class lease. The bridge lets the fixture compile before the owner lands,
+but the checked owner API, not a direct JNI call, supplies the measured invocation.
+
+Only `src/test/java/org/stuntgres/pq/ParamsFaultFixture.java` and
+`src/test/resources/org/stuntgres/pq/params-fault-fixture.c` implement the private
+proof. Compile §5.5's exact `sjni_params.c`, shipped `sjni_util.c` and
+`sjni_result.c` as separate C11 objects with warnings as errors and only the matching
+fixture observation for each object. Use the generated JNI declarations; localize
+the renamed owner body and keep the original JNI entry and result domain. Link
+the unchanged loader and required connection support. Neither the shipping shim
+nor its provider table changes. The actual loader and unchanged `LoaderProbe`
+run the child on the current JDK under `-Xcheck:jni`; admit only the absolute pinned
+libpq 18.6 dependency-first chain and Oracle/Server modes. Pass a private one-shot
+lease path, unlink before reading the lease and loading the shim, and admit no
+proof on uncertain process or workspace retirement.
+
+Each interval borrows one live handle on the probe platform thread and admits one
+`execParams0` call. Independent native receipts track actual SQL, values, lengths,
+arena, OID and format acquisitions, copies and completed matching frees using
+symbolic identities. On dispatch they check the same `PGconn`, the actual argument
+arrays (including NULL, nonnull empty, lengths, OIDs and formats) and text result
+format. A genuine acquired result is passed to the original converter only after
+all input frees, and must match one completed provider clear. Genuine provider NULL,
+converter NULL and nonnull results are distinct; no receipt contains native addresses.
+
+Use mixed text and binary parameters, inferred and explicit OIDs, SQL NULL and
+nonnull empty, plus genuine empty-query and SQL-error results. An observed bad
+connection gives the exact `CALL_FAILED` `the command failed: no connection to the
+server`. Inject pending at the first- and second-pass element reads, after the binary
+parameter copy, after each int-region copy, and at the acquired-result guard. Keep
+the original throwable by identity. Input failures do not enter the provider or
+publish a result. Fail the scoped format allocation after the prior inputs are owned;
+check exact `OUT_OF_MEMORY` `out of memory in the native shim (16 bytes)` and its
+silent-reporting counterpart. The latter and the silent result constructor give exact
+`CALL_FAILED` `the native shim failed without an exception`; only the constructor
+path has an acquired result and a matching clear.
+
+Detach and validate the bounded ordered receipt against each scenario and generation;
+reject altered receipts, unexpected events, live-at-return resources and replay. No
+fixture cleanup may stand in for the original owner's release. Disarm in `finally`;
+after each injection require an independent successful checked call on a fresh
+connection in the same child. Pre-parent qualification may privately stage only the
+exact hash-recorded §5.5 and §9.5 payloads and one disposable selector; it does not
+establish the owning test, ordinary PARAMS acceptance or native parity.
 
 Step. Write `sjni_params.c` as in 5.5 and `ConnParams.java` as in 9.5.
 
