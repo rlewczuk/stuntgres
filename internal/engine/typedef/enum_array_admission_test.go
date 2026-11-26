@@ -28,7 +28,7 @@ func TestEnumArrayAdmission(t *testing.T) {
 			t.Fatal("enum element refused for stored array", typ.Name())
 		}
 	}
-	for _, id := range []sqltype.ID{sqltype.Macaddr, sqltype.Xid, sqltype.PgSnapshot, sqltype.Lseg, sqltype.Circle} {
+	for _, id := range []sqltype.ID{sqltype.Xid, sqltype.PgSnapshot, sqltype.Lseg, sqltype.Circle} {
 		found := false
 		for _, d := range sqltype.Builtins() {
 			if d.ID() != id {

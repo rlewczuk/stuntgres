@@ -79,7 +79,9 @@ func ResolveTypeName(
 	if in.JSONReturning && functions.JSONReturningPseudoType(d) {
 		return sqltype.Usage{}, sqlstate.New("0A000", "returning pseudo-types is not supported in SQL/JSON functions")
 	}
-	if in.DomainBase && (!d.Concrete() || sqltype.IsPseudo(d.ID())) {
+	// The builtin MACADDR companion is concrete for ordinary use, not as a domain base.
+	if in.DomainBase && (!d.Concrete() || sqltype.IsPseudo(d.ID()) ||
+		d.IsBuiltin() && d.IsArray() && d.Element().ID() == sqltype.Macaddr) {
 		return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "42804", fmt.Sprintf(`"%s" is not a valid base type for a domain`, d.Name()))
 	}
 	if in.UnknownNull && d.ID() == sqltype.Unknown && len(raw.Modifiers) == 0 {
@@ -171,10 +173,12 @@ func ResolveTypeName(
 		}
 	}
 	if len(raw.ArrayBounds) > 0 {
-		if sqltype.IsSnapshot(d.BaseType().ID()) {
+		base := d.BaseType()
+		if sqltype.IsSnapshot(base.ID()) {
 			return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
-		if d.BaseType().ID() == sqltype.Macaddr || d.BaseType().ID() == sqltype.Macaddr8 || sqltype.IsTransactionIdentifier(d.BaseType().ID()) {
+		if base.ID() == sqltype.Macaddr && (in.DomainBase || d.IsDomain() || !d.IsBuiltin()) ||
+			base.ID() == sqltype.Macaddr8 || sqltype.IsTransactionIdentifier(base.ID()) {
 			return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
 		array, ok := catalog.DefinitionArrayAt(in.Catalog, in.Definition, d)

@@ -161,31 +161,3 @@ func TestReferenceMACADDRIdentity(t *testing.T) {
 			[][]any{{true, "macaddr_ops", int64(829), true, int64(1984), int64(403)}}))
 	})
 }
-
-func TestReferenceMACADDRBoundaries(t *testing.T) {
-	macaddrScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
-		// PostgreSQL supports these types; native intentionally keeps them outside
-		// this scalar feature. Identity lookup is covered independently above.
-		if b.PG {
-			return
-		}
-		d := fixture.Diagnostic{Code: "0A000", Message: "unsupported column type", Position: "25"}
-		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.ImplicitError("CREATE TABLE excluded(v macaddr[])", d))
-		for _, tc := range []struct{ q, message, position string }{
-			{"SELECT ARRAY[MACADDR '08:00:2b:01:02:03']", "unsupported array element type", "8"},
-			{"SELECT '{}'::macaddr[]", "unsupported column type", "14"},
-		} {
-			for _, prepared := range []bool{false, true} {
-				s := fixture.ImplicitError(tc.q, fixture.Diagnostic{Code: "0A000", Message: tc.message, Position: tc.position})
-				s.SelectRows = true
-				s.Prepared = prepared
-				if prepared {
-					s.ErrorStage = "prepare"
-				} else {
-					s.ErrorStage = "execute"
-				}
-				fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, s)
-			}
-		}
-	})
-}

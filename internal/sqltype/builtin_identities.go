@@ -704,8 +704,7 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 			}
 			d.delimiter = d.element.Delimiter()
 			d.sql = d.element.SQLName() + "[]"
-			d.lookupOnly = d.element.ID() == Macaddr ||
-				d.element.ID() == Macaddr8 ||
+			d.lookupOnly = d.element.ID() == Macaddr8 ||
 				IsOperatorAlias(d.element.ID()) ||
 				IsTransactionIdentifier(d.element.BaseType().ID()) && d.element.ID() != Xid ||
 				!d.element.Concrete() ||

@@ -237,14 +237,25 @@ func TestMACADDRDescriptor(t *testing.T) {
 		t.Fatal(facts, ok)
 	}
 	array := types[1040]
-	if array == nil || array.Concrete() || array.Element() != d {
-		t.Fatal("array executable", array)
+	if !array.Concrete() || !array.IsBuiltin() || array.ID() != 1040 || array.Name() != "_macaddr" ||
+		array.SQLName() != "MACADDR[]" || array.DatabaseName() != "_MACADDR" || array.Element() != d {
+		t.Fatal("builtin array descriptor", array)
 	}
-	if equality, ordering := ComparisonCapabilities(array); equality || ordering {
-		t.Fatal("array provider", equality, ordering)
+	fresh := testTypes()
+	freshScalar, freshArray := fresh[Macaddr], fresh[1040]
+	if !freshScalar.Concrete() || !freshArray.Concrete() || !freshArray.IsBuiltin() ||
+		freshScalar == d || freshArray == array || freshScalar.AssociatedArray() != freshArray.ID() || freshArray.Element() != freshScalar {
+		t.Fatal("builtin array descriptor did not own its fresh generation", freshArray)
 	}
-	if _, err := array.Input(context.Background(), "{}", -1); err == nil {
-		t.Fatal("array codec")
+	if equality, ordering := ComparisonCapabilities(array); !equality || !ordering {
+		t.Fatal("array did not inherit scalar comparison capabilities", equality, ordering)
+	}
+	value, err := array.Input(t.Context(), "{0800.2b01.0203,NULL}", -1)
+	if err != nil || value.Type() != array || value.ArrayElement(0).Type() != d || !value.ArrayElement(1).IsNull() {
+		t.Fatal("array input", value, err)
+	}
+	if text, err := array.Output(t.Context(), value); err != nil || text != "{08:00:2b:01:02:03,NULL}" {
+		t.Fatal("array output", text, err)
 	}
 	for _, err := range []error{d.CheckBinaryInput(), d.CheckBinaryOutput()} {
 		var diagnostic *sqlstate.Error
@@ -261,12 +272,16 @@ func TestMACADDRArrayBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name    string
-		element *Descriptor
-		id      ID
-	}{{"scalar", d, 1040}, {"domain", domain, 60002}} {
+		name, arrayName string
+		element         *Descriptor
+		id              ID
+	}{
+		{"builtin identity", "_macaddr", d, 1040},
+		{"alternate identity", "_mac_boundary", d, 60002},
+		{"domain", "_mac_domain", domain, 60003},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if array, err := Array(tc.id, "_mac_boundary", tc.element); err == nil || array != nil {
+			if array, err := Array(tc.id, tc.arrayName, tc.element); err == nil || array != nil {
 				t.Fatal("MACADDR element acquired executable array authority", array, err)
 			}
 		})
