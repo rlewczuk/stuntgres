@@ -1392,9 +1392,14 @@ is a result set.
 
 `jdbc/StmtExecute.java` (STMT-01C). All run `runText(sql, new String[0])` first.
 
-- `executeQuery(sql)`: more than one result raises `0100E`; a first result that is no
-  result set (or no result at all) raises `02000` (4.4); else the result set
-  (`resultSet(0)`, 7.4).
+- `executeQuery(sql)`: after `runText` succeeds, classify the actual returned results
+  (§7.2), not the SQL text. If there is no result or the first result is an update
+  count, throw a checked `PSQLException` with SQLSTATE `02000` (`No results were
+  returned by the query.`, §4.4), even if a later result is a result set. If the first
+  result is a result set and any result follows it, throw a checked `PSQLException`
+  with SQLSTATE `0100E` (`Multiple ResultSets were returned by the query.`, §4.4).
+  If the first result is a result set and nothing follows it, return `resultSet(0)`
+  (§7.4).
 - `executeLargeUpdate(sql)`: any result set among the results raises `0100E`; returns the
   count of the first result, or 0 when there is none.
 - `executeUpdate(sql)`: the same, as an int; a count above `Integer.MAX_VALUE` gives
