@@ -340,10 +340,13 @@ without the `JDBC-` prefix. Kinds:
   `java.sql.DatabaseMetaData` and compares with a literal; the literal is established in
   reference mode (R11) and the same test then passes in oracle and server mode. The
   values marked (map) or (observed) below are the starting expectations.
-- A method with `int` arguments (`supportsResultSetType`, `supportsResultSetConcurrency`,
-  `supportsResultSetHoldability`, `supportsTransactionIsolationLevel`, `supportsConvert(int,
-  int)`, the nine visibility and detection methods) is tested with every constant JDBC
-  defines for the argument and with one undefined value (`-1`).
+- A method with `int` arguments other than `supportsConvert(int, int)`
+  (`supportsResultSetType`, `supportsResultSetConcurrency`, `supportsResultSetHoldability`,
+  `supportsTransactionIsolationLevel`, the nine visibility and detection methods) is tested
+  with every constant JDBC defines for the argument and with one undefined value (`-1`).
+  For `supportsConvert(int, int)`, test every JDBC type constant in each argument position.
+  Retain `(-1, -1)` as the defined `Types.LONGVARCHAR` pair and explicitly test the separate
+  undefined pair `(Integer.MIN_VALUE, Integer.MIN_VALUE)`, expected to return `false`.
 - No constant method reaches the server; it works on a closed connection as far as pgjdbc's
   does (the implementer checks one constant and one computed method on a closed
   connection in reference mode and follows pgjdbc).
