@@ -137,6 +137,7 @@ var castImplementedTypes = func() []castImplementedType {
 		{"regconfig", 3735}, {"regdictionary", 3770},
 		{"tid", 1010},
 		{"int2vector", 1006}, {"oidvector", 1013},
+		{"bit", 1561}, {"varbit", 1563},
 	} {
 		var e castImplementedType
 		for _, v := range types {

@@ -32,22 +32,55 @@ func bitDiagnostic(t *testing.T, err error, code, message string) {
 	}
 }
 
+func TestBitstringArrayCompanions(t *testing.T) {
+	types, fresh := testTypes(), testTypes()
+	for _, tc := range []struct {
+		scalar, array ID
+		name, dbName  string
+		typmod        int32
+		input         string
+		nullIndex     int
+	}{
+		{Bit, 1561, "_bit", "_BIT", 1, "{0,NULL,1}", 1},
+		{Bit, 1561, "_bit", "_BIT", 8, "{00000001,NULL,11110000}", 1},
+		{VarBit, 1563, "_varbit", "_VARBIT", -1, "{1,00010,NULL}", 2},
+	} {
+		scalar, array := types[tc.scalar], types[tc.array]
+		if !array.Concrete() || !array.IsArray() || array.IsDomain() ||
+			array.ID() != tc.array || array.Name() != tc.name || array.DatabaseName() != tc.dbName ||
+			array.Element() != scalar || scalar.AssociatedArray() != tc.array ||
+			fresh[tc.array] == array || fresh[tc.scalar] == scalar || fresh[tc.array].Element() != fresh[tc.scalar] {
+			t.Fatalf("%s: wrong canonical companion or generation", tc.name)
+		}
+		if d, err := Array(tc.array, tc.name, scalar); err != nil || d.Element() != scalar {
+			t.Fatalf("%s: could not construct an array of the canonical scalar: %v", tc.name, err)
+		}
+		empty, err := ArrayValue(array, nil, nil)
+		if err != nil || empty.IsNull() {
+			t.Fatalf("%s: could not construct a non-NULL empty array: %v", tc.name, err)
+		}
+		if text, err := array.Output(t.Context(), empty); err != nil || text != "{}" {
+			t.Fatalf("%s: empty output = %q, %v", tc.name, text, err)
+		}
+		value, err := array.Input(t.Context(), tc.input, tc.typmod)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text, err := array.Output(t.Context(), value); err != nil || text != tc.input {
+			t.Fatalf("%s(%d): output = %q, %v; want %q", tc.name, tc.typmod, text, err, tc.input)
+		}
+		if element := value.ArrayElement(tc.nullIndex); value.IsNull() || !element.IsNull() || element.Type() != scalar {
+			t.Fatalf("%s(%d): wrong NULL element ownership", tc.name, tc.typmod)
+		}
+	}
+}
+
 func TestBitstringCodecAndOwnership(t *testing.T) {
 	ctx := context.Background()
 	bit, varying := bitDescriptors()
 	for _, d := range []*Descriptor{bit, varying} {
 		if d == nil || d.Usage().Collation != (CollationRef{}) || d.Usage().Typmod != -1 || IsCharacter(d.ID()) {
 			t.Fatal(d)
-		}
-		if _, err := Array(d.ID()+1, "_"+d.Name(), d); err == nil {
-			t.Fatal("bit array descriptor admitted")
-		}
-		array := testTypes()[d.AssociatedArray()]
-		if _, err := ArrayValue(array, nil, nil); err == nil {
-			t.Fatal("lookup-only bit array admitted an empty value")
-		}
-		if _, err := array.Input(ctx, "{}", -1); err == nil {
-			t.Fatal("lookup-only bit array admitted textual input")
 		}
 		for _, tc := range []struct{ in, want string }{{"", ""}, {"B", ""}, {"X", ""}, {"0001", "0001"}, {"b1000", "1000"}, {"x0f", "00001111"}, {"XA", "1010"}, {"x0fA", "000011111010"}} {
 			v, err := d.Input(ctx, tc.in, -1)
