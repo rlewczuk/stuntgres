@@ -127,8 +127,8 @@ part. Every chain has the same shape:
   further down the chain.
 - **Chain classes**: package-private abstract classes, each `extends` the one above. The
   skeleton part of a chain creates all of them as *stubs* (the class with its constructor
-  and nothing else); each later part replaces exactly its own stub file. Parts therefore
-  never share a file, and the order of the chain is fixed here.
+  and nothing else). Later parts replace their own stub unless the chain below marks a
+  staged handoff: extend that class without replacing the members another part owns.
 - The **concrete class** at the end: public, constructor only, created by the skeleton
   part and never edited again.
 - **Extension stubs** for later designs sit directly above the concrete class. A later
@@ -155,6 +155,7 @@ ConnectionRoot                     generated                                    
 
 StatementRoot                      generated                                          STMT-00
 └ StmtCore        state, checks, close, warnings                                      STMT-01A
+                  result-set membership and removal                 STMT-01A-RESULT-CLOSE-STAGING
   └ StmtRun       the execution path, execute(String)                                 STMT-01B
     └ StmtExecute     executeQuery, executeUpdate, executeLargeUpdate                 STMT-01C
       └ StmtResults       getResultSet, getUpdateCount, getMoreResults                STMT-02
@@ -179,7 +180,8 @@ StatementRoot                      generated                                    
                                           (JDBC-DESIGN-FEATURES extends it for CallableStatement)
 
 ResultSetRoot                      generated                                          RS-00A
-└ RsCore          data, position, next, close, lifetime                               RS-01A
+└ RsCore          data ownership, close, isClosed                    STMT-01A-RESULT-CLOSE-STAGING
+                  position, next, remaining lifetime                                 RS-01A
   └ RsScroll      scrolling, fetch hints                                              RS-01B
     └ RsColumns       findColumn, wasNull, value access                               RS-02
       └ RsTextGetters                                                                 RS-03
@@ -378,7 +380,8 @@ rejected). `Wrapper.unwrap` and `isWrapperFor` are implemented per class:
 
 | Verdict | Methods |
 |---|---|
-| RS-01A-FORWARD | `next()`, `close()`, `getWarnings()`, `clearWarnings()`, `getCursorName()`, `getMetaData()`, `isBeforeFirst()`, `isAfterLast()`, `isFirst()`, `isLast()`, `getRow()`, `getType()`, `getConcurrency()`, `getStatement()`, `isClosed()` |
+| STMT-01A-RESULT-CLOSE-STAGING | `close()`, `isClosed()` |
+| RS-01A-FORWARD | `next()`, `getWarnings()`, `clearWarnings()`, `getCursorName()`, `getMetaData()`, `isBeforeFirst()`, `isAfterLast()`, `isFirst()`, `isLast()`, `getRow()`, `getType()`, `getConcurrency()`, `getStatement()` |
 | RS-02-COLUMNS | `wasNull()`, `findColumn(String)` |
 | RS-03-TEXT-GETTERS | `getString(int)`, `getBytes(int)`, `getAsciiStream(int)`, `getUnicodeStream(int)`, `getBinaryStream(int)`, `getString(String)`, `getBytes(String)`, `getAsciiStream(String)`, `getUnicodeStream(String)`, `getBinaryStream(String)`, `getCharacterStream(int)`, `getCharacterStream(String)` |
 | RS-04-NUMBER-GETTERS | `getBoolean(int)`, `getByte(int)`, `getShort(int)`, `getInt(int)`, `getLong(int)`, `getFloat(int)`, `getDouble(int)`, `getBigDecimal(int, int)`, `getBoolean(String)`, `getByte(String)`, `getShort(String)`, `getInt(String)`, `getLong(String)`, `getFloat(String)`, `getDouble(String)`, `getBigDecimal(String, int)`, `getBigDecimal(int)`, `getBigDecimal(String)` |
@@ -1285,8 +1288,8 @@ pgjdbc: `jdbc/PgStatement.java`, `core/v3/QueryExecutorImpl.java`,
 
 ### 7.1 State and internal interface
 
-`jdbc/StmtCore.java` (STMT-01A). Constructor of the chain: `(PgConnection connection, int
-type, int concurrency, int holdability)`.
+`jdbc/StmtCore.java` (STMT-01A-STATE extends the staged class). Constructor of the chain:
+`(PgConnection connection, int type, int concurrency, int holdability)`.
 
 ```java
 abstract class StmtCore extends StatementRoot
@@ -1314,9 +1317,14 @@ abstract class StmtCore extends StatementRoot
     public SQLWarning getWarnings() throws SQLException;      public void clearWarnings() throws SQLException;
 ```
 
-`StmtResult` (`jdbc/StmtResult.java`, STMT-01B): a final holder with `final ResultData
-rows` (null for an update count) and `final long count` (-1 for a result set), and the
-field `PgResultSet resultSet` that is filled when the result set is first handed out.
+STMT-01A-RESULT-CLOSE-STAGING owns the `openResultSets` membership list and the lock-held
+`resultSetClosed` hook. The base hook removes only the given member; it does not close the
+statement. STMT-01A-STATE owns `closeResults()` and calls the actual result set `close()`.
+
+`StmtResult` (`jdbc/StmtResult.java`, STMT-01A-RESULT-CLOSE-STAGING): a final holder with
+`final ResultData rows` and `final long count`. Its `ResultData` constructor retains the
+given rows and sets count to `-1`; its `long` constructor sets rows to null and keeps the
+given count. `PgResultSet resultSet` starts null; STMT-01B-RUN fills it at first handout (§7.4).
 
 `close()`: idempotent; `closeResults()`, then the closed flag. It needs no round trip.
 `isClosed()` reads the flag under the lock. A statement of a closed connection answers
@@ -1677,9 +1685,11 @@ final class MemoryResultData implements ResultData       // jdbc/MemoryResultDat
 Rows and columns are zero-based here; an index out of range raises
 `IndexOutOfBoundsException`.
 
-`jdbc/RsCore.java` (RS-01A). Constructor of the chain: `(StmtCore statement, PgConnection
+`jdbc/RsCore.java`. Constructor of the chain: `(StmtCore statement, PgConnection
 connection, ResultData data, int type, int concurrency, int holdability, int maxRows, int
 maxFieldSize)`; `statement` may be null (a result set that belongs to no statement).
+STMT-01A-RESULT-CLOSE-STAGING retains the original statement, connection and live data;
+RS-01A-FORWARD adds the remaining state and constructor assignments without replacing them.
 
 ```java
 abstract class RsCore extends ResultSetRoot
@@ -1698,9 +1708,10 @@ Every public method takes the connection's lock (1.5 rule 1).
 
 ### 10.2 Navigation and lifetime
 
-`RsCore` (RS-01A): `next`, `close`, `isClosed`, `isBeforeFirst`, `isAfterLast`, `isFirst`,
-`isLast`, `getRow`, `getStatement`, `getType`, `getConcurrency`, `getCursorName` (null),
-`getWarnings` (null), `clearWarnings`, `getMetaData`, `unwrap`, `isWrapperFor`.
+`RsCore` (STMT-01A-RESULT-CLOSE-STAGING): `close`, `isClosed`.
+`RsCore` (RS-01A-FORWARD): `next`, `isBeforeFirst`, `isAfterLast`, `isFirst`, `isLast`,
+`getRow`, `getStatement`, `getType`, `getConcurrency`, `getCursorName` (null), `getWarnings`
+(null), `clearWarnings`, `getMetaData`, `unwrap`, `isWrapperFor`.
 `jdbc/RsScroll.java` (RS-01B): `previous`, `first`, `last`, `beforeFirst`, `afterLast`,
 `absolute`, `relative`, `setFetchDirection`, `getFetchDirection`, `setFetchSize`,
 `getFetchSize`.
@@ -1995,10 +2006,10 @@ workaround and no `JDBC-ENGINE` part in advance.
 
 ### 13.1 Parts
 
-Every part lists `JDBC-DESIGN-CORE` as a prerequisite; the table shows the others. "Size"
-is code + tests in lines, hand-written; "gen." counts the lines of generated root classes
-and of mechanical tables, which are not part of the estimate. IDs are prefixed `JDBC-`. The
-notes in the Files column are explained in 1.4.
+The table omits `JDBC-DESIGN-CORE` prerequisites unless a row specifies its complete list.
+"Size" is code + tests in lines, hand-written; "gen." counts the lines of generated root
+classes and of mechanical tables, which are not part of the estimate. IDs are prefixed
+`JDBC-`. The notes in the Files column are explained in 1.4.
 
 | Part | Outcome | Files | Prerequisites | Size | gen. |
 |---|---|---|---|---|---|
@@ -2015,16 +2026,17 @@ notes in the Files column are explained in 1.4.
 | `DRIVER-04B-DS-HONOURED` | Bean accessors of the honoured and stored properties: DsHonoured | `ds/common/DsHonoured.java` (replaces the stub of DRIVER-04A-DATASOURCE), `test: ds/DsHonouredTest.java` | DRIVER-04A-DATASOURCE | 230 + 90 |  |
 | `DRIVER-04C-DS-TRANSPORT` | Bean accessors of the ignored transport, TLS and authentication properties: DsIgnoredTransport | `ds/common/DsIgnoredTransport.java` (replaces the stub of DRIVER-04A-DATASOURCE), `test: ds/DsIgnoredTransportTest.java` | DRIVER-04A-DATASOURCE | 60 + 70 | 260 |
 | `DRIVER-04D-DS-TUNING` | Bean accessors of the ignored tuning properties: DsIgnoredTuning | `ds/common/DsIgnoredTuning.java` (replaces the stub of DRIVER-04A-DATASOURCE), `test: ds/DsIgnoredTuningTest.java` | DRIVER-04A-DATASOURCE | 60 + 70 | 260 |
-| `STMT-00-SKELETON` | Skeleton of the statement chain: generated StatementRoot, stubs, PgStatement | `jdbc/StatementRoot.java` (generated), `jdbc/StmtCore.java` (stub; owner STMT-01A-STATE), `jdbc/StmtRun.java` (stub; owner STMT-01B-RUN), `jdbc/StmtExecute.java` (stub; owner STMT-01C-QUERY-UPDATE), `jdbc/StmtResults.java` (stub; owner STMT-02-RESULTS), `jdbc/StmtLimits.java` (stub; owner STMT-03-LIMITS), `jdbc/StmtCancel.java` (stub; owner STMT-04-CANCEL), `jdbc/StmtBatch.java` (stub; owner BATCH-01-STATEMENT), `jdbc/StmtKeys.java` (stub; owner KEYS-01-GENERATED), `jdbc/StmtExtensions.java` (stub; owner STMT-05-EXTENSIONS), `jdbc/StmtFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/PgStatement.java`, `PGStatement.java` (stub; owner STMT-05-EXTENSIONS), `test: jdbc/StatementRootTest.java` | CONN-00-SKELETON | 170 + 60 | 300 |
+| `STMT-00-SKELETON` | Skeleton of the statement chain: generated StatementRoot, stubs, PgStatement | `jdbc/StatementRoot.java` (generated), `jdbc/StmtCore.java` (stub; staged by STMT-01A-LIFECYCLE-STAGING and STMT-01A-RESULT-CLOSE-STAGING, extended by STMT-01A-STATE), `jdbc/StmtRun.java` (stub; owner STMT-01B-RUN), `jdbc/StmtExecute.java` (stub; owner STMT-01C-QUERY-UPDATE), `jdbc/StmtResults.java` (stub; owner STMT-02-RESULTS), `jdbc/StmtLimits.java` (stub; owner STMT-03-LIMITS), `jdbc/StmtCancel.java` (stub; owner STMT-04-CANCEL), `jdbc/StmtBatch.java` (stub; owner BATCH-01-STATEMENT), `jdbc/StmtKeys.java` (stub; owner KEYS-01-GENERATED), `jdbc/StmtExtensions.java` (stub; owner STMT-05-EXTENSIONS), `jdbc/StmtFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/PgStatement.java`, `PGStatement.java` (stub; owner STMT-05-EXTENSIONS), `test: jdbc/StatementRootTest.java` | CONN-00-SKELETON | 170 + 60 | 300 |
 | `PSTMT-00-SKELETON` | Skeleton of the prepared-statement chain: generated PreparedRoot, stubs, PgPreparedStatement | `jdbc/PreparedRoot.java` (generated), `jdbc/PsCore.java` (stub; owner PSTMT-01-STORE), `jdbc/PsBasicSetters.java` (stub; owner PSTMT-02-BASIC-SETTERS), `jdbc/PsDateTimeSetters.java` (stub; owner PSTMT-03-DATETIME-SETTERS), `jdbc/PsStreamSetters.java` (stub; owner PSTMT-04-STREAM-SETTERS), `jdbc/PsObjectSetters.java` (stub; owner PSTMT-05-OBJECT-SETTERS), `jdbc/PsBatch.java` (stub; owner BATCH-02-PREPARED), `jdbc/PsMetaData.java` (stub; owner PSTMT-90-METADATA), `jdbc/PsFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/PgPreparedStatement.java`, `test: jdbc/PreparedRootTest.java` | STMT-00-SKELETON | 140 + 60 | 310 |
-| `RS-00A-SKELETON` | Skeleton of the result-set and metadata chains: generated roots, ResultData, stubs, PgResultSet, PgResultSetMetaData | `jdbc/ResultSetRoot.java` (generated), `jdbc/ResultSetMetaDataRoot.java` (generated), `jdbc/ResultData.java`, `jdbc/RsCore.java` (stub; owner RS-01A-FORWARD), `jdbc/RsScroll.java` (stub; owner RS-01B-SCROLL), `jdbc/RsColumns.java` (stub; owner RS-02-COLUMNS), `jdbc/RsTextGetters.java` (stub; owner RS-03-TEXT-GETTERS), `jdbc/RsNumberGetters.java` (stub; owner RS-04-NUMBER-GETTERS), `jdbc/RsDateTimeGetters.java` (stub; owner RS-05-DATETIME-GETTERS), `jdbc/RsObjectGetters.java` (stub; owner RS-06-OBJECT-GETTERS), `jdbc/RsReadOnlyUpdates.java` (stub; owner RS-90-READONLY-UPDATES), `jdbc/RsFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/RsmdBasic.java` (stub; owner RSMD-01-BASIC), `jdbc/RsmdCatalog.java` (stub; owner RSMD-02-CATALOG), `jdbc/PgResultSet.java`, `jdbc/PgResultSetMetaData.java`, `PGResultSetMetaData.java` (stub; owner RSMD-02-CATALOG), `test: jdbc/ResultSetRootTest.java` | STMT-00-SKELETON | 230 + 70 | 1150 |
+| `RS-00A-SKELETON` | Skeleton of the result-set and metadata chains: generated roots, ResultData, stubs, PgResultSet, PgResultSetMetaData | `jdbc/ResultSetRoot.java` (generated), `jdbc/ResultSetMetaDataRoot.java` (generated), `jdbc/ResultData.java`, `jdbc/RsCore.java` (stub; staged by STMT-01A-RESULT-CLOSE-STAGING, extended by RS-01A-FORWARD), `jdbc/RsScroll.java` (stub; owner RS-01B-SCROLL), `jdbc/RsColumns.java` (stub; owner RS-02-COLUMNS), `jdbc/RsTextGetters.java` (stub; owner RS-03-TEXT-GETTERS), `jdbc/RsNumberGetters.java` (stub; owner RS-04-NUMBER-GETTERS), `jdbc/RsDateTimeGetters.java` (stub; owner RS-05-DATETIME-GETTERS), `jdbc/RsObjectGetters.java` (stub; owner RS-06-OBJECT-GETTERS), `jdbc/RsReadOnlyUpdates.java` (stub; owner RS-90-READONLY-UPDATES), `jdbc/RsFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/RsmdBasic.java` (stub; owner RSMD-01-BASIC), `jdbc/RsmdCatalog.java` (stub; owner RSMD-02-CATALOG), `jdbc/PgResultSet.java`, `jdbc/PgResultSetMetaData.java`, `PGResultSetMetaData.java` (stub; owner RSMD-02-CATALOG), `test: jdbc/ResultSetRootTest.java` | STMT-00-SKELETON | 230 + 70 | 1150 |
 | `RS-00B-DATA` | Result data: PqResultData and MemoryResultData | `jdbc/PqResultData.java`, `jdbc/MemoryResultData.java`, `test: jdbc/ResultDataTest.java` | RS-00A-SKELETON, PQ-05A-RESULT-CLASS | 170 + 150 |  |
 | `CONN-07-FACTORIES` | ConnFactories: createStatement and prepareStatement in all forms | `jdbc/ConnFactories.java` (replaces the stub of CONN-00-SKELETON), `test: jdbc/ConnFactoriesTest.java` | CONN-01B-EXEC, STMT-00-SKELETON, PSTMT-00-SKELETON, TEST-03-JDBC-SUPPORT, DRIVER-03-DRIVER | 130 + 140 |  |
-| `STMT-01A-STATE` | StmtCore: statement state, open check, close, warnings, hooks | `jdbc/StmtCore.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtCoreTest.java` | STMT-00-SKELETON, CONN-07-FACTORIES, RS-00A-SKELETON | 160 + 110 |  |
-| `STMT-01B-RUN` | StmtRun: the execution path of statements and Statement.execute(String) | `jdbc/StmtRun.java` (replaces the stub of STMT-00-SKELETON), `jdbc/StmtResult.java`, `test: jdbc/StmtRunTest.java` | STMT-01A-STATE, CONN-01B-EXEC, RS-00B-DATA, SQL-03-STATEMENTS, SQL-05-ESCAPES, SET-01-BASIC, PQ-11-COPY | 240 + 190 |  |
+| `STMT-01A-RESULT-CLOSE-STAGING` | StmtResult, live data and close state, statement result membership and removal | `jdbc/StmtResult.java` (new), `jdbc/RsCore.java` (data ownership, close and isClosed only), `jdbc/StmtCore.java` (membership/removal only), `test: jdbc/ResultCloseStagingTest.java` | RS-00B-DATA, CONN-07-FACTORIES, STMT-01A-LIFECYCLE-STAGING (complete list) | 100 + 170 |  |
+| `STMT-01A-STATE` | StmtCore: remaining statement state, open check, result teardown, close, warnings, timer hooks | `jdbc/StmtCore.java` (extends the staged class), `test: jdbc/StmtCoreTest.java` | STMT-00-SKELETON, CONN-07-FACTORIES, RS-00A-SKELETON, STMT-01A-WARNINGS-CONTRACT, STMT-01A-RESULT-CLOSE-STAGING | 160 + 110 |  |
+| `STMT-01B-RUN` | StmtRun: execution, outcome construction and result handout with the staged StmtResult; Statement.execute(String) | `jdbc/StmtRun.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtRunTest.java` | STMT-01A-STATE, CONN-01B-EXEC, RS-00B-DATA, SQL-03-STATEMENTS, SQL-05-ESCAPES, SET-01-BASIC, PQ-11-COPY | 240 + 190 |  |
 | `STMT-01C-QUERY-UPDATE` | StmtExecute: executeQuery, executeUpdate and executeLargeUpdate with a statement text | `jdbc/StmtExecute.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtExecuteTest.java` | STMT-01B-RUN | 90 + 170 |  |
 | `STMT-02-RESULTS` | StmtResults: getResultSet, getUpdateCount, getLargeUpdateCount, getMoreResults | `jdbc/StmtResults.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtResultsTest.java` | STMT-01B-RUN | 120 + 190 |  |
-| `RS-01A-FORWARD` | RsCore: result-set data, next, position answers, close, lifetime | `jdbc/RsCore.java` (replaces the stub of RS-00A-SKELETON), `test: jdbc/RsCoreTest.java` | RS-00B-DATA, STMT-01C-QUERY-UPDATE, STMT-02-RESULTS | 200 + 200 |  |
+| `RS-01A-FORWARD` | RsCore: next, position answers and remaining lifetime, identity, metadata, warnings and wrappers | `jdbc/RsCore.java` (extends the staged class), `test: jdbc/RsCoreTest.java` | RS-00B-DATA, STMT-01C-QUERY-UPDATE, STMT-02-RESULTS | 200 + 200 |  |
 | `RS-01B-SCROLL` | RsScroll: scrolling and fetch hints of result sets | `jdbc/RsScroll.java` (replaces the stub of RS-00A-SKELETON), `test: jdbc/RsScrollTest.java` | RS-01A-FORWARD | 140 + 200 |  |
 | `RS-02-COLUMNS` | RsColumns: findColumn, wasNull and the value access of the getters | `jdbc/RsColumns.java` (replaces the stub of RS-00A-SKELETON), `test: jdbc/RsColumnsTest.java`, `test: jdbc/RsValueAccessTest.java` | RS-01A-FORWARD, TYPE-02-TABLE | 150 + 190 |  |
 | `RS-03-TEXT-GETTERS` | RsTextGetters: getString, getBytes and the stream getters; maxFieldSize trimming | `jdbc/RsTextGetters.java` (replaces the stub of RS-00A-SKELETON), `test: jdbc/RsTextGettersTest.java` | RS-02-COLUMNS, GET-01-TEXT | 150 + 180 |  |
@@ -2062,7 +2074,7 @@ notes in the Files column are explained in 1.4.
 | `TYPE-94-ROUNDTRIP-SET` | Round trip of the setter table through a real PreparedStatement, and the NUL cases | `test: core/SetterCalls.java` (edit: remove the modifier final from the class and from nothing else; owner JDBC-SET-05-TABLE), `test: core/JdbcSetterCalls.java` (new, test support), `test: core/SetRoundTripTest.java`, `test: core/NulRoundTripTest.java` | PSTMT-05-OBJECT-SETTERS, PSTMT-03-DATETIME-SETTERS, PSTMT-04-STREAM-SETTERS, SET-05-TABLE, TYPE-90-ROUNDTRIP-SUPPORT | 0 + 380 |  |
 | `TYPE-95-ROUNDTRIP-SQL` | Round trip of statement text: nativeSQL, multi-statement strings with parameters, generated keys | `test: core/SqlRoundTripTest.java` | CONN-05-SESSION, BATCH-02-PREPARED, TYPE-99-DRAFT-REMOVE, TYPE-00B-TESTDATA | 0 + 280 |  |
 | `TYPE-96-ROUNDTRIP-ARRAY` | Round trip of arrays: array parameters, createArrayOf and the recorded Array calls | `test: core/ArrayRoundTripTest.java` | PSTMT-05-OBJECT-SETTERS, CONN-08-WRAPPER, TYPE-90-ROUNDTRIP-SUPPORT | 0 + 280 |  |
-| **60 parts** | | | | **8510 + 10880** | **2890** |
+| **61 parts** | | | | **8610 + 11050** | **2890** |
 
 Changes against the list of the part record: the skeleton parts (`CONN-00`, `STMT-00`,
 `PSTMT-00`, `RS-00A`, `RS-00B`) are new (1.3); `CONN-01`, `STMT-01`, `RS-01`, `CONN-04` and
