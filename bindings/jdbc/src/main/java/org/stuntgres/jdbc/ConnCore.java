@@ -26,6 +26,8 @@ abstract class ConnCore extends ConnectionRoot {
     final ReentrantLock lock = new ReentrantLock();
     final Properties info;
     final String url;
+    final int defaultRowFetchSize;
+    final long defaultQueryTimeoutMillis;
     final Map<String, Class<? extends PGobject>> customTypes = new HashMap<>();
     final Map<Long, ColumnInfo> columnInfo = new HashMap<>();
 
@@ -42,6 +44,8 @@ abstract class ConnCore extends ConnectionRoot {
         String conninfo = ConninfoBuilder.build(info, TimeZone.getDefault());
         int seconds = PGProperty.LOGIN_TIMEOUT.getOrNull(info) == null
             ? DriverManager.getLoginTimeout() : PGProperty.LOGIN_TIMEOUT.getInt(info);
+        defaultRowFetchSize = PGProperty.DEFAULT_ROW_FETCH_SIZE.getInt(info);
+        defaultQueryTimeoutMillis = PGProperty.QUERY_TIMEOUT.getInt(info) * 1000L;
 
         PqConnection opened;
         try {

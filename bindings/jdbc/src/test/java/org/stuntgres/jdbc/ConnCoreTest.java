@@ -12,8 +12,10 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.stuntgres.testing.JdbcAsserts.assertSqlState;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLWarning;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -22,6 +24,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.locks.ReentrantLock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.stuntgres.Driver;
 import org.stuntgres.core.DriverUrl;
 import org.stuntgres.pq.ConnStatus;
 import org.stuntgres.pq.ExecStatus;
@@ -186,6 +189,37 @@ class ConnCoreTest {
     }
 
     @Test
+    void statementDefaultsSurviveCallerMutation(TestDatabase db) throws SQLException {
+        Driver driver = new Driver();
+        Properties caller = new Properties();
+        caller.setProperty("user", db.user());
+        caller.setProperty("password", db.password());
+        try (Connection connection = driver.connect(db.jdbcUrl(), caller)) {
+            PgConnection owner = assertInstanceOf(PgConnection.class, connection);
+            assertFalse(owner.isClosed());
+            assertStatementDefaults(owner, 0, 0L);
+        }
+
+        caller.setProperty("defaultRowFetchSize", "37");
+        caller.setProperty("queryTimeout", "2147483647");
+        try (Connection connection = driver.connect(db.jdbcUrl(), caller)) {
+            PgConnection owner = assertInstanceOf(PgConnection.class, connection);
+            assertFalse(owner.isClosed());
+            assertStatementDefaults(owner, 37, 2_147_483_647_000L);
+
+            caller.setProperty("defaultRowFetchSize", "11");
+            caller.setProperty("queryTimeout", "3");
+            assertOpenStatementFactories(owner);
+            assertStatementDefaults(owner, 37, 2_147_483_647_000L);
+
+            caller.setProperty("defaultRowFetchSize", "invalid");
+            caller.setProperty("queryTimeout", "invalid");
+            assertOpenStatementFactories(owner);
+            assertStatementDefaults(owner, 37, 2_147_483_647_000L);
+        }
+    }
+
+    @Test
     void lockIsReentrant(TestDatabase db) throws SQLException {
         try (PgConnection connection = open(db)) {
             assertTrue(connection.logServerErrorDetail());
@@ -336,6 +370,24 @@ class ConnCoreTest {
             assertTrue(afterRelease.isEmpty());
         } finally {
             connection.lock.unlock();
+        }
+    }
+
+    private static void assertStatementDefaults(PgConnection owner, int fetchSize,
+            long timeoutMillis) {
+        assertEquals(fetchSize, owner.defaultRowFetchSize);
+        assertEquals(timeoutMillis, owner.defaultQueryTimeoutMillis);
+    }
+
+    private static void assertOpenStatementFactories(PgConnection owner) throws SQLException {
+        try (Statement statement = owner.createStatement()) {
+            assertSame(owner, assertInstanceOf(PgStatement.class, statement).connection);
+            assertFalse(statement.isClosed());
+            try (PreparedStatement prepared = owner.prepareStatement(SELECT_ONE)) {
+                assertSame(owner, assertInstanceOf(PgPreparedStatement.class, prepared).connection);
+                assertFalse(prepared.isClosed());
+            }
+            assertFalse(statement.isClosed());
         }
     }
 
