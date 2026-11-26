@@ -1846,8 +1846,12 @@ SELECT t.typname, n.nspname, t.typtype, t.typcategory, t.typelem, t.typarray, t.
  WHERE t.oid = $1
 ```
 
-- No row: a `PgType` named `unknown` with JDBC type `OTHER`, class `java.lang.String`
-  (the implementer checks pgjdbc's answer for an OID that does not exist).
+- No row: cache the miss for this OID on the connection and return `null`, including
+  on subsequent lookups without querying again. An absent OID is not the built-in
+  type `unknown` (OID 705). For absent OID 999999, pinned pgjdbc 42.7.13 against
+  PostgreSQL 18.6 returned `null` from `getPGType`, `OTHER` (1111) from `getSQLType`,
+  and `java.lang.String` from `getJavaClass`. These are observations of pgjdbc's
+  separate methods, not a `PgType` descriptor.
 - `typcategory` `A`: an array; JDBC type `ARRAY`, class `java.sql.Array`, element OID
   `typelem`, delimiter `elemdelim`. `typtype` `c`: `STRUCT`; `d`: `DISTINCT`; `e`:
   `VARCHAR`; else `OTHER`. Class `java.util.Map` for the type named `hstore`, else
