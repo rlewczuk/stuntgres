@@ -24,6 +24,23 @@ func (e *Engine) StartProtocolCommand(op *session.Operation, cycle *session.Prot
 	return s, nil
 }
 
+// Publish the now-known frontend source without starting another activity or
+// reporting transaction statistics again. The current lease and full activity
+// identity fence off nested, detached and completed work.
+func (s *StatementScope) reportProtocolActivitySource() {
+	op := s.Op
+	if s.self != s || s.Finished || !s.outcome.topLevel || s.stmtStats.depth != 0 ||
+		s.protocolSlot == nil || !s.protocolSlot.command || !op.CommandAdmission || !op.SQLAvailable {
+		return
+	}
+	e, sess := s.Engine(), op.Session
+	sess.Mu.Lock()
+	defer sess.Mu.Unlock()
+	if op.Lease == &s.lease && !op.SQLFinished && session.PublicationOperationLocked(DomainOf(e), op) == nil {
+		e.activityProvider().ActivitySource(sess.SessionToken, s.activityCommandIdentity(), s.statementStart, op.OriginalSQL)
+	}
+}
+
 // ProtocolSimpleQuery applies the released simple-query boundary to a pending
 // extended segment. Executed pipelines survive single/empty Q; a multi-Q block
 // has its own explicit implicit-block end. Parse/Bind-only work ends with Q.

@@ -3,6 +3,7 @@ package statistics_test
 import (
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/statistics"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -206,6 +207,77 @@ func TestStatsProviderCollection(t *testing.T) {
 		t.Fatal("shared maintenance count/time", f)
 	}
 }
+
+func TestStatsActivitySourcePublication(t *testing.T) {
+	var p statistics.Provider
+	d := &ids.Domain{}
+	token := d.Session(7)
+	ref := d.Tx(token, 3, 1, nil, 0)
+	command := ids.CommandIdentity{Transaction: ref, Command: 4}
+	start := time.Unix(100, 0)
+	p.RegisterActivity(token, statistics.Activity{
+		Principal: statsLogin(), Active: true, State: "active", Command: command,
+		BackendStart: start.Add(-time.Hour), TransactionStart: start.Add(-time.Second),
+		Start: start, StateChange: start, QueryID: 11, WaitType: "Lock", Wait: "relation",
+	})
+	want, registered := p.LiveActivity(token)
+	if !registered {
+		t.Fatal("activity was not registered")
+	}
+	assertActivity := func(want statistics.Activity) {
+		t.Helper()
+		if got, ok := p.LiveActivity(token); !ok || got != want {
+			t.Fatalf("activity = %+v (exists %t), want %+v", got, ok, want)
+		}
+	}
+
+	short := "/* original */ SELECT $1"
+	clipped := strings.Repeat("x", 1022)
+	filled := strings.Repeat("x", 1021) + "é"
+	for _, tc := range []struct{ source, query string }{
+		{short, short}, {"", ""}, {clipped + "é", clipped}, {filled + "!", filled},
+	} {
+		p.ActivitySource(token, command, start, tc.source)
+		want.Query, want.QueryAvailable = tc.query, true
+		assertActivity(want)
+	}
+
+	next := ids.CommandIdentity{Transaction: ref, Command: 5}
+	p.Command(token, next, "source-less association refresh", start, true)
+	want.Command = next
+	assertActivity(want)
+
+	p.ActivitySource(token, command, start, "stale command")
+	p.ActivitySource(token, next, start.Add(-time.Microsecond), "stale start")
+	for _, other := range []ids.SessionToken{(&ids.Domain{}).Session(7), d.DetachedSession(7)} {
+		p.ActivitySource(other, next, start, "foreign source")
+		if _, ok := p.LiveActivity(other); ok {
+			t.Fatal("source update registered another session")
+		}
+	}
+	assertActivity(want)
+
+	p.ReportIdle(token, "", "idle", ref, time.Time{}, start.Add(time.Second))
+	idle, _ := p.LiveActivity(token)
+	p.ActivitySource(token, next, start, "idle source")
+	assertActivity(idle)
+
+	p.Command(token, next, "", start, false)
+	disabled, _ := p.LiveActivity(token)
+	p.ActivitySource(token, next, time.Time{}, "disabled source")
+	assertActivity(disabled)
+
+	p.Command(token, next, filled+"!", start, true)
+	if got, _ := p.LiveActivity(token); got.Query != filled || !got.Active {
+		t.Fatalf("ordinary command clipping = %q (active %t), want %q", got.Query, got.Active, filled)
+	}
+	p.End(token)
+	p.ActivitySource(token, next, start, "retired source")
+	if _, ok := p.LiveActivity(token); ok {
+		t.Fatal("source update restored a retired session")
+	}
+}
+
 func TestStatsProviderResetAndIdentity(t *testing.T) {
 	var p statistics.Provider
 	var w statistics.Writer

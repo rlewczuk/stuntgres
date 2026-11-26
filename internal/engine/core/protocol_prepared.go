@@ -30,6 +30,7 @@ func (s *StatementScope) ParseProtocol(name, source string, hints []uint32) (Pro
 		return ProtocolStatement{}, err
 	}
 	s.Op.OriginalSQL, s.Op.SQLAvailable = source, true
+	s.reportProtocolActivitySource()
 	r := PayloadOf(s.Op.Session).PreparedSQL
 	if name == "" {
 		r.Remove("")

@@ -86,7 +86,9 @@ name without erasing the cached backend or failing unrelated rows. Superuser and
 inherited stats-reader authority survive that absence; ordinary observers stay masked.
 Activity membership/state/query/times/XIDs retain an independent transaction cut,
 but actual lock/sleep waits are live on each execution. Cancellation unwinds waits;
-physical termination removes fresh membership. Original source is UTF8-byte
+physical termination removes fresh membership. An active wire Parse, Bind or
+Execute publishes the original Parse SQL once resolved, retaining comments and
+placeholders rather than substituting bound values. Original source is UTF8-byte
 clipped to 1023 bytes, query IDs come only from genuine existing computation,
 and source-less native transaction controls invent no SQL source. See the full
 [Driver activity contract](DRIVER.md#session-activity-monitoring), including

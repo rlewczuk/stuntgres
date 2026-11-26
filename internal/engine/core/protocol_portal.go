@@ -136,6 +136,7 @@ func (s *StatementScope) BindProtocolPortal(name, statement string, input sessio
 	}
 	out.Source = entry.Source
 	s.Op.OriginalSQL, s.Op.SQLAvailable = entry.Source, true
+	s.reportProtocolActivitySource()
 	formats, err := session.ProtocolFormats(input)
 	if err != nil {
 		return out, err
@@ -485,6 +486,9 @@ func (s *StatementScope) executeProtocolPortal(
 	}
 	if p.Transaction != s.TxRef {
 		return out, missingProtocolPortal(name)
+	}
+	if extended {
+		s.reportProtocolActivitySource()
 	}
 	if cycle := s.Owner.ProtocolCycle; extended && cycle != nil {
 		cycle.Executed = true

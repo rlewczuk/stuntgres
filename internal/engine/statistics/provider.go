@@ -563,19 +563,36 @@ func (p *Provider) Command(token ids.SessionToken, command ids.CommandIdentity, 
 		a.Start, a.TransactionStart, a.StateChange = time.Time{}, time.Time{}, time.Time{}
 		a.QueryID = 0
 	} else if !a.Active || a.Start != at {
-		if len(query) > 1023 {
-			end := 1023
-			for end > 0 && !utf8.RuneStart(query[end]) {
-				end--
-			}
-			query = query[:end]
-		}
 		a.Disabled, a.Active, a.State = false, true, "active"
-		a.Query, a.Start, a.StateChange, a.QueryID = query, at, at, 0
+		a.Query, a.Start, a.StateChange, a.QueryID = clipActivityQuery(query), at, at, 0
 		a.WaitType, a.Wait = "", ""
 	}
 	a.Command = command
 	p.activities[token] = a
+}
+
+// ActivitySource fills in SQL resolved after the matching command was admitted.
+func (p *Provider) ActivitySource(token ids.SessionToken, command ids.CommandIdentity, at time.Time, query string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	a, ok := p.activities[token]
+	if !ok || !a.Active || a.Disabled || a.Command != command || a.Start != at {
+		return
+	}
+	a.Query, a.QueryAvailable = clipActivityQuery(query), true
+	p.activities[token] = a
+}
+
+func clipActivityQuery(query string) string {
+	const limit = 1023
+	if len(query) <= limit {
+		return query
+	}
+	end := limit
+	for end > 0 && !utf8.RuneStart(query[end]) {
+		end--
+	}
+	return query[:end]
 }
 
 func (p *Provider) ReportIdle(token ids.SessionToken, application, state string, ref ids.TxRef, transactionStart, at time.Time) {
