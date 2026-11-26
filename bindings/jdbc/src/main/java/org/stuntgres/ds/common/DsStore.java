@@ -199,6 +199,15 @@ abstract class DsStore implements CommonDataSource, Serializable {
         return property.getIntNoCheck(properties);
     }
 
+    final int getExplicitProtocolVersionProperty() {
+        PGProperty property = PGProperty.PROTOCOL_VERSION;
+        return property.isPresent(properties) ? getIntProperty(property) : 0;
+    }
+
+    final boolean hasLoadBalanceHostsProperty() {
+        return PGProperty.LOAD_BALANCE_HOSTS.isPresent(properties);
+    }
+
     /** Sets a connection property; null clears the value or resets the host or port list. */
     public void setProperty(PGProperty property, String value) {
         switch (property) {

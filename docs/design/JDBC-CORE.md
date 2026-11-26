@@ -716,6 +716,8 @@ abstract class DsStore implements CommonDataSource, Serializable
     public void setProperty(PGProperty property, String value);
     final boolean getBooleanProperty(PGProperty property);
     final int getIntProperty(PGProperty property);
+    final int getExplicitProtocolVersionProperty();
+    final boolean hasLoadBalanceHostsProperty();
     public abstract String getDescription();
 ```
 
@@ -783,6 +785,12 @@ abstract class DsStore implements CommonDataSource, Serializable
 - The package-private typed readers delegate to `property.getBoolean(properties)`
   and `property.getIntNoCheck(properties)` on the current private `Properties`,
   including after `setUrl` replaces it, without exposing or copying it.
+- The two tuning-specific readers also use the current private `Properties`.
+  `getExplicitProtocolVersionProperty()` returns `0` when
+  `PROTOCOL_VERSION.isPresent(properties)` is false and otherwise uses the
+  existing `getIntProperty(PROTOCOL_VERSION)` (including its unchecked parse
+  errors). `hasLoadBalanceHostsProperty()` returns
+  `LOAD_BALANCE_HOSTS.isPresent(properties)`. Neither reader changes the store.
 - `PGSimpleDataSource`: `getDescription()` returns `Non-Pooling DataSource from stuntgres
   JDBC Driver`. `isWrapperFor(iface)` returns `iface.isInstance(this)`; for the same
   assignability check, `unwrap(iface)` returns `this` on success. Otherwise it locally
@@ -792,7 +800,8 @@ abstract class DsStore implements CommonDataSource, Serializable
 
 The typed bean accessors use the corresponding `PGProperty`: String reads call
 `getProperty`, boolean reads call `getBooleanProperty`, integer reads call
-`getIntProperty`, and setters use the existing `setProperty` route. They are split
+`getIntProperty`, and setters use the existing `setProperty` route, except for the
+two `DsIgnoredTuning` bean cases below. They are split
 by the verdict of 3.3: `DsHonoured` (DRIVER-04B) has the pairs of honoured and stored properties,
 `DsIgnoredTransport` (04C) and `DsIgnoredTuning` (04D) those of ignored properties. The
 last two files are mechanical accessor tables (data tables in the sense of rule R6). Generated from pgjdbc's public signatures
@@ -803,6 +812,28 @@ last two files are mechanical accessor tables (data tables in the sense of rule 
 **`DsIgnoredTransport`** (26 properties, 71 accessors): `authenticationPluginClassName`: `String getAuthenticationPluginClassName()`, `void setAuthenticationPluginClassName(String className)`; `channelBinding`: `String getChannelBinding()`, `void setChannelBinding(String channelBinding)`; `gssEncMode`: `String getGssEncMode()`, `void setGssEncMode(String mode)`; `gsslib`: `String getGssLib()`, `void setGssLib(String lib)`; `gssResponseTimeout`: `int getGssResponseTimeout()`, `void setGssResponseTimeout(int gssResponseTimeout)`; `gssUseDefaultCreds`: `boolean getGssUseDefaultCreds()`, `void setGssUseDefaultCreds(boolean gssUseDefaultCreds)`; `jaasApplicationName`: `String getJaasApplicationName()`, `void setJaasApplicationName(String name)`; `jaasLogin`: `boolean getJaasLogin()`, `void setJaasLogin(boolean doLogin)`; `kerberosServerName`: `String getKerberosServerName()`, `void setKerberosServerName(String serverName)`; `pemKeyAlgorithm`: `String getPemKeyAlgo()`, `String getPemKeyAlgorithm()`, `void setPemKeyAlgo(String algorithm)`, `void setPemKeyAlgorithm(String algorithm)`; `requireAuth`: `String getRequireAuth()`, `void setRequireAuth(String requireAuth)`; `scramMaxIterations`: `int getScramMaxIterations()`, `void setScramMaxIterations(int scramMaxIterations)`; `ssl`: `boolean getSsl()`, `boolean isSsl()`, `void setSsl(boolean enabled)`; `sslcert`: `String getSslCert()`, `String getSslcert()`, `void setSslCert(String file)`, `void setSslcert(String file)`; `sslfactory`: `String getSslfactory()`, `void setSslfactory(String classname)`; `sslfactoryarg`: `String getSslFactoryArg()`, `String getSslfactoryarg()`, `void setSslFactoryArg(String arg)`, `void setSslfactoryarg(String arg)`; `sslhostnameverifier`: `String getSslHostnameVerifier()`, `String getSslhostnameverifier()`, `void setSslHostnameVerifier(String className)`, `void setSslhostnameverifier(String className)`; `sslkey`: `String getSslKey()`, `String getSslkey()`, `void setSslKey(String file)`, `void setSslkey(String file)`; `sslmode`: `String getSslMode()`, `String getSslmode()`, `void setSslMode(String mode)`, `void setSslmode(String mode)`; `sslNegotiation`: `String getSslNegotiation()`, `void setSslNegotiation(String sslNegotiation)`; `sslpassword`: `String getSslPassword()`, `String getSslpassword()`, `void setSslPassword(String password)`, `void setSslpassword(String sslpassword)`; `sslpasswordcallback`: `String getSslPasswordCallback()`, `String getSslpasswordcallback()`, `void setSslPasswordCallback(String className)`, `void setSslpasswordcallback(String className)`; `sslResponseTimeout`: `int getSslResponseTimeout()`, `void setSslResponseTimeout(int sslResponseTimeout)`; `sslrootcert`: `String getSslRootCert()`, `String getSslrootcert()`, `void setSslRootCert(String file)`, `void setSslrootcert(String file)`; `sspiServiceClass`: `String getSspiServiceClass()`, `void setSspiServiceClass(String serviceClass)`; `useSpnego`: `boolean getUseSpNego()`, `void setUseSpNego(boolean use)`.
 
 **`DsIgnoredTuning`** (41 properties, 88 accessors): `adaptiveFetch`: `boolean getAdaptiveFetch()`, `void setAdaptiveFetch(boolean adaptiveFetch)`; `adaptiveFetchMaximum`: `int getAdaptiveFetchMaximum()`, `void setAdaptiveFetchMaximum(int adaptiveFetchMaximum)`; `adaptiveFetchMinimum`: `int getAdaptiveFetchMinimum()`, `void setAdaptiveFetchMinimum(int adaptiveFetchMinimum)`; `assumeMinServerVersion`: `String getAssumeMinServerVersion()`, `void setAssumeMinServerVersion(String minVersion)`; `binaryTransfer`: `boolean getBinaryTransfer()`, `void setBinaryTransfer(boolean enabled)`; `binaryTransferDisable`: `String getBinaryTransferDisable()`, `void setBinaryTransferDisable(String oidList)`; `binaryTransferEnable`: `String getBinaryTransferEnable()`, `void setBinaryTransferEnable(String oidList)`; `cancelSignalTimeout`: `int getCancelSignalTimeout()`, `void setCancelSignalTimeout(int seconds)`; `classLoaderStrategy`: `String getClassLoaderStrategy()`, `void setClassLoaderStrategy(String classLoaderStrategy)`; `connectExecutor`: `String getConnectExecutor()`, `void setConnectExecutor(String connectExecutor)`; `connectExecutorArg`: `String getConnectExecutorArg()`, `void setConnectExecutorArg(String connectExecutorArg)`; `connectTimeout`: `int getConnectTimeout()`, `void setConnectTimeout(int connectTimeout)`; `databaseMetadataCacheFields`: `int getDatabaseMetadataCacheFields()`, `void setDatabaseMetadataCacheFields(int cacheSize)`; `databaseMetadataCacheFieldsMiB`: `int getDatabaseMetadataCacheFieldsMiB()`, `void setDatabaseMetadataCacheFieldsMiB(int cacheSize)`; `flushCacheOnDdl`: `boolean getFlushCacheOnDdl()`, `void setFlushCacheOnDdl(boolean flushCacheOnDdl)`; `groupStartupParameters`: `boolean getGroupStartupParameters()`, `void setGroupStartupParameters(boolean groupStartupParameters)`; `hostRecheckSeconds`: `int getHostRecheckSeconds()`, `void setHostRecheckSeconds(int hostRecheckSeconds)`; `loadBalanceHosts`: `boolean getLoadBalanceHosts()`, `boolean isLoadBalanceHosts()`, `void setLoadBalanceHosts(boolean loadBalanceHosts)`; `localSocketAddress`: `String getLocalSocketAddress()`, `void setLocalSocketAddress(String localSocketAddress)`; `loggerFile`: `String getLoggerFile()`, `void setLoggerFile(String loggerFile)`; `loggerLevel`: `String getLoggerLevel()`, `void setLoggerLevel(String loggerLevel)`; `logUnclosedConnections`: `boolean getLogUnclosedConnections()`, `boolean isLogUnclosedConnections()`, `void setLogUnclosedConnections(boolean enabled)`; `maxResultBuffer`: `String getMaxResultBuffer()`, `void setMaxResultBuffer(String maxResultBuffer)`; `maxSendBufferSize`: `int getMaxSendBufferSize()`, `void setMaxSendBufferSize(int nbytes)`; `preferQueryMode`: `PreferQueryMode getPreferQueryMode()`, `void setPreferQueryMode(PreferQueryMode preferQueryMode)`; `preparedStatementCacheQueries`: `int getPreparedStatementCacheQueries()`, `void setPreparedStatementCacheQueries(int cacheSize)`; `preparedStatementCacheSizeMiB`: `int getPreparedStatementCacheSizeMiB()`, `void setPreparedStatementCacheSizeMiB(int cacheSize)`; `prepareThreshold`: `int getPrepareThreshold()`, `void setPrepareThreshold(int count)`; `protocolVersion`: `int getProtocolVersion()`, `void setProtocolVersion(int protocolVersion)`; `receiveBufferSize`: `int getReceiveBufferSize()`, `int getRecvBufferSize()`, `void setReceiveBufferSize(int nbytes)`, `void setRecvBufferSize(int nbytes)`; `replication`: `String getReplication()`, `void setReplication(String replication)`; `reWriteBatchedInserts`: `boolean getReWriteBatchedInserts()`, `boolean isReWriteBatchedInserts()`, `void setReWriteBatchedInserts(boolean reWrite)`; `reWriteBatchedInsertsSize`: `int getReWriteBatchedInsertsSize()`, `void setReWriteBatchedInsertsSize(int size)`; `sendBufferSize`: `int getSendBufferSize()`, `void setSendBufferSize(int nbytes)`; `socketFactory`: `String getSocketFactory()`, `void setSocketFactory(String socketFactoryClassName)`; `socketFactoryArg`: `String getSocketFactoryArg()`, `void setSocketFactoryArg(String socketFactoryArg)`; `socketTimeout`: `int getSocketTimeout()`, `void setSocketTimeout(int seconds)`; `targetServerType`: `String getTargetServerType()`, `void setTargetServerType(String targetServerType)`; `tcpKeepAlive`: `boolean getTcpKeepAlive()`, `boolean isTcpKeepAlive()`, `void setTcpKeepAlive(boolean enabled)`; `tcpNoDelay`: `boolean getTcpNoDelay()`, `void setTcpNoDelay(boolean enabled)`; `unknownLength`: `int getUnknownLength()`, `void setUnknownLength(int unknownLength)`.
+
+The two `DsIgnoredTuning` presence exceptions and their 04D unit witnesses
+(`ds/DsIgnoredTuningTest.java`) are:
+
+- `getProtocolVersion()` calls `getExplicitProtocolVersionProperty()`.
+  `setProtocolVersion(int)` passes null to `setProperty(PROTOCOL_VERSION, ...)`
+  for zero, removing the entry, and canonical decimal text otherwise. On a
+  fresh bean, assert typed `0`, generic `"3"` and no `protocolVersion` URL
+  parameter. Set typed `7` and assert typed `7`, generic `"7"` and an explicit
+  URL parameter. Set typed `0` and assert the fresh observations again. Then
+  store generic `"0"` and assert typed `0`, generic `"0"` and an explicit URL
+  parameter with value `0`.
+- Both `getLoadBalanceHosts()` and `isLoadBalanceHosts()` call
+  `hasLoadBalanceHostsProperty()`. `setLoadBalanceHosts(boolean)` continues
+  to store canonical Boolean text. Assert both getters are false on a fresh
+  bean with generic `"false"`, then both true after typed `false` while the
+  generic value is still `"false"`. Assert both true after typed `true` with
+  generic `"true"`; after generic removal, both are false again with generic
+  `"false"`.
+
+These two bean cases do not change generic property semantics or the runtime
+verdicts in 3.3.
 
 ## 4. Errors and warnings
 
