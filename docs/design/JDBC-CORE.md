@@ -1852,10 +1852,13 @@ SELECT t.typname, n.nspname, t.typtype, t.typcategory, t.typelem, t.typarray, t.
   PostgreSQL 18.6 returned `null` from `getPGType`, `OTHER` (1111) from `getSQLType`,
   and `java.lang.String` from `getJavaClass`. These are observations of pgjdbc's
   separate methods, not a `PgType` descriptor.
-- `typcategory` `A`: an array; JDBC type `ARRAY`, class `java.sql.Array`, element OID
-  `typelem`, delimiter `elemdelim`. `typtype` `c`: `STRUCT`; `d`: `DISTINCT`; `e`:
-  `VARCHAR`; else `OTHER`. Class `java.util.Map` for the type named `hstore`, else
-  `java.lang.String`.
+- `typcategory` `A` with nonzero `typelem`: an array; JDBC type `ARRAY`, class
+  `java.sql.Array`, element OID `typelem`, and the element's non-null delimiter
+  `elemdelim`. Otherwise use element OID 0 and the type's own `typdelim`:
+  `typtype` `c` is `STRUCT`, `d` is `DISTINCT`, `e` is `VARCHAR`, else `OTHER`.
+  The class is `java.util.Map` for the type named `hstore`, else `java.lang.String`.
+  A domain over an array has `typtype` `d`, `typcategory` `A` and `typelem` 0:
+  it remains `DISTINCT` and retains its `typarray` link to its own companion array.
 - Name: `typname` when `visible` and the name equals its lower-case form; else
   `"<nspname>"."<typname>"`. **(probe B: `mood` visible; `s2.color` not visible; `Mixed
   Case` visible.)** The recorded names are in `types-user.tsv` and `types-byname.tsv`.
