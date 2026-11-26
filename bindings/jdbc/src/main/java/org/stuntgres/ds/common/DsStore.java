@@ -191,6 +191,14 @@ abstract class DsStore implements CommonDataSource, Serializable {
         };
     }
 
+    final boolean getBooleanProperty(PGProperty property) {
+        return property.getBoolean(properties);
+    }
+
+    final int getIntProperty(PGProperty property) {
+        return property.getIntNoCheck(properties);
+    }
+
     /** Sets a connection property; null clears the value or resets the host or port list. */
     public void setProperty(PGProperty property, String value) {
         switch (property) {

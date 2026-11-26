@@ -714,6 +714,8 @@ abstract class DsStore implements CommonDataSource, Serializable
     public void setProperty(String name, String value) throws SQLException;
     public String getProperty(PGProperty property);
     public void setProperty(PGProperty property, String value);
+    final boolean getBooleanProperty(PGProperty property);
+    final int getIntProperty(PGProperty property);
     public abstract String getDescription();
 ```
 
@@ -778,6 +780,9 @@ abstract class DsStore implements CommonDataSource, Serializable
   `PSQLException` `22023` without disclosing any property value; `user`, `password`,
   `PGHOST`, `PGPORT`, `PGDBNAME` go to the dedicated fields.
   `setLoginTimeout`/`getLoginTimeout` are the bean pair of `loginTimeout`.
+- The package-private typed readers delegate to `property.getBoolean(properties)`
+  and `property.getIntNoCheck(properties)` on the current private `Properties`,
+  including after `setUrl` replaces it, without exposing or copying it.
 - `PGSimpleDataSource`: `getDescription()` returns `Non-Pooling DataSource from stuntgres
   JDBC Driver`. `isWrapperFor(iface)` returns `iface.isInstance(this)`; for the same
   assignability check, `unwrap(iface)` returns `this` on success. Otherwise it locally
@@ -785,10 +790,10 @@ abstract class DsStore implements CommonDataSource, Serializable
   `Cannot unwrap to {0}` (4.4), where `{0}` is only `iface.getName()`.
   `createConnectionBuilder` is the JDK default.
 
-The typed bean accessors, one pair per property, each a one-line call of
-`getProperty`/`setProperty` with the `PGProperty` (boolean pairs read with
-`PGProperty.getBoolean`, int pairs with `getIntNoCheck`). They are split by the verdict of
-3.3: `DsHonoured` (DRIVER-04B) has the pairs of honoured and stored properties,
+The typed bean accessors use the corresponding `PGProperty`: String reads call
+`getProperty`, boolean reads call `getBooleanProperty`, integer reads call
+`getIntProperty`, and setters use the existing `setProperty` route. They are split
+by the verdict of 3.3: `DsHonoured` (DRIVER-04B) has the pairs of honoured and stored properties,
 `DsIgnoredTransport` (04C) and `DsIgnoredTuning` (04D) those of ignored properties. The
 last two files are mechanical accessor tables (data tables in the sense of rule R6). Generated from pgjdbc's public signatures
 (87 properties; `service`, `user`, `password` and the three `PG*` properties have none):
