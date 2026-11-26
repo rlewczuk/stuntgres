@@ -27,7 +27,7 @@ func StoredArrayElement(typ *sqltype.Descriptor) bool {
 		physical.ID() == sqltype.Circle ||
 		physical.ID() == sqltype.Macaddr ||
 		physical.ID() == sqltype.Macaddr8 ||
-		sqltype.IsNetwork(physical.ID()) ||
+		sqltype.IsNetwork(physical.ID()) && typ.IsDomain() ||
 		sqltype.IsTransactionIdentifier(physical.ID()) {
 		return false
 	}

@@ -54,7 +54,7 @@ func TestCompositeArrayStorageAdmission(t *testing.T) {
 	lookup := sqltype.LookupOnly(60005, "catalog_row", 60006)
 	lookupArray := sqltype.LookupArray(60006, "_catalog_row", lookup)
 	lookupDomain := sqltype.LookupDomain(60007, "lookup_domain", "public.lookup_domain", row.Usage())
-	for _, typ := range []*sqltype.Descriptor{nil, lookup, lookupArray, lookupDomain, enginetest.Usage(e, sqltype.Inet).Type, enginetest.Usage(e, sqltype.Xid).Type} {
+	for _, typ := range []*sqltype.Descriptor{nil, lookup, lookupArray, lookupDomain, enginetest.Usage(e, sqltype.Xid).Type} {
 		if typedef.StoredArrayElement(typ) {
 			t.Fatal("unsupported array element admitted", typ)
 		}

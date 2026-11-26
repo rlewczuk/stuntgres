@@ -25,8 +25,7 @@ func inetDomainAssertions(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.Select(q, []string{"id", "h", "c"}, []string{"INT4", "INET", "CIDR"}, expected))
 	}
 	if !b.PG {
-		// PostgreSQL implements arrays; the native scalar-only exclusions must survive
-		// domain chains, catalog replacement and a fresh Driver destination.
+		// Network domains' companion arrays remain lookup-only after replacement.
 		for _, name := range []string{"host_domain", "host_chain", "network_domain", "network_chain"} {
 			fixture.RunStep(t, p.Ctx, b.DB, b.Recorder, fixture.ImplicitError("CREATE TABLE excluded(v "+name+"[])", fixture.Diagnostic{Code: "0A000", Message: "unsupported column type", Position: "25"}))
 		}

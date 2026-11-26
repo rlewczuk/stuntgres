@@ -33,10 +33,11 @@ func TestReferenceOrderedSetAggregateCarrierBoundaries(t *testing.T) {
 		} {
 			q := "SELECT percentile_disc('{.5}'::float8[]) WITHIN GROUP(ORDER BY '" + tc.value + "'::" + tc.typ + ")::text AS v"
 			s := orderedSetValue(q, "TEXT", tc.want)
-			if !b.PG && tc.typ != "money" && tc.typ != "regconfig" && tc.typ != "regdictionary" {
-				// resolveArrayAggregateSignature's existing no-executable-array
-				// diagnostic has no Position; native implementation must reuse it.
-				s = orderedSetDiagnostic(q, "42704", "could not find array type for data type "+tc.typ, "", "")
+			if !b.PG {
+				switch tc.typ {
+				case "xid8", "regoper", "regoperator":
+					s = orderedSetDiagnostic(q, "42704", "could not find array type for data type "+tc.typ, "", "")
+				}
 			}
 			orderedSetBoth(t, p, c, b, s)
 		}

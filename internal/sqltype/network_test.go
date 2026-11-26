@@ -228,17 +228,17 @@ func TestNetworkOrderingAndCapabilities(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []ID{Inet, Cidr} {
-		scalar := types[id]
-		if !scalar.Concrete() || !StoredScalarCastType(id) || scalar.Usage().Collation.ID != 0 {
+	for _, pair := range [...]struct{ scalar, array ID }{{Inet, 1041}, {Cidr, 651}} {
+		scalar := types[pair.scalar]
+		if !scalar.Concrete() || !StoredScalarCastType(pair.scalar) || scalar.Usage().Collation.ID != 0 {
 			t.Fatal(scalar)
 		}
-		array := types[scalar.AssociatedArray()]
-		if array == nil || array.Concrete() || array.Element() != scalar || !array.IsArray() {
-			t.Fatal("lookup-only array", array)
+		array := types[pair.array]
+		if array == nil || !array.Concrete() || array.Element() != scalar || scalar.AssociatedArray() != pair.array {
+			t.Fatal("canonical network array", array)
 		}
 		if _, err := Array(60000, "_n", scalar); err == nil {
-			t.Fatal("network array constructor admitted")
+			t.Fatal("dynamic network array constructor admitted")
 		}
 		domain, err := Domain(60001, "n", "public.n", scalar.Usage())
 		if err != nil {
@@ -257,7 +257,7 @@ func TestNetworkOrderingAndCapabilities(t *testing.T) {
 		if _, err := BindGrouping(scalar.Usage()); err != nil {
 			t.Fatal("network grouping unavailable", err)
 		}
-		signature, err := ResolveEquality(types[id], types[Cidr])
+		signature, err := ResolveEquality(scalar, types[Cidr])
 		if err != nil || signature != (EqualitySignature{Inet, Inet}) {
 			t.Fatal(signature, err)
 		}

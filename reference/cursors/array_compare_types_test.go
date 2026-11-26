@@ -56,6 +56,8 @@ func TestReferenceArrayCompareTypesAndFrames(t *testing.T) {
 			{"money_array", "'1.00'::MONEY<ALL(ARRAY['2.00'::MONEY])", true},
 			{"inet_list", "'192.0.2.1'::INET IN('192.0.2.1'::INET,'192.0.2.2'::INET)", true},
 			{"cidr_inet_list", "'192.0.2.0/24'::CIDR IN('192.0.2.0/24'::INET)", true},
+			{"inet_array", "'192.0.2.1'::INET=ANY(ARRAY['192.0.2.1'::INET])", true},
+			{"cidr_inet_array", "'192.0.2.0/24'::CIDR=ANY(ARRAY['192.0.2.0/24'::INET])", true},
 			{"enum", "'low'::ac_enum<ALL(ARRAY['high'::ac_enum])", true},
 			{"jsonb", "'{\"x\":1}'::JSONB=ANY(ARRAY['{\"x\":1}'::JSONB])", true},
 			{"array_domain", "1=ANY('{1,NULL}'::ac_whole)", true},
@@ -87,28 +89,6 @@ func TestReferenceArrayCompareTypesAndFrames(t *testing.T) {
 			{"param_nonvar", fixture.Select("SELECT $1 IN($2,2147483648),$1,$2", []string{"?column?", "?column?", "?column?"}, []string{"BOOL", "INT8", "INT8"}, [][]any{{true, int64(2147483648), int64(1)}}, "2147483648", "1")},
 		} {
 			t.Run(tc.name, func(t *testing.T) { arrayCompareBoth(t, p, b, c, tc.step) })
-		}
-		// These scalar providers are reachable, but their array declarations are
-		// an existing prerequisite boundary, not owned by scalar comparisons.
-		// ARRAY constructors retain the ARRAY token position, not '['.
-		for _, tc := range []struct{ name, q, position string }{
-			{"inet_array_boundary", "SELECT '192.0.2.1'::INET=ANY(ARRAY['192.0.2.1'::INET])", "30"},
-			{"cidr_inet_array_boundary", "SELECT '192.0.2.0/24'::CIDR=ANY(ARRAY['192.0.2.0/24'::INET])", "33"},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				if b.PG {
-					arrayCompareBoth(t, p, b, c, arrayCompareBool(tc.q, []any{true}))
-					return
-				}
-				for _, prepared := range []bool{false, true} {
-					s := fixture.ImplicitError(tc.q, fixture.Diagnostic{Code: "0A000", Message: "unsupported array element type", Position: tc.position})
-					s.SelectRows, s.Prepared, s.ErrorStage = true, prepared, "execute"
-					if prepared {
-						s.ErrorStage = "prepare"
-					}
-					fixture.RunStep(t, p.Ctx, c, b.Recorder, s)
-				}
-			})
 		}
 		arrayCompareHeldFrames(t, p, b, c)
 	})

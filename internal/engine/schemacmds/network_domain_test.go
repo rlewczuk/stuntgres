@@ -54,11 +54,15 @@ func TestNetworkDomainCatalogRemap(t *testing.T) {
 			original := &storage.Relation{Generation: 2, Versions: []storage.RowVersion{{Row: 1, Version: 2, Born: 1, Values: []sqltype.Value{value}}}}
 			relations := map[ids.ObjectAddress]*storage.Relation{table.Address(): original}
 			next := catalog.CloneState(e.CatalogRead().State())
-			physical, _ := engine.New().CatalogRead().LookupType(tc.id)
-			builtinAddress := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(tc.id)}
-			builtin := *next.MustType(builtinAddress)
-			builtin.SQLType = physical
-			next.SetDescriptor(builtinAddress, &builtin)
+			fresh := engine.New().CatalogRead().State()
+			scalarAddress := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(tc.id)}
+			physical := fresh.MustType(scalarAddress).SQLType
+			arrayAddress := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(physical.AssociatedArray())}
+			for _, addr := range [...]ids.ObjectAddress{scalarAddress, arrayAddress} {
+				builtin := *next.MustType(addr)
+				builtin.SQLType = fresh.MustType(addr).SQLType
+				next.SetDescriptor(addr, &builtin)
+			}
 			mapping := map[ids.ObjectAddress]ids.ObjectAddress{
 				direct.Address(): {ClassID: ids.TypeClassID, ObjectID: 60001}, chain.Address(): {ClassID: ids.TypeClassID, ObjectID: 60002},
 				arrays[0].Address(): {ClassID: ids.TypeClassID, ObjectID: 60003}, arrays[1].Address(): {ClassID: ids.TypeClassID, ObjectID: 60004},
@@ -94,6 +98,47 @@ func TestNetworkDomainCatalogRemap(t *testing.T) {
 			}
 			if original.Versions[0].Values[0].Type() != chain.SQLType || arrays[0].SQLType.Element() != direct.SQLType || arrays[1].SQLType.Element() != chain.SQLType || arrays[0].SQLType.Concrete() || arrays[1].SQLType.Concrete() {
 				t.Fatal("source authority mutated")
+			}
+		})
+	}
+}
+
+func TestNetworkDomainOverArrayLookupAuthority(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		scalar, array sqltype.ID
+	}{
+		{"inet", sqltype.Inet, 1041},
+		{"cidr", sqltype.Cidr, 651},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := engine.New()
+			op, done := enginetest.RoleOperation(t, e, "postgres")
+			defer done()
+			name := tc.name + "_list"
+			domainUnitPublish(t, e, domainUnitStage(t, e, op, "CREATE DOMAIN public."+name+" AS "+tc.name+"[]"))
+
+			view := e.CatalogRead()
+			scalar, ok := view.LookupType(tc.scalar)
+			if !ok || !scalar.Concrete() || scalar.AssociatedArray() != tc.array {
+				t.Fatal("builtin scalar owner", scalar, ok)
+			}
+			base, ok := view.LookupArray(scalar)
+			if !ok || !base.Concrete() || !base.IsArray() || base.ID() != tc.array || base.Name() != "_"+tc.name || base.Element() != scalar {
+				t.Fatal("canonical builtin array base", base, ok)
+			}
+			domain := domainUnitType(t, view, name)
+			typ := domain.SQLType
+			if typ.Concrete() || !typ.IsDomain() || typ.DomainBase().Type != base || typ.BaseType() != base {
+				t.Fatal("lookup-only domain over canonical base", domain, base)
+			}
+			array, ok := view.LookupArray(typ)
+			if !ok || array.Concrete() || !array.IsArray() || array.Name() != "_"+name || array.Element() != typ || array.ID() != domain.Array {
+				t.Fatal("lookup-only reciprocal companion", domain, array, ok)
+			}
+			companion := view.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(domain.Array)})
+			if companion.SQLType != array || companion.Owner != domain.Owner || companion.Namespace() != domain.Namespace() || companion.Revision() != domain.Revision() {
+				t.Fatal("companion catalog authority", domain, companion)
 			}
 		})
 	}

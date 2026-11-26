@@ -707,7 +707,6 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 			d.lookupOnly = d.element.ID() == Macaddr ||
 				d.element.ID() == Macaddr8 ||
 				IsOperatorAlias(d.element.ID()) ||
-				IsNetwork(d.element.ID()) ||
 				IsTransactionIdentifier(d.element.BaseType().ID()) && d.element.ID() != Xid ||
 				!d.element.Concrete() ||
 				d.element.IsDomain() && d.element.IsBuiltin() ||

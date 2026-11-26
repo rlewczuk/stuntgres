@@ -26,7 +26,7 @@ func TestRegtypeInventoryCapability(t *testing.T) {
 	if charArray == nil || !charArray.Concrete() || !charArray.Usage().Valid() || !charArray.IsArray() || charArray.Element() != types[Char] || charArray.IsUserDefined() {
 		t.Fatal("internal char array lost executable identity", charArray)
 	}
-	for _, id := range []ID{2287, 1041, 6155, 1017, 1020, 629, 1019} {
+	for _, id := range []ID{2287, 6155, 1017, 1020, 629, 1019} {
 		d := types[id]
 		if d == nil || d.Concrete() || d.Usage().Valid() || d.IsUserDefined() {
 			t.Fatal("lookup identity became executable", id, d)
@@ -53,7 +53,7 @@ func TestRegtypeInventoryCapability(t *testing.T) {
 	if types[2249].AssociatedArray() != 2287 || types[705].AssociatedArray() != 0 || types[2278].AssociatedArray() != 0 {
 		t.Fatal("record/unknown/void associations")
 	}
-	lookup := types[1041]
+	lookup := types[1017]
 	if _, err := ArrayValue(lookup, nil, nil); err == nil {
 		t.Fatal("lookup-only array value admitted")
 	}
