@@ -1980,8 +1980,11 @@ abstract class ConnArrays extends ConnValid
   (`TypeTable.find(type.elementOid(), lookup)`); for a column that is no array the
   methods fail as `get-other.tsv` records.
 - `getArray()`: `ObjectGetters.getArray(text, elementType, context)` (TYPES 9.2).
-  `getArray(index, count)`: the slice of the outer dimension, 1-based, count 0 meaning
-  all from the index; out of range raises `22000` (4.4).
+  `getArray(index, count)`: the slice of the outer dimension, 1-based; out of range
+  raises `22000` (4.4). On the text route, both `getArray(index, count)` and
+  `getResultSet(index, count)` use the full outer dimension length for count 0 before
+  applying the usual bounds check: `(1, 0)` selects the whole array, while `(2, 0)`
+  raises `22000`. SQL array lower bounds do not change JDBC positions.
 - `getResultSet()` / `getResultSet(index, count)`: a `PgResultSet` without statement,
   `TYPE_SCROLL_INSENSITIVE`, over a `MemoryResultData` with the columns `INDEX` (int4)
   and `VALUE` (the element type; the array type itself when the array has more than one

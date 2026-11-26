@@ -1569,8 +1569,12 @@ public final class ArrayFormat
 ### 9.4 java.sql.Array as an object (specification for JDBC-DESIGN-CORE)
 
 **(recorded: `array-access.tsv`)** `getArray(index, count)` is 1-based and returns the
-slice of the outer dimension (count 0: all from the index); an index below 1 or a slice
-beyond the length raises `PSQLException` `22000`. `getResultSet()` has the columns `INDEX`
+slice of the outer dimension; an index below 1 or a slice beyond the length raises
+`PSQLException` `22000`. On the text route, both `getArray(index, count)` and
+`getResultSet(index, count)` use the full outer dimension length for count 0 before
+applying the usual 1-based bounds check: `(1, 0)` selects the whole array, while
+`(2, 0)` raises `22000`. SQL array lower bounds do not change JDBC positions.
+`getResultSet()` has the columns `INDEX`
 (int4) and `VALUE` (the element type; for a multi-dimensional array the array type, each
 row holding a sub-array), one row per element of the outer dimension, type
 `TYPE_SCROLL_INSENSITIVE` (1004). `toString()` is the array text as received. The forms
