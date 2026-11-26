@@ -1581,12 +1581,19 @@ the statement text is TYPES 3.4.
   without; else the names.
 - With keys requested the result of the statement is an update count (7.2), so
   `executeUpdate` returns the number of rows **(probe A8)**.
-- `getGeneratedKeys()`: `checkOpen()`; a result set (`TYPE_SCROLL_INSENSITIVE`,
-  `CONCUR_READ_ONLY`, not counted for `closeOnCompletion`) over `new PqResultData(keyParts)`,
+- `getGeneratedKeys()`: `checkOpen()`; a `CONCUR_READ_ONLY` result set (not counted for
+  `closeOnCompletion`) over `new PqResultData(keyParts)`,
   which concatenates the rows of every part: after a batch it holds the keys of all
-  entries. When no keys were requested or no statement returned any, an empty result set
+  entries. When no keys were requested or no key result was captured, an empty result set
   without columns (`new MemoryResultData(new String[0], new int[0], List.of())`)
-  **(probe A8: 0 columns)**. The same object is returned until the next execution.
+  **(probe A8: 0 columns)**. Before an ordinary `Statement`'s first execution and after
+  its non-batch executions, both captured and fallback cursors use the originating
+  statement's result-set type (`TYPE_FORWARD_ONLY` by default, `TYPE_SCROLL_INSENSITIVE`
+  if explicitly requested). Return the same captured cursor until the next execution,
+  including when the captured result has a descriptor but no rows. If no key result was
+  captured, return a distinct empty cursor per call. For prepared statements and after
+  batch execution, the type remains `TYPE_SCROLL_INSENSITIVE` and the same object is
+  returned until the next execution.
 
 ## 9. PreparedStatement
 
