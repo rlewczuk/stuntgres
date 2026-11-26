@@ -1494,7 +1494,7 @@ and `jdbc/StmtExtensions.java` (STMT-05). pgjdbc: `PGStatement.java`.
 | Member | Behavior |
 |---|---|
 | `long DATE_POSITIVE_INFINITY`, `DATE_NEGATIVE_INFINITY`, `DATE_POSITIVE_SMALLER_INFINITY` | the values of `DateTimeText.POSITIVE_INFINITY`, `NEGATIVE_INFINITY`, `POSITIVE_SMALLER_INFINITY` (TYPES 12 point 7), written as literals; a unit test compares them. |
-| `long getLastOID() throws SQLException` | `oidValue()` of the last command result of the last execution; 0 when none. `execOne` records it in a field of `StmtCore` (`long lastOid`). |
+| `long getLastOID() throws SQLException` | 0 before execution or when there is no result. `-1` while the current result is the row result of a successful ordinary `SELECT`. The OID of the last command result of the last execution comes from `PqResult.oidValue()` (0 when the command has no OID); `execOne` records the command OID in a field of `StmtCore` (`long lastOid`). |
 | `void setUseServerPrepare(boolean flag) throws SQLException`, `boolean isUseServerPrepare()` (both `@Deprecated`) | stored flag, no effect. |
 | `void setPrepareThreshold(int threshold) throws SQLException`, `int getPrepareThreshold()` | stored, initially the connection's; no effect (plan B8). |
 | `void setAdaptiveFetch(boolean adaptiveFetch)`, `boolean getAdaptiveFetch()` | stored; no effect. |
