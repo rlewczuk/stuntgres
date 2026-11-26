@@ -23,6 +23,7 @@ func TestArrayBuiltinAuthority(t *testing.T) {
 		{1011, Xid, "_xid", "XID[]"},
 		{1014, BPChar, "_bpchar", "BPCHAR[]"}, {1015, VarChar, "_varchar", "VARCHAR[]"}, {1016, Int8, "_int8", "BIGINT[]"},
 		{1021, Float4, "_float4", "REAL[]"}, {1022, Float8, "_float8", "DOUBLE PRECISION[]"}, {1028, Oid, "_oid", "OID[]"},
+		{791, Money, "_money", "MONEY[]"},
 		{1115, Timestamp, "_timestamp", "TIMESTAMP[]"}, {1182, Date, "_date", "DATE[]"},
 		{1183, Time, "_time", "TIME[]"}, {1185, Timestamptz, "_timestamptz", "TIMESTAMP WITH TIME ZONE[]"},
 		{1187, Interval, "_interval", "INTERVAL[]"}, {1231, Numeric, "_numeric", "NUMERIC[]"}, {1270, Timetz, "_timetz", "TIME WITH TIME ZONE[]"},

@@ -32,11 +32,7 @@ func copyBinaryProviders(t *testing.T, cases []copyBinaryProviderCase, expected 
 				for _, sql := range tc.setup {
 					c.exec(t, sql)
 				}
-				tableSQL := "CREATE TABLE copy_binary_probe(v " + tc.typ + ")"
-				if copyBinaryTableBoundary(t, c, tableSQL, tc.typ) {
-					return
-				}
-				c.exec(t, tableSQL)
+				c.exec(t, "CREATE TABLE copy_binary_probe(v "+tc.typ+")")
 				payload := tc.payload
 				if tc.build != nil {
 					payload = tc.build(t, c)

@@ -43,8 +43,7 @@ func TestEnumArrayAdmission(t *testing.T) {
 			t.Fatal("builtin element kind has no descriptor", id)
 		}
 	}
-	// Money is an admitted scalar element; its array is lookup-only and the
-	// refusal belongs to the builtin array descriptor, not element admission.
+	// Money follows the builtin scalar element admission path.
 	for _, d := range sqltype.Builtins() {
 		if d.ID() == sqltype.Money && !StoredArrayElement(d) {
 			t.Fatal("money scalar element admission changed")

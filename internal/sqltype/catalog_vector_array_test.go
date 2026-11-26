@@ -80,7 +80,7 @@ func TestCatalogVectorCompanionAuthority(t *testing.T) {
 	}
 	// Keep the entire existing lookup-only boundary inventory independently
 	// executable here; catalog names and metadata never grant value authority.
-	forbidden := "_cstring _pg_lsn _money _macaddr _macaddr8 _inet _cidr _refcursor _tsvector _tsquery _point _lseg _path _box _polygon _line _circle _pg_snapshot _txid_snapshot _xid8 _cid _regoper _regoperator datemultirange tsmultirange tstzmultirange"
+	forbidden := "_cstring _pg_lsn _macaddr _macaddr8 _inet _cidr _refcursor _tsvector _tsquery _point _lseg _path _box _polygon _line _circle _pg_snapshot _txid_snapshot _xid8 _cid _regoper _regoperator datemultirange tsmultirange tstzmultirange"
 	for _, name := range strings.Fields(forbidden) {
 		var d *Descriptor
 		for _, candidate := range types {

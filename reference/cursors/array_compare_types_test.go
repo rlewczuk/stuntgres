@@ -53,6 +53,7 @@ func TestReferenceArrayCompareTypesAndFrames(t *testing.T) {
 			{"timestamptz", "TIMESTAMPTZ '2000-01-01 00:00+00'=ANY(ARRAY[TIMESTAMPTZ '1999-12-31 19:00-05'])", true},
 			{"interval", "INTERVAL '1 day'=ANY(ARRAY[INTERVAL '24 hours'])", true},
 			{"money_list", "'1.00'::MONEY IN('1.00'::MONEY,'2.00'::MONEY)", true},
+			{"money_array", "'1.00'::MONEY<ALL(ARRAY['2.00'::MONEY])", true},
 			{"inet_list", "'192.0.2.1'::INET IN('192.0.2.1'::INET,'192.0.2.2'::INET)", true},
 			{"cidr_inet_list", "'192.0.2.0/24'::CIDR IN('192.0.2.0/24'::INET)", true},
 			{"enum", "'low'::ac_enum<ALL(ARRAY['high'::ac_enum])", true},
@@ -91,7 +92,6 @@ func TestReferenceArrayCompareTypesAndFrames(t *testing.T) {
 		// an existing prerequisite boundary, not owned by scalar comparisons.
 		// ARRAY constructors retain the ARRAY token position, not '['.
 		for _, tc := range []struct{ name, q, position string }{
-			{"money_array_boundary", "SELECT '1.00'::MONEY<ALL(ARRAY['2.00'::MONEY])", "26"},
 			{"inet_array_boundary", "SELECT '192.0.2.1'::INET=ANY(ARRAY['192.0.2.1'::INET])", "30"},
 			{"cidr_inet_array_boundary", "SELECT '192.0.2.0/24'::CIDR=ANY(ARRAY['192.0.2.0/24'::INET])", "33"},
 		} {

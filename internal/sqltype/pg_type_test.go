@@ -104,13 +104,6 @@ func TestPGTypeBuiltinFacts(t *testing.T) {
 	if !ok || !seed.HasDefaultTree || !seed.HasDefault || seed.DefaultTree != "{SQLVALUEFUNCTION :op 4 :type 1184 :typmod 2 :location -1}" || seed.Default != "CURRENT_TIMESTAMP(2)" {
 		t.Fatal(seed, ok)
 	}
-	// Metadata admission must not turn a lookup-only companion into a codec.
-	if types[791].Concrete() {
-		t.Fatal("money array codec admission widened")
-	}
-	if _, err := types[791].Input(t.Context(), "{1}", -1); err == nil {
-		t.Fatal("lookup-only input became executable")
-	}
 }
 
 func TestPGTypeDomainComposition(t *testing.T) {

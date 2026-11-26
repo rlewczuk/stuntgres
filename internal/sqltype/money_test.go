@@ -108,9 +108,6 @@ func TestMoneyCodecAndExactCasts(t *testing.T) {
 		v, err := types[Money].Input(ctx, input, -1)
 		moneyUnitFailure(t, v, err, "22P02", "invalid input syntax for type money: \""+input+"\"")
 	}
-	if types[791].Concrete() {
-		t.Fatal("money array accidentally promoted")
-	}
 	if _, err := Integer(types[Money], 1); err == nil {
 		t.Fatal("integer constructor admitted money")
 	}
