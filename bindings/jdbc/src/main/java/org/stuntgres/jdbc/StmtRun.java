@@ -52,8 +52,15 @@ abstract class StmtRun extends StmtCore {
     final void runParsed(List<NativeStatement> statements, ParamValue[] parameters)
             throws SQLException {
         checkOpen();
+        if (closeOnCompletion && !openResultSets.isEmpty()) {
+            // Discard old unhanded rows so teardown can complete on the last live result.
+            results.clear();
+        }
         closeResults();
         if (statements.isEmpty()) {
+            if (closed) {
+                throw Errors.closedStatement();
+            }
             return;
         }
 
@@ -73,6 +80,10 @@ abstract class StmtRun extends StmtCore {
                 throw failure;
             } finally {
                 finishExecution(token, primary);
+            }
+            // Completion blocks handout, not SQL or its execution cleanup.
+            if (closed) {
+                throw Errors.closedStatement();
             }
         } catch (Throwable failure) {
             // The outcomes have not been handed out. Drop them without clearing new warnings.

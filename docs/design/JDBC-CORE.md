@@ -157,9 +157,11 @@ StatementRoot                      generated                                    
 └ StmtCore        state, checks, close, warnings                                      STMT-01A
                   result-set membership and removal                 STMT-01A-RESULT-CLOSE-STAGING
   └ StmtRun       the execution path, execute(String)                                 STMT-01B
+                  completion-triggered replacement                       STMT-01B-COMPLETION-REPLACEMENT
     └ StmtExecute     executeQuery, executeUpdate, executeLargeUpdate                 STMT-01C
       └ StmtResults       getResultSet, getUpdateCount, getMoreResults                STMT-02
-        └ StmtLimits      limits, hints, poolable, closeOnCompletion                  STMT-03
+        └ StmtLimits      completion methods and result-close hook         STMT-01B-COMPLETION-REPLACEMENT
+                          limits, hints, poolable                                    STMT-03
           └ StmtCancel        cancel, query timeout                                   STMT-04
             └ StmtBatch       addBatch, clearBatch, executeBatch                      BATCH-01
               └ StmtKeys      generated keys                                          KEYS-01
@@ -353,7 +355,8 @@ rejected). `Wrapper.unwrap` and `isWrapperFor` are implemented per class:
 |---|---|
 | STMT-01C-QUERY-UPDATE | `executeQuery(String)`, `executeUpdate(String)`, `executeLargeUpdate(String)` |
 | STMT-01A-STATE | `close()`, `getWarnings()`, `clearWarnings()`, `getConnection()`, `isClosed()` |
-| STMT-03-LIMITS | `getMaxFieldSize()`, `setMaxFieldSize(int)`, `getMaxRows()`, `setMaxRows(int)`, `setEscapeProcessing(boolean)`, `setCursorName(String)`, `setFetchDirection(int)`, `getFetchDirection()`, `setFetchSize(int)`, `getFetchSize()`, `getResultSetConcurrency()`, `getResultSetType()`, `getResultSetHoldability()`, `setPoolable(boolean)`, `isPoolable()`, `closeOnCompletion()`, `isCloseOnCompletion()` |
+| STMT-03-LIMITS | `getMaxFieldSize()`, `setMaxFieldSize(int)`, `getMaxRows()`, `setMaxRows(int)`, `setEscapeProcessing(boolean)`, `setCursorName(String)`, `setFetchDirection(int)`, `getFetchDirection()`, `setFetchSize(int)`, `getFetchSize()`, `getResultSetConcurrency()`, `getResultSetType()`, `getResultSetHoldability()`, `setPoolable(boolean)`, `isPoolable()` |
+| STMT-01B-COMPLETION-REPLACEMENT | `closeOnCompletion()`, `isCloseOnCompletion()` |
 | STMT-04-CANCEL | `getQueryTimeout()`, `setQueryTimeout(int)`, `cancel()` |
 | STMT-01B-RUN | `execute(String)` |
 | STMT-02-RESULTS | `getResultSet()`, `getUpdateCount()`, `getMoreResults()`, `getMoreResults(int)`, `getLargeUpdateCount()` |
@@ -1355,7 +1358,10 @@ returningColumns, quoteReturningIdentifiers)` with `scs` =
 
 `runParsed(statements, parameters)`, lock held:
 
-1. `checkOpen()`; `closeResults()`.
+1. `checkOpen()` first. If completion is enabled and there are live dependent result
+   sets, abandon the old outcomes that would otherwise still be available for handout.
+   `closeResults()` closes the live dependent results through their usual close hook;
+   closing the last one completes the statement (§7.5).
 2. `token = connection.beginExecute(first statement, statements.size() > 1)` (nothing when
    the list is empty: the results are then empty too).
 3. `executing = true`; `startTimer()`.
@@ -1364,8 +1370,13 @@ returningColumns, quoteReturningIdentifiers)` with `scs` =
 5. `stopTimer()`; `executing = false`; `connection.endExecute(token, failed)`. An
    exception of `endExecute` is added to the first one with `setNextException`, or thrown
    when there was none.
-6. On failure: the results stay empty and the exception is thrown. Otherwise the list of
-   `StmtResult` is the statement's result list and `resultIndex` is 0.
+6. On execution or cleanup failure, discard unpublished outcomes and propagate that
+   failure. Otherwise, if old-result teardown completed the statement, discard
+   unpublished outcomes and throw checked `55000` (`Errors.closedStatement()`) before
+   any row result or count can be handed out. Completion changes JDBC reporting, not
+   SQL execution or its cleanup, and promises no rollback or absence of SQL effects.
+   Otherwise the list of `StmtResult` is the statement's result list and `resultIndex`
+   is 0.
 
 `execOne`: sends one statement with `pq.execParams(statement.sql(), oids, values,
 formats)` built from `ParamValue.oid()`, `bytes()`, `format()` of its parameters (TYPES
@@ -1430,7 +1441,9 @@ and `getUpdateCount()` -1.
 
 ### 7.5 Limits and hints
 
-`jdbc/StmtLimits.java` (STMT-03).
+`jdbc/StmtLimits.java` is staged by STMT-01B-COMPLETION-REPLACEMENT for
+`closeOnCompletion()`, `isCloseOnCompletion()` and the `resultSetClosed` override;
+STMT-03-LIMITS adds the other fifteen methods.
 
 | Method | Behavior |
 |---|---|
@@ -1441,10 +1454,16 @@ and `getUpdateCount()` -1.
 | `setEscapeProcessing(boolean)` | stored; read by `parse` (7.2). |
 | `setCursorName(String)` | nothing. |
 | `setPoolable(boolean)` / `isPoolable()` | stored; initially false for a `Statement` **(probe A8)**, true for a `PreparedStatement` (set by `PsCore`'s constructor). |
-| `closeOnCompletion()` / `isCloseOnCompletion()` | sets the flag. Override of the hook `resultSetClosed`: after `super`, when the flag is set and `openResultSets` is empty and no result set remains to be handed out, the statement closes itself. |
+| `closeOnCompletion()` / `isCloseOnCompletion()` | Set or read the flag under `connection.lock` after `checkOpen()`; enabling alone does not close the statement. |
 | `getResultSetType()`, `getResultSetConcurrency()`, `getResultSetHoldability()` | the constructor's values. |
 
 Every method checks `checkOpen()`.
+
+The `resultSetClosed` override calls `super` for membership removal. With completion
+enabled, closing the last live dependent result closes the statement via `close()`
+unless a current or later row outcome can still be handed out. A count is not a
+dependent result. Replacement abandons the old handout before calling the same real
+close path (§7.2); it does not suppress completion.
 
 ### 7.6 Cancel and query timeout
 
@@ -2044,7 +2063,7 @@ classes and of mechanical tables, which are not part of the estimate. IDs are pr
 | `DRIVER-04B-DS-HONOURED` | Bean accessors of the honoured and stored properties: DsHonoured | `ds/common/DsHonoured.java` (replaces the stub of DRIVER-04A-DATASOURCE), `test: ds/DsHonouredTest.java` | DRIVER-04A-DATASOURCE | 230 + 90 |  |
 | `DRIVER-04C-DS-TRANSPORT` | Bean accessors of the ignored transport, TLS and authentication properties: DsIgnoredTransport | `ds/common/DsIgnoredTransport.java` (replaces the stub of DRIVER-04A-DATASOURCE), `test: ds/DsIgnoredTransportTest.java` | DRIVER-04A-DATASOURCE | 60 + 70 | 260 |
 | `DRIVER-04D-DS-TUNING` | Bean accessors of the ignored tuning properties: DsIgnoredTuning | `ds/common/DsIgnoredTuning.java` (replaces the stub of DRIVER-04A-DATASOURCE), `test: ds/DsIgnoredTuningTest.java` | DRIVER-04A-DATASOURCE | 60 + 70 | 260 |
-| `STMT-00-SKELETON` | Skeleton of the statement chain: generated StatementRoot, stubs, PgStatement | `jdbc/StatementRoot.java` (generated), `jdbc/StmtCore.java` (stub; staged by STMT-01A-LIFECYCLE-STAGING and STMT-01A-RESULT-CLOSE-STAGING, extended by STMT-01A-STATE), `jdbc/StmtRun.java` (stub; owner STMT-01B-RUN), `jdbc/StmtExecute.java` (stub; owner STMT-01C-QUERY-UPDATE), `jdbc/StmtResults.java` (stub; owner STMT-02-RESULTS), `jdbc/StmtLimits.java` (stub; owner STMT-03-LIMITS), `jdbc/StmtCancel.java` (stub; owner STMT-04-CANCEL), `jdbc/StmtBatch.java` (stub; owner BATCH-01-STATEMENT), `jdbc/StmtKeys.java` (stub; owner KEYS-01-GENERATED), `jdbc/StmtExtensions.java` (stub; owner STMT-05-EXTENSIONS), `jdbc/StmtFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/PgStatement.java`, `PGStatement.java` (stub; owner STMT-05-EXTENSIONS), `test: jdbc/StatementRootTest.java` | CONN-00-SKELETON | 170 + 60 | 300 |
+| `STMT-00-SKELETON` | Skeleton of the statement chain: generated StatementRoot, stubs, PgStatement | `jdbc/StatementRoot.java` (generated), `jdbc/StmtCore.java` (stub; staged by STMT-01A-LIFECYCLE-STAGING and STMT-01A-RESULT-CLOSE-STAGING, extended by STMT-01A-STATE), `jdbc/StmtRun.java` (stub; owner STMT-01B-RUN), `jdbc/StmtExecute.java` (stub; owner STMT-01C-QUERY-UPDATE), `jdbc/StmtResults.java` (stub; owner STMT-02-RESULTS), `jdbc/StmtLimits.java` (stub; staged by STMT-01B-COMPLETION-REPLACEMENT, extended by STMT-03-LIMITS), `jdbc/StmtCancel.java` (stub; owner STMT-04-CANCEL), `jdbc/StmtBatch.java` (stub; owner BATCH-01-STATEMENT), `jdbc/StmtKeys.java` (stub; owner KEYS-01-GENERATED), `jdbc/StmtExtensions.java` (stub; owner STMT-05-EXTENSIONS), `jdbc/StmtFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/PgStatement.java`, `PGStatement.java` (stub; owner STMT-05-EXTENSIONS), `test: jdbc/StatementRootTest.java` | CONN-00-SKELETON | 170 + 60 | 300 |
 | `PSTMT-00-SKELETON` | Skeleton of the prepared-statement chain: generated PreparedRoot, stubs, PgPreparedStatement | `jdbc/PreparedRoot.java` (generated), `jdbc/PsCore.java` (stub; owner PSTMT-01-STORE), `jdbc/PsBasicSetters.java` (stub; owner PSTMT-02-BASIC-SETTERS), `jdbc/PsDateTimeSetters.java` (stub; owner PSTMT-03-DATETIME-SETTERS), `jdbc/PsStreamSetters.java` (stub; owner PSTMT-04-STREAM-SETTERS), `jdbc/PsObjectSetters.java` (stub; owner PSTMT-05-OBJECT-SETTERS), `jdbc/PsBatch.java` (stub; owner BATCH-02-PREPARED), `jdbc/PsMetaData.java` (stub; owner PSTMT-90-METADATA), `jdbc/PsFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/PgPreparedStatement.java`, `test: jdbc/PreparedRootTest.java` | STMT-00-SKELETON | 140 + 60 | 310 |
 | `RS-00A-SKELETON` | Skeleton of the result-set and metadata chains: generated roots, ResultData, stubs, PgResultSet, PgResultSetMetaData | `jdbc/ResultSetRoot.java` (generated), `jdbc/ResultSetMetaDataRoot.java` (generated), `jdbc/ResultData.java`, `jdbc/RsCore.java` (stub; staged by STMT-01A-RESULT-CLOSE-STAGING, extended by RS-01A-FORWARD), `jdbc/RsScroll.java` (stub; owner RS-01B-SCROLL), `jdbc/RsColumns.java` (stub; owner RS-02-COLUMNS), `jdbc/RsTextGetters.java` (stub; owner RS-03-TEXT-GETTERS), `jdbc/RsNumberGetters.java` (stub; owner RS-04-NUMBER-GETTERS), `jdbc/RsDateTimeGetters.java` (stub; owner RS-05-DATETIME-GETTERS), `jdbc/RsObjectGetters.java` (stub; owner RS-06-OBJECT-GETTERS), `jdbc/RsReadOnlyUpdates.java` (stub; owner RS-90-READONLY-UPDATES), `jdbc/RsFeatures.java` (stub; owner JDBC-DESIGN-FEATURES), `jdbc/RsmdBasic.java` (stub; owner RSMD-01-BASIC), `jdbc/RsmdCatalog.java` (stub; owner RSMD-02-CATALOG), `jdbc/PgResultSet.java`, `jdbc/PgResultSetMetaData.java`, `PGResultSetMetaData.java` (stub; owner RSMD-02-CATALOG), `test: jdbc/ResultSetRootTest.java` | STMT-00-SKELETON | 230 + 70 | 1150 |
 | `RS-00B-DATA` | Result data: PqResultData and MemoryResultData | `jdbc/PqResultData.java`, `jdbc/MemoryResultData.java`, `test: jdbc/ResultDataTest.java` | RS-00A-SKELETON, PQ-05A-RESULT-CLASS | 170 + 150 |  |
@@ -2052,6 +2071,7 @@ classes and of mechanical tables, which are not part of the estimate. IDs are pr
 | `STMT-01A-RESULT-CLOSE-STAGING` | StmtResult, live data and close state, statement result membership and removal | `jdbc/StmtResult.java` (new), `jdbc/RsCore.java` (data ownership, close and isClosed only), `jdbc/StmtCore.java` (membership/removal only), `test: jdbc/ResultCloseStagingTest.java` | RS-00B-DATA, CONN-07-FACTORIES, STMT-01A-LIFECYCLE-STAGING (complete list) | 100 + 170 |  |
 | `STMT-01A-STATE` | StmtCore: remaining statement state, open check, result teardown, close, warnings, timer hooks | `jdbc/StmtCore.java` (extends the staged class), `test: jdbc/StmtCoreTest.java` | STMT-00-SKELETON, CONN-07-FACTORIES, RS-00A-SKELETON, STMT-01A-WARNINGS-CONTRACT, STMT-01A-RESULT-CLOSE-STAGING | 160 + 110 |  |
 | `STMT-01B-RUN` | StmtRun: execution, outcome construction and result handout with the staged StmtResult; Statement.execute(String) | `jdbc/StmtRun.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtRunTest.java` | STMT-01A-STATE, CONN-01B-EXEC, RS-00B-DATA, SQL-03-STATEMENTS, SQL-05-ESCAPES, SET-01-BASIC, PQ-11-COPY | 240 + 190 |  |
+| `STMT-01B-COMPLETION-REPLACEMENT` | Completion during replacement and the three-member completion stage | `jdbc/StmtRun.java` (replacement only), `jdbc/StmtLimits.java` (completion methods and result-close override only), `test: jdbc/StmtCompletionReplacementTest.java` | RS-04-NUMBER-GETTERS | 80 + 130 |  |
 | `STMT-01C-QUERY-UPDATE` | StmtExecute: executeQuery, executeUpdate and executeLargeUpdate with a statement text | `jdbc/StmtExecute.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtExecuteTest.java` | STMT-01B-RUN | 90 + 170 |  |
 | `STMT-02-RESULTS` | StmtResults: getResultSet, getUpdateCount, getLargeUpdateCount, getMoreResults | `jdbc/StmtResults.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtResultsTest.java` | STMT-01B-RUN | 120 + 190 |  |
 | `RS-01A-FORWARD` | RsCore: next, position answers and remaining lifetime, identity, metadata, warnings and wrappers | `jdbc/RsCore.java` (extends the staged class), `test: jdbc/RsCoreTest.java` | RS-00B-DATA, STMT-01C-QUERY-UPDATE, STMT-02-RESULTS | 200 + 200 |  |
@@ -2066,7 +2086,7 @@ classes and of mechanical tables, which are not part of the estimate. IDs are pr
 | `RS-90-READONLY-UPDATES` | RsReadOnlyUpdates: the update methods of a read-only result set and the two update hooks | `jdbc/RsReadOnlyUpdates.java` (replaces the stub of RS-00A-SKELETON), `test: jdbc/RsReadOnlyUpdatesTest.java` | RS-02-COLUMNS | 290 + 140 |  |
 | `RSMD-01-BASIC` | RsmdBasic: ResultSetMetaData from the column descriptors and the type table | `jdbc/RsmdBasic.java` (replaces the stub of RS-00A-SKELETON), `test: jdbc/RsmdBasicTest.java` | RS-01A-FORWARD, TYPE-02-TABLE, TYPE-00B-TESTDATA, TYPE-99-DRAFT-REMOVE | 160 + 200 |  |
 | `RSMD-02-CATALOG` | RsmdCatalog: metadata answers from the catalog and PGResultSetMetaData | `jdbc/RsmdCatalog.java` (replaces the stub of RS-00A-SKELETON), `PGResultSetMetaData.java` (replaces the stub of RS-00A-SKELETON), `test: jdbc/RsmdCatalogTest.java`, `test: jdbc/RsmdBaseNamesTest.java` | RSMD-01-BASIC, CONN-01B-EXEC | 170 + 210 |  |
-| `STMT-03-LIMITS` | StmtLimits: maxRows, maxFieldSize, fetch hints, escape processing, poolable, closeOnCompletion | `jdbc/StmtLimits.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtLimitsTest.java` | STMT-02-RESULTS, STMT-01C-QUERY-UPDATE, RS-03-TEXT-GETTERS, RS-01B-SCROLL | 170 + 220 |  |
+| `STMT-03-LIMITS` | StmtLimits: maxRows, maxFieldSize, fetch hints, escape processing, poolable | `jdbc/StmtLimits.java` (extends the staged class), `test: jdbc/StmtLimitsTest.java` | STMT-02-RESULTS, STMT-01C-QUERY-UPDATE, RS-03-TEXT-GETTERS, RS-01B-SCROLL, STMT-01B-COMPLETION-REPLACEMENT | 170 + 220 |  |
 | `STMT-04-CANCEL` | StmtCancel and CancelTimer: Statement.cancel and the query timeout | `jdbc/StmtCancel.java` (replaces the stub of STMT-00-SKELETON), `jdbc/CancelTimer.java`, `test: jdbc/StmtCancelTest.java`, `test: jdbc/CancelTimerTest.java` | STMT-02-RESULTS, STMT-01C-QUERY-UPDATE, RS-03-TEXT-GETTERS | 160 + 220 |  |
 | `STMT-05-EXTENSIONS` | StmtExtensions and the PGStatement interface; unwrap of statements | `jdbc/StmtExtensions.java` (replaces the stub of STMT-00-SKELETON), `PGStatement.java` (replaces the stub of STMT-00-SKELETON), `test: jdbc/StmtExtensionsTest.java` | STMT-01C-QUERY-UPDATE, CODEC-02-DATETIME | 100 + 120 |  |
 | `CONN-02-TXN` | ConnTxn: autocommit, implicit BEGIN, commit, rollback, atomic multi-statement calls | `jdbc/ConnTxn.java` (replaces the stub of CONN-00-SKELETON), `test: jdbc/ConnTxnTest.java`, `test: jdbc/ConnTxnStatusTest.java` | CONN-01B-EXEC, STMT-01C-QUERY-UPDATE, STMT-02-RESULTS, RS-03-TEXT-GETTERS, STMT-04-CANCEL | 140 + 260 |  |
@@ -2092,7 +2112,7 @@ classes and of mechanical tables, which are not part of the estimate. IDs are pr
 | `TYPE-94-ROUNDTRIP-SET` | Round trip of the setter table through a real PreparedStatement, and the NUL cases | `test: core/SetterCalls.java` (edit: remove the modifier final from the class and from nothing else; owner JDBC-SET-05-TABLE), `test: core/JdbcSetterCalls.java` (new, test support), `test: core/SetRoundTripTest.java`, `test: core/NulRoundTripTest.java` | PSTMT-05-OBJECT-SETTERS, PSTMT-03-DATETIME-SETTERS, PSTMT-04-STREAM-SETTERS, SET-05-TABLE, TYPE-90-ROUNDTRIP-SUPPORT | 0 + 380 |  |
 | `TYPE-95-ROUNDTRIP-SQL` | Round trip of statement text: nativeSQL, multi-statement strings with parameters, generated keys | `test: core/SqlRoundTripTest.java` | CONN-05-SESSION, BATCH-02-PREPARED, TYPE-99-DRAFT-REMOVE, TYPE-00B-TESTDATA | 0 + 280 |  |
 | `TYPE-96-ROUNDTRIP-ARRAY` | Round trip of arrays: array parameters, createArrayOf and the recorded Array calls | `test: core/ArrayRoundTripTest.java` | PSTMT-05-OBJECT-SETTERS, CONN-08-WRAPPER, TYPE-90-ROUNDTRIP-SUPPORT | 0 + 280 |  |
-| **61 parts** | | | | **8610 + 11050** | **2890** |
+| **62 parts** | | | | **8690 + 11180** | **2890** |
 
 Changes against the list of the part record: the skeleton parts (`CONN-00`, `STMT-00`,
 `PSTMT-00`, `RS-00A`, `RS-00B`) are new (1.3); `CONN-01`, `STMT-01`, `RS-01`, `CONN-04` and
