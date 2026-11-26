@@ -13919,14 +13919,21 @@ wait failures. Controlled delivery can require genuinely readable SQL data befor
 returning a scripted mask; neither that mask nor a controlled clock is real OS
 evidence. No same-listener concurrent use or descriptor reads, writes or closes.
 
-The parent's negative-descriptor full-entry check remains a separate mandatory gate:
-successful empty intake followed by a negative descriptor must report
-`waiting for notifications failed: invalid socket descriptor` before poll, with no
-retirements. This fixture forwards `PQsocket` unchanged and admits no descriptor
-override. The earlier controlled design probe that supplied a negative descriptor is
-component evidence only. Failure of consume on an already-closed socket proves the
-reading path, not this check. Neither substitutes for the parent gate; fixture
-qualification in Oracle/Server on JDK 17 and 21 is not parent runtime acceptance.
+The negative-descriptor guard of §7.4 ships unchanged and is evidenced at component
+level only. In pinned libpq 18.6 an absent socket, or a read that detects transport
+loss and drops the socket, fails `PQconsumeInput` and takes the reading path. On
+ordinary owned-session input, `PQnotifies` then parses buffered data without dropping
+the socket; only fatal protocol or allocation failures abandon the connection, and
+neither is an admitted route. No supported single-owner route therefore reaches an
+actual negative `PQsocket` after a successful empty intake, and no full-entry
+negative-descriptor run is required. The existing controlled evidence from the
+JDBC-PQ-00-NOTIFY-POLL-CONTRACT design probe satisfies the negative-descriptor case
+of the timing witnesses: after one empty intake and one descriptor lookup it reports
+CALL_FAILED `waiting for notifications failed: invalid socket descriptor` with no
+poll and zero retirements. The parent does not rerun it. This fixture forwards
+`PQsocket` unchanged and admits no descriptor override. Failure of consume on an
+already-closed socket proves the reading path, not the guard. Fixture qualification
+in Oracle/Server on JDK 17 and 21 is not parent runtime acceptance.
 
 Run in oracle and server mode.
 
