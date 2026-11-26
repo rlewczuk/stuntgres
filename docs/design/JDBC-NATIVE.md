@@ -10697,8 +10697,8 @@ database properties, uses ordinary NativeLoader/real-library setup, arms around 
 actual family boundary, disarms in finally and then demonstrates subsequent success.
 No consuming family edits LoaderProbe or duplicates its interceptor. The loader
 supplies the ordinary support. Only CONN-BASE, SESSION, ESCAPE, RESULT-COPY, EXEC,
-CANCEL, EXT, COPY and PARAMS also use their own admitted private child companions and
-typed controls (see their respective ownership proof subsections below).
+CANCEL, EXT, COPY, PARAMS and PREPARED also use their own admitted private child
+companions and typed controls (see their respective ownership proof subsections below).
 Only this repair's isolated disposable candidate child JVM proof may load a temporary
 shim directly from its proof main before the future loader exists. That exception
 does not authorize production fake database calls, fault switches, global/TLS error
@@ -13595,6 +13595,64 @@ failure frees types/name/SQL once; execPrepared frees partial params before retu
 Add ConnPreparedTest required-result faults for each entry and types/params cleanup;
 keep all seven original describe/unknown-close/unnamed/syntax/duplicate/binary/
 argument cases and feature gates; server errors remain PqResult.
+
+##### PREPARED ownership proof (JDBC-PQ-00-PREPARED-OWNERSHIP-FIXTURE)
+
+Add one Oracle/Server case with `@RequiresFeature(Feature.CLOSE_PREPARED)` to
+`ConnPreparedTest` without moving its seven ordinary cases to the fixture. Its nested
+public static `Probe.main` calls `PreparedFaultFixture.probe(args,
+PqConnection::prepare, PqConnection::execPrepared, PqConnection::describePrepared,
+PqConnection::closePrepared)`; the case calls
+`PreparedFaultFixture.verify(PreparedFaultFixture.run(Probe.class, db.conninfo()))` on
+the actual class lease. The bridge lets the fixture compile before the owner lands,
+but the four checked owner methods, not direct JNI calls, supply each measured call.
+
+Only `src/test/java/org/stuntgres/pq/PreparedFaultFixture.java` and
+`src/test/resources/org/stuntgres/pq/prepared-fault-fixture.c` implement the private
+proof. Compile §5.6's exact `sjni_prepared.c`, the integrated `sjni_params.c`, shipped
+`sjni_result.c` and `sjni_util.c` as separate C11 objects with warnings as errors and
+only the matching fixture observation for each object. Use the generated JNI
+declarations; localize the four renamed owner bodies behind the original JNI entries
+and keep the result domain. Link the unchanged loader and required connection support.
+Neither the shipping shim nor its provider table changes; a thread-local typed view
+observes the four provider calls, `clear` and `ntuples`. The actual loader and
+unchanged `LoaderProbe` run the child on the current JDK under `-Xcheck:jni`; admit
+only the absolute pinned libpq 18.6 dependency-first chain and Oracle/Server modes.
+Pass a private one-shot lease path, unlink before reading the lease and loading the
+shim, and admit no proof on uncertain process or workspace retirement.
+
+Each interval borrows one live handle on the probe platform thread and admits one call
+of one named entry. Native receipts track the actual name, SQL, type, value, length,
+arena and format acquisitions, copies and completed matching frees with symbolic
+identities, and attribute each free to `sjni_params_free` or the owner. On dispatch
+they check the same `PGconn` and the actual arguments: prepare's name, SQL and requested
+OIDs 23/23/25/25; execPrepared's name, the mixed text/binary/SQL NULL/nonnull empty
+vectors with their arena, lengths and formats, no OIDs and text result format; the
+name of describe and close. A genuine acquired result is passed to the original
+converter only after all input frees, and must match one completed provider clear.
+Genuine provider NULL, converter NULL and nonnull results are distinct; no receipt
+contains native addresses.
+
+Per entry, measure success, a genuine diagnostic result (duplicate prepare `42P05`;
+missing execute and describe `26000`; closing a missing name gives COMMAND_OK) and an
+observed bad connection, which gives the exact `CALL_FAILED` `the command failed: no
+connection to the server` with no clear. Its silent reporter lookup, and the silent
+result constructor, give exact `CALL_FAILED` `the native shim failed without an
+exception`; only the constructor path has an acquired result and a matching clear.
+Inject pending at the acquired-result guard of each entry (the 10th, 16th, 5th and
+5th ExceptionCheck of prepare, execute, describe and close), after prepare's types
+region with name, SQL and OIDs owned, and after execute's binary arena copy, before
+the formats allocation. Keep the original throwable by identity. Input failures do not
+enter the provider; the owner frees types, name and SQL, and for execute the shared
+helper frees values, lengths and arena before the caller frees the name.
+
+Detach and validate the bounded ordered receipt against each scenario and generation;
+reject altered receipts, unexpected events, live-at-return resources and replay. No
+fixture cleanup may stand in for the original owner's release. Disarm in `finally`;
+after each injection require an independent successful call of the same entry on a
+fresh connection in the same child. Pre-parent qualification may privately stage only
+the exact hash-recorded §5.6 and §9.5 payloads and one disposable selector; it does
+not establish the owning test, ordinary PREPARED acceptance or native parity.
 
 Step. Write `sjni_prepared.c` as in 5.6 and `ConnPrepared.java` as in 9.5.
 
