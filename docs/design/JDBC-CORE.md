@@ -1825,8 +1825,15 @@ abstract class RsReadOnlyUpdates extends RsObjectGetters
   (`updateNull` passes null); every label form goes through `findColumn`. The three
   stream forms with an `int` length call `checkUpdateable()` first and then pass the
   stream or reader on unread.
-- `insertRow`, `updateRow`, `deleteRow`, `refreshRow`, `cancelRowUpdates`,
-  `moveToInsertRow`, `moveToCurrentRow`: `checkOpen()`, then `checkUpdateable()`.
+- `insertRow`, `updateRow`, `deleteRow`, `refreshRow`, `moveToInsertRow`,
+  `moveToCurrentRow`: `checkOpen()`, then `checkUpdateable()`.
+- `cancelRowUpdates()`: hold `connection.lock` and call `checkOpen()` first
+  (`55000` if closed). With `CONCUR_READ_ONLY` and a current row
+  (`0 <= row < rowCount`, 10.1–10.2), return normally without changing the cursor,
+  result data, `wasNull`, or ownership, and without sending SQL or canceling
+  server work. This narrow compatibility rule follows pgjdbc 42.7.13 on
+  PostgreSQL 18.6, rather than the Java 17 read-only exception. Otherwise call
+  `checkUpdateable()` as before.
 - `rowUpdated()`, `rowInserted()`, `rowDeleted()`: `checkOpen()`, false.
 - In this design `checkUpdateable()` always raises, also for a result set requested with
   `CONCUR_UPDATABLE` (5.5); the implementer confirms class and SQLState for a read-only
