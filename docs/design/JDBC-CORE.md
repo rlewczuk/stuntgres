@@ -1461,10 +1461,17 @@ final class CancelTimer
 
 ### 7.7 Warnings
 
-Notices of an execution are chained on the statement in arrival order (`getWarnings()`
-returns the first; `clearWarnings()` and the next execution drop them); notices of the
-driver's own statements go to the connection (5.1). A result set has no warnings:
-`ResultSet.getWarnings()` is null. pgjdbc: `PgStatement.addWarning`.
+Notices of an execution are chained on the statement in arrival order. `getWarnings()`
+checks only the statement's own closed flag, raising the closed-statement
+`PSQLException` (`55000`, §4.4) after explicit statement close. Closing only the
+connection does not prevent reading the statement's warning chain: `getWarnings()`
+returns the first warning, or `null` if the chain is empty. Connection-required
+operations still use the connection-first `checkOpen()` in §7.1.
+
+`clearWarnings()` clears the statement's warning chain without an open check and
+returns normally even after explicit statement close. The next execution also drops
+the chain. Notices of the driver's own statements go to the connection (5.1). A result
+set has no warnings: `ResultSet.getWarnings()` is null. pgjdbc: `PgStatement.addWarning`.
 
 ### 7.8 `PGStatement`
 
