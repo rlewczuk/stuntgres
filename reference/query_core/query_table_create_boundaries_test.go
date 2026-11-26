@@ -14,7 +14,7 @@ func TestReferenceQueryTableCreateBoundaries(t *testing.T) {
 		{"tablespace", "CREATE TABLE qc_boundary TABLESPACE pg_default AS SELECT 1 AS i", "TABLESPACE", "table tablespaces are unsupported"},
 		{"execute", "CREATE TABLE qc_boundary AS EXECUTE qc_prepared", "EXECUTE", "CREATE TABLE AS EXECUTE is unsupported"},
 		{"table", "CREATE TABLE qc_boundary AS TABLE qc_source", "TABLE", "TABLE queries are unsupported"},
-		{"into_temp", "SELECT 1 AS i INTO TEMP qc_boundary", "TEMP", "temporary tables are unsupported"},
+		{"into_temp", "SELECT 1 AS i INTO TEMP qc_boundary", "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -23,7 +23,7 @@ func TestReferenceQueryTableCreateBoundaries(t *testing.T) {
 				t.Run(b.Name, func(t *testing.T) {
 					_, run := fixture.QueryTableCreateSession(t, p, b)
 					fixture.QueryTableCreateSource(run)
-					if b.PG {
+					if b.PG || tc.name == "into_temp" {
 						if tc.name == "execute" {
 							run(fixture.Exec("PREPARE qc_prepared AS SELECT 1 AS i", 0))
 						}

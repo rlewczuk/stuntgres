@@ -194,7 +194,7 @@ package parser
  tables []*CreateTable
  table *CreateTable
  queryTable *CreateQueryTable
- into *ObjectName
+ selectInto selectIntoClause
  modes []TransactionMode
  mode TransactionMode
  isolation TransactionIsolation
@@ -575,7 +575,7 @@ package parser
 %type <selectStmt> query_table_body
 %type <desc> query_table_data
 %type <tok> data_word
-%type <into> into_clause
+%type <selectInto> into_clause
 %type <parenthesizedQuery> select_with_parens
 %type <desc> set_modifier
 %type <stmt> create_domain drop_domain alter_domain create_enum create_composite alter_enum
@@ -3417,15 +3417,15 @@ value: NULL { $$ = Value{Kind:NullValue, Pos:$1.pos} }
 select_projection: projection { $$=$1 }
  | DISTINCT projection { $2.Distinct=&DistinctClause{Pos:$1.pos};$$=$2 }
  | DISTINCT ON '(' row_fields ')' projection { $6.Distinct=&DistinctClause{On:$4,Pos:$1.pos};$$=$6 } ;
-into_clause: /* empty */ %prec NAME_LIST {$$=nil}
- | INTO relation_name {n:=$2;$$=&n}
- | INTO TABLE relation_name {n:=$3;$$=&n}
- | INTO TEMP relation_name {sqllex.(*lexer).deferUnsupported($2,"temporary tables are unsupported");n:=$3;$$=&n}
- | INTO TEMP TABLE relation_name {sqllex.(*lexer).deferUnsupported($2,"temporary tables are unsupported");n:=$4;$$=&n}
- | INTO UNLOGGED relation_name {sqllex.(*lexer).deferUnsupported($2,"unlogged tables are unsupported");n:=$3;$$=&n}
- | INTO UNLOGGED TABLE relation_name {sqllex.(*lexer).deferUnsupported($2,"unlogged tables are unsupported");n:=$4;$$=&n} ;
-select_core: SELECT select_projection into_clause optional_from where group having windows { $2.Into=$3;$2.From=$4;$2.Where=$5;$2.GroupBy=$6;$2.Having=$7;$2.Windows=$8;$2.Pos=$1.pos;$$=$2 }
- | SELECT into_clause optional_from where group having windows %prec NAME_LIST { $$=&Select{Into:$2,From:$3,Where:$4,GroupBy:$5,Having:$6,Windows:$7,Pos:$1.pos} } ;
+into_clause: /* empty */ %prec NAME_LIST {$$=selectIntoClause{}}
+ | INTO relation_name {n:=$2;$$=selectIntoClause{name:&n}}
+ | INTO TABLE relation_name {n:=$3;$$=selectIntoClause{name:&n}}
+ | INTO TEMP relation_name {n:=$3;$$=selectIntoClause{name:&n,tempSite:sqllex.(*lexer).recordTempInto($2.pos.Offset)}}
+ | INTO TEMP TABLE relation_name {n:=$4;$$=selectIntoClause{name:&n,tempSite:sqllex.(*lexer).recordTempInto($2.pos.Offset)}}
+ | INTO UNLOGGED relation_name {sqllex.(*lexer).deferUnsupported($2,"unlogged tables are unsupported");n:=$3;$$=selectIntoClause{name:&n}}
+ | INTO UNLOGGED TABLE relation_name {sqllex.(*lexer).deferUnsupported($2,"unlogged tables are unsupported");n:=$4;$$=selectIntoClause{name:&n}} ;
+select_core: SELECT select_projection into_clause optional_from where group having windows { $2.Into=$3.name;$2.intoTempSite=$3.tempSite;$2.From=$4;$2.Where=$5;$2.GroupBy=$6;$2.Having=$7;$2.Windows=$8;$2.Pos=$1.pos;$$=$2 }
+ | SELECT into_clause optional_from where group having windows %prec NAME_LIST { $$=&Select{Into:$2.name,intoTempSite:$2.tempSite,From:$3,Where:$4,GroupBy:$5,Having:$6,Windows:$7,Pos:$1.pos} } ;
 /* Absorb consecutive parentheses before selecting the scalar, FROM or set-arm
  * category; these category reductions stay below ')' shift precedence. */
 select_with_parens: '(' query_select ')' { $$=parenthesizedQuery{Query:$2,Pos:$1.pos} }

@@ -33,6 +33,7 @@ func (e *Engine) prepareQueryTableLocked(
 	b analyze.Binding,
 ) (*CatalogStage, *catalog.Relation, bool, error) {
 	op := scope.Op
+	useTableCreationPolicy := s.Form == parser.CreateTableAs || (s.Form == parser.SelectInto && s.Persistence == parser.PersistenceTemporary)
 	persistence := string(s.Persistence)
 	if persistence == "" {
 		persistence = "logged"
@@ -40,7 +41,7 @@ func (e *Engine) prepareQueryTableLocked(
 	var changes *session.Journal
 	var ns ids.ObjectRef
 	var err error
-	if s.Form == parser.CreateTableAs {
+	if useTableCreationPolicy {
 		changes = scope.PendingCatalog().Clone()
 		ns, err = e.RelationCreationNamespaceLocked(auth, s.Name, persistence, changes)
 		if err == nil {
@@ -74,7 +75,7 @@ func (e *Engine) prepareQueryTableLocked(
 	if err = auth.CheckCreate(ns); err != nil {
 		return nil, nil, false, err
 	}
-	if s.Form == parser.CreateTableAs {
+	if useTableCreationPolicy {
 		persistence, err = access.AdjustRelationCreationPersistence(auth.View, auth, ns, persistence)
 		if err != nil {
 			return nil, nil, false, err
@@ -127,8 +128,11 @@ func (e *Engine) prepareQueryTableLocked(
 	if err != nil {
 		return nil, nil, false, err
 	}
+	if useTableCreationPolicy {
+		d.Persistence = persistence
+	}
 	if s.Form == parser.CreateTableAs {
-		d.Persistence, d.OnCommit = persistence, s.OnCommit
+		d.OnCommit = s.OnCommit
 	}
 	d.TableMethod, err = table.ResolveTableMethod(auth.Catalog, (DDLHost{E: e, Op: op}).DefaultTableAccessMethod())
 	if err != nil {
@@ -166,7 +170,7 @@ func (e *Engine) prepareQueryTableLocked(
 		d = stage.Get(d.Address()).(*catalog.Relation)
 	}
 	stage.RecordDDLCommand(session.StatementTraits(s).ModifyingTag(), d.Address())
-	if s.Form == parser.CreateTableAs && persistence == "temporary" {
+	if useTableCreationPolicy && persistence == "temporary" {
 		// Even an existing TEMP namespace must follow the statement journal:
 		// CompleteUtility cannot bypass its rows or outer-commit actions.
 		scope.Catalog = changes

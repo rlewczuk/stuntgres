@@ -197,7 +197,7 @@ type sqlSymType struct {
 	tables                    []*CreateTable
 	table                     *CreateTable
 	queryTable                *CreateQueryTable
-	into                      *ObjectName
+	selectInto                selectIntoClause
 	modes                     []TransactionMode
 	mode                      TransactionMode
 	isolation                 TransactionIsolation
@@ -34534,52 +34534,51 @@ sqldefault:
 	case 2485:
 		sqlDollar = sqlS[sqlpt-0 : sqlpt+1]
 		{
-			sqlVAL.into = nil
+			sqlVAL.selectInto = selectIntoClause{}
 		}
 	case 2486:
 		sqlDollar = sqlS[sqlpt-2 : sqlpt+1]
 		{
 			n := sqlDollar[2].objectName
-			sqlVAL.into = &n
+			sqlVAL.selectInto = selectIntoClause{name: &n}
 		}
 	case 2487:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			n := sqlDollar[3].objectName
-			sqlVAL.into = &n
+			sqlVAL.selectInto = selectIntoClause{name: &n}
 		}
 	case 2488:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
-			sqllex.(*lexer).deferUnsupported(sqlDollar[2].tok, "temporary tables are unsupported")
 			n := sqlDollar[3].objectName
-			sqlVAL.into = &n
+			sqlVAL.selectInto = selectIntoClause{name: &n, tempSite: sqllex.(*lexer).recordTempInto(sqlDollar[2].tok.pos.Offset)}
 		}
 	case 2489:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
-			sqllex.(*lexer).deferUnsupported(sqlDollar[2].tok, "temporary tables are unsupported")
 			n := sqlDollar[4].objectName
-			sqlVAL.into = &n
+			sqlVAL.selectInto = selectIntoClause{name: &n, tempSite: sqllex.(*lexer).recordTempInto(sqlDollar[2].tok.pos.Offset)}
 		}
 	case 2490:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]
 		{
 			sqllex.(*lexer).deferUnsupported(sqlDollar[2].tok, "unlogged tables are unsupported")
 			n := sqlDollar[3].objectName
-			sqlVAL.into = &n
+			sqlVAL.selectInto = selectIntoClause{name: &n}
 		}
 	case 2491:
 		sqlDollar = sqlS[sqlpt-4 : sqlpt+1]
 		{
 			sqllex.(*lexer).deferUnsupported(sqlDollar[2].tok, "unlogged tables are unsupported")
 			n := sqlDollar[4].objectName
-			sqlVAL.into = &n
+			sqlVAL.selectInto = selectIntoClause{name: &n}
 		}
 	case 2492:
 		sqlDollar = sqlS[sqlpt-8 : sqlpt+1]
 		{
-			sqlDollar[2].selectStmt.Into = sqlDollar[3].into
+			sqlDollar[2].selectStmt.Into = sqlDollar[3].selectInto.name
+			sqlDollar[2].selectStmt.intoTempSite = sqlDollar[3].selectInto.tempSite
 			sqlDollar[2].selectStmt.From = sqlDollar[4].fromItem
 			sqlDollar[2].selectStmt.Where = sqlDollar[5].expr
 			sqlDollar[2].selectStmt.GroupBy = sqlDollar[6].groupClause
@@ -34591,7 +34590,7 @@ sqldefault:
 	case 2493:
 		sqlDollar = sqlS[sqlpt-7 : sqlpt+1]
 		{
-			sqlVAL.selectStmt = &Select{Into: sqlDollar[2].into, From: sqlDollar[3].fromItem, Where: sqlDollar[4].expr, GroupBy: sqlDollar[5].groupClause, Having: sqlDollar[6].expr, Windows: sqlDollar[7].windows, Pos: sqlDollar[1].tok.pos}
+			sqlVAL.selectStmt = &Select{Into: sqlDollar[2].selectInto.name, intoTempSite: sqlDollar[2].selectInto.tempSite, From: sqlDollar[3].fromItem, Where: sqlDollar[4].expr, GroupBy: sqlDollar[5].groupClause, Having: sqlDollar[6].expr, Windows: sqlDollar[7].windows, Pos: sqlDollar[1].tok.pos}
 		}
 	case 2494:
 		sqlDollar = sqlS[sqlpt-3 : sqlpt+1]

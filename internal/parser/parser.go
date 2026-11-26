@@ -99,9 +99,14 @@ func parseWithOptions(query string, options Options, readonlyRecipe bool) ([]Sta
 		if query, ok := statement.(*Select); ok {
 			first := LeftmostSelect(query)
 			if first != nil && first.Into != nil {
+				persistence := PersistenceDefault
+				if site := first.intoTempSite; site != 0 {
+					l.tempIntoOffsets[site-1] = 0
+					persistence = PersistenceTemporary
+				}
 				destination := *first.Into
-				first.Into = nil
-				statement = &CreateQueryTable{Name: destination, Query: query, Pos: query.Pos, Form: SelectInto}
+				first.Into, first.intoTempSite = nil, 0
+				statement = &CreateQueryTable{Name: destination, Query: query, Pos: query.Pos, Form: SelectInto, Persistence: persistence}
 				if explanation != nil {
 					explanation.Statement = statement
 				} else {
@@ -138,6 +143,14 @@ func parseWithOptions(query string, options Options, readonlyRecipe bool) ([]Sta
 			return nil, err
 		}
 	}
+	// Query-source diagnostics take precedence. Any explicit TEMP site left
+	// over was not lowered, even if its container is outside the source walk.
+	for _, offset := range l.tempIntoOffsets {
+		if offset != 0 {
+			l.failAt("0A000", "temporary tables are unsupported", offset-1)
+			return nil, l.err
+		}
+	}
 	return l.statements, nil
 }
 
@@ -164,6 +177,16 @@ func (l *lexer) validateInsertValues(values *ValuesQuery) bool {
 	}
 	values.Rows = replay.statements[0].(*Insert).Rows
 	return true
+}
+
+type selectIntoClause struct {
+	name     *ObjectName
+	tempSite int
+}
+
+func (l *lexer) recordTempInto(offset int) int {
+	l.tempIntoOffsets = append(l.tempIntoOffsets, offset+1)
+	return len(l.tempIntoOffsets)
 }
 
 func nonFirstSetInto(query, first *Select) *ObjectName {

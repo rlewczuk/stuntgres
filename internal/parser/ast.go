@@ -1615,6 +1615,7 @@ type Select struct {
 	RoutineReturn bool // SQL-standard RETURN, represented as a single-target query.
 	With          []CommonTableExpression
 	WithRecursive bool
+	Parenthesized bool // Explicit query operand grouping.
 	From          FromItem
 	Values        *ValuesQuery
 	Targets       []Expr
@@ -1630,7 +1631,7 @@ type Select struct {
 	Bounds        *QueryBounds
 	Distinct      *DistinctClause
 	Set           *SetQuery
-	Parenthesized bool // Explicit query operand grouping.
+	intoTempSite  int // One-based parse-local site, cleared with Into during normalization.
 }
 
 func (*Select) statement() {}

@@ -33,6 +33,9 @@ func TestQueryTableCreateAST(t *testing.T) {
 			if !ok || creation.Form != tc.form || creation.NoData != tc.noData || creation.Name.Parts[len(creation.Name.Parts)-1].Text != "copy" || creation.Query == nil {
 				t.Fatal(statements[0])
 			}
+			if tc.form == SelectInto && creation.Persistence != PersistenceDefault {
+				t.Fatal(creation.Persistence)
+			}
 			if LeftmostSelect(creation.Query).Into != nil {
 				t.Fatal("destination remained executable query metadata")
 			}
@@ -48,6 +51,75 @@ func TestQueryTableCreateAST(t *testing.T) {
 			}
 			if strings.Contains(tc.sql, "IF NOT EXISTS") != creation.IfNotExists {
 				t.Fatal(creation.IfNotExists)
+			}
+		})
+	}
+}
+
+func TestQueryTableCreateTemporaryInto(t *testing.T) {
+	assertProjection := func(t *testing.T, producer *Select, value int64) {
+		t.Helper()
+		if producer == nil || producer.Set != nil || producer.Into != nil || producer.intoTempSite != 0 || len(producer.Targets) != 1 || len(producer.Labels) != 1 || producer.Labels[0].Text != "x" {
+			t.Fatalf("unexpected producer: %+v", producer)
+		}
+		literal, ok := producer.Targets[0].(LiteralExpr)
+		if !ok || literal.Value.Kind != IntegerValue || literal.Value.Integer != value {
+			t.Fatalf("projection = %v, want integer %d", producer.Targets[0], value)
+		}
+	}
+	for _, tc := range []struct {
+		sql       string
+		parts     []string
+		unionAll  bool
+		noTargets bool
+	}{
+		{`SELECT 1 AS x INTO TEMP copy`, []string{"copy"}, false, false},
+		{`SELECT 1 AS x INTO TEMP TABLE copy`, []string{"copy"}, false, false},
+		{`/* é */ SELECT 1 AS x INTO TEMPORARY "Schéma"."copié"`, []string{`"Schéma"`, `"copié"`}, false, false},
+		{`SELECT 1 AS x INTO TEMPORARY TABLE copy UNION ALL SELECT 2 AS x`, []string{"copy"}, true, false},
+		{`SELECT INTO TEMP copy FROM source`, []string{"copy"}, false, true},
+	} {
+		t.Run(tc.sql, func(t *testing.T) {
+			position := func(token string) Position {
+				offset := strings.Index(tc.sql, token)
+				return Position{Offset: offset, Character: len([]rune(tc.sql[:offset])) + 1}
+			}
+			statements, err := Parse(tc.sql)
+			if err != nil || len(statements) != 1 {
+				t.Fatal(statements, err)
+			}
+			creation, ok := statements[0].(*CreateQueryTable)
+			selectPos := position("SELECT")
+			if !ok || creation.Form != SelectInto || creation.Persistence != PersistenceTemporary || creation.OnCommit != OnCommitUnspecified || creation.OnCommitPos != (Position{}) || creation.Pos != selectPos || creation.Query == nil {
+				t.Fatalf("unexpected statement: %+v", statements[0])
+			}
+			if len(creation.Name.Parts) != len(tc.parts) {
+				t.Fatalf("unexpected destination: %+v", creation.Name)
+			}
+			for i, raw := range tc.parts {
+				want := Identifier{Text: strings.Trim(raw, `"`), Pos: position(raw)}
+				if got := creation.Name.Parts[i]; got != want {
+					t.Fatalf("destination part %d = %+v, want %+v", i, got, want)
+				}
+			}
+			producer := creation.Query
+			if producer.Pos != selectPos || producer.Into != nil || producer.intoTempSite != 0 {
+				t.Fatalf("unexpected query: %+v", producer)
+			}
+			if tc.unionAll {
+				set := producer.Set
+				if set == nil || set.Operator != "union" || !set.All {
+					t.Fatalf("expected UNION ALL, got %+v", set)
+				}
+				assertProjection(t, set.Right, 2)
+				producer = set.Left
+			}
+			if tc.noTargets {
+				if len(producer.Targets) != 0 || len(producer.Labels) != 0 || producer.From == nil {
+					t.Fatalf("unexpected targetless producer: %+v", producer)
+				}
+			} else {
+				assertProjection(t, producer, 1)
 			}
 		})
 	}
@@ -88,17 +160,28 @@ func TestQueryTableCreateSourceWalk(t *testing.T) {
 }
 
 func TestQueryTableCreateNestedInto(t *testing.T) {
-	for _, tc := range []struct{ sql, message string }{
-		{"CREATE TABLE copy AS SELECT 1 INTO inner_copy", "SELECT ... INTO is not allowed here"},
-		{"CREATE TABLE copy AS SELECT 1 INTO inner_copy UNION ALL SELECT 2", "SELECT ... INTO is not allowed here"},
-		{"SELECT * FROM (SELECT 1 INTO inner_copy) d", "SELECT ... INTO is not allowed here"},
-		{"SELECT (SELECT 1 INTO inner_copy)", "SELECT ... INTO is not allowed here"},
-		{"INSERT INTO copy SELECT 1 INTO inner_copy", "SELECT ... INTO is not allowed here"},
-		{"SELECT 1 UNION ALL SELECT 2 INTO inner_copy", "INTO is only allowed on first SELECT of UNION/INTERSECT/EXCEPT"},
+	const nested = "SELECT ... INTO is not allowed here"
+	const setArm = "INTO is only allowed on first SELECT of UNION/INTERSECT/EXCEPT"
+	const unlogged = "unlogged tables are unsupported"
+	for _, tc := range []struct{ sql, code, message, token string }{
+		{"CREATE TABLE copy AS SELECT 1 INTO inner_copy", "42601", nested, "inner_copy"},
+		{"CREATE TABLE copy AS SELECT 1 INTO inner_copy UNION ALL SELECT 2", "42601", nested, "inner_copy"},
+		{"SELECT * FROM (SELECT 1 INTO inner_copy) d", "42601", nested, "inner_copy"},
+		{"SELECT (SELECT 1 INTO inner_copy)", "42601", nested, "inner_copy"},
+		{"INSERT INTO copy SELECT 1 INTO inner_copy", "42601", nested, "inner_copy"},
+		{"SELECT 1 UNION ALL SELECT 2 INTO inner_copy", "42601", setArm, "inner_copy"},
+		{`SELECT * FROM (SELECT 1 INTO TEMPORARY "schéma".inner_copy) d`, "42601", nested, `"schéma"`},
+		{"CREATE TABLE copy AS SELECT 1 INTO TEMP TABLE inner_copy", "42601", nested, "inner_copy"},
+		{"SELECT 1 UNION ALL SELECT 2 INTO TEMP scoped.inner_copy", "42601", setArm, "scoped"},
+		{"SELECT 42; SELECT 1 AS x INTO TEMP copy WITH NO DATA", "42601", `syntax error at or near "WITH"`, "WITH"},
+		{"SELECT 1 INTO UNLOGGED copy", "0A000", unlogged, "UNLOGGED"},
+		{"SELECT 1 INTO UNLOGGED TABLE copy", "0A000", unlogged, "UNLOGGED"},
 	} {
 		statements, err := Parse(tc.sql)
 		var diagnostic *sqlstate.Error
-		if statements != nil || !errors.As(err, &diagnostic) || diagnostic.Code != "42601" || diagnostic.Message != tc.message || diagnostic.Position != strconv.Itoa(strings.Index(tc.sql, "inner_copy")+1) {
+		offset := strings.Index(tc.sql, tc.token)
+		position := strconv.Itoa(len([]rune(tc.sql[:offset])) + 1)
+		if statements != nil || !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message || diagnostic.Position != position {
 			t.Fatal(tc.sql, statements, err)
 		}
 	}

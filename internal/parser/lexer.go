@@ -132,6 +132,8 @@ type lexer struct {
 	generationRestriction, generationCompletedRestriction *GenerationRestriction
 	generationWindowPending                               bool
 	generationWindowDepth                                 int
+
+	tempIntoOffsets []int // Modifier byte offsets plus one; zero marks a lowered site.
 }
 
 // rawToken retains scanner evidence independently of the parser-facing token.
