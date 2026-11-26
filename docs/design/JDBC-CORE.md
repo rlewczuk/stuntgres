@@ -1737,7 +1737,10 @@ Every public method takes the connection's lock (1.5 rule 1).
 The position answers at the edges (empty result, one row, the calls after the last row)
 are established by the implementing parts in reference mode for both scroll types; the
 table gives the model, pgjdbc gives the values (rule R11). After `close()` every method
-except `close` and `isClosed` raises `55000`. A commit or rollback does not close a
+except `close`, `isClosed`, `isWrapperFor` and `unwrap` raises `55000`. The two wrapper
+methods follow the assignability rule in 5.6 whether or not the result set is closed,
+including the incompatible `unwrap` diagnostic in 4.4. They do not operate on the cursor
+or reopen the result set. A commit or rollback does not close a
 result set, whatever its holdability (5.4). Closing or re-executing the statement closes
 its result sets (7.1).
 
