@@ -1877,9 +1877,10 @@ SELECT t.typname, n.nspname, t.typtype, t.typcategory, t.typelem, t.typarray, t.
   Case` visible.)** The recorded names are in `types-user.tsv` and `types-byname.tsv`.
 
 By name: the name is split at the first dot outside double quotes; a part in double
-quotes is taken literally (`""` is one quote), any other part is lower-cased; a trailing
-`[]` asks for the array type. No error can arise from a malformed name (a function such
-as `to_regtype` raises a syntax error for one **(probe B)**, which would fail an open
+quotes is taken literally (`""` is one quote), any other part is lower-cased. A trailing
+`[]` outside double quotes requests the array type only in `oidByName`; brackets inside
+a quoted identifier are literal. No error can arise from a malformed name (a function
+such as `to_regtype` raises a syntax error for one **(probe B)**, which would fail an open
 transaction):
 
 ```sql
@@ -1890,8 +1891,11 @@ SELECT t.oid, t.typarray FROM pg_catalog.pg_type t
  WHERE t.typname = $1 AND pg_catalog.pg_type_is_visible(t.oid)    -- without
 ```
 
-`oidByName` returns `oid` (or `typarray` for the `[]` form), `arrayOidByElementName`
-returns `typarray`; 0 when there is no row.
+`oidByName` returns `oid`, or the unsuffixed type's `typarray` for the `[]` form.
+`arrayOidByElementName` returns the named element's actual `typarray`. A name with a
+structural `[]` suffix has no further companion: return 0 without using or changing the
+cached `oidByName` result. Both methods return 0 when there is no row or when the
+requested companion OID is zero.
 
 ### 11.4 `PgArray` and `createArrayOf`
 
