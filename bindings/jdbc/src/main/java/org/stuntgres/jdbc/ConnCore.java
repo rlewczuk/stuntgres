@@ -28,6 +28,8 @@ abstract class ConnCore extends ConnectionRoot {
     final String url;
     final int defaultRowFetchSize;
     final long defaultQueryTimeoutMillis;
+    final int defaultPrepareThreshold;
+    final boolean defaultAdaptiveFetch;
     final Map<String, Class<? extends PGobject>> customTypes = new HashMap<>();
     final Map<Long, ColumnInfo> columnInfo = new HashMap<>();
 
@@ -46,6 +48,8 @@ abstract class ConnCore extends ConnectionRoot {
             ? DriverManager.getLoginTimeout() : PGProperty.LOGIN_TIMEOUT.getInt(info);
         defaultRowFetchSize = PGProperty.DEFAULT_ROW_FETCH_SIZE.getInt(info);
         defaultQueryTimeoutMillis = PGProperty.QUERY_TIMEOUT.getInt(info) * 1000L;
+        defaultPrepareThreshold = PGProperty.PREPARE_THRESHOLD.getInt(info);
+        defaultAdaptiveFetch = PGProperty.ADAPTIVE_FETCH.getBoolean(info);
 
         PqConnection opened;
         try {

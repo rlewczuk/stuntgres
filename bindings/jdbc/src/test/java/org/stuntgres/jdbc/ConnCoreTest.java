@@ -220,6 +220,38 @@ class ConnCoreTest {
     }
 
     @Test
+    void statementExtensionDefaultsSurviveCallerMutation(TestDatabase db) throws SQLException {
+        Driver driver = new Driver();
+        Properties caller = new Properties();
+        caller.setProperty("user", db.user());
+        caller.setProperty("password", db.password());
+        try (Connection connection = driver.connect(db.jdbcUrl(), caller)) {
+            PgConnection owner = assertInstanceOf(PgConnection.class, connection);
+            assertFalse(owner.isClosed());
+            assertEquals(5, owner.defaultPrepareThreshold);
+            assertFalse(owner.defaultAdaptiveFetch);
+        }
+
+        caller.setProperty("prepareThreshold", "11");
+        caller.setProperty("adaptiveFetch", "true");
+        try (Connection connection = driver.connect(db.jdbcUrl(), caller)) {
+            PgConnection owner = assertInstanceOf(PgConnection.class, connection);
+            assertFalse(owner.isClosed());
+            assertEquals(11, owner.defaultPrepareThreshold);
+            assertTrue(owner.defaultAdaptiveFetch);
+
+            caller.setProperty("prepareThreshold", "7");
+            caller.setProperty("adaptiveFetch", "false");
+            assertEquals("7", owner.info.getProperty("prepareThreshold"));
+            assertEquals("false", owner.info.getProperty("adaptiveFetch"));
+            assertOpenStatementFactories(owner);
+            assertFalse(owner.isClosed());
+            assertEquals(11, owner.defaultPrepareThreshold);
+            assertTrue(owner.defaultAdaptiveFetch);
+        }
+    }
+
+    @Test
     void lockIsReentrant(TestDatabase db) throws SQLException {
         try (PgConnection connection = open(db)) {
             assertTrue(connection.logServerErrorDetail());
