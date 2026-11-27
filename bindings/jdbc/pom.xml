@@ -102,16 +102,6 @@
               </compilerArgs>
             </configuration>
           </execution>
-          <execution>
-            <id>default-testCompile</id>
-            <configuration>
-              <testExcludes>
-                <!-- Calls ConnNotify.notifies(long), which JDBC-PQ-10-NOTIFY adds;
-                     remove this exclusion when that part lands. -->
-                <testExclude>org/stuntgres/pq/NotifyFaultFixture.java</testExclude>
-              </testExcludes>
-            </configuration>
-          </execution>
         </executions>
       </plugin>
       <plugin>
