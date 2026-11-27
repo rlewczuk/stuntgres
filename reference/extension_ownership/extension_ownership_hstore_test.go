@@ -19,9 +19,9 @@ func ownershipHstoreSurvivors(t *testing.T) {
 			name = "foreign"
 		}
 		t.Run(name, func(t *testing.T) {
-			// Each complete nominal mutation has a bounded value inventory
-			// shared by both destinations under the original fixture deadline.
-			for start := 3; start < len(corpus); start += 14 {
+			// One complete nominal mutation per destination carries the whole
+			// value inventory; the mutation setup dominates the fixture's time.
+			for start := 3; start < len(corpus); start = len(corpus) {
 				t.Run("inventory_"+fixture.OwnershipNumber(int64(start)), func(t *testing.T) {
 					fixture.RoleReferenceCleanup(t, []string{"eo_survivor_owner", "eo_survivor_acl"})
 					fixture.OwnershipScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
@@ -50,7 +50,7 @@ func ownershipHstoreSurvivors(t *testing.T) {
 						}
 						// Keep the constructor/record dependency witnesses in every
 						// inventory, and partition all remaining cases without omission.
-						end := min(len(corpus), start+14)
+						end := len(corpus)
 						inventory := append([]fixture.Step(nil), corpus[:3]...)
 						steps := append(inventory, corpus[start:end]...)
 						for i, s := range steps {

@@ -15,7 +15,9 @@ func TestReferenceIsbn13Controls(t *testing.T) {
 		message: isbnFailures[0].message, private: "9791000000008",
 		query: isbn13ControlQuery, rows: isbn13ControlRows,
 		setup: isbn13ControlSetup, verify: isbn13ControlVerify,
-		failures: []string{"invalid_literal", "missing_member", "duplicate_slot", "wrong_type_role", "wrong_output_signature", "wrong_version", "isbn13_missing_member", "isbn13_duplicate_slot", "isbn13_wrong_type_role", "isbn13_wrong_output_signature", "canceled", "reader"},
+		// Earlier types' corrupted members are rejected from the same isn manifest
+		// before any consumer replays; their own control tests keep those kinds.
+		failures: []string{"invalid_literal", "wrong_version", "isbn13_missing_member", "isbn13_duplicate_slot", "isbn13_wrong_type_role", "isbn13_wrong_output_signature", "canceled", "reader"},
 	})
 }
 

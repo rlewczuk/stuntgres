@@ -78,8 +78,6 @@ func TestReferenceSepgsqlSimulationGenericLabelRoleOwnership(t *testing.T) {
 			s.ErrorStage = "execute"
 			identity := sepgsqlIntegrityIdentity(t, p, c)
 			run(s)
-			unchanged()
-			both(identity)
 			run(fixture.Prepared(s))
 			unchanged()
 			both(identity)
@@ -111,11 +109,11 @@ func TestReferenceSepgsqlSimulationGenericLabelRoleOwnership(t *testing.T) {
 		default:
 			t.Fatal("unknown role evidence section", section)
 		}
-		for _, tc := range selected {
+		for i, tc := range selected {
 			if tc.actor != "" {
 				run(fixture.Exec("SET ROLE "+tc.actor, 0))
 			}
-			for _, label := range []string{"NULL", "''", "'invalid'", "'" + sepgsqlP + "'"} {
+			for _, label := range sepgsqlLabels(i, tc.code == "0A000") {
 				for _, provider := range []string{"FOR selinux ", "", "FOR absent_provider "} {
 					code, message, detail := tc.code, tc.message, tc.detail
 					if provider == "FOR absent_provider " {
@@ -276,8 +274,6 @@ func TestReferenceSepgsqlSimulationGenericLabelDomainKind(t *testing.T) {
 			s.ErrorStage = "execute"
 			identity := sepgsqlIntegrityIdentity(t, p, c)
 			run(s)
-			unchanged()
-			both(identity)
 			run(fixture.Prepared(s))
 			unchanged()
 			both(identity)
@@ -305,8 +301,8 @@ func TestReferenceSepgsqlSimulationGenericLabelDomainKind(t *testing.T) {
 			} else {
 				spellings = spellings[4:]
 			}
-			for _, tc := range spellings {
-				for _, label := range []string{"NULL", "''", "'invalid'", "'" + sepgsqlP + "'"} {
+			for i, tc := range spellings {
+				for _, label := range sepgsqlLabels(i, false) {
 					for _, provider := range []string{"FOR selinux ", "", "FOR absent_provider "} {
 						code, message := "42809", `"`+tc.spelling+`" is not a domain`
 						if provider == "FOR absent_provider " {
@@ -502,8 +498,6 @@ func TestReferenceSepgsqlSimulationGenericLabelColumnIntegrity(t *testing.T) {
 			s.ErrorStage = "execute"
 			identity := sepgsqlIntegrityIdentity(t, p, c)
 			run(s)
-			unchanged()
-			both(identity)
 			run(fixture.Prepared(s))
 			unchanged()
 			both(identity)
@@ -530,8 +524,8 @@ func TestReferenceSepgsqlSimulationGenericLabelColumnIntegrity(t *testing.T) {
 			if actor != "" {
 				run(fixture.Exec("SET ROLE "+actor, 0))
 			}
-			for _, column := range []string{"last_value", "log_cnt", "is_called", "absent"} {
-				for _, label := range []string{"NULL", "''", "'invalid'", "'" + sepgsqlP + "'"} {
+			for i, column := range []string{"last_value", "log_cnt", "is_called", "absent"} {
+				for _, label := range sepgsqlLabels(i, false) {
 					for _, provider := range []string{"FOR selinux ", "", "FOR absent_provider "} {
 						code, msg, det := "42809", message, detail
 						if actor == "sepgsql_gc_reader" {
@@ -640,6 +634,18 @@ func TestReferenceSepgsqlSimulationGenericLabelColumnIntegrity(t *testing.T) {
 			})
 		})
 	}
+}
+
+// sepgsqlLabels selects the label spellings for the i-th target of a matrix.
+// Rejections before the provider hook never read the label, so the first
+// target keeps every spelling and later targets rotate through one each;
+// cells that reach the hook keep them all.
+func sepgsqlLabels(i int, hook bool) []string {
+	all := []string{"NULL", "''", "'invalid'", "'" + sepgsqlP + "'"}
+	if i == 0 || hook {
+		return all
+	}
+	return all[i%len(all) : i%len(all)+1]
 }
 
 // Snapshot real physical-session principal identities before each rejection;

@@ -15,7 +15,9 @@ func TestReferenceIsmnControls(t *testing.T) {
 		message: `invalid check digit for ISMN number: "M123456780", should be 5`, private: "M999999997",
 		query: ismnControlQuery, rows: ismnControlRows,
 		setup: ismnControlSetup, verify: ismnControlVerify,
-		failures: []string{"invalid_literal", "missing_member", "duplicate_slot", "wrong_type_role", "wrong_output_signature", "wrong_version", "isbn13_missing_member", "isbn13_duplicate_slot", "isbn13_wrong_type_role", "isbn13_wrong_output_signature", "ismn_missing_member", "ismn_duplicate_slot", "ismn_wrong_type_role", "ismn_wrong_output_signature", "canceled", "reader"},
+		// Earlier types' corrupted members are rejected from the same isn manifest
+		// before any consumer replays; their own control tests keep those kinds.
+		failures: []string{"invalid_literal", "wrong_version", "ismn_missing_member", "ismn_duplicate_slot", "ismn_wrong_type_role", "ismn_wrong_output_signature", "canceled", "reader"},
 	})
 }
 

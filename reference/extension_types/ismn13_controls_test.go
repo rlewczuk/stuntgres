@@ -76,7 +76,9 @@ func TestReferenceIsmn13Controls(t *testing.T) {
 		}
 	})
 	})
-	for _, kind := range []string{"invalid_literal", "missing_member", "duplicate_slot", "wrong_type_role", "wrong_output_signature", "wrong_version", "isbn13_missing_member", "isbn13_duplicate_slot", "isbn13_wrong_type_role", "isbn13_wrong_output_signature", "ismn_missing_member", "ismn_duplicate_slot", "ismn_wrong_type_role", "ismn_wrong_output_signature", "ismn13_missing_member", "ismn13_duplicate_slot", "ismn13_wrong_type_role", "ismn13_wrong_input_name", "ismn13_wrong_output_signature", "canceled", "reader"} {
+	// Earlier types' corrupted members are rejected from the same isn manifest
+	// before any consumer replays; their own control tests keep those kinds.
+	for _, kind := range []string{"invalid_literal", "wrong_version", "ismn13_missing_member", "ismn13_duplicate_slot", "ismn13_wrong_type_role", "ismn13_wrong_input_name", "ismn13_wrong_output_signature", "canceled", "reader"} {
 		t.Run(kind, func(t *testing.T) {
 			ismn13FailedReplacement(t, kind)
 		})
