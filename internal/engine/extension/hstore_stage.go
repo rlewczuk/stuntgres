@@ -38,7 +38,10 @@ func (p *hstoreProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 	if err != nil {
 		return err
 	}
-	array := sqltype.LookupArray(sqltype.ID(arrayOID), stage.AssociatedArrayName(ext.TargetNamespace, typ.Name()), typ)
+	array, err := sqltype.Array(sqltype.ID(arrayOID), stage.AssociatedArrayName(ext.TargetNamespace, typ.Name()), typ)
+	if err != nil {
+		return err
+	}
 	revision, err := stage.Revision()
 	if err != nil {
 		return err

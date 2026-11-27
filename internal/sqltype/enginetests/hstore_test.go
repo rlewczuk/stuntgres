@@ -165,8 +165,12 @@ func TestHstoreRepresentation(t *testing.T) {
 	if !d.IsUserDefined() || d.IsBuiltin() || !d.Concrete() || d.DatabaseName() != "HSTORE" || d.PostgreSQLTypeLength() != -1 {
 		t.Fatal("scalar identity facts")
 	}
-	if _, err := sqltype.Array(65001, "_hstore", d); err == nil {
-		t.Fatal("scalar introduction admitted executable arrays")
+	array, err := sqltype.Array(65001, "_hstore", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !array.Concrete() || array.Element() != d || array.ID() != 65001 || array.ID() == d.ID() {
+		t.Fatal("array identity facts")
 	}
 	var zero sqltype.Value
 	if zero.ValidResult(d.Usage()) {

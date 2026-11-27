@@ -76,21 +76,21 @@ func (h TypeHost) ResolveDomainBase(raw parser.TypeName) (sqltype.Usage, error) 
 	return h.E.ResolveAnnotationTypeMode(raw, h.Op, false, true)
 }
 
-// refcursorRecipeDefinitions shadows only the canonical array's SQL type
+// lookupArrayRecipeDefinitions shadows only the canonical array's SQL type
 // during recipe binding. Spelling and all other reads use the existing reader.
-type refcursorRecipeDefinitions struct {
+type lookupArrayRecipeDefinitions struct {
 	catalog.DefinitionReader
 	array *catalog.Type
 }
 
-func (r refcursorRecipeDefinitions) Descriptor(address ids.ObjectAddress) (catalog.Descriptor, bool) {
+func (r lookupArrayRecipeDefinitions) Descriptor(address ids.ObjectAddress) (catalog.Descriptor, bool) {
 	if address == r.array.Address() {
 		return r.array, true
 	}
 	return r.DefinitionReader.Descriptor(address)
 }
 
-func (r refcursorRecipeDefinitions) Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor] {
+func (r lookupArrayRecipeDefinitions) Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor] {
 	return func(yield func(ids.ObjectAddress, catalog.Descriptor) bool) {
 		array := r.array.Address()
 		for address, descriptor := range r.DefinitionReader.Descriptors() {
@@ -104,19 +104,38 @@ func (r refcursorRecipeDefinitions) Descriptors() iter.Seq2[ids.ObjectAddress, c
 	}
 }
 
-func refcursorRecipeDefinition(view catalog.Read, previous catalog.DefinitionReader, concrete, lookup *sqltype.Descriptor) catalog.DefinitionReader {
+func lookupArrayRecipeDefinition(view catalog.Read, previous catalog.DefinitionReader, stage *core.CatalogStage, concrete, lookup *sqltype.Descriptor) catalog.DefinitionReader {
 	address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(concrete.ID())}
 	descriptor, exists := catalog.DescriptorAt(view, previous, address)
 	array, ok := descriptor.(*catalog.Type)
-	if !exists || !ok || array.SQLType != concrete {
+	if !exists || !ok {
 		return previous
+	}
+	if array.SQLType != concrete {
+		// CREATE DOMAIN can displace its own base array in the private stage,
+		// while recipe casts still resolve through the predecessor's name.
+		if !concrete.IsHstoreCompanion() || stage == nil || stage.Base.Get(address) != array {
+			return previous
+		}
+		successor, ok := stage.Get(address).(*catalog.Type)
+		if !ok || successor.SQLType != concrete ||
+			!array.SQLType.IsHstoreCompanion() || array.SQLType.Element() != concrete.Element() ||
+			array.Owner != successor.Owner || array.Namespace() != successor.Namespace() {
+			return previous
+		}
+		oldName, newName := catalog.DescriptorNameKey(array), catalog.DescriptorNameKey(successor)
+		if oldName == newName || stage.Base.NameAddress(oldName) != address ||
+			stage.LookupName(oldName) == address || stage.LookupName(newName) != address {
+			return previous
+		}
+		lookup = sqltype.LookupArray(array.SQLType.ID(), array.Name(), array.SQLType.Element())
 	}
 	copy := *array
 	copy.SQLType = lookup
 	if previous == nil {
 		previous = (&catalog.Candidate{Base: view}).Definitions()
 	}
-	return refcursorRecipeDefinitions{DefinitionReader: previous, array: &copy}
+	return lookupArrayRecipeDefinitions{DefinitionReader: previous, array: &copy}
 }
 
 func (h TypeHost) BindDomainDefault(a ddl.Authority, d *catalog.Type, raw parser.Expr, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) error {
@@ -130,11 +149,11 @@ func (h TypeHost) BindDomainDefault(a ddl.Authority, d *catalog.Type, raw parser
 	auth := core.DDLAuthorityOf(a)
 	if raw != nil && !d.SQLType.Concrete() {
 		base := d.SQLType.DomainBase()
-		if concrete := base.Type; concrete.IsBuiltinRefcursorCompanion() {
+		if concrete := base.Type; concrete.IsBuiltinRefcursorCompanion() || concrete.IsHstoreCompanion() {
 			// Keep both assignment and explicit cast targets lookup-only.
 			base.Type = sqltype.LookupArray(concrete.ID(), concrete.Name(), concrete.Element())
 			previous := h.Op.Definition
-			h.Op.Definition = refcursorRecipeDefinition(auth.Catalog, previous, concrete, base.Type)
+			h.Op.Definition = lookupArrayRecipeDefinition(auth.Catalog, previous, h.CatalogStage, concrete, base.Type)
 			defer func() { h.Op.Definition = previous }()
 			return h.E.BindDomainDefaultUsage(h.Op.Context(), h.Op, auth, h.CatalogStage, d, raw, base, input, output)
 		}
@@ -146,7 +165,9 @@ func (h TypeHost) BindDomainConstraints(a ddl.Authority, d *catalog.Type, raw []
 	auth := core.DDLAuthorityOf(a)
 	typ := d.SQLType
 	base := typ.DomainBase()
-	if typ.Concrete() || !(base.Type.IsBuiltinGeometryCompanion() || base.Type.IsBuiltinRefcursorCompanion()) {
+	concrete := typ.Concrete()
+	shadowArray := !concrete && (base.Type.IsBuiltinRefcursorCompanion() || base.Type.IsHstoreCompanion())
+	if concrete || !(base.Type.IsBuiltinGeometryCompanion() || shadowArray) {
 		return h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, auth, h.CatalogStage, d, raw, input)
 	}
 	// These lookup-only domains bind constraints against the lookup-only base
@@ -156,9 +177,9 @@ func (h TypeHost) BindDomainConstraints(a ddl.Authority, d *catalog.Type, raw []
 	lookup.Type = sqltype.LookupArray(base.Type.ID(), base.Type.Name(), base.Type.Element())
 	probe := *d
 	probe.SQLType = sqltype.LookupDomain(typ.ID(), typ.Name(), typ.SQLName(), lookup, typ.HasDomainChecks(), typ.OwnDomainNotNull())
-	if len(raw) != 0 && base.Type.IsBuiltinRefcursorCompanion() {
+	if len(raw) != 0 && shadowArray {
 		previous := h.Op.Definition
-		h.Op.Definition = refcursorRecipeDefinition(auth.Catalog, previous, base.Type, lookup.Type)
+		h.Op.Definition = lookupArrayRecipeDefinition(auth.Catalog, previous, h.CatalogStage, base.Type, lookup.Type)
 		defer func() { h.Op.Definition = previous }()
 	}
 	if err := h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, auth, h.CatalogStage, &probe, raw, input); err != nil {

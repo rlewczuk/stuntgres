@@ -259,7 +259,7 @@ func (p *hstoreProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) 
 	if !ok ||
 		array.SQLType == nil ||
 		!array.SQLType.IsArray() ||
-		array.SQLType.Concrete() ||
+		!array.SQLType.Concrete() ||
 		array.SQLType.Element() != base.SQLType ||
 		array.Namespace() != base.Namespace() ||
 		array.Owner != base.Owner ||

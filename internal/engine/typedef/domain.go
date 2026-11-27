@@ -107,10 +107,11 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 		hasChecks = hasChecks || constraint.Check != nil
 	}
 	var typ *sqltype.Descriptor
-	// Domains over these concrete builtin companions remain lookup-only.
+	// Domains over these concrete companions remain lookup-only.
 	if base.Type.Concrete() &&
 		!base.Type.IsBuiltinGeometryCompanion() &&
 		!base.Type.IsBuiltinRefcursorCompanion() &&
+		!base.Type.IsHstoreCompanion() &&
 		!(base.Type.IsBuiltin() && base.Type.IsArray() && sqltype.IsNetwork(base.Type.Element().ID())) {
 		typ, err = sqltype.Domain(sqltype.ID(oid), name, declaration, base, hasChecks, ownNotNull)
 	} else {

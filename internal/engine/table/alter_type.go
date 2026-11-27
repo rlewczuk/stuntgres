@@ -110,6 +110,9 @@ func admitAlterType(
 	var usage sqltype.Usage
 	if suppliedUsage != nil {
 		usage = *suppliedUsage
+		if original.RelationKind == catalog.CompositeRelation && usage.Type.IsHstoreCompanion() {
+			return fail(unsupportedCompositeAttributeType(a.TypeName))
+		}
 	} else {
 		usage, err = resolveAlterColumnType(h, original, a.TypeName)
 		if err != nil {

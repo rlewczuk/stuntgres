@@ -1856,6 +1856,15 @@ NULLs and installed type identities through destination-authorized remapping.
 Held literal assignments retain their values across type rename/schema movement.
 Consumer teardown/recreation binds original SQL literals under current types;
 it does not revive retired type authority.
+
+Ordinary columns declared as `hstore[]` use the installed scalar's generated
+companion and the ordinary array text transport. Empty arrays, SQL NULL
+elements and whole-column SQL NULL remain distinct from a NULL-valued hstore
+key and quoted text `NULL`. Wire metadata uses the live companion OID,
+column origin, and length and typmod `-1`, even for empty results and prepared
+statement Describe. Native Dump/Restore replays these declarations and
+canonical values using the destination installation's companion.
+
 `hstore_to_json` and `hstore_to_json_loose` return JSON with string scan types:
 strict conversion quotes nonnull values; loose conversion recognizes complete
 JSON numbers and lowercase `t`/`f`, preserving numeric spelling. Member NULL

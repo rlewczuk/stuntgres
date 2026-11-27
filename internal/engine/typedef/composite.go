@@ -65,16 +65,7 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 		// errors remain parser-owned and retain their exact original position.
 		raw := member.TypeName
 		raw.Pos = parser.Position{}
-		// A direct companion name failed before applying modifiers or bounds
-		// when it was lookup-only. Resolve the bare name to exclude lookalikes.
-		if raw.Name == "_refcursor" && (len(raw.Modifiers) > 0 || len(raw.ArrayBounds) > 0) {
-			named := raw
-			named.Modifiers, named.ArrayBounds = nil, nil
-			if usage, err := h.ResolveType(named); err == nil && usage.Type.IsBuiltinRefcursorCompanion() {
-				return sqlstate.New("0A000", "unsupported column type")
-			}
-		}
-		usage, err := h.ResolveType(raw)
+		usage, err := ResolveCompositeAttributeType(h, raw)
 		if err != nil {
 			return err
 		}
@@ -88,9 +79,6 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 			}
 			invalidMember = true
 		} else if usage.Type.IsBuiltinRefcursorCompanion() {
-			if len(raw.ArrayBounds) == 0 {
-				return sqlstate.New("0A000", "unsupported column type")
-			}
 			invalidMember = true
 		}
 		if err := sqltype.CheckStoredColumn(member.Name, usage); err != nil {
@@ -129,6 +117,41 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 	}
 	ddl.RecordCommand(h.Stage(), "CREATE TYPE", ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(relation.RowType)})
 	return h.Stage().Create(relation)
+}
+
+// ResolveCompositeAttributeType keeps hstore's concrete array out of explicit
+// composite attributes. Refcursor's bracket spelling still reaches the
+// caller's existing later validation.
+func ResolveCompositeAttributeType(h ddl.ColumnTypeResolver, raw parser.TypeName) (sqltype.Usage, error) {
+	decorated := len(raw.Modifiers) != 0 || len(raw.ArrayBounds) != 0
+	if decorated && raw.Name == "_refcursor" {
+		// Preserve the builtin direct-name check before resolving modifiers.
+		bare := raw
+		bare.Modifiers, bare.ArrayBounds = nil, nil
+		if usage, err := h.ResolveType(bare); err == nil &&
+			(usage.Type.IsBuiltinRefcursorCompanion() || usage.Type.IsHstoreCompanion()) {
+			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
+		}
+	}
+	usage, err := h.ResolveType(raw)
+	if err == nil {
+		if usage.Type.IsHstoreCompanion() || len(raw.ArrayBounds) == 0 && usage.Type.IsBuiltinRefcursorCompanion() {
+			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
+		}
+		return usage, nil
+	}
+	// Direct hstore companions are generated names and have neither typmods
+	// nor a further array association. On a failed decorated declaration,
+	// confirm the bare name to retain the earlier lookup-only error without
+	// probing unrelated successful declarations.
+	if decorated && len(raw.Name) != 0 && raw.Name[0] == '_' && raw.Name != "_refcursor" {
+		bare := raw
+		bare.Modifiers, bare.ArrayBounds = nil, nil
+		if named, bareErr := h.ResolveType(bare); bareErr == nil && named.Type.IsHstoreCompanion() {
+			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
+		}
+	}
+	return sqltype.Usage{}, err
 }
 
 // compositeGeometryCompanionUnsupported preserves explicit composite

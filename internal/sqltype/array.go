@@ -21,6 +21,13 @@ type arrayPayload struct {
 func (d *Descriptor) IsArray() bool        { return d != nil && d.element != nil }
 func (d *Descriptor) Element() *Descriptor { return d.element }
 func (d *Descriptor) AssociatedArray() ID  { return d.associatedArray }
+
+// IsHstoreCompanion reports whether the array has a direct hstore element
+// descriptor, not a domain over hstore. The catalog owns the association.
+func (d *Descriptor) IsHstoreCompanion() bool {
+	return d.IsArray() && d.element.IsHstore()
+}
+
 func (d *Descriptor) Delimiter() byte {
 	if d.IsDomain() {
 		return d.base.Type.Delimiter()
@@ -87,7 +94,8 @@ func Array(id ID, name string, element *Descriptor) (*Descriptor, error) {
 			!element.IsLtree() &&
 			!element.IsLquery() &&
 			!element.IsIntbigGkey() &&
-			!ArrayElementAdmitted(element.ID()) {
+			!ArrayElementAdmitted(element.ID()) &&
+			!element.IsHstore() {
 		return nil, fmt.Errorf("invalid array descriptor")
 	}
 	return &Descriptor{id: id, name: name, sql: element.SQLName() + "[]", database: strings.ToUpper(name), element: element}, nil

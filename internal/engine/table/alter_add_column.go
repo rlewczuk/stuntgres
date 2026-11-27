@@ -16,6 +16,7 @@ import (
 	"stuntgres/internal/engine/sequence"
 	"stuntgres/internal/engine/session"
 	"stuntgres/internal/engine/stored"
+	"stuntgres/internal/engine/typedef"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -125,6 +126,9 @@ func AddColumnCandidate(
 	var err error
 	if captured != nil {
 		usage = *captured
+		if old.RelationKind == catalog.CompositeRelation && usage.Type.IsHstoreCompanion() {
+			return fail(unsupportedCompositeAttributeType(typeName))
+		}
 	} else {
 		usage, err = resolveAlterColumnType(h, old, typeName)
 		if err == nil {
@@ -252,21 +256,10 @@ func BindAddedDefault(
 }
 
 func resolveAlterColumnType(h AlterHost, relation *catalog.Relation, declaration parser.TypeName) (sqltype.Usage, error) {
-	if relation.RelationKind != catalog.CompositeRelation || declaration.Name != "_refcursor" {
-		return h.ResolveType(declaration)
+	if relation.RelationKind == catalog.CompositeRelation {
+		return typedef.ResolveCompositeAttributeType(h, declaration)
 	}
-	// The lookup-only companion failed before applying modifiers or bounds.
-	// Resolve the bare name to distinguish it from namespace lookalikes.
-	bare := declaration
-	bare.Modifiers, bare.ArrayBounds = nil, nil
-	usage, err := h.ResolveType(bare)
-	if err == nil && usage.Type.IsBuiltinRefcursorCompanion() {
-		return sqltype.Usage{}, unsupportedCompositeAttributeType(declaration)
-	}
-	if len(declaration.Modifiers) > 0 || len(declaration.ArrayBounds) > 0 {
-		return h.ResolveType(declaration)
-	}
-	return usage, err
+	return h.ResolveType(declaration)
 }
 
 func unsupportedCompositeAttributeType(declaration parser.TypeName) error {

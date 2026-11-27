@@ -8,9 +8,8 @@ import (
 )
 
 // StoredArrayElement reports whether typ may be an element of a stored array
-// column. Enum OIDs are user-defined, so they cannot appear in the builtin
-// scalar table that ArrayElementAdmitted classifies; their input, output and
-// comparison behavior is descriptor-owned, so they are admitted here.
+// column. Descriptor-owned types such as enums and hstore are not classified
+// by the builtin scalar IDs in ArrayElementAdmitted.
 func StoredArrayElement(typ *sqltype.Descriptor) bool {
 	if !typ.Concrete() {
 		return false
@@ -42,7 +41,7 @@ func StoredArrayElement(typ *sqltype.Descriptor) bool {
 	if physical.IsLtree() || physical.IsLquery() || physical.IsIntbigGkey() {
 		return true
 	}
-	return sqltype.ArrayElementAdmitted(physical.ID())
+	return sqltype.ArrayElementAdmitted(physical.ID()) || typ.IsHstore()
 }
 
 func CanonicalDeclarationTypeName(name string) string {
