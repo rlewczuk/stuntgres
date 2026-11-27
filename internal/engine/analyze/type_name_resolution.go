@@ -83,7 +83,7 @@ func ResolveTypeName(
 	if in.DomainBase && (!d.Concrete() || sqltype.IsPseudo(d.ID()) ||
 		d.IsBuiltinGeometryCompanion() ||
 		d.IsBuiltinRefcursorCompanion() ||
-		d.IsBuiltinTSVectorCompanion() ||
+		d.IsBuiltinTextStorageCompanion() ||
 		d.IsHstoreCompanion() ||
 		d.IsBuiltin() && d.IsArray() && d.Element().ID() == sqltype.Macaddr) {
 		return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "42804", fmt.Sprintf(`"%s" is not a valid base type for a domain`, d.Name()))

@@ -99,7 +99,7 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 		}
 	}
 	base := u.Type.BaseType()
-	if base.IsBuiltinTSVectorCompanion() || method == catalog.HashMethod && base.IsArray() {
+	if base.IsBuiltinTextStorageCompanion() || method == catalog.HashMethod && base.IsArray() {
 		return key, unsupportedIndexOperatorClass()
 	}
 	var c sqltype.IndexClass

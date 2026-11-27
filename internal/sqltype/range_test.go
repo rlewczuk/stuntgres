@@ -19,8 +19,12 @@ func TestIntegerRangeCanonicalDatum(t *testing.T) {
 			if id == Int8Range {
 				subtype = Int8
 			}
-			if !d.Concrete() || d.rangeSubtype != types[subtype] || StoredScalarCastType(id) || types[d.AssociatedArray()].Concrete() {
-				t.Fatal("generation/subtype/array/cast admission", d)
+			if !d.Concrete() || d.rangeSubtype != types[subtype] || StoredScalarCastType(id) {
+				t.Fatal("generation/subtype/cast admission", d)
+			}
+			array := types[d.AssociatedArray()]
+			if !array.IsArray() || array.Element() != d || array.Concrete() != (id == Int4Range) {
+				t.Fatalf("%s companion must retain its element and int4range-only execution admission: %v", d.Name(), array)
 			}
 			for _, tc := range []struct {
 				input, output string

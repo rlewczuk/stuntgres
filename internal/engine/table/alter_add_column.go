@@ -262,6 +262,7 @@ func resolveAlterColumnType(h AlterHost, relation *catalog.Relation, declaration
 	composite := relation.RelationKind == catalog.CompositeRelation
 	if captured != nil {
 		if composite && (captured.Type.IsHstoreCompanion() ||
+			captured.Type.IsBuiltinInt4RangeCompanion() ||
 			declaration.Name == "_tsvector" && captured.Type.IsBuiltinTSVectorCompanion()) {
 			return sqltype.Usage{}, unsupportedCompositeAttributeType(declaration)
 		}

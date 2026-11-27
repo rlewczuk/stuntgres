@@ -123,8 +123,8 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 }
 
 // ResolveCompositeAttributeType preserves early lookup rejection for direct
-// ordinary-only companion names. Refcursor and tsvector bracket spellings
-// still reach the caller's later validation.
+// ordinary-only companion names and for int4range bracket spellings. Refcursor
+// and tsvector bracket spellings still reach the caller's later validation.
 func ResolveCompositeAttributeType(h ddl.ColumnTypeResolver, raw parser.TypeName) (sqltype.Usage, error) {
 	decorated := len(raw.Modifiers) != 0 || len(raw.ArrayBounds) != 0
 	if decorated && raw.Name == "_refcursor" {
@@ -136,16 +136,17 @@ func ResolveCompositeAttributeType(h ddl.ColumnTypeResolver, raw parser.TypeName
 			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
 	}
-	if decorated && raw.Name == "_tsvector" {
+	if decorated && (raw.Name == "_tsvector" || raw.Name == "_int4range") {
 		bare := raw
 		bare.Modifiers, bare.ArrayBounds = nil, nil
-		if usage, err := h.ResolveType(bare); err == nil && usage.Type.IsBuiltinTSVectorCompanion() {
+		if usage, err := h.ResolveType(bare); err == nil && usage.Type.IsBuiltinTextStorageCompanion() {
 			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
 	}
 	usage, err := h.ResolveType(raw)
 	if err == nil {
 		if usage.Type.IsHstoreCompanion() ||
+			usage.Type.IsBuiltinInt4RangeCompanion() ||
 			len(raw.ArrayBounds) == 0 && (usage.Type.IsBuiltinRefcursorCompanion() || usage.Type.IsBuiltinTSVectorCompanion()) {
 			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}

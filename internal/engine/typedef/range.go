@@ -108,7 +108,7 @@ func StageCreateRangeLocked(h StageHost, auth ddl.Authority, s *parser.CreateRan
 	if subtype.Type == nil {
 		return sqlstate.New("42601", `type attribute "subtype" is required`)
 	}
-	if !subtype.Type.Concrete() || subtype.Type.IsBuiltinTSVectorCompanion() {
+	if !subtype.Type.Concrete() || subtype.Type.IsBuiltinTextStorageCompanion() {
 		return sqlstate.New("42804", "range subtype cannot be "+subtype.Type.Name())
 	}
 	if err = view.CanUse(auth, ddl.ObjectRef(h, auth, ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(subtype.Type.ID())})); err != nil {

@@ -149,7 +149,7 @@ func (h TypeHost) BindDomainDefault(a ddl.Authority, d *catalog.Type, raw parser
 	auth := core.DDLAuthorityOf(a)
 	if raw != nil && !d.SQLType.Concrete() {
 		base := d.SQLType.DomainBase()
-		if concrete := base.Type; concrete.IsBuiltinRefcursorCompanion() || concrete.IsBuiltinTSVectorCompanion() || concrete.IsHstoreCompanion() {
+		if concrete := base.Type; concrete.IsBuiltinRefcursorCompanion() || concrete.IsBuiltinTextStorageCompanion() || concrete.IsHstoreCompanion() {
 			// Keep both assignment and explicit cast targets lookup-only.
 			base.Type = sqltype.LookupArray(concrete.ID(), concrete.Name(), concrete.Element())
 			previous := h.Op.Definition
@@ -166,7 +166,7 @@ func (h TypeHost) BindDomainConstraints(a ddl.Authority, d *catalog.Type, raw []
 	typ := d.SQLType
 	base := typ.DomainBase()
 	concrete := typ.Concrete()
-	shadowArray := !concrete && (base.Type.IsBuiltinRefcursorCompanion() || base.Type.IsBuiltinTSVectorCompanion() || base.Type.IsHstoreCompanion())
+	shadowArray := !concrete && (base.Type.IsBuiltinRefcursorCompanion() || base.Type.IsBuiltinTextStorageCompanion() || base.Type.IsHstoreCompanion())
 	if concrete || !(base.Type.IsBuiltinGeometryCompanion() || shadowArray) {
 		return h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, auth, h.CatalogStage, d, raw, input)
 	}

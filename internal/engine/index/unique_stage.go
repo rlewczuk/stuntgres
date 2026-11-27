@@ -263,7 +263,7 @@ func StageCreateUniques(h Host, auth ddl.Authority, d *catalog.Relation, declara
 }
 
 func defaultUniqueKeyClass(view catalog.Read, method ids.OID, typ *sqltype.Descriptor) (sqltype.IndexClass, error) {
-	if typ.BaseType().IsBuiltinTSVectorCompanion() {
+	if typ.BaseType().IsBuiltinTextStorageCompanion() {
 		return sqltype.IndexClass{}, unsupportedIndexOperatorClass()
 	}
 	class, ok, err := view.DefaultIndexClass(method, typ)

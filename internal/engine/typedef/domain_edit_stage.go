@@ -136,7 +136,7 @@ func rebuildEditedDomain(old *catalog.Type, hasChecks, ownNotNull bool) (*sqltyp
 	typ := old.SQLType
 	base := typ.DomainBase()
 	if !typ.Concrete() && (base.Type.IsBuiltinGeometryCompanion() || base.Type.IsBuiltinRefcursorCompanion() ||
-		base.Type.IsBuiltinTSVectorCompanion() || base.Type.IsHstoreCompanion()) {
+		base.Type.IsBuiltinTextStorageCompanion() || base.Type.IsHstoreCompanion()) {
 		return nil, fmt.Errorf("invalid domain descriptor")
 	}
 	return sqltype.Domain(typ.ID(), old.Name(), typ.SQLName(), base, hasChecks, ownNotNull)

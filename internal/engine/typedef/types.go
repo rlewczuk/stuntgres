@@ -20,7 +20,7 @@ func StoredArrayElement(typ *sqltype.Descriptor) bool {
 	}
 	if r := physical.RangeType(); r != nil {
 		_, custom := r.RangeDefinition()
-		return custom
+		return custom || typ == physical && typ.ID() == sqltype.Int4Range && typ.IsBuiltin()
 	}
 	if (physical.ID() == sqltype.Lseg || physical.ID() == sqltype.Circle) && (typ != physical || !typ.IsBuiltin()) ||
 		physical.ID() == sqltype.Macaddr && (typ.IsDomain() || !typ.IsBuiltin()) ||

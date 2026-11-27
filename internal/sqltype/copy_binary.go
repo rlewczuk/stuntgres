@@ -50,7 +50,7 @@ func (d *Descriptor) binaryReceive(ctx context.Context, p []byte, typmod int32, 
 		return v, 0, d.unsupportedBinaryProvider(false)
 	}
 	if d.IsArray() {
-		if d.IsBuiltinTSVectorCompanion() {
+		if d.IsBuiltinTextStorageCompanion() {
 			return v, 0, d.unsupportedBinaryProvider(false)
 		}
 		return d.binaryArray(ctx, p, typmod, env)
@@ -277,7 +277,7 @@ func (d *Descriptor) AppendBinaryWithEnvironment(ctx context.Context, dst []byte
 		return dst, d.unsupportedBinaryProvider(true)
 	}
 	if d.IsArray() {
-		if d.IsBuiltinTSVectorCompanion() {
+		if d.IsBuiltinTextStorageCompanion() {
 			return dst, d.unsupportedBinaryProvider(true)
 		}
 		return d.appendBinaryArray(ctx, dst, v, env)
@@ -450,7 +450,7 @@ func (d *Descriptor) unavailableBinaryProvider(output bool) error {
 		d.IsUpc() {
 		return sqlstate.New("42883", fmt.Sprintf("no binary %s function available for type %s", direction, d.name))
 	}
-	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr || d.id == Macaddr8 || d.id == Lseg || d.IsBuiltinTSVectorCompanion() {
+	if d.IsCatalogVector() || IsSnapshot(d.id) || d.id == Tid || d.id == Macaddr || d.id == Macaddr8 || d.id == Lseg || d.IsBuiltinTextStorageCompanion() {
 		return d.unsupportedBinaryProvider(output)
 	}
 	return nil

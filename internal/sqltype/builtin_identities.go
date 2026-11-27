@@ -709,7 +709,7 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 				IsTransactionIdentifier(d.element.BaseType().ID()) && d.element.ID() != Xid ||
 				!d.element.Concrete() ||
 				d.element.IsDomain() && d.element.IsBuiltin() ||
-				!d.element.IsDomain() && !ArrayElementAdmitted(d.element.ID())
+				!d.element.IsDomain() && !ArrayElementAdmitted(d.element.ID()) && !d.IsBuiltinInt4RangeCompanion()
 			if IsSnapshot(d.element.BaseType().ID()) {
 				d.lookupOnly = true
 			}
@@ -752,6 +752,19 @@ func (d *Descriptor) IsBuiltinRefcursorCompanion() bool {
 func (d *Descriptor) IsBuiltinTSVectorCompanion() bool {
 	return d.IsArray() && d.id == 3643 && d.name == "_tsvector" && d.namespace == "pg_catalog" &&
 		d.element.id == TSVector && d.element.namespace == d.namespace && d.element.associatedArray == d.id
+}
+
+// IsBuiltinInt4RangeCompanion reports whether d is the reciprocal builtin int4range array.
+func (d *Descriptor) IsBuiltinInt4RangeCompanion() bool {
+	return d.IsArray() && d.id == 3905 && d.name == "_int4range" && d.namespace == "pg_catalog" &&
+		d.element.id == Int4Range && d.element.namespace == d.namespace && d.element.associatedArray == d.id
+}
+
+// IsBuiltinTextStorageCompanion reports whether d is the reciprocal builtin
+// tsvector or int4range array. Ordinary text storage for these companions
+// does not confer binary, derived-type or index admission.
+func (d *Descriptor) IsBuiltinTextStorageCompanion() bool {
+	return d.IsBuiltinTSVectorCompanion() || d.IsBuiltinInt4RangeCompanion()
 }
 
 // LookupOnly creates a real identity without granting NULL, codec or storage authority.

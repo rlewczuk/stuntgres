@@ -21,7 +21,7 @@ func KeyCollation(u sqltype.Usage, key catalog.IndexKey) sqltype.Usage {
 }
 
 func ReconstructIndexKey(view catalog.Read, key catalog.IndexKey, oldUsage, newUsage sqltype.Usage, methodOID ids.OID) (catalog.IndexKey, error) {
-	if newUsage.Type.BaseType().IsBuiltinTSVectorCompanion() {
+	if newUsage.Type.BaseType().IsBuiltinTextStorageCompanion() {
 		return key, unsupportedIndexOperatorClass()
 	}
 	oldDefault, _ := view.UniqueDefaultIndexClass(methodOID, oldUsage.Type)
