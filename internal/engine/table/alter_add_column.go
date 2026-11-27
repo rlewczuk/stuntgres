@@ -122,18 +122,16 @@ func AddColumnCandidate(
 	if lowered := sequence.SerialTypeName(typeName); lowered != "" {
 		typeName.Name = lowered
 	}
-	var usage sqltype.Usage
-	var err error
-	if captured != nil {
-		usage = *captured
-		if old.RelationKind == catalog.CompositeRelation && usage.Type.IsHstoreCompanion() {
-			return fail(unsupportedCompositeAttributeType(typeName))
-		}
-	} else {
-		usage, err = resolveAlterColumnType(h, old, typeName)
-		if err == nil {
-			usage, err = h.ResolveColumnCollation(usage, column.Collation)
-		}
+	usage, err := resolveAlterColumnType(h, old, typeName, captured)
+	if err != nil {
+		return fail(err)
+	}
+	compositeTSVector := old.RelationKind == catalog.CompositeRelation && usage.Type.IsBuiltinTSVectorCompanion()
+	if compositeTSVector {
+		usage.Type = sqltype.LookupArray(usage.Type.ID(), usage.Type.Name(), usage.Type.Element())
+	}
+	if captured == nil {
+		usage, err = h.ResolveColumnCollation(usage, column.Collation)
 		if err != nil {
 			return fail(err)
 		}
@@ -173,7 +171,12 @@ func AddColumnCandidate(
 	}
 	next.Columns = append(next.Columns, definition)
 	next.Attributes = append(next.Attributes, attribute)
-	added := AddedColumn{Attribute: attribute, Column: column, Declaration: declaration, Value: sqltype.Null(usage.Type)}
+	added := AddedColumn{Attribute: attribute, Column: column, Declaration: declaration}
+	// The lookup-only composite member reaches private row-type validation
+	// without constructing a typed NULL for a table row first.
+	if !compositeTSVector {
+		added.Value = sqltype.Null(usage.Type)
+	}
 	if declaration.Generation != nil {
 		next.ColumnMeta.Generations = maps.Clone(old.ColumnMeta.Generations)
 		kind := catalog.GenerationVirtual
@@ -255,8 +258,16 @@ func BindAddedDefault(
 	return nil
 }
 
-func resolveAlterColumnType(h AlterHost, relation *catalog.Relation, declaration parser.TypeName) (sqltype.Usage, error) {
-	if relation.RelationKind == catalog.CompositeRelation {
+func resolveAlterColumnType(h AlterHost, relation *catalog.Relation, declaration parser.TypeName, captured *sqltype.Usage) (sqltype.Usage, error) {
+	composite := relation.RelationKind == catalog.CompositeRelation
+	if captured != nil {
+		if composite && (captured.Type.IsHstoreCompanion() ||
+			declaration.Name == "_tsvector" && captured.Type.IsBuiltinTSVectorCompanion()) {
+			return sqltype.Usage{}, unsupportedCompositeAttributeType(declaration)
+		}
+		return *captured, nil
+	}
+	if composite {
 		return typedef.ResolveCompositeAttributeType(h, declaration)
 	}
 	return h.ResolveType(declaration)

@@ -21,6 +21,9 @@ func KeyCollation(u sqltype.Usage, key catalog.IndexKey) sqltype.Usage {
 }
 
 func ReconstructIndexKey(view catalog.Read, key catalog.IndexKey, oldUsage, newUsage sqltype.Usage, methodOID ids.OID) (catalog.IndexKey, error) {
+	if newUsage.Type.BaseType().IsBuiltinTSVectorCompanion() {
+		return key, unsupportedIndexOperatorClass()
+	}
 	oldDefault, _ := view.UniqueDefaultIndexClass(methodOID, oldUsage.Type)
 	if key.Class.Name == "" || key.Class.SameIdentity(oldDefault) {
 		class, found, err := view.DefaultIndexClass(methodOID, newUsage.Type)
@@ -54,6 +57,10 @@ func defaultClassError(name, method string) error {
 	return &sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "42704",
 		Message: fmt.Sprintf(`data type %s has no default operator class for access method "%s"`, name, method),
 		Hint:    "You must specify an operator class for the index or define a default operator class for the data type."}
+}
+
+func unsupportedIndexOperatorClass() error {
+	return sqlstate.New("0A000", "index operator class is unsupported")
 }
 
 func validateIndexInclude(raw parser.IndexKey) error {

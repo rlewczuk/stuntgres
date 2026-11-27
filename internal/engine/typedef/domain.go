@@ -111,6 +111,7 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 	if base.Type.Concrete() &&
 		!base.Type.IsBuiltinGeometryCompanion() &&
 		!base.Type.IsBuiltinRefcursorCompanion() &&
+		!base.Type.IsBuiltinTSVectorCompanion() &&
 		!base.Type.IsHstoreCompanion() &&
 		!(base.Type.IsBuiltin() && base.Type.IsArray() && sqltype.IsNetwork(base.Type.Element().ID())) {
 		typ, err = sqltype.Domain(sqltype.ID(oid), name, declaration, base, hasChecks, ownNotNull)

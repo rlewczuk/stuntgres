@@ -72,7 +72,16 @@ func TestRegtypeInventoryCapability(t *testing.T) {
 	if !refcursor.IsBuiltinRefcursorCompanion() || !refcursor.Concrete() || !refcursor.Usage().Valid() || refcursor.Element() != types[Refcursor] {
 		t.Fatal("refcursor companion lost executable identity", refcursor)
 	}
-	lookup := types[3643] // _tsvector
+	tsvector := types[3643]
+	if !tsvector.IsBuiltinTSVectorCompanion() || !tsvector.Concrete() || !tsvector.Usage().Valid() || tsvector.Element() != types[TSVector] {
+		t.Fatal("tsvector companion lost executable identity", tsvector)
+	}
+	lookupView := *tsvector
+	lookupView.lookupOnly = true
+	if !lookupView.IsBuiltinTSVectorCompanion() {
+		t.Fatal("tsvector companion identity depended on codec admission")
+	}
+	lookup := types[3645] // _tsquery
 	if _, err := ArrayValue(lookup, nil, nil); err == nil {
 		t.Fatal("lookup-only array value admitted")
 	}

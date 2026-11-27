@@ -36,13 +36,18 @@ func TestInfoElementTypesMetadataAdmission(t *testing.T) {
 		t.Fatal("canonical refcursor array lost codec or metadata admission", facts, admitted)
 	}
 	tsvectorArray := lookup(3643)
-	if facts, admitted := tsvectorArray.PGTypeMetadata(); tsvectorArray.Concrete() || !admitted || facts.Element != sqltype.TSVector {
+	if facts, admitted := tsvectorArray.PGTypeMetadata(); !tsvectorArray.Concrete() ||
+		!tsvectorArray.IsBuiltinTSVectorCompanion() || !admitted || facts.Element != sqltype.TSVector {
+		t.Fatal("canonical tsvector array lost codec or metadata admission", facts, admitted)
+	}
+	tsqueryArray := lookup(3645)
+	if facts, admitted := tsqueryArray.PGTypeMetadata(); tsqueryArray.Concrete() || !admitted || facts.Element != sqltype.TSQuery {
 		t.Fatal("fixture no longer distinguishes metadata from codec admission", facts, admitted)
 	}
 	relation := *f.table
 	relation.ObjectName = "element_admission"
 	relation.Columns, relation.Attributes = nil, nil
-	for i, id := range []sqltype.ID{3642, 3644, 1007, 22, 30, 2201, 273, 19, 2277, 3643} {
+	for i, id := range []sqltype.ID{3642, 3644, 1007, 22, 30, 2201, 273, 19, 2277, 3643, 3645} {
 		typ := lookup(id)
 		relation.Columns = append(relation.Columns, catalog.Column{Name: typ.Name(), Usage: typ.Usage(), Nullable: true, NullabilityKnown: true})
 		relation.Attributes = append(relation.Attributes, int32(i+1))
@@ -71,6 +76,7 @@ func TestInfoElementTypesMetadataAdmission(t *testing.T) {
 		elementUnitExpected("default_schema", "element_admission", "TABLE", 6, "refcursor", "pg_catalog", "refcursor"),
 		elementUnitExpected("default_schema", "element_admission", "TABLE", 7, "pg_class", "pg_catalog", "pg_class"),
 		elementUnitExpected("default_schema", "element_admission", "TABLE", 10, "tsvector", "pg_catalog", "tsvector"),
+		elementUnitExpected("default_schema", "element_admission", "TABLE", 11, "tsquery", "pg_catalog", "tsquery"),
 	)
 	// Admission is not an error-suppression boundary. A foreign immediate base
 	// underneath an otherwise canonical domain/array chain must still reject

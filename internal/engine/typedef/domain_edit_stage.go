@@ -135,7 +135,8 @@ func StageAlterDomainLocked(
 func rebuildEditedDomain(old *catalog.Type, hasChecks, ownNotNull bool) (*sqltype.Descriptor, error) {
 	typ := old.SQLType
 	base := typ.DomainBase()
-	if !typ.Concrete() && (base.Type.IsBuiltinGeometryCompanion() || base.Type.IsBuiltinRefcursorCompanion() || base.Type.IsHstoreCompanion()) {
+	if !typ.Concrete() && (base.Type.IsBuiltinGeometryCompanion() || base.Type.IsBuiltinRefcursorCompanion() ||
+		base.Type.IsBuiltinTSVectorCompanion() || base.Type.IsHstoreCompanion()) {
 		return nil, fmt.Errorf("invalid domain descriptor")
 	}
 	return sqltype.Domain(typ.ID(), old.Name(), typ.SQLName(), base, hasChecks, ownNotNull)

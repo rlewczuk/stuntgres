@@ -2,8 +2,10 @@ package sqltype
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"stuntgres/internal/fts"
+	"stuntgres/internal/sqlstate"
 	"testing"
 )
 
@@ -148,11 +150,16 @@ func TestFTSTypedMetadata(t *testing.T) {
 			t.Fatal(d, m, ok)
 		}
 	}
-	for _, tc := range []struct{ id, element ID }{{3643, TSVector}, {3645, TSQuery}} {
+	for _, tc := range []struct {
+		id, element ID
+		concrete    bool
+	}{{3643, TSVector, true}, {3645, TSQuery, false}} {
 		d := ftsUnitType(t, tc.id)
 		m, ok := d.PGTypeMetadata()
-		if !ok || d.Concrete() || m.Element != tc.element || m.Category != "A" || m.Analyze != 3816 || m.Input != 750 || m.Output != 751 {
-			t.Fatal("companion metadata/execution boundary", m, ok)
+		if !ok || d.Concrete() != tc.concrete || d.IsBuiltinTSVectorCompanion() != tc.concrete ||
+			m.Element != tc.element || m.Category != "A" || m.Analyze != 3816 || m.Input != 750 || m.Output != 751 ||
+			m.Receive != 2400 || m.Send != 2401 {
+			t.Fatal("companion metadata/execution boundary", d, m, ok)
 		}
 	}
 }
@@ -180,13 +187,45 @@ func TestFTSTypedScope(t *testing.T) {
 			t.Fatal("FTS default index class admitted")
 		}
 	}
-	for _, id := range []ID{3643, 3645} {
-		d := ftsUnitType(t, id)
-		if d.Concrete() {
-			t.Fatal("FTS array executable")
+	queryArray := ftsUnitType(t, 3645)
+	if queryArray.Concrete() {
+		t.Fatal("tsquery array executable")
+	}
+	if _, err := queryArray.Input(context.Background(), "{}", -1); err == nil {
+		t.Fatal("tsquery array input admitted")
+	}
+}
+
+func TestFTSTypedTSVectorArrayBinaryBoundary(t *testing.T) {
+	d := ftsUnitType(t, 3643)
+	check := func(err error, direction string) {
+		t.Helper()
+		var failure *sqlstate.Error
+		if !errors.As(err, &failure) || failure.Code != "0A000" ||
+			failure.Message != "binary "+direction+" is not supported for type _tsvector" {
+			t.Fatalf("binary %s boundary: %v", direction, err)
 		}
-		if _, err := d.Input(context.Background(), "{}", -1); err == nil {
-			t.Fatal("FTS array input admitted")
+	}
+	check(d.CheckBinaryInputDeclaration(), "input")
+	check(d.CheckBinaryInput(), "input")
+	check(d.CheckBinaryOutput(), "output")
+	for _, tc := range []struct{ text, wire string }{
+		{"{}", "000000000000000000000e1e"},
+		{"{NULL}", "000000010000000100000e1e0000000100000001ffffffff"},
+	} {
+		v, err := d.Input(t.Context(), tc.text, -1)
+		if err != nil {
+			t.Fatal("text input", err)
+		}
+		got, err := d.BinaryInputWithEnvironment(t.Context(), binaryUnitHex(t, tc.wire), -1, InputEnvironment{})
+		check(err, "input")
+		if got.Type() != nil {
+			t.Fatal("binary input published a value")
+		}
+		dst, err := d.AppendBinaryWithEnvironment(t.Context(), []byte{7}, v, OutputEnvironment{})
+		check(err, "output")
+		if len(dst) != 1 || dst[0] != 7 {
+			t.Fatal("binary output appended bytes", dst)
 		}
 	}
 }

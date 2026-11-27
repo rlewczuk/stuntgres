@@ -713,7 +713,7 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 			if IsSnapshot(d.element.BaseType().ID()) {
 				d.lookupOnly = true
 			}
-			if IsFTS(d.element.ID()) {
+			if IsFTS(d.element.ID()) && !d.IsBuiltinTSVectorCompanion() {
 				d.lookupOnly = true
 			}
 		}
@@ -746,6 +746,12 @@ func (d *Descriptor) IsBuiltinGeometryCompanion() bool {
 func (d *Descriptor) IsBuiltinRefcursorCompanion() bool {
 	return d.IsArray() && d.id == 2201 && d.namespace == "pg_catalog" &&
 		d.element.id == Refcursor && d.element.namespace == d.namespace && d.element.associatedArray == d.id
+}
+
+// IsBuiltinTSVectorCompanion reports whether d is the reciprocal builtin tsvector array.
+func (d *Descriptor) IsBuiltinTSVectorCompanion() bool {
+	return d.IsArray() && d.id == 3643 && d.name == "_tsvector" && d.namespace == "pg_catalog" &&
+		d.element.id == TSVector && d.element.namespace == d.namespace && d.element.associatedArray == d.id
 }
 
 // LookupOnly creates a real identity without granting NULL, codec or storage authority.

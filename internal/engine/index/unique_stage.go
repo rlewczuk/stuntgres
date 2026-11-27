@@ -12,6 +12,7 @@ import (
 	"stuntgres/internal/engine/stored"
 
 	"stuntgres/internal/sqlstate"
+	"stuntgres/internal/sqltype"
 )
 
 // CREATE and ALTER share index/provider/ownership construction. ALTER appends
@@ -208,12 +209,9 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 			idx.ColumnMeta.HighWater = int32(len(c.Attributes))
 			for j, a := range c.Attributes {
 				column := d.Columns[slices.Index(d.Attributes, a)]
-				class, ok, err := h.StageBase().DefaultIndexClass(definition.MethodIdentity(), column.Usage.Type)
+				class, err := defaultUniqueKeyClass(h.StageBase(), definition.MethodIdentity(), column.Usage.Type)
 				if err != nil {
 					return err
-				}
-				if !ok {
-					return defaultClassError(column.Usage.Type.DiagnosticName(), familyMethodName(h.StageBase(), definition.MethodIdentity()))
 				}
 				definition.Keys[j] = catalog.IndexKey{Attribute: a, Class: class}
 				column.Nullable, column.NullabilityKnown = true, true
@@ -262,4 +260,18 @@ func StageUniqueDefinitions(h Host, auth ddl.Authority, d *catalog.Relation, dec
 // table d with their backing indexes.
 func StageCreateUniques(h Host, auth ddl.Authority, d *catalog.Relation, declarations []analyze.UniqueConstraint) error {
 	return StageUniqueDefinitions(h, auth, d, declarations, false)
+}
+
+func defaultUniqueKeyClass(view catalog.Read, method ids.OID, typ *sqltype.Descriptor) (sqltype.IndexClass, error) {
+	if typ.BaseType().IsBuiltinTSVectorCompanion() {
+		return sqltype.IndexClass{}, unsupportedIndexOperatorClass()
+	}
+	class, ok, err := view.DefaultIndexClass(method, typ)
+	if err != nil {
+		return sqltype.IndexClass{}, err
+	}
+	if !ok {
+		return sqltype.IndexClass{}, defaultClassError(typ.DiagnosticName(), familyMethodName(view, method))
+	}
+	return class, nil
 }

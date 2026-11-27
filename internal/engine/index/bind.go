@@ -99,8 +99,8 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 		}
 	}
 	base := u.Type.BaseType()
-	if method == catalog.HashMethod && base.IsArray() {
-		return key, sqlstate.New("0A000", "index operator class is unsupported")
+	if base.IsBuiltinTSVectorCompanion() || method == catalog.HashMethod && base.IsArray() {
+		return key, unsupportedIndexOperatorClass()
 	}
 	var c sqltype.IndexClass
 	var exists bool

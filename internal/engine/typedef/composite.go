@@ -80,6 +80,9 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 			invalidMember = true
 		} else if usage.Type.IsBuiltinRefcursorCompanion() {
 			invalidMember = true
+		} else if usage.Type.IsBuiltinTSVectorCompanion() {
+			// Preserve bracket spelling's rejection in private row-type validation.
+			usage.Type = sqltype.LookupArray(usage.Type.ID(), usage.Type.Name(), usage.Type.Element())
 		}
 		if err := sqltype.CheckStoredColumn(member.Name, usage); err != nil {
 			return err
@@ -119,9 +122,9 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 	return h.Stage().Create(relation)
 }
 
-// ResolveCompositeAttributeType keeps hstore's concrete array out of explicit
-// composite attributes. Refcursor's bracket spelling still reaches the
-// caller's existing later validation.
+// ResolveCompositeAttributeType preserves early lookup rejection for direct
+// ordinary-only companion names. Refcursor and tsvector bracket spellings
+// still reach the caller's later validation.
 func ResolveCompositeAttributeType(h ddl.ColumnTypeResolver, raw parser.TypeName) (sqltype.Usage, error) {
 	decorated := len(raw.Modifiers) != 0 || len(raw.ArrayBounds) != 0
 	if decorated && raw.Name == "_refcursor" {
@@ -133,9 +136,17 @@ func ResolveCompositeAttributeType(h ddl.ColumnTypeResolver, raw parser.TypeName
 			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
 	}
+	if decorated && raw.Name == "_tsvector" {
+		bare := raw
+		bare.Modifiers, bare.ArrayBounds = nil, nil
+		if usage, err := h.ResolveType(bare); err == nil && usage.Type.IsBuiltinTSVectorCompanion() {
+			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
+		}
+	}
 	usage, err := h.ResolveType(raw)
 	if err == nil {
-		if usage.Type.IsHstoreCompanion() || len(raw.ArrayBounds) == 0 && usage.Type.IsBuiltinRefcursorCompanion() {
+		if usage.Type.IsHstoreCompanion() ||
+			len(raw.ArrayBounds) == 0 && (usage.Type.IsBuiltinRefcursorCompanion() || usage.Type.IsBuiltinTSVectorCompanion()) {
 			return sqltype.Usage{}, TypeDiagnostic(raw, "0A000", "unsupported column type")
 		}
 		return usage, nil

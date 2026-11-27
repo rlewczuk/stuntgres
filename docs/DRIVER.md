@@ -1839,6 +1839,13 @@ non-nil byte arguments may carry empty vectors, distinct from SQL NULL; typed-ni
 byte arguments are NULL. Their canonical values and declared types survive native
 Dump/Reset/Restore through the ordinary type-owned codecs.
 
+Ordinary `tsvector[]` columns use the shared array text transport and canonical
+`tsvector` text for nonnull elements. Empty arrays, NULL elements and whole-column
+SQL NULL remain distinct. Results report `_TSVECTOR` with a string scan type.
+Wire metadata uses the builtin companion OID 3643, column origin, and length and
+typmod `-1`, including for empty results and prepared statement Describe.
+Native Dump/Restore replays these declarations and canonical values.
+
 After `CREATE EXTENSION intarray`, native support-key columns report
 `INTBIG_GKEY` and their concrete arrays report `_INTBIG_GKEY`, both with string
 scan types even for empty or NULL-only results. Scalar nil and typed-nil byte

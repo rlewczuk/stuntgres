@@ -107,17 +107,9 @@ func admitAlterType(
 		}
 		return fail(sqlstate.New("0A000", "altering type of a generated column is unsupported"))
 	}
-	var usage sqltype.Usage
-	if suppliedUsage != nil {
-		usage = *suppliedUsage
-		if original.RelationKind == catalog.CompositeRelation && usage.Type.IsHstoreCompanion() {
-			return fail(unsupportedCompositeAttributeType(a.TypeName))
-		}
-	} else {
-		usage, err = resolveAlterColumnType(h, original, a.TypeName)
-		if err != nil {
-			return fail(err)
-		}
+	usage, err := resolveAlterColumnType(h, original, a.TypeName, suppliedUsage)
+	if err != nil {
+		return fail(err)
 	}
 	if err := sqltype.CheckStoredColumn(a.Column.Text, usage); err != nil {
 		return fail(err)
@@ -126,7 +118,7 @@ func admitAlterType(
 		switch {
 		case usage.Type.IsBuiltinGeometryCompanion():
 			return fail(unsupportedCompositeAttributeType(a.TypeName))
-		case usage.Type.IsBuiltinRefcursorCompanion():
+		case usage.Type.IsBuiltinRefcursorCompanion(), usage.Type.IsBuiltinTSVectorCompanion():
 			// A bracket declaration reaches collation binding and private row
 			// validation, which rejects it before typed-table propagation.
 			usage.Type = sqltype.LookupArray(usage.Type.ID(), usage.Type.Name(), usage.Type.Element())
