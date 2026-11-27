@@ -23,7 +23,7 @@ func TestReferencePGStatioAllSequencesLifecycle(t *testing.T) {
 			oid := statioSequenceOID(t, p, a, "public.statio_lifecycle")
 			statioSequenceExec(t, p, b, a, "BEGIN")
 			pgSequencesScalar(t, p, b, a, "SELECT nextval('statio_lifecycle')", "nextval", 1)
-			statioSequenceExec(t, p, b, a, "COMMIT")
+			statioSequenceEnd(t, p, b, a, "COMMIT")
 			stmt, err := observer.PrepareContext(p.Ctx, statioSequenceProbe)
 			if err != nil {
 				t.Fatal(err)
@@ -99,7 +99,7 @@ func TestReferencePGStatioAllSequencesControls(t *testing.T) {
 			for n := int64(1); n <= 4; n++ {
 				pgSequencesScalar(t, p, b, a, "SELECT nextval('statio_control')", "nextval", n)
 			}
-			statioSequenceExec(t, p, b, a, "COMMIT")
+			statioSequenceEnd(t, p, b, a, "COMMIT")
 			statioSequenceCheck(t, p, b, observer, oid, "public", "statio_control", 1, 1)
 			if b.PG {
 				return
@@ -110,7 +110,7 @@ func TestReferencePGStatioAllSequencesControls(t *testing.T) {
 			// awaits this batch through the same ordinary publication throttle.
 			statioSequenceExec(t, p, b, observer, "BEGIN")
 			pgSequencesScalar(t, p, b, observer, "SELECT nextval('statio_control_temp')", "nextval", 1)
-			statioSequenceExec(t, p, b, observer, "COMMIT")
+			statioSequenceEnd(t, p, b, observer, "COMMIT")
 			tempRows := statioSequenceRows(t, p, b, a, statioSequenceProbe, tempOID)
 			if len(tempRows) != 1 {
 				t.Fatal("TEMP row", tempRows)

@@ -296,8 +296,10 @@ func pgProcInventoryFacts(t *testing.T) [][]any {
 	// hash_array(anyarray)->integer OID626 and
 	// hash_array_extended(anyarray,bigint)->bigint OID782. The hash pair is
 	// catalog identity only; native array hashing is not implemented.
-	if len(facts) != 2318 {
-		t.Fatalf("released represented overloads: got %d, want 2318", len(facts))
+	// pg_stat_force_next_flush adds the released VOID declaration2137 with
+	// pg_stat_clear_snapshot's non-strict VOLATILE/restricted metadata.
+	if len(facts) != 2319 {
+		t.Fatalf("released represented overloads: got %d, want 2319", len(facts))
 	}
 	return facts
 }

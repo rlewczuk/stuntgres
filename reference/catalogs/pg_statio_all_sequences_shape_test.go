@@ -154,6 +154,24 @@ func statioSequenceCheck(t *testing.T, p *fixture.Pair, b fixture.Backend, e fix
 	}
 }
 
+// statioSequenceEnd ends the writer's encounter batch with q (COMMIT or
+// ROLLBACK) after pg_stat_force_next_flush, so its idle report publishes the
+// batch without waiting for the 10 s idle timer, as PostgreSQL's own
+// statistics tests do. TestReferencePGStatioAllSequencesFeatureSmoke keeps
+// awaiting ordinary throttled publication.
+func statioSequenceEnd(t *testing.T, p *fixture.Pair, b fixture.Backend, e fixture.Executor, q string) {
+	t.Helper()
+	statioSequenceForce(t, p, b, e)
+	statioSequenceExec(t, p, b, e, q)
+}
+
+// statioSequenceForce makes e's next idle report publish without the
+// throttle; outside a transaction block that is the report of this call.
+func statioSequenceForce(t *testing.T, p *fixture.Pair, b fixture.Backend, e fixture.Executor) {
+	t.Helper()
+	fixture.RunStep(t, p.Ctx, e, b.Recorder, fixture.Select("SELECT pg_stat_force_next_flush()", []string{"pg_stat_force_next_flush"}, []string{"VOID"}, [][]any{{""}}))
+}
+
 func statioSequenceExec(t *testing.T, p *fixture.Pair, b fixture.Backend, e fixture.Executor, q string) {
 	t.Helper()
 	fixture.RunStep(t, p.Ctx, e, b.Recorder, fixture.Exec(q, 0))
@@ -275,6 +293,8 @@ func TestReferencePGStatioAllSequencesMembership(t *testing.T) {
 				}
 			}
 			pgSequencesScalar(t, p, b, a, "SELECT nextval('statio_a.same')", "nextval", 1)
+			// This autocommit call's own idle report publishes the nextval.
+			statioSequenceForce(t, p, b, a)
 			statioSequenceCheck(t, p, b, peer, want["statio_a.same"], "statio_a", "same", 1, 0)
 			predicate := "schemaname IN ('pg_catalog','information_schema') OR schemaname ~ '^pg_toast'"
 			s := fixture.Select("SELECT relname FROM pg_statio_all_sequences WHERE ("+predicate+") AND (relname='statio_temp' OR schemaname IN ('statio_a','statio_b','PG_TOAST'))", []string{"relname"}, []string{"NAME"}, [][]any{})

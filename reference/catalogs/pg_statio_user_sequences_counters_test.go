@@ -83,7 +83,7 @@ func TestReferencePGStatioUserSequencesCounters(t *testing.T) {
 							statioSequenceExec(t, p, b, writer, "ROLLBACK TO rejected")
 						}
 					}
-					statioSequenceExec(t, p, b, writer, "COMMIT")
+					statioSequenceEnd(t, p, b, writer, "COMMIT")
 					statioSequenceRetire(t, writer)
 					statioUserSequenceWitness(t, p, b, observer, held, oid, "public", "statio_user_counter", vector.read, vector.hit)
 				})
@@ -129,7 +129,7 @@ func TestReferencePGStatioUserSequencesCounters(t *testing.T) {
 						pgSequencesScalar(t, p, b, writer, "SELECT nextval('statio_user_vector')", "nextval", 1)
 						pgSequencesScalar(t, p, b, peer, "SELECT nextval('statio_user_vector')", "nextval", 4)
 						pgSequencesScalar(t, p, b, writer, "SELECT nextval('statio_user_vector')", "nextval", 2)
-						statioSequenceExec(t, p, b, peer, "COMMIT")
+						statioSequenceEnd(t, p, b, peer, "COMMIT")
 						statioSequenceRetire(t, peer)
 						hit = 1
 					case "tracking_off_tail", "tracking_off_refill":
@@ -150,7 +150,7 @@ func TestReferencePGStatioUserSequencesCounters(t *testing.T) {
 					if kind == "rollback" {
 						end = "ROLLBACK"
 					}
-					statioSequenceExec(t, p, b, writer, end)
+					statioSequenceEnd(t, p, b, writer, end)
 					statioSequenceRetire(t, writer)
 					statioUserSequenceWitness(t, p, b, observer, held, oid, "public", "statio_user_vector", read, hit)
 				})

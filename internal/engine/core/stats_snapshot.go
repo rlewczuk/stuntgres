@@ -17,6 +17,17 @@ func statsReader(s *session.Session, settings *session.SettingsStore) *statistic
 	return &p.statsReader
 }
 
+// StatsForceNextFlush runs under the statement's transaction admission, which
+// also serializes the idle report that absorbs the flag.
+func (h *functionHost) StatsForceNextFlush() error {
+	s := h.scope()
+	if s == nil || s.Op == nil || s.Op.Session == nil || PayloadOf(s.Op.Session) == nil {
+		return fmt.Errorf("stuntgres: invalid statistics flush authority")
+	}
+	PayloadOf(s.Op.Session).statsForceNext = true
+	return nil
+}
+
 func (e *Engine) prepareStatsSnapshot(reader *statistics.Reader) {
 	if reader.NeedsSnapshot() {
 		e.Mu.Lock()

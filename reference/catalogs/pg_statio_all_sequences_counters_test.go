@@ -87,7 +87,7 @@ func TestReferencePGStatioAllSequencesCounters(t *testing.T) {
 						fixture.RunStep(t, p.Ctx, a, b.Recorder, s)
 						statioSequenceExec(t, p, b, a, "ROLLBACK TO rejected")
 					}
-					statioSequenceExec(t, p, b, a, "COMMIT")
+					statioSequenceEnd(t, p, b, a, "COMMIT")
 					statioSequenceCheck(t, p, b, peer, oid, "public", "statio_counter", vector.read, vector.hit)
 					stmt, err := peer.PrepareContext(p.Ctx, statioSequenceProbe)
 					if err != nil {
@@ -124,7 +124,7 @@ func TestReferencePGStatioAllSequencesCounters(t *testing.T) {
 						statioSequenceExec(t, p, b, peer, "BEGIN")
 						pgSequencesScalar(t, p, b, peer, "SELECT nextval('statio_vector')", "nextval", 4)
 						pgSequencesScalar(t, p, b, a, "SELECT nextval('statio_vector')", "nextval", 2)
-						statioSequenceExec(t, p, b, peer, "COMMIT")
+						statioSequenceEnd(t, p, b, peer, "COMMIT")
 						wantHit = 1
 					case "tracking_off_tail":
 						statioSequenceExec(t, p, b, a, "SET track_counts=off")
@@ -166,7 +166,7 @@ func TestReferencePGStatioAllSequencesCounters(t *testing.T) {
 					if kind == "rollback" {
 						end = "ROLLBACK"
 					}
-					statioSequenceExec(t, p, b, a, end)
+					statioSequenceEnd(t, p, b, a, end)
 					statioSequenceCheck(t, p, b, peer, oid, "public", "statio_vector", wantRead, wantHit)
 					if kind == "default_identity_trigger" {
 						identity := statioSequenceOID(t, p, peer, "public.statio_defaults_ident_seq")
@@ -205,7 +205,7 @@ func statioSequenceSnapshotScenario(t *testing.T) {
 					pgSequencesScalar(t, p, b, writer, "SELECT nextval('statio_snap_a')", "nextval", 1)
 					pgSequencesScalar(t, p, b, writer, "SELECT nextval('statio_snap_b')", "nextval", 1)
 					pgSequencesScalar(t, p, b, writer, "SELECT nextval('statio_snap_b')", "nextval", 2)
-					statioSequenceExec(t, p, b, writer, "COMMIT")
+					statioSequenceEnd(t, p, b, writer, "COMMIT")
 					// Retire the actual physical writer, not merely its pooled loan.
 					statioSequenceRetire(t, writer)
 					wantA, wantB, hitB := int64(0), int64(1), int64(1)
@@ -286,7 +286,7 @@ func statioSequenceFailureScenario(t *testing.T) {
 				fixture.RunStep(t, p.Ctx, a, b.Recorder, s)
 				statioSequenceExec(t, p, b, a, "ROLLBACK TO overflow")
 			}
-			statioSequenceExec(t, p, b, a, "ROLLBACK")
+			statioSequenceEnd(t, p, b, a, "ROLLBACK")
 			statioSequenceCheck(t, p, b, observer, oid, "public", "statio_failure", 1, 1)
 		})
 	}

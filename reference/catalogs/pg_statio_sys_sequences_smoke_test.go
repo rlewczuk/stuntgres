@@ -27,7 +27,7 @@ func TestReferencePGStatioSysSequencesFeatureSmoke(t *testing.T) {
 			for n := int64(1); n <= 4; n++ {
 				pgSequencesScalar(t, p, b, producer, "SELECT nextval('statio_sys_smoke')", "nextval", n)
 			}
-			statioSequenceExec(t, p, b, producer, "COMMIT")
+			statioSequenceEnd(t, p, b, producer, "COMMIT")
 			statioSysUserWitness(t, p, b, observer, oid, "public", "statio_sys_smoke", 1, 1)
 			statioSysSequenceEmpty(t, p, b, held, oid)
 			s := fixture.ErrorDiagnostic("UPDATE pg_catalog.pg_statio_sys_sequences SET blks_hit=0 WHERE false", statioSequenceWriteDiagnostic("update"))

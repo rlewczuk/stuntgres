@@ -28,6 +28,7 @@ type sessionPayload struct {
 	externalSQL     *remote.Holder           // Physical command admission serializes initial attachment.
 	dictionaryMemos tsearch.DictionaryMemos  // Engine.Mu; this session's successful initializations.
 	statsWriter     statistics.Writer        // Transaction admission serializes collection and drains.
+	statsForceNext  bool                     // pg_stat_force_next_flush; transaction admission, absorbed at the next idle report.
 	statsStopped    ids.TxRef                // Prevents failed-block cleanup from stamping the same stop twice.
 	statsReader     statistics.Reader        // Cleared at every transaction terminal boundary.
 	statsFlush      statsFlushSlot           // Session.Mu; callbacks use nonblocking transaction admission.

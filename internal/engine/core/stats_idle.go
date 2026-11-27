@@ -39,8 +39,12 @@ func statsReportIdleLocked(s *session.Session, now time.Time) {
 	if s.State != session.Live || !statsOutsideTransaction(s) {
 		return
 	}
+	// Like pgstat_report_stat, the report absorbs a requested forced flush
+	// even when nothing is pending.
+	force := p.statsFlush.requested || p.statsForceNext
+	p.statsForceNext = false
 	if p.statsWriter.Pending() {
-		p.statsWriter.Flush(&EngineOf(s).Statistics, now, p.statsFlush.requested)
+		p.statsWriter.Flush(&EngineOf(s).Statistics, now, force)
 	}
 	if !p.statsWriter.Pending() {
 		if p.statsFlush.timer != nil || p.statsFlush.requested {

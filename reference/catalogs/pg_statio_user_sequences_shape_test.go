@@ -57,7 +57,7 @@ func statioUserSequenceWitness(t *testing.T, p *fixture.Pair, b fixture.Backend,
 	statioUserSequenceCheck(t, p, b, conn, oid, schema, name, read, hit)
 	statioUserSequenceCheck(t, p, b, held, oid, schema, name, read, hit)
 	statioSysSequenceEmpty(t, p, b, conn, oid)
-	statioSequenceExec(t, p, b, conn, "COMMIT")
+	statioSequenceEnd(t, p, b, conn, "COMMIT")
 }
 
 func TestReferencePGStatioUserSequencesShape(t *testing.T) {

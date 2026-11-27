@@ -116,7 +116,7 @@ func TestReferencePGStatioUserSequencesVisibility(t *testing.T) {
 			for n := int64(1); n <= 4; n++ {
 				pgSequencesScalar(t, p, b, writer, "SELECT nextval('statio_user_denied.hidden')", "nextval", n)
 			}
-			statioSequenceExec(t, p, b, writer, "COMMIT")
+			statioSequenceEnd(t, p, b, writer, "COMMIT")
 			statioSequenceRetire(t, writer)
 			statioSequenceExec(t, p, b, actor, "SET SESSION AUTHORIZATION statio_user_actor")
 			stmt, err := actor.PrepareContext(p.Ctx, statioUserSequenceProbe)

@@ -27,7 +27,7 @@ func TestReferencePGStatioUserSequencesLifecycle(t *testing.T) {
 			statioUserSequenceWitness(t, p, b, observer, held, oid, "public", "statio_user_lifecycle", 0, 0)
 			statioSequenceExec(t, p, b, owner, "BEGIN")
 			pgSequencesScalar(t, p, b, owner, "SELECT nextval('statio_user_lifecycle')", "nextval", 1)
-			statioSequenceExec(t, p, b, owner, "COMMIT")
+			statioSequenceEnd(t, p, b, owner, "COMMIT")
 			statioUserSequenceWitness(t, p, b, observer, held, oid, "public", "statio_user_lifecycle", 1, 0)
 			// Native rows are eager and owned; PostgreSQL streams on its borrower.
 			var old *sql.Rows

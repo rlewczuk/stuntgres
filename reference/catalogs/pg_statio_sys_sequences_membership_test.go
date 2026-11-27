@@ -45,7 +45,7 @@ func statioSysUserWitness(t *testing.T, p *fixture.Pair, b fixture.Backend, conn
 		}
 	}
 	statioSysSequenceEmpty(t, p, b, conn, oid)
-	statioSequenceExec(t, p, b, conn, "COMMIT")
+	statioSequenceEnd(t, p, b, conn, "COMMIT")
 }
 
 func TestReferencePGStatioSysSequencesMembership(t *testing.T) {
@@ -109,7 +109,7 @@ func TestReferencePGStatioSysSequencesMembership(t *testing.T) {
 				for n := int64(1); n <= 4; n++ {
 					fixture.RunStep(t, p.Ctx, writer, b.Recorder, fixture.Select("SELECT nextval($1::regclass)", []string{"nextval"}, []string{"INT8"}, [][]any{{n}}, fmt.Sprint(oid)))
 				}
-				statioSequenceExec(t, p, b, writer, "COMMIT")
+				statioSequenceEnd(t, p, b, writer, "COMMIT")
 				if writer != producer {
 					statioSequenceRetire(t, writer)
 				}

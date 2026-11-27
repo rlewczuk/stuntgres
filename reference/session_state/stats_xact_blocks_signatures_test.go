@@ -107,7 +107,7 @@ func xactBlockBegin(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Con
 func xactBlockTerminal(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn, terminal string) {
 	t.Helper()
 	if b.PG {
-		// Fixture synchronization only: do not add a native force-flush builtin.
+		// Fixture synchronization for PostgreSQL only; the native writer is already exact here.
 		fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Select("SELECT pg_stat_force_next_flush()", []string{"pg_stat_force_next_flush"}, []string{"VOID"}, [][]any{{""}}))
 	}
 	statsExec(t, p, b, c, terminal, 0)

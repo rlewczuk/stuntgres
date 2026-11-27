@@ -8,14 +8,19 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-var statsSnapshotNames = [...]string{"pg_stat_get_snapshot_timestamp", "pg_stat_clear_snapshot"}
+var statsSnapshotNames = [...]string{"pg_stat_get_snapshot_timestamp", "pg_stat_clear_snapshot", "pg_stat_force_next_flush"}
 
+// StatsSnapshot is pg_stat_get_snapshot_timestamp, or pg_stat_clear_snapshot
+// with Clear, or pg_stat_force_next_flush with Force.
 type StatsSnapshot struct {
 	expr.Info
-	Clear bool
+	Clear, Force bool
 }
 type StatsSnapshotRuntime interface {
 	StatsSnapshotValue(bool, *sqltype.Descriptor) (sqltype.Value, error)
+	// StatsForceNextFlush makes the session's next idle report bypass the
+	// flush throttle, as PostgreSQL's pgStatForceNextFlush does.
+	StatsForceNextFlush() error
 }
 
 func bindStatsSnapshot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
@@ -48,7 +53,7 @@ func bindStatsSnapshot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	}
 	name := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	if !visible ||
-		name != statsSnapshotNames[0] && name != statsSnapshotNames[1] ||
+		name != statsSnapshotNames[0] && name != statsSnapshotNames[1] && name != statsSnapshotNames[2] ||
 		len(raw.Args) != 0 ||
 		len(raw.ArgNames) != 0 ||
 		raw.Variadic ||
@@ -61,20 +66,23 @@ func bindStatsSnapshot(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	if err := CallDecorationError(raw); err != nil {
 		return nil, err
 	}
-	clear := name == statsSnapshotNames[1]
+	clear, force := name == statsSnapshotNames[1], name == statsSnapshotNames[2]
 	id, volatility := sqltype.Timestamptz, expr.Stable
-	if clear {
+	if clear || force {
 		id, volatility = sqltype.Void, expr.Volatile
 	}
 	info, err := b.BuiltinRoutineInfo(b.Info(b.Type(id).Usage(), raw.Pos, expr.Properties{Volatility: volatility}), CatalogRoutineProvider, name)
 	if err != nil {
 		return nil, err
 	}
-	return StatsSnapshot{info, clear}, nil
+	return StatsSnapshot{info, clear, force}, nil
 }
 func (n StatsSnapshot) Validate() error {
 	id := sqltype.Timestamptz
-	if n.Clear {
+	if n.Clear && n.Force {
+		return fmt.Errorf("stuntgres: invalid statistics snapshot signature")
+	}
+	if n.Clear || n.Force {
 		id = sqltype.Void
 	}
 	if n.Usage.Type == nil || n.Usage.Type.ID() != id {
@@ -96,13 +104,19 @@ func (n StatsSnapshot) Eval(ctx expr.Context) (sqltype.Value, error) {
 	if !ok {
 		return sqltype.Value{}, errors.New("stuntgres: statistics snapshot lacks statement authority")
 	}
+	if n.Force {
+		if err := runtime.StatsForceNextFlush(); err != nil {
+			return sqltype.Value{}, err
+		}
+		return sqltype.VoidValue(n.Usage.Type), nil
+	}
 	return runtime.StatsSnapshotValue(n.Clear, n.Usage.Type)
 }
 func (n StatsSnapshot) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
 	return expr.EvaluatedSource(n.Eval(ctx))
 }
 func (n StatsSnapshot) IntrinsicVolatility() expr.Volatility {
-	if n.Clear {
+	if n.Clear || n.Force {
 		return expr.Volatile
 	}
 	return expr.Stable
@@ -115,7 +129,7 @@ func (StatsSnapshot) Children() []expr.Expr                   { return nil }
 func (StatsSnapshot) GroupLeaf()                              {}
 func (n StatsSnapshot) SameGroup(other expr.Expr, _ func(expr.Expr, expr.Expr) bool, _ bool) bool {
 	o, ok := other.(StatsSnapshot)
-	return ok && n.Clear == o.Clear
+	return ok && n.Clear == o.Clear && n.Force == o.Force
 }
 func (n StatsSnapshot) Substitute(info expr.Info, children []expr.Expr) (expr.Expr, error) {
 	if len(children) != 0 {
@@ -139,6 +153,8 @@ func (n StatsSnapshot) Render() (expr.Rendering, error) {
 	i := 0
 	if n.Clear {
 		i = 1
+	} else if n.Force {
+		i = 2
 	}
 	return expr.Rendering{Tree: "StatsSnapshot", Form: expr.FormCall, Name: statsSnapshotNames[i]}, nil
 }
