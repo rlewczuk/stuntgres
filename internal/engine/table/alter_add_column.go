@@ -137,6 +137,9 @@ func AddColumnCandidate(
 	if err := sqltype.CheckStoredColumn(column.Name, usage); err != nil {
 		return fail(err)
 	}
+	if err := checkCompositeAttributeType(old, usage, typeName); err != nil {
+		return fail(err)
+	}
 	declaration, err := analyze.BindCreateColumnDeclaration(column, old.Name())
 	if err != nil {
 		return fail(err)
@@ -245,4 +248,17 @@ func BindAddedDefault(
 	added.Expression = node
 	added.Dependencies, added.Consumer = persisted.Dependencies, old
 	return nil
+}
+
+// checkCompositeAttributeType keeps explicit composite types' attributes out of
+// the builtin geometry companions, which are concrete only for ordinary
+// relations (and their generated row types).
+func checkCompositeAttributeType(relation *catalog.Relation, usage sqltype.Usage, declaration parser.TypeName) error {
+	if relation.RelationKind != catalog.CompositeRelation || !usage.Type.IsBuiltinGeometryCompanion() {
+		return nil
+	}
+	if declaration.Pos.Character > 0 {
+		return sqlstate.NewAt("0A000", "unsupported column type", declaration.Pos.Character)
+	}
+	return sqlstate.New("0A000", "unsupported column type")
 }

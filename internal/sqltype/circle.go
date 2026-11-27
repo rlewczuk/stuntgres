@@ -13,12 +13,11 @@ import (
 // not confer a POINT provider or a default ordering/equality capability.
 type circleDatum struct{ x, y, radius float64 }
 
-func circleOutput(v circleDatum, env OutputEnvironment) string {
-	return "<(" + floatOutputWithEnvironment(v.x, Float8, env) + "," + floatOutputWithEnvironment(v.y, Float8, env) + ")," + floatOutputWithEnvironment(
-		v.radius,
-		Float8,
-		env,
-	) + ">"
+func circleOutput(v circleDatum, env OutputEnvironment) string { return formatCircle(v, env, false) }
+
+func formatCircle(v circleDatum, env OutputEnvironment, exact bool) string {
+	return "<(" + geometryCoordinateOutput(v.x, env, exact) + "," + geometryCoordinateOutput(v.y, env, exact) + ")," +
+		geometryCoordinateOutput(v.radius, env, exact) + ">"
 }
 
 type geometryScanner struct {

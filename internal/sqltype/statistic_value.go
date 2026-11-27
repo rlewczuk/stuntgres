@@ -226,7 +226,7 @@ func (v Value) statisticArrayOutput(ctx context.Context, env OutputEnvironment) 
 	if !v.validStatisticResult() || v.statisticArray == nil {
 		return "", fmt.Errorf("invalid statistic anyarray output")
 	}
-	return arrayPayloadOutput(ctx, v, v.statisticArray.element.Type, env)
+	return arrayPayloadOutput(ctx, v, v.statisticArray.element.Type, env, false)
 }
 
 // These are expression-result rows, not arbitrary pg_statistic input tuples.

@@ -34,6 +34,7 @@ func TestCastImplementedInventory(t *testing.T) {
 		3735: 3734, 3770: 3769,
 		1561: 1560, 1563: 1562,
 		1041: 869, 651: 650, 1040: 829,
+		1017: 600, 1018: 601, 1019: 602, 1020: 603, 1027: 604, 629: 628, 719: 718,
 	}
 	domains := map[string]ID{"cardinal_number": 23, "character_data": 1043, "sql_identifier": 19, "time_stamp": 1184, "yes_or_no": 1043}
 	seen := map[ID]bool{}
@@ -95,7 +96,7 @@ func TestCastImplementedInventory(t *testing.T) {
 		}
 	}
 	// These are explicit lookup-only boundaries, not inferred from a companion ID.
-	forbidden := "_cstring _pg_lsn _macaddr8 _refcursor _tsvector _tsquery _point _lseg _path _box _polygon _line _circle _pg_snapshot _txid_snapshot _xid8 _cid _regoper _regoperator datemultirange tsmultirange tstzmultirange"
+	forbidden := "_cstring _pg_lsn _macaddr8 _refcursor _tsvector _tsquery _pg_snapshot _txid_snapshot _xid8 _cid _regoper _regoperator datemultirange tsmultirange tstzmultirange"
 	boundaries := map[string]bool{}
 	for _, name := range strings.Fields(forbidden) {
 		boundaries[name] = false

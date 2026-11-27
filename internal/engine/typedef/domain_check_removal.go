@@ -3,7 +3,6 @@ package typedef
 import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/sqltype"
 )
 
 // WithoutDomainCheck returns a copy of domain d without its CHECK constraint
@@ -18,14 +17,7 @@ func WithoutDomainCheck(d *catalog.Type, oid ids.OID) (*catalog.Type, error) {
 		}
 	}
 	var err error
-	next.SQLType, err = sqltype.Domain(
-		d.SQLType.ID(),
-		d.Name(),
-		d.SQLType.SQLName(),
-		d.SQLType.DomainBase(),
-		len(next.DomainChecks) != 0,
-		d.SQLType.OwnDomainNotNull(),
-	)
+	next.SQLType, err = rebuildEditedDomain(d, len(next.DomainChecks) != 0, d.SQLType.OwnDomainNotNull())
 	if err != nil {
 		return nil, err
 	}

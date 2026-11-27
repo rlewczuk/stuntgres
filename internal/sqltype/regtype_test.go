@@ -26,10 +26,25 @@ func TestRegtypeInventoryCapability(t *testing.T) {
 	if charArray == nil || !charArray.Concrete() || !charArray.Usage().Valid() || !charArray.IsArray() || charArray.Element() != types[Char] || charArray.IsUserDefined() {
 		t.Fatal("internal char array lost executable identity", charArray)
 	}
-	for _, id := range []ID{2287, 6155, 1017, 1020, 629, 1019} {
+	for _, id := range []ID{2287, 6155} {
 		d := types[id]
 		if d == nil || d.Concrete() || d.Usage().Valid() || d.IsUserDefined() {
 			t.Fatal("lookup identity became executable", id, d)
+		}
+	}
+	for _, c := range []struct {
+		id, element ID
+		name        string
+	}{
+		{1017, Point, "_point"},
+		{1020, Box, "_box"},
+		{629, Line, "_line"},
+		{1019, Path, "_path"},
+	} {
+		d := types[c.id]
+		if d == nil || d.Name() != c.name || !d.IsBuiltin() || d.NamespaceName() != "pg_catalog" ||
+			!d.Concrete() || !d.Usage().Valid() || !d.IsArray() || d.Element() != types[c.element] {
+			t.Fatal("geometry companion lost executable identity", c.id, d)
 		}
 	}
 	if types[19].IsArray() { t.Fatal("NAME typelem mistaken for array subscript authority") }
@@ -53,7 +68,7 @@ func TestRegtypeInventoryCapability(t *testing.T) {
 	if types[2249].AssociatedArray() != 2287 || types[705].AssociatedArray() != 0 || types[2278].AssociatedArray() != 0 {
 		t.Fatal("record/unknown/void associations")
 	}
-	lookup := types[1017]
+	lookup := types[2201]
 	if _, err := ArrayValue(lookup, nil, nil); err == nil {
 		t.Fatal("lookup-only array value admitted")
 	}

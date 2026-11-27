@@ -54,11 +54,16 @@ func TestPGTypeBuiltinFacts(t *testing.T) {
 		}
 	}
 	for _, id := range []ID{1017, 1020} {
-		if types[id].Concrete() {
-			t.Fatal("metadata-only companion enabled an array codec", id)
+		d := types[id]
+		if d == nil || !d.Concrete() {
+			t.Fatal("geometry companion is not concrete", id, d)
 		}
-		if _, err := types[id].Input(t.Context(), "{}", -1); err == nil {
-			t.Fatal("metadata-only companion input became executable", id)
+		v, err := d.Input(t.Context(), "{}", -1)
+		if err != nil || v.Type() != d {
+			t.Fatal("geometry companion empty input", id, v.Type(), err)
+		}
+		if got, err := d.Output(t.Context(), v); err != nil || got != "{}" {
+			t.Fatal("geometry companion empty output", id, got, err)
 		}
 	}
 	name, _ := types[19].PGTypeMetadata()

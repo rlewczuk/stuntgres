@@ -83,8 +83,11 @@ func TestPathComparison(t *testing.T) {
 func TestPathDescriptor(t *testing.T) {
 	types := testTypes()
 	d := types[Path]
-	if !d.Concrete() || d.ID() != 602 || d.DatabaseName() != "PATH" || d.IsArray() || types[1019].Concrete() {
-		t.Fatal("scalar/array admission")
+	if !d.Concrete() || d.ID() != 602 || d.DatabaseName() != "PATH" || d.IsArray() {
+		t.Fatal("path scalar identity")
+	}
+	if array := types[1019]; !array.Concrete() || !array.IsArray() || array.Element() != d || d.AssociatedArray() != 1019 {
+		t.Fatal("path companion must be the concrete reciprocal SQL array")
 	}
 	if equal, order := ComparisonCapabilities(d); equal || order {
 		t.Fatal("generic capabilities")

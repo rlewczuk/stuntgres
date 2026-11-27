@@ -131,9 +131,15 @@ func (d *Descriptor) geometryInput(text string, env InputEnvironment) (Value, er
 }
 
 func (d *Descriptor) geometryOutput(v Value, env OutputEnvironment) (string, error) {
+	return d.formatGeometry(v, env, false)
+}
+
+// formatGeometry's exact mode applies only to POINT and LSEG, whose text input
+// retains signed NaNs; BOX and LINE input accepts only unsigned NaN.
+func (d *Descriptor) formatGeometry(v Value, env OutputEnvironment, exact bool) (string, error) {
 	if d.id == Point {
 		x, y := pointCoordinates(v)
-		return "(" + floatOutputWithEnvironment(x, Float8, env) + "," + floatOutputWithEnvironment(y, Float8, env) + ")", nil
+		return "(" + geometryCoordinateOutput(x, env, exact) + "," + geometryCoordinateOutput(y, env, exact) + ")", nil
 	}
 	if v.geometry == nil {
 		return "", fmt.Errorf("missing geometry payload")
@@ -146,8 +152,9 @@ func (d *Descriptor) geometryOutput(v Value, env OutputEnvironment) (string, err
 			env,
 		) + "}", nil
 	}
+	exact = exact && d.id == Lseg
 	pair := func(i int) string {
-		return "(" + floatOutputWithEnvironment(c[i], Float8, env) + "," + floatOutputWithEnvironment(c[i+1], Float8, env) + ")"
+		return "(" + geometryCoordinateOutput(c[i], env, exact) + "," + geometryCoordinateOutput(c[i+1], env, exact) + ")"
 	}
 	out := pair(0)
 	out += "," + pair(2)

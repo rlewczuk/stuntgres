@@ -107,8 +107,9 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 		hasChecks = hasChecks || constraint.Check != nil
 	}
 	var typ *sqltype.Descriptor
-	// Domains over the builtin network arrays remain lookup-only even though their bases are concrete.
+	// Domains over concrete builtin geometry and network arrays remain lookup-only.
 	if base.Type.Concrete() &&
+		!base.Type.IsBuiltinGeometryCompanion() &&
 		!(base.Type.IsBuiltin() && base.Type.IsArray() && sqltype.IsNetwork(base.Type.Element().ID())) {
 		typ, err = sqltype.Domain(sqltype.ID(oid), name, declaration, base, hasChecks, ownNotNull)
 	} else {

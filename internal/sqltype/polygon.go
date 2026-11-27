@@ -122,18 +122,11 @@ func (d *Descriptor) formatPolygon(ctx context.Context, v Value, env OutputEnvir
 			out.WriteByte(',')
 		}
 		out.WriteByte('(')
-		out.WriteString(polygonCoordinateOutput(p.x, env, exact))
+		out.WriteString(geometryCoordinateOutput(p.x, env, exact))
 		out.WriteByte(',')
-		out.WriteString(polygonCoordinateOutput(p.y, env, exact))
+		out.WriteString(geometryCoordinateOutput(p.y, env, exact))
 		out.WriteByte(')')
 	}
 	out.WriteByte(')')
 	return out.String(), nil
-}
-
-func polygonCoordinateOutput(n float64, env OutputEnvironment, exact bool) string {
-	if exact && math.IsNaN(n) && math.Signbit(n) {
-		return "-NaN"
-	}
-	return floatOutputWithEnvironment(n, Float8, env)
 }

@@ -222,8 +222,8 @@ func TestLsegCapabilities(t *testing.T) {
 	if _, ok := DefaultIndexClass(d); ok {
 		t.Fatal("default index class admitted")
 	}
-	if types[1018].Concrete() {
-		t.Fatal("companion SQL array admitted")
+	if array := types[1018]; !array.Concrete() || !array.IsArray() || array.Element() != d || d.AssociatedArray() != 1018 {
+		t.Fatal("lseg companion must be the concrete reciprocal SQL array")
 	}
 	for op := CompareEqual; op <= CompareGreaterEqual; op++ {
 		if _, err := ResolveComparison(op, d, d); err != nil {

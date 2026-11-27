@@ -49,6 +49,7 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 	}
 	columns := make([]catalog.Column, len(s.Members))
 	index := make(map[string]int, len(columns))
+	invalidMember := false
 	for i, member := range s.Members {
 		if err := h.Context().Err(); err != nil {
 			return err
@@ -67,6 +68,16 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 		usage, err := h.ResolveType(raw)
 		if err != nil {
 			return err
+		}
+		if usage.Type.IsBuiltinGeometryCompanion() {
+			unsupported, err := compositeGeometryCompanionUnsupported(h, raw, usage.Type)
+			if err != nil {
+				return err
+			}
+			if unsupported {
+				return sqlstate.New("0A000", "unsupported column type")
+			}
+			invalidMember = true
 		}
 		if err := sqltype.CheckStoredColumn(member.Name, usage); err != nil {
 			return err
@@ -92,6 +103,9 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 	if err := h.CheckCreationTablespace(auth, "", false); err != nil {
 		return err
 	}
+	if invalidMember {
+		return fmt.Errorf("invalid composite member")
+	}
 	relation, err := h.NewCompositeRelation(ns.Address, name, view.State.CurrentUser, columns, index)
 	if err != nil {
 		return err
@@ -101,4 +115,22 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 	}
 	ddl.RecordCommand(h.Stage(), "CREATE TYPE", ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(relation.RowType)})
 	return h.Stage().Create(relation)
+}
+
+// compositeGeometryCompanionUnsupported preserves explicit composite
+// declarations' exclusion of the builtin geometry companions, which are
+// concrete only for ordinary storage. Direct companion names and circle/lseg
+// element arrays were unsupported column types; the other bracket spellings
+// were lookup-only members that composite construction rejected.
+func compositeGeometryCompanionUnsupported(h StageHost, raw parser.TypeName, companion *sqltype.Descriptor) (bool, error) {
+	if element := companion.Element().ID(); element == sqltype.Circle || element == sqltype.Lseg || len(raw.ArrayBounds) == 0 {
+		return true, nil
+	}
+	named := raw
+	named.ArrayBounds = nil
+	usage, err := h.ResolveType(named)
+	if err != nil {
+		return false, err
+	}
+	return usage.Type.IsArray(), nil
 }

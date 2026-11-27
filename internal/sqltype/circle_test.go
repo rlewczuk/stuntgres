@@ -57,8 +57,8 @@ func TestCircleInputOutput(t *testing.T) {
 	if equal, order := ComparisonCapabilities(d); equal || order {
 		t.Fatal("default circle comparison capability")
 	}
-	if array := types[719]; array.Concrete() || !array.IsArray() || array.Element() != d || d.AssociatedArray() != 719 {
-		t.Fatal("circle companion must retain canonical lookup-only array identity")
+	if array := types[719]; !array.Concrete() || !array.IsArray() || array.Element() != d || d.AssociatedArray() != 719 {
+		t.Fatal("circle companion must be the concrete reciprocal SQL array")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	cancel()

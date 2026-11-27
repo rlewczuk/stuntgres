@@ -659,9 +659,12 @@ func writeArrayElement(out *strings.Builder, text string, delimiter byte) {
 	}
 }
 func (d *Descriptor) arrayOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
-	return arrayPayloadOutput(ctx, v, d.element, env)
+	return arrayPayloadOutput(ctx, v, d.element, env, false)
 }
-func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, env OutputEnvironment) (string, error) {
+
+// exactGeometry spells builtin geometric leaves with their retained NaN signs,
+// for logical replay only.
+func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, env OutputEnvironment, exactGeometry bool) (string, error) {
 	if v.array == nil {
 		return "", fmt.Errorf("missing array payload")
 	}
@@ -707,7 +710,20 @@ func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, e
 				out.WriteString("NULL")
 				continue
 			}
-			text, err := element.typ.OutputWithEnvironment(ctx, element, env)
+			var text string
+			var err error
+			switch {
+			case !exactGeometry:
+				text, err = element.typ.OutputWithEnvironment(ctx, element, env)
+			case elementType.id == Path:
+				text, err = formatPath(element, env, true)
+			case elementType.id == Polygon:
+				text, err = elementType.formatPolygon(ctx, element, env, true)
+			case elementType.id == Circle:
+				text = formatCircle(element.circle, env, true)
+			default:
+				text, err = elementType.formatGeometry(element, env, true)
+			}
 			if err != nil {
 				return err
 			}

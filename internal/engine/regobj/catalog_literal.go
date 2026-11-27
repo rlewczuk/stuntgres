@@ -217,6 +217,13 @@ func literalWithACLAt(
 		}
 		literal := "NULL"
 		if !n.Value.IsNull() {
+			if u.Type.IsBuiltinGeometryCompanion() {
+				literal, err := u.Type.SQLLiteral(ctx, n.Value)
+				if err != nil {
+					return "", err
+				}
+				return "CAST(" + literal + " AS " + declaration + ")", nil
+			}
 			output := DumpAliasOutput{Catalog: view}
 			text, err := u.Type.OutputWithEnvironment(
 				ctx,

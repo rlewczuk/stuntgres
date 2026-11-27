@@ -713,15 +713,7 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 			if IsSnapshot(d.element.BaseType().ID()) {
 				d.lookupOnly = true
 			}
-			if d.element.ID() == Refcursor ||
-				IsFTS(d.element.ID()) ||
-				d.element.ID() == Box ||
-				d.element.ID() == Point ||
-				d.element.ID() == Lseg ||
-				d.element.ID() == Circle ||
-				d.element.ID() == Line ||
-				d.element.ID() == Path ||
-				d.element.ID() == Polygon {
+			if d.element.ID() == Refcursor || IsFTS(d.element.ID()) {
 				d.lookupOnly = true
 			}
 		}
@@ -735,6 +727,20 @@ func (d *Descriptor) NamespaceName() string { return d.namespace }
 
 // IsBuiltin reports immutable inventory provenance, not codec executability.
 func (d *Descriptor) IsBuiltin() bool { return d != nil && d.namespace != "" }
+
+// IsBuiltinGeometryCompanion reports whether d is one of the seven builtin
+// geometric scalars' reciprocal arrays, not a scalar with component subscripts.
+func (d *Descriptor) IsBuiltinGeometryCompanion() bool {
+	if !d.IsBuiltin() || !d.IsArray() || !d.element.IsBuiltin() {
+		return false
+	}
+	switch d.element.ID() {
+	case Point, Box, Circle, Line, Lseg, Path, Polygon:
+		return d.ID() == d.element.AssociatedArray()
+	default:
+		return false
+	}
+}
 
 // LookupOnly creates a real identity without granting NULL, codec or storage authority.
 func LookupOnly(id ID, name string, array ID) *Descriptor {

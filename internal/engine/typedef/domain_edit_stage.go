@@ -72,7 +72,7 @@ func StageAlterDomainLocked(
 					break
 				}
 			}
-			next.SQLType, err = sqltype.Domain(old.SQLType.ID(), old.Name(), old.SQLType.SQLName(), old.SQLType.DomainBase(), true, old.SQLType.OwnDomainNotNull())
+			next.SQLType, err = rebuildEditedDomain(old, true, old.SQLType.OwnDomainNotNull())
 		}
 	case parser.DomainDropCheck, parser.DomainValidateCheck:
 		if selected < 0 {
@@ -115,7 +115,7 @@ func StageAlterDomainLocked(
 			next.DomainNotNull = nil
 		}
 		if err == nil {
-			next.SQLType, err = sqltype.Domain(old.SQLType.ID(), old.Name(), old.SQLType.SQLName(), old.SQLType.DomainBase(), len(next.DomainChecks) != 0, own)
+			next.SQLType, err = rebuildEditedDomain(old, len(next.DomainChecks) != 0, own)
 		}
 	default:
 		err = fmt.Errorf("stuntgres: invalid domain action")
@@ -130,4 +130,13 @@ func StageAlterDomainLocked(
 		return DomainEdit{}, err
 	}
 	return DomainEdit{Next: next, Selected: selected, Validation: validation}, nil
+}
+
+func rebuildEditedDomain(old *catalog.Type, hasChecks, ownNotNull bool) (*sqltype.Descriptor, error) {
+	typ := old.SQLType
+	base := typ.DomainBase()
+	if !typ.Concrete() && base.Type.IsBuiltinGeometryCompanion() {
+		return nil, fmt.Errorf("invalid domain descriptor")
+	}
+	return sqltype.Domain(typ.ID(), old.Name(), typ.SQLName(), base, hasChecks, ownNotNull)
 }

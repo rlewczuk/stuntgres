@@ -108,9 +108,9 @@ func formatPath(v Value, env OutputEnvironment, exact bool) (string, error) {
 			b.WriteByte(',')
 		}
 		b.WriteByte('(')
-		b.WriteString(pathCoordinateOutput(p[0], env, exact))
+		b.WriteString(geometryCoordinateOutput(p[0], env, exact))
 		b.WriteByte(',')
-		b.WriteString(pathCoordinateOutput(p[1], env, exact))
+		b.WriteString(geometryCoordinateOutput(p[1], env, exact))
 		b.WriteByte(')')
 	}
 	if v.path.closed {
@@ -121,7 +121,9 @@ func formatPath(v Value, env OutputEnvironment, exact bool) (string, error) {
 	return b.String(), nil
 }
 
-func pathCoordinateOutput(n float64, env OutputEnvironment, exact bool) string {
+// geometryCoordinateOutput spells one geometric coordinate. Exact mode keeps
+// the NaN sign that valid geometric text input retains but display hides.
+func geometryCoordinateOutput(n float64, env OutputEnvironment, exact bool) string {
 	if exact && math.IsNaN(n) && math.Signbit(n) {
 		return "-NaN"
 	}

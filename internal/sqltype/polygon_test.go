@@ -76,7 +76,7 @@ func TestPolygonInputOutput(t *testing.T) {
 		_, err := d.Input(ctx, text+",0", -1)
 		circleUnitError(t, err, "22003", "\""+text+"\" is out of range for type double precision")
 	}
-	if !d.Concrete() || d == types[602] || types[1027].Concrete() || !types[1027].IsArray() || types[1027].Element() != d || d.AssociatedArray() != 1027 {
+	if array := types[1027]; !d.Concrete() || d == types[602] || !array.Concrete() || !array.IsArray() || array.Element() != d || d.AssociatedArray() != 1027 {
 		t.Fatal("polygon/path/array identity boundary")
 	}
 	if equal, order := ComparisonCapabilities(d); equal || order {

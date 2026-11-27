@@ -28,7 +28,7 @@ func TestEnumArrayAdmission(t *testing.T) {
 			t.Fatal("enum element refused for stored array", typ.Name())
 		}
 	}
-	for _, id := range []sqltype.ID{sqltype.Xid, sqltype.PgSnapshot, sqltype.Lseg, sqltype.Circle} {
+	for _, id := range []sqltype.ID{sqltype.Xid, sqltype.PgSnapshot} {
 		found := false
 		for _, d := range sqltype.Builtins() {
 			if d.ID() != id {
@@ -49,8 +49,8 @@ func TestEnumArrayAdmission(t *testing.T) {
 			t.Fatal("money scalar element admission changed")
 		}
 	}
-	// The lookup-only builtin array classifier remains unchanged: enums are
-	// admitted here because their OIDs are user-defined, not by widening it.
+	// Enum admission remains descriptor-owned; the builtin scalar table does
+	// not classify user-defined enum OIDs.
 	if sqltype.ArrayElementAdmitted(mood.ID()) {
 		t.Fatal("builtin array admission surface widened")
 	}

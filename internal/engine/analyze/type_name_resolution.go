@@ -79,8 +79,9 @@ func ResolveTypeName(
 	if in.JSONReturning && functions.JSONReturningPseudoType(d) {
 		return sqltype.Usage{}, sqlstate.New("0A000", "returning pseudo-types is not supported in SQL/JSON functions")
 	}
-	// The builtin MACADDR companion is concrete for ordinary use, not as a domain base.
+	// The builtin geometry and MACADDR companions are not direct domain bases.
 	if in.DomainBase && (!d.Concrete() || sqltype.IsPseudo(d.ID()) ||
+		d.IsBuiltinGeometryCompanion() ||
 		d.IsBuiltin() && d.IsArray() && d.Element().ID() == sqltype.Macaddr) {
 		return sqltype.Usage{}, typedef.TypeDiagnostic(raw, "42804", fmt.Sprintf(`"%s" is not a valid base type for a domain`, d.Name()))
 	}

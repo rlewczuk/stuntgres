@@ -22,18 +22,15 @@ func TestReferencePGTypeAdmission(t *testing.T) {
 		// catalog identities, independently of executable array admission.
 		fixture.PgDescriptionRows(t, p, b, fixture.Select("SELECT t.typtype,t.typbasetype::integer AS base,t.typtypmod,t.typcollation::integer AS collation,(a.typelem=t.oid AND a.typnamespace=t.typnamespace) AS companion FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace n ON n.oid=t.typnamespace JOIN pg_catalog.pg_type a ON a.oid=t.typarray WHERE n.nspname='information_schema' AND t.typname='yes_or_no'", []string{"typtype", "base", "typtypmod", "collation", "companion"}, []string{"CHAR", "INT4", "INT4", "INT4", "BOOL"}, [][]any{{"d", int64(1043), int64(7), int64(950), true}}))
 		fixture.PgDescriptionRows(t, p, b, fixture.Select("SELECT t.typtype,t.typbasetype::integer AS base,t.typtypmod,t.typcollation::integer AS collation,(a.typelem=t.oid AND a.typnamespace=t.typnamespace) AS companion FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace n ON n.oid=t.typnamespace JOIN pg_catalog.pg_type a ON a.oid=t.typarray WHERE n.nspname='information_schema' AND t.typname='cardinal_number'", []string{"typtype", "base", "typtypmod", "collation", "companion"}, []string{"CHAR", "INT4", "INT4", "INT4", "BOOL"}, [][]any{{"d", int64(23), int64(-1), int64(0), true}}))
-		// Raw geometric typelem facts are distinct from companion SQL-array
-		// metadata. Native companions remain lookup-only, not executable arrays.
+		// Raw geometric typelem facts are distinct from companion SQL-array metadata.
 		fixture.PgDescriptionRows(t, p, b, fixture.Select("SELECT oid,typelem,typarray FROM pg_type WHERE oid IN (600,601,603,1017,1018,1020) ORDER BY oid", []string{"oid", "typelem", "typarray"}, []string{"OID", "OID", "OID"}, [][]any{
 			{int64(600), int64(701), int64(1017)}, {int64(601), int64(600), int64(1018)}, {int64(603), int64(600), int64(1020)},
 			{int64(1017), int64(600), int64(0)}, {int64(1018), int64(601), int64(0)}, {int64(1020), int64(603), int64(0)},
 		}))
-		// A released canonical companion is metadata even when native array
-		// datums remain lookup-only. Scalar circle admission must preserve it.
+		// Circle and line retain distinct scalar and reciprocal array identities.
 		fixture.PgDescriptionRows(t, p, b, fixture.Select("SELECT t.oid,t.typname,t.typarray,a.oid AS array_oid,a.typname AS array_name,a.typelem FROM pg_type t JOIN pg_type a ON a.oid=t.typarray WHERE t.oid=718", []string{"oid", "typname", "typarray", "array_oid", "array_name", "typelem"}, []string{"OID", "NAME", "OID", "OID", "NAME", "OID"}, [][]any{{int64(718), "circle", int64(719), int64(719), "_circle", int64(718)}}))
 		fixture.PgDescriptionRows(t, p, b, fixture.Select("SELECT t.oid,t.typname,t.typarray,a.oid AS array_oid,a.typname AS array_name,a.typelem FROM pg_type t JOIN pg_type a ON a.oid=t.typarray WHERE t.oid=628", []string{"oid", "typname", "typarray", "array_oid", "array_name", "typelem"}, []string{"OID", "NAME", "OID", "OID", "NAME", "OID"}, [][]any{{int64(628), "line", int64(629), int64(629), "_line", int64(628)}}))
-		// Polygon has no typelem/subscript authority; its companion remains
-		// visible metadata without admitting executable polygon arrays.
+		// Polygon has no scalar typelem or subscript authority even though it has an array companion.
 		fixture.PgDescriptionRows(t, p, b, fixture.Select("SELECT t.oid,t.typname,t.typelem,t.typarray,a.oid AS array_oid,a.typname AS array_name,a.typelem FROM pg_type t JOIN pg_type a ON a.oid=t.typarray WHERE t.oid=604", []string{"oid", "typname", "typelem", "typarray", "array_oid", "array_name", "typelem"}, []string{"OID", "NAME", "OID", "OID", "OID", "NAME", "OID"}, [][]any{{int64(604), "polygon", int64(0), int64(1027), int64(1027), "_polygon", int64(604)}}))
 		// The selected scalar has its genuine released identity and companion
 		// OID in both modes; this does not claim companion codec admission.

@@ -1668,7 +1668,7 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		var text string
 		var err error
 		if d.IsArray() {
-			text, err = d.arrayOutput(ctx, v, OutputEnvironment{})
+			text, err = arrayPayloadOutput(ctx, v, d.element, OutputEnvironment{}, d.IsBuiltinGeometryCompanion())
 		} else {
 			text, err = d.enumOutput(v)
 		}

@@ -76,6 +76,10 @@ func (h TypeHost) ResolveDomainBase(raw parser.TypeName) (sqltype.Usage, error) 
 }
 
 func (h TypeHost) BindDomainDefault(a ddl.Authority, d *catalog.Type, raw parser.Expr, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) error {
+	// Lookup-only geometry domains expose the concrete base for catalog lookup, not default binding.
+	if raw != nil && !d.SQLType.Concrete() && d.SQLType.DomainBase().Type.IsBuiltinGeometryCompanion() {
+		return fmt.Errorf("invalid input usage")
+	}
 	if restored, err := h.BindRestoredDomainDefault(a, d, raw, input, output); restored || err != nil {
 		return err
 	}
@@ -83,7 +87,23 @@ func (h TypeHost) BindDomainDefault(a ddl.Authority, d *catalog.Type, raw parser
 }
 
 func (h TypeHost) BindDomainConstraints(a ddl.Authority, d *catalog.Type, raw []parser.ColumnConstraint, input sqltype.InputEnvironment) error {
-	return h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, core.DDLAuthorityOf(a), h.CatalogStage, d, raw, input)
+	typ := d.SQLType
+	base := typ.DomainBase()
+	if typ.Concrete() || !base.Type.IsBuiltinGeometryCompanion() {
+		return h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, core.DDLAuthorityOf(a), h.CatalogStage, d, raw, input)
+	}
+	// Lookup-only geometry domains bind constraints against the lookup-only
+	// base their recipes had before the companion became concrete, so VALUE
+	// stays unrenderable. Only the binder's constraint writes transfer back.
+	lookup := base
+	lookup.Type = sqltype.LookupArray(base.Type.ID(), base.Type.Name(), base.Type.Element())
+	probe := *d
+	probe.SQLType = sqltype.LookupDomain(typ.ID(), typ.Name(), typ.SQLName(), lookup, typ.HasDomainChecks(), typ.OwnDomainNotNull())
+	if err := h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, core.DDLAuthorityOf(a), h.CatalogStage, &probe, raw, input); err != nil {
+		return err
+	}
+	d.DomainChecks, d.DomainNotNull = probe.DomainChecks, probe.DomainNotNull
+	return nil
 }
 
 func (h TypeHost) NewCompositeRelation(

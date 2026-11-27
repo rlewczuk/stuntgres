@@ -31,8 +31,8 @@ func (v Value) RequiresCircleConstructorReplay() bool {
 func circleConstructorLiteral(v circleDatum) string {
 	// Use exact coordinate spelling, not environment-rounded display. These
 	// components cannot contain SQL quoting metacharacters.
-	x := pathCoordinateOutput(v.x, OutputEnvironment{}, true)
-	y := pathCoordinateOutput(v.y, OutputEnvironment{}, true)
-	r := pathCoordinateOutput(v.radius, OutputEnvironment{}, true)
+	x := geometryCoordinateOutput(v.x, OutputEnvironment{}, true)
+	y := geometryCoordinateOutput(v.y, OutputEnvironment{}, true)
+	r := geometryCoordinateOutput(v.radius, OutputEnvironment{}, true)
 	return "pg_catalog.circle('(" + x + "," + y + ")'::pg_catalog.point,'" + r + "'::pg_catalog.float8)"
 }
