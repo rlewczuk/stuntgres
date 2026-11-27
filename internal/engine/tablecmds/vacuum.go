@@ -155,7 +155,7 @@ func ExecuteVacuum(e *core.Engine, s *core.StatementScope, raw *parser.Vacuum, c
 	if err != nil {
 		return core.Result{}, err
 	}
-	if err := table.CheckVacuumEntry(options, s.Owner.InBlock()); err != nil {
+	if err := table.CheckVacuumEntry(options, s.Owner.InTransactionBlock()); err != nil {
 		return core.Result{}, err
 	}
 	if options.OnlyDatabase {
