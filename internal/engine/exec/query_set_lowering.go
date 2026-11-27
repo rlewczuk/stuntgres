@@ -182,7 +182,7 @@ func appendFunctionStageRow(ctx context.Context, out *Stage, schema []catalog.Co
 		}
 	}
 	start := len(source.Flat)
-	source.Flat = append(source.Flat, row...)
+	source.Flat = appendFlat(source.Flat, row...)
 	if err := sampleCheckpoint(ctx); err != nil {
 		clear(source.Flat[start:])
 		source.Flat = source.Flat[:start]

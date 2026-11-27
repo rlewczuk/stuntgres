@@ -84,7 +84,7 @@ func openForeignHierarchy(ctx context.Context, state *State, source *Source, nod
 				return false, err
 			}
 			index := child.Index(ordinal)
-			source.Flat = append(source.Flat, segment.MapValues(row)...)
+			source.Flat = appendFlat(source.Flat, segment.MapValues(row)...)
 			source.PhysicalRefs = append(source.PhysicalRefs, segment.Leaf.Ref)
 			for i := range source.Occurrences {
 				visible := AbsentQueryIndex

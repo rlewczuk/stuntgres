@@ -250,7 +250,7 @@ func openForeignAppend(ctx context.Context, s *State, n *plan.SetNode, f *foreig
 					continue
 				}
 				next = (side + 1) % 2
-				out.Source.Flat = append(out.Source.Flat, row...)
+				out.Source.Flat = appendFlat(out.Source.Flat, row...)
 				out.Selection = append(out.Selection, out.Source.FlatCount)
 				out.Source.FlatCount++
 				return true, ctx.Err()

@@ -3,7 +3,6 @@ package exec
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
@@ -197,10 +196,10 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			return false, fmt.Errorf("stuntgres: join result is too large")
 		}
 		if n.OutputSlots == nil {
-			source.Flat = append(source.Flat, frame...)
+			source.Flat = appendFlat(source.Flat, frame...)
 		} else {
 			base := len(source.Flat)
-			source.Flat = slices.Grow(source.Flat, width)[:base+width]
+			source.Flat = growFlat(source.Flat, width)[:base+width]
 			for i, slot := range n.OutputSlots {
 				source.Flat[base+i] = frame[slot]
 			}

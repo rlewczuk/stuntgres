@@ -6,15 +6,13 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
-	"stuntgres/internal/sqltype"
 )
 
 // Reserve the eventual output row once. Flat exposes only complete published
 // tuples, even while Eval runs or a private budget unwinds the caller.
 func (s *Source) beginProjection(ordinal int) {
 	start := len(s.Flat)
-	s.Flat = append(s.Flat, make([]sqltype.Value, s.FlatWidth)...)
-	s.Flat = s.Flat[:start]
+	s.Flat = appendZeroFlat(s.Flat, s.FlatWidth)[:start]
 	s.projectionPending, s.projectionOrdinal, s.projectionFields = true, ordinal, 0
 }
 

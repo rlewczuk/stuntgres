@@ -87,7 +87,7 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 		inner.Evaluation.BindQueryRow(inner.Source, inner.Index(i))
 		inner.Evaluation.OrderValues = inner.OrderRow(i)
 		start := len(source.Flat)
-		source.Flat = append(source.Flat, make([]sqltype.Value, len(n.Schema()))...)
+		source.Flat = appendZeroFlat(source.Flat, len(n.Schema()))
 		committed := false
 		defer func() {
 			if !committed {

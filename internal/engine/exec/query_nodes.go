@@ -100,7 +100,7 @@ func openDistinctNode(ctx context.Context, state *State, n *plan.DistinctNode) (
 			if !state.Methods.NoHashAgg {
 				buckets[hash] = append(buckets[hash], source.FlatCount)
 			}
-			source.Flat = append(source.Flat, scratch...)
+			source.Flat = appendFlat(source.Flat, scratch...)
 			source.FlatCount++
 		}
 	}

@@ -245,7 +245,7 @@ func (s *recursiveUnionStage) produce(ctx context.Context, out *Stage) (bool, er
 			}
 		}
 		index := s.Source.FlatCount
-		s.Source.Flat = append(s.Source.Flat, row...)
+		s.Source.Flat = appendFlat(s.Source.Flat, row...)
 		s.Source.FlatCount++
 		if s.Seen != nil {
 			s.Seen[hash] = append(s.Seen[hash], index)
@@ -503,7 +503,7 @@ func OpenSetNode(ctx context.Context, state *State, n *plan.SetNode) (out Stage,
 				if index < 0 {
 					index = source.FlatCount
 					buckets[hash] = append(buckets[hash], index)
-					source.Flat = append(source.Flat, row...)
+					source.Flat = appendFlat(source.Flat, row...)
 					source.FlatCount++
 					counts = append(counts, [2]int{})
 				}
@@ -584,7 +584,7 @@ func openSerialUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Sta
 				side++
 				continue
 			}
-			out.Source.Flat = append(out.Source.Flat, row...)
+			out.Source.Flat = appendFlat(out.Source.Flat, row...)
 			out.Selection = append(out.Selection, out.Source.FlatCount)
 			out.Source.FlatCount++
 			return true, sampleCheckpoint(ctx)

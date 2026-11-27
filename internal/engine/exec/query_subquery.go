@@ -455,7 +455,7 @@ func (c *Context) subqueryMembership(e plan.SubqueryExpr) (membership *subqueryM
 		} else {
 			membership.nullRows = append(membership.nullRows, count)
 		}
-		membership.Flat = append(membership.Flat, membership.Scratch...)
+		membership.Flat = appendFlat(membership.Flat, membership.Scratch...)
 	}
 }
 
