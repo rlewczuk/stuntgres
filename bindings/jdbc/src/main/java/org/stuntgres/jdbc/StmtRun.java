@@ -46,7 +46,12 @@ abstract class StmtRun extends StmtCore {
 
     final void runText(String sql, String[] returningColumns) throws SQLException {
         checkOpen();
-        runParsed(parse(sql, false, returningColumns), null);
+        List<NativeStatement> statements = parse(sql, false, returningColumns);
+        if (keysRequested && statements.size() > 1) {
+            // Keep the RETURNING rewrite, but expose composite rowsets as ordinary results.
+            keysRequested = false;
+        }
+        runParsed(statements, null);
     }
 
     final void runParsed(List<NativeStatement> statements, ParamValue[] parameters)

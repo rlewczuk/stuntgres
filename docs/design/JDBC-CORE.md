@@ -1353,8 +1353,11 @@ returningColumns, quoteReturningIdentifiers)` with `scs` =
 `connection.standardConformingStrings()` (TYPES 3, 4). A text with a NUL character raises
 `08P01` here (decision 4). `keysRequested` is set when `returningColumns` is not empty.
 
-`runText(sql, returningColumns)`: `checkOpen()`, `parse(sql, false, returningColumns)`,
-`runParsed(statements, null)`.
+`runText(sql, returningColumns)`: `checkOpen()`, then `parse(sql, false, returningColumns)`.
+The request still drives the `RETURNING` rewrite. If the parse yields more than one
+descriptor, disable generated-key capture before `runParsed(statements, null)`.
+Explicit and rewritten `RETURNING` rowsets in ordinary composite SQL remain in the
+ordered result chain, each with its own descriptor; other outcomes are unchanged.
 
 `runParsed(statements, parameters)`, lock held:
 
@@ -1579,13 +1582,19 @@ the statement text is TYPES 3.4.
   as the form without it, through `runText(sql, returningColumns)`. The `int[]` forms:
   null or empty as without; else `0A000`. The `String[]` forms: null or empty as
   without; else the names.
-- With keys requested the result of the statement is an update count (7.2), so
-  `executeUpdate` returns the number of rows **(probe A8)**.
+- With keys requested and a single parsed command, a captured `RETURNING` result is
+  replaced in the ordinary chain by its update count (7.2), so `executeUpdate` returns
+  the number of rows **(probe A8)**. Ordinary composite SQL does not capture keys (7.2),
+  even when the returning projections agree. For ordinary composite SQL the
+  key-requesting `executeUpdate` and `executeLargeUpdate` forms return the first
+  outcome's count, or -1 when that outcome is a result set, without the `0100E` row
+  rejection of the plain forms (7.3); `StmtKeys` implements this.
 - `getGeneratedKeys()`: `checkOpen()`; a `CONCUR_READ_ONLY` result set (not counted for
-  `closeOnCompletion`) over `new PqResultData(keyParts)`,
-  which concatenates the rows of every part: after a batch it holds the keys of all
-  entries. When no keys were requested or no key result was captured, an empty result set
-  without columns (`new MemoryResultData(new String[0], new int[0], List.of())`)
+  `closeOnCompletion`). Captured key data (an ordinary single-command capture, or a
+  prepared or batch capture) is `new PqResultData(keyParts)`, which concatenates the rows
+  of every part; ordinary composite SQL captures none.
+  When no key result was captured, including for ordinary composite SQL, return an empty
+  result set without columns (`new MemoryResultData(new String[0], new int[0], List.of())`)
   **(probe A8: 0 columns)**. Before an ordinary `Statement`'s first execution and after
   its non-batch executions, both captured and fallback cursors use the originating
   statement's result-set type (`TYPE_FORWARD_ONLY` by default, `TYPE_SCROLL_INSENSITIVE`
