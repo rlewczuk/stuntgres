@@ -111,7 +111,7 @@ func admitAlterType(
 	if suppliedUsage != nil {
 		usage = *suppliedUsage
 	} else {
-		usage, err = h.ResolveType(a.TypeName)
+		usage, err = resolveAlterColumnType(h, original, a.TypeName)
 		if err != nil {
 			return fail(err)
 		}
@@ -119,8 +119,15 @@ func admitAlterType(
 	if err := sqltype.CheckStoredColumn(a.Column.Text, usage); err != nil {
 		return fail(err)
 	}
-	if err := checkCompositeAttributeType(original, usage, a.TypeName); err != nil {
-		return fail(err)
+	if original.RelationKind == catalog.CompositeRelation {
+		switch {
+		case usage.Type.IsBuiltinGeometryCompanion():
+			return fail(unsupportedCompositeAttributeType(a.TypeName))
+		case usage.Type.IsBuiltinRefcursorCompanion():
+			// A bracket declaration reaches collation binding and private row
+			// validation, which rejects it before typed-table propagation.
+			usage.Type = sqltype.LookupArray(usage.Type.ID(), usage.Type.Name(), usage.Type.Element())
+		}
 	}
 	usage, err = h.ResolveColumnCollation(usage, a.Collation)
 	if err != nil {

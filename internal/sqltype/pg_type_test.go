@@ -36,6 +36,7 @@ func TestPGTypeBuiltinFacts(t *testing.T) {
 		{25, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "i", "x"}, Kind: "b", Category: "S", Preferred: true, Input: 46, Output: 47, Receive: 2414, Send: 2415, Modifier: -1, Collation: 100}},
 		{XML, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "i", "x"}, Kind: "b", Category: "U", Input: 2893, Output: 2894, Receive: 2898, Send: 2899, Modifier: -1}},
 		{143, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "i", "x"}, Kind: "b", Category: "A", Element: XML, Subscript: 6179, Input: 750, Output: 751, Receive: 2400, Send: 2401, Analyze: 3816, Modifier: -1}},
+		{2201, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "i", "x"}, Kind: "b", Category: "A", Element: Refcursor, Subscript: 6179, Input: 750, Output: 751, Receive: 2400, Send: 2401, Analyze: 3816, Modifier: -1}},
 		{Point, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{16, false, "d", "p"}, Kind: "b", Category: "G", Element: Float8, Subscript: 6180, Input: 117, Output: 118, Receive: 2428, Send: 2429, Modifier: -1}},
 		{Box, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{32, false, "d", "p"}, Kind: "b", Category: "G", Element: Point, Subscript: 6180, Input: 123, Output: 124, Receive: 2484, Send: 2485, Modifier: -1}},
 		{1017, PGTypeMetadata{PostgreSQLAttributeFacts: PostgreSQLAttributeFacts{-1, false, "d", "x"}, Kind: "b", Category: "A", Element: Point, Subscript: 6179, Input: 750, Output: 751, Receive: 2400, Send: 2401, Analyze: 3816, Modifier: -1}},
@@ -48,10 +49,17 @@ func TestPGTypeBuiltinFacts(t *testing.T) {
 			t.Fatal(c.id, got, ok, c.want)
 		}
 	}
-	for _, id := range []ID{2201, 4533, 4534, 4535, 6152, 6153, 6155} {
+	for _, id := range []ID{4533, 4534, 4535, 6152, 6153, 6155} {
 		if got, ok := types[id].PGTypeMetadata(); ok {
 			t.Fatal("unsupported family metadata", id, got)
 		}
+	}
+	lookalike, err := Array(2201, "_refcursor", types[Refcursor])
+	if err != nil || lookalike.IsBuiltinRefcursorCompanion() {
+		t.Fatal("noncanonical refcursor array identity", lookalike, err)
+	}
+	if got, ok := lookalike.PGTypeMetadata(); ok {
+		t.Fatal("noncanonical refcursor array metadata", got)
 	}
 	for _, id := range []ID{1017, 1020} {
 		d := types[id]

@@ -68,7 +68,11 @@ func TestRegtypeInventoryCapability(t *testing.T) {
 	if types[2249].AssociatedArray() != 2287 || types[705].AssociatedArray() != 0 || types[2278].AssociatedArray() != 0 {
 		t.Fatal("record/unknown/void associations")
 	}
-	lookup := types[2201]
+	refcursor := types[2201]
+	if !refcursor.IsBuiltinRefcursorCompanion() || !refcursor.Concrete() || !refcursor.Usage().Valid() || refcursor.Element() != types[Refcursor] {
+		t.Fatal("refcursor companion lost executable identity", refcursor)
+	}
+	lookup := types[3643] // _tsvector
 	if _, err := ArrayValue(lookup, nil, nil); err == nil {
 		t.Fatal("lookup-only array value admitted")
 	}

@@ -713,7 +713,7 @@ func completeBuiltinIdentities(supported []*Descriptor) []*Descriptor {
 			if IsSnapshot(d.element.BaseType().ID()) {
 				d.lookupOnly = true
 			}
-			if d.element.ID() == Refcursor || IsFTS(d.element.ID()) {
+			if IsFTS(d.element.ID()) {
 				d.lookupOnly = true
 			}
 		}
@@ -740,6 +740,12 @@ func (d *Descriptor) IsBuiltinGeometryCompanion() bool {
 	default:
 		return false
 	}
+}
+
+// IsBuiltinRefcursorCompanion reports whether d is the reciprocal builtin refcursor array.
+func (d *Descriptor) IsBuiltinRefcursorCompanion() bool {
+	return d.IsArray() && d.id == 2201 && d.namespace == "pg_catalog" &&
+		d.element.id == Refcursor && d.element.namespace == d.namespace && d.element.associatedArray == d.id
 }
 
 // LookupOnly creates a real identity without granting NULL, codec or storage authority.

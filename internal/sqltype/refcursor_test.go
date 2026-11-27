@@ -11,8 +11,14 @@ func TestPLpgSQLCursorCodec(t *testing.T) {
 	if d == nil || !d.Concrete() || d.ID() != 1790 || d.AssociatedArray() != 2201 || d.DatabaseName() != "REFCURSOR" || d.Usage().Collation.ID != 0 || IsCharacter(d.ID()) {
 		t.Fatal("refcursor scalar identity", d)
 	}
-	if types[2201].Concrete() {
-		t.Fatal("scalar admission silently enabled arrays")
+	array := types[2201]
+	if !array.IsBuiltinRefcursorCompanion() || !array.Concrete() || !array.Usage().Valid() ||
+		array.Element() != d || array.Name() != "_refcursor" || array.DatabaseName() != "_REFCURSOR" {
+		t.Fatal("refcursor array identity", array)
+	}
+	fresh := testTypes()
+	if a := fresh[2201]; !a.IsBuiltinRefcursorCompanion() || a == array || fresh[Refcursor] == d || a.Element() != fresh[Refcursor] {
+		t.Fatal("refcursor array did not capture its own element generation", a)
 	}
 	facts, ok := d.PGTypeMetadata()
 	if !ok || facts.Category != "U" || facts.Collation != 0 || facts.Input != 46 || facts.Output != 47 || facts.Receive != 2414 || facts.Send != 2415 {
@@ -74,5 +80,30 @@ func TestPLpgSQLCursorCodec(t *testing.T) {
 	}
 	if err := d.CheckBinaryOutput(); err != nil {
 		t.Fatal(err)
+	}
+
+	const names = `{"name,with comma",NULL,"NULL",""}`
+	value, err := array.Input(t.Context(), names, -1)
+	want := [...]Value{String(d, "name,with comma"), Null(d), String(d, "NULL"), String(d, "")}
+	if err != nil || value.Type() != array || value.ArrayLen() != len(want) {
+		t.Fatal("typed array input", value, err)
+	}
+	for i, element := range want {
+		if got := value.ArrayElement(i); !SameDatum(got, element) {
+			t.Fatal("typed array element", i, got, element)
+		}
+	}
+	if got, err := array.Output(t.Context(), value); err != nil || got != names {
+		t.Fatal("array output", got, err)
+	}
+	empty, err := array.Input(t.Context(), "{}", -1)
+	if err != nil || empty.Type() != array || empty.IsNull() || empty.ArrayRank() != 0 || empty.ArrayLen() != 0 {
+		t.Fatal("typed empty array", empty, err)
+	}
+	if got, err := array.Output(t.Context(), empty); err != nil || got != "{}" {
+		t.Fatal("empty array output", got, err)
+	}
+	if null := Null(array); null.Type() != array || !null.IsNull() {
+		t.Fatal("typed array NULL", null)
 	}
 }

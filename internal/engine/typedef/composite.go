@@ -65,6 +65,15 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 		// errors remain parser-owned and retain their exact original position.
 		raw := member.TypeName
 		raw.Pos = parser.Position{}
+		// A direct companion name failed before applying modifiers or bounds
+		// when it was lookup-only. Resolve the bare name to exclude lookalikes.
+		if raw.Name == "_refcursor" && (len(raw.Modifiers) > 0 || len(raw.ArrayBounds) > 0) {
+			named := raw
+			named.Modifiers, named.ArrayBounds = nil, nil
+			if usage, err := h.ResolveType(named); err == nil && usage.Type.IsBuiltinRefcursorCompanion() {
+				return sqlstate.New("0A000", "unsupported column type")
+			}
+		}
 		usage, err := h.ResolveType(raw)
 		if err != nil {
 			return err
@@ -75,6 +84,11 @@ func StageCreateCompositeLocked(h StageHost, auth ddl.Authority, s *parser.Creat
 				return err
 			}
 			if unsupported {
+				return sqlstate.New("0A000", "unsupported column type")
+			}
+			invalidMember = true
+		} else if usage.Type.IsBuiltinRefcursorCompanion() {
+			if len(raw.ArrayBounds) == 0 {
 				return sqlstate.New("0A000", "unsupported column type")
 			}
 			invalidMember = true

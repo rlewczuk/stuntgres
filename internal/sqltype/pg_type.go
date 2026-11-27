@@ -95,7 +95,7 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 		return f, true
 	}
 	if d.IsArray() {
-		if d.element.ID() == Refcursor {
+		if d.element.ID() == Refcursor && !d.IsBuiltinRefcursorCompanion() {
 			return PGTypeMetadata{}, false
 		}
 		element, ok := d.element.PGTypeMetadata()

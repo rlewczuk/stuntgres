@@ -126,7 +126,7 @@ func AddColumnCandidate(
 	if captured != nil {
 		usage = *captured
 	} else {
-		usage, err = h.ResolveType(typeName)
+		usage, err = resolveAlterColumnType(h, old, typeName)
 		if err == nil {
 			usage, err = h.ResolveColumnCollation(usage, column.Collation)
 		}
@@ -137,8 +137,9 @@ func AddColumnCandidate(
 	if err := sqltype.CheckStoredColumn(column.Name, usage); err != nil {
 		return fail(err)
 	}
-	if err := checkCompositeAttributeType(old, usage, typeName); err != nil {
-		return fail(err)
+	if old.RelationKind == catalog.CompositeRelation &&
+		(usage.Type.IsBuiltinGeometryCompanion() || usage.Type.IsBuiltinRefcursorCompanion()) {
+		return fail(unsupportedCompositeAttributeType(typeName))
 	}
 	declaration, err := analyze.BindCreateColumnDeclaration(column, old.Name())
 	if err != nil {
@@ -250,13 +251,25 @@ func BindAddedDefault(
 	return nil
 }
 
-// checkCompositeAttributeType keeps explicit composite types' attributes out of
-// the builtin geometry companions, which are concrete only for ordinary
-// relations (and their generated row types).
-func checkCompositeAttributeType(relation *catalog.Relation, usage sqltype.Usage, declaration parser.TypeName) error {
-	if relation.RelationKind != catalog.CompositeRelation || !usage.Type.IsBuiltinGeometryCompanion() {
-		return nil
+func resolveAlterColumnType(h AlterHost, relation *catalog.Relation, declaration parser.TypeName) (sqltype.Usage, error) {
+	if relation.RelationKind != catalog.CompositeRelation || declaration.Name != "_refcursor" {
+		return h.ResolveType(declaration)
 	}
+	// The lookup-only companion failed before applying modifiers or bounds.
+	// Resolve the bare name to distinguish it from namespace lookalikes.
+	bare := declaration
+	bare.Modifiers, bare.ArrayBounds = nil, nil
+	usage, err := h.ResolveType(bare)
+	if err == nil && usage.Type.IsBuiltinRefcursorCompanion() {
+		return sqltype.Usage{}, unsupportedCompositeAttributeType(declaration)
+	}
+	if len(declaration.Modifiers) > 0 || len(declaration.ArrayBounds) > 0 {
+		return h.ResolveType(declaration)
+	}
+	return usage, err
+}
+
+func unsupportedCompositeAttributeType(declaration parser.TypeName) error {
 	if declaration.Pos.Character > 0 {
 		return sqlstate.NewAt("0A000", "unsupported column type", declaration.Pos.Character)
 	}

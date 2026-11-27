@@ -2,6 +2,7 @@ package typecmds
 
 import (
 	"fmt"
+	"iter"
 
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
@@ -75,6 +76,49 @@ func (h TypeHost) ResolveDomainBase(raw parser.TypeName) (sqltype.Usage, error) 
 	return h.E.ResolveAnnotationTypeMode(raw, h.Op, false, true)
 }
 
+// refcursorRecipeDefinitions shadows only the canonical array's SQL type
+// during recipe binding. Spelling and all other reads use the existing reader.
+type refcursorRecipeDefinitions struct {
+	catalog.DefinitionReader
+	array *catalog.Type
+}
+
+func (r refcursorRecipeDefinitions) Descriptor(address ids.ObjectAddress) (catalog.Descriptor, bool) {
+	if address == r.array.Address() {
+		return r.array, true
+	}
+	return r.DefinitionReader.Descriptor(address)
+}
+
+func (r refcursorRecipeDefinitions) Descriptors() iter.Seq2[ids.ObjectAddress, catalog.Descriptor] {
+	return func(yield func(ids.ObjectAddress, catalog.Descriptor) bool) {
+		array := r.array.Address()
+		for address, descriptor := range r.DefinitionReader.Descriptors() {
+			if address == array {
+				descriptor = r.array
+			}
+			if !yield(address, descriptor) {
+				return
+			}
+		}
+	}
+}
+
+func refcursorRecipeDefinition(view catalog.Read, previous catalog.DefinitionReader, concrete, lookup *sqltype.Descriptor) catalog.DefinitionReader {
+	address := ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(concrete.ID())}
+	descriptor, exists := catalog.DescriptorAt(view, previous, address)
+	array, ok := descriptor.(*catalog.Type)
+	if !exists || !ok || array.SQLType != concrete {
+		return previous
+	}
+	copy := *array
+	copy.SQLType = lookup
+	if previous == nil {
+		previous = (&catalog.Candidate{Base: view}).Definitions()
+	}
+	return refcursorRecipeDefinitions{DefinitionReader: previous, array: &copy}
+}
+
 func (h TypeHost) BindDomainDefault(a ddl.Authority, d *catalog.Type, raw parser.Expr, input sqltype.InputEnvironment, output sqltype.OutputEnvironment) error {
 	// Lookup-only geometry domains expose the concrete base for catalog lookup, not default binding.
 	if raw != nil && !d.SQLType.Concrete() && d.SQLType.DomainBase().Type.IsBuiltinGeometryCompanion() {
@@ -83,23 +127,41 @@ func (h TypeHost) BindDomainDefault(a ddl.Authority, d *catalog.Type, raw parser
 	if restored, err := h.BindRestoredDomainDefault(a, d, raw, input, output); restored || err != nil {
 		return err
 	}
-	return h.E.BindDomainDefault(h.Op.Context(), h.Op, core.DDLAuthorityOf(a), h.CatalogStage, d, raw, input, output)
+	auth := core.DDLAuthorityOf(a)
+	if raw != nil && !d.SQLType.Concrete() {
+		base := d.SQLType.DomainBase()
+		if concrete := base.Type; concrete.IsBuiltinRefcursorCompanion() {
+			// Keep both assignment and explicit cast targets lookup-only.
+			base.Type = sqltype.LookupArray(concrete.ID(), concrete.Name(), concrete.Element())
+			previous := h.Op.Definition
+			h.Op.Definition = refcursorRecipeDefinition(auth.Catalog, previous, concrete, base.Type)
+			defer func() { h.Op.Definition = previous }()
+			return h.E.BindDomainDefaultUsage(h.Op.Context(), h.Op, auth, h.CatalogStage, d, raw, base, input, output)
+		}
+	}
+	return h.E.BindDomainDefault(h.Op.Context(), h.Op, auth, h.CatalogStage, d, raw, input, output)
 }
 
 func (h TypeHost) BindDomainConstraints(a ddl.Authority, d *catalog.Type, raw []parser.ColumnConstraint, input sqltype.InputEnvironment) error {
+	auth := core.DDLAuthorityOf(a)
 	typ := d.SQLType
 	base := typ.DomainBase()
-	if typ.Concrete() || !base.Type.IsBuiltinGeometryCompanion() {
-		return h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, core.DDLAuthorityOf(a), h.CatalogStage, d, raw, input)
+	if typ.Concrete() || !(base.Type.IsBuiltinGeometryCompanion() || base.Type.IsBuiltinRefcursorCompanion()) {
+		return h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, auth, h.CatalogStage, d, raw, input)
 	}
-	// Lookup-only geometry domains bind constraints against the lookup-only
-	// base their recipes had before the companion became concrete, so VALUE
-	// stays unrenderable. Only the binder's constraint writes transfer back.
+	// These lookup-only domains bind constraints against the lookup-only base
+	// their recipes had before the companion became concrete, so VALUE stays
+	// unrenderable. Only the binder's constraint writes transfer back.
 	lookup := base
 	lookup.Type = sqltype.LookupArray(base.Type.ID(), base.Type.Name(), base.Type.Element())
 	probe := *d
 	probe.SQLType = sqltype.LookupDomain(typ.ID(), typ.Name(), typ.SQLName(), lookup, typ.HasDomainChecks(), typ.OwnDomainNotNull())
-	if err := h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, core.DDLAuthorityOf(a), h.CatalogStage, &probe, raw, input); err != nil {
+	if len(raw) != 0 && base.Type.IsBuiltinRefcursorCompanion() {
+		previous := h.Op.Definition
+		h.Op.Definition = refcursorRecipeDefinition(auth.Catalog, previous, base.Type, lookup.Type)
+		defer func() { h.Op.Definition = previous }()
+	}
+	if err := h.E.BindDomainConstraintDefinitions(h.Op.Context(), h.Op, auth, h.CatalogStage, &probe, raw, input); err != nil {
 		return err
 	}
 	d.DomainChecks, d.DomainNotNull = probe.DomainChecks, probe.DomainNotNull

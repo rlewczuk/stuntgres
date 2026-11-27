@@ -31,13 +31,18 @@ func TestInfoElementTypesMetadataAdmission(t *testing.T) {
 		t.Fatal("fixture no longer distinguishes lookup from metadata admission")
 	}
 	refcursorArray := lookup(2201)
-	if refcursorArray.Concrete() {
-		t.Fatal("fixture no longer distinguishes metadata from codec admission")
+	if facts, admitted := refcursorArray.PGTypeMetadata(); !refcursorArray.Concrete() ||
+		!refcursorArray.IsBuiltinRefcursorCompanion() || !admitted || facts.Element != sqltype.Refcursor {
+		t.Fatal("canonical refcursor array lost codec or metadata admission", facts, admitted)
+	}
+	tsvectorArray := lookup(3643)
+	if facts, admitted := tsvectorArray.PGTypeMetadata(); tsvectorArray.Concrete() || !admitted || facts.Element != sqltype.TSVector {
+		t.Fatal("fixture no longer distinguishes metadata from codec admission", facts, admitted)
 	}
 	relation := *f.table
 	relation.ObjectName = "element_admission"
 	relation.Columns, relation.Attributes = nil, nil
-	for i, id := range []sqltype.ID{3642, 3644, 1007, 22, 30, 2201, 273, 19, 2277} {
+	for i, id := range []sqltype.ID{3642, 3644, 1007, 22, 30, 2201, 273, 19, 2277, 3643} {
 		typ := lookup(id)
 		relation.Columns = append(relation.Columns, catalog.Column{Name: typ.Name(), Usage: typ.Usage(), Nullable: true, NullabilityKnown: true})
 		relation.Attributes = append(relation.Attributes, int32(i+1))
@@ -65,6 +70,7 @@ func TestInfoElementTypesMetadataAdmission(t *testing.T) {
 		elementUnitExpected("default_schema", "element_admission", "TABLE", 5, "oid", "pg_catalog", "oid"),
 		elementUnitExpected("default_schema", "element_admission", "TABLE", 6, "refcursor", "pg_catalog", "refcursor"),
 		elementUnitExpected("default_schema", "element_admission", "TABLE", 7, "pg_class", "pg_catalog", "pg_class"),
+		elementUnitExpected("default_schema", "element_admission", "TABLE", 10, "tsvector", "pg_catalog", "tsvector"),
 	)
 	// Admission is not an error-suppression boundary. A foreign immediate base
 	// underneath an otherwise canonical domain/array chain must still reject
