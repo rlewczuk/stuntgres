@@ -991,7 +991,6 @@ section whose part writes the `new PSQLException(text, PSQLState.X)` itself.
 | parameter without a value | `22023` | `No value specified for parameter {0}.` | 9.1 |
 | more than 65535 parameters | `22023` | `A statement can have at most 65535 parameters; this one has {0}.` | 9.1 |
 | `commit`/`rollback` in autocommit mode | `25P01` | `Cannot commit when autoCommit is enabled.` / `Cannot rollback when autoCommit is enabled.` | 6.2 |
-| `commit` answered with `ROLLBACK` | `25P02` | `The transaction was rolled back by the server because an earlier statement failed.` | 6.2 |
 | isolation or read-only change in a transaction | `25001` | `Cannot change the transaction isolation level in the middle of a transaction.` / `Cannot change the read-only property in the middle of a transaction.` | 6.3 |
 | unsupported isolation level | `0A000` | `Transaction isolation level {0} is not supported.` | 6.3 |
 | savepoint in autocommit mode | `25P01` | `Cannot use a savepoint in auto-commit mode.` | 6.4 |
@@ -1223,11 +1222,16 @@ therefore needs no special handling.
 |---|---|
 | `getAutoCommit()` | the flag. |
 | `setAutoCommit(boolean on)` | No change of value: nothing. Else, when the old value is false and the status is not `IDLE`: `COMMIT` first. With `readOnlyMode` `always` and a read-only connection the session characteristics of 6.3 are sent again for the new mode. |
-| `commit()` | Autocommit on: `25P01`. Status not `IDLE`: `execOwn("COMMIT")`; when the command tag of the answer is `ROLLBACK` (the transaction had failed) raise `25P02` (4.4; **(map)**: the implementer confirms class and state in reference mode). |
+| `commit()` | Autocommit on: `25P01`. Status not `IDLE`: `execOwn("COMMIT")`; propagate backend errors. |
 | `rollback()` | Autocommit on: `25P01`. Status not `IDLE`: `execOwn("ROLLBACK")`. |
 
-After a failed statement inside a transaction every further statement is answered by the
-server with `25P02` until `rollback()`; the driver adds nothing **(probe A4)**.
+After a failed statement inside a transaction, the server answers ordinary statements
+with `25P02` while the transaction remains failed; the driver adds nothing
+**(probe A4)**. If `commit()` exits that failed transaction with a successful backend
+`ROLLBACK` completion, the server discards the transaction's writes and returns to
+`IDLE`. Like pgjdbc, `commit()` returns normally without an exception or warning for
+that tag. Autocommit remains off, and the same connection can start and commit a new
+transaction.
 
 ### 6.3 Isolation level and read-only
 
