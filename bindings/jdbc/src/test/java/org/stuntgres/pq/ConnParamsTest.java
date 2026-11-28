@@ -16,7 +16,7 @@ import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ConnParamsTest {
     @Test
     void typedAndUntyped(TestDatabase db) throws PqException {
@@ -40,6 +40,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void serverDecidesTypes(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = conn.execParams("SELECT $1 AS untyped", null,
@@ -50,6 +51,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void noParameters(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = conn.execParams("SELECT 7", null, new byte[0][], null);
@@ -59,6 +61,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void nullAgainstEmpty(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = conn.execParams(
@@ -71,6 +74,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void conversionErrorIsAResult(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertEquals(ExecStatus.COMMAND_OK,
@@ -96,6 +100,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void nulInATextParameterIsRefused(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertBadArgument("parameter $1 contains a NUL character",
@@ -104,6 +109,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void nulInABinaryParameterReachesTheServer(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = conn.execParams("SELECT $1::text", null,
@@ -117,6 +123,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void argumentChecks(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             byte[][] oneValue = {utf8("1")};
@@ -134,6 +141,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void largeParameter(TestDatabase db) throws PqException {
         byte[] value = new byte[10_485_760];
         for (int i = 0; i < value.length; i++) {
@@ -149,6 +157,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void manyParameters(TestDatabase db) throws PqException {
         byte[][] values = new byte[1_000][];
         for (int i = 0; i < values.length; i++) {
@@ -168,6 +177,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void parameterCountMismatchIsAResult(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = conn.execParams("SELECT 1", null, new byte[65_535][], null);
@@ -183,6 +193,7 @@ class ConnParamsTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void paramsOwnership(TestDatabase db) throws IOException {
         ParamsFaultFixture.verify(ParamsFaultFixture.run(Probe.class, db.conninfo()));
     }

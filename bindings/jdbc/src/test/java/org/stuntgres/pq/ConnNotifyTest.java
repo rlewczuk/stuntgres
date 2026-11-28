@@ -41,7 +41,7 @@ import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ConnNotifyTest {
     private static final String MODE = "stuntgres.test.mode";
     private static final String CH = "notify_ownership";
@@ -83,6 +83,24 @@ class ConnNotifyTest {
         e(F, 1), e(F, 2));
 
     @Test
+    @Modes(Mode.NATIVE)
+    void nativePeerNotification(TestDatabase db) throws PqException {
+        try (var listener = PqConnection.connect(db.conninfo());
+                var sender = PqConnection.connect(db.conninfo())) {
+            assertEquals(COMMAND_OK, listener.exec("LISTEN ch").status());
+            assertEquals(COMMAND_OK, sender.exec("NOTIFY ch, 'from other'").status());
+            int senderPid = sender.backendPid();
+            assertTrue(senderPid > 0);
+            assertNotEquals(listener.backendPid(), senderPid);
+            List<PqNotification> notes = listener.notifies(10_000);
+            assertEquals(1, notes.size());
+            assertNotification(notes.get(0), "from other", senderPid);
+            assertTrue(listener.notifies(0).isEmpty());
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void ownNotifications(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertEquals(COMMAND_OK, conn.exec("LISTEN ch").status());
@@ -97,6 +115,7 @@ class ConnNotifyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void waitTimesOut(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             long start = System.nanoTime();
@@ -109,6 +128,7 @@ class ConnNotifyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void notificationFromAnotherSession(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo());
                 var other = PqConnection.connect(db.conninfo())) {
@@ -121,6 +141,7 @@ class ConnNotifyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void waitEndsWhenANotificationArrives(TestDatabase db) throws Exception {
         try (var other = PqConnection.connect(db.conninfo())) {
             var conn = PqConnection.connect(db.conninfo());
@@ -156,6 +177,7 @@ class ConnNotifyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void notListening(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo());
                 var other = PqConnection.connect(db.conninfo())) {
@@ -165,6 +187,7 @@ class ConnNotifyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void closedConnection(TestDatabase db) throws PqException {
         var conn = PqConnection.connect(db.conninfo());
         conn.close();
@@ -174,6 +197,7 @@ class ConnNotifyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void notifyOwnership(TestDatabase db) throws IOException {
         Path evidence = Path.of(System.getProperty("stuntgres.test.builddir"), "surefire-reports",
             "ConnNotifyTest-ownership-" + db.mode() + ".txt");

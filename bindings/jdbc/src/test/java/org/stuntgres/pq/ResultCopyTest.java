@@ -28,7 +28,7 @@ import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ResultCopyTest {
     private static final String ROW_SQL = "SELECT 1 AS a";
     private static final String NULL_EMPTY_SQL =
@@ -38,6 +38,32 @@ class ResultCopyTest {
     private static final String REFUSAL = "the command failed: no connection to the server";
 
     @Test
+    @Modes(Mode.NATIVE)
+    void nativeResultSurvivesConnectionClose(TestDatabase db) throws PqException {
+        PqResult result;
+        try (var conn = PqConnection.connect(db.conninfo())) {
+            result = conn.exec(NULL_EMPTY_SQL);
+        }
+
+        assertNotNull(result);
+        assertEquals(ExecStatus.TUPLES_OK, result.status());
+        assertEquals("SELECT 1", result.commandStatus());
+        assertEquals(1, result.rowCount());
+        assertEquals(3, result.columnCount());
+        assertEquals("e", result.fieldName(0));
+        assertEquals("n", result.fieldName(1));
+        assertEquals("sp", result.fieldName(2));
+        for (int column = 0; column < 3; column++) {
+            assertEquals(25, result.typeOid(column));
+            assertEquals(0, result.format(column));
+        }
+        assertNullAgainstEmpty(result);
+        assertArrayEquals(new byte[0], result.bytes(0, 0));
+        assertNull(result.bytes(0, 1));
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void rowsAndFields(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertRow(exec(conn, ROW_SQL));
@@ -45,6 +71,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void tableColumns(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult created = exec(conn, "CREATE TABLE t (x int4, y text)");
@@ -78,6 +105,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void lastResultOfAString(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = exec(conn, "SELECT 1; SELECT 2 AS two");
@@ -87,6 +115,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void emptyStatement(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertEmpty(exec(conn, ""));
@@ -94,6 +123,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void errorFields(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertDivisionError(exec(conn, DIVISION_SQL));
@@ -109,6 +139,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void nullAgainstEmpty(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertNullAgainstEmpty(exec(conn, NULL_EMPTY_SQL));
@@ -116,6 +147,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void text(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = exec(conn, "SELECT '😀' AS \"col😀\"");
@@ -128,6 +160,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void largeValue(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = exec(conn, "SELECT repeat('x', 10485760) AS big, 'tail' AS t");
@@ -146,6 +179,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void manyRows(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqResult result = exec(conn,
@@ -165,6 +199,7 @@ class ResultCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void resultCopyOwnership(TestDatabase db) throws IOException {
         LoaderProbe.FailureOutcome outcome = ResultCopyFaultFixture.run(Probe.class, db.conninfo());
         assertEquals(0, outcome.exitCode(), outcome::output);

@@ -13,9 +13,60 @@ import org.stuntgres.testing.RequiresFeature;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ConnPreparedTest {
     @Test
+    @Modes(Mode.NATIVE)
+    @RequiresFeature(Feature.CLOSE_PREPARED)
+    void nativePreparedNameReuse(TestDatabase db) throws PqException {
+        try (var conn = PqConnection.connect(db.conninfo())) {
+            String name = "native_pq_stmt";
+            PqResult prepared = conn.prepare(name, "SELECT $1::int4 AS n", null);
+            assertEquals(ExecStatus.COMMAND_OK, prepared.status());
+            assertEquals("", prepared.commandStatus());
+
+            PqResult described = conn.describePrepared(name);
+            assertEquals(ExecStatus.COMMAND_OK, described.status());
+            assertEquals(0, described.rowCount());
+            assertEquals(1, described.columnCount());
+            assertEquals("n", described.fieldName(0));
+            assertEquals(23, described.typeOid(0));
+            assertEquals(1, described.parameterCount());
+            assertEquals(23, described.parameterType(0));
+
+            assertScalar("7", conn.execPrepared(name, new byte[][] {utf8("7")}, null));
+            assertScalar("9", conn.execPrepared(name, new byte[][] {utf8("9")}, null));
+            assertEquals(ExecStatus.COMMAND_OK, conn.closePrepared(name).status());
+
+            PqResult replacement = conn.prepare(name,
+                "SELECT $1::text AS label, $2::int4 AS score", null);
+            assertEquals(ExecStatus.COMMAND_OK, replacement.status());
+
+            PqResult newShape = conn.describePrepared(name);
+            assertEquals(ExecStatus.COMMAND_OK, newShape.status());
+            assertEquals(0, newShape.rowCount());
+            assertEquals(2, newShape.columnCount());
+            assertEquals("label", newShape.fieldName(0));
+            assertEquals(25, newShape.typeOid(0));
+            assertEquals("score", newShape.fieldName(1));
+            assertEquals(23, newShape.typeOid(1));
+            assertEquals(2, newShape.parameterCount());
+            assertEquals(25, newShape.parameterType(0));
+            assertEquals(23, newShape.parameterType(1));
+
+            byte[][] values = {utf8("fresh"), utf8("5")};
+            PqResult executed = conn.execPrepared(name, values, null);
+            assertEquals(ExecStatus.TUPLES_OK, executed.status());
+            assertEquals(1, executed.rowCount());
+            assertEquals(2, executed.columnCount());
+            assertEquals("fresh", executed.string(0, 0));
+            assertEquals("5", executed.string(0, 1));
+            assertEquals(ExecStatus.COMMAND_OK, conn.closePrepared(name).status());
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     @RequiresFeature(Feature.CLOSE_PREPARED)
     void prepareDescribeExecuteClose(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
@@ -57,6 +108,7 @@ class ConnPreparedTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     @RequiresFeature(Feature.CLOSE_PREPARED)
     void closeUnknownIsNotAnError(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
@@ -68,6 +120,7 @@ class ConnPreparedTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void unnamedStatement(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             populate(conn);
@@ -78,6 +131,7 @@ class ConnPreparedTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void prepareErrorIsAResult(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             populate(conn);
@@ -88,6 +142,7 @@ class ConnPreparedTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void duplicateName(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             populate(conn);
@@ -98,6 +153,7 @@ class ConnPreparedTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void binaryParameter(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             populate(conn);
@@ -109,6 +165,7 @@ class ConnPreparedTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void argumentChecks(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             populate(conn);
@@ -127,6 +184,7 @@ class ConnPreparedTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     @RequiresFeature(Feature.CLOSE_PREPARED)
     void preparedOwnership(TestDatabase db) throws IOException {
         PreparedFaultFixture.verify(PreparedFaultFixture.run(Probe.class, db.conninfo()));

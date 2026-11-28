@@ -22,7 +22,7 @@ import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ConnNoticesTest {
     private static final String CONTEXT = "PL/pgSQL function inline_code_block line 1 at RAISE";
     private static final String CLOSED = "the connection is closed";
@@ -32,6 +32,25 @@ class ConnNoticesTest {
         + "\"no_such_config\"\n";
 
     @Test
+    @Modes(Mode.NATIVE)
+    void nativePostConnectNotice(TestDatabase db) throws PqException {
+        try (var conn = PqConnection.connect(db.conninfo())) {
+            assertTrue(conn.takeNotices().isEmpty());
+            raise(conn, "native notice");
+            List<PqNotice> notices = conn.takeNotices();
+            assertEquals(1, notices.size());
+            PqNotice notice = notices.get(0);
+            assertEquals("NOTICE", notice.field(DiagField.SEVERITY));
+            assertEquals("NOTICE", notice.field(DiagField.SEVERITY_NONLOCALIZED));
+            assertEquals("00000", notice.field(DiagField.SQLSTATE));
+            assertEquals("native notice", primary(notice));
+            assertEquals("NOTICE:  native notice", notice.message());
+            assertTrue(conn.takeNotices().isEmpty());
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void noticeAndWarning(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             execDo(conn, "DO $$ BEGIN RAISE NOTICE 'hello %', 42; RAISE WARNING 'careful' "
@@ -59,6 +78,7 @@ class ConnNoticesTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void takeEmptiesTheQueue(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertTrue(conn.takeNotices().isEmpty());
@@ -80,6 +100,7 @@ class ConnNoticesTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void noticesOfSeveralCallsAccumulateInOrder(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             raise(conn, "one");
@@ -91,6 +112,7 @@ class ConnNoticesTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void noticesBelongToTheirConnection(TestDatabase db) throws PqException {
         try (var a = PqConnection.connect(db.conninfo());
                 var b = PqConnection.connect(db.conninfo())) {
@@ -105,6 +127,7 @@ class ConnNoticesTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void manyNotices(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             execDo(conn, "DO $$ BEGIN FOR i IN 1..1000 LOOP RAISE NOTICE 'n%', i; "
@@ -118,6 +141,7 @@ class ConnNoticesTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void closedConnection(TestDatabase db) throws PqException {
         var conn = PqConnection.connect(db.conninfo());
         try {

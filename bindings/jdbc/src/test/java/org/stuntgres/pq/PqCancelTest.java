@@ -23,13 +23,56 @@ import org.stuntgres.testing.TestDatabase;
 import org.stuntgres.testing.Waits;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class PqCancelTest {
     private static final String CANCEL_CLOSED = "the cancel handle is closed";
     private static final String CONNECTION_CLOSED = "the connection is closed";
     private static final String RESIDUAL = "the native shim failed without an exception";
 
     @Test
+    @Modes(Mode.NATIVE)
+    void nativeCancelAdmittedQuery(TestDatabase db) throws PqException {
+        try (var target = PqConnection.connect(db.conninfo());
+                var observer = PqConnection.connect(db.conninfo());
+                var cancel = PqCancel.of(target)) {
+            int pid = target.backendPid();
+            assertTrue(pid > 0);
+            String sleepSql = "SELECT pg_sleep(30)";
+            target.sendQuery(sleepSql);
+            String admissionSql = "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = "
+                + pid + " AND state = 'active' AND query = '" + sleepSql
+                + "' AND wait_event = 'PgSleep')";
+            Waits.until(10_000, "the target query to enter PgSleep", () -> {
+                try {
+                    PqResult admission = observer.exec(admissionSql);
+                    assertNotNull(admission);
+                    assertEquals(ExecStatus.TUPLES_OK, admission.status());
+                    assertEquals(1, admission.rowCount());
+                    assertEquals(1, admission.columnCount());
+                    String value = admission.string(0, 0);
+                    assertNotNull(value);
+                    assertTrue("t".equals(value) || "f".equals(value),
+                        () -> "not boolean: " + value);
+                    return "t".equals(value);
+                } catch (PqException e) {
+                    throw new AssertionError("could not observe the target query", e);
+                }
+            });
+            cancel.cancel();
+            PqResult result = target.getResult();
+            assertNotNull(result);
+            assertEquals(ExecStatus.FATAL_ERROR, result.status());
+            assertEquals("57014", result.errorField(DiagField.SQLSTATE));
+            assertEquals("canceling statement due to user request",
+                result.errorField(DiagField.MESSAGE_PRIMARY));
+            assertNull(target.getResult());
+            assertEquals(TransactionStatus.IDLE, target.transactionStatus());
+            assertSingleValue(target.exec("SELECT 'still here'"), "still here");
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void cancelFromASecondThread(TestDatabase db) throws Throwable {
         long startedAt = System.nanoTime();
         var statement = new StatementRun(db);
@@ -61,6 +104,7 @@ class PqCancelTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void cancelWhenIdleDoesNothing(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo()); var cancel = PqCancel.of(conn)) {
             cancel.cancel();
@@ -69,6 +113,7 @@ class PqCancelTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void closeIsIdempotentAndCancelAfterCloseFails(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqCancel cancel = PqCancel.of(conn);
@@ -82,6 +127,7 @@ class PqCancelTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void handleOutlivesItsConnection(TestDatabase db) throws PqException {
         PqConnection conn = PqConnection.connect(db.conninfo());
         try (var cancel = PqCancel.of(conn)) {
@@ -93,6 +139,7 @@ class PqCancelTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void ofAClosedConnection(TestDatabase db) throws PqException {
         PqConnection conn = PqConnection.connect(db.conninfo());
         conn.close();
@@ -100,6 +147,7 @@ class PqCancelTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void twoHandlesOfOneConnection(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             PqCancel first = PqCancel.of(conn);
@@ -115,6 +163,7 @@ class PqCancelTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void cancelOwnership(TestDatabase db) throws IOException {
         LoaderProbe.FailureOutcome outcome = CancelFaultFixture.run(Probe.class, db);
         assertEquals(0, outcome.exitCode(), outcome::output);

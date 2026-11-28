@@ -26,12 +26,30 @@ import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ConnEscapeTest {
     private static final String CLOSED = "the connection is closed";
     private static final String RESIDUAL = "the native shim failed without an exception";
 
     @Test
+    @Modes(Mode.NATIVE)
+    void nativeEscapingRoundTrip(TestDatabase db) throws PqException {
+        try (var conn = PqConnection.connect(db.conninfo())) {
+            String literal = "it's a \\ test";
+            String identifier = "a\"b";
+            String escapedLiteral = conn.escapeLiteral(literal);
+            String escapedIdentifier = conn.escapeIdentifier(identifier);
+            PqResult result = conn.exec("SELECT " + escapedLiteral + " AS " + escapedIdentifier);
+            assertEquals(ExecStatus.TUPLES_OK, result.status());
+            assertEquals(1, result.rowCount());
+            assertEquals(1, result.columnCount());
+            assertEquals(identifier, result.fieldName(0));
+            assertEquals(literal, result.string(0, 0));
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void literal(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertEquals(" E'it''s a \\\\ test'", conn.escapeLiteral("it's a \\ test"));
@@ -42,6 +60,7 @@ class ConnEscapeTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void identifier(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertEquals("\"a\"\"b\"", conn.escapeIdentifier("a\"b"));
@@ -50,6 +69,7 @@ class ConnEscapeTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void nul(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             diagnostic(6, "the text contains a NUL character", () -> conn.escapeLiteral("a\0b"));
@@ -70,6 +90,7 @@ class ConnEscapeTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void unknownEncoding(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             rejectedEncoding(conn);
@@ -78,6 +99,7 @@ class ConnEscapeTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void closedConnection(TestDatabase db) throws PqException {
         var conn = PqConnection.connect(db.conninfo());
         conn.close();
@@ -88,6 +110,7 @@ class ConnEscapeTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void escapeOwnership(TestDatabase db) throws IOException {
         Path evidence = Path.of(System.getProperty("stuntgres.test.builddir"), "surefire-reports",
             "ConnEscapeTest-ownership-" + db.mode() + ".txt");

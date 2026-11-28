@@ -27,7 +27,7 @@ import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ConnExecTest {
     private static final String SELECT_ONE = "SELECT 1";
     private static final String SELECT_ELEVEN = "SELECT 11 AS a";
@@ -44,6 +44,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void everyResultOfAString(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             var results = conn.execAll("SELECT 1 AS a; CREATE TEMP TABLE t (x int4, y text); "
@@ -67,6 +68,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void errorInTheMiddleEndsTheString(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             var results = conn.execAll("SELECT 1; SELECT 1/0; SELECT 3");
@@ -79,6 +81,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void emptyString(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertEmpty(conn.execAll(""));
@@ -97,6 +100,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void transactionStatusFollowsTheSession(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             conn.exec("BEGIN");
@@ -109,6 +113,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void nulInStatement(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             String sql = "SELECT '\0'";
@@ -120,6 +125,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void loneSurrogateBecomesQuestionMark(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertSingleValue(conn.exec("SELECT 'lone \uD800 surrogate'"), "lone ? surrogate");
@@ -127,6 +133,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void lostConnection(TestDatabase db) throws PqException {
         try (var issuer = PqConnection.connect(db.conninfo());
                 var victim = PqConnection.connect(db.conninfo())) {
@@ -146,6 +153,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void closedConnection(TestDatabase db) throws PqException {
         PqConnection conn = PqConnection.connect(db.conninfo());
         conn.close();
@@ -157,6 +165,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void copyOutStopsAfterCopyResult(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             var results = conn.execAll("SELECT 1; COPY (SELECT 2) TO STDOUT; SELECT 3");
@@ -167,6 +176,7 @@ class ConnExecTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void execOwnership(TestDatabase db) throws IOException {
         LoaderProbe.FailureOutcome outcome = ExecFaultFixture.run(Probe.class, db.conninfo());
         assertEquals(0, outcome.exitCode(), outcome::output);

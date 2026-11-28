@@ -26,9 +26,10 @@ import org.stuntgres.testing.DatabaseTest;
 import org.stuntgres.testing.Mode;
 import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
+import org.stuntgres.testing.Waits;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class PqConnectionTest {
     private static final String KNOWN_NAME = "server_encoding";
     private static final String CLOSED = "the connection is closed";
@@ -36,6 +37,56 @@ class PqConnectionTest {
     private static final String PROBE_OK = "session ownership checked\n";
 
     @Test
+    @Modes(Mode.NATIVE)
+    void nativeSessionLifecycle(TestDatabase db) throws PqException {
+        try (var peer = PqConnection.connect(db.conninfo())) {
+            PqConnection owner = PqConnection.connect(db.conninfo());
+            String ownerIsActive;
+            int ownerPid;
+            try {
+                assertEquals(ConnStatus.OK, owner.status());
+                assertEquals(ConnStatus.OK, peer.status());
+                ownerPid = owner.backendPid();
+                int peerPid = peer.backendPid();
+                assertTrue(ownerPid > 0);
+                assertTrue(peerPid > 0);
+                assertNotEquals(ownerPid, peerPid);
+
+                assertEquals(180000, owner.serverVersion());
+                assertEquals("UTF8", owner.parameterStatus(KNOWN_NAME));
+                assertEquals("UTF8", owner.parameterStatus("client_encoding"));
+                assertEquals("on", owner.parameterStatus("standard_conforming_strings"));
+
+                assertEquals(TransactionStatus.IDLE, owner.transactionStatus());
+                assertEquals(ExecStatus.COMMAND_OK, owner.exec("BEGIN").status());
+                assertEquals(TransactionStatus.INTRANS, owner.transactionStatus());
+                assertEquals(ExecStatus.COMMAND_OK, owner.exec("ROLLBACK").status());
+                assertEquals(TransactionStatus.IDLE, owner.transactionStatus());
+
+                ownerIsActive = "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid = "
+                    + ownerPid + ")";
+                assertTrue(sessionPresent(peer, ownerIsActive));
+            } finally {
+                owner.close();
+            }
+
+            assertTrue(owner.isClosed());
+            Waits.until(10_000, "retirement of session " + ownerPid,
+                () -> !sessionPresent(peer, ownerIsActive));
+            owner.close();
+            assertTrue(owner.isClosed());
+
+            assertEquals(ConnStatus.OK, peer.status());
+            PqResult result = peer.exec("SELECT 1");
+            assertEquals(ExecStatus.TUPLES_OK, result.status());
+            assertEquals(1, result.rowCount());
+            assertEquals(1, result.columnCount());
+            assertEquals("1", result.string(0, 0));
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void sessionFacts(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             assertEquals(TransactionStatus.IDLE, conn.transactionStatus());
@@ -50,6 +101,7 @@ class PqConnectionTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void parameterNameWithNul(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             diagnostic(6, "the parameter name contains a NUL character",
@@ -58,6 +110,7 @@ class PqConnectionTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void twoConnectionsAreTwoSessions(TestDatabase db) throws PqException {
         try (var first = PqConnection.connect(db.conninfo());
                 var second = PqConnection.connect(db.conninfo())) {
@@ -66,6 +119,7 @@ class PqConnectionTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void connectWithTimeLimit(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo(), 10000)) {
             assertEquals(ConnStatus.OK, conn.status());
@@ -73,6 +127,7 @@ class PqConnectionTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void closedConnection(TestDatabase db) throws PqException {
         var conn = PqConnection.connect(db.conninfo());
         conn.close();
@@ -83,6 +138,7 @@ class PqConnectionTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void connectFailure(TestDatabase db) {
         String missing = db.conninfo().replace("dbname='" + db.name() + "'", "dbname='no_such_db'");
         var error = assertThrows(PqException.class, () -> PqConnection.connect(missing).close());
@@ -95,10 +151,29 @@ class PqConnectionTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void sessionOwnership(TestDatabase db) throws IOException {
         var outcome = SessionFaultFixture.run(SessionProbe.class, db.conninfo());
         assertEquals(0, outcome.exitCode(), "SESSION ownership probe exit status");
         assertTrue(PROBE_OK.equals(outcome.output()), "unexpected SESSION ownership probe output");
+    }
+
+    private static boolean sessionPresent(PqConnection peer, String sql) {
+        PqResult result;
+        try {
+            result = peer.exec(sql);
+        } catch (PqException failure) {
+            throw new AssertionError("could not observe session in pg_stat_activity", failure);
+        }
+        assertEquals(ExecStatus.TUPLES_OK, result.status());
+        assertEquals(1, result.rowCount());
+        assertEquals(1, result.columnCount());
+        String present = result.string(0, 0);
+        if ("t".equals(present)) {
+            return true;
+        }
+        assertEquals("f", present);
+        return false;
     }
 
     private static void diagnostic(int kind, String text, Executable operation) {

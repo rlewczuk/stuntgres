@@ -28,7 +28,7 @@ import org.stuntgres.testing.Modes;
 import org.stuntgres.testing.TestDatabase;
 
 @DatabaseTest
-@Modes({Mode.ORACLE, Mode.SERVER})
+@Modes({Mode.ORACLE, Mode.SERVER, Mode.NATIVE})
 class ConnCopyTest {
     private static final String COPY_FROM = "COPY t FROM STDIN";
     private static final String TWO_ROWS = "10\tten\n11\t\\N\n";
@@ -36,6 +36,29 @@ class ConnCopyTest {
     private static final String RESIDUAL = "the native shim failed without an exception";
 
     @Test
+    @Modes(Mode.NATIVE)
+    void nativeCopyRoundTrip(TestDatabase db) throws PqException {
+        try (var conn = PqConnection.connect(db.conninfo())) {
+            createTable(conn);
+            assertStart(conn, COPY_FROM, COPY_IN);
+            byte[] rows = utf8(TWO_ROWS);
+            conn.putCopyData(rows, 0, rows.length);
+            conn.putCopyEnd(null);
+            assertCopyDone(conn, "2");
+            assertEquals(TransactionStatus.IDLE, conn.transactionStatus());
+
+            assertStart(conn, "COPY (SELECT x, y FROM t ORDER BY x) TO STDOUT", COPY_OUT);
+            assertArrayEquals(utf8("10\tten\n"), conn.getCopyData());
+            assertArrayEquals(utf8("11\t\\N\n"), conn.getCopyData());
+            assertNull(conn.getCopyData());
+            assertCopyDone(conn, "2");
+            assertEquals(TransactionStatus.IDLE, conn.transactionStatus());
+            assertSingleRow(conn.exec("SELECT count(*) FROM t"), "2");
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void copyIn(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             createTable(conn);
@@ -51,6 +74,7 @@ class ConnCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void copyInInPieces(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             createTable(conn);
@@ -67,6 +91,7 @@ class ConnCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void copyOut(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             createTable(conn);
@@ -80,6 +105,7 @@ class ConnCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void copyFail(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             createTable(conn);
@@ -90,6 +116,7 @@ class ConnCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void statementsAfterTheCopyInOneString(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             createTable(conn);
@@ -102,6 +129,7 @@ class ConnCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void argumentChecks(TestDatabase db) throws PqException {
         try (var conn = PqConnection.connect(db.conninfo())) {
             createTable(conn);
@@ -117,6 +145,7 @@ class ConnCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void closedConnection(TestDatabase db) throws PqException {
         var conn = PqConnection.connect(db.conninfo());
         conn.close();
@@ -127,6 +156,7 @@ class ConnCopyTest {
     }
 
     @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
     void copyOwnership(TestDatabase db) throws IOException {
         var child = CopyFaultFixture.run(Probe.class, db.conninfo());
         assertEquals(0, child.exitCode(), child::output);
