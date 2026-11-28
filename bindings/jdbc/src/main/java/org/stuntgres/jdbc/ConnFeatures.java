@@ -3,8 +3,8 @@ package org.stuntgres.jdbc;
 import java.sql.SQLException;
 import java.util.Properties;
 
-/** Owned by JDBC-DESIGN-FEATURES. */
-abstract class ConnFeatures extends ConnMetaData {
+/** Last class of the connection feature chain; {@link PgConnection} extends it. */
+abstract class ConnFeatures extends ConnControl {
     ConnFeatures(Properties info, String url) throws SQLException {
         super(info, url);
     }

@@ -80,11 +80,13 @@ class ConnectionRootTest {
 
     @Test
     void chainOrder() {
-        List<Class<?>> expected = List.of(ConnFeatures.class, ConnMetaData.class,
-                ConnExtensions.class, ConnFactories.class, ConnArrays.class, ConnValid.class,
-                ConnSettings.class, ConnAutosave.class, ConnSavepoints.class,
-                ConnTxnOptions.class, ConnTxn.class, ConnOwnSql.class, ConnCore.class,
-                ConnectionRoot.class, Object.class);
+        List<Class<?>> expected = List.of(ConnFeatures.class, ConnControl.class,
+                ConnNotifications.class, ConnCopyState.class, ConnXml.class, ConnLobs.class,
+                ConnCalls.class, ConnVersionCheck.class, ConnFeatureRoot.class,
+                ConnMetaData.class, ConnExtensions.class, ConnFactories.class,
+                ConnArrays.class, ConnValid.class, ConnSettings.class, ConnAutosave.class,
+                ConnSavepoints.class, ConnTxnOptions.class, ConnTxn.class, ConnOwnSql.class,
+                ConnCore.class, ConnectionRoot.class, Object.class);
         Class<?> current = PgConnection.class;
         for (Class<?> parent : expected) {
             assertEquals(parent, current.getSuperclass());

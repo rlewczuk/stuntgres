@@ -2,10 +2,14 @@ package org.stuntgres;
 
 import java.sql.Array;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.util.Map;
+import org.stuntgres.copy.CopyManager;
 import org.stuntgres.jdbc.AutoSave;
 import org.stuntgres.jdbc.PreferQueryMode;
+import org.stuntgres.largeobject.LargeObjectManager;
 import org.stuntgres.util.PGobject;
+import org.stuntgres.util.PSQLState;
 
 /** Stuntgres extensions of a JDBC connection; the driver's connections implement it. */
 public interface PGConnection {
@@ -146,4 +150,82 @@ public interface PGConnection {
      * @return true when it is
      */
     boolean isWrapperFor(Class<?> iface) throws SQLException;
+
+    /**
+     * Returns the notifications received since the last call, without waiting.
+     *
+     * @return the notifications in arrival order; an empty array when none arrived
+     * @throws SQLException when the connection is closed or a copy is in progress
+     */
+    PGNotification[] getNotifications() throws SQLException;
+
+    /**
+     * Returns the notifications received, waiting as the timeout asks.
+     *
+     * @param timeoutMillis the longest wait in milliseconds; zero waits until one
+     *        arrives, a negative value does not wait
+     * @return the notifications in arrival order; an empty array when the wait ended
+     *         without one
+     * @throws SQLException when the connection is closed or a copy is in progress
+     */
+    PGNotification[] getNotifications(int timeoutMillis) throws SQLException;
+
+    /**
+     * Returns the COPY API of this connection.
+     *
+     * @return a new manager for this connection
+     * @throws SQLException when a manager cannot be created
+     */
+    CopyManager getCopyAPI() throws SQLException;
+
+    /**
+     * Returns the large-object API of this connection.
+     *
+     * @return the large-object manager of this connection, created on the first call
+     * @throws SQLException when the connection is closed
+     */
+    LargeObjectManager getLargeObjectAPI() throws SQLException;
+
+    /**
+     * Removes all persistent objects and data of the connected database; the cluster,
+     * its roles, the other databases and this connection stay.
+     *
+     * @throws SQLException when the connection is closed, a copy is in progress or a
+     *         transaction is open
+     */
+    void resetDatabase() throws SQLException;
+
+    /**
+     * Returns the connected database in the engine's native dump format.
+     *
+     * @return the dump
+     * @throws SQLException when the connection is closed, a copy is in progress or a
+     *         transaction is open
+     */
+    byte[] dump() throws SQLException;
+
+    /**
+     * Replaces the connected database with a dump.
+     *
+     * @param dump the dump, not null
+     * @throws SQLException when the dump is null, the connection is closed, a copy is
+     *         in progress or a transaction is open
+     */
+    void restore(byte[] dump) throws SQLException;
+
+    /**
+     * Rejects a password change: nothing is authenticated in-process.
+     *
+     * @param user the database user
+     * @param newPassword the new password; unused, as nothing is changed
+     * @param encryptionType the encryption type, or null for the server default
+     * @throws SQLException always, as a {@link SQLFeatureNotSupportedException} with
+     *         SQLState {@code 0A000}
+     */
+    default void alterUserPassword(String user, char[] newPassword, String encryptionType)
+            throws SQLException {
+        throw new SQLFeatureNotSupportedException(
+                "Changing a password is not supported: nothing is authenticated in-process.",
+                PSQLState.NOT_IMPLEMENTED.getState());
+    }
 }
