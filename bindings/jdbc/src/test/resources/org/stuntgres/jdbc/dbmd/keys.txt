@@ -1,0 +1,38 @@
+== pkChild
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|KEY_SEQ:4|PK_NAME:12
+<db>|md1|child|parent_id|1|child_pkey
+<db>|md1|child|seq|2|child_pkey
+== pkAll
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|KEY_SEQ:4|PK_NAME:12
+<db>|md1|Mixed Case|Id|1|Mixed Case_pkey
+<db>|Md2|T2|K|1|T2_pkey
+<db>|md1|alltypes|id|1|alltypes_pkey
+<db>|md1|child|parent_id|1|child_pkey
+<db>|md1|child|seq|2|child_pkey
+<db>|Md2|parent|id|1|parent_pkey
+<db>|md1|parent|id|1|parent_pkey
+<db>|md1|part|k|1|part_pkey
+<db>|md1|part|d|2|part_pkey
+<db>|md1|part_2025|k|1|part_2025_pkey
+<db>|md1|part_2025|d|2|part_2025_pkey
+<db>|md1|part_2026|k|1|part_2026_pkey
+<db>|md1|part_2026|d|2|part_2026_pkey
+== pkEmpty
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|KEY_SEQ:4|PK_NAME:12
+== bestRowChild
+SCOPE:5|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:4|DECIMAL_DIGITS:5|PSEUDO_COLUMN:5
+2|parent_id|4|int4|10|null|0|1
+2|seq|4|int4|10|null|0|1
+== bestRowTemporary
+SCOPE:5|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:4|DECIMAL_DIGITS:5|PSEUDO_COLUMN:5
+0|parent_id|4|int4|10|null|0|1
+0|seq|4|int4|10|null|0|1
+== bestRowTransaction
+SCOPE:5|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:4|DECIMAL_DIGITS:5|PSEUDO_COLUMN:5
+1|parent_id|4|int4|10|null|0|1
+1|seq|4|int4|10|null|0|1
+== rowEmpty
+SCOPE:5|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:4|DECIMAL_DIGITS:5|PSEUDO_COLUMN:5
+== versionColumns
+SCOPE:5|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:4|DECIMAL_DIGITS:5|PSEUDO_COLUMN:5
+null|ctid|1111|tid|null|null|null|2
