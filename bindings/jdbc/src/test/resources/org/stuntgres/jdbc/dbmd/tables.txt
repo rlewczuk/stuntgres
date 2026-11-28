@@ -1,0 +1,143 @@
+== md1
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|ft|FOREIGN TABLE|null|||||
+<db>|md1|Mixed Case_pkey|INDEX|null|||||
+<db>|md1|alltypes_pkey|INDEX|null|||||
+<db>|md1|child_code_idx|INDEX|an index|||||
+<db>|md1|child_expr_idx|INDEX|null|||||
+<db>|md1|child_hash_idx|INDEX|null|||||
+<db>|md1|child_incl_idx|INDEX|null|||||
+<db>|md1|child_partial_uq|INDEX|null|||||
+<db>|md1|child_pkey|INDEX|null|||||
+<db>|md1|nokey_a_key|INDEX|null|||||
+<db>|md1|parent_code_region_key|INDEX|null|||||
+<db>|md1|parent_pkey|INDEX|null|||||
+<db>|md1|part_2025_pkey|INDEX|null|||||
+<db>|md1|part_2026_pkey|INDEX|null|||||
+<db>|md1|mv_parent|MATERIALIZED VIEW|null|||||
+<db>|md1|part|PARTITIONED TABLE|null|||||
+<db>|md1|alltypes_bs_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_gd_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_id_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_s_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_ss_seq|SEQUENCE|null|||||
+<db>|md1|seq1|SEQUENCE|null|||||
+<db>|md1|Mixed Case|TABLE|null|||||
+<db>|md1|alltypes|TABLE|null|||||
+<db>|md1|child|TABLE|null|||||
+<db>|md1|dropcol|TABLE|null|||||
+<db>|md1|inh_child|TABLE|null|||||
+<db>|md1|inh_parent|TABLE|null|||||
+<db>|md1|nokey|TABLE|null|||||
+<db>|md1|parent|TABLE|parent table|||||
+<db>|md1|part_2025|TABLE|null|||||
+<db>|md1|part_2026|TABLE|null|||||
+<db>|md1|under_score|TABLE|null|||||
+<db>|md1|underxscore|TABLE|null|||||
+<db>|md1|unlogged_t|TABLE|null|||||
+<db>|md1|pair|TYPE|null|||||
+<db>|md1|v_parent|VIEW|a view|||||
+<db>|md1|part_pkey|null|null|||||
+== typesTable
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|Mixed Case|TABLE|null|||||
+<db>|md1|alltypes|TABLE|null|||||
+<db>|md1|child|TABLE|null|||||
+<db>|md1|dropcol|TABLE|null|||||
+<db>|md1|inh_child|TABLE|null|||||
+<db>|md1|inh_parent|TABLE|null|||||
+<db>|md1|nokey|TABLE|null|||||
+<db>|md1|parent|TABLE|parent table|||||
+<db>|md1|part_2025|TABLE|null|||||
+<db>|md1|part_2026|TABLE|null|||||
+<db>|md1|under_score|TABLE|null|||||
+<db>|md1|underxscore|TABLE|null|||||
+<db>|md1|unlogged_t|TABLE|null|||||
+== typesView
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|v_parent|VIEW|a view|||||
+== typesIndex
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|Mixed Case_pkey|INDEX|null|||||
+<db>|md1|alltypes_pkey|INDEX|null|||||
+<db>|md1|child_code_idx|INDEX|an index|||||
+<db>|md1|child_expr_idx|INDEX|null|||||
+<db>|md1|child_hash_idx|INDEX|null|||||
+<db>|md1|child_incl_idx|INDEX|null|||||
+<db>|md1|child_partial_uq|INDEX|null|||||
+<db>|md1|child_pkey|INDEX|null|||||
+<db>|md1|nokey_a_key|INDEX|null|||||
+<db>|md1|parent_code_region_key|INDEX|null|||||
+<db>|md1|parent_pkey|INDEX|null|||||
+<db>|md1|part_2025_pkey|INDEX|null|||||
+<db>|md1|part_2026_pkey|INDEX|null|||||
+== typesSequence
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|alltypes_bs_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_gd_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_id_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_s_seq|SEQUENCE|null|||||
+<db>|md1|alltypes_ss_seq|SEQUENCE|null|||||
+<db>|md1|seq1|SEQUENCE|null|||||
+== typesMaterializedView
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|mv_parent|MATERIALIZED VIEW|null|||||
+== typesPartitionedTable
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|part|PARTITIONED TABLE|null|||||
+== typesForeignTable
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|ft|FOREIGN TABLE|null|||||
+== typesType
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|pair|TYPE|null|||||
+== typesTableAndView
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|Mixed Case|TABLE|null|||||
+<db>|md1|alltypes|TABLE|null|||||
+<db>|md1|child|TABLE|null|||||
+<db>|md1|dropcol|TABLE|null|||||
+<db>|md1|inh_child|TABLE|null|||||
+<db>|md1|inh_parent|TABLE|null|||||
+<db>|md1|nokey|TABLE|null|||||
+<db>|md1|parent|TABLE|parent table|||||
+<db>|md1|part_2025|TABLE|null|||||
+<db>|md1|part_2026|TABLE|null|||||
+<db>|md1|under_score|TABLE|null|||||
+<db>|md1|underxscore|TABLE|null|||||
+<db>|md1|unlogged_t|TABLE|null|||||
+<db>|md1|v_parent|VIEW|a view|||||
+== typesEmpty
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+== typesUnknown
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+== typesLowerCase
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+== underEscaped
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|under_score|TABLE|null|||||
+== underWildcard
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|under_score|TABLE|null|||||
+<db>|md1|underxscore|TABLE|null|||||
+== schemaMd2
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|Md2|T2_pkey|INDEX|null|||||
+<db>|Md2|parent_pkey|INDEX|null|||||
+<db>|Md2|T2|TABLE|null|||||
+<db>|Md2|parent|TABLE|null|||||
+== temp
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|pg_temp_<n>|md_temp|TEMPORARY TABLE|null|||||
+== systemTable
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|pg_catalog|pg_class|SYSTEM TABLE|null|||||
+== systemIndex
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|pg_catalog|pg_class_oid_index|SYSTEM INDEX|null|||||
+== hideUnprivileged
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
+<db>|md1|parent|TABLE|parent table|||||
+<db>|md1|v_parent|VIEW|a view|||||
+== emptyCatalog
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|TABLE_TYPE:12|REMARKS:12|TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|SELF_REFERENCING_COL_NAME:12|REF_GENERATION:12
