@@ -1,0 +1,89 @@
+== md1
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:4
+<db>|md1|code|null|2001|null|12
+<db>|md1|dom_arr|null|2001|null|2003
+<db>|md1|posint|null|2001|null|4
+<db>|md1|Mixed Case|null|2002|null|null
+<db>|md1|alltypes|null|2002|null|null
+<db>|md1|child|null|2002|null|null
+<db>|md1|dropcol|null|2002|null|null
+<db>|md1|ft|null|2002|null|null
+<db>|md1|inh_child|null|2002|null|null
+<db>|md1|inh_parent|null|2002|null|null
+<db>|md1|mv_parent|null|2002|null|null
+<db>|md1|nokey|null|2002|null|null
+<db>|md1|pair|null|2002|a composite|null
+<db>|md1|parent|null|2002|null|null
+<db>|md1|part|null|2002|null|null
+<db>|md1|part_2025|null|2002|null|null
+<db>|md1|part_2026|null|2002|null|null
+<db>|md1|under_score|null|2002|null|null
+<db>|md1|underxscore|null|2002|null|null
+<db>|md1|unlogged_t|null|2002|null|null
+<db>|md1|v_parent|null|2002|null|null
+== struct
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:4
+<db>|md1|Mixed Case|null|2002|null|null
+<db>|md1|alltypes|null|2002|null|null
+<db>|md1|child|null|2002|null|null
+<db>|md1|dropcol|null|2002|null|null
+<db>|md1|ft|null|2002|null|null
+<db>|md1|inh_child|null|2002|null|null
+<db>|md1|inh_parent|null|2002|null|null
+<db>|md1|mv_parent|null|2002|null|null
+<db>|md1|nokey|null|2002|null|null
+<db>|md1|pair|null|2002|a composite|null
+<db>|md1|parent|null|2002|null|null
+<db>|md1|part|null|2002|null|null
+<db>|md1|part_2025|null|2002|null|null
+<db>|md1|part_2026|null|2002|null|null
+<db>|md1|under_score|null|2002|null|null
+<db>|md1|underxscore|null|2002|null|null
+<db>|md1|unlogged_t|null|2002|null|null
+<db>|md1|v_parent|null|2002|null|null
+== distinct
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:4
+<db>|md1|code|null|2001|null|12
+<db>|md1|dom_arr|null|2001|null|2003
+<db>|md1|posint|null|2001|null|4
+== noTypes
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:4
+== qualified
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:4
+<db>|md1|pair|null|2002|a composite|null
+== prefix
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:4
+<db>|md1|posint|null|2001|null|4
+<db>|md1|pair|null|2002|a composite|null
+<db>|md1|parent|null|2002|null|null
+<db>|md1|part|null|2002|null|null
+<db>|md1|part_2025|null|2002|null|null
+<db>|md1|part_2026|null|2002|null|null
+== clientInfo
+NAME:12|MAX_LEN:4|DEFAULT_VALUE:12|DESCRIPTION:12
+ApplicationName|63||*
+== hideUnprivileged
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:4
+<db>|md1|code|null|2001|null|12
+<db>|md1|dom_arr|null|2001|null|2003
+<db>|md1|posint|null|2001|null|4
+<db>|md1|Mixed Case|null|2002|null|null
+<db>|md1|alltypes|null|2002|null|null
+<db>|md1|child|null|2002|null|null
+<db>|md1|dropcol|null|2002|null|null
+<db>|md1|ft|null|2002|null|null
+<db>|md1|inh_child|null|2002|null|null
+<db>|md1|inh_parent|null|2002|null|null
+<db>|md1|mv_parent|null|2002|null|null
+<db>|md1|nokey|null|2002|null|null
+<db>|md1|pair|null|2002|a composite|null
+<db>|md1|parent|null|2002|null|null
+<db>|md1|part|null|2002|null|null
+<db>|md1|part_2025|null|2002|null|null
+<db>|md1|part_2026|null|2002|null|null
+<db>|md1|under_score|null|2002|null|null
+<db>|md1|underxscore|null|2002|null|null
+<db>|md1|unlogged_t|null|2002|null|null
+<db>|md1|v_parent|null|2002|null|null
+== emptyCatalog
+TYPE_CAT:12|TYPE_SCHEM:12|TYPE_NAME:12|CLASS_NAME:12|DATA_TYPE:4|REMARKS:12|BASE_TYPE:5
