@@ -1,0 +1,47 @@
+== all
+TABLE_SCHEM:12|TABLE_CATALOG:12
+Md2|<db>
+information_schema|<db>
+md1|<db>
+pg_catalog|<db>
+public|<db>
+== mdPattern
+TABLE_SCHEM:12|TABLE_CATALOG:12
+md1|<db>
+== mixedCasePattern
+TABLE_SCHEM:12|TABLE_CATALOG:12
+Md2|<db>
+== emptyPattern
+TABLE_SCHEM:12|TABLE_CATALOG:12
+== temp
+TABLE_SCHEM:12|TABLE_CATALOG:12
+pg_temp_<n>|<db>
+pg_toast_temp_<n>|<db>
+== tableTypes
+TABLE_TYPE:12
+FOREIGN TABLE
+INDEX
+MATERIALIZED VIEW
+PARTITIONED INDEX
+PARTITIONED TABLE
+SEQUENCE
+SYSTEM INDEX
+SYSTEM TABLE
+SYSTEM TOAST INDEX
+SYSTEM TOAST TABLE
+SYSTEM VIEW
+TABLE
+TEMPORARY INDEX
+TEMPORARY SEQUENCE
+TEMPORARY TABLE
+TEMPORARY VIEW
+TYPE
+VIEW
+== hideUnprivileged
+TABLE_SCHEM:12|TABLE_CATALOG:12
+information_schema|<db>
+md1|<db>
+pg_catalog|<db>
+public|<db>
+== emptyCatalog
+TABLE_CAT:12|TABLE_SCHEM:12
