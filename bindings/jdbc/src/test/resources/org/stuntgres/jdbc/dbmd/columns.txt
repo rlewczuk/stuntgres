@@ -1,0 +1,103 @@
+== alltypes
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|alltypes|id|-5|int8|19|null|0|10|0|null|null|null|null|null|1|NO|null|null|null|null|YES|NO
+<db>|md1|alltypes|s|4|serial|10|null|0|10|0|null|nextval('md1.alltypes_s_seq'::regclass)|null|null|null|2|NO|null|null|null|null|YES|NO
+<db>|md1|alltypes|bs|-5|bigserial|19|null|0|10|0|null|nextval('md1.alltypes_bs_seq'::regclass)|null|null|null|3|NO|null|null|null|null|YES|NO
+<db>|md1|alltypes|ss|5|smallserial|5|null|0|10|0|null|nextval('md1.alltypes_ss_seq'::regclass)|null|null|null|4|NO|null|null|null|null|YES|NO
+<db>|md1|alltypes|gd|4|int4|10|null|0|10|0|null|null|null|null|null|5|NO|null|null|null|null|YES|NO
+<db>|md1|alltypes|i2|5|int2|5|null|0|10|1|null|null|null|null|null|6|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|i4|4|int4|10|null|0|10|1|null|5|null|null|null|7|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|i8|-5|int8|19|null|0|10|1|null|null|null|null|null|8|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|n|2|numeric|12|null|3|10|1|null|null|null|null|null|9|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|nu|2|numeric|0|null|null|10|1|null|null|null|null|null|10|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|f4|7|float4|8|null|8|10|1|null|null|null|null|null|11|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|f8|8|float8|17|null|17|10|1|null|null|null|null|null|12|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|m|8|money|2147483647|null|0|10|1|null|null|null|null|null|13|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|b|-7|bool|1|null|0|10|1|null|true|null|null|null|14|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|c1|1|char|1|null|0|10|1|null|null|null|null|1|15|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|c|1|bpchar|3|null|0|10|1|null|null|null|null|3|16|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|vc|12|varchar|20|null|0|10|1|null|null|null|null|20|17|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|vcu|12|varchar|2147483647|null|0|10|1|null|null|null|null|2147483647|18|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|t|12|text|2147483647|null|0|10|1|null|null|null|null|2147483647|19|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|nm|12|name|2147483647|null|0|10|1|null|null|null|null|2147483647|20|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|by|-2|bytea|2147483647|null|0|10|1|null|null|null|null|2147483647|21|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|d|91|date|13|null|0|10|1|null|null|null|null|null|22|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|tm|92|time|12|null|3|10|1|null|null|null|null|null|23|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|tmtz|92|timetz|21|null|6|10|1|null|null|null|null|null|24|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|ts|93|timestamp|25|null|2|10|1|null|null|null|null|null|25|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|tstz|93|timestamptz|35|null|6|10|1|null|now()|null|null|null|26|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|iv|1111|interval|49|null|6|10|1|null|null|null|null|null|27|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|u|1111|uuid|2147483647|null|0|10|1|null|null|null|null|null|28|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|j|1111|json|2147483647|null|0|10|1|null|null|null|null|null|29|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|jb|1111|jsonb|2147483647|null|0|10|1|null|null|null|null|null|30|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|x|2009|xml|2147483647|null|0|10|1|null|null|null|null|null|31|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|bt|-7|bit|4|null|0|2|1|null|null|null|null|null|32|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|vb|1111|varbit|9|null|0|2|1|null|null|null|null|null|33|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|o|-5|oid|10|null|0|10|1|null|null|null|null|null|34|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|ia|2003|_int4|10|null|0|10|1|null|null|null|null|null|35|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|ta|2003|_text|2147483647|null|0|10|1|null|null|null|null|null|36|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|na|2003|_numeric|5|null|1|10|1|null|null|null|null|null|37|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|dm|2001|"md1"."posint"|10|null|0|10|1|null|null|null|null|null|38|YES|null|null|null|4|NO|NO
+<db>|md1|alltypes|dc|2001|"md1"."code"|12|null|0|10|0|null|null|null|null|null|39|NO|null|null|null|12|NO|NO
+<db>|md1|alltypes|e|12|"md1"."mood"|2147483647|null|0|10|1|null|null|null|null|2147483647|40|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|p|2002|"md1"."pair"|2147483647|null|0|10|1|null|null|null|null|null|41|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|gen|4|int4|10|null|0|10|1|null|(i4 * 2)|null|null|null|42|YES|null|null|null|null|NO|YES
+<db>|md1|alltypes|pt|1111|point|2147483647|null|0|10|1|null|null|null|null|null|43|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|inet_c|1111|inet|2147483647|null|0|10|1|null|null|null|null|null|44|YES|null|null|null|null|NO|NO
+<db>|md1|alltypes|r|1111|int4range|2147483647|null|0|10|1|null|null|null|null|null|45|YES|null|null|null|null|NO|NO
+== child
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|child|parent_id|4|int4|10|null|0|10|0|null|null|null|null|null|1|NO|null|null|null|null|NO|NO
+<db>|md1|child|seq|4|int4|10|null|0|10|0|null|null|null|null|null|2|NO|null|null|null|null|NO|NO
+<db>|md1|child|code|12|varchar|10|null|0|10|1|null|null|null|null|10|3|YES|null|null|null|null|NO|NO
+<db>|md1|child|region|1|bpchar|2|null|0|10|1|null|null|null|null|2|4|YES|null|null|null|null|NO|NO
+<db>|md1|child|self_parent|4|int4|10|null|0|10|1|null|null|null|null|null|5|YES|null|null|null|null|NO|NO
+<db>|md1|child|self_seq|4|int4|10|null|0|10|1|null|null|null|null|null|6|YES|null|null|null|null|NO|NO
+<db>|md1|child|amount|2|numeric|10|null|2|10|1|null|0|null|null|null|7|YES|null|null|null|null|NO|NO
+== patternEscapedUnderscore
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|Mixed Case|a_b|12|text|2147483647|null|0|10|1|null|null|null|null|2147483647|3|YES|null|null|null|null|NO|NO
+== patternUnderscore
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|Mixed Case|a_b|12|text|2147483647|null|0|10|1|null|null|null|null|2147483647|3|YES|null|null|null|null|NO|NO
+<db>|md1|Mixed Case|a%b|12|text|2147483647|null|0|10|1|null|null|null|null|2147483647|4|YES|null|null|null|null|NO|NO
+<db>|md1|Mixed Case|aXb|12|text|2147483647|null|0|10|1|null|null|null|null|2147483647|5|YES|null|null|null|null|NO|NO
+== patternEscapedPercent
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|Mixed Case|a%b|12|text|2147483647|null|0|10|1|null|null|null|null|2147483647|4|YES|null|null|null|null|NO|NO
+== relationView
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|v_parent|id|4|int4|10|null|0|10|1|null|null|null|null|null|1|YES|null|null|null|null|NO|NO
+<db>|md1|v_parent|code|12|varchar|10|null|0|10|1|null|null|null|null|10|2|YES|null|null|null|null|NO|NO
+== relationMatview
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|mv_parent|id|4|int4|10|null|0|10|1|null|null|null|null|null|1|YES|null|null|null|null|NO|NO
+<db>|md1|mv_parent|code|12|varchar|10|null|0|10|1|null|null|null|null|10|2|YES|null|null|null|null|NO|NO
+== relationPartitioned
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|part|k|4|int4|10|null|0|10|0|null|null|null|null|null|1|NO|null|null|null|null|NO|NO
+<db>|md1|part|d|91|date|13|null|0|10|0|null|null|null|null|null|2|NO|null|null|null|null|NO|NO
+<db>|md1|part|v|12|text|2147483647|null|0|10|1|null|null|null|null|2147483647|3|YES|null|null|null|null|NO|NO
+== relationForeign
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|md1|ft|a|4|int4|10|null|0|10|1|null|null|null|null|null|1|YES|null|null|null|null|NO|NO
+== relationComposite
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+== relationIndex
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+== twoSchemas
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|Md2|parent|id|4|int4|10|null|0|10|0|null|null|null|null|null|1|NO|null|null|null|null|NO|NO
+<db>|md1|parent|id|4|int4|10|null|0|10|0|null|null|null|null|null|1|NO|null|null|null|null|NO|NO
+<db>|md1|parent|code|12|varchar|10|null|0|10|0|null|null|null|null|10|2|NO|null|null|null|null|NO|NO
+<db>|md1|parent|region|1|bpchar|2|null|0|10|0|null|null|null|null|2|3|NO|null|null|null|null|NO|NO
+<db>|md1|parent|note|12|text|2147483647|null|0|10|1|a note|null|null|null|2147483647|4|YES|null|null|null|null|NO|NO
+== emptyCatalog
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+== parent
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|COLUMN_NAME:12|DATA_TYPE:5|TYPE_NAME:12|COLUMN_SIZE:4|BUFFER_LENGTH:12|DECIMAL_DIGITS:4|NUM_PREC_RADIX:4|NULLABLE:4|REMARKS:12|COLUMN_DEF:12|SQL_DATA_TYPE:4|SQL_DATETIME_SUB:4|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SCOPE_CATALOG:12|SCOPE_SCHEMA:12|SCOPE_TABLE:12|SOURCE_DATA_TYPE:5|IS_AUTOINCREMENT:12|IS_GENERATEDCOLUMN:12
+<db>|Md2|parent|id|4|int4|10|null|0|10|0|null|null|null|null|null|1|NO|null|null|null|null|NO|NO
+<db>|md1|parent|id|4|int4|10|null|0|10|0|null|null|null|null|null|1|NO|null|null|null|null|NO|NO
+<db>|md1|parent|code|12|varchar|10|null|0|10|0|null|null|null|null|10|2|NO|null|null|null|null|NO|NO
+<db>|md1|parent|region|1|bpchar|2|null|0|10|0|null|null|null|null|2|3|NO|null|null|null|null|NO|NO
+<db>|md1|parent|note|12|text|2147483647|null|0|10|1|a note|null|null|null|2147483647|4|YES|null|null|null|null|NO|NO
