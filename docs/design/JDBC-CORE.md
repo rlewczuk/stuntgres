@@ -1218,20 +1218,32 @@ therefore needs no special handling.
 
 ### 6.2 `setAutoCommit`, `commit`, `rollback`
 
+Check that the connection is open before applying the mode and transaction-status
+guards.
+
 | Method | Behavior |
 |---|---|
 | `getAutoCommit()` | the flag. |
-| `setAutoCommit(boolean on)` | No change of value: nothing. Else, when the old value is false and the status is not `IDLE`: `COMMIT` first. With `readOnlyMode` `always` and a read-only connection the session characteristics of 6.3 are sent again for the new mode. |
+| `setAutoCommit(boolean on)` | No change of value: nothing. When changing to true and the status is not `IDLE`, `execOwn("COMMIT")` and the session check below both precede updating the flag or sending the §6.3 session characteristics. With `readOnlyMode` `always` and a read-only connection the session characteristics of 6.3 are sent again for the new mode. |
 | `commit()` | Autocommit on: `25P01`. Status not `IDLE`: `execOwn("COMMIT")`; propagate backend errors. |
 | `rollback()` | Autocommit on: `25P01`. Status not `IDLE`: `execOwn("ROLLBACK")`. |
+
+Immediately after each of these transaction-ending `execOwn` calls succeeds, call
+`checkSession()` (§5.2) under the same connection lock, before returning or letting
+another parser consumer read the cached setting (§7.2). This includes a successful
+backend `ROLLBACK` completion of `commit()`. If the command raises an error, propagate
+it unchanged without running the check. If the check raises an error, propagate it
+normally; the server has already ended the transaction. Do not run this check on
+idle or unchanged branches that did not execute a transaction-ending command. This
+check belongs to these callers, not to `execOwn`; the §6.1 statement cleanup is unchanged.
 
 After a failed statement inside a transaction, the server answers ordinary statements
 with `25P02` while the transaction remains failed; the driver adds nothing
 **(probe A4)**. If `commit()` exits that failed transaction with a successful backend
 `ROLLBACK` completion, the server discards the transaction's writes and returns to
-`IDLE`. Like pgjdbc, `commit()` returns normally without an exception or warning for
-that tag. Autocommit remains off, and the same connection can start and commit a new
-transaction.
+`IDLE`. Like pgjdbc, the driver adds no warning or exception for that tag. If the
+session check succeeds, `commit()` returns normally. Autocommit remains off, and
+the same connection can start and commit a new transaction.
 
 ### 6.3 Isolation level and read-only
 
