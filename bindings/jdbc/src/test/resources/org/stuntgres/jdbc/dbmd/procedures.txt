@@ -1,0 +1,15 @@
+== md1
+PROCEDURE_CAT:12|PROCEDURE_SCHEM:12|PROCEDURE_NAME:12|?column?:12|?column?:12|?column?:12|REMARKS:12|PROCEDURE_TYPE:4|SPECIFIC_NAME:12
+<db>|md1|p_inout|null|null|null|null|2|p_inout_<oid>
+<db>|md1|p_simple|null|null|null|a procedure|2|p_simple_<oid>
+== patternsEscaped
+PROCEDURE_CAT:12|PROCEDURE_SCHEM:12|PROCEDURE_NAME:12|?column?:12|?column?:12|?column?:12|REMARKS:12|PROCEDURE_TYPE:4|SPECIFIC_NAME:12
+<db>|md1|p_simple|null|null|null|a procedure|2|p_simple_<oid>
+== patternsFunctions
+PROCEDURE_CAT:12|PROCEDURE_SCHEM:12|PROCEDURE_NAME:12|?column?:12|?column?:12|?column?:12|REMARKS:12|PROCEDURE_TYPE:4|SPECIFIC_NAME:12
+== hideUnprivileged
+PROCEDURE_CAT:12|PROCEDURE_SCHEM:12|PROCEDURE_NAME:12|?column?:12|?column?:12|?column?:12|REMARKS:12|PROCEDURE_TYPE:4|SPECIFIC_NAME:12
+<db>|md1|p_inout|null|null|null|null|2|p_inout_<oid>
+<db>|md1|p_simple|null|null|null|a procedure|2|p_simple_<oid>
+== emptyCatalog
+PROCEDURE_CAT:12|PROCEDURE_SCHEM:12|PROCEDURE_NAME:12|:12|:12|:12|REMARKS:12|PROCEDURE_TYPE:12|SPECIFIC_NAME:12
