@@ -1,0 +1,39 @@
+== md1
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|REMARKS:12|FUNCTION_TYPE:4|SPECIFIC_NAME:12
+<db>|md1|f_out|null|1|f_out_<oid>
+<db>|md1|f_pair|null|1|f_pair_<oid>
+<db>|md1|f_plpgsql|null|1|f_plpgsql_<oid>
+<db>|md1|f_scalar|a function|1|f_scalar_<oid>
+<db>|md1|f_setof|null|2|f_setof_<oid>
+<db>|md1|f_table|null|2|f_table_<oid>
+<db>|md1|f_variadic|null|1|f_variadic_<oid>
+<db>|md1|f_void|null|1|f_void_<oid>
+<db>|md1|rng|null|1|rng_<oid>
+<db>|md1|rng|null|1|rng_<oid>
+<db>|md1|rng_multirange|null|1|rng_multirange_<oid>
+<db>|md1|rng_multirange|null|1|rng_multirange_<oid>
+<db>|md1|rng_multirange|null|1|rng_multirange_<oid>
+== quoted
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|REMARKS:12|FUNCTION_TYPE:4|SPECIFIC_NAME:12
+<db>|Md2|F Mixed|null|1|F Mixed_<oid>
+== patterns
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|REMARKS:12|FUNCTION_TYPE:4|SPECIFIC_NAME:12
+<db>|md1|f_scalar|a function|1|f_scalar_<oid>
+<db>|md1|f_setof|null|2|f_setof_<oid>
+== emptyPattern
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|REMARKS:12|FUNCTION_TYPE:4|SPECIFIC_NAME:12
+== hideUnprivileged
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|REMARKS:12|FUNCTION_TYPE:4|SPECIFIC_NAME:12
+<db>|md1|f_out|null|1|f_out_<oid>
+<db>|md1|f_pair|null|1|f_pair_<oid>
+<db>|md1|f_plpgsql|null|1|f_plpgsql_<oid>
+<db>|md1|f_scalar|a function|1|f_scalar_<oid>
+<db>|md1|f_setof|null|2|f_setof_<oid>
+<db>|md1|f_table|null|2|f_table_<oid>
+<db>|md1|f_variadic|null|1|f_variadic_<oid>
+<db>|md1|f_void|null|1|f_void_<oid>
+<db>|md1|rng|null|1|rng_<oid>
+<db>|md1|rng|null|1|rng_<oid>
+<db>|md1|rng_multirange|null|1|rng_multirange_<oid>
+<db>|md1|rng_multirange|null|1|rng_multirange_<oid>
+<db>|md1|rng_multirange|null|1|rng_multirange_<oid>
