@@ -161,15 +161,18 @@ public final class TypeTable {
     /**
      * Returns the OID of the array type for an element type name. Besides the names of the
      * table, the SQL spellings such as {@code integer} and {@code double precision} are
-     * accepted in any case.
+     * accepted in any case. A null name has no array type.
      *
      * @param elementName the element type name
      * @param lookup the access to the server's types
-     * @return the OID of the array type, or 0 when there is none
+     * @return the OID of the array type, or 0 when there is none, including a null name
      * @throws SQLException when the lookup fails
      */
     public static int arrayOidByElementName(String elementName, TypeLookup lookup)
             throws SQLException {
+        if (elementName == null) {
+            return 0;
+        }
         PgType type = BY_NAME.get(elementName);
         if (type == null) {
             String lower = elementName.toLowerCase(Locale.ROOT);
