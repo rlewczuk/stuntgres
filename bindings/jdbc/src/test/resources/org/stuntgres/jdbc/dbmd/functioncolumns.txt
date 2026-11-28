@@ -1,0 +1,56 @@
+== md1
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|COLUMN_NAME:12|COLUMN_TYPE:5|DATA_TYPE:5|TYPE_NAME:12|PRECISION:5|LENGTH:4|SCALE:5|RADIX:5|NULLABLE:5|REMARKS:12|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SPECIFIC_NAME:12
+<db>|md1|agg_sum|returnValue|4|4|int4|null|null|null|null|2|null|null|0||agg_sum_<oid>
+<db>|md1|agg_sum|$1|1|4|int4|null|null|null|null|2|null|null|1||agg_sum_<oid>
+<db>|md1|f_out|a|1|4|int4|null|null|null|null|2|null|null|1||f_out_<oid>
+<db>|md1|f_out|b|3|12|text|null|null|null|null|2|null|null|2||f_out_<oid>
+<db>|md1|f_out|c|2|2|numeric|null|null|null|null|2|null|null|3||f_out_<oid>
+<db>|md1|f_pair|$1|1|4|int4|null|null|null|null|2|null|null|1||f_pair_<oid>
+<db>|md1|f_pair|a|5|4|int4|null|null|null|null|2|null|null|0||f_pair_<oid>
+<db>|md1|f_pair|b|5|12|text|null|null|null|null|2|null|null|0||f_pair_<oid>
+<db>|md1|f_pair|c|5|2|numeric|null|null|null|null|2|null|null|0||f_pair_<oid>
+<db>|md1|f_plpgsql|returnValue|4|4|int4|null|null|null|null|2|null|null|0||f_plpgsql_<oid>
+<db>|md1|f_plpgsql|a|1|4|int4|null|null|null|null|2|null|null|1||f_plpgsql_<oid>
+<db>|md1|f_scalar|returnValue|4|4|int4|null|null|null|null|2|null|null|0||f_scalar_<oid>
+<db>|md1|f_scalar|a|1|4|int4|null|null|null|null|2|null|null|1||f_scalar_<oid>
+<db>|md1|f_scalar|b|1|12|text|null|null|null|null|2|null|null|2||f_scalar_<oid>
+<db>|md1|f_setof|n|1|4|int4|null|null|null|null|2|null|null|1||f_setof_<oid>
+<db>|md1|f_setof|id|5|4|int4|null|null|null|null|2|null|null|0||f_setof_<oid>
+<db>|md1|f_setof|code|5|12|varchar|null|null|null|null|2|null|null|0||f_setof_<oid>
+<db>|md1|f_setof|region|5|1|bpchar|null|null|null|null|2|null|null|0||f_setof_<oid>
+<db>|md1|f_setof|note|5|12|text|null|null|null|null|2|null|null|0||f_setof_<oid>
+<db>|md1|f_table|n|1|4|int4|null|null|null|null|2|null|null|1||f_table_<oid>
+<db>|md1|f_table|x|4|4|int4|null|null|null|null|2|null|null|2||f_table_<oid>
+<db>|md1|f_table|y|4|12|text|null|null|null|null|2|null|null|3||f_table_<oid>
+<db>|md1|f_variadic|returnValue|4|4|int4|null|null|null|null|2|null|null|0||f_variadic_<oid>
+<db>|md1|f_variadic|xs|1|2003|_int4|null|null|null|null|2|null|null|1||f_variadic_<oid>
+<db>|md1|f_void|returnValue|4|1111|void|null|null|null|null|2|null|null|0||f_void_<oid>
+<db>|md1|p_inout|a|1|4|int4|null|null|null|null|2|null|null|1||p_inout_<oid>
+<db>|md1|p_inout|b|2|12|text|null|null|null|null|2|null|null|2||p_inout_<oid>
+<db>|md1|p_inout|c|3|4|int4|null|null|null|null|2|null|null|3||p_inout_<oid>
+<db>|md1|p_simple|returnValue|4|1111|void|null|null|null|null|2|null|null|0||p_simple_<oid>
+<db>|md1|p_simple|a|1|4|int4|null|null|null|null|2|null|null|1||p_simple_<oid>
+<db>|md1|p_simple|b|1|12|text|null|null|null|null|2|null|null|2||p_simple_<oid>
+<db>|md1|rng|$1|1|4|int4|null|null|null|null|2|null|null|1||rng_<oid>
+<db>|md1|rng|$2|1|4|int4|null|null|null|null|2|null|null|2||rng_<oid>
+<db>|md1|rng|$1|1|4|int4|null|null|null|null|2|null|null|1||rng_<oid>
+<db>|md1|rng|$2|1|4|int4|null|null|null|null|2|null|null|2||rng_<oid>
+<db>|md1|rng|$3|1|12|text|null|null|null|null|2|null|null|3||rng_<oid>
+<db>|md1|rng_multirange|$1|1|1111|"md1"."rng"|null|null|null|null|2|null|null|1||rng_multirange_<oid>
+<db>|md1|rng_multirange|$1|1|2003|"md1"."_rng"|null|null|null|null|2|null|null|1||rng_multirange_<oid>
+== oneRoutine
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|COLUMN_NAME:12|COLUMN_TYPE:5|DATA_TYPE:5|TYPE_NAME:12|PRECISION:5|LENGTH:4|SCALE:5|RADIX:5|NULLABLE:5|REMARKS:12|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SPECIFIC_NAME:12
+<db>|md1|f_out|a|1|4|int4|null|null|null|null|2|null|null|1||f_out_<oid>
+<db>|md1|f_out|b|3|12|text|null|null|null|null|2|null|null|2||f_out_<oid>
+<db>|md1|f_out|c|2|2|numeric|null|null|null|null|2|null|null|3||f_out_<oid>
+== columnPattern
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|COLUMN_NAME:12|COLUMN_TYPE:5|DATA_TYPE:5|TYPE_NAME:12|PRECISION:5|LENGTH:4|SCALE:5|RADIX:5|NULLABLE:5|REMARKS:12|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SPECIFIC_NAME:12
+<db>|md1|f_scalar|returnValue|4|4|int4|null|null|null|null|2|null|null|0||f_scalar_<oid>
+<db>|md1|f_scalar|a|1|4|int4|null|null|null|null|2|null|null|1||f_scalar_<oid>
+<db>|md1|f_scalar|b|1|12|text|null|null|null|null|2|null|null|2||f_scalar_<oid>
+== quotedNames
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|COLUMN_NAME:12|COLUMN_TYPE:5|DATA_TYPE:5|TYPE_NAME:12|PRECISION:5|LENGTH:4|SCALE:5|RADIX:5|NULLABLE:5|REMARKS:12|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SPECIFIC_NAME:12
+<db>|Md2|F Mixed|returnValue|4|4|int4|null|null|null|null|2|null|null|0||F Mixed_<oid>
+<db>|Md2|F Mixed|Arg One|1|4|int4|null|null|null|null|2|null|null|1||F Mixed_<oid>
+== emptyCatalog
+FUNCTION_CAT:12|FUNCTION_SCHEM:12|FUNCTION_NAME:12|COLUMN_NAME:12|COLUMN_TYPE:5|DATA_TYPE:5|TYPE_NAME:12|PRECISION:5|LENGTH:4|SCALE:5|RADIX:5|NULLABLE:5|REMARKS:12|CHAR_OCTET_LENGTH:4|ORDINAL_POSITION:4|IS_NULLABLE:12|SPECIFIC_NAME:12
