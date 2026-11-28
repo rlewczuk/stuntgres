@@ -1,0 +1,8 @@
+#id	jvm	session	getArray	elementMessage
+text-001	*	*	Array:!PSQLException|02000|No results were returned by the query.:!PSQLException|02000|No results were returned by the query.:!java.lang.ArrayIndexOutOfBoundsException|-|Index 0 out of bounds for length 0:toString=	exact
+varchar-002	*	*	Array:!PSQLException|02000|No results were returned by the query.:!PSQLException|02000|No results were returned by the query.:!java.lang.ArrayIndexOutOfBoundsException|-:toString=	ignore
+char-005	*	*	Array:!PSQLException|02000|No results were returned by the query.:!PSQLException|02000|No results were returned by the query.:!java.lang.ArrayIndexOutOfBoundsException|-:toString=	ignore
+json-003	*	*	Array:!PSQLException|02000|No results were returned by the query.:!PSQLException|02000|No results were returned by the query.:!java.lang.ArrayIndexOutOfBoundsException|-|Index 6 out of bounds for length 6:toString=[1, 2]	exact
+jsonb-003	*	*	Array:!PSQLException|02000|No results were returned by the query.:!PSQLException|02000|No results were returned by the query.:!java.lang.ArrayIndexOutOfBoundsException|-|Index 6 out of bounds for length 6:toString=[1, 2]	exact
+jsonb-007	*	*	Array:!PSQLException|02000|No results were returned by the query.:!PSQLException|02000|No results were returned by the query.:!java.lang.ArrayIndexOutOfBoundsException|-|Index 2 out of bounds for length 2:toString=[]	exact
+varbit-001	*	*	Array:!PSQLException|02000|No results were returned by the query.:!PSQLException|02000|No results were returned by the query.:!java.lang.ArrayIndexOutOfBoundsException|-|Index 0 out of bounds for length 0:toString=	exact

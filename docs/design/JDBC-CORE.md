@@ -2055,11 +2055,12 @@ abstract class ConnArrays extends ConnValid
 TYPES 12 hands five groups of database tests to this design. They are the first place
 where the conversion layer meets a server, in oracle and in server mode (TYPES ran
 neither). Each is a part of family `JDBC-TYPE-9x`; all run in reference, oracle and
-server mode and compare class and SQLState of errors, never messages.
+server mode and compare class and SQLState of top-level call errors, never their
+messages. Diagnostics from accessors on a returned Array are part of its value.
 
 | Part | TYPES group | What it runs |
 |---|---|---|
-| TYPE-90 | support | `jdbc/RoundTrip.java` (test tree): creates the user-defined types of the recording (`CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy')`, domain `posint`, composite `pair`, schema `s2` with enum `color`, extension `hstore`; the exact definitions are those the rows of `values.tsv` and `types-user.tsv` need), sets the session zone, and offers `check(resource, getters)`: for every row of a getter table that holds for the JVM zone of the run, `SELECT <sql of the value>` and each getter of the map applied to the real `ResultSet`, compared through `Repr` and `Matrix.expected` (TYPES 7.1). |
+| TYPE-90 | support | `org.stuntgres.core.RoundTrip` (test tree): creates the user-defined types of the recording (`CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy')`, domain `posint`, composite `pair`, schema `s2` with enum `color`, extension `hstore`; the exact definitions are those the rows of `values.tsv` and `types-user.tsv` need), sets the session zone, and offers `check(resource, getters)`: for every row of a getter table that holds for the JVM zone of the run, `SELECT <sql of the value>` and each getter of the map applied to the real `ResultSet`, using the [exact getter comparison](#121-exact-getter-comparison) below. |
 | TYPE-91 | R1 | `get-string.tsv`, `get-bytes.tsv`, `get-integer.tsv`, `get-decimal.tsv` |
 | TYPE-92 | R1 | `get-datetime.tsv`, `get-javatime.tsv` |
 | TYPE-93 | R1 | `get-object.tsv`, and the getters of `get-other.tsv` this design implements (`getArray`, `getObject(Array)`) |
@@ -2070,6 +2071,184 @@ server mode and compare class and SQLState of errors, never messages.
 A difference between oracle and server mode in one of these tests is an engine gap: rule
 R8 of the part applies (stop and report the smallest statement); this design adds no
 workaround and no `JDBC-ENGINE` part in advance.
+
+### 12.1 Exact getter comparison
+
+- **Actual outcome.** Call the supplied ordinary JDBC getter once on the
+  positioned `ResultSet`. If it throws, use `Repr.error`: the actual
+  `!<simple class>|<SQLState>` (`-` for unchecked exceptions), without wrapping,
+  messages or a null suffix. On return, read its actual `wasNull()` before
+  representing the value. Append ` wasNull=<actual boolean>` if the recorded
+  input for the session is SQL NULL or the flag is true. Do not infer SQL NULL
+  from the Java return value or the expected suffix. Java null, a wrapper with
+  a null payload, and an incorrect flag are distinct. Harness or representation
+  failures are not getter exceptions.
+- **Returned values.** Keep `Repr.of` for ordinary values. For a returned
+  `java.sql.Array`, observe `getBaseTypeName()`, `getBaseType()` and `getArray()`
+  independently in that order, even after an access fails. Keep separate
+  structured results for the three accesses: each successful value or the
+  actual exception class, SQLState (including absence) and message of that
+  failure. Keep the actual `toString()` and the getter's `wasNull()` separately.
+  Neither capture nor classification of these observations depends on the
+  expected cell, its metadata, a row ID, SQL or array text. For released
+  expectations, represent the result as
+  `Array:<name>:<decimal JDBC code>:<elements>:toString=<escaped actual text>`.
+  Keep the existing Java array recursion (actual component simple name at
+  each level, elements in order, Java `null`, and `byte[]` in hex). Use
+  `TestData.escape` for the actual `toString()` and text payloads, not on the
+  assembled cell. Do not substitute SQL text, infer fields from the expected
+  cell, or use alternate Array accessors or deferred getters.
+- **Nested Array failures for released expectations.** A failed access occupies
+  only its own field; retain every other field and the observed text. Compact to
+  `Array:!PSQLException|02000:toString=<escaped actual text>` only when all three
+  accesses independently throw the genuine corresponding pgjdbc or Stuntgres
+  `PSQLException` class with state `02000`. Match the concrete class, not a
+  subtype or a matching class-name string. Otherwise keep all three positions,
+  using simple class and SQLState for checked access failures, without messages.
+  When the returned Array's no-argument `getArray()` itself throws exactly
+  `java.lang.ArrayIndexOutOfBoundsException`, put its observed qualified class,
+  `-` state marker and escaped actual message in the failed element field
+  (`!<qualified class>|-|<message>`), retaining successful fields and the actual
+  array text. Select this spelling only by the failing accessor and exact
+  exception class, never by row ID, SQL, expected cell, array payload or a
+  top-level getter error. The recorded `lseg-001` and `lseg-002` rows are
+  witnesses only. Top-level getter errors remain class/state only; this
+  spelling does not apply to other unchecked failures.
+- **PGobject family.** Record `<runtime class>:<type>:<escaped value>` from the
+  actual object, including within arrays. Use public `getType()` and `getValue()`
+  (`\N` for a null payload), not `toString()` or a type-to-class lookup. Recognize
+  the Stuntgres family by type identity and the Reference family by the loaded
+  pgjdbc `PGobject` in the returned class's hierarchy, without duck typing,
+  pgjdbc imports, a new dependency, or a fallback if an accessor fails. Mirror
+  only the recorder's pgjdbc class names in the class field:
+  `org.postgresql.util.{PGobject,PGInterval,PGmoney}` and
+  `org.postgresql.geometric.{PGbox,PGcircle,PGline,PGlseg,PGpath,PGpoint,PGpolygon}`
+  take the corresponding `org.stuntgres` names. Do not rewrite custom classes,
+  exception classes, types or payloads, or change the supported driver classes.
+- **Expected cell.** `Mode.current()` selects only the expectation, never the
+  actual observation. Stuntgres modes (Oracle, Server, Native) always use
+  `Matrix.expected(cell)` (TYPES 7.1) of the unchanged released TSV, and never
+  consult the supplemental table. That mapping projects only the three exact
+  top-level errors below, not checked errors or nested fields. Reference uses
+  the unchanged released cell as loaded by `TestData.rows`, except for the
+  seven cells specified below. For released cells, compare the whole cell for
+  equality; never project actual outcomes or accept either representation.
+  Keep every applicable row, JVM and session zone, header alias, and SQL NULL
+  input in the existing traversal. This does not select Native or Unit for
+  TYPE-90 database tests. Report up to 50 complete mismatch lines in the existing
+  `resource: row (zone) getter: expected … but was …` format. R8 continues to
+  apply to downstream runtime results, including TYPE-93's full getter
+  traversal: for an incorrect required Reference outcome, binding difference
+  or out-of-scope engine/libspq gap, report the smallest statement and ordinary
+  getter with exact expected and actual outcomes and source or command evidence.
+  No skip, fixture rewrite, workaround or product change to satisfy the comparison.
+
+**Seven supplemental Reference expectations.** Read `get-other-reference.tsv`
+with `TestData.header` and `TestData.rows`. It defines expectations only, not
+rows, queries, getters or zones to execute. Apply a replacement only for
+`Mode.current() == Mode.REFERENCE`, the exact resource `get-other.tsv`, the
+exact `getArray` column, and an exact match of the released row's literal
+`(id, jvm, session)` tuple. Both zone columns are `*` because those are the
+released row fields, not a wildcard match against a runtime zone or another
+table row. Every other Reference cell, including adjacent `getObject(Array)`,
+keeps its released expectation.
+
+Each replacement requires a returned Array and compares its three independent
+access results, without compaction. The base-name and base-code fields each
+require their own failure of the exact loaded pgjdbc
+`org.postgresql.util.PSQLException` class, exact SQLState and exact message.
+The simple spelling `!PSQLException|<state>|<message>` in this table denotes
+that concrete class only. The element field requires exactly
+`java.lang.ArrayIndexOutOfBoundsException` and no SQLState (`-`).
+`elementMessage=exact` also compares that failure's exact message;
+`elementMessage=ignore` (only `varchar-002` and `char-005`) omits the message
+and its delimiter from that expected field, not the element failure, class or
+state. It excludes only that message from equality; it does not supply a
+wildcard value or accept either of two literals. Compare the observed array
+text and the unchanged `wasNull` suffix contract exactly.
+
+Compare against the structured actual access results, not by rewriting or
+splitting a rendered actual cell. Use `TestData.escape` for text payloads as
+above; do not normalize messages, trim fragments or use regex substitutions.
+On a mismatch, report the full actual outcome: for an Array show all three
+access results separately, with observed concrete classes, states and messages
+for failures (including the element message even for `ignore`), the array
+text and the actual null suffix when applicable. A different return kind or a
+top-level getter failure remains a mismatch using its existing representation.
+
+The supplement is derived solely from pinned pgjdbc 42.7.13 / PostgreSQL 18.6
+(UTF8/C) archives under `.cswd/tmp/JDBC-DESIGN-TYPES/`. In
+`ref/out/getters-{UTC,Europe_Warsaw,jdk21-UTC,jdk21-Europe_Warsaw}.tsv`, each
+line triplet below follows UTC, America/New_York, Asia/Kolkata session order.
+All 84 observations (12 settings for each row) retain the two base access
+diagnostics separately; the recorder's `ref/src/Repr.java` mirrors the
+pgjdbc class name in the raw text. The first nested substitution in
+`mk_tsv.py:68` consumed the three access fields together, losing the distinct
+element failure when deriving the released cell. The supplemental table
+restores that distinction without changing either the archives or the released
+table. Each of the two `ignore` rows has ten detailed element messages and
+two encoded `null` messages; a single archived pass per JDK/JVM-zone pair
+does not establish a reproducible message rule by JDK or zone. The other
+five rows have stable exact messages in all twelve settings.
+
+| Released `get-other.tsv` row | Raw lines in each archive |
+|---|---|
+| 127 `text-001` | 11208, 71729, 132250 |
+| 230 `varchar-002` | 20375, 80896, 141417 |
+| 256 `char-005` | 22689, 83210, 143731 |
+| 447 `json-003` | 35416, 95937, 156458 |
+| 454 `jsonb-003` | 36039, 96560, 157081 |
+| 458 `jsonb-007` | 36395, 96916, 157437 |
+| 466 `varbit-001` | 37107, 97628, 158149 |
+
+**Pinned witnesses.** These are released cell spellings from the pgjdbc 42.7.13
+recording on PostgreSQL 18.6 (UTF8/C). For the three thrown getters, the cell on
+the left of `->` is raw Reference and the cell on the right is the existing
+Stuntgres expectation; the arrow is not part of either cell.
+
+```text
+array-001       getArray(1)                        Array:int4:4:Integer[]:toString={}
+array-003       getArray(1)                        Array:int4:4:Integer[Integer:1,null,Integer:3]:toString={1,NULL,3}
+array-004       getArray(1)                        Array:int4:4:Integer[][Integer[Integer:1,Integer:2],Integer[Integer:3,Integer:4]]:toString={{1,2},{3,4}}
+bool-001        getArray(1)                        Array:!PSQLException|02000:toString=t
+array-037       getArray(1)                        Array:numeric:2:!PSQLException|22003:toString={1.50,NaN,NULL}
+array-null-001  getArray(1)                        null wasNull=true
+json-001        getObject(1)                       org.stuntgres.util.PGobject:json:{"a":1}
+point-001       getObject(1)                       org.stuntgres.geometric.PGpoint:point:(1.0,2.0)
+json-null-001   getObject(1, PGobject.class)        org.stuntgres.util.PGobject:json:\N wasNull=true
+bool-001        getObject(1, UUID.class)           !ClassCastException|- -> !PSQLException|22023
+bool-001        getDate(1)                         !ArrayIndexOutOfBoundsException|- -> !PSQLException|22007
+timetz-004      getObject(1, OffsetDateTime.class)  !DateTimeException|- -> !PSQLException|22007
+```
+
+The following `getArray(1)` cells establish only the legacy nested field
+spelling, not a new Stuntgres outcome or a smoke requirement:
+
+```text
+lseg-001  Array:point:1111:!java.lang.ArrayIndexOutOfBoundsException|-|Index 13 out of bounds for length 13:toString=[(1,2),(3,4)]
+lseg-002  Array:point:1111:!java.lang.ArrayIndexOutOfBoundsException|-|Index 13 out of bounds for length 13:toString=[(0,0),(0,0)]
+```
+
+**TYPE-90 smoke.** The existing support owner implements this comparison only in
+`RoundTrip.java` and `RoundTripSmokeTest.java` under the test package
+`org.stuntgres.core`. Keep `check(Connection, String, Map<String, RowGetter>)`,
+`createUserTypes(Connection)` and `RowGetter.get(ResultSet)` unchanged. Keep the
+string-column, two-connection user-type setup and deliberate mismatch cases; the
+last asserts 50 complete lines starting with
+`get-string.tsv: bool-001 (UTC) getString: expected String:t but was String:wrong`.
+Use the same single-cell comparison as `check` on focused real UTC rows: the
+array successes (also a typed `getObject(1, java.sql.Array.class)` with the same
+cell), the compact and numeric partial failures, the null array, untyped JSON
+and point, and the three mode-specific errors. Use ordinary getter lambdas and
+fixed raw archive cells. In Reference, a deliberately wrong checked UUID
+expectation reports `expected !PSQLException|22023 but was !ClassCastException|-`.
+This smoke neither filters `check` nor replaces any existing acceptance gate.
+The supplement adds no TYPE-90 runtime smoke for its seven rows, no fault
+replay and no new JDBC execution for this design repair. Downstream traversal
+and R8 checks remain unchanged. Keep the existing strict compilation and R5
+and §13.2 gates: post-commit Unit, whole Unit on JDK 17 and 21, whole
+Reference/Oracle/Server on JDK 17, Go build and full scoped quickcheck. No new
+mode, stage or acceptance gate is introduced.
 
 ## 13. Steps
 
