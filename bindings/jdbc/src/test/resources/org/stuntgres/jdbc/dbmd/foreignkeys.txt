@@ -1,0 +1,42 @@
+== importedChild
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+<db>|md1|child|parent_id|<db>|md1|child|self_parent|1|3|0|child_self_fk|child_pkey|6
+<db>|md1|child|seq|<db>|md1|child|self_seq|2|3|0|child_self_fk|child_pkey|6
+<db>|md1|parent|code|<db>|md1|child|code|1|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|region|<db>|md1|child|region|2|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|id|<db>|md1|child|parent_id|1|0|2|child_parent_id_fkey|parent_pkey|7
+== importedOtherSchema
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+<db>|md1|parent|id|<db>|Md2|T2|parent_id|1|3|3|T2_parent_id_fkey|parent_pkey|7
+== exportedParent
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+<db>|md1|parent|id|<db>|Md2|T2|parent_id|1|3|3|T2_parent_id_fkey|parent_pkey|7
+<db>|md1|parent|code|<db>|md1|child|code|1|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|region|<db>|md1|child|region|2|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|id|<db>|md1|child|parent_id|1|0|2|child_parent_id_fkey|parent_pkey|7
+== exportedSelf
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+<db>|md1|child|parent_id|<db>|md1|child|self_parent|1|3|0|child_self_fk|child_pkey|6
+<db>|md1|child|seq|<db>|md1|child|self_seq|2|3|0|child_self_fk|child_pkey|6
+== cross
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+<db>|md1|parent|code|<db>|md1|child|code|1|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|region|<db>|md1|child|region|2|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|id|<db>|md1|child|parent_id|1|0|2|child_parent_id_fkey|parent_pkey|7
+== crossT2
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+<db>|md1|parent|id|<db>|Md2|T2|parent_id|1|3|3|T2_parent_id_fkey|parent_pkey|7
+== crossNoKey
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+== exportedNoTable
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+<db>|md1|child|parent_id|<db>|md1|child|self_parent|1|3|0|child_self_fk|child_pkey|6
+<db>|md1|child|seq|<db>|md1|child|self_seq|2|3|0|child_self_fk|child_pkey|6
+<db>|md1|parent|id|<db>|Md2|T2|parent_id|1|3|3|T2_parent_id_fkey|parent_pkey|7
+<db>|md1|parent|code|<db>|md1|child|code|1|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|region|<db>|md1|child|region|2|1|4|child_code_fk|parent_code_region_key|5
+<db>|md1|parent|id|<db>|md1|child|parent_id|1|0|2|child_parent_id_fkey|parent_pkey|7
+== exactOrPattern
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:4|UPDATE_RULE:4|DELETE_RULE:4|FK_NAME:12|PK_NAME:12|DEFERRABILITY:4
+== emptyColumns
+PKTABLE_CAT:12|PKTABLE_SCHEM:12|PKTABLE_NAME:12|PKCOLUMN_NAME:12|FKTABLE_CAT:12|FKTABLE_SCHEM:12|FKTABLE_NAME:12|FKCOLUMN_NAME:12|KEY_SEQ:5|UPDATE_RULE:5|DELETE_RULE:5|FK_NAME:12|PK_NAME:12|DEFERRABILITY:5
