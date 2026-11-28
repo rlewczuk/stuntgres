@@ -1,0 +1,28 @@
+== child
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|NON_UNIQUE:-7|INDEX_QUALIFIER:12|INDEX_NAME:12|TYPE:4|ORDINAL_POSITION:4|COLUMN_NAME:12|ASC_OR_DESC:12|CARDINALITY:7|PAGES:4|FILTER_CONDITION:12|REMARKS:12
+<db>|md1|child|f|null|child_partial_uq|3|1|code|A|*|*|(amount > (100)::numeric)|null
+<db>|md1|child|f|null|child_pkey|3|1|parent_id|A|*|*|null|null
+<db>|md1|child|f|null|child_pkey|3|2|seq|A|*|*|null|null
+<db>|md1|child|t|null|child_hash_idx|2|1|region|null|*|*|null|null
+<db>|md1|child|t|null|child_code_idx|3|1|code|D|*|*|null|an index
+<db>|md1|child|t|null|child_code_idx|3|2|region|A|*|*|null|an index
+<db>|md1|child|t|null|child_expr_idx|3|1|lower((code)::text)|A|*|*|null|null
+<db>|md1|child|t|null|child_expr_idx|3|2|((amount * (2)::numeric))|A|*|*|null|null
+<db>|md1|child|t|null|child_incl_idx|3|1|seq|A|*|*|null|null
+<db>|md1|child|t|null|child_incl_idx|3|2|amount|A|*|*|null|null
+== uniqueOnly
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|NON_UNIQUE:-7|INDEX_QUALIFIER:12|INDEX_NAME:12|TYPE:4|ORDINAL_POSITION:4|COLUMN_NAME:12|ASC_OR_DESC:12|CARDINALITY:7|PAGES:4|FILTER_CONDITION:12|REMARKS:12
+<db>|md1|child|f|null|child_partial_uq|3|1|code|A|*|*|(amount > (100)::numeric)|null
+<db>|md1|child|f|null|child_pkey|3|1|parent_id|A|*|*|null|null
+<db>|md1|child|f|null|child_pkey|3|2|seq|A|*|*|null|null
+== partitioned
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|NON_UNIQUE:-7|INDEX_QUALIFIER:12|INDEX_NAME:12|TYPE:4|ORDINAL_POSITION:4|COLUMN_NAME:12|ASC_OR_DESC:12|CARDINALITY:7|PAGES:4|FILTER_CONDITION:12|REMARKS:12
+<db>|md1|part|f|null|part_pkey|3|1|k|A|*|*|null|null
+<db>|md1|part|f|null|part_pkey|3|2|d|A|*|*|null|null
+== constraintIndex
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:12|NON_UNIQUE:-7|INDEX_QUALIFIER:12|INDEX_NAME:12|TYPE:4|ORDINAL_POSITION:4|COLUMN_NAME:12|ASC_OR_DESC:12|CARDINALITY:7|PAGES:4|FILTER_CONDITION:12|REMARKS:12
+<db>|md1|parent|f|null|parent_code_region_key|3|1|code|A|*|*|null|null
+<db>|md1|parent|f|null|parent_code_region_key|3|2|region|A|*|*|null|null
+<db>|md1|parent|f|null|parent_pkey|3|1|id|A|*|*|null|null
+== emptyCatalog
+TABLE_CAT:12|TABLE_SCHEM:12|TABLE_NAME:4|NON_UNIQUE:-7|INDEX_QUALIFIER:12|INDEX_NAME:12|TYPE:5|ORDINAL_POSITION:5|COLUMN_NAME:12|ASC_OR_DESC:12|CARDINALITY:-5|PAGES:-5|FILTER_CONDITION:12|REMARKS:12
