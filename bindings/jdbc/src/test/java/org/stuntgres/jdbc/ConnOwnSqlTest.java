@@ -14,7 +14,10 @@ import java.sql.SQLException;
 import java.sql.SQLWarning;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
+import org.stuntgres.PGProperty;
 import org.stuntgres.core.ConversionContext;
+import org.stuntgres.core.NativeSql;
+import org.stuntgres.core.NativeStatement;
 import org.stuntgres.pq.ExecStatus;
 import org.stuntgres.pq.PqException;
 import org.stuntgres.pq.PqResult;
@@ -204,11 +207,14 @@ class ConnOwnSqlTest {
             connection.lock.lock();
             try {
                 assertEquals("BEGIN", connection.beginSql());
-                // The default hook does not inspect the descriptor.
-                int token = connection.beginExecute(null, true);
+                String sql = "SET standard_conforming_strings = off";
+                NativeStatement statement = NativeSql.parse(sql,
+                    connection.standardConformingStrings(), false, new String[0],
+                    PGProperty.QUOTE_RETURNING_IDENTIFIERS.getBoolean(connection.info)).get(0);
+                int token = connection.beginExecute(statement, false);
                 assertEquals(0, token);
                 assertEquals(TransactionStatus.IDLE, connection.pq().transactionStatus());
-                connection.execOwn("SET standard_conforming_strings = off");
+                connection.execOwn(sql);
                 assertTrue(connection.standardConformingStrings());
                 connection.endExecute(token, false);
                 assertFalse(connection.standardConformingStrings());
