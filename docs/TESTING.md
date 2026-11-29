@@ -32,6 +32,17 @@ package's `README.md` under `## Testing`.
   `python3 bindings/cpython/tools/runtests.py --mode <unit|oracle|server|native>`
   or `make cpython-check`; package helpers are in the
   [binding README](../bindings/cpython/README.md#testing).
+- `bindings/jdbc` is a sanctioned JUnit binding suite outside `reference/`. It asserts
+  JDBC API behavior — states, conversions, errors, ordering and lifecycle — not SQL
+  semantics, which stay in `reference/`. Its five modes are **unit** (the classes alone,
+  or the shim with stand-in native libraries in child JVMs), **reference** (pgjdbc
+  42.7.13 against the pinned PostgreSQL 18.6 image), **oracle** (this driver through
+  libpq 18.6 against the same image), **server** (this driver through libpq 18.6
+  against `cmd/stuntgres`) and **native** (this driver through libspq, the engine in
+  the test JVM). Server and native runs go under
+  `systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0`. Use
+  `make -C bindings/jdbc check MODE=<mode>` or `make jdbc-check`; package helpers are
+  in the [binding README](../bindings/jdbc/README.md#testing).
 - Files tagged `//go:build reference` hold legacy PostgreSQL-only tests that run
   only with `REFERENCE=1` (a quick-mode run never covers them). Migrate them to
   untagged dual-mode tests when working in their area.

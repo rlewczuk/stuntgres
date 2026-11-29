@@ -35,6 +35,8 @@ deadlines: 900 s for `check`, `racecheck` and `bench`; 1800 s for `quickcheck` a
 | `make libspq-check` | Build libspq, validate exports and C11 headers, check libpq-name coexistence, and run the C++ ABI suite. |
 | `make cpython` | Build `build/cpython/dist/stuntgres-<version>-py3-none-manylinux_<glibc>_<arch>.whl` from `bindings/cpython/stuntgres` plus `libspq.so`. Depends on `make libspq`; needs Linux/glibc, Go >=1.26 with cgo, a C compiler and Python (declared CPython >=3.10 compatibility), no pip or network. `PYTHON=` selects the interpreter. |
 | `make cpython-check` | Build the wheel, unpack it into `build/cpython/site`, run installed Python unit/native suites, then a separate isolated bundled-library smoke test. The native backend overrides `STUNTGRES_LIBSPQ` with checkout `build/libspq/lib/libspq.so`. `REFERENCE=1` adds oracle mode (Docker), `SERVER=1` adds server mode (builds `cmd/stuntgres`). Not part of `quickcheck`. Callers set an external deadline of 1800 s, plus 900 s per added mode; the target enforces no deadline. |
+| `make jdbc` | Build `build/jdbc/stuntgres-jdbc-0.1.0.jar` from `bindings/jdbc` with `libspq.so` and the JNI library, then check the jar layout. Depends on `make libspq`; needs JDK 17 or newer (`JAVA_HOME`), Maven with the pinned plugins in the local repository (the build runs `mvn -o`), a C compiler and Go with cgo. Not part of `quickcheck`. |
+| `make jdbc-check` | Build the jar, run the unit and native suites, then a smoke test of the jar alone; `REFERENCE=1` adds reference and oracle mode (Docker), `SERVER=1` adds server mode (Go; libpq 18.6 from the pinned image through Docker once). Modes run through `make -C bindings/jdbc check MODE=<mode>`. Not part of `quickcheck`; callers set an external deadline of 900 s per mode and the 16G memory scope for server and native. |
 | `make fmtcheck` | Check existing tracked production Go formatting (Python 3), excluding tests and files under `reference/` or `smoke/`; deleted files are skipped, inventory and formatter errors fail. |
 | `make check RUN='...'` | Selected tests only (`RUN` required). `RACE=1` adds `-race`; `REFERENCE=1` also runs the pinned PostgreSQL backend. |
 | `make quickcheck` | Full Docker-free suite; run after implementation and rebases, before review or merge. |
@@ -111,6 +113,12 @@ measurements, never assert timings in tests.
   edited. Oracle/server modes extract libpq 18.6 and its native dependencies from
   the pinned PostgreSQL 18.6 image, not third-party Python packages; the extracted
   libraries are not installed system-wide or committed.
+- `bindings/jdbc` builds with a JDK 17 or newer named by `JAVA_HOME` (the driver is
+  compiled with `--release 17`), Maven with every plugin version pinned and its
+  artifacts in the local repository (the build runs `mvn -o`), and a C compiler for
+  the JNI shim. `make jdbc` also needs Go with cgo for `libspq`. Reference and oracle
+  mode need Docker; server mode needs Go (it builds `cmd/stuntgres`) and Docker once
+  for the libpq 18.6 extraction. Java and Maven artifacts are outside Go `make deps`.
 
 ## Code statistics
 

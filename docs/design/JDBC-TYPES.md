@@ -647,9 +647,11 @@ public final class Oid
 ```
 ```java
 public final class PgType
-    public PgType(int oid, String name, int sqlType, String className, int arrayOid, int elementOid, char delimiter);
+    public PgType(int oid, String name, String objectName, int sqlType, String className,
+                  int arrayOid, int elementOid, char delimiter);
     public int oid();
     public String name();
+    public String pgObjectName();
     public int sqlType();
     public String className();
     public int arrayOid();
@@ -714,6 +716,7 @@ public interface TypeLookup
     PgType byOid(int oid) throws SQLException;
     int oidByName(String name) throws SQLException;
     int arrayOidByElementName(String elementName) throws SQLException;
+    default PgType elementOf(PgType type) throws SQLException;
 ```
 ```java
 public final class ConversionContext
@@ -1188,8 +1191,11 @@ and JDBC-DESIGN-FEATURES:
   `SQLFeatureNotSupportedException` `0A000` (`ConversionErrors.notImplemented`):
   `getNString`, `getNCharacterStream`, `getURL`, `getRef`, `getRowId`, `getNClob`, and
   `getObject(c, map)` with a non-empty map.
-- `getArray` returns an Array object for every column type; for a column that is no array
-  its methods fail (`get-other.tsv` shows the failures). Section 9 gives the parts.
+- `getArray` returns an Array object for every column type. For a column that is not an
+  array type, `PgArray` resolves the type's `pg_type.typelem` element and splits the
+  text with `ArrayText.splitElements`; a type without the link fails `02000`.
+  `getResultSet` still requires an array type and fails `02000` otherwise. Section 9
+  gives the parts.
 - `getBlob`, `getClob`: the column value read with `getLong` as a large object OID
   (`22003` for other text); `getSQLXML`: xml columns. JDBC-DESIGN-FEATURES.
 - `getObject` of a refcursor column fetches the cursor (recorded as SQLState `34000` here
@@ -1518,9 +1524,17 @@ carriage return, form feed, vertical tab) is dropped; an element ends at the del
 no brace-delimited array raises `PSQLException` `22000` (`Cannot read "<text>" as an
 array.`). `dimensions(elements)` counts the nesting along the first elements.
 
+`ArrayText.splitElements(text, delimiter)` (part TYPE-93-PARITY-REPAIR) is
+pgjdbc's decoder: it splits column text that need not carry the outer braces,
+skips a leading `[lower:upper]=` bound and never raises `22000`. It is the
+non-array path: `PgArray` resolves the column type's `pg_type.typelem` element
+first and splits the text with it. `parse` stays the array-type entry point;
+`dimensions` counts the nesting of either decoder's elements.
+
 ```java
 public final class ArrayText
     public static Object[] parse(String text, char delimiter) throws SQLException;
+    public static Object[] splitElements(String text, char delimiter);
     public static int dimensions(Object[] elements);
 ```
 

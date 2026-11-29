@@ -385,13 +385,17 @@ a `uv_poll_t` on the descriptor needs no worker threads and delivers notices on 
 JavaScript thread. Close the poll handle before `SPQfinish`. A context-aware addon can
 be loaded by several worker threads; they share one runtime and one set of clusters.
 
-**Java.** A JDBC driver calls the blocking functions through JNI (Java 8–21) or the
-FFM API (22+). It needs `SPQsendQuery` + `SPQgetResult` for multiple results,
-`SPQdescribePrepared` for metadata, `SPQcancel` from another thread for
-`Statement.cancel` and timeouts, and `SPQsocketPoll` for `getNotifications(timeout)`.
-`fetchSize` is served by SQL cursors inside a transaction. A blocking native call pins
-a virtual thread's carrier. Load the JNI shim so that it links `libspq.so`
-dynamically.
+**Java.** `bindings/jdbc` is a JDBC driver ([JDBC.md](JDBC.md)) that reaches libspq
+through a JNI shim; it is compiled with `--release 17`, runs on Java 17 or newer and
+has no FFM path. The shim calls the synchronous functions: `SPQexec` for a statement
+and its last result, and `SPQsendQuery` + `SPQgetResult` where one string yields
+several results or a COPY. `SPQdescribePrepared` supplies metadata, `SPQconsumeInput`
+reads input and `SPQnotifies` drains the notifications, and `SPQcancel` from another
+thread serves `Statement.cancel` and query timeouts. A notification wait is a timed
+`poll` on the descriptor `SPQsocket` returns; the shim calls no `SPQsocketPoll`.
+`fetchSize` is a hint: every result is read completely. A blocking native call pins a
+virtual thread's carrier. The shim has no link-time dependency on libspq: it
+`dlopen`s the library the driver extracted and binds its `SPQ`-prefixed symbols.
 
 Unmodified drivers that implement the wire protocol themselves (pgjdbc, node `pg`)
 cannot use libspq. They connect to `pgserver`; see [pgserver](../pgserver/README.md).

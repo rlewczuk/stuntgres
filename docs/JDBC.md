@@ -6,14 +6,13 @@ JDBC 4.3 driver (`org.stuntgres.Driver`) that reaches the engine through libspq
 (`docs/LIBSPQ.md`) without any network connection, and it behaves towards the
 application as the PostgreSQL JDBC driver (pgjdbc 42.7) behaves against PostgreSQL 18.
 
-**Status.** This document is the consumer contract that the implementation must meet.
-The driver is being built by the `JDBC-*` catalog parts; until they are done, treat every
-statement here as the specification, not as shipped behavior. Internal design lives in
-`docs/design/JDBC-NATIVE.md` (build, native layer, test harness), `JDBC-TYPES.md` (SQL
-text and type conversion), `JDBC-CORE.md` (driver, connection, statements, result sets),
-`JDBC-METADATA.md` (`DatabaseMetaData`) and `JDBC-FEATURES.md` (callable statements,
-updatable result sets, large objects, SQLXML, COPY, notifications, pooled and XA data
-sources, cluster control, the jar).
+**Status.** Implemented. This document is the consumer contract of the driver in
+`bindings/jdbc`; its artifact is `org.stuntgres:stuntgres-jdbc:0.1.0`. Internal design
+lives in `docs/design/JDBC-NATIVE.md` (build, native layer, test harness),
+`JDBC-TYPES.md` (SQL text and type conversion), `JDBC-CORE.md` (driver, connection,
+statements, result sets), `JDBC-METADATA.md` (`DatabaseMetaData`) and `JDBC-FEATURES.md`
+(callable statements, updatable result sets, large objects, SQLXML, COPY, notifications,
+pooled and XA data sources, cluster control, the jar).
 
 The driver is not a replacement for pgjdbc in production: there is no server, no
 authentication and no TLS. It ships no class of package `org.postgresql`.
@@ -22,7 +21,7 @@ authentication and no TLS. It ships no class of package `org.postgresql`.
 
 | | |
 |---|---|
-| Maven coordinates | `org.stuntgres:stuntgres-jdbc` |
+| Maven coordinates | `org.stuntgres:stuntgres-jdbc:0.1.0` |
 | Driver class | `org.stuntgres.Driver` (registered through `META-INF/services/java.sql.Driver`; `Class.forName` is not needed) |
 | Data source | `org.stuntgres.ds.PGSimpleDataSource` |
 | Java | 17 or newer (compiled with `--release 17`); HotSpot on Linux glibc, x86_64 and aarch64 |
@@ -33,7 +32,7 @@ library for the build platform under `META-INF/native/linux-<arch>/`. They are e
 at the first connection, never when a class is loaded. Two system properties change that:
 `stuntgres.native.dir` names a directory that already holds both libraries (nothing is
 extracted then), `stuntgres.native.cache` the directory to extract into. `make jdbc`
-(section 10) writes the jar to `build/jdbc/stuntgres-jdbc-<version>.jar`; it is not
+(section 10) writes the jar to `build/jdbc/stuntgres-jdbc-0.1.0.jar`; it is not
 published to a repository.
 
 At the first connection the driver compares its own version with the version the engine
@@ -257,9 +256,10 @@ application uses user-defined types: a connection caches what it learned about t
 From the repository root:
 
 ```
-make jdbc          # libspq, the JNI library and build/jdbc/stuntgres-jdbc-<version>.jar
+make jdbc          # libspq, the JNI library and build/jdbc/stuntgres-jdbc-0.1.0.jar
 make jdbc-check    # the jar, the unit and native test suites, and a smoke test of the jar alone
-make jdbc-check REFERENCE=1 SERVER=1    # also the reference, oracle and server modes
+make jdbc-check REFERENCE=1    # adds reference and oracle mode (Docker)
+make jdbc-check SERVER=1       # adds server mode (Go; Docker once for libpq 18.6)
 ```
 
 Neither target is part of `make quickcheck`. They need a JDK 17 or newer (`JAVA_HOME`),
@@ -276,9 +276,10 @@ make -C bindings/jdbc check MODE=native       # this driver through libspq, the 
 make -C bindings/jdbc check MODE=server TEST=StmtRunTest
 ```
 
-Reference and oracle mode need Docker; native mode needs a built libspq. A test of
-`java.sql` behavior runs unchanged in every mode, which is how the driver is held to
-pgjdbc's behavior. `docs/design/JDBC-NATIVE.md` section 10 describes the harness. Runs
-that start the stuntgres server or the engine are wrapped in a memory limit, for example
-`systemd-run --user --scope -p MemoryMax=16G -p MemorySwapMax=0 timeout 900 make -C
-bindings/jdbc check MODE=server`.
+Reference and oracle mode need Docker; server mode builds `cmd/stuntgres` (Go) and
+extracts libpq 18.6 from the pinned image through Docker once; native mode needs a
+built libspq. A test of `java.sql` behavior runs unchanged in every mode, which is how
+the driver is held to pgjdbc's behavior. `docs/design/JDBC-NATIVE.md` section 10
+describes the harness. Runs that start the stuntgres server or the engine are wrapped
+in a memory limit, for example `systemd-run --user --scope -p MemoryMax=16G -p
+MemorySwapMax=0 timeout 900 make -C bindings/jdbc check MODE=server`.

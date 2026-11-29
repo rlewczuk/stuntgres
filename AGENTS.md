@@ -12,6 +12,8 @@
 - For C ABI or binding work, read [docs/LIBSPQ.md](docs/LIBSPQ.md): the libspq consumer contract.
 - For Python-driver work, read [docs/CPYTHON.md](docs/CPYTHON.md): the consumer
   contract for `bindings/cpython`.
+- For JDBC-driver work, read [docs/JDBC.md](docs/JDBC.md): the consumer contract for
+  `bindings/jdbc`.
 - Each package's `README.md`: its contract, layer, imports and `## Testing` instructions.
 - [docs/GLOSSARY.md](docs/GLOSSARY.md): the engine's vocabulary; use its terms.
 - `docs/design/`: design notes; `.cswd/`: catalog-part workflow.
@@ -48,6 +50,10 @@
   built by `make cpython`, tested by `make cpython-check` and
   `python3 bindings/cpython/tools/runtests.py --mode <unit|oracle|server|native>`.
   Read its [README](bindings/cpython/README.md) before editing it.
+- `bindings/jdbc`: the JDBC driver over libspq: Java 17, Maven under `make`, five test
+  modes. Not Go code or part of `make quickcheck`; built by `make jdbc`, tested by
+  `make jdbc-check` and `make -C bindings/jdbc check MODE=<...>`. Read its
+  [README](bindings/jdbc/README.md) before editing it.
 - `cmd/stuntgres`: thin CLI/process/PID/TTY adapter over `pgserver`.
 - `internal/serverauth` and `internal/serverref`: shared account/userfile and
   reference-option owners used by the embedded server and CLI.
@@ -134,6 +140,8 @@ make libspq                       # C shared library, static archive and headers
 make libspq-check                 # native C ABI checks and C++ suite
 make cpython                      # Python wheel with libspq.so; CPython >= 3.10
 make cpython-check                # Python unit/native + wheel smoke; REFERENCE=1, SERVER=1 add modes
+make jdbc                         # JDBC jar with libspq.so and the JNI library
+make jdbc-check                   # JDBC unit/native suites + jar smoke; REFERENCE=1, SERVER=1 add modes
 make check RUN='^TestName$'       # selected tests only; RACE=1, REFERENCE=1 optional
 make quickcheck                   # full Docker-free suite before review/merge
 make racecheck                    # full quick suite with -race
