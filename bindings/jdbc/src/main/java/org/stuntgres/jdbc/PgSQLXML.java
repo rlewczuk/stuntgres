@@ -30,6 +30,7 @@ public class PgSQLXML implements SQLXML {
     private boolean freed;
     private ByteArrayOutputStream binaryWriter;
     private StringWriter characterWriter;
+    private Result result;                 // pending setResult, materialized by value()
 
     PgSQLXML(ConnXml connection) {
         this.connection = connection;
@@ -50,6 +51,7 @@ public class PgSQLXML implements SQLXML {
             data = null;
             binaryWriter = null;
             characterWriter = null;
+            result = null;
         } finally {
             lock.unlock();
         }
@@ -142,7 +144,9 @@ public class PgSQLXML implements SQLXML {
         lock.lock();
         try {
             beginWrite();
-            return XmlResults.create(connection.xmlFactoryFactory(), resultClass);
+            T created = XmlResults.create(connection.xmlFactoryFactory(), resultClass);
+            result = created;
+            return created;
         } finally {
             lock.unlock();
         }
@@ -181,6 +185,10 @@ public class PgSQLXML implements SQLXML {
         } else if (characterWriter != null) {
             data = characterWriter.toString();
             characterWriter = null;
+        } else if (result != null) {
+            Result pending = result;
+            result = null;                 // pgjdbc clears the result even if the transform fails
+            data = XmlResults.text(pending);
         }
         return data;
     }
