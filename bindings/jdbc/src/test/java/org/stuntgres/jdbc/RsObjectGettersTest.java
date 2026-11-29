@@ -233,10 +233,10 @@ class RsObjectGettersTest {
                         SELECT '<root/>'::xml, NULL::xml, 7::int4, '\\x0001ff'::bytea, 7::int8
                         """)) {
             assertTrue(rows.next());
-            assertSqlState(SQLFeatureNotSupportedException.class, "0A000",
-                    () -> rows.getObject(1));
-            assertSqlState(SQLFeatureNotSupportedException.class, "0A000",
-                    () -> rows.getObject(1, SQLXML.class));
+            assertEquals("<root/>",
+                    assertInstanceOf(SQLXML.class, rows.getObject(1)).getString());
+            assertEquals("<root/>",
+                    assertInstanceOf(SQLXML.class, rows.getObject(1, SQLXML.class)).getString());
             assertReadNull(rows, rows.getObject(2));
             assertEquals(7, rows.getObject(3));
             assertFalse(rows.wasNull());
