@@ -253,6 +253,36 @@ class RsObjectGettersTest {
         }
     }
 
+    @Test
+    void uuidClass(TestDatabase db) throws SQLException {
+        try (Connection conn = db.connect(); Statement stmt = conn.createStatement();
+                ResultSet rows = stmt.executeQuery("""
+                        SELECT 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'::uuid AS valued,
+                               NULL::uuid AS absent
+                        """)) {
+            assertTrue(rows.next());
+            assertEquals(UUID.fromString("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"),
+                    rows.getObject(1, UUID.class));
+            assertReadNull(rows, rows.getObject(2, UUID.class));
+        }
+    }
+
+    @Test
+    @Modes({Mode.ORACLE, Mode.SERVER})
+    void uuidClassRejected(TestDatabase db) throws SQLException {
+        try (Connection conn = db.connect(); Statement stmt = conn.createStatement();
+                ResultSet rows = stmt.executeQuery("""
+                        SELECT true AS b, 7::int4 AS n, 'plain'::text AS t,
+                               '{1,2}'::int4[] AS a
+                        """)) {
+            assertTrue(rows.next());
+            assertPsqlState("22023", () -> rows.getObject(1, UUID.class));
+            assertPsqlState("22023", () -> rows.getObject(2, UUID.class));
+            assertPsqlState("22023", () -> rows.getObject(3, UUID.class));
+            assertPsqlState("22023", () -> rows.getObject(4, UUID.class));
+        }
+    }
+
     private static void assertValue(Object expected, Object value) {
         assertNotNull(value);
         assertEquals(expected.getClass(), value.getClass());

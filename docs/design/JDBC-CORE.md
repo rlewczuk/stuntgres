@@ -1852,6 +1852,9 @@ Rules that belong to this layer:
   overrides it in `RsFeatures`.
 - **`getObject(i, Map)`**: a null or empty map is `getObject(i)`; else `0A000` (4.4).
 - **`getObject(i, Class<T> type)`**: null class raises `invalidValue("type", null)`.
+  `UUID` → the default object of `getObject(i)` above (including the `featureObject` hook);
+  it must be a `java.util.UUID` (else `22023`, TYPES 7.8), and a failure of that read, for
+  example a refcursor fetch, is thrown unchanged.
   `Array` → `getArray(i)`; `Blob`, `Clob`, `NClob`, `SQLXML` → `featureObject`; else, for a
   non-NULL value, `ClassGetters.getObject(text, pgType, type, context)`. For NULL the
   type check of TYPES 7.8 still applies before null is returned, except for the

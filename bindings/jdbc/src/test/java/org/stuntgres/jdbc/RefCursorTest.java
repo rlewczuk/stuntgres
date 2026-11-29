@@ -3,6 +3,7 @@ package org.stuntgres.jdbc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.stuntgres.testing.JdbcAsserts.assertSqlState;
 
@@ -12,6 +13,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.stuntgres.testing.DatabaseTest;
 import org.stuntgres.testing.Mode;
@@ -150,6 +152,27 @@ class RefCursorTest {
                 call.registerOutParameter(1, Types.REF_CURSOR);
                 assertSqlState("34000", call::execute);
             }
+        }
+    }
+
+    @Test
+    void uuidOnUnopenedCursor(TestDatabase db) throws SQLException {
+        try (Connection connection = db.connect();
+                Statement statement = connection.createStatement();
+                ResultSet rows = statement.executeQuery("SELECT 'c1'::refcursor")) {
+            assertTrue(rows.next());
+            assertSqlState("34000", () -> rows.getObject(1, UUID.class));
+        }
+    }
+
+    @Test
+    void uuidOnNullCursor(TestDatabase db) throws SQLException {
+        try (Connection connection = db.connect();
+                Statement statement = connection.createStatement();
+                ResultSet rows = statement.executeQuery("SELECT NULL::refcursor")) {
+            assertTrue(rows.next());
+            assertNull(rows.getObject(1, UUID.class));
+            assertTrue(rows.wasNull());
         }
     }
 }

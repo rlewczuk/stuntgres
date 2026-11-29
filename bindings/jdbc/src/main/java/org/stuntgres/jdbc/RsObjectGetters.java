@@ -86,6 +86,13 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
 
             PgType column = columnType(columnIndex);
             int sqlType = column.sqlType();
+            if (type == UUID.class) {
+                // pgjdbc answers UUID with cast(getObject(i)): the default object of 10.4,
+                // whose failure (for example a ref-cursor fetch, 34000) propagates.
+                Object object = readObject(columnIndex);
+                checkAdmission(object instanceof UUID, column, type);
+                return type.cast(object);
+            }
             if (type == Array.class) {
                 checkAdmission(sqlType == Types.ARRAY, column, type);
                 return value == null ? null : type.cast(array(columnIndex, value));
