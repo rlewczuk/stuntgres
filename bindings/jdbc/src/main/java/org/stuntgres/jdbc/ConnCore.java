@@ -33,6 +33,10 @@ abstract class ConnCore extends ConnectionRoot {
     final Map<String, Class<? extends PGobject>> customTypes = new HashMap<>();
     final Map<Long, ColumnInfo> columnInfo = new HashMap<>();
 
+    // Guarded by lock. Names the prepared statement and portal of one sliced fetch; the
+    // first pair is 1.
+    long portalSequence = 1;
+
     // Session and warnings are lock-held. The flag and cancel handle also have free readers.
     private PqConnection connection;
     private volatile PqCancel cancel;

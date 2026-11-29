@@ -85,6 +85,79 @@ public abstract class ConnPrepared extends ConnParams {
         }
     }
 
+    /**
+     * Binds a prepared statement to a portal without executing it. The caller must be
+     * inside a transaction block: the portal lives until the end of the transaction.
+     *
+     * @param portal the portal name
+     * @param statement the name of the prepared statement
+     * @param paramTypes the type OID of each parameter (0 lets the server decide), or
+     *        null for all zero
+     * @param paramValues the bytes of each parameter; a null element is SQL NULL
+     * @param paramFormats the format of each parameter (0 text, 1 binary), or null for
+     *        all text
+     * @return a COMMAND_OK result or an error result
+     * @throws PqException kind UNSUPPORTED when the library lacks bindPortal, CLOSED,
+     *         CALL_FAILED, or BAD_ARGUMENT when there are more than 65535 parameters,
+     *         the arrays differ in length, a format is neither 0 nor 1 or a text-format
+     *         value contains a zero byte
+     */
+    public final PqResult bindPortal(String portal, String statement, int[] paramTypes,
+            byte[][] paramValues, int[] paramFormats) throws PqException {
+        try {
+            PqLibrary.require(Feature.EXT_BIND_PORTAL);
+            ConnParams.checkParams(paramTypes, paramValues, paramFormats);
+            return PqLibrary.checkedRequired(bindPortal0(handle(),
+                PqText.cstring(portal, "the portal name"),
+                PqText.cstring(statement, "the statement name"),
+                paramTypes, paramValues, paramFormats));
+        } finally {
+            Reference.reachabilityFence(this);
+        }
+    }
+
+    /**
+     * Executes a portal, returning at most {@code maxRows} rows. Calling it again
+     * resumes the same portal. The caller must be inside a transaction block.
+     *
+     * @param portal the portal name
+     * @param maxRows the row limit; 0 means all remaining rows
+     * @return the result; {@link PqResult#suspended()} tells whether rows remain
+     * @throws PqException kind UNSUPPORTED when the library lacks executePortal,
+     *         CLOSED, BAD_ARGUMENT or CALL_FAILED
+     */
+    public final PqResult executePortal(String portal, int maxRows) throws PqException {
+        try {
+            PqLibrary.require(Feature.EXT_EXECUTE_PORTAL);
+            if (maxRows < 0) {
+                throw new PqException(PqException.BAD_ARGUMENT,
+                    "negative row limit: " + maxRows);
+            }
+            return PqLibrary.checkedRequired(executePortal0(handle(),
+                PqText.cstring(portal, "the portal name"), maxRows));
+        } finally {
+            Reference.reachabilityFence(this);
+        }
+    }
+
+    /**
+     * Closes a portal.
+     *
+     * @param portal the portal name
+     * @return a COMMAND_OK result (also for an unknown name) or an error result
+     * @throws PqException kind UNSUPPORTED when the library lacks closePortal, CLOSED or
+     *         CALL_FAILED
+     */
+    public final PqResult closePortal(String portal) throws PqException {
+        try {
+            PqLibrary.require(Feature.CLOSE_PORTAL);
+            return PqLibrary.checkedRequired(
+                closePortal0(handle(), PqText.cstring(portal, "the portal name")));
+        } finally {
+            Reference.reachabilityFence(this);
+        }
+    }
+
     private static native PqResult prepare0(long handle, byte[] name, byte[] sql,
         int[] paramTypes) throws PqException;
 
@@ -95,4 +168,12 @@ public abstract class ConnPrepared extends ConnParams {
         throws PqException;
 
     private static native PqResult closePrepared0(long handle, byte[] name) throws PqException;
+
+    private static native PqResult bindPortal0(long handle, byte[] portal, byte[] statement,
+        int[] paramTypes, byte[][] paramValues, int[] paramFormats) throws PqException;
+
+    private static native PqResult executePortal0(long handle, byte[] portal, int maxRows)
+        throws PqException;
+
+    private static native PqResult closePortal0(long handle, byte[] portal) throws PqException;
 }

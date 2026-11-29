@@ -16,6 +16,9 @@ abstract class RsCore extends ResultSetRoot {
     final int concurrency;
     final int holdability;
     final int maxFieldSize;
+    // The row limit of this result set and its lazily fetched slices, if any.
+    final int rowLimit;
+    final SliceRows slices;
 
     // Guarded by connection.lock. Data is null after close.
     ResultData data;
@@ -35,8 +38,10 @@ abstract class RsCore extends ResultSetRoot {
         this.concurrency = concurrency;
         this.holdability = holdability;
         this.maxFieldSize = maxFieldSize;
+        this.rowLimit = maxRows > 0 ? maxRows : Integer.MAX_VALUE;
+        this.slices = data instanceof SliceRows slice ? slice : null;
         int availableRows = data.rowCount();
-        this.rowCount = maxRows > 0 ? Math.min(maxRows, availableRows) : availableRows;
+        this.rowCount = Math.min(rowLimit, availableRows);
         this.fetchSize = statement == null ? 0 : statement.fetchSize;
         this.fetchDirection = statement == null ? ResultSet.FETCH_FORWARD : statement.fetchDirection;
     }
@@ -49,12 +54,38 @@ abstract class RsCore extends ResultSetRoot {
                 return;
             }
             data = null;
-            if (statement != null) {
-                statement.resultSetClosed((PgResultSet) this);
+            SQLException failure = null;
+            try {
+                if (slices != null) {
+                    slices.close();
+                }
+            } catch (SQLException releaseFailure) {
+                failure = releaseFailure;
+            }
+            try {
+                if (statement != null) {
+                    statement.resultSetClosed((PgResultSet) this);
+                }
+            } catch (SQLException notifyFailure) {
+                if (failure == null) {
+                    failure = notifyFailure;
+                } else {
+                    StmtRun.suppress(failure, notifyFailure);
+                }
+            }
+            if (failure != null) {
+                throw failure;
             }
         } finally {
             connection.lock.unlock();
         }
+    }
+
+    // The caller holds connection.lock. At least one row is always asked for: the caller
+    // only fetches below the row limit.
+    private int clampedSize() {
+        int remaining = rowLimit - rowCount;
+        return fetchSize == 0 ? remaining : Math.min(fetchSize, remaining);
     }
 
     @Override
@@ -89,6 +120,11 @@ abstract class RsCore extends ResultSetRoot {
         connection.lock.lock();
         try {
             checkOpen();
+            if (slices != null && row + 1 >= rowCount && rowCount < rowLimit
+                    && !slices.complete()) {
+                slices.fetchSlice(clampedSize());
+                rowCount = Math.min(rowLimit, slices.rowCount());
+            }
             if (row < rowCount) {
                 row++;
             }
@@ -114,7 +150,8 @@ abstract class RsCore extends ResultSetRoot {
         connection.lock.lock();
         try {
             checkOpen();
-            return rowCount > 0 && row >= rowCount;
+            return rowCount > 0 && row >= rowCount
+                    && (slices == null || slices.complete() || rowCount >= rowLimit);
         } finally {
             connection.lock.unlock();
         }
@@ -136,7 +173,14 @@ abstract class RsCore extends ResultSetRoot {
         connection.lock.lock();
         try {
             checkOpen();
-            return rowCount > 0 && row == rowCount - 1;
+            boolean last = rowCount > 0 && row == rowCount - 1;
+            if (!last || slices == null || slices.complete() || rowCount >= rowLimit) {
+                return last;
+            }
+            // pgjdbc's isLast() spends one round trip to answer exactly.
+            slices.fetchSlice(clampedSize());
+            rowCount = Math.min(rowLimit, slices.rowCount());
+            return rowCount <= row + 1;
         } finally {
             connection.lock.unlock();
         }

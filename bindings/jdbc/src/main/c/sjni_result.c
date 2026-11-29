@@ -239,13 +239,15 @@ build(JNIEnv *env, sjni_pgresult *res)
 
 	if ((cls = (*env)->FindClass(env, "org/stuntgres/pq/PqResult")) == NULL)
 		return NULL;
-	ctor = (*env)->GetMethodID(env, cls, "<init>", "(I[B[BIII[B[I[B[I[I[B[B)V");
+	ctor = (*env)->GetMethodID(env, cls, "<init>", "(I[B[BIII[B[I[B[I[I[B[BZ)V");
 	if (ctor == NULL)
 		return NULL;
 	result = (*env)->NewObject(env, cls, ctor,
 							 (jint) sjni_pq.resultStatus(res), command_status, command_tuples,
 							 (jint) sjni_pq.oidValue(res), (jint) cols, (jint) rows,
-							 names, meta, data, ends, param_types, error_fields, error_message);
+							 names, meta, data, ends, param_types, error_fields, error_message,
+							 (jboolean) (sjni_pq.XresultSuspended != NULL
+										 && sjni_pq.XresultSuspended(res) != 0));
 	if ((*env)->ExceptionCheck(env))
 		return NULL;
 	return result;

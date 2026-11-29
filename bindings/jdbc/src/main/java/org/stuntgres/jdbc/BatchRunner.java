@@ -49,7 +49,8 @@ final class BatchRunner {
                         ParamValue[] values = parameters == null ? null : parameters.get(index);
                         for (NativeStatement nativeStatement : entry) {
                             failedSql = nativeStatement.sql();
-                            StmtResult outcome = statement.execOne(nativeStatement, values, 0);
+                            StmtResult outcome =
+                                    statement.execOne(nativeStatement, values, 0, false);
                             count = outcome.rows == null ? outcome.count : 0;
                         }
                     } catch (SQLException failure) {

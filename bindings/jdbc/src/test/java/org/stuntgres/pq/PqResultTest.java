@@ -91,7 +91,7 @@ class PqResultTest {
     void unsignedOid() {
         PqResult result = new PqResult(1, utf8("INSERT 4294967295 1"), utf8("1"), -1,
                 0, 0, new byte[0], new int[0], new byte[0], new int[0], new int[0],
-                new byte[0], new byte[0]);
+                new byte[0], new byte[0], false);
         assertEquals(4294967295L, result.oidValue());
     }
 
@@ -99,7 +99,7 @@ class PqResultTest {
     void describeResult() {
         PqResult result = new PqResult(1, new byte[0], new byte[0], 0,
                 0, 0, new byte[0], new int[0], new byte[0], new int[0], new int[] {23, 25},
-                new byte[0], new byte[0]);
+                new byte[0], new byte[0], false);
         assertEquals(2, result.parameterCount());
         assertEquals(25, result.parameterType(1));
     }
@@ -109,7 +109,7 @@ class PqResultTest {
         PqResult result = new PqResult(7, new byte[0], new byte[0], 0,
                 0, 0, new byte[0], new int[0], new byte[0], new int[0], new int[0],
                 utf8("SERROR\0VERROR\0C22012\0Mdivision by zero\0"),
-                utf8("ERROR:  division by zero\n"));
+                utf8("ERROR:  division by zero\n"), false);
         assertEquals(7, result.status());
         assertEquals("22012", result.sqlState());
         assertEquals("division by zero", result.errorField(DiagField.MESSAGE_PRIMARY));
@@ -131,23 +131,32 @@ class PqResultTest {
         assertArrayEquals(new byte[] {0x63, 0x61, 0x66, (byte) 0xe9}, malformed.bytes(0, 0));
     }
 
+    @Test
+    void suspendedFlag() {
+        assertFalse(fixture().suspended());
+        PqResult suspended = new PqResult(2, new byte[0], new byte[0], 0, 0, 0, new byte[0],
+                new int[0], new byte[0], new int[0], new int[0], new byte[0], new byte[0],
+                true);
+        assertTrue(suspended.suspended());
+    }
+
     private static PqResult fixture() {
         return new PqResult(2, utf8("SELECT 2"), utf8("2"), 0, 2, 2, utf8("xy"),
                 new int[] {1, 16384, 1, 23, 4, -1, 0, 2, 16384, 2, 25, -1, -1, 0},
                 utf8("1one2"), new int[] {1, 4, 5, ~5}, new int[0],
-                new byte[0], new byte[0]);
+                new byte[0], new byte[0], false);
     }
 
     private static PqResult twoCells(byte[] data, int[] ends) {
         return new PqResult(2, utf8("SELECT 1"), utf8("1"), 0, 2, 1, utf8("xy"),
                 new int[] {1, 0, 0, 25, -1, -1, 0, 2, 0, 0, 25, -1, -1, 0},
-                data, ends, new int[0], new byte[0], new byte[0]);
+                data, ends, new int[0], new byte[0], new byte[0], false);
     }
 
     private static PqResult singleCell(byte[] data) {
         return new PqResult(2, utf8("SELECT 1"), utf8("1"), 0, 1, 1, utf8("x"),
                 new int[] {1, 0, 0, 25, -1, -1, 0}, data, new int[] {4}, new int[0],
-                new byte[0], new byte[0]);
+                new byte[0], new byte[0], false);
     }
 
     private static byte[] utf8(String text) {

@@ -161,7 +161,7 @@ public final class LoaderProbe {
                 try {
                     NativeLoader.ensureLoaded();
                     StringBuilder bits = new StringBuilder();
-                    for (int i = 0; i < 10; i++) {
+                    for (int i = 0; i < Feature.COUNT; i++) {
                         bits.append(PqLibrary.hasFeature(i) ? '1' : '0');
                     }
                     System.out.println("loaded prefix=" + PqLibrary.prefix() + " features="
@@ -408,7 +408,7 @@ public final class LoaderProbe {
     private static boolean unpublished() {
         if (PqLibrary.isLoaded() || PqLibrary.path() != null || PqLibrary.prefix() != null
                 || PqLibrary.libVersion() != 0) return false;
-        for (int i = 0; i < 10; i++) if (PqLibrary.hasFeature(i)) return false;
+        for (int i = 0; i < Feature.COUNT; i++) if (PqLibrary.hasFeature(i)) return false;
         return true;
     }
 
@@ -416,7 +416,8 @@ public final class LoaderProbe {
         check(!PqLibrary.isLoaded(), "failed first attempt published loaded");
         check(PqLibrary.path() == null && PqLibrary.prefix() == null, "partial path/prefix");
         check(PqLibrary.libVersion() == 0, "partial version");
-        for (int i = 0; i < 10; i++) check(!PqLibrary.hasFeature(i), "partial feature " + i);
+        for (int i = 0; i < Feature.COUNT; i++)
+            check(!PqLibrary.hasFeature(i), "partial feature " + i);
     }
 
     private static void published() {
@@ -424,9 +425,9 @@ public final class LoaderProbe {
         check(library().equals(PqLibrary.path()), "wrong published path");
         check("SPQ".equals(PqLibrary.prefix()), "wrong published prefix");
         int expectedVersion = Integer.parseInt(System.getProperty("contract.version", "0"));
-        int expectedFeatures = Integer.parseInt(System.getProperty("contract.features", "1023"));
+        int expectedFeatures = Integer.parseInt(System.getProperty("contract.features", "8191"));
         check(PqLibrary.libVersion() == expectedVersion, "wrong checked version");
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < Feature.COUNT; i++) {
             check(PqLibrary.hasFeature(i) == ((expectedFeatures & (1 << i)) != 0),
                 "wrong checked feature " + i);
         }

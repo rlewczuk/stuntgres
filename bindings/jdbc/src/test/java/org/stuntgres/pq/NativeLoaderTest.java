@@ -18,7 +18,8 @@ import org.stuntgres.testing.UnitTest;
 @UnitTest
 class NativeLoaderTest {
     private static Path N;
-    private static final String ALL = "loaded prefix=SPQ features=1111111111 file=libspq.so\n";
+    private static final String ALL =
+        "loaded prefix=SPQ features=1111111111111 file=libspq.so\n";
     private static final String FAILED = "failed kind=2 message=";
     private static final String LOAD = "cannot load the stuntgres native libraries: ";
     @TempDir Path temporary;
@@ -71,7 +72,7 @@ class NativeLoaderTest {
 
     @Test
     void optionalFunctionsBecomeFeatureFlags() throws Exception {
-        assertEquals("loaded prefix=SPQ features=0000000000 file=libspq.so\n",
+        assertEquals("loaded prefix=SPQ features=0000000000000 file=libspq.so\n",
             run(seam(N.resolve("noopt/libspq.so").toString()), List.of(), "load"));
     }
 

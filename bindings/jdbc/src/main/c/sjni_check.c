@@ -46,6 +46,9 @@ SAME(org_stuntgres_pq_Feature_EXT_CLUSTER_DROP, SJNI_FEATURE_XclusterDrop);
 SAME(org_stuntgres_pq_Feature_EXT_RESET, SJNI_FEATURE_Xreset);
 SAME(org_stuntgres_pq_Feature_EXT_DUMP, SJNI_FEATURE_Xdump);
 SAME(org_stuntgres_pq_Feature_EXT_RESTORE, SJNI_FEATURE_Xrestore);
+SAME(org_stuntgres_pq_Feature_EXT_BIND_PORTAL, SJNI_FEATURE_XbindPortal);
+SAME(org_stuntgres_pq_Feature_EXT_EXECUTE_PORTAL, SJNI_FEATURE_XexecutePortal);
+SAME(org_stuntgres_pq_Feature_EXT_RESULT_SUSPENDED, SJNI_FEATURE_XresultSuspended);
 SAME(org_stuntgres_pq_Feature_COUNT, SJNI_FEATURE_COUNT);
 
 SAME(org_stuntgres_pq_PqException_NOT_LOADED, SJNI_KIND_NOT_LOADED);

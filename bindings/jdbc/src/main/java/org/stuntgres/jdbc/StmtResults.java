@@ -59,8 +59,12 @@ abstract class StmtResults extends StmtExecute {
                 }
                 case CLOSE_CURRENT_RESULT -> {
                     StmtResult result = currentResult();
-                    if (result != null && result.resultSet != null) {
-                        result.resultSet.close();
+                    if (result != null) {
+                        if (result.resultSet != null) {
+                            result.resultSet.close();
+                        } else {
+                            closeUnhanded(result);
+                        }
                     }
                 }
                 case CLOSE_ALL_RESULTS -> {

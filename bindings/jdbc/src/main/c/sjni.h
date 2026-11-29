@@ -180,7 +180,12 @@ enum
 	X(XclusterDrop, int, (const char *host, const char *port, char *errbuf, int errbufsize)) \
 	X(Xreset, int, (sjni_pgconn *conn)) \
 	X(Xdump, int, (sjni_pgconn *conn, char **buffer, size_t *length)) \
-	X(Xrestore, int, (sjni_pgconn *conn, const char *buffer, size_t length))
+	X(Xrestore, int, (sjni_pgconn *conn, const char *buffer, size_t length)) \
+	X(XbindPortal, sjni_pgresult *, (sjni_pgconn *conn, const char *portalName, \
+		const char *stmtName, int nParams, const char *const *paramValues, \
+		const int *paramLengths, const int *paramFormats, int resultFormat)) \
+	X(XexecutePortal, sjni_pgresult *, (sjni_pgconn *conn, const char *portalName, int maxRows)) \
+	X(XresultSuspended, int, (const sjni_pgresult *res))
 
 /* Feature bit numbers: SJNI_FEATURE_closePrepared = 0, ... in the order above. */
 enum

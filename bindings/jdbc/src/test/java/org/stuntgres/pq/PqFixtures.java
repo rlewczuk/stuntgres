@@ -64,7 +64,7 @@ public final class PqFixtures {
         String count = Integer.toString(values.length);
         return new PqResult(ExecStatus.TUPLES_OK, utf8("SELECT " + count), utf8(count), 0,
                 names.length, values.length, nameBytes.toByteArray(), metadata,
-                data.toByteArray(), ends, new int[0], new byte[0], new byte[0]);
+                data.toByteArray(), ends, new int[0], new byte[0], new byte[0], false);
     }
 
     /**
@@ -88,7 +88,8 @@ public final class PqFixtures {
     private static PqResult result(int status, String tag, String tuples, byte[] fields,
             String message) {
         return new PqResult(status, utf8(tag), utf8(tuples), 0, 0, 0, new byte[0],
-                new int[0], new byte[0], new int[0], new int[0], fields, utf8(message));
+                new int[0], new byte[0], new int[0], new int[0], fields, utf8(message),
+                false);
     }
 
     private static byte[] pack(Map<Character, String> fields) {

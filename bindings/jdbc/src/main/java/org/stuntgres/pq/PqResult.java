@@ -23,6 +23,7 @@ public final class PqResult {
     private final int[] paramTypes;
     private final byte[] errorFields;
     private final byte[] errorMessage;
+    private final boolean suspended;
 
     /**
      * Called by the shim (sjni_result.c) and by tests; the arrays are owned by the new
@@ -30,7 +31,8 @@ public final class PqResult {
      */
     PqResult(int status, byte[] commandStatus, byte[] commandTuples, int oidValue,
             int columnCount, int rowCount, byte[] fieldNames, int[] fieldMeta, byte[] data,
-            int[] ends, int[] paramTypes, byte[] errorFields, byte[] errorMessage) {
+            int[] ends, int[] paramTypes, byte[] errorFields, byte[] errorMessage,
+            boolean suspended) {
         this.status = status;
         this.commandStatus = commandStatus;
         this.commandTuples = commandTuples;
@@ -44,6 +46,7 @@ public final class PqResult {
         this.paramTypes = paramTypes;
         this.errorFields = errorFields;
         this.errorMessage = errorMessage;
+        this.suspended = suspended;
     }
 
     /**
@@ -98,6 +101,15 @@ public final class PqResult {
      */
     public int rowCount() {
         return rowCount;
+    }
+
+    /**
+     * Tells whether a portal execution stopped at its row limit.
+     *
+     * @return true when the library reports PortalSuspended, otherwise false
+     */
+    public boolean suspended() {
+        return suspended;
     }
 
     private int meta(int column, int item) {

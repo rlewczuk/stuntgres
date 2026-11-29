@@ -27,6 +27,7 @@ class NativeModeTest {
             Feature.CLOSE_PREPARED, Feature.CLOSE_PORTAL, Feature.SOCKET_POLL,
             Feature.CURRENT_TIME_USEC, Feature.CHUNKED_ROWS, Feature.EXT_VERSION,
             Feature.EXT_CLUSTER_DROP, Feature.EXT_RESET, Feature.EXT_DUMP, Feature.EXT_RESTORE,
+            Feature.EXT_BIND_PORTAL, Feature.EXT_EXECUTE_PORTAL, Feature.EXT_RESULT_SUSPENDED,
         };
         for (int feature : features) {
             assertTrue(PqLibrary.hasFeature(feature), () -> "missing SPQ" + Feature.name(feature));

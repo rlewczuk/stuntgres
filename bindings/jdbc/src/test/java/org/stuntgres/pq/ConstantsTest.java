@@ -91,11 +91,17 @@ class ConstantsTest {
         assertEquals(7, Feature.EXT_RESET);
         assertEquals(8, Feature.EXT_DUMP);
         assertEquals(9, Feature.EXT_RESTORE);
-        assertEquals(10, Feature.COUNT);
+        assertEquals(10, Feature.EXT_BIND_PORTAL);
+        assertEquals(11, Feature.EXT_EXECUTE_PORTAL);
+        assertEquals(12, Feature.EXT_RESULT_SUSPENDED);
+        assertEquals(13, Feature.COUNT);
         assertEquals("closePrepared", Feature.name(0));
         assertEquals("setChunkedRowsMode", Feature.name(4));
         assertEquals("Xversion", Feature.name(5));
         assertEquals("Xrestore", Feature.name(9));
+        assertEquals("XbindPortal", Feature.name(10));
+        assertEquals("XexecutePortal", Feature.name(11));
+        assertEquals("XresultSuspended", Feature.name(12));
     }
 
     @Test

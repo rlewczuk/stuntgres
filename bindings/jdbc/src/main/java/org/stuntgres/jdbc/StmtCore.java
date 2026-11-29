@@ -80,12 +80,49 @@ abstract class StmtCore extends StatementRoot {
         while (!openResultSets.isEmpty()) {
             openResultSets.get(openResultSets.size() - 1).close();
         }
-        results.clear();
+        SQLException unhanded = closeUnhandedResults(null);
         resultIndex = 0;
         keyParts.clear();
         // Keep keysRequested: parsing sets the next execution's intent before this cleanup.
         lastOid = 0;
         clearWarningChain();
+        if (unhanded != null) {
+            throw unhanded;
+        }
+    }
+
+    // The caller holds connection.lock. Closes the row data of an outcome that was never
+    // handed out; a handed-out result set owns its own close.
+    final void closeUnhanded(StmtResult result) throws SQLException {
+        if (result.resultSet == null && result.rows instanceof SliceRows slices) {
+            slices.close();
+        }
+    }
+
+    /**
+     * Closes every outcome whose result set was never handed out and clears the outcome
+     * list. The caller holds connection.lock.
+     *
+     * @param primary a failure the close failures are recorded on, or null
+     * @return the first close failure when primary is null, otherwise null
+     */
+    final SQLException closeUnhandedResults(Throwable primary) {
+        SQLException failure = null;
+        for (StmtResult result : results) {
+            try {
+                closeUnhanded(result);
+            } catch (SQLException closeFailure) {
+                if (primary != null) {
+                    StmtRun.suppress(primary, closeFailure);
+                } else if (failure == null) {
+                    failure = closeFailure;
+                } else {
+                    StmtRun.suppress(failure, closeFailure);
+                }
+            }
+        }
+        results.clear();
+        return failure;
     }
 
     void startTimer() {

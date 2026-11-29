@@ -24,12 +24,19 @@ public final class Feature {
     @Native public static final int EXT_DUMP = 8;
     /** {@code SPQXrestore}. */
     @Native public static final int EXT_RESTORE = 9;
+    /** {@code SPQXbindPortal}. */
+    @Native public static final int EXT_BIND_PORTAL = 10;
+    /** {@code SPQXexecutePortal}. */
+    @Native public static final int EXT_EXECUTE_PORTAL = 11;
+    /** {@code SPQXresultSuspended}. */
+    @Native public static final int EXT_RESULT_SUSPENDED = 12;
     /** Number of features. */
-    @Native public static final int COUNT = 10;
+    @Native public static final int COUNT = 13;
 
     private static final String[] NAMES = {
         "closePrepared", "closePortal", "socketPoll", "getCurrentTimeUSec",
         "setChunkedRowsMode", "Xversion", "XclusterDrop", "Xreset", "Xdump", "Xrestore",
+        "XbindPortal", "XexecutePortal", "XresultSuspended",
     };
 
     private Feature() {

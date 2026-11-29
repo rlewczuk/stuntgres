@@ -51,7 +51,8 @@ class NativeExtractorTest {
     private static final String TARGET = "libspq.so";
     private static final String INDEX = "natives.sha256";
     private static final String CACHE = "stuntgres.native.cache";
-    private static final String ALL = "loaded prefix=SPQ features=1111111111 file=libspq.so\n";
+    private static final String ALL =
+        "loaded prefix=SPQ features=1111111111111 file=libspq.so\n";
     private static final String LOAD = "cannot load the stuntgres native libraries: ";
     private static final String FAILED = "failed kind=2 message=";
     private static final String MAPS = "mapped shims=0 targets=0\n";

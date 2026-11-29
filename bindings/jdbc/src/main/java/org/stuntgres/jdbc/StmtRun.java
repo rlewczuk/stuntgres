@@ -11,6 +11,7 @@ import org.stuntgres.pq.ExecStatus;
 import org.stuntgres.pq.PqConnection;
 import org.stuntgres.pq.PqException;
 import org.stuntgres.pq.PqResult;
+import org.stuntgres.pq.TransactionStatus;
 import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
@@ -59,7 +60,10 @@ abstract class StmtRun extends StmtCore {
         checkOpen();
         if (closeOnCompletion && !openResultSets.isEmpty()) {
             // Discard old unhanded rows so teardown can complete on the last live result.
-            results.clear();
+            SQLException failure = closeUnhandedResults(null);
+            if (failure != null) {
+                throw failure;
+            }
         }
         closeResults();
         if (statements.isEmpty()) {
@@ -69,6 +73,7 @@ abstract class StmtRun extends StmtCore {
             return;
         }
 
+        boolean single = statements.size() == 1;
         int token = connection.beginExecute(statements.get(0), statements.size() > 1);
         Throwable primary = null;
         try {
@@ -77,7 +82,7 @@ abstract class StmtRun extends StmtCore {
                 startTimer();
                 int offset = 0;
                 for (NativeStatement statement : statements) {
-                    results.add(execOne(statement, parameters, offset));
+                    results.add(execOne(statement, parameters, offset, single));
                     offset += statement.parameterCount();
                 }
             } catch (Throwable failure) {
@@ -92,7 +97,7 @@ abstract class StmtRun extends StmtCore {
             }
         } catch (Throwable failure) {
             // The outcomes have not been handed out. Drop them without clearing new warnings.
-            results.clear();
+            closeUnhandedResults(failure);
             keyParts.clear();
             resultIndex = 0;
             lastOid = 0;
@@ -132,8 +137,8 @@ abstract class StmtRun extends StmtCore {
         }
     }
 
-    final StmtResult execOne(NativeStatement statement, ParamValue[] parameters, int offset)
-            throws SQLException {
+    final StmtResult execOne(NativeStatement statement, ParamValue[] parameters, int offset,
+            boolean single) throws SQLException {
         int count = statement.parameterCount();
         int[] oids = count == 0 ? NO_PARAMETER_INTS : new int[count];
         byte[][] values = count == 0 ? NO_PARAMETER_VALUES : new byte[count][];
@@ -144,14 +149,19 @@ abstract class StmtRun extends StmtCore {
             values[i] = value.bytes();
             formats[i] = value.format();
         }
+        return executeStatement(statement, oids, values, formats, single);
+    }
 
+    // The hook of the feature layer: the default reads the whole result at once.
+    StmtResult executeStatement(NativeStatement statement, int[] oids, byte[][] values,
+            int[] formats, boolean single) throws SQLException {
         PqConnection pq = connection.pq();
         try {
             PqResult result = pq.execParams(statement.sql(), oids, values, formats);
             try {
                 drainNotices();
             } catch (Throwable failure) {
-                if (isError(result.status())) {
+                if (isErrorStatus(result.status())) {
                     SQLException primary = serverError(result);
                     suppress(primary, failure);
                     throw primary;
@@ -180,13 +190,13 @@ abstract class StmtRun extends StmtCore {
         }
     }
 
-    private StmtResult commandResult(PqResult result) {
+    final StmtResult commandResult(PqResult result) {
         lastOid = result.oidValue();
         String tuples = result.commandTuples();
         return new StmtResult(tuples.isEmpty() ? 0 : Long.parseLong(tuples));
     }
 
-    private SQLException refuseCopy(PqConnection pq, boolean out) throws PqException, SQLException {
+    final SQLException refuseCopy(PqConnection pq, boolean out) throws PqException, SQLException {
         PqResult error = null;
         try {
             if (out) {
@@ -197,7 +207,7 @@ abstract class StmtRun extends StmtCore {
                 pq.putCopyEnd(COPY_MESSAGE);
             }
             for (PqResult result; (result = pq.getResult()) != null;) {
-                if (!out && error == null && isError(result.status())) {
+                if (!out && error == null && isErrorStatus(result.status())) {
                     error = result;
                 }
             }
@@ -219,11 +229,11 @@ abstract class StmtRun extends StmtCore {
         return serverError(error);
     }
 
-    private void drainNotices() throws SQLException {
+    final void drainNotices() throws SQLException {
         connection.drainNotices(this::addWarning);
     }
 
-    private SQLException pqFailure(PqException failure) {
+    final SQLException pqFailure(PqException failure) {
         // Collect admitted notices before mapping can retire a bad connection.
         Throwable noticeFailure = null;
         try {
@@ -238,16 +248,16 @@ abstract class StmtRun extends StmtCore {
         return primary;
     }
 
-    private SQLException serverError(PqResult result) {
+    final SQLException serverError(PqResult result) {
         return Errors.server(result, connection.logServerErrorDetail());
     }
 
-    private static boolean isError(int status) {
+    static final boolean isErrorStatus(int status) {
         return status == ExecStatus.FATAL_ERROR || status == ExecStatus.NONFATAL_ERROR
                 || status == ExecStatus.BAD_RESPONSE;
     }
 
-    private static void suppress(Throwable primary, Throwable secondary) {
+    static final void suppress(Throwable primary, Throwable secondary) {
         if (primary != secondary) {
             try {
                 primary.addSuppressed(secondary);
@@ -255,6 +265,54 @@ abstract class StmtRun extends StmtCore {
                 // Recording a secondary failure must not replace the primary.
             }
         }
+    }
+
+    // The caller holds connection.lock. Closes a portal and its prepared statement,
+    // best effort, and returns the first failure with later ones suppressed. When the
+    // connection is open but the transaction is idle the server has already dropped the
+    // portal, so only the named statement is closed; a closed connection sends nothing.
+    final SQLException closePortal(String portal, String statement) {
+        PqConnection pq;
+        try {
+            pq = connection.pq();
+        } catch (SQLException closedConnection) {
+            return null;
+        }
+        SQLException failure = null;
+        boolean portalExists;
+        try {
+            portalExists = pq.transactionStatus() != TransactionStatus.IDLE;
+        } catch (PqException e) {
+            failure = pqFailure(e);
+            portalExists = false;
+        }
+        if (portalExists) {
+            try {
+                PqResult result = pq.closePortal(portal);
+                if (isErrorStatus(result.status())) {
+                    failure = recordFailure(failure, serverError(result));
+                }
+            } catch (PqException e) {
+                failure = recordFailure(failure, pqFailure(e));
+            }
+        }
+        try {
+            PqResult result = pq.closePrepared(statement);
+            if (isErrorStatus(result.status())) {
+                failure = recordFailure(failure, serverError(result));
+            }
+        } catch (PqException e) {
+            failure = recordFailure(failure, pqFailure(e));
+        }
+        return failure;
+    }
+
+    private static SQLException recordFailure(SQLException primary, SQLException secondary) {
+        if (primary == null) {
+            return secondary;
+        }
+        suppress(primary, secondary);
+        return primary;
     }
 
     final PgResultSet resultSet(int index) throws SQLException {
