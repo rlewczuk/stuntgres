@@ -23,7 +23,7 @@ import java.util.Calendar;
  * design section 8 names for it. The parameter index is ignored; the result of the last
  * call is in {@link #value}.
  */
-final class SetterCalls {
+class SetterCalls {
     final ConversionContext context;
     ParamValue value;
 
