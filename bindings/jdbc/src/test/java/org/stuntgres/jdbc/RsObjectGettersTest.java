@@ -242,10 +242,8 @@ class RsObjectGettersTest {
             assertFalse(rows.wasNull());
             assertReadNull(rows, rows.getObject(2, SQLXML.class));
             assertPsqlState("22023", () -> rows.getObject(3, SQLXML.class));
-            assertSqlState(SQLFeatureNotSupportedException.class, "0A000",
-                    () -> rows.getObject(4, Blob.class));
-            assertSqlState(SQLFeatureNotSupportedException.class, "0A000",
-                    () -> rows.getObject(5, Clob.class));
+            assertPsqlState("22003", () -> rows.getObject(4, Blob.class));
+            assertInstanceOf(Clob.class, rows.getObject(5, Clob.class));
             assertPsqlState("22023", () -> rows.getObject(3, Blob.class));
             assertPsqlState("22023", () -> rows.getObject(3, Clob.class));
             SQLException nullClass = assertPsqlState("22023",
