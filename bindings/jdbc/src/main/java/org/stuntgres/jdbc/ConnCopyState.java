@@ -16,8 +16,8 @@ import org.stuntgres.util.PSQLException;
 import org.stuntgres.util.PSQLState;
 
 /**
- * The COPY state of one connection: starts a COPY FROM STDIN, owns the operation in
- * progress and refuses other statement execution while it runs. The caller holds the
+ * The COPY state of one connection: starts a COPY in either direction, owns the operation
+ * in progress and refuses other statement execution while it runs. The caller holds the
  * connection lock for {@link #beginExecute}, {@link #checkNoCopy} and
  * {@link #copyFinished}.
  */
@@ -27,8 +27,8 @@ abstract class ConnCopyState extends ConnXml {
             "A COPY operation is in progress on this connection.";
     private static final String NOT_A_COPY =
             "The statement did not start a COPY operation.";
-    private static final String CLIENT_COPY =
-            "The statement starts a copy to the client; only COPY FROM STDIN is supported.";
+    private static final String COPY_BOTH_UNSUPPORTED =
+            "A COPY in both directions is not supported.";
 
     CopyOp activeCopy;
 
@@ -37,13 +37,13 @@ abstract class ConnCopyState extends ConnXml {
     }
 
     /**
-     * Starts a COPY FROM STDIN and returns the operation in progress.
+     * Starts a COPY in either direction and returns the operation in progress.
      *
      * @param sql the COPY statement
-     * @return the active copy-in operation
-     * @throws SQLException with SQLState 55000 when the text does not start a COPY FROM
-     *         STDIN or a copy is already in progress, 42809 for a copy to the client,
-     *         or the server's error
+     * @return the active copy operation
+     * @throws SQLException with SQLState 55000 when the text does not start a COPY in
+     *         either direction or a copy is already in progress, 42809 for a COPY in both
+     *         directions, or the server's error
      */
     public CopyOperation startCopy(String sql) throws SQLException {
         lock.lock();
@@ -69,9 +69,14 @@ abstract class ConnCopyState extends ConnXml {
                 activeCopy = op;
                 return op;
             }
-            if (status == ExecStatus.COPY_OUT || status == ExecStatus.COPY_BOTH) {
+            if (status == ExecStatus.COPY_OUT) {
+                CopyOutOp op = new CopyOutOp(this, result, token);
+                activeCopy = op;
+                return op;
+            }
+            if (status == ExecStatus.COPY_BOTH) {
                 PSQLException primary =
-                        new PSQLException(CLIENT_COPY, PSQLState.WRONG_OBJECT_TYPE);
+                        new PSQLException(COPY_BOTH_UNSUPPORTED, PSQLState.WRONG_OBJECT_TYPE);
                 drainClientCopy(pq, primary);
                 endAndSuppress(token, false, primary);
                 throw primary;
