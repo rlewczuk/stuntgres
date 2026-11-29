@@ -81,6 +81,17 @@ final class ConnectionHandle implements InvocationHandler {
     }
 
     /**
+     * Forwards an error raised through one of this connection's statement handles to the
+     * owning pooled connection, which delivers it to its listeners when the SQLState is
+     * fatal (JDBC-FEATURES 9.1).
+     *
+     * @param e the error raised through a statement handle of this connection
+     */
+    void fireError(SQLException e) {
+        owner.fireConnectionError(e);
+    }
+
+    /**
      * Marks the handle closed, rolls back an open transaction, clears warnings and fires
      * one close event. A rollback failure is rethrown after the event has fired.
      *
