@@ -1,4 +1,4 @@
-.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps libspq libspq-check cpython cpython-check
+.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps libspq libspq-check cpython cpython-check jdbc jdbc-check
 
 # Library packages (including pgserver) may list only stuntgres/... paths;
 # cmd/stuntgres may also use cobra, viper and their dependencies.
@@ -141,3 +141,27 @@ cpython-check: cpython
 	$(PYTHON) -I -W error $(CPYTHON_SRC)/tools/wheel_smoke.py $(CPYTHON_SITE)
 	$(if $(filter 1,$(REFERENCE)),$(CPYTHON_RUN) --mode oracle)
 	$(if $(filter 1,$(SERVER)),$(CPYTHON_RUN) --mode server)
+
+# jdbc: the JDBC driver over libspq (docs/JDBC.md). These targets need a JDK 17 or
+# newer named by JAVA_HOME and Maven; they are not part of quickcheck.
+JDBC_OUT = build/jdbc
+JDBC_SRC = bindings/jdbc
+JDBC_JARS = $(JDBC_OUT)/stuntgres-jdbc-*.jar
+
+# Build the jar with the native files of this platform and check its layout.
+jdbc: libspq
+	$(MAKE) -C $(JDBC_SRC) jar LIBSPQ=$(CURDIR)/build/libspq/lib/libspq.so
+	mkdir -p $(JDBC_OUT)
+	cp $(JDBC_SRC)/target/stuntgres-jdbc-*.jar $(JDBC_OUT)/
+	$(JDBC_SRC)/tools/check_jar.sh $(JDBC_JARS) $$(uname -m) --with-libspq
+
+# Run the suite in unit and native mode and the jar smoke test; REFERENCE=1 adds
+# reference and oracle mode (Docker), SERVER=1 adds server mode.
+jdbc-check: jdbc
+	$(MAKE) -C $(JDBC_SRC) check MODE=unit
+	$(MAKE) -C $(JDBC_SRC) check MODE=native
+	$(if $(filter 1,$(REFERENCE)),$(MAKE) -C $(JDBC_SRC) check MODE=reference)
+	$(if $(filter 1,$(REFERENCE)),$(MAKE) -C $(JDBC_SRC) check MODE=oracle)
+	$(if $(filter 1,$(SERVER)),$(MAKE) -C $(JDBC_SRC) check MODE=server)
+	$(JAVA_HOME)/bin/java --enable-native-access=ALL-UNNAMED -cp $(JDBC_JARS) \
+		$(JDBC_SRC)/tools/JarSmoke.java
