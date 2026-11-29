@@ -340,8 +340,10 @@ func (e *Engine) endAdmitted(
 	return EndResult{Committed: committed}, nil
 }
 
-// prepareTransactionState excludes an extended command's initial physical
-// transaction, without changing genuinely retained or previously executed work.
+// prepareTransactionState excludes an extended two-phase control's initial
+// physical transaction, without changing genuinely retained or previously
+// executed work: an idle first Execute is block-free, while a retained message
+// or a later Execute in the same cycle stays inside its implicit block.
 func (s *StatementScope) prepareTransactionState(state session.TxState) session.TxState {
 	if state == session.TxIdle && s.outcome.message {
 		return session.TxImplicit
@@ -373,7 +375,7 @@ func (s *StatementScope) executeControl(control *parser.TransactionControl, coun
 	state, ref := t.State, t.Ref
 	t.Mu.Unlock()
 	controlState := state
-	if control.Kind == parser.KindPrepareTransaction {
+	if control.Kind == parser.KindPrepareTransaction || control.Kind == parser.KindCommitPrepared || control.Kind == parser.KindRollbackPrepared {
 		controlState = s.prepareTransactionState(state)
 	}
 	step := session.ClassifyControl(control.Kind, control.Chain, controlState)
