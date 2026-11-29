@@ -33,6 +33,10 @@ class StmtExtensionsTest {
                 PGStatement.class.getField("DATE_NEGATIVE_INFINITY").getLong(null));
         assertEquals(DateTimeText.POSITIVE_SMALLER_INFINITY,
                 PGStatement.class.getField("DATE_POSITIVE_SMALLER_INFINITY").getLong(null));
+        long negativeSmaller =
+                PGStatement.class.getField("DATE_NEGATIVE_SMALLER_INFINITY").getLong(null);
+        assertEquals(-185543533774800000L, negativeSmaller);
+        assertEquals(-PGStatement.DATE_POSITIVE_SMALLER_INFINITY, negativeSmaller);
     }
 
     @Test

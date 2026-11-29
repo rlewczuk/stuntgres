@@ -202,6 +202,23 @@ class PGPropertyTest {
     }
 
     @Test
+    void getSetStringReadsOnlyLocalStrings() {
+        Properties defaults = new Properties();
+        defaults.setProperty("queryTimeout", "5");
+        Properties properties = new Properties(defaults);
+        PGProperty queryTimeout = PGProperty.QUERY_TIMEOUT;
+        assertNull(queryTimeout.getSetString(properties));       // inherited default
+        assertFalse(queryTimeout.isPresent(properties));
+        properties.setProperty("queryTimeout", "7");             // local String
+        assertEquals("7", queryTimeout.getSetString(properties));
+        assertTrue(queryTimeout.isPresent(properties));
+        properties.put("queryTimeout", 99);                      // local non-String
+        assertNull(queryTimeout.getSetString(properties));
+        assertFalse(queryTimeout.isPresent(properties));
+        assertNull(PGProperty.PREPARE_THRESHOLD.getSetString(new Properties())); // absent
+    }
+
+    @Test
     void driverPropertyInfo() {
         Properties properties = new Properties();
         PGProperty.AUTOSAVE.set(properties, "always");

@@ -1,6 +1,7 @@
 package org.stuntgres.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -183,5 +184,20 @@ class ValueClassesTest {
         assertEquals(CASES.size(), count);
         assertTrue(count > 100, "cases: " + count);
         assertEquals("", String.join("\n", failures));
+    }
+
+    @Test
+    void protectedStaticEqualsTruthTable() throws SQLException {
+        PGobject first = obj("json", "{}");
+        PGobject same = obj("json", "{}");
+        PGobject other = obj("json", "[]");
+        assertTrue(PGobject.equals(null, null));
+        assertTrue(PGobject.equals(first, first));
+        assertTrue(PGobject.equals(first, same));
+        assertTrue(PGobject.equals(new String("x"), new String("x")));
+        assertFalse(PGobject.equals(null, first));
+        assertFalse(PGobject.equals(first, null));
+        assertFalse(PGobject.equals(first, other));
+        assertFalse(PGobject.equals("x", "y"));
     }
 }

@@ -325,9 +325,21 @@ public enum PGProperty {
         return value == null ? null : parseInteger(value);
     }
 
+    /**
+     * Returns the local string stored for this property, excluding inherited defaults and
+     * non-String values.
+     *
+     * @param properties the property set
+     * @return the local string, or null
+     */
+    public String getSetString(Properties properties) {
+        Object value = properties.get(name);
+        return value instanceof String ? (String) value : null;
+    }
+
     /** Returns whether the local entry is a string, excluding inherited defaults. */
     public boolean isPresent(Properties properties) {
-        return properties.get(name) instanceof String;
+        return getSetString(properties) != null;
     }
 
     /** Returns fresh metadata with the effective value and the shared choice array. */

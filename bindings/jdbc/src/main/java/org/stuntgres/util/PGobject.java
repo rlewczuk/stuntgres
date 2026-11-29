@@ -73,7 +73,19 @@ public class PGobject implements Serializable, Cloneable {
             return false;
         }
         String other = ((PGobject) obj).getValue();
-        return other == null ? getValue() == null : other.equals(getValue());
+        return equals(other, getValue());
+    }
+
+    /**
+     * Compares two values, treating two nulls as equal.
+     *
+     * @param a the first value
+     * @param b the second value
+     * @return true when the arguments are the same reference, both null, or
+     *         {@code a.equals(b)}
+     */
+    protected static boolean equals(Object a, Object b) {
+        return a == b || a != null && a.equals(b);
     }
 
     /** Returns a shallow copy of this object. */

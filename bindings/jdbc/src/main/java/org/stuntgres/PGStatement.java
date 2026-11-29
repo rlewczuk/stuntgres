@@ -13,6 +13,9 @@ public interface PGStatement {
     /** Alternate millisecond value representing positive date or timestamp infinity. */
     long DATE_POSITIVE_SMALLER_INFINITY = 185543533774800000L;
 
+    /** Alternate millisecond value representing negative date or timestamp infinity. */
+    long DATE_NEGATIVE_SMALLER_INFINITY = -185543533774800000L;
+
     /**
      * Returns the last command's OID if a command result is current.
      *

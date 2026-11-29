@@ -44,7 +44,8 @@ abstract class StmtCore extends StatementRoot {
         this.resultSetConcurrency = concurrency;
         this.resultSetHoldability = holdability;
         this.fetchSize = connection.defaultRowFetchSize;
-        this.timeoutMillis = connection.defaultQueryTimeoutMillis;
+        // The connection's current whole-second value; int seconds times 1000L stays in long.
+        this.timeoutMillis = connection.getQueryTimeout() * 1000L;
     }
 
     // The caller holds connection.lock.

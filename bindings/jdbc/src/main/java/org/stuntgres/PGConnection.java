@@ -111,6 +111,23 @@ public interface PGConnection {
      */
     void setDefaultFetchSize(int fetchSize) throws SQLException;
 
+    /**
+     * Returns the query timeout for statements created from this connection afterwards, in
+     * seconds; zero means that no client timer is scheduled.
+     *
+     * @return the timeout in seconds
+     */
+    int getQueryTimeout();
+
+    /**
+     * Sets the query timeout for statements created from this connection afterwards;
+     * existing statements keep their timeout. Zero disables the client timer.
+     *
+     * @param seconds the timeout in seconds
+     * @throws SQLException when {@code seconds} is negative ({@code 22023})
+     */
+    void setQueryTimeout(int seconds) throws SQLException;
+
     /** Returns the adaptive-fetch flag. */
     boolean getAdaptiveFetch();
 

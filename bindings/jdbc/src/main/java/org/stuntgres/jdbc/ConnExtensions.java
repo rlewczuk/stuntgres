@@ -18,10 +18,11 @@ import org.stuntgres.util.PGobject;
 
 /**
  * Connection-level PGConnection methods and the defaults new statements inherit.
- * StmtCore/StmtExtensions copy ConnCore's immutable defaults when they are constructed,
- * so the default fetch size is applied after each ConnFactories factory call; all
- * nine public factory forms are overridden because ConnFactories routes between them.
- * A future factory added to ConnFactories must be overridden here too.
+ * StmtCore copies the connection's current query timeout through getQueryTimeout() when
+ * a statement is constructed; the default fetch size is still applied after each
+ * ConnFactories factory call, and all nine public factory forms are overridden because
+ * ConnFactories routes between them. A future factory added to ConnFactories must be
+ * overridden here too.
  */
 abstract class ConnExtensions extends ConnFactories implements PGConnection {
     private static final List<String> PARAMETER_STATUS_NAMES = List.of(
@@ -35,6 +36,7 @@ abstract class ConnExtensions extends ConnFactories implements PGConnection {
     private int defaultFetchSize;
     private int prepareThreshold;
     private boolean adaptiveFetch;
+    private int queryTimeout;
     private Map<String, String> parameterStatuses = Map.of();
 
     ConnExtensions(Properties info, String url) throws SQLException {
@@ -42,6 +44,7 @@ abstract class ConnExtensions extends ConnFactories implements PGConnection {
         defaultFetchSize = defaultRowFetchSize;
         prepareThreshold = defaultPrepareThreshold;
         adaptiveFetch = defaultAdaptiveFetch;
+        queryTimeout = (int) (defaultQueryTimeoutMillis / 1000L);
         try {
             backendPid = pq().backendPid();
         } catch (PqException problem) {
@@ -258,6 +261,37 @@ abstract class ConnExtensions extends ConnFactories implements PGConnection {
         lock.lock();
         try {
             defaultFetchSize = fetchSize;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Returns the connection's current query timeout in seconds; zero means no timer. */
+    @Override
+    public int getQueryTimeout() {
+        lock.lock();
+        try {
+            return queryTimeout;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Stores the query timeout for statements created afterwards; existing statements
+     * keep theirs. Zero disables the client timer.
+     *
+     * @param seconds the timeout in seconds
+     * @throws SQLException when {@code seconds} is negative ({@code 22023})
+     */
+    @Override
+    public void setQueryTimeout(int seconds) throws SQLException {
+        if (seconds < 0) {
+            throw Errors.invalidValue("queryTimeout", seconds);
+        }
+        lock.lock();
+        try {
+            queryTimeout = seconds;
         } finally {
             lock.unlock();
         }
