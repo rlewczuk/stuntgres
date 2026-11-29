@@ -1,0 +1,934 @@
+# Generated from the pgjdbc 42.7.13 jar of the test class path by
+# .cswd/tmp/JDBC-PGAPI-01-SURFACE/Surface.java; do not edit by hand.
+# Required members:
+org.stuntgres.Driver|boolean acceptsURL(java.lang.String)
+org.stuntgres.Driver|boolean jdbcCompliant()
+org.stuntgres.Driver|int getMajorVersion()
+org.stuntgres.Driver|int getMinorVersion()
+org.stuntgres.Driver|java.sql.Connection connect(java.lang.String,java.util.Properties)
+org.stuntgres.Driver|java.sql.DriverPropertyInfo[] getPropertyInfo(java.lang.String,java.util.Properties)
+org.stuntgres.Driver|java.util.logging.Logger getParentLogger()
+org.stuntgres.Driver|static boolean isRegistered()
+org.stuntgres.Driver|static java.util.Properties parseURL(java.lang.String,java.util.Properties)
+org.stuntgres.Driver|static void deregister()
+org.stuntgres.Driver|static void register()
+org.stuntgres.PGConnection|boolean getAdaptiveFetch()
+org.stuntgres.PGConnection|int getBackendPID()
+org.stuntgres.PGConnection|int getDefaultFetchSize()
+org.stuntgres.PGConnection|int getPrepareThreshold()
+org.stuntgres.PGConnection|int getQueryTimeout()
+org.stuntgres.PGConnection|java.lang.String escapeIdentifier(java.lang.String)
+org.stuntgres.PGConnection|java.lang.String escapeLiteral(java.lang.String)
+org.stuntgres.PGConnection|java.lang.String getParameterStatus(java.lang.String)
+org.stuntgres.PGConnection|java.sql.Array createArrayOf(java.lang.String,java.lang.Object)
+org.stuntgres.PGConnection|java.util.Map getParameterStatuses()
+org.stuntgres.PGConnection|org.stuntgres.PGNotification[] getNotifications()
+org.stuntgres.PGConnection|org.stuntgres.PGNotification[] getNotifications(int)
+org.stuntgres.PGConnection|org.stuntgres.copy.CopyManager getCopyAPI()
+org.stuntgres.PGConnection|org.stuntgres.jdbc.AutoSave getAutosave()
+org.stuntgres.PGConnection|org.stuntgres.jdbc.PreferQueryMode getPreferQueryMode()
+org.stuntgres.PGConnection|org.stuntgres.largeobject.LargeObjectManager getLargeObjectAPI()
+org.stuntgres.PGConnection|void addDataType(java.lang.String,java.lang.Class)
+org.stuntgres.PGConnection|void addDataType(java.lang.String,java.lang.String)
+org.stuntgres.PGConnection|void cancelQuery()
+org.stuntgres.PGConnection|void setAdaptiveFetch(boolean)
+org.stuntgres.PGConnection|void setAutosave(org.stuntgres.jdbc.AutoSave)
+org.stuntgres.PGConnection|void setDefaultFetchSize(int)
+org.stuntgres.PGConnection|void setPrepareThreshold(int)
+org.stuntgres.PGConnection|void setQueryTimeout(int)
+org.stuntgres.PGNotification|int getPID()
+org.stuntgres.PGNotification|java.lang.String getName()
+org.stuntgres.PGNotification|java.lang.String getParameter()
+org.stuntgres.PGProperty|boolean getBoolean(java.util.Properties)
+org.stuntgres.PGProperty|boolean isPresent(java.util.Properties)
+org.stuntgres.PGProperty|boolean isRequired()
+org.stuntgres.PGProperty|int getInt(java.util.Properties)
+org.stuntgres.PGProperty|int getIntNoCheck(java.util.Properties)
+org.stuntgres.PGProperty|java.lang.Integer getInteger(java.util.Properties)
+org.stuntgres.PGProperty|java.lang.String getDefaultValue()
+org.stuntgres.PGProperty|java.lang.String getDescription()
+org.stuntgres.PGProperty|java.lang.String getName()
+org.stuntgres.PGProperty|java.lang.String getOrDefault(java.util.Properties)
+org.stuntgres.PGProperty|java.lang.String getOrNull(java.util.Properties)
+org.stuntgres.PGProperty|java.lang.String getSetString(java.util.Properties)
+org.stuntgres.PGProperty|java.lang.String[] getChoices()
+org.stuntgres.PGProperty|java.sql.DriverPropertyInfo toDriverPropertyInfo(java.util.Properties)
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty ADAPTIVE_FETCH
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty ADAPTIVE_FETCH_MAXIMUM
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty ADAPTIVE_FETCH_MINIMUM
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty ALLOW_ENCODING_CHANGES
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty APPLICATION_NAME
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty ASSUME_MIN_SERVER_VERSION
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty AUTHENTICATION_PLUGIN_CLASS_NAME
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty AUTOSAVE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty BINARY_TRANSFER
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty BINARY_TRANSFER_DISABLE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty BINARY_TRANSFER_ENABLE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CANCEL_SIGNAL_TIMEOUT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CHANNEL_BINDING
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CLASS_LOADER_STRATEGY
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CLEANUP_SAVEPOINTS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CONNECT_EXECUTOR
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CONNECT_EXECUTOR_ARG
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CONNECT_TIMEOUT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CONVERT_BOOLEAN_TO_NUMERIC
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty CURRENT_SCHEMA
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty DATABASE_METADATA_CACHE_FIELDS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty DATABASE_METADATA_CACHE_FIELDS_MIB
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty DEFAULT_ROW_FETCH_SIZE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty DISABLE_COLUMN_SANITISER
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty ESCAPE_SYNTAX_CALL_MODE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty FLUSH_CACHE_ON_DDL
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty GROUP_STARTUP_PARAMETERS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty GSS_ENC_MODE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty GSS_LIB
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty GSS_RESPONSE_TIMEOUT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty GSS_USE_DEFAULT_CREDS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty HIDE_UNPRIVILEGED_OBJECTS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty HOST_RECHECK_SECONDS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty JAAS_APPLICATION_NAME
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty JAAS_LOGIN
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty KERBEROS_SERVER_NAME
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty LOAD_BALANCE_HOSTS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty LOCAL_SOCKET_ADDRESS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty LOGGER_FILE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty LOGGER_LEVEL
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty LOGIN_TIMEOUT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty LOG_SERVER_ERROR_DETAIL
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty LOG_UNCLOSED_CONNECTIONS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty MAX_RESULT_BUFFER
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty MAX_SEND_BUFFER_SIZE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty OPTIONS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PASSWORD
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PEM_KEY_ALGORITHM
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PG_DBNAME
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PG_HOST
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PG_PORT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PREFER_QUERY_MODE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PREPARED_STATEMENT_CACHE_QUERIES
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PREPARED_STATEMENT_CACHE_SIZE_MIB
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PREPARE_THRESHOLD
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty PROTOCOL_VERSION
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty QUERY_TIMEOUT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty QUOTE_RETURNING_IDENTIFIERS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty READ_ONLY
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty READ_ONLY_MODE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty RECEIVE_BUFFER_SIZE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty REPLICATION
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty REQUIRE_AUTH
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty REWRITE_BATCHED_INSERTS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty REWRITE_BATCHED_INSERTS_SIZE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SCRAM_MAX_ITERATIONS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SEND_BUFFER_SIZE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SERVICE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SOCKET_FACTORY
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SOCKET_FACTORY_ARG
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SOCKET_TIMEOUT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_CERT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_FACTORY
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_FACTORY_ARG
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_HOSTNAME_VERIFIER
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_KEY
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_MODE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_NEGOTIATION
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_PASSWORD
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_PASSWORD_CALLBACK
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_RESPONSE_TIMEOUT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSL_ROOT_CERT
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty SSPI_SERVICE_CLASS
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty STRING_TYPE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty TARGET_SERVER_TYPE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty TCP_KEEP_ALIVE
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty TCP_NO_DELAY
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty UNKNOWN_LENGTH
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty USER
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty USE_SPNEGO
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty XML_FACTORY_FACTORY
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty forName(java.lang.String)
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty valueOf(java.lang.String)
+org.stuntgres.PGProperty|static org.stuntgres.PGProperty[] values()
+org.stuntgres.PGProperty|void set(java.util.Properties,boolean)
+org.stuntgres.PGProperty|void set(java.util.Properties,int)
+org.stuntgres.PGProperty|void set(java.util.Properties,java.lang.String)
+org.stuntgres.PGRefCursorResultSet|java.lang.String getRefCursor()
+org.stuntgres.PGResultSetMetaData|int getFormat(int)
+org.stuntgres.PGResultSetMetaData|java.lang.String getBaseColumnName(int)
+org.stuntgres.PGResultSetMetaData|java.lang.String getBaseSchemaName(int)
+org.stuntgres.PGResultSetMetaData|java.lang.String getBaseTableName(int)
+org.stuntgres.PGStatement|boolean getAdaptiveFetch()
+org.stuntgres.PGStatement|boolean isUseServerPrepare()
+org.stuntgres.PGStatement|int getPrepareThreshold()
+org.stuntgres.PGStatement|long getLastOID()
+org.stuntgres.PGStatement|static long DATE_NEGATIVE_INFINITY
+org.stuntgres.PGStatement|static long DATE_NEGATIVE_SMALLER_INFINITY
+org.stuntgres.PGStatement|static long DATE_POSITIVE_INFINITY
+org.stuntgres.PGStatement|static long DATE_POSITIVE_SMALLER_INFINITY
+org.stuntgres.PGStatement|void setAdaptiveFetch(boolean)
+org.stuntgres.PGStatement|void setPrepareThreshold(int)
+org.stuntgres.PGStatement|void setUseServerPrepare(boolean)
+org.stuntgres.copy.CopyIn|long endCopy()
+org.stuntgres.copy.CopyIn|void flushCopy()
+org.stuntgres.copy.CopyIn|void writeToCopy(byte[],int,int)
+org.stuntgres.copy.CopyIn|void writeToCopy(org.stuntgres.util.ByteStreamWriter)
+org.stuntgres.copy.CopyManager|long copyIn(java.lang.String,java.io.InputStream)
+org.stuntgres.copy.CopyManager|long copyIn(java.lang.String,java.io.InputStream,int)
+org.stuntgres.copy.CopyManager|long copyIn(java.lang.String,java.io.Reader)
+org.stuntgres.copy.CopyManager|long copyIn(java.lang.String,java.io.Reader,int)
+org.stuntgres.copy.CopyManager|long copyIn(java.lang.String,org.stuntgres.util.ByteStreamWriter)
+org.stuntgres.copy.CopyManager|long copyOut(java.lang.String,java.io.OutputStream)
+org.stuntgres.copy.CopyManager|long copyOut(java.lang.String,java.io.Writer)
+org.stuntgres.copy.CopyManager|org.stuntgres.copy.CopyIn copyIn(java.lang.String)
+org.stuntgres.copy.CopyManager|org.stuntgres.copy.CopyOut copyOut(java.lang.String)
+org.stuntgres.copy.CopyOperation|boolean isActive()
+org.stuntgres.copy.CopyOperation|int getFieldCount()
+org.stuntgres.copy.CopyOperation|int getFieldFormat(int)
+org.stuntgres.copy.CopyOperation|int getFormat()
+org.stuntgres.copy.CopyOperation|long getHandledRowCount()
+org.stuntgres.copy.CopyOperation|void cancelCopy()
+org.stuntgres.copy.CopyOut|byte[] readFromCopy()
+org.stuntgres.copy.CopyOut|byte[] readFromCopy(boolean)
+org.stuntgres.copy.PGCopyInputStream|boolean isActive()
+org.stuntgres.copy.PGCopyInputStream|byte[] readFromCopy()
+org.stuntgres.copy.PGCopyInputStream|byte[] readFromCopy(boolean)
+org.stuntgres.copy.PGCopyInputStream|int available()
+org.stuntgres.copy.PGCopyInputStream|int getFieldCount()
+org.stuntgres.copy.PGCopyInputStream|int getFieldFormat(int)
+org.stuntgres.copy.PGCopyInputStream|int getFormat()
+org.stuntgres.copy.PGCopyInputStream|int read()
+org.stuntgres.copy.PGCopyInputStream|int read(byte[])
+org.stuntgres.copy.PGCopyInputStream|int read(byte[],int,int)
+org.stuntgres.copy.PGCopyInputStream|long getHandledRowCount()
+org.stuntgres.copy.PGCopyInputStream|void cancelCopy()
+org.stuntgres.copy.PGCopyInputStream|void close()
+org.stuntgres.copy.PGCopyOutputStream|boolean isActive()
+org.stuntgres.copy.PGCopyOutputStream|int getFieldCount()
+org.stuntgres.copy.PGCopyOutputStream|int getFieldFormat(int)
+org.stuntgres.copy.PGCopyOutputStream|int getFormat()
+org.stuntgres.copy.PGCopyOutputStream|long endCopy()
+org.stuntgres.copy.PGCopyOutputStream|long getHandledRowCount()
+org.stuntgres.copy.PGCopyOutputStream|void cancelCopy()
+org.stuntgres.copy.PGCopyOutputStream|void close()
+org.stuntgres.copy.PGCopyOutputStream|void flush()
+org.stuntgres.copy.PGCopyOutputStream|void flushCopy()
+org.stuntgres.copy.PGCopyOutputStream|void write(byte[])
+org.stuntgres.copy.PGCopyOutputStream|void write(byte[],int,int)
+org.stuntgres.copy.PGCopyOutputStream|void write(int)
+org.stuntgres.copy.PGCopyOutputStream|void writeToCopy(byte[],int,int)
+org.stuntgres.copy.PGCopyOutputStream|void writeToCopy(org.stuntgres.util.ByteStreamWriter)
+org.stuntgres.core.BaseConnection|void cancelQuery()
+org.stuntgres.ds.PGConnectionPoolDataSource|boolean isDefaultAutoCommit()
+org.stuntgres.ds.PGConnectionPoolDataSource|java.lang.String getDescription()
+org.stuntgres.ds.PGConnectionPoolDataSource|javax.sql.PooledConnection getPooledConnection()
+org.stuntgres.ds.PGConnectionPoolDataSource|javax.sql.PooledConnection getPooledConnection(java.lang.String,java.lang.String)
+org.stuntgres.ds.PGConnectionPoolDataSource|void setDefaultAutoCommit(boolean)
+org.stuntgres.ds.PGPooledConnection|java.sql.Connection getConnection()
+org.stuntgres.ds.PGPooledConnection|javax.sql.ConnectionEvent createConnectionEvent(java.sql.SQLException)
+org.stuntgres.ds.PGPooledConnection|void addConnectionEventListener(javax.sql.ConnectionEventListener)
+org.stuntgres.ds.PGPooledConnection|void addStatementEventListener(javax.sql.StatementEventListener)
+org.stuntgres.ds.PGPooledConnection|void close()
+org.stuntgres.ds.PGPooledConnection|void removeConnectionEventListener(javax.sql.ConnectionEventListener)
+org.stuntgres.ds.PGPooledConnection|void removeStatementEventListener(javax.sql.StatementEventListener)
+org.stuntgres.ds.PGSimpleDataSource|boolean isWrapperFor(java.lang.Class)
+org.stuntgres.ds.PGSimpleDataSource|java.lang.Object unwrap(java.lang.Class)
+org.stuntgres.ds.PGSimpleDataSource|java.lang.String getDescription()
+org.stuntgres.ds.common.BaseDataSource|boolean getAdaptiveFetch()
+org.stuntgres.ds.common.BaseDataSource|boolean getAllowEncodingChanges()
+org.stuntgres.ds.common.BaseDataSource|boolean getBinaryTransfer()
+org.stuntgres.ds.common.BaseDataSource|boolean getCleanupSavepoints()
+org.stuntgres.ds.common.BaseDataSource|boolean getConvertBooleanToNumeric()
+org.stuntgres.ds.common.BaseDataSource|boolean getDisableColumnSanitiser()
+org.stuntgres.ds.common.BaseDataSource|boolean getFlushCacheOnDdl()
+org.stuntgres.ds.common.BaseDataSource|boolean getGroupStartupParameters()
+org.stuntgres.ds.common.BaseDataSource|boolean getGssUseDefaultCreds()
+org.stuntgres.ds.common.BaseDataSource|boolean getHideUnprivilegedObjects()
+org.stuntgres.ds.common.BaseDataSource|boolean getJaasLogin()
+org.stuntgres.ds.common.BaseDataSource|boolean getLoadBalanceHosts()
+org.stuntgres.ds.common.BaseDataSource|boolean getLogServerErrorDetail()
+org.stuntgres.ds.common.BaseDataSource|boolean getLogUnclosedConnections()
+org.stuntgres.ds.common.BaseDataSource|boolean getQuoteReturningIdentifiers()
+org.stuntgres.ds.common.BaseDataSource|boolean getReWriteBatchedInserts()
+org.stuntgres.ds.common.BaseDataSource|boolean getReadOnly()
+org.stuntgres.ds.common.BaseDataSource|boolean getSsl()
+org.stuntgres.ds.common.BaseDataSource|boolean getTcpKeepAlive()
+org.stuntgres.ds.common.BaseDataSource|boolean getTcpNoDelay()
+org.stuntgres.ds.common.BaseDataSource|boolean getUseSpNego()
+org.stuntgres.ds.common.BaseDataSource|boolean isAllowEncodingChanges()
+org.stuntgres.ds.common.BaseDataSource|boolean isCleanupSavePoints()
+org.stuntgres.ds.common.BaseDataSource|boolean isColumnSanitiserDisabled()
+org.stuntgres.ds.common.BaseDataSource|boolean isDisableColumnSanitiser()
+org.stuntgres.ds.common.BaseDataSource|boolean isLoadBalanceHosts()
+org.stuntgres.ds.common.BaseDataSource|boolean isLogUnclosedConnections()
+org.stuntgres.ds.common.BaseDataSource|boolean isReWriteBatchedInserts()
+org.stuntgres.ds.common.BaseDataSource|boolean isReadOnly()
+org.stuntgres.ds.common.BaseDataSource|boolean isSsl()
+org.stuntgres.ds.common.BaseDataSource|boolean isTcpKeepAlive()
+org.stuntgres.ds.common.BaseDataSource|int getAdaptiveFetchMaximum()
+org.stuntgres.ds.common.BaseDataSource|int getAdaptiveFetchMinimum()
+org.stuntgres.ds.common.BaseDataSource|int getCancelSignalTimeout()
+org.stuntgres.ds.common.BaseDataSource|int getConnectTimeout()
+org.stuntgres.ds.common.BaseDataSource|int getDatabaseMetadataCacheFields()
+org.stuntgres.ds.common.BaseDataSource|int getDatabaseMetadataCacheFieldsMiB()
+org.stuntgres.ds.common.BaseDataSource|int getDefaultRowFetchSize()
+org.stuntgres.ds.common.BaseDataSource|int getGssResponseTimeout()
+org.stuntgres.ds.common.BaseDataSource|int getHostRecheckSeconds()
+org.stuntgres.ds.common.BaseDataSource|int getLoginTimeout()
+org.stuntgres.ds.common.BaseDataSource|int getMaxSendBufferSize()
+org.stuntgres.ds.common.BaseDataSource|int getPortNumber()
+org.stuntgres.ds.common.BaseDataSource|int getPrepareThreshold()
+org.stuntgres.ds.common.BaseDataSource|int getPreparedStatementCacheQueries()
+org.stuntgres.ds.common.BaseDataSource|int getPreparedStatementCacheSizeMiB()
+org.stuntgres.ds.common.BaseDataSource|int getProtocolVersion()
+org.stuntgres.ds.common.BaseDataSource|int getQueryTimeout()
+org.stuntgres.ds.common.BaseDataSource|int getReWriteBatchedInsertsSize()
+org.stuntgres.ds.common.BaseDataSource|int getReceiveBufferSize()
+org.stuntgres.ds.common.BaseDataSource|int getRecvBufferSize()
+org.stuntgres.ds.common.BaseDataSource|int getScramMaxIterations()
+org.stuntgres.ds.common.BaseDataSource|int getSendBufferSize()
+org.stuntgres.ds.common.BaseDataSource|int getSocketTimeout()
+org.stuntgres.ds.common.BaseDataSource|int getSslResponseTimeout()
+org.stuntgres.ds.common.BaseDataSource|int getUnknownLength()
+org.stuntgres.ds.common.BaseDataSource|int[] getPortNumbers()
+org.stuntgres.ds.common.BaseDataSource|java.io.PrintWriter getLogWriter()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getApplicationName()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getAssumeMinServerVersion()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getAuthenticationPluginClassName()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getBinaryTransferDisable()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getBinaryTransferEnable()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getChannelBinding()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getClassLoaderStrategy()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getConnectExecutor()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getConnectExecutorArg()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getCurrentSchema()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getDatabaseName()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getDescription()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getEscapeSyntaxCallMode()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getGssEncMode()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getGssLib()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getJaasApplicationName()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getKerberosServerName()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getLocalSocketAddress()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getLoggerFile()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getLoggerLevel()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getMaxResultBuffer()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getOptions()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getPassword()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getPemKeyAlgo()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getPemKeyAlgorithm()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getProperty(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getProperty(org.stuntgres.PGProperty)
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getReadOnlyMode()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getReplication()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getRequireAuth()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getServerName()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSocketFactory()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSocketFactoryArg()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslCert()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslFactoryArg()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslHostnameVerifier()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslKey()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslMode()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslNegotiation()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslPassword()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslPasswordCallback()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslRootCert()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslcert()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslfactory()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslfactoryarg()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslhostnameverifier()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslkey()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslmode()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslpassword()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslpasswordcallback()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSslrootcert()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getSspiServiceClass()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getStringType()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getTargetServerType()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getURL()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getUrl()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getUser()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String getXmlFactoryFactory()
+org.stuntgres.ds.common.BaseDataSource|java.lang.String[] getServerNames()
+org.stuntgres.ds.common.BaseDataSource|java.sql.Connection getConnection()
+org.stuntgres.ds.common.BaseDataSource|java.sql.Connection getConnection(java.lang.String,java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|java.util.logging.Logger getParentLogger()
+org.stuntgres.ds.common.BaseDataSource|org.stuntgres.jdbc.AutoSave getAutosave()
+org.stuntgres.ds.common.BaseDataSource|org.stuntgres.jdbc.PreferQueryMode getPreferQueryMode()
+org.stuntgres.ds.common.BaseDataSource|void setAdaptiveFetch(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setAdaptiveFetchMaximum(int)
+org.stuntgres.ds.common.BaseDataSource|void setAdaptiveFetchMinimum(int)
+org.stuntgres.ds.common.BaseDataSource|void setAllowEncodingChanges(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setApplicationName(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setAssumeMinServerVersion(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setAuthenticationPluginClassName(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setAutosave(org.stuntgres.jdbc.AutoSave)
+org.stuntgres.ds.common.BaseDataSource|void setBinaryTransfer(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setBinaryTransferDisable(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setBinaryTransferEnable(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setCancelSignalTimeout(int)
+org.stuntgres.ds.common.BaseDataSource|void setChannelBinding(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setClassLoaderStrategy(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setCleanupSavePoints(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setCleanupSavepoints(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setConnectExecutor(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setConnectExecutorArg(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setConnectTimeout(int)
+org.stuntgres.ds.common.BaseDataSource|void setConvertBooleanToNumeric(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setCurrentSchema(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setDatabaseMetadataCacheFields(int)
+org.stuntgres.ds.common.BaseDataSource|void setDatabaseMetadataCacheFieldsMiB(int)
+org.stuntgres.ds.common.BaseDataSource|void setDatabaseName(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setDefaultRowFetchSize(int)
+org.stuntgres.ds.common.BaseDataSource|void setDisableColumnSanitiser(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setEscapeSyntaxCallMode(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setFlushCacheOnDdl(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setGroupStartupParameters(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setGssEncMode(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setGssLib(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setGssResponseTimeout(int)
+org.stuntgres.ds.common.BaseDataSource|void setGssUseDefaultCreds(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setHideUnprivilegedObjects(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setHostRecheckSeconds(int)
+org.stuntgres.ds.common.BaseDataSource|void setJaasApplicationName(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setJaasLogin(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setKerberosServerName(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setLoadBalanceHosts(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setLocalSocketAddress(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setLogServerErrorDetail(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setLogUnclosedConnections(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setLogWriter(java.io.PrintWriter)
+org.stuntgres.ds.common.BaseDataSource|void setLoggerFile(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setLoggerLevel(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setLoginTimeout(int)
+org.stuntgres.ds.common.BaseDataSource|void setMaxResultBuffer(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setMaxSendBufferSize(int)
+org.stuntgres.ds.common.BaseDataSource|void setOptions(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setPassword(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setPemKeyAlgo(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setPemKeyAlgorithm(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setPortNumber(int)
+org.stuntgres.ds.common.BaseDataSource|void setPortNumbers(int[])
+org.stuntgres.ds.common.BaseDataSource|void setPreferQueryMode(org.stuntgres.jdbc.PreferQueryMode)
+org.stuntgres.ds.common.BaseDataSource|void setPrepareThreshold(int)
+org.stuntgres.ds.common.BaseDataSource|void setPreparedStatementCacheQueries(int)
+org.stuntgres.ds.common.BaseDataSource|void setPreparedStatementCacheSizeMiB(int)
+org.stuntgres.ds.common.BaseDataSource|void setProperty(java.lang.String,java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setProperty(org.stuntgres.PGProperty,java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setProtocolVersion(int)
+org.stuntgres.ds.common.BaseDataSource|void setQueryTimeout(int)
+org.stuntgres.ds.common.BaseDataSource|void setQuoteReturningIdentifiers(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setReWriteBatchedInserts(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setReWriteBatchedInsertsSize(int)
+org.stuntgres.ds.common.BaseDataSource|void setReadOnly(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setReadOnlyMode(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setReceiveBufferSize(int)
+org.stuntgres.ds.common.BaseDataSource|void setRecvBufferSize(int)
+org.stuntgres.ds.common.BaseDataSource|void setReplication(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setRequireAuth(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setScramMaxIterations(int)
+org.stuntgres.ds.common.BaseDataSource|void setSendBufferSize(int)
+org.stuntgres.ds.common.BaseDataSource|void setServerName(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setServerNames(java.lang.String[])
+org.stuntgres.ds.common.BaseDataSource|void setSocketFactory(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSocketFactoryArg(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSocketTimeout(int)
+org.stuntgres.ds.common.BaseDataSource|void setSsl(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setSslCert(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslFactoryArg(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslHostnameVerifier(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslKey(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslMode(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslNegotiation(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslPassword(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslPasswordCallback(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslResponseTimeout(int)
+org.stuntgres.ds.common.BaseDataSource|void setSslRootCert(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslcert(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslfactory(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslfactoryarg(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslhostnameverifier(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslkey(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslmode(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslpassword(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslpasswordcallback(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSslrootcert(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setSspiServiceClass(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setStringType(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setTargetServerType(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setTcpKeepAlive(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setTcpNoDelay(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setURL(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setUnknownLength(int)
+org.stuntgres.ds.common.BaseDataSource|void setUrl(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setUseSpNego(boolean)
+org.stuntgres.ds.common.BaseDataSource|void setUser(java.lang.String)
+org.stuntgres.ds.common.BaseDataSource|void setXmlFactoryFactory(java.lang.String)
+org.stuntgres.geometric.PGbox|boolean equals(java.lang.Object)
+org.stuntgres.geometric.PGbox|int hashCode()
+org.stuntgres.geometric.PGbox|java.lang.Object clone()
+org.stuntgres.geometric.PGbox|java.lang.String getValue()
+org.stuntgres.geometric.PGbox|org.stuntgres.geometric.PGpoint[] point
+org.stuntgres.geometric.PGbox|void setValue(java.lang.String)
+org.stuntgres.geometric.PGcircle|boolean equals(java.lang.Object)
+org.stuntgres.geometric.PGcircle|double radius
+org.stuntgres.geometric.PGcircle|int hashCode()
+org.stuntgres.geometric.PGcircle|java.lang.Object clone()
+org.stuntgres.geometric.PGcircle|java.lang.String getValue()
+org.stuntgres.geometric.PGcircle|org.stuntgres.geometric.PGpoint center
+org.stuntgres.geometric.PGcircle|void setValue(java.lang.String)
+org.stuntgres.geometric.PGline|boolean equals(java.lang.Object)
+org.stuntgres.geometric.PGline|double a
+org.stuntgres.geometric.PGline|double b
+org.stuntgres.geometric.PGline|double c
+org.stuntgres.geometric.PGline|int hashCode()
+org.stuntgres.geometric.PGline|java.lang.Object clone()
+org.stuntgres.geometric.PGline|java.lang.String getValue()
+org.stuntgres.geometric.PGline|void setValue(java.lang.String)
+org.stuntgres.geometric.PGlseg|boolean equals(java.lang.Object)
+org.stuntgres.geometric.PGlseg|int hashCode()
+org.stuntgres.geometric.PGlseg|java.lang.Object clone()
+org.stuntgres.geometric.PGlseg|java.lang.String getValue()
+org.stuntgres.geometric.PGlseg|org.stuntgres.geometric.PGpoint[] point
+org.stuntgres.geometric.PGlseg|void setValue(java.lang.String)
+org.stuntgres.geometric.PGpath|boolean equals(java.lang.Object)
+org.stuntgres.geometric.PGpath|boolean isClosed()
+org.stuntgres.geometric.PGpath|boolean isOpen()
+org.stuntgres.geometric.PGpath|boolean open
+org.stuntgres.geometric.PGpath|int hashCode()
+org.stuntgres.geometric.PGpath|java.lang.Object clone()
+org.stuntgres.geometric.PGpath|java.lang.String getValue()
+org.stuntgres.geometric.PGpath|org.stuntgres.geometric.PGpoint[] points
+org.stuntgres.geometric.PGpath|void closePath()
+org.stuntgres.geometric.PGpath|void openPath()
+org.stuntgres.geometric.PGpath|void setValue(java.lang.String)
+org.stuntgres.geometric.PGpoint|boolean equals(java.lang.Object)
+org.stuntgres.geometric.PGpoint|boolean isNull
+org.stuntgres.geometric.PGpoint|double x
+org.stuntgres.geometric.PGpoint|double y
+org.stuntgres.geometric.PGpoint|int hashCode()
+org.stuntgres.geometric.PGpoint|java.lang.Object clone()
+org.stuntgres.geometric.PGpoint|java.lang.String getValue()
+org.stuntgres.geometric.PGpoint|void move(double,double)
+org.stuntgres.geometric.PGpoint|void move(int,int)
+org.stuntgres.geometric.PGpoint|void setLocation(int,int)
+org.stuntgres.geometric.PGpoint|void setValue(java.lang.String)
+org.stuntgres.geometric.PGpoint|void translate(double,double)
+org.stuntgres.geometric.PGpoint|void translate(int,int)
+org.stuntgres.geometric.PGpolygon|boolean equals(java.lang.Object)
+org.stuntgres.geometric.PGpolygon|int hashCode()
+org.stuntgres.geometric.PGpolygon|java.lang.Object clone()
+org.stuntgres.geometric.PGpolygon|java.lang.String getValue()
+org.stuntgres.geometric.PGpolygon|org.stuntgres.geometric.PGpoint[] points
+org.stuntgres.geometric.PGpolygon|void setValue(java.lang.String)
+org.stuntgres.jdbc.AutoSave|java.lang.String value()
+org.stuntgres.jdbc.AutoSave|static org.stuntgres.jdbc.AutoSave ALWAYS
+org.stuntgres.jdbc.AutoSave|static org.stuntgres.jdbc.AutoSave CONSERVATIVE
+org.stuntgres.jdbc.AutoSave|static org.stuntgres.jdbc.AutoSave NEVER
+org.stuntgres.jdbc.AutoSave|static org.stuntgres.jdbc.AutoSave of(java.lang.String)
+org.stuntgres.jdbc.AutoSave|static org.stuntgres.jdbc.AutoSave valueOf(java.lang.String)
+org.stuntgres.jdbc.AutoSave|static org.stuntgres.jdbc.AutoSave[] values()
+org.stuntgres.jdbc.EscapeSyntaxCallMode|java.lang.String value()
+org.stuntgres.jdbc.EscapeSyntaxCallMode|static org.stuntgres.jdbc.EscapeSyntaxCallMode CALL
+org.stuntgres.jdbc.EscapeSyntaxCallMode|static org.stuntgres.jdbc.EscapeSyntaxCallMode CALL_IF_NO_RETURN
+org.stuntgres.jdbc.EscapeSyntaxCallMode|static org.stuntgres.jdbc.EscapeSyntaxCallMode SELECT
+org.stuntgres.jdbc.EscapeSyntaxCallMode|static org.stuntgres.jdbc.EscapeSyntaxCallMode of(java.lang.String)
+org.stuntgres.jdbc.EscapeSyntaxCallMode|static org.stuntgres.jdbc.EscapeSyntaxCallMode valueOf(java.lang.String)
+org.stuntgres.jdbc.EscapeSyntaxCallMode|static org.stuntgres.jdbc.EscapeSyntaxCallMode[] values()
+org.stuntgres.jdbc.PgConnection|boolean getAdaptiveFetch()
+org.stuntgres.jdbc.PgConnection|boolean getAutoCommit()
+org.stuntgres.jdbc.PgConnection|boolean isClosed()
+org.stuntgres.jdbc.PgConnection|boolean isReadOnly()
+org.stuntgres.jdbc.PgConnection|boolean isValid(int)
+org.stuntgres.jdbc.PgConnection|boolean isWrapperFor(java.lang.Class)
+org.stuntgres.jdbc.PgConnection|int getBackendPID()
+org.stuntgres.jdbc.PgConnection|int getDefaultFetchSize()
+org.stuntgres.jdbc.PgConnection|int getHoldability()
+org.stuntgres.jdbc.PgConnection|int getNetworkTimeout()
+org.stuntgres.jdbc.PgConnection|int getPrepareThreshold()
+org.stuntgres.jdbc.PgConnection|int getQueryTimeout()
+org.stuntgres.jdbc.PgConnection|int getTransactionIsolation()
+org.stuntgres.jdbc.PgConnection|java.lang.Object unwrap(java.lang.Class)
+org.stuntgres.jdbc.PgConnection|java.lang.String escapeIdentifier(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.lang.String escapeLiteral(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.lang.String getCatalog()
+org.stuntgres.jdbc.PgConnection|java.lang.String getClientInfo(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.lang.String getParameterStatus(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.lang.String getSchema()
+org.stuntgres.jdbc.PgConnection|java.lang.String nativeSQL(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.sql.Array createArrayOf(java.lang.String,java.lang.Object)
+org.stuntgres.jdbc.PgConnection|java.sql.Array createArrayOf(java.lang.String,java.lang.Object[])
+org.stuntgres.jdbc.PgConnection|java.sql.Blob createBlob()
+org.stuntgres.jdbc.PgConnection|java.sql.CallableStatement prepareCall(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.sql.CallableStatement prepareCall(java.lang.String,int,int)
+org.stuntgres.jdbc.PgConnection|java.sql.CallableStatement prepareCall(java.lang.String,int,int,int)
+org.stuntgres.jdbc.PgConnection|java.sql.Clob createClob()
+org.stuntgres.jdbc.PgConnection|java.sql.DatabaseMetaData getMetaData()
+org.stuntgres.jdbc.PgConnection|java.sql.NClob createNClob()
+org.stuntgres.jdbc.PgConnection|java.sql.PreparedStatement prepareStatement(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.sql.PreparedStatement prepareStatement(java.lang.String,int)
+org.stuntgres.jdbc.PgConnection|java.sql.PreparedStatement prepareStatement(java.lang.String,int,int)
+org.stuntgres.jdbc.PgConnection|java.sql.PreparedStatement prepareStatement(java.lang.String,int,int,int)
+org.stuntgres.jdbc.PgConnection|java.sql.PreparedStatement prepareStatement(java.lang.String,int[])
+org.stuntgres.jdbc.PgConnection|java.sql.PreparedStatement prepareStatement(java.lang.String,java.lang.String[])
+org.stuntgres.jdbc.PgConnection|java.sql.SQLWarning getWarnings()
+org.stuntgres.jdbc.PgConnection|java.sql.SQLXML createSQLXML()
+org.stuntgres.jdbc.PgConnection|java.sql.Savepoint setSavepoint()
+org.stuntgres.jdbc.PgConnection|java.sql.Savepoint setSavepoint(java.lang.String)
+org.stuntgres.jdbc.PgConnection|java.sql.Statement createStatement()
+org.stuntgres.jdbc.PgConnection|java.sql.Statement createStatement(int,int)
+org.stuntgres.jdbc.PgConnection|java.sql.Statement createStatement(int,int,int)
+org.stuntgres.jdbc.PgConnection|java.sql.Struct createStruct(java.lang.String,java.lang.Object[])
+org.stuntgres.jdbc.PgConnection|java.util.Map getParameterStatuses()
+org.stuntgres.jdbc.PgConnection|java.util.Map getTypeMap()
+org.stuntgres.jdbc.PgConnection|java.util.Properties getClientInfo()
+org.stuntgres.jdbc.PgConnection|org.stuntgres.PGNotification[] getNotifications()
+org.stuntgres.jdbc.PgConnection|org.stuntgres.PGNotification[] getNotifications(int)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.copy.CopyManager getCopyAPI()
+org.stuntgres.jdbc.PgConnection|org.stuntgres.jdbc.AutoSave getAutosave()
+org.stuntgres.jdbc.PgConnection|org.stuntgres.jdbc.PreferQueryMode getPreferQueryMode()
+org.stuntgres.jdbc.PgConnection|org.stuntgres.largeobject.LargeObjectManager getLargeObjectAPI()
+org.stuntgres.jdbc.PgConnection|void abort(java.util.concurrent.Executor)
+org.stuntgres.jdbc.PgConnection|void addDataType(java.lang.String,java.lang.Class)
+org.stuntgres.jdbc.PgConnection|void addDataType(java.lang.String,java.lang.String)
+org.stuntgres.jdbc.PgConnection|void cancelQuery()
+org.stuntgres.jdbc.PgConnection|void clearWarnings()
+org.stuntgres.jdbc.PgConnection|void close()
+org.stuntgres.jdbc.PgConnection|void commit()
+org.stuntgres.jdbc.PgConnection|void releaseSavepoint(java.sql.Savepoint)
+org.stuntgres.jdbc.PgConnection|void rollback()
+org.stuntgres.jdbc.PgConnection|void rollback(java.sql.Savepoint)
+org.stuntgres.jdbc.PgConnection|void setAdaptiveFetch(boolean)
+org.stuntgres.jdbc.PgConnection|void setAutoCommit(boolean)
+org.stuntgres.jdbc.PgConnection|void setAutosave(org.stuntgres.jdbc.AutoSave)
+org.stuntgres.jdbc.PgConnection|void setCatalog(java.lang.String)
+org.stuntgres.jdbc.PgConnection|void setClientInfo(java.lang.String,java.lang.String)
+org.stuntgres.jdbc.PgConnection|void setClientInfo(java.util.Properties)
+org.stuntgres.jdbc.PgConnection|void setDefaultFetchSize(int)
+org.stuntgres.jdbc.PgConnection|void setHoldability(int)
+org.stuntgres.jdbc.PgConnection|void setNetworkTimeout(java.util.concurrent.Executor,int)
+org.stuntgres.jdbc.PgConnection|void setPrepareThreshold(int)
+org.stuntgres.jdbc.PgConnection|void setQueryTimeout(int)
+org.stuntgres.jdbc.PgConnection|void setReadOnly(boolean)
+org.stuntgres.jdbc.PgConnection|void setSchema(java.lang.String)
+org.stuntgres.jdbc.PgConnection|void setTransactionIsolation(int)
+org.stuntgres.jdbc.PgConnection|void setTypeMap(java.util.Map)
+org.stuntgres.jdbc.PreferQueryMode|java.lang.String value()
+org.stuntgres.jdbc.PreferQueryMode|static org.stuntgres.jdbc.PreferQueryMode EXTENDED
+org.stuntgres.jdbc.PreferQueryMode|static org.stuntgres.jdbc.PreferQueryMode EXTENDED_CACHE_EVERYTHING
+org.stuntgres.jdbc.PreferQueryMode|static org.stuntgres.jdbc.PreferQueryMode EXTENDED_FOR_PREPARED
+org.stuntgres.jdbc.PreferQueryMode|static org.stuntgres.jdbc.PreferQueryMode SIMPLE
+org.stuntgres.jdbc.PreferQueryMode|static org.stuntgres.jdbc.PreferQueryMode of(java.lang.String)
+org.stuntgres.jdbc.PreferQueryMode|static org.stuntgres.jdbc.PreferQueryMode valueOf(java.lang.String)
+org.stuntgres.jdbc.PreferQueryMode|static org.stuntgres.jdbc.PreferQueryMode[] values()
+org.stuntgres.largeobject.BlobInputStream|boolean markSupported()
+org.stuntgres.largeobject.BlobInputStream|int read()
+org.stuntgres.largeobject.BlobInputStream|int read(byte[],int,int)
+org.stuntgres.largeobject.BlobInputStream|long skip(long)
+org.stuntgres.largeobject.BlobInputStream|void close()
+org.stuntgres.largeobject.BlobInputStream|void mark(int)
+org.stuntgres.largeobject.BlobInputStream|void reset()
+org.stuntgres.largeobject.BlobOutputStream|void close()
+org.stuntgres.largeobject.BlobOutputStream|void flush()
+org.stuntgres.largeobject.BlobOutputStream|void write(byte[],int,int)
+org.stuntgres.largeobject.BlobOutputStream|void write(int)
+org.stuntgres.largeobject.LargeObjectManager|int create()
+org.stuntgres.largeobject.LargeObjectManager|int create(int)
+org.stuntgres.largeobject.LargeObjectManager|long createLO()
+org.stuntgres.largeobject.LargeObjectManager|long createLO(int)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(int)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(int,boolean)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(int,int)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(int,int,boolean)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(long)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(long,boolean)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(long,int)
+org.stuntgres.largeobject.LargeObjectManager|org.stuntgres.largeobject.LargeObject open(long,int,boolean)
+org.stuntgres.largeobject.LargeObjectManager|static int READ
+org.stuntgres.largeobject.LargeObjectManager|static int READWRITE
+org.stuntgres.largeobject.LargeObjectManager|static int WRITE
+org.stuntgres.largeobject.LargeObjectManager|void delete(int)
+org.stuntgres.largeobject.LargeObjectManager|void delete(long)
+org.stuntgres.largeobject.LargeObjectManager|void unlink(int)
+org.stuntgres.largeobject.LargeObjectManager|void unlink(long)
+org.stuntgres.largeobject.LargeObject|byte[] read(int)
+org.stuntgres.largeobject.LargeObject|int getOID()
+org.stuntgres.largeobject.LargeObject|int read(byte[],int,int)
+org.stuntgres.largeobject.LargeObject|int size()
+org.stuntgres.largeobject.LargeObject|int tell()
+org.stuntgres.largeobject.LargeObject|java.io.InputStream getInputStream()
+org.stuntgres.largeobject.LargeObject|java.io.InputStream getInputStream(int,long)
+org.stuntgres.largeobject.LargeObject|java.io.InputStream getInputStream(long)
+org.stuntgres.largeobject.LargeObject|java.io.OutputStream getOutputStream()
+org.stuntgres.largeobject.LargeObject|long getLongOID()
+org.stuntgres.largeobject.LargeObject|long size64()
+org.stuntgres.largeobject.LargeObject|long tell64()
+org.stuntgres.largeobject.LargeObject|org.stuntgres.largeobject.LargeObject copy()
+org.stuntgres.largeobject.LargeObject|static int SEEK_CUR
+org.stuntgres.largeobject.LargeObject|static int SEEK_END
+org.stuntgres.largeobject.LargeObject|static int SEEK_SET
+org.stuntgres.largeobject.LargeObject|void close()
+org.stuntgres.largeobject.LargeObject|void seek(int)
+org.stuntgres.largeobject.LargeObject|void seek(int,int)
+org.stuntgres.largeobject.LargeObject|void seek64(long,int)
+org.stuntgres.largeobject.LargeObject|void truncate(int)
+org.stuntgres.largeobject.LargeObject|void truncate64(long)
+org.stuntgres.largeobject.LargeObject|void write(byte[])
+org.stuntgres.largeobject.LargeObject|void write(byte[],int,int)
+org.stuntgres.largeobject.LargeObject|void write(org.stuntgres.util.ByteStreamWriter)
+org.stuntgres.util.ByteBufferByteStreamWriter|int getLength()
+org.stuntgres.util.ByteBufferByteStreamWriter|void writeTo(org.stuntgres.util.ByteStreamTarget)
+org.stuntgres.util.ByteStreamTarget|java.io.OutputStream getOutputStream()
+org.stuntgres.util.ByteStreamWriter|int getLength()
+org.stuntgres.util.ByteStreamWriter|static org.stuntgres.util.ByteStreamWriter of(java.nio.ByteBuffer[])
+org.stuntgres.util.ByteStreamWriter|void writeTo(org.stuntgres.util.ByteStreamTarget)
+org.stuntgres.util.PGInterval|boolean equals(java.lang.Object)
+org.stuntgres.util.PGInterval|double getSeconds()
+org.stuntgres.util.PGInterval|int getDays()
+org.stuntgres.util.PGInterval|int getHours()
+org.stuntgres.util.PGInterval|int getMicroSeconds()
+org.stuntgres.util.PGInterval|int getMinutes()
+org.stuntgres.util.PGInterval|int getMonths()
+org.stuntgres.util.PGInterval|int getWholeSeconds()
+org.stuntgres.util.PGInterval|int getYears()
+org.stuntgres.util.PGInterval|int hashCode()
+org.stuntgres.util.PGInterval|java.lang.Object clone()
+org.stuntgres.util.PGInterval|java.lang.String getValue()
+org.stuntgres.util.PGInterval|void add(java.util.Calendar)
+org.stuntgres.util.PGInterval|void add(java.util.Date)
+org.stuntgres.util.PGInterval|void add(org.stuntgres.util.PGInterval)
+org.stuntgres.util.PGInterval|void scale(int)
+org.stuntgres.util.PGInterval|void setDays(int)
+org.stuntgres.util.PGInterval|void setHours(int)
+org.stuntgres.util.PGInterval|void setMinutes(int)
+org.stuntgres.util.PGInterval|void setMonths(int)
+org.stuntgres.util.PGInterval|void setSeconds(double)
+org.stuntgres.util.PGInterval|void setValue(int,int,int,int,int,double)
+org.stuntgres.util.PGInterval|void setValue(java.lang.String)
+org.stuntgres.util.PGInterval|void setYears(int)
+org.stuntgres.util.PGTimestamp|boolean equals(java.lang.Object)
+org.stuntgres.util.PGTimestamp|int hashCode()
+org.stuntgres.util.PGTimestamp|java.lang.Object clone()
+org.stuntgres.util.PGTimestamp|java.util.Calendar getCalendar()
+org.stuntgres.util.PGTimestamp|void setCalendar(java.util.Calendar)
+org.stuntgres.util.PGTime|boolean equals(java.lang.Object)
+org.stuntgres.util.PGTime|int hashCode()
+org.stuntgres.util.PGTime|java.lang.Object clone()
+org.stuntgres.util.PGTime|java.util.Calendar getCalendar()
+org.stuntgres.util.PGTime|void setCalendar(java.util.Calendar)
+org.stuntgres.util.PGmoney|boolean equals(java.lang.Object)
+org.stuntgres.util.PGmoney|boolean isNull
+org.stuntgres.util.PGmoney|double val
+org.stuntgres.util.PGmoney|int hashCode()
+org.stuntgres.util.PGmoney|java.lang.Object clone()
+org.stuntgres.util.PGmoney|java.lang.String getValue()
+org.stuntgres.util.PGmoney|void setValue(java.lang.String)
+org.stuntgres.util.PGobject|boolean equals(java.lang.Object)
+org.stuntgres.util.PGobject|boolean isNull()
+org.stuntgres.util.PGobject|int hashCode()
+org.stuntgres.util.PGobject|java.lang.Object clone()
+org.stuntgres.util.PGobject|java.lang.String getType()
+org.stuntgres.util.PGobject|java.lang.String getValue()
+org.stuntgres.util.PGobject|java.lang.String toString()
+org.stuntgres.util.PGobject|java.lang.String type
+org.stuntgres.util.PGobject|java.lang.String value
+org.stuntgres.util.PGobject|static boolean equals(java.lang.Object,java.lang.Object)
+org.stuntgres.util.PGobject|void setType(java.lang.String)
+org.stuntgres.util.PGobject|void setValue(java.lang.String)
+org.stuntgres.util.PSQLException|org.stuntgres.util.ServerErrorMessage getServerErrorMessage()
+org.stuntgres.util.PSQLState|java.lang.String getState()
+org.stuntgres.util.PSQLState|static boolean isConnectionError(java.lang.String)
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState ACTIVE_SQL_TRANSACTION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState BAD_DATETIME_FORMAT
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState CANNOT_COERCE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState CHECK_VIOLATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState COMMUNICATION_ERROR
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState CONNECTION_DOES_NOT_EXIST
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState CONNECTION_FAILURE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState CONNECTION_FAILURE_DURING_TRANSACTION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState CONNECTION_REJECTED
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState CONNECTION_UNABLE_TO_CONNECT
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState DATATYPE_MISMATCH
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState DATA_ERROR
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState DATA_TYPE_MISMATCH
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState DATETIME_OVERFLOW
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState DEADLOCK_DETECTED
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState DIVISION_BY_ZERO
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState EXCLUSION_VIOLATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState FOREIGN_KEY_VIOLATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_AUTHORIZATION_SPECIFICATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_CURSOR_STATE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_NAME
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_PARAMETER_TYPE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_PARAMETER_VALUE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_PASSWORD
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_SAVEPOINT_SPECIFICATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_SQL_STATEMENT_NAME
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState INVALID_TRANSACTION_TERMINATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState IN_FAILED_SQL_TRANSACTION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState IO_ERROR
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState MOST_SPECIFIC_TYPE_DOES_NOT_MATCH
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState NOT_IMPLEMENTED
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState NOT_NULL_VIOLATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState NO_ACTIVE_SQL_TRANSACTION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState NO_DATA
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState NUMERIC_CONSTANT_OUT_OF_RANGE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState NUMERIC_VALUE_OUT_OF_RANGE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState OBJECT_IN_USE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState OBJECT_NOT_IN_STATE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState OUT_OF_MEMORY
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState PROTOCOL_VIOLATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState QUERY_CANCELED
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState SERIALIZATION_FAILURE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState STATEMENT_NOT_ALLOWED_IN_FUNCTION_CALL
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState STRING_DATA_RIGHT_TRUNCATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState SYNTAX_ERROR
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState SYSTEM_ERROR
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState TOO_MANY_RESULTS
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState TRANSACTION_STATE_INVALID
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState UNDEFINED_COLUMN
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState UNDEFINED_FUNCTION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState UNDEFINED_OBJECT
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState UNDEFINED_TABLE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState UNEXPECTED_ERROR
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState UNIQUE_VIOLATION
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState UNKNOWN_STATE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState WRONG_OBJECT_TYPE
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState valueOf(java.lang.String)
+org.stuntgres.util.PSQLState|static org.stuntgres.util.PSQLState[] values()
+org.stuntgres.util.PSQLWarning|java.lang.String getMessage()
+org.stuntgres.util.PSQLWarning|org.stuntgres.util.ServerErrorMessage getServerErrorMessage()
+org.stuntgres.util.ServerErrorMessage|int getInternalPosition()
+org.stuntgres.util.ServerErrorMessage|int getLine()
+org.stuntgres.util.ServerErrorMessage|int getPosition()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getColumn()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getConstraint()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getDatatype()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getDetail()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getFile()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getHint()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getInternalQuery()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getMessage()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getRoutine()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getSQLState()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getSchema()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getSeverity()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getTable()
+org.stuntgres.util.ServerErrorMessage|java.lang.String getWhere()
+org.stuntgres.util.ServerErrorMessage|java.lang.String toString()
+#
+# Excluded types and members:
+org.stuntgres.util.PGbytea||not mirrored: a helper of pgjdbc's own classes; the driver has ByteaText (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.util.PGBinaryObject||not mirrored: binary transfer is not used (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.copy.CopyDual||not mirrored: replication only (JDBC-FEATURES 2.3)
+org.stuntgres.ds.PGPoolingDataSource||not mirrored: deprecated in pgjdbc; a pool is the application's choice (JDBC-FEATURES 2.3)
+org.stuntgres.ds.common.PGObjectFactory||not mirrored: JNDI (JDBC-FEATURES 2.3)
+org.stuntgres.PGEnvironment||not mirrored: excluded by the part record (JDBC-FEATURES 2.3)
+#
+org.stuntgres.Driver|static java.lang.String getVersion()|deprecated (JDBC-FEATURES 2.3)
+org.stuntgres.Driver|static java.sql.SQLFeatureNotSupportedException notImplemented(java.lang.Class,java.lang.String)|internal (JDBC-FEATURES 2.3)
+org.stuntgres.Driver|static org.stuntgres.util.SharedTimer getSharedTimer()|internal (JDBC-FEATURES 2.3)
+org.stuntgres.PGConnection|org.stuntgres.fastpath.Fastpath getFastpathAPI()|deprecated; fastpath.* is not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.PGConnection|org.stuntgres.replication.PGReplicationConnection getReplicationAPI()|replication is excluded (JDBC-FEATURES 2.3)
+org.stuntgres.PGConnection|void alterUserPassword(java.lang.String,char[],java.lang.String)|present; behavior not mirrored: rejects with 0A000 because nothing is authenticated in-process (JDBC-FEATURES 2.3)
+org.stuntgres.PGProperty|java.lang.String get(java.util.Properties)|deprecated and not listed by the design: JDBC-FEATURES 2.3 excludes a deprecated member unless the design lists it (Driver.getVersion); JDBC-CORE 3.4 enumerates the PGProperty API without get
+org.stuntgres.copy.CopyManager|org.stuntgres.copy.CopyDual copyDual(java.lang.String)|replication only (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean binaryTransferSend(int)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean getConvertBooleanToNumeric()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean getLogServerErrorDetail()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean getStandardConformingStrings()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean getStringVarcharFlag()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean haveMinimumServerVersion(int)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean haveMinimumServerVersion(org.stuntgres.core.Version)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean hintReadOnly()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|boolean isColumnSanitiserDisabled()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|byte[] encodeString(java.lang.String)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|java.lang.Object getObject(java.lang.String,java.lang.String,byte[])|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|java.lang.String escapeString(java.lang.String)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|java.sql.ResultSet execSQLQuery(java.lang.String)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|java.sql.ResultSet execSQLQuery(java.lang.String,int,int)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|java.util.logging.Logger getLogger()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.core.CachedQuery createQuery(java.lang.String,boolean,boolean,java.lang.String[])|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.core.Encoding getEncoding()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.core.QueryExecutor getQueryExecutor()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.core.ReplicationProtocol getReplicationProtocol()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.core.TransactionState getTransactionState()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.core.TypeInfo getTypeInfo()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.jdbc.TimestampUtils getTimestampUtils()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.util.LruCache getFieldMetadataCache()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|org.stuntgres.xml.PGXmlFactoryFactory getXmlFactoryFactory()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|void addTimerTask(java.util.TimerTask,long)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|void execSQLUpdate(java.lang.String)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|void purgeTimerTasks()|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.core.BaseConnection|void setFlushCacheOnDeallocate(boolean)|name and place only; pgjdbc's internal methods are not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.ds.common.BaseDataSource|javax.naming.Reference createReference()|no JNDI: builds a javax.naming.Reference, a module the driver does not use (JDBC-FEATURES 1.5 rule 1, 2.3)
+org.stuntgres.ds.common.BaseDataSource|javax.naming.Reference getReference()|no JNDI (JDBC-FEATURES 2.3)
+org.stuntgres.ds.common.BaseDataSource|void initializeFrom(org.stuntgres.ds.common.BaseDataSource)|no JNDI: named not mirrored (JDBC-FEATURES 2.3)
+org.stuntgres.ds.common.BaseDataSource|void readBaseObject(java.io.ObjectInputStream)|pgjdbc protected serialization hook; the driver serializes the raw bean state with default Java serialization (JDBC-CORE 3.6)
+org.stuntgres.ds.common.BaseDataSource|void setFromReference(javax.naming.Reference)|no JNDI (JDBC-FEATURES 2.3)
+org.stuntgres.ds.common.BaseDataSource|void writeBaseObject(java.io.ObjectOutputStream)|pgjdbc protected serialization hook; the driver serializes the raw bean state with default Java serialization (JDBC-CORE 3.6)
+org.stuntgres.geometric.PGbox|int lengthInBytes()|PGBinaryObject is not mirrored (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.geometric.PGbox|void setByteValue(byte[],int)|PGBinaryObject is not mirrored (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.geometric.PGbox|void toBytes(byte[],int)|PGBinaryObject is not mirrored (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.geometric.PGpoint|int lengthInBytes()|PGBinaryObject is not mirrored (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.geometric.PGpoint|void setByteValue(byte[],int)|PGBinaryObject is not mirrored (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.geometric.PGpoint|void setLocation(java.awt.Point)|would need java.desktop (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.geometric.PGpoint|void toBytes(byte[],int)|PGBinaryObject is not mirrored (JDBC-TYPES 1.2 decision 9)
+org.stuntgres.jdbc.PgConnection|boolean binaryTransferSend(int)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean forcebinary|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean getConvertBooleanToNumeric()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean getForceBinary()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean getHideUnprivilegedObjects()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean getLogServerErrorDetail()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean getStandardConformingStrings()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean getStringVarcharFlag()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean haveMinimumServerVersion(int)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean haveMinimumServerVersion(org.stuntgres.core.Version)|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|boolean hintReadOnly()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|boolean isColumnSanitiserDisabled()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|byte[] encodeString(java.lang.String)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|int defaultFetchSize|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|int getServerMajorVersion()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|int getServerMinorVersion()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|int prepareThreshold|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|int queryTimeout|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.Object createQueryObject(java.lang.Class)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.Object getObject(java.lang.String,java.lang.String,byte[])|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.String escapeString(java.lang.String)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.String getCursorName()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.String getDBVersionNumber()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.String getIsolationLevelName(int)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.String getURL()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.lang.String getUserName()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.sql.Array makeArray(int,java.lang.String)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.sql.Blob makeBlob(long)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.sql.Clob makeClob(long)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.sql.DatabaseMetaData metadata|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.sql.ResultSet execSQLQuery(java.lang.String)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.sql.ResultSet execSQLQuery(java.lang.String,int,int)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.sql.SQLXML makeSQLXML()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.util.Map typemap|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|java.util.logging.Logger getLogger()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.CachedQuery createQuery(java.lang.String,boolean,boolean,java.lang.String[])|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.Encoding getEncoding()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.ProtocolVersion getProtocolVersion()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.QueryExecutor getQueryExecutor()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.ReplicationProtocol getReplicationProtocol()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.TransactionState getTransactionState()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.TypeInfo createTypeInfo(org.stuntgres.core.BaseConnection,int)|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.core.TypeInfo getTypeInfo()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.fastpath.Fastpath getFastpathAPI()|signature refers to org.postgresql.fastpath.Fastpath, which is not mirrored
+org.stuntgres.jdbc.PgConnection|org.stuntgres.jdbc.TimestampUtils getTimestampUtils()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.replication.PGReplicationConnection getReplicationAPI()|signature refers to org.postgresql.replication.PGReplicationConnection, which is not mirrored
+org.stuntgres.jdbc.PgConnection|org.stuntgres.util.LruCache getFieldMetadataCache()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|org.stuntgres.xml.PGXmlFactoryFactory getXmlFactoryFactory()|signature names a type that is not mirrored; such a member is not declared (JDBC-FEATURES 1.2 decision 4, 2.3)
+org.stuntgres.jdbc.PgConnection|void abort()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void addTimerTask(java.util.TimerTask,long)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void addWarning(java.sql.SQLWarning)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void checkClosed()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void execSQLUpdate(java.lang.String)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void purgeTimerTasks()|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void setCursorName(java.lang.String)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void setDisableColumnSanitiser(boolean)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void setFlushCacheOnDeallocate(boolean)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void setForceBinary(boolean)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
+org.stuntgres.jdbc.PgConnection|void setTypeMapImpl(java.util.Map)|not in the mirrored contract (declared interfaces and design-enumerated public classes); PgConnection is the concrete implementation class, constructor-only (JDBC-CORE 1.3), and internals are not mirrored (JDBC-FEATURES 2.3, core.BaseConnection)
