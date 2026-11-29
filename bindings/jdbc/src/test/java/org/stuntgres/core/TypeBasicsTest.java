@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.SimpleTimeZone;
 import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
@@ -88,22 +89,53 @@ class TypeBasicsTest {
 
     @Test
     void pgType() {
-        assertType(new PgType(23, "int4", 4, "java.lang.Integer", 1007, 0, ','),
-                23, "int4", 4, "java.lang.Integer", 1007, 0, ',', false);
-        assertType(new PgType(23, "int4", 4, "java.lang.Integer", 1007, 23, ','),
-                23, "int4", 4, "java.lang.Integer", 1007, 23, ',', true);
-        assertType(new PgType(1007, "_int4", 2003, "java.sql.Array", 0, 23, ','),
-                1007, "_int4", 2003, "java.sql.Array", 0, 23, ',', true);
-        assertType(new PgType(603, "box", 1111, "org.stuntgres.geometric.PGbox", 1020, 0, ';'),
-                603, "box", 1111, "org.stuntgres.geometric.PGbox", 1020, 0, ';', false);
-        assertType(new PgType(1020, "_box", 2003, "java.sql.Array", 0, 603, ';'),
-                1020, "_box", 2003, "java.sql.Array", 0, 603, ';', true);
+        assertType(new PgType(23, "int4", "int4", 4, "java.lang.Integer", 1007, 0, ','),
+                23, "int4", "int4", 4, "java.lang.Integer", 1007, 0, ',', false);
+        assertType(new PgType(23, "int4", "int4", 4, "java.lang.Integer", 1007, 23, ','),
+                23, "int4", "int4", 4, "java.lang.Integer", 1007, 23, ',', true);
+        assertType(new PgType(1007, "_int4", "_int4", 2003, "java.sql.Array", 0, 23, ','),
+                1007, "_int4", "_int4", 2003, "java.sql.Array", 0, 23, ',', true);
+        assertType(new PgType(603, "box", "box", 1111, "org.stuntgres.geometric.PGbox", 1020,
+                0, ';'),
+                603, "box", "box", 1111, "org.stuntgres.geometric.PGbox", 1020, 0, ';', false);
+        assertType(new PgType(1020, "_box", "_box", 2003, "java.sql.Array", 0, 603, ';'),
+                1020, "_box", "_box", 2003, "java.sql.Array", 0, 603, ';', true);
+        // A visible mixed-case type: the PGobject carries the bare typname (types-user.tsv).
+        assertType(new PgType(18745, "\"public\".\"Mixed Case\"", "Mixed Case", Types.VARCHAR,
+                "java.lang.String", 0, 0, ','),
+                18745, "\"public\".\"Mixed Case\"", "Mixed Case", Types.VARCHAR,
+                "java.lang.String", 0, 0, ',', false);
     }
 
-    private static void assertType(PgType type, int oid, String name, int sqlType,
-            String className, int arrayOid, int elementOid, char delimiter, boolean array) {
+    @Test
+    void elementLinks() {
+        // The five pg_type.dat links; the other types have none (get-other.tsv compact rows).
+        assertEquals(Oid.CHAR, TypeTable.elementOidOf(Oid.NAME));
+        assertEquals(Oid.FLOAT8, TypeTable.elementOidOf(Oid.POINT));
+        assertEquals(Oid.POINT, TypeTable.elementOidOf(Oid.BOX));
+        assertEquals(Oid.POINT, TypeTable.elementOidOf(Oid.LSEG));
+        assertEquals(Oid.FLOAT8, TypeTable.elementOidOf(Oid.LINE));
+        for (int oid : new int[] {Oid.TEXT, Oid.MONEY, Oid.PATH, Oid.POLYGON, Oid.TID,
+                Oid.JSONPATH, Oid.RECORD}) {
+            assertEquals(0, TypeTable.elementOidOf(oid));
+        }
+    }
+
+    @Test
+    void elementOf() throws SQLException {
+        TypeLookup lookup = new UnusedLookup();
+        // A built-in link is answered by the table: the lookup may not be asked.
+        assertSame(TypeTable.byName("char"), lookup.elementOf(TypeTable.byName("name")));
+        assertSame(TypeTable.byName("name"), lookup.elementOf(TypeTable.byName("_name")));
+        assertNull(lookup.elementOf(TypeTable.byName("text")));
+    }
+
+    private static void assertType(PgType type, int oid, String name, String objectName,
+            int sqlType, String className, int arrayOid, int elementOid, char delimiter,
+            boolean array) {
         assertEquals(oid, type.oid());
         assertEquals(name, type.name());
+        assertEquals(objectName, type.pgObjectName());
         assertEquals(sqlType, type.sqlType());
         assertEquals(className, type.className());
         assertEquals(arrayOid, type.arrayOid());

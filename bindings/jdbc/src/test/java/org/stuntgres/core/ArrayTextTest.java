@@ -110,6 +110,59 @@ class ArrayTextTest {
     }
 
     @Test
+    void splitElements() {
+        assertSplit("pg_class", ',');
+        assertSplit("1", ',');
+        assertSplit("-,2", ',', "2");
+        assertSplit("a,b", ',', "b");
+        assertSplit("{1,2,3}", ',', "1", "2", "3");
+        assertSplit("{}", ',');
+        assertSplit("{(1,2),(3,4);(5,6),(7,8)}", ';', "(1,2),(3,4)", "(5,6),(7,8)");
+        assertSplit("{a,NULL,\"NULL\",\"\",\"a b\"}", ',', "a", null, "NULL", "", "a b");
+        assertSplit("{a b,a\tb}", ',', "ab", "ab");
+        assertSplit("{\"a b\",\"a\tb\"}", ',', "a b", "a\tb");
+        assertSplit("{\"a,b\",c}", ',', "a,b", "c");
+        assertSplit("{a\\,b}", ',', "a,b");
+        assertSplit("{{1,2},{3,4}}", ',',
+                new Object[] {"1", "2"}, new Object[] {"3", "4"});
+
+        ArrayIndexOutOfBoundsException empty = assertThrows(ArrayIndexOutOfBoundsException.class,
+                () -> ArrayText.splitElements("", ','));
+        assertEquals("Index 0 out of bounds for length 0", empty.getMessage());
+        ArrayIndexOutOfBoundsException unbounded = assertThrows(
+                ArrayIndexOutOfBoundsException.class,
+                () -> ArrayText.splitElements("[(1,2),(3,4)]", ','));
+        assertEquals("Index 13 out of bounds for length 13", unbounded.getMessage());
+    }
+
+    @Test
+    void trimMoneyEquivalence() {
+        Map<String, String[]> texts = new HashMap<>();
+        for (String[] row : TestData.rows("values.tsv")) {
+            texts.put(row[0], new String[] {row[6], row[7], row[8]});
+        }
+        int rows = 0;
+        for (String[] row : TestData.rows("get-other.tsv")) {
+            String cell = row[3];
+            int marker = cell.indexOf(":toString=");
+            if (marker < 0) {
+                continue;
+            }
+            String[] zones = texts.get(row[0]);
+            assertNotNull(zones, row[0]);
+            String text = TestData.unescape(zones[0]);
+            if (text == null || !text.equals(TestData.unescape(zones[1]))
+                    || !text.equals(TestData.unescape(zones[2]))) {
+                continue;
+            }
+            String recorded = cell.substring(marker + ":toString=".length());
+            assertEquals(TestData.escape(NumberText.withoutCurrency(text)), recorded, row[0]);
+            rows++;
+        }
+        assertEquals(538, rows);
+    }
+
+    @Test
     void recordedValues() throws SQLException {
         Map<String, Object[]> expected = new HashMap<>();
         expected.put("array-001", new Object[]{});
@@ -231,6 +284,10 @@ class ArrayTextTest {
         assertEquals(231, cells);
         assertEquals(50, nullRows);
         assertTrue(expected.isEmpty(), "Missing array IDs: " + expected.keySet());
+    }
+
+    private static void assertSplit(String text, char delimiter, Object... expected) {
+        assertArrayEquals(expected, ArrayText.splitElements(text, delimiter), text);
     }
 
     private static void assertParsed(String text, char delimiter, Object[] expected,

@@ -4,6 +4,7 @@ package org.stuntgres.core;
 public final class PgType {
     private final int oid;
     private final String name;
+    private final String objectName;
     private final int sqlType;
     private final String className;
     private final int arrayOid;
@@ -15,6 +16,7 @@ public final class PgType {
      *
      * @param oid the type OID
      * @param name the name ResultSetMetaData.getColumnTypeName reports
+     * @param objectName the name a PGobject the driver creates carries
      * @param sqlType the java.sql.Types code
      * @param className the name ResultSetMetaData.getColumnClassName reports
      * @param arrayOid the OID of the array type over this type, or 0
@@ -22,10 +24,11 @@ public final class PgType {
      * @param delimiter the character between the elements of an array of this type; for an
      *        array type, the delimiter of its elements
      */
-    public PgType(int oid, String name, int sqlType, String className, int arrayOid,
-            int elementOid, char delimiter) {
+    public PgType(int oid, String name, String objectName, int sqlType, String className,
+            int arrayOid, int elementOid, char delimiter) {
         this.oid = oid;
         this.name = name;
+        this.objectName = objectName;
         this.sqlType = sqlType;
         this.className = className;
         this.arrayOid = arrayOid;
@@ -49,6 +52,16 @@ public final class PgType {
      */
     public String name() {
         return name;
+    }
+
+    /**
+     * Returns the type name a PGobject the driver creates carries.
+     *
+     * @return the bare typname when the type is visible, else the quoted schema-qualified
+     *         spelling
+     */
+    public String pgObjectName() {
+        return objectName;
     }
 
     /**

@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.stuntgres.core.PgType;
 import org.stuntgres.core.TypeLookup;
+import org.stuntgres.core.TypeTable;
 import org.stuntgres.pq.PqResult;
 
 /** Looks up catalog types and caches answers for one connection, with its lock held. */
@@ -32,6 +33,7 @@ final class CatalogTypeLookup implements TypeLookup {
 
     private final ConnOwnSql connection;
     private Map<Integer, PgType> byOid;
+    private Map<Integer, Integer> typelem;
     private Map<String, Oids> byName;
 
     CatalogTypeLookup(ConnOwnSql connection) {
@@ -53,9 +55,27 @@ final class CatalogTypeLookup implements TypeLookup {
         PgType type = result.rowCount() == 0 ? null : describe(oid, result);
         if (byOid == null) {
             byOid = new HashMap<>();
+            typelem = new HashMap<>();
         }
         byOid.put(key, type);
+        typelem.put(key, result.rowCount() == 0 ? 0 : readOid(result, 4));
         return type;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public PgType elementOf(PgType type) throws SQLException {
+        if (TypeTable.byOid(type.oid()) != null) {
+            return TypeLookup.super.elementOf(type);
+        }
+        int elementOid = type.isArray() ? type.elementOid() : cachedElementOid(type.oid());
+        return elementOid == 0 ? null : TypeTable.find(elementOid, this);
+    }
+
+    private int cachedElementOid(int oid) throws SQLException {
+        byOid(oid);
+        Integer element = typelem.get(oid);
+        return element == null ? 0 : element;
     }
 
     /** {@inheritDoc} */
@@ -81,10 +101,11 @@ final class CatalogTypeLookup implements TypeLookup {
         if (!"t".equals(row.string(0, 7)) || !rawName.equals(rawName.toLowerCase(Locale.ROOT))) {
             name = quote(row.string(0, 1)) + "." + quote(rawName);
         }
+        String objectName = "t".equals(row.string(0, 7)) ? rawName : name;
         int arrayOid = readOid(row, 5);
         int elementOid = "A".equals(row.string(0, 3)) ? readOid(row, 4) : 0;
         if (elementOid != 0) {
-            return new PgType(oid, name, Types.ARRAY, "java.sql.Array", arrayOid,
+            return new PgType(oid, name, name, Types.ARRAY, "java.sql.Array", arrayOid,
                     elementOid, row.string(0, 8).charAt(0));
         }
         int sqlType = switch (row.string(0, 2)) {
@@ -94,7 +115,8 @@ final class CatalogTypeLookup implements TypeLookup {
             default -> Types.OTHER;
         };
         String className = rawName.equals("hstore") ? "java.util.Map" : "java.lang.String";
-        return new PgType(oid, name, sqlType, className, arrayOid, 0, row.string(0, 6).charAt(0));
+        return new PgType(oid, name, objectName, sqlType, className, arrayOid, 0,
+                row.string(0, 6).charAt(0));
     }
 
     private static int readOid(PqResult row, int column) {

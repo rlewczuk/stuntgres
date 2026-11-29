@@ -1990,6 +1990,11 @@ SELECT t.typname, n.nspname, t.typtype, t.typcategory, t.typelem, t.typarray, t.
 - Name: `typname` when `visible` and the name equals its lower-case form; else
   `"<nspname>"."<typname>"`. **(probe B: `mood` visible; `s2.color` not visible; `Mixed
   Case` visible.)** The recorded names are in `types-user.tsv` and `types-byname.tsv`.
+- PGobject type name: `pgObjectName()` is `typname` when `visible`, else
+  `"<nspname>"."<typname>"`; it is the name a PGobject the driver creates carries
+  (`types-user.tsv` is that cold spelling). `getColumnTypeName` keeps the stricter
+  `name()` above, whose `"public"."Mixed Case"` is the element-lookup-warmed
+  `types-rsmd.tsv` spelling (`RsmdBasicTest.warmReferenceArrayElement`).
 
 By name: the name is split at the first dot outside double quotes; a part in double
 quotes is taken literally (`""` is one quote), any other part is lower-cased. A trailing
@@ -2027,15 +2032,21 @@ abstract class ConnArrays extends ConnValid
     final Array arrayOf(String typeName, Object elements) throws SQLException;   // any Java array, primitives included
 ```
 
-- `getBaseTypeName()`, `getBaseType()`: name and JDBC type of the element type
-  (`TypeTable.find(type.elementOid(), lookup)`); for a column that is no array the
-  methods fail as `get-other.tsv` records.
+- `getBaseTypeName()`, `getBaseType()`: name and JDBC type of the element type:
+  `TypeTable.find(type.elementOid(), lookup)` for an array, the pg_type `typelem`
+  link for a scalar (`name`→`char`, `point` and `line`→`float8`, `box` and
+  `lseg`→`point`); a type with no link raises `02000`.
 - `getArray()`: `ObjectGetters.getArray(text, elementType, context)` (TYPES 9.2).
   `getArray(index, count)`: the slice of the outer dimension, 1-based; out of range
   raises `22000` (4.4). On the text route, both `getArray(index, count)` and
   `getResultSet(index, count)` use the full outer dimension length for count 0 before
   applying the usual bounds check: `(1, 0)` selects the whole array, while `(2, 0)`
-  raises `22000`. SQL array lower bounds do not change JDBC positions.
+  raises `22000`. SQL array lower bounds do not change JDBC positions. For a column
+  that is not an array the text is the `getFixedString` (trimMoney) form, `02000` is
+  raised before any parse when the type has no `typelem`, else the text is split with
+  pgjdbc's element-list rules for the type's delimiter and decoded as the linked type.
+  pgjdbc's unbounded `[` scan raises its unchecked `ArrayIndexOutOfBoundsException`;
+  slices and `getResultSet` on such a column have no recorded row.
 - `getResultSet()` / `getResultSet(index, count)`: a `PgResultSet` without statement,
   `TYPE_SCROLL_INSENSITIVE`, over a `MemoryResultData` with the columns `INDEX` (int4)
   and `VALUE` (the element type; the array type itself when the array has more than one

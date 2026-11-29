@@ -19,6 +19,9 @@ public final class TypeTable {
     private static final Map<Integer, PgType> BY_OID = new HashMap<>();
     private static final Map<String, PgType> BY_NAME = new HashMap<>();
     private static final Map<String, String> ALIASES = new HashMap<>();
+    private static final Map<Integer, Integer> TYPELEM = Map.of(
+            Oid.NAME, Oid.CHAR, Oid.POINT, Oid.FLOAT8, Oid.BOX, Oid.POINT,
+            Oid.LSEG, Oid.POINT, Oid.LINE, Oid.FLOAT8);
 
     static {
         add("bool", Oid.BOOL, Oid.BOOL_ARRAY, -7, "java.lang.Boolean", ',');
@@ -99,16 +102,26 @@ public final class TypeTable {
 
     private static void add(String name, int oid, int arrayOid, int sqlType, String className,
             char delimiter) {
-        PgType type = new PgType(oid, name, sqlType, className, arrayOid, 0, delimiter);
+        PgType type = new PgType(oid, name, name, sqlType, className, arrayOid, 0, delimiter);
         BY_OID.put(oid, type);
         BY_NAME.put(name, type);
         if (arrayOid != 0) {
-            PgType array = new PgType(arrayOid, "_" + name, Types.ARRAY, "java.sql.Array", 0, oid,
-                    delimiter);
+            PgType array = new PgType(arrayOid, "_" + name, "_" + name, Types.ARRAY,
+                    "java.sql.Array", 0, oid, delimiter);
             BY_OID.put(arrayOid, array);
             BY_NAME.put("_" + name, array);
             BY_NAME.put(name + "[]", array);
         }
+    }
+
+    /**
+     * Returns the pg_type.typelem link of a built-in type.
+     *
+     * @param oid a type OID
+     * @return the OID of its element type, or 0 when the type has no link
+     */
+    static int elementOidOf(int oid) {
+        return TYPELEM.getOrDefault(oid, 0);
     }
 
     /**

@@ -24,7 +24,7 @@
          expression and the JVM arguments of the forked test JVM from it. -->
     <stuntgres.test.mode>unit</stuntgres.test.mode>
     <stuntgres.test.groups>unit</stuntgres.test.groups>
-    <stuntgres.test.jvmArgs></stuntgres.test.jvmArgs>
+    <stuntgres.test.jvmArgs>-XX:-OmitStackTraceInFastThrow</stuntgres.test.jvmArgs>
     <!-- The JDK that compiles and runs the tests; the Makefile passes its JAVA_HOME.
          Maven itself may run on another JDK. -->
     <stuntgres.jdk.home>${java.home}</stuntgres.jdk.home>
@@ -157,7 +157,7 @@
       </activation>
       <properties>
         <stuntgres.test.groups>db &amp; !native-only</stuntgres.test.groups>
-        <stuntgres.test.jvmArgs>-Xcheck:jni</stuntgres.test.jvmArgs>
+        <stuntgres.test.jvmArgs>-Xcheck:jni -XX:-OmitStackTraceInFastThrow</stuntgres.test.jvmArgs>
       </properties>
     </profile>
     <profile>
@@ -167,7 +167,7 @@
       </activation>
       <properties>
         <stuntgres.test.groups>db &amp; !native-only</stuntgres.test.groups>
-        <stuntgres.test.jvmArgs>-Xcheck:jni</stuntgres.test.jvmArgs>
+        <stuntgres.test.jvmArgs>-Xcheck:jni -XX:-OmitStackTraceInFastThrow</stuntgres.test.jvmArgs>
       </properties>
     </profile>
     <profile>

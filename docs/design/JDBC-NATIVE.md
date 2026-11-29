@@ -290,7 +290,7 @@ The complete file (BUILD-01 writes it; no later part edits it):
          expression and the JVM arguments of the forked test JVM from it. -->
     <stuntgres.test.mode>unit</stuntgres.test.mode>
     <stuntgres.test.groups>unit</stuntgres.test.groups>
-    <stuntgres.test.jvmArgs></stuntgres.test.jvmArgs>
+    <stuntgres.test.jvmArgs>-XX:-OmitStackTraceInFastThrow</stuntgres.test.jvmArgs>
     <!-- The JDK that compiles and runs the tests; the Makefile passes its JAVA_HOME.
          Maven itself may run on another JDK. -->
     <stuntgres.jdk.home>${java.home}</stuntgres.jdk.home>
@@ -423,7 +423,7 @@ The complete file (BUILD-01 writes it; no later part edits it):
       </activation>
       <properties>
         <stuntgres.test.groups>db &amp; !native-only</stuntgres.test.groups>
-        <stuntgres.test.jvmArgs>-Xcheck:jni</stuntgres.test.jvmArgs>
+        <stuntgres.test.jvmArgs>-Xcheck:jni -XX:-OmitStackTraceInFastThrow</stuntgres.test.jvmArgs>
       </properties>
     </profile>
     <profile>
@@ -433,7 +433,7 @@ The complete file (BUILD-01 writes it; no later part edits it):
       </activation>
       <properties>
         <stuntgres.test.groups>db &amp; !native-only</stuntgres.test.groups>
-        <stuntgres.test.jvmArgs>-Xcheck:jni</stuntgres.test.jvmArgs>
+        <stuntgres.test.jvmArgs>-Xcheck:jni -XX:-OmitStackTraceInFastThrow</stuntgres.test.jvmArgs>
       </properties>
     </profile>
     <profile>
@@ -462,7 +462,7 @@ Points that matter to later designs:
 | Test selection by mode | The profile activated by `-Dstuntgres.test.mode=<mode>` sets the JUnit tag expression: `unit` → `unit`; `reference` → `reference`; `oracle` and `server` → `db & !native-only`; `native` → `db`. |
 | Test selection by name | `-Dtest=<selector>` (the Makefile's `TEST`); the tag expression still applies **(measured)**. |
 | Facts for the tests | Maven passes every `-D` property of its command line to the forked test JVM **(measured)**; the mode scripts add theirs (10.2). The pom itself adds `stuntgres.test.basedir` and `stuntgres.test.builddir`. |
-| Test JVM | One fork for the whole run (`forkCount` 1, `reuseForks` true). Arguments: `--enable-native-access=ALL-UNNAMED` always (accepted by JDK 17 and 21, required to silence JDK 24 and later) and, in oracle and server mode, `-Xcheck:jni`. |
+| Test JVM | One fork for the whole run (`forkCount` 1, `reuseForks` true). Arguments: `--enable-native-access=ALL-UNNAMED` always (accepted by JDK 17 and 21, required to silence JDK 24 and later), `-XX:-OmitStackTraceInFastThrow` in every mode (the implicit `ArrayIndexOutOfBoundsException` messages the array cells compare), and `-Xcheck:jni` in oracle and server mode. |
 | Plugins | `maven-resources-plugin` 3.3.1, `maven-compiler-plugin` 3.14.1, `maven-surefire-plugin` 3.5.2 (provider `surefire-junit-platform` 3.5.2), `maven-jar-plugin` 3.4.2. All are in `~/.m2` of the design host with their dependencies **(measured: clean build with `mvn -o` on JDK 17 and 21)**. No other plugin runs in `compile`, `test` or `package`. |
 
 What a later design part may need and how it gets it without editing the pom: a new

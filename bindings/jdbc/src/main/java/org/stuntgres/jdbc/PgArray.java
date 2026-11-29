@@ -39,7 +39,7 @@ public class PgArray implements Array {
     public String getBaseTypeName() throws SQLException {
         lock.lock();
         try {
-            return elementType(arrayType()).name();
+            return elementType(columnType()).name();
         } finally {
             lock.unlock();
         }
@@ -49,7 +49,7 @@ public class PgArray implements Array {
     public int getBaseType() throws SQLException {
         lock.lock();
         try {
-            return elementType(arrayType()).sqlType();
+            return elementType(columnType()).sqlType();
         } finally {
             lock.unlock();
         }
@@ -84,7 +84,18 @@ public class PgArray implements Array {
                 checkLowerBound(index, 0);
                 return null;
             }
-            PgType type = arrayType();
+            PgType type = columnType();
+            if (!type.isArray()) {
+                checkLowerBound(index, 0);
+                PgType element = elementType(type);
+                Object[] values = ArrayText.splitElements(text, type.delimiter());
+                count = sliceCount(index, count, values.length, false);
+                if (index != 1 || count != values.length) {
+                    int start = (int) (index - 1);
+                    values = Arrays.copyOfRange(values, start, start + count);
+                }
+                return ObjectGetters.getArray(values, element, connection.conversionContext());
+            }
             String selected = text;
             if (index != 1 || count != 0) {
                 char delimiter = type.delimiter();
@@ -190,17 +201,27 @@ public class PgArray implements Array {
     }
 
     // The caller holds lock.
-    private PgType arrayType() throws SQLException {
+    private PgType columnType() throws SQLException {
         PgType type = TypeTable.find(oid, connection.typeLookup());
-        if (type == null || !type.isArray()) {
+        if (type == null) {
             throw missingElementType();
         }
         return type;
     }
 
-    // The caller holds lock. Resolve the scalar type only after slice admission.
+    // The caller holds lock.
+    private PgType arrayType() throws SQLException {
+        PgType type = columnType();
+        if (!type.isArray()) {
+            throw missingElementType();
+        }
+        return type;
+    }
+
+    // The caller holds lock. Resolve the typelem/element link; a type without one is the
+    // 02000 case.
     private PgType elementType(PgType type) throws SQLException {
-        PgType element = TypeTable.find(type.elementOid(), connection.typeLookup());
+        PgType element = connection.typeLookup().elementOf(type);
         if (element == null) {
             throw missingElementType();
         }

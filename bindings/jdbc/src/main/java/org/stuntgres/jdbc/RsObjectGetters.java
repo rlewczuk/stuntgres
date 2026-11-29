@@ -23,6 +23,7 @@ import java.util.Calendar;
 import java.util.Map;
 import java.util.UUID;
 import org.stuntgres.core.ClassGetters;
+import org.stuntgres.core.NumberText;
 import org.stuntgres.core.ObjectGetters;
 import org.stuntgres.core.PgType;
 import org.stuntgres.util.PGobject;
@@ -145,9 +146,9 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
         if (sqlType == Types.ARRAY) {
             return array(columnIndex, value);
         }
-        Class<? extends PGobject> custom = connection.customTypes.get(column.name());
+        Class<? extends PGobject> custom = connection.customTypes.get(column.pgObjectName());
         if (custom != null) {
-            return customObject(custom, column.name(), value);
+            return customObject(custom, column.pgObjectName(), value);
         }
         if (sqlType == Types.SQLXML || sqlType == Types.REF_CURSOR) {
             return featureObject(columnIndex, column);
@@ -172,7 +173,7 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
     }
 
     private Array array(int columnIndex, String value) {
-        return connection.makeArray(oid(columnIndex), value);
+        return connection.makeArray(oid(columnIndex), NumberText.withoutCurrency(value));
     }
 
     private static PGobject customObject(Class<? extends PGobject> type, String name, String value)
@@ -197,7 +198,7 @@ abstract class RsObjectGetters extends RsDateTimeGetters {
 
     private static <T> T typedNull(PgType column, Class<T> type) throws SQLException {
         if (PGobject.class.isAssignableFrom(type)) {
-            PGobject object = ObjectGetters.pgObject(column.name(), null);
+            PGobject object = ObjectGetters.pgObject(column.pgObjectName(), null);
             checkAdmission(type.isInstance(object), column, type);
             return type.cast(object);
         }

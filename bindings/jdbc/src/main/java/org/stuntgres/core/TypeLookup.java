@@ -34,4 +34,16 @@ public interface TypeLookup {
      * @throws SQLException when the server cannot be asked
      */
     int arrayOidByElementName(String elementName) throws SQLException;
+
+    /**
+     * Finds the pg_type.typelem link of a type.
+     *
+     * @param type the type
+     * @return the element type, or null when the type has no link
+     * @throws SQLException when the server cannot be asked
+     */
+    default PgType elementOf(PgType type) throws SQLException {
+        int elementOid = type.isArray() ? type.elementOid() : TypeTable.elementOidOf(type.oid());
+        return elementOid == 0 ? null : TypeTable.find(elementOid, this);
+    }
 }

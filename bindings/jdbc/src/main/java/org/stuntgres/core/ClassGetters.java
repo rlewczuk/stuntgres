@@ -122,7 +122,7 @@ public final class ClassGetters {
         } else if (target == OffsetTime.class) {
             return JavaTimeGetters.getOffsetTime(value, type);
         } else if (PGobject.class.isAssignableFrom(target)) {
-            Object object = ObjectGetters.pgObject(type.name(), value);
+            Object object = ObjectGetters.pgObject(type.pgObjectName(), value);
             check(target.isInstance(object), target, type);
             return object;
         }

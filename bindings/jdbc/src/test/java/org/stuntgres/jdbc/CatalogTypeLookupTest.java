@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.stuntgres.core.Oid;
 import org.stuntgres.core.PgType;
 import org.stuntgres.core.TestData;
 import org.stuntgres.core.TypeLookup;
@@ -50,6 +51,7 @@ class CatalogTypeLookupTest {
             assertNotNull(type);
             assertEquals(oid, type.oid());
             assertEquals("mood", type.name());
+            assertEquals("mood", type.pgObjectName());
             assertEquals(Types.VARCHAR, type.sqlType());
             assertEquals("java.lang.String", type.className());
             assertFalse(type.isArray());
@@ -65,6 +67,7 @@ class CatalogTypeLookupTest {
             assertNotNull(type);
             assertEquals(oid, type.oid());
             assertEquals("_mood", type.name());
+            assertEquals("_mood", type.pgObjectName());
             assertEquals(Types.ARRAY, type.sqlType());
             assertEquals("java.sql.Array", type.className());
             assertTrue(type.isArray());
@@ -106,6 +109,9 @@ class CatalogTypeLookupTest {
             assertTrue(companion.isArray());
             assertEquals(domainOid, companion.elementOid());
             assertEquals(',', companion.delimiter());
+            // The domain has no typelem; its companion array links back to the domain.
+            assertNull(lookup.elementOf(domain));
+            assertSame(domain, lookup.elementOf(companion));
         });
     }
 
@@ -113,10 +119,13 @@ class CatalogTypeLookupTest {
     void qualifiedNames(TestDatabase db) throws SQLException {
         withConnection(db, connection -> {
             TypeLookup lookup = connection.typeLookup();
-            assertEquals("\"s2\".\"color\"", lookup.byOid(fixtureOid(connection, "s2.color"))
-                    .name());
-            assertEquals("\"public\".\"Mixed Case\"",
-                    lookup.byOid(fixtureOid(connection, "public.\"Mixed Case\"")).name());
+            PgType color = lookup.byOid(fixtureOid(connection, "s2.color"));
+            assertEquals("\"s2\".\"color\"", color.name());
+            assertEquals("\"s2\".\"color\"", color.pgObjectName());
+            PgType mixed = lookup.byOid(fixtureOid(connection, "public.\"Mixed Case\""));
+            assertEquals("\"public\".\"Mixed Case\"", mixed.name());
+            // A visible type: the PGobject name is the bare typname (types-user.tsv).
+            assertEquals("Mixed Case", mixed.pgObjectName());
 
             String quoted = "s2.\"dot.\"\"name[]\"";
             connection.execOwn("CREATE TYPE " + quoted + " AS ENUM ('x')");
@@ -128,6 +137,32 @@ class CatalogTypeLookupTest {
             assertEquals(companionOid, lookup.oidByName(type.name() + "[]"));
             assertEquals(companionOid, lookup.arrayOidByElementName(type.name()));
             assertEquals(0, lookup.arrayOidByElementName(type.name() + "[]"));
+        });
+    }
+
+    @Test
+    void elementOf(TestDatabase db) throws SQLException {
+        withConnection(db, connection -> {
+            TypeLookup lookup = connection.typeLookup();
+            int moodOid = fixtureOid(connection, "public.mood");
+            int arrayOid = fixtureOid(connection, "public.mood[]");
+            PgType mood = lookup.byOid(moodOid);
+            PgType array = lookup.byOid(arrayOid);
+            assertSame(mood, lookup.elementOf(array));
+            assertNull(lookup.elementOf(mood));
+            assertNull(lookup.elementOf(lookup.byOid(fixtureOid(connection, "public.pair"))));
+
+            // Built-in links come from the table, not a query.
+            PgType name = lookup.elementOf(TypeTable.byName("name"));
+            assertNotNull(name);
+            assertEquals(Oid.CHAR, name.oid());
+            PgType nameArray = lookup.elementOf(TypeTable.byName("_name"));
+            assertNotNull(nameArray);
+            assertEquals(Oid.NAME, nameArray.oid());
+
+            // The call reads the cache and does not replace a descriptor by a new instance.
+            assertSame(array, lookup.byOid(arrayOid));
+            assertSame(mood, lookup.byOid(moodOid));
         });
     }
 

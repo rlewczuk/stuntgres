@@ -111,7 +111,7 @@ public final class ObjectGetters {
                 }
                 break;
         }
-        return pgObject(type.name(), value);
+        return pgObject(type.pgObjectName(), value);
     }
 
     private static Object numeric(String value, int oid, int typmod, ConversionContext context)
@@ -188,6 +188,22 @@ public final class ObjectGetters {
     public static Object getArray(String text, PgType element, ConversionContext context)
             throws SQLException {
         Object[] parsed = ArrayText.parse(text, element.delimiter());
+        return convert(parsed, ArrayText.dimensions(parsed), element, context);
+    }
+
+    /**
+     * Converts parsed elements to the Java array Array.getArray() returns.
+     *
+     * @param parsed the elements of the outer list, as {@link ArrayText#splitElements}
+     *        reads them
+     * @param element the element type
+     * @param context the conversion context
+     * @return an array with one dimension per nesting level; its component class follows
+     *         design table 9.2
+     * @throws SQLException when an element is not a value of the element type
+     */
+    public static Object getArray(Object[] parsed, PgType element, ConversionContext context)
+            throws SQLException {
         return convert(parsed, ArrayText.dimensions(parsed), element, context);
     }
 

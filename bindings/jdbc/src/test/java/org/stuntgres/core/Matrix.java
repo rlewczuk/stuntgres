@@ -101,7 +101,7 @@ public final class Matrix {
         Map<Integer, PgType> types = new HashMap<>();
         for (String[] row : TestData.rows("types-user.tsv")) {
             int oid = Integer.parseInt(row[1]);
-            types.put(oid, new PgType(oid, row[0], Integer.parseInt(row[2]), row[3],
+            types.put(oid, new PgType(oid, row[0], row[0], Integer.parseInt(row[2]), row[3],
                     Integer.parseInt(row[4]), Integer.parseInt(row[5]), row[6].charAt(0)));
         }
         return types;

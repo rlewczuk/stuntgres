@@ -46,6 +46,90 @@ public final class ArrayText {
         return new PSQLException("Cannot read \"" + text + "\" as an array.", PSQLState.DATA_ERROR);
     }
 
+    /**
+     * Splits column text the way pgjdbc's array decoder reads it; unlike
+     * {@link #parse(String,char)} it accepts text without outer braces and does not raise
+     * 22000.
+     *
+     * @param text the column text
+     * @param delimiter the element delimiter of the element type
+     * @return the elements of the outer list: a String for an element, null for an
+     *         unquoted NULL, an Object[] for a nested list
+     */
+    public static Object[] splitElements(String text, char delimiter) {
+        char[] chars = text.toCharArray();
+        List<Object> outer = new ArrayList<>();
+        List<List<Object>> stack = new ArrayList<>();
+        List<Object> current = outer;
+        StringBuilder buffer = null;
+        boolean insideString = false;
+        boolean wasInsideString = false;
+        int start = 0;
+        if (chars[0] == '[') {
+            while (chars[start] != '=') {
+                start++;
+            }
+            start++;
+        }
+        for (int i = start; i < chars.length; i++) {
+            if (chars[i] == '\\') {
+                i++;
+            } else if (!insideString && chars[i] == '{') {
+                if (stack.isEmpty()) {
+                    stack.add(outer);
+                    current = outer;
+                } else {
+                    List<Object> nested = new ArrayList<>();
+                    stack.get(stack.size() - 1).add(nested);
+                    stack.add(nested);
+                    current = nested;
+                }
+                buffer = new StringBuilder();
+                continue;
+            } else if (chars[i] == '"') {
+                insideString = !insideString;
+                wasInsideString = true;
+                continue;
+            } else if (!insideString && isSpace(chars[i])) {
+                continue;
+            } else if ((!insideString && (chars[i] == delimiter || chars[i] == '}'))
+                    || i == chars.length - 1) {
+                if (chars[i] != '"' && chars[i] != '}' && chars[i] != delimiter
+                        && buffer != null) {
+                    buffer.append(chars[i]);
+                }
+                String element = buffer == null ? null : buffer.toString();
+                if (element != null && (!element.isEmpty() || wasInsideString)) {
+                    current.add(!wasInsideString && "NULL".equals(element) ? null : element);
+                }
+                wasInsideString = false;
+                buffer = new StringBuilder();
+                if (chars[i] == '}') {
+                    stack.remove(stack.size() - 1);
+                    if (!stack.isEmpty()) {
+                        current = stack.get(stack.size() - 1);
+                    }
+                    buffer = null;
+                }
+                continue;
+            }
+            if (buffer != null) {
+                buffer.append(chars[i]);
+            }
+        }
+        return toArray(outer);
+    }
+
+    private static Object[] toArray(List<?> elements) {
+        Object[] result = elements.toArray();
+        for (int i = 0; i < result.length; i++) {
+            if (result[i] instanceof List<?> nested) {
+                result[i] = toArray(nested);
+            }
+        }
+        return result;
+    }
+
     private static boolean isSpace(char c) {
         return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == 0x0B;
     }
