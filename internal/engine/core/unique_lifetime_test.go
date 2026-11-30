@@ -355,6 +355,7 @@ func TestUniqueKeyChangeTwoUpgradersEvaluateOnce(t *testing.T) {
 	enginetest.SessionSQL(t, observer, "CREATE SEQUENCE draws")
 	enginetest.SessionSQL(t, observer, "CREATE TABLE t(k INT CONSTRAINT u UNIQUE,v BIGINT)")
 	enginetest.SessionSQL(t, observer, "INSERT INTO t VALUES(1,0)")
+	tuple := enginetest.RowLockCTID(t, observer, "SELECT ctid::text FROM t")
 	ar, br := enginetest.TransactionBegin(t, a), enginetest.TransactionBegin(t, b)
 	enginetest.TransactionRows(t, a, "SELECT k FROM t FOR KEY SHARE", 1)
 	enginetest.TransactionRows(t, b, "SELECT k FROM t FOR KEY SHARE", 1)
@@ -389,7 +390,7 @@ func TestUniqueKeyChangeTwoUpgradersEvaluateOnce(t *testing.T) {
 	if !errors.As(victim.err, &diagnostic) {
 		t.Fatal(victim.err)
 	}
-	expected := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40P01", Message: "deadlock detected", Hint: "See server log for query details.", Detail: diagnostic.Detail}
+	expected := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "40P01", Message: "deadlock detected", Hint: "See server log for query details.", Detail: diagnostic.Detail, Context: "while updating tuple " + tuple + ` in relation "t"`}
 	if !reflect.DeepEqual(*diagnostic, expected) || !strings.Contains(diagnostic.Detail, "waits for Update on relation ") || !strings.Contains(diagnostic.Detail, "waits for NoKeyUpdate on relation ") {
 		t.Fatal(diagnostic)
 	}
