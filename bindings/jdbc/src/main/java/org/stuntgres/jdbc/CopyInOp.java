@@ -110,7 +110,7 @@ final class CopyInOp extends CopyOp implements CopyIn {
                 noticeFailure = e;
             }
             if (error != null) {
-                PSQLException primary = Errors.server(error, connection.logServerErrorDetail());
+                PSQLException primary = connection.serverError(error);
                 if (noticeFailure != null) {
                     suppress(primary, noticeFailure);
                 }

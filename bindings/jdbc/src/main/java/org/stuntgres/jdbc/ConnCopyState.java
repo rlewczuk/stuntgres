@@ -84,6 +84,7 @@ abstract class ConnCopyState extends ConnXml {
             if (CopyOp.isError(status)) {
                 PSQLException primary = Errors.server(result, logServerErrorDetail());
                 drainResults(pq, NOT_A_COPY, primary);
+                observeServerError(primary);
                 endAndSuppress(token, true, primary);
                 throw primary;
             }
@@ -175,6 +176,7 @@ abstract class ConnCopyState extends ConnXml {
                     pq.putCopyEnd(abortText);
                 }
             }
+            clearTransactionFailureIfRecovered();
         } catch (PqException e) {
             CopyOp.suppress(primary, failure(e));
         }

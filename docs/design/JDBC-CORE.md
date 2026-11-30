@@ -1238,8 +1238,11 @@ idle or unchanged branches that did not execute a transaction-ending command. Th
 check belongs to these callers, not to `execOwn`; the §6.1 statement cleanup is unchanged.
 
 After a failed statement inside a transaction, the server answers ordinary statements
-with `25P02` while the transaction remains failed; the driver adds nothing
-**(probe A4)**. If `commit()` exits that failed transaction with a successful backend
+with `25P02` while the transaction remains failed **(probe A4)**. The driver attaches
+the original `SQLException` as the cause of those errors and clears the saved cause
+when the transaction ends or recovers through a savepoint rollback.
+
+If `commit()` exits that failed transaction with a successful backend
 `ROLLBACK` completion, the server discards the transaction's writes and returns to
 `IDLE`. Like pgjdbc, the driver adds no warning or exception for that tag. If the
 session check succeeds, `commit()` returns normally. Autocommit remains off, and

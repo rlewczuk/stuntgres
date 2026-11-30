@@ -86,11 +86,11 @@ abstract class PsMetaData extends PsBatch {
         try {
             PqResult prepared = pq.prepare("", statement.sql(), oids);
             if (isError(prepared.status())) {
-                throw Errors.server(prepared, connection.logServerErrorDetail());
+                throw connection.serverError(prepared);
             }
             PqResult description = pq.describePrepared("");
             if (isError(description.status())) {
-                throw Errors.server(description, connection.logServerErrorDetail());
+                throw connection.serverError(description);
             }
             return description;
         } catch (PqException e) {

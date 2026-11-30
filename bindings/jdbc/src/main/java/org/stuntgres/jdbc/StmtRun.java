@@ -158,17 +158,20 @@ abstract class StmtRun extends StmtCore {
         PqConnection pq = connection.pq();
         try {
             PqResult result = pq.execParams(statement.sql(), oids, values, formats);
+            int status = result.status();
+            if (status == ExecStatus.COMMAND_OK) {
+                connection.clearTransactionFailureIfRecovered();
+            }
             try {
                 drainNotices();
             } catch (Throwable failure) {
-                if (isErrorStatus(result.status())) {
+                if (isErrorStatus(status)) {
                     SQLException primary = serverError(result);
                     suppress(primary, failure);
                     throw primary;
                 }
                 throw failure;
             }
-            int status = result.status();
             return switch (status) {
                 case ExecStatus.TUPLES_OK -> {
                     if (keysRequested && statement.returning()) {
@@ -198,6 +201,7 @@ abstract class StmtRun extends StmtCore {
 
     final SQLException refuseCopy(PqConnection pq, boolean out) throws PqException, SQLException {
         PqResult error = null;
+        boolean drained = false;
         try {
             if (out) {
                 while (pq.getCopyData() != null) {
@@ -211,12 +215,14 @@ abstract class StmtRun extends StmtCore {
                     error = result;
                 }
             }
+            drained = true;
             drainNotices();
         } catch (Throwable failure) {
             if (error == null) {
                 throw failure;
             }
-            SQLException primary = serverError(error);
+            SQLException primary = drained ? serverError(error)
+                    : Errors.server(error, connection.logServerErrorDetail());
             suppress(primary, failure instanceof PqException e ? pqFailure(e) : failure);
             return primary;
         }
@@ -249,7 +255,7 @@ abstract class StmtRun extends StmtCore {
     }
 
     final SQLException serverError(PqResult result) {
-        return Errors.server(result, connection.logServerErrorDetail());
+        return connection.serverError(result);
     }
 
     static final boolean isErrorStatus(int status) {
@@ -290,7 +296,8 @@ abstract class StmtRun extends StmtCore {
             try {
                 PqResult result = pq.closePortal(portal);
                 if (isErrorStatus(result.status())) {
-                    failure = recordFailure(failure, serverError(result));
+                    failure = recordFailure(failure,
+                            Errors.server(result, connection.logServerErrorDetail()));
                 }
             } catch (PqException e) {
                 failure = recordFailure(failure, pqFailure(e));
@@ -299,7 +306,8 @@ abstract class StmtRun extends StmtCore {
         try {
             PqResult result = pq.closePrepared(statement);
             if (isErrorStatus(result.status())) {
-                failure = recordFailure(failure, serverError(result));
+                failure = recordFailure(failure,
+                        Errors.server(result, connection.logServerErrorDetail()));
             }
         } catch (PqException e) {
             failure = recordFailure(failure, pqFailure(e));

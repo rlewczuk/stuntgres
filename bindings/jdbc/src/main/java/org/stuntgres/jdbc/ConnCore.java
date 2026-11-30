@@ -17,7 +17,11 @@ import org.stuntgres.pq.PqCancel;
 import org.stuntgres.pq.PqConnection;
 import org.stuntgres.pq.PqException;
 import org.stuntgres.pq.PqNotice;
+import org.stuntgres.pq.PqResult;
+import org.stuntgres.pq.TransactionStatus;
 import org.stuntgres.util.PGobject;
+import org.stuntgres.util.PSQLException;
+import org.stuntgres.util.PSQLState;
 
 /** Owns one pq session and the lock shared by its JDBC objects. */
 abstract class ConnCore extends ConnectionRoot {
@@ -43,6 +47,7 @@ abstract class ConnCore extends ConnectionRoot {
     private volatile boolean closed;
     private SQLWarning warnings;
     private SQLWarning warningTail;
+    private SQLException transactionFailure;
 
     ConnCore(Properties info, String url) throws SQLException {
         this.info = info;
@@ -126,6 +131,49 @@ abstract class ConnCore extends ConnectionRoot {
         return PGProperty.LOG_SERVER_ERROR_DETAIL.getBoolean(info);
     }
 
+    // The caller holds lock and has collected the completed backend result.
+    final PSQLException serverError(PqResult result) {
+        PSQLException error = Errors.server(result, logServerErrorDetail());
+        observeServerError(error);
+        return error;
+    }
+
+    // The caller holds lock; COPY may need to drain results after mapping the error.
+    final void observeServerError(PSQLException error) {
+        if (error.getServerErrorMessage() == null) {
+            return;
+        }
+        if (PSQLState.IN_FAILED_SQL_TRANSACTION.getState().equals(error.getSQLState())) {
+            if (transactionFailure != null) {
+                error.initCause(transactionFailure);
+            }
+        } else if (transactionFailure == null
+                && observedTransactionStatus() == TransactionStatus.INERROR) {
+            transactionFailure = error;
+        }
+    }
+
+    // The caller holds lock and has completed a SQL command.
+    final void clearTransactionFailureIfRecovered() {
+        if (transactionFailure != null) {
+            int status = observedTransactionStatus();
+            if (status == TransactionStatus.IDLE || status == TransactionStatus.INTRANS) {
+                transactionFailure = null;
+            }
+        }
+    }
+
+    private int observedTransactionStatus() {
+        if (connection != null) {
+            try {
+                return connection.transactionStatus();
+            } catch (PqException ignored) {
+                // A supplementary status read must not replace the command outcome.
+            }
+        }
+        return TransactionStatus.UNKNOWN;
+    }
+
     final void addWarning(SQLWarning warning) {
         if (warningTail == null) {
             warnings = warning;
@@ -189,6 +237,7 @@ abstract class ConnCore extends ConnectionRoot {
 
     // Detach under the lock before releasing either wrapper.
     private void retireSession(Throwable primary) {
+        transactionFailure = null;
         PqConnection current = connection;
         if (current != null) {
             PqCancel handle = cancel;

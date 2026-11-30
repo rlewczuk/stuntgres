@@ -2,6 +2,8 @@ package org.stuntgres.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.stuntgres.testing.JdbcAsserts.assertSqlState;
 import static org.stuntgres.testing.JdbcAsserts.queryString;
@@ -180,6 +182,28 @@ class CopyInTest {
             // "Received CommandComplete 'SELECT 1' without an active copy operation" (probe:1).
             assertSqlState(PSQLException.class, "55000", () -> connection.startCopy("SELECT 1"));
             assertEquals("1", queryString(connection, "SELECT 1"));
+        }
+    }
+
+    @Test
+    void startCopySavepointRollbackClearsFirstError(TestDatabase db) throws SQLException {
+        try (PgConnection connection = (PgConnection) db.connect();
+                Statement statement = connection.createStatement()) {
+            update(connection, "CREATE TEMP TABLE copy_abort_key (id int PRIMARY KEY)",
+                    "INSERT INTO copy_abort_key (id) VALUES (1)");
+            connection.setAutoCommit(false);
+            connection.setSavepoint("copy_abort_sp");
+            SQLException original = assertSqlState("22012", () -> statement.execute("SELECT 1/0"));
+            SQLException aborted = assertSqlState("25P02", () -> statement.execute("SELECT 1"));
+            assertSame(original, aborted.getCause());
+
+            assertSqlState(PSQLException.class, "55000",
+                    () -> connection.startCopy("ROLLBACK TO SAVEPOINT copy_abort_sp"));
+            SQLException duplicate = assertSqlState("23505",
+                    () -> statement.executeUpdate("INSERT INTO copy_abort_key (id) VALUES (1)"));
+            assertNull(duplicate.getCause());
+            SQLException abortedAgain = assertSqlState("25P02", () -> statement.execute("SELECT 1"));
+            assertSame(duplicate, abortedAgain.getCause());
         }
     }
 

@@ -17,7 +17,7 @@ import org.stuntgres.util.PSQLState;
 
 /**
  * Runs driver-owned SQL and maintains session settings used by statement execution.
- * Callers of the internal methods hold the connection lock.
+ * Callers hold the connection lock except for {@link #queryOwn}, which acquires it if needed.
  */
 abstract class ConnOwnSql extends ConnCore {
     private static final byte[][] NO_PARAMETERS = new byte[0][];
@@ -53,7 +53,15 @@ abstract class ConnOwnSql extends ConnCore {
                 values[i] = value.getBytes(StandardCharsets.UTF_8);
             }
         }
-        return executeOwn(sql, values);
+        if (lock.isHeldByCurrentThread()) {
+            return executeOwn(sql, values);
+        }
+        lock.lock();
+        try {
+            return executeOwn(sql, values);
+        } finally {
+            lock.unlock();
+        }
     }
 
     private PqResult executeOwn(String sql, byte[][] values) throws SQLException {
@@ -85,10 +93,14 @@ abstract class ConnOwnSql extends ConnCore {
     }
 
     private PqResult ownResult(PqResult result) throws SQLException {
+        int status = result.status();
+        if (status == ExecStatus.COMMAND_OK) {
+            clearTransactionFailureIfRecovered();
+        }
         drainNotices(this::addWarning);
-        return switch (result.status()) {
+        return switch (status) {
             case ExecStatus.FATAL_ERROR, ExecStatus.NONFATAL_ERROR, ExecStatus.BAD_RESPONSE ->
-                throw Errors.server(result, logServerErrorDetail());
+                throw serverError(result);
             default -> result;
         };
     }

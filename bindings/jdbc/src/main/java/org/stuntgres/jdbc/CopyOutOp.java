@@ -125,7 +125,7 @@ final class CopyOutOp extends CopyOp implements CopyOut {
             noticeFailure = e;
         }
         if (error != null) {
-            PSQLException primary = Errors.server(error, connection.logServerErrorDetail());
+            PSQLException primary = connection.serverError(error);
             if (noticeFailure != null) {
                 suppress(primary, noticeFailure);
             }

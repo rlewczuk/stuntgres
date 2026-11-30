@@ -78,10 +78,14 @@ abstract class StmtFeatures extends StmtExtensions {
             record(mapped, closePortal(portalName, statementName));
             throw mapped;
         }
+        int status = first.status();
+        if (status == ExecStatus.COMMAND_OK) {
+            connection.clearTransactionFailureIfRecovered();
+        }
         try {
             drainNotices();
         } catch (Throwable failure) {
-            if (StmtRun.isErrorStatus(first.status())) {
+            if (StmtRun.isErrorStatus(status)) {
                 SQLException primary = serverError(first);
                 StmtRun.suppress(primary, failure);
                 record(primary, closePortal(portalName, statementName));
@@ -90,7 +94,6 @@ abstract class StmtFeatures extends StmtExtensions {
             record(failure, closePortal(portalName, statementName));
             throw failure;
         }
-        int status = first.status();
         switch (status) {
             case ExecStatus.TUPLES_OK -> {
                 PortalRows rows = new PortalRows(this, statementName, portalName, first);
