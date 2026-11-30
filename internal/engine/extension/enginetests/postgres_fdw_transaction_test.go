@@ -24,7 +24,7 @@ const (
 	settlementUndoStatement    = "ROLLBACK TO SAVEPOINT pgfdw_statement"
 	settlementReleaseStatement = "RELEASE SAVEPOINT pgfdw_statement"
 	settlementSelect           = "SELECT id FROM public.held"
-	settlementDeclare          = "DECLARE c1 SCROLL CURSOR FOR " + settlementSelect
+	settlementDeclare          = "DECLARE c1 CURSOR FOR\n" + settlementSelect
 	settlementFetch            = "FETCH 100 FROM c1"
 )
 
@@ -234,6 +234,199 @@ func TestPostgresFDWSettlementResult(t *testing.T) {
 	})
 }
 
+func TestPostgresFDWScanCursor(t *testing.T) {
+	type batchScan interface {
+		catalog.ForeignScan
+		IterateForeignBatch(context.Context, func(catalog.ForeignRow) error) error
+		ReScanForeignBatch(context.Context, catalog.ForeignScanParameters) (bool, error)
+	}
+	e := engine.New()
+	const fetchTwo = "FETCH 2 FROM c1"
+	const closeCursor = "CLOSE c1"
+	start := settlementCommand(settlementStart, "START TRANSACTION")
+	declare := settlementCommand(settlementDeclare, "DECLARE CURSOR")
+	closeStep := settlementCommand(closeCursor, "CLOSE CURSOR")
+	abort := settlementCommand(settlementAbort, "ROLLBACK")
+	fetchSize := catalog.ForeignOption{Name: "fetch_size", Value: "2"}
+	fetch := func(query string, cells ...catalog.ExternalSQLCell) settlementStep {
+		return settlementStep{query: query, results: []catalog.ExternalSQLResult{{
+			Tuple: true, Columns: []catalog.ExternalSQLColumn{{Name: "id", TypeOID: 23}},
+			RowCount: len(cells), Cells: cells,
+		}}}
+	}
+	twoRows := fetch(fetchTwo, catalog.ExternalSQLCell{Text: "7"}, catalog.ExternalSQLCell{Text: "11"})
+	checkBatch := func(t *testing.T, ctx context.Context, scan batchScan, want ...string) {
+		t.Helper()
+		n := 0
+		err := scan.IterateForeignBatch(ctx, func(row catalog.ForeignRow) error {
+			if n >= len(want) || len(row) != 1 || row[0] != want[n] {
+				t.Fatalf("unexpected batch row %d: %v (want %v)", n, row, want)
+			}
+			n++
+			return nil
+		})
+		if err != nil || n != len(want) {
+			t.Fatalf("batch visited %d rows, want %d, error = %v", n, len(want), err)
+		}
+	}
+	checkRescan := func(t *testing.T, ctx context.Context, scan batchScan, want bool) {
+		t.Helper()
+		if reuse, err := scan.ReScanForeignBatch(ctx, catalog.ForeignScanParameters{}); err != nil || reuse != want {
+			t.Fatalf("rescan reuse = %t, want %t, error = %v", reuse, want, err)
+		}
+	}
+	checkCanceledRescan := func(t *testing.T, ctx context.Context, scan batchScan) {
+		t.Helper()
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		if reuse, err := scan.ReScanForeignBatch(canceled, catalog.ForeignScanParameters{}); reuse || !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled rescan reuse = %t, error = %v", reuse, err)
+		}
+	}
+	finish := func(t *testing.T, ctx context.Context, scan batchScan, tx catalog.ForeignTransaction) {
+		t.Helper()
+		if err := scan.EndForeignScan(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("retain_first_batch_at_eof", func(t *testing.T) {
+		ctx, source, _ := newSettlementSource(t, e, false, start, declare,
+			fetch(settlementFetch, catalog.ExternalSQLCell{Text: "7"}, catalog.ExternalSQLCell{Text: "11"}), closeStep, abort)
+		tx := source.begin(t, ctx)
+		scan := source.scan(t, ctx, tx).(batchScan)
+		checkCanceledRescan(t, ctx, scan)
+		checkRescan(t, ctx, scan, true) // No physical fetch yet.
+		checkBatch(t, ctx, scan, "7", "11")
+		checkBatch(t, ctx, scan) // Short FETCH already reached EOF.
+		checkCanceledRescan(t, ctx, scan)
+		checkRescan(t, ctx, scan, true)
+		finish(t, ctx, scan, tx)
+	})
+	t.Run("exact_boundary_redeclares_on_demand", func(t *testing.T) {
+		ctx, source, wire := newSettlementSource(t, e, false, start, declare, twoRows, fetch(fetchTwo),
+			closeStep, declare, twoRows, closeStep, abort)
+		tx := source.begin(t, ctx)
+		scan := source.scan(t, ctx, tx, fetchSize).(batchScan)
+		checkBatch(t, ctx, scan, "7", "11")
+		checkRescan(t, ctx, scan, true) // A full first batch can also be retained.
+		checkBatch(t, ctx, scan)        // The empty FETCH is a second physical fetch.
+		checkCanceledRescan(t, ctx, scan)
+		checkRescan(t, ctx, scan, false)
+		if len(wire.steps) == 0 || wire.steps[0].query != settlementDeclare {
+			t.Fatal("rescan did not close without immediately declaring the cursor")
+		}
+		checkBatch(t, ctx, scan, "7", "11")
+		finish(t, ctx, scan, tx)
+	})
+	t.Run("zero_column_batch_cancellation", func(t *testing.T) {
+		for _, tc := range []struct {
+			name        string
+			cancelAfter int
+		}{
+			{"after_first_row", 1},
+			{"after_final_row", 2},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				declare := settlementCommand("DECLARE c1 CURSOR FOR\nSELECT NULL FROM public.held", "DECLARE CURSOR")
+				fetched := settlementStep{query: settlementFetch, results: []catalog.ExternalSQLResult{{
+					Tuple: true, Columns: []catalog.ExternalSQLColumn{{Name: "?column?", TypeOID: 25}},
+					RowCount: 2, Cells: []catalog.ExternalSQLCell{{Null: true}, {Null: true}},
+				}}}
+				ctx, source, _ := newSettlementSource(t, e, false, start, declare, fetched, closeStep, abort)
+				tx := source.begin(t, ctx)
+				raw, err := extension.StockPostgresFDW.BeginForeignScan(ctx, catalog.ForeignRequest{
+					Schema: "public", Table: "held", ExternalSQL: source, Transaction: tx,
+				}, catalog.ForeignPlan{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				scan := raw.(batchScan)
+				demand, cancel := context.WithCancel(ctx)
+				defer cancel()
+				visited := 0
+				err = scan.IterateForeignBatch(demand, func(row catalog.ForeignRow) error {
+					if len(row) != 0 {
+						t.Fatalf("zero-column batch row = %v", row)
+					}
+					visited++
+					if visited == tc.cancelAfter {
+						cancel()
+					}
+					return nil
+				})
+				if visited != tc.cancelAfter || !errors.Is(err, context.Canceled) {
+					t.Fatalf("batch visited %d rows, want %d, error = %v", visited, tc.cancelAfter, err)
+				}
+				finish(t, ctx, scan, tx)
+			})
+		}
+	})
+	t.Run("canceled_fallback_preserves_first_batch", func(t *testing.T) {
+		ctx, source, _ := newSettlementSource(t, e, false, start, declare, twoRows, closeStep, abort)
+		tx := source.begin(t, ctx)
+		scan := source.scan(t, ctx, tx, fetchSize).(batchScan)
+		next := func(want string) catalog.ForeignRow {
+			t.Helper()
+			row, ok, err := scan.IterateForeignScan(ctx)
+			if err != nil || !ok || len(row) != 1 || row[0] != want {
+				t.Fatalf("fallback row = %v, present = %t, error = %v; want %q", row, ok, err, want)
+			}
+			return row
+		}
+		first := next("7")
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		params := catalog.ForeignScanParameters{}
+		if err := scan.ReScanForeignScan(canceled, params); !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled fallback rescan error = %v", err)
+		}
+		if first[0] != "7" {
+			t.Fatalf("canceled fallback rescan changed the borrowed row: %v", first)
+		}
+		next("11")
+		if err := scan.ReScanForeignScan(ctx, params); err != nil {
+			t.Fatal(err)
+		}
+		next("7")
+		finish(t, ctx, scan, tx)
+	})
+	t.Run("close_error_context", func(t *testing.T) {
+		for _, phase := range []string{"rescan", "end"} {
+			t.Run(phase, func(t *testing.T) {
+				failure := sqlstate.New("34000", "cursor does not exist")
+				steps := []settlementStep{start, declare}
+				if phase == "rescan" {
+					steps = append(steps, twoRows, fetch(fetchTwo))
+				}
+				steps = append(steps, settlementStep{query: closeCursor, err: failure}, abort)
+				ctx, source, _ := newSettlementSource(t, e, false, steps...)
+				tx := source.begin(t, ctx)
+				scan := source.scan(t, ctx, tx, fetchSize).(batchScan)
+				var err error
+				if phase == "rescan" {
+					checkBatch(t, ctx, scan, "7", "11")
+					checkBatch(t, ctx, scan)
+					var reuse bool
+					reuse, err = scan.ReScanForeignBatch(ctx, catalog.ForeignScanParameters{})
+					if reuse {
+						t.Fatal("failed rescan reported a reusable batch")
+					}
+				} else {
+					err = scan.EndForeignScan(ctx)
+				}
+				var diagnostic *sqlstate.Error
+				if !errors.Is(err, failure) || !errors.As(err, &diagnostic) || diagnostic.Context != "remote SQL command: CLOSE c1" {
+					t.Fatalf("CLOSE error = %v, diagnostic = %#v", err, diagnostic)
+				}
+				finish(t, ctx, scan, tx) // No second CLOSE, even after failure.
+			})
+		}
+	})
+}
+
 func assertOrdinarySettlementError(t *testing.T, err error) {
 	t.Helper()
 	var state interface{ SQLState() string }
@@ -376,11 +569,12 @@ func (s *settlementSource) begin(t *testing.T, ctx context.Context) catalog.Fore
 	return tx
 }
 
-func (s *settlementSource) scan(t *testing.T, ctx context.Context, tx catalog.ForeignTransaction) catalog.ForeignScan {
+func (s *settlementSource) scan(t *testing.T, ctx context.Context, tx catalog.ForeignTransaction, options ...catalog.ForeignOption) catalog.ForeignScan {
 	t.Helper()
 	scan, err := extension.StockPostgresFDW.BeginForeignScan(ctx, catalog.ForeignRequest{
 		Schema: "public", Table: "held", Columns: []catalog.ForeignColumn{{Name: "id", Attribute: 1}},
-		ExternalSQL: s, Transaction: tx,
+		TableOptions: options,
+		ExternalSQL:  s, Transaction: tx,
 	}, catalog.ForeignPlan{Attributes: []int32{1}})
 	if err != nil {
 		t.Fatal(err)

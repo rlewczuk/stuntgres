@@ -1,10 +1,13 @@
 package schemacmds
 
 import (
+	"context"
+	"errors"
 	"fmt"
-	"stuntgres/internal/engine/exec"
 
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/tablecmds"
@@ -18,22 +21,35 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 		return core.Result{}, err
 	}
 	e.Mu.Lock()
-	stage, selection, request, wrapperName, err := planForeignImportLocked(e, scope, s)
+	stage, plan, err := planForeignImportLocked(e, scope, s)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
 		return core.Result{}, err
 	}
 	scope.ReleaseReplacementRead()
-	methods, err := selection.Methods(core.HostOf(scope))
+	methods, err := plan.Selection.Methods(core.HostOf(scope))
 	if err != nil {
 		return core.Result{}, err
 	}
-	importer, ok := methods.(fdw.SchemaImporter)
-	if !ok {
-		return core.Result{}, sqlstate.New("HV00P", fmt.Sprintf(`foreign-data wrapper "%s" does not support IMPORT FOREIGN SCHEMA`, wrapperName))
+	var definitions []fdw.TableDefinition
+	var commands []string
+	if methods == extension.StockPostgresFDW && extension.StockPostgresFDW.SupportsHandler(plan.Selection.Procedure) {
+		request := extension.PostgresFDWImportRequest{
+			RemoteSchema: plan.Request.RemoteSchema,
+			Server:       plan.Server.Name(),
+			Options:      plan.Request.Options,
+			Tables:       plan.Request.Tables,
+			Except:       plan.Request.Except,
+		}
+		commands, err = extension.StockPostgresFDW.ImportSchema(scope.Op.Context(), request, func(ctx context.Context) (catalog.ForeignTransaction, error) {
+			return scope.EnlistPostgresFDWImport(ctx, &plan, stage)
+		})
+	} else if importer, ok := methods.(fdw.SchemaImporter); ok {
+		definitions, err = importer.ImportForeignSchema(scope.Op.Context(), plan.Request)
+	} else {
+		err = sqlstate.New("HV00P", fmt.Sprintf(`foreign-data wrapper "%s" does not support IMPORT FOREIGN SCHEMA`, plan.Wrapper.Name()))
 	}
-	definitions, err := importer.ImportForeignSchema(scope.Op.Context(), request)
 	if err != nil {
 		return core.Result{}, err
 	}
@@ -53,8 +69,17 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 		if err != nil {
 			return core.Result{}, fdw.ImportError(err, definition.Name)
 		}
-		if err := executeImportedDefinition(e, scope, table, definition.Name, stage.Base.Epoch()); err != nil {
-			return core.Result{}, err
+		if err := executeImportedDefinition(e, scope, table, stage.Base.Epoch()); err != nil {
+			return core.Result{}, fdw.ImportError(err, definition.Name)
+		}
+	}
+	if len(commands) != 0 {
+		standard, _ := scope.Op.Setting("standard_conforming_strings")
+		options := parser.Options{Context: scope.Op.Context(), StandardConformingStrings: standard == "on", Notice: scope.Op.ParseNotice}
+		for _, command := range commands {
+			if err := executePostgresImportedCommand(e, scope, s, options, command, plan.Server.Name(), stage.Base.Epoch()); err != nil {
+				return core.Result{}, err
+			}
 		}
 	}
 	if err = scope.AcquireDefinitionProviders(stage); err != nil {
@@ -66,35 +91,68 @@ func executeForeignImport(e *core.Engine, scope *core.StatementScope, s *parser.
 
 // planForeignImportLocked is the lock window of executeForeignImport.
 // Engine.Mu is held on entry and on every return.
-func planForeignImportLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (
-	*core.CatalogStage,
-	exec.ForeignHandlerSelection,
-	fdw.ImportRequest,
-	string,
-	error,
-) {
+func planForeignImportLocked(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL) (*core.CatalogStage, fdw.ImportPlan, error) {
 	auth, err := e.AuthorizationLocked(scope.Op)
 	if err != nil {
-		return nil, exec.ForeignHandlerSelection{}, fdw.ImportRequest{}, "", err
+		return nil, fdw.ImportPlan{}, err
 	}
 	stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
-	selection, request, wrapperName, err := fdw.PlanImport(tablecmds.NewTableHost(e, scope.Op, stage), auth, s, auth.RestrictedRelations())
-	return stage, selection, request, wrapperName, err
+	plan, err := fdw.PlanImport(tablecmds.NewTableHost(e, scope.Op, stage), auth, s, auth.RestrictedRelations())
+	return stage, plan, err
+}
+
+func executePostgresImportedCommand(e *core.Engine, scope *core.StatementScope, s *parser.ForeignDDL, options parser.Options, command, server string, epoch ids.CatalogEpoch) error {
+	statements, err := parser.ParseWithOptions(command, options)
+	if err != nil {
+		return postgresImportError(err, command, "")
+	}
+	if len(statements) != 1 {
+		return errors.New("stuntgres: postgres_fdw import did not generate one CREATE FOREIGN TABLE statement")
+	}
+	table, ok := statements[0].(*parser.ForeignDDL)
+	if !ok || table.Kind != "table" || table.Action != "create" || table.Table == nil ||
+		len(table.Name.Parts) != 1 || table.Server.Text != server {
+		return errors.New("stuntgres: postgres_fdw import did not generate an unqualified CREATE FOREIGN TABLE on the admitted server")
+	}
+	name := table.Name.Parts[0]
+	if !fdw.ImportSelected(s, name.Text) {
+		return nil
+	}
+	// Namespace insertion is AST-only; all reported positions and the
+	// internal query must remain in the original, unqualified command.
+	namespace := parser.Identifier{Text: s.LocalSchema.Text, Pos: name.Pos}
+	table.Name = parser.ObjectName{Parts: []parser.Identifier{namespace, name}}
+	table.Table.Name = table.Name
+	err = executeImportedDefinition(e, scope, table, epoch)
+	return postgresImportError(err, command, name.Text)
+}
+
+func postgresImportError(err error, command, table string) error {
+	var diagnostic *sqlstate.Error
+	if errors.As(err, &diagnostic) && diagnostic.Position != "" && diagnostic.Position != "0" {
+		d := *diagnostic
+		d.Position, d.InternalPosition, d.InternalQuery = "", d.Position, command
+		err = sqlstate.WithDiagnostic(err, &d)
+	}
+	if table != "" {
+		return fdw.ImportError(err, table)
+	}
+	return err
 }
 
 // Each definition consumes a fresh stage over the newest private predecessor.
 // The initial IMPORT stage separately retains discovery dependencies, including
 // when the provider returns no selected definitions.
-func executeImportedDefinition(e *core.Engine, scope *core.StatementScope, table *parser.ForeignDDL, name string, epoch ids.CatalogEpoch) error {
+func executeImportedDefinition(e *core.Engine, scope *core.StatementScope, table *parser.ForeignDDL, epoch ids.CatalogEpoch) error {
 	e.Mu.Lock()
 	stage, validations, err := stageImportedTableLocked(e, scope, table, epoch)
 	e.Mu.Unlock()
 	defer e.DiscardCatalogStage(stage)
 	if err != nil {
-		return fdw.ImportError(err, name)
+		return err
 	}
 	_, err = finishForeignTableCreation(e, scope, stage, validations)
-	return fdw.ImportError(err, name)
+	return err
 }
 
 // stageImportedTableLocked checks that the catalog epoch of IMPORT FOREIGN

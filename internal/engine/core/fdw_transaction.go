@@ -83,7 +83,56 @@ func (s *StatementScope) enlistForeign(
 	if err := s.externalSQLCapability(source.Handler, request); err != nil {
 		return nil, err
 	}
-	wrapper := source.Wrapper
+	participant, err := s.enlistForeignParticipant(ctx, source.Handler, request, source.Wrapper, writing)
+	if err != nil || participant == nil {
+		return nil, err
+	}
+	f := s.foreignTables()
+	for i, admitted := range f.admissions {
+		if admitted.source == source && admitted.role == request.RoleOID {
+			f.admissions[i].participant = participant
+			return participant.Tx, nil
+		}
+	}
+	f.admissions = append(f.admissions, foreignSourceAdmission{source: source, role: request.RoleOID, participant: participant})
+	return participant.Tx, nil
+}
+
+// EnlistPostgresFDWImport is invoked lazily by the selected stock importer,
+// after it validates statement options. It never admits a scan source.
+func (s *StatementScope) EnlistPostgresFDWImport(ctx context.Context, plan *fdw.ImportPlan, stage *CatalogStage) (catalog.ForeignTransaction, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.Active(); err != nil {
+		return nil, err
+	}
+	s.ReleaseReplacementRead()
+	c, err := s.postgresFDWImportCapability(&postgresFDWImportAuthority{plan: plan, stage: stage})
+	if err != nil {
+		return nil, err
+	}
+	request := catalog.ForeignRequest{
+		HandlerOID:  uint32(c.handler.Address().ObjectID),
+		RoleOID:     c.request.RoleOID,
+		ServerOID:   c.request.ServerOID,
+		MappingOID:  c.request.MappingOID,
+		ExternalSQL: c,
+	}
+	participant, err := s.enlistForeignParticipant(ctx, c.handler.Foreign, &request, extension.StockPostgresFDW, false)
+	if err != nil {
+		return nil, err
+	}
+	return participant.Tx, nil
+}
+
+func (s *StatementScope) enlistForeignParticipant(
+	ctx context.Context,
+	handler *catalog.ForeignProcedure,
+	request *catalog.ForeignRequest,
+	wrapper catalog.ForeignDataWrapper,
+	writing bool,
+) (*fdw.Participant, error) {
 	ctx = catalog.ExternalSQLExecutionContext(ctx, request.ExternalSQL)
 	characteristics, err := s.foreignCharacteristics()
 	if err != nil {
@@ -98,7 +147,7 @@ func (s *StatementScope) enlistForeign(
 		return nil, nil
 	}
 	t := s.Owner
-	key := foreignParticipantKey(source.Handler, *request)
+	key := foreignParticipantKey(handler, *request)
 	t.Mu.Lock()
 	if err := t.Validate(s.TxRef); err != nil {
 		t.Mu.Unlock()
@@ -110,7 +159,6 @@ func (s *StatementScope) enlistForeign(
 	t.Mu.Unlock()
 	if participant == nil {
 		var policy fdw.SettlementPolicy
-		// externalSQLCapability replaced the request's capability above.
 		// Only the private stock capability owns the admitted server options.
 		if stock, ok := request.ExternalSQL.(*postgresFDWCapability); ok {
 			policy = fdw.SettlementPolicy{
@@ -149,15 +197,7 @@ func (s *StatementScope) enlistForeign(
 			return nil, err
 		}
 	}
-	f := s.foreignTables()
-	for i, admitted := range f.admissions {
-		if admitted.source == source && admitted.role == request.RoleOID {
-			f.admissions[i].participant = participant
-			return participant.Tx, nil
-		}
-	}
-	f.admissions = append(f.admissions, foreignSourceAdmission{source: source, role: request.RoleOID, participant: participant})
-	return participant.Tx, nil
+	return participant, nil
 }
 
 func (s *StatementScope) finishForeignModifications(primary error) error {

@@ -2903,25 +2903,30 @@ metadata alongside local data, never foreign rows or live external handles.
 
 Stock `CREATE EXTENSION postgres_fdw` installs authentic C handler/validator
 declarations and the wrapper. Declaration and option validation perform no
-connection I/O. To execute genuine base scans, register a host-owned external
+connection I/O. To read or import from PostgreSQL, register a host-owned external
 SQL provider and call `Driver.BindPostgresFDWExternalSQLProvider(name)` before
 the first connector. Binding is Driver-local, immutable after connector creation,
-and independent of SQL names/options or the opaque Driver DSN. An unbound
-demanded scan returns an ordinary `ExternalSQLUnavailableError`, never canned rows.
+and independent of SQL names/options or the opaque Driver DSN. A scan or import
+that needs an unbound transport returns an ordinary `ExternalSQLUnavailableError`.
+
+`IMPORT FOREIGN SCHEMA` uses the caller's selected mapping to discover definitions
+from the remote catalogs. It creates the selected foreign tables atomically in
+the local schema, without reading or copying their rows. Server `USAGE` and
+destination `CREATE` are checked locally; the mapped user's remote table rights
+are checked when a scan reads the table.
 
 Scans use presence-aware schema/table/column mappings, actual remote cursors and
-the effective table-over-server fetch size. The host supplies PostgreSQL text
-results. Local declared base types, including BYTEA domains, choose input:
-local BYTEA text passes through the genuine builtin decoder once, then the
-shared importer applies local domain/typmod checks once. Local TEXT preserves
-remote BYTEA's textual representation rather than decoding its remote OID.
+the effective table-over-server fetch size. Each fetched batch is converted
+before any row in it is returned. Local declared types govern input: BYTEA is
+decoded once, local domain and type modifiers apply once, and local TEXT
+preserves the remote text representation regardless of the remote type OID.
 Local input failures retain the selected local column/table aliases (including
 retained stored-query layouts) and original SQL diagnostic fields; they do not
 acquire a synthetic remote query context.
 NULL and non-NULL empty octets remain distinct. Remote initialization sets pg_catalog
 search_path, GMT, ISO date format (preserving startup date order), postgres
-interval format and extra_float_digits 3. Planning estimates are generic base
-estimates, not claims of discovered remote cardinality or optimizer shipping.
+interval format and extra_float_digits 3. Scans send mapped projections;
+predicates and joins use local evaluation, including local collations.
 
 The existing physical-session owner caches by database incarnation and selected
 mapping identity. Exact mappings precede PUBLIC; PUBLIC callers share one remote

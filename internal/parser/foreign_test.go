@@ -63,6 +63,20 @@ func TestFDWParser(t *testing.T) {
 	if f.Server.Text != "s" || len(f.Table.Elements) != 1 || len(f.Options) != 1 || f.Options[0].Value != "table" || len(f.ColumnOptions["id"]) != 1 || f.ColumnOptions["id"][0].Value != "column" {
 		t.Fatalf("lost foreign definition: %#v", f)
 	}
+	importSQL := `IMPORT FOREIGN SCHEMA remote EXCEPT (ONLY (ignored_db.ignored."Leaf"), other.parent *, ONLY named.single) FROM SERVER s INTO local_schema`
+	statements, err = Parse(importSQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f = statements[0].(*ForeignDDL)
+	if !f.ImportExcept || len(f.ImportFilter) != 3 {
+		t.Fatalf("lost import filter: %#v", f)
+	}
+	for i, want := range []struct{ name, token string }{{"Leaf", `"Leaf"`}, {"parent", "parent"}, {"single", "single"}} {
+		if got := f.ImportFilter[i]; got.Text != want.name || got.Pos.Character != strings.Index(importSQL, want.token)+1 {
+			t.Fatalf("import filter %d = %#v, want terminal identifier %q", i, got, want.name)
+		}
+	}
 	for _, prefix := range []string{"CREATE", "ALTER"} {
 		q := prefix + ` FOREIGN DATA WRAPPER "é" NO VALIDATOR HANDLER public.h VALIDATOR public.v NO HANDLER`
 		statements, err := Parse(q)

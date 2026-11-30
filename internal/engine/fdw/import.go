@@ -95,74 +95,93 @@ func importedOptions(options []catalog.ForeignOption) []parser.ForeignOption {
 	return out
 }
 
-// PlanImport decides IMPORT FOREIGN SCHEMA up to actual handler invocation:
-// server USAGE, local schema CREATE, selected handler metadata, mapping,
-// options and request. The captured SQL wrapper name is diagnostic text only.
-// Execution obtains the real methods before testing optional import support.
-// The stage observes the server, wrapper, selected mapping, handler and schema.
-// The engine runs the importer after releasing Engine.mu and replacementMu.
+// ImportPlan carries the statement's selected handler and immutable catalog
+// authority. Request is detached provider data, not stock connection authority.
+type ImportPlan struct {
+	Selection       exec.ForeignHandlerSelection
+	Server, Wrapper *catalog.ForeignObject
+	Namespace       ids.ObjectRef
+	Role            authorization.PrincipalRef
+	Request         ImportRequest
+}
+
+// PlanImport checks server USAGE and local schema CREATE, then records the
+// discovery dependencies. The caller invokes the handler after releasing locks.
 func PlanImport(
 	h Host,
 	auth ddl.Authority,
 	s *parser.ForeignDDL,
 	restricted settings.RestrictedRelationKinds,
-) (exec.ForeignHandlerSelection, ImportRequest, string, error) {
+) (ImportPlan, error) {
 	view := h.AccessView(auth)
 	server, err := Find(view.Catalog, ids.ForeignServerClassID, s.Server.Text)
 	if err != nil {
-		return exec.ForeignHandlerSelection{}, ImportRequest{}, "", err
+		return ImportPlan{}, err
 	}
 	if err = ddl.Check(h, auth, access.Requirement{Object: ObjectRef(view, server), Privileges: authorization.UsagePrivilege}); err != nil {
-		return exec.ForeignHandlerSelection{}, ImportRequest{}, "", err
+		return ImportPlan{}, err
 	}
 	ns, err := h.ExistingCreationNamespace(auth, parser.ObjectName{Parts: []parser.Identifier{s.LocalSchema, {Text: "imported"}}})
 	if err == nil {
 		err = view.CheckCreate(auth, ns)
 	}
 	if err != nil {
-		return exec.ForeignHandlerSelection{}, ImportRequest{}, "", err
+		return ImportPlan{}, err
 	}
 	wrapper, ok := view.Catalog.Foreign(server.Wrapper)
 	if !ok {
-		return exec.ForeignHandlerSelection{}, ImportRequest{}, "", ids.ErrCatalogReplaced
+		return ImportPlan{}, ids.ErrCatalogReplaced
 	}
-	_, err = HandlerFor(view.Catalog, wrapper, restricted)
+	token, err := HandlerFor(view.Catalog, wrapper, restricted)
 	if err != nil {
-		return exec.ForeignHandlerSelection{}, ImportRequest{}, "", err
+		return ImportPlan{}, err
 	}
-	mapping, mappingPresent := FindMapping(view, server)
 	// IMPORT options belong to the provider, not stored catalog metadata.
 	// Preserve ordered occurrences (including duplicates) for its semantics.
 	options := make([]catalog.ForeignOption, len(s.Options))
 	for i, option := range s.Options {
 		options[i] = catalog.ForeignOption{Name: option.Name.Text, Value: option.Value}
 	}
-	role, err := view.Roles.Descriptor(view.State.CurrentUser)
-	if err != nil {
-		return exec.ForeignHandlerSelection{}, ImportRequest{}, "", err
-	}
 	request := ImportRequest{
-		RemoteSchema:   s.RemoteSchema.Text,
-		LocalSchema:    s.LocalSchema.Text,
-		Server:         server.Name(),
-		Role:           role.Name,
-		WrapperOptions: slices.Clone(wrapper.Options),
-		ServerOptions:  slices.Clone(server.Options),
-		MappingPresent: mappingPresent,
-		Options:        options,
-		Except:         s.ImportExcept,
+		RemoteSchema: s.RemoteSchema.Text,
+		LocalSchema:  s.LocalSchema.Text,
+		Server:       server.Name(),
+		Options:      options,
+		Except:       s.ImportExcept,
 	}
-	if mappingPresent {
-		request.MappingOptions = slices.Clone(mapping.Options)
-		h.AddDomainBase(mapping)
+	// Generic importers retain the optional mapping snapshot. Stock import
+	// must validate its own options before the execution gateway resolves one.
+	if !extension.StockPostgresFDW.HandlerToken(token) {
+		role, err := view.Roles.Descriptor(view.State.CurrentUser)
+		if err != nil {
+			return ImportPlan{}, err
+		}
+		request.Role = role.Name
+		request.WrapperOptions = slices.Clone(wrapper.Options)
+		request.ServerOptions = slices.Clone(server.Options)
+		if mapping, present := FindMapping(view, server); present {
+			request.MappingPresent = true
+			request.MappingOptions = slices.Clone(mapping.Options)
+			h.AddDomainBase(mapping)
+		}
 	}
-	for _, table := range s.ImportFilter {
-		request.Tables = append(request.Tables, table.Text)
+	if len(s.ImportFilter) != 0 {
+		request.Tables = make([]string, len(s.ImportFilter))
+		for i, table := range s.ImportFilter {
+			request.Tables[i] = table.Text
+		}
 	}
 	for _, base := range []catalog.Descriptor{server, wrapper, view.Catalog.Get(wrapper.Handler), view.Catalog.Get(ns.Address)} {
 		h.AddDomainBase(base)
 	}
-	return exec.SelectForeignHandler(view.Catalog, wrapper.Handler), request, wrapper.Name(), nil
+	return ImportPlan{
+		Selection: exec.SelectForeignHandler(view.Catalog, wrapper.Handler),
+		Server:    server,
+		Wrapper:   wrapper,
+		Namespace: ns,
+		Role:      view.State.CurrentUser,
+		Request:   request,
+	}, nil
 }
 
 // ImportSelected reports whether LIMIT TO or EXCEPT keeps the remote

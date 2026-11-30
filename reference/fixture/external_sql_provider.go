@@ -38,6 +38,7 @@ type ExternalSQLWire struct {
 	executions    atomic.Uint64
 	cancellations atomic.Uint64
 	closes        atomic.Uint64
+	fetches       atomic.Uint64
 }
 
 func (p *ExternalSQLProvider) Open(ctx context.Context, request stuntgres.ExternalSQLConnectRequest) (stuntgres.ExternalSQLConnection, error) {
@@ -165,7 +166,11 @@ func (w *ExternalSQLWire) Execute(ctx context.Context, q string) ([]stuntgres.Ex
 			return nil, externalSQLRemoteError(err)
 		}
 		result.CommandTag, result.RowsAffected = tag.String(), tag.RowsAffected()
-		result.Tuple = result.Tuple || tag.Select() || strings.HasPrefix(tag.String(), "FETCH ")
+		fetch := strings.HasPrefix(result.CommandTag, "FETCH ")
+		if fetch {
+			w.fetches.Add(1)
+		}
+		result.Tuple = result.Tuple || tag.Select() || fetch
 		out = append(out, result)
 	}
 	if err := reader.Close(); err != nil {
@@ -250,8 +255,14 @@ func (p *ExternalSQLProvider) LastRequestIdentity() stuntgres.ExternalSQLConnect
 // ExternalSQLActivity counts calls on the actual returned transport. Together
 // with retained Execute errors and independent PID exit it exposes unexpected
 // replay/control I/O without replacing the physical connection witness.
-type ExternalSQLActivity struct{ Executions, Cancellations, Closes uint64 }
+// Fetches counts completed FETCH command tags, including empty batches.
+type ExternalSQLActivity struct{ Executions, Cancellations, Closes, Fetches uint64 }
 
 func (w *ExternalSQLWire) Activity() ExternalSQLActivity {
-	return ExternalSQLActivity{w.executions.Load(), w.cancellations.Load(), w.closes.Load()}
+	return ExternalSQLActivity{
+		Executions:    w.executions.Load(),
+		Cancellations: w.cancellations.Load(),
+		Closes:        w.closes.Load(),
+		Fetches:       w.fetches.Load(),
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -36,6 +37,12 @@ type ForeignQuerySource struct {
 	captured       []foreignCapturedRow
 }
 
+// Only the authentic stock base scan uses this synchronous protocol.
+type foreignBatchScan interface {
+	IterateForeignBatch(ctx context.Context, consume func(catalog.ForeignRow) error) error
+	ReScanForeignBatch(ctx context.Context, params catalog.ForeignScanParameters) (reuse bool, err error)
+}
+
 type ForeignExecution struct {
 	owner         any
 	active, ended bool
@@ -48,6 +55,9 @@ type ForeignExecution struct {
 	closeError    error
 	asyncProbe    bool
 	async         foreignAsyncState
+	batchScan     foreignBatchScan
+	batch         [][]sqltype.Value
+	batchIndex    int
 	rowMark       plan.RowMark
 	request       catalog.ForeignRequest
 	markRequest   *catalog.ForeignRowMarkRequest
@@ -228,6 +238,21 @@ func ForeignParameters(ctx context.Context, state *State, f *ForeignQuerySource)
 	return parameters, err
 }
 
+func (execution *ForeignExecution) rescan(ctx context.Context, parameters catalog.ForeignScanParameters) error {
+	if execution.batchScan == nil {
+		return ForeignCallbackError(execution.Scan.ReScanForeignScan(ctx, parameters))
+	}
+	reuse, err := execution.batchScan.ReScanForeignBatch(ctx, parameters)
+	execution.batchIndex = 0
+	if err != nil {
+		execution.batch = nil
+	} else if !reuse {
+		clear(execution.batch)
+		execution.batch = execution.batch[:0]
+	}
+	return ForeignCallbackError(err)
+}
+
 func (execution *ForeignExecution) end(ctx context.Context) error {
 	if execution.ended {
 		return execution.closeError
@@ -244,6 +269,7 @@ func (execution *ForeignExecution) end(ctx context.Context) error {
 	execution.Slots = nil
 	execution.owner = nil
 	execution.async = foreignAsyncState{}
+	execution.batchScan, execution.batch, execution.batchIndex = nil, nil, 0
 	return execution.closeError
 }
 
@@ -403,9 +429,12 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 					return sqlstate.New("0A000", "foreign row mark scan does not supply row identity")
 				}
 			}
+			if f.Wrapper == extension.StockPostgresFDW && extension.StockPostgresFDW.HandlerToken(f.Handler) {
+				execution.batchScan = scan.(foreignBatchScan)
+			}
 		} else {
-			if err = execution.Scan.ReScanForeignScan(ctx, parameters); err != nil {
-				return ForeignCallbackError(err)
+			if err = execution.rescan(ctx, parameters); err != nil {
+				return err
 			}
 		}
 		started = true
@@ -489,6 +518,42 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 			}
 			values = execution.async.values
 			execution.async.values, execution.async.buffered = nil, false
+		} else if execution.batchScan != nil {
+			if err := ctx.Err(); err != nil {
+				execution.batch, execution.batchIndex = nil, 0
+				return false, err
+			}
+			if execution.batchIndex == len(execution.batch) {
+				batch := execution.batch[:0]
+				var importErr error
+				err := execution.batchScan.IterateForeignBatch(ctx, func(row catalog.ForeignRow) error {
+					values, err := importRow(ctx, row)
+					if err != nil {
+						importErr = err
+						return err
+					}
+					batch = append(batch, values)
+					return nil
+				})
+				if err != nil {
+					execution.batch, execution.batchIndex = nil, 0
+					if importErr != nil {
+						return false, importErr
+					}
+					return false, f.scanDiagnostic(err, execution, node, occurrence)
+				}
+				if len(batch) == 0 {
+					// EOF must not discard a short first batch: a rescan can
+					// still replay it without another FETCH or conversion.
+					return false, nil
+				}
+				if len(batch) < len(execution.batch) {
+					clear(execution.batch[len(batch):])
+				}
+				execution.batch, execution.batchIndex = batch, 0
+			}
+			values = execution.batch[execution.batchIndex]
+			execution.batchIndex++
 		} else {
 			var row catalog.ForeignRow
 			var identity catalog.ForeignRowIdentity
@@ -550,8 +615,8 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 			request := execution.request
 			request.Parameters = parameters
 			execution.snapshotRequest(request)
-			if err = execution.Scan.ReScanForeignScan(ctx, parameters); err != nil {
-				return false, ForeignCallbackError(err)
+			if err = execution.rescan(ctx, parameters); err != nil {
+				return false, err
 			}
 		}
 		out.Selection = out.Selection[:0]

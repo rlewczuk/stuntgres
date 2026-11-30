@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 
+	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
@@ -35,6 +36,12 @@ type postgresFDWCapability struct {
 	superuser, passwordRequired, passwordPresent bool
 	bytea                                        *sqltype.Descriptor
 	localColumns                                 []postgresFDWColumnType
+	importAuthority                              *postgresFDWImportAuthority
+}
+
+type postgresFDWImportAuthority struct {
+	plan  *fdw.ImportPlan
+	stage *CatalogStage
 }
 
 type postgresFDWColumnType struct {
@@ -150,13 +157,115 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 	if currentMapping.Address() != mapping.Address() {
 		return ids.ErrCatalogReplaced
 	}
-	provider := e.Foreign.PostgresFDWProvider()
+	// Ordinary scan admission always requires a real local foreign relation,
+	// even when the query doesn't need any of its attributes.
+	relation, ok := auth.Catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(request.TableOID)})
+	if !ok || relation.Foreign == nil || relation.Foreign.Server != server.Address() {
+		return ids.ErrCatalogReplaced
+	}
+	c, err := s.postgresFDWConnectionCapabilityLocked(auth, owner, procedure, server, mapping, role)
+	if err != nil {
+		return err
+	}
+	c.localColumns = make([]postgresFDWColumnType, len(request.RequiredAttributes))
+	for i, attribute := range request.RequiredAttributes {
+		slot := relation.IndexForAttribute(attribute)
+		if slot < 0 {
+			return ids.ErrCatalogReplaced
+		}
+		c.localColumns[i] = postgresFDWColumnType{attribute: attribute, base: relation.Columns[slot].Usage.BaseUsage().Type.ID()}
+	}
+	request.ExternalSQL = c
+	return nil
+}
+
+func (s *StatementScope) postgresFDWImportCapability(authority *postgresFDWImportAuthority) (*postgresFDWCapability, error) {
+	owner, err := s.externalSQLHolder()
+	if err != nil {
+		return nil, err
+	}
+	e := s.Engine()
+	e.Mu.Lock()
+	defer e.Mu.Unlock()
+	auth, err := e.AuthorizationLocked(s.Op)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.currentPostgresFDWImportLocked(auth, authority); err != nil {
+		return nil, err
+	}
+	plan := authority.plan
+	procedure := plan.Selection.Procedure
+	if err := extension.StockPostgresFDW.ValidateProcedure(auth.Catalog, procedure); err != nil {
+		return nil, err
+	}
+	// Resolve the mapping only now, but against the statement's captured
+	// catalog. A mapping installed while the handler ran is not that capture.
+	selected := auth.View
+	selected.Catalog = authority.stage.Base
+	mapping, err := fdw.MappingFor(selected, plan.Server)
+	if err != nil {
+		return nil, err
+	}
+	if current, _ := fdw.FindMapping(auth.View, plan.Server); current != mapping {
+		return nil, ids.ErrCatalogReplaced
+	}
+	role, err := auth.Roles.Descriptor(plan.Role)
+	if err != nil {
+		return nil, err
+	}
+	c, err := s.postgresFDWConnectionCapabilityLocked(auth, owner, procedure, plan.Server, mapping, role)
+	if err != nil {
+		return nil, err
+	}
+	authority.stage.DomainBases = append(authority.stage.DomainBases, mapping)
+	c.importAuthority = authority
+	return c, nil
+}
+
+func (s *StatementScope) currentPostgresFDWImportLocked(auth AuthorizationView, authority *postgresFDWImportAuthority) error {
+	stage, plan := authority.stage, authority.plan
+	if stage == nil || plan == nil || stage.Owner != s.Engine() || stage.AuthSession != s.Op.Session ||
+		stage.statement != s || stage.Base.CatalogOwner() != auth.Catalog.CatalogOwner() || stage.Base.Epoch() != auth.Catalog.Epoch() {
+		return ids.ErrCatalogReplaced
+	}
+	if stage.AuthRevision != auth.Revision || stage.RoleRevision != auth.RoleRecord.Revision ||
+		plan.Role != auth.State.CurrentUser || !stage.DomainBasesCurrent(auth.Catalog.State(), stage.DomainBases, false) {
+		return catalog.Conflict{}
+	}
+	procedure := plan.Selection.Procedure
+	if !extension.StockPostgresFDW.SupportsHandler(procedure) || procedure.Foreign.Wrapper != extension.StockPostgresFDW {
+		return fmt.Errorf("stuntgres: invalid postgres_fdw IMPORT handler authority")
+	}
+	if plan.Server == nil || plan.Wrapper == nil || plan.Server.Wrapper != plan.Wrapper.Address() ||
+		plan.Wrapper.Handler != procedure.Address() ||
+		plan.Selection.Reference != auth.Catalog.Domain().Ref(auth.Catalog.Epoch(), procedure.Address()) ||
+		auth.Catalog.Get(plan.Server.Address()) != plan.Server || auth.Catalog.Get(plan.Wrapper.Address()) != plan.Wrapper ||
+		auth.Catalog.Get(procedure.Address()) != procedure {
+		return ids.ErrCatalogReplaced
+	}
+	if err := auth.Check(access.Requirement{Object: fdw.ObjectRef(auth.View, plan.Server), Privileges: authorization.UsagePrivilege}); err != nil {
+		return err
+	}
+	return auth.CheckCreate(plan.Namespace)
+}
+
+// Once the path-specific authority has been checked, IMPORT and scans use
+// the same bound transport identity, mapping credentials and lease.
+func (s *StatementScope) postgresFDWConnectionCapabilityLocked(
+	auth AuthorizationView,
+	owner *remote.Holder,
+	procedure *catalog.Procedure,
+	server, mapping *catalog.ForeignObject,
+	role authorization.RoleDescriptor,
+) (*postgresFDWCapability, error) {
+	provider := s.Engine().Foreign.PostgresFDWProvider()
 	if provider == nil {
-		return &catalog.ExternalSQLUnavailableError{Capability: "postgres_fdw external SQL provider binding"}
+		return nil, &catalog.ExternalSQLUnavailableError{Capability: "postgres_fdw external SQL provider binding"}
 	}
 	bytea, ok := auth.Catalog.LookupType(sqltype.Bytea)
 	if !ok {
-		return fmt.Errorf("stuntgres: missing builtin bytea descriptor")
+		return nil, fmt.Errorf("stuntgres: missing builtin bytea descriptor")
 	}
 	c := &postgresFDWCapability{
 		scope:            s,
@@ -169,18 +278,6 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 		passwordRequired: postgresBoolean(mapping.Options, "password_required", true),
 		passwordPresent:  postgresOption(mapping.Options, "password", "") != "",
 		bytea:            bytea,
-	}
-	relation, ok := auth.Catalog.Relation(ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(request.TableOID)})
-	if !ok || relation.Foreign == nil || relation.Foreign.Server != server.Address() {
-		return ids.ErrCatalogReplaced
-	}
-	c.localColumns = make([]postgresFDWColumnType, len(request.RequiredAttributes))
-	for i, attribute := range request.RequiredAttributes {
-		slot := relation.IndexForAttribute(attribute)
-		if slot < 0 {
-			return ids.ErrCatalogReplaced
-		}
-		c.localColumns[i] = postgresFDWColumnType{attribute: attribute, base: relation.Columns[slot].Usage.BaseUsage().Type.ID()}
 	}
 	c.identity = remote.PostgresIdentity{
 		Key: remote.PostgresKey{
@@ -195,18 +292,18 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 		Keep:            postgresBoolean(server.Options, "keep_connections", true),
 	}
 	if err := c.security(nil); err != nil {
-		return err
+		return nil, err
 	}
 	if info, exists := owner.PostgresInfo(c.identity.Key); exists {
 		if err := c.security(&info); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	c.request = catalog.ExternalSQLConnectRequest{
-		Role:           request.Role,
-		RoleOID:        request.RoleOID,
-		ServerOID:      request.ServerOID,
-		MappingOID:     request.MappingOID,
+		Role:           role.Name,
+		RoleOID:        uint32(role.Ref.ID()),
+		ServerOID:      uint32(server.Address().ObjectID),
+		MappingOID:     uint32(mapping.Address().ObjectID),
 		MappingPresent: true,
 		ServerOptions:  fdw.PostgresTransportOptions(server.Options),
 		MappingOptions: fdw.PostgresTransportOptions(mapping.Options),
@@ -216,14 +313,24 @@ func (s *StatementScope) postgresFDWCapability(handler *catalog.ForeignProcedure
 		catalog.ForeignOption{Name: "client_encoding", Value: "UTF8"},
 		catalog.ForeignOption{Name: "fallback_application_name", Value: "postgres_fdw"},
 	)
-	request.ExternalSQL = c
-	return nil
+	return c, nil
 }
 func (c *postgresFDWCapability) currentLocked() error {
 	s := c.scope
-	auth, err := s.RoutineAuthorizationLocked()
+	var auth AuthorizationView
+	var err error
+	if c.importAuthority == nil {
+		auth, err = s.RoutineAuthorizationLocked()
+	} else {
+		auth, err = s.Engine().AuthorizationLocked(s.Op)
+	}
 	if err != nil {
 		return err
+	}
+	if c.importAuthority != nil {
+		if err := s.currentPostgresFDWImportLocked(auth, c.importAuthority); err != nil {
+			return err
+		}
 	}
 	if auth.Catalog.CatalogOwner() != c.identity.Key.Database || auth.Catalog.Epoch() != c.identity.Key.Epoch {
 		return ids.ErrCatalogReplaced

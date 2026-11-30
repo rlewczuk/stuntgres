@@ -56,11 +56,12 @@ func TestFDWImportMappingPolicy(t *testing.T) {
 			raw := enginetest.Statement(t, "IMPORT FOREIGN SCHEMA remote LIMIT TO(a,b) FROM SERVER import_mapping INTO public OPTIONS(import_not_null 'false',import_not_null 'true')").(*parser.ForeignDDL)
 			e.Mu.Lock()
 			stage.AuthorizeLocked(auth, op.Session)
-			selection, request, wrapperName, err := fdw.PlanImport(tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, raw, auth.RestrictedRelations())
+			plan, err := fdw.PlanImport(tablecmds.TableHost{DDLHost: core.DDLHost{E: e, Op: op, CatalogStage: stage}}, auth, raw, auth.RestrictedRelations())
 			e.Mu.Unlock()
-			if err != nil || selection.Procedure == nil || selection.Procedure.Foreign.Wrapper != provider || wrapperName != "import_mapping" {
-				t.Fatal("import admission", selection, wrapperName, err)
+			if err != nil || plan.Selection.Procedure == nil || plan.Selection.Procedure.Foreign.Wrapper != provider || plan.Wrapper.Name() != "import_mapping" {
+				t.Fatal("import admission", plan.Selection, plan.Wrapper, err)
 			}
+			request := plan.Request
 			if request.MappingPresent != (policy != "absent") || !slices.Equal(request.MappingOptions, want) {
 				t.Fatalf("mapping request=%+v want presence=%v options=%+v", request, policy != "absent", want)
 			}

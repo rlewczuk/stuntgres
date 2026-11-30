@@ -23,12 +23,13 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 	if typed {
 		line.WriteString(" WITH OPTIONS")
 	} else {
-		if err := writeDumpColumnType(s.Catalog, c, line); err != nil {
+		var options []catalog.ForeignOption
+		if t.Descriptor.Foreign != nil {
+			options = t.Descriptor.Foreign.Columns[t.Attributes[i]]
+		}
+		if err := writeDumpColumnType(s.Catalog, c, options, line); err != nil {
 			return err
 		}
-	}
-	if t.Descriptor.Foreign != nil {
-		line.WriteString(fdw.DumpOptions(t.Descriptor.Foreign.Columns[t.Attributes[i]]))
 	}
 	if definition, exists := t.Defaults[t.Attributes[i]]; exists &&
 		provenance.ExplicitDefault &&
@@ -78,14 +79,15 @@ func writeDumpColumn(ctx context.Context, s *dumpScript, t *table.DumpRelation, 
 	return nil
 }
 
-// Column type spelling and collation have one declaration authority, including
-// the temporary parent that creates a detached fresh exclusion provider.
-func writeDumpColumnType(view catalog.Read, column catalog.Column, line *strings.Builder) error {
+// Column type spelling and collation have one declaration authority. Foreign
+// column OPTIONS belong between the type and its COLLATE clause.
+func writeDumpColumnType(view catalog.Read, column catalog.Column, options []catalog.ForeignOption, line *strings.Builder) error {
 	declaration, err := regobj.ColumnDeclaration(view, column)
 	if err != nil {
 		return err
 	}
 	line.WriteString(" " + declaration)
+	line.WriteString(fdw.DumpOptions(options))
 	if column.Usage.Collation.ID != column.Usage.Type.Usage().Collation.ID {
 		name := typedef.CollationSQLName(view, column.Usage.Collation.ID)
 		if name == "" {

@@ -60,7 +60,7 @@ func emitFreshExclusionPreparation(ctx context.Context, s *dumpScript, w *dumpWr
 				create.WriteString(", ")
 			}
 			create.WriteString(catalog.QuoteIdentifier(column.Name))
-			if err := writeDumpColumnType(s.Catalog, column, &create); err != nil {
+			if err := writeDumpColumnType(s.Catalog, column, nil, &create); err != nil {
 				return err
 			}
 		}

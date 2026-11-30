@@ -122,20 +122,17 @@ func (*postgresFDWProvider) BeginForeignScan(ctx context.Context, request catalo
 		return nil, errors.New("stuntgres: postgres_fdw cursor identity exhausted")
 	}
 	tx.cursor++
+	cursor := "c" + strconv.FormatUint(tx.cursor, 10)
 	scan := &postgresFDWScan{
 		tx:           tx,
 		query:        query,
-		cursor:       "c" + strconv.FormatUint(tx.cursor, 10),
+		cursor:       cursor,
+		fetchSQL:     "FETCH " + strconv.FormatInt(int64(fetch), 10) + " FROM " + cursor,
 		fetch:        fetch,
 		row:          make(catalog.ForeignRow, len(columns)),
 		byteaColumns: byteaColumns,
 	}
-	_, err = tx.connection().Execute(ctx, "DECLARE "+scan.cursor+" SCROLL CURSOR FOR "+query)
-	if err != nil {
-		scan.failed = true
-		return scan, postgresRemoteError(err, query)
-	}
-	return scan, nil
+	return scan, scan.declareCursor(ctx)
 }
 
 // The stock reporter emits a local ERROR with the remote logical diagnostic,
@@ -156,86 +153,188 @@ func postgresRemoteError(err error, query string) error {
 }
 
 type postgresFDWScan struct {
-	tx                        *postgresFDWTransaction
-	query, cursor             string
-	fetch                     int32
-	result                    catalog.ExternalSQLResult
-	index                     int
-	row                       catalog.ForeignRow
-	byteaColumns              []int32 // Zero means non-BYTEA; otherwise the admitted stable attribute.
-	failed, exhausted, closed bool
+	tx                                    *postgresFDWTransaction
+	query, cursor, fetchSQL               string
+	fetch                                 int32
+	fetches                               uint8                     // Saturates at two; only the first batch can be replayed.
+	result                                catalog.ExternalSQLResult // Only the row-at-a-time callback retains raw results.
+	index                                 int
+	row                                   catalog.ForeignRow
+	byteaColumns                          []int32 // Zero means non-BYTEA; otherwise the admitted stable attribute.
+	cursorOpen, failed, exhausted, closed bool
 }
 
-func (s *postgresFDWScan) IterateForeignScan(ctx context.Context) (catalog.ForeignRow, bool, error) {
+func (s *postgresFDWScan) declareCursor(ctx context.Context) error {
+	_, err := s.tx.connection().Execute(ctx, "DECLARE "+s.cursor+" CURSOR FOR\n"+s.query)
+	if err != nil {
+		s.failed = true
+		return postgresRemoteError(err, s.query)
+	}
+	s.cursorOpen = true
+	return nil
+}
+
+func (s *postgresFDWScan) closeCursor(ctx context.Context) error {
+	s.cursorOpen = false
+	query := "CLOSE " + s.cursor
+	if _, err := s.tx.connection().Execute(ctx, query); err != nil {
+		s.failed = true
+		return postgresRemoteError(err, query)
+	}
+	return nil
+}
+
+func (s *postgresFDWScan) checkReadable(ctx context.Context) error {
 	if s.closed {
-		return nil, false, errors.New("stuntgres: postgres_fdw scan is closed")
+		return errors.New("stuntgres: postgres_fdw scan is closed")
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, false, err
+		return err
 	}
 	if s.tx.lease == nil {
-		return nil, false, errPostgresFDWTransactionSettled
+		return errPostgresFDWTransactionSettled
 	}
-	if s.index == s.result.RowCount {
-		if s.exhausted {
-			return nil, false, nil
-		}
-		results, err := s.tx.connection().Execute(ctx, "FETCH "+strconv.FormatInt(int64(s.fetch), 10)+" FROM "+s.cursor)
-		if err != nil {
-			s.failed = true
-			return nil, false, postgresRemoteError(err, s.query)
-		}
-		if len(results) != 1 || !results[0].Tuple || len(results[0].Columns) != max(1, len(s.row)) {
-			s.failed = true
-			return nil, false, errors.New("stuntgres: postgres_fdw remote descriptor mismatch")
-		}
-		s.result, s.index = results[0], 0
-		s.exhausted = s.result.RowCount < int(s.fetch)
-		if s.result.RowCount == 0 {
-			return nil, false, nil
+	return nil
+}
+
+func (s *postgresFDWScan) fetchBatch(ctx context.Context) (catalog.ExternalSQLResult, error) {
+	if !s.cursorOpen {
+		if err := s.declareCursor(ctx); err != nil {
+			return catalog.ExternalSQLResult{}, err
 		}
 	}
-	width := len(s.result.Columns)
+	results, err := s.tx.connection().Execute(ctx, s.fetchSQL)
+	if err != nil {
+		s.failed = true
+		return catalog.ExternalSQLResult{}, postgresRemoteError(err, s.query)
+	}
+	if len(results) != 1 || !results[0].Tuple || len(results[0].Columns) != max(1, len(s.row)) {
+		s.failed = true
+		return catalog.ExternalSQLResult{}, errors.New("stuntgres: postgres_fdw remote descriptor mismatch")
+	}
+	result := results[0]
+	if s.fetches < 2 {
+		s.fetches++
+	}
+	s.exhausted = result.RowCount < int(s.fetch)
+	return result, nil
+}
+
+func (s *postgresFDWScan) decodeRow(ctx context.Context, cells []catalog.ExternalSQLCell) error {
 	for i := range s.row {
-		cell := s.result.Cells[s.index*width+i]
-		s.row[i] = nil
+		cell := cells[i]
 		if cell.Null {
+			s.row[i] = nil
 			continue
 		}
 		if s.byteaColumns != nil && s.byteaColumns[i] != 0 {
 			value, err := s.tx.lease.ByteaDescriptor().Input(ctx, cell.Text, -1)
 			if err != nil {
 				s.failed = true
-				return nil, false, &catalog.ForeignColumnInputError{Attribute: s.byteaColumns[i], Err: err}
+				return &catalog.ForeignColumnInputError{Attribute: s.byteaColumns[i], Err: err}
 			}
 			raw, err := value.Binary()
 			if err != nil {
 				s.failed = true
-				return nil, false, &catalog.ForeignColumnInputError{Attribute: s.byteaColumns[i], Err: err}
+				return &catalog.ForeignColumnInputError{Attribute: s.byteaColumns[i], Err: err}
 			}
 			s.row[i] = raw
 		} else {
 			s.row[i] = cell.Text
 		}
 	}
+	return nil
+}
+
+func (s *postgresFDWScan) IterateForeignScan(ctx context.Context) (catalog.ForeignRow, bool, error) {
+	if err := s.checkReadable(ctx); err != nil {
+		return nil, false, err
+	}
+	if s.index == s.result.RowCount {
+		if s.exhausted {
+			return nil, false, nil
+		}
+		result, err := s.fetchBatch(ctx)
+		if err != nil {
+			return nil, false, err
+		}
+		s.result, s.index = result, 0
+		if result.RowCount == 0 {
+			return nil, false, nil
+		}
+	}
+	if err := s.decodeRow(ctx, s.result.Cells[s.index*len(s.result.Columns):]); err != nil {
+		return nil, false, err
+	}
 	s.index++
 	return s.row, true, nil
 }
-func (s *postgresFDWScan) ReScanForeignScan(ctx context.Context, _ catalog.ForeignScanParameters) error {
+
+// IterateForeignBatch visits a single FETCH using one borrowed row. The
+// executor owns the converted batch; this path never retains raw results.
+func (s *postgresFDWScan) IterateForeignBatch(ctx context.Context, consume func(catalog.ForeignRow) error) error {
+	if err := s.checkReadable(ctx); err != nil {
+		return err
+	}
+	if s.exhausted {
+		return nil
+	}
+	result, err := s.fetchBatch(ctx)
+	if err != nil {
+		return err
+	}
+	defer clear(s.row)
+	width := len(result.Columns)
+	for i := range result.RowCount {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := s.decodeRow(ctx, result.Cells[i*width:]); err != nil {
+			return err
+		}
+		if err := consume(s.row); err != nil {
+			return err
+		}
+	}
+	// The final import may cancel the demand without returning an error.
+	return ctx.Err()
+}
+
+func (s *postgresFDWScan) ReScanForeignBatch(ctx context.Context, _ catalog.ForeignScanParameters) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if s.closed || s.failed {
-		return errors.New("stuntgres: postgres_fdw scan cannot rewind")
+		return false, errors.New("stuntgres: postgres_fdw scan cannot rewind")
 	}
 	if s.tx.lease == nil {
-		return errPostgresFDWTransactionSettled
+		return false, errPostgresFDWTransactionSettled
 	}
-	if _, err := s.tx.connection().Execute(ctx, "MOVE BACKWARD ALL FROM "+s.cursor); err != nil {
-		s.failed = true
-		return postgresRemoteError(err, s.query)
+	// The projection query has no remote parameters. Reuse the first
+	// batch, or recreate the cursor on the next demand if it has advanced.
+	if s.fetches < 2 {
+		return true, nil
 	}
-	s.result, s.index, s.exhausted = catalog.ExternalSQLResult{}, 0, false
+	if err := s.closeCursor(ctx); err != nil {
+		return false, err
+	}
+	s.fetches, s.exhausted = 0, false
+	return false, nil
+}
+
+func (s *postgresFDWScan) ReScanForeignScan(ctx context.Context, params catalog.ForeignScanParameters) error {
+	reuse, err := s.ReScanForeignBatch(ctx, params)
+	if err != nil {
+		return err
+	}
+	s.index = 0
 	clear(s.row)
+	if !reuse {
+		s.result = catalog.ExternalSQLResult{}
+	}
 	return nil
 }
+
 func (s *postgresFDWScan) EndForeignScan(ctx context.Context) error {
 	if s.closed {
 		return nil
@@ -243,12 +342,8 @@ func (s *postgresFDWScan) EndForeignScan(ctx context.Context) error {
 	s.closed = true
 	s.result, s.row = catalog.ExternalSQLResult{}, nil
 	s.byteaColumns = nil
-	if s.failed || s.tx.lease == nil {
-		return nil // Statement rollback or physical discard owns these cursors.
+	if !s.cursorOpen || s.failed || s.tx.lease == nil {
+		return nil // Statement rollback or physical discard owns any remaining cursor.
 	}
-	_, err := s.tx.connection().Execute(ctx, "CLOSE "+s.cursor)
-	if err != nil {
-		return postgresRemoteError(err, s.query)
-	}
-	return nil
+	return s.closeCursor(ctx)
 }

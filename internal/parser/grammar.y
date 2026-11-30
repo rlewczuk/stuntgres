@@ -1048,6 +1048,8 @@ package parser
 %type <grantPrivilege> grant_privilege
 %type <tok> grant_privilege_word
 %type <identifiers> grant_columns grant_column_list grant_schema_list
+%type <identifiers> foreign_import_list
+%type <tok> foreign_import_target foreign_import_relation
 %type <grantGrantee> grant_grantee grant_role_spec
 %type <grantGrantee> foreign_role foreign_alter_role
 %type <grantGrantees> grant_grantees
@@ -4617,8 +4619,18 @@ foreign_table_action: alter_selected_action {$$=&ForeignTableAction{Ordinary:$1}
  | ALTER optional_column name DROP DEFAULT {$$=&ForeignTableAction{Default:&AlterTableDefault{Column:Identifier{Text:$3.text,Pos:$3.pos},Action:DropDefault,Pos:$1.pos}}} ;
 foreign_import_head: FDW_IMPORT FOREIGN SCHEMA name {
  $$=&ForeignDDL{Action:"import",Kind:"table",RemoteSchema:Identifier{Text:$4.text,Pos:$4.pos},Pos:$1.pos}
-} | foreign_import_head LIMIT TO '(' grant_column_list ')' {if $1.ImportFilter!=nil {sqllex.(*lexer).syntax($2);return 1};$$=$1;$$.ImportFilter=$5}
- | foreign_import_head EXCEPT '(' grant_column_list ')' {if $1.ImportFilter!=nil {sqllex.(*lexer).syntax($2);return 1};$$=$1;$$.ImportFilter=$4;$$.ImportExcept=true} ;
+} | foreign_import_head LIMIT TO '(' foreign_import_list ')' {if $1.ImportFilter!=nil {sqllex.(*lexer).syntax($2);return 1};$$=$1;$$.ImportFilter=$5}
+ | foreign_import_head EXCEPT '(' foreign_import_list ')' {if $1.ImportFilter!=nil {sqllex.(*lexer).syntax($2);return 1};$$=$1;$$.ImportFilter=$4;$$.ImportExcept=true} ;
+foreign_import_list: foreign_import_target {$$=[]Identifier{{Text:$1.text,Pos:$1.pos}}}
+ | foreign_import_list ',' foreign_import_target {$$=append($1,Identifier{Text:$3.text,Pos:$3.pos})} ;
+foreign_import_target: foreign_import_relation {$$=$1}
+ | foreign_import_relation '*' {$$=$1}
+ | ONLY foreign_import_relation {$$=$2}
+ | ONLY '(' foreign_import_relation ')' {$$=$3} ;
+/* IMPORT filters select by terminal name, including three-part spellings. */
+foreign_import_relation: name {$$=$1}
+ | name '.' col_label {$$=$3}
+ | name '.' col_label '.' col_label {$$=$5} ;
 foreign_statement: foreign_wrapper_definition foreign_options {$$=$1;$1.Options=$2}
  | foreign_server_definition FOREIGN data_word wrapper_word name foreign_options {$$=$1;$1.Server=Identifier{Text:$5.text,Pos:$5.pos};$1.Options=$6}
  | foreign_mapping_head foreign_options {$$=$1;$1.Options=$2}
