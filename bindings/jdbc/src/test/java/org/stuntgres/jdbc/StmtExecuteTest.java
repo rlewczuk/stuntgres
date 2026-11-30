@@ -1,10 +1,14 @@
 package org.stuntgres.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.stuntgres.testing.JdbcAsserts.assertSqlState;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -76,6 +80,32 @@ class StmtExecuteTest {
             assertEquals(0, statement.executeUpdate(""));
             assertEquals(4, statement.executeUpdate("SELECT a INTO TEMP TABLE stmt_int_selected "
                     + "FROM (VALUES (1), (2), (3), (4)) AS v(a)"));
+        }
+    }
+
+    @Test
+    void concurrentIndexExecutesInAutocommit(TestDatabase db) throws SQLException {
+        try (Connection connection = db.connect();
+             Statement statement = connection.createStatement()) {
+            assertTrue(connection.getAutoCommit());
+            statement.execute("CREATE TABLE stmt_concurrent_index(k int)");
+            statement.execute("INSERT INTO stmt_concurrent_index VALUES (1)");
+            try (PreparedStatement index = connection.prepareStatement(
+                    "CREATE INDEX CONCURRENTLY stmt_concurrent_index_idx ON stmt_concurrent_index(k)")) {
+                assertFalse(index.execute());
+                assertNull(index.getResultSet());
+                assertEquals(0, index.getUpdateCount());
+            }
+            assertTrue(connection.getAutoCommit());
+            try (ResultSet rows = statement.executeQuery(
+                    "SELECT k, indisvalid FROM stmt_concurrent_index CROSS JOIN pg_catalog.pg_index "
+                    + "WHERE indexrelid = 'stmt_concurrent_index_idx'::regclass "
+                    + "AND indrelid = 'stmt_concurrent_index'::regclass")) {
+                assertTrue(rows.next());
+                assertEquals(1, rows.getInt(1));
+                assertTrue(rows.getBoolean(2));
+                assertFalse(rows.next());
+            }
         }
     }
 

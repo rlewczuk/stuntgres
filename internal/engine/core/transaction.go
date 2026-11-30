@@ -60,15 +60,7 @@ func clearTransactionContents(t *session.TransactionOwner) {
 	if PayloadOf(t.Session).Cursors != nil {
 		ownerExtensionOf(t).detachCursors(PayloadOf(t.Session).Cursors.endTransaction(t.Ref))
 	}
-	if PayloadOf(t.Session).PreparedSQL != nil {
-		for _, p := range PayloadOf(t.Session).PreparedSQL.Bindings() {
-			if p.Transaction == t.Ref {
-				p.Retired = true
-				p.defaults.Retire()
-				p.defaultCandidate.Retire()
-			}
-		}
-	}
+	retireTransactionPortals(PayloadOf(t.Session).PreparedSQL, t.Ref, nil)
 	ownerExtensionOf(t).constraintModes = index.ConstraintModes{}
 	t.Clear()
 }

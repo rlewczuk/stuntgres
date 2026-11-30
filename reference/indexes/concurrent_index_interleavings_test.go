@@ -1,10 +1,13 @@
 package reference_test
 
 import (
+	"database/sql"
 	"stuntgres"
 	"stuntgres/reference/fixture"
 	"testing"
 )
+
+const concurrentIndexWriterPhase = "waiting for writers before build"
 
 func TestReferenceConcurrentIndexWriters(t *testing.T) {
 	for _, held := range []bool{false, true} {
@@ -15,40 +18,57 @@ func TestReferenceConcurrentIndexWriters(t *testing.T) {
 						a, c := fixture.ConcurrentIndexConn(t, p, b), fixture.ConcurrentIndexConn(t, p, b)
 						builder := fixture.ConcurrentIndexConn(t, p, b)
 						ap, bp := fixture.ConcurrentIndexPID(t, p, b, a), fixture.ConcurrentIndexPID(t, p, b, builder)
-						fixture.ConcurrentIndexExec(t, p, b, c, "CREATE TABLE t(n INTEGER)", 0)
-						fixture.ConcurrentIndexExec(t, p, b, c, "INSERT INTO t VALUES(1)", 1)
-						fixture.ConcurrentIndexExec(t, p, b, a, "BEGIN", 0)
-						if lockOnly {
-							fixture.ConcurrentIndexExec(t, p, b, a, "LOCK TABLE t IN ROW EXCLUSIVE MODE", 0)
-						} else {
-							fixture.ConcurrentIndexExec(t, p, b, a, "INSERT INTO t VALUES(2)", 1)
-						}
-						w := fixture.ConcurrentIndexStart(t, p, builder, "CREATE INDEX CONCURRENTLY ix ON t(n)", held)
-						fixture.ConcurrentIndexWait(t, p, b, "ix", stuntgres.IndexState{Live: true}, bp, ap, "waiting for writers before build")
-						fixture.ConcurrentIndexExec(t, p, b, c, "INSERT INTO t VALUES(3)", 1)
-						fixture.ConcurrentIndexExec(t, p, b, c, "UPDATE t SET n=4 WHERE n=1", 1)
-						fixture.ConcurrentIndexExec(t, p, b, c, "DELETE FROM t WHERE n=3", 1)
-						end := "ROLLBACK"
-						if commit {
-							end = "COMMIT"
-						}
-						fixture.ConcurrentIndexExec(t, p, b, a, end, 0)
-						if err := w.Join(t, p); err != nil {
-							t.Fatal(err)
-						}
-						fixture.ConcurrentIndexWait(t, p, b, "ix", stuntgres.IndexState{Ready: true, Valid: true, Live: true}, 0, 0, "")
-						fixture.ConcurrentIndexExec(t, p, b, c, "INSERT INTO t VALUES(5)", 1)
-						if commit && !lockOnly {
-							fixture.ConcurrentIndexRows(t, p, b, c, "SELECT n FROM t ORDER BY n", 2, 4, 5)
-						} else {
-							fixture.ConcurrentIndexRows(t, p, b, c, "SELECT n FROM t ORDER BY n", 4, 5)
-						}
+						runConcurrentIndexWriterCohort(t, p, b, a, c, builder, held, commit, lockOnly,
+							func(want stuntgres.IndexState, waiting <-chan error) {
+								if waiting == nil {
+									fixture.ConcurrentIndexWait(t, p, b, "ix", want, 0, 0, "")
+								} else {
+									fixture.ConcurrentIndexWait(t, p, b, "ix", want, bp, ap, concurrentIndexWriterPhase)
+								}
+							})
 					})
 				})
 			}
 		}
 	}
 }
+
+func runConcurrentIndexWriterCohort(
+	t *testing.T, p *fixture.Pair, b fixture.Backend,
+	a, c, builder *sql.Conn, held, commit, lockOnly bool,
+	observe func(stuntgres.IndexState, <-chan error),
+) {
+	t.Helper()
+	fixture.ConcurrentIndexExec(t, p, b, c, "CREATE TABLE t(n INTEGER)", 0)
+	fixture.ConcurrentIndexExec(t, p, b, c, "INSERT INTO t VALUES(1)", 1)
+	fixture.ConcurrentIndexExec(t, p, b, a, "BEGIN", 0)
+	if lockOnly {
+		fixture.ConcurrentIndexExec(t, p, b, a, "LOCK TABLE t IN ROW EXCLUSIVE MODE", 0)
+	} else {
+		fixture.ConcurrentIndexExec(t, p, b, a, "INSERT INTO t VALUES(2)", 1)
+	}
+	w := fixture.ConcurrentIndexStart(t, p, builder, "CREATE INDEX CONCURRENTLY ix ON t(n)", held)
+	observe(stuntgres.IndexState{Live: true}, w.Done)
+	fixture.ConcurrentIndexExec(t, p, b, c, "INSERT INTO t VALUES(3)", 1)
+	fixture.ConcurrentIndexExec(t, p, b, c, "UPDATE t SET n=4 WHERE n=1", 1)
+	fixture.ConcurrentIndexExec(t, p, b, c, "DELETE FROM t WHERE n=3", 1)
+	end := "ROLLBACK"
+	if commit {
+		end = "COMMIT"
+	}
+	fixture.ConcurrentIndexExec(t, p, b, a, end, 0)
+	if err := w.Join(t, p); err != nil {
+		t.Fatal(err)
+	}
+	observe(stuntgres.IndexState{Ready: true, Valid: true, Live: true}, nil)
+	fixture.ConcurrentIndexExec(t, p, b, c, "INSERT INTO t VALUES(5)", 1)
+	if commit && !lockOnly {
+		fixture.ConcurrentIndexRows(t, p, b, c, "SELECT n FROM t ORDER BY n", 2, 4, 5)
+	} else {
+		fixture.ConcurrentIndexRows(t, p, b, c, "SELECT n FROM t ORDER BY n", 4, 5)
+	}
+}
+
 func fmtConcurrentCase(held, commit, lock bool) string {
 	s := "direct"
 	if held {

@@ -21,16 +21,22 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 	if count != 0 {
 		return core.Result{}, fmt.Errorf("stuntgres: got %d arguments, want 0", count)
 	}
-	if core.OperationReplayOrZero(scope.Op).Ambient.TableDestination && s.Concurrent.Character != 0 {
+	concurrent := s.Concurrent.Character != 0
+	if core.OperationReplayOrZero(scope.Op).Ambient.TableDestination && concurrent {
 		return core.Result{}, fmt.Errorf("stuntgres: restore cannot execute concurrent index phases")
 	}
 	scope.Owner.Mu.Lock()
-	explicit := scope.Owner.InBlock()
+	var explicit bool
+	if concurrent {
+		explicit = scope.InOutsideBlockUtilityBlock()
+	} else {
+		explicit = scope.Owner.InBlock()
+	}
 	scope.Owner.Mu.Unlock()
 	var nameScratch [8]ids.NameKey
 	for {
 		var reservedNames []ids.NameKey
-		if s.Name.Text == "" && s.Concurrent.Character == 0 {
+		if s.Name.Text == "" && !concurrent {
 			e.Mu.Lock()
 			namespace := scope.LockedRef
 			namespace.Address = scope.LockedDescriptor.(*catalog.Relation).Namespace()
@@ -75,18 +81,14 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 		if created.Skip {
 			e.Mu.Unlock()
 			e.DiscardCatalogStage(stage)
-			scope.Op.ExistingRelationNotice(name)
-			scope.CompleteUtility()
-			return core.Result{}, nil
+			return skipCreateIndex(scope, name, concurrent)
 		}
 		d := created.Relation
 		if !core.OperationReplayOrZero(scope.Op).Run.StagingEffects && !core.OperationReplayOrZero(scope.Op).Ambient.TableDestination {
 			stage.Indexes().Progress = scope.BeginCreateIndexProgressLocked(parent.Address(), d.Address())
 		}
-		if s.Concurrent.Character != 0 {
+		if concurrent {
 			scope.IndexProgressCommand("CREATE INDEX CONCURRENTLY", 0)
-		}
-		if s.Concurrent.Character != 0 {
 			if err := e.VisibilityWriteLocked(scope.TxRef); err != nil {
 				return failStage(err)
 			}
@@ -105,7 +107,12 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 			e.DiscardCatalogStage(stage)
 			return core.Result{}, err
 		}
-		_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, core.PublishToken{Epoch: base.Epoch()})
+		token := core.PublishToken{Epoch: base.Epoch()}
+		if concurrent {
+			err = e.PublishConcurrentIndexPhase(scope, prepared, token)
+		} else {
+			_, err = e.PublishCatalogOperation(scope.Op, scope, prepared, token)
+		}
 		e.DiscardCatalogStage(stage)
 		_, conflict := err.(catalog.Conflict)
 		if err != nil && !conflict && (s.Name.Text == "" || s.IfNotExists) {
@@ -143,14 +150,13 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 					return core.Result{}, authErr
 				}
 				if same && exists {
-					scope.Op.ExistingRelationNotice(name)
-					scope.CompleteUtility()
-					return core.Result{}, nil
+					return skipCreateIndex(scope, name, concurrent)
 				}
 			}
 			return core.Result{}, sqlstate.New("42P07", fmt.Sprintf(`relation "%s" already exists`, name))
 		}
-		if err == nil && s.Concurrent.Character != 0 {
+		if err == nil && concurrent {
+			scope.RetireConcurrentIndexSiblingPortals()
 			scope.IndexProgressCommand("CREATE INDEX CONCURRENTLY", d.Address().ObjectID)
 			e.Mu.Lock()
 			e.Visibility.ResetPhaseLocked(scope.TxRef)
@@ -162,4 +168,14 @@ func ExecuteCreateIndex(e *core.Engine, scope *core.StatementScope, s *parser.Cr
 		}
 		return core.Result{}, err
 	}
+}
+
+func skipCreateIndex(scope *core.StatementScope, name string, concurrent bool) (core.Result, error) {
+	scope.Op.ExistingRelationNotice(name)
+	if concurrent {
+		scope.CompleteSkippedConcurrentIndex()
+	} else {
+		scope.CompleteUtility()
+	}
+	return core.Result{}, nil
 }

@@ -25,6 +25,16 @@ func (e *Engine) StartProtocolCommand(op *session.Operation, cycle *session.Prot
 	return s, nil
 }
 
+// CompleteSkippedConcurrentIndex finishes the initial protocol transaction at
+// the Execute boundary. Unlike a real build, a skip never restarts that
+// transaction and leaves no final validity change for Sync.
+func (s *StatementScope) CompleteSkippedConcurrentIndex() {
+	s.CompleteUtility()
+	if p := s.protocolSlot; s.Completed && s.invocation.initialExtended && p != nil && p.command {
+		p.finishImplicit = true
+	}
+}
+
 // Publish the now-known frontend source without starting another activity or
 // reporting transaction statistics again. The current lease and full activity
 // identity fence off nested, detached and completed work.

@@ -186,7 +186,11 @@ func (e *Engine) captureCatalogStageLocked(s *CatalogStage, c *session.Journal, 
 		captureStorage(f.Address())
 	}
 	for _, d := range stageIndexes.Parents {
-		captureStorage(d.Address())
+		if stageIndexes.ParentStorageIdentityOnly {
+			c.AddFence(session.NewStorageIdentityFence(d.Address(), e.Storage.Relations[d.Address()]))
+		} else {
+			captureStorage(d.Address())
+		}
 	}
 	// A mismatch discards c, so fencing each parent before its match keeps
 	// the successful fence order.

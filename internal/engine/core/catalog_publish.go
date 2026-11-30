@@ -75,7 +75,14 @@ func (e *Engine) PublishConcurrentDetachPending(op *session.Operation, scope *St
 	return e.publishCatalogOperation(op, scope, p, token, true)
 }
 
-func (e *Engine) publishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken, concurrentDetachPending bool) (ChangeSet, error) {
+// PublishConcurrentIndexPhase commits a descriptor or root needed by the
+// next build phase, without staging it behind the protocol cycle's Sync.
+func (e *Engine) PublishConcurrentIndexPhase(scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) error {
+	_, err := e.publishCatalogOperation(scope.Op, scope, p, token, scope.Owner.RetainsTransaction())
+	return err
+}
+
+func (e *Engine) publishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken, committedPhase bool) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
@@ -91,10 +98,10 @@ func (e *Engine) publishCatalogOperation(op *session.Operation, scope *Statement
 		}
 	}
 	switch {
-	case concurrentDetachPending:
+	case committedPhase:
 		if scope == nil || scope.Owner.State != session.TxImplicit || scope.InOutsideBlockUtilityBlock() ||
 			scope.UsesCatalogOverlay() || scope.Owner.Catalog != nil {
-			return ChangeSet{}, fmt.Errorf("stuntgres: concurrent detach publication requires a standalone statement without a catalog overlay")
+			return ChangeSet{}, fmt.Errorf("stuntgres: concurrent utility phase requires a standalone statement without a catalog overlay")
 		}
 	case op != nil &&
 		op.Session.Transactions.RetainsTransaction() &&

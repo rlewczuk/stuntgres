@@ -361,6 +361,29 @@ func (s *StatementScope) CloseProtocolPortal(name string) error {
 	return nil
 }
 
+// RetireConcurrentIndexSiblingPortals applies the descriptor commit's portal
+// boundary without retiring the executing build or its lock owner.
+func (s *StatementScope) RetireConcurrentIndexSiblingPortals() {
+	if p := s.protocolSlot; p != nil && p.command && p.execute != nil {
+		retireTransactionPortals(PayloadOf(s.Op.Session).PreparedSQL, s.TxRef, &p.execute.PreparedBinding)
+	}
+}
+
+// Retire only registry visibility; the existing unlocked terminal cleanup
+// removes names and disposes producers.
+func retireTransactionPortals(r *PreparedRegistry, ref ids.TxRef, keep *PreparedBinding) {
+	if r == nil {
+		return
+	}
+	for _, binding := range r.Bindings() {
+		if binding.Transaction == ref && binding != keep {
+			binding.Retired = true
+			binding.defaults.Retire()
+			binding.defaultCandidate.Retire()
+		}
+	}
+}
+
 // Savepoint publication only removes visibility; callbacks and producer
 // disposal belong to the existing unlocked terminal cleanup path.
 func retireProtocolPortalsAfter(t *session.TransactionOwner, frontier uint64) {
@@ -838,6 +861,7 @@ type protocolScope struct {
 	simpleStreaming bool
 	simplePortal    *protocolPortal
 	command         bool // Explicit wire preparation/execution policy, not session state.
+	finishImplicit  bool
 	// notices is the frontend's CopyProtocolHooks.Notices for this execution.
 	notices func([]sqlstate.Error) error
 }

@@ -20,6 +20,10 @@ type Stage struct {
 	Sets            map[ids.ObjectAddress]int
 	Output          sqltype.OutputEnvironment
 	ConstraintDrops []*ConstraintDropPlan
+
+	// The final concurrent validity change observes the parent heap's
+	// identity, not its rows: ordinary writers keep maintaining the root.
+	ParentStorageIdentityOnly bool
 }
 
 // DescriptorStage is what staging an index descriptor writes through:

@@ -137,6 +137,11 @@ func (s *StatementScope) Finish(err error) (result error) {
 	published := false
 	postgresPrivateChanged := false
 	t.Mu.Lock()
+	if p := s.protocolSlot; p != nil && p.finishImplicit && err == nil && t.State == session.TxImplicit {
+		if cycle := t.ProtocolCycle; cycle != nil {
+			cycle.Active, cycle.Executed = false, false
+		}
+	}
 	// Parsing can fail before classification; admitted failures still abort
 	// explicit work. Completed row/catalog/session utilities have already passed
 	// their installation preflight; later cancellation cannot retract success.

@@ -384,6 +384,12 @@ func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 	switch stmt.(type) {
 	case *parser.CreateDatabaseStmt, *parser.DropDatabaseStmt:
 		return session.ExplicitUtilityRefusal(stmt, t.State, s.InOutsideBlockUtilityBlock())
+	case *parser.CreateIndex:
+		// SQL EXECUTE can unwrap a wire definition here. Only a portal whose
+		// own body is the concurrent CREATE gets first-Execute admission.
+		if portal := s.protocolOrZero().execute; portal != nil && portal.Entry.Body == stmt {
+			return session.ExplicitUtilityRefusal(stmt, t.State, s.InOutsideBlockUtilityBlock())
+		}
 	}
 	return session.ExplicitUtilityRefusal(stmt, t.State, t.InBlock())
 }

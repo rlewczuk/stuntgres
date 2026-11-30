@@ -101,6 +101,7 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 			return 0, ids.ErrCatalogReplaced
 		}
 		snapshot := *store
+		snapshot.IndexSource = store.IndexIdentity()
 		next, definition := *idx, *idx.SQLIndex
 		definition.Ready = true
 		next.SQLIndex = &definition
@@ -154,7 +155,11 @@ func publishConcurrentIndexRoot(e *core.Engine, scope *core.StatementScope, synt
 		}
 		err = stage.Replace(&next)
 		if err == nil {
-			err = e.ValidateAndPublishCatalogStage(scope, stage, auth.Catalog.Epoch())
+			var validated *core.ValidatedCatalogPublish
+			validated, err = e.ValidateCatalogStage(scope.Op.Context(), stage)
+			if err == nil {
+				err = e.PublishConcurrentIndexPhase(scope, validated, core.PublishToken{Epoch: auth.Catalog.Epoch()})
+			}
 		}
 		e.DiscardCatalogStage(stage)
 		if _, conflict := err.(catalog.Conflict); conflict {
@@ -201,6 +206,7 @@ func publishConcurrentIndexValid(e *core.Engine, scope *core.StatementScope, syn
 		}
 		stage := e.BeginAuthorizedCatalogStage(auth, scope.Op.Session)
 		stage.Indexes().Parents = map[ids.ObjectAddress]*catalog.Relation{parent.Address(): parent}
+		stage.Indexes().ParentStorageIdentityOnly = true
 		e.Mu.Unlock()
 		err = stage.Replace(&next)
 		if err == nil {
