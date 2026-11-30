@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/sqlstate"
 )
 
 func (*postgresFDWProvider) ForeignTransactionCapabilities(ctx context.Context, _ catalog.ForeignRequest) (catalog.ForeignTransactionCapabilities, error) {
@@ -79,13 +80,17 @@ func (t *postgresFDWTransaction) EndStatement(ctx context.Context, success bool)
 	return t.command(ctx, "RELEASE SAVEPOINT pgfdw_statement", "RELEASE")
 }
 
-func (t *postgresFDWTransaction) settle(ctx context.Context, primary error) error {
+func (t *postgresFDWTransaction) release(ctx context.Context, healthy bool) error {
 	lease := t.lease
 	if lease == nil {
-		return primary
+		return nil
 	}
 	t.lease = nil
-	if cleanup := lease.Release(context.WithoutCancel(ctx), primary == nil); cleanup != nil {
+	return lease.Release(context.WithoutCancel(ctx), healthy)
+}
+
+func (t *postgresFDWTransaction) settle(ctx context.Context, primary error) error {
+	if cleanup := t.release(ctx, primary == nil); cleanup != nil {
 		if primary == nil {
 			return cleanup
 		}
@@ -101,8 +106,50 @@ func (t *postgresFDWTransaction) Rollback(ctx context.Context) error {
 		return nil // Coordinator cleanup need not send another wire command.
 	}
 	ctx = context.WithoutCancel(ctx)
-	return t.settle(ctx, t.executeCommand(ctx, "ABORT TRANSACTION", "ROLLBACK"))
+	const abort = "ABORT TRANSACTION"
+	primary := t.executeCommand(ctx, abort, "ROLLBACK")
+	var source *sqlstate.Error
+	if errors.As(errors.Unwrap(primary), &source) &&
+		(source.SeverityUnlocalized == "FATAL" || source.SeverityUnlocalized == "PANIC") {
+		// A fatal source response terminates its transaction. The failed ABORT
+		// still discards the lease, but SQL ROLLBACK reports a cleanup warning.
+		cleanup := t.release(ctx, false)
+		cause := primary
+		if cleanup != nil {
+			cause = errors.Join(primary, cleanup)
+		}
+		return &postgresFDWAbortWarning{
+			error:   cause,
+			cleanup: cleanup,
+			notice: sqlstate.Error{
+				Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "08006",
+				Message: source.SeverityUnlocalized + ":  " + source.Message +
+					"\nserver closed the connection unexpectedly\n\tThis probably means the server terminated abnormally\n\tbefore or while processing the request.",
+				Context: "remote SQL command: " + abort,
+			},
+		}
+	}
+	return t.settle(ctx, primary)
 }
+
+type postgresFDWAbortWarning struct {
+	error
+	cleanup error
+	notice  sqlstate.Error
+}
+
+func (e *postgresFDWAbortWarning) Unwrap() error { return e.error }
+
+// ReportPostgresFDWAbortWarning separates an authentic stock cleanup warning
+// from any independent host Close failure. Only a joined SQL owner emits it.
+func ReportPostgresFDWAbortWarning(err error, emit func(sqlstate.Error)) error {
+	if warning, ok := err.(*postgresFDWAbortWarning); ok {
+		emit(warning.notice)
+		return warning.cleanup
+	}
+	return err
+}
+
 func (t *postgresFDWTransaction) Savepoint(ctx context.Context, name string) error {
 	return t.command(ctx, "SAVEPOINT "+catalog.QuoteIdentifier(name), "SAVEPOINT")
 }

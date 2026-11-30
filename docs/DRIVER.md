@@ -2901,9 +2901,9 @@ not support IMPORT FOREIGN SCHEMA. Native Dump/Restore preserves authentic
 installed identities, renamed helpers/wrapper, owners and ordered foreign
 metadata alongside local data, never foreign rows or live external handles.
 
-Stock `CREATE EXTENSION postgres_fdw` installs authentic C handler/validator
-declarations and the wrapper. Declaration and option validation perform no
-connection I/O. To read or import from PostgreSQL, register a host-owned external
+Stock `CREATE EXTENSION postgres_fdw` installs authentic C declarations and
+the wrapper. Declaration and option validation perform no connection I/O.
+To read or import from PostgreSQL, register a host-owned external
 SQL provider and call `Driver.BindPostgresFDWExternalSQLProvider(name)` before
 the first connector. Binding is Driver-local, immutable after connector creation,
 and independent of SQL names/options or the opaque Driver DSN. A scan or import
@@ -2982,6 +2982,13 @@ The provider transfers owned results/diagnostics; subsequent commands and Close
 must not mutate them. Ordinary FDW import supplies native type coercion.
 `Info` reports actual remote PID/user/database, registered provider version and
 truthful credential evidence (`unknown` is allowed, not inferred from a password).
+
+Stock connection inspection uses the PID captured by `Info`. A host may also
+implement `ExternalSQLConnectionStatus.CheckClosed() (closed, known bool)`.
+The optional callback must be an immediate, passive observation of transport
+closure: no SQL, socket reads or writes, protocol consumption, or state changes.
+The engine serializes it with connection commands and Close. A missing or
+unsupported observation is SQL NULL, not proof of a healthy connection.
 
 Cancel may run concurrently with Execute. Successful dispatch does not imply
 cancellation: consume/join the original result and preserve its genuine error.
@@ -3328,6 +3335,15 @@ PostgreSQL result. A missing or unexpected tag does not confirm the command,
 and an unconfirmed transition makes the connection ineligible for reuse.
 Even confirmed transaction completion retains the connection only if its
 server permits `keep_connections` and the connection was not invalidated.
+
+Stock connection inspection and disconnect operate on the current physical
+session's own retained handles, not a Driver, pool or role-wide cache. Inspection
+neither opens a connection nor repairs one. Catalog invalidation and transport
+closure are independent: an invalidated enlisted handle remains visible until
+settlement, and a closed remote endpoint can still have a retained local handle.
+Disconnect removes idle matching handles; it warns and leaves enlisted ones
+untouched.
+
 If an enlisted stock connection is discarded before transaction settlement,
 `ROLLBACK TO` can still restore local state, but the affected mapping cannot be
 used again in that transaction and COMMIT cannot publish local changes. Both

@@ -305,6 +305,9 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 		return b.finishTypeNameCall(raw, selected)
 	}
 	d := selected.Procedure
+	if d != nil && d.Implementation == extension.StockPostgresFDW && d.Foreign == nil {
+		return b.finishPostgresFDWConnectionCall(raw, selected)
+	}
 	if d != nil && (d.Implementation == extension.StockFileFDW || d.Implementation == extension.StockPostgresFDW) {
 		return b.finishStockFDWCall(raw, selected, d)
 	}

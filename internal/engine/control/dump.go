@@ -86,6 +86,7 @@ type Capture struct {
 	LargeObjects          []*catalog.LargeObject // Separate class-local order, outside Graph's numeric keys.
 	Materialized          []table.DumpRelation
 	Views                 []ownedStatement
+	viewRoutineNames      map[ids.OID]viewRoutineReplay
 	Indexes               []ownedStatement
 	ViewIndices           map[ids.OID]int
 	TableIndices          map[ids.OID]int

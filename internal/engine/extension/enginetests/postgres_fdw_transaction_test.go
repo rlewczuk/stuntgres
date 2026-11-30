@@ -111,6 +111,34 @@ func TestPostgresFDWSettlementResult(t *testing.T) {
 		assertNoRetry(t, ctx, tx)
 		source.assertDisposition(t, wire, false)
 	})
+	t.Run("fatal_rollback_keeps_close_failure", func(t *testing.T) {
+		fatal := &sqlstate.Error{
+			Severity: "FATAL", SeverityUnlocalized: "FATAL",
+			Code: "57P01", Message: "terminating connection due to administrator command",
+		}
+		remote := settlementStep{query: settlementAbort, err: fatal}
+		ctx, source, wire := newSettlementSource(t, e, true, start, remote)
+		wire.closeError = closeFailure
+		tx := source.begin(t, ctx)
+		err := tx.Rollback(ctx)
+		if !errors.Is(err, fatal) || !errors.Is(err, closeFailure) {
+			t.Fatalf("abort lost source or cleanup cause: %v", err)
+		}
+		var notices []sqlstate.Error
+		if got := extension.ReportPostgresFDWAbortWarning(err, func(d sqlstate.Error) { notices = append(notices, d) }); got != closeFailure {
+			t.Fatalf("reporting hid the independent Close failure: %v", got)
+		}
+		want := sqlstate.Error{
+			Severity: "WARNING", SeverityUnlocalized: "WARNING", Code: "08006",
+			Message: "FATAL:  terminating connection due to administrator command\nserver closed the connection unexpectedly\n\tThis probably means the server terminated abnormally\n\tbefore or while processing the request.",
+			Context: "remote SQL command: ABORT TRANSACTION",
+		}
+		if len(notices) != 1 || notices[0] != want {
+			t.Fatalf("abort cleanup notices = %#v; want %#v", notices, want)
+		}
+		assertNoRetry(t, ctx, tx)
+		source.assertDisposition(t, wire, false)
+	})
 	t.Run("commit_canceled_after_admission", func(t *testing.T) {
 		ctx, source, wire := newSettlementSource(t, e, true, start, commit)
 		tx := source.begin(t, ctx)

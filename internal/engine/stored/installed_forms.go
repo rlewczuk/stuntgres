@@ -52,6 +52,7 @@ var installedForms = map[reflect.Type]*installedForm{
 	reflect.TypeFor[plan.InstalledPgstattupleStatsExpr]():       {invalidReference: "stuntgres: invalid stored pgstatindex reference", deparseNamespace: "stuntgres: missing pgstatindex namespace", storedNamespace: "stuntgres: missing pgstatindex namespace", customCall: true},
 	reflect.TypeFor[plan.InstalledPgsurgeryExpr]():              {invalidReference: "stuntgres: invalid stored pg_surgery reference", deparseNamespace: "stuntgres: missing pg_surgery namespace", storedNamespace: "stuntgres: missing pg_surgery namespace", customCall: true},
 	reflect.TypeFor[plan.InstalledPgvisibilityExpr]():           {invalidReference: "stuntgres: invalid stored pg_visibility reference", deparseNamespace: "stuntgres: missing pg_visibility namespace", storedNamespace: "stuntgres: missing pg_visibility namespace", customCall: true},
+	reflect.TypeFor[plan.PostgresFDWConnectionExpr]():           {invalidReference: "stuntgres: invalid stored postgres_fdw connection reference", deparseNamespace: "stuntgres: missing postgres_fdw connection namespace", storedNamespace: "stuntgres: missing postgres_fdw connection namespace"},
 	reflect.TypeFor[plan.InstalledSSLInfoExpr]():                {invalidReference: "stuntgres: invalid stored sslinfo reference", deparseNamespace: "stuntgres: missing sslinfo function namespace", storedNamespace: "stuntgres: missing stored sslinfo namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledSegIntervalExpr]():            {invalidReference: "stuntgres: invalid stored seg interval reference", deparseNamespace: "stuntgres: missing seg interval function namespace", storedNamespace: "stuntgres: missing stored seg interval namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledSoundexExpr]():                {invalidReference: "stuntgres: invalid stored Soundex reference", deparseNamespace: "stuntgres: missing Soundex function namespace", storedNamespace: "stuntgres: missing stored Soundex namespace", customCall: false},
@@ -202,6 +203,24 @@ func (r *Deparser) installedSQL(
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return dblinkConnectionCallSQL(n, name, child)
+	case plan.PostgresFDWConnectionExpr:
+		if !ReferenceEpochValid(r.Catalog, nil, n.Ref) {
+			return "", errors.New(form.invalidReference)
+		}
+		procedure, err := currentPostgresFDWConnectionProcedure(n, r.Catalog)
+		if err != nil {
+			return "", err
+		}
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(form.deparseNamespace)
+		}
+		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
+		args := n.Args
+		if n.Defaulted {
+			args = nil
+		}
+		return function(name, args, true)
 	case plan.InstalledDblinkGetPkeyExpr:
 		if err := ValidateInstalledDblinkGetPkey(n, r.Catalog); err != nil {
 			return "", err
@@ -660,6 +679,21 @@ func (r *ScalarRenderer) installedSQL(
 		r.record(n.Ref)
 		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
 		return dblinkConnectionCallSQL(n, name, child)
+	case plan.PostgresFDWConnectionExpr:
+		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) {
+			return "", errors.New(form.invalidReference)
+		}
+		procedure, err := currentPostgresFDWConnectionProcedure(n, view)
+		if err != nil {
+			return "", err
+		}
+		namespace, ok := view.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(form.storedNamespace)
+		}
+		r.record(n.Ref)
+		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
+		return r.functionSQL(ctx, view, name, n.Args)
 	case plan.InstalledDblinkGetPkeyExpr:
 		if err := ValidateInstalledDblinkGetPkey(n, view); err != nil {
 			return "", err

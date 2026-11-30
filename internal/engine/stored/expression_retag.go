@@ -337,6 +337,18 @@ func mapExpressionWithProcedure(
 		if w.changed {
 			rebound, w.err = n.Rebuild(w.info, n.Args[:])
 		}
+	case plan.PostgresFDWConnectionExpr:
+		n.Args = children(n.Args)
+		if w.err != nil {
+			return nil, false, w.err
+		}
+		n.Info = w.info
+		if view.State() != nil {
+			_, w.err = currentPostgresFDWConnectionProcedure(n, view)
+		} else {
+			w.err = n.ValidateStoredProvider()
+		}
+		rebound = n
 	case plan.InstalledPgPrewarmExpr, plan.InstalledPgFreespaceExpr, plan.InstalledPgBuffercacheEvictionExpr,
 		plan.InstalledPgBuffercacheAggregateExpr, plan.InstalledPgvisibilityExpr, plan.InstalledPgsurgeryExpr,
 		plan.InstalledDblinkConnectionExpr, plan.InstalledDblinkBuildSQLDeleteExpr, plan.InstalledDblinkBuildSQLInsertExpr,

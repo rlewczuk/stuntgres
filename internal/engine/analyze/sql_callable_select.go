@@ -79,7 +79,9 @@ func (r *sqlCallableSelect) nameCanSelect(cast *parser.CastExpr) bool {
 	if definition, ok := functions.Lookup(r.name); ok && definition.CatalogSelect {
 		r.providerOverride = true
 	}
-	if r.name == "file_fdw_handler" || r.name == "file_fdw_validator" || r.name == "postgres_fdw_handler" || r.name == "postgres_fdw_validator" {
+	switch r.name {
+	case "file_fdw_handler", "file_fdw_validator", "postgres_fdw_handler", "postgres_fdw_validator",
+		"postgres_fdw_get_connections", "postgres_fdw_disconnect", "postgres_fdw_disconnect_all":
 		r.providerOverride = true
 	}
 	if strings.HasPrefix(r.name, "gin_") && extension.BtreeGinRoutineName(r.name) {

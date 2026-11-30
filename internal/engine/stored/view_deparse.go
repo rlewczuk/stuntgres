@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -60,6 +61,15 @@ func (v *View) SelectSQL(ctx context.Context, catalog catalog.Read, presentation
 	renderer := NewQueryRenderer(v)
 	renderer.Presentation = presentation
 	return renderer.SelectQuerySQL(ctx, catalog, v.parts.Syntax, v.parts.Queries[v.parts.Syntax])
+}
+
+// SelectDumpSQL renders the view declaration's replay query. Materialized
+// view presentation still uses Deparse for source names and formatting.
+func (v *View) SelectDumpSQL(ctx context.Context, view catalog.Read, presentation Presentation) (string, error) {
+	renderer := NewQueryRenderer(v)
+	renderer.Presentation = presentation
+	renderer.dumpView = true
+	return renderer.SelectQuerySQL(ctx, view, v.parts.Syntax, v.parts.Queries[v.parts.Syntax])
 }
 
 // ViewDefinitionSQL renders relation's stored query as pg_get_viewdef does:
@@ -846,13 +856,31 @@ func (v *QueryRenderer) ExpressionSQLAt(
 		if err != nil {
 			return "", err
 		}
+		connection := providerProcedure != nil && providerProcedure.Implementation == extension.StockPostgresFDW && providerProcedure.Foreign == nil
+		exactInput := v.dumpView && connection
+		if (!v.Presentation.Deparse || exactInput) && connection &&
+			len(call.Args) == 0 && providerProcedure.LiteralDefaults.Len() == 1 {
+			return name + "(false)", nil
+		}
+		var input sqltype.Usage
+		if exactInput && len(call.Args) != 0 {
+			// Stock connection routines have at most one input. Render its
+			// exact type and use positional notation, the shape tested by
+			// the view event's overload isolation. No other calls change.
+			id, err := strconv.ParseUint(string(providerProcedure.Signature), 10, 32)
+			typ, ok := catalogView.LookupType(sqltype.ID(id))
+			if err != nil || !ok {
+				return "", fmt.Errorf("stuntgres: invalid postgres_fdw connection replay input type")
+			}
+			input = typ.Usage()
+		}
 		parts := make([]string, len(call.Args))
 		for i, arg := range call.Args {
-			parts[i], err = f.selectedOperand(i, arg, DeparseParent{functionArgument: true})
+			parts[i], err = f.selectedOperandAs(i, arg, DeparseParent{functionArgument: true}, input)
 			if err != nil {
 				return "", err
 			}
-			if len(call.ArgNames) > i && call.ArgNames[i].Text != "" {
+			if !exactInput && len(call.ArgNames) > i && call.ArgNames[i].Text != "" {
 				parts[i] = v.Presentation.identifier(call.ArgNames[i].Text) + " => " + parts[i]
 			}
 			if call.Variadic && i == len(call.Args)-1 {
@@ -2387,6 +2415,10 @@ func (f *expressionSQLFrame) args(expressions []parser.Expr) (string, error) {
 }
 
 func (f *expressionSQLFrame) selectedOperand(index int, expr parser.Expr, parent DeparseParent) (string, error) {
+	return f.selectedOperandAs(index, expr, parent, sqltype.Usage{})
+}
+
+func (f *expressionSQLFrame) selectedOperandAs(index int, expr parser.Expr, parent DeparseParent, exact sqltype.Usage) (string, error) {
 	argumentPath := f.path
 	argumentPath.Argument = 0
 	argumentPath.Node = *f.ordinal
@@ -2398,9 +2430,15 @@ func (f *expressionSQLFrame) selectedOperand(index int, expr parser.Expr, parent
 	key.Argument = index + 1
 	usage, captured := f.v.parts.CastUsages[key]
 	if !captured {
-		return text, nil
+		if exact.Type == nil {
+			return text, nil
+		}
+		if literal, ok := expr.(parser.LiteralExpr); ok && literal.Value.Kind == parser.BooleanValue && exact.Type.ID() == sqltype.Bool {
+			return text, nil
+		}
+		usage = exact
 	}
-	if _, explicitCast := expr.(parser.CastExpr); explicitCast && !f.v.Presentation.Deparse {
+	if _, explicitCast := expr.(parser.CastExpr); explicitCast && (!f.v.Presentation.Deparse || exact.Type != nil) {
 		// Replayed selected arguments already carry this formal annotation.
 		// Preserve different usages and conversions, but do not nest the same
 		// transport cast on every Dump/Restore cycle.
@@ -2408,7 +2446,7 @@ func (f *expressionSQLFrame) selectedOperand(index int, expr parser.Expr, parent
 			return text, nil
 		}
 	}
-	if f.v.Presentation.Deparse {
+	if f.v.Presentation.Deparse && exact.Type == nil {
 		r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty, Output: f.v.Presentation.Output}
 		simple := false
 		switch expr.(type) {

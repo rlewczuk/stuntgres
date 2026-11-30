@@ -86,6 +86,7 @@ type QueryRenderer struct {
 	RewriteInquiry      bool              // Request-private rule qualification namespace.
 	RewriteRelation     *catalog.Relation // nil means pg_get_expr's OID-zero parent namespace.
 	policyReplaySources bool              // Logical source names only; expressions retain replay semantics.
+	dumpView            bool
 	rowTargets          map[string]string
 	wholeRows           map[plan.WholeRowSource]viewRenderWholeRow
 }

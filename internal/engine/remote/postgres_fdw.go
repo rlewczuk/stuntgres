@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"iter"
 	"sync"
 
 	"stuntgres/internal/engine/catalog"
@@ -115,6 +116,103 @@ func (o *Holder) PostgresInfo(key PostgresKey) (catalog.ExternalSQLConnectionInf
 		return catalog.ExternalSQLConnectionInfo{}, false
 	}
 	return entry.connection.info, true
+}
+
+// PostgresConnectionSnapshot identifies a published physical handle without
+// holding the Holder lock while its optional socket status is observed.
+type PostgresConnectionSnapshot struct {
+	Server, Mapping   ids.OID
+	BackendPID        int32
+	Valid, UsedInXact bool
+	connection        *connection
+}
+
+func (s PostgresConnectionSnapshot) CheckClosed(ctx context.Context) (closed, known bool, err error) {
+	return s.connection.checkClosed(ctx)
+}
+
+// PostgresConnectionsLocked snapshots this operation's stock handles. The
+// caller holds Engine.Mu and Session.Mu; no host method is called here.
+func (o *Holder) PostgresConnectionsLocked(op *session.Operation, read catalog.Read, provider *catalog.ExternalSQLProviderDefinition) ([]PostgresConnectionSnapshot, error) {
+	if err := o.postgresManagementAuthorityLocked(op, read); err != nil {
+		return nil, err
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var snapshots []PostgresConnectionSnapshot
+	for c, entry := range o.postgresConnections(read, provider) {
+		snapshots = append(snapshots, PostgresConnectionSnapshot{
+			Server: entry.identity.Server, Mapping: entry.identity.Key.Mapping,
+			BackendPID: c.info.BackendPID, Valid: !entry.invalid, UsedInXact: entry.inUse, connection: c,
+		})
+	}
+	return snapshots, nil
+}
+
+// PostgresDisconnectSelection separates busy identities from detached idle
+// handles. Close is run after releasing the authority locks.
+type PostgresDisconnectSelection struct {
+	InUse []ids.OID
+	idle  []*connection
+}
+
+func (s PostgresDisconnectSelection) Close() (bool, error) {
+	return closePostgresConnections(s.idle)
+}
+
+// DetachPostgresConnectionsLocked selects all stock handles if server is
+// zero, otherwise only handles for that exact server OID. The caller holds
+// Engine.Mu and Session.Mu; active transaction leases cannot be detached.
+func (o *Holder) DetachPostgresConnectionsLocked(op *session.Operation, read catalog.Read, provider *catalog.ExternalSQLProviderDefinition, server ids.OID) (PostgresDisconnectSelection, error) {
+	var selected PostgresDisconnectSelection
+	if err := o.postgresManagementAuthorityLocked(op, read); err != nil {
+		return selected, err
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for c, entry := range o.postgresConnections(read, provider) {
+		if server != 0 && server != entry.identity.Server {
+			continue
+		}
+		if entry.inUse {
+			selected.InUse = append(selected.InUse, entry.identity.Server)
+			continue
+		}
+		delete(o.postgres, entry.identity.Key)
+		selected.idle = append(selected.idle, c)
+	}
+	return selected, nil
+}
+
+func (o *Holder) postgresManagementAuthorityLocked(op *session.Operation, read catalog.Read) error {
+	domain := o.session.Token().Domain()
+	if op == nil || op.Session != o.session || read.Domain() != domain || read.Epoch() == 0 {
+		return errors.New("stuntgres: invalid postgres_fdw connection authority")
+	}
+	return session.PublicationOperationLocked(domain, op)
+}
+
+// Reuse membership is not physical ownership: invalidated active leases
+// remain visible, but an idle handle detached for closure does not. Caller
+// holds Holder.mu throughout iteration.
+func (o *Holder) postgresConnections(read catalog.Read, provider *catalog.ExternalSQLProviderDefinition) iter.Seq2[*connection, *postgresEntry] {
+	return func(yield func(*connection, *postgresEntry) bool) {
+		if o.closed || provider == nil {
+			return
+		}
+		database, epoch := read.CatalogOwner(), read.Epoch()
+		for c := range o.connections {
+			entry := c.postgres
+			if entry == nil {
+				continue
+			}
+			key := entry.identity.Key
+			if key.Database == database && key.Epoch == epoch && key.Provider == provider &&
+				(entry.inUse || o.postgres[key] == entry) && !yield(c, entry) {
+				return
+			}
+		}
+	}
 }
 
 type PostgresOpen struct {
@@ -269,11 +367,19 @@ func (c PostgresCleanup) Close() error {
 	for _, p := range c.pending {
 		<-p.done
 	}
+	_, err := closePostgresConnections(c.connections)
+	return err
+}
+
+func closePostgresConnections(connections []*connection) (bool, error) {
+	closed := false
 	var failures []error
-	for _, connection := range c.connections {
+	for _, connection := range connections {
 		if err := connection.Close(context.Background()); err != nil {
 			failures = append(failures, err)
+		} else {
+			closed = true
 		}
 	}
-	return errors.Join(failures...)
+	return closed, errors.Join(failures...)
 }

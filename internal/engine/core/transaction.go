@@ -176,8 +176,9 @@ func (e *Engine) Rollback(op *session.Operation, ref ids.TxRef) (EndResult, erro
 	}
 	defer t.Admission.Unlock()
 	defer statsIdle(op.Session, false)
+	op.SnapshotNoticeThreshold()
 	result, err := e.endAdmitted(op, t, ref, false, restartNone, false, time.Time{}, nil)
-	if cleanupErr := drainCursorCleanup(t, op.Context(), nil); err == nil {
+	if cleanupErr := drainCursorCleanupReporting(t, op.Context(), nil, op); err == nil {
 		err = cleanupErr
 	}
 	return result, err
@@ -725,6 +726,14 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 }
 
 func drainCursorCleanup(t *session.TransactionOwner, ctx context.Context, scope *StatementScope) error {
+	var noticeOp *session.Operation
+	if scope != nil {
+		noticeOp = scope.Op
+	}
+	return drainCursorCleanupReporting(t, ctx, scope, noticeOp)
+}
+
+func drainCursorCleanupReporting(t *session.TransactionOwner, ctx context.Context, scope *StatementScope, noticeOp *session.Operation) error {
 	if PayloadOf(t.Session).externalSQL != nil {
 		ctx = remote.CleanupContext(ctx, t.Session.Token())
 	}
@@ -747,7 +756,11 @@ func drainCursorCleanup(t *session.TransactionOwner, ctx context.Context, scope 
 	} else {
 		err = cleanup()
 	}
-	if failure := fdw.Rollback(ctx, participants); err == nil {
+	var emit func(sqlstate.Error)
+	if len(participants) != 0 && noticeOp != nil {
+		emit = func(diagnostic sqlstate.Error) { noticeOp.EmitNotice(session.LevelWarning, diagnostic) }
+	}
+	if failure := fdw.RollbackReporting(ctx, participants, emit); err == nil {
 		err = failure
 	}
 	if PayloadOf(t.Session).PreparedSQL == nil {

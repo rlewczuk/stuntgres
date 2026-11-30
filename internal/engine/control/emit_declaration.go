@@ -64,11 +64,31 @@ func emitDumpDeclaration(ctx context.Context, s *dumpScript, w *dumpWriter, even
 				return err
 			}
 		}
+		routineNames := s.viewRoutineNames[oid]
+		if routineNames.before != "" {
+			if err := w.setOwner("postgres"); err != nil {
+				return err
+			}
+			if err := w.emit(routineNames.before); err != nil {
+				return err
+			}
+		}
 		if err := w.setOwner(view.Owner); err != nil {
 			return err
 		}
 		if err := s.emitBound(w, castConsumer{Event: event}, view.SQL); err != nil {
 			return err
+		}
+		if routineNames.after != "" {
+			if err := w.setOwner("postgres"); err != nil {
+				return err
+			}
+			if err := w.emit(routineNames.after); err != nil {
+				return err
+			}
+			if err := w.setOwner(view.Owner); err != nil {
+				return err
+			}
 		}
 		if scopedMethod {
 			if err := w.emit("SET default_table_access_method = 'heap';\n"); err != nil {

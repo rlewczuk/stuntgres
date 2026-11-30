@@ -820,6 +820,15 @@ func (w *viewLiteralWalker) functionExpr(ch viewLiteralChildren, r parser.Functi
 		}
 		return ch.protocol(expr.WrittenFunction, r.Args)
 	}
+	if n, ok := w.bound.(plan.PostgresFDWConnectionExpr); ok {
+		if err := n.ValidateStoredProvider(); err != nil {
+			return err
+		}
+		if err := w.b.captureProviderReference(w.path, r, n.RoutineReference.(*catalog.Procedure), n.Ref); err != nil {
+			return err
+		}
+		return ch.protocol(expr.WrittenFunction, r.Args)
+	}
 	if p, err := routine.ExpressionRoutineDescriptor(w.bound); err != nil {
 		return err
 	} else if p != nil {

@@ -29,8 +29,8 @@ func ProcedureInstallationName(v catalog.Read, p *catalog.Procedure) (string, er
 }
 
 // ProcedureBindingName returns the authenticated internal binding recipe.
-// Registry-installed gateways bind their released SQL declaration; specialized
-// engine-owned families dispatch on their executable symbol instead.
+// Registry-installed gateways and postgres_fdw bind their released SQL
+// declaration; other specialized families dispatch on their executable symbol.
 func ProcedureBindingName(v catalog.Read, p *catalog.Procedure) (string, error) {
 	return procedureIdentityName(v, p, procedureBindingName)
 }
@@ -60,7 +60,7 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		return fileFDWProcedureName(v, p)
 	}
 	if p != nil && p.Implementation == StockPostgresFDW {
-		return postgresFDWProcedureName(v, p)
+		return postgresFDWProcedureName(v, p, selection)
 	}
 	invalid := func() (string, error) { return "", fmt.Errorf("stuntgres: invalid installed procedure identity") }
 	if p == nil ||

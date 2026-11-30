@@ -11,6 +11,7 @@ type ExternalSQLProvider = catalog.ExternalSQLProvider
 type ExternalSQLSession = catalog.ExternalSQLSession
 type ExternalSQLConnectRequest = catalog.ExternalSQLConnectRequest
 type ExternalSQLConnection = catalog.ExternalSQLConnection
+type ExternalSQLConnectionStatus = catalog.ExternalSQLConnectionStatus
 type ExternalSQLConnectionInfo = catalog.ExternalSQLConnectionInfo
 type ExternalSQLColumn = catalog.ExternalSQLColumn
 type ExternalSQLCell = catalog.ExternalSQLCell

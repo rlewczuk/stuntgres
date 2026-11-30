@@ -19,10 +19,14 @@ import (
 // ContribRuntime is what the executor's own contrib evaluators call on the
 // statement: the bodies behind amcheck, dblink, pageinspect, pg_buffercache,
 // pg_freespacemap, pg_prewarm, pg_surgery, pg_visibility, pgstattuple and
-// the stock FDW validator. Methods that a functions node or a plan wrapper
+// stock FDW routines. Methods that a functions node or a plan wrapper
 // calls are not here: those consumers assert expr.Context.FunctionHost.
 type ContribRuntime interface {
 	StockFDWValidate(plan.StockFDWExpr, [2]sqltype.Value) error
+	// PostgresFDWConnections transfers a row-major snapshot using the call's
+	// fixed record member descriptors.
+	PostgresFDWConnections(n plan.PostgresFDWConnectionExpr, check bool) ([]sqltype.Value, error)
+	PostgresFDWDisconnect(n plan.PostgresFDWConnectionExpr, name string) (bool, error)
 	ValidateDblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr) error
 	DblinkGetPkey(n plan.InstalledDblinkGetPkeyExpr, name string) ([]string, error)
 	PgBuffercache(result *sqltype.Descriptor) (expr.SourceCursor, error)

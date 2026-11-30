@@ -512,6 +512,19 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if extension.ValidatePgsurgeryCall(view, current, call) != nil {
 			return false
 		}
+	case plan.PostgresFDWConnectionExpr:
+		if n.Operation == catalog.PostgresFDWList || n.ValidateStoredProvider() != nil ||
+			view.CatalogOwner() == nil || n.Ref.Domain() != view.CatalogOwner().Domain || n.Ref.Epoch != view.Epoch() {
+			return false
+		}
+		current, err := routine.ValidateStoredRoutineDescriptor(view, n.RoutineReference.(*catalog.Procedure))
+		if err != nil {
+			return false
+		}
+		operation, err := extension.StockPostgresFDW.ConnectionOperation(view, current)
+		if err != nil || operation != n.Operation {
+			return false
+		}
 	case plan.InstalledDblinkConnectionExpr:
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false

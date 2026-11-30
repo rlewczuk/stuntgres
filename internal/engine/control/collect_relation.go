@@ -181,7 +181,12 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 		// canonical materialized renderer must qualify user types too.
 		presentation.Path = []ids.ObjectAddress{}
 	}
-	body, err := stored.ViewOf(r).SelectSQL(ctx, c.Catalog, presentation)
+	definition := stored.ViewOf(r)
+	view, routineNames, err := postgresFDWViewReplay(c.Catalog, definition)
+	if err != nil {
+		return err
+	}
+	body, err := definition.SelectDumpSQL(ctx, view, presentation)
 	if err != nil {
 		return err
 	}
@@ -272,6 +277,11 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 			return err
 		}
 	}
+	for _, address := range routineNames.parked {
+		if err := addPredecessor(address); err != nil {
+			return err
+		}
+	}
 	for _, literal := range stored.ViewOf(r).Literals() {
 		if err := regobj.ClassReplayReferences(c.OriginalCatalog, literal, addPredecessor); err != nil {
 			return err
@@ -288,6 +298,12 @@ func collectViewDump(ctx context.Context, c *dumpCollection, a ids.ObjectAddress
 	c.Graph[event] = make([]dump.Event, 0, len(predecessors))
 	for predecessor := range predecessors {
 		c.Graph[event] = append(c.Graph[event], dump.Event{OID: predecessor})
+	}
+	if routineNames.before != "" {
+		if c.viewRoutineNames == nil {
+			c.viewRoutineNames = make(map[ids.OID]viewRoutineReplay)
+		}
+		c.viewRoutineNames[oid] = routineNames
 	}
 	c.ViewIndices[oid] = len(c.Views)
 	c.Views = append(c.Views, ownedStatement{place.owner, sql})

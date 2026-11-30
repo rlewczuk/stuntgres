@@ -52,6 +52,15 @@ type ExternalSQLConnection interface {
 	Close(context.Context) error
 }
 
+// ExternalSQLConnectionStatus is an optional passive observation of a
+// physical connection. CheckClosed must not block waiting for transport
+// activity, read or consume input, write, query, retry, disconnect, or mutate
+// the connection. Return known=false when this observation is unavailable.
+// The engine serializes it with commands and physical Close.
+type ExternalSQLConnectionStatus interface {
+	CheckClosed() (closed, known bool)
+}
+
 type ExternalSQLColumn struct {
 	Name         string
 	TypeOID      uint32

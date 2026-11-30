@@ -23,7 +23,7 @@ func TestPostgresFDWRecipe(t *testing.T) {
 	enginetest.Run(t, e, "CREATE EXTENSION postgres_fdw")
 	view := e.CatalogRead()
 	ext := view.MustExtension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "postgres_fdw"}))
-	if !ext.Installation.Valid() || len(ext.Installation.Members) != 3 || ext.Version != "1.2" {
+	if !ext.Installation.Valid() || len(ext.Installation.Members) != 6 || ext.Version != "1.2" {
 		t.Fatal("missing exact sealed recipe")
 	}
 	validator := view.MustProcedure(ext.Members[1])

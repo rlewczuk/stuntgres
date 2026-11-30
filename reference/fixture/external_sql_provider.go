@@ -2,12 +2,14 @@ package fixture
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -33,6 +35,7 @@ type ExternalSQLWire struct {
 	closeError    error
 	mutateResult  func([]stuntgres.ExternalSQLResult)
 	conn          *pgconn.PgConn
+	socket        syscall.RawConn
 	info          stuntgres.ExternalSQLConnectionInfo
 	events        []stuntgres.ExternalSQLNotification // Command serialization owns input.
 	executions    atomic.Uint64
@@ -96,6 +99,13 @@ func (p *ExternalSQLProvider) Open(ctx context.Context, request stuntgres.Extern
 	}
 	observation := &externalSQLAuthObservation{}
 	config.AfterNetConnect = func(_ context.Context, _ *pgconn.Config, conn net.Conn) (net.Conn, error) {
+		socket := conn
+		if tlsConn, ok := conn.(*tls.Conn); ok {
+			socket = tlsConn.NetConn() // pgconn applies TLS before this hook.
+		}
+		if raw, ok := socket.(syscall.Conn); ok {
+			wire.socket, _ = raw.SyscallConn()
+		}
 		return &externalSQLAuthConn{Conn: conn, observation: observation}, nil
 	}
 	wire.conn, err = pgconn.ConnectConfig(ctx, config)

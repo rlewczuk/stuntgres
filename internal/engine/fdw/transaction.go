@@ -8,6 +8,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/session"
 
 	"stuntgres/internal/sqlstate"
@@ -47,7 +48,13 @@ func CapabilityError() error {
 }
 
 func Rollback(ctx context.Context, participants []*Participant) error {
-	return settle(ctx, participants, settleRollback, "")
+	return settle(ctx, participants, settleRollback, "", nil)
+}
+
+// RollbackReporting emits stock cleanup warnings only after the individual
+// callbacks have returned, on the operation owner and never on worker threads.
+func RollbackReporting(ctx context.Context, participants []*Participant, emit func(sqlstate.Error)) error {
+	return settle(ctx, participants, settleRollback, "", emit)
 }
 
 func MarkName(id uint64) string { return fmt.Sprintf("stuntgres_sql_%d", id) }
@@ -238,7 +245,7 @@ func (f *Transaction) Commit(ctx context.Context) error {
 			return p.lossError()
 		}
 	}
-	if err := settle(ctx, f.participants, settleCommit, ""); err != nil {
+	if err := settle(ctx, f.participants, settleCommit, "", nil); err != nil {
 		_ = Rollback(ctx, f.participants)
 		return exec.ForeignCallbackError(err)
 	}
@@ -285,8 +292,8 @@ func (f *Transaction) Savepoint(ctx context.Context, action SettlementAction, id
 			return sqlstate.New("0A000", "foreign transaction does not support savepoints")
 		}
 	}
-	if err := settle(ctx, f.participants, action, MarkName(id)); err != nil {
-		_ = settle(ctx, f.participants, settleRollbackAfterMarkFailure, "")
+	if err := settle(ctx, f.participants, action, MarkName(id), nil); err != nil {
+		_ = settle(ctx, f.participants, settleRollbackAfterMarkFailure, "", nil)
 		return exec.ForeignCallbackError(err)
 	}
 	return nil
@@ -295,7 +302,7 @@ func (f *Transaction) Savepoint(ctx context.Context, action SettlementAction, id
 // settle is called under owner admission, with no publication locks. Only
 // opted-in stock links are dispatched asynchronously. The owner alone records
 // terminal attempts and lost links; workers own only their callback and result slot.
-func settle(ctx context.Context, participants []*Participant, action SettlementAction, name string) error {
+func settle(ctx context.Context, participants []*Participant, action SettlementAction, name string, emit func(sqlstate.Error)) error {
 	ctx = catalog.WithoutExternalSQLContext(ctx)
 	rollback := action == settleRollback || action == settleRollbackAfterMarkFailure
 	terminal := action == settleCommit || rollback
@@ -334,7 +341,11 @@ func settle(ctx context.Context, participants []*Participant, action SettlementA
 			go runParallelSettlement(group, &pending[i-firstWorker], ctx, p.Tx, action, name)
 			continue
 		}
-		if err := runSettlement(ctx, p.Tx, action, name); err != nil {
+		err := runSettlement(ctx, p.Tx, action, name)
+		if emit != nil && policy.StockPostgres {
+			err = extension.ReportPostgresFDWAbortWarning(err, emit)
+		}
+		if err != nil {
 			if !terminal {
 				p.noteUnconfirmedMark()
 			}
@@ -355,8 +366,11 @@ func settle(ctx context.Context, participants []*Participant, action SettlementA
 		group.Wait()
 		for j, err := range pending {
 			i := firstWorker + j
-			if terminal && i >= firstAt {
+			if terminal && i >= firstAt && emit == nil {
 				break
+			}
+			if emit != nil {
+				err = extension.ReportPostgresFDWAbortWarning(err, emit)
 			}
 			if err == nil {
 				continue

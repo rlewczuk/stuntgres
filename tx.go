@@ -29,11 +29,20 @@ func (t *tx) end(commit bool) error {
 	if err != nil {
 		return t.conn.terminalError(err)
 	}
-	defer op.Done()
 	if !commit {
+		defer func() {
+			notices := op.DetachNotices()
+			op.Done()
+			if t.conn.noticeHandler != nil {
+				for _, notice := range notices {
+					t.conn.noticeHandler(notice)
+				}
+			}
+		}()
 		_, err = t.conn.engine.Rollback(op, t.ref)
 		return t.conn.terminalError(op.CommandError(err))
 	}
+	defer op.Done()
 	result, err := t.conn.engine.Commit(op, t.ref)
 	if err != nil {
 		return t.conn.terminalError(op.CommandError(err))

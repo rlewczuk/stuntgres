@@ -139,6 +139,28 @@ func (c *connection) DrainNotifications(ctx context.Context) ([]catalog.External
 	return events, nil
 }
 
+func (c *connection) checkClosed(ctx context.Context) (closed, known bool, err error) {
+	c.command.Lock()
+	defer c.command.Unlock()
+	if err := c.check(ctx); err != nil {
+		return false, false, err
+	}
+	c.mu.Lock()
+	closing := c.closing
+	c.mu.Unlock()
+	status, supported := c.raw.(catalog.ExternalSQLConnectionStatus)
+	if closing || !supported {
+		return false, false, nil
+	}
+	// Do not mark this passive observation as active protocol work. Close
+	// waits for the command lock without sending a cancellation for the probe.
+	closed, known = status.CheckClosed()
+	if err := c.check(ctx); err != nil {
+		return false, false, err
+	}
+	return closed, known, nil
+}
+
 func (c *connection) Close(ctx context.Context) error {
 	if token, ok := ctx.Value(cleanupKey{}).(ids.SessionToken); ok && token != c.holder.session.Token() {
 		return errors.New("stuntgres: foreign external SQL cleanup context")
