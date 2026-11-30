@@ -936,7 +936,12 @@ enum
 	X(XclusterDrop, int, (const char *host, const char *port, char *errbuf, int errbufsize)) \
 	X(Xreset, int, (sjni_pgconn *conn)) \
 	X(Xdump, int, (sjni_pgconn *conn, char **buffer, size_t *length)) \
-	X(Xrestore, int, (sjni_pgconn *conn, const char *buffer, size_t length))
+	X(Xrestore, int, (sjni_pgconn *conn, const char *buffer, size_t length)) \
+	X(XbindPortal, sjni_pgresult *, (sjni_pgconn *conn, const char *portalName, \
+		const char *stmtName, int nParams, const char *const *paramValues, \
+		const int *paramLengths, const int *paramFormats, int resultFormat)) \
+	X(XexecutePortal, sjni_pgresult *, (sjni_pgconn *conn, const char *portalName, int maxRows)) \
+	X(XresultSuspended, int, (const sjni_pgresult *res))
 
 /* Feature bit numbers: SJNI_FEATURE_closePrepared = 0, ... in the order above. */
 enum
@@ -1145,7 +1150,7 @@ methods and JNI_OnLoad remain byte-compatible; the exact inventory has five expo
    target residency/reference/strings in short bookkeeping before later fallible work.
    Restore an acquired mask once. Failure is false/no NEW native or Java publication,
    retaining real residency. Combined open/restore errors retain both diagnostics.
-10. Capture a real mapping witness and resolve52 required/10 optional functions into
+10. Capture a real mapping witness and resolve52 required/13 optional functions into
     locals, preserving missing order/count/1023-byte list. Missing symbols attempt the
     original close of THIS reference obligation; equal handle tokens do not merge
     ownership. A released handle becomes unusable. Clear identity/free metadata only
@@ -2418,6 +2423,9 @@ SAME(org_stuntgres_pq_Feature_EXT_CLUSTER_DROP, SJNI_FEATURE_XclusterDrop);
 SAME(org_stuntgres_pq_Feature_EXT_RESET, SJNI_FEATURE_Xreset);
 SAME(org_stuntgres_pq_Feature_EXT_DUMP, SJNI_FEATURE_Xdump);
 SAME(org_stuntgres_pq_Feature_EXT_RESTORE, SJNI_FEATURE_Xrestore);
+SAME(org_stuntgres_pq_Feature_EXT_BIND_PORTAL, SJNI_FEATURE_XbindPortal);
+SAME(org_stuntgres_pq_Feature_EXT_EXECUTE_PORTAL, SJNI_FEATURE_XexecutePortal);
+SAME(org_stuntgres_pq_Feature_EXT_RESULT_SUSPENDED, SJNI_FEATURE_XresultSuspended);
 SAME(org_stuntgres_pq_Feature_COUNT, SJNI_FEATURE_COUNT);
 
 SAME(org_stuntgres_pq_PqException_NOT_LOADED, SJNI_KIND_NOT_LOADED);
@@ -2430,7 +2438,7 @@ SAME(org_stuntgres_pq_PqException_TOO_LARGE, SJNI_KIND_TOO_LARGE);
 SAME(org_stuntgres_pq_PqException_CALL_FAILED, SJNI_KIND_CALL_FAILED);
 ```
 
-**Function table.** 52 required and 10 optional members; the symbol is the prefix
+**Function table.** 52 required and 13 optional members; the symbol is the prefix
 followed by the member name.
 
 | Family | Required members |
@@ -2448,20 +2456,24 @@ followed by the member name.
 | Feature bit | Optional member | `Feature` constant | In libpq 18 | In libspq | Native method that uses it |
 |---|---|---|---|---|---|
 | 0 | `closePrepared` | `CLOSE_PREPARED` | yes (since 17) | yes | `ConnPrepared.closePrepared0` |
-| 1 | `closePortal` | `CLOSE_PORTAL` | yes (since 17) | yes | none in this foundation |
+| 1 | `closePortal` | `CLOSE_PORTAL` | yes (since 17) | yes | `ConnPrepared.closePortal0` |
 | 2 | `socketPoll` | `SOCKET_POLL` | yes (since 17) | yes | none: the shim polls the descriptor itself |
 | 3 | `getCurrentTimeUSec` | `CURRENT_TIME_USEC` | yes (since 18) | yes | none |
-| 4 | `setChunkedRowsMode` | `CHUNKED_ROWS` | yes (since 17) | yes | none (plan J11: results are fetched completely) |
+| 4 | `setChunkedRowsMode` | `CHUNKED_ROWS` | yes (since 17) | yes | none: no Java binding enables chunked rows |
 | 5 | `Xversion` | `EXT_VERSION` | no | yes | `PqCluster.version0` |
 | 6 | `XclusterDrop` | `EXT_CLUSTER_DROP` | no | yes | `PqCluster.clusterDrop0` |
 | 7 | `Xreset` | `EXT_RESET` | no | yes | `PqExt.reset0` |
 | 8 | `Xdump` | `EXT_DUMP` | no | yes | `PqExt.dump0` |
 | 9 | `Xrestore` | `EXT_RESTORE` | no | yes | `PqExt.restore0` |
+| 10 | `XbindPortal` | `EXT_BIND_PORTAL` | no | yes | `ConnPrepared.bindPortal0` |
+| 11 | `XexecutePortal` | `EXT_EXECUTE_PORTAL` | no | yes | `ConnPrepared.executePortal0` |
+| 12 | `XresultSuspended` | `EXT_RESULT_SUSPENDED` | no | yes | every result conversion via the `PqResult` constructor |
 
 Java never asks which library is loaded and never looks at `libVersion` to decide
-anything; it asks `PqLibrary.hasFeature(Feature.X)`. The four optional members without a
-native method are resolved so that their flags exist and a later family can call them
-through `sjni_pq` without a header change.
+anything; it asks `PqLibrary.hasFeature(Feature.X)`. The three optional members without a
+native method (`socketPoll`, `getCurrentTimeUSec`, `setChunkedRowsMode`) are resolved so
+that their flags exist and a later family can call them through `sjni_pq` without a
+header change.
 
 The functions of docs/LIBSPQ.md section 3 that are not in the table are listed with
 the reasons in 5.9.
@@ -3457,7 +3469,7 @@ Java_org_stuntgres_pq_PqExt_restore0(JNIEnv *env, jclass cls, jlong handle, jbyt
 ### 5.9 Functions of docs/LIBSPQ.md section 3 that the shim does not bind
 
 docs/LIBSPQ.md section 3 lists 104 functions of the libpq subset and 5 extensions. The
-shim binds 62 of them (4.3). The other 47:
+shim binds 65 functions (4.3), 62 of them from that list. The other 47:
 
 | Functions | Reason |
 |---|---|
@@ -3482,8 +3494,8 @@ shim binds 62 of them (4.3). The other 47:
 | `SPQescapeStringConn`, `SPQescapeString`, `SPQescapeByteaConn`, `SPQescapeBytea`, `SPQunescapeBytea` | `escapeLiteral` and `escapeIdentifier` cover text; bytea text is produced and parsed by the Java codecs (JDBC-DESIGN-TYPES). |
 
 The planned extensions of CABI 3.2 (`SPQXsendBindPortal`, `SPQXsendExecutePortal`,
-`SPQXbindPortal`, `SPQXexecutePortal`, `SPQXresultSuspended`, `SPQXsetNoticeQueue`,
-`SPQXnextNotice`) are not part of docs/LIBSPQ.md section 3 and are not bound.
+`SPQXsetNoticeQueue`, `SPQXnextNotice`) are not part of docs/LIBSPQ.md section 3 and are
+not bound.
 
 
 ## 6. Result copy
@@ -5533,7 +5545,7 @@ writes them into a header and `sjni_check.c` can compare them with the shim's va
 | `ExecStatus` | `EMPTY_QUERY` 0, `COMMAND_OK` 1, `TUPLES_OK` 2, `COPY_OUT` 3, `COPY_IN` 4, `BAD_RESPONSE` 5, `NONFATAL_ERROR` 6, `FATAL_ERROR` 7, `COPY_BOTH` 8, `SINGLE_TUPLE` 9, `PIPELINE_SYNC` 10, `PIPELINE_ABORTED` 11, `TUPLES_CHUNK` 12; `name(int)` → `PGRES_EMPTY_QUERY` ... (the strings `resStatus` returns), `PGRES_<n>` for other values |
 | `TransactionStatus` | `IDLE` 0, `ACTIVE` 1, `INTRANS` 2, `INERROR` 3, `UNKNOWN` 4; `name(int)` → `PQTRANS_IDLE` ... |
 | `DiagField` | `SEVERITY` 'S', `SEVERITY_NONLOCALIZED` 'V', `SQLSTATE` 'C', `MESSAGE_PRIMARY` 'M', `MESSAGE_DETAIL` 'D', `MESSAGE_HINT` 'H', `STATEMENT_POSITION` 'P', `INTERNAL_POSITION` 'p', `INTERNAL_QUERY` 'q', `CONTEXT` 'W', `SCHEMA_NAME` 's', `TABLE_NAME` 't', `COLUMN_NAME` 'c', `DATATYPE_NAME` 'd', `CONSTRAINT_NAME` 'n', `SOURCE_FILE` 'F', `SOURCE_LINE` 'L', `SOURCE_FUNCTION` 'R' |
-| `Feature` | `CLOSE_PREPARED` 0, `CLOSE_PORTAL` 1, `SOCKET_POLL` 2, `CURRENT_TIME_USEC` 3, `CHUNKED_ROWS` 4, `EXT_VERSION` 5, `EXT_CLUSTER_DROP` 6, `EXT_RESET` 7, `EXT_DUMP` 8, `EXT_RESTORE` 9, `COUNT` 10; `name(int)` → the member name of 4.3 (`closePrepared`, ..., `Xrestore`) |
+| `Feature` | `CLOSE_PREPARED` 0, `CLOSE_PORTAL` 1, `SOCKET_POLL` 2, `CURRENT_TIME_USEC` 3, `CHUNKED_ROWS` 4, `EXT_VERSION` 5, `EXT_CLUSTER_DROP` 6, `EXT_RESET` 7, `EXT_DUMP` 8, `EXT_RESTORE` 9, `EXT_BIND_PORTAL` 10, `EXT_EXECUTE_PORTAL` 11, `EXT_RESULT_SUSPENDED` 12, `COUNT` 13; `name(int)` → the member name of 4.3 (`closePrepared`, ..., `Xrestore`, `XbindPortal`, `XexecutePortal`, `XresultSuspended`) |
 
 The values are those of CABI 2.2 and 2.3. The complete files:
 
@@ -5740,12 +5752,19 @@ public final class Feature {
     @Native public static final int EXT_DUMP = 8;
     /** {@code SPQXrestore}. */
     @Native public static final int EXT_RESTORE = 9;
+    /** {@code SPQXbindPortal}. */
+    @Native public static final int EXT_BIND_PORTAL = 10;
+    /** {@code SPQXexecutePortal}. */
+    @Native public static final int EXT_EXECUTE_PORTAL = 11;
+    /** {@code SPQXresultSuspended}. */
+    @Native public static final int EXT_RESULT_SUSPENDED = 12;
     /** Number of features. */
-    @Native public static final int COUNT = 10;
+    @Native public static final int COUNT = 13;
 
     private static final String[] NAMES = {
         "closePrepared", "closePortal", "socketPoll", "getCurrentTimeUSec",
         "setChunkedRowsMode", "Xversion", "XclusterDrop", "Xreset", "Xdump", "Xrestore",
+        "XbindPortal", "XexecutePortal", "XresultSuspended",
     };
 
     private Feature() {
@@ -10881,8 +10900,9 @@ Tests to write first (`ConstantsTest`, `@UnitTest`): one test method per class.
   `PQTRANS_INERROR`, `name(9)` = `PQTRANS_9`.
 - `diagField`: the string built from the eighteen constants cast to `char` in the order
   of 9.2 equals `SVCMDHPpqWstcdnFLR`.
-- `feature`: values 0 to 9 and `COUNT` 10; `name(0)` = `closePrepared`, `name(4)` =
-  `setChunkedRowsMode`, `name(5)` = `Xversion`, `name(9)` = `Xrestore`.
+- `feature`: values 0 to 12 and `COUNT` 13; `name(0)` = `closePrepared`, `name(4)` =
+  `setChunkedRowsMode`, `name(5)` = `Xversion`, `name(9)` = `Xrestore`, `name(10)` =
+  `XbindPortal`, `name(12)` = `XresultSuspended`.
 - `headersAreGenerated`: after `make compile`, the files
   `target/jni/org_stuntgres_pq_ExecStatus.h` and `..._Feature.h` exist (path from
   `stuntgres.test.builddir`) and the first contains the line `#define
@@ -11121,14 +11141,14 @@ No x86-64 result certifies AArch64 runtime. Finalcheck waiver is not a pass.
 that contains `=` sets that system property; `maps` prints `mapped shims=<a>
 targets=<b>` where `a` counts the lines of `/proc/self/maps` that contain ` r-xp ` and
 `libstuntgres_jni`, and `b` those that contain ` r-xp ` and end with `/libspq.so`; `load`
-calls `NativeLoader.ensureLoaded()` and prints `loaded prefix=<prefix> features=<ten
+calls `NativeLoader.ensureLoaded()` and prints `loaded prefix=<prefix> features=<thirteen
 characters 0 or 1, feature 0 first> file=<file name of PqLibrary.path()>`, or, on a
 `PqException`, `failed kind=<kind> message=<message>`.
 
 Tests to write first (`NativeLoaderTest`, `@UnitTest`). `N` is
 the fresh owned temporary typed-fixture root prepared by LoaderProbe; `run(properties, classPath, steps...)` calls
 `ChildJvm.run(LoaderProbe.class, ...)`, asserts exit code 0 and returns the output;
-`ALL` is `loaded prefix=SPQ features=1111111111 file=libspq.so\n`.
+`ALL` is `loaded prefix=SPQ features=1111111111111 file=libspq.so\n`.
 - `nothingIsMappedBeforeTheFirstLoad`: property `stuntgres.native.dir` = `N/full`, steps
   `maps load maps`: output `mapped shims=0 targets=0\n` + `ALL` + `mapped shims=1
   targets=1\n`.
@@ -11138,7 +11158,7 @@ the fresh owned temporary typed-fixture root prepared by LoaderProbe; `run(prope
   the path is not absolute\n`; `N/noopt` → `... stuntgres.native.dir=<N>/noopt:
   libstuntgres_jni.so not found\n`.
 - `optionalFunctionsBecomeFeatureFlags`: test seam with shim `N/full/libstuntgres_jni.so`
-  and library `N/noopt/libspq.so`: `loaded prefix=SPQ features=0000000000
+  and library `N/noopt/libspq.so`: `loaded prefix=SPQ features=0000000000000
   file=libspq.so\n`.
 - `missingRequiredFunctionsAreNamedAndALaterLoadSucceedsAndStays`: seam with library
   `N/broken/libspq.so`, steps `load`, `stuntgres.test.native.library=<N>/full/libspq.so`,
@@ -11221,7 +11241,7 @@ public final class LoaderProbe {
                 try {
                     NativeLoader.ensureLoaded();
                     StringBuilder bits = new StringBuilder();
-                    for (int i = 0; i < 10; i++) {
+                    for (int i = 0; i < Feature.COUNT; i++) {
                         bits.append(PqLibrary.hasFeature(i) ? '1' : '0');
                     }
                     System.out.println("loaded prefix=" + PqLibrary.prefix() + " features="
@@ -11427,7 +11447,7 @@ public final class LoaderProbe {
     private static boolean unpublished() {
         if (PqLibrary.isLoaded() || PqLibrary.path() != null || PqLibrary.prefix() != null
                 || PqLibrary.libVersion() != 0) return false;
-        for (int i = 0; i < 10; i++) if (PqLibrary.hasFeature(i)) return false;
+        for (int i = 0; i < Feature.COUNT; i++) if (PqLibrary.hasFeature(i)) return false;
         return true;
     }
 
@@ -11435,7 +11455,8 @@ public final class LoaderProbe {
         check(!PqLibrary.isLoaded(), "failed first attempt published loaded");
         check(PqLibrary.path() == null && PqLibrary.prefix() == null, "partial path/prefix");
         check(PqLibrary.libVersion() == 0, "partial version");
-        for (int i = 0; i < 10; i++) check(!PqLibrary.hasFeature(i), "partial feature " + i);
+        for (int i = 0; i < Feature.COUNT; i++)
+            check(!PqLibrary.hasFeature(i), "partial feature " + i);
     }
 
     private static void published() {
@@ -11443,9 +11464,9 @@ public final class LoaderProbe {
         check(library().equals(PqLibrary.path()), "wrong published path");
         check("SPQ".equals(PqLibrary.prefix()), "wrong published prefix");
         int expectedVersion = Integer.parseInt(System.getProperty("contract.version", "0"));
-        int expectedFeatures = Integer.parseInt(System.getProperty("contract.features", "1023"));
+        int expectedFeatures = Integer.parseInt(System.getProperty("contract.features", "8191"));
         check(PqLibrary.libVersion() == expectedVersion, "wrong checked version");
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < Feature.COUNT; i++) {
             check(PqLibrary.hasFeature(i) == ((expectedFeatures & (1 << i)) != 0),
                 "wrong checked feature " + i);
         }
@@ -11791,7 +11812,7 @@ import org.stuntgres.testing.UnitTest;
 @UnitTest
 class NativeLoaderTest {
     private static Path N;
-    private static final String ALL = "loaded prefix=SPQ features=1111111111 file=libspq.so\n";
+    private static final String ALL = "loaded prefix=SPQ features=1111111111111 file=libspq.so\n";
     private static final String FAILED = "failed kind=2 message=";
     private static final String LOAD = "cannot load the stuntgres native libraries: ";
     @TempDir Path temporary;
@@ -11844,7 +11865,7 @@ class NativeLoaderTest {
 
     @Test
     void optionalFunctionsBecomeFeatureFlags() throws Exception {
-        assertEquals("loaded prefix=SPQ features=0000000000 file=libspq.so\n",
+        assertEquals("loaded prefix=SPQ features=0000000000000 file=libspq.so\n",
             run(seam(N.resolve("noopt/libspq.so").toString()), List.of(), "load"));
     }
 

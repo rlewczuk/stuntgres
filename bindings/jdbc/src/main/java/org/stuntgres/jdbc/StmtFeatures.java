@@ -118,6 +118,15 @@ abstract class StmtFeatures extends StmtExtensions {
                 record(failure, closePortal(portalName, statementName));
                 throw failure;
             }
+            // No Java binding calls SPQsetChunkedRowsMode, so a chunked result is unreachable
+            // today; a future enabling must not leak the open portal and its named statement
+            // before the assertion fires.
+            case ExecStatus.TUPLES_CHUNK -> {
+                AssertionError failure =
+                        new AssertionError("Unexpected result: " + ExecStatus.name(status));
+                record(failure, closePortal(portalName, statementName));
+                throw failure;
+            }
             default -> throw new AssertionError("Unexpected result: " + ExecStatus.name(status));
         }
     }

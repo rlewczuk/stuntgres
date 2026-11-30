@@ -24,6 +24,7 @@ import org.stuntgres.testing.TestDatabase;
 @NativeOnly
 @RequiresFeature(Feature.EXT_BIND_PORTAL)
 class FetchSliceNativeTest {
+    private static final String FIVE_ROWS = "SELECT g FROM generate_series(1, 5) g";
     private static final String DIVISION = "SELECT 1 / (4 - g) FROM generate_series(1, 5) g";
 
     @Test
@@ -49,6 +50,41 @@ class FetchSliceNativeTest {
                 assertEquals(1, rows.getInt(1));
             }
             assertFalse(connection.isClosed());
+        }
+    }
+
+    @Test
+    void closeAllResultsReleasesPortal(TestDatabase db) throws SQLException {
+        try (Connection connection = db.connect()) {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement();
+                    Statement probe = connection.createStatement()) {
+                statement.setFetchSize(2);
+                // execute() leaves the outcome unhanded (resultSet == null); executeQuery
+                // would hand it out and the existing close path would hide the defect.
+                assertTrue(statement.execute(FIVE_ROWS));
+                // The first Execute fetched two rows and suspended, so exactly one
+                // stuntgres_s<n> statement is open.
+                assertEquals(1, preparedStatementCount(probe));
+                assertFalse(statement.getMoreResults(Statement.CLOSE_ALL_RESULTS));
+                assertEquals(0, preparedStatementCount(probe));
+                assertTrue(statement.execute(FIVE_ROWS));
+                assertEquals(1, preparedStatementCount(probe));
+                // The no-arg form delegates to CLOSE_ALL_RESULTS (StmtResults.java:47-49).
+                assertFalse(statement.getMoreResults());
+                assertEquals(0, preparedStatementCount(probe));
+            }
+            connection.rollback();
+            assertFalse(connection.isClosed());
+        }
+    }
+
+    private static int preparedStatementCount(Statement probe) throws SQLException {
+        try (ResultSet rows = probe.executeQuery(
+                "SELECT count(*) FROM pg_catalog.pg_prepared_statements"
+                        + " WHERE name LIKE 'stuntgres_s%'")) {
+            assertTrue(rows.next());
+            return rows.getInt(1);
         }
     }
 }

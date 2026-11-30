@@ -91,8 +91,10 @@ public abstract class ConnPrepared extends ConnParams {
      *
      * @param portal the portal name
      * @param statement the name of the prepared statement
-     * @param paramTypes the type OID of each parameter (0 lets the server decide), or
-     *        null for all zero
+     * @param paramTypes the type OID of each parameter, or null. The Bind message carries
+     *        no type OIDs, so this array is not sent: only the array length, the formats
+     *        and text NULs are validated; the types must match those given to the
+     *        prepared statement.
      * @param paramValues the bytes of each parameter; a null element is SQL NULL
      * @param paramFormats the format of each parameter (0 text, 1 binary), or null for
      *        all text

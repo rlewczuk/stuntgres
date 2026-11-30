@@ -163,8 +163,10 @@ Not provided: the fastpath and replication APIs (`getFastpathAPI`, `getReplicati
 `getReference()`, TLS, GSS and host-selection classes. `PGConnection.alterUserPassword`
 exists and is rejected (`0A000`): nothing is authenticated.
 
-Fetch size is a hint: `setFetchSize` is stored and returned, and every result is read
-completely. `setMaxRows` and `setMaxFieldSize` work.
+Fetch size is honoured through a server-side portal when a single statement runs with
+autocommit off, a fetch size above zero, no generated keys, and a forward-only, read-only,
+close-cursors result set, and the library provides the portal extensions; with a real libpq,
+or any other shape, the result is read completely. `setMaxRows` and `setMaxFieldSize` work.
 
 ## 5. Errors
 

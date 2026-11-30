@@ -68,6 +68,13 @@ abstract class StmtResults extends StmtExecute {
                     }
                 }
                 case CLOSE_ALL_RESULTS -> {
+                    // Release the unhanded current outcome (a portal closes its portal and
+                    // named statement) before the cursor advances; handed-out results close
+                    // below.
+                    StmtResult result = currentResult();
+                    if (result != null) {
+                        closeUnhanded(result);
+                    }
                     // Each close removes its own membership without moving the cursor.
                     while (!openResultSets.isEmpty()) {
                         openResultSets.get(openResultSets.size() - 1).close();
