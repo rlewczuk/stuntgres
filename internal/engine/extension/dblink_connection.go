@@ -27,12 +27,9 @@ var dblinkConnections = [...]struct {
 	{"dblink_get_connections", "dblink_get_connections", "", 1009, false, false},
 }
 
-// SupportsConnectionRoutine classifies bodies that enter the shared routine
-// environment. It does not replace full installed declaration validation.
+// SupportsConnectionRoutine classifies the lifecycle declarations only.
 func (p *DblinkProvider) SupportsConnectionRoutine(d *catalog.Procedure) bool {
-	return p == StockDblink && d != nil && d.Implementation == p &&
-		d.Origin.Valid(d.Address()) && d.Origin.Installation.Implementation == p &&
-		d.Origin.Declaration >= dblinkConnectionFirstSlot && d.Origin.Declaration < dblinkMemberCount
+	return p.SupportsRoutineEnvironment(d) && d.Origin.Declaration < dblinkQueryFirstSlot
 }
 
 func ValidateDblinkConnectionCall(v catalog.Read, p *catalog.Procedure, call functions.DblinkConnection) error {

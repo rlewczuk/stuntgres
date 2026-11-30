@@ -12,8 +12,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// DblinkProvider installs local constructors, primary-key metadata and the
-// connection lifecycle declarations. Physical transport is a host capability.
+// DblinkProvider installs local constructors, primary-key metadata and remote
+// connection/query declarations. Physical transport is a host capability.
 type DblinkProvider struct{ control catalog.ExtensionControl }
 
 var StockDblink = &DblinkProvider{control: catalog.ExtensionControl{Version: "1.2", Superuser: true, Relocatable: true, Comment: new("connect to other PostgreSQL databases from within a database")}}
@@ -94,7 +94,10 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			Installed: declaration,
 			Display:   catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: name, Binary: "$libdir/dblink", HasBinary: true}, Implementation: p,
 		}
-		if slot >= dblinkConnectionFirstSlot {
+		switch {
+		case slot >= dblinkQueryFirstSlot:
+			proc.Display.Source = dblinkQuerySymbol
+		case slot >= dblinkConnectionFirstSlot:
 			member := dblinkConnections[slot-dblinkConnectionFirstSlot]
 			proc.Strict, proc.SecurityDefiner, proc.Display.Source = member.strict, member.definer, member.symbol
 			if member.definer {
@@ -143,6 +146,11 @@ func (p *DblinkProvider) Stage(stage Stage, ext *catalog.Extension, owner author
 			ids.OID(member.result),
 			catalog.InstalledRoutineDeclaration{Parallel: 'r'},
 		); err != nil {
+			return err
+		}
+	}
+	for i, signature := range dblinkQuerySignatures {
+		if err := createProcedure(dblinkQueryFirstSlot+i, "dblink", signature, 2249, dblinkQueryDeclaration()); err != nil {
 			return err
 		}
 	}
@@ -239,9 +247,12 @@ func dblinkProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 			return id, false
 		}
 		declaration = dblinkPkeyDeclaration()
-	} else if in.slot >= dblinkConnectionFirstSlot && in.slot < dblinkMemberCount {
+	} else if in.slot >= dblinkConnectionFirstSlot && in.slot < dblinkQueryFirstSlot {
 		member := dblinkConnections[in.slot-dblinkConnectionFirstSlot]
 		id.name, id.sqlName, id.signature, id.result, id.strict = member.symbol, member.name, member.signature, ids.OID(member.result), member.strict
+	} else if in.slot >= dblinkQueryFirstSlot && in.slot < dblinkMemberCount {
+		id.name, id.sqlName, id.signature, id.result = dblinkQuerySymbol, "dblink", dblinkQuerySignatures[in.slot-dblinkQueryFirstSlot], 2249
+		declaration = dblinkQueryDeclaration()
 	} else {
 		return id, false
 	}

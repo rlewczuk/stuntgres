@@ -401,6 +401,10 @@ func ruleFromSQL(ctx context.Context, view catalog.Read, root plan.Node, action 
 			if err != nil {
 				return "", err
 			}
+			parts[i], _, err = functionColumnDefinitionsSQL(view, call, action.policy.identifier, parts[i])
+			if err != nil {
+				return "", err
+			}
 		}
 		text := "ROWS FROM (" + strings.Join(parts, ", ") + ")"
 		if n.Ordinality {

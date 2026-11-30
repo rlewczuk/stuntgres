@@ -18,22 +18,26 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	connectby, isConnectby := call.(plan.InstalledConnectbyExpr)
 	crosstab, isCrosstab := call.(plan.InstalledTablefuncCrosstabExpr)
 	xpathTable, isXPathTable := call.(plan.InstalledXML2XPathTableExpr)
+	dblink, isDblink := call.(plan.InstalledDblinkQueryExpr)
 	buffercache, isBuffercache := call.(plan.InstalledPgBuffercacheExpr)
 	// Formal-derived tuples already own their shape, despite prorettype RECORD.
 	isRoutine = isRoutine && routine.Procedure.Result == 2249 && !routine.Procedure.RoutineDefinition().DerivedResult()
-	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isBuffercache) && call.ResultUsage().Type.ID() == 2249
+	anonymous := (isRecord || isJSONB || isRoutine || isConnectby || isCrosstab || isXPathTable || isDblink || isBuffercache) && call.ResultUsage().Type.ID() == 2249
 	if len(definitions) == 0 {
 		if isRecord && anonymous ||
 			JSONBRecordUnresolved(call) ||
 			isRoutine ||
 			isConnectby && !connectby.Defined ||
-			(isCrosstab || isXPathTable || isBuffercache) && anonymous {
+			(isCrosstab || isXPathTable || isDblink || isBuffercache) && anonymous {
 			return nil, expr.ErrorAt("42601", `a column definition list is required for functions returning "record"`, raw.Pos)
 		}
 		return call, nil
 	}
 	if !anonymous {
 		return nil, expr.ErrorAt("42601", FunctionColumnDefinitionMessage(call), definitions[0].Name.Pos)
+	}
+	if isDblink {
+		return b.completeDblinkQueryDefinitions(dblink, definitions)
 	}
 	if isJSONB {
 		usage, err := b.BindJSONBRecordDefinition(definitions)
@@ -103,8 +107,53 @@ func (b *Binder) CompleteFunctionDefinitions(raw parser.FunctionExpr, call expr.
 	return record.Reconstruct(info, record.Args)
 }
 
-// Both record providers resolve members through the same captured input
-// authority. Duplicate-name ordering remains with each provider's member loop.
+func (b *Binder) completeDblinkQueryDefinitions(call plan.InstalledDblinkQueryExpr, definitions []parser.FunctionColumnDefinition) (expr.Expr, error) {
+	if len(definitions) > 1600 {
+		return nil, expr.ErrorAt("54011", "column definition lists can have at most 1600 entries", definitions[0].Name.Pos)
+	}
+	members := make([]sqltype.CompositeMember, len(definitions))
+	names := make(map[string]struct{}, len(definitions))
+	duplicate := ""
+	for i, definition := range definitions {
+		name := definition.Name.Text
+		if definition.Type.Setof {
+			return nil, expr.ErrorAt("42P16", `column "`+name+`" cannot be declared SETOF`, definition.Name.Pos)
+		}
+		u, err := b.resolveFunctionColumnUsage(definition, true)
+		if err != nil {
+			return nil, err
+		}
+		if _, exists := names[name]; exists && duplicate == "" {
+			duplicate = name
+		}
+		names[name] = struct{}{}
+		members[i] = sqltype.CompositeMember{Attribute: int32(i + 1), Name: name, Usage: u}
+	}
+	if duplicate != "" {
+		return nil, sqlstate.New("42701", `column name "`+duplicate+`" specified more than once`)
+	}
+	for i, member := range members {
+		t := member.Usage.Type
+		if sqltype.IsPseudo(t.ID()) && t.ID() != 2249 {
+			return nil, sqlstate.New("42P16", `column "`+member.Name+`" has pseudo-type `+t.DiagnosticName())
+		}
+		// Declared inputs are dependencies even if the surrounding query does
+		// not project the field and the invocation returns no rows.
+		b.Info(member.Usage, definitions[i].Name.Pos, expr.Properties{})
+	}
+	shape, err := sqltype.RecordShape(members)
+	if err != nil {
+		return nil, err
+	}
+	call.Usage = shape.Usage()
+	domain := sqltype.ContainsDomainConstraints(shape)
+	call.Property.DomainDependent = call.Property.DomainDependent || domain
+	call.Property.RuntimeDomainConversion = call.Property.RuntimeDomainConversion || domain
+	return call, nil
+}
+
+// Record providers resolve members through the same captured input authority.
+// Duplicate-name ordering remains with each provider's member loop.
 func (b *Binder) resolveFunctionColumnUsage(definition parser.FunctionColumnDefinition, unknownNull bool) (sqltype.Usage, error) {
 	u, err := b.Host.ResolveAnnotationType(definition.Type, unknownNull)
 	if err != nil {

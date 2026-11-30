@@ -179,7 +179,7 @@ There is no golden recorder and no PostgreSQL-only mode: `p.Step` validates
 expectations, it never learns them. Inspect unknown results through failure
 diagnostics or temporary logging, encode them, then remove the scaffolding.
 
-### Dblink connection verification
+### Dblink verification
 
 Shared connection scenarios use the explicit Driver binding and presence-aware
 request API with the one genuine host adapter. Physical quick-mode skips are
@@ -197,6 +197,8 @@ make check REFERENCE=1 RUN='^TestExternalSQLProviderAuthObservation$'
 make check RUN='^TestDblinkConnection.*$'
 make check REFERENCE=1 RUN='^TestDblinkConnection.*$'
 make check REFERENCE=1 RACE=1 RUN='^TestReferenceDblinkConnection(Lifecycle|Security|Controls|Cleanup)$'
+make check REFERENCE=1 RUN='^TestReferenceDblinkQuery'
+make check RUN='^TestReferenceDblinkQuery'
 ```
 
 No discovery filter belongs in `connectionCase`. Full logical diagnostics and
@@ -204,9 +206,8 @@ metadata use independent expectations, including superuser duplicate-before-pars
 versus restricted original-secret-before-duplicate admission. New URI/resolver,
 alias, notice and schema-position cases still need actual pinned-oracle evidence,
 never native-generated goldens.
-PG checks filter the seven scoped functions and six prior relationships; the
-native manifest alone is exactly13 members. Do not constrain PG's full extension
-to thirteen or claim its genuine query/cursor functions are absent.
+PostgreSQL catalog checks select the declarations in scope; only the native
+check asserts the size of the complete installed manifest.
 
 Connection security distinguishes constant-NULL STRICT elimination from a
 surviving call: literal NULL can return typed NULL without EXECUTE admission;
@@ -221,14 +222,15 @@ or weakening fixed diagnostic comparisons.
 
 Physical assertions use real PIDs/user/database, isolated remote state,
 retained public provider Execute failures and independent backend disappearance.
-PG-only query-family helpers observe the oracle's remote state; they do not add
-native query-family implementations. The shared adapter passively inspects only
-backend Authentication codes and keeps a mechanism enum, never protocol trace
-or password/SASL payloads. A role-scoped actual HBA trust fixture plus observed
-successful handshake distinguishes trust from real SCRAM; configured passwords
-and HBA text alone are not proof. Fragmentation units supplement, not replace,
-real authentication. Only externally variable connection-failure Detail is
-bounded as a comparison limit; parser Detail/full remaining diagnostics are exact.
+Query scenarios include a different endpoint database and endpoint permissions,
+so they cannot pass by reading local rows or echoing a provider request. The
+shared adapter passively inspects only backend Authentication codes and keeps
+a mechanism enum, never protocol trace or password/SASL payloads. A role-scoped
+actual HBA trust fixture plus an observed successful handshake distinguishes
+trust from real SCRAM; configured passwords and HBA text alone are not proof.
+Fragmentation units supplement, not replace, real authentication. Only
+externally variable connection-failure Detail is a comparison limit; parser
+Detail and the remaining logical diagnostics are exact.
 Native controls cover matching, missing, unbound and version-mismatched binding;
 canonical bound/unbound prerequisite omission, malformed and duplicate markers;
 persistent identities/data; actual close and cancellation-ignoring pending returns

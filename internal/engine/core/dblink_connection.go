@@ -124,29 +124,14 @@ func (s *StatementScope) dblinkConnection(
 		}
 		return sqltype.String(n.Usage.Type, "OK"), nil
 	}
-	actor, request, parsed, pending := call.actor, call.request, call.parsed, call.pending
-	defer pending.Finish()
-	if actor.Superuser {
-		parsed, err = remote.ParseConninfo(request.Conninfo)
-	}
-	if err == nil {
-		err = parsed.Validate()
-	}
-	if err != nil {
-		diagnostic := dblinkSQLError("08001", "could not establish connection")
-		diagnostic.Detail = err.Error()
-		return sqltype.Value{}, diagnostic
-	}
-	info, err := pending.Open()
-	if err != nil {
-		return sqltype.Value{}, dblinkOpenError(err)
-	}
-	if !actor.Superuser {
-		switch info.CredentialMechanism {
-		case "password", "md5", "scram-sha-256":
-		default:
-			return sqltype.Value{}, dblinkPasswordError(true)
+	pending := call.pending
+	defer func() {
+		if closeErr := pending.Finish(); err == nil {
+			err = closeErr
 		}
+	}()
+	if err := call.opening.open(pending); err != nil {
+		return sqltype.Value{}, err
 	}
 	e.Mu.Lock()
 	currentAuth, err := s.RoutineAuthorizationLocked()
@@ -178,9 +163,7 @@ type dblinkCall struct {
 	owner   *remote.Holder
 	name    string
 	named   bool
-	actor   authorization.RoleDescriptor
-	request catalog.ExternalSQLConnectRequest
-	parsed  remote.Conninfo
+	opening dblinkOpening
 	pending *remote.DblinkOpen
 }
 
@@ -216,20 +199,9 @@ func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.Insta
 	if err != nil {
 		return dblinkCall{}, err
 	}
-	provider, request, err := s.dblinkRequestLocked(auth, conninfo)
+	opening, err := s.dblinkOpeningLocked(auth, conninfo)
 	if err != nil {
 		return dblinkCall{}, err
-	}
-	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
-	if err != nil {
-		return dblinkCall{}, err
-	}
-	var parsed remote.Conninfo
-	if !actor.Superuser {
-		parsed, err = remote.ParseConninfo(request.Conninfo)
-		if err != nil || !parsed.PasswordPresent {
-			return dblinkCall{}, dblinkPasswordError(false)
-		}
 	}
 	if named {
 		if clipped := remote.DblinkName(name); clipped != name {
@@ -250,25 +222,75 @@ func (s *StatementScope) admitDblinkCallLocked(ctx context.Context, n plan.Insta
 	if err != nil {
 		return dblinkCall{}, err
 	}
-	pending, err := owner.BeginDblink(ctx, s.Op, provider, request, name, named)
+	pending, err := owner.BeginDblink(ctx, s.Op, opening.provider, opening.request, name, named)
 	if err != nil {
 		return dblinkCall{}, err
 	}
-	return dblinkCall{owner: owner, name: name, named: named, actor: actor, request: request, parsed: parsed, pending: pending}, nil
+	return dblinkCall{owner: owner, name: name, named: named, opening: opening, pending: pending}, nil
+}
+
+type dblinkOpening struct {
+	provider  *catalog.ExternalSQLProviderDefinition
+	request   catalog.ExternalSQLConnectRequest
+	parsed    remote.Conninfo
+	superuser bool
+}
+
+func (s *StatementScope) dblinkOpeningLocked(auth AuthorizationView, conninfo string) (dblinkOpening, error) {
+	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
+	if err != nil {
+		return dblinkOpening{}, err
+	}
+	provider, request, err := s.dblinkRequestLocked(auth, actor, conninfo)
+	if err != nil {
+		return dblinkOpening{}, err
+	}
+	opening := dblinkOpening{provider: provider, request: request, superuser: actor.Superuser}
+	if !opening.superuser {
+		opening.parsed, err = remote.ParseConninfo(request.Conninfo)
+		if err != nil || !opening.parsed.PasswordPresent {
+			return dblinkOpening{}, dblinkPasswordError(false)
+		}
+	}
+	return opening, nil
+}
+
+func (opening dblinkOpening) open(pending *remote.DblinkOpen) error {
+	parsed := opening.parsed
+	var err error
+	if opening.superuser {
+		parsed, err = remote.ParseConninfo(opening.request.Conninfo)
+	}
+	if err == nil {
+		err = parsed.Validate()
+	}
+	if err != nil {
+		diagnostic := dblinkSQLError("08001", "could not establish connection")
+		diagnostic.Detail = err.Error()
+		return diagnostic
+	}
+	info, err := pending.Open()
+	if err != nil {
+		return dblinkOpenError(err)
+	}
+	if !opening.superuser {
+		switch info.CredentialMechanism {
+		case "password", "md5", "scram-sha-256":
+		default:
+			return dblinkPasswordError(true)
+		}
+	}
+	return nil
 }
 
 // Resolution observes effective-body mapping before server USAGE. An alias
 // obtains authority only from its authentic captured handler binding; it never
 // falls back to the direct binding when that authority is absent.
-func (s *StatementScope) dblinkRequestLocked(auth AuthorizationView, conninfo string) (
+func (s *StatementScope) dblinkRequestLocked(auth AuthorizationView, actor authorization.RoleDescriptor, conninfo string) (
 	*catalog.ExternalSQLProviderDefinition,
 	catalog.ExternalSQLConnectRequest,
 	error,
 ) {
-	actor, err := auth.Roles.Descriptor(auth.State.CurrentUser)
-	if err != nil {
-		return nil, catalog.ExternalSQLConnectRequest{}, err
-	}
 	request := catalog.ExternalSQLConnectRequest{ConninfoPresent: true, Conninfo: conninfo, Role: actor.Name, RoleOID: uint32(auth.State.CurrentUser.ID())}
 	server, exists := auth.Catalog.Foreign(auth.Catalog.NameAddress(ids.NameKey{ClassID: ids.ForeignServerClassID, Name: remote.DblinkName(conninfo)}))
 	if !exists {

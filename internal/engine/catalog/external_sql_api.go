@@ -41,9 +41,14 @@ type ExternalSQLConnectRequest struct {
 }
 
 // Execute returns owned PostgreSQL output-format text, never borrowed transport
-// buffers or driver-decoded bytea. Cancel may run concurrently with Execute; nil
-// means cancellation was dispatched, not that a query was canceled. All other
-// operations serialize. A nonnil Open result transfers Close even with an error.
+// buffers or driver-decoded bytea. A terminal server SQL diagnostic
+// (*sqlstate.Error) may accompany a result prefix, including a final tuple
+// result interrupted after at least one row. Other errors do not transfer
+// usable results. An EmptyQueryResponse is a non-tuple result with no command
+// tag or affected rows.
+// Cancel may run concurrently with Execute; nil means cancellation was
+// dispatched, not that a query was canceled. All other operations serialize.
+// A nonnil Open result transfers Close even with an error.
 type ExternalSQLConnection interface {
 	Execute(context.Context, string) ([]ExternalSQLResult, error)
 	Cancel(context.Context) error
@@ -75,13 +80,16 @@ type ExternalSQLCell struct {
 
 // Tuple distinguishes a tuple result (even with zero columns/rows) from a
 // command. Cells are flat row-major; RowCount*len(Columns) must equal len(Cells).
+// DateStyle and IntervalStyle, if supplied, are observed ParameterStatus
+// values at the first actual row, not after consuming the result batch.
 type ExternalSQLResult struct {
-	Tuple        bool
-	Columns      []ExternalSQLColumn
-	Cells        []ExternalSQLCell
-	RowCount     int
-	CommandTag   string
-	RowsAffected int64
+	Tuple                    bool
+	Columns                  []ExternalSQLColumn
+	Cells                    []ExternalSQLCell
+	RowCount                 int
+	CommandTag               string
+	RowsAffected             int64
+	DateStyle, IntervalStyle string
 }
 
 type ExternalSQLConnectionInfo struct {

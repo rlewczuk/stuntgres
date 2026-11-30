@@ -34,6 +34,7 @@ var installedForms = map[reflect.Type]*installedForm{
 	reflect.TypeFor[plan.InstalledDblinkBuildSQLUpdateExpr]():   {invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},
 	reflect.TypeFor[plan.InstalledDblinkConnectionExpr]():       {invalidReference: "stuntgres: invalid stored dblink reference", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: true},
 	reflect.TypeFor[plan.InstalledDblinkGetPkeyExpr]():          {invalidReference: "", deparseNamespace: "stuntgres: missing dblink_get_pkey namespace", storedNamespace: "stuntgres: missing dblink_get_pkey namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledDblinkQueryExpr]():            {invalidReference: "", deparseNamespace: "stuntgres: missing dblink namespace", storedNamespace: "stuntgres: missing dblink namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledEarthExpr]():                  {invalidReference: "invalid stored earth reference", deparseNamespace: "missing earth function namespace", storedNamespace: "missing earth function namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledEarthPointExpr]():             {invalidReference: "stuntgres: invalid stored earth point reference", deparseNamespace: "stuntgres: missing earth point function namespace", storedNamespace: "stuntgres: missing stored earth point namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledLevenshteinExpr]():            {invalidReference: "stuntgres: invalid stored Levenshtein reference", deparseNamespace: "stuntgres: missing Levenshtein function namespace", storedNamespace: "stuntgres: missing stored Levenshtein namespace", customCall: false},
@@ -221,6 +222,17 @@ func (r *Deparser) installedSQL(
 			args = nil
 		}
 		return function(name, args, true)
+	case plan.InstalledDblinkQueryExpr:
+		if err := ValidateInstalledDblinkQuery(n, r.Catalog); err != nil {
+			return "", err
+		}
+		procedure, _ := r.Catalog.Procedure(n.Ref.Address)
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(form.deparseNamespace)
+		}
+		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
+		return function(name, n.Children(), true)
 	case plan.InstalledDblinkGetPkeyExpr:
 		if err := ValidateInstalledDblinkGetPkey(n, r.Catalog); err != nil {
 			return "", err
@@ -694,6 +706,18 @@ func (r *ScalarRenderer) installedSQL(
 		r.record(n.Ref)
 		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
 		return r.functionSQL(ctx, view, name, n.Args)
+	case plan.InstalledDblinkQueryExpr:
+		if err := ValidateInstalledDblinkQuery(n, view); err != nil {
+			return "", err
+		}
+		procedure, _ := view.Procedure(n.Ref.Address)
+		namespace, ok := view.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(form.storedNamespace)
+		}
+		r.record(n.Ref)
+		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
+		return r.functionSQL(ctx, view, name, n.Children())
 	case plan.InstalledDblinkGetPkeyExpr:
 		if err := ValidateInstalledDblinkGetPkey(n, view); err != nil {
 			return "", err

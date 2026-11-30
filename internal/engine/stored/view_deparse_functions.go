@@ -7,6 +7,7 @@ import (
 
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/regobj"
@@ -51,49 +52,11 @@ func (v *QueryRenderer) renderFunctionTableSQL(
 		if err != nil {
 			return viewRenderFrom{}, err
 		}
-		var shape *sqltype.Descriptor
-		switch record := root.Calls[i].(type) {
-		case plan.InstalledConnectbyExpr:
-			if record.Defined {
-				shape = record.ResultUsage().Type
-			}
-		case plan.InstalledTablefuncCrosstabExpr:
-			if record.Procedure.Result == 2249 {
-				shape = record.ResultUsage().Type
-			}
-		case plan.InstalledXML2XPathTableExpr:
-			shape = record.ResultUsage().Type
-		case plan.InstalledPgBuffercacheExpr:
-			shape = record.ResultUsage().Type
-		case functions.JSONRecord:
-			if record.Defined {
-				shape = record.ResultUsage().Type
-			}
-		case functions.JSONBRecord:
-			if record.Definitions {
-				shape = record.RecordUsage().Type.BaseType()
-			}
+		text, defined, err := functionColumnDefinitionsSQL(catalog, root.Calls[i], v.Presentation.identifier, text)
+		if err != nil {
+			return viewRenderFrom{}, err
 		}
-		if shape != nil {
-			members := make([]string, shape.CompositeLen())
-			for j := range members {
-				member := shape.CompositeMember(j)
-				declaration, err := regobj.TypeDeclaration(catalog, member.Usage)
-				if err != nil {
-					return viewRenderFrom{}, err
-				}
-				members[j] = v.Presentation.identifier(member.Name) + " " + declaration
-				if member.Usage.Collation.ID != 0 {
-					name := typedef.CollationSQLName(catalog, member.Usage.Collation.ID)
-					if name == "" {
-						return viewRenderFrom{}, fmt.Errorf("stuntgres: missing record member collation")
-					}
-					members[j] += " COLLATE " + name
-				}
-			}
-			text += " AS (" + strings.Join(members, ", ") + ")"
-			hasDefinitions = true
-		}
+		hasDefinitions = hasDefinitions || defined
 		texts[i] = text
 	}
 	text := texts[0]
@@ -128,4 +91,57 @@ func (v *QueryRenderer) renderFunctionTableSQL(
 	aliased := v.aliasFrom(from, ns, v.namespaceAlias(ns))
 	aliased.relation = text
 	return aliased, nil
+}
+
+func functionColumnDefinitionsSQL(view catalog.Read, call expr.Expr, identifier func(string) string, text string) (string, bool, error) {
+	var shape *sqltype.Descriptor
+	switch record := call.(type) {
+	case plan.InstalledConnectbyExpr:
+		if record.Defined {
+			shape = record.ResultUsage().Type
+		}
+	case plan.InstalledTablefuncCrosstabExpr:
+		if record.Procedure.Result == 2249 {
+			shape = record.ResultUsage().Type
+		}
+	case plan.InstalledXML2XPathTableExpr, plan.InstalledDblinkQueryExpr, plan.InstalledPgBuffercacheExpr:
+		shape = call.ResultUsage().Type
+	case functions.JSONRecord:
+		if record.Defined {
+			shape = record.ResultUsage().Type
+		}
+	case functions.JSONBRecord:
+		if record.Definitions {
+			shape = record.RecordUsage().Type.BaseType()
+		}
+	}
+	if shape == nil {
+		return text, false, nil
+	}
+	var out strings.Builder
+	out.WriteString(text)
+	out.WriteString(" AS (")
+	for i := range shape.CompositeLen() {
+		member := shape.CompositeMember(i)
+		declaration, err := regobj.TypeDeclaration(view, member.Usage)
+		if err != nil {
+			return "", false, err
+		}
+		if i != 0 {
+			out.WriteString(", ")
+		}
+		out.WriteString(identifier(member.Name))
+		out.WriteByte(' ')
+		out.WriteString(declaration)
+		if member.Usage.Collation.ID != 0 {
+			name := typedef.CollationSQLName(view, member.Usage.Collation.ID)
+			if name == "" {
+				return "", false, fmt.Errorf("stuntgres: missing record member collation")
+			}
+			out.WriteString(" COLLATE ")
+			out.WriteString(name)
+		}
+	}
+	out.WriteByte(')')
+	return out.String(), true, nil
 }

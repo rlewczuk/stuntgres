@@ -2978,8 +2978,17 @@ opaque root Driver DSNs never become conninfo. Requests are sensitive.
 column names/OIDs/typmods/text formats and flat row-major `ExternalSQLCell` values.
 NULL is independent of empty text; empty tuple results retain their descriptors.
 `RowCount * len(Columns)` must equal cell count, including zero-width tuples.
+`DateStyle` and `IntervalStyle` optionally convey the remote receiver's
+ParameterStatus values at the first row of each tuple result. Do not guess
+these values by examining the SQL or use a later status for an earlier result.
+A result with no tuple, command tag, or affected rows denotes a PostgreSQL
+EmptyQueryResponse, not a successful SQL command.
 The provider transfers owned results/diagnostics; subsequent commands and Close
 must not mutate them. Ordinary FDW import supplies native type coercion.
+Alongside a terminal remote `*Error`, Execute may return owned results already
+received, including rows from an interrupted final tuple. Dblink consumes that
+prefix in protocol order; ordinary managed FDW Execute still returns no results
+on error. Ordinary Go errors do not carry usable results.
 `Info` reports actual remote PID/user/database, registered provider version and
 truthful credential evidence (`unknown` is allowed, not inferred from a password).
 
@@ -3011,12 +3020,18 @@ is shared by `reference/tables` and `reference/dblink`. It is test-only.
 Production remains standard-library/module-only; libpq-compatible
 network/TLS/authentication mechanics remain the host's responsibility.
 
-#### Dblink connections
+#### Dblink
 
-The installed dblink 1.2 recipe preserves its original six member identities and
-appends the seven released declarations for `dblink_connect`, `dblink_connect_u`,
-`dblink_disconnect` and `dblink_get_connections`. SQL query/async/cursor families
-are not supplied by this connection-lifecycle API.
+Installed dblink functions share the same Driver binding and physical-session
+owner. A query without a connection argument uses the default handle. An
+explicit argument first selects a named handle; otherwise it opens a temporary
+connection from a foreign-server alias or conninfo. A temporary handle is
+never published and closes before the call returns, including on error.
+Canceling a persistent query requests cancellation on that transport and
+drains the original command before admitting another. A recoverable
+cancellation keeps the same endpoint session; failed transport does not
+silently reconnect or replay the query. A lost session keeps its handle until
+it is disconnected or replaced, and later queries on it fail.
 
 Before constructing any connector, register a genuine `ExternalSQLProvider` and
 call `Driver.BindDblinkExternalSQLProvider(name)` to select it for direct conninfo.
@@ -3039,6 +3054,12 @@ is excluded from the unordered named list (NULL when no names exist). Duplicate
 names do not open again; failed default replacement preserves the old transport;
 disconnect/replacement/physical teardown join actual close. Local transaction
 rollback does not undo remote handle acquisition or enlist raw remote transactions.
+
+Queries execute SQL on the authenticated endpoint. Their local declared record
+determines column names and text input types, independently of remote column
+names and OIDs. A remote SQL error supplies the SQLSTATE and message; the
+optional `false` flag reports it as a NOTICE instead. The flag does not
+suppress connection, caller admission or local row input failures.
 
 Normal restricted-role connect requires a nonempty password parsed from original
 conninfo before Open, then actual `password`, `md5` or `scram-sha-256` evidence

@@ -27,7 +27,12 @@ Dblink and postgres_fdw reuse this Holder, not parallel resource registries.
 Raw dblink links do not enlist in FDW transaction coordination. Reusable mapping
 keys retain actual database/provider/mapping identity, not names or caller OIDs.
 Core admits each caller, including reuse, and fences current metadata after
-unlocked transport. Pending Open publication checks the Holder generation.
+unlocked transport. Pending opens check the Holder generation. An operation-owned
+link remains pending through command and close without entering the published
+indices. Detached cleanup cancels it and joins its managed close before joining
+the invocation; an Open returning after detachment cannot execute.
+A lost persistent transport closes, but its handle keeps its index entry until
+disconnect, replacement or detachment, so no query falls through to another.
 
 Invalidation detaches reusable entries and marks active ones for retirement.
 Replacement selects the authoritative connection membership, including detached

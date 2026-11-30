@@ -351,7 +351,7 @@ func mapExpressionWithProcedure(
 		rebound = n
 	case plan.InstalledPgPrewarmExpr, plan.InstalledPgFreespaceExpr, plan.InstalledPgBuffercacheEvictionExpr,
 		plan.InstalledPgBuffercacheAggregateExpr, plan.InstalledPgvisibilityExpr, plan.InstalledPgsurgeryExpr,
-		plan.InstalledDblinkConnectionExpr, plan.InstalledDblinkBuildSQLDeleteExpr, plan.InstalledDblinkBuildSQLInsertExpr,
+		plan.InstalledDblinkQueryExpr, plan.InstalledDblinkConnectionExpr, plan.InstalledDblinkBuildSQLDeleteExpr, plan.InstalledDblinkBuildSQLInsertExpr,
 		plan.InstalledDblinkBuildSQLUpdateExpr, plan.InstalledPgstattupleExpr, plan.InstalledPgstattupleStatsExpr,
 		plan.InstalledPageinspectExpr, plan.InstalledAmcheckExpr, plan.InstalledSoundexExpr, plan.InstalledMetaphoneExpr,
 		plan.InstalledLevenshteinExpr, plan.InstalledAutoincExpr, plan.InstalledXML2Expr, plan.InstalledSSLInfoExpr,
@@ -781,6 +781,24 @@ func (w *retagWalker) installedWrapper(ch retagChildren, node expr.Expr) (expr.E
 		n.Procedure, w.info.RoutineReference = proc, proc
 		n.Info = w.info
 		if w.err = ValidateInstalledPgsurgery(n, w.view); w.err != nil {
+			return nil, false, w.err
+		}
+		rebound = n
+	case plan.InstalledDblinkQueryExpr:
+		for i, arg := range n.Children() {
+			n.Args[i] = ch.child(arg)
+		}
+		if w.err != nil {
+			return node, false, w.err
+		}
+		proc, ok := w.originalProcedure(n.Procedure)
+		if !ok || extension.DblinkProviderOf(proc) != extension.StockDblink {
+			return nil, false, fmt.Errorf("stuntgres: missing remapped dblink query function")
+		}
+		w.changed = w.changed || n.Procedure != proc
+		n.Procedure, w.info.RoutineReference = proc, proc
+		n.Info = w.info
+		if w.err = ValidateInstalledDblinkQuery(n, w.view); w.err != nil {
 			return nil, false, w.err
 		}
 		rebound = n

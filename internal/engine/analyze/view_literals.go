@@ -993,6 +993,19 @@ func (w *viewLiteralWalker) installedWrapper(ch viewLiteralChildren, r parser.Fu
 		}
 		return true, ch.children(r.Args, n.Args)
 	}
+	if n, ok := w.bound.(plan.InstalledDblinkQueryExpr); ok {
+		view := w.b.BindingCatalog()
+		if err := extension.ValidateDblinkIdentity(view, n.Procedure, n.Ref); err != nil {
+			return true, err
+		}
+		if err := extension.ValidateDblinkQueryCall(view, n.Procedure, n.DblinkQuery); err != nil {
+			return true, err
+		}
+		if err := w.b.Capture.CaptureRoutineReference(w.path, n.Ref); err != nil {
+			return true, err
+		}
+		return true, ch.children(r.Args, n.Children())
+	}
 	if n, ok := w.bound.(plan.InstalledDblinkConnectionExpr); ok {
 		if err := extension.ValidateDblinkIdentity(w.b.BindingCatalog(), n.Procedure, n.Ref); err != nil {
 			return true, err

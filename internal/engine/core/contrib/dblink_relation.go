@@ -47,6 +47,19 @@ func ValidateDblinkConnection[A Authority](auth A, n plan.InstalledDblinkConnect
 	return extension.ValidateDblinkConnectionCall(auth.Access().Catalog, current, call)
 }
 
+// ValidateDblinkQuery checks the same installed caller authority as the
+// connection bodies, but the record descriptor belongs to this query source.
+func ValidateDblinkQuery[A Authority](auth A, n plan.InstalledDblinkQueryExpr) error {
+	if err := dblinkRoutineAuthority(auth, n.Procedure, n.Ref); err != nil {
+		return err
+	}
+	view := auth.Access().Catalog
+	current, _ := view.Procedure(n.Ref.Address)
+	call := n.DblinkQuery
+	call.RoutineReference = current
+	return extension.ValidateDblinkQueryCall(view, current, call)
+}
+
 func dblinkRelation[A Authority](h Host[A], procedure *catalog.Procedure, routine ids.ObjectRef, text string) (*catalog.Relation, string, bool, func(), error) {
 	if err := h.Active(); err != nil {
 		return nil, "", false, nil, err

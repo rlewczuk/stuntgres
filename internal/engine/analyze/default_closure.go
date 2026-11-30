@@ -525,6 +525,9 @@ func closedPgstattupleExpression(node expr.Expr, view catalog.Read, rowOwner boo
 		if err != nil || operation != n.Operation {
 			return false
 		}
+	case plan.InstalledDblinkQueryExpr:
+		// A query is a side-effecting set source, never a scalar default or check.
+		return false
 	case plan.InstalledDblinkConnectionExpr:
 		if n.Procedure == nil || n.CallRoutineReference() != n.Procedure {
 			return false

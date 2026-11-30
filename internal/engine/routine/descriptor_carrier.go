@@ -69,7 +69,7 @@ func currentRoutineDeclaration(view catalog.Read, captured *catalog.Procedure) (
 		// These authentic native bodies follow current routine environments,
 		// not captured execution attributes. Keep every sealed recipe field
 		// exact and validate the current installation before that exception.
-		if !extension.StockDblink.SupportsConnectionRoutine(current) || !extension.StockDblink.SupportsConnectionRoutine(captured) {
+		if !extension.StockDblink.SupportsRoutineEnvironment(current) || !extension.StockDblink.SupportsRoutineEnvironment(captured) {
 			return nil, fmt.Errorf("stuntgres: stale routine declaration carrier")
 		}
 		if err := extension.StockDblink.ValidateProcedure(view, current); err != nil {

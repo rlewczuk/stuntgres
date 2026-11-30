@@ -35,6 +35,7 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 	crosstab := family == functions.TablefuncExtension && signature == ""
 	buffercache := family == functions.PgBuffercacheExtension && signature == ""
 	interval := family == functions.SegExtension && signature == ""
+	query := family == functions.DblinkExtension && text == "dblink"
 	if interval {
 		if _, selected := sqltype.SegIntervalKind(text); !selected {
 			return nil, nil
@@ -51,6 +52,7 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 	}
 	if selected := b.Clause.selectedProcedure; selected != nil && selected.Implementation != nil {
 		if !(string(selected.Signature) == signature ||
+			query && selected.Implementation == extension.StockDblink ||
 			buffercache && extension.PgBuffercacheProviderOf(selected) == extension.StockPgBuffercache ||
 			crosstab && extension.TablefuncProviderOf(selected) == extension.StockTablefunc ||
 			pgstats && extension.PgstattupleProviderOf(selected) == extension.StockPgstattuple ||
@@ -68,6 +70,10 @@ func (b *Binder) InstalledRoutine(name parser.ObjectName, family functions.Exten
 			return nil, nil
 		}
 		proc = selected
+	}
+	if query && proc == nil {
+		// The two-argument forms cannot be selected from arity alone.
+		return nil, nil
 	}
 	if earth && proc == nil {
 		for i := range path.Count() {
@@ -169,6 +175,10 @@ type installedExtensionRoutine struct {
 }
 
 func (r installedExtensionRoutine) TablefuncCrosstabSignature() string {
+	return string(r.procedure.Signature)
+}
+
+func (r installedExtensionRoutine) DblinkQuerySignature() string {
 	return string(r.procedure.Signature)
 }
 
@@ -340,6 +350,25 @@ func (r installedExtensionRoutine) Attach(call expr.Expr) (expr.Expr, error) {
 	ref := b.Host.CatalogOwner().Domain.Ref(r.catalog.Epoch(), p.Address())
 	appended := catalog.ExpressionDependency{Ref: ref, Revision: p.Revision(), Purpose: b.dependencyPurpose}
 	switch c := call.(type) {
+	case functions.DblinkQuery:
+		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
+			return nil, err
+		}
+		c.RoutineReference = p
+		if err := extension.ValidateDblinkQueryCall(r.catalog, p, c); err != nil {
+			return nil, err
+		}
+		if b.Params.ExecuteParameters {
+			return nil, expr.ErrorAt("0A000", "set-returning functions are not allowed in EXECUTE parameters", c.Pos)
+		}
+		if b.Consumer.PolicyConsumer && b.Query.Frame == 0 {
+			return nil, sqlstate.New("0A000", "set-returning functions are not allowed in policy expressions")
+		}
+		if err := b.AdmitSetReturning(c.Pos); err != nil {
+			return nil, err
+		}
+		b.dependency(ref, p.Revision())
+		return plan.InstalledDblinkQueryExpr{DblinkQuery: c, Procedure: p, Ref: ref}, nil
 	case functions.DblinkConnection:
 		if err := extension.ValidateDblinkIdentity(r.catalog, p, ref); err != nil {
 			return nil, err

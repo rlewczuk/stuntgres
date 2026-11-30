@@ -135,7 +135,7 @@ func (s *dumpScript) placeInstallation(
 				} else {
 					replay.parallel, replay.cost, replay.rows = procedure.Parallel, procedure.Cost, procedure.Rows
 				}
-				if extension.StockInsertUsername.SupportsDMLTrigger(procedure) || extension.StockDblink.SupportsConnectionRoutine(procedure) {
+				if extension.StockInsertUsername.SupportsDMLTrigger(procedure) || extension.StockDblink.SupportsRoutineEnvironment(procedure) {
 					replay.securityDefiner, replay.configuration = procedure.SecurityDefiner, procedure.Configuration
 					replay.securityChanged = procedure.SecurityDefiner != d.(*catalog.Procedure).SecurityDefiner
 				}

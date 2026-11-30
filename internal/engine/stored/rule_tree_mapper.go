@@ -381,6 +381,35 @@ func NewRuleTreeMapper(view catalog.Read, frame func(uint32) uint32, offset int,
 					changed = true
 				}
 			}
+			if mapping.Recipe != nil {
+				// Generic query rewrites only substitute source arguments, so
+				// attach the stored rule recipe to the actual source call here.
+				var calls []expr.Expr
+				for i, call := range node.Calls {
+					next, different, err := mapper.Expression(call)
+					if err != nil {
+						return nil, err
+					}
+					if different {
+						if calls == nil {
+							calls = slices.Clone(node.Calls)
+						}
+						calls[i] = next
+					}
+				}
+				if calls != nil {
+					copy.Calls = calls
+					changed = true
+				}
+				if changed {
+					if nodes == nil {
+						nodes = make(map[plan.Node]plan.Node)
+					}
+					nodes[original] = &copy
+					return &copy, nil
+				}
+				return original, nil
+			}
 			if changed {
 				mapped = &copy
 			}

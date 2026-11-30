@@ -70,3 +70,12 @@ func (r contribRuntime) DblinkConnection(
 ) (sqltype.Value, error) {
 	return r.Host.scope().dblinkConnection(n, values, caller)
 }
+
+func (r contribRuntime) DblinkQuery(
+	n plan.InstalledDblinkQueryExpr,
+	values [3]sqltype.Value,
+	caller authorization.PrincipalRef,
+	input sqltype.InputEnvironment,
+) ([]sqltype.Value, error) {
+	return r.Host.scope().dblinkQuery(n, values, caller, input)
+}

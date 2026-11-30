@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/sqlstate"
 )
 
 type connection struct {
@@ -16,9 +18,13 @@ type connection struct {
 	raw             catalog.ExternalSQLConnection
 	info            catalog.ExternalSQLConnectionInfo
 	postgres        *postgresEntry // Immutable link; Holder.mu protects entry state.
+	dblink          dblinkConnectionKind
+	dblinkName      string // Canonical key for a named link; immutable after Open.
 	command         sync.Mutex
 	mu              sync.Mutex
 	active, closing bool
+	lost            bool // A dblink transport failed; its handle stays published until disconnect. Protected by mu.
+	abortDispatched bool // Only the active command; protected by mu.
 	activeCancel    context.CancelFunc
 	cancels         sync.WaitGroup
 	closeOnce       sync.Once
@@ -37,7 +43,7 @@ func (c *connection) check(ctx context.Context) error {
 	return nil
 }
 
-func (c *connection) begin(ctx context.Context) (context.Context, error) {
+func (c *connection) begin(ctx context.Context, keepWire bool) (context.Context, error) {
 	if err := c.check(ctx); err != nil {
 		return nil, err
 	}
@@ -46,8 +52,13 @@ func (c *connection) begin(ctx context.Context) (context.Context, error) {
 	if c.closing {
 		return nil, errors.New("stuntgres: external SQL connection is closed")
 	}
+	if keepWire {
+		// A caller interrupt sends Cancel out of band. Let Execute read
+		// the terminal response unless recovery fails or the owner closes.
+		ctx = context.WithoutCancel(ctx)
+	}
 	managed, cancel := context.WithCancel(ctx)
-	c.active, c.activeCancel = true, cancel
+	c.active, c.activeCancel, c.abortDispatched = true, cancel, false
 	return managed, nil
 }
 func (c *connection) end() {
@@ -59,31 +70,186 @@ func (c *connection) end() {
 }
 
 func (c *connection) Execute(ctx context.Context, sql string) ([]catalog.ExternalSQLResult, error) {
+	results, _, err := c.execute(ctx, sql, nil)
+	return results, err
+}
+
+// admit is the dblink-only authority fence after waiting for the wire. Other
+// consumers preserve the usual nil-results-on-error contract.
+func (c *connection) execute(ctx context.Context, sql string, admit func() error) ([]catalog.ExternalSQLResult, *sqlstate.Error, error) {
 	c.command.Lock()
-	defer c.command.Unlock()
-	ctx, err := c.begin(ctx)
+	retire := false
+	defer func() {
+		c.command.Unlock()
+		if retire {
+			_ = c.closeWire(context.Background())
+		}
+	}()
+	persistent := admit != nil && (c.dblink == dblinkDefault || c.dblink == dblinkNamed)
+	wire, err := c.begin(ctx, persistent)
 	if err != nil {
-		return nil, err
+		if admit != nil {
+			c.mu.Lock()
+			lost := c.lost
+			c.mu.Unlock()
+			if lost && c.check(ctx) == nil {
+				err = sqlstate.New("XX000", "could not send query: no connection to the server")
+			}
+		}
+		return nil, nil, err
 	}
 	defer c.end()
-	results, err := c.raw.Execute(ctx, sql)
-	if err != nil {
-		return nil, exec.ForeignCallbackError(err)
+	if admit != nil {
+		if err := admit(); err != nil {
+			return nil, nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		if err := wire.Err(); err != nil {
+			return nil, nil, err
+		}
 	}
-	if err := c.check(ctx); err != nil {
-		return nil, err
+	var results []catalog.ExternalSQLResult
+	if admit != nil {
+		results, err = c.executeDblink(ctx, wire, sql, persistent)
+	} else {
+		results, err = c.raw.Execute(wire, sql)
+	}
+	var terminal *sqlstate.Error
+	err = exec.ForeignCallbackError(err)
+	if admit != nil && err != nil {
+		var establishment *catalog.ExternalSQLConnectError
+		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) &&
+			!errors.As(err, &establishment) {
+			errors.As(err, &terminal)
+		}
+	}
+	if persistent && (wire.Err() != nil || err != nil && (terminal == nil || EndsRemoteSession(terminal))) {
+		// Fence queued commands before surrendering command ownership. The
+		// wire closes unlocked; the dead handle keeps its name or default
+		// slot, so a later query cannot reach another connection instead.
+		c.mu.Lock()
+		retire = !c.closing
+		c.lost = c.lost || retire
+		c.closing = true
+		c.mu.Unlock()
+	}
+	if admit != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+	}
+	if err != nil && terminal == nil {
+		return nil, nil, err
+	}
+	if err := c.check(wire); err != nil {
+		return nil, nil, err
 	}
 	for _, result := range results {
 		if err := ValidateResult(result); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return results, nil
+	return results, terminal, nil
+}
+
+// EndsRemoteSession reports a diagnostic after which the server disconnects.
+func EndsRemoteSession(terminal *sqlstate.Error) bool {
+	severity := terminal.SeverityUnlocalized
+	if severity == "" {
+		severity = terminal.Severity
+	}
+	return severity == "FATAL" || severity == "PANIC"
+}
+
+const dblinkCancelGrace = time.Second
+
+func (c *connection) executeDblink(ctx, wire context.Context, sql string, persistent bool) ([]catalog.ExternalSQLResult, error) {
+	var drained chan struct{}
+	if persistent {
+		drained = make(chan struct{})
+	}
+	done := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(done)
+		c.cancelDblink(ctx, drained)
+	})
+	results, err := c.raw.Execute(wire, sql)
+	if drained != nil {
+		close(drained)
+	}
+	if !stop() {
+		<-done
+	}
+	return results, err
+}
+
+func (c *connection) cancelDblink(ctx context.Context, drained <-chan struct{}) {
+	c.mu.Lock()
+	claimed := c.claimAbortLocked()
+	hardAbort := c.activeCancel
+	c.mu.Unlock()
+	if !claimed {
+		return
+	}
+	request, stop := context.WithTimeout(context.WithoutCancel(ctx), dblinkCancelGrace)
+	defer stop()
+	if drained == nil {
+		_ = c.raw.Cancel(request)
+		return
+	}
+
+	// Bound both dispatch and drain. Session end first cancels operations
+	// and waits for their leases, so it must not wait for the grace period.
+	ending := c.holder.session.EndRequested()
+	deadline := request.Done()
+	dispatched := make(chan error, 1)
+	go func() { dispatched <- c.raw.Cancel(request) }()
+	abort := func() {
+		// A drained wire is reusable, whatever the request's own outcome.
+		select {
+		case <-drained:
+		default:
+			if drained != nil {
+				hardAbort()
+			}
+		}
+		drained = nil
+	}
+	for drained != nil || dispatched != nil {
+		select {
+		case <-drained:
+			drained = nil
+		case err := <-dispatched:
+			dispatched = nil
+			if err != nil {
+				abort()
+			}
+		case <-ending:
+			abort()
+			ending = nil
+		case <-deadline:
+			abort()
+			ending, deadline = nil, nil
+		}
+	}
+}
+
+func (c *connection) claimAbortLocked() bool {
+	if !c.active || c.abortDispatched {
+		return false
+	}
+	c.abortDispatched = true
+	return true
 }
 
 func ValidateResult(r catalog.ExternalSQLResult) error {
 	if r.RowCount < 0 || r.RowsAffected < 0 || !r.Tuple && (len(r.Columns) != 0 || len(r.Cells) != 0 || r.RowCount != 0) {
 		return errors.New("stuntgres: malformed external SQL result")
+	}
+	if r.RowCount == 0 && (r.DateStyle != "" || r.IntervalStyle != "") {
+		return errors.New("stuntgres: external SQL result settings require a row")
 	}
 	width := len(r.Columns)
 	if width == 0 {
@@ -124,7 +290,7 @@ func (c *connection) Cancel(ctx context.Context) error {
 func (c *connection) DrainNotifications(ctx context.Context) ([]catalog.ExternalSQLNotification, error) {
 	c.command.Lock()
 	defer c.command.Unlock()
-	ctx, err := c.begin(ctx)
+	ctx, err := c.begin(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -169,25 +335,40 @@ func (c *connection) Close(ctx context.Context) error {
 		(active.ExternalSQLSessionToken() != c.holder.session.Token() || active.ExternalSQLProviderToken() != c.provider) {
 		return errors.New("stuntgres: foreign external SQL connection context")
 	}
+	err := c.closeWire(ctx)
+	c.holder.removeConnection(c)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lost {
+		// Its query already reported the loss; disconnecting still succeeds.
+		return nil
+	}
+	return err
+}
+
+func (c *connection) closeWire(ctx context.Context) error {
 	c.closeOnce.Do(func() {
 		c.mu.Lock()
 		c.closing = true
-		active := c.active
+		abort := c.claimAbortLocked()
 		cancel := c.activeCancel
 		c.mu.Unlock()
 		if cancel != nil {
 			cancel()
 		}
-		if active {
-			_ = c.raw.Cancel(context.WithoutCancel(ctx))
+		if abort {
+			request := context.WithoutCancel(ctx)
+			if c.dblink != dblinkNone {
+				var stop context.CancelFunc
+				request, stop = context.WithTimeout(request, dblinkCancelGrace)
+				defer stop()
+			}
+			_ = c.raw.Cancel(request)
 		}
 		c.command.Lock()
 		defer c.command.Unlock()
 		c.cancels.Wait()
 		c.closeError = exec.ForeignCallbackError(c.raw.Close(context.WithoutCancel(ctx)))
-		c.holder.mu.Lock()
-		delete(c.holder.connections, c)
-		c.holder.mu.Unlock()
 	})
 	return c.closeError
 }

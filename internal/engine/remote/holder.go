@@ -29,6 +29,24 @@ type Holder struct {
 
 func NewHolder(s *session.Session) *Holder { return &Holder{session: s} }
 
+// Keep discoverability until joined close, so concurrent detachment can still
+// join the handle. An old close must never remove a published replacement.
+func (o *Holder) removeConnection(c *connection) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.connections, c)
+	switch c.dblink {
+	case dblinkDefault:
+		if o.dblinkDefault == c {
+			o.dblinkDefault = nil
+		}
+	case dblinkNamed:
+		if o.dblinkNamed[c.dblinkName] == c {
+			delete(o.dblinkNamed, c.dblinkName)
+		}
+	}
+}
+
 type capability struct {
 	holder   *Holder
 	op       *session.Operation
@@ -160,15 +178,13 @@ func (o *Holder) EndSession(token ids.SessionToken, _ session.EndReason) error {
 	o.mu.Unlock()
 	var failures []error
 	detached := o.DetachDblink()
+	detached.Cancel()
 	postgres := o.InvalidatePostgres(catalog.Read{}, true)
 	postgres.Cancel()
 	if err := postgres.Close(); err != nil {
 		failures = append(failures, err)
 	}
-	detached.Cancel()
-	for _, pending := range detached.pending {
-		<-pending.done
-	}
+	failures = append(failures, detached.joinPending()...)
 	for _, c := range connections {
 		if err := c.Close(context.Background()); err != nil {
 			failures = append(failures, err)

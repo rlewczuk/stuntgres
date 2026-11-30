@@ -39,7 +39,7 @@ func TestDblinkConnectionOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	finishPending := sync.OnceFunc(pending.Finish)
+	finishPending := sync.OnceFunc(func() { _ = pending.Finish() })
 	defer finishPending()
 	if len(owner.DblinkNames()) != 0 {
 		t.Fatal("pending reservation was listed")
@@ -60,13 +60,13 @@ func TestDblinkConnectionOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	finishUnnamed := sync.OnceFunc(unnamed.Finish)
+	finishUnnamed := sync.OnceFunc(func() { _ = unnamed.Finish() })
 	defer finishUnnamed()
 	emptyNamed, err := owner.BeginDblink(op.Context(), op, provider, request, "", true)
 	if err != nil {
 		t.Fatal("empty named conflated with default", err)
 	}
-	finishEmpty := sync.OnceFunc(emptyNamed.Finish)
+	finishEmpty := sync.OnceFunc(func() { _ = emptyNamed.Finish() })
 	defer finishEmpty()
 	if len(owner.DblinkNames()) != 0 {
 		t.Fatal("pending default/empty name was listed")

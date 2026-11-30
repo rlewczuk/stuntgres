@@ -82,10 +82,10 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 	if p.GinSupport != 0 {
 		return invalid()
 	}
-	if p.SecurityDefiner && !StockInsertUsername.SupportsDMLTrigger(p) && !StockDblink.SupportsConnectionRoutine(p) ||
+	if p.SecurityDefiner && !StockInsertUsername.SupportsDMLTrigger(p) && !StockDblink.SupportsRoutineEnvironment(p) ||
 		p.Configuration != nil &&
 			!StockInsertUsername.SupportsDMLTrigger(p) &&
-			!StockDblink.SupportsConnectionRoutine(p) &&
+			!StockDblink.SupportsRoutineEnvironment(p) &&
 			!StockXML2.SupportsRoutineConfiguration(p) {
 		return invalid()
 	}

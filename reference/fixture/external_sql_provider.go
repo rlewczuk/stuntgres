@@ -113,9 +113,8 @@ func (p *ExternalSQLProvider) Open(ctx context.Context, request stuntgres.Extern
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, err
 		}
-		var response *pgconn.PgError
-		if errors.As(err, &response) {
-			return nil, externalSQLRemoteError(err)
+		if diagnostic := externalSQLDiagnostic(err); diagnostic != nil {
+			return nil, diagnostic
 		}
 		return nil, &stuntgres.ExternalSQLConnectError{Err: err}
 	}
@@ -165,6 +164,10 @@ func (w *ExternalSQLWire) Execute(ctx context.Context, q string) ([]stuntgres.Ex
 			result.Columns[i] = stuntgres.ExternalSQLColumn{Name: field.Name, TypeOID: field.DataTypeOID, TypeModifier: field.TypeModifier, Format: field.Format}
 		}
 		for rows.NextRow() {
+			if result.RowCount == 0 {
+				result.DateStyle = w.conn.ParameterStatus("DateStyle")
+				result.IntervalStyle = w.conn.ParameterStatus("IntervalStyle")
+			}
 			for _, cell := range rows.Values() {
 				result.Cells = append(result.Cells, stuntgres.ExternalSQLCell{Text: string(cell), Null: cell == nil})
 			}
@@ -173,18 +176,26 @@ func (w *ExternalSQLWire) Execute(ctx context.Context, q string) ([]stuntgres.Ex
 		tag, err := rows.Close()
 		if err != nil {
 			_ = reader.Close()
-			return nil, externalSQLRemoteError(err)
+			if diagnostic := externalSQLDiagnostic(err); diagnostic != nil {
+				// A RowDescription by itself is not a single-row result.
+				if result.RowCount > 0 {
+					out = append(out, result)
+				}
+				return out, diagnostic
+			}
+			return nil, err
 		}
 		result.CommandTag, result.RowsAffected = tag.String(), tag.RowsAffected()
-		fetch := strings.HasPrefix(result.CommandTag, "FETCH ")
-		if fetch {
+		if strings.HasPrefix(result.CommandTag, "FETCH ") {
 			w.fetches.Add(1)
 		}
-		result.Tuple = result.Tuple || tag.Select() || fetch
 		out = append(out, result)
 	}
 	if err := reader.Close(); err != nil {
-		return nil, externalSQLRemoteError(err)
+		if diagnostic := externalSQLDiagnostic(err); diagnostic != nil {
+			return out, diagnostic
+		}
+		return nil, err
 	}
 	if w.mutateResult != nil {
 		w.mutateResult(out)
@@ -212,10 +223,10 @@ func (w *ExternalSQLWire) DrainNotifications(ctx context.Context) ([]stuntgres.E
 	return out, nil
 }
 
-func externalSQLRemoteError(err error) error {
+func externalSQLDiagnostic(err error) *stuntgres.Error {
 	var p *pgconn.PgError
 	if !errors.As(err, &p) {
-		return err
+		return nil
 	}
 	position := func(n int32) string {
 		if n == 0 {

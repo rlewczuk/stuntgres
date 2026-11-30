@@ -26,6 +26,15 @@ func DblinkName(name string) string {
 	return name[:n]
 }
 
+type dblinkConnectionKind uint8
+
+const (
+	dblinkNone dblinkConnectionKind = iota
+	dblinkOperation
+	dblinkDefault
+	dblinkNamed
+)
+
 // DblinkOpen is registered before transport entry, while the core gateway holds
 // Engine.Mu. Only the admitted installed gateway receives it. Its completion
 // includes late-return cleanup and publication; replacement joins it unlocked.
@@ -39,8 +48,10 @@ type DblinkOpen struct {
 	done             chan struct{}
 	generation       uint64
 	name             string
-	named, published bool
-	connection       *connection
+	named, transient bool
+	published        bool
+	connection       *connection // Opening goroutine writes under holder.mu; detach reads under it.
+	finishError      error       // Read by cleanup only after done.
 }
 
 func (o *Holder) BeginDblink(
@@ -50,6 +61,28 @@ func (o *Holder) BeginDblink(
 	request catalog.ExternalSQLConnectRequest,
 	name string,
 	named bool,
+) (*DblinkOpen, error) {
+	return o.beginDblink(ctx, op, provider, request, name, named, false)
+}
+
+// BeginDblinkQuery registers an operation-owned transport, never a connection
+// name reservation or a candidate for the published default.
+func (o *Holder) BeginDblinkQuery(
+	ctx context.Context,
+	op *session.Operation,
+	provider *catalog.ExternalSQLProviderDefinition,
+	request catalog.ExternalSQLConnectRequest,
+) (*DblinkOpen, error) {
+	return o.beginDblink(ctx, op, provider, request, "", false, true)
+}
+
+func (o *Holder) beginDblink(
+	ctx context.Context,
+	op *session.Operation,
+	provider *catalog.ExternalSQLProviderDefinition,
+	request catalog.ExternalSQLConnectRequest,
+	name string,
+	named, transient bool,
 ) (*DblinkOpen, error) {
 	if err := session.ValidateOperation(o.session.Token().Domain(), op); err != nil {
 		return nil, err
@@ -91,6 +124,7 @@ func (o *Holder) BeginDblink(
 		generation: o.dblinkGeneration,
 		name:       name,
 		named:      named,
+		transient:  transient,
 	}
 	if o.dblinkPending == nil {
 		o.dblinkPending = make(map[*DblinkOpen]struct{})
@@ -113,15 +147,31 @@ func (p *DblinkOpen) Open() (catalog.ExternalSQLConnectionInfo, error) {
 		}
 		return catalog.ExternalSQLConnectionInfo{}, errors.New("stuntgres: external SQL provider returned nil connection")
 	}
-	c := &connection{holder: p.holder, provider: p.provider, raw: raw}
+	kind := dblinkDefault
+	switch {
+	case p.transient:
+		kind = dblinkOperation
+	case p.named:
+		kind = dblinkNamed
+	}
+	c := &connection{holder: p.holder, provider: p.provider, raw: raw, dblink: kind, dblinkName: p.name}
+	if err == nil {
+		c.info = raw.Info()
+		c.info.ProviderVersion = p.provider.Version
+	}
+	o := p.holder
+	o.mu.Lock()
 	p.connection = c
+	current := !o.closed && o.dblinkGeneration == p.generation
+	o.mu.Unlock()
 	if err != nil {
 		return catalog.ExternalSQLConnectionInfo{}, err
 	}
-	c.info = raw.Info()
-	c.info.ProviderVersion = p.provider.Version
 	if err := p.ctx.Err(); err != nil {
 		return catalog.ExternalSQLConnectionInfo{}, err
+	}
+	if !current {
+		return catalog.ExternalSQLConnectionInfo{}, ids.ErrCatalogReplaced
 	}
 	return c.info, nil
 }
@@ -143,7 +193,7 @@ func (p *DblinkOpen) Publish() (catalog.ExternalSQLConnection, error) {
 	if o.closed || o.dblinkGeneration != p.generation {
 		return nil, ids.ErrCatalogReplaced
 	}
-	if p.connection == nil || p.published {
+	if p.connection == nil || p.published || p.transient {
 		return nil, errors.New("stuntgres: invalid dblink publication")
 	}
 	if o.connections == nil {
@@ -168,17 +218,62 @@ func (p *DblinkOpen) Publish() (catalog.ExternalSQLConnection, error) {
 
 // Finish belongs to the opening goroutine. Detached generations cannot publish;
 // even a transport ignoring child cancellation closes before done is signaled.
-func (p *DblinkOpen) Finish() {
+func (p *DblinkOpen) Finish() error {
 	p.request = catalog.ExternalSQLConnectRequest{}
 	if !p.published && p.connection != nil {
-		_ = p.connection.Close(context.Background())
+		p.finishError = p.connection.Close(context.Background())
 	}
 	p.cancel()
 	p.holder.mu.Lock()
 	delete(p.holder.dblinkPending, p)
 	close(p.done)
 	p.holder.mu.Unlock()
+	return p.finishError
 }
+
+// DblinkQueryLink borrows a managed connection in one generation. It cannot
+// open or publish a connection. A broken persistent link closes its transport
+// but stays published until it is disconnected or replaced.
+type DblinkQueryLink struct {
+	connection *connection
+	generation uint64
+}
+
+func (p *DblinkOpen) QueryLink() (context.Context, DblinkQueryLink) {
+	return p.ctx, DblinkQueryLink{p.connection, p.generation}
+}
+
+func (o *Holder) LookupDblink(name string, named bool) (DblinkQueryLink, bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	c := o.dblinkConnectionLocked(name, named)
+	return DblinkQueryLink{c, o.dblinkGeneration}, c != nil && !o.closed
+}
+
+func (o *Holder) dblinkConnectionLocked(name string, named bool) *connection {
+	if named {
+		return o.dblinkNamed[DblinkName(name)]
+	}
+	return o.dblinkDefault
+}
+
+func (l DblinkQueryLink) Execute(ctx context.Context, sql string, admit func() error) ([]catalog.ExternalSQLResult, *sqlstate.Error, error) {
+	c := l.connection
+	return c.execute(ctx, sql, func() error {
+		if err := admit(); err != nil {
+			return err
+		}
+		o := c.holder
+		o.mu.Lock()
+		current := !o.closed && o.dblinkGeneration == l.generation
+		o.mu.Unlock()
+		if !current {
+			return ids.ErrCatalogReplaced
+		}
+		return nil
+	})
+}
+
 func (o *Holder) DblinkNames() []string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -190,12 +285,7 @@ func (o *Holder) DblinkNames() []string {
 }
 func (o *Holder) DisconnectDblink(ctx context.Context, name string, named bool) error {
 	o.mu.Lock()
-	var c *connection
-	if named {
-		c = o.dblinkNamed[DblinkName(name)]
-	} else {
-		c = o.dblinkDefault
-	}
+	c := o.dblinkConnectionLocked(name, named)
 	o.mu.Unlock()
 	if c == nil {
 		message := "connection not available"
@@ -204,24 +294,14 @@ func (o *Holder) DisconnectDblink(ctx context.Context, name string, named bool) 
 		}
 		return sqlstate.New("08003", message)
 	}
-	err := c.Close(ctx)
-	o.mu.Lock()
-	if named {
-		key := DblinkName(name)
-		if o.dblinkNamed[key] == c {
-			delete(o.dblinkNamed, key)
-		}
-	} else if o.dblinkDefault == c {
-		o.dblinkDefault = nil
-	}
-	o.mu.Unlock()
-	return err
+	return c.Close(ctx)
 }
 
 // DblinkCleanup is a detached generation, not another resource holder. Detach is
 // lock-only; Close must run after Engine/Session/Holder/Replacement locks release.
 type DblinkCleanup struct {
 	connections []*connection
+	transient   []*connection // Already opened; Close must drive active cancellation before join.
 	pending     []*DblinkOpen
 }
 
@@ -237,6 +317,9 @@ func (o *Holder) DetachDblink() DblinkCleanup {
 	}
 	for p := range o.dblinkPending {
 		cleanup.pending = append(cleanup.pending, p)
+		if p.transient && p.connection != nil {
+			cleanup.transient = append(cleanup.transient, p.connection)
+		}
 	}
 	o.dblinkDefault, o.dblinkNamed = nil, nil
 	o.dblinkGeneration++
@@ -249,14 +332,26 @@ func (c DblinkCleanup) Cancel() {
 }
 func (c DblinkCleanup) Close() error {
 	c.Cancel()
-	for _, p := range c.pending {
-		<-p.done
-	}
-	var failures []error
+	failures := c.joinPending()
 	for _, owned := range c.connections {
 		if err := owned.Close(context.Background()); err != nil {
 			failures = append(failures, err)
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func (c DblinkCleanup) joinPending() []error {
+	for _, active := range c.transient {
+		// Finish observes the same sticky error; report it once after join.
+		_ = active.Close(context.Background())
+	}
+	var failures []error
+	for _, p := range c.pending {
+		<-p.done
+		if p.finishError != nil {
+			failures = append(failures, p.finishError)
+		}
+	}
+	return failures
 }

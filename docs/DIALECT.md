@@ -454,13 +454,10 @@ empty query or an in-process remote substitute.
 
 Root Driver DSNs remain exact opaque engine keys. External endpoint/credential
 requests are separate data; no root DSN becomes a PostgreSQL connection string.
-The reference host uses actual pinned PostgreSQL and pgconn only in explicit
-physical phases. Its PostgreSQL comparison consumer is the server's stock
-`postgres_fdw`; its native consumer is a genuinely registered GO handler using
-the owned external capability. This boundary does not install stock
-postgres_fdw handler/validator implementations or add dblink connection/query/
-async/cursor SQL routines. Current installed dblink constructor/pkey identities
-remain ordinary persistent extension objects.
+Reference tests use the pinned PostgreSQL endpoint and a genuine host adapter
+in explicit physical phases. SQL consumers use their admitted provider binding
+and the endpoint's own authentication and permissions; installed extension
+objects remain normal persistent catalog identities.
 
 Persistent wrapper/server/mapping/table/view identities and local data use native
 Dump/Restore; remote rows and live connections/listeners/transactions do not.
