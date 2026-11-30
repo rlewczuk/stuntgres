@@ -65,6 +65,16 @@ func bindJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name pa
 	if b.DefaultConsumer() {
 		return nil, sqltype.Usage{}, expr.ErrorAt("42803", "aggregate functions are not allowed in DEFAULT expressions", raw.Pos)
 	}
+	call, info, err := buildJSONArrayAggregateCall(b, raw, WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: usage})
+	if err != nil {
+		return nil, sqltype.Usage{}, err
+	}
+	node, err := b.FinishAggregate(raw, call, filter, info)
+	return node, returning, err
+}
+
+func buildJSONArrayAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	arg, usage := binding.Arguments[0], binding.Usage
 	absent := raw.Name == "json_agg_strict" || raw.Name == "jsonb_agg_strict"
 	operation := AggregateJSON
 	if absent {
@@ -77,12 +87,11 @@ func bindJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name pa
 			operation = AggregateJSONArrayAbsent
 		}
 	}
-	arrayPlan, err := sqltype.BindJSONArrayAggregate(arg.ResultUsage(), usage, absent)
+	input := arg.ResultUsage()
+	arrayPlan, err := sqltype.BindJSONArrayAggregate(input, usage, absent)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	provider := NewJSONArrayAggregateProvider(arg.ResultUsage(), usage, absent, arrayPlan)
-	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: operation, IncludeNulls: true}
 	routineName := "json_agg"
 	switch {
 	case usage.Type.ID() == sqltype.JSONB && absent:
@@ -92,12 +101,17 @@ func bindJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name pa
 	case absent:
 		routineName = "json_agg_strict"
 	}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.ID(2283))
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.ID(2283))
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	node, err := b.FinishAggregate(raw, call, filter, b.Info(usage, raw.Pos, expr.Properties{StageDependent: true}))
-	return node, returning, err
+	return AggregateCall{
+		Provider:     NewJSONArrayAggregateProvider(input, usage, absent, arrayPlan),
+		Arguments:    []expr.Expr{arg},
+		Operation:    operation,
+		Routine:      routine,
+		IncludeNulls: true,
+	}, b.Info(usage, raw.Pos, expr.Properties{StageDependent: true}), nil
 }
 
 // resolveJSONArrayAggregateSignature is the type and FORMAT resolution that
@@ -167,15 +181,24 @@ func resolveJSONArrayAggregateSignature(
 	return arg, b.Type(id).Usage(), returning, nil
 }
 
-func windowJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	arg, usage, returning, err := resolveJSONArrayAggregateSignature(b, raw, name, firstOperand(operands), types)
-	if err == nil && returning.Type != nil {
-		_, err = JSONReturningCoercion(usage, returning, raw.JSON.Output)
-		usage = returning
+	if err != nil {
+		return WindowAggregateBinding{}, err
 	}
-	return arg, usage, err
+	if returning.Type != nil {
+		if _, err := JSONReturningCoercion(usage, returning, raw.JSON.Output); err != nil {
+			return WindowAggregateBinding{}, err
+		}
+	}
+	return WindowAggregateBinding{
+		Arguments: [2]expr.Expr{arg},
+		Usage:     usage,
+		Returning: returning,
+		build:     buildJSONArrayAggregateCall,
+	}, nil
 }

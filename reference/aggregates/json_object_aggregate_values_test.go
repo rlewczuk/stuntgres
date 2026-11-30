@@ -87,15 +87,9 @@ func TestReferenceJSONObjectAggregateValues(t *testing.T) {
 		}
 		// Sibling providers and identical calls must neither share nor overwrite slots.
 		jsonArrayAggregateRoutes(t, p, b, fixture.Select("SELECT json_object_agg(k,v ORDER BY id) AS a,json_object_agg(k,v ORDER BY id) AS b,json_object_agg_strict(k,v ORDER BY id) AS s,json_agg(v ORDER BY id) AS ar FROM joa_input", []string{"a", "b", "s", "ar"}, []string{"JSON", "JSON", "JSON", "JSON"}, [][]any{{`{ "b" : 1, "a" : 2, "a" : null }`, `{ "b" : 1, "a" : 2, "a" : null }`, `{ "b" : 1, "a" : 2 }`, `[1, 2, null]`}}))
-		// Real PG supports ordinary aggregate windows; native retains its provider boundary.
 		q := "SELECT jsonb_object_agg(k,v) OVER(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS v FROM joa_input ORDER BY id"
-		if b.PG {
-			jsonArrayAggregateRoutes(t, p, b, fixture.Select(q, []string{"v"}, []string{"JSONB"}, [][]any{{`{"b": 1}`}, {`{"a": 2, "b": 1}`}, {`{"a": null, "b": 1}`}}))
-		} else {
-			d := fixture.ControlsReferenceDiagnostic("0A000", "window function provider is unsupported")
-			d.Position = "8"
-			jsonArrayAggregateError(t, p, b, q, d, true)
-		}
+		jsonWindowAggregateRoutes(t, p, b, fixture.Select(q, []string{"v"}, []string{"JSONB"}, [][]any{{`{"b": 1}`}, {`{"a": 2, "b": 1}`}, {`{"a": null, "b": 1}`}}))
+		jsonWindowAggregateExecRoutes(t, p, b, q, 3)
 	})
 }
 

@@ -12,18 +12,26 @@ import (
 func TestReferenceSQLJSONObjectAggregateBoundaries(t *testing.T) {
 	sqlJSONObjectAggregateScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 		const q = "SELECT json_objectagg('a':1 RETURNING jsonb) OVER() AS v"
-		if b.PG {
-			jsonArrayAggregateRoutes(t, p, b, jsonArrayAggregateSelect(q, "JSONB", `{"a": 1}`))
-		} else {
-			d := fixture.ControlsReferenceDiagnostic("0A000", "window function provider is unsupported")
-			d.Position = jsonArrayAggregatePosition(q, "json_objectagg")
-			jsonArrayAggregateError(t, p, b, q, d, true)
-		}
-		// Child and option analysis still precedes the native window-provider fence.
+		jsonArrayAggregateRoutes(t, p, b, jsonArrayAggregateSelect(q, "JSONB", `{"a": 1}`))
+		jsonWindowAggregateExecRoutes(t, p, b, q, 1)
+		// FORMAT JSON still validates its input independently of OVER.
 		bad := "/*é😀*/ SELECT json_objectagg('a':1 FORMAT JSON) OVER()"
 		d := fixture.ControlsReferenceDiagnostic("42804", "cannot use non-string types with explicit FORMAT JSON clause")
 		d.Position = jsonArrayAggregatePosition(bad, "FORMAT")
 		jsonArrayAggregateError(t, p, b, bad, d, true)
+		for _, tc := range []struct{ name, call, code, message, token string }{
+			{"array-order", "JSON_ARRAYAGG(1 ORDER BY missing)", "0A000", "aggregate ORDER BY is not implemented for window functions", "JSON_ARRAYAGG"},
+			{"array-distinct", "JSON_ARRAYAGG(DISTINCT 1)", "42601", `syntax error at or near "DISTINCT"`, "DISTINCT"},
+			{"object-order", "JSON_OBJECTAGG('a':1 ORDER BY missing)", "42601", `syntax error at or near "ORDER"`, "ORDER"},
+			{"object-distinct", "JSON_OBJECTAGG(DISTINCT 'a':1)", "42601", `syntax error at or near "DISTINCT"`, "DISTINCT"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				q := "/*é😀*/ SELECT " + tc.call + " OVER()"
+				d := fixture.ControlsReferenceDiagnostic(tc.code, tc.message)
+				d.Position = jsonArrayAggregatePosition(q, tc.token)
+				jsonArrayAggregateError(t, p, b, q, d, true)
+			})
+		}
 		missing := "SELECT jsonb_objectagg('a',1)"
 		d = fixture.ControlsReferenceDiagnostic("42883", "function jsonb_objectagg(unknown, integer) does not exist")
 		d.Position = "8"

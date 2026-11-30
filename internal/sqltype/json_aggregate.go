@@ -79,6 +79,15 @@ func (p JSONArrayAggregatePlan) Advance(ctx context.Context, s *JSONArrayAggrega
 }
 
 func (p JSONArrayAggregatePlan) Finalize(ctx context.Context, s *JSONArrayAggregateState) (Value, error) {
+	return p.finalize(ctx, s, false)
+}
+
+// Snapshot publishes the current frame without closing the transition writer.
+func (p JSONArrayAggregatePlan) Snapshot(ctx context.Context, s *JSONArrayAggregateState) (Value, error) {
+	return p.finalize(ctx, s, true)
+}
+
+func (p JSONArrayAggregatePlan) finalize(ctx context.Context, s *JSONArrayAggregateState, snapshot bool) (Value, error) {
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
@@ -91,32 +100,27 @@ func (p JSONArrayAggregatePlan) Finalize(ctx context.Context, s *JSONArrayAggreg
 	if s.sealed {
 		return s.value, nil
 	}
-	if !s.seen {
-		s.value = Null(p.result.Type)
-	} else {
-		s.writer.ctx = ctx
-		if err := s.writer.close(jsonbArray); err != nil {
-			s.failure = err
-			return Value{}, err
-		}
-		if s.writer.binary {
-			payload := &jsonbPayload{root: s.writer.tree.root}
-			text, err := jsonbOutput(ctx, &payload.root)
-			if err != nil {
+	result := Null(p.result.Type)
+	if s.seen {
+		var err error
+		result, err = s.writer.finishAggregate(ctx, "]", snapshot)
+		if err != nil {
+			if !snapshot {
 				s.failure = err
-				return Value{}, err
 			}
-			s.value = Value{typ: p.result.Type, text: text, jsonb: payload}
-		} else {
-			s.value = Value{typ: p.result.Type, text: s.writer.text.String()}
+			return Value{}, err
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		s.failure = err
+		if !snapshot {
+			s.failure = err
+		}
 		return Value{}, err
 	}
-	s.sealed = true
-	return s.value, nil
+	if !snapshot {
+		s.value, s.sealed = result, true
+	}
+	return result, nil
 }
 
 // SQL/JSON conversion plans stay distinct from ordinary cast admission. They

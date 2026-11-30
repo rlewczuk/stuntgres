@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
@@ -99,6 +100,130 @@ func TestQueryWindowExcludeGraphRemap(t *testing.T) {
 	provider := call.Provider.(functions.IntegralSum)
 	if call.Argument == argument || call.Argument.ResultUsage().Type != types[sqltype.Int4] || provider.InputType() != types[sqltype.Int4] || provider.ResultUsage().Type != types[sqltype.Int8] || call.Expression == node.Calls[0].Expression {
 		t.Fatal("argument/provider ownership", call)
+	}
+}
+
+func TestBuiltinWindowAggregateGraphRemap(t *testing.T) {
+	e := engine.New()
+	query, source := enginetest.QueryFixture(t, e, "SELECT count(v) OVER w, string_agg(v::text, ':'::text) OVER w FROM t WINDOW w AS (ORDER BY id)")
+	defer source.Close()
+	node := query.Root.(*plan.ProjectNode).Child.(*plan.WindowNode)
+	if _, grouped := node.Child.(*plan.AggregateNode); grouped || len(node.Calls) != 2 {
+		t.Fatal("window aggregate registered a grouping stage", node.Child, node.Calls)
+	}
+	for i, call := range node.Calls {
+		id := [...]ids.OID{2147, 3538}[i] // count(any) and string_agg(text,text)
+		if call.Operation != plan.WindowAggregate || !call.SkipNullInput ||
+			len(call.Arguments) != i+1 || call.Argument != nil ||
+			call.Routine.Address.ObjectID != id || call.Procedure != e.CatalogRead().Get(call.Routine.Address) ||
+			call.Provider.ResultUsage() != call.Expression.ResultUsage() || call.Expression.Nullable != (i == 1) {
+			t.Fatal("wrong retained normal aggregate selection", i, call)
+		}
+	}
+	for _, support := range node.Calls[1].PrimaryStringSupport {
+		if support == nil || support != e.CatalogRead().Get(support.Address()) {
+			t.Fatal("string window lost captured support authority", support)
+		}
+	}
+	types := make(map[sqltype.ID]*sqltype.Descriptor)
+	for _, typ := range sqltype.Builtins() {
+		types[typ.ID()] = typ
+	}
+	mapped, err := stored.RemapViewQuery(e.CatalogRead(), query.Root, func(ref ids.ObjectRef) ids.ObjectRef { return ref }, func(old *sqltype.Descriptor) *sqltype.Descriptor {
+		return types[old.ID()]
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, call := range mapped.(*plan.ProjectNode).Child.(*plan.WindowNode).Calls {
+		original := node.Calls[i]
+		if call.Expression == original.Expression || call.Routine != original.Routine ||
+			call.Procedure != original.Procedure || call.PrimaryStringSupport != original.PrimaryStringSupport ||
+			call.Provider.ResultUsage() != call.Expression.ResultUsage() {
+			t.Fatal("remap lost aggregate identity or type ownership", i, call)
+		}
+		for j, argument := range call.Arguments {
+			if argument.ResultUsage().Type != types[original.Arguments[j].ResultUsage().Type.ID()] {
+				t.Fatal("remap lost aggregate operand typing", i, j, argument)
+			}
+		}
+	}
+}
+
+func TestQueryWindowBuiltinProviderRemap(t *testing.T) {
+	e := engine.New()
+	enginetest.Run(t, e, "CREATE SCHEMA intagg_source")
+	enginetest.Run(t, e, "CREATE EXTENSION intagg SCHEMA intagg_source")
+	query, source := enginetest.QueryFixture(t, e, `SELECT intagg_source.int_array_aggregate(v)
+		OVER (ORDER BY id ROWS UNBOUNDED PRECEDING) FROM t`)
+	source.Close()
+
+	before := e.CatalogRead()
+	installed := before.MustExtension(before.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "intagg"}))
+	check := func(read catalog.Read, root plan.Node) (plan.WindowCall, *functions.ArrayAggregateProvider) {
+		t.Helper()
+		node := root.(*plan.ProjectNode).Child.(*plan.WindowNode)
+		if _, grouped := node.Child.(*plan.AggregateNode); grouped || len(node.Calls) != 1 {
+			t.Fatal("intagg window registered a grouping stage", node.Child, node.Calls)
+		}
+		call := node.Calls[0]
+		procedure := read.MustProcedure(installed.Members[2])
+		result := read.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 1007}).SQLType.Usage()
+		argument := read.MustType(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(sqltype.Int4)}).SQLType
+		provider, ok := call.Provider.(*functions.ArrayAggregateProvider)
+		if !ok || call.Operation != plan.WindowAggregate || call.SkipNullInput ||
+			call.Argument != nil || len(call.Arguments) != 1 || call.Arguments[0].ResultUsage().Type != argument ||
+			call.Routine != e.Catalog.Domain.Ref(read.Epoch(), procedure.Address()) || call.Procedure != procedure ||
+			provider.Arrays() || provider.ArgumentType() != argument || provider.ResultUsage() != result ||
+			call.Expression.ResultUsage() != result || !call.Expression.Nullable {
+			t.Fatal("wrong retained intagg carrier", call)
+		}
+		owner, supports := provider.AggregateSupports()
+		if owner != procedure ||
+			supports[0] != read.MustProcedure(installed.Members[0]) ||
+			supports[1] != read.MustProcedure(installed.Members[1]) {
+			t.Fatal("intagg lost its installed transition/final authority", owner, supports)
+		}
+		return call, provider
+	}
+	original, provider := check(before, query.Root)
+
+	enginetest.Run(t, e, "ALTER EXTENSION intagg SET SCHEMA public")
+	after := e.CatalogRead()
+	mapper := stored.ViewQueryRemapper{
+		Catalog: after,
+		Ref: func(ref ids.ObjectRef) ids.ObjectRef {
+			if ref.Domain() != nil {
+				return e.Catalog.Domain.Ref(after.Epoch(), ref.Address)
+			}
+			return ref
+		},
+		Type: func(d *sqltype.Descriptor) *sqltype.Descriptor { return d },
+		Procedure: func(old *catalog.Procedure) (*catalog.Procedure, error) {
+			return after.MustProcedure(old.Address()), nil
+		},
+	}
+	mapped, err := mapper.Nested(query.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remapped, nextProvider := check(after, mapped)
+	if remapped.Procedure == original.Procedure || remapped.Expression == original.Expression || nextProvider == provider {
+		t.Fatal("remap did not adopt the moved intagg declaration", remapped)
+	}
+
+	// The real support functions are not interchangeable, even within the same installation.
+	for i := range 2 {
+		substitution := mapper.Fresh()
+		substitution.Procedure = func(old *catalog.Procedure) (*catalog.Procedure, error) {
+			if old.Address() == installed.Members[i] {
+				return after.MustProcedure(installed.Members[1-i]), nil
+			}
+			return mapper.Procedure(old)
+		}
+		if _, err := substitution.Nested(query.Root); err == nil || err.Error() != "stuntgres: invalid intagg window support" {
+			t.Fatal("remap accepted a substituted intagg support", i, err)
+		}
 	}
 }
 

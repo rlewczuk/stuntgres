@@ -33,13 +33,25 @@ func bindXMLAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.O
 	if err != nil {
 		return nil, err
 	}
-	usage := b.Type(sqltype.XML).Usage()
-	call := AggregateCall{Provider: newXMLAggregateProvider(usage), Arguments: []expr.Expr{arg}, Operation: aggregateXML}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.XML)
+	call, info, err := buildXMLAggregateCall(b, raw, WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: b.Type(sqltype.XML).Usage()})
 	if err != nil {
 		return nil, err
 	}
-	return b.FinishAggregate(raw, call, filter, b.Info(usage, raw.Pos, expr.Properties{}))
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildXMLAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.XML)
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
+	}
+	usage := binding.Usage
+	return AggregateCall{
+		Provider:  newXMLAggregateProvider(usage),
+		Arguments: []expr.Expr{binding.Arguments[0]},
+		Operation: aggregateXML,
+		Routine:   routine,
+	}, b.Info(usage, raw.Pos, expr.Properties{}), nil
 }
 
 func resolveXMLAggregateSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operands []Argument, types []string) (expr.Expr, error) {
@@ -57,14 +69,14 @@ func resolveXMLAggregateSignature(b Binder, raw parser.AggregateExpr, name parse
 	return coerceConditional(b, operands[0], typ.Usage(), raw.Name)
 }
 
-func windowXMLAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowXMLAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	arg, err := resolveXMLAggregateSignature(b, raw, name, operands, types)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	return arg, arg.ResultUsage(), nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: b.Type(sqltype.XML).Usage(), build: buildXMLAggregateCall}, nil
 }

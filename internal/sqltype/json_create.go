@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"stuntgres/internal/sqlstate"
@@ -193,12 +194,7 @@ func (p JSONCreatePlan) Apply(ctx context.Context, values []Value, variadic bool
 		return Value{}, err
 	}
 	if w.binary {
-		payload := &jsonbPayload{root: w.tree.root}
-		text, err := jsonbOutput(ctx, &payload.root)
-		if err != nil {
-			return Value{}, err
-		}
-		return Value{typ: p.result.Type, text: text, jsonb: payload}, nil
+		return w.binaryValue(ctx, w.tree.root)
 	}
 	return Value{typ: p.result.Type, text: w.text.String()}, nil
 }
@@ -234,6 +230,43 @@ func (w *jsonCreateWriter) close(kind jsonbKind) error {
 	}
 	return w.ctx.Err()
 }
+
+func (w *jsonCreateWriter) finishAggregate(ctx context.Context, closing string, snapshot bool) (Value, error) {
+	if !w.binary {
+		if snapshot {
+			return Value{typ: w.result, text: w.text.String() + closing}, ctx.Err()
+		}
+		w.text.WriteString(closing)
+		return Value{typ: w.result, text: w.text.String()}, ctx.Err()
+	}
+	tree := &w.tree
+	if snapshot {
+		frame := tree.frames[0]
+		if frame.node.kind == jsonbObject {
+			// Closing an object sorts and compacts its fields in place.
+			frame.node.fields = slices.Clone(frame.node.fields)
+		} else {
+			// Array transitions only append; previously written items are immutable.
+			items := frame.node.items
+			frame.node.items = items[:len(items):len(items)]
+		}
+		tree = &jsonbBuilder{frames: []jsonbFrame{frame}}
+	}
+	if err := tree.close(ctx); err != nil {
+		return Value{}, err
+	}
+	return w.binaryValue(ctx, tree.root)
+}
+
+func (w *jsonCreateWriter) binaryValue(ctx context.Context, root jsonbNode) (Value, error) {
+	payload := &jsonbPayload{root: root}
+	text, err := jsonbOutput(ctx, &payload.root)
+	if err != nil {
+		return Value{}, err
+	}
+	return Value{typ: w.result, text: text, jsonb: payload}, nil
+}
+
 func (w *jsonCreateWriter) separator(sep string) {
 	if !w.binary {
 		w.text.WriteString(sep)

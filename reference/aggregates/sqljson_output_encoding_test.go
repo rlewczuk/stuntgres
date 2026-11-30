@@ -1,7 +1,6 @@
 package reference_test
 
 import (
-	"strings"
 	"testing"
 
 	"stuntgres/reference/fixture"
@@ -49,12 +48,9 @@ func TestReferenceSQLJSONAggregateOutputEncoding(t *testing.T) {
 					} {
 						q := prefix + head + output.clause + ")" + window + " AS v"
 						t.Run(q, func(t *testing.T) {
-							if window != "" && !b.PG {
-								d := fixture.ControlsReferenceDiagnostic("0A000", "window function provider is unsupported")
-								d.Position = jsonArrayAggregatePosition(q, head[:strings.IndexByte(head, '(')])
-								jsonArrayAggregateError(t, p, b, q, d, true)
-							} else {
-								jsonArrayAggregateRoutes(t, p, b, jsonArrayAggregateSelect(q, output.typ, want))
+							jsonArrayAggregateRoutes(t, p, b, jsonArrayAggregateSelect(q, output.typ, want))
+							if window != "" {
+								jsonWindowAggregateExecRoutes(t, p, b, q, 1)
 							}
 						})
 					}

@@ -54,6 +54,18 @@ func bindStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, name 
 	if err != nil {
 		return nil, err
 	}
+	binding := WindowAggregateBinding{Arguments: args, Usage: usage}
+	call, info, err := buildStatisticalAggregateCall(b, raw, binding)
+	if err != nil {
+		return nil, err
+	}
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildStatisticalAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	usage := binding.Usage
+	args := binding.Arguments
+	argType := args[0].ResultUsage().Type
 	var provider AggregateProvider
 	var operation AggregateOperation
 	if raw.Name == "regr_count" {
@@ -77,19 +89,17 @@ func bindStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, name 
 				operation = aggregateStddevPop
 			}
 		}
-		provider = NewStatisticalAggregate(args[0].ResultUsage().Type, usage, sample, stddev)
+		provider = NewStatisticalAggregate(argType, usage, sample, stddev)
 	}
-	call := AggregateCall{Provider: provider, Arguments: args[:len(raw.Args)], Operation: operation}
-	formals := [2]sqltype.ID{args[0].ResultUsage().Type.ID()}
-	arity := 1
-	if regressionAggregateName(raw.Name) {
-		formals[1], arity = sqltype.Float8, 2
-	}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, formals[:arity]...)
+	arity := len(raw.Args)
+	formals := [2]sqltype.ID{argType.ID(), sqltype.Float8}
+	call := AggregateCall{Provider: provider, Arguments: args[:arity], Operation: operation}
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, formals[:arity]...)
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	return b.FinishAggregate(raw, call, filter, b.Info(usage, raw.Pos, expr.Properties{}))
+	call.Routine = routine
+	return call, b.Info(usage, raw.Pos, expr.Properties{}), nil
 }
 
 // resolveStatisticalSignature resolves and coerces the callable; window
@@ -151,11 +161,14 @@ func resolveStatisticalSignature(
 	return args, result.Usage(), nil
 }
 
-func windowStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	args, usage, err := resolveStatisticalSignature(b, raw, name, operands, types)
-	return args[0], usage, err
+	if err != nil {
+		return WindowAggregateBinding{}, err
+	}
+	return WindowAggregateBinding{Arguments: args, Usage: usage, build: buildStatisticalAggregateCall}, nil
 }

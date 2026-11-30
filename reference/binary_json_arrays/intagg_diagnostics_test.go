@@ -144,23 +144,101 @@ func TestReferenceIntaggDiagnostics(t *testing.T) {
 		}
 		for _, filter := range []string{"", " FILTER(WHERE TRUE)"} {
 			q := "SELECT id,ia_addon.int_array_aggregate(v)" + filter + " OVER(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS a FROM ia_input WHERE id<=3 ORDER BY id"
-			if b.PG {
+			if b.PG || filter == "" {
 				fixture.ArrayAggBoth(run, intaggArray(b, q, []string{"id", "a"}, []string{"INT4", "_INT4"}, [][]any{{int64(1), "{2}"}, {int64(2), "{2,NULL}"}, {int64(3), "{2,NULL,2}"}}))
-			} else {
-				w := fixture.Diagnostic{Code: "0A000", Message: "window function provider is unsupported", Position: fixture.StringAggPosition(q, "ia_addon", false)}
-				if filter != "" {
-					w.Message = "window aggregate FILTER is unsupported"
-					w.Position = fixture.StringAggPosition(q, "FILTER", false)
+				continue
+			}
+			w := fixture.Diagnostic{Code: "0A000", Message: "window aggregate FILTER is unsupported", Position: fixture.StringAggPosition(q, "FILTER", false)}
+			for _, prepared := range []bool{false, true} {
+				s := fixture.ImplicitError(q, w)
+				s.SelectRows, s.Prepared, s.ErrorStage = true, prepared, "execute"
+				if prepared {
+					s.ErrorStage = "prepare"
 				}
-				for _, prepared := range []bool{false, true} {
-					s := fixture.ImplicitError(q, w)
-					s.SelectRows, s.Prepared, s.ErrorStage = true, prepared, "execute"
-					if prepared {
-						s.ErrorStage = "prepare"
-					}
-					run(s)
-				}
+				run(s)
 			}
 		}
+	})
+}
+
+func TestReferenceBuiltinWindowIntagg(t *testing.T) {
+	intaggCase(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
+		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }
+		intaggInstall(run)
+		run(fixture.Exec("CREATE TABLE wf(id int4,g int4,k int4,a int4)", 0))
+		run(fixture.Exec("INSERT INTO wf VALUES (1,1,1,2),(2,1,1,2),(3,1,2,NULL),(4,1,3,8),(5,2,1,4)", 5))
+
+		fixture.ArrayAggBoth(run, intaggArray(b, "SELECT ia_addon.int_array_aggregate(a) OVER () AS whole FROM wf WHERE id=5",
+			[]string{"whole"}, []string{"_INT4"}, [][]any{{"{4}"}}))
+		// intagg, like array_agg, includes a NULL member but returns NULL for an empty frame.
+		fixture.ArrayAggBoth(run, intaggArray(b, `SELECT id,
+			ia_addon.int_array_aggregate(g) OVER (PARTITION BY g) AS by_group,
+			ia_addon.int_array_aggregate(a) OVER w AS peer_prefix,
+			ia_addon.int_array_aggregate(a) OVER (PARTITION BY g ORDER BY id ROWS 1 PRECEDING) AS moving,
+			ia_addon.int_array_aggregate(a) OVER (PARTITION BY g ORDER BY id ROWS 1 PRECEDING EXCLUDE CURRENT ROW) AS excluded,
+			ia_addon.int_array_aggregate(a) OVER (PARTITION BY g ORDER BY id ROWS BETWEEN 1 PRECEDING AND 1 PRECEDING) AS previous,
+			ia_addon.int_array_aggregate(a) OVER (ORDER BY id ROWS UNBOUNDED PRECEDING) AS growing,
+			ia_addon.int_array_aggregate(a) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS whole
+			FROM wf WINDOW w AS (PARTITION BY g ORDER BY k) ORDER BY id`,
+			[]string{"id", "by_group", "peer_prefix", "moving", "excluded", "previous", "growing", "whole"},
+			[]string{"INT4", "_INT4", "_INT4", "_INT4", "_INT4", "_INT4", "_INT4", "_INT4"}, [][]any{
+				{int64(1), "{1,1,1,1}", "{2,2}", "{2}", nil, nil, "{2}", "{2,2,NULL,8,4}"},
+				{int64(2), "{1,1,1,1}", "{2,2}", "{2,2}", "{2}", "{2}", "{2,2}", "{2,2,NULL,8,4}"},
+				{int64(3), "{1,1,1,1}", "{2,2,NULL}", "{2,NULL}", "{2}", "{2}", "{2,2,NULL}", "{2,2,NULL,8,4}"},
+				{int64(4), "{1,1,1,1}", "{2,2,NULL,8}", "{NULL,8}", "{NULL}", "{NULL}", "{2,2,NULL,8}", "{2,2,NULL,8,4}"},
+				{int64(5), "{2}", "{4}", "{4}", nil, nil, "{2,2,NULL,8,4}", "{2,2,NULL,8,4}"},
+			}))
+		fixture.ArrayAggBoth(run, intaggArray(b, `SELECT id,
+			ia_addon.int_array_aggregate(a) OVER (PARTITION BY g ORDER BY k RANGE 1 PRECEDING) AS near_range,
+			ia_addon.int_array_aggregate(a) OVER (PARTITION BY g ORDER BY k GROUPS 1 PRECEDING) AS near_groups,
+			ia_addon.int_array_aggregate(a) OVER (PARTITION BY g ORDER BY gap RANGE 1 PRECEDING) AS gap_range,
+			ia_addon.int_array_aggregate(a) OVER (PARTITION BY g ORDER BY gap GROUPS 1 PRECEDING) AS gap_groups
+			FROM (SELECT wf.*, CASE WHEN id=4 THEN 4 ELSE k END AS gap FROM wf) AS keyed ORDER BY id`,
+			[]string{"id", "near_range", "near_groups", "gap_range", "gap_groups"},
+			[]string{"INT4", "_INT4", "_INT4", "_INT4", "_INT4"}, [][]any{
+				{int64(1), "{2,2}", "{2,2}", "{2,2}", "{2,2}"},
+				{int64(2), "{2,2}", "{2,2}", "{2,2}", "{2,2}"},
+				{int64(3), "{2,2,NULL}", "{2,2,NULL}", "{2,2,NULL}", "{2,2,NULL}"},
+				{int64(4), "{NULL,8}", "{NULL,8}", "{8}", "{NULL,8}"},
+				{int64(5), "{4}", "{4}", "{4}", "{4}"},
+			}))
+
+		const q = `SELECT id,ia_addon.int_array_aggregate(CASE WHEN id >= $1::int4 THEN a END)
+			OVER (PARTITION BY g ORDER BY id ROWS BETWEEN ($2::bigint) PRECEDING AND CURRENT ROW) AS moving
+			FROM wf ORDER BY id`
+		stmt, err := c.PrepareContext(p.Ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stmt.Close()
+		held := fixture.HeldStatement{Executor: c, Statement: stmt, SQL: q}
+		for _, tc := range []struct {
+			threshold any
+			offset    int64
+			values    []string
+		}{
+			{1, 1, []string{"{2}", "{2,2}", "{2,NULL}", "{NULL,8}", "{4}"}},
+			{4, 1, []string{"{NULL}", "{NULL,NULL}", "{NULL,NULL}", "{NULL,8}", "{4}"}},
+			{nil, 2, []string{"{NULL}", "{NULL,NULL}", "{NULL,NULL,NULL}", "{NULL,NULL,NULL}", "{NULL}"}},
+		} {
+			rows := make([][]any, len(tc.values))
+			for i, value := range tc.values {
+				rows[i] = []any{int64(i + 1), value}
+			}
+			fixture.RunStep(t, p.Ctx, held, b.Recorder,
+				intaggArray(b, q, []string{"id", "moving"}, []string{"INT4", "_INT4"}, rows, tc.threshold, tc.offset))
+		}
+
+		run(fixture.Exec(`CREATE VIEW wf_intagg_prefixes AS SELECT id,
+			ia_addon.int_array_aggregate(a) OVER (ORDER BY id ROWS UNBOUNDED PRECEDING) AS growing FROM wf WHERE id<=3`, 0))
+		names, types := []string{"id", "growing"}, []string{"INT4", "_INT4"}
+		rows := [][]any{{int64(3), "{2,2,NULL}"}, {int64(2), "{2,2}"}, {int64(1), "{2}"}}
+		s := intaggArray(b, "SELECT id,growing FROM wf_intagg_prefixes ORDER BY id DESC", names, types, rows)
+		fixture.ArrayAggBoth(run, s)
+		run(fixture.Exec("ALTER EXTENSION intagg SET SCHEMA public", 0))
+		fixture.ArrayAggBoth(run, s)
+		fixture.ArrayAggBoth(run, intaggArray(b, `SELECT id,
+			public.int_array_aggregate(a) OVER (ORDER BY id ROWS UNBOUNDED PRECEDING) AS growing FROM wf WHERE id<=3 ORDER BY id DESC`,
+			names, types, rows))
 	})
 }

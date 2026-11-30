@@ -72,11 +72,7 @@ func TestReferenceMoneyIntervalSumWindowBoundary(t *testing.T) {
 		fixture.RunStep(t, p.Ctx, conn, b.Recorder, fixture.Exec("INSERT INTO mis_window VALUES (1,'1','1 day'),(2,'2','2 days')", 2))
 		for _, c := range []struct{ column, kind, first, second string }{{"m", "MONEY", "$1.00", "$3.00"}, {"iv", "INTERVAL", "1 day", "3 days"}} {
 			q := "SELECT sum(" + c.column + ") OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM mis_window ORDER BY id"
-			if b.PG {
-				moneyIntervalSumBoth(t, p, conn, b, fixture.Select(q, []string{"sum"}, []string{c.kind}, [][]any{{c.first}, {c.second}}))
-			} else {
-				fixture.IntervalAvgDiagnostic(t, p, conn, b.Recorder, q, fixture.Diagnostic{Code: "0A000", Message: "window function provider is unsupported", Position: "8"})
-			}
+			moneyIntervalSumBoth(t, p, conn, b, fixture.Select(q, []string{"sum"}, []string{c.kind}, [][]any{{c.first}, {c.second}}))
 		}
 		moneyIntervalSumBoth(t, p, conn, b, fixture.Select("SELECT sum(id) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM mis_window ORDER BY id", []string{"sum"}, []string{"INT8"}, [][]any{{int64(1)}, {int64(3)}}))
 	})

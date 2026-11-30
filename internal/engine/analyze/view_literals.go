@@ -427,30 +427,43 @@ func (w *viewLiteralWalker) aggregateExpr(ch viewLiteralChildren, r parser.Aggre
 			if err := w.b.captureOwnedAggregateReference(w.path, r, call.Procedure, call.Routine); err != nil {
 				return err
 			}
-		} else if err := w.b.captureProviderReference(w.path, r, call.Procedure, call.Routine); err != nil {
-			return err
+		} else {
+			if extension.IntaggProviderOf(call.Procedure) != nil {
+				if err := w.b.captureIntaggReference(w.path, call.Procedure, call.Routine, "int_array_aggregate"); err != nil {
+					return err
+				}
+			}
+			if err := w.b.captureProviderReference(w.path, r, call.Procedure, call.Routine); err != nil {
+				return err
+			}
+		}
+		if call.Operation == plan.WindowAggregate && len(call.Arguments) != len(r.Args) {
+			return fmt.Errorf("stuntgres: invalid stored window aggregate arguments")
 		}
 		for i, argument := range call.Arguments {
+			if conversion, ok := argument.(plan.CoercionExpr); ok && conversion.Plan.IsJSONFormattedInput() {
+				argument = conversion.Child
+			}
 			if err := ch.child(r.Args[i], argument); err != nil {
 				return err
 			}
 		}
-		if call := w.b.Grouping.WindowCalls[n.Call]; call.Argument != nil {
+		if call.Argument != nil {
 			if err := ch.child(r.Args[0], call.Argument); err != nil {
 				return err
 			}
 		}
-		if call := w.b.Grouping.WindowCalls[n.Call]; call.Ordinal != nil {
+		if call.Ordinal != nil {
 			if err := ch.child(r.Args[1], call.Ordinal); err != nil {
 				return err
 			}
 		}
-		if call := w.b.Grouping.WindowCalls[n.Call]; call.DefaultValue != nil {
+		if call.DefaultValue != nil {
 			if err := ch.child(r.Args[2], call.DefaultValue); err != nil {
 				return err
 			}
 		}
-		spec := w.b.Grouping.WindowCalls[n.Call].Spec
+		spec := call.Spec
 		for i, key := range r.Window.Partition {
 			if err := ch.child(key, spec.Partition[i]); err != nil {
 				return err

@@ -453,13 +453,29 @@ func (w *queryRemapWalker) windowNode(n *plan.WindowNode, schema plan.QuerySchem
 		if w.err == nil {
 			copy.Calls[i].Procedure, w.err = w.m.procedure(call.Procedure)
 		}
+		for slot, support := range call.PrimaryStringSupport {
+			if w.err == nil {
+				copy.Calls[i].PrimaryStringSupport[slot], w.err = w.m.procedure(support)
+			}
+		}
 		copy.Calls[i].Expression = w.expression(call.Expression).(*plan.WindowExpr)
 		copy.Calls[i].Argument = w.expression(call.Argument)
 		copy.Calls[i].Arguments = w.expressions(call.Arguments)
 		copy.Calls[i].Ordinal = w.expression(call.Ordinal)
 		copy.Calls[i].DefaultValue = w.expression(call.DefaultValue)
-		if provider, ok := call.Provider.(functions.RemappableProvider); ok && w.err == nil {
-			w.err = w.m.provider(&copy.Calls[i].Provider, provider, nil)
+		if call.Provider != nil && w.err == nil {
+			provider, ok := call.Provider.(functions.RemappableProvider)
+			if !ok {
+				return nil, fmt.Errorf("stuntgres: unpersistable view window aggregate")
+			}
+			first := call.Argument
+			if len(call.Arguments) > 0 {
+				first = call.Arguments[0]
+			}
+			w.err = w.m.provider(&copy.Calls[i].Provider, provider, first)
+		}
+		if w.err == nil {
+			_, w.err = windowAggregateSupportDeclarations(&copy.Calls[i])
 		}
 		if selected, ok := copy.Calls[i].Provider.(*exec.TransitionAggregate); ok && w.err == nil {
 			if i >= len(copy.SpecIndices) || copy.SpecIndices[i] < 0 || copy.SpecIndices[i] >= len(copy.Specs) {

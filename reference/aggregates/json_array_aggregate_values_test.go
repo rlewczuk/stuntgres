@@ -68,7 +68,7 @@ func TestReferenceJSONArrayAggregateValues(t *testing.T) {
 		s := fixture.Select(q, []string{"g", "a", "s"}, []string{"TEXT", "JSON", "JSON"}, [][]any{{"a", "[2, null, 1]", "[2, 1]"}, {"b", "[null]", "[]"}})
 		s.Bag = true
 		jsonArrayAggregateRoutes(t, p, b, s)
-		jsonArrayAggregateWindowBoundary(t,p,b)
+		jsonArrayAggregateFullWindow(t, p, b)
 	})
 	for _, tc := range []struct{ label, setup, expr, from, json, jsonb string }{
 		{"arrays", "", "v", " FROM (VALUES(1,ARRAY[1,NULL]),(2,ARRAY[2,3])) AS t(id,v)", "[[1,null], \n [2,3]]", "[[1, null], [2, 3]]"},
@@ -100,22 +100,19 @@ func TestReferenceJSONArrayAggregateValues(t *testing.T) {
 	}
 }
 
-func jsonArrayAggregateWindowBoundary(t *testing.T,p *fixture.Pair,b fixture.Backend) {
+func jsonArrayAggregateFullWindow(t *testing.T, p *fixture.Pair, b fixture.Backend) {
 	t.Helper()
-	for _, tc:=range []struct{name,typ,want string}{
-		{"json_agg","JSON","[2, null, 1]"},{"jsonb_agg","JSONB","[2, null, 1]"},
-		{"json_agg_strict","JSON","[2, 1]"},{"jsonb_agg_strict","JSONB","[2, 1]"},
-		{"json_arrayagg","JSON","[2, 1]"},
+	for _, tc := range []struct{ name, typ, want string }{
+		{"json_agg", "JSON", "[2, null, 1]"},
+		{"jsonb_agg", "JSONB", "[2, null, 1]"},
+		{"json_agg_strict", "JSON", "[2, 1]"},
+		{"jsonb_agg_strict", "JSONB", "[2, 1]"},
+		{"json_arrayagg", "JSON", "[2, 1]"},
 	} {
-		t.Run(tc.name+"/existing-window-boundary",func(t *testing.T){
-			q:="SELECT "+tc.name+"(v) OVER(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS v FROM ja_input WHERE g='a' ORDER BY id"
-			if b.PG {
-				jsonArrayAggregateRoutes(t,p,b,fixture.Select(q,[]string{"v"},[]string{tc.typ},[][]any{{tc.want},{tc.want},{tc.want}}))
-			} else {
-				d:=fixture.ControlsReferenceDiagnostic("0A000","window function provider is unsupported")
-				d.Position="8"
-				jsonArrayAggregateError(t,p,b,q,d,true)
-			}
+		t.Run(tc.name+"/full-window", func(t *testing.T) {
+			q := "SELECT " + tc.name + "(v) OVER(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS v FROM ja_input WHERE g='a' ORDER BY id"
+			jsonWindowAggregateRoutes(t, p, b, fixture.Select(q, []string{"v"}, []string{tc.typ}, [][]any{{tc.want}, {tc.want}, {tc.want}}))
+			jsonWindowAggregateExecRoutes(t, p, b, q, 3)
 		})
 	}
 }

@@ -126,6 +126,15 @@ func (p JSONObjectAggregatePlan) Advance(ctx context.Context, s *JSONObjectAggre
 }
 
 func (p JSONObjectAggregatePlan) Finalize(ctx context.Context, s *JSONObjectAggregateState) (Value, error) {
+	return p.finalize(ctx, s, false)
+}
+
+// Snapshot publishes the current frame without closing the transition writer.
+func (p JSONObjectAggregatePlan) Snapshot(ctx context.Context, s *JSONObjectAggregateState) (Value, error) {
+	return p.finalize(ctx, s, true)
+}
+
+func (p JSONObjectAggregatePlan) finalize(ctx context.Context, s *JSONObjectAggregateState, snapshot bool) (Value, error) {
 	if s == nil || s.plan != p {
 		return Value{}, fmt.Errorf("invalid JSON object aggregate state")
 	}
@@ -133,37 +142,33 @@ func (p JSONObjectAggregatePlan) Finalize(ctx context.Context, s *JSONObjectAggr
 		return Value{}, s.failure
 	}
 	if err := ctx.Err(); err != nil {
-		s.failure = err
+		if !snapshot {
+			s.failure = err
+		}
 		return Value{}, err
 	}
 	if s.sealed {
 		return s.value, nil
 	}
-	if !s.seen {
-		s.value = Null(p.result.Type)
-	} else {
-		s.writer.ctx = ctx
-		s.writer.separator(" ")
-		if err := s.writer.close(jsonbObject); err != nil {
-			s.failure = err
-			return Value{}, err
-		}
-		if s.writer.binary {
-			payload := &jsonbPayload{root: s.writer.tree.root}
-			text, err := jsonbOutput(ctx, &payload.root)
-			if err != nil {
+	result := Null(p.result.Type)
+	if s.seen {
+		var err error
+		result, err = s.writer.finishAggregate(ctx, " }", snapshot)
+		if err != nil {
+			if !snapshot {
 				s.failure = err
-				return Value{}, err
 			}
-			s.value = Value{typ: p.result.Type, text: text, jsonb: payload}
-		} else {
-			s.value = Value{typ: p.result.Type, text: s.writer.text.String()}
+			return Value{}, err
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		s.failure = err
+		if !snapshot {
+			s.failure = err
+		}
 		return Value{}, err
 	}
-	s.sealed = true
-	return s.value, nil
+	if !snapshot {
+		s.value, s.sealed = result, true
+	}
+	return result, nil
 }

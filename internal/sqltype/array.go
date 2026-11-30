@@ -119,6 +119,58 @@ func OwnedArrayValue(d *Descriptor, dimensions []ArrayDimension, elements []Valu
 	return ownedArray(d, dimensions, elements)
 }
 
+// ArrayElementBuffer checks elements as they are appended and publishes
+// immutable array prefixes. Once storage is allocated, copies of the buffer
+// share one append cursor; they cannot append over an already published prefix.
+type ArrayElementBuffer struct {
+	typ      *Descriptor
+	elements *[]Value
+}
+
+func NewArrayElementBuffer(d *Descriptor) (ArrayElementBuffer, error) {
+	if !d.Concrete() || !d.IsArray() {
+		return ArrayElementBuffer{}, fmt.Errorf("invalid array payload descriptor")
+	}
+	return ArrayElementBuffer{typ: d}, nil
+}
+
+func (b ArrayElementBuffer) values() []Value {
+	if b.elements == nil {
+		return nil
+	}
+	return *b.elements
+}
+
+func (b ArrayElementBuffer) Len() int { return len(b.values()) }
+
+func (b *ArrayElementBuffer) Append(element Value) error {
+	if b.typ == nil {
+		return fmt.Errorf("invalid array payload descriptor")
+	}
+	if err := checkArrayElement(b.typ.element, b.typ.IsCatalogVector(), element); err != nil {
+		return err
+	}
+	if b.elements == nil {
+		b.elements = new([]Value)
+	}
+	*b.elements = append(*b.elements, element)
+	return nil
+}
+
+// Snapshot freezes the supplied dimensions but shares the checked elements.
+// Dropping the buffer after the last snapshot transfers the backing storage
+// without copying it.
+func (b ArrayElementBuffer) Snapshot(dimensions []ArrayDimension) (Value, error) {
+	elements := b.values()
+	if err := checkArrayShape(b.typ, dimensions, len(elements)); err != nil {
+		return Value{}, err
+	}
+	return Value{typ: b.typ, array: &arrayPayload{
+		dimensions: slices.Clone(dimensions),
+		elements:   elements[:len(elements):len(elements)],
+	}}, nil
+}
+
 // EmptyACLArrayValue preserves PostgreSQL's one-dimensional empty ACL datum.
 // Generic array constructors and text input continue to normalize empty arrays.
 func EmptyACLArrayValue(d *Descriptor) (Value, error) {
@@ -131,27 +183,33 @@ func ownedArray(d *Descriptor, dimensions []ArrayDimension, elements []Value) (V
 	if err := checkArrayShape(d, dimensions, len(elements)); err != nil {
 		return Value{}, err
 	}
-	if d.IsCatalogVector() {
-		for _, element := range elements {
-			if element.typ != d.element || element.null {
-				return Value{}, fmt.Errorf("invalid catalog vector element")
-			}
-		}
-	} else {
-		for _, element := range elements {
-			if element.typ != d.element {
-				return Value{}, fmt.Errorf("foreign array element generation")
-			}
-			if !validCatalogVectorArrayElement(element, d.element) {
-				return Value{}, fmt.Errorf("invalid catalog vector array element")
-			}
+	vector := d.IsCatalogVector()
+	for _, element := range elements {
+		if err := checkArrayElement(d.element, vector, element); err != nil {
+			return Value{}, err
 		}
 	}
 	return Value{typ: d, array: &arrayPayload{dimensions: dimensions, elements: elements}}, nil
 }
 
-// checkArrayShape is shared by checked construction and mapping, whose element
-// loop has already checked every transformed leaf before publishing its buffer.
+func checkArrayElement(expected *Descriptor, vector bool, element Value) error {
+	if vector {
+		if element.typ != expected || element.null {
+			return fmt.Errorf("invalid catalog vector element")
+		}
+		return nil
+	}
+	if element.typ != expected {
+		return fmt.Errorf("foreign array element generation")
+	}
+	if !validCatalogVectorArrayElement(element, expected) {
+		return fmt.Errorf("invalid catalog vector array element")
+	}
+	return nil
+}
+
+// checkArrayShape is shared by array constructors, mapping, and append-only
+// publication. Mapping and append-only publication check leaves separately.
 func checkArrayShape(d *Descriptor, dimensions []ArrayDimension, count int) error {
 	if !d.Concrete() || !d.IsArray() || len(dimensions) > 6 {
 		return fmt.Errorf("invalid array payload descriptor or rank")

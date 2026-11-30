@@ -33,14 +33,24 @@ func bindAnyValue(b AggregateBinder, raw parser.AggregateExpr, name parser.Objec
 	if err != nil {
 		return nil, err
 	}
-	usage := arg.ResultUsage()
-	usage.Typmod = -1
-	call := AggregateCall{Provider: NewAnyValue(usage), Arguments: []expr.Expr{arg}, Operation: aggregateAnyValue}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, "any_value", sqltype.ID(2283))
+	binding := WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: unmodifiedInputUsage(arg)}
+	call, info, err := buildAnyValueCall(b, raw, binding)
 	if err != nil {
 		return nil, err
 	}
-	return b.FinishAggregate(raw, call, filter, inputCollatedInfo(b, usage, raw.Pos, arg))
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildAnyValueCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	arg := binding.Arguments[0]
+	usage := binding.Usage
+	call := AggregateCall{Provider: NewAnyValue(usage), Arguments: []expr.Expr{arg}, Operation: aggregateAnyValue}
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, "any_value", sqltype.ID(2283))
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
+	}
+	call.Routine = routine
+	return call, inputCollatedInfo(b, usage, raw.Pos, arg), nil
 }
 
 // resolveAnyValueSignature resolves any_value(anyelement); the JSON array
@@ -69,17 +79,15 @@ func resolveAnyValueSignature(
 	return argument, nil
 }
 
-func windowAnyValue(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowAnyValue(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	operand := firstOperand(operands)
 	arg, err := resolveAnyValueSignature(b, raw, name, operand.Expression, sqltype.Usage{Type: operand.Usage.Type}, types)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	usage := arg.ResultUsage()
-	usage.Typmod = -1
-	return arg, usage, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: unmodifiedInputUsage(arg), build: buildAnyValueCall}, nil
 }

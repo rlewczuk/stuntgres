@@ -40,35 +40,64 @@ func bindJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name p
 	if err != nil {
 		return nil, sqltype.Usage{}, err
 	}
+	return finishJSONObjectAggregate(b, raw, filter, WindowAggregateBinding{Arguments: args, Usage: usage})
+}
+
+func finishJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, filter expr.Expr, binding WindowAggregateBinding) (expr.Expr, sqltype.Usage, error) {
 	if b.DefaultConsumer() {
 		return nil, sqltype.Usage{}, expr.ErrorAt("42803", "aggregate functions are not allowed in DEFAULT expressions", raw.Pos)
 	}
-	strict := false
-	switch raw.Name {
-	case "json_object_agg_strict", "jsonb_object_agg_strict", "json_object_agg_unique_strict", "jsonb_object_agg_unique_strict":
-		strict = true
+	call, info, err := buildJSONObjectAggregateCall(b, raw, binding)
+	if err != nil {
+		return nil, sqltype.Usage{}, err
 	}
-	unique := false
-	switch raw.Name {
-	case "json_object_agg_unique", "jsonb_object_agg_unique", "json_object_agg_unique_strict", "jsonb_object_agg_unique_strict":
-		unique = true
+	node, err := b.FinishAggregate(raw, call, filter, info)
+	return node, binding.Returning, err
+}
+
+func buildJSONObjectAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	usage := binding.Usage
+	routineName := raw.Name
+	var strict, unique bool
+	if raw.JSON == nil {
+		switch raw.Name {
+		case "json_object_agg_strict", "jsonb_object_agg_strict", "json_object_agg_unique_strict", "jsonb_object_agg_unique_strict":
+			strict = true
+		}
+		switch raw.Name {
+		case "json_object_agg_unique", "jsonb_object_agg_unique", "json_object_agg_unique_strict", "jsonb_object_agg_unique_strict":
+			unique = true
+		}
+	} else {
+		// SQL/JSON syntax lowers to the genuine aggregate selected by its
+		// output format and NULL/unique options, not to a json_objectagg entry.
+		strict, unique = raw.JSON.Absent, raw.JSON.Unique
+		routineName = "json_object_agg"
+		if usage.Type.ID() == sqltype.JSONB {
+			routineName = "jsonb_object_agg"
+		}
+		if unique {
+			routineName += "_unique"
+		}
+		if strict {
+			routineName += "_strict"
+		}
 	}
 	operation := AggregateJSONObject
 	if strict {
 		operation = AggregateJSONObjectStrict
 	}
-	call := AggregateCall{
-		Provider:     NewJSONObjectAggregate(usage, strict, unique),
-		Arguments:    []expr.Expr{args[0], args[1]},
-		Operation:    operation,
-		IncludeNulls: true,
-	}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.ID(2276), sqltype.ID(2276))
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.ID(2276), sqltype.ID(2276))
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	node, err := b.FinishAggregate(raw, call, filter, b.Info(usage, raw.Pos, expr.Properties{StageDependent: true}))
-	return node, sqltype.Usage{}, err
+	return AggregateCall{
+		Provider:     NewJSONObjectAggregate(usage, strict, unique),
+		Arguments:    []expr.Expr{binding.Arguments[0], binding.Arguments[1]},
+		Operation:    operation,
+		Routine:      routine,
+		IncludeNulls: true,
+	}, b.Info(usage, raw.Pos, expr.Properties{StageDependent: true}), nil
 }
 
 // resolveJSONObjectAggregateSignature is the signature and inference
@@ -131,33 +160,7 @@ func bindSQLJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, nam
 	if err != nil {
 		return nil, sqltype.Usage{}, err
 	}
-	if b.DefaultConsumer() {
-		return nil, sqltype.Usage{}, expr.ErrorAt("42803", "aggregate functions are not allowed in DEFAULT expressions", raw.Pos)
-	}
-	operation := AggregateJSONObject
-	if raw.JSON.Absent {
-		operation = AggregateJSONObjectStrict
-	}
-	provider := NewJSONObjectAggregate(usage, raw.JSON.Absent, raw.JSON.Unique)
-	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{args[0], args[1]}, Operation: operation, IncludeNulls: true}
-	// SQL/JSON syntax lowers to the genuine aggregate selected by its output
-	// format and NULL/unique options, not to a json_objectagg pg_proc entry.
-	routineName := "json_object_agg"
-	if usage.Type.ID() == sqltype.JSONB {
-		routineName = "jsonb_object_agg"
-	}
-	if raw.JSON.Unique {
-		routineName += "_unique"
-	}
-	if raw.JSON.Absent {
-		routineName += "_strict"
-	}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, routineName, sqltype.ID(2276), sqltype.ID(2276))
-	if err != nil {
-		return nil, sqltype.Usage{}, err
-	}
-	node, err := b.FinishAggregate(raw, call, filter, b.Info(usage, raw.Pos, expr.Properties{StageDependent: true}))
-	return node, returning, err
+	return finishJSONObjectAggregate(b, raw, filter, WindowAggregateBinding{Arguments: args, Usage: usage, Returning: returning})
 }
 
 // resolveSQLJSONObjectAggregate resolves children and JSON options before
@@ -229,36 +232,40 @@ func resolveSQLJSONObjectAggregate(b Binder, raw parser.AggregateExpr, name pars
 	return args, b.Type(id).Usage(), returning, nil
 }
 
-func windowJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	args, usage, err := resolveJSONObjectAggregateSignature(b, raw, name, operands, types)
-	return args[0], usage, err
+	if err != nil {
+		return WindowAggregateBinding{}, err
+	}
+	return WindowAggregateBinding{Arguments: args, Usage: usage, build: buildJSONObjectAggregateCall}, nil
 }
 
 // windowSQLJSONObjectAggregate resolves JSON_OBJECTAGG with OVER: options,
 // then FILTER, then the RETURNING conversion. Without SQL/JSON syntax the
 // name has no ordinary signature.
-func windowSQLJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowSQLJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	if raw.JSON == nil {
 		_, types, err := windowAggregateOperands(b, raw, plainTypeName)
 		if err != nil {
-			return nil, sqltype.Usage{}, err
+			return WindowAggregateBinding{}, err
 		}
-		return nil, sqltype.Usage{}, ResolutionError(name, raw.Pos, types, false)
+		return WindowAggregateBinding{}, ResolutionError(name, raw.Pos, types, false)
 	}
-	_, usage, returning, err := resolveSQLJSONObjectAggregate(b, raw, name)
+	args, usage, returning, err := resolveSQLJSONObjectAggregate(b, raw, name)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	if _, err = b.AnalyzeAggregateFilter(raw); err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	if returning.Type != nil {
-		_, err = JSONReturningCoercion(usage, returning, raw.JSON.Output)
-		usage = returning
+		if _, err := JSONReturningCoercion(usage, returning, raw.JSON.Output); err != nil {
+			return WindowAggregateBinding{}, err
+		}
 	}
-	return nil, usage, err
+	return WindowAggregateBinding{Arguments: args, Usage: usage, Returning: returning, build: buildJSONObjectAggregateCall}, nil
 }

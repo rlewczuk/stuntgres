@@ -19,11 +19,10 @@ type AggregateDefinition struct {
 	// also returns the RETURNING usage (zero when absent), which the engine
 	// applies as an assignment coercion after its aggregate ownership checks.
 	BindReturning func(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error)
-	// Window resolves the signature of a window call of the aggregate with
-	// the same analysis, without building a provider or registering
-	// aggregate state. It returns the coerced argument and the result usage.
-	// The WITHIN GROUP aggregates have none (see their entry).
-	Window func(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error)
+	// Window analyzes the signature and coerces the arguments, deferring
+	// provider construction until after OVER's placement and modifier checks.
+	// WITHIN GROUP aggregates have no window signature.
+	Window func(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error)
 	// ProbeCall performs pure pseudo-signature applicability before a winner
 	// is handed back to this family's normal aggregate binder.
 	ProbeCall callShape

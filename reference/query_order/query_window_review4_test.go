@@ -13,7 +13,7 @@ func queryWindowReview4Failure(q, code, message, marker string) fixture.Step {
 
 // Every ordinary parent below has a real callable for its completed child.
 // Its own aggregate-argument prohibition must precede the containing window's
-// later nesting/signature/capability analysis, including the excluded SUM path.
+// later nesting and signature analysis.
 func TestReferenceQueryWindowReview4NearestAggregate(t *testing.T) {
 	for _, tc := range []struct{ name, args string }{
 		{"count", "$window"}, {"sum", "$window"}, {"avg", "$window"},
@@ -84,14 +84,9 @@ func TestReferenceQueryWindowReview4LexicalBoundaries(t *testing.T) {
 					}
 					queryWindowRoutes(t, p, b, fixture.Select(prefix+q, names, []string{"INT8", "INT8"}, [][]any{{int64(1), int64(1)}}))
 				}
-				// A child query may contain windows even inside an outer window argument;
-				// native still excludes count(expr), rather than inventing a nesting error.
+				// A child query may contain windows even inside an outer window argument.
 				q := prefix + "SELECT count((SELECT row_number() OVER ())) OVER () AS n"
 				s := fixture.Select(q, []string{"n"}, []string{"INT8"}, [][]any{{int64(1)}})
-				if !b.PG {
-					s = queryWindowReview4Failure(q, "0A000", "window function provider is unsupported", "count")
-					s.SelectRows = true
-				}
 				queryWindowRoutes(t, p, b, s)
 				// Pinned PG resolves both invalid outer callables before same-query
 				// nesting analysis: both arguments are bigint.

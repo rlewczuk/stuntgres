@@ -314,7 +314,12 @@ func ValidateMarkedQueryJoin(
 				return err
 			}
 			if call.Operation == plan.WindowAggregate {
-				if err := exec.AdmitAggregateSupport(&local, &plan.AggregateCall{Provider: call.Provider, Procedure: call.Procedure}); err != nil {
+				aggregate := plan.AggregateCall{Provider: call.Provider, Procedure: call.Procedure, RoutineRecipe: recipe}
+				if _, stringState := call.Provider.(functions.StringAggregateProvider); stringState {
+					aggregate.Operation = functions.AggregateString
+					copy(aggregate.PrimaryStringSupport[:], call.PrimaryStringSupport[:])
+				}
+				if err := exec.AdmitAggregateSupport(&local, &aggregate); err != nil {
 					return err
 				}
 				if err := initializeAggregateSupports(&local, call.Provider); err != nil {

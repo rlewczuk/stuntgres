@@ -24,7 +24,7 @@ func correlationBindingError(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixt
 }
 
 func TestReferenceCorrelationRegressionDiagnostics(t *testing.T) {
-	correlationScenario(t, func(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorder, pg bool) {
+	correlationScenario(t, func(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorder, _ bool) {
 		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, r, s) }
 		run(fixture.Exec("CREATE TABLE t(i INTEGER,n NUMERIC)", 0))
 		run(fixture.Exec("INSERT INTO t VALUES (1,1e309)", 1))
@@ -68,14 +68,9 @@ func TestReferenceCorrelationRegressionDiagnostics(t *testing.T) {
 				correlationBindingError(t, p, c, r, q, d, true)
 			}
 			q := "SELECT pg_catalog.\"" + name + "\"(3*i,i) OVER () FROM t"
-			if pg {
-				want := []any{nil, float64(0), nil, float64(1), float64(3), int64(1), nil, nil}
-				statisticalBoth(t, p, c, r, fixture.Select(q, []string{name}, []string{correlationTypes[i]}, [][]any{{want[i]}}))
-			} else {
-				d := fixture.ControlsReferenceDiagnostic("0A000", "window function provider is unsupported")
-				d.Position = "8"
-				correlationBindingError(t, p, c, r, q, d, false)
-			}
+			want := []any{nil, float64(0), nil, float64(1), float64(3), int64(1), nil, nil}
+			statisticalBoth(t, p, c, r, fixture.Select(q, []string{name}, []string{correlationTypes[i]}, [][]any{{want[i]}}))
+			statisticalBoth(t, p, c, r, fixture.Exec(q, 1))
 		}
 		// Shared argument-demand semantics need one floating and one exact-count
 		// witness, not an eight-name Cartesian product of identical execution paths.

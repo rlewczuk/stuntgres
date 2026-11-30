@@ -37,20 +37,28 @@ func bindSum(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName
 	if err != nil {
 		return nil, err
 	}
-	provider, operation, err := SumProvider(b, arg.ResultUsage().Type)
+	call, info, err := buildSumCall(b, raw, WindowAggregateBinding{Arguments: [2]expr.Expr{arg}})
 	if err != nil {
 		return nil, err
+	}
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildSumCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	arg := binding.Arguments[0]
+	provider, operation, err := SumProvider(b, arg.ResultUsage().Type)
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
 	}
 	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: operation}
 	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, "sum", arg.ResultUsage().Type.ID())
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	return b.FinishAggregate(raw, call, filter, b.Info(provider.ResultUsage(), raw.Pos, expr.Properties{}))
+	return call, b.Info(provider.ResultUsage(), raw.Pos, expr.Properties{}), nil
 }
 
-// SumProvider selects the SUM algorithm for a resolved input type. Window
-// SUM shares it for its numeric inputs.
+// SumProvider selects the ordinary and window SUM algorithm for a resolved input type.
 func SumProvider(b Binder, typ *sqltype.Descriptor) (AggregateProvider, AggregateOperation, error) {
 	switch typ.ID() {
 	case sqltype.Int2, sqltype.Int4:
@@ -108,21 +116,22 @@ func sumSignatureError(name parser.ObjectName, pos parser.Position, types []stri
 	return d
 }
 
-func windowSum(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowSum(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, catalogTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	arg, err := resolveSumSignature(b, raw, name, firstOperand(operands), types)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	switch arg.ResultUsage().Type.ID() {
+	typ := arg.ResultUsage().Type
+	usage := typ.Usage()
+	switch typ.ID() {
 	case sqltype.Int2, sqltype.Int4:
-		return arg, b.Type(sqltype.Int8).Usage(), nil
+		usage = b.Type(sqltype.Int8).Usage()
 	case sqltype.Int8, sqltype.Numeric:
-		return arg, b.Type(sqltype.Numeric).Usage(), nil
-	default:
-		return arg, arg.ResultUsage(), nil
+		usage = b.Type(sqltype.Numeric).Usage()
 	}
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: usage, build: buildSumCall}, nil
 }

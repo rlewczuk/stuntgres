@@ -36,19 +36,35 @@ func bindStringAggregate(b AggregateBinder, raw parser.AggregateExpr, name parse
 	if err != nil {
 		return nil, err
 	}
-	properties := expr.MergeProperties(value.Properties(), separator.Properties())
-	properties.StageDependent = true
-	info, err := b.CollatedInfo(b.Info(value.ResultUsage().Type.Usage(), raw.Pos, properties), value, separator)
-	if err != nil {
-		return nil, err
-	}
-	call := AggregateCall{Provider: NewStringAggregateProvider(info.Usage), Arguments: []expr.Expr{value, separator}, Operation: AggregateString}
-	formal := value.ResultUsage().Type.ID()
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, "string_agg", formal, formal)
+	call, info, err := buildStringAggregateCall(b, raw, WindowAggregateBinding{
+		Arguments: [2]expr.Expr{value, separator},
+		Usage:     value.ResultUsage().Type.Usage(),
+	})
 	if err != nil {
 		return nil, err
 	}
 	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildStringAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	value, separator := binding.Arguments[0], binding.Arguments[1]
+	properties := expr.MergeProperties(value.Properties(), separator.Properties())
+	properties.StageDependent = true
+	info, err := b.CollatedInfo(b.Info(binding.Usage, raw.Pos, properties), value, separator)
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
+	}
+	formal := value.ResultUsage().Type.ID()
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, "string_agg", formal, formal)
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
+	}
+	return AggregateCall{
+		Provider:  NewStringAggregateProvider(info.Usage),
+		Arguments: []expr.Expr{value, separator},
+		Operation: AggregateString,
+		Routine:   routine,
+	}, info, nil
 }
 
 func resolveStringAggregateSignature(
@@ -89,14 +105,18 @@ func resolveStringAggregateSignature(
 	return value, separator, err
 }
 
-func windowStringAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowStringAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	arg, _, err := resolveStringAggregateSignature(b, raw, name, operands, types)
+	value, separator, err := resolveStringAggregateSignature(b, raw, name, operands, types)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	return arg, arg.ResultUsage(), nil
+	return WindowAggregateBinding{
+		Arguments: [2]expr.Expr{value, separator},
+		Usage:     value.ResultUsage().Type.Usage(),
+		build:     buildStringAggregateCall,
+	}, nil
 }

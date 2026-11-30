@@ -25,17 +25,26 @@ func bindBooleanAggregate(b AggregateBinder, raw parser.AggregateExpr, name pars
 	if err != nil {
 		return nil, err
 	}
-	typ := arg.ResultUsage().Type
+	binding := WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: arg.ResultUsage().Type.Usage()}
+	call, info, err := buildBooleanAggregateCall(b, raw, binding)
+	if err != nil {
+		return nil, err
+	}
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildBooleanAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
 	operation := aggregateAnd
 	if raw.Name == "bool_or" {
 		operation = aggregateOr
 	}
-	call := AggregateCall{Provider: NewBooleanAggregateProvider(typ.Usage(), operation == aggregateAnd), Arguments: []expr.Expr{arg}, Operation: operation}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.Bool)
+	call := AggregateCall{Provider: NewBooleanAggregateProvider(binding.Usage, operation == aggregateAnd), Arguments: []expr.Expr{binding.Arguments[0]}, Operation: operation}
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, sqltype.Bool)
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	return b.FinishAggregate(raw, call, filter, b.Info(typ.Usage(), raw.Pos, expr.Properties{}))
+	call.Routine = routine
+	return call, b.Info(binding.Usage, raw.Pos, expr.Properties{}), nil
 }
 
 // resolveBooleanAggregateSignature resolves and coerces the callable
@@ -55,14 +64,14 @@ func resolveBooleanAggregateSignature(b Binder, raw parser.AggregateExpr, name p
 	return coerceConditional(b, operands[0], typ.Usage(), raw.Name)
 }
 
-func windowBooleanAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowBooleanAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	arg, err := resolveBooleanAggregateSignature(b, raw, name, operands, types)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	return arg, arg.ResultUsage(), nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: arg.ResultUsage().Type.Usage(), build: buildBooleanAggregateCall}, nil
 }

@@ -37,6 +37,15 @@ func bindBitwiseAggregate(b AggregateBinder, raw parser.AggregateExpr, name pars
 	if err != nil {
 		return nil, err
 	}
+	binding := WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: arg.ResultUsage().Type.Usage()}
+	call, info, err := buildBitwiseAggregateCall(b, raw, binding)
+	if err != nil {
+		return nil, err
+	}
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildBitwiseAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
 	operation := AggregateBitAnd
 	if raw.Name == "bit_or" {
 		operation = AggregateBitOr
@@ -44,10 +53,10 @@ func bindBitwiseAggregate(b AggregateBinder, raw parser.AggregateExpr, name pars
 	if raw.Name == "bit_xor" {
 		operation = AggregateBitXor
 	}
-	usage := arg.ResultUsage().Type.Usage()
+	usage := binding.Usage
 	operator, err := bitwiseAggregateOperator(operation)
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
 	var provider AggregateProvider
 	if usage.Type.ID() == sqltype.Bit {
@@ -55,20 +64,20 @@ func bindBitwiseAggregate(b AggregateBinder, raw parser.AggregateExpr, name pars
 	} else {
 		bound, err := sqltype.BindBitwise(operator, usage.Type, usage.Type)
 		if err != nil {
-			return nil, err
+			return AggregateCall{}, expr.Info{}, err
 		}
 		provider = NewIntegralBitwiseAggregateProvider(usage, operator, bound)
 	}
-	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: operation}
+	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{binding.Arguments[0]}, Operation: operation}
 	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, usage.Type.ID())
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	return b.FinishAggregate(raw, call, filter, b.Info(usage, raw.Pos, expr.Properties{}))
+	return call, b.Info(usage, raw.Pos, expr.Properties{}), nil
 }
 
 // resolveBitwiseAggregateSignature resolves and coerces the callable; window
-// calls share it and never build a provider.
+// signature analysis shares it without constructing a provider.
 func resolveBitwiseAggregateSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operand Argument, types []string) (expr.Expr, error) {
 	if len(raw.Args) > 100 {
 		return nil, aggregateLimitError(raw.Pos)
@@ -108,14 +117,14 @@ func bitwiseAggregateOperator(operation AggregateOperation) (sqltype.BitwiseOper
 	}
 }
 
-func windowBitwiseAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowBitwiseAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, catalogTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	arg, err := resolveBitwiseAggregateSignature(b, raw, name, firstOperand(operands), types)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	return arg, arg.ResultUsage().Type.Usage(), nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: arg.ResultUsage().Type.Usage(), build: buildBitwiseAggregateCall}, nil
 }

@@ -157,13 +157,13 @@ func (b *Binder) AnalyzeAggregateFilter(raw parser.AggregateExpr) (expr.Expr, er
 	return b.BindAggregateFilter(raw)
 }
 
-func (b *Binder) FinishAggregate(raw parser.AggregateExpr, call functions.AggregateCall, filter expr.Expr, info expr.Info) (expr.Expr, error) {
+func (b *Binder) captureBuiltinAggregate(call functions.AggregateCall, stringSupportCount int) (plan.AggregateCall, error) {
 	// The function-owned carrier was selected in this immutable binding
 	// snapshot. Retain that declaration now, before any later catalog COW.
 	descriptor, present := catalog.DescriptorAt(b.BindingCatalog(), b.DefinitionReader(), call.Routine.Address)
 	procedure, ok := descriptor.(*catalog.Procedure)
 	if !present || !ok || procedure.Builtin == nil {
-		return nil, fmt.Errorf("stuntgres: missing captured builtin aggregate declaration")
+		return plan.AggregateCall{}, fmt.Errorf("stuntgres: missing captured builtin aggregate declaration")
 	}
 	selected := plan.AggregateCall{
 		Provider:     call.Provider,
@@ -179,18 +179,27 @@ func (b *Binder) FinishAggregate(raw parser.AggregateExpr, call functions.Aggreg
 	if _, stringState := call.Provider.(functions.StringAggregateProvider); stringState {
 		definition := catalog.StringAggregateDefinition(procedure.Builtin.Identity.ID)
 		if definition.Function == 0 {
-			return nil, fmt.Errorf("stuntgres: missing builtin string aggregate capability")
+			return plan.AggregateCall{}, fmt.Errorf("stuntgres: missing builtin string aggregate capability")
 		}
-		for i := range selected.PrimaryStringSupport {
+		for i := range stringSupportCount {
 			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: definition.Functions[i]}
 			descriptor, found := catalog.DescriptorAt(b.BindingCatalog(), b.DefinitionReader(), address)
 			support, valid := descriptor.(*catalog.Procedure)
 			if !found || !valid || support.Builtin == nil || support.Builtin.Identity.ID != address.ObjectID {
-				return nil, fmt.Errorf("stuntgres: missing string aggregate support declaration")
+				return plan.AggregateCall{}, fmt.Errorf("stuntgres: missing string aggregate support declaration")
 			}
 			selected.PrimaryStringSupport[i] = support
 			b.aggregateSupportDependency(b.Host.CatalogOwner().Domain.Ref(b.BindingCatalog().Epoch(), support.Address()), support.Revision())
 		}
+	}
+	return selected, nil
+}
+
+func (b *Binder) FinishAggregate(raw parser.AggregateExpr, call functions.AggregateCall, filter expr.Expr, info expr.Info) (expr.Expr, error) {
+	var selected plan.AggregateCall
+	selected, err := b.captureBuiltinAggregate(call, len(selected.PrimaryStringSupport))
+	if err != nil {
+		return nil, err
 	}
 	result, err := b.finishAggregate(raw, selected, filter, info)
 	if err != nil || !call.RetainUntypedArgument {

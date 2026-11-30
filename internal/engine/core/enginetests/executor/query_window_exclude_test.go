@@ -127,12 +127,12 @@ func (c *excludeCancelContext) Err() error {
 		n := runtime.Callers(2, pcs[:])
 		frames := runtime.CallersFrames(pcs[:n])
 		window, hit, sum := false, false, false
-		finalize, publication := false, false
+		finalize, snapshot, publication := false, false, false
 		caller := ""
 		for {
 			frame, more := frames.Next()
 			// Skip only checkpoint plumbing, not aggregate/support frames:
-			// sum-output must observe openWindowNode after real finalization.
+			// Observe openWindowNode only after the provider returns.
 			if caller == "" && frame.Function != "stuntgres/internal/engine/exec.sampleCheckpoint" {
 				caller = frame.Function
 			}
@@ -141,21 +141,28 @@ func (c *excludeCancelContext) Err() error {
 			hit = hit || strings.Contains(frame.Function, c.phase)
 			finalize = finalize || strings.HasSuffix(frame.Function, ".IntegralSum.Finalize")
 			publication = publication || strings.HasSuffix(frame.Function, "exec.Finalize")
+			snapshot = snapshot || strings.HasSuffix(frame.Function, ".(*ArrayAggregateProvider).FinalizeWindow")
 			if !more {
 				break
 			}
 		}
-		c.computed = c.computed || window && finalize
-		if c.phase == "sum-output" {
+		if strings.HasPrefix(c.phase, "array-") {
+			c.computed = c.computed || window && snapshot
+		} else {
+			c.computed = c.computed || window && finalize
+		}
+		outsideWindow := c.phase == "sum-publication" || c.phase == "array-publication"
+		switch c.phase {
+		case "sum-output", "array-output":
 			hit = c.computed && strings.HasSuffix(caller, ".openWindowNode")
-		}
-		if c.phase == "sum-publication" {
+		case "sum-publication", "array-publication":
 			hit = c.computed && publication && !window
-		}
-		if c.phase == "ColumnExpr.Eval" {
+		case "array-snapshot":
+			hit = snapshot
+		case "ColumnExpr.Eval":
 			hit = hit && sum
 		}
-		if hit && (window || c.phase == "sum-publication") {
+		if hit && (window || outsideWindow) {
 			c.entered = true
 			c.cancel()
 		}
@@ -190,6 +197,58 @@ func TestQueryWindowExcludeCancellation(t *testing.T) {
 				recovered.Close()
 			})
 		}
+	}
+}
+
+func TestQueryWindowBuiltinProviderCancellation(t *testing.T) {
+	for _, phase := range []string{"array-snapshot", "array-output", "array-publication"} {
+		t.Run(phase, func(t *testing.T) {
+			query, source := enginetest.QueryFixture(t, engine.New(), `SELECT array_agg(v)
+				OVER (ORDER BY id ROWS UNBOUNDED PRECEDING) FROM t ORDER BY id`)
+			continuation, err := exec.CaptureSource(context.Background(), source.View, source.Ref)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer continuation.Close()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			probe := &excludeCancelContext{Context: ctx, cancel: cancel, phase: phase}
+			rows, n, err := exec.Finalize(probe, query.Root, source, nil)
+			if !probe.entered || !probe.computed || !errors.Is(err, context.Canceled) || rows != nil || n != 0 {
+				t.Fatal("canceled array window published rows", probe.entered, probe.computed, rows, n, err)
+			}
+			if source.View != nil || source.ReadLease != nil || source.Input != nil || source.WindowValues != nil {
+				t.Fatal("canceled array window retained source resources")
+			}
+			source.Close()
+			source.Close()
+
+			recovered, n, err := exec.Finalize(context.Background(), query.Root, continuation, nil)
+			if err != nil || recovered == nil || n != 4 {
+				t.Fatal(recovered, n, err)
+			}
+			defer recovered.Close()
+			tuple := make([]sqltype.Value, 1)
+			// Zero denotes the sole SQL NULL in the fixture; that position must
+			// survive array_agg and appear in every subsequent prefix.
+			input := [...]int64{1, 0, 2, 1}
+			for i := range input {
+				present, err := recovered.Next(context.Background(), tuple)
+				if !present || err != nil || tuple[0].Type() == nil || tuple[0].Type().ID() != 1007 || tuple[0].ArrayLen() != i+1 {
+					t.Fatal("wrong recovered array prefix", i, present, err, tuple)
+				}
+				for j, want := range input[:i+1] {
+					element := tuple[0].ArrayElement(j)
+					value, err := element.Integer()
+					if want == 0 && !element.IsNull() || want != 0 && (err != nil || value != want) {
+						t.Fatal("wrong recovered array element", i, j, element)
+					}
+				}
+			}
+			if present, err := recovered.Next(context.Background(), tuple); present || err != nil {
+				t.Fatal(present, err)
+			}
+		})
 	}
 }
 

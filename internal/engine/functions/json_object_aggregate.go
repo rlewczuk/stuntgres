@@ -44,9 +44,18 @@ func (p JSONObjectAggregate) Advance(ctx context.Context, state any, values []sq
 	return p.plan.Advance(ctx, s, key, value)
 }
 func (p JSONObjectAggregate) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+	return p.finalize(ctx, state, false)
+}
+func (p JSONObjectAggregate) FinalizeWindow(ctx context.Context, state any, _ expr.Context) (sqltype.Value, error) {
+	return p.finalize(ctx, state, true)
+}
+func (p JSONObjectAggregate) finalize(ctx context.Context, state any, snapshot bool) (sqltype.Value, error) {
 	s, ok := state.(*sqltype.JSONObjectAggregateState)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid JSON object aggregate state")
+	}
+	if snapshot {
+		return p.plan.Snapshot(ctx, s)
 	}
 	return p.plan.Finalize(ctx, s)
 }

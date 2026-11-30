@@ -25,22 +25,16 @@ func TestReferenceRangeAggregateModifierBoundaries(t *testing.T) {
 						}
 						for _, form := range []string{"DISTINCT v", "v ORDER BY v", "v) OVER("} {
 							q := "SELECT " + name + "(" + form + ") FROM r"
-							if b.PG {
-								want := [][]any{{datum}}
-								if form == "v) OVER(" {
-									want = [][]any{{datum}, {datum}}
-								}
-								rangeAggregateRoutes(t, p, b, rangeAggregateStep(true, q, []string{name}, []string{result}, want))
+							if form == "v) OVER(" {
+								rangeAggregateRoutes(t, p, b, rangeAggregateStep(b.PG, q, []string{name}, []string{result}, [][]any{{datum}, {datum}}))
+							} else if b.PG {
+								rangeAggregateRoutes(t, p, b, rangeAggregateStep(true, q, []string{name}, []string{result}, [][]any{{datum}}))
 							} else {
 								d := fixture.ControlsReferenceDiagnostic("42883", "could not identify an equality operator for type "+strings.ToLower(input))
 								position := strings.Index(q, "DISTINCT ") + len("DISTINCT ") + 1
 								if form == "v ORDER BY v" {
 									d = fixture.ControlsReferenceDiagnostic("0A000", "aggregate ordering is unsupported for type "+strings.ToLower(input))
 									position = strings.LastIndex(q, "v)") + 1
-								}
-								if form == "v) OVER(" {
-									d = fixture.ControlsReferenceDiagnostic("0A000", "window function provider is unsupported")
-									position = 8
 								}
 								d.Position = strconv.Itoa(position)
 								for _, prepared := range []bool{false, true} {

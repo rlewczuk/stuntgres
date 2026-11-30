@@ -59,7 +59,7 @@ func TestReferenceStatisticalAggregateArgumentEvaluation(t *testing.T) {
 }
 
 func TestReferenceStatisticalAggregateParserWindow(t *testing.T) {
-	statisticalScenario(t, func(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorder, pg bool) {
+	statisticalScenario(t, func(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorder, _ bool) {
 		fixture.RunStep(t, p.Ctx, c, r, fixture.Exec("CREATE TABLE t(i INTEGER)", 0))
 		fixture.RunStep(t, p.Ctx, c, r, fixture.Exec("INSERT INTO t VALUES (1),(2),(3)", 3))
 		for _, name := range append(append([]string{}, statisticalNames...), regressionNames...) {
@@ -75,21 +75,7 @@ func TestReferenceStatisticalAggregateParserWindow(t *testing.T) {
 				want = "0.81649658092772603273"
 			}
 			q := "SELECT pg_catalog.\"" + name + "\"(" + args + ") OVER () FROM t"
-			if pg {
-				statisticalBoth(t, p, c, r, fixture.Select(q, []string{name}, []string{typ}, [][]any{{want}, {want}, {want}}))
-			} else {
-				d := fixture.ControlsReferenceDiagnostic("0A000", "window function provider is unsupported")
-				d.Position = "8"
-				s := fixture.ErrorDiagnostic(q, d)
-				s.SelectRows, s.ErrorStage = true, "execute"
-				for _, prepared := range []bool{false, true} {
-					s.Prepared = prepared
-					if prepared {
-						s.ErrorStage = "prepare"
-					}
-					fixture.RunStep(t, p.Ctx, c, r, s)
-				}
-			}
+			statisticalBoth(t, p, c, r, fixture.Select(q, []string{name}, []string{typ}, [][]any{{want}, {want}, {want}}))
 			badArgs, badTypes := "TRUE", "boolean"
 			if strings.HasPrefix(name, "regr_") {
 				badArgs, badTypes = "TRUE,i", "boolean, integer"

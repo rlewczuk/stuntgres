@@ -31,30 +31,42 @@ func bindArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser
 	if err != nil {
 		return nil, err
 	}
-	arg, usage, arrays, err := resolveArrayAggregateSignature(b, raw, name, operand, types)
+	arg, usage, err := resolveArrayAggregateSignature(b, raw, name, operand, types)
 	if err != nil {
 		return nil, err
 	}
-	properties := arg.Properties()
-	properties.StageDependent = true
-	info := b.Info(usage, raw.Pos, properties)
-	info.CollationConflict, info.CollationExplicit = arg.CollationIndeterminate(), arg.ExplicitCollation()
-	operation := AggregateArrayScalar
-	if arrays {
-		operation = AggregateArrayArray
-	}
-	call := AggregateCall{
-		Provider:     NewArrayAggregateProvider(arg.ResultUsage().Type, usage, arrays),
-		Arguments:    []expr.Expr{arg},
-		Operation:    operation,
-		IncludeNulls: true,
-	}
-	formal := arrayAggregateFormal(arg.ResultUsage().Type)
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, "array_agg", formal)
+	call, info, err := buildArrayAggregateCall(b, raw, WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: usage})
 	if err != nil {
 		return nil, err
 	}
 	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildArrayAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	arg, usage := binding.Arguments[0], binding.Usage
+	properties := arg.Properties()
+	properties.StageDependent = true
+	info := b.Info(usage, raw.Pos, properties)
+	info.CollationConflict, info.CollationExplicit = arg.CollationIndeterminate(), arg.ExplicitCollation()
+	input := arg.ResultUsage().Type
+	formal := arrayAggregateFormal(input)
+	arrays := formal == 2277
+	operation := AggregateArrayScalar
+	if arrays {
+		operation = AggregateArrayArray
+	}
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, "array_agg", formal)
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
+	}
+	call := AggregateCall{
+		Provider:     NewArrayAggregateProvider(input, usage, arrays),
+		Arguments:    []expr.Expr{arg},
+		Operation:    operation,
+		Routine:      routine,
+		IncludeNulls: true,
+	}
+	return call, info, nil
 }
 
 func resolveArrayAggregateSignature(
@@ -63,45 +75,47 @@ func resolveArrayAggregateSignature(
 	name parser.ObjectName,
 	operand Argument,
 	types []string,
-) (expr.Expr, sqltype.Usage, bool, error) {
+) (expr.Expr, sqltype.Usage, error) {
 	if len(raw.Args) > 100 {
-		return nil, sqltype.Usage{}, false, aggregateLimitError(raw.Pos)
+		return nil, sqltype.Usage{}, aggregateLimitError(raw.Pos)
 	}
 	visible, err := b.BuiltinVisible(name)
 	if err != nil {
-		return nil, sqltype.Usage{}, false, err
+		return nil, sqltype.Usage{}, err
 	}
 	if !visible || raw.Star || len(raw.Args) != 1 {
-		return nil, sqltype.Usage{}, false, ResolutionError(name, raw.Pos, types, false)
+		return nil, sqltype.Usage{}, ResolutionError(name, raw.Pos, types, false)
 	}
 	if !operand.Usage.Type.Concrete() {
-		return nil, sqltype.Usage{}, false, ResolutionError(name, raw.Pos, types, true)
+		return nil, sqltype.Usage{}, ResolutionError(name, raw.Pos, types, true)
 	}
 	arg := operand.Expression
 	usage := arg.ResultUsage()
 	usage.Typmod = -1
-	arrays := arrayAggregateFormal(usage.Type) == 2277
-	if arrays {
+	if arrayAggregateFormal(usage.Type) == 2277 {
 		usage.Type = usage.Type.BaseType()
 		arg, err = coerceConditional(b, operand, usage, raw.Name)
 		if err != nil {
-			return nil, sqltype.Usage{}, false, err
+			return nil, sqltype.Usage{}, err
 		}
 	} else {
 		array, ok := b.ArrayType(usage.Type)
 		if !ok || !array.Concrete() {
-			return nil, sqltype.Usage{}, false, sqlstate.New("42704", "could not find array type for data type "+b.DiagnosticTypeName(usage.Type))
+			return nil, sqltype.Usage{}, sqlstate.New("42704", "could not find array type for data type "+b.DiagnosticTypeName(usage.Type))
 		}
 		usage.Type = array
 	}
-	return arg, usage, arrays, nil
+	return arg, usage, nil
 }
 
-func windowArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, catalogTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	arg, usage, _, err := resolveArrayAggregateSignature(b, raw, name, firstOperand(operands), types)
-	return arg, usage, err
+	arg, usage, err := resolveArrayAggregateSignature(b, raw, name, firstOperand(operands), types)
+	if err != nil {
+		return WindowAggregateBinding{}, err
+	}
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: usage, build: buildArrayAggregateCall}, nil
 }

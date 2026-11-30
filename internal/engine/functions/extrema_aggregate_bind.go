@@ -33,12 +33,21 @@ func bindExtrema(b AggregateBinder, raw parser.AggregateExpr, name parser.Object
 	if err != nil {
 		return nil, err
 	}
-	selected := arg.ResultUsage().Type
-	usage := arg.ResultUsage()
-	usage.Typmod = -1
-	comparison, err := sqltype.BindComparison(selected, selected, usage.Collation, arg.CollationIndeterminate())
+	binding := WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: unmodifiedInputUsage(arg)}
+	call, info, err := buildExtremaCall(b, raw, binding)
 	if err != nil {
 		return nil, err
+	}
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildExtremaCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	arg := binding.Arguments[0]
+	usage := binding.Usage
+	selected := usage.Type
+	comparison, err := sqltype.BindComparison(selected, selected, usage.Collation, arg.CollationIndeterminate())
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
 	}
 	operation := AggregateMin
 	if raw.Name == "max" {
@@ -48,9 +57,15 @@ func bindExtrema(b AggregateBinder, raw parser.AggregateExpr, name parser.Object
 	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: operation}
 	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, selected.ID())
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	return b.FinishAggregate(raw, call, filter, inputCollatedInfo(b, usage, raw.Pos, arg))
+	return call, inputCollatedInfo(b, usage, raw.Pos, arg), nil
+}
+
+func unmodifiedInputUsage(arg expr.Expr) sqltype.Usage {
+	usage := arg.ResultUsage()
+	usage.Typmod = -1
+	return usage
 }
 
 // inputCollatedInfo is the info of an aggregate whose result is its input:
@@ -94,16 +109,14 @@ func resolveExtremaSignature(b Binder, raw parser.AggregateExpr, name parser.Obj
 	return coerceConditional(b, operand, selected.Usage(), raw.Name)
 }
 
-func windowExtrema(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowExtrema(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, domainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	arg, err := resolveExtremaSignature(b, raw, name, firstOperand(operands), types)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	usage := arg.ResultUsage()
-	usage.Typmod = -1
-	return arg, usage, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: unmodifiedInputUsage(arg), build: buildExtremaCall}, nil
 }

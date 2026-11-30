@@ -55,17 +55,12 @@ func TestReferenceJSONObjectUniqueAggregateValues(t *testing.T) {
 				jsonArrayAggregateRoutes(t, p, b, jsonArrayAggregateSelect("SELECT "+f.name+"(k,v) FILTER(WHERE v=1) AS v FROM(VALUES('a',1),('a',2),(NULL,3)) x(k,v)", f.typ, f.singleton))
 				jsonArrayAggregateRoutes(t, p, b, fixture.Select("SELECT g,"+f.name+"('a',1) AS v FROM jou_input WHERE id<>2 GROUP BY g ORDER BY g", []string{"g", "v"}, []string{"TEXT", f.typ}, [][]any{{"a", f.singleton}, {"b", f.singleton}}))
 				q := "SELECT " + f.name + "(k,v) OVER(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS v FROM jou_input WHERE id<3 ORDER BY id"
-				if b.PG {
-					first, second := `{ "b" : 1 }`, `{ "b" : 1, "a" : 2 }`
-					if f.typ == "JSONB" {
-						first, second = `{"b": 1}`, `{"a": 2, "b": 1}`
-					}
-					jsonArrayAggregateRoutes(t, p, b, fixture.Select(q, []string{"v"}, []string{f.typ}, [][]any{{first}, {second}}))
-				} else {
-					d := fixture.ControlsReferenceDiagnostic("0A000", "window function provider is unsupported")
-					d.Position = "8"
-					jsonArrayAggregateError(t, p, b, q, d, true)
+				first, second := `{ "b" : 1 }`, `{ "b" : 1, "a" : 2 }`
+				if f.typ == "JSONB" {
+					first, second = `{"b": 1}`, `{"a": 2, "b": 1}`
 				}
+				jsonWindowAggregateRoutes(t, p, b, fixture.Select(q, []string{"v"}, []string{f.typ}, [][]any{{first}, {second}}))
+				jsonWindowAggregateExecRoutes(t, p, b, q, 2)
 				// Same unique call reuses a slot, but strict/ordinary policies stay separate.
 				if f.name == "json_object_agg_unique" {
 					jsonArrayAggregateRoutes(t, p, b, fixture.Select("SELECT json_object_agg_unique(k,v ORDER BY id) AS u,json_object_agg_unique(k,v ORDER BY id) AS again,json_object_agg_unique_strict(k,v ORDER BY id) AS s,json_object_agg(k,v ORDER BY id) AS ordinary FROM jou_input", []string{"u", "again", "s", "ordinary"}, []string{"JSON", "JSON", "JSON", "JSON"}, [][]any{{`{ "b" : 1, "a" : 2, "c" : null }`, `{ "b" : 1, "a" : 2, "c" : null }`, `{ "b" : 1, "a" : 2 }`, `{ "b" : 1, "a" : 2, "c" : null }`}}))

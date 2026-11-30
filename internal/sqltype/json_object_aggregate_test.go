@@ -337,6 +337,68 @@ func TestJSONObjectAggregateReachedLoopCancellation(t *testing.T) {
 	}
 }
 
+func TestJSONObjectAggregateCanceledSnapshot(t *testing.T) {
+	types := testTypes()
+	ctx := context.Background()
+	array := types[1007]
+	items, err := NewArrayElementBuffer(array)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Give the buffer spare capacity so both snapshots share the same backing.
+	storage := make([]Value, 0, 2)
+	items.elements = &storage
+	one, _ := Integer(types[Int4], 1)
+	two, _ := Integer(types[Int4], 2)
+	if err := items.Append(one); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.Append(Null(types[Text])); err == nil || items.Len() != 1 {
+		t.Fatal("foreign element changed the buffer", err)
+	}
+	dims := []ArrayDimension{{Lower: 1, Length: 1}}
+	first, err := items.Snapshot(dims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cap(first.array.elements) != 1 || &first.array.elements[0] != &items.values()[0] {
+		t.Fatal("snapshot did not share a capacity-limited element prefix")
+	}
+	p := jsonObjectUnitPlan(t, types[Text], array, types[JSONB], false)
+	s := jsonObjectUnitState(t, p)
+	if err := p.Advance(ctx, s, String(types[Text], "a"), first); err != nil {
+		t.Fatal(err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if got, err := p.Snapshot(canceled, s); got != (Value{}) || !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled snapshot published", got, err)
+	}
+	alias := items
+	if err := alias.Append(two); err != nil {
+		t.Fatal(err)
+	}
+	dims[0].Length = 2
+	second, err := items.Snapshot(dims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if &first.array.elements[0] != &second.array.elements[0] {
+		t.Fatal("append with spare capacity did not preserve shared backing")
+	}
+	if first.ArrayLen() != 1 || first.ArrayDimension(0).Length != 1 || first.ArrayElement(0) != one {
+		t.Fatal("later append changed the first array snapshot")
+	}
+	if err := p.Advance(ctx, s, String(types[Text], "b"), second); err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"a": [1], "b": [1, 2]}`
+	if got, err := p.Snapshot(ctx, s); err != nil || got.typ != types[JSONB] || got.null || got.text != want {
+		t.Fatalf("recovered snapshot=%q want %q: %v", got.text, want, err)
+	}
+	jsonObjectUnitOutput(t, p, s, want)
+}
+
 func TestJSONObjectAggregateRootNullCompaction(t *testing.T) {
 	ctx := context.Background()
 	fields := []jsonbEntry{

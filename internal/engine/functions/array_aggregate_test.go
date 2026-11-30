@@ -217,3 +217,59 @@ func TestArrayAggregateCancellation(t *testing.T) {
 	}
 	arrayAggregateUnitOutput(t, p, s, "[1:1][-1:0][3:4]={{{1,NULL},{2,3}}}")
 }
+
+func TestArrayAggregateWindowSnapshot(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name                     string
+		arrays                   bool
+		first, next, prior, full string
+	}{
+		{"scalar", false, "2", "3", "{2}", "{2,3}"},
+		{"dimensioned", true, "[0:1]={2,3}", "[0:1]={4,5}", "[1:1][0:1]={{2,3}}", "[1:2][0:1]={{2,3},{4,5}}"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := arrayAggregateUnitProvider(t, tc.arrays)
+			state, err := p.Init(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			empty, err := p.FinalizeWindow(ctx, state, nil)
+			if err != nil || !empty.IsNull() || empty.Type() != p.usage.Type {
+				t.Fatal("empty snapshot", empty, err)
+			}
+			if err := p.Advance(ctx, state, []sqltype.Value{arrayAggregateUnitInput(t, p, tc.first)}, nil); err != nil {
+				t.Fatal(err)
+			}
+			prior, err := p.FinalizeWindow(ctx, state, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			probe := &arrayAggregateCancelContext{Context: ctx, remaining: 2}
+			if v, err := p.FinalizeWindow(probe, state, nil); err != context.Canceled || v.Type() != nil {
+				t.Fatal("snapshot published after cancellation", v, err)
+			}
+			if err := p.Advance(ctx, state, []sqltype.Value{arrayAggregateUnitInput(t, p, tc.next)}, nil); err != nil {
+				t.Fatal(err)
+			}
+			full, err := p.FinalizeWindow(ctx, state, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			arrayAggregateUnitOutput(t, p, state, tc.full)
+			if state.(*arrayAggregateState).elements.Len() != 0 {
+				t.Fatal("finalization retained the append cursor")
+			}
+			for _, snapshot := range []struct {
+				value sqltype.Value
+				want  string
+			}{{prior, tc.prior}, {full, tc.full}} {
+				text, err := p.usage.Type.Output(ctx, snapshot.value)
+				if err != nil || text != snapshot.want {
+					t.Fatalf("snapshot output=%q want %q: %v", text, snapshot.want, err)
+				}
+			}
+		})
+	}
+}

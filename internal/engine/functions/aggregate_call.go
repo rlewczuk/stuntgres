@@ -46,6 +46,13 @@ type ExecutionAggregateProvider interface {
 	FinalizeWithContext(context.Context, any, []sqltype.Value, expr.Context) (sqltype.Value, error)
 }
 
+// WindowFinalAggregateProvider publishes an immutable frame result without
+// consuming a state that can still receive transitions for a growing frame.
+// Providers whose ordinary final already has that property need no hook.
+type WindowFinalAggregateProvider interface {
+	FinalizeWindow(context.Context, any, expr.Context) (sqltype.Value, error)
+}
+
 // AggregateOperation identifies the selected aggregate algorithm. The engine
 // compares it, with the provider's result usage, when it merges equal calls.
 type AggregateOperation uint8

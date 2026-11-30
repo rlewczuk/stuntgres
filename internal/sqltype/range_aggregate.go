@@ -171,6 +171,15 @@ func (p RangeAggregate) Finalize(ctx context.Context, s *RangeAggregateState) (V
 	return p.FinalizeWithEnvironment(ctx, s, InputEnvironment{})
 }
 func (p RangeAggregate) FinalizeWithEnvironment(ctx context.Context, s *RangeAggregateState, env InputEnvironment) (Value, error) {
+	return p.finalize(ctx, s, env, false)
+}
+
+// SnapshotWithEnvironment publishes the current frame without consuming buffers.
+func (p RangeAggregate) SnapshotWithEnvironment(ctx context.Context, s *RangeAggregateState, env InputEnvironment) (Value, error) {
+	return p.finalize(ctx, s, env, true)
+}
+
+func (p RangeAggregate) finalize(ctx context.Context, s *RangeAggregateState, env InputEnvironment, snapshot bool) (Value, error) {
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
@@ -186,6 +195,11 @@ func (p RangeAggregate) FinalizeWithEnvironment(ctx context.Context, s *RangeAgg
 			result = Value{typ: p.result, rangeDatum: s.value}
 		} else {
 			members := s.members
+			if snapshot && (p.operation == RangeAggregateUnion || s.owned) {
+				// Union normalizes in place; owned intersection members become
+				// writable scratch. The immutable intersection seed can be shared.
+				members = slices.Clone(members)
+			}
 			if p.operation == RangeAggregateUnion {
 				var err error
 				members, err = p.rangeType.normalizeRangeMembers(ctx, members, env)
@@ -199,9 +213,11 @@ func (p RangeAggregate) FinalizeWithEnvironment(ctx context.Context, s *RangeAgg
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	clear(s.scratch)
-	s.members, s.scratch = nil, nil
-	s.final, s.sealed = result, true
+	if !snapshot {
+		clear(s.scratch)
+		s.members, s.scratch = nil, nil
+		s.final, s.sealed = result, true
+	}
 	return result, nil
 }
 

@@ -50,6 +50,22 @@ func jsonArrayAggregateRoutes(t *testing.T, p *fixture.Pair, b fixture.Backend, 
 	}
 }
 
+func jsonWindowAggregateRoutes(t *testing.T, p *fixture.Pair, b fixture.Backend, s fixture.Step) {
+	t.Helper()
+	// Native window slots publish known nullability: a frame may be empty.
+	s.CheckMetadata = func(t *testing.T, rows *sql.Rows) {
+		jsonArrayAggregateMetadataContract(t, rows, b.PG, s.Columns, s.Types, nil, !b.PG, !b.PG)
+	}
+	jsonArrayAggregateRoutes(t, p, b, s)
+}
+
+func jsonWindowAggregateExecRoutes(t *testing.T, p *fixture.Pair, b fixture.Backend, q string, count int64) {
+	t.Helper()
+	t.Run("exec", func(t *testing.T) {
+		jsonArrayAggregateRoutes(t, p, b, fixture.Exec(q, count))
+	})
+}
+
 func jsonArrayAggregateSelect(q, typ string, value any, args ...any) fixture.Step {
 	return fixture.Select(q, []string{"v"}, []string{typ}, [][]any{{value}}, args...)
 }

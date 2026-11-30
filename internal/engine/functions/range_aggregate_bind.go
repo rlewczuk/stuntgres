@@ -32,41 +32,41 @@ func bindRangeAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser
 	if err != nil {
 		return nil, err
 	}
-	input := arg.ResultUsage().Type
-	bound, identity, err := rangeAggregateOperation(raw.Name, input)
+	call, info, err := buildRangeAggregateCall(b, raw, WindowAggregateBinding{Arguments: [2]expr.Expr{arg}})
 	if err != nil {
 		return nil, err
 	}
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildRangeAggregateCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
+	arg := binding.Arguments[0]
+	input := arg.ResultUsage().Type
+	kind, identity := rangeAggregateKind(raw.Name)
+	bound, err := sqltype.BindRangeAggregate(input, kind)
+	if err != nil {
+		return AggregateCall{}, expr.Info{}, err
+	}
 	usage := bound.ResultUsage()
-	provider := NewRangeAggregateProvider(input.Usage(), usage, rangeAggregateKind(raw.Name), bound)
-	call := AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: identity}
+	provider := NewRangeAggregateProvider(input.Usage(), usage, kind, bound)
 	formal := sqltype.ID(3831)
 	if input.IsMultirange() {
 		formal = 4537
 	}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, formal)
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, raw.Name, formal)
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
 	properties := arg.Properties()
 	info := b.Info(usage, raw.Pos, expr.Properties{StageDependent: true, ParameterDependent: properties.ParameterDependent, Volatility: properties.Volatility})
-	return b.FinishAggregate(raw, call, filter, info)
+	return AggregateCall{Provider: provider, Arguments: []expr.Expr{arg}, Operation: identity, Routine: routine}, info, nil
 }
 
-func rangeAggregateKind(name string) sqltype.RangeAggregateOperation {
+func rangeAggregateKind(name string) (sqltype.RangeAggregateOperation, AggregateOperation) {
 	if name == "range_intersect_agg" {
-		return sqltype.RangeAggregateIntersection
+		return sqltype.RangeAggregateIntersection, AggregateRangeIntersection
 	}
-	return sqltype.RangeAggregateUnion
-}
-
-func rangeAggregateOperation(name string, input *sqltype.Descriptor) (sqltype.RangeAggregate, AggregateOperation, error) {
-	identity := AggregateRangeUnion
-	if name == "range_intersect_agg" {
-		identity = AggregateRangeIntersection
-	}
-	bound, err := sqltype.BindRangeAggregate(input, rangeAggregateKind(name))
-	return bound, identity, err
+	return sqltype.RangeAggregateUnion, AggregateRangeUnion
 }
 
 func resolveRangeAggregateSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectName, operand Argument, types []string) (expr.Expr, error) {
@@ -91,18 +91,19 @@ func resolveRangeAggregateSignature(b Binder, raw parser.AggregateExpr, name par
 	return coerceConditional(b, operand, input.Usage(), raw.Name)
 }
 
-func windowRangeAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+func windowRangeAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	operands, types, err := windowAggregateOperands(b, raw, domainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
 	arg, err := resolveRangeAggregateSignature(b, raw, name, firstOperand(operands), types)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	bound, _, err := rangeAggregateOperation(raw.Name, arg.ResultUsage().Type)
+	kind, _ := rangeAggregateKind(raw.Name)
+	bound, err := sqltype.BindRangeAggregate(arg.ResultUsage().Type, kind)
 	if err != nil {
-		return arg, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	return arg, bound.ResultUsage(), nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: bound.ResultUsage(), build: buildRangeAggregateCall}, nil
 }

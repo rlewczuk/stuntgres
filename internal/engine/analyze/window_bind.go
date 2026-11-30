@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -79,9 +80,9 @@ func (b *Binder) bindWindowCall(
 	defer func() { b.Grouping.ArgumentOwner = parentOwner }()
 	var resultUsage sqltype.Usage
 	var argument, ordinal, defaultValue expr.Expr
-	// Builtins resolve their window signatures here. Owned aggregates retain
-	// checked declaration/operands; resolveWindows builds only the selected
-	// implementation after the complete frame is known.
+	var aggregate functions.WindowAggregateBinding
+	var intagg intaggAggregateBinding
+	// Resolve the signature before deciding whether this occurrence can execute.
 	function, windowFunction := functions.LookupWindowFunction(raw.Name)
 	if owned != nil {
 		resultUsage = ownedInfo.Usage
@@ -92,12 +93,20 @@ func (b *Binder) bindWindowCall(
 			return nil, err
 		}
 		argument, ordinal, defaultValue, resultUsage = signature.Argument, signature.Ordinal, signature.Default, signature.Usage
-	} else {
+	} else if raw.Name == "int_array_aggregate" {
 		var err error
-		resultUsage, err = b.ResolveWindowAggregateSignature(raw, name, &argument)
+		intagg, _, err = b.resolveIntaggAggregate(raw, name)
 		if err != nil {
 			return nil, err
 		}
+		resultUsage = intagg.usage
+	} else {
+		var err error
+		aggregate, err = functions.ResolveWindowAggregate(b, raw, name)
+		if err != nil {
+			return nil, err
+		}
+		resultUsage = aggregate.ResultUsage()
 	}
 	if raw.Distinct {
 		return nil, expr.ErrorAt("0A000", "DISTINCT is not implemented for window functions", raw.Pos)
@@ -114,7 +123,9 @@ func (b *Binder) bindWindowCall(
 	if err := b.Grouping.ArgumentOwner.nestingError(); err != nil {
 		return nil, err
 	}
-	if raw.Window.Name != nil && raw.Filter == nil && (windowFunction || raw.Name == "sum" || (raw.Name == "count" && raw.Star)) {
+	// Only a bare OVER name is looked up while binding the target. An
+	// inherited name in OVER (...) is resolved with the remaining definitions.
+	if raw.Window.Bare && raw.Window.Name != nil && raw.Filter == nil && (owned == nil || raw.Name == "sum" || raw.Name == "count" && raw.Star) {
 		found := false
 		for _, definition := range b.Grouping.windowRaw {
 			if definition.Name.Text == raw.Window.Name.Text {
@@ -137,14 +148,51 @@ func (b *Binder) bindWindowCall(
 	if raw.Filter != nil {
 		return nil, expr.ErrorAt("0A000", "window aggregate FILTER is unsupported", raw.FilterPos)
 	}
-	if owned == nil && !windowFunction && raw.Name != "sum" && (raw.Name != "count" || !raw.Star) {
-		return nil, expr.ErrorAt("0A000", "window function provider is unsupported", raw.Pos)
-	}
 	call := plan.WindowCall{Raw: raw.Window, Argument: argument, Ordinal: ordinal, DefaultValue: defaultValue}
-	if owned != nil {
-		call.Operation, call.Procedure, call.Routine, call.Provider = plan.WindowAggregate, owned.Procedure, owned.Routine, owned.Provider
-		call.Arguments = owned.Arguments
+	var info expr.Info
+	nullable := true
+	if !windowFunction {
+		var selected plan.AggregateCall
+		var err error
+		switch {
+		case owned != nil:
+			selected, info = *owned, ownedInfo
+		case intagg.procedure != nil:
+			selected, info, err = b.buildIntaggAggregate(raw, intagg)
+		case raw.Name == "count" && raw.Star:
+			// COUNT(*) needs only its declaration: the frame arithmetic owns
+			// its result, with no per-occurrence transition state.
+			info = b.Info(resultUsage, raw.Pos, expr.Properties{StageDependent: true})
+			selected.Operation = functions.AggregateCount
+			declaration, lookupErr := routine.LookupBuiltinRoutineDeclaration(functions.AggregateRoutineProvider, "count", nil)
+			if lookupErr != nil {
+				return nil, lookupErr
+			}
+			selected.Procedure, selected.Routine, err = b.captureBuiltinRoutineDeclaration(declaration)
+		default:
+			selected, info, err = b.buildBuiltinWindowAggregate(raw, aggregate, len(call.PrimaryStringSupport))
+		}
+		if err != nil {
+			return nil, err
+		}
+		call.Operation, call.Procedure, call.Routine, call.Provider = plan.WindowAggregate, selected.Procedure, selected.Routine, selected.Provider
+		call.Arguments = selected.Arguments
+		if owned == nil {
+			call.SkipNullInput = len(selected.Arguments) != 0 && !selected.IncludeNulls
+			nullable = selected.Operation != functions.AggregateCount
+			copy(call.PrimaryStringSupport[:], selected.PrimaryStringSupport[:])
+			if raw.Name == "count" && raw.Star {
+				call.Operation = plan.WindowCount
+			} else if raw.Name == "sum" {
+				switch arg := selected.Arguments[0]; arg.ResultUsage().Type.ID() {
+				case sqltype.Int2, sqltype.Int4, sqltype.Int8, sqltype.Numeric, sqltype.Float4, sqltype.Float8:
+					call.Operation, call.Argument, call.Arguments = plan.WindowSum, arg, nil
+					call.SkipNullInput = false
+				}
+			}
+		}
 	} else {
+		info = b.Info(resultUsage, raw.Pos, expr.Properties{StageDependent: true})
 		switch raw.Name {
 		case "row_number":
 			call.Operation = plan.WindowNumber
@@ -168,25 +216,12 @@ func (b *Binder) bindWindowCall(
 			call.Operation = plan.WindowLast
 		case "nth_value":
 			call.Operation = plan.WindowNth
-		case "sum":
-			call.Operation = plan.WindowSum
-			// Ordinary SUM has additional providers; windows remain numeric-only.
-			switch argument.ResultUsage().Type.ID() {
-			case sqltype.Int2, sqltype.Int4, sqltype.Int8, sqltype.Numeric, sqltype.Float4, sqltype.Float8:
-			default:
-				return nil, expr.ErrorAt("0A000", "window function provider is unsupported", raw.Pos)
-			}
-			var err error
-			call.Provider, _, err = functions.SumProvider(b, argument.ResultUsage().Type)
-			if err != nil {
-				return nil, err
-			}
+		default:
+			return nil, fmt.Errorf("stuntgres: missing window function operation")
 		}
 		var formal [3]sqltype.ID
 		formalCount := 0
-		if raw.Name == "sum" {
-			formal[0], formalCount = argument.ResultUsage().Type.ID(), 1
-		} else if raw.Name == "ntile" {
+		if raw.Name == "ntile" {
 			formal[0], formalCount = sqltype.Int4, 1
 		} else if functions.WindowOffsetName(raw.Name) {
 			formal[0], formalCount = 2283, 1 // Released ANYELEMENT for arity one/two.
@@ -210,15 +245,12 @@ func (b *Binder) bindWindowCall(
 		if err != nil {
 			return nil, err
 		}
+		nullable = call.Operation == plan.WindowNtile || functions.WindowValueName(raw.Name) || functions.WindowOffsetName(raw.Name)
 	}
-	info := b.Info(resultUsage, raw.Pos, expr.Properties{StageDependent: true})
-	if owned != nil {
-		info = ownedInfo
-	}
-	if owned == nil && raw.Name == "ntile" {
+	if windowFunction && raw.Name == "ntile" {
 		info.Property = expr.MergeProperties(info.Property, argument.Properties())
 	}
-	if owned == nil && (functions.WindowValueName(raw.Name) || functions.WindowOffsetName(raw.Name)) {
+	if windowFunction && (functions.WindowValueName(raw.Name) || functions.WindowOffsetName(raw.Name)) {
 		info.Property = expr.MergeProperties(info.Property, argument.Properties())
 		if ordinal != nil {
 			info.Property = expr.MergeProperties(info.Property, ordinal.Properties())
@@ -234,37 +266,50 @@ func (b *Binder) bindWindowCall(
 			return nil, err
 		}
 	}
-	expr := &plan.WindowExpr{Info: info, Slot: -1, Frame: b.Query.FrameID(), Call: len(b.Grouping.WindowCalls)}
-	call.Expression = expr
-	expr.Nullable = owned != nil ||
-		call.Operation == plan.WindowSum ||
-		call.Operation == plan.WindowNtile ||
-		functions.WindowValueName(raw.Name) ||
-		functions.WindowOffsetName(raw.Name)
+	window := &plan.WindowExpr{Info: info, Slot: -1, Frame: b.Query.FrameID(), Call: len(b.Grouping.WindowCalls), Nullable: nullable}
+	call.Expression = window
 	b.Grouping.WindowCalls = append(b.Grouping.WindowCalls, call)
-	return expr, nil
+	if aggregate.Returning.Type != nil {
+		return b.aggregateReturning(raw, window, aggregate.Returning)
+	}
+	return window, nil
 }
 
-// The excluded-provider path performs the same signature/coercion analysis as
-// ordinary aggregation, but never builds a provider or registers an aggregate.
-// In particular, raw call-local ORDER expressions are not transformed here.
+// ResolveWindowAggregateSignature analyzes a signature without building a
+// provider or registering a call.
 func (b *Binder) ResolveWindowAggregateSignature(raw parser.AggregateExpr, name parser.ObjectName, argument *expr.Expr) (sqltype.Usage, error) {
 	if raw.Name == "int_array_aggregate" {
-		call := parser.FunctionExpr{Name: name, Args: raw.Args, Star: raw.Star, Variadic: raw.Variadic, Pos: raw.Pos}
-		arg, _, _, _, err := b.resolveIntaggAggregate(raw, call)
-		if err != nil {
-			return sqltype.Usage{}, err
-		}
-		*argument = arg
-		array, ok := b.definitionArray(b.Type(sqltype.Int4))
-		if !ok {
-			return sqltype.Usage{}, fmt.Errorf("stuntgres: missing integer array descriptor")
-		}
-		return array.Usage(), nil
+		signature, _, err := b.resolveIntaggAggregate(raw, name)
+		*argument = signature.argument
+		return signature.usage, err
 	}
-	arg, usage, err := functions.ResolveWindowAggregate(b, raw, name)
-	*argument = arg
-	return usage, err
+	signature, err := functions.ResolveWindowAggregate(b, raw, name)
+	*argument = signature.Arguments[0]
+	return signature.ResultUsage(), err
+}
+
+func (b *Binder) buildBuiltinWindowAggregate(raw parser.AggregateExpr, binding functions.WindowAggregateBinding, stringSupportCount int) (plan.AggregateCall, expr.Info, error) {
+	call, info, err := binding.Build(b, raw)
+	if err != nil {
+		return plan.AggregateCall{}, expr.Info{}, err
+	}
+	if object, ok := call.Provider.(functions.JSONObjectAggregate); ok {
+		// Unlike group aggregates, no local ORDER BY or DISTINCT can resolve
+		// pending ANY inputs here. The ordinary parameter guard diagnoses them.
+		call.Provider, err = object.Complete(call.Arguments[0].ResultUsage(), call.Arguments[1].ResultUsage())
+		if err != nil {
+			return plan.AggregateCall{}, expr.Info{}, err
+		}
+	}
+	info.Property.StageDependent = true
+	for _, argument := range call.Arguments {
+		info.Property = expr.MergeProperties(info.Property, argument.Properties())
+		if call.RetainUntypedArgument {
+			b.RetainUntypedParameter(argument)
+		}
+	}
+	selected, err := b.captureBuiltinAggregate(call, stringSupportCount)
+	return selected, info, err
 }
 
 // Resolve keys only after target, predicate, grouping and outer order analysis.
@@ -279,7 +324,8 @@ func (b *Binder) resolveWindows() error {
 		}
 		b.Grouping.WindowCalls[i].Spec = spec
 		call := &b.Grouping.WindowCalls[i]
-		if call.Operation == plan.WindowAggregate && call.Procedure != nil && call.Procedure.Aggregate != nil {
+		if provider, pending := call.Provider.(*exec.TransitionAggregate); pending && provider == nil &&
+			call.Operation == plan.WindowAggregate && call.Procedure != nil && call.Procedure.DynamicCallable() && call.Procedure.Aggregate != nil {
 			inputInfo := call.Expression.Info
 			for _, argument := range call.Arguments {
 				if argument.ResultUsage().Collation.ID != 0 {
@@ -321,24 +367,31 @@ func (b *Binder) resolveWindows() error {
 }
 
 func (b *Binder) SameWindowCall(a, c plan.WindowCall) bool {
-	if a.Operation != c.Operation || a.Routine != c.Routine || a.Procedure != c.Procedure {
+	if a.Operation != c.Operation || a.Routine != c.Routine || a.Procedure != c.Procedure ||
+		a.SkipNullInput != c.SkipNullInput || a.PrimaryStringSupport != c.PrimaryStringSupport {
 		return false
 	}
 	if a.Expression == nil || c.Expression == nil {
 		if a.Expression != c.Expression {
 			return false
 		}
-	} else if a.Expression.RoutineRecipeReference != c.Expression.RoutineRecipeReference {
+	} else if a.Expression.RoutineRecipeReference != c.Expression.RoutineRecipeReference ||
+		!sqltype.SameRecordUsage(a.Expression.ResultUsage(), c.Expression.ResultUsage()) {
 		return false
 	}
 	// Arguments can own child queries hidden by the window leaf. This is
 	// semantic target equality, not permission to merge volatile executions.
 	if (a.Operation == plan.WindowSum || a.Operation.EvaluatesArgument()) &&
-		(!sqltype.SameRecordUsage(a.Expression.ResultUsage(), c.Expression.ResultUsage()) ||
-			!b.SameQueryTarget(a.Argument, c.Argument) ||
+		(!b.SameQueryTarget(a.Argument, c.Argument) ||
 			!b.SameQueryTarget(a.Ordinal, c.Ordinal) ||
 			!b.SameQueryTarget(a.DefaultValue, c.DefaultValue)) {
 		return false
+	}
+	if object, ok := a.Provider.(functions.JSONObjectAggregate); ok {
+		other, same := c.Provider.(functions.JSONObjectAggregate)
+		if !same || object.Strict() != other.Strict() || object.Unique() != other.Unique() {
+			return false
+		}
 	}
 	if len(a.Arguments) != len(c.Arguments) {
 		return false

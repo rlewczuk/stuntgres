@@ -9,21 +9,22 @@ import (
 func TestReferenceQueryWindowCapabilityBoundaries(t *testing.T) {
 	queryWindowScenario(t, func(p *fixture.Pair, b fixture.Backend) {
 		queryWindowSeed(t, p, b)
+		const filtered = "SELECT count(*) FILTER(WHERE id>2) OVER() AS n FROM t ORDER BY id"
 		for _, tc := range []struct {
-			q, name, typ, message, marker string
-			v                             []int64
+			q string
+			v []int64
 		}{
-			{"SELECT count(id) OVER() AS n FROM t ORDER BY id", "n", "INT8", "window function provider is unsupported", "count", []int64{7, 7, 7, 7, 7, 7, 7}},
-			{"SELECT count(*) FILTER(WHERE id>2) OVER() AS n FROM t ORDER BY id", "n", "INT8", "window aggregate FILTER is unsupported", "FILTER", []int64{5, 5, 5, 5, 5, 5, 5}},
-			{"SELECT sum(id) OVER() AS n FROM t ORDER BY id", "n", "INT8", "window function provider is unsupported", "sum", []int64{28, 28, 28, 28, 28, 28, 28}},
+			{"SELECT count(id) OVER() AS n FROM t ORDER BY id", []int64{7, 7, 7, 7, 7, 7, 7}},
+			{filtered, []int64{5, 5, 5, 5, 5, 5, 5}},
+			{"SELECT sum(id) OVER() AS n FROM t ORDER BY id", []int64{28, 28, 28, 28, 28, 28, 28}},
 		} {
 			rows := make([][]any, len(tc.v))
 			for i, v := range tc.v {
 				rows[i] = []any{v}
 			}
-			s := fixture.Select(tc.q, []string{tc.name}, []string{tc.typ}, rows)
-			if !b.PG && tc.marker != "sum" {
-				s = fixture.ImplicitError(tc.q, fixture.Diagnostic{Code: "0A000", Message: tc.message, Position: fixture.Position(strings.Index(tc.q, tc.marker) + 1)})
+			s := fixture.Select(tc.q, []string{"n"}, []string{"INT8"}, rows)
+			if !b.PG && tc.q == filtered {
+				s = fixture.ImplicitError(tc.q, fixture.Diagnostic{Code: "0A000", Message: "window aggregate FILTER is unsupported", Position: fixture.Position(strings.Index(tc.q, "FILTER") + 1)})
 				s.SelectRows = true
 			}
 			queryWindowRoutes(t, p, b, s)

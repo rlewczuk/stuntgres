@@ -43,52 +43,67 @@ func resolveCountSignature(b Binder, raw parser.AggregateExpr, name parser.Objec
 // BindCount binds count(*) and count(any). The engine also binds every
 // aggregate name it does not otherwise claim here, for the 42883 diagnostic.
 func BindCount(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, error) {
-	args := make([]expr.Expr, len(raw.Args))
-	for i, child := range raw.Args {
-		arg, err := b.AnalyzeArgument(child, AnalysisRequest{Intent: BareProjectionArgument})
-		if err != nil {
-			return nil, err
-		}
-		args[i] = arg.Expression
-	}
-	filter, err := b.AnalyzeAggregateFilter(raw)
+	binding, filter, err := resolveCountBinding(b, raw, name)
 	if err != nil {
 		return nil, err
 	}
-	if err := resolveCountSignature(b, raw, name, args); err != nil {
+	call, info, err := buildCountCall(b, raw, binding)
+	if err != nil {
 		return nil, err
 	}
+	return b.FinishAggregate(raw, call, filter, info)
+}
+
+func buildCountCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
 	// The ANY formal leaves an untyped parameter argument pending unless
 	// ORDER BY matching resolves it.
-	call := AggregateCall{Provider: NewCountProvider(b.Type(sqltype.Int8).Usage()), Operation: AggregateCount, RetainUntypedArgument: true}
-	if len(args) == 1 {
-		call.Arguments = args
+	call := AggregateCall{Provider: NewCountProvider(binding.Usage), Operation: AggregateCount, RetainUntypedArgument: true}
+	if len(raw.Args) == 1 {
+		call.Arguments = []expr.Expr{binding.Arguments[0]}
 	}
 	var formal [1]sqltype.ID
 	count := 0
 	if !raw.Star {
 		formal[0], count = sqltype.ID(2276), 1
 	}
-	call.Routine, err = b.BuiltinRoutineReference(AggregateRoutineProvider, "count", formal[:count]...)
+	routine, err := b.BuiltinRoutineReference(AggregateRoutineProvider, "count", formal[:count]...)
 	if err != nil {
-		return nil, err
+		return AggregateCall{}, expr.Info{}, err
 	}
-	return b.FinishAggregate(raw, call, filter, b.Info(call.Provider.ResultUsage(), raw.Pos, expr.Properties{}))
+	call.Routine = routine
+	return call, b.Info(binding.Usage, raw.Pos, expr.Properties{}), nil
 }
 
-// windowCount resolves count with OVER: arguments and FILTER are analyzed,
-// and window binding needs no coerced argument.
-func windowCount(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
-	args := make([]expr.Expr, len(raw.Args))
+func resolveCountBinding(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, expr.Expr, error) {
+	var small [2]expr.Expr
+	var args []expr.Expr
+	if len(raw.Args) <= len(small) {
+		args = small[:len(raw.Args)]
+	} else {
+		args = make([]expr.Expr, len(raw.Args))
+	}
 	for i, child := range raw.Args {
 		arg, err := b.AnalyzeArgument(child, AnalysisRequest{Intent: BareProjectionArgument})
 		if err != nil {
-			return nil, sqltype.Usage{}, err
+			return WindowAggregateBinding{}, nil, err
 		}
 		args[i] = arg.Expression
 	}
-	if _, err := b.AnalyzeAggregateFilter(raw); err != nil {
-		return nil, sqltype.Usage{}, err
+	filter, err := b.AnalyzeAggregateFilter(raw)
+	if err != nil {
+		return WindowAggregateBinding{}, nil, err
 	}
-	return nil, b.Type(sqltype.Int8).Usage(), resolveCountSignature(b, raw, name, args)
+	if err := resolveCountSignature(b, raw, name, args); err != nil {
+		return WindowAggregateBinding{}, nil, err
+	}
+	binding := WindowAggregateBinding{Usage: b.Type(sqltype.Int8).Usage(), build: buildCountCall}
+	if len(args) == 1 {
+		binding.Arguments[0] = args[0]
+	}
+	return binding, filter, nil
+}
+
+func windowCount(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
+	binding, _, err := resolveCountBinding(b, raw, name)
+	return binding, err
 }

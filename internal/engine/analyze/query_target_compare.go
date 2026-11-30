@@ -378,6 +378,8 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 			if call.Routine != other.Routine ||
 				!plan.SameIntaggIdentity(call.Procedure, call.Routine, other.Procedure, other.Routine) ||
 				call.Operation != other.Operation ||
+				call.SkipNullInput != other.SkipNullInput ||
+				call.PrimaryStringSupport != other.PrimaryStringSupport ||
 				!same(call.Argument, other.Argument) ||
 				!same(call.Ordinal, other.Ordinal) ||
 				!same(call.DefaultValue, other.DefaultValue) ||

@@ -69,20 +69,8 @@ func bitwiseAggregateBoundaries(t *testing.T,p *fixture.Pair,b fixture.Backend) 
 		}
 	}
 	q := "SELECT bit_and(i) OVER (),bit_or(i) OVER (),bit_xor(i) OVER () FROM bw WHERE k='fold'"
-	if b.PG {
-		bitwiseAggregateRoutes(t,p,b,fixture.Select(q,[]string{"bit_and","bit_or","bit_xor"},[]string{"INT4","INT4","INT4"},[][]any{{int64(0),int64(15),int64(5)},{int64(0),int64(15),int64(5)},{int64(0),int64(15),int64(5)},{int64(0),int64(15),int64(5)}}))
-	} else {
-		d := fixture.ControlsReferenceDiagnostic("0A000","window function provider is unsupported")
-		d.Position="8"
-		for _, prepared := range []bool{false,true} {
-			for _, query := range []bool{false,true} {
-				s := fixture.ErrorDiagnostic(q,d)
-				s.SelectRows,s.Prepared,s.ErrorStage = query,prepared,"execute"
-				if prepared { s.ErrorStage="prepare" }
-				fixture.RunStep(t,p.Ctx,b.DB,b.Recorder,s)
-			}
-		}
-	}
+	bitwiseAggregateRoutes(t,p,b,fixture.Select(q,[]string{"bit_and","bit_or","bit_xor"},[]string{"INT4","INT4","INT4"},[][]any{{int64(0),int64(15),int64(5)},{int64(0),int64(15),int64(5)},{int64(0),int64(15),int64(5)},{int64(0),int64(15),int64(5)}}))
+	bitwiseAggregateRoutes(t,p,b,fixture.Exec(q,4))
 }
 
 func TestReferenceBitwiseAggregateBoundaries(t *testing.T) {

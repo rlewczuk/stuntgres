@@ -91,18 +91,40 @@ func windowAggregateOperands(
 	return operands, types, nil
 }
 
-// ResolveWindowAggregate resolves the signature of an aggregate called with
-// OVER and returns its coerced argument and result usage. An unregistered
-// name gets the shared analysis and the missing-function error.
-func ResolveWindowAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, sqltype.Usage, error) {
+// WindowAggregateBinding is a resolved normal aggregate before OVER's
+// contextual checks. The coerced operands and factory belong only to binding;
+// the resulting ordinary aggregate provider is what the window plan retains.
+type WindowAggregateBinding struct {
+	Arguments [2]expr.Expr
+	Usage     sqltype.Usage
+	Returning sqltype.Usage
+	build     func(AggregateBinder, parser.AggregateExpr, WindowAggregateBinding) (AggregateCall, expr.Info, error)
+}
+
+// Build constructs the ordinary provider without registering a group slot.
+func (s WindowAggregateBinding) Build(b AggregateBinder, raw parser.AggregateExpr) (AggregateCall, expr.Info, error) {
+	return s.build(b, raw, s)
+}
+
+// ResultUsage is the caller-visible type, including a SQL/JSON RETURNING cast.
+func (s WindowAggregateBinding) ResultUsage() sqltype.Usage {
+	if s.Returning.Type != nil {
+		return s.Returning
+	}
+	return s.Usage
+}
+
+// ResolveWindowAggregate analyzes a normal aggregate signature for OVER.
+// An unregistered name gets shared operand analysis and the missing-function error.
+func ResolveWindowAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	if definition, ok := LookupAggregate(raw.Name); ok && definition.Window != nil {
 		return definition.Window(b, raw, name)
 	}
 	_, types, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
-		return nil, sqltype.Usage{}, err
+		return WindowAggregateBinding{}, err
 	}
-	return nil, sqltype.Usage{}, ResolutionError(name, raw.Pos, types, false)
+	return WindowAggregateBinding{}, ResolutionError(name, raw.Pos, types, false)
 }
 
 func firstOperand(operands []Argument) Argument {

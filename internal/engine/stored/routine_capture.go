@@ -201,8 +201,20 @@ func validateRoutineCapture(action RuleAction, dependencies []catalog.Expression
 					}
 					if provider, ok := call.Provider.(*exec.TransitionAggregate); ok && provider != nil {
 						aggregate(provider, call.Routine)
-					} else if call.Procedure != nil && call.Procedure.Aggregate != nil {
+					} else if call.Procedure != nil && call.Procedure.DynamicCallable() && call.Procedure.Aggregate != nil {
 						failure = fmt.Errorf("stuntgres: missing owned window capture provider")
+					}
+					supports, err := windowAggregateSupportDeclarations(&call)
+					if err != nil {
+						failure = err
+						return
+					}
+					for _, support := range supports {
+						if support != nil {
+							ref := call.Routine
+							ref.Address = support.Address()
+							require(support, ref, catalog.AggregateSupportDependency)
+						}
 					}
 				}
 			}

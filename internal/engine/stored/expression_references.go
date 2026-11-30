@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
@@ -246,6 +247,58 @@ func (r *DependRefs) Expression(node expr.Expr) {
 	plan.ExpressionChildren(node, r.Expression)
 }
 
+// Windows retain only their serial string supports, or the two genuine
+// installed intagg supports held by its array provider.
+func windowAggregateSupportDeclarations(call *plan.WindowCall) ([2]*catalog.Procedure, error) {
+	var supports [2]*catalog.Procedure
+	var stringDefinition catalog.AggregateDefinition
+	if call.Procedure != nil && call.Procedure.Builtin != nil {
+		stringDefinition = catalog.StringAggregateDefinition(call.Procedure.Builtin.Identity.ID)
+	}
+	if _, ok := call.Provider.(functions.StringAggregateProvider); ok {
+		if stringDefinition.Function == 0 || call.Operation != plan.WindowAggregate {
+			return supports, fmt.Errorf("stuntgres: invalid string aggregate window owner")
+		}
+		for i, support := range call.PrimaryStringSupport {
+			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: stringDefinition.Functions[i]}
+			if support == nil || support.Address() != address || support.Builtin == nil || support.Builtin != routine.BuiltinRoutine(address.ObjectID) {
+				return supports, fmt.Errorf("stuntgres: invalid string aggregate window support")
+			}
+		}
+		return call.PrimaryStringSupport, nil
+	}
+	if stringDefinition.Function != 0 || call.PrimaryStringSupport != supports {
+		return supports, fmt.Errorf("stuntgres: mismatched string aggregate window provider")
+	}
+	intagg := call.Procedure != nil && extension.IntaggProviderOf(call.Procedure) == extension.StockIntagg
+	if provider, ok := call.Provider.(*functions.ArrayAggregateProvider); ok && provider != nil {
+		owner, refs := provider.AggregateSupports()
+		if owner == nil && !intagg {
+			return supports, nil
+		}
+		aggregate, valid := owner.(*catalog.Procedure)
+		if !valid || !intagg || call.Operation != plan.WindowAggregate ||
+			!routine.SameRoutineDeclaration(aggregate, call.Procedure) ||
+			aggregate.Aggregate == nil || !aggregate.Origin.Valid(aggregate.Address()) {
+			return supports, fmt.Errorf("stuntgres: invalid intagg window owner")
+		}
+		for i, ref := range refs {
+			support, valid := ref.(*catalog.Procedure)
+			address := ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: aggregate.Aggregate.Helpers[i].ID}
+			if !valid || support == nil || support.Address() != address ||
+				extension.IntaggProviderOf(support) != extension.StockIntagg ||
+				!support.Origin.Valid(address) || support.Origin.Installation != aggregate.Origin.Installation ||
+				support.Origin.Declaration != i {
+				return supports, fmt.Errorf("stuntgres: invalid intagg window support")
+			}
+			supports[i] = support
+		}
+	} else if intagg {
+		return supports, fmt.Errorf("stuntgres: missing intagg window provider")
+	}
+	return supports, nil
+}
+
 func (r *DependRefs) Query(node plan.Node) {
 	if node == nil || r.Err != nil {
 		return
@@ -273,6 +326,16 @@ func (r *DependRefs) Query(node plan.Node) {
 					return
 				}
 				r.Add(call.Routine.Address)
+			}
+			supports, err := windowAggregateSupportDeclarations(&call)
+			if err != nil {
+				r.Err = err
+				return
+			}
+			for _, support := range supports {
+				if support != nil {
+					r.Add(support.Address())
+				}
 			}
 		}
 		for _, spec := range n.Specs {

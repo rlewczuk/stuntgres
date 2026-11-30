@@ -166,13 +166,7 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 	if directWidth > 0 {
 		directValues = make([]sqltype.Value, 2+directWidth)
 	}
-	output := evaluation.Output
-	presentation := evaluation.Presentation()
-	output.Regclass, output.Regtype, output.Regproc = presentation, presentation, presentation
-	output.Regrole = presentation
-	output.Operator = presentation
-	output.Regcollation, output.Regnamespace = presentation, presentation
-	output.RegTS = presentation
+	output := aggregateOutput(&evaluation)
 	newGroup := func(occurrence int) (int, error) {
 		if err := sampleCheckpoint(ctx); err != nil {
 			return 0, err
@@ -592,6 +586,17 @@ func sortOrderedAggregate(ctx context.Context, state *State, call plan.Aggregate
 		return OrderedAggregateInput{}, err
 	}
 	return OrderedAggregateInput{Values: tuples, Indices: indices, Width: width, Order: call.Order}, sampleCheckpoint(ctx)
+}
+
+func aggregateOutput(evaluation *Context) sqltype.OutputEnvironment {
+	output := evaluation.Output
+	presentation := evaluation.Presentation()
+	output.Regclass, output.Regtype, output.Regproc = presentation, presentation, presentation
+	output.Regrole = presentation
+	output.Operator = presentation
+	output.Regcollation, output.Regnamespace = presentation, presentation
+	output.RegTS = presentation
+	return output
 }
 
 // Sorting, hypothetical placement and peer equality share exactly one typed

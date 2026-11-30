@@ -459,6 +459,8 @@ func (s *WindowAggregates) Evaluate(
 	tail = max(head, tail)
 	var evaluation Context
 	evaluationReady := false
+	var output sqltype.OutputEnvironment
+	outputReady := false
 	begin := tail
 	for i := range s.States {
 		if err := sampleCheckpoint(ctx); err != nil {
@@ -516,6 +518,12 @@ func (s *WindowAggregates) Evaluate(
 			var err error
 			if contextual, ok := call.Provider.(functions.ExecutionAggregateProvider); ok {
 				aggregate, err = contextual.InitWithContext(ctx, &evaluation)
+			} else if contextual, ok := call.Provider.(functions.ContextualAggregateProvider); ok {
+				if !outputReady {
+					output = aggregateOutput(&evaluation)
+					outputReady = true
+				}
+				aggregate, err = contextual.InitWithEnvironment(ctx, output)
 			} else {
 				aggregate, err = call.Provider.Init(ctx)
 			}
@@ -552,6 +560,9 @@ func (s *WindowAggregates) Evaluate(
 			if err := entry.arguments(call, &evaluation); err != nil {
 				return err
 			}
+			if call.SkipNullInput && len(entry.values) != 0 && entry.values[0].IsNull() {
+				continue
+			}
 			if err := call.Provider.Advance(ctx, entry.Aggregate, entry.values, &evaluation); err != nil {
 				return err
 			}
@@ -574,7 +585,12 @@ func (s *WindowAggregates) Evaluate(
 		}
 		var value sqltype.Value
 		var err error
-		if contextual, ok := call.Provider.(functions.ExecutionAggregateProvider); ok {
+		// Only a later same-head append needs a read-only publication. With
+		// exclusions we always restart, and a full tail cannot grow.
+		if snapshot, ok := call.Provider.(functions.WindowFinalAggregateProvider); ok &&
+			frame.Exclusion == parser.ExcludeNoOthers && tail < len(rows) {
+			value, err = snapshot.FinalizeWindow(ctx, entry.Aggregate, &evaluation)
+		} else if contextual, ok := call.Provider.(functions.ExecutionAggregateProvider); ok {
 			value, err = contextual.FinalizeWithContext(ctx, entry.Aggregate, nil, &evaluation)
 		} else {
 			value, err = call.Provider.Finalize(ctx, entry.Aggregate)

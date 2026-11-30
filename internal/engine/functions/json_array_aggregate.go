@@ -29,9 +29,18 @@ func (p JSONArrayAggregateProvider) Advance(ctx context.Context, state any, valu
 	return p.plan.Advance(ctx, s, v)
 }
 func (p JSONArrayAggregateProvider) Finalize(ctx context.Context, state any) (sqltype.Value, error) {
+	return p.finalize(ctx, state, false)
+}
+func (p JSONArrayAggregateProvider) FinalizeWindow(ctx context.Context, state any, _ expr.Context) (sqltype.Value, error) {
+	return p.finalize(ctx, state, true)
+}
+func (p JSONArrayAggregateProvider) finalize(ctx context.Context, state any, snapshot bool) (sqltype.Value, error) {
 	s, ok := state.(*sqltype.JSONArrayAggregateState)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: invalid JSON aggregate state")
+	}
+	if snapshot {
+		return p.plan.Snapshot(ctx, s)
 	}
 	return p.plan.Finalize(ctx, s)
 }
