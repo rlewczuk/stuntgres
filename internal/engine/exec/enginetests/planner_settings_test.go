@@ -183,7 +183,7 @@ func TestPlannerSettingsJoinSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	join := &plan.JoinNode{QuerySchema: append(append(plan.QuerySchema(nil), schema...), schema...), Left: &plan.SourceNode{QuerySchema: schema, Occurrence: 0}, Right: &plan.SourceNode{QuerySchema: schema, Occurrence: 1}, LeftWidth: 1, RightWidth: 1, Kind: parser.JoinInner, Frame: 1, Predicate: plan.ComparisonExpr{Info: expr.Info{Usage: boolean.Usage(), Property: expr.Properties{RowDependent: true}}, Left: left, Right: right, Operator: "=", Predicate: predicate}}
-	if !exec.HashJoinEligible(join, 1) || exec.HashJoinEligible(join, 2) {
+	if !exec.HashJoinEligible(join, 1, catalog.Read{}) || exec.HashJoinEligible(join, 2, catalog.Read{}) {
 		t.Fatal("shape/frame disagreement")
 	}
 	for _, disabled := range []bool{false, true} {
@@ -204,7 +204,7 @@ func TestPlannerSettingsJoinSelection(t *testing.T) {
 	}
 	copy := *join
 	copy.CorrelatedRight = true
-	if exec.HashJoinEligible(&copy, 1) {
+	if exec.HashJoinEligible(&copy, 1, catalog.Read{}) {
 		t.Fatal("correlated right admitted")
 	}
 }

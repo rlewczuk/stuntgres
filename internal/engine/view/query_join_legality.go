@@ -475,7 +475,9 @@ func ValidateMarkedQueryJoin(
 		if mark.Mode != 0 {
 			return sqlstate.New("0A000", analyze.RowLockClause(mark.Mode)+" cannot be applied to the nullable side of an outer join")
 		}
-		if n.Kind == parser.JoinFull && !emptyInput {
+		// A wholly proven hash condition needs no legacy side classification:
+		// that classifier cannot walk a scalar subquery's lexical frames.
+		if n.Kind == parser.JoinFull && !emptyInput && !exec.HashJoinEligible(n, n.Frame, view) {
 			facts, err := analyze.FullJoinCondition(c, n, n.Predicate, false)
 			if err != nil {
 				return err

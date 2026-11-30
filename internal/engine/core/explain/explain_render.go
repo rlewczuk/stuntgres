@@ -497,7 +497,7 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 		tree.nodeType = "Join"
 		r.property(tree, "Join Type", kind)
 		method := "nested-loop"
-		if !r.host.AdmittedPlannerMethods().NoHashJoin && exec.HashJoinEligible(n, r.frame) {
+		if !r.host.AdmittedPlannerMethods().NoHashJoin && exec.HashJoinEligible(n, r.frame, r.auth.Catalog) {
 			method = "hash-assisted"
 		}
 		tree.details = append(tree.details, "Method: "+method)

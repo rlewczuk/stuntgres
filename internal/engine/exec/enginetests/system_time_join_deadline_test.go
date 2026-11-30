@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
@@ -28,7 +29,7 @@ func TestSystemTimeNestedJoinDeadline(t *testing.T) {
 			joins := 0
 			plan.VisitExecutableQuery(policy.QueryPlan.Root, func(node plan.Node) {
 				if n, ok := node.(*plan.JoinNode); ok {
-					if !exec.HashJoinEligible(n, n.Frame) {
+					if !exec.HashJoinEligible(n, n.Frame, catalog.Read{}) {
 						t.Fatal("bound two-key join is not eligible for its real hash build")
 					}
 					joins++

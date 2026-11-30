@@ -136,14 +136,6 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		copy(out.Pending, left.Pending)
 		copy(out.Pending[len(left.Pending):], right.Pending)
 	}
-	out.Finish = func() error {
-		err := left.Close()
-		other := right.Close()
-		if err != nil {
-			return err
-		}
-		return other
-	}
 	evaluation := state.Evaluation(nil)
 	evaluation.Context = nil
 	evaluation.Row = frame
@@ -158,12 +150,29 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		}
 	}
 	evaluation.PresenceSlots, evaluation.Presence = source.PresenceSlots, presence
+	predicate := n.Predicate
 	var hash *joinHash
+	var memoKeys []expr.Expr
 	if !state.Methods.NoHashJoin {
-		hash = newJoinHash(n, &evaluation)
+		hash, predicate = newJoinHash(n, &evaluation)
+		if hash != nil && hash.generalized {
+			// Keep the private predicate and its memo ownership even if the
+			// right build fails and execution stays on the ordinary scan.
+			memoKeys = hash.left
+		}
+	}
+	out.Finish = func() error {
+		clearJoinKeyMemos(memoKeys)
+		err := left.Close()
+		other := right.Close()
+		if err != nil {
+			return err
+		}
+		return other
 	}
 	var candidates []int
 	candidate, scan := 0, true
+	probeAfterFirst := false
 	leftOccurrence, rightOccurrence := -1, 0
 	leftMatched, tail := false, false
 	var rightMatched []bool
@@ -292,12 +301,32 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 						}
 					}
 					if hash != nil && hash.ready {
-						candidates, scan, err = hash.candidates(ctx, &evaluation)
-						if err != nil {
-							return false, err
+						if hash.generalized {
+							// Demand occurrence zero in the normal scan, with
+							// its real right tuple and the original predicate order.
+							scan, probeAfterFirst = true, true
+						} else {
+							candidates, scan, err = hash.candidates(ctx, &evaluation)
+							if err != nil {
+								return false, err
+							}
+							candidate = 0
 						}
-						candidate = 0
 					}
+				}
+			}
+			if probeAfterFirst && rightOccurrence == 1 {
+				// If pair zero matched, we already returned it at the
+				// ordinary yield boundary. Never probe or visit it again.
+				probeAfterFirst = false
+				var err error
+				candidates, scan, err = hash.candidates(ctx, &evaluation)
+				if err != nil {
+					return false, err
+				}
+				candidate = 0
+				if len(candidates) != 0 && candidates[0] == 0 {
+					candidate = 1
 				}
 			}
 			j, present := rightOccurrence, false
@@ -327,14 +356,20 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 				}
 				if hash != nil && !hash.ready {
 					// The first left row has produced every right occurrence.
-					built, err := hash.build(ctx, &evaluation, frame, n.LeftWidth, &right, rightOccurrence)
-					if err != nil {
-						return false, err
-					}
-					if !built {
+					if hash.generalized && rightOccurrence == 0 {
+						// Right EOF, not merely an empty hash table (all NULLs).
 						hash = nil
+					} else {
+						built, err := hash.build(ctx, &evaluation, frame, n.LeftWidth, &right, rightOccurrence)
+						if err != nil {
+							return false, err
+						}
+						if !built {
+							hash = nil
+						}
 					}
 				}
+				clearJoinKeyMemos(memoKeys)
 				li := left.Index(leftOccurrence)
 				leftOccurrence = -1
 				if preserveLeft && !leftMatched {
@@ -360,8 +395,8 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			evaluation.setContext(ctx)
 			bindIdentity(left.Index(leftOccurrence), right.Index(j))
 			fillJoinPresence(presence, presenceMoves, left.Source.PresenceRow(left.Index(leftOccurrence)), right.Source.PresenceRow(right.Index(j)))
-			if n.Predicate != nil {
-				matches, err := UpdateMatches(&evaluation, n.Predicate)
+			if predicate != nil {
+				matches, err := UpdateMatches(&evaluation, predicate)
 				if err != nil {
 					return false, err
 				}

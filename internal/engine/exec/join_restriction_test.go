@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
@@ -277,7 +278,7 @@ func TestJoinRestrictionRightCoordinates(t *testing.T) {
 	wantBase.Slot, wantBound.Slot = 0, 1
 	if mappedSub.Base != wantBase || mappedSub.Subscripts[0].Upper != wantBound || mapped.Info != predicate.Info || !mapped.Predicate.Equal(predicate.Predicate) ||
 		&mappedSub.Subscripts[0] == &sub.Subscripts[0] || join.Right != right || join.Predicate != nil || join.ScanOwner != nil ||
-		moved.ScanOwner != join || !HashJoinEligible(moved, 7) {
+		moved.ScanOwner != join || !HashJoinEligible(moved, 7, catalog.Read{}) {
 		t.Fatal("mapping, immutable backing, canonical owner or complete hash predicate lost")
 	}
 	a, err := sqltype.ArrayValue(array, []sqltype.ArrayDimension{{Lower: 1, Length: 2}}, []sqltype.Value{value(7), sqltype.Null(integer)})
@@ -313,7 +314,7 @@ func TestJoinRestrictionRightCoordinates(t *testing.T) {
 	keyed := *join
 	keyed.Predicate = key
 	above := restrictionUnwrapped(join, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: less, Right: where}).(*plan.FilterNode)
-	if above.Predicate.(plan.ComparisonExpr).Operator != "<" || !HashJoinEligible(above.Child.(*plan.JoinNode), 7) ||
+	if above.Predicate.(plan.ComparisonExpr).Operator != "<" || !HashJoinEligible(above.Child.(*plan.JoinNode), 7, catalog.Read{}) ||
 		restrictionUnwrapped(&keyed, less) != nil || restrictionUnwrapped(join, less) == nil {
 		t.Fatal("non-key connecting conjunct entered a hashable ON")
 	}
@@ -329,7 +330,7 @@ func TestJoinRestrictionRightCoordinates(t *testing.T) {
 	}
 	// A folded NULL literal residual cannot raise, so it does not block the key.
 	null := plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Null(boolean)}
-	if above, ok := restrictionUnwrapped(join, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: key, Right: null}).(*plan.FilterNode); !ok || !HashJoinEligible(above.Child.(*plan.JoinNode), 7) {
+	if above, ok := restrictionUnwrapped(join, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: key, Right: null}).(*plan.FilterNode); !ok || !HashJoinEligible(above.Child.(*plan.JoinNode), 7, catalog.Read{}) {
 		t.Fatal("literal residual blocked the hash key")
 	} else if _, literal := above.Predicate.(plan.LiteralExpr); !literal {
 		t.Fatal("literal residual moved")
@@ -348,8 +349,8 @@ func TestJoinRestrictionRightCoordinates(t *testing.T) {
 	aliasON := *alias
 	aliasON.Predicate = aliasKey
 	above, ok := restrictionUnwrapped(alias, plan.LogicalExpr{Info: predicate.Info, Op: parser.LogicalAnd, Left: aliasKey, Right: aliasLess}).(*plan.FilterNode)
-	if !HashJoinEligible(&aliasON, 7) || restrictionUnwrapped(&aliasON, aliasLess) != nil || !ok ||
-		above.Predicate.(plan.ComparisonExpr).Operator != "<" || !HashJoinEligible(above.Child.(*plan.JoinNode), 7) {
+	if !HashJoinEligible(&aliasON, 7, catalog.Read{}) || restrictionUnwrapped(&aliasON, aliasLess) != nil || !ok ||
+		above.Predicate.(plan.ComparisonExpr).Operator != "<" || !HashJoinEligible(above.Child.(*plan.JoinNode), 7, catalog.Read{}) {
 		t.Fatal("non-key connecting conjunct entered an OID-alias hash ON")
 	}
 }

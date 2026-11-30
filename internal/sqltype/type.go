@@ -2015,6 +2015,41 @@ func (p CoercionPlan) ChecksDomain() bool {
 		p.element != nil && p.element.ChecksDomain()
 }
 
+// PairInvariant reports that this selected conversion reads only its datum
+// and immutable plan, without running a provider callback or issuing notices.
+// It may still fail on the datum, e.g. when narrowing an out-of-range integer.
+func (p CoercionPlan) PairInvariant() bool {
+	if p.source.Type == nil || p.target.Type == nil || p.binary.method != binaryCoercionNone || p.ChecksDomain() {
+		return false
+	}
+	switch p.method {
+	case identity:
+		// Array sizing can run an element conversion even for an identity cast.
+		return !p.target.Type.IsArray()
+	case integerConversion, floatConversion, floatIntegerConversion, numericConversion,
+		integerBoolean, booleanInteger, oidConversion, stringConversion, nameConversion, bitStringConversion:
+		return true
+	default:
+		// In particular, I/O casts can issue notices or read live settings.
+		return false
+	}
+}
+
+// BuiltinIntegerCast identifies the released function edge for this exact
+// integer conversion. A caller must still authenticate its catalog selection.
+func (p CoercionPlan) BuiltinIntegerCast() (CastMetadata, bool) {
+	if p.method != integerConversion || p.logicalSource != nil || !p.PairInvariant() {
+		return CastMetadata{}, false
+	}
+	for _, spec := range baselineCasts {
+		if spec.method == integerConversion && spec.source == p.source.Type.id && spec.target == p.target.Type.id {
+			fact := spec.catalog
+			return CastMetadata{OID: fact.oid, Source: spec.source, Target: spec.target, Function: fact.function, Context: fact.context, Method: fact.method}, true
+		}
+	}
+	return CastMetadata{}, false
+}
+
 func (p CoercionPlan) Equal(other CoercionPlan) bool {
 	child, next := p.element, other.element
 	p.element, other.element = nil, nil
