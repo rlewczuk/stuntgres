@@ -18,7 +18,10 @@ const (
 	IntarraySliceProcedureStart = 32
 	IntarraySliceOperatorStart  = 37
 	IntarraySortProcedureStart  = 39
-	IntarrayMemberCount         = 44
+	IntarrayQueryProcedureStart = 44
+	IntarrayQueryEstimatorSlot  = 46
+	IntarrayQueryOperatorStart  = 47
+	IntarrayMemberCount         = 49
 )
 
 var intarrayTypeNames = [2]string{"query_int", "intbig_gkey"}
@@ -44,7 +47,9 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 		if i < IntarraySetProcedureStart && i%3 == 0 {
 			class = ids.TypeClassID
 		}
-		if i >= intarraySetOperatorStart && i < IntarraySliceProcedureStart || i >= IntarraySliceOperatorStart && i < IntarraySortProcedureStart {
+		if i >= intarraySetOperatorStart && i < IntarraySliceProcedureStart ||
+			i >= IntarraySliceOperatorStart && i < IntarraySortProcedureStart ||
+			i >= IntarrayQueryOperatorStart {
 			class = ids.OperatorClassID
 		}
 		oid, err := stage.AllocateOID()
@@ -167,5 +172,8 @@ func (p *intarrayProvider) Stage(stage Stage, ext *catalog.Extension, owner auth
 	if err := p.stageSlice(stage, ext, owner); err != nil {
 		return err
 	}
-	return p.stageSort(stage, ext, owner)
+	if err := p.stageSort(stage, ext, owner); err != nil {
+		return err
+	}
+	return p.stageQuery(stage, ext, owner)
 }

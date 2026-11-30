@@ -39,7 +39,7 @@ func IntarraySortProcedure(v catalog.Read, p *catalog.Procedure) (sqltype.Intarr
 		return 0, false
 	}
 	slot := p.Origin.Declaration
-	if slot < IntarraySortProcedureStart || slot >= IntarrayMemberCount {
+	if slot < IntarraySortProcedureStart || slot >= IntarrayQueryProcedureStart {
 		return 0, false
 	}
 	if _, err := ProcedureSymbol(v, p); err != nil {
@@ -80,7 +80,7 @@ func (p *intarrayProvider) stageSort(stage Stage, ext *catalog.Extension, owner 
 }
 
 func (p *intarrayProvider) validateSort(v catalog.Read, ext *catalog.Extension) error {
-	for slot := IntarraySortProcedureStart; slot < IntarrayMemberCount; slot++ {
+	for slot := IntarraySortProcedureStart; slot < IntarrayQueryProcedureStart; slot++ {
 		proc, ok := v.Procedure(ext.Members[slot])
 		if !ok || ext.Members[slot].ClassID != ids.ProcedureClassID {
 			return fmt.Errorf("stuntgres: invalid intarray sort manifest")

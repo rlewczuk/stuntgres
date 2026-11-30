@@ -61,7 +61,7 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 			live.Left != original.Left ||
 			live.Right != original.Right ||
 			live.Result != original.Result ||
-			live.Commutator != original.Commutator ||
+			!installedCommutatorMatches(v, live.Commutator, original.Commutator) ||
 			live.Negator != original.Negator ||
 			live.Hash != original.Hash ||
 			live.Merge != original.Merge ||
@@ -121,4 +121,11 @@ func ValidateInstalledClassOrigin(v Read, d Descriptor) error {
 		return invalid()
 	}
 	return nil
+}
+
+func installedCommutatorMatches(v Read, live, sealed ids.OID) bool {
+	// DROP clears the reciprocal link in the same candidate that removes
+	// its peer. It cannot replace the link or clear it while the peer lives.
+	return live == sealed || live == 0 &&
+		v.Get(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: sealed}) == nil
 }

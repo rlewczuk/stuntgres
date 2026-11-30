@@ -70,3 +70,31 @@ func TestGroupingDatumIdentityIsNotGroupingEquality(t *testing.T) {
 		t.Fatal("invalid/foreign/type-distinct identity admitted")
 	}
 }
+
+func TestIntarrayQueryDatumIdentity(t *testing.T) {
+	typ := queryIntUnitType(t, 45000)
+	input := func(typ *Descriptor, text string) Value {
+		t.Helper()
+		v, err := typ.Input(context.Background(), text, -1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	first := input(typ, "1 & !2")
+	second := input(typ, "(1&!2)")
+	if first.queryInt == second.queryInt || !SameDatum(first, second) {
+		t.Fatal("equal compiled queries from independent inputs must match")
+	}
+	for _, other := range []Value{
+		input(typ, "!2 & 1"),                           // Logically equivalent, different representation.
+		input(typ, "1 & !3"),                           // Same tree shape, different membership.
+		input(queryIntUnitType(t, typ.ID()), "1 & !2"), // Foreign descriptor generation.
+		{typ: typ}, // Missing parsed payload.
+		Null(typ),
+	} {
+		if SameDatum(first, other) {
+			t.Fatal("different or invalid query representation matched")
+		}
+	}
+}

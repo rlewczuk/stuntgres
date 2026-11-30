@@ -2223,6 +2223,11 @@ func (w *retagWalker) remapRoutineReference(node expr.Expr, collations []typedef
 				return failure
 			}
 		}
+		if call, installed := node.(functions.IntarrayQuery); installed {
+			if failure := remapIntarrayQueryRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
+				return failure
+			}
+		}
 		if call, isLtree := node.(functions.LtreeArray); isLtree {
 			if failure := remapLtreeArrayRoutine(w.view, w.reader, captured, current, call, w.retainedType); failure != nil {
 				return failure

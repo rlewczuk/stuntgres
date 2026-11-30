@@ -3,6 +3,7 @@ package sqltype
 import (
 	"context"
 	"math"
+	"slices"
 )
 
 // SameDatum compares concrete constant representations, not SQL equality or
@@ -37,6 +38,10 @@ func SameDatum(a, b Value) bool {
 	}
 	if a.typ.BaseType().IsSeg() {
 		return a.seg.valid() && b.seg.valid() && a.seg == b.seg
+	}
+	if a.typ.BaseType().IsQueryInt() {
+		return a.validQueryInt() && b.validQueryInt() &&
+			(a.queryInt == b.queryInt || slices.Equal(a.queryInt.nodes, b.queryInt.nodes))
 	}
 	if a.typ.BaseType().IsLquery() {
 		return a.validLquery() && b.validLquery() && a.lquery.text == b.lquery.text

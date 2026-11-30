@@ -208,7 +208,8 @@ func (r *sqlCallableSelect) lookupCandidates() error {
 				d.Origin != nil &&
 				(d.Origin.Declaration >= 4 && d.Origin.Declaration < extension.IntarrayEstimatorStart ||
 					d.Origin.Declaration >= extension.IntarraySliceProcedureStart && d.Origin.Declaration < extension.IntarraySliceOperatorStart ||
-					d.Origin.Declaration >= extension.IntarraySortProcedureStart && d.Origin.Declaration < extension.IntarrayMemberCount) {
+					d.Origin.Declaration >= extension.IntarraySortProcedureStart && d.Origin.Declaration < extension.IntarrayQueryProcedureStart ||
+					d.Origin.Declaration >= extension.IntarrayQueryProcedureStart && d.Origin.Declaration < extension.IntarrayQueryEstimatorSlot) {
 				r.hasSQL = true
 			}
 			if !d.DynamicCallable() && d.Builtin == nil && d.Implementation == nil && !internalSignature {

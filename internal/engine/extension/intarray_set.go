@@ -31,7 +31,7 @@ var intarraySetRecipes = [...]intarraySetRecipe{
 var intarrayEstimatorNames = [...]string{"_int_overlap_sel", "_int_contains_sel", "_int_contained_sel", "_int_overlap_joinsel", "_int_contains_joinsel", "_int_contained_joinsel"}
 
 func intarrayProcedureDeclaration(slot int) (string, catalog.ProcedureSignature, ids.OID, expr.Volatility) {
-	if slot >= IntarraySortProcedureStart && slot < IntarrayMemberCount {
+	if slot >= IntarraySortProcedureStart && slot < IntarrayQueryProcedureStart {
 		r := intarraySortRecipes[slot-IntarraySortProcedureStart]
 		return r.name, r.signature, 1007, expr.Immutable
 	}
@@ -51,6 +51,11 @@ func intarrayProcedureDeclaration(slot int) (string, catalog.ProcedureSignature,
 }
 
 func IntarrayProcedureName(name string) bool {
+	for _, r := range intarrayQueryRecipes {
+		if r.name == name {
+			return true
+		}
+	}
 	for _, r := range intarraySortRecipes {
 		if r.name == name {
 			return true
@@ -71,7 +76,7 @@ func IntarrayProcedureName(name string) bool {
 			return true
 		}
 	}
-	return false
+	return name == intarrayQueryEstimatorName
 }
 
 func IntarraySetProcedureSymbol(operation sqltype.IntarraySetOperation) string {

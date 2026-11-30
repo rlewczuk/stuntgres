@@ -128,7 +128,10 @@ func (p *intarrayProvider) validateRecipe(v catalog.Read, ext *catalog.Extension
 	if err := p.validateSlice(v, ext); err != nil {
 		return err
 	}
-	return p.validateSort(v, ext)
+	if err := p.validateSort(v, ext); err != nil {
+		return err
+	}
+	return p.validateQuery(v, ext)
 }
 
 func (p *intarrayProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure) error {
@@ -140,7 +143,7 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id.count = IntarrayMemberCount
 	if len(in.ext.Members) != id.count ||
 		in.slot < 0 ||
-		in.slot >= id.count ||
+		in.slot >= IntarrayQueryOperatorStart ||
 		in.slot >= IntarraySliceOperatorStart && in.slot < IntarraySortProcedureStart ||
 		in.slot >= intarraySetOperatorStart && in.slot < IntarraySliceProcedureStart ||
 		in.slot == 0 ||
@@ -149,7 +152,15 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		in.ext.Version != "1.5" {
 		return id, false
 	}
-	if in.slot >= IntarraySetProcedureStart {
+	installed := catalog.InstalledRoutineDeclaration{}
+	if in.slot >= IntarrayQueryProcedureStart {
+		var ok bool
+		id, ok = intarrayQueryProcedureIdentity(in, id)
+		if !ok {
+			return id, false
+		}
+		installed.Parallel = 's'
+	} else if in.slot >= IntarraySetProcedureStart {
 		id.name, id.signature, id.result, id.volatility = intarrayProcedureDeclaration(in.slot)
 	} else {
 		baseSlot := in.slot / 3 * 3
@@ -171,7 +182,7 @@ func intarrayProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 		}
 	}
 	if in.p.Display != (catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: id.name, Binary: "$libdir/_int", HasBinary: true}) ||
-		in.p.Installed != (catalog.InstalledRoutineDeclaration{}) ||
+		in.p.Installed != installed ||
 		in.p.Language != (ids.ObjectAddress{}) ||
 		in.p.SQLBody != nil ||
 		in.p.SQLDefaults != nil ||

@@ -198,7 +198,7 @@ func AdmitRoutineCall(c *Context, node expr.Expr, scalarPlanning, constantComput
 		}
 		if null {
 			switch node.(type) {
-			case functions.IntbigIO, functions.IntarraySet, functions.IntarraySlice, functions.IntarraySort:
+			case functions.IntbigIO, functions.IntarraySet, functions.IntarraySlice, functions.IntarraySort, functions.IntarrayQuery:
 				return checkIntarrayNullRoutineLifetime(c, auth, dependencies, captured)
 			}
 			if c.RoutineChecks == nil && c.RoutineReferences == nil && !c.RoutineRecipe {

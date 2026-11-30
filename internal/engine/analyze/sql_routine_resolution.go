@@ -702,7 +702,7 @@ func (b *Binder) finishRangeConstructorCall(
 	return node, nil
 }
 
-// finishIntarrayOperationCall finishes a call of an installed intarray sort, slice or set routine;
+// finishIntarrayOperationCall finishes a call of an installed intarray sort, slice, set or query routine;
 // for any other selected routine it reports handled false.
 func (b *Binder) finishIntarrayOperationCall(
 	raw parser.FunctionExpr,
@@ -710,55 +710,36 @@ func (b *Binder) finishIntarrayOperationCall(
 	d *catalog.Procedure,
 	freezeSyntax bool,
 ) (expr.Expr, bool, error) {
-	if operation, ok := extension.IntarraySortProcedure(selected.auth.ReadCatalog(), d); ok {
-		node, err := b.bindSelectedIntarraySort(raw, selected, operation)
-		if err == nil && freezeSyntax {
-			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-			if failure != nil {
-				return nil, true, failure
-			}
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		return node, true, err
+	if extension.IntarrayProviderOf(d) != extension.StockIntarray {
+		return nil, false, nil
 	}
-	if operation, ok := extension.IntarraySliceProcedure(selected.auth.ReadCatalog(), d); ok {
-		node, err := b.bindSelectedIntarraySlice(raw, selected, operation)
-		if err == nil && freezeSyntax {
-			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-			if failure != nil {
-				return nil, true, failure
-			}
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
-		}
-		return node, true, err
+	view := selected.auth.ReadCatalog()
+	var node expr.Expr
+	var err error
+	if operation, ok := extension.IntarraySortProcedure(view, d); ok {
+		node, err = b.bindSelectedIntarraySort(raw, selected, operation)
+	} else if operation, ok := extension.IntarraySliceProcedure(view, d); ok {
+		node, err = b.bindSelectedIntarraySlice(raw, selected, operation)
+	} else if operation, ok := extension.IntarraySetProcedure(view, d); ok {
+		node, err = b.bindSelectedIntarraySet(raw, selected, operation)
+	} else if operation, ok := extension.IntarrayQueryProcedure(view, d); ok {
+		node, err = b.bindSelectedIntarrayQuery(raw, selected, operation)
+	} else {
+		return nil, false, nil
 	}
-	if operation, ok := extension.IntarraySetProcedure(selected.auth.ReadCatalog(), d); ok {
-		node, err := b.bindSelectedIntarraySet(raw, selected, operation)
-		if err == nil && freezeSyntax {
-			symbol, failure := extension.ProcedureSymbol(selected.auth.ReadCatalog(), d)
-			if failure != nil {
-				return nil, true, failure
-			}
-			frozen := raw
-			frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
-			if b.Stored.Syntax == nil {
-				b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
-			}
-			b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
+	if err == nil && freezeSyntax {
+		symbol, failure := extension.ProcedureSymbol(view, d)
+		if failure != nil {
+			return nil, true, failure
 		}
-		return node, true, err
+		frozen := raw
+		frozen.StoredProviderRoutine, frozen.StoredProviderSymbol = true, symbol
+		if b.Stored.Syntax == nil {
+			b.Stored.Syntax = make(map[storedExpressionSyntaxKey]parser.Expr)
+		}
+		b.Stored.Syntax[b.storedExpressionSyntaxKey(raw)] = frozen
 	}
-	return nil, false, nil
+	return node, true, err
 }
 
 // finishIntbigIOCall finishes a call of the installed intarray _intbig_in or _intbig_out routine.
