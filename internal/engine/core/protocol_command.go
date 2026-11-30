@@ -35,6 +35,16 @@ func (s *StatementScope) CompleteSkippedConcurrentIndex() {
 	}
 }
 
+// CompleteConcurrentDropIndexWithoutPhases keeps the first Execute's commit
+// boundary for missing and temporary targets. Finish commits any event
+// effects only if all callbacks succeed.
+func (s *StatementScope) CompleteConcurrentDropIndexWithoutPhases() {
+	if p := s.protocolSlot; s.outcome.topLevel && s.invocation.depth == 0 &&
+		s.invocation.initialExtended && p != nil && p.command && p.execute != nil {
+		p.finishImplicit = true
+	}
+}
+
 // Publish the now-known frontend source without starting another activity or
 // reporting transaction statistics again. The current lease and full activity
 // identity fence off nested, detached and completed work.

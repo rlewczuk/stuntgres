@@ -185,11 +185,9 @@ func TestReferenceIndexMaintenanceCapabilityControls(t *testing.T) {
 	cases := []struct {
 		query, message, token string
 		pgDiagnostic          fixture.Diagnostic
-		pgDrop                bool
 	}{
 		{query: "ALTER INDEX ix SET TABLESPACE pg_default", message: "index tablespaces are unsupported", token: "TABLESPACE"},
 		{query: "REINDEX INDEX CONCURRENTLY ix", message: "concurrent index operations are unsupported", token: "CONCURRENTLY"},
-		{query: "DROP INDEX CONCURRENTLY ix", message: "concurrent index operations are unsupported", token: "CONCURRENTLY", pgDrop: true},
 		{query: "REINDEX SCHEMA public", message: "REINDEX target is unsupported", token: "SCHEMA"},
 		{query: "REINDEX DATABASE stuntgres", message: "REINDEX target is unsupported", token: "DATABASE", pgDiagnostic: fixture.Diagnostic{Code: "0A000", Message: "can only reindex the currently open database"}},
 		{query: "REINDEX SYSTEM stuntgres", message: "REINDEX target is unsupported", token: "SYSTEM", pgDiagnostic: fixture.Diagnostic{Code: "0A000", Message: "can only reindex the currently open database"}},
@@ -223,9 +221,6 @@ func TestReferenceIndexMaintenanceCapabilityControls(t *testing.T) {
 					run(s)
 					if b.PG {
 						expected := [][]any{{nil, int64(0), "CREATE INDEX ix ON public.t USING btree (n)"}}
-						if c.pgDrop {
-							expected = nil
-						}
 						run(fixture.Select("SELECT reloptions::text,reltablespace::bigint,pg_get_indexdef(oid) FROM pg_class WHERE relname='ix'", []string{"reloptions", "reltablespace", "pg_get_indexdef"}, []string{"TEXT", "INT8", "TEXT"}, expected))
 					} else {
 						var after bytes.Buffer

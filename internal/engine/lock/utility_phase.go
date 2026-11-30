@@ -50,3 +50,31 @@ func (m *Manager) RetireDetachPhase(ticket *Ticket, parent ids.ObjectRef, descen
 	notifyRequests(notify)
 	return cohort, nil
 }
+
+// ReleaseConcurrentDropIndexSUE retires concurrent DROP's ordinary index
+// phase grant only after this ticket has acquired the ordinary index AX grant.
+func (m *Manager) ReleaseConcurrentDropIndexSUE(ticket *Ticket, indexRef ids.ObjectRef) error {
+	var notify *relationRequest
+	m.mu.Lock()
+	if !m.valid(ticket) || ticket.persistent ||
+		indexRef.Domain() != ticket.ref.Domain() || indexRef.Epoch != ticket.ref.Epoch() ||
+		indexRef.Address.ClassID != ids.RelationClassID || indexRef.Address.SubID != 0 {
+		m.mu.Unlock()
+		return ids.ErrCatalogReplaced
+	}
+	resource := Resource{ObjectRef: indexRef}
+	entry := m.entries[resource]
+	if entry == nil || entry.holders[ticket].ordinary&AccessExclusive == 0 {
+		m.mu.Unlock()
+		return ids.ErrCatalogReplaced
+	}
+	held := entry.holders[ticket]
+	held.ordinary &^= ShareUpdateExclusive
+	held.Mode = held.ordinary | held.scopedModes()
+	entry.holders[ticket] = held
+	m.settle(entry, &notify)
+	m.retire(resource, entry)
+	m.mu.Unlock()
+	notifyRequests(notify)
+	return nil
+}

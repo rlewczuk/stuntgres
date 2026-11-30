@@ -367,6 +367,27 @@ func (s *StatementScope) readOnlyUtilityEligibility(stmt parser.Statement) error
 	defer t.Mu.Unlock()
 	return session.ReadOnlyRefusal(stmt, s.Op.EffectiveReadOnly())
 }
+
+// Concurrent utility guards distinguish the initial physical extended
+// transaction from a real block even after entering a nested routine.
+func (s *StatementScope) concurrentUtilityEligibility(command, subtransactionLabel string) error {
+	t := s.Owner
+	t.Mu.Lock()
+	defer t.Mu.Unlock()
+	if t.InBlock() && !(t.State == session.TxImplicit && s.invocation.initialExtended) {
+		return sqlstate.New("25001", command+" cannot run inside a transaction block")
+	}
+	for _, mark := range t.Savepoints {
+		if mark.Internal {
+			return sqlstate.New("25001", command+" cannot run inside a "+subtransactionLabel)
+		}
+	}
+	if s.invocation.depth != 0 {
+		return sqlstate.New("25001", command+" cannot be executed from a function")
+	}
+	return nil
+}
+
 func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 	if !session.StatementTraits(stmt).ExplicitUtility ||
 		session.StatementTraits(stmt).TransactionalSchemaUtility ||
@@ -394,12 +415,12 @@ func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 	return session.ExplicitUtilityRefusal(stmt, t.State, t.InBlock())
 }
 
-// Only shipped metadata maintenance is transactional here. CREATE and REINDEX
-// retain their own admission boundaries.
+// DROP INDEX applies its concurrent block guard during acquisition, after
+// ddl_command_start. CREATE and REINDEX retain their own admission boundaries.
 func transactionalIndexMaintenance(stmt parser.Statement) bool {
 	switch s := stmt.(type) {
 	case *parser.DropIndex:
-		return s.Concurrent.Character == 0
+		return true
 	case *parser.AlterIndex:
 		return s.Action == parser.AlterIndexActionRename || s.Action == parser.AlterIndexActionSet || s.Action == parser.AlterIndexActionReset
 	}

@@ -28,8 +28,7 @@ func TestReferenceTransactionalSchemaUtilityBoundaries(t *testing.T) {
 		{name: "Tablespace", query: "CREATE TABLESPACE tx_bound_space LOCATION '/tmp/tx_bound_absent'", tag: "CREATE TABLESPACE", prohibited: "CREATE TABLESPACE"},
 		{name: "ConcurrentIndex", query: "CREATE INDEX CONCURRENTLY tx_bound_new ON tx_bound(a)", tag: "CREATE INDEX", prohibited: "CREATE INDEX CONCURRENTLY"},
 		{name: "ConcurrentDetach", setup: []string{"CREATE TABLE tx_bound_parent(a INT) PARTITION BY RANGE(a)", "CREATE TABLE tx_bound_child PARTITION OF tx_bound_parent FOR VALUES FROM(0) TO(10)"}, query: "ALTER TABLE tx_bound_parent DETACH PARTITION tx_bound_child CONCURRENTLY", tag: "ALTER TABLE", prohibited: "ALTER TABLE ... DETACH CONCURRENTLY"},
-		// Parsed concurrent DROP is forbidden in a transaction even though its
-		// standalone executor retains the feature-owned unsupported boundary.
+		// Concurrent DROP has its own transaction phases, so it is forbidden in a block.
 		{name: "ConcurrentDropIndex", setup: []string{"CREATE INDEX tx_bound_index ON tx_bound(a)"}, query: "DROP INDEX CONCURRENTLY tx_bound_index", tag: "DROP INDEX", prohibited: "DROP INDEX CONCURRENTLY"},
 		{name: "Index", query: "CREATE INDEX tx_bound_new ON tx_bound(a)", tag: "CREATE INDEX", probe: "SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relname='tx_bound_new'"},
 		{name: "View", query: "CREATE VIEW tx_bound_new AS SELECT a FROM tx_bound", tag: "CREATE VIEW", probe: "SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relname='tx_bound_new'"},

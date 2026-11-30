@@ -11,6 +11,11 @@ import (
 )
 
 func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
+	if drop, ok := stmt.(*parser.DropIndex); ok && drop.Concurrent.Character != 0 {
+		if err := s.concurrentUtilityEligibility("DROP INDEX CONCURRENTLY", "subtransaction"); err != nil {
+			return err
+		}
+	}
 	e := s.Engine()
 	names, ifExists, drop, err := index.MaintenanceNames(stmt)
 	if err != nil {
@@ -72,6 +77,31 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 		if s.TxRef.Epoch() != e.Catalog.State.Epoch() {
 			return ids.ErrCatalogReplaced
 		}
+		if g.ConcurrentDrop {
+			target := g.Targets[0]
+			if target.Domain() != auth.CatalogOwner.Domain || target.Epoch != auth.Catalog.Epoch() {
+				return ids.ErrCatalogReplaced
+			}
+			name := names[0]
+			currentTarget, lookupErr := e.ResolveRelationReference(auth, name, true)
+			if currentTarget != target || lookupErr != nil {
+				// Recheck the original spelling after the lock grant without
+				// adopting a different incarnation that now owns the name.
+				if !table.RenameMissing(lookupErr) {
+					return ids.ErrCatalogReplaced
+				}
+				for address, observed := range g.Descriptors {
+					if address != target.Address {
+						if current, ok := auth.Catalog.Relation(address); !ok || current != observed {
+							return ids.ErrCatalogReplaced
+						}
+					}
+				}
+				// The original name can disappear by removal or rename.
+				*g = index.MaintenanceGrant{}
+				return g.AddTarget(auth.Catalog, name, ids.ObjectRef{}, lookupErr, true, drop, ifExists)
+			}
+		}
 		if err := g.Check(auth.View, auth, stmt, false, partitionReplayAllowed(s.Op, auth)); err != nil {
 			return err
 		}
@@ -90,8 +120,17 @@ func (s *StatementScope) acquireIndexMaintenance(stmt parser.Statement) error {
 			return err
 		}
 	}
-	for _, ref := range g.Indexes {
+	if ref := g.ConcurrentDropParentIndex; ref != (ids.ObjectRef{}) {
 		if err := acquire(ref, lock.AccessExclusive); err != nil {
+			return err
+		}
+	}
+	indexMode := lock.AccessExclusive
+	if g.ConcurrentDrop {
+		indexMode = lock.ShareUpdateExclusive
+	}
+	for _, ref := range g.Indexes {
+		if err := acquire(ref, indexMode); err != nil {
 			return err
 		}
 	}

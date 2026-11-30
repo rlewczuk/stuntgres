@@ -6,6 +6,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 )
@@ -21,8 +22,16 @@ type MaintenanceGrant struct {
 	Notices     []sqlstate.Error
 	Attach      ids.ObjectRef
 	Partition   bool
+
+	// ConcurrentDrop marks a non-temporary DROP INDEX CONCURRENTLY.
+	ConcurrentDrop bool
+	// ConcurrentDropParentIndex is the attached index's parent grant, not a drop target.
+	ConcurrentDropParentIndex ids.ObjectRef
 }
 
+// Check revalidates the admitted identities and authorization. Only a strict
+// check fences descriptors and runs concurrent DROP checks that require both
+// the parent and index grants.
 func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt parser.Statement, strict bool, replayAllowed func(parser.Statement, *catalog.Relation) bool) error {
 	for address, observed := range g.Descriptors {
 		current, ok := view.Catalog.Relation(address)
@@ -40,8 +49,26 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 			if d.RelationKind != catalog.IndexRelation {
 				return wrongKind(d, true)
 			}
+			if g.ConcurrentDrop && d.SQLIndex.PartitionParent != g.ConcurrentDropParentIndex.Address {
+				return ids.ErrCatalogReplaced
+			}
 			if err := RelationDropOwner(view, env, ref, d); err != nil {
 				return err
+			}
+			if s.Concurrent.Character != 0 {
+				if strict {
+					parent := g.Descriptors[d.SQLIndex.Parent]
+					if parent == nil {
+						return ids.ErrCatalogReplaced
+					}
+					if g.ConcurrentDrop && parent.RelationKind == catalog.PartitionedRelation {
+						return sqlstate.New("0A000", fmt.Sprintf(`cannot drop partitioned index "%s" concurrently`, d.Name()))
+					}
+					if err := concurrentDropDependency(view.Catalog, env, d, parent); err != nil {
+						return err
+					}
+				}
+				break
 			}
 			if err := PartitionIndexDropDependency(view.Catalog, d); err != nil {
 				return err
@@ -123,6 +150,30 @@ func (g *MaintenanceGrant) Check(view access.View, env access.Environment, stmt 
 		}
 	}
 	return nil
+}
+
+func concurrentDropDependency(view catalog.Read, env access.Environment, d, table *catalog.Relation) error {
+	def := d.SQLIndex
+	if def.PartitionParent == (ids.ObjectAddress{}) && def.Constraint == nil {
+		return nil
+	}
+	path, err := env.ReferencePath()
+	if err != nil {
+		return err
+	}
+	var owner string
+	if def.PartitionParent != (ids.ObjectAddress{}) {
+		parent, ok := view.Relation(def.PartitionParent)
+		if !ok {
+			return ids.ErrCatalogReplaced
+		}
+		owner = "index " + stored.DependencyRelationName(view, parent, path)
+	} else {
+		owner = "constraint " + catalog.DependencyIdentifier(def.Constraint.Name) + " on table " + stored.DependencyRelationName(view, table, path)
+	}
+	diagnostic := sqlstate.New("2BP01", "cannot drop index "+stored.DependencyRelationName(view, d, path)+" because "+owner+" requires it")
+	diagnostic.Hint = "You can drop " + owner + " instead."
+	return diagnostic
 }
 
 func wrongKind(d *catalog.Relation, drop bool) error {

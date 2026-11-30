@@ -42,27 +42,9 @@ func (s *StatementScope) AcquireRelation(stmt parser.Statement, execute bool) (e
 		}
 		return s.AcquireRelation(explanation.Statement, childExecute)
 	}
-	if execute {
-		if detach, ok := stmt.(*parser.AlterTableDetachPartition); ok && detach.Mode == parser.DetachConcurrent {
-			t := s.Owner
-			t.Mu.Lock()
-			inBlock := t.InBlock() && !(t.State == session.TxImplicit && s.invocation.initialExtended)
-			if !inBlock {
-				// A live PL exception subtransaction also counts as a block.
-				for _, mark := range t.Savepoints {
-					if mark.Internal {
-						inBlock = true
-						break
-					}
-				}
-			}
-			t.Mu.Unlock()
-			if inBlock {
-				return sqlstate.New("25001", "ALTER TABLE ... DETACH CONCURRENTLY cannot run inside a transaction block")
-			}
-			if s.invocation.depth != 0 {
-				return sqlstate.New("25001", "ALTER TABLE ... DETACH CONCURRENTLY cannot be executed from a function")
-			}
+	if detach, ok := stmt.(*parser.AlterTableDetachPartition); execute && ok && detach.Mode == parser.DetachConcurrent {
+		if err := s.concurrentUtilityEligibility("ALTER TABLE ... DETACH CONCURRENTLY", "transaction block"); err != nil {
+			return err
 		}
 	}
 	// Every root, including nested PL and SQL-demand roots, captures its name

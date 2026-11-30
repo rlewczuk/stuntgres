@@ -455,6 +455,16 @@ func PrepareIndexPublish(
 					return nil, err
 				}
 			}
+			// A dead index is no longer maintained, but its existing root
+			// belongs to the catalog relation until final removal.
+			if materialize && !index.SQLIndex.Live {
+				if root := roots[a]; root != nil {
+					if result == nil {
+						result = make(map[ids.ObjectAddress]*storage.IndexRoot, len(roots))
+					}
+					result[a] = root
+				}
+			}
 			continue
 		}
 		if materialize && result == nil {

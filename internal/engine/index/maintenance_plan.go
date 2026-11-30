@@ -18,14 +18,24 @@ import (
 // before the lock, then AddTarget per name, CollectGroup, AddAttach for
 // ALTER INDEX ATTACH PARTITION, and FinishPlan. After releasing the lock it
 // sorts the plan (SortLockOrder) and acquires ParentMode on the parents,
-// ACCESS EXCLUSIVE on the indexes and AlterTarget's mode last.
+// ACCESS EXCLUSIVE on the indexes (SHARE UPDATE EXCLUSIVE for phased DROP,
+// preceded by ACCESS EXCLUSIVE on the attached parent index if any),
+// and AlterTarget's mode last.
 
 // MaintenanceNames returns the relation names stmt targets, whether missing
-// ones are skipped and whether it drops. REINDEX options and targets are
-// checked here, before any lock.
+// ones are skipped and whether it drops. Options and targets that do not
+// require object lookup are checked here, before any lock.
 func MaintenanceNames(stmt parser.Statement) (names []parser.ObjectName, ifExists, drop bool, err error) {
 	switch v := stmt.(type) {
 	case *parser.DropIndex:
+		if v.Concurrent.Character != 0 {
+			if len(v.Names) != 1 {
+				return nil, false, false, sqlstate.New("0A000", "DROP INDEX CONCURRENTLY does not support dropping multiple objects")
+			}
+			if v.Mode == parser.DropCascade {
+				return nil, false, false, sqlstate.New("0A000", "DROP INDEX CONCURRENTLY does not support CASCADE")
+			}
+		}
 		names = v.Names
 		ifExists = v.IfExists
 		drop = true
@@ -97,8 +107,17 @@ func (g *MaintenanceGrant) CollectGroup(view access.View, env access.Environment
 			g.Indexes = append(g.Indexes, ref)
 			parent := d.SQLIndex.Parent
 			if g.Descriptors[parent] == nil {
+				table := current.MustRelation(parent)
+				if v.Concurrent.Character != 0 {
+					g.ConcurrentDrop = table.Persistence != "temporary"
+					if !g.ConcurrentDrop {
+						if err := concurrentDropDependency(current, env, d, table); err != nil {
+							return err
+						}
+					}
+				}
 				g.Parents = append(g.Parents, ref.Domain().Ref(ref.Epoch, parent))
-				g.Descriptors[parent] = current.MustRelation(parent)
+				g.Descriptors[parent] = table
 			}
 		case *parser.Reindex:
 			parent := d.Address()
@@ -151,6 +170,21 @@ func (g *MaintenanceGrant) AddAttach(ctx context.Context, current catalog.Read, 
 // FinishPlan collects the partitioned-index members and rejects the
 // unsupported forms of the statement.
 func (g *MaintenanceGrant) FinishPlan(view access.View, stmt parser.Statement) error {
+	if g.ConcurrentDrop {
+		// Lock an attached parent index before the child, without adding the
+		// parent to the drop group or locking its heap.
+		target := g.Targets[0]
+		parent := g.Descriptors[target.Address].SQLIndex.PartitionParent
+		if parent != (ids.ObjectAddress{}) {
+			d, ok := view.Catalog.Relation(parent)
+			if !ok || d.SQLIndex == nil {
+				return ids.ErrCatalogReplaced
+			}
+			g.ConcurrentDropParentIndex = target.Domain().Ref(target.Epoch, parent)
+			g.Descriptors[parent] = d
+		}
+		return nil
+	}
 	if err := g.CollectPartitionIndexes(view, stmt); err != nil {
 		return err
 	}
@@ -158,10 +192,6 @@ func (g *MaintenanceGrant) FinishPlan(view access.View, stmt parser.Statement) e
 		return nil
 	}
 	switch v := stmt.(type) {
-	case *parser.DropIndex:
-		if v.Concurrent.Character > 0 {
-			return capability("concurrent index operations are unsupported", v.Concurrent)
-		}
 	case *parser.AlterIndex:
 		switch v.Action {
 		case parser.AlterIndexActionSet, parser.AlterIndexActionReset:
@@ -184,9 +214,12 @@ func (g *MaintenanceGrant) SortLockOrder() {
 	slices.SortFunc(g.Indexes, ids.CompareRefObjectID)
 }
 
-// ParentMode is the lock mode of the parents: ACCESS EXCLUSIVE to drop or
-// attach, SHARE otherwise.
+// ParentMode is SHARE UPDATE EXCLUSIVE for phased DROP, ACCESS EXCLUSIVE
+// for other drops and attachment, and SHARE otherwise.
 func (g *MaintenanceGrant) ParentMode(drop bool) lock.Mode {
+	if g.ConcurrentDrop {
+		return lock.ShareUpdateExclusive
+	}
 	if drop || g.Attach != (ids.ObjectRef{}) {
 		return lock.AccessExclusive
 	}

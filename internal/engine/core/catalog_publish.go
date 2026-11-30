@@ -65,24 +65,81 @@ func (s *StatementScope) UsesCatalogOverlay() bool {
 	return s != nil && (s.Owner.State == session.TxActive || s.EventCommand != nil && s.EventCommand.holdsEffects || s.Catalog != nil || s.invocation.depth != 0)
 }
 
+type catalogPublicationMode uint8
+
+const (
+	catalogPublishOrdinary catalogPublicationMode = iota
+	catalogPublishStandalonePhase
+	catalogPublishConcurrentDropPhase
+)
+
 func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
-	return e.publishCatalogOperation(op, scope, p, token, false)
+	return e.publishCatalogOperation(op, scope, p, token, catalogPublishOrdinary)
 }
 
 // PublishConcurrentDetachPending commits the pending edge before the first
 // phase retires its locks, even when the protocol cycle is retained.
 func (e *Engine) PublishConcurrentDetachPending(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
-	return e.publishCatalogOperation(op, scope, p, token, true)
+	return e.publishCatalogOperation(op, scope, p, token, catalogPublishStandalonePhase)
 }
 
 // PublishConcurrentIndexPhase commits a descriptor or root needed by the
 // next build phase, without staging it behind the protocol cycle's Sync.
 func (e *Engine) PublishConcurrentIndexPhase(scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) error {
-	_, err := e.publishCatalogOperation(scope.Op, scope, p, token, scope.Owner.RetainsTransaction())
+	mode := catalogPublishOrdinary
+	if scope.Owner.RetainsTransaction() {
+		mode = catalogPublishStandalonePhase
+	}
+	_, err := e.publishCatalogOperation(scope.Op, scope, p, token, mode)
 	return err
 }
 
-func (e *Engine) publishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken, committedPhase bool) (ChangeSet, error) {
+// PublishConcurrentDropIndexPhase commits an intermediate flag transition, not
+// the statement's event journal. The same lock owner survives both drains.
+func (e *Engine) PublishConcurrentDropIndexPhase(scope *StatementScope, stage *CatalogStage, epoch ids.CatalogEpoch) error {
+	if scope == nil || scope.self != scope || scope.Finished || !scope.ownsMessageScope() || scope.Engine() != e {
+		return fmt.Errorf("stuntgres: invalid concurrent drop publication scope")
+	}
+	t := scope.Owner
+	t.Mu.Lock()
+	standalone := scope.ownsStandaloneConcurrentDropLocked() && t.Catalog == nil && len(t.Writes) == 0 && len(t.Deletes) == 0
+	t.Mu.Unlock()
+	if !standalone || !scope.cleanConcurrentDropJournal() {
+		return fmt.Errorf("stuntgres: concurrent drop publication requires a standalone statement without pending writes")
+	}
+	if scope.TxRef.Epoch() != epoch {
+		return ids.ErrCatalogReplaced
+	}
+	p, err := e.ValidateCatalogStage(scope.Op.Context(), stage)
+	if err != nil {
+		return err
+	}
+	_, err = e.publishCatalogOperation(scope.Op, scope, p, PublishToken{Epoch: epoch}, catalogPublishConcurrentDropPhase)
+	return err
+}
+
+// The caller holds the transaction owner mutex.
+func (s *StatementScope) ownsStandaloneConcurrentDropLocked() bool {
+	t := s.Owner
+	return s.outcome.topLevel && s.invocation.depth == 0 && t.State == session.TxImplicit &&
+		!t.RetainedMessage && !s.InOutsideBlockUtilityBlock() && t.Ref == s.TxRef &&
+		s.LockTicket != nil && t.Ticket == s.LockTicket
+}
+
+func (s *StatementScope) cleanConcurrentDropJournal() bool {
+	if len(s.Stage.Rows) != 0 || len(s.Stage.Deletes) != 0 || len(s.Stage.DiscardedHeaps) != 0 {
+		return false
+	}
+	// A matching start trigger needs its overlay even if it only read. Its
+	// cached catalog is not an effect and remains in use by final callbacks.
+	c := s.Catalog
+	return c == nil || s.EventCommand != nil && s.EventCommand.holdsEffects &&
+		!journalChangesCatalog(c) && !c.ParameterWritten && len(c.SecurityLabels) == 0 &&
+		len(c.Generators) == 0 && len(c.DiscardedHeaps) == 0 && len(c.Dependencies) == 0 &&
+		c.Enum == nil && len(c.RetiredRoles) == 0 && len(c.Fences) == 0 && c.Domain == nil && !c.DomainChanged
+}
+
+func (e *Engine) publishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken, mode catalogPublicationMode) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
@@ -98,11 +155,14 @@ func (e *Engine) publishCatalogOperation(op *session.Operation, scope *Statement
 		}
 	}
 	switch {
-	case committedPhase:
+	case mode == catalogPublishStandalonePhase:
 		if scope == nil || scope.Owner.State != session.TxImplicit || scope.InOutsideBlockUtilityBlock() ||
 			scope.UsesCatalogOverlay() || scope.Owner.Catalog != nil {
 			return ChangeSet{}, fmt.Errorf("stuntgres: concurrent utility phase requires a standalone statement without a catalog overlay")
 		}
+	case mode == catalogPublishConcurrentDropPhase:
+		// The phase entry point checked the standalone owner and clean journal.
+		// Bypass retaining this phase only; final deletion uses ordinary publication.
 	case op != nil &&
 		op.Session.Transactions.RetainsTransaction() &&
 		(scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.invocation.depth == 0):
@@ -124,19 +184,38 @@ func (e *Engine) publishCatalogOperation(op *session.Operation, scope *Statement
 		}
 		return catalogStageChanges(p.stage), nil
 	}
-	changes, err := e.PublishValidatedCatalog(op, scope, p, token)
-	if err == nil && scope != nil && scope.EventCommand != nil && scope.EventCommand.CollectDDL {
+	changes, err := e.publishValidatedCatalog(op, scope, p, token, mode)
+	if err == nil && mode != catalogPublishConcurrentDropPhase && scope != nil && scope.EventCommand != nil && scope.EventCommand.CollectDDL {
 		scope.EventCommand.Commands = append(scope.EventCommand.Commands, p.stage.DDLCommands...)
 	}
 	return changes, err
 }
 func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
+	return e.publishValidatedCatalog(op, scope, p, token, catalogPublishOrdinary)
+}
+
+func (e *Engine) publishValidatedCatalog(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken, mode catalogPublicationMode) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
 	s := p.stage
 	changes := catalogStageChanges(s)
-	logicalChanges := logicalEffects(op, nil, scope)
+	var logicalChanges []logical.Change
+	var phaseOwner *session.TransactionOwner
+	var notificationActions []session.NotificationAction
+	var notificationEvents []session.Notification
+	if mode != catalogPublishConcurrentDropPhase {
+		logicalChanges = logicalEffects(op, nil, scope)
+	} else {
+		phaseOwner = scope.Owner
+		phaseOwner.Mu.Lock()
+		actions, events, err := notificationEffects(op, scope.TxRef, nil, scope)
+		phaseOwner.Mu.Unlock()
+		if err != nil {
+			return ChangeSet{}, err
+		}
+		notificationActions, notificationEvents = actions, events
+	}
 	if len(s.logicalChanges) != 0 {
 		logicalChanges = append(logicalChanges[:len(logicalChanges):len(logicalChanges)], s.logicalChanges...)
 	}
@@ -213,16 +292,26 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 		if err := validatePublishedCatalog(e.Catalog.Read(next), current, next, s); err != nil {
 			return ChangeSet{}, err
 		}
+		var notifications *notificationPublish
+		if len(notificationActions) != 0 || len(notificationEvents) != 0 {
+			notifications = e.prepareNotificationPublish(op.Session, notificationActions, notificationEvents)
+		}
+		if phaseOwner != nil {
+			phaseOwner.Mu.Lock()
+		}
 		e.Mu.Lock()
 		if op != nil {
 			op.Session.Mu.Lock()
 		}
 		retry, err := e.catalogPublishFenceLocked(s, current, next, indexStores, indexRoots, indexPredecessors)
-		if retry {
+		if retry || err == nil && !e.notificationPublishUnchangedLocked(notifications) {
 			if op != nil {
 				op.Session.Mu.Unlock()
 			}
 			e.Mu.Unlock()
+			if phaseOwner != nil {
+				phaseOwner.Mu.Unlock()
+			}
 			continue
 		}
 		if err == nil {
@@ -304,6 +393,9 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 		}
 		if err == nil {
 			err = p.ctx.Err()
+		}
+		if err == nil {
+			err = notificationPublishError(notifications)
 		}
 		if err == nil {
 			if s.NamespaceChanged() {
@@ -441,6 +533,14 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 				commit, _ := e.recordOriginCommitLocked(commitRef, actor)
 				e.appendLogicalCommitLocked(commit, logicalChanges, true)
 			}
+			if phaseOwner != nil {
+				if notifications != nil {
+					e.installNotificationPublishLocked(notifications)
+					phaseOwner.NotificationActions, phaseOwner.NotificationEvents = nil, nil
+					scope.notificationActions, scope.notificationEvents = nil, nil
+				}
+				e.retireConcurrentDropSnapshotLocked(scope)
+			}
 			s.Lifecycle = catalogPublished
 			s.dictionaryInitializationOwned = false
 		}
@@ -448,6 +548,9 @@ func (e *Engine) PublishValidatedCatalog(op *session.Operation, scope *Statement
 			op.Session.Mu.Unlock()
 		}
 		e.Mu.Unlock()
+		if phaseOwner != nil {
+			phaseOwner.Mu.Unlock()
+		}
 		if err != nil {
 			return ChangeSet{}, err
 		}
