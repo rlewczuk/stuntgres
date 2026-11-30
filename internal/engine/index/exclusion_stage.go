@@ -13,6 +13,26 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+func bindExclusionKey(h KeyHost, auth ddl.Authority, view catalog.Read, usage sqltype.Usage, class sqltype.IndexClass, name parser.ObjectName) (sqltype.ExclusionOperator, error) {
+	path, err := h.SearchNamespaces(auth, name, ids.OperatorClassID)
+	if err != nil {
+		return sqltype.ExclusionOperator{}, SemanticError(err)
+	}
+	for _, namespace := range path {
+		if namespace == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
+			return routine.BindExclusionOperator(view, usage, class, name.Parts[len(name.Parts)-1].Text)
+		}
+	}
+	typeName := usage.Type.DiagnosticName()
+	return sqltype.ExclusionOperator{}, &sqlstate.Error{
+		Severity:            "ERROR",
+		SeverityUnlocalized: "ERROR",
+		Code:                "42883",
+		Message:             fmt.Sprintf("operator does not exist: %s %s %s", typeName, catalog.ObjectNameText(name), typeName),
+		Hint:                "No operator matches the given name and argument types. You might need to add explicit type casts.",
+	}
+}
+
 // StageExclusion stages one EXCLUDE constraint on parent with its backing
 // index; recurse also stages the partitions' child indexes. It binds through
 // the stage's catalog and the host's index binder; EXCLUDE introduces no
@@ -54,46 +74,36 @@ func StageExclusion(h Host, auth ddl.Authority, input sqltype.InputEnvironment, 
 	if err != nil {
 		return err
 	}
-	definition, columns, attributes, lookup, err := bindAttributes(h, auth, input, parent, &s, method, physical, nil)
+	var gistExclusion []parser.ObjectName
+	var keyTransforms []ExpressionTransform
+	if physical == catalog.GistMethod {
+		gistExclusion = raw.Operators
+		// Transform every expression before any ordinal's exclusion operator
+		// can reject the definition. Completion still happens per key.
+		keyTransforms, err = transformIndexKeys(h, auth, parent, s.Keys, input)
+		if err != nil {
+			return err
+		}
+	}
+	definition, columns, attributes, lookup, err := bindAttributes(h, auth, input, parent, &s, method, physical, keyTransforms, gistExclusion)
 	if err != nil {
 		return err
 	}
 	definition.Predicate = predicate
-	operators := make([]sqltype.ExclusionOperator, len(s.Keys))
+	operators := definition.Exclusion
+	if gistExclusion == nil {
+		operators = make([]sqltype.ExclusionOperator, len(s.Keys))
+	}
 	for i, name := range raw.Operators {
-		path, err := h.SearchNamespaces(auth, name, ids.OperatorClassID)
-		if err != nil {
-			return SemanticError(err)
-		}
-		visible := false
-		for _, namespace := range path {
-			if namespace == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
-				visible = true
-				break
+		if gistExclusion == nil {
+			usage, err := KeyUsage(parent, definition.Keys[i])
+			if err != nil {
+				return err
 			}
-		}
-		usage, err := KeyUsage(parent, definition.Keys[i])
-		if err != nil {
-			return err
-		}
-		operator := name.Parts[len(name.Parts)-1].Text
-		if !visible {
-			return &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42883",
-				Message: fmt.Sprintf(
-					"operator does not exist: %s %s %s",
-					usage.Type.DiagnosticName(),
-					catalog.ObjectNameText(name),
-					usage.Type.DiagnosticName(),
-				),
-				Hint: "No operator matches the given name and argument types. You might need to add explicit type casts.",
+			operators[i], err = bindExclusionKey(h, auth, h.StageRead(), usage, definition.Keys[i].Class, name)
+			if err != nil {
+				return err
 			}
-		}
-		operators[i], err = routine.BindExclusionOperator(h.StageRead(), usage, definition.Keys[i].Class, operator)
-		if err != nil {
-			return err
 		}
 		definition.Keys[i].ClassOptions, err = BindClassOptions(view, definition.Keys[i].Class, s.Keys[i].Options)
 		if err != nil {

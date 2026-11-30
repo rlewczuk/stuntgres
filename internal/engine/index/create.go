@@ -13,6 +13,24 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+func transformIndexKeys(h Host, auth ddl.Authority, parent *catalog.Relation, keys []parser.IndexKey, input sqltype.InputEnvironment) ([]ExpressionTransform, error) {
+	var transforms []ExpressionTransform
+	for i, key := range keys {
+		if key.Expression == nil {
+			continue
+		}
+		if transforms == nil {
+			transforms = make([]ExpressionTransform, len(keys))
+		}
+		transformed, err := h.TransformIndexExpression(auth, parent, key.Expression, nil, input)
+		if err != nil {
+			return nil, err
+		}
+		transforms[i] = transformed
+	}
+	return transforms, nil
+}
+
 // CreatePlan is a CREATE INDEX decision: the index descriptor to stage, its
 // name key and namespace (for the IF NOT EXISTS recheck after a conflict),
 // or Skip when IF NOT EXISTS found the name taken.
@@ -76,17 +94,9 @@ func PrepareCreate(
 		if err != nil {
 			return CreatePlan{}, err
 		}
-		for i, raw := range s.Keys {
-			if raw.Expression == nil {
-				continue
-			}
-			if keyTransforms == nil {
-				keyTransforms = make([]ExpressionTransform, len(s.Keys))
-			}
-			keyTransforms[i], err = h.TransformIndexExpression(auth, parent, raw.Expression, nil, input)
-			if err != nil {
-				return CreatePlan{}, err
-			}
+		keyTransforms, err = transformIndexKeys(h, auth, parent, s.Keys, input)
+		if err != nil {
+			return CreatePlan{}, err
 		}
 		if err := h.CheckCreationTablespace(auth, parent.Persistence, parent.Partition != nil); err != nil {
 			return CreatePlan{}, err
@@ -121,7 +131,7 @@ func PrepareCreate(
 	if err != nil {
 		return CreatePlan{}, err
 	}
-	definition, columns, attributes, lookup, err := bindAttributes(h, auth, input, parent, s, method, physical, keyTransforms)
+	definition, columns, attributes, lookup, err := bindAttributes(h, auth, input, parent, s, method, physical, keyTransforms, nil)
 	if err != nil {
 		return CreatePlan{}, err
 	}

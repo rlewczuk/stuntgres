@@ -277,17 +277,42 @@ func TestGINInvertedRoot(t *testing.T) {
 	ginWantRows(t, ginLookup(t, root.Gin.Columns[0], sqltype.GinToken{Kind: sqltype.GinNullItem}), 8)
 	ginWantRows(t, ginLookup(t, root.Gin.Columns[1], sqltype.GinToken{Lexeme: "cat"}), 1, 2, 5)
 	ginWantRows(t, ginLookup(t, root.Gin.Columns[1], sqltype.GinToken{Lexeme: "rat"}), 1, 2, 4, 5)
-	prefix, err := index.GinLexemeCandidates(context.Background(), root.Gin, 1, "cat", true, false, sqltype.InputEnvironment{})
+	ctx, input := context.Background(), sqltype.InputEnvironment{}
+	prefix, err := index.GinLexemeCandidates(ctx, root.Gin, 1, "cat", true, false, input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ginWantRows(t, prefix, 1, 2, 4, 5)
+
+	contains, err := index.GinArrayCandidates(ctx, root.Gin, 0, ginInput(t, array, "{1,2}"), 2, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ginWantRows(t, contains, 1, 5, 6, 7)
+	cat, err := index.GinLexemeCandidates(ctx, root.Gin, 1, "cat", false, false, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ginWantRows(t, cat, 1, 2, 5)
+	both, err := storage.CombineGinPostings(ctx, contains, cat, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, fifth := f.store.Versions[0], f.store.Versions[4]
+	want := []storage.GinPosting{
+		{Row: first.Row, Version: first.Version, Position: 0},
+		{Row: fifth.Row, Version: fifth.Version, Position: 4},
+	}
+	if !slices.Equal(both, want) {
+		t.Fatalf("cross-key posting intersection = %v, want heap identities %v", both, want)
+	}
+
 	for _, tc := range []struct {
 		query    string
 		strategy int
 		rows     []ids.RowID
-	}{{"{1,2}", 2, []ids.RowID{1, 5, 6, 7}}, {"{NULL}", 2, nil}, {"{}", 2, []ids.RowID{1, 2, 3, 4, 5, 6, 7}}, {"{2}", 1, []ids.RowID{1, 2, 4, 5, 6, 7}}} {
-		got, err := index.GinArrayCandidates(context.Background(), root.Gin, 0, ginInput(t, array, tc.query), tc.strategy, sqltype.InputEnvironment{})
+	}{{"{NULL}", 2, nil}, {"{}", 2, []ids.RowID{1, 2, 3, 4, 5, 6, 7}}, {"{2}", 1, []ids.RowID{1, 2, 4, 5, 6, 7}}} {
+		got, err := index.GinArrayCandidates(ctx, root.Gin, 0, ginInput(t, array, tc.query), tc.strategy, input)
 		if err != nil {
 			t.Fatal(err)
 		}

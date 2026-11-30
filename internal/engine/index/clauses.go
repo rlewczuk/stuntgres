@@ -130,7 +130,10 @@ func validateIndexMethod(s *parser.CreateIndex, physical catalog.IndexMethod, me
 		if s.Unique {
 			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support unique indexes`, methodName))
 		}
-		if physical == catalog.SpgistMethod && len(s.Keys) > 1 {
+		if physical == catalog.GistMethod {
+			return nil // GiST checks ordering during each key's binding.
+		}
+		if len(s.Keys) > 1 {
 			return sqlstate.New("0A000", fmt.Sprintf(`access method "%s" does not support multicolumn indexes`, methodName))
 		}
 		for _, key := range s.Keys {

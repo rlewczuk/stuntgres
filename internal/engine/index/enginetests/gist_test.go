@@ -8,6 +8,7 @@ import (
 
 	"stuntgres/internal/engine"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/ids"
@@ -173,6 +174,93 @@ func TestGiSTLogicalMembership(t *testing.T) {
 			}
 		})
 	}
+	t.Run("multicolumn", func(t *testing.T) {
+		e := engine.New()
+		enginetest.Run(t, e, "CREATE TABLE mc_gist(id integer,r int4range,p point,z int4range)")
+		enginetest.Run(t, e, `INSERT INTO mc_gist VALUES
+			(1,'[1,3)','(0,0)','[7,9)'), (2,'[1,3)','(9,9)','[7,9)'), (3,'[7,9)','(0,0)','empty'),
+			(4,'empty','(9,9)','[7,9)'), (5,NULL,'(0,0)','[7,9)'), (6,'[1,3)',NULL,NULL)`)
+		parent := gistCopyRelation(t, e, "mc_gist")
+
+		// Expected original values in table-column order. Empty text denotes
+		// typed NULL, not the non-NULL empty range.
+		texts := [...][3]string{
+			{"[1,3)", "(0,0)", "[7,9)"},
+			{"[1,3)", "(9,9)", "[7,9)"},
+			{"[7,9)", "(0,0)", "empty"},
+			{"empty", "(9,9)", "[7,9)"},
+			{"", "(0,0)", "[7,9)"},
+			{"[1,3)", "", ""},
+		}
+		var want [len(texts)][3]sqltype.Value
+		for row, tuple := range texts {
+			for slot, text := range tuple {
+				typ := parent.Columns[slot+1].Usage.Type
+				want[row][slot] = sqltype.Null(typ)
+				if text != "" {
+					value, err := typ.Input(ctx, text, -1)
+					if err != nil {
+						t.Fatal(err)
+					}
+					want[row][slot] = value
+				}
+			}
+		}
+
+		// Swapping the two same-class range keys tests attribute selection
+		// independently of the type/class and the intervening point key.
+		classOIDs := [...]ids.OID{10078, 10061, 10078}
+		for _, tc := range []struct {
+			name, keys string
+			slots      [3]int
+		}{
+			{"mc_gist_i", "r,p,z", [3]int{0, 1, 2}},
+			{"mc_gist_reverse_i", "z,p,r", [3]int{2, 1, 0}},
+		} {
+			enginetest.Run(t, e, "CREATE INDEX "+tc.name+" ON mc_gist USING gist("+tc.keys+")")
+			idx := gistCopyRelation(t, e, tc.name)
+			def := idx.SQLIndex
+			if def == nil || def.Parent != parent.Address() || def.Method != catalog.GistMethod || def.MethodIdentity() != 783 ||
+				!def.Ready || !def.Valid || !def.Live || len(def.Keys) != len(tc.slots) {
+				t.Fatalf("%s: expected a live three-key GiST descriptor, got %v", tc.name, def)
+			}
+			view := e.CatalogRead()
+			for ordinal, slot := range tc.slots {
+				key := def.Keys[ordinal]
+				class, ok := view.IndexClass(classOIDs[slot])
+				if !ok || !key.Class.SameIdentity(class) || key.Attribute != parent.Attributes[slot+1] || key.Derived != nil {
+					t.Fatalf("%s key %d: expected attribute %d and class %d, got %v", tc.name, ordinal, parent.Attributes[slot+1], classOIDs[slot], key)
+				}
+			}
+
+			e.Mu.Lock()
+			root, heap := e.Storage.IndexRoots[idx.Address()], e.Storage.Relations[parent.Address()]
+			e.Mu.Unlock()
+			if root == nil || root.Hash != nil || root.Gin != nil || root.Brin != nil || root.Bloom != nil ||
+				heap == nil || len(root.Entries) != len(want) || len(heap.Versions) != len(want) {
+				t.Fatalf("%s: expected a populated logical GiST root, got %v", tc.name, root)
+			}
+			var seen [len(want)]bool
+			for _, entry := range root.Entries {
+				if entry.Position < 0 || entry.Position >= len(heap.Versions) || len(entry.Keys) != len(tc.slots) {
+					t.Fatalf("%s: invalid membership position or arity: %v", tc.name, entry)
+				}
+				row := heap.Versions[entry.Position]
+				id, err := row.Values[0].Integer()
+				if err != nil || id < 1 || id > int64(len(want)) || seen[id-1] || entry.Row != row.Row || entry.Version != row.Version {
+					t.Fatalf("%s: membership %v does not identify a distinct fixture heap row (id %d, row %d, version %d, error %v)",
+						tc.name, entry, id, row.Row, row.Version, err)
+				}
+				seen[id-1] = true
+				for ordinal, slot := range tc.slots {
+					expected := want[id-1][slot]
+					if !reflect.DeepEqual(entry.Keys[ordinal], expected) {
+						t.Fatalf("%s row %d key %d: got %v, want original value %v", tc.name, id, ordinal, entry.Keys[ordinal], expected)
+					}
+				}
+			}
+		}
+	})
 }
 
 func TestGiSTOptionCapture(t *testing.T) {

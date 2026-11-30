@@ -59,6 +59,15 @@ func DefaultClassDiagnostic(h ddl.AuthorityAccess, auth ddl.Authority, err error
 // BindKey binds one index key of type u: collation, operator class and the
 // ordering options method allows.
 func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey, methodOID ids.OID) (catalog.IndexKey, error) {
+	return bindKey(h, auth, u, raw, methodOID, exclusionKeyBinding{})
+}
+
+type exclusionKeyBinding struct {
+	name parser.ObjectName
+	into *sqltype.ExclusionOperator
+}
+
+func bindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey, methodOID ids.OID, exclusion exclusionKeyBinding) (catalog.IndexKey, error) {
 	key := catalog.IndexKey{Desc: raw.Desc, NullsFirst: raw.Nulls == parser.NullsFirst || raw.Nulls == parser.NullsDefault && raw.Desc}
 	fact, ok := h.AccessView(auth).Catalog.AccessMethod(methodOID)
 	if !ok {
@@ -139,6 +148,15 @@ func BindKey(h KeyHost, auth ddl.Authority, u sqltype.Usage, raw parser.IndexKey
 		return key, err
 	}
 	if method == catalog.GistMethod || method == catalog.SpgistMethod {
+		// GiST EXCLUDE binds each operator after its class, but before
+		// this key's ordering options or any subsequent key.
+		if exclusion.into != nil {
+			op, err := bindExclusionKey(h, auth, h.AccessView(auth).Catalog, KeyCollation(u, key), c, exclusion.name)
+			if err != nil {
+				return key, err
+			}
+			*exclusion.into = op
+		}
 		if err := validateUnorderedKeyDirection(raw, fact.Name()); err != nil {
 			return key, err
 		}
@@ -218,7 +236,7 @@ func BindAttributes(
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	return bindAttributes(h, auth, input, parent, s, method, physical, nil)
+	return bindAttributes(h, auth, input, parent, s, method, physical, nil, nil)
 }
 
 func bindAttributes(
@@ -230,6 +248,7 @@ func bindAttributes(
 	method *catalog.AccessMethod,
 	physical catalog.IndexMethod,
 	transformed []ExpressionTransform,
+	gistExclusion []parser.ObjectName,
 ) (*catalog.IndexDefinition, []catalog.Column, []int32, map[string]int, error) {
 	total := len(s.Keys) + len(s.Include)
 	d := &catalog.IndexDefinition{
@@ -242,6 +261,9 @@ func bindAttributes(
 		Valid:     true,
 		Live:      true,
 	}
+	if len(gistExclusion) != 0 {
+		d.Exclusion = make([]sqltype.ExclusionOperator, len(gistExclusion))
+	}
 	columns := make([]catalog.Column, total)
 	attributes := make([]int32, total)
 	lookup := make(map[string]int, total)
@@ -253,6 +275,10 @@ func bindAttributes(
 			raw = s.Include[i-len(s.Keys)]
 		} else {
 			raw = s.Keys[i]
+		}
+		var exclusion exclusionKeyBinding
+		if i < len(gistExclusion) {
+			exclusion = exclusionKeyBinding{name: gistExclusion[i], into: &d.Exclusion[i]}
 		}
 		fail := func(err error) (*catalog.IndexDefinition, []catalog.Column, []int32, map[string]int, error) {
 			return nil, nil, nil, nil, err
@@ -277,7 +303,7 @@ func bindAttributes(
 				return fail(err)
 			}
 			label = name
-			key, err := BindKey(h, auth, derived.Execution.ResultUsage(), raw, d.MethodOID)
+			key, err := bindKey(h, auth, derived.Execution.ResultUsage(), raw, d.MethodOID, exclusion)
 			if err != nil {
 				return fail(err)
 			}
@@ -326,7 +352,7 @@ func bindAttributes(
 				}
 				d.Include[i-len(s.Keys)] = parent.Attributes[slot]
 			} else {
-				key, err := BindKey(h, auth, columns[i].Usage, raw, d.MethodOID)
+				key, err := bindKey(h, auth, columns[i].Usage, raw, d.MethodOID, exclusion)
 				if err != nil {
 					return fail(err)
 				}
