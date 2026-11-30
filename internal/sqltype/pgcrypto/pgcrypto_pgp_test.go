@@ -160,6 +160,25 @@ func TestPgcryptoPGPOptions(t *testing.T) {
 			t.Fatal("documented profile rejected", raw, err)
 		}
 	}
+	for _, v := range []struct {
+		name string
+		id   pgpCipher
+	}{{"BlOwFiSh", 4}, {"cast5", 3}, {"3des", 2}} {
+		o, err := pgpParseOptions(ctx, "cipher-algo="+v.name+",s2k-cipher-algo=TwOfIsH,s2k-mode=0,s2k-digest-algo=SHA-1,sess-key=0")
+		if err != nil || o.cipher != v.id || o.s2kCipher != 10 || o.digest != 2 {
+			t.Fatal("legacy and Twofish option selectors", v.name, o, err)
+		}
+		if err := o.encryptionProfile(); err != nil {
+			t.Fatal("Twofish S2K sizing rejected", v.name, err)
+		}
+		o.sessionKey = true
+		pgpUnitError(t, o.encryptionProfile(), "Unsupported cipher algorithm")
+	}
+	o, err := pgpParseOptions(ctx, "cipher-algo=twofish,s2k-cipher-algo=cast5,sess-key=1")
+	if err != nil || o.cipher != 10 || o.s2kCipher != 3 {
+		t.Fatal("Twofish data selector", o, err)
+	}
+	pgpUnitError(t, o.encryptionProfile(), "Unsupported cipher algorithm")
 	for raw, want := range map[string]int{"2147483647": 2147483647, "-2147483648": -2147483648, "nonnumeric": 0} {
 		got, err := pgpAtoi(ctx, raw)
 		if err != nil || got != want {

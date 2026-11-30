@@ -10,7 +10,10 @@ type pgpCipher uint8
 type pgpDigest uint8
 type pgpCompression uint8
 
-const pgpAES128 pgpCipher = 7
+const (
+	pgpAES128  pgpCipher = 7
+	pgpTwofish pgpCipher = 10
+)
 const pgpSHA1 pgpDigest = 2
 
 // Parsed options and selected algorithms are invocation-local.
@@ -55,7 +58,7 @@ func pgpCipherName(name string) (pgpCipher, error) {
 		code pgpCipher
 	}{
 		{"3des", 2}, {"cast5", 3}, {"bf", 4}, {"blowfish", 4},
-		{"aes", 7}, {"aes128", 7}, {"aes192", 8}, {"aes256", 9}, {"twofish", 10},
+		{"aes", 7}, {"aes128", 7}, {"aes192", 8}, {"aes256", 9}, {"twofish", pgpTwofish},
 	} {
 		if pgpEqual(name, entry.name) {
 			return entry.code, nil
@@ -242,11 +245,12 @@ func pgpParseOptions(ctx context.Context, raw string) (pgpOptions, error) {
 }
 
 func (o pgpOptions) encryptionProfile() error {
-	if key, _ := pgpCipherSize(o.cipher); key == 0 {
+	if !pgpCipherAvailable(o.cipher) {
 		return pgpError("Unsupported cipher algorithm")
 	}
 	if o.s2kCipher != 0 {
-		if key, _ := pgpCipherSize(o.s2kCipher); key == 0 {
+		// Without a wrapped session key, S2K needs only the selected key size.
+		if key, _ := pgpCipherSize(o.s2kCipher); key == 0 || (o.sessionKey && !pgpCipherAvailable(o.s2kCipher)) {
 			return pgpError("Unsupported cipher algorithm")
 		}
 	}

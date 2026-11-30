@@ -302,6 +302,10 @@ func pgpDecrypt(ctx context.Context, call PgcryptoPGPInvocation) (string, error)
 	dataKey := key[:keySize]
 	if keyPacket.size > offset {
 		wrapped := header[offset:keyPacket.size]
+		// The encoded width includes the data cipher octet.
+		if len(wrapped) < 17 || len(wrapped) > 33 {
+			return "", pgpCorrupt()
+		}
 		block, e := pgpNewBlock(wrap, dataKey)
 		if e != nil {
 			return "", e
@@ -326,6 +330,24 @@ func pgpDecrypt(ctx context.Context, call PgcryptoPGPInvocation) (string, error)
 	if (!noMDC && data.tag != pgpSEIPD) || tail.len() != 0 {
 		return "", pgpCorrupt()
 	}
+	if !noMDC {
+		if data.size == 0 {
+			return "", pgpCorrupt()
+		}
+		var version byte
+		if data.partial {
+			// The first checked partial length occupies one octet.
+			version = data.wire.at(1)
+		} else {
+			version = data.body.at(0)
+		}
+		if version != 1 {
+			return "", pgpCorrupt()
+		}
+	}
+	if !pgpCipherAvailable(dataCipher) {
+		return "", pgpError("Unsupported cipher algorithm")
+	}
 	_, blockSize := pgpCipherSize(dataCipher)
 	minimum := blockSize + 2
 	if !noMDC {
@@ -341,9 +363,6 @@ func pgpDecrypt(ctx context.Context, call PgcryptoPGPInvocation) (string, error)
 	}
 	plain := storage
 	if !noMDC {
-		if plain[0] != 1 {
-			return "", pgpCorrupt()
-		}
 		plain = plain[1:]
 	}
 	block, err := pgpNewBlock(dataCipher, dataKey)

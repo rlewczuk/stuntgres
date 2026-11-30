@@ -86,8 +86,15 @@ func TestPgcryptoPGPCiphers(t *testing.T) {
 		}
 		block.clear()
 	}
-	if _, err := pgpNewBlock(10, make([]byte, 32)); err == nil {
-		t.Fatal("unsupported cipher accepted")
+	for _, v := range []struct {
+		id         pgpCipher
+		key, block int
+	}{{10, 32, 16}, {127, 0, 0}} {
+		if key, block := pgpCipherSize(v.id); key != v.key || block != v.block {
+			t.Fatalf("wire cipher %d dimensions (%d,%d), want (%d,%d)", v.id, key, block, v.key, v.block)
+		}
+		_, err := pgpNewBlock(v.id, make([]byte, 32))
+		pgpUnitError(t, err, "Unsupported cipher algorithm")
 	}
 }
 

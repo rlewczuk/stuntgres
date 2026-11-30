@@ -169,15 +169,24 @@ func pgpUnitSession(inner []byte, algorithm byte, keyLength int) string {
 }
 func TestPgcryptoPGPSessionKey(t *testing.T) {
 	literal := []byte{203, 7, 't', 0, 0, 0, 0, 0, 'X'}
+	// AES256 passes width admission but uses data encrypted with AES128,
+	// so it must fail authentication. Twofish with the exact width instead
+	// reaches an unavailable data cipher after admission of the v1 frame.
 	for _, v := range []struct {
 		algorithm byte
 		size      int
-		valid     bool
-	}{{7, 16, true}, {127, 16, false}, {7, 15, false}, {9, 16, false}, {9, 32, false}} {
-		// The last case has a valid AES256 session header but encrypts data with
-		// AES128, so must fail full MDC rather than expose a semantic result.
+		message   string
+	}{
+		{7, 16, ""},
+		{127, 16, "Wrong key or corrupt data"},
+		{7, 15, "Wrong key or corrupt data"},
+		{9, 16, "Wrong key or corrupt data"},
+		{9, 32, "Wrong key or corrupt data"},
+		{10, 31, "Wrong key or corrupt data"},
+		{10, 32, "Unsupported cipher algorithm"},
+	} {
 		text, err := pgpDecrypt(context.Background(), PgcryptoPGPInvocation{input: pgpUnitSession(literal, v.algorithm, v.size), password: "foobar"})
-		if v.valid {
+		if v.message == "" {
 			if err != nil || text != "X" {
 				t.Fatal("independently wrapped session", err)
 			}
@@ -185,7 +194,7 @@ func TestPgcryptoPGPSessionKey(t *testing.T) {
 			if text != "" {
 				t.Fatal("invalid session published")
 			}
-			pgpUnitError(t, err, "Wrong key or corrupt data")
+			pgpUnitError(t, err, v.message)
 		}
 	}
 }

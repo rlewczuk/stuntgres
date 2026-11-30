@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 )
 
+// Wire dimensions can be known even when no block implementation is available.
 func pgpCipherSize(id pgpCipher) (key, block int) {
 	switch id {
 	case 2:
@@ -18,10 +19,19 @@ func pgpCipherSize(id pgpCipher) (key, block int) {
 		return 16, 16
 	case 8:
 		return 24, 16
-	case 9:
+	case 9, pgpTwofish:
 		return 32, 16
 	}
 	return 0, 0
+}
+
+func pgpCipherAvailable(id pgpCipher) bool {
+	switch id {
+	case 2, 3, 4, 7, 8, 9:
+		return true
+	default:
+		return false
+	}
 }
 
 // The owner releases opaque standard-library schedules and explicitly erases
@@ -43,8 +53,7 @@ func (b *pgpBlock) clear() {
 }
 func pgpNewBlock(id pgpCipher, key []byte) (pgpBlock, error) {
 	var b pgpBlock
-	size, _ := pgpCipherSize(id)
-	if size == 0 {
+	if !pgpCipherAvailable(id) {
 		return b, pgpError("Unsupported cipher algorithm")
 	}
 	// Mixed selectors without a session key pass the S2K key's actual length to
@@ -73,8 +82,10 @@ func pgpNewBlock(id pgpCipher, key []byte) (pgpBlock, error) {
 		b.bf.state.expand(words[:count], nil)
 		clear(words[:])
 		b.Block = b.bf
-	default:
+	case 7, 8, 9:
 		b.Block, err = aes.NewCipher(key)
+	default:
+		return b, pgpError("Unsupported cipher algorithm")
 	}
 	return b, err
 }
