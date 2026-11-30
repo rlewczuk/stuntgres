@@ -27,8 +27,21 @@ func ValidateCurrentInstallation(v catalog.Read, ext *catalog.Extension, impleme
 			return err
 		}
 		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockCube {
-			if err := validateCubeClassBindings(v, class, class.Origin.Installation.Members); err != nil {
-				return err
+			switch class.Origin.Declaration {
+			case 17:
+				if class.Method != 403 {
+					return fmt.Errorf("stuntgres: invalid installed cube class method")
+				}
+				if err := validateCubeClassBindings(v, class, class.Origin.Installation.Members); err != nil {
+					return err
+				}
+			case cubeGiSTClassSlot:
+				family, _ := v.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: class.Family})
+				if err := validateCubeGiSTClassBindings(v, class, family); err != nil {
+					return err
+				}
+			default:
+				return fmt.Errorf("stuntgres: invalid installed cube class declaration")
 			}
 		}
 		if class, ok := d.(*catalog.OperatorClass); ok && class.Origin.Installation.Implementation == StockHstore {

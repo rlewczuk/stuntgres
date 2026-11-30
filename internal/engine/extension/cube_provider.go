@@ -105,7 +105,10 @@ const (
 	cubeCoordinateOperatorStart = cubeComparisonMemberCount + len(cubeRoutines) - 2 - len(CubeComparisonNames)
 	cubeSpatialProcedureStart   = cubeCoordinateOperatorStart + len(cubeCoordinateOperators)
 	cubeSpatialOperatorStart    = cubeSpatialProcedureStart + len(cubeSpatialMembers)
-	CubeMemberCount             = cubeSpatialOperatorStart + len(cubeSpatialMembers)
+	cubeGiSTProcedureStart      = cubeSpatialOperatorStart + len(cubeSpatialMembers)
+	cubeGiSTFamilySlot          = cubeGiSTProcedureStart + len(cubeGiSTSupports)
+	cubeGiSTClassSlot           = cubeGiSTFamilySlot + 1
+	CubeMemberCount             = cubeGiSTClassSlot + 1
 )
 
 func cubeRoutineMember(index int) int {
@@ -249,7 +252,10 @@ func (p *cubeProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) er
 	if err := p.validateCoordinates(v, ext, base); err != nil {
 		return err
 	}
-	return p.validateSpatial(v, ext, base)
+	if err := p.validateSpatial(v, ext, base); err != nil {
+		return err
+	}
+	return validateCubeGiSTRecipe(v, ext, false)
 }
 
 func validateCubeClassBindings(v catalog.Read, class *catalog.OperatorClass, members []ids.ObjectAddress) error {
@@ -294,7 +300,7 @@ func (p *cubeProvider) ValidateProcedure(v catalog.Read, proc *catalog.Procedure
 func cubeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	id := procedureIdentity{kind: catalog.FunctionRoutine, volatility: expr.Immutable, strict: true}
 	id.count = CubeMemberCount
-	if in.ext.Version != StockCube.control.Version || in.slot < 1 || in.slot >= cubeSpatialOperatorStart {
+	if in.ext.Version != StockCube.control.Version || in.slot < 1 || in.slot >= cubeGiSTFamilySlot {
 		return id, false
 	}
 	base, ok := in.v.Type(in.ext.Members[0])
@@ -310,10 +316,22 @@ func cubeProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	if err := ValidateProviderHeader(in.v, base, ids.TypeClassID); err != nil {
 		return id, false
 	}
-	if in.slot >= cubeSpatialProcedureStart {
+	switch {
+	case in.slot >= cubeGiSTProcedureStart:
+		support := cubeGiSTSupports[in.slot-cubeGiSTProcedureStart]
+		cube := base.Address().ObjectID
+		var signature [cubeGiSTSignatureSize]byte
+		if in.p.Display != support.display() || in.p.Installed != cubeGiSTSupportDeclaration ||
+			in.p.Signature != catalog.ProcedureSignature(support.appendSignature(signature[:0], cube)) {
+			return id, false
+		}
+		id.name, id.signature, id.result = support.name, in.p.Signature, cubeGiSTType(support.result, cube)
+	case in.slot >= cubeSpatialOperatorStart:
+		return id, false
+	case in.slot >= cubeSpatialProcedureStart:
 		member := cubeSpatialMembers[in.slot-cubeSpatialProcedureStart]
 		id.name, id.signature, id.result = member.operation.Routine(), CubeBinarySignature(base.SQLType.ID()), ids.OID(member.operation.ResultID())
-	} else {
+	default:
 		spec, ok := cubeRoutineForMember(in.slot)
 		if !ok {
 			return id, false

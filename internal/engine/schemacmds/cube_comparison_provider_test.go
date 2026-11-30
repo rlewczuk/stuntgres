@@ -178,7 +178,7 @@ func cubeComparisonProviderRemap(t *testing.T) {
 	if len(seenTransforms) != len(transforms) {
 		t.Fatal("missing transformation symbolic owners", seenTransforms)
 	}
-	for kind, want := range map[string]int{"type": 2, "procedure": 31, "operator": 14, "operator_class": 1, "operator_family": 1} {
+	for kind, want := range map[string]int{"type": 2, "procedure": 37, "operator": 14, "operator_class": 2, "operator_family": 2} {
 		if kinds[kind] != want {
 			t.Fatal("complete symbolic owner kinds", kind, kinds)
 		}

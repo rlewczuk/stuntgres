@@ -57,6 +57,10 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		if !ok || implementation.Versions().InstallPath(record.Version) == nil {
 			return invalid()
 		}
+		stockCube := implementation == StockCube && record.Name == "cube" && record.Version == StockCube.control.Version
+		if record.Declarations != 0 && (!stockCube || record.Declarations != CubeMemberCount) {
+			return invalid()
+		}
 		var ext *catalog.Extension
 		if record.Present {
 			ext, ok = view.Extension(view.NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: record.Name}))
@@ -79,6 +83,7 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 		} else if record.Owner != "" || record.Schema != "" {
 			return invalid()
 		}
+		legacyCube := stockCube && ext != nil && record.Declarations == 0
 		var cohort ids.ObjectAddress
 		declarations := map[string]bool{}
 		ordinary := map[ids.ObjectAddress]bool{}
@@ -112,6 +117,9 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 				}
 				ordinary[d.Address()] = true
 				continue
+			}
+			if legacyCube && *member.Declaration >= cubeGiSTProcedureStart {
+				return invalid()
 			}
 			declarationKey := fmt.Sprint(member.Version, ":", *member.Declaration)
 			if !origin.Valid(d.Address()) ||
@@ -229,6 +237,20 @@ func importOwners(ctx context.Context, view catalog.Read, roles authorization.Re
 			return invalid()
 		}
 		cohorts[cohort] = true
+		if legacyCube {
+			// Only the installer can supply the entire appended GiST suffix
+			// for a predecessor record. The normal scan still requires every
+			// surviving declaration from that predecessor.
+			if err := validateLegacyCubeGiST(view, ext); err != nil {
+				return invalid()
+			}
+			for _, a := range ext.Installation.Members[cubeGiSTProcedureStart:] {
+				if seen[a] {
+					return invalid()
+				}
+				seen[a] = true
+			}
+		}
 		// Missing survivor entries cannot silently erase authority or membership.
 		for _, d := range view.Descriptors() {
 			origin := catalog.DescriptorOrigin(d)

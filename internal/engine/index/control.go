@@ -141,7 +141,7 @@ func DefinitionSQL(ctx context.Context, view catalog.Read, index *catalog.Relati
 			}
 			sql.WriteString(identifier(parent.Columns[slot].Name))
 		}
-		if !presentation.Dump && index.SQLIndex.Method == catalog.SpgistMethod {
+		if !presentation.Dump && (index.SQLIndex.Method == catalog.GistMethod || index.SQLIndex.Method == catalog.SpgistMethod) {
 			// Catalog inquiry describes the stored class relative to the
 			// current default; PostgreSQL does not store CREATE's lexical
 			// explicit-default spelling. Dump separately retains that intent.

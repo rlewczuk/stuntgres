@@ -32,12 +32,13 @@ type MemberOwner struct {
 	ACL         *MemberACL `json:"acl,omitempty"`
 }
 type OwnerRecord struct {
-	Name    string        `json:"name"`
-	Schema  string        `json:"schema"`
-	Version string        `json:"version"`
-	Owner   string        `json:"owner"`
-	Present bool          `json:"present"`
-	Members []MemberOwner `json:"members"`
+	Name         string        `json:"name"`
+	Schema       string        `json:"schema"`
+	Version      string        `json:"version"`
+	Owner        string        `json:"owner"`
+	Present      bool          `json:"present"`
+	Members      []MemberOwner `json:"members"`
+	Declarations int           `json:"declarations,omitempty"`
 }
 
 func OwnerMetadata(view catalog.Read, roles authorization.Read, ext *catalog.Extension) (string, error) {
@@ -60,6 +61,14 @@ func InstallationOwnerMetadata(view catalog.Read, roles authorization.Read, inst
 		return "", InvalidProviderDescriptor()
 	}
 	record := OwnerRecord{Name: installation.Provider, Version: installation.Version, Members: make([]MemberOwner, 0)}
+	// Cube 1.5's recipe grew without changing the SQL extension version.
+	// Distinguish current records from the predecessor's uncounted records.
+	if installation.Implementation == StockCube && installation.Version == StockCube.control.Version {
+		if len(installation.Members) != CubeMemberCount {
+			return "", InvalidProviderDescriptor()
+		}
+		record.Declarations = CubeMemberCount
+	}
 	if ext != nil {
 		ns, ok := view.Namespace(ext.TargetNamespace)
 		if !ok {
@@ -186,7 +195,7 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 	if !versionOK || err != nil || !utf8.Valid(data) {
 		return invalid()
 	}
-	fields, err := extensionOwnerFields(data, "name", "schema", "version", "owner", "present", "members")
+	fields, err := extensionOwnerOptionalFields(data, []string{"declarations"}, "name", "schema", "version", "owner", "present", "members")
 	if err != nil {
 		return invalid()
 	}
@@ -201,6 +210,12 @@ func DecodeOwners(comment string) (OwnerRecord, bool, error) {
 		record.Present && (record.Owner == "" || record.Schema == "") ||
 		!record.Present && (record.Owner != "" || record.Schema != "") {
 		return invalid()
+	}
+	if value, ok := fields["declarations"]; ok {
+		if record.Name != "cube" || record.Version != StockCube.control.Version ||
+			json.Unmarshal(value, &record.Declarations) != nil || record.Declarations != CubeMemberCount {
+			return invalid()
+		}
 	}
 	var members []json.RawMessage
 	if json.Unmarshal(fields["members"], &members) != nil || members == nil {

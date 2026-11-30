@@ -36,15 +36,10 @@ func cubeSpatialUnitArguments(t *testing.T, e *core.Engine, base *catalog.Type) 
 	return args
 }
 
-// Spatial procedures precede the operator tail after the constructor prefix.
+// The released recipe's spatial ranges precede the appended GiST declarations.
 func cubeSpatialUnitMembers(ext *catalog.Extension) ([]ids.ObjectAddress, []ids.ObjectAddress) {
 	members := ext.Installation.Members
-	firstOperator := len(members)
-	for firstOperator > 0 && members[firstOperator-1].ClassID == ids.OperatorClassID {
-		firstOperator--
-	}
-	count := len(members) - firstOperator
-	return members[firstOperator-count : firstOperator], members[firstOperator:]
+	return members[36:42], members[42:48]
 }
 
 func TestCubeSpatialProviderIdentity(t *testing.T) {
@@ -219,8 +214,9 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 		next.UnbindName(catalog.DescriptorNameKey(before.Get(source)))
 		next.RemoveDescriptor(source)
 	}
+	remap := extension.DescriptorRemapper(mapping)
 	for source, destination := range mapping {
-		descriptor := extension.RemapDescriptor(before.Get(source), mapping)
+		descriptor := remap(before.Get(source))
 		if typ, ok := descriptor.(*catalog.Type); ok {
 			n := *typ
 			n.SQLType = types[typ.SQLType]
@@ -232,24 +228,21 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 		next.SetDescriptor(destination, descriptor)
 		next.BindName(catalog.DescriptorNameKey(descriptor), destination)
 	}
-	// The combined installation also owns internal B-tree strategy/support rows.
-	// Keep their row identities while remapping every reference with the manifest.
+	// Keep both families' row identities while remapping every manifest
+	// reference, including GiST rows that have no INTERNAL owner.
 	for address, descriptor := range before.Descriptors() {
+		var family ids.OID
 		switch row := descriptor.(type) {
 		case *catalog.OperatorFamilyOperator:
-			if row.InternalOwner == ext.Members[17] {
-				mapped := catalog.RemapOperatorFamily(row, mapping)
-				next.UnbindName(catalog.DescriptorNameKey(row))
-				next.SetDescriptor(address, mapped)
-				next.BindName(catalog.DescriptorNameKey(mapped), address)
-			}
+			family = row.Family
 		case *catalog.OperatorFamilySupport:
-			if row.InternalOwner == ext.Members[17] {
-				mapped := catalog.RemapOperatorFamily(row, mapping)
-				next.UnbindName(catalog.DescriptorNameKey(row))
-				next.SetDescriptor(address, mapped)
-				next.BindName(catalog.DescriptorNameKey(mapped), address)
-			}
+			family = row.Family
+		}
+		if _, ok := mapping[ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family}]; ok {
+			mapped := catalog.RemapOperatorFamily(descriptor, mapping)
+			next.UnbindName(catalog.DescriptorNameKey(descriptor))
+			next.SetDescriptor(address, mapped)
+			next.BindName(catalog.DescriptorNameKey(mapped), address)
 		}
 	}
 	next.SetEpoch(next.Epoch() + 1)
@@ -285,7 +278,7 @@ func TestCubeSpatialProviderControls(t *testing.T) {
 		}
 		return old
 	}
-	procedure := extension.ProcedureRemapper(extension.DescriptorRemapper(mapping), nil, nil)
+	procedure := extension.ProcedureRemapper(remap, nil, nil)
 	mapper := stored.ViewQueryRemapper{Catalog: view, Ref: ref, Type: typeMapper, Procedure: procedure}
 	query := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Name: "distance", Usage: call.ResultUsage()}}, Child: &plan.ValuesNode{Rows: [][]expr.Expr{{}}}, Expressions: []expr.Expr{call}}
 	remapped, err := mapper.Query(query)

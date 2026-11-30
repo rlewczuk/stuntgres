@@ -58,7 +58,7 @@ func TestCubeProviderIdentity(t *testing.T) {
 	if err := (extension.CatalogProvider{ids.ExtensionClassID}).Validate(view, ext); err != nil {
 		t.Fatal(err)
 	}
-	if ext.Version != "1.5" || len(ext.Members) != 49 || len(ext.Installation.Members) != 48 || base.Extension != ext.Address() || !base.SQLType.IsCube() || base.Owner != ext.Owner {
+	if ext.Version != "1.5" || len(ext.Members) != 57 || len(ext.Installation.Members) != 56 || base.Extension != ext.Address() || !base.SQLType.IsCube() || base.Owner != ext.Owner {
 		t.Fatal("installed identity", ext, base)
 	}
 	array, ok := view.LookupArray(base.SQLType)
@@ -116,6 +116,12 @@ func TestCubeProviderIdentity(t *testing.T) {
 		{"cube_union", cubeID + "," + cubeID, ids.OID(base.SQLType.ID())},
 		{"cube_inter", cubeID + "," + cubeID, ids.OID(base.SQLType.ID())},
 		{"cube_enlarge", cubeID + ",701,23", ids.OID(base.SQLType.ID())},
+		{"g_cube_consistent", "2281," + cubeID + ",21,26,2281", 16},
+		{"g_cube_union", "2281,2281", ids.OID(base.SQLType.ID())},
+		{"g_cube_penalty", "2281,2281,2281", 2281},
+		{"g_cube_picksplit", "2281,2281", 2281},
+		{"g_cube_same", cubeID + "," + cubeID + ",2281", 2281},
+		{"g_cube_distance", "2281," + cubeID + ",21,26,2281", 701},
 	} {
 		p, ok := view.Procedure(view.NameAddress(ids.NameKey{ClassID: ids.ProcedureClassID, Namespace: ext.TargetNamespace, Name: expected.name, Signature: expected.signature}))
 		if !ok || p.Name() != expected.name || string(p.Signature) != expected.signature || p.Result != expected.result {
@@ -140,7 +146,7 @@ func TestCubeProviderIdentity(t *testing.T) {
 			arrayInternal = true
 		}
 	}
-	if len(members) != 49 || !arrayInternal || !members[arrayAddress] {
+	if len(members) != 57 || !arrayInternal || !members[arrayAddress] {
 		t.Fatal("dependency ownership", members, arrayInternal)
 	}
 	for _, address := range ext.Members {
@@ -169,7 +175,7 @@ func TestCubeProviderIdentity(t *testing.T) {
 		t.Fatal("owner metadata comments", records, err)
 	}
 	record := extensionOwnerRecipeOrder(records[0])
-	if record.Name != "cube" || record.Schema != "public" || record.Version != "1.5" || record.Owner != "postgres" || len(record.Members) != 49 {
+	if record.Name != "cube" || record.Schema != "public" || record.Version != "1.5" || record.Owner != "postgres" || len(record.Members) != 57 {
 		t.Fatal("owner metadata", record)
 	}
 	for _, member := range record.Members {
@@ -199,6 +205,13 @@ func TestCubeProviderIdentity(t *testing.T) {
 		"cube_le(public.cube, public.cube)": true, "cube_gt(public.cube, public.cube)": true, "cube_ge(public.cube, public.cube)": true, "cube_cmp(public.cube, public.cube)": true,
 		"=": true, "<>": true, "<": true, "<=": true, ">": true, ">=": true,
 		"operator_class:cube_ops(btree)": true, "operator_family:cube_ops(btree)": true,
+		"g_cube_consistent(pg_catalog.internal, public.cube, smallint, pg_catalog.oid, pg_catalog.internal)": true,
+		"g_cube_union(pg_catalog.internal, pg_catalog.internal)":                                             true,
+		"g_cube_penalty(pg_catalog.internal, pg_catalog.internal, pg_catalog.internal)":                      true,
+		"g_cube_picksplit(pg_catalog.internal, pg_catalog.internal)":                                         true,
+		"g_cube_same(public.cube, public.cube, pg_catalog.internal)":                                         true,
+		"g_cube_distance(pg_catalog.internal, public.cube, smallint, pg_catalog.oid, pg_catalog.internal)":   true,
+		"operator_class:gist_cube_ops(gist)":                                                                 true, "operator_family:gist_cube_ops(gist)": true,
 	}
 	for _, member := range record.Members {
 		key := member.Name

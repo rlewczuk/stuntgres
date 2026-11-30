@@ -80,6 +80,43 @@ func TestExtensionOwnerV3ReleaseDeclarations(t *testing.T) {
 	}
 }
 
+func TestExtensionOwnerV3DeclarationCount(t *testing.T) {
+	for _, tt := range []struct {
+		name, provider, version, countFields string
+		want                                 int
+	}{
+		{"current", "cube", "1.5", `,"declarations":56`, 56},
+		{"predecessor", "cube", "1.5", "", 0},
+		{"other uncounted provider", "unaccent", "1.1", "", 0},
+		{"null", "cube", "1.5", `,"declarations":null`, -1},
+		{"duplicate", "cube", "1.5", `,"declarations":56,"declarations":56`, -1},
+		{"zero", "cube", "1.5", `,"declarations":0`, -1},
+		{"negative", "cube", "1.5", `,"declarations":-56`, -1},
+		{"old recipe count", "cube", "1.5", `,"declarations":48`, -1},
+		{"wrong count", "cube", "1.5", `,"declarations":57`, -1},
+		{"noninteger", "cube", "1.5", `,"declarations":56.0`, -1},
+		{"string", "cube", "1.5", `,"declarations":"56"`, -1},
+		{"wrong provider", "unaccent", "1.5", `,"declarations":56`, -1},
+		{"wrong version", "cube", "1.4", `,"declarations":56`, -1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			data := `{"name":"` + tt.provider + `","version":"` + tt.version +
+				`","schema":"target","owner":"postgres","present":true,"members":[]` + tt.countFields + `}`
+			comment := OwnersMarker + " " + base64.StdEncoding.EncodeToString([]byte(data))
+			record, found, err := DecodeOwners(comment)
+			if tt.want < 0 {
+				if !found || err == nil || err.Error() != "stuntgres: invalid extension owner metadata" {
+					t.Fatalf("expected recognized malformed metadata, got found=%t, err=%v", found, err)
+				}
+				return
+			}
+			if !found || err != nil || record.Declarations != tt.want {
+				t.Fatalf("expected declaration count %d, got %d, found=%t, err=%v", tt.want, record.Declarations, found, err)
+			}
+		})
+	}
+}
+
 func TestExtensionOwnerImportLateFailureAtomic(t *testing.T) {
 	view, ext := identityFixture("1.2")
 	root := authorization.Seed(view.CatalogOwner().Principals)

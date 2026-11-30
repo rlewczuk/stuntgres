@@ -66,6 +66,11 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 			return class, sqlstate.New("0A000", "index operator class is unsupported")
 		}
 	}
+	if class.IsGiST() {
+		if err := extension.ValidateCubeGiSTClassBindings(view, fact, family); err != nil {
+			return class, err
+		}
+	}
 	if class.IsGiST() || class.IsSPGiST() {
 		return class, nil
 	}

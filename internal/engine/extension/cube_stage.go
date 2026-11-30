@@ -11,8 +11,8 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-// Stage allocates the complete scalar, routine, comparison and spatial
-// manifest before creating descriptors. The caller publishes the stage once.
+// Stage reserves the complete installation manifest before creating descriptors.
+// The caller publishes the stage once.
 func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authorization.PrincipalRef) error {
 	available, err := stage.DisplaceAssociatedArray(ext.TargetNamespace, "cube")
 	if err != nil {
@@ -27,11 +27,11 @@ func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 		switch {
 		case i == 0:
 			class = ids.TypeClassID
-		case i >= 10 && i < 16 || i >= cubeCoordinateOperatorStart && i < cubeSpatialProcedureStart || i >= cubeSpatialOperatorStart:
+		case i >= 10 && i < 16 || i >= cubeCoordinateOperatorStart && i < cubeSpatialProcedureStart || i >= cubeSpatialOperatorStart && i < cubeGiSTProcedureStart:
 			class = ids.OperatorClassID
-		case i == 16:
+		case i == 16 || i == cubeGiSTFamilySlot:
 			class = ids.OperatorFamilyClassID
-		case i == 17:
+		case i == 17 || i == cubeGiSTClassSlot:
 			class = ids.OperatorClassCatalogID
 		}
 		oid, err := stage.AllocateOID()
@@ -122,5 +122,8 @@ func (p *cubeProvider) Stage(stage Stage, ext *catalog.Extension, owner authoriz
 	if err := p.stageCoordinates(stage, ext, owner, typ); err != nil {
 		return err
 	}
-	return p.stageSpatial(stage, ext, owner, typ)
+	if err := p.stageSpatial(stage, ext, owner, typ); err != nil {
+		return err
+	}
+	return p.stageGiST(stage, ext, owner, ids.OID(typ.ID()))
 }
