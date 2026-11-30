@@ -49,6 +49,7 @@ var ivBuiltinNames = []struct{ schema, name string }{
 	{"information_schema", "domain_udt_usage"},
 	{"information_schema", "information_schema_catalog_name"},
 	{"information_schema", "triggers"},
+	{"information_schema", "triggered_update_columns"},
 	{"information_schema", "domain_constraints"}, {"information_schema", "sequences"},
 	{"information_schema", "role_column_grants"}, {"information_schema", "columns"},
 	{"information_schema", "column_privileges"},

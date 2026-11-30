@@ -1177,6 +1177,15 @@ var Specs = [...]Spec{
 		{"specific_name", 13248, true, 950, 0, -1},
 	}, true, false, false, false, "stuntgres: missing view routine usage identifier domain"},
 	{InfoTriggersOID, 13229, "triggers", infoTriggersColumns, true, false, false, false, "stuntgres: missing triggers metadata domain"},
+	{InfoTriggeredUpdateColumnsOID, 13229, "triggered_update_columns", []ColumnSpec{
+		{"trigger_catalog", 13248, true, 950, 0, -1},
+		{"trigger_schema", 13248, true, 950, 0, -1},
+		{"trigger_name", 13248, true, 950, 0, -1},
+		{"event_object_catalog", 13248, true, 950, 0, -1},
+		{"event_object_schema", 13248, true, 950, 0, -1},
+		{"event_object_table", 13248, true, 950, 0, -1},
+		{"event_object_column", 13248, true, 950, 0, -1},
+	}, true, false, false, false, "stuntgres: missing triggered update columns identifier domain"},
 	{InfoColumnColumnUsageOID, 13229, "column_column_usage", []ColumnSpec{
 		{"table_catalog", 13248, true, 950, 0, -1},
 		{"table_schema", 13248, true, 950, 0, -1},

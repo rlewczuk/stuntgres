@@ -9,27 +9,39 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func TestInfoRoleUdtGrantsReservedIdentity(t *testing.T) {
+func TestInfoRoleUdtGrantsInstalledIdentities(t *testing.T) {
 	f := newRoleUdtGrantsFixture(t)
 	in := f.input(t, f.state, f.f.e.Roles().LookupRef("postgres"))
 	// REGTYPE may install a lookup-only descriptor for this reserved identity,
 	// but no represented relation establishes it as an actual composite.
-	if typ, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 13458}); ok && typ.OwningRelation != (ids.ObjectAddress{}) {
+	if typ, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 13371}); ok && typ.OwningRelation != (ids.ObjectAddress{}) {
 		t.Fatal("reserved control unexpectedly has relation authority")
 	}
+	var triggered *catalog.Relation
 	for _, descriptor := range in.Catalog.Descriptors() {
-		if relation, ok := descriptor.(*catalog.Relation); ok && relation.Namespace().ObjectID == 13229 && relation.Name() == "triggered_update_columns" {
+		relation, ok := descriptor.(*catalog.Relation)
+		if !ok || relation.Namespace().ObjectID != 13229 {
+			continue
+		}
+		switch relation.Name() {
+		case "routine_column_usage":
 			t.Fatal("reserved negative control has a represented relation", relation)
+		case "triggered_update_columns":
+			triggered = relation
 		}
 	}
 	foundUsage := false
 	foundPrivileges := map[[3]string]int{}
 	foundUdt := map[[3]string]int{}
+	foundTriggered := map[[3]string]int{}
 	for _, row := range roleUdtGrantsRows(t, in) {
-		if infoUserMappingsUnitText(t, row[3]) == "information_schema" && infoUserMappingsUnitText(t, row[4]) == "triggered_update_columns" {
-			t.Fatal("uninstalled reserved identity acquired grant origins", row)
+		if infoUserMappingsUnitText(t, row[3]) != "information_schema" {
+			continue
 		}
-		if infoUserMappingsUnitText(t, row[3]) == "information_schema" && infoUserMappingsUnitText(t, row[4]) == "udt_privileges" {
+		switch name := infoUserMappingsUnitText(t, row[4]); name {
+		case "routine_column_usage":
+			t.Fatal("uninstalled reserved identity acquired grant origins", row)
+		case "udt_privileges", "triggered_update_columns":
 			base, err := row[6].BaseValue()
 			if err != nil {
 				t.Fatal(err)
@@ -46,9 +58,12 @@ func TestInfoRoleUdtGrantsReservedIdentity(t *testing.T) {
 			if err != nil || text != "TYPE USAGE" {
 				t.Fatal(text, err)
 			}
-			foundUdt[[3]string{infoUserMappingsUnitText(t, row[0]), infoUserMappingsUnitText(t, row[1]), option}]++
-		}
-		if infoUserMappingsUnitText(t, row[3]) == "information_schema" && infoUserMappingsUnitText(t, row[4]) == "usage_privileges" {
+			origins := foundUdt
+			if name == "triggered_update_columns" {
+				origins = foundTriggered
+			}
+			origins[[3]string{infoUserMappingsUnitText(t, row[0]), infoUserMappingsUnitText(t, row[1]), option}]++
+		case "usage_privileges":
 			key := [3]string{infoUserMappingsUnitText(t, row[0]), infoUserMappingsUnitText(t, row[1]), ""}
 			base, err := row[6].BaseValue()
 			if err != nil {
@@ -67,8 +82,7 @@ func TestInfoRoleUdtGrantsReservedIdentity(t *testing.T) {
 				t.Fatal(text, err)
 			}
 			foundPrivileges[key]++
-		}
-		if infoUserMappingsUnitText(t, row[3]) == "information_schema" && infoUserMappingsUnitText(t, row[4]) == "role_usage_grants" {
+		case "role_usage_grants":
 			foundUsage = true
 		}
 	}
@@ -111,6 +125,24 @@ func TestInfoRoleUdtGrantsReservedIdentity(t *testing.T) {
 	}
 	if len(foundUdt) != 2 || foundUdt[[3]string{udtOwner.Name, udtOwner.Name, "YES"}] != 1 || foundUdt[[3]string{udtOwner.Name, "PUBLIC", "NO"}] != 1 {
 		t.Fatal("installed UDT privileges origins", foundUdt)
+	}
+	if triggered == nil {
+		t.Fatal("triggered_update_columns lacks a represented relation")
+	}
+	triggeredType, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 13458})
+	if !ok || triggered.RowType != 13458 || triggeredType.OwningRelation != triggered.Address() || triggeredType.Array != 13457 {
+		t.Fatal("triggered_update_columns row lacks reciprocal authority", triggeredType)
+	}
+	triggeredArray, ok := in.Catalog.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: 13457})
+	if !ok || triggeredArray.OwningRelation != triggered.Address() || triggeredArray.SQLType.Element() != triggeredType.SQLType {
+		t.Fatal("triggered_update_columns array lacks reciprocal authority", triggeredArray)
+	}
+	triggeredOwner, err := in.Roles.Descriptor(triggeredType.Owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(foundTriggered) != 2 || foundTriggered[[3]string{triggeredOwner.Name, triggeredOwner.Name, "YES"}] != 1 || foundTriggered[[3]string{triggeredOwner.Name, "PUBLIC", "NO"}] != 1 {
+		t.Fatal("triggered_update_columns UDT origins", foundTriggered)
 	}
 }
 

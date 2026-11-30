@@ -643,8 +643,7 @@ func (renderer *QueryRenderer) selectOutputSQL(ctx context.Context, catalog cata
 }
 
 // ViewTargetsSQL lays out complete rendered SELECT targets, measuring bytes
-// without splitting identifiers, literals or expressions. Stored queries and
-// explicitly bounded builtin fragments share this presentation-only formatter.
+// without splitting identifiers, literals or expressions.
 func ViewTargetsSQL(targets []string, presentation Presentation, distinct bool) string {
 	prefix := "SELECT "
 	if distinct {

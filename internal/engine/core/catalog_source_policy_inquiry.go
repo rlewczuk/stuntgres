@@ -104,6 +104,7 @@ func (c *catalogCapture) captureInfoForeignObjectsLocked() (captureFinish, error
 func (c *catalogCapture) captureInformationSchemaLocked() (captureFinish, error) {
 	c.in.Catalog, c.in.Roles = c.scope.Inquiry.CommentCatalog, c.scope.Inquiry.deparseAuth.Roles
 	if c.oid == pgcatalog.InfoColumnUdtUsageOID ||
+		c.oid == pgcatalog.InfoTriggeredUpdateColumnsOID ||
 		c.oid == pgcatalog.InfoAttributesOID ||
 		c.oid == pgcatalog.InfoElementTypesOID ||
 		c.oid == pgcatalog.InfoInformationSchemaCatalogNameOID ||
@@ -118,6 +119,7 @@ func (c *catalogCapture) captureInformationSchemaLocked() (captureFinish, error)
 	}
 	c.runtime.Auth = c.scope.Inquiry.deparseAuth
 	if c.oid == pgcatalog.InfoColumnUdtUsageOID ||
+		c.oid == pgcatalog.InfoTriggeredUpdateColumnsOID ||
 		c.oid == pgcatalog.InfoAttributesOID ||
 		c.oid == pgcatalog.InfoElementTypesOID ||
 		c.oid == pgcatalog.InfoDomainUdtUsageOID ||
@@ -128,6 +130,9 @@ func (c *catalogCapture) captureInformationSchemaLocked() (captureFinish, error)
 		c.runtime.Database = c.scope.Op.Session.DatabaseName
 	}
 	c.runtime.Temporary = CatalogSourceTemporaryOwner(c.scope.Inquiry.deparseAuth)
+	if c.oid == pgcatalog.InfoTriggeredUpdateColumnsOID {
+		c.unlockBefore = true
+	}
 	if c.oid == pgcatalog.InfoAttributesOID ||
 		c.oid == pgcatalog.InfoColumnsOID ||
 		c.oid == pgcatalog.InfoViewsOID ||

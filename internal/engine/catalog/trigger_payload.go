@@ -33,6 +33,7 @@ type TriggerFact struct {
 	Constraint     TriggerConstraint
 	References     []ids.ObjectAddress
 	AutoExtensions []ids.ObjectAddress
+	UpdateColumns  []int32 // Borrowed, read-only attribute numbers.
 }
 
 func (d *Relation) HasTriggers() bool { return d.Triggers != nil && d.Triggers.Len() != 0 }

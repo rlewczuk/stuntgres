@@ -124,6 +124,24 @@ var ivBuiltinQuoteShadowDefinitions = map[string]string{
     (("pg_options_to_table"("fdwoptions"))."option_name")::"information_schema"."sql_identifier" AS "option_name",
     (("pg_options_to_table"("fdwoptions"))."option_value")::"information_schema"."character_data" AS "option_value"
    FROM "information_schema"."_pg_foreign_data_wrappers" "w";`,
+	"information_schema.triggered_update_columns": ` SELECT ("current_database"())::"information_schema"."sql_identifier" AS "trigger_catalog",
+    ("n"."nspname")::"information_schema"."sql_identifier" AS "trigger_schema",
+    ("t"."tgname")::"information_schema"."sql_identifier" AS "trigger_name",
+    ("current_database"())::"information_schema"."sql_identifier" AS "event_object_catalog",
+    ("n"."nspname")::"information_schema"."sql_identifier" AS "event_object_schema",
+    ("c"."relname")::"information_schema"."sql_identifier" AS "event_object_table",
+    ("a"."attname")::"information_schema"."sql_identifier" AS "event_object_column"
+   FROM "pg_catalog"."pg_namespace" "n",
+    "pg_catalog"."pg_class" "c",
+    "pg_trigger" "t",
+    ( SELECT "ta0"."tgoid",
+            ("ta0"."tgat")."x" AS "tgattnum",
+            ("ta0"."tgat")."n" AS "tgattpos"
+           FROM ( SELECT "pg_trigger"."oid" AS "tgoid",
+                    "information_schema"."_pg_expandarray"("pg_trigger"."tgattr") AS "tgat"
+                   FROM "pg_trigger") "ta0") "ta",
+    "pg_catalog"."pg_attribute" "a"
+  WHERE (("n"."oid" = "c"."relnamespace") AND ("c"."oid" = "t"."tgrelid") AND ("t"."oid" = "ta"."tgoid") AND (("a"."attrelid" = "t"."tgrelid") AND ("a"."attnum" = "ta"."tgattnum")) AND (NOT "t"."tgisinternal") AND (NOT "pg_is_other_temp_schema"("n"."oid")) AND ("pg_has_role"("c"."relowner", 'USAGE'::"text") OR "has_column_privilege"("c"."oid", "a"."attnum", 'INSERT, UPDATE, REFERENCES'::"text")));`,
 	"information_schema.triggers":              itQuoteShadowDefinition,
 	"information_schema.routine_routine_usage": " SELECT DISTINCT (\"current_database\"())::\"information_schema\".\"sql_identifier\" AS \"specific_catalog\",\n    (\"np\".\"nspname\")::\"information_schema\".\"sql_identifier\" AS \"specific_schema\",\n    (\"nameconcatoid\"(\"p\".\"proname\", \"p\".\"oid\"))::\"information_schema\".\"sql_identifier\" AS \"specific_name\",\n    (\"current_database\"())::\"information_schema\".\"sql_identifier\" AS \"routine_catalog\",\n    (\"np1\".\"nspname\")::\"information_schema\".\"sql_identifier\" AS \"routine_schema\",\n    (\"nameconcatoid\"(\"p1\".\"proname\", \"p1\".\"oid\"))::\"information_schema\".\"sql_identifier\" AS \"routine_name\"\n   FROM \"pg_catalog\".\"pg_namespace\" \"np\",\n    \"pg_proc\" \"p\",\n    \"pg_depend\" \"d\",\n    \"pg_proc\" \"p1\",\n    \"pg_catalog\".\"pg_namespace\" \"np1\"\n  WHERE ((\"np\".\"oid\" = \"p\".\"pronamespace\") AND (\"p\".\"oid\" = \"d\".\"objid\") AND (\"d\".\"classid\" = ('\"pg_proc\"'::\"regclass\")::\"oid\") AND (\"d\".\"refobjid\" = \"p1\".\"oid\") AND (\"d\".\"refclassid\" = ('\"pg_proc\"'::\"regclass\")::\"oid\") AND (\"p1\".\"pronamespace\" = \"np1\".\"oid\") AND (\"p\".\"prokind\" = ANY (ARRAY['f'::\"char\", 'p'::\"char\"])) AND (\"p1\".\"prokind\" = ANY (ARRAY['f'::\"char\", 'p'::\"char\"])) AND \"pg_has_role\"(\"p1\".\"proowner\", 'USAGE'::\"text\"));",
 	"information_schema.parameters":            ipView_quote_shadow,

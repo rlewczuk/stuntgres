@@ -122,6 +122,7 @@ var sharedCaptureNames = map[ids.OID]string{
 	pgcatalog.InfoViewTableUsageOID:               "view_table_usage",
 	pgcatalog.InfoViewColumnUsageOID:              "view_column_usage",
 	pgcatalog.InfoTriggersOID:                     "triggers",
+	pgcatalog.InfoTriggeredUpdateColumnsOID:       "triggered_update_columns",
 	pgcatalog.InfoUserMappingsOID:                 "user_mappings",
 	pgcatalog.InfoUserMappingOptionsOID:           "user_mapping_options",
 	pgcatalog.InfoForeignDataWrapperOptionsOID:    "foreign_data_wrapper_options",

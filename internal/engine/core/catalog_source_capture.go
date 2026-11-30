@@ -222,6 +222,7 @@ func (e *Engine) openCatalogSourceAndUnlock(
 		pgcatalog.InfoForeignTablesOID:
 		finish, err = c.captureInfoForeignObjectsLocked()
 	case pgcatalog.InfoColumnUdtUsageOID,
+		pgcatalog.InfoTriggeredUpdateColumnsOID,
 		pgcatalog.InfoColumnPrivilegesOID,
 		pgcatalog.InfoAttributesOID,
 		pgcatalog.InfoApplicableRolesOID,

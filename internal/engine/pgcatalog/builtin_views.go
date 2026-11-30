@@ -20,9 +20,9 @@ type BuiltinViewName struct {
 }
 
 type builtinViewPart struct {
-	text           string
-	name           BuiltinViewName
-	targetBoundary viewTargetBoundary
+	text         string
+	name         BuiltinViewName
+	listBoundary viewListBoundary
 }
 type builtinView struct {
 	oid            ids.OID
@@ -37,26 +37,29 @@ type builtinView struct {
 	declarationErr error
 }
 
-type viewTargetBoundary uint8
+type viewListBoundary uint8
 
 const (
-	viewTargetNone viewTargetBoundary = iota
-	viewTargetStart
-	viewTargetNext
-	viewTargetEnd
+	viewListNone viewListBoundary = iota
+	viewListOpen
+	viewListTargets
+	viewListNext
+	viewListClose
 )
 
+func viewListStart(prefix string) builtinViewPart {
+	return builtinViewPart{text: prefix, listBoundary: viewListOpen}
+}
+
+func viewListSeparator(wrapped string) builtinViewPart {
+	return builtinViewPart{text: wrapped, listBoundary: viewListNext}
+}
+
 func viewTargetsStart() builtinViewPart {
-	return builtinViewPart{text: " SELECT ", targetBoundary: viewTargetStart}
+	return builtinViewPart{text: " SELECT ", listBoundary: viewListTargets}
 }
-
-func viewTargetSeparator() builtinViewPart {
-	return builtinViewPart{text: ",\n    ", targetBoundary: viewTargetNext}
-}
-
-func viewTargetsEnd() builtinViewPart {
-	return builtinViewPart{targetBoundary: viewTargetEnd}
-}
+func viewTargetSeparator() builtinViewPart { return viewListSeparator(",\n    ") }
+func viewTargetsEnd() builtinViewPart      { return builtinViewPart{listBoundary: viewListClose} }
 
 func viewText(text string) builtinViewPart { return builtinViewPart{text: text} }
 func viewName(text string, class ids.OID) builtinViewPart {
@@ -126,11 +129,10 @@ func indexBuiltinViews() map[ids.OID]builtinView {
 func SummaryViewDefinition(oid ids.OID) string { return builtinViews[oid].canonical }
 
 // BuiltinViewDefinition formats the inventory's explicit identity occurrences.
-// An optional target formatter lays out explicitly bounded complete targets;
-// nil preserves default/pretty bytes without allocating a target collection.
-// No rendered SQL is parsed or rewritten. Missing layout metadata returns empty
-// text for a requested wrapped form, like missing pretty metadata.
-func BuiltinViewDefinition(oid ids.OID, pretty bool, formatTargets func([]string) string, spelling func(BuiltinViewName) string) string {
+// A nonnil width lays out marked lists, including nested lists, without parsing
+// the rendered SQL. Nil and zero preserve the recipe's explicit spacing.
+// Missing layout metadata returns empty text for a wrapped form.
+func BuiltinViewDefinition(oid ids.OID, pretty bool, wrap *int64, spelling func(BuiltinViewName) string) string {
 	record, ok := builtinViews[oid]
 	if !ok {
 		return ""
@@ -139,45 +141,69 @@ func BuiltinViewDefinition(oid ids.OID, pretty bool, formatTargets func([]string
 	if pretty {
 		parts = record.prettyParts
 	}
-	if len(parts) == 0 {
+	if len(parts) == 0 || (wrap != nil && parts[0].listBoundary != viewListTargets) {
 		return ""
 	}
-	if formatTargets != nil && parts[0].targetBoundary != viewTargetStart {
-		return ""
+	if wrap != nil && *wrap == 0 {
+		wrap = nil
 	}
 	var text strings.Builder
 	text.Grow(len(record.canonical))
-	var target strings.Builder
-	var targets []string
-	inTargets := false
-	for _, part := range parts {
-		if formatTargets != nil {
-			switch part.targetBoundary {
-			case viewTargetStart:
-				inTargets = true
+	renderBuiltinViewParts(&text, parts, wrap, spelling)
+	return text.String()
+}
+
+// A wrapped item ends at the first separator or close marker in its own list.
+func renderBuiltinViewParts(out *strings.Builder, parts []builtinViewPart, wrap *int64, spelling func(BuiltinViewName) string) []builtinViewPart {
+	for len(parts) != 0 {
+		part := &parts[0]
+		if wrap != nil {
+			switch part.listBoundary {
+			case viewListOpen, viewListTargets:
+				out.WriteString(part.text)
+				parts = renderBuiltinViewList(out, parts[1:], *wrap, part.listBoundary == viewListTargets, spelling)
 				continue
-			case viewTargetNext:
-				targets = append(targets, target.String())
-				target.Reset()
-				continue
-			case viewTargetEnd:
-				targets = append(targets, target.String())
-				text.WriteString(formatTargets(targets))
-				inTargets = false
-				continue
+			case viewListNext, viewListClose:
+				return parts
 			}
-		}
-		out := &text
-		if inTargets {
-			out = &target
 		}
 		if part.name.Class == 0 && !part.name.IdentifierOnly {
 			out.WriteString(part.text)
 		} else {
 			out.WriteString(spelling(part.name))
 		}
+		parts = parts[1:]
 	}
-	return text.String()
+	return nil
+}
+
+func renderBuiltinViewList(out *strings.Builder, parts []builtinViewPart, wrap int64, targets bool, spelling func(BuiltinViewName) string) []builtinViewPart {
+	start := out.Len()
+	parts = renderBuiltinViewParts(out, parts, &wrap, spelling)
+	multiline := targets && wrap >= 0 && strings.Contains(out.String()[start:], "\n")
+	for len(parts) != 0 && parts[0].listBoundary == viewListNext {
+		separator := parts[0].text
+		parts = parts[1:]
+		if wrap < 0 {
+			out.WriteString(", ")
+			parts = renderBuiltinViewParts(out, parts, &wrap, spelling)
+			continue
+		}
+		var item strings.Builder
+		parts = renderBuiltinViewParts(&item, parts, &wrap, spelling)
+		lineBytes := out.Len() - 1 - strings.LastIndexByte(out.String(), '\n')
+		if multiline || int64(lineBytes+2+item.Len()) > wrap {
+			out.WriteString(separator)
+		} else {
+			out.WriteString(", ")
+		}
+		out.WriteString(item.String())
+		multiline = targets && strings.Contains(item.String(), "\n")
+	}
+	if len(parts) != 0 {
+		return parts[1:] // close marker
+	}
+	return nil
 }
 
 // BuiltinViewEvents preserves nil=all versus empty=none. Unconditional rules

@@ -77,8 +77,7 @@ func (r Runtime) catalogViewLeafEvents(ctx context.Context, read catalog.Read, r
 }
 
 // BuiltinViewDefinition renders a builtin view with captured presentation.
-// A nonnil borrowed wrap width selects layout of explicit whole-target bounds;
-// nil preserves default/pretty fragments without collecting rendered targets.
+// A nonnil borrowed wrap width selects layout of the recipe's explicit lists.
 func (r Runtime) BuiltinViewDefinition(ctx context.Context, read catalog.Read, relation *catalog.Relation, wrap *int64) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -87,15 +86,7 @@ func (r Runtime) BuiltinViewDefinition(ctx context.Context, read catalog.Read, r
 		return "", ids.ErrCatalogReplaced
 	}
 	var spellingErr error
-	var formatTargets func([]string) string
-	if wrap != nil {
-		presentation := r.Presentation
-		presentation.Wrap = *wrap
-		formatTargets = func(targets []string) string {
-			return stored.ViewTargetsSQL(targets, presentation, false)
-		}
-	}
-	definition := pgcatalog.BuiltinViewDefinition(relation.Address().ObjectID, r.Presentation.Pretty, formatTargets, func(name pgcatalog.BuiltinViewName) string {
+	definition := pgcatalog.BuiltinViewDefinition(relation.Address().ObjectID, r.Presentation.Pretty, wrap, func(name pgcatalog.BuiltinViewName) string {
 		if spellingErr != nil {
 			return ""
 		}

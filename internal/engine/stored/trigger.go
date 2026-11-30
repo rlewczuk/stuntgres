@@ -243,6 +243,7 @@ func (t TriggerList) Visit(visit func(catalog.TriggerFact) error) error {
 				Parent:         p.Parent,
 				References:     p.References,
 				AutoExtensions: p.AutoExtensions,
+				UpdateColumns:  p.UpdateColumns,
 			},
 		); err != nil {
 			return err
