@@ -115,6 +115,10 @@ func (d *Descriptor) isbnOutput(v Value) (string, error) {
 	if !v.validIsbn() {
 		return "", fmt.Errorf("invalid isbn payload")
 	}
+	return isbnStoredOutput(v)
+}
+
+func isbnStoredOutput(v Value) (string, error) {
 	var digits [13]byte
 	number := v.integer >> 1
 	for i := 12; i >= 0; i-- {

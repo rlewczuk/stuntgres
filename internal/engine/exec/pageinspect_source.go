@@ -59,7 +59,7 @@ func (c *Context) AdvancePageinspect(n plan.InstalledPageinspectExpr, ctx contex
 	}
 	defer body.Leave()
 	if !state.initialized {
-		if err = c.finishPageinspectInput(n, &state.input); err != nil {
+		if err = c.finishPageinspectInput(n, &state.input, nil); err != nil {
 			cursor.Close()
 			return sqltype.Value{}, false, err
 		}

@@ -487,6 +487,11 @@ func (d *Descriptor) appendRangeDatum(ctx context.Context, out *strings.Builder,
 		d.writeRangeDatum(out, r, env)
 		return nil
 	}
+	w := datumTextWriter{ctx: ctx, env: &env, output: d.rangeSubtype.OutputWithEnvironment, out: out}
+	return w.customRange(r)
+}
+
+func (w *datumTextWriter) customRange(r rangeDatum) error {
 	left, right := byte('('), byte(')')
 	if r.flags&rangeLowerInclusive != 0 {
 		left = '['
@@ -494,24 +499,20 @@ func (d *Descriptor) appendRangeDatum(ctx context.Context, out *strings.Builder,
 	if r.flags&rangeUpperInclusive != 0 {
 		right = ']'
 	}
-	out.WriteByte(left)
+	w.byte(left)
 	if r.flags&rangeLowerUnbounded == 0 {
-		text, err := d.rangeSubtype.OutputWithEnvironment(ctx, *r.lower.value, env)
-		if err != nil {
+		if err := w.value(*r.lower.value, rangeDatumQuote); err != nil {
 			return err
 		}
-		writeRangeBoundText(out, text)
 	}
-	out.WriteByte(',')
+	w.byte(',')
 	if r.flags&rangeUpperUnbounded == 0 {
-		text, err := d.rangeSubtype.OutputWithEnvironment(ctx, *r.upper.value, env)
-		if err != nil {
+		if err := w.value(*r.upper.value, rangeDatumQuote); err != nil {
 			return err
 		}
-		writeRangeBoundText(out, text)
 	}
-	out.WriteByte(right)
-	return nil
+	w.byte(right)
+	return w.err
 }
 
 // Write directly into the caller's builder, avoiding a string per integer member.

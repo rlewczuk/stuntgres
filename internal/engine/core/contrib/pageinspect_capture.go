@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
@@ -17,7 +18,7 @@ import (
 
 // Pageinspect captures only immutable catalog descriptors. No physical state or
 // table rows are consulted. Engine.Mu protects admission, never byte decoding.
-func (rt Runtime[A, H]) Pageinspect(n plan.InstalledPageinspectExpr, oid uint32) ([]sqltype.BrinStoredColumn, error) {
+func (rt Runtime[A, H]) Pageinspect(n plan.InstalledPageinspectExpr, oid uint32) (exec.PageinspectDescriptor, error) {
 	return capturePageinspect(rt.Host, n, oid, nil)
 }
 
@@ -33,9 +34,10 @@ func capturePageinspect[A Authority](
 	n plan.InstalledPageinspectExpr,
 	oid uint32,
 	heap *[]sqltype.HeapStoredColumn,
-) ([]sqltype.BrinStoredColumn, error) {
+) (exec.PageinspectDescriptor, error) {
+	var empty exec.PageinspectDescriptor
 	if err := h.Active(); err != nil {
-		return nil, err
+		return empty, err
 	}
 	h.LockEngine()
 	auth, err := h.RoutineAuthorizationLocked()
@@ -44,7 +46,7 @@ func capturePageinspect[A Authority](
 	}
 	var target *catalog.Relation
 	var ref ids.ObjectRef
-	if err == nil && (n.Member == "brin_page_items" || heap != nil) {
+	if err == nil && (n.Member == "brin_page_items" || n.Member == "gist_page_items" || heap != nil) {
 		ref = h.CatalogDomain().Ref(auth.Access().Catalog.Epoch(), ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: ids.OID(oid)})
 		target, _ = auth.Access().Catalog.Relation(ref.Address)
 		if target == nil {
@@ -52,62 +54,72 @@ func capturePageinspect[A Authority](
 		}
 	}
 	h.UnlockEngine()
-	if err != nil {
-		return nil, err
-	}
-	if target == nil {
-		return nil, nil
+	if err != nil || target == nil {
+		return empty, err
 	}
 	var contribution lock.RelationContribution
 	defer h.LockManager().ReleaseRelation(&contribution)
 	if err := h.AcquireRelationContribution(ref, lock.AccessShare, &contribution); err != nil {
-		return nil, err
+		return empty, err
+	}
+	if heap == nil && n.Member == "gist_page_items" {
+		return captureGistPageinspect(h, n, ref, target)
 	}
 	h.LockOwnerEngine()
 	defer h.UnlockOwnerEngine()
-	auth, err = h.RoutineAuthorizationLocked()
+	auth, err = readmitPageinspectLocked(h, n, ref, target)
 	if err != nil {
-		return nil, err
+		return empty, err
 	}
-	if err = pageinspectAuthority(auth.Access(), n); err != nil {
-		return nil, err
-	}
-	view := auth.Access().Catalog
-	if ref.Epoch != view.Epoch() || view.Get(ref.Address) != target {
-		return nil, ids.ErrCatalogReplaced
-	}
-	h.MarkTemporaryTargetLocked(ref)
+	read := auth.Access().Catalog
 	if heap != nil {
 		*heap, err = pageinspectHeapColumns(target)
-		return nil, err
+		return empty, err
 	}
 	if target.RelationKind != catalog.IndexRelation || target.SQLIndex == nil {
-		return nil, sqlstate.New("42809", fmt.Sprintf("\"%s\" is not an index", target.Name()))
+		return empty, sqlstate.New("42809", fmt.Sprintf("\"%s\" is not an index", target.Name()))
 	}
 	if target.SQLIndex.Method != catalog.BrinMethod {
-		return nil, sqlstate.New("42809", fmt.Sprintf("\"%s\" is not a BRIN index", target.Name()))
+		return empty, sqlstate.New("42809", fmt.Sprintf("\"%s\" is not a BRIN index", target.Name()))
 	}
-	parent, ok := view.Relation(target.SQLIndex.Parent)
+	parent, ok := read.Relation(target.SQLIndex.Parent)
 	if !ok {
-		return nil, ids.ErrCatalogReplaced
+		return empty, ids.ErrCatalogReplaced
 	}
-	bindings, err := index.BindBrinIndex(view, parent, target.SQLIndex)
+	bindings, err := index.BindBrinIndex(read, parent, target.SQLIndex)
 	if err != nil {
-		return nil, err
+		return empty, err
 	}
 	columns := make([]sqltype.BrinStoredColumn, len(bindings))
 	for i, b := range bindings {
-		storage, ok := view.LookupType(sqltype.ID(b.Class.StorageOID()))
+		storage, ok := read.LookupType(sqltype.ID(b.Class.StorageOID()))
 		if !ok {
-			return nil, fmt.Errorf("stuntgres: missing BRIN stored type")
+			return empty, fmt.Errorf("stuntgres: missing BRIN stored type")
 		}
 		columns[i], err = sqltype.BindBrinStoredColumn(b.Usage, b.Class, storage)
 		if err != nil {
-			return nil, err
+			return empty, err
 		}
 	}
-	return columns, nil
+	return exec.PageinspectDescriptor{Brin: columns}, nil
 }
+
+func readmitPageinspectLocked[A Authority](h Host[A], n plan.InstalledPageinspectExpr, ref ids.ObjectRef, target *catalog.Relation) (A, error) {
+	auth, err := h.RoutineAuthorizationLocked()
+	if err != nil {
+		return auth, err
+	}
+	if err = pageinspectAuthority(auth.Access(), n); err != nil {
+		return auth, err
+	}
+	read := auth.Access().Catalog
+	if ref.Epoch != read.Epoch() || read.Get(ref.Address) != target {
+		return auth, ids.ErrCatalogReplaced
+	}
+	h.MarkTemporaryTargetLocked(ref)
+	return auth, nil
+}
+
 func pageinspectAuthority(auth access.View, n plan.InstalledPageinspectExpr) error {
 	current, ok := auth.Catalog.Procedure(n.Ref.Address)
 	if !ok || n.RoutineReference != n.Procedure || !routine.SameRoutineDeclaration(current, n.Procedure) {

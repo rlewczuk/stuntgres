@@ -126,6 +126,9 @@ func ginControlCheck(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Co
 			[]any{"tuple_data_split", "gin_part", principal},
 			[]any{"heap_page_item_attrs", "gin_part", principal},
 			[]any{"heap_page_item_attrs", "gin_part", principal},
+			[]any{"gist_page_opaque_info", "gin_part", principal},
+			[]any{"gist_page_items_bytea", "gin_part", principal},
+			[]any{"gist_page_items", "gin_part", principal},
 		)
 		for i, name := range fixture.GINMembers {
 			schema, owner := "gin_part", principal

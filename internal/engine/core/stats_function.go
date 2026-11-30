@@ -4,12 +4,14 @@ import (
 	"time"
 
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/proc"
 	"stuntgres/internal/engine/statistics"
 )
 
 type statsFunctionFrame struct {
+	scope   *StatementScope
 	parent  *statsFunctionFrame
 	started time.Time
 	usage   statistics.FunctionUsage
@@ -44,7 +46,7 @@ func (s *StatementScope) beginStatsFunction(ref ids.ObjectRef, language string, 
 	if !ok {
 		return nil
 	}
-	f := &statsFunctionFrame{parent: s.statsFunction, started: time.Now(), usage: usage}
+	f := &statsFunctionFrame{scope: s, parent: s.statsFunction, started: time.Now(), usage: usage}
 	s.statsFunction = f
 	return f
 }
@@ -57,4 +59,16 @@ func (s *StatementScope) endStatsFunction(f *statsFunctionFrame, completed bool)
 	if completed {
 		PayloadOf(s.Op.Session).statsWriter.EndFunction(&s.Engine().Statistics, f.usage, time.Since(f.started))
 	}
+}
+
+func (h *statementHost) BeginFunctionStats(ref ids.ObjectRef, procedure *catalog.Procedure, planning bool) exec.FunctionStats {
+	f := h.scope().beginStatsFunction(ref, statsFunctionLanguage(procedure), planning)
+	if f == nil {
+		return nil
+	}
+	return f
+}
+
+func (f *statsFunctionFrame) End(completed bool) {
+	f.scope.endStatsFunction(f, completed)
 }

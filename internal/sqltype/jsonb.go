@@ -25,13 +25,14 @@ type jsonbDecimal struct {
 	digits          string
 	exponent, scale int64
 	negative        bool
+	special         uint8 // Only output-only native page datums can carry specials.
 }
 
 func (n jsonbDecimal) view() numericView {
-	return numericView{text: n.digits, exponent: n.exponent, negative: n.negative}
+	return numericView{text: n.digits, exponent: n.exponent, negative: n.negative, special: n.special}
 }
 func (n jsonbDecimal) value() Value {
-	return Value{text: n.digits, exponent: n.exponent, scale: n.scale, negative: n.negative}
+	return Value{text: n.digits, exponent: n.exponent, scale: n.scale, negative: n.negative, special: n.special}
 }
 
 type jsonbNode struct {

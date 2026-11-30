@@ -183,7 +183,11 @@ func (h *statementHost) PgcryptoNotice(notice sqlstate.Error) {
 
 func (r contribRuntime) PageinspectNotice(notice sqlstate.Error) {
 	if r.Host != nil && r.Host.Op != nil {
-		r.Host.Op.EmitNotice(session.LevelNotice, notice)
+		level := session.LevelNotice
+		if notice.Severity == "WARNING" {
+			level = session.LevelWarning
+		}
+		r.Host.Op.EmitNotice(level, notice)
 	}
 }
 

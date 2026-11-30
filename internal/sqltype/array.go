@@ -16,6 +16,9 @@ type ArrayDimension struct{ Lower, Length int32 }
 type arrayPayload struct {
 	dimensions []ArrayDimension
 	elements   []Value
+	// Only output-only native arrays set this: array_out resolves the embedded
+	// element identity without requiring its declared companion array type.
+	nativeElement *Descriptor
 }
 
 func (d *Descriptor) IsArray() bool        { return d != nil && d.element != nil }
@@ -704,26 +707,6 @@ func readArrayPayload(ctx context.Context, element *Descriptor, text string, typ
 	}
 	return Value{array: &arrayPayload{dimensions: dimensions, elements: p.elements}}, nil
 }
-func writeArrayElement(out *strings.Builder, text string, delimiter byte) {
-	quoted := text == "" || strings.EqualFold(text, "NULL")
-	for i := range len(text) {
-		c := text[i]
-		quoted = quoted || c == delimiter || c == '{' || c == '}' || c == '"' || c == '\\' || space(c)
-	}
-	if quoted {
-		out.WriteByte('"')
-	}
-	for i := range len(text) {
-		c := text[i]
-		if c == '"' || c == '\\' {
-			out.WriteByte('\\')
-		}
-		out.WriteByte(c)
-	}
-	if quoted {
-		out.WriteByte('"')
-	}
-}
 func (d *Descriptor) arrayOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
 	return arrayPayloadOutput(ctx, v, d.element, env, false)
 }
@@ -731,13 +714,43 @@ func (d *Descriptor) arrayOutput(ctx context.Context, v Value, env OutputEnviron
 // exactGeometry spells builtin geometric leaves with their retained NaN signs,
 // for logical replay only.
 func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, env OutputEnvironment, exactGeometry bool) (string, error) {
-	if v.array == nil {
-		return "", fmt.Errorf("missing array payload")
+	if !exactGeometry {
+		return arrayPayloadOutputUsing(ctx, v, elementType, env, logicalDatumOutput)
 	}
-	if len(v.array.elements) == 0 {
+	return arrayPayloadOutputUsing(ctx, v, elementType, env, func(ctx context.Context, element Value, env OutputEnvironment) (string, error) {
+		switch elementType.id {
+		case Path:
+			return formatPath(element, env, true)
+		case Polygon:
+			return elementType.formatPolygon(ctx, element, env, true)
+		case Circle:
+			return formatCircle(element.circle, env, true), nil
+		default:
+			return elementType.formatGeometry(element, env, true)
+		}
+	})
+}
+
+func arrayPayloadOutputUsing(ctx context.Context, v Value, elementType *Descriptor, env OutputEnvironment, output func(context.Context, Value, OutputEnvironment) (string, error)) (string, error) {
+	if v.array != nil && len(v.array.elements) == 0 {
 		return "{}", nil
 	}
-	var out strings.Builder
+	var text strings.Builder
+	out := datumTextWriter{ctx: ctx, env: &env, output: output, out: &text}
+	if err := out.array(v, elementType); err != nil {
+		return "", err
+	}
+	return text.String(), nil
+}
+
+func (w *datumTextWriter) array(v Value, elementType *Descriptor) error {
+	if v.array == nil {
+		return fmt.Errorf("missing array payload")
+	}
+	if len(v.array.elements) == 0 {
+		w.text("{}")
+		return w.err
+	}
 	custom := false
 	for _, dim := range v.array.dimensions {
 		custom = custom || dim.Lower != 1
@@ -745,24 +758,26 @@ func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, e
 	if custom {
 		var integer [32]byte
 		for _, dim := range v.array.dimensions {
-			out.WriteByte('[')
-			out.Write(strconv.AppendInt(integer[:0], int64(dim.Lower), 10))
-			out.WriteByte(':')
-			out.Write(strconv.AppendInt(integer[:0], int64(dim.Lower)+int64(dim.Length)-1, 10))
-			out.WriteByte(']')
+			w.byte('[')
+			w.digits(strconv.AppendInt(integer[:0], int64(dim.Lower), 10))
+			w.byte(':')
+			w.digits(strconv.AppendInt(integer[:0], int64(dim.Lower)+int64(dim.Length)-1, 10))
+			w.byte(']')
 		}
-		out.WriteByte('=')
+		w.byte('=')
 	}
 	index := 0
+	delimiter := elementType.Delimiter()
+	quote := arrayDatumQuote(delimiter)
 	var dimension func(int) error
 	dimension = func(rank int) error {
-		out.WriteByte('{')
+		w.byte('{')
 		for i := range int(v.array.dimensions[rank].Length) {
-			if err := ctx.Err(); err != nil {
+			if err := w.ctx.Err(); err != nil {
 				return err
 			}
 			if i != 0 {
-				out.WriteByte(elementType.Delimiter())
+				w.byte(delimiter)
 			}
 			if rank+1 < len(v.array.dimensions) {
 				if err := dimension(rank + 1); err != nil {
@@ -773,33 +788,22 @@ func arrayPayloadOutput(ctx context.Context, v Value, elementType *Descriptor, e
 			element := v.array.elements[index]
 			index++
 			if element.null {
-				out.WriteString("NULL")
+				w.text("NULL")
 				continue
 			}
-			var text string
-			var err error
-			switch {
-			case !exactGeometry:
-				text, err = element.typ.OutputWithEnvironment(ctx, element, env)
-			case elementType.id == Path:
-				text, err = formatPath(element, env, true)
-			case elementType.id == Polygon:
-				text, err = elementType.formatPolygon(ctx, element, env, true)
-			case elementType.id == Circle:
-				text = formatCircle(element.circle, env, true)
-			default:
-				text, err = elementType.formatGeometry(element, env, true)
-			}
-			if err != nil {
+			if err := w.value(element, quote); err != nil {
 				return err
 			}
-			writeArrayElement(&out, text, elementType.Delimiter())
 		}
-		out.WriteByte('}')
+		w.byte('}')
 		return nil
 	}
 	if err := dimension(0); err != nil {
-		return "", err
+		return err
 	}
-	return out.String(), nil
+	// array_out sizes all elements and then pallocs the final C string.
+	if w.parts != nil && w.size.length >= nativeMaxAllocSize {
+		return nativeOutputAllocationError(w.size.length + 1)
+	}
+	return w.err
 }

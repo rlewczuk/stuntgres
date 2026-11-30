@@ -18,6 +18,20 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
+// PageinspectDescriptor carries the immutable metadata needed by the chosen
+// page decoder. Raw page inspection does not need relation metadata.
+type PageinspectDescriptor struct {
+	Brin    []sqltype.BrinStoredColumn
+	Gist    sqltype.GistStoredDescriptor
+	Catalog catalog.Read
+}
+
+// FunctionStats is one admitted routine's timing scope. End must run before
+// leaving the body, including when the body fails.
+type FunctionStats interface {
+	End(completed bool)
+}
+
 // Host is everything the query runtime reaches above its own layer. Every
 // method is called without Engine.mu held; none returns an engine struct.
 // Runtime records store the host once (never per row); a detached record holds
@@ -62,6 +76,7 @@ type Host interface {
 	RoutineAdmission() (RoutineAccess, []catalog.ExpressionDependency, error)
 	RoutineInvocationAuthority() (access.View, error)
 	EnterNativeRoutine(*catalog.Procedure) (sqltype.RoutineBodyToken, error)
+	BeginFunctionStats(ref ids.ObjectRef, procedure *catalog.Procedure, planning bool) FunctionStats
 	// EnterNativeRoutineConfiguration borrows the actual SAVE journal without
 	// entering the native subject; the caller already admitted the routine.
 	EnterNativeRoutineConfiguration(*catalog.Procedure) (func(error) error, error)

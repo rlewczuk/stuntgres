@@ -45,6 +45,13 @@ The pgcrypto family lives in [pgcrypto](pgcrypto/README.md), which imports this 
   does not re-input stored text. Retained results keep their original immutable
   descriptors while fresh metadata uses the current graph.
 
+Native inspection borrows an immutable physical byte span independently of wire
+receive. A datum's declared size controls physical advancement; its accessible
+allocation separately bounds type-specific reads. A detoasted copy ends at its
+own payload. Output-only decoding resolves embedded type identities and skips
+dropped attributes using their retained layout, without rerunning logical input
+checks or fetching external storage.
+
 ## Evaluation and borrowed authority
 
 Family plans bind formal/result usages and exact provider generations before

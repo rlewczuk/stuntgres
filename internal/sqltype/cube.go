@@ -289,6 +289,10 @@ func (d *Descriptor) cubeOutput(ctx context.Context, v Value, env OutputEnvironm
 	if v.typ != d || v.null || !v.validCube() {
 		return "", fmt.Errorf("invalid cube payload")
 	}
+	return cubeStoredOutput(ctx, v, env)
+}
+
+func cubeStoredOutput(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
 	var out strings.Builder
 	corners := 1
 	if !v.cube.isPoint() {

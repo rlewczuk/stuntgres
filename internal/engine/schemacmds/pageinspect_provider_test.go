@@ -27,13 +27,13 @@ func TestPageinspectBrinProviderIdentity(t *testing.T) {
 	enginetest.RoleExecute(t, e, op, "CREATE EXTENSION pageinspect")
 	view := e.CatalogRead()
 	ext := view.MustExtension(view.State().NameAddress(ids.NameKey{ClassID: ids.ExtensionClassID, Name: "pageinspect"}))
-	if len(ext.Members) != 21 || extension.StockPageinspect.Control().Version != "1.13" {
+	if len(ext.Members) != 24 || extension.StockPageinspect.Control().Version != "1.13" {
 		t.Fatal(ext)
 	}
 	for i, address := range ext.Members {
 		p := view.MustProcedure(address)
 		m := extension.PageinspectMembers[i]
-		if p.Name() != m.Name || p.Signature != m.Signature || p.Result != m.Result || p.Installed != m.Declaration || p.Volatility != expr.Volatile || p.Strict != (i < 17) || core.ProcedureReturnsSet(p) != m.Declaration.ReturnsSet {
+		if p.Name() != m.Name || p.Signature != m.Signature || p.Result != m.Result || p.Installed != m.Declaration || p.Volatility != expr.Volatile || p.Strict != (i < 17 || i >= 21) || core.ProcedureReturnsSet(p) != m.Declaration.ReturnsSet {
 			t.Fatal(p)
 		}
 		for _, mutate := range []func(*catalog.Procedure){
@@ -147,7 +147,7 @@ func TestPageinspectBrinOwnerCodec(t *testing.T) {
 	if err != nil || !present {
 		t.Fatal(record, present, err)
 	}
-	first, items, ginLeaf, header, checksum := -1, -1, -1, -1, -1
+	first, items, ginLeaf, header, checksum, gistItems := -1, -1, -1, -1, -1, -1
 	wants := []struct{ schema, name, signature, owner string }{
 		{"brin_moved", "page_kind", "pg_catalog.bytea", "pi_owner"},
 		{"brin_moved", "brin_metapage_info", "pg_catalog.bytea", "postgres"},
@@ -170,6 +170,9 @@ func TestPageinspectBrinOwnerCodec(t *testing.T) {
 		{"brin_moved", "tuple_data_split", "pg_catalog.oid, pg_catalog.bytea, integer, integer, pg_catalog.text, boolean", "postgres"},
 		{"brin_moved", "heap_page_item_attrs", "pg_catalog.bytea, pg_catalog.regclass, boolean", "postgres"},
 		{"brin_moved", "heap_page_item_attrs", "pg_catalog.bytea, pg_catalog.regclass", "postgres"},
+		{"brin_moved", "gist_page_opaque_info", "pg_catalog.bytea", "postgres"},
+		{"brin_moved", "gist_page_items_bytea", "pg_catalog.bytea", "postgres"},
+		{"brin_moved", "gist_page_items", "pg_catalog.bytea, pg_catalog.regclass", "postgres"},
 	}
 	if len(record.Members) != len(wants) {
 		t.Fatal("incomplete released owner inventory", record)
@@ -199,9 +202,11 @@ func TestPageinspectBrinOwnerCodec(t *testing.T) {
 			header = i
 		case 10:
 			checksum = i
+		case 23:
+			gistItems = i
 		}
 	}
-	if first < 0 || items < 0 || ginLeaf < 0 || header < 0 || checksum < 0 || record.Members[first].Name != "page_kind" || record.Members[first].Owner != "pi_owner" || record.Members[first].Schema != "brin_moved" {
+	if first < 0 || items < 0 || ginLeaf < 0 || header < 0 || checksum < 0 || gistItems < 0 || record.Members[first].Name != "page_kind" || record.Members[first].Owner != "pi_owner" || record.Members[first].Schema != "brin_moved" {
 		t.Fatal("current owner identity lost after genuine relocation", record)
 	}
 	encode := func(record extension.OwnerRecord) string {
@@ -234,6 +239,7 @@ func TestPageinspectBrinOwnerCodec(t *testing.T) {
 		{"checksum_wrong_second_type", func(r *extension.OwnerRecord) {
 			r.Members[checksum].Signature = "pg_catalog.bytea, pg_catalog.regclass"
 		}},
+		{"gist_wrong_signature", func(r *extension.OwnerRecord) { r.Members[gistItems].Signature = "pg_catalog.bytea" }},
 		{"wrong_kind", func(r *extension.OwnerRecord) { r.Members[first].Kind = "type" }},
 		{"missing_namespace", func(r *extension.OwnerRecord) { r.Members[first].Schema = "" }},
 		{"missing_owner", func(r *extension.OwnerRecord) { r.Members[first].Owner = "" }},

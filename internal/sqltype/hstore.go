@@ -207,8 +207,8 @@ func (d *Descriptor) ownedHstore(ctx context.Context, pairs []hstorePair) (Value
 	return Value{typ: d, hstore: &hstorePayload{pairs: pairs}}, nil
 }
 
-// Checked input and typed constructors publish owned, immutable private pairs.
-// Consumers validate carrier presence, not UTF8, sorting and uniqueness again.
+// Logical constructors publish canonical immutable pairs. The output-only
+// native reader also publishes immutable pairs, retaining physical order.
 func (v Value) validHstore() bool {
 	return v.hstore != nil
 }

@@ -51,6 +51,9 @@ type Host[A Authority] interface {
 	RoutineAuthorizationLocked() (A, error)
 	WriteAuthorizationLocked() (A, error)
 	CallableAuthorizationLocked() (A, error)
+	// CapturePageinspectPresentationLocked prepares symbolic output for typed
+	// GiST inspection, whose TEXT result doesn't express the nested types.
+	CapturePageinspectPresentationLocked(auth A) (index.Presentation, error)
 	// ResolveRelationName resolves a utility-qualified relation name in auth.
 	ResolveRelationName(auth A, name parser.ObjectName) (ids.ObjectRef, error)
 	// ClassInput resolves regclass text in auth over path.

@@ -426,53 +426,33 @@ func (d *Descriptor) compositeOutput(ctx context.Context, v Value, env OutputEnv
 	if !v.validCompositePayload() {
 		return "", fmt.Errorf("invalid composite payload")
 	}
-	var out strings.Builder
-	out.WriteByte('(')
+	var text strings.Builder
+	out := datumTextWriter{ctx: ctx, env: &env, output: logicalDatumOutput, out: &text}
+	if err := out.composite(v); err != nil {
+		return "", err
+	}
+	return text.String(), nil
+}
+
+func (w *datumTextWriter) composite(v Value) error {
+	if v.composite == nil {
+		return fmt.Errorf("missing composite payload")
+	}
+	w.byte('(')
 	for i, field := range v.composite.fields {
-		if err := ctx.Err(); err != nil {
-			return "", err
+		if err := w.ctx.Err(); err != nil {
+			return err
 		}
 		if i > 0 {
-			out.WriteByte(',')
+			w.byte(',')
 		}
 		if field.null {
 			continue
 		}
-		text, err := field.typ.OutputWithEnvironment(ctx, field, env)
-		if err != nil {
-			return "", err
-		}
-		quote := len(text) == 0
-		for j := range len(text) {
-			if j&1023 == 0 {
-				if err := ctx.Err(); err != nil {
-					return "", err
-				}
-			}
-			c := text[j]
-			if c == '(' || c == ')' || c == ',' || c == '"' || c == '\\' || space(c) {
-				quote = true
-			}
-		}
-		if quote {
-			out.WriteByte('"')
-		}
-		for j := range len(text) {
-			if j&1023 == 0 {
-				if err := ctx.Err(); err != nil {
-					return "", err
-				}
-			}
-			c := text[j]
-			if c == '"' || c == '\\' {
-				out.WriteByte(c)
-			}
-			out.WriteByte(c)
-		}
-		if quote {
-			out.WriteByte('"')
+		if err := w.value(field, recordDatumQuote); err != nil {
+			return err
 		}
 	}
-	out.WriteByte(')')
-	return out.String(), nil
+	w.byte(')')
+	return w.err
 }

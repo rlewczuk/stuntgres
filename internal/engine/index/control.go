@@ -42,7 +42,7 @@ func DefinitionSQL(ctx context.Context, view catalog.Read, index *catalog.Relati
 		}
 		key := index.SQLIndex.Keys[presentation.Column-1]
 		if !presentation.Dump {
-			text, wrapped, _, err := compactIndexKeySQL(ctx, view, parent, key, presentation)
+			text, wrapped, _, err := compactIndexKeySQL(ctx, view, parent, key, presentation, true)
 			if err != nil {
 				return "", err
 			}
@@ -97,7 +97,7 @@ func DefinitionSQL(ctx context.Context, view catalog.Read, index *catalog.Relati
 		}
 		presented := key
 		if !presentation.Dump {
-			text, wrapped, usage, err := compactIndexKeySQL(ctx, view, parent, key, presentation)
+			text, wrapped, usage, err := compactIndexKeySQL(ctx, view, parent, key, presentation, false)
 			if err != nil {
 				return "", err
 			}
@@ -319,6 +319,7 @@ func compactIndexKeySQL(
 	parent *catalog.Relation,
 	key catalog.IndexKey,
 	presentation Presentation,
+	columnNamesOnly bool,
 ) (string, bool, sqltype.Usage, error) {
 	if presentation.Reconstruct && key.Derived != nil {
 		node := key.Derived.Definition
@@ -337,13 +338,19 @@ func compactIndexKeySQL(
 		text, err := (stored.Deparser{Output: presentation.Output}).Attribute(parent, attribute)
 		return text, false, usage, err
 	}
-	text, err := (stored.Deparser{Catalog: view, Relation: parent, Pretty: presentation.Pretty, Path: presentation.Path, Output: presentation.Output}).SQL(
-		ctx,
-		node,
-		stored.DeparseParent{},
-	)
+	deparser := stored.Deparser{Catalog: view, Relation: parent, Pretty: presentation.Pretty, Path: presentation.Path, Output: presentation.Output}
+	var text string
+	if columnNamesOnly {
+		text, err = deparser.IndexColumnSQL(ctx, node)
+	} else {
+		text, err = deparser.SQL(ctx, node, stored.DeparseParent{})
+	}
 	if err != nil {
 		return "", false, sqltype.Usage{}, err
 	}
-	return text, !PGIndexFunctionExpression(node), node.ResultUsage(), nil
+	usage := node.ResultUsage()
+	if _, constructor := node.(plan.RangeConstructorExpr); columnNamesOnly && constructor && usage.Type.IsRange() {
+		return text, false, usage, nil
+	}
+	return text, !PGIndexFunctionExpression(node), usage, nil
 }

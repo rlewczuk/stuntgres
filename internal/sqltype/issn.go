@@ -131,6 +131,10 @@ func (d *Descriptor) issnOutput(v Value) (string, error) {
 	if !v.validIssn() {
 		return "", fmt.Errorf("invalid issn payload")
 	}
+	return issnStoredOutput(v)
+}
+
+func issnStoredOutput(v Value) (string, error) {
 	if (v.integer>>1)/10%100 != 0 {
 		return isnLongOutput(v.integer), nil
 	}

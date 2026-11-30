@@ -27,6 +27,20 @@ func TestPageinspectBrinNativeDatum(t *testing.T){
  for _,raw:=range []string{"","\x01","\xfc\xff\xff\xff","\x22\x00\x00\x00\x64\x00\x00\x00"}{
   if _,_,err:=sqltype.NativeDatum(raw,0,types[sqltype.Text].Usage());err==nil{t.Fatal("unsafe datum accepted",raw)}
  }
+	for _, tc := range []struct {
+		id  sqltype.ID
+		raw string
+	}{
+		// All bit/inet fields are accessible, but the long header declares
+		// more bytes than exist, or the short datum ends before its address.
+		{sqltype.Bit, "\x40\x00\x00\x00\x01\x00\x00\x00\x80"},
+		{sqltype.Inet, "\x40\x00\x00\x00\x02\x18\xc0\x00\x02\x07"},
+		{sqltype.Inet, "\x07\x02\x18\xc0\x00\x02\x07"},
+	} {
+		if _, _, err := sqltype.NativeDatum(tc.raw, 0, types[tc.id].Usage()); err == nil {
+			t.Fatalf("BRIN datum accepted %x", tc.raw)
+		}
+	}
 }
 func TestPageinspectBrinCompression(t *testing.T){
  d:=brinUnitTypes()[sqltype.Text]

@@ -1013,7 +1013,15 @@ func ownershipPageinspectIdentity(t *testing.T) {
 	for i, address := range recipe.Members {
 		originals[i] = before.MustProcedure(address)
 	}
-	symbols := [...]string{"brin_page_type", "brin_metapage_info", "brin_revmap_data", "brin_page_items", "bt_page_items", "fsm_page_contents", "gin_metapage_info", "gin_page_opaque_info", "gin_leafpage_items", "page_header", "page_checksum", "hash_page_type", "hash_page_stats", "hash_page_items", "hash_metapage_info", "heap_page_items", "heap_tuple_infomask_flags", "tuple_data_split", "tuple_data_split", "heap_page_item_attrs", "heap_page_item_attrs"}
+	symbols := [...]string{
+		"brin_page_type", "brin_metapage_info", "brin_revmap_data", "brin_page_items",
+		"bt_page_items", "fsm_page_contents", "gin_metapage_info", "gin_page_opaque_info", "gin_leafpage_items",
+		"page_header", "page_checksum",
+		"hash_page_type", "hash_page_stats", "hash_page_items", "hash_metapage_info",
+		"heap_page_items", "heap_tuple_infomask_flags", "tuple_data_split", "tuple_data_split",
+		"heap_page_item_attrs", "heap_page_item_attrs",
+		"gist_page_opaque_info", "gist_page_items_bytea", "gist_page_items",
+	}
 	if len(originals) != len(symbols) {
 		t.Fatal("incomplete released pageinspect inventory")
 	}
@@ -1045,6 +1053,9 @@ func ownershipPageinspectIdentity(t *testing.T) {
 		`ALTER EXTENSION pageinspect DROP FUNCTION public.tuple_data_split(oid,bytea,integer,integer,text,boolean)`,
 		`ALTER EXTENSION pageinspect DROP FUNCTION public.heap_page_item_attrs(bytea,regclass,boolean)`,
 		`ALTER EXTENSION pageinspect DROP FUNCTION public.heap_page_item_attrs(bytea,regclass)`,
+		`ALTER EXTENSION pageinspect DROP FUNCTION public.gist_page_opaque_info(bytea)`,
+		`ALTER EXTENSION pageinspect DROP FUNCTION public.gist_page_items_bytea(bytea)`,
+		`ALTER EXTENSION pageinspect DROP FUNCTION public.gist_page_items(bytea,regclass)`,
 		`DROP EXTENSION pageinspect`,
 		`ALTER EXTENSION "uuid-ossp" DROP FUNCTION public.eo_page_type(bytea)`,
 	} {
@@ -1127,7 +1138,7 @@ func ownershipPageinspectCanonicalRemap(t *testing.T) {
 	remap := extension.DescriptorRemapper(mapping)
 	mapped := remap(ext).(*catalog.Extension)
 	next := mapped.Installation
-	if next == recipe || !next.Valid() || next.Cohort != mapping[ext.Address()] || next.Implementation != recipe.Implementation || next.Version != "1.13" || len(next.Declarations) != 21 {
+	if next == recipe || !next.Valid() || next.Cohort != mapping[ext.Address()] || next.Implementation != recipe.Implementation || next.Version != "1.13" || len(next.Declarations) != 24 {
 		t.Fatal("pageinspect remap lost sealed release")
 	}
 	for i, a := range recipe.Members {

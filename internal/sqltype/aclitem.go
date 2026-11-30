@@ -252,10 +252,15 @@ func writeACLName(output *strings.Builder, name string, quoted bool) {
 }
 
 func (v Value) aclitemOutput(env OutputEnvironment) (string, error) {
-	authority, grantee, grantor, privileges, options, err := v.ACLItem()
-	if err != nil {
+	if _, _, _, _, _, err := v.ACLItem(); err != nil {
 		return "", err
 	}
+	return aclitemStoredOutput(v.aclitem, env)
+}
+
+func aclitemStoredOutput(d aclitemDatum, env OutputEnvironment) (string, error) {
+	authority, grantee, grantor, privileges, options := d.authority, d.grantee, d.grantor, d.privileges, d.options
+	var err error
 	if env.ACLItem == nil {
 		return "", fmt.Errorf("missing aclitem output authority")
 	}

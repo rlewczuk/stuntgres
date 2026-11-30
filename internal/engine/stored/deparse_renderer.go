@@ -30,8 +30,15 @@ type Deparser struct {
 	// executable admission. Only routine-default/list consumers enable it.
 	RoutineDeclaration bool
 	unknownTextLiteral bool
+	indexColumnNames   bool
 	ColumnSQL          func(plan.ColumnExpr) (string, error)
 	NodeSQL            func(expr.Expr) (string, bool, error)
+}
+
+// IndexColumnSQL renders the compact, name-only view of an index expression.
+func (r Deparser) IndexColumnSQL(ctx context.Context, node expr.Expr) (string, error) {
+	r.indexColumnNames = true
+	return r.SQL(ctx, node, DeparseParent{})
 }
 
 func (r Deparser) Identifier(name string) string {
@@ -579,11 +586,11 @@ func (r Deparser) SQL(ctx context.Context, node expr.Expr, parent DeparseParent)
 	case plan.CaseExpr:
 		return r.caseExprSQL(n, child)
 	case plan.RangeConstructorExpr:
-		namespace, ok := r.Catalog.Namespace(n.Procedure.Namespace())
-		if !ok {
-			return "", fmt.Errorf("missing constructor namespace")
+		name, err := r.rangeConstructorName(ctx, n)
+		if err != nil {
+			return "", err
 		}
-		return rangeConstructorCallSQL(n, r.Identifier(namespace.Name())+"."+r.Identifier(n.Procedure.Name()), func(arg expr.Expr) (string, error) {
+		return rangeConstructorCallSQL(n, name, func(arg expr.Expr) (string, error) {
 			argRenderer := r
 			argRenderer.ShowImplicit = true
 			return argRenderer.SQL(ctx, arg, DeparseParent{})
@@ -876,6 +883,71 @@ func (r Deparser) caseExprSQL(n plan.CaseExpr, child func(n expr.Expr) (string, 
 	text.WriteString("\n    ELSE " + otherwise)
 	text.WriteString("\nEND")
 	return text.String(), nil
+}
+
+func (r Deparser) rangeConstructorName(ctx context.Context, n plan.RangeConstructorExpr) (string, error) {
+	procedure := n.Procedure
+	if r.indexColumnNames && n.ResultUsage().Type.IsRange() {
+		current, ok := r.Catalog.Procedure(n.Ref.Address)
+		if !ok || (current != procedure && !routine.SameRoutineDeclaration(current, procedure)) {
+			return "", fmt.Errorf("invalid stored constructor declaration")
+		}
+		procedure = current
+		// The rendered operands retain the constructor's exact types. A
+		// competing declaration can nevertheless have that same call shape
+		// after default or variadic expansion.
+		selected, count := regobj.SelectExactRoutine(r.Catalog, analyze.NamespaceSelection{Path: r.Path}, current.Name(), current.Signature)
+		if count == 1 && selected.ID == current.Address().ObjectID {
+			raw := parser.FunctionExpr{Args: make([]parser.Expr, len(n.Args)), Variadic: n.Variadic}
+			for _, address := range r.Path {
+				if err := ctx.Err(); err != nil {
+					return "", err
+				}
+				namespace, ok := r.Catalog.Namespace(address)
+				if !ok || namespace.Temporary != (ids.SessionToken{}) {
+					continue
+				}
+				var best *catalog.Procedure
+				bestCount := 0
+				bestVariadic := false
+				for candidate := range catalog.DefinitionProceduresNamedAt(r.Catalog, nil, address, current.Name()) {
+					if err := ctx.Err(); err != nil {
+						return "", err
+					}
+					shape, ok := analyze.SQLCallableShape(r.Catalog, nil, candidate, raw)
+					if !ok {
+						continue
+					}
+					same := true
+					for i, formal := range shape.Inputs {
+						if formal.Type != n.Args[i].ResultUsage().Type {
+							same = false
+							break
+						}
+					}
+					if !same || best != nil && !bestVariadic && shape.Variadic {
+						continue
+					}
+					if best == nil || bestVariadic && !shape.Variadic {
+						best, bestCount, bestVariadic = candidate, 1, shape.Variadic
+					} else {
+						bestCount++
+					}
+				}
+				if best != nil {
+					if bestCount == 1 && best == current {
+						return r.Identifier(current.Name()), nil
+					}
+					break
+				}
+			}
+		}
+	}
+	namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+	if !ok {
+		return "", fmt.Errorf("missing constructor namespace")
+	}
+	return r.Identifier(namespace.Name()) + "." + r.Identifier(procedure.Name()), nil
 }
 
 // sqlRoutineExprSQL is the plan.SQLRoutineExpr case of Deparser.SQL.

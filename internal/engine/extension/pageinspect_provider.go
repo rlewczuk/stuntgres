@@ -56,6 +56,15 @@ var PageinspectMembers = [...]pageinspectMember{
 	{"tuple_data_split", "tuple_data_split", "26,17,23,23,25,16", 1001, catalog.InstalledRoutineDeclaration{Parallel: 'r'}},
 	{"heap_page_item_attrs", "", "17,2205,16", 2249, catalog.InstalledRoutineDeclaration{Parallel: 'r', ReturnsSet: true, Rows: 1000, Outputs: catalog.NewRoutineOutputs([]ids.OID{21, 21, 21, 21, 28, 28, 23, 27, 23, 23, 21, 25, 26, 1001}, "page", "rel_oid", "do_detoast", "lp", "lp_off", "lp_flags", "lp_len", "t_xmin", "t_xmax", "t_field3", "t_ctid", "t_infomask2", "t_infomask", "t_hoff", "t_bits", "t_oid", "t_attrs")}},
 	{"heap_page_item_attrs", "", "17,2205", 2249, catalog.InstalledRoutineDeclaration{Parallel: 'r', ReturnsSet: true, Rows: 1000, Outputs: catalog.NewRoutineOutputs([]ids.OID{21, 21, 21, 21, 28, 28, 23, 27, 23, 23, 21, 25, 26, 1001}, "page", "rel_oid", "lp", "lp_off", "lp_flags", "lp_len", "t_xmin", "t_xmax", "t_field3", "t_ctid", "t_infomask2", "t_infomask", "t_hoff", "t_bits", "t_oid", "t_attrs")}},
+	{"gist_page_opaque_info", "gist_page_opaque_info", "17", 2249, catalog.InstalledRoutineDeclaration{Parallel: 's', Outputs: catalog.NewRoutineOutputs([]ids.OID{3220, 3220, 20, 1009}, "page", "lsn", "nsn", "rightlink", "flags")}},
+	{"gist_page_items_bytea", "gist_page_items_bytea", "17", 2249, catalog.InstalledRoutineDeclaration{Parallel: 's', ReturnsSet: true, Rows: 1000, Outputs: catalog.NewRoutineOutputs([]ids.OID{21, 27, 21, 16, 17}, "page", "itemoffset", "ctid", "itemlen", "dead", "key_data")}},
+	{"gist_page_items", "gist_page_items", "17,2205", 2249, catalog.InstalledRoutineDeclaration{Parallel: 'r', ReturnsSet: true, Rows: 1000, Outputs: catalog.NewRoutineOutputs([]ids.OID{21, 27, 21, 16, 25}, "page", "index_oid", "itemoffset", "ctid", "itemlen", "dead", "keys")}},
+}
+
+const pageinspectAttrsFirstSlot = 19
+
+func pageinspectStrict(slot int) bool {
+	return slot < 17 || slot >= pageinspectAttrsFirstSlot+len(pageinspectAttrsBodies)
 }
 
 func (p *PageinspectProvider) validateRecipe(v catalog.Read, ext *catalog.Extension) error {
@@ -120,19 +129,16 @@ func (p *PageinspectProvider) Stage(stage Stage, ext *catalog.Extension, owner a
 			Owner:           owner,
 			Result:          m.Result,
 			Volatility:      expr.Volatile,
-			Strict:          true,
+			Strict:          pageinspectStrict(i),
+			InputNames:      pageinspectSplitNames(i),
 			Installed:       m.Declaration,
 			Display:         catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source},
 			Implementation:  p,
 		}
 		proc.Display.Binary, proc.Display.HasBinary = "$libdir/pageinspect", true
-		if i >= 17 {
-			proc.Strict = false
-			proc.InputNames = pageinspectSplitNames(i)
-		}
-		if i >= 19 {
+		if m.Source == "" {
 			proc.Display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
-			proc.DeclarationBody = pageinspectAttrsBodies[i-19]
+			proc.DeclarationBody = pageinspectAttrsBodies[i-pageinspectAttrsFirstSlot]
 		}
 		if stage.LookupName(catalog.DescriptorNameKey(proc)) != (ids.ObjectAddress{}) {
 			return sqlstate.New("42723", fmt.Sprintf("function %q already exists with same argument types", proc.Name()))
@@ -198,12 +204,12 @@ func pageinspectProcedureIdentity(in identityInput) (procedureIdentity, bool) {
 	}
 	m := PageinspectMembers[in.slot]
 	id.name, id.signature, id.result, id.volatility = m.Name, m.Signature, m.Result, expr.Volatile
-	id.strict = in.slot < 17
+	id.strict = pageinspectStrict(in.slot)
 	display := catalog.RoutineDisplay{Language: catalog.CRoutineLanguage, Source: m.Source, Binary: "$libdir/pageinspect", HasBinary: true}
 	var body sqltype.StructuralTree
-	if in.slot >= 19 {
+	if m.Source == "" {
 		display = catalog.RoutineDisplay{Language: catalog.SQLRoutineLanguage}
-		body = pageinspectAttrsBodies[in.slot-19]
+		body = pageinspectAttrsBodies[in.slot-pageinspectAttrsFirstSlot]
 	}
 	if in.p.Installed != m.Declaration ||
 		in.p.Display != display ||

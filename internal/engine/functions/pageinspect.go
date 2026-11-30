@@ -7,7 +7,13 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-var pageinspectNames = [...]string{"brin_page_type", "brin_metapage_info", "brin_revmap_data", "brin_page_items", "bt_page_items", "fsm_page_contents", "gin_metapage_info", "gin_page_opaque_info", "gin_leafpage_items", "page_header", "page_checksum", "hash_page_type", "hash_page_stats", "hash_page_items", "hash_metapage_info", "heap_page_items", "heap_tuple_infomask_flags", "tuple_data_split", "heap_page_item_attrs"}
+var pageinspectNames = [...]string{
+	"brin_page_type", "brin_metapage_info", "brin_revmap_data", "brin_page_items",
+	"bt_page_items", "fsm_page_contents", "gin_metapage_info", "gin_page_opaque_info", "gin_leafpage_items",
+	"page_header", "page_checksum", "hash_page_type", "hash_page_stats", "hash_page_items", "hash_metapage_info",
+	"heap_page_items", "heap_tuple_infomask_flags", "tuple_data_split", "heap_page_item_attrs",
+	"gist_page_opaque_info", "gist_page_items_bytea", "gist_page_items",
+}
 
 type Pageinspect struct {
 	expr.Info
@@ -42,7 +48,7 @@ func pageinspectFormals(member string, arity int) ([]string, []sqltype.ID) {
 		}
 		return []string{"page", "rel_oid"}, []sqltype.ID{sqltype.Bytea, sqltype.Regclass}
 	}
-	if member == "brin_page_items" {
+	if member == "brin_page_items" || member == "gist_page_items" {
 		return []string{"page", "index_oid"}, []sqltype.ID{sqltype.Bytea, sqltype.Regclass}
 	}
 	if member == "page_checksum" {
@@ -68,7 +74,7 @@ func bindPageinspect(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	member := raw.Name.Parts[len(raw.Name.Parts)-1].Text
 	labels, types := pageinspectFormals(member, len(raw.Args))
 	signature := "17"
-	if member == "brin_page_items" {
+	if member == "brin_page_items" || member == "gist_page_items" {
 		signature = "17,2205"
 	}
 	if member == "page_checksum" {
@@ -194,6 +200,15 @@ func bindPageinspect(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	case "gin_leafpage_items":
 		names = []string{"first_tid", "nbytes", "tids"}
 		ids = []sqltype.ID{sqltype.Tid, sqltype.Int2, 1010}
+	case "gist_page_opaque_info":
+		names = []string{"lsn", "nsn", "rightlink", "flags"}
+		ids = []sqltype.ID{sqltype.PgLSN, sqltype.PgLSN, sqltype.Int8, 1009}
+	case "gist_page_items_bytea", "gist_page_items":
+		names = []string{"itemoffset", "ctid", "itemlen", "dead", "key_data"}
+		ids = []sqltype.ID{sqltype.Int2, sqltype.Tid, sqltype.Int2, sqltype.Bool, sqltype.Bytea}
+		if member == "gist_page_items" {
+			names[4], ids[4] = "keys", sqltype.Text
+		}
 	case "page_header":
 		names = []string{"lsn", "checksum", "flags", "lower", "upper", "special", "pagesize", "version", "prune_xid"}
 		ids = []sqltype.ID{sqltype.PgLSN, sqltype.Int2, sqltype.Int2, sqltype.Int4, sqltype.Int4, sqltype.Int4, sqltype.Int4, sqltype.Int2, sqltype.Xid}
@@ -318,13 +333,15 @@ func (n Pageinspect) ValidateArguments(children []expr.Expr) error {
 		"gin_metapage_info",
 		"gin_page_opaque_info",
 		"gin_leafpage_items",
+		"gist_page_opaque_info",
+		"gist_page_items_bytea",
 		"page_header",
 		"heap_page_items",
 		"hash_page_type",
 		"hash_page_stats",
 		"hash_page_items",
 		"hash_metapage_info":
-	case "brin_page_items", "page_checksum", "heap_tuple_infomask_flags":
+	case "brin_page_items", "gist_page_items", "page_checksum", "heap_tuple_infomask_flags":
 		count = 2
 	case "tuple_data_split":
 		count = 5
@@ -404,6 +421,8 @@ func (n Pageinspect) SourceAllowed() (bool, bool) {
 		n.Member == "brin_revmap_data" ||
 		n.Member == "bt_page_items" ||
 		n.Member == "gin_leafpage_items" ||
+		n.Member == "gist_page_items_bytea" ||
+		n.Member == "gist_page_items" ||
 		n.Member == "hash_page_items" ||
 		n.Member == "heap_page_items" ||
 		n.Member == "heap_page_item_attrs"

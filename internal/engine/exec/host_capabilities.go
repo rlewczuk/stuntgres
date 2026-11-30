@@ -47,7 +47,7 @@ type ContribRuntime interface {
 	PgvisibilityCheck(n plan.InstalledPgvisibilityExpr, oid uint32) ([]ids.VersionID, error)
 	PgvisibilityTruncate(n plan.InstalledPgvisibilityExpr, oid uint32) error
 	Pgsurgery(n plan.InstalledPgsurgeryExpr, oid uint32, tids sqltype.Value) error
-	Pageinspect(n plan.InstalledPageinspectExpr, index uint32) ([]sqltype.BrinStoredColumn, error)
+	Pageinspect(n plan.InstalledPageinspectExpr, index uint32) (PageinspectDescriptor, error)
 	PageinspectHeap(n plan.InstalledPageinspectExpr, relation uint32) ([]sqltype.HeapStoredColumn, error)
 	PageinspectNotice(notice sqlstate.Error)
 }

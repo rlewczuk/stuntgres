@@ -108,6 +108,10 @@ func (d *Descriptor) ismnOutput(v Value) (string, error) {
 	if !v.validIsmn() {
 		return "", fmt.Errorf("invalid ismn payload")
 	}
+	return ismnStoredOutput(v)
+}
+
+func ismnStoredOutput(v Value) (string, error) {
 	var digits [13]byte
 	number := v.integer >> 1
 	for i := 12; i >= 0; i-- {

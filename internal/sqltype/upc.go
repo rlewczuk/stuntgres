@@ -106,6 +106,10 @@ func (d *Descriptor) upcOutput(v Value) (string, error) {
 	if !v.validUpc() {
 		return "", fmt.Errorf("invalid upc payload")
 	}
+	return upcStoredOutput(v)
+}
+
+func upcStoredOutput(v Value) (string, error) {
 	var out [13]byte
 	n := v.integer >> 1
 	for i := 11; i >= 0; i-- {
