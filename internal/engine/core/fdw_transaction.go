@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	"stuntgres/internal/engine/catalog"
@@ -57,8 +56,8 @@ func (h *statementHost) TouchForeignScan(ctx context.Context, source *exec.Forei
 			if admitted.source != source || admitted.role != source.Request.RoleOID {
 				continue
 			}
-			if admitted.participant.Closed {
-				return errors.New("stuntgres: foreign transaction is already disposed")
+			if err := admitted.participant.CheckUsable(); err != nil {
+				return err
 			}
 			if slices.Contains(f.statements, admitted.participant) {
 				s.ReleaseReplacementRead()
@@ -110,8 +109,19 @@ func (s *StatementScope) enlistForeign(
 	marks := t.Savepoints // Borrowed immutable roots under retained owner admission.
 	t.Mu.Unlock()
 	if participant == nil {
+		var policy fdw.SettlementPolicy
+		// externalSQLCapability replaced the request's capability above.
+		// Only the private stock capability owns the admitted server options.
+		if stock, ok := request.ExternalSQL.(*postgresFDWCapability); ok {
+			policy = fdw.SettlementPolicy{
+				StockPostgres:   true,
+				StockServerName: stock.server.Name(),
+				ParallelCommit:  postgresBoolean(stock.server.Options, "parallel_commit", false),
+				ParallelAbort:   postgresBoolean(stock.server.Options, "parallel_abort", false),
+			}
+		}
 		var err error
-		participant, err = fdw.BeginParticipant(ctx, provider, key, *request, marks)
+		participant, err = fdw.BeginParticipant(ctx, provider, key, *request, marks, policy)
 		if err != nil {
 			return nil, err
 		}
@@ -126,17 +136,17 @@ func (s *StatementScope) enlistForeign(
 			return nil, err
 		}
 	}
-	if participant.Closed {
-		return nil, errors.New("stuntgres: foreign transaction is already disposed")
+	if err := participant.CheckUsable(); err != nil {
+		return nil, err
 	}
 	if len(marks) != 0 && !participant.Capabilities.Savepoints {
 		return nil, sqlstate.New("0A000", "foreign transaction does not support savepoints")
 	}
 	if !slices.Contains(s.foreignTablesOrZero().statements, participant) {
-		// Record before entry: a partial BeginStatement must be rolled back.
+		// Record before entry so a generic partial begin can still be rolled back.
 		s.foreignTables().statements = append(s.foreignTablesOrZero().statements, participant)
-		if err := participant.Tx.BeginStatement(ctx); err != nil {
-			return nil, exec.ForeignCallbackError(err)
+		if err := participant.BeginStatement(ctx); err != nil {
+			return nil, err
 		}
 	}
 	f := s.foreignTables()
@@ -188,7 +198,7 @@ func foreignPending(t *session.TransactionOwner) bool {
 	foreign := ownerExtensionOrZero(t).foreign
 	return foreign.Pending()
 }
-func foreignSavepoint(t *session.TransactionOwner, ctx context.Context, kind int, id uint64) error {
+func foreignSavepoint(t *session.TransactionOwner, ctx context.Context, action fdw.SettlementAction, id uint64) error {
 	foreign := ownerExtensionOrZero(t).foreign
-	return foreign.Savepoint(ctx, kind, id)
+	return foreign.Savepoint(ctx, action, id)
 }

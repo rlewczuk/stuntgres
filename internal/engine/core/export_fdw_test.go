@@ -40,8 +40,8 @@ func CommitForeign(t *session.TransactionOwner, ctx context.Context, ref ids.TxR
 }
 
 // ForeignSavepoint calls foreignSavepoint.
-func ForeignSavepoint(t *session.TransactionOwner, ctx context.Context, kind int, id uint64) error {
-	return foreignSavepoint(t, ctx, kind, id)
+func ForeignSavepoint(t *session.TransactionOwner, ctx context.Context, action fdw.SettlementAction, id uint64) error {
+	return foreignSavepoint(t, ctx, action, id)
 }
 
 // ScopeDiscardForeignHoldPromotions calls x.discardForeignHoldPromotions.

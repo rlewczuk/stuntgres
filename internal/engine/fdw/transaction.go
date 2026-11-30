@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
@@ -23,11 +24,22 @@ type Transaction struct {
 
 type ParticipantKey struct{ Handler, Server, Mapping, Role uint32 }
 
+// SettlementPolicy is copied from the authentic server at enrollment. The
+// zero policy keeps generic providers on their synchronous callback path.
+type SettlementPolicy struct {
+	StockPostgres   bool
+	StockServerName string
+	ParallelCommit  bool
+	ParallelAbort   bool
+}
+
 type Participant struct {
 	Key          ParticipantKey
 	Tx           catalog.ForeignTransaction
 	Capabilities catalog.ForeignTransactionCapabilities
-	Closed       bool // Commit has been attempted, or Rollback has disposed the handle.
+	Closed       bool // The provider handle is disposed or terminal settlement was claimed.
+	policy       SettlementPolicy
+	lost         bool // The enlisted stock transaction was lost before top-level settlement.
 }
 
 func CapabilityError() error {
@@ -35,33 +47,23 @@ func CapabilityError() error {
 }
 
 func Rollback(ctx context.Context, participants []*Participant) error {
-	ctx = catalog.WithoutExternalSQLContext(ctx)
-	var first error
-	for _, p := range participants {
-		if p.Closed {
-			continue
-		}
-		p.Closed = true
-		if err := p.Tx.Rollback(context.WithoutCancel(ctx)); first == nil {
-			first = exec.ForeignCallbackError(err)
-		}
-	}
-	return first
+	return settle(ctx, participants, settleRollback, "")
 }
 
 func MarkName(id uint64) string { return fmt.Sprintf("stuntgres_sql_%d", id) }
 
 // BeginParticipant runs a provider's handshake for a new participant: it
 // checks the capabilities, begins the transaction and replays the owner's
-// open savepoints marks. A failure after Begin returned a transaction rolls it
-// back. The caller holds no lock and enlists the participant after
-// revalidating the owner.
+// open savepoint marks. A failure after Begin returned a transaction rolls it
+// back unless the stock callback already discarded the lease. The caller holds
+// no lock and enlists the participant after revalidating the owner.
 func BeginParticipant(
 	ctx context.Context,
 	provider catalog.ForeignTransactionProvider,
 	key ParticipantKey,
 	request catalog.ForeignRequest,
 	marks []session.SavepointMark,
+	policy SettlementPolicy,
 ) (*Participant, error) {
 	capabilities, err := provider.ForeignTransactionCapabilities(ctx, exec.CopyForeignRequest(request))
 	if err != nil {
@@ -91,18 +93,55 @@ func BeginParticipant(
 		}
 		for _, mark := range marks {
 			if err := sp.Savepoint(ctx, MarkName(mark.Serial)); err != nil {
-				_ = tx.Rollback(context.WithoutCancel(ctx))
+				if !policy.StockPostgres {
+					_ = tx.Rollback(context.WithoutCancel(ctx))
+				}
 				return nil, exec.ForeignCallbackError(err)
 			}
 		}
 	}
-	return &Participant{Key: key, Tx: tx, Capabilities: capabilities}, nil
+	return &Participant{Key: key, Tx: tx, Capabilities: capabilities, policy: policy}, nil
+}
+
+var errTransactionDisposed = errors.New("stuntgres: foreign transaction is already disposed")
+
+// CheckUsable rejects further use of an enlisted participant whose transaction
+// is no longer available.
+func (p *Participant) CheckUsable() error {
+	if p.lost {
+		return p.lossError()
+	}
+	if p.Closed {
+		return errTransactionDisposed
+	}
+	return nil
+}
+
+func (p *Participant) lossError() error {
+	return sqlstate.New("08000", `connection to server "`+p.policy.StockServerName+`" cannot be used due to abort cleanup failure`)
+}
+
+// A failed stock mark transition already discarded the lease. Generic
+// providers still need their ordinary cleanup callbacks.
+func (p *Participant) noteUnconfirmedMark() {
+	if p.policy.StockPostgres {
+		p.lost, p.Closed = true, true
+	}
+}
+
+// BeginStatement starts a statement on an already usable participant.
+func (p *Participant) BeginStatement(ctx context.Context) error {
+	if err := p.Tx.BeginStatement(ctx); err != nil {
+		p.noteUnconfirmedMark()
+		return exec.ForeignCallbackError(err)
+	}
+	return nil
 }
 
 // EndStatements ends the statement in each open participant, reporting
-// success while primary is nil. A failed release is not a reusable
-// transaction: that participant closes and rolls back, once, and its error
-// becomes primary when primary is nil. Cancellation of ctx is ignored.
+// success while primary is nil. On failure stock has already discarded the
+// lease; a generic participant rolls back once. The error becomes primary
+// only when primary is nil. Cancellation of ctx is ignored.
 func EndStatements(ctx context.Context, participants []*Participant, primary error) error {
 	ctx = catalog.WithoutExternalSQLContext(context.WithoutCancel(ctx))
 	for _, p := range participants {
@@ -113,8 +152,11 @@ func EndStatements(ctx context.Context, participants []*Participant, primary err
 			if primary == nil {
 				primary = exec.ForeignCallbackError(err)
 			}
-			p.Closed = true
-			_ = p.Tx.Rollback(ctx)
+			p.noteUnconfirmedMark()
+			if !p.Closed {
+				p.Closed = true
+				_ = p.Tx.Rollback(ctx)
+			}
 		}
 	}
 	return primary
@@ -136,10 +178,48 @@ func (f *Transaction) Enlist(p *Participant) {
 
 func (f *Transaction) HasParticipants() bool { return len(f.participants) != 0 }
 
+// PrepareParticipation distinguishes the released stock refusal from the
+// generic refusal. This records demand, not merely planning a foreign scan.
+func (f *Transaction) PrepareParticipation() session.ForeignParticipation {
+	for _, p := range f.participants {
+		if p.policy.StockPostgres {
+			return session.PostgresFDWParticipation
+		}
+	}
+	if f.HasParticipants() {
+		return session.GenericForeignParticipation
+	}
+	return session.NoForeignParticipation
+}
+
 // Retire moves the participants to cleanup.
 func (f *Transaction) Retire() {
 	f.cleanup = append(f.cleanup, f.participants...)
 	f.participants = nil
+}
+
+// RetireAborted queues early abort cleanup without forgetting stock loss.
+// The owner can still recover to a local mark but cannot replace a lost
+// enlisted transaction. An open stock handle is claimed by the unlocked drain.
+func (f *Transaction) RetireAborted() {
+	retained := f.participants[:0]
+	for _, p := range f.participants {
+		if !p.policy.StockPostgres {
+			f.cleanup = append(f.cleanup, p)
+			continue
+		}
+		retained = append(retained, p)
+		if !p.Closed && !p.lost {
+			p.lost = true
+			f.cleanup = append(f.cleanup, p)
+		}
+	}
+	if len(retained) == 0 {
+		f.participants = nil
+	} else {
+		clear(f.participants[len(retained):])
+		f.participants = retained
+	}
 }
 
 // TakeCleanup returns and clears the retired participants.
@@ -149,59 +229,173 @@ func (f *Transaction) TakeCleanup() []*Participant {
 	return cleanup
 }
 
-// Commit commits every open participant once. A failed Commit has an unknown
-// outcome: it is never retried or compensated, and the rest roll back.
+// Commit rejects lost stock before settling any link. A failed Commit callback
+// has an unknown outcome: it is never retried or compensated, and the rest
+// roll back.
 func (f *Transaction) Commit(ctx context.Context) error {
-	ctx = catalog.WithoutExternalSQLContext(ctx)
 	for _, p := range f.participants {
-		if p.Closed {
-			continue
+		if p.lost {
+			return p.lossError()
 		}
-		p.Closed = true
-		if err := p.Tx.Commit(ctx); err != nil {
-			_ = Rollback(ctx, f.participants)
-			return exec.ForeignCallbackError(err)
-		}
+	}
+	if err := settle(ctx, f.participants, settleCommit, ""); err != nil {
+		_ = Rollback(ctx, f.participants)
+		return exec.ForeignCallbackError(err)
 	}
 	return nil
 }
 
 func (f *Transaction) Pending() bool {
 	for _, p := range f.participants {
-		if !p.Closed {
+		if p.lost || !p.Closed {
 			return true
 		}
 	}
 	return false
 }
 
-// Savepoint sets (kind 0), rolls back to (1) or releases (2) mark id in every
-// participant; a failure rolls every participant back.
-func (f *Transaction) Savepoint(ctx context.Context, kind int, id uint64) error {
-	ctx = catalog.WithoutExternalSQLContext(ctx)
+// SettlementAction names the remote action at an owner savepoint boundary.
+type SettlementAction uint8
+
+const (
+	CreateMark SettlementAction = iota
+	RollbackToMark
+	ReleaseMark
+	ReleaseAbortedMark // Discard a PL mark after its rollback, using abort policy.
+	settleCommit
+	settleRollback
+	settleRollbackAfterMarkFailure
+)
+
+// Savepoint applies action to an owner mark in every participant. If a
+// callback fails, roll back all participants after the callbacks have joined.
+func (f *Transaction) Savepoint(ctx context.Context, action SettlementAction, id uint64) error {
+	if !f.HasParticipants() {
+		return nil
+	}
+	recovering := action == RollbackToMark || action == ReleaseAbortedMark
 	for _, p := range f.participants {
-		if p.Closed {
-			return errors.New("stuntgres: foreign transaction is already disposed")
+		if p.lost && recovering {
+			continue
+		}
+		if err := p.CheckUsable(); err != nil {
+			return err
 		}
 		if !p.Capabilities.Savepoints {
 			return sqlstate.New("0A000", "foreign transaction does not support savepoints")
 		}
 	}
-	for _, p := range f.participants {
-		sp := p.Tx.(catalog.ForeignTransactionSavepoints)
-		var err error
-		switch kind {
-		case 0:
-			err = sp.Savepoint(ctx, MarkName(id))
-		case 1:
-			err = sp.RollbackTo(context.WithoutCancel(ctx), MarkName(id))
-		case 2:
-			err = sp.Release(ctx, MarkName(id))
-		}
-		if err != nil {
-			_ = Rollback(ctx, f.participants)
-			return exec.ForeignCallbackError(err)
-		}
+	if err := settle(ctx, f.participants, action, MarkName(id)); err != nil {
+		_ = settle(ctx, f.participants, settleRollbackAfterMarkFailure, "")
+		return exec.ForeignCallbackError(err)
 	}
 	return nil
+}
+
+// settle is called under owner admission, with no publication locks. Only
+// opted-in stock links are dispatched asynchronously. The owner alone records
+// terminal attempts and lost links; workers own only their callback and result slot.
+func settle(ctx context.Context, participants []*Participant, action SettlementAction, name string) error {
+	ctx = catalog.WithoutExternalSQLContext(ctx)
+	rollback := action == settleRollback || action == settleRollbackAfterMarkFailure
+	terminal := action == settleCommit || rollback
+	abort := rollback || action == RollbackToMark || action == ReleaseAbortedMark
+	detachCancel := abort
+	var group *sync.WaitGroup
+	var pending []error
+	var firstWorker int
+	var first error
+	firstAt := len(participants)
+	for i, p := range participants {
+		if terminal {
+			if p.Closed {
+				continue
+			}
+			if action == settleRollbackAfterMarkFailure && p.policy.StockPostgres {
+				p.lost = true
+			}
+			p.Closed = true
+		} else if p.lost {
+			continue // Recovery can still restore the local mark and live peers.
+		}
+		if detachCancel {
+			ctx = context.WithoutCancel(ctx)
+			detachCancel = false
+		}
+		policy := p.policy
+		if policy.StockPostgres && ((abort && policy.ParallelAbort) ||
+			((action == settleCommit || action == ReleaseMark) && policy.ParallelCommit)) {
+			if group == nil {
+				group = new(sync.WaitGroup)
+				firstWorker = i
+				pending = make([]error, len(participants)-i)
+			}
+			group.Add(1)
+			go runParallelSettlement(group, &pending[i-firstWorker], ctx, p.Tx, action, name)
+			continue
+		}
+		if err := runSettlement(ctx, p.Tx, action, name); err != nil {
+			if !terminal {
+				p.noteUnconfirmedMark()
+			}
+			if first == nil {
+				first, firstAt = err, i
+				if rollback && group == nil {
+					first = exec.ForeignCallbackError(first)
+				}
+			}
+			// Full rollback visits all open links. Any other known failure
+			// stops dispatch, with fallback deferred until after the join.
+			if !rollback {
+				break
+			}
+		}
+	}
+	if group != nil {
+		group.Wait()
+		for j, err := range pending {
+			i := firstWorker + j
+			if terminal && i >= firstAt {
+				break
+			}
+			if err == nil {
+				continue
+			}
+			if !terminal {
+				participants[i].noteUnconfirmedMark()
+			}
+			if i < firstAt {
+				first, firstAt = err, i
+			}
+		}
+		if rollback && firstAt >= firstWorker {
+			first = exec.ForeignCallbackError(first)
+		}
+	}
+	return first
+}
+
+func runParallelSettlement(group *sync.WaitGroup, result *error, ctx context.Context, tx catalog.ForeignTransaction, action SettlementAction, name string) {
+	defer group.Done()
+	*result = runSettlement(ctx, tx, action, name)
+}
+
+func runSettlement(ctx context.Context, tx catalog.ForeignTransaction, action SettlementAction, name string) error {
+	switch action {
+	case settleCommit:
+		return tx.Commit(ctx)
+	case settleRollback, settleRollbackAfterMarkFailure:
+		return tx.Rollback(ctx)
+	}
+	sp := tx.(catalog.ForeignTransactionSavepoints)
+	switch action {
+	case CreateMark:
+		return sp.Savepoint(ctx, name)
+	case RollbackToMark:
+		return sp.RollbackTo(ctx, name)
+	case ReleaseMark, ReleaseAbortedMark:
+		return sp.Release(ctx, name)
+	default:
+		panic("stuntgres: invalid foreign settlement action")
+	}
 }

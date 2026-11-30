@@ -138,20 +138,21 @@ func (*postgresFDWProvider) BeginForeignScan(ctx context.Context, request catalo
 	return scan, nil
 }
 
-// Stock postgres_fdw reports remote logical diagnostics plus the deparsed SELECT,
-// not libpq's remote character/internal positions or the local cursor command.
+// The stock reporter emits a local ERROR with the remote logical diagnostic,
+// not remote source, position or object fields. Scans supply their deparsed
+// SELECT; transaction commands supply the SQL sent on the wire.
 func postgresRemoteError(err error, query string) error {
 	var remote *sqlstate.Error
 	if !errors.As(err, &remote) {
 		return err
 	}
-	d := *remote
-	d.Position, d.InternalPosition, d.InternalQuery = "", "", ""
+	d := sqlstate.New(remote.Code, remote.Message)
+	d.Detail, d.Hint, d.Context = remote.Detail, remote.Hint, remote.Context
 	if d.Context != "" {
 		d.Context += "\n"
 	}
 	d.Context += "remote SQL command: " + query
-	return sqlstate.WithDiagnostic(err, &d)
+	return sqlstate.WithDiagnostic(err, d)
 }
 
 type postgresFDWScan struct {
@@ -171,6 +172,9 @@ func (s *postgresFDWScan) IterateForeignScan(ctx context.Context) (catalog.Forei
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
+	}
+	if s.tx.lease == nil {
+		return nil, false, errPostgresFDWTransactionSettled
 	}
 	if s.index == s.result.RowCount {
 		if s.exhausted {
@@ -221,6 +225,9 @@ func (s *postgresFDWScan) ReScanForeignScan(ctx context.Context, _ catalog.Forei
 	if s.closed || s.failed {
 		return errors.New("stuntgres: postgres_fdw scan cannot rewind")
 	}
+	if s.tx.lease == nil {
+		return errPostgresFDWTransactionSettled
+	}
 	if _, err := s.tx.connection().Execute(ctx, "MOVE BACKWARD ALL FROM "+s.cursor); err != nil {
 		s.failed = true
 		return postgresRemoteError(err, s.query)
@@ -236,9 +243,9 @@ func (s *postgresFDWScan) EndForeignScan(ctx context.Context) error {
 	s.closed = true
 	s.result, s.row = catalog.ExternalSQLResult{}, nil
 	s.byteaColumns = nil
-	if s.failed {
-		return nil
-	} // The existing statement rollback owns failed cursors.
+	if s.failed || s.tx.lease == nil {
+		return nil // Statement rollback or physical discard owns these cursors.
+	}
 	_, err := s.tx.connection().Execute(ctx, "CLOSE "+s.cursor)
 	if err != nil {
 		return postgresRemoteError(err, s.query)

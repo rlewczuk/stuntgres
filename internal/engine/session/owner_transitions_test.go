@@ -3,6 +3,8 @@ package session
 import (
 	"strings"
 	"testing"
+
+	"stuntgres/internal/sqlstate"
 )
 
 func TestOwnerChainModes(t *testing.T) {
@@ -24,16 +26,19 @@ func TestOwnerChainModes(t *testing.T) {
 }
 
 func TestOwnerPrepareRefusalOrder(t *testing.T) {
-	long := string(make([]byte, 200))
+	long := strings.Repeat("x", 200)
 	owner := &TransactionOwner{AccessedTemporary: true, NotificationEvents: []Notification{{}}}
 	for _, tc := range []struct {
 		gid             string
-		hold, foreign   bool
+		hold            bool
+		foreign         ForeignParticipation
 		code, substring string
 	}{
-		{long, true, true, "0A000", "WITH HOLD"},
-		{long, false, true, "22023", "too long"},
-		{"g", false, true, "0A000", "temporary objects"},
+		{long, true, PostgresFDWParticipation, "0A000", "WITH HOLD"},
+		{long, false, GenericForeignParticipation, "22023", "too long"},
+		{long, false, PostgresFDWParticipation, "0A000", "postgres_fdw foreign tables"},
+		{"g", false, GenericForeignParticipation, "0A000", "temporary objects"},
+		{"g", false, PostgresFDWParticipation, "0A000", "postgres_fdw foreign tables"},
 	} {
 		err := owner.PrepareRefusal(tc.gid, tc.hold, tc.foreign)
 		if preparedRegistryCode(err) != tc.code || !strings.Contains(err.Error(), tc.substring) {
@@ -41,14 +46,31 @@ func TestOwnerPrepareRefusalOrder(t *testing.T) {
 		}
 	}
 	owner.AccessedTemporary = false
-	if err := owner.PrepareRefusal("g", false, true); !strings.Contains(err.Error(), "foreign tables") {
-		t.Fatal("foreign", err)
+	owner.ExportedSnapshots = true
+	if err := owner.PrepareRefusal("g", false, GenericForeignParticipation); preparedRegistryCode(err) != "0A000" || !strings.Contains(err.Error(), "exported snapshots") {
+		t.Fatal("exported snapshots", err)
 	}
-	if err := owner.PrepareRefusal("g", false, false); !strings.Contains(err.Error(), "LISTEN") {
+	if err := owner.PrepareRefusal("g", false, PostgresFDWParticipation); preparedRegistryCode(err) != "0A000" || !strings.Contains(err.Error(), "postgres_fdw foreign tables") {
+		t.Fatal("stock refusal after export", err)
+	}
+	owner.ExportedSnapshots = false
+	for _, tc := range []struct {
+		foreign ForeignParticipation
+		message string
+	}{
+		{GenericForeignParticipation, "cannot PREPARE a transaction that has operated on foreign tables"},
+		{PostgresFDWParticipation, "cannot PREPARE a transaction that has operated on postgres_fdw foreign tables"},
+	} {
+		detail, ok := owner.PrepareRefusal("g", false, tc.foreign).(*sqlstate.Error)
+		if !ok || detail.Code != "0A000" || detail.Message != tc.message {
+			t.Fatal(tc.message, detail)
+		}
+	}
+	if err := owner.PrepareRefusal("g", false, NoForeignParticipation); !strings.Contains(err.Error(), "LISTEN") {
 		t.Fatal("notifications", err)
 	}
 	owner.NotificationEvents = nil
-	if err := owner.PrepareRefusal("g", false, false); err != nil {
+	if err := owner.PrepareRefusal("g", false, NoForeignParticipation); err != nil {
 		t.Fatal("eligible", err)
 	}
 }

@@ -112,13 +112,13 @@ func TestFDWTransactionParticipants(t *testing.T) {
 	if err := core.ScopeFinishForeignStatements(s, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := core.ForeignSavepoint(s.Owner, op.Context(), 0, 7); err != nil {
+	if err := core.ForeignSavepoint(s.Owner, op.Context(), fdw.CreateMark, 7); err != nil {
 		t.Fatal(err)
 	}
-	if err := core.ForeignSavepoint(s.Owner, op.Context(), 1, 7); err != nil {
+	if err := core.ForeignSavepoint(s.Owner, op.Context(), fdw.RollbackToMark, 7); err != nil {
 		t.Fatal(err)
 	}
-	if err := core.ForeignSavepoint(s.Owner, op.Context(), 2, 7); err != nil {
+	if err := core.ForeignSavepoint(s.Owner, op.Context(), fdw.ReleaseMark, 7); err != nil {
 		t.Fatal(err)
 	}
 	if err := core.CommitForeign(s.Owner, op.Context(), ref); err != nil {

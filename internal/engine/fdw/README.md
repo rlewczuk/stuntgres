@@ -40,6 +40,8 @@ rather than synthesizing a remote prepare/commit guarantee.
   settings store or invocation grant.
 - Commit each open participant once. Failed Commit has unknown outcome: never
   retry it; roll back remaining participants. Rollback survives cancellation.
+- Enlisted stock loss survives local savepoint recovery and bars further use of
+  that mapping or a successful commit. Whole-owner disposal clears the record.
 - Published registration is immutable. Restore replaces namespace mappings whole
   in the same publication as catalog roots.
 - Messages, SQLSTATEs, details/hints and callback error identity are contracts.

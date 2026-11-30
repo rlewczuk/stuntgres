@@ -114,20 +114,33 @@ func (t *TransactionOwner) InstallChain(next ids.TxRef, modes TxOptions, start t
 	t.Ticket = ticket
 }
 
+// ForeignParticipation classifies the foreign restriction on PREPARE.
+type ForeignParticipation uint8
+
+const (
+	NoForeignParticipation ForeignParticipation = iota
+	GenericForeignParticipation
+	PostgresFDWParticipation
+)
+
 // PrepareRefusal reports why PREPARE TRANSACTION gid cannot detach this block,
 // in PostgreSQL's order. The root passes whether the block created a current
-// WITH HOLD cursor and whether it has foreign participants.
-func (t *TransactionOwner) PrepareRefusal(gid string, withHold, foreign bool) error {
+// WITH HOLD cursor and the class of foreign participants, if any.
+func (t *TransactionOwner) PrepareRefusal(gid string, withHold bool, foreign ForeignParticipation) error {
 	switch {
 	case withHold:
 		return sqlstate.New("0A000", "cannot PREPARE a transaction that has created a cursor WITH HOLD")
+	case foreign == PostgresFDWParticipation:
+		// The FDW pre-prepare callback runs after portal checks but before GID
+		// validation and TEMP/snapshot restrictions.
+		return sqlstate.New("0A000", "cannot PREPARE a transaction that has operated on postgres_fdw foreign tables")
 	case len(gid) >= 200:
 		return sqlstate.New("22023", `transaction identifier "`+gid+`" is too long`)
 	case t.AccessedTemporary:
 		return sqlstate.New("0A000", "cannot PREPARE a transaction that has operated on temporary objects")
 	case t.ExportedSnapshots:
 		return sqlstate.New("0A000", "cannot PREPARE a transaction that has exported snapshots")
-	case foreign:
+	case foreign == GenericForeignParticipation:
 		return sqlstate.New("0A000", "cannot PREPARE a transaction that has operated on foreign tables")
 	case len(t.NotificationActions) != 0 || len(t.NotificationEvents) != 0:
 		return sqlstate.New("0A000", "cannot PREPARE a transaction that has executed LISTEN, UNLISTEN, or NOTIFY")

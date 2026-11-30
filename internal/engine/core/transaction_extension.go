@@ -56,6 +56,11 @@ func ownerHasForeign(t *session.TransactionOwner) bool {
 	return foreign.HasParticipants()
 }
 
+func ownerForeignParticipation(t *session.TransactionOwner) session.ForeignParticipation {
+	foreign := ownerExtensionOrZero(t).foreign
+	return foreign.PrepareParticipation()
+}
+
 // detachCursors queues cursors for cleanup outside the owner lock.
 func (x *ownerExtension) detachCursors(cursors []*sqlCursor) {
 	x.cursorCleanup = append(x.cursorCleanup, cursors...)

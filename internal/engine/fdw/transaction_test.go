@@ -94,6 +94,7 @@ func TestFDWBeginParticipant(t *testing.T) {
 		fail     string
 		beginErr error
 		marks    []session.SavepointMark
+		policy   SettlementPolicy
 		err      error  // wrapped callback error, when set
 		code     string // SQLSTATE, when set
 		message  string // error text, when set
@@ -101,6 +102,9 @@ func TestFDWBeginParticipant(t *testing.T) {
 	}{
 		{name: "Replay", caps: full, tx: savepoints, marks: marks,
 			log: []string{"capabilities", "begin", "save:stuntgres_sql_3", "save:stuntgres_sql_5"}},
+		{name: "ReplayStock", caps: full, tx: savepoints, marks: marks,
+			policy: SettlementPolicy{StockPostgres: true, ParallelCommit: true, ParallelAbort: true},
+			log:    []string{"capabilities", "begin", "save:stuntgres_sql_3", "save:stuntgres_sql_5"}},
 		{name: "NoMarks", caps: noSavepoints, tx: plain, log: []string{"capabilities", "begin"}},
 		{name: "CapabilitiesError", caps: full, capErr: capFailure, err: capFailure, log: []string{"capabilities"}},
 		{name: "NoStatementRollback", caps: catalog.ForeignTransactionCapabilities{TransactionRollback: true, Savepoints: true},
@@ -120,6 +124,10 @@ func TestFDWBeginParticipant(t *testing.T) {
 		{name: "ReplayFailure", caps: full, tx: savepoints, fail: "save:stuntgres_sql_5", marks: marks,
 			message: "save:stuntgres_sql_5 failed",
 			log:     []string{"capabilities", "begin", "save:stuntgres_sql_3", "save:stuntgres_sql_5", "rollback"}},
+		{name: "ReplayStockFailure", caps: full, tx: savepoints, fail: "save:stuntgres_sql_5", marks: marks,
+			policy:  SettlementPolicy{StockPostgres: true},
+			message: "save:stuntgres_sql_5 failed",
+			log:     []string{"capabilities", "begin", "save:stuntgres_sql_3", "save:stuntgres_sql_5"}},
 	}
 	key := ParticipantKey{Handler: 1, Server: 2, Mapping: 3, Role: 4}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -131,7 +139,7 @@ func TestFDWBeginParticipant(t *testing.T) {
 			if c.tx != nil {
 				provider.tx = c.tx(&log, c.fail)
 			}
-			p, err := BeginParticipant(ctx, provider, key, catalog.ForeignRequest{ServerOID: 2}, c.marks)
+			p, err := BeginParticipant(ctx, provider, key, catalog.ForeignRequest{ServerOID: 2}, c.marks, c.policy)
 			if !reflect.DeepEqual(log, c.log) {
 				t.Fatalf("calls = %q, want %q", log, c.log)
 			}
@@ -139,7 +147,7 @@ func TestFDWBeginParticipant(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want := &Participant{Key: key, Tx: provider.tx, Capabilities: c.caps}
+				want := &Participant{Key: key, Tx: provider.tx, Capabilities: c.caps, policy: c.policy}
 				if !reflect.DeepEqual(p, want) {
 					t.Fatalf("participant = %+v, want %+v", p, want)
 				}

@@ -3309,6 +3309,27 @@ Savepoint rollback releases the genuine source suffix according to the provider'
 transaction implementation; earlier successful effects/locks remain owned until
 their enclosing transaction ends.
 
+Stock `postgres_fdw` settles transactions and subtransactions in parallel
+across independent connections whose servers opt in. The server options
+`parallel_commit` and `parallel_abort` are independent and default to false.
+Commit and savepoint release use the commit option; rollback, including
+discarding a rolled-back subtransaction's mark, uses the abort option.
+Commands on any one connection remain serial. The owner waits for every
+started command before returning or starting fallback cleanup. Registered GO
+wrappers keep serial callbacks and do not inherit these options.
+
+Stock settlement requires the matching command tag from the remote
+PostgreSQL result. A missing or unexpected tag does not confirm the command,
+and an unconfirmed transition makes the connection ineligible for reuse.
+Even confirmed transaction completion retains the connection only if its
+server permits `keep_connections` and the connection was not invalidated.
+If an enlisted stock connection is discarded before transaction settlement,
+`ROLLBACK TO` can still restore local state, but the affected mapping cannot be
+used again in that transaction and COMMIT cannot publish local changes. Both
+report `08000` (`connection to server "NAME" cannot be used due to abort cleanup
+failure`). The operation that lost the connection still reports its original
+error. Only a new transaction can open a replacement for that mapping.
+
 Blocked operations use the current call's context. Scan termination and
 transaction rollback use cancellation-detached cleanup so cancellation cannot
 abandon locks. Refetch, recheck, conversion, projection or terminal callback
@@ -3318,13 +3339,14 @@ preserve their diagnostic fields, while ordinary Go context/I/O errors remain
 ordinary errors. No automatic retry or conversion of errors to missing rows is
 performed.
 
-`PREPARE TRANSACTION` after foreign participation fails with `0A000`,
-`cannot PREPARE a transaction that has operated on foreign tables`; no remote
-prepare or prepared GID is published. Roll back the failed owner to release
-remaining resources. This is not distributed commit: remote-first commits can
-leave an earlier provider committed if a later provider or local publication
-fails, and a failed commit can have unknown outcome. No compensating undo after
-a successful remote commit is promised.
+`PREPARE TRANSACTION` after stock participation fails with `0A000`,
+`cannot PREPARE a transaction that has operated on postgres_fdw foreign tables`.
+For other foreign participants the message is
+`cannot PREPARE a transaction that has operated on foreign tables`.
+No remote prepare or prepared GID is published. This is not distributed
+commit: a confirmed remote commit cannot be undone if another provider or
+local publication fails. A failed remote commit can have unknown outcome and
+is never retried or compensated.
 
 Logical Dump/Restore persists foreign declarations/options and stored SQL locking
 clauses, never live identities, tuple buffers, scans, transactions or locks.

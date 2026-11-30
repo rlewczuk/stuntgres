@@ -19,6 +19,7 @@ func TestReferencePostgresFDWControls(t *testing.T) {
 	postgresFDWEach(t, p, func(t *testing.T, b fixture.Backend, c *sql.Conn, prepared bool, run func(fixture.Step)) {
 		postgresFDWInstall(run)
 		for _, s := range []fixture.Step{
+			fixture.Exec("ALTER SERVER pf_server OPTIONS (ADD parallel_commit 'true', ADD parallel_abort 'false')", 0),
 			fixture.Exec("CREATE USER MAPPING FOR CURRENT_USER SERVER pf_server OPTIONS(user 'remote',password 'not-a-real-connection')", 0),
 			fixture.Exec("CREATE FOREIGN TABLE pf_table(id integer OPTIONS(column_name 'Remote ID'),label text OPTIONS(column_name 'remote_label')) SERVER pf_server OPTIONS(schema_name 'quoted source',table_name 'quoted table',fetch_size '2')", 0),
 			fixture.Exec("CREATE TABLE pf_local(v integer)", 0),
@@ -35,12 +36,14 @@ func TestReferencePostgresFDWControls(t *testing.T) {
 			run(s)
 		}
 		run(fixture.Exec("GRANT SELECT ON pf_table TO PUBLIC", 0))
+		serverOptions := fixture.Select("SELECT o.option_name,o.option_value FROM pg_foreign_server s CROSS JOIN LATERAL pg_options_to_table(s.srvoptions) o WHERE s.srvname='pf_server' ORDER BY o.option_name", []string{"option_name", "option_value"}, []string{"TEXT", "TEXT"}, [][]any{{"parallel_abort", "false"}, {"parallel_commit", "true"}})
 		check := func(executor fixture.Executor, recorder *fixture.Recorder) {
 			for _, s := range []fixture.Step{
 				fixture.Select("SELECT v FROM pf_local", []string{"v"}, []string{"INT4"}, [][]any{{int64(73)}}),
 				fixture.Select("SELECT w.fdwhandler='pf_helpers.actual_handler()'::regprocedure AS handler,w.fdwvalidator='pf_moved.actual_validator(text[],oid)'::regprocedure AS validator,w.fdwowner=e.extowner AS owner FROM pg_foreign_data_wrapper w JOIN pg_extension e ON e.extname='postgres_fdw' WHERE w.fdwname='pf_alias'", []string{"handler", "validator", "owner"}, []string{"BOOL", "BOOL", "BOOL"}, [][]any{{true, true, true}}),
 				fixture.Select("SELECT attname,attfdwoptions FROM pg_attribute WHERE attrelid='pf_table'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum", []string{"attname", "attfdwoptions"}, []string{"NAME", "_TEXT"}, [][]any{{"mapped_id", `{"column_name=Remote ID"}`}, {"label", "{column_name=remote_label}"}}),
 				fixture.Select("SELECT ftoptions FROM pg_foreign_table WHERE ftrelid='pf_table'::regclass", []string{"ftoptions"}, []string{"_TEXT"}, [][]any{{relationOptionsArray([]string{"schema_name=quoted source", "table_name=quoted table", "fetch_size=2"})}}),
+				serverOptions,
 				fixture.Select("SELECT umoptions FROM pg_user_mapping WHERE umserver=(SELECT oid FROM pg_foreign_server WHERE srvname='pf_server')", []string{"umoptions"}, []string{"_TEXT"}, [][]any{{relationOptionsArray([]string{"user=remote", "password=not-a-real-connection"})}}),
 				fixture.Select("SELECT c.relowner=s.srvowner AS same_owner,EXISTS(SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee=0 AND a.privilege_type='SELECT' AND NOT a.is_grantable) AS public_select FROM pg_class c JOIN pg_foreign_server s ON s.srvname='pf_server' WHERE c.oid='pf_table'::regclass", []string{"same_owner", "public_select"}, []string{"BOOL", "BOOL"}, [][]any{{true, true}}),
 				fileFDWVoid("SELECT pf_moved.actual_validator(ARRAY['fetch_size=1'],1417::oid) AS validated"),
@@ -79,6 +82,9 @@ func TestReferencePostgresFDWControls(t *testing.T) {
 		if err := stuntgres.Reset(p.Ctx, p.Native); err != nil {
 			t.Fatal(err)
 		}
+		emptyOptions := serverOptions
+		emptyOptions.Rows = nil
+		run(emptyOptions)
 		if err := stuntgres.Restore(p.Ctx, p.Native, strings.NewReader(dump.String())); err != nil {
 			t.Fatal(err)
 		}

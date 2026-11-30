@@ -79,7 +79,7 @@ func (s *StatementScope) executeTwoPhase(control *parser.TransactionControl, ste
 		return err
 	}
 	t.Mu.Lock()
-	err := t.PrepareRefusal(control.GID, PayloadOf(t.Session).Cursors.hasCurrentHold(ref), ownerHasForeign(t))
+	err := t.PrepareRefusal(control.GID, PayloadOf(t.Session).Cursors.hasCurrentHold(ref), ownerForeignParticipation(t))
 	var entry *session.TwoPhaseTransaction
 	if err == nil {
 		auth, authErr := OperationAuthorization(s.Op)

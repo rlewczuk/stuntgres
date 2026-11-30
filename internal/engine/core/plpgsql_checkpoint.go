@@ -8,6 +8,7 @@ import (
 
 	"stuntgres/internal/engine/access"
 	"stuntgres/internal/engine/dml"
+	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/proc"
@@ -141,7 +142,7 @@ func (s *StatementScope) BeginPLException() (*plExceptionCheckpoint, error) {
 	mark.StatementCatalog = s.Catalog
 	t.Mu.Unlock()
 	s.ReleaseReplacementRead()
-	if err := foreignSavepoint(t, s.Op.Context(), 0, mark.Serial); err != nil {
+	if err := foreignSavepoint(t, s.Op.Context(), fdw.CreateMark, mark.Serial); err != nil {
 		return nil, &proc.PLExceptionCleanupError{Primary: err, Cleanup: errors.New("exception mark acquisition failed")}
 	}
 	c := &plExceptionCheckpoint{
@@ -200,6 +201,7 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 	c.disposed = true
 	s.ReleaseReplacementRead()
 	var cleanup error
+	release := fdw.ReleaseMark
 	if rollback {
 		// Modification resources belong to the failed suffix. Participant
 		// statements stay enrolled: rollback/release their unnamed provider mark,
@@ -211,10 +213,17 @@ func (s *StatementScope) EndPLException(c *plExceptionCheckpoint, rollback bool,
 			clear(slot.modifications[c.foreignModifications:])
 			slot.modifications = slot.modifications[:c.foreignModifications]
 		}
-		cleanup = errors.Join(cleanup, foreignSavepoint(t, context.WithoutCancel(s.Op.Context()), 1, mark.Serial))
+		cleanup = errors.Join(cleanup, foreignSavepoint(t, s.Op.Context(), fdw.RollbackToMark, mark.Serial))
+		release = fdw.ReleaseAbortedMark
 	}
 	if cleanup == nil {
-		cleanup = foreignSavepoint(t, context.WithoutCancel(s.Op.Context()), 2, mark.Serial)
+		ctx := s.Op.Context()
+		if !rollback {
+			// Like other exception teardown, releasing a successful PL
+			// mark must finish even if the caller has been canceled.
+			ctx = context.WithoutCancel(ctx)
+		}
+		cleanup = foreignSavepoint(t, ctx, release, mark.Serial)
 	}
 	t.Mu.Lock()
 	t.Stats.Take(&s.Stage.Stats)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/session"
@@ -150,16 +151,16 @@ func (s *StatementScope) executeSavepoint(control *parser.SavepointControl, coun
 	if control.Kind != parser.CreateSavepoint && position < 0 {
 		return Result{}, sqlstate.New("3B001", fmt.Sprintf("savepoint \"%s\" does not exist", control.Name.Text))
 	}
-	kind := 0
-	if control.Kind == parser.RollbackSavepoint {
-		kind = 1
-	}
-	if control.Kind == parser.ReleaseSavepoint {
-		kind = 2
+	action := fdw.CreateMark
+	switch control.Kind {
+	case parser.RollbackSavepoint:
+		action = fdw.RollbackToMark
+	case parser.ReleaseSavepoint:
+		action = fdw.ReleaseMark
 	}
 	s.ReleaseReplacementRead()
 	t.Mu.Unlock()
-	hookErr := foreignSavepoint(t, s.Op.Context(), kind, mark.Serial)
+	hookErr := foreignSavepoint(t, s.Op.Context(), action, mark.Serial)
 	t.Mu.Lock()
 	if hookErr != nil {
 		return Result{}, hookErr

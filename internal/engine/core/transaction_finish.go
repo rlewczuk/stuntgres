@@ -8,6 +8,7 @@ import (
 	"stuntgres/internal/engine/analyze"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/fdw"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
@@ -353,10 +354,10 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 		if t.State == session.TxActive {
 			mark := t.Savepoints[len(t.Savepoints)-1]
 			t.Mu.Unlock()
-			remoteErr := foreignSavepoint(t, context.WithoutCancel(op.Context()), 1, mark.Serial)
+			remoteErr := foreignSavepoint(t, op.Context(), fdw.RollbackToMark, mark.Serial)
 			t.Mu.Lock()
 			if remoteErr != nil {
-				ownerExtensionOf(t).retireForeign()
+				ownerExtensionOf(t).foreign.RetireAborted()
 			}
 			restoreSavepoint(t, mark, t.Session.Settings.PrepareSavepointRestore(mark.Settings))
 			e.Locks.Restore(t.Ticket, mark.Locks)
@@ -364,7 +365,7 @@ func (e *Engine) failExplicitTransactionOwnerHeld(op *session.Operation, t *sess
 		t.State = session.TxAborted
 		return nil
 	}
-	ownerExtensionOf(t).retireForeign()
+	ownerExtensionOf(t).foreign.RetireAborted()
 	ownerExtensionOf(t).largeObjects = largeObjectDescriptors{}
 	ownerExtensionOf(t).largeObjectBase = nil
 	PayloadOf(t.Session).statsReader.Clear()
