@@ -22,6 +22,8 @@ func probeTypeInquiry(b callTypeContext, raw parser.FunctionExpr, operands []Arg
 	case "format_type":
 		arity = 2
 		formals = [2]sqltype.ID{sqltype.Oid, sqltype.Int4}
+	case "oidvectortypes":
+		formals[0] = sqltype.OidVector
 	default:
 		return false
 	}

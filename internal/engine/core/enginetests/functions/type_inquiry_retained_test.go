@@ -16,7 +16,7 @@ func TestTypeDescribeRetainedSnapshotDemand(t *testing.T) {
 	e := engine.New()
 	op, done := enginetest.RoleOperation(t, e, "postgres")
 	defer done()
-	enginetest.RoleExecute(t, e, op, "CREATE TABLE retained_inquiry(a text DEFAULT format_type(23,NULL),b regtype DEFAULT pg_basetype(23::regtype),c regtype DEFAULT pg_typeof(NULL::integer),d regtype DEFAULT pg_typeof(format_type(23,NULL)))")
+	enginetest.RoleExecute(t, e, op, "CREATE TABLE retained_inquiry(a text DEFAULT format_type(23,NULL),b regtype DEFAULT pg_basetype(23::regtype),c regtype DEFAULT pg_typeof(NULL::integer),d regtype DEFAULT pg_typeof(format_type(23,NULL)),e text DEFAULT oidvectortypes('23 25'))")
 	view := e.CatalogRead()
 	relation := view.MustRelation(enginetest.CatalogRef(t, e, view, "retained_inquiry").Address)
 	for _, tc := range []struct {
@@ -27,6 +27,7 @@ func TestTypeDescribeRetainedSnapshotDemand(t *testing.T) {
 		{2, true},
 		{3, false},
 		{4, true},
+		{5, true},
 	} {
 		original := relation.ColumnMeta.Defaults[tc.attribute].Expression
 		for _, route := range []string{"default", "generation", "check"} {

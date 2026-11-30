@@ -36,6 +36,10 @@ func TestTypeDescribeCallShape(t *testing.T) {
 		{"format_type", []sqltype.ID{sqltype.Oid, sqltype.Int4}, []sqltype.Usage{usage(sqltype.Int4), {}}, true},
 		{"format_type", []sqltype.ID{sqltype.Oid, sqltype.Int4}, []sqltype.Usage{usage(sqltype.Bool), {}}, false},
 		{"format_type", []sqltype.ID{sqltype.Oid, sqltype.Text}, []sqltype.Usage{{}, {}}, false},
+		{"oidvectortypes", []sqltype.ID{sqltype.OidVector}, []sqltype.Usage{{}}, true},
+		{"oidvectortypes", []sqltype.ID{sqltype.OidVector}, []sqltype.Usage{usage(sqltype.OidVector)}, true},
+		{"oidvectortypes", []sqltype.ID{sqltype.Text}, []sqltype.Usage{{}}, false},
+		{"oidvectortypes", []sqltype.ID{sqltype.OidVector}, []sqltype.Usage{usage(sqltype.Bool)}, false},
 		{"pg_basetype", []sqltype.ID{sqltype.Regtype}, []sqltype.Usage{{}}, true},
 		{"pg_basetype", []sqltype.ID{sqltype.Regtype}, []sqltype.Usage{usage(sqltype.Regtype)}, true},
 		{"pg_basetype", []sqltype.ID{sqltype.Regtype}, []sqltype.Usage{usage(sqltype.Bool)}, false},
@@ -45,16 +49,19 @@ func TestTypeDescribeCallShape(t *testing.T) {
 			if !ok || definition.ProbeCall == nil { t.Fatal("missing family probe",tc.name) }
 			declared := make([]sqltype.Usage,len(tc.formals))
 			for i,id := range tc.formals { declared[i] = usage(id) }
-			targets := append([]sqltype.Usage(nil),declared...)
+			targets := make([]sqltype.Usage, len(declared))
 			operands := make([]functions.Argument,len(tc.inputs))
 			for i,u := range tc.inputs { operands[i].Usage = u }
 			original := append([]functions.Argument(nil),operands...)
 			dependencies := len(b.Dependencies)
 			parameters := len(b.Params.Parameters)
+			visibility := b.Consumer.VisibilitySnapshot
 			raw := parser.FunctionExpr{Name:parser.ObjectName{Parts:[]parser.Identifier{{Text:tc.name}}}}
 			got := definition.ProbeCall(b,raw,operands,declared,targets)
 			if got != tc.want { t.Fatal("applicability",got,tc.want) }
-			if !reflect.DeepEqual(operands,original) && len(operands) != 0 || len(b.Dependencies) != dependencies || len(b.Params.Parameters) != parameters { t.Fatal("probe changed analysis state") }
+			if !reflect.DeepEqual(operands, original) && len(operands) != 0 || len(b.Dependencies) != dependencies || len(b.Params.Parameters) != parameters || b.Consumer.VisibilitySnapshot != visibility {
+				t.Fatal("probe changed analysis state")
+			}
 			if got {
 				want := declared
 				if tc.name == "pg_typeof" { want = tc.inputs }

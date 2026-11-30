@@ -101,7 +101,7 @@ func SQLCallableShape(view catalog.Read, reader catalog.DefinitionReader, d *cat
 		fixedInquiry := false
 		if variadic == 0 && d.Builtin != nil && d.Builtin.Providers&functions.CatalogRoutineProvider != 0 {
 			switch d.Builtin.Identity.ID {
-			case 1081, 1619, 6315:
+			case 1081, 1349, 1619, 6315:
 				fixedInquiry = true
 			}
 		}

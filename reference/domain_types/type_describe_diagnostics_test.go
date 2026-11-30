@@ -96,14 +96,15 @@ func TestReferenceTypeDescribeDiagnostics(t *testing.T) {
 			run(fixture.Exec("CREATE CAST (xid AS real) WITHOUT FUNCTION", 0))
 			run(fixture.Select("SELECT castmethod::text AS method,castcontext::text AS context FROM pg_cast WHERE castsource='xid'::regtype AND casttarget='real'::regtype", []string{"method", "context"}, []string{"TEXT", "TEXT"}, [][]any{{"b", "e"}}))
 			for _, tc := range []struct {
-				expression, typ string
-				resultOID       int64
+				expression, typ, value string
+				resultOID              int64
 			}{
-				{"pg_catalog.pg_typeof(VARIADIC 1)", "REGTYPE", 2206},
-				{"pg_catalog.pg_basetype(VARIADIC 23::oid)", "REGTYPE", 2206},
-				{"pg_catalog.format_type(23,VARIADIC NULL::integer)", "TEXT", 25},
+				{"pg_catalog.pg_typeof(VARIADIC 1)", "REGTYPE", "integer", 2206},
+				{"pg_catalog.pg_basetype(VARIADIC 23::oid)", "REGTYPE", "integer", 2206},
+				{"pg_catalog.format_type(23,VARIADIC NULL::integer)", "TEXT", "integer", 25},
+				{"pg_catalog.oidvectortypes(VARIADIC '23 25'::oidvector)", "TEXT", "integer, text", 25},
 			} {
-				typeDescribeBoth(run, fixture.Select("SELECT "+tc.expression+" AS v,pg_typeof("+tc.expression+")::oid::bigint AS result_type", []string{"v", "result_type"}, []string{tc.typ, "INT8"}, [][]any{{"integer", tc.resultOID}}))
+				typeDescribeBoth(run, fixture.Select("SELECT "+tc.expression+" AS v,pg_typeof("+tc.expression+")::oid::bigint AS result_type", []string{"v", "result_type"}, []string{tc.typ, "INT8"}, [][]any{{tc.value, tc.resultOID}}))
 				if tc.typ == "REGTYPE" {
 					typeDescribeValue(run, "("+tc.expression+")::oid::bigint", "INT8", int64(23))
 				}

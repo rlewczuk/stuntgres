@@ -51,6 +51,8 @@ func bindTypeInquiry(b Binder, raw parser.FunctionExpr) (expr.Expr, error) {
 	case "format_type":
 		kind, result, arity = formatTypeInquiry, sqltype.Text, 2
 		formals = [2]sqltype.ID{sqltype.Oid, sqltype.Int4}
+	case "oidvectortypes":
+		kind, result, formals[0] = oidVectorTypesInquiry, sqltype.Text, sqltype.OidVector
 	case "pg_basetype":
 		kind, formals[0] = baseTypeInquiry, sqltype.Regtype
 	}

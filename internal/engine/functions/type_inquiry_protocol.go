@@ -149,6 +149,8 @@ func (n TypeInquiry) name() string {
 	switch n.Kind {
 	case formatTypeInquiry:
 		return "format_type"
+	case oidVectorTypesInquiry:
+		return "oidvectortypes"
 	case baseTypeInquiry:
 		return "pg_basetype"
 	default:
@@ -162,6 +164,8 @@ func (n TypeInquiry) Validate() error {
 	routineID := uint32(1619)
 	if n.Kind == formatTypeInquiry {
 		routineID = 1081
+	} else if n.Kind == oidVectorTypesInquiry {
+		routineID = 1349
 	} else if n.Kind == baseTypeInquiry {
 		routineID = 6315
 	}
@@ -174,6 +178,8 @@ func (n TypeInquiry) Validate() error {
 	case formatTypeInquiry:
 		arity, result = 2, sqltype.Text
 		formals = [2]sqltype.ID{sqltype.Oid, sqltype.Int4}
+	case oidVectorTypesInquiry:
+		result, formals[0] = sqltype.Text, sqltype.OidVector
 	case baseTypeInquiry, typeofInquiry:
 	default:
 		return fmt.Errorf("stuntgres: invalid stored type inquiry kind")

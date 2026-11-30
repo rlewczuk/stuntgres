@@ -52,6 +52,7 @@ func TestTypeDescribeProtocol(t *testing.T) {
 		{"pg_typeof('x'::anyelement)", 1619, sqltype.Regtype, sqltype.Unknown, `pg_catalog.pg_typeof(CAST('x' AS pg_catalog."anyelement"))`},
 		{"pg_typeof(NULL::anycompatible)", 1619, sqltype.Regtype, sqltype.Unknown, `pg_catalog.pg_typeof(CAST(NULL AS pg_catalog."anycompatible"))`},
 		{"format_type(23,NULL)", 1081, sqltype.Text, 0, ""},
+		{"oidvectortypes('23 25')", 1349, sqltype.Text, 0, ""},
 		{"pg_basetype(NULL)", 6315, sqltype.Regtype, 0, ""},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
@@ -187,6 +188,59 @@ func TestTypeDescribeProtocol(t *testing.T) {
 		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx}}
 		if _, err := rebuilt.Eval(&evaluation); !errors.Is(err, cause) || !reflect.DeepEqual(order, []int{1}) {
 			t.Fatal("IO metadata erased demanded source", order, err)
+		}
+	})
+	t.Run("oidvector evaluation and replay", func(t *testing.T) {
+		n := bind(t, "oidvectortypes('23 25')")
+		view := e.CatalogRead()
+		vector, _ := view.LookupType(sqltype.OidVector)
+		text, _ := view.LookupType(sqltype.Text)
+		if len(n.Args) != 1 || n.Args[0].ResultUsage() != vector.Usage() || n.ResultUsage() != text.Usage() {
+			t.Fatal("oidvectortypes did not retain canonical operand and result generations")
+		}
+		parameter := bind(t, "oidvectortypes($1)")
+		if parameter.Args[0].ResultUsage() != vector.Usage() || !parameter.Properties().ParameterDependent {
+			t.Fatal("untyped parameter did not acquire oidvector formal usage")
+		}
+		catalog, comment, visibility := n.SnapshotDemand(func(expr.Expr) bool { return false })
+		rendered, err := n.Render()
+		if err != nil || rendered.Name != "oidvectortypes" || !rendered.Replay.AlwaysVisibilitySnapshot || catalog || comment || !visibility {
+			t.Fatal("lost catalog-backed call rendering or visibility demand", rendered, err)
+		}
+		replay, err := stored.DefaultSQL(ctx, view, n)
+		if err != nil || !strings.HasPrefix(replay, "pg_catalog.oidvectortypes(") || !strings.Contains(replay, "'23 25'") {
+			t.Fatal("lost call or operand in stored replay", replay, err)
+		}
+		null := bind(t, "oidvectortypes(NULL)")
+		if _, strict := any(null).(expr.StrictFolding); strict {
+			t.Fatal("strict metadata acquired child-eliminating planning")
+		}
+		evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: ctx}}
+		value, err := null.Eval(&evaluation)
+		if err != nil || !value.IsNull() || value.Type() != text {
+			t.Fatal("strict NULL without catalog runtime", value, err)
+		}
+		var order []int
+		cause := errors.New("demanded vector operand")
+		child := typeDescribeObserved{Info: expr.InfoOf(n.Args[0]), order: &order, index: 1, failure: cause}
+		foreign := *vector
+		wrong := child
+		wrong.Usage.Type = &foreign
+		if _, err := n.Rebuild(n.Info, []expr.Expr{wrong}); err == nil {
+			t.Fatal("foreign oidvector generation accepted")
+		}
+		rebuilt, err := n.Rebuild(n.Info, []expr.Expr{child})
+		if err != nil {
+			t.Fatal(err)
+		}
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		canceledEval := exec.Context{EvalStatement: exec.EvalStatement{Context: canceled}}
+		if _, err := rebuilt.Eval(&canceledEval); !errors.Is(err, context.Canceled) || len(order) != 0 {
+			t.Fatal("cancellation did not precede child evaluation", order, err)
+		}
+		if _, err := rebuilt.Eval(&evaluation); !errors.Is(err, cause) || !reflect.DeepEqual(order, []int{1}) {
+			t.Fatal("lost or repeated demanded child error", order, err)
 		}
 	})
 	t.Run("binding retains child dependence", func(t *testing.T) {

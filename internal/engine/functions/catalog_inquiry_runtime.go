@@ -10,6 +10,7 @@ import (
 // operations. Children are evaluated by their immutable owners before this seam.
 type CatalogInquiryRuntime interface {
 	FormatType(uint32, int32, bool, *sqltype.Descriptor) (sqltype.Value, error)
+	OIDVectorTypes(sqltype.Value, bool, *sqltype.Descriptor) (sqltype.Value, error)
 	BaseType(uint32, *sqltype.Descriptor) (sqltype.Value, error)
 	CatalogUserName(uint32, *sqltype.Descriptor) (sqltype.Value, error)
 	TablespaceLocation(uint32, *sqltype.Descriptor) (sqltype.Value, error)

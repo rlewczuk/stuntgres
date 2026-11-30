@@ -15,11 +15,11 @@ const (
 	formatTypeInquiry typeInquiryKind = iota
 	baseTypeInquiry
 	typeofInquiry
+	oidVectorTypesInquiry
 )
 
-// TypeInquiry retains logical argument identity independently of the concrete
-// transport of an untyped literal. Neither identity nor output needs a datum
-// lookup, but every demanded operand still executes.
+// TypeInquiry retains the selected declaration and its demanded operands.
+// For pg_typeof, it also retains logical identity apart from literal transport.
 type TypeInquiry struct {
 	expr.Info
 	Kind           typeInquiryKind
@@ -63,6 +63,12 @@ func (n TypeInquiry) Eval(ctx expr.Context) (sqltype.Value, error) {
 		return sqltype.Null(n.Usage.Type), nil
 	}
 	runtime, _ := catalogInquiryRuntime(ctx)
+	if n.Kind == oidVectorTypesInquiry {
+		if runtime == nil {
+			return sqltype.Value{}, errors.New("stuntgres: missing type inquiry snapshot")
+		}
+		return runtime.OIDVectorTypes(values[0], ctx.FunctionOutput().QuoteAllIdentifiers, n.Usage.Type)
+	}
 	if n.Kind == baseTypeInquiry {
 		id, err := values[0].TypeOID()
 		if err != nil {
