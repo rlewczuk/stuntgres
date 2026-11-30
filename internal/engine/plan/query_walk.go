@@ -334,7 +334,7 @@ func (w *queryRewriteWalker) windowNode(
 			calls[i].Arguments = arguments
 			w.changed = true
 		}
-		for j, expression := range [3]expr.Expr{call.Argument, call.Ordinal, call.DefaultValue} {
+		for j, expression := range [4]expr.Expr{call.Argument, call.Ordinal, call.DefaultValue, call.Filter} {
 			if expression == nil || w.err != nil {
 				continue
 			}
@@ -344,12 +344,15 @@ func (w *queryRewriteWalker) windowNode(
 				if calls == nil {
 					calls = append([]WindowCall(nil), n.Calls...)
 				}
-				if j == 0 {
+				switch j {
+				case 0:
 					calls[i].Argument = next
-				} else if j == 1 {
+				case 1:
 					calls[i].Ordinal = next
-				} else {
+				case 2:
 					calls[i].DefaultValue = next
+				case 3:
+					calls[i].Filter = next
 				}
 				w.changed = true
 			}
@@ -667,6 +670,7 @@ func QueryExpressions(node Node, visit func(expr.Expr)) {
 			visit(call.Argument)
 			visit(call.Ordinal)
 			visit(call.DefaultValue)
+			visit(call.Filter)
 		}
 		for i, spec := range n.Specs {
 			if !n.SpecActive(i) {

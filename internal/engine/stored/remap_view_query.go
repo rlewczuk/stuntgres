@@ -463,6 +463,7 @@ func (w *queryRemapWalker) windowNode(n *plan.WindowNode, schema plan.QuerySchem
 		copy.Calls[i].Arguments = w.expressions(call.Arguments)
 		copy.Calls[i].Ordinal = w.expression(call.Ordinal)
 		copy.Calls[i].DefaultValue = w.expression(call.DefaultValue)
+		copy.Calls[i].Filter = w.expression(call.Filter)
 		if call.Provider != nil && w.err == nil {
 			provider, ok := call.Provider.(functions.RemappableProvider)
 			if !ok {
@@ -484,6 +485,7 @@ func (w *queryRemapWalker) windowNode(n *plan.WindowNode, schema plan.QuerySchem
 				selected.Aggregate.Aggregate.Definition,
 				copy.Specs[copy.SpecIndices[i]].Frame,
 				copy.Calls[i].Arguments,
+				copy.Calls[i].Filter,
 			) ||
 				len(selected.Inputs) != len(copy.Calls[i].Arguments)+1 ||
 				!routine.SameRoutineDeclaration(selected.Aggregate, copy.Calls[i].Procedure) ||

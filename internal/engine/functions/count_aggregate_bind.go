@@ -43,7 +43,7 @@ func resolveCountSignature(b Binder, raw parser.AggregateExpr, name parser.Objec
 // BindCount binds count(*) and count(any). The engine also binds every
 // aggregate name it does not otherwise claim here, for the 42883 diagnostic.
 func BindCount(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (expr.Expr, error) {
-	binding, filter, err := resolveCountBinding(b, raw, name)
+	binding, err := resolveCountBinding(b, raw, name)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func BindCount(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectNa
 	if err != nil {
 		return nil, err
 	}
-	return b.FinishAggregate(raw, call, filter, info)
+	return b.FinishAggregate(raw, call, binding.Filter, info)
 }
 
 func buildCountCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowAggregateBinding) (AggregateCall, expr.Info, error) {
@@ -74,7 +74,7 @@ func buildCountCall(b AggregateBinder, raw parser.AggregateExpr, binding WindowA
 	return call, b.Info(binding.Usage, raw.Pos, expr.Properties{}), nil
 }
 
-func resolveCountBinding(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, expr.Expr, error) {
+func resolveCountBinding(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	var small [2]expr.Expr
 	var args []expr.Expr
 	if len(raw.Args) <= len(small) {
@@ -85,25 +85,24 @@ func resolveCountBinding(b AggregateBinder, raw parser.AggregateExpr, name parse
 	for i, child := range raw.Args {
 		arg, err := b.AnalyzeArgument(child, AnalysisRequest{Intent: BareProjectionArgument})
 		if err != nil {
-			return WindowAggregateBinding{}, nil, err
+			return WindowAggregateBinding{}, err
 		}
 		args[i] = arg.Expression
 	}
 	filter, err := b.AnalyzeAggregateFilter(raw)
 	if err != nil {
-		return WindowAggregateBinding{}, nil, err
+		return WindowAggregateBinding{}, err
 	}
 	if err := resolveCountSignature(b, raw, name, args); err != nil {
-		return WindowAggregateBinding{}, nil, err
+		return WindowAggregateBinding{}, err
 	}
-	binding := WindowAggregateBinding{Usage: b.Type(sqltype.Int8).Usage(), build: buildCountCall}
+	binding := WindowAggregateBinding{Filter: filter, Usage: b.Type(sqltype.Int8).Usage(), build: buildCountCall}
 	if len(args) == 1 {
 		binding.Arguments[0] = args[0]
 	}
-	return binding, filter, nil
+	return binding, nil
 }
 
 func windowCount(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	binding, _, err := resolveCountBinding(b, raw, name)
-	return binding, err
+	return resolveCountBinding(b, raw, name)
 }

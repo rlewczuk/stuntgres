@@ -106,7 +106,7 @@ func resolveStringAggregateSignature(
 }
 
 func windowStringAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -116,6 +116,7 @@ func windowStringAggregate(b AggregateBinder, raw parser.AggregateExpr, name par
 	}
 	return WindowAggregateBinding{
 		Arguments: [2]expr.Expr{value, separator},
+		Filter:    filter,
 		Usage:     value.ResultUsage().Type.Usage(),
 		build:     buildStringAggregateCall,
 	}, nil

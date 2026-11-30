@@ -52,6 +52,7 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 	call := plan.AggregateCall{
 		Arguments:    args[directCount:],
 		Direct:       args[:directCount],
+		Filter:       filter,
 		Operation:    functions.AggregateTransition,
 		IncludeNulls: true,
 		Procedure:    d,
@@ -196,7 +197,7 @@ func (b *Binder) bindOwnedAggregate(raw parser.AggregateExpr, d *catalog.Procedu
 	if raw.Window != nil {
 		return b.bindWindowCall(raw, name, &call, info)
 	}
-	return b.finishAggregate(raw, call, filter, info)
+	return b.finishAggregate(raw, call, call.Filter, info)
 }
 
 // Build a detached selected implementation from already checked ordinary

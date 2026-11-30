@@ -52,13 +52,12 @@ func domainTypeName(b AggregateBinder, operand Argument) (string, error) {
 
 // windowAggregateOperands is the shared analysis of an aggregate called with
 // OVER: comparison operands and, within the argument limit, their type names;
-// then FILTER, which window aggregates analyze but do not keep; then the
-// argument limit.
+// then the bound FILTER predicate; then the argument limit.
 func windowAggregateOperands(
 	b AggregateBinder,
 	raw parser.AggregateExpr,
 	typeName func(AggregateBinder, Argument) (string, error),
-) ([]Argument, []string, error) {
+) ([]Argument, []string, expr.Expr, error) {
 	var small [2]Argument
 	var names [2]string
 	var operands []Argument
@@ -72,30 +71,32 @@ func windowAggregateOperands(
 	for i, child := range raw.Args {
 		operand, err := comparisonOperand(b, child)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if operands != nil {
 			operands[i] = operand
 			types[i], err = typeName(b, operand)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 		}
 	}
-	if _, err := b.AnalyzeAggregateFilter(raw); err != nil {
-		return nil, nil, err
+	filter, err := b.AnalyzeAggregateFilter(raw)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	if len(raw.Args) > 100 {
-		return nil, nil, aggregateLimitError(raw.Pos)
+		return nil, nil, nil, aggregateLimitError(raw.Pos)
 	}
-	return operands, types, nil
+	return operands, types, filter, nil
 }
 
 // WindowAggregateBinding is a resolved normal aggregate before OVER's
 // contextual checks. The coerced operands and factory belong only to binding;
-// the resulting ordinary aggregate provider is what the window plan retains.
+// the window plan retains the resulting ordinary aggregate provider and FILTER.
 type WindowAggregateBinding struct {
 	Arguments [2]expr.Expr
+	Filter    expr.Expr
 	Usage     sqltype.Usage
 	Returning sqltype.Usage
 	build     func(AggregateBinder, parser.AggregateExpr, WindowAggregateBinding) (AggregateCall, expr.Info, error)
@@ -120,7 +121,7 @@ func ResolveWindowAggregate(b AggregateBinder, raw parser.AggregateExpr, name pa
 	if definition, ok := LookupAggregate(raw.Name); ok && definition.Window != nil {
 		return definition.Window(b, raw, name)
 	}
-	_, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	_, types, _, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}

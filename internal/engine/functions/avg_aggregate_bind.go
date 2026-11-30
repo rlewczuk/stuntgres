@@ -102,9 +102,14 @@ func resolveAvgSignature(b Binder, raw parser.AggregateExpr, name parser.ObjectN
 }
 
 func windowAvg(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return resolveAvgSignature(b, raw, name, firstOperand(operands), types)
+	binding, err := resolveAvgSignature(b, raw, name, firstOperand(operands), types)
+	if err != nil {
+		return WindowAggregateBinding{}, err
+	}
+	binding.Filter = filter
+	return binding, nil
 }

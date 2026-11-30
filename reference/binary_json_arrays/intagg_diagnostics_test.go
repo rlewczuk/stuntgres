@@ -144,20 +144,10 @@ func TestReferenceIntaggDiagnostics(t *testing.T) {
 		}
 		for _, filter := range []string{"", " FILTER(WHERE TRUE)"} {
 			q := "SELECT id,ia_addon.int_array_aggregate(v)" + filter + " OVER(ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS a FROM ia_input WHERE id<=3 ORDER BY id"
-			if b.PG || filter == "" {
-				fixture.ArrayAggBoth(run, intaggArray(b, q, []string{"id", "a"}, []string{"INT4", "_INT4"}, [][]any{{int64(1), "{2}"}, {int64(2), "{2,NULL}"}, {int64(3), "{2,NULL,2}"}}))
-				continue
-			}
-			w := fixture.Diagnostic{Code: "0A000", Message: "window aggregate FILTER is unsupported", Position: fixture.StringAggPosition(q, "FILTER", false)}
-			for _, prepared := range []bool{false, true} {
-				s := fixture.ImplicitError(q, w)
-				s.SelectRows, s.Prepared, s.ErrorStage = true, prepared, "execute"
-				if prepared {
-					s.ErrorStage = "prepare"
-				}
-				run(s)
-			}
+			fixture.ArrayAggBoth(run, intaggArray(b, q, []string{"id", "a"}, []string{"INT4", "_INT4"}, [][]any{{int64(1), "{2}"}, {int64(2), "{2,NULL}"}, {int64(3), "{2,NULL,2}"}}))
 		}
+		q := "SELECT id,ia_addon.int_array_aggregate(v) FILTER(WHERE id=2) OVER(ORDER BY id ROWS UNBOUNDED PRECEDING) AS a FROM ia_input WHERE id<=3 ORDER BY id"
+		fixture.ArrayAggBoth(run, intaggArray(b, q, []string{"id", "a"}, []string{"INT4", "_INT4"}, [][]any{{int64(1), nil}, {int64(2), "{NULL}"}, {int64(3), "{NULL}"}}))
 	})
 }
 

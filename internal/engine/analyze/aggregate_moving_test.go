@@ -11,24 +11,33 @@ import (
 )
 
 func TestAggregateMovingSelection(t *testing.T) {
+	stable := plan.ParameterExpr{Info: expr.Info{Property: expr.Properties{Volatility: expr.Stable}}}
+	volatile := plan.ParameterExpr{Info: expr.Info{Property: expr.Properties{Volatility: expr.Volatile}}}
+	subquery := plan.SubqueryExpr{}
 	for _, tc := range []struct {
 		name             string
 		inverse          ids.OID
 		ordinary, moving string
 		start            parser.FrameBoundKind
 		argument         expr.Expr
+		filter           expr.Expr
 		want             bool
 	}{
-		{"no_inverse", 0, "w", "r", parser.FrameCurrentRow, nil, false},
-		{"bounded", 1, "r", "r", parser.FrameOffsetPreceding, nil, true},
-		{"unbounded", 1, "r", "r", parser.FrameUnboundedPreceding, nil, false},
-		{"volatile", 1, "r", "r", parser.FrameOffsetPreceding, plan.ParameterExpr{Info: expr.Info{Property: expr.Properties{Volatility: expr.Volatile}}}, false},
-		{"subquery", 1, "r", "r", parser.FrameOffsetPreceding, plan.SubqueryExpr{}, false},
-		{"forced_unbounded", 1, "s", "r", parser.FrameUnboundedPreceding, nil, true},
-		{"forced_volatile", 1, "w", "r", parser.FrameUnboundedPreceding, plan.ParameterExpr{Info: expr.Info{Property: expr.Properties{Volatility: expr.Volatile}}}, true},
-		{"forced_subquery", 1, "s", "r", parser.FrameUnboundedPreceding, plan.SubqueryExpr{}, true},
-		{"unsafe_moving_selected", 1, "r", "w", parser.FrameOffsetPreceding, nil, true},
-		{"unsafe_moving_excluded", 1, "r", "s", parser.FrameUnboundedPreceding, nil, false},
+		{"no_inverse", 0, "w", "r", parser.FrameCurrentRow, nil, nil, false},
+		{"bounded", 1, "r", "r", parser.FrameOffsetPreceding, nil, nil, true},
+		{"unbounded", 1, "r", "r", parser.FrameUnboundedPreceding, nil, nil, false},
+		{"volatile", 1, "r", "r", parser.FrameOffsetPreceding, volatile, nil, false},
+		{"subquery", 1, "r", "r", parser.FrameOffsetPreceding, subquery, nil, false},
+		{"stable_filter", 1, "r", "r", parser.FrameOffsetPreceding, nil, stable, true},
+		{"volatile_filter", 1, "r", "r", parser.FrameOffsetPreceding, nil, volatile, false},
+		{"subquery_filter", 1, "r", "r", parser.FrameOffsetPreceding, nil, subquery, false},
+		{"forced_unbounded", 1, "s", "r", parser.FrameUnboundedPreceding, nil, nil, true},
+		{"forced_volatile", 1, "w", "r", parser.FrameUnboundedPreceding, volatile, nil, true},
+		{"forced_subquery", 1, "s", "r", parser.FrameUnboundedPreceding, subquery, nil, true},
+		{"forced_volatile_filter", 1, "w", "r", parser.FrameUnboundedPreceding, nil, volatile, true},
+		{"forced_subquery_filter", 1, "s", "r", parser.FrameUnboundedPreceding, nil, subquery, true},
+		{"unsafe_moving_selected", 1, "r", "w", parser.FrameOffsetPreceding, nil, nil, true},
+		{"unsafe_moving_excluded", 1, "r", "s", parser.FrameUnboundedPreceding, nil, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := catalog.AggregateDefinition{Functions: [8]ids.OID{0, 0, 0, 0, 0, 0, tc.inverse}, FinalModify: tc.ordinary, MovingFinalModify: tc.moving}
@@ -37,7 +46,7 @@ func TestAggregateMovingSelection(t *testing.T) {
 			if tc.argument != nil {
 				args = []expr.Expr{tc.argument}
 			}
-			if got := MovingAggregateSelected(d, frame, args); got != tc.want {
+			if got := MovingAggregateSelected(d, frame, args, tc.filter); got != tc.want {
 				t.Fatal("selected moving", got, "want", tc.want)
 			}
 		})

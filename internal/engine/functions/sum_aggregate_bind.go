@@ -117,7 +117,7 @@ func sumSignatureError(name parser.ObjectName, pos parser.Position, types []stri
 }
 
 func windowSum(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, catalogTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, catalogTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -133,5 +133,5 @@ func windowSum(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectNa
 	case sqltype.Int8, sqltype.Numeric:
 		usage = b.Type(sqltype.Numeric).Usage()
 	}
-	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: usage, build: buildSumCall}, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Filter: filter, Usage: usage, build: buildSumCall}, nil
 }

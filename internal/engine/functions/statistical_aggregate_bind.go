@@ -162,7 +162,7 @@ func resolveStatisticalSignature(
 }
 
 func windowStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -170,5 +170,5 @@ func windowStatisticalAggregate(b AggregateBinder, raw parser.AggregateExpr, nam
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return WindowAggregateBinding{Arguments: args, Usage: usage, build: buildStatisticalAggregateCall}, nil
+	return WindowAggregateBinding{Arguments: args, Filter: filter, Usage: usage, build: buildStatisticalAggregateCall}, nil
 }

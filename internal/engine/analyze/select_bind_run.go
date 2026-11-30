@@ -643,6 +643,9 @@ func (r *selectBindRun) query() *plan.Query {
 		if call.DefaultValue != nil {
 			analysis = append(analysis, call.DefaultValue)
 		}
+		if call.Filter != nil {
+			analysis = append(analysis, call.Filter)
+		}
 		analysis = append(analysis, call.Spec.Partition...)
 		for _, key := range call.Spec.Order {
 			analysis = append(analysis, key.Expression)

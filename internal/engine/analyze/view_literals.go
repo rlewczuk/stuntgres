@@ -463,6 +463,11 @@ func (w *viewLiteralWalker) aggregateExpr(ch viewLiteralChildren, r parser.Aggre
 				return err
 			}
 		}
+		if r.Filter != nil {
+			if err := ch.child(r.Filter, call.Filter); err != nil {
+				return err
+			}
+		}
 		spec := call.Spec
 		for i, key := range r.Window.Partition {
 			if err := ch.child(key, spec.Partition[i]); err != nil {

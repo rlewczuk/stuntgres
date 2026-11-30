@@ -110,7 +110,7 @@ func resolveExtremaSignature(b Binder, raw parser.AggregateExpr, name parser.Obj
 }
 
 func windowExtrema(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, domainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, domainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -118,5 +118,5 @@ func windowExtrema(b AggregateBinder, raw parser.AggregateExpr, name parser.Obje
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: unmodifiedInputUsage(arg), build: buildExtremaCall}, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Filter: filter, Usage: unmodifiedInputUsage(arg), build: buildExtremaCall}, nil
 }

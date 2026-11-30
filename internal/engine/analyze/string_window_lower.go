@@ -24,6 +24,9 @@ func (b *Binder) LowerStringWindowSpecs(root plan.Node, specs []plan.WindowSpec,
 		if call.DefaultValue != nil {
 			requests = append(requests, call.DefaultValue)
 		}
+		if call.Filter != nil {
+			requests = append(requests, call.Filter)
+		}
 	}
 	originalWidth := len(requests)
 	requests, templates := QuerySetPeerClosure(requests, companions)
@@ -57,6 +60,10 @@ func (b *Binder) LowerStringWindowSpecs(root plan.Node, specs []plan.WindowSpec,
 		}
 		if calls[i].DefaultValue != nil {
 			calls[i].DefaultValue = requests[offset]
+			offset++
+		}
+		if calls[i].Filter != nil {
+			calls[i].Filter = requests[offset]
 			offset++
 		}
 	}

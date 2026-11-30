@@ -383,6 +383,7 @@ func (c *QueryTargetComparison) SameQuery(b *Binder, a, d plan.Node) bool {
 				!same(call.Argument, other.Argument) ||
 				!same(call.Ordinal, other.Ordinal) ||
 				!same(call.DefaultValue, other.DefaultValue) ||
+				!same(call.Filter, other.Filter) ||
 				!same(call.Expression, other.Expression) ||
 				!c.window(b, call.Spec, other.Spec) {
 				return false

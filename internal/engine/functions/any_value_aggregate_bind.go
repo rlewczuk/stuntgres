@@ -80,7 +80,7 @@ func resolveAnyValueSignature(
 }
 
 func windowAnyValue(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -89,5 +89,5 @@ func windowAnyValue(b AggregateBinder, raw parser.AggregateExpr, name parser.Obj
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: unmodifiedInputUsage(arg), build: buildAnyValueCall}, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Filter: filter, Usage: unmodifiedInputUsage(arg), build: buildAnyValueCall}, nil
 }

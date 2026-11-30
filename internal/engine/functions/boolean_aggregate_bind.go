@@ -65,7 +65,7 @@ func resolveBooleanAggregateSignature(b Binder, raw parser.AggregateExpr, name p
 }
 
 func windowBooleanAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -73,5 +73,5 @@ func windowBooleanAggregate(b AggregateBinder, raw parser.AggregateExpr, name pa
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: arg.ResultUsage().Type.Usage(), build: buildBooleanAggregateCall}, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Filter: filter, Usage: arg.ResultUsage().Type.Usage(), build: buildBooleanAggregateCall}, nil
 }

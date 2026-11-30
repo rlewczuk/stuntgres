@@ -264,6 +264,7 @@ func (c *rangeCapture) node(s *rangeScope, env *rangeEnvironment, node plan.Node
 			visit(call.Argument)
 			visit(call.Ordinal)
 			visit(call.DefaultValue)
+			visit(call.Filter)
 		}
 		for i, spec := range window.Specs {
 			if window.SpecActive(i) {

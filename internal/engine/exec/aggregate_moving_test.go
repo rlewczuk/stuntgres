@@ -221,3 +221,47 @@ func TestAggregateMovingWindowState(t *testing.T) {
 		t.Fatal("partition retained transition state")
 	}
 }
+
+func TestWindowAggregateFilterCancellation(t *testing.T) {
+	boolean := asyncUnitType(t, sqltype.Bool)
+	for _, tc := range []struct {
+		name  string
+		value sqltype.Value
+	}{
+		{"true", sqltype.Boolean(boolean, true)},
+		{"false", sqltype.Boolean(boolean, false)},
+		{"null", sqltype.Null(boolean)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			p := movingUnitProvider(t, false, true)
+			filterCalls := 0
+			filter := transitionUnitExpr{Info: expr.Info{Usage: boolean.Usage()}, run: func(expr.Context) (sqltype.Value, error) {
+				filterCalls++
+				cancel()
+				return tc.value, nil
+			}}
+			argument := transitionUnitExpr{Info: expr.Info{Usage: p.StateUsage}, run: func(expr.Context) (sqltype.Value, error) {
+				t.Fatal("argument evaluated after filter canceled the context")
+				return sqltype.Value{}, nil
+			}}
+			calls := []plan.WindowCall{{
+				Operation: plan.WindowAggregate, Provider: p, Filter: filter, Arguments: []expr.Expr{argument},
+				Expression: &plan.WindowExpr{Info: expr.Info{Usage: p.Result}},
+			}}
+			aggregates := WindowAggregates{States: []WindowAggregateState{{CallIndex: 0}}}
+			child := &Stage{Source: &Source{Kind: SourceSingleton}}
+			frame := plan.WindowFrame{Start: plan.WindowBound{Kind: parser.FrameCurrentRow}, End: plan.WindowBound{Kind: parser.FrameCurrentRow}}
+			if err := aggregates.Evaluate(ctx, &State{}, child, calls, []int{0}, frame, 0, 1, 0, 0, 1); !errors.Is(err, context.Canceled) {
+				t.Fatalf("Evaluate: got %v, want context.Canceled", err)
+			}
+			if filterCalls != 1 {
+				t.Fatalf("filter evaluated %d times, want 1", filterCalls)
+			}
+			if aggregates.States[0].Result.Type() != nil {
+				t.Fatal("canceled filter published an aggregate result")
+			}
+		})
+	}
+}

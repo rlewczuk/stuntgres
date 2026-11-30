@@ -118,7 +118,7 @@ func bitwiseAggregateOperator(operation AggregateOperation) (sqltype.BitwiseOper
 }
 
 func windowBitwiseAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, catalogTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, catalogTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -126,5 +126,5 @@ func windowBitwiseAggregate(b AggregateBinder, raw parser.AggregateExpr, name pa
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: arg.ResultUsage().Type.Usage(), build: buildBitwiseAggregateCall}, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Filter: filter, Usage: arg.ResultUsage().Type.Usage(), build: buildBitwiseAggregateCall}, nil
 }

@@ -229,8 +229,16 @@ func (r *Renderer) windowCall(node *plan.WindowNode, index int) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if args == "" && call.Operation == plan.WindowCount {
+	if args == "" && (call.Operation == plan.WindowCount || call.Operation == plan.WindowAggregate) {
 		args = "*"
+	}
+	filter := ""
+	if call.Filter != nil {
+		predicate, err := r.expression(root, call.Filter)
+		if err != nil {
+			return "", err
+		}
+		filter = " FILTER (WHERE " + predicate + ")"
 	}
 	var spec []string
 	if len(call.Spec.Partition) != 0 {
@@ -289,5 +297,5 @@ func (r *Renderer) windowCall(node *plan.WindowNode, index int) (string, error) 
 		frameText += " EXCLUDE TIES"
 	}
 	spec = append(spec, frameText)
-	return r.objectName(call.Procedure.Namespace(), call.Procedure.Name()) + "(" + args + ") OVER (" + strings.Join(spec, " ") + ")", nil
+	return r.objectName(call.Procedure.Namespace(), call.Procedure.Name()) + "(" + args + ")" + filter + " OVER (" + strings.Join(spec, " ") + ")", nil
 }

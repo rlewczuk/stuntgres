@@ -28,11 +28,9 @@ func TestReferenceArrayAggBoundaries(t *testing.T) {
 			fixture.ArrayAggBoth(run, s)
 			q = "SELECT array_agg(v) FILTER(WHERE v IS NOT NULL) OVER () FROM aa_scalar WHERE id=1"
 			s = arrayAggSelect(q, "_INT4", [][]any{{"{3}"}}, b.PG)
-			if !b.PG {
-				s = fixture.ImplicitError(q, fixture.Diagnostic{Code: "0A000", Message: "window aggregate FILTER is unsupported", Position: fixture.StringAggPosition(q, "FILTER", false)})
-				s.SelectRows = true
-			}
 			fixture.ArrayAggBoth(run, s)
+			q = "SELECT array_agg(v) FILTER(WHERE id<>1) OVER () FROM aa_scalar WHERE id=1"
+			fixture.ArrayAggBoth(run, arrayAggSelect(q, "_INT4", [][]any{{nil}}, b.PG))
 			for _, tc := range []struct{ q, code, msg, hint string }{
 				{"SELECT array_agg() OVER ()", "42883", "function array_agg() does not exist", "No function matches the given name and argument types. You might need to add explicit type casts."},
 				{"SELECT array_agg(NULL) OVER ()", "42725", "function array_agg(unknown) is not unique", "Could not choose a best candidate function. You might need to add explicit type casts."},

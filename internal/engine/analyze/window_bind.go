@@ -79,13 +79,14 @@ func (b *Binder) bindWindowCall(
 	b.Grouping.ArgumentOwner = ArgumentWindowOwner{Active: true, Window: true}
 	defer func() { b.Grouping.ArgumentOwner = parentOwner }()
 	var resultUsage sqltype.Usage
-	var argument, ordinal, defaultValue expr.Expr
+	var argument, ordinal, defaultValue, filter expr.Expr
 	var aggregate functions.WindowAggregateBinding
 	var intagg intaggAggregateBinding
 	// Resolve the signature before deciding whether this occurrence can execute.
 	function, windowFunction := functions.LookupWindowFunction(raw.Name)
 	if owned != nil {
 		resultUsage = ownedInfo.Usage
+		filter = owned.Filter
 		windowFunction = false
 	} else if windowFunction {
 		signature, err := function.Signature(b, raw, name)
@@ -95,7 +96,7 @@ func (b *Binder) bindWindowCall(
 		argument, ordinal, defaultValue, resultUsage = signature.Argument, signature.Ordinal, signature.Default, signature.Usage
 	} else if raw.Name == "int_array_aggregate" {
 		var err error
-		intagg, _, err = b.resolveIntaggAggregate(raw, name)
+		intagg, filter, err = b.resolveIntaggAggregate(raw, name)
 		if err != nil {
 			return nil, err
 		}
@@ -107,6 +108,7 @@ func (b *Binder) bindWindowCall(
 			return nil, err
 		}
 		resultUsage = aggregate.ResultUsage()
+		filter = aggregate.Filter
 	}
 	if raw.Distinct {
 		return nil, expr.ErrorAt("0A000", "DISTINCT is not implemented for window functions", raw.Pos)
@@ -125,7 +127,7 @@ func (b *Binder) bindWindowCall(
 	}
 	// Only a bare OVER name is looked up while binding the target. An
 	// inherited name in OVER (...) is resolved with the remaining definitions.
-	if raw.Window.Bare && raw.Window.Name != nil && raw.Filter == nil && (owned == nil || raw.Name == "sum" || raw.Name == "count" && raw.Star) {
+	if raw.Window.Bare && raw.Window.Name != nil && (owned == nil || raw.Name == "sum" || raw.Name == "count" && raw.Star) {
 		found := false
 		for _, definition := range b.Grouping.windowRaw {
 			if definition.Name.Text == raw.Window.Name.Text {
@@ -145,10 +147,7 @@ func (b *Binder) bindWindowCall(
 		// signature or report nesting. It cannot enter an executable window plan.
 		return &plan.WindowExpr{Info: b.Info(resultUsage, raw.Pos, expr.Properties{StageDependent: true}), Slot: -1, Call: -1, Frame: b.Query.FrameID()}, nil
 	}
-	if raw.Filter != nil {
-		return nil, expr.ErrorAt("0A000", "window aggregate FILTER is unsupported", raw.FilterPos)
-	}
-	call := plan.WindowCall{Raw: raw.Window, Argument: argument, Ordinal: ordinal, DefaultValue: defaultValue}
+	call := plan.WindowCall{Raw: raw.Window, Argument: argument, Ordinal: ordinal, DefaultValue: defaultValue, Filter: filter}
 	var info expr.Info
 	nullable := true
 	if !windowFunction {
@@ -159,7 +158,7 @@ func (b *Binder) bindWindowCall(
 			selected, info = *owned, ownedInfo
 		case intagg.procedure != nil:
 			selected, info, err = b.buildIntaggAggregate(raw, intagg)
-		case raw.Name == "count" && raw.Star:
+		case raw.Name == "count" && raw.Star && filter == nil:
 			// COUNT(*) needs only its declaration: the frame arithmetic owns
 			// its result, with no per-occurrence transition state.
 			info = b.Info(resultUsage, raw.Pos, expr.Properties{StageDependent: true})
@@ -181,7 +180,7 @@ func (b *Binder) bindWindowCall(
 			call.SkipNullInput = len(selected.Arguments) != 0 && !selected.IncludeNulls
 			nullable = selected.Operation != functions.AggregateCount
 			copy(call.PrimaryStringSupport[:], selected.PrimaryStringSupport[:])
-			if raw.Name == "count" && raw.Star {
+			if raw.Name == "count" && raw.Star && filter == nil {
 				call.Operation = plan.WindowCount
 			} else if raw.Name == "sum" {
 				switch arg := selected.Arguments[0]; arg.ResultUsage().Type.ID() {
@@ -266,6 +265,9 @@ func (b *Binder) bindWindowCall(
 			return nil, err
 		}
 	}
+	if filter != nil {
+		info.Property = expr.MergeProperties(info.Property, filter.Properties())
+	}
 	window := &plan.WindowExpr{Info: info, Slot: -1, Frame: b.Query.FrameID(), Call: len(b.Grouping.WindowCalls), Nullable: nullable}
 	call.Expression = window
 	b.Grouping.WindowCalls = append(b.Grouping.WindowCalls, call)
@@ -346,7 +348,7 @@ func (b *Binder) resolveWindows() error {
 					}
 				}
 			}
-			moving := MovingAggregateSelected(call.Procedure.Aggregate.Definition, spec.Frame, call.Arguments)
+			moving := MovingAggregateSelected(call.Procedure.Aggregate.Definition, spec.Frame, call.Arguments, call.Filter)
 			call.Provider, err = b.ownedAggregateProvider(
 				call.Procedure,
 				call.Arguments,
@@ -379,7 +381,7 @@ func (b *Binder) SameWindowCall(a, c plan.WindowCall) bool {
 		!sqltype.SameRecordUsage(a.Expression.ResultUsage(), c.Expression.ResultUsage()) {
 		return false
 	}
-	// Arguments can own child queries hidden by the window leaf. This is
+	// Arguments and FILTER can own child queries hidden by the window leaf. This is
 	// semantic target equality, not permission to merge volatile executions.
 	if (a.Operation == plan.WindowSum || a.Operation.EvaluatesArgument()) &&
 		(!b.SameQueryTarget(a.Argument, c.Argument) ||
@@ -400,6 +402,9 @@ func (b *Binder) SameWindowCall(a, c plan.WindowCall) bool {
 		if !b.SameQueryTarget(argument, c.Arguments[i]) {
 			return false
 		}
+	}
+	if !b.SameQueryTarget(a.Filter, c.Filter) {
+		return false
 	}
 	if a.Raw != nil || c.Raw != nil {
 		return sameRawWindow(reflect.ValueOf(a.Raw), reflect.ValueOf(c.Raw))
@@ -737,6 +742,13 @@ func (b *Binder) prepareWindows(keys []expr.Expr, grouped bool) ([]plan.WindowCa
 				}
 				preparedCalls[i].DefaultValue = next
 			}
+			if call.Filter != nil {
+				next, err := b.RewriteGroup(call.Filter, keys)
+				if err != nil {
+					return nil, err
+				}
+				preparedCalls[i].Filter = next
+			}
 			for j, key := range spec.Partition {
 				next, err := b.RewriteGroup(key, keys)
 				if err != nil {
@@ -861,7 +873,7 @@ func WindowOccurrence(bound expr.Expr) *plan.WindowExpr {
 
 // MovingAggregateSelected is shared by binding and detached window validation.
 // A safe moving final overrides exclusions, irrespective of support volatility.
-func MovingAggregateSelected(definition catalog.AggregateDefinition, frame plan.WindowFrame, arguments []expr.Expr) bool {
+func MovingAggregateSelected(definition catalog.AggregateDefinition, frame plan.WindowFrame, arguments []expr.Expr, filter expr.Expr) bool {
 	if definition.Functions[6] == 0 {
 		return false
 	}
@@ -871,19 +883,22 @@ func MovingAggregateSelected(definition catalog.AggregateDefinition, frame plan.
 	if frame.Start.Kind == parser.FrameUnboundedPreceding {
 		return false
 	}
-	for _, argument := range arguments {
-		if argument.Properties().Volatility == expr.Volatile {
+	allowsMoving := func(operand expr.Expr) bool {
+		if operand.Properties().Volatility == expr.Volatile {
 			return false
 		}
 		subquery := false
-		plan.WalkExpression(argument, func(child expr.Expr) {
+		plan.WalkExpression(operand, func(child expr.Expr) {
 			if _, ok := child.(plan.SubqueryExpr); ok {
 				subquery = true
 			}
 		})
-		if subquery {
+		return !subquery
+	}
+	for _, argument := range arguments {
+		if !allowsMoving(argument) {
 			return false
 		}
 	}
-	return true
+	return filter == nil || allowsMoving(filter)
 }

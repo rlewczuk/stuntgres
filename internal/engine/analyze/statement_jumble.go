@@ -147,6 +147,10 @@ func (j *StatementJumble) query(node plan.Node) {
 			j.expression(call.Argument)
 			j.expression(call.Ordinal)
 			j.expression(call.DefaultValue)
+			if call.Filter != nil {
+				j.text("FILTER")
+				j.expression(call.Filter)
+			}
 		}
 		for _, spec := range n.Specs {
 			j.expressions(spec.Partition)

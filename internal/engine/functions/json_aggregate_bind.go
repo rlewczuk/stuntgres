@@ -182,7 +182,7 @@ func resolveJSONArrayAggregateSignature(
 }
 
 func windowJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -197,6 +197,7 @@ func windowJSONArrayAggregate(b AggregateBinder, raw parser.AggregateExpr, name 
 	}
 	return WindowAggregateBinding{
 		Arguments: [2]expr.Expr{arg},
+		Filter:    filter,
 		Usage:     usage,
 		Returning: returning,
 		build:     buildJSONArrayAggregateCall,

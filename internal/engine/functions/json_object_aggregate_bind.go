@@ -233,7 +233,7 @@ func resolveSQLJSONObjectAggregate(b Binder, raw parser.AggregateExpr, name pars
 }
 
 func windowJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, plainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, plainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -241,7 +241,7 @@ func windowJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return WindowAggregateBinding{Arguments: args, Usage: usage, build: buildJSONObjectAggregateCall}, nil
+	return WindowAggregateBinding{Arguments: args, Filter: filter, Usage: usage, build: buildJSONObjectAggregateCall}, nil
 }
 
 // windowSQLJSONObjectAggregate resolves JSON_OBJECTAGG with OVER: options,
@@ -249,7 +249,7 @@ func windowJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name
 // name has no ordinary signature.
 func windowSQLJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
 	if raw.JSON == nil {
-		_, types, err := windowAggregateOperands(b, raw, plainTypeName)
+		_, types, _, err := windowAggregateOperands(b, raw, plainTypeName)
 		if err != nil {
 			return WindowAggregateBinding{}, err
 		}
@@ -259,7 +259,8 @@ func windowSQLJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, n
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	if _, err = b.AnalyzeAggregateFilter(raw); err != nil {
+	filter, err := b.AnalyzeAggregateFilter(raw)
+	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
 	if returning.Type != nil {
@@ -267,5 +268,5 @@ func windowSQLJSONObjectAggregate(b AggregateBinder, raw parser.AggregateExpr, n
 			return WindowAggregateBinding{}, err
 		}
 	}
-	return WindowAggregateBinding{Arguments: args, Usage: usage, Returning: returning, build: buildJSONObjectAggregateCall}, nil
+	return WindowAggregateBinding{Arguments: args, Filter: filter, Usage: usage, Returning: returning, build: buildJSONObjectAggregateCall}, nil
 }

@@ -2,6 +2,7 @@ package exec
 
 import (
 	"context"
+	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/parser"
@@ -393,24 +394,42 @@ func WindowMaskAdmits(mode parser.FrameExclusion, member, current, peerStart, pe
 	return true
 }
 
-// Every occurrence owns its cursors, private transition frames and saved final.
+// Every occurrence owns its transition cursor, private frames and saved final.
 // A NULL inverse restarts only that occurrence, not siblings sharing membership.
 type WindowAggregateState struct {
 	CallIndex          int
 	Aggregate          any
 	Result             sqltype.Value
 	values             []sqltype.Value
-	head, next         int
+	inverse            *TransitionAggregate
+	next               int
 	initialized, dirty bool
 }
 
 type WindowAggregates struct {
 	States      []WindowAggregateState
-	Initialized bool // Reset by the partition owner; entry cursors remain private.
+	Initialized bool // Reset by the partition owner.
+
+	head, tail   int // Bounds shared by the previous completed frame.
+	inverseCount int
 }
 
 func windowAggregateOperation(operation plan.WindowOperation) bool {
 	return operation == plan.WindowSum || operation == plan.WindowAggregate
+}
+
+func windowAggregateAdmits(filter expr.Expr, evaluation *Context) (bool, error) {
+	value, err := filter.Eval(evaluation)
+	if err != nil {
+		return false, err
+	}
+	if err := sampleCheckpoint(evaluation.Context); err != nil {
+		return false, err
+	}
+	if value.IsNull() {
+		return false, nil
+	}
+	return value.Boolean()
 }
 
 func (entry *WindowAggregateState) arguments(call *plan.WindowCall, evaluation *Context) error {
@@ -441,6 +460,59 @@ func (entry *WindowAggregateState) arguments(call *plan.WindowCall, evaluation *
 	return sampleCheckpoint(evaluation.Context)
 }
 
+func (s *WindowAggregates) removeDeparting(
+	ctx context.Context,
+	evaluation *Context,
+	child *Stage,
+	calls []plan.WindowCall,
+	rows []int,
+	head int,
+) error {
+	remaining := s.inverseCount
+	// Like forward advancement, visit every surviving occurrence for one
+	// member before binding the next. Forced moving filters can be volatile.
+	for member := s.head; member < head && remaining > 0; member++ {
+		if err := sampleCheckpoint(ctx); err != nil {
+			return err
+		}
+		evaluation.BindQueryRow(child.Source, child.Index(rows[member]))
+		for i := range s.States {
+			if err := sampleCheckpoint(ctx); err != nil {
+				return err
+			}
+			entry := &s.States[i]
+			if entry.inverse == nil || !entry.initialized {
+				continue
+			}
+			call := &calls[entry.CallIndex]
+			if call.Filter != nil {
+				admit, err := windowAggregateAdmits(call.Filter, evaluation)
+				if err != nil {
+					return err
+				}
+				if !admit {
+					continue
+				}
+			}
+			if err := entry.arguments(call, evaluation); err != nil {
+				return err
+			}
+			punt, err := entry.inverse.Inverse(ctx, entry.Aggregate, entry.values, evaluation)
+			if err != nil {
+				return err
+			}
+			if err := sampleCheckpoint(ctx); err != nil {
+				return err
+			}
+			if punt {
+				entry.initialized = false
+				remaining--
+			}
+		}
+	}
+	return nil
+}
+
 func (s *WindowAggregates) Evaluate(
 	ctx context.Context,
 	state *State,
@@ -459,6 +531,15 @@ func (s *WindowAggregates) Evaluate(
 	tail = max(head, tail)
 	var evaluation Context
 	evaluationReady := false
+	if !s.Initialized {
+		s.inverseCount = 0
+	} else if s.inverseCount != 0 && frame.Exclusion == parser.ExcludeNoOthers && s.head < head && head < s.tail && tail >= s.tail {
+		evaluation = state.Evaluation(ctx)
+		evaluationReady = true
+		if err := s.removeDeparting(ctx, &evaluation, child, calls, rows, head); err != nil {
+			return err
+		}
+	}
 	var output sqltype.OutputEnvironment
 	outputReady := false
 	begin := tail
@@ -469,18 +550,24 @@ func (s *WindowAggregates) Evaluate(
 		entry := &s.States[i]
 		call := &calls[entry.CallIndex]
 		entry.dirty = true
-		moving, inverse := call.Provider.(*TransitionAggregate)
-		inverse = inverse && moving.Moving
+		if !s.Initialized {
+			moving, _ := call.Provider.(*TransitionAggregate)
+			entry.inverse = nil
+			if moving != nil && moving.Moving {
+				entry.inverse = moving
+				s.inverseCount++
+			}
+		}
 		restart := !s.Initialized ||
 			!entry.initialized ||
 			frame.Exclusion != parser.ExcludeNoOthers ||
-			head >= entry.next ||
-			tail < entry.next ||
-			head < entry.head ||
-			head != entry.head && !inverse
+			head >= s.tail ||
+			tail < s.tail ||
+			head < s.head ||
+			head != s.head && entry.inverse == nil
 		if !restart &&
-			head == entry.head &&
-			tail == entry.next &&
+			head == s.head &&
+			tail == s.tail &&
 			current >= head &&
 			current < tail &&
 			(frame.End.Kind == parser.FrameUnboundedFollowing || frame.End.Kind == parser.FrameCurrentRow) {
@@ -490,28 +577,6 @@ func (s *WindowAggregates) Evaluate(
 		if !evaluationReady {
 			evaluation = state.Evaluation(ctx)
 			evaluationReady = true
-		}
-		if !restart && head != entry.head {
-			for member := entry.head; member < head; member++ {
-				if err := sampleCheckpoint(ctx); err != nil {
-					return err
-				}
-				evaluation.BindQueryRow(child.Source, child.Index(rows[member]))
-				if err := entry.arguments(call, &evaluation); err != nil {
-					return err
-				}
-				punt, err := moving.Inverse(ctx, entry.Aggregate, entry.values, &evaluation)
-				if err != nil {
-					return err
-				}
-				if err := sampleCheckpoint(ctx); err != nil {
-					return err
-				}
-				if punt {
-					restart = true
-					break
-				}
-			}
 		}
 		if restart {
 			var aggregate any
@@ -535,7 +600,6 @@ func (s *WindowAggregates) Evaluate(
 			}
 			entry.Aggregate, entry.next, entry.initialized = aggregate, head, true
 		}
-		entry.head = head
 		begin = min(begin, entry.next)
 	}
 	// Bind source rows once and advance only occurrences requiring that member.
@@ -557,6 +621,15 @@ func (s *WindowAggregates) Evaluate(
 				continue
 			}
 			call := &calls[entry.CallIndex]
+			if call.Filter != nil {
+				admit, err := windowAggregateAdmits(call.Filter, &evaluation)
+				if err != nil {
+					return err
+				}
+				if !admit {
+					continue
+				}
+			}
 			if err := entry.arguments(call, &evaluation); err != nil {
 				return err
 			}
@@ -606,6 +679,7 @@ func (s *WindowAggregates) Evaluate(
 		}
 		entry.Result, entry.next = value, tail
 	}
+	s.head, s.tail = head, tail
 	s.Initialized = true
 	return sampleCheckpoint(ctx)
 }

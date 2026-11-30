@@ -189,7 +189,7 @@ func (v *View) AggregateRecipeProcedure(read catalog.Read, path analyze.ViewLite
 		for _, key := range raw.Order {
 			arguments = append(arguments, key.Expr)
 		}
-	} else if raw.Star != (len(raw.Args) == 0) || raw.Window != nil && (raw.Distinct || len(raw.Order) != 0 || raw.Filter != nil) {
+	} else if raw.Star != (len(raw.Args) == 0) || raw.Window != nil && (raw.Distinct || len(raw.Order) != 0) {
 		return nil, fmt.Errorf("stuntgres: mismatched frozen aggregate call shape")
 	}
 	if _, valid := analyze.SQLCallableShape(read, nil, d, parser.FunctionExpr{Args: arguments}); !valid {

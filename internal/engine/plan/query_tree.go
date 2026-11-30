@@ -144,6 +144,9 @@ func AppendQueryTree(ctx context.Context, out *strings.Builder, root Node) error
 			if err == nil {
 				err = appendTreeExpression(ctx, out, "default", call.DefaultValue)
 			}
+			if err == nil {
+				err = appendTreeExpression(ctx, out, "filter", call.Filter)
+			}
 			out.WriteByte('}')
 		}
 	case *DistinctNode:

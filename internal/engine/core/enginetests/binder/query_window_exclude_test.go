@@ -103,6 +103,143 @@ func TestQueryWindowExcludeGraphRemap(t *testing.T) {
 	}
 }
 
+func TestQueryWindowAggregateFilterGraphRemap(t *testing.T) {
+	t.Run("ownership and remap", func(t *testing.T) {
+		e := engine.New()
+		enginetest.Run(t, e, "CREATE TABLE filter_input(keep boolean)")
+		enginetest.Run(t, e, "CREATE TABLE filter_replacement(keep boolean)")
+		enginetest.Run(t, e, `CREATE AGGREGATE window_filter_total(integer) (
+			SFUNC=pg_catalog.int4pl, STYPE=int4, INITCOND='100',
+			MSFUNC=pg_catalog.int4pl, MINVFUNC=pg_catalog.int4mi, MSTYPE=int4, MINITCOND='0')`)
+		query, source := enginetest.QueryFixture(t, e, `SELECT count(*) OVER (),
+			count(*) FILTER (WHERE (SELECT keep FROM filter_input)) OVER (),
+			window_filter_total(v) FILTER (WHERE f) OVER (ORDER BY id ROWS 1 PRECEDING),
+			window_filter_total(v) FILTER (WHERE (SELECT t.f)) OVER (ORDER BY id ROWS 1 PRECEDING) FROM t`)
+		defer source.Close()
+		node := query.Root.(*plan.ProjectNode).Child.(*plan.WindowNode)
+		if _, grouped := node.Child.(*plan.AggregateNode); grouped || len(node.Calls) != 4 {
+			t.Fatal("window created a grouping stage or lost a call", node.Child, node.Calls)
+		}
+		count, filtered := node.Calls[0], node.Calls[1]
+		if count.Operation != plan.WindowCount || count.Filter != nil ||
+			filtered.Operation != plan.WindowAggregate || len(filtered.Arguments) != 0 || filtered.Argument != nil ||
+			filtered.SkipNullInput || filtered.Expression.Slot == count.Expression.Slot {
+			t.Fatal("incorrect count(*) execution ownership", count, filtered)
+		}
+		for _, call := range []plan.WindowCall{count, filtered} {
+			if call.Routine.Address.ObjectID != 2803 || call.Procedure != e.CatalogRead().Get(call.Routine.Address) ||
+				call.Expression.ResultUsage().Type.ID() != sqltype.Int8 || call.Expression.Nullable {
+				t.Fatal("incorrect count(*) declaration or result type", call)
+			}
+		}
+		if filtered.Provider == nil || filtered.Provider.ResultUsage() != filtered.Expression.ResultUsage() {
+			t.Fatal("filtered count(*) lost its ordinary provider", filtered)
+		}
+		predicate := filtered.Filter.(plan.SubqueryExpr)
+		originalRoot := predicate.QueryPlan.Root.(*plan.ProjectNode)
+		oldColumn := originalRoot.Expressions[0].(plan.ColumnExpr)
+		boolType := predicate.ResultUsage().Type
+		if boolType.ID() != sqltype.Bool {
+			t.Fatal("filter is not boolean", predicate)
+		}
+		isPredicate := func(expression expr.Expr) bool {
+			subquery, ok := expression.(plan.SubqueryExpr)
+			return ok && subquery.QueryPlan == predicate.QueryPlan
+		}
+		found := false
+		plan.QueryExpressions(node, func(expression expr.Expr) { found = found || isPredicate(expression) })
+		if !found {
+			t.Fatal("window filter absent from expression graph")
+		}
+		replacement := node.Calls[2].Filter.(plan.ColumnExpr)
+		next, err := plan.RewriteQueryExpressions(node, func(expression expr.Expr) (expr.Expr, bool, error) {
+			if isPredicate(expression) {
+				return replacement, true, nil
+			}
+			return expression, false, nil
+		})
+		if err != nil || next == node {
+			t.Fatal("filter-only rewrite did not copy its window", next, err)
+		}
+		rewritten := next.(*plan.WindowNode)
+		if !(*analyze.Binder)(nil).SameQueryTarget(rewritten.Calls[1].Filter, replacement) ||
+			!isPredicate(node.Calls[1].Filter) || rewritten.Child != node.Child ||
+			rewritten.Calls[1].Expression != filtered.Expression {
+			t.Fatal("filter-only rewrite changed original or unrelated ownership")
+		}
+
+		before := originalRoot.Child.(*plan.SourceNode).Ref
+		after := enginetest.RoleTableRef(t, e, "filter_replacement")
+		refs := func(ref ids.ObjectRef) ids.ObjectRef {
+			if ref.Address.ClassID == before.Address.ClassID && ref.Address.ObjectID == before.Address.ObjectID {
+				ref.Address.ObjectID = after.Address.ObjectID
+			}
+			return ref
+		}
+		newBool := *boolType
+		types := func(typ *sqltype.Descriptor) *sqltype.Descriptor {
+			if typ == boolType {
+				return &newBool
+			}
+			return typ
+		}
+		mapped, err := stored.RemapViewQuery(e.CatalogRead(), query.Root, refs, types)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mappedNode := mapped.(*plan.ProjectNode).Child.(*plan.WindowNode)
+		mappedCount := mappedNode.Calls[1]
+		mappedPredicate := mappedCount.Filter.(plan.SubqueryExpr)
+		mappedRoot := mappedPredicate.QueryPlan.Root.(*plan.ProjectNode)
+		mappedColumn := mappedRoot.Expressions[0].(plan.ColumnExpr)
+		if mappedCount.Expression == filtered.Expression || mappedCount.Procedure != filtered.Procedure ||
+			mappedPredicate.QueryPlan == predicate.QueryPlan || mappedRoot == originalRoot ||
+			mappedPredicate.ResultUsage().Type != &newBool || mappedColumn.ResultUsage().Type != &newBool ||
+			mappedRoot.Child.(*plan.SourceNode).Ref != refs(before) || mappedColumn.Origin != refs(oldColumn.Origin) {
+			t.Fatal("remap did not copy and retag the predicate and its child source", mappedCount, mappedColumn)
+		}
+		if !isPredicate(node.Calls[1].Filter) || predicate.QueryPlan.Root != originalRoot ||
+			originalRoot.Expressions[0].(plan.ColumnExpr).Origin != oldColumn.Origin ||
+			originalRoot.Child.(*plan.SourceNode).Ref != before || predicate.ResultUsage().Type != boolType {
+			t.Fatal("remap mutated the original predicate or its child")
+		}
+		// The same bounded frame and operand select moving for the column
+		// predicate and regular transitions for the subquery predicate.
+		for i, moving := range []bool{true, false} {
+			original, remapped := node.Calls[i+2], mappedNode.Calls[i+2]
+			oldProvider := original.Provider.(*exec.TransitionAggregate)
+			provider := remapped.Provider.(*exec.TransitionAggregate)
+			if oldProvider.Moving != moving || provider.Moving != moving || provider == oldProvider ||
+				remapped.Filter.ResultUsage().Type != &newBool ||
+				remapped.Procedure != original.Procedure || provider.Support != oldProvider.Support {
+				t.Fatal("remap changed retained owned aggregate selection", i, original, remapped)
+			}
+		}
+	})
+
+	t.Run("detached equality", func(t *testing.T) {
+		const prefix = "(SELECT count(1)"
+		const suffix = " OVER ())"
+		predicate := func(operator string) string {
+			return prefix + " FILTER (WHERE (SELECT member.f FROM t member WHERE member.id=t.id AND member.v" +
+				operator + "0))" + suffix
+		}
+		left := predicate(">")
+		query, source := enginetest.QueryFixture(t, engine.New(), "SELECT "+left+","+predicate("<")+","+left+","+prefix+suffix+" FROM t")
+		defer source.Close()
+		targets := query.Root.(*plan.ProjectNode).Expressions
+		var binder *analyze.Binder
+		if !binder.SameSubqueryTarget(targets[0], targets[2]) || !binder.SameQueryTarget(targets[0], targets[2]) {
+			t.Fatal("independently bound, equal window filter subqueries did not match")
+		}
+		for _, other := range []expr.Expr{targets[1], targets[3]} {
+			if binder.SameSubqueryTarget(targets[0], other) || binder.SameQueryTarget(targets[0], other) {
+				t.Fatal("detached window queries matched despite different filters")
+			}
+		}
+	})
+}
+
 func TestBuiltinWindowAggregateGraphRemap(t *testing.T) {
 	e := engine.New()
 	query, source := enginetest.QueryFixture(t, e, "SELECT count(v) OVER w, string_agg(v::text, ':'::text) OVER w FROM t WINDOW w AS (ORDER BY id)")

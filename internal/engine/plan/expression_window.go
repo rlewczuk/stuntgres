@@ -80,13 +80,14 @@ type WindowCall struct {
 	Procedure    *catalog.Procedure // Original checked declaration, not a refreshed revision.
 	Argument     expr.Expr
 	Arguments    []expr.Expr // Complete normal aggregate argument vector.
+	Filter       expr.Expr
 	Ordinal      expr.Expr
 	DefaultValue expr.Expr
 	Provider     functions.AggregateProvider
 	Raw          *parser.WindowSpec
 	AnalysisOnly bool // Retained binding/slot ownership without executable demand.
 
-	SkipNullInput        bool // Ordinary transition admission tests the first input.
+	SkipNullInput        bool                  // Ordinary transition admission tests the first input.
 	PrimaryStringSupport [2]*catalog.Procedure // transition and final, not partial supports
 }
 

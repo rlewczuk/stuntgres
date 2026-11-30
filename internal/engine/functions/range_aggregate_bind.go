@@ -92,7 +92,7 @@ func resolveRangeAggregateSignature(b Binder, raw parser.AggregateExpr, name par
 }
 
 func windowRangeAggregate(b AggregateBinder, raw parser.AggregateExpr, name parser.ObjectName) (WindowAggregateBinding, error) {
-	operands, types, err := windowAggregateOperands(b, raw, domainTypeName)
+	operands, types, filter, err := windowAggregateOperands(b, raw, domainTypeName)
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
@@ -105,5 +105,5 @@ func windowRangeAggregate(b AggregateBinder, raw parser.AggregateExpr, name pars
 	if err != nil {
 		return WindowAggregateBinding{}, err
 	}
-	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Usage: bound.ResultUsage(), build: buildRangeAggregateCall}, nil
+	return WindowAggregateBinding{Arguments: [2]expr.Expr{arg}, Filter: filter, Usage: bound.ResultUsage(), build: buildRangeAggregateCall}, nil
 }

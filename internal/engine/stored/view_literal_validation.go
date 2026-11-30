@@ -942,6 +942,11 @@ func (v *viewLiteralValidator) validateAggregateExpr(r parser.AggregateExpr, chi
 			return err
 		}
 	}
+	if r.Filter != nil {
+		if err := child(r.Filter); err != nil {
+			return err
+		}
+	}
 	if r.Window != nil {
 		for _, key := range r.Window.Partition {
 			if err := child(key); err != nil {
@@ -958,9 +963,6 @@ func (v *viewLiteralValidator) validateAggregateExpr(r parser.AggregateExpr, chi
 				return err
 			}
 		}
-	}
-	if r.Filter != nil {
-		return child(r.Filter)
 	}
 	return nil
 }

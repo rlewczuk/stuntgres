@@ -23,10 +23,6 @@ func TestReferenceQueryWindowCapabilityBoundaries(t *testing.T) {
 				rows[i] = []any{v}
 			}
 			s := fixture.Select(tc.q, []string{"n"}, []string{"INT8"}, rows)
-			if !b.PG && tc.q == filtered {
-				s = fixture.ImplicitError(tc.q, fixture.Diagnostic{Code: "0A000", Message: "window aggregate FILTER is unsupported", Position: fixture.Position(strings.Index(tc.q, "FILTER") + 1)})
-				s.SelectRows = true
-			}
 			queryWindowRoutes(t, p, b, s)
 		}
 		queryWindowRoutes(t, p, b, fixture.Select("SELECT count(*) OVER(ORDER BY id ROWS UNBOUNDED PRECEDING) AS n FROM t ORDER BY id", []string{"n"}, []string{"INT8"}, [][]any{{int64(1)}, {int64(2)}, {int64(3)}, {int64(4)}, {int64(5)}, {int64(6)}, {int64(7)}}))
