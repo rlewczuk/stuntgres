@@ -166,10 +166,6 @@ func TestReferenceBooleanAggregateCapabilityBoundaries(t *testing.T) {
 					} {
 						for _, prepared := range []bool{false, true} {
 							s := fixture.Select(tc.q, []string{tc.name}, []string{"BOOL"}, tc.rows)
-							if !backend.PG && tc.q == "SELECT bool_or(b) OVER () FROM m" {
-								s = fixture.Error(tc.q, "0A000")
-								s.SelectRows = true
-							}
 							s.Prepared, s.Bag = prepared, true
 							run(s)
 						}

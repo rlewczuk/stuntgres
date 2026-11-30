@@ -108,12 +108,6 @@ func TestReferenceAnyValueBoundaries(t *testing.T) {
 			}
 			const windowQuery = "SELECT any_value(v) OVER () FROM t"
 			for _, prepared := range []bool{false, true} {
-				if !backend.PG {
-					s := fixture.Error(windowQuery, "0A000")
-					s.SelectRows, s.Prepared = true, prepared
-					fixture.RunStep(t, p.Ctx, backend.DB, backend.Recorder, s)
-					continue
-				}
 				ctx := context.WithValue(p.Ctx, fixture.RecorderKey{}, backend.Recorder)
 				var executor fixture.Executor = backend.DB
 				if prepared {

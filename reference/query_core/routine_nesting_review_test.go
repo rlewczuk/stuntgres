@@ -60,18 +60,7 @@ func TestReferenceRoutineNestingBoundaries(t *testing.T) {
 							typ, value = "NUMERIC", "1"
 						}
 						q := "SELECT " + name + "(" + operand + ")" + suffix + " AS v"
-						if !b.PG && strings.HasSuffix(name, "count") && suffix != "" {
-							// The incumbent executor supports COUNT(*) OVER, not
-							// COUNT(expr) OVER. Legal child-frame operands must
-							// reach that existing boundary, never a nesting error.
-							s := fixture.Error(q, "0A000")
-							s.SelectRows, s.ErrorStage = true, "execute"
-							fixture.RunStep(t, p.Ctx, c, b.Recorder, s)
-							s.ErrorStage = "prepare"
-							fixture.RunStep(t, p.Ctx, c, b.Recorder, fixture.Prepared(s))
-						} else {
-							routineWindowReviewValue(t, p, b, c, q, "v", typ, value)
-						}
+						routineWindowReviewValue(t, p, b, c, q, "v", typ, value)
 					}
 				}
 			}
