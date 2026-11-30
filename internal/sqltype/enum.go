@@ -73,6 +73,7 @@ func (d *Descriptor) IsUserDefined() bool {
 					d.IsHstore() ||
 					d.IsQueryInt() ||
 					d.IsIntbigGkey() ||
+					d.IsGiSTStorageKey() ||
 					(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
 					d.IsCube() ||
 					d.IsCitext() ||

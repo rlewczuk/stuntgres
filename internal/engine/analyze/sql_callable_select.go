@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/routine"
 	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
@@ -85,6 +86,9 @@ func (r *sqlCallableSelect) nameCanSelect(cast *parser.CastExpr) bool {
 		r.providerOverride = true
 	}
 	if strings.HasPrefix(r.name, "gin_") && extension.BtreeGinRoutineName(r.name) {
+		r.providerOverride = true
+	}
+	if routine.BtreeGiSTScalarSymbol(r.name) {
 		r.providerOverride = true
 	}
 	if r.name == "check_primary_key" || r.name == "check_foreign_key" {
@@ -195,7 +199,7 @@ func (r *sqlCallableSelect) lookupCandidates() error {
 			if d.Implementation == extension.StockFileFDW || d.Implementation == extension.StockPostgresFDW {
 				r.hasSQL = true
 			}
-			if d.Implementation == extension.StockBtreeGin {
+			if d.Implementation == extension.StockBtreeGin || d.Implementation == extension.StockBtreeGiST {
 				r.hasSQL = true
 			}
 			if extension.RefintProviderOf(d) == extension.StockRefint ||
@@ -557,6 +561,7 @@ func (r *sqlCallableSelect) coerceArguments() error {
 			(r.selection.Procedure.DynamicCallable() ||
 				r.selection.Procedure.Implementation == extension.StockFileFDW ||
 				r.selection.Procedure.Implementation == extension.StockPostgresFDW ||
+				r.selection.Procedure.Implementation == extension.StockBtreeGiST ||
 				extension.CitextProviderOf(r.selection.Procedure) == extension.StockCitext ||
 				extension.HstoreProviderOf(r.selection.Procedure) == extension.StockHstore ||
 				extension.PgTrgmProviderOf(r.selection.Procedure) == extension.StockPgTrgm ||

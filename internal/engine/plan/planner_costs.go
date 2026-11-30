@@ -13,6 +13,7 @@ const (
 	FullScan ScanMethod = iota
 	HashCandidates
 	BloomCandidates
+	BtreeGiSTCandidates
 )
 
 // ScanDecision owns only detached facts. Estimates are display-saturated only

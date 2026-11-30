@@ -2,10 +2,12 @@ package routine
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/parser"
 	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
@@ -13,14 +15,18 @@ import (
 // BindClassSupport captures actual members from one immutable catalog view.
 // The current descriptor is the sole authority for class and family identity.
 func BindClassSupport(view catalog.Read, class sqltype.IndexClass) (sqltype.IndexClass, error) {
+	return bindCurrentClassSupport(view, class, nil)
+}
+
+func bindCurrentClassSupport(view catalog.Read, class sqltype.IndexClass, btreeGiST *extension.BtreeGiSTBindings) (sqltype.IndexClass, error) {
 	method, ok := view.AccessMethod(ids.OID(class.MethodOID()))
 	if !ok {
 		return class, fmt.Errorf("stuntgres: unavailable index access method")
 	}
-	return bindClassSupport(view, class, method)
+	return bindClassSupport(view, class, method, btreeGiST)
 }
 
-func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catalog.AccessMethod) (sqltype.IndexClass, error) {
+func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catalog.AccessMethod, btreeGiST *extension.BtreeGiSTBindings) (sqltype.IndexClass, error) {
 	fact, found := view.OperatorClass(ids.OID(class.OID()))
 	if !found {
 		return class, sqlstate.New("0A000", "index operator class is unsupported")
@@ -40,6 +46,13 @@ func bindClassSupport(view catalog.Read, class sqltype.IndexClass, method *catal
 	family, ok := view.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: fact.Family})
 	if !ok || family.Method != fact.Method {
 		return class, fmt.Errorf("stuntgres: invalid index family method")
+	}
+	if hasBtreeGiSTOrigin(fact) {
+		binding, err := extension.BtreeGiSTClassBindings(view, fact)
+		if btreeGiST != nil {
+			*btreeGiST = binding
+		}
+		return class, err
 	}
 	if class.IsGin() {
 		if err := (catalog.AccessMethodProvider{}).Validate(view, method); err != nil {
@@ -426,10 +439,146 @@ func BindIndexForeignKey(view catalog.Read, parent, child sqltype.Usage, class s
 	return sqltype.BindIndexForeignKey(parent, child, class, support, view.LookupType)
 }
 
-// BindExclusionOperator proves logical eligibility through the actual family
-// operator row. GiST keeps its bounded logical predicates, not a physical tree.
+func hasBtreeGiSTOrigin(class *catalog.OperatorClass) bool {
+	return class.Origin != nil && class.Origin.Installation != nil &&
+		class.Origin.Installation.Implementation == extension.StockBtreeGiST
+}
+
+var exclusionBuiltinNamespace = ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}
+
+// BindNamedExclusionOperator resolves an exclusion clause against the ordinary
+// operator namespaces captured for that clause, including an explicit schema.
+func BindNamedExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype.IndexClass, raw parser.ObjectName, path []ids.ObjectAddress) (sqltype.ExclusionOperator, error) {
+	name := raw.Parts[len(raw.Parts)-1].Text
+	if !class.IsGiST() && !class.IsSPGiST() && !slices.Contains(path, exclusionBuiltinNamespace) {
+		return sqltype.ExclusionOperator{}, missingExclusionOperator(usage.Type, catalog.ObjectNameText(raw))
+	}
+	return bindExclusionOperator(view, usage, class, name, raw, path)
+}
+
+func missingExclusionOperator(t *sqltype.Descriptor, name string) error {
+	d := sqlstate.New("42883", fmt.Sprintf("operator does not exist: %s %s %s", t.DiagnosticName(), name, t.DiagnosticName()))
+	d.Hint = "No operator matches the given name and argument types. You might need to add explicit type casts."
+	return d
+}
+
+func exclusionOperatorSignature(view catalog.Read, operator *catalog.Operator, input *sqltype.Descriptor) string {
+	name := operator.Name()
+	// PostgreSQL renders these diagnostics after restricting the search path
+	// for index work; a selected non-catalog operator is then qualified.
+	if operator.Namespace() != exclusionBuiltinNamespace {
+		name = catalog.DependencyIdentifier(view.MustNamespace(operator.Namespace()).Name()) + "." + name
+	}
+	typeName := func(id ids.OID) string {
+		if actual, ok := view.LookupType(sqltype.ID(id)); ok {
+			return actual.DiagnosticName()
+		}
+		return input.DiagnosticName()
+	}
+	return name + "(" + typeName(operator.Left) + "," + typeName(operator.Right) + ")"
+}
+
+func exclusionNonmember(signature, family string) error {
+	d := sqlstate.New("42809", fmt.Sprintf(`operator %s is not a member of operator family "%s"`, signature, family))
+	d.Detail = "The exclusion operator must be related to the index operator class for the constraint."
+	return d
+}
+
+func selectExclusionOperator(view catalog.Read, path []ids.ObjectAddress, name string, raw parser.ObjectName, input *sqltype.Descriptor) (*catalog.Operator, error) {
+	buckets := view.State().OperatorNames().Buckets
+	id := ids.OID(input.ID())
+	for _, namespace := range path {
+		for _, address := range buckets[catalog.OperatorNameKey{Namespace: namespace, Name: name}] {
+			if operator, ok := view.Operator(address); ok &&
+				operator.Namespace() == namespace && operator.Name() == name &&
+				operator.Left == id && operator.Right == id {
+				return operator, nil
+			}
+		}
+	}
+
+	// Earlier namespaces mask only identical declared signatures. Resolve
+	// before checking binary coercibility: a better overload can need a cast.
+	var operators []*catalog.Operator
+	var signatures []sqltype.OperatorInputs
+	seen := make(map[sqltype.OperatorInputs]struct{})
+	for _, namespace := range path {
+		for _, address := range buckets[catalog.OperatorNameKey{Namespace: namespace, Name: name}] {
+			operator, ok := view.Operator(address)
+			if !ok || operator.Namespace() != namespace || operator.Name() != name || operator.Left == 0 {
+				continue
+			}
+			signature := sqltype.OperatorInputs{Left: sqltype.ID(operator.Left), Right: sqltype.ID(operator.Right)}
+			if _, masked := seen[signature]; masked {
+				continue
+			}
+			seen[signature] = struct{}{}
+			operators = append(operators, operator)
+			signatures = append(signatures, signature)
+		}
+	}
+	selected, err := sqltype.ResolveOperatorWithCoercion(signatures, input, input, false, func(source *sqltype.Descriptor, target sqltype.ID) bool {
+		typ, ok := view.LookupType(target)
+		return ok && catalog.CanCoerce(view, source.Usage(), typ.Usage(), sqltype.Implicit) == nil
+	})
+	if err == nil {
+		operator := operators[selected]
+		if binaryExclusionInput(view, input, sqltype.ID(operator.Left)) && binaryExclusionInput(view, input, sqltype.ID(operator.Right)) {
+			return operator, nil
+		}
+	}
+	if len(raw.Parts) > 1 {
+		name = catalog.ObjectNameText(raw)
+	}
+	diagnostic, _ := err.(*sqlstate.Error)
+	switch {
+	case err == nil:
+		return nil, sqlstate.New("42883", fmt.Sprintf("operator requires run-time type coercion: %s %s %s", input.DiagnosticName(), name, input.DiagnosticName()))
+	case diagnostic != nil && diagnostic.Code == "42725":
+		d := sqlstate.New("42725", fmt.Sprintf("operator is not unique: %s %s %s", input.DiagnosticName(), name, input.DiagnosticName()))
+		d.Hint = "Could not choose a best candidate operator. You might need to add explicit type casts."
+		return nil, d
+	default:
+		return nil, missingExclusionOperator(input, name)
+	}
+}
+
+func binaryExclusionInput(view catalog.Read, input *sqltype.Descriptor, target sqltype.ID) bool {
+	base := input.BaseType()
+	// Polymorphic relabels don't execute a cast or change the datum type.
+	switch target {
+	case 2276, 2283, 5077: // any, anyelement, anycompatible
+		return true
+	case 2277, 5078: // anyarray, anycompatiblearray
+		return base.IsArray()
+	case 2776, 5079: // anynonarray, anycompatiblenonarray
+		return !base.IsArray()
+	case 3500: // anyenum
+		return base.IsEnum()
+	case 3831, 5080: // anyrange, anycompatiblerange
+		return base.IsRange()
+	case 4537, 4538: // anymultirange, anycompatiblemultirange
+		return base.IsMultirange()
+	case 2249: // record
+		return base.IsComposite()
+	case 2287: // record[]
+		return base.IsArray() && base.Element().IsComposite()
+	default:
+		_, ok := catalog.ImplicitBinaryCast(view, input.ID(), target)
+		return ok
+	}
+}
+
+// BindExclusionOperator rebinds a stored builtin operator, or the builtin
+// equality required by a partition key, without consulting session settings.
 func BindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype.IndexClass, name string) (sqltype.ExclusionOperator, error) {
-	class, err := BindClassSupport(view, class)
+	path := [...]ids.ObjectAddress{exclusionBuiltinNamespace}
+	return bindExclusionOperator(view, usage, class, name, parser.ObjectName{}, path[:])
+}
+
+func bindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype.IndexClass, name string, raw parser.ObjectName, path []ids.ObjectAddress) (sqltype.ExclusionOperator, error) {
+	var btreeGiST extension.BtreeGiSTBindings
+	class, err := bindCurrentClassSupport(view, class, &btreeGiST)
 	if err != nil {
 		return sqltype.ExclusionOperator{}, err
 	}
@@ -437,11 +586,62 @@ func BindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 	if !ok {
 		return sqltype.ExclusionOperator{}, fmt.Errorf("stuntgres: missing exclusion operator class")
 	}
-	family := uint32(fact.Family)
-	// Resolve membership for the logical operator's inputs, independently of
-	// binary-compatible index admission. An integer column admitted by oid_ops
-	// still uses =(integer,integer), not the family's =(oid,oid).
 	t := usage.Type.BaseType()
+	if class.IsGiST() || class.IsSPGiST() {
+		if name == "!=" {
+			name = "<>"
+		}
+		selected, err := selectExclusionOperator(view, path, name, raw, usage.Type)
+		if err != nil {
+			return sqltype.ExclusionOperator{}, err
+		}
+		if selected.Commutator != selected.Address().ObjectID {
+			d := sqlstate.New("42809", "operator "+exclusionOperatorSignature(view, selected, t)+" is not commutative")
+			d.Detail = "Only commutative operators can be used in exclusion constraints."
+			return sqltype.ExclusionOperator{}, d
+		}
+		if hasBtreeGiSTOrigin(fact) {
+			var strategy int16
+			switch name {
+			case "=":
+				strategy = 3
+			case "<>":
+				strategy = 6
+			}
+			// Loose family rows can be customized. Only the released seeded
+			// operator for this input can authorize the stock typed predicate.
+			selectedOID := selected.Address().ObjectID
+			if strategy != 0 && selectedOID != 0 && btreeGiST.Search[strategy-1] == selectedOID {
+				row, ok := view.FamilyOperator(fact.Family, fact.InputType, fact.InputType, strategy, 's')
+				if ok && row.Operator == selectedOID {
+					if err := (OperatorProvider{}).Validate(view, selected); err != nil {
+						return sqltype.ExclusionOperator{}, err
+					}
+					return sqltype.BindBtreeGiSTExclusion(usage, class, strategy, uint32(row.Address().ObjectID))
+				}
+			}
+			return sqltype.ExclusionOperator{}, exclusionNonmember(exclusionOperatorSignature(view, selected, t), class.Family)
+		}
+		for _, descriptor := range view.Descriptors() {
+			row, ok := descriptor.(*catalog.OperatorFamilyOperator)
+			if !ok ||
+				row.Family != fact.Family ||
+				row.Method != fact.Method ||
+				row.Left != selected.Left ||
+				row.Right != selected.Right ||
+				row.Purpose != 's' {
+				continue
+			}
+			if row.Operator != selected.Address().ObjectID || selected.Result != ids.OID(sqltype.Bool) ||
+				selected.Namespace() != exclusionBuiltinNamespace {
+				continue
+			}
+			return sqltype.BindExclusionOperator(usage, class, name, uint32(row.Address().ObjectID))
+		}
+		return sqltype.ExclusionOperator{}, exclusionNonmember(exclusionOperatorSignature(view, selected, t), class.Family)
+	}
+	// Binary-compatible class admission does not change the logical inputs
+	// of a builtin comparison: integer still uses =(integer,integer), not =(oid,oid).
 	input := t.ID()
 	switch input {
 	case sqltype.VarChar:
@@ -463,54 +663,6 @@ func BindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 	if t.IsEnum() {
 		input = 3500 // Released polymorphic anyenum operator input.
 	}
-	if class.IsGiST() || class.IsSPGiST() {
-		if name == "!=" {
-			name = "<>"
-		}
-		var selected *catalog.Operator
-		key := catalog.OperatorNameKey{Namespace: ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}, Name: name}
-		for _, address := range view.State().OperatorNames().Buckets[key] {
-			operator, exists := view.Operator(address)
-			if exists && operator.Left == ids.OID(input) && operator.Right == ids.OID(input) {
-				selected = operator
-				break
-			}
-		}
-		if selected == nil {
-			return sqltype.ExclusionOperator{}, &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42883",
-				Message:             fmt.Sprintf("operator does not exist: %s %s %s", t.DiagnosticName(), name, t.DiagnosticName()),
-				Hint:                "No operator matches the given name and argument types. You might need to add explicit type casts.",
-			}
-		}
-		if selected.Commutator != selected.Address().ObjectID {
-			return sqltype.ExclusionOperator{}, &sqlstate.Error{
-				Severity:            "ERROR",
-				SeverityUnlocalized: "ERROR",
-				Code:                "42809",
-				Message:             fmt.Sprintf("operator %s(%s,%s) is not commutative", name, t.DiagnosticName(), t.DiagnosticName()),
-				Detail:              "Only commutative operators can be used in exclusion constraints.",
-			}
-		}
-		for _, descriptor := range view.Descriptors() {
-			row, ok := descriptor.(*catalog.OperatorFamilyOperator)
-			if !ok ||
-				row.Family != ids.OID(family) ||
-				row.Method != ids.OID(class.MethodOID()) ||
-				row.Left != ids.OID(input) ||
-				row.Right != ids.OID(input) ||
-				row.Purpose != 's' {
-				continue
-			}
-			if row.Operator != selected.Address().ObjectID || selected.Result != 16 {
-				continue
-			}
-			return sqltype.BindExclusionOperator(usage, class, name, uint32(row.Address().ObjectID))
-		}
-		return sqltype.BindExclusionOperator(usage, class, name, 0)
-	}
 	strategy := int16(0)
 	if name == "=" {
 		strategy = 3
@@ -520,7 +672,7 @@ func BindExclusionOperator(view catalog.Read, usage sqltype.Usage, class sqltype
 	}
 	var member uint32
 	if strategy != 0 {
-		row, ok := view.FamilyOperator(ids.OID(family), ids.OID(input), ids.OID(input), strategy, 's')
+		row, ok := view.FamilyOperator(fact.Family, ids.OID(input), ids.OID(input), strategy, 's')
 		if ok {
 			operator, exists := view.Operator(ids.ObjectAddress{ClassID: ids.OperatorClassID, ObjectID: row.Operator})
 			if exists && operator.Name() == name && operator.Left == ids.OID(input) && operator.Right == ids.OID(input) {

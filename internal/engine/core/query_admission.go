@@ -419,7 +419,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					captureForeign,
 				)
 				if err == nil && program == nil {
-					err = e.captureHashIndexesLocked(scope, leaf, source, mark)
+					err = e.captureQueryIndexesLocked(scope, leaf, source, mark, len(leaves) == 1)
 					if err != nil {
 						source.Close()
 						source = nil
@@ -585,9 +585,9 @@ type inquirySnapshot struct {
 	searchPathResults         [2]sqltype.Value
 }
 
-// captureHashIndexesLocked captures hash and bloom roots from one published
-// engine state under the same e.mu window as visibility-prefix capture.
-func (e *Engine) captureHashIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
+// captureQueryIndexesLocked captures roots from one published engine state
+// under the same mutex window as visibility-prefix capture.
+func (e *Engine) captureQueryIndexesLocked(scope *StatementScope, leaf exec.Leaf, source *exec.Source, mark plan.RowMark, single bool) error {
 	in := index.HashCapture{
 		Eligible:  scope.implicit && scope.Catalog == nil,
 		Live:      e.Catalog.State,
@@ -599,7 +599,13 @@ func (e *Engine) captureHashIndexesLocked(scope *StatementScope, leaf exec.Leaf,
 	if err := index.CaptureHashIndexesLocked(in, leaf, source, mark); err != nil {
 		return err
 	}
-	return index.CaptureBloomIndexesLocked(in, leaf, source, mark)
+	if err := index.CaptureBloomIndexesLocked(in, leaf, source, mark); err != nil {
+		return err
+	}
+	if single && scope.PlannerMethods.NoSeqScan && !scope.PlannerMethods.NoIndexScan {
+		return index.CaptureBtreeGiSTIndexesLocked(in, leaf, source, mark)
+	}
+	return nil
 }
 
 func borrowQueryAuthority(s *exec.Source, scope *StatementScope) {

@@ -69,15 +69,22 @@ func currentRoutineDeclaration(view catalog.Read, captured *catalog.Procedure) (
 		// These authentic native bodies follow current routine environments,
 		// not captured execution attributes. Keep every sealed recipe field
 		// exact and validate the current installation before that exception.
-		if !extension.StockDblink.SupportsRoutineEnvironment(current) || !extension.StockDblink.SupportsRoutineEnvironment(captured) {
+		compatible := *captured
+		switch {
+		case extension.StockDblink.SupportsRoutineEnvironment(current) && extension.StockDblink.SupportsRoutineEnvironment(captured):
+			if err := extension.StockDblink.ValidateProcedure(view, current); err != nil {
+				return nil, err
+			}
+			compatible.Parallel, compatible.Cost, compatible.Rows = current.Parallel, current.Cost, current.Rows
+		case current.Implementation == extension.StockBtreeGiST && captured.Implementation == extension.StockBtreeGiST:
+			if err := extension.StockBtreeGiST.ValidateProcedure(view, current); err != nil {
+				return nil, err
+			}
+			compatible.Parallel, compatible.Cost = current.Parallel, current.Cost
+		default:
 			return nil, fmt.Errorf("stuntgres: stale routine declaration carrier")
 		}
-		if err := extension.StockDblink.ValidateProcedure(view, current); err != nil {
-			return nil, err
-		}
-		compatible := *captured
 		compatible.SecurityDefiner, compatible.Configuration = current.SecurityDefiner, current.Configuration
-		compatible.Parallel, compatible.Cost, compatible.Rows = current.Parallel, current.Cost, current.Rows
 		if !SameRoutineDeclaration(current, &compatible) {
 			return nil, fmt.Errorf("stuntgres: stale routine declaration carrier")
 		}

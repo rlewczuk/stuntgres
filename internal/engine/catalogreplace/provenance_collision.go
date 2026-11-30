@@ -67,6 +67,15 @@ func ProvenanceCollisionMapping(
 				return nil, err
 			}
 		}
+		for a, member := range i.FamilyMembers {
+			if err := reserve(a); err != nil {
+				return nil, err
+			}
+			// A dropped adopted family is neither a member nor live.
+			if err := reserve(catalog.OperatorFamilyMemberFamily(member)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return mapping, nil
 }

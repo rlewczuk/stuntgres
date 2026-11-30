@@ -36,7 +36,7 @@ const (
 func (d *Descriptor) HasInstalledScalarIO() bool {
 	return d != nil &&
 		!d.IsDomain() &&
-		(d.IsSeg() || d.IsHstore() || d.IsQueryInt() || d.IsIntbigGkey() || d.IsLquery() || d.IsLtree() || d.IsLtxtquery() || d.IsCube() || d.IsCitext() || d.IsISN())
+		(d.IsSeg() || d.IsHstore() || d.IsQueryInt() || d.IsIntbigGkey() || d.IsGiSTStorageKey() || d.IsLquery() || d.IsLtree() || d.IsLtxtquery() || d.IsCube() || d.IsCitext() || d.IsISN())
 }
 
 // ContainsInstalledScalarIO follows the same recursive codec graph as input and

@@ -47,7 +47,7 @@ func bufferUnitPortal(t *testing.T, e *core.Engine, s *session.Session, name, qu
 }
 func bufferUnitReleased(t *testing.T, source *exec.Source) {
 	t.Helper()
-	if source.ReadLease != nil || source.View != nil || source.Host != nil || source.Authority != nil || source.NestedStage != nil || source.NestedRoot != nil || source.Sources != nil || source.HashIndexes != nil || source.BloomIndexes != nil {
+	if source.ReadLease != nil || source.View != nil || source.Host != nil || source.Authority != nil || source.NestedStage != nil || source.NestedRoot != nil || source.Sources != nil || source.HashIndexes != nil || source.BloomIndexes != nil || source.BtreeGiSTIndexes != nil {
 		t.Fatal("terminal source retained borrowed/live resources")
 	}
 }

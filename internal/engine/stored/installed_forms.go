@@ -9,6 +9,7 @@ import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
+	"stuntgres/internal/engine/regobj"
 )
 
 // installedForm contains only immutable diagnostics and call shape shared by both renderers.
@@ -25,6 +26,7 @@ type installedForm struct {
 var installedForms = map[reflect.Type]*installedForm{
 	reflect.TypeFor[plan.InstalledAmcheckExpr]():                {invalidReference: "stuntgres: invalid stored amcheck reference", deparseNamespace: "stuntgres: missing amcheck namespace", storedNamespace: "stuntgres: missing amcheck namespace", customCall: true},
 	reflect.TypeFor[plan.InstalledAutoincExpr]():                {invalidReference: "stuntgres: invalid stored autoinc reference", deparseNamespace: "stuntgres: missing autoinc namespace", storedNamespace: "stuntgres: missing autoinc namespace", customCall: false},
+	reflect.TypeFor[plan.InstalledBtreeGiSTExpr]():              {invalidReference: "stuntgres: invalid stored btree_gist scalar reference", deparseNamespace: "stuntgres: missing btree_gist scalar function namespace", storedNamespace: "stuntgres: missing stored btree_gist scalar namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledConnectbyExpr]():              {invalidReference: "", deparseNamespace: "stuntgres: missing connectby namespace", storedNamespace: "stuntgres: missing stored connectby namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledCryptoExpr]():                 {invalidReference: "stuntgres: invalid stored crypto reference", deparseNamespace: "stuntgres: missing crypto function namespace", storedNamespace: "stuntgres: missing stored crypto namespace", customCall: false},
 	reflect.TypeFor[plan.InstalledCubeExpr]():                   {invalidReference: "stuntgres: invalid stored cube reference", deparseNamespace: "stuntgres: missing cube function namespace", storedNamespace: "stuntgres: missing stored cube namespace", customCall: false},
@@ -149,6 +151,20 @@ func (r *Deparser) installedSQL(
 		}
 		name := identifier(namespace.Name()) + "." + identifier(procedure.Name())
 		return function(name, n.Args, true)
+	case plan.InstalledBtreeGiSTExpr:
+		procedure, err := currentBtreeGiSTProcedure(n, r.Catalog)
+		if err != nil {
+			return "", err
+		}
+		namespace, ok := r.Catalog.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(form.deparseNamespace)
+		}
+		name := identifier(procedure.Name())
+		if !regobj.NamedObjectVisible(r.Catalog, r.Path, procedure) {
+			name = identifier(namespace.Name()) + "." + name
+		}
+		return function(name, n.Children(), true)
 	case plan.InstalledCubeSpatialExpr:
 		procedure, err := currentCubeSpatialProcedure(n, r.Catalog)
 		if err != nil {
@@ -616,6 +632,27 @@ func (r *ScalarRenderer) installedSQL(
 		r.record(n.Ref)
 		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
 		return r.functionSQL(ctx, view, name, n.Args)
+	case plan.InstalledBtreeGiSTExpr:
+		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) {
+			return "", errors.New(form.invalidReference)
+		}
+		procedure, err := currentBtreeGiSTProcedure(n, view)
+		if err != nil {
+			return "", err
+		}
+		namespace, ok := view.Namespace(procedure.Namespace())
+		if !ok {
+			return "", errors.New(form.storedNamespace)
+		}
+		r.record(n.Ref)
+		name := catalog.QuoteIdentifier(namespace.Name()) + "." + catalog.QuoteIdentifier(procedure.Name())
+		text := make([]string, len(n.Children()))
+		for i, arg := range n.Children() {
+			if text[i], err = r.distanceOperandSQL(ctx, view, arg); err != nil {
+				return "", err
+			}
+		}
+		return name + "(" + strings.Join(text, ", ") + ")", nil
 	case plan.InstalledCubeSpatialExpr:
 		if !ReferenceEpochValid(view, r.retainedConsumer(), n.Ref) || n.Ref.Address.SubID != 0 || !r.sameRoutineDescriptor(view, n.Ref.Address, n.Procedure) {
 			return "", errors.New(form.invalidReference)

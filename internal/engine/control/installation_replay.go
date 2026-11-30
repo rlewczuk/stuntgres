@@ -195,6 +195,9 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if err := s.reconcileInstallationFamilies(item, baseline, reservedNames); err != nil {
+			return err
+		}
 		extName := catalog.QuoteIdentifier(recipe.Provider)
 		detached := map[ids.ObjectAddress]bool{}
 		receiverCleanup := false
@@ -281,7 +284,11 @@ func (s *dumpScript) prepareInstallationReplay(ctx context.Context) error {
 			deferred = append(deferred, place)
 			return nil
 		}
-		return s.placeInstallation(schedule, place, &dictionaries, &templates, installedProviders, &authority)
+		if err := s.placeInstallation(schedule, place, &dictionaries, &templates, installedProviders, &authority); err != nil {
+			return err
+		}
+		s.retireMissingInstallationFamilies(item)
+		return nil
 	}
 	for i := range items {
 		if err := process(i); err != nil {

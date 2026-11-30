@@ -376,6 +376,14 @@ func (b *Binder) BindCatalogOperator(raw parser.OperatorExpr, policy ExpressionP
 // Synthetic argument slots are binder-local, cannot occur in parsed SQL, and
 // are restored even if the selected provider rejects an unsupported signature.
 func (b *Binder) BindSelectedOperatorRoutine(d *catalog.Procedure, args []expr.Expr, pos parser.Position) (expr.Expr, error) {
+	if d.Implementation == extension.StockBtreeGiST {
+		properties := expr.Properties{Volatility: d.Volatility}
+		for _, arg := range args {
+			properties = expr.MergeProperties(properties, arg.Properties())
+		}
+		node, _, err := b.bindBtreeGiSTScalar(b.BindingCatalog(), d, args, pos, properties)
+		return node, err
+	}
 	if extension.IsnProviderOf(d) == extension.StockIsn {
 		return b.bindIsnRoutine(d, args, pos, false)
 	}

@@ -23,7 +23,7 @@ func PlannerSourceRows(store *storage.Relation) float64 {
 
 // explainScan consumes native planner metadata without scanning rows or
 // evaluating probes. Opening an eligible method still owns its real factory.
-func (r *Renderer) explainScan(filter *plan.FilterNode, frame uint32) (plan.ScanDecision, error) {
+func (r *Renderer) explainScan(filter *plan.FilterNode, frame uint32, scalarOnly bool) (plan.ScanDecision, error) {
 	costs := r.host.Operation().PlannerCosts
 	leaf, ok := filter.Child.(*plan.SourceNode)
 	if !ok {
@@ -54,8 +54,22 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, frame uint32) (plan.Scan
 	}
 	var indexes []exec.CapturedHashIndex
 	var bloom []exec.CapturedBloomIndex
+	var gist []exec.CapturedBtreeGiSTIndex
+	methods := r.host.AdmittedPlannerMethods()
+	gistEligible := methods.NoSeqScan && !methods.NoIndexScan && !r.rowMarked &&
+		r.host.PendingCatalog() == nil && len(r.viewActive) == 0 && !r.foreign.outer && !r.foreign.invocation &&
+		relation.Membership == nil && relation.Inheritance == nil && !relation.Security.RLSEnabled &&
+		store == engineStore.Relations[leaf.Ref.Address] && len(store.RepairedVersions()) == 0
 	for address, carrier := range engineStore.IndexRoots {
 		idx, ok := r.auth.Catalog.Relation(address)
+		if gistEligible && ok {
+			if capture, _, eligible := index.BtreeGiSTRootCapture(r.auth.Catalog, relation, idx, carrier); eligible {
+				gist = append(gist, capture)
+			}
+		}
+		if scalarOnly {
+			continue
+		}
 		if ok && idx.SQLIndex != nil && idx.SQLIndex.Parent == leaf.Ref.Address && index.BloomRootCompatible(r.auth.Catalog, relation, idx, carrier) {
 			root := carrier.Bloom
 			if root.Storage == store && root.Generation == store.Generation && root.Prefix == len(store.Versions) && root.Ends == store.Ends {
@@ -105,6 +119,8 @@ func (r *Renderer) explainScan(filter *plan.FilterNode, frame uint32) (plan.Scan
 	slices.SortFunc(bloom, func(a, b exec.CapturedBloomIndex) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
 	// OrdinaryEquality/EqualityFor inspect concrete typed metadata only;
 	// neither invokes the class's hash/equality implementation.
-	decision := exec.ChooseScan(filter, leaf.Ref, 1, frame, r.host.AdmittedPlannerMethods(), costs, rows, 1, indexes)
-	return exec.ChooseBloomScan(decision, filter, leaf.Ref, 1, frame, r.host.AdmittedPlannerMethods(), costs, rows, 1, bloom), nil
+	decision := exec.ChooseScan(filter, leaf.Ref, 1, frame, methods, costs, rows, 1, indexes)
+	decision = exec.ChooseBloomScan(decision, filter, leaf.Ref, 1, frame, methods, costs, rows, 1, bloom)
+	slices.SortFunc(gist, func(a, b exec.CapturedBtreeGiSTIndex) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	return exec.ChooseBtreeGiSTScan(decision, filter, leaf.Ref, 1, frame, methods, gist), nil
 }

@@ -23,6 +23,7 @@ func ImportScalarTypesLocked(next *catalog.State, mapping map[ids.ObjectAddress]
 				!d.SQLType.IsSeg() &&
 				!d.SQLType.IsQueryInt() &&
 				!d.SQLType.IsIntbigGkey() &&
+				!d.SQLType.IsGiSTStorageKey() &&
 				(!d.SQLType.IsLquery() && !d.SQLType.IsLtree() && !d.SQLType.IsLtxtquery()) &&
 				!d.SQLType.IsCube() &&
 				!d.SQLType.IsCitext() &&
@@ -85,6 +86,8 @@ func ImportScalarTypesLocked(next *catalog.State, mapping map[ids.ObjectAddress]
 			typ, err = sqltype.Seg(sqltype.ID(target.ObjectID), d.Name(), source.SQLName())
 		} else if source.IsIntbigGkey() {
 			typ, err = sqltype.IntbigGkey(sqltype.ID(target.ObjectID), d.Name(), source.SQLName())
+		} else if source.IsGiSTStorageKey() {
+			typ, err = sqltype.GiSTStorageKey(sqltype.ID(target.ObjectID), d.Name(), source.SQLName(), source.PostgreSQLTypeLength())
 		} else {
 			typ, err = sqltype.QueryInt(sqltype.ID(target.ObjectID), d.Name(), source.SQLName())
 		}

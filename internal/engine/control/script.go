@@ -108,6 +108,7 @@ type dumpEvents struct {
 // statements, metadata and membership.
 type dumpInstallation struct {
 	extensionMetadata       map[ids.OID]string
+	recreatedFamilies       map[ids.OID]bool
 	statements              []string
 	membershipStatements    []string
 	preservedSeedMembership map[ids.ObjectAddress]ids.ObjectAddress
@@ -667,6 +668,10 @@ func (s *dumpScript) renderDeclarations(ctx context.Context, viewOrder []ids.OID
 	}
 	if err := index.OperatorFamilyDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.OperatorFamilies, s.events.declarations); err != nil {
 		return err
+	}
+	for oid := range s.installation.recreatedFamilies {
+		// Keep the graph event so ordinary consumers can still depend on it.
+		s.events.declarations[oid] = dump.Statement{Owner: "postgres"}
 	}
 	s.seeds.operatorLinks, err = routine.OperatorDumpStatements(ctx, Presenter{}, s.Catalog, s.DomainRoles, s.Operators, s.events.declarations)
 	return err

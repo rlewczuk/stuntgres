@@ -426,7 +426,7 @@ func stageOperatorMembers(
 			}
 			if stored != nil {
 				if class != nil {
-					return classMemberCollision(requested)
+					return catalog.OperatorFamilyMemberCollision(requested, false)
 				}
 				return familyError(
 					"42710",
@@ -442,16 +442,7 @@ func stageOperatorMembers(
 			if member, ok := requested.(*catalog.OperatorFamilyOperator); ok {
 				identity := operatorIdentity{member.Operator, member.Purpose}
 				if operatorMembers[identity] {
-					return &sqlstate.Error{
-						Severity:            "ERROR",
-						SeverityUnlocalized: "ERROR",
-						Code:                "23505",
-						Message:             `duplicate key value violates unique constraint "pg_amop_opr_fam_index"`,
-						Detail:              fmt.Sprintf("Key (amopopr, amoppurpose, amopfamily)=(%d, %c, %d) already exists.", member.Operator, member.Purpose, member.Family),
-						Schema:              "pg_catalog",
-						Table:               "pg_amop",
-						Constraint:          "pg_amop_opr_fam_index",
-					}
+					return catalog.OperatorFamilyMemberCollision(member, true)
 				}
 				operatorMembers[identity] = true
 			}

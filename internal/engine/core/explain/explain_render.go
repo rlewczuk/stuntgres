@@ -198,14 +198,21 @@ func (r *Renderer) query(query *plan.Query) (*Tree, error) {
 	previousFilter, previousDecision := r.scanFilter, r.scanDecision
 	defer func() { r.scanFilter, r.scanDecision = previousFilter, previousDecision }()
 	r.scanFilter = exec.HashQueryFilter(query.Root)
+	scalarOnly := r.scanFilter == nil
+	if scalarOnly && r.host.AdmittedPlannerMethods().NoSeqScan {
+		r.scanFilter = exec.BtreeGiSTQueryFilter(query.Root)
+	}
 	if r.scanFilter != nil {
 		frame := query.Root.(*plan.ProjectNode).Frame
 		if frame == 0 {
 			frame = 1
 		}
-		r.scanDecision, err = r.explainScan(r.scanFilter, frame)
+		r.scanDecision, err = r.explainScan(r.scanFilter, frame, scalarOnly)
 		if err != nil {
 			return nil, err
+		}
+		if scalarOnly && r.scanDecision.Method != plan.BtreeGiSTCandidates {
+			r.scanFilter = nil
 		}
 	}
 	r.register(query.Root)
@@ -743,11 +750,15 @@ func (r *Renderer) node(root plan.Node, synthetic ...plan.Node) (*Tree, error) {
 			tree.details = append(tree.details, "Access Method: Bloom Candidates", "Index: "+r.scanDecision.IndexName)
 			r.property(tree, "Access Method", "Bloom Candidates")
 			r.property(tree, "Index", r.scanDecision.IndexName)
+		} else if r.scanDecision.Method == plan.BtreeGiSTCandidates {
+			tree.details = append(tree.details, "Access Method: GiST Scalar Candidates", "Index: "+r.scanDecision.IndexName)
+			r.property(tree, "Access Method", "GiST Scalar Candidates")
+			r.property(tree, "Index", r.scanDecision.IndexName)
 		} else {
 			tree.details = append(tree.details, "Access Method: Full Scan")
 			r.property(tree, "Access Method", "Full Scan")
 		}
-		if r.options.Costs {
+		if r.options.Costs && r.scanDecision.Method != plan.BtreeGiSTCandidates {
 			tree.details = append(tree.details, fmt.Sprintf("CPU Cost: %.6g", r.scanDecision.Cost()))
 			r.property(tree, "CPU Cost", r.scanDecision.Cost())
 		}

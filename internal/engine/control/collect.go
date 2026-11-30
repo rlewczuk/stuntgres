@@ -85,7 +85,8 @@ func CaptureDump(ctx context.Context, source Source) (*Capture, error) {
 // the source they read. It never outlives Engine.mu.
 type dumpCollection struct {
 	*Capture
-	source Source
+	source                 Source
+	recreatedFamilyMembers map[ids.ObjectAddress]catalog.Descriptor
 }
 
 // Collect builds the builtin-schema preamble, then hands every descriptor of
@@ -118,6 +119,26 @@ func Collect(ctx context.Context, source Source) (*Capture, error) {
 			ExternalRequirements: fdw.ExternalRequirements(source.Catalog, source.Foreign.DblinkProvider(), source.Foreign.PostgresFDWProvider()),
 		},
 		source: source,
+	}
+	// Recipe-owned pg_amop/pg_amproc rows are not extension members. Index
+	// their live identities before collecting ordinary family mutations.
+	for _, d := range source.State.Descriptors() {
+		var recipe *catalog.Installation
+		if ext, ok := d.(*catalog.Extension); ok {
+			recipe = ext.Installation
+		} else if origin := catalog.DescriptorOrigin(d); origin != nil {
+			recipe = origin.Installation
+		}
+		if recipe == nil || len(recipe.FamilyMembers) == 0 || c.recreatedFamilyMembers[recipe.Cohort] != nil {
+			continue
+		}
+		if c.recreatedFamilyMembers == nil {
+			c.recreatedFamilyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, len(recipe.FamilyMembers)+1)
+		}
+		c.recreatedFamilyMembers[recipe.Cohort] = d
+		for address, member := range recipe.FamilyMembers {
+			c.recreatedFamilyMembers[address] = member
+		}
 	}
 	for a, d := range source.State.Descriptors() {
 		if err := c.collect(ctx, a, d); err != nil {

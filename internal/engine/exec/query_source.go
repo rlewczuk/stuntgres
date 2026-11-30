@@ -54,6 +54,8 @@ type Source struct {
 	Visible          []int
 	HashIndexes      []CapturedHashIndex
 	BloomIndexes     []CapturedBloomIndex
+	BtreeGiSTIndexes []CapturedBtreeGiSTIndex
+	btreeGiSTFilter  *plan.FilterNode // Exact filter chosen at top-level scan admission.
 	PlannerCosts     settings.PlannerCosts
 	PlannerRows      float64 // Detached maintenance estimate, or the logical default.
 	PlannerColumns   int
@@ -212,6 +214,8 @@ func (s *Source) Close() {
 	s.Sources = nil
 	s.HashIndexes = nil
 	s.BloomIndexes = nil
+	s.BtreeGiSTIndexes = nil
+	s.btreeGiSTFilter = nil
 	s.CatalogKeys = nil
 	s.BranchPruner = nil
 	if s.NestedStage != nil {

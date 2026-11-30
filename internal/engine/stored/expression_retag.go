@@ -349,6 +349,17 @@ func mapExpressionWithProcedure(
 			w.err = n.ValidateStoredProvider()
 		}
 		rebound = n
+	case plan.InstalledBtreeGiSTExpr:
+		for i, arg := range n.Args {
+			if arg != nil {
+				n.Args[i] = child(arg)
+			}
+		}
+		n.Info = w.info
+		if w.err == nil && view.State() != nil {
+			w.err = ValidateInstalledBtreeGiST(n, view)
+		}
+		rebound = n
 	case plan.InstalledPgPrewarmExpr, plan.InstalledPgFreespaceExpr, plan.InstalledPgBuffercacheEvictionExpr,
 		plan.InstalledPgBuffercacheAggregateExpr, plan.InstalledPgvisibilityExpr, plan.InstalledPgsurgeryExpr,
 		plan.InstalledDblinkQueryExpr, plan.InstalledDblinkConnectionExpr, plan.InstalledDblinkBuildSQLDeleteExpr, plan.InstalledDblinkBuildSQLInsertExpr,

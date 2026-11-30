@@ -122,25 +122,3 @@ func StageCreateOperatorClass(h FamilyDDLHost, auth ddl.Authority, s *parser.Cre
 		beforeStore,
 	)
 }
-
-func classMemberCollision(d catalog.Descriptor) error {
-	var table, constraint, detail string
-	switch m := d.(type) {
-	case *catalog.OperatorFamilySupport:
-		table, constraint = "pg_amproc", "pg_amproc_fam_proc_index"
-		detail = fmt.Sprintf("Key (amprocfamily, amproclefttype, amprocrighttype, amprocnum)=(%d, %d, %d, %d) already exists.", m.Family, m.Left, m.Right, m.Number)
-	case *catalog.OperatorFamilyOperator:
-		table, constraint = "pg_amop", "pg_amop_fam_strat_index"
-		detail = fmt.Sprintf("Key (amopfamily, amoplefttype, amoprighttype, amopstrategy)=(%d, %d, %d, %d) already exists.", m.Family, m.Left, m.Right, m.Number)
-	}
-	return &sqlstate.Error{
-		Severity:            "ERROR",
-		SeverityUnlocalized: "ERROR",
-		Code:                "23505",
-		Message:             fmt.Sprintf(`duplicate key value violates unique constraint "%s"`, constraint),
-		Detail:              detail,
-		Schema:              "pg_catalog",
-		Table:               table,
-		Constraint:          constraint,
-	}
-}

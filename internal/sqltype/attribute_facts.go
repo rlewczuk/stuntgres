@@ -44,6 +44,12 @@ func (d *Descriptor) AttributeFacts() PostgreSQLAttributeFacts {
 		f.Alignment = "d"
 		return f
 	}
+	if d.IsGiSTStorageKey() {
+		if f.Length == -1 {
+			f.Storage = "x"
+		}
+		return f
+	}
 	if d.IsCitext() || d.IsHstore() || d.IsLquery() || d.IsLtree() || d.IsLtxtquery() {
 		f.Storage = "x"
 		return f

@@ -45,9 +45,14 @@ func ChooseScan(
 // AdmitScan copies a detached decision onto this execution-owned source before
 // a cursor/portal can retain it. Reopening that source never reads settings.
 func AdmitScan(root plan.Node, source *Source) {
+	admitScan(root, source, true)
+}
+
+func admitScan(root plan.Node, source *Source, topLevel bool) {
 	if source == nil {
 		return
 	}
+	source.btreeGiSTFilter = nil
 	filter := HashQueryFilter(root)
 	frame := uint32(1)
 	if project, ok := root.(*plan.ProjectNode); ok && project.Frame != 0 {
@@ -55,6 +60,7 @@ func AdmitScan(root plan.Node, source *Source) {
 	}
 	indexes := source.HashIndexes
 	bloom := source.BloomIndexes
+	gist := source.BtreeGiSTIndexes
 	if source.RLS != nil ||
 		source.RlsDenied ||
 		source.Input != nil ||
@@ -64,22 +70,33 @@ func AdmitScan(root plan.Node, source *Source) {
 		source.Sources != nil {
 		indexes = nil
 		bloom = nil
+		gist = nil
 	}
 	fraction := source.ScanFraction
 	if fraction == 0 {
 		fraction = 1
 	} // Sources constructed without cursor admission are ordinary.
-	source.ScanDecision = ChooseScan(filter, source.Ref, 1, frame, sourcePlannerMethods(source), source.PlannerCosts, source.PlannerRows, fraction, indexes)
+	methods := sourcePlannerMethods(source)
+	source.ScanDecision = ChooseScan(filter, source.Ref, 1, frame, methods, source.PlannerCosts, source.PlannerRows, fraction, indexes)
 	source.ScanDecision = ChooseBloomScan(
 		source.ScanDecision,
 		filter,
 		source.Ref,
 		1,
 		frame,
-		sourcePlannerMethods(source),
+		methods,
 		source.PlannerCosts,
 		source.PlannerRows,
 		fraction,
 		bloom,
 	)
+	if topLevel && len(gist) != 0 && source.StoredRef == (ids.ObjectRef{}) && source.RoutineChecks == nil && source.Locks == nil && source.PartialMask == nil {
+		if filter == nil {
+			filter = BtreeGiSTQueryFilter(root)
+		}
+		source.ScanDecision = ChooseBtreeGiSTScan(source.ScanDecision, filter, source.Ref, 1, frame, methods, gist)
+		if source.ScanDecision.Method == plan.BtreeGiSTCandidates {
+			source.btreeGiSTFilter = filter
+		}
+	}
 }

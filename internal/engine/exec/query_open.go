@@ -322,6 +322,13 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			}
 		}
 		if candidates == nil {
+			candidates, err = btreeGiSTFilterCandidates(ctx, state, n, &child)
+			if err != nil {
+				child.Close()
+				return Stage{}, err
+			}
+		}
+		if candidates == nil {
 			candidates = catalogKeyCandidates(ctx, state, n, &child)
 			keyed = candidates != nil
 		}
@@ -339,8 +346,8 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			if err != nil {
 				return false, err
 			}
-			// Catalog key positions belong to the child's previous rows.
-			if branches.selection.Applied || keyed || out.HashCandidates != nil && out.HashCandidates.Bloom != nil {
+			// Captured candidate ordinals belong to the child's previous rows.
+			if branches.selection.Applied || keyed || out.HashCandidates != nil && (out.HashCandidates.Bloom != nil || out.HashCandidates.GiST != nil) {
 				candidates, out.HashCandidates = nil, nil
 			}
 		} else {

@@ -133,6 +133,7 @@ const (
 	extNone extensionType = iota
 	extQueryInt
 	extIntbigGkey
+	extGiSTStorageKey
 	extSeg
 	extLquery
 	extLtree
@@ -160,6 +161,7 @@ type Descriptor struct {
 	element                             *Descriptor
 	associatedArray                     ID
 	delimiter                           byte
+	gistKeyLength                       int16
 	enum                                *enumDefinition
 	ext                                 extensionType
 	composite                           *compositeDefinition
@@ -204,6 +206,9 @@ func (d *Descriptor) PostgreSQLTypeLength() int16 {
 	}
 	if d.IsSeg() {
 		return 12
+	}
+	if d.IsGiSTStorageKey() {
+		return d.gistKeyLength
 	}
 	if d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc() {
 		return 8
@@ -644,6 +649,10 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 	if fromEnum.IsIntbigGkey() != toEnum.IsIntbigGkey() || fromEnum.IsIntbigGkey() && !v.null {
 		return Value{}, fmt.Errorf("incompatible intbig_gkey declaration or payload")
 	}
+	if fromEnum.IsGiSTStorageKey() != toEnum.IsGiSTStorageKey() ||
+		fromEnum.IsGiSTStorageKey() && (!v.null || fromEnum.gistKeyLength != toEnum.gistKeyLength) {
+		return Value{}, fmt.Errorf("incompatible GiST storage key declaration or payload")
+	}
 	if fromEnum.IsLquery() != toEnum.IsLquery() || fromEnum.IsLquery() && (fromEnum != toEnum || !v.null && !v.validLquery()) {
 		return Value{}, fmt.Errorf("incompatible lquery generation or payload")
 	}
@@ -948,6 +957,9 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	}
 	if d.IsIntbigGkey() {
 		return Value{}, sqlstate.New("0A000", "cannot accept a value of type intbig_gkey")
+	}
+	if d.IsGiSTStorageKey() {
+		return Value{}, d.gistStorageKeyInputError(env)
 	}
 	if d.IsCatalogVector() {
 		if err := ValidateTextInput(text); err != nil {
@@ -1376,6 +1388,9 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.IsIntbigGkey() {
 		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
 	}
+	if d.IsGiSTStorageKey() {
+		return "", gistStorageKeyOutputError()
+	}
 	if d.IsDomain() {
 		v.typ = d.BaseType()
 		return v.typ.OutputWithEnvironment(ctx, v, env)
@@ -1707,6 +1722,9 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 	}
 	if d.IsIntbigGkey() {
 		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
+	}
+	if d.IsGiSTStorageKey() {
+		return "", gistStorageKeyOutputError()
 	}
 	if d.IsLquery() {
 		text, err := d.lqueryOutput(ctx, v)

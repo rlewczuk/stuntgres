@@ -82,11 +82,12 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 	if p.GinSupport != 0 {
 		return invalid()
 	}
-	if p.SecurityDefiner && !StockInsertUsername.SupportsDMLTrigger(p) && !StockDblink.SupportsRoutineEnvironment(p) ||
+	if p.SecurityDefiner && !StockInsertUsername.SupportsDMLTrigger(p) && !StockDblink.SupportsRoutineEnvironment(p) && !StockBtreeGiST.SupportsDistanceRoutine(p) ||
 		p.Configuration != nil &&
 			!StockInsertUsername.SupportsDMLTrigger(p) &&
 			!StockDblink.SupportsRoutineEnvironment(p) &&
-			!StockXML2.SupportsRoutineConfiguration(p) {
+			!StockXML2.SupportsRoutineConfiguration(p) &&
+			!StockBtreeGiST.SupportsDistanceRoutine(p) {
 		return invalid()
 	}
 	// These providers own fixed OUT declarations. Their exact slot-owned
@@ -160,6 +161,8 @@ func procedureIdentityName(v catalog.Read, p *catalog.Procedure, selection proce
 		id, ok = dblinkProcedureIdentity(in)
 	case StockBtreeGin:
 		id, ok = btreeGinProcedureIdentity(in)
+	case StockBtreeGiST:
+		id, ok = btreeGiSTProcedureIdentity(in)
 	case StockBloom:
 		id, ok = bloomProcedureIdentity(in)
 	case StockPgcrypto:

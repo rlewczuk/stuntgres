@@ -1394,6 +1394,7 @@ func (f *expressionSQLFrame) castExprSQL(e parser.CastExpr, parent DeparseParent
 
 // operatorExprSQL is the parser.OperatorExpr case of QueryRenderer.ExpressionSQLAt.
 func (f *expressionSQLFrame) operatorExprSQL(e parser.OperatorExpr, parent DeparseParent) (string, error) {
+	scalarDistance := false
 	if ref, selected := f.v.parts.OperatorRefs[f.path]; selected {
 		d, ok := f.catalogView.Operator(ref.Address)
 		if !ok {
@@ -1401,6 +1402,10 @@ func (f *expressionSQLFrame) operatorExprSQL(e parser.OperatorExpr, parent Depar
 		}
 		ns := f.catalogView.Get(d.Namespace()).Name()
 		e.Name = parser.ObjectName{Parts: []parser.Identifier{{Text: ns}, {Text: d.Name()}}}
+		if d.Function != 0 {
+			procedure, ok := f.catalogView.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: d.Function})
+			scalarDistance = ok && extension.StockBtreeGiST.SupportsDistanceRoutine(procedure)
+		}
 	}
 	spelling := e.Name.Parts[len(e.Name.Parts)-1].Text
 	op := spelling
@@ -1446,7 +1451,7 @@ func (f *expressionSQLFrame) operatorExprSQL(e parser.OperatorExpr, parent Depar
 			row.Explicit = false
 			return f.operand(row, parent)
 		}
-		if analyze.ArrayMembershipName(spelling) || spelling == "||" {
+		if scalarDistance || analyze.ArrayMembershipName(spelling) || spelling == "||" {
 			return f.selectedOperand(index, e.Args[index], parent)
 		}
 		return f.operand(e.Args[index], parent)
@@ -2447,6 +2452,9 @@ func (f *expressionSQLFrame) selectedOperandAs(index int, expr parser.Expr, pare
 		}
 	}
 	if f.v.Presentation.Deparse && exact.Type == nil {
+		if literal, captured := f.v.parts.Literals[argumentPath]; captured && literal.ResultUsage() == usage {
+			return text, nil // Canonical literal text already carries this type.
+		}
 		r := Deparser{Catalog: f.catalogView, Path: f.v.Presentation.Path, Pretty: f.v.Presentation.Pretty, Output: f.v.Presentation.Output}
 		simple := false
 		switch expr.(type) {

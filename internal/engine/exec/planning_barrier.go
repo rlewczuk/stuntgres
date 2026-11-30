@@ -1,6 +1,7 @@
 package exec
 
 import (
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/expr"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/routine"
@@ -23,6 +24,16 @@ func planningExecutionBarrier(c *Context, node expr.Expr) bool {
 		}
 		if _, crypto := child.(plan.InstalledCryptoExpr); crypto && dormant {
 			barrier = true
+		}
+		if call, ok := child.(plan.InstalledBtreeGiSTExpr); ok && dormant {
+			if p, ok := call.RoutineReference.(*catalog.Procedure); ok && p != nil {
+				if read := preparation.DomainCatalog(c); read.State() != nil {
+					if current, found := read.Procedure(p.Address()); found {
+						p = current
+					}
+				}
+				barrier = barrier || p.SecurityDefiner || p.Configuration != nil
+			}
 		}
 		if trusted && sepgsqlHookableExpression(child) {
 			barrier = true

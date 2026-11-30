@@ -18,7 +18,10 @@ type Installation struct {
 	// logical declarations. They spell even source-deleted baseline objects
 	// during replay; historical owner/ACL fields grant no current authority.
 	// They are never published or executed as live catalog descriptors.
-	Declarations   []Descriptor
+	Declarations []Descriptor
+	// FamilyMembers records original dependency-owned pg_amop/pg_amproc rows.
+	// They are not extension members, and later DROP/ADD does not amend the seal.
+	FamilyMembers  map[ids.ObjectAddress]Descriptor
 	sealed         *Installation
 	indexAuthority sqltype.IndexAuthority
 }

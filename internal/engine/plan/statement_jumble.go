@@ -63,6 +63,9 @@ func (InstalledConnectbyExpr) JumbleFields(s expr.StatementFields) {
 func (InstalledCryptoExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledCryptoExpr")
 }
+func (InstalledBtreeGiSTExpr) JumbleFields(s expr.StatementFields) {
+	s.JumbleText("plan.InstalledBtreeGiSTExpr")
+}
 func (InstalledCubeExpr) JumbleFields(s expr.StatementFields) { s.JumbleText("plan.InstalledCubeExpr") }
 func (InstalledCubeSpatialExpr) JumbleFields(s expr.StatementFields) {
 	s.JumbleText("plan.InstalledCubeSpatialExpr")

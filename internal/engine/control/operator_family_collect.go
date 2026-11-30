@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"stuntgres/internal/engine/catalog"
+	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/ids"
 )
 
@@ -14,7 +15,7 @@ func isDumpOperatorFamily(d catalog.Descriptor) bool {
 	return false
 }
 func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.ObjectAddress, d catalog.Descriptor) error {
-	if catalog.DescriptorOrigin(d) != nil {
+	if catalog.DescriptorOrigin(d) != nil || catalog.SameOperatorFamilyMember(d, c.recreatedFamilyMembers[d.Address()]) {
 		return nil
 	}
 	var family ids.OID
@@ -26,7 +27,7 @@ func collectOperatorFamilyDump(_ context.Context, c *dumpCollection, _ ids.Objec
 	}
 	if family != 0 {
 		owner, ok := c.Catalog.OperatorFamily(ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: family})
-		if ok && catalog.DescriptorOrigin(owner) != nil {
+		if ok && catalog.DescriptorOrigin(owner) != nil && owner.Origin.Installation.Implementation != extension.StockBtreeGiST {
 			return nil
 		}
 		if ok {

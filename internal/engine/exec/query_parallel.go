@@ -44,6 +44,9 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 			}
 		}
 	}
+	// Worker sources cannot open GiST candidates. Use the same admission for
+	// the worker gate and the serial producer, not just the presence of a root.
+	AdmitScan(root, source)
 	workers := QueryParallelWorkers(ceiling, source.Count())
 	methods := sourcePlannerMethods(source)
 	if aggregate, eligible := ParallelAggregatePlan(root, source); !methods.NoHashAgg &&
@@ -55,7 +58,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 	if source != nil && source.Foreign != nil && source.Anonymous != nil && len(source.Anonymous) == 0 {
 		if _, ok := source.Foreign.Wrapper.(catalog.ForeignParallelScanProvider); ok {
 			if _, _, eligible := parallelQueryGraph(root, source); eligible {
-				return finalizeQuery(ctx, root, source, parameters, min(ceiling, max(2, runtime.GOMAXPROCS(0))))
+				return finalizeAdmittedQuery(ctx, root, source, parameters, min(ceiling, max(2, runtime.GOMAXPROCS(0))))
 			}
 		}
 	}
@@ -64,7 +67,7 @@ func FinalizeSelect(ctx context.Context, root plan.Node, source *Source, paramet
 		workers < 2 ||
 		ordered != nil && methods.NoGatherMerge ||
 		source.Foreign == nil && !plan.LocalParallelCheaper(source.PlannerCosts, source.PlannerRows, source.PlannerColumns, workers) {
-		return Finalize(ctx, root, source, parameters)
+		return finalizeAdmittedQuery(ctx, root, source, parameters, 0)
 	}
 	return FinalizeParallelQuery(ctx, project, ordered, source, parameters, workers)
 }
@@ -107,6 +110,7 @@ func parallelQueryGraph(root plan.Node, source *Source) (*plan.ProjectNode, *pla
 		source.Inherited.Mode != 0 ||
 		source.HashIndexes != nil ||
 		source.BloomIndexes != nil ||
+		source.ScanDecision.Method == plan.BtreeGiSTCandidates ||
 		source.PartialMask != nil ||
 		source.Inheritance != nil ||
 		source.Kind == SourceSingleton ||
@@ -503,6 +507,9 @@ func FinalizeParallelQuery(
 	}
 	if direct && result.Count > 0 {
 		keep = true
+		// Workers never borrowed an index lease; retire the unused captures
+		// before detaching, just as serial producer completion does.
+		source.finishBtreeGiSTReadLeases()
 		detachQuerySource(source)
 	}
 	return result, result.Count, nil

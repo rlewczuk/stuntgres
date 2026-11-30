@@ -335,6 +335,9 @@ func AppendBoundTree(ctx context.Context, out *strings.Builder, node expr.Expr) 
 	case InstalledEarthPointExpr:
 		fmt.Fprintf(out, "InstalledEarthPoint %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
 		err = args(n.Args[:])
+	case InstalledBtreeGiSTExpr:
+		fmt.Fprintf(out, "InstalledBtreeGiST %d", n.Ref.Address.ObjectID)
+		err = args(n.Children())
 	case InstalledCubeSpatialExpr:
 		fmt.Fprintf(out, "InstalledCubeSpatial %d %s", n.Ref.Address.ObjectID, n.Procedure.Signature)
 		err = args(n.Args[:])

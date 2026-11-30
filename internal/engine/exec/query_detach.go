@@ -40,6 +40,7 @@ func detachQuerySource(source *Source) {
 	source.Host, source.Locks = nil, nil
 	source.RLS = nil // Programs belong to the statement/retained producer, not detached data.
 	source.PGSequences = nil
+	source.BtreeGiSTIndexes, source.btreeGiSTFilter = nil, nil
 	source.Authority = nil
 	source.RoutineRecipe, source.RoutineChecks = nil, nil
 	source.Versions = nil

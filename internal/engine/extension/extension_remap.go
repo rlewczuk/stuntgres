@@ -249,15 +249,26 @@ func remapDescriptor(
 			n.RangeConstructor != nil ||
 			CubeProviderOf(&n) != nil ||
 			EarthdistanceProviderOf(&n) != nil ||
-			TablefuncProviderOf(&n) != nil {
+			TablefuncProviderOf(&n) != nil ||
+			n.Implementation == StockBtreeGiST {
 			n.Result = address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: n.Result}).ObjectID
-			parts := strings.Split(string(n.Signature), ",")
-			for i, part := range parts {
+			var parts []string
+			i := 0
+			for part := range strings.SplitSeq(string(n.Signature), ",") {
 				if oid, err := strconv.ParseUint(part, 10, 32); err == nil {
-					parts[i] = strconv.FormatUint(uint64(address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(oid)}).ObjectID), 10)
+					mapped := address(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(oid)}).ObjectID
+					if mapped != ids.OID(oid) {
+						if parts == nil {
+							parts = strings.Split(string(n.Signature), ",")
+						}
+						parts[i] = strconv.FormatUint(uint64(mapped), 10)
+					}
 				}
+				i++
 			}
-			n.Signature = catalog.ProcedureSignature(strings.Join(parts, ","))
+			if parts != nil {
+				n.Signature = catalog.ProcedureSignature(strings.Join(parts, ","))
+			}
 		}
 		if SegProviderOf(&n) != nil || IntarrayProviderOf(&n) != nil || CitextProviderOf(&n) != nil {
 			// Provider validation owns these immutable formal signatures.

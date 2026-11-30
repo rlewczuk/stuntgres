@@ -399,6 +399,9 @@ func (b *Binder) finishSQLCallable(raw parser.FunctionExpr, selected sqlCallable
 	if d != nil && d.Implementation == extension.StockBtreeGin {
 		return b.finishBtreeGinCall(raw, selected, freezeSyntax)
 	}
+	if d != nil && d.Implementation == extension.StockBtreeGiST {
+		return b.finishBtreeGiSTScalarCall(raw, selected, freezeSyntax)
+	}
 	if d != nil && extension.CubeProviderOf(d) == extension.StockCube {
 		if node, handled, err := b.finishCubeCall(raw, selected, d, freezeSyntax); handled {
 			return node, err

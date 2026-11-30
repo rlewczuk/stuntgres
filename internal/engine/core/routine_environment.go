@@ -20,9 +20,9 @@ func (s *StatementScope) enterRoutineEnvironment(d *catalog.Procedure) (func(err
 	return s.enterRoutineEnvironmentMode(d, true)
 }
 
-// Native scalar entry already owns its subject token. XML2 configuration-only
-// entry precedes its sole native subject transition. Both share this SAVE and
-// effective-user worker without entering a second Sepgsql transition.
+// Configuration-only native scalar entry precedes its sole subject transition.
+// Both paths share this SAVE and effective-user worker without entering a
+// second Sepgsql transition.
 func (s *StatementScope) enterRoutineEnvironmentMode(d *catalog.Procedure, enterSubject bool) (leave func(error) error, err error) {
 	var leaveSubject func()
 	if enterSubject {
@@ -169,7 +169,13 @@ func (h *statementHost) EnterNativeRoutineConfiguration(d *catalog.Procedure) (f
 	if err != nil {
 		return nil, err
 	}
-	if !extension.StockXML2.SupportsRoutineConfiguration(current) {
+	switch {
+	case extension.StockXML2.SupportsRoutineConfiguration(current):
+	case extension.StockBtreeGiST.SupportsDistanceRoutine(current):
+		if err := extension.StockBtreeGiST.ValidateProcedure(auth.Catalog, current); err != nil {
+			return nil, err
+		}
+	default:
 		return nil, fmt.Errorf("stuntgres: native routine has no configuration capability")
 	}
 	return s.enterRoutineEnvironmentMode(current, false)

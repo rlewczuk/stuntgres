@@ -348,18 +348,29 @@ type CapturedHashIndex struct {
 type candidateSelection struct {
 	Root        *storage.HashRoot
 	Bloom       *storage.BloomRoot
+	GiST        *storage.IndexRoot
 	Occurrences []int
 	Position    int
 	Index       ids.ObjectRef
 	Access      statistics.IndexAccess
 	HeapAccess  statistics.RelationAccess
-	Simple      bool // Hash heap fetch ownership; bulk bloom deliberately leaves false.
+	Simple      bool // Exact candidates own individual heap fetches; bulk bloom does not.
 	Fetched     int  // Retained candidate replay is not another physical heap fetch.
 }
 
 // Select only a top-level, single-source WHERE. Inner view/derived/subquery
 // execution constructs its own state and never inherits this eligibility.
 func HashQueryFilter(root plan.Node) *plan.FilterNode {
+	return queryCandidateFilter(root, false)
+}
+
+// BtreeGiSTQueryFilter also permits ordinary LIMIT without assuming any
+// order or changing the admission of existing candidate methods.
+func BtreeGiSTQueryFilter(root plan.Node) *plan.FilterNode {
+	return queryCandidateFilter(root, true)
+}
+
+func queryCandidateFilter(root plan.Node, allowLimit bool) *plan.FilterNode {
 	project, ok := root.(*plan.ProjectNode)
 	if !ok {
 		return nil
@@ -370,6 +381,11 @@ func HashQueryFilter(root plan.Node) *plan.FilterNode {
 		case *plan.SortNode:
 			child = node.Child
 		case *plan.EvaluationNode:
+			child = node.Child
+		case *plan.LimitNode:
+			if !allowLimit {
+				return nil
+			}
 			child = node.Child
 		case *plan.FilterNode:
 			if source, ok := node.Child.(*plan.SourceNode); ok && source.Sample == nil {

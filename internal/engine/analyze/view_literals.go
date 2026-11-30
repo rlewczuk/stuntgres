@@ -109,16 +109,11 @@ func (b *Binder) captureNormalizedViewLiteralTree(raw parser.Expr, bound expr.Ex
 		for i, written := range raw {
 			arg, _ := operands.At(hook, i) // Check validated every slot before any map write.
 			if operands.SelectedImplicit || operands.CallImplicit {
-				if coercion, ok := arg.(plan.CoercionExpr); ok && coercion.Mode == sqltype.Implicit {
-					if b.Capture.CastUsages == nil {
-						b.Capture.CastUsages = make(map[ViewLiteralPath]sqltype.Usage)
-					}
-					key := path
-					if operands.SelectedImplicit {
-						key.Argument = i + 1
-					}
-					b.Capture.CastUsages[key] = coercion.Usage
+				key := path
+				if operands.SelectedImplicit {
+					key.Argument = i + 1
 				}
+				b.captureImplicitViewOperand(key, arg)
 			}
 			if operands.JSONSources {
 				arg = plan.SQLJSONSource(arg)
@@ -728,6 +723,14 @@ func (w *viewLiteralWalker) operatorExpr(ch viewLiteralChildren, r parser.Operat
 			w.b.Capture.OperatorRefs = make(map[ViewLiteralPath]ids.ObjectRef)
 		}
 		w.b.Capture.OperatorRefs[w.path] = n.Ref
+		if distance, ok := n.Provider.(plan.InstalledBtreeGiSTExpr); ok {
+			operands := distance.Children()
+			if err := ch.children(r.Args, operands); err != nil {
+				return err
+			}
+			w.captureDistanceOperands(r.Args, operands)
+			return nil
+		}
 		var operands []expr.Expr
 		plan.ExpressionChildren(n.Provider, func(arg expr.Expr) {
 			if arg != nil {
@@ -836,6 +839,13 @@ func (w *viewLiteralWalker) functionExpr(ch viewLiteralChildren, r parser.Functi
 		if err := w.b.captureProviderReference(w.path, r, p, ref); err != nil {
 			return err
 		}
+	}
+	if n, ok := w.bound.(plan.InstalledBtreeGiSTExpr); ok {
+		if err := ch.children(r.Args, n.Children()); err != nil {
+			return err
+		}
+		w.captureDistanceOperands(r.Args, n.Children())
+		return nil
 	}
 	if n, ok := w.bound.(plan.SeriesExpr); ok {
 		return ch.children(r.Args, n.Args)
@@ -1223,6 +1233,40 @@ func (w *viewLiteralWalker) installedWrapper(ch viewLiteralChildren, r parser.Fu
 		return true, ch.children(r.Args, []expr.Expr{n.Arg})
 	}
 	return false, nil
+}
+
+// captureDistanceOperands retains the selected formal type of every operand
+// whose bare text could select another distance overload on replay. A coerced
+// UNKNOWN is already a typed literal, so no implicit cast node retains it.
+func (w *viewLiteralWalker) captureDistanceOperands(raw []parser.Expr, operands []expr.Expr) {
+	for i, arg := range operands {
+		key := w.path
+		key.Argument = i + 1
+		if _, literal := arg.(plan.LiteralExpr); !literal {
+			w.b.captureImplicitViewOperand(key, arg)
+			continue
+		}
+		if _, explicit := raw[i].(parser.CastExpr); explicit {
+			continue
+		}
+		if written, ok := raw[i].(parser.LiteralExpr); ok && written.Value.Kind == parser.IntegerValue && arg.ResultUsage().Type.ID() == sqltype.Int4 {
+			continue // Its bare text is int4 again.
+		}
+		w.b.captureViewOperandUsage(key, arg.ResultUsage())
+	}
+}
+
+func (b *Binder) captureImplicitViewOperand(path ViewLiteralPath, arg expr.Expr) {
+	if coercion, ok := arg.(plan.CoercionExpr); ok && coercion.Mode == sqltype.Implicit {
+		b.captureViewOperandUsage(path, coercion.Usage)
+	}
+}
+
+func (b *Binder) captureViewOperandUsage(path ViewLiteralPath, usage sqltype.Usage) {
+	if b.Capture.CastUsages == nil {
+		b.Capture.CastUsages = make(map[ViewLiteralPath]sqltype.Usage)
+	}
+	b.Capture.CastUsages[path] = usage
 }
 
 func (ch viewLiteralChildren) children(raw []parser.Expr, bound []expr.Expr) error {

@@ -129,6 +129,7 @@ func literalWithACLAt(
 		u.Type.IsHstore() ||
 		u.Type.IsQueryInt() ||
 		u.Type.IsIntbigGkey() ||
+		u.Type.IsGiSTStorageKey() ||
 		(u.Type.IsLquery() || u.Type.IsLtree() || u.Type.IsLtxtquery()) ||
 		u.Type.IsCube() ||
 		u.Type.IsCitext() ||

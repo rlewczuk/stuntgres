@@ -42,6 +42,8 @@ func ValidateTypeOrigin(v catalog.Read, t *catalog.Type) error {
 		accepted = slot == 0 && t.SQLType.IsHstore()
 	case StockIntarray:
 		accepted = slot == 0 && t.SQLType.IsQueryInt() || slot == 3 && t.SQLType.IsIntbigGkey()
+	case StockBtreeGiST:
+		accepted = btreeGiSTStorageOrigin(v, t)
 	case StockSeg:
 		accepted = slot == 0 && t.SQLType.IsSeg()
 	case StockCube:

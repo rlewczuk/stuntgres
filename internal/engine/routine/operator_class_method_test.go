@@ -72,7 +72,7 @@ func TestOperatorClassMethodIdentity(t *testing.T) {
 		if !ok {
 			t.Fatal("class construction failed")
 		}
-		bound, err := bindClassSupport(view, capture, method)
+		bound, err := bindClassSupport(view, capture, method, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,22 +99,22 @@ func TestOperatorClassMethodIdentity(t *testing.T) {
 			}
 		}
 		retained[i] = catalog.IndexDefinition{Method: catalog.BtreeMethod, MethodOID: method.Address().ObjectID, Keys: []catalog.IndexKey{{Class: bound}}}
-		if _, err := bindClassSupport(view, capture, facts[1-i]); err == nil {
+		if _, err := bindClassSupport(view, capture, facts[1-i], nil); err == nil {
 			t.Fatal("crossed method fact accepted")
 		}
 		wrongKind := *method
 		wrongKind.Native = catalog.HeapAccessMethod
-		if _, err := bindClassSupport(view, capture, &wrongKind); err == nil {
+		if _, err := bindClassSupport(view, capture, &wrongKind, nil); err == nil {
 			t.Fatal("table method accepted")
 		}
 		without := catalog.CloneState(view.State())
 		without.RemoveDescriptor(ids.ObjectAddress{ClassID: ids.AccessMethodProcedureClassID, ObjectID: ids.OID(93000 + i)})
-		if _, err := bindClassSupport(catalog.NewRead(nil, without), bound, method); err == nil {
+		if _, err := bindClassSupport(catalog.NewRead(nil, without), bound, method, nil); err == nil {
 			t.Fatal("missing selected member fell back or reused retained support")
 		}
 		withoutProc := catalog.CloneState(view.State())
 		withoutProc.RemoveDescriptor(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(routine)})
-		if _, err := bindClassSupport(catalog.NewRead(nil, withoutProc), capture, method); err == nil {
+		if _, err := bindClassSupport(catalog.NewRead(nil, withoutProc), capture, method, nil); err == nil {
 			t.Fatal("missing real procedure accepted")
 		}
 		proc, ok := view.Procedure(ids.ObjectAddress{ClassID: ids.ProcedureClassID, ObjectID: ids.OID(routine)})
@@ -136,7 +136,7 @@ func TestOperatorClassMethodIdentity(t *testing.T) {
 			invalid.change(&badProc)
 			badState := catalog.CloneState(view.State())
 			badState.SetDescriptor(badProc.Address(), &badProc)
-			if _, err := bindClassSupport(catalog.NewRead(nil, badState), capture, method); err == nil {
+			if _, err := bindClassSupport(catalog.NewRead(nil, badState), capture, method, nil); err == nil {
 				t.Fatal("invalid real procedure accepted", invalid.name)
 			}
 		}
@@ -147,13 +147,13 @@ func TestOperatorClassMethodIdentity(t *testing.T) {
 		if _, ok := catalog.NewRead(nil, crossed).IndexClassForMethod(bad.Address().ObjectID, method); ok {
 			t.Fatal("cross-method family constructed")
 		}
-		if _, err := bindClassSupport(catalog.NewRead(nil, crossed), bound, method); err == nil {
+		if _, err := bindClassSupport(catalog.NewRead(nil, crossed), bound, method, nil); err == nil {
 			t.Fatal("crossed retained family capture accepted")
 		}
 		bad = *class
 		bad.InputType = 20
 		crossed.SetDescriptor(bad.Address(), &bad)
-		if _, err := bindClassSupport(catalog.NewRead(nil, crossed), bound, method); err == nil {
+		if _, err := bindClassSupport(catalog.NewRead(nil, crossed), bound, method, nil); err == nil {
 			t.Fatal("crossed retained input capture accepted")
 		}
 	}

@@ -49,6 +49,18 @@ func InstalledTypes(v catalog.Read, ext *catalog.Extension) ([]installedTypeRole
 	case "cube":
 		name = "cube"
 		err = StockCube.ValidateExtension(v, ext)
+	case "btree_gist":
+		if err := StockBtreeGiST.ValidateExtension(v, ext); err != nil {
+			return nil, err
+		}
+		roles := make([]installedTypeRole, 0, len(btreeGiSTKeys))
+		for i, key := range btreeGiSTKeys {
+			typ, ok := v.Type(ext.Installation.Members[btreeGiSTKeySlot(i)])
+			if ok && catalog.SameInstallation(typ, ext.Installation) {
+				roles = append(roles, installedTypeRole{key.name, typ})
+			}
+		}
+		return roles, nil
 	case "intarray":
 		if err := StockIntarray.ValidateExtension(v, ext); err != nil {
 			return nil, err
@@ -125,7 +137,7 @@ func MemberTypeRole(v catalog.Read, ext *catalog.Extension, t *catalog.Type) (st
 		if t.Address() == role.Type.Address() && t.SQLType == role.Type.SQLType {
 			return role.Name, nil
 		}
-		if (ext.Name() == "earthdistance" || ext.Name() == "lo" || ext.Name() == "tablefunc" || ext.Name() == "dblink") &&
+		if (ext.Name() == "earthdistance" || ext.Name() == "lo" || ext.Name() == "tablefunc" || ext.Name() == "dblink" || ext.Name() == "btree_gist") &&
 			t.Address() == (ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(role.Type.Array)}) {
 			if (ext.Name() == "tablefunc" || ext.Name() == "dblink") && t.SQLType != v.MustType(t.Address()).SQLType {
 				return "", fmt.Errorf("stuntgres: invalid installed type ownership role")

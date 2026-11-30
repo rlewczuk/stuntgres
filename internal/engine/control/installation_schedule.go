@@ -283,6 +283,9 @@ func (p *installationSchedule) install(index int) error {
 			p.created[item.schema] = true
 			p.createdSchemas = append(p.createdSchemas, item.schema)
 		}
+		if err := p.script.stageInstallationFamilies(item); err != nil {
+			return err
+		}
 		p.script.installation.statements = append(
 			p.script.installation.statements,
 			"SET SESSION AUTHORIZATION "+catalog.QuoteIdentifier(owner)+";\n",

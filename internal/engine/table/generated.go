@@ -422,6 +422,14 @@ func ValidateGenerationPlan(view catalog.Read, d *catalog.Relation, node expr.Ex
 			return err
 		}
 		return args(n.Args[:])
+	case plan.InstalledBtreeGiSTExpr:
+		if !stored.ReferenceEpochValid(view, d, n.Ref) {
+			return fmt.Errorf("stuntgres: invalid generated btree_gist scalar reference")
+		}
+		if err := stored.ValidateInstalledBtreeGiST(n, view); err != nil {
+			return err
+		}
+		return args(n.Children())
 	case plan.InstalledCubeSpatialExpr:
 		if !stored.ReferenceEpochValid(view, d, n.Ref) {
 			return fmt.Errorf("stuntgres: invalid generated cube spatial reference")

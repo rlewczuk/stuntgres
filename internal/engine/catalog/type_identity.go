@@ -72,6 +72,8 @@ func SamePreparedTypeDefinition(old, current *Type) bool {
 		return b.IsQueryInt()
 	case a.IsIntbigGkey():
 		return b.IsIntbigGkey()
+	case a.IsGiSTStorageKey():
+		return b.IsGiSTStorageKey() && a.PostgreSQLTypeLength() == b.PostgreSQLTypeLength()
 	case a.IsLquery():
 		return b.IsLquery()
 	case a.IsLtxtquery():

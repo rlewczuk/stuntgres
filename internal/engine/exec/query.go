@@ -120,10 +120,11 @@ func OpenQueryProjectStage(ctx context.Context, state *State, project *plan.Proj
 }
 
 func Finalize(ctx context.Context, root plan.Node, source *Source, parameters []sqltype.Value) (RowResult, int, error) {
-	return finalizeQuery(ctx, root, source, parameters, 0)
+	AdmitScan(root, source)
+	return finalizeAdmittedQuery(ctx, root, source, parameters, 0)
 }
 
-func finalizeQuery(ctx context.Context, root plan.Node, source *Source, parameters []sqltype.Value, foreignMaximum int) (RowResult, int, error) {
+func finalizeAdmittedQuery(ctx context.Context, root plan.Node, source *Source, parameters []sqltype.Value, foreignMaximum int) (RowResult, int, error) {
 	keep := false
 	defer func() {
 		_ = FinishForeignSources(ctx, source)
@@ -135,7 +136,6 @@ func finalizeQuery(ctx context.Context, root plan.Node, source *Source, paramete
 	if !ok {
 		return nil, 0, fmt.Errorf("stuntgres: query lacks final projection")
 	}
-	AdmitScan(root, source)
 	state := &State{Source: source, SourceMode: SourceReusable, Parameters: parameters, Locking: source.Locks != nil, HashFilter: HashQueryFilter(root)}
 	if InParallelOperation(ctx) {
 		state.ExecutionContext = ctx

@@ -18,19 +18,7 @@ func bindExclusionKey(h KeyHost, auth ddl.Authority, view catalog.Read, usage sq
 	if err != nil {
 		return sqltype.ExclusionOperator{}, SemanticError(err)
 	}
-	for _, namespace := range path {
-		if namespace == (ids.ObjectAddress{ClassID: ids.NamespaceClassID, ObjectID: ids.PGCatalogNamespaceOID}) {
-			return routine.BindExclusionOperator(view, usage, class, name.Parts[len(name.Parts)-1].Text)
-		}
-	}
-	typeName := usage.Type.DiagnosticName()
-	return sqltype.ExclusionOperator{}, &sqlstate.Error{
-		Severity:            "ERROR",
-		SeverityUnlocalized: "ERROR",
-		Code:                "42883",
-		Message:             fmt.Sprintf("operator does not exist: %s %s %s", typeName, catalog.ObjectNameText(name), typeName),
-		Hint:                "No operator matches the given name and argument types. You might need to add explicit type casts.",
-	}
+	return routine.BindNamedExclusionOperator(view, usage, class, name, path)
 }
 
 // StageExclusion stages one EXCLUDE constraint on parent with its backing

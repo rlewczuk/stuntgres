@@ -42,6 +42,7 @@ func (TypeProvider) Validate(view catalog.Read, descriptor catalog.Descriptor) e
 		t.SQLType.IsHstore() ||
 		t.SQLType.IsQueryInt() ||
 		t.SQLType.IsIntbigGkey() ||
+		t.SQLType.IsGiSTStorageKey() ||
 		t.SQLType.IsLquery() ||
 		t.SQLType.IsLtree() ||
 		t.SQLType.IsLtxtquery() ||

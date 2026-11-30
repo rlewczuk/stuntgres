@@ -78,6 +78,31 @@ func isMultirange(id ID) bool {
 	return id == Int4Multirange || id == Int8Multirange || id == NumMultirange || id == 4533 || id == 4534 || id == 4535
 }
 
+// BindBtreeGiSTExclusion binds a predicate for an authenticated stock search
+// member. The catalog binder owns class, family and operator authorization.
+func BindBtreeGiSTExclusion(u Usage, class IndexClass, strategy int16, member uint32) (ExclusionOperator, error) {
+	if !class.IsGiST() || u.Type == nil || u.Type.BaseType().ID() != class.input || member == 0 {
+		return ExclusionOperator{}, fmt.Errorf("invalid btree_gist exclusion member")
+	}
+	var name string
+	switch strategy {
+	case 3:
+		name = "="
+	case 6:
+		name = "<>"
+	default:
+		return ExclusionOperator{}, fmt.Errorf("invalid btree_gist exclusion strategy")
+	}
+	comparison, err := BindComparison(u.Type, u.Type, u.Collation, false)
+	if err != nil {
+		return ExclusionOperator{}, err
+	}
+	return ExclusionOperator{
+		Name: name, Left: class.input, Right: class.input, usage: u, comparison: comparison,
+		operatorInputs: [2]ID{class.input, class.input}, member: member,
+	}, nil
+}
+
 func bindGiSTExclusion(u Usage, class IndexClass, name string) (ExclusionOperator, error) {
 	if !class.Accepts(u.Type) {
 		return ExclusionOperator{}, fmt.Errorf("invalid GiST exclusion class input")

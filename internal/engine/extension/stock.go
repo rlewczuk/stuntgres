@@ -26,6 +26,7 @@ var stock = [...]StockExtension{
 	{Name: "moddatetime", Provider: StockModdatetime},
 	{Name: "bloom", Provider: StockBloom},
 	{Name: "btree_gin", Provider: StockBtreeGin},
+	{Name: "btree_gist", Provider: StockBtreeGiST},
 	{Name: "dblink", Provider: StockDblink, Family: functions.DblinkExtension},
 	{Name: "xml2", Provider: StockXML2, Family: functions.XML2Extension},
 	{Name: "tsm_system_rows", Provider: StockSystemRows},

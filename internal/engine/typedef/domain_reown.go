@@ -93,6 +93,7 @@ func (w *domainReowner) visit(address ids.ObjectAddress) error {
 		d.SQLType.IsSeg() ||
 		d.SQLType.IsQueryInt() ||
 		d.SQLType.IsIntbigGkey() ||
+		d.SQLType.IsGiSTStorageKey() ||
 		d.SQLType.IsLquery() ||
 		d.SQLType.IsLtree() ||
 		d.SQLType.IsLtxtquery() ||
@@ -329,7 +330,13 @@ func (w *domainReowner) reownExtensionScalar(address ids.ObjectAddress, d *catal
 		if d.SQLType.IsUpc() {
 			constructor = sqltype.Upc
 		}
-		typ, err := constructor(sqltype.ID(target.ObjectID), d.Name(), declaration)
+		var typ *sqltype.Descriptor
+		var err error
+		if d.SQLType.IsGiSTStorageKey() {
+			typ, err = sqltype.GiSTStorageKey(sqltype.ID(target.ObjectID), d.Name(), declaration, d.SQLType.PostgreSQLTypeLength())
+		} else {
+			typ, err = constructor(sqltype.ID(target.ObjectID), d.Name(), declaration)
+		}
 		if err != nil {
 			return err
 		}
@@ -715,6 +722,7 @@ func ReownDomainDatum(
 				!target.BaseType().IsSeg() &&
 				!target.BaseType().IsQueryInt() &&
 				!target.BaseType().IsIntbigGkey() &&
+				!target.BaseType().IsGiSTStorageKey() &&
 				!target.BaseType().IsLquery() &&
 				!target.BaseType().IsLtree() &&
 				!target.BaseType().IsLtxtquery() &&
@@ -742,6 +750,12 @@ func ReownDomainDatum(
 			physical, err = physical.RemapQueryInt(target.BaseType())
 		} else if physical.Type().IsIntbigGkey() {
 			physical, err = physical.RemapIntbigGkey(target.BaseType())
+		} else if physical.Type().IsGiSTStorageKey() {
+			if !physical.IsNull() || !target.BaseType().IsGiSTStorageKey() ||
+				physical.Type().PostgreSQLTypeLength() != target.BaseType().PostgreSQLTypeLength() {
+				return sqltype.Value{}, fmt.Errorf("stuntgres: invalid imported GiST storage key")
+			}
+			physical = sqltype.Null(target.BaseType())
 		} else if physical.Type().IsLquery() {
 			physical, err = physical.RemapLquery(target.BaseType())
 		} else if physical.Type().IsLtxtquery() {
@@ -801,6 +815,7 @@ func ReownDomainDatum(
 		!from.Type.IsSeg() &&
 		!from.Type.IsQueryInt() &&
 		!from.Type.IsIntbigGkey() &&
+		!from.Type.IsGiSTStorageKey() &&
 		(!from.Type.IsLquery() && !from.Type.IsLtree() && !from.Type.IsLtxtquery()) &&
 		!from.Type.IsCube() &&
 		!from.Type.IsCitext() &&

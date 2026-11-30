@@ -43,7 +43,16 @@ func remapInstallation(
 			declarations[n] = next
 		}
 	}
-	if cohort == i.Cohort && members == nil && declarations == nil {
+	familyMembers, familyChanged := i.FamilyMembers, false
+	if len(i.FamilyMembers) != 0 {
+		familyMembers = make(map[ids.ObjectAddress]catalog.Descriptor, len(i.FamilyMembers))
+		for _, d := range i.FamilyMembers {
+			next := catalog.RemapOperatorFamily(d, mapping)
+			familyMembers[next.Address()] = next
+			familyChanged = familyChanged || next != d
+		}
+	}
+	if cohort == i.Cohort && members == nil && declarations == nil && !familyChanged {
 		return i
 	}
 	if members == nil {
@@ -53,7 +62,7 @@ func remapInstallation(
 		declarations = i.Declarations
 	}
 	next := catalog.NewInstallation(cohort, i.Provider, i.Version, i.Implementation, members)
-	next.Declarations = declarations
+	next.Declarations, next.FamilyMembers = declarations, familyMembers
 	return next
 }
 

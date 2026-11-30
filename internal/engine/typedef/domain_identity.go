@@ -230,6 +230,8 @@ func stageTypeIdentityReplacement(
 		next.SQLType, err = sqltype.QueryInt(old.SQLType.ID(), name, declaration)
 	case old.SQLType.IsIntbigGkey():
 		next.SQLType, err = sqltype.IntbigGkey(old.SQLType.ID(), name, declaration)
+	case old.SQLType.IsGiSTStorageKey():
+		next.SQLType, err = sqltype.GiSTStorageKey(old.SQLType.ID(), name, declaration, old.SQLType.PostgreSQLTypeLength())
 	case old.SQLType.IsLquery():
 		next.SQLType, err = sqltype.Lquery(old.SQLType.ID(), name, declaration)
 	case old.SQLType.IsLtxtquery():

@@ -93,6 +93,28 @@ func familyDumpTypes(p dump.Presenter, view catalog.Read, args []ids.OID) (strin
 	}
 	return strings.Join(names, ", "), nil
 }
+
+// OperatorFamilyMemberDropSQL renders a released baseline row's removal in
+// the family's current replay coordinates.
+func OperatorFamilyMemberDropSQL(p dump.Presenter, view catalog.Read, family *catalog.OperatorFamily, member catalog.Descriptor) (string, error) {
+	var kind string
+	var number int16
+	var pair [2]ids.OID
+	switch m := member.(type) {
+	case *catalog.OperatorFamilyOperator:
+		kind, number, pair = "OPERATOR", m.Number, [2]ids.OID{m.Left, m.Right}
+	case *catalog.OperatorFamilySupport:
+		kind, number, pair = "FUNCTION", m.Number, [2]ids.OID{m.Left, m.Right}
+	default:
+		return "", fmt.Errorf("stuntgres: invalid family dump descriptor")
+	}
+	types, err := familyDumpTypes(p, view, pair[:])
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("ALTER OPERATOR FAMILY %s USING %s DROP %s %d (%s);\n", familySQLName(view, family),
+		catalog.Identifier(familyMethodName(view, family.Method)), kind, number, types), nil
+}
 func OperatorFamilyDumpStatements(
 	ctx context.Context,
 	p dump.Presenter,

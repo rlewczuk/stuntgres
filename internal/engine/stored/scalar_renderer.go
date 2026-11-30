@@ -776,10 +776,15 @@ func (r ScalarRenderer) selectedOperatorExprSQL(
 			operands = append(operands, arg)
 		}
 	})
+	_, distance := n.Provider.(plan.InstalledBtreeGiSTExpr)
 	text := make([]string, len(operands))
 	for i, arg := range operands {
 		var err error
-		text[i], err = r.SQL(ctx, view, arg)
+		if distance {
+			text[i], err = r.distanceOperandSQL(ctx, view, arg)
+		} else {
+			text[i], err = r.SQL(ctx, view, arg)
+		}
 		if err != nil {
 			return "", err
 		}
@@ -791,6 +796,25 @@ func (r ScalarRenderer) selectedOperatorExprSQL(
 		return "(" + text[0] + " " + op + " " + text[1] + ")", nil
 	}
 	return "", fmt.Errorf("stuntgres: invalid default operator operands")
+}
+
+// distanceOperandSQL retains a selected formal type: bare literals and elided
+// implicit coercions could select a different distance overload on replay.
+func (r ScalarRenderer) distanceOperandSQL(ctx context.Context, view catalog.Read, arg expr.Expr) (string, error) {
+	text, err := r.SQL(ctx, view, arg)
+	if err != nil {
+		return "", err
+	}
+	_, literal := arg.(plan.LiteralExpr)
+	coercion, coerced := arg.(plan.CoercionExpr)
+	if !literal && !(coerced && coercion.Mode == sqltype.Implicit) {
+		return text, nil
+	}
+	declaration, err := regobj.TypeDeclaration(view, arg.ResultUsage())
+	if err != nil {
+		return "", err
+	}
+	return "CAST(" + text + " AS " + declaration + ")", nil
 }
 
 // arithmeticExprSQL is the plan.ArithmeticExpr case of ScalarRenderer.SQL.

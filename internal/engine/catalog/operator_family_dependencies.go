@@ -80,6 +80,17 @@ func OperatorFamilyDependencies(view Read, d Descriptor) []FamilyDependency {
 	return deps
 }
 
+// OperatorFamilyMemberFamily returns the family of a pg_amop/pg_amproc row.
+func OperatorFamilyMemberFamily(d Descriptor) ids.ObjectAddress {
+	switch m := d.(type) {
+	case *OperatorFamilyOperator:
+		return ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: m.Family}
+	case *OperatorFamilySupport:
+		return ids.ObjectAddress{ClassID: ids.OperatorFamilyClassID, ObjectID: m.Family}
+	}
+	return ids.ObjectAddress{}
+}
+
 // OperatorFamilyMemberOwner returns the immutable insertion-time INTERNAL
 // class or family owner; loose members have no INTERNAL owner.
 func OperatorFamilyMemberOwner(d Descriptor) ids.ObjectAddress {

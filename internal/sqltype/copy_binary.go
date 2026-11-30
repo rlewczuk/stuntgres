@@ -437,6 +437,7 @@ func (d *Descriptor) unavailableBinaryProvider(output bool) error {
 		d.IsSeg() ||
 		d.IsQueryInt() ||
 		d.IsIntbigGkey() ||
+		d.IsGiSTStorageKey() ||
 		(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
 		d.IsCube() ||
 		d.IsCitext() ||
