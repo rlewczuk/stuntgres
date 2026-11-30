@@ -3,7 +3,6 @@ package stored
 import (
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
-	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/routine"
 )
 
@@ -52,7 +51,8 @@ func DependPinned(view catalog.Read, reader catalog.DefinitionReader, address id
 	case *catalog.Operator:
 		return routine.OperatorSeeded(d)
 	case *catalog.Relation:
-		return d.RelationKind == catalog.CatalogRelation && pgcatalog.ClassKind(view, d) == "r"
+		// Information-schema tables are loaded after bootstrap pinning stops.
+		return d.RelationKind == catalog.CatalogRelation && d.Namespace().ObjectID == ids.PGCatalogNamespaceOID && !d.CatalogView
 	}
 	return false
 }

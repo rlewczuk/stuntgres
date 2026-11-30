@@ -108,6 +108,7 @@ func (c *catalogCapture) captureInformationSchemaLocked() (captureFinish, error)
 		c.oid == pgcatalog.InfoAttributesOID ||
 		c.oid == pgcatalog.InfoElementTypesOID ||
 		c.oid == pgcatalog.InfoInformationSchemaCatalogNameOID ||
+		c.oid == pgcatalog.InfoRoutineTableUsageOID ||
 		c.oid == pgcatalog.InfoViewRoutineUsageOID {
 		// Relation opening initially resolves the live descriptor. This
 		// inquiry's source and column generation belong to its captured root.

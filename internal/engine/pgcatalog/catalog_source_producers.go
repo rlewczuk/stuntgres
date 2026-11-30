@@ -213,6 +213,7 @@ var producers = [...]Registration{
 	{InfoColumnPrivilegesOID, captureInfoColumnPrivileges},
 	{InfoColumnUdtUsageOID, captureInfoColumnUdtUsage},
 	{InfoTriggeredUpdateColumnsOID, captureInfoTriggeredUpdateColumns},
+	{InfoRoutineTableUsageOID, captureInfoRoutineTableUsage},
 }
 
 // Registrations returns a copy of the registry in lookup (OID) order.

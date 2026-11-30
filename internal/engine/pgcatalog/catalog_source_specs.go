@@ -1092,6 +1092,17 @@ var Specs = [...]Spec{
 		{"routine_schema", 13248, true, 950, 0, -1},
 		{"routine_name", 13248, true, 950, 0, -1},
 	}, true, false, false, false, "stuntgres: missing routine routine identifier domain"},
+	{InfoRoutineTableUsageOID, 13229, "routine_table_usage", []ColumnSpec{
+		{"specific_catalog", 13248, true, 950, 0, -1},
+		{"specific_schema", 13248, true, 950, 0, -1},
+		{"specific_name", 13248, true, 950, 0, -1},
+		{"routine_catalog", 13248, true, 950, 0, -1},
+		{"routine_schema", 13248, true, 950, 0, -1},
+		{"routine_name", 13248, true, 950, 0, -1},
+		{"table_catalog", 13248, true, 950, 0, -1},
+		{"table_schema", 13248, true, 950, 0, -1},
+		{"table_name", 13248, true, 950, 0, -1},
+	}, true, false, false, false, "stuntgres: missing routine table identifier domain"},
 	{InfoCharacterSetsOID, 13229, "character_sets", []ColumnSpec{
 		{"character_set_catalog", 13248, true, 950, 0, -1},
 		{"character_set_schema", 13248, true, 950, 0, -1},

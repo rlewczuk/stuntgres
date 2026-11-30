@@ -6,6 +6,7 @@ import (
 
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
+	"stuntgres/internal/engine/pgcatalog"
 	"stuntgres/internal/engine/stored"
 )
 
@@ -44,10 +45,11 @@ func CheckTemporaryRelationSourcesLocked(current *catalog.State) error {
 	return nil
 }
 
-// CheckTemporaryRuleSourcesLocked rejects a replacement while a rule of a
-// retained TEMP relation depends on an object outside its own session's
-// temporary namespace, other than a pinned builtin.
-func CheckTemporaryRuleSourcesLocked(current catalog.Read) error {
+// CheckTemporaryRuleSourcesLocked rejects a replacement when a retained TEMP
+// rule or trigger requires a provider outside its own session's namespace,
+// unless the provider is a pinned builtin or a registered base catalog table
+// reinstalled in the candidate.
+func CheckTemporaryRuleSourcesLocked(current, candidate catalog.Read) error {
 	for _, descriptor := range current.State().Descriptors() {
 		d, ok := descriptor.(*catalog.Relation)
 		if !ok || len(stored.RulesOf(d)) == 0 && !d.HasTriggers() {
@@ -64,6 +66,9 @@ func CheckTemporaryRuleSourcesLocked(current catalog.Read) error {
 					continue
 				}
 				provider := current.State().Get(address)
+				if compatibleTemporaryCatalogTable(current, candidate, provider) {
+					continue
+				}
 				if address.ClassID == 2606 {
 					parent := stored.ConstraintParent(current, address)
 					if parent == nil {
@@ -87,6 +92,9 @@ func CheckTemporaryRuleSourcesLocked(current catalog.Read) error {
 					continue
 				}
 				provider := current.State().Get(address)
+				if compatibleTemporaryCatalogTable(current, candidate, provider) {
+					continue
+				}
 				if provider == nil {
 					return ids.ErrCatalogReplaced
 				}
@@ -98,6 +106,19 @@ func CheckTemporaryRuleSourcesLocked(current catalog.Read) error {
 		}
 	}
 	return nil
+}
+
+func compatibleTemporaryCatalogTable(current, candidate catalog.Read, provider catalog.Descriptor) bool {
+	old, ok := provider.(*catalog.Relation)
+	if !ok || old.RelationKind != catalog.CatalogRelation || old.CatalogView {
+		return false
+	}
+	// Check both registrations, rather than treating an unpinned provider as
+	// immortal or accepting an ordinary imported table with the same address.
+	replacement, ok := candidate.Relation(old.Address())
+	return ok && replacement.Address() == old.Address() &&
+		pgcatalog.RegisteredSource(current, old) &&
+		pgcatalog.RegisteredSource(candidate, replacement)
 }
 
 // RetainTemporaryViewProvidersLocked keeps in next the persistent sources of

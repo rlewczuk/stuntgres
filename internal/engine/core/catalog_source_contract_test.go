@@ -333,6 +333,55 @@ func TestCatalogSourceRuntimeCapture(t *testing.T) {
 	t.Run("policy_admitted_runtime_authority", policyAdmittedRuntimeCapture)
 	t.Run("view_table_usage_database_frontier", infoViewTableUsageCapture)
 	t.Run("view_column_usage_database_frontier", infoViewColumnUsageCapture)
+	t.Run("routine_table_usage_source_frontier", func(t *testing.T) {
+		e := engine.New()
+		op, done := enginetest.RoleOperation(t, e, "postgres")
+		defer done()
+		for _, sql := range []string{
+			"CREATE ROLE rtu_new_grantee",
+			"CREATE TABLE rtu_captured_target (a integer)",
+			"CREATE FUNCTION rtu_captured_use() RETURNS integer BEGIN ATOMIC SELECT a FROM rtu_captured_target; END",
+		} {
+			enginetest.RoleExecute(t, e, op, sql)
+		}
+		peer := enginetest.StartSession(t, e, nil)
+		scope, err := e.StartStatement(op)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := scope.Finish(nil); err != nil {
+				t.Error(err)
+			}
+		}()
+		e.Mu.Lock()
+		err = e.CaptureCommentSnapshotLocked(scope)
+		e.Mu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		captured := scope.Inquiry.CommentCatalog
+		address := ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: pgcatalog.InfoRoutineTableUsageOID}
+		old := captured.MustRelation(address)
+		enginetest.SessionSQL(t, peer, "GRANT SELECT ON information_schema.routine_table_usage TO rtu_new_grantee")
+		current := e.CatalogRead()
+		live := current.MustRelation(address)
+		if live == old || current.Epoch() != captured.Epoch() {
+			t.Fatal("GRANT must publish a new source descriptor within the captured epoch")
+		}
+		ref := captured.CatalogOwner().Domain.Ref(captured.Epoch(), address)
+		e.Mu.Lock()
+		source, err := core.EngineOpenRelationSourceAndUnlock(e, scope, ref, live.Owner, plan.RowMark{}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer source.Close()
+		if source.Ref != ref || len(source.Anonymous) != 1 ||
+			infoUserMappingsUnitText(t, source.Anonymous[0][5]) != "rtu_captured_use" ||
+			infoUserMappingsUnitText(t, source.Anonymous[0][8]) != "rtu_captured_target" {
+			t.Fatal("reopening a live ACL descriptor did not use the captured source", source.Anonymous)
+		}
+	})
 	t.Run("user_mappings_database_frontier", func(t *testing.T) {
 		f := newDefaultUnitFixture(t)
 		state := catalog.CloneState(f.e.Catalog.State)

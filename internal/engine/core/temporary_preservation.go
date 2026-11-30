@@ -56,7 +56,7 @@ func (e *Engine) preserveTemporaryRelock(
 	if err := e.checkTemporaryRelationSourcesReplacementLocked(); err != nil {
 		return err
 	}
-	if err := catalogreplace.CheckTemporaryRuleSourcesLocked(current); err != nil {
+	if err := catalogreplace.CheckTemporaryRuleSourcesLocked(current, e.Catalog.Read(next)); err != nil {
 		return err
 	}
 	if err := fdw.RebindReplacementProviders(current, e.Foreign, next); err != nil {

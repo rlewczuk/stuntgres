@@ -233,6 +233,51 @@ func TestReferenceRuleReviewTemporaryProvenance(t *testing.T) {
 	})
 }
 
+func TestReferenceRuleReviewTemporaryCatalogSource(t *testing.T) {
+	ruleReviewLifecycleRoutes(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, held bool) {
+		conn, err := b.DB.Conn(p.Ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, conn, b.Recorder, s) }
+		run(fixture.Exec("CREATE TEMP TABLE review_catalog_target(id integer)", 0))
+		run(fixture.Exec("CREATE TEMP TABLE review_catalog_sink(id integer)", 0))
+		run(fixture.Exec(`CREATE RULE review_catalog_rule AS ON INSERT TO review_catalog_target DO ALSO
+			INSERT INTO review_catalog_sink SELECT NEW.id FROM information_schema.sql_features
+			WHERE feature_id IS NOT NULL LIMIT 1`, 0))
+		var ruleOID int64
+		if err := conn.QueryRowContext(p.Ctx, "SELECT oid FROM pg_rewrite WHERE rulename='review_catalog_rule'").Scan(&ruleOID); err != nil || ruleOID <= 0 {
+			t.Fatalf("rule oid=%d error=%v", ruleOID, err)
+		}
+		edge := fixture.Select(`SELECT objid::bigint AS rule_oid,refobjsubid,deptype FROM pg_depend
+			WHERE classid=2618 AND objid=$1 AND refclassid=1259 AND refobjid='information_schema.sql_features'::regclass::oid`,
+			[]string{"rule_oid", "refobjsubid", "deptype"}, []string{"INT8", "INT4", "CHAR"},
+			[][]any{{ruleOID, int64(1), "n"}}, ruleOID)
+		run(edge)
+		q := "INSERT INTO review_catalog_target VALUES($1)"
+		executor := ruleReviewHeld(t, p, conn, q, held)
+		insert := func(id int) { fixture.RunStep(t, p.Ctx, executor, b.Recorder, fixture.Exec(q, 1, id)) }
+		insert(1)
+		if !b.PG {
+			var dump bytes.Buffer
+			if err := stuntgres.Dump(p.Ctx, p.Native, &dump); err != nil {
+				t.Fatal(err)
+			}
+			if err := stuntgres.Reset(p.Ctx, p.Native); err != nil {
+				t.Fatalf("reset with retained catalog source: %v", err)
+			}
+			run(edge)
+			if err := stuntgres.Restore(p.Ctx, p.Native, bytes.NewReader(dump.Bytes())); err != nil {
+				t.Fatalf("restore with retained catalog source: %v", err)
+			}
+			run(edge)
+		}
+		insert(2)
+		run(fixture.Select("SELECT id FROM review_catalog_sink ORDER BY id", []string{"id"}, []string{"INT4"}, [][]any{{int64(1)}, {int64(2)}}))
+	})
+}
+
 func TestReferenceRuleReviewTemporaryCollision(t *testing.T) {
 	ruleReviewLifecycleRoutes(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, held bool) {
 		conn, err := b.DB.Conn(p.Ctx)

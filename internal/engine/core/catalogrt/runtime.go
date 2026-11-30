@@ -112,6 +112,7 @@ var sharedCaptureNames = map[ids.OID]string{
 	pgcatalog.InfoDomainUdtUsageOID:               "domain_udt_usage",
 	pgcatalog.InfoInformationSchemaCatalogNameOID: "information_schema_catalog_name",
 	pgcatalog.InfoRoutineSequenceUsageOID:         "routine_sequence_usage",
+	pgcatalog.InfoRoutineTableUsageOID:            "routine_table_usage",
 	pgcatalog.InfoRoutineRoutineUsageOID:          "routine_routine_usage",
 	pgcatalog.InfoDomainConstraintsOID:            "domain_constraints",
 	pgcatalog.InfoTableConstraintsOID:             "table_constraints",

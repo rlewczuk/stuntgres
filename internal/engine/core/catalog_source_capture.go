@@ -237,6 +237,7 @@ func (e *Engine) openCatalogSourceAndUnlock(
 		pgcatalog.InfoUserMappingOptionsOID,
 		pgcatalog.KeyColumnUsageOID,
 		pgcatalog.InfoRoutineSequenceUsageOID,
+		pgcatalog.InfoRoutineTableUsageOID,
 		pgcatalog.InfoRoutineRoutineUsageOID,
 		pgcatalog.InfoCheckConstraintRoutineUsageOID,
 		pgcatalog.InfoCheckConstraintsOID,

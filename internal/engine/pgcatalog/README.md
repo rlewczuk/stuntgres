@@ -19,6 +19,12 @@ type/attribute generations before publishing rows, including empty results.
 Current source and backing-routine authorization is independent of captured row
 values; Prepare/Describe and retained definitions cache no permission.
 
+Routine-to-relation usage projects direct hard body and parameter-default
+dependencies from the shared definition walker. Validate referenced attributes
+before omitting pinned targets and collapsing edges to routine/relation pairs.
+Enabled target ownership controls disclosure using the paired role read;
+source-routine permissions and transitive dependencies do not contribute.
+
 Build cells from the captured declarations and real descriptor metadata, preserving
 NULL versus empty/zero and immutable generation ownership. Returned rows survive
 later catalog replacement and changes. Runtime facts arrive as detached values,
