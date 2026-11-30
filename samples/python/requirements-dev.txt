@@ -1,0 +1,2 @@
+# Only the test tools. stuntgres itself is a locally built wheel (see README.md).
+pytest==9.2.0

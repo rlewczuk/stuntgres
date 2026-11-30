@@ -1,0 +1,21 @@
+CREATE TABLE products (
+    id          bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sku         text    NOT NULL UNIQUE,
+    name        text    NOT NULL,
+    price_cents bigint  NOT NULL CHECK (price_cents >= 0),
+    stock       integer NOT NULL CHECK (stock >= 0)
+);
+
+CREATE TABLE orders (
+    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    customer   text        NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE order_lines (
+    order_id    bigint  NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    product_id  bigint  NOT NULL REFERENCES products (id),
+    quantity    integer NOT NULL CHECK (quantity > 0),
+    price_cents bigint  NOT NULL,
+    PRIMARY KEY (order_id, product_id)
+);

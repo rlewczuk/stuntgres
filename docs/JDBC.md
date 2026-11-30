@@ -32,8 +32,18 @@ library for the build platform under `META-INF/native/linux-<arch>/`. They are e
 at the first connection, never when a class is loaded. Two system properties change that:
 `stuntgres.native.dir` names a directory that already holds both libraries (nothing is
 extracted then), `stuntgres.native.cache` the directory to extract into. `make jdbc`
-(section 10) writes the jar to `build/jdbc/stuntgres-jdbc-0.1.0.jar`; it is not
-published to a repository.
+(section 10) writes the jar to `build/jdbc/stuntgres-jdbc-0.1.0.jar`. It is not
+published to a repository; `make jdbc-install` puts it into the local Maven repository,
+from where a project uses it as a test dependency:
+
+```xml
+<dependency>
+    <groupId>org.stuntgres</groupId>
+    <artifactId>stuntgres-jdbc</artifactId>
+    <version>0.1.0</version>
+    <scope>test</scope>
+</dependency>
+```
 
 At the first connection the driver compares its own version with the version the engine
 library reports. When major or minor number differ (possible only with
@@ -257,12 +267,13 @@ From the repository root:
 
 ```
 make jdbc          # libspq, the JNI library and build/jdbc/stuntgres-jdbc-0.1.0.jar
+make jdbc-install  # the jar, installed into ~/.m2 (MAVEN_REPO=<dir> names another local repository)
 make jdbc-check    # the jar, the unit and native test suites, and a smoke test of the jar alone
 make jdbc-check REFERENCE=1    # adds reference and oracle mode (Docker)
 make jdbc-check SERVER=1       # adds server mode (Go; Docker once for libpq 18.6)
 ```
 
-Neither target is part of `make quickcheck`. They need a JDK 17 or newer (`JAVA_HOME`),
+None of these targets is part of `make quickcheck`. They need a JDK 17 or newer (`JAVA_HOME`),
 Maven with its plugins in the local repository (the build is offline), a C compiler and,
 for libspq, cgo. The single modes run through the Makefile of `bindings/jdbc` (Maven is
 called by make):

@@ -1,4 +1,5 @@
-.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps libspq libspq-check cpython cpython-check jdbc jdbc-check
+.PHONY: generate build fmtcheck quickcheck racecheck finalcheck refcheck check bench deps libspq libspq-check cpython cpython-check jdbc jdbc-check jdbc-install \
+	samples-check sample-simple sample-gorm sample-python sample-spring sample-spring-jpa samples-postgres-check
 
 # Library packages (including pgserver) may list only stuntgres/... paths;
 # cmd/stuntgres may also use cobra, viper and their dependencies.
@@ -165,3 +166,30 @@ jdbc-check: jdbc
 	$(if $(filter 1,$(SERVER)),$(MAKE) -C $(JDBC_SRC) check MODE=server)
 	$(JAVA_HOME)/bin/java --enable-native-access=ALL-UNNAMED -cp $(JDBC_JARS) \
 		$(JDBC_SRC)/tools/JarSmoke.java
+
+# Install the jar into the local Maven repository (~/.m2, or the directory MAVEN_REPO
+# names), so that Maven projects can depend on org.stuntgres:stuntgres-jdbc. A plain
+# `mvn install` in bindings/jdbc would install a jar without the native libraries.
+MAVEN_REPO ?=
+MVN = mvn -B -q $(if $(MAVEN_REPO),-Dmaven.repo.local=$(abspath $(MAVEN_REPO)))
+jdbc-install: jdbc
+	$(MVN) org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file \
+		-Dfile=$$(ls $(JDBC_JARS)) -DpomFile=$(JDBC_SRC)/pom.xml
+
+# samples: example projects that use stuntgres in their tests (samples/README.md). They
+# download third-party dependencies and are not part of quickcheck.
+SAMPLES_VENV = .cswd/venv/samples-python
+
+samples-check: sample-simple sample-gorm sample-python sample-spring sample-spring-jpa
+
+sample-simple sample-gorm: sample-%:
+	cd samples/$* && go vet ./... && go test -count=1 ./...
+
+sample-python: cpython
+	$(PYTHON) -m venv $(SAMPLES_VENV)
+	$(SAMPLES_VENV)/bin/pip install -q --disable-pip-version-check -r samples/python/requirements-dev.txt
+	$(SAMPLES_VENV)/bin/pip install -q --disable-pip-version-check --force-reinstall --no-index $(CPYTHON_OUT)/dist/stuntgres-*.whl
+	cd samples/python && env -u STUNTGRES_LIBSPQ -u _STUNTGRES_TEST_LIBPQ $(CURDIR)/$(SAMPLES_VENV)/bin/python -m pytest
+
+sample-spring sample-spring-jpa: sample-%: jdbc-install
+	cd samples/$* && $(MVN) test
