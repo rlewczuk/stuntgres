@@ -2,7 +2,6 @@ package fixture
 
 import (
 	"errors"
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,12 +11,17 @@ import (
 
 func DeadlockPublicError(t *testing.T, err error, position string) *stuntgres.Error {
 	t.Helper()
+	return DeadlockPublicErrorWithContext(t, err, position, "")
+}
+
+func DeadlockPublicErrorWithContext(t *testing.T, err error, position, wantContext string) *stuntgres.Error {
+	t.Helper()
 	var d *stuntgres.Error
 	if !errors.As(err, &d) {
 		t.Fatalf("want 40P01, got %v", err)
 	}
-	if d.Severity != "ERROR" || d.SeverityUnlocalized != "ERROR" || d.Code != "40P01" || d.Message != "deadlock detected" || d.Hint != "See server log for query details." || d.Position != position || d.Context != "" {
-		t.Fatalf("deadlock diagnostic %#v, expected position %q", d, position)
+	if d.Severity != "ERROR" || d.SeverityUnlocalized != "ERROR" || d.Code != "40P01" || d.Message != "deadlock detected" || d.Hint != "See server log for query details." || d.Position != position || d.Context != wantContext {
+		t.Fatalf("deadlock diagnostic %#v, expected position %q and context %q", d, position, wantContext)
 	}
 	if d.InternalPosition != "" || d.InternalQuery != "" || d.Schema != "" || d.Table != "" || d.Column != "" || d.DataType != "" || d.Constraint != "" || d.File != "" || d.Line != "" || d.Routine != "" {
 		t.Fatalf("unexpected unrelated native fields %#v", d)
@@ -52,7 +56,7 @@ func DeadlockPublicError(t *testing.T, err error, position string) *stuntgres.Er
 	return d
 }
 
-func DeadlockPhysical(t *testing.T, err error, pids []int, relations map[int64]bool, database int64, xids map[string]int, victim int, kind, deletedTuple string) {
+func DeadlockPhysical(t *testing.T, err error, pids []int, relations map[int64]bool, database int64, xids map[string]int, victim int, kind, wantContext string) {
 	t.Helper()
 	d := ExtractDiagnostic(t, err)
 	if d.Code != "40P01" || d.Message != "deadlock detected" || d.Severity != "ERROR" || d.SeverityUnlocalized != "ERROR" || d.Hint != "See server log for query details." || d.Position != "" || d.InternalPosition != "" || d.InternalQuery != "" || d.Schema != "" || d.Table != "" || d.Column != "" || d.DataType != "" || d.Constraint != "" {
@@ -109,19 +113,10 @@ func DeadlockPhysical(t *testing.T, err error, pids []int, relations map[int64]b
 		}
 	}
 	rowVictim := kind == "rows" || kind == "delete" || kind == "partial" || kind == "mixed" && victim == 1
-	if rowVictim {
-		verb := "updating"
-		if kind == "delete" && victim == 1 {
-			verb = "deleting"
-		}
-		pattern := regexp.MustCompile(`^while ` + verb + ` tuple \([0-9]+,[1-9][0-9]*\) in relation "t"$`)
-		if !pattern.MatchString(d.Context) {
-			t.Fatalf("physical tuple context %q", d.Context)
-		}
-	} else if d.Context != "" {
-		t.Fatalf("utility context %q", d.Context)
+	if rowVictim != (wantContext != "") {
+		t.Fatalf("missing row context expectation or unexpected non-row expectation for %s victim %d: %q", kind, victim, wantContext)
 	}
-	if kind == "delete" && victim == 1 && d.Context != fmt.Sprintf("while deleting tuple %s in relation \"t\"", deletedTuple) {
-		t.Fatalf("captured pre-deletion physical tuple: %q", d.Context)
+	if d.Context != wantContext {
+		t.Fatalf("physical context for %s victim %d: got %q, want %q", kind, victim, d.Context, wantContext)
 	}
 }

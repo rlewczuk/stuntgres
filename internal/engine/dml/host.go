@@ -267,17 +267,47 @@ const (
 	// ReplaceConflict appends ON CONFLICT DO UPDATE successors after the
 	// affected-row cardinality check.
 	ReplaceConflict
+
+	// ReplaceForeignKey merges an internal referential action's successors.
+	ReplaceForeignKey
 )
+
+// TupleOperation is the SQL producer phase of a tuple wait, separate from the
+// grant's strength and the executor's latest-row policy. Zero leaves internal
+// waits without a bare tuple diagnostic.
+type TupleOperation uint8
+
+const (
+	TupleLock TupleOperation = iota + 1
+	TupleUpdate
+	TupleDelete
+	TupleLockUpdated
+	TupleRecheckUpdated
+)
+
+// TupleWait describes an acquisition's SQL diagnostic, not its lock identity.
+type TupleWait struct {
+	Operation         TupleOperation
+	DiagnosticVersion ids.VersionID // Zero uses the exact admitted version.
+}
+
+// TupleOperation identifies the replacement's grant and stage readmission.
+func (l ReplaceLane) TupleOperation() TupleOperation {
+	if l == ReplaceForeignKey {
+		return 0
+	}
+	return TupleUpdate
+}
 
 // rowLocks is row acquisition and the latest-row reads.
 type rowLocks interface {
 	// AcquireRow takes c's row FOR UPDATE after checking the candidate's
 	// authority. Waits with the caller holding nothing, releasing the
 	// replacement read across the wait; then locks once to revalidate.
-	AcquireRow(c visibility.DeleteCandidate) error
-	// AcquireUpdateRow takes row in mode. Waits like AcquireRow; then locks
-	// once to revalidate the target.
-	AcquireUpdateRow(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode) error
+	AcquireRow(c visibility.DeleteCandidate, operation TupleOperation) error
+	// AcquireUpdateRow takes row in mode for the given SQL producer phase.
+	// Waits like AcquireRow; then locks once to revalidate the target.
+	AcquireUpdateRow(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode, wait TupleWait) error
 	// AcquirePartitionLock takes a partition's relation lock in mode. Waits;
 	// then locks once to record the partition.
 	AcquirePartitionLock(ref ids.ObjectRef, mode lock.Mode) error
@@ -313,15 +343,18 @@ const (
 // RowRequest names one row for LatestRow. Hint is the expected position of
 // the row in its source.
 type RowRequest struct {
-	Kind      rowKind
-	Ref       ids.ObjectRef
-	Row       ids.RowID
-	Physical  ids.VersionID // Exact captured tuple; successor links arbitrate waits.
-	GrantMode lock.Mode     // Exact successor readmission keeps the producer's row mode.
-	Own       bool
-	Hint      int
-	Storage   *storage.Relation // RowDelete: the candidate's storage
-	Parent    *catalog.Relation // RowConflictUpdate: the probed parent
+	Kind                  rowKind
+	Ref                   ids.ObjectRef
+	Row                   ids.RowID
+	Physical              ids.VersionID // Exact captured tuple; successor links arbitrate waits.
+	WaitVersion           ids.VersionID // Already acquired version, or Physical when zero.
+	GrantMode             lock.Mode     // Exact successor readmission keeps the producer's row mode.
+	WaitOp                TupleOperation
+	WaitDiagnosticVersion ids.VersionID // Overrides the CTID only on exact WaitVersion readmission.
+	Own                   bool
+	Hint                  int
+	Storage               *storage.Relation // RowDelete: the candidate's storage
+	Parent                *catalog.Relation // RowConflictUpdate: the probed parent
 }
 
 // LatestRow is the current version of a requested row and whether it is
@@ -338,21 +371,21 @@ type LatestRow struct {
 
 // UpdateRowRequest is the RowUpdate request of an UPDATE candidate.
 func UpdateRowRequest(ref ids.ObjectRef, c UpdateCandidate) RowRequest {
-	request := RowRequest{Kind: RowUpdate, Ref: ref, Row: c.Row, Own: c.Born == 0 && !c.ForcedFrozen, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate}
+	request := RowRequest{Kind: RowUpdate, Ref: ref, Row: c.Row, Own: c.Born == 0 && !c.ForcedFrozen, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate, WaitOp: TupleUpdate}
 	request.Physical = c.Version
 	return request
 }
 
 // MergeRowRequest is the RowMerge request of a MERGE target candidate.
 func MergeRowRequest(ref ids.ObjectRef, c UpdateCandidate) RowRequest {
-	request := RowRequest{Kind: RowMerge, Ref: ref, Row: c.Row, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate}
+	request := RowRequest{Kind: RowMerge, Ref: ref, Row: c.Row, Hint: c.Slot, GrantMode: lock.ForNoKeyUpdate, WaitOp: TupleLock}
 	request.Physical = c.Version
 	return request
 }
 
 // DeleteRowRequest is the RowDelete request of a deletion candidate.
 func DeleteRowRequest(c visibility.DeleteCandidate) RowRequest {
-	request := RowRequest{Kind: RowDelete, Ref: c.Ref, Row: c.Row, Own: c.Own, Hint: c.Ordinal, Storage: c.Storage, GrantMode: lock.ForUpdate}
+	request := RowRequest{Kind: RowDelete, Ref: c.Ref, Row: c.Row, Own: c.Own, Hint: c.Ordinal, Storage: c.Storage, GrantMode: lock.ForUpdate, WaitOp: TupleDelete}
 	request.Physical = c.Version
 	return request
 }

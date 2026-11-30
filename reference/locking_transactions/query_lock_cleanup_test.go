@@ -60,6 +60,10 @@ func TestReferenceQueryLockCleanup(t *testing.T) {
 					if b.PG {
 						ap, bp = fixture.RowPIDs(t, p.Ctx, a, peer)
 					}
+					var tuple string
+					if cause != "caller" || b.PG {
+						tuple = fixture.RowLockCTID(t, p.Ctx, peer, "SELECT ctid::text FROM t WHERE id=2")
+					}
 					holder := fixture.QueryLockBegin(t, p.Ctx, a)
 					fixture.QueryLockRows(t, p, b, holder, "SELECT id FROM t WHERE id=2 FOR UPDATE", false, "id", 2)
 					reader := fixture.QueryLockBegin(t, p.Ctx, peer)
@@ -80,7 +84,7 @@ func TestReferenceQueryLockCleanup(t *testing.T) {
 						}
 						out = fixture.LockResult(t, done)
 						terminal := fixture.QueryLockErrorOutcome(t, out, true, "id", []int64{1})
-						referenceRowTimeoutDiagnostic(t, terminal, true, "57014", "canceling statement due to user request", "locking")
+						referenceRowTimeoutDiagnostic(t, terminal, "57014", "canceling statement due to user request", "locking", tuple)
 					} else if cause == "caller" {
 						ctx, cancel := context.WithTimeout(p.Ctx, 30*time.Millisecond)
 						out = fixture.RowQuery(ctx, reader, q, prepared)
@@ -103,7 +107,7 @@ func TestReferenceQueryLockCleanup(t *testing.T) {
 						fixture.LockExec(t, p.Ctx, reader, "SET LOCAL "+setting+"='30ms'", 0)
 						out = fixture.RowQuery(p.Ctx, reader, q, prepared)
 						terminal := fixture.QueryLockErrorOutcome(t, out, b.PG, "id", []int64{1})
-						referenceRowTimeoutDiagnostic(t, terminal, b.PG, state, "canceling statement due to "+cause, "locking")
+						referenceRowTimeoutDiagnostic(t, terminal, state, "canceling statement due to "+cause, "locking", tuple)
 					}
 					if err := reader.Rollback(); err != nil {
 						t.Fatal(err)

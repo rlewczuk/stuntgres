@@ -15,7 +15,7 @@ import (
 	"stuntgres/internal/sqltype"
 )
 
-func (s *StatementScope) acquireRow(candidate visibility.DeleteCandidate) error {
+func (s *StatementScope) acquireRow(candidate visibility.DeleteCandidate, operation dml.TupleOperation) error {
 	if err := s.Active(); err != nil {
 		return err
 	}
@@ -30,7 +30,7 @@ func (s *StatementScope) acquireRow(candidate visibility.DeleteCandidate) error 
 		candidate.Ordinal < 0 {
 		return errors.New("stuntgres: invalid row acquisition authority")
 	}
-	return s.acquireUpdateRowMode(candidate.Ref, storage.RowVersion{Row: candidate.Row, Version: candidate.Version}, lock.ForUpdate)
+	return s.acquireUpdateRowMode(candidate.Ref, storage.RowVersion{Row: candidate.Row, Version: candidate.Version}, candidate.Storage, lock.ForUpdate, dml.TupleWait{Operation: operation})
 }
 
 // Delete transfers only the original identity, never a value-based substitute.

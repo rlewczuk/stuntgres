@@ -20,8 +20,13 @@ func TestReferenceInsertConflictUpdateCancellation(t *testing.T) {
 						run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }
 						run(fixture.Exec("CREATE TABLE t(k INT UNIQUE,v INT)", 0))
 						run(fixture.Exec("INSERT INTO t VALUES(1,10)", 1))
+						var rowContext string
 						if wait == "row" {
 							run(fixture.Exec("INSERT INTO t VALUES(3,30)", 1))
+							if mode != "caller" || b.PG {
+								tuple := fixture.RowLockCTID(t, p.Ctx, c, "SELECT ctid::text FROM t WHERE k=3")
+								rowContext = "while locking tuple " + tuple + ` in relation "t"`
+							}
 						}
 						fixture.LockExec(t, p.Ctx, a, "BEGIN", 0)
 						if wait == "key" {
@@ -102,12 +107,10 @@ func TestReferenceInsertConflictUpdateCancellation(t *testing.T) {
 								msg = "canceling statement due to statement timeout"
 							}
 							d := fixture.ControlsReferenceDiagnostic(code, msg)
-							if b.PG {
-								if wait == "row" {
-									d.Context = "while locking tuple (0,2) in relation \"t\""
-								} else {
-									d.Context = "while inserting index tuple (0,2) in relation \"t\""
-								}
+							if wait == "row" {
+								d.Context = rowContext
+							} else if b.PG {
+								d.Context = "while inserting index tuple (0,2) in relation \"t\""
 							}
 							fixture.AssertDiagnostic(t, r.Err, &d)
 						}

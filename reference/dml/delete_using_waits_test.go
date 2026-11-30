@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
-	"fmt"
 	"stuntgres/reference/fixture"
 	"testing"
 )
@@ -39,17 +38,12 @@ func TestReferenceDeleteUsingWaitTimeout(t *testing.T) {
 							want.Message = "canceling statement due to user request"
 						}
 						pid := 0
-						if b.PG {
+						if terminal == "cancel" && b.PG {
 							pid = fixture.LockPID(t, p.Ctx, worker)
-							if wait == "target" {
-								// Capture the physical tuple independently before mutation;
-								// never manufacture native physical Context or copy the error.
-								var tuple string
-								if err := c.QueryRowContext(p.Ctx, "SELECT ctid::text FROM t WHERE id=2").Scan(&tuple); err != nil {
-									t.Fatal(err)
-								}
-								want.Context = fmt.Sprintf("while deleting tuple %s in relation \"t\"", tuple)
-							}
+						}
+						if wait == "target" && (terminal == "timeout" || b.PG) {
+							tuple := fixture.RowLockCTID(t, p.Ctx, c, "SELECT ctid::text FROM t WHERE id=2")
+							want.Context = "while deleting tuple " + tuple + ` in relation "t"`
 						}
 						holder, err := b.DB.BeginTx(p.Ctx, nil)
 						if err != nil {

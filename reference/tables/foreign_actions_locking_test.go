@@ -3,13 +3,9 @@ package reference_test
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
-	"regexp"
-	"strings"
 	"testing"
 
-	"stuntgres"
 	"stuntgres/reference/fixture"
 )
 
@@ -81,7 +77,11 @@ func TestReferenceForeignActionsCancellationDeadlock(t *testing.T) {
 		run(fixture.Exec("INSERT INTO p VALUES(1),(2)", 2))
 		run(fixture.Exec("INSERT INTO c VALUES(10,1,'first'),(20,2,'second')", 2))
 		a, z := fixture.LockConnections(t, p.Ctx, b.DB)
+		parentTuple := fixture.RowLockCTID(t, p.Ctx, a, "SELECT ctid::text FROM p WHERE id=1")
+		var cascadeContext string
 		if b.PG {
+			childTuple := fixture.RowLockCTID(t, p.Ctx, a, "SELECT ctid::text FROM c WHERE id=20")
+			cascadeContext = "while deleting tuple " + childTuple + ` in relation "c"`
 			fixture.LockExec(t, p.Ctx, a, "SET deadlock_timeout='100ms'", 0)
 			fixture.LockExec(t, p.Ctx, z, "SET deadlock_timeout='100ms'", 0)
 		}
@@ -128,48 +128,19 @@ func TestReferenceForeignActionsCancellationDeadlock(t *testing.T) {
 		if victim < 0 {
 			t.Fatal("action deadlock had no victim")
 		}
-		d := fixture.ExtractDiagnostic(t, out[victim].Err)
 		want := fixture.ForeignKeyError("40P01", "deadlock detected", "", "", "")
 		want.Hint = "See server log for query details."
+		want.Context = "while deleting tuple " + parentTuple + ` in relation "p"`
+		if victim == 0 {
+			want.Context = cascadeContext // Native's internal wait adds only the SPI frame.
+			want = foreignActionsContext(want, foreignActionsSQL("c", "pid", "CASCADE", "DELETE"))
+		}
 		if b.PG {
 			other := 1 - victim
 			want.Detail = fmt.Sprintf("Process %d waits for ShareLock on transaction %s; blocked by process %d.\nProcess %d waits for ShareLock on transaction %s; blocked by process %d.", pids[victim], xids[other], pids[other], pids[other], xids[victim], pids[victim])
-			relation := "p"
-			if victim == 0 {
-				relation = "c"
-			}
-			// Physical tuple coordinates are external executor metadata. Match
-			// the complete released grammar and the actual violating relation;
-			// never assign engine row IDs PostgreSQL heap coordinates.
-			pattern := regexp.MustCompile(`^while deleting tuple \([0-9]+,[1-9][0-9]*\) in relation "` + relation + `"$`)
-			parts := strings.Split(d.Context, "\n")
-			expectedLines := 1
-			if victim == 0 {
-				expectedLines = 2
-			}
-			if len(parts) != expectedLines || !pattern.MatchString(parts[0]) {
-				t.Fatal("physical action deadlock context", d.Context)
-			}
-			if victim == 0 && parts[1] != `SQL statement "`+foreignActionsSQL("c", "pid", "CASCADE", "DELETE")+`"` {
-				t.Fatal("action SPI context", d.Context)
-			}
-			want.Context = d.Context
 			fixture.AssertDiagnostic(t, out[victim].Err, &want)
 		} else {
-			expectedContext := ""
-			if victim == 0 {
-				expectedContext = foreignActionsContext(want, foreignActionsSQL("c", "pid", "CASCADE", "DELETE")).Context
-			}
-			if d.Context != expectedContext {
-				t.Fatal("native logical action context", d.Context, expectedContext)
-			}
-			var public *stuntgres.Error
-			if !errors.As(out[victim].Err, &public) {
-				t.Fatal(out[victim].Err)
-			}
-			logical := *public
-			logical.Context = ""
-			fixture.DeadlockPublicError(t, &logical, "")
+			fixture.DeadlockPublicErrorWithContext(t, out[victim].Err, "", want.Context)
 		}
 		if victim == 0 {
 			if err = x.Rollback(); err != nil {

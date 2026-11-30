@@ -17,6 +17,10 @@ func TestReferencePreparedTransactionHeldResources(t *testing.T) {
 					fixture.LockExec(t, p.Ctx, finish, "CREATE TABLE prepared_hold(v INT UNIQUE)", 0)
 					fixture.LockExec(t, p.Ctx, finish, "INSERT INTO prepared_hold VALUES(1)", 1)
 					pid := 0
+					var tuple string
+					if kind == "row" {
+						tuple = fixture.RowLockCTID(t, p.Ctx, finish, "SELECT ctid::text FROM prepared_hold WHERE v=1")
+					}
 					if b.PG {
 						pid = fixture.LockPID(t, p.Ctx, waiter)
 					}
@@ -46,14 +50,11 @@ func TestReferencePreparedTransactionHeldResources(t *testing.T) {
 					case "relation":
 						want.Position = "15"
 					case "row":
-						want.Context = `while updating tuple (0,1) in relation "prepared_hold"`
+						want.Context = `while updating tuple ` + tuple + ` in relation "prepared_hold"`
 					case "unique":
-						want.Context = `while inserting index tuple (0,3) in relation "prepared_hold_v_key"`
-					}
-					// Native has no PostgreSQL physical tuple coordinates. Preserve
-					// the independently observed server Context only on PostgreSQL.
-					if !b.PG {
-						want.Context = ""
+						if b.PG {
+							want.Context = `while inserting index tuple (0,3) in relation "prepared_hold_v_key"`
+						}
 					}
 					fixture.AssertDiagnostic(t, err, &want)
 					fixture.PreparedReferenceOne(t, p, finish, "held_resource")
@@ -80,7 +81,7 @@ func TestReferencePreparedTransactionHeldResources(t *testing.T) {
 						cancelWant := fixture.ControlsReferenceDiagnostic("57014", "canceling statement due to user request")
 						switch kind {
 						case "row":
-							cancelWant.Context = `while updating tuple (0,1) in relation "prepared_hold"`
+							cancelWant.Context = `while updating tuple ` + tuple + ` in relation "prepared_hold"`
 						case "unique":
 							cancelWant.Context = `while inserting index tuple (0,4) in relation "prepared_hold_v_key"`
 						}

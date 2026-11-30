@@ -10,6 +10,7 @@ import (
 	"stuntgres/internal/engine/enginetest"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
+	"stuntgres/internal/sqlstate"
 )
 
 func TestTransactionIsolationConflicts(t *testing.T) {
@@ -151,6 +152,7 @@ func TestTransactionIsolationStatementTimeout(t *testing.T) {
 	b := enginetest.StartSession(t, e, nil)
 	enginetest.SessionSQL(t, b, "CREATE TABLE t(v INT)")
 	enginetest.SessionSQL(t, b, "INSERT INTO t VALUES(1)")
+	tuple := enginetest.RowLockCTID(t, b, "SELECT ctid::text FROM t WHERE v=1")
 	enginetest.SessionSQL(t, a, "BEGIN ISOLATION LEVEL REPEATABLE READ")
 	enginetest.TransactionRows(t, a, "SELECT v FROM t", 1)
 	enginetest.SessionSQL(t, b, "BEGIN")
@@ -188,7 +190,11 @@ func TestTransactionIsolationStatementTimeout(t *testing.T) {
 	timeoutPendingPublish(t, e, request, op.StatementDeadline)
 	select {
 	case err := <-done:
-		enginetest.WaitDiagnostic(t, err, "57014", "canceling statement due to statement timeout")
+		want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "57014", Message: "canceling statement due to statement timeout", Context: `while updating tuple ` + tuple + ` in relation "t"`}
+		var diagnostic *sqlstate.Error
+		if !errors.As(err, &diagnostic) || *diagnostic != want {
+			t.Fatalf("diagnostic = %#v (%v), want %#v", diagnostic, err, want)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("statement timer did not end row wait")
 	}

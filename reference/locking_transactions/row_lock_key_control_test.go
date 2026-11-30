@@ -25,11 +25,12 @@ func TestReferenceRowLockKeyControl(t *testing.T) {
 			defer tx.Rollback()
 			fixture.RunStep(t, p.Ctx, tx, backend.Recorder, fixture.Select("SELECT v FROM t FOR KEY SHARE", []string{"v"}, []string{"INT4"}, [][]any{{int64(10)}}))
 			run(fixture.Exec("UPDATE t SET v=20 WHERE id=1", 1))
-			if !backend.PG {
-				run(fixture.Exec("SET lock_timeout='75ms'", 0))
-				run(fixture.Prepared(fixture.ImplicitError("UPDATE t SET id=2 WHERE id=1", fixture.Diagnostic{Code: "55P03", Message: "canceling statement due to lock timeout"})))
-				run(fixture.Exec("SET lock_timeout=0", 0))
-			}
+			tuple := fixture.RowLockCTID(t, p.Ctx, b, "SELECT ctid::text FROM t WHERE id=1")
+			run(fixture.Exec("SET lock_timeout='75ms'", 0))
+			want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
+			want.Context = `while updating tuple ` + tuple + ` in relation "t"`
+			run(fixture.Prepared(fixture.ErrorDiagnostic("UPDATE t SET id=2 WHERE id=1", want)))
+			run(fixture.Exec("SET lock_timeout=0", 0))
 			ctx, cancel := context.WithTimeout(p.Ctx, fixture.Liveness)
 			defer cancel()
 			done := fixture.RowAsync(t, ctx, b, "UPDATE t SET id=2 WHERE id=1", true, false)

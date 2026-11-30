@@ -26,12 +26,17 @@ import (
 func mergeUpdatePendingExecute(t *testing.T, s *session.Session, q string) <-chan deleteOutcome {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	return mergeUpdatePendingExecuteContext(t, s, q, ctx, cancel)
+}
+
+func mergeUpdatePendingExecuteContext(t *testing.T, s *session.Session, q string, ctx context.Context, cancel context.CancelFunc) <-chan deleteOutcome {
+	t.Helper()
 	ast := enginetest.Statement(t, q)
 	done := make(chan deleteOutcome, 1)
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		op, err := s.Acquire(ctx)
+		op, _, err := s.AcquireCommand(ctx)
 		var result core.Result
 		if err == nil {
 			result, err = core.EngineOf(s).Execute(op, ast, 0, nil)
@@ -76,7 +81,7 @@ func mergeUpdatePendingOutcome(t *testing.T, done <-chan deleteOutcome, count in
 		} else {
 			var got *sqlstate.Error
 			if !errors.As(out.err, &got) || !reflect.DeepEqual(*got, *diagnostic) {
-				t.Fatal("MERGE diagnostic", out.err, diagnostic)
+				t.Fatalf("MERGE diagnostic got=%#v err=%v want=%#v", got, out.err, diagnostic)
 			}
 		}
 	case <-time.After(5 * time.Second):
@@ -88,7 +93,7 @@ func mergeUpdatePendingOutcome(t *testing.T, done <-chan deleteOutcome, count in
 // header, not a guessed original RowID or a ticket manufactured by the test.
 // Require the real conflicting holder and live worker request in one manager
 // snapshot; early completion is a failure, never evidence of a vanished waiter.
-func mergeUpdatePendingRowLock(t *testing.T, e *core.Engine, ref ids.ObjectRef, expected storage.RowVersion, worker *session.Session, blocker *lock.Ticket, mode lock.Mode, done <-chan deleteOutcome) {
+func mergeUpdatePendingRowLock(t *testing.T, e *core.Engine, ref ids.ObjectRef, expected storage.RowVersion, worker *session.Session, blocker *lock.Ticket, mode lock.Mode, done <-chan deleteOutcome) lock.Waiter {
 	t.Helper()
 	e.Mu.Lock()
 	resource, err := exec.TupleResource(ref, expected, e.Storage.Relations[ref.Address].Headers)
@@ -110,7 +115,7 @@ func mergeUpdatePendingRowLock(t *testing.T, e *core.Engine, ref ids.ObjectRef, 
 		if entry := state.Resources[resource]; entry != nil && state.Valid(blocker) && lock.Conflicts(mode, entry.Holders[blocker].Mode) {
 			for _, request := range entry.Pending {
 				if !request.Terminal && state.Valid(request.Ticket) && request.Ticket.Ref().Session() == worker.SessionToken && request.Resource == resource && request.Mode == mode {
-					return
+					return request
 				}
 			}
 		}
@@ -119,6 +124,23 @@ func mergeUpdatePendingRowLock(t *testing.T, e *core.Engine, ref ids.ObjectRef, 
 		}
 		runtime.Gosched()
 	}
+}
+
+func mergeUpdateRepairKey(t *testing.T, e *core.Engine, ref ids.ObjectRef, row storage.RowVersion) lock.Resource {
+	t.Helper()
+	e.Mu.Lock()
+	store := e.Storage.Relations[ref.Address]
+	headers, err := storage.RepairHeapHeaders(store.Headers, []storage.RowVersion{row})
+	if err == nil {
+		store.Headers = headers
+		store.Generation++
+	}
+	resource, keyErr := exec.TupleResource(ref, row, headers)
+	e.Mu.Unlock()
+	if err != nil || keyErr != nil {
+		t.Fatal(err, keyErr)
+	}
+	return resource
 }
 
 func TestMergeUpdateReadCommittedPending(t *testing.T) {
@@ -351,14 +373,18 @@ func mergeSourceFollowChainRowModes(t *testing.T) {
 
 func mergeUpdateFollowChainPending(t *testing.T, targetOnly bool) {
 	for _, tc := range []struct {
-		name, arms string
-		strong     bool
-		v          int64
+		name, arms      string
+		strong, timeout bool
+		v               int64
 	}{
-		{"nonkey", "WHEN MATCHED THEN UPDATE SET v=t.v+1", false, 21},
-		{"sameKey", "WHEN MATCHED THEN UPDATE SET id=t.id", true, 20},
-		{"unselectedKeyArm", "WHEN MATCHED AND FALSE THEN UPDATE SET id=t.id WHEN MATCHED THEN UPDATE SET v=t.v+1", true, 21},
+		{"nonkey", "WHEN MATCHED THEN UPDATE SET v=t.v+1", false, false, 21},
+		{"sameKey", "WHEN MATCHED THEN UPDATE SET id=t.id", true, false, 20},
+		{"unselectedKeyArm", "WHEN MATCHED AND FALSE THEN UPDATE SET id=t.id WHEN MATCHED THEN UPDATE SET v=t.v+1", true, false, 21},
+		{"successorTimeout", "WHEN MATCHED THEN UPDATE SET id=t.id", true, true, 20},
 	} {
+		if targetOnly && tc.timeout {
+			continue
+		}
 		t.Run(tc.name, func(t *testing.T) {
 			e := engine.New()
 			holder := enginetest.StartSession(t, e, nil)
@@ -369,6 +395,13 @@ func mergeUpdateFollowChainPending(t *testing.T, targetOnly bool) {
 			enginetest.SessionSQL(t, peer, "INSERT INTO t VALUES(1,10)")
 			ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "t")
 			original := e.Storage.Relations[ref.Address].Versions[0]
+			var originalTID string
+			var originalKey, successorKey lock.Resource
+			if tc.timeout {
+				originalTID = enginetest.RowLockCTID(t, peer, "SELECT ctid::text FROM t")
+				originalKey = mergeUpdateRepairKey(t, e, ref, original)
+				enginetest.SessionSQL(t, worker, "SET lock_timeout='3600s'")
+			}
 			a := enginetest.TransactionBegin(t, holder)
 			r := enginetest.SessionSQL(t, holder, "SELECT id FROM t FOR KEY SHARE")
 			r.Rows.Close()
@@ -384,15 +417,51 @@ func mergeUpdateFollowChainPending(t *testing.T, targetOnly bool) {
 			if targetOnly {
 				q = "MERGE INTO t USING (VALUES(2)) s(id) ON t.id=s.id " + strings.ReplaceAll(tc.arms, "WHEN MATCHED", "WHEN NOT MATCHED BY SOURCE")
 			}
-			done := mergeUpdatePendingExecute(t, worker, q)
-			mergeUpdatePendingRowLock(t, e, ref, original, worker, writer.Transactions.Ticket, lock.ForNoKeyUpdate, done)
+			var done <-chan deleteOutcome
+			if tc.timeout {
+				// A caller deadline would outrank the SQL deadline at the
+				// synthetic due instant; cleanup still cancels and joins.
+				ctx, cancel := context.WithCancel(context.Background())
+				done = mergeUpdatePendingExecuteContext(t, worker, q, ctx, cancel)
+			} else {
+				done = mergeUpdatePendingExecute(t, worker, q)
+			}
+			first := mergeUpdatePendingRowLock(t, e, ref, original, worker, writer.Transactions.Ticket, lock.ForNoKeyUpdate, done)
+			if tc.timeout {
+				// The successor initially inherits the original's repair anchor.
+				// Repair only the writer's exact slot while the first wait still
+				// gates MERGE; the original's chain link remains intact.
+				successorKey = mergeUpdateRepairKey(t, e, ref, current)
+				if first.Resource != originalKey || successorKey == originalKey {
+					t.Fatal("fixture did not distinguish the two physical lock keys", first.Resource, originalKey, successorKey)
+				}
+				if err := e.Locks.Acquire(t.Context(), holder.Transactions.Ticket, successorKey, lock.ForKeyShare); err != nil {
+					t.Fatal(err)
+				}
+			}
 			enginetest.TransactionEnd(t, writer, b, true)
 			if tc.strong {
-				mergeUpdatePendingRowLock(t, e, ref, current, worker, holder.Transactions.Ticket, lock.ForUpdate, done)
+				second := mergeUpdatePendingRowLock(t, e, ref, current, worker, holder.Transactions.Ticket, lock.ForUpdate, done)
 				enginetest.TransactionRows(t, peer, "SELECT v FROM t", 20)
+				if tc.timeout {
+					if successorTID := enginetest.RowLockCTID(t, peer, "SELECT ctid::text FROM t"); successorTID == originalTID {
+						t.Fatal("committed successor still projects the original TID", originalTID)
+					}
+					if second.Resource != successorKey || second.Request == first.Request || second.Deadline.IsZero() {
+						t.Fatal("missing a distinct timed request on the repaired successor key", second)
+					}
+					if err := e.Locks.ExpireWait(second.Request, second.Deadline); err == nil {
+						t.Fatal("live successor request did not expire")
+					}
+					diagnostic := sqlstate.New("55P03", "canceling statement due to lock timeout")
+					diagnostic.Context = "while locking tuple " + originalTID + ` in relation "t"`
+					mergeUpdatePendingOutcome(t, done, 0, diagnostic)
+				}
 				enginetest.TransactionEnd(t, holder, a, false)
 			}
-			mergeUpdatePendingOutcome(t, done, 1, nil)
+			if !tc.timeout {
+				mergeUpdatePendingOutcome(t, done, 1, nil)
+			}
 			if !tc.strong {
 				enginetest.TransactionEnd(t, holder, a, false)
 			}

@@ -47,6 +47,7 @@ func TestReferenceRowLockViewProvenance(t *testing.T) {
 								fixture.ViewNativeBlocked(t, p.Ctx, b, query, prepared)
 							} else {
 								ap, bp := fixture.RowPIDs(t, p.Ctx, a, b)
+								tuple := fixture.RowLockCTID(t, p.Ctx, b, "SELECT ctid::text FROM t WHERE id=1")
 								fixture.LockExec(t, p.Ctx, b, "SET lock_timeout='100ms'", 0)
 								await := fixture.LockOperation(t, p.Ctx, func(ctx context.Context) fixture.RelationOutcome { return fixture.RowExecute(ctx, b, query, prepared) })
 								fixture.RowWait(t, p.Ctx, bp, ap)
@@ -54,7 +55,7 @@ func TestReferenceRowLockViewProvenance(t *testing.T) {
 								if out.Result != nil {
 									t.Fatal("failed provenance DELETE returned result")
 								}
-								referenceRowTimeoutDiagnostic(t, out.Err, true, "55P03", "canceling statement due to lock timeout", "deleting")
+								referenceRowTimeoutDiagnostic(t, out.Err, "55P03", "canceling statement due to lock timeout", "deleting", tuple)
 								fixture.LockExec(t, p.Ctx, b, "RESET lock_timeout", 0)
 							}
 							query, count = "DELETE FROM u WHERE id=1", 2

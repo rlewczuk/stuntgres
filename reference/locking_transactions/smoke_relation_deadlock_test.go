@@ -17,8 +17,8 @@ func smokeDeadlockKinds(t *testing.T, kinds []string) {
 				p := fixture.NewScenario(t)
 				for _, backend := range p.Backends() {
 					t.Run(backend.Name, func(t *testing.T) {
-						deadlockPublicCycle(t, p.Ctx, backend.DB, kind, cached, backend.PG, nil, func(err error, _ int, _ string) {
-							d := fixture.DeadlockPublicError(t, err, "")
+						deadlockPublicCycle(t, p.Ctx, backend.DB, kind, cached, backend.PG, nil, func(err error, _ int, wantContext string) {
+							d := fixture.DeadlockPublicErrorWithContext(t, err, "", wantContext)
 							if kind != "table" && !strings.Contains(d.Detail, " row ") {
 								t.Fatal("row identity absent", d.Detail)
 							}

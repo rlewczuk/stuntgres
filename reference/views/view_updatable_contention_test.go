@@ -2,7 +2,6 @@ package reference_test
 
 import (
 	"context"
-	"regexp"
 	"stuntgres/reference/fixture"
 	"testing"
 )
@@ -15,6 +14,7 @@ func TestReferenceViewUpdatableContention(t *testing.T) {
 		run(fixture.Exec("CREATE VIEW v AS SELECT id,a FROM t WHERE a>5", 0))
 		run(fixture.Exec("CREATE VIEW w AS SELECT id,a FROM v WHERE id>0", 0))
 		holder, waiter := fixture.LockConnections(t, p.Ctx, b.DB)
+		tuple := fixture.RowLockCTID(t, p.Ctx, waiter, "SELECT ctid::text FROM t WHERE id=1")
 		tx := fixture.QueryLockBegin(t, p.Ctx, holder)
 		fixture.LockExec(t, p.Ctx, tx, "UPDATE t SET a=0 WHERE id=1", 1)
 		fixture.LockExec(t, p.Ctx, waiter, "SET lock_timeout='20ms'", 0)
@@ -23,13 +23,7 @@ func TestReferenceViewUpdatableContention(t *testing.T) {
 			t.Fatal("blocked view write unexpectedly succeeded")
 		}
 		want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
-		if b.PG {
-			got := fixture.ExtractDiagnostic(t, out.Err)
-			if !regexp.MustCompile(`^while updating tuple \([0-9]+,[1-9][0-9]*\) in relation "t"$`).MatchString(got.Context) {
-				t.Fatal("physical update context", got)
-			}
-			want.Context = got.Context
-		}
+		want.Context = `while updating tuple ` + tuple + ` in relation "t"`
 		fixture.AssertDiagnostic(t, out.Err, &want)
 		if err := tx.Rollback(); err != nil {
 			t.Fatal(err)

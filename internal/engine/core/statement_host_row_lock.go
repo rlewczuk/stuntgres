@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+
 	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
@@ -18,6 +19,10 @@ import (
 // The source manifest identifies the grant. Manager waits never retain owner or
 // Engine mutexes; repaired headers split only the exact target's resource.
 func (h *statementHost) AcquireQueryRow(leaf exec.Leaf, row storage.RowVersion, mark plan.RowMark) (bool, error) {
+	return h.acquireQueryRow(&leaf, row, mark, dml.TupleLock)
+}
+
+func (h *statementHost) acquireQueryRow(leaf *exec.Leaf, row storage.RowVersion, mark plan.RowMark, operation dml.TupleOperation) (bool, error) {
 	s := h.scope()
 	if err := s.Active(); err != nil {
 		return false, err
@@ -32,12 +37,6 @@ func (h *statementHost) AcquireQueryRow(leaf exec.Leaf, row storage.RowVersion, 
 		return false, fmt.Errorf("stuntgres: invalid query row acquisition authority")
 	}
 	e := s.Engine()
-	e.Mu.Lock()
-	_, err := CurrentQuerySourceLocked(e, e.PrivateCatalogLocked(s.PendingCatalog()), s.PendingCatalog(), leaf)
-	e.Mu.Unlock()
-	if err != nil {
-		return false, err
-	}
 	policy := lock.Policy{
 		TimeoutSlot:       &s.Op.LockWait,
 		NoWait:            mark.Wait != parser.RowLockBlock,
@@ -45,7 +44,7 @@ func (h *statementHost) AcquireQueryRow(leaf exec.Leaf, row storage.RowVersion, 
 		StatementDeadline: s.Op.StatementDeadline,
 		Source:            s.Op.SourceContext,
 	}
-	err = s.acquireTuple(leaf.Ref, row, leaf.Storage, mark.Mode, policy)
+	err := s.acquireTuple(leaf.Ref, row, leaf.Storage, mark.Mode, policy, dml.TupleWait{Operation: operation}, leaf)
 	if errors.Is(err, lock.ErrUnavailable) {
 		if mark.Wait == parser.RowLockSkip {
 			return false, nil
@@ -56,7 +55,7 @@ func (h *statementHost) AcquireQueryRow(leaf exec.Leaf, row storage.RowVersion, 
 		return false, err
 	}
 	e.Mu.Lock()
-	_, err = CurrentQuerySourceLocked(e, e.PrivateCatalogLocked(s.PendingCatalog()), s.PendingCatalog(), leaf)
+	_, err = CurrentQuerySourceLocked(e, e.PrivateCatalogLocked(s.PendingCatalog()), s.PendingCatalog(), *leaf)
 	if err == nil {
 		err = e.AssignTransactionXIDLocked(s.TxRef)
 	}
@@ -71,6 +70,7 @@ func (h *statementHost) LatestQueryRow(leaf exec.Leaf, candidate storage.RowVers
 	s := h.scope()
 	e := s.Engine()
 	original := candidate
+	operation := dml.TupleLock
 	for {
 		e.Mu.Lock()
 		_, err := CurrentQuerySourceLocked(e, e.PrivateCatalogLocked(s.PendingCatalog()), s.PendingCatalog(), leaf)
@@ -112,7 +112,10 @@ func (h *statementHost) LatestQueryRow(leaf exec.Leaf, candidate storage.RowVers
 			return result, false, nil
 		}
 		if resource != admitted {
-			ok, err := h.AcquireQueryRow(leaf, current, mark)
+			if current.Version != candidate.Version {
+				operation = dml.TupleLockUpdated
+			}
+			ok, err := h.acquireQueryRow(&leaf, current, mark, operation)
 			if err != nil || !ok {
 				return storage.RowVersion{}, false, err
 			}

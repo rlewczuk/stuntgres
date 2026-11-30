@@ -102,7 +102,7 @@ retryPair:
 			request := MergeRowRequest(b.Ref, candidate.UpdateCandidate)
 			if strong {
 				request.GrantMode = lock.ForUpdate
-				if err := h.AcquireUpdateRow(b.Ref, old, lock.ForUpdate); err != nil {
+				if err := h.AcquireUpdateRow(b.Ref, old, lock.ForUpdate, TupleWait{Operation: TupleLock}); err != nil {
 					return err
 				}
 			}
@@ -144,20 +144,23 @@ retryPair:
 		}
 		if class != parser.MergeNotMatched && !late && arm != nil && arm.Action != parser.MergeNothingAction {
 			mode := lock.ForNoKeyUpdate
+			operation := TupleUpdate
 			if arm.Action == parser.MergeDeleteAction {
 				mode = lock.ForUpdate
+				operation = deleteTupleWaitOperation(b.Relation)
 			}
 			if arm.Action == parser.MergeUpdateAction && HasRowTriggers(b.Relation, stored.TriggerUpdate, stored.TriggerBefore) {
+				operation = TupleLock
 				mode, err = updatePrelockMode(h, b.Ref, arm.Input.Targets, nil)
 				if err != nil {
 					return err
 				}
 			}
-			if err := h.AcquireUpdateRow(b.Ref, old, mode); err != nil {
+			if err := h.AcquireUpdateRow(b.Ref, old, mode, TupleWait{Operation: operation}); err != nil {
 				return err
 			}
 			request := MergeRowRequest(b.Ref, candidate.UpdateCandidate)
-			request.GrantMode = mode
+			request.GrantMode, request.WaitOp = mode, operation
 			current, err := h.LatestRow(request)
 			if err != nil {
 				return err
@@ -168,10 +171,15 @@ retryPair:
 					return err
 				}
 				if strong && mode != lock.ForUpdate {
-					if err := h.AcquireUpdateRow(b.Ref, current.Version, lock.ForUpdate); err != nil {
+					// PostgreSQL's chain lock reports the starting TID, even
+					// though native admission must use the exact successor.
+					wait := TupleWait{Operation: TupleLock, DiagnosticVersion: initialVersion}
+					if err := h.AcquireUpdateRow(b.Ref, current.Version, lock.ForUpdate, wait); err != nil {
 						return err
 					}
 					mode, request.GrantMode = lock.ForUpdate, lock.ForUpdate
+					request.WaitVersion = current.Version.Version
+					request.WaitOp, request.WaitDiagnosticVersion = wait.Operation, wait.DiagnosticVersion
 					current, err = h.LatestRow(request)
 					if err != nil {
 						return err

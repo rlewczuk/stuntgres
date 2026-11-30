@@ -58,7 +58,7 @@ func TestReferenceMergeUpdateReadCommitted(t *testing.T) {
 						await = fixture.LockOperation(t, ctx, func(c context.Context) fixture.RelationOutcome { return mergeUpdateOperation(c, worker, held, q) })
 						fixture.RowWait(t, ctx, wp, hp)
 					} else {
-						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false)
+						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false, "updating", 1)
 						run(fixture.Select("SELECT * FROM t ORDER BY id", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(10)}, {int64(3), int64(30)}}))
 						await = func() fixture.RelationOutcome { return mergeUpdateOperation(ctx, worker, held, q) }
 					}
@@ -168,7 +168,7 @@ func TestReferenceMergeUpdateRepeatableRead(t *testing.T) {
 						await = fixture.LockOperation(t, ctx, func(c context.Context) fixture.RelationOutcome { return mergeUpdateOperation(c, worker, held, q) })
 						fixture.RowWait(t, ctx, wp, hp)
 					} else {
-						mergeUpdateNativeTimeout(t, ctx, worker, held, q, true)
+						mergeUpdateNativeTimeout(t, ctx, worker, held, q, true, "updating", 1)
 						fixture.RunStep(t, ctx, worker, b.Recorder, fixture.Select("SELECT id,v FROM t ORDER BY id,v", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(10)}, {int64(2), int64(21)}}))
 						await = func() fixture.RelationOutcome { return mergeUpdateOperation(ctx, worker, held, q) }
 					}
@@ -266,7 +266,7 @@ func TestReferenceMergeUpdateRowLocks(t *testing.T) {
 					}
 				} else {
 					if tc.blocked {
-						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false)
+						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false, "updating", 1)
 						run(fixture.Select("SELECT * FROM t", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(10)}}))
 						fixture.LockExec(t, ctx, holder, "ROLLBACK", 0)
 					}
@@ -350,7 +350,7 @@ func TestReferenceMergeUpdateFollowChainRowModes(t *testing.T) {
 						fixture.LockExec(t, ctx, holder, "ROLLBACK", 0)
 					}
 				} else {
-					mergeUpdateNativeTimeout(t, ctx, worker, held, q, false)
+					mergeUpdateNativeTimeout(t, ctx, worker, held, q, false, "updating", 1)
 					run(fixture.Select("SELECT * FROM t", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(10)}}))
 					fixture.LockExec(t, ctx, writer, "COMMIT", 0)
 					// Fresh retry uses actual initial key mode; exact follow-chain modes are
@@ -366,4 +366,84 @@ func TestReferenceMergeUpdateFollowChainRowModes(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestReferenceMergeUpdateSuccessorLockTimeout(t *testing.T) {
+	mergeInsertScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, prepared bool) {
+		ctx := p.Ctx
+		holder, worker := fixture.LockConnections(t, ctx, b.DB)
+		writer, err := b.DB.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { writer.Close() })
+		fixture.LockExec(t, ctx, holder, "CREATE TABLE t(id INT NOT NULL UNIQUE,v INT)", 0)
+		fixture.LockExec(t, ctx, holder, "INSERT INTO t VALUES(1,10)", 1)
+		const tupleQuery = "SELECT ctid::text FROM t WHERE id=1"
+		original := fixture.RowLockCTID(t, ctx, holder, tupleQuery)
+
+		// The selected non-key action can reach the first writer despite KEY
+		// SHARE. The unselected key arm makes the successor lock stronger.
+		const q = "MERGE INTO t USING (VALUES(1)) s(id) ON t.id=s.id " +
+			"WHEN MATCHED AND FALSE THEN UPDATE SET id=t.id WHEN MATCHED THEN UPDATE SET v=t.v+1"
+		var held *sql.Stmt
+		if prepared {
+			held, err = worker.PrepareContext(ctx, q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { held.Close() })
+		}
+		var workerPID, writerPID, holderPID int
+		if b.PG {
+			workerPID, writerPID = fixture.RowPIDs(t, ctx, worker, writer)
+			holderPID = fixture.LockPID(t, ctx, holder)
+		}
+		fixture.LockExec(t, ctx, holder, "BEGIN", 0)
+		fixture.RunStep(t, ctx, holder, b.Recorder, fixture.Select(
+			"SELECT id FROM t FOR KEY SHARE", []string{"id"}, []string{"INT4"}, [][]any{{int64(1)}}))
+		writerTx, err := writer.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { writerTx.Rollback() })
+		fixture.LockExec(t, ctx, writerTx, "UPDATE t SET v=20 WHERE id=1", 1)
+		fixture.LockExec(t, ctx, worker, "BEGIN", 0)
+		// Unlike a single-wait timeout probe, this timer must leave room to
+		// observe the first lock wait and commit its blocker.
+		fixture.LockExec(t, ctx, worker, "SET LOCAL lock_timeout='500ms'", 0)
+		completed := make(chan struct{})
+		await := fixture.LockOperation(t, ctx, func(ctx context.Context) fixture.RelationOutcome {
+			defer close(completed)
+			return mergeUpdateOperation(ctx, worker, held, q)
+		})
+		if b.PG {
+			fixture.TransactionLockPending(t, p, workerPID, writerPID, completed)
+		} else {
+			fixture.NativeUpdateRowWait(t, ctx, completed)
+		}
+		if err := writerTx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		// PostgreSQL still names the original tuple passed to its update-chain
+		// lock even after the writer commits and KEY SHARE becomes the blocker.
+		if b.PG {
+			fixture.TransactionLockPending(t, p, workerPID, holderPID, completed)
+		}
+		out := await()
+		if out.Result != nil {
+			t.Fatal("timed MERGE exposed a result")
+		}
+		fixture.LockExec(t, ctx, worker, "ROLLBACK", 0)
+		successor := fixture.RowLockCTID(t, ctx, holder, tupleQuery)
+		if successor == original {
+			t.Fatalf("committed writer did not replace tuple %s", original)
+		}
+		want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
+		want.Context = "while locking tuple " + original + ` in relation "t"`
+		fixture.AssertDiagnostic(t, out.Err, &want)
+		fixture.RunStep(t, ctx, holder, b.Recorder, fixture.Select(
+			"SELECT id,v FROM t", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(20)}}))
+		fixture.LockExec(t, ctx, holder, "ROLLBACK", 0)
+	})
 }

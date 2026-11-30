@@ -137,7 +137,7 @@ func deadlockPublicCycle(t *testing.T, parent context.Context, db *sql.DB, kind 
 	oids := map[int64]bool{}
 	xids := map[string]int{}
 	var dboid int64
-	var deletedTuple string
+	var tids [2]string
 	if postgres {
 		pids[0] = fixture.LockPID(t, ctx, a)
 		pids[1] = fixture.LockPID(t, ctx, b)
@@ -149,9 +149,14 @@ func deadlockPublicCycle(t *testing.T, parent context.Context, db *sql.DB, kind 
 	deadlockPublicExec(t, ctx, a, "INSERT INTO t VALUES(1,10),(2,20)", 2)
 	deadlockPublicExec(t, ctx, a, "CREATE TABLE u(v INT)", 0)
 	deadlockPublicExec(t, ctx, a, "INSERT INTO u VALUES(20)", 1)
-	if postgres && kind == "delete" {
-		if err := a.QueryRowContext(ctx, "SELECT ctid::text FROM t WHERE id=1").Scan(&deletedTuple); err != nil {
-			t.Fatal(err)
+	if kind != "table" {
+		for i := range tids {
+			if err := a.QueryRowContext(ctx, "SELECT ctid::text FROM t WHERE id=$1", i+1).Scan(&tids[i]); err != nil || tids[i] == "" {
+				t.Fatalf("row %d ctid %q: %v", i+1, tids[i], err)
+			}
+		}
+		if tids[0] == tids[1] {
+			t.Fatalf("rows share ctid %q", tids[0])
 		}
 	}
 	initial := []string{"UPDATE t SET v=101 WHERE id=1", "UPDATE t SET v=202 WHERE id=2"}
@@ -219,8 +224,8 @@ func deadlockPublicCycle(t *testing.T, parent context.Context, db *sql.DB, kind 
 				fixture.RowWait(t, ctx, pids[0], pids[1])
 			}
 		}
-		diagnostic = func(err error, victim int, kind string) {
-			fixture.DeadlockPhysical(t, err, pids, oids, dboid, xids, victim, kind, deletedTuple)
+		diagnostic = func(err error, victim int, wantContext string) {
+			fixture.DeadlockPhysical(t, err, pids, oids, dboid, xids, victim, kind, wantContext)
 		}
 	}
 	run := func(i int) func(context.Context) (sql.Result, error) {
@@ -245,11 +250,20 @@ func deadlockPublicCycle(t *testing.T, parent context.Context, db *sql.DB, kind 
 			if victim != -1 {
 				t.Fatalf("two failures: %v / %v", out[0].err, out[1].err)
 			}
+			fixture.State(t, o.err, "40P01")
 			victim = i
 			if o.result != nil {
 				t.Fatal("victim returned result")
 			}
-			diagnostic(o.err, i, kind)
+			wantContext := ""
+			if kind != "table" && (kind != "mixed" || i == 1) {
+				verb := "updating"
+				if kind == "delete" && i == 1 {
+					verb = "deleting"
+				}
+				wantContext = fmt.Sprintf(`while %s tuple %s in relation "t"`, verb, tids[1-i])
+			}
+			diagnostic(o.err, i, wantContext)
 		} else {
 			want := count
 			if kind == "mixed" && i == 0 {
@@ -415,7 +429,9 @@ func referenceDeadlockKinds(t *testing.T, kinds []string) {
 				p := fixture.NewScenario(t)
 				for _, backend := range p.Backends() {
 					t.Run(backend.Name, func(t *testing.T) {
-						deadlockPublicCycle(t, p.Ctx, backend.DB, kind, cached, backend.PG, nil, func(err error, _ int, _ string) { fixture.DeadlockPublicError(t, err, "") })
+						deadlockPublicCycle(t, p.Ctx, backend.DB, kind, cached, backend.PG, nil, func(err error, _ int, wantContext string) {
+							fixture.DeadlockPublicErrorWithContext(t, err, "", wantContext)
+						})
 					})
 				}
 			})

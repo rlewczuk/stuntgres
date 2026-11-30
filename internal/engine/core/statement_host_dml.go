@@ -85,12 +85,12 @@ func (h *statementHost) CommandError(err error) error     { return h.Op.CommandE
 func (h *statementHost) CopyCommandError(err error) error { return h.scope().copyCommandError(err) }
 func (h *statementHost) Operation() *session.Operation    { return h.Op }
 
-func (h *statementHost) AcquireRow(c visibility.DeleteCandidate) error {
-	return h.scope().acquireRow(c)
+func (h *statementHost) AcquireRow(c visibility.DeleteCandidate, operation dml.TupleOperation) error {
+	return h.scope().acquireRow(c, operation)
 }
 
-func (h *statementHost) AcquireUpdateRow(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode) error {
-	return h.scope().acquireUpdateRowMode(ref, row, mode)
+func (h *statementHost) AcquireUpdateRow(ref ids.ObjectRef, row storage.RowVersion, mode lock.Mode, wait dml.TupleWait) error {
+	return h.scope().acquireUpdateRowMode(ref, row, nil, mode, wait)
 }
 
 func (h *statementHost) AcquirePartitionLock(ref ids.ObjectRef, mode lock.Mode) error {

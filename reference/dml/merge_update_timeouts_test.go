@@ -1,7 +1,6 @@
 package reference_test
 
 import (
-	"strings"
 	"stuntgres/reference/fixture"
 	"testing"
 )
@@ -25,6 +24,7 @@ func mergeUpdateServerCancellation(t *testing.T, targetOnly bool) {
 				run(fixture.Exec("CREATE TABLE t(id INT,v INT)", 0))
 				run(fixture.Exec("INSERT INTO t VALUES(1,10),(2,20),(3,30)", 3))
 				holder, worker := fixture.LockConnections(t, p.Ctx, b.DB)
+				tuple := fixture.RowLockCTID(t, p.Ctx, holder, "SELECT ctid::text FROM t WHERE id=3")
 				fixture.LockExec(t, p.Ctx, holder, "BEGIN", 0)
 				fixture.LockExec(t, p.Ctx, holder, "UPDATE t SET v=99 WHERE id=3", 1)
 				fixture.LockExec(t, p.Ctx, worker, "BEGIN", 0)
@@ -43,7 +43,7 @@ func mergeUpdateServerCancellation(t *testing.T, targetOnly bool) {
 					t.Fatal(err)
 				}
 				defer stmt.Close()
-				fixture.LockExec(t, p.Ctx, worker, "SET LOCAL "+tc.setting+"='"+map[string]string{"lock_timeout": "10ms", "statement_timeout": "50ms"}[tc.setting]+"'", 0)
+				fixture.LockExec(t, p.Ctx, worker, "SET LOCAL "+tc.setting+"='"+map[string]string{"lock_timeout": "10ms", "statement_timeout": "100ms"}[tc.setting]+"'", 0)
 				var result interface{ RowsAffected() (int64, error) }
 				if prepared {
 					result, err = stmt.ExecContext(p.Ctx)
@@ -54,13 +54,7 @@ func mergeUpdateServerCancellation(t *testing.T, targetOnly bool) {
 					t.Fatal("deadline returned result")
 				}
 				d := fixture.ControlsReferenceDiagnostic(tc.code, tc.message)
-				if b.PG {
-					got := fixture.ExtractDiagnostic(t, err)
-					d.Context = got.Context
-					if !strings.HasPrefix(d.Context, "while updating tuple (") || !strings.HasSuffix(d.Context, `) in relation "t"`) {
-						t.Fatal("physical timeout context", got)
-					}
-				}
+				d.Context = "while updating tuple " + tuple + ` in relation "t"`
 				fixture.AssertDiagnostic(t, err, &d)
 				_, err = worker.ExecContext(p.Ctx, "UPDATE t SET v=0")
 				aborted := fixture.ControlsReferenceDiagnostic("25P02", "current transaction is aborted, commands ignored until end of transaction block")

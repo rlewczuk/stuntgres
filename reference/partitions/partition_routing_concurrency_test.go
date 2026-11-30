@@ -182,3 +182,56 @@ func TestReferencePartitionRoutingConcurrency(t *testing.T) {
 		})
 	}
 }
+
+func TestReferencePartitionRoutingSourceDeleteLockTimeout(t *testing.T) {
+	for _, route := range []string{"direct", "prepared"} {
+		t.Run(route, func(t *testing.T) {
+			referencePartitionRoutingScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend) {
+				ctx := p.Ctx
+				holder, worker := fixture.LockConnections(t, ctx, b.DB)
+				run := func(s fixture.Step) { fixture.RunStep(t, ctx, holder, b.Recorder, s) }
+				run(fixture.Exec("CREATE TABLE pr_move(id INT,k INT) PARTITION BY RANGE(k)", 0))
+				run(fixture.Exec("CREATE TABLE pr_move_source PARTITION OF pr_move FOR VALUES FROM(1) TO(3)", 0))
+				run(fixture.Exec("CREATE TABLE pr_move_dest PARTITION OF pr_move FOR VALUES FROM(3) TO(5)", 0))
+				run(fixture.Exec("INSERT INTO pr_move VALUES(10,2)", 1))
+				tuple := fixture.RowLockCTID(t, ctx, holder, "SELECT ctid::text FROM pr_move_source WHERE id=10")
+				const query = "UPDATE pr_move SET k=3 WHERE id=10"
+				var waiter fixture.Executor = worker
+				if route == "prepared" {
+					stmt, err := worker.PrepareContext(ctx, query)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer stmt.Close()
+					waiter = fixture.HeldStatement{Executor: worker, Statement: stmt, SQL: query}
+				}
+				fixture.LockExec(t, ctx, holder, "BEGIN", 0)
+				run(fixture.Select("SELECT id FROM pr_move_source WHERE id=10 FOR KEY SHARE", []string{"id"}, []string{"INT4"}, [][]any{{int64(10)}}))
+				fixture.LockExec(t, ctx, worker, "BEGIN", 0)
+				fixture.LockExec(t, ctx, worker, "SET LOCAL lock_timeout='10ms'", 0)
+				result, err := waiter.ExecContext(ctx, query)
+				if result != nil {
+					t.Fatal("timed cross-partition UPDATE exposed a result")
+				}
+				// KEY SHARE permits the weak update acquisition but not the
+				// deletion once the destination leaf is known.
+				want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
+				want.Context = "while deleting tuple " + tuple + ` in relation "pr_move_source"`
+				fixture.AssertDiagnostic(t, err, &want)
+				fixture.LockExec(t, ctx, worker, "ROLLBACK", 0)
+				checkLeaves := func(source, dest [][]any) {
+					run(fixture.Select("SELECT id,k FROM pr_move_source", []string{"id", "k"}, []string{"INT4", "INT4"}, source))
+					run(fixture.Select("SELECT id,k FROM pr_move_dest", []string{"id", "k"}, []string{"INT4", "INT4"}, dest))
+				}
+				checkLeaves([][]any{{int64(10), int64(2)}}, nil)
+				fixture.LockExec(t, ctx, holder, "ROLLBACK", 0)
+				retry := fixture.Exec(query, 1)
+				if route == "prepared" {
+					retry = fixture.Prepared(retry)
+				}
+				run(retry)
+				checkLeaves(nil, [][]any{{int64(10), int64(3)}})
+			})
+		})
+	}
+}

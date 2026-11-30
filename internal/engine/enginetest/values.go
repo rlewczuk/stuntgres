@@ -8,6 +8,7 @@ import (
 
 	"stuntgres/internal/engine/core"
 	"stuntgres/internal/engine/exec"
+	"stuntgres/internal/engine/session"
 	"stuntgres/internal/sqltype"
 )
 
@@ -51,6 +52,20 @@ func Tuples(r core.Result) [][]driver.Value {
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// RowLockCTID reads one row's projected CTID before starting a contended wait.
+func RowLockCTID(t testing.TB, s *session.Session, q string) string {
+	t.Helper()
+	rows := Tuples(SessionSQL(t, s, q))
+	if len(rows) != 1 || len(rows[0]) != 1 {
+		t.Fatalf("%s returned %v, want one CTID", q, rows)
+	}
+	tid, ok := rows[0][0].(string)
+	if !ok || tid == "" {
+		t.Fatalf("%s returned %v, want one CTID", q, rows)
+	}
+	return tid
 }
 
 // Export converts v to a driver value: nil for NULL, the output text for

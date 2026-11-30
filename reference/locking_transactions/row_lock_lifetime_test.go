@@ -3,8 +3,6 @@ package reference_test
 import (
 	"context"
 	"errors"
-	"reflect"
-	"regexp"
 	"stuntgres/reference/fixture"
 	"testing"
 	"time"
@@ -28,6 +26,7 @@ func TestReferenceRowLockLifetime(t *testing.T) {
 			}
 			defer stmt.Close()
 			fixture.LockExec(t, p.Ctx, b, "UPDATE t SET v=11", 1) // Prepare has no row hold.
+			tuple := fixture.RowLockCTID(t, p.Ctx, b, "SELECT ctid::text FROM t WHERE id=1")
 			rows, err := stmt.QueryContext(p.Ctx)
 			fixture.RowValues(t, fixture.RelationOutcome{Rows: rows, Err: err, RawBackend: backend.Recorder.RawBackend}, 11)
 			stmt.Close()
@@ -46,11 +45,11 @@ func TestReferenceRowLockLifetime(t *testing.T) {
 			}
 			fixture.RunStep(t, p.Ctx, b, recorder, fixture.Exec("SET lock_timeout='20ms'", 0))
 			_, err = b.ExecContext(p.Ctx, "UPDATE t SET v=12")
-			referenceRowTimeoutDiagnostic(t, err, backend.PG, "55P03", "canceling statement due to lock timeout", "updating")
+			referenceRowTimeoutDiagnostic(t, err, "55P03", "canceling statement due to lock timeout", "updating", tuple)
 			fixture.RunStep(t, p.Ctx, b, recorder, fixture.Exec("RESET lock_timeout", 0))
 			fixture.RunStep(t, p.Ctx, b, recorder, fixture.Exec("SET statement_timeout='20ms'", 0))
 			_, err = b.ExecContext(p.Ctx, "SELECT v FROM t FOR UPDATE")
-			referenceRowTimeoutDiagnostic(t, err, backend.PG, "57014", "canceling statement due to statement timeout", "locking")
+			referenceRowTimeoutDiagnostic(t, err, "57014", "canceling statement due to statement timeout", "locking", tuple)
 			fixture.RunStep(t, p.Ctx, b, recorder, fixture.Exec("RESET statement_timeout", 0))
 			if err := tx.Rollback(); err != nil {
 				t.Fatal(err)
@@ -120,19 +119,10 @@ func TestReferenceRowLockJoinedIndependence(t *testing.T) {
 	}
 }
 
-func referenceRowTimeoutDiagnostic(t *testing.T, err error, postgres bool, code, message, action string) {
+func referenceRowTimeoutDiagnostic(t *testing.T, err error, code, message, action, tuple string) {
 	t.Helper()
-	got := fixture.ExtractDiagnostic(t, err)
-	if postgres {
-		pattern := `^while ` + action + ` tuple \([0-9]+,[1-9][0-9]*\) in relation "t"$`
-		if !regexp.MustCompile(pattern).MatchString(got.Context) {
-			t.Fatalf("PostgreSQL physical wait context: %#v", got)
-		}
-		got.Context = ""
-	}
-	want := fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("wait diagnostic %#v want %#v", got, want)
-	}
+	want := fixture.ControlsReferenceDiagnostic(code, message)
+	want.Context = "while " + action + " tuple " + tuple + ` in relation "t"`
+	fixture.AssertDiagnostic(t, err, &want)
 	fixture.State(t, err, code)
 }

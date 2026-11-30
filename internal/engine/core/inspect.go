@@ -14,6 +14,7 @@ import (
 	"stuntgres/internal/engine/authorization"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/core/catalogrt"
+	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/pgcatalog"
@@ -86,7 +87,7 @@ func NewCatalogRoleReadFence(f CatalogRoleReadFenceFields) catalogRoleReadFence 
 
 // ScopeAcquireRow calls x.acquireRow.
 func ScopeAcquireRow(x *StatementScope, candidate visibility.DeleteCandidate) error {
-	return x.acquireRow(candidate)
+	return x.acquireRow(candidate, dml.TupleDelete)
 }
 
 // EngineTwoPhaseRef returns &x.twoPhase.

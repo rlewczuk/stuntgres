@@ -61,7 +61,7 @@ func TestReferenceQueryTableCreateStatementTimeout(t *testing.T) {
 			}
 			defer tx.Rollback()
 			run(tx, fixture.Select("SELECT i FROM qc_timer_source FOR UPDATE", []string{"i"}, []string{"INT4"}, [][]any{{int64(7)}}))
-			tuple := fixture.QueryTableCreateTuple(t, p.Ctx, c, b.PG, "qc_timer_source")
+			tuple := fixture.QueryTableCreateTuple(t, p.Ctx, c, "qc_timer_source")
 			run(c, fixture.Exec("SET statement_timeout='100ms'", 0))
 			fixture.QueryTableCreateLockExec(t, p, b, c, "CREATE TABLE qc_timed_out AS SELECT i FROM qc_timer_source FOR UPDATE", "57014", "canceling statement due to statement timeout", "qc_timer_source", tuple)
 			// Dispose the armed physical owner without another SQL command.

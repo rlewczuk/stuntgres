@@ -63,7 +63,11 @@ func TestReferenceMergeRepeatableReadSerialization(t *testing.T) {
 											await = fixture.LockOperation(t, p.Ctx, func(ctx context.Context) fixture.RelationOutcome { return mergeUpdateOperation(ctx, worker, held, q) })
 											fixture.RowWait(t, p.Ctx, wp, hp)
 										} else {
-											mergeUpdateNativeTimeout(t, p.Ctx, worker, held, q, true)
+											verb := "updating"
+											if action == "matchedDelete" {
+												verb = "deleting"
+											}
+											mergeUpdateNativeTimeout(t, p.Ctx, worker, held, q, true, verb, 1)
 										}
 									}
 									fixture.LockExec(t, p.Ctx, holder, "COMMIT", 0)

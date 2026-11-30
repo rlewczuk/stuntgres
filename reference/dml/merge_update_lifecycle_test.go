@@ -2,6 +2,7 @@ package reference_test
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"strings"
@@ -167,23 +168,26 @@ func TestReferenceMergeUpdateCancellation(t *testing.T) {
 			}
 		}
 		holder, worker := fixture.LockConnections(t, p.Ctx, b.DB)
+		tuple := fixture.RowLockCTID(t, p.Ctx, holder, "SELECT ctid::text FROM t WHERE id=1")
 		fixture.LockExec(t, p.Ctx, holder, "BEGIN", 0)
 		fixture.LockExec(t, p.Ctx, holder, "UPDATE t SET v=20", 1)
 		fixture.LockExec(t, p.Ctx, worker, "BEGIN", 0)
+		var held *sql.Stmt
+		if prepared {
+			var err error
+			held, err = worker.PrepareContext(p.Ctx, q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer held.Close()
+		}
 		fixture.LockExec(t, p.Ctx, worker, "SET LOCAL lock_timeout='10ms'", 0)
-		out := fixture.RowExecute(p.Ctx, worker, q, prepared)
+		out := mergeUpdateOperation(p.Ctx, worker, held, q)
 		if out.Result != nil {
 			t.Fatal("timeout exposed result")
 		}
 		d := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
-		got := fixture.ExtractDiagnostic(t, out.Err)
-		// Physical tuple identifiers are truthful backend-only diagnostics.
-		if b.PG {
-			d.Context = got.Context
-			if !strings.HasPrefix(d.Context, "while updating tuple (") || !strings.HasSuffix(d.Context, `) in relation "t"`) {
-				t.Fatal("tuple timeout context", got)
-			}
-		}
+		d.Context = "while updating tuple " + tuple + ` in relation "t"`
 		fixture.AssertDiagnostic(t, out.Err, &d)
 		fixture.LockExec(t, p.Ctx, worker, "ROLLBACK", 0)
 		fixture.LockExec(t, p.Ctx, holder, "ROLLBACK", 0)

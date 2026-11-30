@@ -101,7 +101,8 @@ func (h *statementHost) StageReplacement(
 	result.RecheckIndex = -1
 	w := &s.Stage
 	rows := batch.Values
-	conflictDistinct, appendOnly := lane == dml.ReplaceConflict, lane != dml.ReplaceMerge
+	conflictDistinct := lane == dml.ReplaceConflict
+	appendOnly := lane != dml.ReplaceMerge && lane != dml.ReplaceForeignKey
 	after := false
 	defer func() {
 		if err == nil && !result.IndexStale && result.RecheckIndex < 0 && after {
@@ -126,7 +127,7 @@ func (h *statementHost) StageReplacement(
 			s.multiEvents = nil
 		}
 	}()
-	if err := s.tupleStageAndLock(ref, old, modes, batch.ActionMode); err != nil {
+	if err := s.tupleStageAndLock(ref, nil, old, modes, batch.ActionMode, lane.TupleOperation()); err != nil {
 		return result, err
 	}
 	e := s.Engine()

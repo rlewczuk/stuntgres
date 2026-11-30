@@ -115,6 +115,7 @@ func TestReferenceQueryLockFeatureSmoke(t *testing.T) {
 		q := "SELECT id FROM t WHERE id<3 ORDER BY id FOR UPDATE OF t"
 		var out fixture.RelationOutcome
 		if b.PG {
+			tuple := fixture.RowLockCTID(t, p.Ctx, c, "SELECT ctid::text FROM t WHERE id=2")
 			done := fixture.RowAsync(t, p.Ctx, reader, q, true, true, b.Recorder.RawBackend)
 			fixture.RowWait(t, p.Ctx, bp, ap)
 			fixture.QueryLockNowait(t, p, b, c, "SELECT id FROM t WHERE id=1 FOR UPDATE NOWAIT", false, "t")
@@ -124,7 +125,7 @@ func TestReferenceQueryLockFeatureSmoke(t *testing.T) {
 			}
 			out = fixture.LockResult(t, done)
 			terminal := fixture.QueryLockErrorOutcome(t, out, true, "id", []int64{1})
-			referenceRowTimeoutDiagnostic(t, terminal, true, "57014", "canceling statement due to user request", "locking")
+			referenceRowTimeoutDiagnostic(t, terminal, "57014", "canceling statement due to user request", "locking", tuple)
 		} else {
 			ctx, cancel := context.WithTimeout(p.Ctx, 30*time.Millisecond)
 			out = fixture.RowQuery(ctx, reader, q, true)

@@ -394,7 +394,7 @@ riCandidate:
 			replacement := [1][]sqltype.Value{row}
 			batch := index.WriteBatch{Values: replacement[:], ActionMode: actionMode}
 			batch.Set(0, proposal)
-			if _, err = ReplaceRows(ctx, h, ref, predecessor[:], batch, ReplaceMerge); err != nil {
+			if _, err = ReplaceRows(ctx, h, ref, predecessor[:], batch, ReplaceForeignKey); err != nil {
 				if errors.Is(err, ErrTupleRecheck) {
 					discardExclusion(h, &proposal)
 					late = true

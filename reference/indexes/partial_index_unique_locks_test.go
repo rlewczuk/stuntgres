@@ -47,6 +47,10 @@ func TestReferencePartialIndexUniqueRowLockStrength(t *testing.T) {
 						run(fixture.Exec("CREATE UNIQUE INDEX ordinary_u ON t(k)", 0))
 					}
 					run(fixture.Exec("INSERT INTO t VALUES(1,"+c.seed+",TRUE)", 1))
+					var tuple string
+					if c.blocked {
+						tuple = fixture.RowLockCTID(t, p.Ctx, a, "SELECT ctid::text FROM t WHERE id=1")
+					}
 					run(fixture.Exec("BEGIN", 0))
 					lock := fixture.PartialIndexIDs("SELECT id FROM t FOR KEY SHARE", 1)
 					if held {
@@ -57,13 +61,11 @@ func TestReferencePartialIndexUniqueRowLockStrength(t *testing.T) {
 					o := fixture.RowExecute(p.Ctx, peer, c.update, held)
 					if c.blocked {
 						want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
-						if b.PG {
-							action := "updating"
-							if c.name == "delete" {
-								action = "deleting"
-							}
-							want.Context = "while " + action + " tuple (0,1) in relation \"t\""
+						action := "updating"
+						if c.name == "delete" {
+							action = "deleting"
 						}
+						want.Context = "while " + action + " tuple " + tuple + ` in relation "t"`
 						partialUniqueLockFailure(t, o, want)
 					} else {
 						fixture.State(t, o.Err, "")
@@ -184,6 +186,7 @@ func TestReferencePartialIndexUniqueSavepointTimeoutResources(t *testing.T) {
 				a, blocker, run := partialUniqueLockSetup(t, p, b)
 				peer := fixture.SequenceCoreConn(t, p.Ctx, b.DB)
 				run(fixture.Exec("INSERT INTO t VALUES(10,10,FALSE),(11,11,FALSE)", 2))
+				tuple := fixture.RowLockCTID(t, p.Ctx, a, "SELECT ctid::text FROM t WHERE id=10")
 				run(fixture.Exec("BEGIN", 0))
 				run(fixture.Exec("INSERT INTO t VALUES(1,7,TRUE)", 1))
 				run(fixture.PartialIndexIDs("SELECT id FROM t WHERE id=10 FOR KEY SHARE", 10))
@@ -236,7 +239,11 @@ func TestReferencePartialIndexUniqueSavepointTimeoutResources(t *testing.T) {
 				fixture.RunStep(t, p.Ctx, peer, b.Recorder, fixture.Prepared(fixture.Exec("INSERT INTO t VALUES(3,8,TRUE)", 1)))
 				fixture.RunStep(t, p.Ctx, peer, b.Recorder, fixture.Exec("DELETE FROM t WHERE id=11", 1))
 				partialUniqueLockTimeout(t, p, b, peer, "INSERT INTO t VALUES(5,7,TRUE)", "lock_timeout", "55P03", "canceling statement due to lock timeout", `while inserting index tuple (0,8) in relation "pu"`, true)
-				partialUniqueLockTimeout(t, p, b, peer, "DELETE FROM t WHERE id=10", "lock_timeout", "55P03", "canceling statement due to lock timeout", `while deleting tuple (0,1) in relation "t"`, true)
+				fixture.LockExec(t, p.Ctx, peer, "SET lock_timeout='10ms'", 0)
+				want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
+				want.Context = `while deleting tuple ` + tuple + ` in relation "t"`
+				partialUniqueLockFailure(t, fixture.RowExecute(p.Ctx, peer, "DELETE FROM t WHERE id=10", true), want)
+				fixture.LockExec(t, p.Ctx, peer, "RESET lock_timeout", 0)
 				run(partialUniqueLockRows([]int64{1, 3, 10}, []int64{7, 8, 10}, []any{true, true, false}))
 				fixture.LockExec(t, p.Ctx, blocker, "ROLLBACK", 0)
 				run(fixture.Prepared(fixture.Exec("INSERT INTO t VALUES(4,99,TRUE)", 1)))

@@ -56,7 +56,7 @@ func TestReferenceMergeDeleteConcurrentClasses(t *testing.T) {
 					} else {
 						// A timeout followed by fresh RC execution is recovery, not evidence of
 						// the original native candidate's class. Actual-executor units add that.
-						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false)
+						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false, "deleting", 1)
 						run(fixture.Select("SELECT * FROM t", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(initial)}}))
 						await = func() fixture.RelationOutcome { return mergeUpdateOperation(ctx, worker, held, q) }
 					}

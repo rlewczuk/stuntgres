@@ -135,7 +135,7 @@ func partitionRoutingPublicationCapturedDeletionAuthority(t *testing.T) {
 	scope, b, source := partitionRoutingUnitScope(t, e, root, false)
 	physical := dml.MutationPhysicalRow(source, 0, b)
 	captured := physical.Deletion()
-	if err := scope.WriteHost().AcquireUpdateRow(physical.Leaf.Ref, physical.Version, lock.ForUpdate); err != nil {
+	if err := scope.WriteHost().AcquireUpdateRow(physical.Leaf.Ref, physical.Version, lock.ForUpdate, dml.TupleWait{}); err != nil {
 		t.Fatal(err)
 	}
 	store := e.Storage.Relations[leaf.Address()]

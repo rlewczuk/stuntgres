@@ -3,7 +3,6 @@ package reference_test
 import (
 	"context"
 	"database/sql"
-	"regexp"
 	"stuntgres/reference/fixture"
 	"testing"
 	"time"
@@ -90,6 +89,7 @@ func TestReferenceSQLCursorLockingLatestRow(t *testing.T) {
 func TestReferenceSQLCursorSecondFetchLockTimeout(t *testing.T) {
 	sqlCursorScenario(t, func(t *testing.T, p *fixture.Pair, b fixture.Backend, c *sql.Conn) {
 		sqlCursorSetup(t, p, b, c)
+		tuple := fixture.RowLockCTID(t, p.Ctx, c, "SELECT ctid::text FROM cursor_rows WHERE i=2")
 		sqlCursorStep(t, p, b, c, fixture.Exec("BEGIN", 0))
 		sqlCursorStep(t, p, b, c, fixture.Exec("DECLARE locked NO SCROLL CURSOR FOR SELECT i,t FROM cursor_rows ORDER BY i FOR UPDATE", 0))
 		sqlCursorStep(t, p, b, c, sqlCursorBatch("FETCH 1 FROM locked", [][]any{{int64(1), "one"}}, b.PG))
@@ -102,21 +102,13 @@ func TestReferenceSQLCursorSecondFetchLockTimeout(t *testing.T) {
 		sqlCursorStep(t, p, b, peer, fixture.Exec("BEGIN", 0))
 		sqlCursorStep(t, p, b, peer, fixture.Select("SELECT i FROM cursor_rows WHERE i=2 FOR UPDATE", []string{"i"}, []string{"INT4"}, [][]any{{int64(2)}}))
 		sqlCursorStep(t, p, b, c, fixture.Exec("SET LOCAL lock_timeout='100ms'", 0))
-		// PostgreSQL identifies its physical tuple in Where; only the logical
-		// locking operation/relation are stable. Native exposes no physical ID.
 		sqlCursorStep(t, p, b, c, fixture.Exec("SAVEPOINT timeout_s", 0))
 		_, err = c.ExecContext(p.Ctx, "FETCH 1 FROM locked")
 		if err == nil {
 			t.Fatal("second FETCH unexpectedly escaped peer lock")
 		}
-		diagnostic := fixture.ExtractDiagnostic(t, err)
 		want := sqlCursorDiagnostic("55P03", "canceling statement due to lock timeout")
-		if b.PG {
-			if !regexp.MustCompile(`^while locking tuple \([0-9]+,[0-9]+\) in relation "cursor_rows"$`).MatchString(diagnostic.Context) {
-				t.Fatalf("lock timeout context: %q", diagnostic.Context)
-			}
-			want.Context = diagnostic.Context
-		}
+		want.Context = `while locking tuple ` + tuple + ` in relation "cursor_rows"`
 		fixture.AssertDiagnostic(t, err, &want)
 		sqlCursorStep(t, p, b, c, fixture.Exec("ROLLBACK TO timeout_s", 0))
 		sqlCursorError(t, p, b, c, "FETCH ALL FROM locked", sqlCursorDiagnostic("55000", "portal \"locked\" cannot be run"))

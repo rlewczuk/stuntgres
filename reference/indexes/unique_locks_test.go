@@ -37,20 +37,21 @@ func uniqueReferenceRowLockStrength(t *testing.T, standalone bool) {
 					run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, a, backend.Recorder, s) }
 					uniqueIndexReferenceCreate(run, standalone, "CREATE TABLE t(k "+c.typ+",extra INT,v INT,CONSTRAINT u UNIQUE(k,extra))", "CREATE TABLE t(k "+c.typ+",extra INT,v INT)", "CREATE UNIQUE INDEX u ON t(k,extra)")
 					run(fixture.Exec("INSERT INTO t VALUES("+c.seed+",1,10)", 1))
+					var tuple string
+					if c.blocked {
+						tuple = fixture.RowLockCTID(t, p.Ctx, a, "SELECT ctid::text FROM t")
+					}
 					run(fixture.Exec("BEGIN", 0))
 					run(fixture.Select("SELECT v FROM t FOR KEY SHARE", []string{"v"}, []string{"INT4"}, [][]any{{int64(10)}}))
 					fixture.LockExec(t, p.Ctx, b, "SET lock_timeout='10ms'", 0)
 					outcome := fixture.RowExecute(p.Ctx, b, c.update, true)
 					if c.blocked {
 						want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
-						// Physical heap coordinates have no native equivalent.
-						if backend.PG {
-							action := "updating"
-							if c.name == "delete" {
-								action = "deleting"
-							}
-							want.Context = "while " + action + " tuple (0,1) in relation \"t\""
+						action := "updating"
+						if c.name == "delete" {
+							action = "deleting"
 						}
+						want.Context = "while " + action + " tuple " + tuple + ` in relation "t"`
 						fixture.AssertDiagnostic(t, outcome.Err, &want)
 					} else {
 						fixture.State(t, outcome.Err, "")

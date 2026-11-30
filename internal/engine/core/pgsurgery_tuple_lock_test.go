@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"stuntgres/internal/engine/lock"
 	"stuntgres/internal/engine/plan"
 	"stuntgres/internal/engine/storage"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -115,10 +117,10 @@ func TestPgsurgeryFreezeTupleReadmission(t *testing.T) {
 					t.Fatal(err)
 				}
 				done = make(chan error, 1)
-				go func() { done <- h.AcquireUpdateRow(ref, row, lock.ForNoKeyUpdate); close(done) }()
+				go func() { done <- h.AcquireUpdateRow(ref, row, lock.ForNoKeyUpdate, dml.TupleWait{}); close(done) }()
 				freezeTupleWait(t, e, scope.LockTicket, ordinary, done)
 			} else {
-				if err := h.AcquireUpdateRow(ref, row, lock.ForNoKeyUpdate); err != nil {
+				if err := h.AcquireUpdateRow(ref, row, lock.ForNoKeyUpdate, dml.TupleWait{}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -182,6 +184,112 @@ func TestPgsurgeryFreezeTupleReadmission(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+		})
+	}
+}
+
+func TestPgsurgeryMergeSuccessorReadmissionTimeout(t *testing.T) {
+	for _, phase := range []string{"same_successor", "later_successor"} {
+		t.Run(phase, func(t *testing.T) {
+			e := engine.New()
+			peer := enginetest.StartSession(t, e, nil)
+			worker := enginetest.StartSession(t, e, nil)
+			enginetest.SessionSQL(t, peer, "CREATE TABLE t(v INT)")
+			enginetest.SessionSQL(t, peer, "INSERT INTO t VALUES(10)")
+			ref := enginetest.CatalogRef(t, e, e.CatalogRead(), "t")
+			store := e.Storage.Relations[ref.Address]
+			original := store.Versions[0]
+			originalTID := enginetest.RowLockCTID(t, peer, "SELECT ctid::text FROM t")
+			enginetest.SessionSQL(t, peer, "UPDATE t SET v=20")
+			successor := store.Versions[0]
+			if successor.Row != original.Row || successor.Version == original.Version {
+				t.Fatal("fixture lacks an exact committed successor", original, successor)
+			}
+
+			enginetest.SessionSQL(t, worker, "SET lock_timeout='3600s'")
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			op, _, err := worker.AcquireCommand(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(op.Done)
+			scope := timeoutPendingScope(t, op)
+			t.Cleanup(func() {
+				if !scope.Finished {
+					_ = scope.Finish(errors.New("test cleanup"))
+				}
+			})
+			if _, err := scope.Describe(enginetest.Statement(t, "DELETE FROM t")); err != nil {
+				t.Fatal(err)
+			}
+			h := scope.WriteHost()
+			request := dml.MergeRowRequest(ref, dml.UpdateCandidate{RowVersion: original, Slot: 0})
+			request.GrantMode = lock.ForUpdate
+			request.WaitVersion = successor.Version
+			request.WaitDiagnosticVersion = original.Version
+			wait := dml.TupleWait{Operation: request.WaitOp, DiagnosticVersion: request.WaitDiagnosticVersion}
+			if err := h.AcquireUpdateRow(ref, successor, request.GrantMode, wait); err != nil {
+				t.Fatal(err)
+			}
+			oldKey := lock.Resource{ObjectRef: ref, Row: successor.Row}
+			repairedKey := freezeTupleRepair(t, e, store, successor, ref)
+			if repairedKey == oldKey || !e.Locks.Holds(scope.LockTicket, oldKey, lock.ForUpdate) {
+				t.Fatal("repair did not change the key of the already-admitted exact successor")
+			}
+			contextLine := "while locking tuple " + originalTID + ` in relation "t"`
+			if phase == "later_successor" {
+				// The repair key is independent of the worker's old grant, so
+				// another writer can extend the genuine chain before readmission.
+				enginetest.SessionSQL(t, peer, "UPDATE t SET v=30")
+				laterTID := enginetest.RowLockCTID(t, peer, "SELECT ctid::text FROM t")
+				if laterTID == originalTID {
+					t.Fatal("later successor did not change the tuple identity")
+				}
+				contextLine = "while rechecking updated tuple " + laterTID + ` in relation "t"`
+			}
+
+			holder, blocker := blockingUnitOwner(t, e)
+			blockerRef := holder.Transactions.Ref
+			if err := e.Locks.Acquire(ctx, blocker, repairedKey, lock.ForKeyShare); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			finished := make(chan struct{})
+			t.Cleanup(func() {
+				cancel()
+				select {
+				case <-finished:
+				case <-time.After(enginetest.Liveness):
+					t.Error("tuple readmission did not retire")
+					<-finished
+				}
+			})
+			go func() {
+				defer close(finished)
+				_, err := h.LatestRow(request)
+				done <- err
+			}()
+			pending := freezeTupleWait(t, e, scope.LockTicket, repairedKey, done)
+			due := pending.Deadline()
+			if due.IsZero() || e.Locks.ExpireWait(pending, due) == nil {
+				t.Fatal("live exact readmission request did not expire at its SQL deadline")
+			}
+			select {
+			case err = <-done:
+			case <-time.After(enginetest.Liveness):
+				t.Fatal("tuple readmission did not return its SQL timeout")
+			}
+			want := sqlstate.New("55P03", "canceling statement due to lock timeout")
+			want.Context = contextLine
+			var got *sqlstate.Error
+			if !errors.As(err, &got) || *got != *want {
+				t.Fatalf("readmission diagnostic got=%#v err=%v want=%#v", got, err, want)
+			}
+			_ = scope.Finish(err)
+			op.Done()
+			enginetest.TransactionEnd(t, holder, blockerRef, false)
+			enginetest.LockEmpty(t, e)
 		})
 	}
 }

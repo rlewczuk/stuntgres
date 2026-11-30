@@ -284,7 +284,9 @@ candidateLoop:
 		beforeDone, late := false, false
 		beforeDeleteDone := false
 		mode := lock.ForNoKeyUpdate
+		operation := TupleUpdate
 		if prelock {
+			operation = TupleLock
 			var layout []int
 			if candidate.Physical.Segment != nil {
 				layout = candidate.Physical.Segment.Layout
@@ -295,10 +297,10 @@ candidateLoop:
 			}
 		}
 		request := UpdateRowRequest(ref, candidate)
-		request.GrantMode = mode
+		request.GrantMode, request.WaitOp = mode, operation
 	retryCandidate:
 		for {
-			if err := h.AcquireUpdateRow(ref, candidate.Physical.Version, mode); err != nil {
+			if err := h.AcquireUpdateRow(ref, candidate.Physical.Version, mode, TupleWait{Operation: operation}); err != nil {
 				return Outcome{}, err
 			}
 			if !initialReady {
@@ -387,11 +389,19 @@ candidateLoop:
 				return Outcome{}, err
 			}
 			if keyChanged {
-				if err := h.AcquireUpdateRow(ref, old, lock.ForUpdate); err != nil {
+				operation := TupleUpdate
+				if destination != nil {
+					operation = TupleDelete
+					if !beforeDeleteDone {
+						operation = deleteTupleWaitOperation(candidate.Physical.Leaf.Relation)
+					}
+				}
+				if err := h.AcquireUpdateRow(ref, old, lock.ForUpdate, TupleWait{Operation: operation}); err != nil {
 					return Outcome{}, err
 				}
 				strongRequest := request
-				strongRequest.GrantMode = lock.ForUpdate
+				strongRequest.GrantMode, strongRequest.WaitOp = lock.ForUpdate, operation
+				strongRequest.WaitVersion = old.Version
 				latest, err := h.LatestRow(strongRequest)
 				if err != nil {
 					return Outcome{}, err

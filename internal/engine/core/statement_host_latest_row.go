@@ -47,7 +47,23 @@ func (h *statementHost) LatestRow(r dml.RowRequest) (dml.LatestRow, error) {
 		if mode == 0 {
 			mode = lock.ForNoKeyUpdate
 		}
-		if err := s.acquireUpdateRowMode(ref, latest.Version, mode); err != nil {
+		wait := dml.TupleWait{Operation: r.WaitOp}
+		if wait.Operation != 0 {
+			version := r.WaitVersion
+			if version == 0 {
+				version = r.Physical
+			}
+			if latest.Version.Version == version {
+				wait.DiagnosticVersion = r.WaitDiagnosticVersion
+			} else {
+				wait.Operation = dml.TupleRecheckUpdated
+			}
+		}
+		var expected *storage.Relation
+		if r.Kind == dml.RowDelete {
+			expected = r.Storage
+		}
+		if err := s.acquireUpdateRowMode(ref, latest.Version, expected, mode, wait); err != nil {
 			return dml.LatestRow{}, err
 		}
 		additional = s.admittedTuple(ref, latest.Version)

@@ -47,6 +47,7 @@ func TestReferenceRowLockViews(t *testing.T) {
 						} else if !backend.PG {
 							fixture.ViewNativeBlocked(t, p.Ctx, b, "UPDATE t SET v=40 WHERE id=1", prepared)
 						} else {
+							tuple := fixture.RowLockCTID(t, p.Ctx, b, "SELECT ctid::text FROM t WHERE id=1")
 							fixture.LockExec(t, p.Ctx, b, "SET lock_timeout='100ms'", 0)
 							ap, bp := fixture.RowPIDs(t, p.Ctx, a, b)
 							done := fixture.RowAsync(t, p.Ctx, b, "UPDATE t SET v=40 WHERE id=1", prepared, false)
@@ -55,7 +56,7 @@ func TestReferenceRowLockViews(t *testing.T) {
 							if out.Result != nil {
 								t.Fatal("failed view update returned result")
 							}
-							referenceRowTimeoutDiagnostic(t, out.Err, true, "55P03", "canceling statement due to lock timeout", "updating")
+							referenceRowTimeoutDiagnostic(t, out.Err, "55P03", "canceling statement due to lock timeout", "updating", tuple)
 							fixture.LockExec(t, p.Ctx, b, "RESET lock_timeout", 0)
 						}
 						if !backend.PG {

@@ -51,7 +51,7 @@ func TestReferenceMergeNothingConcurrency(t *testing.T) {
 				if lane != "initial" && !b.PG {
 					// Native pending/restart causality is proved by actual-executor units;
 					// this public lane proves genuine mutation admission waits, not a retry.
-					mergeUpdateNativeTimeout(t, ctx, worker, held, q, false)
+					mergeUpdateNativeTimeout(t, ctx, worker, held, q, false, "updating", 1)
 					fixture.LockExec(t, ctx, holder, "ROLLBACK", 0)
 					run(fixture.Select("SELECT * FROM t", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(1), int64(10)}}))
 					run(fixture.Exec("MERGE INTO t USING source s ON t.id=s.id WHEN MATCHED THEN DO NOTHING", 0))
@@ -125,11 +125,10 @@ func TestReferenceMergeNothingCancellation(t *testing.T) {
 				run(fixture.Exec("CREATE TABLE t(id INT PRIMARY KEY,v INT)", 0))
 				run(fixture.Exec("INSERT INTO t VALUES(3,30)", 1))
 				holder, worker := fixture.LockConnections(t, p.Ctx, b.DB)
-				var tuple string
-				if b.PG {
-					if e := holder.QueryRowContext(p.Ctx, "SELECT ctid::text FROM t WHERE id=3").Scan(&tuple); e != nil {
-						t.Fatal(e)
-					}
+				var physical string
+				if setting.timer != "" || b.PG {
+					tuple := fixture.RowLockCTID(t, p.Ctx, holder, "SELECT ctid::text FROM t WHERE id=3")
+					physical = "while updating tuple " + tuple + ` in relation "t"`
 				}
 				fixture.LockExec(t, p.Ctx, holder, "BEGIN", 0)
 				defer holder.ExecContext(p.Ctx, "ROLLBACK")
@@ -138,9 +137,7 @@ func TestReferenceMergeNothingCancellation(t *testing.T) {
 				defer worker.ExecContext(p.Ctx, "ROLLBACK")
 				q := "MERGE INTO t USING (SELECT id FROM (VALUES(1),(2),(3)) x(id) ORDER BY id) s ON t.id=s.id WHEN NOT MATCHED AND s.id=1 THEN DO NOTHING WHEN NOT MATCHED THEN INSERT VALUES(s.id,20) WHEN MATCHED THEN UPDATE SET v=t.v+1 RETURNING t.id"
 				d := fixture.ControlsReferenceDiagnostic(setting.code, setting.message)
-				if b.PG {
-					d.Context = "while updating tuple " + tuple + ` in relation "t"`
-				}
+				d.Context = physical
 				var held *sql.Stmt
 				if prepared {
 					var e error

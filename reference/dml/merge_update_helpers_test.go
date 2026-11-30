@@ -3,6 +3,7 @@ package reference_test
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"stuntgres/reference/fixture"
 	"testing"
 )
@@ -21,8 +22,11 @@ func mergeUpdateOperation(ctx context.Context, worker *sql.Conn, held *sql.Stmt,
 // Native has no public pending-queue observer. A real SQL timeout proves
 // blocking and atomic failure; the subsequent execution is explicitly a retry.
 // RR recovers only the failed subtransaction, keeping its original snapshot.
-func mergeUpdateNativeTimeout(t *testing.T, ctx context.Context, worker *sql.Conn, held *sql.Stmt, q string, repeatable bool) {
+func mergeUpdateNativeTimeout(t *testing.T, ctx context.Context, worker *sql.Conn, held *sql.Stmt, q string, repeatable bool, verb string, id int64) {
 	t.Helper()
+	// A plain read while the competing transaction is open still sees the
+	// original target, not its uncommitted replacement (even at the same SQL key).
+	tuple := fixture.RowLockCTID(t, ctx, worker, "SELECT ctid::text FROM t WHERE id="+strconv.FormatInt(id, 10))
 	if repeatable {
 		fixture.LockExec(t, ctx, worker, "SAVEPOINT merge_wait", 0)
 	}
@@ -32,6 +36,7 @@ func mergeUpdateNativeTimeout(t *testing.T, ctx context.Context, worker *sql.Con
 		t.Fatal("lock timeout returned result")
 	}
 	d := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
+	d.Context = "while " + verb + " tuple " + tuple + ` in relation "t"`
 	fixture.AssertDiagnostic(t, out.Err, &d)
 	if repeatable {
 		fixture.LockExec(t, ctx, worker, "ROLLBACK TO merge_wait", 0)

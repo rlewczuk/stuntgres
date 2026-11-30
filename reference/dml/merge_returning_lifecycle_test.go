@@ -194,7 +194,7 @@ func TestReferenceMergeReturningConcurrency(t *testing.T) {
 		// Actual native pending/OLD proof belongs to the internal causal supplement;
 		// the PG branch observes server row wait, never launch-as-wait or sleeps.
 		if !b.PG {
-			mergeUpdateNativeTimeout(t, ctx, worker, held, q, false)
+			mergeUpdateNativeTimeout(t, ctx, worker, held, q, false, "updating", 1)
 			fixture.LockExec(t, ctx, holder, "COMMIT", 0)
 			s := fixture.Select(q, []string{"merge_action", "delta", "v", "v"}, []string{"TEXT", "INT4", "INT4", "INT4"}, [][]any{{"UPDATE", int64(7), int64(40), int64(47)}})
 			x := fixture.Executor(worker)

@@ -1,33 +1,33 @@
-//go:build reference
-
 package reference_test
 
 import (
 	"context"
 	"database/sql"
-	"regexp"
 	"stuntgres/reference/fixture"
 	"testing"
-	"time"
 )
 
 func TestReferenceUpdateCoreRowSQLDeadlines(t *testing.T) {
-	for _, setting := range []struct{ name, code, message string }{{"lock_timeout", "55P03", "canceling statement due to lock timeout"}, {"statement_timeout", "57014", "canceling statement due to statement timeout"}} {
+	for _, setting := range []struct{ name, timer, code, message string }{
+		{"lock_timeout", "10ms", "55P03", "canceling statement due to lock timeout"},
+		{"statement_timeout", "100ms", "57014", "canceling statement due to statement timeout"},
+	} {
 		for _, prepared := range []bool{false, true} {
 			t.Run(setting.name+map[bool]string{false: "/direct", true: "/prepared"}[prepared], func(t *testing.T) {
-				p := fixture.NewPair(t)
-				for i, db := range []*sql.DB{p.Memory, p.Postgres} {
-					t.Run([]string{"native", "postgres"}[i], func(t *testing.T) {
+				p := fixture.NewScenario(t)
+				for _, backend := range p.Backends() {
+					t.Run(backend.Name, func(t *testing.T) {
 						ctx, cancel := context.WithTimeout(p.Ctx, fixture.Liveness)
 						defer cancel()
-						a, b := fixture.LockConnections(t, ctx, db)
+						a, b := fixture.LockConnections(t, ctx, backend.DB)
 						fixture.LockExec(t, ctx, a, "CREATE TABLE t(v INT)", 0)
 						fixture.LockExec(t, ctx, a, "INSERT INTO t VALUES(1)", 1)
-						var pid int
-						if i == 1 {
-							if err := b.QueryRowContext(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
-								t.Fatal(err)
-							}
+						tuple := fixture.RowLockCTID(t, ctx, a, "SELECT ctid::text FROM t")
+						timer := setting.timer
+						var ap, bp int
+						if backend.PG {
+							ap, bp = fixture.LockPID(t, ctx, a), fixture.LockPID(t, ctx, b)
+							timer = "750ms" // Leave room to inspect the live PostgreSQL wait.
 						}
 						q := "UPDATE t SET v=3"
 						var stmt *sql.Stmt
@@ -37,69 +37,45 @@ func TestReferenceUpdateCoreRowSQLDeadlines(t *testing.T) {
 							if err != nil {
 								t.Fatal(err)
 							}
-							defer stmt.Close()
+							t.Cleanup(func() { stmt.Close() })
 						}
 						tx, err := a.BeginTx(ctx, nil)
 						if err != nil {
 							t.Fatal(err)
 						}
-						defer tx.Rollback()
+						t.Cleanup(func() { tx.Rollback() })
 						fixture.LockExec(t, ctx, tx, "UPDATE t SET v=2", 1)
 						fixture.LockExec(t, ctx, b, "BEGIN", 0)
-						defer func() {
-							cleanup, stop := context.WithTimeout(context.Background(), fixture.Liveness)
-							defer stop()
-							for _, q := range []string{"ROLLBACK", "SET lock_timeout=0", "SET statement_timeout=0"} {
-								if _, err := b.ExecContext(cleanup, q); err != nil {
-									t.Error("deadline fixture cleanup", q, err)
-								}
-							}
-						}()
-						fixture.LockExec(t, ctx, b, "SET "+setting.name+"='750ms'", 0)
-						done := make(chan fixture.RelationOutcome, 1)
-						joined := false
-						go func() {
-							var result sql.Result
-							var err error
-							if prepared {
-								result, err = stmt.ExecContext(ctx)
+						fixture.LockExec(t, ctx, b, "SET LOCAL "+setting.name+"='"+timer+"'", 0)
+						execute := func(ctx context.Context) fixture.RelationOutcome {
+							var o fixture.RelationOutcome
+							if stmt != nil {
+								o.Result, o.Err = stmt.ExecContext(ctx)
 							} else {
-								result, err = b.ExecContext(ctx, q)
+								o.Result, o.Err = b.ExecContext(ctx, q)
 							}
-							done <- fixture.RelationOutcome{Result: result, Err: err}
-						}()
-						defer func() {
-							cancel()
-							if !joined {
-								select {
-								case <-done:
-								case <-time.After(fixture.Liveness):
-									t.Error("row deadline worker not joined")
-								}
-							}
-						}()
-						if i == 1 {
-							referenceUpdateWait(t, ctx, pid)
-						} // pg_blocking_pids plus ungranted resource, not a sleep claim.
-						outcome := fixture.LockResult(t, done)
-						joined = true
-						if outcome.Result != nil {
+							return o
+						}
+						var o fixture.RelationOutcome
+						if backend.PG {
+							await := fixture.LockOperation(t, ctx, execute)
+							deleteReferenceWaitRow(t, ctx, bp, ap)
+							o = await()
+						} else {
+							o = execute(ctx)
+						}
+						if o.Result != nil {
 							t.Fatal("timeout exposed a successful result")
 						}
-						want := fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: setting.code, Message: setting.message}
-						if i == 1 {
-							got := fixture.ExtractDiagnostic(t, outcome.Err)
-							if !regexp.MustCompile(`^while updating tuple \([0-9]+,[1-9][0-9]*\) in relation "t"$`).MatchString(got.Context) {
-								t.Fatal("row SQL deadline tuple context", got)
-							}
-							want.Context = got.Context // Structural identity, not an invented physical tuple number.
-						}
-						fixture.AssertDiagnostic(t, outcome.Err, &want)
+						want := fixture.ControlsReferenceDiagnostic(setting.code, setting.message)
+						want.Context = "while updating tuple " + tuple + ` in relation "t"`
+						fixture.AssertDiagnostic(t, o.Err, &want)
+						// The failed-block probe tests the same transaction; no unrelated
+						// work is run on the timer owner.
 						_, err = b.ExecContext(ctx, "UPDATE t SET v=4")
-						aborted := fixture.Diagnostic{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: "25P02", Message: "current transaction is aborted, commands ignored until end of transaction block"}
+						aborted := fixture.TransactionAborted()
 						fixture.AssertDiagnostic(t, err, &aborted)
 						fixture.LockExec(t, ctx, b, "ROLLBACK", 0)
-						fixture.LockExec(t, ctx, b, "SET "+setting.name+"=0", 0)
 						if err = tx.Rollback(); err != nil {
 							t.Fatal(err)
 						}

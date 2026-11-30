@@ -173,7 +173,7 @@ func (w *WriteStage) deleteForeignKeyAction(ref ids.ObjectRef, old storage.RowVe
 	if !e.Locks.Holds(s.LockTicket, s.admittedTuple(ref, old), lock.ForUpdate) {
 		return errors.New("stuntgres: internal action deletion requires its row grant")
 	}
-	if err := s.tupleStageAndLock(ref, []storage.RowVersion{old}, nil, lock.MultiUpdateAction); err != nil {
+	if err := s.tupleStageAndLock(ref, nil, []storage.RowVersion{old}, nil, lock.MultiUpdateAction, 0); err != nil {
 		return err
 	}
 	defer s.Owner.Mu.Unlock()

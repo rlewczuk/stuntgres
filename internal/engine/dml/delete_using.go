@@ -135,13 +135,16 @@ usingCandidate:
 		if deletedIDs[identity] {
 			continue
 		}
-		if err := h.AcquireRow(candidate); err != nil {
+		operation := deleteTupleWaitOperation(pair.Physical.Leaf.Relation)
+		if err := h.AcquireRow(candidate, operation); err != nil {
 			return Outcome{}, err
 		}
+		request := DeleteRowRequest(candidate)
+		request.WaitOp = operation
 		beforeDone, late := false, false
 	retryUsing:
 		for {
-			latest, err := h.LatestRow(DeleteRowRequest(candidate))
+			latest, err := h.LatestRow(request)
 			current, live := latest.Version, latest.Live
 			if err != nil {
 				return Outcome{}, err
@@ -155,7 +158,7 @@ usingCandidate:
 			evaluation.BindQueryIdentity(stage.Source, stage.Index(pair.SourceIndex))
 			evaluation.PhysicalTable, evaluation.PhysicalVersion = candidate.Ref, current
 			evaluation.PhysicalXmaxValid, evaluation.OldPhysicalXmaxValid = false, false
-			if current.Version != candidate.Version || HasRowTriggers(pair.Physical.Leaf.Relation, stored.TriggerDelete, stored.TriggerBefore) {
+			if current.Version != candidate.Version || operation == TupleLock {
 				if err := h.PhysicalRowLock(candidate.Ref, current, lock.ForUpdate); err != nil {
 					return Outcome{}, err
 				}

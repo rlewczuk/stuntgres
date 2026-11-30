@@ -28,7 +28,7 @@ func TestReferenceQueryTableCreateLockingCancellation(t *testing.T) {
 			want := fixture.ControlsReferenceDiagnostic("55P03", `could not obtain lock on row in relation "qc_lock_source"`)
 			run(c, fixture.ErrorDiagnostic("CREATE TABLE qc_lock_failed AS SELECT i FROM qc_lock_source FOR UPDATE NOWAIT", want))
 			fixture.QueryTableCreateAbsent(t, func(s fixture.Step) { run(c, s) }, "qc_lock_failed")
-			tuple := fixture.QueryTableCreateTuple(t, p.Ctx, c, b.PG, "qc_lock_source")
+			tuple := fixture.QueryTableCreateTuple(t, p.Ctx, c, "qc_lock_source")
 			run(c, fixture.Exec("SET lock_timeout='100ms'", 0))
 			fixture.QueryTableCreateLockExec(t, p, b, c, "SELECT i INTO qc_lock_failed FROM qc_lock_source FOR UPDATE", "55P03", "canceling statement due to lock timeout", "qc_lock_source", tuple)
 			run(c, fixture.Exec("RESET lock_timeout", 0))
@@ -94,7 +94,7 @@ func queryTableCreateCancelAdmitted(t *testing.T, parent context.Context, conn *
 	if err := conn.QueryRowContext(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
 		t.Fatal(err)
 	}
-	tuple := fixture.QueryTableCreateTuple(t, ctx, conn, true, "qc_cancel_source")
+	tuple := fixture.QueryTableCreateTuple(t, ctx, conn, "qc_cancel_source")
 	type outcome struct {
 		rows *sql.Rows
 		err  error
@@ -139,5 +139,5 @@ func queryTableCreateCancelAdmitted(t *testing.T, parent context.Context, conn *
 		got.rows.Close()
 		t.Fatal("canceled Query exposed cursor")
 	}
-	fixture.QueryTableCreateLockDiagnostic(t, got.err, true, "57014", "canceling statement due to user request", "qc_cancel_source", tuple)
+	fixture.QueryTableCreateLockDiagnostic(t, got.err, "57014", "canceling statement due to user request", "qc_cancel_source", tuple)
 }

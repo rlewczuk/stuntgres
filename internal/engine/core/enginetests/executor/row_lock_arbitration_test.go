@@ -58,6 +58,7 @@ func TestRowLockTimeouts(t *testing.T) {
 	for _, setting := range []string{"lock_timeout", "statement_timeout"} {
 		t.Run(setting, func(t *testing.T) {
 			e, a, b, _ := rowLockEngineFixture(t)
+			tuple := enginetest.RowLockCTID(t, a, "SELECT ctid::text FROM t WHERE id=1")
 			ar := enginetest.TransactionBegin(t, a)
 			enginetest.TransactionRows(t, a, "SELECT v FROM t WHERE id=1 FOR UPDATE", 10)
 			enginetest.SessionSQL(t, b, "SET "+setting+"='20ms'")
@@ -97,7 +98,11 @@ func TestRowLockTimeouts(t *testing.T) {
 			if setting == "statement_timeout" {
 				code, message = "57014", "canceling statement due to statement timeout"
 			}
-			enginetest.WaitDiagnostic(t, outcome.err, code, message)
+			want := sqlstate.Error{Severity: "ERROR", SeverityUnlocalized: "ERROR", Code: code, Message: message, Context: `while locking tuple ` + tuple + ` in relation "t"`}
+			var diagnostic *sqlstate.Error
+			if !errors.As(outcome.err, &diagnostic) || *diagnostic != want {
+				t.Fatalf("diagnostic = %#v (%v), want %#v", diagnostic, outcome.err, want)
+			}
 			enginetest.SessionSQL(t, b, "RESET "+setting)
 			enginetest.TransactionEnd(t, a, ar, false)
 			enginetest.LockEmpty(t, e)
@@ -106,6 +111,8 @@ func TestRowLockTimeouts(t *testing.T) {
 }
 func TestRowLockDeadlock(t *testing.T) {
 	e, a, b, _ := rowLockEngineFixture(t)
+	row1 := enginetest.RowLockCTID(t, a, "SELECT ctid::text FROM t WHERE id=1")
+	row2 := enginetest.RowLockCTID(t, b, "SELECT ctid::text FROM t WHERE id=2")
 	ar, br := enginetest.TransactionBegin(t, a), enginetest.TransactionBegin(t, b)
 	enginetest.TransactionRows(t, a, "SELECT v FROM t WHERE id=1 FOR KEY SHARE", 10)
 	enginetest.TransactionRows(t, b, "SELECT v FROM t WHERE id=2 FOR UPDATE", 20)
@@ -116,11 +123,14 @@ func TestRowLockDeadlock(t *testing.T) {
 	second := deleteAsync(t, b, ctx, "SELECT v FROM t WHERE id=1 FOR UPDATE")
 	var outcome deleteOutcome
 	var remaining <-chan deleteOutcome
+	var tuple, otherTuple string
 	select {
 	case outcome = <-first:
 		remaining = second
+		tuple, otherTuple = row2, row1
 	case outcome = <-second:
 		remaining = first
+		tuple, otherTuple = row1, row2
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
@@ -135,6 +145,7 @@ func TestRowLockDeadlock(t *testing.T) {
 	// identify the victim by its error, not channel completion order.
 	if outcome.err == nil {
 		outcome, survivor = survivor, outcome
+		tuple = otherTuple
 	}
 	if outcome.result.Rows != nil {
 		defer outcome.result.Rows.Close()
@@ -143,7 +154,8 @@ func TestRowLockDeadlock(t *testing.T) {
 		defer survivor.result.Rows.Close()
 	}
 	var diagnostic *sqlstate.Error
-	if !errors.As(outcome.err, &diagnostic) || diagnostic.Code != "40P01" || diagnostic.Message != "deadlock detected" || diagnostic.Hint != "See server log for query details." || diagnostic.Position != "" || diagnostic.Context != "" || !strings.Contains(diagnostic.Detail, "waits for KeyShare on relation ") || !strings.Contains(diagnostic.Detail, "waits for Update on relation ") {
+	wantContext := `while locking tuple ` + tuple + ` in relation "t"`
+	if !errors.As(outcome.err, &diagnostic) || diagnostic.Code != "40P01" || diagnostic.Message != "deadlock detected" || diagnostic.Hint != "See server log for query details." || diagnostic.Position != "" || diagnostic.Context != wantContext || !strings.Contains(diagnostic.Detail, "waits for KeyShare on relation ") || !strings.Contains(diagnostic.Detail, "waits for Update on relation ") {
 		t.Fatal(outcome.err, diagnostic)
 	}
 	if outcome.result.Rows != nil {

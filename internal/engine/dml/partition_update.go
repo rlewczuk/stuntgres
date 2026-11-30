@@ -102,7 +102,7 @@ func moveUpdateRow(
 ) (bool, error) {
 	if !*beforeDeleteDone {
 		if HasRowTriggers(physical.Leaf.Relation, stored.TriggerDelete, stored.TriggerBefore) {
-			if err := h.AcquireUpdateRow(physical.Leaf.Ref, old, lock.ForUpdate); err != nil {
+			if err := h.AcquireUpdateRow(physical.Leaf.Ref, old, lock.ForUpdate, TupleWait{Operation: TupleLock}); err != nil {
 				return false, err
 			}
 			current, err := h.LatestRow(
@@ -114,6 +114,7 @@ func moveUpdateRow(
 					Hint:      physical.Hint,
 					Storage:   physical.Leaf.Storage,
 					GrantMode: lock.ForUpdate,
+					WaitOp:    TupleLock,
 				},
 			)
 			if err != nil {

@@ -102,6 +102,7 @@ func ReplaceRows(ctx context.Context, h Host, ref ids.ObjectRef, old []storage.R
 	if batch.ActionMode == 0 {
 		modes = make([]lock.MultiMode, len(old))
 	}
+	wait := TupleWait{Operation: lane.TupleOperation()}
 	for i, predecessor := range old {
 		mode := batch.ActionMode
 		if mode == 0 {
@@ -122,7 +123,7 @@ func ReplaceRows(ctx context.Context, h Host, ref ids.ObjectRef, old []storage.R
 		if mode == lock.MultiUpdateAction {
 			grant = lock.ForUpdate
 		}
-		if err := h.AcquireUpdateRow(ref, predecessor, grant); err != nil {
+		if err := h.AcquireUpdateRow(ref, predecessor, grant, wait); err != nil {
 			return -1, err
 		}
 	}

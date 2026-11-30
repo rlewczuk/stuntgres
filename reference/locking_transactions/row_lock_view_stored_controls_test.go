@@ -66,6 +66,7 @@ func referenceViewStoredReplacement(t *testing.T, p *fixture.Pair, backend fixtu
 		fixture.ViewNativeBlocked(t, p.Ctx, b, "UPDATE t SET v=99 WHERE id=1", prepared)
 	} else {
 		ap, bp := fixture.RowPIDs(t, p.Ctx, a, b)
+		tuple := fixture.RowLockCTID(t, p.Ctx, b, "SELECT ctid::text FROM t WHERE id=1")
 		fixture.LockExec(t, p.Ctx, b, "SET lock_timeout='100ms'", 0)
 		await := fixture.LockOperation(t, p.Ctx, func(ctx context.Context) fixture.RelationOutcome {
 			return fixture.RowExecute(ctx, b, "UPDATE t SET v=99 WHERE id=1", prepared)
@@ -75,7 +76,7 @@ func referenceViewStoredReplacement(t *testing.T, p *fixture.Pair, backend fixtu
 		if out.Result != nil {
 			t.Fatal("failed stored UPDATE returned result")
 		}
-		referenceRowTimeoutDiagnostic(t, out.Err, true, "55P03", "canceling statement due to lock timeout", "updating")
+		referenceRowTimeoutDiagnostic(t, out.Err, "55P03", "canceling statement due to lock timeout", "updating", tuple)
 		fixture.LockExec(t, p.Ctx, b, "RESET lock_timeout", 0)
 	}
 	fixture.RowAffected(t, p.Ctx, b, "UPDATE t SET v=21 WHERE id=2", prepared, 1)

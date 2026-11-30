@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/lock"
@@ -22,6 +23,13 @@ type DeleteInput struct {
 	Source     *exec.Source
 	Inputs     *exec.Source
 	Parameters []sqltype.Value
+}
+
+func deleteTupleWaitOperation(relation *catalog.Relation) TupleOperation {
+	if HasRowTriggers(relation, stored.TriggerDelete, stored.TriggerBefore) {
+		return TupleLock
+	}
+	return TupleDelete
 }
 
 // ExecuteDelete runs DELETE after the root has captured the target and its
@@ -148,13 +156,16 @@ deleteCandidate:
 		}
 		predicateActual.Emit()
 		candidate := physical.Deletion()
-		if err := h.AcquireRow(candidate); err != nil {
+		operation := deleteTupleWaitOperation(physical.Leaf.Relation)
+		if err := h.AcquireRow(candidate, operation); err != nil {
 			return Outcome{}, err
 		}
+		request := DeleteRowRequest(candidate)
+		request.WaitOp = operation
 		beforeDone, late := false, false
 	retryDelete:
 		for {
-			latest, err := h.LatestRow(DeleteRowRequest(candidate))
+			latest, err := h.LatestRow(request)
 			current, live := latest.Version, latest.Live
 			if err != nil {
 				return Outcome{}, err
@@ -162,7 +173,7 @@ deleteCandidate:
 			if !live {
 				continue deleteCandidate
 			}
-			if current.Version != candidate.Version || HasRowTriggers(physical.Leaf.Relation, stored.TriggerDelete, stored.TriggerBefore) {
+			if current.Version != candidate.Version || operation == TupleLock {
 				if err := h.PhysicalRowLock(candidate.Ref, current, lock.ForUpdate); err != nil {
 					return Outcome{}, err
 				}

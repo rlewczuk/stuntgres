@@ -162,7 +162,7 @@ func TestInheritanceDMLCommittedSuccessorAuthority(t *testing.T) {
 				freezeTupleRepair(t, e, store, captured, child.Ref)
 			}
 			host := scope.WriteHost()
-			if err := host.AcquireUpdateRow(child.Ref, current, lock.ForNoKeyUpdate); err != nil {
+			if err := host.AcquireUpdateRow(child.Ref, current, lock.ForNoKeyUpdate, dml.TupleWait{}); err != nil {
 				t.Fatal(err)
 			}
 			err = host.PrepareReplacement(child.Ref, []storage.RowVersion{current})
@@ -173,7 +173,7 @@ func TestInheritanceDMLCommittedSuccessorAuthority(t *testing.T) {
 			} else if err != nil {
 				t.Fatal("real committed descendant lost captured authority", err)
 			}
-			if err := host.AcquireUpdateRow(child.Ref, later, lock.ForNoKeyUpdate); err != nil {
+			if err := host.AcquireUpdateRow(child.Ref, later, lock.ForNoKeyUpdate, dml.TupleWait{}); err != nil {
 				t.Fatal(err)
 			}
 			if err := host.PrepareReplacement(child.Ref, []storage.RowVersion{later}); err == nil {

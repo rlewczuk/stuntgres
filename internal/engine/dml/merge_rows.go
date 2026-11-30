@@ -363,10 +363,10 @@ func appendMergeAction(
 			if err != nil {
 				return err
 			}
-			if err := h.AcquireUpdateRow(b.Ref, old, mode); err != nil {
+			if err := h.AcquireUpdateRow(b.Ref, old, mode, TupleWait{Operation: TupleLock}); err != nil {
 				return err
 			}
-			current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: b.Ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: mode})
+			current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: b.Ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: mode, WaitOp: TupleLock})
 			if err != nil {
 				return err
 			}
@@ -413,10 +413,10 @@ func appendMergeAction(
 			return err
 		}
 		if keyChanged {
-			if err := h.AcquireUpdateRow(b.Ref, old, lock.ForUpdate); err != nil {
+			if err := h.AcquireUpdateRow(b.Ref, old, lock.ForUpdate, TupleWait{Operation: TupleUpdate}); err != nil {
 				return err
 			}
-			current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: b.Ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: lock.ForUpdate})
+			current, err := h.LatestRow(RowRequest{Kind: RowMerge, Ref: b.Ref, Row: old.Row, Physical: old.Version, Hint: -1, GrantMode: lock.ForUpdate, WaitOp: TupleUpdate})
 			if err != nil {
 				return err
 			}

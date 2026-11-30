@@ -35,6 +35,7 @@ func TestReferenceRowLockCancellation(t *testing.T) {
 					fixture.LimitLockValues(t, fixture.RowQuery(p.Ctx, holder, "SELECT v FROM t FOR UPDATE", false), backend.PG, 10)
 					var out fixture.RelationOutcome
 					if backend.PG {
+						tuple := fixture.RowLockCTID(t, p.Ctx, b, "SELECT ctid::text FROM t WHERE id=1")
 						done := fixture.RowAsync(t, p.Ctx, reader, "SELECT v FROM t FOR KEY SHARE", prepared, true)
 						fixture.RowWait(t, p.Ctx, bp, ap)
 						var canceled bool
@@ -42,7 +43,7 @@ func TestReferenceRowLockCancellation(t *testing.T) {
 							t.Fatal(canceled, err)
 						}
 						out = fixture.LockResult(t, done)
-						referenceRowTimeoutDiagnostic(t, out.Err, true, "57014", "canceling statement due to user request", "locking")
+						referenceRowTimeoutDiagnostic(t, out.Err, "57014", "canceling statement due to user request", "locking", tuple)
 					} else {
 						bounded, cancel := context.WithTimeout(p.Ctx, 30*time.Millisecond)
 						out = fixture.RowQuery(bounded, reader, "SELECT v FROM t FOR KEY SHARE", prepared)

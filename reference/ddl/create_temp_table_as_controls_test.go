@@ -69,7 +69,7 @@ func tempAsCancelAdmitted(s *fixture.TempReferenceSession, q string) {
 	if err := s.C.QueryRowContext(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
 		s.T.Fatal(err)
 	}
-	tuple := fixture.QueryTableCreateTuple(s.T, ctx, s.C, true, "ta_cancel_source")
+	tuple := fixture.QueryTableCreateTuple(s.T, ctx, s.C, "ta_cancel_source")
 	var stmt *sql.Stmt
 	if s.Prepared {
 		var err error
@@ -122,7 +122,7 @@ func tempAsCancelAdmitted(s *fixture.TempReferenceSession, q string) {
 	}
 	err := <-done
 	joined = true
-	fixture.QueryTableCreateLockDiagnostic(s.T, err, true, "57014", "canceling statement due to user request", "ta_cancel_source", tuple)
+	fixture.QueryTableCreateLockDiagnostic(s.T, err, "57014", "canceling statement due to user request", "ta_cancel_source", tuple)
 }
 func TestReferenceCreateTempTableAsControls(t *testing.T) {
 	tempAsScenario(t, func(s *fixture.TempReferenceSession) {

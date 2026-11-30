@@ -81,11 +81,11 @@ func TestReferenceMergeSourceUpdateReadCommitted(t *testing.T) {
 						await = fixture.LockOperation(t, ctx, func(c context.Context) fixture.RelationOutcome { return mergeUpdateOperation(c, worker, held, q) }, 15*time.Second)
 						fixture.RowWait(t, ctx, wp, hp)
 					} else {
-						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false)
 						id := int64(2)
 						if matched {
 							id = 1
 						}
+						mergeUpdateNativeTimeout(t, ctx, worker, held, q, false, "updating", id)
 						run(fixture.Select("SELECT id,v FROM t", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{id, int64(10)}}))
 						await = func() fixture.RelationOutcome { return mergeUpdateOperation(ctx, worker, held, q) }
 					}
@@ -236,7 +236,7 @@ func TestReferenceMergeSourceUpdateRepeatableRead(t *testing.T) {
 						await = fixture.LockOperation(t, ctx, func(c context.Context) fixture.RelationOutcome { return mergeUpdateOperation(c, worker, held, q) }, 15*time.Second)
 						fixture.RowWait(t, ctx, wp, hp)
 					} else {
-						mergeUpdateNativeTimeout(t, ctx, worker, held, q, true)
+						mergeUpdateNativeTimeout(t, ctx, worker, held, q, true, "updating", 2)
 						fixture.RunStep(t, ctx, worker, b.Recorder, fixture.Select("SELECT id,v FROM t ORDER BY id,v", []string{"id", "v"}, []string{"INT4", "INT4"}, [][]any{{int64(2), int64(10)}, {int64(9), int64(91)}}))
 						await = func() fixture.RelationOutcome { return mergeUpdateOperation(ctx, worker, held, q) }
 					}

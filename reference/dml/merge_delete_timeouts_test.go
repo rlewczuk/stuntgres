@@ -18,12 +18,7 @@ func TestReferenceMergeDeleteServerCancellation(t *testing.T) {
 					run(fixture.Exec("CREATE TABLE source(ord INT,id INT)", 0))
 					run(fixture.Exec("INSERT INTO source VALUES(1,1),(2,2),(3,4),(4,3)", 4))
 					holder, worker := fixture.LockConnections(t, p.Ctx, b.DB)
-					var tuple string
-					if b.PG {
-						if err := holder.QueryRowContext(p.Ctx, "SELECT ctid::text FROM t WHERE id=3").Scan(&tuple); err != nil {
-							t.Fatal(err)
-						}
-					}
+					tuple := fixture.RowLockCTID(t, p.Ctx, holder, "SELECT ctid::text FROM t WHERE id=3")
 					fixture.LockExec(t, p.Ctx, holder, "BEGIN", 0)
 					if hold == "update" {
 						fixture.LockExec(t, p.Ctx, holder, "UPDATE t SET v=99 WHERE id=3", 1)
@@ -37,7 +32,7 @@ func TestReferenceMergeDeleteServerCancellation(t *testing.T) {
 						t.Fatal(err)
 					}
 					defer stmt.Close()
-					fixture.LockExec(t, p.Ctx, worker, "SET LOCAL "+tc.setting+"='"+map[string]string{"lock_timeout": "10ms", "statement_timeout": "50ms"}[tc.setting]+"'", 0)
+					fixture.LockExec(t, p.Ctx, worker, "SET LOCAL "+tc.setting+"='"+map[string]string{"lock_timeout": "10ms", "statement_timeout": "100ms"}[tc.setting]+"'", 0)
 					var out fixture.RelationOutcome
 					if prepared {
 						out = mergeUpdateOperation(p.Ctx, worker, stmt, q)
@@ -48,9 +43,7 @@ func TestReferenceMergeDeleteServerCancellation(t *testing.T) {
 						t.Fatal("timeout exposed result")
 					}
 					d := fixture.ControlsReferenceDiagnostic(tc.code, tc.message)
-					if b.PG {
-						d.Context = "while deleting tuple " + tuple + ` in relation "t"`
-					}
+					d.Context = "while deleting tuple " + tuple + ` in relation "t"`
 					fixture.AssertDiagnostic(t, out.Err, &d)
 					_, err = worker.ExecContext(p.Ctx, "UPDATE t SET v=0")
 					aborted := fixture.ControlsReferenceDiagnostic("25P02", "current transaction is aborted, commands ignored until end of transaction block")

@@ -9,6 +9,16 @@ import (
 	"time"
 )
 
+// RowLockCTID reads the target row's tuple coordinates on the current backend.
+func RowLockCTID(t *testing.T, ctx context.Context, conn *sql.Conn, query string) string {
+	t.Helper()
+	var tuple string
+	if err := conn.QueryRowContext(ctx, query).Scan(&tuple); err != nil {
+		t.Fatal(err)
+	}
+	return tuple
+}
+
 func RowExecute(ctx context.Context, x Executor, query string, prepared bool) RelationOutcome {
 	var outcome RelationOutcome
 	if prepared {

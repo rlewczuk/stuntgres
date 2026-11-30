@@ -25,6 +25,10 @@ func TestReferenceConcurrentIndexKeyLockEligibility(t *testing.T) {
 					ap, bp := fixture.ConcurrentIndexPID(t, p, b, writer), fixture.ConcurrentIndexPID(t, p, b, builder)
 					fixture.ConcurrentIndexExec(t, p, b, updater, "CREATE TABLE t(n INTEGER,p INTEGER)", 0)
 					fixture.ConcurrentIndexExec(t, p, b, updater, "INSERT INTO t VALUES(1,10)", 1)
+					var tuple string
+					if tc.blocked {
+						tuple = fixture.RowLockCTID(t, p.Ctx, updater, "SELECT ctid::text FROM t WHERE n=1")
+					}
 					fixture.ConcurrentIndexExec(t, p, b, writer, "BEGIN ISOLATION LEVEL READ COMMITTED", 0)
 					fixture.ConcurrentIndexExec(t, p, b, writer, "INSERT INTO t VALUES(3,30)", 1)
 					build := fixture.ConcurrentIndexStart(t, p, builder, "CREATE UNIQUE INDEX CONCURRENTLY ui ON t("+tc.definition, false)
@@ -35,9 +39,7 @@ func TestReferenceConcurrentIndexKeyLockEligibility(t *testing.T) {
 					outcome := fixture.RowExecute(p.Ctx, updater, tc.update, held)
 					if tc.blocked {
 						want := fixture.ControlsReferenceDiagnostic("55P03", "canceling statement due to lock timeout")
-						if b.PG {
-							want.Context = `while updating tuple (0,1) in relation "t"`
-						}
+						want.Context = `while updating tuple ` + tuple + ` in relation "t"`
 						fixture.AssertDiagnostic(t, outcome.Err, &want)
 					} else {
 						fixture.State(t, outcome.Err, "")

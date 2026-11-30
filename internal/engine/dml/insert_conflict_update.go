@@ -93,10 +93,10 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				}
 			}
 		}
-		if err := h.AcquireUpdateRow(ref, hit.Row, mode); err != nil {
+		if err := h.AcquireUpdateRow(ref, hit.Row, mode, TupleWait{Operation: TupleLock}); err != nil {
 			return err
 		}
-		latest, err := h.LatestRow(conflictRowRequest(ref, hit, mode))
+		latest, err := h.LatestRow(conflictRowRequest(ref, hit, mode, TupleLock))
 		old, parent, schema, live := latest.Version, latest.Parent, latest.Schema, latest.Live
 		hint := latest.Hint
 		if err != nil {
@@ -122,7 +122,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 	retryConflictUpdate:
 		for {
 			if prologueDone {
-				latest, err := h.LatestRow(conflictRowRequest(ref, checked, mode))
+				latest, err := h.LatestRow(conflictRowRequest(ref, checked, mode, TupleUpdate))
 				if err != nil {
 					return err
 				}
@@ -185,10 +185,12 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				return err
 			}
 			if keyChanged && mode != lock.ForUpdate {
-				if err := h.AcquireUpdateRow(ref, old, lock.ForUpdate); err != nil {
+				if err := h.AcquireUpdateRow(ref, old, lock.ForUpdate, TupleWait{Operation: TupleUpdate}); err != nil {
 					return err
 				}
-				latest, err := h.LatestRow(conflictRowRequest(ref, checked, lock.ForUpdate))
+				request := conflictRowRequest(ref, checked, lock.ForUpdate, TupleUpdate)
+				request.WaitVersion = old.Version
+				latest, err := h.LatestRow(request)
 				current, live := latest.Version, latest.Live
 				if err != nil {
 					return err
@@ -249,7 +251,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 }
 
 // conflictRowRequest is the RowConflictUpdate request of a unique conflict.
-func conflictRowRequest(ref ids.ObjectRef, c uniqueConflict, mode lock.Mode) RowRequest {
+func conflictRowRequest(ref ids.ObjectRef, c uniqueConflict, mode lock.Mode, operation TupleOperation) RowRequest {
 	return RowRequest{
 		Kind:      RowConflictUpdate,
 		Ref:       ref,
@@ -259,6 +261,7 @@ func conflictRowRequest(ref ids.ObjectRef, c uniqueConflict, mode lock.Mode) Row
 		Hint:      c.Position,
 		Parent:    c.Parent,
 		GrantMode: mode,
+		WaitOp:    operation,
 	}
 }
 

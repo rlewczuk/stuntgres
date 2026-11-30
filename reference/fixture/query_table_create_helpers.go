@@ -38,17 +38,10 @@ func QueryTableCreateBag(name string) Step {
 	return s
 }
 
-// A genuine PG tuple identity is read from the locked row, never pinned to an
-// allocator-dependent block/offset constant. Native exposes no physical ctid.
-func QueryTableCreateTuple(t *testing.T, ctx context.Context, conn *sql.Conn, postgres bool, relation string) string {
+// QueryTableCreateTuple reads the source row's CTID on the current backend.
+func QueryTableCreateTuple(t *testing.T, ctx context.Context, conn *sql.Conn, relation string) string {
 	t.Helper()
-	if !postgres {
-		return ""
-	}
-	var tuple string
-	if err := conn.QueryRowContext(ctx, "SELECT ctid::text FROM "+relation+" WHERE i=7").Scan(&tuple); err != nil {
-		t.Fatal(err)
-	}
+	tuple := RowLockCTID(t, ctx, conn, "SELECT ctid::text FROM "+relation+" WHERE i=7")
 	matched, err := regexp.MatchString(`^\([0-9]+,[1-9][0-9]*\)$`, tuple)
 	if err != nil || !matched {
 		t.Fatalf("physical tuple identity %q error=%v", tuple, err)
@@ -56,15 +49,10 @@ func QueryTableCreateTuple(t *testing.T, ctx context.Context, conn *sql.Conn, po
 	return tuple
 }
 
-func QueryTableCreateLockDiagnostic(t *testing.T, err error, postgres bool, code, message, relation, tuple string) {
+func QueryTableCreateLockDiagnostic(t *testing.T, err error, code, message, relation, tuple string) {
 	t.Helper()
 	want := ControlsReferenceDiagnostic(code, message)
-	if postgres {
-		if tuple == "" {
-			t.Fatal("locked-row tuple identity is required")
-		}
-		want.Context = `while locking tuple ` + tuple + ` in relation "` + relation + `"`
-	}
+	want.Context = `while locking tuple ` + tuple + ` in relation "` + relation + `"`
 	AssertDiagnostic(t, err, &want)
 }
 
@@ -75,5 +63,5 @@ func QueryTableCreateLockExec(t *testing.T, p *Pair, b Backend, conn *sql.Conn, 
 	if result != nil {
 		t.Fatal("failed lock execution exposed result")
 	}
-	QueryTableCreateLockDiagnostic(t, err, b.PG, code, message, relation, tuple)
+	QueryTableCreateLockDiagnostic(t, err, code, message, relation, tuple)
 }

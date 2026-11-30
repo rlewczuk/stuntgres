@@ -151,7 +151,7 @@ func TestStatementHostStageReplacement(t *testing.T) {
 	old := source.Committed[:1]
 	var accepted [1]storage.RowVersion
 	batch := index.WriteBatch{Values: [][]sqltype.Value{old[0].Values}, ActionMode: lock.MultiNoKeyAction, Accepted: accepted[:]}
-	if err := h.AcquireUpdateRow(b.Ref, old[0], lock.ForNoKeyUpdate); err != nil {
+	if err := h.AcquireUpdateRow(b.Ref, old[0], lock.ForNoKeyUpdate, dml.TupleWait{}); err != nil {
 		t.Fatal(err)
 	}
 

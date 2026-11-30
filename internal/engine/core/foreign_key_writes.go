@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"stuntgres/internal/engine/analyze"
+	"stuntgres/internal/engine/dml"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/index"
 	"stuntgres/internal/engine/lock"
@@ -62,6 +63,8 @@ func (s *StatementScope) ForeignKeyGrant(ref ids.ObjectRef, row storage.RowVersi
 			stored,
 			mode,
 			lock.Policy{TimeoutSlot: &s.Op.LockWait, Timeout: s.Op.LockTimeout, StatementDeadline: s.Op.StatementDeadline, Source: s.Op.SourceContext},
+			dml.TupleWait{},
+			nil,
 		); err != nil {
 			return err
 		}
