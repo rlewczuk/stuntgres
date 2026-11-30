@@ -217,7 +217,12 @@ func publishDetachPhase(
 	if transactional {
 		return e.StageCatalogOverlay(s, stage, s.PendingCatalog().Clone())
 	}
-	_, err = e.PublishCatalogOperation(s.Op, s, prepared, core.PublishToken{Epoch: stage.Base.Epoch()})
+	token := core.PublishToken{Epoch: stage.Base.Epoch()}
+	if pending {
+		_, err = e.PublishConcurrentDetachPending(s.Op, s, prepared, token)
+	} else {
+		_, err = e.PublishCatalogOperation(s.Op, s, prepared, token)
+	}
 	return err
 }
 

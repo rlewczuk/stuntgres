@@ -8,7 +8,7 @@ import "stuntgres/internal/sqlstate"
 // acquiring a snapshot or consulting setting definitions.
 func (s *StatementScope) alterSystemEligibility() error {
 	s.Owner.Mu.Lock()
-	inBlock := s.Owner.InBlock()
+	inBlock := s.InOutsideBlockUtilityBlock()
 	// PL exception marks represent PostgreSQL's TBLOCK_SUBINPROGRESS.
 	for _, mark := range s.Owner.Savepoints {
 		if mark.Internal {

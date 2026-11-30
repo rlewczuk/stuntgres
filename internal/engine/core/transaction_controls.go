@@ -340,6 +340,17 @@ func (e *Engine) endAdmitted(
 	return EndResult{Committed: committed}, nil
 }
 
+func (s *StatementScope) hasInitialProtocolTransaction(state session.TxState) bool {
+	return state == session.TxImplicit && s.protocolOrZero().command && !s.invocation.atomic
+}
+
+// InOutsideBlockUtilityBlock applies the block gate for utilities that admit
+// a top-level first Execute despite the initial physical protocol transaction.
+// Callers follow the same owner synchronization as for Owner.InBlock.
+func (s *StatementScope) InOutsideBlockUtilityBlock() bool {
+	return s.Owner.InBlock() && !(s.invocation.depth == 0 && s.hasInitialProtocolTransaction(s.Owner.State))
+}
+
 // prepareTransactionState excludes an extended two-phase control's initial
 // physical transaction, without changing genuinely retained or previously
 // executed work: an idle first Execute is block-free, while a retained message
@@ -348,7 +359,7 @@ func (s *StatementScope) prepareTransactionState(state session.TxState) session.
 	if state == session.TxIdle && s.outcome.message {
 		return session.TxImplicit
 	}
-	if state == session.TxImplicit && s.protocolOrZero().command && !s.invocation.atomic {
+	if s.hasInitialProtocolTransaction(state) {
 		return session.TxIdle
 	}
 	return state

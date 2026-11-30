@@ -368,14 +368,6 @@ func (s *StatementScope) readOnlyUtilityEligibility(stmt parser.Statement) error
 	return session.ReadOnlyRefusal(stmt, s.Op.EffectiveReadOnly())
 }
 func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
-	if detach, ok := stmt.(*parser.AlterTableDetachPartition); ok && detach.Mode == parser.DetachConcurrent {
-		s.Owner.Mu.Lock()
-		inBlock := s.Owner.InBlock()
-		s.Owner.Mu.Unlock()
-		if inBlock {
-			return sqlstate.New("25001", "ALTER TABLE ... DETACH CONCURRENTLY cannot run inside a transaction block")
-		}
-	}
 	if !session.StatementTraits(stmt).ExplicitUtility ||
 		session.StatementTraits(stmt).TransactionalSchemaUtility ||
 		transactionalIndexMaintenance(stmt) ||
@@ -389,6 +381,10 @@ func (s *StatementScope) executionEligibility(stmt parser.Statement) error {
 	t := s.Owner
 	t.Mu.Lock()
 	defer t.Mu.Unlock()
+	switch stmt.(type) {
+	case *parser.CreateDatabaseStmt, *parser.DropDatabaseStmt:
+		return session.ExplicitUtilityRefusal(stmt, t.State, s.InOutsideBlockUtilityBlock())
+	}
 	return session.ExplicitUtilityRefusal(stmt, t.State, t.InBlock())
 }
 

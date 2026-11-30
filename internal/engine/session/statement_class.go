@@ -29,7 +29,7 @@ func ReadOnlyRefusal(stmt parser.Statement, readOnly bool) error {
 
 // ExplicitUtilityRefusal refuses an ExplicitUtility that the root did not
 // exempt: block-only utilities inside a block, and any other in an explicit
-// transaction. inBlock is TransactionOwner.InBlock.
+// transaction. The caller supplies the utility's logical block status.
 func ExplicitUtilityRefusal(stmt parser.Statement, state TxState, inBlock bool) error {
 	command := StatementTraits(stmt).OutsideBlock
 	if command != "" && inBlock {

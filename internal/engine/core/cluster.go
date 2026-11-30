@@ -21,7 +21,7 @@ func (s *StatementScope) ClusterInUse(view catalog.Read, relation *catalog.Relat
 // Named CLUSTER never calls this: its journal and locks survive until user end.
 func (s *StatementScope) CompleteClusterTarget() error {
 	e, t := s.Engine(), s.Owner
-	if t.InBlock() || t.State != session.TxImplicit {
+	if s.InOutsideBlockUtilityBlock() || t.State != session.TxImplicit {
 		return sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 	}
 	if err := e.publishRows(s.Op, s.TxRef, s.Stage.Rows, s.Stage.Deletes, s.Catalog, s.CatalogAuthority, s); err != nil {

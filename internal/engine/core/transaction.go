@@ -579,7 +579,7 @@ func (s *StatementScope) execute(stmt parser.Statement, count int, importFrame F
 		if err := s.parallelExecutionEligibility(stmt); err != nil {
 			return Result{}, err
 		}
-		if len(cluster.Table.Parts) == 0 && s.Owner.InBlock() {
+		if len(cluster.Table.Parts) == 0 && s.InOutsideBlockUtilityBlock() {
 			return Result{}, sqlstate.New("25001", "CLUSTER cannot run inside a transaction block")
 		}
 		// Target work chooses its grant-time frontier; bare CLUSTER must not

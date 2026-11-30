@@ -21,6 +21,7 @@ func (e *Engine) StartProtocolCommand(op *session.Operation, cycle *session.Prot
 		return nil, s.Finish(err)
 	}
 	s.protocol().command = true
+	s.invocation.initialExtended = !s.invocation.atomic
 	return s, nil
 }
 

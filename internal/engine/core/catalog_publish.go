@@ -66,6 +66,16 @@ func (s *StatementScope) UsesCatalogOverlay() bool {
 }
 
 func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
+	return e.publishCatalogOperation(op, scope, p, token, false)
+}
+
+// PublishConcurrentDetachPending commits the pending edge before the first
+// phase retires its locks, even when the protocol cycle is retained.
+func (e *Engine) PublishConcurrentDetachPending(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken) (ChangeSet, error) {
+	return e.publishCatalogOperation(op, scope, p, token, true)
+}
+
+func (e *Engine) publishCatalogOperation(op *session.Operation, scope *StatementScope, p *ValidatedCatalogPublish, token PublishToken, concurrentDetachPending bool) (ChangeSet, error) {
 	if p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 		return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")
 	}
@@ -80,12 +90,17 @@ func (e *Engine) PublishCatalogOperation(op *session.Operation, scope *Statement
 			return ChangeSet{}, err
 		}
 	}
-	if op != nil &&
+	switch {
+	case concurrentDetachPending:
+		if scope == nil || scope.Owner.State != session.TxImplicit || scope.InOutsideBlockUtilityBlock() ||
+			scope.UsesCatalogOverlay() || scope.Owner.Catalog != nil {
+			return ChangeSet{}, fmt.Errorf("stuntgres: concurrent detach publication requires a standalone statement without a catalog overlay")
+		}
+	case op != nil &&
 		op.Session.Transactions.RetainsTransaction() &&
-		(scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.invocation.depth == 0) {
+		(scope == nil || (scope.EventCommand == nil || !scope.EventCommand.holdsEffects) && scope.Catalog == nil && scope.invocation.depth == 0):
 		return e.stageMessageCatalog(op, p, token)
-	}
-	if scope.UsesCatalogOverlay() {
+	case scope.UsesCatalogOverlay():
 		defer scope.ReleaseReplacementRead()
 		if scope.Op == nil || scope.Op != op || p == nil || p.stage == nil || p.stage.Owner != e || p.stage.Lifecycle != catalogValidated {
 			return ChangeSet{}, fmt.Errorf("stuntgres: invalid catalog publication")

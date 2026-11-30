@@ -23,7 +23,7 @@ func (s *StatementScope) executeDiscard(raw *parser.Discard, count int) (Result,
 	if raw.Category > parser.DiscardTemp {
 		return Result{}, fmt.Errorf("stuntgres: invalid DISCARD category")
 	}
-	if raw.Category == parser.DiscardAll && s.Owner.InBlock() {
+	if raw.Category == parser.DiscardAll && s.InOutsideBlockUtilityBlock() {
 		return Result{}, sqlstate.New("25001", "DISCARD ALL cannot run inside a transaction block")
 	}
 	sess := s.Op.Session

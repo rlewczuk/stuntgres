@@ -202,13 +202,14 @@ type triggerInvocation struct {
 // that enters a routine sets it and restores it; it is never part of the
 // lexical state and never checkpointed.
 type routineInvocation struct {
-	depth        int             // Root invocation owner; never saved/reset as lexical scratch.
-	atomic       bool            // Captured command context, then defer-scoped active invocation barriers.
-	noticeStream bool            // Top-level DO body: RAISE publishes its final notices at once.
-	loops        *plQueryRows    // Borrowed active adapters; not a named portal registry.
-	portal       *protocolPortal // Current CALL/DO portal survives its own internal boundaries.
-	live         *routineLive
-	expression   *plExpressionLive
+	depth           int             // Root invocation owner; never saved/reset as lexical scratch.
+	atomic          bool            // Captured command context, then defer-scoped active invocation barriers.
+	initialExtended bool            // Block-free protocol admission; unchanged by nested execution.
+	noticeStream    bool            // Top-level DO body: RAISE publishes its final notices at once.
+	loops           *plQueryRows    // Borrowed active adapters; not a named portal registry.
+	portal          *protocolPortal // Current CALL/DO portal survives its own internal boundaries.
+	live            *routineLive
+	expression      *plExpressionLive
 }
 
 // statementOutcome is how the statement and its protocol message end: what
