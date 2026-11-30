@@ -201,6 +201,8 @@ Dump, Restore and Reset work only on native stuntgres pools; see
 
 ## Further reading
 
+- [Samples](samples/README.md): complete small projects with tests, for Go, GORM, Python,
+  Spring JDBC and Spring JPA.
 - [Driver API](docs/DRIVER.md): opening databases, pooling and sessions,
   transactions, value mapping, errors, notices, COPY, settings and other Go APIs.
 - [Native fixture controls](docs/FIXTURES.md): Reset, Dump and Restore.

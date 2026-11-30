@@ -54,6 +54,9 @@
   modes. Not Go code or part of `make quickcheck`; built by `make jdbc`, tested by
   `make jdbc-check` and `make -C bindings/jdbc check MODE=<...>`. Read its
   [README](bindings/jdbc/README.md) before editing it.
+- `samples/`: example projects that use stuntgres in their tests (own Go modules, pytest,
+  Maven); outside root dependencies and `make quickcheck`. See
+  [samples/README.md](samples/README.md).
 - `cmd/stuntgres`: thin CLI/process/PID/TTY adapter over `pgserver`.
 - `internal/serverauth` and `internal/serverref`: shared account/userfile and
   reference-option owners used by the embedded server and CLI.
@@ -142,6 +145,9 @@ make cpython                      # Python wheel with libspq.so; CPython >= 3.10
 make cpython-check                # Python unit/native + wheel smoke; REFERENCE=1, SERVER=1 add modes
 make jdbc                         # JDBC jar with libspq.so and the JNI library
 make jdbc-check                   # JDBC unit/native suites + jar smoke; REFERENCE=1, SERVER=1 add modes
+make jdbc-install                 # JDBC jar into the local Maven repository (MAVEN_REPO=<dir>)
+make samples-check                # tests of all samples (network); make sample-<name> runs one
+make samples-postgres-check       # sample entry points on PostgreSQL 18.6 (Docker, network)
 make check RUN='^TestName$'       # selected tests only; RACE=1, REFERENCE=1 optional
 make quickcheck                   # full Docker-free suite before review/merge
 make racecheck                    # full quick suite with -race

@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: shop
+  datasource:
+    url: ${SHOP_DB_URL}
+    username: shop_app
+    password: ${SHOP_APP_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    user: shop_owner
+    password: ${SHOP_OWNER_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate

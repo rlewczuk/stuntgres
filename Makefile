@@ -193,3 +193,7 @@ sample-python: cpython
 
 sample-spring sample-spring-jpa: sample-%: jdbc-install
 	cd samples/$* && $(MVN) test
+
+# Run the production entry point of every sample against PostgreSQL 18.6 in Docker.
+samples-postgres-check: sample-python jdbc-install
+	SAMPLES_VENV=$(SAMPLES_VENV) MVN="$(MVN)" scripts/samples_postgres_check

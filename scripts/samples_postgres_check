@@ -1,0 +1,63 @@
+#!/bin/bash
+# samples_postgres_check: run the production entry point of every sample once against
+# the pinned PostgreSQL 18.6 image, a fresh container for each. Needs Docker, Go, Python
+# and Maven (mvn command in $MVN); called by `make samples-postgres-check`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+image=$(grep -om1 'postgres:18.6-bookworm@sha256:[0-9a-f]*' reference/fixture/README.md)
+container=samples-postgres-check-$$
+trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+
+# start: a new server with database shop; sets $address (host:port).
+start() {
+    echo "== $1"
+    docker rm -f "$container" >/dev/null 2>&1 || true
+    docker run -d --name "$container" -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=shop \
+        -p 127.0.0.1::5432 "$image" >/dev/null
+    for _ in $(seq 120); do
+        # The image's initialization server does not listen on TCP.
+        if docker exec "$container" pg_isready -q -h 127.0.0.1 -U postgres; then
+            address=127.0.0.1:$(docker port "$container" 5432/tcp | sed 's/.*://;q')
+            return
+        fi
+        sleep 0.5
+    done
+    echo "PostgreSQL did not start" >&2
+    exit 1
+}
+
+load() {
+    docker exec -i "$container" psql -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d shop <"$1"
+}
+
+# expect: the entry point must print an order.
+expect() {
+    local output
+    output=$("$@")
+    echo "$output" | grep -i order
+}
+
+start simple
+load samples/simple/schema.sql
+(cd samples/simple && DATABASE_URL=postgres://postgres:postgres@$address/shop expect go run ./cmd/shop)
+
+start gorm
+load samples/gorm/bootstrap.sql
+(cd samples/gorm && MIGRATION_DATABASE_URL=postgres://shop_owner:owner-secret@$address/shop \
+    DATABASE_URL=postgres://shop_app:app-secret@$address/shop expect go run ./cmd/shop)
+
+start python
+load samples/python/schema.sql
+"$SAMPLES_VENV/bin/pip" install -q --disable-pip-version-check -r samples/python/requirements.txt
+(cd samples/python && DATABASE_URL=postgresql://postgres:postgres@$address/shop \
+    expect "$root/$SAMPLES_VENV/bin/python" -m shop)
+
+for sample in spring spring-jpa; do
+    start $sample
+    load samples/$sample/db/bootstrap.sql
+    (cd samples/$sample && $MVN package -DskipTests &&
+        SHOP_DB_URL=jdbc:postgresql://$address/shop SHOP_APP_PASSWORD=shop_app \
+            SHOP_OWNER_PASSWORD=shop_owner expect java -jar target/shop-$sample-0.1.0.jar --shop.demo=true)
+done
+echo "samples on PostgreSQL: ok"
