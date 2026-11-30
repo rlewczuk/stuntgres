@@ -90,8 +90,8 @@ func TestReferencePgcryptoArmorSignatures(t *testing.T) {
 			owner = "stuntgres"
 		}
 		installed := pgcryptoRandomInventory(t, p, c, pg, owner)
-		// Partition the twenty-two non-armor declarations explicitly, not by
-		// catalog query order; the shared inventory contains twenty-six.
+		// Partition the thirty-three non-armor declarations explicitly, not by
+		// catalog query order; the shared inventory contains thirty-seven.
 		incumbents := []string{
 			"pgcrypto_part.digest(text,text)", "pgcrypto_part.digest(bytea,text)",
 			"pgcrypto_part.hmac(text,text,text)", "pgcrypto_part.hmac(bytea,bytea,text)",
@@ -103,6 +103,11 @@ func TestReferencePgcryptoArmorSignatures(t *testing.T) {
 			"pgcrypto_part.pgp_sym_decrypt(bytea,text)", "pgcrypto_part.pgp_sym_decrypt(bytea,text,text)",
 			"pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text)", "pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text,text)",
 			"pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text)", "pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text,text)",
+			"pgcrypto_part.pgp_pub_encrypt(text,bytea)", "pgcrypto_part.pgp_pub_encrypt(text,bytea,text)",
+			"pgcrypto_part.pgp_pub_encrypt_bytea(bytea,bytea)", "pgcrypto_part.pgp_pub_encrypt_bytea(bytea,bytea,text)",
+			"pgcrypto_part.pgp_pub_decrypt(bytea,bytea)", "pgcrypto_part.pgp_pub_decrypt(bytea,bytea,text)", "pgcrypto_part.pgp_pub_decrypt(bytea,bytea,text,text)",
+			"pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea)", "pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea,text)", "pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea,text,text)",
+			"pgcrypto_part.pgp_key_id(bytea)",
 		}
 		priorIDs := map[int64]string{}
 		for _, signature := range incumbents {
@@ -114,7 +119,7 @@ func TestReferencePgcryptoArmorSignatures(t *testing.T) {
 		}
 		added := pgcryptoArmorInventory(t, p, c, r, "pgcrypto_part")
 		if len(installed) != len(incumbents)+len(added) {
-			t.Fatal("installed inventory is not twenty-two non-armor plus four armor declarations", installed)
+			t.Fatal("installed inventory is not thirty-three non-armor plus four armor declarations", installed)
 		}
 		for signature, id := range added {
 			if installed[signature] != id {
@@ -124,7 +129,7 @@ func TestReferencePgcryptoArmorSignatures(t *testing.T) {
 				t.Fatal("new declaration reused old identity", signature, prior)
 			}
 		}
-		run(fixture.Select("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='pgcrypto_part' AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea')", []string{"count"}, []string{"INT8"}, [][]any{{int64(26)}}))
+		run(fixture.Select("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='pgcrypto_part' AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea','pgp_pub_encrypt','pgp_pub_encrypt_bytea','pgp_pub_decrypt','pgp_pub_decrypt_bytea','pgp_key_id')", []string{"count"}, []string{"INT8"}, [][]any{{int64(37)}}))
 		pgcryptoArmorBoth(t, p, c, r, pgcryptoArmorText("SELECT pgcrypto_part.armor($1)", pgcryptoArmorTest, []byte("test")))
 		run(fixture.Exec("SET search_path TO pgcrypto_part,public", 0))
 		pgcryptoArmorBoth(t, p, c, r, pgcryptoArmorText("SELECT armor($1,$2,$3)", fixture.PgcryptoArmorZooka, []byte("zooka"), "{foo}", "{bar}"))

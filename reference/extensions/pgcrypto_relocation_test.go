@@ -115,11 +115,20 @@ func pgcryptoReplayOverloads(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixt
 			symCipherRows(t, rows, "pgp_sym_encrypt_bytea", "foobar", profile, 'b', []byte{0, 128, 255}, count)
 		}
 	}
+	f := rsaFixtures(t)
+	for _, step := range rsaReplaySteps(f) {
+		pgpBoth(t, p, c, r, step)
+	}
+	for _, step := range rsaEncryptReplaySteps(f) {
+		for _, prepared := range []bool{false, true} {
+			rsaReplayCipher(t, pgpQuery(t, p, c, prepared, step.Query, step.Args...), f, step)
+		}
+	}
 }
 
 func pgcryptoProcedureIDs(t *testing.T, p *fixture.Pair, c *sql.Conn) map[string]int64 {
 	t.Helper()
-	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid::regprocedure::text,p.oid FROM pg_proc p JOIN pg_extension e ON e.extnamespace=p.pronamespace WHERE e.extname='pgcrypto' AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea')")
+	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid::regprocedure::text,p.oid FROM pg_proc p JOIN pg_extension e ON e.extnamespace=p.pronamespace WHERE e.extname='pgcrypto' AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea','pgp_pub_encrypt','pgp_pub_encrypt_bytea','pgp_pub_decrypt','pgp_pub_decrypt_bytea','pgp_key_id')")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +148,7 @@ func pgcryptoProcedureIDs(t *testing.T, p *fixture.Pair, c *sql.Conn) map[string
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if len(ids) != 26 {
+	if len(ids) != 37 {
 		t.Fatal("procedure inventory", ids)
 	}
 	return ids
@@ -234,7 +243,7 @@ func pgcryptoForcedRelocation(t *testing.T, p *fixture.Pair, source, baseline *s
 		}
 	}
 	// Every sequence consumes a real catalog OID. Stop at the observed upper
-	// bound, and require actual collisions for all twenty-six procedures below.
+	// bound, and require actual collisions for all installed procedures below.
 	collisions := make(map[int64]string)
 	sequenceNamespaces := make(map[int64]int64)
 	for i := range 128 {

@@ -25,6 +25,15 @@ func pgpUnitError(t *testing.T, err error, message string) {
 	}
 }
 
+func pgpReadInner(ctx context.Context, data []byte, binary, convert, noMDC bool) (string, error) {
+	collector := pgpLiteralCollector{binary: binary, convert: convert}
+	defer collector.output.clear()
+	if err := collector.read(ctx, data, false, noMDC); err != nil {
+		return "", err
+	}
+	return collector.value(ctx)
+}
+
 func TestPgcryptoPGPPacketCodec(t *testing.T) {
 	t.Run("scoped_no_mdc_body_eof", pgpUnitNoMDCBodyEOF)
 	ctx := context.Background()

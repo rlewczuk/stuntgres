@@ -74,8 +74,8 @@ func pgcryptoUnitInstalled(t *testing.T) (*core.Engine, *catalog.Extension) {
 func TestPgcryptoProviderIdentity(t *testing.T) {
 	e, ext := pgcryptoUnitInstalled(t)
 	view := e.CatalogRead()
-	if ext.Version != "1.4" || len(ext.Members) != 26 || ext.Namespace() != (ids.ObjectAddress{}) {
-		t.Fatal(ext)
+	if ext.Version != "1.4" || len(ext.Members) != 37 || ext.Namespace() != (ids.ObjectAddress{}) {
+		t.Fatal("pgcrypto 1.4 extension identity", ext)
 	}
 	seen := map[ids.ObjectAddress]bool{}
 	expected := []struct {
@@ -97,6 +97,12 @@ func TestPgcryptoProviderIdentity(t *testing.T) {
 		{"pgp_sym_decrypt", "17,25", 25, expr.Immutable, true}, {"pgp_sym_decrypt", "17,25,25", 25, expr.Immutable, true},
 		{"pgp_sym_encrypt_bytea", "17,25", 17, expr.Volatile, true}, {"pgp_sym_encrypt_bytea", "17,25,25", 17, expr.Volatile, true},
 		{"pgp_sym_decrypt_bytea", "17,25", 17, expr.Immutable, true}, {"pgp_sym_decrypt_bytea", "17,25,25", 17, expr.Immutable, true},
+		{"pgp_pub_encrypt", "25,17", 17, expr.Volatile, true}, {"pgp_pub_encrypt_bytea", "17,17", 17, expr.Volatile, true},
+		{"pgp_pub_encrypt", "25,17,25", 17, expr.Volatile, true}, {"pgp_pub_encrypt_bytea", "17,17,25", 17, expr.Volatile, true},
+		{"pgp_pub_decrypt", "17,17", 25, expr.Immutable, true}, {"pgp_pub_decrypt_bytea", "17,17", 17, expr.Immutable, true},
+		{"pgp_pub_decrypt", "17,17,25", 25, expr.Immutable, true}, {"pgp_pub_decrypt_bytea", "17,17,25", 17, expr.Immutable, true},
+		{"pgp_pub_decrypt", "17,17,25,25", 25, expr.Immutable, true}, {"pgp_pub_decrypt_bytea", "17,17,25,25", 17, expr.Immutable, true},
+		{"pgp_key_id", "17", 25, expr.Immutable, true},
 	}
 	for i, address := range ext.Members {
 		proc := view.MustProcedure(address)
@@ -122,8 +128,8 @@ func TestPgcryptoProviderIdentity(t *testing.T) {
 			}
 		}
 	}
-	if count != 26 {
-		t.Fatal(count)
+	if count != 37 {
+		t.Fatal("pgcrypto extension dependency count", count)
 	}
 	for _, mutate := range []func(*catalog.Procedure){
 		func(p *catalog.Procedure) {

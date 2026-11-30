@@ -5,6 +5,7 @@ import "context"
 type pgpTag uint8
 
 const (
+	pgpPKESK       pgpTag = 1
 	pgpSKESK       pgpTag = 3
 	pgpCompressed  pgpTag = 8
 	pgpEncrypted   pgpTag = 9
@@ -23,6 +24,8 @@ const (
 	// EOF tolerance belongs only to recognized tag9 bodies/literal payloads.
 	pgpNoMDCOuter
 	pgpNoMDCInner
+	// The RSA opener authenticates a complete tag18 MDC even at physical EOF.
+	pgpRSAOuterData
 )
 
 // A borrowed byte view permits framing over immutable BYTEA input and owned
@@ -101,86 +104,165 @@ func pgpReadLength(s pgpInput) (size int, partial bool, width int, err error) {
 	}
 }
 
-func pgpReadPacket(ctx context.Context, s pgpInput, framing pgpFraming) (pgpPacket, pgpInput, error) {
-	var p pgpPacket
+// A cursor parses lengths only as needed. In particular, observing a data
+// header must not validate the body or the rest of a partial-length chain.
+type pgpPacketCursor struct {
+	input     pgpInput
+	tag       pgpTag
+	remaining int
+	partial   bool
+}
+
+func pgpOpenPacket(ctx context.Context, s pgpInput, framing pgpFraming) (pgpPacketCursor, error) {
+	var p pgpPacketCursor
 	if err := ctx.Err(); err != nil {
-		return p, pgpInput{}, err
+		return p, err
 	}
-	if s.len() < 1 || s.at(0)&128 == 0 {
-		return p, pgpInput{}, pgpCorrupt()
+	if s.len() == 0 || s.at(0)&128 == 0 {
+		return p, pgpCorrupt()
 	}
 	h := s.at(0)
-	if h&64 == 0 {
-		p.tag = pgpTag((h >> 2) & 15)
-		kind := h & 3
-		if kind == 3 {
-			if framing != pgpDecryptedInner && framing != pgpNoMDCInner {
-				return p, pgpInput{}, pgpCorrupt()
-			}
-			p.size = s.len() - 1
-			p.body = s.sub(1, s.len())
-			return p, pgpInput{}, nil
-		}
-		width := 1 << kind
-		if s.len() < 1+width {
-			return p, pgpInput{}, pgpCorrupt()
-		}
-		var size uint64
-		for i := range width {
-			size = size<<8 | uint64(s.at(1+i))
-		}
-		start := 1 + width
-		if size > pgpMaxChunk {
-			return p, pgpInput{}, pgpCorrupt()
-		}
-		p.size = int(size)
-		if p.size > s.len()-start {
-			if !pgpAllowsBodyEOF(framing, p.tag) {
-				return p, pgpInput{}, pgpCorrupt()
-			}
-			p.size, p.bodyEOF = s.len()-start, true
-		}
-		p.body = s.sub(start, start+p.size)
-		return p, s.sub(start+p.size, s.len()), nil
+	p.input = s.sub(1, s.len())
+	if h&64 != 0 {
+		p.tag = pgpTag(h & 63)
+		err := p.readLength()
+		return p, err
 	}
-	p.tag = pgpTag(h & 63)
-	pos := 1
-	for {
-		if err := ctx.Err(); err != nil {
-			return p, pgpInput{}, err
+	p.tag = pgpTag((h >> 2) & 15)
+	kind := h & 3
+	if kind == 3 {
+		if framing != pgpDecryptedInner && framing != pgpNoMDCInner {
+			return p, pgpCorrupt()
 		}
-		n, partial, width, err := pgpReadLength(s.sub(pos, s.len()))
+		p.remaining = p.input.len()
+		return p, nil
+	}
+	width := 1 << kind
+	if p.input.len() < width {
+		return p, pgpCorrupt()
+	}
+	var size uint64
+	for i := range width {
+		size = size<<8 | uint64(p.input.at(i))
+	}
+	if size > pgpMaxChunk {
+		return p, pgpCorrupt()
+	}
+	p.remaining = int(size)
+	p.input = p.input.sub(width, p.input.len())
+	return p, nil
+}
+
+func (p *pgpPacketCursor) readLength() error {
+	n, partial, width, err := pgpReadLength(p.input)
+	if err != nil {
+		return err
+	}
+	p.remaining, p.partial = n, partial
+	p.input = p.input.sub(width, p.input.len())
+	return nil
+}
+
+func (p *pgpPacketCursor) advance(n int) {
+	p.remaining -= n
+	p.input = p.input.sub(n, p.input.len())
+}
+
+func (p *pgpPacketCursor) available(ctx context.Context) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if p.remaining == 0 && p.partial {
+		if err := p.readLength(); err != nil {
+			return 0, err
+		}
+	}
+	return min(p.remaining, p.input.len()), nil
+}
+
+func (p *pgpPacketCursor) readFull(ctx context.Context, dst []byte) error {
+	for len(dst) > 0 {
+		n, err := p.available(ctx)
 		if err != nil {
-			return p, pgpInput{}, err
+			return err
 		}
-		pos += width
-		if n > s.len()-pos {
+		if n == 0 {
+			return pgpCorrupt()
+		}
+		n = min(n, len(dst), 4096)
+		p.input.sub(0, n).copyTo(dst[:n])
+		p.advance(n)
+		dst = dst[n:]
+	}
+	return ctx.Err()
+}
+
+// Draining a skipped packet accepts physical EOF within a declared body, but
+// exhausting a partial chunk requires its following length, even at EOF.
+func (p *pgpPacketCursor) skip(ctx context.Context) error {
+	for {
+		n, err := p.available(ctx)
+		if err != nil || n == 0 {
+			return err
+		}
+		p.advance(n)
+	}
+}
+
+func (p *pgpPacketCursor) expectEnd(ctx context.Context) error {
+	n, err := p.available(ctx)
+	if err != nil {
+		return err
+	}
+	if n != 0 {
+		return pgpCorrupt()
+	}
+	return nil
+}
+
+func pgpReadPacket(ctx context.Context, s pgpInput, framing pgpFraming) (pgpPacket, pgpInput, error) {
+	body, err := pgpOpenPacket(ctx, s, framing)
+	if err != nil {
+		return pgpPacket{tag: body.tag, partial: body.partial}, pgpInput{}, err
+	}
+	return pgpReadPacketBody(ctx, s, framing, body)
+}
+
+func pgpReadPacketBody(ctx context.Context, s pgpInput, framing pgpFraming, body pgpPacketCursor) (pgpPacket, pgpInput, error) {
+	p := pgpPacket{tag: body.tag, partial: body.partial}
+	for {
+		n := body.remaining
+		if n > body.input.len() {
 			if !pgpAllowsBodyEOF(framing, p.tag) {
 				return p, pgpInput{}, pgpCorrupt()
 			}
-			n, p.bodyEOF = s.len()-pos, true
+			n, p.bodyEOF = body.input.len(), true
 		}
 		// The sum cannot exceed the supplied input, so cannot overflow int.
 		p.size += n
-		if partial {
-			p.partial = true
-		}
 		if !p.partial {
-			p.body = s.sub(pos, pos+n)
+			p.body = body.input.sub(0, n)
 		}
-		pos += n
-		if !partial || p.bodyEOF {
+		body.advance(n)
+		if !body.partial || p.bodyEOF {
 			if p.partial {
-				p.wire = s.sub(1, pos)
+				p.wire = s.sub(1, s.len()-body.input.len())
 			}
-			return p, s.sub(pos, s.len()), nil
+			return p, body.input, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return p, pgpInput{}, err
+		}
+		if err := body.readLength(); err != nil {
+			return p, pgpInput{}, err
 		}
 	}
 }
 
 func pgpAllowsBodyEOF(framing pgpFraming, tag pgpTag) bool {
 	return framing == pgpNoMDCOuter && tag == pgpEncrypted ||
-		framing == pgpNoMDCInner && tag == pgpLiteral
+		framing == pgpNoMDCInner && tag == pgpLiteral ||
+		framing == pgpRSAOuterData && (tag == pgpEncrypted || tag == pgpSEIPD)
 }
 
 func (p pgpPacket) copyTo(ctx context.Context, dst []byte) error {

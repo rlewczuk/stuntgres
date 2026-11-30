@@ -1,7 +1,7 @@
 # internal/sqltype/pgcrypto
 
 The pgcrypto extension family: `digest`/`hmac`, password hashing (`crypt`,
-`gen_salt`), raw ciphers, armor and PGP symmetric encryption, with the
+`gen_salt`), raw ciphers, armor and OpenPGP encryption, with the
 evaluation plans that bind them to SQL signatures (`BindPgcrypto`, `PgcryptoPlan`).
 
 ## Layering

@@ -12,8 +12,8 @@ import (
 	"stuntgres/reference/fixture"
 )
 
-// This new selected 26-member proof is deliberately independent of incumbent
-// 22-member expectations, which migrate only after the tests-first checkpoint.
+// Check the complete installed manifest, including declarations unrelated to
+// the symmetric expressions exercised by these controls.
 func symInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorder, pg bool, schema string) map[string]int64 {
 	t.Helper()
 	fixture.RunStep(t, p.Ctx, c, r, fixture.Exec("SET search_path TO public", 0))
@@ -35,12 +35,17 @@ func symInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorde
 		{"pgp_sym_decrypt(bytea,text)", "pgp_sym_decrypt_text", "i", 25, true, false}, {"pgp_sym_decrypt(bytea,text,text)", "pgp_sym_decrypt_text", "i", 25, true, false},
 		{"pgp_sym_encrypt_bytea(bytea,text)", "pgp_sym_encrypt_bytea", "v", 17, true, false}, {"pgp_sym_encrypt_bytea(bytea,text,text)", "pgp_sym_encrypt_bytea", "v", 17, true, false},
 		{"pgp_sym_decrypt_bytea(bytea,text)", "pgp_sym_decrypt_bytea", "i", 17, true, false}, {"pgp_sym_decrypt_bytea(bytea,text,text)", "pgp_sym_decrypt_bytea", "i", 17, true, false},
+		{"pgp_pub_encrypt(text,bytea)", "pgp_pub_encrypt_text", "v", 17, true, false}, {"pgp_pub_encrypt(text,bytea,text)", "pgp_pub_encrypt_text", "v", 17, true, false},
+		{"pgp_pub_encrypt_bytea(bytea,bytea)", "pgp_pub_encrypt_bytea", "v", 17, true, false}, {"pgp_pub_encrypt_bytea(bytea,bytea,text)", "pgp_pub_encrypt_bytea", "v", 17, true, false},
+		{"pgp_pub_decrypt(bytea,bytea)", "pgp_pub_decrypt_text", "i", 25, true, false}, {"pgp_pub_decrypt(bytea,bytea,text)", "pgp_pub_decrypt_text", "i", 25, true, false}, {"pgp_pub_decrypt(bytea,bytea,text,text)", "pgp_pub_decrypt_text", "i", 25, true, false},
+		{"pgp_pub_decrypt_bytea(bytea,bytea)", "pgp_pub_decrypt_bytea", "i", 17, true, false}, {"pgp_pub_decrypt_bytea(bytea,bytea,text)", "pgp_pub_decrypt_bytea", "i", 17, true, false}, {"pgp_pub_decrypt_bytea(bytea,bytea,text,text)", "pgp_pub_decrypt_bytea", "i", 17, true, false},
+		{"pgp_key_id(bytea)", "pgp_key_id_w", "i", 25, true, false},
 	}
-	want := make(map[string]declaration, 26)
+	want := make(map[string]declaration, len(declarations))
 	for _, d := range declarations {
 		want[schema+"."+d.signature] = d
 	}
-	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid,p.oid::regprocedure::text,prorettype,provolatile,proisstrict,proparallel,prosrc,probin,proretset,r.rolname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname=$1 AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea')", schema)
+	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid,p.oid::regprocedure::text,prorettype,provolatile,proisstrict,proparallel,prosrc,probin,proretset,r.rolname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname=$1 AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea','pgp_pub_encrypt','pgp_pub_encrypt_bytea','pgp_pub_decrypt','pgp_pub_decrypt_bytea','pgp_key_id')", schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +64,7 @@ func symInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorde
 		}
 		d, ok := want[signature]
 		if !ok || ids[signature] != 0 || id <= 0 || used[id] || result != d.result || vol != d.vol || strict != d.strict || set != d.set || parallel != "s" || source != d.source || library != "$libdir/pgcrypto" || owner != "pgcrypto_owner" {
-			t.Fatal("selected 26-member declaration", signature, id, result, vol, source, owner)
+			t.Fatal("selected pgcrypto declaration", signature, id, result, vol, source, owner)
 		}
 		ids[signature] = id
 		used[id] = true
@@ -68,8 +73,8 @@ func symInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorde
 		t.Fatal(err)
 	}
 	rows.Close()
-	if len(ids) != 26 {
-		t.Fatal("complete selected 26-member bag", len(ids))
+	if len(ids) != len(want) {
+		t.Fatal("incomplete selected pgcrypto declaration bag", len(ids), len(want))
 	}
 	for signature, id := range ids {
 		var n int
@@ -82,7 +87,7 @@ func symInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorde
 	fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT proallargtypes::text,proargmodes::text,proargnames::text,prorows::bigint FROM pg_proc WHERE oid=$1", []string{"proallargtypes", "proargmodes", "proargnames", "prorows"}, []string{"TEXT", "TEXT", "TEXT", "INT8"}, [][]any{{"{25,25,25}", "{i,o,o}", "{\"\",key,value}", int64(1000)}}, ids[schema+".pgp_armor_headers(text)"]))
 	fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND proname IN ('armor','dearmor') AND proallargtypes IS NULL AND proargmodes IS NULL AND proargnames IS NULL", []string{"count"}, []string{"INT8"}, [][]any{{int64(3)}}, schema))
 	if !pg {
-		fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT count(*) FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.classid=1255 AND d.refclassid=3079 AND d.deptype='e' AND e.extname='pgcrypto'", []string{"count"}, []string{"INT8"}, [][]any{{int64(26)}}))
+		fixture.RunStep(t, p.Ctx, c, r, fixture.Select("SELECT count(*) FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.classid=1255 AND d.refclassid=3079 AND d.deptype='e' AND e.extname='pgcrypto'", []string{"count"}, []string{"INT8"}, [][]any{{int64(len(want))}}))
 	}
 	return ids
 }

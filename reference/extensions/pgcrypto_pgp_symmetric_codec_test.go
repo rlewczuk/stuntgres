@@ -10,6 +10,7 @@ import (
 	"crypto/md5"
 	"crypto/sha1"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 
 	"golang.org/x/crypto/blowfish"
 	"golang.org/x/crypto/cast5"
+	"golang.org/x/crypto/ripemd160"
 )
 
 // Independent test oracle: RFC 4880 §§3.7,5.3,5.7,5.9,5.13 and 13.9.
@@ -61,8 +63,14 @@ func symKey(password string, salt []byte, mode, digest byte, count, size int) []
 		newHash = md5.New
 	case 2:
 		newHash = sha1.New
+	case 3:
+		newHash = ripemd160.New
 	case 8:
 		newHash = sha256.New
+	case 9:
+		newHash = sha512.New384
+	case 10:
+		newHash = sha512.New
 	default:
 		panic("fixture digest ID")
 	}
@@ -79,9 +87,6 @@ func symKey(password string, salt []byte, mode, digest byte, count, size int) []
 	// Feed repeated units in chunks without allocating count-sized scratch.
 	chunk := make([]byte, max(4096, len(unit)))
 	defer clear(chunk)
-	for i := range chunk {
-		chunk[i] = unit[i%len(unit)]
-	}
 	key := make([]byte, 0, size)
 	for stream := 0; len(key) < size; stream++ {
 		h := newHash()

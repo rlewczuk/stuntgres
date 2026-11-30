@@ -33,8 +33,13 @@ func pgcryptoRandomInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, pg bool
 		"pgcrypto_part.pgp_sym_decrypt(bytea,text)": {25, "i", true}, "pgcrypto_part.pgp_sym_decrypt(bytea,text,text)": {25, "i", true},
 		"pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text)": {17, "v", true}, "pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text,text)": {17, "v", true},
 		"pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text)": {17, "i", true}, "pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text,text)": {17, "i", true},
+		"pgcrypto_part.pgp_pub_encrypt(text,bytea)": {17, "v", true}, "pgcrypto_part.pgp_pub_encrypt(text,bytea,text)": {17, "v", true},
+		"pgcrypto_part.pgp_pub_encrypt_bytea(bytea,bytea)": {17, "v", true}, "pgcrypto_part.pgp_pub_encrypt_bytea(bytea,bytea,text)": {17, "v", true},
+		"pgcrypto_part.pgp_pub_decrypt(bytea,bytea)": {25, "i", true}, "pgcrypto_part.pgp_pub_decrypt(bytea,bytea,text)": {25, "i", true}, "pgcrypto_part.pgp_pub_decrypt(bytea,bytea,text,text)": {25, "i", true},
+		"pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea)": {17, "i", true}, "pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea,text)": {17, "i", true}, "pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea,text,text)": {17, "i", true},
+		"pgcrypto_part.pgp_key_id(bytea)": {25, "i", true},
 	}
-	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid,p.oid::regprocedure::text,prorettype,provolatile,proisstrict,proparallel,r.rolname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='pgcrypto_part' AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea')")
+	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid,p.oid::regprocedure::text,prorettype,provolatile,proisstrict,proparallel,r.rolname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='pgcrypto_part' AND proname IN ('digest','hmac','crypt','gen_salt','encrypt','decrypt','encrypt_iv','decrypt_iv','gen_random_bytes','gen_random_uuid','fips_mode','armor','dearmor','pgp_armor_headers','pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea','pgp_pub_encrypt','pgp_pub_encrypt_bytea','pgp_pub_decrypt','pgp_pub_decrypt_bytea','pgp_key_id')")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,8 +63,8 @@ func pgcryptoRandomInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, pg bool
 		t.Fatal(err)
 	}
 	rows.Close()
-	if len(ids) != 26 {
-		t.Fatal("twenty-six selected members", ids)
+	if len(ids) != 37 {
+		t.Fatal("thirty-seven selected members", ids)
 	}
 	var ext int64
 	var version, namespace string

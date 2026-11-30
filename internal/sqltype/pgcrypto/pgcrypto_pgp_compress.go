@@ -13,11 +13,21 @@ type pgpScratch struct{ data []byte }
 
 func (s *pgpScratch) clear() { clear(s.data[:cap(s.data)]); s.data = nil }
 func (s *pgpScratch) append(data []byte) error {
-	maxInt := int(^uint(0) >> 1)
-	if len(data) > maxInt-len(s.data) {
-		return pgcryptoError("54000", "OpenPGP packet is too large")
+	dst, err := s.extend(len(data))
+	if err != nil {
+		return err
 	}
-	end := len(s.data) + len(data)
+	copy(dst, data)
+	return nil
+}
+
+func (s *pgpScratch) extend(size int) ([]byte, error) {
+	maxInt := int(^uint(0) >> 1)
+	start := len(s.data)
+	if size > maxInt-start {
+		return nil, pgcryptoError("54000", "OpenPGP packet is too large")
+	}
+	end := start + size
 	if end > cap(s.data) {
 		size := end
 		if cap(s.data) <= maxInt/2 {
@@ -30,8 +40,7 @@ func (s *pgpScratch) append(data []byte) error {
 	} else {
 		s.data = s.data[:end]
 	}
-	copy(s.data[end-len(data):], data)
-	return nil
+	return s.data[start:end], nil
 }
 
 type pgpScratchWriter struct {

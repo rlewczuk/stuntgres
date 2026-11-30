@@ -36,6 +36,7 @@ import "math/bits"
 type pgpCAST5 struct {
 	masking [16]uint32
 	rotate  [16]uint8
+	short   bool
 }
 
 func (c *pgpCAST5) BlockSize() int {
@@ -61,10 +62,12 @@ func (c *pgpCAST5) Encrypt(dst, src []byte) {
 	l, r = r, l^pgpCASTF2(r, c.masking[10], c.rotate[10])
 	l, r = r, l^pgpCASTF3(r, c.masking[11], c.rotate[11])
 
-	l, r = r, l^pgpCASTF1(r, c.masking[12], c.rotate[12])
-	l, r = r, l^pgpCASTF2(r, c.masking[13], c.rotate[13])
-	l, r = r, l^pgpCASTF3(r, c.masking[14], c.rotate[14])
-	l, r = r, l^pgpCASTF1(r, c.masking[15], c.rotate[15])
+	if !c.short {
+		l, r = r, l^pgpCASTF1(r, c.masking[12], c.rotate[12])
+		l, r = r, l^pgpCASTF2(r, c.masking[13], c.rotate[13])
+		l, r = r, l^pgpCASTF3(r, c.masking[14], c.rotate[14])
+		l, r = r, l^pgpCASTF1(r, c.masking[15], c.rotate[15])
+	}
 
 	dst[0] = uint8(r >> 24)
 	dst[1] = uint8(r >> 16)
@@ -80,10 +83,12 @@ func (c *pgpCAST5) Decrypt(dst, src []byte) {
 	l := uint32(src[0])<<24 | uint32(src[1])<<16 | uint32(src[2])<<8 | uint32(src[3])
 	r := uint32(src[4])<<24 | uint32(src[5])<<16 | uint32(src[6])<<8 | uint32(src[7])
 
-	l, r = r, l^pgpCASTF1(r, c.masking[15], c.rotate[15])
-	l, r = r, l^pgpCASTF3(r, c.masking[14], c.rotate[14])
-	l, r = r, l^pgpCASTF2(r, c.masking[13], c.rotate[13])
-	l, r = r, l^pgpCASTF1(r, c.masking[12], c.rotate[12])
+	if !c.short {
+		l, r = r, l^pgpCASTF1(r, c.masking[15], c.rotate[15])
+		l, r = r, l^pgpCASTF3(r, c.masking[14], c.rotate[14])
+		l, r = r, l^pgpCASTF2(r, c.masking[13], c.rotate[13])
+		l, r = r, l^pgpCASTF1(r, c.masking[12], c.rotate[12])
+	}
 
 	l, r = r, l^pgpCASTF3(r, c.masking[11], c.rotate[11])
 	l, r = r, l^pgpCASTF2(r, c.masking[10], c.rotate[10])
@@ -195,6 +200,17 @@ var pgpCASTSchedule = [...]struct {
 }
 
 func (c *pgpCAST5) keySchedule(in []byte) {
+	// CAST_set_key uses the first 16 octets, zero-fills shorter keys and
+	// selects 12 rounds from the original length, not the padded length.
+	c.short = len(in) <= 10
+	if len(in) < 16 {
+		var padded [16]byte
+		copy(padded[:], in)
+		defer clear(padded[:])
+		in = padded[:]
+	}
+	_ = in[15]
+
 	var t [8]uint32
 	var k [32]uint32
 	defer clear(t[:])

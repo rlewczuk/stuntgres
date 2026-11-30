@@ -24,9 +24,22 @@ func pgpUnitHex(t *testing.T, s string) []byte {
 }
 func TestPgcryptoPGPCAST5(t *testing.T) {
 	// RFC2144 Appendix B.1, independent encryption and decryption anchors.
-	key := pgpUnitHex(t, "0123456712345678234567893456789a")
+	for _, v := range []struct {
+		name, key, encrypted string
+	}{
+		{"128_bit", "0123456712345678234567893456789a", "238b4fe5847e44b2"},
+		{"80_bit", "01234567123456782345", "eb6a711a2c02271b"},
+		{"40_bit", "0123456712", "7ac816d16e9b302e"},
+	} {
+		t.Run(v.name, func(t *testing.T) {
+			pgpUnitCAST5(t, pgpUnitHex(t, v.key), pgpUnitHex(t, v.encrypted))
+		})
+	}
+}
+
+func pgpUnitCAST5(t *testing.T, key, encrypted []byte) {
+	t.Helper()
 	plain := pgpUnitHex(t, "0123456789abcdef")
-	encrypted := pgpUnitHex(t, "238b4fe5847e44b2")
 	block, err := pgpNewBlock(3, key)
 	if err != nil {
 		t.Fatal(err)

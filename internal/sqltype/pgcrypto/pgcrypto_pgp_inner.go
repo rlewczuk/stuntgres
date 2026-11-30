@@ -11,12 +11,18 @@ import (
 type pgpLiteralCollector struct {
 	output                                                       pgpScratch
 	binary, convert, nonText, gotLiteral, unsupportedCompression bool
+	explicitOuterPacketLengths                                   bool
 }
 
 func (c *pgpLiteralCollector) read(ctx context.Context, input []byte, compressed, noMDC bool) error {
 	remaining := input
 	gotData := false
 	for len(remaining) > 0 {
+		if !compressed && c.explicitOuterPacketLengths && remaining[0]&0xc3 == 0x83 {
+			// An old-format context length uses PostgreSQL's fixed-size MDC
+			// buffer, so it cannot precede a five-octet MDC length.
+			return pgpCorrupt()
+		}
 		framing := pgpDecryptedInner
 		if noMDC {
 			framing = pgpNoMDCInner
@@ -109,28 +115,24 @@ func (c *pgpLiteralCollector) readCompressed(ctx context.Context, packet pgpPack
 	}
 	return c.read(ctx, expanded.data, true, false)
 }
-func pgpReadInner(ctx context.Context, data []byte, binary, convert, noMDC bool) (string, error) {
-	collector := pgpLiteralCollector{binary: binary, convert: convert}
-	defer collector.output.clear()
-	if err := collector.read(ctx, data, false, noMDC); err != nil {
-		return "", err
-	}
-	if collector.unsupportedCompression {
+
+func (c *pgpLiteralCollector) value(ctx context.Context) (string, error) {
+	if c.unsupportedCompression {
 		return "", pgpError("Unsupported compression algorithm")
 	}
-	if !collector.gotLiteral {
+	if !c.gotLiteral {
 		return "", pgpCorrupt()
 	}
-	if !binary && collector.nonText {
+	if !c.binary && c.nonText {
 		return "", pgpError("Not text data")
 	}
-	if !binary {
-		if err := sqltype.ValidateTextBytes(ctx, collector.output.data); err != nil {
+	if !c.binary {
+		if err := sqltype.ValidateTextBytes(ctx, c.output.data); err != nil {
 			return "", err
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	return string(collector.output.data), nil
+	return string(c.output.data), nil
 }

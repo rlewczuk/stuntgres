@@ -160,6 +160,7 @@ func TestLookupClaimsRegisteredNames(t *testing.T) {
 	// shared gates and matched every folded spelling; the installed lookup
 	// owns exact resolution.
 	for _, name := range []string{"digest", "HMAC", "crypt", "Gen_Salt", "encrypt", "decrypt", "encrypt_iv", "DECRYPT_IV", "gen_random_bytes", "gen_random_uuid", "fips_mode", "armor", "DEARMOR", "pgp_armor_headers", "pgp_sym_encrypt", "PGP_SYM_DECRYPT", "pgp_sym_encrypt_bytea", "PGP_SYM_DECRYPT_BYTEA",
+		"pgp_pub_encrypt", "PGP_PUB_ENCRYPT_BYTEA", "Pgp_Pub_Decrypt", "pgp_pub_decrypt_bytea", "PGP_KEY_ID",
 		"levenshtein", "Levenshtein_Less_Equal", "metaphone", "DMETAPHONE", "dmetaphone_alt", "soundex", "\u017foundex", "Difference",
 		"unaccent", "UNACCENT", "daitch_mokotoff", "daitch_mo\u212aotoff"} {
 		definition, ok := Lookup(name)
@@ -252,7 +253,7 @@ func TestInstalledRegistryBindingFamilies(t *testing.T) {
 		{UUIDOsspExtension, "uuid_generate_v4 uuid_nil uuid_ns_dns uuid_ns_url uuid_ns_oid uuid_ns_x500 uuid_generate_v1 uuid_generate_v1mc uuid_generate_v3 uuid_generate_v5"},
 		{SSLInfoExtension, "ssl_is_used ssl_version ssl_cipher ssl_client_cert_present ssl_client_serial ssl_client_dn ssl_issuer_dn ssl_client_dn_field ssl_issuer_field ssl_extension_info"},
 		{XML2Extension, "xml_valid xpath_string xpath_number xpath_bool xpath_table xpath_nodeset xpath_list"},
-		{PgcryptoExtension, "digest hmac crypt gen_salt encrypt decrypt encrypt_iv decrypt_iv gen_random_bytes gen_random_uuid fips_mode armor dearmor pgp_armor_headers pgp_sym_encrypt pgp_sym_decrypt pgp_sym_encrypt_bytea pgp_sym_decrypt_bytea"},
+		{PgcryptoExtension, "digest hmac crypt gen_salt encrypt decrypt encrypt_iv decrypt_iv gen_random_bytes gen_random_uuid fips_mode armor dearmor pgp_armor_headers pgp_sym_encrypt pgp_sym_decrypt pgp_sym_encrypt_bytea pgp_sym_decrypt_bytea pgp_pub_encrypt pgp_pub_encrypt_bytea pgp_pub_decrypt pgp_pub_decrypt_bytea pgp_key_id"},
 		{FuzzystrmatchExtension, "levenshtein levenshtein_less_equal metaphone dmetaphone dmetaphone_alt soundex difference daitch_mokotoff"},
 		{UnaccentExtension, "unaccent"},
 		{IntaggExtension, "int_array_aggregate int_array_enum"},
@@ -284,7 +285,11 @@ func TestInstalledRegistryBindingFamilies(t *testing.T) {
 			t.Fatalf("ordinary family %q gained installed gateway dispatch", name)
 		}
 	}
-	for _, name := range []string{"hstore", "populate_record", "hstore_from_record", "hstore_populate_record", "pg_stat_statements_1_12", "pg_armor", "pg_dearmor", "pgp_sym_encrypt_text", "pgp_sym_decrypt_text"} {
+	for _, name := range []string{
+		"hstore", "populate_record", "hstore_from_record", "hstore_populate_record", "pg_stat_statements_1_12",
+		"pg_armor", "pg_dearmor", "pgp_sym_encrypt_text", "pgp_sym_decrypt_text",
+		"pgp_pub_encrypt_text", "pgp_pub_decrypt_text", "pgp_key_id_w",
+	} {
 		if _, ok := Lookup(name); ok {
 			t.Fatalf("internal or specialized symbol %q exposed as a registry SQL alias", name)
 		}

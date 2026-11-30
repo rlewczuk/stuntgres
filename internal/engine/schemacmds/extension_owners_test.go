@@ -114,6 +114,17 @@ func TestPgcryptoOwnerMetadata(t *testing.T) {
 		{Kind: "procedure", Name: "pgp_sym_encrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.text, pg_catalog.text", Owner: "postgres"},
 		{Kind: "procedure", Name: "pgp_sym_decrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.text", Owner: "postgres"},
 		{Kind: "procedure", Name: "pgp_sym_decrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.text, pg_catalog.text", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_encrypt", Signature: "pg_catalog.text, pg_catalog.bytea", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_encrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.bytea", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_encrypt", Signature: "pg_catalog.text, pg_catalog.bytea, pg_catalog.text", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_encrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.bytea, pg_catalog.text", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_decrypt", Signature: "pg_catalog.bytea, pg_catalog.bytea", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_decrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.bytea", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_decrypt", Signature: "pg_catalog.bytea, pg_catalog.bytea, pg_catalog.text", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_decrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.bytea, pg_catalog.text", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_decrypt", Signature: "pg_catalog.bytea, pg_catalog.bytea, pg_catalog.text, pg_catalog.text", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_pub_decrypt_bytea", Signature: "pg_catalog.bytea, pg_catalog.bytea, pg_catalog.text, pg_catalog.text", Owner: "postgres"},
+		{Kind: "procedure", Name: "pgp_key_id", Signature: "pg_catalog.bytea", Owner: "postgres"},
 	}}
 	for slot := range expected.Members {
 		expected.Members[slot].Declaration = new(slot)

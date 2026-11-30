@@ -14,12 +14,12 @@ import (
 
 func pgpInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorder, pg bool) map[string]int64 {
 	t.Helper()
-	// The shared inventory asserts all twenty-six members; independently
-	// recheck all eight PGP source declarations against incumbent identities.
+	// The shared inventory asserts all thirty-seven members; independently
+	// recheck the nineteen PGP encryption and key ID declarations.
 	installed := pgcryptoRandomInventory(t, p, c, pg, "pgcrypto_owner")
-	ids := make(map[string]int64, 26)
+	ids := make(map[string]int64, 37)
 	for signature, id := range installed {
-		if !strings.HasPrefix(signature, "pgcrypto_part.pgp_sym_") {
+		if !strings.HasPrefix(signature, "pgcrypto_part.pgp_sym_") && !strings.HasPrefix(signature, "pgcrypto_part.pgp_pub_") && signature != "pgcrypto_part.pgp_key_id(bytea)" {
 			ids[signature] = id
 		}
 	}
@@ -29,16 +29,27 @@ func pgpInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorde
 		vol, source string
 	}
 	want := map[string]declaration{
-		"pgcrypto_part.pgp_sym_encrypt(text,text)":             {17, "v", "pgp_sym_encrypt_text"},
-		"pgcrypto_part.pgp_sym_encrypt(text,text,text)":        {17, "v", "pgp_sym_encrypt_text"},
-		"pgcrypto_part.pgp_sym_decrypt(bytea,text)":            {25, "i", "pgp_sym_decrypt_text"},
-		"pgcrypto_part.pgp_sym_decrypt(bytea,text,text)":       {25, "i", "pgp_sym_decrypt_text"},
-		"pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text)":      {17, "v", "pgp_sym_encrypt_bytea"},
-		"pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text,text)": {17, "v", "pgp_sym_encrypt_bytea"},
-		"pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text)":      {17, "i", "pgp_sym_decrypt_bytea"},
-		"pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text,text)": {17, "i", "pgp_sym_decrypt_bytea"},
+		"pgcrypto_part.pgp_sym_encrypt(text,text)":                   {17, "v", "pgp_sym_encrypt_text"},
+		"pgcrypto_part.pgp_sym_encrypt(text,text,text)":              {17, "v", "pgp_sym_encrypt_text"},
+		"pgcrypto_part.pgp_sym_decrypt(bytea,text)":                  {25, "i", "pgp_sym_decrypt_text"},
+		"pgcrypto_part.pgp_sym_decrypt(bytea,text,text)":             {25, "i", "pgp_sym_decrypt_text"},
+		"pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text)":            {17, "v", "pgp_sym_encrypt_bytea"},
+		"pgcrypto_part.pgp_sym_encrypt_bytea(bytea,text,text)":       {17, "v", "pgp_sym_encrypt_bytea"},
+		"pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text)":            {17, "i", "pgp_sym_decrypt_bytea"},
+		"pgcrypto_part.pgp_sym_decrypt_bytea(bytea,text,text)":       {17, "i", "pgp_sym_decrypt_bytea"},
+		"pgcrypto_part.pgp_pub_encrypt(text,bytea)":                  {17, "v", "pgp_pub_encrypt_text"},
+		"pgcrypto_part.pgp_pub_encrypt(text,bytea,text)":             {17, "v", "pgp_pub_encrypt_text"},
+		"pgcrypto_part.pgp_pub_encrypt_bytea(bytea,bytea)":           {17, "v", "pgp_pub_encrypt_bytea"},
+		"pgcrypto_part.pgp_pub_encrypt_bytea(bytea,bytea,text)":      {17, "v", "pgp_pub_encrypt_bytea"},
+		"pgcrypto_part.pgp_pub_decrypt(bytea,bytea)":                 {25, "i", "pgp_pub_decrypt_text"},
+		"pgcrypto_part.pgp_pub_decrypt(bytea,bytea,text)":            {25, "i", "pgp_pub_decrypt_text"},
+		"pgcrypto_part.pgp_pub_decrypt(bytea,bytea,text,text)":       {25, "i", "pgp_pub_decrypt_text"},
+		"pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea)":           {17, "i", "pgp_pub_decrypt_bytea"},
+		"pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea,text)":      {17, "i", "pgp_pub_decrypt_bytea"},
+		"pgcrypto_part.pgp_pub_decrypt_bytea(bytea,bytea,text,text)": {17, "i", "pgp_pub_decrypt_bytea"},
+		"pgcrypto_part.pgp_key_id(bytea)":                            {25, "i", "pgp_key_id_w"},
 	}
-	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid,p.oid::regprocedure::text,prorettype,provolatile,proisstrict,proparallel,prosrc,probin,proretset,r.rolname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='pgcrypto_part' AND proname IN ('pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea')")
+	rows, err := c.QueryContext(p.Ctx, "SELECT p.oid,p.oid::regprocedure::text,prorettype,provolatile,proisstrict,proparallel,prosrc,probin,proretset,r.rolname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='pgcrypto_part' AND proname IN ('pgp_sym_encrypt','pgp_sym_decrypt','pgp_sym_encrypt_bytea','pgp_sym_decrypt_bytea','pgp_pub_encrypt','pgp_pub_encrypt_bytea','pgp_pub_decrypt','pgp_pub_decrypt_bytea','pgp_key_id')")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +61,7 @@ func pgpInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorde
 			t.Fatal(err)
 		}
 		d, ok := want[signature]
-		if !ok || id <= 0 || ids[signature] != 0 || result != d.result || vol != d.vol || !strict || parallel != "s" || source != d.source || library != "$libdir/pgcrypto" || set || owner != "pgcrypto_owner" {
+		if !ok || id <= 0 || installed[signature] != id || ids[signature] != 0 || result != d.result || vol != d.vol || !strict || parallel != "s" || source != d.source || library != "$libdir/pgcrypto" || set || owner != "pgcrypto_owner" {
 			t.Fatal("PGP declaration", signature, id)
 		}
 		for _, prior := range ids {
@@ -64,8 +75,8 @@ func pgpInventory(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorde
 		t.Fatal(err)
 	}
 	rows.Close()
-	if len(ids) != 26 {
-		t.Fatal("expected eighteen incumbents plus eight text/BYTEA PGP members", len(ids))
+	if len(ids) != 37 {
+		t.Fatal("expected eighteen incumbents and nineteen PGP encryption/key ID members", len(ids))
 	}
 	for signature, id := range ids {
 		var count int

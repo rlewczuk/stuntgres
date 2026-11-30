@@ -173,6 +173,7 @@ type pgcryptoHeldCall struct {
 	pgpEncrypt bool
 	pgpBinary  bool
 	pgpProfile symProfile
+	rsaFixture *rsaFixture
 }
 
 func pgcryptoHoldMembers(t *testing.T, p *fixture.Pair, c *sql.Conn) []pgcryptoHeldCall {
@@ -196,6 +197,8 @@ func pgcryptoHoldMembers(t *testing.T, p *fixture.Pair, c *sql.Conn) []pgcryptoH
 		symByteStep("SELECT pgcrypto_part.pgp_sym_decrypt_bytea($1::bytea,$2::text)", []byte("Secret message"), symBase64(t, symZIP64), "key"),
 		symByteStep("SELECT pgcrypto_part.pgp_sym_decrypt_bytea($1::bytea,$2::text,$3::text)", []byte{0, 128, 255}, symBuild("foobar", pgpRFCLiteral(string([]byte{0, 128, 255}), "", 'b'), symProfile{cipher: 9, wrap: 9, digest: 8, mode: 3, noMDC: true}, ""), "foobar", ""),
 	}
+	rsaKeys := rsaFixtures(t)
+	calls = append(calls, rsaReplaySteps(rsaKeys)...)
 	var held []pgcryptoHeldCall
 	for _, step := range calls {
 		statement, err := c.PrepareContext(p.Ctx, step.Query)
@@ -242,6 +245,14 @@ func pgcryptoHoldMembers(t *testing.T, p *fixture.Pair, c *sql.Conn) []pgcryptoH
 		t.Cleanup(func() { stmt.Close() })
 		held = append(held, pgcryptoHeldCall{statement: stmt, step: fixture.Step{Query: q, Args: args}, pgpEncrypt: true, pgpBinary: true, pgpProfile: profile})
 	}
+	for _, step := range rsaEncryptReplaySteps(rsaKeys) {
+		stmt, err := c.PrepareContext(p.Ctx, step.Query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { stmt.Close() })
+		held = append(held, pgcryptoHeldCall{statement: stmt, step: step, rsaFixture: &rsaKeys})
+	}
 	return held
 }
 
@@ -249,6 +260,14 @@ func pgcryptoHoldMembers(t *testing.T, p *fixture.Pair, c *sql.Conn) []pgcryptoH
 // directly, rather than adding a cast outside the existing closed-source seam.
 func pgcryptoRunHeldCall(t *testing.T, p *fixture.Pair, c *sql.Conn, r *fixture.Recorder, call pgcryptoHeldCall) {
 	t.Helper()
+	if call.rsaFixture != nil {
+		rows, err := call.statement.QueryContext(p.Ctx, call.step.Args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rsaReplayCipher(t, rows, *call.rsaFixture, call.step)
+		return
+	}
 	if call.pgpEncrypt {
 		rows, err := call.statement.QueryContext(p.Ctx, call.step.Args...)
 		if err != nil {

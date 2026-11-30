@@ -87,6 +87,24 @@ func SelectPgcryptoSignature(name string, count int, binary bool) (PgcryptoSigna
 				s.SQL = "25,25,25"
 			}
 		}
+	case "pgp_pub_encrypt":
+		s.Inputs, s.Count, s.SQL = [4]sqltype.ID{sqltype.Text, sqltype.Bytea}, 2, "25,17"
+		if count == 3 {
+			s.Inputs[2], s.Count, s.SQL = sqltype.Text, 3, "25,17,25"
+		}
+	case "pgp_pub_encrypt_bytea", "pgp_pub_decrypt", "pgp_pub_decrypt_bytea":
+		s.Inputs, s.Count, s.SQL = [4]sqltype.ID{sqltype.Bytea, sqltype.Bytea}, 2, "17,17"
+		if name == "pgp_pub_decrypt" {
+			s.Result = sqltype.Text
+		}
+		if count == 3 {
+			s.Inputs[2], s.Count, s.SQL = sqltype.Text, 3, "17,17,25"
+		}
+		if count == 4 && name != "pgp_pub_encrypt_bytea" {
+			s.Inputs[2], s.Inputs[3], s.Count, s.SQL = sqltype.Text, sqltype.Text, 4, "17,17,25,25"
+		}
+	case "pgp_key_id":
+		s.Inputs, s.Count, s.Result, s.SQL = [4]sqltype.ID{sqltype.Bytea}, 1, sqltype.Text, "17"
 	default:
 		return PgcryptoSignature{}, false
 	}
@@ -187,7 +205,18 @@ func (p PgcryptoPlan) Evaluate(ctx context.Context, notice func(sqlstate.Error),
 		}
 		return sqltype.Binary(p.result.Type, data)
 	}
-	if p.name == "pgp_sym_decrypt" || p.name == "pgp_sym_decrypt_bytea" {
+	switch p.name {
+	case "pgp_key_id":
+		input, err := values[0].Binary()
+		if err != nil {
+			return sqltype.Value{}, err
+		}
+		id, err := pgpKeyID(ctx, input)
+		if err != nil {
+			return sqltype.Value{}, err
+		}
+		return sqltype.String(p.result.Type, id), nil
+	case "pgp_sym_decrypt", "pgp_sym_decrypt_bytea", "pgp_pub_decrypt", "pgp_pub_decrypt_bytea":
 		call, _, err := p.PreparePGP(ctx, values...)
 		if err != nil {
 			return sqltype.Value{}, err
@@ -196,7 +225,7 @@ func (p PgcryptoPlan) Evaluate(ctx context.Context, notice func(sqlstate.Error),
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		if p.name == "pgp_sym_decrypt_bytea" {
+		if call.binary {
 			return sqltype.Binary(p.result.Type, text)
 		}
 		return sqltype.String(p.result.Type, text), nil
@@ -223,7 +252,7 @@ func (p PgcryptoPlan) Evaluate(ctx context.Context, notice func(sqlstate.Error),
 		return sqltype.String(p.result.Type, hash), nil
 	}
 	switch p.name {
-	case "gen_salt", "gen_random_bytes", "gen_random_uuid", "fips_mode", "pgp_sym_encrypt", "pgp_sym_encrypt_bytea":
+	case "gen_salt", "gen_random_bytes", "gen_random_uuid", "fips_mode", "pgp_sym_encrypt", "pgp_sym_encrypt_bytea", "pgp_pub_encrypt", "pgp_pub_encrypt_bytea":
 		return sqltype.Value{}, fmt.Errorf("%s requires an execution provider", p.name)
 	}
 	algorithm, err := values[count-1].Text()

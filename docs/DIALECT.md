@@ -317,14 +317,19 @@ replaces only activation. See the [Driver contract](DRIVER.md#password-strength-
 
 ## pgcrypto OpenPGP
 
-The installed symmetric text and BYTEA wrappers share typed invocation and packet
-handling. They support AES128/192/256, Blowfish, CAST5 and 3DES; MD5, SHA1 and SHA256
-simple, salted and iterated S2K; direct derived or separately wrapped session keys;
-ZIP/ZLIB compression; and text Unicode/CRLF options. Legacy ciphers exist for
-compatibility, not as a recommendation. Explicit S2K counts round upward to the
-RFC byte count. Entropy, keys and cipher state belong to one execution, never a
-retained expression. Decryption follows packet algorithms rather than otherwise
-valid encryption preferences supplied as options.
+Public-key and symmetric text/BYTEA wrappers share data packet handling,
+including AES128/192/256, Blowfish, CAST5 and 3DES, ZIP/ZLIB compression,
+and text Unicode/CRLF options. Entropy, keys and cipher state belong to
+one execution, never a retained expression. Decryption follows packet
+algorithms rather than encryption preferences supplied as options.
+
+Public-key operations consume binary OpenPGP exports and use a single usable
+V4 RSA encryption subkey. Protected secret keys use the passphrase supplied
+separately from message options. Key ID inspection reads metadata without
+unlocking a secret key or decrypting a message; it does not verify signatures.
+Symmetric encryption can derive the data key directly or use a wrapped session
+key. Explicit S2K counts round upward to the next representable RFC count.
+Legacy ciphers exist for compatibility, not as a recommendation.
 
 The checked reader bounds every declared old/new definite or partial chunk at
 16 MiB, not aggregate or decompressed plaintext. Outer old indeterminate lengths

@@ -44,6 +44,17 @@ var PgcryptoMembers = [...]PgcryptoMember{
 	{"pgp_sym_encrypt_bytea", "17,25,25", 17, expr.Volatile, true},
 	{"pgp_sym_decrypt_bytea", "17,25", 17, expr.Immutable, true},
 	{"pgp_sym_decrypt_bytea", "17,25,25", 17, expr.Immutable, true},
+	{"pgp_pub_encrypt", "25,17", 17, expr.Volatile, true},
+	{"pgp_pub_encrypt_bytea", "17,17", 17, expr.Volatile, true},
+	{"pgp_pub_encrypt", "25,17,25", 17, expr.Volatile, true},
+	{"pgp_pub_encrypt_bytea", "17,17,25", 17, expr.Volatile, true},
+	{"pgp_pub_decrypt", "17,17", 25, expr.Immutable, true},
+	{"pgp_pub_decrypt_bytea", "17,17", 17, expr.Immutable, true},
+	{"pgp_pub_decrypt", "17,17,25", 25, expr.Immutable, true},
+	{"pgp_pub_decrypt_bytea", "17,17,25", 17, expr.Immutable, true},
+	{"pgp_pub_decrypt", "17,17,25,25", 25, expr.Immutable, true},
+	{"pgp_pub_decrypt_bytea", "17,17,25,25", 17, expr.Immutable, true},
+	{"pgp_key_id", "17", 25, expr.Immutable, true},
 }
 
 // PgcryptoLookup returns the manifest member with the exact name and signature.
