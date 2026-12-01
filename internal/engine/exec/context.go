@@ -255,34 +255,41 @@ func EvaluationContext(c *Context) error {
 }
 
 // frameRow runs the node prologue and returns the evaluation frame that owns
-// (scope, frame), after checking that slot holds a value valid for usage.
-func (c *Context) frameRow(scope, frame uint32, slot int, usage sqltype.Usage) (*Context, error) {
+// (scope, frame) and its slot's value, after checking that it is valid for usage.
+func (c *Context) frameRow(scope, frame uint32, slot int, usage sqltype.Usage) (*Context, *sqltype.Value, error) {
 	if err := EvaluationContext(c); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	reader := c
 	for c != nil && (c.Scope != scope || c.Frame != frame) {
 		c = c.Outer
 	}
 	if c == nil || slot < 0 || slot >= len(c.Row) {
-		return nil, fmt.Errorf("stuntgres: invalid expression row frame")
+		return nil, nil, fmt.Errorf("stuntgres: invalid expression row frame")
 	}
-	v := c.Row[slot]
+	v := &c.Row[slot]
+	if v.IsDeferred() {
+		var err error
+		if v, err = resolveProjected(reader, c, slot); err != nil {
+			return nil, nil, err
+		}
+	}
 	if !v.ValidResult(usage) {
-		return nil, fmt.Errorf("stuntgres: invalid expression column type")
+		return nil, nil, fmt.Errorf("stuntgres: invalid expression column type")
 	}
-	return c, nil
+	return c, v, nil
 }
 
 func (c *Context) FrameValue(scope, frame uint32, slot int, usage sqltype.Usage) (sqltype.Value, error) {
-	row, err := c.frameRow(scope, frame, slot, usage)
+	_, value, err := c.frameRow(scope, frame, slot, usage)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	return row.Row[slot], nil
+	return *value, nil
 }
 
 func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
-	row, err := c.frameRow(e.Scope, e.Frame, e.Slot, e.Usage)
+	row, value, err := c.frameRow(e.Scope, e.Frame, e.Slot, e.Usage)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
@@ -290,7 +297,7 @@ func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
 		return sqltype.ResultNull(e.Usage), nil
 	}
 	if e.Virtual == nil {
-		return row.Row[e.Slot], nil
+		return *value, nil
 	}
 	if e.QueryOccurrence != 0 {
 		absent, err := row.queryOperandAbsent(e.QueryOccurrence - 1)

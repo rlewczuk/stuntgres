@@ -3,6 +3,7 @@ package exec
 import (
 	"context"
 	"fmt"
+	"slices"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/engine/plan"
@@ -168,6 +169,9 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 		}
 		frozen := lineage.Stage.Row(frozenIndex)
 		child.BindQueryIdentity(lineage.Stage, frozenIndex)
+		if project, ok := lineage.Root.(*plan.ProjectNode); ok && !source.Barrier && !project.FrozenValues {
+			return recheckLockedProjection(project, lineage.Inputs, rows, &child, scratch, offset, frozen, true)
+		}
 		return RecheckLockedQuery(lineage.Root, lineage.Inputs, rows, &child, scratch, offset, frozen)
 	}
 	occurrence := source.Occurrence
@@ -270,27 +274,13 @@ func RecheckLockedQuery(
 			return nil, ok, err
 		}
 		evaluation.Row = row
-		matches, err := UpdateMatches(evaluation, n.Predicate)
+		matches, err := NewQualification(n.Predicate).Matches(evaluation)
 		return row, matches, err
 	case *plan.ProjectNode:
 		if n.FrozenValues {
 			return frozen, true, nil
 		}
-		row, ok, err := RecheckLockedQuery(n.Child, inputs, rows, evaluation, scratch, offset, frozen)
-		if err != nil || !ok {
-			return nil, ok, err
-		}
-		frame := scratch[*offset : *offset+len(n.Schema())]
-		*offset += len(frame)
-		evaluation.Row = row
-		for i, expr := range n.Expressions {
-			value, err := expr.Eval(evaluation)
-			if err != nil {
-				return nil, false, err
-			}
-			frame[i] = value
-		}
-		return frame, true, nil
+		return recheckLockedProjection(n, inputs, rows, evaluation, scratch, offset, frozen, false)
 	case *plan.JoinNode:
 		left, ok, err := RecheckLockedQuery(n.Left, inputs, rows, evaluation, scratch, offset, frozen[:n.LeftWidth])
 		if err != nil || !ok {
@@ -323,7 +313,7 @@ func RecheckLockedQuery(
 		}
 		evaluation.Row = frame
 		if !leftAbsent && !rightAbsent {
-			matches, err := UpdateMatches(evaluation, n.Predicate)
+			matches, err := NewQualification(n.Predicate).Matches(evaluation)
 			if err != nil || !matches {
 				return nil, matches, err
 			}
@@ -730,4 +720,45 @@ func AppendPendingRowMarks(dst []queryPendingMark, marks []plan.RowMark, inputs 
 		}
 	}
 	return dst
+}
+
+// recheckLockedProjection re-projects a replacement row. Outputs of a flattened
+// subquery stay with the enclosing recheck, whose qualification may reject the
+// row before it reads them.
+func recheckLockedProjection(
+	n *plan.ProjectNode,
+	inputs *Source,
+	rows [][]sqltype.Value,
+	evaluation *Context,
+	scratch []sqltype.Value,
+	offset *int,
+	frozen []sqltype.Value,
+	flattened bool,
+) ([]sqltype.Value, bool, error) {
+	row, ok, err := RecheckLockedQuery(n.Child, inputs, rows, evaluation, scratch, offset, frozen)
+	if err != nil || !ok {
+		return nil, ok, err
+	}
+	frame := scratch[*offset : *offset+len(n.Schema())]
+	*offset += len(frame)
+	evaluation.Row = row
+	var input deferredInput
+	if flattened && evaluation.Query != nil {
+		stage := Stage{Expressions: n.Expressions, Evaluation: *evaluation}
+		if deferred := newDeferredProjection(evaluation.Query, false, n, n, &stage, nil); deferred != nil {
+			input = deferred.admit(&Source{Kind: SourceMaterialized}, slices.Clone(row)) // Recheck scratch is reused.
+		}
+	}
+	for i, expr := range n.Expressions {
+		if value, ok := input.cell(i); ok {
+			frame[i] = value
+			continue
+		}
+		value, err := expr.Eval(evaluation)
+		if err != nil {
+			return nil, false, err
+		}
+		frame[i] = value
+	}
+	return frame, true, nil
 }

@@ -167,6 +167,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 	targetActual.BeginLoop()
 	pairActual.BeginLoop()
 	predicateActual.BeginLoop()
+	qualification := exec.NewQualification(b.Update.Predicate)
 	scan.Reach(0)
 	for i := range source.Count() {
 		if err := ctx.Err(); err != nil {
@@ -211,10 +212,13 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 			pairActual.Emit()
 			pairActual.EndWork()
 			predicateActual.StartWork()
-			matches, err := exec.UpdateMatches(&eval, b.Update.Predicate)
+			matches, err := qualification.Matches(&eval)
 			predicateActual.EndWork()
 			if err != nil {
 				return Outcome{}, err
+			}
+			if b.Update.From != nil {
+				exec.KeepResolved(stage.Source.Row(stage.Index(j)), frame[len(b.Relation.Columns):])
 			}
 			if matches {
 				predicateActual.Emit()

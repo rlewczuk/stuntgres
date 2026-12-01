@@ -83,6 +83,9 @@ planning from evaluating runtime-only work.
   before scans end; pending control is never an expression error or EOF.
 - Optimized candidate/index paths still evaluate the full semantic predicate and
   preserve ordinary order/errors. Unsupported proofs fall back to ordinary work.
+- A simple FROM subquery or view publishes computed fields as deferred cells. Only
+  the frame's column read resolves one; code that reads a produced row any other
+  way settles its slots first, and no cell crosses a finalized boundary.
 - Host/preparation interfaces are stored once, not allocated per row.
 
 ## Row-policy runtime

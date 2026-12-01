@@ -157,7 +157,7 @@ func (b *Binder) bindCTEScan(table *parser.TableReference, binding cteBinding) (
 			Slot:       i,
 			Leaf:       -1,
 			Physical:   i,
-			CTEScan:    scan,
+			Scan:       scan,
 			HideStar:   (d.Search != nil || d.Cycle != nil) && binding.contained && i >= d.UserWidth,
 		}
 	}

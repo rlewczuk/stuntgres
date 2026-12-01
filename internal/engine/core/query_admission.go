@@ -443,6 +443,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 						Authority:    scope.authority,
 						Locks:        locks,
 						NestedRoot:   admitted.root,
+						Barrier:      admitted.definition.Barrier(),
 						NestedInputs: inputs,
 						Kind:         exec.SourceMaterialized,
 						FlatWidth:    len(admitted.root.Schema()),

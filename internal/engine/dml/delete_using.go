@@ -46,6 +46,7 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 	predicateActual := roles.Role(exec.DMLPredicate)
 	pairActual.BeginLoop()
 	predicateActual.BeginLoop()
+	qualification := exec.NewQualification(b.Predicate)
 	scan := exec.NewRelationScan(source)
 	if err := ctx.Err(); err != nil {
 		return Outcome{}, err
@@ -94,11 +95,12 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 			pairActual.Emit()
 			pairActual.EndWork()
 			predicateActual.StartWork()
-			matches, err := exec.UpdateMatches(evaluation, b.Predicate)
+			matches, err := qualification.Matches(evaluation)
 			predicateActual.EndWork()
 			if err != nil {
 				return Outcome{}, err
 			}
+			exec.KeepResolved(stage.Source.Row(stage.Index(j)), frame[len(b.Relation.Columns):])
 			if matches {
 				predicateActual.Emit()
 				candidates = append(candidates, deleteUsingCandidate{DeleteCandidate: candidate, SourceIndex: j, Physical: physical})

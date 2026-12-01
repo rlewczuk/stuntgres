@@ -275,6 +275,7 @@ func (h *joinHash) build(ctx context.Context, evaluation *Context, frame []sqlty
 		if err := sampleCheckpoint(ctx); err != nil {
 			return false, err
 		}
+		h.settleRight(ctx, right, j, leftWidth)
 		copy(frame[leftWidth:], right.Source.Row(right.Index(j)))
 		hash, null, err := h.key(evaluation, h.right, false)
 		if err != nil {
@@ -313,4 +314,17 @@ func (h *joinHash) candidates(ctx context.Context, evaluation *Context) (matches
 		return nil, false, nil
 	}
 	return h.buckets[hash], false, nil
+}
+
+// settleRight keeps the plain key columns of a right row, which every probe of
+// its bucket reads again. A failure recurs in key, which owns its consequence.
+func (h *joinHash) settleRight(ctx context.Context, right *Stage, occurrence, leftWidth int) {
+	for _, key := range h.right {
+		for coercion, ok := key.(plan.CoercionExpr); ok; coercion, ok = key.(plan.CoercionExpr) {
+			key = coercion.Child
+		}
+		if column, ok := key.(plan.ColumnExpr); ok {
+			_ = right.Source.settleSlot(ctx, right.Index(occurrence), column.Slot-leftWidth)
+		}
+	}
 }

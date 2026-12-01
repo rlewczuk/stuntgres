@@ -15,8 +15,9 @@ import (
 // No node or mutable slice is exposed by the datum API. Output uses the cached
 // text, while future consumers can walk the actual syntax rather than reparse.
 type jsonpathPayload struct {
-	strict bool
-	root   *jsonpathNode
+	strict   bool
+	root     *jsonpathNode
+	deferred *DeferredRow // Only in the untyped cells of deferred.go.
 }
 type jsonpathNode struct {
 	kind              string

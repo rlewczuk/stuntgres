@@ -188,6 +188,13 @@ func finalizeAdmittedQuery(ctx context.Context, root plan.Node, source *Source, 
 			if err := ctx.Err(); err != nil {
 				return nil, 0, err
 			}
+			if state.deferring() {
+				for _, slot := range slots {
+					if err := stage.Source.settleSlot(ctx, stage.Index(i), slot); err != nil {
+						return nil, 0, err
+					}
+				}
+			}
 			evaluation.BindQueryRow(stage.Source, stage.Index(i))
 			for j, expr := range project.Expressions {
 				value, err := expr.Eval(&evaluation)
@@ -231,6 +238,10 @@ func finalizeAdmittedQuery(ctx context.Context, root plan.Node, source *Source, 
 		return nil, 0, err
 	}
 	if direct && r.Count > 0 {
+		if state.deferring() {
+			// Unevaluated fields borrow producers that do not cross this boundary.
+			stageSource.dropDeferred()
+		}
 		r.Source, r.Selection, r.Slots = stageSource, selection, slots
 		keep = true
 		if stageSource != source && !querySourceRetains(stageSource, source) {

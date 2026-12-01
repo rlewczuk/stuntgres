@@ -36,6 +36,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	if err := initializeJoinEquality(ctx, n.Predicate, n.LeftWidth); err != nil {
 		return Stage{}, err
 	}
+	defer restrictInputs(state, n, n.Predicate, onReach)()
 	left, err := OpenNode(ctx, state, n.Left)
 	if err != nil {
 		return Stage{}, err
@@ -113,6 +114,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	invocation := *state
 	invocation.foreignOwner = foreignOwner
 	if n.CorrelatedRight {
+		invocation.whole = state.lateral == n && n.Predicate == nil
 		invocation.SourceMode = state.subquerySourceMode()
 		invocation.Invocation = &correlation
 		invocation.inheritAsyncAdmission(state)
@@ -161,6 +163,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			memoKeys = hash.left
 		}
 	}
+	qualification := NewQualification(predicate)
 	out.Finish = func() error {
 		clearJoinKeyMemos(memoKeys)
 		err := left.Close()
@@ -178,6 +181,10 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	var rightMatched []bool
 	preserveLeft := n.Kind == parser.JoinLeft || n.Kind == parser.JoinFull
 	preserveRight := n.Kind == parser.JoinRight || n.Kind == parser.JoinFull
+	nullableLeft, nullableRight := preserveRight, preserveLeft
+	if state.reduced[canonicalJoin(n)] {
+		nullableLeft, nullableRight = false, false
+	}
 	nullFrame := func(start, count int) {
 		for i := start; i < start+count; i++ {
 			frame[i] = sqltype.ResultNull(n.Schema()[i].Usage)
@@ -256,6 +263,11 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 					row := left.Source.Row(left.Index(i))
 					if len(row) != n.LeftWidth {
 						return false, fmt.Errorf("stuntgres: invalid left join frame")
+					}
+					if nullableLeft && state.deferring() {
+						if err := settleNullable(ctx, row, false); err != nil {
+							return false, err
+						}
 					}
 					copy(frame, row)
 					if n.CorrelatedRight {
@@ -388,7 +400,17 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			if len(row) != n.RightWidth {
 				return false, fmt.Errorf("stuntgres: invalid right join frame")
 			}
+			if hash != nil && !hash.ready && !hash.generalized && len(qualification.conjuncts) == 1 && state.deferring() {
+				hash.settleRight(ctx, &right, j, n.LeftWidth) // The only conjunct reads the key.
+			}
 			copy(frame[n.LeftWidth:], row)
+			if nullableRight && state.deferring() {
+				evaluation.setContext(ctx)
+				if err := qualification.settleNullable(&evaluation, row, n, preserveRight); err != nil {
+					return false, err
+				}
+				copy(frame[n.LeftWidth:], row)
+			}
 			if tail {
 				return emit(ctx, out, AbsentQueryIndex, right.Index(j))
 			}
@@ -396,9 +418,12 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			bindIdentity(left.Index(leftOccurrence), right.Index(j))
 			fillJoinPresence(presence, presenceMoves, left.Source.PresenceRow(left.Index(leftOccurrence)), right.Source.PresenceRow(right.Index(j)))
 			if predicate != nil {
-				matches, err := UpdateMatches(&evaluation, predicate)
+				matches, err := qualification.matches(&evaluation, state.deferring())
 				if err != nil {
 					return false, err
+				}
+				if state.deferring() {
+					KeepResolved(row, frame[n.LeftWidth:])
 				}
 				if !matches {
 					continue

@@ -405,3 +405,6 @@ func builtinRoutineDisplayValue(id ids.OID, display builtinDisplayFacts) catalog
 		OmitAllArgTypes: display.OmitAllArgTypes,
 	}
 }
+
+// Leakproof reports pg_proc.proleakproof of a released declaration.
+func Leakproof(id ids.OID) bool { return builtinRoutineProperties[id].leakproof }

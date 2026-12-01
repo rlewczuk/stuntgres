@@ -31,7 +31,7 @@ func TestReferenceBtreeGiSTScalarStoredDistance(t *testing.T) {
  FROM (SELECT pg_get_viewdef('bg_dist_view'::regclass) AS def) v`, []string{"d", "mixed"}, []string{"BOOL", "BOOL"}, [][]any{{true, true}}))
 		classRoutes(t, p, b, conn, fixture.Select("SELECT pg_get_expr(adbin,adrelid) AS expr FROM pg_attrdef WHERE adrelid='bg_dist_gen'::regclass AND adnum=3",
 			[]string{"expr"}, []string{"TEXT"}, [][]any{{"int2_dist(a, '0'::smallint)"}}))
-		run(fixture.Exec("INSERT INTO bg_dist_src VALUES (7)", 1))
+		run(fixture.Exec("INSERT INTO bg_dist_src VALUES (7),(-32768)", 2))
 		run(fixture.Exec("INSERT INTO bg_dist_gen(a) VALUES (7)", 1))
 
 		assertStored := func() {
@@ -39,13 +39,9 @@ func TestReferenceBtreeGiSTScalarStoredDistance(t *testing.T) {
 			classRoutes(t, p, b, conn, fixture.Select("SELECT d,named_d,mixed FROM bg_dist_view WHERE a > 0",
 				[]string{"d", "named_d", "mixed"}, []string{"INT2", "INT2", "INT4"}, [][]any{{int64(7), int64(7), int64(2)}}))
 			// Comparison type 7 is overlap, which B-tree does not support.
-			classRoutes(t, p, b, conn, fixture.Select("SELECT strategy FROM bg_translate", []string{"strategy"}, []string{"INT2"}, [][]any{{int64(0)}}))
-			// The overflowing row exists only for the failing leg: which view
-			// columns an outer filter skips is planner behavior, not distance.
-			run(fixture.Exec("INSERT INTO bg_dist_src VALUES (-32768)", 1))
+			classRoutes(t, p, b, conn, fixture.Select("SELECT strategy FROM bg_translate", []string{"strategy"}, []string{"INT2"}, [][]any{{int64(0)}, {int64(0)}}))
 			overflow := fixture.Diagnostic{Code: "22003", Message: "smallint out of range"}
 			classRoutes(t, p, b, conn, fixture.ImplicitError("SELECT d FROM bg_dist_view WHERE a < 0", overflow))
-			run(fixture.Exec("DELETE FROM bg_dist_src WHERE a < 0", 1))
 			classRoutes(t, p, b, conn, fixture.ImplicitError("INSERT INTO bg_dist_gen(a) VALUES ($1::smallint)", overflow, int64(-32768)))
 			classRoutes(t, p, b, conn, fixture.Select("SELECT d,named_d FROM bg_dist_gen", []string{"d", "named_d"}, []string{"INT4", "INT4"}, [][]any{{int64(7), int64(7)}}))
 		}

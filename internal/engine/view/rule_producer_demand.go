@@ -143,7 +143,11 @@ func ruleQueryProducerDemand(root plan.Node, external func(func(expr.Expr)), tar
 				// zero is not a separate lexical namespace.
 				frame = inputFrame
 			}
-			item := &producer{frame: frame, offset: offset, demand: derived.Demand, project: project, uses: []int{}}
+			item := &producer{frame: frame, offset: offset, project: project, uses: []int{}}
+			if derived.CTE != nil {
+				// Lexical reads of a subquery include branches this walk excludes.
+				item.demand = derived.Demand
+			}
 			bySource[derived] = item
 			producers = append(producers, item)
 			// openDerivedNode creates a fresh inner query state. Its project

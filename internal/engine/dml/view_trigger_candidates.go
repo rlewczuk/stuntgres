@@ -70,6 +70,7 @@ func viewTriggerCandidates(
 	targetActual.BeginLoop()
 	pairActual.BeginLoop()
 	predicateActual.BeginLoop()
+	qualification := exec.NewQualification(predicate)
 	for {
 		// Project every view output, not its unprojected source prefix. This is
 		// essential for computed, joined, aggregate and source-free OLD rows.
@@ -95,10 +96,13 @@ func viewTriggerCandidates(
 			pairActual.Emit()
 			pairActual.EndWork()
 			predicateActual.StartWork()
-			matches, failure := exec.UpdateMatches(evaluation, predicate)
+			matches, failure := qualification.Matches(evaluation)
 			predicateActual.EndWork()
 			if failure != nil {
 				return failure
+			}
+			if from != nil {
+				exec.KeepResolved(source.Source.Row(source.Index(j)), frame[width:])
 			}
 			if !matches {
 				continue

@@ -174,6 +174,9 @@ func appendFunctionStageRow(ctx context.Context, out *Stage, schema []catalog.Co
 		if err := sampleCheckpoint(ctx); err != nil {
 			return err
 		}
+		if v.IsDeferred() {
+			continue // A carried input column that this expansion may never read.
+		}
 		if err := ValidateProducedValue(v, schema[i].Usage); err != nil {
 			return err
 		}

@@ -16,9 +16,9 @@ const QueryTargetLeaf = -2
 type QueryColumn struct {
 	Descriptor     catalog.Column
 	Slot           int
-	Leaf, Physical int // -1 identifies a computed merged value.
-	CTEScan        *plan.DerivedNode
-	HideStar       bool // Generated CYCLE columns are explicit-only in their owning WITH definitions.
+	Leaf, Physical int               // -1 identifies a computed merged value.
+	Scan           *plan.DerivedNode // Records each read column of a FROM subquery or CTE scan.
+	HideStar       bool              // Generated CYCLE columns are explicit-only in their owning WITH definitions.
 }
 
 // QueryQualifier is a range-table name a query level can qualify columns

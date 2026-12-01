@@ -15,6 +15,10 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 	if !ok {
 		return Stage{}, fmt.Errorf("stuntgres: derived query lacks final projection")
 	}
+	canonical := project
+	if restricted := state.restricted[n]; restricted != nil {
+		project = restricted
+	}
 	innerState := &State{
 		Source:        state.Source,
 		SourceMode:    state.subquerySourceMode(),
@@ -36,10 +40,13 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 		innerState.Outer = state.Invocation
 	}
 	innerState.inheritAsyncAdmission(state)
+	state.enclose(innerState, state.whole)
+	innerState.sharedReads = state.sharedReads || n.CTE != nil && n.CTE.References > 1
 	inner, err := OpenQueryProjectStage(ctx, innerState, project)
 	if err != nil {
 		return Stage{}, err
 	}
+	deferred := newDeferredProjection(state, state.whole, canonical, project, &inner, n.Demand)
 	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
 	EstablishSourcePresence(source, n.PresenceSlot)
 	if state.Source.Locks != nil {
@@ -62,7 +69,7 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 			inner.Position = position
 			return false, nil
 		}
-		source.Flat, source.FlatCount = source.Flat[:0], 0
+		source.resetFlat()
 		out.Selection, out.Done = out.Selection[:0], false
 		if source.Lineage != nil {
 			source.Lineage.Selection = source.Lineage.Selection[:0]
@@ -96,12 +103,17 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 			}
 		}()
 		row := source.Flat[start:]
+		input := deferred.admit(inner.Source, inner.Evaluation.Row)
 		for j, expr := range inner.Expressions {
 			if err := sampleCheckpoint(ctx); err != nil {
 				return false, err
 			}
 			if n.CTE != nil && !n.Demand[j] {
 				row[j] = sqltype.ResultNull(n.Schema()[j].Usage)
+				continue
+			}
+			if value, ok := input.cell(j); ok {
+				row[j] = value
 				continue
 			}
 			value, err := expr.Eval(&inner.Evaluation)

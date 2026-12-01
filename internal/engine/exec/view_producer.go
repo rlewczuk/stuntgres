@@ -16,6 +16,7 @@ func (s *Source) beginProjection(ordinal int) {
 	s.projectionPending, s.projectionOrdinal, s.projectionFields = true, ordinal, 0
 }
 
+// s.deferred, if any, leaves its fields for the enclosing readers to evaluate.
 func (s *Source) projectPending(ctx context.Context, inner *Stage, schema []catalog.Column) error {
 	i := s.projectionOrdinal
 	inner.Evaluation.setContext(ctx)
@@ -23,11 +24,17 @@ func (s *Source) projectPending(ctx context.Context, inner *Stage, schema []cata
 	inner.Evaluation.OrderValues = inner.OrderRow(i)
 	start := len(s.Flat)
 	row := s.Flat[:start+s.FlatWidth][start:]
+	input := s.deferred.admit(inner.Source, inner.Evaluation.Row)
 	for s.projectionFields < len(inner.Expressions) {
 		if err := sampleCheckpoint(ctx); err != nil {
 			return err
 		}
 		j := s.projectionFields
+		if value, ok := input.cell(j); ok {
+			row[j] = value
+			s.projectionFields++
+			continue
+		}
 		value, err := inner.Expressions[j].Eval(&inner.Evaluation)
 		if err != nil {
 			return err
@@ -165,8 +172,10 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 			return false, nil
 		}
 		source.discardProjection()
-		clear(source.Flat)
-		source.Flat, source.FlatCount = source.Flat[:0], 0
+		if !source.lent {
+			clear(source.Flat)
+		}
+		source.resetFlat()
 		out.scanEnd, out.Done = 0, false
 		if source.Lineage != nil {
 			source.Lineage.Selection = source.Lineage.Selection[:0]
@@ -185,6 +194,9 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 	// only the next-uncaptured frontier until its actual owner completes.
 	if source.NestedStage != nil {
 		source.NestedStage.projectionOutput = source
+		if source.deferred != nil {
+			state.sharedDeferral().active = true
+		}
 		if source.NestedStage.Terminal != nil {
 			return Stage{}, source.NestedStage.Terminal
 		}
@@ -193,9 +205,17 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 		}
 		out.scanEnd = source.FlatCount
 	}
+	whole := state.whole // Production may follow the opening of the projection.
+	var restricted *plan.ProjectNode
+	if node != nil {
+		restricted = state.restricted[node]
+	}
 	out.Produce = func(ctx context.Context, out *Stage) (bool, error) {
 		if source.NestedStage == nil {
 			project, ok := source.NestedRoot.(*plan.ProjectNode)
+			if restricted != nil {
+				project = restricted
+			}
 			if !ok {
 				return false, fmt.Errorf("stuntgres: view lacks final projection")
 			}
@@ -211,6 +231,8 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 				hashOwner:     state.membershipOwner(),
 			}
 			innerState.inheritAsyncAdmission(state)
+			state.enclose(innerState, whole)
+			innerState.sharedReads = state.sharedReads
 			inner, err := OpenNode(ctx, innerState, project)
 			if err != nil {
 				return false, err
@@ -244,6 +266,9 @@ func openSourceStage(ctx context.Context, state *State, source *Source, schema [
 					return true, ctx.Err()
 				}
 				break
+			}
+			if !source.Barrier {
+				source.deferred = newDeferredProjection(state, whole, source.NestedRoot.(*plan.ProjectNode), project, &inner, nil)
 			}
 			source.NestedStage = &inner
 			inner.projectionOutput = source

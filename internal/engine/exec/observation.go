@@ -18,6 +18,7 @@ type Observation struct {
 	timing                                         bool
 	presentationOnly                               bool
 	records                                        map[plan.Node][]*stageObservation
+	aliases                                        map[plan.Node]plan.Node // Restricted copies of registered nodes; see pushRestriction.
 	foreignOptions                                 catalog.ForeignExplainOptions
 	foreignStructured                              bool
 	foreign                                        map[plan.Node]ForeignObservation
@@ -272,4 +273,26 @@ func eagerObservationNode(node plan.Node) bool {
 		return !node.PresenceOnly
 	}
 	return false
+}
+
+// alias attributes the stages of an execution-private copy to its canonical node.
+func (o *Observation) alias(copy, canonical plan.Node) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if earlier := o.aliases[canonical]; earlier != nil {
+		canonical = earlier
+	}
+	if o.aliases == nil {
+		o.aliases = make(map[plan.Node]plan.Node)
+	}
+	o.aliases[copy] = canonical
+}
+
+func (o *Observation) canonical(node plan.Node) plan.Node {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if canonical := o.aliases[node]; canonical != nil {
+		return canonical
+	}
+	return node
 }

@@ -245,6 +245,7 @@ func (c *Context) evalSubquery(e plan.SubqueryExpr) (value sqltype.Value, err er
 		hashOwner:  c.Query.membershipOwner(),
 	}
 	state.inheritAsyncAdmission(c.Query)
+	state.sharedReads = c.Query.sharedReads
 	stage, err := OpenQueryProjectStage(c.Context, &state, e.QueryPlan.Root.(*plan.ProjectNode))
 	if err != nil {
 		return sqltype.Value{}, err
@@ -376,6 +377,7 @@ func (c *Context) subqueryMembership(e plan.SubqueryExpr) (membership *subqueryM
 		hashOwner:  c.Query.membershipOwner(),
 	}
 	state.inheritAsyncAdmission(c.Query)
+	state.sharedReads = c.Query.sharedReads
 	stage, err := OpenQueryProjectStage(c.Context, &state, e.QueryPlan.Root.(*plan.ProjectNode))
 	if err != nil {
 		return nil, err

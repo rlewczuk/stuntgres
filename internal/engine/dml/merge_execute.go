@@ -107,6 +107,7 @@ func ExecuteMerge(h Host, in MergeInput) (outcome Outcome, err error) {
 	if err != nil {
 		return Outcome{}, err
 	}
+	cursor.KeepDeferred = true // ON, WHEN and actions read the fields they name.
 	rows, err := AssembleMergeRows(h, in, &cursor, state, len(unique.Keys) != 0 || unique.Checked)
 	if err != nil {
 		return Outcome{}, err

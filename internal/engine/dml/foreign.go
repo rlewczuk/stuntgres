@@ -365,6 +365,7 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 	predicateActual := roles.Role(exec.DMLPredicate)
 	pairActual.BeginLoop()
 	predicateActual.BeginLoop()
+	qualification := exec.NewQualification(predicate)
 	for _, candidate := range rows {
 		identityChecked := false
 		for i := range sourceCount {
@@ -382,10 +383,13 @@ func executeForeignRowMutation(h Host, m *fdw.Modification, b analyze.Binding, s
 			pairActual.Emit()
 			pairActual.EndWork()
 			predicateActual.StartWork()
-			matches, err := exec.UpdateMatches(evaluation, predicate)
+			matches, err := qualification.Matches(evaluation)
 			predicateActual.EndWork()
 			if err != nil {
 				return Outcome{}, err
+			}
+			if from != nil {
+				exec.KeepResolved(stage.Source.Row(stage.Index(i)), frame[len(b.Relation.Columns):])
 			}
 			if !matches {
 				continue

@@ -86,7 +86,10 @@ type Source struct {
 	NestedRoot           plan.Node
 	NestedInputs         *Source
 	NestedStage          *Stage
-	Inherited            plan.RowMark // Execution-only mark crossing this view boundary.
+	Barrier              bool                // A security_barrier view projects before outer qualification.
+	deferred             *deferredProjection // Follows NestedStage.
+	lent                 bool                // Unevaluated fields of readers borrow rows of Flat.
+	Inherited            plan.RowMark        // Execution-only mark crossing this view boundary.
 	// Pending projection values occupy the reserved Flat tail, never its
 	// published length. The child has already returned this occurrence.
 	projectionPending bool
@@ -292,3 +295,12 @@ const (
 	SourceReusable
 	SourceBorrowed
 )
+
+// resetFlat empties a producer's captured rows for a new population. Readers
+// may still hold rows of the last one whose fields borrow its storage.
+func (s *Source) resetFlat() {
+	if s.lent {
+		s.Flat, s.lent = nil, false
+	}
+	s.Flat, s.FlatCount = s.Flat[:0], 0
+}

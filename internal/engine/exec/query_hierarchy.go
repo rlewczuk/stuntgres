@@ -13,7 +13,7 @@ import (
 func openForeignHierarchy(ctx context.Context, state *State, source *Source, node *plan.SourceNode) (Stage, error) {
 	source.Kind, source.FlatWidth = SourceMaterialized, len(node.Schema())
 	resetOutput := func(out *Stage) {
-		source.Flat, source.FlatCount = source.Flat[:0], 0
+		source.resetFlat()
 		source.PhysicalRefs = source.PhysicalRefs[:0]
 		source.Provenance, source.Versions = source.Provenance[:0], source.Versions[:0]
 		source.VersionValid = nil

@@ -126,6 +126,7 @@ func (e *Engine) openViewSourceAndUnlock(scope *StatementScope, in openRelationS
 		Authority:    scope.authority,
 		Locks:        in.Locks,
 		NestedRoot:   root,
+		Barrier:      stored.ViewOf(d).Barrier(),
 		NestedInputs: source,
 		Kind:         exec.SourceMaterialized,
 		FlatWidth:    len(root.Schema()),

@@ -396,6 +396,7 @@ func openSetArmScratch(
 		hashOwner:  state.membershipOwner(),
 	}
 	innerState.inheritAsyncAdmission(state)
+	innerState.sharedReads = state.sharedReads
 	innerState.foreignOwner = state.foreignOwner
 	inner, err := OpenQueryProjectStage(ctx, innerState, project)
 	if err != nil {

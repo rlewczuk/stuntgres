@@ -14,6 +14,7 @@ import (
 )
 
 func OpenNode(ctx context.Context, state *State, node plan.Node) (Stage, error) {
+	state.sharedDeferral()
 	state.CaptureAsyncAdmission()
 	state.inheritCTEs()
 	observer, _ := ctx.Value(observationKey{}).(*Observation)
@@ -33,6 +34,7 @@ func OpenNode(ctx context.Context, state *State, node plan.Node) (Stage, error) 
 		if aliases, _ := ctx.Value(observationAliasesKey{}).(map[plan.Node]plan.Node); aliases[node] != nil {
 			identity = aliases[node]
 		}
+		identity = observer.canonical(identity)
 		record = observer.stage(identity)
 		if _, source := node.(*plan.SourceNode); source && observer.logicalAccesses {
 			record.baseSource = true
@@ -154,6 +156,9 @@ func openRetainedQueryNode(ctx context.Context, state *State, node plan.Node) (o
 		if n.Frame != 0 {
 			state.Frame = n.Frame
 		}
+		project, whole, lateral := state.project, state.whole, state.lateral
+		state.openProjectDemand(n)
+		defer func() { state.project, state.whole, state.lateral = project, whole, lateral }()
 		child, err := OpenNode(ctx, state, n.Child)
 		if err != nil {
 			if owner != nil {
@@ -195,7 +200,7 @@ func openRetainedValuesNode(state *State, n *plan.ValuesNode) (Stage, error) {
 	evaluation := state.Evaluation(nil)
 	evaluation.Context = nil
 	out.Reset = func(ctx context.Context, out *Stage) (bool, error) {
-		source.Flat, source.FlatCount = source.Flat[:0], 0
+		source.resetFlat()
 		out.Selection, out.Done = out.Selection[:0], false
 		return true, ctx.Err()
 	}
@@ -275,6 +280,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 		if state.associationFilter(n) {
 			proof := plan.JoinAssociationProof{Plain: state.associationPlain, AdmittedCall: state.associationCall}
 			if associated := plan.AssociateJoinPrefix(join, n.Predicate, proof); associated != nil {
+				defer qualifyInputs(state, n.Child, n.Predicate)()
 				return OpenNode(ctx, state, associated)
 			}
 		}
@@ -292,12 +298,15 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 				// execution filters left rows before the join. EPQ instead
 				// retains its captured, identity-keyed topology even after
 				// its physical locking frontier has been cleared.
+				defer qualifyInputs(state, n.Child, n.Predicate)()
 				return OpenNode(ctx, state, restricted)
 			}
 		}
 	}
 	AdmitPGSequencesPredicate(n.Child, state.Source, n.Predicate, 0, evaluation.Frame)
+	restore := qualifyInputs(state, n.Child, n.Predicate)
 	child, err := OpenNode(ctx, state, n.Child)
+	restore()
 	if err != nil {
 		return Stage{}, err
 	}
@@ -333,6 +342,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			keyed = candidates != nil
 		}
 	}
+	qualification := NewQualification(n.Predicate)
 	out := ProducingStage(&child, n.Schema())
 	out.HashCandidates = candidates
 	baseReset := out.Reset
@@ -404,15 +414,11 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 			}
 			evaluation.setContext(ctx)
 			evaluation.BindQueryRow(child.Source, child.Index(i))
-			value, err := n.Predicate.Eval(&evaluation)
+			matches, err := qualification.matches(&evaluation, state.deferring())
 			if err != nil {
 				return false, err
 			}
-			truth, err := plan.TruthOf(value)
-			if err != nil {
-				return false, err
-			}
-			if truth == plan.True {
+			if matches {
 				RetainOccurrence(out, &child, i)
 				return true, ctx.Err()
 			}
@@ -504,6 +510,11 @@ func openRetainedSortNode(ctx context.Context, state *State, n *plan.SortNode) (
 				}
 				child.OrderValues[i*n.CacheWidth+n.CacheWidth-len(n.Outputs)+j] = value
 			}
+		}
+	}
+	if state.deferring() {
+		if err := settleSortInput(ctx, state, n, &child); err != nil {
+			return Stage{}, err
 		}
 	}
 	indices := child.Selection

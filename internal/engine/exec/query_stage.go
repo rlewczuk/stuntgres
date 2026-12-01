@@ -55,6 +55,14 @@ type State struct {
 	ScanStart, scanEnd int
 	aggregatePartials  *[]QueryGroup // Non-nil only inside the partial coordinator.
 	aggregateAdmission *parallelAggregateAdmission
+
+	deferral                        *deferral
+	enclosed, enclosingWhole, whole bool                            // See openProjectDemand.
+	project                         *plan.ProjectNode               // Nearest projection of this state's query.
+	lateral                         *plan.JoinNode                  // Its dependent rows are read whole.
+	sharedReads                     bool                            // A CTE with several readers shares these captured producers.
+	restricted                      map[plan.Node]*plan.ProjectNode // Execution-private roots of FROM leaves; see restrictInputs.
+	reduced                         map[*plan.JoinNode]bool         // Outer joins that a strict outer conjunct makes inner.
 }
 
 func (s *State) subquerySourceMode() SourceMode {
@@ -116,6 +124,7 @@ type Stage struct {
 	scanStart, scanEnd int
 	physicalScan       bool
 	statsFrontier      int
+	KeepDeferred       bool // The reader resolves unevaluated fields itself.
 }
 
 func (s Stage) Count() int {
@@ -224,6 +233,11 @@ func (s *Stage) ProjectOrdinal(ctx context.Context, ordinal int, dst []sqltype.V
 	if s.Expressions == nil {
 		if dst != nil {
 			copy(dst, row)
+			if !s.KeepDeferred {
+				if err := settleRow(ctx, dst); err != nil {
+					return false, s.fail(err)
+				}
+			}
 		}
 	} else {
 		s.Evaluation.setContext(ctx)

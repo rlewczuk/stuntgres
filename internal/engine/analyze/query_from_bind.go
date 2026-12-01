@@ -47,8 +47,8 @@ func combineQueryNamespace(left, right QueryNamespace) (QueryNamespace, error) {
 func (b *Binder) QueryColumnAt(c QueryColumn, pos parser.Position) expr.Expr {
 	var origin ids.ObjectRef
 	var relation *catalog.Relation
-	if c.CTEScan != nil {
-		c.CTEScan.Demand[c.Physical] = true
+	if c.Scan != nil {
+		c.Scan.Demand[c.Physical] = true
 	}
 	if c.Leaf == QueryTargetLeaf {
 		origin = b.useColumnOf(b.queryTargetRelation(), c.Physical)
@@ -382,12 +382,12 @@ func (b *Binder) bindFromWithDefinitions(
 			return nil, QueryNamespace{}, err
 		}
 		schema := query.Root.Schema()
+		root := &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.Query.FrameID(), Lateral: n.Lateral, Demand: make([]bool, len(schema))}
 		columns := make([]QueryColumn, len(schema))
 		for i, column := range schema {
-			columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1}
+			columns[i] = QueryColumn{Descriptor: column, Slot: i, Leaf: -1, Physical: i, Scan: root}
 		}
 		b.Query.Hidden = append(b.Query.Hidden, QueryQualifier{Name: "unnamed_subquery", Columns: columns})
-		root := &plan.DerivedNode{QuerySchema: schema, Query: query, ScanFrame: b.Query.FrameID(), Lateral: n.Lateral}
 		if n.Lateral {
 			root.Correlations = b.Query.derivedCorrelations(query.Root)
 		}
