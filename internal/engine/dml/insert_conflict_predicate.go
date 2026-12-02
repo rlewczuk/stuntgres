@@ -102,34 +102,23 @@ func NormalizeConflictPredicate(ctx *exec.Context, node expr.Expr) (expr.Expr, e
 			}
 		}
 		return n, nil
-	case plan.SelectedOperatorExpr:
-		var err error
-		n.Provider, err = NormalizeConflictPredicate(ctx, n.Provider)
-		return n, err
-	case plan.ArithmeticExpr:
-		left, err := NormalizeConflictPredicate(ctx, n.Left)
+	case plan.SelectedOperatorExpr, plan.ArithmeticExpr, plan.NullTestExpr, plan.TruthTestExpr, plan.CoercionExpr, plan.CollationExpr:
+		_, arithmeticLeft := node.(plan.ArithmeticExpr)
+		var childErr error
+		next, _, err := plan.MapLexicalChildren(node, nil, func(child expr.Expr) (expr.Expr, bool, error) {
+			normalized, err := NormalizeConflictPredicate(ctx, child)
+			if arithmeticLeft && err != nil {
+				return nil, false, err
+			}
+			arithmeticLeft = false
+			// The last lexical slot retains the partial child even on error.
+			childErr = err
+			return normalized, true, nil
+		})
 		if err != nil {
 			return nil, err
 		}
-		right, err := NormalizeConflictPredicate(ctx, n.Right)
-		n.Left, n.Right = left, right
-		return n, err
-	case plan.NullTestExpr:
-		child, err := NormalizeConflictPredicate(ctx, n.Child)
-		n.Child = child
-		return n, err
-	case plan.TruthTestExpr:
-		child, err := NormalizeConflictPredicate(ctx, n.Child)
-		n.Child = child
-		return n, err
-	case plan.CoercionExpr:
-		child, err := NormalizeConflictPredicate(ctx, n.Child)
-		n.Child = child
-		return n, err
-	case plan.CollationExpr:
-		child, err := NormalizeConflictPredicate(ctx, n.Child)
-		n.Child = child
-		return n, err
+		return next, childErr
 	}
 	return node, nil
 }
