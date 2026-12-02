@@ -180,7 +180,7 @@ func (p EarthCoordinatePlan) Evaluate(ctx context.Context, args []Value, input I
 			coordinates [3]float64
 		}{coordinates: [3]float64{x, y, z}}
 		owned.payload = cubePayload{dimension: 3, point: true, coordinates: owned.coordinates[:]}
-		v := Value{typ: p.cube, cube: &owned.payload}
+		v := Value{typ: p.cube, installed: installedPayloads{cube: &owned.payload}}
 		if err := p.earth.CheckDomainInput(ctx, v, input); err != nil {
 			return Value{}, err
 		}
@@ -197,10 +197,10 @@ func (p EarthCoordinatePlan) Evaluate(ctx context.Context, args []Value, input I
 			return Value{}, fmt.Errorf("invalid earth cube payload")
 		}
 		coordinate := func(i int) float64 {
-			if i >= v.cube.dimension {
+			if i >= v.installed.cube.dimension {
 				return 0
 			}
-			return v.cube.coordinates[i]
+			return v.installed.cube.coordinates[i]
 		}
 		if p.operation == EarthLongitude {
 			n, err = inverseTrig("atan2", coordinate(1), coordinate(0))

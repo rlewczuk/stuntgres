@@ -45,7 +45,7 @@ func CubeDimensionCount(d *Descriptor, value Value) (int, error) {
 	if !d.IsCube() || value.typ != d || value.null || !value.validCube() {
 		return 0, fmt.Errorf("invalid cube inquiry operand")
 	}
-	return value.cube.dimension, nil
+	return value.installed.cube.dimension, nil
 }
 
 // CubeInfo reports dimension and geometric point status, not the raw storage
@@ -55,7 +55,7 @@ func CubeInfo(d *Descriptor, value Value) (dimension int, point bool, err error)
 	if err != nil {
 		return 0, false, err
 	}
-	return dimension, value.cube.isPoint(), nil
+	return dimension, value.installed.cube.isPoint(), nil
 }
 
 // ConstructCube builds a payload directly from already-coerced formal values.
@@ -136,7 +136,7 @@ func ConstructCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 			}
 		}
 	case CubeExtend, CubeExtendPair:
-		base := args[0].cube
+		base := args[0].installed.cube
 		n, point = base.dimension+1, base.point
 		if n > 100 {
 			return Value{}, cubeConstructionLimit("can't extend cube")
@@ -164,5 +164,5 @@ func ConstructCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 	}
 	owned := make([]float64, coordinates)
 	copy(owned, scratch[:coordinates])
-	return Value{typ: d, cube: &cubePayload{dimension: n, point: point, coordinates: owned}}, nil
+	return Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: n, point: point, coordinates: owned}}}, nil
 }

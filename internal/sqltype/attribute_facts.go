@@ -144,7 +144,7 @@ func (v Value) ValidResult(u Usage) bool {
 	}
 	if v.typ != nil &&
 		!v.null &&
-		(v.typ.BaseType().IsSeg() && !v.seg.valid() ||
+		(v.typ.BaseType().IsSeg() && !v.installed.seg.valid() ||
 			v.typ.BaseType().IsCatalogVector() && !v.validCatalogVectorPayload() ||
 			v.typ.BaseType().IsHstore() && !v.validHstore()) {
 		return false

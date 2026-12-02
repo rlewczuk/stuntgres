@@ -38,7 +38,7 @@ func (op LtreeHierarchyOperation) Eval(ctx context.Context, left, right Value, l
 		return Null(result), nil
 	}
 	if op == LtreeDescendant {
-		return Boolean(result, ltreeAncestor(right.ltree, left.ltree)), nil
+		return Boolean(result, ltreeAncestor(right.installed.ltree, left.installed.ltree)), nil
 	}
-	return Boolean(result, ltreeAncestor(left.ltree, right.ltree)), nil
+	return Boolean(result, ltreeAncestor(left.installed.ltree, right.installed.ltree)), nil
 }

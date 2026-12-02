@@ -21,7 +21,7 @@ func (k EarthCheck) Valid() bool { return k >= EarthNotPoint && k <= EarthOnSurf
 // surface CHECK, including its exact installed cube generation.
 func (v Value) IsEarthCubeOrigin(d *Descriptor) bool {
 	return d != nil && d.IsCube() && v.typ == d && !v.null && v.validCube() &&
-		v.cube.point && v.cube.dimension == 1 && v.cube.coordinates[0] == 0
+		v.installed.cube.point && v.installed.cube.dimension == 1 && v.installed.cube.coordinates[0] == 0
 }
 
 // EarthCubeCheckLeaf evaluates only the selected C helper. The SQL predicate
@@ -32,12 +32,12 @@ func (v Value) EarthCubeCheckLeaf(k EarthCheck, origin Value) (float64, error) {
 	}
 	switch k {
 	case EarthNotPoint:
-		if v.cube.point {
+		if v.installed.cube.point {
 			return 1, nil
 		}
 		return 0, nil
 	case EarthNot3D:
-		return float64(v.cube.dimension), nil
+		return float64(v.installed.cube.dimension), nil
 	default:
 		if !origin.IsEarthCubeOrigin(v.typ) {
 			return 0, fmt.Errorf("invalid earth CHECK origin")
@@ -45,11 +45,11 @@ func (v Value) EarthCubeCheckLeaf(k EarthCheck, origin Value) (float64, error) {
 		// Released cube distance_1D uses ordered comparisons. NaN contributes
 		// zero; a conventional norm or Hypot would change domain acceptance.
 		sum := 0.0
-		for i := range v.cube.dimension {
-			x := v.cube.coordinates[i]
+		for i := range v.installed.cube.dimension {
+			x := v.installed.cube.coordinates[i]
 			y := x
-			if !v.cube.point {
-				y = v.cube.coordinates[v.cube.dimension+i]
+			if !v.installed.cube.point {
+				y = v.installed.cube.coordinates[v.installed.cube.dimension+i]
 			}
 			if x > y {
 				x, y = y, x

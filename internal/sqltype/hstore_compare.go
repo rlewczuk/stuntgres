@@ -120,7 +120,7 @@ func HstoreHash(ctx context.Context, v Value, seed uint64) (uint64, error) {
 	if v.typ == nil || !v.typ.BaseType().IsHstore() || v.null || !v.validHstore() {
 		return 0, fmt.Errorf("invalid hstore hash payload")
 	}
-	pairs := v.hstore.pairs
+	pairs := v.installed.hstore.pairs
 	length := 4 + 8*len(pairs)
 	for i, p := range pairs {
 		if i&255 == 0 {

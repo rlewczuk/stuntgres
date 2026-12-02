@@ -21,8 +21,8 @@ func (v Value) HstoreJSONB(ctx context.Context, source, result *Descriptor, loos
 	if !v.validHstore() {
 		return Value{}, fmt.Errorf("invalid hstore payload")
 	}
-	fields := make([]jsonbEntry, len(v.hstore.pairs))
-	for i, pair := range v.hstore.pairs {
+	fields := make([]jsonbEntry, len(v.installed.hstore.pairs))
+	for i, pair := range v.installed.hstore.pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}

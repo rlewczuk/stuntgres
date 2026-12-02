@@ -52,7 +52,7 @@ func (op IntarrayQueryOperation) Eval(ctx context.Context, left, right Value, le
 	if !right.validQueryInt() {
 		return Value{}, fmt.Errorf("invalid intarray query payload")
 	}
-	matched, err := evaluateIntarrayQuery(ctx, left.array.elements, right.queryInt)
+	matched, err := evaluateIntarrayQuery(ctx, left.array.elements, right.installed.queryInt)
 	if err != nil {
 		return Value{}, err
 	}

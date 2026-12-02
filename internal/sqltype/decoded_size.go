@@ -35,20 +35,20 @@ func (v Value) LogicalSize() int64 {
 	if v.typ != nil && v.typ.BaseType().IsRange() {
 		size += logicalRangeSize(v.rangeDatum)
 	}
-	if v.queryInt != nil {
-		size += int64(16 * len(v.queryInt.nodes))
+	if v.installed.queryInt != nil {
+		size += int64(16 * len(v.installed.queryInt.nodes))
 	}
-	if v.lquery != nil {
-		size += int64(len(v.lquery.text))
+	if v.installed.lquery != nil {
+		size += int64(len(v.installed.lquery.text))
 	}
-	if v.ltree != nil {
-		size += int64(len(v.ltree.text))
+	if v.installed.ltree != nil {
+		size += int64(len(v.installed.ltree.text))
 	}
-	if v.ltxtquery != nil {
-		size += int64(len(v.ltxtquery.text))
+	if v.installed.ltxtquery != nil {
+		size += int64(len(v.installed.ltxtquery.text))
 	}
-	if v.hstore != nil {
-		for _, pair := range v.hstore.pairs {
+	if v.installed.hstore != nil {
+		for _, pair := range v.installed.hstore.pairs {
 			size += int64(16 + len(pair.key) + len(pair.value))
 		}
 	}
@@ -58,8 +58,8 @@ func (v Value) LogicalSize() int64 {
 	if v.ftsQuery != nil {
 		size += int64(len(v.ftsQuery.String()))
 	}
-	if v.cube != nil {
-		size += int64(8 * len(v.cube.coordinates))
+	if v.installed.cube != nil {
+		size += int64(8 * len(v.installed.cube.coordinates))
 	}
 	if v.geometry != nil {
 		size += 32

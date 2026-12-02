@@ -48,7 +48,7 @@ func TransformCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 		}
 	}
 	var scratch [200]float64
-	a := args[0].cube
+	a := args[0].installed.cube
 	n, point := a.dimension, true
 	switch operation {
 	case CubeSubset:
@@ -73,7 +73,7 @@ func TransformCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 			scratch[i], scratch[n+i] = a.endpoints(int(index - 1))
 		}
 	case CubeUnion, CubeIntersection:
-		b := args[1].cube
+		b := args[1].installed.cube
 		if a.dimension < b.dimension {
 			a, b = b, a
 		}
@@ -138,5 +138,5 @@ func TransformCube(ctx context.Context, d *Descriptor, operation CubeOperation, 
 	}
 	owned := make([]float64, coordinates)
 	copy(owned, scratch[:coordinates])
-	return Value{typ: d, cube: &cubePayload{dimension: n, point: point, coordinates: owned}}, nil
+	return Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: n, point: point, coordinates: owned}}}, nil
 }

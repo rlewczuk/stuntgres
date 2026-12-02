@@ -109,7 +109,7 @@ func (p CubeSpatialPlan) Evaluate(ctx context.Context, values [2]Value) (Value, 
 			return Null(p.result), nil
 		}
 	}
-	a, b := values[0].cube, values[1].cube
+	a, b := values[0].installed.cube, values[1].installed.cube
 	op := p.operation
 	if op == CubeContained {
 		a, b = b, a

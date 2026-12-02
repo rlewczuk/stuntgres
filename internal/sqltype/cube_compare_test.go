@@ -49,7 +49,7 @@ func TestCubeComparison(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.left+"/"+tc.right, func(t *testing.T) {
 			a, b := cubeComparisonUnitValue(t, d, tc.left), cubeComparisonUnitValue(t, d, tc.right)
-			beforeA, beforeB := slices.Clone(a.cube.coordinates), slices.Clone(b.cube.coordinates)
+			beforeA, beforeB := slices.Clone(a.installed.cube.coordinates), slices.Clone(b.installed.cube.coordinates)
 			for _, reverse := range []bool{false, true} {
 				left, right, want := a, b, tc.sign
 				if reverse {
@@ -61,19 +61,19 @@ func TestCubeComparison(t *testing.T) {
 				}
 			}
 			for i, n := range beforeA {
-				if math.Float64bits(n) != math.Float64bits(a.cube.coordinates[i]) {
+				if math.Float64bits(n) != math.Float64bits(a.installed.cube.coordinates[i]) {
 					t.Fatal("left payload mutated")
 				}
 			}
 			for i, n := range beforeB {
-				if math.Float64bits(n) != math.Float64bits(b.cube.coordinates[i]) {
+				if math.Float64bits(n) != math.Float64bits(b.installed.cube.coordinates[i]) {
 					t.Fatal("right payload mutated")
 				}
 			}
 		})
 	}
 	a := cubeComparisonUnitValue(t, d, "-0")
-	if !math.Signbit(a.cube.coordinates[0]) {
+	if !math.Signbit(a.installed.cube.coordinates[0]) {
 		t.Fatal("signed-zero input lost")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -89,7 +89,7 @@ func TestCubeComparison(t *testing.T) {
 		t.Fatal("foreign identity admitted")
 	}
 	bad := a
-	bad.cube = &cubePayload{dimension: 2, point: true, coordinates: []float64{1}}
+	bad.installed.cube = &cubePayload{dimension: 2, point: true, coordinates: []float64{1}}
 	if _, err := p.Compare(context.Background(), bad, a, InputEnvironment{}); err == nil {
 		t.Fatal("corrupt payload admitted")
 	}
@@ -121,7 +121,7 @@ func TestCubeGrouping(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if (tc.equal || a.cube.dimension == b.cube.dimension) && ha != hb {
+		if (tc.equal || a.installed.cube.dimension == b.installed.cube.dimension) && ha != hb {
 			t.Fatal("dimension hash invariant", tc, ha, hb)
 		}
 	}

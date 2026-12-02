@@ -140,7 +140,7 @@ func TestEarthCoordinateKernel(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v.typ != earth || v.cube.dimension != 3 || !v.cube.point {
+		if v.typ != earth || v.installed.cube.dimension != 3 || !v.installed.cube.point {
 			t.Fatal("domain/point shape", v)
 		}
 		base, _ := v.BaseValue()

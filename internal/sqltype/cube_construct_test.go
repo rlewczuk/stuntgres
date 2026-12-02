@@ -60,12 +60,12 @@ func TestCubeConstructors(t *testing.T) {
 				t.Fatal(err)
 			}
 			dim, point, err := CubeInfo(cube, v)
-			if err != nil || dim != tc.dimension || point != tc.point || len(v.cube.coordinates) != len(tc.bits) {
-				t.Fatal("cube shape", dim, point, v.cube, err)
+			if err != nil || dim != tc.dimension || point != tc.point || len(v.installed.cube.coordinates) != len(tc.bits) {
+				t.Fatal("cube shape", dim, point, v.installed.cube, err)
 			}
 			for i, bits := range tc.bits {
-				if math.Float64bits(v.cube.coordinates[i]) != bits {
-					t.Fatal("coordinate bits", i, v.cube.coordinates[i], bits)
+				if math.Float64bits(v.installed.cube.coordinates[i]) != bits {
+					t.Fatal("coordinate bits", i, v.installed.cube.coordinates[i], bits)
 				}
 			}
 		})
@@ -83,13 +83,13 @@ func TestCubeConstructors(t *testing.T) {
 			}
 		}
 		v, err := ConstructCube(ctx, cube, op, args)
-		if err != nil || v.cube.point != wantPoint || !math.IsNaN(v.cube.coordinates[0]) {
+		if err != nil || v.installed.cube.point != wantPoint || !math.IsNaN(v.installed.cube.coordinates[0]) {
 			t.Fatal("IEEE NaN point flag", op, v, err)
 		}
 	}
 	input := base("(" + strings.Repeat("1,", 98) + "1)")
 	v, err := ConstructCube(ctx, cube, CubeExtend, []Value{input, float(2)})
-	if err != nil || v.cube.dimension != 100 || input.cube.dimension != 99 || v.cube.coordinates[99] != 2 || &v.cube.coordinates[0] == &input.cube.coordinates[0] {
+	if err != nil || v.installed.cube.dimension != 100 || input.installed.cube.dimension != 99 || v.installed.cube.coordinates[99] != 2 || &v.installed.cube.coordinates[0] == &input.installed.cube.coordinates[0] {
 		t.Fatal("extension buffer ownership", err)
 	}
 	for _, op := range []CubeOperation{CubeScalar, CubeScalars, CubeArray, CubeArrays, CubeExtend, CubeExtendPair} {
@@ -139,7 +139,7 @@ func TestCubeConstructors(t *testing.T) {
 		t.Fatal(err)
 	}
 	elements[0] = float(9)
-	if v.cube.coordinates[0] != 1 || ownedArray.ArrayElement(0).floating != 1 {
+	if v.installed.cube.coordinates[0] != 1 || ownedArray.ArrayElement(0).floating != 1 {
 		t.Fatal("borrowed array buffer")
 	}
 }

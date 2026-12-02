@@ -66,12 +66,12 @@ func TestIntarrayQueryEvaluation(t *testing.T) {
 		t.Run(tc.array+"/"+tc.query, func(t *testing.T) {
 			a, q := input(array, tc.array), input(query, tc.query)
 			beforeElements, beforeDimensions := slices.Clone(a.array.elements), slices.Clone(a.array.dimensions)
-			beforeNodes, beforeRoot := slices.Clone(q.queryInt.nodes), q.queryInt.root
+			beforeNodes, beforeRoot := slices.Clone(q.installed.queryInt.nodes), q.installed.queryInt.root
 			for op := IntarrayQueryForward; op < IntarrayQueryOperationCount; op++ {
 				v, err := eval(t.Context(), op, a, q)
 				assertBool(t, v, err, tc.want)
 			}
-			if !slices.Equal(a.array.elements, beforeElements) || !slices.Equal(a.array.dimensions, beforeDimensions) || !slices.Equal(q.queryInt.nodes, beforeNodes) || q.queryInt.root != beforeRoot {
+			if !slices.Equal(a.array.elements, beforeElements) || !slices.Equal(a.array.dimensions, beforeDimensions) || !slices.Equal(q.installed.queryInt.nodes, beforeNodes) || q.installed.queryInt.root != beforeRoot {
 				t.Fatal("evaluation changed immutable operand backing")
 			}
 		})
@@ -95,7 +95,7 @@ func TestIntarrayQueryEvaluation(t *testing.T) {
 
 			foreignElement := *array.Element()
 			invalidArray := Value{typ: array, array: &arrayPayload{elements: []Value{{typ: &foreignElement}}}}
-			invalidDescendant := Value{typ: query, queryInt: &queryIntPayload{nodes: []queryIntNode{{op: '?'}, {op: '!', right: 0}}, root: 1}}
+			invalidDescendant := Value{typ: query, installed: installedPayloads{queryInt: &queryIntPayload{nodes: []queryIntNode{{op: '?'}, {op: '!', right: 0}}, root: 1}}}
 			for _, args := range [][2]Value{
 				{input(&foreignArray, "{1,2}"), q}, {a, input(foreignQuery, "1|2")},
 				{Null(&foreignArray), Null(query)}, {Null(array), Null(foreignQuery)},

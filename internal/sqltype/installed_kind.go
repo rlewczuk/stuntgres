@@ -113,7 +113,7 @@ func retagInstalledKind(k installedKind, same bool, from, to *Descriptor, v *Val
 			return fmt.Errorf("incompatible upc generation")
 		}
 	case installedSeg:
-		if !same || datum && !v.seg.valid() {
+		if !same || datum && !v.installed.seg.valid() {
 			return fmt.Errorf("incompatible seg payload")
 		}
 	case installedQueryInt:
@@ -149,4 +149,16 @@ func retagInstalledKind(k installedKind, same bool, from, to *Descriptor, v *Val
 		}
 	}
 	return nil
+}
+
+// installedPayloads is the datum of an installed scalar value: only the field
+// of its kind is set.
+type installedPayloads struct {
+	queryInt  *queryIntPayload
+	seg       SegDatum
+	lquery    *lqueryPayload
+	ltree     *ltreePayload
+	ltxtquery *ltxtqueryPayload
+	hstore    *hstorePayload
+	cube      *cubePayload
 }

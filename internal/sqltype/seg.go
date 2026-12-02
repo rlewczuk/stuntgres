@@ -69,13 +69,13 @@ func SegValue(d *Descriptor, s SegDatum) (Value, error) {
 	if !d.IsSeg() || !s.valid() {
 		return Value{}, fmt.Errorf("invalid seg payload")
 	}
-	return Value{typ: d, seg: s}, nil
+	return Value{typ: d, installed: installedPayloads{seg: s}}, nil
 }
 func (v Value) SegDatum() (SegDatum, error) {
-	if v.typ == nil || !v.typ.BaseType().IsSeg() || v.null || !v.seg.valid() {
+	if v.typ == nil || !v.typ.BaseType().IsSeg() || v.null || !v.installed.seg.valid() {
 		return SegDatum{}, fmt.Errorf("invalid seg payload")
 	}
-	return v.seg, nil
+	return v.installed.seg, nil
 }
 
 func segDigits(s string) uint8 {
@@ -355,10 +355,10 @@ func (d *Descriptor) segOutput(ctx context.Context, v Value) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if v.typ != d || v.null || !v.seg.valid() {
+	if v.typ != d || v.null || !v.installed.seg.valid() {
 		return "", fmt.Errorf("invalid seg payload")
 	}
-	s := v.seg
+	s := v.installed.seg
 	var scratch [64]byte
 	out := scratch[:0]
 	marker := func(m byte) {
@@ -388,7 +388,7 @@ func (d *Descriptor) segOutput(ctx context.Context, v Value) (string, error) {
 // RemapSeg is used only after the catalog importer admits the source/destination
 // provider identities; unlike Retag, that operation may allocate a new OID.
 func (v Value) RemapSeg(target *Descriptor) (Value, error) {
-	if v.typ == nil || !v.typ.IsSeg() || !target.IsSeg() || !v.null && !v.seg.valid() {
+	if v.typ == nil || !v.typ.IsSeg() || !target.IsSeg() || !v.null && !v.installed.seg.valid() {
 		return Value{}, fmt.Errorf("incompatible imported seg")
 	}
 	v.typ = target

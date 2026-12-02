@@ -51,11 +51,11 @@ func LtreeHash(ctx context.Context, v Value) (uint32, error) {
 		return 0, fmt.Errorf("invalid ltree hash value")
 	}
 	result := uint32(1)
-	for _, span := range v.ltree.labels {
+	for _, span := range v.installed.ltree.labels {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		h, err := partitionHashBytes(ctx, v.ltree.text[span.start:span.end], 0)
+		h, err := partitionHashBytes(ctx, v.installed.ltree.text[span.start:span.end], 0)
 		if err != nil {
 			return 0, err
 		}
@@ -72,15 +72,15 @@ func LtreeHashExtended(ctx context.Context, v Value, seed uint64) (uint64, error
 	if !v.typ.IsLtree() || v.null || !v.validLtree() {
 		return 0, fmt.Errorf("invalid ltree hash value")
 	}
-	if len(v.ltree.labels) == 0 {
+	if len(v.installed.ltree.labels) == 0 {
 		return 1 + seed, ctx.Err()
 	}
 	result := uint64(1)
-	for _, span := range v.ltree.labels {
+	for _, span := range v.installed.ltree.labels {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		h, err := partitionHashBytes(ctx, v.ltree.text[span.start:span.end], seed)
+		h, err := partitionHashBytes(ctx, v.installed.ltree.text[span.start:span.end], seed)
 		if err != nil {
 			return 0, err
 		}

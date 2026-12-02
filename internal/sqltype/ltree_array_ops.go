@@ -127,7 +127,7 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 		for _, query := range b.array.elements {
 			if a.typ.IsArray() {
 				for _, path := range a.array.elements {
-					matched, err := scratch.query(ctx, path.ltree, query.lquery)
+					matched, err := scratch.query(ctx, path.installed.ltree, query.installed.lquery)
 					if err != nil {
 						return Value{}, err
 					}
@@ -136,7 +136,7 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 					}
 				}
 			} else {
-				matched, err := scratch.query(ctx, a.ltree, query.lquery)
+				matched, err := scratch.query(ctx, a.installed.ltree, query.installed.lquery)
 				if err != nil {
 					return Value{}, err
 				}
@@ -158,13 +158,13 @@ func (op LtreeArrayOperation) Eval(ctx context.Context, left, right Value, leftT
 		var err error
 		switch op {
 		case LtreeArrayAncestor, ltreeArrayAncestorReverse, LtreeArrayFirstAncestor:
-			matched = ltreeAncestor(path.ltree, b.ltree)
+			matched = ltreeAncestor(path.installed.ltree, b.installed.ltree)
 		case ltreeArrayDescendant, ltreeArrayDescendantReverse, LtreeArrayFirstDescendant:
-			matched = ltreeAncestor(b.ltree, path.ltree)
+			matched = ltreeAncestor(b.installed.ltree, path.installed.ltree)
 		case LtreeArrayQuery, LtreeArrayQueryReverse, LtreeArrayFirstQuery:
-			matched, err = scratch.query(ctx, path.ltree, b.lquery)
+			matched, err = scratch.query(ctx, path.installed.ltree, b.installed.lquery)
 		case LtreeArrayTextQuery, ltreeArrayTextQueryReverse, LtreeArrayFirstTextQuery:
-			matched, err = scratch.textQuery(ctx, path.ltree, b.ltxtquery)
+			matched, err = scratch.textQuery(ctx, path.installed.ltree, b.installed.ltxtquery)
 		}
 		if err != nil {
 			return Value{}, err

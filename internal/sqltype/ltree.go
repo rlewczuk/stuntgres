@@ -75,12 +75,12 @@ func (d *Descriptor) ltreeInput(ctx context.Context, text string) (Value, error)
 		}
 		start = i + 1
 	}
-	return Value{typ: d, ltree: &ltreePayload{text: text, labels: index}}, nil
+	return Value{typ: d, installed: installedPayloads{ltree: &ltreePayload{text: text, labels: index}}}, nil
 }
 
 // A present carrier represents even the empty path; zero Value is not a path.
 func (v Value) validLtree() bool {
-	return v.ltree != nil && (v.ltree.text == "") == (len(v.ltree.labels) == 0)
+	return v.installed.ltree != nil && (v.installed.ltree.text == "") == (len(v.installed.ltree.labels) == 0)
 }
 
 func (d *Descriptor) ltreeOutput(ctx context.Context, v Value) (string, error) {
@@ -90,7 +90,7 @@ func (d *Descriptor) ltreeOutput(ctx context.Context, v Value) (string, error) {
 	if v.typ != d || v.null || !v.validLtree() {
 		return "", fmt.Errorf("invalid ltree payload")
 	}
-	return v.ltree.text, nil
+	return v.installed.ltree.text, nil
 }
 
 // RemapLtree is reserved for an explicit, source-authorized catalog import.

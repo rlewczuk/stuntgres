@@ -100,17 +100,17 @@ func (d *Descriptor) HstoreFromArray(ctx context.Context, input Value) (Value, e
 
 // findHstore distinguishes a missing key from a present NULL-valued pair.
 func (v Value) findHstore(key string) (hstorePair, bool) {
-	lo, hi := 0, len(v.hstore.pairs)
+	lo, hi := 0, len(v.installed.hstore.pairs)
 	for lo < hi {
 		mid := lo + (hi-lo)/2
-		if hstoreKeyCompare(v.hstore.pairs[mid].key, key) < 0 {
+		if hstoreKeyCompare(v.installed.hstore.pairs[mid].key, key) < 0 {
 			lo = mid + 1
 		} else {
 			hi = mid
 		}
 	}
-	if lo < len(v.hstore.pairs) && v.hstore.pairs[lo].key == key {
-		return v.hstore.pairs[lo], true
+	if lo < len(v.installed.hstore.pairs) && v.installed.hstore.pairs[lo].key == key {
+		return v.installed.hstore.pairs[lo], true
 	}
 	return hstorePair{}, false
 }

@@ -290,7 +290,7 @@ func (g Grouping) HashWithBoundary(ctx context.Context, v Value, boundary Groupi
 		}
 		// An all-NaN point equals every cube of this dimension. Coordinates
 		// cannot participate in a hash compatible with released equality.
-		integerHash(uint64(v.cube.dimension))
+		integerHash(uint64(v.installed.cube.dimension))
 		return h, ctx.Err()
 	}
 	if v.typ.IsEnum() {

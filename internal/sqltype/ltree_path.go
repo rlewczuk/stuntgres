@@ -157,18 +157,18 @@ func (op LtreePathOperation) Eval(ctx context.Context, values [8]Value, formals 
 	a := values[0]
 	switch op {
 	case LtreeNlevel:
-		return Integer(result, int64(len(a.ltree.labels)))
+		return Integer(result, int64(len(a.installed.ltree.labels)))
 	case LtreeToText:
-		return String(result, a.ltree.text), nil
+		return String(result, a.installed.ltree.text), nil
 	case LtreeFromText:
 		return result.ltreeInput(ctx, a.text)
 	case LtreeSubltree, LtreeSubpathLength, LtreeSubpath:
-		start, end := int32(values[1].integer), int32(len(a.ltree.labels))
+		start, end := int32(values[1].integer), int32(len(a.installed.ltree.labels))
 		if op == LtreeSubltree {
 			end = int32(values[2].integer)
 		} else {
 			if start < 0 {
-				start = int32(len(a.ltree.labels)) + start
+				start = int32(len(a.installed.ltree.labels)) + start
 			}
 			length := int32(0)
 			if op == LtreeSubpathLength {
@@ -176,30 +176,30 @@ func (op LtreePathOperation) Eval(ctx context.Context, values [8]Value, formals 
 			}
 			// REL_18_6 deliberately adjusts a still-negative start a second time.
 			if start < 0 {
-				start = int32(len(a.ltree.labels)) + start
+				start = int32(len(a.installed.ltree.labels)) + start
 			}
 			if length > 0 {
 				end = start + length
 			} else if length < 0 {
-				end = int32(len(a.ltree.labels)) + length
+				end = int32(len(a.installed.ltree.labels)) + length
 			} else if op == LtreeSubpathLength {
 				end = start
 			}
 		}
-		if start < 0 || end < 0 || start >= int32(len(a.ltree.labels)) || start > end {
+		if start < 0 || end < 0 || start >= int32(len(a.installed.ltree.labels)) || start > end {
 			return Value{}, pathFailure("22023", "invalid positions")
 		}
-		if end > int32(len(a.ltree.labels)) {
-			end = int32(len(a.ltree.labels))
+		if end > int32(len(a.installed.ltree.labels)) {
+			end = int32(len(a.installed.ltree.labels))
 		}
 		return ltreePathSlice(ctx, a, int(start), int(end))
 	case LtreeIndex, LtreeIndexOffset:
 		b := values[1]
-		if len(a.ltree.labels) == 0 || len(b.ltree.labels) == 0 {
+		if len(a.installed.ltree.labels) == 0 || len(b.installed.ltree.labels) == 0 {
 			return Integer(result, -1)
 		}
 		offset := int32(0)
-		depth := int32(len(a.ltree.labels))
+		depth := int32(len(a.installed.ltree.labels))
 		if op == LtreeIndexOffset {
 			offset = int32(values[2].integer)
 			if offset < 0 {
@@ -212,15 +212,15 @@ func (op LtreePathOperation) Eval(ctx context.Context, values [8]Value, formals 
 				}
 			}
 		}
-		if depth-offset < int32(len(b.ltree.labels)) {
+		if depth-offset < int32(len(b.installed.ltree.labels)) {
 			return Integer(result, -1)
 		}
-		for i := int(offset); i <= len(a.ltree.labels)-len(b.ltree.labels); i++ {
+		for i := int(offset); i <= len(a.installed.ltree.labels)-len(b.installed.ltree.labels); i++ {
 			if err := ctx.Err(); err != nil {
 				return Value{}, err
 			}
-			first, last := a.ltree.labels[i], a.ltree.labels[i+len(b.ltree.labels)-1]
-			equal, err := labelEqual(ctx, a.ltree.text[first.start:last.end], b.ltree.text, 0)
+			first, last := a.installed.ltree.labels[i], a.installed.ltree.labels[i+len(b.installed.ltree.labels)-1]
+			equal, err := labelEqual(ctx, a.installed.ltree.text[first.start:last.end], b.installed.ltree.text, 0)
 			if err != nil {
 				return Value{}, err
 			}
@@ -254,47 +254,47 @@ func (op LtreePathOperation) Eval(ctx context.Context, values [8]Value, formals 
 
 // Slice owns its rebased spans and text, sharing only an exact whole-path result.
 func ltreePathSlice(ctx context.Context, path Value, start, end int) (Value, error) {
-	if start == 0 && end == len(path.ltree.labels) {
+	if start == 0 && end == len(path.installed.ltree.labels) {
 		return path, nil
 	}
 	if start == end {
-		return Value{typ: path.typ, ltree: &ltreePayload{}}, nil
+		return Value{typ: path.typ, installed: installedPayloads{ltree: &ltreePayload{}}}, nil
 	}
-	offset := path.ltree.labels[start].start
+	offset := path.installed.ltree.labels[start].start
 	labels := make([]labelSpan, end-start)
 	for i := range labels {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		span := path.ltree.labels[start+i]
+		span := path.installed.ltree.labels[start+i]
 		labels[i] = labelSpan{span.start - offset, span.end - offset}
 	}
-	text := strings.Clone(path.ltree.text[offset:path.ltree.labels[end-1].end])
-	return Value{typ: path.typ, ltree: &ltreePayload{text: text, labels: labels}}, nil
+	text := strings.Clone(path.installed.ltree.text[offset:path.installed.ltree.labels[end-1].end])
+	return Value{typ: path.typ, installed: installedPayloads{ltree: &ltreePayload{text: text, labels: labels}}}, nil
 }
 
 func ltreePathLCA(ctx context.Context, paths []Value, result *Descriptor) (Value, error) {
 	if len(paths) == 0 {
 		return Null(result), nil
 	}
-	common := len(paths[0].ltree.labels) - 1
+	common := len(paths[0].installed.ltree.labels) - 1
 	if common < 0 {
 		return Null(result), nil
 	}
-	first := paths[0].ltree
+	first := paths[0].installed.ltree
 	for _, path := range paths[1:] {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		if len(path.ltree.labels) == 0 {
+		if len(path.installed.ltree.labels) == 0 {
 			return Null(result), nil
 		}
-		if n := len(path.ltree.labels) - 1; n < common {
+		if n := len(path.installed.ltree.labels) - 1; n < common {
 			common = n
 		}
 		for i := range common {
-			a, b := first.labels[i], path.ltree.labels[i]
-			equal, err := labelEqual(ctx, first.text[a.start:a.end], path.ltree.text[b.start:b.end], 0)
+			a, b := first.labels[i], path.installed.ltree.labels[i]
+			equal, err := labelEqual(ctx, first.text[a.start:a.end], path.installed.ltree.text[b.start:b.end], 0)
 			if err != nil {
 				return Value{}, err
 			}
@@ -308,34 +308,34 @@ func ltreePathLCA(ctx context.Context, paths []Value, result *Descriptor) (Value
 }
 
 func ltreePathConcat(ctx context.Context, a, b Value) (Value, error) {
-	count := len(a.ltree.labels) + len(b.ltree.labels)
+	count := len(a.installed.ltree.labels) + len(b.installed.ltree.labels)
 	if count > 65535 {
 		return Value{}, pathFailure("54000", fmt.Sprintf("number of ltree levels (%d) exceeds the maximum allowed (65535)", count))
 	}
-	if len(a.ltree.labels) == 0 {
+	if len(a.installed.ltree.labels) == 0 {
 		return b, nil
 	}
-	if len(b.ltree.labels) == 0 {
+	if len(b.installed.ltree.labels) == 0 {
 		return a, nil
 	}
 	var text strings.Builder
-	text.Grow(len(a.ltree.text) + len(b.ltree.text) + 1)
-	text.WriteString(a.ltree.text)
+	text.Grow(len(a.installed.ltree.text) + len(b.installed.ltree.text) + 1)
+	text.WriteString(a.installed.ltree.text)
 	text.WriteByte('.')
-	text.WriteString(b.ltree.text)
+	text.WriteString(b.installed.ltree.text)
 	labels := make([]labelSpan, count)
-	for i, span := range a.ltree.labels {
+	for i, span := range a.installed.ltree.labels {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
 		labels[i] = span
 	}
-	offset := len(a.ltree.text) + 1
-	for i, span := range b.ltree.labels {
+	offset := len(a.installed.ltree.text) + 1
+	for i, span := range b.installed.ltree.labels {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}
-		labels[len(a.ltree.labels)+i] = labelSpan{span.start + offset, span.end + offset}
+		labels[len(a.installed.ltree.labels)+i] = labelSpan{span.start + offset, span.end + offset}
 	}
-	return Value{typ: a.typ, ltree: &ltreePayload{text: text.String(), labels: labels}}, nil
+	return Value{typ: a.typ, installed: installedPayloads{ltree: &ltreePayload{text: text.String(), labels: labels}}}, nil
 }

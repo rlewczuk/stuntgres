@@ -36,22 +36,22 @@ func TestCubeInput(t *testing.T) {
 		if err != nil {
 			t.Fatal(tc.text, err)
 		}
-		if !v.validCube() || v.cube.dimension != tc.dimension || v.cube.point != tc.point || len(v.cube.coordinates) != len(tc.bits) {
-			t.Fatal(tc.text, v.cube)
+		if !v.validCube() || v.installed.cube.dimension != tc.dimension || v.installed.cube.point != tc.point || len(v.installed.cube.coordinates) != len(tc.bits) {
+			t.Fatal(tc.text, v.installed.cube)
 		}
 		for i, bits := range tc.bits {
-			if math.Float64bits(v.cube.coordinates[i]) != bits {
-				t.Fatal(tc.text, i, v.cube.coordinates[i], bits)
+			if math.Float64bits(v.installed.cube.coordinates[i]) != bits {
+				t.Fatal(tc.text, i, v.installed.cube.coordinates[i], bits)
 			}
 		}
 	}
 	nan, err := d.Input(context.Background(), "(NaN),(NaN)", -1)
-	if err != nil || nan.cube.point || !math.IsNaN(nan.cube.coordinates[0]) || !math.IsNaN(nan.cube.coordinates[1]) {
+	if err != nil || nan.installed.cube.point || !math.IsNaN(nan.installed.cube.coordinates[0]) || !math.IsNaN(nan.installed.cube.coordinates[1]) {
 		t.Fatal("NaN must not collapse", nan, err)
 	}
 	hundred := "(" + strings.Repeat("1,", 99) + "1)"
 	v, err := d.Input(context.Background(), hundred, -1)
-	if err != nil || v.cube.dimension != 100 {
+	if err != nil || v.installed.cube.dimension != 100 {
 		t.Fatal("100-dimensional boundary", err)
 	}
 	for _, tc := range []struct{ text, code, detail string }{
@@ -112,14 +112,14 @@ func TestCubeIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	same, err := v.Retag(reminted)
-	if err != nil || same.cube != v.cube {
+	if err != nil || same.installed.cube != v.installed.cube {
 		t.Fatal("immutable retag", err)
 	}
 	if _, err := v.Retag(foreign); err == nil {
 		t.Fatal("Retag must not import foreign OID")
 	}
 	mapped, err := v.RemapCube(foreign)
-	if err != nil || mapped.cube != v.cube || mapped.Type() != foreign || v.Type() != d {
+	if err != nil || mapped.installed.cube != v.installed.cube || mapped.Type() != foreign || v.Type() != d {
 		t.Fatal("immutable import", err)
 	}
 	if _, err := v.RemapCube(&Descriptor{id: 45002}); err == nil {
@@ -204,7 +204,7 @@ func TestCubeDiagnosticStages(t *testing.T) {
 			if !errors.As(err, &diagnostic) || diagnostic.Code != tc.code || diagnostic.Message != tc.message || diagnostic.Detail != tc.detail {
 				t.Fatalf("got %#v (%v), want %s / %s / %s", diagnostic, err, tc.code, tc.message, tc.detail)
 			}
-			if v.cube != nil {
+			if v.installed.cube != nil {
 				t.Fatal("failed input published a cube payload")
 			}
 		})
@@ -223,12 +223,12 @@ func TestCubeDiagnosticStages(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := []uint64{1 << 63, 1, 0x4000000000000000, 0x4008000000000000}
-		if !v.validCube() || v.cube.point || v.cube.dimension != 2 {
-			t.Fatal("box representation", v.cube)
+		if !v.validCube() || v.installed.cube.point || v.installed.cube.dimension != 2 {
+			t.Fatal("box representation", v.installed.cube)
 		}
 		for i, bits := range want {
-			if math.Float64bits(v.cube.coordinates[i]) != bits {
-				t.Fatalf("coordinate %d bits=%x want %x", i, math.Float64bits(v.cube.coordinates[i]), bits)
+			if math.Float64bits(v.installed.cube.coordinates[i]) != bits {
+				t.Fatalf("coordinate %d bits=%x want %x", i, math.Float64bits(v.installed.cube.coordinates[i]), bits)
 			}
 		}
 	})
@@ -266,7 +266,7 @@ func TestCubeSameDatum(t *testing.T) {
 		for i, bitPattern := range bits {
 			coordinates[i] = math.Float64frombits(bitPattern)
 		}
-		return Value{typ: cube, cube: &cubePayload{dimension: dimension, point: point, coordinates: coordinates}}
+		return Value{typ: cube, installed: installedPayloads{cube: &cubePayload{dimension: dimension, point: point, coordinates: coordinates}}}
 	}
 	for _, tc := range []struct {
 		name string
@@ -313,7 +313,7 @@ func TestCubeSameDatum(t *testing.T) {
 		return v
 	}
 	a, b := input(cube, "(1,2),(3,4)"), input(cube, "(1,2),(3,4)")
-	if a.cube == b.cube || !SameDatum(a, b) {
+	if a.installed.cube == b.installed.cube || !SameDatum(a, b) {
 		t.Fatal("separately owned equivalent cube payloads must match")
 	}
 	foreign := cubeUnitType(t, cube.ID())
@@ -339,7 +339,7 @@ func TestCubeSameDatum(t *testing.T) {
 		if !SameDatum(Null(d), Null(d)) || SameDatum(Null(d), Null(cube)) {
 			t.Fatal("domain cube NULL descriptor distinction")
 		}
-		invalid := Value{typ: d, cube: &cubePayload{dimension: 1, point: true}}
+		invalid := Value{typ: d, installed: installedPayloads{cube: &cubePayload{dimension: 1, point: true}}}
 		if SameDatum(invalid, invalid) {
 			t.Fatal("shared invalid domain cube payload accepted")
 		}

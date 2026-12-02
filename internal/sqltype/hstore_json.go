@@ -23,7 +23,7 @@ func (v Value) HstoreJSON(ctx context.Context, source, result *Descriptor, loose
 	}
 	var out strings.Builder
 	out.WriteByte('{')
-	for i, pair := range v.hstore.pairs {
+	for i, pair := range v.installed.hstore.pairs {
 		if err := ctx.Err(); err != nil {
 			return Value{}, err
 		}

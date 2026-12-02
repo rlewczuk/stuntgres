@@ -48,18 +48,18 @@ func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, s
 			}
 			coords[i] = math.Float64frombits(native64(p[4+i*8:]))
 		}
-		v.cube = &cubePayload{dimension: n, point: header&0x80000000 != 0, coordinates: coords}
+		v.installed.cube = &cubePayload{dimension: n, point: header&0x80000000 != 0, coordinates: coords}
 	case installedHstore:
 		h, err := nativeHstore(ctx, view, state)
 		if err != nil {
 			return Value{}, err
 		}
-		v.hstore = h
+		v.installed.hstore = h
 	case installedSeg:
 		if len(p) != 12 {
 			return Value{}, nativeLayoutError()
 		}
-		v.seg = SegDatum{LowerBits: native32(p), UpperBits: native32(p[4:]), LowerDigits: p[8], UpperDigits: p[9], LowerMarker: p[10], UpperMarker: p[11]}
+		v.installed.seg = SegDatum{LowerBits: native32(p), UpperBits: native32(p[4:]), LowerDigits: p[8], UpperDigits: p[9], LowerMarker: p[10], UpperMarker: p[11]}
 	case installedLtree:
 		if len(p) < 4 {
 			return Value{}, nativeLayoutError()
@@ -84,19 +84,19 @@ func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, s
 			out.WriteString(p[at+2 : at+2+size])
 			at += (2 + size + 7) & -8
 		}
-		v.ltree = &ltreePayload{text: out.String()}
+		v.installed.ltree = &ltreePayload{text: out.String()}
 	case installedLquery:
 		text, err := nativeLquery(ctx, p)
 		if err != nil {
 			return Value{}, err
 		}
-		v.lquery = &lqueryPayload{text: text}
+		v.installed.lquery = &lqueryPayload{text: text}
 	case installedLtxtquery:
 		text, err := nativeLtxtquery(ctx, p)
 		if err != nil {
 			return Value{}, err
 		}
-		v.ltxtquery = &ltxtqueryPayload{text: text}
+		v.installed.ltxtquery = &ltxtqueryPayload{text: text}
 	case installedQueryInt:
 		if len(p) < 4 {
 			return Value{}, nativeLayoutError()
@@ -140,7 +140,7 @@ func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, s
 		if len(stack) != 1 {
 			return Value{}, nativeLayoutError()
 		}
-		v.queryInt = &queryIntPayload{nodes: nodes, root: stack[0]}
+		v.installed.queryInt = &queryIntPayload{nodes: nodes, root: stack[0]}
 	default:
 		return Value{}, fmt.Errorf("stuntgres: missing native datum reader for %s", d.Name())
 	}

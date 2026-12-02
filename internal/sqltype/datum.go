@@ -38,22 +38,22 @@ func SameDatum(a, b Value) bool {
 	}
 	switch a.typ.BaseType().installedKind() {
 	case installedSeg:
-		return a.seg.valid() && b.seg.valid() && a.seg == b.seg
+		return a.installed.seg.valid() && b.installed.seg.valid() && a.installed.seg == b.installed.seg
 	case installedQueryInt:
 		return a.validQueryInt() && b.validQueryInt() &&
-			(a.queryInt == b.queryInt || slices.Equal(a.queryInt.nodes, b.queryInt.nodes))
+			(a.installed.queryInt == b.installed.queryInt || slices.Equal(a.installed.queryInt.nodes, b.installed.queryInt.nodes))
 	case installedLquery:
-		return a.validLquery() && b.validLquery() && a.lquery.text == b.lquery.text
+		return a.validLquery() && b.validLquery() && a.installed.lquery.text == b.installed.lquery.text
 	case installedLtxtquery:
-		return a.validLtxtquery() && b.validLtxtquery() && a.ltxtquery.text == b.ltxtquery.text
+		return a.validLtxtquery() && b.validLtxtquery() && a.installed.ltxtquery.text == b.installed.ltxtquery.text
 	case installedLtree:
-		return a.validLtree() && b.validLtree() && a.ltree.text == b.ltree.text
+		return a.validLtree() && b.validLtree() && a.installed.ltree.text == b.installed.ltree.text
 	case installedHstore:
-		if !a.validHstore() || !b.validHstore() || len(a.hstore.pairs) != len(b.hstore.pairs) {
+		if !a.validHstore() || !b.validHstore() || len(a.installed.hstore.pairs) != len(b.installed.hstore.pairs) {
 			return false
 		}
-		for i, pair := range a.hstore.pairs {
-			if pair != b.hstore.pairs[i] {
+		for i, pair := range a.installed.hstore.pairs {
+			if pair != b.installed.hstore.pairs[i] {
 				return false
 			}
 		}
@@ -62,14 +62,14 @@ func SameDatum(a, b Value) bool {
 		if !a.validCube() || !b.validCube() {
 			return false
 		}
-		if a.cube == b.cube {
+		if a.installed.cube == b.installed.cube {
 			return true
 		}
-		if a.cube.dimension != b.cube.dimension || a.cube.point != b.cube.point {
+		if a.installed.cube.dimension != b.installed.cube.dimension || a.installed.cube.point != b.installed.cube.point {
 			return false
 		}
-		for i, coordinate := range a.cube.coordinates {
-			if math.Float64bits(coordinate) != math.Float64bits(b.cube.coordinates[i]) {
+		for i, coordinate := range a.installed.cube.coordinates {
+			if math.Float64bits(coordinate) != math.Float64bits(b.installed.cube.coordinates[i]) {
 				return false
 			}
 		}

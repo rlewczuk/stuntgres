@@ -264,13 +264,13 @@ func nativeScalarOutput(ctx context.Context, d *Descriptor, v Value, env OutputE
 	case d.IsCube():
 		return cubeStoredOutput(ctx, v, env)
 	case d.IsSeg():
-		return nativeSegOutput(ctx, v.seg)
+		return nativeSegOutput(ctx, v.installed.seg)
 	case d.IsLtree():
-		return v.ltree.text, nil
+		return v.installed.ltree.text, nil
 	case d.IsLquery():
-		return v.lquery.text, nil
+		return v.installed.lquery.text, nil
 	case d.IsLtxtquery():
-		return v.ltxtquery.text, nil
+		return v.installed.ltxtquery.text, nil
 	case d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc():
 		return nativeISNOutput(d, v)
 	case d.ID() == ACLItem:

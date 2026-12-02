@@ -71,7 +71,7 @@ func HstorePopulateRecord(ctx context.Context, base Value, source *Descriptor, r
 	if !base.null && !base.validCompositePayload() {
 		return Value{}, fmt.Errorf("invalid hstore record payload")
 	}
-	if !base.null && len(replacements.hstore.pairs) == 0 {
+	if !base.null && len(replacements.installed.hstore.pairs) == 0 {
 		if original.IsDeferredRecord() {
 			return RecordValue(original, base)
 		}

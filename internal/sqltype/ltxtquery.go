@@ -282,11 +282,11 @@ func (d *Descriptor) ltxtqueryInput(ctx context.Context, text string) (Value, er
 			events = append(events, event{node: n.right}, event{text: operator}, event{node: n.left})
 		}
 	}
-	return Value{typ: d, ltxtquery: &ltxtqueryPayload{text: out.String(), nodes: nodes}}, nil
+	return Value{typ: d, installed: installedPayloads{ltxtquery: &ltxtqueryPayload{text: out.String(), nodes: nodes}}}, nil
 }
 
 func (v Value) validLtxtquery() bool {
-	return v.ltxtquery != nil && v.ltxtquery.text != "" && len(v.ltxtquery.nodes) != 0
+	return v.installed.ltxtquery != nil && v.installed.ltxtquery.text != "" && len(v.installed.ltxtquery.nodes) != 0
 }
 func (d *Descriptor) ltxtqueryOutput(ctx context.Context, v Value) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -295,7 +295,7 @@ func (d *Descriptor) ltxtqueryOutput(ctx context.Context, v Value) (string, erro
 	if v.typ != d || v.null || !v.validLtxtquery() {
 		return "", fmt.Errorf("invalid ltxtquery payload")
 	}
-	return v.ltxtquery.text, nil
+	return v.installed.ltxtquery.text, nil
 }
 
 // RemapLtxtquery is reserved for a source-authorized catalog import.

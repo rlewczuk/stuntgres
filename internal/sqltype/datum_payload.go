@@ -58,7 +58,11 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 		v.statisticArray, other.statisticArray = nil, nil
 	}
 	if v.typ != nil && other.typ != nil && (v.typ.BaseType().IsSeg() || other.typ.BaseType().IsSeg()) {
-		if !v.typ.BaseType().IsSeg() || !other.typ.BaseType().IsSeg() || !v.seg.valid() || !other.seg.valid() || v.seg != other.seg {
+		if !v.typ.BaseType().IsSeg() ||
+			!other.typ.BaseType().IsSeg() ||
+			!v.installed.seg.valid() ||
+			!other.installed.seg.valid() ||
+			v.installed.seg != other.installed.seg {
 			return false, nil
 		}
 	}
@@ -76,39 +80,39 @@ func (v Value) SamePayload(ctx context.Context, other Value) (bool, error) {
 		v.float4Raw, other.float4Raw = 0, 0
 		v.float4RawValid, other.float4RawValid = false, false
 	}
-	if v.hstore != nil || other.hstore != nil {
-		if !v.validHstore() || !other.validHstore() || len(v.hstore.pairs) != len(other.hstore.pairs) {
+	if v.installed.hstore != nil || other.installed.hstore != nil {
+		if !v.validHstore() || !other.validHstore() || len(v.installed.hstore.pairs) != len(other.installed.hstore.pairs) {
 			return false, nil
 		}
-		for i, pair := range v.hstore.pairs {
+		for i, pair := range v.installed.hstore.pairs {
 			if i&255 == 0 {
 				if err := ctx.Err(); err != nil {
 					return false, err
 				}
 			}
-			if pair != other.hstore.pairs[i] {
+			if pair != other.installed.hstore.pairs[i] {
 				return false, nil
 			}
 		}
-		v.hstore, other.hstore = nil, nil
+		v.installed.hstore, other.installed.hstore = nil, nil
 	}
-	if v.lquery != nil || other.lquery != nil {
-		if !v.validLquery() || !other.validLquery() || v.lquery.text != other.lquery.text {
+	if v.installed.lquery != nil || other.installed.lquery != nil {
+		if !v.validLquery() || !other.validLquery() || v.installed.lquery.text != other.installed.lquery.text {
 			return false, nil
 		}
-		v.lquery, other.lquery = nil, nil
+		v.installed.lquery, other.installed.lquery = nil, nil
 	}
-	if v.ltxtquery != nil || other.ltxtquery != nil {
-		if !v.validLtxtquery() || !other.validLtxtquery() || v.ltxtquery.text != other.ltxtquery.text {
+	if v.installed.ltxtquery != nil || other.installed.ltxtquery != nil {
+		if !v.validLtxtquery() || !other.validLtxtquery() || v.installed.ltxtquery.text != other.installed.ltxtquery.text {
 			return false, nil
 		}
-		v.ltxtquery, other.ltxtquery = nil, nil
+		v.installed.ltxtquery, other.installed.ltxtquery = nil, nil
 	}
-	if v.ltree != nil || other.ltree != nil {
-		if !v.validLtree() || !other.validLtree() || v.ltree.text != other.ltree.text {
+	if v.installed.ltree != nil || other.installed.ltree != nil {
+		if !v.validLtree() || !other.validLtree() || v.installed.ltree.text != other.installed.ltree.text {
 			return false, nil
 		}
-		v.ltree, other.ltree = nil, nil
+		v.installed.ltree, other.installed.ltree = nil, nil
 	}
 	if v.statistics != nil || other.statistics != nil {
 		if !v.validStatistics() || !other.validStatistics() || !sameStatistics(v.statistics, other.statistics) {

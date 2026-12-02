@@ -532,15 +532,9 @@ type Value struct {
 	multirange      *multirangePayload
 	network         networkDatum
 	aclitem         aclitemDatum
-	queryInt        *queryIntPayload
-	seg             SegDatum
-	lquery          *lqueryPayload
-	ltree           *ltreePayload
-	ltxtquery       *ltxtqueryPayload
-	hstore          *hstorePayload
+	installed       installedPayloads
 	ftsVector       *fts.Vector
 	ftsQuery        *fts.Query
-	cube            *cubePayload
 	geometry        *geometryPayload
 	path            *pathPayload
 	circle          circleDatum
@@ -2936,19 +2930,19 @@ func (p Comparison) Compare(ctx context.Context, a, b Value, input InputEnvironm
 		if !a.validLtree() || !b.validLtree() {
 			return 0, fmt.Errorf("invalid ltree comparison payload")
 		}
-		return compareLtree(ctx, a.ltree, b.ltree)
+		return compareLtree(ctx, a.installed.ltree, b.installed.ltree)
 	}
 	if p.left.IsHstore() {
 		if !a.validHstore() || !b.validHstore() {
 			return 0, fmt.Errorf("invalid hstore comparison payload")
 		}
-		return compareHstore(ctx, a.hstore, b.hstore)
+		return compareHstore(ctx, a.installed.hstore, b.installed.hstore)
 	}
 	if p.left.IsCube() {
 		if !a.validCube() || !b.validCube() {
 			return 0, fmt.Errorf("invalid cube comparison payload")
 		}
-		return compareCube(a.cube, b.cube), nil
+		return compareCube(a.installed.cube, b.installed.cube), nil
 	}
 	if p.left.IsRange() {
 		return p.left.compareRangeValues(ctx, a.rangeDatum, b.rangeDatum, input)

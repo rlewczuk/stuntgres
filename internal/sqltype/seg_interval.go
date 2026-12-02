@@ -65,14 +65,14 @@ func (p SegIntervalPlan) Evaluate(ctx context.Context, values [2]Value) (Value, 
 		return Value{}, fmt.Errorf("invalid seg interval plan")
 	}
 	for _, v := range values {
-		if v.typ != p.input || !v.null && !v.seg.valid() {
+		if v.typ != p.input || !v.null && !v.installed.seg.valid() {
 			return Value{}, fmt.Errorf("invalid seg interval operand")
 		}
 	}
 	if values[0].null || values[1].null {
 		return Null(p.result), nil
 	}
-	x, y := values[0].seg, values[1].seg
+	x, y := values[0].installed.seg, values[1].installed.seg
 	a, b := math.Float32frombits(x.LowerBits), math.Float32frombits(x.UpperBits)
 	c, d := math.Float32frombits(y.LowerBits), math.Float32frombits(y.UpperBits)
 	var result bool
