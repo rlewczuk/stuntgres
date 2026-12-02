@@ -7,15 +7,7 @@ import (
 
 func (c *Journal) RecordCandidateSecurityLabels(base *catalog.State, candidate *catalog.Candidate) {
 	for key, record := range candidate.SecurityLabelReads() {
-		if _, private := c.SecurityLabels.Current[key]; private {
-			continue
-		}
-		if c.SecurityLabels.Reads == nil {
-			c.SecurityLabels.Reads = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
-		}
-		if _, exists := c.SecurityLabels.Reads[key]; !exists {
-			c.SecurityLabels.Reads[key] = record
-		}
+		c.SecurityLabels.observe(key, record)
 	}
 	for key, record := range candidate.SecurityLabelChanges() {
 		c.RecordSecurityLabel(base, key, record)
@@ -26,14 +18,7 @@ func (c *Journal) RecordCandidateSecurityLabels(base *catalog.State, candidate *
 // later command replaces or removes the same transaction-private association.
 // The caller owns the journal and holds Engine.Mu; records are immutable.
 func (c *Journal) RecordSecurityLabel(committed *catalog.State, key catalog.SecurityLabelKey, record *catalog.SecurityLabelRecord) {
-	if c.SecurityLabels.Originals == nil {
-		c.SecurityLabels.Originals = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
-		c.SecurityLabels.Current = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
-	}
-	if _, exists := c.SecurityLabels.Originals[key]; !exists {
-		c.SecurityLabels.Originals[key] = committed.SecurityLabel(key)
-	}
-	c.SecurityLabels.Current[key] = record
+	c.SecurityLabels.record(key, record, committed.SecurityLabel(key))
 	c.InvalidatePrivateRead()
 }
 func (c *Journal) mergeSecurityLabels(base, observed *catalog.State, candidate *catalog.Candidate) error {

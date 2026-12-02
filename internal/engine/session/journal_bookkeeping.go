@@ -119,14 +119,7 @@ func (c *Journal) RecordDescriptor(base *catalog.State, a ids.ObjectAddress, d c
 // RecordDefaultACL records record (nil for a removal) as the private default
 // ACL of key, first remembering base's record.
 func (c *Journal) RecordDefaultACL(base *catalog.State, key catalog.DefaultACLKey, record *catalog.DefaultACLRecord) {
-	if c.DefaultACLs.Originals == nil {
-		c.DefaultACLs.Originals = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
-		c.DefaultACLs.Current = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
-	}
-	if _, exists := c.DefaultACLs.Originals[key]; !exists {
-		c.DefaultACLs.Originals[key] = base.DefaultACL(key)
-	}
-	c.DefaultACLs.Current[key] = record
+	c.DefaultACLs.record(key, record, base.DefaultACL(key))
 	c.InvalidatePrivateRead()
 }
 
@@ -142,14 +135,7 @@ func (c *Journal) ObserveCreationACL(
 ) authorization.ACLValue {
 	for _, namespace := range []ids.ObjectAddress{{}, schema} {
 		key := catalog.DefaultACLKey{Creator: owner, Schema: namespace, Class: class}
-		if _, private := c.DefaultACLs.Current[key]; !private {
-			if c.DefaultACLs.Reads == nil {
-				c.DefaultACLs.Reads = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
-			}
-			if _, exists := c.DefaultACLs.Reads[key]; !exists {
-				c.DefaultACLs.Reads[key] = base.DefaultACL(key)
-			}
-		}
+		c.DefaultACLs.observe(key, base.DefaultACL(key))
 		if schema == (ids.ObjectAddress{}) {
 			break
 		}
@@ -163,15 +149,7 @@ func (c *Journal) RecordCandidateDefaults(base *catalog.State, candidate *catalo
 	c.RecordCandidateInitialPrivileges(base, candidate)
 	c.RecordCandidateSecurityLabels(base, candidate)
 	for key, record := range candidate.DefaultReads() {
-		if _, private := c.DefaultACLs.Current[key]; private {
-			continue
-		}
-		if c.DefaultACLs.Reads == nil {
-			c.DefaultACLs.Reads = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
-		}
-		if _, exists := c.DefaultACLs.Reads[key]; !exists {
-			c.DefaultACLs.Reads[key] = record
-		}
+		c.DefaultACLs.observe(key, record)
 	}
 	for key, record := range candidate.DefaultACLs() {
 		c.RecordDefaultACL(base, key, record)
