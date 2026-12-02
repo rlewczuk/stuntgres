@@ -88,16 +88,16 @@ func geometryConversionOwner(d *Descriptor) *Descriptor {
 	case Float8:
 		return d
 	case Point:
-		return d.pointFloat
+		return d.geometry.pointFloat
 	case Circle:
-		return d.circleFloat
+		return d.geometry.circleFloat
 	case Box, Line, Lseg, Path:
-		if d.geometryPoint != nil {
-			return d.geometryPoint.pointFloat
+		if d.geometry.point != nil {
+			return d.geometry.point.geometry.pointFloat
 		}
 	case Polygon:
-		if d.polygonPoint != nil {
-			return d.polygonPoint.pointFloat
+		if d.geometry.polygonPoint != nil {
+			return d.geometry.polygonPoint.geometry.pointFloat
 		}
 	}
 	return nil
@@ -122,7 +122,7 @@ func BindGeometryConversion(op GeometryConversion, result Usage, inputs [2]Usage
 		u := inputs[i]
 		authorized := geometryConversionOwner(u.Type) == owner
 		if op.Formal(i) == Int4 {
-			authorized = result.Type.polygonInt != nil && u.Type == result.Type.polygonInt
+			authorized = result.Type.geometry.polygonInt != nil && u.Type == result.Type.geometry.polygonInt
 		}
 		if u.Type == nil || u.Type.id != op.Formal(i) || u != u.Type.Usage() || !authorized {
 			return GeometryConversionPlan{}, fmt.Errorf("invalid geometry conversion operand")

@@ -88,9 +88,9 @@ func TestFTSArrayConfigTypedAuthority(t *testing.T) {
 		case "element":
 			array.element = foreign[Text]
 		case "text":
-			array.ftsText = foreign[Text]
+			array.fts.text = foreign[Text]
 		case "vector":
-			array.ftsVector = foreign[TSVector]
+			array.fts.vector = foreign[TSVector]
 		}
 		if _, err := BindFTSVector(FTSArrayToVector, types[TSVector].Usage(), [3]Usage{array.Usage()}); err == nil {
 			t.Fatal("forged companion authority", damage)
@@ -99,7 +99,7 @@ func TestFTSArrayConfigTypedAuthority(t *testing.T) {
 	// Fresh template clones must reconnect the constructor's bidirectional
 	// TEXT[]/TSVECTOR/TEXT links entirely within the new descriptor generation.
 	for _, generation := range []map[ID]*Descriptor{types, foreign} {
-		if generation[1009].ftsVector != generation[TSVector] || generation[1009].ftsText != generation[Text] || generation[TSVector].ftsTextArray != generation[1009] {
+		if generation[1009].fts.vector != generation[TSVector] || generation[1009].fts.text != generation[Text] || generation[TSVector].fts.textArray != generation[1009] {
 			t.Fatal("constructor companions escaped builtin generation")
 		}
 	}

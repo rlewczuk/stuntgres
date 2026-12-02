@@ -108,8 +108,8 @@ func TestFTSRankTypedPlan(t *testing.T) {
 					}
 					copyVector, copyArray := *types[TSVector], *types[1021]
 					copyArray.element = foreign[Float4]
-					copyArray.ftsVector = &copyVector
-					copyVector.ftsRealArray = &copyArray
+					copyArray.fts.vector = &copyVector
+					copyVector.fts.realArray = &copyArray
 					badUsage := usages
 					badUsage[0] = copyArray.Usage()
 					badUsage[1] = copyVector.Usage()

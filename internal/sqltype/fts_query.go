@@ -85,7 +85,7 @@ func BindFTSQuery(op FTSQueryFunction, result Usage, args [3]Usage) (FTSQueryPla
 	for i := 1; i < op.Arity(); i++ {
 		expected := source
 		if op.Formal(i) == Text {
-			expected = source.ftsText
+			expected = source.fts.text
 		}
 		if p.inputs[i] != expected {
 			return FTSQueryPlan{}, fmt.Errorf("foreign query function operand authority")
@@ -93,10 +93,10 @@ func BindFTSQuery(op FTSQueryFunction, result Usage, args [3]Usage) (FTSQueryPla
 	}
 	expected := source
 	if op == FTSNumNode {
-		expected = source.ftsDistance
+		expected = source.fts.distance
 	}
 	if op == FTSQueryTree {
-		expected = source.ftsText
+		expected = source.fts.text
 	}
 	if p.result != expected {
 		return FTSQueryPlan{}, fmt.Errorf("foreign query function result authority")

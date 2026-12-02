@@ -127,7 +127,7 @@ func BindFTS(op FTSOperator, result Usage, args [3]Usage) (FTSPlan, error) {
 	}
 	source := p.inputs[0]
 	if op >= FTSMatchVQ && op <= FTSMatchTQ {
-		p.vector, p.query = source.ftsVector, source.ftsQuery
+		p.vector, p.query = source.fts.vector, source.fts.query
 		if p.vector == nil || p.query == nil {
 			return FTSPlan{}, fmt.Errorf("missing FTS match authority")
 		}
@@ -136,7 +136,7 @@ func BindFTS(op FTSOperator, result Usage, args [3]Usage) (FTSPlan, error) {
 		case TSVector:
 			expected = p.vector
 		case Text:
-			expected = source.ftsText
+			expected = source.fts.text
 		}
 		if p.inputs[1] != expected {
 			return FTSPlan{}, fmt.Errorf("foreign FTS operand authority")
@@ -146,9 +146,9 @@ func BindFTS(op FTSOperator, result Usage, args [3]Usage) (FTSPlan, error) {
 	}
 	expected := source
 	if op.ResultID() == Bool {
-		expected = source.ftsBoolean
+		expected = source.fts.boolean
 	}
-	if result.Type != expected || op == FTSPhraseDistance && p.inputs[2] != source.ftsDistance {
+	if result.Type != expected || op == FTSPhraseDistance && p.inputs[2] != source.fts.distance {
 		return FTSPlan{}, fmt.Errorf("foreign FTS result authority")
 	}
 	return p, nil

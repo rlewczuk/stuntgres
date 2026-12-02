@@ -81,7 +81,7 @@ func TestBuiltinsCopyTemplate(t *testing.T) {
 		}
 	}
 	vector := byID[TSVector]
-	if vector.ftsReal != byID[Float4] || vector.ftsRealArray != byID[1021] || vector.ftsConfig != byID[Regconfig] || vector.ftsRealArray.element != byID[Float4] || byID[Regconfig].ftsVector != vector || byID[1021].ftsVector != vector {
+	if vector.fts.real != byID[Float4] || vector.fts.realArray != byID[1021] || vector.fts.config != byID[Regconfig] || vector.fts.realArray.element != byID[Float4] || byID[Regconfig].fts.vector != vector || byID[1021].fts.vector != vector {
 		t.Fatal("ranking/headline companions escaped the cloned generation")
 	}
 }

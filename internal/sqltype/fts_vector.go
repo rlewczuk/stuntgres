@@ -95,15 +95,15 @@ func vectorCompanion(source *Descriptor, id ID) *Descriptor {
 	case TSVector:
 		return source
 	case Int4:
-		return source.ftsDistance
+		return source.fts.distance
 	case Char:
-		return source.ftsChar
+		return source.fts.char
 	case Text:
-		return source.ftsText
+		return source.fts.text
 	case 1009:
-		return source.ftsTextArray
+		return source.fts.textArray
 	case 1002:
-		return source.ftsCharArray
+		return source.fts.charArray
 	}
 	return nil
 }
@@ -113,19 +113,19 @@ func BindFTSVector(op FTSVectorFunction, result Usage, args [3]Usage) (FTSVector
 	}
 	source := args[0].Type
 	if op == FTSArrayToVector {
-		source = source.ftsVector
+		source = source.fts.vector
 	}
 	if source == nil || source.id != TSVector {
 		return FTSVectorPlan{}, fmt.Errorf("invalid vector function authority")
 	}
-	if op == FTSArrayToVector && args[0].Type.ftsText != source.ftsText {
+	if op == FTSArrayToVector && args[0].Type.fts.text != source.fts.text {
 		return FTSVectorPlan{}, fmt.Errorf("foreign constructor text authority")
 	}
 	p := FTSVectorPlan{operation: op, result: result.Type}
 	if result.Type == nil || result.Type != vectorCompanion(source, op.ResultID()) || result != result.Type.Usage() {
 		return FTSVectorPlan{}, fmt.Errorf("foreign vector result authority")
 	}
-	if op == FTSVectorToArray && (!result.Type.Concrete() || result.Type.element != source.ftsText) {
+	if op == FTSVectorToArray && (!result.Type.Concrete() || result.Type.element != source.fts.text) {
 		return FTSVectorPlan{}, fmt.Errorf("foreign vector result element authority")
 	}
 	for i, arg := range args {
@@ -142,9 +142,9 @@ func BindFTSVector(op FTSVectorFunction, result Usage, args [3]Usage) (FTSVector
 			return FTSVectorPlan{}, fmt.Errorf("foreign vector operand authority")
 		}
 		if expected.IsArray() {
-			element := source.ftsText
+			element := source.fts.text
 			if op.Formal(i) == 1002 {
-				element = source.ftsChar
+				element = source.fts.char
 			}
 			if expected.element != element {
 				return FTSVectorPlan{}, fmt.Errorf("foreign vector array element authority")

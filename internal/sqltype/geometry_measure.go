@@ -87,14 +87,14 @@ func BindGeometryMeasure(op GeometryMeasure, result Usage, inputs [2]Usage) (Geo
 		var scalar *Descriptor
 		switch result.Type.id {
 		case Bool:
-			if input.id == Path && input.geometryPoint != nil {
-				scalar = input.geometryPoint.pointBoolean
+			if input.id == Path && input.geometry.point != nil {
+				scalar = input.geometry.point.geometry.pointBoolean
 			}
 		case Int4:
 			if input.id == Path {
-				scalar = input.pathInt
+				scalar = input.geometry.pathInt
 			} else if input.id == Polygon {
-				scalar = input.polygonInt
+				scalar = input.geometry.polygonInt
 			}
 		}
 		if scalar != nil && result.Type == scalar {

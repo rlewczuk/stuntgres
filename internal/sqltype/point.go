@@ -38,13 +38,13 @@ func (d *Descriptor) pointInput(text string) (Value, error) {
 func pointFetch(v Value, bounds []ArraySubscriptValue) (Value, error) {
 	d := v.typ.BaseType()
 	if v.null || len(bounds) != 1 || bounds[0].UpperNull || bounds[0].Upper < 0 || bounds[0].Upper > 1 {
-		return Null(d.pointFloat), nil
+		return Null(d.geometry.pointFloat), nil
 	}
 	x, y := pointCoordinates(v)
 	if bounds[0].Upper == 1 {
 		x = y
 	}
-	return Float(d.pointFloat, x)
+	return Float(d.geometry.pointFloat, x)
 }
 
 func pointSet(v Value, bounds []ArraySubscriptValue, rhs Value, slice bool) (Value, error) {
@@ -63,7 +63,7 @@ func pointSet(v Value, bounds []ArraySubscriptValue, rhs Value, slice bool) (Val
 	if index < 0 || index > 1 {
 		return Value{}, sqlstate.New("2202E", "array subscript out of range")
 	}
-	if rhs.typ != d.pointFloat {
+	if rhs.typ != d.geometry.pointFloat {
 		return Value{}, fmt.Errorf("invalid point coordinate assignment")
 	}
 	x, y := pointCoordinates(v)

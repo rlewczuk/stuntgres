@@ -45,8 +45,8 @@ func BindFTSHeadline(op FTSHeadlineFunction, result Usage, args [4]Usage) (FTSHe
 	if args[0].Type == nil {
 		return FTSHeadlinePlan{}, fmt.Errorf("missing headline authority")
 	}
-	vector := args[0].Type.ftsVector
-	if vector == nil || result.Type == nil || result.Type != vector.ftsText || result.Typmod != result.Type.Usage().Typmod || !result.Valid() {
+	vector := args[0].Type.fts.vector
+	if vector == nil || result.Type == nil || result.Type != vector.fts.text || result.Typmod != result.Type.Usage().Typmod || !result.Valid() {
 		return FTSHeadlinePlan{}, fmt.Errorf("foreign headline result authority")
 	}
 	p := FTSHeadlinePlan{operation: op, result: result.Type}
@@ -96,7 +96,7 @@ func FTSHeadlineResult(ctx context.Context, result *Descriptor, document *fts.He
 	if result == nil ||
 		result.id != Text ||
 		query.typ == nil ||
-		query.typ.ftsText != result ||
+		query.typ.fts.text != result ||
 		query.typ.id != TSQuery ||
 		query.null ||
 		!query.validFTS() ||
@@ -104,12 +104,12 @@ func FTSHeadlineResult(ctx context.Context, result *Descriptor, document *fts.He
 		options.null {
 		return Value{}, fmt.Errorf("foreign headline runtime authority")
 	}
-	vector := result.ftsVector
-	if vector == nil || vector.ftsQuery != query.typ || vector.ftsDistance == nil {
+	vector := result.fts.vector
+	if vector == nil || vector.fts.query != query.typ || vector.fts.distance == nil {
 		return Value{}, fmt.Errorf("invalid headline companion authority")
 	}
 	parsed, err := fts.ParseHeadlineOptions(ctx, options.text, func(text string) (int32, error) {
-		v, err := vector.ftsDistance.integerInput(text)
+		v, err := vector.fts.distance.integerInput(text)
 		return int32(v.integer), err
 	})
 	if err != nil {

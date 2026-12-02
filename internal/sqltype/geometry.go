@@ -23,10 +23,10 @@ func pointCoordinates(v Value) (float64, float64) {
 
 func (d *Descriptor) SubscriptElement() *Descriptor {
 	if d.id == Box || d.id == Lseg {
-		return d.geometryPoint
+		return d.geometry.point
 	}
 	if d.id == Point {
-		return d.pointFloat
+		return d.geometry.pointFloat
 	}
 	return d.element
 }
@@ -220,13 +220,13 @@ func boxSame(a, b Value) (bool, error) {
 func geometryPairFetch(v Value, bounds []ArraySubscriptValue) (Value, error) {
 	d := v.Type().BaseType()
 	if v.null || len(bounds) != 1 || bounds[0].UpperNull || bounds[0].Upper < 0 || bounds[0].Upper > 1 {
-		return Null(d.geometryPoint), nil
+		return Null(d.geometry.point), nil
 	}
 	if v.geometry == nil {
 		return Value{}, fmt.Errorf("missing geometry payload")
 	}
 	i := int(bounds[0].Upper) * 2
-	return pointValue(d.geometryPoint, v.geometry.coordinates[i], v.geometry.coordinates[i+1]), nil
+	return pointValue(d.geometry.point, v.geometry.coordinates[i], v.geometry.coordinates[i+1]), nil
 }
 
 func geometryPairSet(v Value, bounds []ArraySubscriptValue, rhs Value, slice bool) (Value, error) {

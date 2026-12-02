@@ -94,9 +94,9 @@ func BindCircle(op CircleOperator, result, left, right Usage) (CirclePlan, error
 		result != result.Type.Usage() {
 		return CirclePlan{}, fmt.Errorf("invalid circle signature")
 	}
-	expected := left.Type.circleBoolean
+	expected := left.Type.geometry.circleBoolean
 	if op.ResultID() == Float8 {
-		expected = left.Type.circleFloat
+		expected = left.Type.geometry.circleFloat
 	}
 	if result.Type != expected {
 		return CirclePlan{}, fmt.Errorf("foreign circle result authority")

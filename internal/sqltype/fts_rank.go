@@ -62,17 +62,17 @@ func rankCompanion(vector *Descriptor, id ID) *Descriptor {
 	case TSVector:
 		return vector
 	case TSQuery:
-		return vector.ftsQuery
+		return vector.fts.query
 	case Int4:
-		return vector.ftsDistance
+		return vector.fts.distance
 	case Float4:
-		return vector.ftsReal
+		return vector.fts.real
 	case 1021:
-		return vector.ftsRealArray
+		return vector.fts.realArray
 	case Text:
-		return vector.ftsText
+		return vector.fts.text
 	case Regconfig:
-		return vector.ftsConfig
+		return vector.fts.config
 	}
 	return nil
 }
@@ -80,8 +80,8 @@ func BindFTSRank(op FTSRankFunction, result Usage, args [4]Usage) (FTSRankPlan, 
 	if args[0].Type == nil {
 		return FTSRankPlan{}, fmt.Errorf("missing rank authority")
 	}
-	vector := args[0].Type.ftsVector
-	if vector == nil || vector.id != TSVector || result.Type == nil || result.Type != vector.ftsReal || result != result.Type.Usage() {
+	vector := args[0].Type.fts.vector
+	if vector == nil || vector.id != TSVector || result.Type == nil || result.Type != vector.fts.real || result != result.Type.Usage() {
 		return FTSRankPlan{}, fmt.Errorf("foreign rank result authority")
 	}
 	p := FTSRankPlan{operation: op, result: result.Type}
@@ -96,7 +96,7 @@ func BindFTSRank(op FTSRankFunction, result Usage, args [4]Usage) (FTSRankPlan, 
 		if expected == nil || arg.Type != expected || arg.Typmod != expected.Usage().Typmod || !arg.Valid() {
 			return FTSRankPlan{}, fmt.Errorf("foreign rank operand authority")
 		}
-		if expected.id == 1021 && expected.element != vector.ftsReal {
+		if expected.id == 1021 && expected.element != vector.fts.real {
 			return FTSRankPlan{}, fmt.Errorf("foreign rank array element authority")
 		}
 		p.inputs[i] = expected

@@ -73,9 +73,9 @@ func BindPolygon(op PolygonOperator, result, left, right Usage) (PolygonPlan, er
 	if l == Point {
 		polygon = right.Type
 	}
-	if polygon.polygonBoolean != result.Type ||
-		l == Point && left.Type != polygon.polygonPoint ||
-		r == Point && right.Type != polygon.polygonPoint ||
+	if polygon.geometry.polygonBoolean != result.Type ||
+		l == Point && left.Type != polygon.geometry.polygonPoint ||
+		r == Point && right.Type != polygon.geometry.polygonPoint ||
 		l == Polygon && r == Polygon && left.Type != right.Type {
 		return PolygonPlan{}, fmt.Errorf("foreign polygon authority")
 	}

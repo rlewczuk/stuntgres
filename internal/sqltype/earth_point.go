@@ -22,7 +22,7 @@ func BindEarthPoint(result, left, right Usage) (EarthPointPlan, error) {
 		result != result.Type.Usage() {
 		return EarthPointPlan{}, fmt.Errorf("invalid earth point signature")
 	}
-	if result.Type != left.Type.pointFloat {
+	if result.Type != left.Type.geometry.pointFloat {
 		return EarthPointPlan{}, fmt.Errorf("foreign earth point result authority")
 	}
 	return EarthPointPlan{left.Type, result.Type}, nil

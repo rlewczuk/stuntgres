@@ -99,12 +99,12 @@ func cloneBuiltins() []*Descriptor {
 func (d *Descriptor) descriptorPointers() [33]**Descriptor {
 	return [33]**Descriptor{
 		&d.base.Type, &d.element, &d.rangeSubtype, &d.rangeBoolean, &d.multirangeRange,
-		&d.multirangeCompanion, &d.networkCIDR, &d.networkMasklen, &d.networkBoolean,
-		&d.geometryPoint, &d.circleBoolean, &d.circleFloat, &d.pointBoolean, &d.pointFloat,
-		&d.polygonBoolean, &d.polygonPoint, &d.polygonInt, &d.pathInt, &d.ftsBoolean,
-		&d.ftsDistance, &d.ftsText, &d.ftsChar, &d.ftsTextArray, &d.ftsCharArray,
-		&d.ftsVector, &d.ftsQuery,
-		&d.ftsReal, &d.ftsRealArray, &d.ftsConfig,
+		&d.multirangeCompanion, &d.network.cidr, &d.network.masklen, &d.network.boolean,
+		&d.geometry.point, &d.geometry.circleBoolean, &d.geometry.circleFloat, &d.geometry.pointBoolean, &d.geometry.pointFloat,
+		&d.geometry.polygonBoolean, &d.geometry.polygonPoint, &d.geometry.polygonInt, &d.geometry.pathInt, &d.fts.boolean,
+		&d.fts.distance, &d.fts.text, &d.fts.char, &d.fts.textArray, &d.fts.charArray,
+		&d.fts.vector, &d.fts.query,
+		&d.fts.real, &d.fts.realArray, &d.fts.config,
 		&d.catalogNullOwner, &d.queryNullOwner, &d.polymorphicOwner,
 		&d.statisticsProducerOwner,
 	}

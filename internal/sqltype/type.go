@@ -128,42 +128,70 @@ type codec interface {
 
 // Descriptor has no mutable or execution-local state. Catalogs own generations.
 type Descriptor struct {
-	id                                  ID
-	name, sql, database                 string
-	base                                Usage
-	ownDomainChecks, domainChecks       bool
-	ownDomainNotNull, domainNotNull     bool
-	element                             *Descriptor
-	associatedArray                     ID
-	delimiter                           byte
-	gistKeyLength                       int16
-	enum                                *enumDefinition
-	installed                           installedKind
-	composite                           *compositeDefinition
-	rangeSubtype                        *Descriptor
-	customRange                         *RangeDefinition
-	rangeBoolean                        *Descriptor
-	multirangeRange                     *Descriptor
-	multirangeCompanion                 *Descriptor
-	networkCIDR                         *Descriptor
-	networkMasklen                      *Descriptor
-	networkBoolean                      *Descriptor
-	geometryPoint                       *Descriptor
-	circleBoolean, circleFloat          *Descriptor
-	pointBoolean, pointFloat            *Descriptor
-	polygonBoolean, polygonPoint        *Descriptor
-	polygonInt                          *Descriptor
-	pathInt                             *Descriptor
-	ftsBoolean, ftsDistance, ftsText    *Descriptor
-	ftsChar, ftsTextArray, ftsCharArray *Descriptor
-	ftsVector, ftsQuery                 *Descriptor
-	ftsReal, ftsRealArray, ftsConfig    *Descriptor
-	lookupOnly                          bool
-	catalogNullOwner                    *Descriptor // Self on authentic restricted catalog result descriptors.
-	queryNullOwner                      *Descriptor // Self only on canonical query-only pseudo NULL identities.
-	polymorphicOwner                    *Descriptor // Self only on canonical polymorphic signature identities.
-	statisticsProducerOwner             *Descriptor // Self only on genuine internal MCV/tree producers.
-	namespace                           string
+	id                              ID
+	name, sql, database             string
+	base                            Usage
+	ownDomainChecks, domainChecks   bool
+	ownDomainNotNull, domainNotNull bool
+	element                         *Descriptor
+	associatedArray                 ID
+	delimiter                       byte
+	gistKeyLength                   int16
+	enum                            *enumDefinition
+	installed                       installedKind
+	composite                       *compositeDefinition
+	rangeSubtype                    *Descriptor
+	customRange                     *RangeDefinition
+	rangeBoolean                    *Descriptor
+	multirangeRange                 *Descriptor
+	multirangeCompanion             *Descriptor
+	network                         networkCompanions
+	geometry                        geometryCompanions
+	fts                             ftsCompanions
+	lookupOnly                      bool
+	catalogNullOwner                *Descriptor // Self on authentic restricted catalog result descriptors.
+	queryNullOwner                  *Descriptor // Self only on canonical query-only pseudo NULL identities.
+	polymorphicOwner                *Descriptor // Self only on canonical polymorphic signature identities.
+	statisticsProducerOwner         *Descriptor // Self only on genuine internal MCV/tree producers.
+	namespace                       string
+}
+
+// networkCompanions are the builtin descriptors of the same generation that
+// network operators return.
+type networkCompanions struct {
+	cidr    *Descriptor
+	masklen *Descriptor
+	boolean *Descriptor
+}
+
+// geometryCompanions are the builtin descriptors of the same generation that
+// geometric operators take or return.
+type geometryCompanions struct {
+	point          *Descriptor
+	circleBoolean  *Descriptor
+	circleFloat    *Descriptor
+	pointBoolean   *Descriptor
+	pointFloat     *Descriptor
+	polygonBoolean *Descriptor
+	polygonPoint   *Descriptor
+	polygonInt     *Descriptor
+	pathInt        *Descriptor
+}
+
+// ftsCompanions are the builtin descriptors of the same generation that text
+// search functions take or return.
+type ftsCompanions struct {
+	boolean   *Descriptor
+	distance  *Descriptor
+	text      *Descriptor
+	char      *Descriptor
+	textArray *Descriptor
+	charArray *Descriptor
+	vector    *Descriptor
+	query     *Descriptor
+	real      *Descriptor
+	realArray *Descriptor
+	config    *Descriptor
 }
 
 func (d *Descriptor) ID() ID          { return d.id }
@@ -400,27 +428,27 @@ func buildBuiltins() []*Descriptor {
 	}
 	for _, d := range types {
 		if d.id == Box || d.id == Lseg || d.id == Line || d.id == Path {
-			d.geometryPoint = geometryPoint
+			d.geometry.point = geometryPoint
 		}
 		if d.id == Path {
-			d.pathInt = integer
+			d.geometry.pathInt = integer
 		}
 		if IsNetwork(d.id) {
-			d.networkCIDR, d.networkMasklen = networkCIDR, integer
-			d.networkBoolean = networkBoolean
+			d.network.cidr, d.network.masklen = networkCIDR, integer
+			d.network.boolean = networkBoolean
 		}
 		if d.id == Circle {
-			d.circleBoolean, d.circleFloat = networkBoolean, circleFloat
+			d.geometry.circleBoolean, d.geometry.circleFloat = networkBoolean, circleFloat
 		}
 		if d.id == Point {
-			d.pointBoolean, d.pointFloat = networkBoolean, circleFloat
+			d.geometry.pointBoolean, d.geometry.pointFloat = networkBoolean, circleFloat
 		}
 		if d.id == Polygon {
-			d.polygonBoolean, d.polygonPoint = networkBoolean, geometryPoint
-			d.polygonInt = integer
+			d.geometry.polygonBoolean, d.geometry.polygonPoint = networkBoolean, geometryPoint
+			d.geometry.polygonInt = integer
 		}
 		if d.id == TSQuery {
-			d.ftsBoolean, d.ftsDistance, d.ftsText = networkBoolean, integer, ftsText
+			d.fts.boolean, d.fts.distance, d.fts.text = networkBoolean, integer, ftsText
 		}
 	}
 	for _, family := range []struct {
@@ -466,16 +494,16 @@ func buildBuiltins() []*Descriptor {
 		case PgMCVList, PgNodeTree:
 			d.statisticsProducerOwner = d
 		case Int4:
-			vector.ftsDistance = d
+			vector.fts.distance = d
 		case Char:
-			vector.ftsChar = d
+			vector.fts.char = d
 		case Text:
-			vector.ftsText = d
+			vector.fts.text = d
 		case 1009:
-			vector.ftsTextArray = d
-			d.ftsVector, d.ftsText = vector, ftsText
+			vector.fts.textArray = d
+			d.fts.vector, d.fts.text = vector, ftsText
 		case 1002:
-			vector.ftsCharArray = d
+			vector.fts.charArray = d
 		}
 	}
 	var query *Descriptor
@@ -487,18 +515,18 @@ func buildBuiltins() []*Descriptor {
 	for _, d := range types {
 		switch d.id {
 		case Float4:
-			vector.ftsReal = d
+			vector.fts.real = d
 		case 1021:
-			vector.ftsRealArray = d
-			d.ftsVector = vector
+			vector.fts.realArray = d
+			d.fts.vector = vector
 		case Regconfig:
-			vector.ftsConfig = d
-			d.ftsVector = vector
+			vector.fts.config = d
+			d.fts.vector = vector
 		}
 	}
 	for _, d := range []*Descriptor{vector, query, ftsText} {
-		d.ftsVector, d.ftsQuery = vector, query
-		d.ftsBoolean, d.ftsText = networkBoolean, ftsText
+		d.fts.vector, d.fts.query = vector, query
+		d.fts.boolean, d.fts.text = networkBoolean, ftsText
 	}
 	return types
 }
