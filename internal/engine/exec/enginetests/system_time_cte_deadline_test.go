@@ -148,23 +148,23 @@ func TestSystemTimeNestedCTEDeadline(t *testing.T) {
 							t.Fatal("CTE private elapsed unwind escaped as statement error", err)
 						}
 						if mode == "infinity" {
-							if firstCalls != len(f.rows) || secondCalls != len(f.rows) || producer.Source.FlatCount != len(f.rows) || !producer.Done {
-								t.Error("Infinity did not exhaust genuine CTE", firstCalls, secondCalls, producer.Source.FlatCount)
+							if firstCalls != len(f.rows) || secondCalls != len(f.rows) || producer.Source.Flat.Count != len(f.rows) || !producer.Done {
+								t.Error("Infinity did not exhaust genuine CTE", firstCalls, secondCalls, producer.Source.Flat.Count)
 							}
 						} else {
 							if firstCalls != gateAt || secondCalls != gateAt-1 || producer.Closed || producer.Inner.Terminal != nil || cteCloses != 0 {
 								t.Error("CTE private unwind consumed next field or poisoned its enclosing owner", firstCalls, secondCalls, producer.Closed, cteCloses)
 							}
-							if phase == "projection" && (producer.Source.FlatCount != 1 || len(producer.Source.Flat) != 2 || producer.Inner.Evaluation.Context != nil) {
-								t.Error("CTE unwind lost complete prefix or retained partial tuple/scratch", producer.Source.FlatCount, len(producer.Source.Flat))
+							if phase == "projection" && (producer.Source.Flat.Count != 1 || len(producer.Source.Flat.Values) != 2 || producer.Inner.Evaluation.Context != nil) {
+								t.Error("CTE unwind lost complete prefix or retained partial tuple/scratch", producer.Source.Flat.Count, len(producer.Source.Flat.Values))
 							}
 							f.assertRetained(t, &stage, true)
 							if phase == "projection" {
 								// The public cache contains only row 1. Row 2's
 								// successful first field must remain pending, not
 								// be replayed or replaced by row 3's FALSE.
-								abandonedStart = len(producer.Source.Flat)
-								abandoned = producer.Source.Flat[:cap(producer.Source.Flat)]
+								abandonedStart = len(producer.Source.Flat.Values)
+								abandoned = producer.Source.Flat.Values[:cap(producer.Source.Flat.Values)]
 								if mode != "pending_close" {
 									live, stop := context.WithCancel(base)
 									defer stop()
@@ -178,8 +178,8 @@ func TestSystemTimeNestedCTEDeadline(t *testing.T) {
 										if present || !errors.Is(resumeErr, want) || errors.Is(resumeErr, cleanup) || !producer.Closed || cteCloses != 1 {
 											t.Error("pending CTE failure/cancel lost its primary cause or owner cleanup", present, resumeErr, producer.Closed, cteCloses)
 										}
-										if firstCalls != 2 || secondCalls != 2 || producer.Source.FlatCount != 1 || len(producer.Source.Flat) != 2 {
-											t.Error("pending CTE failure replayed completed effects or published a partial tuple", firstCalls, secondCalls, producer.Source.FlatCount, len(producer.Source.Flat))
+										if firstCalls != 2 || secondCalls != 2 || producer.Source.Flat.Count != 1 || len(producer.Source.Flat.Values) != 2 {
+											t.Error("pending CTE failure replayed completed effects or published a partial tuple", firstCalls, secondCalls, producer.Source.Flat.Count, len(producer.Source.Flat.Values))
 										}
 									} else {
 										for i, original := range f.rows {
@@ -194,8 +194,8 @@ func TestSystemTimeNestedCTEDeadline(t *testing.T) {
 											}
 										}
 										present, resumeErr := producer.Ensure(live, len(f.rows))
-										if resumeErr != nil || present || producer.Source.FlatCount != len(f.rows) || len(producer.Source.Flat) != 2*len(f.rows) || !producer.Done {
-											t.Error("same CTE owner changed remaining multiplicity or EOF", present, resumeErr, producer.Source.FlatCount, len(producer.Source.Flat), producer.Done)
+										if resumeErr != nil || present || producer.Source.Flat.Count != len(f.rows) || len(producer.Source.Flat.Values) != 2*len(f.rows) || !producer.Done {
+											t.Error("same CTE owner changed remaining multiplicity or EOF", present, resumeErr, producer.Source.Flat.Count, len(producer.Source.Flat.Values), producer.Done)
 										}
 										if firstCalls != len(f.rows) || secondCalls != len(f.rows) {
 											t.Error("same CTE owner skipped or replayed completed expression effects", firstCalls, secondCalls, len(f.rows))

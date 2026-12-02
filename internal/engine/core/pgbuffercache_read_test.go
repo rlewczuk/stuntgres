@@ -165,7 +165,7 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 		enginetest.Run(t, e, "INSERT INTO buffer_owner VALUES(1),(2)")
 		owner, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 		capture := bufferUnitCapture(t, e, owner, "SELECT k FROM buffer_owner")
-		if capture.source.ReadLease == nil || capture.source.View == nil {
+		if capture.source.Heap.ReadLease == nil || capture.source.View == nil {
 			t.Fatal("admission omitted real storage owner")
 		}
 		node := bufferUnitNode(t, e, "buffer_owner")
@@ -206,13 +206,22 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 		}
 		bufferUnitFact(t, e, observer, node, 2, 0)
 		capture.close(t)
-		if capture.source.ReadLease != nil || capture.source.View != nil || capture.source.Host != nil || capture.source.Authority != nil || stage.Source != nil {
+		if capture.source.Heap.ReadLease != nil ||
+			capture.source.View != nil ||
+			capture.source.Host != nil ||
+			capture.source.Authority != nil ||
+			stage.Source != nil {
 			t.Fatal("terminal capture retained live resources")
 		}
 	})
 	t.Run("reached_hierarchy_prefix_only", func(t *testing.T) {
 		e := bufferUnitEngine(t)
-		for _, q := range []string{"CREATE TABLE buffer_parent(k integer)", "CREATE TABLE buffer_child() INHERITS(buffer_parent)", "INSERT INTO buffer_parent VALUES(1)", "INSERT INTO buffer_child VALUES(2)"} {
+		for _, q := range []string{
+			"CREATE TABLE buffer_parent(k integer)",
+			"CREATE TABLE buffer_child() INHERITS(buffer_parent)",
+			"INSERT INTO buffer_parent VALUES(1)",
+			"INSERT INTO buffer_child VALUES(2)",
+		} {
 			enginetest.Run(t, e, q)
 		}
 		owner, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
@@ -220,8 +229,8 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 		if err := exec.SelectQuerySources(capture.op.Ctx, capture.source); err != nil {
 			t.Fatal(err)
 		}
-		if len(capture.source.Inheritance) != 2 {
-			t.Fatal("genuine hierarchy fixture", capture.source.Inheritance)
+		if len(capture.source.Inheritance.Segments) != 2 {
+			t.Fatal("genuine hierarchy fixture", capture.source.Inheritance.Segments)
 		}
 		state := exec.State{Source: capture.source, SourceMode: exec.SourceBorrowed, Retain: true}
 		stage, err := exec.OpenNode(capture.op.Ctx, &state, capture.root.(*plan.ProjectNode).Child)
@@ -229,7 +238,7 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer stage.Close()
-		first, second := capture.source.Inheritance[0].Leaf.Relation, capture.source.Inheritance[1].Leaf.Relation
+		first, second := capture.source.Inheritance.Segments[0].Leaf.Relation, capture.source.Inheritance.Segments[1].Leaf.Relation
 		firstNode, secondNode := first.EffectiveStorageLocator(e.CatalogRead()), second.EffectiveStorageLocator(e.CatalogRead())
 		bufferUnitFact(t, e, observer, firstNode, 0, 0)
 		row := make([]sqltype.Value, len(stage.Schema()))
@@ -256,13 +265,17 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 	})
 	t.Run("only_consumed_index_heats", func(t *testing.T) {
 		e := bufferUnitEngine(t)
-		for _, q := range []string{"CREATE TABLE buffer_index_heap(k integer)", "INSERT INTO buffer_index_heap VALUES(1),(2)", "CREATE INDEX buffer_hash ON buffer_index_heap USING hash(k)"} {
+		for _, q := range []string{
+			"CREATE TABLE buffer_index_heap(k integer)",
+			"INSERT INTO buffer_index_heap VALUES(1),(2)",
+			"CREATE INDEX buffer_hash ON buffer_index_heap USING hash(k)",
+		} {
 			enginetest.Run(t, e, q)
 		}
 		owner, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 		indexNode := bufferUnitNode(t, e, "buffer_hash")
 		capture := bufferUnitCapture(t, e, owner, "SELECT k FROM buffer_index_heap")
-		if len(capture.source.HashIndexes) != 1 || capture.source.HashIndexes[0].ReadLease == nil {
+		if len(capture.source.Heap.HashIndexes) != 1 || capture.source.Heap.HashIndexes[0].ReadLease == nil {
 			t.Fatal("actual index capture missing")
 		}
 		exec.AdmitScan(capture.root, capture.source)
@@ -305,7 +318,7 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 		}
 		owner, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 		capture := bufferUnitCapture(t, e, owner, "SELECT k FROM buffer_partition WHERE k=1")
-		if capture.source.BranchPruner == nil || len(capture.source.Inheritance) != 2 {
+		if capture.source.Inheritance.Pruner == nil || len(capture.source.Inheritance.Segments) != 2 {
 			t.Fatal("missing actual partition/pruning capture")
 		}
 		if err := exec.SelectQuerySources(capture.op.Ctx, capture.source); err != nil {
@@ -361,13 +374,13 @@ func TestPgBuffercacheReadAttribution(t *testing.T) {
 					if !ok || source.Sample == nil || capture.source.Count() != len(nodes) {
 						t.Fatal("sample fixture did not retain a genuine nonempty physical source", project.Child, capture.source.Count())
 					}
-					if capture.source.Inheritance == nil {
-						if capture.source.ReadLease == nil {
+					if capture.source.Inheritance.Segments == nil {
+						if capture.source.Heap.ReadLease == nil {
 							t.Fatal("sample lost admitted physical read eligibility")
 						}
 					} else {
-						for _, segment := range capture.source.Inheritance {
-							if segment.Prefix.ReadLease == nil {
+						for _, segment := range capture.source.Inheritance.Segments {
+							if segment.Prefix.Heap.ReadLease == nil {
 								t.Fatal("sample lost physical hierarchy eligibility")
 							}
 						}

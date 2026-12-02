@@ -244,9 +244,9 @@ func (s *recursiveUnionStage) produce(ctx context.Context, out *Stage) (bool, er
 				}
 			}
 		}
-		index := s.Source.FlatCount
-		s.Source.Flat = appendFlat(s.Source.Flat, row...)
-		s.Source.FlatCount++
+		index := s.Source.Flat.Count
+		s.Source.Flat.Values = appendFlat(s.Source.Flat.Values, row...)
+		s.Source.Flat.Count++
 		if s.Seen != nil {
 			s.Seen[hash] = append(s.Seen[hash], index)
 		}
@@ -288,14 +288,14 @@ func openWorktableScan(ctx context.Context, state *State, n *plan.WorktableScanN
 func (s *recursiveUnionStage) FindTuple(ctx context.Context, row []sqltype.Value, candidates []int, evaluation expr.Context) (int, error) {
 	c, search := s.Node.Cycle, s.Node.Search
 	if c == nil && search == nil {
-		return FindDistinctTuple(ctx, s.Node.Grouping, row, s.Source.Flat, candidates, evaluation)
+		return FindDistinctTuple(ctx, s.Node.Grouping, row, s.Source.Flat.Values, candidates, evaluation)
 	}
 	width := len(s.Node.Schema())
 	for _, index := range candidates {
 		if err := sampleCheckpoint(ctx); err != nil {
 			return -1, err
 		}
-		other := s.Source.Flat[index*width : (index+1)*width]
+		other := s.Source.Flat.Values[index*width : (index+1)*width]
 		equal := true
 		for i, g := range s.Node.Grouping {
 			slot := s.Node.GroupingSlot(i)
@@ -449,7 +449,7 @@ func OpenSetNode(ctx context.Context, state *State, n *plan.SetNode) (out Stage,
 	if len(n.Grouping) != len(n.Schema()) {
 		return out, fmt.Errorf("stuntgres: invalid set grouping schema")
 	}
-	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{Flat: FlatRows{Width: len(n.Schema())}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	evaluation := state.Evaluation(ctx)
 	buckets := make(map[uint64][]int)
 	var counts [][2]int
@@ -497,15 +497,15 @@ func OpenSetNode(ctx context.Context, state *State, n *plan.SetNode) (out Stage,
 					}
 					hash = (hash ^ h) * 1099511628211
 				}
-				index, err := FindDistinctTuple(ctx, n.Grouping, row, source.Flat, buckets[hash], &evaluation)
+				index, err := FindDistinctTuple(ctx, n.Grouping, row, source.Flat.Values, buckets[hash], &evaluation)
 				if err != nil {
 					return err
 				}
 				if index < 0 {
-					index = source.FlatCount
+					index = source.Flat.Count
 					buckets[hash] = append(buckets[hash], index)
-					source.Flat = appendFlat(source.Flat, row...)
-					source.FlatCount++
+					source.Flat.Values = appendFlat(source.Flat.Values, row...)
+					source.Flat.Count++
 					counts = append(counts, [2]int{})
 				}
 				counts[index][side]++
@@ -546,7 +546,7 @@ func openUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Stage, er
 
 func openSerialUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Stage, error) {
 	out := Stage{
-		Source:    &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host},
+		Source:    &Source{Flat: FlatRows{Width: len(n.Schema())}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host},
 		Columns:   n.Schema(),
 		Selection: []int{},
 	}
@@ -585,9 +585,9 @@ func openSerialUnionAll(ctx context.Context, state *State, n *plan.SetNode) (Sta
 				side++
 				continue
 			}
-			out.Source.Flat = appendFlat(out.Source.Flat, row...)
-			out.Selection = append(out.Selection, out.Source.FlatCount)
-			out.Source.FlatCount++
+			out.Source.Flat.Values = appendFlat(out.Source.Flat.Values, row...)
+			out.Selection = append(out.Selection, out.Source.Flat.Count)
+			out.Source.Flat.Count++
 			return true, sampleCheckpoint(ctx)
 		}
 		return false, sampleCheckpoint(ctx)

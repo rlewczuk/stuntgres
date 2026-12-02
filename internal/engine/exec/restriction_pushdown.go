@@ -247,11 +247,11 @@ func subqueryRoot(node plan.Node, source *Source) (project *plan.ProjectNode, in
 			}
 			layout, leaf = leaf.Layout, leaf.Input
 		}
-		if leaf == nil || leaf.NestedRoot == nil || leaf.NestedStage != nil {
+		if leaf == nil || leaf.Nested.Root == nil || leaf.Nested.Stage != nil {
 			return nil, nil, nil, false
 		}
-		project, _ = leaf.NestedRoot.(*plan.ProjectNode)
-		return project, leaf.NestedInputs, layout, leaf.Barrier
+		project, _ = leaf.Nested.Root.(*plan.ProjectNode)
+		return project, leaf.Nested.Inputs, layout, leaf.Barrier
 	}
 	return nil, nil, nil, false
 }

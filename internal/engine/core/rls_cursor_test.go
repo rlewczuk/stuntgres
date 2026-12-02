@@ -215,14 +215,14 @@ func TestRLSCursorSourceAuthority(t *testing.T) {
 	stageSource := &exec.Source{Authority: &exec.Authority{Host: opening}}
 	prefix := &exec.Source{Host: opening}
 	joined := &exec.Source{Host: opening}
-	root := &exec.Source{Kind: exec.SourceLayout, Host: opening, Input: fallback, NestedInputs: nested}
+	root := &exec.Source{Kind: exec.SourceLayout, Host: opening, Input: fallback, Nested: exec.NestedQuery{Inputs: nested}}
 	root.Sources = []*exec.Source{root, joined}
-	root.Inheritance = []exec.InheritanceQuerySegment{{Prefix: prefix}}
+	root.Inheritance.Segments = []exec.InheritanceQuerySegment{{Prefix: prefix}}
 	root.JoinLeft, root.JoinRight = joined, fallback
 	child := &exec.State{Source: nested, Input: input, Output: output, Invocation: borrowed, Outer: borrowed}
 	closes := 0
 	stage := &exec.Stage{Source: stageSource, Evaluation: exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: opening, Input: input, Output: output}, EvalFrame: exec.EvalFrame{Query: child, Outer: borrowed}}, Finish: func() error { closes++; return nil }}
-	root.NestedStage = stage
+	root.Nested.Stage = stage
 	root.Lineage = &exec.QueryLockLineage{Stage: stageSource, Inputs: nested}
 	program := core.NewRowSecurityProgram(core.RowSecurityProgramFields{RLSProgram: exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Evaluation: exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Host: opening, Input: input, Output: output}}, State: exec.State{Source: root, Input: input, Output: output, Invocation: borrowed}}}}}}})
 	root.RLS = &program.RLSProgram // Borrowed edge is not a second ownership traversal.

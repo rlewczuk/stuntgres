@@ -211,9 +211,11 @@ func tryOpenForeignQuery(ctx context.Context, state *State, node plan.Node) (Sta
 	f.Selection, f.methodsReady = first.Selection, first.methodsReady
 	first.lifetimeHolder.Add(f)
 	source := &Source{
-		Foreign:   f,
-		Kind:      SourceMaterialized,
-		FlatWidth: selected.Width,
+		Foreign: f,
+		Kind:    SourceMaterialized,
+		Flat: FlatRows{
+			Width: selected.Width,
+		},
 		Anonymous: [][]sqltype.Value{},
 		Authority: state.Source.Authority,
 		Host:      state.Source.Host,

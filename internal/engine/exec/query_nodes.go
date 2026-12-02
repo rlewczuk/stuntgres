@@ -36,7 +36,7 @@ func openDistinctNode(ctx context.Context, state *State, n *plan.DistinctNode) (
 	if width == 0 || len(n.Grouping) != width || len(n.Schema()) != width {
 		return Stage{}, fmt.Errorf("stuntgres: invalid DISTINCT schema")
 	}
-	source := &Source{FlatWidth: width, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{Flat: FlatRows{Width: width}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	scratch := make([]sqltype.Value, width)
 	var buckets map[uint64][]int
 	if !state.Methods.NoHashAgg {
@@ -89,19 +89,19 @@ func openDistinctNode(ctx context.Context, state *State, n *plan.DistinctNode) (
 		}
 		var index int
 		if state.Methods.NoHashAgg {
-			index, failure = findEqualityDistinctTuple(ctx, n.Grouping, scratch, source.Flat, &evaluation)
+			index, failure = findEqualityDistinctTuple(ctx, n.Grouping, scratch, source.Flat.Values, &evaluation)
 		} else {
-			index, failure = FindDistinctTuple(ctx, n.Grouping, scratch, source.Flat, buckets[hash], &evaluation)
+			index, failure = FindDistinctTuple(ctx, n.Grouping, scratch, source.Flat.Values, buckets[hash], &evaluation)
 		}
 		if failure != nil {
 			return Stage{}, failure
 		}
 		if index < 0 {
 			if !state.Methods.NoHashAgg {
-				buckets[hash] = append(buckets[hash], source.FlatCount)
+				buckets[hash] = append(buckets[hash], source.Flat.Count)
 			}
-			source.Flat = appendFlat(source.Flat, scratch...)
-			source.FlatCount++
+			source.Flat.Values = appendFlat(source.Flat.Values, scratch...)
+			source.Flat.Count++
 		}
 	}
 	if err := sampleCheckpoint(ctx); err != nil {

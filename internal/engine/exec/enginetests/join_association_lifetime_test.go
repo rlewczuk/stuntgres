@@ -39,7 +39,7 @@ func TestJoinAssociationOutputAllocationAndLifetime(t *testing.T) {
 			if err := stage.Drain(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if stage.Count() != size*size || len(stage.Source.Flat) != size*size*2 {
+			if stage.Count() != size*size || len(stage.Source.Flat.Values) != size*size*2 {
 				t.Fatal("retained cardinality/width", stage.Count())
 			}
 			if err := stage.Close(); err != nil {
@@ -63,7 +63,7 @@ func TestJoinAssociationOutputAllocationAndLifetime(t *testing.T) {
 				closed[which]++
 				return closeFailure
 			}
-			return &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: len(schema), NestedRoot: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, NestedStage: inner}
+			return &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(schema)}, Nested: exec.NestedQuery{Root: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, Stage: inner}}
 		}
 		source := &exec.Source{Sources: []*exec.Source{bridge(0), bridge(1)}}
 		n := *join
@@ -109,8 +109,8 @@ func TestJoinAssociationZeroWidth(t *testing.T) {
 			if err := stage.Drain(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if stage.Count() != 2*count || stage.Source.FlatCount != 2*count || len(stage.Source.Flat) != 0 {
-				t.Fatal("zero width lost occurrence cardinality", stage.Count(), stage.Source.FlatCount)
+			if stage.Count() != 2*count || stage.Source.Flat.Count != 2*count || len(stage.Source.Flat.Values) != 0 {
+				t.Fatal("zero width lost occurrence cardinality", stage.Count(), stage.Source.Flat.Count)
 			}
 			if err := stage.Close(); err != nil {
 				t.Fatal(err)

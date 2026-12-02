@@ -135,14 +135,14 @@ func TestQueryTableCreateCleanup(t *testing.T) {
 		if primary {
 			inner.Expressions = []expr.Expr{queryProbe(project.Schema()[0].Usage, func(*exec.Context) (sqltype.Value, error) { return sqltype.Value{}, failure })}
 		}
-		bridge := &exec.Source{NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: 1}
+		bridge := &exec.Source{Nested: exec.NestedQuery{Root: project, Inputs: input, Stage: &inner}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 1}}
 		outer := &plan.ProjectNode{QuerySchema: project.Schema(), Child: &plan.SourceNode{QuerySchema: project.Schema()}, Expressions: project.Expressions, Frame: 1}
 		result, count, err := exec.Finalize(context.Background(), outer, bridge, nil)
 		want := cleanup
 		if primary {
 			want = failure
 		}
-		if result != nil || count != 0 || err != want || closes != 1 || bridge.NestedStage != nil || input.Anonymous != nil {
+		if result != nil || count != 0 || err != want || closes != 1 || bridge.Nested.Stage != nil || input.Anonymous != nil {
 			t.Fatal(result, count, err, closes)
 		}
 		queryCreateAssertAbsent(t, e, d)

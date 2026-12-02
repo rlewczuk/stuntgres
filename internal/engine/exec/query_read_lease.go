@@ -20,39 +20,39 @@ type ParallelSourceReadLease interface {
 }
 
 func captureWorkerRead(source *Source) SourceReadLease {
-	if lease, ok := source.ReadLease.(ParallelSourceReadLease); ok {
+	if lease, ok := source.Heap.ReadLease.(ParallelSourceReadLease); ok {
 		return lease.CaptureWorker()
 	}
 	return nil
 }
 
 func mergeWorkerRead(source *Source, worker SourceReadLease) {
-	if lease, ok := source.ReadLease.(ParallelSourceReadLease); ok && worker != nil {
+	if lease, ok := source.Heap.ReadLease.(ParallelSourceReadLease); ok && worker != nil {
 		lease.MergeWorker(worker)
 	}
 }
 
 func (s *Source) beginRead() {
-	if s != nil && s.ReadLease != nil && s.Count() != 0 {
-		s.ReadLease.Open()
+	if s != nil && s.Heap.ReadLease != nil && s.Count() != 0 {
+		s.Heap.ReadLease.Open()
 	}
 }
 
 // Ordinary scans activate on opening; a sampler activates only when it consumes
 // its initialized child. Rewind preserves this once-per-opened-stage frontier.
 func (s *Stage) beginRead() {
-	if s.readSource && s.Source != nil && s.Source.Inheritance == nil {
+	if s.readSource && s.Source != nil && s.Source.Inheritance.Segments == nil {
 		s.Source.beginRead()
 		s.readSource = false
 	}
 }
 func (s *Stage) readSegment(index int) {
-	segment := s.Source.Inheritance[index].Prefix
-	if segment.ReadLease == nil || segment.Count() == 0 {
+	segment := s.Source.Inheritance.Segments[index].Prefix
+	if segment.Heap.ReadLease == nil || segment.Count() == 0 {
 		return
 	}
 	if s.readSegments == nil {
-		s.readSegments = make([]bool, len(s.Source.Inheritance))
+		s.readSegments = make([]bool, len(s.Source.Inheritance.Segments))
 	}
 	if !s.readSegments[index] {
 		segment.beginRead()
@@ -60,21 +60,21 @@ func (s *Stage) readSegment(index int) {
 	}
 }
 func (s *Stage) readOrdinal(index int) {
-	if !s.readSource || s.Source == nil || s.Source.Inheritance == nil || index < 0 || index >= s.Source.Count() {
+	if !s.readSource || s.Source == nil || s.Source.Inheritance.Segments == nil || index < 0 || index >= s.Source.Count() {
 		return
 	}
-	s.readSegment(sort.SearchInts(s.Source.InheritanceEnds, index+1))
+	s.readSegment(sort.SearchInts(s.Source.Inheritance.Ends, index+1))
 }
 func (s *Source) finishReadLeases() {
-	if s.ReadLease != nil {
-		s.ReadLease.Close()
+	if s.Heap.ReadLease != nil {
+		s.Heap.ReadLease.Close()
 	}
-	for _, index := range s.HashIndexes {
+	for _, index := range s.Heap.HashIndexes {
 		if index.ReadLease != nil {
 			index.ReadLease.Close()
 		}
 	}
-	for _, index := range s.BloomIndexes {
+	for _, index := range s.Heap.BloomIndexes {
 		if index.ReadLease != nil {
 			index.ReadLease.Close()
 		}
@@ -90,11 +90,11 @@ func (s *Source) finishBtreeGiSTReadLeases() {
 	}
 }
 func (s *Stage) drainReadLeases() {
-	if !s.readSource || s.Source == nil || s.Source.Inheritance == nil {
+	if !s.readSource || s.Source == nil || s.Source.Inheritance.Segments == nil {
 		return
 	}
 	if s.Selection == nil && !s.scanRange {
-		for i := range s.Source.Inheritance {
+		for i := range s.Source.Inheritance.Segments {
 			s.readSegment(i)
 		}
 	} else {

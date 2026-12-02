@@ -101,8 +101,8 @@ func TestPlannerCostsHashExecution(t *testing.T) {
 				t.Fatal(err)
 			}
 			query, source, release := enginetest.HashCaptureQuery(t, e, op, "SELECT n FROM t WHERE n=2")
-			if len(source.HashIndexes) != 2 || source.HashIndexes[0].Address != selected.Address() || source.HashIndexes[0].Name != "planner_cost_hash_z" || source.HashIndexes[0].Root != root || source.HashIndexes[1].Address != alternative.Address() || source.HashIndexes[1].Name != "planner_cost_hash_a" || source.HashIndexes[1].Root != otherRoot {
-				t.Fatal("admitted competing indexes lost identity order", source.HashIndexes)
+			if len(source.Heap.HashIndexes) != 2 || source.Heap.HashIndexes[0].Address != selected.Address() || source.Heap.HashIndexes[0].Name != "planner_cost_hash_z" || source.Heap.HashIndexes[0].Root != root || source.Heap.HashIndexes[1].Address != alternative.Address() || source.Heap.HashIndexes[1].Name != "planner_cost_hash_a" || source.Heap.HashIndexes[1].Root != otherRoot {
+				t.Fatal("admitted competing indexes lost identity order", source.Heap.HashIndexes)
 			}
 			stage := hashFilterStage(t, query, source, nil)
 			if tc.hash {
@@ -170,8 +170,8 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 	state.CapturePlannerAdmission()
 	_, root := hashRoot(t, e, "seqscan_retained_hash")
 	decision, costs, methods := source.ScanDecision, source.PlannerCosts, state.Methods
-	if decision.Method != plan.HashCandidates || decision.HashCost <= decision.FullCost || len(source.HashIndexes) != 1 || source.HashIndexes[0].Root != root || !methods.NoSeqScan || methods.NoIndexScan {
-		t.Fatal("implicit source missed admitted high-cost preference", decision, methods, source.HashIndexes)
+	if decision.Method != plan.HashCandidates || decision.HashCost <= decision.FullCost || len(source.Heap.HashIndexes) != 1 || source.Heap.HashIndexes[0].Root != root || !methods.NoSeqScan || methods.NoIndexScan {
+		t.Fatal("implicit source missed admitted high-cost preference", decision, methods, source.Heap.HashIndexes)
 	}
 	// A live implicit statement owns the session lease. Advance effective
 	// storage under its actual mutex, as in TestPlannerCostsAdmission, rather
@@ -199,7 +199,7 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 		t.Fatal(stage.Count(), err)
 	}
 	stage.Close()
-	if source.ScanDecision != decision || source.HashIndexes[0].Root != root {
+	if source.ScanDecision != decision || source.Heap.HashIndexes[0].Root != root {
 		t.Fatal("opening changed retained decision/root")
 	}
 	release()
@@ -211,7 +211,7 @@ func TestPlannerSeqscanRetainedAdmission(t *testing.T) {
 	defer next.Done()
 	nextQuery, nextSource, nextRelease := enginetest.HashCaptureQuery(t, e, next, "SELECT n FROM t WHERE n=2")
 	nextStage := hashFilterStage(t, nextQuery, nextSource, nil)
-	if nextSource.ScanDecision.Method != plan.FullScan || nextStage.HashCandidates != nil || !next.PlannerMethods.NoIndexScan || next.PlannerMethods.NoSeqScan || nextSource.PlannerCosts.IndexTuple != .005 || len(nextSource.HashIndexes) != 1 || nextSource.HashIndexes[0].Root != root {
+	if nextSource.ScanDecision.Method != plan.FullScan || nextStage.HashCandidates != nil || !next.PlannerMethods.NoIndexScan || next.PlannerMethods.NoSeqScan || nextSource.PlannerCosts.IndexTuple != .005 || len(nextSource.Heap.HashIndexes) != 1 || nextSource.Heap.HashIndexes[0].Root != root {
 		t.Fatal("new implicit admission missed changed policy or lost safe root", nextSource.ScanDecision, next.PlannerMethods)
 	}
 	if err := nextStage.Drain(context.Background()); err != nil || nextStage.Count() != 2 {
@@ -234,7 +234,7 @@ func TestPlannerSeqscanRequiredFallback(t *testing.T) {
 		}
 		query, source, release := enginetest.HashCaptureQuery(t, e, op, q)
 		stage := hashFilterStage(t, query, source, nil)
-		if len(source.HashIndexes) != 1 || source.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
+		if len(source.Heap.HashIndexes) != 1 || source.ScanDecision.Method != plan.FullScan || stage.HashCandidates != nil {
 			t.Fatal("seqscan off fabricated an eligible index", source.ScanDecision, stage.HashCandidates)
 		}
 		if err := stage.Drain(context.Background()); err != nil {

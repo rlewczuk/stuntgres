@@ -171,7 +171,7 @@ func selectSampleRows(ctx context.Context, out, child *Stage, count int64) error
 // boundaries over visible Stage ordinals without allocating a parallel map or
 // changing shared visibility/layout vectors.
 func sampleGroupEnd(child *Stage, start int) int {
-	if child.Source.Inheritance == nil {
+	if child.Source.Inheritance.Segments == nil {
 		return child.Count()
 	}
 	ref := child.Source.PhysicalRef(child.Index(start))

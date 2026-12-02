@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"stuntgres/internal/engine"
@@ -95,7 +96,7 @@ func TestJoinAssociationExecution(t *testing.T) {
 				schema[j].Usage = typ.Usage()
 			}
 			leaves[i] = &plan.SourceNode{QuerySchema: schema, Occurrence: i}
-			capture := &exec.Source{Kind: exec.SourceAnonymous, FlatWidth: len(schema), Occurrence: i, Anonymous: [][]sqltype.Value{}}
+			capture := &exec.Source{Kind: exec.SourceAnonymous, Flat: exec.FlatRows{Width: len(schema)}, Occurrence: i, Anonymous: [][]sqltype.Value{}}
 			for _, row := range rows {
 				values := make([]sqltype.Value, len(row))
 				for j, raw := range row {
@@ -170,8 +171,8 @@ func TestJoinAssociationExecution(t *testing.T) {
 			}
 			bags[id]++
 		}
-		if bags[1] != bridges*4 || bags[2] != 1 || bags[3] != 0 || stage.Source.FlatCount != bridges*4+1 {
-			t.Fatal(bridges, bags, stage.Source.FlatCount)
+		if bags[1] != bridges*4 || bags[2] != 1 || bags[3] != 0 || stage.Source.Flat.Count != bridges*4+1 {
+			t.Fatal(bridges, bags, stage.Source.Flat.Count)
 		}
 		if !reflect.DeepEqual(boundary.OutputSlots, []int{7, 8, 9, 10, 0, 1, 2, 3, 4, 5, 6}) || boundary.ScanOwner != nil {
 			t.Fatal("accepted boundary metadata mutated")
@@ -210,10 +211,25 @@ func associationCaptures(binding *core.PreparedBinding, leaves map[int]*plan.Sou
 		}
 		fact.data = (fact.kind == uint64(exec.SourceAnonymous) || fact.kind == uint64(exec.SourceMaterialized)) && !anonymous.IsNil() && fact.exact
 		if fact.kind == uint64(exec.SourceMaterialized) {
-			fact.data = fact.data && int(source.FieldByName("FlatWidth").Int()) == fact.width && int(source.FieldByName("FlatCount").Int()) == anonymous.Len()
+			flat := source.FieldByName("Flat")
+			fact.data = fact.data && int(flat.FieldByName("Width").Int()) == fact.width && int(flat.FieldByName("Count").Int()) == anonymous.Len()
 		}
-		for _, field := range []string{"Foreign", "PGSequences", "Input", "NestedRoot", "NestedInputs", "NestedStage", "Inheritance", "BranchPruner", "RLS", "RlsDenied", "ReadLease", "PartialMask", "HashIndexes", "BloomIndexes", "Locks", "Lineage", "Inherited", "StoredRef", "RoutineRecipe", "RoutineChecks", "Provenance", "Versions", "VersionValid", "JoinLeft", "JoinRight", "JoinPairs", "invocationLineage", "PhysicalRefs", "PresenceSlots", "Occurrences", "Committed", "Own", "Repaired", "Headers", "RawXmax", "Visible", "NeedsBirthFilter", "Flat", "Layout", "Scratch", "InheritanceEnds", "WindowValues", "WindowIndices", "PresenceCount", "PresenceConstant", "presenceFlat", "projectionPending"} {
-			fact.alternate[field] = !source.FieldByName(field).IsZero()
+		for _, path := range []string{
+			"Foreign", "PGSequences", "Input", "Nested.Root", "Nested.Inputs", "Nested.Stage", "Inheritance.Segments",
+			"Inheritance.Pruner", "RLS", "RlsDenied", "Heap.ReadLease", "Heap.PartialMask", "Heap.HashIndexes",
+			"Heap.BloomIndexes", "Locks", "Lineage", "Nested.Inherited", "StoredRef", "RoutineRecipe", "RoutineChecks",
+			"Provenance", "Versions", "VersionValid", "JoinLeft", "JoinRight", "JoinPairs", "invocationLineage",
+			"PhysicalRefs", "PresenceSlots", "Occurrences", "Heap.Committed", "Heap.Own", "Heap.Repaired",
+			"Heap.Headers", "RawXmax", "Heap.Visible", "Heap.NeedsBirthFilter", "Flat.Values", "Layout", "Scratch",
+			"Inheritance.Ends", "Window.Values", "Window.Indices", "PresenceCount", "PresenceConstant", "presenceFlat",
+			"Flat.projectionPending",
+		} {
+			group, field, nested := strings.Cut(path, ".")
+			value := source.FieldByName(group)
+			if nested {
+				value = value.FieldByName(field)
+			}
+			fact.alternate[path] = !value.IsZero()
 		}
 		facts[i] = fact
 	}
@@ -285,8 +301,8 @@ func TestJoinAssociationAdmission(t *testing.T) {
 		{name: "routine invocation", target: "association_body()", from: ordinary},
 		{name: "target invocation", target: "generate_series(1,1)", from: ordinary},
 		{name: "heap", target: "n0.oid", from: "association_heap n0,pg_namespace n1,pg_namespace n2", alternate: "heap"},
-		{name: "hierarchy", target: "n0.oid", from: "association_parent n0,pg_namespace n1,pg_namespace n2", alternate: "Inheritance"},
-		{name: "stored recipe", target: "n0.oid", from: "association_view n0,pg_namespace n1,pg_namespace n2", alternate: "NestedRoot"},
+		{name: "hierarchy", target: "n0.oid", from: "association_parent n0,pg_namespace n1,pg_namespace n2", alternate: "Inheritance.Segments"},
+		{name: "stored recipe", target: "n0.oid", from: "association_view n0,pg_namespace n1,pg_namespace n2", alternate: "Nested.Root"},
 		{name: "RLS", target: "n0.oid", from: "association_rls n0,pg_namespace n1,pg_namespace n2", alternate: "RLS", reader: true},
 		{name: "locking", target: "n0.oid", from: "association_heap n0,pg_namespace n1,pg_namespace n2", tail: " FOR UPDATE OF n0", alternate: "Locks"},
 		{name: "registered Foreign provider", target: "n0.oid", from: "association_foreign n0,pg_namespace n1,pg_namespace n2", alternate: "Foreign"},
@@ -439,7 +455,8 @@ func TestJoinAssociationAdmission(t *testing.T) {
 			stage := reflect.ValueOf(portal.Resource.Closer).Elem().FieldByName("producer").Elem().FieldByName("queryStage").Elem()
 			physical := map[uintptr]int64{}
 			for i := range stage.FieldByName("observations").Len() {
-				physical[stage.FieldByName("observations").Index(i).Pointer()] = stage.FieldByName("Source").Elem().FieldByName("FlatCount").Int()
+				flat := stage.FieldByName("Source").Elem().FieldByName("Flat")
+				physical[stage.FieldByName("observations").Index(i).Pointer()] = flat.FieldByName("Count").Int()
 			}
 			command(func(scope *core.StatementScope) error { return scope.CloseProtocolPortal(tc.name + "/admitted") })
 			command(func(scope *core.StatementScope) error { return scope.CloseProtocolPortal(tc.name + "/again") })
@@ -525,7 +542,7 @@ func TestJoinAssociationUnattachedAndDirectFilter(t *testing.T) {
 	})
 	// This is deliberately inert catalog metadata, never a positive authority.
 	for _, target := range []expr.Expr{plan.ColumnExpr{Info: expr.Info{Usage: capturedSchema[0].Usage}, Scope: 1, Frame: 1}, plan.LiteralExpr{Info: expr.Info{Usage: integer.Usage()}, Value: value}, opaque, plan.RowExpr{Info: expr.Info{Usage: integer.Usage()}}} {
-		capture := &exec.Source{Ref: ref, Kind: exec.SourceAnonymous, FlatWidth: len(capturedSchema), PlannerColumns: len(capturedSchema), Anonymous: [][]sqltype.Value{}, Authority: &exec.Authority{RoutineCatalog: read}}
+		capture := &exec.Source{Ref: ref, Kind: exec.SourceAnonymous, Flat: exec.FlatRows{Width: len(capturedSchema)}, PlannerColumns: len(capturedSchema), Anonymous: [][]sqltype.Value{}, Authority: &exec.Authority{RoutineCatalog: read}}
 		capture.Sources = []*exec.Source{capture}
 		root := &plan.ProjectNode{QuerySchema: plan.QuerySchema{{Usage: target.ResultUsage()}}, Child: &plan.SourceNode{QuerySchema: capturedSchema, Ref: ref}, Expressions: []expr.Expr{target}, Frame: 1}
 		backing := &root.Expressions[0]
@@ -542,7 +559,7 @@ func TestJoinAssociationUnattachedAndDirectFilter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	flat := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized, Flat: []sqltype.Value{value}, FlatWidth: 1, FlatCount: 1}}
+	flat := &exec.State{Source: &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Values: []sqltype.Value{value}, Width: 1, Count: 1}}}
 	if _, err := exec.OpenNode(context.Background(), flat, &plan.SourceNode{QuerySchema: schema}); err == nil || err.Error() != "stuntgres: missing query source" {
 		t.Fatal("detached flat-only capture gained a new opener", err)
 	}
@@ -619,7 +636,7 @@ func TestJoinAssociationOutput(t *testing.T) {
 	}
 	frontier := base
 	frontier.Left = &plan.SortNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}}
-	marked := &exec.Source{Locks: &exec.LockContext{}, Inherited: plan.RowMark{Mode: lock.ForUpdate}}
+	marked := &exec.Source{Locks: &exec.LockContext{}, Nested: exec.NestedQuery{Inherited: plan.RowMark{Mode: lock.ForUpdate}}}
 	reject(&exec.State{Source: &exec.Source{Sources: []*exec.Source{marked, {}}}}, &frontier)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

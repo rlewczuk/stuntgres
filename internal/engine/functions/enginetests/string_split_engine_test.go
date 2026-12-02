@@ -778,7 +778,7 @@ func TestStringSplitLifecycle(t *testing.T) {
 	if _, _, err := stage.NextOccurrence(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if !stage.Closed || source.FlatCount != 1 {
+	if !stage.Closed || source.Flat.Count != 1 {
 		t.Fatal("canceled invocation published later fields")
 	}
 	if err := stage.Close(); err != nil {
@@ -793,7 +793,7 @@ func TestStringSplitLifecycle(t *testing.T) {
 			next, err := open()
 			if err == nil {
 				err = next.Drain(context.Background())
-				if err == nil && next.Source.FlatCount != 2 {
+				if err == nil && next.Source.Flat.Count != 2 {
 					err = errors.New("retained blueprint shared cursor progress")
 				}
 				_ = next.Close()

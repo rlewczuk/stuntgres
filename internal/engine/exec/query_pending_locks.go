@@ -43,15 +43,15 @@ func sourceHasPhysicalFrontier(source *Source, consuming bool) bool {
 	if source.Input != nil {
 		return sourceHasPhysicalFrontier(source.Input, consuming)
 	}
-	if source.NestedRoot != nil {
-		return queryHasPhysicalFrontier(source.NestedRoot, source.NestedInputs, consuming)
+	if source.Nested.Root != nil {
+		return queryHasPhysicalFrontier(source.Nested.Root, source.Nested.Inputs, consuming)
 	}
 	if !consuming || !source.Locks.RowMarked() || source.Kind == SourceSingleton {
 		return false
 	}
 	// Capture already merged the occurrence's local and inherited marks.
 	// An unrelated marked leaf in the same context is not this branch's demand.
-	if source.Inherited.Mode != 0 {
+	if source.Nested.Inherited.Mode != 0 {
 		return true
 	}
 	if source.Kind == SourceMaterialized || source.Occurrences != nil {
@@ -101,8 +101,8 @@ func pendingSourceMarks(source *Source, dst []queryPendingMark) []queryPendingMa
 	if source.Input != nil {
 		return pendingSourceMarks(source.Input, dst)
 	}
-	if source.NestedRoot != nil {
-		return pendingQueryMarks(source.NestedRoot, source.NestedInputs, dst)
+	if source.Nested.Root != nil {
+		return pendingQueryMarks(source.Nested.Root, source.Nested.Inputs, dst)
 	}
 	return dst
 }

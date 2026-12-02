@@ -55,7 +55,7 @@ func TestHashIndexImmutableBatchAndCapturedPrefixes(t *testing.T) {
 	}
 	_, old := hashRoot(t, e, "hn")
 	query, source, release := hashImplicitQuery(t, e, "SELECT n FROM t WHERE n=2")
-	value := source.Committed[1].Values[0]
+	value := source.Heap.Committed[1].Values[0]
 	h, err := old.Binding.Provider.Hash(context.Background(), value)
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestHashIndexEmptyBindingCancellationAndPrivateFallback(t *testing.T) {
 	op := enginetest.TransactionOperation(t, s)
 	t.Cleanup(op.Done)
 	query, source, release := enginetest.HashCaptureQuery(t, e, op, "SELECT n FROM t WHERE n=2")
-	if len(source.HashIndexes) != 0 {
+	if len(source.Heap.HashIndexes) != 0 {
 		t.Fatal("private/explicit view acquired current root")
 	}
 	stage := hashFilterStage(t, query, source, nil)
@@ -166,7 +166,7 @@ func TestHashIndexEmptyBindingCancellationAndPrivateFallback(t *testing.T) {
 	e.Storage.Relations[parent.Address()].Generation++
 	e.Mu.Unlock()
 	_, source, release = hashImplicitQuery(t, e, "SELECT n FROM t WHERE n=2")
-	if len(source.HashIndexes) != 0 {
+	if len(source.Heap.HashIndexes) != 0 {
 		t.Fatal("mismatched generation admitted")
 	}
 	release()

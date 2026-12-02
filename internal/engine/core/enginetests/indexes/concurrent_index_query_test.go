@@ -56,8 +56,8 @@ func TestConcurrentIndexHashInvalidQueryCapture(t *testing.T) {
 		t.Fatal("fixture must satisfy existing storage identity proofs despite incomplete coverage")
 	}
 	query, source, release := hashImplicitQuery(t, e, "SELECT n FROM t WHERE n=4")
-	if len(source.HashIndexes) != 0 {
-		t.Fatal("invalid root was selected for query capture", source.HashIndexes)
+	if len(source.Heap.HashIndexes) != 0 {
+		t.Fatal("invalid root was selected for query capture", source.Heap.HashIndexes)
 	}
 	stage := hashFilterStage(t, query, source, nil)
 	if stage.HashCandidates != nil {
@@ -77,8 +77,8 @@ func TestConcurrentIndexHashInvalidQueryCapture(t *testing.T) {
 		t.Fatal("reconstruction omitted committed row", got)
 	}
 	query, source, release = hashImplicitQuery(t, e, "SELECT n FROM t WHERE n=4")
-	if len(source.HashIndexes) != 1 || source.HashIndexes[0].Root != healthy {
-		t.Fatal("healthy actual root was not captured", source.HashIndexes)
+	if len(source.Heap.HashIndexes) != 1 || source.Heap.HashIndexes[0].Root != healthy {
+		t.Fatal("healthy actual root was not captured", source.Heap.HashIndexes)
 	}
 	stage = hashFilterStage(t, query, source, nil)
 	if stage.HashCandidates == nil || stage.HashCandidates.Root != healthy || len(stage.HashCandidates.Occurrences) != 1 {

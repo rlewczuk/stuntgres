@@ -39,7 +39,7 @@ func TestSystemRowsLifecycle(t *testing.T) {
 				}
 				return sqltype.Value{}, failure
 			})
-			bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
+			bridge := &exec.Source{View: input.View, Ref: input.Ref, Nested: exec.NestedQuery{Root: project, Inputs: input, Stage: &inner}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(leaf.Schema())}}
 			rows, count, err := exec.Finalize(ctx, project, bridge, nil)
 			cancel()
 			want := failure
@@ -49,7 +49,7 @@ func TestSystemRowsLifecycle(t *testing.T) {
 			if !errors.Is(err, want) || rows != nil || count != 0 || evaluations != 1 || closes != 1 {
 				t.Fatal("primary error replaced or child not consumed/closed", rows, count, err, evaluations, closes)
 			}
-			if bridge.NestedStage != nil || input.View != nil || inner.Source != nil || inner.Selection != nil || inner.Expressions != nil || inner.Finish != nil || inner.Produce != nil || inner.Reset != nil {
+			if bridge.Nested.Stage != nil || input.View != nil || inner.Source != nil || inner.Selection != nil || inner.Expressions != nil || inner.Finish != nil || inner.Produce != nil || inner.Reset != nil {
 				t.Fatal("failed sample retained graph, selection or pin")
 			}
 			if leaf.Sample != acceptedSample || !reflect.DeepEqual(leaf.Sample.Argument, acceptedCount) || &leaf.QuerySchema[0] != acceptedColumns {

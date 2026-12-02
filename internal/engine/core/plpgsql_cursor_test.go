@@ -127,15 +127,17 @@ func TestPLpgSQLCursorOwnership(t *testing.T) {
 			s.Inquiry.CommentCatalog = e.CatalogRead()
 			core.SetScopeAuthority(s, &exec.Authority{Host: core.HostOf(s)})
 			calls := 0
-			source := &exec.Source{NestedStage: &exec.Stage{Finish: func() error {
-				calls++
-				if !e.Mu.TryLock() {
-					t.Error("open failure cleanup under lock")
-				} else {
-					e.Mu.Unlock()
-				}
-				return nil
-			}}}
+			source := &exec.Source{Nested: exec.NestedQuery{
+				Stage: &exec.Stage{Finish: func() error {
+					calls++
+					if !e.Mu.TryLock() {
+						t.Error("open failure cleanup under lock")
+					} else {
+						e.Mu.Unlock()
+					}
+					return nil
+				}},
+			}}
 			var root plan.Node = &plan.SingletonNode{}
 			if cancelOpen {
 				root = &plan.ProjectNode{Child: &plan.SingletonNode{}}

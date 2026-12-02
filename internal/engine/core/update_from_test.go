@@ -117,7 +117,7 @@ func TestUpdateFromFramesOriginsAndPhysicalTargets(t *testing.T) {
 	if len(metadata) != 9 || metadata[3].Usage.Type.ID() != sqltype.Int8 || metadata[3].OriginTable != metadata[4].OriginTable || metadata[3].OriginAttribute != metadata[4].OriginAttribute || metadata[3].OriginTable == metadata[5].OriginTable || metadata[6].Usage.Typmod != 11 {
 		t.Fatal(metadata)
 	}
-	original := append([]storage.RowVersion(nil), target.Committed...)
+	original := append([]storage.RowVersion(nil), target.Heap.Committed...)
 	r, err := core.ExecuteUpdate(op.Ctx, scope, b, target, from, nil, "public")
 	if err != nil || r.Count != 2 {
 		scope.Finish(err)
@@ -159,7 +159,7 @@ func TestUpdateFromLosingPairsDemandAndFailureCleanup(t *testing.T) {
 			}
 			op, scope, b, target, from := updateFromBoundSources(t, e, a, context.Background(), "UPDATE t SET a=id FROM s WHERE id=k RETURNING old.a,new.a,s.k")
 			children := append([]*exec.Source(nil), from.Sources...)
-			saved := append([]storage.RowVersion(nil), target.Committed...)
+			saved := append([]storage.RowVersion(nil), target.Heap.Committed...)
 			calls, outputs := 0, 0
 			sentinel := errors.New("losing UPDATE FROM assignment failure")
 			rhs := b.Update.Assignments[0]
@@ -195,7 +195,7 @@ func TestUpdateFromLosingPairsDemandAndFailureCleanup(t *testing.T) {
 			}
 			op.Done()
 			for _, child := range children {
-				if child.View != nil || child.Committed != nil || child.Own != nil {
+				if child.View != nil || child.Heap.Committed != nil || child.Heap.Own != nil {
 					t.Fatal("orphan source capture", child)
 				}
 			}

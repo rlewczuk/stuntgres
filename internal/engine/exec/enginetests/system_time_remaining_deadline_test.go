@@ -140,8 +140,13 @@ func timeNewLoopFixture(t *testing.T, ctx context.Context, sql string) *timeLoop
 		}
 		return nil
 	}
-	f.input = &exec.Source{View: captured.View, Ref: captured.Ref, NestedRoot: &plainProject, NestedInputs: f.inputRaw,
-		NestedStage: &f.producer, Kind: exec.SourceMaterialized, FlatWidth: len(f.leaf.Schema())}
+	f.input = &exec.Source{View: captured.View, Ref: captured.Ref, Nested: exec.NestedQuery{
+		Root:   &plainProject,
+		Inputs: f.inputRaw,
+		Stage:  &f.producer,
+	}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{
+		Width: len(f.leaf.Schema()),
+	}}
 	f.raw = &exec.Source{Kind: exec.SourceAnonymous, View: captured.View, Ref: captured.Ref, Anonymous: f.rows}
 	t.Cleanup(f.input.Close)
 	return f
@@ -190,10 +195,10 @@ func (f *timeLoopFixture) assertRetained(t *testing.T, stage *exec.Stage, prefix
 	if clause.Evaluation.Context != nil || clause.Evaluation.Query != nil || clause.State.Source != f.input {
 		t.Error("loop unwind retained invocation scratch or lost capture owner")
 	}
-	if f.producer.Closed || f.producer.Terminal != nil || f.producer.Source != f.inputRaw || f.closes != 0 || f.input.NestedStage != &f.producer {
+	if f.producer.Closed || f.producer.Terminal != nil || f.producer.Source != f.inputRaw || f.closes != 0 || f.input.Nested.Stage != &f.producer {
 		t.Error("loop unwind terminalized the borrowed producing capture", f.closes)
 	}
-	for i := range f.input.FlatCount {
+	for i := range f.input.Flat.Count {
 		if !reflect.DeepEqual(f.input.Row(i), f.rows[i]) {
 			t.Error("loop unwind damaged captured values", i)
 		}
@@ -207,7 +212,7 @@ func (f *timeLoopFixture) close(t *testing.T, stage *exec.Stage) {
 	}
 	f.program.Close()
 	f.program.Close()
-	if f.closes != 1 || !f.producer.Closed || f.producer.Source != nil || f.input.NestedStage != nil {
+	if f.closes != 1 || !f.producer.Closed || f.producer.Source != nil || f.input.Nested.Stage != nil {
 		t.Error("capture owner did not close its producer exactly once", f.closes)
 	}
 }
@@ -237,8 +242,8 @@ func TestSystemTimeNestedMembershipDeadline(t *testing.T) {
 					warm.Row = f.rows[0]
 					value, err := policy.Eval(&warm)
 					truth, boolErr := value.Boolean()
-					if err != nil || boolErr != nil || truth || len(clause.State.Memberships) != 1 || f.input.FlatCount != len(f.rows) {
-						t.Fatal("real prewarm did not populate exhaustive cached RHS", err, boolErr, truth, len(clause.State.Memberships), f.input.FlatCount)
+					if err != nil || boolErr != nil || truth || len(clause.State.Memberships) != 1 || f.input.Flat.Count != len(f.rows) {
+						t.Fatal("real prewarm did not populate exhaustive cached RHS", err, boolErr, truth, len(clause.State.Memberships), f.input.Flat.Count)
 					}
 					key := exec.SubqueryMembershipKey{Plan: policy.QueryPlan, Source: f.input}
 					cache := clause.State.Memberships[key]
@@ -360,8 +365,8 @@ func TestSystemTimeNestedSetDeadline(t *testing.T) {
 						value, warmErr := policy.Eval(&warm)
 						warmState.ReleaseMemberships()
 						truth, boolErr := value.Boolean()
-						if warmErr != nil || boolErr != nil || truth || f.input.FlatCount != wantLeft {
-							t.Fatal("real set prewarm did not validate scalar and populate capture", warmErr, boolErr, truth, f.input.FlatCount)
+						if warmErr != nil || boolErr != nil || truth || f.input.Flat.Count != wantLeft {
+							t.Fatal("real set prewarm did not validate scalar and populate capture", warmErr, boolErr, truth, f.input.Flat.Count)
 						}
 						outputChecks, sets, leftCalls, rightCalls := 0, 0, 0, 0
 						primary := errors.New("genuine nested set arm failure")

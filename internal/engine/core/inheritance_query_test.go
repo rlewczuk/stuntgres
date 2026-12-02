@@ -124,10 +124,16 @@ func TestInheritanceQueryLocator(t *testing.T) {
 	ps, cs := &storage.Relation{}, &storage.Relation{}
 	parent := exec.Leaf{Ref: ref(p), Relation: p, Storage: ps}
 	child := exec.Leaf{Ref: ref(c), Relation: c, Storage: cs}
-	source := &exec.Source{Kind: exec.SourceInheritance, Ref: parent.Ref, Inheritance: []exec.InheritanceQuerySegment{
-		{Leaf: parent, Prefix: &exec.Source{Committed: []storage.RowVersion{one}}},
-		{Leaf: child, Prefix: &exec.Source{Committed: []storage.RowVersion{{}, two}, Visible: []int{1}}, Layout: []int{1}, Scratch: make([]sqltype.Value, 1)},
-	}, InheritanceEnds: []int{1, 2}}
+	source := &exec.Source{Kind: exec.SourceInheritance, Ref: parent.Ref, Inheritance: exec.InheritanceRows{
+		Segments: []exec.InheritanceQuerySegment{
+			{Leaf: parent, Prefix: &exec.Source{Heap: exec.HeapRows{Committed: []storage.RowVersion{one}}}},
+			{Leaf: child, Prefix: &exec.Source{Heap: exec.HeapRows{
+				Committed: []storage.RowVersion{{}, two},
+				Visible:   []int{1},
+			}}, Layout: []int{1}, Scratch: make([]sqltype.Value, 1)},
+		},
+		Ends: []int{1, 2},
+	}}
 	first := source.PhysicalRow(0, parent, one)
 	second := source.PhysicalRow(1, parent, two)
 	if first.Leaf.Ref == second.Leaf.Ref || first.Version.Row != second.Version.Row || second.Leaf.Storage != cs || second.Hint != 1 {
@@ -200,7 +206,7 @@ func TestInheritanceQueryVisibility(t *testing.T) {
 	if err = exec.SelectQuerySources(op.Context(), source); err != nil || source.Count() != 3 {
 		t.Fatal(source.Count(), err)
 	}
-	if source.View.Data() != view.Data() || source.Inheritance[1].Prefix.View.Data() != view.Data() || &source.Inheritance[1].Prefix.Committed[0] != &e.Storage.Relations[c.Address()].Versions[0] {
+	if source.View.Data() != view.Data() || source.Inheritance.Segments[1].Prefix.View.Data() != view.Data() || &source.Inheritance.Segments[1].Prefix.Heap.Committed[0] != &e.Storage.Relations[c.Address()].Versions[0] {
 		t.Fatal("hierarchy acquired a second visibility owner or copied immutable rows")
 	}
 	e.Mu.Lock()
@@ -209,7 +215,7 @@ func TestInheritanceQueryVisibility(t *testing.T) {
 	if err != nil || same != view {
 		t.Fatal("statement did not reuse sole view", err)
 	}
-	retained := source.Inheritance[1].Prefix.View
+	retained := source.Inheritance.Segments[1].Prefix.View
 	source.Close()
 	if retained.Load() != nil || view.Load() == nil {
 		t.Fatal("capture release consumed statement authority")

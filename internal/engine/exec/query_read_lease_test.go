@@ -13,7 +13,7 @@ func (p *bufferReadLeaseProbe) Close() { p.closes++ }
 func TestPgBuffercacheMixedHierarchyReadFrontier(t *testing.T) {
 	f := newHierarchyFixture(t, nil)
 	local, remote := &bufferReadLeaseProbe{}, &bufferReadLeaseProbe{}
-	f.local.ReadLease, f.foreign.ReadLease = local, remote
+	f.local.Heap.ReadLease, f.foreign.Heap.ReadLease = local, remote
 	stage, err := OpenNode(context.Background(), f.state, f.node)
 	if err != nil {
 		t.Fatal(err)

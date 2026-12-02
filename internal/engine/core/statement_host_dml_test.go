@@ -37,7 +37,7 @@ func TestStatementHostLatestRowGates(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO t VALUES(1),(2)")
 	scope, b, source := deleteProbeScope(t, s)
 	h := scope.WriteHost()
-	version := source.Committed[0]
+	version := source.Heap.Committed[0]
 	deletion := visibility.DeleteCandidate{Ref: b.Ref, Storage: b.Storage, Row: version.Row, Version: version.Version}
 	update := dml.UpdateCandidate{RowVersion: version}
 	stale := b.Ref
@@ -106,11 +106,11 @@ func TestStatementHostLatestRowIsolation(t *testing.T) {
 	enginetest.SessionSQL(t, writer, "DELETE FROM t WHERE v = 2")
 	scope, b, source := deleteProbeScope(t, reader)
 	h := scope.WriteHost()
-	if len(source.Committed) != 2 {
-		t.Fatal("snapshot rows", len(source.Committed))
+	if len(source.Heap.Committed) != 2 {
+		t.Fatal("snapshot rows", len(source.Heap.Committed))
 	}
 	var updated, deleted dml.UpdateCandidate
-	for _, version := range source.Committed {
+	for _, version := range source.Heap.Committed {
 		if v, _ := version.Values[0].Integer(); v == 1 {
 			updated.RowVersion = version
 		} else {
@@ -148,7 +148,7 @@ func TestStatementHostStageReplacement(t *testing.T) {
 	enginetest.SessionSQL(t, s, "INSERT INTO t VALUES(1)")
 	scope, b, source := deleteProbeScope(t, s)
 	h := scope.WriteHost()
-	old := source.Committed[:1]
+	old := source.Heap.Committed[:1]
 	var accepted [1]storage.RowVersion
 	batch := index.WriteBatch{Values: [][]sqltype.Value{old[0].Values}, ActionMode: lock.MultiNoKeyAction, Accepted: accepted[:]}
 	if err := h.AcquireUpdateRow(b.Ref, old[0], lock.ForNoKeyUpdate, dml.TupleWait{}); err != nil {
@@ -192,7 +192,7 @@ func TestStatementHostPrepareReplacement(t *testing.T) {
 	enginetest.SessionSQL(t, s, "CREATE TABLE t(v INT)")
 	enginetest.SessionSQL(t, s, "INSERT INTO t VALUES(1)")
 	scope, b, source := deleteProbeScope(t, s)
-	old := source.Committed[:1]
+	old := source.Heap.Committed[:1]
 	if err := scope.WriteHost().PrepareReplacement(b.Ref, old); err != nil {
 		t.Fatal(err)
 	}

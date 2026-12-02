@@ -34,7 +34,7 @@ type HashCapture struct {
 // probing consults only the retained root and retained source rows. The
 // caller holds Engine.mu.
 func CaptureHashIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
-	if !in.Eligible || mark.Mode != 0 || source.View == nil || source.Inheritance != nil || len(source.Own) != 0 {
+	if !in.Eligible || mark.Mode != 0 || source.View == nil || source.Inheritance.Segments != nil || len(source.Heap.Own) != 0 {
 		return nil
 	}
 	data := source.View.Data()
@@ -47,7 +47,7 @@ func CaptureHashIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sourc
 		store != in.Relations[a] ||
 		data.FrontierAt(a) != in.Commit ||
 		data.Deleted[a] != nil ||
-		len(source.Committed) != len(store.Versions) ||
+		len(source.Heap.Committed) != len(store.Versions) ||
 		data.Ends[a] != store.Ends {
 		return nil
 	}
@@ -66,7 +66,7 @@ func CaptureHashIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sourc
 			continue
 		}
 		root := carrier.Hash
-		if root.Storage != store || root.Generation != store.Generation || root.Prefix != len(source.Committed) || root.Ends != data.Ends[a] {
+		if root.Storage != store || root.Generation != store.Generation || root.Prefix != len(source.Heap.Committed) || root.Ends != data.Ends[a] {
 			continue
 		}
 		usage, err := KeyUsage(leaf.Relation, idx.SQLIndex.Keys[0])
@@ -91,11 +91,11 @@ func CaptureHashIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sourc
 		} else if owner := data.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			return fmt.Errorf("stuntgres: missing captured index method factory")
 		}
-		source.HashIndexes = append(
-			source.HashIndexes,
+		source.Heap.HashIndexes = append(
+			source.Heap.HashIndexes,
 			exec.CapturedHashIndex{Address: address, Name: idx.Name(), Definition: idx.SQLIndex, Root: root, Usage: usage},
 		)
 	}
-	slices.SortFunc(source.HashIndexes, func(a, b exec.CapturedHashIndex) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
+	slices.SortFunc(source.Heap.HashIndexes, func(a, b exec.CapturedHashIndex) int { return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID) })
 	return nil
 }

@@ -26,7 +26,7 @@ func TestPgBuffercachePublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldLease := capture.source.ReadLease
+	oldLease := capture.source.Heap.ReadLease
 	oldNode := bufferUnitNode(t, e, "buffer_publication")
 	oldSnapshot := bufferUnitCursor(t, e, observer)
 	defer oldSnapshot.Close()
@@ -110,11 +110,11 @@ func TestPgBuffercachePublication(t *testing.T) {
 	enginetest.SessionSQL(t, owner, "TRUNCATE buffer_renamed")
 	enginetest.SessionSQL(t, owner, "INSERT INTO buffer_renamed VALUES(1)")
 	private := bufferUnitCapture(t, e, owner, "SELECT k FROM buffer_renamed")
-	if private.source.ReadLease == nil {
+	if private.source.Heap.ReadLease == nil {
 		t.Fatal("rewritten source lost its independent statistics lease")
 	}
 	beforePrivate := bufferUnitFacts(t, e, observer)
-	private.source.ReadLease.Open()
+	private.source.Heap.ReadLease.Open()
 	afterPrivate := bufferUnitFacts(t, e, observer)
 	if len(afterPrivate) != len(beforePrivate) {
 		t.Fatal("private rewritten read changed shared cache occupancy", beforePrivate, afterPrivate)

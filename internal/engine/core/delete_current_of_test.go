@@ -51,7 +51,7 @@ func TestDeleteCurrentOfIdentity(t *testing.T) {
 func TestDeleteCurrentOfOccurrenceVersions(t *testing.T) {
 	old := storage.RowVersion{Row: 3, Version: 4}
 	effective := storage.RowVersion{Row: 3, Version: 9}
-	leaf := &exec.Source{Occurrence: 2, Committed: []storage.RowVersion{old}}
+	leaf := &exec.Source{Occurrence: 2, Heap: exec.HeapRows{Committed: []storage.RowVersion{old}}}
 	locks := &exec.LockContext{Leaves: make([]exec.QueryLockLeaf, 3)}
 	locks.Leaves[2].Source = leaf
 	materialized := &exec.Source{Kind: exec.SourceMaterialized, Occurrences: []int{1, 2}, Provenance: []int{-1, 0}, Versions: []storage.RowVersion{{}, effective}}
@@ -259,7 +259,7 @@ func TestDeleteCurrentOfJoinIdentityRetention(t *testing.T) {
 				t.Fatal("FETCH lost retained lineage or retained admission")
 			}
 			if tc.join {
-				if source.Kind != exec.SourceMaterialized || source.FlatWidth != 2 || source.FlatCount != 2 {
+				if source.Kind != exec.SourceMaterialized || source.Flat.Width != 2 || source.Flat.Count != 2 {
 					t.Fatal("bounded FETCH did not retain the actual two-row join frontier")
 				}
 				if tc.marked {

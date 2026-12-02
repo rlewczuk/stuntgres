@@ -238,17 +238,56 @@ func associationCapturedData(n *plan.SourceNode, c *Source, read catalog.Read) b
 		}
 	}
 	if c.Anonymous == nil || (c.Kind != SourceAnonymous && c.Kind != SourceMaterialized) ||
-		c.Kind == SourceMaterialized && (c.FlatWidth != len(n.Schema()) || c.FlatCount != len(c.Anonymous)) {
+		c.Kind == SourceMaterialized && (c.Flat.Width != len(n.Schema()) || c.Flat.Count != len(c.Anonymous)) {
 		return false
 	}
-	return c.Foreign == nil && c.PGSequences == nil && c.Input == nil && c.NestedRoot == nil && c.NestedInputs == nil && c.NestedStage == nil &&
-		c.Inheritance == nil && c.BranchPruner == nil && c.RLS == nil && !c.RlsDenied && c.ReadLease == nil && c.PartialMask == nil &&
-		len(c.HashIndexes) == 0 && len(c.BloomIndexes) == 0 && c.Locks == nil && c.Lineage == nil && c.Inherited.Mode == 0 &&
-		c.StoredRef == (ids.ObjectRef{}) && c.RoutineRecipe == nil && len(c.RoutineChecks) == 0 && len(c.Provenance) == 0 && len(c.Versions) == 0 &&
-		c.VersionValid == nil && c.JoinLeft == nil && c.JoinRight == nil && c.JoinPairs == nil && c.invocationLineage == nil &&
-		len(c.PhysicalRefs) == 0 && len(c.PresenceSlots) == 0 && len(c.Occurrences) == 0 && c.Committed == nil && c.Own == nil && c.Repaired == nil &&
-		c.Headers == nil && c.RawXmax == nil && c.Visible == nil && !c.NeedsBirthFilter && c.Flat == nil && c.Layout == nil && c.Scratch == nil &&
-		c.InheritanceEnds == nil && c.WindowValues == nil && c.WindowIndices == nil && c.PresenceCount == 0 && c.PresenceConstant == nil && c.presenceFlat == nil && !c.projectionPending
+	return c.Foreign == nil &&
+		c.PGSequences == nil &&
+		c.Input == nil &&
+		c.Nested.Root == nil &&
+		c.Nested.Inputs == nil &&
+		c.Nested.Stage == nil &&
+		c.Inheritance.Segments == nil &&
+		c.Inheritance.Pruner == nil &&
+		c.RLS == nil &&
+		!c.RlsDenied &&
+		c.Heap.ReadLease == nil &&
+		c.Heap.PartialMask == nil &&
+		len(c.Heap.HashIndexes) == 0 &&
+		len(c.Heap.BloomIndexes) == 0 &&
+		c.Locks == nil &&
+		c.Lineage == nil &&
+		c.Nested.Inherited.Mode == 0 &&
+		c.StoredRef == (ids.ObjectRef{}) &&
+		c.RoutineRecipe == nil &&
+		len(c.RoutineChecks) == 0 &&
+		len(c.Provenance) == 0 &&
+		len(c.Versions) == 0 &&
+		c.VersionValid == nil &&
+		c.JoinLeft == nil &&
+		c.JoinRight == nil &&
+		c.JoinPairs == nil &&
+		c.invocationLineage == nil &&
+		len(c.PhysicalRefs) == 0 &&
+		len(c.PresenceSlots) == 0 &&
+		len(c.Occurrences) == 0 &&
+		c.Heap.Committed == nil &&
+		c.Heap.Own == nil &&
+		c.Heap.Repaired == nil &&
+		c.Heap.Headers == nil &&
+		c.RawXmax == nil &&
+		c.Heap.Visible == nil &&
+		!c.Heap.NeedsBirthFilter &&
+		c.Flat.Values == nil &&
+		c.Layout == nil &&
+		c.Scratch == nil &&
+		c.Inheritance.Ends == nil &&
+		c.Window.Values == nil &&
+		c.Window.Indices == nil &&
+		c.PresenceCount == 0 &&
+		c.PresenceConstant == nil &&
+		c.presenceFlat == nil &&
+		!c.Flat.projectionPending
 }
 
 func (s *State) associationCall(e expr.Expr) bool {

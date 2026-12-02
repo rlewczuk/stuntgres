@@ -503,7 +503,7 @@ func (s *Source) settleSlot(ctx context.Context, index, slot int) error {
 		}
 		return s.Input.settleSlot(ctx, s.InputIndex(index), s.Layout[slot])
 	case SourceWindow:
-		if slot >= len(s.Scratch)-s.windowWidth {
+		if slot >= len(s.Scratch)-s.Window.width {
 			return nil
 		}
 		return s.Input.settleSlot(ctx, s.InputIndex(index), slot)
@@ -518,9 +518,9 @@ func (s *Source) settleSlot(ctx context.Context, index, slot int) error {
 // dropDeferred clears the fields that no reader of a retained result names.
 func (s *Source) dropDeferred() {
 	for source := s; source != nil; source = source.Input {
-		for i := range source.Flat {
-			if source.Flat[i].IsDeferred() {
-				source.Flat[i] = sqltype.Value{}
+		for i := range source.Flat.Values {
+			if source.Flat.Values[i].IsDeferred() {
+				source.Flat.Values[i] = sqltype.Value{}
 			}
 		}
 	}

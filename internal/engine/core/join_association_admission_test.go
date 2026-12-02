@@ -96,7 +96,7 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 			}
 			recipeReferences := func() []uintptr {
 				var references []uintptr
-				plan.VisitExecutableQuery(state.Source.NestedRoot, func(plan.Node) {}, func(node expr.Expr) {
+				plan.VisitExecutableQuery(state.Source.Nested.Root, func(plan.Node) {}, func(node expr.Expr) {
 					plan.WalkExpression(node, func(leaf expr.Expr) {
 						identity := uintptr(0)
 						if reference := expr.InfoOf(leaf).RoutineRecipeReference; reference != nil {
@@ -107,7 +107,7 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 				})
 				return references
 			}
-			nestedRoot, originalReferences := state.Source.NestedRoot, recipeReferences()
+			nestedRoot, originalReferences := state.Source.Nested.Root, recipeReferences()
 			if err := core.CursorOpenProducer(cursor, scope); err != nil {
 				t.Fatal(err)
 			}
@@ -122,11 +122,11 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 					if source == nil {
 						return
 					}
-					if source.NestedRoot != nil && source.NestedInputs != nil && source.NestedInputs.RoutineRecipe != nil && len(source.NestedInputs.RoutineChecks) != 0 {
-						definition := stored.ViewOf(source.NestedInputs.RoutineRecipe)
-						found = definition != nil && source.Ref.Address == source.NestedInputs.RoutineRecipe.Address() && source.Ref.Domain() == header.RoutineCatalog.Domain() && reflect.DeepEqual(source.NestedInputs.RoutineChecks, definition.Dependencies()) && reflect.ValueOf(source.NestedInputs.RoutineChecks).Pointer() == reflect.ValueOf(definition.Dependencies()).Pointer()
+					if source.Nested.Root != nil && source.Nested.Inputs != nil && source.Nested.Inputs.RoutineRecipe != nil && len(source.Nested.Inputs.RoutineChecks) != 0 {
+						definition := stored.ViewOf(source.Nested.Inputs.RoutineRecipe)
+						found = definition != nil && source.Ref.Address == source.Nested.Inputs.RoutineRecipe.Address() && source.Ref.Domain() == header.RoutineCatalog.Domain() && reflect.DeepEqual(source.Nested.Inputs.RoutineChecks, definition.Dependencies()) && reflect.ValueOf(source.Nested.Inputs.RoutineChecks).Pointer() == reflect.ValueOf(definition.Dependencies()).Pointer()
 					}
-					visit(source.NestedInputs)
+					visit(source.Nested.Inputs)
 					for _, nested := range source.Sources {
 						if nested != source {
 							visit(nested)
@@ -141,7 +141,7 @@ func TestJoinAssociationAuthenticOwners(t *testing.T) {
 			if err := stage.Drain(op.Context()); err != nil {
 				t.Fatal(err)
 			}
-			if state.Source.NestedRoot != nestedRoot || !reflect.DeepEqual(originalReferences, recipeReferences()) {
+			if state.Source.Nested.Root != nestedRoot || !reflect.DeepEqual(originalReferences, recipeReferences()) {
 				t.Fatal("normal opening changed original nested recipe references")
 			}
 			mapped := 0

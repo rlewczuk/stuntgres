@@ -53,7 +53,7 @@ func PgrowlocksPrefix(ctx context.Context, view *visibility.View, ref ids.Object
 			return nil, err
 		}
 		version := source.VersionAt(source.RawIndex(i))
-		resource, err := TupleResource(ref, version, source.Headers)
+		resource, err := TupleResource(ref, version, source.Heap.Headers)
 		if err != nil {
 			return nil, err
 		}

@@ -219,7 +219,7 @@ func lateralInvocationIdentity(t *testing.T) {
 func lateralInvocationCleanup(t *testing.T, phase string) {
 	source, state, producerProbe := lateralInvocationFixture(t)
 	defer source.Close()
-	reader, err := exec.OpenSourceStage(context.Background(), state, source, source.NestedRoot.Schema())
+	reader, err := exec.OpenSourceStage(context.Background(), state, source, source.Nested.Root.Schema())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func lateralInvocationCleanup(t *testing.T, phase string) {
 	if err := reader.Close(); err != nil {
 		t.Fatal(err)
 	}
-	producer := source.NestedStage
+	producer := source.Nested.Stage
 	cleanup, primary := errors.New("lateral close"), errors.New("lateral evaluation")
 	closes := 0
 	finish := producer.Finish
@@ -243,7 +243,7 @@ func lateralInvocationCleanup(t *testing.T, phase string) {
 	state.SourceMode = exec.SourceOwned
 	state.Frame = 7
 	state.Invocation = &exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 7}}
-	schema := source.NestedRoot.Schema()
+	schema := source.Nested.Root.Schema()
 	read := plan.ColumnExpr{Info: expr.Info{Usage: schema[0].Usage}, Scope: 1, Frame: 8, Slot: 0}
 	var output expr.Expr = read
 	if phase == "projection" {
@@ -345,7 +345,7 @@ func lateralInvocationFixture(t *testing.T) (*exec.Source, *exec.State, *lateral
 	probe := &lateralInvocationProducer{Expr: plan.ColumnExpr{Info: expr.Info{Usage: integer.Usage(), Property: expr.Properties{RowDependent: true}}, Scope: 1, Frame: 1, Slot: 0}}
 	project := &plan.ProjectNode{QuerySchema: schema, Child: &plan.SourceNode{QuerySchema: schema}, Expressions: []expr.Expr{probe}, Frame: 1}
 	inputs := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: rows}
-	source := &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: 1, NestedRoot: project, NestedInputs: inputs, Lineage: &exec.QueryLockLineage{Root: project, Inputs: inputs, Stage: &exec.Source{Kind: exec.SourceMaterialized}}}
+	source := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 1}, Nested: exec.NestedQuery{Root: project, Inputs: inputs}, Lineage: &exec.QueryLockLineage{Root: project, Inputs: inputs, Stage: &exec.Source{Kind: exec.SourceMaterialized}}}
 	return source, &exec.State{Source: source, SourceMode: exec.SourceBorrowed}, probe
 }
 

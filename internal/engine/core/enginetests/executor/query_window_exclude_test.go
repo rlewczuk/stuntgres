@@ -217,7 +217,7 @@ func TestQueryWindowBuiltinProviderCancellation(t *testing.T) {
 			if !probe.entered || !probe.computed || !errors.Is(err, context.Canceled) || rows != nil || n != 0 {
 				t.Fatal("canceled array window published rows", probe.entered, probe.computed, rows, n, err)
 			}
-			if source.View != nil || source.ReadLease != nil || source.Input != nil || source.WindowValues != nil {
+			if source.View != nil || source.Heap.ReadLease != nil || source.Input != nil || source.Window.Values != nil {
 				t.Fatal("canceled array window retained source resources")
 			}
 			source.Close()

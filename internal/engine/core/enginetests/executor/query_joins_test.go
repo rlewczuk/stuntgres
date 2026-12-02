@@ -215,7 +215,7 @@ func TestQueryJoinsErrorsCancellationAndCleanup(t *testing.T) {
 				t.Fatal(err, want)
 			}
 			for _, child := range children {
-				if child.View != nil || child.Committed != nil || child.Own != nil {
+				if child.View != nil || child.Heap.Committed != nil || child.Heap.Own != nil {
 					t.Fatal("orphan child capture", child)
 				}
 			}
@@ -238,11 +238,11 @@ func TestQueryJoinsRejectedPairAllocation(t *testing.T) {
 	})
 	// Repeat immutable input occurrences without changing width or output count.
 	right := source.Sources[1]
-	original := append([]storage.RowVersion(nil), right.Committed...)
+	original := append([]storage.RowVersion(nil), right.Heap.Committed...)
 	measure := func(n int) uint64 {
-		right.Committed = make([]storage.RowVersion, n)
-		for i := range right.Committed {
-			right.Committed[i] = original[i%len(original)]
+		right.Heap.Committed = make([]storage.RowVersion, n)
+		for i := range right.Heap.Committed {
+			right.Heap.Committed[i] = original[i%len(original)]
 		}
 		var before, after runtime.MemStats
 		runtime.GC()
@@ -276,7 +276,7 @@ func TestQueryJoinsRejectedPairAllocation(t *testing.T) {
 		t.Fatal(rows, n, err)
 	}
 	final := rows.(*exec.FinalRows)
-	if final.Source != singleSource || final.Values != nil || final.Source.Flat != nil || final.Source.Anonymous != nil {
+	if final.Source != singleSource || final.Values != nil || final.Source.Flat.Values != nil || final.Source.Anonymous != nil {
 		t.Fatal("single-source direct scan copied tuples", final)
 	}
 	rows.Close()
@@ -385,7 +385,7 @@ func TestQueryJoinsAdmittedFrameLayout(t *testing.T) {
 func TestQueryJoinsEmptyOperandStillPreflightsOtherChild(t *testing.T) {
 	e, query, source := queryJoinsFixture(t, "SELECT a.k FROM a CROSS JOIN (b JOIN c ON b.k=int4($1::text))")
 	children := append([]*exec.Source(nil), source.Sources...)
-	source.Committed = nil
+	source.Heap.Committed = nil
 	text, _ := e.CatalogRead().LookupType(sqltype.Text)
 	rows, n, err := exec.Finalize(context.Background(), query.Root, source, []sqltype.Value{sqltype.String(text, "oops")})
 	enginetest.State(t, err, "22P02")
@@ -393,7 +393,7 @@ func TestQueryJoinsEmptyOperandStillPreflightsOtherChild(t *testing.T) {
 		t.Fatal("preflight failure exposed partial output", rows, n)
 	}
 	for _, child := range children {
-		if child.View != nil || child.Committed != nil || child.Own != nil {
+		if child.View != nil || child.Heap.Committed != nil || child.Heap.Own != nil {
 			t.Fatal("preflight orphan", child)
 		}
 	}

@@ -71,8 +71,8 @@ func foreignPlanningInput(state *State) ForeignPlanningInput {
 			Eligible: s.RLS == nil &&
 				!s.RlsDenied &&
 				s.Input == nil &&
-				s.NestedRoot == nil &&
-				s.Inheritance == nil &&
+				s.Nested.Root == nil &&
+				s.Inheritance.Segments == nil &&
 				s.StoredRef.Address.ObjectID == 0 &&
 				s.Foreign.Request.Identity == nil &&
 				s.Foreign.lifetimeHolder != nil,

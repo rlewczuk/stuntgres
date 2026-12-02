@@ -104,7 +104,7 @@ func TestPGStatAllIndexesActualPaths(t *testing.T) {
 			}
 			var args []sqltype.Value
 			if kind == "miss" || kind == "null" {
-				u := source.HashIndexes[0].Usage
+				u := source.Heap.HashIndexes[0].Usage
 				v := sqltype.Null(u.Type)
 				if kind == "miss" {
 					var err error
@@ -116,17 +116,17 @@ func TestPGStatAllIndexesActualPaths(t *testing.T) {
 				args = []sqltype.Value{v}
 			}
 			if kind == "collision" {
-				original := source.HashIndexes[0].Root
+				original := source.Heap.HashIndexes[0].Root
 				clone := *original
 				clone.Buckets = maps.Clone(original.Buckets)
-				probe := source.Committed[0].Values[0]
+				probe := source.Heap.Committed[0].Values[0]
 				h, err := clone.Binding.Provider.Hash(context.Background(), probe)
 				if err != nil {
 					t.Fatal(err)
 				}
-				one := source.Committed[1]
+				one := source.Heap.Committed[1]
 				clone.Buckets[h] = append(append([]storage.HashEntry(nil), clone.Buckets[h]...), storage.HashEntry{Key: one.Values[0], Row: one.Row, Version: one.Version, Position: 1}, storage.HashEntry{Key: probe, Row: one.Row, Version: one.Version, Position: 1})
-				source.HashIndexes[0].Root = &clone
+				source.Heap.HashIndexes[0].Root = &clone
 			}
 			stage := hashFilterStage(t, query, source, args)
 			actual := kind != "empty" && kind != "residual_fallback" && kind != "sequential" && kind != "private" && kind != "historical"
@@ -433,11 +433,11 @@ func TestPGStatAllIndexesInterruptedAccess(t *testing.T) {
 				var originalEntries, originalSnapshot any
 				switch kind {
 				case "hash_enumeration_error":
-					capture := &held.source.HashIndexes[0]
+					capture := &held.source.Heap.HashIndexes[0]
 					original := capture.Root
 					clone := *original
 					clone.Buckets = maps.Clone(original.Buckets)
-					hash, err := clone.Binding.Provider.Hash(context.Background(), held.source.Committed[0].Values[0])
+					hash, err := clone.Binding.Provider.Hash(context.Background(), held.source.Heap.Committed[0].Values[0])
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -446,11 +446,11 @@ func TestPGStatAllIndexesInterruptedAccess(t *testing.T) {
 						t.Fatal("expected two genuine accepted hash entries", bucket)
 					}
 					for _, entry := range bucket {
-						if entry.Position < 0 || entry.Position >= len(held.source.Committed) {
+						if entry.Position < 0 || entry.Position >= len(held.source.Heap.Committed) {
 							t.Fatal("original hash candidate position", entry)
 						}
-						row := held.source.Committed[entry.Position]
-						equal, err := clone.Binding.Provider.Equal(context.Background(), entry.Key, held.source.Committed[0].Values[0])
+						row := held.source.Heap.Committed[entry.Position]
+						equal, err := clone.Binding.Provider.Equal(context.Background(), entry.Key, held.source.Heap.Committed[0].Values[0])
 						if err != nil || !equal || row.Row != entry.Row || row.Version != entry.Version {
 							t.Fatal("original hash candidate key/identity", entry, err)
 						}
@@ -461,14 +461,14 @@ func TestPGStatAllIndexesInterruptedAccess(t *testing.T) {
 					bucket = append(bucket, bucket[0])
 					// Only the private clone's second entry is invalid. The first
 					// must be accepted before the real enumeration rejects it.
-					bucket[1].Position = len(held.source.Committed)
+					bucket[1].Position = len(held.source.Heap.Committed)
 					clone.Buckets[hash] = bucket
 					capture.Root = &clone
 					if original.Buckets[hash][1].Position == bucket[1].Position {
 						t.Fatal("published hash root was changed")
 					}
 				case "bloom_enumeration_error":
-					capture := &held.source.BloomIndexes[0]
+					capture := &held.source.Heap.BloomIndexes[0]
 					original := capture.Root
 					clone := *original
 					clone.Entries = append([]storage.IndexEntry(nil), original.Entries...)
@@ -476,7 +476,7 @@ func TestPGStatAllIndexesInterruptedAccess(t *testing.T) {
 						t.Fatal("expected the genuine duplicate/collision/NULL fixture", clone.Entries)
 					}
 					mask := make([]uint16, clone.Bloom.Options.Words)
-					if err := storage.AddBloomValue(context.Background(), mask, clone.Bloom.Options, 0, &clone.Bloom.Bindings[0].Provider, held.source.Committed[0].Values[0]); err != nil {
+					if err := storage.AddBloomValue(context.Background(), mask, clone.Bloom.Options, 0, &clone.Bloom.Bindings[0].Provider, held.source.Heap.Committed[0].Values[0]); err != nil {
 						t.Fatal(err)
 					}
 					matching := make([]int, 0, 3)
@@ -485,10 +485,10 @@ func TestPGStatAllIndexesInterruptedAccess(t *testing.T) {
 							continue
 						}
 						entry := clone.Entries[i]
-						if entry.Position < 0 || entry.Position >= len(held.source.Committed) {
+						if entry.Position < 0 || entry.Position >= len(held.source.Heap.Committed) {
 							t.Fatal("original bloom candidate/signature", i, entry)
 						}
-						row := held.source.Committed[entry.Position]
+						row := held.source.Heap.Committed[entry.Position]
 						if row.Row != entry.Row || row.Version != entry.Version {
 							t.Fatal("original bloom candidate identity", i, entry)
 						}
@@ -499,7 +499,7 @@ func TestPGStatAllIndexesInterruptedAccess(t *testing.T) {
 					}
 					originalEntries = original.Entries
 					originalSnapshot = append([]storage.IndexEntry(nil), original.Entries...)
-					clone.Entries[matching[1]].Position = len(held.source.Committed)
+					clone.Entries[matching[1]].Position = len(held.source.Heap.Committed)
 					capture.Root = &clone
 					if original.Entries[matching[1]].Position == clone.Entries[matching[1]].Position {
 						t.Fatal("published bloom root was changed")

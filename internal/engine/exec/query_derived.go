@@ -47,7 +47,9 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 		return Stage{}, err
 	}
 	deferred := newDeferredProjection(state, state.whole, canonical, project, &inner, n.Demand)
-	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
+	source := &Source{Flat: FlatRows{
+		Width: len(n.Schema()),
+	}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host, Locks: state.Source.Locks}
 	EstablishSourcePresence(source, n.PresenceSlot)
 	if state.Source.Locks != nil {
 		source.Lineage = &QueryLockLineage{Root: project, Inputs: state.Source, Stage: inner.Source, state: innerState}
@@ -93,16 +95,16 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 		inner.Evaluation.setContext(ctx)
 		inner.Evaluation.BindQueryRow(inner.Source, inner.Index(i))
 		inner.Evaluation.OrderValues = inner.OrderRow(i)
-		start := len(source.Flat)
-		source.Flat = appendZeroFlat(source.Flat, len(n.Schema()))
+		start := len(source.Flat.Values)
+		source.Flat.Values = appendZeroFlat(source.Flat.Values, len(n.Schema()))
 		committed := false
 		defer func() {
 			if !committed {
-				clear(source.Flat[start:])
-				source.Flat = source.Flat[:start]
+				clear(source.Flat.Values[start:])
+				source.Flat.Values = source.Flat.Values[:start]
 			}
 		}()
-		row := source.Flat[start:]
+		row := source.Flat.Values[start:]
 		input := deferred.admit(inner.Source, inner.Evaluation.Row)
 		for j, expr := range inner.Expressions {
 			if err := sampleCheckpoint(ctx); err != nil {
@@ -140,8 +142,8 @@ func OpenDerivedNode(ctx context.Context, state *State, n *plan.DerivedNode) (St
 				lineage.cacheOccurrences = append(lineage.cacheOccurrences, inner.orderOccurrence(i))
 			}
 		}
-		out.Selection = append(out.Selection, source.FlatCount)
-		source.FlatCount++
+		out.Selection = append(out.Selection, source.Flat.Count)
+		source.Flat.Count++
 		committed = true
 		return true, nil
 	}

@@ -331,7 +331,7 @@ func TestSQLCursorNestedLiveAuthority(t *testing.T) {
 			if route == "union" {
 				expressions = core.CursorRoot(cursor).Child.(*plan.SetNode).RightExpressions
 			} else {
-				expressions = cursor.Source.NestedRoot.(*plan.ProjectNode).Expressions
+				expressions = cursor.Source.Nested.Root.(*plan.ProjectNode).Expressions
 			}
 			original := expressions[1]
 			expected, calls := "first", 0

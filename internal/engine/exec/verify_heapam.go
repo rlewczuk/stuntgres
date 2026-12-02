@@ -119,8 +119,8 @@ func VerifyHeapamPrefix(ctx context.Context, view *visibility.View, ref ids.Obje
 		storage.HeapVerification{
 			Columns:    d.Columns,
 			Attributes: d.Attributes,
-			Committed:  source.Committed,
-			Own:        source.Own,
+			Committed:  source.Heap.Committed,
+			Own:        source.Heap.Own,
 			Ends:       source.View.Data().Ends[ref.Address],
 		},
 		stop,

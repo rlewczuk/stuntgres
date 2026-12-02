@@ -85,8 +85,8 @@ func btreeGiSTFilterCandidates(ctx context.Context, state *State, n *plan.Filter
 	source := child.Source
 	if state.Methods.NoIndexScan || !state.Methods.NoSeqScan || state.Locking || state.Outer != nil || state.Invocation != nil ||
 		source == nil || source != state.Source || source.btreeGiSTFilter != n || source.ScanDecision.Method != plan.BtreeGiSTCandidates ||
-		source.Kind != sourceHeap || source.View == nil || source.Sources != nil || source.RLS != nil || source.RlsDenied || source.PartialMask != nil ||
-		source.Input != nil || source.NestedRoot != nil || len(source.Own) != 0 || len(source.Repaired) != 0 ||
+		source.Kind != sourceHeap || source.View == nil || source.Sources != nil || source.RLS != nil || source.RlsDenied || source.Heap.PartialMask != nil ||
+		source.Input != nil || source.Nested.Root != nil || len(source.Heap.Own) != 0 || len(source.Heap.Repaired) != 0 ||
 		child.scanRange || child.Selection != nil || child.Produce != nil {
 		return nil, nil
 	}
@@ -142,13 +142,13 @@ func btreeGiSTOccurrences(ctx context.Context, source *Source, root *storage.Ind
 	count := source.Count()
 	var visible map[int]int
 	var seen []uint64
-	if source.Visible != nil {
+	if source.Heap.Visible != nil {
 		visible = make(map[int]int, count)
-		for ordinal, position := range source.Visible {
+		for ordinal, position := range source.Heap.Visible {
 			if err := ctx.Err(); err != nil {
 				return nil, false, err
 			}
-			if position < 0 || position >= len(source.Committed) || visible[position] != 0 {
+			if position < 0 || position >= len(source.Heap.Committed) || visible[position] != 0 {
 				return nil, false, nil
 			}
 			visible[position] = ordinal + 1
@@ -161,10 +161,10 @@ func btreeGiSTOccurrences(ctx context.Context, source *Source, root *storage.Ind
 			return nil, false, err
 		}
 		position := entry.Position
-		if position < 0 || position >= len(source.Committed) {
+		if position < 0 || position >= len(source.Heap.Committed) {
 			return nil, false, nil
 		}
-		row := &source.Committed[position]
+		row := &source.Heap.Committed[position]
 		if row.Row != entry.Row || row.Version != entry.Version {
 			return nil, false, nil
 		}

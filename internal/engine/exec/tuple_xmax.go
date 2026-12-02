@@ -62,7 +62,7 @@ func CaptureSourceXmax(source *Source) error {
 				}
 			}
 		}
-		for _, segment := range prefix.Inheritance {
+		for _, segment := range prefix.Inheritance.Segments {
 			if err := capture(segment.Prefix); err != nil {
 				return err
 			}
@@ -70,8 +70,8 @@ func CaptureSourceXmax(source *Source) error {
 		if err := capture(prefix.Input); err != nil {
 			return err
 		}
-		if prefix.View != nil && prefix.Inheritance == nil && prefix.Anonymous == nil {
-			count := len(prefix.Committed) + len(prefix.Own) + len(prefix.Repaired)
+		if prefix.View != nil && prefix.Inheritance.Segments == nil && prefix.Anonymous == nil {
+			count := len(prefix.Heap.Committed) + len(prefix.Heap.Own) + len(prefix.Heap.Repaired)
 			if count != 0 {
 				rows := make([]storage.RowVersion, count)
 				for i := range rows {

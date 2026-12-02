@@ -100,35 +100,39 @@ func TestAccessMethodHeapOperations(t *testing.T) {
 			}
 		})
 	}
-	source := &exec.Source{Committed: store.Versions, Own: []storage.RowVersion{{Row: 3, Version: 303, Base: 33}, {Row: 10, Version: 110}}, NeedsBirthFilter: true}
-	beforeOwn := append([]storage.RowVersion(nil), source.Own...)
+	source := &exec.Source{Heap: exec.HeapRows{
+		Committed:        store.Versions,
+		Own:              []storage.RowVersion{{Row: 3, Version: 303, Base: 33}, {Row: 10, Version: 110}},
+		NeedsBirthFilter: true,
+	}}
+	beforeOwn := append([]storage.RowVersion(nil), source.Heap.Own...)
 	selected, err := exec.SelectQuerySource(context.Background(), source, 5, store.Ends, own, heap)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer selected.Close()
-	if !reflect.DeepEqual(selected.Visible, []int{0, 9, 3, 5, 8, 10}) {
-		t.Fatal("real heap source selection", selected.Visible)
+	if !reflect.DeepEqual(selected.Heap.Visible, []int{0, 9, 3, 5, 8, 10}) {
+		t.Fatal("real heap source selection", selected.Heap.Visible)
 	}
 	var versions []ids.VersionID
 	for i := range selected.Count() {
 		versions = append(versions, selected.VersionAt(selected.RawIndex(i)).Version)
 	}
-	if !reflect.DeepEqual(versions, []ids.VersionID{11, 303, 44, 66, 99, 110}) || !reflect.DeepEqual(store.Versions, before) || &selected.Committed[0] != &store.Versions[0] {
+	if !reflect.DeepEqual(versions, []ids.VersionID{11, 303, 44, 66, 99, 110}) || !reflect.DeepEqual(store.Versions, before) || &selected.Heap.Committed[0] != &store.Versions[0] {
 		t.Fatal("selection lost live identities or mutated/copied retained storage", versions)
 	}
-	prefix, err := exec.SelectQuerySource(context.Background(), &exec.Source{Committed: store.Versions[:1]}, 5, nil, nil, heap)
-	if err != nil || prefix.Visible != nil || &prefix.Committed[0] != &store.Versions[0] {
+	prefix, err := exec.SelectQuerySource(context.Background(), &exec.Source{Heap: exec.HeapRows{Committed: store.Versions[:1]}}, 5, nil, nil, heap)
+	if err != nil || prefix.Heap.Visible != nil || &prefix.Heap.Committed[0] != &store.Versions[0] {
 		t.Fatal("unfiltered prefix lost allocation-free borrowing", err)
 	}
 	prefix.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	canceled, err := exec.SelectQuerySource(ctx, &exec.Source{Committed: store.Versions}, 5, store.Ends, own, heap)
+	canceled, err := exec.SelectQuerySource(ctx, &exec.Source{Heap: exec.HeapRows{Committed: store.Versions}}, 5, store.Ends, own, heap)
 	if canceled != nil || !errors.Is(err, context.Canceled) || !reflect.DeepEqual(store.Versions, before) {
 		t.Fatal("heap selection cancellation mutated retained root", err)
 	}
-	if !reflect.DeepEqual(store.Ends, beforeEnds) || !reflect.DeepEqual(own, beforeDeletes) || !reflect.DeepEqual(source.Own, beforeOwn) {
+	if !reflect.DeepEqual(store.Ends, beforeEnds) || !reflect.DeepEqual(own, beforeDeletes) || !reflect.DeepEqual(source.Heap.Own, beforeOwn) {
 		t.Fatal("heap selection mutated retained ends/private overlays")
 	}
 }

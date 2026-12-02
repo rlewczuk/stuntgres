@@ -111,8 +111,8 @@ func TestHashIndexLookupFeatureSmoke(t *testing.T) {
 	}
 	for _, q := range []string{"SELECT n FROM t WHERE n=2", "SELECT n FROM t WHERE 2=n"} {
 		query, source, release := hashImplicitQuery(t, e, q)
-		if len(source.HashIndexes) != 1 || source.HashIndexes[0].Root != root {
-			t.Fatal("live capture did not retain actual root", source.HashIndexes)
+		if len(source.Heap.HashIndexes) != 1 || source.Heap.HashIndexes[0].Root != root {
+			t.Fatal("live capture did not retain actual root", source.Heap.HashIndexes)
 		}
 		stage := hashFilterStage(t, query, source, nil)
 		if stage.HashCandidates == nil || stage.HashCandidates.Root != root || len(stage.HashCandidates.Occurrences) != 2 {
@@ -157,7 +157,7 @@ func TestHashIndexLookupParametersResidualAndFallback(t *testing.T) {
 		count int
 	}{{"2", 2}, {"1", 1}, {"99", 0}, {"NULL", 0}} {
 		query, source, release := hashImplicitQuery(t, e, "SELECT n FROM t WHERE n=$1")
-		u := source.HashIndexes[0].Usage
+		u := source.Heap.HashIndexes[0].Usage
 		value := sqltype.Null(u.Type)
 		if tc.probe != "NULL" {
 			var err error
@@ -177,19 +177,19 @@ func TestHashIndexLookupParametersResidualAndFallback(t *testing.T) {
 		release()
 	}
 	query, source, release := hashImplicitQuery(t, e, "SELECT n FROM t WHERE n=2")
-	original := source.HashIndexes[0].Root
+	original := source.Heap.HashIndexes[0].Root
 	clone := *original
 	clone.Buckets = maps.Clone(original.Buckets)
-	probe := source.Committed[0].Values[0]
+	probe := source.Heap.Committed[0].Values[0]
 	h, err := clone.Binding.Provider.Hash(context.Background(), probe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	one := source.Committed[1]
+	one := source.Heap.Committed[1]
 	// One forced hash collision is rejected by class equality; a false-positive
 	// stored key passes that guard but must fail the original SQL comparison.
 	clone.Buckets[h] = append(append([]storage.HashEntry(nil), clone.Buckets[h]...), storage.HashEntry{Key: one.Values[0], Row: one.Row, Version: one.Version, Position: 1}, storage.HashEntry{Key: probe, Row: one.Row, Version: one.Version, Position: 1})
-	source.HashIndexes[0].Root = &clone
+	source.Heap.HashIndexes[0].Root = &clone
 	stage := hashFilterStage(t, query, source, nil)
 	if stage.HashCandidates == nil || len(stage.HashCandidates.Occurrences) != 3 {
 		t.Fatal("collision/equality guard not exercised", stage.HashCandidates)

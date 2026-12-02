@@ -253,7 +253,9 @@ func TestDomainRegclassOutputSnapshotRepresentations(t *testing.T) {
 			case "anonymous":
 				rows.Anonymous = [][]sqltype.Value{{value}}
 			case "selected source":
-				rows.Source = &exec.Source{Committed: []storage.RowVersion{{Values: []sqltype.Value{sqltype.Null(domain.SQLType)}}, {Values: []sqltype.Value{value}}}}
+				rows.Source = &exec.Source{Heap: exec.HeapRows{
+					Committed: []storage.RowVersion{{Values: []sqltype.Value{sqltype.Null(domain.SQLType)}}, {Values: []sqltype.Value{value}}},
+				}}
 				rows.Selection = []int{1}
 				rows.Slots = []int{0}
 			}

@@ -120,8 +120,8 @@ func btreeGiSTSearchProcedure(view catalog.Read, input, oid ids.OID, name string
 // hash and bloom. No row, probe, or index entry is evaluated under Engine.mu.
 func CaptureBtreeGiSTIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Source, mark plan.RowMark) error {
 	if !in.Eligible || mark.Mode != 0 || source == nil || source.View == nil || source.Ref != leaf.Ref ||
-		source.Inheritance != nil || source.NeedsBirthFilter || len(source.Own) != 0 ||
-		len(source.Repaired) != 0 || source.RLS != nil || source.RlsDenied || leaf.Relation.Partition != nil ||
+		source.Inheritance.Segments != nil || source.Heap.NeedsBirthFilter || len(source.Heap.Own) != 0 ||
+		len(source.Heap.Repaired) != 0 || source.RLS != nil || source.RlsDenied || leaf.Relation.Partition != nil ||
 		leaf.Relation.Membership != nil || leaf.Relation.Inheritance != nil {
 		return nil
 	}
@@ -135,10 +135,10 @@ func CaptureBtreeGiSTIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.
 	}
 	store := data.GenerationAt(address)
 	if store == nil || store != in.Relations[address] || data.FrontierAt(address) != in.Commit || data.Deleted[address] != nil ||
-		len(source.Committed) != len(store.Versions) || data.Ends[address] != store.Ends || source.Headers != store.Headers {
+		len(source.Heap.Committed) != len(store.Versions) || data.Ends[address] != store.Ends || source.Heap.Headers != store.Headers {
 		return nil
 	}
-	if len(source.Committed) != 0 && &source.Committed[0] != &store.Versions[0] {
+	if len(source.Heap.Committed) != 0 && &source.Heap.Committed[0] != &store.Versions[0] {
 		return nil
 	}
 	for indexAddress, root := range in.Roots {

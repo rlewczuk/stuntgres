@@ -237,7 +237,7 @@ func TestTruncateSnapshotsBirthFilter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if source.NeedsBirthFilter != test.filter {
+		if source.Heap.NeedsBirthFilter != test.filter {
 			source.Close()
 			t.Fatal("source dropped capture birth provenance")
 		}
@@ -245,7 +245,7 @@ func TestTruncateSnapshotsBirthFilter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if source.Count() != test.count || !test.filter && source.Visible != nil {
+		if source.Count() != test.count || !test.filter && source.Heap.Visible != nil {
 			source.Close()
 			t.Fatal("selector skipped birth filtering or lost frozen allocation-free path")
 		}

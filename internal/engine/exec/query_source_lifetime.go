@@ -42,7 +42,7 @@ func (s *Source) finishProducers(primary error) error {
 	s.discardProjection()
 	s.finishReadLeases()
 	failure := primary
-	if stage := s.NestedStage; stage != nil {
+	if stage := s.Nested.Stage; stage != nil {
 		if primary != nil {
 			if !stage.Closed {
 				_ = stage.fail(primary)
@@ -65,12 +65,12 @@ func (s *Source) finishProducers(primary error) error {
 			}
 		}
 	}
-	for _, child := range []*Source{s.NestedInputs, s.Input} {
+	for _, child := range []*Source{s.Nested.Inputs, s.Input} {
 		if err := child.finishProducers(primary); failure == nil {
 			failure = err
 		}
 	}
-	for _, segment := range s.Inheritance {
+	for _, segment := range s.Inheritance.Segments {
 		if err := segment.Prefix.finishProducers(primary); failure == nil {
 			failure = err
 		}

@@ -42,7 +42,7 @@ func TestHashIndexLookupCancellation(t *testing.T) {
 	index, root := hashRoot(t, e, "hn")
 	query, source, release := hashImplicitQuery(t, e, "SELECT n FROM t WHERE n=2")
 	defer release()
-	if len(source.HashIndexes) != 1 || source.HashIndexes[0].Root != root {
+	if len(source.Heap.HashIndexes) != 1 || source.Heap.HashIndexes[0].Root != root {
 		t.Fatal("cancellation fixture did not retain the real root")
 	}
 	filter := exec.HashQueryFilter(query.Root)
@@ -55,13 +55,13 @@ func TestHashIndexLookupCancellation(t *testing.T) {
 		state.Input, state.Output = scope.Input, scope.Output
 	}
 	view, data := source.View, source.View.Data()
-	rows, visible := hashCancellationRows(source.Committed), append([]int(nil), source.Visible...)
-	first := &source.Committed[0]
+	rows, visible := hashCancellationRows(source.Heap.Committed), append([]int(nil), source.Heap.Visible...)
+	first := &source.Heap.Committed[0]
 	buckets := hashCancellationBuckets(root)
 	before := indexMaintenanceCapture(e)
 	unchanged := func() {
 		indexMaintenanceUnchanged(t, e, before)
-		if source.View != view || source.View.Data() != data || &source.Committed[0] != first || !reflect.DeepEqual(source.Committed, rows) || !reflect.DeepEqual(source.Visible, visible) || len(source.HashIndexes) != 1 || source.HashIndexes[0].Root != root || !reflect.DeepEqual(root.Buckets, buckets) || e.Storage.IndexRoots[index.Address()].Hash != root {
+		if source.View != view || source.View.Data() != data || &source.Heap.Committed[0] != first || !reflect.DeepEqual(source.Heap.Committed, rows) || !reflect.DeepEqual(source.Heap.Visible, visible) || len(source.Heap.HashIndexes) != 1 || source.Heap.HashIndexes[0].Root != root || !reflect.DeepEqual(root.Buckets, buckets) || e.Storage.IndexRoots[index.Address()].Hash != root {
 			t.Fatal("canceled lookup changed retained source/root authority")
 		}
 	}

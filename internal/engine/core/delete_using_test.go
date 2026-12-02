@@ -30,7 +30,7 @@ func TestDeleteUsingPhysicalIdentityAndDemand(t *testing.T) {
 	if len(b.QuerySources) != 1 || inputs == nil || inputs.View == nil || inputs.View.Data() != data {
 		t.Fatal("incoherent command capture")
 	}
-	original := append([]storage.RowVersion(nil), target.Committed...)
+	original := append([]storage.RowVersion(nil), target.Heap.Committed...)
 	if original[0].Row == original[1].Row {
 		t.Fatal("equal values lack distinct physical identities")
 	}
@@ -161,7 +161,7 @@ func TestDeleteUsingLateFailureAndCancellation(t *testing.T) {
 				}
 				op.Done()
 				for _, child := range children {
-					if child.View != nil || child.Committed != nil || child.Own != nil {
+					if child.View != nil || child.Heap.Committed != nil || child.Heap.Own != nil {
 						t.Fatal("orphan child view")
 					}
 				}

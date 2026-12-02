@@ -199,7 +199,7 @@ func TestDeleteCoreStageAuthority(t *testing.T) {
 	enginetest.SessionSQL(t, s, "CREATE TABLE t(v INT)")
 	enginetest.SessionSQL(t, s, "INSERT INTO t VALUES(1),(1)")
 	scope, b, source := deleteProbeScope(t, s)
-	version := source.Committed[0]
+	version := source.Heap.Committed[0]
 	candidate := visibility.DeleteCandidate{Ref: b.Ref, Storage: b.Storage, Row: version.Row, Version: version.Version, Ordinal: 0}
 	copiedScope := *scope
 	if err := core.ScopeAcquireRow(&copiedScope, candidate); err == nil {
@@ -260,7 +260,7 @@ func TestDeleteCoreStageShapeAuthority(t *testing.T) {
 	enginetest.SessionSQL(t, s, "CREATE TABLE t(v INT)")
 	enginetest.SessionSQL(t, s, "INSERT INTO t VALUES(1),(2)")
 	scope, b, source := deleteProbeScope(t, s)
-	version := source.Committed[0]
+	version := source.Heap.Committed[0]
 	candidate := visibility.DeleteCandidate{Ref: b.Ref, Storage: b.Storage, Row: version.Row, Version: version.Version, Ordinal: 0}
 	if err := core.ScopeAcquireRow(scope, candidate); err != nil {
 		t.Fatal(err)

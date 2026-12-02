@@ -17,7 +17,11 @@ import (
 
 // These witnesses inspect actual retained protocol graph/source owners. They do
 // not create substitute providers, fake source inspection APIs or SQL goldens.
-func bufferUnitPortal(t *testing.T, e *core.Engine, s *session.Session, name, query string) (*core.ProtocolPortal, *exec.Source, func(func(*core.StatementScope) error)) {
+func bufferUnitPortal(t *testing.T, e *core.Engine, s *session.Session, name, query string) (
+	*core.ProtocolPortal,
+	*exec.Source,
+	func(func(*core.StatementScope) error),
+) {
 	t.Helper()
 	enginetest.SessionSQL(t, s, "BEGIN")
 	cycle := s.NewProtocolCycle()
@@ -47,7 +51,16 @@ func bufferUnitPortal(t *testing.T, e *core.Engine, s *session.Session, name, qu
 }
 func bufferUnitReleased(t *testing.T, source *exec.Source) {
 	t.Helper()
-	if source.ReadLease != nil || source.View != nil || source.Host != nil || source.Authority != nil || source.NestedStage != nil || source.NestedRoot != nil || source.Sources != nil || source.HashIndexes != nil || source.BloomIndexes != nil || source.BtreeGiSTIndexes != nil {
+	if source.Heap.ReadLease != nil ||
+		source.View != nil ||
+		source.Host != nil ||
+		source.Authority != nil ||
+		source.Nested.Stage != nil ||
+		source.Nested.Root != nil ||
+		source.Sources != nil ||
+		source.Heap.HashIndexes != nil ||
+		source.Heap.BloomIndexes != nil ||
+		source.BtreeGiSTIndexes != nil {
 		t.Fatal("terminal source retained borrowed/live resources")
 	}
 }
@@ -61,7 +74,10 @@ func TestPgBuffercacheSourceOwnership(t *testing.T) {
 		a, b, observer := enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil), enginetest.StartSession(t, e, nil)
 		node := bufferUnitNode(t, e, "buffer_pins")
 		_, left, closeA := bufferUnitPortal(t, e, a, "buffer_a", "SELECT a.k FROM buffer_pins a CROSS JOIN buffer_pins b")
-		if len(left.Sources) != 2 || left.Sources[0].ReadLease == nil || left.Sources[1].ReadLease == nil || left.Sources[0].ReadLease == left.Sources[1].ReadLease {
+		if len(left.Sources) != 2 ||
+			left.Sources[0].Heap.ReadLease == nil ||
+			left.Sources[1].Heap.ReadLease == nil ||
+			left.Sources[0].Heap.ReadLease == left.Sources[1].Heap.ReadLease {
 			t.Fatal("real aliases share an invocation/capture")
 		}
 		alias0, alias1 := left.Sources[0], left.Sources[1]
@@ -146,7 +162,14 @@ func TestPgBuffercacheSourceOwnership(t *testing.T) {
 					cancel()
 					t.Fatal(err)
 				}
-				_, err = scope.ExecuteProtocolPortal("buffer_terminal", 0, func([]session.ProtocolField) error { cancel(); return context.Canceled }, nil, nil, core.CopyProtocolHooks{})
+				_, err = scope.ExecuteProtocolPortal(
+					"buffer_terminal",
+					0,
+					func([]session.ProtocolField) error { cancel(); return context.Canceled },
+					nil,
+					nil,
+					core.CopyProtocolHooks{},
+				)
 				finished := scope.Finish(err)
 				op.Done()
 				cancel()
@@ -327,7 +350,11 @@ func TestSepgsqlSimulationIncomingVPC(t *testing.T) {
 			defer cursor.Close()
 			advance := call.(expr.SourceAdvancing)
 			value, present, err := advance.AdvanceSource(t.Context(), nil, &cursor)
-			if err != nil || present != tc.scalar || tc.scalar && (!value.IsNull() || value.Type() != call.ResultUsage().Type) || cursor.State != nil || scope.MarkSepgsqlObservations() != mark {
+			if err != nil ||
+				present != tc.scalar ||
+				tc.scalar && (!value.IsNull() || value.Type() != call.ResultUsage().Type) ||
+				cursor.State != nil ||
+				scope.MarkSepgsqlObservations() != mark {
 				t.Fatal("strict NULL source borrowed authority or changed cardinality/type", value, present, err, cursor)
 			}
 			if _, present, err := advance.AdvanceSource(t.Context(), nil, &cursor); err != nil || present || !cursor.Exhausted || cursor.State != nil {

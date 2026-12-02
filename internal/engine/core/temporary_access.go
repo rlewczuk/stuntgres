@@ -58,8 +58,8 @@ func (e *Engine) initializeTemporarySourceLocked(scope *StatementScope, source *
 	if source == nil || source.RlsDenied {
 		return
 	}
-	if source.Inheritance != nil {
-		for _, segment := range source.Inheritance {
+	if source.Inheritance.Segments != nil {
+		for _, segment := range source.Inheritance.Segments {
 			e.initializeTemporaryBuffersLocked(scope, segment.Leaf.Ref)
 		}
 	} else {

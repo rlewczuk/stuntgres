@@ -109,7 +109,7 @@ func (p *CTEProducer) Ensure(ctx context.Context, index int) (bool, error) {
 			return false, p.Fail(err)
 		}
 	}
-	if index < p.Source.FlatCount {
+	if index < p.Source.Flat.Count {
 		return true, nil
 	}
 	if p.Done {
@@ -132,8 +132,8 @@ func (p *CTEProducer) Ensure(ctx context.Context, index int) (bool, error) {
 	}
 	p.Inner.beginProjectionWork()
 	defer p.Inner.endProjectionWork()
-	for index >= p.Source.FlatCount && !p.Done {
-		if !p.Source.projectionPending {
+	for index >= p.Source.Flat.Count && !p.Done {
+		if !p.Source.Flat.projectionPending {
 			i, present, err := p.Inner.NextOccurrence(ctx)
 			if err != nil {
 				return false, p.Fail(err)
@@ -156,7 +156,7 @@ func (p *CTEProducer) Ensure(ctx context.Context, index int) (bool, error) {
 		}
 		p.Source.publishProjection()
 	}
-	return index < p.Source.FlatCount, nil
+	return index < p.Source.Flat.Count, nil
 }
 
 func OpenCTEScan(ctx context.Context, state *State, n *plan.DerivedNode) (Stage, error) {
@@ -187,7 +187,9 @@ func OpenCTEScan(ctx context.Context, state *State, n *plan.DerivedNode) (Stage,
 			state:   innerState,
 			project: project,
 			Source: &Source{
-				FlatWidth: len(n.Schema()),
+				Flat: FlatRows{
+					Width: len(n.Schema()),
+				},
 				Kind:      SourceMaterialized,
 				Authority: state.Source.Authority,
 				Host:      state.Source.Host,
@@ -202,9 +204,11 @@ func OpenCTEScan(ctx context.Context, state *State, n *plan.DerivedNode) (Stage,
 		// Presence belongs to this reader occurrence, not the shared producer.
 		// Borrow immutable admitted tuples; no row values are copied.
 		source = &Source{
-			Flat:      producer.Source.Flat,
-			FlatWidth: producer.Source.FlatWidth,
-			FlatCount: producer.Source.FlatCount,
+			Flat: FlatRows{
+				Values: producer.Source.Flat.Values,
+				Width:  producer.Source.Flat.Width,
+				Count:  producer.Source.Flat.Count,
+			},
 			Kind:      SourceMaterialized,
 			Authority: producer.Source.Authority,
 			Host:      producer.Source.Host,
@@ -220,7 +224,7 @@ func OpenCTEScan(ctx context.Context, state *State, n *plan.DerivedNode) (Stage,
 			return present, err
 		}
 		if source != producer.Source {
-			source.Flat, source.FlatCount = producer.Source.Flat, producer.Source.FlatCount
+			source.Flat.Values, source.Flat.Count = producer.Source.Flat.Values, producer.Source.Flat.Count
 		}
 		out.Selection = append(out.Selection, index)
 		return true, nil

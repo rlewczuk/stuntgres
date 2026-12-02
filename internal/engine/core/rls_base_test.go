@@ -18,7 +18,14 @@ func TestRLSBaseDecision(t *testing.T) {
 	defer done()
 	// Incidental internal catalog setup; assertions target the private metadata
 	// decision function, never public SQL results.
-	for _, q := range []string{"CREATE ROLE rls_unit_owner", "CREATE ROLE rls_unit_reader", "CREATE ROLE rls_unit_bypass BYPASSRLS", "CREATE ROLE rls_unit_member", "GRANT rls_unit_bypass TO rls_unit_member", "GRANT rls_unit_owner TO rls_unit_reader WITH INHERIT TRUE"} {
+	for _, q := range []string{
+		"CREATE ROLE rls_unit_owner",
+		"CREATE ROLE rls_unit_reader",
+		"CREATE ROLE rls_unit_bypass BYPASSRLS",
+		"CREATE ROLE rls_unit_member",
+		"GRANT rls_unit_bypass TO rls_unit_member",
+		"GRANT rls_unit_owner TO rls_unit_reader WITH INHERIT TRUE",
+	} {
 		enginetest.RoleExecute(t, e, op, q)
 	}
 	e.Mu.Lock()
@@ -27,7 +34,13 @@ func TestRLSBaseDecision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, reader, bypass, member := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("rls_unit_owner"), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("rls_unit_reader"), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("rls_unit_bypass"), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("rls_unit_member")
+	owner, reader, bypass, member := e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef(
+		"rls_unit_owner",
+	), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef(
+		"rls_unit_reader",
+	), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef(
+		"rls_unit_bypass",
+	), e.RoleStore.Published.Root.Read(authorization.PrincipalRef{}).LookupRef("rls_unit_member")
 	using, err := policyUnitBind(t, e, op, d, "TRUE")
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +63,9 @@ func TestRLSBaseDecision(t *testing.T) {
 	check("direct bypass", bypass, catalog.PolicySelect, false, 0, false)
 	check("attribute not inherited", member, catalog.PolicySelect, false, 1, true)
 	check("direct superuser", d.Owner, catalog.PolicySelect, false, 0, false)
-	next.Security.Policies = []catalog.PolicyDefinition{{Permissive: false, Command: catalog.PolicyAll, Roles: []catalog.PolicyRole{{Public: true}}, Using: view.PolicyPayloadOf(using)}}
+	next.Security.Policies = []catalog.PolicyDefinition{
+		{Permissive: false, Command: catalog.PolicyAll, Roles: []catalog.PolicyRole{{Public: true}}, Using: view.PolicyPayloadOf(using)},
+	}
 	check("restrictive only", member, catalog.PolicySelect, false, 1, true)
 	next.Security.Policies[0].Permissive = true
 	next.Security.Policies[0].Roles = []catalog.PolicyRole{{Ref: owner}}
@@ -111,7 +126,12 @@ func TestRLSBaseDecision(t *testing.T) {
 		}
 		core.BorrowQueryAuthority(source, scope)
 		defer source.Close()
-		if source.View == nil || !source.RlsDenied || len(source.Committed) != 0 || len(source.Own) != 0 || source.HashIndexes != nil || source.PartialMask != nil {
+		if source.View == nil ||
+			!source.RlsDenied ||
+			len(source.Heap.Committed) != 0 ||
+			len(source.Heap.Own) != 0 ||
+			source.Heap.HashIndexes != nil ||
+			source.Heap.PartialMask != nil {
 			t.Fatal("denied source lost ownership or captured physical rows/indexes")
 		}
 		stage, err := exec.OpenNode(op.Ctx, &exec.State{Source: source}, b.Query.Root.(*plan.ProjectNode).Child)
@@ -122,7 +142,7 @@ func TestRLSBaseDecision(t *testing.T) {
 			t.Fatal("denied input lost its owned source")
 		}
 		selected, err := exec.SelectQuerySource(op.Ctx, source, 0, nil, nil, accessMethodHeapOperationsUnit(t, source.View.Data().Catalog))
-		if err != nil || selected != source || selected.Visible != nil {
+		if err != nil || selected != source || selected.Heap.Visible != nil {
 			t.Fatal("live selection revived denied input", err)
 		}
 	})

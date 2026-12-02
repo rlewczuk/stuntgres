@@ -104,11 +104,11 @@ func TestRLSBaseDeniedTargetHistory(t *testing.T) {
 			if !source.RlsDenied || source.Ref != leaf.Ref || source.View == nil || source.View.Data() != data || source.View.Data().GenerationAt(address) != generation {
 				t.Fatal("denied target lost retained identity/ownership/generation")
 			}
-			if source.Committed != nil || source.Own != nil || source.Visible != nil || source.HashIndexes != nil || source.PartialMask != nil {
+			if source.Heap.Committed != nil || source.Heap.Own != nil || source.Heap.Visible != nil || source.Heap.HashIndexes != nil || source.Heap.PartialMask != nil {
 				t.Fatal("denied target captured physical prefixes or live selection")
 			}
 			selected, err := exec.SelectQuerySource(op.Ctx, source, data.FrontierAt(address), committedEnd, privateEnd, accessMethodHeapOperationsUnit(t, data.Catalog))
-			if err != nil || selected != source || source.Visible != nil || source.Committed != nil || source.Own != nil {
+			if err != nil || selected != source || source.Heap.Visible != nil || source.Heap.Committed != nil || source.Heap.Own != nil {
 				t.Fatal("hidden history revived denied target", err)
 			}
 			stage, err := exec.OpenNode(op.Ctx, &exec.State{Source: source}, b.Query.Root.(*plan.ProjectNode).Child)
@@ -130,7 +130,7 @@ func TestRLSBaseDeniedTargetHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ordinary.Close()
-	if len(ordinary.Committed) < 4 || len(ordinary.Own) < 2 || len(ordinary.Visible) != 2 || ordinary.RlsDenied {
+	if len(ordinary.Heap.Committed) < 4 || len(ordinary.Heap.Own) < 2 || len(ordinary.Heap.Visible) != 2 || ordinary.RlsDenied {
 		t.Fatal("denied captures corrupted ordinary selection of actual history")
 	}
 }

@@ -472,7 +472,9 @@ func openAggregateNode(ctx context.Context, state *State, n *plan.AggregateNode)
 	source := &Source{
 		Anonymous: rows,
 		Kind:      SourceMaterialized,
-		FlatCount: len(rows),
+		Flat: FlatRows{
+			Count: len(rows),
+		},
 		Authority: child.Source.Authority,
 		Host:      child.Source.Host,
 		Locks:     child.Source.Locks,

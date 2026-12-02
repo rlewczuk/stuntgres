@@ -258,10 +258,10 @@ func TestPGGroupRoleRoot(t *testing.T) {
 	outer := addView(20011, "pg_group_outer", inner)
 	nested := open(scope, outer)
 	defer nested.Close()
-	if nested.NestedInputs == nil || nested.NestedInputs.NestedInputs == nil {
+	if nested.Nested.Inputs == nil || nested.Nested.Inputs.Nested.Inputs == nil {
 		t.Fatal("nested source not opened")
 	}
-	pgGroupUnitMembers(t, pgGroupUnitRows(t, nested.NestedInputs.NestedInputs, d)[20000], 20001)
+	pgGroupUnitMembers(t, pgGroupUnitRows(t, nested.Nested.Inputs.Nested.Inputs, d)[20000], 20001)
 	fresh := &core.StatementScope{Op: op, Owner: op.Session.Transactions}
 	capture(fresh)
 	pgGroupUnitMembers(t, pgGroupUnitRows(t, open(fresh, ref), d)[20000])

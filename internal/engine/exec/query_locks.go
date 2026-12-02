@@ -41,13 +41,13 @@ type QueryLockLeaf struct {
 // target. Local-only hierarchies keep their existing physical locator path.
 func CaptureQueryLockLeaves(locks *LockContext, leaf Leaf, source *Source, mark plan.RowMark) {
 	mixed := false
-	for _, segment := range source.Inheritance {
+	for _, segment := range source.Inheritance.Segments {
 		mixed = mixed || segment.Prefix.Foreign != nil
 	}
 	if mixed {
-		source.Occurrences = make([]int, len(source.Inheritance))
-		for i := range source.Inheritance {
-			segment := &source.Inheritance[i]
+		source.Occurrences = make([]int, len(source.Inheritance.Segments))
+		for i := range source.Inheritance.Segments {
+			segment := &source.Inheritance.Segments[i]
 			prefix := segment.Prefix
 			prefix.Authority, prefix.Host, prefix.Locks = source.Authority, source.Host, locks
 			prefix.Occurrence = len(locks.Leaves)
@@ -124,8 +124,8 @@ func queryLockSourceWidth(source *Source) int {
 	if source.Lineage != nil {
 		return QueryLockRecheckWidth(source.Lineage.Root, source.Lineage.Inputs)
 	}
-	if source.Inheritance != nil && source.Occurrences != nil {
-		return source.FlatWidth
+	if source.Inheritance.Segments != nil && source.Occurrences != nil {
+		return source.Flat.Width
 	}
 	return 0
 }
@@ -175,7 +175,7 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 		return RecheckLockedQuery(lineage.Root, lineage.Inputs, rows, &child, scratch, offset, frozen)
 	}
 	occurrence := source.Occurrence
-	if source.Inheritance != nil && source.Occurrences != nil {
+	if source.Inheritance.Segments != nil && source.Occurrences != nil {
 		var index int
 		var err error
 		occurrence, index, err = source.queryMember(evaluation.QueryOccurrences, evaluation.QueryProvenance)
@@ -187,11 +187,11 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 		}
 	}
 	row := rows[occurrence]
-	if source.Inheritance != nil && source.Occurrences != nil && row != nil {
+	if source.Inheritance.Segments != nil && source.Occurrences != nil && row != nil {
 		for i, member := range source.Occurrences {
 			if member == occurrence {
-				mapped := source.Inheritance[i].MapValues(row)
-				frame := scratch[*offset : *offset+source.FlatWidth]
+				mapped := source.Inheritance.Segments[i].MapValues(row)
+				frame := scratch[*offset : *offset+source.Flat.Width]
 				*offset += len(frame)
 				copy(frame, mapped)
 				row = frame
@@ -533,7 +533,7 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 				out.Selection = append(out.Selection, index)
 			} else {
 				mapped := false
-				if child.Source.Inheritance != nil {
+				if child.Source.Inheritance.Segments != nil {
 					segment, _ := child.Source.inheritanceSegment(index)
 					mapped = segment.Layout != nil
 				}
@@ -547,7 +547,7 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 				}
 				source.Provenance = append(source.Provenance, provenance...)
 				source.Versions = append(source.Versions, versions...)
-				source.FlatCount++
+				source.Flat.Count++
 			}
 			out.CacheWidth, out.OrderValues = child.CacheWidth, child.OrderValues
 			if child.CacheWidth != 0 {
@@ -575,8 +575,8 @@ const AbsentQueryIndex = -1
 
 // Input adapters translate row identity exactly as they translate row cells.
 func (source *Source) InputIndex(index int) int {
-	if index != AbsentQueryIndex && source.WindowIndices != nil {
-		return source.WindowIndices[index]
+	if index != AbsentQueryIndex && source.Window.Indices != nil {
+		return source.Window.Indices[index]
 	}
 	return index
 }

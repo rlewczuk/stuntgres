@@ -341,7 +341,7 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 	}
 	for i, leaf := range leaves {
 		if leaf.AnalysisOnly {
-			source := &exec.Source{Ref: leaf.Ref, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Relation.Columns)}
+			source := &exec.Source{Ref: leaf.Ref, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(leaf.Relation.Columns)}}
 			borrowQueryAuthority(source, scope)
 			if first == nil {
 				first = source
@@ -383,7 +383,9 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 					if pin == nil {
 						err = fmt.Errorf("stuntgres: visibility view is released")
 					} else {
-						source = &exec.Source{Kind: exec.SourceInheritance, Ref: leaf.Ref, View: pin, Inheritance: []exec.InheritanceQuerySegment{}}
+						source = &exec.Source{Kind: exec.SourceInheritance, Ref: leaf.Ref, View: pin, Inheritance: exec.InheritanceRows{
+							Segments: []exec.InheritanceQuerySegment{},
+						}}
 					}
 				} else {
 					source, err = partition.CaptureQueryPrefix(
@@ -424,8 +426,8 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 						source.Close()
 						source = nil
 					} else {
-						if source.Inheritance == nil {
-							source.PartialMask = e.capturePartialMaskLocked(scope, leaf, catalogView, mark)
+						if source.Inheritance.Segments == nil {
+							source.Heap.PartialMask = e.capturePartialMaskLocked(scope, leaf, catalogView, mark)
 						}
 					}
 				}
@@ -439,15 +441,19 @@ func (e *Engine) capturePreparedQuerySourcesRelock(scope *StatementScope, prepar
 				inputs, err = e.captureStoredSourceRelock(scope, admitted, locks)
 				if err == nil {
 					source = &exec.Source{
-						Ref:          leaf.Ref,
-						Authority:    scope.authority,
-						Locks:        locks,
-						NestedRoot:   admitted.root,
-						Barrier:      admitted.definition.Barrier(),
-						NestedInputs: inputs,
-						Kind:         exec.SourceMaterialized,
-						FlatWidth:    len(admitted.root.Schema()),
-						Inherited:    mark,
+						Ref:       leaf.Ref,
+						Authority: scope.authority,
+						Locks:     locks,
+						Nested: exec.NestedQuery{
+							Root:      admitted.root,
+							Inputs:    inputs,
+							Inherited: mark,
+						},
+						Barrier: admitted.definition.Barrier(),
+						Kind:    exec.SourceMaterialized,
+						Flat: exec.FlatRows{
+							Width: len(admitted.root.Schema()),
+						},
 					}
 					if locks != nil {
 						occurrences := exec.QueryTreeOccurrences(admitted.root, inputs, nil)

@@ -109,8 +109,13 @@ func TestSystemTimeNestedBlockingDeadline(t *testing.T) {
 				}
 				return nil
 			}
-			input := &exec.Source{View: captured.View, Ref: captured.Ref, NestedRoot: &plainProject, NestedInputs: inputRaw,
-				NestedStage: &producer, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
+			input := &exec.Source{View: captured.View, Ref: captured.Ref, Nested: exec.NestedQuery{
+				Root:   &plainProject,
+				Inputs: inputRaw,
+				Stage:  &producer,
+			}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{
+				Width: len(leaf.Schema()),
+			}}
 			defer input.Close()
 			policyCalls := 0
 			policy := enginetest.QueryProbe(subquery.ResultUsage(), func(c *exec.Context) (sqltype.Value, error) {
@@ -137,10 +142,15 @@ func TestSystemTimeNestedBlockingDeadline(t *testing.T) {
 			if clause.Evaluation.Context != nil || clause.Evaluation.Query != nil || clause.State.Source != input {
 				t.Fatal("blocking unwind retained invocation scratch or lost capture ownership")
 			}
-			if producer.Closed || producer.Terminal != nil || producer.Source != inputRaw || inputCloses != 0 || input.NestedStage != &producer || input.FlatCount == 0 {
+			if producer.Closed ||
+				producer.Terminal != nil ||
+				producer.Source != inputRaw ||
+				inputCloses != 0 ||
+				input.Nested.Stage != &producer ||
+				input.Flat.Count == 0 {
 				t.Fatal("blocking unwind released its borrowed producing capture", inputCloses)
 			}
-			for i := range input.FlatCount {
+			for i := range input.Flat.Count {
 				if !reflect.DeepEqual(input.Row(i), rows[i]) {
 					t.Fatal("blocking unwind damaged retained captured values", i)
 				}
@@ -150,7 +160,7 @@ func TestSystemTimeNestedBlockingDeadline(t *testing.T) {
 			}
 			program.Close()
 			program.Close()
-			if inputCloses != 1 || !producer.Closed || producer.Source != nil || input.NestedStage != nil {
+			if inputCloses != 1 || !producer.Closed || producer.Source != nil || input.Nested.Stage != nil {
 				t.Fatal("capture owner did not close its producer exactly once", inputCloses)
 			}
 		})

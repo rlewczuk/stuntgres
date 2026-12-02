@@ -68,7 +68,7 @@ func TestPreparedSerializableCandidateRetainsAdmittedSnapshot(t *testing.T) {
 			}
 			reader.Owner.Mu.Unlock()
 			heap := accessMethodHeapOperationsUnit(t, e.CatalogRead())
-			source, err := exec.SelectQuerySource(context.Background(), &exec.Source{Committed: root.Versions}, frontier, root.Ends, nil, heap)
+			source, err := exec.SelectQuerySource(context.Background(), &exec.Source{Heap: exec.HeapRows{Committed: root.Versions}}, frontier, root.Ends, nil, heap)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +82,9 @@ func TestPreparedSerializableCandidateRetainsAdmittedSnapshot(t *testing.T) {
 			}
 			e.Mu.Lock()
 			current := e.Storage.Relations[relation.Address]
-			published, err := exec.SelectQuerySource(context.Background(), &exec.Source{Committed: current.Versions}, e.Visibility.CommitSeq(), current.Ends, nil, heap)
+			published, err := exec.SelectQuerySource(context.Background(), &exec.Source{Heap: exec.HeapRows{
+				Committed: current.Versions,
+			}}, e.Visibility.CommitSeq(), current.Ends, nil, heap)
 			e.Mu.Unlock()
 			if err != nil {
 				t.Fatal(err)

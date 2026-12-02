@@ -14,7 +14,7 @@ func TestQueryTableOIDIdentity(t *testing.T) {
 	domain := new(ids.Domain)
 	parent := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 20000})
 	child := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 20001})
-	source := &Source{Kind: SourceInheritance, Ref: parent, Occurrence: 7, Inheritance: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: &Source{Kind: SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(oid)}}}}}, InheritanceEnds: []int{1}}
+	source := &Source{Kind: SourceInheritance, Ref: parent, Occurrence: 7, Inheritance: InheritanceRows{Segments: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: &Source{Kind: SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(oid)}}}}}, Ends: []int{1}}}
 	n := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Owner: parent, Scope: 1, Frame: 4, QueryOccurrence: 1}
 	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
 	inner := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 8, Outer: &outer}}

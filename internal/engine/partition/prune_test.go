@@ -235,7 +235,7 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 			state.SetDescriptor(parent.Address(), &parent)
 			state.SetDescriptor(physical.Address(), &physical)
 			view := catalog.NewRead(nil, state)
-			source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: [][]sqltype.Value{{one}}, Inheritance: []exec.InheritanceQuerySegment{{Leaf: exec.Leaf{Relation: &physical}}}, InheritanceEnds: []int{1}}
+			source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: [][]sqltype.Value{{one}}, Inheritance: exec.InheritanceRows{Segments: []exec.InheritanceQuerySegment{{Leaf: exec.Leaf{Relation: &physical}}}, Ends: []int{1}}}
 			pruner := CapturedPruner{catalog: view, named: &parent, source: source, mode: "on"}
 			query := pruningComparison(t, column, boolean, "=", 1)
 			for _, mode := range []string{"on", "partition", "off"} {
@@ -298,8 +298,8 @@ func TestPlannerSettingsPruningSelection(t *testing.T) {
 						sibling := named
 						sibling.ObjectAddress.ObjectID += 2
 						source.Anonymous = make([][]sqltype.Value, 7)
-						source.Inheritance = []exec.InheritanceQuerySegment{{Leaf: exec.Leaf{Relation: &named}}, {Leaf: exec.Leaf{Relation: &physical}}, {Leaf: exec.Leaf{Relation: &sibling}}}
-						source.InheritanceEnds = []int{2, 5, 7}
+						source.Inheritance.Segments = []exec.InheritanceQuerySegment{{Leaf: exec.Leaf{Relation: &named}}, {Leaf: exec.Leaf{Relation: &physical}}, {Leaf: exec.Leaf{Relation: &sibling}}}
+						source.Inheritance.Ends = []int{2, 5, 7}
 					} else {
 						named = physical
 					}
@@ -345,8 +345,10 @@ func TestPartitionPruningEmptySegments(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, column, boolean := pruningProofFixture(t)
-			source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: make([][]sqltype.Value, 6), InheritanceEnds: []int{0, 2, 2, 4, 4, 4, 6, 6}}
-			for i := range source.InheritanceEnds {
+			source := &exec.Source{Kind: exec.SourceAnonymous, Ref: p.ref, Anonymous: make([][]sqltype.Value, 6), Inheritance: exec.InheritanceRows{
+				Ends: []int{0, 2, 2, 4, 4, 4, 6, 6},
+			}}
+			for i := range source.Inheritance.Ends {
 				physical := *p.named
 				physical.ObjectAddress.ObjectID += ids.OID(i + 1)
 				physical.Inheritance = &catalog.TableInheritance{Parents: []catalog.InheritanceParent{{Relation: p.named.Address(), Seqno: 1}}}
@@ -358,7 +360,7 @@ func TestPartitionPruningEmptySegments(t *testing.T) {
 						physical.Constraints.Check = []catalog.CheckConstraint{{Expression: pruningComparison(t, checkColumn, boolean, ">=", 10)}}
 					}
 				}
-				source.Inheritance = append(source.Inheritance, exec.InheritanceQuerySegment{Leaf: exec.Leaf{Relation: &physical}})
+				source.Inheritance.Segments = append(source.Inheritance.Segments, exec.InheritanceQuerySegment{Leaf: exec.Leaf{Relation: &physical}})
 			}
 			pruner := CapturedPruner{catalog: p.catalog, named: p.named, source: source, mode: tc.mode}
 			got, err := pruner.Select(context.Background(), p.evaluation, pruningComparison(t, column, boolean, "=", 1), false)

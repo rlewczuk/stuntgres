@@ -319,7 +319,7 @@ targets:
 		if scope.authority == nil {
 			scope.authority = &exec.Authority{Host: HostOf(scope), RoutineCatalog: prepared.main.evaluation.Catalog}
 		}
-		source = &exec.Source{Kind: exec.SourceMaterialized, FlatCount: 1, Authority: scope.authority, Locks: scope.QueryLockContext}
+		source = &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Count: 1}, Authority: scope.authority, Locks: scope.QueryLockContext}
 	}
 	previousOwner := scope.cteInvocation
 	owner := previousOwner
@@ -412,7 +412,9 @@ targets:
 			producer := &exec.CTEProducer{
 				MutationPending: true,
 				Source: &exec.Source{
-					FlatWidth: len(command.definition.OutputSchema()),
+					Flat: exec.FlatRows{
+						Width: len(command.definition.OutputSchema()),
+					},
 					Kind:      exec.SourceMaterialized,
 					Authority: source.Authority,
 					Host:      source.Host,
@@ -529,7 +531,7 @@ targets:
 						return err
 					}
 				}
-				if _, err := producer.Ensure(scope.Op.Context(), producer.Source.FlatCount); err != nil {
+				if _, err := producer.Ensure(scope.Op.Context(), producer.Source.Flat.Count); err != nil {
 					return err
 				}
 			}

@@ -254,10 +254,10 @@ func TestPGAuthIDStatementAndNestedSnapshot(t *testing.T) {
 	outer := addView(20011, "shadow_outer", inner)
 	nested := open(scope, outer)
 	defer nested.Close()
-	if nested.NestedInputs == nil || nested.NestedInputs.NestedInputs == nil {
+	if nested.Nested.Inputs == nil || nested.Nested.Inputs.Nested.Inputs == nil {
 		t.Fatal("nested capture missing")
 	}
-	for _, s := range []*exec.Source{first, second, nested.NestedInputs.NestedInputs} {
+	for _, s := range []*exec.Source{first, second, nested.Nested.Inputs.Nested.Inputs} {
 		if text, _ := pgAuthIDUnitRows(t, s)[20000][10].Text(); text != "unit-private-verifier" {
 			t.Fatal("statement resampled credential")
 		}

@@ -77,7 +77,7 @@ func sampleDemand(ctx context.Context, stage *Stage) error {
 // security wrapper retains its accepted prefix and resumes at this raw frontier.
 func (b *sampleBudget) nextPhysical() bool {
 	child := b.cursor
-	if child == nil || b.source.Inheritance == nil {
+	if child == nil || b.source.Inheritance.Segments == nil {
 		return false
 	}
 	start := child.Position

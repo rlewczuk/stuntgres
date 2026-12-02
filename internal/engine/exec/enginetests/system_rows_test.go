@@ -33,16 +33,16 @@ func TestSystemRowsVisibleSelection(t *testing.T) {
 		sample.Argument = plan.LiteralExpr{Info: expr.Info{Usage: original.Argument.ResultUsage()}, Value: value}
 		node.Sample = &sample
 		node.Ref = source.Ref
-		visible := slices.Clone(source.Visible)
+		visible := slices.Clone(source.Heap.Visible)
 		stage, err := exec.OpenNode(context.Background(), &exec.State{Source: source}, &node)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer stage.Close()
 		want := min(int64(len(allowed)), count)
-		if source.Inheritance != nil {
+		if source.Inheritance.Segments != nil {
 			want = 0
-			for _, segment := range source.Inheritance {
+			for _, segment := range source.Inheritance.Segments {
 				want += min(int64(segment.Prefix.Count()), count)
 			}
 		}
@@ -59,7 +59,7 @@ func TestSystemRowsVisibleSelection(t *testing.T) {
 			seen[id] = true
 			groups[stage.Source.PhysicalRef(stage.Index(i))]++
 		}
-		for _, segment := range source.Inheritance {
+		for _, segment := range source.Inheritance.Segments {
 			if got, want := groups[segment.Leaf.Ref], min(int64(segment.Prefix.Count()), count); got != want {
 				t.Fatal("physical child did not receive its own reservoir", got, want, segment.Leaf.Ref)
 			}
@@ -68,7 +68,7 @@ func TestSystemRowsVisibleSelection(t *testing.T) {
 		if changed, err := stage.Rewind(context.Background()); changed || err != nil || !slices.Equal(selection, stage.Selection) {
 			t.Fatal("unchanged scan resampled", changed, err)
 		}
-		if !reflect.DeepEqual(source.Visible, visible) || leaf.Sample != original {
+		if !reflect.DeepEqual(source.Heap.Visible, visible) || leaf.Sample != original {
 			t.Fatal("sample changed accepted backing")
 		}
 		if err := stage.Close(); err != nil || stage.Source != nil || stage.Selection != nil || stage.Reset != nil || stage.Finish != nil {
@@ -112,15 +112,15 @@ func TestSystemRowsVisibleSelection(t *testing.T) {
 	}
 	hierarchy := enginetest.Run(t, e, "SELECT * FROM t").Rows.(*exec.FinalRows)
 	defer hierarchy.Close()
-	if len(hierarchy.Source.Inheritance) != 3 {
+	if len(hierarchy.Source.Inheritance.Segments) != 3 {
 		t.Fatal("fixture lacks actual physical child prefixes")
 	}
-	ends := slices.Clone(hierarchy.Source.InheritanceEnds)
+	ends := slices.Clone(hierarchy.Source.Inheritance.Ends)
 	allowed := map[int64]bool{1: true, 2: true, 3: true, 4: true, 11: true, 12: true, 13: true, 14: true, 21: true, 22: true, 23: true, 24: true}
 	for _, count := range []int64{0, 1, 2, 4, math.MaxInt64} {
 		check(hierarchy.Source, allowed, count)
 	}
-	if !slices.Equal(ends, hierarchy.Source.InheritanceEnds) {
+	if !slices.Equal(ends, hierarchy.Source.Inheritance.Ends) {
 		t.Fatal("sampling mutated captured physical boundaries")
 	}
 }

@@ -84,7 +84,7 @@ func TestUpdateFromCancelledTraversalAndPublicationCleanup(t *testing.T) {
 				}
 				op.Done()
 				for _, child := range children {
-					if child.View != nil || child.Committed != nil || child.Own != nil {
+					if child.View != nil || child.Heap.Committed != nil || child.Heap.Own != nil {
 						t.Fatal("orphan source view", child)
 					}
 				}

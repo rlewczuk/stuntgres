@@ -84,8 +84,8 @@ func bloomFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode
 		source.RlsDenied ||
 		source.Input != nil ||
 		source.Kind == SourceMaterialized ||
-		source.NestedRoot != nil ||
-		len(source.Own) != 0 ||
+		source.Nested.Root != nil ||
+		len(source.Heap.Own) != 0 ||
 		state.Source.Sources != nil {
 		return nil, nil
 	}
@@ -94,7 +94,7 @@ func bloomFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode
 	}
 	evaluation := state.Evaluation(ctx)
 	probes := plan.BloomFilterProbes(n, source.Ref, evaluation.Scope, evaluation.Frame)
-	for _, capture := range source.BloomIndexes {
+	for _, capture := range source.Heap.BloomIndexes {
 		if capture.Address != source.ScanDecision.Index {
 			continue
 		}
@@ -140,17 +140,17 @@ func bloomFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode
 				continue
 			}
 			entry := capture.Root.Entries[i]
-			if entry.Position < 0 || entry.Position >= len(source.Committed) {
+			if entry.Position < 0 || entry.Position >= len(source.Heap.Committed) {
 				return nil, fmt.Errorf("stuntgres: invalid bloom candidate position")
 			}
-			row := source.Committed[entry.Position]
+			row := source.Heap.Committed[entry.Position]
 			if row.Row != entry.Row || row.Version != entry.Version {
 				return nil, fmt.Errorf("stuntgres: invalid bloom candidate identity")
 			}
 			ordinal := entry.Position
-			if source.Visible != nil {
+			if source.Heap.Visible != nil {
 				var found bool
-				ordinal, found = slices.BinarySearch(source.Visible, entry.Position)
+				ordinal, found = slices.BinarySearch(source.Heap.Visible, entry.Position)
 				if !found {
 					return nil, fmt.Errorf("stuntgres: incomplete bloom candidate visibility")
 				}

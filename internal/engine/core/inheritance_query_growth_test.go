@@ -170,8 +170,8 @@ func TestInheritanceQueryAdmissionGrowth(t *testing.T) {
 	if len(got) != 3 || got[10] != 1 || got[20] != 1 || got[9] != 1 {
 		t.Fatal("wait reconciliation omitted late committed row", got)
 	}
-	for _, segment := range source.Inheritance {
-		if segment.Prefix.View.Data() != view.Data() || &segment.Prefix.Committed[0] != &e.Storage.Relations[segment.Leaf.Ref.Address].Versions[0] {
+	for _, segment := range source.Inheritance.Segments {
+		if segment.Prefix.View.Data() != view.Data() || &segment.Prefix.Heap.Committed[0] != &e.Storage.Relations[segment.Leaf.Ref.Address].Versions[0] {
 			t.Fatal("capture copied roots or minted another snapshot")
 		}
 	}

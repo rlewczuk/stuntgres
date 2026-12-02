@@ -58,7 +58,7 @@ func TestPgsurgeryFreezeStorage(t *testing.T) {
 		t.Fatal("repair identity wrapped or partially published", candidate, err)
 	}
 
-	source := &exec.Source{Committed: []storage.RowVersion{head}, Headers: root, Repaired: root.Additional}
+	source := &exec.Source{Heap: exec.HeapRows{Committed: []storage.RowVersion{head}, Headers: root, Repaired: root.Additional}}
 	selected, err := exec.SelectQuerySource(context.Background(), source, 2, nil, nil, visibility.HeapOperations{})
 	if err != nil || selected.Count() != 2 {
 		t.Fatal("same-RowID physical candidates collapsed", selected, err)
@@ -73,7 +73,7 @@ func TestPgsurgeryFreezeStorage(t *testing.T) {
 	}
 	// A repaired private tuple later appears in its owner's committed vector:
 	// the immutable additional capture must not yield the same VersionID twice.
-	source = &exec.Source{Committed: []storage.RowVersion{old, head}, Headers: root, Repaired: root.Additional}
+	source = &exec.Source{Heap: exec.HeapRows{Committed: []storage.RowVersion{old, head}, Headers: root, Repaired: root.Additional}}
 	selected, err = exec.SelectQuerySource(context.Background(), source, 2, nil, nil, visibility.HeapOperations{})
 	if err != nil || selected.Count() != 2 {
 		t.Fatal("committed repair duplicated", selected, err)
@@ -88,7 +88,7 @@ func TestPgsurgeryFreezeStorage(t *testing.T) {
 
 	heads := []storage.RowVersion{head}
 	allocations := testing.AllocsPerRun(100, func() {
-		s := exec.Source{Committed: heads}
+		s := exec.Source{Heap: exec.HeapRows{Committed: heads}}
 		if _, err := exec.SelectQuerySource(context.Background(), &s, 2, nil, nil, visibility.HeapOperations{}); err != nil {
 			t.Fatal(err)
 		}
@@ -212,7 +212,7 @@ func TestPgsurgeryFreezeHeaderChains(t *testing.T) {
 	}
 	selectVersions := func(frontier ids.CommitSeq, committed, own []storage.RowVersion, headers *storage.HeapHeaderRoot) map[ids.VersionID]storage.RowVersion {
 		t.Helper()
-		source := &exec.Source{Committed: committed, Own: own, Headers: headers, Repaired: headers.Additional, NeedsBirthFilter: true}
+		source := &exec.Source{Heap: exec.HeapRows{Committed: committed, Own: own, Headers: headers, Repaired: headers.Additional, NeedsBirthFilter: true}}
 		selected, err := exec.SelectQuerySource(context.Background(), source, frontier, nil, nil, visibility.HeapOperations{})
 		if err != nil {
 			t.Fatal(err)
@@ -249,7 +249,7 @@ func TestPgsurgeryFreezeHeaderChains(t *testing.T) {
 	}
 	// Even without repaired additions, generic selection must honor a captured
 	// normal physical end instead of taking the old no-ends fast path.
-	source := &exec.Source{Committed: []storage.RowVersion{a}, Headers: headers}
+	source := &exec.Source{Heap: exec.HeapRows{Committed: []storage.RowVersion{a}, Headers: headers}}
 	selected, err := exec.SelectQuerySource(context.Background(), source, 2, nil, nil, visibility.HeapOperations{})
 	if err != nil || selected.Count() != 0 {
 		t.Fatal("normal-header fast path resurrected ended ancestor", selected, err)

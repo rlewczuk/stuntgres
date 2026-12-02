@@ -73,8 +73,8 @@ func TestQueryLimitInsertDefaultFailure(t *testing.T) {
 	rows, err := dml.EvaluateInsertQuery(context.Background(), bound, source, nil, "public", sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, nil, exec.DefaultOccurrence{})
 	// One destination row was assembled before the next retained default
 	// failed. Neither that successful prefix nor the source pin may escape.
-	if rows.Values != nil || err != failure || calls != 2 || source.View != nil || source.Committed != nil || source.Own != nil {
-		t.Fatal(rows, err, calls, source.View, source.Committed, source.Own)
+	if rows.Values != nil || err != failure || calls != 2 || source.View != nil || source.Heap.Committed != nil || source.Heap.Own != nil {
+		t.Fatal(rows, err, calls, source.View, source.Heap.Committed, source.Heap.Own)
 	}
 }
 
@@ -150,7 +150,7 @@ func TestInsertSelectDefaultOccurrencePropagation(t *testing.T) {
 				} else {
 					rows, err = dml.EvaluateInsertQuery(context.Background(), bound, source, nil, "public", sqltype.InputEnvironment{}, sqltype.OutputEnvironment{}, nil, occurrence)
 				}
-				if source.View != nil || source.Committed != nil || source.Own != nil {
+				if source.View != nil || source.Heap.Committed != nil || source.Heap.Own != nil {
 					t.Fatal("source pin escaped query assembly", source)
 				}
 				if mode == "late-error" {

@@ -38,7 +38,7 @@ func TestPlannerOtherCursorAdmissionCapture(t *testing.T) {
 			t.Fatal(err)
 		}
 		cursor := core.PayloadOf(s).Cursors.Entries["other_choice"]
-		if cursor == nil || cursor.Source == nil || len(cursor.Source.HashIndexes) != 1 || cursor.Source.ScanDecision.Method != tc.method || cursor.Source.ScanDecision.FullCost != 12.5 {
+		if cursor == nil || cursor.Source == nil || len(cursor.Source.Heap.HashIndexes) != 1 || cursor.Source.ScanDecision.Method != tc.method || cursor.Source.ScanDecision.FullCost != 12.5 {
 			t.Fatal("declaration missed actual eligible decision", tc, cursor)
 		}
 		if tc.fraction == "0" && cursor.Source.ScanFraction != 1e-10 {

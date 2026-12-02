@@ -41,7 +41,7 @@ func TestCaptureRowsOutputCollationPathOnDemand(t *testing.T) {
 		{"anonymous", func(rows *exec.FinalRows, values []sqltype.Value) { rows.Anonymous = [][]sqltype.Value{values} }},
 		{"selected source", func(rows *exec.FinalRows, values []sqltype.Value) {
 			unselected := slices.Repeat([]sqltype.Value{collation}, len(values))
-			rows.Source = &exec.Source{Committed: []storage.RowVersion{{Values: unselected}, {Values: values}}}
+			rows.Source = &exec.Source{Heap: exec.HeapRows{Committed: []storage.RowVersion{{Values: unselected}, {Values: values}}}}
 			rows.Count, rows.Selection = 1, []int{1}
 			for slot := range values {
 				rows.Slots = append(rows.Slots, slot)

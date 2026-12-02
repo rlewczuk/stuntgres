@@ -67,12 +67,12 @@ func TestPlannerOtherConstraintEligibility(t *testing.T) {
 				filter := project.Child.(*plan.FilterNode)
 				state := exec.State{Source: source, Frame: project.Frame}
 				evaluation := state.Evaluation(context.Background())
-				selected, err := source.BranchPruner.Select(context.Background(), &evaluation, filter.Predicate, membership)
+				selected, err := source.Inheritance.Pruner.Select(context.Background(), &evaluation, filter.Predicate, membership)
 				want := exec.QueryBranchSelection{Applied: tc.excluded}
 				if tc.excluded && tc.parent != "" {
 					want.Intervals = []exec.QueryBranchInterval{{Start: 0, End: 1}}
-					if len(source.Inheritance) != 2 || source.Inheritance[0].Leaf.Relation.Name() != tc.parent || !reflect.DeepEqual(source.InheritanceEnds, []int{1, source.Count()}) {
-						t.Fatal("unexpected captured parent occurrence", tc, source.Inheritance, source.InheritanceEnds)
+					if len(source.Inheritance.Segments) != 2 || source.Inheritance.Segments[0].Leaf.Relation.Name() != tc.parent || !reflect.DeepEqual(source.Inheritance.Ends, []int{1, source.Count()}) {
+						t.Fatal("unexpected captured parent occurrence", tc, source.Inheritance.Segments, source.Inheritance.Ends)
 					}
 				}
 				if err != nil || !reflect.DeepEqual(selected, want) {

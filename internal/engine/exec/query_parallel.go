@@ -107,21 +107,21 @@ func parallelQueryGraph(root plan.Node, source *Source) (*plan.ProjectNode, *pla
 		source.StoredRef != (ids.ObjectRef{}) ||
 		source.Locks != nil ||
 		source.Lineage != nil ||
-		source.Inherited.Mode != 0 ||
-		source.HashIndexes != nil ||
-		source.BloomIndexes != nil ||
+		source.Nested.Inherited.Mode != 0 ||
+		source.Heap.HashIndexes != nil ||
+		source.Heap.BloomIndexes != nil ||
 		source.ScanDecision.Method == plan.BtreeGiSTCandidates ||
-		source.PartialMask != nil ||
-		source.Inheritance != nil ||
+		source.Heap.PartialMask != nil ||
+		source.Inheritance.Segments != nil ||
 		source.Kind == SourceSingleton ||
 		source.RlsDenied ||
 		source.RLS != nil ||
 		source.PGSequences != nil ||
 		source.Kind == SourceMaterialized ||
 		source.Input != nil ||
-		source.NestedRoot != nil ||
-		source.NestedInputs != nil ||
-		source.NestedStage != nil ||
+		source.Nested.Root != nil ||
+		source.Nested.Inputs != nil ||
+		source.Nested.Stage != nil ||
 		source.Kind == SourceWindow ||
 		source.JoinLeft != nil ||
 		source.JoinRight != nil ||
@@ -251,10 +251,16 @@ func ParallelQuerySource(source *Source) (*Source, error) {
 			}
 		}
 	}
-	return &Source{View: pin, Ref: source.Ref, Committed: source.Committed, Own: source.Own, Visible: source.Visible,
-		Headers: source.Headers, Repaired: source.Repaired, RawXmax: source.RawXmax,
+	return &Source{View: pin, Ref: source.Ref, Heap: HeapRows{
+		Committed:        source.Heap.Committed,
+		Own:              source.Heap.Own,
+		Visible:          source.Heap.Visible,
+		Headers:          source.Heap.Headers,
+		Repaired:         source.Heap.Repaired,
+		NeedsBirthFilter: source.Heap.NeedsBirthFilter,
+	}, RawXmax: source.RawXmax,
 		PlannerCosts: source.PlannerCosts, PlannerRows: source.PlannerRows, PlannerColumns: source.PlannerColumns, ScanFraction: source.ScanFraction,
-		NeedsBirthFilter: source.NeedsBirthFilter, Occurrence: source.Occurrence, Authority: authority, Host: host,
+		Occurrence: source.Occurrence, Authority: authority, Host: host,
 		statsWorker: true, statsInitialized: true, statsCounts: source.statsCounts, statsTiming: source.statsTiming}, nil
 }
 
@@ -325,7 +331,7 @@ func RunParallelQuery(
 		return run, err
 	}
 	defer worker.Close()
-	worker.ReadLease = readLease
+	worker.Heap.ReadLease = readLease
 	run.readLease = readLease
 	defer func() { run.statistics = worker.databaseStatistics }()
 	state := &State{

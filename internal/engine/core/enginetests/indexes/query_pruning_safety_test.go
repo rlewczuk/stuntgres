@@ -70,7 +70,7 @@ func TestPartitionPruningSafety(t *testing.T) {
 			query, source, release := hashImplicitQuery(t, e, "SELECT k FROM pp WHERE k=1")
 			defer release()
 			views := []*visibility.View{source.View}
-			for _, segment := range source.Inheritance {
+			for _, segment := range source.Inheritance.Segments {
 				views = append(views, segment.Prefix.View)
 			}
 			project := query.Root.(*plan.ProjectNode)

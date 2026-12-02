@@ -48,8 +48,13 @@ func queryIdentitySRF(t *testing.T, integer *sqltype.Descriptor) plan.UnnestExpr
 
 func queryIdentityView(root *plan.ProjectNode, inputs *Source, locks *LockContext) *Source {
 	return &Source{
-		FlatWidth: len(root.Schema()), Kind: SourceMaterialized, Locks: locks,
-		NestedRoot: root, NestedInputs: inputs,
+		Flat: FlatRows{
+			Width: len(root.Schema()),
+		}, Kind: SourceMaterialized, Locks: locks,
+		Nested: NestedQuery{
+			Root:   root,
+			Inputs: inputs,
+		},
 		Lineage: &QueryLockLineage{Root: root, Inputs: inputs, Stage: &Source{
 			Kind: SourceMaterialized, Occurrences: QueryTreeOccurrences(root, inputs, nil),
 		}},
@@ -86,7 +91,7 @@ func TestQueryIdentityStoredFunctionLineage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		source.Visible = []int{1}
+		source.Heap.Visible = []int{1}
 		CaptureQueryLockLeaves(locks, Leaf{Ref: ref, Relation: relation}, source, plan.RowMark{})
 		source.Locks = locks
 		return source
@@ -151,7 +156,7 @@ func TestQueryIdentityStoredFunctionLineage(t *testing.T) {
 	if QueryHasIdentityReads(scalarRoot) || QueryHasIdentityReads(storedFunctionRoot) {
 		t.Fatal("fixture introduced inner identity expressions instead of inherited demand")
 	}
-	if !view.NestedStage.Evaluation.Query.IdentityReads {
+	if !view.Nested.Stage.Evaluation.Query.IdentityReads {
 		t.Fatal("stored query state lost inherited expression identity demand")
 	}
 }

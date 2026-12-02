@@ -30,10 +30,10 @@ func CapturePruner(view catalog.Read, named *catalog.Relation, source *exec.Sour
 	if captured, ok := view.Relation(source.Ref.Address); ok {
 		named = captured
 	}
-	if source.Inheritance == nil && named.Membership == nil && len(named.Constraints.Check) == 0 && len(named.Constraints.NotNull) == 0 {
+	if source.Inheritance.Segments == nil && named.Membership == nil && len(named.Constraints.Check) == 0 && len(named.Constraints.NotNull) == 0 {
 		return
 	}
-	source.BranchPruner = &CapturedPruner{catalog: view, named: named, source: source, mode: mode}
+	source.Inheritance.Pruner = &CapturedPruner{catalog: view, named: named, source: source, mode: mode}
 }
 
 // mapped reuses the stored recipe mapper, replacing only captured physical
@@ -414,7 +414,7 @@ func (c *CapturedPruner) Select(ctx context.Context, evaluation *exec.Context, p
 	if err := exec.EvaluationContext(evaluation); err != nil {
 		return exec.QueryBranchSelection{}, err
 	}
-	proof, err := NewBranchProof(ctx, evaluation, c.catalog, c.named, c.source.Ref, predicate, c.mode, c.source.Inheritance != nil)
+	proof, err := NewBranchProof(ctx, evaluation, c.catalog, c.named, c.source.Ref, predicate, c.mode, c.source.Inheritance.Segments != nil)
 	if err != nil {
 		return exec.QueryBranchSelection{}, err
 	}
@@ -426,8 +426,8 @@ func (c *CapturedPruner) Select(ctx context.Context, evaluation *exec.Context, p
 	}
 	result := exec.QueryBranchSelection{}
 	start := 0
-	count := len(c.source.Inheritance)
-	if c.source.Inheritance == nil {
+	count := len(c.source.Inheritance.Segments)
+	if c.source.Inheritance.Segments == nil {
 		count = 1
 	}
 	for i := range count {
@@ -435,9 +435,9 @@ func (c *CapturedPruner) Select(ctx context.Context, evaluation *exec.Context, p
 			return exec.QueryBranchSelection{}, err
 		}
 		physical, end := c.named, c.source.Count()
-		if c.source.Inheritance != nil {
-			physical = c.source.Inheritance[i].Leaf.Relation
-			end = c.source.InheritanceEnds[i]
+		if c.source.Inheritance.Segments != nil {
+			physical = c.source.Inheritance.Segments[i].Leaf.Relation
+			end = c.source.Inheritance.Ends[i]
 		}
 		possible, err := proof.Possible(physical, membership)
 		if err != nil {
@@ -446,7 +446,7 @@ func (c *CapturedPruner) Select(ctx context.Context, evaluation *exec.Context, p
 		if err := exec.EvaluationContext(evaluation); err != nil {
 			return exec.QueryBranchSelection{}, err
 		}
-		if possible && result.Applied && start == end && c.source.Inheritance != nil {
+		if possible && result.Applied && start == end && c.source.Inheritance.Segments != nil {
 			result.EmptySegments = append(result.EmptySegments, i)
 		}
 		if !possible && !result.Applied {
@@ -457,9 +457,9 @@ func (c *CapturedPruner) Select(ctx context.Context, evaluation *exec.Context, p
 			// Before the first exclusion every prior branch was possible.
 			// Retain their missing empty identities only once pruning applies;
 			// an unpruned selection remains allocation-free and zero-valued.
-			if c.source.Inheritance != nil {
+			if c.source.Inheritance.Segments != nil {
 				previousEnd := 0
-				for j, end := range c.source.InheritanceEnds[:i] {
+				for j, end := range c.source.Inheritance.Ends[:i] {
 					if end == previousEnd {
 						result.EmptySegments = append(result.EmptySegments, j)
 					}

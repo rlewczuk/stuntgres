@@ -93,7 +93,7 @@ func OpenFunctionFromNode(ctx context.Context, state *State, n *plan.FunctionFro
 	if err := ValidateFunctionFromLayout(n); err != nil {
 		return Stage{}, err
 	}
-	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{Flat: FlatRows{Width: len(n.Schema())}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	EstablishSourcePresence(source, n.PresenceSlot)
 	out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}}
 	var invocation FunctionSetInvocation
@@ -163,11 +163,11 @@ func appendFunctionStageRow(ctx context.Context, out *Stage, schema []catalog.Co
 		return err
 	}
 	source := out.Source
-	if len(row) != source.FlatWidth || len(row) != len(schema) {
+	if len(row) != source.Flat.Width || len(row) != len(schema) {
 		return fmt.Errorf("stuntgres: invalid function stage width")
 	}
 	maxInt := int(^uint(0) >> 1)
-	if source.FlatCount == maxInt || len(source.Flat) > maxInt-len(row) {
+	if source.Flat.Count == maxInt || len(source.Flat.Values) > maxInt-len(row) {
 		return fmt.Errorf("stuntgres: function result is too large")
 	}
 	for i, v := range row {
@@ -184,15 +184,15 @@ func appendFunctionStageRow(ctx context.Context, out *Stage, schema []catalog.Co
 			return err
 		}
 	}
-	start := len(source.Flat)
-	source.Flat = appendFlat(source.Flat, row...)
+	start := len(source.Flat.Values)
+	source.Flat.Values = appendFlat(source.Flat.Values, row...)
 	if err := sampleCheckpoint(ctx); err != nil {
-		clear(source.Flat[start:])
-		source.Flat = source.Flat[:start]
+		clear(source.Flat.Values[start:])
+		source.Flat.Values = source.Flat.Values[:start]
 		return err
 	}
-	out.Selection = append(out.Selection, source.FlatCount)
-	source.FlatCount++
+	out.Selection = append(out.Selection, source.Flat.Count)
+	source.Flat.Count++
 	return nil
 }
 
@@ -260,7 +260,7 @@ func OpenSetProjectNode(ctx context.Context, state *State, n *plan.SetProjectNod
 			return Stage{}, err
 		}
 	}
-	source := &Source{FlatWidth: width, Kind: SourceMaterialized, Authority: child.Source.Authority, Host: child.Source.Host}
+	source := &Source{Flat: FlatRows{Width: width}, Kind: SourceMaterialized, Authority: child.Source.Authority, Host: child.Source.Host}
 	if retainsQueryIdentity(state) {
 		source.Occurrences = AppendQueryOccurrences(nil, child.Source)
 	}

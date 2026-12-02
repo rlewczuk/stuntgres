@@ -14,7 +14,7 @@ func TestStatDatabaseTupleFrontiers(t *testing.T) {
 		rows[i] = storage.RowVersion{Row: ids.RowID(i + 1), Version: ids.VersionID(i + 1)}
 	}
 	physical := func(enabled bool) (*Source, Stage) {
-		source := &Source{Committed: rows, statsInitialized: true, statsCounts: enabled}
+		source := &Source{Heap: HeapRows{Committed: rows}, statsInitialized: true, statsCounts: enabled}
 		return source, Stage{Source: source, physicalScan: true}
 	}
 	t.Run("incremental_drain_rescan", func(t *testing.T) {

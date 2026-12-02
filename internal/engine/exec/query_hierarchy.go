@@ -11,7 +11,7 @@ import (
 // Mixed hierarchies retain their admitted physical captures. Heap prefixes keep
 // their visibility pins; foreign prefixes open the real handler on demand.
 func openForeignHierarchy(ctx context.Context, state *State, source *Source, node *plan.SourceNode) (Stage, error) {
-	source.Kind, source.FlatWidth = SourceMaterialized, len(node.Schema())
+	source.Kind, source.Flat.Width = SourceMaterialized, len(node.Schema())
 	resetOutput := func(out *Stage) {
 		source.resetFlat()
 		source.PhysicalRefs = source.PhysicalRefs[:0]
@@ -42,8 +42,8 @@ func openForeignHierarchy(ctx context.Context, state *State, source *Source, nod
 		return true, ctx.Err()
 	}
 	out.Produce = func(ctx context.Context, out *Stage) (bool, error) {
-		for position < len(source.Inheritance) {
-			segment := &source.Inheritance[position]
+		for position < len(source.Inheritance.Segments) {
+			segment := &source.Inheritance.Segments[position]
 			if !opened {
 				if segment.Prefix.Foreign != nil {
 					var err error
@@ -84,7 +84,7 @@ func openForeignHierarchy(ctx context.Context, state *State, source *Source, nod
 				return false, err
 			}
 			index := child.Index(ordinal)
-			source.Flat = appendFlat(source.Flat, segment.MapValues(row)...)
+			source.Flat.Values = appendFlat(source.Flat.Values, segment.MapValues(row)...)
 			source.PhysicalRefs = append(source.PhysicalRefs, segment.Leaf.Ref)
 			for i := range source.Occurrences {
 				visible := AbsentQueryIndex
@@ -100,8 +100,8 @@ func openForeignHierarchy(ctx context.Context, state *State, source *Source, nod
 					}
 				}
 			}
-			out.Selection = append(out.Selection, source.FlatCount)
-			source.FlatCount++
+			out.Selection = append(out.Selection, source.Flat.Count)
+			source.Flat.Count++
 			return true, ctx.Err()
 		}
 		return false, ctx.Err()

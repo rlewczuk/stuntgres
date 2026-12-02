@@ -27,7 +27,13 @@ func TestQueryLimitRequiredClose(t *testing.T) {
 				if primary {
 					inner.Expressions = []expr.Expr{enginetest.QueryProbe(project.Schema()[0].Usage, func(*exec.Context) (sqltype.Value, error) { return sqltype.Value{}, failure })}
 				}
-				bridge := &exec.Source{Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: 1}
+				bridge := &exec.Source{Ref: input.Ref, Nested: exec.NestedQuery{
+					Root:   project,
+					Inputs: input,
+					Stage:  &inner,
+				}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{
+					Width: 1,
+				}}
 				var child plan.Node = &plan.SourceNode{QuerySchema: project.Schema(), Ref: input.Ref}
 				if mode != "all" {
 					limit := &plan.LimitNode{QuerySchema: project.Schema(), Child: child, Count: queryLimitBound(t, e, 1)}
@@ -47,8 +53,8 @@ func TestQueryLimitRequiredClose(t *testing.T) {
 				if primary {
 					want = failure
 				}
-				if rows != nil || n != 0 || err != want || closes != 1 || input.View != nil || bridge.NestedStage != nil {
-					t.Fatal(rows, n, err, want, closes, input.View, bridge.NestedStage)
+				if rows != nil || n != 0 || err != want || closes != 1 || input.View != nil || bridge.Nested.Stage != nil {
+					t.Fatal(rows, n, err, want, closes, input.View, bridge.Nested.Stage)
 				}
 			})
 		}

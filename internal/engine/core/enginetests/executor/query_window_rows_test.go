@@ -131,7 +131,7 @@ func TestQueryWindowRowsMetadata(t *testing.T) {
 	}
 	rows.Close()
 	rows.Close()
-	if source.View != nil || source.WindowValues != nil || source.WindowIndices != nil || source.Input != nil || source.Scratch != nil {
+	if source.View != nil || source.Window.Values != nil || source.Window.Indices != nil || source.Input != nil || source.Scratch != nil {
 		t.Fatal("overlay/pin resources survived close")
 	}
 }

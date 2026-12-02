@@ -587,7 +587,7 @@ func openForeignStage(ctx context.Context, state *State, source *Source, node *p
 		index := len(source.Anonymous)
 		source.Anonymous = append(source.Anonymous, values)
 		if f.Query != nil {
-			source.FlatCount++
+			source.Flat.Count++
 		}
 		out.Selection = append(out.Selection, index)
 		return true, nil
@@ -649,12 +649,12 @@ func FinishForeignSources(ctx context.Context, source *Source) error {
 			}
 		}
 	}
-	for _, segment := range source.Inheritance {
+	for _, segment := range source.Inheritance.Segments {
 		if err := FinishForeignSources(ctx, segment.Prefix); failure == nil {
 			failure = err
 		}
 	}
-	for _, child := range []*Source{source.NestedInputs, source.Input} {
+	for _, child := range []*Source{source.Nested.Inputs, source.Input} {
 		if err := FinishForeignSources(ctx, child); failure == nil {
 			failure = err
 		}

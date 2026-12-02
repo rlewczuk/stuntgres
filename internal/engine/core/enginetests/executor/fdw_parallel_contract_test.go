@@ -83,7 +83,7 @@ func fdwContractFixture(t *testing.T, q string) (*plan.Query, *exec.Source, *fdw
 	t.Helper()
 	query, captured := enginetest.QueryFixture(t, engine.New(), q)
 	w := &fdwContractWrapper{count: 2}
-	for _, version := range captured.Committed {
+	for _, version := range captured.Heap.Committed {
 		id, _ := version.Values[0].Integer()
 		w.rows = append(w.rows, catalog.ForeignRow{id})
 	}

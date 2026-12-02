@@ -45,7 +45,7 @@ func (s *RelationScan) start(source *Source, p *relationScanProgress) {
 		source.Kind == SourceMaterialized ||
 		source.Input != nil ||
 		source.Kind == SourceSingleton ||
-		source.NestedRoot != nil ||
+		source.Nested.Root != nil ||
 		source.RlsDenied {
 		return
 	}
@@ -73,17 +73,17 @@ func (s *RelationScan) start(source *Source, p *relationScanProgress) {
 
 func (s *RelationScan) segment(index int) *relationScanProgress {
 	if s.segments == nil {
-		s.segments = make([]relationScanProgress, len(s.source.Inheritance))
+		s.segments = make([]relationScanProgress, len(s.source.Inheritance.Segments))
 		for i := range s.segments {
 			start := 0
 			if i > 0 {
-				start = s.source.InheritanceEnds[i-1]
+				start = s.source.Inheritance.Ends[i-1]
 			}
 			s.segments[i].fetched = max(0, s.rangeStart-start)
 		}
 	}
 	p := &s.segments[index]
-	s.start(s.source.Inheritance[index].Prefix, p)
+	s.start(s.source.Inheritance.Segments[index].Prefix, p)
 	return p
 }
 
@@ -93,7 +93,7 @@ func (s *RelationScan) CrossEmpty(index int) {
 	if s == nil || s.source == nil {
 		return
 	}
-	if s.source.Inheritance == nil {
+	if s.source.Inheritance.Segments == nil {
 		s.start(s.source, &s.ordinary)
 		return
 	}
@@ -107,11 +107,11 @@ func (s *RelationScan) Fetch(ordinal int) {
 	}
 	p := &s.ordinary
 	local := ordinal
-	if s.source.Inheritance != nil {
-		index := sort.SearchInts(s.source.InheritanceEnds, ordinal+1)
+	if s.source.Inheritance.Segments != nil {
+		index := sort.SearchInts(s.source.Inheritance.Ends, ordinal+1)
 		p = s.segment(index)
 		if index > 0 {
-			local -= s.source.InheritanceEnds[index-1]
+			local -= s.source.Inheritance.Ends[index-1]
 		}
 	} else {
 		s.start(s.source, p)
@@ -133,19 +133,19 @@ func (s *RelationScan) Reach(ordinal int) {
 	if s == nil || s.source == nil || s.pruned {
 		return
 	}
-	if s.source.Inheritance == nil {
+	if s.source.Inheritance.Segments == nil {
 		s.start(s.source, &s.ordinary)
 		return
 	}
-	for s.crossed < len(s.source.Inheritance) {
+	for s.crossed < len(s.source.Inheritance.Segments) {
 		start := 0
 		if s.crossed > 0 {
-			start = s.source.InheritanceEnds[s.crossed-1]
+			start = s.source.Inheritance.Ends[s.crossed-1]
 		}
 		if start > ordinal {
 			break
 		}
-		end := s.source.InheritanceEnds[s.crossed]
+		end := s.source.Inheritance.Ends[s.crossed]
 		if start == end && start >= s.rangeStart {
 			s.CrossEmpty(s.crossed)
 		}
@@ -160,17 +160,17 @@ func (s *RelationScan) Drain(start, end int) {
 	if s == nil || s.source == nil {
 		return
 	}
-	if s.source.Inheritance == nil {
+	if s.source.Inheritance.Segments == nil {
 		s.Reach(start)
 		if end > start {
 			s.Fetch(end - 1)
 		}
 		return
 	}
-	for index, segmentEnd := range s.source.InheritanceEnds {
+	for index, segmentEnd := range s.source.Inheritance.Ends {
 		segmentStart := 0
 		if index > 0 {
-			segmentStart = s.source.InheritanceEnds[index-1]
+			segmentStart = s.source.Inheritance.Ends[index-1]
 		}
 		if segmentStart == segmentEnd && segmentStart >= start && segmentEnd <= end {
 			s.CrossEmpty(index)

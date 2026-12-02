@@ -66,7 +66,7 @@ func TestGeneratedVirtualWindowInputIdentityAdapter(t *testing.T) {
 	leaf := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}, Occurrence: 7}
 	lineage := &exec.QueryLockLineage{Stage: leaf, Selection: []int{0, 1}}
 	input := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{one}, {two}}, Lineage: lineage}
-	window := &exec.Source{Input: input, Kind: exec.SourceWindow, WindowCount: 2, WindowIndices: []int{1, 0}, Scratch: make([]sqltype.Value, 1)}
+	window := &exec.Source{Input: input, Kind: exec.SourceWindow, Window: exec.WindowRows{Count: 2, Indices: []int{1, 0}}, Scratch: make([]sqltype.Value, 1)}
 	if value, _ := window.Row(0)[0].Integer(); value != 2 {
 		t.Fatal("row adapter did not translate", value)
 	}
@@ -101,7 +101,7 @@ func TestGeneratedVirtualScheduledProjectionIdentity(t *testing.T) {
 			index = 0
 			wantCalls = 1
 		}
-		joined := &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: 2, FlatCount: 1, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}
+		joined := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 2, Count: 1}, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}
 		state := &exec.State{Source: joined, IdentityReads: true}
 		node := &plan.EvaluationNode{QuerySchema: d.Columns, Child: &plan.SourceNode{QuerySchema: d.Columns, Occurrence: 0}, Expressions: []expr.Expr{plan.CaseExpr{Info: expr.Info{Usage: typ.Usage()}, Otherwise: column}}}
 		stage, err := exec.OpenEvaluationNode(context.Background(), state, node)
@@ -130,22 +130,22 @@ func TestGeneratedVirtualRetainedViewProjectionIdentity(t *testing.T) {
 		if present {
 			index, wantCalls = 0, 1
 		}
-		input := &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: 2, FlatCount: 1, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}
+		input := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 2, Count: 1}, Anonymous: [][]sqltype.Value{{sqltype.Null(typ), sqltype.Null(typ)}}, Occurrence: 4, Occurrences: []int{4}, Provenance: []int{index}}
 		probe := generatedOccurrenceProbe{Info: expr.Info{Usage: typ.Usage()}, calls: &calls, value: one}
 		column := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 1, Slot: 1, RowWidth: 2, QueryOccurrence: 1, Virtual: probe}
 		schema := plan.QuerySchema{d.Columns[1]}
 		project := &plan.ProjectNode{QuerySchema: schema, Frame: 1, Child: &plan.SourceNode{QuerySchema: d.Columns, Occurrence: 0}, Expressions: []expr.Expr{column}}
-		view := &exec.Source{Kind: exec.SourceMaterialized, FlatWidth: 1, NestedRoot: project, NestedInputs: input}
+		view := &exec.Source{Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 1}, Nested: exec.NestedQuery{Root: project, Inputs: input}}
 		state := &exec.State{Source: view}
 		stage, err := exec.OpenSourceStage(context.Background(), state, view, schema)
 		if err != nil {
 			t.Fatal(err)
 		}
 		_, ok, err := stage.NextOccurrence(context.Background())
-		if err != nil || !ok || view.Flat[0].IsNull() == present || calls != wantCalls {
+		if err != nil || !ok || view.Flat.Values[0].IsNull() == present || calls != wantCalls {
 			t.Fatal("retained view projection lost inner identity", present, ok, err, calls)
 		}
-		if view.Flat[0].Type() != typ || !input.Anonymous[0][1].IsNull() {
+		if view.Flat.Values[0].Type() != typ || !input.Anonymous[0][1].IsNull() {
 			t.Fatal("view materialization lost type or mutated physical input")
 		}
 		if err := stage.Close(); err != nil {
@@ -162,7 +162,10 @@ func TestGeneratedVirtualSelectedOrdinalIdentity(t *testing.T) {
 	probe := generatedOccurrenceProbe{Info: expr.Info{Usage: typ.Usage()}, calls: &calls, value: one}
 	column := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 1, Slot: 1, Virtual: probe, RowWidth: 2, QueryOccurrence: 1}
 	source := &exec.Source{
-		Kind: exec.SourceMaterialized, FlatWidth: 2, FlatCount: 3, Occurrence: 4,
+		Kind: exec.SourceMaterialized, Flat: exec.FlatRows{
+			Width: 2,
+			Count: 3,
+		}, Occurrence: 4,
 		Anonymous: [][]sqltype.Value{
 			{sqltype.Null(typ), sqltype.Null(typ)},
 			{sqltype.Null(typ), sqltype.Null(typ)},

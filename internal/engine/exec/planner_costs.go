@@ -58,15 +58,15 @@ func admitScan(root plan.Node, source *Source, topLevel bool) {
 	if project, ok := root.(*plan.ProjectNode); ok && project.Frame != 0 {
 		frame = project.Frame
 	}
-	indexes := source.HashIndexes
-	bloom := source.BloomIndexes
+	indexes := source.Heap.HashIndexes
+	bloom := source.Heap.BloomIndexes
 	gist := source.BtreeGiSTIndexes
 	if source.RLS != nil ||
 		source.RlsDenied ||
 		source.Input != nil ||
 		source.Kind == SourceMaterialized ||
-		source.NestedRoot != nil ||
-		len(source.Own) != 0 ||
+		source.Nested.Root != nil ||
+		len(source.Heap.Own) != 0 ||
 		source.Sources != nil {
 		indexes = nil
 		bloom = nil
@@ -90,7 +90,12 @@ func admitScan(root plan.Node, source *Source, topLevel bool) {
 		fraction,
 		bloom,
 	)
-	if topLevel && len(gist) != 0 && source.StoredRef == (ids.ObjectRef{}) && source.RoutineChecks == nil && source.Locks == nil && source.PartialMask == nil {
+	if topLevel &&
+		len(gist) != 0 &&
+		source.StoredRef == (ids.ObjectRef{}) &&
+		source.RoutineChecks == nil &&
+		source.Locks == nil &&
+		source.Heap.PartialMask == nil {
 		if filter == nil {
 			filter = BtreeGiSTQueryFilter(root)
 		}

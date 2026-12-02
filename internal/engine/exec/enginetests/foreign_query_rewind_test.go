@@ -93,7 +93,7 @@ func TestFDWQueryStageRewind(t *testing.T) {
 			index := stage.Index(ordinal)
 			row := source.Row(index)
 			number, numberErr := row[1].Integer()
-			if index != 1 || source.FlatCount != 2 || len(source.Anonymous) != 2 || !row[0].IsNull() || numberErr != nil || number != 18 {
+			if index != 1 || source.Flat.Count != 2 || len(source.Anonymous) != 2 || !row[0].IsNull() || numberErr != nil || number != 18 {
 				t.Fatal("stale or misaligned second-pass row", index, row, numberErr)
 			}
 			if !reflect.DeepEqual(source.PresenceRow(index), []bool{false, true, true}) || !reflect.DeepEqual(source.PresenceRow(0), []bool{true, false, true}) {
@@ -258,8 +258,8 @@ func TestFDWQueryStageRewindCanceled(t *testing.T) {
 			if present, err := stage.Next(context.Background(), dst); present || !errors.Is(err, primary) || !reflect.DeepEqual(dst, before) {
 				t.Fatal("canceled ReScan published output", present, err, dst)
 			}
-			if source.FlatCount != 1 || len(source.Anonymous) != 1 || !scan.emitted {
-				t.Fatal("canceled ReScan imported second-pass rows", source.FlatCount, len(source.Anonymous), scan.emitted)
+			if source.Flat.Count != 1 || len(source.Anonymous) != 1 || !scan.emitted {
+				t.Fatal("canceled ReScan imported second-pass rows", source.Flat.Count, len(source.Anonymous), scan.emitted)
 			}
 			if err := owner.Finish(current); !errors.Is(err, tc.end) {
 				t.Fatal("owner cleanup error", err)

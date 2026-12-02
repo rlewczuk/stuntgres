@@ -100,7 +100,7 @@ func TestPartitionPruningExecution(t *testing.T) {
 			comparison := filter.Predicate.(plan.ComparisonExpr)
 			demand := map[int64]int{}
 			physical, expectedPhysical := map[uint32]int{}, map[uint32]int{}
-			for _, segment := range source.Inheritance {
+			for _, segment := range source.Inheritance.Segments {
 				if segment.Leaf.Relation.Name() == "pp_a" && c.name != "empty" {
 					count := 0
 					for _, n := range c.wanted {

@@ -45,7 +45,7 @@ func TestSystemTimeLifecycle(t *testing.T) {
 				}
 				return sqltype.Value{}, failure
 			})
-			bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
+			bridge := &exec.Source{View: input.View, Ref: input.Ref, Nested: exec.NestedQuery{Root: project, Inputs: input, Stage: &inner}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(leaf.Schema())}}
 			rows, count, err := exec.Finalize(ctx, project, bridge, nil)
 			cancel()
 			want := failure
@@ -55,7 +55,7 @@ func TestSystemTimeLifecycle(t *testing.T) {
 			if !errors.Is(err, want) || rows != nil || count != 0 || evaluations != 1 || closes != 1 {
 				t.Fatal("primary error replaced or child not consumed/closed", rows, count, err, evaluations, closes)
 			}
-			if bridge.NestedStage != nil || input.View != nil || inner.Source != nil || inner.Selection != nil || inner.Expressions != nil || inner.Finish != nil || inner.Produce != nil || inner.Reset != nil {
+			if bridge.Nested.Stage != nil || input.View != nil || inner.Source != nil || inner.Selection != nil || inner.Expressions != nil || inner.Finish != nil || inner.Produce != nil || inner.Reset != nil {
 				t.Fatal("failed sample retained graph, selection or pin")
 			}
 			if leaf.Sample != acceptedSample || !reflect.DeepEqual(leaf.Sample.Argument, acceptedCount) || &leaf.QuerySchema[0] != acceptedColumns {
@@ -168,7 +168,7 @@ func timeRewindOwnership(t *testing.T) {
 		Finish:     func() error { closes++; return nil },
 		Reset:      func(context.Context, *exec.Stage) (bool, error) { return changed, nil },
 	}
-	bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
+	bridge := &exec.Source{View: input.View, Ref: input.Ref, Nested: exec.NestedQuery{Root: project, Inputs: input, Stage: &inner}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(leaf.Schema())}}
 	stage, err := exec.OpenNode(context.Background(), &exec.State{Source: bridge}, &node)
 	if err != nil {
 		t.Fatal(err)
@@ -213,9 +213,9 @@ func timeCleanupFailure(t *testing.T) {
 		Evaluation: exec.Context{EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1}},
 		Finish:     func() error { closes++; return cleanup },
 	}
-	bridge := &exec.Source{View: input.View, Ref: input.Ref, NestedRoot: project, NestedInputs: input, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(project.Schema())}
+	bridge := &exec.Source{View: input.View, Ref: input.Ref, Nested: exec.NestedQuery{Root: project, Inputs: input, Stage: &inner}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(project.Schema())}}
 	rows, count, err := exec.Finalize(context.Background(), project, bridge, nil)
-	if rows != nil || count != 0 || !errors.Is(err, cleanup) || closes != 1 || inner.Source != nil || bridge.NestedStage != nil {
+	if rows != nil || count != 0 || !errors.Is(err, cleanup) || closes != 1 || inner.Source != nil || bridge.Nested.Stage != nil {
 		t.Fatal("unopposed cleanup failure lost or leaked child", rows, count, err, closes)
 	}
 }
@@ -359,7 +359,7 @@ func TestSepgsqlSimulationTimeFactoryRescan(t *testing.T) {
 	defer inner.Close()
 	changed := false
 	inner.Reset = func(context.Context, *exec.Stage) (bool, error) { return changed, nil }
-	bridge := &exec.Source{Ref: source.Ref, Authority: source.Authority, NestedRoot: project, NestedInputs: source, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
+	bridge := &exec.Source{Ref: source.Ref, Authority: source.Authority, Nested: exec.NestedQuery{Root: project, Inputs: source, Stage: &inner}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(leaf.Schema())}}
 	defer bridge.Close()
 	node, sample := *leaf, *leaf.Sample
 	node.Sample = &sample
@@ -427,7 +427,7 @@ func TestSepgsqlSimulationTimeFactoryRescan(t *testing.T) {
 		t.Fatal("time rescan source completion failed", err)
 	}
 	bridge.Close()
-	if bridge.NestedStage != nil || bridge.NestedInputs != nil || bridge.NestedRoot != nil || bridge.Flat != nil || bridge.Authority != nil ||
+	if bridge.Nested.Stage != nil || bridge.Nested.Inputs != nil || bridge.Nested.Root != nil || bridge.Flat.Values != nil || bridge.Authority != nil ||
 		source.View != nil || source.Authority != nil || inner.Source != nil || inner.Reset != nil ||
 		stage.Source != nil || stage.Reset != nil || stage.Finish != nil || stage.Selection != nil {
 		t.Fatal("time rescan retained borrowed graph")

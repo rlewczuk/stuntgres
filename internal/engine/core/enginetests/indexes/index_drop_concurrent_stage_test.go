@@ -147,7 +147,7 @@ func TestConcurrentDropIndexStage(t *testing.T) {
 		enginetest.SessionSQL(t, reader, indexSQL)
 		address := enginetest.RoleTableRef(t, e, "drop_stage_idx").Address
 		_, source, release := hashImplicitQuery(t, e, "SELECT n FROM drop_stage_heap WHERE n=1")
-		count := len(source.HashIndexes)
+		count := len(source.Heap.HashIndexes)
 		release()
 		if count != 1 {
 			t.Fatal("valid index was not query-eligible")
@@ -157,7 +157,7 @@ func TestConcurrentDropIndexStage(t *testing.T) {
 		concurrentUnitCompletion(t, e, reader.Transactions.Ticket, dropper)
 		invalid, root := concurrentUnitIndex(t, e, "drop_stage_idx", true, false)
 		_, source, release = hashImplicitQuery(t, e, "SELECT n FROM drop_stage_heap WHERE n=1")
-		count = len(source.HashIndexes)
+		count = len(source.Heap.HashIndexes)
 		release()
 		if count != 0 {
 			t.Fatal("ready-invalid index was query-eligible")

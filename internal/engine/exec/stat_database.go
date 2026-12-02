@@ -22,7 +22,7 @@ func (s *Source) prepareDatabaseStatistics() {
 		policy := h.DatabaseStatisticsPolicy()
 		s.statsCounts, s.statsTiming = policy.Counts, policy.IOTiming
 	}
-	for _, leaf := range s.Inheritance {
+	for _, leaf := range s.Inheritance.Segments {
 		leaf.Prefix.statsInitialized = true
 		leaf.Prefix.statsCounts, leaf.Prefix.statsTiming = s.statsCounts, s.statsTiming
 	}
@@ -51,8 +51,8 @@ func (s *Source) FlushDatabaseStatistics() {
 		}
 	}
 	s.Input.FlushDatabaseStatistics()
-	s.NestedInputs.FlushDatabaseStatistics()
-	for _, leaf := range s.Inheritance {
+	s.Nested.Inputs.FlushDatabaseStatistics()
+	for _, leaf := range s.Inheritance.Segments {
 		leaf.Prefix.FlushDatabaseStatistics()
 	}
 }
@@ -107,7 +107,7 @@ func (s *Source) finishDatabaseRead(start time.Time) {
 // Facts stay on the owning source and drain with its existing Close lifetime.
 func (s *Source) ReadSequentialVersion(index int) storage.RowVersion {
 	physical := s
-	if s.Inheritance != nil {
+	if s.Inheritance.Segments != nil {
 		segment, ordinal := s.inheritanceSegment(index)
 		physical, index = segment.Prefix, ordinal
 	}

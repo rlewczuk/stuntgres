@@ -194,7 +194,7 @@ func openRetainedValuesNode(state *State, n *plan.ValuesNode) (Stage, error) {
 	if state.Source == nil {
 		return Stage{}, fmt.Errorf("stuntgres: invalid VALUES query source")
 	}
-	source := &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: state.Source.Authority}
+	source := &Source{Flat: FlatRows{Width: len(n.Schema())}, Kind: SourceMaterialized, Authority: state.Source.Authority}
 	EstablishSourcePresence(source, n.PresenceSlot)
 	out := Stage{Source: source, Columns: n.Schema(), Selection: []int{}}
 	evaluation := state.Evaluation(nil)
@@ -206,17 +206,17 @@ func openRetainedValuesNode(state *State, n *plan.ValuesNode) (Stage, error) {
 	}
 	out.Produce = func(ctx context.Context, out *Stage) (bool, error) {
 		defer func() { evaluation.Context = nil }()
-		i := source.FlatCount
+		i := source.Flat.Count
 		if i == len(n.Rows) {
 			return false, nil
 		}
 		evaluation.setContext(ctx)
-		start := len(source.Flat)
+		start := len(source.Flat.Values)
 		committed := false
 		defer func() {
 			if !committed {
-				clear(source.Flat[start:])
-				source.Flat = source.Flat[:start]
+				clear(source.Flat.Values[start:])
+				source.Flat.Values = source.Flat.Values[:start]
 			}
 		}()
 		for j, expr := range n.Rows[i] {
@@ -233,10 +233,10 @@ func openRetainedValuesNode(state *State, n *plan.ValuesNode) (Stage, error) {
 			if err := sampleCheckpoint(ctx); err != nil {
 				return false, err
 			}
-			source.Flat = append(source.Flat, value)
+			source.Flat.Values = append(source.Flat.Values, value)
 		}
 		out.Selection = append(out.Selection, i)
-		source.FlatCount++
+		source.Flat.Count++
 		committed = true
 		return true, nil
 	}
@@ -268,7 +268,9 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 		// input frontier. Unrelated semantic context, identity-only manifests
 		// and unopened opaque CTE bodies do not demand this child.
 		source := &Source{
-			FlatWidth: len(n.Schema()),
+			Flat: FlatRows{
+				Width: len(n.Schema()),
+			},
 			Kind:      SourceMaterialized,
 			Authority: state.Source.Authority,
 			Host:      state.Source.Host,
@@ -406,7 +408,7 @@ func openRetainedFilterNode(ctx context.Context, state *State, n *plan.FilterNod
 					return present, err
 				}
 			}
-			if mask := child.Source.PartialMask; mask != nil {
+			if mask := child.Source.Heap.PartialMask; mask != nil {
 				row := child.Source.VersionAt(child.Source.RawIndex(child.Index(i)))
 				if !PartialMaskContains(mask, row) {
 					continue
@@ -597,7 +599,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 	if source.Foreign != nil {
 		return OpenForeignStage(ctx, state, source, n)
 	}
-	for _, segment := range source.Inheritance {
+	for _, segment := range source.Inheritance.Segments {
 		if segment.Prefix.Foreign != nil {
 			return openForeignHierarchy(ctx, state, source, n)
 		}
@@ -605,7 +607,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 	if source.PGSequences != nil {
 		return openPGSequencesStage(state, source, n.Schema()), nil
 	}
-	if source.Input != nil || source.NestedRoot != nil {
+	if source.Input != nil || source.Nested.Root != nil {
 		return openSourceStage(ctx, state, source, n.Schema(), n)
 	}
 	if source.Anonymous == nil {
@@ -632,7 +634,7 @@ func initializeRelationSource(ctx context.Context, state *State, n *plan.SourceN
 		child = openRowSecurityStage(ctx, state, child)
 		// The wrapper retains the same physical source. Hierarchy activation
 		// stays with its inner stage's reached-segment flags.
-		child.readSource = source.Inheritance == nil
+		child.readSource = source.Inheritance.Segments == nil
 	}
 	return child, nil
 }

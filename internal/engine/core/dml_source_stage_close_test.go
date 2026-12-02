@@ -41,12 +41,12 @@ func TestDMLSourceStageClose(t *testing.T) {
 				for helper.Input != nil {
 					helper = helper.Input
 				}
-				if helper.NestedRoot == nil {
+				if helper.Nested.Root == nil {
 					t.Fatal("fixture lacks real captured view producer")
 				}
 				borrower := exec.State{Source: inputs, SourceMode: exec.SourceBorrowed}
 				borrower.Input, borrower.Output = scope.WriteHost().Environments()
-				reader, err := exec.OpenSourceStage(op.Context(), &borrower, helper, helper.NestedRoot.Schema())
+				reader, err := exec.OpenSourceStage(op.Context(), &borrower, helper, helper.Nested.Root.Schema())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -56,7 +56,7 @@ func TestDMLSourceStageClose(t *testing.T) {
 				if err := reader.Close(); err != nil {
 					t.Fatal(err)
 				}
-				producer := helper.NestedStage
+				producer := helper.Nested.Stage
 				cleanup := errors.New("required DML source stage close")
 				failure := errors.New("primary DML returning expression")
 				closes, projections := 0, 0

@@ -179,16 +179,18 @@ func newHierarchyFixture(t *testing.T, locks *LockContext) *hierarchyFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.local.Visible = []int{1}
+	f.local.Heap.Visible = []int{1}
 	remote := &ForeignQuerySource{Wrapper: f.provider, Columns: physical, Request: catalog.ForeignRequest{Columns: []catalog.ForeignColumn{{Attribute: 1}, {Attribute: 2}}, RequiredAttributes: []int32{1, 2}}, ImportValue: func(_ context.Context, cell driver.Value, usage sqltype.Usage, _ sqltype.InputEnvironment) (sqltype.Value, error) {
 		return sqltype.Integer(usage.Type, cell.(int64))
 	}, ExportValue: func(_ context.Context, v sqltype.Value, _ sqltype.OutputEnvironment) (driver.Value, error) {
 		return v.Integer()
 	}}
 	f.foreign = &Source{Kind: SourceAnonymous, Ref: foreign, Foreign: remote, Anonymous: [][]sqltype.Value{}}
-	f.source = &Source{Kind: SourceInheritance, Ref: parent, View: view, Host: f.host, Locks: locks, Inheritance: []InheritanceQuerySegment{
-		{Leaf: Leaf{Ref: local, Relation: &catalog.Relation{ObjectAddress: local.Address, ObjectName: "local", RelationKind: catalog.TableRelation, Columns: physical}, Storage: &storage.Relation{Versions: rows}}, Prefix: f.local, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)},
-		{Leaf: Leaf{Ref: foreign, Relation: &catalog.Relation{ObjectAddress: foreign.Address, ObjectName: "remote", RelationKind: catalog.ForeignRelation, Columns: physical}}, Prefix: f.foreign, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)},
+	f.source = &Source{Kind: SourceInheritance, Ref: parent, View: view, Host: f.host, Locks: locks, Inheritance: InheritanceRows{
+		Segments: []InheritanceQuerySegment{
+			{Leaf: Leaf{Ref: local, Relation: &catalog.Relation{ObjectAddress: local.Address, ObjectName: "local", RelationKind: catalog.TableRelation, Columns: physical}, Storage: &storage.Relation{Versions: rows}}, Prefix: f.local, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)},
+			{Leaf: Leaf{Ref: foreign, Relation: &catalog.Relation{ObjectAddress: foreign.Address, ObjectName: "remote", RelationKind: catalog.ForeignRelation, Columns: physical}}, Prefix: f.foreign, Layout: []int{1, 0}, Scratch: make([]sqltype.Value, 2)},
+		},
 	}}
 	if locks != nil {
 		CaptureQueryLockLeaves(locks, Leaf{Ref: parent, Relation: &catalog.Relation{RelationKind: catalog.TableRelation}}, f.source, plan.RowMark{Mode: lock.ForUpdate, Wait: parser.RowLockNowait})
@@ -240,7 +242,7 @@ func TestForeignHierarchyLineage(t *testing.T) {
 				if len(locks.Leaves) != 2 || !reflect.DeepEqual(AppendQueryOccurrences(nil, f.source), []int{0, 1}) {
 					t.Fatal("capture did not expand physical manifest before opening", locks, f.source.Occurrences)
 				}
-				for i, segment := range f.source.Inheritance {
+				for i, segment := range f.source.Inheritance.Segments {
 					entry := locks.Leaves[i]
 					if entry.Source != segment.Prefix || !reflect.DeepEqual(entry.Leaf, segment.Leaf) || entry.Source == f.source || entry.Mark.Mode != lock.ForUpdate || entry.Mark.Wait != parser.RowLockNowait {
 						t.Fatal("aggregate or reconstructed lock target", entry)
@@ -374,7 +376,7 @@ func TestForeignHierarchyRewindOwnership(t *testing.T) {
 	if changed, err := stage.Rewind(context.Background()); err != nil || !changed {
 		t.Fatal(changed, err)
 	}
-	if f.source.FlatCount != 0 || len(f.source.Flat) != 0 || len(f.source.Provenance) != 0 || len(f.source.Versions) != 0 || f.source.VersionValid != nil || len(f.source.PhysicalRefs) != 0 || len(stage.Selection) != 0 || stage.Done {
+	if f.source.Flat.Count != 0 || len(f.source.Flat.Values) != 0 || len(f.source.Provenance) != 0 || len(f.source.Versions) != 0 || f.source.VersionValid != nil || len(f.source.PhysicalRefs) != 0 || len(stage.Selection) != 0 || stage.Done {
 		t.Fatal("output generations reset out of step")
 	}
 	if manifest != &f.source.Occurrences[0] || pin != f.local.View.Data() || f.foreign.Foreign.Executions[0].active {
@@ -524,7 +526,7 @@ func TestForeignHierarchyRecheckIdentity(t *testing.T) {
 		t.Fatal("later frontier lost effective version/foreign settlement")
 	}
 	before := append([]sqltype.Value(nil), f.source.Row(0)...)
-	f.source.Inheritance[0].MapValues([]sqltype.Value{value(1), value(2)})
+	f.source.Inheritance.Segments[0].MapValues([]sqltype.Value{value(1), value(2)})
 	if !reflect.DeepEqual(before, f.source.Row(0)) {
 		t.Fatal("retained candidate aliases mapping scratch")
 	}

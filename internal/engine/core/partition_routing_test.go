@@ -147,12 +147,12 @@ func TestPartitionRoutingCapture(t *testing.T) {
 				t.Fatal("virtual heap manufactured")
 			}
 			if targetKind == "ordinary" {
-				if source.Inheritance != nil || source.Ref != b.Ref {
+				if source.Inheritance.Segments != nil || source.Ref != b.Ref {
 					t.Fatal("ordinary physical fast path changed")
 				}
 			} else {
 				seen := make(map[ids.ObjectAddress]bool)
-				for _, segment := range source.Inheritance {
+				for _, segment := range source.Inheritance.Segments {
 					if segment.Leaf.Storage == nil || segment.Leaf.Relation.Partition != nil || seen[segment.Leaf.Ref.Address] || segment.Prefix.View.Data() != source.View.Data() {
 						t.Fatal("invalid physical manifest", segment.Leaf)
 					}

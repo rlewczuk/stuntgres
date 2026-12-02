@@ -95,7 +95,7 @@ func (e *Engine) captureRelationSourceLocked(scope *StatementScope, in openRelat
 	case catalog.ForeignRelation:
 		return e.captureForeignSourceLocked(scope, in.Ref, d, in.Invoker, in.OutputUses, in.Mark)
 	case catalog.CatalogRelation:
-		return &exec.Source{Ref: in.Ref, Kind: exec.SourceMaterialized, FlatWidth: len(d.Columns), Anonymous: [][]sqltype.Value{}}, nil
+		return &exec.Source{Ref: in.Ref, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(d.Columns)}, Anonymous: [][]sqltype.Value{}}, nil
 	case catalog.SequenceRelation:
 		return e.captureSequenceSourceLocked(scope, in.Ref, d)
 	case catalog.IndexRelation:
@@ -122,15 +122,19 @@ func (e *Engine) openViewSourceAndUnlock(scope *StatementScope, in openRelationS
 		return nil, err
 	}
 	bridge := &exec.Source{
-		Ref:          in.Ref,
-		Authority:    scope.authority,
-		Locks:        in.Locks,
-		NestedRoot:   root,
-		Barrier:      stored.ViewOf(d).Barrier(),
-		NestedInputs: source,
-		Kind:         exec.SourceMaterialized,
-		FlatWidth:    len(root.Schema()),
-		Inherited:    in.Mark,
+		Ref:       in.Ref,
+		Authority: scope.authority,
+		Locks:     in.Locks,
+		Nested: exec.NestedQuery{
+			Root:      root,
+			Inputs:    source,
+			Inherited: in.Mark,
+		},
+		Barrier: stored.ViewOf(d).Barrier(),
+		Kind:    exec.SourceMaterialized,
+		Flat: exec.FlatRows{
+			Width: len(root.Schema()),
+		},
 	}
 	borrowQueryAuthority(bridge, scope)
 	if in.Locks != nil {

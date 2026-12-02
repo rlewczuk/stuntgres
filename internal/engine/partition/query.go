@@ -28,7 +28,7 @@ func CaptureQueryPrefix(
 	if pin == nil {
 		return nil, errors.New("stuntgres: visibility view is released")
 	}
-	source := &exec.Source{Kind: exec.SourceInheritance, Ref: ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0)}
+	source := &exec.Source{Kind: exec.SourceInheritance, Ref: ref, View: pin, Inheritance: exec.InheritanceRows{Segments: make([]exec.InheritanceQuerySegment, 0)}}
 	err := PhysicalDescendants(catalogView, parent, func(leaf *catalog.Relation) error {
 		childRef := ref.Domain().Ref(ref.Epoch, leaf.Address())
 		physical := exec.Leaf{Ref: childRef, Relation: leaf, Storage: view.Data().GenerationAt(leaf.Address())}
@@ -49,18 +49,18 @@ func CaptureQueryPrefix(
 		if layout != nil {
 			segment.Scratch = make([]sqltype.Value, len(layout))
 		}
-		source.Inheritance = append(source.Inheritance, segment)
+		source.Inheritance.Segments = append(source.Inheritance.Segments, segment)
 		return nil
 	})
 	if err != nil {
 		source.Close()
 		return nil, err
 	}
-	source.InheritanceEnds = make([]int, len(source.Inheritance))
+	source.Inheritance.Ends = make([]int, len(source.Inheritance.Segments))
 	total := 0
-	for i, segment := range source.Inheritance {
+	for i, segment := range source.Inheritance.Segments {
 		total += segment.Prefix.Count()
-		source.InheritanceEnds[i] = total
+		source.Inheritance.Ends[i] = total
 	}
 	return source, nil
 }

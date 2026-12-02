@@ -156,7 +156,7 @@ func AdmitPGSequencesSource(source *Source, predicate expr.Expr, frame uint32) {
 		}
 		return
 	}
-	if project, ok := source.NestedRoot.(*plan.ProjectNode); ok {
+	if project, ok := source.Nested.Root.(*plan.ProjectNode); ok {
 		mapped, valid := mapPGSequencesPredicate(predicate, func(column plan.ColumnExpr) (expr.Expr, bool) {
 			if column.Slot < 0 || column.Slot >= len(project.Expressions) {
 				return nil, false
@@ -171,7 +171,7 @@ func AdmitPGSequencesSource(source *Source, predicate expr.Expr, frame uint32) {
 				inner.Slot < len(project.Child.Schema())
 		})
 		if valid {
-			AdmitPGSequencesPredicate(project.Child, source.NestedInputs, mapped, 0, project.Frame)
+			AdmitPGSequencesPredicate(project.Child, source.Nested.Inputs, mapped, 0, project.Frame)
 		}
 	}
 }

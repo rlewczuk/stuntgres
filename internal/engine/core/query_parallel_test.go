@@ -84,7 +84,7 @@ func TestQueryParallelPartition(t *testing.T) {
 	parallelTransactionOccurrences(t)
 	for _, visible := range [][]int{nil, {}, {0}, {0, 1}, {3, 1, 0}, {0, 1, 2, 3}} {
 		query, source := enginetest.QueryFixture(t, engine.New(), "SELECT id FROM t")
-		source.Visible = visible
+		source.Heap.Visible = visible
 		want := []int64{1, 2, 3, 4}
 		if visible != nil {
 			want = make([]int64, len(visible))
@@ -125,10 +125,10 @@ func TestQueryParallelPartition(t *testing.T) {
 	}
 	// Logical visibility can select an own version while omitting an older head.
 	query, source := enginetest.QueryFixture(t, engine.New(), "SELECT id FROM t")
-	source.Own = []storage.RowVersion{source.Committed[0]}
-	source.Own[0].Values = append([]sqltype.Value(nil), source.Committed[0].Values...)
-	source.Own[0].Values[0], _ = sqltype.Integer(source.Own[0].Values[0].Type(), 99)
-	source.Visible = []int{4, 2, 3}
+	source.Heap.Own = []storage.RowVersion{source.Heap.Committed[0]}
+	source.Heap.Own[0].Values = append([]sqltype.Value(nil), source.Heap.Committed[0].Values...)
+	source.Heap.Own[0].Values[0], _ = sqltype.Integer(source.Heap.Own[0].Values[0].Type(), 99)
+	source.Heap.Visible = []int{4, 2, 3}
 	rows, count, err := exec.FinalizeSelect(context.Background(), query.Root, source, nil, 2)
 	if err != nil || count != 3 {
 		t.Fatal(count, err)
@@ -336,7 +336,7 @@ func TestQueryParallelEligibility(t *testing.T) {
 	}
 	for _, mode := range []lock.Mode{lock.ForKeyShare, lock.ForShare, lock.ForNoKeyUpdate, lock.ForUpdate} {
 		copy := *source
-		copy.Inherited = plan.RowMark{Mode: mode}
+		copy.Nested.Inherited = plan.RowMark{Mode: mode}
 		if _, _, ok := exec.ParallelQueryPlan(project, &copy); ok {
 			t.Fatal("inherited rowmark admitted", mode)
 		}
@@ -354,10 +354,12 @@ func TestQueryParallelEligibility(t *testing.T) {
 		}
 	}
 	for _, mutate := range []func(*exec.Source){
-		func(s *exec.Source) { s.Locks = &exec.LockContext{} }, func(s *exec.Source) { s.Lineage = &exec.QueryLockLineage{} }, func(s *exec.Source) { s.Inherited.Mode = 1 },
-		func(s *exec.Source) { s.Sources = []*exec.Source{s} }, func(s *exec.Source) { s.PartialMask = &storage.IndexRoot{} }, func(s *exec.Source) { s.HashIndexes = []exec.CapturedHashIndex{} },
-		func(s *exec.Source) { s.Inheritance, s.Kind = []exec.InheritanceQuerySegment{}, exec.SourceInheritance }, func(s *exec.Source) { s.Anonymous, s.Kind = [][]sqltype.Value{}, exec.SourceAnonymous }, func(s *exec.Source) { s.Kind = exec.SourceSingleton },
-		func(s *exec.Source) { s.Kind = exec.SourceMaterialized }, func(s *exec.Source) { s.Input, s.Kind = &exec.Source{}, exec.SourceLayout }, func(s *exec.Source) { s.NestedRoot = &plan.SingletonNode{} },
+		func(s *exec.Source) { s.Locks = &exec.LockContext{} }, func(s *exec.Source) { s.Lineage = &exec.QueryLockLineage{} }, func(s *exec.Source) { s.Nested.Inherited.Mode = 1 },
+		func(s *exec.Source) { s.Sources = []*exec.Source{s} }, func(s *exec.Source) { s.Heap.PartialMask = &storage.IndexRoot{} }, func(s *exec.Source) { s.Heap.HashIndexes = []exec.CapturedHashIndex{} },
+		func(s *exec.Source) {
+			s.Inheritance.Segments, s.Kind = []exec.InheritanceQuerySegment{}, exec.SourceInheritance
+		}, func(s *exec.Source) { s.Anonymous, s.Kind = [][]sqltype.Value{}, exec.SourceAnonymous }, func(s *exec.Source) { s.Kind = exec.SourceSingleton },
+		func(s *exec.Source) { s.Kind = exec.SourceMaterialized }, func(s *exec.Source) { s.Input, s.Kind = &exec.Source{}, exec.SourceLayout }, func(s *exec.Source) { s.Nested.Root = &plan.SingletonNode{} },
 		func(s *exec.Source) { s.Kind = exec.SourceWindow }, func(s *exec.Source) { s.Scratch = []sqltype.Value{} }, func(s *exec.Source) { s.RlsDenied = true }, func(s *exec.Source) { s.StoredRef = s.Ref },
 	} {
 		copy := *source

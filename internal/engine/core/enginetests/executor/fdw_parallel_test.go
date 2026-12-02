@@ -22,7 +22,7 @@ func TestFDWParallelConcurrentExecution(t *testing.T) {
 	entered := make(chan int, 2)
 	release := make(chan struct{})
 	w := &fdwDispatchWrapper{entered: entered, release: release}
-	for _, version := range captured.Committed {
+	for _, version := range captured.Heap.Committed {
 		id, err := version.Values[0].Integer()
 		if err != nil {
 			t.Fatal(err)

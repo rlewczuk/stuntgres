@@ -140,11 +140,17 @@ func partitionRoutingCaptureTopologyGrowth(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer source.Close()
-			if !slices.Equal(refs, []ids.ObjectRef{oldRef}) || len(source.Inheritance) != 1 || source.Inheritance[0].Leaf.Ref != oldRef || source.Count() != 1 {
-				t.Fatal("UPDATE source manifest broadened after descendant wait", refs, source.Inheritance, source.Count())
+			if !slices.Equal(refs, []ids.ObjectRef{oldRef}) ||
+				len(source.Inheritance.Segments) != 1 ||
+				source.Inheritance.Segments[0].Leaf.Ref != oldRef ||
+				source.Count() != 1 {
+				t.Fatal("UPDATE source manifest broadened after descendant wait", refs, source.Inheritance.Segments, source.Count())
 			}
 			physical := dml.MutationPhysicalRow(source, 0, binding)
-			if physical.Version.Row != 1 || len(physical.Version.Values) != 1 || physical.Version.Values[0] != value(25) || source.View.Data().GenerationAt(candidate.Address()) != nil {
+			if physical.Version.Row != 1 ||
+				len(physical.Version.Values) != 1 ||
+				physical.Version.Values[0] != value(25) ||
+				source.View.Data().GenerationAt(candidate.Address()) != nil {
 				t.Fatal("post-admission branch entered UPDATE source view", physical)
 			}
 			routing := reader.PartitionInsert
@@ -152,14 +158,21 @@ func partitionRoutingCaptureTopologyGrowth(t *testing.T) {
 				t.Fatal("UPDATE routing did not retain the source manifest's admitted topology")
 			}
 			input, output := reader.WriteHost().Environments()
-			evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context(), Catalog: routing.Catalog, Host: reader.WriteHost(), Input: input, Output: output}}
+			evaluation := exec.Context{
+				EvalStatement: exec.EvalStatement{Context: op.Context(), Catalog: routing.Catalog, Host: reader.WriteHost(), Input: input, Output: output},
+			}
 			destination, err := routing.Route(&evaluation, []sqltype.Value{value(25)}, input, output)
 			if err != nil || destination.Address() != old.Address() {
 				t.Fatal("admitted destination was lost", destination, err)
 			}
 			destination, err = routing.Route(&evaluation, []sqltype.Value{value(2)}, input, output)
 			var diagnostic *sqlstate.Error
-			if destination != nil || !errors.As(err, &diagnostic) || diagnostic.Code != "23514" || diagnostic.Message != `no partition of relation "routing_growth_parent" found for row` || diagnostic.Schema != "public" || diagnostic.Table != parent.Name() {
+			if destination != nil ||
+				!errors.As(err, &diagnostic) ||
+				diagnostic.Code != "23514" ||
+				diagnostic.Message != `no partition of relation "routing_growth_parent" found for row` ||
+				diagnostic.Schema != "public" ||
+				diagnostic.Table != parent.Name() {
 				t.Fatal("UPDATE adopted newly attached destination", destination, err)
 			}
 			lockState := e.Locks.Inspect()
@@ -220,7 +233,16 @@ func partitionRoutingGrowthFences(s *core.StatementScope, e *core.Engine, old *c
 	if !errors.Is(err, ids.ErrCatalogReplaced) {
 		return errors.New("UPDATE admission accepted a genuine descriptor/storage replacement")
 	}
-	_, err = s.WriteHost().LatestRow(dml.RowRequest{Kind: dml.RowUpdate, Ref: physical.Leaf.Ref, Row: physical.Version.Row, Physical: physical.Version.Version, Storage: physical.Leaf.Storage, Hint: physical.Hint})
+	_, err = s.WriteHost().LatestRow(
+		dml.RowRequest{
+			Kind:     dml.RowUpdate,
+			Ref:      physical.Leaf.Ref,
+			Row:      physical.Version.Row,
+			Physical: physical.Version.Version,
+			Storage:  physical.Leaf.Storage,
+			Hint:     physical.Hint,
+		},
+	)
 	if !errors.Is(err, ids.ErrCatalogReplaced) {
 		return errors.New("UPDATE latest-row read accepted a replaced captured target")
 	}

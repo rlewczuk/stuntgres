@@ -16,44 +16,34 @@ import (
 type SourceKind uint8
 
 const (
-	// sourceHeap is the zero value: the rows of Committed, Own and Repaired,
-	// selected through Visible.
+	// sourceHeap is the zero value: the rows of Heap (Committed, Own and
+	// Repaired, selected through Visible).
 	sourceHeap         SourceKind = iota
-	SourceInheritance             // The rows of the Inheritance segments, in order.
+	SourceInheritance             // The rows of the Inheritance.Segments, in order.
 	SourceSingleton               // One row without columns.
 	SourceAnonymous               // The rows of Anonymous.
-	SourceMaterialized            // FlatCount rows in Flat, or in Anonymous when it is non-nil.
+	SourceMaterialized            // Flat.Count rows in Flat.Values, or in Anonymous when it is non-nil.
 	SourceLayout                  // The rows of Input, mapped through Layout into Scratch.
-	SourceWindow                  // The rows of Input extended by WindowValues.
+	SourceWindow                  // The rows of Input extended by Window.Values.
 )
 
 // A leaf retains immutable relation-local prefixes; the first leaf also owns
 // the occurrence bundle. Joined stages instead own flat admitted frames.
 // A nil visible mapping preserves the allocation-free all-occurrences path.
 type Source struct {
-	Kind      SourceKind
-	View      *visibility.View
-	Ref       ids.ObjectRef
-	ReadLease SourceReadLease
+	Kind SourceKind
+	View *visibility.View
+	Ref  ids.ObjectRef
 	// A frozen-view occurrence may carry an older immutable manifest ref.
 	// Set only after contextual owner/provider proof at source capture.
-	StoredRef      ids.ObjectRef
-	PhysicalRefs   []ids.ObjectRef // Materialized mixed-hierarchy row identities.
-	Committed, Own []storage.RowVersion
-	// Headers and repaired candidates are immutable statement captures.
-	Headers          *storage.HeapHeaderRoot
-	Repaired         []storage.RowVersion
+	StoredRef        ids.ObjectRef
+	PhysicalRefs     []ids.ObjectRef          // Materialized mixed-hierarchy row identities.
 	RawXmax          map[ids.VersionID]uint32 // Immutable demand-only presentation capture.
-	PartialMask      *storage.IndexRoot
 	RlsDenied        bool
 	RLS              *RLSProgram // Borrowed statement-owned per-occurrence USING program.
-	NeedsBirthFilter bool        // Current TRUNCATE vector at a retained older frontier.
 	Anonymous        [][]sqltype.Value
 	PGSequences      *PGSequencesSource
 	Foreign          *ForeignQuerySource
-	Visible          []int
-	HashIndexes      []CapturedHashIndex
-	BloomIndexes     []CapturedBloomIndex
 	BtreeGiSTIndexes []CapturedBtreeGiSTIndex
 	btreeGiSTFilter  *plan.FilterNode // Exact filter chosen at top-level scan admission.
 	PlannerCosts     settings.PlannerCosts
@@ -72,41 +62,23 @@ type Source struct {
 	// original manifest; a nil consumer does not turn an action into fresh SQL.
 	RoutineChecks []catalog.ExpressionDependency
 	Sources       []*Source
-	// Both inheritance and partition trees use named-layout physical prefixes.
-	Inheritance          []InheritanceQuerySegment
-	InheritanceEnds      []int
-	BranchPruner         QueryBranchPruner
-	Flat                 []sqltype.Value
-	FlatWidth, FlatCount int
-	Input                *Source
-	Layout               []int
-	Scratch              []sqltype.Value
-	Locks                *LockContext
-	Lineage              *QueryLockLineage
-	NestedRoot           plan.Node
-	NestedInputs         *Source
-	NestedStage          *Stage
-	Barrier              bool                // A security_barrier view projects before outer qualification.
-	deferred             *deferredProjection // Follows NestedStage.
-	lent                 bool                // Unevaluated fields of readers borrow rows of Flat.
-	Inherited            plan.RowMark        // Execution-only mark crossing this view boundary.
-	// Pending projection values occupy the reserved Flat tail, never its
-	// published length. The child has already returned this occurrence.
-	projectionPending bool
-	projectionOrdinal int
-	projectionFields  int
+	Input         *Source
+	Layout        []int
+	Scratch       []sqltype.Value
+	Locks         *LockContext
+	Lineage       *QueryLockLineage
+	Barrier       bool                // A security_barrier view projects before outer qualification.
+	deferred      *deferredProjection // Follows NestedStage.
+	lent          bool                // Unevaluated fields of readers borrow rows of Flat.
 	// Locking and lazy virtual reads retain physical SQL occurrence identity.
-	Occurrence               int
-	Occurrences              []int
-	Provenance               []int
-	Versions                 []storage.RowVersion
-	VersionValid             []bool // Nil: complete sequential cache; nonnil: sparse frontier.
-	JoinLeft, JoinRight      *Source
-	JoinPairs                []QueryPair
-	invocationLineage        []queryInvocationLineage
-	WindowCount, windowWidth int
-	WindowValues             []sqltype.Value
-	WindowIndices            []int
+	Occurrence          int
+	Occurrences         []int
+	Provenance          []int
+	Versions            []storage.RowVersion
+	VersionValid        []bool // Nil: complete sequential cache; nonnil: sparse frontier.
+	JoinLeft, JoinRight *Source
+	JoinPairs           []QueryPair
+	invocationLineage   []queryInvocationLineage
 	// Presence uses packed flags only for demanded null-extended namespaces.
 	// Slot lookup is immutable per source; emitted join rows own flat flags.
 	PresenceSlots                                           []int
@@ -114,14 +86,81 @@ type Source struct {
 	PresenceConstant, presenceFlat                          []bool
 	databaseStatistics                                      statistics.DatabaseFact
 	statsInitialized, statsCounts, statsTiming, statsWorker bool
+	Heap                                                    HeapRows
+	Inheritance                                             InheritanceRows
+	Flat                                                    FlatRows
+	Window                                                  WindowRows
+	Nested                                                  NestedQuery
+}
+
+// HeapRows holds the rows of a heap source (the zero Kind): the captured
+// prefix of one relation occurrence (Committed, Own and Repaired row versions
+// and their headers), the Visible selection over it, the read lease opened
+// when its rows are read and the index captures a scan of it may use.
+type HeapRows struct {
+	ReadLease SourceReadLease
+	Committed []storage.RowVersion
+	Own       []storage.RowVersion
+	// Headers and repaired candidates are immutable statement captures.
+	Headers          *storage.HeapHeaderRoot
+	Repaired         []storage.RowVersion
+	PartialMask      *storage.IndexRoot
+	NeedsBirthFilter bool // Current TRUNCATE vector at a retained older frontier.
+	Visible          []int
+	HashIndexes      []CapturedHashIndex
+	BloomIndexes     []CapturedBloomIndex
+}
+
+// InheritanceRows holds the rows of a SourceInheritance source: the physical
+// prefix of each member relation in order, the end ordinal of each segment and
+// the pruner that skips members.
+type InheritanceRows struct {
+	// Both inheritance and partition trees use named-layout physical prefixes.
+	Segments []InheritanceQuerySegment
+	Ends     []int
+	Pruner   QueryBranchPruner
+}
+
+// FlatRows holds the rows of a SourceMaterialized source: Count rows of Width
+// values each in Values (unless the source keeps them in Anonymous), and the
+// projection pending in the reserved tail of Values.
+type FlatRows struct {
+	Values []sqltype.Value
+	Width  int
+	Count  int
+	// Pending projection values occupy the reserved Flat tail, never its
+	// published length. The child has already returned this occurrence.
+	projectionPending bool
+	projectionOrdinal int
+	projectionFields  int
+}
+
+// WindowRows holds what a SourceWindow source adds to the rows of Input: Count
+// rows, width window values per row in Values and the Input row of each row in
+// Indices.
+type WindowRows struct {
+	Count   int
+	width   int
+	Values  []sqltype.Value
+	Indices []int
+}
+
+// NestedQuery is the nested view query a SourceMaterialized bridge source
+// runs: its plan root, its input sources, the stage that produces its rows and
+// the row mark inherited across the view boundary.
+type NestedQuery struct {
+	Root      plan.Node
+	Inputs    *Source
+	Stage     *Stage
+	Inherited plan.RowMark // Execution-only mark crossing this view boundary.
 }
 
 func (s *Source) Count() int {
 	switch s.Kind {
 	case SourceWindow:
-		return s.WindowCount
+		return s.Window.Count
 	case SourceMaterialized:
-		return s.FlatCount
+		return s.Flat.Count
 	case SourceLayout:
 		return s.Input.Count()
 	case SourceAnonymous:
@@ -129,15 +168,15 @@ func (s *Source) Count() int {
 	case SourceSingleton:
 		return 1
 	case SourceInheritance:
-		if len(s.InheritanceEnds) == 0 {
+		if len(s.Inheritance.Ends) == 0 {
 			return 0
 		}
-		return s.InheritanceEnds[len(s.InheritanceEnds)-1]
+		return s.Inheritance.Ends[len(s.Inheritance.Ends)-1]
 	}
-	if s.Visible != nil {
-		return len(s.Visible)
+	if s.Heap.Visible != nil {
+		return len(s.Heap.Visible)
 	}
-	return len(s.Committed) + len(s.Own) + len(s.Repaired)
+	return len(s.Heap.Committed) + len(s.Heap.Own) + len(s.Heap.Repaired)
 }
 
 func (s *Source) Row(i int) []sqltype.Value {
@@ -148,13 +187,13 @@ func (s *Source) Row(i int) []sqltype.Value {
 	case SourceWindow:
 		row := s.Input.Row(s.InputIndex(i))
 		copy(s.Scratch, row)
-		copy(s.Scratch[len(s.Scratch)-s.windowWidth:], s.WindowValues[i*s.windowWidth:(i+1)*s.windowWidth])
+		copy(s.Scratch[len(s.Scratch)-s.Window.width:], s.Window.Values[i*s.Window.width:(i+1)*s.Window.width])
 		return s.Scratch
 	case SourceMaterialized:
 		if s.Anonymous != nil {
 			return s.Anonymous[i]
 		}
-		return s.Flat[i*s.FlatWidth : (i+1)*s.FlatWidth]
+		return s.Flat.Values[i*s.Flat.Width : (i+1)*s.Flat.Width]
 	case SourceLayout:
 		row := s.Input.Row(s.InputIndex(i))
 		for j, slot := range s.Layout {
@@ -180,8 +219,8 @@ func (s *Source) RawIndex(i int) int {
 	if i == AbsentQueryIndex {
 		return i
 	}
-	if s.Visible != nil {
-		return s.Visible[i]
+	if s.Heap.Visible != nil {
+		return s.Heap.Visible[i]
 	}
 	return i
 }
@@ -190,69 +229,69 @@ func (s *Source) VersionAt(i int) storage.RowVersion {
 	if i == AbsentQueryIndex {
 		return storage.RowVersion{}
 	}
-	if s.Inheritance != nil {
+	if s.Inheritance.Segments != nil {
 		segment, index := s.inheritanceSegment(i)
 		return segment.Prefix.VersionAt(segment.Prefix.RawIndex(index))
 	}
 	var row storage.RowVersion
 	switch {
-	case i < len(s.Committed):
-		row = s.Committed[i]
-	case i < len(s.Committed)+len(s.Own):
-		row = s.Own[i-len(s.Committed)]
+	case i < len(s.Heap.Committed):
+		row = s.Heap.Committed[i]
+	case i < len(s.Heap.Committed)+len(s.Heap.Own):
+		row = s.Heap.Own[i-len(s.Heap.Committed)]
 	default:
-		row = s.Repaired[i-len(s.Committed)-len(s.Own)]
+		row = s.Heap.Repaired[i-len(s.Heap.Committed)-len(s.Heap.Own)]
 	}
-	return s.Headers.Apply(row)
+	return s.Heap.Headers.Apply(row)
 }
 
 func (s *Source) Close() {
 	s.discardProjection()
 	s.finishReadLeases()
-	s.ReadLease = nil
+	s.Heap.ReadLease = nil
 	s.reportDatabaseStatistics()
 	s.RLS = nil // The statement, not this borrowed occurrence, owns the program.
 	s.PGSequences = nil
 	sources := s.Sources
 	s.Sources = nil
-	s.HashIndexes = nil
-	s.BloomIndexes = nil
+	s.Heap.HashIndexes = nil
+	s.Heap.BloomIndexes = nil
 	s.BtreeGiSTIndexes = nil
 	s.btreeGiSTFilter = nil
 	s.CatalogKeys = nil
-	s.BranchPruner = nil
-	if s.NestedStage != nil {
-		s.NestedStage.Close()
-		s.NestedStage = nil
+	s.Inheritance.Pruner = nil
+	if s.Nested.Stage != nil {
+		s.Nested.Stage.Close()
+		s.Nested.Stage = nil
 	}
-	s.NestedRoot = nil
-	if s.NestedInputs != nil {
-		s.NestedInputs.Close()
-		s.NestedInputs = nil
+	s.Nested.Root = nil
+	if s.Nested.Inputs != nil {
+		s.Nested.Inputs.Close()
+		s.Nested.Inputs = nil
 	}
 	for _, child := range sources {
 		if child != nil && child != s {
 			child.Close()
 		}
 	}
-	for _, segment := range s.Inheritance {
+	for _, segment := range s.Inheritance.Segments {
 		segment.Prefix.Close()
 	}
-	s.Inheritance, s.InheritanceEnds = nil, nil
+	s.Inheritance.Segments, s.Inheritance.Ends = nil, nil
 	s.PhysicalRefs = nil
-	s.Flat = nil
-	s.WindowValues, s.WindowIndices = nil, nil
+	s.Flat.Values = nil
+	s.Window.Values, s.Window.Indices = nil, nil
 	s.PresenceSlots, s.PresenceConstant, s.presenceFlat = nil, nil, nil
 	s.PresenceCount = 0
-	s.WindowCount, s.windowWidth = 0, 0
+	s.Window.Count, s.Window.width = 0, 0
 	s.Occurrences = nil
 	s.Provenance = nil
 	s.Versions = nil
 	s.VersionValid = nil
 	s.JoinLeft, s.JoinRight, s.JoinPairs = nil, nil, nil
 	s.invocationLineage = nil
-	s.FlatCount = 0
-	s.FlatWidth = 0
+	s.Flat.Count = 0
+	s.Flat.Width = 0
 	// A closed singleton source still counts one row.
 	if s.Kind != SourceSingleton {
 		s.Kind = sourceHeap
@@ -275,13 +314,13 @@ func (s *Source) Close() {
 		s.View.Release()
 	}
 	s.View = nil
-	s.Committed, s.Own = nil, nil
-	s.Headers, s.Repaired = nil, nil
+	s.Heap.Committed, s.Heap.Own = nil, nil
+	s.Heap.Headers, s.Heap.Repaired = nil, nil
 	s.RawXmax = nil
 	s.Authority, s.Host = nil, nil
-	s.PartialMask = nil
+	s.Heap.PartialMask = nil
 	s.Anonymous = nil
-	s.Visible = nil
+	s.Heap.Visible = nil
 	s.RoutineRecipe, s.RoutineChecks = nil, nil
 }
 
@@ -300,7 +339,7 @@ const (
 // may still hold rows of the last one whose fields borrow its storage.
 func (s *Source) resetFlat() {
 	if s.lent {
-		s.Flat, s.lent = nil, false
+		s.Flat.Values, s.lent = nil, false
 	}
-	s.Flat, s.FlatCount = s.Flat[:0], 0
+	s.Flat.Values, s.Flat.Count = s.Flat.Values[:0], 0
 }

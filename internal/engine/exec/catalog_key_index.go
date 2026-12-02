@@ -131,14 +131,14 @@ func catalogKeyCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 		child.scanRange {
 		return nil
 	}
-	if source.Visible != nil ||
+	if source.Heap.Visible != nil ||
 		source.RLS != nil ||
 		source.RlsDenied ||
-		source.PartialMask != nil ||
+		source.Heap.PartialMask != nil ||
 		source.Kind == SourceWindow ||
 		source.Kind == SourceMaterialized ||
 		source.Input != nil ||
-		source.Inheritance != nil ||
+		source.Inheritance.Segments != nil ||
 		source.Kind == SourceSingleton {
 		return nil
 	}

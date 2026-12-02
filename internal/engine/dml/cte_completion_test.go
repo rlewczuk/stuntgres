@@ -43,10 +43,10 @@ func TestCTEDMLInvocationOwnership(t *testing.T) {
 				t.Fatal(err)
 			}
 			producer := owner.Producers[definition]
-			if !producer.Done || !producer.Closed || producer.Opened || producer.Affected != 3 || !rows.Closed || rows.Values != nil || producer.Source.FlatCount != 3 || producer.Source.FlatWidth != width {
+			if !producer.Done || !producer.Closed || producer.Opened || producer.Affected != 3 || !rows.Closed || rows.Values != nil || producer.Source.Flat.Count != 3 || producer.Source.Flat.Width != width {
 				t.Fatal("modifier output was not transferred as completed typed rows")
 			}
-			if width != 0 && &producer.Source.Flat[0] != first {
+			if width != 0 && &producer.Source.Flat.Values[0] != first {
 				t.Fatal("typed output buffer copied")
 			}
 			scan := &plan.DerivedNode{QuerySchema: schema, CTE: definition}
@@ -73,8 +73,8 @@ func TestCTEDMLInvocationOwnership(t *testing.T) {
 			}
 			if width != 0 {
 				for i, want := range []int64{1, 2, 2} {
-					got, err := producer.Source.Flat[i*width].Integer()
-					if err != nil || got != want || (i > 0 && !producer.Source.Flat[i*width+1].IsNull()) {
+					got, err := producer.Source.Flat.Values[i*width].Integer()
+					if err != nil || got != want || (i > 0 && !producer.Source.Flat.Values[i*width+1].IsNull()) {
 						t.Fatal(i, got, err)
 					}
 				}

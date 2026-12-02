@@ -41,7 +41,7 @@ func TestQueryRecursiveCTELimitZeroAndEmptyAnchor(t *testing.T) {
 		t.Fatal(present, err)
 	}
 	runtime := emptyOwner.Producers[emptyNode.CTE].Recursion
-	if runtime.Phase != 2 || runtime.Source.FlatCount != 0 || runtime.Opened {
+	if runtime.Phase != 2 || runtime.Source.Flat.Count != 0 || runtime.Opened {
 		t.Fatal("empty anchor opened a recursive generation")
 	}
 }

@@ -33,11 +33,11 @@ func SelectQuerySource(
 	if source.RlsDenied {
 		return source, ctx.Err()
 	}
-	if len(source.Repaired) != 0 {
+	if len(source.Heap.Repaired) != 0 {
 		return selectRepairedQuerySource(ctx, source, frontier, ends, own, heap)
 	}
 	replacements, single := 0, 0
-	for i, row := range source.Own {
+	for i, row := range source.Heap.Own {
 		if err := ctx.Err(); err != nil {
 			source.Close()
 			return nil, err
@@ -47,22 +47,22 @@ func SelectQuerySource(
 			single = i
 		}
 	}
-	if ends == nil && own == nil && replacements == 0 && !source.NeedsBirthFilter && source.Headers == nil {
+	if ends == nil && own == nil && replacements == 0 && !source.Heap.NeedsBirthFilter && source.Heap.Headers == nil {
 		return source, nil
 	}
-	total := len(source.Committed) + len(source.Own)
+	total := len(source.Heap.Committed) + len(source.Heap.Own)
 	var heads map[ids.VersionID]int
 	selected := 0
 	singleSubstituted := false
 	if replacements > 1 {
 		heads = make(map[ids.VersionID]int, replacements)
-		for i, row := range source.Own {
+		for i, row := range source.Heap.Own {
 			if err := ctx.Err(); err != nil {
 				source.Close()
 				return nil, err
 			}
 			if row.Base != 0 {
-				heads[row.Base] = len(source.Committed) + i
+				heads[row.Base] = len(source.Heap.Committed) + i
 			}
 		}
 	}
@@ -72,28 +72,28 @@ func SelectQuerySource(
 		}
 		row := source.VersionAt(raw)
 		live := eligible && heap.LiveVersion(row, frontier, ends, own)
-		if source.Visible == nil && (!live || raw != selected) {
-			source.Visible = make([]int, selected, total)
+		if source.Heap.Visible == nil && (!live || raw != selected) {
+			source.Heap.Visible = make([]int, selected, total)
 			for j := range selected {
-				source.Visible[j] = j
+				source.Heap.Visible[j] = j
 			}
 		}
-		if live && source.Visible != nil {
-			source.Visible = append(source.Visible, raw)
+		if live && source.Heap.Visible != nil {
+			source.Heap.Visible = append(source.Heap.Visible, raw)
 		}
 		if live {
 			selected++
 		}
 		return nil
 	}
-	for i, row := range source.Committed {
+	for i, row := range source.Heap.Committed {
 		raw := i
 		row = source.VersionAt(i)
 		if replacements == 1 &&
-			row.Row == source.Own[single].Row &&
-			row.Version == source.Own[single].Base &&
-			source.Own[single].BaseHeaderStamp() == row.RepairStamp {
-			raw = len(source.Committed) + single
+			row.Row == source.Heap.Own[single].Row &&
+			row.Version == source.Heap.Own[single].Base &&
+			source.Heap.Own[single].BaseHeaderStamp() == row.RepairStamp {
+			raw = len(source.Heap.Committed) + single
 			singleSubstituted = true
 		}
 		if head, ok := heads[row.Version]; ok && source.VersionAt(head).Row == row.Row && source.VersionAt(head).BaseHeaderStamp() == row.RepairStamp {
@@ -105,11 +105,11 @@ func SelectQuerySource(
 			return nil, err
 		}
 	}
-	for i, row := range source.Own {
+	for i, row := range source.Heap.Own {
 		if row.Base != 0 && ((replacements == 1 && singleSubstituted) || (replacements > 1 && heads[row.Base] == 0)) {
 			continue
 		}
-		raw := len(source.Committed) + i
+		raw := len(source.Heap.Committed) + i
 		if err := include(raw, true); err != nil {
 			source.Close()
 			return nil, err
@@ -134,9 +134,9 @@ func selectRepairedQuerySource(
 		stamp   uint64
 	}
 	var ended map[headerIdentity]bool
-	if len(source.Own) != 0 {
-		ended = make(map[headerIdentity]bool, len(source.Own))
-		for _, row := range source.Own {
+	if len(source.Heap.Own) != 0 {
+		ended = make(map[headerIdentity]bool, len(source.Heap.Own))
+		for _, row := range source.Heap.Own {
 			if row.Base != 0 {
 				ended[headerIdentity{row.Base, row.BaseHeaderStamp()}] = true
 			}
@@ -145,8 +145,8 @@ func selectRepairedQuerySource(
 			}
 		}
 	}
-	seen := make(map[ids.VersionID]bool, len(source.Repaired))
-	total := len(source.Committed) + len(source.Own) + len(source.Repaired)
+	seen := make(map[ids.VersionID]bool, len(source.Heap.Repaired))
+	total := len(source.Heap.Committed) + len(source.Heap.Own) + len(source.Heap.Repaired)
 	selected := 0
 	for raw := 0; raw < total; raw++ {
 		if err := ctx.Err(); err != nil {
@@ -154,7 +154,7 @@ func selectRepairedQuerySource(
 			return nil, err
 		}
 		row := source.VersionAt(raw)
-		eligible := raw < len(source.Committed)+len(source.Own) || row.ForcedFrozen
+		eligible := raw < len(source.Heap.Committed)+len(source.Heap.Own) || row.ForcedFrozen
 		live := eligible && !ended[headerIdentity{row.Version, row.RepairStamp}] && heap.LiveVersion(row, frontier, ends, own)
 		if live && row.ForcedFrozen {
 			if seen[row.Version] {
@@ -163,15 +163,15 @@ func selectRepairedQuerySource(
 				seen[row.Version] = true
 			}
 		}
-		if source.Visible == nil && (!live || raw != selected) {
-			source.Visible = make([]int, selected, total)
+		if source.Heap.Visible == nil && (!live || raw != selected) {
+			source.Heap.Visible = make([]int, selected, total)
 			for j := range selected {
-				source.Visible[j] = j
+				source.Heap.Visible[j] = j
 			}
 		}
 		if live {
-			if source.Visible != nil {
-				source.Visible = append(source.Visible, raw)
+			if source.Heap.Visible != nil {
+				source.Heap.Visible = append(source.Heap.Visible, raw)
 			}
 			selected++
 		}
@@ -192,9 +192,9 @@ type InheritanceQuerySegment struct {
 
 func (s *Source) selectInheritancePrefixes(ctx context.Context) error {
 	total := 0
-	for i, segment := range s.Inheritance {
+	for i, segment := range s.Inheritance.Segments {
 		if segment.Prefix.Foreign != nil {
-			s.InheritanceEnds[i] = total
+			s.Inheritance.Ends[i] = total
 			continue
 		}
 		data := segment.Prefix.View.Data()
@@ -213,17 +213,17 @@ func (s *Source) selectInheritancePrefixes(ctx context.Context) error {
 			return err
 		}
 		total += segment.Prefix.Count()
-		s.InheritanceEnds[i] = total
+		s.Inheritance.Ends[i] = total
 	}
 	return ctx.Err()
 }
 
 func (s *Source) inheritanceSegment(index int) (*InheritanceQuerySegment, int) {
-	at := sort.SearchInts(s.InheritanceEnds, index+1)
+	at := sort.SearchInts(s.Inheritance.Ends, index+1)
 	if at > 0 {
-		index -= s.InheritanceEnds[at-1]
+		index -= s.Inheritance.Ends[at-1]
 	}
-	return &s.Inheritance[at], index
+	return &s.Inheritance.Segments[at], index
 }
 
 func (segment *InheritanceQuerySegment) MapValues(values []sqltype.Value) []sqltype.Value {
@@ -251,15 +251,15 @@ type QueryPhysicalRow struct {
 func (s *Source) PhysicalRow(index int, logical Leaf, candidate storage.RowVersion) QueryPhysicalRow {
 	prefix := s
 	var segment *InheritanceQuerySegment
-	if s.Inheritance != nil {
+	if s.Inheritance.Segments != nil {
 		segment, index = s.inheritanceSegment(index)
 		prefix = segment.Prefix
 		logical = segment.Leaf
 	}
 	raw := prefix.RawIndex(index)
 	hint := raw
-	if raw >= len(prefix.Committed) {
-		hint -= len(prefix.Committed)
+	if raw >= len(prefix.Heap.Committed) {
+		hint -= len(prefix.Heap.Committed)
 	}
 	return QueryPhysicalRow{Leaf: logical, Version: candidate, Hint: hint, Segment: segment}
 }
@@ -275,7 +275,7 @@ func (s *Source) PhysicalRef(index int) ids.ObjectRef {
 	if s.PhysicalRefs != nil {
 		return s.PhysicalRefs[index]
 	}
-	if s.Inheritance != nil {
+	if s.Inheritance.Segments != nil {
 		segment, _ := s.inheritanceSegment(index)
 		return segment.Leaf.Ref
 	}
@@ -408,12 +408,12 @@ func hashFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 	}
 	if source == nil ||
 		source.RLS != nil ||
-		len(source.HashIndexes) == 0 ||
+		len(source.Heap.HashIndexes) == 0 ||
 		source.Count() == 0 ||
 		source.Input != nil ||
 		source.Kind == SourceMaterialized ||
-		source.NestedRoot != nil ||
-		len(source.Own) != 0 ||
+		source.Nested.Root != nil ||
+		len(source.Heap.Own) != 0 ||
 		state.Source.Sources != nil {
 		return nil, nil
 	}
@@ -422,7 +422,7 @@ func hashFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 	if !ok {
 		return nil, nil
 	}
-	for _, capture := range source.HashIndexes {
+	for _, capture := range source.Heap.HashIndexes {
 		key := capture.Definition.Keys[0]
 		if key.Derived != nil ||
 			key.Attribute != column.Origin.Address.SubID ||
@@ -461,17 +461,17 @@ func hashFilterCandidates(ctx context.Context, state *State, n *plan.FilterNode,
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			if entry.Position < 0 || entry.Position >= len(source.Committed) {
+			if entry.Position < 0 || entry.Position >= len(source.Heap.Committed) {
 				return nil, fmt.Errorf("stuntgres: invalid hash candidate position")
 			}
-			row := source.Committed[entry.Position]
+			row := source.Heap.Committed[entry.Position]
 			if row.Row != entry.Row || row.Version != entry.Version {
 				return nil, fmt.Errorf("stuntgres: invalid hash candidate identity")
 			}
 			ordinal := entry.Position
-			if source.Visible != nil {
+			if source.Heap.Visible != nil {
 				var found bool
-				ordinal, found = slices.BinarySearch(source.Visible, entry.Position)
+				ordinal, found = slices.BinarySearch(source.Heap.Visible, entry.Position)
 				if !found {
 					return nil, fmt.Errorf("stuntgres: incomplete hash candidate visibility")
 				}
@@ -514,7 +514,7 @@ type Leaf struct {
 
 func SelectQuerySources(ctx context.Context, source *Source) error {
 	selectOne := func(source *Source) error {
-		if source.Inheritance != nil {
+		if source.Inheritance.Segments != nil {
 			return source.selectInheritancePrefixes(ctx)
 		}
 		if source.View == nil || source.RlsDenied {

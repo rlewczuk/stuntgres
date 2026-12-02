@@ -121,7 +121,7 @@ func TestStatioAllIndexesRuntimeEvents(t *testing.T) {
 		second := statioOpen(t, c, plan.HashCandidates)
 		second.Close()
 		// Open while pinned must count another hit without another pin.
-		for _, index := range c.source.HashIndexes {
+		for _, index := range c.source.Heap.HashIndexes {
 			if index.Address == statioKey(t, e, "statio_events_i").Object.Address {
 				index.ReadLease.Open()
 			}

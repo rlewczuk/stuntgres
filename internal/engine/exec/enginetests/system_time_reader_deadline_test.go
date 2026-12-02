@@ -41,7 +41,7 @@ func TestSystemTimeNestedReaderDeadline(t *testing.T) {
 						// Opening the plain producer does not produce its rows.
 						// Bound both actual sources before any capture demand,
 						// keeping genuine quartet rows and the original owner.
-						if f.input.FlatCount != 0 || len(f.input.Flat) != 0 || f.producer.Source != f.inputRaw || f.producer.Selection != nil {
+						if f.input.Flat.Count != 0 || len(f.input.Flat.Values) != 0 || f.producer.Source != f.inputRaw || f.producer.Selection != nil {
 							t.Fatal("reservoir fixture already produced or replaced its capture")
 						}
 						f.rows = f.rows[:4]

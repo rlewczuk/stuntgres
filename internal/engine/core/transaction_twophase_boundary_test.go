@@ -413,7 +413,9 @@ func preparedBoundaryPublished(t *testing.T, e *core.Engine, entry *session.TwoP
 		t.Fatal("catalogue shape did not publish")
 	}
 	store := e.Storage.Relations[parent]
-	selected, err := exec.SelectQuerySource(context.Background(), &exec.Source{Committed: store.Versions}, e.Visibility.CommitSeq(), store.Ends, nil, heap)
+	selected, err := exec.SelectQuerySource(context.Background(), &exec.Source{Heap: exec.HeapRows{
+		Committed: store.Versions,
+	}}, e.Visibility.CommitSeq(), store.Ends, nil, heap)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +579,9 @@ func TestPreparedCompetingGIDDisposesWholeLoser(t *testing.T) {
 	heap := accessMethodHeapOperationsUnit(t, e.CatalogRead())
 	for address := range entry.Writes {
 		store := e.Storage.Relations[address]
-		selected, err := exec.SelectQuerySource(context.Background(), &exec.Source{Committed: store.Versions}, e.Visibility.CommitSeq(), store.Ends, nil, heap)
+		selected, err := exec.SelectQuerySource(context.Background(), &exec.Source{Heap: exec.HeapRows{
+			Committed: store.Versions,
+		}}, e.Visibility.CommitSeq(), store.Ends, nil, heap)
 		if err != nil {
 			t.Fatal(err)
 		}

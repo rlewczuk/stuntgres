@@ -89,7 +89,7 @@ func TestPgsurgeryFreezeTupleReadmission(t *testing.T) {
 			scope, binding, source := deleteProbeScope(t, session)
 			h := scope.WriteHost()
 			ref, store := binding.Ref, binding.Storage
-			row, sentinel := source.Committed[0], source.Committed[1]
+			row, sentinel := source.Heap.Committed[0], source.Heap.Committed[1]
 			ordinary := lock.Resource{ObjectRef: ref, Row: row.Row}
 			unrelated := lock.Resource{ObjectRef: ref, Row: sentinel.Row}
 			_, original := blockingUnitOwner(t, e)
@@ -301,7 +301,7 @@ func TestPgsurgeryFreezeTupleProjection(t *testing.T) {
 	enginetest.SessionSQL(t, session, "INSERT INTO t VALUES(1)")
 	scope, binding, source := deleteProbeScope(t, session)
 	h := scope.WriteHost()
-	row := source.Committed[0]
+	row := source.Heap.Committed[0]
 	leaf := exec.Leaf{Ref: binding.Ref, Relation: binding.Relation, Storage: binding.Storage}
 	mark := plan.RowMark{Mode: lock.ForUpdate}
 	if ok, err := h.AcquireQueryRow(leaf, row, mark); err != nil || !ok {
@@ -321,7 +321,7 @@ func TestPgsurgeryFreezeTupleProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, err := h.CaptureTupleXmax(binding.Ref, []storage.RowVersion{row})
-	if err != nil || after[0] != 0 || before[0] == 0 || row.DeleteFullXID != 0 || source.Committed[0].DeleteFullXID != 0 {
+	if err != nil || after[0] != 0 || before[0] == 0 || row.DeleteFullXID != 0 || source.Heap.Committed[0].DeleteFullXID != 0 {
 		t.Fatal("raw projection mutated end provenance/old capture", before, after, row, err)
 	}
 	xid := enginetest.Usage(e, sqltype.Xid)

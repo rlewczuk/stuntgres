@@ -38,15 +38,17 @@ func CapturePrefix(view *visibility.View, ref ids.ObjectRef) (*Source, error) {
 		return nil, errors.New("stuntgres: invalid visibility target")
 	}
 	source := &Source{
-		View:             pin,
-		Ref:              ref,
-		Committed:        data.Committed[ref.Address],
-		Own:              data.Own[ref.Address],
-		NeedsBirthFilter: data.NeedsBirthFilterAt(ref.Address),
-		Headers:          data.Headers[ref.Address],
+		View: pin,
+		Ref:  ref,
+		Heap: HeapRows{
+			Committed:        data.Committed[ref.Address],
+			Own:              data.Own[ref.Address],
+			NeedsBirthFilter: data.NeedsBirthFilterAt(ref.Address),
+			Headers:          data.Headers[ref.Address],
+		},
 	}
-	if source.Headers != nil {
-		source.Repaired = source.Headers.Additional
+	if source.Heap.Headers != nil {
+		source.Heap.Repaired = source.Heap.Headers.Additional
 	}
 	return source, nil
 }

@@ -199,7 +199,7 @@ func TestExprCollationHashExecutionOwner(t *testing.T) {
 		if err := exec.SelectQuerySources(context.Background(), source); err != nil {
 			t.Fatal(err)
 		}
-		if len(source.Sources) != 2 || source.Sources[0].NestedInputs == nil || source.Sources[1].NestedInputs == nil || source.Sources[0].NestedInputs == source.Sources[1].NestedInputs {
+		if len(source.Sources) != 2 || source.Sources[0].Nested.Inputs == nil || source.Sources[1].Nested.Inputs == nil || source.Sources[0].Nested.Inputs == source.Sources[1].Nested.Inputs {
 			t.Fatal("real view aliases did not capture distinct source occurrences")
 		}
 		state := exec.State{Source: source, Input: scope.Input, Output: scope.Output}
@@ -225,7 +225,7 @@ func TestExprCollationHashExecutionOwner(t *testing.T) {
 			t.Fatal("actual source occurrences did not retain independent tables", len(state.Memberships))
 		}
 		for key := range state.Memberships {
-			if key.Source != source.Sources[0].NestedInputs && key.Source != source.Sources[1].NestedInputs {
+			if key.Source != source.Sources[0].Nested.Inputs && key.Source != source.Sources[1].Nested.Inputs {
 				t.Fatal("membership key does not belong to actual captured alias")
 			}
 		}

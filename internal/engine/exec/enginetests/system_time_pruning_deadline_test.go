@@ -47,18 +47,18 @@ func TestSystemTimeNestedPruningDeadline(t *testing.T) {
 			op.ConstraintExclusion = "on"
 			innerQuery, input, release := enginetest.HashCaptureQuery(t, e, op, "SELECT k = 1 FROM time_prune WHERE k = 1")
 			defer release()
-			pruner, ok := input.BranchPruner.(*partition.CapturedPruner)
-			if !ok || len(input.Inheritance) != leaves || input.Count() != leaves {
-				t.Fatal("admission lost the actual populated partition topology/pruner", ok, len(input.Inheritance), input.Count())
+			pruner, ok := input.Inheritance.Pruner.(*partition.CapturedPruner)
+			if !ok || len(input.Inheritance.Segments) != leaves || input.Count() != leaves {
+				t.Fatal("admission lost the actual populated partition topology/pruner", ok, len(input.Inheritance.Segments), input.Count())
 			}
 			view := input.View
 			if view == nil {
 				t.Fatal("partition capture has no retained snapshot authority")
 			}
 			prefixes := make([]*exec.Source, leaves)
-			for i, segment := range input.Inheritance {
+			for i, segment := range input.Inheritance.Segments {
 				prefixes[i] = segment.Prefix
-				if segment.Prefix == nil || segment.Prefix.View == nil || input.InheritanceEnds[i] != i+1 {
+				if segment.Prefix == nil || segment.Prefix.View == nil || input.Inheritance.Ends[i] != i+1 {
 					t.Fatal("partition capture did not retain real one-row physical prefixes", i)
 				}
 			}
@@ -146,10 +146,10 @@ func TestSystemTimeNestedPruningDeadline(t *testing.T) {
 						t.Error("pruning EOF changed accepted source backing", i)
 					}
 				}
-				if input.View != view || input.BranchPruner != pruner || len(input.Inheritance) != leaves {
+				if input.View != view || input.Inheritance.Pruner != pruner || len(input.Inheritance.Segments) != leaves {
 					t.Error("pruning budget unwind released its borrowed snapshot/topology authority")
 				} else {
-					for i, segment := range input.Inheritance {
+					for i, segment := range input.Inheritance.Segments {
 						if segment.Prefix != prefixes[i] || segment.Prefix.View == nil {
 							t.Error("pruning budget unwind released a borrowed physical prefix", i)
 						}
@@ -165,7 +165,7 @@ func TestSystemTimeNestedPruningDeadline(t *testing.T) {
 			}
 			program.Close()
 			program.Close()
-			if input.View != nil || input.BranchPruner != nil {
+			if input.View != nil || input.Inheritance.Pruner != nil {
 				t.Error("pruning capture owner retained snapshot/pruner after idempotent close")
 			}
 			for i, prefix := range prefixes {

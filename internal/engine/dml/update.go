@@ -236,15 +236,15 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 	}
 	var single physicalBatch
 	single.ref = b.Ref
-	if source.Inheritance == nil {
+	if source.Inheritance.Segments == nil {
 		capacity := min(len(candidates), source.Count())
 		single.old = make([]storage.RowVersion, 0, capacity)
 		single.rows.Values = make([][]sqltype.Value, 0, capacity)
 	}
 	batches := []physicalBatch(nil)
-	if source.Inheritance != nil && len(candidates) != 0 {
-		batches = make([]physicalBatch, len(source.Inheritance))
-		for i, segment := range source.Inheritance {
+	if source.Inheritance.Segments != nil && len(candidates) != 0 {
+		batches = make([]physicalBatch, len(source.Inheritance.Segments))
+		for i, segment := range source.Inheritance.Segments {
 			batches[i].ref = segment.Leaf.Ref
 			capacity := min(len(candidates), segment.Prefix.Count())
 			batches[i].old = make([]storage.RowVersion, 0, capacity)

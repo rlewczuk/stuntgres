@@ -38,7 +38,7 @@ func TestQueryOuterJoinsZeroWidthOccurrences(t *testing.T) {
 					want = 5
 				}
 			}
-			if stage.Count() != want || stage.Source.FlatCount != want || len(stage.Source.Flat) != 0 {
+			if stage.Count() != want || stage.Source.Flat.Count != want || len(stage.Source.Flat.Values) != 0 {
 				t.Fatal(kind, truth, stage.Count(), stage.Source)
 			}
 			if err := stage.Close(); err != nil {
@@ -122,7 +122,7 @@ func TestQueryOuterJoinsCloseOnceAndPrimaryError(t *testing.T) {
 		primary := errors.New("predicate primary")
 		bridge := func(which int) *exec.Source {
 			inner := &exec.Stage{Source: &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{}}}, Evaluation: exec.Context{}, Finish: func() error { closed[which]++; return closeFailure }}
-			return &exec.Source{Kind: exec.SourceMaterialized, NestedRoot: &plan.ProjectNode{Child: &plan.SingletonNode{}}, NestedStage: inner}
+			return &exec.Source{Kind: exec.SourceMaterialized, Nested: exec.NestedQuery{Root: &plan.ProjectNode{Child: &plan.SingletonNode{}}, Stage: inner}}
 		}
 		inputs := &exec.Source{Sources: []*exec.Source{bridge(0), bridge(1)}}
 		join := &plan.JoinNode{Kind: kind, Left: &plan.SourceNode{Occurrence: 0}, Right: &plan.SourceNode{Occurrence: 1}, Predicate: queryProbe(boolean.Usage(), func(*exec.Context) (sqltype.Value, error) { return sqltype.Value{}, primary })}

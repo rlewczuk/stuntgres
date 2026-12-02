@@ -134,8 +134,8 @@ func TestQueryCTEZeroWidthAndNullRows(t *testing.T) {
 				t.Fatal(present, err)
 			}
 			producer := owner.Producers[node.CTE]
-			if producer.Source.FlatCount != 2 || len(producer.Source.Flat) != 2*width {
-				t.Fatal(producer.Source.FlatCount, producer.Source.Flat)
+			if producer.Source.Flat.Count != 2 || len(producer.Source.Flat.Values) != 2*width {
+				t.Fatal(producer.Source.Flat.Count, producer.Source.Flat.Values)
 			}
 			if err := owner.Close(); err != nil {
 				t.Fatal(err)

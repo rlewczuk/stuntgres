@@ -14,17 +14,17 @@ func detachQuerySource(source *Source) {
 			detachQuerySource(child)
 		}
 	}
-	for _, leaf := range source.Inheritance {
+	for _, leaf := range source.Inheritance.Segments {
 		detachQuerySource(leaf.Prefix)
 	}
 	if source.Input != nil {
 		detachQuerySource(source.Input)
 	}
-	if source.NestedStage != nil {
-		source.NestedStage.Close()
-		source.NestedStage = nil
+	if source.Nested.Stage != nil {
+		source.Nested.Stage.Close()
+		source.Nested.Stage = nil
 	}
-	source.NestedRoot = nil
+	source.Nested.Root = nil
 	if source.Lineage != nil {
 		stage, inputs := source.Lineage.Stage, source.Lineage.Inputs
 		source.Lineage = nil
@@ -32,10 +32,10 @@ func detachQuerySource(source *Source) {
 		if inputs != stage {
 			inputs.Close()
 		}
-		source.NestedInputs = nil
-	} else if source.NestedInputs != nil {
-		source.NestedInputs.Close()
-		source.NestedInputs = nil
+		source.Nested.Inputs = nil
+	} else if source.Nested.Inputs != nil {
+		source.Nested.Inputs.Close()
+		source.Nested.Inputs = nil
 	}
 	source.Host, source.Locks = nil, nil
 	source.RLS = nil // Programs belong to the statement/retained producer, not detached data.

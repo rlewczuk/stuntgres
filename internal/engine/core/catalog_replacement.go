@@ -163,7 +163,7 @@ func (e *Engine) replaceCatalogContents(
 			}
 			selected, err := exec.SelectQuerySource(
 				ctx,
-				&exec.Source{Committed: source[a].Versions, Headers: source[a].Headers, Repaired: source[a].RepairedVersions()},
+				&exec.Source{Heap: exec.HeapRows{Committed: source[a].Versions, Headers: source[a].Headers, Repaired: source[a].RepairedVersions()}},
 				frontier,
 				source[a].Ends,
 				nil,

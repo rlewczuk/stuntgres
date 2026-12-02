@@ -21,7 +21,7 @@ func TestCorrelatedJoinSourceOwnership(t *testing.T) {
 		t.Run(mode.name, func(t *testing.T) {
 			source, state, _ := viewProducerFixture(t, false)
 			defer source.Close()
-			columns := source.NestedRoot.Schema()
+			columns := source.Nested.Root.Schema()
 			reader, err := OpenSourceStage(context.Background(), state, source, columns)
 			if err != nil {
 				t.Fatal(err)
@@ -30,7 +30,7 @@ func TestCorrelatedJoinSourceOwnership(t *testing.T) {
 			if err := reader.Close(); err != nil {
 				t.Fatal(err)
 			}
-			producer := source.NestedStage
+			producer := source.Nested.Stage
 			cleanup := errors.New("required correlated helper close")
 			closes := 0
 			finish := producer.Finish
@@ -44,7 +44,7 @@ func TestCorrelatedJoinSourceOwnership(t *testing.T) {
 				return cleanup
 			}
 			values := make([][]expr.Expr, 2)
-			for i, row := range source.NestedInputs.Anonymous {
+			for i, row := range source.Nested.Inputs.Anonymous {
 				values[i] = []expr.Expr{plan.LiteralExpr{Info: expr.Info{Usage: columns[0].Usage}, Value: row[0]}}
 			}
 			state.SourceMode = mode.value
@@ -82,8 +82,8 @@ func TestCorrelatedJoinSourceOwnership(t *testing.T) {
 					t.Fatal("one-shot close veto", err, closes)
 				}
 			} else {
-				if err != nil || closeErr != nil || count != 4 || closes != 0 || producer.Closed || source.NestedStage != producer || source.FlatCount != 2 {
-					t.Fatal("correlated reader completed capture", err, closeErr, count, closes, source.FlatCount)
+				if err != nil || closeErr != nil || count != 4 || closes != 0 || producer.Closed || source.Nested.Stage != producer || source.Flat.Count != 2 {
+					t.Fatal("correlated reader completed capture", err, closeErr, count, closes, source.Flat.Count)
 				}
 				owner := State{Source: source, SourceMode: SourceReusable}
 				if err := owner.FinishSources(nil); !errors.Is(err, cleanup) || closes != 1 {

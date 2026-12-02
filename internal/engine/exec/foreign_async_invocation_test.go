@@ -122,7 +122,7 @@ func invocationUnitDescendant(t *testing.T, f *invocationUnitFixture, shape stri
 		return &plan.ProjectNode{QuerySchema: f.columns, Frame: 5, Child: derived, Expressions: []expr.Expr{f.column(5)}}
 	case "view":
 		input := &Source{Sources: f.sources}
-		view := &Source{FlatWidth: 1, Kind: SourceMaterialized, NestedRoot: root, NestedInputs: input}
+		view := &Source{Flat: FlatRows{Width: 1}, Kind: SourceMaterialized, Nested: NestedQuery{Root: root, Inputs: input}}
 		f.state.Source = &Source{Sources: []*Source{view}}
 		return &plan.ProjectNode{QuerySchema: f.columns, Frame: 5, Child: &plan.SourceNode{QuerySchema: f.columns}, Expressions: []expr.Expr{f.column(5)}}
 	case "rule_invocation":
@@ -135,7 +135,7 @@ func invocationUnitDescendant(t *testing.T, f *invocationUnitFixture, shape stri
 		return &plan.ProjectNode{QuerySchema: f.columns, Frame: 7, CTEOwner: true, Child: scan, Expressions: []expr.Expr{f.column(7)}}
 	case "recursive_seed":
 		definition := &plan.CTEDefinition{Owner: 6, Recursive: true, UserWidth: 1}
-		output := &Source{FlatWidth: 1, Kind: SourceMaterialized}
+		output := &Source{Flat: FlatRows{Width: 1}, Kind: SourceMaterialized}
 		owner := &CTEInvocation{Frame: 6, Producers: map[*plan.CTEDefinition]*CTEProducer{definition: {Source: output}}}
 		f.state.Ctes = owner
 		empty := &plan.ProjectNode{QuerySchema: f.columns, Frame: 5, Child: &plan.ValuesNode{QuerySchema: f.columns}, Expressions: []expr.Expr{f.column(5)}}
@@ -227,7 +227,7 @@ func TestFDWAsyncInvocationDescendants(t *testing.T) {
 			t.Fatal(err)
 		}
 		view := f.state.Source.Sources[0]
-		if view.NestedStage == nil || view.NestedStage.Closed {
+		if view.Nested.Stage == nil || view.Nested.Stage.Closed {
 			t.Fatal("borrowed reader closed retained view producer")
 		}
 		totalPeak := 0

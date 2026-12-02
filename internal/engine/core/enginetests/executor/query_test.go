@@ -109,10 +109,10 @@ func TestQueryCoreCancellation(t *testing.T) {
 				value, _ = sqltype.Integer(typ, 1)
 			}
 			// Own a new immutable captured prefix for this sort-key fixture.
-			source.Committed = append([]storage.RowVersion(nil), source.Committed...)
-			for i, version := range source.Committed {
-				source.Committed[i].Values = append([]sqltype.Value(nil), version.Values...)
-				source.Committed[i].Values[1] = value
+			source.Heap.Committed = append([]storage.RowVersion(nil), source.Heap.Committed...)
+			for i, version := range source.Heap.Committed {
+				source.Heap.Committed[i].Values = append([]sqltype.Value(nil), version.Values...)
+				source.Heap.Committed[i].Values[1] = value
 			}
 			ctx := &queryCountingContext{Context: context.Background(), remaining: 10}
 			rows, _, err := exec.Finalize(ctx, query.Root, source, nil)

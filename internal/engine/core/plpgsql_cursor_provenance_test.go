@@ -153,7 +153,9 @@ func TestPLpgSQLCursorInstallationNames(t *testing.T) {
 		restore := s.ActivateSQLRoutine(nil, read)
 		core.SetScopeAuthority(s, &exec.Authority{Host: core.HostOf(s)})
 		s.Inquiry.CommentCatalog = read
-		source := &exec.Source{Kind: exec.SourceSingleton, Locks: &exec.LockContext{}, NestedStage: &exec.Stage{Finish: func() error { (*closed)++; return nil }}}
+		source := &exec.Source{Kind: exec.SourceSingleton, Locks: &exec.LockContext{}, Nested: exec.NestedQuery{
+			Stage: &exec.Stage{Finish: func() error { (*closed)++; return nil }},
+		}}
 		cursor, actual, err := core.ScopeInstallCursor(s, declaration, name, root, source, nil, true)
 		return cursor, actual, restore(err)
 	}

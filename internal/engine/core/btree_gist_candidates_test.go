@@ -473,7 +473,7 @@ func assertBtreeGiSTCandidates(t *testing.T, stage *exec.Stage, source *exec.Sou
 	var got []int64
 	for _, ordinal := range selection.Occurrences {
 		position := source.RawIndex(ordinal)
-		row := source.Committed[position]
+		row := source.Heap.Committed[position]
 		if !slices.ContainsFunc(root.Entries, func(entry storage.IndexEntry) bool {
 			return entry.Position == position && entry.Row == row.Row && entry.Version == row.Version
 		}) {

@@ -162,10 +162,10 @@ func TestPGRolesRoleRoot(t *testing.T) {
 	outer := addView(20011, "pg_roles_outer", inner)
 	nested := open(outer)
 	defer nested.Close()
-	if nested.NestedInputs == nil || nested.NestedInputs.NestedInputs == nil {
+	if nested.Nested.Inputs == nil || nested.Nested.Inputs.Nested.Inputs == nil {
 		t.Fatal("nested provider not opened")
 	}
-	flag, _ := pgRolesUnitRows(t, nested.NestedInputs.NestedInputs)[20000][4].Boolean()
+	flag, _ := pgRolesUnitRows(t, nested.Nested.Inputs.Nested.Inputs)[20000][4].Boolean()
 	if flag {
 		t.Fatal("nested provider resampled roles")
 	}

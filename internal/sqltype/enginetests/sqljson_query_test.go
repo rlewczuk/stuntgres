@@ -39,7 +39,12 @@ func TestSQLJSONArrayQueryReachedCancellationCleanup(t *testing.T) {
 	expr.Usage = jsonType.Usage()
 	expr.JSONArray = &plan.SQLJSONArrayQuery{Plan: jsonArrayAggregatePlan, Input: column}
 	newCapture := func() *exec.Source {
-		return &exec.Source{Ref: base.Ref, Authority: captured.Authority, NestedRoot: inner, NestedInputs: captured, FlatWidth: 1, Kind: exec.SourceMaterialized}
+		return &exec.Source{Ref: base.Ref, Authority: captured.Authority, Nested: exec.NestedQuery{
+			Root:   inner,
+			Inputs: captured,
+		}, Flat: exec.FlatRows{
+			Width: 1,
+		}, Kind: exec.SourceMaterialized}
 	}
 	bridge := newCapture()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -55,10 +60,10 @@ func TestSQLJSONArrayQueryReachedCancellationCleanup(t *testing.T) {
 			return value, err
 		}
 		if calls == 2 {
-			if bridge.FlatCount != 2 || bridge.NestedStage == nil || bridge.NestedStage.Closed {
-				t.Fatal("real query rows not reached", bridge.FlatCount, bridge.NestedStage)
+			if bridge.Flat.Count != 2 || bridge.Nested.Stage == nil || bridge.Nested.Stage.Closed {
+				t.Fatal("real query rows not reached", bridge.Flat.Count, bridge.Nested.Stage)
 			}
-			reached = bridge.NestedStage
+			reached = bridge.Nested.Stage
 			finish := reached.Finish
 			reached.Finish = func() error {
 				closes++
@@ -96,7 +101,7 @@ func TestSQLJSONArrayQueryReachedCancellationCleanup(t *testing.T) {
 	if err != nil || outputErr != nil || text != "[1, 1, 2]" || calls != 6 {
 		t.Fatal("same query owner failed recovery", text, err, outputErr, calls)
 	}
-	if stage := parent.Source.NestedStage; stage == nil || !stage.Closed || stage.Source != nil {
+	if stage := parent.Source.Nested.Stage; stage == nil || !stage.Closed || stage.Source != nil {
 		t.Fatal("successful recovery retained producer", stage)
 	}
 	for _, phase := range []string{"input", "close"} {
@@ -109,7 +114,7 @@ func TestSQLJSONArrayQueryReachedCancellationCleanup(t *testing.T) {
 			expr.JSONArray.Input = queryProbe(inputUsage, func(c *exec.Context) (sqltype.Value, error) {
 				inputs++
 				if inputs == 1 {
-					nested = execution.NestedStage
+					nested = execution.Nested.Stage
 					if nested == nil || nested.Closed {
 						t.Fatal("nested producer not opened")
 					}

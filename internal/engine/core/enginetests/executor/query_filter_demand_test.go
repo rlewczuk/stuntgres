@@ -37,7 +37,7 @@ func TestQueryFilterProvenEmptyDemand(t *testing.T) {
 			project := *query.Root.(*plan.ProjectNode)
 			project.QuerySchema = []catalog.Column{{Name: "v", Usage: mood.Usage()}}
 			project.Expressions = []expr.Expr{producer}
-			bridge := &exec.Source{Ref: input.Ref, NestedRoot: &project, NestedInputs: input, Kind: exec.SourceMaterialized, FlatWidth: 1}
+			bridge := &exec.Source{Ref: input.Ref, Nested: exec.NestedQuery{Root: &project, Inputs: input}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 1}}
 			if name == "semanticFalse" || name == "identityFalse" {
 				// A real captured occurrence below a consuming owner, not merely
 				// a semantic context shared with another query branch.

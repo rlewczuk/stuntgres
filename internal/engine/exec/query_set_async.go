@@ -121,7 +121,7 @@ func (f *foreignAppendFrontier) wait(ctx context.Context) error {
 }
 func foreignAppendOutput(s *State, n *plan.SetNode) Stage {
 	return Stage{
-		Source:    &Source{FlatWidth: len(n.Schema()), Kind: SourceMaterialized, Authority: s.Source.Authority, Host: s.Source.Host},
+		Source:    &Source{Flat: FlatRows{Width: len(n.Schema())}, Kind: SourceMaterialized, Authority: s.Source.Authority, Host: s.Source.Host},
 		Columns:   n.Schema(),
 		Selection: []int{},
 	}
@@ -250,9 +250,9 @@ func openForeignAppend(ctx context.Context, s *State, n *plan.SetNode, f *foreig
 					continue
 				}
 				next = (side + 1) % 2
-				out.Source.Flat = appendFlat(out.Source.Flat, row...)
-				out.Selection = append(out.Selection, out.Source.FlatCount)
-				out.Source.FlatCount++
+				out.Source.Flat.Values = appendFlat(out.Source.Flat.Values, row...)
+				out.Selection = append(out.Selection, out.Source.Flat.Count)
+				out.Source.Flat.Count++
 				return true, ctx.Err()
 			}
 			if done[0] && done[1] {

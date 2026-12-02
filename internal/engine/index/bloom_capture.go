@@ -58,8 +58,8 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 		mark.Mode != 0 ||
 		source == nil ||
 		source.View == nil ||
-		source.Inheritance != nil ||
-		len(source.Own) != 0 ||
+		source.Inheritance.Segments != nil ||
+		len(source.Heap.Own) != 0 ||
 		source.RLS != nil ||
 		source.RlsDenied {
 		return nil
@@ -74,7 +74,7 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 		store != in.Relations[address] ||
 		data.FrontierAt(address) != in.Commit ||
 		data.Deleted[address] != nil ||
-		len(source.Committed) != len(store.Versions) ||
+		len(source.Heap.Committed) != len(store.Versions) ||
 		data.Ends[address] != store.Ends {
 		return nil
 	}
@@ -88,7 +88,7 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 			continue
 		}
 		root := carrier.Bloom
-		if root.Storage != store || root.Generation != store.Generation || root.Prefix != len(source.Committed) || root.Ends != data.Ends[address] {
+		if root.Storage != store || root.Generation != store.Generation || root.Prefix != len(source.Heap.Committed) || root.Ends != data.Ends[address] {
 			continue
 		}
 		if in.Factory != nil {
@@ -106,11 +106,11 @@ func CaptureBloomIndexesLocked(in HashCapture, leaf exec.Leaf, source *exec.Sour
 		} else if owner := data.Catalog.CatalogOwner(); owner != nil && owner.Sepgsql != nil {
 			return fmt.Errorf("stuntgres: missing captured index method factory")
 		}
-		source.BloomIndexes = append(source.BloomIndexes, exec.CapturedBloomIndex{
+		source.Heap.BloomIndexes = append(source.Heap.BloomIndexes, exec.CapturedBloomIndex{
 			Address: indexAddress, Name: index.Name(), Definition: index.SQLIndex, Root: carrier,
 		})
 	}
-	slices.SortFunc(source.BloomIndexes, func(a, b exec.CapturedBloomIndex) int {
+	slices.SortFunc(source.Heap.BloomIndexes, func(a, b exec.CapturedBloomIndex) int {
 		return cmp.Compare(a.Address.ObjectID, b.Address.ObjectID)
 	})
 	return nil

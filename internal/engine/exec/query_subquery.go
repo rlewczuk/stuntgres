@@ -50,8 +50,8 @@ func (source *Source) PresenceRow(index int) []bool {
 		return nil
 	}
 	if source.Kind == SourceWindow {
-		if source.WindowIndices != nil {
-			index = source.WindowIndices[index]
+		if source.Window.Indices != nil {
+			index = source.Window.Indices[index]
 		}
 		return source.Input.PresenceRow(index)
 	}

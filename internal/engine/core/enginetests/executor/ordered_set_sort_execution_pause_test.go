@@ -129,7 +129,7 @@ func TestOrderedSetSortExecutionPauseOwnership(t *testing.T) {
 						}
 						defer source.Close()
 						source.Host = core.HostOf(scope)
-						committed := source.Committed
+						committed := source.Heap.Committed
 						if len(committed) != 8 {
 							t.Fatal("fixture lost real retained relation input", len(committed))
 						}
@@ -167,7 +167,7 @@ func TestOrderedSetSortExecutionPauseOwnership(t *testing.T) {
 									return cleanupErr
 								},
 							}
-							bridge := &exec.Source{Ref: source.Ref, Kind: exec.SourceMaterialized, FlatWidth: 1, NestedRoot: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, NestedStage: producer}
+							bridge := &exec.Source{Ref: source.Ref, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: 1}, Nested: exec.NestedQuery{Root: &plan.ProjectNode{QuerySchema: schema, Child: &plan.SingletonNode{}}, Stage: producer}}
 							source.Sources = []*exec.Source{bridge}
 						}
 						root, provider := query.Root, call.Provider
@@ -328,7 +328,7 @@ func TestOrderedSetSortExecutionPauseOwnership(t *testing.T) {
 						if producer != nil && (closed != 1 || !producer.Closed || producer.Source != nil || producer.Expressions != nil || producer.Evaluation.Context != nil || producer.Evaluation.Host != nil || producer.Finish != nil) {
 							t.Fatal("fallible input cleanup retained producer/evaluator graph", closed, producer)
 						}
-						if source.View != nil || source.Host != nil || source.Authority != nil || source.NestedStage != nil || source.NestedRoot != nil || source.Committed != nil || source.Scratch != nil {
+						if source.View != nil || source.Host != nil || source.Authority != nil || source.Nested.Stage != nil || source.Nested.Root != nil || source.Heap.Committed != nil || source.Scratch != nil {
 							t.Fatal("terminal source retained live graph/input authority")
 						}
 						if e.Catalog.State != catalog || e.Visibility.CommitSeq() != frontier {

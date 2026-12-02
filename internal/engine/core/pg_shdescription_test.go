@@ -327,7 +327,7 @@ func TestPGShDescriptionScopeSnapshot(t *testing.T) {
 	outer := addView(20011, "shared_outer", inner)
 	nested := open(scope, outer)
 	defer nested.Close()
-	if nested.NestedInputs == nil || nested.NestedInputs.NestedInputs == nil || !reflect.DeepEqual(pgShDescriptionUnitBag(t, nested.NestedInputs.NestedInputs), map[uint32]string{20000: "old"}) {
+	if nested.Nested.Inputs == nil || nested.Nested.Inputs.Nested.Inputs == nil || !reflect.DeepEqual(pgShDescriptionUnitBag(t, nested.Nested.Inputs.Nested.Inputs), map[uint32]string{20000: "old"}) {
 		t.Fatal("nested opening lost saved roles")
 	}
 	pgShDescriptionUnitInquiry(t, e, core.InquiryCommentRoles(&scope.Inquiry), scope.Inquiry.CommentCatalog, 20000, new("old"))

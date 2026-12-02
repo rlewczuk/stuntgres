@@ -61,7 +61,7 @@ func TestPGSequencesAdmissionFrames(t *testing.T) {
 					node := &plan.DerivedNode{QuerySchema: d.Columns[:1], Query: &plan.Query{Root: project}, ScanFrame: 1}
 					exec.AdmitPGSequencesPredicate(node, leaf, predicate, 0, 1)
 				case "stored_project":
-					source := &exec.Source{NestedRoot: project, NestedInputs: leaf}
+					source := &exec.Source{Nested: exec.NestedQuery{Root: project, Inputs: leaf}}
 					exec.AdmitPGSequencesSource(source, predicate, 1)
 				case "stored_input":
 					source := &exec.Source{Kind: exec.SourceLayout, Input: leaf, Layout: []int{1}}
@@ -96,7 +96,7 @@ func TestPGSequencesAdmissionLocalFrames(t *testing.T) {
 				node := &plan.DerivedNode{QuerySchema: d.Columns[:2], Query: &plan.Query{Root: project}, ScanFrame: 1}
 				exec.AdmitPGSequencesPredicate(node, leaf, plan.NullTestExpr{Child: column}, 3, 1)
 			case "stored_project":
-				source := &exec.Source{NestedRoot: project, NestedInputs: leaf}
+				source := &exec.Source{Nested: exec.NestedQuery{Root: project, Inputs: leaf}}
 				exec.AdmitPGSequencesSource(source, plan.NullTestExpr{Child: column}, 1)
 			case "stored_input":
 				source := &exec.Source{Kind: exec.SourceLayout, Input: leaf, Layout: []int{1, 0}}

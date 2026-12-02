@@ -45,7 +45,7 @@ func TestQueryLimitPipelineCancellation(t *testing.T) {
 			sort.Keys[0].Cache = 0
 			sort.Keys[0].Expression = enginetest.QueryProbe(typ.Usage(), func(*exec.Context) (sqltype.Value, error) {
 				calls++
-				if calls == len(source.Committed) {
+				if calls == len(source.Heap.Committed) {
 					ctx.remaining = 8
 				}
 				return value, nil

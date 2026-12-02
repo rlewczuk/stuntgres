@@ -126,12 +126,12 @@ func TestSystemTimeProducingSourceContinuation(t *testing.T) {
 			if calls != [3]int{2, 1, 1} {
 				t.Fatal("real second-tuple first-field gate missed or evaluated later fields", calls)
 			}
-			if f.input.FlatCount != 1 || len(f.input.Flat) != 3 || f.producer.Evaluation.Context != nil {
-				t.Error("producing-source unwind published a partial tuple or retained context", f.input.FlatCount, len(f.input.Flat))
+			if f.input.Flat.Count != 1 || len(f.input.Flat.Values) != 3 || f.producer.Evaluation.Context != nil {
+				t.Error("producing-source unwind published a partial tuple or retained context", f.input.Flat.Count, len(f.input.Flat.Values))
 			}
 			f.assertRetained(t, &stage, true)
-			published := len(f.input.Flat)
-			abandoned := f.input.Flat[:cap(f.input.Flat)]
+			published := len(f.input.Flat.Values)
+			abandoned := f.input.Flat.Values[:cap(f.input.Flat.Values)]
 			if mode != "pending_close" {
 				live, stop := context.WithCancel(base)
 				defer stop()
@@ -141,7 +141,7 @@ func TestSystemTimeProducingSourceContinuation(t *testing.T) {
 					t.Fatal("same capture could not reopen a live borrowed reader", openErr)
 				}
 				defer reader.Close()
-				if reader.Source != f.input || f.input.NestedStage != &f.producer || f.closes != 0 {
+				if reader.Source != f.input || f.input.Nested.Stage != &f.producer || f.closes != 0 {
 					t.Error("borrowed reopen replaced or closed the original producer")
 				}
 				row := make([]sqltype.Value, 3)
@@ -158,8 +158,8 @@ func TestSystemTimeProducingSourceContinuation(t *testing.T) {
 					if present || !errors.Is(readErr, want) || errors.Is(readErr, cleanup) || !f.producer.Closed || f.closes != 1 {
 						t.Error("pending source failure/cancel lost primary cause or cleanup", present, readErr, f.producer.Closed, f.closes)
 					}
-					if calls != [3]int{2, 2, 1} || f.input.FlatCount != 1 || len(f.input.Flat) != 3 {
-						t.Error("pending source failure replayed effects or published incomplete tuple", calls, f.input.FlatCount, len(f.input.Flat))
+					if calls != [3]int{2, 2, 1} || f.input.Flat.Count != 1 || len(f.input.Flat.Values) != 3 {
+						t.Error("pending source failure replayed effects or published incomplete tuple", calls, f.input.Flat.Count, len(f.input.Flat.Values))
 					}
 				} else {
 					for i, original := range f.rows {
@@ -173,8 +173,8 @@ func TestSystemTimeProducingSourceContinuation(t *testing.T) {
 						}
 					}
 					present, readErr := reader.Next(live, row)
-					if readErr != nil || present || f.input.FlatCount != len(f.rows) || len(f.input.Flat) != 3*len(f.rows) {
-						t.Error("same producing owner changed remaining multiplicity or EOF", present, readErr, f.input.FlatCount, len(f.input.Flat))
+					if readErr != nil || present || f.input.Flat.Count != len(f.rows) || len(f.input.Flat.Values) != 3*len(f.rows) {
+						t.Error("same producing owner changed remaining multiplicity or EOF", present, readErr, f.input.Flat.Count, len(f.input.Flat.Values))
 					}
 					if calls != [3]int{len(f.rows), len(f.rows), len(f.rows)} {
 						t.Error("same producing owner skipped or replayed completed expression effects", calls, len(f.rows))
@@ -228,7 +228,7 @@ func TestSystemTimeElapsedBudget(t *testing.T) {
 			}
 			cache := &inner.OrderValues[0]
 			occurrences := &inner.CacheOccurrences[0]
-			bridge := &exec.Source{View: raw.View, Ref: raw.Ref, NestedRoot: project, NestedInputs: raw, NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(project.Schema())}
+			bridge := &exec.Source{View: raw.View, Ref: raw.Ref, Nested: exec.NestedQuery{Root: project, Inputs: raw, Stage: &inner}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(project.Schema())}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			stage, err := exec.OpenNode(ctx, &exec.State{Source: bridge}, timeArgument(t, leaf, millis))
 			cancel()
@@ -247,7 +247,7 @@ func TestSystemTimeElapsedBudget(t *testing.T) {
 			if inner.Closed || inner.Source != raw || closes != 0 || &inner.OrderValues[0] != cache || &inner.CacheOccurrences[0] != occurrences || inner.CacheWidth != 1 {
 				t.Fatal("budget EOF terminalized retained producer/cache")
 			}
-			if len(bridge.Flat) != bridge.FlatCount*bridge.FlatWidth {
+			if len(bridge.Flat.Values) != bridge.Flat.Count*bridge.Flat.Width {
 				t.Fatal("budget unwind retained an incomplete projected row")
 			}
 			for i := range stage.Count() {
@@ -427,8 +427,13 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 					}
 					return nil
 				}
-				*input = exec.Source{View: captured.View, Ref: captured.Ref, NestedRoot: &innerProject, NestedInputs: &capturedInput,
-					NestedStage: &capturedStage, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema())}
+				*input = exec.Source{View: captured.View, Ref: captured.Ref, Nested: exec.NestedQuery{
+					Root:   &innerProject,
+					Inputs: &capturedInput,
+					Stage:  &capturedStage,
+				}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{
+					Width: len(leaf.Schema()),
+				}}
 			}
 			inner, err := exec.OpenNode(ctx, &exec.State{Source: raw}, &innerProject)
 			if err != nil {
@@ -448,8 +453,13 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 				return nil
 			}
 			bridge := &exec.Source{
-				View: raw.View, Ref: raw.Ref, NestedRoot: &innerProject, NestedInputs: raw,
-				NestedStage: &inner, Kind: exec.SourceMaterialized, FlatWidth: len(leaf.Schema()),
+				View: raw.View, Ref: raw.Ref, Nested: exec.NestedQuery{
+					Root:   &innerProject,
+					Inputs: raw,
+					Stage:  &inner,
+				}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{
+					Width: len(leaf.Schema()),
+				},
 			}
 			defer bridge.Close()
 			sample := leaf
@@ -499,7 +509,7 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 				if stage.Source != bridge || stage.Closed || stage.Terminal != nil || inner.Closed || inner.Source != raw || closes != 0 {
 					t.Error("normal aggregate budget EOF terminalized retained backing", closes)
 				}
-				if len(bridge.Flat) != bridge.FlatCount*bridge.FlatWidth {
+				if len(bridge.Flat.Values) != bridge.Flat.Count*bridge.Flat.Width {
 					t.Error("aggregate unwind retained an incomplete projected row")
 				}
 			}
@@ -508,7 +518,7 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 				t.Error("policy retained an invocation context or lost its captured source owner")
 			}
 			if mode == "borrowed_producer" {
-				if inputCloses != 0 || capturedStage.Closed || capturedStage.Terminal != nil || capturedStage.Source == nil || input.NestedStage != &capturedStage || input.FlatCount != len(inputRows) {
+				if inputCloses != 0 || capturedStage.Closed || capturedStage.Terminal != nil || capturedStage.Source == nil || input.Nested.Stage != &capturedStage || input.Flat.Count != len(inputRows) {
 					t.Fatal("borrowed aggregate unwinding released its captured producer", inputCloses)
 				}
 				for i := range inputRows {
@@ -526,7 +536,7 @@ func TestSystemTimeNestedAggregateDeadline(t *testing.T) {
 			if mode == "borrowed_producer" {
 				program.Close()
 				program.Close()
-				if inputCloses != 1 || !capturedStage.Closed || capturedStage.Source != nil || input.NestedStage != nil {
+				if inputCloses != 1 || !capturedStage.Closed || capturedStage.Source != nil || input.Nested.Stage != nil {
 					t.Fatal("capture owner did not release its producer exactly once", inputCloses)
 				}
 			}
@@ -555,7 +565,7 @@ func timeNestedSampleOwners(t *testing.T) {
 		})
 		program := &exec.RLSProgram{Groups: []exec.RLSRuntimeGroup{{Permissive: []exec.RLSRuntimeClause{{Expression: policy}}}}}
 		raw.RLS = program
-		bridge := &exec.Source{View: raw.View, Ref: raw.Ref, NestedRoot: &innerProject, NestedInputs: raw, Kind: exec.SourceMaterialized, FlatWidth: len(project.Schema())}
+		bridge := &exec.Source{View: raw.View, Ref: raw.Ref, Nested: exec.NestedQuery{Root: &innerProject, Inputs: raw}, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(project.Schema())}}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		stage, err := exec.OpenNode(ctx, &exec.State{Source: bridge}, timeArgument(t, leaf, outerMillis))
 		cancel()
@@ -573,7 +583,7 @@ func timeNestedSampleOwners(t *testing.T) {
 		if err := stage.Close(); err != nil || stage.Source != nil || stage.Finish != nil || stage.Reset != nil {
 			t.Fatal("nested owner cleanup", err)
 		}
-		if bridge.NestedStage != nil && !bridge.NestedStage.Closed {
+		if bridge.Nested.Stage != nil && !bridge.Nested.Stage.Closed {
 			t.Fatal("nested sample retained a live child")
 		}
 		bridge.Close()
@@ -617,11 +627,11 @@ func timePhysicalDeadline(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if stage.Count() != 0 || len(seen) != len(source.Inheritance) {
+		if stage.Count() != 0 || len(seen) != len(source.Inheritance.Segments) {
 			_ = stage.Close()
 			t.Fatal("physical sources shared one expired budget", nested, seen, stage.Count())
 		}
-		for _, segment := range source.Inheritance {
+		for _, segment := range source.Inheritance.Segments {
 			if seen[segment.Leaf.Ref] == 0 || seen[segment.Leaf.Ref] >= segment.Prefix.Count() {
 				_ = stage.Close()
 				t.Fatal("physical rejected tail fully consumed", nested, segment.Leaf.Ref, seen)
@@ -706,7 +716,10 @@ func TestSystemTimeScanCancellation(t *testing.T) {
 		// Err is the existing active visibility-loop cooperative seam, not a
 		// production hook. The parent is genuinely canceled on that checkpoint.
 		active := &timeVisibilityContext{Context: ctx, cancel: cancel}
-		source := &exec.Source{Committed: []storage.RowVersion{{Row: 1, Version: 10, Born: 1}, {Row: 2, Version: 20, Born: 1}}, NeedsBirthFilter: true, Ref: raw.Ref}
+		source := &exec.Source{Heap: exec.HeapRows{
+			Committed:        []storage.RowVersion{{Row: 1, Version: 10, Born: 1}, {Row: 2, Version: 20, Born: 1}},
+			NeedsBirthFilter: true,
+		}, Ref: raw.Ref}
 		heap := accessMethodHeapOperationsUnit(t, engine.New().CatalogRead())
 		selected, err := exec.SelectQuerySource(active, source, 1, nil, nil, heap)
 		if !errors.Is(err, context.Canceled) || selected != nil || active.checks < 2 {

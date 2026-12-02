@@ -47,7 +47,7 @@ func TestPgsurgeryKillStorage(t *testing.T) {
 			t.Fatal("DML publication lost death or mutated capture")
 		}
 	}
-	source := &exec.Source{Committed: []storage.RowVersion{head}, Headers: killed, Repaired: killed.Additional}
+	source := &exec.Source{Heap: exec.HeapRows{Committed: []storage.RowVersion{head}, Headers: killed, Repaired: killed.Additional}}
 	selected, err := exec.SelectQuerySource(context.Background(), source, 2, nil, nil, visibility.HeapOperations{})
 	if err != nil || selected.Count() != 1 || selected.VersionAt(selected.RawIndex(0)).Version != head.Version {
 		t.Fatal("repaired dead sibling survived", selected, err)

@@ -353,7 +353,9 @@ func TestHypotheticalAggregateCancellationPublication(t *testing.T) {
 					return value, err
 				})
 			}
-			owned := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(input)}}, Flat: []sqltype.Value{sqltype.Null(input)}}
+			owned := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(input)}}, Flat: exec.FlatRows{
+				Values: []sqltype.Value{sqltype.Null(input)},
+			}}
 			source := &exec.Source{Sources: []*exec.Source{owned}}
 			rows, count, err := exec.Finalize(execution, root, source, nil)
 			if phase == "success" {
@@ -363,7 +365,7 @@ func TestHypotheticalAggregateCancellationPublication(t *testing.T) {
 				rows.Close()
 				return
 			}
-			if rows != nil || count != 0 || !errors.Is(err, context.Canceled) || source.Sources != nil || owned.Flat != nil {
+			if rows != nil || count != 0 || !errors.Is(err, context.Canceled) || source.Sources != nil || owned.Flat.Values != nil {
 				t.Fatal("unpublished failure/resource release", phase, rows, count, err)
 			}
 			if compare != nil && compare.seen < compare.at {

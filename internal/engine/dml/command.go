@@ -114,7 +114,9 @@ func (c *Command) CaptureSource(ctx context.Context, dataView *visibility.View, 
 	if pin == nil {
 		return nil, errors.New("stuntgres: visibility view is released")
 	}
-	source := &exec.Source{Kind: exec.SourceInheritance, Ref: b.Ref, View: pin, Inheritance: make([]exec.InheritanceQuerySegment, 0, len(c.InheritedTargets)+1)}
+	source := &exec.Source{Kind: exec.SourceInheritance, Ref: b.Ref, View: pin, Inheritance: exec.InheritanceRows{
+		Segments: make([]exec.InheritanceQuerySegment, 0, len(c.InheritedTargets)+1),
+	}}
 	root := exec.Leaf{Ref: b.Ref, Relation: b.Relation, Storage: b.Storage, Only: true}
 	for i := 0; i <= len(c.InheritedTargets); i++ {
 		target := root
@@ -138,12 +140,12 @@ func (c *Command) CaptureSource(ctx context.Context, dataView *visibility.View, 
 		if layout != nil {
 			segment.Scratch = make([]sqltype.Value, len(layout))
 		}
-		source.Inheritance = append(source.Inheritance, segment)
+		source.Inheritance.Segments = append(source.Inheritance.Segments, segment)
 		total := prefix.Count()
-		if len(source.InheritanceEnds) != 0 {
-			total += source.InheritanceEnds[len(source.InheritanceEnds)-1]
+		if len(source.Inheritance.Ends) != 0 {
+			total += source.Inheritance.Ends[len(source.Inheritance.Ends)-1]
 		}
-		source.InheritanceEnds = append(source.InheritanceEnds, total)
+		source.Inheritance.Ends = append(source.Inheritance.Ends, total)
 	}
 	return source, nil
 }

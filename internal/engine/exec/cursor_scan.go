@@ -27,8 +27,8 @@ func CursorSimpleScan(node plan.Node, inputs *Source) *Source {
 		for source.Input != nil {
 			source = source.Input
 		}
-		if source.NestedRoot != nil {
-			return CursorSimpleScan(source.NestedRoot, source.NestedInputs)
+		if source.Nested.Root != nil {
+			return CursorSimpleScan(source.Nested.Root, source.Nested.Inputs)
 		}
 		if source.View == nil || source.Kind == SourceMaterialized || source.Anonymous != nil || source.Kind == SourceSingleton {
 			return nil

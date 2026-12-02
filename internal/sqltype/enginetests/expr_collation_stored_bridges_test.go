@@ -141,7 +141,7 @@ func TestExprCollationNestedPayloadDemand(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer source.Close()
-			bundle := source.NestedInputs
+			bundle := source.Nested.Inputs
 			if bundle == nil {
 				t.Fatal("ordinary outer view did not open nested source")
 			}
@@ -153,9 +153,9 @@ func TestExprCollationNestedPayloadDemand(t *testing.T) {
 				t.Fatal("nested occurrence count", len(occurrences), len(tc.want))
 			}
 			for i, child := range occurrences {
-				project, ok := child.NestedRoot.(*plan.ProjectNode)
+				project, ok := child.Nested.Root.(*plan.ProjectNode)
 				if !ok {
-					t.Fatal("missing demanded nested projection", i, child.NestedRoot)
+					t.Fatal("missing demanded nested projection", i, child.Nested.Root)
 				}
 				if len(project.Expressions) != 3 {
 					t.Fatal("nested output layout changed", project.Schema())

@@ -337,7 +337,7 @@ func FinalizeParallelAggregate(
 	if err != nil {
 		return nil, 0, err
 	}
-	materialized := &Source{Anonymous: rows, Kind: SourceMaterialized, FlatCount: len(rows), Authority: source.Authority, Host: source.Host}
+	materialized := &Source{Anonymous: rows, Kind: SourceMaterialized, Flat: FlatRows{Count: len(rows)}, Authority: source.Authority, Host: source.Host}
 	var aliases map[plan.Node]plan.Node
 	if HasObservation(ctx) {
 		aliases = make(map[plan.Node]plan.Node)
@@ -385,7 +385,7 @@ func runAggregatePartition(ctx context.Context, in runAggregatePartitionInput) (
 		return nil, err
 	}
 	defer worker.Close()
-	worker.ReadLease = in.ReadLease
+	worker.Heap.ReadLease = in.ReadLease
 	defer func() { *facts = worker.databaseStatistics }()
 	var groups []QueryGroup
 	state := &State{

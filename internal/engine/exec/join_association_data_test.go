@@ -45,7 +45,7 @@ func TestJoinAssociationCapturedData(t *testing.T) {
 			node := &plan.SourceNode{Ref: ref, Occurrence: 1, QuerySchema: append(plan.QuerySchema(nil), relation.Columns...)}
 			data := &Source{Kind: kind, Ref: ref, Occurrence: 1, PlannerColumns: 1, Anonymous: [][]sqltype.Value{{value}}}
 			if kind == SourceMaterialized {
-				data.FlatWidth, data.FlatCount = 1, 1
+				data.Flat.Width, data.Flat.Count = 1, 1
 			}
 			return node, data
 		}
@@ -53,7 +53,7 @@ func TestJoinAssociationCapturedData(t *testing.T) {
 			node, data := candidate()
 			if empty {
 				data.Anonymous = [][]sqltype.Value{}
-				data.FlatCount = 0
+				data.Flat.Count = 0
 			}
 			if !associationCapturedData(node, data, read) {
 				t.Fatal("healthy owned data control refused", kind, empty)
@@ -104,9 +104,9 @@ func TestJoinAssociationCapturedData(t *testing.T) {
 					t.Fatal("materialized negative lacks healthy data control")
 				}
 				if count {
-					data.FlatCount++
+					data.Flat.Count++
 				} else {
-					data.FlatWidth++
+					data.Flat.Width++
 				}
 				if associationCapturedData(node, data, read) {
 					t.Fatal("malformed materialized physical shape admitted", count)

@@ -30,7 +30,7 @@ func TestSystemTimeVisibleSelection(t *testing.T) {
 		}
 		sample.Argument = plan.LiteralExpr{Info: expr.Info{Usage: original.Argument.ResultUsage()}, Value: value}
 		node.Sample, node.Ref = &sample, source.Ref
-		visible, ends := slices.Clone(source.Visible), slices.Clone(source.InheritanceEnds)
+		visible, ends := slices.Clone(source.Heap.Visible), slices.Clone(source.Inheritance.Ends)
 		stage, err := exec.OpenNode(context.Background(), &exec.State{Source: source}, &node)
 		if err != nil {
 			t.Fatal(err)
@@ -58,7 +58,7 @@ func TestSystemTimeVisibleSelection(t *testing.T) {
 		if changed, err := stage.Rewind(context.Background()); changed || err != nil || !slices.Equal(selection, stage.Selection) {
 			t.Fatal("unchanged invocation resampled", changed, err)
 		}
-		if !reflect.DeepEqual(visible, source.Visible) || !slices.Equal(ends, source.InheritanceEnds) || leaf.Sample != original {
+		if !reflect.DeepEqual(visible, source.Heap.Visible) || !slices.Equal(ends, source.Inheritance.Ends) || leaf.Sample != original {
 			t.Fatal("sampling mutated accepted source/plan backing")
 		}
 		if err := stage.Close(); err != nil || stage.Source != nil || stage.Selection != nil || stage.CacheOccurrences != nil || stage.OrderValues != nil || stage.Reset != nil || stage.Finish != nil || stage.Produce != nil {
@@ -99,7 +99,7 @@ func TestSystemTimeVisibleSelection(t *testing.T) {
 	}
 	hierarchy := enginetest.Run(t, e, "SELECT * FROM t").Rows.(*exec.FinalRows)
 	defer hierarchy.Close()
-	if len(hierarchy.Source.Inheritance) != 3 {
+	if len(hierarchy.Source.Inheritance.Segments) != 3 {
 		t.Fatal("missing physical source groups")
 	}
 	for _, millis := range []float64{0, 0.001, math.Inf(1)} {

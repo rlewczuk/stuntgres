@@ -75,7 +75,7 @@ func (c *catalogCapture) captureStatDatabaseLocked() (captureFinish, error) {
 			return 0, err
 		}
 		if !demand.ReadInput {
-			c.result = &exec.Source{Ref: c.ref, Kind: exec.SourceMaterialized, FlatWidth: len(c.source.Columns), Anonymous: [][]sqltype.Value{}}
+			c.result = &exec.Source{Ref: c.ref, Kind: exec.SourceMaterialized, Flat: exec.FlatRows{Width: len(c.source.Columns)}, Anonymous: [][]sqltype.Value{}}
 			return captureResult, nil
 		}
 	}

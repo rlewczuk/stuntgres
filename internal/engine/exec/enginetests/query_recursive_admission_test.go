@@ -19,7 +19,7 @@ func TestQueryRecursiveAdmissionFailureOwnership(t *testing.T) {
 	cteUnitNext(t, &stage)
 	producer := owner.Producers[node.CTE]
 	runtime := producer.Recursion
-	before := runtime.Source.FlatCount
+	before := runtime.Source.Flat.Count
 	refusal := errors.New("recursive workload credit refused")
 	ctx := workadmission.Activate(workadmission.With(context.Background(), func(_ context.Context, class workadmission.Class) error {
 		if class != workadmission.WorkRecursiveUnion {
@@ -30,7 +30,7 @@ func TestQueryRecursiveAdmissionFailureOwnership(t *testing.T) {
 	if _, present, err := stage.NextOccurrence(ctx); err != refusal || present {
 		t.Fatal("refused recursion published a row", present, err)
 	}
-	if runtime.Source.FlatCount != before {
+	if runtime.Source.Flat.Count != before {
 		t.Fatal("refused step appended recursive input")
 	}
 	if err := owner.Close(); err != refusal {

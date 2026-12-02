@@ -49,7 +49,7 @@ func TestPartitionPruningSearchBound(t *testing.T) {
 			defer release()
 			project := bound.Root.(*plan.ProjectNode)
 			filter := project.Child.(*plan.FilterNode)
-			if source.BranchPruner == nil {
+			if source.Inheritance.Pruner == nil {
 				t.Fatal("missing captured branch proof authority")
 			}
 			// Reusing the captured source must still give each Select fresh work.
@@ -60,7 +60,7 @@ func TestPartitionPruningSearchBound(t *testing.T) {
 				if scope := core.ScopeOf(source.LiveHost()); scope != nil {
 					evaluation.Input = scope.Input
 				}
-				selected, err := source.BranchPruner.Select(ctx, &evaluation, filter.Predicate, true)
+				selected, err := source.Inheritance.Pruner.Select(ctx, &evaluation, filter.Predicate, true)
 				if err != nil {
 					t.Fatal(err)
 				}

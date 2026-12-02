@@ -201,9 +201,9 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 			old = target.VersionAt(slot) // Already visited candidate metadata.
 		}
 		deletion := visibility.DeleteCandidate{Ref: b.Ref, Storage: b.Storage, Row: old.Row, Version: old.Version, Ordinal: slot, RepairStamp: old.RepairStamp}
-		if slot >= len(target.Committed) && !old.ForcedFrozen {
+		if slot >= len(target.Heap.Committed) && !old.ForcedFrozen {
 			deletion.Own = true
-			deletion.Ordinal -= len(target.Committed)
+			deletion.Ordinal -= len(target.Heap.Committed)
 		}
 		return mergeCandidate{UpdateCandidate: UpdateCandidate{RowVersion: old, Slot: slot, SourceIndex: source}, Class: class, Deletion: deletion}
 	}

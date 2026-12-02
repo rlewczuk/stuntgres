@@ -172,7 +172,7 @@ func TestQueryRecursiveCTEDemandCancellationAndClose(t *testing.T) {
 	}
 	cteUnitNext(t, &stage)
 	producer := owner.Producers[node.CTE]
-	if producer.Recursion.Phase != 0 || producer.Recursion.Source.FlatCount != 1 {
+	if producer.Recursion.Phase != 0 || producer.Recursion.Source.Flat.Count != 1 {
 		t.Fatal("seed demand opened a recursive pass")
 	}
 	cteUnitNext(t, &stage)

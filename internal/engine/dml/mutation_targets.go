@@ -23,9 +23,9 @@ func mutationPositionMatches(positioned MutationRowIdentity, physical exec.Query
 	if positioned.Ref != physical.Leaf.Ref || positioned.Row != physical.Version.Row {
 		return false
 	}
-	headers := source.Headers
+	headers := source.Heap.Headers
 	if physical.Segment != nil {
-		headers = physical.Segment.Prefix.Headers
+		headers = physical.Segment.Prefix.Heap.Headers
 	}
 	version := positioned.Version
 	for version != physical.Version.Version {

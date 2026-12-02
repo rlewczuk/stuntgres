@@ -153,7 +153,7 @@ func TestQuerySearchIdentity(t *testing.T) {
 		}
 		grouping := make([]plan.Grouping, 1)
 		grouping[0].Grouping, _ = sqltype.BindGrouping(typ.Usage())
-		stage := exec.RecursiveUnionStage{Node: &plan.RecursiveUnionNode{SetNode: plan.SetNode{QuerySchema: d.Schema, Grouping: grouping}, Definition: d, Search: s}, Source: &exec.Source{Flat: []sqltype.Value{one, child, one, anchor}}}
+		stage := exec.RecursiveUnionStage{Node: &plan.RecursiveUnionNode{SetNode: plan.SetNode{QuerySchema: d.Schema, Grouping: grouping}, Definition: d, Search: s}, Source: &exec.Source{Flat: exec.FlatRows{Values: []sqltype.Value{one, child, one, anchor}}}}
 		if index, err := stage.FindTuple(ctx, []sqltype.Value{one, anchor}, []int{0, 1}, nil); err != nil || index != 1 {
 			t.Fatal("collision ignored sequence", index, err)
 		}
@@ -166,7 +166,7 @@ func TestQuerySearchIdentity(t *testing.T) {
 		d.Cycle = cycle
 		d.Schema = append(d.Schema, catalog.Column{Usage: cycle.Mark.ResultUsage()}, catalog.Column{Usage: cycle.Path.Usage()})
 		stage.Node = &plan.RecursiveUnionNode{SetNode: plan.SetNode{QuerySchema: d.Schema, Grouping: grouping}, Definition: d, Search: s, Cycle: cycle}
-		stage.Source.Flat = append(append([]sqltype.Value(nil), second...), first...)
+		stage.Source.Flat.Values = append(append([]sqltype.Value(nil), second...), first...)
 		if index, err := stage.FindTuple(ctx, first, []int{0, 1}, nil); err != nil || index != 1 {
 			t.Fatal("collision ignored CYCLE", index, err)
 		}

@@ -34,14 +34,14 @@ func selectQueryBranches(ctx context.Context, state *State, filter *plan.FilterN
 	}
 	if _, ok := filter.Child.(*plan.SourceNode); !ok ||
 		child.Produce != nil ||
-		child.Source.BranchPruner == nil ||
+		child.Source.Inheritance.Pruner == nil ||
 		child.Source.RlsDenied ||
 		child.Source.RLS != nil ||
 		queryHasMandatoryPhysicalFrontier(filter.Child, state.Source) {
 		return queryBranchCursor{}, nil
 	}
 	evaluation := state.Evaluation(ctx)
-	selection, err := child.Source.BranchPruner.Select(ctx, &evaluation, filter.Predicate, !state.Methods.NoPartitionPruning)
+	selection, err := child.Source.Inheritance.Pruner.Select(ctx, &evaluation, filter.Predicate, !state.Methods.NoPartitionPruning)
 	if selection.Applied && child.scan != nil {
 		child.scan.pruned = true
 	}
@@ -80,7 +80,7 @@ func (c *queryBranchCursor) crossEmpty(child *Stage, ordinal int) {
 		index := c.selection.EmptySegments[c.emptyPosition]
 		start := 0
 		if index > 0 {
-			start = child.Source.InheritanceEnds[index-1]
+			start = child.Source.Inheritance.Ends[index-1]
 		}
 		if start > ordinal {
 			break

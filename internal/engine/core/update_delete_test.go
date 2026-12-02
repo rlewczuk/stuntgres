@@ -403,7 +403,7 @@ func TestUpdateCoreDeletePrivateCandidateIdentity(t *testing.T) {
 		scope.Finish(context.Canceled)
 		op.Done()
 	}()
-	if source.Count() != 2 || source.RawIndex(1) != len(source.Committed) || source.VersionAt(source.RawIndex(1)).Born != 0 {
+	if source.Count() != 2 || source.RawIndex(1) != len(source.Heap.Committed) || source.VersionAt(source.RawIndex(1)).Born != 0 {
 		t.Fatal("private head not canonical substituted raw occurrence")
 	}
 	result, err := core.ExecuteUpdate(op.Ctx, scope, b, source, nil, nil, "public")

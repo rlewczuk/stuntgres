@@ -22,7 +22,7 @@ func TestQueryCTEModifierLifetime(t *testing.T) {
 				starts++
 				producer.MutationPending, producer.Done, producer.Closed = false, true, true
 				if !empty {
-					producer.Source.FlatCount = 1
+					producer.Source.Flat.Count = 1
 				}
 				producer.CompleteMutation = func() error { completions++; return nil }
 				return nil

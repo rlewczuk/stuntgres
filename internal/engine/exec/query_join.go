@@ -42,7 +42,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		return Stage{}, err
 	}
 	right := Stage{
-		Source:    &Source{FlatWidth: n.RightWidth, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host},
+		Source:    &Source{Flat: FlatRows{Width: n.RightWidth}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host},
 		Columns:   n.Right.Schema(),
 		Selection: []int{},
 	}
@@ -121,7 +121,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	}
 	rightIdentity := false
 	frame := make([]sqltype.Value, width)
-	source := &Source{FlatWidth: width, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
+	source := &Source{Flat: FlatRows{Width: width}, Kind: SourceMaterialized, Authority: state.Source.Authority, Host: state.Source.Host}
 	presenceMoves, presence := joinPresence(source, left.Source, right.Source, n.PresenceSlot)
 	locking := queryLocking(state)
 	identity := retainsQueryIdentity(state)
@@ -208,16 +208,16 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 			frame[n.LeftWidth+n.RightWidth+k] = value
 		}
 		maxInt := int(^uint(0) >> 1)
-		if source.FlatCount == maxInt || len(source.Flat) > maxInt-width || len(source.presenceFlat) > maxInt-len(presence) {
+		if source.Flat.Count == maxInt || len(source.Flat.Values) > maxInt-width || len(source.presenceFlat) > maxInt-len(presence) {
 			return false, fmt.Errorf("stuntgres: join result is too large")
 		}
 		if n.OutputSlots == nil {
-			source.Flat = appendFlat(source.Flat, frame...)
+			source.Flat.Values = appendFlat(source.Flat.Values, frame...)
 		} else {
-			base := len(source.Flat)
-			source.Flat = growFlat(source.Flat, width)[:base+width]
+			base := len(source.Flat.Values)
+			source.Flat.Values = growFlat(source.Flat.Values, width)[:base+width]
 			for i, slot := range n.OutputSlots {
-				source.Flat[base+i] = frame[slot]
+				source.Flat.Values[base+i] = frame[slot]
 			}
 		}
 		source.presenceFlat = append(source.presenceFlat, presence...)
@@ -234,8 +234,8 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		if identity && n.CorrelatedRight {
 			source.invocationLineage = append(source.invocationLineage, queryInvocationLineage{left.Source, right.Source, li, ri})
 		}
-		out.Selection = append(out.Selection, source.FlatCount)
-		source.FlatCount++
+		out.Selection = append(out.Selection, source.Flat.Count)
+		source.Flat.Count++
 		return true, ctx.Err()
 	}
 	out.Produce = func(ctx context.Context, out *Stage) (bool, error) {

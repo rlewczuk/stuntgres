@@ -76,9 +76,9 @@ func TestQueryBranchPruning(t *testing.T) {
 // This owns cursor/frontier mechanics only. Positive provider events are proved
 // independently by the composed engine-backed PGStatAllTablesScanDemand cases.
 func TestQueryBranchPruningEmptyDemand(t *testing.T) {
-	source := &Source{Kind: SourceAnonymous, Anonymous: make([][]sqltype.Value, 4), InheritanceEnds: []int{0, 2, 2, 4, 4}, Inheritance: make([]InheritanceQuerySegment, 5)}
-	for i := range source.Inheritance {
-		source.Inheritance[i].Prefix = &Source{}
+	source := &Source{Kind: SourceAnonymous, Anonymous: make([][]sqltype.Value, 4), Inheritance: InheritanceRows{Ends: []int{0, 2, 2, 4, 4}, Segments: make([]InheritanceQuerySegment, 5)}}
+	for i := range source.Inheritance.Segments {
+		source.Inheritance.Segments[i].Prefix = &Source{}
 	}
 	scan := NewRelationScan(source)
 	scan.pruned = true

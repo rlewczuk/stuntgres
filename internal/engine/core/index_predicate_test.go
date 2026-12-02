@@ -396,7 +396,7 @@ func TestPartialIndexCandidateMask(t *testing.T) {
 	}
 	calls := 0
 	witness := partialEvaluationWitness{Info: f.predicate.Info, calls: &calls, value: sqltype.Boolean(f.predicate.Usage.Type, true)}
-	source := &exec.Source{View: view, Ref: leaf.Ref, Committed: f.store.Versions, Host: core.HostOf(scope), PartialMask: mask}
+	source := &exec.Source{View: view, Ref: leaf.Ref, Heap: exec.HeapRows{Committed: f.store.Versions, PartialMask: mask}, Host: core.HostOf(scope)}
 	scan := &plan.SourceNode{QuerySchema: f.parent.Columns, Ref: leaf.Ref}
 	filter := &plan.FilterNode{QuerySchema: f.parent.Columns, Child: scan, Predicate: witness}
 	stage, err := exec.OpenNode(context.Background(), &exec.State{Source: source}, filter)
@@ -422,7 +422,7 @@ func TestPartialIndexCandidateMask(t *testing.T) {
 	f.e.Mu.Lock()
 	f.e.Storage.InstallIndexRootLocked(f.index.Address(), index.NewLogicalIndexRoot(f.index.SQLIndex, nil))
 	f.e.Mu.Unlock()
-	if !exec.PartialMaskContains(mask, source.Committed[0]) || exec.PartialMaskContains(mask, storage.RowVersion{Row: 1, Version: 99}) {
+	if !exec.PartialMaskContains(mask, source.Heap.Committed[0]) || exec.PartialMaskContains(mask, storage.RowVersion{Row: 1, Version: 99}) {
 		t.Fatal("retained identity mask changed")
 	}
 }

@@ -108,7 +108,7 @@ func TestPgsurgeryFreezeProducerStageRecheck(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			original := source.Committed[0]
+			original := source.Heap.Committed[0]
 			done = make(chan error, 1)
 			go func() { var err error; result, err = scope.Execute(statement, 0, nil); done <- err; close(done) }()
 			advisory := lock.Resource{Database: e.Catalog.Domain, Kind: lock.AdvisoryBigintResource, Low: 93217}
@@ -150,8 +150,8 @@ func TestPgsurgeryFreezeProducerStageRecheck(t *testing.T) {
 			assertOriginalEvents()
 			e.Mu.Lock()
 			unaccepted := len(scope.Stage.Rows[ref.Address]) == 0
-			originalText, textErr := source.Committed[0].Values[1].Text()
-			retained := source.Committed[0].Version == original.Version && textErr == nil && originalText == "A"
+			originalText, textErr := source.Heap.Committed[0].Values[1].Text()
+			retained := source.Heap.Committed[0].Version == original.Version && textErr == nil && originalText == "A"
 			e.Mu.Unlock()
 			if !unaccepted || !retained {
 				t.Fatal("old proposal was accepted or source storage was overwritten during Stage wait")

@@ -150,7 +150,7 @@ func TestGroupDependencyAggregateExecution(t *testing.T) {
 		if !errors.Is(err, context.Canceled) || result != nil || count != 0 || owner == nil {
 			t.Fatal("canceled representative published a partial result", count, err)
 		}
-		if source.View != nil || source.Sources != nil || source.Inheritance != nil || owner.Source.View != nil {
+		if source.View != nil || source.Sources != nil || source.Inheritance.Segments != nil || owner.Source.View != nil {
 			t.Fatal("canceled aggregate retained child/group input resources")
 		}
 	})

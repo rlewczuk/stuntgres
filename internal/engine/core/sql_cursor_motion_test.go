@@ -79,25 +79,25 @@ func TestSQLCursorStoredViewFrontier(t *testing.T) {
 	c := core.PayloadOf(s).Cursors.Entries["c"]
 	move := enginetest.SessionSQL(t, s, "MOVE NEXT FROM c")
 	source, stage := c.Source, core.CursorQueryStage(c)
-	child := source.NestedStage
-	if move.Count != 1 || move.Rows != nil || child == nil || child.Position != 1 || source.FlatCount != 1 || len(source.Flat) != 1 {
+	child := source.Nested.Stage
+	if move.Count != 1 || move.Rows != nil || child == nil || child.Position != 1 || source.Flat.Count != 1 || len(source.Flat.Values) != 1 {
 		t.Fatal("partial view demand did not retain exactly one occurrence", move, source, child)
 	}
-	captured := source.Flat[0]
+	captured := source.Flat.Values[0]
 	enginetest.SessionSQL(t, s, "MOVE ABSOLUTE 0 FROM c")
-	if core.CursorQueryStage(c) != stage || source.NestedStage != child || child.Position != 1 || source.FlatCount != 1 || len(source.Flat) != 1 || source.Flat[0] != captured {
+	if core.CursorQueryStage(c) != stage || source.Nested.Stage != child || child.Position != 1 || source.Flat.Count != 1 || len(source.Flat.Values) != 1 || source.Flat.Values[0] != captured {
 		t.Fatal("position-only rewind invalidates capture or loses child frontier", source, child)
 	}
 	cursorUnitBatch(t, s, "FETCH ALL FROM c", [][]driver.Value{{int64(1)}, {int64(2)}, {int64(3)}})
-	if source.FlatCount != 3 || len(source.Flat) != 3 || child.Position != 3 {
+	if source.Flat.Count != 3 || len(source.Flat.Values) != 3 || child.Position != 3 {
 		t.Fatal("view drain appends an already-captured prefix", source, child)
 	}
 	enginetest.SessionSQL(t, s, "MOVE ABSOLUTE 0 FROM c")
-	if child.Position != 3 || source.FlatCount != 3 {
+	if child.Position != 3 || source.Flat.Count != 3 {
 		t.Fatal("completed view rewind loses retained frontier", source, child)
 	}
 	cursorUnitBatch(t, s, "FETCH ALL FROM c", [][]driver.Value{{int64(1)}, {int64(2)}, {int64(3)}})
-	if source.FlatCount != 3 || child.Position != 3 {
+	if source.Flat.Count != 3 || child.Position != 3 {
 		t.Fatal("completed view replay demands duplicate occurrences", source, child)
 	}
 	enginetest.SessionSQL(t, s, "CLOSE c")

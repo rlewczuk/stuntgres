@@ -236,10 +236,10 @@ func TestPGUserStatementAndNestedSnapshot(t *testing.T) {
 	outer := addView(20011, "pg_user_outer", inner)
 	nested := open(outer)
 	defer nested.Close()
-	if nested.NestedInputs == nil || nested.NestedInputs.NestedInputs == nil {
+	if nested.Nested.Inputs == nil || nested.Nested.Inputs.Nested.Inputs == nil {
 		t.Fatal("nested provider not opened")
 	}
-	flag, _ := pgUserUnitRows(t, nested.NestedInputs.NestedInputs)[20000][2].Boolean()
+	flag, _ := pgUserUnitRows(t, nested.Nested.Inputs.Nested.Inputs)[20000][2].Boolean()
 	if flag {
 		t.Fatal("nested provider resampled roles")
 	}

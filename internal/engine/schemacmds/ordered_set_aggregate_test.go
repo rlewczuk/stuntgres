@@ -306,7 +306,7 @@ func TestOrderedSetAggregateGroupFrameAndPublication(t *testing.T) {
 				boolean, _ := engine.New().CatalogRead().LookupType(sqltype.Bool)
 				root.Child = &plan.FilterNode{QuerySchema: aggregate.QuerySchema, Child: aggregate, Predicate: plan.LiteralExpr{Info: expr.Info{Usage: boolean.Usage()}, Value: sqltype.Boolean(boolean, false)}}
 			}
-			owned := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(p.InputType())}}, Flat: []sqltype.Value{sqltype.Null(p.InputType())}}
+			owned := &exec.Source{Kind: exec.SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(p.InputType())}}, Flat: exec.FlatRows{Values: []sqltype.Value{sqltype.Null(p.InputType())}}}
 			source := &exec.Source{Sources: []*exec.Source{owned}}
 			rows, count, err := exec.Finalize(execution, root, source, nil)
 			if phase == "having" {
@@ -317,7 +317,7 @@ func TestOrderedSetAggregateGroupFrameAndPublication(t *testing.T) {
 				return
 			}
 			if phase != "success" {
-				if rows != nil || count != 0 || !errors.Is(err, context.Canceled) || source.Sources != nil || owned.Flat != nil {
+				if rows != nil || count != 0 || !errors.Is(err, context.Canceled) || source.Sources != nil || owned.Flat.Values != nil {
 					t.Fatal("publication/source ownership", phase, rows, count, err)
 				}
 				if probe != nil && !probe.entered {

@@ -314,18 +314,18 @@ func (e *Engine) captureReadSourcesLocked(scope *StatementScope, source *exec.So
 	if scope.authority == nil {
 		scope.authority = &exec.Authority{Host: HostOf(scope), RoutineCatalog: scope.RoutineAuth.Catalog}
 	}
-	if source.Inheritance != nil {
-		for _, segment := range source.Inheritance {
+	if source.Inheritance.Segments != nil {
+		for _, segment := range source.Inheritance.Segments {
 			e.captureReadSourcesLocked(scope, segment.Prefix)
 		}
 		return
 	}
-	source.ReadLease = e.captureReadLeaseLocked(scope, source, source.Ref.Address)
-	for i := range source.HashIndexes {
-		source.HashIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.HashIndexes[i].Address)
+	source.Heap.ReadLease = e.captureReadLeaseLocked(scope, source, source.Ref.Address)
+	for i := range source.Heap.HashIndexes {
+		source.Heap.HashIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.Heap.HashIndexes[i].Address)
 	}
-	for i := range source.BloomIndexes {
-		source.BloomIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.BloomIndexes[i].Address)
+	for i := range source.Heap.BloomIndexes {
+		source.Heap.BloomIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.Heap.BloomIndexes[i].Address)
 	}
 	for i := range source.BtreeGiSTIndexes {
 		source.BtreeGiSTIndexes[i].ReadLease = e.captureReadLeaseLocked(scope, source, source.BtreeGiSTIndexes[i].Address)

@@ -101,7 +101,7 @@ func TestStatsXactBlocksReadAccounting(t *testing.T) {
 		blocksUnitScope(t, e, capture.scope, ref, 2)
 		bufferUnitFact(t, e, observer, node, 2, 1)
 		blocksUnitPublished(t, e, ref, 0)
-		lease := capture.source.ReadLease
+		lease := capture.source.Heap.ReadLease
 		stage.Close()
 		capture.close(t)
 		bufferUnitFact(t, e, observer, node, 2, 0)
@@ -131,7 +131,7 @@ func TestStatsXactBlocksReadAccounting(t *testing.T) {
 			ref := capture.source.Ref
 			read := capture.source.View.Data().Catalog
 			node := read.MustRelation(ref.Address).EffectiveStorageLocator(read)
-			if capture.source.ReadLease == nil {
+			if capture.source.Heap.ReadLease == nil {
 				t.Fatal("private source lost accounting")
 			}
 			_, stage := blocksUnitOpen(t, capture)
@@ -153,7 +153,7 @@ func TestStatsXactBlocksReadAccounting(t *testing.T) {
 		s := enginetest.StartSession(t, e, nil)
 		statsFunctionExec(t, s, "BEGIN")
 		capture := bufferUnitCapture(t, e, s, "SELECT k FROM block_parent WHERE k=1")
-		if capture.source.BranchPruner == nil || len(capture.source.Inheritance) != 2 {
+		if capture.source.Inheritance.Pruner == nil || len(capture.source.Inheritance.Segments) != 2 {
 			t.Fatal("missing real partition capture")
 		}
 		_, stage := blocksUnitOpen(t, capture)
@@ -251,7 +251,7 @@ func TestStatsXactBlocksReadAccounting(t *testing.T) {
 		s := enginetest.StartSession(t, e, nil)
 		statsFunctionExec(t, s, "SET ROLE block_rls_reader", "BEGIN")
 		capture := bufferUnitCapture(t, e, s, "SELECT k FROM block_rls")
-		if !capture.source.RlsDenied || capture.source.ReadLease != nil {
+		if !capture.source.RlsDenied || capture.source.Heap.ReadLease != nil {
 			t.Fatal("denied source acquired read eligibility")
 		}
 		_, stage := blocksUnitOpen(t, capture)

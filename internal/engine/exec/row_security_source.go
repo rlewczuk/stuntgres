@@ -76,10 +76,10 @@ func detachRowSecuritySourceAuthority(source *Source, authority *Authority, deta
 	if source.Input != source {
 		detachRowSecuritySourceAuthority(source.Input, authority, detach)
 	}
-	if source.NestedInputs != source {
-		detachRowSecuritySourceAuthority(source.NestedInputs, authority, detach)
+	if source.Nested.Inputs != source {
+		detachRowSecuritySourceAuthority(source.Nested.Inputs, authority, detach)
 	}
-	if stage := source.NestedStage; stage != nil {
+	if stage := source.Nested.Stage; stage != nil {
 		detachRowSecurityContext(&stage.Evaluation, detach)
 		detachRowSecurityState(stage.Evaluation.Query, detach)
 		if stage.Source != source {
@@ -95,7 +95,7 @@ func detachRowSecuritySourceAuthority(source *Source, authority *Authority, deta
 			detachRowSecuritySourceAuthority(lineage.Inputs, authority, detach)
 		}
 	}
-	for _, segment := range source.Inheritance {
+	for _, segment := range source.Inheritance.Segments {
 		if segment.Prefix != source {
 			detachRowSecuritySourceAuthority(segment.Prefix, authority, detach)
 		}

@@ -106,7 +106,7 @@ func (p *cursorTestProducer) Exhausted() error {
 // A forward-only live cursor opens its producer once, reports exhaustion once
 // after closing the stage, and rejects backward motion.
 func TestCursorForwardProducerMotion(t *testing.T) {
-	producer := &cursorTestProducer{source: &Source{Kind: SourceMaterialized, Flat: cursorTestRows(t, 2), FlatWidth: 1, FlatCount: 2}}
+	producer := &cursorTestProducer{source: &Source{Kind: SourceMaterialized, Flat: FlatRows{Values: cursorTestRows(t, 2), Width: 1, Count: 2}}}
 	in := CursorInput{Producer: producer, Width: 1}
 	var p CursorPosition
 	rows := NewFinalRows(nil, 0)
@@ -159,7 +159,7 @@ func TestCursorRetainedProducerReset(t *testing.T) {
 		t.Fatal("cached boundary invalidates child", out, resets)
 	}
 	t.Run("cached_parent_frontier", func(t *testing.T) {
-		source := &Source{Kind: SourceMaterialized, FlatCount: 3}
+		source := &Source{Kind: SourceMaterialized, Flat: FlatRows{Count: 3}}
 		child := Stage{Source: source, Position: 1}
 		out := ProducingStage(&child, nil)
 		out.Selection = append(out.Selection, 0)

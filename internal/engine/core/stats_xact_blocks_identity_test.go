@@ -95,7 +95,7 @@ func TestStatsXactBlocksIdentity(t *testing.T) {
 		e.Statistics.Reset(time.Now())
 		blocksUnitScope(t, e, capture.scope, ref, 0)
 		// This is the same still-admitted real source, not a fabricated Add.
-		capture.source.ReadLease.Open()
+		capture.source.Heap.ReadLease.Open()
 		blocksUnitScope(t, e, capture.scope, ref, 0)
 		stage.Close()
 		capture.close(t)
@@ -112,7 +112,7 @@ func TestStatsXactBlocksIdentity(t *testing.T) {
 		enginetest.Run(t, e, "INSERT INTO block_storage VALUES(1)")
 		s := enginetest.StartSession(t, e, nil)
 		old := bufferUnitCapture(t, e, s, "SELECT k FROM block_storage")
-		lease, authority := old.source.ReadLease, core.ScopeAuthority(old.scope)
+		lease, authority := old.source.Heap.ReadLease, core.ScopeAuthority(old.scope)
 		ref := old.source.Ref
 		old.close(t)
 		statsFunctionExec(t, s, "TRUNCATE block_storage", "INSERT INTO block_storage VALUES(9)", "BEGIN")

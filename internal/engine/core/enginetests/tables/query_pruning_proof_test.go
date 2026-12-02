@@ -32,17 +32,17 @@ func pruningSelection(t *testing.T, e *core.Engine, query string, parameters []s
 	if scope := core.ScopeOf(source.LiveHost()); scope != nil {
 		evaluation.Input = scope.Input
 	}
-	if source.BranchPruner == nil {
+	if source.Inheritance.Pruner == nil {
 		t.Fatal("missing captured branch proof authority")
 	}
-	selected, err := source.BranchPruner.Select(context.Background(), &evaluation, filter.Predicate, true)
+	selected, err := source.Inheritance.Pruner.Select(context.Background(), &evaluation, filter.Predicate, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
 	start := 0
-	for i, segment := range source.Inheritance {
-		end := source.InheritanceEnds[i]
+	for i, segment := range source.Inheritance.Segments {
+		end := source.Inheritance.Ends[i]
 		kept := !selected.Applied
 		for _, interval := range selected.Intervals {
 			kept = kept || max(start, interval.Start) < min(end, interval.End)
