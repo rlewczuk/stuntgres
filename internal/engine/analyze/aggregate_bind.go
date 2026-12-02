@@ -450,6 +450,21 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 		return out
 	}
 	stage := func(info *expr.Info) { info.Property.StageDependent = true }
+	// regroup rewrites the lexical children of a core node over the group keys; the
+	// node is always rebuilt and depends on the grouped query stage.
+	regroup := func(node expr.Expr) (expr.Expr, error) {
+		next, _, failure := plan.MapLexicalChildren(node, func(info expr.Info) expr.Info {
+			info.Property.StageDependent = true
+			return info
+		}, func(child expr.Expr) (expr.Expr, bool, error) {
+			if child == nil {
+				return nil, false, nil
+			}
+			rewritten, failure := b.RewriteGroup(child, keys)
+			return rewritten, true, failure
+		})
+		return next, failure
+	}
 	switch e := bound.(type) {
 	case plan.SubqueryExpr:
 		old := b.Grouping.groupSubquery
@@ -555,16 +570,11 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 				return b.RewriteGroup(column, keys)
 			}
 		}
-		e.Base = rewrite(e.Base)
-		stage(&e.Info)
-		bound = e
-	case plan.ArrayExpr:
-		e.Elements = append([]expr.Expr(nil), e.Elements...)
-		for i, element := range e.Elements {
-			e.Elements[i] = rewrite(element)
-		}
-		stage(&e.Info)
-		bound = e
+		return regroup(e)
+	case plan.ArrayExpr, plan.CollationExpr, plan.CoercionExpr, plan.BitwiseExpr, plan.SelectedOperatorExpr,
+		plan.ArithmeticExpr, plan.LikeExpr, plan.ScalarArrayComparisonExpr, plan.ComparisonExpr, plan.LogicalExpr,
+		plan.NullTestExpr, plan.TruthTestExpr, plan.DistinctExpr, plan.ConditionalExpr, plan.ExtensionPathsExpr:
+		return regroup(bound)
 	case plan.SubscriptExpr:
 		var failure error
 		e, _, failure = plan.MapSubscript(e, func(child expr.Expr) (expr.Expr, bool, error) {
@@ -579,19 +589,6 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 		}
 		stage(&e.Info)
 		bound = e
-	case plan.CollationExpr:
-		e.Child = rewrite(e.Child)
-		stage(&e.Info)
-		bound = e
-	case plan.CoercionExpr:
-		e.Child = rewrite(e.Child)
-		stage(&e.Info)
-		bound = e
-	case plan.BitwiseExpr:
-		e.Left = rewrite(e.Left)
-		e.Right = rewrite(e.Right)
-		stage(&e.Info)
-		bound = e
 	case functions.Timezone:
 		e.Value = rewrite(e.Value)
 		if !e.Local {
@@ -601,58 +598,11 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 		stage(&info)
 		e.Info = info
 		bound = e
-	case plan.SelectedOperatorExpr:
-		e.Provider = rewrite(e.Provider)
-		stage(&e.Info)
-		bound = e
-	case plan.ArithmeticExpr:
-		e.Left = rewrite(e.Left)
-		e.Right = rewrite(e.Right)
-		stage(&e.Info)
-		bound = e
-	case plan.LikeExpr:
-		e.Left, e.Right = rewrite(e.Left), rewrite(e.Right)
-		stage(&e.Info)
-		bound = e
 	case plan.RowComparisonExpr:
 		e.Comparisons = append([]plan.ComparisonExpr(nil), e.Comparisons...)
 		for i, pair := range e.Comparisons {
 			e.Comparisons[i] = rewrite(pair).(plan.ComparisonExpr)
 		}
-		stage(&e.Info)
-		bound = e
-	case plan.ScalarArrayComparisonExpr:
-		e.Left = rewrite(e.Left)
-		if e.Array != nil {
-			e.Array = rewrite(e.Array)
-		}
-		e.Items = append([]expr.Expr(nil), e.Items...)
-		for i := range e.Items {
-			e.Items[i] = rewrite(e.Items[i])
-		}
-		stage(&e.Info)
-		bound = e
-	case plan.ComparisonExpr:
-		e.Left = rewrite(e.Left)
-		e.Right = rewrite(e.Right)
-		stage(&e.Info)
-		bound = e
-	case plan.LogicalExpr:
-		e.Left = rewrite(e.Left)
-		e.Right = rewrite(e.Right)
-		stage(&e.Info)
-		bound = e
-	case plan.NullTestExpr:
-		e.Child = rewrite(e.Child)
-		stage(&e.Info)
-		bound = e
-	case plan.TruthTestExpr:
-		e.Child = rewrite(e.Child)
-		stage(&e.Info)
-		bound = e
-	case plan.DistinctExpr:
-		e.Left = rewrite(e.Left)
-		e.Right = rewrite(e.Right)
 		stage(&e.Info)
 		bound = e
 	case plan.CaseExpr:
@@ -664,17 +614,6 @@ func (b *Binder) RewriteGroup(bound expr.Expr, keys []expr.Expr) (expr.Expr, err
 			e.Arms[i].Result = rewrite(e.Arms[i].Result)
 		}
 		e.Otherwise = rewrite(e.Otherwise)
-		stage(&e.Info)
-		bound = e
-	case plan.ConditionalExpr:
-		e.Args = append([]expr.Expr(nil), e.Args...)
-		for i := range e.Args {
-			e.Args[i] = rewrite(e.Args[i])
-		}
-		stage(&e.Info)
-		bound = e
-	case plan.ExtensionPathsExpr:
-		e.Arg = rewrite(e.Arg)
 		stage(&e.Info)
 		bound = e
 	case plan.InstalledSoundexExpr:
