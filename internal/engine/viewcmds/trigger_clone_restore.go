@@ -36,7 +36,7 @@ func CaptureRestoredTriggerClone(e *core.Engine, op *session.Operation, record s
 		return RestoredTriggerClone{}, err
 	}
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
+	if err != nil || !bootstrap.Superuser || !e.IsRestoreStage() {
 		return RestoredTriggerClone{}, fmt.Errorf("stuntgres: invalid trigger clone import authority")
 	}
 	child, ok := cloneReplayRelation(auth.Catalog, record.ChildSchema, record.ChildTable)
@@ -112,7 +112,7 @@ func stageTriggerCloneLinksLocked(
 		return nil, 0, err
 	}
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
+	if err != nil || !bootstrap.Superuser || !e.IsRestoreStage() {
 		return nil, 0, fmt.Errorf("stuntgres: invalid trigger clone import authority")
 	}
 	auth.State.CurrentUser = bootstrap.Ref

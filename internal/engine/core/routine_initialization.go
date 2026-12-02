@@ -35,7 +35,7 @@ func (s *StatementScope) routineInitializationOriginLocked(auth AuthorizationVie
 	op := s.Op
 	if origin == nil || origin.engine != e || origin.session != op.Session || origin.domain != e.Catalog.Domain ||
 		origin.epoch != e.Catalog.State.Epoch() || origin.policy == nil || origin.policy != e.Sepgsql ||
-		e.Import.Targets == nil || !OperationReplayOrZero(op).Run.StagingEffects ||
+		!e.IsRestoreStage() || !OperationReplayOrZero(op).Run.StagingEffects ||
 		auth.Sepgsql != (access.SepgsqlAuthority{}) || auth.Statement != s || auth.Session != op.Session ||
 		auth.CatalogOwner != &e.Catalog.Owner || auth.Catalog.CatalogOwner() != &e.Catalog.Owner ||
 		auth.Catalog.Domain() != e.Catalog.Domain || auth.Catalog.Epoch() != origin.epoch ||

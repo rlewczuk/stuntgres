@@ -223,7 +223,7 @@ func (e *Engine) StatementAuthorizationLocked(op *session.Operation, stmt parser
 // rejection names.
 func (e *Engine) trustRestoreBootstrap(auth *AuthorizationView, name string) error {
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
+	if err != nil || !bootstrap.Superuser || !e.IsRestoreStage() {
 		return fmt.Errorf("stuntgres: invalid trusted restore %s authority", name)
 	}
 	auth.namespaceUser = auth.State.CurrentUser
@@ -278,7 +278,7 @@ func (e *Engine) AuthorityView(v access.View) AuthorizationView {
 func (e *Engine) operationAuthority(op *session.Operation, v access.View) AuthorizationView {
 	s := op.Session
 	auth := e.AuthorityView(v)
-	if e.Sepgsql != nil && s.Sepgsql != nil && e.Import.Targets == nil {
+	if e.Sepgsql != nil && s.Sepgsql != nil && !e.IsRestoreStage() {
 		subject, generation, frame, depth := s.Sepgsql.PhaseSnapshot()
 		auth.Sepgsql = access.SepgsqlAuthority{
 			Policy:      e.Sepgsql,
@@ -369,10 +369,10 @@ func (e *Engine) AuthorizationLocked(op *session.Operation) (AuthorizationView, 
 	// An ambient INSERT marker is not definition authority outside the isolated
 	// import. Its row-literal lookup permission also stops at a routine invocation:
 	// lazy body analysis and dynamic source SQL retain the ordinary caller's ACLs.
-	insertLookup := replay.Ambient.InsertAuthority && e.Import.Targets != nil &&
+	insertLookup := replay.Ambient.InsertAuthority && e.IsRestoreStage() &&
 		(authorization.Statement == nil || authorization.Statement.invocation.depth == 0)
 	if replay.Ambient.TableDestination || insertLookup {
-		if !bootstrap.Superuser || e.Import.Targets == nil {
+		if !bootstrap.Superuser || !e.IsRestoreStage() {
 			return AuthorizationView{}, fmt.Errorf("stuntgres: invalid trusted restore definition lookup authority")
 		}
 		authorization.restoreDefinitionLookup = true

@@ -350,7 +350,7 @@ func (h *statementHost) EnterNativeAggregateSupport(aggregate, support *catalog.
 }
 func (s *StatementScope) enterSepgsqlBody(d *catalog.Procedure, execute bool, aggregate *catalog.Procedure) (sqltype.RoutineBodyToken, error) {
 	e, op := s.Engine(), s.Op
-	if e.Sepgsql == nil || op.Session.Sepgsql == nil || e.Import.Targets != nil {
+	if e.Sepgsql == nil || op.Session.Sepgsql == nil || e.IsRestoreStage() {
 		return sqltype.RoutineBodyToken{}, nil
 	}
 	mark := s.MarkSepgsqlObservations()

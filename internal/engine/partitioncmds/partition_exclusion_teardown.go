@@ -142,7 +142,7 @@ func CapturePartitionReplayAfter(e *core.Engine, op *session.Operation, stmt par
 	if err != nil {
 		return err
 	}
-	if e.Import.Targets == nil {
+	if !e.IsRestoreStage() {
 		return replayTeardownError()
 	}
 	view := auth.Catalog

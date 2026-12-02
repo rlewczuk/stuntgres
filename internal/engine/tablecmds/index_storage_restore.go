@@ -55,7 +55,7 @@ func planIndexStorageRestoreLocked(
 	attribute int32,
 	properties table.RestoredIndexStorage,
 ) (*catalog.Relation, ids.CatalogEpoch, error) {
-	if e.Import.Targets == nil ||
+	if !e.IsRestoreStage() ||
 		auth.CatalogOwner != &e.Catalog.Owner ||
 		auth.Session != op.Session ||
 		auth.RoleRecord != e.RoleStore.Published ||

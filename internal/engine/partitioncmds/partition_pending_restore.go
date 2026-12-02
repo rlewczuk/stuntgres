@@ -40,7 +40,7 @@ func ImportPendingDetaches(e *core.Engine, ctx context.Context, op *session.Oper
 		return err
 	}
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || e.Import.Targets == nil {
+	if err != nil || !bootstrap.Superuser || !e.IsRestoreStage() {
 		e.Mu.Unlock()
 		return fmt.Errorf("stuntgres: invalid pending detach import authority")
 	}

@@ -25,7 +25,7 @@ func (h *statementHost) EnterDictionaryCallback(binding catalog.DictionaryCallba
 	if err := s.Active(); err != nil {
 		return sqltype.RoutineBodyToken{}, err
 	}
-	if e.Sepgsql == nil || e.Import.Targets != nil {
+	if e.Sepgsql == nil || e.IsRestoreStage() {
 		return sqltype.RoutineBodyToken{}, nil
 	}
 	mark := s.MarkSepgsqlObservations()

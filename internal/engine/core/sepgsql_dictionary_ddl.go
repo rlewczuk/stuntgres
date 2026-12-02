@@ -24,7 +24,7 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 		return sqltype.RoutineBodyToken{}, access.SepgsqlObservationMark{}, invalid()
 	}
 	e := h.E
-	if e.Sepgsql == nil || e.Import.Targets != nil {
+	if e.Sepgsql == nil || e.IsRestoreStage() {
 		return sqltype.RoutineBodyToken{}, access.SepgsqlObservationMark{}, nil
 	}
 	s := ActiveScopeOfLease(h.Op.Lease)
@@ -91,7 +91,7 @@ func (h DDLHost) EnterPreparedDictionaryInit(p *extension.DictionaryPreparation)
 }
 
 func (h DDLHost) AbortDictionaryInitialization(mark access.SepgsqlObservationMark) {
-	if h.E == nil || h.E.Sepgsql == nil || h.E.Import.Targets != nil {
+	if h.E == nil || h.E.Sepgsql == nil || h.E.IsRestoreStage() {
 		return
 	}
 	scope := ActiveScopeOfLease(h.Op.Lease)
@@ -112,7 +112,7 @@ func (h DDLHost) BorrowDictionaryNormalizer(ctx context.Context, p *extension.Di
 	}
 	// Without an active simulator there are no dictionary callback policy effects;
 	// preserve the existing pure compiler and its captured resource precedence.
-	if h.E.Sepgsql == nil || h.E.Import.Targets != nil {
+	if h.E.Sepgsql == nil || h.E.IsRestoreStage() {
 		return p.Thesaurus.Normalizer.Runtime
 	}
 	scope := ActiveScopeOfLease(h.Op.Lease)

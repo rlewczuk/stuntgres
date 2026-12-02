@@ -131,7 +131,7 @@ func (h TableHost) TrustedRestoreDestination(a ddl.Authority, what string) (bool
 	}
 	auth := core.DDLAuthorityOf(a)
 	bootstrap, err := auth.Roles.Descriptor(auth.State.Authenticated)
-	if err != nil || !bootstrap.Superuser || h.E.Import.Targets == nil {
+	if err != nil || !bootstrap.Superuser || !h.E.IsRestoreStage() {
 		return true, fmt.Errorf("stuntgres: invalid trusted restore %s authority", what)
 	}
 	return true, nil

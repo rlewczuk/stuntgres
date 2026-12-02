@@ -197,6 +197,10 @@ func (e *Engine) RestoreStage() (*Engine, error) {
 	return stage, nil
 }
 
+// IsRestoreStage reports whether e is a restore stage: Restore installed the
+// source's principals on it and recorded their mapping in Import.Targets.
+func (e *Engine) IsRestoreStage() bool { return e.Import.Targets != nil }
+
 // retainedRoutineProcedureRemapper is only for destination TEMP consumers
 // selected by replacement preflight, never imported-source containers.
 func (e *Engine) retainedRoutineProcedureRemapper(current catalog.Read) catalog.ProcedureRemapper {

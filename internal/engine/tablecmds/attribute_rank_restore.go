@@ -54,7 +54,7 @@ func planAttributeRankLocked(
 	column string,
 	rank int16,
 ) (*catalog.Relation, ids.CatalogEpoch, error) {
-	if e.Import.Targets == nil ||
+	if !e.IsRestoreStage() ||
 		auth.CatalogOwner != &e.Catalog.Owner ||
 		auth.Session != op.Session ||
 		auth.RoleRecord != e.RoleStore.Published ||

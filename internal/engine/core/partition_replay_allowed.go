@@ -14,7 +14,7 @@ func PartitionConstraintReplayImport(e *Engine, op *session.Operation, auth Auth
 		op.Self != op ||
 		op.Session == nil ||
 		EngineOf(op.Session) != e ||
-		e.Import.Targets == nil ||
+		!e.IsRestoreStage() ||
 		auth.CatalogOwner != &e.Catalog.Owner ||
 		auth.Session != op.Session ||
 		auth.RoleRecord != e.RoleStore.Published ||

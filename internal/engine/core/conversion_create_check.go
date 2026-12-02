@@ -20,7 +20,7 @@ func (e *Engine) conversionCheckCreate(op *session.Operation, auth Authorization
 		return err
 	}
 	actor, actorErr := auth.Roles.Descriptor(auth.State.Authenticated)
-	if actorErr != nil || !actor.Superuser || e.Import.Targets == nil {
+	if actorErr != nil || !actor.Superuser || !e.IsRestoreStage() {
 		return fmt.Errorf("stuntgres: invalid trusted restore conversion authority")
 	}
 	return nil

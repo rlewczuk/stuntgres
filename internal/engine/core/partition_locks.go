@@ -33,7 +33,7 @@ func PartitionDefaultReplayAllowed(e *Engine, op *session.Operation, auth Author
 		!OperationReplayOrZero(op).Execution.DefaultReplay ||
 		op.Session == nil ||
 		EngineOf(op.Session) != e ||
-		e.Import.Targets == nil ||
+		!e.IsRestoreStage() ||
 		auth.CatalogOwner != &e.Catalog.Owner ||
 		auth.Session != op.Session ||
 		auth.RoleRecord != e.RoleStore.Published ||
@@ -64,7 +64,7 @@ func (e *Engine) PartitionParentAuthorization(op *session.Operation, auth Author
 		op.Self != op ||
 		op.Session == nil ||
 		EngineOf(op.Session) != e ||
-		e.Import.Targets == nil ||
+		!e.IsRestoreStage() ||
 		auth.CatalogOwner != &e.Catalog.Owner ||
 		auth.Session != op.Session ||
 		auth.RoleRecord != e.RoleStore.Published ||
