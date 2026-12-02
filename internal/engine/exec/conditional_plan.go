@@ -77,33 +77,16 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 		}
 		e.Child = next
 		return e, did, nil
-	case plan.RowExpr:
-		var did bool
-		e, did, w.err = plan.MapRow(e, func(old expr.Expr) (expr.Expr, bool, error) { return SimplifyConditional(c, old, decisiveDefaults) })
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		w.changed = w.changed || did
-		expression = e
+	case plan.RowExpr, plan.SubscriptExpr, plan.ScalarArrayComparisonExpr, plan.ArrayExpr, plan.CollationExpr,
+		plan.SelectedOperatorExpr, plan.LikeExpr, plan.RowComparisonExpr, plan.ComparisonExpr,
+		plan.NullTestExpr, plan.TruthTestExpr, plan.DistinctExpr, plan.ExtensionPathsExpr:
+		expression, w.err = w.children(expression)
 	case plan.FieldExpr:
 		return w.fieldExpr(e, expression)
-	case plan.ArrayExpr:
-		return w.arrayExpr(e, expression)
-	case plan.SubscriptExpr:
-		var did bool
-		e, did, w.err = plan.MapSubscript(e, func(old expr.Expr) (expr.Expr, bool, error) { return SimplifyConditional(c, old, decisiveDefaults) })
-		if w.err != nil {
-			return nil, false, w.err
-		}
-		w.changed = w.changed || did
-		expression = e
 	case plan.CaseExpr:
 		return w.caseExpr(e, expression)
 	case plan.ConditionalExpr:
 		return w.conditionalExpr(e, expression)
-	case plan.CollationExpr:
-		e.Child, w.err = w.child(e.Child)
-		expression = e
 	case plan.CoercionExpr:
 		e.Child, w.err = w.child(e.Child)
 		if w.err == nil && e.Plan.ChecksDomain() {
@@ -119,9 +102,6 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 			return preflightValue(c, e.Info, sqltype.Null(e.Usage.Type), nil)
 		}
 		expression = e
-	case plan.SelectedOperatorExpr:
-		e.Provider, w.err = w.child(e.Provider)
-		expression = e
 	case plan.ArithmeticExpr:
 		e.Left, w.err = w.child(e.Left)
 		if w.err == nil {
@@ -131,69 +111,13 @@ func simplifyConditionalNode(c *Context, expression expr.Expr, decisiveDefaults 
 			return preflightValue(c, e.Info, sqltype.Null(e.Usage.Type), nil)
 		}
 		expression = e
-	case plan.LikeExpr:
-		e.Left, w.err = w.child(e.Left)
-		if w.err == nil {
-			e.Right, w.err = w.child(e.Right)
-		}
-		expression = e
-	case plan.RowComparisonExpr:
-		e.Comparisons = append([]plan.ComparisonExpr(nil), e.Comparisons...)
-		for i, pair := range e.Comparisons {
-			pair.Left, w.err = w.child(pair.Left)
-			if w.err == nil {
-				pair.Right, w.err = w.child(pair.Right)
-			}
-			if w.err != nil {
-				break
-			}
-			e.Comparisons[i] = pair
-		}
-		expression = e
-	case plan.ScalarArrayComparisonExpr:
-		var replaced bool
-		e, replaced, w.err = plan.MapScalarArrayChildren(e, func(old expr.Expr) (expr.Expr, bool, error) {
-			return SimplifyConditional(c, old, decisiveDefaults)
-		})
-		w.changed = w.changed || replaced
-		expression = e
-	case plan.ComparisonExpr:
-		e.Left, w.err = w.child(e.Left)
-		if w.err == nil {
-			e.Right, w.err = w.child(e.Right)
-		}
-		expression = e
 	case plan.LogicalExpr:
 		if decisiveDefaults {
 			// Reuse the existing consumed-default AND/OR policy before
 			// visiting a right child that a decisive left constant excludes.
 			return PreflightCoercionsWithPolicy(c, e, true)
 		}
-		e.Left, w.err = w.child(e.Left)
-		if w.err == nil {
-			e.Right, w.err = w.child(e.Right)
-		}
-		expression = e
-	case plan.NullTestExpr:
-		e.Child, w.err = w.child(e.Child)
-		expression = e
-	case plan.TruthTestExpr:
-		e.Child, w.err = w.child(e.Child)
-		expression = e
-	case plan.DistinctExpr:
-		e.Left, w.err = w.child(e.Left)
-		if w.err == nil {
-			e.Right, w.err = w.child(e.Right)
-		}
-		expression = e
-	case plan.ExtensionPathsExpr:
-		arg, did, failure := SimplifyConditional(c, e.Arg, decisiveDefaults)
-		if failure != nil {
-			return nil, false, failure
-		}
-		e.Arg = arg
-		w.changed = w.changed || did
-		expression = e
+		expression, w.err = w.children(expression)
 	case plan.InstalledSoundexExpr, plan.InstalledMetaphoneExpr, plan.InstalledLevenshteinExpr,
 		plan.InstalledUUIDOsspExpr, plan.InstalledCryptoExpr, plan.InstalledTextExpr:
 		return w.installedWrapper(expression)
@@ -232,29 +156,6 @@ func (w *conditionalWalker) fieldExpr(e plan.FieldExpr, expression expr.Expr) (e
 			row.Fields[source].ResultUsage() == e.ResultUsage() {
 			return plannedConditionalResult(e.Info, row.Fields[source]), true, nil
 		}
-	}
-	expression = e
-	return w.fold(expression)
-}
-
-// arrayExpr is the plan.ArrayExpr case of simplifyConditionalNode.
-func (w *conditionalWalker) arrayExpr(e plan.ArrayExpr, expression expr.Expr) (expr.Expr, bool, error) {
-	var elements []expr.Expr
-	for i, old := range e.Elements {
-		next, did, failure := SimplifyConditional(w.c, old, w.decisiveDefaults)
-		if failure != nil {
-			return nil, false, failure
-		}
-		if did {
-			w.changed = true
-			if elements == nil {
-				elements = append([]expr.Expr(nil), e.Elements...)
-			}
-			elements[i] = next
-		}
-	}
-	if elements != nil {
-		e.Elements = elements
 	}
 	expression = e
 	return w.fold(expression)
@@ -566,6 +467,16 @@ func (w *conditionalWalker) child(old expr.Expr) (expr.Expr, error) {
 	node, did, err := SimplifyConditional(w.c, old, w.decisiveDefaults)
 	w.changed = w.changed || did
 	return node, err
+}
+
+// children simplifies the lexical children of a core node that conditional
+// planning only descends through.
+func (w *conditionalWalker) children(expression expr.Expr) (expr.Expr, error) {
+	next, did, err := plan.MapLexicalChildren(expression, nil, func(old expr.Expr) (expr.Expr, bool, error) {
+		return SimplifyConditional(w.c, old, w.decisiveDefaults)
+	})
+	w.changed = w.changed || did
+	return next, err
 }
 
 // Keep the analyzed usage, position and conservative dependence even when a
