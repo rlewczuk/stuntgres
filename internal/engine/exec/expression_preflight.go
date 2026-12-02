@@ -157,19 +157,13 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 			e.Arg = arg
 		}
 		return e, changed || dictionaryChanged, err
-	case plan.ViewQualificationExpr:
+	case plan.ViewQualificationExpr, plan.ExtensionPathsExpr, plan.FieldExpr, plan.SubscriptExpr, plan.CollationExpr,
+		plan.SelectedOperatorExpr:
 		return plan.MapLexicalChildren(e, nil, func(child expr.Expr) (expr.Expr, bool, error) {
 			return PreflightCoercionsWithPolicy(c, child, decisiveDefaults)
 		})
 	case plan.GroupingExpr:
 		return preflightGroupingExpr(c, e, decisiveDefaults)
-	case plan.ExtensionPathsExpr:
-		arg, changed, err := PreflightCoercionsWithPolicy(c, e.Arg, decisiveDefaults)
-		if err != nil {
-			return nil, false, err
-		}
-		e.Arg = arg
-		return e, changed, nil
 	case plan.CaseExpr:
 		return SimplifyConditional(c, expression, decisiveDefaults)
 	case plan.ConditionalExpr:
@@ -184,27 +178,8 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 			return folded, changed || did, err
 		})
 		return next, changed, err
-	case plan.FieldExpr:
-		base, changed, err := PreflightCoercionsWithPolicy(c, e.Base, decisiveDefaults)
-		if err != nil {
-			return nil, false, err
-		}
-		e.Base = base
-		return e, changed, nil
 	case plan.ArrayExpr:
 		return preflightArrayExpr(c, e, decisiveDefaults)
-	case plan.SubscriptExpr:
-		next, changed, err := plan.MapSubscript(e, func(old expr.Expr) (expr.Expr, bool, error) {
-			return PreflightCoercionsWithPolicy(c, old, decisiveDefaults)
-		})
-		return next, changed, err
-	case plan.CollationExpr:
-		child, changed, err := PreflightCoercionsWithPolicy(c, e.Child, decisiveDefaults)
-		if err != nil {
-			return nil, false, err
-		}
-		e.Child = child
-		return e, changed, nil
 	case plan.CoercionExpr:
 		return preflightCoercionExpr(c, e, expression, decisiveDefaults)
 	case plan.LikeExpr:
@@ -229,15 +204,6 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 		return preflightComparisonExpr(c, e, expression, decisiveDefaults)
 	case plan.BitwiseExpr:
 		return preflightBitwiseExpr(c, e, expression, decisiveDefaults)
-	case plan.SelectedOperatorExpr:
-		provider, changed, err := PreflightCoercionsWithPolicy(c, e.Provider, decisiveDefaults)
-		if err != nil {
-			return nil, false, err
-		}
-		if changed {
-			e.Provider = provider
-			return e, true, nil
-		}
 	case plan.ArithmeticExpr:
 		return preflightArithmeticExpr(c, e, expression, decisiveDefaults)
 	case plan.NullTestExpr:
