@@ -158,7 +158,7 @@ func preflightCoercionNode(c *Context, expression expr.Expr, decisiveDefaults bo
 		}
 		return e, changed || dictionaryChanged, err
 	case plan.ViewQualificationExpr:
-		return MapViewQualification(e, func(child expr.Expr) (expr.Expr, bool, error) {
+		return plan.MapLexicalChildren(e, nil, func(child expr.Expr) (expr.Expr, bool, error) {
 			return PreflightCoercionsWithPolicy(c, child, decisiveDefaults)
 		})
 	case plan.GroupingExpr:

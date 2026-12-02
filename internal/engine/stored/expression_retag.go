@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"stuntgres/internal/engine/analyze"
-	"stuntgres/internal/engine/exec"
 	"stuntgres/internal/engine/extension"
 	"stuntgres/internal/engine/functions"
 	"stuntgres/internal/engine/plan"
@@ -374,7 +373,7 @@ func mapExpressionWithProcedure(
 		plan.InstalledVerifyHeapamExpr:
 		return w.installedWrapper(ch, node)
 	case plan.ViewQualificationExpr:
-		mapped, replaced, failure := exec.MapViewQualification(n, mapChild)
+		mapped, replaced, failure := plan.MapLexicalChildren(n, nil, mapChild)
 		if failure != nil {
 			return nil, false, failure
 		}
