@@ -15,9 +15,9 @@ func Seg(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid seg descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "SEG", ext: extSeg}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "SEG", installed: installedSeg}, nil
 }
-func (d *Descriptor) IsSeg() bool { return d != nil && d.ext == extSeg }
+func (d *Descriptor) IsSeg() bool { return d != nil && d.installed == installedSeg }
 
 // SegDatum is the portable fixed representation. Words retain binary32 signed
 // zero and precision independently of the deliberately lossy SQL rendering.

@@ -15,13 +15,15 @@ func GiSTStorageKey(id ID, name, declaration string, length int16) (*Descriptor,
 	}
 	switch length {
 	case 2, 4, 8, 16, -1:
-		return &Descriptor{id: id, name: name, sql: declaration, database: strings.ToUpper(name), ext: extGiSTStorageKey, gistKeyLength: length}, nil
+		return &Descriptor{id: id, name: name, sql: declaration, database: strings.ToUpper(name), installed: installedGiSTStorageKey, gistKeyLength: length}, nil
 	default:
 		return nil, fmt.Errorf("invalid GiST storage key length")
 	}
 }
 
-func (d *Descriptor) IsGiSTStorageKey() bool { return d != nil && d.ext == extGiSTStorageKey }
+func (d *Descriptor) IsGiSTStorageKey() bool {
+	return d != nil && d.installed == installedGiSTStorageKey
+}
 
 func (d *Descriptor) gistStorageKeyInputError(env InputEnvironment) error {
 	name := d.Name()

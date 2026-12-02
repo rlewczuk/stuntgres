@@ -13,10 +13,10 @@ func Ltxtquery(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid ltxtquery descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "LTXTQUERY", ext: extLtxtquery}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "LTXTQUERY", installed: installedLtxtquery}, nil
 }
 
-func (d *Descriptor) IsLtxtquery() bool { return d != nil && d.ext == extLtxtquery }
+func (d *Descriptor) IsLtxtquery() bool { return d != nil && d.installed == installedLtxtquery }
 
 type ltxtqueryPayload struct {
 	text  string

@@ -11,10 +11,10 @@ func Upc(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid upc descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "UPC", ext: extUPC}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "UPC", installed: installedUPC}, nil
 }
 
-func (d *Descriptor) IsUpc() bool { return d != nil && d.ext == extUPC }
+func (d *Descriptor) IsUpc() bool { return d != nil && d.installed == installedUPC }
 
 func validUpcNumber(packed int64) bool {
 	if packed < 0 || packed > 1999999999999 {

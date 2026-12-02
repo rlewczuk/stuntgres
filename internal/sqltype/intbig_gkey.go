@@ -9,10 +9,10 @@ func IntbigGkey(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid intbig_gkey descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "INTBIG_GKEY", ext: extIntbigGkey}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "INTBIG_GKEY", installed: installedIntbigGkey}, nil
 }
 
-func (d *Descriptor) IsIntbigGkey() bool { return d != nil && d.ext == extIntbigGkey }
+func (d *Descriptor) IsIntbigGkey() bool { return d != nil && d.installed == installedIntbigGkey }
 
 // RemapIntbigGkey is used only after catalog import has authorized both roles.
 // No nonnull public payload exists; never turn an arbitrary value into a key.

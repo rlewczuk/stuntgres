@@ -2,49 +2,49 @@ package sqltype
 
 import "fmt"
 
-// extensionType names the extension-provided type a descriptor represents, if any.
-type extensionType uint8
+// installedKind names the installed scalar type a descriptor stands for, if any.
+type installedKind uint8
 
 const (
-	extNone extensionType = iota
-	extQueryInt
-	extIntbigGkey
-	extGiSTStorageKey
-	extSeg
-	extLquery
-	extLtree
-	extLtxtquery
-	extHstore
-	extCube
-	extCitext
-	extEAN13
-	extISBN
-	extISBN13
-	extISMN
-	extISMN13
-	extISSN
-	extISSN13
-	extUPC
+	notInstalled installedKind = iota
+	installedQueryInt
+	installedIntbigGkey
+	installedGiSTStorageKey
+	installedSeg
+	installedLquery
+	installedLtree
+	installedLtxtquery
+	installedHstore
+	installedCube
+	installedCitext
+	installedEAN13
+	installedISBN
+	installedISBN13
+	installedISMN
+	installedISMN13
+	installedISSN
+	installedISSN13
+	installedUPC
 )
 
 // installedKind returns the installed kind of d; a nil descriptor has none.
-func (d *Descriptor) installedKind() extensionType {
+func (d *Descriptor) installedKind() installedKind {
 	if d == nil {
-		return extNone
+		return notInstalled
 	}
-	return d.ext
+	return d.installed
 }
 
 // Value.Retag checks the installed kinds in these two orders, before and after its
 // enum check.
 var (
-	retagBeforeEnum = [...]extensionType{
-		extHstore, extCitext,
-		extEAN13, extISBN, extISBN13, extISMN, extISMN13, extISSN, extISSN13, extUPC,
+	retagBeforeEnum = [...]installedKind{
+		installedHstore, installedCitext,
+		installedEAN13, installedISBN, installedISBN13, installedISMN, installedISMN13, installedISSN, installedISSN13, installedUPC,
 	}
-	retagAfterEnum = [...]extensionType{
-		extSeg, extQueryInt, extIntbigGkey, extGiSTStorageKey,
-		extLquery, extLtxtquery, extLtree, extCube,
+	retagAfterEnum = [...]installedKind{
+		installedSeg, installedQueryInt, installedIntbigGkey, installedGiSTStorageKey,
+		installedLquery, installedLtxtquery, installedLtree, installedCube,
 	}
 )
 
@@ -52,9 +52,9 @@ var (
 // the installed kind of v, or whose datum that kind cannot hold. It checks the kinds
 // of order in turn; the first one that from or to has and that refuses decides the
 // error.
-func retagInstalled(from, to *Descriptor, v *Value, order []extensionType) error {
+func retagInstalled(from, to *Descriptor, v *Value, order []installedKind) error {
 	fromKind, toKind := from.installedKind(), to.installedKind()
-	if fromKind == extNone && toKind == extNone {
+	if fromKind == notInstalled && toKind == notInstalled {
 		return nil
 	}
 	for _, k := range order {
@@ -69,81 +69,81 @@ func retagInstalled(from, to *Descriptor, v *Value, order []extensionType) error
 
 // retagInstalledKind applies the retag rule of kind k; same reports that from and to
 // both have kind k.
-func retagInstalledKind(k extensionType, same bool, from, to *Descriptor, v *Value) error {
+func retagInstalledKind(k installedKind, same bool, from, to *Descriptor, v *Value) error {
 	datum := !v.null
 	switch k {
-	case extHstore:
+	case installedHstore:
 		if !same || from != to || datum && !v.validHstore() {
 			return fmt.Errorf("incompatible hstore generation")
 		}
-	case extCitext:
+	case installedCitext:
 		if !same || from != to {
 			return fmt.Errorf("incompatible citext generation")
 		}
-	case extEAN13:
+	case installedEAN13:
 		if !same || from != to || datum && !v.validEan13() {
 			return fmt.Errorf("incompatible ean13 generation")
 		}
-	case extISBN:
+	case installedISBN:
 		if !same || from != to || datum && !v.validIsbn() {
 			return fmt.Errorf("incompatible isbn generation")
 		}
-	case extISBN13:
+	case installedISBN13:
 		if !same || from != to || datum && !v.validIsbn13() {
 			return fmt.Errorf("incompatible isbn13 generation")
 		}
-	case extISMN:
+	case installedISMN:
 		if !same || from != to || datum && !v.validIsmn() {
 			return fmt.Errorf("incompatible ismn generation")
 		}
-	case extISMN13:
+	case installedISMN13:
 		if !same || from != to || datum && !v.validIsmn13() {
 			return fmt.Errorf("incompatible ismn13 generation")
 		}
-	case extISSN:
+	case installedISSN:
 		if !same || from != to || datum && !v.validIssn() {
 			return fmt.Errorf("incompatible issn generation")
 		}
-	case extISSN13:
+	case installedISSN13:
 		if !same || from != to || datum && !v.validIssn13() {
 			return fmt.Errorf("incompatible issn13 generation")
 		}
-	case extUPC:
+	case installedUPC:
 		if !same || from != to || datum && !v.validUpc() {
 			return fmt.Errorf("incompatible upc generation")
 		}
-	case extSeg:
+	case installedSeg:
 		if !same || datum && !v.seg.valid() {
 			return fmt.Errorf("incompatible seg payload")
 		}
-	case extQueryInt:
+	case installedQueryInt:
 		if !same {
 			return fmt.Errorf("incompatible query_int declaration")
 		}
 		if datum && !v.validQueryInt() {
 			return fmt.Errorf("invalid query_int payload")
 		}
-	case extIntbigGkey:
+	case installedIntbigGkey:
 		if !same || datum {
 			return fmt.Errorf("incompatible intbig_gkey declaration or payload")
 		}
-	case extGiSTStorageKey:
+	case installedGiSTStorageKey:
 		if !same || datum || from.gistKeyLength != to.gistKeyLength {
 			return fmt.Errorf("incompatible GiST storage key declaration or payload")
 		}
-	case extLquery:
+	case installedLquery:
 		if !same || from != to || datum && !v.validLquery() {
 			return fmt.Errorf("incompatible lquery generation or payload")
 		}
-	case extLtxtquery:
+	case installedLtxtquery:
 		if !same || from != to || datum && !v.validLtxtquery() {
 			return fmt.Errorf("incompatible ltxtquery generation or payload")
 		}
-	case extLtree:
+	case installedLtree:
 		if !same || from != to || datum && !v.validLtree() {
 			return fmt.Errorf("incompatible ltree generation or payload")
 		}
-	case extCube:
+	case installedCube:
 		if !same || datum && !v.validCube() {
 			return fmt.Errorf("incompatible cube payload")
 		}

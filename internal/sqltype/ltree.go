@@ -12,10 +12,10 @@ func Ltree(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid ltree descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "LTREE", ext: extLtree}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "LTREE", installed: installedLtree}, nil
 }
 
-func (d *Descriptor) IsLtree() bool { return d != nil && d.ext == extLtree }
+func (d *Descriptor) IsLtree() bool { return d != nil && d.installed == installedLtree }
 
 type ltreePayload struct {
 	text   string

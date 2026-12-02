@@ -13,10 +13,10 @@ func Ean13(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid ean13 descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "EAN13", ext: extEAN13}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "EAN13", installed: installedEAN13}, nil
 }
 
-func (d *Descriptor) IsEan13() bool { return d != nil && d.ext == extEAN13 }
+func (d *Descriptor) IsEan13() bool { return d != nil && d.installed == installedEAN13 }
 
 // RemapEan13 requires source-pointer authorization from the catalog importer.
 func (v Value) RemapEan13(target *Descriptor) (Value, error) {

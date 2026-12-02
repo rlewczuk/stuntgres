@@ -36,23 +36,19 @@ func SameDatum(a, b Value) bool {
 	if IsStatisticsType(a.typ.BaseType().id) {
 		return a.validStatistics() && b.validStatistics() && sameStatistics(a.statistics, b.statistics)
 	}
-	if a.typ.BaseType().IsSeg() {
+	switch a.typ.BaseType().installedKind() {
+	case installedSeg:
 		return a.seg.valid() && b.seg.valid() && a.seg == b.seg
-	}
-	if a.typ.BaseType().IsQueryInt() {
+	case installedQueryInt:
 		return a.validQueryInt() && b.validQueryInt() &&
 			(a.queryInt == b.queryInt || slices.Equal(a.queryInt.nodes, b.queryInt.nodes))
-	}
-	if a.typ.BaseType().IsLquery() {
+	case installedLquery:
 		return a.validLquery() && b.validLquery() && a.lquery.text == b.lquery.text
-	}
-	if a.typ.BaseType().IsLtxtquery() {
+	case installedLtxtquery:
 		return a.validLtxtquery() && b.validLtxtquery() && a.ltxtquery.text == b.ltxtquery.text
-	}
-	if a.typ.BaseType().IsLtree() {
+	case installedLtree:
 		return a.validLtree() && b.validLtree() && a.ltree.text == b.ltree.text
-	}
-	if a.typ.BaseType().IsHstore() {
+	case installedHstore:
 		if !a.validHstore() || !b.validHstore() || len(a.hstore.pairs) != len(b.hstore.pairs) {
 			return false
 		}
@@ -62,8 +58,7 @@ func SameDatum(a, b Value) bool {
 			}
 		}
 		return true
-	}
-	if a.typ.BaseType().IsCube() {
+	case installedCube:
 		if !a.validCube() || !b.validCube() {
 			return false
 		}
@@ -79,32 +74,23 @@ func SameDatum(a, b Value) bool {
 			}
 		}
 		return true
-	}
-	if a.typ.BaseType().IsCitext() {
+	case installedCitext:
 		return a.text == b.text
-	}
-	if a.typ.BaseType().IsEan13() {
+	case installedEAN13:
 		return a.validEan13() && b.validEan13() && a.integer == b.integer
-	}
-	if a.typ.BaseType().IsIsbn() {
+	case installedISBN:
 		return a.validIsbn() && b.validIsbn() && a.integer == b.integer
-	}
-	if a.typ.BaseType().IsIsbn13() {
+	case installedISBN13:
 		return a.validIsbn13() && b.validIsbn13() && a.integer == b.integer
-	}
-	if a.typ.BaseType().IsIsmn() {
+	case installedISMN:
 		return a.validIsmn() && b.validIsmn() && a.integer == b.integer
-	}
-	if a.typ.BaseType().IsIsmn13() {
+	case installedISMN13:
 		return a.validIsmn13() && b.validIsmn13() && a.integer == b.integer
-	}
-	if a.typ.BaseType().IsIssn() {
+	case installedISSN:
 		return a.validIssn() && b.validIssn() && a.integer == b.integer
-	}
-	if a.typ.BaseType().IsIssn13() {
+	case installedISSN13:
 		return a.validIssn13() && b.validIssn13() && a.integer == b.integer
-	}
-	if a.typ.BaseType().IsUpc() {
+	case installedUPC:
 		return a.validUpc() && b.validUpc() && a.integer == b.integer
 	}
 	if a.typ.BaseType().IsEnum() {

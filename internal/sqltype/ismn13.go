@@ -7,10 +7,10 @@ func Ismn13(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid ismn13 descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "ISMN13", ext: extISMN13}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "ISMN13", installed: installedISMN13}, nil
 }
 
-func (d *Descriptor) IsIsmn13() bool { return d != nil && d.ext == extISMN13 }
+func (d *Descriptor) IsIsmn13() bool { return d != nil && d.installed == installedISMN13 }
 
 func (v Value) validIsmn13() bool {
 	return v.typ != nil && v.typ.BaseType().IsIsmn13() && validIsmnNumber(v.integer)

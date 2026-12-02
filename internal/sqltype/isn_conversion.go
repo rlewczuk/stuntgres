@@ -10,22 +10,22 @@ import (
 func (d *Descriptor) IsISN() bool { return isnRole(d) >= 0 }
 
 func isnRole(d *Descriptor) int {
-	switch {
-	case d.IsEan13():
+	switch d.installedKind() {
+	case installedEAN13:
 		return 0
-	case d.IsIsbn():
+	case installedISBN:
 		return 1
-	case d.IsIsbn13():
+	case installedISBN13:
 		return 2
-	case d.IsIsmn():
+	case installedISMN:
 		return 3
-	case d.IsIsmn13():
+	case installedISMN13:
 		return 4
-	case d.IsIssn():
+	case installedISSN:
 		return 5
-	case d.IsIssn13():
+	case installedISSN13:
 		return 6
-	case d.IsUpc():
+	case installedUPC:
 		return 7
 	}
 	return -1

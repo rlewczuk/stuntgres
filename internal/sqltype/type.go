@@ -138,7 +138,7 @@ type Descriptor struct {
 	delimiter                           byte
 	gistKeyLength                       int16
 	enum                                *enumDefinition
-	ext                                 extensionType
+	installed                           installedKind
 	composite                           *compositeDefinition
 	rangeSubtype                        *Descriptor
 	customRange                         *RangeDefinition
@@ -951,28 +951,22 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 	if d.IsEnum() {
 		return d.enumInput(text, env)
 	}
-	if d.IsSeg() {
+	switch d.installedKind() {
+	case installedSeg:
 		return d.segInput(ctx, text)
-	}
-	if d.IsHstore() {
+	case installedHstore:
 		return d.hstoreInput(ctx, text)
-	}
-	if d.IsQueryInt() {
+	case installedQueryInt:
 		return d.queryIntInput(ctx, text)
-	}
-	if d.IsLquery() {
+	case installedLquery:
 		return d.lqueryInput(ctx, text)
-	}
-	if d.IsLtxtquery() {
+	case installedLtxtquery:
 		return d.ltxtqueryInput(ctx, text)
-	}
-	if d.IsLtree() {
+	case installedLtree:
 		return d.ltreeInput(ctx, text)
-	}
-	if d.IsCube() {
+	case installedCube:
 		return d.cubeInput(ctx, text)
-	}
-	if d.IsCitext() {
+	case installedCitext:
 		return Value{typ: d, text: text}, nil
 	}
 	if d.IsISN() {
@@ -984,19 +978,16 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 			}
 		}
 	}
-	if d.IsEan13() {
+	switch d.installedKind() {
+	case installedEAN13:
 		return d.ean13Input(text, env.IsnWeak)
-	}
-	if d.IsIsbn() || d.IsIsbn13() {
+	case installedISBN, installedISBN13:
 		return d.isbnInput(text, env.IsnWeak)
-	}
-	if d.IsIsmn() || d.IsIsmn13() {
+	case installedISMN, installedISMN13:
 		return d.ismnInput(text, env.IsnWeak)
-	}
-	if d.IsIssn() || d.IsIssn13() {
+	case installedISSN, installedISSN13:
 		return d.issnInput(text, env.IsnWeak)
-	}
-	if d.IsUpc() {
+	case installedUPC:
 		return d.upcInput(text, env.IsnWeak)
 	}
 	if d.IsRange() {
@@ -1340,52 +1331,38 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d.IsEnum() {
 		return d.enumOutput(v)
 	}
-	if d.IsSeg() {
+	switch d.installedKind() {
+	case installedSeg:
 		return d.segOutput(ctx, v)
-	}
-	if d.IsHstore() {
+	case installedHstore:
 		return d.hstoreOutput(ctx, v)
-	}
-	if d.IsQueryInt() {
+	case installedQueryInt:
 		return d.queryIntOutput(ctx, v)
-	}
-	if d.IsLquery() {
+	case installedLquery:
 		return d.lqueryOutput(ctx, v)
-	}
-	if d.IsLtxtquery() {
+	case installedLtxtquery:
 		return d.ltxtqueryOutput(ctx, v)
-	}
-	if d.IsLtree() {
+	case installedLtree:
 		return d.ltreeOutput(ctx, v)
-	}
-	if d.IsCube() {
+	case installedCube:
 		return d.cubeOutput(ctx, v, env)
-	}
-	if d.IsCitext() {
+	case installedCitext:
 		return v.text, nil
-	}
-	if d.IsEan13() {
+	case installedEAN13:
 		return d.ean13Output(v)
-	}
-	if d.IsIsbn() {
+	case installedISBN:
 		return d.isbnOutput(v)
-	}
-	if d.IsIsbn13() {
+	case installedISBN13:
 		return d.isbn13Output(v)
-	}
-	if d.IsIsmn() {
+	case installedISMN:
 		return d.ismnOutput(v)
-	}
-	if d.IsIsmn13() {
+	case installedISMN13:
 		return d.ismn13Output(v)
-	}
-	if d.IsIssn() {
+	case installedISSN:
 		return d.issnOutput(v)
-	}
-	if d.IsIssn13() {
+	case installedISSN13:
 		return d.issn13Output(v)
-	}
-	if d.IsUpc() {
+	case installedUPC:
 		return d.upcOutput(v)
 	}
 	if d.IsRange() {
@@ -1622,103 +1599,88 @@ func (d *Descriptor) SQLLiteral(ctx context.Context, v Value) (string, error) {
 		}
 		return QuoteLiteral(text), nil
 	}
-	if d.IsSeg() {
+	switch d.installedKind() {
+	case installedSeg:
 		text, err := d.segOutput(ctx, v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsHstore() {
+	case installedHstore:
 		text, err := d.hstoreOutput(ctx, v)
 		if err != nil {
 			return "", err
 		}
 		return QuoteLiteral(text), nil
-	}
-	if d.IsQueryInt() {
+	case installedQueryInt:
 		text, err := d.queryIntOutput(ctx, v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsIntbigGkey() {
+	case installedIntbigGkey:
 		return "", sqlstate.New("0A000", "cannot display a value of type intbig_gkey")
-	}
-	if d.IsGiSTStorageKey() {
+	case installedGiSTStorageKey:
 		return "", gistStorageKeyOutputError()
-	}
-	if d.IsLquery() {
+	case installedLquery:
 		text, err := d.lqueryOutput(ctx, v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsLtxtquery() {
+	case installedLtxtquery:
 		text, err := d.ltxtqueryOutput(ctx, v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsLtree() {
+	case installedLtree:
 		text, err := d.ltreeOutput(ctx, v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsCube() {
+	case installedCube:
 		text, err := d.cubeOutput(ctx, v, OutputEnvironment{})
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsCitext() {
+	case installedCitext:
 		return QuoteLiteral(v.text), nil
-	}
-	if d.IsEan13() {
+	case installedEAN13:
 		text, err := d.ean13Output(v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsIsbn() {
+	case installedISBN:
 		text, err := d.isbnOutput(v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsIsbn13() {
+	case installedISBN13:
 		text, err := d.isbn13Output(v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsIsmn() {
+	case installedISMN:
 		text, err := d.ismnOutput(v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsIsmn13() {
+	case installedISMN13:
 		text, err := d.ismn13Output(v)
 		if err != nil {
 			return "", err
 		}
 		return "'" + text + "'", nil
-	}
-	if d.IsIssn() || d.IsIssn13() {
+	case installedISSN, installedISSN13:
 		return d.issnSQLLiteral(v)
-	}
-	if d.IsUpc() {
+	case installedUPC:
 		return d.upcSQLLiteral(v)
 	}
 	switch d.id {

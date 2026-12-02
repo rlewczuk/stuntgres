@@ -13,13 +13,13 @@ import (
 func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, state nativeDatumState) (Value, error) {
 	p := view.allocation
 	v := Value{typ: d}
-	switch {
-	case d.IsCitext():
+	switch d.installedKind() {
+	case installedCitext:
 		if !view.complete() {
 			return Value{}, nativeLayoutError()
 		}
 		v.text = view.payload
-	case d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc():
+	case installedEAN13, installedISBN, installedISBN13, installedISMN, installedISMN13, installedISSN, installedISSN13, installedUPC:
 		if len(p) != 8 {
 			return Value{}, nativeLayoutError()
 		}
@@ -28,7 +28,7 @@ func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, s
 			return Value{}, sqlstate.New("22003", fmt.Sprintf("value \"%d\" is out of range for EAN13/UPC/ISxN type", n>>1))
 		}
 		v.integer = int64(n)
-	case d.IsCube():
+	case installedCube:
 		if len(p) < 4 {
 			return Value{}, nativeLayoutError()
 		}
@@ -49,18 +49,18 @@ func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, s
 			coords[i] = math.Float64frombits(native64(p[4+i*8:]))
 		}
 		v.cube = &cubePayload{dimension: n, point: header&0x80000000 != 0, coordinates: coords}
-	case d.IsHstore():
+	case installedHstore:
 		h, err := nativeHstore(ctx, view, state)
 		if err != nil {
 			return Value{}, err
 		}
 		v.hstore = h
-	case d.IsSeg():
+	case installedSeg:
 		if len(p) != 12 {
 			return Value{}, nativeLayoutError()
 		}
 		v.seg = SegDatum{LowerBits: native32(p), UpperBits: native32(p[4:]), LowerDigits: p[8], UpperDigits: p[9], LowerMarker: p[10], UpperMarker: p[11]}
-	case d.IsLtree():
+	case installedLtree:
 		if len(p) < 4 {
 			return Value{}, nativeLayoutError()
 		}
@@ -85,19 +85,19 @@ func nativeInstalled(ctx context.Context, d *Descriptor, view nativeDatumView, s
 			at += (2 + size + 7) & -8
 		}
 		v.ltree = &ltreePayload{text: out.String()}
-	case d.IsLquery():
+	case installedLquery:
 		text, err := nativeLquery(ctx, p)
 		if err != nil {
 			return Value{}, err
 		}
 		v.lquery = &lqueryPayload{text: text}
-	case d.IsLtxtquery():
+	case installedLtxtquery:
 		text, err := nativeLtxtquery(ctx, p)
 		if err != nil {
 			return Value{}, err
 		}
 		v.ltxtquery = &ltxtqueryPayload{text: text}
-	case d.IsQueryInt():
+	case installedQueryInt:
 		if len(p) < 4 {
 			return Value{}, nativeLayoutError()
 		}

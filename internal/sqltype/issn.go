@@ -11,10 +11,10 @@ func Issn(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid issn descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "ISSN", ext: extISSN}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "ISSN", installed: installedISSN}, nil
 }
 
-func (d *Descriptor) IsIssn() bool { return d != nil && d.ext == extISSN }
+func (d *Descriptor) IsIssn() bool { return d != nil && d.installed == installedISSN }
 
 func (v Value) validIssn() bool {
 	return v.typ != nil && v.typ.BaseType().IsIssn() && validIssnNumber(v.integer)

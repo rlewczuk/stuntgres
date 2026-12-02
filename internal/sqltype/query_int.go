@@ -14,10 +14,10 @@ func QueryInt(id ID, name, declaration string) (*Descriptor, error) {
 	if id == 0 || id == Unknown || name == "" || declaration == "" {
 		return nil, fmt.Errorf("invalid query_int descriptor")
 	}
-	return &Descriptor{id: id, name: name, sql: declaration, database: "QUERY_INT", ext: extQueryInt}, nil
+	return &Descriptor{id: id, name: name, sql: declaration, database: "QUERY_INT", installed: installedQueryInt}, nil
 }
 
-func (d *Descriptor) IsQueryInt() bool { return d != nil && d.ext == extQueryInt }
+func (d *Descriptor) IsQueryInt() bool { return d != nil && d.installed == installedQueryInt }
 
 type queryIntNode struct {
 	op          byte
