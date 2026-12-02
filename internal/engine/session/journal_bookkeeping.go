@@ -25,7 +25,11 @@ func (c *Journal) PrivateRead(owner *catalog.Owner, base *catalog.State) catalog
 		c.Cached = catalog.NewRead(owner, c.Cached.State())
 		return c.Cached
 	}
-	if !c.ParameterWritten && len(c.Descriptors) == 0 && len(c.DefaultACLs) == 0 && len(c.InitialPrivileges) == 0 && len(c.SecurityLabels) == 0 {
+	if !c.ParameterWritten &&
+		len(c.Descriptors) == 0 &&
+		len(c.DefaultACLs.Current) == 0 &&
+		len(c.InitialPrivileges.Current) == 0 &&
+		len(c.SecurityLabels.Current) == 0 {
 		c.CachedBase = base
 		c.Cached = catalog.NewRead(owner, base)
 		return c.Cached
@@ -34,9 +38,9 @@ func (c *Journal) PrivateRead(owner *catalog.Owner, base *catalog.State) catalog
 	if c.ParameterWritten {
 		n.SetParameterIncarnation(c.ParameterIncarnation)
 	}
-	n.OverlayDefaultACLs(base, c.DefaultACLs)
-	n.OverlayInitialPrivileges(base, c.InitialPrivileges)
-	n.OverlaySecurityLabels(base, c.SecurityLabels)
+	n.OverlayDefaultACLs(base, c.DefaultACLs.Current)
+	n.OverlayInitialPrivileges(base, c.InitialPrivileges.Current)
+	n.OverlaySecurityLabels(base, c.SecurityLabels.Current)
 	operators := catalog.OperatorIndexEdit{Index: base.OperatorNames()}
 	procedures := catalog.ProcedureIndexEdit{Index: base.ProcedureNames()}
 	for a, d := range c.Descriptors {
@@ -115,14 +119,14 @@ func (c *Journal) RecordDescriptor(base *catalog.State, a ids.ObjectAddress, d c
 // RecordDefaultACL records record (nil for a removal) as the private default
 // ACL of key, first remembering base's record.
 func (c *Journal) RecordDefaultACL(base *catalog.State, key catalog.DefaultACLKey, record *catalog.DefaultACLRecord) {
-	if c.DefaultOriginals == nil {
-		c.DefaultOriginals = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
-		c.DefaultACLs = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
+	if c.DefaultACLs.Originals == nil {
+		c.DefaultACLs.Originals = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
+		c.DefaultACLs.Current = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
 	}
-	if _, exists := c.DefaultOriginals[key]; !exists {
-		c.DefaultOriginals[key] = base.DefaultACL(key)
+	if _, exists := c.DefaultACLs.Originals[key]; !exists {
+		c.DefaultACLs.Originals[key] = base.DefaultACL(key)
 	}
-	c.DefaultACLs[key] = record
+	c.DefaultACLs.Current[key] = record
 	c.InvalidatePrivateRead()
 }
 
@@ -138,12 +142,12 @@ func (c *Journal) ObserveCreationACL(
 ) authorization.ACLValue {
 	for _, namespace := range []ids.ObjectAddress{{}, schema} {
 		key := catalog.DefaultACLKey{Creator: owner, Schema: namespace, Class: class}
-		if _, private := c.DefaultACLs[key]; !private {
-			if c.DefaultReads == nil {
-				c.DefaultReads = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
+		if _, private := c.DefaultACLs.Current[key]; !private {
+			if c.DefaultACLs.Reads == nil {
+				c.DefaultACLs.Reads = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
 			}
-			if _, exists := c.DefaultReads[key]; !exists {
-				c.DefaultReads[key] = base.DefaultACL(key)
+			if _, exists := c.DefaultACLs.Reads[key]; !exists {
+				c.DefaultACLs.Reads[key] = base.DefaultACL(key)
 			}
 		}
 		if schema == (ids.ObjectAddress{}) {
@@ -159,14 +163,14 @@ func (c *Journal) RecordCandidateDefaults(base *catalog.State, candidate *catalo
 	c.RecordCandidateInitialPrivileges(base, candidate)
 	c.RecordCandidateSecurityLabels(base, candidate)
 	for key, record := range candidate.DefaultReads() {
-		if _, private := c.DefaultACLs[key]; private {
+		if _, private := c.DefaultACLs.Current[key]; private {
 			continue
 		}
-		if c.DefaultReads == nil {
-			c.DefaultReads = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
+		if c.DefaultACLs.Reads == nil {
+			c.DefaultACLs.Reads = make(map[catalog.DefaultACLKey]*catalog.DefaultACLRecord)
 		}
-		if _, exists := c.DefaultReads[key]; !exists {
-			c.DefaultReads[key] = record
+		if _, exists := c.DefaultACLs.Reads[key]; !exists {
+			c.DefaultACLs.Reads[key] = record
 		}
 	}
 	for key, record := range candidate.DefaultACLs() {
@@ -184,7 +188,7 @@ func (c *Journal) MergeCandidate(base, observed *catalog.State, candidate *catal
 	}
 	for address, record := range candidate.InitialReads() {
 		expected := record
-		if original, private := c.InitialOriginals[address]; private {
+		if original, private := c.InitialPrivileges.Originals[address]; private {
 			expected = original
 		}
 		if base.InitialPrivilege(address) != expected {

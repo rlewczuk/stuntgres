@@ -92,7 +92,7 @@ func TestSepgsqlSimulationSharedLabels(t *testing.T) {
 	if journal == nil {
 		t.Fatal("schema creation did not retain a real private catalog journal")
 	}
-	observed, present := journal.LabelReads[key]
+	observed, present := journal.SecurityLabels.Reads[key]
 	if !present || observed != before || journal.Originals[address] != databaseObject {
 		t.Fatal("private transaction did not capture the genuine database-label predecessor")
 	}

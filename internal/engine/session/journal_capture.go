@@ -84,8 +84,8 @@ func (p JournalCapture) temporaryNamespaceLabelIntent(ns *catalog.Namespace, key
 		p.Current.SecurityLabel(key) != nil || p.Committed.SecurityLabel(key) != nil {
 		return false
 	}
-	if pending, exists := p.Journal.SecurityLabels[key]; exists {
-		original, observed := p.Journal.LabelOriginals[key]
+	if pending, exists := p.Journal.SecurityLabels.Current[key]; exists {
+		original, observed := p.Journal.SecurityLabels.Originals[key]
 		return pending == record && observed && original == nil
 	}
 	return record == nil

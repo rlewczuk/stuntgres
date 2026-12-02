@@ -45,7 +45,7 @@ func TestJournalCloneCopiesMapsAndSlotsAndSharesFences(t *testing.T) {
 	c.Enum = probeEnum{clones: &clones}
 	c.AddFence(probeFence(2))
 	c.AddFence(probeFence(1))
-	c.DefaultACLs = map[catalog.DefaultACLKey]*catalog.DefaultACLRecord{{}: nil}
+	c.DefaultACLs.Current = map[catalog.DefaultACLKey]*catalog.DefaultACLRecord{{}: nil}
 
 	n := c.Clone()
 	if clones != 1 || n.Enum == nil {
@@ -55,8 +55,8 @@ func TestJournalCloneCopiesMapsAndSlotsAndSharesFences(t *testing.T) {
 	if _, ok := c.Descriptors[address]; !ok {
 		t.Fatal("clone shares the descriptor map with its source")
 	}
-	if len(n.DefaultACLs) != 1 {
-		t.Fatalf("clone default ACLs = %v", n.DefaultACLs)
+	if len(n.DefaultACLs.Current) != 1 {
+		t.Fatalf("clone default ACLs = %v", n.DefaultACLs.Current)
 	}
 	if len(n.Fences) != 2 || n.Fences[0] != c.Fences[0] || n.Fences[1] != c.Fences[1] {
 		t.Fatalf("clone fences = %v, want %v in recording order", n.Fences, c.Fences)

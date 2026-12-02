@@ -66,13 +66,13 @@ func TestJournalDefaultACLBookkeeping(t *testing.T) {
 	c.Cached, c.CachedBase = catalog.NewRead(nil, base), base
 	record := &catalog.DefaultACLRecord{}
 	c.RecordDefaultACL(base, inSchema, record)
-	if c.DefaultACLs[inSchema] != record || c.DefaultOriginals[inSchema] != nil || len(c.DefaultOriginals) != 1 || c.CachedBase != nil || c.Cached.State() != nil {
+	if c.DefaultACLs.Current[inSchema] != record || c.DefaultACLs.Originals[inSchema] != nil || len(c.DefaultACLs.Originals) != 1 || c.CachedBase != nil || c.Cached.State() != nil {
 		t.Fatal("a default ACL change was not recorded with its original")
 	}
 	view := catalog.NewRead(nil, base)
 	acl := c.ObserveCreationACL(base, view, authorization.PrincipalRef{}, schema, authorization.DefaultTypes)
-	if _, observed := c.DefaultReads[global]; !observed || len(c.DefaultReads) != 1 {
-		t.Fatal("creation did not observe only the committed default", c.DefaultReads)
+	if _, observed := c.DefaultACLs.Reads[global]; !observed || len(c.DefaultACLs.Reads) != 1 {
+		t.Fatal("creation did not observe only the committed default", c.DefaultACLs.Reads)
 	}
 	if !reflect.DeepEqual(acl, catalog.CreationDefaultACL(view, authorization.PrincipalRef{}, schema, authorization.DefaultTypes)) {
 		t.Fatal("creation ACL differs from the view's", acl)

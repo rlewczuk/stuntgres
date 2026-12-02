@@ -25,15 +25,9 @@ type Journal struct {
 	Originals            map[ids.ObjectAddress]catalog.Descriptor
 	Descriptors          map[ids.ObjectAddress]catalog.Descriptor
 	Names                map[ids.NameKey]ids.ObjectAddress
-	DefaultACLs          map[catalog.DefaultACLKey]*catalog.DefaultACLRecord
-	DefaultOriginals     map[catalog.DefaultACLKey]*catalog.DefaultACLRecord
-	DefaultReads         map[catalog.DefaultACLKey]*catalog.DefaultACLRecord
-	InitialPrivileges    map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord
-	InitialOriginals     map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord
-	InitialReads         map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord
-	SecurityLabels       map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord
-	LabelOriginals       map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord
-	LabelReads           map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord
+	DefaultACLs          RecordOverlay[catalog.DefaultACLKey, *catalog.DefaultACLRecord]
+	InitialPrivileges    RecordOverlay[ids.ObjectAddress, *catalog.InitialPrivilegeRecord]
+	SecurityLabels       RecordOverlay[catalog.SecurityLabelKey, *catalog.SecurityLabelRecord]
 	Generators           map[ids.ObjectAddress]*storage.SequenceGenerator
 	Storage              map[ids.ObjectAddress]StorageChange
 	// Deferred genuine tuple debris retains its exact heap incarnation until
@@ -156,9 +150,9 @@ func (c *Journal) Clone() *Journal {
 	n.ParameterWritten, n.ParameterIncarnation = c.ParameterWritten, c.ParameterIncarnation
 	n.DiscardedHeaps = c.DiscardedHeaps[:len(c.DiscardedHeaps):len(c.DiscardedHeaps)]
 	cloneDefaults(c, n)
-	n.SecurityLabels = maps.Clone(c.SecurityLabels)
-	n.LabelOriginals = maps.Clone(c.LabelOriginals)
-	n.LabelReads = maps.Clone(c.LabelReads)
+	n.SecurityLabels.Current = maps.Clone(c.SecurityLabels.Current)
+	n.SecurityLabels.Originals = maps.Clone(c.SecurityLabels.Originals)
+	n.SecurityLabels.Reads = maps.Clone(c.SecurityLabels.Reads)
 	if c.Enum != nil {
 		n.Enum = c.Enum.Clone()
 	}
@@ -222,19 +216,19 @@ func (c *Journal) unlockPrivateRead() {
 }
 
 func cloneDefaults(source *Journal, next *Journal) {
-	if len(source.InitialPrivileges) != 0 {
-		next.InitialPrivileges = catalog.CloneInitialPrivileges(source.InitialPrivileges)
-		next.InitialOriginals = catalog.CloneInitialPrivileges(source.InitialOriginals)
+	if len(source.InitialPrivileges.Current) != 0 {
+		next.InitialPrivileges.Current = catalog.CloneInitialPrivileges(source.InitialPrivileges.Current)
+		next.InitialPrivileges.Originals = catalog.CloneInitialPrivileges(source.InitialPrivileges.Originals)
 	}
-	if len(source.InitialReads) != 0 {
-		next.InitialReads = catalog.CloneInitialPrivileges(source.InitialReads)
+	if len(source.InitialPrivileges.Reads) != 0 {
+		next.InitialPrivileges.Reads = catalog.CloneInitialPrivileges(source.InitialPrivileges.Reads)
 	}
-	if len(source.DefaultACLs) != 0 {
-		next.DefaultACLs = catalog.CloneDefaultACLs(source.DefaultACLs)
-		next.DefaultOriginals = catalog.CloneDefaultACLs(source.DefaultOriginals)
+	if len(source.DefaultACLs.Current) != 0 {
+		next.DefaultACLs.Current = catalog.CloneDefaultACLs(source.DefaultACLs.Current)
+		next.DefaultACLs.Originals = catalog.CloneDefaultACLs(source.DefaultACLs.Originals)
 	}
-	if len(source.DefaultReads) != 0 {
-		next.DefaultReads = catalog.CloneDefaultACLs(source.DefaultReads)
+	if len(source.DefaultACLs.Reads) != 0 {
+		next.DefaultACLs.Reads = catalog.CloneDefaultACLs(source.DefaultACLs.Reads)
 	}
 }
 

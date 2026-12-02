@@ -31,7 +31,7 @@ func logicalEffects(op *session.Operation, phase *session.TwoPhasePublish, scope
 // transaction's XID and decodes as an otherwise empty transaction. Sequence
 // advancement alone is not such a write.
 func journalChangesCatalog(c *session.Journal) bool {
-	return c != nil && (len(c.Descriptors) != 0 || len(c.Names) != 0 || len(c.DefaultACLs) != 0 || len(c.InitialPrivileges) != 0 ||
+	return c != nil && (len(c.Descriptors) != 0 || len(c.Names) != 0 || len(c.DefaultACLs.Current) != 0 || len(c.InitialPrivileges.Current) != 0 ||
 		len(c.Storage) != 0 || len(c.Statistics) != 0 || c.Roles != nil || index.JournalOf(c.Indexes).Pending())
 }
 

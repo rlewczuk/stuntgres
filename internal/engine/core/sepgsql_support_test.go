@@ -399,7 +399,7 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 				t.Fatal(err)
 			}
 			journal := scope.Catalog
-			if journal == nil || journal.LabelReads[parentKey] != parentLabel {
+			if journal == nil || journal.SecurityLabels.Reads[parentKey] != parentLabel {
 				t.Fatal("generated cohort lost its actual parent-label observation")
 			}
 			e.Mu.Lock()
@@ -427,8 +427,8 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 				seen[form] = true
 				procedures = append(procedures, procedure)
 				key := catalog.SecurityLabelKey{Object: procedure.Address(), Provider: "selinux"}
-				label := journal.SecurityLabels[key]
-				original, observed := journal.LabelOriginals[key]
+				label := journal.SecurityLabels.Current[key]
+				original, observed := journal.SecurityLabels.Originals[key]
 				if label == nil || label.Label != "P" || label.PolicyID != "actual-support-owners" || label.PolicyVersion != "1" ||
 					private.State().SecurityLabel(key) != label || !observed || original != nil ||
 					before.Get(procedure.Address()) != nil || before.State().SecurityLabel(key) != nil {
@@ -468,11 +468,11 @@ func TestSepgsqlSimulationSupport(t *testing.T) {
 			for _, procedure := range procedures {
 				key := catalog.SecurityLabelKey{Object: procedure.Address(), Provider: "selinux"}
 				if before.Get(procedure.Address()) != nil || before.State().SecurityLabel(key) != nil ||
-					private.Get(procedure.Address()) != procedure || private.State().SecurityLabel(key) != journal.SecurityLabels[key] {
+					private.Get(procedure.Address()) != procedure || private.State().SecurityLabel(key) != journal.SecurityLabels.Current[key] {
 					t.Fatal("finalization mutated retained generated cohort reads", outcome)
 				}
 				if outcome == "commit" {
-					if current.Get(procedure.Address()) == nil || current.State().SecurityLabel(key) != journal.SecurityLabels[key] {
+					if current.Get(procedure.Address()) == nil || current.State().SecurityLabel(key) != journal.SecurityLabels.Current[key] {
 						t.Fatal("successful generated cohort lost a real constructor or label")
 					}
 				} else if current.Get(procedure.Address()) != nil || current.State().SecurityLabel(key) != nil {

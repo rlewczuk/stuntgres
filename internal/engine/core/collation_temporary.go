@@ -24,13 +24,13 @@ func (e *Engine) definitionCreationNamespaceLocked(auth *AuthorizationView, stag
 	// Namespace postcreate already ran at the actual ordered creation site.
 	// Transfer its exact observations and generated labels, not a second hook
 	// invocation under a potentially later subject or map iteration order.
-	if len(changes.SecurityLabels) != 0 {
+	if len(changes.SecurityLabels.Current) != 0 {
 		database := e.Catalog.Owner.DatabaseAddress()
 		if stage.DatabaseAuthority != auth.Catalog.Get(database) || stage.DatabasePredecessor != changes.Originals[database] {
 			return ids.ObjectRef{}, catalog.Conflict{}
 		}
 	}
-	for key, record := range changes.LabelReads {
+	for key, record := range changes.SecurityLabels.Reads {
 		address := key.Object
 		address.SubID = 0
 		if stage.Base.Get(address) != auth.Catalog.Get(address) || stage.Base.State().SecurityLabel(key) != record {
@@ -43,7 +43,7 @@ func (e *Engine) definitionCreationNamespaceLocked(auth *AuthorizationView, stag
 			return ids.ObjectRef{}, err
 		}
 	}
-	for key, record := range changes.SecurityLabels {
+	for key, record := range changes.SecurityLabels.Current {
 		stage.RecordSecurityLabel(key, record)
 	}
 	if len(changes.Descriptors) != 0 {

@@ -9,25 +9,25 @@ import (
 // statements, including observed absence and a transaction's own tombstones.
 func (c *Journal) RecordCandidateInitialPrivileges(base *catalog.State, candidate *catalog.Candidate) {
 	for address, record := range candidate.InitialReads() {
-		if _, private := c.InitialPrivileges[address]; private {
+		if _, private := c.InitialPrivileges.Current[address]; private {
 			continue
 		}
-		if c.InitialReads == nil {
-			c.InitialReads = make(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord)
+		if c.InitialPrivileges.Reads == nil {
+			c.InitialPrivileges.Reads = make(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord)
 		}
-		if _, exists := c.InitialReads[address]; !exists {
-			c.InitialReads[address] = record
+		if _, exists := c.InitialPrivileges.Reads[address]; !exists {
+			c.InitialPrivileges.Reads[address] = record
 		}
 	}
 	for address, record := range candidate.InitialPrivileges() {
-		if c.InitialOriginals == nil {
-			c.InitialOriginals = make(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord)
-			c.InitialPrivileges = make(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord)
+		if c.InitialPrivileges.Originals == nil {
+			c.InitialPrivileges.Originals = make(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord)
+			c.InitialPrivileges.Current = make(map[ids.ObjectAddress]*catalog.InitialPrivilegeRecord)
 		}
-		if _, exists := c.InitialOriginals[address]; !exists {
-			c.InitialOriginals[address] = base.InitialPrivilege(address)
+		if _, exists := c.InitialPrivileges.Originals[address]; !exists {
+			c.InitialPrivileges.Originals[address] = base.InitialPrivilege(address)
 		}
-		c.InitialPrivileges[address] = record
+		c.InitialPrivileges.Current[address] = record
 		c.InvalidatePrivateRead()
 	}
 }

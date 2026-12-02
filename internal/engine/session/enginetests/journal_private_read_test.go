@@ -177,7 +177,7 @@ func TestJournalClonePrivateReadAllInputs(t *testing.T) {
 	}
 	child := parent.Clone()
 	if child.PrivateRead(owner, base).State() != view.State() || !child.ParameterWritten || child.ParameterIncarnation != 7 ||
-		child.Descriptors[anchor.Address()] != anchor || child.DefaultACLs[key] != defaultACL || child.InitialPrivileges[schema.Address()] != initial || child.SecurityLabels[labelKey] != label {
+		child.Descriptors[anchor.Address()] != anchor || child.DefaultACLs.Current[key] != defaultACL || child.InitialPrivileges.Current[schema.Address()] != initial || child.SecurityLabels.Current[labelKey] != label {
 		t.Fatal("clone did not copy every private-read input before sharing its immutable view")
 	}
 	child.RecordDescriptor(base, anchor.Address(), nil)
@@ -195,7 +195,7 @@ func TestJournalClonePrivateReadAllInputs(t *testing.T) {
 	}
 	if parent.PrivateRead(owner, base).State() != view.State() || view.Get(anchor.Address()) != anchor || view.State().DefaultACL(key) != defaultACL ||
 		view.State().InitialPrivilege(schema.Address()) != initial || view.State().SecurityLabel(labelKey) != label || view.State().ParameterIncarnation() != 7 ||
-		parent.Descriptors[anchor.Address()] != anchor || parent.DefaultACLs[key] != defaultACL || parent.InitialPrivileges[schema.Address()] != initial || parent.SecurityLabels[labelKey] != label {
+		parent.Descriptors[anchor.Address()] != anchor || parent.DefaultACLs.Current[key] != defaultACL || parent.InitialPrivileges.Current[schema.Address()] != initial || parent.SecurityLabels.Current[labelKey] != label {
 		t.Fatal("child changed aliased parent maps, parameter flags or saved immutable projection")
 	}
 }

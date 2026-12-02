@@ -119,18 +119,18 @@ func TestPGInitPrivsPublication(t *testing.T) {
 	if journal.PrivateRead(&f.e.Catalog.Owner, published).State().InitialPrivilege(f.schema) != nil || savepoint.PrivateRead(&f.e.Catalog.Owner, published).State().InitialPrivilege(f.schema) == nil || view.State().InitialPrivilege(f.schema) == nil {
 		t.Fatal("savepoint or cached private read lost immutable history")
 	}
-	if savepoint.InitialOriginals[f.schema] != published.InitialPrivilege(f.schema) {
+	if savepoint.InitialPrivileges.Originals[f.schema] != published.InitialPrivilege(f.schema) {
 		t.Fatal("savepoint did not retain the publication predecessor")
 	}
-	if !catalog.InitialPrivilegesUnchanged(published, savepoint.InitialOriginals) {
+	if !catalog.InitialPrivilegesUnchanged(published, savepoint.InitialPrivileges.Originals) {
 		t.Fatal("unchanged journal predecessor conflicted")
 	}
 	merge := session.NewJournal()
-	if err := merge.MergeCandidate(published, published, &candidate); err != nil || merge.PrivateRead(&f.e.Catalog.Owner, published).State().InitialPrivilege(f.schema) != nil || merge.InitialOriginals[f.schema] != published.InitialPrivilege(f.schema) {
+	if err := merge.MergeCandidate(published, published, &candidate); err != nil || merge.PrivateRead(&f.e.Catalog.Owner, published).State().InitialPrivilege(f.schema) != nil || merge.InitialPrivileges.Originals[f.schema] != published.InitialPrivilege(f.schema) {
 		t.Fatal("candidate merge lost initial-only tombstone or observation", err)
 	}
 	stale := session.NewJournal()
-	if err := stale.MergeCandidate(base.State(), published, &candidate); err == nil || len(stale.InitialPrivileges) != 0 || len(stale.Descriptors) != 0 {
+	if err := stale.MergeCandidate(base.State(), published, &candidate); err == nil || len(stale.InitialPrivileges.Current) != 0 || len(stale.Descriptors) != 0 {
 		t.Fatal("failed merge recorded a partial history", err)
 	}
 	broken := f.e.BeginCatalogStage(f.e.CatalogRead())
@@ -251,7 +251,7 @@ func pgInitPrivsRepeatedPrivateHistory(t *testing.T) {
 		if err != nil {
 			t.Fatal("private writes became committed predecessor observations", err)
 		}
-		if journal.InitialOriginals[f.schema] != nil || journal.InitialReads[f.schema] != nil || journal.Originals[f.schema] != original {
+		if journal.InitialPrivileges.Originals[f.schema] != nil || journal.InitialPrivileges.Reads[f.schema] != nil || journal.Originals[f.schema] != original {
 			t.Fatal("repeated private change replaced committed absence or descriptor predecessor")
 		}
 	}

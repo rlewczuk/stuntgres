@@ -7,14 +7,14 @@ import (
 
 func (c *Journal) RecordCandidateSecurityLabels(base *catalog.State, candidate *catalog.Candidate) {
 	for key, record := range candidate.SecurityLabelReads() {
-		if _, private := c.SecurityLabels[key]; private {
+		if _, private := c.SecurityLabels.Current[key]; private {
 			continue
 		}
-		if c.LabelReads == nil {
-			c.LabelReads = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
+		if c.SecurityLabels.Reads == nil {
+			c.SecurityLabels.Reads = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
 		}
-		if _, exists := c.LabelReads[key]; !exists {
-			c.LabelReads[key] = record
+		if _, exists := c.SecurityLabels.Reads[key]; !exists {
+			c.SecurityLabels.Reads[key] = record
 		}
 	}
 	for key, record := range candidate.SecurityLabelChanges() {
@@ -26,20 +26,20 @@ func (c *Journal) RecordCandidateSecurityLabels(base *catalog.State, candidate *
 // later command replaces or removes the same transaction-private association.
 // The caller owns the journal and holds Engine.Mu; records are immutable.
 func (c *Journal) RecordSecurityLabel(committed *catalog.State, key catalog.SecurityLabelKey, record *catalog.SecurityLabelRecord) {
-	if c.LabelOriginals == nil {
-		c.LabelOriginals = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
-		c.SecurityLabels = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
+	if c.SecurityLabels.Originals == nil {
+		c.SecurityLabels.Originals = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
+		c.SecurityLabels.Current = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
 	}
-	if _, exists := c.LabelOriginals[key]; !exists {
-		c.LabelOriginals[key] = committed.SecurityLabel(key)
+	if _, exists := c.SecurityLabels.Originals[key]; !exists {
+		c.SecurityLabels.Originals[key] = committed.SecurityLabel(key)
 	}
-	c.SecurityLabels[key] = record
+	c.SecurityLabels.Current[key] = record
 	c.InvalidatePrivateRead()
 }
 func (c *Journal) mergeSecurityLabels(base, observed *catalog.State, candidate *catalog.Candidate) error {
 	for key, record := range candidate.SecurityLabelReads() {
 		expected := record
-		if original, private := c.LabelOriginals[key]; private {
+		if original, private := c.SecurityLabels.Originals[key]; private {
 			expected = original
 		}
 		object := key.Object
@@ -77,16 +77,16 @@ func (c *Journal) ObserveSecurityLabelPredecessor(
 	if previous, present := c.Originals[address]; present && previous != object {
 		return catalog.Conflict{}
 	}
-	if previous, present := c.LabelReads[key]; present && previous != record {
+	if previous, present := c.SecurityLabels.Reads[key]; present && previous != record {
 		return catalog.Conflict{}
 	}
 	if key.Object.ClassID == 0 || key.Object.ObjectID == 0 {
 		return ids.ErrCatalogReplaced
 	}
 	c.Originals[address] = object
-	if c.LabelReads == nil {
-		c.LabelReads = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
+	if c.SecurityLabels.Reads == nil {
+		c.SecurityLabels.Reads = make(map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord)
 	}
-	c.LabelReads[key] = record
+	c.SecurityLabels.Reads[key] = record
 	return nil
 }

@@ -42,15 +42,15 @@ func TestDefaultPrivilegesCloneStage(t *testing.T) {
 	changes.RecordCandidateDefaults(f.e.Catalog.State, &stage.Candidate)
 	private := f.e.PrivateCatalogLocked(changes)
 	f.e.Mu.Unlock()
-	if private.State().DefaultACL(key) != nil || changes.DefaultOriginals[key] != record {
+	if private.State().DefaultACL(key) != nil || changes.DefaultACLs.Originals[key] != record {
 		t.Fatal("default-only private overlay")
 	}
 	cloned := changes.Clone()
-	delete(cloned.DefaultACLs, key)
-	delete(cloned.DefaultOriginals, key)
-	delete(cloned.DefaultReads, key)
+	delete(cloned.DefaultACLs.Current, key)
+	delete(cloned.DefaultACLs.Originals, key)
+	delete(cloned.DefaultACLs.Reads, key)
 	cloned.InvalidatePrivateRead()
-	if _, ok := changes.DefaultACLs[key]; !ok || changes.DefaultOriginals[key] != record || changes.DefaultReads[key] != record {
+	if _, ok := changes.DefaultACLs.Current[key]; !ok || changes.DefaultACLs.Originals[key] != record || changes.DefaultACLs.Reads[key] != record {
 		t.Fatal("cloned sparse maps aliased source")
 	}
 	// A cached descriptor-empty overlay must invalidate when defaults change.
@@ -97,7 +97,7 @@ func TestDefaultPrivilegesRetainedMessage(t *testing.T) {
 	if err != nil || combined.Get(table.Address()) != table || authorization.ACLRights(table.Security.ACL, f.owner, []authorization.PrincipalRef{f.reader}, authorization.SelectPrivilege, false)&authorization.SelectPrivilege != authorization.SelectPrivilege {
 		t.Fatal("later retained creation missed default", err)
 	}
-	if _, observed := changes.DefaultReads[key]; observed {
+	if _, observed := changes.DefaultACLs.Reads[key]; observed {
 		t.Fatal("private default output was fenced as committed input")
 	}
 	prepared, err := core.EnginePreparePrivateCatalog(f.e, context.Background(), changes, committedCatalog.Epoch())
@@ -143,7 +143,7 @@ func TestTransactionalPrivilegesCreation(t *testing.T) {
 	f.e.Mu.Lock()
 	core.EngineStageCatalogChangesLocked(f.e, stage, merged)
 	f.e.Mu.Unlock()
-	if _, observed := merged.DefaultReads[key]; observed {
+	if _, observed := merged.DefaultACLs.Reads[key]; observed {
 		t.Fatal("private policy recorded as a committed journal predecessor")
 	}
 	saved := own.Security.ACL

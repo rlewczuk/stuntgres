@@ -134,13 +134,13 @@ func (s *StatementScope) AcquireJournalRoleDependenciesRelock(changes *session.J
 			}
 		}
 	}, func(yield func(catalog.DefaultACLKey, *catalog.DefaultACLRecord) bool) {
-		for key, record := range changes.DefaultACLs {
+		for key, record := range changes.DefaultACLs.Current {
 			if !yield(key, record) {
 				return
 			}
 		}
 	}, func(yield func(ids.ObjectAddress, *catalog.InitialPrivilegeRecord) bool) {
-		for address, record := range changes.InitialPrivileges {
+		for address, record := range changes.InitialPrivileges.Current {
 			if !yield(address, record) {
 				return
 			}

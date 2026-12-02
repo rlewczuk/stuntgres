@@ -45,7 +45,7 @@ func TestJournalSecurityLabelFirstPredecessor(t *testing.T) {
 	journal := NewJournal()
 	journal.Cached, journal.CachedBase = catalog.NewRead(nil, base), base
 	journal.RecordSecurityLabel(base, key, next)
-	if journal.LabelOriginals[key] != original || journal.SecurityLabels[key] != next ||
+	if journal.SecurityLabels.Originals[key] != original || journal.SecurityLabels.Current[key] != next ||
 		journal.CachedBase != nil || journal.Cached.State() != nil || base.SecurityLabel(key) != original {
 		t.Fatal("direct label recording lost immutable first predecessor/cache invalidation")
 	}
@@ -54,18 +54,18 @@ func TestJournalSecurityLabelFirstPredecessor(t *testing.T) {
 	candidate := catalog.NewCandidate(catalog.NewRead(&catalog.Owner{}, later))
 	candidate.RecordSecurityLabel(key, nil)
 	journal.RecordCandidateSecurityLabels(later, &candidate)
-	if got, present := journal.SecurityLabels[key]; !present || got != nil || journal.LabelOriginals[key] != original {
+	if got, present := journal.SecurityLabels.Current[key]; !present || got != nil || journal.SecurityLabels.Originals[key] != original {
 		t.Fatal("candidate recorder replaced first committed predecessor")
 	}
 	fresh := key
 	fresh.Object.ObjectID++
 	journal.RecordSecurityLabel(base, fresh, next)
-	if got, present := journal.LabelOriginals[fresh]; !present || got != nil {
+	if got, present := journal.SecurityLabels.Originals[fresh]; !present || got != nil {
 		t.Fatal("new sequence lost committed absent association")
 	}
 	clone := journal.Clone()
 	clone.RecordSecurityLabel(later, fresh, original)
-	if clone.LabelOriginals[fresh] != nil || clone.SecurityLabels[fresh] != original || journal.SecurityLabels[fresh] != next {
+	if clone.SecurityLabels.Originals[fresh] != nil || clone.SecurityLabels.Current[fresh] != original || journal.SecurityLabels.Current[fresh] != next {
 		t.Fatal("clone/savepoint changed parent label maps or nil predecessor")
 	}
 }

@@ -148,13 +148,14 @@ func (e *Engine) CatalogPreflightLocked(c *session.Journal) error {
 			roles = c.Roles
 		}
 	}
-	if !catalog.DefaultRecordsUnchanged(e.Catalog.State, c.DefaultOriginals) || !catalog.DefaultRecordsUnchanged(e.Catalog.State, c.DefaultReads) {
+	if !catalog.DefaultRecordsUnchanged(e.Catalog.State, c.DefaultACLs.Originals) || !catalog.DefaultRecordsUnchanged(e.Catalog.State, c.DefaultACLs.Reads) {
 		return catalog.Conflict{}
 	}
-	if !catalog.InitialPrivilegesUnchanged(e.Catalog.State, c.InitialOriginals) || !catalog.InitialPrivilegesUnchanged(e.Catalog.State, c.InitialReads) {
+	if !catalog.InitialPrivilegesUnchanged(e.Catalog.State, c.InitialPrivileges.Originals) ||
+		!catalog.InitialPrivilegesUnchanged(e.Catalog.State, c.InitialPrivileges.Reads) {
 		return catalog.Conflict{}
 	}
-	if !catalog.SecurityLabelsUnchanged(e.Catalog.State, c.LabelOriginals) || !catalog.SecurityLabelsUnchanged(e.Catalog.State, c.LabelReads) {
+	if !catalog.SecurityLabelsUnchanged(e.Catalog.State, c.SecurityLabels.Originals) || !catalog.SecurityLabelsUnchanged(e.Catalog.State, c.SecurityLabels.Reads) {
 		return catalog.Conflict{}
 	}
 	view := e.PrivateCatalogLocked(c)

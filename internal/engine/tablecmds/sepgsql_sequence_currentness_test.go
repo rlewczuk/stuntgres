@@ -332,9 +332,9 @@ func TestSepgsqlSimulationSequenceCreateCurrentness(t *testing.T) {
 		namespace := private.NameAddress(ids.NameKey{ClassID: ids.NamespaceClassID, Name: "own_private"})
 		address := private.NameAddress(ids.NameKey{ClassID: ids.RelationClassID, Namespace: namespace, Name: "child"})
 		key := catalog.SecurityLabelKey{Object: namespace, Provider: "selinux"}
-		observed, present := journal.LabelReads[key]
+		observed, present := journal.SecurityLabels.Reads[key]
 		if namespace.ObjectID == 0 || !present || observed != nil || journal.Originals[namespace] != nil ||
-			journal.LabelOriginals[key] != nil || private.State().SecurityLabel(key).Label != "Q" ||
+			journal.SecurityLabels.Originals[key] != nil || private.State().SecurityLabel(key).Label != "Q" ||
 			e.CatalogRead().State() != before.State() {
 			t.Fatal("private parent was substituted for its committed absent predecessor", journal)
 		}

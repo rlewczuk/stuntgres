@@ -59,9 +59,9 @@ func TestJournalCaptureObserve(t *testing.T) {
 				key := catalog.SecurityLabelKey{Object: ns.Address(), Provider: "selinux"}
 				switch change {
 				case "pending", "pending_copy", "base_label_copy", "missing_pending", "missing_label_original", "nonnil_label_original", "replaced_label":
-					journal.SecurityLabels = map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord{key: {Label: "P"}}
-					journal.LabelOriginals = map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord{key: nil}
-					journal.LabelReads = map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord{key: nil}
+					journal.SecurityLabels.Current = map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord{key: {Label: "P"}}
+					journal.SecurityLabels.Originals = map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord{key: nil}
+					journal.SecurityLabels.Reads = map[catalog.SecurityLabelKey]*catalog.SecurityLabelRecord{key: nil}
 				}
 				base := journal.PrivateRead(owner, committed)
 				candidate := catalog.NewCandidate(base)
@@ -132,8 +132,8 @@ func TestJournalCaptureObserve(t *testing.T) {
 					state.SetSecurityLabel(key, &catalog.SecurityLabelRecord{Label: "P"})
 					capture.Current = state
 				case "pending_copy":
-					copy := *journal.SecurityLabels[key]
-					journal.SecurityLabels[key] = &copy
+					copy := *journal.SecurityLabels.Current[key]
+					journal.SecurityLabels.Current[key] = &copy
 					journal.InvalidatePrivateRead()
 				case "base_label_copy":
 					state := catalog.CloneState(base.State())
@@ -141,12 +141,12 @@ func TestJournalCaptureObserve(t *testing.T) {
 					state.SetSecurityLabel(key, &copy)
 					candidate.Base = catalog.NewRead(owner, state)
 				case "missing_pending":
-					delete(journal.SecurityLabels, key)
+					delete(journal.SecurityLabels.Current, key)
 					journal.InvalidatePrivateRead()
 				case "missing_label_original":
-					delete(journal.LabelOriginals, key)
+					delete(journal.SecurityLabels.Originals, key)
 				case "nonnil_label_original":
-					journal.LabelOriginals[key] = &catalog.SecurityLabelRecord{Label: "P"}
+					journal.SecurityLabels.Originals[key] = &catalog.SecurityLabelRecord{Label: "P"}
 				case "committed_label":
 					state := catalog.CloneState(committed)
 					state.SetSecurityLabel(key, &catalog.SecurityLabelRecord{Label: "P"})
@@ -171,18 +171,18 @@ func TestJournalCaptureObserve(t *testing.T) {
 					}
 					journal.RecordCandidateSecurityLabels(committed, &candidate)
 					original, exists := journal.Originals[ns.Address()]
-					label, observed := journal.LabelReads[key]
+					label, observed := journal.SecurityLabels.Reads[key]
 					if !exists || original != nil || journal.Names[name] != (ids.ObjectAddress{}) || !observed || label != nil {
 						t.Fatal("capture refreshed original object/name/label absence fences")
 					}
 					peer := catalog.CloneState(committed)
 					peer.SetSecurityLabel(key, &catalog.SecurityLabelRecord{Label: "P"})
-					if catalog.SecurityLabelsUnchanged(peer, journal.LabelReads) {
+					if catalog.SecurityLabelsUnchanged(peer, journal.SecurityLabels.Reads) {
 						t.Fatal("peer label appearance passed the retained final read fence")
 					}
 					if change == "pending" {
-						original, exists := journal.LabelOriginals[key]
-						if !exists || original != nil || journal.SecurityLabels[key] != base.State().SecurityLabel(key) {
+						original, exists := journal.SecurityLabels.Originals[key]
+						if !exists || original != nil || journal.SecurityLabels.Current[key] != base.State().SecurityLabel(key) {
 							t.Fatal("capture replaced original absence or lost exact own-pending label")
 						}
 					}

@@ -134,7 +134,7 @@ func (s *StatementScope) cleanConcurrentDropJournal() bool {
 	// cached catalog is not an effect and remains in use by final callbacks.
 	c := s.Catalog
 	return c == nil || s.EventCommand != nil && s.EventCommand.holdsEffects &&
-		!journalChangesCatalog(c) && !c.ParameterWritten && len(c.SecurityLabels) == 0 &&
+		!journalChangesCatalog(c) && !c.ParameterWritten && len(c.SecurityLabels.Current) == 0 &&
 		len(c.Generators) == 0 && len(c.DiscardedHeaps) == 0 && len(c.Dependencies) == 0 &&
 		c.Enum == nil && len(c.RetiredRoles) == 0 && len(c.Fences) == 0 && c.Domain == nil && !c.DomainChanged
 }
