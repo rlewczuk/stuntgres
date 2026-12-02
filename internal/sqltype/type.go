@@ -126,31 +126,6 @@ type codec interface {
 	SQLLiteral(context.Context, Value) (string, error)
 }
 
-// extensionType names the extension-provided type a descriptor represents, if any.
-type extensionType uint8
-
-const (
-	extNone extensionType = iota
-	extQueryInt
-	extIntbigGkey
-	extGiSTStorageKey
-	extSeg
-	extLquery
-	extLtree
-	extLtxtquery
-	extHstore
-	extCube
-	extCitext
-	extEAN13
-	extISBN
-	extISBN13
-	extISMN
-	extISMN13
-	extISSN
-	extISSN13
-	extUPC
-)
-
 // Descriptor has no mutable or execution-local state. Catalogs own generations.
 type Descriptor struct {
 	id                                  ID
@@ -596,35 +571,8 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 		return Value{}, fmt.Errorf("invalid XML payload")
 	}
 	fromEnum, toEnum := v.typ.BaseType(), d.BaseType()
-	if fromEnum.IsHstore() != toEnum.IsHstore() || fromEnum.IsHstore() && (fromEnum != toEnum || !v.null && !v.validHstore()) {
-		return Value{}, fmt.Errorf("incompatible hstore generation")
-	}
-	if fromEnum.IsCitext() != toEnum.IsCitext() || fromEnum.IsCitext() && fromEnum != toEnum {
-		return Value{}, fmt.Errorf("incompatible citext generation")
-	}
-	if fromEnum.IsEan13() != toEnum.IsEan13() || fromEnum.IsEan13() && (fromEnum != toEnum || !v.null && !v.validEan13()) {
-		return Value{}, fmt.Errorf("incompatible ean13 generation")
-	}
-	if fromEnum.IsIsbn() != toEnum.IsIsbn() || fromEnum.IsIsbn() && (fromEnum != toEnum || !v.null && !v.validIsbn()) {
-		return Value{}, fmt.Errorf("incompatible isbn generation")
-	}
-	if fromEnum.IsIsbn13() != toEnum.IsIsbn13() || fromEnum.IsIsbn13() && (fromEnum != toEnum || !v.null && !v.validIsbn13()) {
-		return Value{}, fmt.Errorf("incompatible isbn13 generation")
-	}
-	if fromEnum.IsIsmn() != toEnum.IsIsmn() || fromEnum.IsIsmn() && (fromEnum != toEnum || !v.null && !v.validIsmn()) {
-		return Value{}, fmt.Errorf("incompatible ismn generation")
-	}
-	if fromEnum.IsIsmn13() != toEnum.IsIsmn13() || fromEnum.IsIsmn13() && (fromEnum != toEnum || !v.null && !v.validIsmn13()) {
-		return Value{}, fmt.Errorf("incompatible ismn13 generation")
-	}
-	if fromEnum.IsIssn() != toEnum.IsIssn() || fromEnum.IsIssn() && (fromEnum != toEnum || !v.null && !v.validIssn()) {
-		return Value{}, fmt.Errorf("incompatible issn generation")
-	}
-	if fromEnum.IsIssn13() != toEnum.IsIssn13() || fromEnum.IsIssn13() && (fromEnum != toEnum || !v.null && !v.validIssn13()) {
-		return Value{}, fmt.Errorf("incompatible issn13 generation")
-	}
-	if fromEnum.IsUpc() != toEnum.IsUpc() || fromEnum.IsUpc() && (fromEnum != toEnum || !v.null && !v.validUpc()) {
-		return Value{}, fmt.Errorf("incompatible upc generation")
+	if err := retagInstalled(fromEnum, toEnum, &v, retagBeforeEnum[:]); err != nil {
+		return Value{}, err
 	}
 	if fromEnum.IsEnum() != toEnum.IsEnum() {
 		return Value{}, fmt.Errorf("incompatible enum declaration")
@@ -637,33 +585,8 @@ func (v Value) Retag(d *Descriptor) (Value, error) {
 			return Value{}, fmt.Errorf("foreign enum member")
 		}
 	}
-	if fromEnum.IsSeg() != toEnum.IsSeg() || fromEnum.IsSeg() && !v.null && !v.seg.valid() {
-		return Value{}, fmt.Errorf("incompatible seg payload")
-	}
-	if fromEnum.IsQueryInt() != toEnum.IsQueryInt() {
-		return Value{}, fmt.Errorf("incompatible query_int declaration")
-	}
-	if fromEnum.IsQueryInt() && !v.null && !v.validQueryInt() {
-		return Value{}, fmt.Errorf("invalid query_int payload")
-	}
-	if fromEnum.IsIntbigGkey() != toEnum.IsIntbigGkey() || fromEnum.IsIntbigGkey() && !v.null {
-		return Value{}, fmt.Errorf("incompatible intbig_gkey declaration or payload")
-	}
-	if fromEnum.IsGiSTStorageKey() != toEnum.IsGiSTStorageKey() ||
-		fromEnum.IsGiSTStorageKey() && (!v.null || fromEnum.gistKeyLength != toEnum.gistKeyLength) {
-		return Value{}, fmt.Errorf("incompatible GiST storage key declaration or payload")
-	}
-	if fromEnum.IsLquery() != toEnum.IsLquery() || fromEnum.IsLquery() && (fromEnum != toEnum || !v.null && !v.validLquery()) {
-		return Value{}, fmt.Errorf("incompatible lquery generation or payload")
-	}
-	if fromEnum.IsLtxtquery() != toEnum.IsLtxtquery() || fromEnum.IsLtxtquery() && (fromEnum != toEnum || !v.null && !v.validLtxtquery()) {
-		return Value{}, fmt.Errorf("incompatible ltxtquery generation or payload")
-	}
-	if fromEnum.IsLtree() != toEnum.IsLtree() || fromEnum.IsLtree() && (fromEnum != toEnum || !v.null && !v.validLtree()) {
-		return Value{}, fmt.Errorf("incompatible ltree generation or payload")
-	}
-	if fromEnum.IsCube() != toEnum.IsCube() || fromEnum.IsCube() && !v.null && !v.validCube() {
-		return Value{}, fmt.Errorf("incompatible cube payload")
+	if err := retagInstalled(fromEnum, toEnum, &v, retagAfterEnum[:]); err != nil {
+		return Value{}, err
 	}
 	if d.IsDomain() {
 		from, to := v.typ.Usage().BaseUsage(), d.Usage().BaseUsage()
