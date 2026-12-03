@@ -144,7 +144,7 @@ func TestMergeReturningOutputDemand(t *testing.T) {
 		if !b.Returning.ReadRequired {
 			t.Fatal("zero-member target whole row lost SELECT demand")
 		}
-		c := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, MergeReturning: true, MergeAction: b.Merge.Arms[0].Action}}
+		c := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Merge: exec.MergeRow{Returning: true, Action: b.Merge.Arms[0].Action}}}
 		for i, expr := range b.Returning.Expressions {
 			v, err := expr.Eval(&c)
 			if err != nil || v.IsNull() != (i == 1) || v.Type().CompositeLen() != 0 {
@@ -164,8 +164,8 @@ func TestMergeReturningOutputDemand(t *testing.T) {
 		value, _ := sqltype.Integer(typ, 1)
 		calls := 0
 		expr := plan.ColumnExpr{Info: expr.Info{Usage: typ.Usage()}, Scope: 1, Frame: 4, Slot: 0, MergeSource: true, Virtual: enginetest.QueryProbe(typ.Usage(), func(*exec.Context) (sqltype.Value, error) { calls++; return value, nil })}
-		parent := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 4, Row: []sqltype.Value{sqltype.Null(typ)}, MergeReturning: true}}
-		child := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 8, Outer: &parent, MergeSourcePresent: true}}
+		parent := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 4, Row: []sqltype.Value{sqltype.Null(typ)}, Merge: exec.MergeRow{Returning: true}}}
+		child := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 8, Outer: &parent, Merge: exec.MergeRow{SourcePresent: true}}}
 		v, err := expr.Eval(&child)
 		if err != nil || !v.IsNull() || calls != 0 {
 			t.Fatal("absent source recipe invoked", v, err, calls)

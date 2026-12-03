@@ -178,7 +178,7 @@ func RecheckLockedSource(source *Source, rows [][]sqltype.Value, evaluation *Con
 	if source.Inheritance.Segments != nil && source.Identity.Occurrences != nil {
 		var index int
 		var err error
-		occurrence, index, err = source.queryMember(evaluation.QueryOccurrences, evaluation.QueryProvenance)
+		occurrence, index, err = source.queryMember(evaluation.QueryRow.Occurrences, evaluation.QueryRow.Provenance)
 		if err != nil {
 			return nil, false, err
 		}
@@ -387,7 +387,7 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 			index := child.Index(i)
 			SetQueryLineage(child.Source, index)
 			provenance = AppendQueryProvenance(provenance[:0], child.Source, index)
-			evaluation.QueryOccurrences, evaluation.QueryProvenance = occurrences, provenance
+			evaluation.QueryRow.Occurrences, evaluation.QueryRow.Provenance = occurrences, provenance
 			versions = AppendQueryVersions(versions[:0], child.Source, index, locks)
 			// Load the frozen frame before mapping latest physical values. A
 			// nonidentity inheritance segment reuses its capture-owned scratch;
@@ -450,7 +450,7 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 						return false, err
 					}
 					publishLockedXmax(locks, current.Version, raw[0])
-					evaluation.QueryRawXmax = locks.RawXmax
+					evaluation.QueryRow.RawXmax = locks.RawXmax
 				}
 				live = live && present
 				changed = changed || current.Version != candidate.Version
@@ -499,10 +499,10 @@ func ArbitrateViewQuery(ctx context.Context, state *State, node plan.Node, child
 				}
 				evaluation.OrderValues = child.OrderRow(i)
 				offset := 0
-				previousRows, previousVersions := evaluation.QueryCurrentRows, evaluation.QueryCurrentVersions
-				evaluation.QueryCurrentRows, evaluation.QueryCurrentVersions = currentRows, versions
+				previousRows, previousVersions := evaluation.QueryRow.CurrentRows, evaluation.QueryRow.CurrentVersions
+				evaluation.QueryRow.CurrentRows, evaluation.QueryRow.CurrentVersions = currentRows, versions
 				replacement, ok, err := RecheckLockedQuery(node, state.Source, currentRows, &evaluation, scratch, &offset, row)
-				evaluation.QueryCurrentRows, evaluation.QueryCurrentVersions = previousRows, previousVersions
+				evaluation.QueryRow.CurrentRows, evaluation.QueryRow.CurrentVersions = previousRows, previousVersions
 				if err != nil {
 					return false, err
 				}

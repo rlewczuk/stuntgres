@@ -521,7 +521,7 @@ func plUnitAssignmentQueryOrigins(t *testing.T) {
 	}
 	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: s.Op.Context(), Host: core.HostOf(s), Catalog: auth.Catalog, Input: b.Input, Output: s.Output}}
 	for _, domain := range []bool{false, true} {
-		evaluation.DomainValueActive = domain
+		evaluation.Domain.ValueActive = domain
 		_, err := private.Expressions[0].Eval(&evaluation)
 		var planning *plan.PLAssignmentPlanningError
 		if err == nil || errors.As(err, &planning) == domain || evaluation.PLAssignmentPlanning {

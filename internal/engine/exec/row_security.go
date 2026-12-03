@@ -82,7 +82,7 @@ func (c *RLSRuntimeClause) evaluate(parent *Context, row []sqltype.Value) (bool,
 	local := &c.Evaluation
 	local.Context = parent.Context
 	local.Host = parent.LiveHost()
-	local.EvalFrame = EvalFrame{Row: row, Scope: 1, Frame: 1, PhysicalTable: parent.PhysicalTable}
+	local.EvalFrame = EvalFrame{Row: row, Scope: 1, Frame: 1, Physical: PhysicalIdentity{Table: parent.Physical.Table}}
 	if c.State.Source != nil {
 		local.Query = &c.State
 	}

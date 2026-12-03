@@ -120,24 +120,24 @@ func CaptureReturningXmax(c *Context, demanded bool) error {
 	if !demanded {
 		return nil
 	}
-	c.PhysicalXmaxValid, c.OldPhysicalXmaxValid = false, false
+	c.Physical.XmaxValid, c.OldPhysical.XmaxValid = false, false
 	host := c.LiveHost()
 	if host == nil {
 		return nil
 	}
-	if row := c.PhysicalVersion; row.Version != 0 {
-		raw, err := host.CaptureTupleXmax(c.PhysicalTable, []storage.RowVersion{row})
+	if row := c.Physical.Version; row.Version != 0 {
+		raw, err := host.CaptureTupleXmax(c.Physical.Table, []storage.RowVersion{row})
 		if err != nil {
 			return err
 		}
-		c.PhysicalXmax, c.PhysicalXmaxValid = raw[0], true
+		c.Physical.Xmax, c.Physical.XmaxValid = raw[0], true
 	}
-	if row := c.OldPhysicalVersion; row.Version != 0 {
-		raw, err := host.CaptureTupleXmax(c.OldPhysicalTable, []storage.RowVersion{row})
+	if row := c.OldPhysical.Version; row.Version != 0 {
+		raw, err := host.CaptureTupleXmax(c.OldPhysical.Table, []storage.RowVersion{row})
 		if err != nil {
 			return err
 		}
-		c.OldPhysicalXmax, c.OldPhysicalXmaxValid = raw[0], true
+		c.OldPhysical.Xmax, c.OldPhysical.XmaxValid = raw[0], true
 	}
 	return nil
 }

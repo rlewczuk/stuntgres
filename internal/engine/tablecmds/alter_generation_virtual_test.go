@@ -84,8 +84,8 @@ func TestAlterGeneratedExpressionCapturedVirtual(t *testing.T) {
 		state := &exec.State{Source: source, IdentityReads: true}
 		frame := state.Evaluation(context.Background())
 		frame.BindQueryRow(source, 0)
-		frame.QueryCurrentRows = latest
-		outer := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 2, Frame: 2, Outer: &frame, QueryCurrentRows: [][]sqltype.Value{}}}
+		frame.QueryRow.CurrentRows = latest
+		outer := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 2, Frame: 2, Outer: &frame, QueryRow: exec.QueryRowIdentity{CurrentRows: [][]sqltype.Value{}}}}
 		value, err := frozen.Eval(&outer)
 		n, numberErr := value.Integer()
 		if err != nil || numberErr != nil || n != want {

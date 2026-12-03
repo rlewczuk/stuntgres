@@ -70,14 +70,14 @@ func TestAdvisoryBlockingDomainInput(t *testing.T) {
 				t.Fatal("NULL suppressed demanded nested conversion", err)
 			}
 		}
-		if c.DomainValueActive || c.Input.DomainChecks != nil || c.DomainFrameUsage.Type != nil || c.DomainValue.Type() != nil {
-			t.Fatal("domain frame/input escaped", c.DomainFrameUsage, c.Input.DomainChecks)
+		if c.Domain.ValueActive || c.Input.DomainChecks != nil || c.Domain.FrameUsage.Type != nil || c.Domain.Value.Type() != nil {
+			t.Fatal("domain frame/input escaped", c.Domain.FrameUsage, c.Input.DomainChecks)
 		}
 	}
 	if err := c.CheckDomain(c.Context, target, sqltype.Null(integer)); err != nil {
 		t.Fatal("NULL candidate", err)
 	}
-	if c.DomainValueActive || c.Input.DomainChecks != nil {
+	if c.Domain.ValueActive || c.Input.DomainChecks != nil {
 		t.Fatal("NULL frame escaped")
 	}
 

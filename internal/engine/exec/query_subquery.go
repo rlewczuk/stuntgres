@@ -19,7 +19,7 @@ func (c *Context) RowAbsent(n plan.RowExpr) (bool, error) {
 	if c == nil {
 		return false, fmt.Errorf("stuntgres: missing whole-row source frame")
 	}
-	if n.MergeSource && !c.MergeSourcePresent {
+	if n.MergeSource && !c.Merge.SourcePresent {
 		return true, nil
 	}
 	if n.PresenceSlot == 0 {

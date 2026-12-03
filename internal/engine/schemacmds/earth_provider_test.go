@@ -176,12 +176,12 @@ func TestEarthDomainExpression(t *testing.T) {
 	if visited != 1 {
 		t.Fatal("earth CHECK lost lexical VALUE child")
 	}
-	eval := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}, EvalFrame: exec.EvalFrame{DomainValue: sqltype.Null(base.Type), DomainFrameUsage: base, DomainValueActive: true}}
+	eval := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}, EvalFrame: exec.EvalFrame{Domain: exec.DomainFrame{Value: sqltype.Null(base.Type), FrameUsage: base, ValueActive: true}}}
 	value, err := n.Eval(&eval)
 	if err != nil || !value.IsNull() || value.Type() != n.Usage.Type {
 		t.Fatal("NULL CHECK truth", value, err)
 	}
-	eval.DomainValueActive = false
+	eval.Domain.ValueActive = false
 	if _, err := n.Eval(&eval); err == nil {
 		t.Fatal("missing runtime VALUE frame admitted")
 	}

@@ -95,7 +95,7 @@ func infoYesOrNoUnitEvaluate(t *testing.T, view catalog.Read, d *catalog.Type) {
 	if !errors.As(err, &diagnostic) || diagnostic.Code != "23514" || diagnostic.Message != `value for domain information_schema.yes_or_no violates check constraint "yes_or_no_check"` || diagnostic.Schema != "information_schema" || diagnostic.DataType != "yes_or_no" || diagnostic.Constraint != "yes_or_no_check" || diagnostic.Table != "" || diagnostic.Column != "" || diagnostic.Detail != "" || diagnostic.Position != "" || diagnostic.Context != "" {
 		t.Fatal("real FALSE recipe diagnostic", err)
 	}
-	if eval.DomainValueActive {
+	if eval.Domain.ValueActive {
 		t.Fatal("VALUE frame leaked after conversion")
 	}
 }

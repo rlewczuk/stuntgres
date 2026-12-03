@@ -33,7 +33,7 @@ func TestNodeRuntimePrologue(t *testing.T) {
 
 	// The prologue wires domain checks before nodes read their input.
 	c = &Context{EvalStatement: EvalStatement{Context: context.Background()}}
-	c.DomainValueActive = true
+	c.Domain.ValueActive = true
 	if _, err := plan.BeginEvaluation(c); err != nil {
 		t.Fatal(err)
 	}

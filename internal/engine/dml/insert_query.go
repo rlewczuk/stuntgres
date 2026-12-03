@@ -191,7 +191,7 @@ func AssembleInsertRows(ctx context.Context, in AssembleInsertRowsInput) (rows i
 			}
 		}
 		if command != nil && command.CopyFrom != nil {
-			evaluation.Row, evaluation.PhysicalTable = row, b.Ref
+			evaluation.Row, evaluation.Physical.Table = row, b.Ref
 			accepted, err := command.CopyFrom.admit(&evaluation)
 			if err != nil {
 				return index.WriteBatch{}, err

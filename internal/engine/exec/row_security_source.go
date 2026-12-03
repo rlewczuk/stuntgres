@@ -34,7 +34,7 @@ func openRowSecurityStage(ctx context.Context, state *State, child Stage) Stage 
 			}
 			evaluation.setContext(ctx)
 			evaluation.BindQueryRow(child.Source, child.Index(i))
-			evaluation.PhysicalTable = child.Source.PhysicalRef(child.Index(i))
+			evaluation.Physical.Table = child.Source.PhysicalRef(child.Index(i))
 			pass, _, err := EvaluateRowSecurity(program, &evaluation, evaluation.Row)
 			evaluation.Context = nil
 			if err != nil {

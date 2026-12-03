@@ -146,7 +146,7 @@ func acceptInsertReturning(ctx context.Context, h Host, ref ids.ObjectRef, candi
 			continue
 		}
 		if accepted {
-			evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, physical
+			evaluation.Physical.Table, evaluation.Physical.Version = ref, physical
 		}
 		if accepted && command.PartitionInsert != nil && named != ref && needsTransition(command.InsertReturning.Binding.Relation, stored.TriggerInsert) {
 			if err := captureTransition(h, command.InsertReturning.Binding, stored.TriggerInsert, nil, row); err != nil {

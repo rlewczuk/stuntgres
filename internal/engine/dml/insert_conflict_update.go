@@ -69,7 +69,7 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 					discardExclusion(h, candidate)
 					continue
 				}
-				evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, physical
+				evaluation.Physical.Table, evaluation.Physical.Version = ref, physical
 			} else {
 				var batch index.WriteBatch
 				batch.Append(*candidate)
@@ -141,8 +141,8 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 			copy(c.Frame, old.Values)
 			copy(c.Frame[c.Width:], proposal)
 			evaluation.Row = c.Frame
-			evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, old
-			evaluation.PhysicalXmaxValid, evaluation.OldPhysicalXmaxValid = false, false
+			evaluation.Physical.Table, evaluation.Physical.Version = ref, old
+			evaluation.Physical.XmaxValid, evaluation.OldPhysical.XmaxValid = false, false
 			matches, err := exec.UpdateMatches(&evaluation, c.Update.Predicate)
 			if err != nil {
 				return err
@@ -232,14 +232,14 @@ func admitInsertConflictUpdate(h Host, ref ids.ObjectRef, candidate *index.Write
 				return err
 			}
 			if accepted != nil {
-				evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, accepted[0]
+				evaluation.Physical.Table, evaluation.Physical.Version = ref, accepted[0]
 			}
-			evaluation.OldPhysicalTable, evaluation.OldPhysicalVersion = ref, old
+			evaluation.OldPhysical.Table, evaluation.OldPhysical.Version = ref, old
 			if accepted != nil {
 				if accepted[0].PrivateHistory != nil {
-					evaluation.OldPhysicalVersion = accepted[0].PrivateHistory.Version
+					evaluation.OldPhysical.Version = accepted[0].PrivateHistory.Version
 				}
-				evaluation.OldPhysicalVersion.DeleteFullXID = accepted[0].InsertFullXID
+				evaluation.OldPhysical.Version.DeleteFullXID = accepted[0].InsertFullXID
 			}
 			staged := h.PrivateRows(ref.Address).Staged
 			slot := len(staged) - 1

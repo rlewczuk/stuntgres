@@ -106,9 +106,9 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 	var smallUpdateOutputs [4]sqltype.Value
 	if b.Update.OutputWidth != 0 {
 		if b.Update.OutputWidth <= len(smallUpdateOutputs) {
-			eval.UpdateOutputScratch = smallUpdateOutputs[:b.Update.OutputWidth]
+			eval.Update.OutputScratch = smallUpdateOutputs[:b.Update.OutputWidth]
 		} else {
-			eval.UpdateOutputScratch = make([]sqltype.Value, b.Update.OutputWidth)
+			eval.Update.OutputScratch = make([]sqltype.Value, b.Update.OutputWidth)
 		}
 	}
 	var stage exec.Stage
@@ -188,7 +188,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 			continue
 		}
 		eval.Row = physical.Values(old)
-		eval.PhysicalTable, eval.PhysicalVersion = physical.Leaf.Ref, old
+		eval.Physical.Table, eval.Physical.Version = physical.Leaf.Ref, old
 		visible, _, err := exec.EvaluateRowSecurity(h.Command().RLS.Old, &eval, eval.Row)
 		if err != nil {
 			return Outcome{}, err
@@ -202,7 +202,7 @@ func ExecuteUpdate(h Host, in UpdateInput) (outcome Outcome, err error) {
 			}
 			pairActual.StartWork()
 			eval.Row = physical.Values(old)
-			eval.PhysicalTable, eval.PhysicalVersion = physical.Leaf.Ref, old
+			eval.Physical.Table, eval.Physical.Version = physical.Leaf.Ref, old
 			if b.Update.From != nil {
 				copy(frame, eval.Row)
 				copy(frame[len(b.Relation.Columns):], stage.Source.Row(stage.Index(j)))
@@ -266,8 +266,8 @@ candidateLoop:
 		// wait. Ordinary admission keeps its existing grant-before-demand
 		// boundary; neither path replays one pair merely for an own winner.
 		eval.Row = candidate.Physical.Values(candidate.RowVersion)
-		eval.PhysicalTable, eval.PhysicalVersion = ref, candidate.RowVersion
-		eval.PhysicalXmaxValid, eval.OldPhysicalXmaxValid = false, false
+		eval.Physical.Table, eval.Physical.Version = ref, candidate.RowVersion
+		eval.Physical.XmaxValid, eval.OldPhysical.XmaxValid = false, false
 		if b.Update.From != nil {
 			copy(frame, eval.Row)
 			copy(frame[len(b.Relation.Columns):], stage.Source.Row(stage.Index(candidate.SourceIndex)))
@@ -333,9 +333,9 @@ candidateLoop:
 				oldValues = candidate.Physical.Values(old)
 			}
 			eval.Row = oldValues
-			eval.PhysicalTable, eval.PhysicalVersion = ref, old
-			eval.OldPhysicalTable, eval.OldPhysicalVersion = ref, old
-			eval.PhysicalXmaxValid, eval.OldPhysicalXmaxValid = false, false
+			eval.Physical.Table, eval.Physical.Version = ref, old
+			eval.OldPhysical.Table, eval.OldPhysical.Version = ref, old
+			eval.Physical.XmaxValid, eval.OldPhysical.XmaxValid = false, false
 			eval.OldRow = nil
 			if b.Update.From != nil {
 				copy(frame, oldValues)
@@ -499,11 +499,11 @@ candidateLoop:
 					return Outcome{}, err
 				}
 				if accepted != nil {
-					eval.PhysicalVersion = accepted[0]
+					eval.Physical.Version = accepted[0]
 					if accepted[0].PrivateHistory != nil {
-						eval.OldPhysicalVersion = accepted[0].PrivateHistory.Version
+						eval.OldPhysical.Version = accepted[0].PrivateHistory.Version
 					}
-					eval.OldPhysicalVersion.DeleteFullXID = accepted[0].InsertFullXID
+					eval.OldPhysical.Version.DeleteFullXID = accepted[0].InsertFullXID
 				}
 				batch.staged = len(h.PrivateRows(ref.Address).Staged)
 				if ref != b.Ref && needsTransition(b.Relation, stored.TriggerUpdate) {

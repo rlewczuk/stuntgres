@@ -45,8 +45,8 @@ func TestGeneratedVirtualOccurrenceAliasesAndOuterFrame(t *testing.T) {
 	state := &exec.State{Source: &exec.Source{Sources: []*exec.Source{{Kind: exec.SourceLayout, Input: physical}, {Identity: exec.SourceIdentity{
 		Occurrence: 7,
 	}}}}, IdentityReads: true}
-	outer := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 4, Row: []sqltype.Value{sqltype.Null(typ), sqltype.Null(typ)}, Query: state, QueryOccurrences: []int{3, 7}, QueryProvenance: []int{exec.AbsentQueryIndex, 0}}}
-	inner := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 8, Outer: &outer, QueryOccurrences: []int{3, 7}, QueryProvenance: []int{0, exec.AbsentQueryIndex}}}
+	outer := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 4, Row: []sqltype.Value{sqltype.Null(typ), sqltype.Null(typ)}, Query: state, QueryRow: exec.QueryRowIdentity{Occurrences: []int{3, 7}, Provenance: []int{exec.AbsentQueryIndex, 0}}}}
+	inner := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 8, Outer: &outer, QueryRow: exec.QueryRowIdentity{Occurrences: []int{3, 7}, Provenance: []int{0, exec.AbsentQueryIndex}}}}
 	value, err := column.Eval(&inner)
 	if err != nil || !value.IsNull() || value.Type() != typ || calls != 0 {
 		t.Fatal("absent outer alias demanded recipe", value, err, calls)
@@ -175,12 +175,12 @@ func TestGeneratedVirtualGraftedAliasOccurrences(t *testing.T) {
 	if wrapped.Left.(plan.ColumnExpr).QueryOccurrence != 2 || nullTest.Child.(plan.ColumnExpr).QueryOccurrence != 3 || nextChoice.Arms[0].Condition.(plan.NullTestExpr).Child.(plan.ColumnExpr).QueryOccurrence != 3 || next.Expressions[5].(plan.ColumnExpr).QueryOccurrence != 1 {
 		t.Fatal("compound or outside lexical occurrence remap")
 	}
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 4, Row: []sqltype.Value{sqltype.Null(typ), sqltype.Null(typ), sqltype.Null(typ), sqltype.Null(typ)}, Query: &exec.State{Source: &exec.Source{Sources: []*exec.Source{{Identity: exec.SourceIdentity{Occurrence: 9}}, {Identity: exec.SourceIdentity{Occurrence: 4}}, {Identity: exec.SourceIdentity{Occurrence: 7}}}}}, QueryOccurrences: []int{4, 7}, QueryProvenance: []int{exec.AbsentQueryIndex, 0}}}
+	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 4, Row: []sqltype.Value{sqltype.Null(typ), sqltype.Null(typ), sqltype.Null(typ), sqltype.Null(typ)}, Query: &exec.State{Source: &exec.Source{Sources: []*exec.Source{{Identity: exec.SourceIdentity{Occurrence: 9}}, {Identity: exec.SourceIdentity{Occurrence: 4}}, {Identity: exec.SourceIdentity{Occurrence: 7}}}}}, QueryRow: exec.QueryRowIdentity{Occurrences: []int{4, 7}, Provenance: []int{exec.AbsentQueryIndex, 0}}}}
 	value, err := wrapped.Eval(&evaluation)
 	if err != nil || !value.IsNull() {
 		t.Fatal("absent compound graft recomputed recipe", value, err)
 	}
-	evaluation.QueryProvenance = []int{0, exec.AbsentQueryIndex}
+	evaluation.QueryRow.Provenance = []int{0, exec.AbsentQueryIndex}
 	value, err = nextChoice.Eval(&evaluation)
 	if n, access := value.Integer(); err != nil || access != nil || n != 2 {
 		t.Fatal("present CASE graft evaluation", value, err)
@@ -205,7 +205,7 @@ func TestGeneratedVirtualGraftedAliasOccurrences(t *testing.T) {
 	if n, access := value.Integer(); err != nil || access != nil || n != 2 {
 		t.Fatal("derived present graft evaluation", value, err)
 	}
-	evaluation.QueryProvenance[0] = exec.AbsentQueryIndex
+	evaluation.QueryRow.Provenance[0] = exec.AbsentQueryIndex
 	value, err = nextInner.Expressions[0].Eval(&evaluation)
 	if err != nil || !value.IsNull() {
 		t.Fatal("derived absent graft evaluation", value, err)

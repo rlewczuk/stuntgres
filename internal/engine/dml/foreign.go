@@ -101,7 +101,7 @@ func ExecuteForeign(h Host, in ForeignCommand) (outcome Outcome, err error) {
 	evaluation.Query = state
 	evaluation.Scope, evaluation.Frame = 1, 1
 	evaluation.Host = h
-	evaluation.PhysicalTable = b.Ref // Actual relation identity, never a fabricated row ID.
+	evaluation.Physical.Table = b.Ref // Actual relation identity, never a fabricated row ID.
 	if op == catalog.ForeignInsert {
 		var stream *foreignTriggerInsert
 		if HasRowTriggers(b.Relation, stored.TriggerInsert, stored.TriggerBefore) || HasRowTriggers(b.Relation, stored.TriggerInsert, stored.TriggerAfter) {

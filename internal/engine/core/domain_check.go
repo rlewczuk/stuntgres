@@ -138,10 +138,10 @@ func (enginePreparation) CheckDomain(ctx context.Context, c *exec.Context, targe
 	if !ok || d.SQLType != target {
 		return fmt.Errorf("stuntgres: foreign domain CHECK generation")
 	}
-	oldValue, oldUsage, oldActive, oldInput := c.DomainValue, c.DomainFrameUsage, c.DomainValueActive, c.Input.DomainChecks
+	oldValue, oldUsage, oldActive, oldInput := c.Domain.Value, c.Domain.FrameUsage, c.Domain.ValueActive, c.Input.DomainChecks
 	c.Input.DomainChecks = c
 	defer func() {
-		c.DomainValue, c.DomainFrameUsage, c.DomainValueActive = oldValue, oldUsage, oldActive
+		c.Domain.Value, c.Domain.FrameUsage, c.Domain.ValueActive = oldValue, oldUsage, oldActive
 		c.Input.DomainChecks = oldInput
 	}()
 	// Fresh input may arrive without expression initialization. Prepare every

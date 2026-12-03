@@ -326,7 +326,7 @@ func TestPgsurgeryFreezeTupleProjection(t *testing.T) {
 	}
 	xid := enginetest.Usage(e, sqltype.Xid)
 	n := plan.SystemAttributeExpr{Info: expr.Info{Usage: xid}, Owner: binding.Ref, Scope: 1, Frame: 1, SubID: -4}
-	frame := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, PhysicalTable: binding.Ref, PhysicalVersion: row, PhysicalRawXmax: map[ids.VersionID]uint32{row.Version: before[0]}}}
+	frame := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Physical: exec.PhysicalIdentity{Table: binding.Ref, Version: row}, PhysicalRawXmax: map[ids.VersionID]uint32{row.Version: before[0]}}}
 	value, err := n.Eval(&frame)
 	got, xidErr := value.XID()
 	if err != nil || xidErr != nil || got != before[0] {

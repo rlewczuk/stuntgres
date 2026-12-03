@@ -349,8 +349,8 @@ func retainInvocationFrames(c *Context) *Context {
 	retained.Row = slices.Clone(c.Row)
 	retained.OrderValues = slices.Clone(c.OrderValues)
 	retained.Presence = slices.Clone(c.Presence)
-	retained.QueryOccurrences = slices.Clone(c.QueryOccurrences)
-	retained.QueryProvenance = slices.Clone(c.QueryProvenance)
+	retained.QueryRow.Occurrences = slices.Clone(c.QueryRow.Occurrences)
+	retained.QueryRow.Provenance = slices.Clone(c.QueryRow.Provenance)
 	retained.Outer = retainInvocationFrames(c.Outer)
 	return &retained
 }

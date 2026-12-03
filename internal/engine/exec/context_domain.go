@@ -14,10 +14,10 @@ import (
 )
 
 func (c *Context) EvaluateSelectedDomainCheck(view catalog.Read, selected *catalog.Type, value sqltype.Value, violation error) error {
-	oldValue, oldUsage, oldActive, oldChecks := c.DomainValue, c.DomainFrameUsage, c.DomainValueActive, c.Input.DomainChecks
+	oldValue, oldUsage, oldActive, oldChecks := c.Domain.Value, c.Domain.FrameUsage, c.Domain.ValueActive, c.Input.DomainChecks
 	c.Input.DomainChecks = c
 	defer func() {
-		c.DomainValue, c.DomainFrameUsage, c.DomainValueActive, c.Input.DomainChecks = oldValue, oldUsage, oldActive, oldChecks
+		c.Domain.Value, c.Domain.FrameUsage, c.Domain.ValueActive, c.Input.DomainChecks = oldValue, oldUsage, oldActive, oldChecks
 	}()
 	return c.evaluateOwnDomainChecks(view, selected, selected, value, violation)
 }
@@ -26,10 +26,10 @@ func (c *Context) EvalDomainValue(e plan.DomainValueExpr) (sqltype.Value, error)
 	if err := EvaluationContext(c); err != nil {
 		return sqltype.Value{}, err
 	}
-	if !c.DomainValueActive || c.DomainValue.Type() != e.Usage.Type || c.DomainFrameUsage != e.Usage {
+	if !c.Domain.ValueActive || c.Domain.Value.Type() != e.Usage.Type || c.Domain.FrameUsage != e.Usage {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing domain VALUE frame")
 	}
-	return c.DomainValue, nil
+	return c.Domain.Value, nil
 }
 
 func (c *Context) CheckDomain(ctx context.Context, target *sqltype.Descriptor, candidate sqltype.Value) error {
@@ -59,7 +59,7 @@ func (c *Context) evaluateOwnDomainChecks(view catalog.Read, target, d *catalog.
 	if err != nil {
 		return err
 	}
-	c.DomainValue, c.DomainFrameUsage, c.DomainValueActive = value, base, true
+	c.Domain.Value, c.Domain.FrameUsage, c.Domain.ValueActive = value, base, true
 	expressions := c.PreparedDomainChecks[d].Expressions
 	oldRecipe, oldGraft := c.RoutineRecipe, c.RoutineGraft
 	oldChecks, oldReferences, oldConsumer := c.RoutineChecks, c.RoutineReferences, c.RoutineConsumer

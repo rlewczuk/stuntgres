@@ -73,7 +73,7 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 			continue
 		}
 		evaluation.Row = physical.Values(version)
-		evaluation.PhysicalTable, evaluation.PhysicalVersion = physical.Leaf.Ref, version
+		evaluation.Physical.Table, evaluation.Physical.Version = physical.Leaf.Ref, version
 		visible, _, err := exec.EvaluateRowSecurity(h.Command().RLS.Old, evaluation, evaluation.Row)
 		if err != nil {
 			return Outcome{}, err
@@ -91,7 +91,7 @@ func deleteUsingSource(h Host, b analyze.Binding, source *exec.Source, evaluatio
 			copy(frame[len(b.Relation.Columns):], stage.Source.Row(stage.Index(j)))
 			evaluation.Row = frame
 			evaluation.BindQueryIdentity(stage.Source, stage.Index(j))
-			evaluation.PhysicalTable, evaluation.PhysicalVersion = physical.Leaf.Ref, version
+			evaluation.Physical.Table, evaluation.Physical.Version = physical.Leaf.Ref, version
 			pairActual.Emit()
 			pairActual.EndWork()
 			predicateActual.StartWork()
@@ -158,8 +158,8 @@ usingCandidate:
 			copy(frame[len(b.Relation.Columns):], stage.Source.Row(stage.Index(pair.SourceIndex)))
 			evaluation.Row = frame
 			evaluation.BindQueryIdentity(stage.Source, stage.Index(pair.SourceIndex))
-			evaluation.PhysicalTable, evaluation.PhysicalVersion = candidate.Ref, current
-			evaluation.PhysicalXmaxValid, evaluation.OldPhysicalXmaxValid = false, false
+			evaluation.Physical.Table, evaluation.Physical.Version = candidate.Ref, current
+			evaluation.Physical.XmaxValid, evaluation.OldPhysical.XmaxValid = false, false
 			if current.Version != candidate.Version || operation == TupleLock {
 				if err := h.PhysicalRowLock(candidate.Ref, current, lock.ForUpdate); err != nil {
 					return Outcome{}, err

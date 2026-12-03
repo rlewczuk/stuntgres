@@ -108,16 +108,16 @@ func OpenFunctionFromNode(ctx context.Context, state *State, n *plan.FunctionFro
 		evaluation.Row = state.Invocation.Row
 		evaluation.PresenceSlots = state.Invocation.PresenceSlots
 		evaluation.Presence = state.Invocation.Presence
-		evaluation.QueryOccurrences = state.Invocation.QueryOccurrences
-		evaluation.QueryProvenance = state.Invocation.QueryProvenance
-		evaluation.QueryCurrentRows = state.Invocation.QueryCurrentRows
-		evaluation.QueryCurrentVersions = state.Invocation.QueryCurrentVersions
-		evaluation.PhysicalTable, evaluation.PhysicalVersion = state.Invocation.PhysicalTable, state.Invocation.PhysicalVersion
-		evaluation.OldPhysicalTable, evaluation.OldPhysicalVersion = state.Invocation.OldPhysicalTable, state.Invocation.OldPhysicalVersion
-		evaluation.QueryProjectedVersions = state.Invocation.QueryProjectedVersions
-		evaluation.QueryRawXmax, evaluation.PhysicalRawXmax = state.Invocation.QueryRawXmax, state.Invocation.PhysicalRawXmax
-		evaluation.PhysicalXmax, evaluation.PhysicalXmaxValid = state.Invocation.PhysicalXmax, state.Invocation.PhysicalXmaxValid
-		evaluation.OldPhysicalXmax, evaluation.OldPhysicalXmaxValid = state.Invocation.OldPhysicalXmax, state.Invocation.OldPhysicalXmaxValid
+		evaluation.QueryRow.Occurrences = state.Invocation.QueryRow.Occurrences
+		evaluation.QueryRow.Provenance = state.Invocation.QueryRow.Provenance
+		evaluation.QueryRow.CurrentRows = state.Invocation.QueryRow.CurrentRows
+		evaluation.QueryRow.CurrentVersions = state.Invocation.QueryRow.CurrentVersions
+		evaluation.Physical.Table, evaluation.Physical.Version = state.Invocation.Physical.Table, state.Invocation.Physical.Version
+		evaluation.OldPhysical.Table, evaluation.OldPhysical.Version = state.Invocation.OldPhysical.Table, state.Invocation.OldPhysical.Version
+		evaluation.QueryRow.ProjectedVersions = state.Invocation.QueryRow.ProjectedVersions
+		evaluation.QueryRow.RawXmax, evaluation.PhysicalRawXmax = state.Invocation.QueryRow.RawXmax, state.Invocation.PhysicalRawXmax
+		evaluation.Physical.Xmax, evaluation.Physical.XmaxValid = state.Invocation.Physical.Xmax, state.Invocation.Physical.XmaxValid
+		evaluation.OldPhysical.Xmax, evaluation.OldPhysical.XmaxValid = state.Invocation.OldPhysical.Xmax, state.Invocation.OldPhysical.XmaxValid
 	} else if n.Correlated {
 		return Stage{}, fmt.Errorf("stuntgres: missing function invocation frame")
 	}

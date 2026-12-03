@@ -75,7 +75,7 @@ func TestUpdateRowCorrelatedCTEFrames(t *testing.T) {
 		if err != nil || enginetest.Export(row[0]) != id || enginetest.Export(row[1]) != want || enginetest.Export(row[2]) != want+100 || draws != i+1 {
 			t.Fatal("producer tuple was stale, rebound or duplicated", row, draws, err)
 		}
-		if eval.UpdateOutputs != nil || eval.UpdateOutputsReady {
+		if eval.Update.Outputs != nil || eval.Update.OutputsReady {
 			t.Fatal("correlated invocation leaked tuple owner")
 		}
 	}

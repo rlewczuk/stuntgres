@@ -477,13 +477,13 @@ func TestForeignHierarchyRecheckIdentity(t *testing.T) {
 		}
 		// EPQ supplies physical tuples while the expression still belongs to
 		// the logical parent. Use the actual effective candidate version.
-		evaluation.QueryCurrentRows = make([][]sqltype.Value, 2)
-		evaluation.QueryCurrentRows[physical.Identity.Occurrence] = CursorOccurrenceVersion(f.source, index, physical.Identity.Occurrence, f.source.Locks).Values
+		evaluation.QueryRow.CurrentRows = make([][]sqltype.Value, 2)
+		evaluation.QueryRow.CurrentRows[physical.Identity.Occurrence] = CursorOccurrenceVersion(f.source, index, physical.Identity.Occurrence, f.source.Locks).Values
 		generated, err = evaluation.EvalColumn(virtual)
 		if err != nil || hierarchyInteger(t, generated) != 70 {
 			t.Fatal("virtual EPQ used child layout or absent sibling", generated, err)
 		}
-		evaluation.QueryCurrentRows = nil
+		evaluation.QueryRow.CurrentRows = nil
 		want := f.local.Ref
 		if i > 0 {
 			want = f.foreign.Ref
@@ -531,7 +531,7 @@ func TestForeignHierarchyRecheckIdentity(t *testing.T) {
 		t.Fatal("retained candidate aliases mapping scratch")
 	}
 	evaluation := f.state.Evaluation(context.Background())
-	evaluation.QueryOccurrences, evaluation.QueryProvenance = f.source.Identity.Occurrences, []int{-1, -1}
+	evaluation.QueryRow.Occurrences, evaluation.QueryRow.Provenance = f.source.Identity.Occurrences, []int{-1, -1}
 	if absent, err := evaluation.queryOperandAbsent(0); err != nil || !absent {
 		t.Fatal("NULL extension inferred from visible cells", absent, err)
 	}

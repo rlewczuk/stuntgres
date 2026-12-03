@@ -56,21 +56,21 @@ retryPair:
 		evaluation := &p.evaluation
 		evaluation.Host = h
 		evaluation.PhysicalRawXmax = p.targetRaw
-		evaluation.QueryOccurrences = p.occurrences
+		evaluation.QueryRow.Occurrences = p.occurrences
 		evaluation.PresenceSlots = p.presenceSlots
 		source := p.nullSource
 		if candidate.SourceIndex >= 0 {
 			source = p.sources[candidate.SourceIndex*p.width : (candidate.SourceIndex+1)*p.width]
 			copy(p.frame[b.Merge.TargetWidth:], source)
 			if p.projected != nil {
-				evaluation.QueryProjectedVersions = p.projected[candidate.SourceIndex]
+				evaluation.QueryRow.ProjectedVersions = p.projected[candidate.SourceIndex]
 			}
 			if p.raw != nil {
-				evaluation.QueryRawXmax = p.raw[candidate.SourceIndex]
+				evaluation.QueryRow.RawXmax = p.raw[candidate.SourceIndex]
 			}
 			if p.state.IdentityReads {
 				width := len(p.occurrences)
-				evaluation.QueryProvenance = p.provenance[candidate.SourceIndex*width : (candidate.SourceIndex+1)*width]
+				evaluation.QueryRow.Provenance = p.provenance[candidate.SourceIndex*width : (candidate.SourceIndex+1)*width]
 			}
 			if p.presenceCount != 0 {
 				evaluation.Presence = p.presence[candidate.SourceIndex*p.presenceCount : (candidate.SourceIndex+1)*p.presenceCount]
@@ -79,9 +79,9 @@ retryPair:
 		old, class := candidate.RowVersion, candidate.Class
 		sourceAfter := false
 		setFrame := func() {
-			evaluation.PhysicalTable, evaluation.PhysicalVersion = b.Ref, old
-			evaluation.OldPhysicalTable, evaluation.OldPhysicalVersion = b.Ref, old
-			evaluation.PhysicalXmaxValid, evaluation.OldPhysicalXmaxValid = false, false
+			evaluation.Physical.Table, evaluation.Physical.Version = b.Ref, old
+			evaluation.OldPhysical.Table, evaluation.OldPhysical.Version = b.Ref, old
+			evaluation.Physical.XmaxValid, evaluation.OldPhysical.XmaxValid = false, false
 			switch class {
 			case parser.MergeMatched:
 				copy(p.frame, old.Values)
@@ -280,10 +280,10 @@ retryPair:
 								return err
 							}
 						} else {
-							evaluation.PhysicalTable, evaluation.PhysicalVersion = b.Ref, rows.Accepted[len(rows.Accepted)-1]
+							evaluation.Physical.Table, evaluation.Physical.Version = b.Ref, rows.Accepted[len(rows.Accepted)-1]
 							if arm.Action == parser.MergeUpdateAction {
-								evaluation.OldPhysicalVersion = evaluation.PhysicalVersion.PrivateHistory.Version
-								evaluation.OldPhysicalVersion.DeleteFullXID = evaluation.PhysicalVersion.InsertFullXID
+								evaluation.OldPhysical.Version = evaluation.Physical.Version.PrivateHistory.Version
+								evaluation.OldPhysical.Version.DeleteFullXID = evaluation.Physical.Version.InsertFullXID
 							}
 						}
 					}

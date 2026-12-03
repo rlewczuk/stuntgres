@@ -27,8 +27,8 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 			return sqltype.Value{}, fmt.Errorf("stuntgres: invalid generated tableoid frame")
 		}
 		owner := n.Owner
-		if c.PhysicalTable != (ids.ObjectRef{}) {
-			owner = c.PhysicalTable
+		if c.Physical.Table != (ids.ObjectRef{}) {
+			owner = c.Physical.Table
 		}
 		return sqltype.OIDValue(n.Usage.Type, uint32(owner.Address.ObjectID))
 	}
@@ -47,13 +47,13 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 	if c == nil {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing system attribute frame")
 	}
-	ref, version := c.PhysicalTable, c.PhysicalVersion
+	ref, version := c.Physical.Table, c.Physical.Version
 	var rawXmax uint32
 	rawValid := false
 	if n.QueryOccurrence == 0 {
-		rawXmax, rawValid = c.PhysicalXmax, c.PhysicalXmaxValid
+		rawXmax, rawValid = c.Physical.Xmax, c.Physical.XmaxValid
 		if n.Old {
-			rawXmax, rawValid = c.OldPhysicalXmax, c.OldPhysicalXmaxValid
+			rawXmax, rawValid = c.OldPhysical.Xmax, c.OldPhysical.XmaxValid
 		}
 	}
 	if n.QueryOccurrence != 0 {
@@ -74,13 +74,13 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 		ref = source.PhysicalRef(index)
 		if n.SubID != -6 {
 			version = source.VersionAt(source.RawIndex(index))
-			projected := c.QueryCurrentVersions
+			projected := c.QueryRow.CurrentVersions
 			if projected == nil {
-				projected = c.QueryProjectedVersions
+				projected = c.QueryRow.ProjectedVersions
 			}
 			if projected != nil {
 				found := false
-				for i, occurrence := range c.QueryOccurrences {
+				for i, occurrence := range c.QueryRow.Occurrences {
 					if occurrence == source.Identity.Occurrence && i < len(projected) {
 						version, found = projected[i], true
 						break
@@ -96,7 +96,7 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 			return sqltype.Null(n.Usage.Type), nil
 		}
 		if n.Old {
-			ref, version = c.OldPhysicalTable, c.OldPhysicalVersion
+			ref, version = c.OldPhysical.Table, c.OldPhysical.Version
 		}
 	}
 	if ref.Address.ClassID != ids.RelationClassID || ref.Address.ObjectID == 0 || ref.Domain() != n.Owner.Domain() {
@@ -118,7 +118,7 @@ func (c *Context) EvalSystemAttribute(n plan.SystemAttributeExpr) (sqltype.Value
 		return sqltype.XIDValue(n.Usage.Type, version.HeapXmin())
 	case -4:
 		if n.QueryOccurrence != 0 {
-			rawXmax, rawValid = c.QueryRawXmax[version.Version]
+			rawXmax, rawValid = c.QueryRow.RawXmax[version.Version]
 		}
 		if n.QueryOccurrence == 0 && !rawValid {
 			rawXmax, rawValid = c.PhysicalRawXmax[version.Version]
@@ -209,11 +209,11 @@ func (c *Context) EvalMergeAction(e plan.MergeActionExpr) (sqltype.Value, error)
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if !owner.MergeReturning {
+	if !owner.Merge.Returning {
 		return sqltype.Value{}, errors.New("stuntgres: MERGE output action is missing")
 	}
 	var text string
-	switch owner.MergeAction {
+	switch owner.Merge.Action {
 	case parser.MergeInsertAction:
 		text = "INSERT"
 	case parser.MergeUpdateAction:
@@ -227,7 +227,7 @@ func (c *Context) EvalMergeAction(e plan.MergeActionExpr) (sqltype.Value, error)
 }
 
 func mergeReturningAbsent(c *Context, side plan.MergeReturningSide) bool {
-	return side == plan.MergeOldSide && c.MergeAction == parser.MergeInsertAction || side == plan.MergeNewSide && c.MergeAction == parser.MergeDeleteAction
+	return side == plan.MergeOldSide && c.Merge.Action == parser.MergeInsertAction || side == plan.MergeNewSide && c.Merge.Action == parser.MergeDeleteAction
 }
 
 func (c *Context) EvalCachedOrder(e plan.CachedOrderExpr) (sqltype.Value, error) {
@@ -429,10 +429,10 @@ type FoldCaptureCandidate struct {
 }
 
 func (c *Context) EvalUpdateOutput(e plan.UpdateOutputExpr) (sqltype.Value, error) {
-	if e.Index >= len(c.UpdateOutputs) || !c.UpdateOutputsReady {
+	if e.Index >= len(c.Update.Outputs) || !c.Update.OutputsReady {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: UPDATE output outside its assignment group")
 	}
-	return c.UpdateOutputs[e.Index], nil
+	return c.Update.Outputs[e.Index], nil
 }
 
 func (c *Context) EvalWindow(e *plan.WindowExpr) (sqltype.Value, error) {

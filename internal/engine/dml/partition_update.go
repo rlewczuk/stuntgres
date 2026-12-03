@@ -201,7 +201,7 @@ func moveUpdateRow(
 		if err := captureDeletedHeader(h, physical.Leaf.Ref, old, evaluation); err != nil {
 			return false, err
 		}
-		evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, accepted[0]
+		evaluation.Physical.Table, evaluation.Physical.Version = ref, accepted[0]
 	}
 	if captureNext {
 		if err := captureTransition(h, named, stored.TriggerUpdate, nil, proposal); err != nil {

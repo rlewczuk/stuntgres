@@ -29,13 +29,13 @@ func TestGeneratedVirtualMissingIdentity(t *testing.T) {
 			t.Fatal("missing authority succeeded or demanded recipe", err, calls)
 		}
 	}
-	c := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Row: []sqltype.Value{sqltype.Null(typ)}, Query: &exec.State{Source: &exec.Source{Identity: exec.SourceIdentity{Occurrence: 4}}}, QueryOccurrences: []int{4}, QueryProvenance: []int{0}}}
+	c := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Row: []sqltype.Value{sqltype.Null(typ)}, Query: &exec.State{Source: &exec.Source{Identity: exec.SourceIdentity{Occurrence: 4}}}, QueryRow: exec.QueryRowIdentity{Occurrences: []int{4}, Provenance: []int{0}}}}
 	column.QueryOccurrence = 2
 	if _, err := column.Eval(&c); err == nil || calls != 0 {
 		t.Fatal("invalid local occurrence did not fail", err, calls)
 	}
 	column.QueryOccurrence = 1
-	c.QueryProvenance = nil
+	c.QueryRow.Provenance = nil
 	if _, err := column.Eval(&c); err == nil || calls != 0 {
 		t.Fatal("inconsistent identity width did not fail", err, calls)
 	}

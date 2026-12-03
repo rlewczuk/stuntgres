@@ -34,10 +34,10 @@ func TestMergeReturningFrames(t *testing.T) {
 	}
 	row := []sqltype.Value{integer(1), integer(17), integer(1), integer(7)}
 	old := []sqltype.Value{integer(1), integer(10)}
-	owner := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Row: row, OldRow: old, MergeReturning: true, MergeSourcePresent: true}}
-	child := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 8, Outer: &owner, MergeReturning: true, MergeAction: parser.MergeDeleteAction}}
+	owner := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Row: row, OldRow: old, Merge: exec.MergeRow{Returning: true, SourcePresent: true}}}
+	child := exec.Context{EvalStatement: exec.EvalStatement{Context: op.Context()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 8, Outer: &owner, Merge: exec.MergeRow{Returning: true, Action: parser.MergeDeleteAction}}}
 	for _, action := range []parser.MergeAction{parser.MergeInsertAction, parser.MergeUpdateAction, parser.MergeDeleteAction} {
-		owner.MergeAction = action
+		owner.Merge.Action = action
 		owner.OldRow = old
 		if action == parser.MergeInsertAction {
 			owner.OldRow = nil
@@ -54,25 +54,25 @@ func TestMergeReturningFrames(t *testing.T) {
 			}
 		}
 	}
-	owner.MergeAction = parser.MergeUpdateAction
+	owner.Merge.Action = parser.MergeUpdateAction
 	owner.OldRow = old
 	whole := b.Returning.Expressions[4].(plan.ReturningWholeRowExpr)
 	calls := 0
 	member := whole.Members[0]
 	whole.Members[0] = enginetest.QueryProbe(member.ResultUsage(), func(c *exec.Context) (sqltype.Value, error) { calls++; return member.Eval(c) })
-	owner.MergeAction = parser.MergeInsertAction
+	owner.Merge.Action = parser.MergeInsertAction
 	owner.OldRow = nil
 	v, err := whole.Eval(&child)
 	if err != nil || !v.IsNull() || calls != 0 {
 		t.Fatal("absent transition evaluated recipe", v, err, calls)
 	}
-	owner.MergeAction = parser.MergeUpdateAction
+	owner.Merge.Action = parser.MergeUpdateAction
 	owner.OldRow = []sqltype.Value{sqltype.Null(row[0].Type()), sqltype.Null(row[1].Type())}
 	v, err = whole.Eval(&child)
 	if err != nil || v.IsNull() || calls != 1 {
 		t.Fatal("present all-NULL row collapsed", v, err, calls)
 	}
-	owner.MergeSourcePresent = false
+	owner.Merge.SourcePresent = false
 	v, err = b.Returning.Expressions[6].Eval(&child)
 	if err != nil || !v.IsNull() {
 		t.Fatal("missing source whole row", v, err)
@@ -113,7 +113,7 @@ func TestMergeReturningPublication(t *testing.T) {
 			if b.Returning != nil {
 				b.Returning.Expressions[1] = enginetest.QueryProbe(b.Returning.Schema[1].Usage, func(c *exec.Context) (sqltype.Value, error) {
 					calls++
-					if cursor.closed != 1 || len(scope.Stage.Rows) != 0 || c.MergeAction != parser.MergeUpdateAction {
+					if cursor.closed != 1 || len(scope.Stage.Rows) != 0 || c.Merge.Action != parser.MergeUpdateAction {
 						t.Fatal("projection crossed source/publication boundary", cursor.closed, calls)
 					}
 					if phase == "outputLate" && calls == 2 {

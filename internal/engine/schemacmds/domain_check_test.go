@@ -106,7 +106,7 @@ func TestDomainCheckEvaluationFrameInternal(t *testing.T) {
 	integer, _ := view.LookupType(sqltype.Int4)
 	boolean, _ := view.LookupType(sqltype.Bool)
 	sentinel := sqltype.Boolean(boolean, true)
-	eval := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}, EvalFrame: exec.EvalFrame{DomainValue: sentinel, DomainValueActive: true}}
+	eval := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}, EvalFrame: exec.EvalFrame{Domain: exec.DomainFrame{Value: sentinel, ValueActive: true}}}
 	eval.Input.DomainChecks = &eval
 	for _, tc := range []struct {
 		domain            string
@@ -140,7 +140,7 @@ func TestDomainCheckEvaluationFrameInternal(t *testing.T) {
 				t.Fatal("domain/ancestor error identity", diagnostic)
 			}
 		}
-		if eval.DomainValue != sentinel || !eval.DomainValueActive {
+		if eval.Domain.Value != sentinel || !eval.Domain.ValueActive {
 			t.Fatal("nested/error VALUE frame leaked", tc)
 		}
 	}
@@ -148,7 +148,7 @@ func TestDomainCheckEvaluationFrameInternal(t *testing.T) {
 	if _, err := leaf.Eval(&eval); err == nil {
 		t.Fatal("wrong VALUE frame type accepted")
 	}
-	eval.DomainValueActive = false
+	eval.Domain.ValueActive = false
 	if _, err := leaf.Eval(&eval); err == nil {
 		t.Fatal("missing VALUE frame accepted")
 	}
@@ -162,15 +162,15 @@ func TestDomainCheckEvaluationFrameInternal(t *testing.T) {
 		t.Fatal(err)
 	}
 	textLeaf := plan.DomainValueExpr{Info: expr.Info{Usage: short, Property: expr.Properties{DomainDependent: true}}}
-	eval.DomainValue, eval.DomainFrameUsage, eval.DomainValueActive = sqltype.String(varchar, "abc"), long, true
+	eval.Domain.Value, eval.Domain.FrameUsage, eval.Domain.ValueActive = sqltype.String(varchar, "abc"), long, true
 	if _, err := textLeaf.Eval(&eval); err == nil {
 		t.Fatal("foreign immediate-base typmod accepted")
 	}
-	eval.DomainFrameUsage = short
-	if value, err := textLeaf.Eval(&eval); err != nil || value != eval.DomainValue {
+	eval.Domain.FrameUsage = short
+	if value, err := textLeaf.Eval(&eval); err != nil || value != eval.Domain.Value {
 		t.Fatal("matching VALUE frame", value, err)
 	}
-	eval.DomainValue, eval.DomainFrameUsage, eval.DomainValueActive = sentinel, sqltype.Usage{}, false
+	eval.Domain.Value, eval.Domain.FrameUsage, eval.Domain.ValueActive = sentinel, sqltype.Usage{}, false
 	ctx, cancel := context.WithCancel(eval.Context)
 	cancel()
 	eval.Context = ctx
@@ -178,7 +178,7 @@ func TestDomainCheckEvaluationFrameInternal(t *testing.T) {
 	if err := eval.CheckDomain(ctx, child.SQLType, sqltype.Null(integer)); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancellation", err)
 	}
-	if eval.DomainValue != sentinel || eval.DomainValueActive {
+	if eval.Domain.Value != sentinel || eval.Domain.ValueActive {
 		t.Fatal("canceled conversion changed frame")
 	}
 	if _, err := (stored.ScalarRenderer{}).SQL(context.Background(), view, leaf); err == nil {

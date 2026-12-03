@@ -16,7 +16,7 @@ func TestQueryTableOIDIdentity(t *testing.T) {
 	child := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 20001})
 	source := &Source{Kind: SourceInheritance, Ref: parent, Identity: SourceIdentity{Occurrence: 7}, Inheritance: InheritanceRows{Segments: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: &Source{Kind: SourceAnonymous, Anonymous: [][]sqltype.Value{{sqltype.Null(oid)}}}}}, Ends: []int{1}}}
 	n := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Owner: parent, Scope: 1, Frame: 4, QueryOccurrence: 1}
-	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
+	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryRow: QueryRowIdentity{Occurrences: []int{7}, Provenance: []int{0}}}}
 	inner := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 8, Outer: &outer}}
 	value, err := n.Eval(&inner)
 	if err != nil {
@@ -25,13 +25,13 @@ func TestQueryTableOIDIdentity(t *testing.T) {
 	if got, err := value.OID(); err != nil || got != uint32(child.Address.ObjectID) {
 		t.Fatal("physical leaf instead of parent", got, err)
 	}
-	outer.QueryProvenance[0] = AbsentQueryIndex
+	outer.QueryRow.Provenance[0] = AbsentQueryIndex
 	value, err = n.Eval(&inner)
 	if err != nil || !value.IsNull() || value.Type() != oid {
 		t.Fatal("outer absence", value, err)
 	}
-	outer.QueryProvenance[0] = 0
-	for _, bad := range []func(*Context, *plan.SystemAttributeExpr){func(c *Context, n *plan.SystemAttributeExpr) { c.Query = nil }, func(c *Context, n *plan.SystemAttributeExpr) { c.QueryOccurrences = nil }, func(c *Context, n *plan.SystemAttributeExpr) { n.QueryOccurrence = 2 }, func(c *Context, n *plan.SystemAttributeExpr) { n.Frame = 99 }, func(c *Context, n *plan.SystemAttributeExpr) { c.QueryProvenance = []int{2} }} {
+	outer.QueryRow.Provenance[0] = 0
+	for _, bad := range []func(*Context, *plan.SystemAttributeExpr){func(c *Context, n *plan.SystemAttributeExpr) { c.Query = nil }, func(c *Context, n *plan.SystemAttributeExpr) { c.QueryRow.Occurrences = nil }, func(c *Context, n *plan.SystemAttributeExpr) { n.QueryOccurrence = 2 }, func(c *Context, n *plan.SystemAttributeExpr) { n.Frame = 99 }, func(c *Context, n *plan.SystemAttributeExpr) { c.QueryRow.Provenance = []int{2} }} {
 		copy, node := outer, n
 		bad(&copy, &node)
 		if _, err := node.Eval(&copy); err == nil {
@@ -40,7 +40,9 @@ func TestQueryTableOIDIdentity(t *testing.T) {
 	}
 	generated := n
 	generated.Scope, generated.Frame, generated.QueryOccurrence = 0, 0, 0
-	frame := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, PhysicalTable: child}}
+	frame := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Physical: PhysicalIdentity{
+		Table: child,
+	}}}
 	value, err = generated.Eval(&frame)
 	if got, oidErr := value.OID(); err != nil || oidErr != nil || got != uint32(child.Address.ObjectID) {
 		t.Fatal("generated physical override", got, err, oidErr)
@@ -84,7 +86,7 @@ func TestQueryTableOIDFunctionCorrelation(t *testing.T) {
 	local := &Source{Kind: SourceAnonymous, Ref: localRef, Identity: SourceIdentity{Occurrence: 8}, Anonymous: [][]sqltype.Value{{}}}
 	bundle := &Source{Sources: []*Source{ancestor, local}}
 	state := State{Source: bundle, Frame: 1, IdentityReads: true}
-	state.Invocation = &Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Query: &state, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
+	state.Invocation = &Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Query: &state, QueryRow: QueryRowIdentity{Occurrences: []int{7}, Provenance: []int{0}}}}
 	first := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Owner: ancestorRef, Scope: 1, Frame: 1, QueryOccurrence: 1}
 	second := first
 	second.Owner, second.QueryOccurrence = localRef, 2

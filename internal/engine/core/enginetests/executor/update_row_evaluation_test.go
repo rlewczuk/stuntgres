@@ -41,14 +41,14 @@ func TestUpdateRowEvaluation(t *testing.T) {
 		old := []sqltype.Value{subqueryTestInteger(t, project.Schema()[0].Usage.Type, 1), subqueryTestInteger(t, project.Schema()[1].Usage.Type, 2)}
 		c.Row = old
 		prior := []sqltype.Value{old[0]}
-		c.UpdateOutputs, c.UpdateOutputsReady = prior, true
+		c.Update.Outputs, c.Update.OutputsReady = prior, true
 		for _, want := range []int64{10, 20, 30} {
 			row, err := dml.EvaluateUpdateAssignments(&c, action, []int{0, 1}, old)
 			if err != nil || enginetest.Export(row[0]) != want || enginetest.Export(row[1]) != int64(102) || enginetest.Export(old[0]) != int64(1) || enginetest.Export(old[1]) != int64(2) {
 				t.Fatal(row, old, err)
 			}
-			if !c.UpdateOutputsReady || !reflect.DeepEqual(c.UpdateOutputs, prior) {
-				t.Fatal("owner not restored", c.UpdateOutputs, c.UpdateOutputsReady)
+			if !c.Update.OutputsReady || !reflect.DeepEqual(c.Update.Outputs, prior) {
+				t.Fatal("owner not restored", c.Update.Outputs, c.Update.OutputsReady)
 			}
 		}
 		if calls != 3 {
@@ -73,7 +73,7 @@ func TestUpdateRowEvaluation(t *testing.T) {
 			} else if err != nil || !row[0].IsNull() || !row[1].IsNull() || row[0].Type() != typ || row[1].Type() != typ {
 				t.Fatal(row, err)
 			}
-			if c.UpdateOutputs != nil || c.UpdateOutputsReady {
+			if c.Update.Outputs != nil || c.Update.OutputsReady {
 				t.Fatal("tuple owner leaked after exit")
 			}
 			execution.ReleaseMemberships()
@@ -99,12 +99,12 @@ func TestUpdateRowEvaluation(t *testing.T) {
 		old := []sqltype.Value{subqueryTestInteger(t, typ, 1), subqueryTestInteger(t, typ, 2), subqueryTestInteger(t, typ, 3), subqueryTestInteger(t, typ, 4)}
 		// Simulate a live outer tuple using the exact same context scratch.
 		outer := []sqltype.Value{old[0], old[1]}
-		c.UpdateOutputs, c.UpdateOutputScratch, c.UpdateOutputsReady = outer, outer, true
+		c.Update.Outputs, c.Update.OutputScratch, c.Update.OutputsReady = outer, outer, true
 		row, err := dml.EvaluateUpdateAssignments(&c, action, []int{0, 1, 2, 3}, old)
 		if err != nil || calls != 2 || enginetest.Export(row[0]) != int64(10) || enginetest.Export(row[1]) != int64(102) || enginetest.Export(row[2]) != int64(20) || enginetest.Export(row[3]) != int64(102) {
 			t.Fatal(row, calls, err)
 		}
-		if !c.UpdateOutputsReady || !reflect.DeepEqual(c.UpdateOutputs, outer) || enginetest.Export(outer[0]) != int64(1) || enginetest.Export(outer[1]) != int64(2) || &c.UpdateOutputScratch[0] != &outer[0] {
+		if !c.Update.OutputsReady || !reflect.DeepEqual(c.Update.Outputs, outer) || enginetest.Export(outer[0]) != int64(1) || enginetest.Export(outer[1]) != int64(2) || &c.Update.OutputScratch[0] != &outer[0] {
 			t.Fatal("nested owner overwrote outer tuple")
 		}
 	})

@@ -143,8 +143,8 @@ deleteCandidate:
 			continue
 		}
 		evaluation.Row = physical.Values(version)
-		evaluation.PhysicalTable, evaluation.PhysicalVersion = physical.Leaf.Ref, version
-		evaluation.PhysicalXmaxValid, evaluation.OldPhysicalXmaxValid = false, false
+		evaluation.Physical.Table, evaluation.Physical.Version = physical.Leaf.Ref, version
+		evaluation.Physical.XmaxValid, evaluation.OldPhysical.XmaxValid = false, false
 		predicateActual.StartWork()
 		matches, err := mutationMatches(h, &evaluation, b.Predicate)
 		predicateActual.EndWork()
@@ -180,7 +180,7 @@ deleteCandidate:
 			}
 			if current.Version != candidate.Version || late {
 				evaluation.Row = physical.Values(current)
-				evaluation.PhysicalVersion = current
+				evaluation.Physical.Version = current
 				if err := exec.CaptureReturningXmax(&evaluation, rawDemand); err != nil {
 					return Outcome{}, err
 				}

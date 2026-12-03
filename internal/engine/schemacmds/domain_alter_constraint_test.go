@@ -63,7 +63,7 @@ func TestDomainAlterConstraintSelectedEvaluation(t *testing.T) {
 	integer, _ := view.LookupType(sqltype.Int4)
 	boolean, _ := view.LookupType(sqltype.Bool)
 	sentinel := sqltype.Boolean(boolean, true)
-	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}, EvalFrame: exec.EvalFrame{DomainValue: sentinel, DomainFrameUsage: boolean.Usage(), DomainValueActive: true}}
+	evaluation := exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background(), Catalog: view}, EvalFrame: exec.EvalFrame{Domain: exec.DomainFrame{Value: sentinel, FrameUsage: boolean.Usage(), ValueActive: true}}}
 	prior := &exec.Context{}
 	evaluation.Input.DomainChecks = prior
 	selected := *child
@@ -81,7 +81,7 @@ func TestDomainAlterConstraintSelectedEvaluation(t *testing.T) {
 		if n < 0 && err != violation || n > 0 && err != nil {
 			t.Fatal("selected truth was cached or ancestor evaluated", n, err)
 		}
-		if evaluation.DomainValue != sentinel || evaluation.DomainFrameUsage != boolean.Usage() || !evaluation.DomainValueActive || evaluation.Input.DomainChecks != prior || evaluation.RoutineRecipe || evaluation.RoutineGraft || evaluation.RoutineChecks != nil || evaluation.RoutineReferences != nil || evaluation.RoutineConsumer != nil {
+		if evaluation.Domain.Value != sentinel || evaluation.Domain.FrameUsage != boolean.Usage() || !evaluation.Domain.ValueActive || evaluation.Input.DomainChecks != prior || evaluation.RoutineRecipe || evaluation.RoutineGraft || evaluation.RoutineChecks != nil || evaluation.RoutineReferences != nil || evaluation.RoutineConsumer != nil {
 			t.Fatal("VALUE/input/routine frame leaked")
 		}
 	}
@@ -99,13 +99,13 @@ func TestDomainAlterConstraintSelectedEvaluation(t *testing.T) {
 	if err := evaluation.EvaluateSelectedDomainCheck(view, &selected, sqltype.Null(integer), violation); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if evaluation.DomainValue != sentinel || evaluation.Input.DomainChecks != prior {
+	if evaluation.Domain.Value != sentinel || evaluation.Input.DomainChecks != prior {
 		t.Fatal("cancellation leaked frame")
 	}
 	leaf := plan.DomainValueExpr{Info: expr.Info{Usage: child.SQLType.DomainBase()}}
 	evaluation.Context = context.Background()
-	evaluation.DomainValue = sqltype.Null(child.SQLType.DomainBase().Type)
-	evaluation.DomainFrameUsage = child.SQLType.DomainBase()
+	evaluation.Domain.Value = sqltype.Null(child.SQLType.DomainBase().Type)
+	evaluation.Domain.FrameUsage = child.SQLType.DomainBase()
 	if _, err := leaf.Eval(&evaluation); err != nil {
 		t.Fatal("immediate domain base frame", err)
 	}

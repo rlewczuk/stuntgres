@@ -185,7 +185,7 @@ func lateralInvocationIdentity(t *testing.T) {
 	ancestor := &exec.Source{Kind: exec.SourceAnonymous, Ref: ancestorRef, Identity: exec.SourceIdentity{Occurrence: 7}, Anonymous: [][]sqltype.Value{{}}}
 	local := &exec.Source{Kind: exec.SourceAnonymous, Ref: localRef, Identity: exec.SourceIdentity{Occurrence: 8}, Anonymous: [][]sqltype.Value{{}}}
 	state := exec.State{Source: &exec.Source{Sources: []*exec.Source{ancestor, local}}, Frame: 1, IdentityReads: true}
-	state.Invocation = &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Query: &state, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
+	state.Invocation = &exec.Context{EvalStatement: exec.EvalStatement{Context: context.Background()}, EvalFrame: exec.EvalFrame{Scope: 1, Frame: 1, Query: &state, QueryRow: exec.QueryRowIdentity{Occurrences: []int{7}, Provenance: []int{0}}}}
 	first := plan.SystemAttributeExpr{SubID: -6, Info: expr.Info{Usage: oid.Usage(), Property: expr.Properties{RowDependent: true}}, Owner: ancestorRef, Scope: 1, Frame: 1, QueryOccurrence: 1}
 	second := first
 	second.Owner, second.QueryOccurrence = localRef, 2
@@ -211,7 +211,7 @@ func lateralInvocationIdentity(t *testing.T) {
 	if _, present, err := stage.NextOccurrence(context.Background()); present || err != nil {
 		t.Fatal(present, err)
 	}
-	if state.Invocation.QueryProvenance[0] != 0 || len(state.Invocation.QueryOccurrences) != 1 {
+	if state.Invocation.QueryRow.Provenance[0] != 0 || len(state.Invocation.QueryRow.Occurrences) != 1 {
 		t.Fatal("borrowed identity backing mutated")
 	}
 }

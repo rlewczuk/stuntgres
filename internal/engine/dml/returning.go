@@ -39,12 +39,12 @@ func (o *mergeReturningOutput) Project(
 	}
 	evaluation := *c
 	evaluation.Scope, evaluation.Frame = 1, 1
-	evaluation.MergeReturning, evaluation.MergeAction, evaluation.MergeSourcePresent = true, action, sourcePresent
+	evaluation.Merge.Returning, evaluation.Merge.Action, evaluation.Merge.SourcePresent = true, action, sourcePresent
 	evaluation.Row, evaluation.OldRow = o.Frame, old
 	// The action producer supplies the actual accepted physical header.
 	// Never replace a child identity with the named mutation target.
-	if evaluation.PhysicalTable == (ids.ObjectRef{}) {
-		evaluation.PhysicalTable = b.Ref
+	if evaluation.Physical.Table == (ids.ObjectRef{}) {
+		evaluation.Physical.Table = b.Ref
 	}
 	if action == parser.MergeDeleteAction {
 		row = old
@@ -135,8 +135,8 @@ func captureDeletedHeader(h Host, ref ids.ObjectRef, current storage.RowVersion,
 	if current.RepairStamp != 0 {
 		current.Frozen, current.ForcedFrozen = true, true
 	}
-	evaluation.PhysicalTable, evaluation.PhysicalVersion = ref, current
-	evaluation.OldPhysicalTable, evaluation.OldPhysicalVersion = ref, current
+	evaluation.Physical.Table, evaluation.Physical.Version = ref, current
+	evaluation.OldPhysical.Table, evaluation.OldPhysical.Version = ref, current
 	return nil
 }
 

@@ -44,38 +44,73 @@ type Context struct {
 // MERGE action, cached ORDER BY, window, domain value, UPDATE output) and
 // subqueries read it.
 type EvalFrame struct {
-	Scope, Frame                       uint32
-	Row                                []sqltype.Value
-	OldRow                             []sqltype.Value
-	MergeReturning, MergeSourcePresent bool
-	MergeAction                        parser.MergeAction
-	OrderValues                        []sqltype.Value
+	Scope, Frame    uint32
+	Row             []sqltype.Value
+	OldRow          []sqltype.Value
+	OrderValues     []sqltype.Value
+	Outer           *Context
+	Query           *State
+	PhysicalRawXmax map[ids.VersionID]uint32 // Immutable pre-mutation target capture.
+	PresenceSlots   []int
+	Presence        []bool
+	Merge           MergeRow
+	Update          UpdateRow
+	QueryRow        QueryRowIdentity
+	Physical        PhysicalIdentity
+	OldPhysical     PhysicalIdentity
+	Domain          DomainFrame
+}
+
+// MergeRow is the MERGE state of the current row: whether RETURNING runs for a
+// MERGE, whether the source row is present and the action taken.
+type MergeRow struct {
+	Returning     bool
+	SourcePresent bool
+	Action        parser.MergeAction
+}
+
+// UpdateRow is the UPDATE output tuple of the current row: the scratch the
+// current UPDATE execution reuses, the computed outputs and whether they are
+// ready.
+type UpdateRow struct {
 	// Reused by the current UPDATE execution; nested owners save/restore it.
-	UpdateOutputScratch []sqltype.Value
-	UpdateOutputs       []sqltype.Value
-	UpdateOutputsReady  bool
-	Outer               *Context
-	Query               *State
-	QueryOccurrences    []int
-	QueryProvenance     []int
-	queryRowSource      *Source
+	OutputScratch []sqltype.Value
+	Outputs       []sqltype.Value
+	OutputsReady  bool
+}
+
+// QueryRowIdentity is the identity of the current query row that
+// BindQueryIdentity binds from its source: the occurrence bundle and
+// provenance, the source they were read from, the rows and versions borrowed
+// while locked occurrences are rechecked, the rowmark output versions and the
+// raw xmax presentation.
+type QueryRowIdentity struct {
+	Occurrences []int
+	Provenance  []int
+	source      *Source
 	// Borrowed full logical tuples only while rechecking locked occurrences.
-	QueryCurrentRows                        [][]sqltype.Value
-	QueryCurrentVersions                    []storage.RowVersion // Borrowed in QueryOccurrences order during EPQ.
-	QueryProjectedVersions                  []storage.RowVersion // Borrowed exact rowmark output cache.
-	PhysicalTable                           ids.ObjectRef        // Actual physical row; generated recipes use only its table.
-	PhysicalVersion                         storage.RowVersion
-	OldPhysicalTable                        ids.ObjectRef
-	OldPhysicalVersion                      storage.RowVersion
-	QueryRawXmax                            map[ids.VersionID]uint32 // Immutable source/frame presentation only.
-	PhysicalRawXmax                         map[ids.VersionID]uint32 // Immutable pre-mutation target capture.
-	PhysicalXmax, OldPhysicalXmax           uint32
-	PhysicalXmaxValid, OldPhysicalXmaxValid bool
-	PresenceSlots                           []int
-	Presence                                []bool
-	DomainValue                             sqltype.Value
-	DomainFrameUsage                        sqltype.Usage
-	DomainValueActive                       bool
+	CurrentRows       [][]sqltype.Value
+	CurrentVersions   []storage.RowVersion     // Borrowed in Occurrences order during EPQ.
+	ProjectedVersions []storage.RowVersion     // Borrowed exact rowmark output cache.
+	RawXmax           map[ids.VersionID]uint32 // Immutable source/frame presentation only.
+}
+
+// PhysicalIdentity is the physical identity of one row version: its table, the
+// version and its xmax when that is known. EvalFrame holds it twice, for the
+// current row (Physical) and for the row before the change (OldPhysical).
+type PhysicalIdentity struct {
+	Table     ids.ObjectRef // Actual physical row; generated recipes use only its table.
+	Version   storage.RowVersion
+	Xmax      uint32
+	XmaxValid bool
+}
+
+// DomainFrame is the VALUE a domain check evaluates: the value, its usage and
+// whether a domain check is active.
+type DomainFrame struct {
+	Value       sqltype.Value
+	FrameUsage  sqltype.Usage
+	ValueActive bool
 }
 
 // EvalStatement is the statement runtime: cancellation context, bound
@@ -248,7 +283,7 @@ func EvaluationContext(c *Context) error {
 		}
 		return c.routineSourceError
 	}
-	if c.DomainValueActive {
+	if c.Domain.ValueActive {
 		c.Input.DomainChecks = c
 	}
 	return sampleCheckpoint(c.Context)
@@ -293,7 +328,7 @@ func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
 	if err != nil {
 		return sqltype.Value{}, err
 	}
-	if e.MergeSource && !row.MergeSourcePresent {
+	if e.MergeSource && !row.Merge.SourcePresent {
 		return sqltype.ResultNull(e.Usage), nil
 	}
 	if e.Virtual == nil {
@@ -326,7 +361,7 @@ func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
 		if err != nil {
 			return sqltype.Value{}, err
 		}
-		local.PhysicalTable = source.PhysicalRef(index)
+		local.Physical.Table = source.PhysicalRef(index)
 		logical := QuerySourceAt(row.Query.Source, e.QueryOccurrence-1)
 		for logical.Input != nil {
 			logical = logical.Input
@@ -336,8 +371,8 @@ func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
 			// The bound window already carries this candidate's effective
 			// logical tuple. Only EPQ substitutes a physical replacement.
 			mapped = local.Row
-			if row.QueryCurrentRows != nil {
-				current := row.QueryCurrentRows[source.Identity.Occurrence]
+			if row.QueryRow.CurrentRows != nil {
+				current := row.QueryRow.CurrentRows[source.Identity.Occurrence]
 				for i, occurrence := range logical.Identity.Occurrences {
 					if occurrence == source.Identity.Occurrence {
 						mapped = logical.Inheritance.Segments[i].MapValues(current)
@@ -349,11 +384,13 @@ func (c *Context) EvalColumn(e plan.ColumnExpr) (sqltype.Value, error) {
 		}
 		if source.View != nil && e.Origin.Address.SubID != 0 {
 			current := mapped
-			if row.QueryCurrentRows != nil && mapped == nil {
-				if source.Identity.Occurrence < 0 || source.Identity.Occurrence >= len(row.QueryCurrentRows) || row.QueryCurrentRows[source.Identity.Occurrence] == nil {
+			if row.QueryRow.CurrentRows != nil && mapped == nil {
+				if source.Identity.Occurrence < 0 ||
+					source.Identity.Occurrence >= len(row.QueryRow.CurrentRows) ||
+					row.QueryRow.CurrentRows[source.Identity.Occurrence] == nil {
 					return sqltype.Value{}, fmt.Errorf("stuntgres: missing virtual recheck occurrence")
 				}
-				current = row.QueryCurrentRows[source.Identity.Occurrence]
+				current = row.QueryRow.CurrentRows[source.Identity.Occurrence]
 			}
 			recipe, local.Row, err = local.ColumnCapturedGeneration(e, source, index, current)
 			if err != nil {

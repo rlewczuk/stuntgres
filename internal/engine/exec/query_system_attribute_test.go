@@ -19,7 +19,7 @@ func TestQuerySystemAttributePhysicalFrames(t *testing.T) {
 	versions := []storage.RowVersion{{Row: 7, Version: 9, InsertFullXID: 41}, {Row: 7, Version: 65536, InsertFullXID: 1<<32 | 42, DeleteFullXID: 2<<32 | 43}}
 	prefix := &Source{Ref: child, Heap: HeapRows{Committed: versions, Visible: []int{1}}}
 	source := &Source{Kind: SourceInheritance, Ref: parent, Identity: SourceIdentity{Occurrence: 7}, Inheritance: InheritanceRows{Segments: []InheritanceQuerySegment{{Leaf: Leaf{Ref: child}, Prefix: prefix}}, Ends: []int{1}}}
-	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryOccurrences: []int{7}, QueryProvenance: []int{0}}}
+	outer := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 4, Query: &State{Source: source, IdentityReads: true}, QueryRow: QueryRowIdentity{Occurrences: []int{7}, Provenance: []int{0}}}}
 	inner := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 8, Outer: &outer}}
 	for _, name := range []string{"ctid", "xmin", "xmax", "tableoid"} {
 		subID, typeID := catalog.SystemAttribute(name)
@@ -48,15 +48,15 @@ func TestQuerySystemAttributePhysicalFrames(t *testing.T) {
 				t.Fatal("lost physical child", got, err)
 			}
 		}
-		outer.QueryProvenance[0] = AbsentQueryIndex
+		outer.QueryRow.Provenance[0] = AbsentQueryIndex
 		absent, err := n.Eval(&inner)
 		if err != nil || !absent.IsNull() || absent.Type() != typ {
 			t.Fatal("zero-column outer absence", name, absent, err)
 		}
-		outer.QueryProvenance[0] = 0
+		outer.QueryRow.Provenance[0] = 0
 	}
 	// EPQ must read the actual locked successor, not the pre-wait capture.
-	outer.QueryCurrentVersions = []storage.RowVersion{{Row: 7, Version: 131071, InsertFullXID: 44}}
+	outer.QueryRow.CurrentVersions = []storage.RowVersion{{Row: 7, Version: 131071, InsertFullXID: 44}}
 	tid := asyncUnitType(t, sqltype.Tid)
 	n := plan.SystemAttributeExpr{Info: expr.Info{Usage: tid.Usage()}, Owner: parent, SubID: -1, Scope: 1, Frame: 4, QueryOccurrence: 1}
 	value, err := n.Eval(&inner)
@@ -108,7 +108,7 @@ func TestQuerySystemAttributeCapturedRepair(t *testing.T) {
 		source     *Source
 		xmin, xmax uint32
 	}{{oldSource, 41, 42}, {&fresh, 2, 0}} {
-		c := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Query: &State{Source: capture.source, IdentityReads: true}, QueryOccurrences: []int{0}, QueryProvenance: []int{0}}}
+		c := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Query: &State{Source: capture.source, IdentityReads: true}, QueryRow: QueryRowIdentity{Occurrences: []int{0}, Provenance: []int{0}}}}
 		for _, subID := range []int32{-2, -4} {
 			xid := asyncUnitType(t, sqltype.Xid)
 			n := plan.SystemAttributeExpr{Info: expr.Info{Usage: xid.Usage()}, Owner: ref, SubID: subID, Scope: 1, Frame: 1, QueryOccurrence: 1}
@@ -132,7 +132,7 @@ func TestQuerySystemAttributeReturningFrames(t *testing.T) {
 	ref := domain.Ref(1, ids.ObjectAddress{ClassID: ids.RelationClassID, ObjectID: 24000})
 	old := storage.RowVersion{Row: 7, Version: 9, InsertFullXID: 41, ForcedFrozen: true, DeleteFullXID: 42}
 	next := storage.RowVersion{Row: 7, Version: 65536, InsertFullXID: 42}
-	c := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, PhysicalTable: ref, PhysicalVersion: next, OldPhysicalTable: ref, OldPhysicalVersion: old}}
+	c := Context{EvalStatement: EvalStatement{Context: context.Background()}, EvalFrame: EvalFrame{Scope: 1, Frame: 1, Physical: PhysicalIdentity{Table: ref, Version: next}, OldPhysical: PhysicalIdentity{Table: ref, Version: old}}}
 	tid := asyncUnitType(t, sqltype.Tid)
 	n := plan.SystemAttributeExpr{Info: expr.Info{Usage: tid.Usage()}, Owner: ref, SubID: -1, Scope: 1, Frame: 1}
 	for _, prior := range []bool{false, true} {

@@ -142,13 +142,13 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 	evaluation.Context = nil
 	evaluation.Row = frame
 	if identity {
-		evaluation.QueryOccurrences = source.Identity.Occurrences
-		evaluation.QueryProvenance = make([]int, 0, len(source.Identity.Occurrences))
+		evaluation.QueryRow.Occurrences = source.Identity.Occurrences
+		evaluation.QueryRow.Provenance = make([]int, 0, len(source.Identity.Occurrences))
 	}
 	bindIdentity := func(li, ri int) {
 		if identity {
-			evaluation.QueryProvenance = AppendQueryProvenance(evaluation.QueryProvenance[:0], left.Source, li)
-			evaluation.QueryProvenance = AppendQueryProvenance(evaluation.QueryProvenance, right.Source, ri)
+			evaluation.QueryRow.Provenance = AppendQueryProvenance(evaluation.QueryRow.Provenance[:0], left.Source, li)
+			evaluation.QueryRow.Provenance = AppendQueryProvenance(evaluation.QueryRow.Provenance, right.Source, ri)
 		}
 	}
 	evaluation.PresenceSlots, evaluation.Presence = source.Presence.Slots, presence
@@ -222,7 +222,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 		}
 		source.Presence.flat = append(source.Presence.flat, presence...)
 		if identity {
-			source.Identity.Provenance = append(source.Identity.Provenance, evaluation.QueryProvenance...)
+			source.Identity.Provenance = append(source.Identity.Provenance, evaluation.QueryRow.Provenance...)
 		}
 		if locking && state.Source.Locks != nil {
 			source.Identity.Versions = AppendQueryVersions(source.Identity.Versions, left.Source, li, state.Source.Locks)
@@ -285,14 +285,14 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 							correlation.Presence = left.Source.PresenceRow(left.Index(i))
 						}
 						if identity {
-							correlation.QueryOccurrences = correlation.QueryOccurrences[:0]
-							correlation.QueryProvenance = correlation.QueryProvenance[:0]
+							correlation.QueryRow.Occurrences = correlation.QueryRow.Occurrences[:0]
+							correlation.QueryRow.Provenance = correlation.QueryRow.Provenance[:0]
 							if n.CorrelationPrefix > 0 || n.CorrelationIdentityPrefix {
-								correlation.QueryOccurrences = append(correlation.QueryOccurrences, state.Invocation.QueryOccurrences...)
-								correlation.QueryProvenance = append(correlation.QueryProvenance, state.Invocation.QueryProvenance...)
+								correlation.QueryRow.Occurrences = append(correlation.QueryRow.Occurrences, state.Invocation.QueryRow.Occurrences...)
+								correlation.QueryRow.Provenance = append(correlation.QueryRow.Provenance, state.Invocation.QueryRow.Provenance...)
 							}
-							correlation.QueryOccurrences = AppendQueryOccurrences(correlation.QueryOccurrences, left.Source)
-							correlation.QueryProvenance = AppendQueryProvenance(correlation.QueryProvenance, left.Source, left.Index(i))
+							correlation.QueryRow.Occurrences = AppendQueryOccurrences(correlation.QueryRow.Occurrences, left.Source)
+							correlation.QueryRow.Provenance = AppendQueryProvenance(correlation.QueryRow.Provenance, left.Source, left.Index(i))
 						}
 						right, err = OpenNode(ctx, &invocation, n.Right)
 						if err != nil {
@@ -308,7 +308,7 @@ func OpenJoinNode(ctx context.Context, state *State, n *plan.JoinNode) (Stage, e
 						}
 						if identity && !rightIdentity {
 							source.Identity.Occurrences = AppendQueryOccurrences(source.Identity.Occurrences, right.Source)
-							evaluation.QueryOccurrences = source.Identity.Occurrences
+							evaluation.QueryRow.Occurrences = source.Identity.Occurrences
 							rightIdentity = true
 						}
 					}

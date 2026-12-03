@@ -148,7 +148,7 @@ func (c *Context) evalSQLRoutine(n plan.SQLRoutineExpr, values *[]sqltype.Value)
 			frame,
 			n.Usage,
 			n.InputCollation,
-			c.PLAssignmentPlanning && !c.DomainValueActive,
+			c.PLAssignmentPlanning && !c.Domain.ValueActive,
 			c.ConstantPlanning,
 			initialized,
 		)
@@ -159,7 +159,7 @@ func (c *Context) evalSQLRoutine(n plan.SQLRoutineExpr, values *[]sqltype.Value)
 		frame,
 		n.Usage,
 		n.InputCollation,
-		c.PLAssignmentPlanning && !c.DomainValueActive,
+		c.PLAssignmentPlanning && !c.Domain.ValueActive,
 		c.ConstantPlanning,
 		accepted,
 		initialized,

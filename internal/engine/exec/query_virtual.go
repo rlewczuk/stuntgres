@@ -53,21 +53,21 @@ func (c *Context) BindQueryIdentity(source *Source, index int) {
 	if c.Query == nil || !c.Query.IdentityReads {
 		return
 	}
-	c.QueryRawXmax = c.Query.Source.Identity.RawXmax
+	c.QueryRow.RawXmax = c.Query.Source.Identity.RawXmax
 	if locks := c.Query.Source.Locks; locks != nil && locks.RawXmax != nil {
-		c.QueryRawXmax = locks.RawXmax
+		c.QueryRow.RawXmax = locks.RawXmax
 	}
-	c.QueryProjectedVersions = ProjectedQueryVersions(source, index)
-	if c.queryRowSource != source {
-		c.QueryOccurrences = AppendQueryOccurrences(c.QueryOccurrences[:0], source)
-		c.queryRowSource = source
+	c.QueryRow.ProjectedVersions = ProjectedQueryVersions(source, index)
+	if c.QueryRow.source != source {
+		c.QueryRow.Occurrences = AppendQueryOccurrences(c.QueryRow.Occurrences[:0], source)
+		c.QueryRow.source = source
 	}
 	SetQueryLineage(source, index)
-	c.QueryProvenance = AppendQueryProvenance(c.QueryProvenance[:0], source, index)
+	c.QueryRow.Provenance = AppendQueryProvenance(c.QueryRow.Provenance[:0], source, index)
 }
 
 func (c *Context) queryOperandAbsent(local int) (bool, error) {
-	if c.Query == nil || c.Query.Source == nil || local < 0 || len(c.QueryOccurrences) != len(c.QueryProvenance) {
+	if c.Query == nil || c.Query.Source == nil || local < 0 || len(c.QueryRow.Occurrences) != len(c.QueryRow.Provenance) {
 		return false, fmt.Errorf("stuntgres: invalid virtual query identity")
 	}
 	bundle := c.Query.Source
@@ -82,12 +82,12 @@ func (c *Context) queryOperandAbsent(local int) (bool, error) {
 	for source.Input != nil {
 		source = source.Input
 	}
-	_, index, err := source.queryMember(c.QueryOccurrences, c.QueryProvenance)
+	_, index, err := source.queryMember(c.QueryRow.Occurrences, c.QueryRow.Provenance)
 	return index == AbsentQueryIndex, err
 }
 
 func (c *Context) queryOperandSource(local int) (*Source, int, error) {
-	if c.Query == nil || c.Query.Source == nil || local < 0 || len(c.QueryOccurrences) != len(c.QueryProvenance) {
+	if c.Query == nil || c.Query.Source == nil || local < 0 || len(c.QueryRow.Occurrences) != len(c.QueryRow.Provenance) {
 		return nil, 0, fmt.Errorf("stuntgres: invalid virtual query identity")
 	}
 	bundle := c.Query.Source
@@ -98,7 +98,7 @@ func (c *Context) queryOperandSource(local int) (*Source, int, error) {
 	for source.Input != nil {
 		source = source.Input
 	}
-	physical, index, err := source.queryMember(c.QueryOccurrences, c.QueryProvenance)
+	physical, index, err := source.queryMember(c.QueryRow.Occurrences, c.QueryRow.Provenance)
 	if err != nil {
 		return nil, 0, err
 	}

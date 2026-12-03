@@ -108,7 +108,7 @@ func infoCardinalNumberUnitEvaluate(t *testing.T, view catalog.Read, d *catalog.
 	if !errors.As(err, &diagnostic) || *diagnostic != want {
 		t.Fatal("real FALSE recipe diagnostic", err)
 	}
-	if eval.DomainValueActive {
+	if eval.Domain.ValueActive {
 		t.Fatal("VALUE frame leaked after conversion")
 	}
 }

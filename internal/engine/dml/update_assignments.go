@@ -11,29 +11,29 @@ import (
 func EvaluateUpdateAssignments(eval *exec.Context, action *analyze.UpdateBinding, targets []int, old []sqltype.Value) ([]sqltype.Value, error) {
 	row := make([]sqltype.Value, len(old))
 	copy(row, old)
-	oldOutputs, oldReady := eval.UpdateOutputs, eval.UpdateOutputsReady
+	oldOutputs, oldReady := eval.Update.Outputs, eval.Update.OutputsReady
 	if action.OutputWidth != 0 {
 		if oldOutputs != nil {
 			// A nested mutation owner must not overwrite the caller's live tuple.
-			previousScratch := eval.UpdateOutputScratch
+			previousScratch := eval.Update.OutputScratch
 			var small [4]sqltype.Value
 			if action.OutputWidth <= len(small) {
-				eval.UpdateOutputScratch = small[:action.OutputWidth]
+				eval.Update.OutputScratch = small[:action.OutputWidth]
 			} else {
-				eval.UpdateOutputScratch = make([]sqltype.Value, action.OutputWidth)
+				eval.Update.OutputScratch = make([]sqltype.Value, action.OutputWidth)
 			}
-			defer func() { eval.UpdateOutputScratch = previousScratch }()
+			defer func() { eval.Update.OutputScratch = previousScratch }()
 		}
-		if cap(eval.UpdateOutputScratch) < action.OutputWidth {
-			eval.UpdateOutputScratch = make([]sqltype.Value, action.OutputWidth)
+		if cap(eval.Update.OutputScratch) < action.OutputWidth {
+			eval.Update.OutputScratch = make([]sqltype.Value, action.OutputWidth)
 		}
-		defer func() { eval.UpdateOutputs, eval.UpdateOutputsReady = oldOutputs, oldReady }()
+		defer func() { eval.Update.Outputs, eval.Update.OutputsReady = oldOutputs, oldReady }()
 	}
 	group := 0
 	for i, expr := range action.Assignments {
 		if group < len(action.Groups) && action.Groups[group].Start == i {
-			eval.UpdateOutputs = eval.UpdateOutputScratch[:action.Groups[group].Width]
-			eval.UpdateOutputsReady = false
+			eval.Update.Outputs = eval.Update.OutputScratch[:action.Groups[group].Width]
+			eval.Update.OutputsReady = false
 			group++
 		}
 		if expr == nil {

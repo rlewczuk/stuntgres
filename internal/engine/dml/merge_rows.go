@@ -169,20 +169,20 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 	frame := make([]sqltype.Value, len(b.Relation.Columns)+width)
 	evaluation := state.Evaluation(ctx)
 	evaluation.PhysicalRawXmax = target.Identity.RawXmax
-	evaluation.QueryRawXmax = state.Source.Identity.RawXmax
+	evaluation.QueryRow.RawXmax = state.Source.Identity.RawXmax
 	evaluation.Row = frame
 	evaluation.PresenceSlots = presenceSlots
-	evaluation.QueryOccurrences = occurrences
+	evaluation.QueryRow.Occurrences = occurrences
 	bindIdentity := func(index int) {
 		if projected != nil {
-			evaluation.QueryProjectedVersions = projected[index]
+			evaluation.QueryRow.ProjectedVersions = projected[index]
 		}
 		if raw != nil {
-			evaluation.QueryRawXmax = raw[index]
+			evaluation.QueryRow.RawXmax = raw[index]
 		}
 		if state.IdentityReads {
 			width := len(occurrences)
-			evaluation.QueryProvenance = provenance[index*width : (index+1)*width]
+			evaluation.QueryRow.Provenance = provenance[index*width : (index+1)*width]
 		}
 	}
 	var pairs []mergeCandidate
@@ -221,7 +221,7 @@ func AssembleMergeRows(h Host, in MergeInput, cursor exec.RowCursor, state *exec
 			exec.ObserveLogicalAccess(ctx)
 			targetPass.Emit()
 			copy(frame, old.Values)
-			evaluation.PhysicalTable, evaluation.PhysicalVersion = b.Ref, old
+			evaluation.Physical.Table, evaluation.Physical.Version = b.Ref, old
 			truth, err := mergeMatches(&evaluation, b.Merge.On)
 			if err != nil {
 				targetPass.EndWork()

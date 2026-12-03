@@ -609,7 +609,7 @@ func timePhysicalDeadline(t *testing.T) {
 	for _, nested := range []bool{false, true} {
 		seen := make(map[ids.ObjectRef]int)
 		policy := enginetest.QueryProbe(boolean.Usage(), func(c *exec.Context) (sqltype.Value, error) {
-			seen[c.PhysicalTable]++
+			seen[c.Physical.Table]++
 			if err := timeWorkPastBudget(c.Context); err != nil {
 				return sqltype.Value{}, err
 			}
