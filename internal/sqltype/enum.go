@@ -69,22 +69,7 @@ func (d *Descriptor) IsUserDefined() bool {
 			!d.lookupOnly &&
 				(d.IsEnum() ||
 					d.IsComposite() ||
-					d.IsSeg() ||
-					d.IsHstore() ||
-					d.IsQueryInt() ||
-					d.IsIntbigGkey() ||
-					d.IsGiSTStorageKey() ||
-					(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
-					d.IsCube() ||
-					d.IsCitext() ||
-					d.IsEan13() ||
-					d.IsIsbn() ||
-					d.IsIsbn13() ||
-					d.IsIsmn() ||
-					d.IsIsmn13() ||
-					d.IsIssn() ||
-					d.IsIssn13() ||
-					d.IsUpc() ||
+					d.IsInstalledScalar() ||
 					d.IsRange() ||
 					d.IsMultirange()))
 }

@@ -141,16 +141,11 @@ func (d *Descriptor) PGTypeMetadata() (PGTypeMetadata, bool) {
 		d.IsQueryInt() ||
 		d.IsIntbigGkey() ||
 		d.IsGiSTStorageKey() ||
-		(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
+		d.IsLquery() ||
+		d.IsLtree() ||
+		d.IsLtxtquery() ||
 		d.IsCube() ||
-		d.IsEan13() ||
-		d.IsIsbn() ||
-		d.IsIsbn13() ||
-		d.IsIsmn() ||
-		d.IsIsmn13() ||
-		d.IsIssn() ||
-		d.IsIssn13() ||
-		d.IsUpc() {
+		d.IsISN() {
 		return PGTypeMetadata{PostgreSQLAttributeFacts: d.AttributeFacts(), Kind: "b", Category: "U", Modifier: -1}, true
 	}
 	if d.IsRange() {

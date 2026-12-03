@@ -30,15 +30,6 @@ const (
 	enteredTypeIOLeaf
 )
 
-// HasInstalledScalarIO identifies a represented scalar kernel family, never its
-// catalog ownership or permission authority. Catalog's canonical cohort owner
-// authenticates the exact descriptor and original helper association.
-func (d *Descriptor) HasInstalledScalarIO() bool {
-	return d != nil &&
-		!d.IsDomain() &&
-		(d.IsSeg() || d.IsHstore() || d.IsQueryInt() || d.IsIntbigGkey() || d.IsGiSTStorageKey() || d.IsLquery() || d.IsLtree() || d.IsLtxtquery() || d.IsCube() || d.IsCitext() || d.IsISN())
-}
-
 // ContainsInstalledScalarIO follows the same recursive codec graph as input and
 // output. Domain and array wrappers are original core operations; only an
 // actually visited represented custom scalar leaf has an installed callback.
@@ -47,7 +38,7 @@ func ContainsInstalledScalarIO(d *Descriptor) bool {
 		return false
 	}
 	d = d.BaseType()
-	if d.HasInstalledScalarIO() {
+	if d.IsInstalledScalar() {
 		return true
 	}
 	if d.IsArray() {

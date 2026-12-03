@@ -89,24 +89,7 @@ func (w *domainReowner) visit(address ids.ObjectAddress) error {
 	if definition, ok := d.SQLType.RangeDefinition(); ok {
 		return w.reownRangeFamily(address, d, definition)
 	}
-	if d.SQLType.IsHstore() ||
-		d.SQLType.IsSeg() ||
-		d.SQLType.IsQueryInt() ||
-		d.SQLType.IsIntbigGkey() ||
-		d.SQLType.IsGiSTStorageKey() ||
-		d.SQLType.IsLquery() ||
-		d.SQLType.IsLtree() ||
-		d.SQLType.IsLtxtquery() ||
-		d.SQLType.IsCube() ||
-		d.SQLType.IsCitext() ||
-		d.SQLType.IsEan13() ||
-		d.SQLType.IsIsbn() ||
-		d.SQLType.IsIsbn13() ||
-		d.SQLType.IsIsmn() ||
-		d.SQLType.IsIsmn13() ||
-		d.SQLType.IsIssn() ||
-		d.SQLType.IsIssn13() ||
-		d.SQLType.IsUpc() {
+	if d.SQLType.IsInstalledScalar() {
 		return w.reownExtensionScalar(address, d)
 	}
 	if d.SQLType.IsEnum() {

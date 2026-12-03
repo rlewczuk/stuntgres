@@ -246,14 +246,7 @@ func (b *Binder) InputConstant(text string, u sqltype.Usage, pos parser.Position
 		u.Type.BaseType().IsLquery() ||
 		u.Type.BaseType().IsLtree() ||
 		u.Type.BaseType().IsCitext() ||
-		u.Type.BaseType().IsEan13() ||
-		u.Type.BaseType().IsIsbn() ||
-		u.Type.BaseType().IsIsbn13() ||
-		u.Type.BaseType().IsIsmn() ||
-		u.Type.BaseType().IsIsmn13() ||
-		u.Type.BaseType().IsIssn() ||
-		u.Type.BaseType().IsIssn13() ||
-		u.Type.BaseType().IsUpc() ||
+		u.Type.BaseType().IsISN() ||
 		u.Type.ContainsACLItem() ||
 		u.Type.ContainsRegrole() ||
 		u.Type.BaseType().IsEnum() ||

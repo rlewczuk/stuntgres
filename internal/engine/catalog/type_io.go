@@ -19,7 +19,7 @@ func InstalledTypeIO(view Read, d *Type) (input, output *Procedure, installed bo
 		return nil, nil, false, fmt.Errorf("stuntgres: missing type codec owner")
 	}
 	typ := d.SQLType
-	if !typ.HasInstalledScalarIO() {
+	if !typ.IsInstalledScalar() {
 		return nil, nil, false, nil
 	}
 	installation, ok := OriginInstallation(d)
@@ -75,7 +75,7 @@ type TypeIOCallback struct {
 }
 
 func CaptureTypeIO(view Read, descriptor *sqltype.Descriptor, direction sqltype.TypeIODirection) (TypeIOCallback, error) {
-	if descriptor == nil || !descriptor.HasInstalledScalarIO() {
+	if descriptor == nil || !descriptor.IsInstalledScalar() {
 		return TypeIOCallback{}, fmt.Errorf("stuntgres: invalid installed type I/O source")
 	}
 	typ, ok := view.Type(ids.ObjectAddress{ClassID: ids.TypeClassID, ObjectID: ids.OID(descriptor.ID())})

@@ -56,15 +56,9 @@ func (d *Description) RetireAnalysisTypeCastsForRebind(installedScalarAuthorityR
 				(preparedLtreeArrayShape(captured.Base.Type) ||
 					captured.Base.Type.IsHstore() ||
 					captured.Base.Type.IsLquery() ||
-					(captured.Base.Type.IsLtree() || captured.Base.Type.IsLtxtquery()) ||
-					captured.Base.Type.IsEan13() ||
-					captured.Base.Type.IsIsbn() ||
-					captured.Base.Type.IsIsbn13() ||
-					captured.Base.Type.IsIsmn() ||
-					captured.Base.Type.IsIsmn13() ||
-					captured.Base.Type.IsIssn() ||
-					captured.Base.Type.IsIssn13() ||
-					captured.Base.Type.IsUpc()) {
+					captured.Base.Type.IsLtree() ||
+					captured.Base.Type.IsLtxtquery() ||
+					captured.Base.Type.IsISN()) {
 				if captures == nil {
 					captures = make(map[analyze.PreparedTypeKey]analyze.TypeOccurrence)
 				}

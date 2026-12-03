@@ -35,6 +35,12 @@ func (d *Descriptor) installedKind() installedKind {
 	return d.installed
 }
 
+// IsInstalledScalar reports whether d is a scalar type installed by an extension
+// (a domain over one is not). It names a scalar kernel family, never catalog
+// ownership or permission authority: catalog's canonical cohort owner
+// authenticates the exact descriptor and original helper association.
+func (d *Descriptor) IsInstalledScalar() bool { return d.installedKind() != notInstalled }
+
 // Value.Retag checks the installed kinds in these two orders, before and after its
 // enum check.
 var (

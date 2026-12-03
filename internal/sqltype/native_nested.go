@@ -271,7 +271,7 @@ func nativeScalarOutput(ctx context.Context, d *Descriptor, v Value, env OutputE
 		return v.installed.lquery.text, nil
 	case d.IsLtxtquery():
 		return v.installed.ltxtquery.text, nil
-	case d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc():
+	case d.IsISN():
 		return nativeISNOutput(d, v)
 	case d.ID() == ACLItem:
 		return aclitemStoredOutput(v.aclitem, env)

@@ -130,14 +130,7 @@ func StageCreateDomainLocked(h StageHost, auth ddl.Authority, s *parser.CreateDo
 	var array *sqltype.Descriptor
 	if !typ.Concrete() ||
 		typ.BaseType().IsHstore() ||
-		typ.BaseType().IsEan13() ||
-		typ.BaseType().IsIsbn() ||
-		typ.BaseType().IsIsbn13() ||
-		typ.BaseType().IsIsmn() ||
-		typ.BaseType().IsIsmn13() ||
-		typ.BaseType().IsIssn() ||
-		typ.BaseType().IsIssn13() ||
-		typ.BaseType().IsUpc() ||
+		typ.BaseType().IsISN() ||
 		typ.BaseType().IsCube() ||
 		typ.BaseType().IsSeg() ||
 		typ.BaseType().IsQueryInt() ||

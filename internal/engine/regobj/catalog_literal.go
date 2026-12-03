@@ -125,22 +125,7 @@ func literalWithACLAt(
 		return "", fmt.Errorf("stuntgres: invalid stored literal")
 	}
 	if u.Type.IsEnum() ||
-		u.Type.IsSeg() ||
-		u.Type.IsHstore() ||
-		u.Type.IsQueryInt() ||
-		u.Type.IsIntbigGkey() ||
-		u.Type.IsGiSTStorageKey() ||
-		(u.Type.IsLquery() || u.Type.IsLtree() || u.Type.IsLtxtquery()) ||
-		u.Type.IsCube() ||
-		u.Type.IsCitext() ||
-		u.Type.IsEan13() ||
-		u.Type.IsIsbn() ||
-		u.Type.IsIsbn13() ||
-		u.Type.IsIsmn() ||
-		u.Type.IsIsmn13() ||
-		u.Type.IsIssn() ||
-		u.Type.IsIssn13() ||
-		u.Type.IsUpc() {
+		u.Type.IsInstalledScalar() {
 		declaration, err := TypeDeclarationAt(view, reader, u)
 		if err != nil {
 			return "", err

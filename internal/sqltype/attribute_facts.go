@@ -54,7 +54,7 @@ func (d *Descriptor) AttributeFacts() PostgreSQLAttributeFacts {
 		f.Storage = "x"
 		return f
 	}
-	if d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc() {
+	if d.IsISN() {
 		f.ByValue, f.Alignment = true, "d"
 		return f
 	}

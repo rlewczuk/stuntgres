@@ -213,7 +213,7 @@ func (d *Descriptor) PostgreSQLTypeLength() int16 {
 	if d.IsGiSTStorageKey() {
 		return d.gistKeyLength
 	}
-	if d.IsEan13() || d.IsIsbn() || d.IsIsbn13() || d.IsIsmn() || d.IsIsmn13() || d.IsIssn() || d.IsIssn13() || d.IsUpc() {
+	if d.IsISN() {
 		return 8
 	}
 	if d.IsArray() || d.IsComposite() || d.rangeSubtype != nil || d.multirangeRange != nil {
@@ -848,7 +848,7 @@ func (d *Descriptor) InputWithEnvironment(ctx context.Context, text string, typm
 // input routine whose actual body has already been entered by its SQL owner.
 // Only this exact installed scalar leaf is suppressed, never child codecs.
 func (d *Descriptor) InputEnteredTypeIO(ctx context.Context, text string, typmod int32, env InputEnvironment) (Value, error) {
-	if !d.HasInstalledScalarIO() {
+	if !d.IsInstalledScalar() {
 		return Value{}, fmt.Errorf("stuntgres: entered type input requires an exact installed scalar leaf")
 	}
 	return d.inputWithPurpose(ctx, text, typmod, env, enteredTypeIOLeaf)
@@ -893,7 +893,7 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		}
 		return plan.Apply(ctx, value, env, OutputEnvironment{})
 	}
-	if purpose != enteredTypeIOLeaf && env.TypeIO != nil && d.HasInstalledScalarIO() {
+	if purpose != enteredTypeIOLeaf && env.TypeIO != nil && d.IsInstalledScalar() {
 		body, err := env.TypeIO.EnterTypeIO(ctx, d, TypeIOInput)
 		if err != nil {
 			return Value{}, err
@@ -947,16 +947,11 @@ func (d *Descriptor) inputWithPurpose(ctx context.Context, text string, typmod i
 		d.IsHstore() ||
 		d.IsCube() ||
 		d.IsQueryInt() ||
-		(d.IsLquery() || d.IsLtree() || d.IsLtxtquery()) ||
+		d.IsLquery() ||
+		d.IsLtree() ||
+		d.IsLtxtquery() ||
 		d.IsCitext() ||
-		d.IsEan13() ||
-		d.IsIsbn() ||
-		d.IsIsbn13() ||
-		d.IsIsmn() ||
-		d.IsIsmn13() ||
-		d.IsIssn() ||
-		d.IsIssn13() ||
-		d.IsUpc() ||
+		d.IsISN() ||
 		IsCharacter(d.id) ||
 		d.id == Char ||
 		d.id == Refcursor ||
@@ -1295,7 +1290,7 @@ func (d *Descriptor) OutputWithEnvironment(ctx context.Context, v Value, env Out
 // explicit routine owner, not a recursive array/domain/composite wrapper, owns
 // the already-entered leaf.
 func (d *Descriptor) OutputEnteredTypeIO(ctx context.Context, v Value, env OutputEnvironment) (string, error) {
-	if !d.HasInstalledScalarIO() {
+	if !d.IsInstalledScalar() {
 		return "", fmt.Errorf("stuntgres: entered type output requires an exact installed scalar leaf")
 	}
 	return d.outputWithPurpose(ctx, v, env, enteredTypeIOLeaf)
@@ -1308,7 +1303,7 @@ func (d *Descriptor) outputWithPurpose(ctx context.Context, v Value, env OutputE
 	if d == nil || v.typ != d || v.null {
 		return "", fmt.Errorf("invalid output value")
 	}
-	if purpose != enteredTypeIOLeaf && env.TypeIO != nil && d.HasInstalledScalarIO() {
+	if purpose != enteredTypeIOLeaf && env.TypeIO != nil && d.IsInstalledScalar() {
 		body, err := env.TypeIO.EnterTypeIO(ctx, d, TypeIOOutput)
 		if err != nil {
 			return "", err
