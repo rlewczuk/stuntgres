@@ -396,8 +396,8 @@ func TestReferenceUsingIndexDiagnostics(t *testing.T) {
 					}
 				}
 				if x.name == "expression_partial" && !c.b.PG {
-					// Unique concurrent expressions are represented, but partial concurrent
-					// builds are not. The independent partial case still pins rejection.
+					// Concurrent expression keys are supported, but not when
+					// combined with this unique partial definition.
 					c.exec("CREATE UNIQUE INDEX CONCURRENTLY ux_idx ON ux_t((a+1))", 0)
 				}
 				var original int64

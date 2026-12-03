@@ -292,9 +292,8 @@ func TestReferenceExecutionPauseConcurrentIndex(t *testing.T) {
 				run := func(s fixture.Step) { fixture.RunStep(t, p.Ctx, c, b.Recorder, s) }
 				run(fixture.Exec("CREATE TABLE execution_pause_runtime(id integer,value text)", 0))
 				run(fixture.Exec("INSERT INTO execution_pause_runtime VALUES(1,'alpha'),(2,'alpine')", 2))
-				// Partial concurrent indexes are not an existing capability.
-				// Expression keys are: the detached build must really evaluate
-				// this row-dependent LIKE, not a fabricated direct-key provider.
+				// The detached build must evaluate the row-dependent key, not
+				// a fabricated direct-key provider.
 				const query = "CREATE INDEX CONCURRENTLY execution_pause_index ON execution_pause_runtime ((value LIKE 'a%'))"
 				var held *sql.Stmt
 				if prepared {

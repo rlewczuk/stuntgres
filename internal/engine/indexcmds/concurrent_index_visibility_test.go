@@ -237,19 +237,39 @@ func TestConcurrentIndexU3GenuinelyNewerXminNotCommitSeq(t *testing.T) {
 
 func TestConcurrentIndexU3SafeBuilderClassification(t *testing.T) {
 	for _, tc := range []struct {
-		name, key string
-		safe      bool
-	}{{"simple", "n", true}, {"parenthesized", "(n)", true}, {"collated", `(v COLLATE "C")`, true}, {"expression", "(n+1)", false}, {"coercion", "(n::BIGINT)", false}} {
+		name, key, where      string
+		storedPredicate, safe bool
+	}{
+		{"simple", "n", "", false, true},
+		{"parenthesized", "(n)", "", false, true},
+		{"collated", `(v COLLATE "C")`, "", false, true},
+		{"expression", "(n+1)", "", false, false},
+		{"coercion", "(n::BIGINT)", "", false, false},
+		{"column-predicate", "n", "active", true, false},
+		{"false-predicate", "n", "FALSE", true, false},
+		{"null-predicate", "n", "NULL", true, false},
+		{"folded-true-predicate", "n", "1=1", true, false},
+		{"normalized-true-predicate", "n", "TRUE", false, true},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := engine.New()
 			owner, builder := sessionStart(t, e, nil), sessionStart(t, e, nil)
-			sessionSQL(t, owner, "CREATE TABLE t(n INT,v TEXT)")
-			sessionSQL(t, owner, "CREATE INDEX ix ON t("+tc.key+")")
+			sessionSQL(t, owner, "CREATE TABLE t(n INT,v TEXT,active BOOL)")
+			// Bind real descriptors, including the computed keys for the ordinary
+			// index controls, then exercise the actual snapshot cohort predicate.
+			create := "CREATE INDEX ix ON t(" + tc.key + ")"
+			if tc.where != "" {
+				create += " WHERE " + tc.where
+			}
+			sessionSQL(t, owner, create)
 			definition, _ := concurrentUnitIndex(t, e, "ix", true, true)
+			if stored := definition.SQLIndex.Predicate != nil; stored != tc.storedPredicate {
+				t.Fatalf("stored predicate presence = %t, want %t", stored, tc.storedPredicate)
+			}
 			parent := e.CatalogRead().MustRelation(definition.SQLIndex.Parent)
 			safe, err := index.SimpleConcurrentIndex(parent, definition.SQLIndex)
 			if err != nil || safe != tc.safe {
-				t.Fatal("catalog key classification differs from safe-builder policy", safe, err)
+				t.Fatalf("safe builder = %t, want %t (error: %v)", safe, tc.safe, err)
 			}
 			sessionSQL(t, owner, "BEGIN ISOLATION LEVEL READ COMMITTED")
 			scope, op, cancel := concurrentUnitSnapshotScope(t, e, builder)

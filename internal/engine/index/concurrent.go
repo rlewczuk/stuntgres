@@ -25,8 +25,17 @@ func (c RootCandidate) MatchesIndex(index *catalog.Relation, store *storage.Rela
 	return store != nil && c.Index != nil && SameIndexKeySemantics(c.Index, index) && c.Matches(store.IndexIdentity())
 }
 
+// SimpleConcurrentIndex reports whether other concurrent builders may ignore
+// this builder's snapshot. A stored predicate disqualifies even simple keys.
 func SimpleConcurrentIndex(parent *catalog.Relation, definition *catalog.IndexDefinition) (bool, error) {
-	for _, key := range definition.Keys {
+	if definition.Predicate != nil {
+		return false, nil
+	}
+	return catalogSimpleIndexKeys(parent, definition.Keys)
+}
+
+func catalogSimpleIndexKeys(parent *catalog.Relation, keys []catalog.IndexKey) (bool, error) {
+	for _, key := range keys {
 		_, node, err := CatalogKey(parent, key)
 		if err != nil {
 			return false, err

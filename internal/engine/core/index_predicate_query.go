@@ -44,7 +44,9 @@ func (e *Engine) capturePartialMaskLocked(scope *StatementScope, leaf exec.Leaf,
 	if !ok || !index.SameRelationRowShape(current, leaf.Relation) {
 		return nil
 	}
-	if e.Catalog.State.Get(candidate.Address()) != candidate || candidate.SQLIndex.Parent != parent {
+	// A ready-invalid root can omit commits admitted before Ready.
+	if d := candidate.SQLIndex; e.Catalog.State.Get(candidate.Address()) != candidate ||
+		d.Parent != parent || !d.Ready || !d.Valid || !d.Live {
 		return nil
 	}
 	root := e.Storage.IndexRoots[candidate.Address()]

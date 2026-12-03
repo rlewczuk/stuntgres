@@ -102,7 +102,8 @@ func PrepareCreate(
 			return CreatePlan{}, err
 		}
 	}
-	method, err := resolveIndexMethod(h.AccessView(auth).Catalog, s)
+	view := h.AccessView(auth).Catalog
+	method, err := resolveIndexMethod(view, s)
 	if err != nil {
 		return CreatePlan{}, err
 	}
@@ -113,7 +114,11 @@ func PrepareCreate(
 	if err := validateIndexMethod(s, physical, method.Name()); err != nil {
 		return CreatePlan{}, err
 	}
-	if s.Concurrent.Character != 0 && s.Predicate != nil {
+	partialConcurrent := s.Concurrent.Character != 0 && s.Predicate != nil
+	if partialConcurrent && (s.Unique || physical != catalog.BtreeMethod ||
+		parent.RelationKind != catalog.TableRelation ||
+		(parent.Persistence != "" && parent.Persistence != "logged") ||
+		catalog.HierarchyRelation(parent) || catalog.InheritanceParticipant(view, parent)) {
 		return CreatePlan{}, sqlstate.New("0A000", "partial concurrent indexes are unsupported")
 	}
 	if len(s.Options) != 0 {
@@ -135,8 +140,16 @@ func PrepareCreate(
 	if err != nil {
 		return CreatePlan{}, err
 	}
+	if partialConcurrent {
+		simple, err := catalogSimpleIndexKeys(parent, definition.Keys)
+		if err != nil {
+			return CreatePlan{}, err
+		}
+		if !simple {
+			return CreatePlan{}, sqlstate.New("0A000", "partial concurrent indexes are unsupported")
+		}
+	}
 	definition.Predicate = predicate
-	view := h.AccessView(auth).Catalog
 	name := s.Name.Text
 	if name == "" {
 		var addition strings.Builder

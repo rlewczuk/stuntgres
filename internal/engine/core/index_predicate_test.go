@@ -23,6 +23,7 @@ import (
 	"stuntgres/internal/engine/stored"
 	"stuntgres/internal/engine/visibility"
 	"stuntgres/internal/parser"
+	"stuntgres/internal/sqlstate"
 	"stuntgres/internal/sqltype"
 )
 
@@ -75,7 +76,7 @@ func newPartialIndexFixture(t testing.TB) partialIndexFixture {
 
 func partialWantMembership(t *testing.T, root *storage.IndexRoot, want map[ids.RowID]ids.VersionID) {
 	t.Helper()
-	if !reflect.DeepEqual(root.Membership, want) || len(root.Entries) != len(want) {
+	if !reflect.DeepEqual(root.Membership, want) || root.MembershipLen() != len(want) || len(root.Entries) != len(want) {
 		t.Fatal("wrong membership", root.Membership, want, root.Entries)
 	}
 	for _, entry := range root.Entries {
@@ -179,6 +180,147 @@ func TestPartialIndexMembershipTransitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	partialWantMembership(t, next, map[ids.RowID]ids.VersionID{5: 10})
+}
+
+func TestPartialIndexConcurrentRootMembership(t *testing.T) {
+	e := engine.New()
+	writer := enginetest.StartSession(t, e, nil)
+	reader := enginetest.StartSession(t, e, nil)
+	builder := enginetest.StartSession(t, e, nil)
+	run := func(q string, want int64) {
+		t.Helper()
+		if got := enginetest.SessionSQL(t, writer, q).Count; got != want {
+			t.Fatalf("%s: affected %d rows, want %d", q, got, want)
+		}
+	}
+	run("CREATE SCHEMA eventstore", 0)
+	run("CREATE TABLE eventstore.fields(object_id TEXT, instance_id TEXT, object_type TEXT, field_name TEXT)", 0)
+	run(`INSERT INTO eventstore.fields VALUES
+		('a','i1','instance_domain','domain'), ('b','i2','instance_domain','other'),
+		('c','i3',NULL,'domain'), ('d','i4','instance_domain','domain')`, 4)
+	run("CREATE TABLE snapshot_anchor(n INT)", 0)
+	run("INSERT INTO snapshot_anchor VALUES (1)", 1)
+
+	const name = "fields_instance_domains_idx"
+	const where = " WHERE object_type = 'instance_domain' AND field_name = 'domain'"
+	const create = "CREATE INDEX CONCURRENTLY IF NOT EXISTS " + name +
+		" ON eventstore.fields (object_id) INCLUDE (instance_id)" + where
+	parent := e.CatalogRead().MustRelation(enginetest.RoleTableRef(t, e, "eventstore.fields").Address)
+
+	// A genuine computed key on the same table and with the same predicate
+	// remains outside the admitted subset, without reserving the name.
+	op, err := builder.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.Execute(op, enginetest.Statement(t, "CREATE INDEX CONCURRENTLY "+name+
+		" ON eventstore.fields ((object_id || instance_id))"+where), 0, nil)
+	op.Done()
+	enginetest.Diagnostic(t, err, sqlstate.Error{Code: "0A000", Message: "partial concurrent indexes are unsupported"})
+	if _, ok := e.CatalogRead().LookupName(ids.NameKey{ClassID: ids.RelationClassID, Namespace: parent.Namespace(), Name: name}); ok {
+		t.Fatal("rejected computed index published a descriptor")
+	}
+
+	// Resolve identities from the committed heap by the stable SQL fixture ID,
+	// not from the index under test or from assumed allocation sequences.
+	heapRow := func(instance string) storage.RowVersion {
+		t.Helper()
+		store := e.Storage.Relations[parent.Address()]
+		frontier := e.Visibility.CommitSeq()
+		for _, row := range store.Versions {
+			if !visibility.LiveVersion(row, frontier, store.Ends, nil) {
+				continue
+			}
+			id, err := row.Values[1].Text()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if id == instance {
+				return row
+			}
+		}
+		t.Fatalf("missing live heap row for %s", instance)
+		return storage.RowVersion{}
+	}
+	successor := func(instance string, old storage.RowVersion) storage.RowVersion {
+		t.Helper()
+		next := heapRow(instance)
+		if next.Row != old.Row || next.Version == old.Version {
+			t.Fatalf("%s: (%v,%v) did not replace (%v,%v)", instance, next.Row, next.Version, old.Row, old.Version)
+		}
+		return next
+	}
+	capture := func(valid bool) *storage.IndexRoot {
+		t.Helper()
+		idx, root := btreeRoot(t, e, "eventstore."+name)
+		d := idx.SQLIndex
+		if !d.Ready || d.Valid != valid || !d.Live || d.Unique || d.Method != catalog.BtreeMethod ||
+			d.Predicate == nil || len(d.Keys) != 1 || d.Keys[0].Attribute != parent.Attributes[0] ||
+			len(d.Include) != 1 || d.Include[0] != parent.Attributes[1] {
+			t.Fatalf("unexpected index definition (want valid=%t): %+v", valid, d)
+		}
+		return root
+	}
+	check := func(root *storage.IndexRoot, keys []string, members ...storage.RowVersion) {
+		t.Helper()
+		want := make(map[ids.RowID]ids.VersionID, len(members))
+		for _, row := range members {
+			want[row.Row] = row.Version
+		}
+		partialWantMembership(t, root, want)
+		if got := enginetest.BtreeKeys(t, root); !reflect.DeepEqual(got, keys) {
+			t.Fatalf("B-tree keys = %v, want %v", got, keys)
+		}
+		for i, entry := range root.Entries {
+			if row := members[i]; entry.Row != row.Row || entry.Version != row.Version {
+				t.Fatalf("key %q belongs to (%v,%v), want (%v,%v)", keys[i], entry.Row, entry.Version, row.Row, row.Version)
+			}
+		}
+	}
+
+	a, b, c, d := heapRow("i1"), heapRow("i2"), heapRow("i3"), heapRow("i4")
+	enginetest.SessionSQL(t, reader, "BEGIN ISOLATION LEVEL REPEATABLE READ")
+	rows := enginetest.TransactionRows(t, reader, "SELECT n FROM snapshot_anchor", 1)
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+	await := enginetest.ExecuteAsync(t, e, builder, t.Context(), create)
+	enginetest.LockPending(t, e, 1)
+	ready, valid, live, older, writers, err := e.InspectIndex(t.Context(), "eventstore", name)
+	if err != nil || !ready || valid || !live || !older || writers {
+		t.Fatalf("not waiting on the old snapshot at Ready-invalid: %t %t %t %t %t (%v)", ready, valid, live, older, writers, err)
+	}
+	initial := capture(false)
+	check(initial, []string{"a", "d"}, a, d)
+
+	run("UPDATE eventstore.fields SET field_name='other' WHERE instance_id='i1'", 1)
+	run("UPDATE eventstore.fields SET field_name='domain' WHERE instance_id='i2'", 1)
+	run("UPDATE eventstore.fields SET object_type='instance_domain' WHERE instance_id='i3'", 1)
+	run("DELETE FROM eventstore.fields WHERE instance_id='i4'", 1)
+	run(`INSERT INTO eventstore.fields VALUES
+		('e','i5','instance_domain','domain'), ('f','i6','other','domain'),
+		('g','i7','instance_domain',NULL)`, 3)
+	aOutside := successor("i1", a)
+	bIn, cIn, eIn := successor("i2", b), successor("i3", c), heapRow("i5")
+	invalid := capture(false)
+	check(invalid, []string{"b", "c", "e"}, bIn, cIn, eIn)
+	check(initial, []string{"a", "d"}, a, d)
+
+	enginetest.SessionSQL(t, reader, "ROLLBACK")
+	if result, err := await(); err != nil || result.Count != 0 || result.Rows != nil {
+		t.Fatalf("concurrent build: count=%d rows=%v error=%v", result.Count, result.Rows, err)
+	}
+	published := capture(true)
+	check(published, []string{"b", "c", "e"}, bIn, cIn, eIn)
+
+	run("UPDATE eventstore.fields SET object_id='bb' WHERE instance_id='i2'", 1)
+	run("UPDATE eventstore.fields SET field_name=NULL WHERE instance_id='i3'", 1)
+	run("UPDATE eventstore.fields SET field_name='domain' WHERE instance_id='i1'", 1)
+	run("DELETE FROM eventstore.fields WHERE instance_id='i5'", 1)
+	check(capture(true), []string{"a", "bb"}, successor("i1", aOutside), successor("i2", bIn))
+	check(published, []string{"b", "c", "e"}, bIn, cIn, eIn)
+	check(invalid, []string{"b", "c", "e"}, bIn, cIn, eIn)
+	check(initial, []string{"a", "d"}, a, d)
 }
 
 // Test-only execution witness: excluded rows must not call the key provider.
@@ -428,7 +570,7 @@ func TestPartialIndexCandidateMask(t *testing.T) {
 }
 
 func TestPartialIndexCandidateFallback(t *testing.T) {
-	for _, name := range []string{"private catalog", "own insert", "own update", "own delete", "historical", "frontier", "rewrite", "generation", "prefix", "vector", "ends", "definition", "catalog snapshot", "missing root", "epoch", "shape", "locking", "occurrence locking", "inherited locking", "absent candidate"} {
+	for _, name := range []string{"private catalog", "own insert", "own update", "own delete", "historical", "frontier", "rewrite", "generation", "prefix", "vector", "ends", "definition", "catalog snapshot", "ready invalid", "missing root", "epoch", "shape", "locking", "occurrence locking", "inherited locking", "absent candidate"} {
 		t.Run(name, func(t *testing.T) {
 			f, scope, leaf, view := partialMaskFixture(t)
 			data := view.Data()
@@ -465,6 +607,12 @@ func TestPartialIndexCandidateFallback(t *testing.T) {
 				f.e.Catalog.State.SetDescriptor(f.index.Address(), &copy)
 			case "catalog snapshot":
 				data.Catalog = data.Catalog.WithState(catalog.CloneState(f.e.Catalog.State))
+			case "ready invalid":
+				copy, definition := *f.index, *f.index.SQLIndex
+				definition.Valid = false
+				copy.SQLIndex = &definition
+				f.e.Catalog.State.SetDescriptor(copy.Address(), &copy)
+				leaf.PartialCandidate = &copy
 			case "missing root":
 				f.e.Mu.Lock()
 				f.e.Storage.RemoveIndexRootLocked(f.index.Address())

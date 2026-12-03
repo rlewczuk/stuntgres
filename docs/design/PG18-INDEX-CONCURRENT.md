@@ -9,8 +9,7 @@ outside an explicit transaction block. Read-only rejection precedes this
 restriction, relation lookup and lock acquisition. Ordinary public standalone
 UNIQUE/NND remains supported for its existing bounded simple-key/provider surface;
 concurrent B-tree creation additionally admits computed/provider-aware enforcing
-tuples. Partial concurrent indexes, concurrent DROP/REINDEX, physical access
-methods and optimizer/index-only-scan promises remain excluded.
+tuples. Concurrent creation does not promise optimizer or index-only-scan use.
 
 The concurrent lifecycle, formerly excluded, now publishes real logical roots
 and descriptor states. Successful ordinary and backing-index constructors remain
@@ -22,11 +21,11 @@ the same writer/snapshot lifecycle, readiness admission and per-index rebuild
 intent. Hash phases dispatch through the existing `index.BuildIndexRoot` and hash
 merge implementation; there is no B-tree ordering substitute or second hash
 implementation. UNIQUE hash remains `0A000` before descriptor publication.
-Syntactic concurrent `WHERE`, including `WHERE TRUE`, retains native Execute-time
-unpositioned `0A000` (`partial concurrent indexes are unsupported`) before
-predicate binding or descriptor publication. Ordinary partial B-tree creation
-and ordinary concurrent creation remain available; HASH WHERE retains its
-method-specific exclusion and diagnostic precedence.
+Concurrent partial creation uses the same predicate binding, qualifying-root
+construction and write admission as ordinary partial creation. The admitted
+combination is nonunique B-tree with catalog-simple keys on ordinary permanent
+tables outside partition and inheritance hierarchies. INCLUDE does not affect
+admission. Other combinations retain their existing method and capability checks.
 `TestReferenceConcurrentIndexHash` covers both direct and held creation, actual
 first and later writer barriers, permitted writes before either release,
 healthy flags, duplicate-preserving equality reads, and actual emitted Dump SQL
@@ -44,6 +43,10 @@ query eligibility only after its complete healthy root is published.
 public equality/heap outcomes; `TestConcurrentIndexHashInvalidQueryCapture`
 supplements them with actual incomplete bucket and captured-source/filter proof,
 then actual healthy capture/lookup after reconstruction.
+
+A partial index cannot supply a query membership mask until it is Ready,
+Valid and Live. The same pre-Ready admission exemption can make a canceled
+partial build's root incomplete even while subsequent writes maintain it.
 
 ## Descriptor observation
 
@@ -102,9 +105,9 @@ under the successful installation lock, while retaining its writer XID, SSI,
 ticket and completion/lock ownership until actual prepared completion.
 Bare BEGIN, idle RC and unrelated non-snapshot locks do
 not pin validity. Unrelated ordinary readers and late-acquired endangered
-snapshots do pin it. Only simple concurrent builder snapshots are exempt;
-expression builders and ordinary readers are not. The builder drops its own
-ownership before collecting the old-snapshot cohort.
+snapshots do pin it. Concurrent builder snapshots are exempt only with simple
+keys and no stored predicate. The builder drops its own advertisement before
+collecting the old-snapshot cohort.
 
 `WaitingForOlderSnapshots` separately observes the live coordinator's admitted
 older cohort. Dropping validation XID/snapshot, freezing eligible owners and
