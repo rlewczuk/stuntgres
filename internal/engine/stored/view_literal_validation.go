@@ -566,14 +566,6 @@ func (v *viewLiteralValidator) validateLiteralTree(
 	child := func(raw parser.Expr) error {
 		return v.validateLiteralTree(catalog, raw, path, ordinal, count, columnCount, compositeCount, routineCount)
 	}
-	args := func(raw []parser.Expr) error {
-		for _, arg := range raw {
-			if err := child(arg); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
 	xmlChildren := func(raw []parser.Expr, captured xmlCapture) error {
 		if len(raw) != len(captured.Sources) {
 			return fmt.Errorf("stuntgres: mismatched frozen XML operand count")
@@ -619,20 +611,6 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			return fmt.Errorf("stuntgres: mismatched frozen XMLSERIALIZE target")
 		}
 		return xmlChildren([]parser.Expr{r.Child}, occurrence)
-	case parser.GroupingExpr:
-		return args(r.Args)
-	case parser.InListExpr:
-		if err := child(r.Left); err != nil {
-			return err
-		}
-		return args(r.Items)
-	case parser.ArrayComparisonExpr:
-		if err := child(r.Left); err != nil {
-			return err
-		}
-		return child(r.Right)
-	case parser.SQLJSONQueryExpr:
-		return args(r.Children())
 	case parser.SQLJSONExpr:
 		if r.Query != nil {
 			if v.parts.Queries[r.Query] == nil {
@@ -640,14 +618,10 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			}
 			return nil
 		}
-		return args(r.Args)
-	case parser.JSONPredicateExpr:
-		return child(r.Child)
 	case parser.SubqueryExpr:
 		if v.parts.Queries[r.Query] == nil {
 			return fmt.Errorf("stuntgres: missing frozen subquery syntax")
 		}
-		return child(r.Left)
 	case parser.FieldExpr:
 		captured, ok := v.parts.Composites[path]
 		if !ok ||
@@ -665,13 +639,6 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			return err
 		}
 		(*compositeCount)++
-		return child(r.Base)
-	case parser.RowExpr:
-		return args(r.Fields)
-	case parser.IdentityExpr:
-		return nil
-	case parser.CurrentDateTimeExpr:
-		return nil
 	case parser.LiteralExpr, parser.TypedLiteralExpr:
 		return v.validateLiteralExpr(catalog, raw, path, count)
 	case parser.ParameterExpr:
@@ -683,16 +650,6 @@ func (v *viewLiteralValidator) validateLiteralTree(
 		return v.validateColumnExpr(catalog, r, path, columnCount, compositeCount)
 	case parser.StarExpr:
 		return v.validateStarExpr(catalog, r, path, columnCount, compositeCount)
-	case parser.AggregateExpr:
-		return v.validateAggregateExpr(r, child)
-	case parser.TimeZoneExpr:
-		if err := child(r.Value); err != nil {
-			return err
-		}
-		if !r.Local {
-			return child(r.Zone)
-		}
-		return nil
 	case parser.CollateExpr:
 		id, ok := v.parts.Collations[path]
 		if !ok {
@@ -705,7 +662,6 @@ func (v *viewLiteralValidator) validateLiteralTree(
 		if _, err := d.Usage(); err != nil {
 			return fmt.Errorf("stuntgres: invalid view collation provider")
 		}
-		return child(r.Child)
 	case parser.CastExpr:
 		usage := v.parts.CastUsages[path]
 		captured, logical, err := v.capturedInputCastUsage(path, r)
@@ -723,41 +679,6 @@ func (v *viewLiteralValidator) validateLiteralTree(
 		} else if expr.TransparentUnknownTarget(usage.Type) {
 			return fmt.Errorf("stuntgres: unbacked frozen unknown cast occurrence")
 		}
-		return child(r.Child)
-	case parser.RegclassExpr:
-		return child(r.Child)
-	case parser.ArrayExpr:
-		return args(r.Elements)
-	case parser.SubscriptExpr:
-		var storage [13]parser.Expr
-		return args(r.Children(&storage))
-	case parser.OperatorExpr:
-		return args(r.Args)
-	case parser.LogicalExpr:
-		if err := child(r.Left); err != nil {
-			return err
-		}
-		return child(r.Right)
-	case parser.PredicateExpr:
-		if err := child(r.Left); err != nil {
-			return err
-		}
-		return child(r.Right)
-	case parser.ConditionalExpr:
-		return args(r.Args)
-	case parser.CaseExpr:
-		if err := child(r.Test); err != nil {
-			return err
-		}
-		for _, arm := range r.Arms {
-			if err := child(arm.Condition); err != nil {
-				return err
-			}
-			if err := child(arm.Result); err != nil {
-				return err
-			}
-		}
-		return child(r.Else)
 	case parser.FunctionExpr:
 		if captured, projected := v.parts.Composites[path]; projected {
 			if captured.Kind != analyze.CompositeSelection || len(r.Args) != 1 {
@@ -771,11 +692,22 @@ func (v *viewLiteralValidator) validateLiteralTree(
 			}
 			(*compositeCount)++
 		}
-		return args(r.Args)
-	case parser.CallExpr:
-		return args(r.Args)
+		// Scalar capture and rendering own only the written arguments.
+		for _, arg := range r.Args {
+			if err := child(arg); err != nil {
+				return err
+			}
+		}
+		return nil
+	case parser.IdentityExpr, parser.CurrentDateTimeExpr, parser.GroupingExpr, parser.InListExpr, parser.ArrayComparisonExpr,
+		parser.SQLJSONQueryExpr, parser.JSONPredicateExpr, parser.RowExpr, parser.AggregateExpr, parser.TimeZoneExpr,
+		parser.RegclassExpr, parser.ArrayExpr, parser.SubscriptExpr, parser.OperatorExpr, parser.LogicalExpr,
+		parser.PredicateExpr, parser.ConditionalExpr, parser.CaseExpr, parser.CallExpr:
+		// These kinds own no frozen capture; only their children are checked.
+	default:
+		return fmt.Errorf("stuntgres: invalid view literal syntax %T", raw)
 	}
-	return fmt.Errorf("stuntgres: invalid view literal syntax %T", raw)
+	return parser.VisitExprChildren(raw, child)
 }
 
 // validateLiteralExpr is the parser.LiteralExpr, parser.TypedLiteralExpr case of viewLiteralValidator.validateLiteralTree.
@@ -926,43 +858,6 @@ func (v *viewLiteralValidator) validateStarExpr(
 			return fmt.Errorf("stuntgres: mismatched frozen whole row star")
 		}
 		(*compositeCount)++
-	}
-	return nil
-}
-
-// validateAggregateExpr is the parser.AggregateExpr case of viewLiteralValidator.validateLiteralTree.
-func (v *viewLiteralValidator) validateAggregateExpr(r parser.AggregateExpr, child func(raw parser.Expr) error) error {
-	for _, arg := range r.Args {
-		if err := child(arg); err != nil {
-			return err
-		}
-	}
-	for _, key := range r.Order {
-		if err := child(key.Expr); err != nil {
-			return err
-		}
-	}
-	if r.Filter != nil {
-		if err := child(r.Filter); err != nil {
-			return err
-		}
-	}
-	if r.Window != nil {
-		for _, key := range r.Window.Partition {
-			if err := child(key); err != nil {
-				return err
-			}
-		}
-		for _, key := range r.Window.Order {
-			if err := child(key.Expr); err != nil {
-				return err
-			}
-		}
-		for _, offset := range r.Window.Offsets() {
-			if err := child(offset); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
 }
