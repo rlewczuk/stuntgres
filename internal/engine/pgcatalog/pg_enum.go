@@ -16,14 +16,8 @@ func capturePGEnum(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(source.Columns) != 4 {
-		return nil, fmt.Errorf("stuntgres: invalid enum source shape")
-	}
-	for i, id := range [4]sqltype.ID{sqltype.Oid, sqltype.Oid, sqltype.Float4, sqltype.Name} {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign enum source type")
-		}
+	if err := checkSourceColumns(in, 3501, "enum"); err != nil {
+		return nil, err
 	}
 	count := 0
 	for address, descriptor := range view.Descriptors() {

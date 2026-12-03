@@ -40,15 +40,8 @@ func capturePGDatabase(in Input) ([][]sqltype.Value, error) {
 		ref.Address != source.Address() {
 		return nil, fmt.Errorf("stuntgres: foreign database source authority")
 	}
-	typeIDs := [...]sqltype.ID{26, 19, 26, 23, 18, 16, 16, 16, 23, 28, 28, 26, 25, 25, 25, 25, 25, 1034}
-	if len(source.Columns) != len(typeIDs) {
-		return nil, fmt.Errorf("stuntgres: invalid database source shape")
-	}
-	for i, id := range typeIDs {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign database source type")
-		}
+	if err := checkSourceColumns(in, 1262, "database"); err != nil {
+		return nil, err
 	}
 	if _, ok := view.Database(in.CatalogOwner.DatabaseAddress()); !ok {
 		return nil, fmt.Errorf("stuntgres: missing current database descriptor")

@@ -1,7 +1,6 @@
 package pgcatalog
 
 import (
-	"fmt"
 	"slices"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
@@ -16,14 +15,8 @@ func capturePGAM(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if source == nil || len(source.Columns) != 4 {
-		return nil, fmt.Errorf("stuntgres: invalid access-method source shape")
-	}
-	for i, id := range [...]sqltype.ID{sqltype.Oid, sqltype.Name, sqltype.Regproc, sqltype.Char} {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign access-method source type")
-		}
+	if err := checkSourceColumns(in, 2601, "access-method"); err != nil {
+		return nil, err
 	}
 	count := 0
 	for range view.AccessMethods() {

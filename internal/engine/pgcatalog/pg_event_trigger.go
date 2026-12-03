@@ -1,20 +1,13 @@
 package pgcatalog
 
 import (
-	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/sqltype"
 )
 
 func capturePGEventTrigger(in Input) ([][]sqltype.Value, error) {
-	if len(in.Source.Columns) != 7 {
-		return nil, fmt.Errorf("stuntgres: invalid event trigger source shape")
-	}
-	for i, id := range [...]sqltype.ID{sqltype.Oid, sqltype.Name, sqltype.Name, sqltype.Oid, sqltype.Oid, sqltype.Char, 1009} {
-		owned, ok := in.Catalog.LookupType(id)
-		if !ok || owned != in.Source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign event trigger source type")
-		}
+	if err := checkSourceColumns(in, 3466, "event trigger"); err != nil {
+		return nil, err
 	}
 	var rows [][]sqltype.Value
 	for _, d := range in.Catalog.EventTriggers() {

@@ -50,15 +50,8 @@ func capturePGLargeObject(in Input) ([][]sqltype.Value, error) {
 		!in.Roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: foreign large object page source authority")
 	}
-	types := [...]sqltype.ID{sqltype.Oid, sqltype.Int4, sqltype.Bytea}
-	if len(in.Source.Columns) != len(types) {
-		return nil, fmt.Errorf("stuntgres: invalid large object page source shape")
-	}
-	for i, id := range types {
-		owned, ok := in.Catalog.LookupType(id)
-		if !ok || owned != in.Source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign large object page source type")
-		}
+	if err := checkSourceColumns(in, 2613, "large object page"); err != nil {
+		return nil, err
 	}
 	for address, descriptor := range in.Catalog.Descriptors() {
 		if err := in.Context.Err(); err != nil {

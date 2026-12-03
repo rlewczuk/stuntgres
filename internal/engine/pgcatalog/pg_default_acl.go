@@ -33,15 +33,8 @@ func capturePGDefaultACL(in Input) ([][]sqltype.Value, error) {
 		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign default ACL source authority")
 	}
-	types := [...]sqltype.ID{26, 26, 26, 18, 1034}
-	if len(source.Columns) != len(types) {
-		return nil, fmt.Errorf("stuntgres: invalid default ACL source shape")
-	}
-	for i, id := range types {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign default ACL source type")
-		}
+	if err := checkSourceColumns(in, 826, "default ACL"); err != nil {
+		return nil, err
 	}
 	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {

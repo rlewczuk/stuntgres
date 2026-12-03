@@ -16,18 +16,8 @@ func capturePGRange(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if source == nil || len(source.Columns) != 7 {
-		return nil, fmt.Errorf("stuntgres: invalid range source shape")
-	}
-	for i, column := range source.Columns {
-		id := sqltype.Oid
-		if i >= 5 {
-			id = sqltype.Regproc
-		}
-		owned, ok := catalog.LookupType(id)
-		if !ok || owned != column.Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign range source type")
-		}
+	if err := checkSourceColumns(in, 3541, "range"); err != nil {
+		return nil, err
 	}
 	var facts []sqltype.RangeMetadata
 	for _, descriptor := range catalog.Descriptors() {

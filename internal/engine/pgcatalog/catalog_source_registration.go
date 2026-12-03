@@ -1,6 +1,7 @@
 package pgcatalog
 
 import (
+	"errors"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 )
@@ -55,4 +56,27 @@ func RegisteredSource(view catalog.Read, source *catalog.Relation) bool {
 		return true
 	}
 	return false
+}
+
+// checkSourceColumns checks that a producer's source has the columns of the
+// registered Spec of oid: the same count (a nil source has none) and, column by
+// column, the captured catalog's own descriptor of the Spec type.
+func checkSourceColumns(in Input, oid ids.OID, noun string) error {
+	var columns []ColumnSpec
+	for i := range Specs {
+		if Specs[i].OID == oid {
+			columns = Specs[i].Columns
+			break
+		}
+	}
+	if in.Source == nil || len(in.Source.Columns) != len(columns) {
+		return errors.New("stuntgres: invalid " + noun + " source shape")
+	}
+	for i, column := range columns {
+		typ, ok := in.Catalog.LookupType(column.Type)
+		if !ok || typ != in.Source.Columns[i].Usage.Type {
+			return errors.New("stuntgres: foreign " + noun + " source type")
+		}
+	}
+	return nil
 }

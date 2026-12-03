@@ -1,7 +1,6 @@
 package pgcatalog
 
 import (
-	"fmt"
 	"sort"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/sqltype"
@@ -14,25 +13,8 @@ func capturePGOperator(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(source.Columns) != 15 {
-		return nil, fmt.Errorf("stuntgres: invalid operator source shape")
-	}
-	for i, column := range source.Columns {
-		id := sqltype.Oid
-		switch i {
-		case 1:
-			id = sqltype.Name
-		case 4:
-			id = sqltype.Char
-		case 5, 6:
-			id = sqltype.Bool
-		case 12, 13, 14:
-			id = sqltype.Regproc
-		}
-		owned, ok := view.LookupType(id)
-		if !ok || owned != column.Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign operator source type")
-		}
+	if err := checkSourceColumns(in, 2617, "operator"); err != nil {
+		return nil, err
 	}
 	var definitions []*catalog.Operator
 	for _, d := range catalog.OfKind[*catalog.Operator](view.Descriptors()) {

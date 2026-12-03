@@ -95,14 +95,8 @@ func capturePGAttribute(in Input) ([][]sqltype.Value, error) {
 	if !roles.BelongsTo(in.CatalogOwner.Principals) {
 		return nil, fmt.Errorf("stuntgres: foreign attribute ACL authority")
 	}
-	if len(source.Columns) != len(pgAttributeTypeIDs) {
-		return nil, fmt.Errorf("stuntgres: invalid attribute source shape")
-	}
-	for i, id := range pgAttributeTypeIDs {
-		owned, ok := view.LookupType(id)
-		if !ok || source.Columns[i].Usage.Type != owned {
-			return nil, fmt.Errorf("stuntgres: foreign attribute source type")
-		}
+	if err := checkSourceColumns(in, 1249, "attribute"); err != nil {
+		return nil, err
 	}
 	if !source.Columns[24].Usage.CatalogNullUsage() {
 		return nil, fmt.Errorf("stuntgres: invalid attribute NULL carrier")

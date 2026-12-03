@@ -1,7 +1,6 @@
 package pgcatalog
 
 import (
-	"fmt"
 	"sort"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -17,37 +16,8 @@ func capturePGIndex(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	expected := [21]sqltype.ID{
-		sqltype.Oid,
-		sqltype.Oid,
-		sqltype.Int2,
-		sqltype.Int2,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Bool,
-		sqltype.Int2Vector,
-		sqltype.OidVector,
-		sqltype.OidVector,
-		sqltype.Int2Vector,
-		sqltype.PgNodeTree,
-		sqltype.PgNodeTree,
-	}
-	if len(source.Columns) != len(expected) {
-		return nil, fmt.Errorf("stuntgres: invalid index source shape")
-	}
-	for i, id := range expected {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign index source type")
-		}
+	if err := checkSourceColumns(in, 2610, "index"); err != nil {
+		return nil, err
 	}
 	var relations []*catalog.Relation
 	for _, relation := range catalog.OfKind[*catalog.Relation](view.Descriptors()) {

@@ -1,7 +1,6 @@
 package pgcatalog
 
 import (
-	"fmt"
 	"sort"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
@@ -17,23 +16,8 @@ func capturePGLanguage(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(source.Columns) != 9 {
-		return nil, fmt.Errorf("stuntgres: invalid language source shape")
-	}
-	for i, column := range source.Columns {
-		id := sqltype.Oid
-		switch i {
-		case 1:
-			id = sqltype.Name
-		case 3, 4:
-			id = sqltype.Bool
-		case 8:
-			id = sqltype.ACLItemArray
-		}
-		owned, ok := view.LookupType(id)
-		if !ok || owned != column.Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign language source type")
-		}
+	if err := checkSourceColumns(in, 2612, "language"); err != nil {
+		return nil, err
 	}
 	var languages []*catalog.Language
 	for _, language := range catalog.OfKind[*catalog.Language](view.Descriptors()) {

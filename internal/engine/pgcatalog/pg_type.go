@@ -137,14 +137,8 @@ func capturePGType(in Input) ([][]sqltype.Value, error) {
 		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign type source authority")
 	}
-	if len(source.Columns) != len(pgTypeColumnIDs) {
-		return nil, fmt.Errorf("stuntgres: invalid type source shape")
-	}
-	for i, id := range pgTypeColumnIDs {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign type source type")
-		}
+	if err := checkSourceColumns(in, 1247, "type"); err != nil {
+		return nil, err
 	}
 	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {

@@ -1,8 +1,6 @@
 package pgcatalog
 
 import (
-	"fmt"
-
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
@@ -14,20 +12,8 @@ func capturePGTSParser(in Input) ([][]sqltype.Value, error) {
 	if err := in.Context.Err(); err != nil {
 		return nil, err
 	}
-	if len(in.Source.Columns) != 8 {
-		return nil, fmt.Errorf("stuntgres: invalid parser source shape")
-	}
-	for i, c := range in.Source.Columns {
-		id := sqltype.Regproc
-		if i == 0 || i == 2 {
-			id = sqltype.Oid
-		} else if i == 1 {
-			id = sqltype.Name
-		}
-		owned, ok := in.Catalog.LookupType(id)
-		if !ok || owned != c.Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign parser source type")
-		}
+	if err := checkSourceColumns(in, TSParserOID, "parser"); err != nil {
+		return nil, err
 	}
 	var rows [][]sqltype.Value
 	for _, raw := range in.Catalog.Descriptors() {

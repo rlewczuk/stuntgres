@@ -13,18 +13,8 @@ func capturePGCast(in Input) ([][]sqltype.Value, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(source.Columns) != 6 {
-		return nil, fmt.Errorf("stuntgres: invalid cast source shape")
-	}
-	for i, column := range source.Columns {
-		id := sqltype.Oid
-		if i >= 4 {
-			id = sqltype.Char
-		}
-		owned, ok := catalog.LookupType(id)
-		if !ok || owned != column.Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign cast source type")
-		}
+	if err := checkSourceColumns(in, 2605, "cast"); err != nil {
+		return nil, err
 	}
 	count := sqltype.CastMetadataCount()
 	facts := make([]sqltype.CastMetadata, 0, count)

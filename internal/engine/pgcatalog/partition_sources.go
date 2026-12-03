@@ -26,15 +26,8 @@ func capturePGPartitionedTable(in Input) ([][]sqltype.Value, error) {
 		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: invalid partition source capture")
 	}
-	expected := [8]sqltype.ID{sqltype.Oid, sqltype.Char, sqltype.Int2, sqltype.Oid, sqltype.Int2Vector, sqltype.OidVector, sqltype.OidVector, sqltype.PgNodeTree}
-	if len(source.Columns) != len(expected) {
-		return nil, fmt.Errorf("stuntgres: invalid partition source shape")
-	}
-	for i, id := range expected {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign partition source type")
-		}
+	if err := checkSourceColumns(in, PartitionedTableOID, "partition"); err != nil {
+		return nil, err
 	}
 	var relations []*catalog.Relation
 	for _, descriptor := range view.Descriptors() {

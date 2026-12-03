@@ -1,7 +1,6 @@
 package pgcatalog
 
 import (
-	"fmt"
 	"stuntgres/internal/engine/catalog"
 	"stuntgres/internal/engine/ids"
 	"stuntgres/internal/sqltype"
@@ -13,18 +12,8 @@ func capturePGTransform(in Input) ([][]sqltype.Value, error) {
 	if err := in.Context.Err(); err != nil {
 		return nil, err
 	}
-	if len(in.Source.Columns) != 5 {
-		return nil, fmt.Errorf("stuntgres: invalid transform source shape")
-	}
-	for i, column := range in.Source.Columns {
-		id := sqltype.Oid
-		if i >= 3 {
-			id = sqltype.Regproc
-		}
-		owned, ok := in.Catalog.LookupType(id)
-		if !ok || owned != column.Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign transform source type")
-		}
+	if err := checkSourceColumns(in, TransformOID, "transform"); err != nil {
+		return nil, err
 	}
 	rows := make([][]sqltype.Value, 0)
 	for _, pair := range catalog.OfKind[*catalog.Transform](in.Catalog.Descriptors()) {

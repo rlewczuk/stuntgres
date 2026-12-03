@@ -29,15 +29,8 @@ func capturePGNamespace(in Input) ([][]sqltype.Value, error) {
 		view.Get(source.Address()) != source {
 		return nil, fmt.Errorf("stuntgres: foreign namespace source authority")
 	}
-	ids := [...]sqltype.ID{26, 19, 26, 1034}
-	if len(source.Columns) != len(ids) {
-		return nil, fmt.Errorf("stuntgres: invalid namespace source shape")
-	}
-	for i, id := range ids {
-		owned, ok := view.LookupType(id)
-		if !ok || owned != source.Columns[i].Usage.Type {
-			return nil, fmt.Errorf("stuntgres: foreign namespace source type")
-		}
+	if err := checkSourceColumns(in, 2615, "namespace"); err != nil {
+		return nil, err
 	}
 	database, ok := view.Database(in.CatalogOwner.DatabaseAddress())
 	if !ok || database == nil || !roles.BelongsTo(in.CatalogOwner.Principals) || roles.DatabaseOwner() != database.Owner {
