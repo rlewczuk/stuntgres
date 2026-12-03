@@ -40,18 +40,14 @@ func (n InstalledPgStatStatementsExpr) Rebuild(info expr.Info, children []expr.E
 	return n, nil
 }
 func (n InstalledPgStatStatementsExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenPgStatStatements(InstalledPgStatStatementsExpr) (expr.SourceCursor, error)
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed statement statistics runtime")
 	}
 	return runtime.OpenPgStatStatements(n)
 }
 func (n InstalledPgStatStatementsExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		EvalPgStatStatements(InstalledPgStatStatementsExpr) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed statement statistics runtime")
 	}

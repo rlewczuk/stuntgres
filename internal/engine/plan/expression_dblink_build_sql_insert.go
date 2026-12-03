@@ -31,9 +31,7 @@ func (n InstalledDblinkBuildSQLInsertExpr) Rereference(operands expr.ReferenceOp
 }
 
 func (n InstalledDblinkBuildSQLInsertExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		EvalDblinkBuildSQLInsert(InstalledDblinkBuildSQLInsertExpr) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed dblink runtime")
 	}

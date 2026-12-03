@@ -14,9 +14,7 @@ type ArrayCastExpr struct {
 }
 
 func (n ArrayCastExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		EvalArrayCast(ArrayCastExpr) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(Runtime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("missing array cast runtime")
 	}
@@ -65,9 +63,7 @@ func (n ArrayCastExpr) SameGroup(other expr.Expr, same func(expr.Expr, expr.Expr
 type ArrayCastElementExpr struct{ expr.Info }
 
 func (n ArrayCastElementExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		CastArrayElement(sqltype.Usage) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(Runtime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("missing array element frame")
 	}

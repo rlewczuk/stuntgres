@@ -24,9 +24,7 @@ func (n InstalledPgstattupleStatsExpr) Rereference(operands expr.ReferenceOperan
 }
 
 func (n InstalledPgstattupleStatsExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		EvalPgstattupleStats(InstalledPgstattupleStatsExpr) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pgstatindex runtime")
 	}

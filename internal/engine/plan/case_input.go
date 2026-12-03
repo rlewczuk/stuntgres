@@ -12,9 +12,7 @@ import (
 type CaseTestExpr struct{ expr.Info }
 
 func (n CaseTestExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		CaseTestValue(sqltype.Usage) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(Runtime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("missing CASE test frame")
 	}
@@ -40,9 +38,7 @@ func (CaseTestExpr) PlanningFold() expr.Fold              { return expr.FoldNeve
 
 // evalCaseTest scopes a saved datum, including NULL, to the retained arm recipe.
 func evalCaseTest(ctx expr.Context, template expr.Expr, value sqltype.Value) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		EvalCaseTest(expr.Expr, sqltype.Value) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(Runtime)
 	if !ok || template == nil {
 		return sqltype.Value{}, fmt.Errorf("missing CASE test runtime")
 	}

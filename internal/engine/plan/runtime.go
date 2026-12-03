@@ -53,16 +53,15 @@ type Runtime interface {
 	OpenSQLRoutine(SQLRoutineExpr) (expr.SourceCursor, error)
 	EvalPLAssignment(PLAssignmentExpr) (sqltype.Value, error)
 
+	// Frame values of CASE tests and array casts.
+	CaseTestValue(sqltype.Usage) (sqltype.Value, error)
+	EvalCaseTest(expr.Expr, sqltype.Value) (sqltype.Value, error)
+	EvalArrayCast(ArrayCastExpr) (sqltype.Value, error)
+	CastArrayElement(sqltype.Usage) (sqltype.Value, error)
+
 	// Installed extension nodes: each checks its captured identity against the
-	// engine's extension providers or catalog.
-	EvalInstalledText(InstalledTextExpr) (sqltype.Value, error)
-	EvalInstalledAutoinc(InstalledAutoincExpr) (sqltype.Value, error)
-	EvalInsertUsername(InsertUsernameExpr) (sqltype.Value, error)
-	EvalInstalledCubeSpatial(InstalledCubeSpatialExpr) (sqltype.Value, error)
-	EvalInstalledBtreeGiST(InstalledBtreeGiSTExpr) (sqltype.Value, error)
-	EvalInstalledSegInterval(InstalledSegIntervalExpr) (sqltype.Value, error)
-	EvalInstalledEarthPoint(InstalledEarthPointExpr) (sqltype.Value, error)
-	OpenExtensionPaths(ExtensionPathsExpr) ([]sqltype.Value, error)
+	// engine's extension providers or catalog (InstalledRuntime).
+	InstalledRuntime
 }
 
 // nodeRuntimeOf recovers the node runtime. A nil or foreign context yields the

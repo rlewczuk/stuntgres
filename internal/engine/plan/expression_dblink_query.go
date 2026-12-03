@@ -48,9 +48,7 @@ func (n InstalledDblinkQueryExpr) Rebuild(info expr.Info, children []expr.Expr) 
 }
 
 func (n InstalledDblinkQueryExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenDblinkQuery(InstalledDblinkQueryExpr) (expr.SourceCursor, error)
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed dblink query runtime")
 	}

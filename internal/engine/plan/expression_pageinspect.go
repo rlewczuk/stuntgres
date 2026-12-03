@@ -25,18 +25,14 @@ func (n InstalledPageinspectExpr) Rereference(operands expr.ReferenceOperands, r
 }
 
 func (n InstalledPageinspectExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		EvalPageinspect(InstalledPageinspectExpr) (sqltype.Value, error)
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing installed pageinspect runtime")
 	}
 	return runtime.EvalPageinspect(n)
 }
 func (n InstalledPageinspectExpr) OpenSource(ctx expr.Context) (expr.SourceCursor, error) {
-	runtime, ok := ctx.(interface {
-		OpenPageinspect(InstalledPageinspectExpr) (expr.SourceCursor, error)
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return expr.SourceCursor{}, fmt.Errorf("stuntgres: missing installed pageinspect source runtime")
 	}
@@ -46,9 +42,7 @@ func (n InstalledPageinspectExpr) AdvanceSource(ctx context.Context, evaluation 
 	if ctx.Err() != nil || !cursor.Initialized() || cursor.Exhausted {
 		return cursor.Next(ctx)
 	}
-	runtime, ok := evaluation.(interface {
-		AdvancePageinspect(InstalledPageinspectExpr, context.Context, *expr.SourceCursor) (sqltype.Value, bool, error)
-	})
+	runtime, ok := evaluation.(InstalledRuntime)
 	if !ok {
 		cursor.Close()
 		return sqltype.Value{}, false, fmt.Errorf("stuntgres: missing pageinspect source authority")

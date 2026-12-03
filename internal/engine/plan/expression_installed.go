@@ -74,9 +74,7 @@ func (n InstalledCryptoExpr) Rereference(operands expr.ReferenceOperands, refere
 // Eval initializes only this authenticated installed provider occurrence. A
 // pruned literal-NULL/CASE node never reaches this runtime path.
 func (e InstalledCryptoExpr) Eval(ctx expr.Context) (sqltype.Value, error) {
-	runtime, ok := ctx.(interface {
-		InitializePgcrypto(*catalog.Procedure, ids.ObjectRef) error
-	})
+	runtime, ok := ctx.(InstalledRuntime)
 	if !ok {
 		return sqltype.Value{}, fmt.Errorf("stuntgres: missing pgcrypto initialization context")
 	}
