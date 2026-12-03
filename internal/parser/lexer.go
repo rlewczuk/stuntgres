@@ -901,6 +901,56 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		return 0
 	}
 	token := l.nextRaw()
+	l.plStatementToken(&token)
+	if !l.plKeywordToken(&token) {
+		return 0
+	}
+	if !l.lookaheadToken(&token) {
+		return 0
+	}
+	extractFieldIdentifier := l.extractField && token.code == IDENT
+	l.keywordCallHeadToken(&token)
+	l.xmlKeywordToken(&token)
+	l.jsonKeywordToken(&token)
+	l.jsonArgumentToken(&token)
+	l.identCallHeadToken(&token)
+	l.contextualWordToken(&token, routineResultType)
+	if !l.scalarCallHeadToken(&token, extractFieldIdentifier) {
+		return 0
+	}
+	if !l.expressionContextToken(&token, extractFieldIdentifier) {
+		return 0
+	}
+	l.trackStatementContext(&token)
+	l.current = token.lexeme
+	v.tok = token.lexeme
+	if l.plMode {
+		l.plPriorTokenEnd = l.plLastTokenEnd
+		l.plLastTokenEnd = Position{Offset: token.end, Character: token.lexeme.pos.Character + utf8.RuneCountInString(l.input[token.lexeme.pos.Offset:token.end])}
+	}
+	if token.code == int('(') && l.temporalLead {
+		l.temporalModifier = true
+	}
+	if token.code == int(')') || token.code == int(',') || token.code == int(';') {
+		l.temporalModifier = false
+		if token.code != int(',') {
+			l.genericModifier = false
+			l.dateLiteralModifier = false
+			l.multipleModifiers = false
+		}
+	}
+	l.temporalLead = token.code == TIMESTAMP ||
+		token.code == TIME ||
+		token.code == IDENT && columnType(token.lexeme).Quoted && (token.lexeme.text == "timestamp" || token.lexeme.text == "time")
+	l.plClosingLoop = token.code == PL_LOOP && l.previousToken == END
+	l.beforePreviousToken = l.previousToken
+	l.previousToken = token.code
+	return token.code
+}
+
+// plStatementToken applies the PL/pgSQL statement-head rules: GET DIAGNOSTICS, DECLARE/BEGIN, CALL, PERFORM and
+// the SQL statements a PL statement captures, INTO targets, integer FOR and assignment heads.
+func (l *lexer) plStatementToken(token *rawToken) {
 	if l.plDiagnosticsHead {
 		if !quotedIdentifierLexeme(token.lexeme) {
 			switch token.lexeme.text {
@@ -922,7 +972,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			l.plDeclaring = false
 		}
 	}
-	if l.plMode && !l.plExpression && token.code == CALL && (!l.plStatementStart() || l.plHeadAssignment(token)) {
+	if l.plMode && !l.plExpression && token.code == CALL && (!l.plStatementStart() || l.plHeadAssignment(*token)) {
 		token.code = IDENT
 	}
 	if l.plMode && !l.plExpression && l.plStatementStart() {
@@ -930,15 +980,15 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		if perform {
 			// PERFORM is contextual; assignment to a variable of that name
 			// still belongs to the ordinary PL assignment grammar.
-			perform = !l.plHeadAssignment(token)
+			perform = !l.plHeadAssignment(*token)
 		}
 		switch {
-		case token.lexeme.text == "get" && !quotedIdentifierLexeme(token.lexeme) && !l.plHeadAssignment(token):
+		case token.lexeme.text == "get" && !quotedIdentifierLexeme(token.lexeme) && !l.plHeadAssignment(*token):
 			token.code = PL_GET
 			l.plDiagnosticsHead = true
 		case perform:
 			token.code = SELECT
-			l.plBeginCapture(token)
+			l.plBeginCapture(*token)
 			if l.plCapture != nil {
 				at := l.plCapture.IntoStart.Offset
 				l.scannerError("syntax error", at, at+4)
@@ -955,14 +1005,14 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code == DELETE ||
 			token.code == WITH ||
 			token.code == MERGE:
-			l.plBeginCapture(token)
-		case plSQLHead(token.code) || token.code == ROUTINE_SECURITY && !l.plHeadAssignment(token):
-			l.plBeginCommand(token)
+			l.plBeginCapture(*token)
+		case plSQLHead(token.code) || token.code == ROUTINE_SECURITY && !l.plHeadAssignment(*token):
+			l.plBeginCommand(*token)
 		}
 	}
 	if l.plCapture != nil && token.lexeme.pos.Offset == l.plCapture.IntoStart.Offset {
 		for token.code != 0 && token.lexeme.pos.Offset < l.plCapture.TargetsEnd.Offset {
-			token = l.nextRaw()
+			*token = l.nextRaw()
 		}
 	}
 	if l.plMode {
@@ -979,8 +1029,13 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		if l.plAssignmentHead.pos.Character != 0 && (token.code == '=' || token.lexeme.text == ":=" || token.code == ';') {
 			l.plAssignmentHead = lexeme{}
 		}
-		token = l.plExpressionToken(token)
+		*token = l.plExpressionToken(*token)
 	}
+}
+
+// plKeywordToken applies the RETURN policy and turns PL/pgSQL words (RETURN NEXT/QUERY, EXECUTE, STRICT, RAISE,
+// ELSIF, loop and cursor words) into their tokens. It returns false when Lex must return 0.
+func (l *lexer) plKeywordToken(token *rawToken) bool {
 	if l.plReturnPending {
 		l.plReturnPending = false
 		if token.code == ';' {
@@ -988,7 +1043,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		}
 		if token.code != ';' && l.plReturnPolicy.Code != "" {
 			l.failAt(l.plReturnPolicy.Code, l.plReturnPolicy.Message, token.lexeme.pos.Offset)
-			return 0
+			return false
 		}
 	}
 	if l.plMode && !l.plExpression {
@@ -996,14 +1051,14 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		if token.code == FOR {
 			integer, reverse := l.plIntegerForAhead()
 			if l.err != nil {
-				return 0
+				return false
 			}
 			if integer {
 				token.code = PL_INTEGER_FOR
 				l.plIntegerHeader = true
 			} else if reverse.Character != 0 {
 				l.failAt("42601", "cannot specify REVERSE in query FOR loop", reverse.Offset)
-				return 0
+				return false
 			}
 		}
 		if !quoted && !l.plClosingLoop && (token.lexeme.keyword != nil || token.code == IDENT) {
@@ -1015,7 +1070,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 					if returnNext {
 						l.skip(true)
 						if l.err != nil {
-							return 0
+							return false
 						}
 						// A punctuation dot starts a compound name; .5 and .. do not.
 						if l.offset < len(l.input) && l.input[l.offset] == '.' &&
@@ -1116,16 +1171,22 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			}
 		}
 	}
+	return true
+}
+
+// lookaheadToken checks cancellation and applies the one-token lookahead rules (WITH CHECK OPTION, ON CONFLICT, AT,
+// NOT DEFERRABLE/IN, NULLS) and Unicode filtering. It returns false when Lex must return 0.
+func (l *lexer) lookaheadToken(token *rawToken) bool {
 	if l.options.Context != nil {
 		if err := l.options.Context.Err(); err != nil {
 			l.err = err
-			return 0
+			return false
 		}
 	}
 	if l.err == nil && l.viewQuery && token.code == WITH {
 		next := l.nextRaw()
 		if l.err != nil {
-			return 0
+			return false
 		}
 		l.lookahead, l.hasLookahead = next, true
 		if next.lexeme.keyword != nil && (next.code == CHECK || next.lexeme.text == "local" || next.lexeme.text == "cascaded") {
@@ -1135,7 +1196,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if l.err == nil && l.insertStatement && token.code == ON {
 		next := l.nextRaw()
 		if l.err != nil {
-			return 0
+			return false
 		}
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == CONFLICT && next.lexeme.keyword != nil {
@@ -1145,7 +1206,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if l.err == nil && token.code == AT {
 		next := l.nextRaw()
 		if l.err != nil {
-			return 0
+			return false
 		}
 		l.lookahead, l.hasLookahead = next, true
 		if next.code != TIME && next.code != LOCAL {
@@ -1156,7 +1217,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if l.err == nil && token.code == NOT {
 		next := l.nextRaw()
 		if l.err != nil {
-			return 0
+			return false
 		}
 		l.lookahead, l.hasLookahead = next, true
 		if next.code == DEFERRABLE && next.lexeme.keyword != nil {
@@ -1172,19 +1233,24 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		// lookahead decodes Unicode bodies or changes keyword identity.
 		next := l.nextRaw()
 		if l.err != nil {
-			return 0
+			return false
 		}
 		l.lookahead, l.hasLookahead = next, true
 		if next.lexeme.keyword != nil && (next.lexeme.text == "first" || next.lexeme.text == "last" || next.lexeme.text == "distinct" || next.lexeme.text == "not") {
 			token.code = NULLS_LA
 		}
 	} else if token.unicode && l.err == nil {
-		token = l.filterUnicodeToken(token)
+		*token = l.filterUnicodeToken(*token)
 		if l.err != nil {
-			return 0
+			return false
 		}
 	}
-	extractFieldIdentifier := l.extractField && token.code == IDENT
+	return true
+}
+
+// keywordCallHeadToken turns identity, current date/time, OVERLAPS, JSON_OBJECT, JSON_TABLE, XMLTABLE and SQL/JSON
+// query words into their call-head tokens.
+func (l *lexer) keywordCallHeadToken(token *rawToken) {
 	if IdentityFunctionName(token.lexeme.text) && (token.code == IDENT || l.previousToken == int('.') || token.code == CURRENT_SCHEMA) {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
@@ -1238,6 +1304,10 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = SQLJSON_QUERY_FUNC
 		}
 	}
+}
+
+// xmlKeywordToken turns the SQL/XML keywords and IS [NOT] DOCUMENT into their tokens.
+func (l *lexer) xmlKeywordToken(token *rawToken) {
 	if token.lexeme.keyword != nil && l.previousToken != int('.') {
 		switch token.lexeme.text {
 		case "xmlconcat", "xmlelement", "xmlforest", "xmlpi", "xmlroot":
@@ -1375,6 +1445,10 @@ func (l *lexer) Lex(v *sqlSymType) int {
 	if token.lexeme.keyword != nil && token.lexeme.text == "document" && (l.previousToken == IS || l.previousToken == NOT && l.beforePreviousToken == IS) {
 		token.code = XML_DOCUMENT
 	}
+}
+
+// jsonKeywordToken turns the SQL/JSON constructors, IS JSON kinds, JSON_KEYS and JSON_ARRAYAGG/OBJECTAGG into their tokens.
+func (l *lexer) jsonKeywordToken(token *rawToken) {
 	if token.lexeme.keyword != nil && l.previousToken != int('.') {
 		switch token.lexeme.text {
 		case "json", "json_array", "json_object", "json_scalar", "json_serialize":
@@ -1432,6 +1506,10 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			}
 		}
 	}
+}
+
+// jsonArgumentToken applies the rules for tokens inside JSON aggregate and JSON function argument lists.
+func (l *lexer) jsonArgumentToken(token *rawToken) {
 	firstObjectInput := l.jsonObjectFirst
 	l.jsonObjectFirst = false
 	if len(l.jsonAggregateDepths) > 0 && l.jsonParenDepth == l.jsonAggregateDepths[len(l.jsonAggregateDepths)-1] && token.lexeme.keyword != nil {
@@ -1578,6 +1656,10 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			}
 		}
 	}
+}
+
+// identCallHeadToken selects the call-head token of ordinary function names followed by '('.
+func (l *lexer) identCallHeadToken(token *rawToken) {
 	if token.code == SELECTED_FUNC && strings.EqualFold(token.lexeme.text, "json_object") {
 		token.code = CHECK_FUNC
 	}
@@ -1664,6 +1746,11 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = SELECTED_FUNC
 		}
 	}
+}
+
+// contextualWordToken is the table of contextual words: string and normalization functions, type words, and the
+// words whose token depends on the previous token.
+func (l *lexer) contextualWordToken(token *rawToken, routineResultType bool) {
 	switch token.lexeme.text {
 	case "btrim", "ltrim", "rtrim", "is_normalized", "lower", "upper", "casefold", "initcap":
 		if token.code == IDENT {
@@ -1884,6 +1971,11 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			token.code = LOCAL
 		}
 	}
+}
+
+// scalarCallHeadToken promotes scalar call heads to SELECTED_FUNC, CHECK_FUNC or TX_TIME_FUNC where their context
+// admits them. It returns false when Lex must return 0.
+func (l *lexer) scalarCallHeadToken(token *rawToken, extractFieldIdentifier bool) bool {
 	if l.dateLiteralModifier && token.code == NUMBER {
 		token.code = DATE_MODIFIER_NUMBER
 	}
@@ -1968,7 +2060,7 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if l.err != nil {
-			return 0
+			return false
 		}
 		if next.code == int('(') {
 			token.code = CHECK_FUNC
@@ -2075,13 +2167,19 @@ func (l *lexer) Lex(v *sqlSymType) int {
 		// rather than treating e.g. lower as a scalar function in field position.
 		token.code = IDENT
 	}
+	return true
+}
+
+// expressionContextToken applies the index-expression and generation-expression rules. It returns false when Lex
+// must return 0.
+func (l *lexer) expressionContextToken(token *rawToken, extractFieldIdentifier bool) bool {
 	// VALUES remains a forbidden stored-expression wrapper. SELECT subqueries
 	// use the shared query AST and consumer binder diagnostics.
 	if l.indexExpression && token.code == int('(') {
 		next := l.nextRaw()
 		l.lookahead, l.hasLookahead = next, true
 		if l.err != nil {
-			return 0
+			return false
 		}
 		if next.code == VALUES {
 			token.code = INDEX_SUBQUERY_OPEN
@@ -2248,6 +2346,12 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			l.generationPending = false
 		}
 	}
+	return true
+}
+
+// trackStatementContext updates the per-statement lexer state from the classified token: CHECK, format and paren
+// depths, role options, statement end, routine formals, XMLTABLE columns, operator DDL and PL heads.
+func (l *lexer) trackStatementContext(token *rawToken) {
 	if token.code == GENERATED || token.lexeme.keyword != nil && token.lexeme.text == "expression" && l.generationPrevious.text == "set" {
 		l.generationPending = true
 	}
@@ -2407,30 +2511,6 @@ func (l *lexer) Lex(v *sqlSymType) int {
 			}
 		}
 	}
-	l.current = token.lexeme
-	v.tok = token.lexeme
-	if l.plMode {
-		l.plPriorTokenEnd = l.plLastTokenEnd
-		l.plLastTokenEnd = Position{Offset: token.end, Character: token.lexeme.pos.Character + utf8.RuneCountInString(l.input[token.lexeme.pos.Offset:token.end])}
-	}
-	if token.code == int('(') && l.temporalLead {
-		l.temporalModifier = true
-	}
-	if token.code == int(')') || token.code == int(',') || token.code == int(';') {
-		l.temporalModifier = false
-		if token.code != int(',') {
-			l.genericModifier = false
-			l.dateLiteralModifier = false
-			l.multipleModifiers = false
-		}
-	}
-	l.temporalLead = token.code == TIMESTAMP ||
-		token.code == TIME ||
-		token.code == IDENT && columnType(token.lexeme).Quoted && (token.lexeme.text == "timestamp" || token.lexeme.text == "time")
-	l.plClosingLoop = token.code == PL_LOOP && l.previousToken == END
-	l.beforePreviousToken = l.previousToken
-	l.previousToken = token.code
-	return token.code
 }
 
 // PostgreSQL positions Unicode-filter errors in the dequoted, concatenated
